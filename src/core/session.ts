@@ -1,5 +1,5 @@
 import { signal, type ReadonlySignal } from '@preact/signals';
-import type { GameInstance, GameModule, InputEvent, Outcome, Renderer, Renderer3D, ViewEvent } from './contract';
+import type { GameContext, GameInstance, GameModule, InputEvent, Outcome, Renderer, Renderer3D, ViewEvent } from './contract';
 import { createFixedStep, STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
@@ -72,6 +72,8 @@ export interface SessionInit {
   policy?: SessionPolicy;
   now?: () => number;
   seed?: () => number;
+  /** Plays the effects of the game. Never called for the seconds that run unseen. */
+  sound?: GameContext['sound'];
 }
 
 export interface Session {
@@ -80,6 +82,8 @@ export interface Session {
   readonly state: ReadonlySignal<SessionState>;
   /** French reason why the game cannot be displayed, or null. No round is played meanwhile. */
   readonly blocked: ReadonlySignal<string | null>;
+  /** Number of the round, one more at each `start` that the policy allows. */
+  round(): number;
   /** Starts a round, and ends the current one if needed. */
   start(options: Readonly<Record<string, string>>): void;
   /** Starts again with the same options and a new seed. */
@@ -120,11 +124,12 @@ const LATE_END_STEPS = Math.round(5 / STEP);
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
-export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed }: SessionInit = {}): Session {
+export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed, sound }: SessionInit = {}): Session {
   const state = signal<SessionState>({ phase: 'idle' });
   const blocked = signal<string | null>(null);
   let options: Readonly<Record<string, string>> = {};
   let roundSeed = 0;
+  let round = 0;
   let current: GameInstance | null = null;
   let startedAt = 0;
   let activeSeconds = 0;
@@ -134,6 +139,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   let open = false; // a round-start waits for its round-end
   let interrupt = () => {};
   let restMessage: string | null = null; // the round stops at the next moment of rest
+  let unseen = false; // steps that nobody sees make no sound
 
   const spend = (): Stop | null => {
     const seconds = unspent;
@@ -193,7 +199,12 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     const game = current;
     if (!game || state.peek().phase !== 'playing') return;
     const score = game.score.peek();
-    for (let left = atRest ? 0 : LATE_END_STEPS; left > 0 && !game.outcome.peek(); left--) game.update(STEP);
+    unseen = true;
+    try {
+      for (let left = atRest ? 0 : LATE_END_STEPS; left > 0 && !game.outcome.peek(); left--) game.update(STEP);
+    } finally {
+      unseen = false;
+    }
     if (game.outcome.peek()) {
       settle();
       return;
@@ -204,7 +215,13 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   };
 
   const createGame = () => {
-    const game = module.create({ random: createRandom(roundSeed), options });
+    const game = module.create({
+      random: createRandom(roundSeed),
+      options,
+      sound: sound && ((effect, after) => {
+        if (!unseen) sound(effect, after);
+      }),
+    });
     current = game;
     return game;
   };
@@ -223,6 +240,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       state.value = { phase: 'refused', message };
       return;
     }
+    round++;
     activeSeconds = 0;
     unspent = 0;
     actedSeconds = 0;
@@ -255,6 +273,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     scene: module.scene,
     state,
     blocked,
+    round: () => round,
     start,
     restart: () => start(options),
     change(changes) {

@@ -40,12 +40,31 @@ it('stops the workflow when the lines are missing, and writes nothing', () => {
   expect(existsSync(output)).toBe(false);
 });
 
+/** What waits for a version number: next-<id>.md for a new game or a directory of the shell, next-<name>.md for a change of games that are named in its first line. */
+const waiting = (file: string) => /^next-(.+)\.md$/.exec(file)?.[1];
+
+/** Titles of the games, as their texts write them. */
+const titles = readdirSync(join(root, 'src/games')).flatMap((id) => {
+  const file = join(root, 'src/games', id, 'texts.ts');
+  return existsSync(file) ? /^ +title: '([^']+)'/m.exec(readFileSync(file, 'utf8'))?.slice(1) ?? [] : [];
+});
+
+it('the lines that wait for a version number are ready to take one, and are never released without it', () => {
+  for (const file of readdirSync(releases)) {
+    const name = waiting(file);
+    if (!name) continue;
+    expect(name, file).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+    const lines = readFileSync(join(releases, file), 'utf8');
+    expect(() => read(lines), file).not.toThrow();
+    const [change] = lines.split('\n');
+    expect(['src/games', 'src/shell'].some((home) => existsSync(join(root, home, name))) || titles.some((title) => change.includes(title)), file).toBe(true);
+    expect(() => readNotes(releases, `next-${name}`), file).toThrow('Not a version');
+  }
+});
+
 it('every version after 0.4.0 has its lines, before it reaches main', () => {
-  const files = existsSync(releases) ? readdirSync(releases) : [];
-  // A delivery that waits for its number has its lines already, under the same rules.
-  const waiting = files.filter((file) => /^next-[a-z]+(-[a-z]+)*\.md$/.test(file));
-  for (const file of waiting) expect(() => read(readFileSync(join(releases, file), 'utf8')), file).not.toThrow();
-  const versions = files.filter((file) => !waiting.includes(file)).map((file) => /^(\d+\.\d+\.\d+)\.md$/.exec(file)?.[1] ?? file);
+  const files = existsSync(releases) ? readdirSync(releases).filter((file) => !waiting(file)) : [];
+  const versions = files.map((file) => /^(\d+\.\d+\.\d+)\.md$/.exec(file)?.[1] ?? file);
   const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   // Released by the workflow that did not read these files yet.
   if (version !== '0.4.0') versions.push(version);

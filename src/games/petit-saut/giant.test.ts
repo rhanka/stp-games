@@ -283,7 +283,7 @@ describe('the minute of a giant', () => {
     };
     expect(outing(30)).not.toContain('record');
     expect(outing(200)).toContain('record');
-    expect(outing(10)).toMatch(/^Quelle minute\u00a0!/);
+    expect(outing(10)).toMatch(/^Quelle minute !/);
   });
 
   it.each(['pixels', 'doux'])('stays within the budget, with toys everywhere: %s', (aspect) => {
@@ -325,6 +325,22 @@ describe('the minute of a giant', () => {
       expect(draw()).toBe(still);
       expect(game.status.value).toBe(status);
     }
+  });
+
+  it('turns the toys in the flat view too, and stands them straight at the end', () => {
+    const game = create(4, { vue: '2d' });
+    for (let i = 0; i < 3; i++) {
+      press(game, 'up');
+      advance(game, 0.6);
+    }
+    const turned = () => {
+      const r = createRecordingRenderer(meta.view);
+      game.render(r);
+      return r.calls.filter(({ method, args }) => method === 'rect' && (args[5] as { rotation?: number } | undefined)?.rotation).length;
+    };
+    expect(turned()).toBeGreaterThan(20);
+    advance(game, 1.5);
+    expect(turned()).toBe(0);
   });
 
   it('keeps its nine columns: a giant never leaves the picture', () => {

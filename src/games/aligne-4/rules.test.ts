@@ -189,10 +189,10 @@ describe('game', () => {
     advance(game, 0.2);
     game.input({ type: 'pointer', phase: 'down', x: x(3), y: 200 });
     advance(game, 2);
-    expect(game.status.value).toContain('À vous');
+    expect(game.status.value).toContain('À toi');
     game.input({ type: 'pointer', phase: 'up', x: x(3), y: 200 });
     advance(game, 1);
-    expect(game.status.value).toContain('À vous');
+    expect(game.status.value).toContain('À toi');
   });
 
   it.each(['facile', 'moyen', 'difficile'])('answers within 300 ms at level %s', (niveau) => {
@@ -236,14 +236,14 @@ describe('game', () => {
     game.input({ type: 'pointer', phase: 'down', x: 24, y: 200 });
     game.input({ type: 'pointer', phase: 'up', x: -20, y: 200 });
     advance(game, 1);
-    expect(game.status.value).toContain('À vous');
+    expect(game.status.value).toContain('À toi');
     tap(game, 24, 200);
     advance(game, 0.6);
     expect(game.status.value).toContain('réfléchit');
     tap(game, 72, 200);
     advance(game, 1.2);
     expect(pieces()).toBe(1);
-    expect(game.status.value).toContain('À vous');
+    expect(game.status.value).toContain('À toi');
   });
 });
 

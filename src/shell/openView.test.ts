@@ -155,7 +155,7 @@ it('shows 2D in the form after a failure, and tries 3D again only when the playe
   expect([form.options.value.vue, form.viewNote.value]).toEqual(['3d', null]);
   expect(play()).toEqual([true, false]);
   expect(form.options.value.vue).toBe('2d');
-  expect(form.viewNote.value).toContain('choisissez 3D pour réessayer');
+  expect(form.viewNote.value).toContain('choisis 3D pour réessayer');
   expect(play()).toEqual([false]);
   // The page of a game can be left and opened again during the visit.
   expect(createStartForm(module.meta).options.value.vue).toBe('2d');

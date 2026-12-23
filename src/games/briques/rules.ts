@@ -152,7 +152,7 @@ export interface Brick {
   hits: number;
   maxHits: number;
   alive: boolean;
-  /** Index into theme.pieces; colour always backs up the hit pattern. */
+  /** Index into theme.vivid; colour always backs up the hit pattern. */
   tone: number;
 }
 
@@ -224,7 +224,7 @@ export function speedForLevel(levelIndex: number): number {
 }
 
 export function levelIntroMessage(levelIndex: number): string {
-  return `Niveau ${levelIndex + 1} — ${LEVELS[levelIndex].name}. Lancez la balle !`;
+  return `Niveau ${levelIndex + 1} — ${LEVELS[levelIndex].name}. Lance la balle !`;
 }
 
 export function levelMessage(levelIndex: number): string {
@@ -648,14 +648,14 @@ export function stepGame(state: GameState, dt: number, tell?: Tell): void {
       state.phaseTimer -= dt;
       if (state.phaseTimer <= 0) {
         state.phase = 'won';
-        state.message = 'Bravo ! Vous avez terminé les six jardins.';
+        state.message = 'Bravo ! Tu as terminé les six jardins.';
       }
       return;
     case 'lost-pending':
       state.phaseTimer -= dt;
       if (state.phaseTimer <= 0) {
         state.phase = 'lost';
-        state.message = 'Partie terminée. Vous pouvez commencer une nouvelle partie.';
+        state.message = 'Partie terminée. Tu peux commencer une nouvelle partie.';
       }
       return;
     default:

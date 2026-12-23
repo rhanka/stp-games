@@ -3,6 +3,8 @@
  * `en` keeps the same keys so a future language switch only changes this import.
  * Every status line is at most 38 characters, so it fits on one line at 360 px.
  */
+import type { Words } from '../../core/words';
+
 export interface Texts {
   startGuess: string;
   startOrder: string;
@@ -23,7 +25,8 @@ export interface Texts {
   sentenceLabel: string;
   undoLast: string;
   soundFound: string;
-  keysHint: string;
+  /** Under the letters, until the first one. */
+  keysHint: Words;
   petalsLeft: (left: number, total: number) => string;
   placedCount: (placed: number, total: number) => string;
   wonGuessMessage: (word: string) => string;
@@ -39,7 +42,7 @@ export const fr: Texts = {
   found: (letter) => `Oui ! ${letter} est dans le mot.`,
   missed: (letter, left) => (left === 1 ? `Non, pas de ${letter}. 1 pétale.` : `Non, pas de ${letter}. ${left} pétales.`),
   already: (letter) => `Tu as déjà essayé le ${letter}.`,
-  invalid: 'Choisis une lettre du clavier.',
+  invalid: 'Choisis une des lettres.',
   wonGuess: 'Bravo ! Tu as trouvé le mot.',
   lostGuess: 'La fleur a perdu ses pétales.',
   placed: 'Lettre placée. Continue dans l’ordre.',
@@ -53,7 +56,7 @@ export const fr: Texts = {
   sentenceLabel: 'Phrase',
   undoLast: 'Effacer la dernière lettre',
   soundFound: 'Lettre juste',
-  keysHint: 'Flèches et Entrée au clavier',
+  keysHint: ['Touche une lettre', 'Flèches et Entrée au clavier'],
   petalsLeft: (left, total) => (left === 1 ? `Pétale restant : 1/${total}.` : `Pétales restants : ${left}/${total}.`),
   placedCount: (placed, total) => `Lettres placées : ${placed}/${total}.`,
   wonGuessMessage: (word) => `Bravo ! Tu as trouvé le mot « ${word} ».`,
@@ -67,7 +70,7 @@ export const en: Texts = {
   found: (letter) => `Yes! ${letter} is in the word.`,
   missed: (letter, left) => (left === 1 ? `No, no ${letter}. 1 petal left.` : `No, no ${letter}. ${left} petals left.`),
   already: (letter) => `You already tried ${letter}.`,
-  invalid: 'Pick a letter on the keyboard.',
+  invalid: 'Pick one of the letters.',
   wonGuess: 'Well done! You found the word.',
   lostGuess: 'The flower lost all its petals.',
   placed: 'Letter placed. Keep going in order.',
@@ -81,7 +84,7 @@ export const en: Texts = {
   sentenceLabel: 'Sentence',
   undoLast: 'Remove the last letter',
   soundFound: 'Right letter',
-  keysHint: 'Arrow keys and Enter',
+  keysHint: ['Tap a letter', 'Arrow keys and Enter'],
   petalsLeft: (left, total) => (left === 1 ? `Petal left: 1/${total}.` : `Petals left: ${left}/${total}.`),
   placedCount: (placed, total) => `Letters placed: ${placed}/${total}.`,
   wonGuessMessage: (word) => `Well done! You found the word “${word}”.`,

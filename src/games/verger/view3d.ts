@@ -136,7 +136,7 @@ export function createView3d(host: View3dHost): View3D {
           look: { background: mix(theme.background, p.gold, 0.16) },
           slabEven: mix(theme.surface, theme.background, 0.3),
           slabOdd: mix(theme.surface, theme.background, 0.68),
-          basketFruit: [theme.pieces[2], theme.pieces[4], theme.pieces[0]],
+          basketFruit: [theme.vivid[2], theme.vivid[4], theme.vivid[0]],
           grass: vivid(p.lawn, 1.25),
           hedgeDark: vivid(p.leafDark, 1.2),
           hedgeLight: vivid(p.mossLight, 1.3),

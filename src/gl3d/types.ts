@@ -117,8 +117,8 @@ export interface Renderer3D {
   /** True when the player asked for reduced motion: draw the end state of animations and do not glide the camera. */
   readonly reducedMotion: boolean;
   /**
-   * What the device can afford: at `low` and `plain`, a scene of many triangles draws fewer of them. It never goes up while the view is
-   * open, and goes down in the very frame where the lights and the size of the picture do.
+   * What the device can afford: at `low` and `plain`, a scene of many triangles draws fewer of them. It goes down in the very frame where
+   * the lights and the size of the picture do, and goes up before the first frame of a round only, in the same view.
    */
   readonly level: Level;
 

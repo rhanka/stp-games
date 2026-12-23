@@ -3,6 +3,7 @@ import { signal } from '@preact/signals';
 import type { Action, GameContext, GameInstance, GameView, InputEvent, Outcome, Renderer, Renderer3D } from '../../core/contract';
 import type { BoardEvent, BoardListener } from '../../gl3d/board/events';
 import { travelTime } from '../../gl3d/board/playback';
+import { soundsOf } from '../../gl3d/board/sounds';
 import { LEVELS, type Level, NODES_PER_STEP, Search } from './ai';
 import {
   type Move, type Result, type Side, type State,
@@ -122,6 +123,7 @@ export class DamesGame implements GameInstance, Table {
       },
     };
     this.listeners.add((events) => solid.show(events));
+    if (ctx.sound) this.listeners.add(soundsOf(ctx.sound, 10, (distance) => (this.reducedMotion ? 0 : this.in3D ? travelTime(distance) : PLAIN_STEP)));
   }
 
   input(event: InputEvent): void {
@@ -315,14 +317,10 @@ export class DamesGame implements GameInstance, Table {
       this.describeCursor();
       return;
     }
-    const turnRound = this.flipped ? -1 : 1;
-    let next = this.cursor;
-    if (action === 'up' || action === 'down') {
-      next += (action === 'up' ? -5 : 5) * turnRound;
-    } else {
-      next += (action === 'left' ? -1 : 1) * turnRound;
-      if (rowOf(next) !== rowOf(this.cursor)) next = this.cursor;
-    }
+    const { columns, rows } = this.solid.step(action === 'right' ? 1 : action === 'left' ? -1 : 0, action === 'down' ? 1 : action === 'up' ? -1 : 0);
+    // Five dark squares in a row: along it, or to the next one.
+    let next = this.cursor + columns + 5 * rows;
+    if (rows === 0 && rowOf(next) !== rowOf(this.cursor)) next = this.cursor;
     if (next >= 0 && next < 50) this.cursor = next;
     this.cursorShown = true;
     this.describeCursor();
@@ -423,14 +421,14 @@ export class DamesGame implements GameInstance, Table {
     if (this.trail.length > 0) {
       this.notice = 'La prise n’est pas finie.';
     } else if (sideOf(this.state.board[square]) === this.state.turn) {
-      this.notice = required > 0 ? 'Jouez une pièce encadrée.' : 'Cette pièce est bloquée.';
+      this.notice = required > 0 ? 'Joue une pièce encadrée.' : 'Cette pièce est bloquée.';
     } else if (this.selected !== null) {
       this.notice = 'Cette case n’est pas permise.';
     } else if (required > 0) {
-      this.notice = 'Jouez une pièce encadrée.';
+      this.notice = 'Joue une pièce encadrée.';
     } else {
       const colour = this.state.turn === WHITE ? 'blanche' : 'noire';
-      this.notice = this.computer === null ? `Jouez une pièce ${colour}.` : `Jouez une de vos pièces ${colour}s.`;
+      this.notice = this.computer === null ? `Joue une pièce ${colour}.` : `Joue une de tes pièces ${colour}s.`;
     }
   }
 
@@ -553,13 +551,13 @@ export class DamesGame implements GameInstance, Table {
     if (this.selected !== null) {
       const targets = this.targets();
       // The keyboard cursor has just moved to the only choice: say where.
-      const choose = this.cursorShown && targets.length === 1 ? `validez la case ${targets[0].square + 1}.` : 'choisissez la case.';
+      const choose = this.cursorShown && targets.length === 1 ? `valide la case ${targets[0].square + 1}.` : 'choisis la case.';
       if (required === 0) return choose[0].toUpperCase() + choose.slice(1);
       return `Prise ${Math.min(this.trail.length + 1, required)} sur ${required} : ${choose}`;
     }
-    if (this.answer) return `Ordinateur : ${this.answer}. ${required > 0 ? `Prenez ${pieces(required)}.` : 'À vous de jouer.'}`;
-    const who = this.computer === null ? `Aux ${sideName(turn)}` : 'À vous';
-    return required > 0 ? `${who} : prenez ${pieces(required)}.` : `${who} de jouer.`;
+    if (this.answer) return `Ordinateur : ${this.answer}. ${required > 0 ? `Prends ${pieces(required)}.` : 'À toi de jouer.'}`;
+    const who = this.computer === null ? `Aux ${sideName(turn)}` : 'À toi';
+    return required > 0 ? `${who} : prends ${pieces(required)}.` : `${who} de jouer.`;
   }
 
   /** Replaces the status with the square under the keyboard cursor. */
@@ -578,7 +576,7 @@ export class DamesGame implements GameInstance, Table {
   private verdict({ winner }: Result): string {
     if (winner === null) return 'Partie nulle';
     if (this.computer === null) return `Les ${sideName(winner)} gagnent`;
-    return winner === this.computer ? 'L’ordinateur gagne' : 'Vous gagnez';
+    return winner === this.computer ? 'L’ordinateur gagne' : 'Tu gagnes';
   }
 
   private describeOutcome(result: Result): Outcome {
@@ -593,7 +591,7 @@ export class DamesGame implements GameInstance, Table {
       const why = result.reason === 'captured' ? 'n’a plus de pièce' : 'ne peut plus jouer';
       return { result: 'won', message: `${verdict} : l’ordinateur ${why}.` };
     }
-    const why = result.reason === 'captured' ? 'vous n’avez plus de pièce' : 'vous ne pouvez plus jouer';
+    const why = result.reason === 'captured' ? 'tu n’as plus de pièce' : 'tu ne peux plus jouer';
     return { result: 'lost', message: `${verdict} : ${why}.` };
   }
 

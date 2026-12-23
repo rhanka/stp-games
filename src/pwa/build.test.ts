@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import type { GameModule } from '../core/contract';
 import { texts as limitTexts } from '../shell/limits/texts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCore, findLater, findPacks, findParts, findScene, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCore, findLater, findPacks, findParts, findScene, findSound, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
 
 const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
 const games: GameWeight[] = modules.map(({ meta: { id, parts } }) => ({ id, parts }));
@@ -53,6 +53,11 @@ it('gives each game a file of its own, within the limits, and none to the page',
   const insideCore = [...core].flatMap((path) => plan(files)[path].moduleIds ?? []).filter((id) => /\/src\/gl3d\//.test(id));
   expect(insideCore).toEqual([]);
 
+  // The audio engine with its music is apart: in no game, and not among what the page asks for by itself.
+  const sound = findSound(plan(files));
+  expect(sound).toHaveLength(1);
+  expect(sound.filter((path) => core.has(path) || owners.has(path) || findLater(plan(files), packs).includes(path))).toEqual([]);
+
   // Opening one game asks for the code of no other one, although some of its files are in several lists.
   const page = 'https://games.example/stp/';
   const lists = [...packs].map(([id, list]) => ({ id, files: list.map((path) => [`./${path}`, '', 1] as const) }));
@@ -64,7 +69,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
     return [file.fileName, transferSize(file.fileName, typeof content === 'string' ? new TextEncoder().encode(content) : content)] as const;
   }));
   const parts = findParts(plan(files), games);
-  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene, parts);
+  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene, parts, sound);
   // The limit of the 3D part stays near its weight: when it becomes lighter, the limit goes down too.
   expect(scene.reduce((total, path) => total + sizes.get(path)!, 0)).toBeGreaterThan(LIMITS.scene * 0.8);
 

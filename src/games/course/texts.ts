@@ -1,4 +1,5 @@
 /** Every text of the game. The statuses fit on one line at 360 px: 38 characters at most. */
+import type { Words } from '../../core/words';
 import type { Bonus, Level, PilotId } from './rules';
 import type { TrackId } from './tracks';
 
@@ -8,7 +9,7 @@ export interface Texts {
   title: string;
   summary: string;
   learning: string;
-  rules: string[];
+  rules: Words[];
   options: { track: string; level: string; pilot: string; view: string };
   tracks: Record<TrackId, string>;
   levels: Record<Level, string>;
@@ -22,7 +23,7 @@ export interface Texts {
   drift: string;
   noBonus: string;
   /** Help of the countdown, shown by the shell: 60 characters at most. */
-  hint: string;
+  hint: Words;
   ready: string;
   go: string;
   lap: (lap: number, laps: number) => string;
@@ -51,14 +52,21 @@ export const fr: Texts = {
   learning: 'Coordonner le regard et le geste, anticiper un virage et choisir le bon moment pour agir.',
   rules: [
     'Le bolide avance tout seul. Trois tours, puis le podium pour tout le monde.',
-    'Tiens un côté de l’écran, ou glisse le pouce, pour tourner. Au clavier : flèches gauche et droite.',
-    'Dérape dans un virage avec le bouton, Entrée ou Espace. Trois pétales : tu repars avec un élan.',
-    'Depuis le bouton Dérape, glisse le pouce pour choisir le côté.',
-    'Passe dans un lampion pour trouver un bonus. Lance-le avec son bouton, la touche X ou la flèche du haut.',
+    ['Tiens un côté de l’écran, ou glisse le pouce, pour tourner.', 'Au clavier : flèches gauche et droite pour tourner.'],
+    [
+      'Dérape dans un virage avec le bouton. Trois pétales : tu repars avec un élan.',
+      'Dérape dans un virage avec Entrée ou Espace. Trois pétales : tu repars avec un élan.',
+    ],
+    ['Depuis le bouton Dérape, glisse le pouce pour choisir le côté.', ''],
+    [
+      'Passe dans un lampion pour trouver un bonus. Lance-le avec son bouton.',
+      'Passe dans un lampion pour trouver un bonus. Lance-le avec la touche X ou la flèche du haut.',
+    ],
     'Vent : une voile te pousse. Cerf-volant : il te porte au-dessus de la route.',
     'Trampoline : il attend derrière toi. Roues carrées : pour le pilote devant toi, un petit moment.',
     'Fanfare : tous ceux qui sont devant se mettent à danser. Si tu es en tête, ce sont ceux de derrière.',
-    'Au niveau Facile, le bolide suit la route avec toi. La flèche du bas ralentit.',
+    'Au niveau Facile, le bolide suit la route avec toi.',
+    ['', 'La flèche du bas ralentit.'],
   ],
   options: { track: 'Circuit', level: 'Niveau', pilot: 'Pilote', view: 'Vue' },
   tracks: { potager: 'Potager géant', plage: 'Baie des dunes', montagne: 'Col des sapins' },
@@ -85,9 +93,9 @@ export const fr: Texts = {
   },
   drift: 'Dérape',
   noBonus: 'Bonus',
-  hint: 'Pour tourner, tiens un côté, une flèche ou glisse le pouce.',
-  ready: 'À vos roulettes…',
-  go: 'Partez !',
+  hint: ['Pour tourner, tiens un côté ou glisse le pouce.', 'Pour tourner, tiens une flèche.'],
+  ready: 'À tes roulettes…',
+  go: 'Pars !',
   lap: (lap, laps) => `Tour ${lap}/${laps}`,
   rank: (rank) => (rank === 1 ? '1er' : `${rank}e`),
   of: (count) => `sur ${count}`,
@@ -118,14 +126,15 @@ export const en: Texts = {
   learning: 'Coordinate eye and hand, see a bend coming and choose the right moment to act.',
   rules: [
     'Your kart drives on by itself. Three laps, then the podium for everybody.',
-    'Hold one side of the screen, or slide your thumb, to steer. On a keyboard: left and right arrows.',
-    'Drift in a bend with the button, Enter or Space. Three petals: you leave with a dash.',
-    'From the Drift button, slide your thumb to choose the side.',
-    'Drive through a lantern to find a bonus. Use it with its button, the X key or the up arrow.',
+    ['Hold one side of the screen, or slide your thumb, to steer.', 'On a keyboard: left and right arrows to steer.'],
+    ['Drift in a bend with the button. Three petals: you leave with a dash.', 'Drift in a bend with Enter or Space. Three petals: you leave with a dash.'],
+    ['From the Drift button, slide your thumb to choose the side.', ''],
+    ['Drive through a lantern to find a bonus. Use it with its button.', 'Drive through a lantern to find a bonus. Use it with the X key or the up arrow.'],
     'Wind: a sail pushes you. Kite: it carries you above the road.',
     'Trampoline: it waits behind you. Square wheels: for the driver ahead of you, for a little while.',
     'Brass band: everybody ahead starts to dance. If you lead, those behind you do.',
-    'On the Easy level, the kart follows the road with you. The down arrow slows down.',
+    'On the Easy level, the kart follows the road with you.',
+    ['', 'The down arrow slows down.'],
   ],
   options: { track: 'Track', level: 'Level', pilot: 'Driver', view: 'View' },
   tracks: { potager: 'Giant garden', plage: 'Dune bay', montagne: 'Fir tree pass' },
@@ -152,7 +161,7 @@ export const en: Texts = {
   },
   drift: 'Drift',
   noBonus: 'Bonus',
-  hint: 'To steer, hold one side or an arrow, or slide your thumb.',
+  hint: ['To steer, hold one side or slide your thumb.', 'To steer, hold an arrow.'],
   ready: 'On your wheels…',
   go: 'Go!',
   lap: (lap, laps) => `Lap ${lap}/${laps}`,

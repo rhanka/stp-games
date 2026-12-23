@@ -1,4 +1,5 @@
 /** Every text of the game. The statuses fit on one line at 360 px: 38 characters at most. Helps have 60 at most. */
+import type { Words } from '../../core/words';
 import type { Way } from './controls';
 import type { Surprise } from './rules';
 import type { Level, SectorId, Trip } from './sectors';
@@ -7,7 +8,7 @@ export interface Texts {
   title: string;
   summary: string;
   learning: string;
-  rules: string[];
+  rules: Words[];
   options: { trip: string; level: string; steering: string; view: string };
   trips: Record<Trip, string>;
   levels: Record<Level, string>;
@@ -65,7 +66,7 @@ export const fr: Texts = {
     'La glace file vite. Deux morceaux d’argile se recollent. Une comète creuse s’ouvre en deux coups.',
     'Ce qui sort par un bord revient par le bord d’en face, là où les balises s’allument.',
     'Le bouclier prend le premier choc, puis il revient tout seul.',
-    'Au clavier : flèches gauche et droite pour tourner, haut pour pousser, Espace pour frapper, X ou bas pour le câble.',
+    ['', 'Au clavier : flèches gauche et droite pour tourner, haut pour pousser, Espace pour frapper, X ou bas pour le câble.'],
   ],
   options: { trip: 'Voyage', level: 'Niveau', steering: 'Pilotage', view: 'Vue' },
   trips: { proche: 'La rade', anneaux: 'Les anneaux', large: 'Le grand large', sansfin: 'Sans fin' },
@@ -141,7 +142,7 @@ export const en: Texts = {
     'Ice flies off fast. Two pieces of clay stick together again. A hollow comet opens in two blows.',
     'What leaves through an edge comes back through the opposite one, where the buoys light up.',
     'The shield takes the first hit, then comes back by itself.',
-    'On a keyboard: left and right arrows to turn, up to push, Space to strike, X or down for the line.',
+    ['', 'On a keyboard: left and right arrows to turn, up to push, Space to strike, X or down for the line.'],
   ],
   options: { trip: 'Trip', level: 'Level', steering: 'Steering', view: 'View' },
   trips: { proche: 'The harbour', anneaux: 'The rings', large: 'The open sky', sansfin: 'Endless' },

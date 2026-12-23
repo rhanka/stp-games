@@ -6,7 +6,7 @@ import type { Color } from '../../gl/types';
 import { multiply } from '../matrix';
 import { createOrbit, type Orbit, type OrbitInit } from '../orbit';
 import { pickCell, pickRay, project, projectWith } from '../picking';
-import { BEHIND, PLANKS, UNDER, WOODS, drawThings } from '../places/table';
+import { ALARM, BEHIND, PLANKS, UNDER, WOODS, drawThings } from '../places/table';
 import { type Solid, enterSolid } from '../solid';
 import type { Area, Camera, MutableVec3, Renderer3D, Vec3 } from '../types';
 import type { ShownPiece } from './playback';
@@ -617,6 +617,12 @@ export function drawRing(r3: Renderer3D, x: number, z: number, radius: number, w
     r3.box(0, 0, radius, length, height, width, color);
     r3.pop();
   }
+}
+
+/** Around a piece in danger or taken: the red between two lines of ivory, so that it shows on both woods and in the shade. */
+export function drawAlarm(r3: Renderer3D, x: number, z: number, radius: number): void {
+  drawRing(r3, x, z, radius, 0.15, 0.04, WOODS.boxwood);
+  drawRing(r3, x, z, radius, 0.085, 0.08, ALARM);
 }
 
 /** Along the inner edge of a square. `inset` leaves room for another frame around it. */

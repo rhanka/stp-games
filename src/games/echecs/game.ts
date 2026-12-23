@@ -2,6 +2,8 @@
 import { signal } from '@preact/signals';
 import type { Action, GameContext, GameInstance, GameView, InputEvent, Outcome, Renderer, Renderer3D } from '../../core/contract';
 import type { BoardEvent, BoardListener } from '../../gl3d/board/events';
+import { travelTime } from '../../gl3d/board/playback';
+import { soundsOf } from '../../gl3d/board/sounds';
 import { eventsOfMove, eventsOfTakeBack } from './events';
 import {
   PROMOTION_PANEL, TAKE_BACK_BUTTON,
@@ -108,6 +110,7 @@ export class ChessGame implements GameInstance, Scene {
       },
     };
     this.listeners.add((events) => solid.show(events));
+    if (ctx.sound) this.listeners.add(soundsOf(ctx.sound, 8, (distance) => (this.reducedMotion ? 0 : this.in3D ? travelTime(distance) : MOVE_TIME)));
     this.announce();
     this.startThinking();
   }
@@ -312,11 +315,11 @@ export class ChessGame implements GameInstance, Scene {
     } else if (focus.onButton) {
       if (action === 'up') focus.onButton = false;
     } else {
-      const shown = this.bottom === WHITE ? focus.square : 63 - focus.square;
-      const row = (shown >> 3) + (action === 'down' ? 1 : action === 'up' ? -1 : 0);
-      const col = (shown & 7) + (action === 'right' ? 1 : action === 'left' ? -1 : 0);
-      if (row > 7) focus.onButton = true;
-      else if (row >= 0 && col >= 0 && col < 8) focus.square = this.bottom === WHITE ? row * 8 + col : 63 - row * 8 - col;
+      const { columns, rows } = this.solid.step(action === 'right' ? 1 : action === 'left' ? -1 : 0, action === 'down' ? 1 : action === 'up' ? -1 : 0);
+      const row = (focus.square >> 3) + rows;
+      const col = (focus.square & 7) + columns;
+      if (row >= 0 && row < 8 && col >= 0 && col < 8) focus.square = row * 8 + col;
+      else if (action === 'down') focus.onButton = true; // the button is under the board, on the side of the player
       this.lastFocus = focus.square;
     }
   }

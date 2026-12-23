@@ -62,7 +62,7 @@ const meta: GameMeta = {
     ...fr.rulesOrder,
     ...fr.rulesRipe,
     'Chaque niveau a un but affiché en haut et un nombre limité de coups. Sans coup possible, le plateau se mélange tout doux.',
-    'Au clavier : flèches pour viser, Entrée pour choisir ; X passe du plateau aux boutons.',
+    ['', 'Au clavier : flèches pour viser, Entrée pour choisir ; X passe du plateau aux boutons.'],
   ],
   players: 1,
   view: VIEW,

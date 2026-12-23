@@ -15,6 +15,7 @@ import { en, fr, nameOf } from './texts';
 import { piecesOf } from './pieces';
 import { createTones } from './tones';
 import { WORLDS } from './worlds';
+import { toldBy } from '../../shell/message';
 
 const { meta } = module;
 const create = (options: Record<string, string> = {}, seed = 3) => module.create(createTestContext({ seed, meta, options }));
@@ -198,13 +199,14 @@ describe('the camp', () => {
     expect(createRecordingRenderer3D({ ...meta.view, reducedMotion: true }).record(full).stats().instances).toBeGreaterThan(few * 2);
   });
 
-  it('leaves its sentence to the card, and says it again once the round begins', () => {
+  it('leaves its sentence to the card, but the count of the house to the page, and says it again once the round begins', () => {
     const game = create();
-    expect(game.written!.value).toBe(true);
     for (const page of PAGES) {
-      // What the status says is on the card, in the words of the card: the name, or the step and the footprints left.
+      expect(game.written!.value, page).toBe(page !== 'house');
+      // What the status says is on the card, in the words of the card: the name, or the step and the footprints left. The card of the house names a thing.
       const said = page === 'path' ? [fr.step(1, PATH.length), fr.left(PATH[0].at)] : page === 'house' ? [fr.things.tapis] : [game.status.value.split(' : ')[0]];
       expect(flat(game).texts(), page).toEqual(expect.arrayContaining(said));
+      expect(toldBy(game).status, page).toBe(page === 'house' ? fr.houseStatus(0, THING_IDS.length) : '');
       press(game, 'down');
     }
     press(game, 'primary');

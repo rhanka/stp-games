@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { InputEvent } from '../../core/contract';
-import { advance, createRecordingRenderer, createTestContext, press, STEP } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, press, STEP, testTheme } from '../../core/testing';
 import { createTutorial } from '../../core/tutorial';
+import { rulesFor } from '../../core/words';
+import { luminance } from '../../gl/color';
+import type { Color } from '../../gl/types';
 import { project } from '../../gl3d/picking';
 import { RecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3, Vec3 } from '../../gl3d/types';
@@ -38,14 +41,14 @@ const byKey = (game: Game, turn: number) => press(game, (['left', 'primary', 'ri
 
 it('says what to do, from the launcher to the first step', () => {
   const game = open();
-  expect(game.status.value).toBe('Balle 1 sur 3. Tire, puis lâche !');
+  expect(game.status.value).toBe('Balle 1 sur 3. Tire, puis lâche !');
   expect(game.hint!.value).toBe('Ouvre les trois serrures du vieux coffre.');
   finger(game, 'down', 100, 300);
   finger(game, 'move', 100, 420);
   advance(game, 0.2);
   finger(game, 'up', 100, 420);
   advance(game, 0.2);
-  expect(game.status.value).toBe('Le coffre du marin : 0 sur 3');
+  expect(game.status.value).toBe('Le coffre du marin : 0 sur 3');
 });
 
 it.each([['one finger', byFinger], ['the keyboard', byKey]] as const)('goes from the launch to the end with %s alone', (_, touch) => {
@@ -69,15 +72,15 @@ it('gives the same round twice for the same seed and the same gestures', () => {
 it('tells the whole story at the easy level, and says it once', () => {
   // Both flippers together, as a small child plays: 40 rounds out of 40 were told so.
   const { game, seen } = playToTheEnd({ niveau: 'facile', doigts: 'ensemble' }, byFinger, 5);
-  expect(game.outcome.value).toEqual({ result: 'won', score: game.score.value, message: 'L’histoire est racontée ! Ben Gunn avait mis le trésor à l’abri. Il est à toi !' });
+  expect(game.outcome.value).toEqual({ result: 'won', score: game.score.value, message: 'L’histoire est racontée ! Ben Gunn avait mis le trésor à l’abri. Il est à toi !' });
   expect(game.hint!.value).toBe('');
-  expect(game.status.value).toBe('La croix rouge : 2 sur 2');
+  expect(game.status.value).toBe('La croix rouge : 2 sur 2');
   expect(game.chapter!.value).toEqual({ name: 'La croix rouge', count: '2/2' });
   const text = seen.join('\n');
   // The total of a step stays the same while its goals are reached, and what is said when it is done comes before the next goal.
   for (const sentence of [
-    'Le coffre du marin : 1 sur 3 |', 'Le départ : 0 sur 1 | Une carte ! Elle montre une île et une croix rouge.', 'Le départ : 0 sur 1 | Monte par la passerelle',
-    'Le fortin : 1 sur 4 |', 'La croix rouge : 1 sur 2 | Le trou est vide ! Cherche dans la grotte.',
+    'Le coffre du marin : 1 sur 3 |', 'Le départ : 0 sur 1 | Une carte ! Elle montre une île et une croix rouge.', 'Le départ : 0 sur 1 | Monte par la passerelle',
+    'Le fortin : 1 sur 4 |', 'La croix rouge : 1 sur 2 | Le trou est vide ! Cherche dans la grotte.',
   ]) expect(text).toContain(sentence);
 });
 
@@ -86,8 +89,8 @@ it('says how many balls are left, then where the story stopped', () => {
     if (!round.status.value.startsWith('Il reste')) byFinger(round, turn); // else the next ball leaves before its number is read
   });
   const statuses = seen.map((line) => line.split(' | ')[0]);
-  expect(statuses).toEqual(expect.arrayContaining(['La balle revient !', 'Il reste 2 balles.', 'Dernière balle.', 'Balle 2 sur 3. Tire, puis lâche !']));
-  expect(game.outcome.value).toEqual({ result: 'lost', score: game.score.value, message: expect.stringMatching(/^La dernière balle est partie, à l’étape « .+ »\.$/) });
+  expect(statuses).toEqual(expect.arrayContaining(['La balle revient !', 'Il reste 2 balles.', 'Dernière balle.', 'Balle 2 sur 3. Tire, puis lâche !']));
+  expect(game.outcome.value).toEqual({ result: 'lost', score: game.score.value, message: expect.stringMatching(/^La dernière balle est partie, à l’étape « .+ »\.$/) });
 });
 
 describe('the options', () => {
@@ -96,14 +99,17 @@ describe('the options', () => {
     expect(labels('niveau')).toEqual(['Facile', 'Moyen', 'Difficile']);
     expect(labels('table')).toBeUndefined(); // one story is no choice
     expect(meta).toMatchObject({ fingers: 2 });
-    expect(meta.rules.at(-2)).toMatch(/^Facile et Moyen : un bon tir se courbe/);
-    expect(meta.rules.at(-1)).toMatch(/^Au clavier, la touche V/);
+    expect(meta.rules.at(-2)).toMatch(/^Facile et Moyen : un bon tir se courbe/);
+    expect(rulesFor(meta.rules, 'keys').at(-1)).toMatch(/^Au clavier, la touche V/);
+    expect(rulesFor(meta.rules, 'touch').at(-1)).toMatch(/^Facile et Moyen/);
   });
   it('gives five balls at the easy level', () => {
-    expect(open({ niveau: 'facile' }).status.value).toBe('Balle 1 sur 5. Tire, puis lâche !');
-    expect(open({ niveau: 'difficile' }).status.value).toBe('Balle 1 sur 3. Tire, puis lâche !');
+    expect(open({ niveau: 'facile' }).status.value).toBe('Balle 1 sur 5. Tire, puis lâche !');
+    expect(open({ niveau: 'difficile' }).status.value).toBe('Balle 1 sur 3. Tire, puis lâche !');
   });
 });
+
+const isColor = (arg: unknown) => Array.isArray(arg) && arg.length === 4 && arg.every((part) => part >= 0 && part <= 1);
 
 describe('the flat view', () => {
   it('draws what the ball can hit, on every table, inside the view and without a text', () => {
@@ -131,6 +137,23 @@ describe('the flat view', () => {
           expect(discs.some(([x, y]) => near(x, 180 + 26 * s.cx) && near(y, 18 + 26 * s.cz)), `${name}: a disc at ${s.cx}, ${s.cz}`).toBe(true);
         }
       }
+    }
+  });
+
+  it('is less lit in the evening, but its lamps are not', () => {
+    for (const name of TABLE_NAMES) {
+      const calls = [false, true].map((dark) => {
+        const r = { ...createRecordingRenderer(meta.view), theme: { ...testTheme, dark } };
+        flatView(createRound(compile(TABLES[name]), 2)).render(r, null);
+        return r.calls;
+      });
+      const [day, evening] = calls.map((some) => some.map((call) => [JSON.stringify([call.method, ...call.args.filter((arg) => !isColor(arg))]), call.args.find(isColor)] as const));
+      expect(evening.map(([shape]) => shape), name).toEqual(day.map(([shape]) => shape));
+      const same = day.filter(([, color], i) => JSON.stringify(color) === JSON.stringify(evening[i][1])).length;
+      expect(same, name).toBeGreaterThan(0);
+      expect(same / day.length, name).toBeLessThan(0.5);
+      const light = (some: typeof day) => some.reduce((sum, [, color]) => sum + luminance(color as unknown as Color), 0);
+      expect(light(evening), name).toBeLessThan(0.9 * light(day));
     }
   });
 

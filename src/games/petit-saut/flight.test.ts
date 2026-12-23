@@ -154,6 +154,32 @@ describe('the kite', () => {
     expect(counter.feats).toMatchObject({ rivers, run, row: world.best, sky: world.tally.sky });
   });
 
+  it('counts at once the lantern of the row where it takes the hero, and of the one where it puts it down', () => {
+    const world = createWorld(createRandom(3), 'calme', worldOf('village').course);
+    ensureRows(world, 60);
+    const at = kitesOf(world)[0];
+    world.rows[at] = { ...(world.rows[at] as Meadow), ice: true, blocks: Array(COLUMNS).fill(0), spring: -1, lantern: 4, gift: { kind: 'kite', column: 4 } };
+    Object.assign(world.hog, { row: at, x: 3 });
+    world.best = at;
+    const counter = createCounter();
+    counter.observe(world, STEP);
+    requestHop(world, 'right');
+    const step = () => {
+      stepWorld(world, STEP);
+      return counter.observe(world, STEP);
+    };
+    while (!world.flight) step();
+    expect(counter.feats).toMatchObject({ lanterns: 1, ice: 1 });
+    while (!world.flight!.landing) step();
+    const { aim, toRow } = world.flight!;
+    Object.assign(world.rows[toRow], { lantern: aim, ice: true });
+    let last = false;
+    while (world.flight) last = step();
+    expect(last).toBe(true);
+    expect(counter.feats).toMatchObject({ lanterns: 2, ice: 2, sky: world.tally.sky });
+    expect(step()).toBe(false);
+  });
+
   it.each([['doux', '3d'], ['pixels', '3d'], ['pixels', '2d']])('points at the cell with an arrow over the scene, which nothing hides: %s, %s', (aspect, vue) => {
     progress.erase();
     progress.introduced = true;

@@ -48,15 +48,15 @@ export const GIANT_ROUND: Round = {
 export const ROUNDS: readonly Round[] = [
   {
     choices: ['Vif', '3D'],
-    hero: [{ when: /^Hérisson : prêt/, tap: FORWARD }],
+    hero: [{ when: /^Hérisson\s: prêt/, tap: FORWARD }],
     hops: [{ when: /^Prairie devant/, tap: FORWARD }, { when: /^(Chemin|Ruisseau) devant/, tap: FORWARD }],
   },
   {
     choices: ['Balade', 'Vallée d’avant', 'Doux', 'Vif', '3D'],
     hero: [
       { when: /^Clairière devant/, tap: HEROES },
-      { when: /^Hérisson : prêt/, tap: NEXT_HERO },
-      { when: /^Lapin : prêt/, tap: FORWARD },
+      { when: /^Hérisson\s: prêt/, tap: NEXT_HERO },
+      { when: /^Lapin\s: prêt/, tap: FORWARD },
     ],
     hops: [{ when: /^Clairière devant/, tap: FORWARD }, { when: /^(Piste|Rivière) devant|^Dos qui plongent/, tap: FORWARD }],
   },

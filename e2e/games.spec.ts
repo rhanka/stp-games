@@ -1,6 +1,6 @@
 // Plays every game of the built site in Chromium. A new game is covered without any change here.
 import { ids } from './catalogue';
-import { Driver, type Device } from './driver';
+import { DRAWN_LIMIT, Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
 import { drafts, fullRounds, otherViews, phone, roundOf } from './games';
 import { requested, runsOnce, WITNESS } from './selection';
@@ -9,9 +9,10 @@ import { requested, runsOnce, WITNESS } from './selection';
 const played = requested(process.env.E2E_GAMES, ids) ?? ids;
 
 async function playable(driver: Driver) {
-  // The two checks of the inputs can take 48 s each on the phone, more than the 90 s of the configuration. The rest gets
-  // 60 s: whole phone tests that passed took 21 to 34 s in CI. So a game that does not answer fails with the message of the check.
-  test.setTimeout(60_000 + 2 * driver.effectLimit);
+  // The two checks of the inputs can take 48 s each on the phone, and the two looks at the canvas 24 s each: more than the 90 s of the
+  // configuration. The rest gets 60 s: whole phone tests that passed took 21 to 34 s in CI. So a game that does not answer, or that
+  // draws nothing, fails with the message of the check.
+  test.setTimeout(60_000 + 2 * driver.effectLimit + 2 * DRAWN_LIMIT);
   await driver.open(drafts);
   await driver.start();
   await driver.expectDrawn();

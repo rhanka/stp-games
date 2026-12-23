@@ -50,23 +50,33 @@ export function createCounter(): Counter {
     if (at.kind === 'stream' && (at as Lane).items.some(({ dive }) => dive)) feats.dives++;
   };
 
+  /** The lantern of the row where the hero stands: at once, also when a kite or a seed takes it there or puts it down. The ones that a giant reaches are not all on its row. */
+  const gather = (world: World, big = false): boolean => {
+    const taken = world.tally.lanterns - world.tally.sky;
+    if (taken === lanterns) return false;
+    const on = rowAt(world, world.hog.row);
+    if (!big && on.kind !== 'stream' && on.ice) feats.ice += taken - lanterns;
+    feats.lanterns = lanterns = taken;
+    return true;
+  };
+
   return {
     feats,
     observe(world, dt) {
       const { hog, tally } = world;
       // The rows under a kite or a giant are not crossed: a run waits, and goes on after the landing.
       if (world.flight || world.giant || aloft) {
+        const big = aloft && world.giant !== null;
         if (!aloft) for (let index = best + 1; index <= world.best; index++) count(world, index);
         aloft = world.flight !== null || world.giant !== null;
         still = 0;
         best = feats.row = world.best;
         row = hog.row;
         landings = tally.landings;
-        const found = tally.lanterns - tally.sky;
-        if (feats.sky === tally.sky && feats.tossed === tally.tossed && lanterns === found) return false;
+        const gathered = gather(world, big);
+        if (feats.sky === tally.sky && feats.tossed === tally.tossed) return gathered;
         feats.sky = tally.sky;
         feats.tossed = tally.tossed;
-        feats.lanterns = lanterns = found;
         return true;
       }
       if (!hog.hop && !world.end) {
@@ -91,11 +101,7 @@ export function createCounter(): Counter {
       row = hog.row;
       feats.row = best;
       feats.nears = tally.nears;
-      if (tally.lanterns - tally.sky !== lanterns) {
-        const on = rowAt(world, hog.row);
-        if (on.kind !== 'stream' && on.ice) feats.ice += tally.lanterns - tally.sky - lanterns;
-        feats.lanterns = lanterns = tally.lanterns - tally.sky;
-      }
+      gather(world);
       const at = chapterAt(world.outline, hog.row);
       feats.efforts = Math.max(feats.efforts, at >> 1);
       return true;

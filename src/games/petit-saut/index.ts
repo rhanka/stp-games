@@ -10,6 +10,7 @@ import { CELL, CHOOSE, inside, padAt, VIEW } from './layout';
 import { PATH, PRINTS, printsOf, stepOf, stepsDone } from './path';
 import { isWorldOpen, progress, TRACE_TIME } from './progress';
 import { createWorld, type Direction, GIANT, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
+import { createSounds } from './sounds';
 import { createStage } from './stage';
 import { fr as texts, nameOf } from './texts';
 import { createFlatView, createPortraits } from './view';
@@ -65,6 +66,8 @@ const STRAIGHT = 1.5;
 const NOTICE_TIME = 2.5;
 /** Seconds during which the help tells what has just been won. */
 const NEWS_TIME = 4;
+/** What a giant adds to the tension of the music. */
+const GIANT_TENSION = 0.35;
 
 function create(ctx: GameContext): GameInstance {
   const wanted = worldOf(ctx.options.monde);
@@ -80,6 +83,7 @@ function create(ctx: GameContext): GameInstance {
   const former = progress.current.tossed;
   const record = giants ? 0 : progress.current.best[data.id];
   const stage = createStage(world, () => hero, wake);
+  const listen = createSounds(ctx.sound, world);
   const init = { data, stage, texts, record, trail: wake };
   const look: Look = ctx.options.aspect === 'doux' ? 'doux' : 'pixels';
   const portraits = createPortraits();
@@ -94,12 +98,12 @@ function create(ctx: GameContext): GameInstance {
 
   const describe = (): string => {
     if (chooser) return chooser.status;
+    if (world.end?.cause === 'time') return texts.timeUp;
     if (world.giant) {
       if (world.mode === 'balade' && world.giant.left < GIANT.warn) return texts.smaller;
       return world.mode === 'geant' && world.tally.hops > 0 ? texts.minute(Math.ceil(world.giant.left)) : texts.giant(words.giant);
     }
     if (world.flight) return world.flight.landing ? texts.landing : texts.flying;
-    if (world.end?.cause === 'time') return texts.timeUp;
     if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
     const ahead = rowAt(world, world.hog.row + 1);
     return words.ahead[ahead.kind !== 'meadow' && isSpecial(ahead) ? 'special' : ahead.kind];
@@ -123,9 +127,12 @@ function create(ctx: GameContext): GameInstance {
   const status = signal(describe());
   const help = signal<Words>(chooser ? texts.chooseHint : firstHint);
   const hint = computed(() => worded(help.value));
-  /** The card of the camp says what the status says. */
-  const written = signal(chooser !== null);
+  /** The card of the camp says what the status says, except in the house: it names one thing, and the status counts them all. */
+  const onCard = () => chooser !== null && chooser.page !== 'house';
+  const written = signal(onCard());
   const best = signal(0);
+  /** A giant has the drums with it: the music rises with it, and comes down when it is small again. */
+  const drums = signal(giants);
   const outcome = signal<Outcome | null>(null);
   /** Row at the camera of the flat view; it glides after the hero. */
   let camera = 0;
@@ -199,7 +206,7 @@ function create(ctx: GameContext): GameInstance {
     ({ hero, hat, trail } = current);
     help.value = chooser?.hint ?? firstHint;
     status.value = describe();
-    written.value = open;
+    written.value = onCard();
   }
 
   /** What the player answers in the camp: true to play. */
@@ -210,6 +217,7 @@ function create(ctx: GameContext): GameInstance {
     }
     status.value = describe();
     help.value = chooser!.hint;
+    written.value = onCard();
   }
 
   function hop(direction: Direction): void {
@@ -223,6 +231,7 @@ function create(ctx: GameContext): GameInstance {
     }
     if (requestHop(world, direction) !== 'blocked') return;
     notice = NOTICE_TIME;
+    ctx.sound?.('tap');
     status.value = texts.blocked;
   }
 
@@ -281,6 +290,7 @@ function create(ctx: GameContext): GameInstance {
     }
     const { landings, lanterns, giants: grown } = world.tally;
     stepWorld(world, dt);
+    listen();
     stage.update(dt);
     news = Math.max(0, news - dt);
     const counted = counter.observe(world, dt);
@@ -303,6 +313,7 @@ function create(ctx: GameContext): GameInstance {
     if (!world.end && notice > 0) status.value = texts.blocked;
     else if (world.end || landed || !world.hog.hop) status.value = describe();
     best.value = giants ? world.tally.tossed : world.best;
+    drums.value = world.giant !== null && !world.giant.leaving;
     if (world.best > 0) tellChapter();
     // At once: the page can be closed at any time.
     if (world.tally.lanterns !== lanterns || (counted && progress.finishes(data.id, counter.feats, kept.feats))) keep();
@@ -315,6 +326,7 @@ function create(ctx: GameContext): GameInstance {
     outcome,
     hint,
     written,
+    tension: computed(() => Math.min(1, best.value / 80 + (drums.value ? GIANT_TENSION : 0))),
     input,
     update,
     // On firm ground, with nothing asked and no finger down. A flight from a spring and a slide are hops; belts and backs are no meadow.

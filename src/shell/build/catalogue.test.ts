@@ -1,11 +1,11 @@
 // The cards and the pictures of the catalogue, against the games themselves.
 import { expect, it } from 'vitest';
-import css from '@sentropic/design-system-themes/css/sent-tech.css?raw';
+import design from '@sentropic/design-system-themes/css/sent-tech.css?raw';
 import cards from 'virtual:cards';
 import pictures from 'virtual:pictures';
 import spare from 'virtual:spare-pictures';
 import type { GameModule } from '../../core/contract';
-import { createRecordingRenderer, testTheme, type DrawCall } from '../../core/testing';
+import { createRecordingRenderer, darkTestTheme, testTheme, type DrawCall } from '../../core/testing';
 import type { Renderer, TextOptions, Theme } from '../../gl/types';
 import { prepareCover } from '../catalogue/cover';
 import { existingGames } from '../catalogue/existingGames';
@@ -15,10 +15,13 @@ import { behindBox, describeGames, withoutBox } from './catalogue';
 import { modules } from './modules';
 import { estimateWidth, recordPicture } from './pictures';
 import { themeFromCss } from './theme';
+import values from '../theme/games.css?raw';
 
 const games = Object.values(modules);
 /** Those that have a box: a draft has none yet. */
 const listed = games.filter(({ meta }) => !meta.draft);
+/** What the page loads, in this order. */
+const css = `${design}\n${values}`;
 /** Every game can draw its own picture, those that have a painted box too: a box can be taken away. */
 const drawings = describeGames(css).pictures;
 const [light, dark] = [themeFromCss(css, false), themeFromCss(css, true)];
@@ -52,16 +55,20 @@ it('completes the card of an older game with the shared file, which describes on
 });
 
 it('reads the same colours as a browser in the style sheet, and stops on what it cannot read', () => {
-  // testTheme was read in a browser. Its accent is outside sRGB: ways to bring it back differ by a few steps of 1/255.
-  const flat = ({ dark: _, fontFamily: __, titleFamily: ___, labelFamily: ____, pieces, ...colours }: Theme) => [...Object.values(colours), ...pieces].flat() as number[];
-  const [read, expected] = [flat(light), flat(testTheme)];
-  expect(read).toHaveLength(expected.length);
-  read.forEach((channel, index) => expect(Math.abs(channel - expected[index])).toBeLessThan(4 / 255));
-  expect(dark.dark).toBe(true);
-  // oklch(96% 0.005 250) and oklch(15% 0.012 250) are nearly white and nearly black.
-  expect(Math.min(...dark.text.slice(0, 3))).toBeGreaterThan(0.9);
-  expect(Math.max(...dark.background.slice(0, 3))).toBeLessThan(0.1);
-  expect(() => themeFromCss(css.replace('--st-semantic-text-muted: #64748b', '--st-semantic-text-muted: lab(1 2 3)'), false)).toThrow('lab(1 2 3)');
+  // The themes of the tests of the games are those of the page.
+  const flat = ({ dark: _, fontFamily: __, titleFamily: ___, labelFamily: ____, pieces, vivid, ...colours }: Theme) => [...Object.values(colours), ...pieces, ...vivid].flat() as number[];
+  for (const [read, expected] of [[light, testTheme], [dark, darkTestTheme]]) {
+    expect(read.dark).toBe(expected.dark);
+    expect(flat(read)).toHaveLength(flat(expected).length);
+    flat(read).forEach((channel, index) => expect(Math.abs(channel - flat(expected)[index])).toBeLessThan(1 / 255));
+  }
+  // The sheet of the design system alone is written in another way: oklch(96% 0.005 250) and oklch(15% 0.012 250) are nearly white and nearly black.
+  const alone = themeFromCss(design, true);
+  expect(Math.min(...alone.text.slice(0, 3))).toBeGreaterThan(0.9);
+  expect(Math.max(...alone.background.slice(0, 3))).toBeLessThan(0.1);
+  // Outside sRGB: ways to bring it back differ by a few steps of 1/255.
+  [0, 0x67 / 255, 0xa5 / 255].forEach((channel, index) => expect(Math.abs(themeFromCss(design, false).accent[index] - channel)).toBeLessThan(4 / 255));
+  expect(() => themeFromCss(design.replace('--st-semantic-text-muted: #64748b', '--st-semantic-text-muted: lab(1 2 3)'), false)).toThrow('lab(1 2 3)');
   expect(() => themeFromCss('', false)).toThrow('surface-default');
   expect(() => themeFromCss('', true)).toThrow('No block');
 });
@@ -136,6 +143,6 @@ it('keeps two lists of shapes for a game that draws something else in the dark',
   };
   const picture = recordPicture({ ...twoFaced, create: (ctx) => twoFaced.create({ ...ctx, options: { mode: 'duo' } }) }, light, dark);
   const methods = (theme: Theme) => callsOf(picture.view, theme, (r) => drawPicture(r, picture, theme.dark)).map((call) => read(call, theme));
-  expect(methods(light)).toEqual([{ words: 'rect|15,23,42,255|center|middle|normal', numbers: [1, 1, 3, 3, 1, 0, 0] }]);
+  expect(methods(light)).toEqual([{ words: `rect|${light.text.map((channel) => Math.round(channel * 255)).join()}|center|middle|normal`, numbers: [1, 1, 3, 3, 1, 0, 0] }]);
   expect(methods(dark)).toEqual([{ words: expect.stringMatching(/^circle\|/), numbers: [5, 5, 2, 0, 0, 0] }]);
 });

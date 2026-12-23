@@ -1,7 +1,8 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import { mix, withAlpha } from '../../gl/color';
-import type { Renderer } from '../../gl/types';
+import type { Color, Renderer, Theme } from '../../gl/types';
+import { drawMarkBox, drawPlate, drawTable, drawTile, type Tone, woodsOf } from '../../gl/wood';
 import { drawFace } from './art';
 import {
   FINISH_VISIBLE_SECONDS,
@@ -30,7 +31,7 @@ const meta: GameMeta = {
     'Retourne deux cartes à la fois pour trouver les paires identiques.',
     'Si les cartes sont identiques, tu gagnes la paire et tu rejoues.',
     "Sinon, les cartes se retournent ; à deux joueurs, c'est au tour de l'autre joueur.",
-    'Au clavier, déplace le curseur avec les flèches et appuie sur Entrée pour retourner une carte.',
+    ['', 'Au clavier, déplace le curseur avec les flèches et appuie sur Entrée pour retourner une carte.'],
   ],
   players: '1-2',
   view: VIEW,
@@ -84,9 +85,15 @@ function fitTextSize(
   return size;
 }
 
+/** On ivory, in both lights. */
+const TOKENS: readonly [Color, Color] = [[0.12, 0.4, 0.64, 1], [0.7, 0.23, 0.13, 1]];
+const ACTIVE: Color = [0.64, 0.4, 0.1, 1];
+/** The back of a card: lacquer, with a line and a motif of brass. */
+const LACQUER: Tone = { face: [0.13, 0.34, 0.31, 1], light: [0.38, 0.6, 0.55, 1], edge: [0.05, 0.15, 0.14, 1], mark: [0.95, 0.76, 0.38, 1] };
+
 /** Player 1 is a filled circle, player 2 a triangle: shape backs up the colour. */
 function drawPlayerToken(r: Renderer, player: 0 | 1, cx: number, cy: number, radius: number, alpha = 1): void {
-  const color = withAlpha(r.theme.pieces[player], alpha);
+  const color = withAlpha(TOKENS[player], alpha);
   if (player === 0) {
     r.circle(cx, cy, radius, color);
   } else {
@@ -98,14 +105,13 @@ function drawPlayerToken(r: Renderer, player: 0 | 1, cx: number, cy: number, rad
 }
 
 function drawHeader(r: Renderer, state: MemoryState): void {
-  const { theme } = r;
+  const { ivory } = woodsOf(r.theme);
   const pillY = 8;
   const pillHeight = 44;
   if (state.playerCount === 1) {
     const label = `Essais : ${state.attempts[0]} · Paires : ${state.matchedPairs}/${state.pairCount}`;
-    r.rect(12, pillY, r.width - 24, pillHeight, theme.surface, { radius: 12 });
-    r.rect(12, pillY, r.width - 24, pillHeight, theme.border, { radius: 12, stroke: 2 });
-    r.text(label, r.width / 2, pillY + pillHeight / 2, fitTextSize(r, label, r.width - 48, 16, 'bold'), theme.text, {
+    drawPlate(r, 12, pillY, r.width - 24, pillHeight, 12);
+    r.text(label, r.width / 2, pillY + pillHeight / 2 - 1, fitTextSize(r, label, r.width - 48, 16, 'bold'), ivory.mark, {
       baseline: 'middle',
       weight: 'bold',
     });
@@ -115,22 +121,17 @@ function drawHeader(r: Renderer, state: MemoryState): void {
     for (const player of [0, 1] as const) {
       const x = 12 + player * (pillWidth + gap);
       const active = state.currentPlayer === player && state.phase !== 'finished';
-      r.rect(x, pillY, pillWidth, pillHeight, active ? mix(theme.accent, theme.surface, 0.84) : theme.surface, {
-        radius: 12,
-      });
-      r.rect(x, pillY, pillWidth, pillHeight, active ? theme.accent : theme.border, {
-        radius: 12,
-        stroke: active ? 4 : 2,
-      });
+      drawPlate(r, x, pillY, pillWidth, pillHeight, 12);
+      r.rect(x, pillY, pillWidth, pillHeight, active ? ACTIVE : ivory.edge, { radius: 12, stroke: active ? 4 : 2 });
       drawPlayerToken(r, player, x + 24, pillY + pillHeight / 2, 10, active ? 1 : 0.4);
       const name = `Joueur ${player + 1}`;
-      r.text(name, x + 42, pillY + 16, fitTextSize(r, name, pillWidth - 52, 14, 'bold'), theme.text, {
+      r.text(name, x + 42, pillY + 16, fitTextSize(r, name, pillWidth - 52, 14, 'bold'), ivory.mark, {
         align: 'left',
         baseline: 'middle',
         weight: 'bold',
       });
       const count = `${state.pairs[player]} ${pairWord(state.pairs[player])}`;
-      r.text(count, x + 42, pillY + 34, fitTextSize(r, count, pillWidth - 52, 12), theme.textSecondary, {
+      r.text(count, x + 42, pillY + 34, fitTextSize(r, count, pillWidth - 52, 12), ivory.mark, {
         align: 'left',
         baseline: 'middle',
       });
@@ -144,23 +145,24 @@ interface DrawCardOptions {
   revealAge: number;
 }
 
+const DOT: Color = [0.95, 0.76, 0.38, 0.55];
 /** Diamond-in-a-circle motif shared by every card back, plus a quiet dot pattern. */
 function drawCardBack(r: Renderer, rect: CardRect): void {
-  const { theme } = r;
   const cx = rect.x + rect.width / 2;
-  const cy = rect.y + rect.height / 2;
+  const cy = rect.y + rect.height / 2 - 1.5;
   const stepX = rect.width / 4;
   const stepY = rect.height / 4;
   for (const dx of [-stepX, 0, stepX]) {
     for (const dy of [-stepY, 0, stepY]) {
       if (dx === 0 && dy === 0) continue;
-      r.circle(cx + dx, cy + dy, Math.min(rect.width, rect.height) * 0.035, withAlpha(theme.textMuted, 0.4));
+      r.circle(cx + dx, cy + dy, Math.min(rect.width, rect.height) * 0.03, DOT);
     }
   }
   const du = Math.min(rect.width, rect.height) * 0.3;
-  r.poly([cx, cy - du, cx + du * 0.72, cy, cx, cy + du, cx - du * 0.72, cy], withAlpha(theme.accent, 0.9));
-  r.circle(cx, cy, du * 0.34, theme.raised);
-  r.circle(cx, cy, du * 0.15, theme.accent);
+  r.poly([cx, cy - du, cx + du * 0.72, cy, cx, cy + du, cx - du * 0.72, cy], LACQUER.mark);
+  r.circle(cx, cy, du * 0.34, LACQUER.face);
+  r.circle(cx, cy, du * 0.15, LACQUER.mark);
+  r.rect(rect.x + 5, rect.y + 5, rect.width - 10, rect.height - 13, DOT, { radius: 6, stroke: 1.5 });
 }
 
 function drawMatchedBadge(r: Renderer, rect: CardRect): void {
@@ -187,12 +189,9 @@ function drawMatchedBadge(r: Renderer, rect: CardRect): void {
 }
 
 function drawCursor(r: Renderer, rect: CardRect): void {
-  const { theme } = r;
+  const { mark, markRim } = woodsOf(r.theme);
   const grow = 4;
-  r.rect(rect.x - grow, rect.y - grow, rect.width + grow * 2, rect.height + grow * 2, theme.accent, {
-    radius: 14,
-    stroke: 4,
-  });
+  drawMarkBox(r, rect.x - grow + 1, rect.y - grow + 1, rect.width + grow * 2 - 2, rect.height + grow * 2 - 2, 13);
   // Small filled diamonds at the corners, so the cursor reads by shape too.
   const corners: readonly (readonly [number, number])[] = [
     [rect.x - grow, rect.y - grow],
@@ -201,9 +200,16 @@ function drawCursor(r: Renderer, rect: CardRect): void {
     [rect.x + rect.width + grow, rect.y + rect.height + grow],
   ];
   for (const [cornerX, cornerY] of corners) {
-    const d = 5;
-    r.poly([cornerX, cornerY - d, cornerX + d, cornerY, cornerX, cornerY + d, cornerX - d, cornerY], theme.accent);
+    for (const d of [7, 5]) r.poly([cornerX, cornerY - d, cornerX + d, cornerY, cornerX, cornerY + d, cornerX - d, cornerY], d === 7 ? markRim : mark);
   }
+}
+
+/** The face of a card: the paper of the theme, dark in the evening, for the drawings have the colours of the theme. */
+const papers = new WeakMap<Theme, Tone>();
+function paperOf(theme: Theme): Tone {
+  let paper = papers.get(theme);
+  if (!paper) papers.set(theme, (paper = { face: theme.raised, light: mix(theme.raised, theme.text, theme.dark ? 0.35 : 0), edge: theme.borderStrong, mark: theme.text }));
+  return paper;
 }
 
 function drawCard(
@@ -215,8 +221,8 @@ function drawCard(
 ): void {
   const { theme } = r;
   const radius = 10;
-  r.rect(rect.x, rect.y, rect.width, rect.height, theme.raised, { radius });
-  r.rect(rect.x, rect.y, rect.width, rect.height, theme.borderStrong, { radius, stroke: 2 });
+  r.rect(rect.x - 1, rect.y + 4, rect.width + 2, rect.height + 1, woodsOf(theme).shades[1], { radius: radius + 1 });
+  drawTile(r, rect.x, rect.y, rect.width, rect.height, phase === 'hidden' ? LACQUER : paperOf(theme), radius, 3);
 
   if (phase === 'hidden') {
     drawCardBack(r, rect);
@@ -382,11 +388,8 @@ function createGame(ctx: GameContext): GameInstance {
       syncScore();
     },
     render(r: Renderer) {
-      const { theme } = r;
-      r.clear(theme.background);
+      drawTable(r);
       drawHeader(r, state);
-      r.rect(8, layout.panelY, r.width - 16, layout.panelHeight, theme.surface, { radius: 16 });
-      r.rect(8, layout.panelY, r.width - 16, layout.panelHeight, theme.border, { radius: 16, stroke: 2 });
       for (const rect of layout.cards) {
         const card = state.cards[rect.index];
         const isPending =
