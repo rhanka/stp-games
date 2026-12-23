@@ -108,7 +108,7 @@ export interface SceneLook {
  */
 export interface Renderer3D {
   readonly theme: Theme;
-  /** Logical size, equal to `meta.view`. */
+  /** Logical size of the box: `meta.view`, or the stage of a screen held flat for a game with `meta.wide`. */
   readonly width: number;
   readonly height: number;
   /**

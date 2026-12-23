@@ -9,7 +9,7 @@ import { project } from '../../gl3d/picking';
 import { cellCentre, HEDGE, mazeLayout, VIEW } from './layout';
 import { isOpen, type Maze } from './rules';
 import { paletteFor } from './view';
-import { gardenCamera, HEIGHTS } from './view3d';
+import { gardenCamera, HEIGHTS, LIGHT_HEIGHT } from './view3d';
 
 export interface Picture {
   width: number;
@@ -32,8 +32,7 @@ export interface Edge { col: number; row: number; dir: 'right' | 'down'; hedge: 
 type Place = (x: number, y: number, height: number) => readonly [number, number];
 /** The two views, in the order of the readings. */
 export const VIEWS = ['2D', '3D'] as const;
-/** Height of the lights in the 3D view, and points of the colour of a light, on 81 around its centre, that make one. */
-const LIGHT_HEIGHT = 0.3;
+/** Points of the colour of a light, on 81 around its centre, that make one. */
 const LIT = 3;
 
 const placesOf = (cols: number, rows: number): Place[] => {

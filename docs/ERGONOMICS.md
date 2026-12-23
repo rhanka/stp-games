@@ -22,7 +22,7 @@ after a deployment, close every tab of the site, or accept the update on the cat
 ## Count the pictures of a game
 
 `?debug=images`, before the `#` too, shows a small counter at the foot of the screen, made to be photographed: pictures per second, the longest frame of the last five
-seconds, the level, then the size of the canvas and its pixels for one of the page. It counts the frames that the game draws: a round that waits draws none.
+seconds, the level, then the size of the canvas and its pixels for one of the page, and that of the scene when it has fewer pixels. It counts the frames that the game draws: a round that waits draws none.
 
 ## Rules
 
