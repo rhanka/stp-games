@@ -42,6 +42,7 @@ import {
   uncover,
 } from './rules';
 import type { BoardState, LevelId } from './rules';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const facile = LEVELS.facile;
 const layout = layoutFor(facile);
@@ -1221,4 +1222,8 @@ describe('legibility', () => {
     expect(game.status.value).toBe('Case déjà ouverte.');
     game.dispose();
   });
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('calm');
 });

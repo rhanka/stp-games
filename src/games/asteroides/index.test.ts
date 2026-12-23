@@ -5,6 +5,7 @@ import { createTutorial } from '../../core/tutorial';
 import { project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
+import { energyOf, playedAs } from '../../shell/catalogue/organise';
 import { createEye, sceneX, sceneZ } from './eye';
 import module from './index';
 import { BUTTON, GAUGE, VIEW } from './layout';
@@ -184,4 +185,11 @@ describe('tutorial', () => {
     }
     tutorial.stop();
   });
+});
+
+it('is lively for the time limits', () => {
+  expect(energyOf(meta)).toBe('lively');
+  // Without an end, the trip is more so.
+  expect(energyOf(playedAs(meta, { voyage: 'large' }))).toBe('lively');
+  expect(energyOf(playedAs(meta, { voyage: 'sansfin' }))).toBe('very-lively');
 });

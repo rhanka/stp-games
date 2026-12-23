@@ -165,8 +165,8 @@ class Film {
   }
 
   async measurePlayArea() {
-    this.record.measures.playArea = await this.page.locator('.stage canvas').evaluate((canvas) => {
-      const { width, height } = canvas.getBoundingClientRect();
+    this.record.measures.playArea = await this.page.locator('.stage .board').evaluate((board) => {
+      const { width, height } = board.getBoundingClientRect();
       return (width * height) / (innerWidth * innerHeight);
     });
   }

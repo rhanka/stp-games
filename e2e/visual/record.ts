@@ -45,7 +45,7 @@ export interface Finish {
 
 export interface Measures {
   reactions?: Reactions;
-  /** Share of the screen covered by the canvas during a round, from 0 to 1. */
+  /** Share of the screen covered by the box of the game during a round, from 0 to 1. */
   playArea?: number;
   /** Smallest button, link or choice of the shell, by its shorter side. Targets drawn in the canvas are not covered. */
   target?: { size: number; name: string; state: State };

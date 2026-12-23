@@ -32,7 +32,8 @@ function drawSky(r3: Renderer3D, p: Palette, now: number): void {
   r3.translate(0, 0, FAR);
   r3.rotateX(Math.PI / 4);
   const depth = 2.9;
-  for (let i = 0; i < SKY_BANDS; i++) r3.box(0, -0.5, -(i + 0.5) * depth, 190, 1, depth + 0.02, sky[i]);
+  // A cut edge would draw a line between two bands, here and on the water.
+  for (let i = 0; i < SKY_BANDS; i++) r3.box(0, -0.5, -(i + 0.5) * depth, 190, 1, depth + 0.02, sky[i], 0);
   r3.push();
   r3.translate(SUN.x, 0.05, -SUN.up);
   r3.scale(1, 1, 1.55); // the slope flattens what lies on it
@@ -44,8 +45,8 @@ function drawSky(r3: Renderer3D, p: Palette, now: number): void {
     const x = ((i * 23) % 96) - 48 + drift;
     const up = 24 + ((i * 17) % 37);
     const size = 1 + ((i * 7) % 5) * 0.18;
-    r3.box(x, 0.4, -up, 19 * size, 0.6, 2.4 * size, p.cloudDark);
-    r3.box(x + 2, 0.8, -up - 1.6 * size, 12 * size, 0.8, 2.8 * size, p.cloud);
+    r3.box(x, 0.4, -up, 19 * size, 0.6, 2.4 * size, p.cloudDark, 0);
+    r3.box(x + 2, 0.8, -up - 1.6 * size, 12 * size, 0.8, 2.8 * size, p.cloud, 0);
   }
   r3.pop();
 }
@@ -55,7 +56,7 @@ function drawWater(r3: Renderer3D, p: Palette, now: number): void {
   let far = FAR;
   for (let i = 0; i < WATER_BANDS; i++) {
     const near = i === WATER_BANDS - 1 ? 16 : far * 0.86 + 0.6;
-    r3.box(0, -0.5, (far + near) / 2, 190, 1, near - far + 0.02, water[i]);
+    r3.box(0, -0.5, (far + near) / 2, 190, 1, near - far + 0.02, water[i], 0);
     far = near;
   }
   const moving = r3.reducedMotion ? 0 : now;
@@ -83,7 +84,7 @@ function drawPalm(r3: Renderer3D, p: Palette, x: number, z: number, height: numb
     r3.push();
     r3.translate((px + nx) / 2, (py + ny) / 2, 0);
     r3.rotateZ(-Math.atan2(nx - px, ny - py));
-    r3.box(0, 0, 0, 0.5 - i * 0.045, height / steps + 0.08, 0.5 - i * 0.045, p.trunk);
+    r3.box(0, 0, 0, 0.5 - i * 0.045, height / steps + 0.08, 0.5 - i * 0.045, p.trunk, 0);
     r3.pop();
     [px, py] = [nx, ny];
   }
@@ -99,8 +100,8 @@ function drawPalm(r3: Renderer3D, p: Palette, x: number, z: number, height: numb
     r3.box(0.65, 0, 0, 1.45, 0.06, 0.36, color);
     r3.pop();
   }
-  r3.box(px + 0.2, py - 0.15, 0.25, 0.3, 0.3, 0.3, p.poleBand);
-  r3.box(px - 0.22, py - 0.2, 0.2, 0.3, 0.3, 0.3, p.poleBand);
+  r3.box(px + 0.2, py - 0.15, 0.25, 0.3, 0.3, 0.3, p.poleBand, 0);
+  r3.box(px - 0.22, py - 0.2, 0.2, 0.3, 0.3, 0.3, p.poleBand, 0);
   r3.pop();
 }
 
@@ -182,7 +183,7 @@ function drawReef(r3: Renderer3D, p: Palette, down: number): void {
       for (let arm = -1; arm <= 1; arm++) {
         r3.push();
         r3.rotateZ(-arm * 0.5);
-        r3.box(0, 0.24, 0, 0.12, 0.52, 0.12, color);
+        r3.box(0, 0.24, 0, 0.12, 0.52, 0.12, color, 0);
         r3.pop();
       }
     } else if (i % 3 === 1) {
@@ -190,8 +191,8 @@ function drawReef(r3: Renderer3D, p: Palette, down: number): void {
       r3.box(0.06, 0.12, 0.2, 0.1, 0.1, 0.04, p.white);
     } else {
       r3.rotateZ(0.2);
-      r3.box(0, 0.1, 0, 0.5, 0.1, 0.42, color);
-      r3.box(0.05, 0.27, -0.03, 0.34, 0.1, 0.3, color);
+      r3.box(0, 0.1, 0, 0.5, 0.1, 0.42, color, 0);
+      r3.box(0.05, 0.27, -0.03, 0.34, 0.1, 0.3, color, 0);
     }
     r3.pop();
   }
@@ -205,7 +206,7 @@ function drawPoles(r3: Renderer3D, p: Palette, glow: readonly [number, number]):
     const x = (i ? 1 : -1) * (WIDTH / 2 + 0.13);
     const bend = glow[i] * 0.07 * (i ? 1 : -1);
     r3.cylinder(x + bend, 5.6, 0, 0.13 + glow[i] * 0.04, 11.8, glow[i] > 0.05 ? p.gold : p.pole);
-    for (let knot = 0; knot < 8; knot++) r3.box(x + bend, 0.7 + knot * 1.45, 0, 0.36, 0.1, 0.36, p.poleBand);
+    for (let knot = 0; knot < 8; knot++) r3.box(x + bend, 0.7 + knot * 1.45, 0, 0.36, 0.1, 0.36, p.poleBand, 0);
     r3.push();
     r3.translate(x, 0.9, 0.1);
     r3.box(0, 0.24, 0.12, 0.34, 0.42, 0.34, p.gold, 0.1);
@@ -219,7 +220,8 @@ function drawPoles(r3: Renderer3D, p: Palette, glow: readonly [number, number]):
 /** The boat seen from its back seat: a deck, a curved side in front, and two benches. */
 function drawBoat(r3: Renderer3D, p: Palette): void {
   r3.shadow(0.7, 0.03, -0.9, 13, 5.4);
-  for (let i = 0; i < 6; i++) r3.box(0, 0.42, -0.85 + i * 0.62, 9.6, 0.16, 0.58, i % 2 ? p.wood : p.woodLight);
+  // Down to where the scene has melted into the rest of the screen.
+  for (let i = 0; i < 9; i++) r3.box(0, 0.42, -0.85 + i * 0.62, 9.6, 0.16, 0.58, i % 2 ? p.wood : p.woodLight);
   const parts = 9;
   for (let i = 0; i < parts; i++) {
     const t = (i - (parts - 1) / 2) / ((parts - 1) / 2);
@@ -228,7 +230,7 @@ function drawBoat(r3: Renderer3D, p: Palette): void {
     r3.push();
     r3.translate(x, 0.42, z);
     r3.rotateY(-Math.atan2(2 * t * 1.9, 4.7));
-    r3.box(0, -0.05, 0, 1.36, 0.8, 0.22, i % 2 ? p.wood : p.woodDark);
+    r3.box(0, -0.05, 0, 1.36, 0.8, 0.22, i % 2 ? p.wood : p.woodDark, 0);
     r3.box(0, 0.4, 0, 1.38, 0.16, 0.34, p.woodLight, 0.07);
     r3.box(0, 0.06, -0.14, 1.36, 0.1, 0.05, p.rope);
     r3.pop();

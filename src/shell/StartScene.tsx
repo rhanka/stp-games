@@ -1,0 +1,126 @@
+import type { ComponentChildren, Ref } from 'preact';
+import { useState } from 'preact/hooks';
+import type { GameOption } from '../core/contract';
+import type { CardMeta } from './catalogue/card';
+import { PinButton } from './catalogue/PinButton';
+import { listHref } from './router';
+import { needsLines, type StartPlan } from './startPlan';
+import { texts } from './startTexts';
+import { Icon, Pawn, StarIcon } from './theme/Icon';
+import { groundOf, inThisLight, painted, useCutPicture } from './theme/painted';
+import { charactersOf, placeOf } from './theme/places';
+
+interface SceneProps {
+  meta: CardMeta;
+  /** Leaves out the button of the rules: the game is not there yet. */
+  onHelp?: () => void;
+  helpButton?: Ref<HTMLButtonElement>;
+  /** Under the name: what has just happened, what is left. */
+  notes?: ComponentChildren;
+  /** The three characters of the levels are there: their shadows fall on the ground. */
+  characters?: boolean;
+  children?: ComponentChildren;
+}
+
+/** The place of a game: the same while it loads and once it is ready, so that nothing jumps. */
+export function StartScene({ meta, onHelp, helpButton, notes, characters = false, children }: SceneProps) {
+  const place = placeOf(meta.id);
+  return (
+    <div class="g-scene">
+      <div
+        class="g-place"
+        aria-hidden="true"
+        style={{ '--g-picture': groundOf(`place-${place}`), '--g-shade': characters ? groundOf(`shade-${place}-${charactersOf(meta.id)}`) : undefined }}
+      />
+      <div class="g-bar">
+        <a class="g-round" href={listHref.value}><Icon name="back" /><span class="visually-hidden">{texts.back}</span></a>
+        <PinButton meta={meta} wide />
+        {onHelp && (
+          <button ref={helpButton} type="button" class="g-round" onClick={onHelp}><Icon name="help" /><span class="visually-hidden">{texts.help}</span></button>
+        )}
+      </div>
+      <div class="g-name">
+        <h1 class="g-title" style={{ '--g-letters': Math.max(meta.title.length, 10) }}>{meta.title}</h1>
+        {notes}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+interface ChoiceProps {
+  option: GameOption;
+  value: string;
+  onChange(value: string): void;
+}
+
+const Tick = () => <span class="g-tick" aria-hidden="true"><Icon name="check" /></span>;
+
+function Radio({ option, value, choice, onChange }: ChoiceProps & { choice: string }) {
+  return <input type="radio" name={option.id} value={choice} checked={choice === value} onChange={() => onChange(choice)} />;
+}
+
+const PAWNS = [['s', 'smile'], ['m', 'calm'], ['l', 'wink']] as const;
+
+/** One of the three characters: painted, or drawn when its picture could not be loaded. */
+function Character({ id, index }: { id: string; index: number }) {
+  const [failed, setFailed] = useState<string>();
+  const [asked, wasCut] = useCutPicture();
+  if (painted.value === null) return null;
+  const address = inThisLight(`level-${charactersOf(id)}-${index + 1}`);
+  return address && address !== failed ? <img key={asked} alt="" src={address} onError={() => wasCut() || setFailed(address)} /> : <Pawn size={PAWNS[index][0]} face={PAWNS[index][1]} />;
+}
+
+/** The first choice of a game: three characters standing in its place, or slabs one under the other. */
+export function LevelChoice({ id, plan, ...props }: Omit<ChoiceProps, 'option'> & { id: string; plan: StartPlan }) {
+  const { level: option, pawns, ranked, waiting } = plan;
+  if (!option) return null;
+  if (!pawns) return <Slabs option={option} {...props} />;
+  return (
+    <fieldset class="g-level" disabled={waiting}>
+      <legend>{waiting ? texts.eachInTurn : option.label}</legend>
+      {option.choices.map(({ value, label }, index) => (
+        <label key={value} class="g-choice">
+          <Radio option={option} choice={value} {...props} />
+          <Character id={id} index={index} />
+          <span class="g-plate">
+            <span>{label}</span>
+            {ranked && <span class="g-rank" aria-hidden="true">{Array.from({ length: index + 1 }, (_, star) => <StarIcon key={star} />)}</span>}
+            <Tick />
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function Slabs({ option, ...props }: ChoiceProps) {
+  return (
+    <fieldset class={option.choices.length > 4 ? 'g-slabs g-many' : 'g-slabs'}>
+      <legend>{option.label}</legend>
+      {option.choices.map(({ value, label }) => (
+        <label key={value} class="g-choice">
+          <Radio option={option} choice={value} {...props} />
+          <span class="g-plate"><span>{label}</span><Tick /></span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** Two or three choices side by side, or more on several lines. */
+export function Chips({ option, note, hideLegend = false, ...props }: ChoiceProps & { note?: string | null; hideLegend?: boolean }) {
+  const noteId = `${option.id}-note`;
+  return (
+    <fieldset class={needsLines(option) ? 'g-chips g-many' : 'g-chips'} aria-describedby={note ? noteId : undefined}>
+      <legend class={hideLegend ? 'visually-hidden' : undefined}>{option.label}</legend>
+      {option.choices.map(({ value, label }) => (
+        <label key={value} class="g-choice">
+          <Radio option={option} choice={value} {...props} />
+          <span class="g-chip">{label}<Tick /></span>
+        </label>
+      ))}
+      {note && <p class="g-note" id={noteId}>{note}</p>}
+    </fieldset>
+  );
+}

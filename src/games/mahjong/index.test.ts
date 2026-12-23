@@ -13,6 +13,7 @@ import { prepareCover } from '../../shell/catalogue/cover';
 import { choosePairs, type Kind, SETS } from './tiles';
 import { BLOCKED_INK, contrast, LOOK_2D, paletteOf } from './view';
 import { LOOK_3D } from './view3d';
+import { energyOf } from '../../shell/catalogue/organise';
 
 const { meta } = module;
 type Options = Record<string, string>;
@@ -552,4 +553,8 @@ it('takes little time for each step, even when it looks for a new plan', () => {
   }).sort((a, b) => a - b);
   // Not the longest one: another program can take the processor at any time.
   expect(times[285]).toBeLessThan(4);
+});
+
+it('is calm for the time limits', () => {
+  expect(energyOf(module.meta)).toBe('calm');
 });

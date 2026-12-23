@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, Outcome } from '../../core/contract';
+import { SceneRenderer } from '../../gl3d/renderer';
 import type { Theme } from '../../gl/types';
 import { createAim, isAiming } from './aim';
 import { createEffects } from './effects';
@@ -210,6 +211,7 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta,
   create,
+  scene: SceneRenderer,
   // The fifth reef, once its first bunch is on the way to the water.
   cover: {
     seed: 4,

@@ -117,7 +117,7 @@ export function createView3D(game: Game, show: Show): View3D {
     const drift = still ? 0 : (game.time * 4) % 1.6;
     for (let d = 2.2 + drift; d < end; d += 1.6) {
       const size = 0.17 - d * 0.002;
-      r3.box(x, heightAt(d), -d, size, size, size, c.dot);
+      r3.box(x, heightAt(d), -d, size, size, size, c.dot, 0);
     }
     if (!target) return;
     const reach = HALF[target.kind] + 0.42;
@@ -125,8 +125,8 @@ export function createView3D(game: Game, show: Show): View3D {
     const z = -target.d + 0.9;
     for (let side = -1; side <= 1; side += 2) {
       for (let up = -1; up <= 1; up += 2) {
-        r3.box(target.x + side * reach, y + up * (reach + 0.2), z, 0.44, 0.1, 0.1, c.lampPale);
-        r3.box(target.x + side * (reach + 0.18), y + up * (reach + 0.02), z, 0.1, 0.44, 0.1, c.lampPale);
+        r3.box(target.x + side * reach, y + up * (reach + 0.2), z, 0.44, 0.1, 0.1, c.lampPale, 0);
+        r3.box(target.x + side * (reach + 0.18), y + up * (reach + 0.02), z, 0.1, 0.44, 0.1, c.lampPale, 0);
       }
     }
   };
@@ -177,7 +177,7 @@ export function createView3D(game: Game, show: Show): View3D {
         if (power === 'bounce') r3.box(0, 0, 0.05, 0.34, 0.34, 0.12, c.brass);
         if (power === 'rain') r3.box(0, 0, -0.2, 0.36, 0.12, 0.2, c.papers.shield.light);
       }
-      if (!still) for (let i = 0; i < c.trail.length; i++) r3.box(0, 0, 0.55 + i * 0.42, 0.24 - i * 0.045, 0.24 - i * 0.045, 0.36, c.trail[i]);
+      if (!still) for (let i = 0; i < c.trail.length; i++) r3.box(0, 0, 0.55 + i * 0.42, 0.24 - i * 0.045, 0.24 - i * 0.045, 0.36, c.trail[i], 0);
       r3.pop();
       glow(r3, x, y, -d + 0.2, 1.5);
       if (!falling) r3.shadow(x, 0.03, -d, 0.9, 2.4);
@@ -232,13 +232,13 @@ export function createView3D(game: Game, show: Show): View3D {
       const width = SHELTER_COLUMNS * BLOCK;
       r3.box(x, 0.14, -SHELTER_D, width + 0.7, 0.16, 0.9, c.woodDark);
       r3.box(x, 0.23, -SHELTER_D, width + 0.5, 0.06, 0.7, c.woodLight);
-      for (let side = -1; side <= 1; side += 2) r3.box(x + side * (width / 2 + 0.1), 0.8, -SHELTER_D, 0.12, 1.5, 0.12, c.screenEdge);
+      for (let side = -1; side <= 1; side += 2) r3.box(x + side * (width / 2 + 0.1), 0.8, -SHELTER_D, 0.12, 1.5, 0.12, c.screenEdge, 0);
       for (let i = 0; i < SHELTER_COLUMNS; i++) {
         const left = x + (i + 0.5 - SHELTER_COLUMNS / 2) * BLOCK;
         const blocks = game.shelters[s][i];
         for (let row = 0; row < blocks; row++) {
           const color = c.screen[(s + i + row) % c.screen.length];
-          r3.box(left, 0.58 + row * 0.6, -SHELTER_D, BLOCK - 0.05, 0.55, 0.14, color);
+          r3.box(left, 0.58 + row * 0.6, -SHELTER_D, BLOCK - 0.05, 0.55, 0.14, color, 0);
           r3.box(left, 0.58 + row * 0.6, -SHELTER_D + 0.08, 0.05, 0.55, 0.04, c.screenEdge);
         }
         // A torn edge tells a broken column from one that was never there.
@@ -315,7 +315,7 @@ export function createView3D(game: Game, show: Show): View3D {
     if (game.safe > 0) {
       for (let i = 0; i < 10; i++) {
         const angle = (i / 10) * 2 * Math.PI + (still ? 0 : game.time * 1.5);
-        r3.box(game.cart + Math.sin(angle) * 1.7, QUAY_TOP + 0.35, 0.4 + Math.cos(angle) * 1.2, 0.16, 0.16, 0.16, c.lampPale);
+        r3.box(game.cart + Math.sin(angle) * 1.7, QUAY_TOP + 0.35, 0.4 + Math.cos(angle) * 1.2, 0.16, 0.16, 0.16, c.lampPale, 0);
       }
     }
   };
@@ -359,10 +359,14 @@ export function createView3D(game: Game, show: Show): View3D {
 
 /** What never plays: sky, moon, hills, village, water, lanes and quay. */
 function drawBay(r3: Renderer3D, c: Palette, time: number): void {
-  // The sky is a wall of bands, from the horizon up.
+  // The sky is a wall of bands, from the horizon up. A cut edge would draw a line between two of them, as between those of the sea.
+  // The last one goes on above the view, where the scene melts into the rest of the screen.
   const band = 66 / c.sky.length;
-  for (let i = 0; i < c.sky.length; i++) r3.box(0, (i + 0.5) * band - 1, -BACKDROP, 130, band + 0.05, 1, c.sky[i]);
-  for (const { x, y, size } of STARS) r3.box(x, y, -BACKDROP + 1.5, size, size, 0.2, c.star);
+  for (let i = 0; i < c.sky.length; i++) {
+    const more = i === c.sky.length - 1 ? 30 : 0;
+    r3.box(0, (i + 0.5) * band - 1 + more / 2, -BACKDROP, 130, band + 0.05 + more, 1, c.sky[i], 0);
+  }
+  for (const { x, y, size } of STARS) r3.box(x, y, -BACKDROP + 1.5, size, size, 0.2, c.star, 0);
   egg(r3, -24, 39, -BACKDROP + 6, 9, 9, 3, c.moon);
   egg(r3, -26, 40.6, -BACKDROP + 7.4, 1.9, 1.7, 1, c.crater);
   egg(r3, -22.4, 37.2, -BACKDROP + 7.4, 2.6, 2.2, 1, c.crater);
@@ -370,14 +374,14 @@ function drawBay(r3: Renderer3D, c: Palette, time: number): void {
   HILLS.forEach(([x, half, height], i) => {
     egg(r3, x, 0, -BACKDROP + 12 + i, half * 2, height * 2, 8, c.hills[i % 2]);
     // Windows of the village, far away.
-    for (let k = -2; k <= 2; k++) r3.box(x + k * half * 0.24, height * (0.34 - Math.abs(k) * 0.06), -BACKDROP + 17 + i, 0.5, 0.5, 0.3, c.lamp);
+    for (let k = -2; k <= 2; k++) r3.box(x + k * half * 0.24, height * (0.34 - Math.abs(k) * 0.06), -BACKDROP + 17 + i, 0.5, 0.5, 0.3, c.lamp, 0);
   });
 
   // The water, darker near the quay, takes the colour of the sky at the horizon.
   let from = 0;
   c.sea.forEach((color, i) => {
     const length = i === c.sea.length - 1 ? BACKDROP - from : 4 + i * 3.4;
-    r3.box(0, -0.5, 6 - from - length / 2, 130, 1, length + 0.02, color);
+    r3.box(0, -0.5, 6 - from - length / 2, 130, 1, length + 0.02, color, 0);
     from += length;
   });
   // The moon on the water: a path that runs from it to the eye.
@@ -409,8 +413,8 @@ function drawBay(r3: Renderer3D, c: Palette, time: number): void {
     r3.shadow(x - way * 1.2, 0.03, -d + 2, 1, 4);
   }
 
-  // The quay: boards across, bollards, and the garland of the festival.
-  for (let i = 0; i < 7; i++) r3.box(0, QUAY_TOP / 2 - 0.2, -1.05 + i * 1.42, 40, QUAY_TOP + 0.4, 1.36, c.plank[i % c.plank.length]);
+  // The quay: boards across, down to where the scene has melted away, bollards, and the garland of the festival.
+  for (let i = 0; i < 10; i++) r3.box(0, QUAY_TOP / 2 - 0.2, -1.05 + i * 1.42, 40, QUAY_TOP + 0.4, 1.36, c.plank[i % c.plank.length]);
   r3.box(0, QUAY_TOP - 0.05, -1.85, 40, 0.24, 0.22, c.woodLight);
   for (let side = -1; side <= 1; side += 2) {
     r3.cylinder(side * 8, QUAY_TOP + 0.3, -1.3, 0.26, 0.6, c.woodDark);
@@ -420,7 +424,7 @@ function drawBay(r3: Renderer3D, c: Palette, time: number): void {
     const x = (i - 3) * 2.1;
     const sag = 0.18 * Math.cos(i * Math.PI) + Math.sin(time * 1.6 + i) * 0.04;
     egg(r3, x, QUAY_TOP + 0.75 + sag, 4.6, 0.52, 0.56, 0.52, c.confetti[i % c.confetti.length]);
-    r3.box(x, QUAY_TOP + 1.08 + sag, 4.6, 0.2, 0.1, 0.2, c.woodDark);
+    r3.box(x, QUAY_TOP + 1.08 + sag, 4.6, 0.2, 0.1, 0.2, c.woodDark, 0);
     if (i < 6) slat(r3, x + 1.05, QUAY_TOP + 1.14, 4.6, 2.15, 0.05, 0.05, Math.sin(time * 1.6 + i) * 0.02, c.woodDark);
     glow(r3, x, QUAY_TOP + 0.75 + sag, 4.4, 1.5);
     r3.shadow(x, QUAY_TOP + 0.01, 4.8, 1.5, 1.2);
@@ -437,7 +441,7 @@ function drawBay(r3: Renderer3D, c: Palette, time: number): void {
 /** House on stilts with a bent roof and a lit window. */
 function drawHouse(r3: Renderer3D, c: Palette, x: number, d: number, size: number): void {
   const z = -d;
-  for (let side = -1; side <= 1; side += 2) r3.box(x + side * size * 0.4, 0.4, z + size * 0.35, 0.16, 1, 0.16, c.woodDark);
+  for (let side = -1; side <= 1; side += 2) r3.box(x + side * size * 0.4, 0.4, z + size * 0.35, 0.16, 1, 0.16, c.woodDark, 0);
   r3.box(x, 0.9, z, size * 1.25, 0.18, size, c.wood);
   r3.box(x, 0.98 + size * 0.36, z, size, size * 0.72, size * 0.8, c.wall);
   for (let side = -1; side <= 1; side += 2) slat(r3, x + side * size * 0.34, 1.16 + size * 0.86, z, size * 0.95, 0.16, size * 1.1, -side * 0.52, c.roof);

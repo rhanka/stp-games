@@ -3,14 +3,13 @@ import type { Page } from '@playwright/test';
 import type { FrameReport } from '../src/ergo/ergo';
 import { boardShrink, type Size } from '../src/ergo/page';
 import { isNew, type Observation, summarise } from '../src/ergo/summary';
-import { ids, type View, viewsOf } from './catalogue';
+import { ids, KNOWN, type View, viewsOf } from './catalogue';
 import { FILM } from './cost';
 import { Driver, settled, within } from './driver';
 import { type Attached, ATTACHMENT, titleOf } from './ergonomics-reporter';
 import { expect, test } from './fixtures';
 import { fullRounds, phone, roundOf } from './games';
-import { KNOWN } from './known-defects';
-import { FIXED, requested, runsOnce } from './selection';
+import { requested, runsOnce, WITNESS } from './selection';
 
 /** The same games as the game check: see selection.ts. */
 const played = requested(process.env.E2E_GAMES, ids) ?? ids;
@@ -108,7 +107,7 @@ async function observe(page: Page, driver: Driver, id: string, view: View | null
     const seen = new Set<string>();
     // The list is read again after each round: a choice can show other options, or hide them.
     for (;;) {
-      const choices = await page.locator('.choice input').evaluateAll((inputs) =>
+      const choices = await page.locator('.g-choice input').evaluateAll((inputs) =>
         (inputs as HTMLInputElement[]).map(({ name, value, checked }) => ({ name, value, checked })));
       for (const { name, value, checked } of choices) if (checked) seen.add(`${name}=${value}`);
       // Each view has its own test.
@@ -117,7 +116,7 @@ async function observe(page: Page, driver: Driver, id: string, view: View | null
       if (Date.now() > limit) throw new Error(`stopped after ${SECONDS_FOR_OPTIONS} s, before ${next.name}=${next.value}`);
       const { name, value } = next;
       await settled(page);
-      await page.locator(`.choice input[name="${name}"][value="${value}"]`).tap();
+      await page.locator(`.g-choice input[name="${name}"][value="${value}"]`).tap();
       await driver.start();
       await driver.nextInput();
       await page.waitForTimeout(250);
@@ -175,7 +174,7 @@ test.describe('ergonomics report', () => {
 
 // The tool itself. These tests always count: a broken tool would report nothing.
 test.describe('ergonomics debugger', () => {
-  const [id] = FIXED;
+  const id = WITNESS;
   test.skip(!runsOnce(played), 'Needed once: the job that plays this game runs it.');
   const debuggerChunk = /\/ergo-[^/]*\.js$/;
 
