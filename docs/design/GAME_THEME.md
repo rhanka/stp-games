@@ -95,6 +95,7 @@ What a 2D view is made of is in `src/gl/wood.ts`: the same table, woods and piec
 |---|---|
 | `drawTable`, `drawFrame`, `drawInset`, `drawHollow` | the planks, a frame around a box, the shadow inside of it, a tray to put things in |
 | `drawSquare`, `felt`, `feltDark` | maple and walnut for chess and draughts, cloth for Reversi and Solitaire |
+| `drawHole`, `lacquer`, `hole` | the grid of Aligne 4, in blue as on its box |
 | `drawDisc`, `drawSign`, `drawTile`, `drawPlate` | ivory, ebony, red and yellow pieces; a sign on each side (ring, cross, point, diamond), so that colour never speaks alone; tiles, plates for a text |
 | `drawMarkBox`, `drawMarkDot`, `drawMarkRing` | where one can play: the blue of `mark-fill` in its dark rim, as in 3D |
 | `drawAlarmSquare` | a king in check: a red square with an edge of ivory, because no red shows on both maple and walnut |
