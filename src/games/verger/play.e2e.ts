@@ -31,8 +31,11 @@ const uniquePairs = PAIRS.filter((pair, i) => {
   return !(a === c && b === d) && PAIRS.findIndex((p) => p[0] === a && p[1] === b && p[2] === c && p[3] === d) === i;
 });
 
-/** Seconds of play for the whole round: 60 simulated ones took 17 to 64 s with slow touches. */
-const LIMIT = 75;
+/**
+ * Pairs for the whole round: 200 simulated ones took 53 usually, and 117 at most. The game waits for the player, so its round is not limited by its
+ * time: a slow runner would reach that limit with a game that is right.
+ */
+const MOST_PAIRS = 160;
 
 /** Two players' worth of patience: tap each neighbouring pair in turn until the orchard is gathered. */
 const play: PlayFullRound = async ({ page, choose, start, tap }) => {
@@ -41,12 +44,12 @@ const play: PlayFullRound = async ({ page, choose, start, tap }) => {
   await start();
   const end = page.locator('.end');
   let attempts = 0;
-  const look = limitPlay(await gameClock(page), LIMIT, { about: () => ` and ${attempts - 1} pairs` });
-  for (let cycle = 0; cycle < 30 && attempts < 260; cycle++) {
+  const look = limitPlay(await gameClock(page), Infinity, { about: () => ` and ${attempts - 1} pairs` });
+  for (let cycle = 0; attempts < MOST_PAIRS; cycle++) {
     const offset = (cycle * 17) % uniquePairs.length;
     const ordered = [...uniquePairs.slice(offset), ...uniquePairs.slice(0, offset)];
     for (const [c1, r1, c2, r2] of ordered) {
-      if (attempts++ >= 260) break;
+      if (attempts++ >= MOST_PAIRS) break;
       if (await look(() => end.isVisible())) break;
       const [x1, y1] = centre(c1, r1);
       const [x2, y2] = centre(c2, r2);
@@ -59,6 +62,7 @@ const play: PlayFullRound = async ({ page, choose, start, tap }) => {
     }
     if (await end.isVisible()) break;
   }
+  await expect(end, `No end after ${MOST_PAIRS} pairs`).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Gagné !', exact: true }), 'the round was not won').toBeVisible();
 };
 

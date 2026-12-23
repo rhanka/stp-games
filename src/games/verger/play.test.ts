@@ -45,6 +45,6 @@ it('stops at once and fails when that round is not won, or when the tap fails fo
   expect(await playUntil(5, 'Gagné !', new Error('it fell on a link'))).toEqual({ error: 'it fell on a link', taps: 5 });
 });
 
-it('says that the round has no end, before the limit of the test', async () => {
-  expect((await playUntil(Infinity, '')).error).toMatch(/^No end after 75 s of play and \d+ pairs/);
+it('says that the round has no end after enough pairs, whatever the time of each one', async () => {
+  expect(await playUntil(Infinity, '')).toEqual({ error: 'No end after 160 pairs', taps: 320 });
 });

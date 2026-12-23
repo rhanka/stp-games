@@ -48,7 +48,8 @@ export type Look = (come: () => Promise<boolean>) => Promise<boolean>;
  * clock, in milliseconds: only a browser that shows almost nothing reaches it. `about` completes the message.
  */
 export function limitPlay(
-  { played, now }: GameClock, most: number, { last = now() + LAST_LIMIT, about = () => '' }: { last?: number; about?: () => string } = {},
+  { played, now }: GameClock, most: number,
+  { last = now() + LAST_LIMIT, what = 'end', about = () => '' }: { last?: number; what?: string; about?: () => string } = {},
 ): Look {
   const from = now();
   return async (come) => {
@@ -58,8 +59,8 @@ export function limitPlay(
     const seconds = asked ? await played() : 0;
     if (await come()) return true;
     if (!asked) return false;
-    if (seconds >= most) throw new Error(`No end after ${Math.round(most)} s of play${about()}`);
-    if (now() >= last) throw new Error(`No end before the last limit of the clock, ${LAST_LIMIT / 1000} s: the browser has only shown ${seconds.toFixed(1)} s of play${about()}`);
+    if (seconds >= most) throw new Error(`No ${what} after ${Math.round(most)} s of play${about()}`);
+    if (now() >= last) throw new Error(`No ${what} before the last limit of the clock, ${LAST_LIMIT / 1000} s: the browser has only shown ${seconds.toFixed(1)} s of play${about()}`);
     return false;
   };
 }
@@ -67,4 +68,24 @@ export function limitPlay(
 /** Looks again and again until it has come. */
 export async function follow(look: Look, come: () => Promise<boolean>, wait: (milliseconds: number) => Promise<void>): Promise<void> {
   while (!(await look(come))) await wait(LOOK_EVERY);
+}
+
+/** Seconds of play that a game has to answer a touch: its movement, its joy and what comes next. */
+export const ANSWER_PLAY = 10;
+
+/**
+ * For a game that waits for the player: waits for its answer to each touch, or fails after ANSWER_PLAY seconds of play. The whole round has no limit
+ * of play: between two touches the game only waits, and that time is the one of the script and of the runner. A touch that is lost still fails,
+ * soon and by its number. The time of the round itself is held by e2e/plays.unit.ts.
+ */
+export function answers(clock: GameClock, wait: (milliseconds: number) => Promise<void>): (come: () => Promise<boolean>) => Promise<void> {
+  const last = clock.now() + LAST_LIMIT;
+  let answer = 0;
+  return async (come) => {
+    answer++;
+    if (await come()) return;
+    const from = await clock.played();
+    const own = { played: async () => (await clock.played()) - from, now: clock.now };
+    await follow(limitPlay(own, ANSWER_PLAY, { last, what: 'answer', about: () => `, answer ${answer} of the game` }), come, wait);
+  };
 }
