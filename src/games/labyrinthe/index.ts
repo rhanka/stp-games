@@ -21,7 +21,7 @@ const meta: GameMeta = {
     'Oscar, la phalène aux grosses rayures claires, suit ta piste parfumée, avec quelques cases de retard sur tes pas.',
     'Rosalie, la phalène aux grosses taches sombres, se promène vers un endroit du jardin choisi au loin, sans te chercher.',
     'Mira, la phalène aux ailes festonnées, guette les fleurs du soir et tourne autour d’elles. Elle s’ennuie aussi : après quelques secondes, elle s’envole au loin et laisse la place libre.',
-    'La fleur du soir endort toutes les phalènes éveillées, sur place, quelques instants : elles ne bougent plus, tu peux passer sans risque. Quand elles se réveillent, elles repartent dans leur sens.',
+    'La fleur du soir endort toutes les phalènes éveillées, sur place, quelques instants : elles ne bougent plus, tu peux passer sans risque. Juste avant leur réveil, leurs ailes tremblent. Puis elles repartent dans leur sens.',
     'Touché par une phalène éveillée, tu perds une vie. Trois vies au départ, une vie rendue à chaque vague finie, puis la nuit douce pour tout le monde.',
   ],
   players: 1,

@@ -1,7 +1,7 @@
 /** The 2D view: the whole hedge maze from above, plus the controls shared with the 3D view. */
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
-import { BONUS_TIME, CAUGHT_TIME, cellIndex, mothMode, type Dir, type Maze, type Moth, type MothKind, type World } from './rules';
+import { CAUGHT_TIME, cellIndex, mothMode, stirring, type Dir, type Maze, type Moth, type MothKind, type World } from './rules';
 import {
   cellCentre, FIELD_HEIGHT, HEDGE, hedgePieces, HUD_HEIGHT, mazeLayout, PAD, padButton, VIEW, type HedgePiece, type MazeLayout,
 } from './layout';
@@ -201,10 +201,12 @@ function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: Maz
   const mode = mothMode(world, moth);
   const reduced = r.reducedMotion;
   // Asleep by a flower or in its nest, a moth does not flap: the wings stay tucked.
-  const flap = reduced || mode !== 'awake' ? -0.4 : Math.sin(world.time * 15 + KIND_ORDER[moth.kind] * 1.7);
+  // About to wake up, the tucked wings tremble; without motion, they open halfway.
+  const stirs = stirring(world, moth);
+  const flap = mode === 'awake' && !reduced ? Math.sin(world.time * 15 + KIND_ORDER[moth.kind] * 1.7) : stirs && !reduced ? -0.4 + 0.5 * Math.sin(world.time * 40) : -0.4;
   ellipse(r, c.x + 2, c.y + cell * 0.16, cell * 0.55, cell * 0.2, 0, p.shadow);
   const folded = mode !== 'awake';
-  const spread = mode === 'nest' ? 2.55 : mode === 'sleep' ? 2.3 : 1.15;
+  const spread = stirs ? 1.75 : mode === 'nest' ? 2.55 : mode === 'sleep' ? 2.3 : 1.15;
   const shape = WING_SHAPE[moth.kind];
   const wingLength = cell * shape.length * (1 + 0.16 * flap);
   const wingWidth = cell * shape.width * (folded ? 0.85 : 1);
@@ -279,7 +281,7 @@ function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: Maz
       r.line(bx, by, bx + (dirX * 0.6 + hx * 0.4) * cell * 0.08, by + (dirY * 0.6 + hy * 0.4) * cell * 0.08, 1.5, p.ink);
     }
   }
-  if (mode === 'nest') {
+  if (mode === 'nest' && !stirs) {
     // Both letters stay at least 12 CSS px at the real 360 x 640 scale.
     r.text('z', c.x + cell * 0.34, c.y - cell * 0.5, 15, p.ink, { weight: 'bold' });
     r.text('z', c.x + cell * 0.52, c.y - cell * 0.72, 14, p.ink);
@@ -344,7 +346,7 @@ function drawFirefly(r: Renderer, p: Palette, world: World, layout: MazeLayout):
   }
   if (world.bonusTimeLeft > 0) {
     // A dashed ring, shorter as the bonus fades: the timer without words.
-    const fraction = world.bonusTimeLeft / BONUS_TIME;
+    const fraction = world.bonusTimeLeft / world.config.flowerTime;
     for (let i = 0; i < 14; i++) {
       if (i / 14 >= fraction) continue;
       const a1 = (i / 14) * Math.PI * 2;
@@ -426,7 +428,7 @@ export function drawHud(r: Renderer, p: Palette, world: World): void {
     r.line(cx - 6, 17, cx - 1, 14, 2, alive ? theme.text : theme.textMuted);
   }
   if (world.bonusTimeLeft > 0) {
-    const fraction = Math.max(0, Math.min(1, world.bonusTimeLeft / BONUS_TIME));
+    const fraction = Math.max(0, Math.min(1, world.bonusTimeLeft / world.config.flowerTime));
     r.rect(102, 23, 156, 9, theme.raised, { radius: 4.5 });
     r.rect(102, 23, 156, 9, theme.borderStrong, { radius: 4.5, stroke: 1.5 });
     r.rect(104, 25, 152 * fraction, 5, p.glow, { radius: 2.5 });

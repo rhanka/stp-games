@@ -10,7 +10,7 @@ import { project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { FIELD_HEIGHT, HEDGE, HUD_HEIGHT, VIEW } from './layout';
 import {
-  BONUS_TIME, CAUGHT_TIME, cellIndex, mothMode, type Dir, type Maze, type Moth, type MothKind, type World,
+  CAUGHT_TIME, cellIndex, mothMode, stirring, type Dir, type Maze, type Moth, type MothKind, type World,
 } from './rules';
 import { drawControls, paletteFor, piecesOf, scatter, type Palette } from './view';
 
@@ -263,8 +263,11 @@ function drawMoth3d(r3: Renderer3D, c: Colors, world: World, moth: Moth, x: numb
   r3.shadow(x, HEIGHTS.blob, z, 0.95, 0.95);
   const bob = reduced || mode !== 'awake' ? 0 : 0.045 * Math.sin(world.time * 7 + phase);
   // Nested or asleep by a flower: no bob, no flap, wings tucked flat.
+  // About to wake up, the wings lift halfway and tremble.
+  const stirs = stirring(world, moth);
   const flap = reduced || mode !== 'awake' ? -0.2 : Math.sin(world.time * 14 + phase);
-  const wingAngle = mode === 'nest' ? 1.15 : mode === 'sleep' ? 0.95 : 0.45 + flap * 0.5;
+  const tremble = stirs && !reduced ? 0.14 * Math.sin(world.time * 40) : 0;
+  const wingAngle = stirs ? 0.7 + tremble : mode === 'nest' ? 1.15 : mode === 'sleep' ? 0.95 : 0.45 + flap * 0.5;
   const sweep = mode === 'nest' ? 1.0 : mode === 'sleep' ? 0.85 : 0.15 * flap;
   const wingColor = c.mothWing[moth.kind];
   const dark = c.mothWingDark[moth.kind];
@@ -347,7 +350,7 @@ function drawFirefly3d(r3: Renderer3D, c: Colors, world: World, x: number, z: nu
   const caught = world.phase === 'caught';
   r3.shadow(x, HEIGHTS.blob, z, 0.7, 0.7);
   if (world.bonusTimeLeft > 0) {
-    const fraction = Math.max(0, Math.min(1, world.bonusTimeLeft / BONUS_TIME));
+    const fraction = Math.max(0, Math.min(1, world.bonusTimeLeft / world.config.flowerTime));
     r3.cylinder(x, 0.03, z, 0.34 + fraction * 0.26, 0.025, withAlpha(c.glow, 0.55));
   }
   const bob = reduced || caught ? 0 : 0.035 * Math.sin(world.time * 10);

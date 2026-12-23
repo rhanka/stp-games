@@ -6,7 +6,7 @@
 import type { Color, Theme } from '../../gl/types';
 import type { Look } from './bot';
 import { cellCentre, HEDGE, HUD_HEIGHT, mazeLayout, VIEW } from './layout';
-import { BONUS_TIME, cellIndex, DELTA, isOpen, LEVELS, type Dir, type LevelId, type Maze } from './rules';
+import { cellIndex, DELTA, isOpen, LEVELS, type Dir, type LevelId, type Maze } from './rules';
 import { paletteFor } from './view';
 
 export interface Picture {
@@ -49,7 +49,7 @@ export function createEyes(theme: Theme, level: LevelId): (picture: Picture, now
     ['body', p.fireflyBody], ['face', p.fireflyFace],
     ['keeper', p.mothBody.keeper], ['roamer', p.mothBody.roamer],
   ];
-  const { cols, rows, playerSpeed, mothFactor } = LEVELS[level];
+  const { cols, rows, playerSpeed, mothFactor, flowerTime } = LEVELS[level];
   const layout = mazeLayout(cols, rows);
   const open = new Array<number>(cols * rows).fill(0);
   const maze: Maze = { cols, rows, open };
@@ -202,7 +202,7 @@ export function createEyes(theme: Theme, level: LevelId): (picture: Picture, now
       lights,
       firefly,
       moths: [...moths.values()].map(({ x, y, since }) => ({
-        x, y, speed: playerSpeed * mothFactor, wait: Math.max((asleep / 152) * BONUS_TIME, now - since > ASLEEP ? 1 : 0),
+        x, y, speed: playerSpeed * mothFactor, wait: Math.max((asleep / 152) * flowerTime, now - since > ASLEEP ? 1 : 0),
       })),
     };
   };

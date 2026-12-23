@@ -40,6 +40,10 @@ export interface LevelConfig {
   trailLag: number;
   /** Evening flowers dealt per wave, spread far apart, never in the four corners on purpose. */
   flowers: number;
+  /** Seconds an evening flower keeps every awake moth asleep where it stands. */
+  flowerTime: number;
+  /** Seconds of rest before setting off again, in a new garden or after a capture: time to look at the hedges. */
+  restTime: number;
   braid: number;
   /** Without dead ends, a moth can never shut the firefly in: there is always another way out. */
   deadEnds: boolean;
@@ -47,36 +51,39 @@ export interface LevelConfig {
   waves: number;
 }
 
+/**
+ * Measured with the robot of `person.ts`, which has the limits of a person, on 200 rounds of each level: Facile is nearly always
+ * won, Moyen a little more than one time in two, Difficile about one time in five. Measure again after any change here.
+ */
 export const LEVELS: Record<LevelId, LevelConfig> = {
   facile: {
     cols: 5, rows: 7,
     mothKinds: ['roamer', 'keeper'],
     playerSpeed: 3, mothFactor: 0.24, releaseStep: 9,
-    trailLag: 6, flowers: 2, braid: 0.4, deadEnds: false, waves: 2,
+    trailLag: 6, flowers: 2, flowerTime: 5.5, restTime: 1.7, braid: 0.4, deadEnds: false, waves: 2,
   },
   moyen: {
-    cols: 9, rows: 13,
+    cols: 8, rows: 9,
     mothKinds: ['keeper', 'tracker', 'roamer'],
-    playerSpeed: 5.9, mothFactor: 0.55, releaseStep: 3.2,
-    trailLag: 8, flowers: 3, braid: 0.22, deadEnds: true, waves: 3,
+    playerSpeed: 5, mothFactor: 0.52, releaseStep: 4,
+    trailLag: 8, flowers: 3, flowerTime: 5.5, restTime: 2.5, braid: 0.25, deadEnds: true, waves: 3,
   },
   difficile: {
-    cols: 11, rows: 16,
+    cols: 9, rows: 12,
     mothKinds: ['keeper', 'tracker', 'roamer', 'lurker'],
-    playerSpeed: 6.4, mothFactor: 0.62, releaseStep: 2.2,
-    trailLag: 6, flowers: 3, braid: 0.18, deadEnds: true, waves: 3,
+    playerSpeed: 5.4, mothFactor: 0.5, releaseStep: 3.5,
+    trailLag: 6, flowers: 4, flowerTime: 6, restTime: 2.5, braid: 0.25, deadEnds: true, waves: 3,
   },
 };
 
 export const START_LIVES = 3;
 /** Seconds a moth hovers over the one light or flower it watches before getting bored and flying off. */
-export const GUARD_TIME = 3;
+export const GUARD_TIME = 2;
 /** Seconds it then spends away, at the far end of the garden, before watching again. */
 export const GUARD_LEAVE_TIME = 6;
-/** Seconds an evening flower keeps every awake moth asleep where it stands. */
-export const BONUS_TIME = 5.5;
 export const CAUGHT_TIME = 1.1;
-export const REST_TIME = 1.7;
+/** Seconds before it wakes up during which a moth, in its nest or by a flower, already stirs: nobody is caught by surprise. */
+export const STIR_TIME = 1.5;
 /** How far past a crossing, in cells, a turn asked too late is still taken there. */
 export const LATE_TURN = 0.35;
 const CAPTURE_RADIUS = 0.45;
@@ -372,7 +379,7 @@ export function createWorld(random: () => number, level: LevelId): World {
     caughtBy: null,
     result: null,
     pending: null,
-    restDuration: REST_TIME,
+    restDuration: LEVELS[level].restTime,
     announce: null,
   };
   setupWave(world);
@@ -408,6 +415,13 @@ export type MothMode = 'nest' | 'sleep' | 'awake';
 export function mothMode(world: World, moth: Moth): MothMode {
   if (moth.state === 'nest') return 'nest';
   return world.bonusTimeLeft > 0 ? 'sleep' : 'awake';
+}
+
+/** Whether a sleeping moth is about to wake up: it already trembles, eyes still shut. */
+export function stirring(world: World, moth: Moth): boolean {
+  const mode = mothMode(world, moth);
+  if (mode === 'awake') return false;
+  return (mode === 'nest' ? moth.releaseAt - world.playTime : world.bonusTimeLeft) <= STIR_TIME;
 }
 
 export const playerSpeed = (world: World): number =>
@@ -681,7 +695,7 @@ function collectAt(world: World): void {
     world.bonuses[cell] = false;
     // Sleep where they stand: no fleeing, no half-turn, no catching them.
     // They simply stop, then wake and walk on in their own direction.
-    world.bonusTimeLeft = BONUS_TIME;
+    world.bonusTimeLeft = world.config.flowerTime;
     world.score += FLOWER_POINTS;
     world.pops.push({ x: col, y: row, t: 0, kind: 'bonus' });
     world.announce = 'bonusStart';
@@ -706,7 +720,7 @@ function finishWave(world: World): void {
     world.phase = 'rest';
     world.phaseTime = 0;
     world.pending = 'nextWave';
-    world.restDuration = REST_TIME;
+    world.restDuration = world.config.restTime;
   }
   world.announce = 'waveClear';
 }
@@ -761,7 +775,7 @@ export function stepWorld(world: World, dt: number): void {
         world.phase = 'rest';
         world.phaseTime = 0;
         world.pending = 'respawn';
-        world.restDuration = REST_TIME;
+        world.restDuration = world.config.restTime;
       }
     }
     return;

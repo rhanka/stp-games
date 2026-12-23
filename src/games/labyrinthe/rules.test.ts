@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { advance, createTestContext, press, STEP, tap } from '../../core/testing';
 import { createRobot, lookAt } from './bot';
+import { playRound } from './person';
 import module from './index';
 import { padButton } from './layout';
 import {
-  allReachable, bfsDistances, BONUS_TIME, CAUGHT_TIME, cellIndex, colOf, createWorld, DELTA, DIRS, generateMaze, GUARD_LEAVE_TIME, GUARD_TIME, isOpen, LATE_TURN, LEVELS,
-  mothMode, mothSpeed, mothTarget, openDirs, OPPOSITE, queueDirection, REST_TIME, rowOf, segmentDistance, stepWorld,
+  allReachable, bfsDistances, CAUGHT_TIME, cellIndex, colOf, createWorld, DELTA, DIRS, generateMaze, GUARD_LEAVE_TIME, GUARD_TIME, isOpen, LATE_TURN, LEVELS,
+  mothMode, mothSpeed, mothTarget, openDirs, OPPOSITE, queueDirection, rowOf, segmentDistance, stepWorld, STIR_TIME, stirring,
   type Dir, type LevelConfig, type LevelId, type MothKind, type World,
 } from './rules';
 import { en, fr, MAX_STATUS } from './texts';
@@ -152,7 +153,7 @@ describe('generated mazes', () => {
 describe('evening flowers', () => {
   it('open away from the nests, at every level: sleep has to be fetched', () => {
     // Steps between a flower and the nearest nest: at least, and on average.
-    const far = { facile: [2, 3], moyen: [4, 8], difficile: [4, 9] } as const;
+    const far = { facile: [2, 3], moyen: [4, 7], difficile: [4, 7] } as const;
     for (const level of Object.keys(LEVELS) as LevelId[]) {
       const steps: number[] = [];
       for (let seed = 1; seed <= 200; seed++) {
@@ -421,7 +422,7 @@ describe('moth habits', () => {
       if (fromLight[i] === 4 && (startCell === -1 || fromPlayer[i] > fromPlayer[startCell])) startCell = i;
     }
     expect(startCell).toBeGreaterThanOrEqual(0);
-    expect(fromPlayer[startCell]).toBeGreaterThan(10);
+    expect(fromPlayer[startCell]).toBeGreaterThanOrEqual(10);
     placeMoth(world, 'keeper', startCell, 'up');
     const moth = mothOf(world, 'keeper');
     const distTo = (cell: number): number =>
@@ -622,9 +623,27 @@ describe('evening flower bonus', () => {
     expect(world.lives).toBe(3);
     expect(moth.state).toBe('active');
     expect(world.caughtBy).toBeNull();
-    run(world, BONUS_TIME);
+    run(world, LEVELS.moyen.flowerTime);
     expect(world.bonusTimeLeft).toBe(0);
     expect(mothMode(world, moth)).toBe('awake');
+  });
+});
+
+describe('the warning before moths wake up', () => {
+  it('stirs in the last moments of a sleep only, in the nest and by a flower', () => {
+    const world = createWorld(createRandom(7), 'moyen');
+    parkAtWall(world);
+    const moth = mothOf(world, 'roamer');
+    for (const [left, stirs] of [[STIR_TIME + 0.2, false], [STIR_TIME - 0.2, true]] as const) {
+      moth.state = 'nest';
+      moth.releaseAt = world.playTime + left;
+      expect(stirring(world, moth), `nest, ${left} s left`).toBe(stirs);
+      moth.state = 'active';
+      world.bonusTimeLeft = left;
+      expect(stirring(world, moth), `flower, ${left} s left`).toBe(stirs);
+    }
+    world.bonusTimeLeft = 0;
+    expect(stirring(world, moth)).toBe(false);
   });
 });
 
@@ -686,7 +705,7 @@ describe('waves, tries, win and loss', () => {
     stepWorld(world, STEP);
     expect(world.totalCollected).toBe(1);
     expect(world.collected).toBe(0);
-    run(world, REST_TIME + 0.1);
+    run(world, LEVELS.facile.restTime + 0.1);
     expect(world.phase).toBe('playing');
     setPlayer(
       world,
@@ -793,6 +812,21 @@ describe('Facile, for a child who decides two or three times a second', () => {
     };
     expect(play()).toEqual(play());
   });
+});
+
+describe('every level, for a person: 0.3 to 0.4 s between decisions, a finger 0.2 s late, a few mistakes', () => {
+  // Wider than the aims, which are measured on 200 rounds: 95 %, 50 to 65 %, 15 to 25 %.
+  it.each([['facile', 0.92, 1, 120], ['moyen', 0.4, 0.75, 180], ['difficile', 0.05, 0.38, 300]] as const)(
+    '%s is won between %f and %f of the time, usually within %i s',
+    (level, least, most, longest) => {
+      const rounds = Array.from({ length: 40 }, (_, i) => playRound(i + 1, level));
+      const won = rounds.filter(({ result }) => result === 'won').length / rounds.length;
+      expect(won).toBeGreaterThanOrEqual(least);
+      expect(won).toBeLessThanOrEqual(most);
+      expect(rounds.filter(({ seconds }) => seconds <= longest).length / rounds.length).toBeGreaterThanOrEqual(0.85);
+    },
+    120_000,
+  );
 });
 
 describe('full rounds through the game interface', () => {
@@ -932,7 +966,7 @@ describe('full rounds through the game interface', () => {
     const shut = DIRS.find((dir) => !isOpen(world.maze, startCol, startRow, dir));
     if (!shut) throw new Error('start cell open every way');
     queueDirection(world, shut);
-    run(world, CAUGHT_TIME + REST_TIME + 0.3);
+    run(world, CAUGHT_TIME + LEVELS.facile.restTime + 0.3);
     expect(world.phase).toBe('playing');
     // The wish survived the capture, the respawn and the rest untouched...
     expect(world.player.desired).toBe(shut);
