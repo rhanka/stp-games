@@ -40,3 +40,11 @@ it('lets the touches through the box of the game to a canvas that covers the pag
   expect(block('.play-body:has(.stage-solid)')).toContain('isolation: isolate;');
   expect(block('.stage')).not.toContain('position:'); // else it would hold the canvas
 });
+
+it('shows the whole name of a game in the bar of a round: 12 px at least, with the score under it on a phone', () => {
+  expect(css.split('\n.play-bar h1 {')[1].split('}')[0]).toContain('font-size: max(.75rem,');
+  const phone = css.split('@media (max-width: 39.99rem) {')[1].split('\n}')[0];
+  // One column for the name, then the score, and one for the button.
+  expect(phone).toContain('grid-template-columns: minmax(0, 1fr) auto;');
+  expect(phone).toContain('grid-area: 1 / 2 / span 2;');
+});

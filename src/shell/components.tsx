@@ -14,12 +14,9 @@ export function Tag({ children }: { children: ComponentChildren }) {
   return <span class="tag">{children}</span>;
 }
 
-/** Letters of a name that keeps to one line beside a score, on a phone. */
-const ONE_LINE = 10;
-
-/** The name of the game above the canvas: whole, a longer one smaller and on two lines. */
+/** The name of the game above the canvas, whole: a long one is smaller. */
 export function BarTitle({ title }: { title: string }) {
-  return <h1 class={title.length > ONE_LINE ? 'long' : undefined}>{title}</h1>;
+  return <h1 style={{ '--g-letters': title.length }}>{title}</h1>;
 }
 
 export const MESSAGE_ID = 'message';

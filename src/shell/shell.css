@@ -242,23 +242,36 @@ form {
   min-height: 3rem;
 }
 
-/* The whole name, on two lines when it needs them: the height of the bar, and so of the canvas, stays the same. */
+/* The whole name. --g-letters, its number of letters, makes a long one smaller, so that it keeps to one line on a phone of 360 px. It is never
+   cut, and never under 12 px. */
 .play-bar h1 {
   flex: 1;
   min-width: 0;
-  font-size: 1.125rem;
+  font-size: max(.75rem, min(1.125rem, (100vw - 10.25rem) * 1.8 / var(--g-letters, 10)));
   line-height: 1.25;
-  text-wrap: balance;
-}
-
-.play-bar h1.long {
-  font-size: 1rem;
 }
 
 .score {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* On a phone the score is under the name: however large, it takes nothing from it, and the bar keeps its height. */
+@media (max-width: 39.99rem) {
+  .play-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+
+  .play-bar > .button {
+    grid-area: 1 / 2 / span 2;
+  }
+
+  .play-bar h1:has(+ .button) {
+    grid-row: span 2;
+  }
 }
 
 /* Constant height, three lines on a phone: a longer text must not resize the canvas during a round. */
