@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { SoundEffect } from '../../core/contract';
 import { advance, createTestContext, press, STEP } from '../../core/testing';
+import { chapterAt } from './chapters';
 import { progress } from './progress';
 import { ensureRows, FLIGHT, GIANT, type Meadow, type World } from './rules';
 import { createSounds } from './sounds';
@@ -72,6 +73,7 @@ it('tells the time of a giant without tiring the ear, and the music rises for th
     world.rows[at] = { ...row, ice: false, blocks: row.blocks.map(() => 0), spring: -1, lantern: -1 };
     Object.assign(world.hog, { row: at, x: column === 0 ? 1 : column - 1 });
     world.best = at;
+    for (const each of world.rows) if (each.kind !== 'meadow' && each.trap) Object.assign(each.trap, { strikes: false }); // no danger moves the music
     advance(game, STEP);
     heard = [];
     press(game, column === 0 ? 'left' : 'right');
@@ -89,10 +91,10 @@ it('tells the time of a giant without tiring the ear, and the music rises for th
     expect(heard.length).toBeLessThanOrEqual(time / GIANT.hop + 1);
     expect(heard).toContain('bump');
     expect(['step', 'hop', 'error', 'tap'].filter((effect) => heard.includes(effect as SoundEffect))).toEqual([]);
-    // Back to what the rows give, moved by the play of the moment only.
-    const rows = game.score.value! / 80;
-    expect(game.tension!.value).toBeGreaterThanOrEqual(Math.min(1, rows) - 0.201);
-    expect(game.tension!.value).toBeLessThanOrEqual(Math.min(1, rows + 0.251));
+    // Back to what the rows give, less the breath of a quiet chapter.
+    const now = chapterAt(world.outline, world.hog.row);
+    const breath = now > 0 && world.outline.chapters[now].idea === 'calm' && !world.end ? 0.2 : 0;
+    expect(game.tension!.value).toBeCloseTo(Math.min(1, game.score.value! / 80 - breath));
   }
 });
 

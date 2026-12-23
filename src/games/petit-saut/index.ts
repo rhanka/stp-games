@@ -19,7 +19,7 @@ import { createFlatView, createPortraits } from './view';
 import { createView3D } from './view3d';
 import { WORLD_IDS } from './worlds/ids';
 import { jardin } from './worlds/jardin';
-import { addWorlds, knownWorlds } from './worlds/known';
+import { addWorlds, areWorldsMissing } from './worlds/known';
 import type { WorldData } from './worlds/world';
 
 const meta: GameMeta = {
@@ -97,7 +97,14 @@ function create(ctx: GameContext): GameInstance {
   const portraits = createPortraits();
   const solid = ctx.options.vue === '3d' ? createView3D(world, { ...init, look, hero, hat }) : null;
   const flat = solid ? null : createFlatView(world, { ...init, hero: () => hero, hat: () => hat, portraits, layout: () => layout });
-  if (knownWorlds().length === 1) ctx.later?.().then((others) => addWorlds(others as WorldData[]), () => { /* The next round asks again. */ });
+  /** The other worlds, for the path. They can be late, or not come: each round and each visit of the camp asks again. */
+  const askWorlds = () => {
+    if (!areWorldsMissing()) return;
+    ctx.later?.().then((others) => {
+      addWorlds(others as WorldData[]);
+      if (chooser) help.value = chooser.hint;
+    }, () => {});
+  };
   const openChooser = () => createChooser({ data, look, texts, store: progress, portraits, layout });
   // In 3D, the first round of a visit starts with the camp. The next ones start at once, with the same clothes.
   let chooser = solid && !progress.introduced && !ctx.did ? openChooser() : null;
@@ -144,6 +151,7 @@ function create(ctx: GameContext): GameInstance {
   const onCard = () => chooser !== null && chooser.page !== 'house';
   const written = signal(onCard());
   const best = signal(0);
+  askWorlds();
   /** What the moment adds to the tension of the music. */
   const mood = signal(feel());
   const outcome = signal<Outcome | null>(null);
@@ -213,6 +221,7 @@ function create(ctx: GameContext): GameInstance {
 
   /** Shows the camp, or goes back to the start with what was taken there. */
   function choose(open: boolean): void {
+    if (open) askWorlds();
     chooser = open ? openChooser() : null;
     const { current } = progress;
     if (current.hero !== hero || current.hat !== hat) solid?.setHero(current.hero, current.hat);

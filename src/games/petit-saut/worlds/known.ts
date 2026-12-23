@@ -5,6 +5,7 @@ import type { WorldData } from './world';
 
 let worlds: readonly WorldData[] = [jardin];
 export const knownWorlds = () => worlds;
+export const areWorldsMissing = () => worlds.length === 1;
 export const addWorlds = (others: readonly WorldData[]) => {
   worlds = [jardin, ...others];
 };

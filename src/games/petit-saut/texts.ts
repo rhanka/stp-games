@@ -80,6 +80,8 @@ export interface Texts {
   pathStatus: (number: number, left: number) => string;
   houseStatus: (things: number, all: number) => string;
   pathHint: Words;
+  /** In its place while the garden stands for the worlds that are on their way. */
+  worldsMissing: string;
   /** Helps shown for a moment during an outing. */
   missionDone: (name: string) => string;
   rewardOpen: (name: string) => string;
@@ -201,6 +203,7 @@ export const fr: Texts = {
   pathStatus: (number, left) => `Étape ${number} : encore ${left} empreinte${left > 1 ? 's' : ''}.`,
   houseStatus: (things, all) => `Ta maison a ${things} objet${things > 1 ? 's' : ''} sur ${all}.`,
   pathHint: ['Touche une mission pour la changer.', 'Gauche, droite : une mission. Entrée : la changer.'],
+  worldsMissing: 'Le jardin remplace les mondes qui ne sont pas encore là.',
   missionDone: (name) => `Mission réussie : ${name} !`,
   rewardOpen: (name) => `Nouveau : ${name} !`,
   nextStep: (name, prints) => `Prochaine étape du chemin : ${name}, encore ${prints} empreinte${prints > 1 ? 's' : ''}`,
@@ -313,6 +316,7 @@ export const en: Texts = {
   pathStatus: (number, left) => `Step ${number}: ${left} footprint${left > 1 ? 's' : ''} to go.`,
   houseStatus: (things, all) => `Your house has ${things} of ${all} things.`,
   pathHint: ['Tap a mission to change it.', 'Left, right: a mission. Enter: change it.'],
+  worldsMissing: 'The garden stands in for worlds that are not here yet.',
   missionDone: (name) => `Mission done: ${name}!`,
   rewardOpen: (name) => `New: ${name}!`,
   nextStep: (name, prints) => `Next step of the path: ${name}, ${prints} footprint${prints > 1 ? 's' : ''} to go`,

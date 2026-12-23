@@ -242,7 +242,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     yaw: yaw(),
     fov: sight.fov,
     near: sight.distance * 0.4,
-    far: sight.distance + 40,
+    far: sight.distance + (full ? 40 : 24),
     speed: 7,
   });
   let camera = cameraFor();
@@ -475,7 +475,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     for (let i = 0; i < row.items.length; i++) {
       const { size, cargo, dive } = row.items[i];
       const built = !cargo && own && row.trap?.kind !== 'leaps' ? own : cargo ? models.carts.get(cartKey(size, cargo, row.belt)) : models.floats.get(floatKey(size, dive !== null));
-      if (built) sum += built.weights[level] * (row.trap?.kind === 'bridges' ? 1.6 : 0.8); // a bridge has two leaves
+      if (built) sum += built.weights[level] * (filled() && row.trap?.kind === 'bridges' ? 1.6 : 0.8); // a bridge has two leaves
     }
     return sum + Math.max(0, (MARKS[tones.ground[isMarked(row) ? 'special' : row.kind].pattern] ?? 0) - USUAL);
   };
@@ -1157,6 +1157,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       return [middle - far, 0, middle + far, 0, middle + near, height, middle - near, height];
     },
     columnAt(x) {
+      if (!filled()) return MIDDLE + ((2 * x) / layout.width - 1) * halfWidth(sight, 0);
       const at = (column: number) => {
         project(camera, column, HEIGHTS.meadow, -(world.flight?.row ?? world.hog.row), point);
         return point[0];

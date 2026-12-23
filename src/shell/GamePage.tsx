@@ -65,11 +65,19 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   }, [module, session, meta]);
   /** The part that these options need. The round starts once it is there. */
   const part = partOf(module, options);
-  const isReady = part === undefined || openings.part(meta.id, part).value === 'open';
+  const isHere = (value: string | undefined) => value === undefined || openings.part(meta.id, value).value === 'open';
+  const isReady = isHere(part);
+  /** The saved round goes on with its own options, so with its own part, whatever the form shows. */
+  const left = round && { ...options, ...round.options };
+  const leftPart = left && partOf(module, left);
+  const canResume = round ? isHere(leftPart) : isReady;
   const start = () => {
     if (isReady) session.start(options);
   };
-  const resume = () => (round ? session.start({ ...options, ...round.options }, round.position) : start());
+  const resume = () => {
+    if (!round) start();
+    else if (canResume) session.start(left!, round.position);
+  };
   const startAgain = () => {
     saved.forgetRound(meta.id);
     start();
@@ -134,7 +142,9 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         rank={rank}
         onEasier={() => {
           if (rank?.easier) form.choose(rank.easier.option, rank.easier.value);
-          session.start(form.options.value);
+          // The part of this round is there. The one of the form can still be on its way, after a saved round.
+          const { parts } = meta;
+          session.start({ ...form.options.value, ...(parts && { [parts.option]: session.options()[parts.option] }) });
         }}
         onHelp={() => setHelp(true)}
         onView={(view) => form.choose('vue', view)}
@@ -180,7 +190,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
               {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
               {plan.part && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />}
-              {part !== undefined && <ChosenPart id={meta.id} value={part} />}
+              {leftPart !== undefined && <ChosenPart key="left" id={meta.id} value={leftPart} />}
+              {part !== undefined && part !== leftPart && <ChosenPart key="chosen" id={meta.id} value={part} />}
               {module.kept?.(progress) && <p class="g-kept">{module.kept(progress)}</p>}
               <TimeLeft meta={played} />
             </>
@@ -213,7 +224,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             </button>
           )}
           {round && <button type="button" class="g-round g-main" disabled={!isReady} onClick={startAgain}><Icon name="again" /><span class="visually-hidden">{texts.fromStart}</span></button>}
-          <button type="submit" class="g-play" disabled={!isReady}><Icon name="play" />{round ? texts.resume : texts.play}</button>
+          <button type="submit" class="g-play" disabled={!canResume}><Icon name="play" />{round ? texts.resume : texts.play}</button>
         </div>
       </form>
       <div class="g-panel g-about-game">
