@@ -4,7 +4,6 @@ import type { World } from '../score';
 export const stream: World = {
   id: 'ruisseau',
   title: 'Saute-ruisseau',
-  mood: 'dynamic',
   tempo: 112,
   rush: 0.06,
   beats: 4,
@@ -16,8 +15,8 @@ export const stream: World = {
     lead: { instrument: 'pluck', gain: 0.6, pan: -0.1 },
     bells: { instrument: 'bells', gain: 0.34, pan: 0.35, octave: 1 },
     mallet: { instrument: 'marimba', gain: 0.5, pan: 0.2 },
-    chops: { instrument: 'pluck', gain: 0.2, pan: 0.35, murmur: true, low: 'G3', pattern: 'rq [a b c]e r rq [a b c]e [b c] | rq [a b c]e r rq [a b c]e r' },
-    bass: { instrument: 'bass', gain: 0.55, murmur: true, low: 'G2', pattern: '1q r 5 r | 1q r 5 5e 3', fill: '1q r 5q 1' },
+    chops: { instrument: 'pluck', gain: 0.2, pan: 0.35, low: 'G3', pattern: 'rq [a b c]e r rq [a b c]e [b c] | rq [a b c]e r rq [a b c]e r' },
+    bass: { instrument: 'bass', gain: 0.55, low: 'G2', pattern: '1q r 5 r | 1q r 5 5e 3', fill: '1q r 5q 1' },
     kick: { instrument: 'kick', gain: 0.3, beat: 'x.......x.......' },
     shaker: { instrument: 'shaker', gain: 0.1, pan: -0.3, beat: 'o.o.x.o.o.o.x.oo' },
     wood: { instrument: 'wood', gain: 0.12, pan: -0.4, from: 0.3, beat: '......x.......x.|......x...x...x.', fill: 'x.....x...x.x...' },

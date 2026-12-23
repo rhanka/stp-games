@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { INSTRUMENTS } from '../instruments';
 import { type Chord, chordClasses, MODES, parseClass, pitchClass } from '../notes';
 import { arrange, arrangeFigure, barsOf, FIGURES, type Note, parseChords, type Section, type World } from '../score';
-import { chooseWorld, WORLDS } from '.';
+import { WORLDS } from '.';
 
 const scaleOf = (world: World) => MODES[world.mode].map((step) => pitchClass(step + parseClass(world.key)));
 const chordOver = (world: World, section: Section, beat: number): Chord =>
@@ -15,15 +15,7 @@ const lastOf = (notes: readonly Note[]) => {
   return pitched.filter(({ start }) => start === latest).map(({ pitch }) => pitchClass(pitch!));
 };
 
-it('gives a world to every mood, even an unknown one', () => {
-  expect(new Set(WORLDS.map(({ id }) => id)).size).toBe(WORLDS.length);
-  for (const mood of ['dynamic', 'thoughtful', 'calm'] as const) expect(chooseWorld({ mood }).mood).toBe(mood);
-  expect(chooseWorld({ mood: 'dynamic', world: 'fanfare' }).id).toBe('fanfare');
-  expect(chooseWorld({ mood: 'dynamic', world: 'nowhere' }).mood).toBe('dynamic');
-  expect(chooseWorld({ mood: 'odd' as never }).mood).toBe('calm');
-});
-
-describe.each(WORLDS.map((world) => [world.id, world] as const))('%s', (_, world) => {
+describe.each(Object.entries(WORLDS))('%s', (id, world) => {
   const scale = scaleOf(world);
   const sections = Object.entries(world.sections);
 
@@ -120,9 +112,8 @@ describe.each(WORLDS.map((world) => [world.id, world] as const))('%s', (_, world
     }
   });
 
-  it('keeps something to say during a pause, and more to say when the game gets tense', () => {
-    const tracks = Object.values(world.tracks);
-    expect(tracks.some(({ murmur }) => murmur)).toBe(true);
-    expect(tracks.filter(({ from = 0 }) => from > 0).length).toBeGreaterThanOrEqual(3);
+  it('has its own name, and more to say when the game gets tense', () => {
+    expect(world.id).toBe(id);
+    expect(Object.values(world.tracks).filter(({ from = 0 }) => from > 0).length).toBeGreaterThanOrEqual(3);
   });
 });

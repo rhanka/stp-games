@@ -4,7 +4,7 @@ import { createEngine } from '../engine';
 import { CEILING } from '../mixer';
 import { createTestAudio, decibels, measure } from '../testing';
 import { barsOf } from '../score';
-import { chooseWorld } from '.';
+import { type WorldId, WORLDS } from '.';
 
 export interface Levels {
   /** Decibels under full scale, over the whole time. */
@@ -16,16 +16,15 @@ export interface Levels {
   busiest: number;
 }
 
-export async function renderWorld(id: string, tension: number, seconds: number): Promise<Levels> {
+export async function renderWorld(id: WorldId, tension: number, seconds: number): Promise<Levels> {
   vi.useFakeTimers();
   try {
     const { context, audio } = createTestAudio();
     const engine = createEngine(audio);
-    const { mood, id: found } = chooseWorld({ mood: 'calm', world: id });
-    expect(found).toBe(id);
     engine.setVolumes(1, 1);
-    engine.setScene({ tension, paused: false });
-    engine.open({ mood, world: id });
+    engine.open(id);
+    engine.setTension(tension);
+    engine.go();
     await vi.advanceTimersByTimeAsync(3000); // the samples are made
     const powers: number[] = [];
     let peak = 0;
@@ -43,9 +42,9 @@ export async function renderWorld(id: string, tension: number, seconds: number):
     }
     const { beforeCeiling, busiest } = context;
     const toLevel = (power: number) => decibels(Math.sqrt(power));
-    engine.silence();
-    expect(engine.voices).toBe(0);
+    engine.rest(true);
     context.run(0.05);
+    expect(engine.voices).toBe(0);
     expect(context.sources.size).toBe(0);
     return {
       level: toLevel(powers.reduce((sum, power) => sum + power, 0) / seconds),
@@ -57,8 +56,8 @@ export async function renderWorld(id: string, tension: number, seconds: number):
 }
 
 /** One world, calm then tense, with both volumes at their highest. */
-export async function checkLevels(id: string) {
-  const world = chooseWorld({ mood: 'calm', world: id });
+export async function checkLevels(id: WorldId) {
+  const world = WORLDS[id];
   const bars = [world.opening, ...world.form].reduce((sum, { section }) => sum + barsOf(world.sections[section]), 0);
   // Tense, every section is played once: that is where it could be too loud, or leave a hole.
   const whole = Math.ceil((bars * world.beats * 60) / (world.tempo * (1 + (world.rush ?? 0))));

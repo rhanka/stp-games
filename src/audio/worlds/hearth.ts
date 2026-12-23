@@ -4,7 +4,6 @@ import type { World } from '../score';
 export const hearth: World = {
   id: 'coin-du-feu',
   title: 'Au coin du feu',
-  mood: 'calm',
   tempo: 80,
   beats: 3,
   key: 'Bb',
@@ -13,7 +12,7 @@ export const hearth: World = {
   tracks: {
     piano: { instrument: 'piano', gain: 0.55, pan: 0.1 },
     bells: { instrument: 'bells', gain: 0.3, pan: 0.35, octave: 1 },
-    harp: { instrument: 'pluck', gain: 0.33, pan: -0.25, murmur: true, low: 'F2', pattern: '1e 5 8 10 8 5 | 1e 5 10 12 10 5', fill: '1e 5 8 10 12q' },
+    harp: { instrument: 'pluck', gain: 0.33, pan: -0.25, low: 'F2', pattern: '1e 5 8 10 8 5 | 1e 5 10 12 10 5', fill: '1e 5 8 10 12q' },
     pad: { instrument: 'pad', gain: 0.12, from: 0.2, low: 'A3', pattern: '[a b c]h.' },
     bass: { instrument: 'bass', gain: 0.3, from: 0.5, low: 'F2', pattern: '1h.' },
     sway: { instrument: 'marimba', gain: 0.16, pan: 0.3, from: 0.7, low: 'F4', pattern: 'rq [a c] [b c]' },

@@ -1,6 +1,5 @@
 /** Makes the samples of the instruments once each, and keeps them. */
-import type { SoundEffect } from '../core/contract';
-import { EFFECTS } from './effects';
+import { type EffectName, EFFECTS } from './effects';
 import { INSTRUMENTS, type InstrumentId } from './instruments';
 import { RATE } from './synthesis';
 
@@ -15,9 +14,7 @@ export interface Sample {
 
 export interface Samples {
   note(instrument: InstrumentId, pitch: number | null): Sample;
-  effect(name: SoundEffect): AudioBuffer;
-  /** Makes these notes in short slices, so that no frame waits for them. Stops when `wanted` turns false. */
-  prepare(notes: Iterable<readonly [InstrumentId, number | null]>, wanted: () => boolean): Promise<void>;
+  effect(name: EffectName): AudioBuffer;
   /** Forgets the notes of the other instruments. */
   keep(instruments: ReadonlySet<InstrumentId>): void;
 }
@@ -27,9 +24,22 @@ const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 /** Milliseconds of work between two breaths. */
 const SLICE = 4;
 
+/** Runs through `work` in short slices, so that no frame waits for it. Stops when `wanted` turns false. */
+export async function inSlices(work: Iterable<unknown>, wanted: () => boolean): Promise<void> {
+  await breathe();
+  let since = performance.now();
+  for (const _ of work) {
+    if (!wanted()) return;
+    if (performance.now() - since < SLICE) continue;
+    await breathe();
+    if (!wanted()) return;
+    since = performance.now();
+  }
+}
+
 export function createSamples(context: BaseAudioContext): Samples {
   const notes = new Map<InstrumentId, Map<number, AudioBuffer>>();
-  const effects = new Map<SoundEffect, AudioBuffer>();
+  const effects = new Map<EffectName, AudioBuffer>();
 
   const store = (data: Float32Array) => {
     const buffer = context.createBuffer(1, data.length, RATE);
@@ -55,16 +65,6 @@ export function createSamples(context: BaseAudioContext): Samples {
       let buffer = effects.get(name);
       if (!buffer) effects.set(name, (buffer = store(EFFECTS[name].make())));
       return buffer;
-    },
-    async prepare(wantedNotes, wanted) {
-      let since = performance.now();
-      for (const [instrument, pitch] of wantedNotes) {
-        if (!wanted()) return;
-        bufferOf(instrument, rootOf(instrument, pitch));
-        if (performance.now() - since < SLICE) continue;
-        await breathe();
-        since = performance.now();
-      }
     },
     keep(instruments) {
       for (const instrument of [...notes.keys()]) if (!instruments.has(instrument)) notes.delete(instrument);

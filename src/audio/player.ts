@@ -8,38 +8,34 @@ import { arrange, arrangeFigure, barsOf, type Figure, type Note, type Step, type
 export const AHEAD = 0.25;
 /** Milliseconds between two looks at the clock. */
 export const TICK = 60;
-/** Bars of murmur during a pause, before the music goes quiet. */
-export const MURMUR_BARS = 8;
-/** Loudness of the music during a pause. */
-export const MURMUR_LEVEL = 0.4;
 
 export interface Player {
   readonly world: World;
   /** From 0 to 1, taken at the next beat. */
   tension: number;
-  /** A pause: only the quiet tracks go on, for a while. */
-  murmur: boolean;
+  /** Stops writing: no timer runs any more. The mixer stops what is already written. */
+  rest(): void;
+  /** Goes on after a rest, from the start of the bar that was heard. */
+  go(): void;
   /** Ends the music on the next beat with a short figure. */
   finish(figure: Figure): void;
   /** Fades out, without an end of its own. */
   close(): void;
-  /** Stops writing. The mixer stops what is already written. */
-  stop(): void;
   /** Semitones added to the written key now. */
   readonly transpose: number;
 }
 
+/** Does nothing before `go`. */
 export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: Samples, world: World): Player {
-  const take: Take = mixer.nextMusic();
+  let take: Take | null = null; // none at rest
   let step = -1; // the opening
   let turn = 0;
   let beat = 0; // next one to write, in the section
-  let next = context.currentTime + 0.05;
+  let next = 0;
   let current: Step = world.opening;
   let notes = arrange(world, current);
   let cursor = 0;
-  let quiet = false; // what the last beat did
-  let quietBeats = 0;
+  let over = false;
   let timer: ReturnType<typeof setInterval> | undefined;
 
   const transpose = () => (step < 0 ? 0 : world.turns[turn % world.turns.length]);
@@ -72,29 +68,18 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
 
   const writeBeat = () => {
     if (beat >= barsOf(world.sections[current.section]) * world.beats) enter();
-    if (player.murmur !== quiet) {
-      quiet = player.murmur;
-      quietBeats = 0;
-      mixer.setScene(quiet ? MURMUR_LEVEL : 1, next);
-    }
     const pace = seconds();
     const level = Math.min(1, player.tension + (current.lift ?? 0));
     for (; cursor < notes.length && notes[cursor].start < beat + 1 - 1e-6; cursor++) {
       const note = notes[cursor];
-      const { from = 0, murmur } = world.tracks[note.track];
-      if (quiet ? murmur : from <= level) play(take, note, beat, next, pace);
+      if ((world.tracks[note.track].from ?? 0) <= level) play(take!, note, beat, next, pace);
     }
     beat++;
-    if (quiet) quietBeats++;
     next += pace;
   };
 
   const write = () => {
     const now = context.currentTime;
-    if (quiet && player.murmur && quietBeats >= MURMUR_BARS * world.beats) {
-      next = now + 0.05; // asleep until the end of the pause
-      return;
-    }
     // The page was busy for too long: go on from now, rather than play the late notes together.
     if (next < now) next = now + 0.02;
     while (next < now + AHEAD) writeBeat();
@@ -103,36 +88,51 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
   const stop = () => {
     clearInterval(timer);
     timer = undefined;
+    take = null;
+  };
+  /** Goes back from the last beat written to the one that is heard, then to the start of its bar. */
+  const rewind = () => {
+    const heard = Math.max(0, beat - Math.ceil((next - context.currentTime) / seconds()));
+    beat = heard - (heard % world.beats);
+    cursor = notes.findIndex(({ start }) => start >= beat - 1e-6);
+    if (cursor < 0) cursor = notes.length;
   };
 
   const player: Player = {
     world,
     tension: 0,
-    murmur: false,
     get transpose() {
       return transpose();
     },
-    finish(figure: Figure) {
-      if (timer === undefined) return;
+    rest() {
+      if (!take) return;
+      rewind();
       stop();
+    },
+    go() {
+      if (take || over) return;
+      take = mixer.nextMusic();
+      next = context.currentTime + 0.05;
+      write();
+      timer = setInterval(write, TICK);
+    },
+    finish(figure: Figure) {
+      if (over) return;
+      over = true;
       const at = Math.max(next, context.currentTime + 0.02);
       const pace = 60 / world.tempo;
       const last = arrangeFigure(world, figure, transpose());
-      take.fade(at, 0.06);
-      mixer.setScene(1, at);
+      take?.fade(at, 0.4);
+      stop();
       const end = mixer.nextMusic();
       for (const note of last) play(end, note, 0, at, pace);
     },
     close() {
-      if (timer === undefined) return;
+      over = true;
+      take?.fade(context.currentTime, 0.9);
       stop();
-      take.fade(context.currentTime, 0.15);
     },
-    stop,
   };
-  mixer.setScene(1, context.currentTime);
-  write();
-  timer = setInterval(write, TICK);
   return player;
 }
 

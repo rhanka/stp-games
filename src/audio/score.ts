@@ -2,7 +2,6 @@
  * The score format. A world is data: tracks, sections written as short texts, and the order in which they are played.
  * docs/MUSIC.md explains how to write one.
  */
-import type { Mood } from '../core/contract';
 import type { InstrumentId } from './instruments';
 import { type Chord, type Mode, parseChord, parseClass, parsePitch, placeAbove } from './notes';
 
@@ -14,8 +13,6 @@ export interface Track {
   readonly pan?: number;
   /** Silent under this tension, from 0 to 1. */
   readonly from?: number;
-  /** Still heard during a pause. */
-  readonly murmur?: boolean;
   /** Octaves added to the written parts, for a track that plays the melody of the others. */
   readonly octave?: number;
   /** Accompaniment that follows the chords, repeated for the whole section. */
@@ -51,7 +48,6 @@ export type Figure = (typeof FIGURES)[number];
 export interface World {
   readonly id: string;
   readonly title: string;
-  readonly mood: Mood;
   /** Beats per minute without any tension. */
   readonly tempo: number;
   /** Share of the tempo added at full tension. */

@@ -6,6 +6,10 @@ export const CEILING = 0.96;
 export const MAX_VOICES = 48;
 /** Seconds to fade when everything must stop at once: long enough not to click, too short to be heard. */
 export const CUT = 0.012;
+/** Seconds to fade when the round is paused: the ear hears an end, and the room is quiet at once. */
+export const PAUSE = 0.24;
+/** The curve of a fade is at -60 dB after 7 times its constant. The sounds then stop for good. */
+const CONSTANTS = 7;
 
 export interface Voice {
   readonly buffer: AudioBuffer;
@@ -24,23 +28,22 @@ export interface Voice {
 /** A group of voices that stops as one. */
 export interface Take {
   play(voice: Voice): void;
-  /** Fades from `at`. The fade takes about three times `seconds`. */
+  /** Fades from `at`, and is silent `seconds` later: what was planned after that is never heard. Nothing more can be played in it. */
   fade(at: number, seconds: number): void;
-  /** Stops everything now, also what was planned for later. */
-  cut(): void;
+  /** Lets its sounds ring to their own end. Nothing more can be played in it. */
+  leave(): void;
   readonly voices: number;
 }
 
 export interface Mixer {
   readonly music: Take;
   readonly effects: Take;
-  /** Leaves the music that plays to its fade, and opens the place of the next one. */
+  /** Leaves the music that plays to its own end or to its fade, and opens the place of the next one. */
   nextMusic(): Take;
   /** From 0 to 1 each. */
   setVolumes(music: number, effects: number): void;
-  /** Loudness of the music for the scene: lower during a pause. */
-  setScene(level: number, at: number): void;
-  cut(): void;
+  /** Silence, `seconds` from now. No sound, source or gate is left behind, also when the clock of the context has already stopped. */
+  hush(seconds: number): void;
   /** Sounds that play or wait to play. */
   readonly voices: number;
 }
@@ -80,14 +83,13 @@ export function createMixer(context: BaseAudioContext): Mixer {
   };
   const musicVolume = bus(compressor);
   const effectsVolume = bus(compressor);
-  const scene = bus(musicVolume);
 
   const takes = new Set<Take>();
   const count = () => [...takes].reduce((sum, take) => sum + take.voices, 0);
 
   const openTake = (to: AudioNode): Take => {
     const gate = bus(to);
-    const sources = new Set<AudioBufferSourceNode>();
+    const sources = new Map<AudioBufferSourceNode, GainNode>();
     const pans = new Map<number, AudioNode>();
     let closing = false;
 
@@ -102,10 +104,24 @@ export function createMixer(context: BaseAudioContext): Mixer {
       }
       return place;
     };
+    /** Takes the group out of the graph, once nothing in it can be heard. */
     const close = () => {
       if (!closing || sources.size > 0) return;
       gate.disconnect();
+      for (const place of pans.values()) place.disconnect();
+      pans.clear();
       takes.delete(take);
+    };
+    /** Without a running clock, no source ever tells its end, and a fade would be heard when the clock starts again. */
+    const drop = () => {
+      for (const [source, gain] of sources) {
+        source.onended = null;
+        source.stop();
+        source.disconnect();
+        gain.disconnect();
+      }
+      sources.clear();
+      close();
     };
 
     const take: Take = {
@@ -132,7 +148,7 @@ export function createMixer(context: BaseAudioContext): Mixer {
           gain.gain.linearRampToValueAtTime(0, end + release);
           source.stop(end + release + 0.01);
         }
-        sources.add(source);
+        sources.set(source, gain);
         source.onended = () => {
           sources.delete(source);
           source.disconnect();
@@ -141,19 +157,19 @@ export function createMixer(context: BaseAudioContext): Mixer {
         };
       },
       fade(at, seconds) {
-        gate.gain.setTargetAtTime(0, at, seconds);
-        for (const source of sources) source.stop(at + seconds * 7);
         closing = true;
+        if (context.state !== 'running') {
+          drop();
+          return;
+        }
+        gate.gain.setTargetAtTime(0, at, seconds / CONSTANTS);
+        // The audio thread stops them by itself, even when the page is frozen right after this line.
+        for (const source of sources.keys()) source.stop(at + seconds);
         close();
       },
-      cut() {
-        const now = context.currentTime;
-        gate.gain.cancelScheduledValues(now);
-        gate.gain.setTargetAtTime(0, now, CUT / 4);
-        // The audio thread stops them by itself, even when the page is frozen right after this line.
-        for (const source of sources) source.stop(now + CUT * 2);
-        takes.delete(take);
+      leave() {
         closing = true;
+        close();
       },
       get voices() {
         return sources.size;
@@ -163,7 +179,7 @@ export function createMixer(context: BaseAudioContext): Mixer {
     return take;
   };
 
-  let music = openTake(scene);
+  let music = openTake(musicVolume);
   let effects = openTake(effectsVolume);
 
   return {
@@ -173,18 +189,18 @@ export function createMixer(context: BaseAudioContext): Mixer {
     get effects() {
       return effects;
     },
-    nextMusic: () => (music = openTake(scene)),
+    nextMusic() {
+      music.leave();
+      return (music = openTake(musicVolume));
+    },
     setVolumes(musicLevel, effectsLevel) {
       const now = context.currentTime;
       musicVolume.gain.setTargetAtTime(musicLevel, now, 0.02);
       effectsVolume.gain.setTargetAtTime(effectsLevel, now, 0.02);
     },
-    setScene(level, at) {
-      scene.gain.setTargetAtTime(level, at, 0.12);
-    },
-    cut() {
-      for (const take of [...takes]) take.cut();
-      music = openTake(scene);
+    hush(seconds) {
+      for (const take of [...takes]) take.fade(context.currentTime, seconds);
+      music = openTake(musicVolume);
       effects = openTake(effectsVolume);
     },
     get voices() {

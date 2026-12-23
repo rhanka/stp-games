@@ -4,7 +4,6 @@ import type { World } from '../score';
 export const garden: World = {
   id: 'jardin',
   title: 'Jardin d’hiver',
-  mood: 'thoughtful',
   tempo: 66,
   beats: 4,
   key: 'D',
@@ -14,7 +13,7 @@ export const garden: World = {
     piano: { instrument: 'piano', gain: 0.6, pan: 0.1 },
     bells: { instrument: 'bells', gain: 0.3, pan: 0.35, octave: 1 },
     left: { instrument: 'piano', gain: 0.24, pan: -0.15, low: 'E2', pattern: '1q 5 8 10 | 1q 5 10 8', fill: '1q 5 8h' },
-    pad: { instrument: 'pad', gain: 0.17, murmur: true, low: 'A3', pattern: '[a b c]w' },
+    pad: { instrument: 'pad', gain: 0.17, low: 'A3', pattern: '[a b c]w' },
     drops: { instrument: 'pluck', gain: 0.13, pan: -0.35, from: 0.35, low: 'D4', pattern: 're a rq re c rq | re b rq re c rq' },
     steps: { instrument: 'bass', gain: 0.34, from: 0.55, low: 'E2', pattern: '1h 5 | 1h 1' },
     pulse: { instrument: 'marimba', gain: 0.15, pan: 0.3, from: 0.75, low: 'A3', pattern: 'a!e c a c a c a c' },

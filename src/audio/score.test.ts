@@ -3,7 +3,7 @@ import { parseChord, parsePitch } from './notes';
 import { arrange, barsOf, chordPitch, parseChords, parseLine, type Section, type World } from './score';
 
 const world = (section: Section, tracks: World['tracks'], more: Partial<World> = {}): World => ({
-  id: 'demo', title: 'Démo', mood: 'calm', tempo: 100, beats: 4, key: 'C', mode: 'major', gain: 1, tracks,
+  id: 'demo', title: 'Démo', tempo: 100, beats: 4, key: 'C', mode: 'major', gain: 1, tracks,
   sections: { a: section }, opening: { section: 'a' }, form: [{ section: 'a' }], turns: [0], figures: { won: section, lost: section, done: section }, ...more,
 });
 const played = (of: World) => arrange(of, { section: 'a', melody: 'lead' }).map(({ start, length, pitch }) => [start, length, pitch]);

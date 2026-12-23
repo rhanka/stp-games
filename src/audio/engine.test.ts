@@ -17,29 +17,45 @@ async function setup() {
     }
     return 10 * Math.log10(sum / parts);
   };
-  engine.open({ mood: 'thoughtful' });
+  engine.open('jardin');
   await vi.advanceTimersByTimeAsync(3000);
   return { context, engine, play };
 }
 
-it('plays, murmurs during a pause, and comes back', async () => {
-  const { engine, play } = await setup();
+it('plays nothing before the round goes, is silent less than 0.3 s after a pause, and comes back', async () => {
+  const { engine, play, context } = await setup();
+  expect(engine.voices).toBe(0);
+  expect(vi.getTimerCount()).toBe(0);
+  engine.go();
   await play(4);
-  const music = await play(3);
-  engine.setScene({ tension: 0, paused: true });
-  await play(3);
-  const murmur = await play(3);
-  expect(murmur).toBeLessThan(music - 6);
-  expect(murmur).toBeGreaterThan(-70);
-  engine.setScene({ tension: 0, paused: false });
-  await play(3);
-  expect(await play(3)).toBeGreaterThan(murmur + 6);
+  expect(await play(3)).toBeGreaterThan(-40);
+  engine.effect('move', 0.5); // its piece was still on its way
+  engine.rest();
+  expect(vi.getTimerCount()).toBe(0);
+  context.run(0.3);
+  expect(engine.voices).toBe(0);
+  expect(await play(3)).toBeLessThan(-150);
+  engine.go();
+  expect(await play(3)).toBeGreaterThan(-40);
+});
+
+it('waits for the player when a pause comes while the sounds of the music are being made', async () => {
+  const { engine, context } = await setup();
+  engine.go();
+  engine.open('fanfare');
+  engine.rest();
+  await vi.advanceTimersByTimeAsync(3000);
+  context.run(0.3, true);
+  expect(context.sources.size).toBe(0);
+  engine.go();
+  expect(engine.voices).toBeGreaterThan(0);
 });
 
 it('leaves no voice after the end, whatever the result', async () => {
   const { context, engine, play } = await setup();
   for (const result of ['won', 'lost', 'draw', 'finished'] as const) {
-    engine.open({ mood: 'dynamic' });
+    engine.open('ruisseau');
+    engine.go();
     await vi.advanceTimersByTimeAsync(3000);
     await play(1);
     engine.finish(result);
@@ -52,7 +68,8 @@ it('leaves no voice after the end, whatever the result', async () => {
 
 it('goes from one music to the next, and never keeps two', async () => {
   const { context, engine, play } = await setup();
-  for (const mood of ['calm', 'dynamic', 'calm'] as const) engine.open({ mood });
+  engine.go();
+  for (const world of ['coin-du-feu', 'ruisseau', 'coin-du-feu'] as const) engine.open(world);
   await vi.advanceTimersByTimeAsync(3000);
   await play(3);
   engine.close();
@@ -60,19 +77,21 @@ it('goes from one music to the next, and never keeps two', async () => {
   expect(context.sources.size).toBe(0);
 });
 
-it('stops at once, also while the sounds of a music are still being made', async () => {
+it('stops at once, also when left while the sounds of a music are still being made', async () => {
   const { context, engine, play } = await setup();
   engine.effect('pickup');
-  engine.silence();
+  engine.rest(true);
+  context.run(0.02);
   expect(engine.voices).toBe(0);
-  engine.open({ mood: 'calm' });
-  engine.silence();
+  engine.go();
+  engine.open('horloge');
+  engine.close();
   await play(1);
   expect(context.sources.size).toBe(0);
   expect(await play(0.5)).toBeLessThan(-90);
 });
 
-it('plays one of two identical effects made together, and a win without music', () => {
+it('plays one of two identical effects made together, and an end without music', () => {
   const { context, audio } = createTestAudio();
   const engine = createEngine(audio);
   engine.effect('move');
@@ -84,9 +103,25 @@ it('plays one of two identical effects made together, and a win without music', 
   expect(engine.voices).toBe(3);
   context.run(1, true);
   engine.finish('lost');
-  expect(engine.voices).toBe(0);
-  engine.finish('won');
   expect(engine.voices).toBe(1);
+  engine.finish('won');
+  expect(engine.voices).toBe(2);
+});
+
+it('makes an effect that comes again and again softer, and lets it rest', () => {
+  const { context, audio } = createTestAudio();
+  const engine = createEngine(audio);
+  const peak = () => {
+    engine.effect('flip');
+    return measure(context.run(0.15)[0]).peak;
+  };
+  const first = peak();
+  let last = first;
+  for (let i = 0; i < 12; i++) last = peak();
+  expect(last).toBeLessThan(first * 0.6);
+  expect(last).toBeGreaterThan(first * 0.2);
+  context.run(8, true);
+  expect(peak()).toBeCloseTo(first, 2);
 });
 
 it('is silent when both volumes are at zero', () => {
@@ -94,6 +129,6 @@ it('is silent when both volumes are at zero', () => {
   const engine = createEngine(audio);
   engine.setVolumes(0, 0);
   context.run(0.5, true);
-  engine.effect('win');
+  engine.finish('won');
   expect(measure(context.run(1)[0]).peak).toBeLessThan(1e-4);
 });

@@ -197,7 +197,7 @@ export class TestContext {
   readonly sampleRate = 24_000;
   readonly destination = new Node(this);
   readonly sources = new Set<Source>();
-  state: 'suspended' | 'running' | 'closed' = 'running';
+  state: 'suspended' | 'running' | 'interrupted' | 'closed' = 'running';
   /** Highest level that reached the ceiling of the mixer. */
   beforeCeiling = 0;
   /** Most sounds heard together. */
@@ -214,6 +214,13 @@ export class TestContext {
   createBuffer(_channels: number, length: number, sampleRate: number) {
     const data = new Float32Array(length);
     return { data, length, sampleRate, duration: length / sampleRate, getChannelData: () => data };
+  }
+
+  /** Nodes that the loudspeakers still wait for. More of them after each round or pause would be a leak. */
+  get nodes() {
+    const found = new Set<Node>([this.destination]);
+    for (const node of found) for (const input of node.inputs) found.add(input);
+    return found.size;
   }
 
   /** Moves the clock on, and returns the two sides. With `deaf`, only the clock and the ends of the sounds: it is much faster. */

@@ -4,7 +4,6 @@ import type { World } from '../score';
 export const fanfare: World = {
   id: 'fanfare',
   title: 'La fanfare des lampions',
-  mood: 'dynamic',
   tempo: 126,
   rush: 0.08,
   beats: 4,
@@ -16,8 +15,8 @@ export const fanfare: World = {
     mallet: { instrument: 'marimba', gain: 0.55, pan: 0.3 },
     bells: { instrument: 'bells', gain: 0.35, pan: 0.4, octave: 1 },
     // Three, three and two: the heart of the groove.
-    riff: { instrument: 'marimba', gain: 0.32, pan: -0.35, murmur: true, low: 'C4', pattern: 'd!e b c d! b c d! c | d!e c b d! c b c! b' },
-    bass: { instrument: 'bass', gain: 0.52, murmur: true, low: 'E2', pattern: '1q. 5e rq 8e 5 | 1q. 5e rq 5q', fill: '1q. 5e 8q 5q' },
+    riff: { instrument: 'marimba', gain: 0.32, pan: -0.35, low: 'C4', pattern: 'd!e b c d! b c d! c | d!e c b d! c b c! b' },
+    bass: { instrument: 'bass', gain: 0.52, low: 'E2', pattern: '1q. 5e rq 8e 5 | 1q. 5e rq 5q', fill: '1q. 5e 8q 5q' },
     stabs: { instrument: 'horns', gain: 0.16, pan: 0.15, from: 0.25, low: 'A3', pattern: 're [a b c]e rq re [a b c]e rq | rq. [a b c]e rq [a b c]e r' },
     kick: { instrument: 'kick', gain: 0.42, beat: 'X.....x.x.......|X.....x.x.....o.', fill: 'X...x...x...x...' },
     snare: { instrument: 'snare', gain: 0.17, beat: '....x..o....x...|....x..o....x..o', fill: '....x..ox.x.xxXX' },

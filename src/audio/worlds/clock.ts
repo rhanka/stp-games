@@ -4,7 +4,6 @@ import type { World } from '../score';
 export const clock: World = {
   id: 'horloge',
   title: 'La petite horloge',
-  mood: 'thoughtful',
   tempo: 92,
   beats: 3,
   key: 'C',
@@ -14,7 +13,7 @@ export const clock: World = {
     marimba: { instrument: 'marimba', gain: 0.5, pan: 0.25 },
     string: { instrument: 'pluck', gain: 0.55, pan: 0.2 },
     // The second voice, written with the first one.
-    low: { instrument: 'pluck', gain: 0.45, pan: -0.25, murmur: true },
+    low: { instrument: 'pluck', gain: 0.45, pan: -0.25 },
     pad: { instrument: 'pad', gain: 0.1, from: 0.3, low: 'G3', pattern: '[a b c]h.' },
     tick: { instrument: 'wood', gain: 0.07, pan: 0.4, from: 0.45, beat: 'xoo' },
     bass: { instrument: 'bass', gain: 0.35, from: 0.6, low: 'F2', pattern: '1h rq' },

@@ -24,16 +24,8 @@ export type InputEvent =
   | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number; finger?: 0 | 1 }
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
-/** The character of the music: lively, for brain games, or quiet. */
-export type Mood = 'dynamic' | 'thoughtful' | 'calm';
-
-export interface GameMusic {
-  mood: Mood;
-  world?: string;                   // id of a world of src/audio/worlds; default: the first one of this mood
-}
-
-/** Every sound doubles something visible. */
-export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'win';
+/** Every sound doubles something visible: nothing is told by the sound alone. */
+export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step';
 
 export interface GameMeta {
   id: string;                       // equals the directory name

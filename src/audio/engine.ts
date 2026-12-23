@@ -1,31 +1,30 @@
-/** The music and the effects of the site. This module is loaded apart, once a sound is needed. */
-import type { GameMusic, Outcome, SoundEffect } from '../core/contract';
-import { EFFECTS } from './effects';
-import { createMixer } from './mixer';
+/** The music and the effects of the site. This module is loaded apart, once a round with some sound is there. */
+import type { Outcome, SoundEffect } from '../core/contract';
+import { EFFECTS, type EffectName } from './effects';
+import { createMixer, CUT, PAUSE } from './mixer';
 import { createPlayer, notesOf, type Player } from './player';
-import { createSamples } from './samples';
+import { createSamples, inSlices } from './samples';
 import { type Figure, tonicOf } from './score';
-import { chooseWorld } from './worlds';
+import { type WorldId, WORLDS } from './worlds';
 
-export interface Scene {
-  /** From 0 to 1. */
-  readonly tension: number;
-  readonly paused: boolean;
-}
+export type { WorldId } from './worlds';
 
 export interface Engine {
-  /** Starts the music of a game from its beginning. */
-  open(music: GameMusic): void;
-  setScene(scene: Scene): void;
-  /** Ends the music with a short figure. Without any music, a win still has its effect. */
+  /** Prepares the music of a world, from its beginning. It is heard once `go` is called. */
+  open(world: WorldId): void;
+  /** From 0 to 1: how lively the music is. */
+  setTension(tension: number): void;
+  go(): void;
+  /** A short fade, or a cut when the page itself is leaving, then silence. No timer is left running, and the music keeps its place for the next `go`. */
+  rest(cut?: boolean): void;
+  /** Ends the music with a short phrase. Without any music, an effect takes its place. */
   finish(result: Outcome['result']): void;
   /** Leaves the music with a short fade. */
   close(): void;
-  effect(name: SoundEffect): void;
+  /** `after`: seconds to wait, for a sound that must fall together with what is seen. */
+  effect(name: SoundEffect, after?: number): void;
   /** From 0 to 1 each. */
   setVolumes(music: number, effects: number): void;
-  /** Stops every sound now. */
-  silence(): void;
   /** Sounds that play or wait to play. */
   readonly voices: number;
 }
@@ -33,45 +32,77 @@ export interface Engine {
 const FIGURE_OF: Readonly<Record<Outcome['result'], Figure>> = { won: 'won', lost: 'lost', draw: 'done', finished: 'done' };
 /** Seconds between two identical effects: closer ones would add up to a loud one. */
 const APART = 0.05;
+/** An effect that comes back again and again gets softer, down to this part of its level, and is itself again after some seconds. */
+const TIRED = 0.35;
+const REST = 1.2;
 
 export function createEngine(context: BaseAudioContext): Engine {
   const mixer = createMixer(context);
   const samples = createSamples(context);
-  const latest = new Map<SoundEffect, number>();
+  const latest = new Map<EffectName, { at: number; heat: number; count: number }>();
   let player: Player | null = null;
-  let scene: Scene = { tension: 0, paused: false };
   let opening: object | null = null; // the last call of `open`, while its sounds are being made
+  let going = false;
+  let tension = 0;
   let tonic = 0;
 
   const apply = () => {
     if (!player) return;
-    player.tension = Math.min(1, Math.max(0, scene.tension || 0));
-    player.murmur = scene.paused;
+    player.tension = tension;
+    if (going) player.go();
   };
   const leave = () => {
     opening = null;
     player?.close();
     player = null;
   };
+  const effect = (name: EffectName, after = 0) => {
+    const at = context.currentTime + after;
+    const last = latest.get(name) ?? { at: -Infinity, heat: 0, count: 0 };
+    if (Math.abs(at - last.at) < APART) return;
+    const heat = last.heat * Math.exp(-Math.max(0, at - last.at) / REST) + 1;
+    latest.set(name, { at, heat, count: last.count + 1 });
+    const { level, tuned, steps = [0] } = EFFECTS[name];
+    const key = tonic + (player?.transpose ?? 0);
+    const shift = (tuned ? ((((key + 6) % 12) + 12) % 12) - 6 : 0) + steps[last.count % steps.length];
+    mixer.effects.play({ buffer: samples.effect(name), at, level: level * Math.max(TIRED, heat ** -0.5), rate: 2 ** (shift / 12) });
+  };
+  // The first effect of a round must not wait for its own making.
+  void inSlices((function* () {
+    for (const name of Object.keys(EFFECTS) as EffectName[]) yield samples.effect(name);
+  })(), () => true);
 
-  const engine: Engine = {
-    open(music) {
+  return {
+    open(id) {
       leave();
-      const world = chooseWorld(music);
+      const world = WORLDS[id];
       const mine = (opening = {});
       const wanted = () => opening === mine;
+      const make = function* (turns: readonly number[]) {
+        for (const [instrument, pitch] of notesOf(world, turns)) yield samples.note(instrument, pitch);
+      };
       tonic = tonicOf(world);
+      tension = 0;
       samples.keep(new Set(Object.values(world.tracks).map(({ instrument }) => instrument)));
-      void samples.prepare(notesOf(world, [0]), wanted).then(() => {
+      void inSlices(make([0]), wanted).then(() => {
         if (!wanted()) return;
         player = createPlayer(context, mixer, samples, world);
         apply();
-        void samples.prepare(notesOf(world, world.turns.slice(1)), wanted);
+        void inSlices(make(world.turns.slice(1)), wanted);
       });
     },
-    setScene(next) {
-      scene = next;
+    setTension(next) {
+      tension = Math.min(1, Math.max(0, next || 0));
       apply();
+    },
+    go() {
+      going = true;
+      apply();
+    },
+    rest(cut = false) {
+      going = false;
+      player?.rest();
+      mixer.hush(cut ? CUT : PAUSE);
     },
     finish(result) {
       if (player) {
@@ -80,29 +111,14 @@ export function createEngine(context: BaseAudioContext): Engine {
         opening = null;
       } else {
         leave();
-        if (result === 'won') engine.effect('win');
+        effect(result === 'won' ? 'win' : 'end');
       }
     },
     close: leave,
-    effect(name) {
-      const now = context.currentTime;
-      if (now - (latest.get(name) ?? -1) < APART) return;
-      latest.set(name, now);
-      const { level, tuned } = EFFECTS[name];
-      const key = tonic + (player?.transpose ?? 0);
-      const shift = tuned ? ((((key + 6) % 12) + 12) % 12) - 6 : 0;
-      mixer.effects.play({ buffer: samples.effect(name), at: now, level, rate: 2 ** (shift / 12) });
-    },
+    effect,
     setVolumes: mixer.setVolumes,
-    silence() {
-      opening = null;
-      player?.stop();
-      player = null;
-      mixer.cut();
-    },
     get voices() {
       return mixer.voices;
     },
   };
-  return engine;
 }

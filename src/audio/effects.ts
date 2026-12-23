@@ -1,12 +1,16 @@
-/** The effects: one short sound for each word of `SoundEffect`. Those with notes are in C, and move to the key of the music. */
+/** The effects: one short sound for each word of `SoundEffect`, and two for the end of a round without music. Those with notes are in C, and move to the key of the music. */
 import type { SoundEffect } from '../core/contract';
 import { frequencyOf } from './notes';
 import { addGlide, addNoise, addPartials, addRoom, finish, samplesFor } from './synthesis';
+
+export type EffectName = SoundEffect | 'win' | 'end';
 
 interface Effect {
   readonly level: number;
   /** True when it has notes, which must agree with the music. */
   readonly tuned?: boolean;
+  /** Semitones added in turn, one for each time it is heard: a sound that comes often then makes a small tune. */
+  readonly steps?: readonly number[];
   make(): Float32Array;
 }
 
@@ -35,7 +39,7 @@ function chime(out: Float32Array, pitch: number, level: number, decay: number, f
   ], from);
 }
 
-export const EFFECTS: Readonly<Record<SoundEffect, Effect>> = {
+export const EFFECTS: Readonly<Record<EffectName, Effect>> = {
   tap: { level: 0.22, make: sound(0.07, (out) => knock(out, 760, 1)) },
   move: { level: 0.42, make: sound(0.14, (out) => knock(out, 340, 1)) },
   capture: {
@@ -68,6 +72,36 @@ export const EFFECTS: Readonly<Record<SoundEffect, Effect>> = {
     make: sound(0.32, (out) => {
       chime(out, 55, 1, 0.18);
       chime(out, 52, 1, 0.22, 0.11);
+    }),
+  },
+  // The flippers of a pinball: heard at each press, so hardly more than the finger on the wood.
+  flip: { level: 0.16, make: sound(0.09, (out) => knock(out, 210, 1)) },
+  // A bumper. The notes of its steps agree with any music in a major key.
+  bump: {
+    level: 0.26,
+    tuned: true,
+    steps: [0, 4, 2, 7, 4, 9, 7, 2],
+    make: sound(0.26, (out) => {
+      chime(out, 67, 1, 0.16);
+      knock(out, 300, 0.35);
+    }),
+  },
+  step: {
+    level: 0.34,
+    tuned: true,
+    make: sound(1, (out) => {
+      [67, 72, 76].forEach((pitch, i) => chime(out, pitch, 0.8 + i * 0.1, 0.35 + i * 0.15, i * 0.12));
+      addRoom(out, 0.2, 0.5);
+    }),
+  },
+  // Two notes that come home: the round is over, and that is all it says.
+  end: {
+    level: 0.34,
+    tuned: true,
+    make: sound(1.3, (out) => {
+      chime(out, 67, 0.8, 0.5);
+      chime(out, 60, 1, 0.9, 0.24);
+      addRoom(out, 0.25, 0.7);
     }),
   },
   win: {
