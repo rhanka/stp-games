@@ -1,6 +1,6 @@
 {
   "name": "stp-games",
-  "version": "0.2.2",
+  "version": "0.2.5",
   "private": true,
   "description": "Free, ad-free, open-source family games",
   "type": "module",
@@ -12,7 +12,9 @@
     "preview": "vite preview",
     "types": "tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json",
     "test": "vitest run",
+    "test:archive": "vitest run scripts src/pwa src/shell/build",
     "e2e": "playwright test --project=games",
+    "e2e:archive": "playwright test --project=games --grep @archive games.spec.ts",
     "ergonomics": "playwright test --project=ergonomics",
     "visual": "playwright test -c playwright.visual.config.ts",
     "sheet": "node e2e/visual/make-sheet.ts e2e-output e2e-output/sheet",

@@ -34,7 +34,8 @@ async function playable(driver: Driver) {
 
 // Tests need their names before a page can be opened, so they come from the directories. This one reads the
 // catalogue of the built site: a game missing from it, or one without a test, fails here.
-test('the catalogue lists every game', async ({ page }) => {
+// `@archive`, here and below: the short check of the archive of every release, `npm run e2e:archive`.
+test('the catalogue lists every game', { tag: '@archive' }, async ({ page }) => {
   test.skip(!runsOnce(played), 'Needed once: another job runs it.');
   // The shelves of the first page can show a game several times, and only the first ones of a large category. The search shows each one once.
   await page.goto('./#/recherche');
@@ -48,7 +49,7 @@ test('the catalogue lists every game', async ({ page }) => {
 test.describe('after a swipe', () => {
   test.use(phone);
   test.skip(!runsOnce(played), 'Needed once: the job that plays this game runs it.');
-  test('a button answers to the first tap', async ({ page }) => {
+  test('a button answers to the first tap', { tag: '@archive' }, async ({ page }) => {
     const driver = new Driver(page, 'phone', WITNESS);
     await driver.openFromCatalogue();
     await driver.start();

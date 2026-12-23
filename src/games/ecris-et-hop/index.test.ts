@@ -11,7 +11,7 @@ import module, { tutorialOf } from './index';
 import { againRect, boxRects, BUTTONS, FRAME, HINT, LETTERS, RAIL, rowsOf, same, screenY, type Target, targetAt, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
 import { ask, boxesOf, clear, createRound, HINT_AFTER, helpful, hop, isDone, isWon, type Level, pick, piecesOf, rethink, start, type State, type Thought, thoughtOf, wanted, wordsOf, write } from './rules';
 import { asked, en, fr } from './texts';
-import { boundsOf } from './view';
+import { ASKS, boundsOf } from './view';
 import { joined, type Lang, OBSTACLES, partsOf, type Thing, THINGS, thingOf, TRAYS, trayOf } from './words';
 
 const { meta } = module;
@@ -612,8 +612,7 @@ describe('the hint', () => {
     return r3.shapes().filter(({ size, position }) => Math.abs(size[1] - 0.03) < 1e-4 && Math.abs(position[1] + 0.2) < 0.01 && size[0] > 1).length / 2;
   };
 
-  it('is a button of 44 px on every screen, under the message, that says Indice under three dots', () => {
-    const { game } = pair();
+  it('is a button of 44 px on every screen, under the message, that says Indice under a large question mark', () => {
     for (const [width, height] of [[320, 568], [360, 640], [740, 360], [1024, 768], [1280, 800]]) {
       const stage = { width: width - 24, height: height - 84 };
       const { scale, top, message } = placeBoard(stage, VIEW);
@@ -623,13 +622,29 @@ describe('the hint', () => {
     }
     expect(targetAt(...middle(HINT), 8, 0, 2, HINT)).toEqual({ kind: 'hint' });
     expect(targetAt(...middle(againRect(HINT)), 8, 0, 2, HINT)).toBeNull(); // no arrow yet
-    const dots = (reducedMotion: boolean) => picture(game, reducedMotion).flatMap(({ method, args }) => (method === 'circle' && args[2] === 5 && Number(args[1]) < HINT.y + HINT.height ? [args[1]] : []));
-    expect(dots(false)).toHaveLength(3);
-    const still = dots(true);
-    advance(game, 0.4);
-    expect(dots(true)).toEqual(still);
-    expect(new Set(still).size).toBe(1);
-    expect(dots(false)).not.toEqual(still);
+    for (const vue of ['2d', '3d']) {
+      const { game } = pair({ vue });
+      const mark = (reducedMotion: boolean) => picture(game, reducedMotion).filter(({ method, args }) => method === 'text' && args[0] === '?').map(({ args }) => args.slice(1, 4).map(Number));
+      const still = mark(true);
+      expect(still).toHaveLength(1);
+      const [[x, y, size]] = still;
+      expect([x, size]).toEqual([THOUGHT.x, ASKS.size]);
+      // Large, whole on its button, and over the word.
+      expect(size).toBeGreaterThanOrEqual(2 * 18);
+      expect(y - size * 0.4).toBeGreaterThan(HINT.y);
+      const [word] = picture(game, true).filter(({ method, args }) => method === 'text' && args[0] === fr.idea);
+      expect(Number(word.args[2]) - 18 * 0.4).toBeGreaterThan(y + size * 0.4);
+      const seen = new Set<number>();
+      for (let i = 0; i < 40; i++) {
+        advance(game, 0.1);
+        expect(mark(true)).toEqual(still);
+        const [[swayed, level]] = mark(false);
+        expect(Math.abs(swayed - x)).toBeLessThanOrEqual(ASKS.sway);
+        expect(level).toBe(y);
+        seen.add(Math.sign(Math.round(swayed - x)));
+      }
+      expect(seen).toEqual(new Set([-1, 0, 1]));
+    }
     expect([fr.idea, en.idea]).toEqual(['Indice', 'Hint']);
     for (const idea of [fr.idea, en.idea]) expect(textWidth(idea, 18)).toBeLessThan(HINT.width - 18);
   });
