@@ -220,6 +220,7 @@ The games below are without the 3D part.
 | course | 21.6 | 18.8 |
 | cube | 30.1 | 24.3 |
 | dames | 31.2 | 13.0 |
+| degringolade | 39.8; its part: `paris` 8.5 | 31.8 |
 | demineur | 11.0 | 8.0 |
 | dix-par-boite | 25.1 | 13.5 |
 | echecs | 38.8; its part: `apprendre` 10.0 | 20.6 |

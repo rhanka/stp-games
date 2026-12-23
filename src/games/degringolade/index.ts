@@ -299,7 +299,7 @@ const module: GameModule = {
   cover: {
     box,
     prepared: FLAT,
-    area: { x: 8, y: 180, size: 320 },
+    area: { x: 8, y: 170, size: 320 },
     play: () => {},
   },
 };
