@@ -30,6 +30,17 @@ Each game has its own script. The bundler puts what the page and the games share
 leads to every game, so the list of a game stops at the files of the page. The build stops if a file holds the code of two games, if a game needs the
 code of another one, or if the page loads the code of a game or the 3D renderer. `src/pwa/build.test.ts` checks it on a real build.
 
+## The two languages
+
+`src/start.ts` is the first script. It finds the language, then loads the texts of that one and the page together. The language is the choice kept on the device
+(`stp-games.language`), or else the first language of the browser that is French or English, or else English. It never changes while the page lives: a choice in the
+settings loads the page again.
+
+- The texts of the shell and the cards of the catalogue are in one file for each language (`src/shell/build/languages.ts`), written by the build from the `texts.ts` files. The page loads one
+  of the two; the worker keeps both, so the choice works without a connection. The build counts the page in each language and holds the heavier one to the limit.
+- A game keeps both languages in its own script, within its own limit.
+- `manifest.en.webmanifest` is the same app under its English name.
+
 ## The parts of a game
 
 A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
@@ -93,7 +104,7 @@ list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>`
 | --- | --- |
 | After the first display | the picture of the week, the shelf, the boxes near the screen (`loading="lazy"`), in the light of the moment |
 | At the start of a game | its place, the shadows and the three characters: 28 to 42 kB |
-| At the install of the worker | all of them, for both lights, with the rest of the version: 342 kB. The device can change its light without a connection |
+| At the install of the worker | all of them, for both lights, with the rest of the version: 350 kB. The device can change its light without a connection |
 
 They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
@@ -144,7 +155,7 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | Large game | 8 MB, and 2 MB for one file |
 
 A small game above 40 kB stops the build, unless `OWN_LIMITS` in `src/pwa/packs.ts` gives it a limit, with the reason. Only Petit Saut has one: it is
-featured on the home page and must stay playable offline. With the four worlds and two powers still to come, it weighs 72.2 kB.
+featured on the home page and must stay playable offline. With the four worlds and two powers still to come, it weighs 69.0 kB.
 
 A game that becomes large leaves the app: players have to download it again.
 
@@ -154,14 +165,14 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 117.2 |
+| Page in French, the heavier one, with its scripts, styles and two fonts | 118.8 |
 | The 3D part | 19.4 |
 | The sound, engine and music | 10.6 |
-| Painted pictures by day, with the 26 boxes and the two parts | 228.5 |
-| Painted pictures in the evening, with the same boxes and parts | 236.5 |
-| All of them once, with their addresses | 341.7 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces | 27.7 |
-| All the games, with these scripts and the 3D part once | 499.8 |
+| Painted pictures by day, with the 26 boxes, two of them again in English, and the two parts | 236.8 |
+| Painted pictures in the evening, with the same boxes and parts | 244.9 |
+| All of them once, with their addresses | 350.2 |
+| Scripts shared by several games: camera, picking, colours, the table and its pieces | 27.8 |
+| All the games, with these scripts and the 3D part once | 528.5 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -170,29 +181,29 @@ The games below are without the 3D part.
 
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
-| a-sa-place | 28.3 | 17.1 |
-| aligne-4 | 21.4 | 6.5 |
-| asteroides | 26.5 | 23.9 |
-| bond-par-bond | 23.3 | 11.9 |
-| briques | 10.9 | 8.3 |
-| bulles | 22.0 | 21.1 |
-| cascade | 9.2 | 6.3 |
-| course | 20.3 | 17.6 |
-| dames | 28.9 | 11.4 |
-| demineur | 10.2 | 7.3 |
-| dix-par-boite | 23.7 | 12.2 |
-| echecs | 34.3 | 16.8 |
-| ecris-et-hop | 31.7 | 20.5 |
-| envahisseurs | 24.6 | 21.9 |
-| flipper | 31.2; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.7 | 26.9 |
-| jardin-des-nombres | 7.5 | 4.6 |
-| labyrinthe | 15.1 | 12.6 |
-| mahjong | 15.9 | 14.2 |
-| mot-mystere | 32.5 | 29.0 |
-| paires | 31.4 | 11.3 |
-| petit-saut | 67.0, for a limit of 80 | 65.6 |
-| reversi | 24.4 | 7.9 |
-| serpent | 7.9 | 5.0 |
-| solitaire | 39.1 | 18.0 |
-| sudoku | 14.6 | 11.7 |
-| verger | 18.1 | 15.6 |
+| a-sa-place | 29.2 | 17.9 |
+| aligne-4 | 22.3 | 7.4 |
+| asteroides | 28.1 | 25.5 |
+| bond-par-bond | 24.1 | 12.6 |
+| briques | 11.6 | 8.9 |
+| bulles | 23.9 | 22.9 |
+| cascade | 10.0 | 7.1 |
+| course | 21.4 | 18.7 |
+| dames | 30.4 | 12.8 |
+| demineur | 10.9 | 7.9 |
+| dix-par-boite | 24.8 | 13.3 |
+| echecs | 36.1 | 18.5 |
+| ecris-et-hop | 32.8 | 21.6 |
+| envahisseurs | 25.9 | 23.2 |
+| flipper | 31.8; its parts: `ile-au-tresor` 13.4, `vingt-mille-lieues` 15.0 | 27.6 |
+| jardin-des-nombres | 8.2 | 5.2 |
+| labyrinthe | 16.1 | 13.6 |
+| mahjong | 17.0 | 15.1 |
+| mot-mystere | 33.4 | 29.8 |
+| paires | 32.5 | 12.4 |
+| petit-saut | 69.0, for a limit of 80 | 67.6 |
+| reversi | 25.3 | 8.7 |
+| serpent | 8.8 | 5.9 |
+| solitaire | 39.9 | 18.8 |
+| sudoku | 15.8 | 12.9 |
+| verger | 19.6 | 17.1 |

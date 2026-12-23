@@ -41,6 +41,11 @@ Nothing to declare: `startPlan.ts` reads `meta.options`.
   screen, the page scrolls.
 - The texts of this screen are in `startTexts.ts`, in French and in English.
 
+## Languages
+
+The build writes the cards and the pictures drawn by the games once for each language, from the games themselves (`src/shell/build/languages.ts`). The order of the
+alphabet follows the titles of the language. A painted box with letters on it has a second picture, `box-<id>-en.webp`: Solitaire (K, Q, A) and Écris, et hop ! (b, oat).
+
 ## Pictures
 
 `Cover.tsx` shows the painted box of the game, `src/shell/theme/pictures/box-<id>.webp`, 264 x 330 pixels and 8 kB at most. [The studio](design/PICTURES.md)
