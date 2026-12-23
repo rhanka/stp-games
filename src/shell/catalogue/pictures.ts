@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import { insist } from '../../pwa/update';
 import { painted } from '../theme/painted';
 import type { Picture } from './picture';
 
@@ -9,7 +10,7 @@ let spare: Promise<void> | undefined;
 
 /** Adds the drawings of the games whose box is painted, once, when a box could not be loaded. A failure can be tried again. */
 export function loadSparePictures(): Promise<void> {
-  return spare ??= import('virtual:spare-pictures').then((module) => { pictures.value = { ...module.default, ...pictures.peek() }; }, (error: unknown) => {
+  return spare ??= insist(() => import('virtual:spare-pictures')).then((module) => { pictures.value = { ...module.default, ...pictures.peek() }; }, (error: unknown) => {
     spare = undefined;
     console.error(error);
   });
@@ -18,11 +19,11 @@ export function loadSparePictures(): Promise<void> {
 /** Loads both files. Without them, the quiet backgrounds stay. */
 export async function loadPictures() {
   await Promise.all([
-    import('../theme/pictures').then((module) => { painted.value = module.default; }, (error: unknown) => {
+    insist(() => import('../theme/pictures')).then((module) => { painted.value = module.default; }, (error: unknown) => {
       painted.value = {};
       void loadSparePictures();
       console.error(error);
     }),
-    import('virtual:pictures').then((module) => { pictures.value = { ...pictures.peek(), ...module.default }; }, (error: unknown) => console.error(error)),
+    insist(() => import('virtual:pictures')).then((module) => { pictures.value = { ...pictures.peek(), ...module.default }; }, (error: unknown) => console.error(error)),
   ]);
 }

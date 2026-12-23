@@ -34,6 +34,8 @@ counts in no limit.
 
 The library downloads four files at a time at most, checks each one, and stores it at once: after a cut, only the rest is downloaded.
 
+A page that gives a reload up, because the player went on, stops all its own downloads with it (`window.stop`). What was cut is then asked again: files of games and shared parts, scripts, covers and grounds. Fonts are not: a page can do without them.
+
 ## Painted pictures
 
 The pictures of [the design](design/PICTURES.md) are in `src/shell/theme/pictures/`. None is in the first load: `catalogue/pictures.ts` asks for the
