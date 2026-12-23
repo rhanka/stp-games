@@ -182,6 +182,10 @@ function drawAction(r: Renderer, button: Button, focused: boolean): void {
   r.text(button.label, left + ICON.width + ICON.gap, middle, size, color, { align: 'left', weight: 'bold' });
 }
 
+export function drawButtons(r: Renderer, { buttons, cursor }: Pick<Scene, 'buttons' | 'cursor'>): void {
+  for (const button of buttons) drawAction(r, button, cursor?.button === button.id);
+}
+
 export function drawScene(r: Renderer, scene: Scene): void {
   const { theme } = r;
   const { placements, lifted, shake, won } = scene;
@@ -228,7 +232,7 @@ export function drawScene(r: Renderer, scene: Scene): void {
     else drawBack(r, cx, cy, null);
   }
 
-  for (const button of scene.buttons) drawAction(r, button, scene.cursor?.button === button.id);
+  drawButtons(r, scene);
 
   if (lifted) {
     const height = CARD.height + (lifted.cards.length - 1) * lifted.step;

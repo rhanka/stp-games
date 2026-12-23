@@ -94,7 +94,7 @@ list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>`
 | --- | --- |
 | After the first display | the picture of the week, the shelf, the boxes near the screen (`loading="lazy"`), in the light of the moment |
 | At the start of a game | its place, the shadows and the three characters: 28 to 42 kB |
-| At the install of the worker | all of them, for both lights, with the rest of the version: 331 kB. The device can change its light without a connection |
+| At the install of the worker | all of them, for both lights, with the rest of the version: 346 kB. The device can change its light without a connection |
 
 They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
@@ -155,14 +155,14 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 116.3 |
+| Page, with its scripts, styles and two fonts | 117.6 |
 | The 3D part | 19.4 |
-| The sound, engine and music | 10.6 |
-| Painted pictures by day, with the 24 boxes and the three parts | 223.4 |
-| Painted pictures in the evening, with the same boxes and parts | 231.5 |
-| All of them once, with their addresses | 336.6 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces | 21.5 |
-| All the games, with these scripts and the 3D part once | 445.3 |
+| The sound, engine and music | 10.7 |
+| Painted pictures by day, with the 26 boxes and the three parts | 232.8 |
+| Painted pictures in the evening, with the same boxes and parts | 240.9 |
+| All of them once, with their addresses | 346.1 |
+| Scripts shared by several games: camera, picking, colours, the table and its pieces | 27.7 |
+| All the games, with these scripts and the 3D part once | 515.6 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -171,27 +171,29 @@ The games below are without the 3D part.
 
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
-| aligne-4 | 5.6 | 3.6 |
-| asteroides | 26.1 | 23.7 |
-| bond-par-bond | 23.1 | 11.9 |
-| briques | 10.6 | 8.1 |
-| bulles | 21.7 | 21.0 |
-| cascade | 9.1 | 6.2 |
-| course | 19.9 | 17.5 |
-| dames | 28.4 | 11.3 |
-| demineur | 10.1 | 7.2 |
-| dix-par-boite | 23.4 | 12.1 |
-| echecs | 33.7 | 16.7 |
-| envahisseurs | 24.2 | 21.7 |
-| flipper | 34.0; its parts: `ile-au-tresor` 12.8, `vingt-mille-lieues` 14.5, `tour-du-monde` 14.9 | 31.9 |
-| jardin-des-nombres | 7.4 | 4.6 |
-| labyrinthe | 15.0 | 12.5 |
-| mahjong | 15.8 | 14.0 |
-| mot-mystere | 32.5 | 28.9 |
-| paires | 7.9 | 5.9 |
-| petit-saut | 57.0, for a limit of 80 | 55.6 |
-| reversi | 7.4 | 5.4 |
-| serpent | 7.8 | 4.9 |
-| solitaire | 13.4 | 10.5 |
-| sudoku | 14.5 | 11.6 |
-| verger | 18.0 | 15.5 |
+| a-sa-place | 28.3 | 17.1 |
+| aligne-4 | 21.4 | 6.5 |
+| asteroides | 26.5 | 23.9 |
+| bond-par-bond | 23.3 | 11.9 |
+| briques | 10.9 | 8.3 |
+| bulles | 22.0 | 21.1 |
+| cascade | 9.2 | 6.3 |
+| course | 20.3 | 17.6 |
+| dames | 28.9 | 11.4 |
+| demineur | 10.2 | 7.3 |
+| dix-par-boite | 23.7 | 12.2 |
+| echecs | 34.3 | 16.8 |
+| ecris-et-hop | 29.8 | 18.5 |
+| envahisseurs | 24.6 | 21.9 |
+| flipper | 34.4; its parts: `ile-au-tresor` 12.8, `vingt-mille-lieues` 14.5, `tour-du-monde` 15.0 | 30.1 |
+| jardin-des-nombres | 7.5 | 4.6 |
+| labyrinthe | 15.1 | 12.6 |
+| mahjong | 15.9 | 14.2 |
+| mot-mystere | 32.5 | 29.0 |
+| paires | 31.4 | 11.3 |
+| petit-saut | 67.0, for a limit of 80 | 65.6 |
+| reversi | 24.4 | 7.9 |
+| serpent | 7.9 | 5.0 |
+| solitaire | 39.1 | 18.0 |
+| sudoku | 14.6 | 11.7 |
+| verger | 18.1 | 15.6 |

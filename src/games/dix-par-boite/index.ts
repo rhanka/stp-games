@@ -3,7 +3,7 @@
  * hand. A wrong number stays on the counter to be corrected: nothing is lost, and every day comes to its end.
  */
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, SoundEffect } from '../../core/contract';
 import { shuffled } from '../../core/random';
 import { createTouch } from '../../core/touch';
 import { SceneRenderer } from '../../gl3d/renderer';
@@ -12,7 +12,7 @@ import { AREAS, BUTTONS, type Target, targetAt, VIEW, WAYS } from './layout';
 import {
   BOX, COUNTED, give, isDone, type Level, LEVELS, makeDay, nextOrders, open, orderOf, pack, put, receive, startDay, type State, takeBack, total, TRAY, undoExchange,
 } from './rules';
-import { createScene, flights, settleScene, updateScene } from './scene';
+import { createScene, FLIGHT, flights, PACKING, settleScene, updateScene } from './scene';
 import { texts } from './texts';
 import { render2d, renderOver, type Shown } from './view';
 import { createView3D } from './view3d';
@@ -32,6 +32,7 @@ const meta: GameMeta = {
   learning: texts.learning,
   rules: [...texts.rules],
   players: 1,
+  hands: 'one',
   view: VIEW,
   categories: ['calcul'],
   // Tens and ones are the only way to serve: boxes must be made and opened for the marbles to match.
@@ -155,6 +156,19 @@ function create(ctx: GameContext): GameInstance {
     shown.mistake = null;
   };
 
+  /** The sound of what is on its way: heard when it arrives, or when the next touch puts it there. */
+  let landing: { effect: SoundEffect; left: number } | null = null;
+  const land = () => {
+    if (landing) ctx.sound?.(landing.effect);
+    landing = null;
+  };
+
+  /** The touch changes nothing. It is heard when a message says why. */
+  const refuse = (why: string) => {
+    status.value = why;
+    if (why !== texts.order) ctx.sound?.('tap');
+  };
+
   const act = (target: Target) => {
     const { state, scene } = shown;
     const { stock, counter } = state;
@@ -163,7 +177,7 @@ function create(ctx: GameContext): GameInstance {
       const count = target === 'pile' ? BOX : target === 'five' ? 5 : 1;
       const after = put(state, count);
       if (!after) {
-        status.value = waits ? texts.waiting : count === BOX ? texts.noBox : stock.loose < count ? texts.fewMarbles : texts.counterFull;
+        refuse(waits ? texts.waiting : count === BOX ? texts.noBox : stock.loose < count ? texts.fewMarbles : texts.counterFull);
         stuck ||= stock.loose < count && count < BOX;
         refresh();
         return;
@@ -172,13 +186,14 @@ function create(ctx: GameContext): GameInstance {
       changed(after);
       history.push(count === BOX ? 'box' : count === 5 ? 'five' : 'loose');
       status.value = texts.order;
+      landing = { effect: 'move', left: FLIGHT }; // five marbles are one sound, when the first one is there
       if (count === BOX) ctx.did?.('box');
       else if (total(after.counter) === shown.order) ctx.did?.('count');
     } else if (target === 'boxes' || target === 'loose') {
       const what = target === 'boxes' ? 'box' : 'loose';
       const after = takeBack(state, what);
       if (!after) {
-        status.value = waits ? texts.waiting : what === 'loose' && counter.loose > 0 && stock.loose >= TRAY ? texts.trayFull : texts.order;
+        refuse(waits ? texts.waiting : what === 'loose' && counter.loose > 0 && stock.loose >= TRAY ? texts.trayFull : texts.order);
         return;
       }
       flights.takeBack(scene, state, what);
@@ -187,15 +202,17 @@ function create(ctx: GameContext): GameInstance {
       // One marble of the five: four are left to take back, one by one.
       if (last >= 0) history.splice(last, 1, ...(history[last] === 'five' ? Array.from({ length: 4 }, () => 'loose' as const) : []));
       status.value = texts.takenBack;
+      ctx.sound?.('card');
     } else if (target === 'pack') {
       const after = pack(state);
       if (!after) {
-        status.value = texts.cannotPack;
+        refuse(texts.cannotPack);
         return;
       }
       flights.pack(scene, stock);
       changed(after);
       status.value = texts.packed;
+      landing = { effect: 'pickup', left: PACKING };
       if (waits) {
         phase = 'thanks';
         timer = 0.8;
@@ -204,16 +221,17 @@ function create(ctx: GameContext): GameInstance {
     } else if (target === 'open') {
       const after = open(state);
       if (!after) {
-        status.value = waits ? texts.waiting : stock.boxes === 0 ? texts.noBox : texts.cannotOpen;
+        refuse(waits ? texts.waiting : stock.boxes === 0 ? texts.noBox : texts.cannotOpen);
         return;
       }
       flights.open(scene, stock);
       changed(after);
       status.value = texts.opened;
+      ctx.sound?.('card');
       history.push('open');
       ctx.did?.('open');
     } else if (target === 'undo') undo();
-    else if (waits || total(counter) === 0) status.value = waits ? texts.waiting : texts.order;
+    else if (waits || total(counter) === 0) refuse(waits ? texts.waiting : texts.order);
     else answer();
     refresh();
   };
@@ -229,7 +247,7 @@ function create(ctx: GameContext): GameInstance {
         const after = last === 'five' ? takeBack(steps[i], 'loose') : undoExchange(steps[i], last);
         // Marbles touched on the counter came back to the tray in the meantime.
         if (!after) {
-          status.value = texts.trayFull;
+          refuse(texts.trayFull);
           return;
         }
         steps.push(after);
@@ -240,7 +258,8 @@ function create(ctx: GameContext): GameInstance {
       changed(steps.at(-1)!);
       history.pop();
       status.value = texts.takenBack;
-    } else status.value = phase === 'waiting' ? texts.waiting : texts.order;
+      ctx.sound?.('card'); // one sound, also for five marbles
+    } else refuse(phase === 'waiting' ? texts.waiting : texts.order);
   };
 
   const answer = () => {
@@ -257,6 +276,7 @@ function create(ctx: GameContext): GameInstance {
       shown.joy = 0;
       shown.doubt = -1;
       phase = 'thanks';
+      ctx.sound?.('step');
       const other = counter.loose >= BOX;
       status.value = other ? texts.otherWay(counter, asked) : texts.exact(counter, asked);
       timer = other ? THANKS + GHOST : THANKS;
@@ -269,6 +289,7 @@ function create(ctx: GameContext): GameInstance {
       ctx.did?.('give');
       return;
     }
+    ctx.sound?.('tap'); // neutral, and no more than a touch that changes nothing
     shown.mistake = result;
     shown.form = after.form;
     tell();
@@ -296,6 +317,7 @@ function create(ctx: GameContext): GameInstance {
   const settle = (): boolean => {
     if (phase !== 'thanks' && phase !== 'delivery') {
       settleScene(shown.scene);
+      land();
       shown.arrival = 1;
       return false;
     }
@@ -304,6 +326,7 @@ function create(ctx: GameContext): GameInstance {
     takeAway();
     proceed();
     settleScene(shown.scene);
+    land();
     return thanks;
   };
 
@@ -350,6 +373,7 @@ function create(ctx: GameContext): GameInstance {
     if (outcome.value) return;
     shown.time += dt;
     updateScene(shown.scene, dt);
+    if (landing && (landing.left -= dt) <= 0) land();
     if (shown.order !== null && shown.arrival < 1) shown.arrival = Math.min(1, shown.arrival + dt / ARRIVAL);
     if (shown.joy >= 0) shown.joy += dt;
     if (shown.doubt >= 0) shown.doubt += dt;

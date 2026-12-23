@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, freshObjects, press, sentencesOf, tap } from '../../core/testing';
+import { advance, checkTutorial, createEar, createInSession, createRecordingRenderer, createTestContext, frenchFaults, freshObjects, press, sentencesOf, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { CUSTOMERS_A_DAY, fullRound, middleOf, nextTouch } from './fullRound';
 import module, { STUCK } from './index';
 import { AREAS, BUBBLE, BUTTONS, type Target, VIEW, WAYS } from './layout';
 import { BOX, give, isDone, type Level, LEVELS, makeDay, open, orderOf, pack, put, receive, startDay, type State, stockOf, takeBack } from './rules';
+import { FLIGHT, PACKING } from './scene';
 import { en, fr } from './texts';
 
 const { meta } = module;
@@ -104,6 +105,86 @@ function apply(state: State, target: Target): State {
   const next = after ?? state;
   return (target === 'give' && next.at > state.at) || waiting ? (receive(next) ?? next) : next;
 }
+
+describe('a finger that was there before the key', () => {
+  const create = (options: Record<string, string>, seed = 1, prepared?: string) => createInSession(module, { seed, options, prepared });
+  /** What a customer can be given with ten loose marbles or more: the next touch of the player, from an empty counter. */
+  const nextLoose = (state: State): Target => {
+    const { boxes, loose } = stockOf(orderOf(state)!);
+    const [tens, ones] = boxes > 0 ? [boxes - 1, loose + BOX] : [0, loose];
+    const left = ones - state.counter.loose;
+    if (left > 0) return state.stock.loose === 0 ? 'open' : left >= 5 && state.stock.loose >= 5 ? 'five' : 'one';
+    return tens > state.counter.boxes ? 'pile' : 'give';
+  };
+  const drawn = (game: GameInstance) => {
+    const r = createRecordingRenderer(VIEW);
+    game.render(r);
+    return JSON.stringify(r.calls);
+  };
+  const expectSame = (game: GameInstance, twin: GameInstance, when: string) => {
+    const words = ({ status, hint, score, outcome }: GameInstance) => [status.value, hint!.value, score.value, outcome.value];
+    expect(words(game), when).toEqual(words(twin));
+    expect(drawn(game) === drawn(twin), `${when}: the same drawing`).toBe(true);
+  };
+  const all = [...Object.keys(AREAS), ...Object.keys(BUTTONS)] as Target[];
+
+  /**
+   * A whole day where the keyboard gives and a finger is held on `target` meanwhile, lifted `wait` seconds after the key. The twin has no finger. `last`: held for the last customer only.
+   */
+  const day = (level: Level, seed: number, target: Target, wait: number, last = false) => {
+    const [game, twin] = [create({ niveau: level, vue: '2d' }, seed), create({ niveau: level, vue: '2d' }, seed)];
+    const { x, y } = middleOf(target);
+    let state = startDay(makeDay(createRandom(seed), level), LEVELS[level].form, LEVELS[level].hardest);
+    while (!isDone(state)) {
+      const next = orderOf(state) === null ? 'pack' : nextLoose(state);
+      if (next !== 'give') {
+        for (const one of [game, twin]) {
+          touch(one, next);
+          if (orderOf(state) === null) advance(one, 4);
+        }
+        state = apply(state, next);
+        continue;
+      }
+      for (const one of [game, twin]) {
+        tap(one, 1, 1); // nowhere: the outline of the keyboard leaves
+        const held = one === game && (!last || state.served === CUSTOMERS_A_DAY[level] - 1);
+        if (held) one.input({ type: 'pointer', phase: 'down', x, y });
+        for (const key of ['left', 'down', 'down', 'left', 'primary'] as const) press(one, key);
+        advance(one, wait);
+        if (held && !one.outcome.value) one.input({ type: 'pointer', phase: 'up', x, y });
+      }
+      const when = `level ${level}, seed ${seed}, ${wait} s, customer ${state.served + 1}`;
+      expectSame(game, twin, when);
+      for (const one of [game, twin]) advance(one, 6);
+      expectSame(game, twin, `${when}, later`);
+      state = apply(state, 'give');
+    }
+    expect(game.outcome.value?.result).toBe('won');
+  };
+
+  it.each(all)('does nothing more on "%s", for this customer, the next one or at the end of the day', (target) => {
+    for (const level of NAMES) for (const wait of [0, 1, 3.2, 6]) for (let seed = 1; seed <= 3; seed++) day(level, seed, target, wait);
+  });
+
+  it('lets the day come to its end when the last customer is given ten loose marbles', () => {
+    for (const level of NAMES) for (const target of [...all].reverse()) for (const wait of [0, 0.5, 1, 2]) day(level, 2, target, wait, true);
+  });
+
+  it('is not outlined any more, whatever the key, and the next touch plays', () => {
+    for (const key of ['up', 'down', 'left', 'right', 'primary', 'secondary'] as const) {
+      const [game, twin] = [create({ vue: '2d' }, 1, '35,14,1,4'), create({ vue: '2d' }, 1, '35,14,1,4')];
+      game.input({ type: 'pointer', phase: 'down', ...middleOf('give') });
+      for (const one of [game, twin]) press(one, key);
+      expectSame(game, twin, key);
+      game.input({ type: 'pointer', phase: 'move', ...middleOf('one') });
+      game.input({ type: 'pointer', phase: 'up', ...middleOf('one') });
+      expectSame(game, twin, key);
+      touch(game, 'undo');
+      touch(twin, 'undo');
+      expectSame(game, twin, key);
+    }
+  });
+});
 
 describe('mistakes', () => {
   it('shows swapped digits in a table, counts the counter ten by ten, and lets it be corrected', () => {
@@ -276,6 +357,102 @@ it('says what the arrows of the keyboard point at, never how many, and nothing o
   const touched = create({}, 1, '35,14,0,0');
   touch(touched, 'pile');
   expect(touched.status.value).toBe(fr.order);
+});
+
+describe('the sounds', () => {
+  /** The effects of these touches, and of what they set on its way, in 3D or 2D. */
+  const listenTo = (prepared: string, vue = '3d') => {
+    const ear = createEar();
+    const game = module.create(createTestContext({ meta, options: { niveau: '50', vue }, prepared, sound: ear.sound }));
+    return { game, ear, after: (...targets: Target[]) => ear.of(() => { touch(game, ...targets); advance(game, 0.7); }) };
+  };
+
+  it.each(['2d', '3d'])('gives one sound to each action, in %s', (vue) => {
+    const { game, ear, after } = listenTo('28,14,0,0', vue);
+    expect(after('one')).toEqual(['move']);
+    expect(after('five'), 'five marbles at once').toEqual(['move']);
+    expect(after('pile')).toEqual(['move']);
+    expect(after('loose')).toEqual(['card']);
+    expect(after('boxes')).toEqual(['card']);
+    expect(after('open')).toEqual(['card']);
+    expect(after('pack')).toEqual(['pickup']);
+    expect(ear.of(() => advance(game, 5)), 'nothing comes by itself').toEqual([]);
+  });
+
+  it('takes each move back with one sound, also five marbles or a box', () => {
+    const { game, ear, after } = listenTo('28,14,0,0');
+    const moves: Target[] = ['open', 'five', 'pack', 'pile', 'one'];
+    expect(after(...moves)).toEqual(['card', 'move', 'pickup', 'move', 'move']);
+    for (const _ of moves) expect(after('undo')).toEqual(['card']);
+    expect(after('undo'), 'nothing is left').toEqual([]);
+    after('one');
+    expect(ear.of(() => press(game, 'secondary'))).toEqual(['card']);
+  });
+
+  it('has a short and neutral sound for a wrong number, and three notes for the right one, once', () => {
+    const { game, ear, after } = listenTo('35,12,1,1');
+    expect(after('give')).toEqual(['tap']);
+    expect(after('give')).toEqual(['tap']);
+    expect(after('one', 'give')).toEqual(['move', 'step']);
+    expect(ear.of(() => advance(game, 5)), 'the thanks, the delivery, the next customer').toEqual([]);
+    // Ten loose marbles are framed, then taken: still one sound.
+    const other = listenTo('34,14,0,0');
+    touch(other.game, 'open', 'five', 'five', 'one', 'one', 'one', 'one');
+    advance(other.game, 1);
+    expect(other.ear.of(() => { touch(other.game, 'give'); advance(other.game, 5); })).toEqual(['step']);
+  });
+
+  it('knocks for a touch that is refused, and says nothing for one without an answer, or that ends a wait', () => {
+    const { after } = listenTo('14,14,0,0');
+    expect(after('give'), 'an empty counter').toEqual([]);
+    expect(after('boxes', 'loose')).toEqual([]);
+    expect(after('pack')).toEqual(['tap']);
+    expect(after('five')).toEqual(['tap']);
+    expect(after('pile', 'pile')).toEqual(['move', 'tap']);
+    expect(after('open')).toEqual(['tap']);
+    const full = listenTo('30,14,0,0');
+    expect(full.after('open', 'one', 'open', 'pack', 'loose')).toEqual(['card', 'move', 'card', 'pickup', 'card']);
+    expect(full.after('undo'), 'no room on the tray').toEqual(['tap']);
+    const served = listenTo('35,12,1,2');
+    touch(served.game, 'give');
+    advance(served.game, 1);
+    expect(served.after('pile')).toEqual([]);
+  });
+
+  it('packs once while a delivery waits, and the delivery is silent', () => {
+    const { game, ear, after } = listenTo('39,14,0,0');
+    touch(game, 'open', 'pile', 'one', 'one', 'one', 'one', 'give');
+    expect(ear.of(() => advance(game, 4))).toEqual([]);
+    expect(game.status.value).toBe(fr.waiting);
+    expect(after('pile')).toEqual(['tap']);
+    expect(after('undo')).toEqual(['tap']);
+    expect(after('pack')).toEqual(['pickup']);
+    expect(ear.of(() => advance(game, 3))).toEqual([]);
+    expect(game.status.value).toBe(fr.order);
+  });
+
+  it('waits for what is seen: a marble that lands, a box that is full', () => {
+    const { game, ear } = listenTo('38,12,0,0');
+    const waits = (target: Target, time: number, effect: string) => {
+      expect(ear.of(() => { touch(game, target); advance(game, time - 0.04); }), target).toEqual([]);
+      expect(ear.of(() => advance(game, 0.08)), target).toEqual([effect]);
+    };
+    waits('one', FLIGHT, 'move');
+    waits('five', FLIGHT, 'move');
+    waits('pile', FLIGHT, 'move');
+    touch(game, 'open');
+    waits('pack', PACKING, 'pickup');
+  });
+
+  it('keeps the order of the touches of a quick hand: the next one puts the marble down', () => {
+    const { game, ear } = listenTo('35,12,1,1');
+    expect(ear.of(() => { touch(game, 'one', 'undo', 'one', 'give'); advance(game, 5); })).toEqual(['move', 'card', 'move', 'step']);
+  });
+
+  it('is silent at the start', () => {
+    const ear = createEar();
+    expect(ear.of(() => advance(module.create(createTestContext({ meta, sound: ear.sound })), 12))).toEqual([]);
+  });
 });
 
 describe('the helps', () => {

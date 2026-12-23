@@ -7,8 +7,8 @@ export type EffectName = SoundEffect | 'win' | 'end';
 
 interface Effect {
   readonly level: number;
-  /** True when it has notes, which must agree with the music. */
-  readonly tuned?: boolean;
+  /** Set when it has notes, which must agree with the music. A glide passes between them: the notes are those where it starts and where it goes. */
+  readonly tuned?: true | 'glide';
   /** Semitones added in turn, one for each time it is heard: a sound that comes often then makes a small tune. */
   readonly steps?: readonly number[];
   make(): Float32Array;
@@ -86,6 +86,25 @@ export const EFFECTS: Readonly<Record<EffectName, Effect>> = {
       knock(out, 300, 0.35);
     }),
   },
+  // A bubble, a fruit or a ship that goes: a drop of water that ends on a note.
+  pop: {
+    level: 0.28,
+    tuned: true,
+    steps: [0, 7, 4, 9, 2, 7],
+    make: sound(0.17, (out) => {
+      addGlide(out, frequencyOf(65), frequencyOf(72), 0.012, 1, 0.13);
+      chime(out, 84, 0.2, 0.08, 0.02);
+    }),
+  },
+  // Twice the same note, in the middle: "look", without haste.
+  warn: {
+    level: 0.3,
+    tuned: true,
+    make: sound(0.4, (out) => {
+      chime(out, 67, 1, 0.16);
+      chime(out, 67, 0.8, 0.2, 0.17);
+    }),
+  },
   step: {
     level: 0.34,
     tuned: true,
@@ -94,14 +113,14 @@ export const EFFECTS: Readonly<Record<EffectName, Effect>> = {
       addRoom(out, 0.2, 0.5);
     }),
   },
-  // Going under water: a long note that sinks, in a breath of air, then three bubbles that rise.
+  // Going under water: a long note that sinks, in a breath of air, then three bubbles that rise. They are louder than its end, so each one stops on a note.
   dive: {
     level: 0.34,
-    tuned: true,
+    tuned: 'glide',
     make: sound(1.4, (out) => {
       addGlide(out, frequencyOf(67), frequencyOf(48), 0.35, 1, 1);
       addNoise(out, { level: 0.5, decay: 0.8, low: 150, high: 700, attack: 0.15 });
-      [0.5, 0.72, 0.88].forEach((from, i) => addGlide(out, 380 + 90 * i, 760 + 180 * i, 0.06, 0.3, 0.14, from));
+      [79, 81, 84].forEach((pitch, i) => addGlide(out, frequencyOf(pitch - 12), frequencyOf(pitch), 0.012, 0.3, 0.14, [0.5, 0.72, 0.88][i]));
       addRoom(out, 0.2, 0.6);
     }),
   },

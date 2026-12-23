@@ -495,6 +495,8 @@ export class DamesGame implements GameInstance, Table {
   }
 
   private startTurn(): void {
+    // A finger that is still down was there for the turn before: nothing until it is down again.
+    this.pressed = null;
     this.legal = legalMoves(this.state);
     this.result = resultOf(this.state, this.legal);
     this.turn.value = this.state.turn === WHITE ? 0 : 1;

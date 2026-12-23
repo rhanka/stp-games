@@ -196,3 +196,68 @@ it('finds under the finger the place that each view shows there', () => {
     for (const place of seen) expect(Math.hypot(place.x - x, place.y - y)).toBeLessThan(0.02);
   }
 });
+
+describe.each<Way>(['doigt', 'barre'])('a finger that was down before another sector opens, steering with “%s”', (way) => {
+  /** The sector is done: the tug waits in the next one. */
+  const goOn = ({ game, run }: ReturnType<typeof stage>) => {
+    const { index } = game;
+    Object.assign(game, { phase: 'clear', phaseTime: 60 });
+    run(STEP);
+    expect(game).toMatchObject({ phase: 'ready', index: index + 1 });
+  };
+  const REST = { goal: null, held: false, turn: 0, thrust: false };
+
+  it('neither turns the tug, nor launches it, nor leads it, until it is down again', () => {
+    const played = stage(way);
+    const { game, controls, finger, key, run } = played;
+    key('primary', 'down');
+    key('primary', 'up');
+    finger('down', 5, 9);
+    finger('move', 9, 9);
+    expect(controls.helm.held).toBe(true);
+    goOn(played);
+    run(0.5);
+    finger('move', 9, 13.2);
+    run(0.5);
+    expect(game.ship.angle).toBe(0);
+    expect(controls.touch).toBeNull();
+    expect(controls.helm).toMatchObject(REST);
+    // The keys launch: the finger that is still there does not come back.
+    key('primary', 'down');
+    key('primary', 'up');
+    finger('move', 2, 3);
+    expect(game.phase).toBe('play');
+    expect(controls.helm).toMatchObject(REST);
+    finger('up', 2, 3);
+    expect(controls.helm).toMatchObject(REST);
+    finger('down', 9, 9);
+    expect(controls.helm.held).toBe(true);
+  });
+
+  it('does not launch when it was choosing the way of the sector before', () => {
+    const played = stage(way);
+    const { game, finger, key } = played;
+    finger('down', 5, 9);
+    key('primary', 'down');
+    key('primary', 'up');
+    goOn(played);
+    finger('move', 9, 13.2);
+    expect(game.ship.angle).toBe(0);
+    finger('up', 9, 13.2);
+    expect(game.phase).toBe('ready');
+    finger('down', 5, 9);
+    finger('up', 5, 9);
+    expect(game.phase).toBe('play');
+  });
+
+  it('leaves the helm to a key that is still down', () => {
+    const played = stage(way);
+    const { controls, finger, key } = played;
+    key('primary', 'down');
+    key('primary', 'up');
+    key('right', 'down');
+    finger('down', 5, 9);
+    goOn(played);
+    expect(controls.helm).toMatchObject({ ...REST, turn: 1 });
+  });
+});

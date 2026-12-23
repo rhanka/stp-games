@@ -3,7 +3,7 @@ import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outco
 import { worded } from '../../core/words';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { padAt, VIEW } from './layout';
-import { createWorld, queueDirection, stepWorld, type Dir, type LevelId, type World } from './rules';
+import { createWorld, queueDirection, stepWorld, STIR_TIME, type Dir, type LevelId, type World } from './rules';
 import { fr, type Texts } from './texts';
 import { drawScene } from './view';
 import { createView3D } from './view3d';
@@ -30,6 +30,8 @@ const meta: GameMeta = {
     'Touché par une phalène éveillée, tu perds une vie. Trois vies au départ, une vie rendue à chaque vague finie, puis la nuit douce pour tout le monde.',
   ],
   players: 1,
+  // One way at a time: a finger that rests would turn the firefly once more after an arrow.
+  hands: 'one',
   categories: ['adresse', 'reflexion'],
   // The firefly and the moths fly by themselves, but two or three waves end the round.
   energy: 'lively',
@@ -122,6 +124,15 @@ function create(ctx: GameContext): GameInstance {
     else if (lastPhase !== world.phase) status.value = texts.lightsLeft(world.lightsLeft);
   }
 
+  /** What the last step brings. The lights are silent: there is one at each place. */
+  function hear(asleep: number): void {
+    if (world.announce === 'waveClear') ctx.sound?.('step');
+    else if (world.phase === 'caught' && lastPhase !== 'caught') ctx.sound?.('error');
+    else if (world.announce === 'bonusStart') ctx.sound?.('pickup');
+    // The moths stir, and soon fly again.
+    else if (asleep > STIR_TIME && world.bonusTimeLeft <= STIR_TIME) ctx.sound?.('warn');
+  }
+
   function input(event: InputEvent): void {
     if (outcome.value) return;
     if (event.type === 'action') {
@@ -184,7 +195,9 @@ function create(ctx: GameContext): GameInstance {
   function update(dt: number): void {
     if (outcome.value) return;
     clock += dt;
+    const asleep = world.bonusTimeLeft;
     stepWorld(world, dt);
+    hear(asleep);
     refreshStatus();
     lastPhase = world.phase;
     lastLights = world.lightsLeft;

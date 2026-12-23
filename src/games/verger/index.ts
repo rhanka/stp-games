@@ -65,6 +65,7 @@ const meta: GameMeta = {
     ['', 'Au clavier : flèches pour viser, Entrée pour choisir ; X passe du plateau aux boutons.'],
   ],
   players: 1,
+  hands: 'one',
   view: VIEW,
   categories: ['reflexion'],
   // Moves are counted, never the time: the orchard waits for the player.
@@ -166,6 +167,8 @@ function create(ctx: GameContext): GameInstance {
   let phaseT = 0;
   let plan: Plan | null = null;
   let stageIndex = 0;
+  /** A chain, or a fruit with a power, is heard once for each swap. */
+  let rang = false;
   let swapFrom: Placement[] = [];
   let swapIds: { aId: number; bId: number; aCell: number; bCell: number } | null = null;
   let shuffleFrom: Placement[] = [];
@@ -484,6 +487,7 @@ function create(ctx: GameContext): GameInstance {
         phase = 'shuffle';
         phaseT = 0;
         say(T.msgShuffle, 2.2);
+        ctx.sound?.('card');
         return;
       }
     }
@@ -506,6 +510,9 @@ function create(ctx: GameContext): GameInstance {
     if (st.fired.includes('basket')) say(T.msgBasket, 1.8);
     else if (st.fired.includes('row')) say(T.msgSpecialLine, 1.8);
     else if (st.fired.includes('col')) say(T.msgSpecialColumn, 1.8);
+    if (rang) return;
+    rang = st.fired.length > 0 || stageIndex > 0;
+    ctx.sound?.(rang ? 'step' : 'pop');
   };
 
   const trySwap = (a: number, b: number): boolean => {
@@ -523,10 +530,12 @@ function create(ctx: GameContext): GameInstance {
       selected = new Set([a]);
       cursor = a;
       say(T.msgInvalid, 1.8);
+      ctx.sound?.('error');
       idleT = 0;
       return false;
     }
     plan = result;
+    rang = false;
     displayGen++;
     madeMove = true;
     pendingLeave = null;
@@ -555,6 +564,7 @@ function create(ctx: GameContext): GameInstance {
 
   const tapCell = (cell: number) => {
     if (selected.has(cell)) {
+      ctx.sound?.('tap');
       selected = new Set();
       return;
     }
@@ -568,6 +578,7 @@ function create(ctx: GameContext): GameInstance {
     selected = new Set([cell]);
     cursor = cell;
     say(T.msgSelected, 1.4);
+    ctx.sound?.('tap');
   };
 
   const activateButton = (id: ButtonId) => {
@@ -592,6 +603,7 @@ function create(ctx: GameContext): GameInstance {
         phase = 'shuffle';
         phaseT = 0;
         say(T.msgShuffleManual, 2.2);
+        ctx.sound?.('card');
       }
     } else if ((id === 'prev' || id === 'next') && mode === 'aventure') {
       // Leaving a level once play has started takes a second tap.
@@ -755,6 +767,7 @@ function create(ctx: GameContext): GameInstance {
       clearHint();
       if (event.action === 'primary') {
         if (cursor >= 0 && state.playable[cursor]) {
+          ctx.sound?.('tap');
           if (selected.has(cursor)) selected = new Set();
           else {
             selected = new Set([cursor]);
@@ -771,6 +784,7 @@ function create(ctx: GameContext): GameInstance {
           bumpCells = [only];
           bumpT = 0.22;
           say(T.msgEdge, 1.2);
+          ctx.sound?.('error');
           return;
         }
         trySwap(only, target);
@@ -845,6 +859,7 @@ function create(ctx: GameContext): GameInstance {
         bumpCells = [cell];
         bumpT = 0.22;
         say(T.msgEdge, 1.2);
+        ctx.sound?.('error');
       }
       return;
     }

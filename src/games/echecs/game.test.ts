@@ -614,3 +614,29 @@ it('tells the shell who plays, and which one is the computer', () => {
   expect(duo.turn.value).toBe(0);
   expect([start().robot, start({ camp: 'noirs' }).robot]).toEqual([1, 0]);
 });
+
+describe('a finger that was down before the turn has changed', () => {
+  it.each([
+    ['the board that turns round', { mode: 'duo', plateau: 'tourne' }],
+    ['the computer', { mode: 'ordinateur', niveau: 'facile' }],
+  ])('chooses nothing after it, until it is down again: %s', (_, options) => {
+    // A piece of the next player, an empty square, then the button.
+    for (const at of [centre('d2'), centre('d5'), middle(TAKE_BACK_BUTTON)]) {
+      const game = start(options);
+      tapSquare(game, 'e2');
+      tapSquare(game, 'e4');
+      advance(game, 0.05);
+      point(game, 'down', at);
+      advance(game, 0.6);
+      expect(game.match.history).toHaveLength(options.mode === 'duo' ? 1 : 2);
+      const { value } = game.status;
+      point(game, 'move', centre('c2'));
+      point(game, 'move', at);
+      point(game, 'up', at);
+      expect([game.selected, game.mark, game.status.value]).toEqual([-1, null, value]);
+      expect(game.match.history).toHaveLength(options.mode === 'duo' ? 1 : 2);
+      tap(game, ...centre('d2'));
+      expect(game.selected).toBeGreaterThanOrEqual(0);
+    }
+  });
+});

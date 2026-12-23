@@ -30,6 +30,8 @@ const meta: GameMeta = {
     'Le demi-tour est refusé. La grille entièrement remplie est une victoire.',
   ],
   players: 1,
+  // One way at a time: a finger that rests would turn the snake once more after an arrow.
+  hands: 'one',
   view: { width: 360, height: 640 },
   options: [
     {
@@ -142,6 +144,7 @@ class SerpentGame implements GameInstance {
 
   private state: GameState;
   private readonly random: () => number;
+  private readonly play: GameContext['sound'];
   private readonly interval: number;
   /** The status until the player does something. */
   private invite: Words | null;
@@ -160,12 +163,15 @@ class SerpentGame implements GameInstance {
    * of the segment turns — nor turn the end of a refused drag into a tap.
    */
   private gestureTurnAttempted = false;
+  /** A finger that goes on the wrong way is told once. */
+  private refused = false;
   /** Fruit eaten by the last step, drawn until the head reaches its cell. */
   private eatenFruit: Cell | null = null;
   private deathCause: 'wall' | 'self' | null = null;
 
   constructor(ctx: GameContext) {
     this.random = ctx.random;
+    this.play = ctx.sound;
     const walls: WallsMode = ctx.options.walls === 'wrap' ? 'wrap' : 'stop';
     const speed: SpeedId =
       ctx.options.speed === 'slow' || ctx.options.speed === 'fast' ? ctx.options.speed : 'medium';
@@ -187,6 +193,7 @@ class SerpentGame implements GameInstance {
     const result = queueDirection(this.state, direction);
     if (result.accepted) {
       this.state = result.state;
+      this.refused = false;
       this.start();
       return;
     }
@@ -196,6 +203,8 @@ class SerpentGame implements GameInstance {
       return;
     }
     if (result.rejection === 'reversal') {
+      if (!this.refused) this.play?.('tap');
+      this.refused = this.pointerDown !== null;
       this.invite = null;
       this.status.value = this.started
         ? 'Demi-tour refusé : le serpent continue.'
@@ -230,6 +239,7 @@ class SerpentGame implements GameInstance {
     if (event.phase === 'down') {
       this.pointerDown = { x: event.x, y: event.y };
       this.gestureTurnAttempted = false;
+      this.refused = false;
       const pad = padButtonAt(event.x, event.y);
       if (pad) {
         this.pressed = pad;
@@ -306,6 +316,8 @@ class SerpentGame implements GameInstance {
       this.eatenFruit = event.ate && !event.won ? before.fruit : null;
       if (event.ate) {
         this.score.value = state.score;
+        // The picture is one square late: the fruit goes when the head is there.
+        this.play?.('pickup', this.interval);
         this.status.value = event.won ? 'Grille remplie : quelle belle partie !' : `Bravo ! ${fruitsEaten(state.score)}.`;
       }
       if (event.died || event.won) {
@@ -315,6 +327,7 @@ class SerpentGame implements GameInstance {
         this.endTimer = event.won ? END_PAUSE_WON : END_PAUSE_LOST;
         this.accumulator = 0;
         if (event.died) {
+          this.play?.('error');
           this.status.value =
             event.deathCause === 'self'
               ? 'Le serpent s’est arrêté sur son corps.'

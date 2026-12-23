@@ -3,8 +3,10 @@ import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import {
   advance,
+  createEar,
   createRecordingRenderer,
   createTestContext,
+  type TestContextInit,
   press,
   tap,
   type RecordingRenderer,
@@ -20,6 +22,9 @@ import {
 } from './rules';
 import { toCard } from '../../shell/build/card';
 import { energyOf } from '../../shell/catalogue/organise';
+
+/** These tests read the 2D drawing. view3d.test.ts plays the same rounds in both views. */
+const flatContext = (init: TestContextInit) => createTestContext({ ...init, options: { vue: '2d', ...init.options } });
 
 const faceNames = new Set(FACES.map((face) => face.name));
 
@@ -81,7 +86,7 @@ function pendingNames(allNames: readonly string[], matchedNames: ReadonlyMap<num
 
 describe('Paires instance', () => {
   it('renders the board, the score line and a revealed face name', () => {
-    const game = gameModule.create(createTestContext({ seed: 3, meta: gameModule.meta }));
+    const game = gameModule.create(flatContext({ seed: 3, meta: gameModule.meta }));
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
     expect(r.calls.length).toBeGreaterThan(0);
@@ -101,7 +106,7 @@ describe('Paires instance', () => {
   it('moves the keyboard cursor to the card it opens', () => {
     const seed = 4;
     const deck = deckFor(seed, 6);
-    const game = gameModule.create(createTestContext({ seed, meta: gameModule.meta }));
+    const game = gameModule.create(flatContext({ seed, meta: gameModule.meta }));
     const r = createRecordingRenderer(gameModule.meta.view);
     press(game, 'right');
     press(game, 'primary');
@@ -112,7 +117,7 @@ describe('Paires instance', () => {
     expect(visibleFaceNames(game, r)).toEqual([getFace(deck[1]).name, getFace(deck[2]).name]);
 
     // Down from the first card of a 3-column board lands on its fourth card.
-    const other = gameModule.create(createTestContext({ seed, meta: gameModule.meta }));
+    const other = gameModule.create(flatContext({ seed, meta: gameModule.meta }));
     press(other, 'down');
     press(other, 'primary');
     expect(visibleFaceNames(other, r)).toEqual([getFace(deck[3]).name]);
@@ -123,7 +128,7 @@ describe('Paires instance', () => {
     const deck = deckFor(seed, 6);
     const [a, b, third] = mismatchIndices(deck);
     const game = gameModule.create(
-      createTestContext({ seed, meta: gameModule.meta, options: { grid: '12', players: '2' } }),
+      flatContext({ seed, meta: gameModule.meta, options: { grid: '12', players: '2' } }),
     );
     const r = createRecordingRenderer(gameModule.meta.view);
     const points = centres(12);
@@ -150,7 +155,7 @@ describe('Paires instance', () => {
   it('links the solo score to completed attempts', () => {
     const seed = 22;
     const [a, b] = mismatchIndices(deckFor(seed, 6));
-    const game = gameModule.create(createTestContext({ seed, meta: gameModule.meta }));
+    const game = gameModule.create(flatContext({ seed, meta: gameModule.meta }));
     const points = centres(12);
     expect(game.score.value).toBe(0);
     tap(game, points[a][0], points[a][1]);
@@ -161,7 +166,7 @@ describe('Paires instance', () => {
 
   it('shows both players and their pairs in two-player mode', () => {
     const game = gameModule.create(
-      createTestContext({ seed: 5, meta: gameModule.meta, options: { grid: '16', players: '2' } }),
+      flatContext({ seed: 5, meta: gameModule.meta, options: { grid: '16', players: '2' } }),
     );
     const r = createRecordingRenderer(gameModule.meta.view);
     game.render(r);
@@ -177,7 +182,7 @@ describe('Paires instance', () => {
     const deck = deckFor(seed, 6);
     const faceId = deck[0];
     const mate = deck.indexOf(faceId, 1);
-    const game = gameModule.create(createTestContext({ seed, meta: gameModule.meta }));
+    const game = gameModule.create(flatContext({ seed, meta: gameModule.meta }));
     const r = createRecordingRenderer(gameModule.meta.view);
     const points = centres(12);
     const sameColor = (a: readonly number[], b: readonly number[]) => a.join(',') === b.join(',');
@@ -213,7 +218,7 @@ describe('Paires instance', () => {
 
   it("announces the étoile pair with the right elision", () => {
     const { seed, pair } = seedWithFace('etoile');
-    const game = gameModule.create(createTestContext({ seed, meta: gameModule.meta }));
+    const game = gameModule.create(flatContext({ seed, meta: gameModule.meta }));
     const points = centres(12);
     tap(game, points[pair[0]][0], points[pair[0]][1]);
     tap(game, points[pair[1]][0], points[pair[1]][1]);
@@ -224,7 +229,7 @@ describe('Paires instance', () => {
   it('sets the outcome only after the last pair has been shown', () => {
     const seed = 5;
     const deck = deckFor(seed, 6);
-    const game = gameModule.create(createTestContext({ seed, meta: gameModule.meta }));
+    const game = gameModule.create(flatContext({ seed, meta: gameModule.meta }));
     const r = createRecordingRenderer(gameModule.meta.view);
     const points = centres(12);
     const byFace = new Map<string, number[]>();
@@ -241,7 +246,7 @@ describe('Paires instance', () => {
 
   it('marks the active player in the header and the status after a first flip', () => {
     const game = gameModule.create(
-      createTestContext({ seed: 6, meta: gameModule.meta, options: { grid: '12', players: '2' } }),
+      flatContext({ seed: 6, meta: gameModule.meta, options: { grid: '12', players: '2' } }),
     );
     const r = createRecordingRenderer(gameModule.meta.view);
     const points = centres(12);
@@ -263,7 +268,7 @@ describe('Paires instance', () => {
       const { seed, pair } = seedWithFace(face.id);
       const points = centres(12);
 
-      const solo = gameModule.create(createTestContext({ seed, meta: gameModule.meta }));
+      const solo = gameModule.create(flatContext({ seed, meta: gameModule.meta }));
       expect(solo.status.value.length).toBeLessThanOrEqual(38);
       tap(solo, points[pair[0]][0], points[pair[0]][1]);
       expect(solo.status.value.length).toBeLessThanOrEqual(38);
@@ -272,7 +277,7 @@ describe('Paires instance', () => {
       expect(solo.status.value.length).toBeLessThanOrEqual(38);
 
       const duo = gameModule.create(
-        createTestContext({ seed, meta: gameModule.meta, options: { grid: '12', players: '2' } }),
+        flatContext({ seed, meta: gameModule.meta, options: { grid: '12', players: '2' } }),
       );
       tap(duo, points[pair[0]][0], points[pair[0]][1]);
       expect(duo.status.value.length).toBeLessThanOrEqual(38);
@@ -281,7 +286,7 @@ describe('Paires instance', () => {
 
       const deck = deckFor(seed, 6);
       const other = deck.findIndex((faceId, index) => faceId !== face.id && index !== pair[0] && index !== pair[1]);
-      const mixed = gameModule.create(createTestContext({ seed, meta: gameModule.meta }));
+      const mixed = gameModule.create(flatContext({ seed, meta: gameModule.meta }));
       tap(mixed, points[pair[0]][0], points[pair[0]][1]);
       tap(mixed, points[other][0], points[other][1]);
       expect(mixed.status.value).toContain('Pas pareil');
@@ -291,7 +296,7 @@ describe('Paires instance', () => {
 
   it('drives a full solo round through input and update to a non-null outcome', () => {
     const game = gameModule.create(
-      createTestContext({ seed: 11, meta: gameModule.meta, options: { grid: '12', players: '1' } }),
+      flatContext({ seed: 11, meta: gameModule.meta, options: { grid: '12', players: '1' } }),
     );
     const r = createRecordingRenderer(gameModule.meta.view);
     const points = centres(12);
@@ -368,12 +373,29 @@ it('is calm for the time limits', () => {
 });
 
 it('tells the shell who plays, only when there are two players', () => {
-  const alone = gameModule.create(createTestContext({ seed: 5, meta: gameModule.meta, options: { grid: '12', players: '1' } }));
+  const alone = gameModule.create(flatContext({ seed: 5, meta: gameModule.meta, options: { grid: '12', players: '1' } }));
   expect(alone.turn).toBeUndefined();
-  const game = gameModule.create(createTestContext({ seed: 5, meta: gameModule.meta, options: { grid: '12', players: '2' } }));
+  const game = gameModule.create(flatContext({ seed: 5, meta: gameModule.meta, options: { grid: '12', players: '2' } }));
   expect([game.turn!.value, game.robot]).toEqual([0, undefined]);
   const [a, b] = mismatchIndices(deckFor(5, 6));
   for (const index of [a, b]) tap(game, ...centres(12)[index]);
   advance(game, MISMATCH_VISIBLE_SECONDS + 1);
   expect(game.turn!.value).toBe(1);
+});
+
+it('gives the same sound to every card that turns, and a chime to a pair', () => {
+  const ear = createEar();
+  const deck = deckFor(5, 6);
+  const game = gameModule.create(flatContext({ seed: 5, meta: gameModule.meta, sound: ear.sound }));
+  const touch = (index: number) => ear.of(() => tap(game, ...centres(12)[index]));
+  const twin = deck.indexOf(deck[0], 1);
+  const other = deck.findIndex((face) => face !== deck[0]);
+  expect(touch(0)).toEqual(['card']);
+  expect(touch(0), 'already seen').toEqual([]);
+  expect(touch(other), 'not the same').toEqual(['card']);
+  expect(touch(twin), 'too early').toEqual([]);
+  expect(ear.of(() => { advance(game, MISMATCH_VISIBLE_SECONDS + 1); }), 'both turn back').toEqual(['card']);
+  touch(0);
+  expect(touch(twin), 'a pair').toEqual(['pickup']);
+  expect(ear.of(() => { advance(game, 5); })).toEqual([]);
 });

@@ -69,6 +69,21 @@ it('never cuts a flight under a kite', () => {
   expect(round.world.hog.row).toBeGreaterThanOrEqual(1 + rules.FLIGHT.rows);
 });
 
+it('never cuts a giant, nor its minute once it has begun', () => {
+  const round = open(meadow({ gift: { kind: 'seed', column: 4 } }));
+  expect(untilRest(round, 'up')).toBeGreaterThanOrEqual(rules.HOP_TIME + rules.GIANT.time - 1e-6);
+  expect(round.world.tally.giants).toBe(1);
+
+  const game = module.create(createTestContext({ meta: module.meta, options: { jeu: 'geant' } }));
+  advance(game, 1);
+  expect(game.atRest!(), 'before the first hop').toBe(true);
+  press(game, 'up');
+  for (let time = STEP; time < rules.GIANT.round - 1; time += STEP) {
+    game.update(STEP);
+    expect(game.atRest!()).toBe(false);
+  }
+});
+
 const wide = { at: 7, size: 6, cargo: 0 } as const; // centred on column 4
 it.each([
   ['a belt', lane({ belt: true })],

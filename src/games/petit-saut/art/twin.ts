@@ -1,7 +1,7 @@
 /** One thing in both looks, and the jointed bodies of the heroes. Built on demand: a round only pays for what it shows. */
 import type { Color } from '../../../gl/types';
 import type { Renderer3D } from '../../../gl3d/types';
-import { compile, drawModel, type Model, paint, type Part } from './model';
+import { compile, drawModel, type Model, paint, type Part, weightOf } from './model';
 import { mergeVoxels, readVoxels, type View } from './voxels';
 
 export type Look = 'doux' | 'pixels';
@@ -51,10 +51,15 @@ const square = (part: Part, corners: number): Part => {
   return ['box', color, x, y, z, axis === 'x' ? length : wide, axis === 'y' ? length : wide, axis === 'z' ? length : wide];
 };
 
+/** A flat leaf seen from above is as round when it is a low tip, for half the price. */
+const FLAT = 0.16;
+const flat = (part: Part): Part =>
+  part[0] === 'can' && part[6] < FLAT && part[5] > FAR_ROD && (part[7] ?? 'y') === 'y' ? ['tip', part[1], part[2], part[3], part[4], part[5] * 1.08, part[6] * 1.5] : part;
+
 /** The same thing for the far rows, or for the ground under a flight, with the same outline and fewer triangles. The cubes are cheap enough as they are. */
 export const buildFar = (twin: Twin, look: Look, near: Model, high = false): Model =>
   look === 'doux'
-    ? compile(twin.soft.filter((part) => extent(part) > SPECK).map((part) => square(thrifty(part, high ? HIGH_SMALL : FAR_SMALL), high ? HIGH_CORNERS : FAR_CORNERS)))
+    ? compile(twin.soft.filter((part) => extent(part) > SPECK).map((part) => (high ? flat(square(thrifty(part, HIGH_SMALL), HIGH_CORNERS)) : square(thrifty(part, FAR_SMALL), FAR_CORNERS))))
     : near;
 
 type Pivot = readonly [x: number, y: number, z: number];
@@ -152,6 +157,10 @@ export function buildRig(rig: Rig, look: Look): BuiltRig {
     ball: rig.ball ? make(rig.ball) : null,
   };
 }
+
+/** Triangles of all its parts. */
+export const weighRig = ({ body, head, limbs, top }: BuiltRig): number =>
+  [body, head, top, ...(limbs ?? [])].reduce((sum, model) => sum + (model ? weightOf(model) : 0), 0);
 
 export function paintRig({ body, head, limbs, top, ball }: BuiltRig, colorOf: (letter: string) => Color): void {
   for (const model of [body, head, top, ball, ...(limbs ?? [])]) if (model) paint(model, colorOf);

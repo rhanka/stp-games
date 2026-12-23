@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance, InputEvent } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
+import { advance, createEar, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
 import { worded } from '../../core/words';
 import module, { END_DELAY } from './index';
 import { ALPHABET, createRound, MAX_MISTAKES, type Mode, type RoundState } from './rules';
@@ -418,4 +418,37 @@ describe('sizes', () => {
 
 it('is calm for the time limits', () => {
   expect(energyOf(module.meta)).toBe('calm');
+});
+
+it('gives one sound to a letter: found, away, or already tried', () => {
+  const ear = createEar();
+  const state = mirror(1);
+  const game = module.create(createTestContext({ seed: 1, meta, options: { mode: 'deviner', vue: '2d' }, sound: ear.sound }));
+  const guess = (plain: string) => ear.of(() => {
+    tapKey(game, plain);
+    advance(game, 0.5);
+  });
+  const letters = [...new Set(state.plain)];
+  const away = ALPHABET.map((letter) => letter.toLowerCase()).filter((letter) => !letters.includes(letter));
+  expect(guess(away[0]), 'a petal falls').toEqual(['card']);
+  expect(guess(away[0]), 'already tried').toEqual(['tap']);
+  for (const letter of letters) expect(guess(letter)).toEqual(['pickup']);
+  expect(ear.of(() => { advance(game, 3); })).toEqual([]);
+  expect(game.outcome.value?.result).toBe('won');
+});
+
+it('gives one sound to a tile that is placed or taken back, and says a wrong order in a neutral way', () => {
+  const options = { mode: 'ordonner', vue: '2d' };
+  const seed = seedWhere((state) => new Set(state.letters).size === state.letters.length, options);
+  const ear = createEar();
+  const game = module.create(createTestContext({ seed, meta, options, sound: ear.sound }));
+  const order = traySolution(mirror(seed, options));
+  const count = order.length;
+  const place = (tile: number) => ear.of(() => tap(game, ...(Object.values(center(trayRect(tile, count))) as [number, number])));
+  const back = () => ear.of(() => press(game, 'secondary'));
+  expect(back(), 'nothing to take back').toEqual(['tap']);
+  const wrong = [order[1], order[0], ...order.slice(2)];
+  wrong.forEach((tile, i) => expect(place(tile)).toEqual([i === count - 1 ? 'tap' : 'move']));
+  wrong.forEach(() => expect(back()).toEqual(['card']));
+  order.forEach((tile, i) => expect(place(tile)).toEqual([i === count - 1 ? 'pickup' : 'move']));
 });

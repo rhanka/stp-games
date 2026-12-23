@@ -1,10 +1,11 @@
 /** Helpers for game tests. They need neither a DOM nor WebGL. */
 import type { Color, Renderer, Theme } from '../gl/types';
 import { vividOf } from '../gl/vivid';
-import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent } from './contract';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, SoundEffect } from './contract';
 import { STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
+import { createSession } from './session';
 import { createTutorial, STEP_PAUSE, type Tutorial } from './tutorial';
 import { tied } from './words';
 
@@ -23,6 +24,30 @@ export interface TestContextInit {
 
 export function createTestContext({ seed = 1, meta, options = {}, prepared, did, sound }: TestContextInit = {}): GameContext {
   return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options }, prepared, did, sound };
+}
+
+/** The same game inside a session, as on the page: with `hands: 'one'` in the meta, it is the session that ends the touch of a finger before a key. */
+export function createInSession<G extends GameInstance>(
+  { create, meta }: { meta: GameMeta; create(ctx: GameContext): G }, { seed = 1, options = {}, prepared }: Pick<TestContextInit, 'seed' | 'options' | 'prepared'> = {},
+): G {
+  let game!: G;
+  const session = createSession({ meta, create: (ctx) => (game = create({ ...ctx, prepared })) }, { seed: () => seed });
+  session.start(options);
+  return { ...game, input: session.input, update: session.tick };
+}
+
+/** Hears what a game plays: give `sound` to its context, then ask what an action has brought. */
+export function createEar() {
+  let heard: SoundEffect[] = [];
+  return {
+    sound: ((effect) => { heard.push(effect); }) as NonNullable<GameContext['sound']>,
+    /** The effects of this action, in order. */
+    of(action: () => void): SoundEffect[] {
+      heard = [];
+      action();
+      return heard;
+    },
+  };
 }
 
 const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];

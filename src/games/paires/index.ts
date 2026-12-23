@@ -1,8 +1,10 @@
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import type { Action, GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, Renderer3D, SoundEffect } from '../../core/contract';
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { drawMarkBox, drawPlate, drawTable, drawTile, type Tone, woodsOf } from '../../gl/wood';
+import { isSettled } from '../../gl3d/board/seat';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { drawFace } from './art';
 import {
   FINISH_VISIBLE_SECONDS,
@@ -15,12 +17,15 @@ import {
   parseCardCount,
   parsePlayerCount,
   resolveMismatch,
+  totalAttempts,
   type CardRect,
   type FaceDef,
   type MemoryState,
 } from './rules';
+import { HIDES_AT, SHOWS_AT, createView3D } from './view3d';
 
-const VIEW = { width: 360, height: 640 } as const;
+/** As wide as a phone, and no higher than what leaves its line to the message, over the buttons of the view, at 360 x 640. */
+const VIEW = { width: 360, height: 484 } as const;
 
 const meta: GameMeta = {
   id: 'paires',
@@ -32,8 +37,12 @@ const meta: GameMeta = {
     'Si les cartes sont identiques, tu gagnes la paire et tu rejoues.',
     "Sinon, les cartes se retournent ; à deux joueurs, c'est au tour de l'autre joueur.",
     ['', 'Au clavier, déplace le curseur avec les flèches et appuie sur Entrée pour retourner une carte.'],
+    'En 3D, fais glisser la table ou une carte déjà retournée pour tourner autour du plateau. Avec deux doigts, tu peux partir de n’importe où.',
+    ['', 'La vue au clavier : Maj et les flèches la tournent, la touche Début (Home) la ramène à sa place, V passe de la 3D à la 2D.'],
   ],
   players: '1-2',
+  // A card turns as soon as it is touched. A finger that rests would then take the cursor from the arrows, or go on turning the table.
+  hands: 'one',
   view: VIEW,
   options: [
     {
@@ -54,6 +63,15 @@ const meta: GameMeta = {
         { value: '2', label: '2 joueurs' },
       ],
       default: '1',
+    },
+    {
+      id: 'vue',
+      label: 'Vue',
+      choices: [
+        { value: '2d', label: '2D' },
+        { value: '3d', label: '3D' },
+      ],
+      default: '3d',
     },
   ],
 };
@@ -229,7 +247,7 @@ function drawCard(
   } else {
     const face = getFace(faceId);
     const nameHeight = Math.max(18, Math.min(30, rect.height * 0.24));
-    const shapeHeight = rect.height - nameHeight - 10;
+    const shapeHeight = rect.height - nameHeight - 12;
     const shapeWidth = rect.width - 14;
     // State borders go under the artwork and the word, so they never
     // cover the descenders of letters such as the "p" in "pomme".
@@ -246,7 +264,7 @@ function drawCard(
     const unit = Math.min(shapeWidth, shapeHeight) * 0.58 * (0.84 + 0.16 * ease);
     drawFace(r, faceId, rect.x + rect.width / 2, rect.y + 6 + shapeHeight / 2, unit);
     const nameSize = fitTextSize(r, face.name, rect.width - 10, Math.min(16, nameHeight * 0.64), 'bold');
-    r.text(face.name, rect.x + rect.width / 2, rect.y + rect.height - nameHeight / 2 - 1, nameSize, theme.text, {
+    r.text(face.name, rect.x + rect.width / 2, rect.y + rect.height - nameHeight / 2 - 3, nameSize, theme.text, {
       baseline: 'middle',
       weight: 'bold',
     });
@@ -262,7 +280,12 @@ function turnStatus(state: MemoryState): string {
     : 'Retourne une carte pour continuer.';
 }
 
-function createGame(ctx: GameContext): GameInstance {
+/** With the middle of a card as it is seen now, for the tests. */
+export interface PairesGame extends GameInstance {
+  centre(index: number): { x: number; y: number };
+}
+
+export function createGame(ctx: GameContext): PairesGame {
   const cardCount = parseCardCount(ctx.options.grid);
   const playerCount = parsePlayerCount(ctx.options.players);
   const layout = layoutBoard(cardCount, VIEW.width, VIEW.height);
@@ -271,9 +294,29 @@ function createGame(ctx: GameContext): GameInstance {
   let resolvingTimer = 0;
   let finishTimer = 0;
   let pendingOutcome: Outcome | null = null;
+  /** Seconds since all the cards are home: only the camera can still move. */
+  let waited = 0;
   let clock = 0;
   let disposed = false;
   const revealAt: number[] = state.cards.map(() => -1000);
+  /** Told by the last frame. */
+  let reducedMotion = false;
+  /** In 3D, a finger needs no cursor: it shows with the keyboard, or under a mouse. */
+  let cursorShown = false;
+  let pointerDown = false;
+  /** For two, the finger that is down was there before the turn has changed: it moves no cursor until it is down again. */
+  let late = false;
+
+  const solid = createView3D({
+    get state() { return state; },
+    get cursor() { return cursor; },
+    get cursorShown() { return cursorShown; },
+    get showsHelp() { return clock < 60 && state.matchedPairs === 0 && totalAttempts(state) === 0 && state.phase === 'await-first'; },
+  }, layout, VIEW);
+  if (ctx.options.vue === '2d') solid.camera.show('2d', true);
+  const inFlat = () => solid.camera.shown.peek() === '2d';
+  /** One sound for one action. In 3D, a card that turns is heard when its other side is seen, `after` seconds: a pair is never told before its face. */
+  const hear = (effect: SoundEffect, after: number) => ctx.sound?.(effect, inFlat() || reducedMotion ? 0 : after);
 
   const status = signal<string>(
     playerCount === 2 ? 'Joueur 1, retourne une carte.' : 'Retourne une carte pour commencer.',
@@ -295,6 +338,7 @@ function createGame(ctx: GameContext): GameInstance {
     state = next;
     revealAt[index] = clock;
     const face = getFace(state.cards[index].faceId);
+    hear(state.cards[index].phase === 'matched' ? 'pickup' : 'card', SHOWS_AT);
 
     if (state.phase === 'resolving' && state.firstIndex !== null) {
       resolvingTimer = MISMATCH_VISIBLE_SECONDS;
@@ -325,31 +369,50 @@ function createGame(ctx: GameContext): GameInstance {
     syncScore();
   };
 
-  const moveCursor = (action: 'up' | 'down' | 'left' | 'right') => {
-    const row = Math.floor(cursor / layout.cols);
-    const col = cursor % layout.cols;
-    const nextRow = action === 'up' ? Math.max(0, row - 1) : action === 'down' ? Math.min(layout.rows - 1, row + 1) : row;
-    const nextCol =
-      action === 'left' ? Math.max(0, col - 1) : action === 'right' ? Math.min(layout.cols - 1, col + 1) : col;
-    cursor = Math.min(layout.cards.length - 1, nextRow * layout.cols + nextCol);
+  const moveCursor = (action: Exclude<Action, 'primary' | 'secondary'>) => {
+    // An arrow goes where the player sees it go, however the tray is turned.
+    const { columns, rows } = solid.step(action === 'left' ? -1 : action === 'right' ? 1 : 0, action === 'up' ? -1 : action === 'down' ? 1 : 0);
+    const row = Math.min(layout.rows - 1, Math.max(0, Math.floor(cursor / layout.cols) + rows));
+    const col = Math.min(layout.cols - 1, Math.max(0, (cursor % layout.cols) + columns));
+    cursor = row * layout.cols + col;
   };
 
   const indexAt = (x: number, y: number): number | null => {
+    if (!inFlat()) {
+      const index = solid.cardAt(x, y);
+      return index < 0 ? null : index;
+    }
     for (const rect of layout.cards) {
       if (x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height) return rect.index;
     }
     return null;
   };
 
-  const instance: GameInstance = {
+  const instance: PairesGame = {
+    centre(index) {
+      const { x, y, width, height } = layout.cards[index];
+      return inFlat() ? { x: x + width / 2, y: y + height / 2 } : solid.centre(index);
+    },
     status,
     score,
     outcome,
     turn: playerCount === 2 ? turn : undefined,
+    view: {
+      shown: solid.camera.shown,
+      moved: solid.camera.moved,
+      turn: solid.camera.turn,
+      show: (view) => solid.camera.show(view, true),
+    },
     input(event: InputEvent) {
-      if (disposed || outcome.value || pendingOutcome) return;
+      if (disposed || outcome.value) return;
+      if (event.type === 'pointer' && event.phase !== 'move') {
+        pointerDown = event.phase === 'down';
+        late = false;
+      }
+      if (solid.input(event) || pendingOutcome) return;
       if (event.type === 'action') {
         if (event.phase !== 'down') return;
+        cursorShown = true;
         if (event.action === 'primary') {
           doFlip(cursor);
         } else if (event.action !== 'secondary') {
@@ -357,11 +420,13 @@ function createGame(ctx: GameContext): GameInstance {
         }
         return;
       }
-      if (event.type === 'pointer') {
+      if (event.type === 'pointer' && !late) {
         const hit = indexAt(event.x, event.y);
         if (event.phase === 'move') {
           if (hit !== null) cursor = hit;
+          cursorShown = !pointerDown && hit !== null;
         } else if (event.phase === 'down' && hit !== null) {
+          cursorShown = false;
           cursor = hit;
           doFlip(hit);
         }
@@ -371,11 +436,17 @@ function createGame(ctx: GameContext): GameInstance {
     update(dt: number) {
       if (disposed || outcome.value || !Number.isFinite(dt) || dt <= 0) return;
       clock += dt;
+      solid.update(dt, reducedMotion);
       if (pendingOutcome) {
         finishTimer -= dt;
-        if (finishTimer <= 1e-9) {
-          outcome.value = pendingOutcome;
-          pendingOutcome = null;
+        // In 3D, the last pair goes home first, and the camera comes to its end: nothing moves any more after the outcome.
+        if (finishTimer <= 1e-9 && (reducedMotion || !solid.busy)) {
+          // In 2D nobody sees the camera: it keeps nobody waiting.
+          if (isSettled(solid.camera, inFlat() ? Infinity : waited)) {
+            outcome.value = pendingOutcome;
+            pendingOutcome = null;
+          }
+          waited += dt;
         }
         return;
       }
@@ -384,31 +455,49 @@ function createGame(ctx: GameContext): GameInstance {
       if (resolvingTimer > 0) return;
       resolvingTimer = 0;
       state = resolveMismatch(state);
+      late = pointerDown && playerCount === 2;
+      hear('card', HIDES_AT); // both turn back, as one: the way is free again
       status.value = turnStatus(state);
       syncScore();
     },
     render(r: Renderer) {
-      drawTable(r);
-      drawHeader(r, state);
-      for (const rect of layout.cards) {
-        const card = state.cards[rect.index];
-        const isPending =
-          card.phase === 'revealed' &&
-          (rect.index === state.firstIndex || rect.index === state.secondIndex);
-        drawCard(r, rect, card.faceId, card.phase, {
-          isCursor: !outcome.value && rect.index === cursor,
-          isPending,
-          revealAge: clock - revealAt[rect.index],
-        });
+      reducedMotion = r.reducedMotion;
+      const { ink } = solid.camera;
+      solid.drawOver(r);
+      // While the view changes, the 2D cards appear over the scene.
+      if (ink > 0) {
+        if (ink < 1) r.opacity(ink);
+        drawFlat(r);
+        if (ink < 1) r.opacity(1);
       }
+      drawHeader(r, state);
+    },
+    render3d(r3: Renderer3D) {
+      reducedMotion = r3.reducedMotion;
+      solid.draw(r3);
     },
     dispose() {
       disposed = true;
     },
   };
   return instance;
+
+  function drawFlat(r: Renderer): void {
+    drawTable(r);
+    for (const rect of layout.cards) {
+      const card = state.cards[rect.index];
+      const isPending =
+        card.phase === 'revealed' &&
+        (rect.index === state.firstIndex || rect.index === state.secondIndex);
+      drawCard(r, rect, card.faceId, card.phase, {
+        isCursor: !outcome.value && rect.index === cursor,
+        isPending,
+        revealAge: clock - revealAt[rect.index],
+      });
+    }
+  }
 }
 
-const gameModule: GameModule = { meta, create: createGame };
+const gameModule: GameModule = { meta, create: createGame, scene: SceneRenderer };
 
 export default gameModule;

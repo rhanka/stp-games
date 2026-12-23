@@ -82,7 +82,7 @@ function pressAlong(maze: Maze, p: Walker, cells: readonly number[]): { way: Dir
 /**
  * The next presses, none when the way asked for is still the right one. `aim` is the light chosen last time, and `coming` the
  * press that the finger is already making. `caution` goes from 1, careful, to 0, heedless of the moths. `wait` of a press counts
- * from the moment the finger can arrive. The browser script uses it too, with the pace of its machine and without the flowers.
+ * from the moment the finger can arrive.
  */
 export function plan(
   look: Look, bonuses: readonly boolean[], aim: number, coming: Plan | null, caution: number, { lag, between: rest }: Hand = PERSON,

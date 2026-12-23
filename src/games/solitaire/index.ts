@@ -1,17 +1,20 @@
 import { signal } from '@preact/signals';
-import type { Action, GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import type { Action, GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, Renderer3D } from '../../core/contract';
+import { isSettled } from '../../gl3d/board/seat';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { type Analysis, createAnalysis, placedBefore } from './analysis';
 import { createDeal } from './deals';
 import {
-  aimedTarget, buttonAt, type ButtonId, CARD, columnX, foundationX, isStock, type Placement, placementsOf, positionOf, sourceAt, STOCK, stepsOf,
-  TABLEAU_Y, TOP_Y, VIEW, WASTE,
+  buttonAt, type ButtonId, CARD, columnX, createLayout, flat, foundationX, type Placement, placementsOf, SOLID, STOCK, stepsOf, TABLEAU_Y, TOP_Y, VIEW,
+  WASTE,
 } from './layout';
 import { capitalise, cardName, SUIT_NAMES } from './names';
 import {
   bestTarget, type Card, cardsAt, COLUMNS, finishMoves, hiddenCount, isWon, type Move, placedCount, play, type Source, type State, stockMove, type Suit,
   type Target, targetsOf, usefulTargets,
 } from './rules';
-import { type Button, drawScene, type Flight, type Scene } from './view';
+import { type Button, drawButtons, drawScene, type Flight, type Scene } from './view';
+import { createView3D } from './view3d';
 
 const meta: GameMeta = {
   id: 'solitaire',
@@ -26,8 +29,11 @@ const meta: GameMeta = {
     'Touche la pioche pour retourner des cartes. Quand elle est vide, touche-la pour la refaire.',
     'Annuler revient en arrière autant de fois que tu veux, et Indice propose un coup.',
     ['', 'Au clavier : flèches et Entrée pour prendre une carte, choisir sa place et la poser ; X pour annuler.'],
+    'En 3D, fais glisser le tapis pour tourner autour de la table. Avec deux doigts, tu peux partir de n’importe où.',
+    ['', 'La vue au clavier : Maj et les flèches la tournent, la touche Début (Home) la ramène à sa place, V passe de la 3D à la 2D.'],
   ],
   players: 1,
+  hands: 'one',
   categories: ['cartes', 'reflexion'],
   // Nothing moves by itself: there is all the time needed.
   energy: 'calm',
@@ -47,8 +53,17 @@ const meta: GameMeta = {
       choices: [{ value: 'hasard', label: 'Au hasard' }, { value: 'gagnable', label: 'Toujours gagnable' }],
       default: 'hasard',
     },
+    {
+      id: 'vue',
+      label: 'Vue',
+      choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }],
+      default: '3d',
+    },
   ],
 };
+
+/** The table of the 3D view is longer: each one has its layout. */
+const solidLayout = createLayout(SOLID);
 
 /** A shorter drag counts as a tap. */
 const TAP_SLOP = 10;
@@ -71,7 +86,7 @@ interface Gesture {
   button: ButtonId | null;
   source: Source | null;
   targets: Target[];
-  /** Position of the taken card when the finger came down. */
+  /** Position of the taken card when the finger came down, in the layout of the view. */
   home: { x: number; y: number };
   aimed: Target | null;
 }
@@ -93,7 +108,12 @@ const READY = 'Tout est visible : touche « Ranger ».';
 const sameSource = (a: Source, b: Source) => JSON.stringify(a) === JSON.stringify(b);
 const sameTarget = (a: Target, b: Target) => JSON.stringify(a) === JSON.stringify(b);
 
-function create(ctx: GameContext): GameInstance {
+/** With the place of a point of the layout as it is seen now, for the tests. */
+export interface SolitaireGame extends GameInstance {
+  seen(x: number, y: number): { x: number; y: number };
+}
+
+export function createGame(ctx: GameContext): SolitaireGame {
   let state = createDeal(ctx.random, ctx.options.donne === 'gagnable' ? 'gagnable' : 'hasard', ctx.options.tirage === 'trois' ? 3 : 1);
   const history: State[] = [];
   let placements: Placement[] = placementsOf(state);
@@ -117,6 +137,20 @@ function create(ctx: GameContext): GameInstance {
   let ending: { outcome: Outcome; delay: number } | null = null;
   /** Seconds since the last card reached its foundation. */
   let won: number | null = null;
+
+  /** Told by the last frame. */
+  let reducedMotion = false;
+  let clock = 0;
+  const solid = createView3D({
+    scene: () => shownScene(),
+    held: () => (gesture?.source && gesture.dragging ? { cards: cardsAt(state, gesture.source), finger: gesture } : null),
+    get showsHelp() { return clock < 60 && history.length === 0; },
+  });
+  if (ctx.options.vue === '2d') solid.camera.show('2d', true);
+  const inFlat = () => solid.camera.shown.peek() === '2d';
+  const layout = () => (inFlat() ? flat : solidLayout);
+  /** The point of the layout under a finger. */
+  const placeOf = (x: number, y: number) => (inFlat() ? { x, y } : solid.touch(x, y));
 
   const status = signal('Touche une carte ou la pioche.');
   const score = signal<number | null>(0);
@@ -218,11 +252,15 @@ function create(ctx: GameContext): GameInstance {
     const text = move.type === 'move' ? `${describe(move.from, move.to)}.` : move.type === 'recycle' ? 'La pioche est refaite.' : null;
     const before = seen();
     const previous = state;
+    const couldFinish = finish !== null;
     history.push(previous);
     state = next;
     settle(previous, before);
-    // The automatic finish keeps one sentence instead of announcing every card.
-    if (!running) status.value = text ?? `Pioche : ${cardName(state.waste.at(-1)!)}`;
+    // The automatic finish keeps one sentence, and one sound, instead of announcing every card.
+    if (!running) {
+      status.value = text ?? `Pioche : ${cardName(state.waste.at(-1)!)}`;
+      ctx.sound?.(finish && !couldFinish ? 'step' : move.type === 'move' && move.to.pile === 'foundation' ? 'pickup' : 'card');
+    }
     if (isWon(state)) {
       running = null;
       status.value = 'Toutes les familles sont rangées !';
@@ -238,6 +276,7 @@ function create(ctx: GameContext): GameInstance {
   function undo(): void {
     const previous = history.pop();
     if (!previous) {
+      ctx.sound?.('error');
       status.value = 'Rien à annuler.';
       return;
     }
@@ -245,18 +284,24 @@ function create(ctx: GameContext): GameInstance {
     const undone = state;
     state = previous;
     settle(undone, before);
+    ctx.sound?.('card');
     status.value = 'Coup annulé.';
   }
 
   function refuse(cards: readonly Card[]): void {
     shake = { cards, time: 0 };
+    ctx.sound?.('error');
     status.value = `Pas de place pour : ${cardName(cards[0])}`;
   }
 
   function useStock(): void {
     const move = stockMove(state);
-    if (move) commit(move);
-    else status.value = 'La pioche est vide.';
+    if (move) {
+      commit(move);
+      return;
+    }
+    ctx.sound?.('error');
+    status.value = 'La pioche est vide.';
   }
 
   /** The hinted place when the hint is about these cards, else the best one. */
@@ -310,6 +355,7 @@ function create(ctx: GameContext): GameInstance {
       held = null;
       running = [...finish!];
       pause = 0;
+      ctx.sound?.('card');
       status.value = 'Les cartes se rangent toutes seules.';
     } else if (middle() === 'stop') {
       const placed = placedCount(state);
@@ -336,8 +382,8 @@ function create(ctx: GameContext): GameInstance {
   // Touch and mouse
 
   /** Centre of the first dragged card, which picks the target. */
-  const dragCentre = ({ home, x, y, startX, startY }: Gesture) =>
-    ({ x: home.x + x - startX + CARD.width / 2, y: home.y + y - startY + CARD.height / 2 });
+  const dragCentre = ({ home, x, y, startX, startY }: Gesture) => (inFlat()
+    ? { x: home.x + x - startX + CARD.width / 2, y: home.y + y - startY + CARD.height / 2 } : solid.drop(home, { x, y, startX, startY }));
 
   function movePointer(current: Gesture, x: number, y: number): void {
     current.x = x;
@@ -346,17 +392,19 @@ function create(ctx: GameContext): GameInstance {
     if (Math.hypot(x - current.startX, y - current.startY) > TAP_SLOP) current.dragging = true;
     if (!current.dragging) return;
     const centre = dragCentre(current);
-    current.aimed = aimedTarget(current.source, current.targets, centre.x, centre.y);
+    current.aimed = layout().aimedTarget(current.source, current.targets, centre.x, centre.y);
   }
 
   function pointerDown(x: number, y: number): void {
     keyboard = false;
     held = null;
-    const source = sourceAt(state, x, y);
+    const button = buttonAt(x, y, middle() !== null);
+    const place = placeOf(x, y);
+    const source = button ? null : layout().sourceAt(state, place.x, place.y);
     const targets = source ? targetsOf(state, source) : [];
     gesture = {
-      startX: x, startY: y, x, y, dragging: false, stock: isStock(x, y), button: buttonAt(x, y, middle() !== null), source, targets,
-      home: source ? positionOf(state, source) : { x, y }, aimed: null,
+      startX: x, startY: y, x, y, dragging: false, stock: !button && layout().isStock(place.x, place.y), button, source, targets,
+      home: source ? layout().positionOf(state, source) : { x, y }, aimed: null,
     };
     if (source) gesture.aimed = preferred(source);
   }
@@ -368,6 +416,13 @@ function create(ctx: GameContext): GameInstance {
     fly(before, state);
   }
 
+  /** A change of view during a drag: each view has its own places, so the cards are back in theirs, and the finger holds nothing any more. */
+  function letGo(): void {
+    if (!gesture) return;
+    gesture = null;
+    flights.clear();
+  }
+
   function pointerUp(current: Gesture): void {
     const { source, button, x, y } = current;
     if (source && current.dragging) {
@@ -377,13 +432,17 @@ function create(ctx: GameContext): GameInstance {
         return;
       }
       putBack();
-      if (targets.length === 0) status.value = `Pas de place pour : ${cardName(cardsAt(state, source)[0])}`;
+      if (targets.length === 0) {
+        ctx.sound?.('error');
+        status.value = `Pas de place pour : ${cardName(cardsAt(state, source)[0])}`;
+      }
       return;
     }
     gesture = null;
     if (source) sendToBest(source);
     else if (current.stock) {
-      if (isStock(x, y)) useStock();
+      const place = placeOf(x, y);
+      if (layout().isStock(place.x, place.y)) useStock();
     } else if (button && buttonAt(x, y, middle() !== null) === button) pressButton(button);
   }
 
@@ -398,8 +457,16 @@ function create(ctx: GameContext): GameInstance {
     return state.foundations[suit] > 0 ? { pile: 'foundation', suit } : null;
   }
 
-  function moveCursor(direction: Action): void {
+  /** An arrow goes where the player sees it go, however the table is turned. */
+  function seenAs(direction: Action): Action {
+    const { columns, rows } = solid.step(direction === 'left' ? -1 : direction === 'right' ? 1 : 0, direction === 'up' ? -1 : direction === 'down' ? 1 : 0);
+    return columns ? (columns < 0 ? 'left' : 'right') : rows < 0 ? 'up' : 'down';
+  }
+
+  function moveCursor(arrow: Action): void {
     const { row, index } = cursor;
+    // The buttons stay where they are.
+    const direction = inFlat() || row === 2 ? arrow : seenAs(arrow);
     if (direction === 'left' || direction === 'right') {
       const step = direction === 'left' ? -1 : 1;
       const size = [6, COLUMNS, BUTTON_IDS.length][row];
@@ -475,9 +542,20 @@ function create(ctx: GameContext): GameInstance {
     status.value = `${describe(source, best)} ?`;
   }
 
+  /** A drag from here turns the table: nothing there answers a finger. */
+  function isFree(x: number, y: number): boolean {
+    if (buttonAt(x, y, middle() !== null)) return false;
+    const place = solid.touch(x, y);
+    return !layout().isStock(place.x, place.y) && layout().sourceAt(state, place.x, place.y) === null;
+  }
+
   function input(event: InputEvent): void {
     // A swipe repeats a drag that the pointer events already played.
     if (outcome.value || event.type === 'swipe') return;
+    if (solid.input(event, isFree)) {
+      gesture = null;
+      return;
+    }
     const starts = event.phase === 'down';
     if (ending) return;
     if (running) {
@@ -504,6 +582,8 @@ function create(ctx: GameContext): GameInstance {
 
   function update(dt: number): void {
     if (outcome.value) return;
+    clock += dt;
+    solid.update(dt, reducedMotion);
     for (const [card, flight] of flights) {
       flight.time += dt;
       if (flight.time >= flight.duration) flights.delete(card);
@@ -513,10 +593,11 @@ function create(ctx: GameContext): GameInstance {
       if (shake.time >= 1) shake = null;
     }
     if (ending) {
-      if (flights.size > 0) return;
+      if (flights.size > 0 || (won === null && solid.busy)) return;
       if (isWon(state)) won = (won ?? 0) + dt;
       ending.delay -= dt;
-      if (ending.delay <= 0) outcome.value = ending.outcome;
+      // In 2D nobody sees the camera: it keeps nobody waiting.
+      if (ending.delay <= 0 && (reducedMotion || !solid.busy) && isSettled(solid.camera, inFlat() ? Infinity : -ending.delay)) outcome.value = ending.outcome;
       return;
     }
     if (running) {
@@ -559,7 +640,7 @@ function create(ctx: GameContext): GameInstance {
     return { cards: [], place, button: null };
   }
 
-  function render(r: Parameters<GameInstance['render']>[0]): void {
+  function shownScene(): Scene {
     const choice = gesture?.source
       ? { source: gesture.source, targets: gesture.targets, aimed: gesture.aimed }
       : held
@@ -567,7 +648,7 @@ function create(ctx: GameContext): GameInstance {
         : hint?.type === 'move'
           ? { source: hint.from, targets: [hint.to], aimed: hint.to }
           : null;
-    drawScene(r, {
+    return {
       state,
       placements,
       flights,
@@ -580,16 +661,51 @@ function create(ctx: GameContext): GameInstance {
       shake,
       buttons: buttons(),
       won,
-    });
+    };
+  }
+
+  function render(r: Parameters<GameInstance['render']>[0]): void {
+    reducedMotion = r.reducedMotion;
+    const { ink } = solid.camera;
+    const scene = shownScene();
+    solid.drawOver(r);
+    if (ink === 1) {
+      drawScene(r, scene);
+      return;
+    }
+    // While the view changes, the 2D cards appear over the scene.
+    if (ink > 0) {
+      r.opacity(ink);
+      drawScene(r, scene);
+      r.opacity(1);
+    }
+    drawButtons(r, scene);
   }
 
   return {
     status,
     score,
     outcome,
+    view: {
+      shown: solid.camera.shown,
+      moved: solid.camera.moved,
+      turn(event) {
+        if ('key' in event && event.key === 'switch') letGo();
+        solid.camera.turn(event);
+      },
+      show(view) {
+        letGo();
+        solid.camera.show(view, true);
+      },
+    },
+    seen: (x, y) => (inFlat() ? { x, y } : solid.seen(x, y)),
     input,
     update,
     render,
+    render3d(r3: Renderer3D) {
+      reducedMotion = r3.reducedMotion;
+      solid.draw(r3);
+    },
     dispose() {
       gesture = null;
       analysis = null;
@@ -603,7 +719,8 @@ const COVER_TAPS = [[2, 118], [1, 106], [3, 130], [2, 106], [2, 94]] as const;
 
 const module: GameModule = {
   meta,
-  create,
+  create: createGame,
+  scene: SceneRenderer,
   cover: {
     seed: 492,
     area: { x: 153, y: 0, size: 207 },

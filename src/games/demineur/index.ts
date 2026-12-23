@@ -62,6 +62,7 @@ const meta: GameMeta = {
   learning: texts.learning,
   rules: [...texts.rules],
   players: 1,
+  hands: 'one',
   categories: ['reflexion'],
   // Nothing moves by itself: there is all the time needed.
   energy: 'calm',
@@ -540,6 +541,7 @@ class DemineurGame implements GameInstance {
    */
   private applyCell(index: number, tool: Tool): void {
     const action = cellAction(this.board, this.phase, tool, index);
+    this.listen(action.kind);
     switch (action.kind) {
       case 'none':
         return;
@@ -568,6 +570,13 @@ class DemineurGame implements GameInstance {
     }
   }
 
+  /** What is heard at once. An uncovered cell waits for what comes of it: grass, or a hedgehog. */
+  private listen(kind: CellAction['kind']): void {
+    if (kind === 'mark' || kind === 'unmark') this.ctx.sound?.('move');
+    // Nothing happened: short and neutral, for a child who is thinking.
+    else if (kind !== 'none' && kind !== 'uncover' && kind !== 'chord') this.ctx.sound?.('tap');
+  }
+
   /** Uncovers a covered cell, or chords a satisfied number (see `cellAction`). */
   private performUncover(index: number): void {
     if (!this.board.placed) {
@@ -582,6 +591,9 @@ class DemineurGame implements GameInstance {
     const result = uncover(this.board, index);
     for (const cell of result.revealed) this.revealedAt[cell] = this.time;
     this.syncScore();
+    // One rustle of grass, for one cell as for a whole meadow. The hedgehog that wakes up only jumps.
+    if (result.woke !== null) this.ctx.sound?.('hop');
+    else if (result.changed) this.ctx.sound?.('card');
 
     if (result.woke !== null) {
       this.woke = result.woke;

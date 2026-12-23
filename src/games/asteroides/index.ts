@@ -10,6 +10,7 @@ import { createHud } from './hud';
 import { BUTTON, inside, VIEW } from './layout';
 import { createGame, type Game, type GameEvent, isOver, type Point, sectorCount, stepGame } from './rules';
 import type { Level, Trip } from './sectors';
+import { createSounds } from './sounds';
 import { fr as texts, type LessonId, LESSONS } from './texts';
 import { createView, flatX, flatY } from './view';
 import { createView3D } from './view3d';
@@ -59,7 +60,7 @@ const meta: GameMeta = {
   summary: texts.summary,
   learning: texts.learning,
   rules: texts.rules,
-  players: 1,
+  players: 1, // no `hands`: a finger leads the tug while a key uses the line, and has the helm again after the keys
   view: VIEW,
   categories: ['adresse'],
   // The comets keep moving by themselves. A trip ends after five sectors; without an end, the next one always calls.
@@ -104,6 +105,7 @@ function create(ctx: GameContext): GameInstance {
   const way = pilotage as Way;
   const game = createGame({ random: ctx.random, level: niveau as Level, trip: voyage as Trip, lesson: ctx.prepared });
   const fx = createEffects(game);
+  const sounds = createSounds(ctx.sound);
   const flat = createView(game, fx);
   const solid = vue === '3d' ? createView3D(game, fx) : null;
   const hud = createHud(game, fx, texts);
@@ -127,12 +129,14 @@ function create(ctx: GameContext): GameInstance {
     if (game.events.length === 0) return;
     for (const event of game.events) {
       fx.hear(event);
+      sounds.hear(event);
       ctx.did?.(event.type);
       const text = announce(event);
       if (text === null) continue;
       status.value = text;
       notice = NOTICE_TIME;
     }
+    sounds.play();
     game.events.length = 0;
   };
   const sync = () => {

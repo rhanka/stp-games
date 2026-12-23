@@ -26,6 +26,7 @@ const module: GameModule = {
     learning: texts.learning,
     rules: texts.rules,
     players: 1,
+    hands: 'one',
     categories: ['reflexion'],
     // Nothing moves by itself: there is all the time needed.
     energy: 'calm',
@@ -61,7 +62,7 @@ const module: GameModule = {
       },
     ],
   },
-  create({ random, options }) {
+  create({ random, options, sound }) {
     const size = Number(options.size) as Size;
     const level = (options[`level${size}`] ?? 'easy') as Level;
     return createSudoku({
@@ -69,6 +70,7 @@ const module: GameModule = {
       mode: size === 4 && options.symbols === 'shapes' ? 'shapes' : 'digits',
       markConflicts: options.conflicts !== 'off',
       texts,
+      sound,
     });
   },
   // Four boxes of the usual grid, with the equal digits of a chosen cell marked.

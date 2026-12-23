@@ -38,7 +38,7 @@ export function createControls({ game, way, locate, onButton }: ControlsInit): C
   const helm = createHelm();
   helm.hammer = way === 'doigt' ? 'around' : 'ahead';
   const keys = { left: false, right: false, up: false, primary: false };
-  let touch: { from: Point; at: Point } | null = null;
+  let touch: { from: Point; at: Point; sector: number } | null = null;
   let pressed = false;
   /** This finger chooses the way of the launch: it steers only once lifted and put down again. */
   let aiming = false;
@@ -71,6 +71,15 @@ export function createControls({ game, way, locate, onButton }: ControlsInit): C
     }
   };
 
+  /** Another sector has opened: a finger that was down before it does nothing more until it is down again. */
+  const follow = () => {
+    if (!touch || touch.sector === game.index) return;
+    touch = null;
+    aiming = false;
+    helm.goal = null;
+    release();
+  };
+
   const point = (x: number, y: number) => {
     if (!touch) return;
     touch.at = { x, y };
@@ -99,8 +108,12 @@ export function createControls({ game, way, locate, onButton }: ControlsInit): C
   };
 
   return {
-    helm,
+    get helm() {
+      follow();
+      return helm;
+    },
     get touch() {
+      follow();
       return touch;
     },
     get pressed() {
@@ -108,6 +121,7 @@ export function createControls({ game, way, locate, onButton }: ControlsInit): C
     },
     input(event) {
       if (event.type === 'swipe') return;
+      follow();
       if (event.type === 'action') {
         const down = event.phase === 'down';
         const { action } = event;
@@ -133,7 +147,7 @@ export function createControls({ game, way, locate, onButton }: ControlsInit): C
           useLine(game);
           return;
         }
-        touch = { from: { x, y }, at: { x, y } };
+        touch = { from: { x, y }, at: { x, y }, sector: game.index };
         aiming = game.phase === 'ready';
         point(x, y);
       } else if (phase === 'move') {
