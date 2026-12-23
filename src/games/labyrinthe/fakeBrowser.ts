@@ -162,7 +162,6 @@ export async function playWithout(play: PlayFullRound, rhythm: Rhythm, seed: num
       },
       textContent: async () => {
         const { score = 0, message = '' } = game!.outcome.value ?? {};
-        if (selector === '.score') return `Score : ${game!.score!.value}`;
         return `${message} Score : ${broken === 'score' ? score + 1 : score}.`;
       },
       screenshot: async () => {
@@ -174,7 +173,7 @@ export async function playWithout(play: PlayFullRound, rhythm: Rhythm, seed: num
       },
     }),
     getByRole: (_role: string, { name }: { name: string }) => ({
-      isVisible: async () => ended() && name === { won: 'Gagné', lost: 'Perdu', draw: '', finished: '' }[game!.outcome.value!.result],
+      isVisible: async () => ended() && name === { won: 'Gagné !', lost: 'Pas cette fois', draw: '', finished: '' }[game!.outcome.value!.result],
     }),
     waitForTimeout: async (ms: number) => pass(ms),
   };

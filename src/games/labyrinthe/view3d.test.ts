@@ -219,13 +219,12 @@ describe('3D view', () => {
     expect(r3.shapes('sphere').length).toBeGreaterThan(30);
   });
 
-  it('draws the hint, the HUD and the pads over the scene, without a clear', () => {
+  it('draws the HUD and the pads over the scene, without a clear', () => {
     const game = create(2, '3d');
     const r = createRecordingRenderer(meta.view);
     scene(game);
     game.render(r);
     expect(r.calls.some(({ method }) => method === 'clear')).toBe(false);
-    expect(r.texts()).toContain('Glisse ou flèche pour partir');
     expect(r.texts()).toContain('Vague 1/2');
     // Text stays legible and pads stay tappable at the real 360 x 640 scale (about 0.915).
     const scale = Math.min(336 / VIEW.width, 494 / VIEW.height);

@@ -1,7 +1,6 @@
 {
   "known": {
     "padding": "label “Marquer”, 3.2 px from its edge",
-    "shrink": "the board keeps 39 % of its surface at the end",
     "canvas-target": "squares of 41, 35 and 33 px, by level"
   }
 }

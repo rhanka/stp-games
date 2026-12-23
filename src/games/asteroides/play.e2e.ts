@@ -17,7 +17,7 @@ async function drift({ page, status, choose, start }: FullRound, plan: PlannedRo
   const look = limitPlay(await gameClock(page), allowed(plan.seconds));
   await expect(status).not.toHaveText(plan.ready, { timeout: ANSWER });
   await follow(look, () => page.locator('.end').isVisible(), (milliseconds) => page.waitForTimeout(milliseconds));
-  await expect(page.getByRole('heading', { name: 'Perdu', exact: true })).toBeVisible({ timeout: ANSWER });
+  await expect(page.getByRole('heading', { name: 'Pas cette fois', exact: true })).toBeVisible({ timeout: ANSWER });
   await expect(page.getByText(plan.outcome)).toBeVisible({ timeout: ANSWER });
 }
 

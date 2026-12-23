@@ -17,7 +17,7 @@ import module from './index';
 import { SCENE_AREA, SEATED_AREA, SQUARE, TAKE_BACK_BUTTON, promotionTile, squarePosition, type Box } from './layout';
 import { FOOT_RADIUS, HEIGHTS, drawPiece3D, solidOf } from './pieces3d';
 import { BLACK, KING, ROOK, WHITE, isCastle, kindOf, moveFrom, moveTo, squareFrom, squareName, type Kind, type Side } from './rules';
-import { CHOSEN_LIFT, createView3D } from './view3d';
+import { CHOSEN_LIFT, HELP_TIME, createView3D } from './view3d';
 
 const { meta } = module;
 const SIZE = { columns: 8, rows: 8 };
@@ -99,7 +99,7 @@ const record = (game: ChessGame) => {
 /** What the 3D view reads of a game, to change a part of it. */
 const sceneOf = (game: ChessGame) => {
   const { match, bottom, selected, targets, focus, hover, drag, held, animation, mark, promotion, canTakeBack, showsHelp } = game;
-  return { match, bottom, selected, targets, focus, hover, drag, held, animation, mark, promotion, canTakeBack, showsHelp, playerName: () => '' };
+  return { match, bottom, selected, targets, focus, hover, drag, held, animation, mark, promotion, canTakeBack, showsHelp };
 };
 /** The view of a player who already sits at the table. */
 const seatedView = (scene: Parameters<typeof createView3D>[0]) => {
@@ -1201,10 +1201,11 @@ describe('scene', () => {
     expect([game.targets.length > 5, read]).toEqual([true, 0]);
   });
 
-  it('writes the coordinates, the players and the button over the scene', () => {
+  it('writes the coordinates and the button over the scene, and leaves the players to the page', () => {
     const r = overlay(start());
     expect(r.calls.some(({ method }) => method === 'clear')).toBe(false);
-    expect(r.texts()).toEqual(expect.arrayContaining(['a', 'h', '1', '8', 'Blancs', 'Noirs', 'Reprendre']));
+    expect(r.texts()).toEqual(expect.arrayContaining(['a', 'h', '1', '8', 'Annuler']));
+    expect(r.texts().join()).not.toMatch(/Blancs|Noirs|Ordinateur|Toi/);
     for (const call of r.calls) {
       if (call.method !== 'text') continue;
       expect(call.args[1]).toBeGreaterThan(0);
@@ -1374,6 +1375,20 @@ describe('turning around the board', () => {
     expect(overlay(played).texts()).not.toContain(help);
   });
 
+  it('says how to turn for a few seconds only, that the 2D view does not use up', () => {
+    const help = 'Fais glisser la table pour tourner autour du plateau.';
+    const flat = start({ vue: '2d' });
+    advance(flat, HELP_TIME + 1);
+    flat.view.turn({ key: 'switch', phase: 'down' });
+    advance(flat, 1);
+    expect(overlay(flat).texts()).toContain(help);
+    const game = start();
+    expect(overlay(game).texts()).toContain(help);
+    advance(game, HELP_TIME);
+    expect(overlay(game).texts()).not.toContain(help);
+    expect([game.view.moved.value, game.match.history.length]).toEqual([false, 0]);
+  });
+
   it('keeps every coordinate in view, wherever the eye is', () => {
     const game = start();
     for (let i = 0; i < 24; i++) {
@@ -1485,7 +1500,7 @@ describe('from 3D to 2D and back, in the round', () => {
     const opacities = calls.flatMap((call) => (call.method === 'opacity' ? [call.args[0]] : []));
     expect(opacities.some((value) => value > 0 && value < 1)).toBe(true);
     expect(opacities.at(-1)).toBe(1);
-    expect(calls.filter((call) => call.method === 'text' && call.args[0] === 'Reprendre')).toHaveLength(1);
+    expect(calls.filter((call) => call.method === 'text' && call.args[0] === 'Annuler')).toHaveLength(1);
     expect(scene(game).shapes().length).toBeGreaterThan(100);
     advance(game, 0.2);
     const flat = overlay(game);

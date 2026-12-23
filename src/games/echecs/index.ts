@@ -20,7 +20,7 @@ const module: GameModule = {
       'Prise en passant : un pion qui vient d’avancer de deux cases peut être pris comme s’il n’avait avancé que d’une.',
       'Un pion arrivé au bout devient une dame, une tour, un fou ou un cavalier, au choix.',
       'Partie nulle : pat, position répétée trois fois, cinquante coups sans prise ni coup de pion, ou trop peu de pièces pour faire mat.',
-      'Le bouton Reprendre annule le dernier coup. Contre l’ordinateur, il annule ton dernier coup et sa réponse.',
+      'Le bouton Annuler enlève le dernier coup. Contre l’ordinateur, il annule ton dernier coup et sa réponse.',
     ],
     players: '1-2',
     view: VIEW,

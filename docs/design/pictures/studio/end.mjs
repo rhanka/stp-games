@@ -1,4 +1,4 @@
-// End of a round: the dark king lies on the board of the living room, the knight stands. And the stars, cast in brass.
+// End of a round, on the board of the living room. Won: the dark king lies down. Lost: the light one does, with the other knight beside him. Draw: both stand. And the stars, cast in brass.
 import { S, C, E, makeCamera, sdBox, len2, len3, smooth, clamp, mix, mixC, lin, setC, fbm, noise, smax, extrude } from './core.mjs';
 import { man, P } from './pieces.mjs';
 import { wood } from './chess.mjs';
@@ -7,11 +7,16 @@ import { start, ivory } from './start.mjs';
 const { abs, min, max, floor, sin, cos, PI, atan2 } = Math;
 const DK1 = lin('#5a3526'), DK2 = lin('#2a1610'), BRASS = lin('#e3b04c'), FR = lin('#4b2a1c'), FR2 = lin('#33190f');
 const Q = 1.15, BACK = -5.2 * Q; // side of a square, far edge of the squares
-export function mate({ mood = 'day', layer = 'all' } = {}) {
+const MEN = {
+  won: [['n', -0.98, -0.45, 0.5, 'w'], ['q', 0.72, -1.5, 0, 'w'], ['r', -1.75, -1.7, 0, 'w'], ['p', 2.2, -2.2, 0, 'b'], ['b', -2.9, -3.1, 0, 'b'], ['p', 0.0, -3.3, 0, 'w'], ['p', 1.72, -4.05, 0, 'b']],
+  lost: [['n', 1.12, -0.6, -0.45, 'b'], ['q', -0.72, -1.55, 0, 'b'], ['p', -1.95, -0.95, 0, 'w'], ['r', 1.9, -2.3, 0, 'b'], ['p', 0.35, -2.75, 0, 'w'], ['b', -2.5, -3.2, 0, 'w'], ['p', 2.95, -3.6, 0, 'b']],
+  draw: [['k', -0.72, 0.35, 0.5, 'w'], ['k', 0.86, -0.15, -0.5, 'b'], ['p', -1.85, -1.35, 0, 'w'], ['p', 1.95, -2.1, 0, 'b'], ['p', 0.3, -3.3, 0, 'w'], ['p', -2.6, -3.6, 0, 'b']],
+};
+export function mate({ mood = 'day', layer = 'all', result = 'won' } = {}) {
   const base = start({ mood }), day = mood === 'day', camera = makeCamera({ eye: [0.1, 1.95, 7.0], target: [0.1, 0.78, 0], fov: 38, shift: [0, -0.1] });
   const room = things({ books: [-3.1, -11.4, -0.3], cup: [3.5, -10.2] }, -0.42, 1.05), R = { d: 9, limit: 9 };
   const back = backdrop(mood, camera.eye, { depth: -22, glow: [-6.4, 4.2], pane: [5.1, 13, 2.2, 14], blur: 0.6, wide: 0.7, dim: day ? 0.8 : 0.95, discs: [[-2.6, 4.7, 0.3, 0.4], [1.9, 5.9, 0.36, 0.45], [3.3, 3.7, 0.24, 0.4], [-4.4, 6.6, 0.34, 0.4]] });
-  const men = [['n', -0.98, -0.45, 0.5, 'w'], ['q', 0.72, -1.5, 0, 'w'], ['r', -1.75, -1.7, 0, 'w'], ['p', 2.2, -2.2, 0, 'b'], ['b', -2.9, -3.1, 0, 'b'], ['p', 0.0, -3.3, 0, 'w'], ['p', 1.72, -4.05, 0, 'b']];
+  const men = MEN[result], fallen = result === 'won' ? 'b' : result === 'lost' ? 'w' : '';
   const map = (x, y, z) => {
     let d = max(y + 0.42, -15 - z), limit = 9; S.m = 1; // the table
     if (z < BACK - 0.6) { R.d = d; R.limit = limit; room.map(x, y, z, R); d = R.d; limit = R.limit; } else limit = min(limit, z - BACK + 0.7);
@@ -24,7 +29,7 @@ export function mate({ mood = 'day', layer = 'all' } = {}) {
     // the king, on his side, turned towards the eye
     const kx = x + 0.34, kz = z - 1.12, ya = -0.2, ux = kx * cos(ya) + kz * sin(ya), uz = -kx * sin(ya) + kz * cos(ya), t = 1.45, uy = y - 0.35;
     const lx = ux * cos(t) - uy * sin(t), ly = ux * sin(t) + uy * cos(t);
-    if (ux > -0.6 && ux < 2.2 && abs(uz) < 0.8 && y < 1) { const q = man('k', lx, ly, uz, 'b'); if (q < d) { d = q; S.m = P.m === 1 ? 6 : 5; } } else limit = min(limit, max(max(-0.55 - ux, ux - 2.1), max(abs(uz) - 0.45, y - 0.8), 0.08));
+    if (!fallen) ; else if (ux > -0.6 && ux < 2.2 && abs(uz) < 0.8 && y < 1) { const q = man('k', lx, ly, uz, fallen); if (q < d) { d = q; S.m = P.m === 1 ? 6 : fallen === 'b' ? 5 : 4; } } else limit = min(limit, max(max(-0.55 - ux, ux - 2.1), max(abs(uz) - 0.45, y - 0.8), 0.08));
     S.d = d; return min(d, limit);
   };
   const shade = (m, x, y, z, nx, ny, nz) => {
@@ -33,7 +38,7 @@ export function mate({ mood = 'day', layer = 'all' } = {}) {
     if (m === 2) { if (ny > 0.8 && abs(z - BACK + 0.13) < 0.022) { setC(lin('#eab05c'), 0.45, 0.25); return; } setC(wood(z, x, FR, FR2, { plank: 9, seed: 8, joint: false }), 0.4); return; }
     if (m === 3) { const i = floor(x / Q + 0.5), j = floor(z / Q + 0.2), l = (i + j) & 1; setC(wood(x + i * 7.3, z + j * 3.1, l ? lin('#f4a878') : lin('#995236'), l ? lin('#de8a58') : lin('#7a4130'), { plank: 60, seed: i * 8 + j, joint: false, scale: 1.1 }), 0.34); return; }
     if (m === 4) { ivory(x, y, z); return; }
-    if (m === 5 && z > 0.2 && abs(nx) > 0.93 && x < 0.2) { setC(mixC(lin('#8a3b34'), lin('#6d2a26'), noise(x * 60, y * 60, z * 60)), 0, 0, 0.04); return; }
+    if (m === 5 && fallen === 'b' && z > 0.2 && abs(nx) > 0.93 && x < 0.2) { setC(mixC(lin('#8a3b34'), lin('#6d2a26'), noise(x * 60, y * 60, z * 60)), 0, 0, 0.04); return; }
     if (m === 5) { setC(mixC(DK1, DK2, fbm(x * 8, y * 1.4, z * 8, 3)), 0.52); return; }
     if (m === 7) { setC(lin('#1c1310'), 0.7); return; }
     setC(BRASS, 0.75, 1);
