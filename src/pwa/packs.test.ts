@@ -2,7 +2,7 @@ import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import { readPacks } from './pack';
-import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, LIMITS, packsMeta, PAINTED, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
 
@@ -79,6 +79,17 @@ it('accepts a size at the limit and stops the build above it', () => {
   expect(() => checkBudgets(1, games, both, new Map([['s', 1], ['a', 1]]))).toThrow('The size of b');
   expect(() => checkBudgets(1, games, both, new Map([['s', LIMITS.light], ['a', 1], ['b', 1]]))).toThrow('a (light)');
   expect(() => checkBudgets(1, [{ id: 'b', weight: 'large' }], new Map([['b', ['1', '2', '3', '4', '5']]]), new Map(['1', '2', '3', '4', '5'].map((name) => [name, LIMITS.file])))).toThrow('b (large)');
+});
+
+it('gives a higher limit only to the small game that declares it', () => {
+  const check = (id: string, size: number) => () => checkBudgets(1, [{ id }], new Map([[id, ['f']]]), new Map([['f', size]]));
+  expect(OWN_LIMITS).toEqual({ 'petit-saut': 80_000 });
+  expect(check('petit-saut', 80_000)()).toContain('/ 80 kB');
+  expect(check('petit-saut', 80_001)).toThrow('petit-saut (light): 80001 bytes, over the limit of 80000');
+  for (const id of ['serpent', 'constructor']) {
+    expect(check(id, 40_000)()).toContain('/ 40 kB');
+    expect(check(id, 40_001)).toThrow(`${id} (light): 40001 bytes, over the limit of 40000`);
+  }
 });
 
 it('tells which games were asked for by the files of their own, not by those that games share', () => {

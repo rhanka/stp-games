@@ -75,6 +75,8 @@ of game time. Avoid options where the computer thinks. `src/shell/games.test.ts`
 A game with both views is always shown in 2D, whatever its default: `cover.ts` sets the option `vue` to `2d`.
 
 The drawings of the games without a painted box are one file, 1.5 kB compressed for each game, empty today. It is requested at the start, and the catalogue does not wait for it.
+Those of the other games are a second file, 43 kB, requested only when a painted box cannot be loaded; the service worker does not store it. A
+painted character that cannot be loaded leaves its place to the pawn of `icons.svg`.
 One WebGL context, outside the page and without a depth buffer, draws all of them. A picture is drawn when its card is less than half a screen away; a frame starts no
 other picture once 8 ms are spent. It is drawn again when the theme changes, except on a box: a box keeps the deep colours of the evening, tinted with its own. Its box has a fixed size and a quiet background, which stays if WebGL2 is missing.
 

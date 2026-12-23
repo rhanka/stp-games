@@ -132,7 +132,8 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - A game loads nothing by itself: no `import()`, `fetch`, worker, font or file address. The shell loads all its code before its page is
   complete, so a round and a tutorial never wait for a file and never lose one. `src/pwa/lazy.test.ts` checks it.
 - Most games are `light`: 40 kB compressed at most, kept offline with the app. Above, declare `weight: 'large'`: the player then
-  downloads the game when they want it. The build stops on a game that exceeds its limit. See [LOADING.md](LOADING.md).
+  downloads the game when they want it. The build stops on a game that exceeds its limit;
+  one game has a limit of its own, declared in `src/pwa/packs.ts`. See [LOADING.md](LOADING.md).
 
 ## Help
 

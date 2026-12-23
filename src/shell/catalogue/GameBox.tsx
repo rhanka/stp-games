@@ -22,11 +22,12 @@ export function GameBox({ meta, onToggle }: { meta: CardMeta; onToggle(pinned: b
   const rating = ratings.get(meta.id);
   const id = useId();
   const wait = waitOf(meta); // read here: with the same properties, a component is not drawn again when its list is
+  const described = wait === null ? `${id}-more` : `${id}-wait ${id}-more`; // that it is closed comes first
   return (
     <li class="g-spot">
-      <a class="card g-box" href={gameHref(meta.id)} aria-labelledby={`${id}-title`} aria-describedby={`${id}-more`} style={{ '--g-band': bandOf(meta.id) }}>
+      <a class="card g-box" href={gameHref(meta.id)} aria-labelledby={`${id}-title`} aria-describedby={described} style={{ '--g-band': bandOf(meta.id) }}>
         <Cover id={meta.id} print />
-        {wait !== null && <WaitSign wait={wait} />}
+        {wait !== null && <WaitSign id={`${id}-wait`} wait={wait} />}
         <h3 id={`${id}-title`}>
           {meta.title}
           {meta.players !== 1 && <span class="g-two" aria-hidden="true"><Pawn size="l" /><Pawn size="m" /></span>}

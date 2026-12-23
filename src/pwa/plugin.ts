@@ -1,7 +1,7 @@
 import type { Logger, Plugin } from 'vite';
 import { readMovedTo } from './moved.ts';
 import type { Pack } from './pack.ts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findLater, findPacks, type GameWeight, packsMeta, transferSize } from './packs.ts';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findLater, findPacks, type GameWeight, packsMeta, SPARE, transferSize } from './packs.ts';
 
 /** The part of the bundler file API used here. */
 export interface FileSystem {
@@ -19,8 +19,8 @@ const integrityOf = async (data: Uint8Array) => `sha256-${btoa(String.fromCharCo
 /** Hidden files are left out: the Pages upload skips them, and one missing file would fail the whole install. */
 const isPublished = (path: string) => path !== 'sw.js' && !path.endsWith('.map') && !/(^|\/)\./.test(path);
 
-/** The ergonomics debugger is published but not stored: storing it would make every player download it. */
-const isStored = (path: string) => isPublished(path) && !DEBUGGER.test(path);
+/** The ergonomics debugger and the drawings behind the painted boxes are published but not stored: every player would download them. */
+const isStored = (path: string) => isPublished(path) && !DEBUGGER.test(path) && !SPARE.test(path);
 
 async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promise<string[]> {
   const entries = await fs.readdir(`${directory}/${prefix}`, { withFileTypes: true });

@@ -3,13 +3,14 @@ import { expect, it } from 'vitest';
 import css from '@sentropic/design-system-themes/css/sent-tech.css?raw';
 import cards from 'virtual:cards';
 import pictures from 'virtual:pictures';
+import spare from 'virtual:spare-pictures';
 import type { GameModule } from '../../core/contract';
 import { createRecordingRenderer, testTheme, type DrawCall } from '../../core/testing';
 import type { Renderer, Theme } from '../../gl/types';
 import { prepareCover } from '../catalogue/cover';
 import { existingGames } from '../catalogue/existingGames';
 import { drawPicture } from '../catalogue/picture';
-import { describeGames, toCard, withoutBox } from './catalogue';
+import { behindBox, describeGames, toCard, withoutBox } from './catalogue';
 import { estimateWidth, recordPicture } from './pictures';
 import { themeFromCss } from './theme';
 
@@ -22,6 +23,8 @@ it('gives the page the cards and the pictures that the games make now', () => {
   const made = describeGames(css);
   expect(cards).toEqual(JSON.parse(JSON.stringify(made.cards)));
   expect(pictures).toEqual(JSON.parse(JSON.stringify(withoutBox(made.pictures))));
+  expect(spare).toEqual(JSON.parse(JSON.stringify(behindBox(made.pictures))));
+  expect(Object.keys({ ...pictures, ...spare }).sort()).toEqual(games.map(({ meta }) => meta.id).sort()); // every box has something to show
   expect(cards.map(({ meta }) => meta.id).sort()).toEqual(games.map(({ meta }) => meta.id).sort());
 });
 

@@ -315,6 +315,11 @@ body:has(.page, .play) {
 
 /* 4. The search */
 
+.g-search {
+  display: flex;
+  flex-direction: column;
+}
+
 .g-search .tools {
   position: sticky;
   top: 0;
@@ -384,7 +389,7 @@ body:has(.page, .play) {
 
 .g-found {
   padding: .875rem 0 max(3rem, env(safe-area-inset-bottom));
-  min-height: 60vh;
+  flex: 1 0 auto; /* the wall goes down to the foot of the screen, however few games are found */
   background: linear-gradient(var(--st-semantic-game-room-shade), transparent 10rem) var(--st-semantic-game-room-wall);
   color: var(--st-semantic-game-room-text);
 }

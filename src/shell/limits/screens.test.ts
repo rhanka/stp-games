@@ -298,6 +298,11 @@ it('says on the box of a closed game when it opens again, and nothing on an open
   expect(box('kart')).toContain(`${fr.wait.closed} Dès 12 h 10`);
   expect(box('snake')).toContain(`${fr.wait.closed} Dès 12 h 10`);
   expect(box('cards')).not.toContain(fr.wait.closed);
+  // A screen reader says it on the link too, before the summary.
+  const described = (id: string) => all('a').find((link) => link.textContent.includes(`Jeu ${id}`))!.getAttribute('aria-describedby')!.split(' ')
+    .map((part) => all('span').find((element) => element.getAttribute('id') === part)!.textContent);
+  expect(described('kart')).toEqual([`${fr.wait.closed} Dès 12 h 10`, expect.stringContaining('Un résumé.')]);
+  expect(described('cards')).toEqual([expect.stringContaining('Un résumé.')]);
   // It opens by itself, without a click.
   await act(() => { vi.advanceTimersByTime(10 * 60_000 + 30_000); });
   expect(box('kart')).not.toContain(fr.wait.closed);

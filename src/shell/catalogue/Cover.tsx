@@ -1,22 +1,28 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { dark } from '../colorMode';
 import { painted } from '../theme/painted';
 import { contextRestored, paint, schedule } from './painter';
-import { pictures } from './pictures';
+import { loadSparePictures, pictures } from './pictures';
 
 const show = (element: Element) => element.classList.add('cover-drawn');
 
 /**
- * The picture of a game: its painted box, or what the game draws itself when nobody has painted it yet. It does not need the game.
+ * The picture of a game: its painted box, or what the game draws itself when nobody has painted it yet or when it cannot be loaded. It does not need the game.
  * Its place has a fixed size from the start. It is decorative: the title next to it says the same.
  * `print`: a drawing on a box, which keeps the deep colours of the evening by day too, as a printed box does.
  */
 export function Cover({ id, print = false }: { id: string; print?: boolean }) {
-  const address = painted.value?.[`box-${id}`];
+  const [failed, setFailed] = useState<string>();
+  const box = painted.value?.[`box-${id}`];
+  const address = box === failed ? undefined : box;
+  const fail = () => {
+    setFailed(address);
+    void loadSparePictures();
+  };
   return (
     <span class={address ? 'cover cover-painted' : 'cover'} aria-hidden="true">
       {address
-        ? <img key={address} width={132} height={165} alt="" loading="lazy" decoding="async" onLoad={(event) => show(event.currentTarget)} src={address} />
+        ? <img key={address} width={132} height={165} alt="" loading="lazy" decoding="async" onLoad={(event) => show(event.currentTarget)} onError={fail} src={address} />
         : painted.value && <Drawing id={id} print={print} />}
     </span>
   );

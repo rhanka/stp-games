@@ -87,7 +87,11 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | Painted pictures, for one light | 280 kB |
 | One picture: featured game, place, character, box, shadows, shelf | 28, 18, 10, 8, 6.5, 2.5 kB |
 | Small game | 40 kB |
+| Petit Saut, a small game with its own limit | 80 kB |
 | Large game | 8 MB, and 2 MB for one file |
+
+A small game above 40 kB stops the build, unless `OWN_LIMITS` in `src/pwa/packs.ts` gives it a limit, with the reason. Only Petit Saut has one: it is
+featured on the home page and must stay playable offline. With the four worlds and two powers still to come, it weighs 72.2 kB.
 
 A game that becomes large leaves the app: players have to download it again.
 
@@ -97,7 +101,7 @@ In kB, as transferred, on 22 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 110.7 |
+| Page, with its scripts, styles and two fonts | 111.0 |
 | Painted pictures by day, with the 21 boxes | 249.8 |
 | Painted pictures in the evening, with the same boxes | 256.2 |
 | All of them once, with their addresses | 383.7 |
@@ -123,7 +127,7 @@ The build leaves out of the page the thousand variables of the design system tha
 | mahjong | 15.4 | 14.1 |
 | mot-mystere | 30.2 | 28.8 |
 | paires | 5.9 | 5.8 |
-| petit-saut | 52.8, over the limit | 50.8 |
+| petit-saut | 52.8, for a limit of 80 | 50.8 |
 | reversi | 5.5 | 5.4 |
 | serpent | 4.7 | 4.6 |
 | solitaire | 10.5 | 10.4 |

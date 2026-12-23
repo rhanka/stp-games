@@ -19,6 +19,13 @@ it('never changes a text already on screen when a font arrives', () => {
   for (const face of faces) expect(face).toContain('font-display: optional;');
 });
 
+it('draws the cross of the search in a colour of the field, whose contrast is checked below', () => {
+  const rule = /::-webkit-search-cancel-button \{([^}]*)\}/.exec(css)![1];
+  expect(rule).toContain('appearance: none;');
+  expect(new Set(rule.match(/--st-semantic-[\w-]+/g))).toEqual(new Set(['--st-semantic-game-ivory-textSoft']));
+  expect(/\.g-field \{[^}]*?background: ([^;]*);/.exec(css)![1]).toBe('var(--st-semantic-game-ivory-light)');
+});
+
 /** WCAG 2 contrast of two #rrggbb colours. */
 function contrast(a: string, b: string) {
   const luminance = (hex: string) => {
@@ -35,7 +42,7 @@ it.each(['day', 'evening'])('keeps the contrasts of the design, by %s', (light) 
     return light === 'day' ? found[0] : found.at(-1)!; // a role with one value has the same in both
   };
   const text = [
-    ['game-ivory-text', 'game-ivory-dark'], ['game-ivory-textSoft', 'game-ivory-dark'], ['game-brass-text', 'game-brass-dark'],
+    ['game-ivory-text', 'game-ivory-dark'], ['game-ivory-textSoft', 'game-ivory-dark'], ['game-ivory-textSoft', 'game-ivory-light'], ['game-brass-text', 'game-brass-dark'],
     ['game-room-text', 'game-room-shade'], ['text-primary', 'surface-subtle'], ['text-secondary', 'surface-subtle'], ['text-muted', 'surface-subtle'],
   ];
   for (const [ink, ground] of text) expect(contrast(value(ink), value(ground)), `${ink} on ${ground}`).toBeGreaterThanOrEqual(4.5);

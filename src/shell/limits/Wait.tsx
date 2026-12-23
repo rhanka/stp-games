@@ -22,7 +22,7 @@ export function waitOf(meta: CardMeta): string | null {
   return dayOf(closure.at) === dayOf(now) ? wait.from(clockOf(closure.at)) : wait.tomorrow;
 }
 
-/** On the box of a closed game. The box still opens: its page says why, and what else to play. */
-export function WaitSign({ wait }: { wait: string }) {
-  return <span class="g-wait"><Icon name="time" /><span class="visually-hidden">{t().wait.closed} </span>{wait}</span>;
+/** On the box of a closed game. The box still opens: its page says why, and what else to play. `id`: for the link that it describes. */
+export function WaitSign({ wait, id }: { wait: string; id: string }) {
+  return <span class="g-wait" id={id}><Icon name="time" /><span class="visually-hidden">{t().wait.closed} </span>{wait}</span>;
 }

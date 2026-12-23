@@ -584,6 +584,24 @@
   font: 400 1.0625rem/1.5rem var(--st-font-sans);
 }
 
+/* The field is light in the evening too, and so is what the browser draws in it. */
+input.g-field {
+  color-scheme: light;
+}
+
+/* The cross that empties the search, in our colours: that of the browser follows the light of the page, not that of the field. */
+.g-field::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0 -.875rem 0 .25rem;
+  background:
+    linear-gradient(45deg, transparent calc(50% - .09375rem), var(--st-semantic-game-ivory-textSoft) 0 calc(50% + .09375rem), transparent 0) center / 1rem 1rem no-repeat,
+    linear-gradient(-45deg, transparent calc(50% - .09375rem), var(--st-semantic-game-ivory-textSoft) 0 calc(50% + .09375rem), transparent 0) center / 1rem 1rem no-repeat;
+  cursor: pointer;
+}
+
 .g-find .g-field {
   display: flex;
   align-items: center;

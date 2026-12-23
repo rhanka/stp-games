@@ -13,7 +13,7 @@ const boxes = new Set(Object.keys(import.meta.glob('../theme/pictures/box-*.webp
 
 export interface CatalogueData {
   cards: GameCard[];
-  /** What a game draws itself. The page needs it only for those that are not in `boxes`. */
+  /** What a game draws itself. The page needs it at once only for those that are not in `boxes`. */
   pictures: Record<string, Picture>;
 }
 
@@ -33,6 +33,10 @@ export function toCard({ meta }: GameModule): GameCard {
     },
   };
 }
+
+/** Those that a painted box replaces: the page asks for them only when a box cannot be loaded. */
+export const behindBox = (pictures: CatalogueData['pictures'], painted: ReadonlySet<string> = boxes) =>
+  Object.fromEntries(Object.entries(pictures).filter(([id]) => painted.has(id)));
 
 /** Without those that a painted box replaces. */
 export const withoutBox = (pictures: CatalogueData['pictures'], painted: ReadonlySet<string> = boxes) =>

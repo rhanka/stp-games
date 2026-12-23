@@ -2,7 +2,7 @@
 import { build, type Rolldown } from 'vite';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCore, findLater, findPacks, type GameWeight, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCore, findLater, findPacks, type GameWeight, SPARE, transferSize } from './packs';
 
 const games: GameWeight[] = Object.keys(import.meta.glob('../games/*/index.ts')).map((path) => ({ id: path.split('/')[2] }));
 
@@ -29,6 +29,10 @@ it('gives each game a file of its own, within the limits, and none to the page',
   // The ergonomics debugger is one file, in no list and no size.
   expect(Object.keys(files).filter((path) => DEBUGGER.test(path))).toHaveLength(1);
   expect([...core, ...owners.keys(), ...findLater(plan(files), packs)].filter((path) => DEBUGGER.test(path))).toEqual([]);
+
+  // So are the drawings behind the painted boxes, asked for only when a box cannot be loaded.
+  expect(Object.keys(files).filter((path) => SPARE.test(path))).toHaveLength(1);
+  expect([...core, ...owners.keys(), ...findLater(plan(files), packs)].filter((path) => SPARE.test(path))).toEqual([]);
 
   // The painted pictures come after the page, all of them, and belong to no game.
   const painted = Object.keys(files).filter((path) => path.endsWith('.webp'));

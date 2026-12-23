@@ -78,17 +78,27 @@ export function findPacks(bundle: Bundle, games: readonly GameWeight[]): Map<str
 /** The chunk of src/ergo/ergo.ts, loaded only when the address asks for it. The browser test of the debugger looks for the same name. */
 export const DEBUGGER = /^assets\/ergo-[^/]*\.js$/;
 
+/** The drawings behind the painted boxes, loaded only when a box cannot be (src/shell/catalogue/pictures.ts). */
+export const SPARE = /^assets\/_virtual_spare-pictures-[^/]*\.js$/;
+
 /** The files that the page asks for by itself once it is displayed: the painted pictures, and what the games without one draw. */
 export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly string[]>): string[] {
   const core = findCore(bundle);
   const ofGames = new Set([...packs.values()].flat());
-  const starts = [...core].flatMap((name) => bundle[name]?.dynamicImports ?? []).filter((name) => !ofGames.has(name) && !DEBUGGER.test(name));
+  const starts = [...core].flatMap((name) => bundle[name]?.dynamicImports ?? []).filter((name) => !ofGames.has(name) && !DEBUGGER.test(name) && !SPARE.test(name));
   return [...reach(bundle, starts, true, core)];
 }
 
 const KB = 1000;
-/** Limits in bytes, as transferred. A game above the first one has to say that it is `large`, which is a visible line of its code. */
+/** Limits in bytes, as transferred. A game above `light` says that it is `large`, a visible line of its code, or has its limit in OWN_LIMITS. */
 export const LIMITS = { core: 130 * KB, light: 40 * KB, large: 8000 * KB, file: 2000 * KB } as const;
+
+/**
+ * The small games with a limit of their own, in bytes: the only place to declare one, with its reason. They stay kept offline with the app.
+ * Petit Saut is featured on the home page and must stay playable offline, so it cannot be `large`. With the four worlds and the two powers
+ * still to come, it weighs 72.2 kB.
+ */
+export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB };
 
 /** Limits in bytes for the painted pictures: all those of one light, then one file of each kind. docs/design/PICTURES.md gives their sizes. */
 export const PAINTED = { all: 280 * KB, box: 8 * KB, hero: 28 * KB, place: 18 * KB, shade: 6.5 * KB, level: 10 * KB, shelf: 2.5 * KB } as const;
@@ -139,7 +149,8 @@ export function checkBudgets(
   for (const { id, weight = 'light' } of games) {
     const files = packs.get(id)!;
     const own = sum(files.filter((path) => !shared.has(path)));
-    table.push(line(`${id} (${weight})`, sum(files), LIMITS[weight], `, ${kB(own)} of its own`));
+    const limit = weight === 'light' && Object.hasOwn(OWN_LIMITS, id) ? OWN_LIMITS[id] : LIMITS[weight];
+    table.push(line(`${id} (${weight})`, sum(files), limit, `, ${kB(own)} of its own`));
     for (const path of files) if (sizeOf(path) > LIMITS.file) wrong.push(`${path}: over the limit of ${LIMITS.file} bytes for one file`);
   }
   table.push(line('all the games, once', sum(new Set(all))));

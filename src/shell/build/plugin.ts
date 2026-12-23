@@ -4,6 +4,7 @@ import type { CatalogueData } from './catalogue.ts';
 
 const CARDS = 'virtual:cards';
 const PICTURES = 'virtual:pictures';
+const SPARE = 'virtual:spare-pictures';
 const THEME = '@sentropic/design-system-themes/css/sent-tech.css';
 
 export interface CataloguePlugin extends Plugin {
@@ -17,12 +18,12 @@ export interface CataloguePlugin extends Plugin {
  */
 export function gameCatalogue(): CataloguePlugin {
   let root = '';
-  let made: Promise<{ data: CatalogueData; files: string[] }> | undefined;
+  let made: Promise<{ data: CatalogueData & { spare: CatalogueData['pictures'] }; files: string[] }> | undefined;
 
   async function make(themeFile: string) {
     const { module, dependencies } = await runnerImport<typeof import('./catalogue.ts')>(`${root}/src/shell/build/catalogue.ts`, { root, logLevel: 'warn' });
     const data = module.describeGames(await readFile(themeFile, 'utf8'));
-    return { data: { ...data, pictures: module.withoutBox(data.pictures) }, files: [...dependencies, themeFile] };
+    return { data: { ...data, pictures: module.withoutBox(data.pictures), spare: module.behindBox(data.pictures) }, files: [...dependencies, themeFile] };
   }
 
   return {
@@ -31,10 +32,10 @@ export function gameCatalogue(): CataloguePlugin {
       root = config.root;
     },
     resolveId(id) {
-      return id === CARDS || id === PICTURES ? `\0${id}` : null;
+      return [CARDS, PICTURES, SPARE].includes(id) ? `\0${id}` : null;
     },
     async load(id) {
-      if (id !== `\0${CARDS}` && id !== `\0${PICTURES}`) return null;
+      if (![CARDS, PICTURES, SPARE].some((name) => id === `\0${name}`)) return null;
       if (!made) {
         const theme = await this.resolve(THEME);
         if (!theme) throw new Error(`Not found: ${THEME}`);
@@ -42,8 +43,9 @@ export function gameCatalogue(): CataloguePlugin {
       }
       const { data, files } = await made;
       for (const file of files) this.addWatchFile(file);
+      const value = { [CARDS]: data.cards, [PICTURES]: data.pictures, [SPARE]: data.spare }[id.slice(1)];
       // JSON.parse reads a large value faster than the engine reads the same value written as code.
-      return `export default JSON.parse(${JSON.stringify(JSON.stringify(id === `\0${CARDS}` ? data.cards : data.pictures))});`;
+      return `export default JSON.parse(${JSON.stringify(JSON.stringify(value))});`;
     },
     watchChange() {
       made = undefined; // `npm run dev`
