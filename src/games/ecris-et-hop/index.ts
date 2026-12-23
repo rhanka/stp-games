@@ -5,10 +5,10 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, TutorialStep } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
-import { BUTTONS, railRects, rowsOf, SAID, same, type Target, targetAt, textWidth, trayRect, VIEW } from './layout';
-import { type Answer, clear, createRound, drop, hop, isDone, isWon, type Level, MOST, pick, piecesOf, type Round, start, type State, thoughtOf } from './rules';
+import { boxRects, BUTTONS, FRAME, rowsOf, SAID, same, type Target, targetAt, textWidth, thoughtRect, trayRect, VIEW } from './layout';
+import { type Answer, clear, createRound, drop, hop, type Ideas, isDone, isWon, type Level, MOST, pick, piecesOf, rethink, type Round, start, type State, thoughtOf } from './rules';
 import { PASS, POP, type Shown } from './stage';
-import { type Texts, texts } from './texts';
+import { asked, type Texts, texts } from './texts';
 import { onRail, READING, render2d, renderOver } from './view';
 import { createView3D } from './view3d';
 import { accentOf, type Lang, type ObstacleId, partsOf, trayOf } from './words';
@@ -21,10 +21,10 @@ const WORD = 0.3;
 
 const parseLevel = (value: string | undefined): Level => (value === 'images' || value === 'deux' ? value : 'libre');
 
-/** The pieces to touch are at the same places in both languages. */
+/** The pieces to touch are at the same places of their tray in both languages. */
 export const tutorialOf = ({ tutorial, lang }: Texts): TutorialStep[] => tutorial.map(({ text, keys, tray }, i) => ({
   text, keys, start: { options: { langue: lang }, prepared: tray },
-  ...[{ target: trayRect(1, 8), action: 'start' }, { target: trayRect(4, 8), action: 'word' }, { target: BUTTONS.go, action: 'hop' }, { target: trayRect(4, 7), action: 'word' }][i],
+  ...[{ target: trayRect(1, 8), action: 'start' }, { target: trayRect(4, 8), action: 'word' }, { target: BUTTONS.go, action: 'hop' }, { target: trayRect(6, tray.split('|')[1].split(',').length), action: 'word' }, { target: thoughtRect(null), action: 'think' }][i],
 }));
 
 const meta: GameMeta = {
@@ -57,14 +57,28 @@ function prepare(text: string, lang: Lang): State {
   return { ...start(round), picked: picked === '0' ? [] : picked.split(',').map(Number) };
 }
 
+/**
+ * What the player made the snails think of in the round that has just been left. A change of view creates the same round again: the
+ * thoughts come back with it. Any other round forgets them.
+ */
+let left: { readonly round: string; readonly ideas: Ideas } | null = null;
+
+function open(ctx: GameContext, lang: Lang): State {
+  if (ctx.prepared) return prepare(ctx.prepared, lang);
+  const round = createRound(ctx.random, parseLevel(ctx.options.niveau), lang);
+  const ideas = left?.round === JSON.stringify(round) ? left.ideas : {};
+  left = null;
+  return start(round, ideas);
+}
+
 function create(ctx: GameContext): GameInstance {
   const lang: Lang = ctx.options.langue === 'en' ? 'en' : 'fr';
-  const first = ctx.prepared ? prepare(ctx.prepared, lang) : start(createRound(ctx.random, parseLevel(ctx.options.niveau), lang));
+  const first = open(ctx, lang);
   const places = () => Array.from({ length: 9 }, () => ({ x: 0, y: 0, width: 0, height: 0, set: 0 }));
   /** Where each tile must go now. */
   const goals = places();
   const shown: Shown = {
-    state: first, obstacle: first.round.trays[0].obstacle, entering: 1, thought: thoughtOf(first), pieces: [], tiles: places(), goals,
+    state: first, obstacle: first.round.trays[0].obstacle, entering: 1, thought: thoughtOf(first), boxes: 0, pieces: [], tiles: places(), goals,
     focus: null, pressed: null, used: null, passing: 0, star: false, standing: [], label: null, echo: null, doubt: -1, smoke: -1, garden: 0, time: 0,
   };
   const status = signal('');
@@ -84,13 +98,17 @@ function create(ctx: GameContext): GameInstance {
   // The tiles ------------------------------------------------------------------------------------------------------
 
   const aim = () => {
-    const { pieces } = shown;
+    const { pieces, thought, used, echo } = shown;
     const word = onRail(shown);
+    shown.boxes = !thought || (used && !echo) ? 0 : Math.max(thought.pieces, word.length);
     pieces.forEach((_, i) => {
       const { x, y, width, height } = trayRect(i, pieces.length);
       Object.assign(goals[i], { x: x + width / 2, y: y + height / 2, width, height, set: 0 });
     });
-    railRects(word.map((i) => pieces[i])).forEach(({ x, y, width, height }, k) => Object.assign(goals[word[k]], { x: x + width / 2, y: y + height / 2, width, height, set: 1 }));
+    word.forEach((piece, k) => {
+      const { x, y, width, height } = boxRects(shown.boxes)[k];
+      Object.assign(goals[piece], { x: x + width / 2, y: y + height / 2, width: width - 2 * FRAME, height: height - 2 * FRAME, set: 1 });
+    });
   };
   const land = () => shown.tiles.forEach((tile, i) => Object.assign(tile, goals[i]));
   const say = (text: string, drawn = false) => {
@@ -100,7 +118,7 @@ function create(ctx: GameContext): GameInstance {
     hint.value = !isDone(state) && state.misses > 0 && !used ? texts.hint : drawn ? question : '';
   };
   /** The snail waits for a word. */
-  const ask = () => say(texts.thinks(question, thoughtOf(shown.state).thing, lang), true);
+  const ask = () => say(asked(question, thoughtOf(shown.state), lang), true);
   /** After any change of the round. */
   const refresh = () => {
     const { state } = shown;
@@ -210,6 +228,15 @@ function create(ctx: GameContext): GameInstance {
       shown.state = clear(state);
       if (state.picked.length === 0) say(texts.empty);
       else ask();
+    } else if (target.kind === 'thought') {
+      const after = rethink(state);
+      if (!after) {
+        say(texts.only);
+        return;
+      }
+      shown.state = after;
+      ask();
+      ctx.did?.('think');
     } else {
       const slot = target.kind === 'slot' ? target.index : state.picked.indexOf(target.index);
       const after = slot >= 0 ? drop(state, slot) : pick(state, target.index);
@@ -252,15 +279,17 @@ function create(ctx: GameContext): GameInstance {
 
   // Input ----------------------------------------------------------------------------------------------------------
 
-  const wordNow = () => shown.state.picked.map((i) => shown.pieces[i]);
-  const find = (x: number, y: number) => targetAt(x, y, shown.pieces.length, wordNow());
+  const find = (x: number, y: number) => {
+    const { thought, state, pieces, boxes } = shown;
+    return targetAt(x, y, pieces.length, state.picked.length, boxes, thought && thoughtRect(thought.written ? thought.thing.word : null));
+  };
   let from = { x: 0, y: 0 };
   const release = () => { shown.pressed = null; };
 
   const move = (action: 'up' | 'down' | 'left' | 'right') => {
     const rows = rowsOf(shown.pieces.length);
     if (!shown.focus) {
-      shown.focus = rows[0][0];
+      shown.focus = { kind: 'piece', index: 0 };
       return;
     }
     const row = rows.findIndex((targets) => targets.some((target) => same(target, shown.focus)));
@@ -279,6 +308,7 @@ function create(ctx: GameContext): GameInstance {
     const { focus, pieces, state } = shown;
     if (focus?.kind === 'piece') say(texts.atPiece(pieces[focus.index], state.picked.includes(focus.index)));
     else if (focus?.kind === 'go' || focus?.kind === 'clear') say(texts.atButton(texts[focus.kind]));
+    else if (focus?.kind === 'thought') say(texts.atThought);
   };
 
   const input = (event: InputEvent) => {
@@ -373,7 +403,10 @@ function create(ctx: GameContext): GameInstance {
     update,
     render: view3d ? (r) => renderOver(r, shown) : (r) => render2d(r, shown),
     render3d: view3d ? (r3) => view3d.draw(r3) : undefined,
-    dispose: release,
+    dispose() {
+      release();
+      if (!ctx.prepared) left = { round: JSON.stringify(first.round), ideas: shown.state.ideas };
+    },
   };
 }
 

@@ -10,7 +10,7 @@ export const BUTTONS: Readonly<Record<'clear' | 'go', Rect>> = {
   go: { x: 132, y: 436, width: 192, height: 50 },
 };
 
-export type Target = { readonly kind: 'piece' | 'slot'; readonly index: number } | { readonly kind: 'clear' } | { readonly kind: 'go' };
+export type Target = { readonly kind: 'piece' | 'slot'; readonly index: number } | { readonly kind: 'clear' } | { readonly kind: 'go' } | { readonly kind: 'thought' };
 
 const TRAY = { x: 6, y: 322, width: 324, height: 102 };
 const GAP = 6;
@@ -38,17 +38,14 @@ export function textWidth(text: string, size: number): number {
   return (width * size) / 1000;
 }
 
-const END = 14;
-/** The pieces of a word side by side: no gap, only their joints. */
-export function railRects(pieces: readonly string[]): Rect[] {
-  const widths = pieces.map((piece, i) => textWidth(piece, LETTERS) + 2 + (i === 0 ? END : 0) + (i === pieces.length - 1 ? END : 0));
-  let x = VIEW.width / 2 - widths.reduce((sum, width) => sum + width, 0) / 2;
-  return widths.map((width) => {
-    const rect = { x, y: RAIL.y + 3, width, height: 44 };
-    x += width;
-    return rect;
-  });
-}
+const BOX = { width: 94, gap: 5, height: 44 };
+const row = (count: number): readonly Rect[] => Array.from({ length: count }, (_, i) =>
+  ({ x: VIEW.width / 2 - (count * (BOX.width + BOX.gap) - BOX.gap) / 2 + i * (BOX.width + BOX.gap), y: RAIL.y + 3, width: BOX.width, height: BOX.height }));
+const ROWS = [row(0), row(1), row(2), row(3)];
+/** The boxes on the rail, all alike: only their number helps. The same list at each call. */
+export const boxRects = (count: number): readonly Rect[] => ROWS[count];
+/** Edge of a box that stays around its piece. */
+export const FRAME = 3;
 
 /**
  * The thought, over the head of the snail that waits: under the message of the page, which lies over the first 52 units on a phone held
@@ -62,31 +59,31 @@ export function thoughtRect(written: string | null): Rect {
   return { x: x - width / 2, y: bottom - height, width, height };
 }
 
+/** The arrow that says that a touch brings another thought: beside the bubble, on the side of the bush, over nothing. */
+export const AGAIN = 13;
+export const againRect = ({ x, y, height }: Rect): Rect => ({ x: x - 2 * AGAIN - 1, y: y + height - 34, width: 2 * AGAIN, height: 2 * AGAIN });
+
 const inside = ({ x, y, width, height }: Rect, px: number, py: number, margin = 0) =>
   px >= x - margin && px < x + width + margin && py >= y - margin && py < y + height + margin;
 
-/** `word`: the pieces on the rail. A touch beside the word goes to its nearest end. */
-export function targetAt(x: number, y: number, count: number, word: readonly string[]): Target | null {
+/** `count`: pieces of the tray; `laid`: those that are in the `boxes`; `bubble`: where the thought is. An empty box does nothing. */
+export function targetAt(x: number, y: number, count: number, laid: number, boxes: number, bubble: Rect | null): Target | null {
   for (const kind of ['clear', 'go'] as const) if (inside(BUTTONS[kind], x, y, 4)) return { kind };
   for (let index = 0; index < count; index++) if (inside(trayRect(index, count), x, y, GAP / 2)) return { kind: 'piece', index };
-  if (!inside(RAIL, x, y) || word.length === 0) return null;
-  // A narrow piece in the middle, as an "r", still has 44 units.
-  const rects = railRects(word);
-  if (rects.length === 3 && Math.abs(x - (rects[1].x + rects[1].width / 2)) <= Math.max(22, rects[1].width / 2)) return { kind: 'slot', index: 1 };
-  const index = rects.findIndex((rect) => x < rect.x + rect.width);
-  return { kind: 'slot', index: index < 0 ? rects.length - 1 : index };
+  if (bubble && (inside(bubble, x, y, 4) || inside(againRect(bubble), x, y, 4))) return { kind: 'thought' };
+  if (!inside(RAIL, x, y)) return null;
+  const index = boxRects(boxes).findIndex((rect) => x >= rect.x - BOX.gap / 2 && x < rect.x + rect.width + BOX.gap / 2);
+  return index >= 0 && index < laid ? { kind: 'slot', index } : null;
 }
 
-/** The keyboard goes from one place to another by rows. */
+/** The keyboard goes from one place to another by rows, from the thought to the buttons. */
 export function rowsOf(count: number): Target[][] {
   const columns = columnsOf(count);
   const pieces = Array.from({ length: count }, (_, index): Target => ({ kind: 'piece', index }));
-  return [pieces.slice(0, columns), pieces.slice(columns), [{ kind: 'clear' }, { kind: 'go' }]];
+  return [[{ kind: 'thought' }], pieces.slice(0, columns), pieces.slice(columns), [{ kind: 'clear' }, { kind: 'go' }]];
 }
 export const same = (a: Target | null, b: Target | null): boolean =>
   a === b || (a !== null && b !== null && a.kind === b.kind && ('index' in a ? a.index : -1) === ('index' in b ? b.index : -1));
-export const rectOf = (target: Target, count: number): Rect =>
-  target.kind === 'piece' ? trayRect(target.index, count) : target.kind === 'slot' ? RAIL : BUTTONS[target.kind];
 
 // From the landscape, in metres, to the screen. The flat view and the labels use it; the camera is set to agree with it. -----------
 export const METRE = 44;

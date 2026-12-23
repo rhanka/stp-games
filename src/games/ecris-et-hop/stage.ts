@@ -7,7 +7,7 @@ import type { Toy } from '../../gl3d/toys/toy';
 import { BEAR, BUSH, CLOUD, DROP, EYES, FLOWER, PLATE, PUFF, RAIN_CLOUD, SHELF, SIGN, SNAILS, TOYS, WALL, WALL_HEIGHT } from './art';
 import { gardenSpot, growsAt, GUESTS, rowsFor, SHELF_Z, stepFor } from './garden';
 import type { Target } from './layout';
-import { isFollowed, type State } from './rules';
+import { isFollowed, type State, type Thought } from './rules';
 import type { ObstacleId, Thing, ToyName } from './words';
 
 export interface Actor { toy: Toy; x: number; z: number; lift: number; scale: number; turn: number; wide: number; tall: number }
@@ -26,7 +26,9 @@ export interface Shown {
   /** From 0 to 1: the obstacle grows and the snail comes. */
   entering: number;
   /** What the snail thinks of: null once the round is over. */
-  thought: { readonly thing: Thing; readonly written: boolean } | null;
+  thought: Thought | null;
+  /** On the rail: one for each piece of the word of the thought, one more while a third piece is on two of them, none while the snail goes past. */
+  boxes: number;
   /** On the tray. */
   pieces: readonly string[];
   tiles: readonly Tile[];

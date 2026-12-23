@@ -2,7 +2,7 @@
 import { createRandom } from '../../core/random';
 import { BUTTONS, trayRect, VIEW } from './layout';
 import { createRound, hop, isDone, type Level, pick, piecesOf, start, thoughtOf, wanted } from './rules';
-import { texts } from './texts';
+import { asked, texts } from './texts';
 import { type Lang, partsOf } from './words';
 
 /** Seconds of play that the script takes at most, with its touches: measured by e2e/plays.unit.ts. */
@@ -24,7 +24,7 @@ export function fullRound(seed: number, level: Level, lang: Lang): Tap[] {
   const add = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }, says: string, then?: string) =>
     taps.push({ x: (x + width / 2) / VIEW.width, y: (y + height / 2) / VIEW.height, says, then });
   const place = () =>
-    (isDone(state) ? texts.arrived : texts.thinks(state.passed > 0 ? texts.second : texts.obstacles[state.round.trays[state.at].obstacle], thoughtOf(state).thing, lang));
+    (isDone(state) ? texts.arrived : asked(state.passed > 0 ? texts.second : texts.obstacles[state.round.trays[state.at].obstacle], thoughtOf(state), lang));
   while (!isDone(state)) {
     const pieces = piecesOf(state);
     for (const part of partsOf(wanted(state))) {

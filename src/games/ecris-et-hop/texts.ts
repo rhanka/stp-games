@@ -1,5 +1,6 @@
 /** Every sentence of the game, in French and in English with the same keys. The site speaks French for now: `texts` is what to change. */
 import type { Words } from '../../core/words';
+import type { Thought } from './rules';
 import type { Lang, ObstacleId, Thing } from './words';
 
 export interface Texts {
@@ -18,6 +19,10 @@ export interface Texts {
   helps: (thing: Thing, lang: Lang) => string;
   /** For a screen reader: the page shows the question alone, and the scene draws the thing. */
   thinks: (question: string, thing: Thing, lang: Lang) => string;
+  /** After it, for a screen reader too: the boxes to fill. */
+  boxes: (count: number) => string;
+  /** The bubble was touched, and nothing else would help. */
+  only: string;
   appears: (thing: Thing, lang: Lang) => string;
   real: string;
   rare: string;
@@ -37,6 +42,7 @@ export interface Texts {
   /** What the arrows of the keyboard point at: a piece by its letters, as they are seen, never what it could make. */
   atPiece: (piece: string, placed: boolean) => string;
   atButton: (name: string) => string;
+  atThought: string;
   /** `stars` out of the `obstacles` passed. */
   won: (words: readonly string[], stars: number, obstacles: number) => string;
   /** `tray`: the position to play, in the language of the sentence: "obstacle|pieces in the order of the screen|pieces already picked". */
@@ -52,10 +58,12 @@ export const fr: Texts = {
   lang: 'fr',
   title: 'Écris, et hop !',
   summary: 'Assemble des morceaux de mots : ce que tu écris apparaît et aide l’escargot à passer.',
-  learning: 'Lire et assembler des syllabes, écrire des mots, et relire ce que l’on a écrit.',
+  learning: 'En français, lire et assembler des syllabes ; en anglais, le premier son d’un mot et le reste. Écrire des mots, puis se relire.',
   rules: [
     'Regarde ce qui bloque l’escargot, et ce qu’il a dans sa bulle.',
-    'Assemble deux ou trois morceaux pour écrire cette chose, ou une autre qui l’aide.',
+    'Écris cette chose : un morceau dans chaque case.',
+    ['Touche la bulle : il pense à une autre chose qui l’aide.', 'Monte avec les flèches jusqu’à la bulle, puis presse Entrée : il pense à une autre chose qui l’aide.'],
+    'Un mot plus court ou plus long peut aider aussi : un troisième morceau ouvre une case de plus.',
     ['Touche « Hop ! » : la chose apparaît.', 'Va avec les flèches jusqu’à « Hop ! », puis presse Entrée : la chose apparaît.'],
     'Passe un obstacle sans te tromper de mot : tu gagnes une étoile. Deux étoiles, et c’est gagné !',
     ['', 'Au clavier : flèches et Entrée pour choisir un morceau, Retour arrière pour le reprendre.'],
@@ -76,6 +84,8 @@ export const fr: Texts = {
   helps: ({ article, word }, lang) => (lang === 'fr' ? `${article} ${word} ! Ça marche.` : `« ${word} » ! Ça marche.`),
   thinks: (question, { article, word }, lang) => (lang === 'fr' ? `${question} L’escargot pense à ${article.toLowerCase()} ${word}.` : `${question} L’escargot pense à « ${word} ».`),
   appears: ({ article, word }, lang) => (lang === 'fr' ? `${article} ${word} ! Mais pour passer ?` : `« ${word} » ! Mais pour passer ?`),
+  boxes: (count) => `${count === 2 ? 'Deux' : 'Trois'} morceaux.`,
+  only: 'Il n’a pas d’autre idée.',
   real: 'Vrai mot, mais je n’ai pas le dessin.',
   rare: 'Ce mot existe, mais il est rare.',
   nothing: 'Rien n’apparaît. Lis-le tout haut.',
@@ -92,12 +102,14 @@ export const fr: Texts = {
   go: 'Hop !',
   atPiece: (piece, placed) => `Morceau « ${piece} »${placed ? ', déjà dans le mot' : ''}.`,
   atButton: (name) => `Bouton ${name}${name.endsWith('!') ? '' : '.'}`,
+  atThought: 'Sa bulle : une autre idée ?',
   won: (words, stars, obstacles) => `L’escargot est arrivé !${stars ? ` ${stars} ${stars > 1 ? 'étoiles' : 'étoile'} sur ${obstacles}.` : ''} Tu as écrit ${words.length} mots : ${listed(words)}`,
   tutorial: [
     { text: 'L’escargot pense à un bateau : touche « ba ».', keys: 'Au clavier : flèches jusqu’à « ba », puis Entrée.', tray: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|0' },
     { text: 'Et maintenant, touche « teau ».', keys: 'Au clavier : flèches jusqu’à « teau », puis Entrée.', tray: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1' },
     { text: 'Tu as écrit bateau : touche « Hop ».', keys: 'Au clavier : flèches jusqu’à « Hop », puis Entrée.', tray: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|1,4' },
-    { text: 'Il pense à une échelle : après « é », touche « chelle ».', keys: 'Au clavier : flèches jusqu’à « chelle », puis Entrée.', tray: 'mur|cor,é,sa,pin,chelle,de,la|1' },
+    { text: 'Une échelle a trois cases : pour finir, touche « le ».', keys: 'Au clavier : flèches jusqu’à « le », puis Entrée.', tray: 'mur|cor,é,sa,pin,chel,de,le,la|1,4' },
+    { text: 'Touche la bulle : il pense à autre chose qui l’aide.', keys: 'Au clavier : flèche du haut jusqu’à la bulle, puis Entrée.', tray: 'riviere|cha,ba,ra,ca,teau,not,peau,deau|0' },
   ],
 };
 
@@ -105,10 +117,12 @@ export const en: Texts = {
   lang: 'en',
   title: 'Write It, Poof!',
   summary: 'Join pieces of words: what you write appears and helps the snail to get across.',
-  learning: 'Reading word parts, building words with them, and reading again what you wrote.',
+  learning: 'In English, joining the first sound of a word and the rest; in French, syllables. Writing words, then reading them again.',
   rules: [
     'Look at what stops the snail, and at what it thinks of.',
-    'Join two or three pieces to write that thing, or another one that helps.',
+    'Write that thing: one piece in each box.',
+    ['Tap the bubble: it thinks of another thing that helps.', 'Go up with the arrows to the bubble, then press Enter: it thinks of another thing that helps.'],
+    'A shorter or a longer word can help too: a third piece opens one more box.',
     ['Tap “Poof!”: the thing appears.', 'Go with the arrows to “Poof!”, then press Enter: the thing appears.'],
     'Pass an obstacle without a wrong word: you earn a star. Two stars win the round!',
     ['', 'Keyboard: arrows and Enter to choose a piece, Backspace to take it back.'],
@@ -129,6 +143,8 @@ export const en: Texts = {
   helps: ({ article, word }, lang) => (lang === 'en' ? `${article} ${word}! It works.` : `“${capital(word)}”! It works.`),
   thinks: (question, { article, word }, lang) => (lang === 'en' ? `${question} The snail thinks of ${article.toLowerCase()} ${word}.` : `${question} The snail thinks of “${word}”.`),
   appears: ({ article, word }, lang) => (lang === 'en' ? `${article} ${word}! But to get across?` : `“${capital(word)}”! But to get across?`),
+  boxes: (count) => `${count === 2 ? 'Two' : 'Three'} pieces.`,
+  only: 'It has no other idea.',
   real: 'A real word, but I cannot draw it.',
   rare: 'This word exists, but it is rare.',
   nothing: 'Nothing appears. Read it aloud.',
@@ -145,13 +161,17 @@ export const en: Texts = {
   go: 'Poof!',
   atPiece: (piece, placed) => `Piece “${piece}”${placed ? ', already in the word' : ''}.`,
   atButton: (name) => `${name} button.`,
+  atThought: 'Its bubble: another idea?',
   won: (words, stars, obstacles) => `The snail made it!${stars ? ` ${stars} ${stars > 1 ? 'stars' : 'star'} out of ${obstacles}.` : ''} You wrote ${words.length} words: ${listed(words)}`,
   tutorial: [
     { text: 'The snail thinks of a boat: tap “b”.', keys: 'Keyboard: arrows to “b”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|0' },
     { text: 'And now, tap “oat”.', keys: 'Keyboard: arrows to “oat”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|1' },
     { text: 'You wrote boat: tap “Poof”.', keys: 'Keyboard: arrows to “Poof”, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|1,4' },
-    { text: 'It thinks of a rope: after “r”, tap “ope”.', keys: 'Keyboard: arrows to “ope”, then Enter.', tray: 'mur|st,r,ch,l,ope,amp,air|1' },
+    { text: 'It thinks of a rope: after “r”, tap “ope”.', keys: 'Keyboard: arrows to “ope”, then Enter.', tray: 'mur|st,r,ch,l,amp,air,ope|1' },
+    { text: 'Tap the bubble: it thinks of another thing that helps.', keys: 'Keyboard: up arrow to the bubble, then Enter.', tray: 'riviere|r,b,c,g,oat,aft,br,idge|0' },
   ],
 };
 
 export const texts: Texts = fr;
+/** The question of the obstacle, what the snail thinks of, and the boxes to fill. */
+export const asked = (question: string, { thing, pieces }: Thought, lang: Lang): string => `${texts.thinks(question, thing, lang)} ${texts.boxes(pieces)}`;
