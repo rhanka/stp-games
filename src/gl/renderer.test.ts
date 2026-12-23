@@ -197,3 +197,19 @@ it('fades what follows an opacity, lets the scene show through a clear, and star
   expect(frames[0]).toEqual({ alphas: [1, 0.5, 0.25, 1], clears: 1 });
   expect(frames[1]).toEqual(frames[0]);
 });
+
+it('draws a halo as one shape, whose edge has nothing left', () => {
+  const drawn: number[][] = [];
+  const context = new Proxy(fakeContext(), {
+    get: (target, name) => (name === 'bufferSubData'
+      ? (_: number, __: number, data: Float32Array, from: number, length: number) => { drawn.push([...data.subarray(from, from + length)]); }
+      : Reflect.get(target, name)),
+  });
+  const renderer = setup(context).create();
+  renderer.resize(10, 10, 1);
+  renderer.frame((r) => r.circle(5, 5, 3, [1, 0.5, 0, 1.4], { halo: true }));
+  const [vertices] = drawn;
+  expect(vertices).toHaveLength(6 * FLOATS_PER_VERTEX);
+  // Half width, then alpha, which can go past 1, and the kind.
+  expect([vertices[4], vertices[11], vertices[12]].map((value) => Math.round(value * 10) / 10)).toEqual([3, 1.4, 3]);
+});

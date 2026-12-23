@@ -113,11 +113,16 @@ function flower(r: Renderer, x: number, y: number, s: number, which: keyof typeo
 
 const NEST = { x: 180, y: 56, width: 84, height: 58 };
 
+const ROOF_DOOR = { x: 268, y: 56, width: 76, height: 124 };
+/** Fills what lies between two curves: `poly` takes convex shapes only. */
+function between(r: Renderer, one: readonly [number, number][], other: readonly [number, number][], color: Color) {
+  for (let i = 1; i < one.length; i++) r.poly([...one[i - 1], ...one[i], ...other[i], ...other[i - 1]], color);
+}
 const verriere: Picture = {
   spots: {
-    'monter-sur-la-glace': { x: 14, y: 36, width: 52, height: 78 }, 'voir-vitre': { x: 68, y: 56, width: 52, height: 58 }, 'voir-bottes': { x: 124, y: 56, width: 52, height: 58 },
-    'parler-barnabe': NEST, 'sortir-orage': NEST, 'porte-toit': { x: 268, y: 56, width: 76, height: 124 },
-    'compter-fleurs': { x: 16, y: 120, width: 104, height: 60 }, 'ecouter-girouettes': { x: 124, y: 120, width: 52, height: 60 }, 'voir-porte-toit': { x: 268, y: 56, width: 76, height: 124 },
+    'monter-sur-la-glace': { x: 14, y: 56, width: 52, height: 58 }, 'voir-vitre': { x: 68, y: 56, width: 52, height: 58 }, 'voir-bottes': { x: 124, y: 56, width: 52, height: 58 },
+    'parler-barnabe': NEST, 'sortir-orage': NEST, 'porte-toit': ROOF_DOOR,
+    'compter-fleurs': { x: 16, y: 120, width: 104, height: 60 }, 'ecouter-girouettes': { x: 124, y: 120, width: 52, height: 60 }, 'voir-porte-toit': ROOF_DOOR,
   },
   draw(r, see) {
     const { air, time } = see;
@@ -154,9 +159,10 @@ const verriere: Picture = {
       const rim = (i: number): [number, number] => [21 + i * 8, 62 - 3 * Math.sin((i / 5) * Math.PI)];
       for (let i = 0; i < 5; i++) {
         const [[a, b], [c, d]] = [rim(i), rim(i + 1)];
-        const side = bend([a, b], [a + (41 - a) * 0.1, 45], [41, 41], 6);
-        const other = bend([41, 41], [c + (41 - c) * 0.1, 45], [c, d], 6);
-        r.poly([...side, ...other, ...bend([c, d], [(a + c) / 2, d - 4.5], [a, b], 4)].flat(), ink(i % 2 ? '#f1e6cc' : '#d8402f'));
+        const cloth = ink(i % 2 ? '#f1e6cc' : '#d8402f');
+        between(r, bend([a, b], [a + (41 - a) * 0.1, 45], [41, 41], 6), bend([c, d], [c + (41 - c) * 0.1, 45], [41, 41], 6), cloth);
+        r.poly([a, b, a + 2.6, (b * 2 + d) / 3, a, b + 2.4], cloth);
+        r.poly([c, d, c - 2.6, (d * 2 + b) / 3, c, d + 2.4], cloth);
       }
       r.line(41, 37, 41, 42, 1.6, ink('#5d3a22'));
     }
@@ -174,7 +180,7 @@ const verriere: Picture = {
     for (const y of [40, 92]) r.rect(167, y, 10, 4, BRASS, { radius: 1 });
     const upper = bend([163, 149], [142, 148], [130, 132], 7);
     const lower = bend([130, 172], [142, 156], [163, 155], 7);
-    r.poly([...upper, ...lower].flat(), BRASS);
+    between(r, upper, [...lower].reverse(), BRASS);
     strand(r, bend([161, 150.5], [143, 149.5], [133, 138], 7), 1.6, SHINE);
     oval(r, 130, 152, 5, 20.5, SHINE);
     oval(r, 129.5, 152, 3.4, 17.5, ink('#4a2b1c'));
@@ -298,7 +304,7 @@ const bottes: Picture = {
     const [mud, ridge] = [ink('#2a1c14'), ink('#5b4028')];
     for (const [x, y, s] of [[262, 14, 0.26], [222, 27, 0.36], [240, 48, 0.5], [146, 128, 0.95], [212, 128, 0.95]] as const) {
       r.rect(x - 11 * s, y - 45 * s, 22 * s, 21 * s, mud, { radius: 8 * s });
-      r.poly([...bend([x - 10 * s, y - 20 * s], [x - 31 * s, y + 40 * s], [x, y + 40 * s], 8), ...bend([x, y + 40 * s], [x + 31 * s, y + 40 * s], [x + 10 * s, y - 20 * s], 8)].flat(), mud);
+      between(r, bend([x - 10 * s, y - 20 * s], [x - 31 * s, y + 40 * s], [x, y + 40 * s], 8), bend([x + 10 * s, y - 20 * s], [x + 31 * s, y + 40 * s], [x, y + 40 * s], 8), mud);
       for (let i = 0; i < 5; i++) r.line(x - (9 + i) * s, y + (-10 + i * 9) * s, x + (9 + i) * s, y + (-10 + i * 9) * s, 3 * s, ridge);
       for (let i = 0; i < 2; i++) r.line(x - 7 * s, y + (-39 + i * 8) * s, x + 7 * s, y + (-39 + i * 8) * s, 3 * s, ridge);
     }
@@ -524,8 +530,18 @@ const toit: Picture = {
     ([[26, 66], [58, 50], [92, 70]] as const).forEach(([x, y], i) => {
       const turn = Math.cos(time * (air === 'vent' ? 4 : 0.4) + i * 1.9);
       r.line(x, 126, x, y, 1.8, NIGHT);
-      r.poly([x - 14 * turn, y, x + 9 * turn, y - 6, x + 14 * turn, y - 9, x + 12 * turn, y + 5], [BRASS, ink('#8fc4d8'), ink('#d8402f')][i]);
-      r.circle(x + 10 * turn, y - 4, 1, NIGHT);
+      // A cock on its arrow, seen from the side, then from the front as it turns.
+      const cock = [BRASS, ink('#8fc4d8'), ink('#d8402f')][i];
+      const at = (dx: number, dy: number): [number, number] => [x + dx * turn, y + dy];
+      r.line(...at(-15, 2), ...at(16, 2), 1.4, NIGHT);
+      r.poly([...at(15, -1.5), ...at(21, 2), ...at(15, 5.5)], NIGHT);
+      for (const [dx, dy] of [[-17, -17], [-19, -10], [-16, -4]]) strand(r, bend(at(-5, -4), at(-12, dy - 3), at(dx, dy), 5), 3.4, cock, 2);
+      oval(r, ...at(-1, -5), Math.abs(9 * turn) + 1.6, 5.6, cock);
+      strand(r, [at(4, -7), at(8, -15)], 6, cock, 4);
+      r.circle(...at(8.4, -16.5), 3.2, cock);
+      for (const dx of [6.5, 9]) r.circle(...at(dx, -20), 1.5, ink('#e3503f'));
+      r.poly([...at(11, -18), ...at(15, -16), ...at(11, -15)], SHINE);
+      r.circle(...at(9.4, -17), 0.7, NIGHT);
       r.circle(x, y + 6, 2.2, SHINE);
     });
     // Isa's chair, and her dark glasses.

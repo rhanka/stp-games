@@ -40,8 +40,7 @@ export function shadeAcross(r: Renderer, x: number, y: number, width: number, he
 
 /** Light in the air: strong in the middle, nothing at the edge. */
 export function glow(r: Renderer, x: number, y: number, radius: number, color: Color, strength = 0.5) {
-  const rings = 26;
-  for (let i = 0; i < rings; i++) r.circle(x, y, radius * (1 - i / rings), faded(color, (strength / rings) * (0.5 + (1.5 * i) / rings)));
+  if (radius > 0) r.circle(x, y, radius, faded(color, strength), { halo: true });
 }
 
 export function oval(r: Renderer, x: number, y: number, width: number, height: number, color: Color, tilt = 0) {
