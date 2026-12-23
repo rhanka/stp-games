@@ -34,6 +34,7 @@ export class Framed implements Renderer {
 
   get theme() { return this.under.theme; }
   get reducedMotion() { return this.under.reducedMotion; }
+  get pixels() { return (this.under.pixels ?? 1) * this.zoom; }
 
   opacity(value: number) { this.under.opacity(value); }
   clear(color?: Color) { this.under.clear(color); }

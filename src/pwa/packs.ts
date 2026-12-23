@@ -140,6 +140,10 @@ export function findScene(bundle: Bundle): string[] {
   return [...reach(bundle, [start], false, core)];
 }
 
+/** The builder of the cities (src/cities, without its places and its themes): one file for all the games that race or walk in a city, counted once. */
+export const findCities = (bundle: Bundle): string[] =>
+  Object.keys(bundle).filter((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/cities/city.ts')));
+
 /** The chunk of src/ergo/ergo.ts, loaded only when the address asks for it. The browser test of the debugger looks for the same name. */
 export const DEBUGGER = /^assets\/ergo-[^/]*\.js$/;
 
@@ -154,19 +158,32 @@ export function findPainter(bundle: Bundle): string[] {
   return start ? [...reach(bundle, [start], true, findCore(bundle))] : [];
 }
 
-/** The audio engine, loaded once a round with some sound is there (src/shell/sound/sound.ts). The build stops when the page itself loads it. */
+const startOfSound = (bundle: Bundle) => Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/audio/engine.ts')));
+
+/** The audio engine, without its music, loaded once a round with some sound is there (src/shell/sound/sound.ts). The build stops when the page itself loads it. */
 export function findSound(bundle: Bundle): string[] {
-  const start = Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/audio/engine.ts')));
+  const start = startOfSound(bundle);
   if (!start) return [];
   const core = findCore(bundle);
   if (core.has(start)) throw new Error(`The page loads the audio engine, in ${start}`);
-  return [...reach(bundle, [start], true, core)];
+  return [...reach(bundle, [start], false, core)];
+}
+
+/** The files of each music, by the name of its score: a round asks for its own only (src/audio/worlds/index.ts). They are kept offline with the app. */
+export function findMusic(bundle: Bundle): Map<string, string[]> {
+  const start = startOfSound(bundle);
+  const loaded = new Set([...findCore(bundle), ...findSound(bundle)]);
+  return new Map((start ? bundle[start].dynamicImports ?? [] : []).map((path) => {
+    const name = /\/src\/audio\/worlds\/([^/]+)\.ts$/.exec(bundle[path]?.facadeModuleId?.replaceAll('\\', '/') ?? '')?.[1];
+    if (!name || loaded.has(path)) throw new Error(`${path} is not a music with a file of its own`);
+    return [name, [...reach(bundle, [path], true, loaded)]];
+  }));
 }
 
 /** The files that the page asks for by itself once it is displayed: the painted pictures, and what the games without one draw. */
 export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly string[]>): string[] {
   const core = findCore(bundle);
-  const others = new Set([...packs.values(), findSound(bundle), [...findLanguages(bundle).values()], ...findLaters(bundle, packs.keys()).values()].flat());
+  const others = new Set([...packs.values(), findSound(bundle), ...findMusic(bundle).values(), [...findLanguages(bundle).values()], ...findLaters(bundle, packs.keys()).values()].flat());
   const starts = [...core].flatMap((name) => bundle[name]?.dynamicImports ?? []).filter((name) => !others.has(name) && !DEBUGGER.test(name) && !SPARE.test(name));
   return [...reach(bundle, starts, true, core)];
 }
@@ -200,10 +217,10 @@ export function findLaters(bundle: Bundle, ids: Iterable<string>): Map<string, s
 const KB = 1000;
 /**
  * Limits in bytes, as transferred. A game above `light` says that it is `large`, a visible line of its code, or has its limit in OWN_LIMITS.
- * `scene` is the 3D part, counted once: neither in the page nor in the games that need it. `sound` is the audio engine with all its music, apart
- * too. `part` is what one choice of a game adds to it, or what it loads later.
+ * `scene` is the 3D part, counted once: neither in the page nor in the games that need it. So is `cities`, the builder of the cities. `sound` is the audio engine, apart
+ * too, and `music` one piece, which only the rounds that play it ask for. `part` is what one choice of a game adds to it, or what it loads later.
  */
-export const LIMITS = { core: 130 * KB, scene: 20 * KB, sound: 14 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
+export const LIMITS = { core: 130 * KB, scene: 20 * KB, cities: 12 * KB, sound: 14 * KB, music: 2.5 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
 
 /**
  * The small games with a limit of their own, in bytes: the only place to declare one, with its reason. They stay kept offline with the app.
@@ -241,7 +258,8 @@ export const coreSize = (bundle: Bundle, sizes: ReadonlyMap<string, number>, lan
 export function checkBudgets(
   core: number, games: readonly GameWeight[], packs: ReadonlyMap<string, readonly string[]>, sizes: ReadonlyMap<string, number>, later: readonly string[] = [],
   scene: readonly string[] = [], parts: ReadonlyMap<string, readonly string[]> = new Map(), sound: readonly string[] = [],
-  laters: ReadonlyMap<string, readonly string[]> = new Map(), stories: ReadonlyMap<string, Language> = new Map(), painter: readonly string[] = [],
+  music: ReadonlyMap<string, readonly string[]> = new Map(), cities: readonly string[] = [], laters: ReadonlyMap<string, readonly string[]> = new Map(), stories: ReadonlyMap<string, Language> = new Map(),
+  painter: readonly string[] = [],
 ): string {
   const wrong: string[] = [];
   const sizeOf = (path: string) => sizeIn(sizes, path);
@@ -253,14 +271,14 @@ export function checkBudgets(
     if (limit !== undefined && size > limit) wrong.push(`${name.trim()}: ${size} bytes, over the limit of ${limit}`);
     return `${name.padEnd(28)} ${kB(size).padStart(8)}${limit === undefined ? '' : ` / ${limit / KB}`} kB${note}`;
   };
-  const beside = (files: readonly string[]) => files.filter((path) => !scene.includes(path));
+  const beside = (files: readonly string[]) => files.filter((path) => !scene.includes(path) && !cities.includes(path));
   const lists = new Map(games.map(({ id }) => {
     const apart = new Set([...parts].flatMap(([name, files]) => (name.startsWith(`${id}/`) ? files : [])));
     return [id, beside(packs.get(id)!).filter((path) => !apart.has(path))] as const;
   }));
   const all = [...lists.values()].flat();
   const shared = new Set(all.filter((path, index) => all.indexOf(path) !== index));
-  const table = [line('core', core, LIMITS.core), line('3D part', sum(scene), LIMITS.scene), line('sound', sum(sound), LIMITS.sound), line('pictures', sum(later))];
+  const table = [line('core', core, LIMITS.core), line('3D part', sum(scene), LIMITS.scene), ...(cities.length > 0 ? [line('cities', sum(cities), LIMITS.cities)] : []), line('sound', sum(sound), LIMITS.sound), ...[...music].map(([name, files]) => line(`  music, ${name}`, sum(files), LIMITS.music)), line('pictures', sum(later))];
   const images = later.filter((path) => /\.(webp|png|jpe?g|avif|gif|svg)$/.test(path));
   if (images.length > 0) {
     // A device shows one light at a time, but keeps both.
@@ -286,7 +304,7 @@ export function checkBudgets(
     for (const [name, files] of laters) if (name.startsWith(`${id}, `) && inOne(files) > 100) table.push(line(`  ${name}`, inOne(files), LIMITS.part));
     for (const [name, own] of parts) if (name.startsWith(`${id}/`)) table.push(line(`  ${name}`, sum(own), LIMITS.part));
   }
-  table.push(line('all the games, once', sum(new Set([...scene, ...all, ...[...parts.values(), ...laters.values()].flat()]))));
+  table.push(line('all the games, once', sum(new Set([...scene, ...cities, ...all, ...[...parts.values(), ...laters.values()].flat()]))));
   if (wrong.length > 0) throw new Error(`Too large to download:\n${wrong.join('\n')}`);
   return table.join('\n');
 }

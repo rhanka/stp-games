@@ -2,13 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { INSTRUMENTS } from '../instruments';
 import { type Chord, chordClasses, MODES, parseClass, pitchClass } from '../notes';
-import { arrange, arrangeFigure, barsOf, FIGURES, type Note, parseChords, type Section, type World } from '../score';
-import { WORLDS } from '.';
+import { turnsOf } from '../player';
+import { arrange, arrangeFigure, barsOf, FIGURES, type Note, parseChords, type Section, tonicOf, type World } from '../score';
+import { WORLDS } from './testing';
 
 const scaleOf = (world: World) => MODES[world.mode].map((step) => pitchClass(step + parseClass(world.key)));
 const chordOver = (world: World, section: Section, beat: number): Chord =>
   parseChords(section.chords, world.beats).find(({ end }) => beat < end - 1e-6)!.chord;
-const steps = (world: World) => [world.opening, ...world.form];
+const steps = (world: World) => [world.opening, ...world.form, ...(world.rise ? [world.rise.step] : [])];
 const lastOf = (notes: readonly Note[]) => {
   const pitched = notes.filter(({ pitch }) => pitch !== null);
   const latest = Math.max(...pitched.map(({ start }) => start));
@@ -37,7 +38,7 @@ describe.each(Object.entries(WORLDS))('%s', (id, world) => {
   });
 
   it('keeps every note in the range of its instrument, in every key', () => {
-    for (const turn of world.turns) {
+    for (const turn of turnsOf(world)) {
       const notes = [...steps(world).flatMap((step) => arrange(world, step, turn)), ...FIGURES.flatMap((figure) => arrangeFigure(world, figure, turn))];
       for (const { track, pitch } of notes) {
         const { range } = INSTRUMENTS[world.tracks[track].instrument];
@@ -68,9 +69,12 @@ describe.each(Object.entries(WORLDS))('%s', (id, world) => {
   it('ends its figures at home, soon enough to leave the player in peace', () => {
     for (const figure of FIGURES) {
       const section = world.figures[figure];
-      const notes = arrangeFigure(world, figure);
+      const notes = arrangeFigure(world, figure).filter(({ pitch }) => pitch !== null);
+      // Written at once: more notes would not all have a place in the mixer.
+      expect(arrangeFigure(world, figure).length).toBeLessThanOrEqual(90);
       const home = chordOver(world, section, barsOf(section) * world.beats - 0.01);
-      expect(home.root).toBe(parseClass(world.key));
+      // A minor music may end in the major key that shares its notes.
+      expect([parseClass(world.key), pitchClass(tonicOf(world))]).toContain(home.root);
       const final = notes.filter(({ start }) => start >= world.beats);
       expect(Math.min(...final.map(({ pitch }) => pitch!)) % 12).toBe(home.root);
       for (const { pitch } of notes) expect(scale).toContain(pitchClass(pitch!));

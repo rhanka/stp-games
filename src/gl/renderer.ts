@@ -105,6 +105,7 @@ export class GLRenderer implements Renderer {
   private readonly vertices = new Float32Array(MAX_VERTICES * FLOATS);
   private count = 0;
   scale = 1;
+  pixels = 1;
   /** Pixels of the canvas at the left of the box of the game and above it. */
   left = 0;
   top = 0;
@@ -174,6 +175,7 @@ export class GLRenderer implements Renderer {
     const height = Math.max(1, Math.round(cssHeight * ratio));
     const dots = width / cssWidth;
     const scale = box ? (box.width * dots) / this.width : width / this.width;
+    this.pixels = scale / dots;
     // On whole pixels, for sharp texts.
     const left = box ? Math.round(box.x * dots) : 0;
     const top = box ? Math.round(box.y * dots) : 0;

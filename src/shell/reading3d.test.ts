@@ -39,6 +39,8 @@ const ROOMS = {
   grids: ['un-chat-par-jardin'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
   toys: ['a-sa-place', 'bond-par-bond', 'dix-par-boite', 'ecris-et-hop'],
+  /** The race in its town, at night: what must be read on its road is measured in src/games/degringolade/index.test.ts. */
+  race: ['degringolade'],
   /** A slope at four hours of the day, its words on dark panels: src/games/poudre-d-escampette/contrast.test.ts measures both. */
   snow: ['poudre-d-escampette'],
 };
