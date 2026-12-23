@@ -110,7 +110,7 @@ export interface Placement {
 }
 
 /** The passage from the scene to what is behind it, outside the box: a share of the smaller side of the box. */
-const PASSAGE = 0.12;
+export const PASSAGE = 0.12;
 
 /** The angle of an eye around the scene, in radians: 0 when it looks along -z. */
 export const headingOf = ({ view }: Pick<EyeView, 'view'>): number => Math.atan2(-view[8], view[0]);

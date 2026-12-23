@@ -177,9 +177,9 @@ it('puts its buttons away on a wide box once the round is over: the page of the 
 it('draws less scenery at the sides for a slow device, and always the same path', () => {
   const shape = shapeOf(STAGES[0]);
   for (const { id } of WORLDS) {
-    const game = open({ vue: '3d', monde: id });
-    game.fit!(shape);
     const [high, medium, low, plain] = (['high', 'medium', 'low', 'plain'] as const).map((level) => {
+      const game = open({ vue: '3d', monde: id });
+      game.fit!(shape);
       const scene = createRecordingRenderer3D({ ...shape, level }).record(game);
       const { camera } = scene;
       const at: MutableVec3 = [0, 0, 0];
@@ -191,6 +191,31 @@ it('draws less scenery at the sides for a slow device, and always the same path'
     expect(plain).toEqual(low);
     expect(low.at).toEqual(high.at);
   }
+});
+
+it('keeps the scenery that is seen when the device gets slower during a round: only the rows that come have less', () => {
+  const shape = shapeOf(STAGES[0]);
+  const game = open({ vue: '3d' });
+  game.fit!(shape);
+  const drawn = (level: 'high' | 'low') => createRecordingRenderer3D({ ...shape, level }).record(game).shapes();
+  const before = drawn('high');
+  expect(drawn('low')).toEqual(before);
+  const fresh = open({ vue: '3d' });
+  fresh.fit!(shape);
+  expect(createRecordingRenderer3D({ ...shape, level: 'low' }).record(fresh).shapes().length).toBeLessThan(before.length);
+  // Beyond the rows of that first picture, it is the scenery of a slow device.
+  const SEEN = 14;
+  for (const one of [game, fresh]) {
+    for (let hop = 0; hop < 14; hop++) {
+      press(one, 'up');
+      advance(one, 0.5);
+      createRecordingRenderer3D({ ...shape, level: 'low' }).record(one);
+    }
+  }
+  const [last, same] = [game, fresh].map((one) => createRecordingRenderer3D({ ...shape, level: 'low' }).record(one).shapes().filter(({ position }) => position[2] < -SEEN - 0.6));
+  expect(game.score.value).toBeGreaterThan(8);
+  expect(last.length).toBeGreaterThan(50);
+  expect(last).toEqual(same);
 });
 
 it('fills a wide box with land up to its four corners', () => {

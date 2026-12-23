@@ -93,6 +93,8 @@ const VEIL = { near: 19.8, far: 25 } as const;
 /** Radians to turn a model that looks along +x. */
 export const TURN: Record<Direction, number> = { up: Math.PI / 2, left: Math.PI, down: -Math.PI / 2, right: 0 };
 
+type Scenery = 'all' | 'half' | 'edge';
+
 interface Built {
   model: Model;
   /** For the far rows, then for all of them under a flight. */
@@ -325,10 +327,18 @@ export function createView3D(world: World, init: ViewInit): View3D {
    * What the device can afford of the scenery at the sides of a wide box, which nobody plays with: all of it, one thing out of two, or only those along the
    * path, without their shadows. The path itself is the same on all devices.
    */
-  let scenery: 'all' | 'half' | 'edge' = 'all';
+  let scenery: Scenery = 'all';
+  /** Of the rows already seen: nothing appears nor goes away before the eyes of the player when the device gets slower during a round. */
+  const dressed = new Map<number, Scenery>();
+  const sceneryOf = (index: number): Scenery => {
+    const known = dressed.get(index);
+    if (!known) dressed.set(index, scenery);
+    return known ?? scenery;
+  };
   /** What stands on the land beside a row, at this place from the path, if anything does. */
   const onLand = (index: number, side: number, slot: number): Built | null => {
-    if (scenery === 'edge' ? slot > 0 : scenery === 'half' && (slot + index) % 2 !== 0) return null;
+    const kept = sceneryOf(index);
+    if (kept === 'edge' ? slot > 0 : kept === 'half' && (slot + index) % 2 !== 0) return null;
     const seed = scatter(index * 2 + side, slot + 40);
     if (seed % 5 > 2) return null;
     const list = slot > 0 && seed % 2 === 0 ? models.far : models.sides;
@@ -338,7 +348,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const edgeOf = (index: number, side: number) => (rowAt(world, index).kind === 'meadow' || (side < 0 && hasSign(index)) ? COLUMNS / 2 + 1 : BANK);
 
   /** Never the richest models, which are for what is played: the lightest ones, but for the near things along the path. */
-  const landModel = (index: number, slot: number) => (slot === 0 && !above && scenery !== 'edge' && index <= detailed ? 'lean' : 'high');
+  const landModel = (index: number, slot: number) => (slot === 0 && !above && sceneryOf(index) !== 'edge' && index <= detailed ? 'lean' : 'high');
 
   const drawLand = (r3: Renderer3D, index: number) => {
     const z = -index;
@@ -349,19 +359,19 @@ export function createView3D(world: World, init: ViewInit): View3D {
       const edge = edgeOf(index, side);
       const width = Math.max(1, reach - edge);
       const x = MIDDLE + side * (edge + width / 2);
-      r3.box(x, (LAND - 0.09 + BOTTOM) / 2, z, width, LAND - 0.09 - BOTTOM, 1, tones.bank, 0);
-      r3.box(x, LAND - 0.045, z, width, 0.09, 1, index % 2 === 0 ? pale : otherSide, 0);
-      if (kind !== 'meadow') r3.box(MIDDLE + side * edge, (OPENING + BOTTOM) / 2, z, 0.05, OPENING - BOTTOM, 0.88, dark, 0);
       for (let slot = 0, from = edge + 0.75; from < reach; slot++, from += SPACED) {
         const built = onLand(index, side, slot);
         if (!built) continue;
         const x = MIDDLE + side * from;
-        if (scenery !== 'edge') drawFoot(r3, built.shade, built.glow, x, LAND, z);
+        if (sceneryOf(index) !== 'edge') drawFoot(r3, built.shade, built.glow, x, LAND, z);
         r3.push();
         r3.translate(x, LAND, z);
         drawModel(r3, built[landModel(index, slot)]);
         r3.pop();
       }
+      r3.box(x, LAND - 0.045, z, width, 0.09, 1, index % 2 === 0 ? pale : otherSide, 0);
+      if (kind !== 'meadow') r3.box(MIDDLE + side * edge, (OPENING + BOTTOM) / 2, z, 0.05, OPENING - BOTTOM, 0.88, dark, 0);
+      r3.box(x, (LAND - 0.09 + BOTTOM) / 2, z, width, LAND - 0.09 - BOTTOM, 1, tones.bank, 0);
     }
   };
 
@@ -436,19 +446,16 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const top = HEIGHTS[row.kind];
     const z = -index;
     const width = COLUMNS + SIDE * 2;
-    if (row.kind === 'meadow') {
-      // A thick lawn on a bank of earth.
-      r3.box(MIDDLE, (top - 0.09 + BOTTOM) / 2, z, width, top - 0.09 - BOTTOM, 1, tones.bank, 0);
-      r3.box(MIDDLE, top - 0.045, z, COLUMNS, 0.09, 1, tone.base, 0);
-    } else {
-      r3.box(MIDDLE, (top + BOTTOM) / 2, z, COLUMNS, top - BOTTOM, 1, tone.base, 0);
-    }
+    drawPattern(r3, tone, row.kind === 'meadow' ? null : row, index, top, sight);
+    if (row.kind === 'meadow') r3.box(MIDDLE, top - 0.045, z, COLUMNS, 0.09, 1, tone.base, 0);
+    else r3.box(MIDDLE, (top + BOTTOM) / 2, z, COLUMNS, top - BOTTOM, 1, tone.base, 0);
     // Darker where no hop can go.
     for (let side = -1; side <= 1; side += 2) {
       const height = row.kind === 'meadow' ? 0.09 : top - BOTTOM;
       r3.box(MIDDLE + side * (COLUMNS / 2 + SIDE / 2), top - height / 2, z, SIDE, height, 1, index % 2 === 0 ? tone.side : tone.otherSide, 0);
     }
-    drawPattern(r3, tone, row.kind === 'meadow' ? null : row, index, top, sight);
+    // The bank of earth under a thick lawn.
+    if (row.kind === 'meadow') r3.box(MIDDLE, (top - 0.09 + BOTTOM) / 2, z, width, top - 0.09 - BOTTOM, 1, tones.bank, 0);
   };
 
   const drawPattern = (r3: Renderer3D, tone: GroundTones, lane: Lane | null, index: number, y: number, sight: number) => {
@@ -912,6 +919,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       camera.moveTo(goalX(), goalY(), goalZ(stage.rush));
       turned = 0;
       turnCamera();
+      dressed.clear();
       if (theme) useTheme(theme);
     },
     field() {
@@ -954,11 +962,12 @@ export function createView3D(world: World, init: ViewInit): View3D {
         const row = rowAt(world, index);
         // What moves stops being drawn once it is all inside the land.
         const seen = layout.wide ? BANK : sightAt(index - middleRow());
-        drawGround(r3, index, seen);
-        if (layout.wide) drawLand(r3, index);
+        // From the near rows to the far ones, and in each of them what hides comes before what is hidden: a pixel is seldom painted twice.
         if (row.kind === 'meadow') drawMeadow(r3, row, index, seen, still);
         else drawLane(r3, row, index, seen, still);
         if (hasSign(index)) drawSign(r3, index);
+        if (layout.wide) drawLand(r3, index);
+        drawGround(r3, index, seen);
       }
       if (record > 0 && record >= firstRow() && record < lastRow()) drawRibbon(r3);
       drawHero(r3, still);
