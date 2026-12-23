@@ -21,7 +21,7 @@ test.each<[string, Partial<Run>]>([
   ['of another repository', { repository: { full_name: 'other/stp-games' } }],
   ['from a fork', { head_repository: { full_name: 'other/stp-games' } }],
   ['from a deleted fork', { head_repository: null }],
-  ['of another workflow', { path: '.github/workflows/pages.yml' }],
+  ['of another workflow', { path: '.github/workflows/release.yml' }],
   ['of another branch', { head_branch: 'feature' }],
   ['of a pull request', { event: 'pull_request' }],
   ['that failed', { conclusion: 'failure' }],

@@ -1,5 +1,4 @@
 import type { Plugin } from 'vite';
-import { readMovedTo } from './moved.ts';
 
 /** The part of the bundler file API used here. */
 export interface FileSystem {
@@ -16,7 +15,7 @@ async function sha256(data: Uint8Array): Promise<Uint8Array> {
 const DEBUGGER = /^assets\/ergo-[^/]*\.js$/;
 
 /**
- * Hidden files are left out: the Pages upload skips them, and one missing file would fail the whole install.
+ * Hidden files are left out: a host may skip them, and one missing file would fail the whole install.
  * The ergonomics debugger too: storing it would make every player download it.
  */
 const isStored = (path: string) => path !== 'sw.js' && !path.endsWith('.map') && !/(^|\/)\./.test(path) && !DEBUGGER.test(path);
@@ -61,7 +60,6 @@ export function serviceWorker(): Plugin {
     apply: 'build',
     configResolved(config) {
       root = config.root;
-      readMovedTo(config.env.VITE_MOVED_TO); // a wrong address must stop the build, not break the page
     },
     writeBundle: {
       order: 'post',

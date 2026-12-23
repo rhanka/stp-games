@@ -27,11 +27,10 @@ What is proved where:
 | Step | Types, unit tests, build | Games in the browser |
 | --- | --- | --- |
 | Pull request, required to merge | all | the changed ones and the witness, or all |
-| Pages, right after the merge | all, before the publication | none: it does not wait for the next line |
-| CI on `main`, at the same time | all | all. A run that has started is not cancelled; of the pushes that wait behind it, GitHub keeps the last one |
+| CI on `main`, after the merge | all | all. A run that has started is not cancelled; of the pushes that wait behind it, GitHub keeps the last one |
 | Release | all | all, by the run of CI on `main` for the same commit, or by itself ([RELEASE.md](RELEASE.md)) |
 
-So a defect that a game causes in another one, without any import, is seen after the merge, when it can already be online: look at the run of `main`.
+So a defect that a game causes in another one, without any import, is seen after the merge, before the release: look at the run of `main`.
 
 On your computer, after `npm run build` and `npx playwright install chromium`: `E2E_GAMES=serpent npm run visual`, then `npm run sheet`
 (Node 22.18 or later; run `npm run ergonomics` before it to have its report), and open `e2e-output/sheet/index.html`.
@@ -143,7 +142,7 @@ GAMES=aligne-4,serpent node e2e/plan.ts # a pull request on serpent, with the wi
 STEPS=check node e2e/plan.ts            # a release that plays every game itself
 ```
 
-**A change of one game** needs 2 jobs, and 7 to 10 minutes at these costs, up to 15 when its round is long. The merge then puts it online in 2 to 3 minutes (Pages).
+**A change of one game** needs 2 jobs, and 7 to 10 minutes at these costs, up to 15 when its round is long. The merge puts nothing online: a [release](RELEASE.md) does.
 The jobs wait longer when other runs use the 20 places: the run of `main` can take all of them.
 
 Not worth a cache or a shared build, from the logs of run 51208258655: the build takes 0.2 s, `npm ci` 3 s with the cache of npm, the download of the browser 3 s. The rest of the

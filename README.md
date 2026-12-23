@@ -9,7 +9,7 @@ Small games for the whole family, in one web page. Free and open source. The int
 - **Installable, and playable offline.** Every game works without a connection from the second visit.
 - **Phone or computer.** Every game must be playable by touch alone and by keyboard alone.
 
-Play at <https://rhanka.github.io/stp-games/>.
+Play at <https://games.sent-tech.ca>.
 
 ## Run it locally
 

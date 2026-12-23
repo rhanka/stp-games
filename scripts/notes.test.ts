@@ -40,10 +40,10 @@ it('stops the workflow when the lines are missing, and writes nothing', () => {
   expect(existsSync(output)).toBe(false);
 });
 
-it('every version since 0.4.0 has its lines, before it reaches main', () => {
+it('every version after 0.4.0 has its lines, before it reaches main', () => {
   const versions = existsSync(releases) ? readdirSync(releases).map((file) => /^(\d+\.\d+\.\d+)\.md$/.exec(file)?.[1] ?? file) : [];
   const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  // Released before these files existed.
-  if (version !== '0.3.0') versions.push(version);
+  // Released by the workflow that did not read these files yet.
+  if (version !== '0.4.0') versions.push(version);
   for (const each of versions) expect(() => readNotes(releases, each), each).not.toThrow();
 });

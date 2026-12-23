@@ -46,12 +46,6 @@ test('only a pull request is compared, and a run on main goes to its end', () =>
   expect(ci).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n");
 });
 
-test('the publication on Pages waits for no browser', () => {
-  const pages = readFileSync(join(directory, 'pages.yml'), 'utf8');
-  expect(pages).not.toMatch(/workflow_run|e2e/);
-  expect(pages).toContain('- run: npm run check\n');
-});
-
 test('a release is signed only after every part of its browser check, or a proof', () => {
   const parts = jobsOf(release);
   expect(parts.get('build')).toMatch(/run: node e2e\/plan\.ts\n {8}env:\n {10}STEPS: check\n/); // no BASE, no GAMES: every game
