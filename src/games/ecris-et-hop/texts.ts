@@ -24,6 +24,8 @@ export interface Texts {
   again: string;
   accent: (word: string) => string;
   empty: string;
+  /** For one piece that is a word, the first time. */
+  alone: string;
   full: string;
   second: string;
   arrived: string;
@@ -57,7 +59,7 @@ export const fr: Texts = {
     ['', 'Au clavier : flèches et Entrée pour choisir un morceau, Retour arrière pour le reprendre.'],
   ],
   optionLevel: 'Niveau',
-  levels: { images: 'Avec des images', libre: 'Sans image', deux: 'Avec plus de morceaux' },
+  levels: { images: 'Avec des images', libre: 'Image après une erreur', deux: 'Avec plus de morceaux' },
   optionLang: 'Langue des mots',
   langs: { fr: 'Français', en: 'Anglais' },
   optionView: 'Vue',
@@ -78,6 +80,7 @@ export const fr: Texts = {
   again: 'C’est déjà là. Essaie autre chose.',
   accent: (word) => `${capital(word)} : il lui fallait son accent.`,
   empty: 'Choisis d’abord des morceaux.',
+  alone: 'Il me faut deux ou trois morceaux.',
   full: 'Trois morceaux, pas plus.',
   second: 'Encore un ! Il lui faut autre chose.',
   arrived: 'L’escargot est arrivé !',
@@ -108,7 +111,7 @@ export const en: Texts = {
     ['', 'Keyboard: arrows and Enter to choose a piece, Backspace to take it back.'],
   ],
   optionLevel: 'Level',
-  levels: { images: 'With pictures', libre: 'Without pictures', deux: 'With more pieces' },
+  levels: { images: 'With pictures', libre: 'Picture after a mistake', deux: 'With more pieces' },
   optionLang: 'Language of the words',
   langs: { fr: 'French', en: 'English' },
   optionView: 'View',
@@ -129,6 +132,7 @@ export const en: Texts = {
   again: 'It is already here. Try another.',
   accent: (word) => `${capital(word)}: it needed its accent.`,
   empty: 'Choose some pieces first.',
+  alone: 'I need two or three pieces.',
   full: 'Three pieces, no more.',
   second: 'One more! It needs another thing.',
   arrived: 'The snail made it!',

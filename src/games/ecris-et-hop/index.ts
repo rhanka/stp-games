@@ -1,6 +1,6 @@
 /**
  * Écris, et hop ! : pieces of words make things, and the right things get a snail past six obstacles. A wrong word shows what was
- * really written; nothing is lost, and every thing written is in the garden of the end.
+ * really written; nothing is lost, and every thing that was drawn is in the garden of the end.
  */
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, TutorialStep } from '../../core/contract';
@@ -133,8 +133,9 @@ function create(ctx: GameContext): GameInstance {
 
   const react = (answer: Answer, picked: readonly number[]) => {
     const { kind, word, text, thing, accentAdded } = answer;
-    if (kind === 'empty') {
-      status.value = texts.empty;
+    if (kind === 'empty' || kind === 'alone') {
+      status.value = texts[kind];
+      if (kind === 'alone') shown.doubt = 0;
       return;
     }
     shown.echo = { picked, kind: kind === 'nothing' || kind === 'backwards' ? kind : 'word', age: 0 };

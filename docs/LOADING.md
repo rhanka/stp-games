@@ -155,7 +155,7 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 | Painted pictures in the evening, with the same boxes | 224.7 |
 | All of them once, with their addresses | 329.8 |
 | Scripts shared by several games: camera, picking, colours, the table and its pieces | 21.6 |
-| All the games, with these scripts and the 3D part once | 431.1 |
+| All the games, with these scripts and the 3D part once | 431.2 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -175,7 +175,7 @@ The games below are without the 3D part.
 | demineur | 10.1 | 7.2 |
 | dix-par-boite | 23.5 | 12.1 |
 | echecs | 33.7 | 16.7 |
-| ecris-et-hop | 29.6 | 18.4 |
+| ecris-et-hop | 29.7 | 18.5 |
 | envahisseurs | 24.2 | 21.7 |
 | flipper | 29.9, and 13.4 for its part `ile-au-tresor` | 27.7 |
 | jardin-des-nombres | 7.4 | 4.6 |

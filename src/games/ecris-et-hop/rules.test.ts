@@ -214,12 +214,26 @@ describe('a round', () => {
     expect(stars('ba-teau', 'ra-deau')).toBe(1);
     // The same word again costs nothing; a thing that does not help, a real word or no word do.
     expect(stars('ba-teau', 'ba-teau', 'ra-deau')).toBe(1);
-    for (const wrong of ['ca-deau', 'peau', 'ba-peau', 'teau-ba']) {
+    for (const wrong of ['ca-deau', 'ba-peau', 'teau-ba']) {
       expect(stars(wrong, 'ba-teau', 'ra-deau')).toBe(0);
       expect(stars('ba-teau', wrong, 'ra-deau')).toBe(0);
       expect(stars(wrong, 'ba-teau', 'ra-deau', 'cor-de', 'é-chelle')).toBe(1);
     }
     expect([isWon(play('ba-teau', 'ra-deau')), isWon(play('ba-teau', 'ra-deau', 'cor-de', 'é-chelle'))]).toEqual([false, true]);
+  });
+
+  it('costs nothing the first time for one piece that is a word, then as any wrong word', () => {
+    const first = hop(wordOf(river(), 'peau'));
+    expect(first.answer.kind).toBe('alone');
+    // Nothing else has changed: the piece is still there, for another one to be joined to it.
+    expect(first.state).toEqual({ ...wordOf(river(), 'peau'), told: true });
+    const joinedTo = hop(pick(pick({ ...first.state, picked: [] }, 0)!, 1)!);
+    expect([joinedTo.answer.kind, joinedTo.state.stars, joinedTo.state.told]).toEqual(['helps', 1, true]);
+    const second = hop(first.state);
+    expect([second.answer.kind, second.state.wrong, second.state.help, second.state.tries]).toEqual(['real', true, 2, 1]);
+    // A piece that is no word is read again, as before.
+    const nothing = hop(wordOf(river(), 'ba'));
+    expect([nothing.answer.kind, nothing.state.wrong, nothing.state.told]).toEqual(['nothing', true, false]);
   });
 
   it('never takes help below 1 with one snail, and ends', () => {

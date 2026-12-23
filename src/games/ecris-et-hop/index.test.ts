@@ -151,6 +151,43 @@ describe('mistakes', () => {
     expect([star('ba-teau'), star('ca-deau'), star('ca-deau', 'ba-teau')]).toEqual([[1, 10], [0, 0], [0, 0]]);
   });
 
+  it('says once that one piece is not enough when it is a word: the star is still there, and the piece too', () => {
+    const game = at('pluie');
+    const { pieces } = trayOf('fr', 'pluie');
+    expect(say(game, 'pluie', 'mai')).toBe('Il me faut deux ou trois morceaux.');
+    expect(game.hint!.value).toBe('');
+    touchPieces(game, 'son', pieces); // after "mai", still on the rail
+    tap(game, ...middle(BUTTONS.go));
+    expect(game.status.value).toBe('Une maison ! Ça marche.');
+    expect(game.score.value).toBe(1);
+    const twice = at('pluie');
+    say(twice, 'pluie', 'son');
+    tap(twice, ...middle(BUTTONS.go));
+    expect(twice.status.value).toBe(fr.real);
+    advance(twice, 1);
+    say(twice, 'pluie', 'mai-son');
+    expect(twice.score.value).toBe(0);
+  });
+
+  it('gives at the second level a picture after a mistake, as its name says, and none before', () => {
+    const thought = (niveau: Level, wrong: boolean) => {
+      const game = create({ niveau, vue: '2d' }, 4);
+      const state = start(createRound(createRandom(4), niveau, 'fr'));
+      const pieces = piecesOf(state);
+      const first = pieces.indexOf(partsOf(wanted(state))[0]);
+      const other = pieces.findIndex((piece, i) => i !== first && write('fr', state.round.trays[0], [pieces[first], piece]).kind === 'nothing');
+      if (wrong) for (const rect of [trayRect(first, pieces.length), trayRect(other, pieces.length), BUTTONS.go]) tap(game, ...middle(rect));
+      if (wrong) expect(game.status.value).toBe(fr.nothing);
+      advance(game, 3);
+      const r = createRecordingRenderer(VIEW);
+      game.render(r);
+      // The paper over the snail, where the thing wanted is drawn in one colour.
+      return r.calls.some(({ method, args }) => method === 'rect' && args[0] === 8 && args[1] === 26 && args[3] === 76);
+    };
+    expect(meta.options![0].choices.map(({ label }) => label)).toEqual(['Avec des images', 'Image après une erreur', 'Avec plus de morceaux']);
+    expect([thought('images', false), thought('libre', false), thought('libre', true)]).toEqual([true, false, true]);
+  });
+
   it('says that "ca" alone is nothing', () => {
     expect(say(at('riviere'), 'riviere', 'ca')).toBe(fr.nothing);
     expect(say(at('route'), 'route', 'ca')).toBe(fr.nothing);
@@ -180,7 +217,9 @@ describe('mistakes', () => {
     advance(game, 1.5);
     expect(say(game, 'riviere', 'teau-ba')).toBe(fr.backwards);
     advance(game, 2);
-    expect(say(game, 'riviere', 'peau')).toBe(fr.real);
+    expect(say(game, 'riviere', 'peau')).toBe(fr.alone);
+    tap(game, ...middle(BUTTONS.go));
+    expect(game.status.value).toBe(fr.real);
     expect(said(game).filter((text) => text === 'peau')).toHaveLength(2);
   });
 
@@ -417,7 +456,7 @@ describe('drawing', () => {
 it('keeps every status within 38 characters, and the helps within 60, in both languages', () => {
   for (const t of [fr, en]) {
     const statuses = [
-      ...Object.values(t.obstacles), t.real, t.rare, t.nothing, t.backwards, t.again, t.accent('château'), t.empty, t.full, t.second, t.arrived,
+      ...Object.values(t.obstacles), t.real, t.rare, t.nothing, t.backwards, t.again, t.accent('château'), t.empty, t.alone, t.full, t.second, t.arrived,
       ...LANGS.flatMap((lang) => TRAYS[lang].flatMap(({ pieces, extra }) => [...pieces, extra].map((piece) => t.atPiece(piece, true)))), t.atButton(t.clear), t.atButton(t.go),
       ...LANGS.flatMap((lang) => THINGS[lang].map((thing) => t.helps(thing, lang))),
       ...LANGS.flatMap((lang) => THINGS[lang].filter(({ word }) => TRAYS[lang].some(({ appears }) => appears.some((one) => write(lang, trayOf(lang, 'riviere'), partsOf(one)).word === word))).map((thing) => t.appears(thing, lang))),

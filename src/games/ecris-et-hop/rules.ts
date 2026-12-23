@@ -17,7 +17,7 @@ export interface Written {
   /** The pieces lacked an accent. */
   readonly accentAdded: boolean;
 }
-export type Answer = Written | { readonly kind: 'again' | 'empty'; readonly word: string; readonly text: string; readonly thing?: Thing; readonly accentAdded: false };
+export type Answer = Written | { readonly kind: 'again' | 'alone' | 'empty'; readonly word: string; readonly text: string; readonly thing?: Thing; readonly accentAdded: false };
 
 export const MOST = 3;
 /** Snails in front of each obstacle: the round grows little by little. A second snail needs another word. */
@@ -82,6 +82,8 @@ export interface State {
   /** Obstacles passed without a wrong word, and whether there was one in front of this one. */
   readonly stars: number;
   readonly wrong: boolean;
+  /** The snail has said that a piece alone, even if it is a word, is not enough. It says so once in a round, and it costs nothing. */
+  readonly told: boolean;
 }
 
 /** Stars that win a round: more than chance finds. Every round comes to its end without them too. */
@@ -124,7 +126,7 @@ export function createRound(random: () => number, level: Level, lang: Lang): Rou
 }
 
 export const start = (round: Round): State =>
-  ({ round, at: 0, passed: 0, picked: [], here: [], written: [], help: 1, extended: false, streak: 0, misses: 0, late: 0, tries: 0, firstTry: 0, served: 0, helps: 0, stars: 0, wrong: false });
+  ({ round, at: 0, passed: 0, picked: [], here: [], written: [], help: 1, extended: false, streak: 0, misses: 0, late: 0, tries: 0, firstTry: 0, served: 0, helps: 0, stars: 0, wrong: false, told: false });
 
 export const isDone = ({ at, round }: State): boolean => at >= round.trays.length;
 /** Another snail waits behind the one that looks for a way. */
@@ -174,6 +176,10 @@ export function hop(state: State): { state: State; answer: Answer } {
   const pieces = piecesOf(state);
   const answer = write(round.lang, round.trays[at], picked.map((i) => pieces[i]));
   const { thing } = answer;
+  // The piece stays: another one can be joined to it.
+  if (picked.length === 1 && !state.told && (answer.kind === 'real' || answer.kind === 'rare')) {
+    return { state: { ...state, told: true }, answer: { kind: 'alone', word: answer.word, text: answer.text, accentAdded: false } };
+  }
   if (thing && here.includes(thing)) return { state: clear(state), answer: { kind: 'again', word: thing.word, text: thing.word, thing, accentAdded: false } };
   const tries = state.tries + 1;
   const written = thing && !state.written.includes(thing) ? [...state.written, thing] : state.written;
