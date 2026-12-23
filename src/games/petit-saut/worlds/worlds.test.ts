@@ -24,7 +24,7 @@ describe('worlds as data', () => {
     const kinds: Kind[] = [1, 2, 3];
     const { body, limb } = world.flyer.rig;
     const twins = [
-      ...Object.values(world.blocks), ...world.decor, ...world.sides, ...world.behind, ...world.far, world.spring, LANTERN, body,
+      ...Object.values(world.blocks), ...world.decor, ...world.sides, ...world.behind, ...world.far, ...Object.values(world.traps), ...(world.wall ? [world.wall] : []), world.spring, LANTERN, body,
       ...(limb ? [limb] : []),
       ...CART_SIZES.flatMap((size) => kinds.flatMap((kind) => [world.cart(size, kind, false), world.cart(size, kind, true)])),
       ...LOG_SIZES.flatMap((size) => [world.float(size, false), world.float(size, true)]),

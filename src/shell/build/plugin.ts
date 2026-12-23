@@ -63,7 +63,7 @@ export function gameCatalogue(): CataloguePlugin {
       return ASKED.test(id) || SHELF.test(id) ? `\0${id}` : null;
     },
     async load(id) {
-      if (isBuild && BOX.test(id)) return 'export const box = undefined;';
+      if (isBuild && BOX.test(id)) return [...(await readFile(id, 'utf8')).matchAll(/^export function (\w+)/gm)].map(([, name]) => `export const ${name} = undefined;`).join('\n');
       const theme = async () => {
         const found = await this.resolve(THEME);
         if (!found) throw new Error(`Not found: ${THEME}`);

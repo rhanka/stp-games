@@ -47,7 +47,7 @@ export function createCounter(): Counter {
     if (isAbout(chapter, 'crowd')) feats.crowd++;
     if (at.kind === 'path' && at.belt) feats.belts++;
     if (at.kind === 'path' && at.beat) feats[at.beat.kind]++;
-    if (at.kind === 'stream' && (at as Lane).items.some(({ dive }) => dive)) feats.dives++;
+    if (at.kind === 'stream' && !(at as Lane).trap && (at as Lane).items.some(({ dive }) => dive)) feats.dives++;
   };
 
   /** The lantern of the row where the hero stands: at once, also when a kite or a seed takes it there or puts it down. The ones that a giant reaches are not all on its row. */

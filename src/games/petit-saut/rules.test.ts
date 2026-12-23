@@ -382,7 +382,8 @@ describe('game instance', () => {
       let lanes: Lane[];
       let plan: Crossing;
       do {
-        while (mirror.rows[mirror.hog.row + 1].kind === 'meadow') playTo(game, mirror, mirror.hog.row + 1);
+        // One can stand for ever before a gate or on a leaf: not there.
+        while (mirror.rows[mirror.hog.row + 1].kind === 'meadow' || (mirror.rows[mirror.hog.row + 1] as Lane).trap) playTo(game, mirror, mirror.hog.row + 1);
         row = mirror.hog.row;
         const next = mirror.rows.findIndex((other, i) => i > row && other.kind === 'meadow');
         lanes = mirror.rows.slice(row + 1, next) as Lane[];
@@ -410,7 +411,7 @@ describe('game instance', () => {
   /** Hops forward until the hedgehog rolls up, and stops on that very step. */
   const playToRollUp = (seed: number) => {
     const game = create(seed);
-    for (let i = 0; i < 6000 && !ENDINGS.includes(game.status.value); i++) {
+    for (let i = 0; i < 30_000 && !ENDINGS.includes(game.status.value); i++) {
       if (i % 25 === 0) press(game, i % 125 === 100 ? aside(i) : 'up');
       game.update(STEP);
     }
@@ -429,8 +430,9 @@ describe('game instance', () => {
       }
       stop();
     }
-    // Meadow, path, stream, closed way, and the two endings.
-    expect([...seen].sort()).toHaveLength(6);
+    // Meadow, path, stream, closed way, the two endings, and the obstacles that were met.
+    const { traps } = dataOf('jardin').texts.fr;
+    expect([...seen].filter((status) => !Object.values(traps).includes(status))).toHaveLength(6);
     for (const status of seen) expect(status.length, status).toBeLessThanOrEqual(38);
   });
 
@@ -440,7 +442,7 @@ describe('game instance', () => {
       const seen = new Set<boolean>();
       for (let seed = 1; seed <= 40; seed++) {
         const game = create(seed, { monde: id });
-        const [, , first] = createWorld(createRandom(seed), 'calme', course).rows;
+        const [, , first] = createWorld(createRandom(seed), 'vif', course).rows;
         press(game, 'up');
         advance(game, 0.3);
         const special = isSpecial(first as Lane);
