@@ -23,7 +23,7 @@ export interface Scene {
   /** Legal moves of the selected piece. */
   readonly targets: readonly Move[];
   /** Keyboard cursor, or null when the keyboard is not in use. */
-  readonly focus: { readonly square: number; readonly onButton: boolean } | null;
+  readonly focus: { readonly square: number; readonly onButton: boolean; readonly button?: number } | null;
   /** Square under the finger while it is held down, or -1. */
   readonly hover: number;
   readonly drag: { readonly square: number; readonly x: number; readonly y: number } | null;
@@ -39,6 +39,17 @@ export interface Scene {
   readonly canTakeBack: boolean;
   /** Before the first move of the player: the 3D view says that it turns. */
   readonly showsHelp: boolean;
+  /** In a lesson: what it says, what it lights, and its two buttons. */
+  readonly school?: Lesson | null;
+}
+export interface Lesson {
+  readonly lit: readonly number[];
+  readonly arrow: { readonly from: number; readonly to: number } | null;
+  /** Around a square; `x`, `y` is its corner. */
+  drawLight(r: Renderer, x: number, y: number): void;
+  drawArrow(r: Renderer, x1: number, y1: number, x2: number, y2: number): void;
+  /** The sentence and the buttons. `focused`: the button of the keyboard, or -1. */
+  drawOver(r: Renderer, focused: number): void;
 }
 
 export interface Palette {
@@ -59,7 +70,15 @@ export function drawFlat(r: Renderer, scene: Scene): void {
   const colors = palette(r.theme);
   drawTable(r);
   drawBoard(r, scene, colors);
+  if (scene.school) for (const square of scene.school.lit) {
+    const { x, y } = squarePosition(square, scene.bottom);
+    scene.school.drawLight(r, x, y);
+  }
   drawPieces(r, scene);
+  if (scene.school?.arrow) {
+    const [from, to] = [squarePosition(scene.school.arrow.from, scene.bottom), squarePosition(scene.school.arrow.to, scene.bottom)];
+    scene.school.drawArrow(r, from.x + SQUARE / 2, from.y + SQUARE / 2, to.x + SQUARE / 2, to.y + SQUARE / 2);
+  }
   drawFocus(r, scene, colors);
   drawMark(r, scene, colors);
 }
@@ -67,6 +86,11 @@ export function drawFlat(r: Renderer, scene: Scene): void {
 /** Pieces taken, button and promotion choice: the same over the 2D board and over the 3D one. `room` is 0 over the 2D board. */
 export function drawOver(r: Renderer, scene: Scene, room = 0): void {
   const colors = palette(r.theme);
+  if (scene.school) {
+    scene.school.drawOver(r, scene.focus?.onButton ? scene.focus.button ?? 0 : -1);
+    if (scene.promotion) drawPromotion(r, scene, scene.promotion.index, colors);
+    return;
+  }
   const top = -scene.bottom as Side;
   // One above the other, as the players are: beside the button, never over what stands on the table.
   drawTaken(r, scene, top, TAKEN_Y[0], room);

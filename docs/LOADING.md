@@ -33,7 +33,8 @@ code of another one, or if the page loads the code of a game or the 3D renderer.
 ## The parts of a game
 
 A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
-`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has some: its two tables.
+`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). The pinball has two: its tables. Chess has one: `only: ['apprendre']` says that a single choice of the option needs a file, the school. The other
+choices come with the game, and that part is asked for when the player chooses it: the first time, it needs a connection.
 
 | | First part, the default choice | The others |
 | --- | --- | --- |
@@ -183,7 +184,7 @@ The games below are without the 3D part.
 | dames | 28.9 | 11.4 |
 | demineur | 10.2 | 7.3 |
 | dix-par-boite | 23.7 | 12.3 |
-| echecs | 34.3 | 16.8 |
+| echecs | 36.1; its part: `apprendre` 7.9 | 18.6 |
 | ecris-et-hop | 33.5 | 22.3 |
 | envahisseurs | 24.6 | 21.9 |
 | flipper | 31.2; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.7 | 26.9 |

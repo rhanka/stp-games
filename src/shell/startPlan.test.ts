@@ -43,6 +43,14 @@ it('leaves the levels in their place when two people play', () => {
   expect(plan(options, { mode: 'duo' })).toMatchObject({ level: 'niveau', row: 'mode', settings: ['tourner'], waiting: true });
 });
 
+it('puts the list of another way to play in the place of the levels', () => {
+  const options = [option('mode', ['ordinateur', 'duo', 'apprendre']), option('niveau', SCALE, { option: 'mode', value: 'ordinateur' }), option('lecon', ['a', 'b', 'c', 'd'], { option: 'mode', value: 'apprendre' })];
+  expect(plan(options, { mode: 'apprendre' })).toMatchObject({ level: 'lecon', row: 'mode', settings: [], ranked: false, pawns: false, waiting: false });
+  expect(plan(options, { mode: 'duo' })).toMatchObject({ level: 'niveau', waiting: true });
+  // It is downloaded when it is chosen, and stays among the ways to play.
+  expect(planStart({ options, parts: { option: 'mode', only: ['apprendre'] } }, { mode: 'apprendre' })).toMatchObject({ part: null, row: { id: 'mode' } });
+});
+
 it('uses the levels of the size of grid, and shows none for a size that has one only', () => {
   const options = [option('size', ['4', '6', '9']), option('level6', ['easy', 'medium', 'hard'], { option: 'size', value: '6' }), option('level9', ['easy', 'medium', 'hard'], { option: 'size', value: '9' })];
   expect(plan(options, { size: '9' })).toMatchObject({ level: 'level9', row: 'size', waiting: false });

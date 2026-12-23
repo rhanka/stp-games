@@ -68,7 +68,8 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 - A game for two players in turn gives `turn`, 0 for the side that starts and 1 for the other, and `robot`, the side of the computer. The shell
   then shows who plays at the top of the screen, all the time: do not write it again in the canvas.
 - A game whose round is told in steps gives `chapter`, the name of the step and its count: the capsule shows them with the score, in the place of the
-  name of the game. A `status` that begins with this name is then only for the screen readers. `src/games/flipper/` is an example.
+  name of the game. A `status` that begins with this name is then only for the screen readers. `src/games/flipper/` is an example. When only some choices need a file, `only` names them: `parts: { option: 'mode', only: ['apprendre'] }`. The others
+bring no file, `ctx.part` is then undefined, and the option stays among the usual choices, without pictures. `src/games/echecs/` is an example.
 - Options arrive complete: a missing or unknown choice is replaced by its default.
 - An option can carry `when: { option: 'mode', value: 'ordinateur' }`: the game page shows it only while the option `mode`
   has the value `ordinateur`. The game still receives a value for a hidden option and ignores it. The other option must
@@ -349,6 +350,19 @@ Both cameras are an `Orbit` (`src/gl3d/orbit.ts`): plain state, tested without a
 - **Touch** (`pick.ts`): `cardAt` finds the card under a finger, as it is drawn: lying, tilted or in the air, and with `spot` the place on that card. `groundAt` gives the place under the finger at a height, beside the view too.
 - **Around** (`around.ts`): `drawTray` is the cloth in its frame. On a wide screen, `drawAround` puts the lamp, the books, the cup and a thing of the game at the sides of the tray, as the things of `drawTable`, and
   `lookAround` moves the light of the lamp with it. A seated camera is fitted to another part of the view with `fitTo(area)`: call `seatColors` again after it.
+
+## A game that teaches
+
+`src/core/teacher.ts` holds the form of what a game tells a teacher, and nothing else: types, no code in the bundle. `moment()` gives the position in a form that
+the game can read back, the last moves, whose turn it is, the step of the lesson, the last mistake and the next idea. `src/games/echecs/school.ts` is an example.
+
+- **A fact, never an opinion.** Each `Fact` has a `kind` from a closed list of the game, what it is about, and its `basis`: the rules, a proof by every case, a calculation
+  that can be wrong further on, or an author. The sentences are written beside, one for each kind (`schoolTexts.ts`): "le pion peut prendre ta tour", not "mauvais coup".
+- **Nothing is given away by accident.** `lesson.told` goes from 0 to 3 with each help that the pupil asks for, and `next` never holds more than that.
+- The game names and draws its own `Ref`: `{ kind: 'move', id: 'd4d8' }` in chess, a turn of a face in a cube.
+- The key changes with the state: what was prepared for another key is not said any more.
+- **The lights and the text say the same.** A lesson writes its sentence over the board (`written`), and the status says it whole, with the squares that are lit.
+- `chapter` shows the lesson and its step in the bar. The place where the pupil stopped stays on the device, in an entry of the game.
 
 ## Toys on a table
 

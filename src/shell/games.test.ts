@@ -26,6 +26,7 @@ it('has a part for each choice of the option that names them, and no other', () 
   const named = Object.values(modules).flatMap(({ meta: { id, parts, options = [] } }) => {
     if (!parts) return [];
     const option = options.find((candidate) => candidate.id === parts.option);
+    if (parts.only) return parts.only.map((value) => `${id}/${value}`);
     expect(option?.default ?? parts.first, `${id}: the first part is the default`).toBe(parts.first);
     return (option?.choices ?? [{ value: parts.first }]).map(({ value }) => `${id}/${value}`);
   });

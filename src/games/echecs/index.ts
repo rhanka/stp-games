@@ -2,12 +2,13 @@ import type { GameModule } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { ChessGame } from './game';
 import { VIEW } from './layout';
+import { learn, lessonNames } from './texts';
 
 const module: GameModule = {
   meta: {
     id: 'echecs',
     title: 'Échecs',
-    summary: 'Mets le roi adverse en échec et mat, à deux ou contre l’ordinateur.',
+    summary: 'Mets le roi adverse en échec et mat, à deux ou contre l’ordinateur, ou apprends en cinq leçons.',
     learning: 'Anticiper, comparer plusieurs coups avant de choisir et tenir compte des intentions de l’autre.',
     rules: [
       'Touche une pièce, puis une case marquée : un point pour avancer, un anneau pour prendre. Tu peux aussi faire glisser la pièce.',
@@ -20,16 +21,18 @@ const module: GameModule = {
       'Prise en passant : un pion qui vient d’avancer de deux cases peut être pris comme s’il n’avait avancé que d’une.',
       'Un pion arrivé au bout devient une dame, une tour, un fou ou un cavalier, au choix.',
       'Partie nulle : pat, position répétée trois fois, cinquante coups sans prise ni coup de pion, ou trop peu de pièces pour faire mat.',
+      'Dans Apprendre, chaque leçon montre une idée, puis te la fait trouver sur d’autres positions. Elle reprend là où tu l’as laissée.',
       'Le bouton Annuler enlève le dernier coup. Contre l’ordinateur, il annule ton dernier coup et sa réponse.',
     ],
     players: '1-2',
     hands: 'one',
+    parts: { option: 'mode', only: ['apprendre'] },
     view: VIEW,
     options: [
       {
         id: 'mode',
         label: 'Adversaire',
-        choices: [{ value: 'ordinateur', label: 'L’ordinateur' }, { value: 'duo', label: 'Deux joueurs' }],
+        choices: [{ value: 'ordinateur', label: 'Ordinateur' }, { value: 'duo', label: 'Deux joueurs' }, { value: 'apprendre', label: learn.mode }],
         default: 'ordinateur',
       },
       {
@@ -42,6 +45,13 @@ const module: GameModule = {
         ],
         default: 'facile',
         when: { option: 'mode', value: 'ordinateur' },
+      },
+      {
+        id: 'lecon',
+        label: learn.lesson,
+        choices: [{ value: 'suite', label: learn.next }, ...Object.entries(lessonNames).map(([value, label]) => ({ value, label }))],
+        default: 'suite',
+        when: { option: 'mode', value: 'apprendre' },
       },
       {
         id: 'camp',

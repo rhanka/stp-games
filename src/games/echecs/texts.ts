@@ -87,5 +87,9 @@ export function describeEnding(ending: Ending, loser: Side, human: Side | null):
   }
 }
 
+/** The lessons, in the order of the path. The rest of what the school says is loaded with it: schoolTexts.ts. */
+export const lessonNames = { tour: 'La tour', parer: 'Parer l’échec', couloir: 'Le couloir', echelle: 'Deux tours', fourchette: 'La fourchette' };
+export const learn = { mode: 'Apprendre', lesson: 'Leçon', next: 'Continuer' };
+
 /** Over the 3D board, until the player has turned it or played. */
 export const HELP = 'Fais glisser la table pour tourner autour du plateau.';

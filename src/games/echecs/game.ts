@@ -1,18 +1,20 @@
 /** One round of chess: input, timing and sentences. The rules are in rules.ts, the drawing in view.ts. */
-import { signal } from '@preact/signals';
-import type { Action, GameContext, GameInstance, GameView, InputEvent, Outcome, Renderer, Renderer3D } from '../../core/contract';
+import { type Signal, signal } from '@preact/signals';
+import type { Action, Chapter, GameContext, GameInstance, GameView, InputEvent, Outcome, Renderer, Renderer3D } from '../../core/contract';
 import type { BoardEvent, BoardListener } from '../../gl3d/board/events';
 import { travelTime } from '../../gl3d/board/playback';
 import { soundsOf } from '../../gl3d/board/sounds';
 import { eventsOfMove, eventsOfTakeBack } from './events';
 import {
-  PROMOTION_PANEL, TAKE_BACK_BUTTON,
+  LESSON_BUTTONS, PROMOTION_PANEL, TAKE_BACK_BUTTON,
   inside, promotionAt, squareAt,
 } from './layout';
 import {
   BLACK, KING, PROMOTIONS, ROOK, WHITE, Match, castlingRook, isCastle, moveTo, squareFrom,
   type Move, type PlayedMove, type Side,
 } from './rules';
+import type { CreateSchool } from './parts/apprendre';
+import type { School } from './school';
 import { Search, type Level } from './search';
 import {
   describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName,
@@ -29,6 +31,8 @@ const MIN_THINKING_STEPS = 14;
 export const MAX_THINKING_STEPS = 17;
 /** Positions visited per step: under 1 ms on a desktop computer, a few milliseconds on a phone. */
 export const POSITIONS_PER_STEP = 3000;
+/** Positions that a lesson looks at in one go for its help: a mate with two rooks needs no more. */
+const HELP_POSITIONS = 60_000;
 /** A finger that moves further than this drags the piece. */
 const DRAG_DISTANCE = 7;
 
@@ -37,6 +41,8 @@ interface Press {
   y: number;
   /** Square of the player's own piece under the finger, or -1. */
   piece: number;
+  /** Button of the scene under it, or -1. */
+  button: number;
   wasSelected: boolean;
   /** The selected king can castle with this rook: a tap does it, sliding away takes the rook instead. */
   castles: boolean;
@@ -57,7 +63,7 @@ export class ChessGame implements GameInstance, Scene {
   bottom: Side;
   selected = -1;
   targets: Move[] = [];
-  focus: { square: number; onButton: boolean } | null = null;
+  focus: { square: number; onButton: boolean; /** Which one, in a lesson. */ button?: number } | null = null;
   hover = -1;
   drag: { square: number; x: number; y: number } | null = null;
   animation: { played: PlayedMove; progress: number } | null = null;
@@ -68,10 +74,15 @@ export class ChessGame implements GameInstance, Scene {
   /** Told of everything that happens: the 3D view, a sound, a test. */
   readonly listeners = new Set<BoardListener>();
   readonly view: GameView;
+  /** In the mode that teaches. The lesson then has the place of the buttons and of the message. */
+  readonly school: School | null;
+  readonly chapter?: Signal<Chapter>;
+  /** What a lesson says is written over the board, as long as it lasts. */
+  readonly written?: Signal<boolean>;
 
   /** Side of the only human player, or null when two players share the device. */
   private readonly human: Side | null;
-  private readonly level: Level;
+  private level: Level;
   private readonly turnsBoard: boolean;
   private readonly random: () => number;
   private lastFocus: number;
@@ -84,11 +95,12 @@ export class ChessGame implements GameInstance, Scene {
   private readonly solid: View3D;
 
   constructor(ctx: GameContext, fen?: string) {
-    const { mode, niveau, camp, plateau, vue, camera } = ctx.options;
+    const { mode, niveau, camp, plateau, vue, camera, lecon } = ctx.options;
     this.match = new Match(fen);
     this.random = () => ctx.random();
     this.level = niveau as Level;
-    if (mode === 'duo') this.human = null;
+    if (mode === 'apprendre') this.human = WHITE;
+    else if (mode === 'duo') this.human = null;
     else if (camp === 'hasard') this.human = ctx.random() < 0.5 ? WHITE : BLACK;
     else this.human = camp === 'noirs' ? BLACK : WHITE;
     this.robot = this.human === null ? undefined : this.human === WHITE ? 1 : 0;
@@ -113,8 +125,41 @@ export class ChessGame implements GameInstance, Scene {
     };
     this.listeners.add((events) => solid.show(events));
     if (ctx.sound) this.listeners.add(soundsOf(ctx.sound, 8, (distance) => (this.reducedMotion ? 0 : this.in3D ? travelTime(distance) : MOVE_TIME)));
+    this.school = mode === 'apprendre' ? this.createSchool(ctx.part as CreateSchool, lecon) : null;
+    if (this.school) {
+      this.level = 'difficile';
+      this.written = signal(true);
+      this.school.open();
+      this.chapter = signal(this.school.chapter);
+    }
     this.announce();
     this.startThinking();
+  }
+
+  private createSchool(create: CreateSchool, lesson: string): School {
+    const { match } = this;
+    return create({
+      match,
+      set: (fen) => {
+        match.restart(fen);
+        this.search = null;
+        this.animation = null;
+        this.clearSelection();
+        this.solid.restart();
+      },
+      show: (move) => this.play(move),
+      undo: () => this.takeBack(),
+      reply: () => this.startThinking(),
+      best: () => {
+        const search = new Search(match, this.level, () => 0);
+        search.run(HELP_POSITIONS);
+        return search.best;
+      },
+      leave: (message) => {
+        this.solid.camera.endChange();
+        this.outcome.value = { result: 'finished', message };
+      },
+    }, lesson);
   }
 
   get canTakeBack(): boolean {
@@ -123,7 +168,7 @@ export class ChessGame implements GameInstance, Scene {
   }
 
   get showsHelp(): boolean {
-    return this.match.history.length <= (this.human === BLACK ? 1 : 0);
+    return !this.school && this.match.history.length <= (this.human === BLACK ? 1 : 0);
   }
 
   private get in3D(): boolean {
@@ -142,7 +187,8 @@ export class ChessGame implements GameInstance, Scene {
       this.forgetTouch();
       return;
     }
-    if (this.match.ending) return;
+    if (this.match.ending && !this.school) return;
+    if (this.outcome.peek()) return;
     if (event.type === 'action') {
       if (event.phase === 'down') this.handleAction(event.action);
     } else if (event.type === 'pointer') {
@@ -155,6 +201,7 @@ export class ChessGame implements GameInstance, Scene {
     // A board about to turn round must not receive a move aimed at its previous layout. The 3D view shows the move for
     // longer, but it answers with the square that is seen: it does not wait more than the 2D one.
     if (this.animation && this.animation.progress < 1 && this.turnsBoard) return false;
+    if (this.school && this.school.phase !== 'try') return false;
     return !this.match.ending && (this.human === null || this.match.turn === this.human);
   }
 
@@ -182,7 +229,35 @@ export class ChessGame implements GameInstance, Scene {
   private readonly isKept = (square: number): boolean =>
     this.isTarget(square) || this.match.position.board[square] * (this.human ?? this.match.turn) > 0;
 
-  private readonly isOffButtons = (x: number, y: number): boolean => !this.promotion && !inside(TAKE_BACK_BUTTON, x, y);
+  private readonly isOffButtons = (x: number, y: number): boolean => !this.promotion && this.buttonAt(x, y) < 0;
+
+  /** A button of the scene at this point, or -1. */
+  private buttonAt(x: number, y: number): number {
+    return this.school ? LESSON_BUTTONS.findIndex((box, index) => this.school!.buttons[index] && inside(box, x, y)) : inside(TAKE_BACK_BUTTON, x, y) ? 0 : -1;
+  }
+
+  private pressButton(index: number): void {
+    if (!this.school) {
+      this.takeBack();
+      return;
+    }
+    this.cutAnimation();
+    this.clearSelection();
+    this.school.press(index);
+    this.follow();
+  }
+
+  /** After anything that a lesson has changed. The keyboard goes where the pupil needs it next. */
+  private follow(): void {
+    const { school, focus } = this;
+    if (!school) return;
+    this.chapter!.value = school.chapter;
+    if (focus) {
+      if (school.phase === 'try' || school.phase === 'wait') focus.onButton = false;
+      else [focus.onButton, focus.button] = [true, 1];
+    }
+    this.announce();
+  }
 
   /** The finger turns the view, or lost its touch: a piece in hand goes back, and stays selected. */
   private forgetTouch(): void {
@@ -209,9 +284,10 @@ export class ChessGame implements GameInstance, Scene {
   private handlePointer(phase: 'down' | 'move' | 'up' | 'cancel', x: number, y: number): void {
     if (phase === 'down') {
       this.focus = null;
-      this.press = { x, y, piece: -1, wasSelected: false, castles: false, open: false, late: false };
+      const button = this.buttonAt(x, y);
+      this.press = { x, y, button, piece: -1, wasSelected: false, castles: false, open: false, late: false };
       this.markPromotion(x, y);
-      if (this.promotion || inside(TAKE_BACK_BUTTON, x, y)) return;
+      if (this.promotion || button >= 0) return;
       if (!this.canPlay) {
         // With reduced motion nothing is seen moving, and the table has not turned: what is under the finger is what it touched.
         this.press.late = !(this.in3D && this.reducedMotion);
@@ -269,9 +345,9 @@ export class ChessGame implements GameInstance, Scene {
 
   private release(press: Press, x: number, y: number, square: number, dragged: boolean): void {
     if (press.late) return;
-    if (inside(TAKE_BACK_BUTTON, press.x, press.y)) {
+    if (press.button >= 0) {
       // Sliding off the button gives up, as with any button.
-      if (inside(TAKE_BACK_BUTTON, x, y)) this.takeBack();
+      if (this.buttonAt(x, y) === press.button) this.pressButton(press.button);
       return;
     }
     if (this.promotion) {
@@ -310,6 +386,10 @@ export class ChessGame implements GameInstance, Scene {
       // The first key only shows the cursor, so that nothing is played from an unseen place.
       this.focus ??= { square: this.lastFocus, onButton: false };
       if (this.promotion) this.promotion.index = 0;
+      else if (this.school) {
+        this.follow();
+        this.sayFocus();
+      }
       return;
     }
     if (this.promotion) {
@@ -318,18 +398,36 @@ export class ChessGame implements GameInstance, Scene {
     }
     const { focus } = this;
     if (action === 'primary') {
-      if (focus.onButton) this.takeBack();
+      if (focus.onButton) this.pressButton(focus.button ?? 0);
       else this.activate(focus.square);
     } else if (focus.onButton) {
       if (action === 'up') focus.onButton = false;
+      else if (this.school && action !== 'down') focus.button = this.nextButton(focus.button ?? 1);
+      this.sayFocus();
     } else {
       const { columns, rows } = this.solid.step(action === 'right' ? 1 : action === 'left' ? -1 : 0, action === 'down' ? 1 : action === 'up' ? -1 : 0);
       const row = (focus.square >> 3) + rows;
       const col = (focus.square & 7) + columns;
       if (row >= 0 && row < 8 && col >= 0 && col < 8) focus.square = row * 8 + col;
-      else if (action === 'down') focus.onButton = true; // the button is under the board, on the side of the player
+      else if (action === 'down') {
+        focus.onButton = true; // the button is under the board, on the side of the player
+        if (this.school) focus.button = this.nextButton(0);
+      }
       this.lastFocus = focus.square;
+      this.sayFocus();
     }
+  }
+
+  /** The other button of a lesson, or the only one that is there. */
+  private nextButton(from: number): number {
+    const { buttons } = this.school!;
+    return buttons[1 - from] ? 1 - from : from;
+  }
+
+  /** In a lesson the message is written over the board: the status is free to say where the keys have gone. */
+  private sayFocus(): void {
+    const { school, focus } = this;
+    if (school && focus) this.status.value = school.spokenAt(focus);
   }
 
   private handlePromotionAction(action: Action, promotion: { index: number }): void {
@@ -358,9 +456,10 @@ export class ChessGame implements GameInstance, Scene {
 
   /** Answers a touch on an empty square or on a piece of the other side, while no piece is selected. */
   private showMark(square: number): void {
-    if (square < 0) return;
+    if (square < 0 || (this.school && this.school.phase !== 'try')) return;
     this.mark = { square, progress: 0 };
     this.status.value = describeHint(this.match, this.human);
+    if (this.school) this.school.aside = this.status.value;
     this.tell([{ type: 'refused', at: square }]);
   }
 
@@ -381,6 +480,7 @@ export class ChessGame implements GameInstance, Scene {
     if (refusal) this.status.value = describeRefusal(refusal);
     else if (rooks) this.status.value = describeCastling(rooks);
     else this.status.value = describeSelection(match.position.board[square], square, count, match.check);
+    if (this.school) this.school.aside = count ? '' : this.status.value;
   }
 
   private deselect(): void {
@@ -433,12 +533,18 @@ export class ChessGame implements GameInstance, Scene {
     this.animation = dropped < 0 ? { played: this.match.last!, progress: 0 } : null;
     if (dropped >= 0) this.turnBoard();
     this.tell(eventsOfMove(this.match, dropped));
+    if (this.school) {
+      if (this.school.phase === 'try') this.school.played();
+      else if (this.school.phase === 'wait') this.school.replied();
+      this.follow();
+      return;
+    }
     this.announce();
     this.startThinking();
   }
 
   private takeBack(): void {
-    if (!this.canTakeBack) {
+    if (!this.canTakeBack && !this.school) {
       this.mark = null;
       this.status.value = 'Rien à reprendre pour l’instant.';
       return;
@@ -476,6 +582,11 @@ export class ChessGame implements GameInstance, Scene {
     // A finger that is still down was there for the turn before: nothing until it is down again.
     if (turn !== this.turn.peek()) this.forgetTouch();
     this.turn.value = turn;
+    if (this.school) {
+      this.school.aside = '';
+      this.status.value = this.school.spoken;
+      return;
+    }
     this.status.value = match.ending ? describeEnding(match.ending, match.turn, human) : describeTurn(match, human, tookBack);
   }
 
@@ -501,7 +612,10 @@ export class ChessGame implements GameInstance, Scene {
         }
       }
     }
-    if (this.match.ending) {
+    if (this.school) {
+      if (this.search) this.think(this.search);
+      else if (this.school.update(dt)) this.announce();
+    } else if (this.match.ending) {
       this.endTime += dt;
       if (reducedMotion || (this.endTime >= END_TIME && !this.solid.busy)) this.finish();
     } else if (this.search) {
