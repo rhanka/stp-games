@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { showsScene } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap, testTheme } from '../../core/testing';
 import { createRandom, randomInt } from '../../core/random';
 import { type BoardPieces, columnX, createBoardCamera, createSeatedCamera, findOpenSpot, projectBadge, pushPiece, rowZ } from '../../gl3d/board/board';
@@ -8,6 +9,7 @@ import { VERTEX_FLOATS } from '../../gl3d/geometry';
 import { pickCell, project } from '../../gl3d/picking';
 import { INSTANCE_FLOATS, Scene as Scene3D, sharedGeometry } from '../../gl3d/scene';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
+import type { Orbit } from '../../gl3d/orbit';
 import type { MutableVec3 } from '../../gl3d/types';
 import { ChessGame } from './game';
 import module from './index';
@@ -95,14 +97,20 @@ const record = (game: ChessGame) => {
 };
 /** What the 3D view reads of a game, to change a part of it. */
 const sceneOf = (game: ChessGame) => {
-  const { match, bottom, selected, targets, focus, hover, drag, held, animation, mark, promotion, canTakeBack } = game;
-  return { match, bottom, selected, targets, focus, hover, drag, held, animation, mark, promotion, canTakeBack, playerName: () => '' };
+  const { match, bottom, selected, targets, focus, hover, drag, held, animation, mark, promotion, canTakeBack, showsHelp } = game;
+  return { match, bottom, selected, targets, focus, hover, drag, held, animation, mark, promotion, canTakeBack, showsHelp, playerName: () => '' };
 };
 /** The view of a player who already sits at the table. */
 const seatedView = (scene: Parameters<typeof createView3D>[0]) => {
   const view = createView3D(scene);
-  view.update(1);
+  view.update(1, false);
   return view;
+};
+/** As two fingers do, in degrees from the view as it is. The rest of a gesture stops dead. */
+const turnBy = (camera: Pick<Orbit, 'turn'>, yaw: number, pitch = 0) => {
+  camera.turn({ phase: 'down', x: 164, y: 420 });
+  camera.turn({ phase: 'move', x: 164 - yaw / 0.5, y: 420 + pitch / 0.25 });
+  camera.turn({ phase: 'cancel', x: 0, y: 0 });
 };
 /** The square that the game finds under a touch, with its own idea of the useful ones. */
 const touched = (game: ChessGame, x: number, y: number): string => {
@@ -129,7 +137,7 @@ const types = (events: readonly BoardEvent[]) => events.map((event) => (event.ty
 
 describe('one game, two views', () => {
   it('opens in 3D, and gives way to the choice of the player', () => {
-    const opened = (options: Record<string, string>) => module.create(createTestContext({ meta, options })).render3d !== undefined;
+    const opened = (options: Record<string, string>) => showsScene(module.create(createTestContext({ meta, options })));
     expect(opened({})).toBe(true);
     expect(opened({ vue: '2d' })).toBe(false);
   });
@@ -408,12 +416,13 @@ describe('touch follows the drawing', () => {
   const KINDS = [1, 2, 3, 4, 5, 6] as Kind[];
 
   /** The view of a chosen piece, alone or absent. Every square can be reached: more than any piece can. */
-  const viewOf = (piece: number, square: number, bottom: Side, seated: boolean) => {
+  const viewOf = (piece: number, square: number, bottom: Side, seated: boolean, yaw = 0, pitch = 0) => {
     const game = create();
     game.match.position.board.fill(0);
     game.match.position.board[square] = piece;
     const view = createView3D({ ...sceneOf(game), bottom, selected: square }, seated);
-    view.update(1);
+    view.update(1, false);
+    turnBy(view.camera, yaw, pitch);
     const r3 = createRecordingRenderer3D(meta.view);
     r3.record({ render3d: (into) => view.draw(into) });
     return { view, r3 };
@@ -459,14 +468,22 @@ describe('touch follows the drawing', () => {
   };
 
   const AROUND = [[0, 0], [TOLERANCE, 0], [-TOLERANCE, 0], [0, TOLERANCE], [0, -TOLERANCE]];
+  /** The base view of each player, then a sample of the views that a finger can reach, from the lowest to the highest. */
+  const ANGLES = [
+    ...[WHITE, BLACK].map((bottom) => ({ bottom, yaw: 0, pitch: 0, squares: ['e4', 'a1', 'h8', 'b6'] })),
+    { bottom: WHITE, yaw: 45, pitch: -26, squares: ['e4', 'h1'] },
+    { bottom: WHITE, yaw: 100, pitch: 8, squares: ['e4', 'a8'] },
+    { bottom: WHITE, yaw: -150, pitch: 23, squares: ['e4', 'b6'] },
+    { bottom: BLACK, yaw: -35, pitch: -12, squares: ['d5', 'a1'] },
+  ];
   const cases = KINDS.flatMap((kind) => [WHITE, BLACK].map((side) => ({ kind, side })));
   it.each(cases)('kind $kind of side $side: its outline means the piece, the board beside it its own square', ({ kind, side }) => {
     for (const seated of [true, false]) {
-      for (const bottom of [WHITE, BLACK]) {
-        for (const name of ['e4', 'a1', 'h8', 'b6']) {
+      for (const { bottom, yaw, pitch, squares } of ANGLES) {
+        for (const name of squares) {
           const square = squareFrom(name);
-          const { view, r3 } = viewOf(kind * side, square, bottom, seated);
-          const shapes = drawnTriangles(r3, viewOf(0, square, bottom, seated).r3);
+          const { view, r3 } = viewOf(kind * side, square, bottom, seated, yaw, pitch);
+          const shapes = drawnTriangles(r3, viewOf(0, square, bottom, seated, yaw, pitch).r3);
           const covered = fill(shapes);
           const xs = shapes.flatMap(([ax, , bx, , cx]) => [ax, bx, cx]);
           const ys = shapes.flatMap(([, ay, , by, , cy]) => [ay, by, cy]);
@@ -484,9 +501,9 @@ describe('touch follows the drawing', () => {
               if (picked !== (hits ? square : ground)) wrong.push([x, y, hits > 0, picked]);
             }
           }
-          expect({ seated, bottom, name, wrong }).toEqual({ seated, bottom, name, wrong: [] });
-          expect(inside).toBeGreaterThan(200);
-          expect(outside).toBeGreaterThan(200);
+          expect({ seated, bottom, yaw, pitch, name, wrong }).toEqual({ seated, bottom, yaw, pitch, name, wrong: [] });
+          expect(inside).toBeGreaterThan(yaw ? 140 : 200); // turned by a corner, a square is smaller
+          expect(outside).toBeGreaterThan(yaw ? 140 : 200);
         }
       }
     }
@@ -889,7 +906,7 @@ describe('camera', () => {
     expect(option).toMatchObject({ default: 'assis', when: { option: 'vue', value: '3d' } });
     expect(option.choices.map(({ label }) => label)).toEqual(['Assis', 'Haut']);
     const game = create({ camera: 'haut' });
-    const above = createBoardCamera(meta.view, SIZE, SCENE_AREA);
+    const above = createBoardCamera(meta.view, SIZE, { fit: SCENE_AREA });
     expect(scene(game).camera!.views[0]).toEqual(above.views[0]);
     for (const name of names) expect(touched(game, ...shownCentre(game, name))).toBe(name);
   });
@@ -1144,6 +1161,290 @@ describe('scene', () => {
       }
       // The touch relies on this height.
       expect(Math.abs(top - HEIGHTS[kind])).toBeLessThan(0.08);
+    }
+  });
+});
+
+describe('turning around the board', () => {
+  type Phase = 'down' | 'move' | 'up' | 'cancel';
+  const finger = (game: ChessGame, phase: Phase, x: number, y: number) => game.input({ type: 'pointer', phase, x, y });
+  const drag = (game: ChessGame, from: [number, number], to: [number, number], steps = 6) => {
+    finger(game, 'down', ...from);
+    for (let i = 1; i <= steps; i++) {
+      finger(game, 'move', from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps);
+      game.update(STEP);
+    }
+    finger(game, 'up', ...to);
+  };
+  const eye = (game: ChessGame) => scene(game).camera!.views[0].view.join();
+  const TABLE: [number, number] = [60, 356];
+
+  it('turns from the table and from an empty square, and never plays, selects or asks anything', () => {
+    for (const from of [TABLE, centre('d5', WHITE), centre('a4', WHITE)] as [number, number][]) {
+      const game = start();
+      const events = record(game);
+      const [before, status] = [eye(game), game.status.value];
+      drag(game, from, [from[0] + 90, from[1] + 4]);
+      expect(eye(game)).not.toBe(before);
+      expect([game.selected, game.mark, game.held, game.status.value, events]).toEqual([-1, null, false, status, []]);
+      expect(game.view.moved.value).toBe(true);
+    }
+  });
+
+  it('never turns from a piece, a marked square, a button or the choice of a promotion', () => {
+    const game = start();
+    const before = eye(game);
+    drag(game, centre('e2', WHITE, '3d', 0.4), [40, 356]); // dropped on the table: it goes home, still chosen
+    expect([squareName(game.selected), game.match.history.length]).toEqual(['e2', 0]);
+    drag(game, centre('e4', WHITE), [40, 356]); // where the pawn can go
+    drag(game, centre('b8', WHITE, '3d', 0.4), [40, 356]); // a piece of the other player
+    drag(game, [TAKE_BACK_BUTTON.x + 20, TAKE_BACK_BUTTON.y + 20], [40, 356]);
+    expect([eye(game), game.match.history.length, game.view.moved.value]).toEqual([before, 0, false]);
+    const promotion = start({}, '7k/P7/8/8/8/8/8/K7 w - - 0 1');
+    tapMove(promotion, 'a7a8');
+    drag(promotion, TABLE, [200, 356]);
+    expect(promotion.view.moved.value).toBe(false);
+  });
+
+  it('takes a tap with a trembling or a slow finger for a tap: the move is played, the view stays', () => {
+    const game = start();
+    const before = eye(game);
+    tapSquare(game, 'e2');
+    const [x, y] = aim(game, 'e4');
+    finger(game, 'down', x, y);
+    for (let i = 0; i < 120; i++) {
+      finger(game, 'move', x + 4 * Math.sin(i / 5), y + 4 * Math.cos(i / 7));
+      game.update(STEP);
+    }
+    finger(game, 'up', x + 3, y - 2);
+    advance(game, 1);
+    expect([game.match.history.length, eye(game)]).toEqual([1, before]);
+    // On an empty square with nothing chosen, the tap still gets its answer.
+    tap(game, ...centre('d5', WHITE));
+    expect(game.mark?.square).toBe(squareFrom('d5'));
+  });
+
+  it('gives a piece in hand back to its square when a second finger comes, and turns', () => {
+    const game = start();
+    const before = eye(game);
+    const [x, y] = centre('e2', WHITE, '3d', 0.4);
+    finger(game, 'down', x, y);
+    finger(game, 'move', x, y - 60);
+    expect(game.drag).not.toBeNull();
+    // As `core/input.ts` sends it.
+    finger(game, 'cancel', x, y - 60);
+    turnBy(game.view, 40);
+    expect([game.drag, squareName(game.selected), game.match.history.length]).toEqual([null, 'e2', 0]);
+    expect(eye(game)).not.toBe(before);
+    // The chosen pawn is played from the new view, on the square that is seen.
+    tap(game, ...shownCentre(game, 'e4'));
+    expect(game.match.history).toHaveLength(1);
+  });
+
+  it('stops where a finger leaves the canvas, and forgets the touch', () => {
+    const game = start();
+    finger(game, 'down', ...TABLE);
+    finger(game, 'move', 200, 356);
+    finger(game, 'move', 900, -300);
+    finger(game, 'cancel', 900, -300);
+    advance(game, 1);
+    const left = eye(game);
+    finger(game, 'move', 20, 20);
+    advance(game, 1);
+    expect([eye(game), game.held, game.match.history.length]).toEqual([left, false, 0]);
+  });
+
+  it('plays a whole round from other sides, each touch on the square that is seen', () => {
+    const game = start({}, undefined, 3);
+    const random = createRandom(11);
+    for (let turn = 0; turn < 24 && !game.match.ending; turn++) {
+      turnBy(game.view, randomInt(random, 360), randomInt(random, 50) - 25);
+      const { legal } = game.match;
+      const move = legal[randomInt(random, legal.length)];
+      const [from, to] = [squareName(moveFrom(move)), squareName(moveTo(move))];
+      const { length } = game.match.history;
+      tap(game, ...shownCentre(game, from));
+      expect([turn, squareName(game.selected)]).toEqual([turn, from]);
+      // Its own mark, or the middle of its square where a piece hides everything: seen from low down.
+      tap(game, ...shownCentre(game, to));
+      if (game.promotion) tapBox(game, promotionTile(0));
+      if (game.match.history.length === length) game.input({ type: 'action', action: 'secondary', phase: 'down' });
+      else expect(squareName(moveTo(game.match.last!.move))).toBe(to);
+      advance(game, 1.2);
+    }
+    expect(game.match.history.length).toBeGreaterThan(18);
+  });
+
+  it('comes back to the base view, and says how to turn until the player knows', () => {
+    const game = start();
+    const [before, help] = [eye(game), 'Fais glisser la table pour tourner autour du plateau.'];
+    expect(overlay(game).texts()).toContain(help);
+    drag(game, TABLE, [250, 356]);
+    expect(overlay(game).texts()).not.toContain(help);
+    game.view.turn({ key: 'base', phase: 'down' });
+    advance(game, 0.5);
+    expect([eye(game), game.view.moved.value]).toEqual([before, false]);
+    const played = start();
+    tapMove(played, 'e2e4');
+    expect(overlay(played).texts()).not.toContain(help);
+  });
+
+  it('keeps every coordinate in view, wherever the eye is', () => {
+    const game = start();
+    for (let i = 0; i < 24; i++) {
+      turnBy(game.view, 15, i % 2 ? 24 : -26);
+      game.update(STEP);
+      const { calls } = overlay(game);
+      for (const label of [...'abcdefgh12345678']) {
+        const at = calls.flatMap((call) => (call.method === 'text' && call.args[0] === label ? [call.args] : []));
+        expect(at).toHaveLength(1);
+        const [, x, y, size] = at[0];
+        expect(x > 3 && x < meta.view.width - 3 && y > 40 && y < TAKE_BACK_BUTTON.y && size >= 10).toBe(true);
+      }
+    }
+  });
+});
+
+describe('from 3D to 2D and back, in the round', () => {
+  const change = (game: ChessGame) => game.view.turn({ key: 'switch', phase: 'down' });
+
+  it('falls on the 2D board, whatever the view, for both players', () => {
+    for (const camera of ['assis', 'haut']) {
+      for (const [side, camp] of [[WHITE, 'blancs'], [BLACK, 'noirs']] as const) {
+        const game = start({ mode: 'ordinateur', camp, camera });
+        turnBy(game.view, 70, 9);
+        change(game);
+        advance(game, 0.49);
+        const eye = scene(game).camera!;
+        advance(game, 0.1);
+        expect(game.view.shown.value).toBe('2d');
+        const last = scene(game).camera!;
+        expect(eye.views[0].view[6]).toBeGreaterThan(0.99);
+        const out: MutableVec3 = [0, 0, 0];
+        for (let square = 0; square < 64; square++) {
+          const corner = squarePosition(square, side);
+          for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+            const way = side === WHITE ? 1 : -1;
+            project(last, columnX(SIZE, square & 7) + way * (dx - 0.5), 0, rowZ(SIZE, square >> 3) + way * (dz - 0.5), out);
+            expect(Math.hypot(out[0] - corner.x - dx * SQUARE, out[1] - corner.y - dz * SQUARE)).toBeLessThan(0.5);
+          }
+        }
+      }
+    }
+  });
+
+  it('lays each piece down inside its own square, its head away from the player', () => {
+    for (const back of [false, true]) {
+      const game = start({ mode: 'ordinateur', camp: back ? 'noirs' : 'blancs' });
+      game.match.position.board.fill(0);
+      const square = squareFrom('d4');
+      game.match.position.board[square] = KING;
+      const view = seatedView(sceneOf(game));
+      view.camera.show('2d', true);
+      const r3 = createRecordingRenderer3D(meta.view);
+      r3.record({ render3d: (into) => view.draw(into) });
+      const cross = r3.shapes('box').filter(({ up }) => Math.abs(up[1]) < 0.1); // its bars stand up on nothing else
+      expect(cross.length).toBeGreaterThan(0);
+      const { x, y } = squarePosition(square, back ? BLACK : WHITE);
+      for (const { position } of cross) {
+        const out: MutableVec3 = [0, 0, 0];
+        project(r3.camera!, position[0], position[1], position[2], out);
+        expect(Math.abs(out[0] - x - SQUARE / 2)).toBeLessThan(6);
+        expect(out[1]).toBeGreaterThan(y - 1);
+        expect(out[1]).toBeLessThan(y + SQUARE / 2);
+      }
+    }
+  });
+
+  it('leaves the position, the chosen piece, the computer, the numbers of chance and the end as they were', () => {
+    const story = (changes: boolean) => {
+      const game = start({ mode: 'ordinateur', camp: 'blancs', niveau: 'moyen' }, undefined, 5);
+      const flip = () => {
+        if (!changes) return;
+        const { selected, targets } = game;
+        const [fen, status] = [game.match.position.toFen(), game.status.value];
+        change(game);
+        expect([game.selected, game.targets, game.match.position.toFen(), game.status.value]).toEqual([selected, targets, fen, status]);
+      };
+      const seen: string[] = [];
+      for (const [from, to] of [['e2', 'e4'], ['d2', 'd4'], ['g1', 'f3']]) {
+        flip();
+        const flat = () => game.view.shown.peek() === '2d';
+        const touch = (name: string) => {
+          const [x, y] = flat() ? centre(name, WHITE, '2d') : shownCentre(game, name);
+          tap(game, x, y);
+        };
+        if (changes) advance(game, 0.6);
+        touch(from);
+        flip();
+        if (changes) advance(game, 0.6);
+        expect(squareName(game.selected)).toBe(from);
+        touch(to);
+        advance(game, 0.1); // in the middle of the move
+        flip();
+        advance(game, 1.5);
+        seen.push(game.match.position.toFen());
+      }
+      return seen;
+    };
+    expect(story(true)).toEqual(story(false));
+  });
+
+  it('draws both while it changes, each text once, and the scene alone or the drawing alone at rest', () => {
+    const game = start();
+    tapSquare(game, 'e2');
+    change(game);
+    advance(game, 0.45);
+    expect(game.view.shown.value).toBe('both');
+    const { calls } = overlay(game);
+    const opacities = calls.flatMap((call) => (call.method === 'opacity' ? [call.args[0]] : []));
+    expect(opacities.some((value) => value > 0 && value < 1)).toBe(true);
+    expect(opacities.at(-1)).toBe(1);
+    expect(calls.filter((call) => call.method === 'text' && call.args[0] === 'Reprendre')).toHaveLength(1);
+    expect(scene(game).shapes().length).toBeGreaterThan(100);
+    advance(game, 0.2);
+    const flat = overlay(game);
+    expect(flat.calls.some(({ method }) => method === 'opacity')).toBe(false);
+    expect(flat.calls[0].method).toBe('clear');
+    change(game);
+    advance(game, 0.6);
+    expect(overlay(game).calls.some(({ method }) => method === 'clear' || method === 'opacity')).toBe(false);
+  });
+
+  it('ends at once under a touch, which counts in the new view', () => {
+    const game = start();
+    change(game);
+    advance(game, 0.2);
+    tap(game, ...centre('e2', WHITE, '2d'));
+    expect([game.view.shown.value, squareName(game.selected)]).toEqual(['2d', 'e2']);
+    change(game);
+    advance(game, 0.2);
+    tap(game, ...aim(game, 'e4'));
+    expect([game.view.shown.value, game.match.history.length]).toEqual(['3d', 1]);
+  });
+
+  it('turns nothing in 2D, and gives the board to the next player in both views', () => {
+    const game = start({ plateau: 'tourne' });
+    change(game);
+    advance(game, 0.6);
+    turnBy(game.view, 50);
+    tap(game, ...centre('e2', WHITE, '2d'));
+    tap(game, ...centre('e4', WHITE, '2d'));
+    advance(game, 0.4);
+    expect([game.bottom, game.view.moved.value]).toEqual([BLACK, false]);
+    change(game);
+    advance(game, 0.6);
+    expect(scene(game).camera!.views[0].view).toEqual(seatedCamera(true).views[0].view);
+  });
+
+  it('is there at the next step with reduced motion', () => {
+    const game = start();
+    scene(game, true);
+    overlay(game, true);
+    for (const shown of ['2d', '3d']) {
+      change(game);
+      game.update(STEP);
+      expect(game.view.shown.value).toBe(shown);
     }
   });
 });
