@@ -212,4 +212,6 @@ it('draws a halo as one shape, whose edge has nothing left', () => {
   expect(vertices).toHaveLength(6 * FLOATS_PER_VERTEX);
   // Half width, then alpha, which can go past 1, and the kind.
   expect([vertices[4], vertices[11], vertices[12]].map((value) => Math.round(value * 10) / 10)).toEqual([3, 1.4, 3]);
+  renderer.frame((r) => r.circle(5, 5, 3, [1, 0.5, 0, 1]));
+  expect(drawn[1][12], 'a plain circle').toBe(1);
 });
