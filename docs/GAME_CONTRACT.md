@@ -169,7 +169,7 @@ export interface GameModule {
 
 ### The look of a game
 
-`src/games/<id>/look.ts` says what the shell shows of the game around its own code. Only the build reads it: it weighs nothing in what the player downloads. Every field is optional, and so is the file.
+`src/games/<id>/look.ts` says what the shell shows of the game around its own code. Only the build reads it: it weighs nothing in what the player downloads. Every field is optional, and so is the file; the build names, in a warning, a game without this file or without a band.
 
 ```ts
 import type { GameLook } from '../../core/look';
@@ -197,7 +197,7 @@ cover: {
 },
 ```
 
-- Write it in `box.ts` beside `index.ts`, as `export function box(kit: BoxKit)`: a file of this name is left out of what the player downloads.
+- Write it in `box.ts` beside `index.ts`, as an exported function of any name, given to `cover.box`: a file of this name is left out of what the player downloads.
 - One subject, large, that says the game: two or three things, not the whole table. Three colours at most, and a ground that no neighbour on the shelf has.
 - It must be read at 104 px wide. The name of the game is written under it, not on it.
 - Look at it beside painted boxes with `npm run boxes` ([CATALOGUE.md](CATALOGUE.md)), and keep it under 1 kB.

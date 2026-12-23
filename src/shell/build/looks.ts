@@ -16,3 +16,13 @@ export function lookOf(id: string): GameLook & { band: string } {
   for (const letter of id) sum = (sum * 31 + letter.charCodeAt(0)) % 9973;
   return { band: HOUSE[sum % HOUSE.length], ...looks[`../../games/${id}/look.ts`] };
 }
+
+/**
+ * What a game did not say, in words for the log of the build: nothing else would tell that it has a colour of the house, no music, or the table of the living room
+ * only because its look.ts was forgotten.
+ */
+export const unsaid = (ids: readonly string[], known: Readonly<Record<string, GameLook>> = looks): string[] => ids.flatMap((id) => {
+  const look = known[`../../games/${id}/look.ts`];
+  if (!look) return `src/games/${id}/look.ts is missing: this game has a colour of the house and no music, at the table of the living room`;
+  return look.band ? [] : `src/games/${id}/look.ts gives no band: this game has a colour of the house`;
+});
