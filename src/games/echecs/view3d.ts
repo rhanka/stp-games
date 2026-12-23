@@ -4,18 +4,18 @@
  * the 2D view.
  */
 import type { InputEvent } from '../../core/contract';
-import { mix, withAlpha } from '../../gl/color';
+import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import {
-  BOARD_LIGHT, type BoardPieces, type TableColors, columnX, createBoardCamera, createOpenSpots, createSeatedCamera, drawArc, drawBoard,
-  drawCorners, drawDot, drawDust, drawFrame, drawRing, drawTable, firstSides, followSides, pickSquare, projectBadge, projectLabel,
-  pushPiece, rowZ,
+  type BoardPieces, columnX, createBoardCamera, createOpenSpots, createSeatedCamera, drawBoard, drawCorners,
+  drawDot, drawDust, drawFrame, drawRing, drawTable, firstSides, followSides, pickSquare, projectBadge, projectLabel, pushPiece, rowZ,
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
+import { type SeatColors, createArc, drawHelp, seatColors } from '../../gl3d/board/seat';
 import type { Orbit } from '../../gl3d/orbit';
 import { pickGround, project } from '../../gl3d/picking';
-import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
+import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { COLUMNS } from './events';
 import { BOARD, BOARD_TOP, CLEAR, HELP_Y, REACH, SCENE_AREA, SEATED_AREA, SQUARE, VIEW } from './layout';
 import { FOOT_RADIUS, HEIGHTS, type PieceColors, drawPiece3D, solidOf } from './pieces3d';
@@ -32,25 +32,17 @@ export const CHOSEN_LIFT = 0.1;
 
 /** Of a mark that a piece hides whatever its place, over that piece. */
 const THROUGH = 0.45;
-/** What is left of the arc after the first turn, and how fast it fades, per second. */
-const ARC_LEFT = 0.35;
-const ARC_FADE = 2;
 
 /** A colour for a light square, then for a dark one. */
 type Pair = readonly [light: Color, dark: Color];
 
 /** Every colour of a frame, mixed once for each theme. */
-interface Colors extends Palette {
-  look: SceneLook;
-  table: TableColors;
+interface Colors extends Palette, SeatColors {
   border: Color;
   plain: Pair;
   last: Pair;
   check: Pair;
   chosen: Pair;
-  dust: Color;
-  arc: Color;
-  knob: Color;
   /** Added to any of the others under the "?" badge. */
   corner: Color;
   white: PieceColors;
@@ -62,19 +54,14 @@ function createColors(theme: Theme): Colors {
   const { light, dark, lightSquare, darkSquare } = flat;
   const pair = (tint: Color, amount: number): Pair => [mix(lightSquare, tint, amount), mix(darkSquare, tint, amount)];
   const body = mix(dark, light, 0.26);
-  const wood = mix(theme.raised, theme.pieces[1], theme.dark ? 0.3 : 0.4);
   return {
     ...flat,
-    look: { background: theme.background, light: BOARD_LIGHT, ambient: 0.42, shadow: [dark[0], dark[1], dark[2], 0.42] },
-    table: { top: wood, plank: mix(wood, theme.raised, theme.dark ? 0.12 : 0.16), side: mix(wood, dark, 0.35) },
+    ...seatColors(theme, light, dark),
     border: mix(dark, theme.accent, 0.3),
     plain: [lightSquare, darkSquare],
     last: pair(theme.warning, 0.3),
     check: pair(theme.error, 0.45),
     chosen: pair(theme.accent, 0.35),
-    dust: mix(light, wood, 0.35),
-    arc: mix(theme.warning, dark, 0.2),
-    knob: mix(theme.warning, light, 0.45),
     corner: mix(theme.warning, dark, 0.35),
     white: { body: light, trim: body, shade: mix(light, dark, 0.4) },
     black: { body, trim: light, shade: dark },
@@ -149,10 +136,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
   let colors: Colors;
   /** Side to which the board is given. It follows the game once the last move has been shown. */
   let facing = scene.bottom;
-  /** 1, then less once the player knows that the board turns. */
-  let arc = 1;
-  const arcColor: [number, number, number, number] = [0, 0, 0, 1];
-  const knobColor: [number, number, number, number] = [0, 0, 0, 1];
+  const arc = createArc(camera, SIZE);
   /** 1 when the pieces lie on their squares, to become their 2D drawing. */
   let lying = 0;
   /** The mark of a check waits for the end of the move that gives it. */
@@ -181,10 +165,6 @@ export function createView3D(scene: Scene, seated = true): View3D {
     if (spotsOf !== scene.selected) spots.forget();
     spotsOf = scene.selected;
     return spots.at(square, point);
-  };
-  const fade = (out: [number, number, number, number], color: Color) => {
-    for (let i = 0; i < 3; i++) out[i] = colors.table.top[i] + (color[i] - colors.table.top[i]) * arc;
-    return out;
   };
   const checkedSquare = () => (match.check && calm ? match.position.kingSquare(match.turn) : -1);
 
@@ -288,11 +268,6 @@ export function createView3D(scene: Scene, seated = true): View3D {
     }
   };
 
-  const drawHelp = (r: Renderer) => {
-    const width = Math.min(BOARD, r.measureText(HELP, 12) + 16);
-    r.rect((BOARD - width) / 2, HELP_Y - 10, width, 20, withAlpha(r.theme.raised, 0.85), { radius: 10 });
-    r.text(HELP, BOARD / 2, HELP_Y, 12, r.theme.text);
-  };
 
   /** Writes in `point` the place of a badge on a square. */
   const findBadge = (square: number) => projectBadge(camera, SIZE, square, point);
@@ -322,7 +297,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
         followSides(camera, sides);
       }
       spots.update(dt, reducedMotion);
-      if (camera.turned) arc = reducedMotion ? ARC_LEFT : Math.max(ARC_LEFT, arc - ARC_FADE * dt);
+      arc.update(dt, reducedMotion);
     },
     draw(r3) {
       useTheme(r3.theme);
@@ -337,7 +312,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
       r3.begin(camera, colors.look);
       if (seated) {
         drawTable(r3, camera, SIZE, colors.table);
-        drawArc(r3, camera, SIZE, fade(arcColor, colors.arc), fade(knobColor, colors.knob));
+        arc.draw(r3, colors);
       }
       drawBoard(r3, SIZE, colors.border, colorOf, camera.rim);
       drawMarks(r3);
@@ -366,7 +341,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
       if (mark && findBadge(mark.square)) {
         drawQuestion(r, point[0], point[1], r.reducedMotion ? 1 : 0.6 + 0.4 * mark.progress, colors);
       }
-      if (scene.showsHelp && !camera.turned) drawHelp(r);
+      if (scene.showsHelp && !camera.turned) drawHelp(r, HELP, HELP_Y);
       if (opacity < 1) r.opacity(1);
     },
   };
