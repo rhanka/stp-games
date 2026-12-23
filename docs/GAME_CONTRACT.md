@@ -49,7 +49,7 @@ export interface GameMeta {
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
   weight?: 'light' | 'large';       // light when missing; see LOADING.md
-  parts?: { option: string; first: string }; // each choice of this option has a file parts/<value>.ts; see LOADING.md
+  parts?: { option: string; first?: string; only?: readonly string[] }; // each choice of this option, or those of `only`, has a file parts/<value>.ts; see LOADING.md
   energy?: Energy;                  // src/core/energy.ts; by category when missing
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
   fingers?: 2;                      // a second finger plays too; one is always enough
@@ -81,12 +81,15 @@ export interface GameOption {
   choices: { value: string; label: string; energy?: Energy }[]; // energy: when this choice changes that of the game
   default: string;
   when?: { option: string; value: string }; // shown only while another option has this value
+  rungs?: true;                    // a ladder: each choice is a level, named by its number, a little stronger than the one before
+  was?: Readonly<Record<string, string>>; // values of an earlier release, and the choice that each one is today
 }
 
 export interface GameContext {
   random(): number;                 // seeded; never use Math.random
   options: Readonly<Record<string, string>>;
-  prepared?: string;                // tutorial only: position to start from
+  prepared?: string;                // position to start from: a tutorial, a round to resume, the picture of the catalogue
+  progress?: string;                // what the game kept from earlier rounds; '' the first time
   did?(action: string): void;       // tutorial only: names what the player has just achieved
   sound?(effect: SoundEffect, after?: number): void; // plays a sound with what has just become visible, or `after` seconds later: MUSIC.md
 }
@@ -130,6 +133,9 @@ export interface GameInstance {
   view?: GameView;                          // only for a view that changes inside the round
   turn?: ReadonlySignal<0 | 1>;             // who plays, for two players in turn: 0 is the side that starts. Shown by the shell
   robot?: 0 | 1;                            // the one of the two that the computer plays, if any
+  saves?: ReadonlySignal<string>;           // the round, in the format of `ctx.prepared`; '' until there is something to keep
+  progress?: ReadonlySignal<string>;        // what outlives the round, 2 kB at most
+  panel?: ComponentType<PanelProps>;        // texts and controls over the scene, or under it on an upright screen. Only src/narrative/ gives one
   dispose(): void;
 }
 
@@ -143,8 +149,10 @@ export interface CoverRound {
 export interface GameCover {
   seed?: number;
   options?: Readonly<Record<string, string>>; // others keep their default
+  prepared?: string;                // position shown, given to `create` as `ctx.prepared`
   area?: { x: number; y: number; size: number }; // square of the view to show; default: the largest one, centred
   play?(round: CoverRound): void;   // default: a few inputs that suit most games
+  box?(kit: BoxKit): void;          // draws the box, in solid things; default: the 2D view, as a board on a table
 }
 
 export interface GameModule {
@@ -152,11 +160,32 @@ export interface GameModule {
   create(ctx: GameContext): GameInstance;
   cover?: GameCover;
   scene?: typeof SceneRenderer;             // with a `render3d`: the shared 3D renderer, from src/gl3d/renderer.ts, or one of docs/3D_GAMES.md for a slow device
+  kept?(progress: string): string;          // what the page of the game says of the progress kept; '' for nothing
   voice?: { create: typeof createVoice; start: Spoken }; // optional: says the task aloud, { fr, en } of one or two sentences. See VOICE.md
 }
 ```
 
 `src/games/<id>/index.ts` default-exports a `GameModule`. Pure rules live in `rules.ts` (no DOM, no GL), tested in `rules.test.ts`.
+
+### The box of a game
+
+`cover.box` draws what the player sees on the shelf. The kit is in `src/core/box.ts`: `room` (ground, far colour, eye, night), `block`, `ball`, `turned`, `cut`, `rod`, `group`, and `view`, the 2D view of the game.
+
+```ts
+cover: {
+  box({ room, block, ball, group }) {
+    room({ ground: '#4a90a4', far: '#2a5f78' });
+    block([0, 0.5, 0], [1, 1, 1], '#c98a4b', 0.06);
+    group({ at: [0.7, 1.2, 0], turn: [0, 20, 0] }, () => ball([0, 0, 0], 0.4, { color: '#e8483c', gloss: 0.6 }));
+    block([-0.9, 0.05, 0.5], [0.6, 0.06, 0.8], { color: '#fff6e0', print: (r) => r.circle(50, 60, 20, [0.9, 0.2, 0.2, 1]) });
+  },
+},
+```
+
+- Write it in `box.ts` beside `index.ts`, as `export function box(kit: BoxKit)`: a file of this name is left out of what the player downloads.
+- One subject, large, that says the game: two or three things, not the whole table. Three colours at most, and a ground that no neighbour on the shelf has.
+- It must be read at 104 px wide. The name of the game is written under it, not on it.
+- Look at it beside painted boxes with `npm run boxes` ([CATALOGUE.md](CATALOGUE.md)), and keep it under 1 kB.
 
 ## Renderer (`src/gl/`)
 
@@ -172,6 +201,9 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - It emits `round-start` and `round-end` (game id, timestamps, active play time) to a `SessionPolicy`, and tells it about the active
   time while the round runs. The policy can refuse a new round, or stop the current one. A game never sees any of this.
   The policies of the site are in `src/shell/roundPolicy.ts`; they are the [educational mode](LEARNING_MODE.md) and the [time limits](TIME_LIMITS.md).
+- A game that `saves` is resumed: the shell keeps its latest position on the device (`src/shell/saved.ts`), and the page of the game offers "Reprendre". A round that ends leaves nothing
+  to resume. `progress` stays until the player erases it. Nothing of this leaves the device.
+- A game with a `panel` fills the screen with its picture. The panel runs each control through `act`, which works as an input: nothing outside the round.
 - A game whose only end is a defeat declares `meta.endless`, and `atRest` tells when its round can be stopped without cutting a gesture.
 - Nothing leaves the device: no network call at runtime except the shell and the service worker fetching the files of the site, no advert, tracker, account, chat or external font.
 
@@ -232,7 +264,7 @@ export const texts = spoken({ fr, en });
 - Everything heard is also seen or written, so that a round without the sound misses nothing. See [MUSIC.md](MUSIC.md).
 - Original names, art, sounds and layouts. No third-party brand in code or UI.
 - Computer opponents answer within 300 ms on a phone and never block the frame loop for longer.
-- `npm run check` passes (types, unit tests, build).
+- `npm run check` passes (types, unit tests, build). Between two of them, `npm run test:game -- <id>` is enough: the types, the unit tests of the game and of what it uses.
 
 ## Workstation rule
 

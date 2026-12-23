@@ -214,6 +214,33 @@ export const more = ({ glyph, wrap, decal, rot, apple, applePaint, BRASS }) => (
     },
     paint: (m) => { setC(m === 1 ? lin('#f6bf3c') : m === 2 ? lin('#d99a55') : m === 3 ? lin('#f0892b') : m === 4 ? lin('#fff3df') : m === 5 ? [1, 1, 1] : m === 6 ? INK : m === 7 ? lin('#ef8f9a') : m === 8 ? lin('#d8333f') : m === 9 ? lin('#fbefd6') : lin('#7a3d17'), m === 3 || m === 4 ? 0.3 : 0.5); if (m === 3 || m === 4) C.wrap = 0.35; },
   }) },
+  // a cube of our own, its top row on the way round
+  cube: { bg: ['#4d7f97', '#2f586e'], cam: [0.1, 3.0, 5.2, 0, 0.42, 0, 33], build: () => {
+    const S = 0.48, paints = ['#6b2f82', '#dd4b3e', '#e58a12', '#f4ecd8', '#74b3ea', '#0f7f74'].map(lin), dark = lin('#1b2130');
+    // Rows from the top; the sides that nobody sees have one colour.
+    const front = [2, 2, 4, 0, 2, 2, 5, 2, 1], right = [1, 1, 5, 1, 1, 3, 2, 1, 4], up = [0, 3, 0, 0, 0, 5, 1, 0, 0];
+    const round = (v) => max(-1, min(1, floor(v + 0.5)));
+    /** The place in the cube, in small cubes; the top row is turned. */
+    const local = (x, y, z, isTop) => { const [u, w] = rot(x, z, isTop ? 1.12 : 0.62); return [u / S, (y - 0.72) / S, w / S]; };
+    const layer = (x, y, z, isTop, put) => {
+      const [u, v, w] = local(x, y, z, isTop), a = round(u), b = isTop ? 1 : min(0, round(v)), c = round(w), [p, q, r] = [u - a, v - b, w - c];
+      put(sdBox(p, q, r, 0.49, 0.49, 0.49, 0.09) * S, 1);
+      const tile = (n, s, t) => sdBox(n, s, t, 0.035, 0.405, 0.405, 0.03);
+      if (a) put(tile(p - a * 0.495, q, r) * S, a > 0 ? 20 + right[(1 - b) * 3 + 1 - c] : 24);
+      if (c) put(tile(r - c * 0.495, p, q) * S, c > 0 ? 30 + front[(1 - b) * 3 + a + 1] : 35);
+      if (b > 0) put(tile(q - 0.495, p, r) * S, 40 + up[(c + 1) * 3 + a + 1]);
+    };
+    const sign = (i, s, t) => (i === 0 ? len2(s, t) - 0.16 : i === 1 ? max(-t - 0.13, abs(s) * 0.87 + t * 0.5 - 0.1) : i === 2 ? abs(s) + abs(t) - 0.2 : i === 3 ? abs(len2(s, t) - 0.14) - 0.04 : i === 4 ? max(abs(s) - 0.19, abs(t) - 0.055) : min(max(abs(s) - 0.18, abs(t) - 0.055), max(abs(t) - 0.18, abs(s) - 0.055)));
+    return {
+      put: (x, y, z, put) => { layer(x, y, z, false, put); layer(x, y, z, true, put); },
+      paint: (m, x, y, z) => {
+        if (m === 1) { setC(dark, 0.35); return; }
+        const color = m % 10, [u, v, w] = local(x, y, z, m >= 40 || y > 0.72 + S / 2), [p, q, r] = [u - round(u), v - round(v), w - round(w)];
+        const [s, t] = m < 30 ? [-r, q] : m < 40 ? [p, q] : [p, -r];
+        setC(mixC(paints[color], color === 2 || color === 3 || color === 4 ? INK : [1, 1, 1], 0.32 * smooth(0.012, -0.012, sign(color, s, t))), 0.55);
+      },
+    };
+  } },
   // a little tug, its crystals, and a comet
   asteroides: { bg: ['#43357a', '#1c1740'], cam: [0.1, 1.6, 6.5, 0.1, 1.14, 0, 33], night: true, floor: ['#2b2359', '#2b2359'], stars: true, build: () => ({
     put: (X, Y, Z, put) => {

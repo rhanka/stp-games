@@ -161,7 +161,7 @@ export interface Rail {
   readonly spread: number;
   readonly floor: number;
   readonly lands: number;
-  /** The two walls at its foot, left then right; empty without `solid`. */
+  /** The walls at its foot: left, right, then the end between them; empty without `solid`. */
   sides: Place[][];
   /** The way in. */
   readonly dx: number;
@@ -375,7 +375,9 @@ export function compile(table: Table, levelName: LevelName = 'classic'): World {
     const ex = after[0] - pts[end - 1][0];
     const ez = after[2] - pts[end - 1][2];
     const el = length(ex, ez) || 1;
-    chain(up ? [g0, [(g0[0] + g1[0]) / 2 + (ex / el) * up, (g0[1] + g1[1]) / 2 + (ez / el) * up], g1] : [g0, g1], side);
+    const close: Place[] = up ? [g0, [(g0[0] + g1[0]) / 2 + (ex / el) * up, (g0[1] + g1[1]) / 2 + (ez / el) * up], g1] : [g0, g1];
+    made.sides.push(close);
+    chain(close, side);
   }
 
   const floors: Floor[] = (table.floors ?? [{}]).map((f) => ({ pull: f.pull ?? PULL, cells: Array.from({ length: COLUMNS * ROWS }, () => []) }));

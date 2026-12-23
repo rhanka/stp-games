@@ -12,7 +12,7 @@ table of the living room and the garden, by day (`-light`) and in the evening (`
 | The end of a round (`reference/end-won-*`, `end-lost-*`, `end-draw-*`) | the 3D engine: the camera goes down to the fallen king, or to the two kings that stand | the game is there already |
 | Boxes, featured games, shelf, places of the start screen, level characters, stars, the family asleep | files | they are needed before any game is loaded, or without one |
 | Icons, small pawns, ticks | `theme/icons.svg` | they take the colour of their button |
-| A game that has no painted box yet | its own drawing, as today, on the colour of its box | a new game never waits for a picture |
+| A game that has no painted box | the box that it draws itself, in the light of the painted ones ([CATALOGUE.md](../CATALOGUE.md)) | a new game never waits for a picture |
 
 ## 2. Files
 
@@ -30,7 +30,7 @@ Sizes in CSS pixels on a phone of 360. Weights in kB (1 kB = 1,000 bytes), real 
 | `part-<game>-<part>`: a table of the pinball, on the choice before a round, the same in both lights | 120 x 80 | 3.5, 4.3, 4.7 | 12.5 |
 | `nap`: the family asleep in the garden, when the minutes are used up | 360 x 420 | 17.7, 17.8 | 17.7, 17.8 |
 
-The build prints what one light weighs, and [LOADING.md](../LOADING.md) keeps the figures. The start of a game loads one place, one shade and three characters: 28 to 42 kB.
+The build prints what one light weighs, and [LOADING.md](../LOADING.md) gives the limits. The start of a game loads one place, one shade and three characters: 28 to 42 kB.
 
 ## 3. Nothing of this in the core
 
@@ -78,7 +78,7 @@ Quality 48 for a box, 50 for a featured game, a place or a character, 60 for a s
 unit of the page: 22% less than quality 62 to 76 without the filter, and no difference to be seen. The next step, if a light comes near its limit again, is AVIF: 31% less at the same likeness, measured on eight of them.
 
 Plain Node, no graphics card; the whole set takes about three minutes on eight threads. `sharp` writes the files and is not a dependency of the app. Caprasimo and Gabarito (`fonts/`) must be installed for the
-letters and the numbers on the pieces. Without Gabarito, the letters are empty squares, and `sharp` does not read the WOFF2 files of `fonts/`: `box-solitaire-en`, the cards K, Q and A, was painted with the outlines of `src/games/solitaire/letters.ts` in place of the text. `box-flipper` is not from the studio: it is the game itself, the ball aboard the ship, cut and made smaller. So are the `part-flipper-*`: each table in its busiest picture.
+letters and the numbers on the pieces. Without Gabarito, the letters are empty squares, and `sharp` does not read the WOFF2 files of `fonts/`: `box-solitaire-en`, the cards K, Q and A, was painted with the outlines of `src/games/solitaire/letters.ts` in place of the text. `box-flipper` is not from the studio: it is the game itself, the ball aboard the ship, cut and made smaller. So are the `part-flipper-*`: each table in its busiest picture. The three `part-poudre-d-escampette-*` are the scene of the game too, drawn by the formulas of the shaders in plain numbers, quality 48.
 They are written with the settings of the studio: quality 48 for the parts, and 24 for the box, full of small things, which looks the same as before and weighs 7% less.
 A new game: one entry in `covers-more.mjs`: a shape for each thing, a colour for each material, a camera. The subject stays in the upper two thirds, away from the band.
 

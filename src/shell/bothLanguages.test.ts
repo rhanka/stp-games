@@ -13,10 +13,10 @@ const FRENCH = /\p{L}[ \u00a0\u202f][:;!?](?=\s|$)|[àâçèéêëîïôùûœ«
 const ENGLISH = /(?<![\p{L}-])(?:the|and|you|your|with|of|is|are|to|for|from|this|that|it|in|then|two|three|player|level|view|easy|medium|hard|undo|hint|play|move|card|cards)(?![\p{L}-])/iu;
 const FOREIGN = { fr: ENGLISH, en: FRENCH };
 
-/** Names, a move of chess, and the accents that a rule speaks of. */
-const ANYWHERE = /Léo|Pépin|Zélie|[Ee]n passant|such as ç with C or ê with E|^(?:fr|en)$/g;
+/** Names, a word that English has kept with its accent, a move of chess, and the accents that a rule speaks of. */
+const ANYWHERE = /Léo|Pépin|Zélie|Yaël|Délia|[Cc]afé|[Ee]n passant|such as ç with C or ê with E|^(?:fr|en)$|\{\w+\}/g;
 /** The same word in both languages. */
-const SAME = [...SAME_TITLES, 'Mode', 'Page', 'Score', 'Multiplication', 'Notes', 'Volcan', 'Triangle', 'Bonus', 'Flippers', 'Camp', 'Record 12'];
+const SAME = [...SAME_TITLES, 'Nox', 'Vesper', 'Bison', 'Moka', 'Suie', 'Croc', 'Bulldog', 'Mode', 'Page', 'Score', 'Multiplication', 'Notes', 'Volcan', 'Triangle', 'Bonus', 'Flippers', 'Camp', 'Record 12'];
 /** Games whose words to read or to write have their own option. The words of the other language are then meant to be there. */
 const WORDS = 'langue';
 
@@ -80,10 +80,10 @@ const gameOf = (language: Language, id: string) => site[language].modules.find((
 /** Every string of the page of a game, in the same order in both languages. */
 const pageOf = ({ meta }: GameModule) => [
   meta.title, meta.summary, meta.learning, ...meta.rules.flat(), ...(meta.tutorial ?? []).flatMap(({ text, keys }) => [text, keys ?? '']),
-  ...(meta.options ?? []).flatMap(({ label, choices }) => [label, ...choices.map((choice) => choice.label)]),
+  ...(meta.options ?? []).flatMap(({ label, choices }) => [label, ...choices.flatMap((choice) => [choice.label, choice.says ?? ''])]),
 ];
 const left = (texts: readonly string[], language: Language) =>
-  [...new Set(texts)].filter((text) => FOREIGN[language].test(text.replace(ANYWHERE, '')));
+  [...new Set(texts)].filter((text) => FOREIGN[language].test(text.replace(ANYWHERE, 'Zed')));
 
 /** Calls every function with likely values, and leaves out what it refuses. */
 function written(value: unknown): string[] {
@@ -174,8 +174,21 @@ it('gives each game its own name in both languages', () => {
 
 const files = import.meta.glob<{ fr?: object; en?: object; FR?: object; EN?: object }>(['../games/*/texts.ts', '../games/*/stories/*.ts', '!../games/*/stories/index.ts'], { eager: true });
 
+/** The texts of a game that is a story: { fr, en } at each place, whatever the depth. */
+const stories = import.meta.glob<object>('../games/*/scenario.json', { eager: true, import: 'default' });
+const pairs = (value: unknown): { fr: string; en: string }[] =>
+  !value || typeof value !== 'object' ? [] : 'fr' in value && 'en' in value ? [value as { fr: string; en: string }] : Object.values(value).flatMap(pairs);
+
 it('has every sentence in both languages, also those that no first moment shows', () => {
-  expect(Object.keys(files).map((file) => file.split('/')[2]).filter((id, i, all) => all.indexOf(id) === i)).toEqual(ids);
+  const told = [...Object.keys(files), ...Object.keys(stories)].map((file) => file.split('/')[2]);
+  expect([...new Set(told)].sort()).toEqual(ids);
+  for (const [file, story] of Object.entries(stories)) {
+    const found = pairs(story);
+    expect(found.length, file).toBeGreaterThan(20);
+    expect(found.filter(({ fr, en }) => !fr.trim() || !en.trim()), file).toEqual([]);
+    expect(left(found.map(({ en }) => en), 'en'), file).toEqual([]);
+    expect(left(found.map(({ fr }) => fr), 'fr'), file).toEqual([]);
+  }
   for (const [file, { fr, en, FR = fr, EN = en }] of Object.entries(files)) {
     expect(shape(EN), file).toEqual(shape(FR));
     expect(left(written(EN), 'en'), file).toEqual([]);

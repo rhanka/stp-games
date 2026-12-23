@@ -16,6 +16,16 @@ it('gives each round the part that its options name, or the first one', () => {
   expect([partOf(module, { tale: 'b' }), partOf(module, {})]).toEqual(['b', 'a']);
 });
 
+it('asks nothing for a choice that has no part', () => {
+  const some = { ...meta, parts: { option: 'tale', only: ['b'] } } as GameModule['meta'];
+  const module = withParts({ meta: some, create }, (value) => (value === 'b' ? 'part b' : undefined));
+  expect([partOf(module, { tale: 'a' }), partOf(module, {}), partOf(module, { tale: 'b' })]).toEqual([undefined, undefined, 'b']);
+  module.create(context({ tale: 'a' }));
+  expect(create.mock.lastCall![0].part).toBeUndefined();
+  module.create(context({ tale: 'b' }));
+  expect(create.mock.lastCall![0].part).toBe('part b');
+});
+
 it('does not start a round without its part', () => {
   const module = withParts({ meta, create }, () => undefined);
   create.mockClear();

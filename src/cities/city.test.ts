@@ -1,0 +1,128 @@
+import { describe, expect, it, vi } from 'vitest';
+import { testTheme } from '../core/testing';
+import { createPerspectiveCamera } from '../gl3d/camera';
+import type { Level } from '../gl3d/quality';
+import { Scene } from '../gl3d/scene';
+import { type City, createCity, drawCity, SHARE } from './city';
+import { canWrite } from './letters';
+import { markRoad } from './mark';
+import { type Path, pathOf } from './path';
+import { PARIS } from './places/paris';
+import { PARIS_POINTS } from './places/parisPoints';
+import { BELLE_EPOQUE } from './themes/belleEpoque';
+import { CARTOON } from './themes/cartoon';
+import { CYBERPUNK } from './themes/cyberpunk';
+import { TODAY } from './themes/today';
+
+const path = pathOf(PARIS.knots);
+/** Metres of the radius at i, from the way `reach` metres before and after. */
+const radius = ({ length, wayX, wayZ }: Path, i: number, reach: number): number => {
+  const [a, b] = [(i + length - reach) % length, (i + reach) % length];
+  return (reach * 2) / Math.max(1e-6, Math.abs(Math.atan2(wayX[a] * wayZ[b] - wayZ[a] * wayX[b], wayX[a] * wayX[b] + wayZ[a] * wayZ[b])));
+};
+const THEMES = [CYBERPUNK, TODAY, BELLE_EPOQUE, CARTOON];
+const camera = createPerspectiveCamera({ width: 1280, height: 720 }, { distance: 10 });
+const sightAt = (s: number) => ({ x: path.x[s] - path.wayX[s] * 6, z: path.z[s] - path.wayZ[s] * 6, lookX: path.wayX[s], lookZ: path.wayZ[s], wide: 1.1 });
+
+/** One frame at each place, once everything that it asks for is made. */
+function* drive(city: City, level: Level, step: number) {
+  const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level });
+  for (let s = 0; s < path.length; s += step) {
+    for (let i = 0; i < 300 && (i < 4 || !city.ready); i++) {
+      scene.begin(camera);
+      drawCity(scene, city, sightAt(s), s, true);
+    }
+    yield { s, ...scene.stats() };
+  }
+}
+
+describe('Paris', () => {
+  it('is a circuit that one can race on', () => {
+    expect(path.length).toBeGreaterThan(1900);
+    let straight = 0;
+    for (let i = 0; i < path.length; i++) if (radius(path, i, 5) > 200) straight++;
+    expect(straight / path.length).toBeLessThan(0.8);
+  });
+
+  it('has no bend under 20 metres, whatever the way to measure it', () => {
+    const dense = pathOf(PARIS_POINTS);
+    const coarse = pathOf(PARIS.knots.map(([x, y, z, half]) => [Math.round(x * 10) / 10, y, Math.round(z * 10) / 10, half] as const));
+    for (const line of [path, dense, coarse]) for (const reach of [4, 5, 6, 8]) {
+      for (let i = 0; i < line.length; i++) if (radius(line, i, reach) < 20.5) throw new Error(`${i} m: ${radius(line, i, reach).toFixed(1)} m, felt over ${reach * 2} m`);
+    }
+  });
+
+  it('is the same road as a list of points and as knots', () => {
+    expect(PARIS_POINTS.length).toBe(path.length);
+    PARIS_POINTS.forEach(([x, y, z, half], i) => {
+      for (const [one, other] of [[x, path.x[i]], [y, path.high[i]], [z, path.z[i]], [half, path.half[i]]]) expect(Math.abs(one - other)).toBeLessThan(0.0051);
+    });
+  });
+
+  it('has no wall on its road', () => {
+    for (const { ring, sides } of PARIS.plots) sides.forEach((kind, i) => {
+      if (kind === 0) return;
+      const [a, b] = [ring[i], ring[(i + 1) % ring.length]];
+      for (let k = 0; k <= 8; k++) {
+        const [x, z] = [a[0] + ((b[0] - a[0]) * k) / 8, a[1] + ((b[1] - a[1]) * k) / 8];
+        let least = Infinity;
+        for (let s = 0; s < path.length; s += 2) least = Math.min(least, Math.hypot(path.x[s] - x, path.z[s] - z) - path.half[s]);
+        expect(least).toBeGreaterThan(2);
+      }
+    });
+  });
+
+  it('shows the road under an eye that is behind the racer', () => {
+    PARIS.sees.forEach((seen, i) => expect(seen).toEqual(expect.arrayContaining([i, (i + PARIS.sees.length - 1) % PARIS.sees.length])));
+  });
+
+  it('says where its data come from, and that they were changed', () => {
+    expect(PARIS.credit).toMatch(/IGN.*BD TOPO.*2026.*Licence Ouverte 2\.0.*modifiées/);
+  });
+});
+
+describe('a city', () => {
+  it.each(THEMES.flatMap((theme) => (['high', 'medium', 'low'] as const).map((level) => ({ id: theme.id, theme, level }))))('holds its share of a frame on the lap: $id, $level', ({ theme, level }) => {
+    // As in a page: the models are made while one drives.
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    const city = createCity(PARIS, theme, path);
+    vi.unstubAllGlobals();
+    for (const { triangles, drawCalls } of drive(city, level, 48)) {
+      expect(triangles).toBeLessThanOrEqual(SHARE[level]);
+      expect(drawCalls).toBeLessThanOrEqual(25);
+    }
+  }, 60_000);
+
+  it('makes the same models each time', () => {
+    const [a, b] = [0, 1].map(() => createCity(PARIS, CYBERPUNK, path).build(3, 2).model);
+    expect(a.vertices).toEqual(b.vertices);
+    expect(a.indices).toEqual(b.indices);
+    for (let i = 0; i < a.vertices.length; i += 10) expect(Number.isFinite(a.vertices[i] + a.vertices[i + 1] + a.vertices[i + 2])).toBe(true);
+  });
+
+  it('leaves the road to a game that has its own', () => {
+    const [with_, without] = [true, false].map((road) => createCity(PARIS, CYBERPUNK, path, { road }).build(3, 1).model.indices.length);
+    expect(without).toBeLessThan(with_);
+  });
+
+  it('lets a game mark its road after the wet one', () => {
+    const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level: 'high' });
+    scene.begin(camera);
+    drawCity(scene, createCity(PARIS, CYBERPUNK, path), sightAt(380), 380, true);
+    const before = scene.batches.length;
+    markRoad(scene, 2, 3, [0, 0, 0], 0.6);
+    expect(scene.batches.length).toBe(before + 1);
+    expect(scene.batches.at(-1)).toMatchObject({ translucent: true, count: 4 });
+  });
+
+  it('refuses the track of another place', () => {
+    expect(() => createCity(PARIS, CYBERPUNK, pathOf(PARIS.knots.map(([x, y, z, half]) => [x * 2, y, z * 2, half] as const)))).toThrow('the circuit is not the one');
+  });
+});
+
+describe('a theme', () => {
+  it.each(THEMES)('has signs in both languages, with letters that exist: $id', ({ signs: { words: { fr, en } } }) => {
+    expect(fr.length).toBe(en.length);
+    for (const word of [...fr, ...en]) expect(canWrite(word), word).toBe(true);
+  });
+});

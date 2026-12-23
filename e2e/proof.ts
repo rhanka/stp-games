@@ -1,12 +1,14 @@
-// Looks for the run of CI that already played the games of a release, on the very same tree, for release.yml. Usage: `node e2e/proof.ts`, Node, git and `gh` only.
-// COMMIT: the commit to release. GAMES: the games that must have been played; empty for every game. SITE: what scripts/site.mjs says of the build
+// Looks for the run of CI that already played the games of a release, or of a commit of main, on the very same tree, for release.yml and ci.yml. Usage: `node e2e/proof.ts`, Node, git and `gh` only.
+// COMMIT: the commit to release. GAMES: the games that must have been played whole; empty for every game. SHORT: those for which the short check is enough.
+// BASE: the last published version; empty when there is none: then the unit tests of every game are needed. SITE: what scripts/site.mjs says of the build
 // to release; without it, on a computer, the builds are not compared. Writes the address of the run in the output `run`, or nothing, on any doubt: then the
 // release checks everything itself, with the whole catalogue. docs/RELEASE.md says what is trusted.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { ids } from './catalogue.ts';
-import { changesOf } from './changes.ts';
-import { type Change, requested, trusted } from './selection.ts';
+import { compare } from './changes.ts';
+import { type Change, playedBy, requested, trusted } from './selection.ts';
+import { testedBy } from './units.ts';
 
 /** What is read from the API of GitHub. */
 export interface Run {
@@ -25,6 +27,7 @@ export interface Job {
   id: number;
   name: string;
   conclusion: string | null;
+  steps?: readonly { name: string; conclusion: string | null }[];
 }
 export interface Commit {
   tree: { sha: string };
@@ -55,7 +58,15 @@ export interface Wanted {
   tree: string;
   parents: readonly string[];
   repository: string;
+  /** To be played whole. */
   games: readonly string[];
+  /** To be played whole, or by the short check. */
+  short: readonly string[];
+  /**
+   * The games that need their unit tests since the last published version, and that a run does not ask for when it compares with this commit of `main`.
+   * Null: this commit cannot be read.
+   */
+  untested(base: string): readonly string[] | null;
   /** Null: not compared. */
   site: string | null;
   /** What the commit changes in its first parent. Null: unknown. */
@@ -69,22 +80,46 @@ export interface Proof {
 
 const CI = '.github/workflows/ci.yml';
 
-/** The commit that actions/checkout took, and its pull request, from its own lines. The first ones: no code of the repository has run before them. */
-export function checkedOut(log: string): { commit: string; pull: number } | null {
+/** What a job wrote in its log, in the order in which it did it. */
+export interface Told {
+  /** The commit that actions/checkout took, and its pull request. */
+  commit: string;
+  pull: number;
+  /** The build that the job played: the line of scripts/site.mjs. Null when there is none, or several, or one before the checkout. */
+  site: string | null;
+}
+/** The runner writes this line when the job is over, after everything else. It can then name the processes that it stops. */
+const OVER = 'Cleaning up orphan processes';
+
+/**
+ * Null when the log is cut, or when its lines are not in their order: the checkout of a pull request, the commit that it gave, the build, the end. The checkout
+ * is the first one, since no code of the repository has run before it.
+ */
+export function toldBy(log: string): Told | null {
   const lines = linesOf(log);
-  const taken = lines.map((line) => /^\[command\]\/usr\/bin\/git checkout .*refs\/remotes\/pull\/(\d+)\/merge$/.exec(line)?.[1]).find(Boolean);
-  const asked = lines.indexOf('[command]/usr/bin/git log -1 --format=%H');
-  return taken && asked >= 0 && /^[0-9a-f]{40}$/.test(lines[asked + 1] ?? '') ? { commit: lines[asked + 1], pull: Number(taken) } : null;
+  while (lines.at(-1) === '') lines.pop();
+  const over = lines.lastIndexOf(OVER);
+  if (over < 0 || !lines.slice(over + 1).every((line) => /^Terminate orphan process: /.test(line))) return null;
+  const git = lines.flatMap((line, at) => (/^\[command\]\/usr\/bin\/git (checkout|log) /.test(line) ? [at] : []));
+  const [taken, asked] = git;
+  const pull = /^\[command\]\/usr\/bin\/git checkout .*refs\/remotes\/pull\/(\d+)\/merge$/.exec(lines[taken] ?? '')?.[1];
+  if (!pull || lines[asked] !== '[command]/usr/bin/git log -1 --format=%H') return null;
+  const commit = lines[asked + 1] ?? '';
+  if (!/^[0-9a-f]{40}$/.test(commit)) return null;
+  const sites = lines.flatMap((line, at) => (/^Site [0-9a-f]{64}$/.test(line) ? [at] : []));
+  return { commit, pull: Number(pull), site: sites.length === 1 && sites[0] > asked + 1 && sites[0] < over ? lines[sites[0]].slice('Site '.length) : null };
 }
 
-/** The build that the job played: the line of scripts/site.mjs. Null when there is none, or several. */
-export function siteOf(log: string): string | null {
-  const found = linesOf(log).flatMap((line) => /^Site ([0-9a-f]{64})$/.exec(line)?.[1] ?? []);
-  return found.length === 1 ? found[0] : null;
-}
+/** The colours that the tools write in a log, and any other sequence of a terminal: ESC [ … letter, ESC ] … BEL. */
+const CODES = /\u001B(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001B]*(?:\u0007|\u001B\\))/g;
+/** Without the time that GitHub writes before each line, nor the colours. */
+const linesOf = (log: string) => log.split(/\r?\n/).map((line) => line.replace(/^\uFEFF?\S+Z /, '').replace(CODES, ''));
 
-/** Without the time that GitHub writes before each line. */
-const linesOf = (log: string) => log.split(/\r?\n/).map((line) => line.replace(/^\uFEFF?\S+Z /, ''));
+/**
+ * What `gh` is asked for one address. A recent one, such as 2.107 on the runners, refuses to write an answer that holds the sequences of a terminal, as every log does, unless it is told to.
+ * An older one does not know this word and fails: then there is no proof, and the release checks everything itself.
+ */
+export const ghArguments = (repository: string, path: string) => ['api', ...(path.endsWith('/logs') ? ['--allow-escape-sequences'] : []), `repos/${repository}/${path}`];
 
 /** Reads the API of GitHub. `read` gives the text of one address; it throws when there is none. */
 export function gitHub(read: (path: string) => string): GitHub {
@@ -109,12 +144,31 @@ export function gitHub(read: (path: string) => string): GitHub {
   };
 }
 
+/** Why something could not be read, in one line. A command that fails says it in its own words, after the line that names it. */
+export const reasonOf = (error: unknown) => String(error).split('\n').map((line) => line.trim()).filter(Boolean).join(' ').slice(0, 500);
+
+/** Milliseconds before another try: GitHub can fail to answer for a moment, and a log is behind an address that lasts one minute. */
+const AGAIN = [2000, 5000];
+/** Asks again when it fails. `wait` stops everything for this time. */
+export function patient<A extends unknown[], R>(ask: (...args: A) => R, wait: (milliseconds: number) => void): (...args: A) => R {
+  return (...args) => {
+    for (const pause of AGAIN) {
+      try {
+        return ask(...args);
+      } catch {
+        wait(pause);
+      }
+    }
+    return ask(...args);
+  };
+}
+
 /** The proof, or why there is none, whatever the reason: then the release plays every game. Never throws. */
 export function decide(wanted: Wanted, github: GitHub): Proof | string {
   try {
     return provedBy(wanted, github);
   } catch (error) {
-    return `no proof could be read: ${String(error).split('\n')[0]}`;
+    return `no proof could be read: ${reasonOf(error)}`;
   }
 }
 
@@ -132,6 +186,9 @@ function merged({ commit, parents, repository }: Wanted, github: GitHub): Pull |
   return twins.length > 0 ? `#${twins[0].number} has the same commit as #${pull.number}` : pull;
 }
 
+/** Null: still going on. */
+const isRed = (conclusion: string | null) => conclusion !== null && !['success', 'cancelled', 'skipped', 'neutral'].includes(conclusion);
+
 function provedBy(wanted: Wanted, github: GitHub): Proof | string {
   const pull = merged(wanted, github);
   if (typeof pull === 'string') return pull;
@@ -145,9 +202,20 @@ function provedBy(wanted: Wanted, github: GitHub): Proof | string {
   if (runs.length === 0) return `no run of CI for #${pull.number}`;
   // Main says nothing in favour of a release: a run there can have been asked for some games. A red one still counts against it.
   const onMain = github.runs(wanted.commit).filter((run) => own(run) && run.head_sha === wanted.commit && run.head_branch === 'main');
-  // Null: still running. A cancelled run says nothing.
-  const red = [...runs, ...onMain].find(({ conclusion, run_attempt: attempt }) => attempt !== 1 || (conclusion !== null && !['success', 'cancelled'].includes(conclusion)));
-  if (red) return `run ${red.id}: ${red.run_attempt === 1 ? red.conclusion : `attempt ${red.run_attempt}`}`;
+  for (const run of [...runs, ...onMain]) {
+    if (run.run_attempt !== 1) return `run ${run.id}: attempt ${run.run_attempt}`;
+    if (run.conclusion === 'success') continue;
+    // Null: still running. Neither that nor a cancelled run says anything by itself, but one of its jobs can have failed already. Not
+    // `browser`, which only sums up the others: it is red as soon as they are cancelled.
+    if (run.conclusion !== null && run.conclusion !== 'cancelled') return `run ${run.id}: ${run.conclusion}`;
+    for (const { name, conclusion, steps = [] } of github.jobs(run)) {
+      if (name === 'browser') continue;
+      if (isRed(conclusion)) return `run ${run.id}: the job ${name} is ${conclusion}`;
+      // A job goes on after a test that failed, for its reports and its pictures, and says nothing until its end.
+      const red = steps.find((step) => isRed(step.conclusion) && !/^(Post |Complete job$)/.test(step.name));
+      if (red) return `run ${run.id}: the step ${red.name} of the job ${name} is ${red.conclusion}`;
+    }
+  }
 
   const refused: string[] = [];
   for (const run of runs) {
@@ -160,53 +228,82 @@ function provedBy(wanted: Wanted, github: GitHub): Proof | string {
 
 function tested(run: Run, pull: Pull, wanted: Wanted, github: GitHub): Proof | string {
   const jobs = github.jobs(run);
-  const red = jobs.find(({ conclusion }) => conclusion !== 'success');
+  // The job `proof` of CI is for main: a pull request skips it.
+  const red = jobs.find(({ name, conclusion }) => conclusion !== 'success' && !(name === 'proof' && conclusion === 'skipped'));
   if (red) return `the job ${red.name} is ${red.conclusion}`;
   for (const name of ['check', 'browser']) if (!jobs.some((job) => job.name === name)) return `no job ${name}`;
-
-  // The names of the jobs `play` hold their games: a run can have played only some of them.
-  const plays = jobs.flatMap((job) => {
-    const games = /^play \(\d+, ([a-z0-9,-]+)\)$/.exec(job.name)?.[1].split(',');
-    return games ? [{ job, games }] : [];
+  const units = jobs.flatMap((job) => {
+    const [, part, parts] = /^units \((\d+) of (\d+)\)$/.exec(job.name) ?? [];
+    return part ? [{ job, part: Number(part), parts: Number(parts) }] : [];
   });
-  const missing = wanted.games.filter((id) => !plays.some(({ games }) => games.includes(id)));
+  const parts = units[0]?.parts ?? 0;
+  if (parts < 1 || units.length !== parts || units.some((one) => one.parts !== parts || one.part < 1 || one.part > parts) || new Set(units.map(({ part }) => part)).size !== parts) return 'not every part of the unit tests';
+
+  // The names of the jobs hold their games: a run can have played only some of them.
+  const plays = jobs.flatMap((job) => {
+    const played = playedBy(job.name);
+    return played ? [{ job, ...played }] : [];
+  });
+  const missing = [
+    ...wanted.games.filter((id) => !plays.some(({ games, short }) => !short && games.includes(id))),
+    ...wanted.short.filter((id) => !plays.some(({ games }) => games.includes(id))),
+  ];
   if (wanted.games.length === 0 || missing.length > 0) return `did not play ${missing.join(', ') || 'any game'}`;
 
   // All the jobs of a run take the same commit. Each one that counts says it, and none may differ.
-  const logs = plays.map(({ job }) => github.log(job));
-  const taken = [...logs, github.log(jobs.find(({ name }) => name === 'check')!)].map(checkedOut);
+  const played = plays.map(({ job }) => toldBy(github.log(job)));
+  const taken = [...played, ...[jobs.find(({ name }) => name === 'check')!, ...units.map(({ job }) => job)].map((job) => toldBy(github.log(job)))];
   const [first] = taken;
-  if (!first || taken.some((one) => one?.commit !== first.commit || one.pull !== first.pull)) return 'the tested commit cannot be read';
+  if (!first || taken.some((one) => one?.commit !== first.commit || one.pull !== first.pull)) return 'the tested commit cannot be read in a whole log';
   if (first.pull !== pull.number) return `tested #${first.pull}`;
   const merge = github.commit(first.commit);
   if (!merge.verification.verified || merge.parents.length !== 2 || merge.parents[1].sha !== run.head_sha) return `${first.commit} is not the merge that GitHub made of ${run.head_sha}`;
+  // Its unit tests were chosen by comparison with that commit of main, which can be older than the merge: a branch can hold another one, merged before it.
+  const untested = wanted.untested(merge.parents[0].sha);
+  if (!untested) return `tested on a commit that cannot be read, ${merge.parents[0].sha}`;
+  if (untested.length > 0) return `did not run the unit tests of ${untested.join(', ')}`;
   if (merge.tree.sha !== wanted.tree) return `tested another tree, ${merge.tree.sha}`;
-  if (wanted.site !== null && logs.some((log) => siteOf(log) !== wanted.site)) return 'did not play the same build';
+  if (wanted.site !== null && played.some((one) => one!.site !== wanted.site)) return 'did not play the same build';
   return { run, tested: first.commit };
 }
 
+/** The value of SITE in the run of main, which publishes nothing: it has no build to compare. */
+const UNBUILT = 'unbuilt';
+
 if (process.argv[1] === import.meta.filename) {
-  const { COMMIT: commit = '', GAMES, SITE, GITHUB_ACTIONS, GITHUB_REPOSITORY: repository = 'rhanka/stp-games', GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
-  const github = gitHub((path) => execFileSync('gh', ['api', `repos/${repository}/${path}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }));
+  const { COMMIT: commit = '', GAMES, SHORT, BASE, SITE, GITHUB_ACTIONS, GITHUB_REPOSITORY: repository = 'rhanka/stp-games', GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
+  const ask = (path: string) => execFileSync('gh', ghArguments(repository, path), { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
+  const github = gitHub(patient(ask, (milliseconds) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds)));
   let tree = 'unknown';
   let proof: Proof | string;
+  const site = SITE && SITE !== UNBUILT ? SITE : null;
   const games = requested(GAMES, ids) ?? ids;
+  const short = requested(SHORT, ids) ?? [];
   try {
     if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error('COMMIT is not a full commit');
-    if (SITE ? !/^[0-9a-f]{64}$/.test(SITE) : GITHUB_ACTIONS) throw new Error('SITE is missing');
+    if (SITE ? SITE !== UNBUILT && !/^[0-9a-f]{64}$/.test(SITE) : GITHUB_ACTIONS) throw new Error('SITE is missing');
     // The object itself: a shallow copy hides the parents from the other commands.
     const [header] = execFileSync('git', ['cat-file', 'commit', commit], { encoding: 'utf8' }).split('\n\n');
     tree = /^tree ([0-9a-f]{40})$/m.exec(header)![1];
     const parents = [...header.matchAll(/^parent ([0-9a-f]{40})$/gm)].map(([, sha]) => sha);
-    proof = decide({ commit, tree, parents, repository, games, site: SITE || null, changes: changesOf(parents[0], commit) }, github);
+    // The commit is the one that is checked out: compare reads its files.
+    if (execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() !== commit) throw new Error('COMMIT is not checked out');
+    const { changes } = compare(parents[0]);
+    const since = compare(BASE);
+    const needed = testedBy(ids, since.changes, since.graph).games;
+    const untested = (base: string) => {
+      const run = compare(base);
+      return run.changes && needed.filter((id) => !testedBy(ids, run.changes, run.graph).games.includes(id));
+    };
+    proof = decide({ commit, tree, parents, repository, games, short, untested, site, changes }, github);
   } catch (error) {
-    proof = String(error).split('\n')[0];
+    proof = reasonOf(error);
   }
   const run = typeof proof === 'string' ? null : proof.run;
-  const text = typeof proof === 'string' ? `This release checks everything itself, with every game: ${proof}.\n\nCommit \`${commit}\`, tree \`${tree}\`.`
-    : `CI already checked this very tree: the types, the unit tests and ${games.length} games.\n\n${[
+  const text = typeof proof === 'string' ? `This run checks everything itself, with every game: ${proof}.\n\nCommit \`${commit}\`, tree \`${tree}\`.`
+    : `CI already checked this very tree: the types, the unit tests of what has changed and ${games.length} games whole, ${short.length} by the short check.\n\n${[
       '| | |', '| --- | --- |', `| Run | [${proof.run.id}](${proof.run.html_url}), ${proof.run.event} |`, `| Commit to release | \`${commit}\` |`,
-      `| Commit tested | \`${proof.tested}\` |`, `| Tree of both | \`${tree}\` |`, `| Build of both | ${SITE ? `\`${SITE}\`` : 'not compared'} |`,
+      `| Commit tested | \`${proof.tested}\` |`, `| Tree of both | \`${tree}\` |`, `| Build of both | ${site ? `\`${site}\`` : 'not compared'} |`,
     ].join('\n')}`;
   console.log(text);
   if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `run=${run?.html_url ?? ''}\n`);

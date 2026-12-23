@@ -1,18 +1,17 @@
 /** The buttons of a canvas: the pieces of ivory and of brass that the page lays around the board, drawn in 2D. The same one takes a move back in every game. */
 import { spoken } from '../core/i18n';
-import { mix, withAlpha } from './color';
+import { hex, mix, withAlpha } from './color';
 import { roundOf } from './options';
 import type { Color, Renderer, Theme } from './types';
 
-const hex = (value: string): Color => [1, 3, 5].map((at) => parseInt(value.slice(at, at + 2), 16) / 255).concat(1) as unknown as Color;
 /** The values of src/shell/theme/games.css, which a canvas does not read: ivory.test.ts compares them. */
 export const IVORY = {
-  day: { light: hex('#fffaf0'), dark: hex('#f0dcb6'), edge: hex('#b48748'), ring: hex('#a26f1f'), text: hex('#2c1a0f') },
-  evening: { light: hex('#f9ebce'), dark: hex('#dfc493'), edge: hex('#7a5628'), ring: hex('#8d6220'), text: hex('#2c1a0f') },
+  day: { light: hex(0xfffaf0), dark: hex(0xf0dcb6), edge: hex(0xb48748), ring: hex(0xa26f1f), text: hex(0x2c1a0f) },
+  evening: { light: hex(0xf9ebce), dark: hex(0xdfc493), edge: hex(0x7a5628), ring: hex(0x8d6220), text: hex(0x2c1a0f) },
 } as const;
 export const BRASS = {
-  day: { light: hex('#ffe08c'), dark: hex('#f1b043'), edge: hex('#a4661a'), text: hex('#2c1a0f') },
-  evening: { light: hex('#ffd781'), dark: hex('#e8a23a'), edge: hex('#865010'), text: hex('#2c1a0f') },
+  day: { light: hex(0xffe08c), dark: hex(0xf1b043), edge: hex(0xa4661a), text: hex(0x2c1a0f) },
+  evening: { light: hex(0xffd781), dark: hex(0xe8a23a), edge: hex(0x865010), text: hex(0x2c1a0f) },
 } as const;
 
 /** How far a button stands above what it lies on. */

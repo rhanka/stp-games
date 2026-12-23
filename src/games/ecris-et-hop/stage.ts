@@ -5,6 +5,7 @@
 import type { Paint } from '../../gl3d/toys/paints';
 import type { Toy } from '../../gl3d/toys/toy';
 import { BEAR, BUSH, CLOUD, DROP, EYES, FLOWER, PLATE, PUFF, RAIN_CLOUD, SHELF, SIGN, SNAILS, TOYS, WALL, WALL_HEIGHT } from './art';
+import { storyOf } from './book';
 import { gardenSpot, growsAt, GUESTS, rowsFor, SHELF_Z, stepFor } from './garden';
 import type { Target } from './layout';
 import { isFollowed, type State, type Thought } from './rules';
@@ -39,6 +40,8 @@ export interface Shown {
   /** What the snail uses to get past, and for how many seconds. */
   used: Thing | null;
   passing: number;
+  /** The last snail of a story of the book: after its way past, the story ends. */
+  last: boolean;
   /** This way past gives the star of the obstacle. */
   star: boolean;
   standing: Standing[];
@@ -56,6 +59,8 @@ export interface Shown {
 }
 
 export const PASS = 2.6;
+/** After the last snail of a story: long enough to read one sentence. */
+export const ENDING = 3.6;
 /** Before that, the thing has just appeared: a touch does not end it. */
 export const POP = 0.45;
 /** Where the snail waits, then the one behind it. */
@@ -72,21 +77,21 @@ export const BOARD = { back: -2.75, front: 1.15 };
 export const SPOTS = [[3.3, -2.25], [3.1, -0.65], [3.1, 0.95], [-3.1, -2.15], [2.18, -2.25]] as const;
 export const SMALL = 0.66;
 
-const part = (time: number, from: number, to: number) => Math.min(1, Math.max(0, (time - from) / (to - from)));
-const soft = (t: number) => t * t * (3 - 2 * t);
-const mixed = (from: number, to: number, t: number) => from + (to - from) * t;
-const arc = (t: number) => 4 * t * (1 - t);
+export const part = (time: number, from: number, to: number) => Math.min(1, Math.max(0, (time - from) / (to - from)));
+export const soft = (t: number) => t * t * (3 - 2 * t);
+export const mixed = (from: number, to: number, t: number) => from + (to - from) * t;
+export const arc = (t: number) => 4 * t * (1 - t);
 /** Grows from nothing, a little too much, then settles. */
 const pop = (time: number) => {
   const t = part(time, 0, 0.4);
   return t < 1 ? Math.sin(t * Math.PI * 0.62) / Math.sin(Math.PI * 0.62) : 1;
 };
 
-const pool: Actor[] = Array.from({ length: 64 }, () => ({ toy: PUFF, x: 0, z: 0, lift: 0, scale: 1, turn: 0, wide: 1, tall: 1 }));
-export interface Stage { readonly actors: readonly Actor[]; count: number; /** Light in the night, from 0 to 1. */ glow: number }
+const pool: Actor[] = Array.from({ length: 80 }, () => ({ toy: PUFF, x: 0, z: 0, lift: 0, scale: 1, turn: 0, wide: 1, tall: 1 }));
+export interface Stage { readonly actors: readonly Actor[]; count: number; /** Light in the night, from 0 to 1, and where it falls. */ glow: number; glowAt: number }
 /** One stage, written again at each frame. */
-const stage: Stage = { actors: pool, count: 0, glow: 0 };
-const add = (toy: Toy, x: number, z: number, lift = 0, scale = 1, turn = 0, wide = 1, tall = 1): Actor => {
+const stage: Stage = { actors: pool, count: 0, glow: 0, glowAt: -0.4 };
+export const add = (toy: Toy, x: number, z: number, lift = 0, scale = 1, turn = 0, wide = 1, tall = 1): Actor => {
   const actor = pool[stage.count];
   if (stage.count < pool.length - 1) stage.count++;
   actor.toy = toy;
@@ -106,7 +111,7 @@ const HANGS: Partial<Record<ToyName, true>> = { moon: true, star: true, light: t
 
 /** Place of the thing that helps, and of the snail that uses it. */
 const place = { x: 0, z: 0, lift: 0, scale: 1, turn: 0 };
-const rider = { x: FRONT, z: WAIT, lift: 0, turn: 0, crawl: 0 };
+export const rider = { x: FRONT, z: WAIT, lift: 0, turn: 0, crawl: 0 };
 const bear = { x: 1.2, z: -0.25, lift: 0 };
 const OUT = 4.6;
 
@@ -190,6 +195,68 @@ function pass(obstacle: ObstacleId, toy: ToyName, t: number): void {
   }
 }
 
+/**
+ * What a story of the book draws itself with, written again at each frame. With less movement, one moment of the way past tells the story,
+ * then one moment of its end.
+ */
+export const scene = {
+  /** Name of the toy that helps, or null while the snail waits. */
+  how: null as ToyName | null,
+  /** Seconds since the word, then since the end has begun, or -1. */
+  t: -1,
+  end: -1,
+  /** Seconds since the thing is where it helps, or -1: until then, the trouble goes on. */
+  got: -1,
+  time: 0,
+  still: false,
+};
+const GIVEN = 1.05;
+/** Goes from side to side, or up and down: never with less movement. */
+export const sway = (speed: number, size: number, from = 0): number => (scene.still ? 0 : Math.sin(scene.time * speed + from) * size);
+/** The same, but from the ground up. */
+export const bounce = (speed: number, size: number, from = 0): number => Math.abs(sway(speed, size, from));
+/** From 0 to 1, again and again: what falls, flows or rises. */
+export const turns = (speed: number, from: number): number => (scene.time * speed + from) % 1;
+/** From 0 to 1 between two moments, once the thing is there, then once the end has begun. */
+export const done = (from: number, to: number): number => soft(part(scene.got, from, to));
+export const ended = (from: number, to: number): number => soft(part(scene.end, from, to));
+/** Trembles, shivers or sways as long as the trouble lasts. */
+export const fret = (speed: number, size: number): number => (scene.got < 0 ? sway(speed, size) : 0);
+/** Jumps of joy, for `seconds` once the thing is there. */
+export const joy = (height = 0.3, seconds = 1.3): number => (scene.got >= 0 && scene.got < seconds && !scene.still ? arc((scene.got * 2.6) % 1) * height : 0);
+/** The thing that helps comes out beside the snail, then flies to its place. `gone`: seconds until it is eaten there. */
+export function give(x: number, z: number, lift: number, scale = 1, turn = 0, gone = 0): void {
+  const { how, t, got } = scene;
+  if (!how) return;
+  const fly = soft(part(t, POP, GIVEN));
+  const left = gone > 0 && got >= 0 ? 1 - part(got, 0, gone) : 1;
+  if (left > 0) add(TOYS[how], mixed(-0.35, x, fly), mixed(0.55, z, fly), mixed(0, lift, fly) + arc(fly) * 0.7, pop(t) * mixed(0.8, scale, fly) * left, turn * fly);
+}
+/** Lights the night around a place. */
+export function light(x: number, glow: number): void {
+  stage.glow = Math.max(0, Math.min(1, glow));
+  stage.glowAt = x;
+}
+/** Plays a story: the snail goes past once it is helped, or stays to see the end. */
+function tell(play: () => void, { used, last, time, passing }: Shown, still: boolean, grown: number): void {
+  scene.how = used?.toy ?? null;
+  scene.end = used && last && passing >= PASS ? (still ? 1.5 : passing - PASS) : -1;
+  scene.t = !used ? -1 : still || scene.end >= 0 ? PASS - 0.2 : passing;
+  scene.got = scene.t < GIVEN ? -1 : scene.t - GIVEN + Math.max(0, scene.end);
+  scene.time = still ? 0 : time;
+  scene.still = still;
+  if (used) {
+    const way = still ? 0 : last ? part(scene.end, ENDING - 0.9, ENDING) : part(passing, 1.5, PASS);
+    rider.x = mixed(FRONT, OUT, way);
+    rider.z = WAIT;
+    rider.crawl = way > 0 ? 1 : 0;
+  }
+  const { count } = stage;
+  play();
+  // The scene comes in.
+  for (let i = count; i < stage.count; i++) pool[i].scale *= grown;
+}
+
 /** Toy, x, z and scale, then the spot where it grows, if it is one: it leaves its place to what is written there. */
 const SCENERY: readonly (readonly [Toy, number, number, number, number?])[] = [
   [FLOWER, 3.3, 0.7, 0.9, 2], [FLOWER, -3.6, -1.1, 0.8], [FLOWER, 2.9, -2.15, 0.8, 0], [BUSH, -3.3, -2.2, 0.9, 3],
@@ -218,6 +285,7 @@ export function compose(shown: Shown, still: boolean): Stage {
   const { state, obstacle, standing, used, time, doubt, smoke, label } = shown;
   stage.count = 0;
   stage.glow = 0;
+  stage.glowAt = -0.4;
   for (let i = 0; i < SCENERY.length; i++) {
     const free = SCENERY[i][4];
     if (free === undefined || (obstacle && standing.length <= free)) add(SCENERY[i][0], SCENERY[i][1], SCENERY[i][2], 0, SCENERY[i][3]);
@@ -236,9 +304,11 @@ export function compose(shown: Shown, still: boolean): Stage {
   rider.z = used ? mixed(WAIT, WAY, part(passing, 0, POP)) : WAIT;
   rider.lift = rider.turn = 0;
   rider.crawl = shown.entering < 1 && !still ? 1 : 0;
-  if (used) pass(obstacle, used.toy, passing);
+  const story = storyOf(obstacle);
+  if (used && !story) pass(obstacle, used.toy, passing);
 
-  if (obstacle === 'mur') add(WALL, 1.15, -0.45, 0, 1, 0, 1, grown);
+  if (story) tell(story.play, shown, still, grown);
+  else if (obstacle === 'mur') add(WALL, 1.15, -0.45, 0, 1, 0, 1, grown);
   else if (obstacle === 'nuit') {
     stage.glow = used ? soft(part(passing, 0.15, 0.7)) : 0;
     for (let i = 0; i < 2; i++) {
@@ -261,7 +331,7 @@ export function compose(shown: Shown, still: boolean): Stage {
     const hop = still || one.hop < 0 || one.hop > 0.5 ? 0 : arc(one.hop * 2);
     add(TOYS[one.thing.toy], SPOTS[one.spot][0], SPOTS[one.spot][1], hop * 0.5, SMALL * (still ? 1 : pop(one.age)));
   }
-  if (used && place.scale > 0) add(TOYS[used.toy], place.x, place.z, place.lift, place.scale, place.turn);
+  if (used && !story && place.scale > 0) add(TOYS[used.toy], place.x, place.z, place.lift, place.scale, place.turn);
   if (label?.where === 'cloud') add(CLOUD, 1.9, -1.4, 1.9, 1.3 * (still ? 1 : pop(label.age)));
 
   const stretch = still ? 0 : rider.crawl ? Math.sin(time * 14) * 0.06 : Math.sin(time * 2.2) * 0.012;
@@ -293,11 +363,13 @@ export function labelPlace({ label, obstacle }: Shown): typeof under {
     under.lift = under.x > 0 ? -0.35 : -0.62;
   }
   else {
-    under.x = obstacle === 'pluie' ? FRONT + 0.3 : obstacle === 'nuit' ? 0.3 : obstacle === 'ours' ? -0.35 : 0.5;
+    under.x = obstacle === 'pluie' ? FRONT + 0.3 : obstacle === 'nuit' ? 0.3 : obstacle === 'ours' || storyOf(obstacle) ? -0.35 : 0.5;
     under.z = 1.1;
     under.lift = 0;
   }
   return under;
 }
 
-export const SKIES: Readonly<Record<ObstacleId, Paint>> = { riviere: 'blue', mur: 'blue', nuit: 'ink', pluie: 'grey', ours: 'blue', route: 'blue' };
+const SKIES: Partial<Record<ObstacleId, Paint>> = { nuit: 'ink', pluie: 'grey' };
+/** Its colour: day, night or rain. */
+export const skyFor = (obstacle: ObstacleId | null): Paint => (obstacle && (storyOf(obstacle)?.sky ?? SKIES[obstacle])) || 'blue';

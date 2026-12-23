@@ -1,12 +1,13 @@
 // Loading: the catalogue without the games, one game at a time, no connection, a large game to download and to remove.
 import type { Page } from '@playwright/test';
-import { readPacks, readScene } from '../src/pwa/pack';
+import { readOwn, readPacks, readScene } from '../src/pwa/pack';
 import { gamesAsked } from './asked';
 import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 
 const packsOf = async (page: Page) => readPacks(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content))!;
 const sceneOf = async (page: Page) => readScene(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content)).map(([path]) => new URL(path, page.url()).href);
+const ownOf = async (page: Page) => readOwn(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content)).map(([path]) => new URL(path, page.url()).href);
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
 
 test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
@@ -24,14 +25,16 @@ test.describe('without a worker', () => {
     const files = (list: typeof packs) => new Set(list.flatMap((pack) => pack.files.map(([path]) => new URL(path, page.url()).href)));
     const ofGames = files(packs);
     const scene = await sceneOf(page); // asked for early, by the page itself
-    const loaded = () => [...new Set(asked)].filter((url) => ofGames.has(url) && !scene.includes(url)).sort();
+    const own = await ownOf(page); // the painter of the boxes can share a file with games: the page needs it without them
+    const ofGamesAlone = (urls: Iterable<string>) => [...new Set(urls)].filter((url) => ofGames.has(url) && !scene.includes(url) && !own.includes(url)).sort();
+    const loaded = () => ofGamesAlone(asked);
     expect(packs.length).toBeGreaterThan(10);
     expect(loaded()).toEqual([]); // not even a file that the games share
     const driver = new Driver(page, 'phone', 'serpent');
     await driver.openFromCatalogue();
     await driver.start();
-    expect(gamesAsked(packs, asked, page.url())).toEqual(['serpent']);
-    expect(loaded()).toEqual([...files(packs.filter(({ id }) => id === 'serpent'))].sort());
+    expect(gamesAsked(packs, asked.filter((url) => !own.includes(url)), page.url())).toEqual(['serpent']);
+    expect(loaded()).toEqual(ofGamesAlone(files(packs.filter(({ id }) => id === 'serpent'))));
   });
 
   test('the parts of a game are a row that slides: all is in the screen, the next one shows its edge, the chosen one comes whole, by touch and by keys', async ({ page }) => {
@@ -138,16 +141,24 @@ test.describe('without a connection', () => {
 
   test('the small games work after one visit, from the page that is open and after a reload', async ({ page, context }) => {
     await page.goto('./');
+    // A box that a game has drawn is kept once it was near the screen: the player looks at the first shelf. The others wait for a game opened with a connection.
+    await expect(page.locator('.cover canvas.cover-drawn').first()).toBeAttached();
     await page.getByText('Jeux sur cet appareil').tap();
     await expect(page.getByText(/petits jeux se jouent sans connexion/)).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.evaluate(async () => {
+      const boxes = performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => name.includes('_virtual_shelf-'));
+      return boxes.length > 0 && (await Promise.all(boxes.map((name) => caches.match(name)))).every(Boolean);
+    })).toBe(true);
+    const unseen = await page.locator('.cover canvas:not(.cover-drawn)').evaluateAll((all) => all.map((canvas) => canvas.closest('a')!.getAttribute('href')));
     await context.setOffline(true);
     const driver = new Driver(page, 'phone', 'serpent');
     await page.goto('./#/jeu/serpent');
     await driver.start();
     await driver.quit();
     await page.reload();
-    // The painted pictures are all there, those of the other light too.
+    // The painted pictures are all there, those of the other light too, and the drawn boxes already seen.
     for (const cover of await page.locator('.cover').all()) {
+      if (unseen.includes(await cover.evaluate((element) => element.closest('a')!.getAttribute('href')))) continue;
       await cover.scrollIntoViewIfNeeded();
       await expect(cover.locator('.cover-drawn')).toBeVisible();
     }

@@ -43,6 +43,14 @@ it('leaves the levels in their place when two people play', () => {
   expect(plan(options, { mode: 'duo' })).toMatchObject({ level: 'niveau', row: 'mode', settings: ['tourner'], waiting: true });
 });
 
+it('puts the list of another way to play in the place of the levels', () => {
+  const options = [option('mode', ['ordinateur', 'duo', 'apprendre']), option('niveau', SCALE, { option: 'mode', value: 'ordinateur' }), option('lecon', ['a', 'b', 'c', 'd'], { option: 'mode', value: 'apprendre' })];
+  expect(plan(options, { mode: 'apprendre' })).toMatchObject({ level: 'lecon', row: 'mode', settings: [], ranked: false, pawns: false, waiting: false });
+  expect(plan(options, { mode: 'duo' })).toMatchObject({ level: 'niveau', waiting: true });
+  // It is downloaded when it is chosen, and stays among the ways to play.
+  expect(planStart({ options, parts: { option: 'mode', only: ['apprendre'] } }, { mode: 'apprendre' })).toMatchObject({ part: null, row: { id: 'mode' } });
+});
+
 it('uses the levels of the size of grid, and shows none for a size that has one only', () => {
   const options = [option('size', ['4', '6', '9']), option('level6', ['easy', 'medium', 'hard'], { option: 'size', value: '6' }), option('level9', ['easy', 'medium', 'hard'], { option: 'size', value: '9' })];
   expect(plan(options, { size: '9' })).toMatchObject({ level: 'level9', row: 'size', waiting: false });
@@ -68,6 +76,13 @@ it('gives one star for each step of the level, and the level under it', () => {
   expect(rank({ ...alone, niveau: 'facile' })).toMatchObject({ stars: 1, easier: null });
   expect(rank({ ...alone, niveau: 'moyen' })).toMatchObject({ stars: 2, easier: { option: 'niveau', value: 'facile' } });
   expect(rank({ ...alone, niveau: 'difficile' })).toMatchObject({ stars: 3, easier: { value: 'moyen' } });
+  // A rung of a ladder has its number, and no star.
+  const ladder = { ...option('niveau', ['1', '2', '3', '4'], { option: 'mode', value: 'ordinateur' }), rungs: true as const };
+  const rung = (values: Record<string, string>) => levelRank({ options: [options[0], ladder] }, values);
+  expect(rung({ ...alone, niveau: '3' })).toMatchObject({ stars: 0, rungs: 4, easier: { option: 'niveau', value: '2' } });
+  expect(rung({ ...alone, niveau: '1' })).toMatchObject({ rungs: 4, easier: null });
+  expect(rung({ mode: 'duo', niveau: '3' })).toBeNull();
+  expect(planStart({ options: [options[0], ladder] }, { mode: 'duo' })).toMatchObject({ level: { id: 'niveau' }, waiting: true });
   // Nobody has beaten a level when two people play, nor in a game without such a level.
   expect(rank({ mode: 'duo', niveau: 'moyen' })).toBeNull();
   expect(levelRank({ options: [option('taille', ['a', 'b', 'c'])] }, { taille: 'b' })).toBeNull();

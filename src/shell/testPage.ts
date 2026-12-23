@@ -82,8 +82,9 @@ export class FakeElement extends FakeNode {
   }
   getAttribute(name: string) { return this.attributes.find((attribute) => attribute.name === name)?.value ?? null; }
   focus() { page.focused = this; }
-  /** Only `tag` and `tag[name="value"]`, which is all the components use. */
-  querySelectorAll(selector: string) {
+  /** Only `tag`, `tag[name="value"]` and `.class`, which is all the components use. */
+  querySelectorAll(selector: string): FakeElement[] {
+    if (selector.startsWith('.')) return every(this).filter((element) => element.getAttribute('class')?.split(' ').includes(selector.slice(1)));
     const [, tag, name, value] = /^(\w+)(?:\[(\w+)="(\w+)"\])?$/.exec(selector)!;
     return all(tag, this).filter((element) => name === undefined || element.getAttribute(name) === value);
   }
@@ -113,6 +114,8 @@ export const page = {
   /** What `window.localStorage` gives. A test can replace it, or make it throw. */
   storage: (): Storage => { throw new Error('No storage'); },
 };
+
+const every = (from: FakeNode): FakeElement[] => from.childNodes.flatMap((child) => [...(child instanceof FakeElement ? [child] : []), ...every(child)]);
 
 /** Elements with this tag, in the order of the page. */
 export function all(tag: string, from: FakeNode = page.root): FakeElement[] {

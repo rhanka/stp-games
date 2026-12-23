@@ -1,12 +1,12 @@
 /** What the cards of the 3D view lie on: a tray of green cloth with the place of each pile, and a shelf that shows the four families to the eye. */
-import { mix } from '../../gl/color';
+import { hex, mix } from '../../gl/color';
 import type { BoardSize } from '../../gl3d/board/board';
 import { drawTray } from '../../gl3d/cards/around';
 import { type CardPose, pushCard } from '../../gl3d/cards/card';
 import { WOODS } from '../../gl3d/places/table';
 import { type Point2, plate } from '../../gl3d/shapes';
 import type { Renderer3D } from '../../gl3d/types';
-import { SHAPE, drawArrowPrint, drawRing, drawSign, hex } from './cards3d';
+import { SHAPE, drawArrowPrint, drawRing, drawSign } from './cards3d';
 import { SUITS } from './rules';
 
 const CLOTH = hex(0x2c6a4a);

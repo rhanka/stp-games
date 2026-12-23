@@ -24,11 +24,12 @@ export function fir(w: Pen, seed: number, snow: Color) {
 }
 
 /** How high the ground is at this depth of a small planet: a wheel of land, its axis towards the player. */
+export const PARTS = 4;
 export const groundOf = (radius: number, half: number, z: number) => radius - 1.3 * Math.abs(z / half) ** 2.6;
-/** The skin of that planet, a square at a time. `paint`: the ground at a share of the way round, clockwise from the top, and at a depth. */
-export function crust(w: Pen, radius: number, half: number, paint: (share: number, z: number) => void) {
+/** The skin of that planet, a square at a time. `paint`: the ground at a share of the way round, clockwise from the top, and at a depth. `part`: which quarter of it. */
+export function crust(w: Pen, radius: number, half: number, part: number, paint: (share: number, z: number) => void) {
   const [around, rows] = [[96, 7], [56, 5], [40, 3]][w.cut];
-  for (let i = 0; i < around; i++) for (let j = 0; j < rows; j++) {
+  for (let i = (part * around) / PARTS; i < ((part + 1) * around) / PARTS; i++) for (let j = 0; j < rows; j++) {
     paint((i + 0.5) / around, lerp(-half, half, (j + 0.5) / rows));
     const [points, normals]: [number[], number[]] = [[], []];
     for (const [di, dj] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
@@ -80,7 +81,6 @@ export function lighthouse(w: Pen, light = false) {
     w.lathe(0, 0.2 + i * 0.32, 0, [[0.24 - i * 0.025, i ? 0 : -0.3], [0.21 - i * 0.025, 0.32]], 12);
   }
   w.use('brass', '2f4a45', 1);
-  w.lathe(0, 1.46, 0, [[0.22, 0], [0.22, 0.05], [0.12, 0.05]], 12);
   w.lathe(0, 1.72, 0, [[0.18, 0], [0, 0.2]], 12);
 }
 
@@ -92,10 +92,8 @@ export function clockFace(w: Pen, radius: number) {
   for (let i = 0; i < 12; i++) w.at(0, 0, 0, () => w.box(0, radius * 0.82, 0, i % 3 ? 0.025 : 0.05, radius * (i % 3 ? 0.15 : 0.26), 0.012, 0), 0, 0, (i * TURN) / 12);
 }
 
-/** A cloud cut out of paper, in two tones. */
+/** A cloud cut out of paper. */
 export function cloud(w: Pen) {
-  for (const [tone, low] of [['c9cfdf', 0], ['f4f8fc', 0.12]] as const) {
-    w.use('matte', tone, 1);
-    for (const [x, size] of [[-1.3, 0.36], [-0.7, 0.54], [0, 0.72], [0.8, 0.54], [1.4, 0.34]]) w.at(x, size / 2 + low, low / 6 + size / 200, () => w.lathe(0, 0, 0, [[size, 0], [0, 0.001]], 16), 0, Math.PI / 2);
-  }
+  w.use('matte', 'f4f8fc', 1);
+  for (const [x, size] of [[-1.3, 0.36], [-0.7, 0.54], [0, 0.72], [0.8, 0.54]]) w.at(x, size / 2, size / 200, () => w.lathe(0, 0, 0, [[size, 0], [0, 0.001]], 12), 0, Math.PI / 2);
 }

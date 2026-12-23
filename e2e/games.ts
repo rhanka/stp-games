@@ -18,9 +18,12 @@ for (const id of ids) {
 export const drafts = new Set<string>();
 /** For each game with an option `vue`, the labels of the views that are not its default. */
 export const otherViews = new Map<string, string[]>();
+/** The logical size of each game. */
+export const sizes = new Map<string, GameModule['meta']['view']>();
 for (const id of ids) {
   const { meta }: GameModule = (await import(pathToFileURL(join(directory, id, 'index.ts')).href)).default;
   if (meta.draft) drafts.add(id);
+  sizes.set(id, meta.view);
   const views = meta.options?.find((option) => option.id === 'vue');
   if (views) otherViews.set(id, views.choices.filter(({ value }) => value !== views.default).map(({ label }) => label));
 }

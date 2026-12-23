@@ -48,7 +48,7 @@ function story(reducedMotion: boolean, last?: number) {
     const place = (at: Float32Array): Pair => [at[3], at[11]];
     const [tower] = poly(TOWER);
     const angle = Math.atan2(tower.at[0], 5 - tower.at[1]) - (6 * Math.PI) / 180;
-    const [planet] = put.planet;
+    const [planet] = [0, 1, 2, 3].flatMap((n) => put[`planet ${n}`] ?? []);
     seen.push({
       step, told, ride: sim.balls.find(({ rail }) => rail?.ride)?.rail?.part.id ?? '',
       flat: [disc(0.18, HOT)[0].at, poly(ENGINE)[0].at, disc(0.2, RED)[0].at, [Math.cos(angle), Math.sin(angle)], wagonAt(poly(WAGON)[0].points)],

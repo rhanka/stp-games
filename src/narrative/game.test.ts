@@ -1,0 +1,330 @@
+// A whole round through the panel, as a player presses its buttons. The look is checked in a browser: src/games/bac-endormi/play.e2e.ts.
+import { h, render } from 'preact';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { GameModule } from '../core/contract';
+import { tell } from '../core/i18n';
+import { createSession, type Session } from '../core/session';
+import { advance, createRecordingRenderer, createTestContext } from '../core/testing';
+import { all, click, installPage, page } from '../shell/testPage';
+import type { Table } from './game';
+import { SAMPLE } from './testing';
+
+installPage();
+const { narrativeGame } = await import('./game');
+const { BESIDE, fieldIn, frameIn, LITTLE, SAFE, VIEW } = await import('./picture');
+const root = page.root as unknown as Element;
+afterEach(() => render(null, root));
+
+const module = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario: SAMPLE, pictures: {} });
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+const untied = (text: string) => text.replaceAll('\u00a0', ' ').replaceAll('\u202f', ' ');
+const shown = () => untied(page.root.textContent);
+
+async function show(session: Session) {
+  const state = session.state.value;
+  if (!('game' in state)) throw new Error(state.phase);
+  render(h(state.game.panel!, { act: session.act }), root);
+  await settle();
+  return state.game;
+}
+async function press(name: string) {
+  const found = all('button').filter((button) => untied(button.getAttribute('aria-label') ?? button.textContent).startsWith(name));
+  if (!found.length) throw new Error(`No "${name}" in: ${all('button').map((button) => button.textContent).join(' | ')}`);
+  click(found.at(-1)!);
+  await settle();
+}
+
+async function open(options: Record<string, string> = {}, prepared?: string, made: GameModule = module) {
+  const session = createSession(made);
+  session.start(options, prepared);
+  return { session, game: await show(session) };
+}
+const name = (id: string) => [...SAMPLE.bag!, ...SAMPLE.scenes.flatMap(({ steps = [] }) => steps)].find((step) => step.id === id)!.label.fr;
+
+it('counts down in the capsule, and stops with the round', async () => {
+  const { session, game } = await open();
+  expect(game.chapter!.value.count).toBe('15:00');
+  for (let i = 0; i < 60 * 3; i++) session.tick(1 / 60);
+  expect(game.chapter!.value.count).toBe('14:57');
+  session.pause();
+  for (let i = 0; i < 60 * 3; i++) session.tick(1 / 60);
+  expect(game.chapter!.value.count).toBe('14:57');
+});
+
+it('has no clock in the calm mode', async () => {
+  const { session, game } = await open({ chrono: 'non' });
+  session.tick(1);
+  expect(game.chapter!.value.count).toBe('');
+});
+
+it('says nothing to keep before the first step, then resumes at the same place with the same time', async () => {
+  const first = await open();
+  expect(first.game.saves!.value).toBe('');
+  await press(name('sortir'));
+  await press(name('bois'));
+  for (let i = 0; i < 60 * 7; i++) first.session.tick(1 / 60);
+  const position = first.game.saves!.value;
+  render(null, root);
+  const next = await open({}, position);
+  expect(shown()).toContain(first.game.status.value);
+  expect(next.game.chapter!.value.count).toBe('14:55'); // saved every five seconds
+});
+
+it('keeps the clock, and says it, when the saved round cannot be read', async () => {
+  const { game } = await open({ chrono: 'oui' }, 'damaged');
+  expect(game.chapter!.value.count).toBe('15:00');
+  expect(shown()).toContain('ne peut plus être lue');
+  render(null, root);
+  expect((await open({ chrono: 'non' }, 'damaged')).game.chapter!.value.count).toBe('');
+});
+
+it('says the price of a thing in the hand, then makes every wrong answer past the limit wait', async () => {
+  const { session, game } = await open();
+  await press(name('sortir'));
+  await press(name('bois'));
+  await press('Un manche');
+  expect(shown()).toContain('Une erreur coûte 1 min.');
+  await press('Un manche');
+  await press('Le grenier');
+  await press(name('caisse'));
+  await press('Un manche');
+  await press('Un fer');
+  await press('La cour');
+  await press(name('mur'));
+  session.input({ type: 'pointer', phase: 'down', x: 72, y: 120 });
+  await settle();
+  // The light has found all: the keyboard is on the button that goes on.
+  expect(page.focused?.textContent).toBe('Continuer');
+  await press('Continuer');
+  await press('Un levier');
+  await press(name('porte'));
+  for (let i = 0; i < 8; i++) await press('Tourner');
+  await press('La cave');
+  await press(name('ecouter'));
+  session.act(() => (game as typeof game & { table: Table }).table.complete()); // without waiting for the notes
+  await settle();
+  await press(name('code'));
+  expect(shown()).toContain('Une erreur coûte 2 min.');
+  const wrong = async () => {
+    await press('Coups : Suivant');
+    await press('Essayer');
+  };
+  await wrong();
+  await wrong();
+  expect(shown()).toContain('Une erreur coûte 1 min.');
+  await wrong();
+  expect(shown()).toContain('Plus de pénalité ici');
+  await wrong();
+  expect(shown()).toContain('Encore 20 s');
+  const heard = () => untied(all('p').find((one) => one.getAttribute('role') === 'status' && one.getAttribute('class') === 'visually-hidden')!.textContent);
+  expect(heard()).toBe('Encore 20 s');
+  // The page loaded again: the wait is still there, and so is every answer already tried.
+  const position = JSON.parse(game.saves!.value);
+  expect(position).toMatchObject({ pause: 20, tried: [expect.stringMatching(/^code:answer:/)] });
+  const again = createSession(module);
+  again.start({}, game.saves!.value);
+  const state = again.state.peek() as unknown as { game: typeof game & { table: Table } };
+  expect(state.game.table.pause.peek()).toBe(20);
+  for (let i = 0; i < 60 * 12; i++) session.tick(1 / 60);
+  await settle();
+  expect(heard()).toBe('Encore 10 s'); // not one sentence a second
+  for (let i = 0; i < 60 * 9; i++) session.tick(1 / 60);
+  await settle();
+  expect(heard()).toBe('Essayer');
+});
+
+
+it('tells a search in words when its picture cannot come, and goes on', async () => {
+  let asked = 0;
+  const made = { ...module, later: async () => { asked++; throw new Error('offline'); } };
+  await open({}, undefined, made as unknown as GameModule);
+  await press(name('sortir'));
+  await press('La cour');
+  await press(name('mur'));
+  const { alt } = SAMPLE.play!.moves!.mur as { alt: { fr: string } };
+  expect(shown()).toContain('n’a pas pu arriver');
+  expect(shown()).toContain(alt.fr);
+  const before = asked;
+  await press('Essayer');
+  expect(asked).toBe(before + 1);
+  await press('Continuer');
+  expect(all('section').some((one) => one.getAttribute('role') === 'dialog')).toBe(false);
+  expect(all('button').some((one) => untied(one.textContent) === 'Essayer')).toBe(false);
+});
+
+it('keeps the picture of a search whole beside its sheet on a screen held flat', async () => {
+  const { session, game } = await open();
+  const { table } = game as typeof game & { table: Table };
+  await press(name('sortir'));
+  await press(name('bois'));
+  await press('La cour');
+  await press(name('mur'));
+  // 740 x 360: the sheet has the right of it.
+  const shape = { width: 493, height: 240 };
+  game.fit!({ ...shape, wide: true, over: { left: 0, right: 0 } });
+  const { left, top, zoom } = frameIn({ ...shape, width: shape.width * (1 - BESIDE) });
+  expect(left + (SAFE.x + SAFE.width) * zoom).toBeLessThanOrEqual(shape.width * (1 - BESIDE) + 1);
+  const [find] = (SAMPLE.play!.moves!.mur as { finds: { x: number; y: number }[] }).finds;
+  session.input({ type: 'pointer', phase: 'down', x: left + find.x * 3.6 * zoom, y: top + find.y * 2.4 * zoom });
+  expect(table.found.value).toEqual([0]);
+  await settle();
+  await press('Continuer');
+});
+
+it('stands beside the texts of the place on a small phone on its side, and nowhere else', async () => {
+  const { game } = await open();
+  const shape = { width: 493, height: 240 };
+  const beside = frameIn({ ...shape, width: shape.width * (1 - BESIDE) });
+  const fit = () => {
+    game.fit!({ ...shape, wide: true, over: { left: 0, right: 0 } });
+    return game.field!();
+  };
+  expect(fit()).toEqual(fieldIn(frameIn(shape)));
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === LITTLE }));
+  try {
+    expect(fit()).toEqual(fieldIn(beside));
+  } finally {
+    vi.stubGlobal('matchMedia', undefined);
+  }
+});
+
+it('shows a new text from its first line', async () => {
+  await open();
+  const body = () => root.querySelector('.n-body')!;
+  body().scrollTop = 80;
+  await press(name('sortir'));
+  expect(body().scrollTop).toBe(0);
+});
+
+it.each(['reach', 'throw'] as const)('goes on in words when the picture of a gesture cannot come: %s', async (how) => {
+  const mur = { kind: 'move', how, picture: 'cour', alt: { fr: 'Un mur.', en: 'A wall.' }, text: { fr: 'Vas-y.', en: 'Go.' }, from: { x: 20, y: 66 }, finds: [{ x: 75, y: 42, name: { fr: 'Pris', en: 'Held' } }] };
+  const made = { ...narrativeGame({ meta: { id: 'essai', learning: '' }, pictures: {}, scenario: changed({ mur }) }), later: async () => { throw new Error('offline'); } };
+  await open({}, undefined, made as unknown as GameModule);
+  await press(name('sortir'));
+  await press('La cour');
+  await press(name('mur'));
+  expect(shown()).toContain('Un mur.');
+  await press('Continuer');
+  expect(all('section').some((one) => one.getAttribute('role') === 'dialog')).toBe(false);
+});
+
+it('shows the price of a hint before it, and each rung alone', async () => {
+  await open();
+  await press(name('sortir'));
+  await press('Aide');
+  await press(name('porte'));
+  const { hints } = SAMPLE.scenes.flatMap(({ steps = [] }) => steps).find(({ id }) => id === 'porte')!;
+  expect(shown()).not.toContain(hints![0].fr);
+  const buttons = all('button').filter((button) => button.getAttribute('class')?.includes('n-main'));
+  click(buttons.at(-1)!);
+  await settle();
+  expect(shown()).toContain(hints![0].fr);
+  expect(shown()).not.toContain(hints![1].fr);
+  expect(shown()).toContain('+ 1 min');
+});
+
+it('refuses a picture of the catalogue that no player can reach', () => {
+  expect(() => narrativeGame({ meta: { id: 'x', learning: '' }, scenario: SAMPLE, pictures: {}, cover: ['monter'] })).toThrow('monter');
+});
+
+it('draws without its pictures, and takes a finger anywhere', () => {
+  const game = module.create(createTestContext(module));
+  const r = createRecordingRenderer(VIEW);
+  advance(game, 1);
+  expect(() => game.render(r)).not.toThrow();
+  for (let x = 0; x < VIEW.width; x += 60) game.input({ type: 'pointer', phase: 'up', x, y: 100 });
+  game.dispose();
+});
+
+/** The sample with other gestures, and a file of its own that comes when the test wants. */
+const changed = (moves: object, play: object = {}, change = (_story: typeof SAMPLE) => {}) => {
+  const story = structuredClone(SAMPLE);
+  change(story);
+  return { ...story, play: { ...story.play!, ...play, moves: { ...story.play!.moves, ...moves } } };
+};
+
+it('waits for the second part of a story, says when it cannot come, and asks again', async () => {
+  let isThere = false;
+  const story = changed({}, { cut: ['bois'] }, (one) => { (one.scenes[3].text[0] as unknown as Record<string, unknown>).fr = 0; });
+  const made = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario: story, pictures: {} });
+  const later = async () => {
+    if (!isThere) throw new Error('offline');
+    tell('essai/rest', ['La caisse est revenue.']);
+    return {};
+  };
+  const { session, game } = await open({}, undefined, { ...made, later });
+  await press(name('sortir'));
+  expect(shown()).toContain('La porte est fermée.'); // the first part goes on without it
+  await press(name('bois'));
+  expect(shown()).toContain('La suite n’a pas pu arriver. Ta partie est gardée.');
+  const { count } = game.chapter!.value;
+  for (let i = 0; i < 60 * 3; i++) session.tick(1 / 60);
+  expect(game.chapter!.value.count).toBe(count);
+  isThere = true;
+  await press('Essayer');
+  await press('Le grenier');
+  expect(shown()).toContain('La caisse est revenue.');
+});
+
+it('moves a thing to its place, and throws another, by the keys alone', async () => {
+  const spot = { picture: 'cour', alt: { fr: 'Un mur.', en: 'A wall.' }, text: { fr: 'Vas-y.', en: 'Go.' } };
+  const made = narrativeGame({
+    meta: { id: 'essai', learning: '' }, pictures: {},
+    scenario: changed({
+      bois: { kind: 'move', how: 'reach', ...spot, from: { x: 30, y: 24 }, finds: [{ x: 40, y: 24, name: { fr: 'Pris', en: 'Held' } }] },
+      mur: { kind: 'move', how: 'throw', ...spot, from: { x: 20, y: 66 }, finds: [{ x: 75, y: 42, name: { fr: 'Attrapé', en: 'Caught' } }] },
+    }),
+  });
+  const { session } = await open({}, undefined, made);
+  const keys = async (key: string, count: number) => {
+    const panel = all('div').find((one) => one.getAttribute('class')?.startsWith('n-panel'))!;
+    for (let i = 0; i < count; i++) panel.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key }));
+    await settle();
+  };
+  await press(name('sortir'));
+  await press(name('bois'));
+  await keys('ArrowRight', 3);
+  expect(shown()).toContain('Pris');
+  await press('Continuer');
+  await press(name('mur'));
+  expect(shown()).toContain('Crans de flèche : 2 à gauche, 2 en bas.'); // the pull, for who does not see it
+  await press('Lancer');
+  expect(shown()).not.toContain('Crans de flèche');
+  for (let i = 0; i < 60 * 4; i++) session.tick(1 / 60);
+  await settle();
+  expect(shown()).toContain('Raté, et sans conséquence.');
+  expect(shown()).toContain('Trop bas. Crans de flèche : 2 à gauche, 2 en bas.');
+  await keys('ArrowRight', 2);
+  expect(shown()).toContain('Crans de flèche : 2 en bas.'); // no direction for a pull of nothing
+  await keys('ArrowUp', 2);
+  expect(shown()).toContain('Crans de flèche : 0.');
+  await keys('ArrowLeft', 2);
+  await keys('ArrowDown', 2);
+  await keys('ArrowLeft', 1);
+  await keys('ArrowDown', 2);
+  expect(shown()).toContain('3 à gauche, 4 en bas.');
+  await press('Lancer');
+  for (let i = 0; i < 60 * 4; i++) session.tick(1 / 60);
+  await settle();
+  expect(shown()).toContain('Attrapé');
+});
+
+it('finds under a finger the same thing in a wide box as in its own', async () => {
+  const step = SAMPLE.scenes[0].steps![0];
+  const spot = { x: 200, y: 70, width: 60, height: 50 };
+  const pictures = { [SAMPLE.scenes[0].picture ?? '']: { draw: () => {}, spots: { [step.id]: spot } } };
+  const scenario = { ...SAMPLE, scenes: SAMPLE.scenes.map((scene, i) => (i ? scene : { ...scene, picture: scene.picture ?? '' })) };
+  const touchedAt = (shape: { width: number; height: number; wide: boolean }, x: number, y: number) => {
+    const { create } = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario, pictures });
+    const game = create(createTestContext()) as ReturnType<typeof create> & { table: Table };
+    game.fit!({ ...shape, over: { left: 0, right: 0 } });
+    const before = game.table.said.peek().turn;
+    game.input({ type: 'pointer', phase: 'down', x, y });
+    game.input({ type: 'pointer', phase: 'up', x, y });
+    return game.table.said.peek().turn > before || game.table.sheet.peek() !== null;
+  };
+  expect(touchedAt({ ...VIEW, wide: false }, 230, 95)).toBe(true);
+  // 1280 x 720: the picture is 1.203 times larger, and as wide as the box.
+  expect(touchedAt({ width: 433, height: 240, wide: true }, 230 * 1.203, 120 + (95 - 120) * 1.203)).toBe(true);
+  expect(touchedAt({ width: 433, height: 240, wide: true }, 60, 200)).toBe(false);
+});

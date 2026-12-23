@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { securityHeaders } from './src/pwa/headers.ts';
 import { serviceWorker } from './src/pwa/plugin.ts';
 import { versionMeta } from './src/pwa/version.ts';
@@ -7,6 +7,7 @@ import { gameCatalogue } from './src/shell/build/plugin.ts';
 import { shellLanguages } from './src/shell/build/languages.ts';
 import { leanShaders } from './src/shell/build/shaders.ts';
 import { leanSheets } from './src/shell/build/sheets.ts';
+import { stories } from './src/shell/build/stories.ts';
 import { usedVariables } from './src/shell/build/variables.ts';
 
 /** Commit and time of the commit, never the present time: the same commit gives the same build. */
@@ -21,21 +22,27 @@ function gitVersion() {
 }
 
 const catalogue = gameCatalogue();
+/** Games whose unit tests run, beside all the shared ones; none named for every game (e2e/units.ts). */
+const tested = (process.env.TEST_GAMES ?? '').split(',').filter(Boolean);
 
 export default defineConfig({
   base: './',
   // STP_VERSION="<commit> <seconds since the epoch>" replaces what git says.
-  plugins: [versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), catalogue, usedVariables(), leanSheets(), leanShaders(), serviceWorker(catalogue.cards)],
+  plugins: [versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), stories(), catalogue, usedVariables(), leanSheets(), leanShaders(), serviceWorker(catalogue.cards)],
   build: {
     target: 'es2022',
+    // The builder of the cities in a file of its own, as the 3D part: src/pwa/packs.ts counts it once. A place and its look are parts of a game.
+    // The parts of the pinball need its kit: without a file of its own, the bundler cuts the game in two that compress less well, with the list of all they exchange.
+    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'cities', test: /\/src\/cities\/(?!places\/|themes\/)/ }, { name: 'flipper', test: /\/src\/(games\/flipper\/(?!parts\/|scenes\/|stories\/|tables\/(?!ready|index)))[^?]*$/ }] } } },
     assetsInlineLimit: 0, // the security policy refuses data: addresses
     // @sentropic/design-system-themes 0.23.0 ships a malformed `prefers-color-scheme: dark` block that the
     // minifier rejects. Browsers skip that block; src/shell/colorMode.ts selects the valid explicit dark block.
     cssMinify: false,
-    // The parts of the pinball need its kit: without this, the bundler cuts the game in two files that compress less well, with the list of all they exchange.
-    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'flipper', test: /\/src\/(games\/flipper\/(?!parts\/|scenes\/|stories\/|tables\/(?!ready|index))|gl3d\/fluid\.)[^?]*$/ }] } } },
   },
   preview: { headers: securityHeaders },
   // A loaded runner is five times slower than a workstation: 5 s, the default, once stopped a release on a test that was right.
-  test: { testTimeout: 20_000, include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'e2e/**/*.unit.ts'], environment: 'node', css: true },
+  test: {
+    testTimeout: 20_000, include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'e2e/**/*.unit.ts'], environment: 'node', css: true,
+    exclude: [...configDefaults.exclude, ...(tested.length > 0 ? [`src/games/!(${tested.join('|')})/**`] : [])],
+  },
 });

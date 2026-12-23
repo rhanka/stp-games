@@ -38,6 +38,7 @@ interface PlayScreenProps {
 
 export function PlayScreen({ meta, session, state, voice, minutes, rank, onHelp, onEasier, onView }: PlayScreenProps) {
   const { game, phase } = state;
+  const Panel = game.panel;
   const told = !!voice?.paper.value;
   // The message waits behind the paper.
   const message = useMessage(game, told || phase !== 'playing', meta.fingers === 2);
@@ -70,7 +71,7 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, onHelp,
   }, [session]);
 
   return (
-    <main class={phase === 'ended' ? 'g-theme play play-ended' : 'g-theme play'}>
+    <main class={`g-theme play${phase === 'ended' ? ' play-ended' : ''}${Panel ? ' play-told' : ''}`}>
       <div class="play-ground" aria-hidden="true" style={{ '--g-picture': groundOf(`place-${placeOf(meta.id)}`) }} />
       <div class="play-body" inert={phase === 'paused'}>
         <header class="play-bar">
@@ -104,7 +105,8 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, onHelp,
           session={session}
           controls={game.view && <ViewControls view={game.view} session={session} turns={meta.fingers !== 2} onView={onView} />}
           onTouch={() => told || message.close()}
-          message={(
+          filled={Panel !== undefined}
+          message={Panel ? undefined : (
             <>
               <ViewNews paused={phase === 'paused'} />
               {voice && <VoicePaper voice={voice} />}
@@ -112,6 +114,7 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, onHelp,
             </>
           )}
         />
+        {Panel && phase !== 'ended' && <Panel act={session.act} />}
       </div>
       {state.phase === 'ended' && <EndPanel meta={meta} outcome={state.outcome} session={session} minutes={minutes} rank={rank} onEasier={onEasier} />}
       {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} voice={!!voice} onHelp={onHelp} />}

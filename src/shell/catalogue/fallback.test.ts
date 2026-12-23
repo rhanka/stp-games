@@ -5,6 +5,8 @@ import { expect, it, vi } from 'vitest';
 import { all, installPage, page } from '../testPage';
 
 const drawing = { from: 'the game' };
+const solid = { parts: [] };
+vi.mock('virtual:pictures-fr', () => ({ default: { nouveau: () => Promise.resolve({ default: { nouveau: solid, voisin: solid } }) } }));
 vi.mock('virtual:spare-pictures-fr', () => ({ default: { serpent: drawing } }));
 
 installPage();
@@ -42,6 +44,20 @@ it('shows the drawing of the game in place of its box, and asks for it only then
   expect(all('canvas')).toHaveLength(1);
   expect(all('span')[0].getAttribute('class')).toBe('cover'); // without the class that takes the tint away
   await vi.waitFor(() => expect(pictures.value).toEqual({ serpent: drawing }));
+});
+
+it('asks for the shelf of a game that has drawn its box, and only once the box is near the screen', async () => {
+  painted.value = { 'box-serpent': 'box.webp' };
+  await show(h(Cover, { id: 'nouveau' }));
+  expect(all('span')[0].getAttribute('class')).toBe('cover cover-painted'); // its light is its own: no tint
+  expect(pictures.value).not.toHaveProperty('nouveau');
+  const { loadShelf } = await import('./pictures');
+  await loadShelf('nouveau');
+  expect(pictures.value).toMatchObject({ nouveau: solid, voisin: solid });
+  const before = pictures.value;
+  await loadShelf('nouveau');
+  expect(pictures.value).toBe(before);
+  await show(null);
 });
 
 it('shows the drawn pawn in place of one character, and leaves the others', async () => {

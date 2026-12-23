@@ -151,13 +151,17 @@ frame shows 9 px of side or more at the near corners, a bumper 16 or more; the p
 It costs nothing to a slow tablet, for a camera that stays still keeps its picture. From so low, what stands on the shoulders hides more of the floor behind it: a ball shows through
 five rows nearer than on an upright screen. `room.test.ts` holds the share, the size of the ball, a ball that is never hidden, and a device that is turned during a round.
 
+**Under and over.** A ball on a ramp is bright, whole, with its shadow on the planks. A ball under one is seen through the planks: soft, dull and
+dark at half strength, without its halo, and the planks show over it. It turns from one to the other while its middle crosses the edge of the planks, by the width that they have there: a ball beside them is whole. A ball gets on at the
+mouth, where nothing is over it, so it does not change when it leaves the floor.
+
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.
 
 ### 3.3 2D view
 
 The plan of the table, as in `plans/*.svg` without the names: 26 px for one unit, x = 180 + 26 x, y = 18 + 26 z in a box of 360 x 592, a ball of 19 px. Same colours as the 3D floor, flat
-shapes with one darker edge. A ramp is a ribbon at 35 % that passes over the ball, and the ball on it is drawn over everything. Goals keep the same lamps and the
+shapes with one darker edge. A ramp is a ribbon at 50 % that passes over the ball, full where the ball has no room, and the ball on it is drawn over everything. Goals keep the same lamps and the
 same arrow. A table can paint its floor in 2D with the same function as in 3D (`traced` in `flat.ts`), and draw what stands around it (`behind`, `things`) with the moments of the 3D view: `since`, `age`,
 `left`, `riding`. A colour that changes comes from the brush (`mix`, `withAlpha`), which writes it in the same arrays at each frame. In the evening, on every table, the light is a fifth weaker on the table and half weaker around it; the lamps and the arrows keep theirs. A second floor (the Moon) is drawn over the far end on a disc at 92 %, and only while a ball is on it.
 
@@ -235,7 +239,7 @@ export default {
 ```
 
 Every part may have `floor`, `off` (absent at the start) and `aim` (where to shoot when its middle is hidden). Rails have `path`, a smooth line through points [x, y,
-z]; `mouth`, the line where the ball enters; `wide`, the inner width; `solid`, the height under which the ramp is a wall for the floor; `max`, the speed at which it
+z]; `mouth`, the line where the ball enters; `wide`, the inner width; `solid`, the height under which the ramp is a wall for the floor (rule 10); `max`, the speed at which it
 lets the ball down; `out`, `spread`, `to`, `ride`, `fork`, `swap`, `lands`.
 
 ### 5.2 Story
@@ -266,6 +270,9 @@ Learned by trying; the validator proves them.
 7. Nothing solid enters the lane of the launcher: a rail wall that passed its edge by 0.04 stopped balls there.
 8. Nothing under a ramp counts for the story: the player could not see it.
 9. A ball that changes its size can be anywhere when it changes: every closed room has a flap, never a plain door.
+10. Under a ramp, what stops the ball is what is seen. The walls end where the largest ball of the table has room under the boards: `solid` 0.75 for a ball of 0.72,
+    0.9 for the 0.88 of Alice. `skirts` in `cabinet.ts` draws boards exactly on those walls, and the flat view fills the ramp there. `testing/ramps.test.ts` checks
+    every table.
 
 ## 6. The validator
 
@@ -289,7 +296,7 @@ stopped; median scores from 448 to 826.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Treasure Island | 100 %, 102 s | 100 %, 78 s | 63 %, 126 s | 100 %, 106 s | 54 %, 119 s | 88 %, 85 s | 200, 67 ms |
 | Twenty Thousand Leagues, as built | 100 %, 104 s | 100 %, 72 s | 67 %, 131 s | 96 %, 126 s | 38 %, 94 s | 75 %, 95 s | 167, 50 ms |
-| Eighty Days, as built, 300 rounds | 100 %, 123 s | 100 %, 97 s | 69 %, 162 s | 95 %, 136 s | 34 %, 186 s | 77 %, 175 s | 150, 67 ms |
+| Eighty Days, as built, 300 rounds | 100 %, 121 s | 100 %, 93 s | 67 %, 172 s | 95 %, 134 s | 33 %, 189 s | 77 %, 165 s | 150, 67 ms |
 | The Odyssey, as built, 300 rounds | 100 %, 92 s | 100 %, 66 s | 68 %, 113 s | 94 %, 83 s | 34 %, 89 s | 60 %, 78 s | 183, 67 ms |
 | The Thousand and One Nights | 100 %, 118 s | 100 %, 85 s | 88 %, 145 s | 92 %, 114 s | 63 %, 173 s | 88 %, 122 s | 183, 67 ms |
 | The Book of Tales | 100 %, 84 s | 100 %, 65 s | 67 %, 121 s | 92 %, 90 s | 42 %, 85 s | 79 %, 84 s | 183, 67 ms |
@@ -297,6 +304,11 @@ stopped; median scores from 448 to 826.
 | From the Earth to the Moon | 100 %, 90 s | 100 %, 65 s | 79 %, 99 s | 92 %, 83 s | 50 %, 100 s | 88 %, 80 s | 183, 50 ms |
 | Alice | 100 %, 118 s | 100 %, 77 s | 83 %, 118 s | 88 %, 106 s | 63 %, 102 s | 83 %, 82 s | 133, 33 ms |
 | The Jungle Book | 100 %, 114 s | 100 %, 88 s | 83 %, 125 s | 100 %, 104 s | 79 %, 126 s | 96 %, 89 s | 117, 33 ms |
+
+**After the walls of the ramps were shortened, 23 December 2026** (m): the shortest times to reach the goals are the same to the millisecond on Treasure Island and
+Twenty Thousand Leagues. Stories told in 100 rounds, before then after: Treasure Island, classic child 69 then 73 %, classic adult 96 then 99 %, quick adult 46 then
+49 % and quick fan 78 then 73 % (400 rounds); Twenty Thousand Leagues, 73 then 64 %, 93 then 95 %, 36 then 32 %, 71 then 79 %. Calm stays at 100 %. All the tables
+stay inside the limits, and no ball stops.
 
 **What it does not prove.** That a table is fun, that a real child plays like the robot, that a phone is fast enough. The numbers compare tables with each other: a
 table that a robot tells half as often as the others needs an easier step before anybody plays it.
@@ -455,7 +467,7 @@ and the theme change nothing in these counts. The worst pictures:
 | --- | --- | --- | --- |
 | Treasure Island: high, low, plain | 95,889, 35,883, 24,220 | 10,524, 5,190, 3,422 | 35 |
 | Twenty Thousand Leagues: high, low, plain | 99,388, 43,918, 24,190 | 8,986, 5,418, 3,510 | 38, 36, 38 |
-| Eighty Days: high, low, plain | 85,819, 41,361, 24,911 | 9,930, 5,158, 3,586 | 37 |
+| Eighty Days: high, low, plain | 75,977, 33,823, 21,795 | 9,930, 5,158, 3,586 | 38 |
 | The Odyssey: high, low, plain | 76,323, 37,977, 23,494 | 9,804, 5,032, 3,460 | 36, 36, 37 |
 
 Treasure Island in one still picture, before two balls were counted and before the lamps and the trail were made lighter, 360 x 640, software rendering on two cores:
@@ -729,7 +741,8 @@ temple, a palm. The station has a large clock over the leaves of the calendar: 1
 
 The wagon comes down to the station for its ball, stays under it for the whole ride, leaves the engine at the end of the rails to take it down to the floor, and leans there to let it out. The
 far part of the quay ramp is a bridge that stands up while the train passes under it, but never under a ball. A story that ends inside the last turn of the planet makes it five times faster:
-planet, light and days are in London in 0.6 s at most, and at once with reduced motion. The gong
+planet, light and days are in London in 0.6 s at most, and at once with reduced motion. The quay has boards under its low part only, on the walls that stop the ball,
+and no posts further up: the ball rolls under it there. The gong
 is asked once, once and three times, the steamer once, twice, twice, the elephant and the sledge twice at the hard level only. A short wall at (-3, 2.35) gives a round end to the arc of the
 elephant: the physics has none for an arc, and the ball went through its tip.
 
@@ -740,6 +753,10 @@ What the next tables can use is in `props.ts`: palms, trees, firs, houses, peaks
 by its hour, a thing that follows a track. The checks of what the ball meets and of what hides it are in `testing/ways.ts`, for all the tables. 14.9 kB of the 15 of a table.
 
 On a device that keeps the scenery in a picture, the planet is in it while it rests. When it turns it is drawn at each frame, and for two seconds more: the picture that has it again may come late.
+It is made in four quarters, and only the two that rise over the quay are drawn; below medium, what stands on it has the shapes of the plain level. So what moves stays under its limit while it turns
+too: 30,496 triangles at medium, 12,540 at low, 9,045 at plain, with one ball. `fluid.test.ts` counts them from the first frame of each step. There is never a second ball in play: `serve` comes after a
+loss only; the stories of `testing/story.ts` have three to prove the hard limits of a whole picture.
+The low camera of a wide screen sees little over the arch: there the planet is small, and rises from the quay on the right, before the waves.
 The sun, the moon, the stars, the street lamps, the calendar, the printed stamps and the days that have passed are in `far` too, and are drawn again with the light, one step in thirty of a quarter at
 most. Under the waves the water is a part of the scenery: only the crests move.
 

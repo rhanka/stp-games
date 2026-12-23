@@ -119,11 +119,16 @@ body:has(.page) {
 
 /* 3. The shelves: a wall, a board of wood, and the boxes that stand on it. The background is in games.css. */
 
+/* The height of a shelf that is not laid out: 19.375rem, less its padding, which is added to it. Every shelf keeps the height it last had,
+   also those that are always laid out: a pin moves them all down by one place. */
+.g-niche {
+  contain-intrinsic-size: auto 17.125rem;
+}
+
 /* The shelves further down are laid out when they come near. Never the first one: a pin adds it above the finger, and Shelf.tsx needs its
    true height at once. */
 .g-niche:nth-of-type(n + 3) {
   content-visibility: auto;
-  contain-intrinsic-size: auto 19.375rem;
 }
 
 .g-head,
@@ -522,6 +527,11 @@ body:has(.page) {
   padding: .125rem .5rem;
   font-size: 1.0625rem;
   line-height: 1.25rem;
+}
+
+/* A ladder: numbers only, five on a line. */
+.g-slabs.g-ladder {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .g-scene .g-chips {

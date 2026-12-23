@@ -2,6 +2,7 @@
  * The cards of the 3D view. The board of a card is a model; its rank, its suits and its figure are flat shapes laid on it, one for all the
  * cards that have it, in the ink of the card: a whole pack takes a few calls. What may not be known is not told to the renderer.
  */
+import { hex } from '../../gl/color';
 import type { Color } from '../../gl/types';
 import { type CardShape, drawBody, pushSide } from '../../gl3d/cards/card';
 import { LAYER, type Printed, print, prints } from '../../gl3d/cards/print';
@@ -10,8 +11,6 @@ import { drawAgain, drawEyes, drawHat, drawSuit } from './cards';
 import { LETTERS } from './letters';
 import { rankLabel } from './names';
 import { type Card, isRed, rankOf, type Suit, suitOf } from './rules';
-
-export const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
 
 /** In metres: a card of the 2D view is 48 units wide and 66 high. */
 export const SHAPE: CardShape = { width: 1, length: 66 / 48, thickness: 0.04, radius: 0.12, steps: 3 };

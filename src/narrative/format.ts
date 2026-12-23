@@ -1,0 +1,181 @@
+/** The format of a scenario: docs/NARRATIVE.md explains each member. */
+import type { Translated } from '../core/i18n';
+
+export type Text = Translated<string>;
+
+/** Everything in the list must be true. A group asks for some of its facts only. */
+export type Condition = readonly (string | { readonly count: number; readonly of: readonly string[] })[];
+
+export type Kind = 'escape' | 'investigation' | 'story' | 'adventure';
+
+export interface Named { readonly id: string; readonly name: Text; readonly text: Text }
+
+export interface Scenario {
+  format: 1;
+  id: string;
+  version: number;
+  kind: Kind;
+  title: Text;
+  goal: Text;
+  age: number;
+  /** Length announced to the player. */
+  minutes: number;
+  players: 1 | '1-2';
+  credit?: Text;
+  roles?: Named[];
+  people?: (Named & { says?: Paragraph[] })[];
+  quests?: Quest[];
+  chapters: { id: string; title: Text; roam?: true }[];
+  start: string;
+  facts: Record<string, Fact>;
+  bag?: Step[];
+  scenes: Scene[];
+  play?: Staging;
+}
+
+/** How the scenario is played: what the screen adds to its texts. */
+export interface Staging {
+  format: 1;
+  clock?: Clock;
+  /** Places that fill the page: the player leaves them by their own step only, and does not come back. */
+  page?: string[];
+  /** A good moment for a break, and what is said there. */
+  rest?: { scene: string; text: Text };
+  /** What the hand does, by step. */
+  moves?: Record<string, Move>;
+  /** Written by the build, never by hand: the steps after which the texts of the later file are needed. */
+  cut?: string[];
+}
+
+export interface Clock {
+  /** `none`: the page of the game opens on the mode without the clock. */
+  start: 'countdown' | 'none';
+  /** What the clock counts down from. */
+  minutes: number;
+  /** Where time does not count: `scene:<id>`. It never counts in a pause, on a hidden page and at the ending. */
+  stops?: readonly string[];
+  /** Minutes for a wrong answer, for a thing that does not fit a step, and for two things that do not go together. */
+  penalty: { readonly answer: number; readonly object: number; readonly pair: number };
+  /** Minutes for each rung of a hint. */
+  hint: readonly [number, number, number];
+  /** The most that one step can cost, hints included. */
+  most?: number;
+  /** One sentence for the end, instead of a rank. */
+  end?: { readonly inTime: Text; readonly over: Text };
+}
+
+/**
+ * What the hand does before a step counts. `gesture`, `parts`, `right`, `sees` and `hears` can be notes for who builds; the page uses the
+ * members below them. A move without any of these is played with the plain control: the slots of the question, or one button.
+ */
+export interface Move {
+  kind: 'combine' | 'set' | 'code' | 'look' | 'move' | 'listen';
+  gesture?: string;
+  parts?: string[];
+  /** For `set`: `{ turns }`, one to six turns of a wheel, a crank or a key. */
+  right?: unknown;
+  sees?: string;
+  hears?: string;
+  /** Said during the gesture. */
+  text?: Text;
+  /** For `look` and `move`: what is seen closer. */
+  picture?: string;
+  alt?: Text;
+  /** For `move`: what the light must find in the picture. `x` and `y` go from 0 to 100. */
+  finds?: { x: number; y: number; name: Text }[];
+  /** For `move`: the thing goes to the place found instead of a light, by the hand (`reach`) or thrown from `from` (`throw`). */
+  how?: 'reach' | 'throw';
+  from?: { x: number; y: number };
+  /** For `listen`: the sequence, which is also shown. */
+  notes?: (Tone | 'rest')[];
+  /** For `listen`: a light and not a sound. */
+  watch?: true;
+  /** For the options of a question in `beats`, in their order. Without it: long, then short. */
+  tones?: Tone[];
+  /** For taps: what is left once the open ones have emptied theirs, shown when all the clues are known. */
+  weighs?: { full: number; of: Record<string, number> };
+  /** For a question in `dials`: discs or handles that a finger turns, in the place of the drums. The icons are those of the options, or of the slots. */
+  control?: 'discs' | 'taps';
+}
+
+export type Tone = 'long' | 'short' | 'low' | 'middle' | 'high';
+
+export interface Quest extends Named { readonly start?: Condition; readonly done: Condition }
+
+export interface Fact {
+  type: 'thing' | 'clue' | 'memory';
+  name?: Text;
+  text?: Text;
+  by?: string;
+  role?: string;
+  until?: string;
+  sound?: string;
+  decor?: true;
+}
+
+export interface Scene {
+  id: string;
+  chapter: string;
+  name?: Text;
+  role?: string;
+  needs?: Condition;
+  room?: string;
+  hints?: [Text, Text, Text];
+  closed?: Record<string, Text>;
+  picture?: string;
+  alt?: Text;
+  text: Paragraph[];
+  gives?: string[];
+  steps?: Step[];
+  ending?: 'success' | 'other';
+}
+
+/** Negative conditions exist here only: they change what is told, never what can be done. */
+export interface Paragraph extends Text { readonly when?: Condition; readonly unless?: Condition; readonly by?: string }
+
+export interface Step {
+  id: string;
+  label: Text;
+  needs?: Condition;
+  locked?: Text;
+  with?: string;
+  choice?: string;
+  uses?: string[];
+  ask?: Question;
+  reply?: Paragraph[];
+  gives?: string[];
+  to?: string;
+  wrong?: Text;
+  hints?: [Text, Text, Text];
+  sign?: Sign;
+}
+
+export type Sign = 'leaf' | 'star' | 'boat' | 'key' | 'moon' | 'fish' | 'bell' | 'cloud';
+
+export type Look = 'dials' | 'pick' | 'order' | 'beats' | 'sentence' | 'plan';
+
+/** One option for each slot. */
+export type Answer = Readonly<Record<string, string>>;
+
+/** A row of slots to fill with options. Every puzzle with an answer is one of these. */
+export interface Question {
+  look: Look;
+  text: Text;
+  slots: { id: string; label?: Text; options?: string[] }[];
+  options?: string[];
+  words?: Record<string, Text>;
+  once?: true;
+  answer: Answer;
+  also?: Answer[];
+  from: string[];
+  rules?: Rule[];
+}
+
+export interface Rule {
+  clues: string[];
+  text: Text;
+  is?: Record<string, string>;
+  not?: Record<string, string[]>;
+  before?: [string, string];
+  next?: [string, string];
+}

@@ -1,8 +1,9 @@
 /** Every sentence of the game, in French and in English with the same keys. */
-import { spoken } from '../../core/i18n';
+import { language, spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { Thought } from './rules';
-import type { Lang, ObstacleId, Thing } from './words';
+import { storyOf } from './book';
+import type { FirstId, Lang, Thing } from './words';
 
 export interface Texts {
   lang: Lang;
@@ -15,7 +16,7 @@ export interface Texts {
   optionLang: string;
   langs: Readonly<Record<Lang, string>>;
   optionView: string;
-  obstacles: Readonly<Record<ObstacleId, string>>;
+  obstacles: Readonly<Record<FirstId, string>>;
   /** `lang` is the one of the word: a word of the other language is quoted, without an article. */
   helps: (thing: Thing, lang: Lang) => string;
   /** Once the bubble is open, for a screen reader: the page shows the question alone, and the scene draws the thing. */
@@ -36,6 +37,8 @@ export interface Texts {
   alone: string;
   full: string;
   second: string;
+  /** The same for a story of the book: it is told again, with another word. */
+  other: string;
   arrived: string;
   hint: string;
   /** On the closed bubble. */
@@ -100,6 +103,7 @@ export const fr: Texts = {
   alone: 'Il me faut deux ou trois morceaux.',
   full: 'Trois morceaux, pas plus.',
   second: 'Encore un ! Il lui faut autre chose.',
+  other: 'Le deuxième a une autre idée !',
   arrived: 'L’escargot est arrivé !',
   hint: 'Lis les morceaux tout haut, puis colle-les.',
   idea: 'Indice',
@@ -162,6 +166,7 @@ export const en: Texts = {
   alone: 'I need two or three pieces.',
   full: 'Three pieces, no more.',
   second: 'One more! It needs another thing.',
+  other: 'The next snail has another idea!',
   arrived: 'The snail made it!',
   hint: 'Read the pieces aloud, then join them.',
   idea: 'Hint',
@@ -182,5 +187,10 @@ export const en: Texts = {
 };
 
 export const texts = spoken({ fr, en });
+/** What is asked in front of an obstacle, or in a story. `next`: by the second snail. */
+export function questionOf(id: string, next = false): string {
+  const told = storyOf(id)?.told[language];
+  return told ? (next ? texts.other : `${told[0]} ${told[1]}`) : next ? texts.second : texts.obstacles[id as FirstId];
+}
 /** The question of the obstacle, what the snail thinks of, and the boxes to fill. */
 export const asked = (question: string, { thing, pieces }: Thought, lang: Lang): string => `${texts.thinks(question, thing, lang)} ${texts.boxes(pieces)}`;

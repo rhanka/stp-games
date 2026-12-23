@@ -2,9 +2,10 @@
 import { build, type Rolldown } from 'vite';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
+import { WORLD_IDS } from '../audio/worlds';
 import type { GameModule } from '../core/contract';
 import { texts as limitTexts } from '../shell/limits/texts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCore, findLanguages, findLater, findPacks, findParts, findScene, findSound, findUnread, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCities, findCore, findLanguages, findLater, findLaters, findMusic, findPacks, findParts, findScene, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
 
 const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
 const games: GameWeight[] = modules.map(({ meta: { id, parts } }) => ({ id, parts }));
@@ -53,10 +54,14 @@ it('gives each game a file of its own, within the limits, and none to the page',
   const insideCore = [...core].flatMap((path) => plan(files)[path].moduleIds ?? []).filter((id) => /\/src\/gl3d\//.test(id));
   expect(insideCore).toEqual([]);
 
-  // The audio engine with its music is apart: in no game, and not among what the page asks for by itself.
+  // The audio engine is apart, and each music in a file of its own: in no game, and not among what the page asks for by itself.
   const sound = findSound(plan(files));
   expect(sound).toHaveLength(1);
-  expect(sound.filter((path) => core.has(path) || owners.has(path) || findLater(plan(files), packs).includes(path))).toEqual([]);
+  const music = findMusic(plan(files));
+  expect(music.size).toBe(WORLD_IDS.length);
+  const heard = [...sound, ...[...music.values()].flat()];
+  expect(new Set(heard).size).toBe(heard.length);
+  expect(heard.filter((path) => core.has(path) || owners.has(path) || findLater(plan(files), packs).includes(path))).toEqual([]);
 
   // Opening one game asks for the code of no other one, although some of its files are in several lists.
   const page = 'https://games.example/stp/';
@@ -69,20 +74,21 @@ it('gives each game a file of its own, within the limits, and none to the page',
     return [file.fileName, transferSize(file.fileName, typeof content === 'string' ? new TextEncoder().encode(content) : content)] as const;
   }));
   const parts = findParts(plan(files), games);
-  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene, parts, sound, findUnread(plan(files), [...games.map(({ id }) => id), ...parts.keys()], sizes));
+  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene, parts, sound, music, findCities(plan(files)), findLaters(plan(files), packs.keys()), new Map([...findStories(plan(files)), ...findWords(plan(files), [...games.map(({ id }) => id), ...parts.keys()])]));
   // The limit of the 3D part stays near its weight: when it becomes lighter, the limit goes down too.
   expect(scene.reduce((total, path) => total + sizes.get(path)!, 0)).toBeGreaterThan(LIMITS.scene * 0.8);
 
   // The story of a part is in its own file, and nowhere else: neither in the page nor in what the game always loads.
   for (const { meta: { id, parts: named } } of modules.filter((module) => module.meta.parts)) {
-    expect([...parts.keys()]).toContain(`${id}/${named!.first}`);
+    for (const value of named!.only ?? [named!.first]) expect([...parts.keys()]).toContain(`${id}/${value}`);
     for (const [name, list] of parts) if (name.startsWith(`${id}/`)) expect(list.filter((path) => core.has(path) || scene.includes(path)), name).toEqual([]);
   }
 
   // The texts of a game made of parts are in one file for each language, and so are those of each part: both on the device, one of them read.
   for (const [name, list] of [['flipper', packs.get('flipper')!], ...parts] as const) {
     const words = list.filter((path) => files[path].type === 'chunk' && ((files[path] as Rolldown.OutputChunk).facadeModuleId ?? '').includes(`words-`));
-    expect(words, name).toHaveLength(name === 'flipper' ? 4 : 2); // the game comes with its first part
+    // The game comes with its first part. The texts of the chess and of its school stay in their script.
+    expect(words, name).toHaveLength(name === 'flipper' ? 4 : name.startsWith('flipper/') ? 2 : 0);
   }
   const told = (list: readonly string[]) => list.map((path) => ('code' in files[path] ? files[path].code : '')).filter((code) => code.includes('Les deux flippers ensemble') || code.includes('Both flippers together'));
   const both = told(packs.get('flipper')!);

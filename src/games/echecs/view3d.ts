@@ -7,9 +7,10 @@ import type { InputEvent } from '../../core/contract';
 import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import {
-  type BoardCamera, type BoardPieces, MARK_GLOW, columnX, createBoardCamera, createOpenSpots, createSeatedCamera, drawBoard, drawCorners,
-  drawAlarm, drawDot, drawDust, drawFrame, drawRing, drawTable, firstSides, followSides, pickSquare, projectBadge, projectLabel, pushPiece, rowZ,
+  type BoardCamera, MARK_GLOW, columnX, createBoardCamera, createSeatedCamera, drawBoard, drawCorners, drawAlarm, drawDot, drawDust, drawFrame, drawRing,
+  drawTable, firstSides, followSides, projectBadge, projectLabel, pushPiece, rowZ,
 } from '../../gl3d/board/board';
+import { type BoardPieces, createOpenSpots, pickSquare } from '../../gl3d/board/touch';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { type BoardStep, seenStep } from '../../gl3d/board/keys';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
@@ -116,6 +117,8 @@ export interface View3D {
   /** A finger there could turn the view, and means nothing else: the table, or an empty square of no use now. */
   isOpen(x: number, y: number, isUseful: (square: number) => boolean): boolean;
   show(events: readonly BoardEvent[]): void;
+  /** Another position, all at once: nothing is seen moving. */
+  restart(): void;
   /** Ends the movements at once. */
   settle(): void;
   update(dt: number, reducedMotion: boolean): void;
@@ -133,7 +136,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
     ? createSeatedCamera(VIEW, SIZE, { fit: SEATED_AREA, back, flat, arrives: true })
     : createBoardCamera(VIEW, SIZE, { fit: SCENE_AREA, back, flat });
   const sides = firstSides(back);
-  const playback = createPlayback(match.position.board, COLUMNS);
+  let playback = createPlayback(match.position.board, COLUMNS);
   const point: MutableVec3 = [0, 0, 0];
   /** The piece in hand; reused, so that a frame allocates nothing. */
   const inHand = { piece: 0, square: -1, column: 0, row: 0, lift: 0, scale: 1.1, fall: 0, yaw: 0, flip: 0 };
@@ -207,6 +210,10 @@ export function createView3D(scene: Scene, seated = true): View3D {
     if (last) {
       drawCorners(r3, xOf(moveFrom(last.move)), zOf(moveFrom(last.move)), colors.corner);
       drawCorners(r3, xOf(moveTo(last.move)), zOf(moveTo(last.move)), colors.corner);
+    }
+    if (scene.school) for (const square of scene.school.lit) {
+      drawFrame(r3, xOf(square), zOf(square), 0.15, 0.03, colors.dark);
+      drawFrame(r3, xOf(square), zOf(square), 0.09, 0.07, LAST, 0.03);
     }
     const checked = checkedSquare();
     if (checked >= 0) drawAlarm(r3, xOf(checked), zOf(checked), 0.42);
@@ -287,8 +294,9 @@ export function createView3D(scene: Scene, seated = true): View3D {
     isOpen,
     squareAt: (x, y, isUseful, dragging) =>
       pickSquare(camera, SIZE, x, y, { reach: REACH, isUseful, pieces: dragging ? undefined : standing }),
-    show: playback.push,
-    settle: playback.settle,
+    show: (events) => playback.push(events),
+    restart: () => { playback = createPlayback(match.position.board, COLUMNS); },
+    settle: () => playback.settle(),
     update(dt, reducedMotion) {
       playback.update(dt);
       if (!playback.busy || isFlat()) facing = scene.bottom;
@@ -335,6 +343,11 @@ export function createView3D(scene: Scene, seated = true): View3D {
       if (opacity < 1) r.opacity(opacity);
       drawLabels(r);
       drawHiddenTargets(r, opacity);
+      const arrow = scene.school?.arrow;
+      if (arrow && project(camera, xOf(arrow.from), 0.1, zOf(arrow.from), point)) {
+        const [x, y] = point;
+        if (project(camera, xOf(arrow.to), 0.1, zOf(arrow.to), point)) scene.school!.drawArrow(r, x, y, point[0], point[1]);
+      }
       const checked = checkedSquare();
       if (checked >= 0 && findBadge(checked)) drawExclamation(r, point[0], point[1]);
       const { mark, targets } = scene;

@@ -79,12 +79,13 @@ describe.each(NAMES)('a frame of %s on a device that keeps the scenery in a pict
     }
   });
 
-  it.each(LIMITS)('has few triangles to move at the level %s, whatever the step of the story and once it is told', (level, _solid, _glass, _discs, triangles) => {
+  it.each(LIMITS)('has few triangles to move at the level %s, whatever the step of the story, while it changes and once it is told', (level, _solid, _glass, _discs, triangles) => {
     const scene = new FluidScene({ view: VIEW, theme: testTheme, reducedMotion: false, level });
     scene.allowed = true;
     scene.free = screenOf(1280, 800).free;
     const { round, view } = open(name);
     const { story } = TABLES[name];
+    // One ball: a round never has two in play. From the first frame of a step: what turns then counts too.
     const moved = [...story, null].map((chapter, step) => {
       if (chapter === null) round.told = true;
       else {
@@ -98,7 +99,7 @@ describe.each(NAMES)('a frame of %s on a device that keeps the scenery in a pict
       // What turns from one step to the next is there for five seconds at the most.
       for (let i = 0; i < 480; i++) {
         view.update(STEP);
-        if (i < 300 || i % 9) continue;
+        if (i % 9) continue;
         scene.reset();
         view.render(scene, null);
         const kept = scene.batches.filter(({ fixed, count }) => fixed && count > 0).reduce((sum, { model }) => sum + model!.indices.length / 3, 0);

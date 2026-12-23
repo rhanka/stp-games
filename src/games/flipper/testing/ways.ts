@@ -45,12 +45,13 @@ export function crossed(table: Table, level: Level, turns = (_x: number, _z: num
 }
 
 /** Places where the ball goes behind something, and those where its picture nearer to the eye does not help: it has one on a rail and before `covered`.
- * `out`: where a ball is lost already, behind those that wait on the apron. */
-export function hidden(table: Table, level: Level, covered: number, out = Infinity) {
+ * `out`: where a ball is lost already, behind those that wait on the apron. `low`: from the lowest camera of a wide screen, where `covered` is 5 further: there the edges in
+ * front, past z = 19.7, cover the foot of a ball that waits on the spring or is lost; its middle and its top are seen. */
+export function hidden(table: Table, level: Level, covered: number, out = Infinity, low = false) {
   const { view, sim } = open(table);
   // As the camera of view3d.ts sees them: across, up, and one over the distance, that grows towards the eye.
-  const [pitch, turned] = [(52 * Math.PI) / 180, 11];
-  const lens = lensFor(0.66, 22, pitch);
+  const [pitch, turned] = [((low ? 34 : 52) * Math.PI) / 180, 11];
+  const lens = lensFor(low ? 0.46 : 0.66, 22, pitch);
   const seen = (x: number, y: number, z: number, nearer = 0) => {
     const back = (z - turned) * Math.cos(pitch) + y * Math.sin(pitch);
     const near = 1 / (1 - lens * back);
@@ -84,7 +85,7 @@ export function hidden(table: Table, level: Level, covered: number, out = Infini
   for (const { x, y, z, rail } of places) {
     if (!behind(seen(x, y, z, 0.35))) continue; // 0.35: the front of the ball
     count++;
-    if (!(rail || z < covered) || behind(seen(x, y, z, 6))) lost.push(`${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}${rail ? ' rail' : ''}`);
+    if (!(rail || z < covered + (low ? 5 : 0)) || behind(seen(x, y, z, 6))) lost.push(`${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}${rail ? ' rail' : ''}`);
   }
   return { places: places.length, behind: count, lost };
 }
