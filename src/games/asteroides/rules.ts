@@ -25,7 +25,7 @@ const LAUNCH_SPEED = 4;
 /** A place given by a tap is forgotten there: the tug then drifts. */
 const ARRIVED = 0.4;
 /** Steps of the way of a launch chosen with a finger: the same tap then gives the same round on every screen. */
-const AIM_STEP = Math.PI / 36;
+export const AIM_STEP = Math.PI / 36;
 
 export const SHOT_SPEED = 13;
 const SHOT_LIFE = 0.45;

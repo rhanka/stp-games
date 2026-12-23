@@ -50,6 +50,9 @@ export interface Texts {
 export const LESSONS = ['elan', 'marteau', 'cable', 'phare', 'lancer', 'bord'] as const;
 export type LessonId = (typeof LESSONS)[number];
 
+const cristaux = (count: number) => (count < 2 ? `${count} cristal` : `${count} cristaux`);
+const crystalsOf = (count: number) => (count === 1 ? '1 crystal' : `${count} crystals`);
+
 export const fr: Texts = {
   title: 'Le remorqueur des comètes',
   summary: 'Aux commandes d’un remorqueur rond, Taisson le blaireau casse les comètes et tracte leurs cristaux jusqu’au phare.',
@@ -94,7 +97,7 @@ export const fr: Texts = {
     bord: ['Touche à droite du bord : tu reviens en face.', 'Tourne à droite, avance : tu reviens en face.'],
   },
   sector: (name, number) => `Secteur ${number} : ${name}`,
-  progress: (brought, goal) => `Au phare : ${brought} cristaux sur ${goal}`,
+  progress: (brought, goal) => `Au phare : ${cristaux(brought)} sur ${goal}`,
   grab: 'Attraper',
   throw: 'Lancer',
   line: 'Câble',
@@ -121,9 +124,9 @@ export const fr: Texts = {
   winning: 'Les voyageurs te font signe !',
   losing: 'Le remorqueur a besoin d’un garage.',
   banners: { clear: 'Secteur ouvert !', winning: 'Voyage réussi !', losing: 'Retour au port' },
-  won: (crystals) => `Cinq secteurs ouverts et ${crystals} cristaux au phare. Taisson peut enfin goûter !`,
-  lost: (sector, crystals) => `Arrivée au secteur ${sector}, avec ${crystals} cristaux au phare. Taisson répare la coque.`,
-  finished: (sector, crystals) => `Balade jusqu’au secteur ${sector}, avec ${crystals} cristaux au phare.`,
+  won: (crystals) => `Cinq secteurs ouverts et ${cristaux(crystals)} au phare. Taisson peut enfin goûter !`,
+  lost: (sector, crystals) => `Arrivée au secteur ${sector}, avec ${cristaux(crystals)} au phare. Taisson répare la coque.`,
+  finished: (sector, crystals) => `Balade jusqu’au secteur ${sector}, avec ${cristaux(crystals)} au phare.`,
 };
 
 export const en: Texts = {
@@ -197,7 +200,7 @@ export const en: Texts = {
   winning: 'The travellers wave at you!',
   losing: 'The tug needs a repair shop.',
   banners: { clear: 'Sector open!', winning: 'Trip complete!', losing: 'Back to port' },
-  won: (crystals) => `Five sectors open and ${crystals} crystals at the lighthouse. Time for Taisson’s tea!`,
-  lost: (sector, crystals) => `You reached sector ${sector}, with ${crystals} crystals at the lighthouse. Taisson mends the hull.`,
-  finished: (sector, crystals) => `A ride to sector ${sector}, with ${crystals} crystals at the lighthouse.`,
+  won: (crystals) => `Five sectors open and ${crystalsOf(crystals)} at the lighthouse. Time for Taisson’s tea!`,
+  lost: (sector, crystals) => `You reached sector ${sector}, with ${crystalsOf(crystals)} at the lighthouse. Taisson mends the hull.`,
+  finished: (sector, crystals) => `A ride to sector ${sector}, with ${crystalsOf(crystals)} at the lighthouse.`,
 };

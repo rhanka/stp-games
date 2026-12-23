@@ -35,9 +35,10 @@ export const COST = {
 
 /**
  * Full rounds that last longer than COST.check.script, in seconds, by game. The film and the ergonomics checker cut them at their own limits.
+ * `asteroides` is an estimate, to replace by a measure: its rules plan 20 s of drift at most, and a slow browser shows it more slowly.
  * A script that raises its time limit (`setTimeout`) and is not here counts for LONG_ROUND: a new game needs no edit.
  */
-export const LONG_ROUNDS: Record<string, number> = { course: 115 };
+export const LONG_ROUNDS: Record<string, number> = { asteroides: 35, course: 115 };
 export const LONG_ROUND = 200;
 
 /** Seconds of the tests that a whole run needs once, by file of e2e/. The job that plays the first game of the fixed set runs them. */

@@ -160,5 +160,24 @@ function create(ctx: GameContext): GameInstance {
   };
 }
 
-const module: GameModule = { meta, create };
+const module: GameModule = {
+  meta,
+  create,
+  // The tug pulls four crystals away from a lump of clay that has just split.
+  cover: {
+    seed: 738,
+    options: { voyage: 'large', niveau: 'moyen' },
+    area: { x: 170, y: 132, size: 190 },
+    play({ tap, wait }) {
+      tap(253, 163);
+      wait(1.2);
+      tap(119, 151);
+      wait(1.3);
+      tap(258, 165);
+      wait(1.3);
+      tap(270, 241);
+      wait(0.9);
+    },
+  },
+};
 export default module;
