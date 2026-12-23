@@ -1,4 +1,4 @@
-/** What several stories of the part draw: the bubble of a sleeper, balloons and the sea. */
+/** What several stories of the part draw: the bubble of a sleeper, balloons and the sea. In a list, as the kit. */
 import type { Paint } from '../../../gl3d/toys/paints';
 import type { Kit } from './kit';
 
@@ -16,6 +16,6 @@ export const makeProps = ([add,, ball, bar,,,, cone, createToy,, DOT,,,,, HALF,,
   /** For a foot: a leg and what goes forward. */
   const shoe = (leg: Paint, foot: Paint, edge: Paint, tall: number) => createToy(rod(leg, 0.2, 0.3 + tall / 2, 0, 0.55, tall), ball(foot, -0.1, 0.25, 0, 1.2, 0.5, 0.6), rod(edge, 0.2, 0.3 + tall, 0, 0.6, 0.2));
   const BOOT = shoe('red', 'red', 'yellow', 0.9);
-  return { BALLOONS, BOOT, SEA, shoe, snore, SUN };
+  return [BALLOONS, BOOT, SEA, shoe, snore, SUN] as const;
 };
 export type Props = ReturnType<typeof makeProps>;

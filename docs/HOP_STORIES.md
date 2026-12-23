@@ -52,9 +52,9 @@ The pieces are those of the tray: written syllables in French, the first sound a
 
 ## Where they are
 
-The page never waits for a story: the giraffe, the chick and the ghost are in the script of the game, and the seventeen others in `parts/histoires.ts`, a part of the game ([LOADING.md](LOADING.md)) with its own limit of 15 kB. No option names it, so the page shows no choice, and it comes with the game: it is kept without a connection from the first visit.
+The page never waits for a story: the giraffe, the chick and the ghost are in the script of the game (but for five of their toys), and the seventeen others in `parts/histoires.ts`, a part of the game ([LOADING.md](LOADING.md)) with its own limit of 15 kB. No option names it, so the page shows no choice, and it comes with the game: it is kept without a connection from the first visit.
 
 Each lot is a file of `stories/`: its toys, made of the shared shapes of `src/gl3d/toys/`, its words, its sentences and one function that draws each scene for the 2D and the 3D view. `stories/props.ts` has what several of them draw.
-The files of the part import nothing but types: the game gives them its tools (`stories/kit.ts`). A part that reached the toys itself would have the build cut the shared 3D renderer in two, and every game in 3D would weigh 0.3 kB more.
+The files of the part import nothing but types: the game gives them its tools (`stories/kit.ts`), in a list: their names, written in each file, weighed 0.2 kB. A part that reached the toys itself would have the build cut the shared 3D renderer in two, and every game in 3D would weigh 0.3 kB more.
 
-The game weighs 39.9 of 40 kB and the part 14.8 of 15: one more story needs a second part, or something taken away. The limits are those of an official Node; the one of a Linux distribution shows less.
+The game weighs 39.6 of 40 kB and the part 14.8 of 15: one more story needs a second part, or something taken away. The limits are those of an official Node; the one of a Linux distribution shows less.

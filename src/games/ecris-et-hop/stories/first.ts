@@ -4,9 +4,13 @@ import type { Book } from '../book';
 import type { Kit } from './kit';
 import type { Props } from './props';
 
-export const first = ([add, arc, ball, bar, bird, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy,, part, PLATE, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns,, wheel]: Kit, { BALLOONS, snore, SUN }: Props): Book => {
+export const first = ([add, arc, ball, bar, bird, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy,, part, PLATE, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns,, wheel]: Kit, [BALLOONS,,,, snore, SUN]: Props): Book => {
   const toys: Record<string, Toy> = {
-    /** Also for the ghost, in start.ts. */
+    // For the ghost: see start.ts.
+    lantern: createToy(
+      rod('red', 0, 0.08, 0, 0.85, 0.15), rod('yellow', 0, 0.55, 0, 0.6, 0.8), range(4, (i) => rod('red', [-0.35, 0.35, 0, 0][i], 0.55, [0, 0, 0.35, -0.35][i], 0.07, 0.8)), cone('red', 0, 1.15, 0, 1, 0.35), ball('orange', 0, 0.55, 0.25, 0.25, 0.4, 0.2),
+      bar('ink', -0.25, 1.25, 0, 1.5, 0, 0.06), bar('ink', 0, 1.5, 0.25, 1.25, 0, 0.06),
+    ),
     teddy: createToy(
       ball('wood', 0, 0.5, 0, 0.85, 0.9, 0.7), ball('pine', 0, 0.5, 0.2, 0.55, 0.6, 0.4), ball('wood', 0, 1.2, 0.02, 0.8, 0.7, 0.65), [-1, 1].map((s) => [ball('wood', s * 0.3, 1.5, 0, 0.3), ball('pink', s * 0.3, 1.5, 0.1, 0.15), ball('wood', s * 0.45, 0.65, 0.2, 0.25, 0.45, 0.25, s * 0.9), ball('wood', s * 0.3, 0.15, 0.25, 0.35, 0.3, 0.4)]).flat(2),
       ball('ink', -0.15, 1.25, 0.3, 0.1), ball('ink', 0.15, 1.25, 0.3, 0.1), ball('pine', 0, 1.05, 0.3, 0.3, 0.25, 0.15), ball('ink', 0, 1.1, 0.4, 0.1, 0.1, 0.1), ball('red', 0, 0.85, 0.35, 0.35, 0.15, 0.1),

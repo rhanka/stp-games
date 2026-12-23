@@ -5,7 +5,7 @@ import type { Book } from '../book';
 import type { Kit } from './kit';
 import type { Props } from './props';
 
-export const third = ([add, arc, ball, bar,, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy, light, part,, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns,, wheel]: Kit, { BALLOONS, BOOT, SEA, shoe, snore }: Props): Book => {
+export const third = ([add, arc, ball, bar,, block, bounce, cone, createToy, done, DOT, ended, eye, fret, give, HALF, joy, light, part,, range, rider, rod, scene, smile, sway, things, TOYS, tray, turns,, wheel]: Kit, [BALLOONS, BOOT, SEA, shoe, snore]: Props): Book => {
   const both = (make: (side: -1 | 1) => readonly Part[]): readonly Part[] => [...make(-1), ...make(1)];
   /** For a hand: one bag, or fingers. */
   const mitten = (paint: Paint, fingers: number) => createToy(
@@ -14,7 +14,7 @@ export const third = ([add, arc, ball, bar,, block, bounce, cone, createToy, don
   );
 
   const toys: Record<string, Toy> = {
-    /** Also for the chick, in start.ts. */
+    // For the chick: see start.ts.
     crane: createToy(
       block('ink', -0.4, 0.15, 0, 0.9, 0.3, 0.7, 0.1), block('yellow', -0.4, 0.5, 0, 0.7, 0.5, 0.6, 0.06), block('blue', -0.25, 0.55, 0.02, 0.3, 0.25, 0.6, 0.03), bar('yellow', -0.5, 0.7, 0.5, 1.75, 0, 0.15), rod('ink', 0.5, 1.35, 0, 0.05, 0.6),
       bar('grey', 0.5, 1.05, 0.5, 0.95, 0, 0.1),
