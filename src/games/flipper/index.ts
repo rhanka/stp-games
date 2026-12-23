@@ -3,13 +3,14 @@ import type { Chapter, GameContext, GameInstance, GameModule, Outcome, ShownView
 import { worded } from '../../core/words';
 import { FluidRenderer } from '../../gl3d/fluid';
 import { createHands, waits } from './hands';
-import type { TablePart } from './part';
+import { FLAT, type TablePart } from './part';
 import { type Ball, compile, type LevelName } from './physics';
+import { VIEW } from './place';
 import { createRound } from './rules';
 import { createSounds } from './sounds';
 import { READY } from './tables/ready';
 import { texts as TEXTS } from './texts';
-import { createView2D, VIEW } from './view2d';
+import type { View2D } from './view2d';
 import { createView3D } from './view3d';
 
 const LEVEL: Readonly<Record<string, LevelName>> = { facile: 'calm', moyen: 'classic', difficile: 'quick' };
@@ -21,6 +22,8 @@ const TOLD = 1.6;
 const OVER = 0.6;
 /** From 3D to 2D and back: the ball waits. */
 const CROSSING = 0.25;
+/** When the file of the flat view does not come, before it is asked for again. */
+const AGAIN = 2;
 
 /**
  * Tutorial scenes with a ball that plays. The ball that rolls down a lane, or falls in the middle, comes back to the same place when it is
@@ -44,8 +47,25 @@ function create(ctx: GameContext): GameInstance {
   const round = createRound(world, Math.floor(ctx.random() * 2 ** 31));
   const { sim } = round;
   const listen = createSounds(ctx.sound, round, (id) => world.byId[id]?.kind, sounds);
-  // Both follow the round, so that each one is right as soon as it is shown.
-  const flat = createView2D(round, picture());
+  // Both follow the round, so that each one is right as soon as it is shown. The flat one comes in a file of its own.
+  let flat: View2D | null = null;
+  let coming = false;
+  let again = 0;
+  /** The flat view is there. Else it is asked for. */
+  const flattened = () => {
+    if (!flat && FLAT.make) flat = FLAT.make(round, picture());
+    if (flat || coming || again > 0) return flat !== null;
+    coming = true;
+    ctx.later?.().catch(() => {
+      again = AGAIN;
+      // The player stays in the view that is there.
+      if (ink < 1) {
+        wanted = 0;
+        shown.value = nameOf();
+      }
+    }).finally(() => { coming = false; });
+    return false;
+  };
   const solid = createView3D(round, scenery);
   /** How much of the flat view is over the one in 3D, from 0 to 1, and where it goes. */
   let ink = options.vue === '2d' ? 1 : 0;
@@ -55,12 +75,13 @@ function create(ctx: GameContext): GameInstance {
   const shown = signal<ShownView>(nameOf());
   /** The table never turns. */
   const moved = signal(false);
+  flattened();
 
   const hands = createHands({
     sim: { balls: sim.balls, hold: sim.hold, launch: sim.launch, nudge(dx, dz) {
       const pushed = sim.nudge(dx, dz);
       if (pushed) {
-        flat.push(dx, dz);
+        flat?.push(dx, dz);
         solid.push(dx, dz);
       }
       return pushed;
@@ -148,7 +169,10 @@ function create(ctx: GameContext): GameInstance {
     between: solid.between,
     update(dt) {
       solid.before();
-      if (ink !== wanted) {
+      if (wanted === 1) again -= dt; // in 3D nobody waits for it
+      const ready = flattened();
+      if (!ready && ink === 1 && wanted === 1) return;
+      if (ink !== wanted && (ready || wanted === 0)) {
         const step = calm ? 1 : dt / CROSSING;
         ink = wanted > ink ? Math.min(1, ink + step) : Math.max(0, ink - step);
         shown.value = nameOf();
@@ -160,9 +184,9 @@ function create(ctx: GameContext): GameInstance {
       frozen = false;
       round.update();
       listen();
-      flat.see();
+      flat?.see();
       solid.see();
-      flat.update(dt);
+      flat?.update(dt);
       solid.update(dt);
       news.left = Math.max(0, news.left - dt);
       praise.left = Math.max(0, praise.left - dt);
@@ -183,7 +207,7 @@ function create(ctx: GameContext): GameInstance {
     },
     render(r) {
       calm = r.reducedMotion;
-      if (ink === 0) return;
+      if (ink === 0 || !flat) return;
       if (ink < 1) r.opacity(ink);
       flat.render(r, hands.pull);
       if (ink < 1) r.opacity(1);

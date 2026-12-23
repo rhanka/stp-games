@@ -1,7 +1,7 @@
 /** Where the table is drawn on a real screen: the numbers of `GameCanvas`, for the tests. */
 import { placeForHands } from '../../../shell/placeBoard';
 import type { Screen } from '../../../gl3d/testFill';
-import { VIEW } from '../view2d';
+import { VIEW } from '../place';
 
 /** round.css: the bar and the gap under it, then the sides of the page. */
 const [BAR, SIDE] = [60, 12];
