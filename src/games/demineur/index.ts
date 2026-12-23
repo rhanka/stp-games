@@ -61,6 +61,8 @@ const meta: GameMeta = {
   rules: [...texts.rules],
   players: 1,
   categories: ['reflexion'],
+  // Nothing moves by itself: there is all the time needed.
+  energy: 'calm',
   view: { width: VIEW_WIDTH, height: VIEW_HEIGHT },
   // Each safe square is deduced from the numbers around it, with all the time needed.
   educational: true,

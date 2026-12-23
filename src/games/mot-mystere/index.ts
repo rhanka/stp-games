@@ -39,6 +39,8 @@ const meta: GameMeta = {
   ],
   players: 1,
   categories: ['reflexion'],
+  // Nothing moves by itself: there is all the time needed.
+  energy: 'calm',
   view: VIEW,
   options: [
     {

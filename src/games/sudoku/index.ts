@@ -27,6 +27,8 @@ const module: GameModule = {
     rules: texts.rules,
     players: 1,
     categories: ['reflexion'],
+    // Nothing moves by itself: there is all the time needed.
+    energy: 'calm',
     view: VIEW,
     // Every digit is deduced from the others, with all the time needed.
     educational: true,

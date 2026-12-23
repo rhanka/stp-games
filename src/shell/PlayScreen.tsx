@@ -4,10 +4,12 @@ import type { Session, SessionState } from '../core/session';
 import { Button, ButtonLink, Message } from './components';
 import { GameCanvas } from './GameCanvas';
 import { MinutesLeft, RoundNotice, RoundReward } from './learning/MinutesText';
+import { NextRound } from './limits/TimeText';
 import { expireNews, viewNews } from './openView';
 import { RatingInvitation } from './ratings/RatingInvitation';
 import type { RoundRules } from './roundPolicy';
 import { catalogueHref } from './router';
+import { useSettle } from './settle';
 
 type RoundState = Extract<SessionState, { game: GameInstance }>;
 
@@ -77,6 +79,7 @@ function ViewNews({ paused }: { paused: boolean }) {
 }
 
 function PausePanel({ meta, session, minutes, onHelp }: Omit<PlayScreenProps, 'state'>) {
+  useSettle('pause');
   const blocked = session.blocked.value;
   const panel = useRef<HTMLElement>(null);
   const first = useRef<HTMLButtonElement>(null);
@@ -112,6 +115,7 @@ type EndPanelProps = Pick<PlayScreenProps, 'meta' | 'session' | 'minutes'> & { o
 
 /** Sits under the canvas, so that the final position stays visible. What the round brought comes before the invitation to rate. */
 function EndPanel({ meta, outcome, session, minutes }: EndPanelProps) {
+  useSettle('end');
   // The panel takes the focus, not its first button: a key still pressed must not start a new round.
   const panel = useRef<HTMLElement>(null);
   useEffect(() => panel.current?.focus(), []);
@@ -121,6 +125,7 @@ function EndPanel({ meta, outcome, session, minutes }: EndPanelProps) {
       <h2 id="end-title">{titles[outcome.result]}</h2>
       <p id="end-message">{outcome.message}{outcome.score !== undefined && ` Score : ${outcome.score}.`}</p>
       <RoundReward id="end-minutes" minutes={minutes} />
+      <NextRound meta={meta} />
       <RatingInvitation meta={meta} />
       <div class="end-actions">
         <Button tone="primary" onClick={session.restart}>Rejouer</Button>

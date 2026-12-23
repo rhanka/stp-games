@@ -1,0 +1,823 @@
+/**
+ * Rules of La cueillette: pure seeded board logic, no DOM and no drawing.
+ *
+ * Swap two neighbouring fruits to line up three or more of a kind. The lined-up
+ * fruits are gathered, the ones above fall, and new chains can follow. A line
+ * of four leaves an arrow fruit (row or column clearer); a line of five
+ * leaves a basket that harvests a whole kind of fruit. Swapping two special
+ * fruits together combines them instead of lining anything up. A level asks
+ * for one aim: gather one kind, free the crates, serve a basket order in
+ * sequence, or pick fruit ripe (five moves after it reached the board).
+ */
+import { createRandom, randomInt } from '../../core/random';
+import type { LevelDef } from './levels';
+
+export type SpecialKind = 'none' | 'row' | 'col' | 'basket';
+
+export interface Fruit {
+  id: number;
+  /** 0..5, or -1 for a basket. */
+  type: number;
+  special: SpecialKind;
+  /** Moves played when this fruit reached the board; its age is measured from here. */
+  born: number;
+}
+
+export interface RunState {
+  readonly level: LevelDef;
+  readonly cols: number;
+  readonly rows: number;
+  readonly playable: readonly boolean[];
+  fruit: (Fruit | null)[];
+  /** Crate layers left on each cell, 0..2. */
+  readonly crate: number[];
+  nextId: number;
+  /** Successful swaps played so far; fruit ages are counted in moves. */
+  swapCount: number;
+  movesLeft: number;
+  score: number;
+  gathered: number;
+  readonly cratesTotal: number;
+  cratesFreed: number;
+  /** Fruits served toward the basket order, in sequence. */
+  orderIndex: number;
+  /** Ripe fruits picked toward a ripening goal. */
+  ripeGot: number;
+}
+
+/** Moves a fruit must spend on the board before it counts as ripe. */
+export const RIPE_AGE = 5;
+
+export function isRipe(state: RunState, fruit: Fruit): boolean {
+  return state.level.goal.kind === 'ripe' && state.swapCount - fruit.born >= RIPE_AGE;
+}
+
+export interface Swap {
+  readonly a: number;
+  readonly b: number;
+}
+
+export interface MatchRun {
+  readonly cells: readonly number[];
+  readonly dir: 'h' | 'v';
+  readonly type: number;
+}
+
+export interface Placement {
+  readonly id: number;
+  readonly cell: number;
+  readonly type: number;
+  readonly special: SpecialKind;
+  /** Ripe right now, on a ripening level (see isRipe). */
+  readonly ripe: boolean;
+}
+
+export interface CreatedSpecial {
+  readonly cell: number;
+  readonly id: number;
+  readonly kind: SpecialKind;
+}
+
+export interface Stage {
+  /** Cells whose fruit is gathered in this stage. */
+  readonly cleared: readonly number[];
+  readonly created: readonly CreatedSpecial[];
+  /** Every fruit still on the board at the start of the stage (for animation). */
+  readonly placementBefore: readonly Placement[];
+  /** Every fruit after gravity and refills (for animation). */
+  readonly placementAfter: readonly Placement[];
+  readonly cratesBrokenAt: readonly number[];
+  /** Special kinds that fired in this stage (not merely created). */
+  readonly fired: readonly SpecialKind[];
+  /** Cumulative counters after this step's harvest, so the progress shown follows the picture. */
+  readonly scoreAfter: number;
+  readonly gatheredAfter: number;
+  readonly cratesFreedAfter: number;
+  readonly orderAfter: number;
+  readonly ripeGotAfter: number;
+  readonly cascade: number;
+}
+
+export type PlanKind = 'match' | 'basket' | 'combo' | 'basketCombo';
+
+export interface Plan {
+  readonly kind: PlanKind;
+  readonly stages: readonly Stage[];
+  readonly clearedCells: readonly number[];
+  readonly created: readonly CreatedSpecial[];
+  readonly gatheredDelta: number;
+  readonly cratesDelta: number;
+  readonly orderDelta: number;
+  readonly ripeDelta: number;
+  readonly scoreDelta: number;
+  readonly chain: number;
+}
+
+export const colOf = (state: { cols: number }, cell: number) => cell % state.cols;
+export const rowOf = (state: { cols: number }, cell: number) => Math.floor(cell / state.cols);
+const idx = (cols: number, c: number, r: number) => r * cols + c;
+
+export function neighbours(state: RunState, cell: number): number[] {
+  const c = colOf(state, cell);
+  const r = rowOf(state, cell);
+  const out: number[] = [];
+  for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+    const nc = c + dc;
+    const nr = r + dr;
+    if (nc < 0 || nr < 0 || nc >= state.cols || nr >= state.rows) continue;
+    const n = idx(state.cols, nc, nr);
+    if (state.playable[n]) out.push(n);
+  }
+  return out;
+}
+
+export const adjacent = (state: RunState, a: number, b: number) =>
+  Math.abs(colOf(state, a) - colOf(state, b)) + Math.abs(rowOf(state, a) - rowOf(state, b)) === 1;
+
+/** Contiguous playable segments of one column, top to bottom. */
+function columnSegments(state: RunState, col: number): number[][] {
+  const segments: number[][] = [];
+  let current: number[] = [];
+  for (let r = 0; r < state.rows; r++) {
+    const cell = idx(state.cols, col, r);
+    if (state.playable[cell]) current.push(cell);
+    else if (current.length) {
+      segments.push(current);
+      current = [];
+    }
+  }
+  if (current.length) segments.push(current);
+  return segments;
+}
+
+const typeAt = (fruit: readonly (Fruit | null)[], cell: number) => fruit[cell]?.type ?? -2;
+
+export function findRuns(
+  fruit: readonly (Fruit | null)[],
+  playable: readonly boolean[],
+  cols: number,
+  rows: number,
+): MatchRun[] {
+  const runs: MatchRun[] = [];
+  for (let r = 0; r < rows; r++) {
+    let start = -1;
+    let type = -2;
+    for (let c = 0; c <= cols; c++) {
+      const cell = idx(cols, c, r);
+      const t = c < cols && playable[cell] ? typeAt(fruit, cell) : -2;
+      if (t >= 0 && t === type) continue;
+      if (type >= 0 && start >= 0 && c - start >= 3) {
+        runs.push({ cells: Array.from({ length: c - start }, (_, i) => idx(cols, start + i, r)), dir: 'h', type });
+      }
+      start = c < cols && playable[cell] ? c : -1;
+      type = t;
+    }
+  }
+  for (let c = 0; c < cols; c++) {
+    let start = -1;
+    let type = -2;
+    for (let r = 0; r <= rows; r++) {
+      const cell = idx(cols, c, r);
+      const t = r < rows && playable[cell] ? typeAt(fruit, cell) : -2;
+      if (t >= 0 && t === type) continue;
+      if (type >= 0 && start >= 0 && r - start >= 3) {
+        runs.push({ cells: Array.from({ length: r - start }, (_, i) => idx(cols, c, start + i)), dir: 'v', type });
+      }
+      start = r < rows && playable[cell] ? r : -1;
+      type = t;
+    }
+  }
+  return runs;
+}
+
+/** Run length through one cell for its own fruit type, in the given direction. */
+function runThrough(
+  fruit: readonly (Fruit | null)[],
+  playable: readonly boolean[],
+  cols: number,
+  rows: number,
+  cell: number,
+  dc: number,
+  dr: number,
+): number {
+  const type = typeAt(fruit, cell);
+  if (type < 0) return 0;
+  let length = 1;
+  let c = colOf({ cols }, cell) + dc;
+  let r = rowOf({ cols }, cell) + dr;
+  while (c >= 0 && r >= 0 && c < cols && r < rows && playable[idx(cols, c, r)] && typeAt(fruit, idx(cols, c, r)) === type) {
+    length++;
+    c += dc;
+    r += dr;
+  }
+  c = colOf({ cols }, cell) - dc;
+  r = rowOf({ cols }, cell) - dr;
+  while (c >= 0 && r >= 0 && c < cols && r < rows && playable[idx(cols, c, r)] && typeAt(fruit, idx(cols, c, r)) === type) {
+    length++;
+    c -= dc;
+    r -= dr;
+  }
+  return length;
+}
+
+const matchesThrough = (
+  fruit: readonly (Fruit | null)[],
+  playable: readonly boolean[],
+  cols: number,
+  rows: number,
+  cell: number,
+) => runThrough(fruit, playable, cols, rows, cell, 1, 0) >= 3 || runThrough(fruit, playable, cols, rows, cell, 0, 1) >= 3;
+
+function swapKind(fa: Fruit, fb: Fruit): PlanKind | null {
+  const a = fa.special === 'basket';
+  const b = fb.special === 'basket';
+  if (a && b) return 'combo';
+  if (a || b) {
+    const other = a ? fb : fa;
+    return other.special === 'none' ? 'basket' : 'basketCombo';
+  }
+  if (fa.special !== 'none' && fb.special !== 'none') return 'combo';
+  return null;
+}
+
+export function possibleMovesOn(
+  fruit: readonly (Fruit | null)[],
+  playable: readonly boolean[],
+  cols: number,
+  rows: number,
+): Swap[] {
+  const moves: Swap[] = [];
+  const board = [...fruit] as (Fruit | null)[];
+  const tryPair = (a: number, b: number) => {
+    const fa = board[a];
+    const fb = board[b];
+    if (!fa || !fb) return;
+    if (swapKind(fa, fb) !== null) {
+      moves.push({ a, b });
+      return;
+    }
+    if (fa.type === fb.type) return;
+    board[a] = fb;
+    board[b] = fa;
+    const ok = matchesThrough(board, playable, cols, rows, a) || matchesThrough(board, playable, cols, rows, b);
+    board[a] = fa;
+    board[b] = fb;
+    if (ok) moves.push({ a, b });
+  };
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const a = idx(cols, c, r);
+      if (!playable[a]) continue;
+      if (c + 1 < cols && playable[a + 1]) tryPair(a, a + 1);
+      if (r + 1 < rows && playable[a + cols]) tryPair(a, a + cols);
+    }
+  }
+  return moves;
+}
+
+export const possibleMoves = (state: RunState) =>
+  possibleMovesOn(state.fruit, state.playable, state.cols, state.rows);
+
+export const hasPossibleMove = (state: RunState) => possibleMoves(state).length > 0;
+
+/** Whether a swap would be accepted, without changing anything. */
+export function peekSwap(state: RunState, swap: Swap): boolean {
+  const { a, b } = swap;
+  if (a === b || !state.playable[a] || !state.playable[b] || !adjacent(state, a, b)) return false;
+  const fa = state.fruit[a];
+  const fb = state.fruit[b];
+  if (!fa || !fb) return false;
+  if (swapKind(fa, fb) !== null) return true;
+  const board = [...state.fruit] as (Fruit | null)[];
+  board[a] = fb;
+  board[b] = fa;
+  return (
+    matchesThrough(board, state.playable, state.cols, state.rows, a) ||
+    matchesThrough(board, state.playable, state.cols, state.rows, b)
+  );
+}
+
+export function cloneRun(state: RunState): RunState {
+  return {
+    ...state,
+    fruit: state.fruit.map((f) => (f ? { ...f } : null)),
+    crate: [...state.crate],
+  };
+}
+
+export function createRun(level: LevelDef, random: () => number): RunState {
+  const { cols, rows } = level;
+  const size = cols * rows;
+  const playable = Array<boolean>(size).fill(false);
+  const crate = Array<number>(size).fill(0);
+  level.shape.forEach((line, r) => {
+    [...line].forEach((ch, c) => {
+      const cell = idx(cols, c, r);
+      if (ch === '.') return;
+      playable[cell] = true;
+      if (ch === 'c') crate[cell] = 1;
+      else if (ch === 'C') crate[cell] = 2;
+    });
+  });
+  let nextId = 1;
+  const deal = (): (Fruit | null)[] => {
+    const fruit = Array<Fruit | null>(size).fill(null);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cell = idx(cols, c, r);
+        if (!playable[cell]) continue;
+        const blocked = new Set<number>();
+        const sameAs = (cell2: number) => {
+          const f = fruit[cell2];
+          return f ? f.type : -2;
+        };
+        if (c >= 2 && playable[cell - 1] && playable[cell - 2] && sameAs(cell - 1) === sameAs(cell - 2)) {
+          blocked.add(sameAs(cell - 1));
+        }
+        if (r >= 2 && playable[cell - cols] && playable[cell - 2 * cols] && sameAs(cell - cols) === sameAs(cell - 2 * cols)) {
+          blocked.add(sameAs(cell - cols));
+        }
+        const choices = level.fruitTypes.filter((t) => !blocked.has(t));
+        const type = choices[randomInt(random, choices.length)];
+        fruit[cell] = { id: nextId++, type, special: 'none', born: 0 };
+      }
+    }
+    return fruit;
+  };
+  let fruit = deal();
+  for (let attempt = 0; attempt < 200 && possibleMovesOn(fruit, playable, cols, rows).length === 0; attempt++) {
+    fruit = deal();
+  }
+  return {
+    level,
+    cols,
+    rows,
+    playable,
+    fruit,
+    crate,
+    nextId,
+    swapCount: 0,
+    movesLeft: level.moves > 0 ? level.moves : Number.POSITIVE_INFINITY,
+    score: 0,
+    gathered: 0,
+    cratesTotal: crate.filter((n) => n > 0).length,
+    cratesFreed: 0,
+    orderIndex: 0,
+    ripeGot: 0,
+  };
+}
+
+const snapshot = (state: RunState): Placement[] =>
+  state.fruit.flatMap((f, cell) => (f ? [{ id: f.id, cell, type: f.type, special: f.special, ripe: isRipe(state, f) }] : []));
+
+interface ClearEffects {
+  readonly cratesBrokenAt: number[];
+}
+
+/**
+ * Gathers the fruits of `clearSet` and breaks their crates. Creation cells
+ * keep their fruit but not their crate. A gathered fruit serves the basket
+ * order when its kind is the one asked for next, and counts as ripe when it
+ * has spent RIPE_AGE moves on the board (worth double score).
+ */
+function applyClears(
+  state: RunState,
+  clearSet: ReadonlySet<number>,
+  creations: ReadonlyMap<number, SpecialKind>,
+  chain: number,
+  effects: ClearEffects,
+): void {
+  const hitGround = (cell: number) => {
+    if (state.crate[cell] > 0) {
+      state.crate[cell]--;
+      state.score += 30;
+      effects.cratesBrokenAt.push(cell);
+      if (state.crate[cell] === 0) state.cratesFreed++;
+    }
+  };
+  const order = state.level.goal.order;
+  for (const cell of [...clearSet].sort((x, y) => x - y)) {
+    const f = state.fruit[cell];
+    if (!f) continue;
+    if (f.type >= 0 && f.type === state.level.goal.fruit) state.gathered++;
+    if (order && state.orderIndex < order.length && f.type === order[state.orderIndex]) state.orderIndex++;
+    const ripe = isRipe(state, f);
+    if (ripe) state.ripeGot++;
+    state.score += (ripe ? 20 : 10) * chain;
+    hitGround(cell);
+    state.fruit[cell] = null;
+  }
+  for (const [cell, kind] of creations) {
+    const f = state.fruit[cell];
+    if (!f) continue;
+    hitGround(cell);
+    f.special = kind;
+    if (kind === 'basket') f.type = -1;
+    state.score += 40 * chain;
+  }
+}
+
+/** Lets every column fall inside its segments and refills from the top; new fruits are born now, so their ripening clock starts with this move. */
+function applyGravity(state: RunState, random: () => number): void {
+  for (let c = 0; c < state.cols; c++) {
+    for (const segment of columnSegments(state, c)) {
+      const survivors: Fruit[] = [];
+      for (let i = segment.length - 1; i >= 0; i--) {
+        const f = state.fruit[segment[i]];
+        if (f) survivors.push(f);
+      }
+      let slot = segment.length - 1;
+      for (const f of survivors) {
+        state.fruit[segment[slot]] = f;
+        slot--;
+      }
+      // Refills never complete a vertical three by themselves: chains then come
+      // from the fall, not from a lucky drip.
+      while (slot >= 0) {
+        const cell = segment[slot];
+        const below = slot + 1 < segment.length ? segment[slot + 1] : -1;
+        const belowTwo = slot + 2 < segment.length ? segment[slot + 2] : -1;
+        const blockedType =
+          below >= 0 && belowTwo >= 0 && state.fruit[below] && state.fruit[below].type === state.fruit[belowTwo]?.type
+            ? (state.fruit[below] as Fruit).type
+            : -2;
+        const choices = state.level.fruitTypes.filter((t) => t !== blockedType);
+        state.fruit[cell] = {
+          id: state.nextId++,
+          type: choices[randomInt(random, choices.length)],
+          special: 'none',
+          born: state.swapCount,
+        };
+        slot--;
+      }
+    }
+  }
+}
+
+function lineCells(state: RunState, cell: number, kind: 'row' | 'col'): number[] {
+  const out: number[] = [];
+  if (kind === 'row') {
+    const r = rowOf(state, cell);
+    for (let c = 0; c < state.cols; c++) {
+      const at = idx(state.cols, c, r);
+      if (state.playable[at]) out.push(at);
+    }
+  } else {
+    const c = colOf(state, cell);
+    for (let r = 0; r < state.rows; r++) {
+      const at = idx(state.cols, c, r);
+      if (state.playable[at]) out.push(at);
+    }
+  }
+  return out;
+}
+
+function mostCommonType(state: RunState): number {
+  const counts = new Map<number, number>();
+  for (const f of state.fruit) if (f && f.type >= 0) counts.set(f.type, (counts.get(f.type) ?? 0) + 1);
+  let best = -1;
+  let bestCount = 0;
+  for (const [type, count] of counts) {
+    if (count > bestCount || (count === bestCount && type < best)) {
+      best = type;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
+/**
+ * Special fruits caught in `clearSet` fire: an arrow fruit takes its row or
+ * column, a basket takes the most gathered kind of fruit. Blasts can catch
+ * further specials, which fire in turn. Creation cells are spared, and fruits
+ * in `alreadyFired` (the swapped pair) do not fire a second time.
+ */
+function expandTriggers(
+  state: RunState,
+  clearSet: Set<number>,
+  creations: ReadonlyMap<number, SpecialKind>,
+  alreadyFired: ReadonlySet<number> = new Set(),
+): SpecialKind[] {
+  // Fruits swapped into their activation (a basket with its partner) have
+  // already fired once: a basket then takes only its partner's kind, not the
+  // most common kind on top of it.
+  const fired = new Set<number>(alreadyFired);
+  const firedKinds: SpecialKind[] = [];
+  const queue = [...clearSet];
+  for (let head = 0; head < queue.length; head++) {
+    const cell = queue[head];
+    const f = state.fruit[cell];
+    if (!f || f.special === 'none' || fired.has(f.id)) continue;
+    fired.add(f.id);
+    firedKinds.push(f.special);
+    let added: number[] = [];
+    if (f.special === 'row' || f.special === 'col') added = lineCells(state, cell, f.special);
+    else if (f.special === 'basket') {
+      const type = mostCommonType(state);
+      added = state.fruit.flatMap((g, at) => (g && g.type === type ? [at] : []));
+    }
+    for (const at of added) {
+      if (!clearSet.has(at)) {
+        clearSet.add(at);
+        queue.push(at);
+      }
+    }
+  }
+  for (const cell of creations.keys()) clearSet.delete(cell);
+  return firedKinds;
+}
+
+function pickCreations(state: RunState, runs: readonly MatchRun[], preferred: number): Map<number, SpecialKind> {
+  const creations = new Map<number, SpecialKind>();
+  const sorted = [...runs].sort((a, b) => b.cells.length - a.cells.length);
+  for (const run of sorted) {
+    if (run.cells.length < 4) continue;
+    const kind: SpecialKind = run.cells.length >= 5 ? 'basket' : run.dir === 'h' ? 'row' : 'col';
+    const middle = (run.cells.length - 1) / 2;
+    const ordered = [...run.cells].sort((x, y) => Math.abs(run.cells.indexOf(x) - middle) - Math.abs(run.cells.indexOf(y) - middle));
+    const candidates = run.cells.includes(preferred) ? [preferred, ...ordered.filter((c) => c !== preferred)] : ordered;
+    const chosen =
+      candidates.find((c) => state.fruit[c]?.special === 'none') ?? candidates.find((c) => !creations.has(c)) ?? candidates[0];
+    if (chosen !== undefined && !creations.has(chosen)) creations.set(chosen, kind);
+  }
+  return creations;
+}
+
+function executeStage(
+  state: RunState,
+  random: () => number,
+  record: boolean,
+  chain: number,
+  clearSet: ReadonlySet<number>,
+  creations: ReadonlyMap<number, SpecialKind>,
+  fired: readonly SpecialKind[] = [],
+): Stage {
+  const placementBefore = record ? snapshot(state) : [];
+  const effects: ClearEffects = { cratesBrokenAt: [] };
+  applyClears(state, clearSet, creations, chain, effects);
+  const created: CreatedSpecial[] = [...creations].flatMap(([cell, kind]) => {
+    const f = state.fruit[cell];
+    return f ? [{ cell, id: f.id, kind }] : [];
+  });
+  applyGravity(state, random);
+  return {
+    cleared: [...clearSet],
+    created,
+    placementBefore,
+    placementAfter: record ? snapshot(state) : [],
+    cratesBrokenAt: effects.cratesBrokenAt,
+    fired,
+    scoreAfter: state.score,
+    gatheredAfter: state.gathered,
+    cratesFreedAfter: state.cratesFreed,
+    orderAfter: state.orderIndex,
+    ripeGotAfter: state.ripeGot,
+    cascade: chain,
+  };
+}
+
+/** Cells gathered when two swapped fruits fire without a line-up. The swap itself is already applied. */
+function activationCells(state: RunState, swap: Swap, kind: PlanKind): Set<number> {
+  const fa = state.fruit[swap.a] as Fruit;
+  const fb = state.fruit[swap.b] as Fruit;
+  const cells = new Set<number>();
+  const addType = (type: number) => {
+    state.fruit.forEach((f, at) => {
+      if (f && f.type === type) cells.add(at);
+    });
+  };
+  if (fa.special === 'basket' && fb.special === 'basket') {
+    state.playable.forEach((ok, at) => {
+      if (ok) cells.add(at);
+    });
+    return cells;
+  }
+  if (kind === 'combo') {
+    if (fa.special === 'row' || fa.special === 'col') lineCells(state, swap.a, fa.special).forEach((c) => cells.add(c));
+    if (fb.special === 'row' || fb.special === 'col') lineCells(state, swap.b, fb.special).forEach((c) => cells.add(c));
+    // Two clearers pointing the same way along the line they share would
+    // otherwise clear exactly what one of them clears: each also takes the
+    // perpendicular line through its own cell.
+    if (fa.special === 'row' && fb.special === 'row' && rowOf(state, swap.a) === rowOf(state, swap.b)) {
+      lineCells(state, swap.a, 'col').forEach((c) => cells.add(c));
+      lineCells(state, swap.b, 'col').forEach((c) => cells.add(c));
+    } else if (fa.special === 'col' && fb.special === 'col' && colOf(state, swap.a) === colOf(state, swap.b)) {
+      lineCells(state, swap.a, 'row').forEach((c) => cells.add(c));
+      lineCells(state, swap.b, 'row').forEach((c) => cells.add(c));
+    }
+    return cells;
+  }
+  const basketCell = fa.special === 'basket' ? swap.a : swap.b;
+  const otherCell = fa.special === 'basket' ? swap.b : swap.a;
+  const other = state.fruit[otherCell] as Fruit;
+  cells.add(basketCell);
+  if (other.type >= 0) addType(other.type);
+  if (kind === 'basketCombo' && (other.special === 'row' || other.special === 'col')) {
+    lineCells(state, otherCell, other.special).forEach((c) => cells.add(c));
+  }
+  return cells;
+}
+
+/**
+ * Plays one swap on the state. Returns the whole plan (fruits gathered and
+ * fallen, stage by stage) or null when the swap lines nothing up and fires no
+ * special; in that case nothing has changed.
+ */
+export function planSwap(state: RunState, swap: Swap, random: () => number, record = true): Plan | null {
+  const { a, b } = swap;
+  if (a === b || !state.playable[a] || !state.playable[b] || !adjacent(state, a, b)) return null;
+  const fa = state.fruit[a];
+  const fb = state.fruit[b];
+  if (!fa || !fb) return null;
+  const kind = swapKind(fa, fb);
+  if (kind === null) {
+    const board = [...state.fruit] as (Fruit | null)[];
+    board[a] = fb;
+    board[b] = fa;
+    if (
+      !matchesThrough(board, state.playable, state.cols, state.rows, a) &&
+      !matchesThrough(board, state.playable, state.cols, state.rows, b)
+    ) {
+      return null;
+    }
+  }
+  const before = {
+    gathered: state.gathered,
+    cratesFreed: state.cratesFreed,
+    orderIndex: state.orderIndex,
+    ripeGot: state.ripeGot,
+    score: state.score,
+  };
+  state.fruit[a] = fb;
+  state.fruit[b] = fa;
+  state.swapCount++;
+  if (Number.isFinite(state.movesLeft)) state.movesLeft--;
+  const stages: Stage[] = [];
+  let chain = 1;
+  if (kind !== null) {
+    const clearSet = activationCells(state, swap, kind);
+    const fired = expandTriggers(state, clearSet, new Map(), new Set([fa.id, fb.id]));
+    stages.push(executeStage(state, random, record, chain, clearSet, new Map(), fired));
+    chain++;
+  }
+  for (let guard = 0; guard < 60; guard++) {
+    const runs = findRuns(state.fruit, state.playable, state.cols, state.rows);
+    if (runs.length === 0) break;
+    const creations = pickCreations(state, runs, b);
+    const clearSet = new Set<number>(runs.flatMap((run) => [...run.cells]));
+    const fired = expandTriggers(state, clearSet, creations);
+    const stage = executeStage(state, random, record, chain, clearSet, creations, fired);
+    stages.push(stage);
+    chain++;
+  }
+  return {
+    kind: kind ?? 'match',
+    stages,
+    clearedCells: stages.flatMap((s) => [...s.cleared]),
+    created: stages.flatMap((s) => [...s.created]),
+    gatheredDelta: state.gathered - before.gathered,
+    cratesDelta: state.cratesFreed - before.cratesFreed,
+    orderDelta: state.orderIndex - before.orderIndex,
+    ripeDelta: state.ripeGot - before.ripeGot,
+    scoreDelta: state.score - before.score,
+    chain: stages.length,
+  };
+}
+
+/** Shuffles the fruits gently: the same fruits, other cells, no line-up, at least one swap. Crates stay with their cells; each fruit keeps its age. */
+export function shuffleBoard(state: RunState, random: () => number): boolean {
+  const cells = state.fruit.flatMap((f, at) => (f && state.playable[at] ? [at] : []));
+  const fruits = cells.map((at) => state.fruit[at]) as Fruit[];
+  const original = [...state.fruit];
+  for (let attempt = 0; attempt < 120; attempt++) {
+    const shuffledFruits = [...fruits];
+    for (let i = shuffledFruits.length - 1; i > 0; i--) {
+      const j = randomInt(random, i + 1);
+      [shuffledFruits[i], shuffledFruits[j]] = [shuffledFruits[j], shuffledFruits[i]];
+    }
+    cells.forEach((at, i) => {
+      state.fruit[at] = shuffledFruits[i];
+    });
+    if (
+      findRuns(state.fruit, state.playable, state.cols, state.rows).length === 0 &&
+      possibleMovesOn(state.fruit, state.playable, state.cols, state.rows).length > 0
+    ) {
+      return true;
+    }
+  }
+  cells.forEach((at) => {
+    state.fruit[at] = original[at] as Fruit;
+  });
+  return false;
+}
+
+/**
+ * A decent next swap for the player's actual goal: each candidate's whole
+ * plan is imagined on a clone (same refill stream for every candidate) and
+ * scored by what it does to crates, the basket order, ripeness and the harvest.
+ */
+export function hintMove(state: RunState): Swap | null {
+  const moves = possibleMoves(state);
+  if (moves.length === 0) return null;
+  let best: Swap = moves[0];
+  let bestScore = -Infinity;
+  for (const move of moves) {
+    const clone = cloneRun(state);
+    const plan = planSwap(clone, move, createRandom(987_654_321), false);
+    if (!plan) continue;
+    const score = moveValue(state, clone, plan);
+    if (score > bestScore) {
+      bestScore = score;
+      best = move;
+    }
+  }
+  return best;
+}
+
+export function goalProgress(state: RunState): { have: number; need: number } {
+  const goal = state.level.goal;
+  switch (goal.kind) {
+    case 'gather':
+      return { have: state.gathered, need: goal.count };
+    case 'free':
+      return { have: state.cratesFreed, need: state.cratesTotal };
+    case 'order':
+      return { have: state.orderIndex, need: goal.order?.length ?? goal.count };
+    case 'ripe':
+      return { have: state.ripeGot, need: goal.count };
+  }
+}
+
+export function goalDone(state: RunState): boolean {
+  if (state.level.id === 0) return false;
+  const { have, need } = goalProgress(state);
+  return need > 0 && have >= need;
+}
+
+export type SolveMode = 'best' | 'worst' | 'first';
+
+function moveValue(before: RunState, after: RunState, plan: Plan): number {
+  const base = goalProgress(before).have;
+  const prog = goalProgress(after);
+  let score = (prog.have - base) * 1000 + plan.clearedCells.length * 10 + plan.created.length * 60 + plan.chain * 8;
+  if (after.level.goal.kind === 'free') {
+    // A first hit on a double crate frees nothing yet, but it is progress all the same.
+    score += plan.stages.reduce((sum, s) => sum + s.cratesBrokenAt.length, 0) * 400;
+  }
+  if (after.level.goal.kind === 'ripe') {
+    // Picking ripe is the goal (counted in the progress term); this only
+    // breaks ties toward plans that also leave ripe fruit standing to pick.
+    score += after.fruit.filter((f) => f && isRipe(after, f)).length * 5;
+  }
+  if (goalDone(after)) score += 100_000;
+  return score;
+}
+
+/**
+ * The test player: greedy, it plays the swap whose whole cascade helps the goal
+ * most (or the worst, or the first, when asked). It mutates `state` and returns
+ * the swaps it played, so a view test can replay them by touch or keyboard.
+ */
+export function solveRun(
+  state: RunState,
+  random: () => number,
+  mode: SolveMode = 'best',
+): { won: boolean; swaps: Swap[] } {
+  const swaps: Swap[] = [];
+  for (let guard = 0; guard < 400; guard++) {
+    if (goalDone(state)) return { won: true, swaps };
+    if (Number.isFinite(state.movesLeft) && state.movesLeft <= 0) return { won: false, swaps };
+    const moves = possibleMoves(state);
+    if (moves.length === 0) {
+      if (!shuffleBoard(state, random)) return { won: false, swaps };
+      continue;
+    }
+    let chosen = moves[0];
+    if (mode !== 'first') {
+      let bestValue = mode === 'best' ? -Infinity : Infinity;
+      moves.forEach((swap, i) => {
+        // Two imagined refills per swap, averaged: cascades are luck, depth is not.
+        let value = 0;
+        let plans = 0;
+        for (const seedSalt of [0, 7919]) {
+          const simRandom = createRandom(1_234_567 + i * 97 + swaps.length * 13_107 + seedSalt);
+          const clone = cloneRun(state);
+          const plan = planSwap(clone, swap, simRandom, false);
+          if (!plan) continue;
+          value += moveValue(state, clone, plan);
+          plans++;
+        }
+        if (plans === 0) return;
+        value /= plans;
+        if (mode === 'best' ? value > bestValue : value < bestValue) {
+          bestValue = value;
+          chosen = swap;
+        }
+      });
+    }
+    const plan = planSwap(state, chosen, random, false);
+    if (!plan) return { won: false, swaps };
+    swaps.push(chosen);
+  }
+  return { won: goalDone(state), swaps };
+}
