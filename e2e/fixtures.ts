@@ -1,5 +1,6 @@
 import { appendFileSync } from 'node:fs';
 import { followDocuments } from './documents';
+import { endLeft } from './driver';
 import { seedOf } from './seed';
 import { test as base, expect } from '@playwright/test';
 
@@ -64,7 +65,7 @@ export const test = base.extend<{ seed: void; watch: void; networkErrors: boolea
       });
 
       await use();
-      await documents.end();
+      await Promise.all([endLeft(page), documents.end()]);
 
       expect.soft(errors, 'console errors').toEqual([]);
       expect.soft(foreign, 'requests to another origin').toEqual([]);
