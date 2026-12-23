@@ -228,7 +228,7 @@ input(event) {
 - Quality that comes back: it goes up only when a round begins, never during one. After a round whose last frames took less than 17.5 ms on
   average, the next one tries the level that the device had before a fall of the same day, or else the level above. A trial that fails goes
   back within a second or two (two frames, when each takes longer), and the wait grows: a trial at the next round after the first fall, after
-  five more rounds after the second one, then once a day. A level that holds for three rounds clears the count. What 0.6.0 to 0.7.0 stored counts as one recent fall.
+  five more rounds after the second one, then once a day. A level that holds for three rounds clears the count. What 0.6.0 to 0.9.0 stored counts as one recent fall.
 - Quality of a very slow device: in a row of frames longer than 100 ms, the first one never counts, because it builds the shaders or follows a
   pause or a hidden page. Once the next ones add up to 1.5 seconds, the level goes down by two, or straight to the last one if the frame
   that reaches this sum is longer than 250 ms. After ten such frames or fewer, the new level holds for this round only: it is kept

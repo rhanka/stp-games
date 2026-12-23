@@ -103,7 +103,7 @@ function read(store: Store | null, now: number): Kept {
       const { level, since, best = null, falls, wait = 0, held = 0 } = kept as Kept;
       const last = typeof kept.last === 'number' ? kept.last : null;
       if (Number.isFinite(falls)) return { level, since: Math.min(since, now), last, best: LEVELS.includes(best!) ? best : null, falls, wait, held };
-      // Stored by 0.6.0 to 0.7.0, which kept a slow moment for days: as if the device had just fallen from the best level.
+      // Stored by 0.6.0 to 0.9.0, which kept a slow moment for days: as if the device had just fallen from the best level.
       return { ...NEW, level, since: now, last, ...(level !== 'high' && { best: 'high', falls: 1 }) };
     }
   } catch {

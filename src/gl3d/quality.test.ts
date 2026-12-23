@@ -187,7 +187,7 @@ it('stays where it is after a round that was not fluid, or too short to tell', (
 });
 
 type Level = QualityMeter['level'];
-/** What 0.6.0 to 0.7.0 stored. */
+/** What 0.6.0 to 0.9.0 stored. */
 const kept07 = (level: Level, last: number | null = null, since = 1e12) => ({ level, since, last });
 
 describe('rounds one after the other', () => {
@@ -315,7 +315,7 @@ describe('rounds one after the other', () => {
   });
 
   it.each<[Level, number | null]>([['plain', 16.7], ['low', 16.7], ['medium', 16.7], ['plain', null], ['low', 30]])(
-    'an entry %s of 0.6.0 to 0.7.0, with %s ms at the last round, is freed', (level, last) => {
+    'an entry %s of 0.6.0 to 0.9.0, with %s ms at the last round, is freed', (level, last) => {
       for (const since of [1e12, 1e12 - 40 * DAY]) {
         const phone = device(kept07(level, last, since));
         const played = rounds(phone, FREE, 3);
@@ -324,7 +324,7 @@ describe('rounds one after the other', () => {
       }
     });
 
-  it('an entry of 0.7.0 on a phone truly slow costs two trials, then a day of peace', () => {
+  it('an entry of 0.9.0 on a phone truly slow costs two trials, then a day of peace', () => {
     expect(disturbed(rounds(device(kept07('low', 16.7)), SLOW_PHONE, 20))).toEqual([1, 7]);
   });
 
