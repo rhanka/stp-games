@@ -88,13 +88,17 @@ export interface GameInstance {
   status: ReadonlySignal<string>;           // French, shown and announced (aria-live)
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
-  hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
+  hint?: ReadonlySignal<string>;
+  /** True while the scene itself writes what the status says: the page then keeps it for the screen readers, and shows the hint alone. */
+  written?: ReadonlySignal<boolean>;            // French help of the moment, 60 characters at most, '' for none
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
   render(r: Renderer): void;                // draws only, no state change
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
   view?: GameView;                          // only for a view that changes inside the round
+  turn?: ReadonlySignal<0 | 1>;             // who plays, for two players in turn: 0 is the side that starts. Shown by the shell
+  robot?: 0 | 1;                            // the one of the two that the computer plays, if any
   dispose(): void;
 }
 

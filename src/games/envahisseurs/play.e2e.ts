@@ -20,7 +20,7 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
     await tap(x, y);
   }
   await until(() => page.locator('.end').isVisible());
-  await expect(page.getByRole('heading', { name: plan.won ? 'Gagné' : 'Perdu', exact: true })).toBeVisible({ timeout: ANSWER });
+  await expect(page.getByRole('heading', { name: plan.won ? 'Gagné !' : 'Pas cette fois', exact: true })).toBeVisible({ timeout: ANSWER });
   await expect(page.getByText(plan.message)).toBeVisible();
   await expect(page.locator('.end')).toContainText(`Score : ${plan.score}.`);
 };

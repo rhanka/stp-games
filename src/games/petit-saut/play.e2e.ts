@@ -68,7 +68,7 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
 
     // The end panel has just appeared, and ignores a press that comes too soon. So does the panel of the pause.
     await settled(page);
-    await page.getByRole('button', { name: 'Options', exact: true }).tap();
+    await page.getByRole('button', { name: 'Réglages', exact: true }).tap();
     for (const label of GIANT_ROUND.choices) await choose(label);
     await start();
     await expect(status).toHaveText(GIANT_ROUND.hops[0].when);

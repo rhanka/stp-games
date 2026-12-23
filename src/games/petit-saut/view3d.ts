@@ -25,7 +25,8 @@ import {
 import { aloftIn, DIVE_DEPTH, HEIGHTS, LAMP, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { createTones, type GroundTones, type Tones } from './tones';
-import { BOLD, drawControls, drawRecord, LABEL_SIZE, scatter } from './view';
+import { LABEL, piecesOf } from './pieces';
+import { drawControls, drawMark, drawRecord, LABEL_SIZE, scatter } from './view';
 import { LANTERN } from './worlds/shared';
 import type { Prop, WorldData } from './worlds/world';
 
@@ -61,6 +62,8 @@ const SIGN_X = -1;
 const SIGN_Y = 1.05;
 const SIGN_BACK = 0.47;
 const SIGN_TEXT = 0.42;
+/** Heights in the box of the game, in units, between which a milestone comes out of the ground: over the box, the message of the page would hide it. */
+const SIGN_RISE = { from: 10, to: 34 } as const;
 
 /** Triangles of a giant: the heaviest creature, the puffs of two landings and the dust. */
 const GIANT_LOAD = 8_500;
@@ -547,32 +550,21 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const high = aloftIn(world);
     for (let i = 0; i < 4 && high > 0.5; i++) {
       const row = flight.fromRow + 2 + i * 4.2;
+      if (Math.abs(row - flight.toRow) < 2.6) continue; // the cell where it lands stays in sight
       const x = MIDDLE + ((scatter(flight.fromRow, i) % 9) - 4) * 1.1 + (still ? 0 : stage.clock * 0.25 - 1);
       for (let puff = -1; puff <= 1; puff++) r3.box(x + puff * 0.5, 2.6 + (puff === 0 ? 0.08 : 0), -row, 0.62, puff === 0 ? 0.42 : 0.28, 0.5, CLOUD, cubes ? 0 : 0.14);
     }
     if (!flight.landing) return;
-    // Four corners and an arrow: known by its shape, not by its colour alone.
-    const color = r3.theme.accent;
+    // Four corners, and the arrow of `drawOver`: known by its shape, not by its colour alone.
+    const { rim } = piecesOf(r3.theme);
     const ground = HEIGHTS.meadow;
     r3.cylinder(flight.aim, ground + 0.02, -flight.toRow, 0.6, 0.012, tones.specks.star);
     for (let i = 0; i < 4; i++) {
       const sx = i % 2 === 0 ? -1 : 1;
       const sz = i < 2 ? -1 : 1;
-      r3.box(flight.aim + sx * 0.36, ground + 0.05, -flight.toRow + sz * 0.5, 0.34, 0.07, 0.1, color);
-      r3.box(flight.aim + sx * 0.5, ground + 0.05, -flight.toRow + sz * 0.36, 0.1, 0.07, 0.34, color);
+      r3.box(flight.aim + sx * 0.36, ground + 0.05, -flight.toRow + sz * 0.5, 0.34, 0.07, 0.1, rim);
+      r3.box(flight.aim + sx * 0.5, ground + 0.05, -flight.toRow + sz * 0.36, 0.1, 0.07, 0.34, rim);
     }
-    r3.push();
-    r3.translate(flight.aim, ground + 0.75 + (still ? 0 : 0.12 * Math.sin(stage.clock * 6)), -flight.toRow);
-    if (cubes) {
-      // Seen from above, steps around a point are a square: these are flat and face the camera, as the milestones do.
-      r3.rotateX(-PITCH);
-      r3.box(0, 0.3125, 0, 0.25, 0.375, 0.125, color, 0);
-      for (let step = 0; step < 3; step++) r3.box(0, 0.0625 - step * 0.125, 0, 0.625 - step * 0.25, 0.125, 0.125, color, 0);
-    } else {
-      r3.rotateX(Math.PI);
-      r3.cone(0, 0, 0, 0.26, 0.42, color);
-    }
-    r3.pop();
   };
 
   const drawLane = (r3: Renderer3D, lane: Lane, index: number, sight: number, still: boolean) => {
@@ -629,14 +621,25 @@ export function createView3D(world: World, init: ViewInit): View3D {
     }
   };
 
+  /** From 0, under the ground, to 1. */
+  const risen = (index: number) => {
+    project(camera, SIGN_X, SIGN_Y, -index - SIGN_BACK, point);
+    return Math.max(0, Math.min(1, (point[1] - SIGN_RISE.from) / (SIGN_RISE.to - SIGN_RISE.from)));
+  };
+
   const drawSign = (r3: Renderer3D, index: number) => {
+    const up = risen(index);
+    if (up === 0) return;
     const wood = tones.bank;
+    r3.push();
+    r3.translate(0, (up - 1) * (SIGN_Y + 0.4), 0);
     r3.box(SIGN_X, SIGN_Y / 2, -index - SIGN_BACK, 0.1, SIGN_Y, 0.08, wood);
     r3.push();
     r3.translate(SIGN_X, SIGN_Y, -index - SIGN_BACK);
     r3.rotateX(-PITCH);
     r3.box(0, 0, 0, 0.96, 0.58, 0.07, wood, cubes ? 0 : 0.03);
-    r3.box(0, 0, 0.02, 0.84, 0.46, 0.07, r3.theme.raised);
+    r3.box(0, 0, 0.02, 0.84, 0.46, 0.07, piecesOf(r3.theme).plain);
+    r3.pop();
     r3.pop();
   };
 
@@ -833,19 +836,30 @@ export function createView3D(world: World, init: ViewInit): View3D {
       stage.effects.each(drawOne);
     },
     drawOver(r, pressed) {
+      if (r.theme !== theme) useTheme(r.theme);
       for (let index = firstRow(), last = lastRow(); index <= last; index++) {
-        if (!hasSign(index)) continue;
+        if (!hasSign(index) || risen(index) < 1) continue;
         const z = -index - SIGN_BACK;
         project(camera, SIGN_X + SIGN_TEXT, SIGN_Y, z, point);
         const right = point[0];
         // The letters follow the size of the board, near or far.
         // Half a board is still read: only one that is fully out has no number.
         if (project(camera, SIGN_X, SIGN_Y, z, point) || point[0] > -20) {
-          r.text(String(index), point[0], point[1], Math.max(LABEL_SIZE, right - point[0]), r.theme.text, BOLD);
+          r.text(String(index), point[0], point[1], Math.max(LABEL_SIZE, right - point[0]), piecesOf(r.theme).text, LABEL);
         }
       }
       if (record > 0 && project(camera, COLUMNS - 1, 0.3, -(record + 0.5), point)) drawRecord(r, texts, record, point[1]);
-      drawControls(r, world, pressed);
+      const { flight } = world;
+      if (flight?.landing) {
+        // Above the head of the hero when it comes down there.
+        project(camera, flight.aim, HEIGHTS.meadow, -flight.toRow, point);
+        const x = point[0];
+        project(camera, flight.aim + 1, HEIGHTS.meadow, -flight.toRow, point);
+        const cell = point[0] - x;
+        project(camera, flight.aim, HEIGHTS.meadow + 1.1 + (r.reducedMotion ? 0 : 0.08 * Math.sin(stage.clock * 6)), -flight.toRow, point);
+        drawMark(r, point[0], point[1], cell / 16, cubes);
+      }
+      drawControls(r, world, pressed, tones.foot);
     },
   };
 }

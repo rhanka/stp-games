@@ -8,7 +8,6 @@ export const MAX_STATUS = 38;
 
 export interface Texts {
   ready: string;
-  hint: string;
   lightsLeft: (count: number) => string;
   bonusStart: string;
   bonusEnd: string;
@@ -26,7 +25,6 @@ export interface Texts {
 
 export const fr: Texts = {
   ready: 'Glisse ou flèche pour partir.',
-  hint: 'Glisse ou flèche pour partir',
   lightsLeft: (count) => (count === 1 ? '1 luciole à trouver.' : `${count} lucioles à trouver.`),
   bonusStart: 'Fleur du soir : les phalènes dorment !',
   bonusEnd: 'Les phalènes se réveillent.',
@@ -44,7 +42,6 @@ export const fr: Texts = {
 
 export const en: Texts = {
   ready: 'Swipe or arrow to set off.',
-  hint: 'Swipe or arrow to set off',
   lightsLeft: (count) => (count === 1 ? '1 firefly to find.' : `${count} fireflies to find.`),
   bonusStart: 'Evening flower: the moths are asleep!',
   bonusEnd: 'The moths are waking up.',

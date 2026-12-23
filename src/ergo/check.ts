@@ -53,8 +53,10 @@ export interface Inspection {
   defects: Defect[];
 }
 
+/** CSS px kept for the message, out of the canvas, on a stage higher than wide: ROOM in src/shell/placeBoard.ts. check.test.ts compares them. */
+export const MESSAGE_ROOM = 52;
 /** CSS px left for the canvas by the shell at 360 x 640, during a round. A browser test compares it with the page. */
-export const PHONE_STAGE = { width: 336, height: 493.6 };
+export const PHONE_STAGE = { width: 336, height: 556 - MESSAGE_ROOM };
 
 export const LIMITS = {
   padding: 4, // CSS px
@@ -203,7 +205,7 @@ export function inspect({ view, theme, calls, measure, shell = {} }: Frame): Ins
 
     // A backdrop met by a few pixels of the text is a contact, not the ground it is read on.
     const ratio = Math.min(...[...backdrops.values()].filter(({ count }) => count >= visible * 0.1).map((backdrop) => backdrop.ratio));
-    const large = size >= 24 || (text.weight === 'bold' && size >= 18.66);
+    const large = size >= 24 || ((text.weight === 'bold' || text.weight === 'label') && size >= 18.66);
     const minimum = large ? LIMITS.largeTextContrast : LIMITS.textContrast;
     if (ratio < minimum - 0.005) report('contrast', value, box, `${ratio.toFixed(2)}:1, minimum ${minimum}:1`);
   }

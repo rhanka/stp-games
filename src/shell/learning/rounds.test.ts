@@ -81,8 +81,9 @@ it('uses no minutes during the tutorial, before a round or in its middle', async
   await play(60);
   const round = shown;
   expect(learning.state.value.gift).toBe(540);
-  await act(() => round.pause());
+  // The button of the bar pauses the round, then opens the tutorial.
   await push('Comment jouer');
+  expect(round.state.value.phase).toBe('paused');
   expect(shown).not.toBe(round);
   const { gift } = learning.state.value;
   await play(300);

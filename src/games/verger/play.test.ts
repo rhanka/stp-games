@@ -37,12 +37,12 @@ async function playUntil(last: number, title: string, refusal: Error = new Round
 }
 
 it.each([5, 6])('wins when the round ends between the look and the tap %i', async (last) => {
-  expect(await playUntil(last, 'Gagné')).toEqual({ error: '', taps: 6 });
+  expect(await playUntil(last, 'Gagné !')).toEqual({ error: '', taps: 6 });
 });
 
 it('stops at once and fails when that round is not won, or when the tap fails for another reason', async () => {
-  expect(await playUntil(5, 'Perdu')).toEqual({ error: 'the round was not won', taps: 6 });
-  expect(await playUntil(5, 'Gagné', new Error('it fell on a link'))).toEqual({ error: 'it fell on a link', taps: 5 });
+  expect(await playUntil(5, 'Pas cette fois')).toEqual({ error: 'the round was not won', taps: 6 });
+  expect(await playUntil(5, 'Gagné !', new Error('it fell on a link'))).toEqual({ error: 'it fell on a link', taps: 5 });
 });
 
 it('says that the round has no end, before the limit of the test', async () => {

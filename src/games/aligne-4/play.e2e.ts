@@ -15,7 +15,7 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
     await tap((column + 0.5) / COLUMNS, 0.5);
   }
   await expect(status).toHaveText('Les Ronds ont aligné quatre jetons.');
-  await expect(page.getByRole('heading', { name: 'Gagné', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gagné !', exact: true })).toBeVisible();
 };
 
 export default play;

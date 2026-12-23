@@ -1,9 +1,7 @@
 {
   "known": {
-    "small": "status at 10 px, names of the pictures and of the players from 9.3 to 11.7 px",
-    "duplicate": "the canvas repeats the whole status",
+    "small": "names of the pictures and of the players from 9.3 to 11.7 px",
     "padding": "names of the pictures and number of pairs, down to 0.1 px from their edge",
-    "shrink": "the board keeps 39 % of its surface at the end",
     "canvas-target": "the line of the score is 34 px high; it is not to be touched"
   }
 }

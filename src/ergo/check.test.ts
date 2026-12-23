@@ -3,7 +3,8 @@ import { createRecordingRenderer, testTheme as theme } from '../core/testing';
 import { withAlpha } from '../gl/color';
 import type { Renderer } from '../gl/types';
 import { approximate } from './approximate';
-import { type Defect, inspect, type ShellTexts } from './check';
+import { type Defect, inspect, MESSAGE_ROOM, phoneScale, type ShellTexts } from './check';
+import { placeBoard, ROOM } from '../shell/placeBoard';
 
 /** 300 x 440 logical units: one unit is 1.12 CSS px at 360 x 640. */
 const view = { width: 300, height: 440 };
@@ -34,6 +35,13 @@ function tile(r: Renderer, cursor: 'around' | 'over the badge') {
   r.rect(97, 197, 64, 64, theme.text, { radius: 14, stroke: 3.5 });
   if (cursor === 'around') badge();
 }
+
+it('judges the canvas at the size that the shell gives it on a phone', () => {
+  expect(MESSAGE_ROOM).toBe(ROOM);
+  for (const view of [{ width: 336, height: 344 }, { width: 360, height: 540 }, { width: 360, height: 640 }]) {
+    expect(phoneScale(view)).toBeCloseTo(placeBoard({ width: 336, height: 556 }, view).scale, 9);
+  }
+});
 
 describe('what can be touched on the canvas', () => {
   const board = (r: Renderer, cell: number) => {
