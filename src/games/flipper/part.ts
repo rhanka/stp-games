@@ -4,6 +4,10 @@ import type { Ball, World } from './physics';
 import type { Scenery } from './scenes/types';
 import type { Table } from './tables/types';
 import type { Story } from './texts';
+import type { createView2D } from './view2d';
+
+/** The flat view, once later.ts is there. */
+export const FLAT: { make?: typeof createView2D } = {};
 
 /** What one story brings to the game: the default export of its file in `parts/`, loaded when the player chooses it. */
 export interface TablePart {

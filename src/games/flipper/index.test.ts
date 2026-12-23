@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { InputEvent } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, testTheme } from '../../core/testing';
 import { createTutorial } from '../../core/tutorial';
@@ -9,6 +9,7 @@ import { project } from '../../gl3d/picking';
 import { RecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3, Vec3 } from '../../gl3d/types';
 import { prepareCover } from '../../shell/catalogue/cover';
+import { FLAT } from './part';
 import { compile } from './physics';
 import { createRound } from './rules';
 import { TABLE_NAMES, TABLES } from './tables';
@@ -315,6 +316,67 @@ describe('the two views', () => {
     if (game.view!.shown.value !== '2d') new RecordingRenderer3D(meta.view).record(game);
     return flat.calls.length;
   };
+
+  describe('while the file of the flat view is on its way', () => {
+    const make = FLAT.make;
+    beforeEach(() => { FLAT.make = undefined; });
+    afterEach(() => { FLAT.make = make; });
+    /** A round whose file comes, or is refused, when the test says it. */
+    const waiting = (vue: string) => {
+      const asked: { resolve(): void; reject(): void }[] = [];
+      const later = () => new Promise<void>((resolve, reject) => asked.push({ resolve: () => { FLAT.make = make; resolve(); }, reject: () => reject(new Error('no connection')) }));
+      const game = module.create({ ...createTestContext({ meta, options: { vue }, seed: 4 }), later });
+      const settle = () => new Promise((resolve) => setTimeout(resolve));
+      return { game, asked, settle };
+    };
+
+    it('holds a round that starts in 2D until it is there, and asks again when it was refused', async () => {
+      const { game, asked, settle } = waiting('2d');
+      press(game, 'primary');
+      const before = game.status.value;
+      advance(game, 3);
+      expect(both(game)).toBe(0);
+      expect(game.status.value).toBe(before);
+      expect(asked).toHaveLength(1);
+      asked[0].reject();
+      await settle();
+      expect(game.view!.shown.value).toBe('2d'); // perhaps the only view of this device
+      advance(game, 1);
+      expect(asked).toHaveLength(1);
+      advance(game, 2);
+      expect(asked).toHaveLength(2);
+      asked[1].resolve();
+      await settle();
+      advance(game, STEP);
+      expect(both(game)).toBeGreaterThan(0);
+      press(game, 'primary');
+      advance(game, 2);
+      expect(game.status.value).not.toBe(before);
+    });
+
+    it('goes on in 3D when the player asks for 2D too early, then crosses', async () => {
+      const { game, asked, settle } = waiting('3d');
+      const twin = open({}, 4);
+      for (const one of [game, twin]) press(one, 'primary');
+      game.view!.turn({ key: 'switch', phase: 'down' });
+      for (const one of [game, twin]) advance(one, 2);
+      expect([game.status.value, game.score.value]).toEqual([twin.status.value, twin.score.value]);
+      asked[0].resolve();
+      await settle();
+      advance(game, 0.5);
+      expect(game.view!.shown.value).toBe('2d');
+      expect(both(game)).toBeGreaterThan(0);
+    });
+
+    it('stays in 3D when it is refused', async () => {
+      const { game, asked, settle } = waiting('3d');
+      game.view!.turn({ key: 'switch', phase: 'down' });
+      asked[0].reject();
+      await settle();
+      advance(game, 1);
+      expect(game.view!.shown.value).toBe('3d');
+    });
+  });
 
   it('opens in 3D, and goes to 2D and back without a change in the round', () => {
     const [still, moving] = [open({}, 4), open({}, 4)];

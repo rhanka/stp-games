@@ -16,7 +16,7 @@ import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
 import type { Ball, World } from './physics';
 import { leftOf, riding, type Round } from './rules';
 import type { Scenery, TableView } from './scenes/types';
-import { ORIGIN, UNIT, VIEW } from './view2d';
+import { ORIGIN, UNIT, VIEW } from './place';
 
 /** Degrees. On a tall screen the player looks from higher up, step by step, until the table takes the height too. */
 const [LOW, STEEP] = [52, 62];
