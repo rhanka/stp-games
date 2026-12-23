@@ -1,65 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testTheme } from '../core/testing';
-import { GLRenderer } from '../gl/renderer';
 import type { Renderer } from '../gl/types';
 import { bake } from './bake';
 import { createPerspectiveCamera } from './camera';
 import { multiply, orthographic, orbit, perspective, transformPoint } from './matrix';
 import { EVENING, GOLDEN } from './moods';
 import { QUALITY_KEY } from './quality';
-import { eyeOf, headingOf, SceneRenderer, widen } from './renderer';
+import { eyeOf, headingOf, widen } from './renderer';
 import { lathe } from './shapes';
+import { setup, VIEW } from './testContext';
 import type { MutableVec3, Renderer3D, SceneLook } from './types';
 
 afterEach(() => vi.unstubAllGlobals());
 
-/**
- * Logs the calls of a WebGL context. Constants are their own name, and every created object is unique.
- * A program whose source contains `broken` does not link.
- */
-function fakeContext(broken?: string, refused?: { call: string; when?: (args: unknown[]) => boolean }) {
-  const calls: { name: string; args: unknown[] }[] = [];
-  let created = 0;
-  const sources = new Map<unknown, string>();
-  const gl = new Proxy({}, {
-    get: (_, key) => {
-      const name = String(key);
-      if (/^[A-Z0-9_]+$/.test(name)) return name === 'COLOR_BUFFER_BIT' ? 1 : name === 'DEPTH_BUFFER_BIT' ? 2 : name;
-      return (...args: unknown[]) => {
-        if (name === refused?.call && (refused.when?.(args) ?? true)) throw new RangeError('no memory left');
-        calls.push({ name, args });
-        if (name === 'isContextLost') return false;
-        if (name === 'getExtension') return null;
-        if (name === 'checkFramebufferStatus') return broken === 'framebuffer' ? 'FRAMEBUFFER_UNSUPPORTED' : 'FRAMEBUFFER_COMPLETE';
-        if (name === 'getUniformLocation') return { program: args[0], uniform: args[1] };
-        if (name === 'shaderSource') sources.set(args[0], args[1] as string);
-        if (name === 'attachShader') sources.set(args[0], (sources.get(args[0]) ?? '') + sources.get(args[1]));
-        if (name === 'getProgramParameter') return broken === undefined || !sources.get(args[0])!.includes(broken);
-        return name.startsWith('create') ? { id: `${name}${created++}` } : true;
-      };
-    },
-  });
-  return { gl, calls, sources };
-}
-
-const VIEW = { width: 100, height: 200 };
 const camera = createPerspectiveCamera(VIEW, { distance: 10, area: { x: 0, y: 0, width: 100, height: 150 } });
-
-function setup(scene: boolean, broken?: string, refused?: Parameters<typeof fakeContext>[1]) {
-  const { gl, calls, sources } = fakeContext(broken, refused);
-  const onSimple = vi.fn();
-  const context2d = new Proxy({}, { get: () => () => ({}), set: () => true });
-  vi.stubGlobal('document', { createElement: () => ({ getContext: () => context2d }) });
-  const getContext = vi.fn(() => gl);
-  const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, getContext });
-  const renderer = new GLRenderer(canvas as unknown as HTMLCanvasElement, {
-    view: VIEW, theme: testTheme, reducedMotion: false, scene: scene ? SceneRenderer : undefined, onLost: () => {}, onRestore: () => {}, onSimple,
-  });
-  renderer.resize(100, 200, 2);
-  const named = (...names: string[]) => calls.filter(({ name }) => names.includes(name));
-  return { calls, canvas, getContext, named, onSimple, renderer, sources };
-}
-
 const flat = (r: Renderer) => r.rect(0, 0, 10, 10, testTheme.accent);
 const draw = (look?: SceneLook) => (r3: Renderer3D) => {
   r3.begin(camera, look);
