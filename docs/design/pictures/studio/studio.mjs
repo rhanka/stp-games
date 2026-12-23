@@ -10,7 +10,7 @@ const want = (n) => n.includes(only), W = 720, H = 1280;
 /** Most bytes of one file, by kind. */
 const LIMITS = { hero: 28_000, shelf: 2_500, place: 18_000, level: 10_000, box: 8_000, star: 4_500, nap: 18_000 };
 /** The pictures of one light have 280 kB (docs/LOADING.md): the last boxes take what is left. */
-const TIGHT = { 'box-dix-par-boite': 4_500 };
+const TIGHT = { 'box-dix-par-boite': 4_500, 'box-ecris-et-hop': 4_300 };
 const shot = (file, name, args, w = W, h = H) => render(new URL(file, import.meta.url).href, name, args, w, h, 8);
 const bounds = (a, w, h) => { let x0 = w, y0 = h, x1 = 0, y1 = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3] > 6) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } x0 = Math.max(0, (x0 - 2) & ~1); y0 = Math.max(0, (y0 - 2) & ~1); return { left: x0, top: y0, width: (Math.min(w, x1 + 4) & ~1) - x0, height: (Math.min(h, y1 + 4) & ~1) - y0 }; };
 async function save(name, rgba, w, h, quality, cut) {

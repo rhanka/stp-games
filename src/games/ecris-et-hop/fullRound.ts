@@ -5,6 +5,9 @@ import { createRound, hop, isDone, type Level, pick, piecesOf, start, wanted } f
 import { texts } from './texts';
 import { type Lang, partsOf } from './words';
 
+/** Seconds of play that the script takes at most, with its touches: measured by e2e/plays.unit.ts. */
+export const SECONDS = 55;
+
 export interface Tap {
   /** Shares of the canvas. */
   x: number;

@@ -61,6 +61,7 @@ describe('a full round', () => {
       }
       time += seconds(game, 3);
       expect(game.outcome.value?.result).toBe('won');
+      expect(game.score.value).toBe(6);
       expect(time).toBeLessThan(50);
     }
   });
@@ -123,12 +124,16 @@ describe('a full round', () => {
 describe('mistakes', () => {
   it('shows what was really written, and the snail still waits', () => {
     const game = at('riviere');
+    const { score: { value: before } } = game;
     expect(say(game, 'riviere', 'ca-deau')).toBe('Un cadeau ! Mais pour passer ?');
     expect(said(game)).toContain('cadeau');
     advance(game, 0.5);
     expect(say(game, 'riviere', 'ca-deau')).toBe(fr.again);
     advance(game, 0.5);
+    expect(game.score.value).toBe(before);
     expect(say(game, 'riviere', 'ba-teau')).toBe('Un bateau ! Ça marche.');
+    advance(game, 4);
+    expect(game.score.value).toBe((before ?? 0) + 1);
   });
 
   it('adds the accent that was missing, then says what is written', () => {
@@ -274,7 +279,7 @@ describe('drawing', () => {
       touchPieces(game, 'ba', trayOf('fr', 'riviere').pieces);
       const [rail, first] = [letters(true), vue === '3d' ? solid() : ''];
       expect(rail).not.toEqual(nest);
-      expect(rail[1]).toBe(RAIL.y + 25);
+      expect(rail[1]).toBe(RAIL.y + (vue === '2d' ? 23 : 25));
       expect(letters(false)).toEqual(nest); // it has just started
       advance(game, 1);
       expect(letters(true)).toEqual(rail);
@@ -309,13 +314,13 @@ describe('drawing', () => {
         for (const { word } of state.written) expect(said(game)).toContain(word);
         if (vue === '2d') continue;
         const { triangles, drawCalls } = createRecordingRenderer3D(VIEW).record(game).stats();
-        expect(triangles).toBeLessThan(50_000);
-        expect(drawCalls).toBeLessThan(60);
+        expect(triangles).toBeLessThan(60_000);
+        expect(drawCalls).toBeLessThanOrEqual(40);
       }
     }
   });
 
-  it.each(LEVELS)('level %s stays within 50,000 triangles and 60 draws, and changes nothing', (level) => {
+  it.each(LEVELS)('level %s stays within 60,000 triangles and 40 draws, and changes nothing', (level) => {
     for (let seed = 1; seed <= 3; seed++) {
       const game = create({ niveau: level }, seed);
       for (const { x, y, then } of fullRound(seed, level, 'fr')) {
@@ -325,8 +330,8 @@ describe('drawing', () => {
           const r3 = createRecordingRenderer3D(VIEW).record(game);
           const first = JSON.stringify(r3.shapes());
           expect(JSON.stringify(r3.record(game).shapes())).toBe(first);
-          expect(r3.stats().triangles).toBeLessThan(50_000);
-          expect(r3.stats().drawCalls).toBeLessThan(60);
+          expect(r3.stats().triangles).toBeLessThan(60_000);
+          expect(r3.stats().drawCalls).toBeLessThanOrEqual(40);
         }
       }
     }

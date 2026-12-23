@@ -4,6 +4,7 @@
  */
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { TOYS } from './art';
 import { BUTTONS, railRects, rowsOf, SAID, same, type Target, targetAt, textWidth, trayRect, VIEW } from './layout';
 import { type Answer, clear, createRound, drop, hop, isDone, type Level, MOST, outlined, pick, piecesOf, type Round, start, type State } from './rules';
@@ -68,6 +69,8 @@ function create(ctx: GameContext): GameInstance {
   const status = signal(texts.obstacles[first.round.trays[0].obstacle]);
   const outcome = signal<Outcome | null>(null);
   const hint = signal('');
+  /** Obstacles behind the snail. */
+  const score = signal(0);
   /** The round after the snail has gone past. */
   let next: State | null = null;
   /** Said after the accent. */
@@ -121,6 +124,7 @@ function create(ctx: GameContext): GameInstance {
       status.value = texts.second;
     } else {
       shown.standing = [];
+      score.value = shown.state.at;
       shown.entering = 0;
       shown.obstacle = isDone(shown.state) ? null : shown.state.round.trays[shown.state.at].obstacle;
       status.value = shown.obstacle ? texts.obstacles[shown.obstacle] : texts.arrived;
@@ -329,7 +333,7 @@ function create(ctx: GameContext): GameInstance {
   const view3d = ctx.options.vue === '3d' ? createView3D(shown) : null;
   return {
     status,
-    score: signal(null),
+    score,
     outcome,
     hint,
     input,
@@ -343,6 +347,7 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta,
   create,
+  scene: SceneRenderer,
   cover: {
     seed: 11,
     area: { x: 3, y: 48, size: 330 },

@@ -28,7 +28,8 @@ export const MATTER = Object.fromEntries(PAINTS.map((name) => [
   name, name === 'brass' ? 'brass' : name === 'water' ? 'water' : VARNISHED.includes(name) ? 'varnish' : 'enamel',
 ])) as Record<Paint, Material>;
 
-const PAINTED: Paints = Object.fromEntries(PAINTS.map((name) => [
+/** The lacquers, the same in every room. */
+export const PAINTED: Paints = Object.fromEntries(PAINTS.map((name) => [
   name, { face: FACES[name], shade: mix(FACES[name], INK, name === 'white' || name === 'cream' ? 0.16 : 0.26) },
 ])) as Record<Paint, { face: Color; shade: Color }>;
 

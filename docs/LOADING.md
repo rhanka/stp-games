@@ -118,13 +118,13 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 107.5 |
+| Page, with its scripts, styles and two fonts | 107.8 |
 | The 3D part | 18.9 |
-| Painted pictures by day, with the 23 boxes | 269.2 |
-| Painted pictures in the evening, with the same boxes | 275.6 |
-| All of them once, with their addresses | 403.5 |
-| Scripts shared by several games: camera, picking, colours, the table and its pieces | 18.3 |
-| All the games, with these scripts and the 3D part once | 360.5 |
+| Painted pictures by day, with the 24 boxes | 273.4 |
+| Painted pictures in the evening, with the same boxes | 279.9 |
+| All of them once, with their addresses | 407.8 |
+| Scripts shared by several games: camera, picking, colours, the table and its pieces | 18.4 |
+| All the games, with these scripts and the 3D part once | 378.4 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -144,6 +144,7 @@ The games below are without the 3D part.
 | demineur | 7.2 | 7.1 |
 | dix-par-boite | 20.0 | 11.3 |
 | echecs | 29.9 | 16.7 |
+| ecris-et-hop | 26.4 | 17.8 |
 | envahisseurs | 23.0 | 21.6 |
 | jardin-des-nombres | 4.5 | 4.4 |
 | labyrinthe | 14.0 | 12.6 |

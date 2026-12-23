@@ -1,9 +1,10 @@
 /** What is flat in both views: the letters, the words, the thoughts of the snail and the buttons. Then the flat view. */
 import { mix } from '../../gl/color';
-import type { Color, Renderer, Theme } from '../../gl/types';
-import { createRoomOf, type Room } from '../../gl3d/toys/paints';
+import type { Color, Renderer } from '../../gl/types';
+import { createRoomOf, PAINTED, type Room } from '../../gl3d/toys/paints';
 import { drawButton, drawFlatPlanks, drawFocus, drawPaper } from '../../gl3d/toys/table';
 import { drawFlatToy } from '../../gl3d/toys/toy';
+import { PLATE } from './art';
 import { wordCell, wordPaper } from './garden';
 import { BUTTONS, METRE, RAIL, SAID, SCENE, screenX, screenY, textWidth, trayRect, VIEW } from './layout';
 import { BOARD, compose, FRONT, labelPlace, RIVER, ROAD, type Shown, SKIES, type Tile } from './stage';
@@ -12,15 +13,14 @@ import { texts } from './texts';
 const NIGHTS = 8;
 export interface Skies { readonly day: Color; readonly rain: Color; /** From the dark to the light of a lamp. */ readonly night: readonly Color[]; readonly hill: Color; readonly grass: Color; readonly nightGrass: readonly Color[]; readonly road: Color }
 const steps = (from: Color, to: Color) => Array.from({ length: NIGHTS + 1 }, (_, i) => mix(from, to, i / NIGHTS));
-/** Colours of the landscape, made once for each theme. */
-export function createSkies({ paints }: Room, theme: Theme): Skies {
-  const day = mix(paints.blue.face, paints.white.face, 0.62);
+/** Colours of the landscape: painted wood, the same by day and in the evening. */
+export function createSkies({ paints }: Pick<Room, 'paints'>): Skies {
+  const day = mix(mix(paints.water.face, paints.blue.face, 0.25), paints.white.face, 0.42);
   const night = mix(paints.ink.face, paints.blue.face, 0.26);
   const grass = mix(paints.green.face, paints.leaf.face, 0.35);
-  const calm = (color: Color) => (theme.dark ? mix(color, paints.ink.face, 0.3) : color);
   return {
-    day: calm(day),
-    rain: calm(mix(mix(paints.blue.face, paints.grey.face, 0.6), paints.white.face, 0.3)),
+    day,
+    rain: mix(mix(paints.blue.face, paints.grey.face, 0.6), paints.white.face, 0.3),
     night: steps(night, mix(paints.ink.face, paints.blue.face, 0.62)),
     hill: mix(paints.leaf.face, day, 0.4),
     grass,
@@ -47,16 +47,7 @@ export function litTile(shown: Shown): number {
 }
 
 const roomOf = createRoomOf();
-let theme: Theme | null = null;
-let skies: Skies;
-const roomFor = (r: Renderer): Room => {
-  const room = roomOf(r.theme);
-  if (theme !== r.theme) {
-    theme = r.theme;
-    skies = createSkies(room, theme);
-  }
-  return room;
-};
+const skies = createSkies({ paints: PAINTED });
 
 const tip = [0, 0, 0, 0, 0, 0];
 function drawArrow(r: Renderer, color: Color, from: number, to: number, y: number): void {
@@ -66,10 +57,10 @@ function drawArrow(r: Renderer, color: Color, from: number, to: number, y: numbe
   r.poly(tip, color);
 }
 
-function drawLetters(r: Renderer, room: Room, { pieces }: Shown, tiles: readonly Tile[]): void {
+function drawLetters(r: Renderer, room: Room, { pieces }: Shown, tiles: readonly Tile[], raise: number): void {
   for (let i = 0; i < pieces.length; i++) {
     const { x, y, set } = tiles[i];
-    r.text(pieces[i], x, y, 22 + 4 * set, room.ink, { weight: 'bold' });
+    r.text(pieces[i], x, y - raise, 22 + 4 * set, room.ink, { weight: 'bold' });
   }
 }
 
@@ -89,10 +80,10 @@ function drawLabel(r: Renderer, room: Room, shown: Shown): void {
   if (!label) return;
   const { word, plain, mark, accent, age } = label;
   const at = labelPlace(shown);
-  const width = textWidth(word, SAID) + 20;
+  const width = textWidth(word, SAID) + 22;
   const x = Math.max(6 + width / 2, Math.min(VIEW.width - 6 - width / 2, screenX(at.x)));
   const y = screenY(at.z, at.lift);
-  drawPaper(r, room, x - width / 2, y - 13, width, 26, 9);
+  drawPaper(r, room, x - width / 2, y - 15, width, 33, 10);
   // The accent that was missing falls on its letter.
   const falls = mark >= 0 && age < 0.7 && !r.reducedMotion;
   r.text(falls ? plain : word, x, y, SAID, room.ink, { weight: 'bold' });
@@ -112,16 +103,16 @@ function drawWords(r: Renderer, room: Room, { state: { written } }: Shown): void
   }
 }
 
-/** Over the landscape and the pieces of both views. */
-export function renderOver(r: Renderer, shown: Shown): void {
-  const room = roomFor(r);
+/** Over the landscape and the pieces of both views. `raise`: how far the middle of the face of a piece is above the middle of the piece. */
+export function renderOver(r: Renderer, shown: Shown, raise = 0): void {
+  const room = roomOf(r.theme);
   const { echo, focus, pressed, state } = shown;
   const tiles = tilesOf(shown, r.reducedMotion);
   if (!shown.obstacle) {
     drawWords(r, room, shown);
     return;
   }
-  drawLetters(r, room, shown, tiles);
+  drawLetters(r, room, shown, tiles, raise);
   drawThought(r, room, shown);
   drawLabel(r, room, shown);
   if (echo?.kind === 'backwards') {
@@ -143,6 +134,24 @@ export function renderOver(r: Renderer, shown: Shown): void {
 
 // The flat view ----------------------------------------------------------------------------------------------------
 
+/** Fills `points` with a part of an ellipse, from one angle to another. */
+function arc(points: number[], x: number, y: number, rx: number, ry: number, from: number, to: number): number[] {
+  for (let i = 0; i <= 24; i++) {
+    const angle = from + ((to - from) * i) / 24;
+    points[2 * i] = x + rx * Math.cos(angle);
+    points[2 * i + 1] = y + ry * Math.sin(angle);
+  }
+  return points;
+}
+const HORIZON = screenY(BOARD.back, 0);
+const HILLS = [[62, 118, 30], [212, 104, 20], [322, 96, 30]].map(([x, rx, ry]) => arc([], x, HORIZON + 2, rx, ry, Math.PI, 2 * Math.PI));
+/** The plate of the bear lies on the grass: from the side it would only be a line. */
+const DISH = ([[17, 6.4, 1.4, 'white', 'shade'], [17, 6.4, 0, 'white', 'face'], [13, 4.6, 0, 'blue', 'face'], [10.5, 3.5, 0, 'white', 'face']] as const).map(([rx, ry, drop, paint, tone]) => ({ rx, ry, drop, paint, tone, points: [] as number[] }));
+
+function drawDish(r: Renderer, { paints }: Room, x: number, y: number, scale: number): void {
+  if (scale > 0) for (const { rx, ry, drop, paint, tone, points } of DISH) r.poly(arc(points, x, y + drop * scale, rx * scale, ry * scale, 0, 2 * Math.PI), paints[paint][tone]);
+}
+
 function drawTiles(r: Renderer, room: Room, shown: Shown): void {
   const { paints } = room;
   const { pieces, pressed } = shown;
@@ -162,24 +171,21 @@ function drawTiles(r: Renderer, room: Room, shown: Shown): void {
     const down = pressed?.kind === 'piece' && pressed.index === i ? 2 : 0;
     if (!down) r.rect(x - width / 2 + 1.5, y - height / 2 + 4, width, height, room.veil, { radius: 9 });
     r.rect(x - width / 2, y - height / 2 + down, width - 0.8, height - down, shade, { radius: 8 });
-    r.rect(x - width / 2, y - height / 2 + down, width - 0.8, height - 5, face, { radius: 8 });
+    r.rect(x - width / 2, y - height / 2 + down, width - 0.8, height - 4, face, { radius: 8 });
   }
 }
 
 export function render2d(r: Renderer, shown: Shown): void {
-  const room = roomFor(r);
+  const room = roomOf(r.theme);
   const { paints } = room;
   const { actors, count, glow } = compose(shown, r.reducedMotion);
   const { obstacle, entering } = shown;
   r.clear(room.planks[0]);
   drawFlatPlanks(r, room);
-  const horizon = screenY(BOARD.back, 0);
+  const horizon = HORIZON;
   const front = screenY(BOARD.front, 0);
   r.rect(0, 0, VIEW.width, horizon + 2, skyOf(skies, shown, glow));
-  if (obstacle !== 'nuit') {
-    r.rect(-60, horizon - 26, 220, 60, skies.hill, { radius: 30 });
-    r.rect(180, horizon - 18, 230, 50, skies.hill, { radius: 25 });
-  }
+  if (obstacle !== 'nuit') for (let i = 0; i < HILLS.length; i++) r.poly(HILLS[i], skies.hill);
   r.rect(0, front, VIEW.width, SCENE - front, paints.wood.shade);
   r.rect(0, front, VIEW.width, 3, paints.brass.face);
   r.rect(0, horizon, VIEW.width, front - horizon, grassOf(skies, shown, glow));
@@ -199,11 +205,12 @@ export function render2d(r: Renderer, shown: Shown): void {
     for (let i = 0; i < count; i++) {
       const one = actors[i];
       if (one.z < z || one.z >= z + 0.25) continue;
-      drawTurned(r, room, one.toy, screenX(one.x), screenY(one.z, one.lift), one.scale * 38, one.wide, one.tall);
+      if (one.toy === PLATE) drawDish(r, room, screenX(one.x), screenY(one.z, one.lift), one.scale);
+      else drawTurned(r, room, one.toy, screenX(one.x), screenY(one.z, one.lift), one.scale * 38, one.wide, one.tall);
     }
   }
   drawTiles(r, room, shown);
-  renderOver(r, shown);
+  renderOver(r, shown, 2);
 }
 
 const pose = { scale: 1, wide: 1, tall: 1 };
