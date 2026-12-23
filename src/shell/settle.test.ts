@@ -15,7 +15,7 @@ vi.mock('./GameCanvas', () => ({
   },
 }));
 /** The page of a game loads it first. */
-vi.mock('./games', () => ({ loadGame: async ({ meta }: { meta: { id: string } }) => module(meta.id) }));
+vi.mock('./games', () => ({ loadGame: async ({ meta }: { meta: { id: string } }) => module(meta.id), loadPart: vi.fn(), hasPart: () => true }));
 
 installPage();
 const { SETTLE_MS } = await import('./settle');

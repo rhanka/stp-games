@@ -8,6 +8,13 @@
   margin-top: var(--st-foundation-spacing-6);
 }
 
+/* A part of a game: one line under the title. */
+.g-name .loading {
+  justify-items: center;
+  min-height: 0;
+  margin-top: 0;
+}
+
 .loading .notice {
   margin: 0;
 }

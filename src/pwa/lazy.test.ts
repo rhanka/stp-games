@@ -2,7 +2,7 @@
 // file checks the other half: what is on screen during a round or a tutorial has nothing left to load.
 import { expect, it } from 'vitest';
 
-const sources = import.meta.glob<string>(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.e2e.ts', '!../**/test*.ts', '!../**/*.d.ts'], { query: '?raw', import: 'default', eager: true });
+const sources = import.meta.glob<string>(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.e2e.ts', '!../**/test*.ts', '!../**/testing/**', '!../**/*.d.ts'], { query: '?raw', import: 'default', eager: true });
 const LAZY = /\bimport\s*\(|import\.meta\.glob|new (Shared)?Worker\(|\bimportScripts\(|\bfetch\(|XMLHttpRequest|new (Image|Audio|FontFace|EventSource|WebSocket)\b|new URL\([^)]*import\.meta\.url|\?url\b|modulepreload|\?worker\b/;
 /** Runs when the site is built, never in the page. */
 const isBuildOnly = (path: string) => path.startsWith('../shell/build/') || path === './plugin.ts' || path === './packs.ts';
@@ -27,6 +27,10 @@ it('imports the code of a game in one place, once its files are there', () => {
   const opening = sources['../shell/loading/opening.ts'];
   expect(opening.indexOf('await games.ensure(id)')).toBeGreaterThan(0);
   expect(opening.indexOf('await load(card)')).toBeGreaterThan(opening.indexOf('await games.ensure(id)'));
+  // So does a part of a game.
+  expect(opening.indexOf('await games.ensure(`${id}/${value}`)')).toBeGreaterThan(0);
+  expect(opening.indexOf('await parts.load(id, value)')).toBeGreaterThan(opening.indexOf('await games.ensure(`${id}/${value}`)'));
+  expect(page.filter(([, code]) => /\bloadPart\b/.test(code)).map(([path]) => path).sort()).toEqual(users);
 });
 
 it('shows the catalogue without the code of any game, nor what only the build uses', () => {

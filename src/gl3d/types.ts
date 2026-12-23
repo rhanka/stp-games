@@ -1,6 +1,8 @@
 import type { Color, Theme } from '../gl/types';
 import type { Material } from './materials';
 import type { Backdrop, Mood } from './moods';
+import type { Level } from './quality';
+import type { Bake } from './scene';
 import type { Mesh } from './shapes';
 
 /**
@@ -42,9 +44,12 @@ export interface Box3 {
   readonly max: Vec3;
 }
 
+/** A small lamp: it casts no shadow. `reach` is where a quarter of its light is left, in metres. */
+export interface Lamp { at: Vec3; color: Vec3; reach: number }
+
 /**
- * Look of a scene. Keep it in a constant, or rebuild it only when the theme changes. Only the numbers of `background` and of `fog`
- * may be written again from one frame to the next.
+ * Look of a scene. Keep it in a constant, or rebuild it only when the theme changes. Only the numbers of `background`, of `fog` and
+ * of `lamps`, and `shadows`, may be written again from one frame to the next.
  */
 export interface SceneLook {
   /** Light and air of the place, from moods.ts. Default: `NEUTRAL`, where a level face in the light keeps the colour of the theme. */
@@ -53,8 +58,20 @@ export interface SceneLook {
   backdrop?: Backdrop;
   /** Part of the scene that casts and receives shadows. Default: what the camera shows of it, up to 48 metres. */
   stage?: Box3;
-  /** A small lamp in the scene, on top of the lights of the mood: it casts no shadow. `reach` is where a quarter of it is left, in metres. */
-  lamp?: { at: Vec3; color: Vec3; reach: number };
+  /** One small lamp in the scene, on top of the lights of the mood. */
+  lamp?: Lamp;
+  /** Two of them at most, in place of `lamp`. Their numbers may change from one frame to the next, as those of `background`. */
+  lamps?: readonly Lamp[];
+  /**
+   * With models of `still`, the shadows are those of the moment when they were last drawn: another number here draws them again. For the
+   * end of a move, never during one.
+   */
+  shadows?: number;
+  /**
+   * What the names of `still` belong to: a table, a level. Another word here forgets every model and every mesh of before and frees their
+   * place on the graphics card, so that two rounds never share a name by chance. The same word keeps them, for a new round of the same table.
+   */
+  set?: string;
   /** The lights turn with the eye: the room stays around the player, and it is the thing in the middle that turns. */
   follows?: boolean;
   /** The scene is modelled as far as the sides of the canvas. Default: around the box of the game, it melts into what is behind it. */
@@ -99,6 +116,11 @@ export interface Renderer3D {
   readonly free: Area;
   /** True when the player asked for reduced motion: draw the end state of animations and do not glide the camera. */
   readonly reducedMotion: boolean;
+  /**
+   * What the device can afford: at `low` and `plain`, a scene of many triangles draws fewer of them. It never goes up while the view is
+   * open, and goes down in the very frame where the lights and the size of the picture do.
+   */
+  readonly level: Level;
 
   /** First call of a frame: chooses the camera and the look. Forgets everything drawn before. */
   begin(camera: Camera, look?: SceneLook): void;
@@ -140,4 +162,23 @@ export interface Renderer3D {
    * real shadows are, and stays for what is far away and for the devices without them.
    */
   shadow(x: number, y: number, z: number, width: number, depth: number): void;
+  /**
+   * Light in the air, that adds to what is behind it: a disc of this width that fades to its edge. It faces the eye and comes in front of
+   * the thing that it is around; `flat`, it lies on a horizontal surface at height `y`. The alpha of `color` is its strength. All of them
+   * and the discs of `shadow` take one call. For a flash, a spark, a lamp: with reduced motion, only for what stays lit.
+   */
+  halo(x: number, y: number, z: number, size: number, color: Color, flat?: boolean): void;
+
+  /**
+   * A model that is drawn once by `draw`, with the calls of a frame on the renderer that it receives, then shown as one thing by one call.
+   * `name` says which model, the same everywhere: call it in several groups to show it several times. Another `state` makes it again,
+   * which takes some milliseconds: for a thing that changes, not for one that moves. No translucent shape. `bake` is the function of bake.ts:
+   * the game brings it, so that the others do not pay for it.
+   *
+   * As soon as a frame has one of them, they are the only things that throw shadows, and the shadows are drawn once: they stay where they
+   * were until a model, `look.stage` or `look.shadows` changes. Give a `stage`: the one found by itself follows what moves. So a scenery of
+   * 100,000 triangles costs one call. What moves then needs `shadow`, which also draws where the real shadows are. The scenery is what is shown
+   * outside any group: its own shadows are kept apart, and only those of the other models are drawn again.
+   */
+  still(name: string, bake: Bake, draw: (renderer: Renderer3D) => void, state?: unknown): void;
 }

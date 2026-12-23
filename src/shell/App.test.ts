@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameCard } from './catalogue/card';
 
 // The real one needs the cards of all the games.
-vi.mock('./games', () => ({ loadGame: vi.fn() }));
+vi.mock('./games', () => ({ loadGame: vi.fn(), loadPart: vi.fn(), hasPart: vi.fn() }));
 
 beforeEach(() => {
   vi.resetModules();
@@ -45,6 +45,20 @@ it('offers the installation, and ends with the version', async () => {
   expect(last('cb3a4ca 1798000000').props.class).toBe('version');
   expect(text(last('cb3a4ca 1798000000'))).toMatch(/^Version cb3a4ca · /);
   expect(text(last())).toBe('Version développement');
+});
+
+it('opens a draft by its address, and names it nowhere else', async () => {
+  const { App, GameEntry, route } = await open();
+  const [ready, draft] = [{ meta: { id: 'a-game' } }, { meta: { id: 'a-draft', draft: true } }] as GameCard[];
+  const games = [ready, draft];
+  for (const page of ['catalogue', 'search', 'parents'] as const) {
+    route.value = { page };
+    expect((App({ games }) as VNode<{ games: unknown }>).props.games, page).toEqual([ready]); // the shelves, the search and the counts all read this list
+  }
+  route.value = { page: 'game', id: 'a-draft' };
+  const own = App({ games });
+  expect(own.type).toBe(GameEntry);
+  expect(own.props).toEqual({ card: draft, games: [ready] }); // the page of the play limits suggests from this one
 });
 
 it('shows the page of a game alone', async () => {

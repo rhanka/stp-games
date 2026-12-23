@@ -66,12 +66,12 @@ const said = (n: number, form: Form, words: (n: number) => string, marbles: (n: 
 
 export const fr: Texts = {
   title: 'Dix par boîte',
-  summary: 'Sers le nombre exact de billes : range-les par dix, ou ouvre une boîte quand il le faut.',
+  summary: 'Sers le nombre exact de billes : range-les par dix, ou ouvre une boîte quand il le faut.',
   learning: 'Comprendre les dizaines et les unités, et échanger une dizaine contre dix unités, comme dans une soustraction.',
   rules: [
     'Une boîte contient toujours dix billes.',
     'Mets sur le comptoir le nombre demandé, puis donne.',
-    'Il manque des billes seules ? Ouvre une boîte. Le plateau est plein ? Range dix billes.',
+    'Il manque des billes seules ? Ouvre une boîte. Le plateau est plein ? Range dix billes.',
   ],
   optionLevel: 'Nombres',
   levels: { 20: 'Jusqu’à 20', 50: 'Jusqu’à 50', 100: 'Jusqu’à 100' },
@@ -81,24 +81,24 @@ export const fr: Texts = {
   asked: 'On veut',
   given: 'Tu donnes',
   order: 'Prépare la commande, puis donne.',
-  exact: ({ boxes, loose }, n) => `Exact : ${both([frBoxes(boxes), frMarbles(loose)], ' et ')}${boxes ? `, ${n}` : ''} !`,
-  otherWay: ({ boxes, loose }, n) => (boxes === 0 ? `Exact : ${loose} billes, ou ${both([frBoxes(1), String(loose - 10)], ' et ')}.` : `Exact : ${frBoxes(boxes)} et ${loose}, ${boxes > 1 ? '' : 'c’est '}${n} aussi.`),
+  exact: ({ boxes, loose }, n) => `Exact : ${both([frBoxes(boxes), frMarbles(loose)], ' et ')}${boxes ? `, ${n}` : ''} !`,
+  otherWay: ({ boxes, loose }, n) => (boxes === 0 ? `Exact : ${loose} billes, ou ${both([frBoxes(1), String(loose - 10)], ' et ')}.` : `Exact : ${frBoxes(boxes)} et ${loose}, ${boxes > 1 ? '' : 'c’est '}${n} aussi.`),
   reversed: (given, asked) => `${given}, c’est ${frTens(Math.floor(given / 10))}. On veut ${asked}.`,
-  tens: 'Billes : c’est bon. Et les boîtes ?',
-  ones: 'Boîtes : c’est bon. Et les billes ?',
+  tens: 'Billes : c’est bon. Et les boîtes ?',
+  ones: 'Boîtes : c’est bon. Et les billes ?',
   other: (given, asked) => `Tu donnes ${given}. On veut ${asked}.`,
   packed: 'Dix billes, une boîte.',
-  opened: 'Une boîte ouverte : dix billes.',
+  opened: 'Une boîte ouverte : dix billes.',
   cannotPack: 'Il faut dix billes pour une boîte.',
   cannotOpen: 'Le plateau est trop plein pour ouvrir.',
   noBox: 'Il n’y a plus de boîte.',
   fewMarbles: 'Pas assez de billes seules ici.',
-  trayFull: 'Plateau plein : range 10 billes.',
+  trayFull: 'Plateau plein : range 10 billes.',
   counterFull: 'Le comptoir est plein de billes.',
-  takenBack: 'Repris. Et maintenant ?',
-  delivery: (n) => `Livraison : ${n} billes de plus.`,
-  waiting: 'La livraison attend : range 10 billes.',
-  hintOpen: 'Pas assez de billes seules ? Une boîte peut s’ouvrir.',
+  takenBack: 'Repris. Et maintenant ?',
+  delivery: (n) => `Livraison : ${n} billes de plus.`,
+  waiting: 'La livraison attend : range 10 billes.',
+  hintOpen: 'Pas assez de billes seules ? Une boîte peut s’ouvrir.',
   one: '1 bille',
   five: '5 billes',
   pack: 'Ranger 10',
@@ -107,20 +107,20 @@ export const fr: Texts = {
   won: (firstTry, { boxes, loose }) => {
     const left = boxes * 10 + loose;
     const how = firstTry === 0 ? 'Tout le monde est servi.' : `Tout le monde est servi, ${firstTry} fois du premier coup.`;
-    if (left === 0) return `${how} Il ne te reste plus une bille !`;
-    return `${how} Il te reste ${frMarbles(left)}${boxes ? ` : ${both([frBoxes(boxes), String(loose)], ' et ')}` : ''}.`;
+    if (left === 0) return `${how} Il ne te reste plus une bille !`;
+    return `${how} Il te reste ${frMarbles(left)}${boxes ? ` : ${both([frBoxes(boxes), String(loose)], ' et ')}` : ''}.`;
   },
   tutorial: [
-    'On veut 12 billes : touche la pile de boîtes.',
+    'On veut 12 billes : touche la pile de boîtes.',
     'Ajoute deux billes, une par une.',
-    'Le compte y est : touche « Donner ».',
-    'Il faut 5 billes seules : ouvre une boîte.',
+    'Le compte y est : touche « Donner ».',
+    'Il faut 5 billes seules : ouvre une boîte.',
   ],
   tutorialKeys: [
-    'Au clavier : flèches jusqu’à la pile, puis Entrée.',
-    'Au clavier : flèches jusqu’à « 1 bille », deux fois Entrée.',
-    'Au clavier : flèches jusqu’à « Donner », puis Entrée.',
-    'Au clavier : flèches jusqu’à « Ouvrir », puis Entrée.',
+    'Au clavier : flèches jusqu’à la pile, puis Entrée.',
+    'Au clavier : flèches jusqu’à « 1 bille », deux fois Entrée.',
+    'Au clavier : flèches jusqu’à « Donner », puis Entrée.',
+    'Au clavier : flèches jusqu’à « Ouvrir », puis Entrée.',
   ],
 };
 

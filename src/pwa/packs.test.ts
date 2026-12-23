@@ -2,7 +2,7 @@ import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import { readPacks, readScene } from './pack';
-import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, findScene, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, findParts, findScene, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
 
@@ -59,6 +59,50 @@ it('stops the build for a game without its own file, loaded by the page, or with
   const eager = { ...bundle, 'assets/core-aaaaaaaa.js': chunk({ imports: ['assets/a-aaaaaaaa.js'] }) };
   expect(() => findPacks(eager, [{ id: 'a' }])).toThrow('the game a');
   expect(() => findPacks({ ...bundle, 'assets/plain.js': game('c') }, [{ id: 'c' }])).toThrow('No hash');
+});
+
+/** The game a has three parts: the first two share a file, and all of them need what the game has already. */
+const withParts: Bundle = (() => {
+  const file = (value: string, imports: string[] = []) => {
+    const module = `/home/me/stp-games/src/games/a/parts/${value}.ts`;
+    return chunk({ facadeModuleId: module, moduleIds: [module], imports: ['assets/a-aaaaaaaa.js', 'assets/shared-aaaaaaaa.js', ...imports] });
+  };
+  const page = bundle['assets/index-aaaaaaaa.js'];
+  const names = ['one', 'two', 'three'].map((name) => `assets/${name}-aaaaaaaa.js`);
+  return {
+    ...bundle, 'assets/index-aaaaaaaa.js': { ...page, dynamicImports: [...page.dynamicImports!, ...names] }, 'assets/common-aaaaaaaa.js': chunk(),
+    [names[0]]: file('one', ['assets/common-aaaaaaaa.js']), [names[1]]: file('two', ['assets/common-aaaaaaaa.js']), [names[2]]: file('three'),
+  };
+})();
+const told = [{ id: 'a', parts: { option: 'tale', first: 'one' } }, { id: 'b' }];
+
+it('gives each part what its game does not have, and puts the first one among the files of the game', () => {
+  const parts = findParts(withParts, told);
+  expect(Object.fromEntries(parts)).toEqual({
+    'a/one': ['assets/common-aaaaaaaa.js', 'assets/one-aaaaaaaa.js'], 'a/three': ['assets/three-aaaaaaaa.js'], 'a/two': ['assets/common-aaaaaaaa.js', 'assets/two-aaaaaaaa.js'],
+  });
+  const packs = findPacks(withParts, told);
+  expect([...packs.keys()].sort()).toEqual(['a', 'a/three', 'a/two', 'b']);
+  expect(packs.get('a')).toEqual([...findPacks(bundle, [{ id: 'a' }]).get('a')!, ...parts.get('a/one')!]);
+  expect(packs.get('b')).toEqual(findPacks(bundle, [{ id: 'b' }]).get('b'));
+  expect(findLater(withParts, packs)).toEqual(['assets/pictures-aaaaaaaa.js']); // the page asks for no part by itself
+});
+
+it('stops the build for a part that its game carries, that no option names, or that does not exist', () => {
+  const carried = { ...withParts, 'assets/a-aaaaaaaa.js': game('a', { imports: ['assets/two-aaaaaaaa.js'] }) };
+  expect(() => findPacks(carried, told)).toThrow('The part two of a has no file of its own');
+  expect(() => findPacks(withParts, [{ id: 'a' }])).toThrow('The game a has parts, but does not say which option names them');
+  expect(() => findPacks(withParts, [{ id: 'a', parts: { option: 'tale', first: 'four' } }])).toThrow('The game a has no part four');
+  const foreign = { ...withParts, 'assets/two-aaaaaaaa.js': { ...withParts['assets/two-aaaaaaaa.js'], imports: ['assets/b-aaaaaaaa.js'] } };
+  expect(() => findPacks(foreign, told)).toThrow('The game a loads the code of the game b');
+});
+
+it('counts each part within a limit of its own, and not in its game', () => {
+  const packs = new Map([['a', ['a', 'common', 'one']], ['a/two', ['common', 'two']]]);
+  const parts = new Map([['a/one', ['common', 'one']], ['a/two', ['common', 'two']]]);
+  const check = (two: number) => checkBudgets(1, [told[0]], packs, new Map([['a', LIMITS.light], ['common', 1000], ['one', 2000], ['two', two]]), [], [], parts).replace(/ +/g, ' ').split('\n');
+  expect(check(LIMITS.part - 1000)).toEqual(expect.arrayContaining(['a (light) 40.0 / 40 kB, 40.0 of its own', ' a/one 3.0 / 15 kB', ' a/two 15.0 / 15 kB', 'all the games, once 57.0 kB']));
+  expect(() => check(LIMITS.part - 999)).toThrow('a/two: 15001 bytes, over the limit of 15000');
 });
 
 it('accepts a size at the limit and stops the build above it', () => {

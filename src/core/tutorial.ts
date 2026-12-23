@@ -40,6 +40,7 @@ export function createTutorial(module: GameModule, view?: string): Tutorial | nu
 
   const staged: GameModule = {
     meta: module.meta,
+    scene: module.scene, // without it, a game in 3D would go on in 2D, and stay there
     create(ctx) {
       const game = ++currentGame;
       view = ctx.options.vue; // the canvas opens one view and keeps it for every step

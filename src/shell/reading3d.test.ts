@@ -8,8 +8,8 @@ import type { Material } from '../gl3d/materials';
 import { backdropOf, moodOf, shade } from '../gl3d/moods';
 import { WOODS } from '../gl3d/places/table';
 import { RecordingRenderer3D } from '../gl3d/testing';
+import { modules } from './build/modules';
 
-const modules = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true });
 const solid = Object.values(modules).filter(({ meta, create }) =>
   create(createTestContext({ meta, options: { vue: '3d' } })).render3d !== undefined);
 
@@ -27,13 +27,22 @@ const inRoom = solid.filter((module) => {
 const plain = solid.filter((module) => !inRoom.includes(module));
 const named = (modules: GameModule[]) => modules.map((module): [string, GameModule] => [module.meta.id, module]);
 
-/** The boards have one table and one set of pieces. The other games in a room are made of toys: src/gl3d/toys/toys.test.ts measures them. */
-const boards = inRoom.filter((module) => module.create(createTestContext({ meta: module.meta, options: { vue: '3d' } })).view !== undefined);
+/** Every game in a room is named in one group, which says what measures its colours. */
+const ROOMS = {
+  /** One table and one set of pieces: measured below. */
+  boards: ['dames', 'echecs'],
+  /** Its own hour, and no text: src/games/flipper/view3d.test.ts measures its ball. */
+  pinball: ['flipper'],
+  /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
+  toys: ['bond-par-bond', 'dix-par-boite', 'ecris-et-hop'],
+};
+const boards = inRoom.filter(({ meta }) => ROOMS.boards.includes(meta.id));
 
-it('has a room for the boards, and leaves the games without toys as they were', () => {
-  expect(boards.map(({ meta }) => meta.id).sort()).toEqual(['dames', 'echecs']);
-  const toys = import.meta.glob<string>('../games/*/view3d.ts', { query: '?raw', import: 'default', eager: true });
-  for (const { meta } of inRoom.filter((module) => !boards.includes(module))) expect(toys[`../games/${meta.id}/view3d.ts`]).toContain('gl3d/toys/');
+it('knows what measures each game in a room, and leaves the other games as they were', () => {
+  expect(inRoom.map(({ meta }) => meta.id).sort()).toEqual(Object.values(ROOMS).flat().sort());
+  const views = import.meta.glob<string>('../games/*/view3d.ts', { query: '?raw', import: 'default', eager: true });
+  const withToys = inRoom.filter(({ meta }) => views[`../games/${meta.id}/view3d.ts`]?.includes('gl3d/toys/'));
+  expect(withToys.map(({ meta }) => meta.id).sort()).toEqual(ROOMS.toys);
 });
 
 describe.each(named(boards))('%s, in its room', (_, module) => {

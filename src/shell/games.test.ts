@@ -1,31 +1,42 @@
 // Checks every game against the contract, so a game lane gets this for free.
 import { describe, expect, it, vi } from 'vitest';
 import { CATEGORIES } from '../core/categories';
-import { type GameModule, showsScene } from '../core/contract';
+import { showsScene } from '../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, HELP_LIMIT, press } from '../core/testing';
 import { SceneRenderer } from '../gl3d/renderer';
 import type { SceneStats } from '../gl3d/scene';
 import { createRecordingRenderer3D } from '../gl3d/testing';
 import { prepareCover } from './catalogue/cover';
 import { toCard } from './build/card';
+import { modules, partNames } from './build/modules';
 
-const modules = import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true });
 
 it('finds games by directory', () => {
-  expect(Object.keys(modules).every((path) => /^\.\.\/games\/[a-z0-9-]+\/index\.ts$/.test(path))).toBe(true);
+  expect(Object.keys(modules).every((id) => /^[a-z0-9-]+$/.test(id))).toBe(true);
 });
 
-const expectBudget = ({ drawCalls, triangles, instances }: SceneStats) => {
+const expectBudget = ({ drawCalls, triangles, instances, still }: SceneStats & { still: number }) => {
   expect(instances).toBeGreaterThan(0);
   expect(drawCalls).toBeLessThanOrEqual(40);
-  expect(triangles).toBeLessThanOrEqual(60_000);
+  expect(triangles - still).toBeLessThanOrEqual(60_000);
+  expect(triangles).toBeLessThanOrEqual(100_000); // with the models, whose triangles throw their shadows only once
 };
 
-for (const [path, module] of Object.entries(modules)) {
+it('has a part for each choice of the option that names them, and no other', () => {
+  const named = Object.values(modules).flatMap(({ meta: { id, parts, options = [] } }) => {
+    if (!parts) return [];
+    const option = options.find((candidate) => candidate.id === parts.option);
+    expect(option?.default ?? parts.first, `${id}: the first part is the default`).toBe(parts.first);
+    return (option?.choices ?? [{ value: parts.first }]).map(({ value }) => `${id}/${value}`);
+  });
+  expect(named.sort()).toEqual([...partNames].sort());
+});
+
+for (const [directory, module] of Object.entries(modules)) {
   const { meta } = module;
-  describe(path, () => {
+  describe(directory, () => {
     it('has complete metadata', () => {
-      expect(meta.id).toBe(path.split('/')[2]);
+      expect(meta.id).toBe(directory);
       for (const text of [meta.title, meta.summary, meta.learning, ...meta.rules]) expect(text.trim()).not.toBe('');
       expect(meta.rules.length).toBeGreaterThan(0);
       expect(Math.min(meta.view.width, meta.view.height)).toBeGreaterThan(0);
@@ -54,7 +65,8 @@ for (const [path, module] of Object.entries(modules)) {
       expect(new Set(own).size).toBe(own.length);
     });
 
-    it('has a picture that is always the same, inside its view', () => {
+    // A draft has no card: its picture comes with its last step.
+    it.skipIf(meta.draft)('has a picture that is always the same, inside its view', () => {
       const draw = () => {
         const { game, area } = prepareCover(module);
         expect(showsScene(game), 'the pictures are drawn in 2D').toBe(false);
@@ -107,7 +119,8 @@ for (const [path, module] of Object.entries(modules)) {
           r.reset();
           game.render(r);
           expect(JSON.stringify(r.calls)).toBe(first);
-          expect(r.calls.length).toBeGreaterThan(0);
+          // A scene in 3D may need nothing over it.
+          if (game.view?.shown.peek() !== '3d') expect(r.calls.length).toBeGreaterThan(0);
           if (game.view) expect(game.render3d, 'a game that changes its view always has both').toBeDefined();
           // The shared 3D renderer comes with the games that draw a scene, and only with them: a 2D game never waits for it.
           if (game.render3d) expect(module.scene, 'a game with a scene gives the 3D renderer').toBe(SceneRenderer);
