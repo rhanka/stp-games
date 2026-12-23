@@ -8,7 +8,7 @@ import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import { drawModel, type Model, paint } from './art/model';
 import { build, type Look } from './art/twin';
 import type { Gifts } from './gifts';
-import { MISSION_HEIGHT, MISSION_ROWS, STRIP, VIEW } from './layout';
+import { type Layout, MISSION_HEIGHT, MISSION_ROWS, sceneIn, STRIP, UPRIGHT, VIEW } from './layout';
 import { isDone, missionOf, SHOWN } from './missions';
 import { PATH, PRINTS, stepsDone } from './path';
 import { drawBar, drawFocus, drawPiece, drawTable, LABEL_LEFT, LABEL_RIGHT, piecesOf, TITLE } from './pieces';
@@ -40,6 +40,7 @@ export function drawPrint(r: Renderer, x: number, y: number, color: Theme['text'
 }
 
 export interface PathPage {
+  fit(layout: Layout): void;
   /** Place of the mission that the keys have reached, or -1. */
   focus: number;
   /** Reads the missions again after a change. */
@@ -63,7 +64,10 @@ export function createPathPage(look: Look, texts: Texts, progress: () => Progres
   const middle = Math.min(PATH.length - 2, done + 0.6);
   let clock = 0;
   let at = Math.max(-0.5, middle - 2.5);
-  const camera = createPerspectiveCamera(VIEW, { area: STRIP, target: [0, 0.32, 0], distance: 5.4, pitch: 0.6, fov: 0.42 });
+  const cameraFor = (layout: Layout) => createPerspectiveCamera(layout, { area: sceneIn(layout, STRIP), target: [0, 0.32, 0], distance: 5.4, pitch: 0.6, fov: 0.42 });
+  let camera = cameraFor(UPRIGHT);
+  /** More of them on each side, in a wide box: the way goes on to its edges. */
+  let more = 0;
   let theme: Theme | null = null;
   let tones: Tones[] = [];
   let scene: SceneLook = {};
@@ -90,12 +94,17 @@ export function createPathPage(look: Look, texts: Texts, progress: () => Progres
       return model;
     }));
     const { light } = WORLDS[worldAt(done)];
-    scene = { background: tones[worldAt(done)].sky, light: light.sun, ambient: light.ambient, shadow: tones[worldAt(done)].shadow, sharp: look === 'pixels' };
+    scene = { background: tones[worldAt(done)].sky, light: light.sun, ambient: light.ambient, shadow: tones[worldAt(done)].shadow, sharp: look === 'pixels', whole: more > 0 };
   };
 
   const page: PathPage = {
     focus: -1,
     refresh,
+    fit(layout) {
+      camera = cameraFor(layout);
+      more = layout.wide ? Math.ceil(layout.camp.left / layout.camp.zoom / 66) + 1 : 0;
+      theme = null;
+    },
     update(dt) {
       clock += dt;
       at = approach(at, middle, 3, dt);
@@ -106,8 +115,8 @@ export function createPathPage(look: Look, texts: Texts, progress: () => Progres
       const eye = still ? middle : at;
       camera.moveTo(placeX(eye), 0.32, 0);
       r3.begin(camera, scene);
-      const first = Math.floor(eye) - REACH;
-      for (let step = first; step <= first + REACH * 2 + 1; step++) {
+      const first = Math.floor(eye) - REACH - more;
+      for (let step = first; step <= first + (REACH + more) * 2 + 1; step++) {
         const x = placeX(step);
         const { ground, bank } = tones[worldAt(step)];
         const { base, other } = ground.meadow;
@@ -152,13 +161,14 @@ export function createPathPage(look: Look, texts: Texts, progress: () => Progres
     drawFlat(r, now, drawHero) {
       if (theme !== r.theme) useTheme(r.theme);
       const eye = r.reducedMotion ? middle : at;
-      const first = Math.floor(eye) - 3;
+      const first = Math.floor(eye) - 3 - more;
+      const last = first + 7 + 2 * more;
       const wide = 66;
-      for (let step = first; step <= first + 7; step++) {
+      for (let step = first; step <= last; step++) {
         const x = VIEW.width / 2 + (step - eye) * wide;
         r.rect(x - wide / 2, STRIP.y, wide + 1, STRIP.height, tones[worldAt(step)].ground.meadow.base);
       }
-      for (let step = Math.max(-1, first); step <= Math.min(PATH.length - 1, first + 7); step++) {
+      for (let step = Math.max(-1, first); step <= Math.min(PATH.length - 1, last); step++) {
         const x = VIEW.width / 2 + (step - eye) * wide;
         const y = STRIP.y + 88 + Math.sin(step * 0.95) * 11;
         const { ground, specks } = tones[worldAt(step)];
