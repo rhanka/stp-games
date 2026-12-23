@@ -258,40 +258,27 @@ const fern: Prop = {
   ],
 };
 
-const rock: Prop = {
-  shade: [0.95, 0.86, 0.7],
-  soft: [['box', 's', -0.06, 0.32, 0, 0.8, 0.66, 0.8, 0.2], ['box', 'S', 0.24, 0.17, 0.12, 0.4, 0.34, 0.56], ['can', 'j', -0.12, 0.645, -0.05, 0.24, 0.07], ['box', 'z', 0.28, 0.44, 0.2, 0.09, 0.09, 0.09]],
-  cubes: [
-    [0, 3, `
-      .sssss..
-      .ssssss.
-      sssssSSS
-      sssssSSS
-      sssssSSS`],
-    [0, 2, lift('..jjj...', 4)],
-    [2, 2, lift('......z.', 3)],
-  ],
-};
+const rock = cubed([0.95, 0.86, 0.7], [
+  [0, 3, `
+    .sssss..
+    .ssssss.
+    sssssSSS
+    sssssSSS
+    sssssSSS`],
+  [0, 2, lift('..jjj...', 4)],
+  [2, 2, lift('......z.', 3)],
+], 0);
 
 /** Ribs of a giant of older days. */
-const ribs: Prop = {
-  shade: [0.9, 0.7, 0.4],
-  soft: [
-    ...[-0.32, 0, 0.32].flatMap((x): Part[] => [
-      ['box', 'w', x, 0.26, 0.3, 0.1, 0.52, 0.1], ['box', 'w', x, 0.26, -0.3, 0.1, 0.52, 0.1], ['box', 'w', x, 0.54, 0, 0.1, 0.1, 0.62],
-    ]),
-    ['box', 'w', 0, 0.6, 0, 0.94, 0.09, 0.12], ['box', 'G', 0.16, 0.06, 0, 0.3, 0.12, 0.3],
-  ],
-  cubes: [
-    [0, 0, lift('wwwwwwww', 5)],
-    [0, 2, lift('w..w..w.', 4)],
-    [3, 3, `
-      w..w..w.
-      w..w..w.
-      w..w..w.
-      w..w..w.`],
-  ],
-};
+const ribs = cubed([0.9, 0.7, 0.4], [
+  [0, 0, lift('wwwwwwww', 5)],
+  [0, 2, lift('w..w..w.', 4)],
+  [3, 3, `
+    w..w..w.
+    w..w..w.
+    w..w..w.
+    w..w..w.`],
+], 0);
 
 const palm: Prop = {
   shade: [1.5, 1.2, 1.8],

@@ -173,43 +173,34 @@ const bollard: Prop = {
   ],
 };
 
-const crates: Prop = {
-  shade: [0.86, 0.76, 0.7],
-  soft: [
-    ['box', 'c', -0.08, 0.23, 0, 0.66, 0.46, 0.72], ['box', 'b', -0.08, 0.41, 0, 0.69, 0.08, 0.75], ['box', 'b', -0.08, 0.05, 0, 0.69, 0.08, 0.75],
-    ['box', 'b', -0.08, 0.23, 0.36, 0.09, 0.3, 0.03],
-    ['box', 'c', 0.32, 0.16, 0.12, 0.3, 0.32, 0.42], ['box', 'b', 0.32, 0.29, 0.12, 0.32, 0.06, 0.44],
-    ['box', 'c', -0.12, 0.62, -0.06, 0.46, 0.34, 0.46], ['box', 'b', -0.12, 0.76, -0.06, 0.49, 0.07, 0.49], ['box', 'r', -0.12, 0.62, 0.17, 0.2, 0.16, 0.02],
-  ],
-  cubes: [
-    [0, 3, `
-      bbbbb..
-      cbcbc..
-      cbcbccc
-      bbbbbbb`],
-    [0, 2, `
-      ccccc..
-      .......
-      .......
-      .......`],
-    [0, 1, `
-      .cccc..
-      .bbbb..
-      .cccc..
-      .......
-      .......
-      .......
-      .......`],
-    [2, 2, `
-      .bbbb..
-      .crrc..
-      .bbbb..
-      .......
-      .......
-      .......
-      .......`],
-  ],
-};
+const crates = cubed([0.86, 0.76, 0.7], [
+  [0, 3, `
+    bbbbb..
+    cbcbc..
+    cbcbccc
+    bbbbbbb`],
+  [0, 2, `
+    ccccc..
+    .......
+    .......
+    .......`],
+  [0, 1, `
+    .cccc..
+    .bbbb..
+    .cccc..
+    .......
+    .......
+    .......
+    .......`],
+  [2, 2, `
+    .bbbb..
+    .crrc..
+    .bbbb..
+    .......
+    .......
+    .......
+    .......`],
+], 0);
 
 const barrels: Prop = {
   shade: [0.86, 0.7, 0.6],
@@ -230,25 +221,15 @@ const barrels: Prop = {
 };
 
 /** A small container seen by its long side. */
-const container = (main: string, rib: string, height: 1 | 2 = 1, top = main, topRib = rib): Prop => ({
-  shade: [0.96, 0.9, 0.8 * height],
-  soft: Array.from({ length: height }, (_, i): Part[] => {
-    const [color, dark] = i === 0 ? [main, rib] : [top, topRib];
-    return [
-      ['box', color, 0, 0.36 + i * 0.7, 0, 0.94, 0.68, 0.86],
-      ...[-0.3, 0, 0.3].map((x): Part => ['box', dark, x, 0.36 + i * 0.7, 0, 0.12, 0.56, 0.9]),
-      ['box', 'w', 0, 0.705 + i * 0.7, 0, 0.3, 0.02, 0.24],
-    ];
-  }).flat(),
-  cubes: Array.from({ length: height }, (_, i): Prop['cubes'][number][] => {
+const container = (main: string, rib: string, height: 1 | 2 = 1, top = main, topRib = rib): Prop =>
+  cubed([0.96, 0.9, 0.8 * height], Array.from({ length: height }, (_, i): Prop['cubes'][number][] => {
     const [color, dark] = i === 0 ? [main, rib] : [top, topRib];
     const line = `${dark}${color}${color}`.repeat(3).slice(0, 8);
     return [
       [0, 3, lift(`${dark}${color.repeat(6)}${dark}\n${line}\n${line}\n${line}\n${color.repeat(8)}`, i * 5)],
       [0, 0, lift('...ww...', i * 5 + 4)],
     ];
-  }).flat(),
-});
+  }).flat(), 0);
 
 const lifebuoy: Prop = {
   shade: [0.6, 0.3, 0.8],
@@ -276,37 +257,28 @@ const lifebuoy: Prop = {
 };
 
 /** A small crane of the quay, one metre wide. */
-const derrick: Prop = {
-  shade: [0.7, 0.5, 1.4],
-  soft: [
-    ['box', 'S', 0, 0.08, 0, 0.7, 0.16, 0.7], ['box', 'y', 0, 0.8, 0, 0.24, 1.4, 0.24],
-    ['box', 'Y', 0, 0.4, 0, 0.26, 0.08, 0.26], ['box', 'Y', 0, 0.75, 0, 0.26, 0.08, 0.26], ['box', 'Y', 0, 1.1, 0, 0.26, 0.08, 0.26],
-    ['box', 'w', 0, 1.36, 0.06, 0.4, 0.34, 0.42, 0.05], ['box', 'n', 0, 1.4, 0.2, 0.3, 0.16, 0.16],
-    ['box', 'y', 0, 1.6, 0, 1.2, 0.13, 0.18], ['box', 'n', 0.5, 1.3, 0, 0.03, 0.5, 0.03], ['box', 'r', 0.5, 1, 0, 0.26, 0.2, 0.26], ['box', 'S', -0.48, 1.48, 0, 0.24, 0.2, 0.26],
-  ],
-  cubes: [
-    [0, 2, 'SSSSSS..'],
-    [0, 0, `
-      yyyyyyyy
-      SS.yy..n
-      ...yy..n
-      ...yy..n
-      ...YY...
-      ...yy...
-      ...YY...
-      ...yy...
-      ...YY...
-      ...yy...
-      ........`],
-    [0, 1, lift(`
-      ..wwww..
-      ..nnnn..
-      ..wwww..`, 8)],
-    [0, 1, lift(`
-      ......rr
-      ......rr`, 5)],
-  ],
-};
+const derrick = cubed([0.7, 0.5, 1.4], [
+  [0, 2, 'SSSSSS..'],
+  [0, 0, `
+    yyyyyyyy
+    SS.yy..n
+    ...yy..n
+    ...yy..n
+    ...YY...
+    ...yy...
+    ...YY...
+    ...yy...
+    ...YY...
+    ...yy...
+    ........`],
+  [0, 1, lift(`
+    ..wwww..
+    ..nnnn..
+    ..wwww..`, 8)],
+  [0, 1, lift(`
+    ......rr
+    ......rr`, 5)],
+], 0);
 
 const net: Prop = {
   shade: [0.95, 0.8, 0.45],
@@ -328,56 +300,43 @@ const net: Prop = {
   ],
 };
 
-const crane: Prop = {
-  shade: [1.8, 1, 2.4],
-  soft: [
-    ...[-0.75, 0.75].flatMap((x): Part[] => [-0.36, 0.36].flatMap((z): Part[] => [
-      ['box', 'y', x, 1.1, z, 0.14, 2.2, 0.14], ['box', 'n', x, 0.08, z, 0.28, 0.16, 0.24],
-    ])),
-    ['box', 'y', -0.75, 0.9, 0, 0.1, 0.1, 0.7], ['box', 'y', 0.75, 0.9, 0, 0.1, 0.1, 0.7],
-    ['box', 'y', 0, 2.25, 0.36, 2.3, 0.18, 0.14], ['box', 'y', 0, 2.25, -0.36, 2.3, 0.18, 0.14],
-    ['box', 'Y', -0.5, 2.25, 0, 0.12, 0.12, 0.7], ['box', 'Y', 0.5, 2.25, 0, 0.12, 0.12, 0.7],
-    ['box', 'w', -0.55, 2.5, 0, 0.5, 0.36, 0.62, 0.06], ['box', 'n', -0.55, 2.53, 0.02, 0.4, 0.16, 0.62],
-    ['box', 'n', 0.1, 1.9, 0, 0.04, 0.6, 0.04], ['box', 'r', 0.1, 1.42, 0, 0.8, 0.42, 0.5], ['box', 'w', 0.1, 1.64, 0, 0.4, 0.02, 0.2],
-  ],
-  cubes: [
-    [3, 3, `
-      ................
-      yyyyyyyyyyyyyyyy
-      YYYYYYYYYYYYYYYY
-      ..yy........yy..
-      ..yy........yy..
-      ..yy........yy..
-      ..yy........yy..
-      ..yy........yy..
-      ..yy........yy..
-      ..yy........yy..
-      ..yy........yy..
-      ..yy........yy..
-      ..yy........yy..
-      ..yy........yy..
-      ..yy........yy..
-      ..yy........yy..
-      ..yy........yy..
-      .nnnn......nnnn.
-      .nnnn......nnnn.`],
-    [0, 2, lift('....yy....yy....', 17)],
-    [0, 0, lift(`
-      .......nn.......
-      .......nn.......
-      .......nn.......
-      .......nn.......`, 13)],
-    [0, 2, lift(`
-      ....rrrrrrrr....
-      ....rRrRrRrR....
-      ....rRrRrRrR....
-      ....rrrrrrrr....`, 9)],
-    [0, 2, lift(`
-      .wwwww..........
-      .wnnnw..........
-      .wwwww..........`, 18)],
-  ],
-};
+const crane = cubed([1.8, 1, 2.4], [
+  [3, 3, `
+    ................
+    yyyyyyyyyyyyyyyy
+    YYYYYYYYYYYYYYYY
+    ..yy........yy..
+    ..yy........yy..
+    ..yy........yy..
+    ..yy........yy..
+    ..yy........yy..
+    ..yy........yy..
+    ..yy........yy..
+    ..yy........yy..
+    ..yy........yy..
+    ..yy........yy..
+    ..yy........yy..
+    ..yy........yy..
+    ..yy........yy..
+    ..yy........yy..
+    .nnnn......nnnn.
+    .nnnn......nnnn.`],
+  [0, 2, lift('....yy....yy....', 17)],
+  [0, 0, lift(`
+    .......nn.......
+    .......nn.......
+    .......nn.......
+    .......nn.......`, 13)],
+  [0, 2, lift(`
+    ....rrrrrrrr....
+    ....rRrRrRrR....
+    ....rRrRrRrR....
+    ....rrrrrrrr....`, 9)],
+  [0, 2, lift(`
+    .wwwww..........
+    .wnnnw..........
+    .wwwww..........`, 18)],
+], 0);
 
 const lighthouse: Prop = {
   shade: [1.1, 1, 2.2],

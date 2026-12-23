@@ -55,11 +55,11 @@ export const lift = (rows: string, gap: number): string => {
   return drawing + `\n${'.'.repeat(drawing.indexOf('\n') < 0 ? drawing.length : drawing.indexOf('\n'))}`.repeat(gap);
 };
 
-/** A thing written once, as cubes: in the soft look, its large blocks have round edges. */
-export const cubed = (shade: Prop['shade'], cubes: readonly View[]): Prop => ({
+/** A thing written once, as cubes: what is made of planks and plates is the same in both looks. `round`: the edges of its large blocks in the soft one. */
+export const cubed = (shade: Prop['shade'], cubes: readonly View[], round = 0.08): Prop => ({
   shade, cubes,
   soft: mergeVoxels(readVoxels(cubes)).map((part): Part =>
-    part[0] === 'box' && Math.min(part[5], part[6], part[7]) > 0.2 ? ['box', part[1], part[2], part[3], part[4], part[5], part[6], part[7], 0.08] : part),
+    part[0] === 'box' && Math.min(part[5], part[6], part[7]) > 0.2 ? ['box', part[1], part[2], part[3], part[4], part[5], part[6], part[7], round] : part),
 });
 
 /** A ball that rolls, seven cubes wide: `rows` is one line of it, `end` the same line without its two ends. */
