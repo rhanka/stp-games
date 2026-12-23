@@ -1,4 +1,5 @@
 import { SceneRenderer } from '../gl3d/renderer';
+import { pixelRatioFor } from '../gl3d/quality';
 import type { Renderer3D } from '../gl3d/types';
 import { GlyphAtlas, rasterSize } from './atlas';
 import { link } from './program';
@@ -87,6 +88,13 @@ export class GLRenderer implements Renderer {
   private readonly vertices = new Float32Array(MAX_VERTICES * FLOATS);
   private count = 0;
   private scale = 1;
+  /** CSS size and pixel ratio of the last `resize`. */
+  private fitted: [cssWidth: number, cssHeight: number, pixelRatio: number] | null = null;
+  /** A recorded scene that waits for the first 2D shapes: when both are those of the last frame, nothing is drawn. */
+  private waiting = false;
+  /** The 2D shapes of the last frame with a scene, when they fitted in one batch. Null: the next frame must be drawn. */
+  private lastShapes: Float32Array | null = null;
+  private spare = new Float32Array(0);
   private atlas!: GlyphAtlas;
   private scene: SceneRenderer | null = null;
   private program!: WebGLProgram;
@@ -112,10 +120,7 @@ export class GLRenderer implements Renderer {
       if (init.scene) this.scene = new SceneRenderer(gl, init);
       this.tellSimple();
     } catch (error) {
-      gl.deleteProgram(this.program);
-      gl.deleteVertexArray(this.vertexArray);
-      gl.deleteBuffer(this.buffer);
-      gl.deleteTexture(this.atlas?.texture);
+      this.release();
       throw error;
     }
     canvas.addEventListener('webglcontextlost', this.handleLost);
@@ -127,49 +132,104 @@ export class GLRenderer implements Renderer {
     this.width = view.width;
     this.height = view.height;
     this.scale = this.canvas.width / view.width;
+    this.lastShapes = null;
     this.scene?.setView(view);
   }
 
-  /** Fits the drawing buffer to a CSS size. */
+  /** Fits the drawing buffer to a CSS size. A scene has fewer pixels on a slow device. */
   resize(cssWidth: number, cssHeight: number, pixelRatio: number) {
-    const width = Math.max(1, Math.round(cssWidth * pixelRatio));
-    const height = Math.max(1, Math.round(cssHeight * pixelRatio));
+    this.fitted = [cssWidth, cssHeight, pixelRatio];
+    const ratio = this.scene ? pixelRatioFor(this.scene.quality, cssWidth, cssHeight, pixelRatio) : pixelRatio;
+    const width = Math.max(1, Math.round(cssWidth * ratio));
+    const height = Math.max(1, Math.round(cssHeight * ratio));
     if (this.canvas.width === width && this.canvas.height === height) return;
     this.canvas.width = width;
     this.canvas.height = height;
     this.scale = width / this.width;
+    this.lastShapes = null;
     if (!this.gl.isContextLost()) this.atlas.clear();
   }
 
   /**
-   * Draws one frame: `drawScene` first, when the renderer was created with a scene, then `draw` over it.
+   * Draws one frame: `drawScene` first, when the renderer was created with a scene, then `draw` over it. With a scene, a frame
+   * equal to the last one is not drawn again: the browser keeps it on the screen.
    * Does nothing and returns false while the context is lost.
    */
   frame(draw: (renderer: Renderer) => void, drawScene?: (renderer: Renderer3D) => void): boolean {
     const { gl, scene } = this;
     if (gl.isContextLost()) return false;
     const solid = scene !== null && drawScene !== undefined;
-    if (solid) scene.frame(drawScene, this.theme, this.reducedMotion, this.canvas.width, this.canvas.height);
-    if (scene) this.bind();
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.uniform2f(this.uniforms.view, this.width, this.height);
-    gl.uniform1f(this.uniforms.scale, this.scale);
     this.atlas.setFamily(this.theme.fontFamily);
     this.count = 0;
-    if (!solid) this.clear();
+    if (!solid) {
+      this.lastShapes = null;
+      this.start2D();
+      this.clear();
+      draw(this);
+      this.flush();
+      return true;
+    }
+    if (scene.measure(performance.now())) {
+      this.tellSimple();
+      if (this.fitted) this.resize(...this.fitted);
+    }
+    const changed = scene.record(drawScene, this.theme, this.reducedMotion);
+    this.waiting = true;
     draw(this);
+    // Still waiting: every shape is in `vertices`.
+    const whole = this.waiting;
+    const length = this.count * FLOATS;
+    if (whole && !changed && this.sameShapes(length)) {
+      this.waiting = false;
+      this.count = 0;
+      return true;
+    }
+    if (whole) {
+      if (this.spare.length < length) this.spare = new Float32Array(length * 2);
+      this.spare.set(this.vertices.subarray(0, length));
+      this.lastShapes = this.spare.subarray(0, length);
+    } else {
+      this.lastShapes = null;
+    }
+    this.drawWaiting();
     this.flush();
     return true;
   }
 
-  /** Releases the context at once: browsers keep only a few alive. */
+  private sameShapes(length: number): boolean {
+    const { lastShapes, vertices } = this;
+    if (lastShapes?.length !== length) return false;
+    for (let i = 0; i < length; i++) if (lastShapes[i] !== vertices[i]) return false;
+    return true;
+  }
+
+  /** Draws the recorded scene, if any, before the first 2D shapes. */
+  private drawWaiting() {
+    if (!this.waiting) return;
+    this.waiting = false;
+    this.scene!.draw(this.canvas.width, this.canvas.height, performance.now());
+    this.start2D();
+  }
+
+  private start2D() {
+    const { gl } = this;
+    if (this.scene) this.bind();
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.uniform2f(this.uniforms.view, this.width, this.height);
+    gl.uniform1f(this.uniforms.scale, this.scale);
+  }
+
+  /** Frees the memory of the graphics card, and releases the context at once: browsers keep only a few alive. */
   dispose() {
+    this.scene?.dispose();
+    this.release();
     this.canvas.removeEventListener('webglcontextlost', this.handleLost);
     this.canvas.removeEventListener('webglcontextrestored', this.handleRestored);
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
   clear(color: Color = this.theme.background) {
+    this.drawWaiting();
     this.count = 0; // everything drawn before is hidden
     this.gl.clearColor(color[0], color[1], color[2], 1);
     this.gl.clear(this.gl.COLOR_BUFFER_BIT);
@@ -285,10 +345,19 @@ export class GLRenderer implements Renderer {
 
   private flush() {
     if (this.count === 0) return;
+    this.drawWaiting();
     const { gl } = this;
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.vertices, 0, this.count * FLOATS);
     gl.drawArrays(gl.TRIANGLES, 0, this.count);
     this.count = 0;
+  }
+
+  private release() {
+    const { gl } = this;
+    gl.deleteProgram(this.program);
+    gl.deleteVertexArray(this.vertexArray);
+    gl.deleteBuffer(this.buffer);
+    gl.deleteTexture(this.atlas?.texture);
   }
 
   /** Without a scene, these bindings never change. */
@@ -332,6 +401,7 @@ export class GLRenderer implements Renderer {
   };
 
   private readonly handleRestored = () => {
+    this.lastShapes = null;
     this.setup();
     try {
       this.scene?.setup();

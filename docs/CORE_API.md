@@ -164,6 +164,10 @@ input(event) {
 - `project` gives the logical position of a point of the scene, to write a label over it in `render`. Nothing hides a 2D label.
 - Budget: 40 draw calls and 60,000 triangles. A scene uses at most 13 draw calls whatever its size, so count triangles
   and skip what is out of sight. The layer allocates nothing per frame; mix the colours of a game once per theme, not per frame.
+- Quality: three levels, chosen by the time that frames take on the device and kept there. The lowest one has no real shadows, no corners
+  and fewer pixels; it keeps the colours, the light and the backdrop. A game does nothing for it.
+- A frame equal to the last one is not drawn: same shapes, same camera, same 2D calls. So a board at rest costs no battery, if nothing
+  in it moves for nothing.
 - A lost context is handled as in 2D. A `Camera` is a list of eyes, so a headset could later give two of them.
 - A game with both views names the option `vue`, with the choices `2d` and `3d` labelled 2D and 3D and the default `3d`,
   and puts its scene in `view3d.ts`. The browser check plays both. When 3D cannot start, the shell creates the game again in 2D.

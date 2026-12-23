@@ -1,9 +1,10 @@
 import { expect, it } from 'vitest';
+import { QUALITIES } from './quality';
 import * as shaders from './shaders';
 
 // No compiler here: these are the mistakes that a text can show. The shaders are compiled for real in a browser only.
 const PAIRS = [
-  ['lit', shaders.LIT_VERTEX, shaders.LIT_FRAGMENT],
+  ...Object.entries(QUALITIES).map(([level, quality]) => [`lit, ${level} quality`, shaders.LIT_VERTEX, shaders.litFragment(quality)] as const),
   ['backdrop', shaders.BACKDROP_VERTEX, shaders.BACKDROP_FRAGMENT],
   ['shadow map', shaders.SHADOW_VERTEX, shaders.SHADOW_FRAGMENT],
   ['height map', shaders.HEIGHT_VERTEX, shaders.HEIGHT_FRAGMENT],
@@ -25,6 +26,7 @@ it.each(PAIRS)('%s: both shaders are well formed and agree', (_, vertex, fragmen
     expect(source.startsWith('#version 300 es\n')).toBe(true);
     expect(source).toMatch(/^[\n\x20-\x7e]*$/); // WebGL refuses other characters, even in a comment on some devices
     const code = bare(source);
+    expect(code.match(/^#if/gm)?.length).toBe(code.match(/^#endif/gm)?.length);
     for (const [open, close] of ['()', '{}', '[]']) expect(code.split(open).length).toBe(code.split(close).length);
     expect(RESERVED.filter((word) => new RegExp(`\\b${word}\\b`).test(code))).toEqual([]);
     // GLSL ES does not turn an integer into a float.

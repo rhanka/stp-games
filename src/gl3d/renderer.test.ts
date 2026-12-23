@@ -5,6 +5,7 @@ import type { Renderer } from '../gl/types';
 import { createPerspectiveCamera } from './camera';
 import { orthographic, orbit, perspective } from './matrix';
 import { GOLDEN } from './moods';
+import { QUALITY_KEY } from './quality';
 import { eyeOf } from './renderer';
 import type { Renderer3D, SceneLook } from './types';
 
@@ -231,4 +232,108 @@ it('finds the eye in the matrices of a camera', () => {
   eyeOf(out, { projection, view });
   back.forEach((value, i) => expect(eye[i]).toBeCloseTo(value, 4));
   expect(eye[3]).toBe(0);
+});
+
+const DRAWS = ['clear', 'drawArrays', 'drawElementsInstanced', 'bufferData', 'bufferSubData'];
+
+it('does not draw a frame that is equal to the last one', () => {
+  const { calls, canvas, named, renderer } = setup(true);
+  const rig = createPerspectiveCamera(VIEW, { distance: 10 });
+  const looks: SceneLook[] = [{}, { mood: GOLDEN }];
+  const state = { look: 0, box: 0, text: 0 };
+  const works = (change: () => void) => {
+    change();
+    calls.length = 0;
+    expect(renderer.frame(
+      (r) => r.rect(state.text, 0, 10, 10, testTheme.accent),
+      (r3) => {
+        r3.begin(rig, looks[state.look]);
+        r3.box(state.box, 0, 0, 1, 1, 1, testTheme.accent);
+      },
+    )).toBe(true);
+    return named(...DRAWS).length > 0;
+  };
+  const same = () => {};
+  expect(works(same)).toBe(true);
+  expect(works(same)).toBe(false);
+  for (const change of [
+    () => state.box++,
+    () => state.text++,
+    () => state.look++,
+    () => rig.moveTo(0, 0.5, 0),
+    () => (renderer.theme = { ...testTheme }),
+    () => renderer.resize(120, 240, 2),
+    () => renderer.setView({ width: 100, height: 200 }),
+    () => canvas.dispatchEvent(new Event('webglcontextrestored')),
+  ]) {
+    expect(works(change), String(change)).toBe(true);
+    expect(works(same), String(change)).toBe(false);
+  }
+});
+
+it('always draws without a scene, and draws every shape when they do not fit in one batch', () => {
+  const { calls, named, renderer } = setup(true);
+  const many = (r: Renderer) => {
+    for (let i = 0; i < 3000; i++) flat(r);
+  };
+  for (let i = 0; i < 2; i++) {
+    calls.length = 0;
+    renderer.frame(many, solid);
+    expect(named('drawArrays').slice(-2).map(({ args }) => args[2])).toEqual([12288, 18000 - 12288]);
+    expect(named('drawArrays')[0].args[2]).toBe(3); // the backdrop, before them
+    calls.length = 0;
+    renderer.frame(flat);
+    expect(named('drawArrays')).toHaveLength(1);
+  }
+});
+
+it('goes down one quality when the frames are slow: fewer pixels, then no maps and the discs', () => {
+  let now = 0;
+  vi.stubGlobal('performance', { now: () => now });
+  const kept = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value) });
+  const { calls, canvas, named, onSimple, renderer, sources } = setup(true);
+  let x = 0;
+  const play = (frames: number) => {
+    for (let i = 0; i < frames; i++) {
+      now += 30;
+      x += 0.01;
+      renderer.frame(flat, (r3) => {
+        r3.begin(camera);
+        r3.box(x, 0, 0, 1, 1, 1, testTheme.accent);
+      });
+    }
+  };
+  const programs = () => named('createProgram').length - named('deleteProgram').length;
+  const first = programs();
+  play(1);
+  expect(canvas.width).toBe(200);
+  play(40);
+  expect(canvas.width).toBe(150);
+  expect(JSON.parse(kept.get(QUALITY_KEY)!)).toMatchObject({ level: 'medium' });
+  expect(programs()).toBe(first);
+  play(41);
+  expect(canvas.width).toBe(125);
+  calls.length = 0;
+  play(1);
+  expect(named('bindFramebuffer')).toEqual([]);
+  const lit = [...sources.values()].findLast((source) => source.includes('keyColor'))!;
+  expect(lit).toContain('#define TAPS 0');
+  const mapped = named('uniform1f').filter(({ args }) => (args[0] as { uniform?: string } | undefined)?.uniform === 'mapped');
+  expect(mapped.map(({ args }) => args[1])).toEqual([0]);
+  play(100);
+  expect(canvas.width).toBe(125);
+  expect(onSimple).not.toHaveBeenCalled();
+});
+
+it('frees everything at the end of the round', () => {
+  for (const broken of [undefined, LIGHTS]) {
+    const { named, renderer } = setup(true, broken);
+    renderer.frame(flat, solid);
+    renderer.dispose();
+    for (const kind of ['Program', 'Buffer', 'VertexArray', 'Texture', 'Framebuffer']) {
+      const created = named(`create${kind}`).length;
+      expect(named(`delete${kind}`).filter(({ args }) => args[0]).length, kind).toBe(created);
+    }
+  }
 });

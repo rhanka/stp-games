@@ -3,6 +3,8 @@
  * `shade` in moods.ts is the same formula in TypeScript: change both.
  */
 
+import type { Quality } from './quality';
+
 /** The place of a shape and its size: shared by every vertex shader of a scene. */
 export const INSTANCE = `#version 300 es
 precision highp float;
@@ -153,8 +155,11 @@ float grit() {
 }
 `;
 
-export const LIT_FRAGMENT = `#version 300 es
-#define TAPS 8
+export const litFragment = ({ taps, reads, fine, window }: Pick<Quality, 'taps' | 'reads' | 'fine' | 'window'>) => `#version 300 es
+#define TAPS ${taps}
+#define READS ${reads}
+#define FINE_GRAIN ${fine ? 1 : 0}
+#define WINDOW ${window ? 1 : 0}
 precision highp float;
 precision highp sampler2D;
 precision highp sampler2DShadow;
@@ -192,6 +197,7 @@ uniform sampler2D grain;    // repeats: broad spots, fine ones, large blotches
 uniform vec4 corner;        // of the dark corners: radius in metres, strength, level of the near look, level of the far look
 out vec4 result;
 ${LIGHT_PLACE}${HEIGHT_PLACE}${INSIDE}${SCREEN}
+#if TAPS > 0
 #if TAPS == 8
 const vec2 DISC[8] = vec2[8](vec2(-0.94, -0.40), vec2(0.35, -0.93), vec2(0.90, 0.38), vec2(-0.34, 0.93),
                              vec2(0.0, 0.0), vec2(-0.45, 0.28), vec2(0.42, -0.26), vec2(0.20, 0.50));
@@ -212,6 +218,7 @@ float shadowAt(vec3 n, float facing) {
   }
   return 1.0 - shadowDepth * (1.0 - lit / float(TAPS)) * inside((p.xy - shadowFrom.xy) * shadowScale.xy);
 }
+#endif
 
 /** How much a thing hides that stands so many metres higher nearby. A bridge high over the ground hides nothing. */
 float hiddenBy(float above, float radius) {
@@ -220,13 +227,19 @@ float hiddenBy(float above, float radius) {
 
 /** Share of the light around that arrives here: less in corners, gaps and at the foot of things. */
 float openAt(vec3 n) {
+  float under = 1.0 + 0.5 * min(n.y, 0.0);
+#if READS > 0
   vec2 near = (vWorld.xz + n.xz * corner.x * 0.45 - heightBox.xy) * heightBox.z;
-  vec2 far = (vWorld.xz + n.xz * corner.x * 0.9 - heightBox.xy) * heightBox.z;
   // Half a step of the map less: a flat ground must not hide itself.
   float below = heightBox.w - vWorld.y - heightRange * 0.002;
-  float hidden = hiddenBy(textureLod(heights, near, corner.z).r * heightRange + below, corner.x * 0.9) * 0.62
-               + hiddenBy(textureLod(heights, far, corner.w).r * heightRange + below, corner.x * 1.2) * 0.5;
-  return (1.0 - corner.y * min(hidden, 1.0) * inside(near)) * (1.0 + 0.5 * min(n.y, 0.0));
+  float hidden = hiddenBy(textureLod(heights, near, corner.z).r * heightRange + below, corner.x * 0.9);
+#if READS == 2
+  vec2 far = (vWorld.xz + n.xz * corner.x * 0.9 - heightBox.xy) * heightBox.z;
+  hidden = hidden * 0.62 + hiddenBy(textureLod(heights, far, corner.w).r * heightRange + below, corner.x * 1.2) * 0.5;
+#endif
+  under *= 1.0 - corner.y * min(hidden, 1.0) * inside(near);
+#endif
+  return under;
 }
 
 const int WOOD = 1;
@@ -243,6 +256,9 @@ float grainAt(int kind, float s, inout vec3 n, inout float gloss) {
   vec3 side = abs(vShape);
   vec2 at = side.y >= max(side.x, side.z) ? vLocal.xz : side.z >= side.x ? vLocal.xy : vLocal.zy;
   float h = vOwn.y * 0.6180339;
+#if FINE_GRAIN == 0
+  return (texture(grain, (kind == WOOD || kind == TURNED ? at.xy * vec2(0.2, 1.2) : at) * s + h).r - 0.5) * 1.3;
+#else
   if (kind == WOOD) {
     float wave = texture(grain, vec2(at.x * 0.11 * s + h, at.y * 0.35 * s + h * 1.7)).b;
     float broad = texture(grain, vec2(at.x * 0.10 * s + h * 3.1, at.y * 1.15 * s + wave * 0.35 + h)).r;
@@ -274,6 +290,7 @@ float grainAt(int kind, float s, inout vec3 n, inout float gloss) {
   }
   // Straw.
   return (texture(grain, vec2(at.x * 1.1 + h, at.y * 6.5)).g - 0.5) * 1.1 + (texture(grain, vec2(at.x * 0.9 + h, at.y * 4.0)).r - 0.5) * 0.8;
+#endif
 }
 
 void main() {
@@ -292,7 +309,11 @@ void main() {
   float facing = dot(n, keyDir);
   // Never below 0: a power of a negative number is undefined.
   float edge = clamp(1.0 - dot(n, v), 0.0, 1.0);
+#if TAPS > 0
   float lit = facing > 0.0 ? shadowAt(n, facing) : 0.0;
+#else
+  float lit = 1.0;
+#endif
   float air = openAt(n);
   vec3 key = keyColor * mix(1.0, pool.z, smoothstep(0.0, 1.0, (length(vWorld.xz) - pool.x) * pool.y));
   vec3 around = mix(bounce, sky, n.y * 0.5 + 0.5) * air;
@@ -307,8 +328,10 @@ void main() {
     vec3 f0 = mix(vec3(0.045), base, metal);
     float spot = facing > 0.0 ? pow(max(dot(n, normalize(keyDir + v)), 0.0), vSurface.y) * (vSurface.y + 8.0) * 0.04 * lit * gloss : 0.0;
     // A coat reflects the room; below that, only the light and the window are seen, so that a colour stays what it is.
-    vec3 room = mix(bounce * 0.8, sky * 1.3, clamp(r.y * 0.8 + 0.35, 0.0, 1.0)) * smoothstep(0.3, 0.5, gloss)
-              + windowColor * smoothstep(windowEdge.x, windowEdge.y, dot(r, windowDir));
+    vec3 room = mix(bounce * 0.8, sky * 1.3, clamp(r.y * 0.8 + 0.35, 0.0, 1.0)) * smoothstep(0.3, 0.5, gloss);
+#if WINDOW == 1
+    room += windowColor * smoothstep(windowEdge.x, windowEdge.y, dot(r, windowDir));
+#endif
     vec3 mirror = mix(f0, max(vec3(gloss), f0), pow(edge, 5.0) * 0.9);
     rgb += f0 * key * spot + mirror * room * (0.35 + 0.65 * air) * (0.35 + 0.65 * gloss) * (1.0 + 0.35 * metal);
   }
@@ -382,11 +405,13 @@ void main() {
 /** A soft disc under a shape. */
 export const DISC_VERTEX = `${PLAIN}${LIGHT_PLACE}${INSIDE}
 uniform float mapped;       // 1 when the scene has real shadows: the discs are then left out where they are
+uniform vec2 drift;         // moves a disc away from the light, as a share of its size
 out vec2 vPlane;
 flat out vec2 vHalf;
 flat out vec4 vColor;
 void main() {
-  vec4 eyePoint = view * vec4(place(position * size.xyz), 1.0);
+  vec3 away = vec3(drift.x, 0.0, drift.y) * min(size.x, size.z);
+  vec4 eyePoint = view * vec4(place(position * size.xyz) + away, 1.0);
   vPlane = position.xz * size.xz;
   vHalf = size.xz * 0.5;
   vec2 at = ((lightAxes * place(vec3(0.0))).xy - shadowFrom.xy) * shadowScale.xy;

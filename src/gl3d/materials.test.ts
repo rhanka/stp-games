@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { buildNoise, GRAINS, MATERIAL_SLOTS, materialIndex, MATERIALS, NOISE_SIZE, SURFACES, surfaceTable } from './materials';
-import { LIT_FRAGMENT, LIT_VERTEX } from './shaders';
+import { QUALITIES } from './quality';
+import { LIT_VERTEX, litFragment } from './shaders';
 
 it('gives every material to the shader', () => {
   expect(MATERIALS.length).toBeLessThanOrEqual(MATERIAL_SLOTS);
@@ -13,7 +14,7 @@ it('gives every material to the shader', () => {
     expect(GRAINS[table[at + 5] - 1]).toBe(grain);
   }
   // Straw is what is left at the end of the function.
-  GRAINS.slice(0, -1).forEach((grain, i) => expect(LIT_FRAGMENT).toContain(`const int ${grain.toUpperCase()} = ${i + 1};`));
+  GRAINS.slice(0, -1).forEach((grain, i) => expect(litFragment(QUALITIES.high)).toContain(`const int ${grain.toUpperCase()} = ${i + 1};`));
 });
 
 it('makes a grain that is always the same, grey on average, and without a seam', () => {

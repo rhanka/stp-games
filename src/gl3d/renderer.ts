@@ -4,10 +4,11 @@ import { VERTEX_FLOATS } from './geometry';
 import { buildNoise, NOISE_SIZE, surfaceTable } from './materials';
 import { invert, multiply } from './matrix';
 import { backdropOf, type Behind, type Mood, moodOf, unit } from './moods';
+import { type Quality, QUALITIES, QualityMeter } from './quality';
 import { type Batch, INSTANCE_FLOATS, Scene, type SceneInit, sharedGeometry } from './scene';
 import { createFit, emptyBox, findStage, Maps } from './shadows';
 import {
-  BACKDROP_FRAGMENT, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_FRAGMENT, LIT_VERTEX, PLAIN_FRAGMENT, PLAIN_VERTEX,
+  BACKDROP_FRAGMENT, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX,
 } from './shaders';
 import type { EyeView, Renderer3D, SceneLook, Vec3 } from './types';
 
@@ -18,9 +19,25 @@ const NO_FIT = createFit();
 const INSTANCE_LAYOUT = [4, 4, 4, 4, 4, 4];
 const GRAIN_UNIT = 3;
 
+/** Two matrices and an area. */
+const EYE_FLOATS = 36;
 let noise: Uint8Array | null = null;
 /** No limit in a uniform. */
 const FAR_AWAY = 1e6;
+
+/** Copies the instances of a batch when they differ from the last ones, and says whether they did. */
+function keep({ data, count }: Batch, buffer: Sent): boolean {
+  const length = count * INSTANCE_FLOATS;
+  if (buffer.data.length !== length) {
+    buffer.data = data.slice(0, length);
+    return true;
+  }
+  let same = 0;
+  while (same < length && buffer.data[same] === data[same]) same++;
+  if (same === length) return false;
+  buffer.data.set(data.subarray(0, length));
+  return true;
+}
 
 interface Program {
   program: WebGLProgram;
@@ -46,6 +63,14 @@ export function eyeOf(out: Float64Array, { projection, view }: Pick<EyeView, 'pr
 const between = new Float64Array(16);
 const inverse = new Float64Array(16);
 
+/** Instances as the graphics card holds them. `data` is a copy, and `late` says that it still has to be sent. */
+interface Sent {
+  vertexArray: WebGLVertexArrayObject;
+  instances: WebGLBuffer;
+  data: Float32Array;
+  late: boolean;
+}
+
 /** Draws a `Scene` on the context of the 2D renderer, which then restores its own program and buffers. */
 export class SceneRenderer {
   private readonly gl: WebGL2RenderingContext;
@@ -65,8 +90,17 @@ export class SceneRenderer {
   private readonly surfaces = surfaceTable();
   private readonly stage = emptyBox();
   private readonly solids: Batch[];
-  /** In the order of `scene.batches`. `data` is what the graphics card holds. */
-  private buffers: { vertexArray: WebGLVertexArrayObject; instances: WebGLBuffer; data: Float32Array }[] = [];
+  /** In the order of `scene.batches`. */
+  private buffers: Sent[] = [];
+  private meshes: WebGLBuffer | null = null;
+  private elements: WebGLBuffer | null = null;
+  private grain: WebGLTexture | null = null;
+  private readonly meter = new QualityMeter();
+  /** Time of the last frame that was drawn, or 0 when the one before was not. */
+  private lastDrawn = 0;
+  /** Matrices and areas of the last frame, then its look and its theme. */
+  private eyes = new Float32Array(0);
+  private shown: { look: SceneLook | undefined; theme: Theme; camera: boolean } | null = null;
 
   /** The context needs a depth buffer. */
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
@@ -82,30 +116,29 @@ export class SceneRenderer {
     this.scene.height = view.height;
   }
 
+  /** What the device can afford now. */
+  get quality(): Quality {
+    return QUALITIES[this.meter.level];
+  }
+
   /** Creates every GL object, or none when it throws. Called again after a restored context. */
   setup() {
     const { gl } = this;
-    this.failure = undefined;
+    this.shown = null;
+    this.lastDrawn = 0;
     this.disc = this.link(DISC_VERTEX, DISC_FRAGMENT);
     try {
-      this.setupLights();
+      this.setupSolid();
     } catch (error) {
-      this.failure = error;
-      this.backdrop = null;
-      this.maps = null;
-      try {
-        this.solid = this.link(PLAIN_VERTEX, PLAIN_FRAGMENT);
-      } catch (plainError) {
-        gl.deleteProgram(this.disc.program);
-        throw plainError;
-      }
+      gl.deleteProgram(this.disc.program);
+      throw error;
     }
     const { vertices, indices } = sharedGeometry();
-    const meshes = gl.createBuffer();
+    const meshes = (this.meshes = gl.createBuffer());
     gl.bindBuffer(gl.ARRAY_BUFFER, meshes);
     gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
     // An index buffer is bound inside a vertex array only, so that the 2D one stays as it is.
-    const elements = gl.createBuffer();
+    const elements = (this.elements = gl.createBuffer());
     this.buffers = this.scene.batches.map((_, i) => {
       const vertexArray = gl.createVertexArray();
       gl.bindVertexArray(vertexArray);
@@ -125,30 +158,74 @@ export class SceneRenderer {
         gl.vertexAttribDivisor(index + 2, 1);
         offset += size;
       });
-      return { vertexArray, instances, data: new Float32Array(0) };
+      return { vertexArray, instances, data: new Float32Array(0), late: false };
     });
     gl.bindVertexArray(null);
   }
 
-  /** Creates what the lights need, or nothing when it throws. */
-  private setupLights() {
-    this.solid = this.link(LIT_VERTEX, LIT_FRAGMENT);
+  /** The lights at the level of the device, else the simple rendering. Throws when the device refuses both. */
+  private setupSolid() {
+    const { gl, quality } = this;
+    this.failure = undefined;
+    this.backdrop = null;
+    this.maps = null;
+    let solid: Program | null = null;
+    let backdrop: Program | null = null;
     try {
-      this.backdrop = this.link(BACKDROP_VERTEX, BACKDROP_FRAGMENT);
-      this.maps = new Maps(this.gl);
+      solid = this.link(LIT_VERTEX, litFragment(quality));
+      backdrop = this.link(BACKDROP_VERTEX, BACKDROP_FRAGMENT);
+      if (quality.taps > 0) this.maps = new Maps(gl);
       this.createGrain();
+      this.solid = solid;
+      this.backdrop = backdrop;
     } catch (error) {
-      this.gl.deleteProgram(this.solid.program);
-      if (this.backdrop) this.gl.deleteProgram(this.backdrop.program);
-      throw error;
+      this.failure = error;
+      if (solid) gl.deleteProgram(solid.program);
+      if (backdrop) gl.deleteProgram(backdrop.program);
+      this.solid = this.link(PLAIN_VERTEX, PLAIN_FRAGMENT);
     }
+  }
+
+  private releaseSolid() {
+    const { gl } = this;
+    gl.deleteProgram(this.solid.program);
+    if (this.backdrop) gl.deleteProgram(this.backdrop.program);
+    this.maps?.dispose();
+    gl.deleteTexture(this.grain);
+    this.grain = null;
+  }
+
+  /** Frees the memory of the graphics card. */
+  dispose() {
+    const { gl } = this;
+    this.meter.end();
+    this.releaseSolid();
+    gl.deleteProgram(this.disc.program);
+    for (const { vertexArray, instances } of this.buffers) {
+      gl.deleteVertexArray(vertexArray);
+      gl.deleteBuffer(instances);
+    }
+    gl.deleteBuffer(this.meshes);
+    gl.deleteBuffer(this.elements);
+  }
+
+  /** Call it at each frame of a round, with the time in milliseconds. Returns true when the quality has just gone down. */
+  measure(now: number): boolean {
+    const slower = this.lastDrawn > 0 && this.meter.add(now - this.lastDrawn);
+    this.lastDrawn = 0;
+    if (!slower || this.failure !== undefined) return false;
+    this.releaseSolid();
+    this.setupSolid();
+    this.shown = null;
+    return true;
   }
 
   /** Stays bound to its own texture unit. */
   private createGrain() {
     const { gl } = this;
+    this.grain = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0 + GRAIN_UNIT);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.bindTexture(gl.TEXTURE_2D, this.grain);
     gl.texStorage2D(gl.TEXTURE_2D, Math.log2(NOISE_SIZE) + 1, gl.RGB8, NOISE_SIZE, NOISE_SIZE);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NOISE_SIZE, NOISE_SIZE, gl.RGB, gl.UNSIGNED_BYTE, (noise ??= buildNoise()));
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
@@ -156,17 +233,54 @@ export class SceneRenderer {
     gl.activeTexture(gl.TEXTURE0);
   }
 
-  /** Clears the canvas and draws what `draw` asks for. `width` and `height` are the size of the drawing buffer. */
-  frame(draw: (renderer: Renderer3D) => void, theme: Theme, reducedMotion: boolean, width: number, height: number) {
-    const { gl, scene, buffers } = this;
+  /** Takes the next frame, without any drawing. Returns false when it is the same as the last one that was drawn. */
+  record(draw: (renderer: Renderer3D) => void, theme: Theme, reducedMotion: boolean): boolean {
+    const { scene, buffers } = this;
     scene.theme = theme;
     scene.reducedMotion = reducedMotion;
     scene.reset();
     draw(scene);
 
-    const { batches, camera, look } = scene;
+    const { batches, look, camera } = scene;
+    let changed = this.eyesMoved(camera?.views ?? []);
+    for (let i = 0; i < batches.length; i++) {
+      if (keep(batches[i], buffers[i])) buffers[i].late = true;
+      changed ||= buffers[i].late;
+    }
+    const { shown } = this;
+    return changed || !shown || shown.look !== look || shown.theme !== theme || shown.camera !== (camera !== null);
+  }
+
+  private eyesMoved(views: readonly EyeView[]): boolean {
+    let moved = this.eyes.length !== views.length * EYE_FLOATS;
+    if (moved) this.eyes = new Float32Array(views.length * EYE_FLOATS);
+    const { eyes } = this;
+    let to = 0;
+    const put = (value: number) => {
+      if (eyes[to] !== Math.fround(value)) moved = true;
+      eyes[to++] = value;
+    };
+    for (const { projection, view, area } of views) {
+      for (let i = 0; i < 16; i++) put(projection[i]);
+      for (let i = 0; i < 16; i++) put(view[i]);
+      put(area.x);
+      put(area.y);
+      put(area.width);
+      put(area.height);
+    }
+    // Kept until a frame is drawn: the caller may drop this one.
+    if (moved) this.shown = null;
+    return moved;
+  }
+
+  /** Clears the canvas and draws the frame of the last `record`. `width` and `height` are the size of the drawing buffer. */
+  draw(width: number, height: number, now: number) {
+    const { gl, scene, buffers } = this;
+    const { batches, camera, look, theme } = scene;
     let moved = false;
-    for (let i = 0; i < batches.length; i++) if (this.upload(batches[i], buffers[i]) && this.solids.includes(batches[i])) moved = true;
+    for (let i = 0; i < batches.length; i++) if (this.send(batches[i], buffers[i]) && this.solids.includes(batches[i])) moved = true;
+    this.shown = { look, theme, camera: camera !== null };
+    this.lastDrawn = now;
     if (camera) {
       this.chooseMood(look, theme);
       // Before the canvas is cleared: a phone loses time when it leaves a picture half drawn.
@@ -195,18 +309,12 @@ export class SceneRenderer {
     gl.disable(gl.DEPTH_TEST);
   }
 
-  /** Sends the instances of a batch when they differ from the ones that the graphics card holds, and says whether they did. */
-  private upload({ data, count }: Batch, buffer: { instances: WebGLBuffer; data: Float32Array }): boolean {
+  /** Sends the instances that have changed, and says whether they had. */
+  private send({ data, count }: Batch, buffer: Sent): boolean {
+    if (!buffer.late) return false;
     const { gl } = this;
     const length = count * INSTANCE_FLOATS;
-    if (buffer.data.length === length) {
-      let same = 0;
-      while (same < length && buffer.data[same] === data[same]) same++;
-      if (same === length) return false;
-      buffer.data.set(data.subarray(0, length));
-    } else {
-      buffer.data = data.slice(0, length);
-    }
+    buffer.late = false;
     if (length === 0) return true;
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer.instances);
     // A new store each time: the card may still be reading the one of the last frame.
@@ -287,6 +395,10 @@ export class SceneRenderer {
     this.setFog(this.disc, look, theme);
     this.setShadowPlace(this.disc);
     this.gl.uniform1f(this.disc.at.mapped, this.maps ? 1 : 0);
+    // Without the maps, the discs at least say where the light comes from.
+    const [x, y, z] = unit(this.mood.key.direction);
+    const drift = this.backdrop && !this.maps ? -0.15 / Math.max(y, 0.4) : 0;
+    this.gl.uniform2f(this.disc.at.drift, x * drift, z * drift);
     this.setFog(this.solid, look, theme);
     if (!this.backdrop) {
       const { gl, solid: { at } } = this;
@@ -297,7 +409,7 @@ export class SceneRenderer {
     }
     this.setMood();
     this.setShadowPlace(this.solid);
-    this.setMaps(this.maps!);
+    if (this.maps) this.setMaps(this.maps);
     this.setScreen(this.solid, width, height);
     this.setScreen(this.backdrop, width, height);
   }
