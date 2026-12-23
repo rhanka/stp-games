@@ -3,11 +3,6 @@
  * GameCanvas.tsx gives their places to the box of the game, to the message and to the buttons of the view.
  */
 
-/* The ground of a flat board is that of the canvas, which reads the colours of the page, not those of the theme. */
-body {
-  --g-paper: var(--st-semantic-surface-default);
-}
-
 .play {
   position: relative;
   height: 100vh;
@@ -160,10 +155,16 @@ button.g-capsule {
   pointer-events: none;
 }
 
-/* A flat board is a card on the table: its paper goes on a little around it, then an edge of wood. */
+/* A flat board is a tray of wood on the table: its bottom is lower than the edge, which has the light above it and throws its shade inside. */
 .stage-flat .board {
-  border-radius: .5rem;
-  box-shadow: 0 0 0 6px var(--g-paper), 0 0 0 8px var(--st-semantic-game-ivory-ring), 0 4px 0 8px var(--st-semantic-game-ivory-edge), 0 14px 20px 4px var(--st-semantic-game-drop);
+  border-radius: .375rem;
+  box-shadow:
+    inset 0 3px 5px var(--st-semantic-game-frame-shade),
+    0 0 0 1.5px var(--st-semantic-game-frame-edge),
+    0 1.5px 0 7px var(--st-semantic-game-frame-face),
+    0 0 0 8.5px var(--st-semantic-game-frame-light),
+    0 4px 0 8.5px var(--st-semantic-game-frame-edge),
+    0 14px 20px 4px var(--st-semantic-game-drop);
 }
 
 /* A scene is drawn on the whole screen, behind the bar. The box of the game stays where it was. */

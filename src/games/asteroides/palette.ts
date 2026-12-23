@@ -74,7 +74,7 @@ export function createPalette(theme: Theme, flat = false): Palette {
   const { dark } = theme;
   const ink = dark ? theme.background : theme.inverse;
   const bright = dark ? theme.inverse : theme.background;
-  const [blue, orange, red, teal, green, yellow, purple, pink] = theme.pieces.map((color) => vivid(color, 1.35));
+  const [blue, orange, red, teal, green, yellow, purple, pink] = theme.vivid.map((color) => vivid(color, 1.35));
   const shade = (color: Color, amount: number) => mix(color, ink, amount);
   const light = (color: Color, amount: number) => mix(color, bright, amount);
   const violet = vivid(mix(blue, purple, 0.45), 2);

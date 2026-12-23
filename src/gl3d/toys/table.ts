@@ -1,8 +1,9 @@
 /**
- * The table of the toys, in the room of the house: its camera, its planks, the shadows, and the pieces of ivory and brass of both views.
+ * The table of the toys, in the room of the house: its camera, its planks, the shadows, and what both views lay over it.
  * A game lays its touch areas out in logical units, then `layOn` tells where the same rectangle lies on the table.
  */
 import { withAlpha } from '../../gl/color';
+import { drawButton as drawIvory, drawUndo, inkOf } from '../../gl/ivory';
 import type { Color, Renderer } from '../../gl/types';
 import { type CameraRig, createRig } from '../camera';
 import { perspective } from '../matrix';
@@ -120,16 +121,6 @@ export function drawTable(r3: Renderer3D, camera: TableCamera, { top, back }: Pi
   r3.pop();
 }
 
-/** The same planks from above, for the flat view. */
-export function drawFlatPlanks(r: Renderer, { planks, joint }: Room, top = 0): void {
-  const height = 52;
-  for (let row = 0, y = top; y < r.height; row++, y += height) {
-    r.rect(0, y, r.width, height, planks[row % 3]);
-    r.rect(0, y, r.width, 1.5, joint);
-    r.rect(((row * 137) % 260) + 40, y, 1.5, height, joint);
-  }
-}
-
 /** Shadow of a thing that stands on a surface at height `y`, or that is `lift` metres above it. */
 export function drawToyShadow(r3: Renderer3D, x: number, y: number, z: number, width: number, depth: number, lift = 0): void {
   const far = lift + 0.12;
@@ -138,7 +129,7 @@ export function drawToyShadow(r3: Renderer3D, x: number, y: number, z: number, w
   if (lift < 0.05) r3.shadow(x, y + 0.006, z, width * 1.12, depth * 1.12);
 }
 
-/** Drawn on a button, so that a child who cannot read knows it. */
+/** Drawn on a button, so that a child who cannot read knows it. `back` is the button that takes a move back in every game: src/gl/ivory.ts. */
 export type ButtonIcon = 'back' | 'again' | 'go' | 'none';
 
 export interface ButtonLook {
@@ -154,47 +145,34 @@ export interface ButtonLook {
   size?: number;
 }
 
-/** How far a piece stands above the table. */
-const THICKNESS = 4;
+const RADIUS = 20;
 const PLAIN: ButtonLook = {};
 /** Room of an icon beside its label. */
 const ICON = 24;
 
-/** A piece of ivory or brass, as those of the page. Its label is made of strong ink, never less than 12 units high. */
-export function drawButton(r: Renderer, room: Room, rect: Area, label: string, { tone = 'plain', icon = 'none', focused, pressed, dim, called, size = 16 }: ButtonLook = PLAIN): void {
-  const { ready, flat } = room.pieces[called ? 'main' : tone];
-  const { face, shine, edge, ring: rim, ink } = dim ? flat : ready;
-  const down = dim ? THICKNESS : pressed ? THICKNESS - 1 : 0;
-  const height = rect.height - THICKNESS;
-  const radius = Math.min(height / 2, 20);
-  const top = rect.y + down;
-  if (called) r.rect(rect.x - 5, rect.y - 5, rect.width + 10, rect.height + 10, MARK.fill, outline(radius + 5, 3.5));
-  if (!dim) {
-    r.rect(rect.x + 1, rect.y + 6, rect.width - 2, rect.height, room.veil, rounded(radius));
-    r.rect(rect.x, rect.y + THICKNESS, rect.width, height, edge, rounded(radius));
-  }
-  r.rect(rect.x, top, rect.width, height, face, rounded(radius));
-  if (!dim) r.rect(rect.x + radius * 0.5, top + 3, rect.width - radius, height * 0.17, shine, rounded(height * 0.08));
-  r.rect(rect.x, top, rect.width, height, rim, outline(radius, 2));
-  const cy = top + height / 2;
+/** The piece of ivory or brass of every game, with a sign. Its label is never less than 12 units high. */
+export function drawButton(r: Renderer, rect: Area, label: string, { tone = 'plain', icon = 'none', focused, pressed, dim, called, size = 16 }: ButtonLook = PLAIN): void {
+  const look = dim ? 'flat' : called || tone === 'main' ? 'strong' : 'ready';
+  if (called) r.rect(rect.x - 5, rect.y - 5, rect.width + 10, rect.height + 10, MARK.fill, outline(RADIUS + 5, 3.5));
   const beside = icon === 'none' ? 0 : label === '' ? 16 : ICON;
   let fit = size;
   while (fit > 12 && r.measureText(label, fit, BOLD) + beside > rect.width - 18) fit--;
-  const width = r.measureText(label, fit, BOLD) + beside;
-  const left = rect.x + (rect.width - width) / 2;
+  if (icon === 'back') return drawUndo(r, rect, look, pressed, focused, fit, RADIUS, label);
+  const cy = drawIvory(r, rect, look, pressed, focused, RADIUS);
+  const ink = inkOf(r.theme, look);
+  const left = rect.x + (rect.width - r.measureText(label, fit, BOLD) - beside) / 2;
   if (icon !== 'none') drawIcon(r, ink, icon, left + 8, cy);
   if (label !== '') r.text(label, left + beside, cy, fit, ink, BOLD_LEFT);
-  if (focused) drawFocus(r, room, rect.x, top, rect.width, height, radius);
 }
 
 const arrow = [0, 0, 0, 0, 0, 0];
-function drawIcon(r: Renderer, ink: Color, icon: ButtonIcon, x: number, y: number): void {
+function drawIcon(r: Renderer, ink: Color, icon: 'go' | 'again', x: number, y: number): void {
   if (icon === 'go') {
     arrow[0] = x - 6; arrow[1] = y - 8; arrow[2] = x + 8; arrow[3] = y; arrow[4] = x - 6; arrow[5] = y + 8;
     r.poly(arrow, ink);
     return;
   }
-  // An arrow that turns back; "again" adds the wall that it comes back to.
+  // An arrow that turns back to a wall: the start.
   r.line(x - 4, y - 3, x + 4, y - 3, 3, ink);
   r.line(x + 4, y - 3, x + 7, y, 3, ink);
   r.line(x + 7, y, x + 7, y + 3, 3, ink);
@@ -202,7 +180,7 @@ function drawIcon(r: Renderer, ink: Color, icon: ButtonIcon, x: number, y: numbe
   r.line(x + 4, y + 6, x - 1, y + 6, 3, ink);
   arrow[0] = x - 3; arrow[1] = y - 9; arrow[2] = x - 3; arrow[3] = y + 3; arrow[4] = x - 9; arrow[5] = y - 3;
   r.poly(arrow, ink);
-  if (icon === 'again') r.line(x - 10, y - 9, x - 10, y + 6, 3, ink);
+  r.line(x - 10, y - 9, x - 10, y + 6, 3, ink);
 }
 
 /** What the keyboard, or the finger, would play: a white line and a blue halo, to be seen on any colour. */

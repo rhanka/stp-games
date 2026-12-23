@@ -12,10 +12,10 @@ import {
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
-import { type SeatColors, createArc, drawHelp, seatColors } from '../../gl3d/board/seat';
+import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/board/seat';
 import type { Orbit } from '../../gl3d/orbit';
 import { pickGround, project } from '../../gl3d/picking';
-import { SIGNAL, WOODS } from '../../gl3d/places/table';
+import { ALARM, SIGNAL, WOODS } from '../../gl3d/places/table';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { COLUMNS } from './events';
 import { BOARD, BOARD_TOP, CLEAR, HELP_Y, REACH, SCENE_AREA, SEATED_AREA, SQUARE, VIEW } from './layout';
@@ -60,17 +60,13 @@ function createColors(theme: Theme, camera: BoardCamera): Colors {
     ...seatColors(theme, camera, SIZE, VIEW.width),
     plain: [lightSquare, darkSquare],
     last: pair(LAST, 0.42),
-    check: pair(theme.error, 0.45),
+    check: pair(ALARM, 0.45),
     chosen: pair(SIGNAL, 0.4),
     corner: mix(LAST, dark, 0.3),
     white: { body: light, trim: mix(dark, light, 0.12), shade: mix(light, dark, 0.4) },
     black: { body: dark, trim: mix(light, dark, 0.12), shade: mix(dark, [0, 0, 0, 1], 0.4) },
   };
 }
-/** Seconds that the line of help stays when the player does not turn the board, the last ones to fade. */
-export const HELP_TIME = 6;
-const HELP_FADE = 0.4;
-
 /** Of the last move: yellower than any of the woods. */
 const LAST: Color = [0.95, 0.76, 0.16, 1];
 
@@ -143,8 +139,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
   /** Side to which the board is given. It follows the game once the last move has been shown. */
   let facing = scene.bottom;
   const arc = createArc(camera, SIZE);
-  /** Seconds of help that were shown. */
-  let helped = 0;
+  const help = createHelp(HELP, HELP_Y);
   /** 1 when the pieces lie on their squares, to become their 2D drawing. */
   let lying = 0;
   /** The mark of a check waits for the end of the move that gives it. */
@@ -211,7 +206,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
       drawCorners(r3, xOf(moveTo(last.move)), zOf(moveTo(last.move)), colors.corner);
     }
     const checked = checkedSquare();
-    if (checked >= 0) drawRing(r3, xOf(checked), zOf(checked), 0.42, 0.07, 0.05, r3.theme.error);
+    if (checked >= 0) drawRing(r3, xOf(checked), zOf(checked), 0.42, 0.07, 0.05, ALARM);
     if (selected >= 0) drawFrame(r3, xOf(selected), zOf(selected), 0.08, 0.05, SIGNAL);
     if (targets.length) spots.refresh();
     for (let i = 0; i < targets.length; i++) drawTarget(r3, targets[i]);
@@ -301,7 +296,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
       }
       spots.update(dt, reducedMotion);
       arc.update(dt, reducedMotion);
-      if (!isFlat()) helped += dt;
+      if (!isFlat()) help.update(dt);
     },
     draw(r3) {
       useTheme(r3.theme);
@@ -346,12 +341,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
       if (mark && findBadge(mark.square)) {
         drawQuestion(r, point[0], point[1], r.reducedMotion ? 1 : 0.6 + 0.4 * mark.progress, colors);
       }
-      if (scene.showsHelp && !camera.turned && helped < HELP_TIME) {
-        const left = r.reducedMotion ? 1 : Math.min(1, (HELP_TIME - helped) / HELP_FADE);
-        if (left < 1) r.opacity(opacity * left);
-        drawHelp(r, HELP, HELP_Y);
-        if (left < 1) r.opacity(opacity);
-      }
+      if (scene.showsHelp && !camera.turned) help.draw(r, opacity);
       if (opacity < 1) r.opacity(1);
     },
   };

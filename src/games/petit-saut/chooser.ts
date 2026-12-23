@@ -3,6 +3,7 @@
  * The first three pages are shelves: what is shown is taken at once when it is open. What is not open yet shows its shape in one dark
  * colour, and the sentence that says how to open it.
  */
+import { inkOf } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import type { Words } from '../../core/words';
 import { approach, createPerspectiveCamera } from '../../gl3d/camera';
@@ -415,7 +416,7 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
       }
       const open = ready();
       const y = drawButton(r, TAKE, open, false);
-      r.text(open ? texts.take : texts.locked, TAKE.x + TAKE.width / 2, y, 20, open ? colors.accentText : colors.text, BOLD);
+      r.text(open ? texts.take : texts.locked, TAKE.x + TAKE.width / 2, y, 20, inkOf(colors, 'ready'), BOLD);
       drawPad(r, pressed, flat ? tones.ground.meadow.base : tones.foot);
     },
   };
@@ -450,7 +451,8 @@ const ROOF = [(TABS.width * 4.5) / 5 - 10.5, TABS.y + 15, (TABS.width * 4.5) / 5
 export function drawChooseButton(r: Renderer, texts: Texts): void {
   const y = drawButton(r, CHOOSE, false, false);
   const x = CHOOSE.x + 26;
-  r.circle(x, y - 6, 6, r.theme.text);
-  r.rect(x - 9, y + 2, 18, 11, r.theme.text, SHOULDERS);
-  r.text(texts.choose, CHOOSE.x + 44, y, 18, r.theme.text, BOLD_LEFT);
+  const ink = inkOf(r.theme, 'ready');
+  r.circle(x, y - 6, 6, ink);
+  r.rect(x - 9, y + 2, 18, 11, ink, SHOULDERS);
+  r.text(texts.choose, CHOOSE.x + 44, y, 18, ink, BOLD_LEFT);
 }

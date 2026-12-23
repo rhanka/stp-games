@@ -1,5 +1,6 @@
 /** Texts and buttons, the same over both views. Every text lies on its own panel, so the sky never decides if it can be read. */
 import { withAlpha } from '../../gl/color';
+import { faceOf } from '../../gl/ivory';
 import type { Renderer } from '../../gl/types';
 import { BUTTON, VIEW } from './layout';
 import type { Palette } from './palette';
@@ -88,15 +89,19 @@ function drawButton(r: Renderer, c: Palette, game: Game, pressed: boolean): void
   const cx = x + width / 2;
   const cy = y + height / 2;
   const swell = full && !r.reducedMotion ? 1 + 0.04 * Math.sin(game.time * 5) : pressed ? 0.94 : 1;
-  const radius = (width / 2) * swell;
-  r.circle(cx, cy, radius, withAlpha(theme.raised, 0.94));
+  const radius = (width / 2 - 1) * swell;
+  const { face, edge, ring, ink, shine } = faceOf(theme, full ? 'strong' : 'ready');
+  r.circle(cx, cy + 3, radius, edge);
+  r.circle(cx, cy, radius, shine);
+  r.circle(cx, cy + 0.8, radius - 0.8, face);
+  r.circle(cx, cy, radius, ring, { stroke: 2 });
   // The gauge is a crown of twelve beads: it can be counted, and does not rest on a colour.
   for (let i = 0; i < 12; i++) {
     const angle = (i / 12) * 2 * Math.PI;
     const lit = share * 12 >= i + 1 - 1e-6;
-    r.circle(cx + Math.sin(angle) * (radius - 6), cy - Math.cos(angle) * (radius - 6), lit ? 3.4 : 1.8, lit ? theme.accent : theme.borderStrong);
+    r.circle(cx + Math.sin(angle) * (radius - 6), cy - Math.cos(angle) * (radius - 6), lit ? 3.4 : 1.8, lit ? ink : ring);
   }
-  const color = full ? theme.accent : theme.textMuted;
+  const color = full ? ink : ring;
   for (let i = 0; i < 8; i++) {
     const angle = (i / 8) * 2 * Math.PI;
     const from = full ? 4 : 5;

@@ -3,7 +3,8 @@ import type { GameInstance } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, type DrawCall, press, tap, testTheme } from '../../core/testing';
 import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
-import { inkOf } from './cards';
+import { woodsOf } from '../../gl/wood';
+import { inkOf, paperOf } from './cards';
 import { createDeal } from './deals';
 import module from './index';
 import { AIM, BUTTON, buttonX, CARD, columnX, foundationX, landingOf, PITCH, placementsOf, positionOf, STOCK, stepsOf, TABLEAU_Y, TOP_Y, upY } from './layout';
@@ -121,7 +122,7 @@ describe('touch', () => {
     game.input({ type: 'pointer', phase: 'down', x, y });
     game.input({ type: 'pointer', phase: 'move', x: x + end.x - home.x, y: y + end.y - home.y });
     const outlines = draw(game).calls.flatMap((call) =>
-      call.method === 'rect' && same(call.args[4], testTheme.accent) && call.args[5]?.stroke !== undefined ? [{ x: call.args[0], width: call.args[5].stroke }] : []);
+      call.method === 'rect' && same(call.args[4], woodsOf(testTheme).mark) && call.args[5]?.stroke !== undefined ? [{ x: call.args[0], width: call.args[5].stroke }] : []);
     for (const target of targets as (typeof to)[]) {
       expect(outlines).toContainEqual({ x: columnX(target.index), width: target.index === to.index ? 4 : 2.5 });
     }
@@ -509,8 +510,8 @@ describe('legibility at 360 x 640', () => {
     expect(contrast(hex(0xffffff), hex(0x767676))).toBeCloseTo(4.54, 1);
     for (const theme of [testTheme, dark]) {
       const name = theme.dark ? 'dark' : 'light';
-      expect(contrast(inkOf(theme, cardOf(1, 5)), theme.raised), `red, ${name}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(inkOf(theme, cardOf(0, 5)), theme.raised), `black, ${name}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(inkOf(theme, cardOf(1, 5)), paperOf(theme)), `red, ${name}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(inkOf(theme, cardOf(0, 5)), paperOf(theme)), `black, ${name}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(theme.textMuted, theme.raised), `quiet button, ${name}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(theme.accentText, theme.accent), `strong button, ${name}`).toBeGreaterThanOrEqual(4.5);
     }

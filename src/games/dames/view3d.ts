@@ -11,10 +11,10 @@ import {
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
-import { type SeatColors, createArc, drawHelp, seatColors } from '../../gl3d/board/seat';
+import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/board/seat';
 import type { Orbit } from '../../gl3d/orbit';
 import { pickGround, project } from '../../gl3d/picking';
-import { SIGNAL, WOODS } from '../../gl3d/places/table';
+import { ALARM, SIGNAL, WOODS } from '../../gl3d/places/table';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { DISC_RADIUS, type DiscColors, KING_HEIGHT, drawPiece3D, heightOf, solidOf } from './pieces3d';
 import { columnOf, rowOf, squareAtCell } from './rules';
@@ -52,6 +52,8 @@ const BESIDE = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
 
 interface Colors extends Palette, SeatColors {
   /** A square whose piece must capture. */
+  light: Color;
+  dark: Color;
   due: Color;
   last: Color;
   white: DiscColors;
@@ -136,6 +138,7 @@ export function createView3D(table: Table): View3D {
   scene.board.forEach((piece, square) => { cells[cellOf(square)] = piece; });
   const playback = createPlayback(cells, COLUMNS, { jump: JUMP });
   const arc = createArc(camera, SIZE);
+  const help = createHelp('Glisse la table pour tourner autour du plateau.', HELP_Y);
   const point: MutableVec3 = [0, 0, 0];
   /** The piece in hand; reused. */
   const inHand = { piece: 0, square: -1, column: 0, row: 0, lift: DRAG_LIFT, scale: 1.08, fall: 0, yaw: 0, flip: 0 };
@@ -204,7 +207,6 @@ export function createView3D(table: Table): View3D {
   };
 
   const drawMarks = (r3: Renderer3D) => {
-    const { error } = r3.theme;
     const { lastMove, mustCapture, selected, targets, trail, cursor, mark } = scene;
     if (lastMove) for (const square of [lastMove.from, lastMove.to]) drawFrame(r3, xOf(square), zOf(square), 0.045, 0.02, colors.last);
     for (const square of mustCapture) drawCorners(r3, xOf(square), zOf(square), colors.paper);
@@ -215,7 +217,7 @@ export function createView3D(table: Table): View3D {
     for (const { square, victim } of targets) {
       if (victim !== null) {
         drawRing(r3, xOf(victim), zOf(victim), 0.455, 0.08, 0.04, colors.paper);
-        drawRing(r3, xOf(victim), zOf(victim), 0.455, 0.05, 0.1, error);
+        drawRing(r3, xOf(victim), zOf(victim), 0.455, 0.05, 0.1, ALARM);
       }
       spots.at(cellOf(square), point);
       if (victim !== null) drawRing(r3, point[0], point[2], 0.27, 0.05, 0.03, colors.paper);
@@ -295,6 +297,7 @@ export function createView3D(table: Table): View3D {
       sit(dt, reducedMotion);
       spots.update(dt, reducedMotion);
       arc.update(dt, reducedMotion);
+      if (!isFlat()) help.update(dt);
     },
     draw(r3) {
       scene = table.scene();
@@ -340,7 +343,7 @@ export function createView3D(table: Table): View3D {
       }
       const { mark } = scene;
       if (mark && projectBadge(camera, SIZE, cellOf(mark.square), point)) drawQuestion(r, colors, point[0], point[1], mark.progress);
-      if (table.showsHelp && !camera.turned) drawHelp(r, 'Glissez la table pour tourner autour du plateau.', HELP_Y);
+      if (table.showsHelp && !camera.turned) help.draw(r, opacity);
       if (opacity < 1) r.opacity(1);
     },
   };

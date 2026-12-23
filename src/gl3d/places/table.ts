@@ -16,6 +16,8 @@ export const WOODS = {
 } as const;
 /** Of a square where something can be done: it stands out on both woods. */
 export const SIGNAL = hex(0x38b6e8);
+/** Around a king in check and a piece that is taken. */
+export const ALARM = hex(0xdc2318);
 
 /** No two planks side by side are alike. */
 const TONES = [1, 0.86, 1.08, 0.93, 0.82, 1.12, 0.97];

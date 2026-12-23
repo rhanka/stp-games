@@ -17,7 +17,8 @@ import module from './index';
 import { SCENE_AREA, SEATED_AREA, SQUARE, TAKE_BACK_BUTTON, promotionTile, squarePosition, type Box } from './layout';
 import { FOOT_RADIUS, HEIGHTS, drawPiece3D, solidOf } from './pieces3d';
 import { BLACK, KING, ROOK, WHITE, isCastle, kindOf, moveFrom, moveTo, squareFrom, squareName, type Kind, type Side } from './rules';
-import { CHOSEN_LIFT, HELP_TIME, createView3D } from './view3d';
+import { HELP_TIME } from '../../gl3d/board/seat';
+import { CHOSEN_LIFT, createView3D } from './view3d';
 
 const { meta } = module;
 const SIZE = { columns: 8, rows: 8 };

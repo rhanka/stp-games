@@ -1,8 +1,9 @@
 /**
  * Colours of the toys, of their table and of the pieces to press. A toy keeps its lacquer by day and in the evening: it is the light of the
- * room that changes, as for the boards. The flat view has the table of the theme.
+ * room that changes, as for the boards. The flat view lies on the table of src/gl/wood.ts.
  */
 import { mix } from '../../gl/color';
+import { IVORY } from '../../gl/ivory';
 import type { Color, Theme } from '../../gl/types';
 import type { Material } from '../materials';
 import { project } from '../picking';
@@ -32,37 +33,15 @@ const PAINTED: Paints = Object.fromEntries(PAINTS.map((name) => [
   name, { face: FACES[name], shade: mix(FACES[name], INK, name === 'white' || name === 'cream' ? 0.16 : 0.26) },
 ])) as Record<Paint, { face: Color; shade: Color }>;
 
-/** The pieces that the page lays over a round: the values of src/shell/theme/games.css, which a canvas does not read. */
-export const PIECES = {
-  day: {
-    ivory: { light: hex('#fffaf0'), dark: hex('#f0dcb6'), edge: hex('#b48748'), ring: hex('#a26f1f') },
-    brass: { light: hex('#ffe08c'), dark: hex('#f1b043'), edge: hex('#a4661a'), ring: hex('#a4661a') },
-  },
-  evening: {
-    ivory: { light: hex('#f9ebce'), dark: hex('#dfc493'), edge: hex('#7a5628'), ring: hex('#8d6220') },
-    brass: { light: hex('#ffd781'), dark: hex('#e8a23a'), edge: hex('#865010'), ring: hex('#865010') },
-  },
-} as const;
+/** Around what the keyboard, or the finger, would play: the values of src/shell/theme/games.css, which a canvas does not read. */
 export const FOCUS = { line: hex('#fffdf8'), halo: hex('#12306b') } as const;
 /** Where something can be done. */
 export const MARK = { fill: hex('#45b8f0'), rim: hex('#12303f') } as const;
 export { SIGNAL };
 
-/** Colours of a piece to press: ready, or lying flat because it cannot act now. */
-export interface PieceColors { readonly face: Color; readonly shine: Color; readonly edge: Color; readonly ring: Color; readonly ink: Color }
-const pieceOf = ({ light, dark, edge, ring }: { light: Color; dark: Color; edge: Color; ring: Color }): { ready: PieceColors; flat: PieceColors } => {
-  const face = mix(light, dark, 0.45);
-  const flat = mix(light, dark, 0.65);
-  return { ready: { face, shine: light, edge, ring, ink: INK }, flat: { face: flat, shine: flat, edge, ring: mix(ring, flat, 0.4), ink: mix(INK, flat, 0.27) } };
-};
-
 export interface Room {
   readonly paints: Paints;
   readonly look: SceneLook;
-  /** `main` is of brass, `plain` of ivory. */
-  readonly pieces: Readonly<Record<'main' | 'plain', { ready: PieceColors; flat: PieceColors }>>;
-  readonly planks: readonly [Color, Color, Color];
-  readonly joint: Color;
   /** Ivory under a text, and its ink. They keep 7:1 in both themes. */
   readonly paper: Color;
   readonly paperEdge: Color;
@@ -92,14 +71,10 @@ function lookOf(theme: Theme, setting: Setting | undefined): SceneLook {
 }
 
 export function createRoom(theme: Theme, setting?: Setting): Room {
-  const board = theme.dark ? mix(WOODS.table, INK, 0.3) : mix(WOODS.maple, WOODS.table, 0.22);
-  const { ivory, brass } = theme.dark ? PIECES.evening : PIECES.day;
+  const ivory = theme.dark ? IVORY.evening : IVORY.day;
   return {
     paints: PAINTED,
     look: lookOf(theme, setting),
-    pieces: { main: pieceOf(brass), plain: pieceOf(ivory) },
-    planks: [board, mix(board, theme.dark ? INK : FACES.cream, 0.13), mix(board, INK, 0.09)],
-    joint: mix(board, INK, 0.5),
     paper: mix(ivory.light, ivory.dark, 0.3),
     paperEdge: ivory.ring,
     ink: INK,
