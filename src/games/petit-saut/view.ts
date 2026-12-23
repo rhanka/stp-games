@@ -7,9 +7,9 @@ import type { Color, Renderer, Theme } from '../../gl/types';
 import { HERO_ART } from './art/heroes';
 import { type Facing, readVoxels, type Sprite, spriteOf, type View } from './art/voxels';
 import type { Rig, Twin } from './art/twin';
-import type { HeroId } from './heroes';
+import { HERO_IDS, type HeroId } from './heroes';
 import { CELL, FIELD_HEIGHT, PAD, padButton, ROW_DEPTH, VIEW } from './layout';
-import { CART_SIZES, COLUMNS, type Direction, DIVE, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
+import { CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, sinceDive, type World } from './rules';
 import { HEADING, HEIGHTS, type Stage } from './stage';
 import type { Texts } from './texts';
 import { createTones, type Tones } from './tones';
@@ -22,6 +22,10 @@ const ANCHOR = 360;
 const RISE = 34;
 const elevation = (row: Row) => HEIGHTS[row.kind] * RISE;
 const CUBE = CELL / 8;
+/** Smallest text over the scene: 13 CSS px on a canvas 336 px wide. */
+export const LABEL_SIZE = 14;
+/** Part of its size that a back loses when it goes down, seen from above. */
+const SHRINK = 0.4;
 
 /** Stable variety for the scenery, without touching the seeded generator. */
 export const scatter = (row: number, column: number) => (((row * 73 + column * 151 + 7) % 97) + 97) % 97;
@@ -61,21 +65,25 @@ export function drawSprite(r: Renderer, { sprite, colors }: Painted, x: number, 
   }
 }
 
-/** Pictures of the heroes, made when they are first shown. */
+const FACINGS: readonly Facing[] = ['down', 'right', 'up', 'left'];
+const FORMS = ['plain', 'rolled', 'dark'] as const;
+
+/** Pictures of the heroes, made when they are first shown. A dark one shows the shape of a hero that is not open yet. */
 export function createPortraits() {
-  const known = new Map<string, Painted>();
+  /** By number: a text key would be one more object for each picture. */
+  const known = new Map<number, Painted>();
   let theme: Theme | null = null;
-  return (tones: Tones, next: Theme, hero: HeroId, facing: Facing, rolled = false): Painted => {
+  return (tones: Tones, next: Theme, hero: HeroId, facing: Facing, form: 'plain' | 'rolled' | 'dark' = 'plain'): Painted => {
     if (next !== theme) {
       theme = next;
       known.clear();
     }
-    const key = `${hero} ${facing} ${rolled}`;
+    const key = (HERO_IDS.indexOf(hero) * FACINGS.length + FACINGS.indexOf(facing)) * FORMS.length + FORMS.indexOf(form);
     let found = known.get(key);
     if (!found) {
       const { rig, paint } = HERO_ART[hero];
-      const views = rolled && rig.ball ? rig.ball.cubes : viewsOf(rig);
-      found = paintSprite(spriteOf(readVoxels(views), facing), tones.heroColor(paint), tones.shade);
+      const views = form === 'rolled' && rig.ball ? rig.ball.cubes : viewsOf(rig);
+      found = paintSprite(spriteOf(readVoxels(views), facing), form === 'dark' ? () => tones.shade : tones.heroColor(paint), tones.shade);
       known.set(key, found);
     }
     return found;
@@ -146,8 +154,11 @@ const MIDDLING = { stroke: 2 };
 const WIDE = { stroke: 2.5 };
 const TILTED = { rotation: Math.PI / 4 };
 
-function label(r: Renderer, text: string, x: number, y: number, size: number): void {
-  const width = r.measureText(text, size, BOLD) + 14;
+const labelWidth = (r: Renderer, text: string) => r.measureText(text, LABEL_SIZE, BOLD) + 14;
+
+function label(r: Renderer, text: string, x: number, y: number): void {
+  const size = LABEL_SIZE;
+  const width = labelWidth(r, text);
   r.rect(x - width / 2, y - size * 0.8, width, size * 1.6, r.theme.raised, LABEL);
   r.rect(x - width / 2, y - size * 0.8, width, size * 1.6, r.theme.borderStrong, LABEL_EDGE);
   r.text(text, x, y, size, r.theme.text, BOLD);
@@ -155,7 +166,9 @@ function label(r: Renderer, text: string, x: number, y: number, size: number): v
 
 /** The label of the best row, on the right of its ribbon. */
 export function drawRecord(r: Renderer, texts: Texts, record: number, y: number): void {
-  if (y > 70 && y < FIELD_HEIGHT - 10) label(r, texts.record(record), VIEW.width - 46, y, 13);
+  if (y <= 70 || y >= FIELD_HEIGHT - 10) return;
+  const text = texts.record(record);
+  label(r, text, VIEW.width - 4 - labelWidth(r, text) / 2, y);
 }
 
 export function drawButton(r: Renderer, box: { x: number; y: number; width: number; height: number }, main: boolean, down: boolean): number {
@@ -298,9 +311,11 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
 
   const drawFloat = (item: Item, lane: Lane, x: number, feet: number, index: number) => {
     const left = item.dive ? item.dive.period - DIVE.under - sinceDive(item, world.time) : 9;
-    if (left > 0) {
-      shadow(x, feet + 5, item.size * CELL, 26);
-      drawSprite(r, pictures.floats.get(itemKey(item, lane))!, x, feet);
+    const depth = depthOf(item, world.time);
+    if (depth < 1) {
+      const scale = 1 - SHRINK * depth;
+      shadow(x, feet + 5, item.size * CELL * scale, 26 * scale);
+      drawSprite(r, pictures.floats.get(itemKey(item, lane))!, x, feet, CUBE * scale);
     }
     if (left > DIVE.warn) return;
     for (let bubble = 0; bubble < 6; bubble++) {
@@ -328,7 +343,7 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
       }
       // The hedgehog rolls once, the others lie down on their back.
       const rolled = HERO_ART[hero()].rig.ball !== undefined;
-      const picture = portraits(tones, r.theme, hero(), rolled ? 'down' : moment.push > 0 ? 'right' : 'left', rolled);
+      const picture = portraits(tones, r.theme, hero(), rolled ? 'down' : moment.push > 0 ? 'right' : 'left', rolled ? 'rolled' : 'plain');
       drawSprite(r, picture, x, feet, CUBE, moment.push * (rolled ? Math.PI * 2 * t : Math.PI * Math.min(1, t * 1.5)));
       return;
     }
@@ -380,7 +395,7 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
           for (let i = 0; i < COLUMNS * 2; i++) r.rect((i * CELL) / 2, y - ROW_DEPTH - 2, CELL / 2, 5, i % 2 === 0 ? tones.specks.star : tones.bank);
           drawRecord(r, texts, record, y - ROW_DEPTH);
         }
-        if (index > 0 && index % 10 === 0) label(r, String(index), 19, y - 31, 12);
+        if (index > 0 && index % 10 === 0) label(r, String(index), 4 + labelWidth(r, String(index)) / 2, y - 31);
         if (index === heroRow) drawHero();
       }
       if (!r.reducedMotion) {

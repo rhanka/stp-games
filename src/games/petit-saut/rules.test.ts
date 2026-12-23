@@ -3,15 +3,16 @@ import type { GameInstance, InputEvent } from '../../core/contract';
 import { createRandom, randomInt } from '../../core/random';
 import { createSession } from '../../core/session';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap } from '../../core/testing';
-import { CHOICES, FORWARD, HOPS } from './fullRound';
+import { ROUNDS } from './fullRound';
 import module from './index';
 import { FIELD_HEIGHT, PAD, padButton, VIEW } from './layout';
 import { progress } from './progress';
 import {
-  cartAt, COLUMNS, type Course, createWorld, CYCLE, type Direction, DIVE, END_TIME, ensureRows, entryColumns, findCrossing, HOP_TIME, hopTarget,
-  HURRY_TIME, isOver, itemX, type Lane, type Meadow, openColumns, type Pace, PLAN_STEP, requestHop, type Row, SLIDE_TIME, SPRING_TIME,
+  cartAt, COLUMNS, type Course, createWorld, CYCLE, depthOf, type Direction, DIVE, END_TIME, ensureRows, entryColumns, findCrossing, HOP_TIME, hopTarget,
+  HURRY_TIME, isOver, isSpecial, itemX, type Lane, logAt, type Meadow, openColumns, type Pace, PLAN_STEP, requestHop, type Row, SLIDE_TIME, SPRING_TIME,
   stepWorld, type World,
 } from './rules';
+import { createStage } from './stage';
 import { fr } from './texts';
 import { worldOf as dataOf, WORLDS } from './worlds';
 
@@ -162,6 +163,26 @@ describe('the small rules of the worlds', () => {
     expect([world.hog.row, world.hog.x, world.best, world.end, world.tally.springs]).toEqual([2, 5, 2, null, 1]);
   });
 
+  it('keeps a hop asked during a flight through a chain of springs, not one asked before the first', () => {
+    const chained = () => worldOf(
+      clear([], 4, { spring: 5 }), lane('path', 5, 0), clear([], 4, { spring: 5 }), lane('path', 5, 0), clear(), clear(), clear(),
+    );
+    const kept = chained();
+    hop(kept, 'right');
+    run(kept, SPRING_TIME / 2);
+    expect(requestHop(kept, 'left')).toBe('queued');
+    run(kept, SPRING_TIME / 2);
+    expect([kept.tally.springs, kept.hog.next]).toEqual([2, 'left']);
+    run(kept, SPRING_TIME + HOP_TIME + STEP);
+    expect([kept.hog.row, kept.hog.x, kept.hog.next, kept.end]).toEqual([4, 4, null, null]);
+
+    const early = chained();
+    requestHop(early, 'right');
+    expect(requestHop(early, 'up')).toBe('queued');
+    run(early, HOP_TIME + 2 * SPRING_TIME + 1);
+    expect([early.hog.row, early.hog.x, early.tally.springs]).toEqual([4, 5, 2]);
+  });
+
   it('slides two columns on ice, one when the second is closed, none when the first is', () => {
     const world = worldOf(clear([7], 4, { ice: true }), clear());
     expect(requestHop(world, 'right')).toBe('started');
@@ -207,6 +228,37 @@ describe('the small rules of the worlds', () => {
     run(world, 0.2);
     expect(world.end?.cause).toBe('water');
     expect(findCrossing(clear(), [back], clear())).not.toBeNull();
+  });
+
+  it('shows a back going down while it still carries the hero, and under water exactly when it does not', () => {
+    for (const period of [6, 8]) {
+      const back = lane('stream', 4, 0, 3, { items: [{ at: 7, size: 3, cargo: 0, dive: { period, at: 1.3 } }] });
+      const [item] = back.items;
+      for (let time = 0; time < period * 3; time += STEP / 2) expect(depthOf(item, time) === 1, `at ${time}`).toBe(logAt(back, 4, time) === null);
+
+      const world = worldOf(clear(), back, clear());
+      run(world, 2);
+      hop(world, 'up');
+      const stage = createStage(world, () => 'herisson');
+      let last = 0;
+      let sinking = 0;
+      let ground = 9;
+      while (!world.end) {
+        last = depthOf(item, world.time);
+        if (last > 0) sinking += STEP;
+        stage.look(false);
+        ground = stage.place.ground;
+        stepWorld(world, STEP);
+      }
+      // Long enough to be seen, inside the time of the bubbles, and nearly over when the water takes the hero.
+      expect(sinking).toBeGreaterThan(0.4);
+      expect(sinking).toBeLessThan(DIVE.warn);
+      expect(last).toBeGreaterThan(0.9);
+      // The hero goes down with the back, and the splash starts from there.
+      stage.look(false);
+      expect(ground).toBeLessThan(0.2);
+      expect(Math.abs(stage.place.ground - ground)).toBeLessThan(0.02);
+    }
   });
 
   it('gathers a lantern once, on the way of a slide too', () => {
@@ -318,6 +370,47 @@ describe.each(WORLDS.map((data) => [data.id, data.course] as const))('generated 
     expect(seen.springs > 40).toBe(springs > 0);
     expect(seen.special > 40).toBe(ice + belts + dives > 0);
   });
+
+  it.each(PACES)('never lands a hero thrown by a spring on a part of the row that cannot go on: %s', (pace) => {
+    // The springs of the garden are added to the rule of the other worlds: no mix of rules may strand the hero.
+    let landings = 0;
+    let chains = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const world = createWorld(createRandom(seed), pace, { ...course, springs: 0.4 });
+      ensureRows(world, 200);
+      const { rows } = world;
+      rows.forEach((row, i) => {
+        if (row.kind !== 'meadow' || row.spring < 0 || i + 2 >= rows.length) return;
+        const place = `${pace}, seed ${seed}, row ${i}`;
+        // Thrown by the rules themselves.
+        const { hog } = world;
+        Object.assign(hog, { row: i, x: row.spring, hop: null, next: null });
+        hog.hop = { fromRow: i, fromX: row.spring, toRow: i, toX: row.spring, elapsed: 0, time: HOP_TIME, close: false };
+        run(world, HOP_TIME + SPRING_TIME + STEP);
+        landings++;
+        const over = rows[i + 2] as Meadow;
+        expect([world.end, hog.x], place).toEqual([null, row.spring]);
+        if (over.spring === hog.x) {
+          // Thrown again, from a spring that this loop checks too.
+          expect(hog.hop, place).toMatchObject({ fromRow: i + 2, toRow: i + 4 });
+          chains++;
+          return;
+        }
+        expect(hog.row, place).toBe(i + 2);
+        // From the landing itself, without the help of the trail: a planner finds the way to the next meadow.
+        const from = { ...over, trail: hog.x };
+        expect(openColumns(from), place).toContain(over.trail);
+        const next = rows.findIndex((other, j) => j > i + 2 && other.kind === 'meadow');
+        if (next < 0) return;
+        const lanes = rows.slice(i + 3, next) as Lane[];
+        const after = rows[next] as Meadow;
+        const open = lanes.length > 0 ? findCrossing(from, lanes, after) !== null : openColumns(from).some((column) => entryColumns(after).includes(column));
+        expect(open, place).toBe(true);
+      });
+    }
+    expect(landings).toBeGreaterThan(3000);
+    expect(chains).toBeGreaterThan(30);
+  }, 60_000);
 
   it('reports a closed course', () => {
     expect(findCrossing(clear(), [{ ...lane('stream', 0, 1), items: [] }], clear())).toBeNull();
@@ -446,6 +539,23 @@ describe('game instance', () => {
     // Meadow, path, stream, closed way, and the two endings.
     expect(seen.size).toBe(6);
     for (const status of seen) expect(status.length, status).toBeLessThanOrEqual(38);
+  });
+
+  it('announces the small rule of a lane before the hero is on it, the back that dives too', () => {
+    for (const { id, course, texts } of WORLDS) {
+      const { ahead } = texts.fr;
+      const seen = new Set<boolean>();
+      for (let seed = 1; seed <= 40; seed++) {
+        const game = create(seed, { monde: id });
+        const [, , first] = createWorld(createRandom(seed), 'calme', course).rows;
+        press(game, 'up');
+        advance(game, 0.3);
+        const special = isSpecial(first as Lane);
+        seen.add(special);
+        expect(game.status.value, `${id}, seed ${seed}`).toBe(special ? ahead.special : ahead[first.kind]);
+      }
+      expect(seen.has(true)).toBe(id !== 'jardin');
+    }
   });
 
   it('shows the closed way for a moment, then what lies ahead again', () => {
@@ -583,51 +693,76 @@ describe('game instance', () => {
   });
 });
 
-describe('full round of the browser test', () => {
-  const options = Object.fromEntries(CHOICES.map((label) => {
-    const option = module.meta.options!.find(({ choices }) => choices.some((choice) => choice.label === label))!;
+describe('full rounds of the browser test', () => {
+  const optionsOf = (choices: readonly string[]) => Object.fromEntries(choices.map((label) => {
+    const option = module.meta.options!.find(({ choices: all }) => all.some((choice) => choice.label === label))!;
     return [option.id, option.choices.find((choice) => choice.label === label)!.value];
   }));
 
-  it('ends on the first lane, whatever the seed, with slow and irregular frames', () => {
-    const lanes = new Set<string>();
-    for (let seed = 1; seed <= 1000; seed++) {
-      progress.erase(); // a new visit
-      const runner = createRandom(seed + 1_000_000);
-      const session = createSession(module, { seed: () => seed });
-      session.start(options);
+  it('plays another world, another look and another hero in the second round, both in 3D', () => {
+    const [first, second] = ROUNDS.map(({ choices }) => ({ ...Object.fromEntries(module.meta.options!.map((o) => [o.id, o.default])), ...optionsOf(choices) }));
+    expect(first).toEqual({ monde: 'jardin', aspect: 'pixels', rythme: 'vif', vue: '3d' });
+    expect(second).toEqual({ monde: 'vallee', aspect: 'doux', rythme: 'vif', vue: '3d' });
+  });
+
+  /** Plays both rounds of a visit. `frame` gives the seconds between two pictures, `late` how many the runner waits. */
+  const visit = (seed: number, frame: () => number, late: () => number) => {
+    progress.erase(); // a new visit
+    let seeds = seed;
+    let seconds = 0;
+    const session = createSession(module, { seed: () => seeds++ });
+    const tick = () => {
+      const elapsed = frame();
+      session.tick(elapsed);
+      seconds += elapsed;
+    };
+    const statuses: string[] = [];
+    ROUNDS.forEach(({ choices, hero, hops }, round) => {
+      const limit = seconds + 60;
+      session.start(optionsOf(choices));
       const current = session.state.value;
       if (current.phase !== 'playing') throw new Error('The round did not start');
       const { game } = current;
-      let seconds = 0;
-      /** From 50 frames per second down to 2. */
-      const frame = () => {
-        const elapsed = 0.02 + runner() * 0.48;
-        session.tick(elapsed);
-        seconds += elapsed;
-      };
-      for (const ahead of HOPS) {
-        while (!ahead.test(game.status.value) && seconds < 60) frame();
+      for (const { when, tap: spot } of [...hero, ...hops]) {
+        while (!when.test(game.status.value) && seconds < limit) tick();
         // The runner sees the status late, then the tap lasts some frames.
-        for (let late = randomInt(runner, 8); late > 0; late--) frame();
-        expect(game.status.value, `seed ${seed}`).toMatch(ahead);
-        const at = { x: FORWARD.x * VIEW.width, y: FORWARD.y * VIEW.height };
-        lanes.add(game.status.value);
+        for (let i = late(); i > 0; i--) tick();
+        expect(game.status.value, `seed ${seed}`).toMatch(when);
+        statuses.push(game.status.value);
+        const at = { x: spot.x * VIEW.width, y: spot.y * VIEW.height };
         session.input({ type: 'pointer', phase: 'down', ...at });
-        for (let held = randomInt(runner, 3); held > 0; held--) frame();
+        for (let i = late() >> 1; i > 0; i--) tick();
         session.input({ type: 'pointer', phase: 'up', ...at });
       }
-      while (session.state.value.phase === 'playing' && seconds < 60) frame();
-      expect(session.state.value.phase, `seed ${seed}`).toBe('ended');
-      expect(seconds, `seed ${seed}`).toBeLessThan(35);
+      expect(progress.current.hero).toBe(['herisson', 'lapin'][round]);
+      while (session.state.value.phase === 'playing' && seconds < limit) tick();
+      expect(session.state.value.phase, `seed ${seed}, round ${round}`).toBe('ended');
       // Row 1 when the hop ends in the water, row 2 otherwise: luck never carries the round further.
       expect([1, 2]).toContain(game.score.value);
       session.stop();
+    });
+    return { seconds, statuses };
+  };
+
+  it('end on the first lane, whatever the seed, with slow and irregular frames', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 1000; seed++) {
+      const runner = createRandom(seed + 1_000_000);
+      // From 50 frames per second down to 2.
+      const { seconds, statuses } = visit(seed, () => 0.02 + runner() * 0.48, () => randomInt(runner, 8));
+      for (const status of statuses) seen.add(status);
+      expect(seconds, `seed ${seed}`).toBeLessThan(70);
     }
-    // The hero, the meadow of row 1, then both kinds of lanes.
-    expect(lanes.size).toBe(4);
-    // A thousand whole rounds: more than the usual five seconds on a busy machine.
+    // Three heroes shown or left, the meadows, then every kind of lane in both worlds.
+    expect(seen.size).toBe(9);
+    // A thousand whole visits: more than the usual five seconds on a busy machine.
   }, 60_000);
+
+  it('leave time for the pictures within the 40 seconds of the script', () => {
+    let most = 0;
+    for (let seed = 1; seed <= 500; seed++) most = Math.max(most, visit(seed, () => 0.05, () => 4).seconds);
+    expect(most).toBeLessThan(26);
+  }, 30_000);
 
   it('would never end on a meadow', () => {
     for (let seed = 1; seed <= 20; seed++) {

@@ -4,8 +4,9 @@ import { advance, createRecordingRenderer, createTestContext, press, STEP } from
 import type { Camera, MutableVec3 } from '../../gl3d/types';
 import { pickGround, project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { HERO_AREA } from './fullRound';
 import module from './index';
-import { FIELD_HEIGHT } from './layout';
+import { FIELD_HEIGHT, VIEW } from './layout';
 import { progress } from './progress';
 import { fr } from './texts';
 import { sightAt } from './view3d';
@@ -72,6 +73,39 @@ describe('3D view', () => {
       expect(pickGround(camera!, x, FIELD_HEIGHT, ground)).toBe(true);
       expect(-ground[2]).toBeGreaterThan(-5.5);
     }
+  });
+
+  it('stands the hero where the browser test looks for it', () => {
+    const { camera } = scene(create(1));
+    for (const [x, y] of [[3.7, 0.3], [4.3, 0.3], [4, 0.9]]) {
+      const [px, py] = shown(camera!, x, y, 0)!;
+      expect(px / VIEW.width).toBeGreaterThan(HERO_AREA.x);
+      expect(px / VIEW.width).toBeLessThan(HERO_AREA.x + HERO_AREA.width);
+      expect(py / VIEW.height).toBeGreaterThan(HERO_AREA.y);
+      expect(py / VIEW.height).toBeLessThan(HERO_AREA.y + HERO_AREA.height);
+    }
+  });
+
+  it.each(['2d', '3d'])('writes nothing smaller than 12 CSS px on a canvas 336 px wide, and nothing outside it: %s', (vue) => {
+    progress.add('jardin', 9, 1);
+    const labels = new Set<string>();
+    for (let seed = 1; seed <= 6; seed++) {
+      const game = create(seed, vue);
+      play(game, 30, () => {
+        const r = createRecordingRenderer(meta.view);
+        if (vue === '3d') scene(game);
+        game.render(r);
+        for (const { method, args } of r.calls) {
+          if (method !== 'text') continue;
+          const [text, x, , size, , options] = args;
+          labels.add(text);
+          expect((size * 336) / VIEW.width, text).toBeGreaterThanOrEqual(12);
+          const half = options?.align === 'left' ? 0 : r.measureText(text, size, options) / 2;
+          if (vue === '2d') expect(x - half >= 0 && x + half <= VIEW.width, text).toBe(true);
+        }
+      });
+    }
+    expect([...labels]).toEqual(expect.arrayContaining(['10', fr.record(9)]));
   });
 
   it('leaves out only what is out of sight', () => {

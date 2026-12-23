@@ -26,8 +26,11 @@ export const BUMP_TIME = 0.16;
 export const CYCLE = 24;
 /** The last animation can be cut short after this many seconds. */
 export const HURRY_TIME = 0.45;
-/** A back that dives warns for `warn` seconds, then stays under water for `under` seconds. */
-export const DIVE = { warn: 1.1, under: 1.4 } as const;
+/**
+ * A back that dives warns for `warn` seconds. During the last `sink` of them it goes down, and it still carries the hero. Then
+ * it stays under water for `under` seconds, and shows itself again in `rise` seconds.
+ */
+export const DIVE = { warn: 1.1, sink: 0.45, under: 1.4, rise: 0.3 } as const;
 
 /** Half width of the hedgehog against a cart. */
 const REACH = 0.25;
@@ -169,6 +172,20 @@ export function sinceDive(item: Item, time: number): number {
 }
 
 const isUnder = (item: Item, time: number) => item.dive !== null && sinceDive(item, time) >= item.dive.period - DIVE.under;
+
+/** What the views show of a dive: 0 afloat, 1 under water. It is 1 exactly while the back carries nobody. */
+export function depthOf(item: Item, time: number): number {
+  if (!item.dive) return 0;
+  if (isUnder(item, time)) return 1;
+  const since = sinceDive(item, time);
+  const left = item.dive.period - DIVE.under - since;
+  return Math.max(0, 1 - left / DIVE.sink, 1 - since / DIVE.rise);
+}
+
+const dives = (item: Item) => item.dive !== null;
+
+/** The lane has the small rule of its world: ice, a belt, or a back that dives. */
+export const isSpecial = (lane: Lane): boolean => lane.ice || lane.belt || lane.items.some(dives);
 
 export function cartAt(lane: Lane, x: number, time: number, margin = 0): Item | null {
   const { items } = lane;
@@ -417,6 +434,8 @@ function makeSection(random: () => number, { pace, course, rows }: World, spring
     const after = makeMeadow(random, { trail, keep: spring, blockCount: randomInt(random, 3 + Math.round(progress * 2)) });
     // Dressed before the check: a spring closes the way along its row.
     dress(random, after, springs);
+    // Whoever flies in has to reach the trail of the row, or the next spring.
+    if (spring >= 0 && spring !== after.spring && !entryColumns(after).includes(spring)) continue;
     if (findCrossing(before, lanes, after)) return [...lanes, after];
   }
   // One slow cart and a clear meadow: always open straight ahead.
@@ -528,7 +547,9 @@ function arrive(world: World, hop: Hop): void {
   }
   if (row.spring !== hog.x) return;
   hog.facing = 'up';
-  hog.next = null;
+  // A hop asked during a flight waits for the end of the last one. One asked before the first spring was meant for the row of
+  // the spring: two rows further, it would be a leap in the dark.
+  if (hop.time !== SPRING_TIME) hog.next = null;
   hog.hop = { fromRow: hog.row, fromX: hog.x, toRow: hog.row + 2, toX: hog.x, elapsed: 0, time: SPRING_TIME, close: false };
   tally.springs++;
 }

@@ -16,7 +16,7 @@ import { advanceOf, isOpen, type Progress } from './progress';
 import type { Direction } from './rules';
 import type { Texts } from './texts';
 import { createTones, type Tones } from './tones';
-import { type createPortraits, drawButton, drawPad, drawSprite, type Painted } from './view';
+import { BOLD, type createPortraits, drawButton, drawPad, drawSprite } from './view';
 import type { WorldData } from './worlds/world';
 
 /** Radians per second. */
@@ -28,6 +28,16 @@ const GAP = 1.5;
 const FACINGS: readonly Facing[] = ['down', 'right', 'up', 'left'];
 /** Seconds of the shake of the head when a hero is not open yet. */
 const REFUSAL = 0.4;
+/** The flat view draws the hero in front last. */
+const FLAT_ORDER = [-1, 1, 0] as const;
+
+// Written once: an object made in the frame loop is one more for each picture.
+const BOLD_LEFT = { weight: 'bold', align: 'left' } as const;
+const CARD = { radius: 18 };
+const CARD_EDGE = { radius: 18, stroke: 1.5 };
+const BAR = { radius: 3.5 };
+const RING = { stroke: 1.5 };
+const SHOULDERS = { radius: 5 };
 
 export type Answer = { take: HeroId } | null;
 
@@ -67,6 +77,16 @@ export function createChooser({ data, look, texts, progress, portraits }: Choose
   let theme: Theme | null = null;
   let tones: Tones;
   let scene: SceneLook;
+  /** All that the card says of each hero. Nothing opens while the heroes are shown. */
+  const cards = HERO_IDS.map((id) => {
+    const unlock = UNLOCKS[id];
+    const open = isOpen(progress, id);
+    const goal = unlock.by === 'given' ? texts.given : unlock.by === 'row' ? texts.byRow(unlock.goal, unlock.world) : texts.byLanterns(unlock.goal);
+    const { done, goal: all } = advanceOf(progress, id);
+    return { open, name: texts.heroes[id].name, line: open && unlock.by !== 'given' ? texts.opened : goal, share: done / all, advance: texts.advance(done, all) };
+  });
+  const cardAt = (offset: number) => cards[(((index + offset) % count) + count) % count];
+  const shadows = [{ radius: 7 }, { radius: 15 }] as const;
   const heroAt = (offset: number): HeroId => HERO_IDS[(((index + offset) % count) + count) % count];
 
   const move = (step: 1 | -1): Answer => {
@@ -114,7 +134,7 @@ export function createChooser({ data, look, texts, progress, portraits }: Choose
     // The nearest one comes forward.
     const near = Math.max(0, 1 - Math.abs(x) / GAP);
     const size = 0.72 + 0.48 * near;
-    moment.waited = front && !still && isOpen(progress, id) ? clock : 0;
+    moment.waited = front && !still && cardAt(0).open ? clock : 0;
     poseHero(pose, id, moment);
     r3.push();
     r3.translate(x, near > 0 ? 0 : -0.19, -1.4 * (1 - near));
@@ -181,42 +201,37 @@ export function createChooser({ data, look, texts, progress, portraits }: Choose
         if (colors !== theme) useTheme(colors);
         r.clear(tones.sky);
         r.rect(0, 250, VIEW.width, FIELD_HEIGHT - 250, tones.ground.meadow.base);
-        const dark = (painted: Painted): Painted => ({ ...painted, colors: painted.colors.map(() => tones.shade) });
-        for (const offset of [-1, 1, 0]) {
+        for (const offset of FLAT_ORDER) {
           const id = heroAt(offset);
           // It turns by quarters: the flat view has four pictures of each hero.
           const facing = offset === 0 && !r.reducedMotion ? FACINGS[Math.floor(turn / 0.9) % 4] : 'down';
-          const picture = portraits(tones, colors, id, facing);
+          const picture = portraits(tones, colors, id, facing, cardAt(offset).open ? 'plain' : 'dark');
           const cube = offset === 0 ? 15 : 7;
           const x = VIEW.width / 2 + offset * 128;
-          r.rect(x - cube * 4, 300 - cube, cube * 8, cube * 2.2, tones.shadow, { radius: cube });
-          drawSprite(r, isOpen(progress, id) ? picture : dark(picture), x, 300, cube);
+          r.rect(x - cube * 4, 300 - cube, cube * 8, cube * 2.2, tones.shadow, shadows[offset === 0 ? 1 : 0]);
+          drawSprite(r, picture, x, 300, cube);
         }
       }
-      const id = heroAt(0);
-      const open = isOpen(progress, id);
+      const { open, name, line, share, advance } = cardAt(0);
       // A card with the name, then what is done or left to do.
-      r.rect(20, 12, VIEW.width - 40, 78, colors.raised, { radius: 18 });
-      r.rect(20, 12, VIEW.width - 40, 78, colors.borderStrong, { radius: 18, stroke: 1.5 });
-      r.text(texts.heroes[id].name, VIEW.width / 2, 34, 24, colors.text, { weight: 'bold' });
-      const unlock = UNLOCKS[id];
-      const goal = unlock.by === 'given' ? texts.given : unlock.by === 'row' ? texts.byRow(unlock.goal, unlock.world) : texts.byLanterns(unlock.goal);
-      const { done, goal: all } = advanceOf(progress, id);
-      r.text(open && unlock.by !== 'given' ? texts.opened : goal, VIEW.width / 2, open ? 64 : 58, 15, colors.textSecondary);
+      r.rect(20, 12, VIEW.width - 40, 78, colors.raised, CARD);
+      r.rect(20, 12, VIEW.width - 40, 78, colors.borderStrong, CARD_EDGE);
+      r.text(name, VIEW.width / 2, 34, 24, colors.text, BOLD);
+      r.text(line, VIEW.width / 2, open ? 64 : 58, 15, colors.textSecondary);
       if (!open) {
-        r.rect(44, 74, 180, 7, colors.border, { radius: 3.5 });
-        r.rect(44, 74, Math.max(7, (180 * done) / all), 7, colors.accent, { radius: 3.5 });
-        r.text(texts.advance(done, all), 236, 77, 14, colors.text, { weight: 'bold', align: 'left' });
+        r.rect(44, 74, 180, 7, colors.border, BAR);
+        r.rect(44, 74, Math.max(7, 180 * share), 7, colors.accent, BAR);
+        r.text(advance, 236, 77, 14, colors.text, BOLD_LEFT);
       }
       // One dot for each hero: a ring when it is not open.
       for (let i = 0; i < count; i++) {
         const x = VIEW.width / 2 + (i - (count - 1) / 2) * 20;
-        const on = HERO_IDS[i] === id;
+        const on = i === index;
         r.circle(x, 396, on ? 7.5 : 6, colors.raised);
-        r.circle(x, 396, on ? 6 : 4.5, colors.text, isOpen(progress, HERO_IDS[i]) ? undefined : { stroke: 1.5 });
+        r.circle(x, 396, on ? 6 : 4.5, colors.text, cards[i].open ? undefined : RING);
       }
       const y = drawButton(r, TAKE, open, false);
-      r.text(open ? texts.take : texts.locked, TAKE.x + TAKE.width / 2, y, 20, open ? colors.accentText : colors.text, { weight: 'bold' });
+      r.text(open ? texts.take : texts.locked, TAKE.x + TAKE.width / 2, y, 20, open ? colors.accentText : colors.text, BOLD);
       drawPad(r, pressed);
     },
   };
@@ -227,6 +242,6 @@ export function drawChooseButton(r: Renderer, texts: Texts): void {
   const y = drawButton(r, CHOOSE, false, false);
   const x = CHOOSE.x + 26;
   r.circle(x, y - 6, 6, r.theme.text);
-  r.rect(x - 9, y + 2, 18, 11, r.theme.text, { radius: 5 });
-  r.text(texts.choose, CHOOSE.x + 44, y, 18, r.theme.text, { weight: 'bold', align: 'left' });
+  r.rect(x - 9, y + 2, 18, 11, r.theme.text, SHOULDERS);
+  r.text(texts.choose, CHOOSE.x + 44, y, 18, r.theme.text, BOLD_LEFT);
 }

@@ -61,6 +61,20 @@ function predict(filter: number, left: number, up: number, corner: number): numb
   return toUp <= toCorner ? up : corner;
 }
 
+/** A part of an image. The area is given in shares of its size, from 0 to 1. */
+export function crop({ width, height, channels, data }: Pixels, area: { x: number; y: number; width: number; height: number }): Pixels {
+  const left = Math.round(area.x * width);
+  const top = Math.round(area.y * height);
+  const wide = Math.min(width, Math.round((area.x + area.width) * width)) - left;
+  const tall = Math.min(height, Math.round((area.y + area.height) * height)) - top;
+  const part = new Uint8Array(wide * tall * channels);
+  for (let y = 0; y < tall; y++) {
+    const from = ((top + y) * width + left) * channels;
+    part.set(data.subarray(from, from + wide * channels), y * wide * channels);
+  }
+  return { width: wide, height: tall, channels, data: part };
+}
+
 /** Leaves out the edge of the canvas, where the focus ring comes and goes. */
 const EDGE = 8;
 

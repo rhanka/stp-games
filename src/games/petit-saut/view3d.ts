@@ -14,12 +14,12 @@ import type { HeroId } from './heroes';
 import { FIELD_HEIGHT, VIEW } from './layout';
 import { poseHero } from './motion';
 import {
-  CART_SIZES, COLUMNS, type Direction, DIVE, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, rowAt, sinceDive, type World,
+  CART_SIZES, COLUMNS, depthOf, type Direction, DIVE, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, rowAt, sinceDive, type World,
 } from './rules';
-import { HEIGHTS, type Stage } from './stage';
+import { DIVE_DEPTH, HEIGHTS, type Stage } from './stage';
 import type { Texts } from './texts';
 import { createTones, type GroundTones, type Tones } from './tones';
-import { BOLD, drawControls, drawRecord, scatter } from './view';
+import { BOLD, drawControls, drawRecord, LABEL_SIZE, scatter } from './view';
 import { LANTERN } from './worlds/shared';
 import type { Prop, WorldData } from './worlds/world';
 
@@ -339,15 +339,6 @@ export function createView3D(world: World, init: ViewInit): View3D {
     }
   };
 
-  /** Depth of a diving back: 0 afloat, 1 under water. */
-  const sunk = (item: Item): number => {
-    if (!item.dive) return 0;
-    const since = sinceDive(item, world.time);
-    const left = item.dive.period - DIVE.under - since;
-    if (left < 0) return Math.min(1, -left / 0.25);
-    return Math.max(0, 1 - since / 0.3);
-  };
-
   const drawLane = (r3: Renderer3D, lane: Lane, index: number, sight: number, still: boolean) => {
     const z = -index;
     const y = HEIGHTS[lane.kind];
@@ -376,17 +367,17 @@ export function createView3D(world: World, init: ViewInit): View3D {
   };
 
   const drawFloat = (r3: Renderer3D, built: Built, item: Item, x: number, z: number, backwards: boolean, still: boolean, i: number) => {
-    const depth = sunk(item);
+    const depth = depthOf(item, world.time);
     if (depth < 1) {
       const { hog } = world;
       const ridden = !hog.hop && -z === hog.row && Math.abs(hog.x - x) < item.size / 2 + 0.2 && !world.end;
       const bob = still ? 0 : Math.sin(stage.clock * 1.8 + i * 1.7 - z) * 0.012 - (ridden ? 0.05 * Math.max(0, 1 - stage.moment.landed * 3) : 0);
-      put(r3, built, x, bob - depth * 0.62, z, backwards);
+      put(r3, built, x, bob - depth * DIVE_DEPTH, z, backwards);
     }
     if (!item.dive) return;
     // Bubbles all around before it goes: seen without colours, and long enough to leave.
     const left = item.dive.period - DIVE.under - sinceDive(item, world.time);
-    if (left > DIVE.warn || left < -DIVE.under + 0.35) return;
+    if (left > DIVE.warn || left < -DIVE.under + DIVE.rise) return;
     for (let bubble = 0; bubble < 6; bubble++) {
       const phase = (world.time * 2.4 + bubble * 0.37) % 1;
       const side = bubble % 2 === 0 ? 1 : -1;
@@ -513,7 +504,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
         // The letters follow the size of the board, near or far.
         // Half a board is still read: only one that is fully out has no number.
         if (project(camera, SIGN_X, SIGN_Y, z, point) || point[0] > -20) {
-          r.text(String(index), point[0], point[1], right - point[0], r.theme.text, BOLD);
+          r.text(String(index), point[0], point[1], Math.max(LABEL_SIZE, right - point[0]), r.theme.text, BOLD);
         }
       }
       if (record > 0 && project(camera, COLUMNS - 1, 0.3, -(record + 0.5), point)) drawRecord(r, texts, record, point[1]);

@@ -5,11 +5,15 @@
 import { createEffects, type Effects } from './effects';
 import { heightOf, type Moment } from './motion';
 import type { HeroId } from './heroes';
-import { BUMP_TIME, COLUMNS, type Direction, END_TIME, type Row, rowAt, SLIDE_TIME, SPRING_TIME, type World } from './rules';
+import { BUMP_TIME, COLUMNS, depthOf, type Direction, END_TIME, logAt, type Row, rowAt, SLIDE_TIME, SPRING_TIME, type World } from './rules';
 
 /** Height of the ground in metres: whole cubes. */
 export const HEIGHTS: Readonly<Record<Row['kind'], number>> = { meadow: 0.25, path: 0.125, stream: 0 };
 const FLOAT_TOP = 0.25;
+/** Metres that a diving back goes down. */
+export const DIVE_DEPTH = 0.62;
+/** Height of the hero at the first moment of a splash. It goes down to there with a back that dives. */
+const SPLASH_TOP = 0.14;
 /** Height on which the hero stands. */
 export const standingOn = (row: Row): number => (row.kind === 'stream' ? FLOAT_TOP : HEIGHTS[row.kind]);
 
@@ -71,7 +75,7 @@ export function createStage(world: World, hero: () => HeroId): Stage {
       moment.end = t;
       moment.water = end.cause === 'water';
       if (moment.water) {
-        place.ground = place.under = -0.06 + 0.2 * (1 - t);
+        place.ground = place.under = SPLASH_TOP - 0.2 * t;
         return;
       }
       // Moves to the near side of the path while the cart waits.
@@ -80,6 +84,10 @@ export function createStage(world: World, hero: () => HeroId): Stage {
       place.row = hog.row - 0.74 * t;
       place.ground = place.under = mix(place.ground, near, Math.min(1, t * 1.6));
       return;
+    }
+    if (row.kind === 'stream' && !hog.hop) {
+      const log = logAt(row, hog.x, world.time);
+      if (log) place.ground = place.under = Math.max(SPLASH_TOP, FLOAT_TOP - DIVE_DEPTH * depthOf(log, world.time));
     }
     if (hog.hop) {
       const { fromRow, fromX, toRow, toX, elapsed, time } = hog.hop;

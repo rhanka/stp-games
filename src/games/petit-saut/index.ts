@@ -5,7 +5,7 @@ import { type Answer, createChooser, drawChooseButton } from './chooser';
 import { CHOOSE, inside, padAt, VIEW } from './layout';
 import type { HeroId } from './heroes';
 import { isOpen, progress, TRACE_TIME } from './progress';
-import { createWorld, type Direction, hurry, isOver, requestHop, rowAt, stepWorld } from './rules';
+import { createWorld, type Direction, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
 import { createStage } from './stage';
 import { fr as texts } from './texts';
 import { createFlatView, createPortraits } from './view';
@@ -74,7 +74,7 @@ function create(ctx: GameContext): GameInstance {
     if (chooser) return texts.showing(texts.heroes[chooser.shown].name, isOpen(progress.current, chooser.shown));
     if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
     const ahead = rowAt(world, world.hog.row + 1);
-    return words.ahead[ahead.kind === 'path' && (ahead.ice || ahead.belt) ? 'special' : ahead.kind];
+    return words.ahead[ahead.kind !== 'meadow' && isSpecial(ahead) ? 'special' : ahead.kind];
   };
 
   const status = signal(describe());

@@ -116,6 +116,22 @@ describe('choice of the hero', () => {
     }
   });
 
+  it.each(['2d', '3d'])('makes no object for a picture: the same ones come back, in %s', (vue) => {
+    progress.introduced = true;
+    const game = create({ vue });
+    press(game, 'secondary');
+    /** Every colour, option and list given to the renderer. */
+    const given = () => flat(game).calls.flatMap(({ method, args }) =>
+      (method === 'poly' ? args.slice(1) : args).filter((arg) => typeof arg === 'object' && arg !== null));
+    for (const id of HERO_IDS) {
+      given();
+      const [first, second] = [given(), given()];
+      expect(second.length, id).toBe(first.length);
+      expect(second.every((arg, i) => arg === first[i]), id).toBe(true);
+      press(game, 'right');
+    }
+  });
+
   it('keeps its texts inside their boxes, in both languages', () => {
     const { measureText } = createRecordingRenderer(meta.view);
     for (const texts of [fr, en]) {
