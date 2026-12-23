@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { SoundEffect } from '../core/contract';
+import { createEngine } from './door';
 import { EFFECTS } from './effects';
-import { createEngine } from './engine';
 import { createTestAudio, measure } from './testing';
 import { scoreOf } from './worlds/testing';
 

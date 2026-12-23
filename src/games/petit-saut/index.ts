@@ -8,6 +8,7 @@ import { chapterAt, type Idea } from './chapters';
 import { createChooser, drawChooseButton } from './chooser';
 import { createCounter, type Feats } from './feats';
 import { CELL, FIELD_HEIGHT, inside, layoutFor, padAt, UPRIGHT, VIEW, within } from './layout';
+import { createMood } from './mood';
 import { PATH, PRINTS, printsOf, stepOf, stepsDone } from './path';
 import { isWorldOpen, progress, TRACE_TIME } from './progress';
 import { createWorld, type Direction, GIANT, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
@@ -87,6 +88,7 @@ function create(ctx: GameContext): GameInstance {
   let layout = UPRIGHT;
   const stage = createStage(world, () => hero, wake);
   const listen = createSounds(ctx.sound, world);
+  const feel = createMood(world);
   const init = { data, stage, texts, record, trail: wake };
   const look: Look = ctx.options.aspect === 'doux' ? 'doux' : 'pixels';
   const portraits = createPortraits();
@@ -137,6 +139,8 @@ function create(ctx: GameContext): GameInstance {
   const best = signal(0);
   /** A giant has the drums with it: the music rises with it, and comes down when it is small again. */
   const drums = signal(giants);
+  /** What a series, a danger or a breath adds to it. */
+  const mood = signal(0);
   const outcome = signal<Outcome | null>(null);
   /** Row at the camera of the flat view; it glides after the hero. */
   let camera = 0;
@@ -321,6 +325,7 @@ function create(ctx: GameContext): GameInstance {
     else if (world.end || landed || !world.hog.hop) status.value = describe();
     best.value = giants ? world.tally.tossed : world.best;
     drums.value = world.giant !== null && !world.giant.leaving;
+    mood.value = feel(dt);
     if (world.best > 0) tellChapter();
     // At once: the page can be closed at any time.
     if (world.tally.lanterns !== lanterns || (counted && progress.finishes(data.id, counter.feats, kept.feats))) keep();
@@ -333,8 +338,9 @@ function create(ctx: GameContext): GameInstance {
     outcome,
     hint,
     written,
-    place: data.id,
-    tension: computed(() => Math.min(1, best.value / 80 + (drums.value ? GIANT_TENSION : 0))),
+    // A calm round has a calmer version of the music of its world.
+    place: world.pace === 'calme' ? `${data.id} calme` : data.id,
+    tension: computed(() => Math.min(1, Math.max(0, best.value / 80 + mood.value + (drums.value ? GIANT_TENSION : 0)))),
     fit(shape) {
       layout = layoutFor(shape);
       solid?.fit(layout);

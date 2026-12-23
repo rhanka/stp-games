@@ -28,7 +28,7 @@ it('names a music that exists, for the game and for places that it has', () => {
   for (const [id, { music, musicAt = {} }] of written) {
     for (const one of [...(music ? [music] : []), ...Object.values(musicAt)]) expect(WORLDS, id).toHaveProperty(one);
     const options = Object.values(modules[id].meta.options ?? {}).flatMap(({ choices }) => choices.map(({ value }) => value));
-    expect(options, id).toEqual(expect.arrayContaining(Object.keys(musicAt)));
+    expect(options, id).toEqual(expect.arrayContaining(Object.keys(musicAt).map((place) => place.replace(/ calme$/, ''))));
   }
 });
 

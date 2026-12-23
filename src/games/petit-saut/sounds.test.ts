@@ -73,12 +73,11 @@ it('tells the time of a giant without tiring the ear, and the music rises for th
     Object.assign(world.hog, { row: at, x: column === 0 ? 1 : column - 1 });
     world.best = at;
     advance(game, STEP);
-    const before = game.tension!.value;
     heard = [];
     press(game, column === 0 ? 'left' : 'right');
     advance(game, 0.3);
     expect(heard).toEqual(['hop', 'step']);
-    expect(game.tension!.value).toBeCloseTo(Math.min(1, before + 0.35));
+    expect(game.tension!.value).toBeCloseTo(Math.min(1, game.score.value! / 80 + 0.35)); // no series, no breath: the giant only
     heard = [];
     let time = 0;
     for (; !heard.includes('capture'); time += STEP) {
@@ -90,7 +89,10 @@ it('tells the time of a giant without tiring the ear, and the music rises for th
     expect(heard.length).toBeLessThanOrEqual(time / GIANT.hop + 1);
     expect(heard).toContain('bump');
     expect(['step', 'hop', 'error', 'tap'].filter((effect) => heard.includes(effect as SoundEffect))).toEqual([]);
-    expect(game.tension!.value).toBeCloseTo(Math.min(1, game.score.value! / 80));
+    // Back to what the rows give, moved by the play of the moment only.
+    const rows = game.score.value! / 80;
+    expect(game.tension!.value).toBeGreaterThanOrEqual(Math.min(1, rows) - 0.201);
+    expect(game.tension!.value).toBeLessThanOrEqual(Math.min(1, rows + 0.251));
   }
 });
 
