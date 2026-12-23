@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { allowed, ANSWER, follow, gameClock, limitPlay, TEST_LIMIT } from '../../../e2e/pace';
+import { ANSWER, answers, gameClock, TEST_LIMIT } from '../../../e2e/pace';
 import type { PlayFullRound } from '../../../e2e/play';
 import { tied } from '../../core/words';
-import { CUSTOMERS_A_DAY, fullRound, SECONDS } from './fullRound';
+import { CUSTOMERS_A_DAY, fullRound } from './fullRound';
 
 /** A whole day at the first level. A tap that does not do its work leaves another number on the counter: "Donner" says so. */
 const play: PlayFullRound = async ({ page, status, start, tap }) => {
@@ -11,9 +11,8 @@ const play: PlayFullRound = async ({ page, status, start, tap }) => {
   const seed = Number(test.info().annotations.find(({ type }) => type === 'seed')!.description);
   const taps = fullRound(seed, '20');
   await start();
-  // Counted in the time of the game: a slow browser plays more slowly, and is given the time it needs.
-  const look = limitPlay(await gameClock(page), allowed(SECONDS));
-  const until = (come: () => Promise<boolean>) => follow(look, come, (milliseconds) => page.waitForTimeout(milliseconds));
+  // Counted in the time of the game, for each answer: a slow browser or a slow script only makes the round longer.
+  const until = answers(await gameClock(page), (milliseconds) => page.waitForTimeout(milliseconds));
   const says = (text: string) => until(async () => tied((await status.textContent())?.trim() ?? '') === tied(text));
   for (const [turn, next] of taps.entries()) {
     await tap(next.x, next.y);

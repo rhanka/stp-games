@@ -10,11 +10,11 @@ export interface GameShape {
   script: boolean;
   /** Seconds of its full round, when it is a long one: `round` in its checks.json. */
   long?: number;
-  /** Its job also runs the tests that are needed once: see ONCE. */
-  once?: Partial<Record<Step, number[]>>;
+  /** Seconds of the tests that are needed once, which its job also runs: see ONCE. */
+  once?: number[];
 }
 
-/** The parts of a browser job. The release workflow only runs the first one. */
+/** The parts of a browser job. The release workflow only runs the first one, and the two others only report. */
 export const STEPS = ['check', 'ergonomics', 'film'] as const;
 export type Step = (typeof STEPS)[number];
 
@@ -25,6 +25,8 @@ export type Step = (typeof STEPS)[number];
 export const COST = {
   /** For each view, then the full round of a script. */
   check: { phone: 31, desktop: 19, script: 20 },
+  /** The short check, for each view, which it opens twice: an estimate, two thirds of the phone test, until a run of the CI gives its times. */
+  short: { flat: 22, solid: 30 },
   /** What the 3D view of a game adds to its checks. */
   solid: { phone: 19, desktop: 9, ergonomics: 5 },
   /** For each view. */
@@ -39,16 +41,26 @@ export const COST = {
  */
 export const LONG_ROUND = 200;
 
-/** Seconds of the tests that a whole run needs once, by file of e2e/. The job that plays the witness runs them. */
+/**
+ * Seconds of the tests that a whole run needs once, by file of e2e/: the slowest time in runs 51396150289 and 51362771675. The job that plays the
+ * witness runs them.
+ */
 export const ONCE: Record<string, number[]> = {
-  'catalogue.spec.ts': [6, 3, 2],
-  'ergonomics.spec.ts': [2, 3],
-  'games.spec.ts': [5, 2],
-  'language.spec.ts': [24, 22, 19, 19, 3, 3, 3], // every game in both languages; timed on a computer: no run of the CI has given its times yet
-  'learning.spec.ts': [14, 1],
-  'ratings.spec.ts': [19, 3, 2, 1, 1],
-  'view.spec.ts': [55], // estimated from the phone test of chess on the same computer: not timed in the CI yet
+  'catalogue.spec.ts': [13, 7, 4, 3, 2, 1],
+  'debugger.spec.ts': [5, 3],
+  'games.spec.ts': [7, 1],
+  'language.spec.ts': [3, 3, 2], // and WORDS
+  'learning.spec.ts': [16, 1],
+  'loading.spec.ts': [20, 12, 6, 3, 3, 2],
+  'ratings.spec.ts': [23, 5, 2, 2, 2],
+  'sound.spec.ts': [29, 15],
+  'view.spec.ts': [17],
+  'voice.spec.ts': [5],
 };
+/** Seconds of language.spec.ts for the first words of each game of the run, in one language: runs 51398758220 and 51401242198. */
+const WORDS = 3.3;
+/** Its four tests: two languages, half of the games each. */
+export const wordsOf = (games: number): number[] => Array.from({ length: 4 }, () => Math.ceil(Math.ceil(games / 2) * WORDS));
 /** For a new file of shared tests, until its times are written above. */
 export const NEW_SPEC = 30;
 /** Before the first test: installation, build, browser. */
@@ -80,51 +92,69 @@ const SPARE_SECONDS = 60;
 /** No film starts later than this after the start of its step: the last one still ends within the limit of the step. */
 export const LAST_FILM_MS = MINUTES.film * 60_000 - FILM.testMs - 30_000;
 
-const repeat = (times: number, seconds: number[]) => Array.from({ length: times }, () => seconds).flat();
-
-/** Seconds of each test of a game, in each step. */
-export function testsOf({ views, script, long, once }: GameShape): Record<Step, number[]> {
-  const { check, solid, ergonomics, film } = COST;
-  // With a long round, a film lasts until the script is cut, and the ergonomics checker until its own limit.
-  const ending = long ? FILM.scriptMs / 1000 + 10 : script ? film.script : 0;
-  const checker = long ? FILM.limitMs / 1000 + 5 : ergonomics;
-  return {
-    check: [
-      check.phone, check.desktop, ...(views > 1 ? [check.phone + solid.phone, check.desktop + solid.desktop] : []), ...(script ? [long ?? check.script] : []),
-      ...(once?.check ?? []),
-    ],
-    ergonomics: [checker, ...(views > 1 ? [long ? checker : checker + solid.ergonomics] : []), ...(once?.ergonomics ?? [])],
-    film: [...repeat(views, [film.phone + ending, film.desktop, film.small + ending]), ...(once?.film ?? [])],
-  };
+/** The label of a choice of the option `vue`. */
+export type View = '2D' | '3D';
+/** What a job runs in one piece: the tests of one step for a game, or for one of its views. */
+export interface Unit {
+  step: Step;
+  game: string;
+  /** The short check, in place of the whole one. */
+  short?: true;
+  /** Null: every view of the game. */
+  view: View | null;
+  /** Seconds of each test. */
+  tests: number[];
 }
 
 export const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 
-/** Sum of all the tests of a game. */
-export const weightOf = (game: GameShape, steps: readonly Step[] = STEPS) => sum(steps.flatMap((step) => testsOf(game)[step]));
+/** The whole check of a game, or only the short one. */
+export function checkOf({ id: game, views, script, long, once = [] }: GameShape, short = false): Unit {
+  const { check, solid } = COST;
+  if (short) return { step: 'check', game, short, view: null, tests: [COST.short.flat, ...(views > 1 ? [COST.short.solid] : [])] };
+  return { step: 'check', game, view: null, tests: [
+    check.phone, check.desktop, ...(views > 1 ? [check.phone + solid.phone, check.desktop + solid.desktop] : []), ...(script ? [long ?? check.script] : []), ...once,
+  ] };
+}
+
+/** What only reports, for each view of a game: the ergonomics checker, then the films. */
+export function reportsOf({ id: game, views, script, long }: GameShape): Unit[] {
+  const { solid, ergonomics, film } = COST;
+  // With a long round, a film lasts until the script is cut, and the ergonomics checker until its own limit.
+  const ending = long ? FILM.scriptMs / 1000 + 10 : script ? film.script : 0;
+  const checker = long ? FILM.limitMs / 1000 + 5 : ergonomics;
+  const own: (View | null)[] = views > 1 ? ['2D', '3D'] : [null];
+  return [
+    ...own.map((view): Unit => ({ step: 'ergonomics', game, view, tests: [!long && view === '3D' ? checker + solid.ergonomics : checker] })),
+    ...own.map((view): Unit => ({ step: 'film', game, view, tests: [film.phone + ending, film.desktop, film.small + ending] })),
+  ];
+}
+
+/** Time of tests that take `total` seconds together, and `longest` for the longest one. */
+export const wallOf = (total: number, longest: number) => (total - longest) / WORKERS + longest;
 
 /**
  * Longest time that each step can take: with tests given in turn to the free worker, the last one starts at the latest when the others
  * are shared evenly.
  */
-export function stepSeconds(games: readonly GameShape[]): Record<Step, number> {
-  const tests = games.map(testsOf);
+export function stepSeconds(units: readonly Unit[]): Record<Step, number> {
   const wall = (step: Step) => {
-    const own = tests.flatMap((game) => game[step]);
-    const longest = Math.max(0, ...own);
-    return (sum(own) - longest) / WORKERS + longest;
+    const own = units.filter((unit) => unit.step === step).flatMap(({ tests }) => tests);
+    return wallOf(sum(own), Math.max(0, ...own));
   };
   return { check: wall('check'), ergonomics: wall('ergonomics'), film: wall('film') };
 }
 
 /** Longest time that a job plays, without its installation. */
-export const playSeconds = (games: readonly GameShape[], steps: readonly Step[] = STEPS) => sum(steps.map((step) => stepSeconds(games)[step]));
+export const playSeconds = (units: readonly Unit[]) => sum(Object.values(stepSeconds(units)));
 
-/** Even on the slowest runner seen, each step ends before its limit, and every film starts. */
-export function fits(games: readonly GameShape[], steps: readonly Step[] = STEPS): boolean {
-  const seconds = stepSeconds(games);
-  const limits = { check: MINUTES.check * 60 - SPARE_SECONDS, ergonomics: MINUTES.ergonomics * 60 - SPARE_SECONDS, film: LAST_FILM_MS / 1000 };
-  return steps.every((step) => seconds[step] * SLOW <= limits[step]);
+/** What a step may last at the cost of the table: even on the slowest runner seen, it ends before its limit, and every film starts. */
+export const STEP_LIMITS: Readonly<Record<Step, number>> = {
+  check: (MINUTES.check * 60 - SPARE_SECONDS) / SLOW, ergonomics: (MINUTES.ergonomics * 60 - SPARE_SECONDS) / SLOW, film: LAST_FILM_MS / 1000 / SLOW,
+};
+export function fits(units: readonly Unit[]): boolean {
+  const seconds = stepSeconds(units);
+  return STEPS.every((step) => seconds[step] <= STEP_LIMITS[step]);
 }
 
 /** Time of a whole run: each job goes to the first free place, after the installation. `pace` is 1 at the cost of the table. */

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { ids } from './catalogue';
+import { readUsers } from './graph';
 
 const directory = join(import.meta.dirname, '../.github/workflows');
 const ci = readFileSync(join(directory, 'ci.yml'), 'utf8');
@@ -42,7 +43,8 @@ test.each([
 });
 
 test('only a pull request is compared, and a run on main goes to its end', () => {
-  expect(jobs.get('plan')).toContain("BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}\n");
+  for (const id of ['plan', 'check']) expect(jobs.get(id), id).toContain("BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}\n");
+  expect(jobs.get('check')).toContain('- run: npm run check\n        env:\n          TEST_GAMES: ${{ steps.units.outputs.games }}\n');
   expect(ci).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n");
 });
 
@@ -54,10 +56,12 @@ test('a release is signed only after every part of its browser check, or a proof
   expect(proof).toMatch(/- id: plan\n {8}if: \$\{\{ steps\.proof\.outputs\.run == '' \}\}\n {8}run: node e2e\/plan\.ts\n {8}env:\n {10}STEPS: check\n\n/);
   expect(proof).toContain('shards: ${{ steps.plan.outputs.shards }}\n');
   expect(parts.get('proof')).toContain('fetch-depth: 0\n'); // without the tags, every game
-  for (const line of ['COMMIT: @{{ needs.build.outputs.commit }}', 'SITE: @{{ needs.build.outputs.site }}', 'GAMES: @{{ steps.changed.outputs.games }}']) {
+  for (const line of ['COMMIT: @{{ needs.build.outputs.commit }}', 'SITE: @{{ needs.build.outputs.site }}', 'GAMES: @{{ steps.changed.outputs.games }}', 'SHORT: @{{ steps.changed.outputs.short }}']) {
     expect(parts.get('proof')).toContain(line.replace('@', '$'));
   }
   expect(parts.get('check')).toContain('- run: npm run check\n');
+  expect(release).not.toContain('TEST_GAMES'); // the unit tests of every game
+  expect(proof).toMatch(/- id: proof\n {8}run: node e2e\/proof\.ts\n {8}env:\n(?: {10}.*\n)*? {10}BASE: \$\{\{ steps\.published\.outputs\.base \}\}\n/);
   expect(parts.get('browser')).toContain('include: ${{ fromJSON(needs.proof.outputs.shards) }}');
   for (const id of ['archive', 'browser']) expect(parts.get(id), id).toContain('artifact-ids: ${{ needs.build.outputs.artifact }}');
   // A condition such as always() lets a job run after a failure: each one is written here.
@@ -114,7 +118,7 @@ test('the lines for the host come first in the notes, as data; without them, no 
     chmodSync(join(bin, 'gh'), 0o755);
     const publish = (NOTES: string, more: Record<string, string> = {}) => execFileSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
       cwd: directory, stdio: 'pipe',
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, NOTES, VERSION: '1.2.3', COMMIT: 'abc', PLAYED: 'the-run', GAMES: 'briques,serpent', SINCE: 'v1.2.2', PROOF: 'the-run', GITHUB_REPOSITORY: 'owner/name', ...more },
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, NOTES, VERSION: '1.2.3', COMMIT: 'abc', PLAYED: 'the-run', GAMES: 'briques,serpent', SHORT: '', SINCE: 'v1.2.2', PROOF: 'the-run', GITHUB_REPOSITORY: 'owner/name', ...more },
     });
     for (const missing of ['', 'null', 'not JSON']) expect(() => publish(missing), missing).toThrow();
     expect(existsSync(join(directory, 'called'))).toBe(false);
@@ -129,6 +133,8 @@ test('the lines for the host come first in the notes, as data; without them, no 
     expect(args).not.toContain('hacked');
     expect(existsSync(join(directory, 'hacked'))).toBe(false);
 
+    publish('"a"', { SHORT: 'dames,echecs' });
+    expect(readFileSync(join(directory, 'notes.md'), 'utf8')).toContain('briques, serpent. By the short check: dames, echecs. The others');
     // Everything was played here, then no version to compare with.
     publish('"a"', { PROOF: '' });
     expect(readFileSync(join(directory, 'notes.md'), 'utf8')).toContain('by the-run: briques, serpent.\n');
@@ -154,6 +160,15 @@ test('no workflow puts an expression inside a command', () => {
   }
 });
 
+test('a job of CI runs the parts that have something to play, and no other', () => {
+  const play = jobs.get('play')!;
+  for (const [name, value] of Object.entries({ GAMES: 'games', SHORT: 'short', ERGONOMICS: 'ergonomics', FILMS: 'films' })) expect(play).toContain(`E2E_${name}: \${{ matrix.${value} }}\n`);
+  expect(play).toContain('E2E_RUN: ${{ needs.plan.outputs.played }}\n');
+  expect(play).toContain('- if: matrix.games || matrix.short\n        run: npm run e2e\n');
+  expect(play).toContain('- if: (success() || failure()) && matrix.ergonomics\n        run: npm run ergonomics\n');
+  expect(play).toContain('- if: (success() || failure()) && matrix.films\n        run: npm run visual\n');
+});
+
 test('every job that plays has its games, so its limit', () => {
   for (const workflow of [ci, release]) {
     for (const [id, text] of jobsOf(workflow)) if (text.includes('npm run e2e\n')) expect(text, id).toContain('E2E_GAMES: ${{ matrix.games }}');
@@ -165,6 +180,13 @@ test('the short check of the archive has its tests, and the browser never waits 
   expect(scripts['e2e:archive']).toContain('--grep @archive games.spec.ts');
   expect(readFileSync(join(import.meta.dirname, 'games.spec.ts'), 'utf8').match(/tag: '@archive'/g)).toHaveLength(2);
   expect(ci + release).not.toMatch(/playwright install|with-deps/);
+});
+
+test('what the workflows run to choose or to prove is known as such: a change of it plays every game', () => {
+  const run = new Set([...(ci + release).matchAll(/node (e2e\/[\w/-]+\.ts)/g)].map(([, file]) => file));
+  expect([...run].sort()).toEqual(expect.arrayContaining(['e2e/plan.ts', 'e2e/proof.ts', 'e2e/published.ts', 'e2e/units.ts']));
+  const { choosing } = readUsers(ids);
+  expect([...run].filter((file) => !choosing.has(file))).toEqual(['e2e/visual/make-sheet.ts']); // it only reports
 });
 
 test('no workflow names a game: a new one needs no edit', () => {

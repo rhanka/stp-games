@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { allowed, ANSWER, follow, gameClock, limitPlay, TEST_LIMIT } from '../../../e2e/pace';
+import { ANSWER, answers, gameClock, TEST_LIMIT } from '../../../e2e/pace';
 import type { PlayFullRound } from '../../../e2e/play';
 import { tied } from '../../core/words';
-import { fullRound, SECONDS } from './fullRound';
+import { fullRound } from './fullRound';
 import { BANDS } from './rules';
 import { texts } from './texts';
 
@@ -13,9 +13,8 @@ const play: PlayFullRound = async ({ page, status, start, tap }) => {
   const seed = Number(test.info().annotations.find(({ type }) => type === 'seed')!.description);
   const taps = fullRound(seed, 'a');
   await start();
-  // Counted in the time of the game: a slow browser plays more slowly, and is given the time it needs.
-  const look = limitPlay(await gameClock(page), allowed(SECONDS));
-  const until = (come: () => Promise<boolean>) => follow(look, come, (milliseconds) => page.waitForTimeout(milliseconds));
+  // Counted in the time of the game, for each answer: a slow browser or a slow script only makes the round longer.
+  const until = answers(await gameClock(page), (milliseconds) => page.waitForTimeout(milliseconds));
   for (const [turn, { x, y, says }] of taps.entries()) {
     await tap(x, y);
     // The end itself tells about the last touch.

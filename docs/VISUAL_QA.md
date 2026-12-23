@@ -3,7 +3,7 @@
 Films one round of every game, measures how it plays, and gives a grid to the person or the vision model that looks at the pictures.
 It reports and never judges by itself. Only a page wider than its screen, a console error, a request to another origin or a page that loads itself again fails the job. A film that is slow,
 cut or impossible to start never does: the sheet counts such films first, and says for each one what is not covered. A round that cannot be
-opened fails the game check, which plays the same games before, in the same job.
+opened fails the game check, which plays the same games in the same run.
 
 ## Where to find it
 
@@ -12,25 +12,51 @@ game with the status text and the actions played under them. The table is also i
 
 | Run | Games |
 | --- | --- |
-| Pull request that only changes some games | these games and one witness, `WITNESS` in `e2e/selection.ts`, whose job also checks the catalogue |
-| Any other pull request | all |
-| Push to `main` | all |
-| Every day at 07:23 UTC | all |
-| On demand: Actions, CI, *Run workflow* | all, or the ids given |
+| Pull request | by the files that it changes, see below |
+| Push to `main` | all, whole |
+| Every day at 07:23 UTC | all, whole |
+| On demand: Actions, CI, *Run workflow* | all, or the ids given, whole |
 
-A pull request is limited only when each file it changes is in `src/games/<id>/`, in `docs/`, a `.md` file at the root, a unit test (`*.test.ts`, `*.unit.ts`), or `package.json` and `package-lock.json` with
-another `"version"` of the project and no other difference. Everything else plays every game: common code, checks, packages, configurations, workflows, a path that is not known, a game that is removed,
-and a game whose files are imported by other code (`commonGames` reads the imports). The summary of the job `plan` gives the reason.
+A game is played **whole**, or by the **short check**.
+
+- Whole (`e2e/games.spec.ts`): phone and desktop, each view, and a full round when the game has a script, `play.e2e.ts`. Eight games have none today: briques, cascade, dames, demineur, jardin-des-nombres, reversi, serpent and
+  solitaire. No browser test wins or loses a round of those; their rules have unit tests.
+- Short check (`e2e/short.spec.ts`): each view opens, is drawn, answers to a gesture and writes no error. The same round is played twice on the phone, from the same seed and with the same frames (`e2e/twins.ts`): the canvas must show something else
+  with gestures than without, so neither a movement of the game alone nor a change of the status passes for an answer, and it must still be drawn. Then the board has its place and its proportions on a phone and on a tablet, and on the tablet
+  some small parts of the canvas are looked at: one of them must be drawn. The pictures in 3D have the level *Fluide*.
+
+In a pull request:
+
+| Changed file | Played whole | Short check |
+| --- | --- | --- |
+| In `src/games/<id>/` | this game, and any other one that uses the file | |
+| Shared by some games, such as `src/gl3d/board/` | the games that use it | |
+| Behind every game: the shell, the input, the sound, `public/`, the build of the page with `vite.config.ts`, the driver of the tests, the configurations of Playwright | four games, `REPRESENTATIVES` in `e2e/selection.ts` | all the others |
+| Only for the tests run once, such as `e2e/voice.spec.ts`, or in `UNSEEN`, the short list of `e2e/graph.ts`: types, helpers of the unit tests, licences, measures taken by hand | | |
+| What chooses or proves (`e2e/plan.ts`, `e2e/proof.ts` and what they import), `scripts/`, a dependency, `tsconfig.json`, a workflow, and any other file that the graph does not reach | all | |
+| Removed | as before its removal: the games that used it | the same |
+| `docs/`, a `.md` at the root, a unit test, unless something in the browser reads it; the version of the project alone | | |
+
+The films and the [ergonomics checker](ERGONOMICS.md) take over half of the time of a game, and only report. In a pull request they are made for the games whose own files change and, when a shared file changes, for the games of `REPRESENTATIVES` that
+use it. A run of every game makes them all. The check, the checker and the films of a game, and its two views, can be in different jobs: `play (…)` checks games, `short (…)` gives the short check and `look (…)` only reports.
+
+One witness, `WITNESS`, is played whole in every case, and its job runs once the tests of the shell itself: catalogue, loading, sound, ratings, educational mode.
+Who uses a file is read from the imports (`e2e/graph.ts`), never from a list: a new game or a new file needs no edit. An import of types alone does not count, since nothing is left of it in the browser. `e2e/graph.unit.ts` compares
+the graph with the imports that the bundler follows, and with the files that the build reads to make up the cards of each language. The uses before the change and after it count together (`e2e/changes.ts`). The summary of the job `plan` gives the reason of each choice.
 
 What is proved where:
 
 | Step | Types, unit tests, build | Games in the browser |
 | --- | --- | --- |
-| Pull request, required to merge | all | the changed ones and the witness, or all |
+| Pull request, required to merge | types, build and shared unit tests: all; unit tests of the games: those that the change reaches | by the table above |
 | CI on `main`, after the merge | all | all. A run that has started is not cancelled; of the pushes that wait behind it, GitHub keeps the last one |
-| Release | all, by the run of its pull request for the same tree, or by itself | by that run, those that can have changed since the last published version and the witness; without such a proof, all; always one game from the archive ([RELEASE.md](RELEASE.md)) |
+| Release | by the run of its pull request for the same tree, when it ran the unit tests of every game that changed since the last published version; or all, by itself | by that run, what the table above asks for since the last published version; without such a proof, all, whole; always one game from the archive ([RELEASE.md](RELEASE.md)) |
 
-So a defect that a game causes in another one, without any import, is seen by the run of `main`, after the merge or the next night, and no more before the release: look at that run.
+The unit tests of a game are those of its directory, with its cases in `e2e/hands.unit.ts` and `e2e/plays.unit.ts`. They run when a file that they use changes, through any import (`e2e/units.ts`), and for every game when the change is in what goes
+through all of them, a dependency, a configuration, what chooses or a file that the graph does not reach. `TEST_GAMES=serpent npm run check` does the same on a computer.
+
+So two kinds of defects are seen by the run of `main` alone, after the merge or the next night, and no more before the release: one that a game causes in another without any import, and one that a file behind every game causes
+late in the round of a game that only had the short check. Look at that run: when a game is red, its summary begins with its name and its failed tests (`e2e/red-reporter.ts`), and an annotation gives them too.
 
 On your computer, after `npm run build` and `npx playwright install chromium`: `E2E_GAMES=serpent npm run visual`, then `npm run sheet`
 (Node 22.18 or later; run `npm run ergonomics` before it to have its report), and open `e2e-output/sheet/index.html`.
@@ -67,7 +93,7 @@ The red square under each picture is 44 CSS px at the scale of the picture.
 | Frames per second, longest frame | two seconds of play | the runner draws in software: compare games of one run, never with a real phone | under half of the median of the run, 2D and 3D together, or a frame over 250 ms |
 | Round finished by touch, by keyboard | end panel reached by the script or the blind player | `not verified` means not reached, not impossible | not reached |
 
-Hidden, touching, cut and tiny texts, targets, repeated texts and a board that shrinks at the end belong to the [ergonomics checker](ERGONOMICS.md), which runs on the same games in the same jobs. The sheet shows its
+Hidden, touching, cut and tiny texts, targets, repeated texts and a board that shrinks at the end belong to the [ergonomics checker](ERGONOMICS.md), which runs on the same games in the same run. The sheet shows its
 defects, new or known, what it did not cover and its picture, for each view of each game.
 
 ## Review grid
@@ -100,21 +126,21 @@ Review each view as a game: `petit-saut 3D | …`.
 
 ## Duration
 
-The games are split between parallel jobs by what their tests cost, with two tests at a time in each job. `e2e/cost.ts` holds the costs and the limits.
+The games are split between parallel jobs by what their tests cost, with two tests at a time in each job. A job plays for four minutes at most as long as the account can run them all at once, 20. `e2e/cost.ts` holds the costs and the limits.
 A unit test computes the sums below from them, and fails when this page does not show the same ones or when a job could go past a limit.
 
 | Seconds of tests | Usual | Slowest seen, used for the sums |
 | --- | --- | --- |
 | Game check, per view: phone, desktop | 18 + 11 | 31 + 19 |
 | The same for a 3D view, on top | | 19 + 9 |
+| Short check, per view: flat, 3D | | 14, 18: an estimate, not timed in the CI yet |
 | Full round, for a game with a script | 8 to 16 | 20 |
 | Longer full round | | `round` in `src/games/<id>/checks.json` |
 | Ergonomics checker, per view | 55 | 80, and 5 more in 3D |
 | Film, per view: phone, desktop, smallest | 41 + 25 + 18 | 60 + 50 + 25 |
 | Longer film on the two touch screens, for a game with a script | | 30 |
-| Tests needed once: catalogue, first tap, ratings, educational mode, debugger | 50 | 64 |
-| Also once: the board that turns and goes from 3D to 2D, an estimate, not timed in the CI yet | | 55 |
-| Also once: every game in both languages, on the smallest screen, timed on a computer: no run of the CI has given its times yet | | 93 |
+| Tests needed once: catalogue, first tap, loading, sound, voice, ratings, educational mode, debugger, languages of the pages, a board that turns | 175 | 217 |
+| Also once: the first words of each game of the run in both languages, on the smallest screen | 5 | 7 |
 | Installation, build, browser | 25 | 50 |
 | First and last job | 25 | 60, estimated for a large sheet |
 
@@ -131,10 +157,11 @@ check, ergonomics and film take 140.5 + 240 + 367.5 = 748 s.
 
 | Run | Games | Jobs | Tests of the longest job | On a slow runner | Whole run |
 | --- | --- | --- | --- | --- | --- |
-| Pull request, one game | 2 | 2 | 436 s | 698 s | 9.1 min |
-| Every game, one view each | 20 | 10 | 351 s | 562 s | 7.7 min |
+| Pull request, one game | 2 | 2 | 218 s | 349 s | 5.5 min |
+| Pull request, one game with a 3D view and a script | 2 | 4 | 223 s | 357 s | 5.5 min |
+| Every game, one view each | 20 | 20 | 218 s | 349 s | 5.5 min |
 | Every game, one view each | 200 | 40 | 748 s | 1197 s | 27.6 min |
-| Every game, 40 of them with a 3D view, 67 with a script | 200 | 60 | 729 s | 1166 s | 39.1 min |
+| Every game, 40 of them with a 3D view, 67 with a script | 200 | 60 | 716 s | 1146 s | 38.8 min |
 
 This page has no figure that changes with each game. These commands print the present ones, jobs, games and seconds; they need Node 22.18 or later, and no installation (the Node of some Linux distributions is built without the reading of TypeScript):
 

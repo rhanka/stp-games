@@ -30,7 +30,7 @@ Sizes in CSS pixels on a phone of 360. Weights in kB (1 kB = 1,000 bytes), real 
 | `part-<game>-<part>`: a table of the pinball, on the choice before a round, the same in both lights | 120 x 80 | 3.5, 4.7 | 8.2 |
 | `nap`: the family asleep in the garden, when the minutes are used up | 360 x 420 | 17.7, 17.8 | 17.7, 17.8 |
 
-The build prints what one light weighs, and [LOADING.md](../LOADING.md) keeps the figures. The start of a game loads one place, one shade and three characters: 28 to 42 kB.
+The build prints what one light weighs, and [LOADING.md](../LOADING.md) gives the limits. The start of a game loads one place, one shade and three characters: 28 to 42 kB.
 
 ## 3. Nothing of this in the core
 

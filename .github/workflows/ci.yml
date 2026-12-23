@@ -17,7 +17,7 @@ on:
 permissions:
   contents: read
 
-# A push must not cancel the daily run on the same branch. On main, a run that has started goes to its end: a release can use it as a proof, as it uses the run of the pull request.
+# A push must not cancel the daily run on the same branch. On main, a run that has started goes to its end: it is the only one that plays every game after a merge.
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -30,20 +30,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # HEAD and the commits that it merges.
+          fetch-depth: 2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # On a pull request, the unit tests of a game run when a file that they use changes; all the others always run.
+      - id: units
+        run: node e2e/units.ts
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
       - run: npm run check
+        env:
+          TEST_GAMES: ${{ steps.units.outputs.games }}
 
-  # Chooses the games to play: all of them, except on a pull request that only changes some games (e2e/selection.ts).
+  # Chooses the games to play: all of them, except on a pull request, by the files that it changes and the games that use them (e2e/selection.ts).
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
-      games: ${{ steps.plan.outputs.games }}
+      films: ${{ steps.plan.outputs.films }}
+      played: ${{ steps.plan.outputs.played }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,7 +73,8 @@ jobs:
 
   # Plays the games in headless Chromium, which draws WebGL2 in software on the runner.
   play:
-    name: play (${{ matrix.shard }}, ${{ matrix.games }})
+    # The number of the job, and its games: e2e/proof.ts reads them.
+    name: ${{ matrix.name }}
     needs: plan
     runs-on: ubuntu-latest
     # The sum of MINUTES in e2e/cost.ts, which gives each step below its own limit.
@@ -74,6 +85,10 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
       E2E_GAMES: ${{ matrix.games }}
+      E2E_SHORT: ${{ matrix.short }}
+      E2E_ERGONOMICS: ${{ matrix.ergonomics }}
+      E2E_FILMS: ${{ matrix.films }}
+      E2E_RUN: ${{ needs.plan.outputs.played }}
     steps:
       - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,12 +104,13 @@ jobs:
       - run: node scripts/site.mjs
       - run: bash scripts/chromium.sh
       - run: echo "PLAY_START=$(date +%s)" >> "$GITHUB_ENV"
-      - run: npm run e2e
+      - if: matrix.games || matrix.short
+        run: npm run e2e
       # Report only: see BLOCKING in e2e/ergonomics.spec.ts. The table is in the summary of each job.
-      - if: success() || failure()
+      - if: (success() || failure()) && matrix.ergonomics
         run: npm run ergonomics
       # Report only, see docs/VISUAL_QA.md: a slow or cut film says what it does not cover, and never fails the job.
-      - if: success() || failure()
+      - if: (success() || failure()) && matrix.films
         run: npm run visual
       - if: always() && env.PLAY_START
         run: >-
@@ -134,7 +150,7 @@ jobs:
           path: results
       - run: node e2e/visual/make-sheet.ts results sheet
         env:
-          EXPECTED: ${{ needs.plan.outputs.games }}
+          EXPECTED: ${{ needs.plan.outputs.films }}
       # The full list of the ergonomics checker, for the games of every job.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
