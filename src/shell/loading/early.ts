@@ -1,4 +1,4 @@
-// The 3D part is not in the page. It comes once the page is quiet, so that the first 3D game does not wait for it.
+// The rest of the shell and the 3D part are not in the first load. They come once the page is quiet, so that the first game does not wait for them.
 import type { Library } from '../../pwa/library';
 import { stops } from '../../pwa/update';
 
@@ -44,15 +44,15 @@ function readAhead(address: string) {
 }
 
 /**
- * Downloads the 3D part, then has the browser read its code, without running it: the import of a 3D game finds it in memory. A failure
- * says nothing to the player, who has asked for nothing: a 3D game has the same files in its list, and gives the usual message with the
+ * Downloads the rest of the shell and the 3D part, then has the browser read their code, without running it: the first game finds them in
+ * memory. A failure says nothing to the player, who has asked for nothing: a game has the same files in its list, and gives the usual message with the
  * usual button.
  * The code is read only once a worker answers this page, from the caches: before that, at a first visit, or without a worker, the browser
- * would download the part a second time.
+ * would download them a second time.
  */
-export async function prepareScene(library: Pick<Library, 'ensureScene'>): Promise<void> {
-  const addresses = await library.ensureScene();
-  const read = () => addresses.forEach(readAhead);
+export async function prepareEarly(library: Pick<Library, 'ensureEarly'>): Promise<void> {
+  const addresses = await library.ensureEarly();
+  const read = () => addresses.filter((address) => address.endsWith('.js')).forEach(readAhead);
   const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined;
   if (workers?.controller) read();
   else workers?.addEventListener('controllerchange', read, { once: true });

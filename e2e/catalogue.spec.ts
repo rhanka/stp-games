@@ -1,6 +1,7 @@
 // The catalogue itself: pictures, pins, order, search, sort and what stays on the device.
 import type { Page } from '@playwright/test';
-import { placeOf } from '../src/shell/theme/places';
+import type { GameLook } from '../src/core/look';
+import { placeOf } from '../src/shell/look';
 import { ids } from './catalogue';
 import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
@@ -95,7 +96,8 @@ test.describe('catalogue on a phone', () => {
     await first.tap();
     await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
     expect(new URL(page.url()).hash).toBe(address);
-    await expectPainted(page, '--g-picture', `place-${placeOf(address.replace('#/jeu/', ''))}`);
+    const { look } = await import(`../src/games/${address.replace('#/jeu/', '')}/look.ts`) as { look: GameLook };
+    await expectPainted(page, '--g-picture', `place-${placeOf({ look })}`);
     await settled(page);
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
 

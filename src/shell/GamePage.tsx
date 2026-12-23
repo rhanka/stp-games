@@ -16,6 +16,7 @@ import { closureOf } from './limits/closure';
 import { TimeLeft } from './limits/TimeText';
 import { ChosenPart } from './loading/ChosenPart';
 import { openings } from './loading/opening';
+import { charactersOf, worldOf } from './look';
 import { PartChoice } from './PartChoice';
 import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
@@ -26,7 +27,6 @@ import { followPage, followRound } from './sound/round';
 import { hearsVoice, settings as soundSettings } from './sound/settings';
 import { sound } from './sound/sound';
 import { SoundChoice } from './sound/SoundControls';
-import { worldOf } from './sound/worlds';
 import type { Voice } from '../voice/voice';
 import { createStartForm } from './startForm';
 import { levelRank, planStart } from './startPlan';
@@ -53,8 +53,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const options = form.options.value;
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
-  const world = worldOf(meta.id);
-  useEffect(() => world && followRound(session, (game) => worldOf(meta.id, game.place) ?? world, sound), [session, world, meta]);
+  const world = worldOf(meta);
+  useEffect(() => world && followRound(session, (game) => worldOf(meta, game.place) ?? world, sound), [session, world, meta]);
   useEffect(() => followPage(sound), []);
   useEffect(() => followSaved(session, meta.id, saved), [session, meta]);
   const { round, progress = '' } = saved.of(meta.id);
@@ -186,7 +186,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             </>
           )}
         >
-          <LevelChoice id={meta.id} plan={plan} {...choose(plan.level)} />
+          <LevelChoice characters={charactersOf(meta)} plan={plan} {...choose(plan.level)} />
           {plan.row && <Chips option={plan.row} {...choose(plan.row)} hideLegend />}
         </StartScene>
         {hasSettings && (

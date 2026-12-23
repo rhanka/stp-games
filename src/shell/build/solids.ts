@@ -2,9 +2,9 @@
 import type { BoxKit, Look, Place } from '../../core/box';
 import type { GameModule } from '../../core/contract';
 import type { Color, Renderer, Theme } from '../../gl/types';
-import { bandOf } from '../catalogue/bands';
 import { prepareCover } from '../catalogue/cover';
 import type { Solid, SolidShape } from '../catalogue/solid';
+import { lookOf } from './looks';
 import { estimateWidth, recordDrawing } from './pictures';
 
 const round = (value: number) => Math.round(value * 1000) / 1000 + 0;
@@ -52,7 +52,7 @@ function viewOf(game: { render(r: Renderer): void }, area: { x: number; y: numbe
 
 /** Without a drawing of its own, the game lies on a table as a board. */
 function plain({ room, group, block, view }: BoxKit, id: string) {
-  const band = bandOf(id);
+  const { band } = lookOf(id);
   room({ ground: darker(band, 1.5), far: band, eye: [0.5, 2.9, 4.9], at: [0, 0.62, 0] });
   group({ at: [0, 0.75, 0], turn: [38, -9, 0] }, () => {
     block([0, 0, 0], [2.06, 0.16, 2.06], '#f3e6c8', 0.07);

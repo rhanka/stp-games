@@ -17,7 +17,7 @@ No game engine, no other runtime dependency, no Python.
 
 A game lane writes only in its own directory. If the core lacks something, it reports the gap; it does not patch the core.
 Games are discovered with `import.meta.glob('../games/*/index.ts')`, so adding one never edits a shared file: what its checks have to know goes in its own
-`play.e2e.ts` and `checks.json` ([duration](VISUAL_QA.md#duration), [known defects](ERGONOMICS.md#known-defects)), and what is true of this game only in its own tests.
+`look.ts`, `play.e2e.ts` and `checks.json` ([duration](VISUAL_QA.md#duration), [known defects](ERGONOMICS.md#known-defects)), and what is true of this game only in its own tests.
 The build also runs each game, in Node, to make its card and its picture: importing a game must not need a browser.
 A game must not import another game.
 
@@ -120,7 +120,7 @@ export interface GameInstance {
   written?: ReadonlySignal<boolean>;         // true while the scene writes itself what the status says: the page shows the hint alone
   task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never an answer that the game does not show
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
-  place?: string;                           // where this round takes place, for a place that has its own music: src/shell/sound/worlds.ts
+  place?: string;                           // where this round takes place, for a place that has its own music: `musicAt` in look.ts
   fit?(shape: GameShape): void;             // for `meta.wide`: before the first picture and after each change of shape
   field?(): readonly number[];              // for `meta.wide`: outline of what is played, convex, x and y in turn; not the scenery nor the buttons
   input(event: InputEvent): void;
@@ -166,6 +166,21 @@ export interface GameModule {
 ```
 
 `src/games/<id>/index.ts` default-exports a `GameModule`. Pure rules live in `rules.ts` (no DOM, no GL), tested in `rules.test.ts`.
+
+### The look of a game
+
+`src/games/<id>/look.ts` says what the shell shows of the game around its own code. Only the build reads it: it weighs nothing in what the player downloads. Every field is optional, and so is the file.
+
+```ts
+import type { GameLook } from '../../core/look';
+
+export const look: GameLook = {
+  band: '#255a30',                 // the band of its box, on which white reads at 7:1 or more; without it, a colour of the house, always the same
+  place: 'garden',                 // without it, the table of the living room
+  music: 'ruisseau',               // docs/MUSIC.md; without it, the game is silent and shows no button for the sound
+  musicAt: { marche: 'fanfare' },  // only for places of the game with a music of their own
+};
+```
 
 ### The box of a game
 
