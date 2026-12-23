@@ -34,6 +34,9 @@ export function followDocuments(page: Followed): Documents {
   };
 
   page.on('domcontentloaded', () => {
+    // What the browser shows when an address cannot be opened: the call of the test has failed, and says so.
+    if (page.url().startsWith('chrome-error:')) return;
+    // The page can load itself while the test opens an address. Which of the two documents is told does not matter: one call allows one.
     const call = [...asked].find(({ came }) => came === null);
     if (call) call.came = page.url();
     else tell(page.url());
@@ -47,12 +50,12 @@ export function followDocuments(page: Followed): Documents {
     running.add(work);
     try {
       const response = await work;
-      asked.delete(call);
       // Only the part after the # has changed: a document that came meanwhile was not the one of this call.
       if (response === null && call.came !== null) tell(call.came);
       return response;
     } finally {
-      // After an error the document can still come: its call stays known.
+      // After an error too: the next document would otherwise pass for the one of this call, and a reload of the page would go unseen.
+      asked.delete(call);
       running.delete(work);
     }
   };

@@ -4,7 +4,7 @@ import { followDocuments } from './documents';
 /** A page whose documents come when the test says so. */
 function openPage() {
   let come = () => {};
-  const answers: ((response: object | null) => void)[] = [];
+  const answers: ((response: object | null | Promise<never>) => void)[] = [];
   const ask = () => new Promise<object | null>((resolve) => answers.push(resolve));
   const page = {
     address: 'about:blank',
@@ -25,6 +25,7 @@ function openPage() {
     },
     /** The oldest call of the test ends: null when only the part after the # has changed. */
     answer: (response: object | null) => answers.shift()!(response),
+    fail: () => answers.shift()!(Promise.reject(new Error('cut'))),
   };
 }
 
@@ -54,6 +55,32 @@ test('a reload of the page is told even while the test opens an address', async 
   answer(null);
   await sameDocument;
   expect(documents.alone).toEqual(['second', 'third']);
+});
+
+test.each(['goto', 'reload'] as const)('a %s that fails does not cover the next reload of the page', async (name) => {
+  const { page, documents, show, fail } = openPage();
+  const cut = page[name]('./');
+  fail();
+  await expect(cut).rejects.toThrow('cut');
+  show('chrome-error://chromewebdata/'); // what the browser shows for the failure itself
+  expect(documents.alone).toEqual([]);
+  show('site');
+  expect(documents.alone).toEqual(['site']);
+});
+
+test('a reload of the page that comes before the document of the test is told once, and nothing is told without one', async () => {
+  const { page, documents, show, answer } = openPage();
+  const full = page.goto('./');
+  show('by itself');
+  show('of the test');
+  answer({});
+  await full;
+  expect(documents.alone).toHaveLength(1);
+  const next = page.goto('./');
+  show('of the test');
+  answer({});
+  await next;
+  expect(documents.alone).toHaveLength(1);
 });
 
 test('what a time limit has cut opens nothing more, and its last document is waited for', async () => {

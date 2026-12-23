@@ -6,6 +6,7 @@ import { render } from 'preact';
 import { GLRenderer } from './gl/renderer';
 import { followInstall } from './pwa/install';
 import { readPacks, readScene } from './pwa/pack';
+import { stops } from './pwa/update';
 import { App } from './shell/App';
 import { keepUpToDate } from './shell/autoUpdate';
 import { loadPictures } from './shell/catalogue/pictures';
@@ -32,6 +33,7 @@ if (packs) {
     fetch: (url, init) => fetch(url, init),
     caches: window.caches,
     storage: navigator.storage,
+    stops: () => stops.peek(),
   }, readScene(meta('packs')));
   const look = () => void library.look();
   // The worker has just stored the small games, or another tab a large one.

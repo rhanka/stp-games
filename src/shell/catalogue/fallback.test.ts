@@ -8,7 +8,8 @@ const drawing = { from: 'the game' };
 vi.mock('virtual:spare-pictures', () => ({ default: { serpent: drawing } }));
 
 installPage();
-const { painted } = await import('../theme/painted');
+const { groundOf, painted } = await import('../theme/painted');
+const { stops } = await import('../../pwa/update');
 const { pictures } = await import('./pictures');
 const { Cover } = await import('./Cover');
 const { LevelChoice } = await import('../StartScene');
@@ -16,6 +17,19 @@ const { LevelChoice } = await import('../StartScene');
 const show = (what: ComponentChild) => act(() => render(what, page.root as unknown as Element));
 const addresses = () => all('img').map((image) => image.getAttribute('src'));
 const fail = (index: number) => act(() => { all('img')[index].dispatchEvent(new Event('error')); });
+
+it('asks again for a picture that the page itself has cut, and only then', async () => {
+  painted.value = { 'box-serpent': 'box.webp', 'place-table-light': 'table.webp' };
+  await show(h(Cover, { id: 'serpent' }));
+  const first = all('img')[0];
+  expect(groundOf('place-table')).toBe('url("table.webp")');
+  stops.value++;
+  expect(groundOf('place-table')).toBe('url("table.webp#1")');
+  await fail(0);
+  expect(addresses()).toEqual(['box.webp']);
+  expect(all('img')[0]).not.toBe(first);
+  await show(null);
+});
 
 it('shows the drawing of the game in place of its box, and asks for it only then', async () => {
   painted.value = { 'box-serpent': 'box.webp' };
