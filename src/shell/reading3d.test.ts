@@ -37,6 +37,8 @@ const ROOMS = {
   pinball: ['flipper'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
   toys: ['a-sa-place', 'bond-par-bond', 'dix-par-boite', 'ecris-et-hop'],
+  /** A slope at four hours of the day, its words on dark panels: src/games/poudre-d-escampette/contrast.test.ts measures both. */
+  snow: ['poudre-d-escampette'],
 };
 const boards = inRoom.filter(({ meta }) => ROOMS.boards.includes(meta.id));
 
