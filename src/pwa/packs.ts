@@ -194,7 +194,7 @@ export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly st
   const core = findCore(bundle);
   const others = new Set([findRest(bundle), ...packs.values(), findSound(bundle), ...findMusic(bundle).values(), [...findLanguages(bundle).values()], ...findLaters(bundle, packs.keys()).values()].flat());
   const starts = [...core].flatMap((name) => bundle[name]?.dynamicImports ?? []).filter((name) => !others.has(name) && !DEBUGGER.test(name) && !SPARE.test(name));
-  return [...reach(bundle, starts, true, core)];
+  return [...reach(bundle, starts, true, findShell(bundle))];
 }
 
 /**

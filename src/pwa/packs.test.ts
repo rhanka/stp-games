@@ -1,7 +1,7 @@
 import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
-import { readEarly, readOwn, readPacks, readScene } from './pack';
+import { readEarly, readOwn, readPacks, readRest, readScene } from './pack';
 import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCities, findCore, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
@@ -205,6 +205,9 @@ it('gives every game the rest of the shell first, and counts it once within a li
   const packs = findPacks(apart, [{ id: 'a' }, { id: 'b' }]);
   for (const id of ['a', 'b']) expect(packs.get(id)).toEqual([...rest, ...findPacks(bundle, [{ id }]).get(id)!]);
   expect(findLater(apart, packs)).toEqual(['assets/pictures-aaaaaaaa.js']);
+  // What the page draws later can use a file of the rest: it counts there only.
+  const drawn = { ...apart, 'assets/pictures-aaaaaaaa.js': { ...apart['assets/pictures-aaaaaaaa.js'], imports: [rest[0]] } };
+  expect(findLater(drawn, findPacks(drawn, [{ id: 'a' }, { id: 'b' }]))).toEqual(['assets/pictures-aaaaaaaa.js']);
   const eager = { ...apart, [rest[0]]: chunk({ imports: ['assets/a-aaaaaaaa.js'] }) };
   expect(() => findPacks(eager, [{ id: 'a' }, { id: 'b' }])).toThrow('The page loads the code of the game a');
 
@@ -216,7 +219,8 @@ it('gives every game the rest of the shell first, and counts it once within a li
   const content = /content='([^']*)'/.exec(packsMeta([{ id: 'a', files: [...files] }], ['./solid.js'], [], ['./rest.js']))![1];
   expect(readEarly(content)).toEqual(files.slice(0, 2));
   expect(readScene(content)).toEqual([files[1]]);
-  expect(readEarly(undefined)).toEqual([]);
+  expect(readRest(content)).toEqual([files[0]]);
+  expect([readEarly(undefined), readRest(undefined)]).toEqual([[], []]);
 });
 
 it('counts the builder of the cities once, within a limit of its own', () => {
