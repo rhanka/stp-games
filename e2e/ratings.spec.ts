@@ -79,7 +79,7 @@ test.describe('ratings on a phone', () => {
     await expect(button(page, 'Noter ce jeu')).toBeVisible();
     await settled(page);
     await button(page, 'Noter ce jeu').tap();
-    const dialog = page.getByRole('dialog', { name: 'Noter Paires' });
+    const dialog = page.getByRole('dialog', { name: 'Noter Sudoku' });
     await settled(page);
     await star(page, 2).tap();
     await driver.expectNoOverflow('rating dialog');

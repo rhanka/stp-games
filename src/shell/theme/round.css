@@ -215,6 +215,11 @@ button.g-capsule {
   align-content: end;
 }
 
+/* On a wide screen, at the left of a box that takes all the height: right against it, where the eyes are. */
+.stage .stage-aside {
+  justify-items: end;
+}
+
 /* Two thumbs play: the message is at the top, away from the near half of the game, and never changes its place. */
 .stage-hands .stage-message {
   --g-fall: -.5rem; /* the bar is right above it: a longer way would pass over the capsule */

@@ -14,11 +14,13 @@ const WORLDS: Readonly<Record<string, WorldId>> = {
   'jardin-des-nombres': 'horloge',
   labyrinthe: 'horloge',
   'dix-par-boite': 'horloge',
+  'ecris-et-hop': 'horloge',
   // The calm of cards by the fire.
   solitaire: 'coin-du-feu',
   paires: 'coin-du-feu',
   mahjong: 'coin-du-feu',
   cascade: 'coin-du-feu',
+  'a-sa-place': 'coin-du-feu', // a text to read, in a quiet room
   // Running water, for the games of skill.
   'petit-saut': 'ruisseau',
   'petit-saut/marche': 'fanfare', // a market has its band, in the rain too

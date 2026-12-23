@@ -5,7 +5,7 @@ import { fits, type GameShape, PARALLEL, playSeconds } from './cost';
 import { seedOf } from './seed';
 import { type Change, commonGames, QUICK_SECONDS, requested, select, split, WITNESS } from './selection';
 
-const ids = ['aligne-4', 'briques', 'cascade', 'paires', 'petit-saut', 'serpent'];
+const ids = ['aligne-4', 'briques', 'cascade', 'paires', 'petit-saut', 'serpent', 'sudoku'];
 
 const none = new Set<string>();
 const change = (...files: string[]): Change[] => files.map((file) => ({ file }));
@@ -15,7 +15,7 @@ test('a pull request that stays inside its games plays them and the witness', ()
   const { games, reason } = select(ids, change('src/games/cascade/rules.ts', 'src/games/cascade/art/ball.css', 'src/games/cascade/checks.json', 'README.md', 'docs/CORE_API.md', 'docs/releases/1.2.3.md'), none);
   expect(games).toEqual(['cascade', WITNESS]);
   expect(reason).toBe('changed games: cascade; the witness');
-  expect(select(ids, change('src/games/cascade/rules.ts', 'src/games/serpent/view.ts'), none).games).toEqual(['cascade', WITNESS, 'serpent']);
+  expect(select(ids, change('src/games/cascade/rules.ts', 'src/games/serpent/view.ts'), none).games).toEqual(['cascade', 'serpent', WITNESS]);
   expect(select(ids, change('docs/CORE_API.md'), none).games).toEqual([WITNESS]);
 });
 
@@ -42,7 +42,8 @@ test('a change of the version alone plays the witness; with any other one beside
     expect(after).not.toBe(before);
     return select(ids, [...change('docs/releases/99.0.0.md'), { file, before, after }], none).games;
   };
-  const bump = (text: string) => text.replaceAll(`"version": "${JSON.parse(read('package.json')).version}"`, '"version": "99.0.0"');
+  // Of the project alone: a dependency may have the same number.
+  const bump = (text: string) => text.replaceAll(/("name": "stp-games",\n\s+"version": ")[^"]+/g, '$199.0.0');
   const main = bump(read('package.json'));
   const lock = bump(read('package-lock.json'));
   expect(play('package.json', main)).toEqual([WITNESS]);

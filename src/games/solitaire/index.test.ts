@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameContext, GameInstance } from '../../core/contract';
-import { advance, createEar, createRecordingRenderer, createTestContext, type DrawCall, press, tap, testTheme } from '../../core/testing';
+import { advance, createEar, createRecordingRenderer, createTestContext, type DrawCall, press, tap, type TestContextInit, testTheme } from '../../core/testing';
 import { contrast, mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { woodsOf } from '../../gl/wood';
@@ -19,11 +19,13 @@ import { energyOf } from '../../shell/catalogue/organise';
 
 const { meta } = module;
 const CSS_SCALE = 336 / 360;
+/** These tests read the 2D drawing. view3d.test.ts plays the same rounds in both views. */
+const flatContext = (init: TestContextInit) => createTestContext({ ...init, options: { vue: '2d', ...init.options } });
 
 type Options = Record<string, string>;
 function start(seed: number, options: Options = {}, sound?: GameContext['sound']): { game: GameInstance; state: State } {
-  const game = module.create(createTestContext({ seed, meta, options, sound }));
-  const context = createTestContext({ seed, meta, options });
+  const game = module.create(flatContext({ seed, meta, options, sound }));
+  const context = flatContext({ seed, meta, options });
   const state = createDeal(context.random, context.options.donne === 'gagnable' ? 'gagnable' : 'hasard', context.options.tirage === 'trois' ? 3 : 1);
   return { game, state };
 }

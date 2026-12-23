@@ -46,12 +46,14 @@ small tune, so that a long rally is not one note repeated.
 | Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back |
 | Reversi | Jardin d’hiver | A disc set down, with those that it turns |
 | Dix par boîte | La petite horloge | Marbles or a box put down, something taken back or a box opened, ten marbles packed, the right number, a wrong one or a touch refused |
+| Écris, et hop ! | La petite horloge | Not yet |
 | Démineur | La petite horloge | A meadow opened, a mark, a touch without effect, a hedgehog that wakes up |
 | Sudoku | La petite horloge | A digit, a pencil mark or a digit taken back, a repeated digit that is shown or a touch without effect, the grid complete |
 | Jardin des nombres | La petite horloge | A tile added, a path taken back, a total too high or a tile too far, a flower |
 | Le mot mystère | La petite horloge | A letter found, a petal that falls, a letter already tried; a tile placed or taken back |
 | Labyrinthe | La petite horloge | A flower of the evening, moths that stir, the firefly caught, a garden finished |
 | Bond par bond | Saute-ruisseau | A card, one leap for the whole way, the right stone, another one, a crossing |
+| À sa place ! | Au coin du feu | A thing taken, put down, put back; a page understood; for a mistake, the same short touch as for any button |
 | Solitaire | Au coin du feu | A card that moves, one that joins its family, no place, everything visible |
 | Paires | Au coin du feu | A card that turns, a pair |
 | Tuiles jumelles | Au coin du feu | A tile picked, a pair when it meets, tiles that come back, a shuffle, a blocked tile |

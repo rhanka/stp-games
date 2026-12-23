@@ -31,10 +31,12 @@ const named = (modules: GameModule[]) => modules.map((module): [string, GameModu
 const ROOMS = {
   /** One table and one set of pieces: measured below. */
   boards: ['aligne-4', 'dames', 'echecs', 'reversi'],
+  /** Paper and ink of their own on the same table: the view3d.test.ts of each game measures them. */
+  cards: ['paires', 'solitaire'],
   /** Its own hour, and no text: src/games/flipper/view3d.test.ts measures its ball. */
   pinball: ['flipper'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
-  toys: ['bond-par-bond', 'dix-par-boite'],
+  toys: ['a-sa-place', 'bond-par-bond', 'dix-par-boite', 'ecris-et-hop'],
 };
 const boards = inRoom.filter(({ meta }) => ROOMS.boards.includes(meta.id));
 
