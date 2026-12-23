@@ -30,7 +30,7 @@ vi.stubGlobal('ResizeObserver', class {
   observe() { this.run(); }
   disconnect() {}
 });
-Object.assign(window, { devicePixelRatio: 2 });
+Object.assign(window, { devicePixelRatio: 2, innerWidth: 400 });
 
 // A phone of 400 x 800: the stage lies between a header of 100 px and the bottom, with 10 px on each side.
 const STAGE = { left: 10, top: 100, width: 380, height: 690 };
@@ -59,10 +59,10 @@ const { GameCanvas } = await import('./GameCanvas');
 /** The canvas of the last `open`, closed and opened again in the same session. */
 let again: () => Promise<void>;
 
-async function open(vue: '2d' | '3d', controls?: string) {
+async function open(vue: '2d' | '3d', controls?: string, fingers?: 2) {
   const module: GameModule = {
     meta: {
-      id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: { width: 190, height: 200 },
+      id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: { width: 190, height: 200 }, fingers,
       options: [{ id: 'vue', label: 'Vue', choices: ['2d', '3d'].map((value) => ({ value, label: value })), default: vue }],
     },
     create: (ctx) => ({
@@ -169,4 +169,24 @@ it('tells the renderer about each new round, and not about the help opened in th
   session.restart();
   await again();
   expect(count()).toBe(2);
+});
+
+it('gives the whole screen to two thumbs, in 2D and in 3D, with the box at the foot of it and the buttons in a corner', async () => {
+  for (const vue of ['2d', '3d'] as const) {
+    const { stage, board, message, buttons, canvas } = await open(vue, 'Vue', 2);
+    expect([...stage.classes]).toEqual(expect.arrayContaining(['stage-hands', 'stage-solid']));
+    expect(stage.classes.has('stage-flat')).toBe(false);
+    expect(canvas.style.width).toBeFalsy();
+    expect(canvas.style.clipPath).toBeFalsy(); // a clipped canvas would not feel a thumb at the edge
+    const [, , , { x, y, width }] = last('resize') as [number, number, number, { x: number; y: number; width: number }];
+    expect([x, width]).toEqual([0, 400]);
+    expect(y + (400 * 200) / 190).toBeCloseTo(790, 6);
+    expect(parseFloat(board.style.top)).toBeCloseTo(690 - (400 * 200) / 190, 6);
+    const [free] = last('setFree') as [{ x: number; width: number }];
+    expect([free.x, free.width]).toEqual([0, 190]);
+    expect(buttons.style).toMatchObject({ left: '260px', top: '0px' });
+    expect(buttons.classes.has('stage-column')).toBe(true);
+    expect(message.style).toMatchObject({ top: '0px', width: '252px' });
+    await act(() => render(null, page.root as unknown as Element));
+  }
 });

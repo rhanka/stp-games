@@ -1,0 +1,149 @@
+/** Every sentence of the game, in French and in English with the same keys. The site speaks French for now: `texts` is what to change. */
+export interface Texts {
+  title: string;
+  summary: string;
+  learning: string;
+  rules: readonly string[];
+  optionLevel: string;
+  levels: { a: string; b: string; c: string };
+  optionView: string;
+  start: string;
+  chosen: (hops: number) => string;
+  stepByStep: string;
+  exact: (stone: number) => string;
+  startCounted: (stone: number) => string;
+  off: (stone: number) => string;
+  nextStone: (before: number) => string;
+  berry: string;
+  missed: (berries: number) => string;
+  tooFar: string;
+  beyond: string;
+  undone: (stone: number) => string;
+  crossing: (index: number, total: number) => string;
+  /** The first message of a round where the order of the cards is to be thought of. */
+  plan: string;
+  /** What the arrows of the keyboard point at: a card, by its hops and its place among those left. */
+  atCard: (hops: number, place: number, total: number) => string;
+  /** A stone without its number is told from the last brass one, as it is seen: its number is what the player looks for. */
+  atStone: (stone: number, numbered: boolean, holds: 'frog' | 'berry' | 'flag' | 'nothing') => string;
+  atButton: (name: string) => string;
+  undo: string;
+  restart: string;
+  won: (crossings: number) => string;
+  tutorial: readonly string[];
+  tutorialKeys: readonly string[];
+}
+
+const after = (stone: number) => [stone % 5, stone - (stone % 5)] as const;
+
+export const fr: Texts = {
+  title: 'Bond par bond',
+  summary: 'Choisis les bons bonds pour que la rainette traverse l’étang et passe par toutes les baies.',
+  learning: 'Compter à partir d’un nombre, prévoir où l’on arrive, et voir qu’une distance se fait de plusieurs façons.',
+  rules: [
+    'Choisis une carte : elle dit combien de cailloux la rainette saute.',
+    'Touche le caillou où elle va arriver.',
+    'Passe par toutes les baies, puis arrête-toi sur le drapeau.',
+  ],
+  optionLevel: 'Niveau',
+  levels: { a: 'Jusqu’à 10, pas à pas', b: 'Jusqu’à 20', c: 'Jusqu’à 30, avec des reculs' },
+  optionView: 'Vue',
+  start: 'Choisis une carte.',
+  chosen: (hops) => {
+    const count = Math.abs(hops);
+    const what = `${count} ${count > 1 ? 'bonds' : 'bond'}`;
+    return hops < 0 ? `${what} en arrière : où arrives-tu ?` : `${what} : où arrives-tu ?`;
+  },
+  stepByStep: 'Touche les cailloux un à un.',
+  exact: (stone) => `Oui, ${stone} ! Bien vu.`,
+  startCounted: (stone) => `Le ${stone} est le départ, pas un bond.`,
+  off: (stone) => `Tu arrives sur ${stone}. Regarde les bonds.`,
+  nextStone: (before) => `Après ${before}, c’est ${before + 1}.`,
+  berry: 'Une baie !',
+  missed: (berries) => (berries > 1 ? `Il reste ${berries} baies. Annule un bond.` : 'Il reste une baie. Annule un bond.'),
+  tooFar: 'Trop loin : essaie une autre carte.',
+  beyond: 'Trop loin : arrête-toi au drapeau.',
+  undone: (stone) => `Retour sur ${stone}.`,
+  crossing: (index, total) => `Traversée ${index} sur ${total}.`,
+  plan: 'Combien de cailloux jusqu’à la baie ?',
+  atCard: (hops, place, total) => {
+    const count = Math.abs(hops);
+    return `${count} ${count > 1 ? 'bonds' : 'bond'}${hops < 0 ? ' en arrière' : ''}, carte ${place} sur ${total}.`;
+  },
+  atStone: (stone, numbered, holds) => {
+    const [more, brass] = after(stone);
+    const name = stone === 0 ? 'La rive' : numbered ? `Caillou ${stone}` : `${more} ${more > 1 ? 'cailloux' : 'caillou'} après le ${brass}`;
+    return `${name}${{ frog: ', la rainette', berry: ', une baie', flag: ', le drapeau', nothing: '' }[holds]}.`;
+  },
+  atButton: (name) => `Bouton ${name}.`,
+  undo: 'Annuler',
+  restart: 'Recommencer',
+  won: (crossings) => `${['Trois', 'Quatre', 'Cinq'][crossings - 3]} traversées ! Tu comptes à partir de n’importe quel nombre.`,
+  tutorial: [
+    'La carte 3 fait sauter trois cailloux : touche-la.',
+    'La rainette est sur 2 : touche le caillou 5.',
+    'La rainette a mangé la baie : joue les autres cartes.',
+  ],
+  tutorialKeys: [
+    'Au clavier : flèches jusqu’à la carte 3, puis Entrée.',
+    'Au clavier : flèche droite jusqu’au 5, puis Entrée.',
+    'Flèches et Entrée, et Retour arrière pour revenir.',
+  ],
+};
+
+export const en: Texts = {
+  title: 'Hop by Hop',
+  summary: 'Choose the right hops so that the frog crosses the pond and lands on every berry.',
+  learning: 'Counting on from a number, foreseeing where you land, and seeing that a distance can be made in several ways.',
+  rules: [
+    'Choose a card: it says how many stones the frog hops.',
+    'Tap the stone where she will land.',
+    'Land on every berry, then stop on the flag.',
+  ],
+  optionLevel: 'Level',
+  levels: { a: 'Up to 10, step by step', b: 'Up to 20', c: 'Up to 30, with steps back' },
+  optionView: 'View',
+  start: 'Choose a card.',
+  chosen: (hops) => {
+    const count = Math.abs(hops);
+    const what = `${count} ${count > 1 ? 'hops' : 'hop'}`;
+    return hops < 0 ? `${what} back: where will you land?` : `${what}: where will you land?`;
+  },
+  stepByStep: 'Tap the stones one by one.',
+  exact: (stone) => `Yes, ${stone}! Well spotted.`,
+  startCounted: (stone) => `${stone} is the start, not a hop.`,
+  off: (stone) => `You land on ${stone}. Watch the hops.`,
+  nextStone: (before) => `After ${before} comes ${before + 1}.`,
+  berry: 'A berry!',
+  missed: (berries) => (berries > 1 ? `${berries} berries are left. Undo a hop.` : 'One berry is left. Undo a hop.'),
+  tooFar: 'Too far: try another card.',
+  beyond: 'Too far: stop at the flag.',
+  undone: (stone) => `Back on ${stone}.`,
+  crossing: (index, total) => `Crossing ${index} of ${total}.`,
+  plan: 'How many stones to the berry?',
+  atCard: (hops, place, total) => {
+    const count = Math.abs(hops);
+    return `${count} ${count > 1 ? 'hops' : 'hop'}${hops < 0 ? ' back' : ''}, card ${place} of ${total}.`;
+  },
+  atStone: (stone, numbered, holds) => {
+    const [more, brass] = after(stone);
+    const name = stone === 0 ? 'The bank' : numbered ? `Stone ${stone}` : `${more} ${more > 1 ? 'stones' : 'stone'} after ${brass}`;
+    return `${name}${{ frog: ', the frog', berry: ', a berry', flag: ', the flag', nothing: '' }[holds]}.`;
+  },
+  atButton: (name) => `${name} button.`,
+  undo: 'Undo',
+  restart: 'Start again',
+  won: (crossings) => `${['Three', 'Four', 'Five'][crossings - 3]} crossings! You can count on from any number.`,
+  tutorial: [
+    'Card 3 hops three stones: tap it.',
+    'The frog is on 2: tap stone 5.',
+    'The frog ate the berry: play the other cards.',
+  ],
+  tutorialKeys: [
+    'Keyboard: arrows to card 3, then Enter.',
+    'Keyboard: right arrow to 5, then Enter.',
+    'Arrows and Enter, and Backspace to go back.',
+  ],
+};
+
+export const texts: Texts = fr;

@@ -8,7 +8,7 @@ import { FILM } from './cost';
 import { Driver, settled, within } from './driver';
 import { type Attached, ATTACHMENT, titleOf } from './ergonomics-reporter';
 import { expect, test } from './fixtures';
-import { fullRounds, phone, roundOf } from './games';
+import { drafts, fullRounds, phone, roundOf } from './games';
 import { requested, runsOnce, WITNESS } from './selection';
 
 /** The same games as the game check: see selection.ts. */
@@ -69,7 +69,7 @@ async function observe(page: Page, driver: Driver, id: string, view: View | null
     }
   };
 
-  await driver.openFromCatalogue('./?debug=ergo-data');
+  await driver.open(drafts, './?debug=ergo-data');
   observations.push({ state: 'page', mode: 'light', defects: await page.evaluate(() => window.stpErgo!.page()) });
   await driver.start();
   await look('start');
@@ -139,7 +139,7 @@ async function observe(page: Page, driver: Driver, id: string, view: View | null
   await part('end', async () => {
     const play = fullRounds.get(id);
     if (play) {
-      await driver.openFromCatalogue('./?debug=ergo-data');
+      await driver.open(drafts, './?debug=ergo-data');
       await play(roundOf(page, driver, view));
       await driver.expectEnded();
     } else {

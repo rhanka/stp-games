@@ -40,8 +40,22 @@ it('stops the workflow when the lines are missing, and writes nothing', () => {
   expect(existsSync(output)).toBe(false);
 });
 
+/** Id of the game whose lines wait for a version number: next-<id>.md. */
+const waiting = (file: string) => /^next-(.+)\.md$/.exec(file)?.[1];
+
+it('the lines that wait for a version number are ready to take one, and are never released without it', () => {
+  for (const file of readdirSync(releases)) {
+    const id = waiting(file);
+    if (!id) continue;
+    expect(existsSync(join(root, 'src/games', id)), file).toBe(true);
+    expect(() => read(readFileSync(join(releases, file), 'utf8')), file).not.toThrow();
+    expect(() => readNotes(releases, `next-${id}`), file).toThrow('Not a version');
+  }
+});
+
 it('every version after 0.4.0 has its lines, before it reaches main', () => {
-  const versions = existsSync(releases) ? readdirSync(releases).map((file) => /^(\d+\.\d+\.\d+)\.md$/.exec(file)?.[1] ?? file) : [];
+  const files = existsSync(releases) ? readdirSync(releases).filter((file) => !waiting(file)) : [];
+  const versions = files.map((file) => /^(\d+\.\d+\.\d+)\.md$/.exec(file)?.[1] ?? file);
   const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   // Released by the workflow that did not read these files yet.
   if (version !== '0.4.0') versions.push(version);

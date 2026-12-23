@@ -141,18 +141,23 @@ export function createLibrary() {
     }
   }
 
-  /** Stores a checked file. Without storage, the game still works from the network. */
-  async function store(url: string, response: Response) {
-    if (!device.caches) return;
+  /** Stores a checked file. Without storage, the game still works from the network. False: it is not kept, for a reason that the player need not know. */
+  async function store(url: string, response: Response): Promise<boolean> {
+    if (!device.caches) return false;
     try {
       await (await device.caches.open(gamesCache(device.base))).put(url, response);
+      return true;
     } catch (error) {
       if (error instanceof Error && error.name === 'QuotaExceededError') throw new Failure('full');
       console.warn('This file is not kept on the device.', error);
+      return false;
     }
   }
 
-  /** Asks for one file and stores it, or follows the request that is already under way. The last one that stops waiting ends the request. */
+  /**
+   * Asks for one file and stores it, or follows the request that is already under way. The last one that stops waiting ends the request.
+   * Resolves with `false` or a `Failure` when the file has come but is not kept.
+   */
   async function obtain(file: PackFile, stop: AbortSignal, onBytes: (count: number) => void): Promise<unknown> {
     const [path, , size] = file;
     let work = coming.get(path);
@@ -215,9 +220,11 @@ export function createLibrary() {
     const onStop = () => halt.abort();
     stop.addEventListener('abort', onStop);
     const failures: unknown[] = [];
+    let unstored = false;
     const get = async (file: PackFile) => {
       const refused = await obtain(file, halt.signal, onBytes);
-      if (refused && pack.large) throw refused; // a small game is played without being stored: the worker keeps it
+      if (refused instanceof Failure && pack.large) throw refused; // a small game is played without being stored: the worker keeps it
+      if (refused === false || refused instanceof Failure) unstored = true;
     };
     const queue = [...missing];
     const next = async () => {
@@ -234,7 +241,11 @@ export function createLibrary() {
     stop.removeEventListener('abort', onStop);
     stop.throwIfAborted();
     if (failures.length > 0) throw failures[0];
-    if (pack.large) await store(keptMark(device.base, pack.id), new Response(''));
+    // The mark tells the worker to bring what is kept to the next version: never when a file is missing, which the worker would then ask for,
+    // perhaps without a connection. A part is played without being stored, like a small game.
+    if ((pack.large || pack.part) && !unstored) await store(keptMark(device.base, pack.id), new Response('')).catch((error: unknown) => {
+      if (pack.large) throw error;
+    });
   }
 
   const library = {
@@ -264,11 +275,11 @@ export function createLibrary() {
     /** Every file of the game, in bytes. */
     total: (id: string): number => entries.value.get(id)?.total ?? 0,
     isLarge: (id: string): boolean => entries.value.get(id)?.pack.large ?? false,
-    /** Ids of the games of this size. */
-    ids: (large: boolean): string[] => [...entries.value.values()].filter(({ pack }) => (pack.large ?? false) === large).map(({ pack }) => pack.id),
+    /** Ids of the games of this size, without their parts. */
+    ids: (large: boolean): string[] => [...entries.value.values()].filter(({ pack }) => !pack.part && (pack.large ?? false) === large).map(({ pack }) => pack.id),
     /** Bytes of all the small games. A file that several of them share counts once. */
     smallTotal: computed(() => {
-      const files = new Map([...entries.value.values()].flatMap(({ pack }) => (pack.large ? [] : pack.files.map((file) => [file[0], file[2]] as const))));
+      const files = new Map([...entries.value.values()].flatMap(({ pack }) => (pack.large || pack.part ? [] : pack.files.map((file) => [file[0], file[2]] as const))));
       return [...files.values()].reduce((total, size) => total + size, 0);
     }),
     /** A download is under way: loading the page again would cut it. */
@@ -330,19 +341,21 @@ export function createLibrary() {
       await work?.result;
     },
 
-    /** Removes a large game from the device, except the files that another kept game needs. */
+    /** Removes a large game from the device with its parts, except the files that another kept game needs. */
     async remove(id: string) {
       const entry = entries.peek().get(id);
       if (!entry || !device.caches) return;
-      await library.stop(id);
+      const removed = [entry, ...[...entries.peek().values()].filter(({ pack }) => pack.part && pack.id.startsWith(`${id}/`))];
+      await Promise.all(removed.map(({ pack }) => library.stop(pack.id)));
       const cache = await device.caches.open(gamesCache(device.base));
-      await cache.delete(keptMark(device.base, id));
+      await Promise.all(removed.map(({ pack }) => cache.delete(keptMark(device.base, pack.id))));
       const needed = new Set<string>();
-      for (const { pack, work } of entries.peek().values()) {
-        if (pack.id === id || !pack.large || !(work || (await cache.match(keptMark(device.base, pack.id))))) continue;
+      for (const other of entries.peek().values()) {
+        const { pack, work } = other;
+        if (removed.includes(other) || !(pack.large || pack.part) || !(work || (await cache.match(keptMark(device.base, pack.id))))) continue;
         for (const [path] of pack.files) needed.add(path);
       }
-      await Promise.all(entry.pack.files.filter(([path]) => !needed.has(path)).map(([path]) => cache.delete(address(path), { ignoreVary: true })));
+      await Promise.all(removed.flatMap(({ pack }) => pack.files).filter(([path]) => !needed.has(path)).map(([path]) => cache.delete(address(path), { ignoreVary: true })));
       entry.state.value = { phase: 'absent', missing: sum(await missingOf(entry)) };
       await library.look();
     },

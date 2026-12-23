@@ -3,8 +3,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { GameModule } from '../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press, tap } from '../core/testing';
 import { type InputKind, inputKind, rulesFor } from '../core/words';
+import { modules as games } from './build/modules';
 
-const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
+const modules = Object.values(games);
 const languages = import.meta.glob<{ fr?: object; en?: object }>('../games/*/texts.ts', { eager: true });
 const sources = import.meta.glob<string>(['../games/**/*.ts', '../shell/**/*.{ts,tsx}', '!../**/*.test.ts', '!../**/*.e2e.ts'], { query: '?raw', import: 'default', eager: true });
 

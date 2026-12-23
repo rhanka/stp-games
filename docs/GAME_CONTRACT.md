@@ -32,7 +32,7 @@ export type ViewEvent =
   | { key: ViewKey; phase: 'down' | 'up' };
 export type InputEvent =
   | { type: 'action'; action: Action; phase: 'down' | 'up' }
-  | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number } // logical units
+  | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number; finger?: 0 | 1 } // logical units
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
 export interface GameMeta {
@@ -47,8 +47,11 @@ export interface GameMeta {
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
   weight?: 'light' | 'large';       // light when missing; see LOADING.md
+  parts?: { option: string; first: string }; // each choice of this option has a file parts/<value>.ts; see LOADING.md
   energy?: Energy;                  // src/core/energy.ts; by category when missing
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
+  fingers?: 2;                      // a second finger plays too; one is always enough
+  draft?: true;                     // not finished: opens only by its direct link, and no list shows it
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }
 
@@ -59,7 +62,7 @@ export interface TutorialStep {
   text: string;                     // one French sentence, 60 characters at most
   keys?: string;                    // the same gesture with the keyboard, same limits, on a wide screen that was not touched last
   start?: TutorialScene;            // new game for this step; without it, the current game goes on
-  target?: Rect;                    // what to point at, in logical units
+  target?: Rect;                    // what to point at, in logical units of the 2D view
   action?: string;                  // completes the step when the game reports it with `ctx.did`
 }
 
@@ -104,6 +107,8 @@ export interface GameInstance {
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
   render(r: Renderer): void;                // draws only, no state change
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
+  target3d?(target: Rect): Rect | null;     // where the `target` of a tutorial step is seen in 3D now; null while 2D is shown
+  chapter?: ReadonlySignal<Chapter>;        // a round told in steps, { name, count }: shown by the shell in the place of the name of the game
   view?: GameView;                          // only for a view that changes inside the round
   turn?: ReadonlySignal<0 | 1>;             // who plays, for two players in turn: 0 is the side that starts. Shown by the shell
   robot?: 0 | 1;                            // the one of the two that the computer plays, if any
@@ -158,6 +163,9 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - Most games are `light`: 40 kB compressed at most, kept offline with the app. Above, declare `weight: 'large'`: the player then
   downloads the game when they want it. The build stops on a game that exceeds its limit;
   one game has a limit of its own, declared in `src/pwa/packs.ts`. See [LOADING.md](LOADING.md).
+- A game with a choice of worlds, stories or tables keeps each one in a **part**: `meta.parts` names the option, and each of its choices has a file
+  `parts/<value>.ts` whose default export the round receives as `ctx.part`. The game itself imports none of them, except types. The shell loads
+  the part when the player chooses it, and starts the round once it is there. 15 kB compressed at most for each one, beside the 40 kB of the game.
 
 ## Help
 
