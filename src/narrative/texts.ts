@@ -8,18 +8,14 @@ const minutes = (count: number) => `${count} min`;
 
 const fr = {
   places: 'Lieux',
-  bag: 'Sac',
   notebook: 'Carnet',
   help: 'Aide',
-  back: 'Page précédente',
   close: 'Fermer',
   goOn: 'Continuer',
   clock: 'Chrono',
   timed: (count: number) => `Avec chrono, ${minutes(count)}`,
   calm: 'Sans chrono',
   // The capsule
-  over: 'dépassé',
-  noClock: 'sans chrono',
   penalty: (count: number) => `+ ${minutes(count)}`,
   penaltyTold: (count: number) => `Pénalité : ${minutes(count)}.`,
   // Mistakes
@@ -34,7 +30,6 @@ const fr = {
   choose: 'À choisir',
   almost: 'Il manque encore quelque chose.',
   noUse: 'Rien à faire avec ça ici.',
-  already: 'Tu l’as déjà fait.',
   // Questions
   ready: 'Tu as tous les indices.',
   notReady: 'Il te manque un indice.',
@@ -46,7 +41,6 @@ const fr = {
   costs: (count: number) => `Une erreur coûte ${minutes(count)}.`,
   freeTry: 'Un essai est gratuit pour l’instant.',
   erase: 'Effacer',
-  stroke: (count: number, all: number) => `Coup ${count} sur ${all}`,
   // Gestures
   turnText: 'Tourne le mécanisme avec le doigt.',
   turnMore: 'Tourner',
@@ -58,7 +52,6 @@ const fr = {
   short: 'court',
   // Bag and notebook
   emptyBag: 'Ton sac est vide.',
-  holding: (name: string) => `En main : ${name}.`,
   joinWith: 'Touche une autre chose pour les assembler, ou un endroit de la scène.',
   emptyBook: 'Aucun indice pour le moment.',
   // Hints
@@ -67,10 +60,8 @@ const fr = {
   rungs: ['Ce qu’il faut', 'Un coup de pouce', 'La solution'] as readonly string[],
   free: 'gratuit',
   showAnswer: 'Montrer la solution ?',
-  yes: 'Montrer',
   // The end
   ending: 'Voir mon résultat',
-  chapter: (name: string) => `Chapitre : ${name}`,
   result: (time: string, cost: number, hints: number) => `Temps : ${time}. Pénalités : ${minutes(cost)}. Aides : ${hints}.`,
   calmResult: (hints: number) => `Partie sans chrono. Aides : ${hints}.`,
   rank: (name: string) => `Rang ${name}`,
@@ -92,17 +83,13 @@ export type EngineTexts = typeof fr;
 
 const en: EngineTexts = {
   places: 'Places',
-  bag: 'Bag',
   notebook: 'Notebook',
   help: 'Hints',
-  back: 'Previous page',
   close: 'Close',
   goOn: 'Continue',
   clock: 'Clock',
   timed: (count) => `With the clock, ${minutes(count)}`,
   calm: 'No clock',
-  over: 'over',
-  noClock: 'no clock',
   penalty: (count) => `+ ${minutes(count)}`,
   penaltyTold: (count) => `Penalty: ${minutes(count)}.`,
   mismatch: 'These two do not go together.',
@@ -116,7 +103,6 @@ const en: EngineTexts = {
   choose: 'To choose',
   almost: 'Something is still missing.',
   noUse: 'Nothing to do with that here.',
-  already: 'You have already done it.',
   ready: 'You have all the clues.',
   notReady: 'You are missing a clue.',
   tryIt: 'Try',
@@ -127,7 +113,6 @@ const en: EngineTexts = {
   costs: (count) => `A mistake costs ${minutes(count)}.`,
   freeTry: 'A try is free for now.',
   erase: 'Erase',
-  stroke: (count, all) => `Stroke ${count} of ${all}`,
   turnText: 'Turn the mechanism with your finger.',
   turnMore: 'Turn',
   turned: (count, all) => `${count} of ${all}`,
@@ -137,7 +122,6 @@ const en: EngineTexts = {
   long: 'long',
   short: 'short',
   emptyBag: 'Your bag is empty.',
-  holding: (name) => `In your hand: ${name}.`,
   joinWith: 'Touch another thing to put them together, or a spot in the scene.',
   emptyBook: 'No clue yet.',
   stuck: 'Where are you stuck?',
@@ -145,9 +129,7 @@ const en: EngineTexts = {
   rungs: ['What you need', 'A nudge', 'The solution'],
   free: 'free',
   showAnswer: 'Show the solution?',
-  yes: 'Show it',
   ending: 'See my result',
-  chapter: (name) => `Chapter: ${name}`,
   result: (time, cost, hints) => `Time: ${time}. Penalties: ${minutes(cost)}. Hints: ${hints}.`,
   calmResult: (hints) => `Played without the clock. Hints: ${hints}.`,
   rank: (name) => `${name} rank`,
