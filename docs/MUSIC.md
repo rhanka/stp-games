@@ -44,7 +44,7 @@ small tune, so that a long rally is not one note repeated.
 | Aligne 4 | Jardin d’hiver | A disc that lands in its cell |
 | Petit Saut | Saute-ruisseau; La fanfare des lampions at the market | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
 | Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back |
-| Reversi | Jardin d’hiver | Not yet |
+| Reversi | Jardin d’hiver | A disc set down, with those that it turns |
 | Dix par boîte | La petite horloge | Marbles or a box put down, something taken back or a box opened, ten marbles packed, the right number, a wrong one or a touch refused |
 | Démineur | La petite horloge | A meadow opened, a mark, a touch without effect, a hedgehog that wakes up |
 | Sudoku | La petite horloge | A digit, a pencil mark or a digit taken back, a repeated digit that is shown or a touch without effect, the grid complete |

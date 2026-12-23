@@ -314,6 +314,7 @@ Both cameras are an `Orbit` (`src/gl3d/orbit.ts`): plain state, tested without a
   `depth` goes from 1 to 0: give `1 - depth` and `home` to `pushPiece`, and tall pieces lie down; a disc needs neither. `ink` is the opacity of the 2D drawing over the scene.
   The rules, the clock, the selection and the playback know nothing about it. A touch ends the change at once. `update` stops at
   the `outcome`: set it once `isSettled` (`seat.ts`) is true, so that the camera has reached its end. Call `endChange` when a game cannot wait.
+- **Clock**: wait for the discs that turn in the scene as long as it was shown since the move, also when the player goes to 2D meanwhile.
 - **Arrow keys**: `seenStep(size, yaw, across, down)` gives the step on the board for an arrow of the screen, with the yaw of the camera as it is shown now:
   the nearest of the four sides decides. On one row, left and right change sides behind the board, and exactly from the side they are those of the front.
 - **Limits**: 28 to 78 degrees above the horizon, all the way around. The board keeps its corners in view at every angle.
