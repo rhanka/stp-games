@@ -57,7 +57,7 @@ the frames instead, in `e2e/wide/cost.qa.ts`. Take short series: each picture is
 as wide as the stage makes it: 540 high, it is 874 wide at 1280 x 800, 974 at 1280 x 720 and 726 at 1024 x 768. Upright, nothing changes: the box is `meta.view`.
 
 1. `placeWide` in `src/shell/placeBoard.ts` lays out the stage. In a round the bar lies over the two upper corners: the pause, the
-   capsule under it, then the message at the left; the help and the buttons of the view at the right. The stage gains the 60 px of the bar. In a lesson the
+   button of the voice beside it, the capsule under it, then the message at the left; the help and the buttons of the view at the right. The stage gains the 60 px of the bar. In a lesson the
    bar stays above, with its sentence.
 2. The game is told with `fit(shape)`, before its first picture, at each change, and after each new round. `shape.over` says how far
    down the pieces of the page go in the two corners, in logical units: no button of the game goes there. A finger is given in the same box.
@@ -83,6 +83,20 @@ A game must be the same on both sides of a table: same seed, same rows, same cha
 - **In time**: what comes is seen as soon as on an upright phone. The number of rows, lines or waves ahead is that of the upright picture, from a nearer camera.
 - **At the sides**: what is out of the upright picture is hidden by the scenery, a bank, a hedge or a wall. The wider part shows a place, never a warning.
 - Each game says its own way in this page, and holds it with a test.
+
+## Recipe for a board game
+
+What the cube has taught, for a square of the catalogue. `src/games/cube/layout.ts` and its `wide.test.ts` are the example.
+
+1. `meta.wide = { height: VIEW.height }`: the units stay those of the upright box. One function gives every place from the shape; the upright branch is not touched.
+2. Board first: all the height, in the middle, less the narrowest column that holds a word and a button, about 105 units on a tablet. A square board then has 55 % of a 16:9 stage.
+3. Left column, from two thirds of `over.left` down: what is said. Right column, from the foot up: what is touched. The clock or the score goes over the buttons.
+4. Set `written` and draw every message in the column, that of the keys too: the message of the page is 240 px wide, and lies over the board as soon as a column is narrower.
+5. A phone on its side has `over.left` above 35 % of the height: there 44 px are 78 units, and letters are larger too.
+6. Letters: the largest size whose lines hold in the column, for the longest sentence of both languages. Wrap a title, never squeeze it.
+7. `field()` is the board, or all the place that its pieces take when they move. No button and no panel inside: test it with the outline itself.
+8. A tutorial needs `target3d`, in 2D too: its rectangles are those of the upright box.
+9. Before the change, copy the game aside and compare its upright calls with the new ones, through a time held flat.
 
 ## Games
 
@@ -148,3 +162,21 @@ the camera is. In 3D it already had the whole screen, and there it has a camera 
   the edges. The field is `SAFE`, where every step lies; `Framed` keeps the units of the drawings.
 - **At the sides**: the place and the clock under the pause, the things, the notebook and the help in the corner at the lower right, the text at the lower left.
 - **Fair play**: a player alone, and nothing to see at the edges that the text does not say.
+
+### Quart de tour
+
+| Share of the stage, in percent | 1280 x 800 | 1280 x 720 | 1024 x 768 |
+| --- | ---: | ---: | ---: |
+| Upright box, with its buttons and texts | 39.5 | 35.1 | 47.4 |
+| Now in 3D, the place of the cube while it turns | 50.8 | 45.5 | 46.7 |
+| In 3D, the cube at rest alone | 33.0 | 29.6 | 30.3 |
+| Now in 2D, around the six faces laid open | 46.6 | 47.2 | 46.1 |
+
+- **3D**: `field` is the outline of all that the layers go through when they turn. A solid seen from a corner does not fill a square: at rest, with all the height of 1280 x 720, it
+  could not have 45 %. The camera leaves room for these turns up to the edge of the stage, and nothing is ever drawn there.
+- **2D**: `field` goes around the cross of the six faces. The four hollows count, because a finger that slides there turns the whole cube. A tile is 72 px wide at 1280 x 800, for 38 in the
+  upright box. The buttons are in the hollow under the back face, and the front face is as near the middle of the screen as they allow.
+- **Columns**: the message and the small drawing of the six faces at the left; the clock, then the buttons or the twelve turns at the right. With the twelve turns, the three buttons
+  go under the message. The flat view keeps the clock at the left, over the message.
+- **Phone on its side**: the same columns, with larger keys and letters. With the twelve turns, the button of the help is over them, and the letters of the longest help are small, 9 to 11 px.
+- **Fair play**: nothing moves by itself, and nothing comes. The small drawing shows the faces that a phone shows by turning the whole cube, which is not counted as a turn.
