@@ -457,7 +457,7 @@ const module: GameModule = {
   scene: SceneRenderer,
   voice,
   cover: {
-    seed: 406,
+    seed: 368,
     area: { x: 3, y: 48, size: 330 },
     play({ tap, wait }) {
       // "ba", "teau": the boat, with the snail on it.
