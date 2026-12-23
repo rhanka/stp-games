@@ -22,18 +22,18 @@ const [F, R] = [[-0.2652, 0.9642], [0.9642, 0.2652]];
 const local = ([e, n]) => [(e - O[0]) * R[0] + (n - O[1]) * R[1], -((e - O[0]) * F[0] + (n - O[1]) * F[1])];
 
 // The circuit: the middle of real streets, x, z, radius of the bend there, half width after it, height. It goes up the avenue, to the opera.
-// Adapted for a race: bends of 21 m at least, streets of 13 m at least between the kerbs, and the walls stand back.
+// Adapted for a race: bends of 24 m at least on the plan, 21 m as driven, streets of 13 m at least between the kerbs, and the walls stand back.
 const CORNERS = [
   [0, 300, 0, 8.5, 0.9], // avenue de l'Opéra
-  [0, -140, 200, 8.5, 1.5], [7, -212, 90, 8.5, 2.5], [7, -274, 24, 8, 2.6], [-44, -274, 24, 8, 2.2], [-46, -190, 42, 7.5, 2], // place de l'Opéra
-  [-213, -46, 24, 7.2, 0], // rue de la Paix, then rue Danielle Casanova
-  [-86, 49, 21.5, 7, 0.4], // rue du Marché Saint-Honoré
-  [-118, 88, 21.5, 7, 0.6], // rue Gomboust
-  [-19, 137, 21.5, 7, 1], // rue Saint-Roch
+  [0, -140, 200, 8.5, 1.5], [7, -212, 90, 8.5, 2.5], [7, -274, 24.5, 8, 2.6], [-44, -274, 24.5, 8, 2.2], [-46, -190, 42, 7.5, 2], // place de l'Opéra
+  [-213, -46, 25, 7.2, 0], // rue de la Paix, then rue Danielle Casanova
+  [-84, 47, 24.5, 7, 0.4], // rue du Marché Saint-Honoré
+  [-122, 93, 24.5, 7, 0.6], // rue Gomboust
+  [-19, 137, 24.5, 7, 1], // rue Saint-Roch
   [-66, 194, 48, 7, 1.1], // rue d'Argenteuil
   [-58, 294, 48, 7.2, 0.9], // rue des Pyramides
-  [-214, 474, 23, 7.5, 0.6], // rue de Rivoli
-  [-121, 566, 23, 7.5, 0.1], // rue de l'Échelle
+  [-214, 474, 25, 7.5, 0.6], // rue de Rivoli
+  [-121, 566, 25, 7.5, 0.1], // rue de l'Échelle
   [0, 440, 60, 8.5, 0.5],
 ];
 function route() {
@@ -58,16 +58,21 @@ function route() {
   // The same distance between two knots everywhere: a curve through them stays on the line.
   const gap = (i) => Math.hypot(dense[(i + 1) % dense.length][0] - dense[i][0], dense[(i + 1) % dense.length][2] - dense[i][2]);
   const total = dense.reduce((sum, _, i) => sum + gap(i), 0);
-  const count = Math.round(total / 11);
+  const count = Math.round(total / 8);
   const knots = [];
   for (let k = 0, i = 0, past = 0; k < count; k++) {
     const goal = (k * total) / count;
     while (past + gap(i) < goal) past += gap(i++);
     const part = (goal - past) / (gap(i) || 1);
     const [p, q] = [dense[i], dense[(i + 1) % dense.length]];
-    knots.push(p.map((value, axis) => Math.round((value + (q[axis] - value) * part) * 10) / 10));
+    knots.push(p.map((value, axis) => Math.round((value + (q[axis] - value) * part) * 100) / 100));
   }
-  return knots;
+  // A slope that starts and ends softly: each height is the mean of 40 metres around it.
+  const heights = knots.map(([, y]) => y);
+  return knots.map(([x, , z, half], i) => {
+    const around = Array.from({ length: 5 }, (_, k) => heights[(i + k - 2 + count) % count]);
+    return [x, Math.round(around.reduce((sum, y) => sum + y, 0) * 20) / 100, z, half];
+  });
 }
 const knots = route();
 const path = pathOf(knots);
@@ -219,12 +224,23 @@ const place = {
 };
 const text = `/** Written by scripts/cities/paris.mjs: do not change it by hand. */\nimport type { Packed } from '../place';\n\nconst packed = ${JSON.stringify(place)};\nexport const PLOTS = packed as unknown as Packed;\n`;
 writeFileSync(new URL('../../src/cities/places/parisPlots.ts', import.meta.url), text);
+const point = (i) => `[${[path.x, path.high, path.z, path.half].map((list) => Math.round(list[i] * 100) / 100).join(', ')}],`;
+writeFileSync(new URL('../../src/cities/places/parisPoints.ts', import.meta.url), `/** Written by scripts/cities/paris.mjs: do not change it by hand. */
+
+/**
+ * The road itself: x, height, z, half width at each metre of a lap, to the centimetre. It closes on its first point.
+ * Who needs the very same road as the others reads these points and smooths nothing. PARIS_KNOTS is the short form of the same line.
+ */
+export const PARIS_POINTS: readonly (readonly [x: number, y: number, z: number, half: number])[] = [
+${Array.from({ length: Math.ceil(N / 6) }, (_, row) => `  ${Array.from({ length: Math.min(6, N - row * 6) }, (_, k) => point(row * 6 + k)).join(' ')}`).join('\n')}
+];
+`);
 writeFileSync(new URL('../../src/cities/places/parisLine.ts', import.meta.url), `/** Written by scripts/cities/paris.mjs: do not change it by hand. */
 
 /** To show in every game that uses this circuit: a duty of the licence. */
 export const PARIS_CREDIT = '${CREDIT}';
 
-/** x, height, z, half width of the road, in metres: a knot each 11 metres, up the avenue de l'Opéra. */
+/** x, height, z, half width of the road, in metres: a knot each 8 metres, up the avenue de l'Opéra. */
 export const PARIS_KNOTS: readonly (readonly [x: number, y: number, z: number, half: number])[] = [
 ${Array.from({ length: Math.ceil(knots.length / 6) }, (_, i) => '  ' + knots.slice(i * 6, i * 6 + 6).map((k) => `[${k.join(', ')}]`).join(', ') + ',').join('\n')}
 ];
