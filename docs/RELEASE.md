@@ -22,6 +22,8 @@ A small delivery is one game, one pull request, one release. The merge into `mai
 The number of the version is the only line that two deliveries share. When two are open, the second one merges `main` after the first, then takes the next number and renames its file.
 Several games can also be merged first, and released together by one last pull request with the version and its three lines: the browser then plays the witness only.
 
+A game that waits for its number has its lines in `docs/releases/next-<id>.md`; step 2 renames that file to the version.
+
 `docs/releases/<version>.md` is for the host. It has three lines, in this order, and nothing else:
 
 1. what changes;
