@@ -2,7 +2,7 @@
 import type { TargetedPointerEvent } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import type { Answer, Move, Question } from '../format';
-import { type AskProps, say } from '../parts';
+import { type AskProps, leftOf, say } from '../parts';
 import { optionsOf, ready } from '../rules';
 import './discs.css';
 
@@ -109,7 +109,7 @@ function Faces({ table, act, ask, answer, change, nameOf, control }: AskProps & 
 
 /** What the open taps leave, in tonnes. */
 function Level({ weighs, ask, answer }: { weighs: NonNullable<Move['weighs']>; ask: Question; answer: Answer }) {
-  const left = ask.slots.reduce((sum, { id, options }) => (answer[id] === (options ?? ask.options)?.[0] ? sum : sum - weighs.of[id]), weighs.full);
+  const left = leftOf(weighs, ask, answer);
   return (
     <p class="n-level" role="status">
       <span aria-hidden="true">{Array.from({ length: weighs.full }, (_, index) => <i key={index} class={index < left ? 'n-full' : undefined} />)}</span>

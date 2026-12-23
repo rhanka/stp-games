@@ -2,7 +2,7 @@ import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import { readOwn, readPacks, readScene } from './pack';
-import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCore, findLater, findLaters, findPacks, findPainter, findParts, findScene, findSound, findStories, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCities, findCore, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findScene, findSound, findStories, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
 
@@ -123,11 +123,13 @@ it('counts apart what a game shows later, which the page asks for by itself', ()
   const laters = findLaters(withLater, packs.keys());
   expect([...laters]).toEqual([['b, later', ['assets/extra-aaaaaaaa.js', 'assets/after-aaaaaaaa.js']]]);
   expect(findLater(withLater, packs)).toEqual(['assets/pictures-aaaaaaaa.js']);
-  const check = (size: number) => checkBudgets(1, [{ id: 'b' }], new Map([['b', ['b']]]), new Map([['b', 1000], ['later', size]]), [], [], undefined, [], new Map([['b, later', ['later']]])).replace(/ +/g, ' ').split('\n');
+  const check = (size: number) => checkBudgets(1, [{ id: 'b' }], new Map([['b', ['b']]]), new Map([['b', 1000], ['later', size]]), [], [], undefined, [], undefined, [], new Map([['b, later', ['later']]])).replace(/ +/g, ' ').split('\n');
   expect(check(LIMITS.part)).toEqual(expect.arrayContaining(['b (light) 1.0 / 40 kB, 1.0 of its own', ' b, later 15.0 / 15 kB', 'all the games, once 16.0 kB']));
   expect(() => check(LIMITS.part + 1)).toThrow('b, later: 15001 bytes');
   const withGestures = { ...withLater, 'assets/hands-aaaaaaaa.js': chunk({ facadeModuleId: path.replace('later', 'laterGestures'), moduleIds: [path.replace('later', 'laterGestures')], imports: ['assets/index-aaaaaaaa.js'] }) };
   expect(findLaters(withGestures, ['b']).get('b, gestures later')).toEqual(['assets/hands-aaaaaaaa.js']);
+  const { 'assets/after-aaaaaaaa.js': _, ...alone } = withGestures;
+  expect(() => findLaters(alone, ['b'])).toThrow('laterGestures.ts without later.ts');
   const carried = { ...withLater, 'assets/b-aaaaaaaa.js': { ...bundle['assets/b-aaaaaaaa.js'], imports: ['assets/after-aaaaaaaa.js'] } };
   expect(() => findLaters(carried, ['b'])).toThrow('What b shows later is loaded from the start');
   const merged = { ...withLater, 'assets/after-aaaaaaaa.js': { ...file, facadeModuleId: null } };
@@ -145,7 +147,7 @@ it('counts a story in one language, and tells a page the files of its own', () =
   const files = ['a', 'fr', 'en'];
   const sizes = new Map([['a', 1000], ['fr', 3000], ['en', 2000]]);
   const languages = new Map([['fr', 'fr'], ['en', 'en']] as const);
-  expect(checkBudgets(1, [{ id: 'a' }], new Map([['a', files]]), sizes, [], [], undefined, [], undefined, languages)).toContain('4.0 / 40 kB');
+  expect(checkBudgets(1, [{ id: 'a' }], new Map([['a', files]]), sizes, [], [], undefined, [], undefined, [], undefined, languages)).toContain('4.0 / 40 kB');
   const packs = [{ id: 'a', files: files.map((path) => [path, path, 1] as const), only: { fr: ['fr'], en: ['en'] } }];
   const content = /content='([^']*)'/.exec(packsMeta(packs))![1];
   const namesIn = (language: 'fr' | 'en') => readPacks(content, language)![0].files.map(([path]) => path);
@@ -189,6 +191,15 @@ it('finds the 3D part with what it needs beside the page, in the list of the gam
   expect(packs.get('a')!.filter((path) => part.includes(path))).toEqual([]);
   const eager = { ...with3D, 'assets/core-aaaaaaaa.js': chunk({ imports: ['assets/solid-aaaaaaaa.js'] }) };
   expect(() => findScene(eager)).toThrow('The page loads the 3D renderer');
+});
+
+it('counts the builder of the cities once, within a limit of its own', () => {
+  const city = { ...bundle, 'assets/cities-aaaaaaaa.js': chunk({ moduleIds: ['/home/me/stp-games/src/cities/city.ts'] }) };
+  expect(findCities(bundle)).toEqual([]);
+  expect(findCities(city)).toEqual(['assets/cities-aaaaaaaa.js']);
+  const check = (size: number) => checkBudgets(1, [{ id: 'a' }], new Map([['a', ['city', 'a']]]), new Map([['city', size], ['a', LIMITS.light]]), [], [], new Map(), [], new Map(), ['city']).replace(/ +/g, ' ').split('\n');
+  expect(check(LIMITS.cities)).toEqual(expect.arrayContaining(['cities 12.0 / 12 kB', 'a (light) 40.0 / 40 kB, 40.0 of its own', 'all the games, once 52.0 kB']));
+  expect(() => check(LIMITS.cities + 1)).toThrow('cities: 12001 bytes');
 });
 
 it('counts the 3D part once, within a limit of its own, and not in the games', () => {
@@ -242,7 +253,7 @@ it('counts the painted pictures light by light, each one within the limit of its
 it('counts the boxes that the games draw apart from the painted pictures, file by file', () => {
   const check = (shelf = 9000, painter = 5000) => {
     const sizes = new Map([['assets/_virtual_shelf-cartes-2-fr-aB_-1234.js', shelf], ['assets/_virtual_shelf-calcul-aB_-1234.js', 700], ['assets/solidPainter-aB_-1234.js', painter], ['assets/box-a-aB_-1234.webp', 4000]]);
-    return checkBudgets(1, [], new Map(), sizes, [...sizes.keys()], [], new Map(), [], new Map(), new Map(), ['assets/solidPainter-aB_-1234.js']).replace(/ +/g, ' ');
+    return checkBudgets(1, [], new Map(), sizes, [...sizes.keys()], [], new Map(), [], new Map(), [], new Map(), new Map(), ['assets/solidPainter-aB_-1234.js']).replace(/ +/g, ' ');
   };
   expect(check()).toContain('\n painted, by day 4.0 / 280 kB\n');
   expect(check()).toContain('\nboxes drawn by the games 9.7 kB\n their painter 5.0 / 6 kB\n shelf-cartes-2-fr 9.0 / 15 kB\n shelf-calcul 0.7 / 15 kB\n');
@@ -339,13 +350,21 @@ it('keeps the audio engine apart: neither in the page nor among its pictures, wi
   const heard: Bundle = {
     ...bundle,
     'assets/index-aaaaaaaa.js': { ...page, dynamicImports: [...page.dynamicImports!, 'assets/engine-aaaaaaaa.js'] },
-    'assets/engine-aaaaaaaa.js': chunk({ moduleIds: ['C:\\stp-games\\src\\audio\\engine.ts'], imports: ['assets/core-aaaaaaaa.js', 'assets/worlds-aaaaaaaa.js'] }),
-    'assets/worlds-aaaaaaaa.js': chunk(),
+    'assets/engine-aaaaaaaa.js': chunk({ moduleIds: ['C:\\stp-games\\src\\audio\\engine.ts'], imports: ['assets/core-aaaaaaaa.js', 'assets/notes-aaaaaaaa.js'], dynamicImports: ['assets/tune-aaaaaaaa.js'] }),
+    'assets/notes-aaaaaaaa.js': chunk(),
+    'assets/tune-aaaaaaaa.js': chunk({ facadeModuleId: '/stp-games/src/audio/worlds/tune.ts', imports: ['assets/notes-aaaaaaaa.js'] }),
   };
-  expect(findSound(heard)).toEqual(['assets/worlds-aaaaaaaa.js', 'assets/engine-aaaaaaaa.js']);
-  expect(findLater(heard, new Map())).not.toContain('assets/engine-aaaaaaaa.js');
+  expect(findSound(heard)).toEqual(['assets/notes-aaaaaaaa.js', 'assets/engine-aaaaaaaa.js']);
+  expect([...findMusic(heard)]).toEqual([['tune', ['assets/tune-aaaaaaaa.js']]]);
+  expect(findMusic(bundle).size).toBe(0);
+  for (const name of ['engine', 'tune']) expect(findLater(heard, new Map())).not.toContain(`assets/${name}-aaaaaaaa.js`);
+  // A music that the engine already holds would be loaded by every game.
+  expect(() => findMusic({ ...heard, 'assets/tune-aaaaaaaa.js': chunk() })).toThrow('is not a music with a file of its own');
   expect(() => findSound({ ...heard, 'assets/index-aaaaaaaa.js': { ...page, imports: ['assets/engine-aaaaaaaa.js'] } })).toThrow('The page loads the audio engine');
   const check = (size: number) => checkBudgets(1, [], new Map(), new Map([['engine', size]]), [], [], new Map(), ['engine']).replace(/ +/g, ' ');
   expect(check(9000)).toContain('sound 9.0 / 14 kB');
   expect(() => check(LIMITS.sound + 1)).toThrow('sound');
+  const played = (size: number) => checkBudgets(1, [], new Map(), new Map([['tune', size]]), [], [], new Map(), [], new Map([['tune', ['tune']]])).replace(/ +/g, ' ');
+  expect(played(2000)).toContain('music, tune 2.0 / 2.5 kB');
+  expect(() => played(LIMITS.music + 1)).toThrow('music, tune');
 });

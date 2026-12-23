@@ -35,7 +35,11 @@ const WORLDS: Readonly<Record<string, WorldId>> = {
   verger: 'ruisseau',
   // A small fair.
   flipper: 'fanfare',
-  course: 'fanfare',
+  // The race: electric, then one for each landscape.
+  course: 'neons',
+  degringolade: 'neons',
+  'course/plage': 'rivage',
+  'course/montagne': 'canyon',
   'poudre-d-escampette': 'fanfare', // the band of the village waits at the finish
 };
 

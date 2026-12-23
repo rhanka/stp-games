@@ -8,7 +8,7 @@ import type { Answer, Question, Step } from './format';
 import { latest, type Sheet, type Table } from './game';
 import { controlOf, type Gesture, gestureOf } from './moves';
 import './narrative.css';
-import { type AskProps, Drawing, type Props, say, type SheetProps, STEP } from './parts';
+import { type AskProps, Drawing, leftOf, type Playing, type Props, say, type SheetProps, STEP } from './parts';
 import { VIEW } from './picture';
 import { joins, known, offers, type Offer, optionsOf, places, type Play, priceOf, quests, ready, sceneOf, shownOf, truths, isPuzzle } from './rules';
 import { texts } from './texts';
@@ -25,7 +25,7 @@ function Panel({ table, act }: Props) {
   const opener = useRef<string | null>(null);
   const search = sheet?.kind === 'gesture' && sheet.gesture.kind === 'search';
   /** Once all is found, the arrows go to the button again. */
-  const searching = search && sheet.gesture.kind === 'search' && table.found.value.length < sheet.gesture.finds.length;
+  const searching = search && table.playing() !== undefined && sheet.gesture.kind === 'search' && table.found.value.length < sheet.gesture.finds.length;
 
   // The keyboard goes from the scene to the panel.
   const called = table.called.value;
@@ -354,7 +354,7 @@ function Ask({ table, act, step, ask }: Props & { step: Step; ask: Question }) {
   const { play: { value: play }, said: { value: { kind, paragraphs, penalty } }, drafts, scenario } = table;
   const move = scenario.play?.moves?.[step.id];
   const control = controlOf(ask, move);
-  void table.lacks.value; // a control can come with the later pictures; until then, the plain one does the same
+  void table.arrived.value; // a control can come later; until then, the plain one does the same
   const Control = (control && table.gestures[control]) || Slots;
   const [answer, setAnswer] = useState<Answer>(() => drafts.get(step.id) ?? firstOf());
   const [tried, setTried] = useState(false);
@@ -381,6 +381,7 @@ function Ask({ table, act, step, ask }: Props & { step: Step; ask: Question }) {
     <>
       {ask.look !== 'sentence' && <p>{say(ask.text)}</p>}
       <Control {...{ table, act, move, step, ask, answer, change, nameOf }} />
+      {Control === Slots && move?.weighs && ready(play, step) && <p class="n-count" role="status">{leftOf(move.weighs, ask, answer)} t</p>}
       <p class="n-reply" aria-live="polite">{tried && kind === 'wrong' && <>{paragraphs.map(say).join(' ')}{penalty > 0 && <strong> {tied(texts.penaltyTold(penalty))}</strong>}</>}{twice && texts.twice}</p>
       {/* The wait of the button, for who does not see it: every ten seconds, then its end. */}
       <p class="visually-hidden" role="status">{pause > 0 ? texts.waits(Math.ceil(pause / 10) * 10) : waited.current && texts.tryIt}</p>
@@ -452,14 +453,18 @@ function GestureOf({ table, act, gesture }: Props & { gesture: Gesture }) {
       </>
     );
   }
+  void table.arrived.value;
   const { turn: Turn, listen: Listen } = table.gestures;
-  if (gesture.kind === 'turn') return Turn ? <Turn table={table} act={act} gesture={gesture} /> : null;
-  if (gesture.kind === 'listen') return Listen ? <Listen table={table} act={act} gesture={gesture} /> : null;
-  if (gesture.kind === 'search') return <InPicture table={table} act={act} gesture={gesture} />;
-  const { paragraphs, gained } = table.said.value;
+  const playing = table.playing();
+  if (gesture.kind === 'turn' && Turn) return <Turn table={table} act={act} gesture={gesture} />;
+  if (gesture.kind === 'listen' && Listen) return <Listen table={table} act={act} gesture={gesture} />;
+  if (gesture.kind === 'search' && playing) return <InPicture table={table} act={act} gesture={gesture} playing={playing} />;
+  // To look closer. And any gesture whose file is not there: its words, and a way on.
+  const isLook = gesture.kind === 'look';
+  const { paragraphs, gained } = isLook ? table.said.value : { paragraphs: [], gained: [] };
   return (
     <>
-      <p class={lacks ? undefined : 'visually-hidden'}>{say(gesture.alt)}</p>
+      {'alt' in gesture && <p class={lacks || !isLook ? undefined : 'visually-hidden'}>{say(gesture.alt)}</p>}
       {gesture.text && <p>{say(gesture.text)}</p>}
       <div aria-live="polite">{paragraphs.map((paragraph) => <p key={paragraph.fr} class="n-read">{say(paragraph)}</p>)}</div>
       {gained.length > 0 && <div class="n-gains">{gained.map((id) => <p key={id} class="n-gained"><span><small>{texts.gotClue}</small>{say(table.scenario.facts[id].name!)}</span></p>)}</div>}
@@ -469,14 +474,12 @@ function GestureOf({ table, act, gesture }: Props & { gesture: Gesture }) {
 }
 
 /** The sheet of a gesture made in the picture: the words, and the button of its end. */
-function InPicture({ table, act, gesture }: SheetProps<'search'>) {
+function InPicture({ table, act, gesture, playing }: SheetProps<'search'> & { playing: Playing }) {
   const all = table.found.value.length === gesture.finds.length;
   const next = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (all) next.current?.focus();
   }, [all]);
-  const playing = table.playing();
-  if (!playing) return null;
   const { button } = playing;
   const hint = playing.hint();
   return (

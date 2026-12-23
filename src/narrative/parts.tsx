@@ -23,6 +23,10 @@ export function Drawing({ table, id }: { table: Table; id: string }) {
 /** The control of a question. */
 export interface AskProps extends Props { move?: Move; step: Step; ask: Question; answer: Answer; change(answer: Answer): void; nameOf(option: string): string }
 
+/** What the open taps leave, in tonnes. */
+export const leftOf = ({ full, of }: NonNullable<Move['weighs']>, ask: Question, answer: Answer): number =>
+  ask.slots.reduce((sum, { id, options }) => (answer[id] === (options ?? ask.options)?.[0] ? sum : sum - of[id]), full);
+
 export type SheetProps<Kind extends Gesture['kind']> = Props & { gesture: Extract<Gesture, { kind: Kind }> };
 export type Search = Extract<Gesture, { kind: 'search' }>;
 

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { WORLDS } from '../../audio/worlds';
+import { WORLDS } from '../../audio/worlds/testing';
 import { modules } from '../build/modules';
 import { worldOf } from './worlds';
 import source from './worlds.ts?raw';

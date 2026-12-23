@@ -61,20 +61,42 @@ describe('the weathers', () => {
   });
 });
 
-it('reaches the end from wherever a player who goes at random is, whatever weather is open, and after a pause', () => {
-  for (let seed = 1; seed <= 60; seed++) {
+const known = (play: Play) => [...truths(play)].sort().join();
+
+/** Whether the player can learn, do or take something new, after places and weathers alone. */
+function canGoOn(play: Play): boolean {
+  const seen = new Set<string>();
+  const all = [play];
+  for (const now of all) {
+    const key = `${now.at} ${now.air}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (const action of moves(now).flat()) {
+      const { play: next } = act(now, action);
+      if (known(next) !== known(play)) return true;
+      all.push(next);
+    }
+  }
+  return false;
+}
+
+// Nothing known is ever lost and there is an end to what can be known: something new within reach, everywhere, is the proof that nobody turns for ever.
+it('always leaves something new within reach, wherever a player who goes at random is, whatever weather is open, up to the end', () => {
+  const proven = new Set<string>();
+  for (let seed = 1; seed <= 15; seed++) {
     const random = createRandom(seed);
     let play = begin(story, true);
-    let count = 0;
-    while (!sceneOf(play).ending) {
+    for (let count = 0; count < 5000 && !sceneOf(play).ending; count++) {
+      const key = `${known(play)} ${play.at} ${play.air}`;
+      if (!proven.has(key)) expect(canGoOn(play), `seed ${seed}: ${play.at}, ${play.air}`).toBe(true);
+      proven.add(key);
+      if (count % 25 === 0) expect(fromPosition(story, toPosition(play))).toEqual(play);
       // A step, a place or a weather first, then one of them: a round of steps only would leave little to chance.
       const kinds = moves(play);
-      expect(kinds.length, `${play.at}, ${play.air}`).toBeGreaterThan(0);
       const all = kinds[Math.floor(random() * kinds.length)];
       play = act(play, all[Math.floor(random() * all.length)]).play;
-      if (count % 25 === 0) expect(fromPosition(story, toPosition(play))).toEqual(play);
-      expect(count++, `seed ${seed}: still in ${play.at}`).toBeLessThan(5000);
     }
+    expect(sceneOf(play).ending, `seed ${seed}`).toBe('success');
     expect(play.faults).toEqual([]);
   }
 });

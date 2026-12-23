@@ -31,6 +31,8 @@ export default defineConfig({
   plugins: [versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), stories(), catalogue, usedVariables(), leanSheets(), leanShaders(), serviceWorker(catalogue.cards)],
   build: {
     target: 'es2022',
+    // The builder of the cities in a file of its own, as the 3D part: src/pwa/packs.ts counts it once. A place and its look are parts of a game.
+    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'cities', test: /\/src\/cities\/(?!places\/|themes\/)/ }] } } },
     assetsInlineLimit: 0, // the security policy refuses data: addresses
     // @sentropic/design-system-themes 0.23.0 ships a malformed `prefers-color-scheme: dark` block that the
     // minifier rejects. Browsers skip that block; src/shell/colorMode.ts selects the valid explicit dark block.
