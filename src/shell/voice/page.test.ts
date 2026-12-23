@@ -69,7 +69,7 @@ it('explains Écris, et hop ! at its start, says the task of the moment again, a
   expect(cancel).toHaveBeenCalledOnce();
 });
 
-it('goes on while the first touch on the bubble brings another thought, and stops at the second one, as for any act', async () => {
+it('goes on while the first touch on the bubble opens it, and stops at the second one, as for any act', async () => {
   await open('ecris-et-hop');
   await play();
   const paper = () => all('button').filter((button) => button.getAttribute('class') === 'g-paper');

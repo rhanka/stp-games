@@ -20,6 +20,12 @@ export interface Written {
 export type Answer = Written | { readonly kind: 'again' | 'alone' | 'empty'; readonly word: string; readonly text: string; readonly thing?: Thing; readonly accentAdded: false };
 
 export const MOST = 3;
+/** Pieces of the shortest word: one alone is never enough. */
+const LEAST = 2;
+/** Seconds of play in front of a snail before its bubble opens by itself. */
+export const HINT_AFTER = 10;
+/** Six hundred steps of a sixtieth make a hair less, or more, than ten seconds. */
+const HAIR = 1e-6;
 /** Snails in front of each obstacle: the round grows little by little. A second snail needs another word. */
 const SNAILS: Readonly<Record<Level, readonly number[]>> = { images: [1, 2, 2, 2, 2, 2], libre: [1, 2, 2, 2, 2, 2], deux: [2, 2, 2, 2, 2, 2] };
 /** Pieces of the first two trays, then of the others. 0: the whole tray. */
@@ -84,7 +90,9 @@ export interface State {
   readonly wrong: boolean;
   /** The snail has said that a piece alone, even if it is a word, is not enough. It says so once in a round, and it costs nothing. */
   readonly told: boolean;
-  /** Which of the things that help the player has made each snail think of: see `turnOf`. The first one when it is not there. */
+  /** Seconds of play that this snail has waited for a word, while its bubble is closed. */
+  readonly waited: number;
+  /** For each snail whose bubble is open, which of the things that help it thinks of: see `turnOf`. Not there: its bubble is still closed. */
   readonly ideas: Ideas;
 }
 export type Ideas = Readonly<Record<number, number>>;
@@ -131,7 +139,7 @@ export function createRound(random: () => number, level: Level, lang: Lang): Rou
 }
 
 export const start = (round: Round, ideas: Ideas = {}): State =>
-  ({ round, at: 0, passed: 0, picked: [], here: [], written: [], help: 1, extended: false, streak: 0, misses: 0, late: 0, tries: 0, firstTry: 0, served: 0, helps: 0, stars: 0, wrong: false, told: false, ideas });
+  ({ round, at: 0, passed: 0, picked: [], here: [], written: [], help: 1, extended: false, streak: 0, misses: 0, late: 0, tries: 0, firstTry: 0, served: 0, helps: 0, stars: 0, wrong: false, told: false, waited: 0, ideas });
 
 export const isDone = ({ at, round }: State): boolean => at >= round.trays.length;
 /** Another snail waits behind the one that looks for a way. */
@@ -156,6 +164,18 @@ export function wanted(state: State): string {
   const words = helpful(state);
   return words[ideaOf(state) % words.length];
 }
+/** The snail shows what it thinks of, until a word helps it. */
+export const isOpen = (state: State): boolean => turnOf(state) in state.ideas;
+const opened = (state: State): State => (isOpen(state) ? state : { ...state, ideas: { ...state.ideas, [turnOf(state)]: 0 } });
+/** The player asks for the hint: it costs nothing. Null: it is already there. */
+export const ask = (state: State): State | null => (isDone(state) || isOpen(state) ? null : opened(state));
+/** Time goes by in front of the snail. */
+export function wait(state: State, seconds: number): State {
+  if (isDone(state) || isOpen(state)) return state;
+  const waited = state.waited + seconds;
+  return waited > HINT_AFTER - HAIR ? opened(state) : { ...state, waited };
+}
+
 export interface Thought {
   readonly thing: Thing;
   /** With its word. */
@@ -165,11 +185,13 @@ export interface Thought {
   /** Something else would help too. */
   readonly others: boolean;
 }
-/** What the snail thinks of, at every level and until the right answer: nobody can guess what to write. */
+/** What the snail thinks of, at every level. The player sees it once the bubble is open. */
 export function thoughtOf(state: State): Thought {
   const parts = partsOf(wanted(state));
   return { thing: thingOf(state.round.lang, joined(parts))!, written: state.round.level === 'images' || state.help === 2, pieces: parts.length, others: helpful(state).length > 1 };
 }
+/** Empty boxes to fill: before the hint, as many for every word, so that they tell nothing of the one of the thought. */
+export const boxesOf = (state: State): number => (isOpen(state) ? thoughtOf(state).pieces : LEAST);
 /** After two more misses with the most help, the first piece of a useful word is put in place. */
 const LATE = 2;
 const settled = (state: State): State => {
@@ -177,9 +199,9 @@ const settled = (state: State): State => {
   return { ...state, picked: [piecesOf(state).indexOf(partsOf(wanted(state))[0])] };
 };
 
-/** The snail thinks of another thing that helps. The pieces in place stay if its word begins with them; otherwise they go back. Null: nothing else helps. */
+/** The snail thinks of another thing that helps. The pieces in place stay if its word begins with them; otherwise they go back. Null: nothing else helps, or the bubble is closed. */
 export function rethink(state: State): State | null {
-  if (isDone(state) || helpful(state).length < 2) return null;
+  if (isDone(state) || !isOpen(state) || helpful(state).length < 2) return null;
   const next = { ...state, ideas: { ...state.ideas, [turnOf(state)]: ideaOf(state) + 1 } };
   const [parts, pieces] = [partsOf(wanted(next)), piecesOf(next)];
   return state.picked.every((piece, i) => pieces[piece] === parts[i]) ? next : settled({ ...next, picked: [] });
@@ -214,7 +236,8 @@ export function hop(state: State): { state: State; answer: Answer } {
     const after: State = {
       ...state, tries, written, here: thing ? [...here, thing] : here, streak: 0, wrong: true, misses: state.misses + 1, help: more(help), late: help === 2 ? state.late + 1 : 0, picked: [],
     };
-    return { state: settled(after), answer };
+    // A mistake opens the bubble.
+    return { state: settled(opened(after)), answer };
   }
   const atOnce = state.misses === 0;
   const streak = atOnce ? state.streak + 1 : 0;
@@ -223,7 +246,7 @@ export function hop(state: State): { state: State; answer: Answer } {
   const now = streak === 2 ? (Math.max(lowest, help - 1) as Help) : help;
   return {
     state: {
-      ...state, tries, written, picked: [], misses: 0, late: 0, firstTry: state.firstTry + (atOnce ? 1 : 0), served: state.served + 1, helps: state.helps + help,
+      ...state, tries, written, picked: [], misses: 0, late: 0, waited: 0, firstTry: state.firstTry + (atOnce ? 1 : 0), served: state.served + 1, helps: state.helps + help,
       stars: state.stars + (last && !state.wrong ? 1 : 0), wrong: !last && state.wrong,
       streak: streak % 2, help: now, extended: last ? now === 0 : state.extended,
       at: last ? at + 1 : at, passed: last ? 0 : state.passed + 1, here: last ? [] : [...here, thing!],

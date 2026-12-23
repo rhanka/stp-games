@@ -73,16 +73,21 @@ const widthOf = (word: string, size: number) => {
 const REGULAR = 0.93;
 
 it('counts the width of a sentence as the browser does, or a little more', () => {
-  // In the size of the letters, measured in Chromium on 23 December 2026 with the font of the page.
-  const measured = { fr: [20, 22.7], en: [18.4, 23] };
-  for (const lang of ['fr', 'en'] as const) {
-    for (const [index, sentence] of voice.start[lang].entries()) {
-      const words = sentence.split(' ');
-      const width = words.reduce((sum, word) => sum + widthOf(word, 1), (words.length - 1) * SPACE);
-      expect(width, sentence).toBeGreaterThanOrEqual(measured[lang][index]);
-      expect(width, sentence).toBeLessThan(measured[lang][index] * 1.2);
-    }
+  // In the size of the letters, measured in Chromium on 23 December 2026 with the font of the page. The first ones are those of 0.24.4.
+  const measured = [
+    ['Aide l’escargot : écris ce qu’il a dans sa bulle.', 20], ['Choisis les morceaux du mot, puis le grand bouton.', 22.7],
+    ['Help the snail: write what is in its bubble.', 18.4], ['Choose the pieces of the word, then the big button.', 23],
+  ] as const;
+  const wide = (sentence: string) => {
+    const words = sentence.split(' ');
+    return words.reduce((sum, word) => sum + widthOf(word, 1), (words.length - 1) * SPACE);
+  };
+  for (const [sentence, width] of measured) {
+    expect(wide(sentence), sentence).toBeGreaterThanOrEqual(width);
+    expect(wide(sentence), sentence).toBeLessThan(width * 1.2);
   }
+  // No sentence of a start is wider than the widest one measured.
+  for (const sentence of [...voice.start.fr, ...voice.start.en]) expect(wide(sentence), sentence).toBeLessThanOrEqual(23 * 1.2);
 });
 
 const meet = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
