@@ -88,7 +88,7 @@ The page asks for it early, with the 3D part. The pages of the parents need no g
 does not come (`src/shell/loading/Awaited.tsx`).
 
 It has a limit of its own and counts in no game, even for what a game shares with it. The build stops if it holds the code of a game, the 3D renderer or the audio engine.
-What is added to the first page has to be needed by the first page: an import from it to `GamePage.tsx` or `ParentsPage.tsx` stops `src/pwa/lazy.test.ts`.
+What is added to the first page has to be needed by the first page: an import that brings the round or the pages of the parents back into it stops `src/pwa/build.test.ts`.
 
 ## The 3D part
 

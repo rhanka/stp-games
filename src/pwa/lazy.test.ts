@@ -52,9 +52,7 @@ it('opens a game only once its page, its round and its tutorial are in memory', 
   const opening = sources['../shell/loading/opening.ts'];
   expect(opening).toMatch(/await Promise\.all\(\[loadGame\(card\), loadRest\(\)\]\)/);
   expect(sources['../shell/loading/GameEntry.tsx']).toContain("opening.phase === 'open' && rest.value");
-  // Neither is in the first script by another way.
-  const users = page.filter(([path, code]) => !path.endsWith('/rest.ts') && /from '[^']*\/(GamePage|ParentsPage)'/.test(code)).map(([path]) => path);
-  expect(users).toEqual([]);
+  // build.test.ts checks that neither is in the first script by another way.
 });
 
 // The ergonomics debugger is asked for by the address alone, and awaited before the first page is shown: nobody else waits.
