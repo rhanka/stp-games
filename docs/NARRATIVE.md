@@ -225,8 +225,10 @@ The owner decided it on 23 December 2026: an escape game lasts from 15 to 90 min
 - The clock counts down from `clock.minutes`. It stops with the round: pause, hidden page, closed page. At zero **nothing is lost**: it counts up, and the time over counts in the result.
 - `penalty` has the price of a wrong answer, of a thing that does not fit a step, and of two things that do not go together; `hint` that of each rung, the first one usually free. A step
   never costs more than `most`: one bad puzzle does not ruin an evening. A price is
-  written before the player pays it, and the minutes are shown when they are added.
+  written before the player pays it, and the minutes are shown when they are added. Once a step has reached `most`, no price is written any more.
 - **The same mistake counts once.** A touch that tries nothing, a locked step, a part of the right things and an answer while a clue is missing cost nothing.
+- **To try everything is never the short way.** With the clock, a new wrong answer that costs no minute makes the player wait 20 seconds before the next one: past `most`, or from
+  the fourth one while a clue is missing. The button says how long, and the clock runs. The 216 ways to set a padlock would take more than an hour.
 - At the end: time, penalties, hints and a rank. Comet: within 60 % of the length, without a paid hint. Compass: within the length. Lantern: within one and a half
   times. Anchor: everybody else who finished. A scenario with `clock.end` says its own sentence instead. The best result stays on the device.
 - Without the clock, the game is the same and nothing costs anything.
@@ -286,8 +288,9 @@ rounds, longest page, puzzles open at the same time.
 
 - The shell saves after **each** step, not at the end: the page may close, or the family may stop the round. A saved position is a string:
   the version, the list of ids, the scene, the hint rungs opened, the role. A step done on the word of the other player is marked.
-- To resume, the engine replays the list. After an update of the scenario, it skips the ids that no longer exist; if the scene has
-  gone, it opens the last scene that the replay reached.
+- To resume, the engine replays the list, and leaves out what the scenario refuses. A text that cannot be read, or that names another `version`, starts the story again: the
+  player keeps the clock that was chosen, and the page says what happened. So raise `version` only when steps or answers change, never for a sentence.
+- A round started again forgets the former position at once.
 - In a story, "Previous page" removes the last step and replays. It is always allowed: a finger kept between two pages.
 - One position per title in the first version. It is removed at the ending.
 - What must outlive a round is a second string, `progress`: here, the best result.

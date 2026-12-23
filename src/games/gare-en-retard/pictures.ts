@@ -1,4 +1,4 @@
-/** Inside the station, before the turn. Every room leans a little: what hangs says it, nobody else does. `see.has` gives what the player has done. */
+/** The first rooms of the station: later.ts has the others. Every room leans a little: what hangs says it, nobody else does. `see.has` gives what the player has done. */
 import type { Color, Renderer } from '../../gl/types';
 import { bend, blend, faded, glow, grain, ink, oval, planks, shadeAcross, shadeDown, strand, vignette, WORLD } from '../../narrative/paint';
 import type { Picture, Seen } from '../../narrative/picture';
@@ -15,12 +15,12 @@ export const MOON = ink('#cfe0ff');
 export const STEEL = ink('#7d8796');
 const CREAM = ink('#e9d9b8');
 /** What a plumb line does in a room that climbs a mountain. */
-const LEAN = 0.075;
+export const LEAN = 0.075;
 
 // 1. Rooms
 
 /** A wall and its wainscot, then the floor in front. */
-function room(r: Renderer, wall: Color, wood: Color, rail: number, ground: number, tone: Color) {
+export function room(r: Renderer, wall: Color, wood: Color, rail: number, ground: number, tone: Color) {
   shadeDown(r, WORLD.left, WORLD.top, WIDE, rail - WORLD.top, [[0, blend(wall, DARK, 0.75)], [0.45, blend(wall, DARK, 0.3)], [1, wall]], 46);
   for (let x = WORLD.left; x < WORLD.right; x += 13) r.rect(x, WORLD.top, 4, rail - WORLD.top, faded(DARK, 0.07));
   shadeDown(r, WORLD.left, rail, WIDE, ground - rail, [[0, wood], [1, blend(wood, DARK, 0.45)]], 24);
@@ -37,7 +37,7 @@ function room(r: Renderer, wall: Color, wood: Color, rail: number, ground: numbe
 }
 
 /** A lamp on its cord, and all its light. */
-function lamp(r: Renderer, x: number, y: number, see: Seen, shade: Color, light: Color = LAMP, power = 0.5) {
+export function lamp(r: Renderer, x: number, y: number, see: Seen, shade: Color, light: Color = LAMP, power = 0.5) {
   const sway = see.has('volets') && !see.has('se-retourner') ? 0 : Math.sin(see.time * 0.9) * 0.012;
   const at = x + (y - WORLD.top) * (LEAN + sway);
   r.line(x, WORLD.top, at, y - 10, 1.2, DARK);
@@ -64,7 +64,7 @@ export function shutter(r: Renderer, x: number, y: number, width: number, height
   }
 }
 
-function screws(r: Renderer, ...at: readonly (readonly [number, number])[]) {
+export function screws(r: Renderer, ...at: readonly (readonly [number, number])[]) {
   for (const [x, y] of at) {
     r.circle(x, y, 1.7, BRASS);
     r.line(x - 1.1, y - 0.6, x + 1.1, y + 0.6, 0.5, DARK);
@@ -72,7 +72,7 @@ function screws(r: Renderer, ...at: readonly (readonly [number, number])[]) {
 }
 
 /** A sheet of paper with lines that nobody reads from here. */
-function sheet(r: Renderer, x: number, y: number, width: number, height: number, lines: number, head: Color = ink('#8f3b34')) {
+export function sheet(r: Renderer, x: number, y: number, width: number, height: number, lines: number, head: Color = ink('#8f3b34')) {
   r.rect(x + 1.6, y + 2, width, height, faded(DARK, 0.45));
   shadeDown(r, x, y, width, height, [[0, PAPER], [1, blend(PAPER, DARK, 0.18)]], 10);
   r.rect(x + 3, y + 3.4, width - 6, 3.4, head);
@@ -120,43 +120,6 @@ export function person(r: Renderer, x: number, y: number, s: number, see: Seen, 
   if (bun) r.circle(x, head - 8 * s, 3.2 * s, ink(hair));
   for (const side of [-1, 1]) r.circle(x + side * 1.8 * s, head + 0.8 * s, 0.6 * s, DARK);
   strand(r, bend([x - 1.5 * s, head + 3.4 * s], [x, head + 4.6 * s], [x + 1.5 * s, head + 3.4 * s], 4), 0.6 * s, ink('#6b2f2a'));
-}
-
-/** She checks the tickets. `key`: what hangs from her collar, a key that passes for a bell. */
-export function goat(r: Renderer, x: number, y: number, s: number, see: Seen, key: boolean, chews = true) {
-  const coat = ink('#d9d2c4');
-  const shade = ink('#a39a8c');
-  oval(r, x + 2 * s, y, 24 * s, 3 * s, faded(DARK, 0.5));
-  for (const [at, tone] of [[-9, shade], [15, shade], [-13, coat], [19, coat]] as const) {
-    r.line(x + at * s, y - 20 * s, x + at * s, y - 2 * s, 3.8 * s, tone);
-    r.rect(x + at * s - 2.3 * s, y - 3 * s, 4.6 * s, 3 * s, ink('#2d2723'));
-  }
-  oval(r, x + 3 * s, y - 25 * s, 21 * s, 11.5 * s, coat);
-  oval(r, x + 6 * s, y - 20 * s, 17 * s, 6.5 * s, faded(shade, 0.6));
-  r.poly([x + 22 * s, y - 33 * s, x + 30 * s, y - 37 * s, x + 25 * s, y - 27 * s], coat);
-  r.poly([x - 16 * s, y - 24 * s, x - 5 * s, y - 34 * s, x - 11 * s, y - 52 * s, x - 23 * s, y - 48 * s], coat);
-  const [hx, hy] = [x - 19 * s, y - 52 * s];
-  for (const side of [-1, 1]) strand(r, bend([hx + side * 2.5 * s + 2 * s, hy - 6 * s], [hx + side * 5 * s + 5 * s, hy - 17 * s], [hx + side * 6 * s + 12 * s, hy - 15 * s], 7), 3.2 * s, ink('#5b4c3e'), 1.2 * s);
-  for (const side of [-1, 1]) oval(r, hx + side * 9 * s, hy - 1 * s, 6 * s, 2.3 * s, shade, side * 0.35);
-  oval(r, hx, hy, 7 * s, 8 * s, coat);
-  const jaw = chews ? Math.sin(see.time * 4) * 1.1 * s : 0;
-  oval(r, hx - 1 * s + jaw, hy + 8 * s, 4.7 * s, 5 * s, ink('#efe9dc'));
-  for (const side of [-1, 1]) {
-    r.circle(hx + side * 4 * s, hy - 1 * s, 1.8 * s, ink('#e6b54a'));
-    r.rect(hx + side * 4 * s - 1.3 * s, hy - 1.5 * s, 2.6 * s, 1 * s, DARK);
-    r.circle(hx + side * 1.5 * s - 1 * s + jaw, hy + 7 * s, 0.6 * s, ink('#7a5b52'));
-  }
-  r.poly([hx - 3 * s, hy + 12 * s, hx + 2 * s, hy + 12 * s, hx - 1 * s + jaw, hy + 20 * s], ink('#efe9dc'));
-  // The cap
-  r.rect(hx - 7.5 * s, hy - 12 * s, 15 * s, 6 * s, ink('#23365f'), { radius: 2 * s });
-  r.rect(hx - 9.5 * s, hy - 7 * s, 15 * s, 2.3 * s, DARK, { radius: 1 * s });
-  r.circle(hx, hy - 9.4 * s, 1.5 * s, BRASS);
-  strand(r, bend([x - 21 * s, y - 40 * s], [x - 14 * s, y - 33 * s], [x - 7 * s, y - 37 * s], 6), 2.6 * s, ink('#7c2f2b'));
-  if (!key) return;
-  const [bx, by] = [x - 15 * s, y - 34 * s];
-  r.poly([bx - 2 * s, by, bx + 2 * s, by, bx + 4.6 * s, by + 8 * s, bx - 4.6 * s, by + 8 * s], BRASS);
-  r.poly([bx - 1.4 * s, by, bx, by, bx - 1 * s, by + 8 * s, bx - 3.4 * s, by + 8 * s], SHINE);
-  for (const dx of [-3.4, 0, 3.4]) r.rect(bx + dx * s - 0.8 * s, by + 8 * s, 1.6 * s, 2.4 * s, BRASS);
 }
 
 // 2. The scenes
@@ -344,307 +307,7 @@ const buffet: Picture = {
   },
 };
 
-const GOAT = { x: 146, y: 72, width: 96, height: 110 };
-
-/** The suitcase of the chief, with its stickers: where, and what. Each one lies over the one before, which only the edges tell: neither left to right nor top to bottom does. */
-export const STICKERS = [['v-volcan', -12, -6], ['v-ours', 4, -8], ['v-palmier', 17, 3], ['v-phare', -1, 9]] as const;
-export function sticker(r: Renderer, which: string, x: number, y: number, s: number) {
-  const back = { 'v-volcan': '#d77b4a', 'v-ours': '#6fa1a8', 'v-palmier': '#e8c36a', 'v-phare': '#4c6ea5' }[which]!;
-  r.circle(x + 0.6 * s, y + 1 * s, 11 * s, faded(DARK, 0.4));
-  r.circle(x, y, 11 * s, ink('#f7efdb'));
-  r.circle(x, y, 9.7 * s, ink(back));
-  if (which === 'v-volcan') {
-    r.poly([x - 7.5 * s, y + 5 * s, x - 2 * s, y - 3 * s, x + 2 * s, y - 3 * s, x + 7.5 * s, y + 5 * s], ink('#4b2a2c'));
-    r.poly([x - 2 * s, y - 3 * s, x + 2 * s, y - 3 * s, x + 1 * s, y + 1.5 * s, x - 0.6 * s, y - 0.6 * s], ink('#ffcf5b'));
-    r.circle(x + 1 * s, y - 6 * s, 2 * s, ink('#f4e8d8', 0.8));
-  } else if (which === 'v-ours') {
-    for (const side of [-1, 1]) r.circle(x + side * 4 * s, y - 4 * s, 2.3 * s, ink('#4c352a'));
-    oval(r, x, y, 6 * s, 5.6 * s, ink('#6b4a39'));
-    oval(r, x, y + 2 * s, 2.8 * s, 2.2 * s, ink('#c9a684'));
-    for (const side of [-1, 1]) r.circle(x + side * 2.4 * s, y - 1 * s, 0.8 * s, DARK);
-    r.circle(x, y + 1.2 * s, 0.9 * s, DARK);
-  } else if (which === 'v-palmier') {
-    strand(r, bend([x - 1.5 * s, y + 7 * s], [x + 1 * s, y + 1 * s], [x, y - 3 * s], 6), 1.9 * s, ink('#7b5230'));
-    for (const [dx, dy] of [[-7, -1], [-5, -6], [1, -8], [6, -5], [7, 0]]) strand(r, bend([x, y - 3 * s], [x + dx * 0.6 * s, y + (dy - 3.4) * s], [x + dx * s, y + dy * s], 5), 2.1 * s, ink('#2f6d46'), 0.6 * s);
-  } else {
-    r.poly([x - 3 * s, y + 7 * s, x + 3 * s, y + 7 * s, x + 1.8 * s, y - 3 * s, x - 1.8 * s, y - 3 * s], ink('#fdf6e6'));
-    for (const dy of [-0.5, 3.6]) r.rect(x - 2.6 * s, y + dy * s, 5.2 * s, 1.9 * s, WOOL);
-    r.rect(x - 1.9 * s, y - 6 * s, 3.8 * s, 3 * s, ink('#ffdf7a'));
-    for (const side of [-1, 1]) r.poly([x + side * 2 * s, y - 5 * s, x + side * 8.6 * s, y - 7.4 * s, x + side * 8.6 * s, y - 2.6 * s], ink('#ffe9a0', 0.7));
-  }
-}
-export function suitcase(r: Renderer, x: number, y: number, s: number, open: boolean) {
-  oval(r, x, y + 27 * s, 46 * s, 4 * s, faded(DARK, 0.5));
-  r.rect(x - 9 * s, y - 30 * s, 18 * s, 9 * s, ink('#4a2c1a'), { radius: 4 * s, stroke: 3 * s });
-  r.rect(x - 42 * s, y - 23 * s, 84 * s, 50 * s, ink('#4b2d1b'), { radius: 5 * s });
-  shadeDown(r, x - 40 * s, y - 21 * s, 80 * s, 46 * s, [[0, ink('#b0733f')], [0.4, ink('#935a30')], [1, ink('#54301c')]], 14);
-  for (const dx of [-37, 31]) r.rect(x + dx * s, y - 23 * s, 6 * s, 50 * s, ink('#5c3820'));
-  if (open) {
-    r.rect(x - 40 * s, y - 25 * s, 80 * s, 9 * s, DARK, { radius: 2 * s });
-    for (let i = 0; i < 9; i++) r.rect(x - 34 * s + i * 7.4 * s, y - 27 * s, 4 * s, 8 * s, i % 2 ? ink('#e9e5da') : ink('#6888b8'));
-  }
-  for (const [which, dx, dy] of STICKERS) sticker(r, which, x + dx * s, y + dy * s + 2 * s, s * 0.92);
-}
-
-const consigne: Picture = {
-  spots: {
-    casiers: { x: 16, y: 58, width: 124, height: 116 }, 'voir-chevre': GOAT, collier: GOAT,
-    'voir-autocollants': { x: 250, y: 84, width: 94, height: 48 }, valise: { x: 250, y: 134, width: 94, height: 48 },
-  },
-  draw(r, see) {
-    room(r, ink('#5f6672'), ink('#5e4532'), 150, 166, ink('#4a4038'));
-    // Four aisles of boxes, up to the ceiling.
-    for (let aisle = -3; aisle < 7; aisle++) for (let row = 0; row < 8; row++) for (let i = 0; i < 4; i++) {
-      const [x, y] = [aisle * 66 + i * 15 - 2, 22 + row * 16.6 - 20];
-      const tone = blend(ink('#8b623e'), ink('#4d5665'), 0.25 + 0.45 * grain(aisle * 40 + row * 7 + i, 5));
-      r.rect(x, y, 14.2, 15.6, blend(tone, DARK, 0.55));
-      r.rect(x + 1.2, y + 1.2, 11.8, 13, tone, { radius: 0.8 });
-      r.line(x + 1.2, y + 1.4, x + 13, y + 1.4, 0.6, faded(SHINE, 0.3));
-      r.rect(x + 4, y + 4, 6, 3, faded(PAPER, 0.75));
-      r.circle(x + 10.6, y + 10.4, 0.9, BRASS);
-    }
-    for (let aisle = -3; aisle < 7; aisle++) r.rect(aisle * 66 - 8, WORLD.top, 5, 236, ink('#3a2a20'));
-    // The three dials.
-    r.rect(44, 122, 66, 32, ink('#2a1f1a'), { radius: 3 });
-    r.rect(46, 124, 62, 28, BRASS, { radius: 2 });
-    for (let i = 0; i < 3; i++) {
-      r.circle(57 + i * 20, 138, 8, ink('#4a3318'));
-      r.circle(57 + i * 20, 138, 6, PAPER);
-      r.line(57 + i * 20, 138, 57 + i * 20 + Math.cos(i * 2 - 1) * 5, 138 + Math.sin(i * 2 - 1) * 5, 1.5, DARK);
-    }
-    // The ladder leans, the tickets hang aside.
-    for (let i = 0; i < 6; i++) {
-      r.line(244 + i * 17, 62, 244 + i * 17 + 9 * LEAN * 2, 72, 0.7, PAPER);
-      r.rect(241 + i * 17, 72, 8, 6, blend(PAPER, LAMP, 0.3), { radius: 1 });
-    }
-    r.line(238, 62, 360, 62, 1.6, ink('#2a1f1a'));
-    glow(r, 196, 86, 150, LAMP, 0.42);
-    planks(r, 246, 170, 104, 10, ink('#7a5232'), 1);
-    for (const x of [252, 336]) r.rect(x, 178, 8, 30, ink('#4b3120'));
-    if (see.has('casiers')) suitcase(r, 297, 144, 0.98, see.has('valise'));
-    else {
-      r.rect(262, 140, 30, 30, ink('#5a6a78'), { radius: 3 });
-      r.rect(297, 126, 26, 44, ink('#6c4535'), { radius: 5 });
-      r.rect(305, 118, 10, 9, ink('#3b2720'), { radius: 3, stroke: 2.4 });
-    }
-    goat(r, 196, 180, 1.55, see, !see.has('collier'));
-    if (!see.has('se-retourner')) {
-      r.poly([150, 114, 170, 110, 172, 120, 153, 125], PAPER);
-      for (let i = 0; i < 3; i++) r.line(154, 116 + i * 2.6, 168, 113.4 + i * 2.6, 0.6, ink('#6c5f4a'));
-    }
-    lamp(r, 184, 26, see, ink('#48566a'));
-    vignette(r, DARK);
-  },
-};
-
-const PHONE = { x: 16, y: 56, width: 50, height: 62 };
-
-const guichet: Picture = {
-  spots: {
-    telephone: PHONE, rappel: PHONE, 'bouton-annonce': { x: 16, y: 122, width: 50, height: 58 },
-    'voir-plan': { x: 72, y: 60, width: 56, height: 54 }, tourner: { x: 134, y: 56, width: 52, height: 58 },
-    'voir-poinconneuse': { x: 70, y: 118, width: 52, height: 60 }, micro: { x: 126, y: 118, width: 50, height: 60 }, mouchard: { x: 180, y: 118, width: 54, height: 60 },
-    escalier: { x: 244, y: 58, width: 98, height: 122 },
-  },
-  draw(r, see) {
-    const lit = see.has('signal');
-    room(r, ink('#4a3a30'), ink('#3a2519'), 118, 172, ink('#33231c'));
-    planks(r, WORLD.left, WORLD.top, WIDE, 188, ink('#4d3222'), 44, true);
-    shadeDown(r, WORLD.left, WORLD.top, WIDE, 188, [[0, faded(DARK, 0.8)], [0.6, faded(DARK, 0.35)], [1, faded(DARK, 0.15)]], 30);
-    glow(r, 150, 104, 150, ink('#9fe0a8'), 0.36);
-    // The telephone, and its bell when it wants something.
-    const rings = !see.has('telephone') || (lit && !see.has('rappel'));
-    const shake = rings ? Math.sin(see.time * 38) * (Math.sin(see.time * 2.4) > 0 ? 1 : 0) : 0;
-    r.rect(24, 58, 34, 54, ink('#1b1312'), { radius: 4 });
-    r.rect(26, 60, 30, 50, ink('#6b3a24'), { radius: 3 });
-    for (const x of [34, 48]) r.circle(x + shake * 0.5, 66, 4.6, BRASS);
-    r.circle(41, 86, 9.5, BRASS);
-    for (let i = 0; i < 10; i++) r.circle(41 + Math.cos(i * 0.6) * 6.8, 86 + Math.sin(i * 0.6) * 6.8, 1.3, DARK);
-    r.rect(19 + shake, 72, 6, 32, DARK, { radius: 3 });
-    for (const y of [70, 100]) r.rect(17 + shake, y, 10, 7, DARK, { radius: 3 });
-    if (rings) for (let i = 0; i < 3; i++) strand(r, bend([60 + i * 4, 58 - i * 2], [65 + i * 5, 66], [60 + i * 4, 74 + i * 2], 6), 1.2, ink('#ffe2a3', 0.75 - i * 0.2));
-    // The plan and the lever.
-    r.rect(74, 60, 52, 52, ink('#22160f'), { radius: 1 });
-    r.rect(77, 63, 46, 46, lit ? ink('#bcd3e6') : ink('#4c5a68'));
-    r.circle(100, 86, 15, ink('#31506f', lit ? 0.8 : 0.35), { stroke: 1.4 });
-    r.rect(96, 76, 8, 20, ink('#31506f', lit ? 0.9 : 0.35));
-    r.line(100, 109, 100, 98, 2, ink('#31506f', lit ? 0.8 : 0.35));
-    r.rect(136, 58, 48, 54, ink('#6e4f2a'), { radius: 3 });
-    r.rect(139, 61, 42, 48, ink('#10161c'), { radius: 2 });
-    const pushed = see.has('tourner') ? -0.7 : 0.7;
-    strand(r, bend([146, 72], [160, 62], [174, 72], 8), 2, BRASS);
-    r.line(160, 100, 160 + Math.sin(pushed) * 30, 100 - Math.cos(pushed) * 30, 4.4, STEEL);
-    r.circle(160 + Math.sin(pushed) * 30, 100 - Math.cos(pushed) * 30, 5, lit ? WOOL : ink('#6a2a2c'));
-    r.circle(160, 100, 5, BRASS);
-    r.poly([143, 63, 156, 63, 144, 92], [1, 1, 1, 0.12]);
-    // The door of the stairs, and three pipes across it.
-    r.rect(248, 30, 94, 140, ink('#1b100b'), { radius: 1 });
-    if (see.has('escalier')) {
-      shadeDown(r, 254, 36, 82, 134, [[0, ink('#3b4c78')], [1, ink('#0c1020')]], 20);
-      for (let i = 0; i < 8; i++) {
-        r.rect(258 + i * 4, 160 - i * 14, 74 - i * 5, 9, blend(ink('#7d5637'), ink('#34406a'), i / 8));
-        r.line(258 + i * 4, 160 - i * 14, 332 - i, 160 - i * 14, 1, faded(SHINE, 0.5 - i * 0.05));
-      }
-      for (const [x, to] of [[256, 288], [334, 322]]) r.line(x, 142, to, 40, 2.4, BRASS);
-    } else {
-      planks(r, 254, 36, 82, 134, ink('#6b4327'), 5, true);
-      r.rect(278, 46, 34, 9, BRASS, { radius: 1 });
-      [[254, 78, 82], [263, 106, 64], [273, 134, 44]].forEach(([x, y, width]) => {
-        r.rect(x, y + 3, width, 13, faded(DARK, 0.5), { radius: 6 });
-        shadeDown(r, x, y, width, 13, [[0, ink('#ffd7a6')], [0.3, ink('#d98a4e')], [1, ink('#6f3317')]], 7);
-        r.rect(x - 1.5, y - 1, 5, 15, ink('#7b3b1d'), { radius: 1 });
-        r.rect(x + width - 3.5, y - 1, 5, 15, ink('#7b3b1d'), { radius: 1 });
-      });
-    }
-    // The desk, and what is on it.
-    shadeDown(r, WORLD.left, 158, 392, 60, [[0, ink('#6d4327')], [1, ink('#1d110c')]], 20);
-    r.rect(WORLD.left, 153, 394, 7, ink('#94613a'), { radius: 1 });
-    r.line(WORLD.left, 153.7, 244, 153.7, 1, faded(ink('#d6ffd0'), 0.7));
-    r.rect(22, 130, 38, 24, ink('#2a1c17'), { radius: 3 });
-    r.circle(41, 141, 9.4, BRASS);
-    r.circle(41, 140, 7, ink('#e6563f'));
-    oval(r, 39, 137.4, 3.2, 1.7, [1, 1, 1, 0.55]);
-    r.poly([80, 153, 112, 153, 108, 146, 84, 146], STEEL);
-    r.rect(85, 132, 22, 16, ink('#4f5a69'), { radius: 2 });
-    r.line(100, 133, 116, 124, 4, STEEL);
-    r.circle(116, 124, 3.4, ink('#2a1c17'));
-    for (let i = 0; i < 4; i++) r.circle(89 + i * 4.8, 140, 1.4, DARK);
-    for (let i = 0; i < 12; i++) r.circle(78 + grain(i, 3) * 40, 152 - grain(i, 4) * 1.5, 0.9, PAPER);
-    r.line(151, 153, 151, 137, 2.6, STEEL);
-    oval(r, 151, 153, 11, 2.4, ink('#2d343f'));
-    if (lit) {
-      oval(r, 151, 131, 7.4, 9, ink('#c3ccd8'));
-      for (let i = 0; i < 5; i++) r.line(145, 126 + i * 2.6, 157, 126 + i * 2.6, 0.6, DARK);
-      r.circle(158, 149, 2, ink('#ff6a4d'));
-      glow(r, 158, 149, 12, ink('#ff6a4d'), 0.7);
-    } else r.poly([140, 151, 162, 151, 158, 126, 152, 121, 144, 125], ink('#7b7263'));
-    r.rect(186, 130, 40, 24, ink('#3c2a1f'), { radius: 3 });
-    r.rect(191, 135, 30, 11, lit ? ink('#ffdf9b') : ink('#1a1412'));
-    if (lit) strand(r, bend([214, 148], [232, 150], [226, 164]).concat(bend([226, 164], [218, 176], [232, 184])), 6, PAPER);
-    // The lamp of the desk.
-    const green = ink('#2f8f5c');
-    r.line(128, 153, 128, 122, 2.2, BRASS);
-    r.poly([110, 124, 146, 126, 139, 113, 117, 112], green);
-    r.poly([110, 124, 122, 124.6, 124, 112.4, 117, 112], blend(green, ink('#d6ffd0'), 0.5));
-    r.poly([112, 124.2, 144, 126, 170, 153, 86, 153], ink('#d9ffcf', 0.13));
-    glow(r, 128, 128, 46, ink('#d9ffb8'), 0.5);
-    vignette(r, DARK, 0.62);
-  },
-};
-
-const BLIND = { x: 206, y: 56, width: 138, height: 124 };
-
-/** What each chief had behind him: from left to right, as they hang. */
-export const VIEWS = ['noir', 'arbre', 'cascade', 'moulin'] as const;
-export function portrait(r: Renderer, x: number, y: number, s: number, who: number, view: (typeof VIEWS)[number]) {
-  r.rect(x - 13 * s, y - 16 * s, 26 * s, 32 * s, ink('#3b2616'), { radius: s });
-  r.rect(x - 11.6 * s, y - 14.6 * s, 23.2 * s, 29.2 * s, BRASS);
-  r.rect(x - 10 * s, y - 13 * s, 20 * s, 26 * s, ink('#7d6a56'));
-  // The same window, another view.
-  r.rect(x - 8 * s, y - 11 * s, 16 * s, 12 * s, view === 'noir' ? DARK : ink('#b9cbd6'));
-  if (view === 'cascade') for (const dx of [-3.5, -1.2, 1]) r.line(x + dx * s, y - 11 * s, x + (dx + 0.6) * s, y - 1 * s, 1.7 * s, ink('#f7fcff'));
-  if (view !== 'noir') r.rect(x - 8 * s, y - 2.4 * s, 16 * s, 3.4 * s, ink('#5f7f5d'));
-  if (view === 'arbre') {
-    r.line(x - 4 * s, y - 2 * s, x - 4 * s, y - 6 * s, 1.1 * s, ink('#4a3223'));
-    r.circle(x - 4 * s, y - 7.4 * s, 2.7 * s, ink('#3f6b45'));
-  }
-  if (view === 'moulin') {
-    r.poly([x - 6.4 * s, y - 2 * s, x - 2.4 * s, y - 2 * s, x - 3.2 * s, y - 7 * s, x - 5.6 * s, y - 7 * s], ink('#8d5b3e'));
-    for (const a of [0.6, 2.17]) r.line(x - 4.4 * s - Math.cos(a) * 4 * s, y - 7 * s - Math.sin(a) * 4 * s, x - 4.4 * s + Math.cos(a) * 4 * s, y - 7 * s + Math.sin(a) * 4 * s, 0.9 * s, ink('#f3ead6'));
-  }
-  strand(r, [[x + 5 * s, y - 11 * s], [x + 6.4 * s, y - 7 * s], [x + 5.2 * s, y - 4 * s]], 0.4 * s, [1, 1, 1, 0.8]); // the same crack
-  r.poly([x - 8.6 * s, y - 11.6 * s, x - 5.4 * s, y - 11.6 * s, x - 7 * s, y + 1 * s, x - 8.6 * s, y + 2 * s], ink('#8f3f3f'));
-  const coat = ink('#243559');
-  r.poly([x - 9 * s, y + 13 * s, x - 6 * s, y + 5 * s, x + 6 * s, y + 5 * s, x + 9 * s, y + 13 * s], coat);
-  const [skin, hair] = [['#d9a67f', '#3a2a22'], ['#8d5b3f', '#1c1718'], ['#edc5a2', '#c9b9a5'], ['#c98f67', '#7a3a22']][who];
-  oval(r, x, y + 0.6 * s, 4 * s, 4.8 * s, ink(skin));
-  if (who === 1 || who === 2) for (const side of [-1, 1]) oval(r, x + side * 4 * s, y + 1.6 * s, 1.6 * s, 4 * s, ink(hair));
-  else oval(r, x, y + 3.2 * s, who ? 2.8 * s : 3.4 * s, who ? 1 * s : 2 * s, ink(hair));
-  r.rect(x - 5 * s, y - 6.4 * s, 10 * s, 3.4 * s, coat, { radius: s });
-  r.rect(x - 5.4 * s, y - 3.6 * s, 10.8 * s, 1.1 * s, DARK);
-  for (const side of [-1, 1]) {
-    if (view === 'moulin') r.line(x + (side * 1.6 - 0.8) * s, y, x + (side * 1.6 + 0.8) * s, y, 0.5 * s, DARK); // eyes shut
-    else r.circle(x + side * 1.6 * s, y, 0.55 * s, DARK);
-  }
-}
-
-const grenier: Picture = {
-  spots: {
-    'voir-portraits': { x: 14, y: 56, width: 122, height: 52 }, noms: { x: 14, y: 110, width: 122, height: 44 },
-    'lire-carnet': { x: 140, y: 112, width: 60, height: 62 }, volets: BLIND, 'lire-reglement': BLIND,
-  },
-  draw(r, see) {
-    const open = see.has('volets');
-    room(r, ink('#33416b'), ink('#2a355a'), 156, 170, ink('#3a3548'));
-    planks(r, WORLD.left, WORLD.top, WIDE, 240, ink('#39456b'), 40, true);
-    shadeDown(r, WORLD.left, WORLD.top, WIDE, 240, [[0, faded(DARK, 0.75)], [0.5, faded(DARK, 0.3)], [1, faded(DARK, 0.1)]], 34);
-    // The roof.
-    for (const [x, to] of [[-10, 74], [370, 286]]) r.poly([x, 150, to, -70, x < 0 ? -150 : 510, -70, x < 0 ? -150 : 510, 150], faded(DARK, 0.38));
-    r.line(-14, 160, 78, -70, 5, ink('#1d2543'));
-    r.line(374, 160, 282, -70, 5, ink('#1d2543'));
-    // The portraits.
-    r.rect(12, 56, 126, 56, ink('#1a1f38'));
-    planks(r, 14, 57, 122, 54, ink('#6d4c36'), 3);
-    VIEWS.forEach((view, i) => portrait(r, 30 + i * 30, 84, 1.02, i, view));
-    r.rect(12, 116, 126, 34, ink('#24284a'), { radius: 1 });
-    planks(r, 14, 118, 122, 30, ink('#5c412f'), 2);
-    for (let i = 0; i < 4; i++) {
-      const [x, y] = see.has('noms') ? [18 + i * 30, 122] : [18 + i * 30, 132 + (i % 2) * 3];
-      r.rect(x, y, 24, 10, blend(BRASS, DARK, 0.4), { radius: 1.5 });
-      r.rect(x + 0.7, y, 22.6, 8.6, BRASS, { radius: 1.5 });
-      r.rect(x + 5, y + 3.4, 13, 1.6, ink('#51381a'));
-      screws(r, [x + 2.6, y + 4], [x + 20.8, y + 4]);
-    }
-    // The iron blind, or the night.
-    r.rect(202, 38, 146, 126, ink('#141a33'), { radius: 2 });
-    if (open) {
-      stars(r, 208, 44, 134, 114, see, 31, 60);
-      glow(r, 300, 74, 46, MOON, 0.7);
-      r.circle(300, 74, 13, ink('#f2f6ff'));
-      r.circle(296, 71, 3, ink('#ccd8f0'));
-      for (let i = 0; i < 12; i++) oval(r, 214 + grain(i, 51) * 122, 152 + grain(i, 52) * 5, 15 + 14 * grain(i, 53), 5, ink('#c3d3f6', 0.55));
-      r.rect(272.5, 44, 4, 114, ink('#1c2547'));
-      r.rect(208, 44, 134, 9, ink('#5a6788'));
-      for (let i = 0; i < 6; i++) r.rect(216 + i * 20, 47, 14, 1.4, PAPER);
-      r.poly([208, 170, 342, 170, 300, 262, 88, 262], ink('#b9cdff', 0.16));
-      glow(r, 250, 130, 150, MOON, 0.24);
-    } else {
-      for (let i = 0; i < 12; i++) {
-        shadeDown(r, 208, 44 + i * 9.5, 134, 9.6, [[0, ink('#8390b0')], [0.4, ink('#55617f')], [1, ink('#262e49')]], 5);
-        r.line(208, 44 + i * 9.5, 342, 44 + i * 9.5, 0.6, ink('#c6d2f0', 0.5));
-      }
-      if (see.has('noms')) {
-        r.rect(262, 96, 28, 28, ink('#39435f'), { radius: 3 });
-        r.rect(269, 103, 14, 14, DARK);
-        screws(r, [265, 99], [287, 99], [265, 121], [287, 121]);
-      }
-      r.line(208, 158.6, 342, 158.6, 1.2, ink('#dfe9ff', 0.6 + 0.25 * Math.sin(see.time * 1.3)));
-      glow(r, 275, 159, 46, MOON, 0.3);
-    }
-    // The bed, with its edges, and the table.
-    r.rect(-90, 158, 120, 20, ink('#4d6494'), { radius: 4 });
-    r.rect(-90, 172, 128, 16, ink('#5a3f31'), { radius: 2 });
-    r.rect(30, 150, 7, 42, ink('#6d4c36'), { radius: 1.5 });
-    planks(r, 142, 152, 58, 6, ink('#8a6244'), 1);
-    for (const x of [146, 191]) r.rect(x, 158, 5, 30, ink('#4d3527'));
-    r.poly([152, 151, 174, 151, 177, 143, 155, 143], ink('#8c3b36'));
-    r.poly([155, 149, 173, 149, 175, 144.6, 157, 144.6], PAPER);
-    r.circle(188, 142, 8, ink('#8a94a8'));
-    r.circle(188, 142, 6.3, PAPER);
-    r.line(188, 142, 188, 137.6, 1, DARK);
-    r.line(188, 142, 185, 143.4, 1, DARK);
-    for (const side of [-1, 1]) r.circle(188 + side * 5, 133.6, 2.7, BRASS);
-    screws(r, [182, 151], [194, 151]);
-    glow(r, 160, 118, 62, open ? MOON : LAMP, open ? 0.14 : 0.34);
-    if (!open) {
-      r.poly([157, 143, 167, 143, 164, 126, 160, 126], ink('#efe5cf'));
-      oval(r, 162, 121 + Math.sin(see.time * 7) * 0.4, 2, 4.4, ink('#ffd87a'));
-    }
-    vignette(r, DARK, 0.6);
-  },
-};
-
-export const pictures: Readonly<Record<string, Picture>> = { salle, buffet, consigne, guichet, grenier };
+export const pictures: Readonly<Record<string, Picture>> = { salle, buffet };
 
 /** The things and the options, as line drawings. */
 export const icons: Readonly<Record<string, string>> = {

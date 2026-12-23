@@ -79,7 +79,7 @@ export interface GameContext {
   random(): number;                 // seeded; never use Math.random
   options: Readonly<Record<string, string>>;
   part?: unknown;                   // a game with `parts`: the default export of the file of the chosen one
-  later?(): Promise<unknown>;       // a game with a file later.ts: the rest of it, loaded ahead while the round goes. Null when it cannot come now
+  later?(): Promise<unknown>;       // a game with a file later.ts: its default export, already on its way. Refused when it cannot come now; ask again
   prepared?: string;                // position to start from: a tutorial, a round to resume, the picture of the catalogue
   progress?: string;                // what the game kept from earlier rounds; '' the first time
   did?(action: string): void;       // tutorial only: names what the player has just achieved
@@ -154,6 +154,8 @@ export interface GameModule {
   cover?: GameCover;
   /** The shared 3D renderer, for a game with a `render3d`: its import puts it among the files of the game. A 2D game does without. */
   scene?: typeof SceneRenderer;
+  /** Given by the shell to a game with a file later.ts: src/shell/games.ts. */
+  later?: GameContext['later'];
   /** What the page of the game says of the progress that the device keeps: one sentence, or '' for nothing. */
   kept?(progress: string): string;
 }

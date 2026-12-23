@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { check } from './check';
 import { better, clockText, parseResult, rankOf } from './clock';
 import type { Scenario } from './format';
-import { act, begin, fromPosition, isRight, joins, known, offers, optionsOf, penalties, places, type Play, type PlayAction, quests, ready, resultOf, sceneOf, timeLeft, told, toPosition, truths, wait } from './rules';
+import { act, begin, fromPosition, isRight, joins, known, offers, optionsOf, penalties, places, priceOf, type Play, type PlayAction, quests, ready, resultOf, sceneOf, timeLeft, told, toPosition, truths, wait } from './rules';
 import { SAMPLE } from './testing';
 
 const freeze = <T>(value: T): T => {
@@ -121,6 +121,20 @@ describe('the clock', () => {
     expect(act(run(outside(), rung, rung, rung), rung).reply.kind).toBe('nothing');
   });
 
+  it('says what a mistake would really cost: nothing once the step has reached its limit', () => {
+    const { most } = SAMPLE.play!.clock!;
+    let play = run(bag(), { type: 'join', things: ['fer', 'manche'] }, go('cour'), touch('mur'), { type: 'bring', step: 'porte', things: ['levier'] }, go('cave'), touch('ecouter'));
+    const prices = [];
+    for (const [one, two] of [['1', '1'], ['1', '2'], ['1', '3'], ['1', '4']]) {
+      const price = priceOf(play, 'code', 2);
+      const { play: next, reply } = act(play, code(one, two));
+      expect(reply.penalty).toBe(price);
+      prices.push(price);
+      play = next;
+    }
+    expect([most, prices, priceOf(play, 'porte', 1), priceOf({ ...play, timed: false }, 'porte', 1)]).toEqual([5, [2, 2, 1, 0], 1, 0]);
+  });
+
   it('charges nothing without the clock', () => {
     const play = run(outside(false), { type: 'rung', step: 'porte' }, { type: 'rung', step: 'porte' });
     expect([penalties(play), resultOf(play)]).toEqual([0, { seconds: 0, penalties: 0, hints: 2, rank: null }]);
@@ -163,7 +177,15 @@ describe('a saved position', () => {
   it('is playable whatever the text', () => {
     for (const text of ['', 'null', '[]', '{}', 'qsd', '{"log":["rien","porte","sommet"],"at":"sommet","rungs":{"x":2},"faults":[1],"seconds":"a"}', '{"log":3,"rungs":null}']) {
       expect(fromPosition(SAMPLE, text)).toEqual(begin(SAMPLE));
+      // The clock that the player has chosen is not lost with the rest.
+      expect(fromPosition(SAMPLE, text, true)).toEqual(begin(SAMPLE, true));
     }
+    expect(fromPosition(SAMPLE, toPosition({ ...begin(SAMPLE, true), seconds: 1e12 })).seconds).toBe(24 * 3600);
+  });
+
+  it('starts again when the story has changed, with the same clock', () => {
+    const old = toPosition(run(begin(SAMPLE, true), FULL[0]));
+    expect(fromPosition({ ...SAMPLE, version: SAMPLE.version + 1 }, old, true)).toMatchObject({ log: [SAMPLE.start], timed: true, seconds: 0 });
   });
 });
 

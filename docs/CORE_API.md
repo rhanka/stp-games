@@ -93,6 +93,10 @@ default of the option; it comes with the game, and the tutorial and the cover us
 `src/core/parts.ts` gives a game its parts, and `src/shell/build/modules.ts` has every game with all of them.
 `src/games/flipper/` is an example.
 
+What a game shows only once a round has begun can wait in one file, `later.ts`, with a default export: the page asks for it with the game and waits for the game alone. It has the limit of a
+part, 15 kB, beside those of the game, and it is kept offline with the app from the start. `ctx.later()` gives it, or fails when there is no connection yet: ask again. The game says
+itself what it does without it. `src/games/bac-endormi/later.ts` is an example.
+
 The story of a narrative game, `scenario.json`, comes in the language of the page, before the code of the game: see [NARRATIVE.md](NARRATIVE.md).
 
 ## Help and tutorial

@@ -2,7 +2,7 @@ import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import { readPacks, readScene } from './pack';
-import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, findParts, findScene, findSound, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, findCore, findLater, findLaters, findPacks, findParts, findScene, findSound, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
 
@@ -103,6 +103,30 @@ it('counts each part within a limit of its own, and not in its game', () => {
   const check = (two: number) => checkBudgets(1, [told[0]], packs, new Map([['a', LIMITS.light], ['common', 1000], ['one', 2000], ['two', two]]), [], [], parts).replace(/ +/g, ' ').split('\n');
   expect(check(LIMITS.part - 1000)).toEqual(expect.arrayContaining(['a (light) 40.0 / 40 kB, 40.0 of its own', ' a/one 3.0 / 15 kB', ' a/two 15.0 / 15 kB', 'all the games, once 57.0 kB']));
   expect(() => check(LIMITS.part - 999)).toThrow('a/two: 15001 bytes, over the limit of 15000');
+});
+
+it('counts apart what a game shows later, which the page asks for by itself', () => {
+  const page = bundle['assets/index-aaaaaaaa.js'];
+  const path = '/home/me/stp-games/src/games/b/later.ts';
+  const file = chunk({ facadeModuleId: path, moduleIds: [path], imports: ['assets/b-aaaaaaaa.js', 'assets/extra-aaaaaaaa.js'] });
+  const withLater: Bundle = {
+    ...bundle, 'assets/index-aaaaaaaa.js': { ...page, dynamicImports: [...page.dynamicImports!, 'assets/after-aaaaaaaa.js'] }, 'assets/after-aaaaaaaa.js': file, 'assets/extra-aaaaaaaa.js': chunk(),
+  };
+  const games = [{ id: 'a' }, { id: 'b' }];
+  const packs = findPacks(withLater, games);
+  expect(packs).toEqual(findPacks(bundle, games));
+  const laters = findLaters(withLater, packs.keys());
+  expect([...laters]).toEqual([['b, later', ['assets/extra-aaaaaaaa.js', 'assets/after-aaaaaaaa.js']]]);
+  expect(findLater(withLater, packs)).toEqual(['assets/pictures-aaaaaaaa.js']);
+  const check = (size: number) => checkBudgets(1, [{ id: 'b' }], new Map([['b', ['b']]]), new Map([['b', 1000], ['later', size]]), [], [], undefined, [], new Map([['b, later', ['later']]])).replace(/ +/g, ' ').split('\n');
+  expect(check(LIMITS.part)).toEqual(expect.arrayContaining(['b (light) 1.0 / 40 kB, 1.0 of its own', ' b, later 15.0 / 15 kB', 'all the games, once 16.0 kB']));
+  expect(() => check(LIMITS.part + 1)).toThrow('b, later: 15001 bytes');
+  const carried = { ...withLater, 'assets/b-aaaaaaaa.js': { ...bundle['assets/b-aaaaaaaa.js'], imports: ['assets/after-aaaaaaaa.js'] } };
+  expect(() => findLaters(carried, ['b'])).toThrow('What b shows later is loaded from the start');
+  const merged = { ...withLater, 'assets/after-aaaaaaaa.js': { ...file, facadeModuleId: null } };
+  expect(() => findLaters(merged, ['b'])).toThrow('no file of its own');
+  const foreign = { ...withLater, 'assets/after-aaaaaaaa.js': { ...file, imports: ['assets/a-aaaaaaaa.js'] } };
+  expect(() => findLaters(foreign, ['b'])).toThrow('the code of the game a later');
 });
 
 it('accepts a size at the limit and stops the build above it', () => {

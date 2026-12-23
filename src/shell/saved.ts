@@ -48,6 +48,8 @@ export interface SavedStore {
   /** Undefined removes it. */
   keepRound(id: string, round: SavedRound | undefined): void;
   keepProgress(id: string, progress: string): void;
+  /** The player starts again: nothing of the former round comes back, even if the new one is left at once. */
+  forgetRound(id: string): void;
   erase(id: string): void;
   /** Takes the text written by another tab. */
   receive(text: string | null): void;
@@ -72,10 +74,14 @@ export function createSaved(storage: () => Storage): SavedStore {
     state.value = round || progress ? { ...others, [id]: { ...(round && { round }), ...(progress && { progress }) } } : others;
     attempt((store) => store.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, games: state.peek() })));
   };
+  const of = (id: string) => (Object.hasOwn(state.value, id) ? state.value[id] : {});
   return {
-    of: (id) => (Object.hasOwn(state.value, id) ? state.value[id] : {}),
+    of,
     keepRound: (id, round) => change(id, (game) => ({ ...game, round })),
     keepProgress: (id, progress) => change(id, (game) => ({ ...game, progress })),
+    forgetRound(id) {
+      if (of(id).round) change(id, (game) => ({ ...game, round: undefined }));
+    },
     erase: (id) => change(id, () => ({})),
     receive(text) {
       state.value = parseSaved(text);

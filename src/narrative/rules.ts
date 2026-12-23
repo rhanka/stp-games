@@ -157,18 +157,27 @@ export const isRight = (ask: Question, answer: Answer): boolean =>
 export const paidHints = ({ scenario, rungs }: Play): number =>
   Object.values(rungs).reduce((sum, count) => sum + clockOf(scenario).hint.slice(0, count).filter((price) => price > 0).length, 0);
 
-/** In minutes. A repeated mistake is one mistake, and a step never costs more than its `most`. */
-export function penalties({ scenario, rungs, faults, timed }: Play): number {
-  if (!timed) return 0;
-  const { penalty, hint, most = Infinity } = clockOf(scenario);
-  const costs = new Map<string, number>();
-  const add = (step: string, minutes: number) => costs.set(step, (costs.get(step) ?? 0) + minutes);
+/** Minutes by step, without a limit. A repeated mistake is one mistake. Those of the bag count together. */
+function costs({ scenario, rungs, faults }: Play): Map<string, number> {
+  const { penalty, hint } = clockOf(scenario);
+  const all = new Map<string, number>();
+  const add = (step: string, minutes: number) => all.set(step, (all.get(step) ?? 0) + minutes);
   for (const fault of faults) {
     const [step, kind] = fault.split(':');
     add(step, penalty[kind as keyof typeof penalty] ?? 0);
   }
   for (const [step, count] of Object.entries(rungs)) add(step, hint.slice(0, count).reduce((a, b) => a + b, 0));
-  return [...costs.values()].reduce((sum, cost) => sum + Math.min(most, cost), 0);
+  return all;
+}
+/** In minutes. A step never costs more than its `most`. */
+export function penalties(play: Play): number {
+  const { most = Infinity } = clockOf(play.scenario);
+  return play.timed ? [...costs(play).values()].reduce((sum, cost) => sum + Math.min(most, cost), 0) : 0;
+}
+/** What `minutes` more would really cost for this step, or for the pairs of the `bag`: nothing once its limit is reached. */
+export function priceOf(play: Play, step: string, minutes: number): number {
+  const { most = Infinity } = clockOf(play.scenario);
+  return play.timed ? Math.max(0, Math.min(minutes, most - (costs(play).get(step) ?? 0))) : 0;
 }
 /** Seconds left, below zero once the length announced has passed: the round goes on. */
 export const timeLeft = (play: Play): number => clockOf(play.scenario).minutes * 60 - play.seconds - penalties(play) * 60;
@@ -204,6 +213,9 @@ export function replyOf(play: Play, step: Step): readonly Paragraph[] {
 
 const says = (...texts: (Text | undefined)[]) => texts.filter((text) => text !== undefined);
 const same = (some: readonly string[], others: readonly string[]) => some.length === others.length && some.every((id) => others.includes(id));
+
+/** The name of a wrong answer: the same one is counted once. */
+export const faultOf = (step: Step, answer: Answer): string => `${step.id}:answer:${step.ask!.slots.map(({ id }) => answer[id]).join(',')}`;
 
 export function act(play: Play, action: PlayAction): { play: Play; reply: Reply } {
   const answer = (next: Play, kind: ReplyKind, paragraphs: readonly Paragraph[] = []) =>
@@ -263,7 +275,7 @@ export function act(play: Play, action: PlayAction): { play: Play; reply: Reply 
   const rule = ask.rules?.find((one) => holds(one.clues, truths(play)) && broken(ask, one, action.answer));
   // Nobody pays for a puzzle with a part missing. The page says that one is.
   if (!ready(play, step)) return answer(play, 'wrong', says(rule?.text ?? step.wrong));
-  return wrong(`${step.id}:answer:${ask.slots.map(({ id }) => action.answer[id]).join(',')}`, rule?.text ?? step.wrong);
+  return wrong(faultOf(step, action.answer), rule?.text ?? step.wrong);
 }
 
 // 6. To save
@@ -273,15 +285,21 @@ export const toPosition = ({ scenario, log, at, rungs, role, timed, seconds, fau
 
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((one) => typeof one === 'string') : []);
 
-/** Plays the list again, and leaves out what this version of the scenario refuses. Never throws. */
-export function fromPosition(scenario: Scenario, text: string): Play {
+/** A round has no use for more: a damaged number stays readable. */
+const LONGEST = 24 * 3600;
+
+/**
+ * Plays the list again, and leaves out what the scenario refuses. Never throws. A text that cannot be read, or that comes from another version of the
+ * story, whose answers may have changed, gives the start: with the clock that the player has chosen, `timed`.
+ */
+export function fromPosition(scenario: Scenario, text: string, timed = false): Play {
   let data: Record<string, unknown> | null = null;
   try {
     data = JSON.parse(text);
   } catch { /* The start is a good position too. */ }
-  if (typeof data !== 'object' || data === null) return begin(scenario);
+  if (typeof data !== 'object' || data === null || data.version !== scenario.version) return begin(scenario, timed);
   const { scenes, steps } = indexOf(scenario);
-  let play = begin(scenario, data.timed === true);
+  let play = begin(scenario, typeof data.timed === 'boolean' ? data.timed : timed);
   for (const id of strings(data.log)) {
     const found = steps.get(id);
     const all = truths(play);
@@ -300,7 +318,7 @@ export function fromPosition(scenario: Scenario, text: string): Play {
     ...play,
     rungs: Object.fromEntries(rungs),
     role: scenario.roles?.some(({ id }) => id === data.role) ? (data.role as string) : null,
-    seconds: typeof data.seconds === 'number' && data.seconds > 0 ? data.seconds : 0,
+    seconds: typeof data.seconds === 'number' && data.seconds > 0 ? Math.min(data.seconds, LONGEST) : 0,
     faults: [...new Set(strings(data.faults))].filter((fault) => /^[a-z0-9-]+:(answer|object|pair):/.test(fault)),
   };
 }

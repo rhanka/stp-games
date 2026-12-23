@@ -10,7 +10,7 @@ import { latest, type Sheet, type Table } from './game';
 import { type Gesture, gestureOf } from './moves';
 import './narrative.css';
 import { VIEW } from './picture';
-import { known, offers, type Offer, optionsOf, places, ready, sceneOf, shownOf, truths, isPuzzle } from './rules';
+import { joins, known, offers, type Offer, optionsOf, places, type Play, priceOf, quests, ready, sceneOf, shownOf, truths, isPuzzle } from './rules';
 import { spokenText, texts } from './texts';
 
 const say = (text: Parameters<typeof spokenText>[0]) => tied(spokenText(text));
@@ -28,6 +28,8 @@ function Panel({ table, act }: Props) {
   /** The button that opened the sheet, to come back to. */
   const opener = useRef<string | null>(null);
   const search = sheet?.kind === 'gesture' && sheet.gesture.kind === 'search';
+  /** Once all is found, the arrows go to the button again. */
+  const searching = search && sheet.gesture.kind === 'search' && table.found.value.length < sheet.gesture.finds.length;
 
   // The keyboard goes from the scene to the panel.
   const called = table.called.value;
@@ -68,7 +70,7 @@ function Panel({ table, act }: Props) {
     const step = ON.includes(event.key) ? 1 : BACK.includes(event.key) ? -1 : 0;
     if (!step) return;
     event.preventDefault();
-    if (search) {
+    if (searching) {
       const { x, y } = table.light.peek();
       const far = 12;
       const [dx, dy] = [event.key === 'ArrowLeft' ? -far : event.key === 'ArrowRight' ? far : 0, event.key === 'ArrowUp' ? -far : event.key === 'ArrowDown' ? far : 0];
@@ -84,8 +86,8 @@ function Panel({ table, act }: Props) {
   if (waits) {
     return (
       <div class="n-panel n-coming" style={table.colours} data-own-keys>
-        <p role="status">{waits === 'coming' ? texts.coming : texts.notCome}</p>
-        {waits === 'failed' && <button type="button" class="n-button n-main" onClick={table.ask}>{texts.askAgain}</button>}
+        <p role="status">{waits === 'coming' ? texts.nextComing : texts.nextNotCome}</p>
+        {waits === 'failed' && <button type="button" class="n-button n-main" onClick={table.bring}>{texts.tryIt}</button>}
       </div>
     );
   }
@@ -133,11 +135,15 @@ function Told({ table }: { table: Table }) {
           </p>
         ))}
       </div>
+      {table.lacks.value === 'failed' && <p class="n-hint">{texts.notCome}</p>}
       {kind === 'scene' && scenario.play?.rest?.scene === scene.id && <p class="n-hint">{say(scenario.play.rest.text)}</p>}
-      <p class="n-goal">{say(scenario.goal)}</p>
+      <p class="n-goal">{goalOf(play)}</p>
     </section>
   );
 }
+
+/** What is to be done now: the first open quest, or the goal of the story. */
+const goalOf = (play: Play) => say(quests(play).find(({ state }) => state === 'open')?.quest.name ?? play.scenario.goal);
 
 function Drawing({ table, id }: { table: Table; id: string }) {
   const path = table.icons[id];
@@ -152,6 +158,7 @@ type Open = (id: string, run: () => void) => void;
 /** Over what they name in the picture, or one under the other. */
 function Steps({ table, act, open }: Props & { open: Open }) {
   const { play: { value: play }, hand: { value: hand } } = table;
+  void table.lacks.value; // the picture that comes brings the places of its steps
   const spots = table.pictures[sceneOf(play).picture ?? '']?.spots ?? {};
   const all = latest(offers(play), spots);
   // In the order of the picture.
@@ -212,8 +219,13 @@ function Places({ table, act }: Props) {
 
 function Bag({ table, act }: Props) {
   const things = known(table.play.value, 'thing');
+  const { value: play } = table.play;
   const { value: hand } = table.hand;
   const { facts } = table.scenario;
+  const { penalty } = clockOf(table.scenario);
+  // The highest price of a wrong gesture here, before it is made.
+  const price = hand ? Math.max(0, ...offers(play).filter(({ step, state }) => state === 'open' && step.uses).map(({ step }) => priceOf(play, step.id, penalty.object)),
+    joins(play).length ? priceOf(play, 'bag', penalty.pair) : 0) : 0;
   return (
     <div class="n-bag" role="group" aria-label={texts.things}>
       {things.length === 0 && <p class="n-empty">{texts.emptyBag}</p>}
@@ -222,7 +234,7 @@ function Bag({ table, act }: Props) {
           <Drawing table={table} id={id} /><span>{say(facts[id].name!)}</span>
         </button>
       ))}
-      {hand && <p class="n-hand" role="status"><strong>{say(facts[hand].name!)}</strong> {say(facts[hand].text!)} {texts.joinWith}</p>}
+      {hand && <p class="n-hand" role="status"><strong>{say(facts[hand].name!)}</strong> {say(facts[hand].text!)} {texts.joinWith}{price > 0 && <small> {tied(texts.costs(price))}</small>}</p>}
     </div>
   );
 }
@@ -273,16 +285,17 @@ function SheetOf({ table, act, sheet, close }: Props & { sheet: Sheet; close(): 
 function Book({ table }: { table: Table }) {
   const { play: { value: play }, scenario } = table;
   const clues = known(play, 'clue');
-  if (!clues.length) return <p>{texts.emptyBook}</p>;
+  const goal = <p class="n-aim">{goalOf(play)}</p>;
+  if (!clues.length) return <>{goal}<p>{texts.emptyBook}</p></>;
   return (
-    <dl class="n-clues">
+    <>{goal}<dl class="n-clues">
       {clues.map((id) => {
         const { name, text, until, by } = scenario.facts[id];
         const over = until !== undefined && truths(play).has(until);
         const who = by && scenario.people?.find((one) => one.id === by);
         return <div key={id} class={over ? 'n-over' : undefined}><dt>{say(name!)}{who && ` (${say(who.name)})`}</dt><dd>{over ? <s>{say(text!)}</s> : say(text!)}</dd></div>;
       })}
-    </dl>
+    </dl></>
   );
 }
 
@@ -310,7 +323,7 @@ function Help({ table, act, step }: Props & { step: Step | null }) {
   const rung = play.rungs[step.id] ?? 0;
   const next = step.hints!.length > rung;
   const last = rung === step.hints!.length - 1;
-  const price = play.timed ? prices[rung] : 0;
+  const price = priceOf(play, step.id, prices[rung] ?? 0);
   const take = () => {
     if (last && !sure) return setSure(true);
     setSure(false);
@@ -350,7 +363,8 @@ function Ask({ table, act, step, ask }: Props & { step: Step; ask: Question }) {
     return text ? say(text) : option;
   };
   const full = ask.slots.every(({ id }) => answer[id] !== undefined);
-  const { penalty: { answer: price } } = clockOf(scenario);
+  const price = priceOf(play, step.id, clockOf(scenario).penalty.answer);
+  const { value: pause } = table.pause;
   const move = scenario.play?.moves?.[step.id];
   const twice = ask.once === true && new Set(Object.values(answer)).size < Object.values(answer).length;
   const parts: AskProps = { table, act, move, ask, answer, change, nameOf };
@@ -360,17 +374,19 @@ function Ask({ table, act, step, ask }: Props & { step: Step; ask: Question }) {
       {ask.look === 'dials' ? (move?.control ? <Discs {...parts} control={move.control} /> : <Dials {...parts} />) : isOrder ? <Order {...parts} /> : ask.look === 'beats' ? <Beats {...parts} /> : <Slots {...parts} />}
       <p class="n-reply" aria-live="polite">{tried && kind === 'wrong' && <>{paragraphs.map(say).join(' ')}{penalty > 0 && <strong> {tied(texts.penaltyTold(penalty))}</strong>}</>}{twice && texts.twice}</p>
       <footer>
-        <p class={ready(play, step) ? 'n-ready' : 'n-missing'}>{ready(play, step) ? texts.ready : texts.notReady}{play.timed && <small> {ready(play, step) ? texts.costs(price) : texts.freeTry}</small>}</p>
+        <p class={ready(play, step) ? 'n-ready' : 'n-missing'}>{ready(play, step) ? texts.ready : texts.notReady}{play.timed && <small> {!ready(play, step) ? texts.freeTry : price ? texts.costs(price) : texts.limit}</small>}</p>
         <button
           type="button"
           class="n-button n-main"
           disabled={!full || twice}
+          aria-disabled={pause > 0}
           onClick={() => {
+            if (pause > 0) return;
             setTried(true);
             act(() => table.answer(step, answer));
           }}
         >
-          {texts.tryIt}
+          {pause > 0 ? texts.waits(pause) : texts.tryIt}
         </button>
       </footer>
     </>
@@ -382,6 +398,7 @@ interface AskProps extends Props { move?: Move; ask: Question; answer: Answer; c
 /** Units of a finger, in CSS px, for one notch of a dial. */
 const NOTCH = 26;
 
+/** One more is up, as on a counter: the next value comes from above. */
 function Dials({ table, act, ask, answer, change, nameOf }: AskProps) {
   const grip = useRef<{ id: number; y: number } | null>(null);
   return (
@@ -398,19 +415,21 @@ function Dials({ table, act, ask, answer, change, nameOf }: AskProps) {
         return (
           <div key={slot.id} class="n-dial">
             <span class="n-slot">{table.icons[slot.id] ? <Drawing table={table} id={slot.id} /> : null}{name}</span>
-            <button type="button" aria-label={`${name} : ${texts.less}`} onClick={() => turn(-1)}><svg class="n-icon" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg></button>
+            <button type="button" aria-label={`${name} : ${texts.more}`} onClick={() => turn(1)}><svg class="n-icon" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg></button>
             <div
               class="n-wheel"
               role="spinbutton"
               tabIndex={0}
               aria-label={name}
-              aria-valuenow={at}
+              aria-valuemin={1}
+              aria-valuemax={options.length}
+              aria-valuenow={at + 1}
               aria-valuetext={nameOf(answer[slot.id])}
               onKeyDown={(event) => {
                 if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
                 event.stopPropagation();
                 event.preventDefault();
-                turn(event.key === 'ArrowUp' ? -1 : 1);
+                turn(event.key === 'ArrowUp' ? 1 : -1);
               }}
               onPointerDown={(event) => {
                 grip.current = { id: event.pointerId, y: event.clientY };
@@ -421,13 +440,13 @@ function Dials({ table, act, ask, answer, change, nameOf }: AskProps) {
                 const way = event.clientY - grip.current.y;
                 if (Math.abs(way) < NOTCH) return;
                 grip.current.y = event.clientY;
-                turn(way > 0 ? -1 : 1);
+                turn(way > 0 ? 1 : -1);
               }}
               onPointerUp={() => { grip.current = null; }}
             >
-              <span aria-hidden="true">{nameOf(near(-1))}</span><strong>{nameOf(answer[slot.id])}</strong><span aria-hidden="true">{nameOf(near(1))}</span>
+              <span aria-hidden="true">{nameOf(near(1))}</span><strong>{nameOf(answer[slot.id])}</strong><span aria-hidden="true">{nameOf(near(-1))}</span>
             </div>
-            <button type="button" aria-label={`${name} : ${texts.more}`} onClick={() => turn(1)}><svg class="n-icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg></button>
+            <button type="button" aria-label={`${name} : ${texts.less}`} onClick={() => turn(-1)}><svg class="n-icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg></button>
           </div>
         );
       })}
@@ -442,6 +461,7 @@ const FULL = 360;
 function Discs({ table, act, ask, answer, change, nameOf, control }: AskProps & { control: 'discs' | 'taps' }) {
   const grip = useRef<{ slot: string; angle: number } | null>(null);
   const [slip, setSlip] = useState(0); // of the disc under the finger, in degrees
+  const moved = useRef(false); // since the finger is down
   const angleOf = (event: TargetedPointerEvent<HTMLElement>) => {
     const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
     return (Math.atan2(event.clientY - top - height / 2, event.clientX - left - width / 2) * 180) / Math.PI;
@@ -461,7 +481,6 @@ function Discs({ table, act, ask, answer, change, nameOf, control }: AskProps & 
         };
         const name = slot.label ? say(slot.label) : '';
         const shown = (isTap ? at : -at) * step + (grip.current?.slot === slot.id ? slip : 0);
-        const moved = useRef(false);
         return (
           <div key={slot.id} class="n-disc">
             <span class="n-slot">{name}</span>
@@ -622,13 +641,17 @@ function Slots({ table, act, ask, answer, change, nameOf }: AskProps) {
 // Gestures
 
 function GestureOf({ table, act, gesture }: Props & { gesture: Gesture }) {
+  const { value: lacks } = table.lacks;
+  if (lacks && gesture.kind === 'search') {
+    return <><p role="status">{lacks === 'coming' ? texts.coming : texts.notCome}</p>{lacks === 'failed' && <button type="button" class="n-button n-main" onClick={table.bring}>{texts.tryIt}</button>}</>;
+  }
   if (gesture.kind === 'turn') return <Turn table={table} act={act} gesture={gesture} />;
   if (gesture.kind === 'listen') return <Listen table={table} act={act} gesture={gesture} />;
   if (gesture.kind === 'search') return <Search table={table} act={act} gesture={gesture} />;
   const { paragraphs, gained } = table.said.value;
   return (
     <>
-      <p class="visually-hidden">{say(gesture.alt)}</p>
+      <p class={lacks ? undefined : 'visually-hidden'}>{say(gesture.alt)}</p>
       {gesture.text && <p>{say(gesture.text)}</p>}
       <div aria-live="polite">{paragraphs.map((paragraph) => <p key={paragraph.fr} class="n-read">{say(paragraph)}</p>)}</div>
       {gained.map((id) => <p key={id} class="n-gained"><span><small>{texts.gotClue}</small>{say(table.scenario.facts[id].name!)}</span></p>)}
@@ -733,13 +756,17 @@ function Search({ table, act, gesture }: Props & { gesture: Extract<Gesture, { k
   const all = found.length === gesture.finds.length;
   const { how } = gesture;
   const keys = how === 'throw' ? texts.throwKeys : how ? texts.reachKeys : texts.searchKeys;
+  const next = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (all) next.current?.focus();
+  }, [all]);
   return (
     <>
       <p class="visually-hidden">{say(gesture.alt)}</p>
       {gesture.text && <p>{say(gesture.text)}</p>}
       <p class="n-hint">{how === 'throw' && table.misses.value > 0 && !all ? texts.missed : keys}</p>
       <p class="n-count" role="status">{how ? all && say(gesture.finds[0].name) : <>{texts.found(found.length, gesture.finds.length)}{found.length > 0 && ` : ${found.map((index) => say(gesture.finds[index].name)).join(', ')}`}</>}</p>
-      {all ? <button type="button" class="n-button n-main" onClick={() => act(table.complete)}>{texts.goOn}</button> : how === 'throw'
+      {all ? <button ref={next} type="button" class="n-button n-main" onClick={() => act(table.complete)}>{texts.goOn}</button> : how === 'throw'
         ? <button type="button" class="n-button n-main n-guide" disabled={table.flying.value} onClick={() => act(table.throwIt)}>{texts.throwIt}</button>
         : <div tabIndex={0} class="n-guide" aria-label={keys} />}
     </>

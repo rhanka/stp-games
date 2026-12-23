@@ -374,7 +374,7 @@
 
 .n-sheet {
   position: fixed;
-  inset: min(66.67vw, 46dvh, 100dvh - 35rem) 0 0;
+  inset: max(0px, min(66.67vw, 46dvh, 100dvh - 35rem)) 0 0;
   z-index: 4;
   display: flex;
   flex-direction: column;
@@ -463,6 +463,16 @@
 
 .n-clues dt {
   font-weight: 700;
+}
+
+.n-aim {
+  color: var(--n-lamp);
+  font-weight: 600;
+}
+
+.n-hand small {
+  color: var(--n-lamp);
+  font-size: inherit;
 }
 
 .n-over {
@@ -566,23 +576,123 @@
   border-radius: 50%;
 }
 
-.n-beats .n-beat-0,
-.n-beats .n-beat-1,
-.n-note-short {
+:is(.n-beats, .n-notes) .n-tone {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
   border: 0;
+  border-radius: 50%;
   background: var(--n-lamp);
 }
 
-.n-beats .n-beat-0,
-.n-notes .n-note-long {
+:is(.n-beats, .n-notes) .n-long {
   width: 3.5rem;
   height: 3.5rem;
-  border: 0;
-  background: var(--n-lamp);
 }
 
-.n-notes .n-note-rest {
-  border: 0;
+:is(.n-beats, .n-notes) .n-rest {
+  background: none;
+}
+
+/* Three tubes: the longest one sings the lowest. */
+:is(.n-beats, .n-notes) :is(.n-low, .n-middle, .n-high) {
+  width: 1rem;
+  height: 4rem;
+  border-radius: .25rem;
+  background: linear-gradient(90deg, #ffe2a3, var(--n-lamp) 40%, #8a5f2a);
+}
+
+:is(.n-beats, .n-notes) .n-middle {
+  height: 2.625rem;
+}
+
+:is(.n-beats, .n-notes) .n-high {
+  height: 1.375rem;
+}
+
+.n-options .n-tone {
+  scale: .5;
+  margin: -1rem -.25rem;
+}
+
+/* What a light does, seen and not heard: nothing tells the order before it shines. */
+.n-watch .n-tone {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+/* Discs and taps, turned by a finger */
+.n-discs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .75rem 1rem;
+}
+
+.n-disc {
+  display: grid;
+  flex: 0 1 9.5rem;
+  justify-items: center;
+  gap: .25rem;
+  min-width: 0;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.n-taps .n-disc {
+  flex-basis: 7rem;
+}
+
+.n-disc strong {
+  min-height: 2.5em;
+  font-size: 1rem;
+}
+
+.n-face {
+  width: 100%;
+  max-width: 9.5rem;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.n-face svg {
+  display: block;
+  overflow: visible;
+}
+
+.n-rim {
+  fill: #3a2b17;
+  stroke: #c99a4b;
+  stroke-width: 3;
+}
+
+.n-drum {
+  fill: #ddc596;
+}
+
+.n-mark,
+.n-handle {
+  fill: none;
+  stroke: #2a1c0c;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.n-taps .n-drum {
+  fill: var(--n-raised);
+}
+
+.n-handle {
+  stroke: #e08a5a;
+  stroke-width: 1.8;
+}
+
+.n-pin {
+  fill: #e0444c;
 }
 
 .n-notes li {
@@ -769,10 +879,6 @@
     bottom: calc(100% + .5rem);
   }
 
-  .n-goal {
-    display: none !important;
-  }
-
   /* Each button lies over what it names. */
   .n-body > .n-spots {
     position: absolute;
@@ -899,6 +1005,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .n-taps .n-settles {
+    transition: transform .18s ease-out;
+  }
+
   .n-words > * {
     animation: n-come .35s ease-out backwards;
   }
