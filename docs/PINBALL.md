@@ -150,13 +150,16 @@ frame shows 9 px of side or more at the near corners, a bumper 16 or more; the p
 It costs nothing to a slow tablet, for a camera that stays still keeps its picture. From so low, what stands on the shoulders hides more of the floor behind it: a ball shows through
 five rows nearer than on an upright screen. `room.test.ts` holds the share, the size of the ball, a ball that is never hidden, and a device that is turned during a round.
 
+**Under and over.** A ball on a ramp is bright, whole, with its shadow on the planks. A ball under one is seen through the planks: soft and dull at half strength, dark
+on a light table and pale on a dark one, without its halo, and the planks show over it. It turns from one to the other over the edge of the planks.
+
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.
 
 ### 3.3 2D view
 
 The plan of the table, as in `plans/*.svg` without the names: 26 px for one unit, x = 180 + 26 x, y = 18 + 26 z in a box of 360 x 592, a ball of 19 px. Same colours as the 3D floor, flat
-shapes with one darker edge. A ramp is a ribbon at 35 % that passes over the ball, and the ball on it is drawn over everything. Goals keep the same lamps and the
+shapes with one darker edge. A ramp is a ribbon at 50 % that passes over the ball, full where the ball has no room, and the ball on it is drawn over everything. Goals keep the same lamps and the
 same arrow. In the evening, on every table, the light is a fifth weaker on the table and half weaker around it; the lamps and the arrows keep theirs. A second floor (the Moon) is drawn over the far end on a disc at 92 %, and only while a ball is on it.
 
 ## 4. Physics

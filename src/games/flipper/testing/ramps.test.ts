@@ -1,6 +1,8 @@
 /** Under the ramps of every table, drawn or not: what stops the ball is what is seen, in both views, and nothing holds it there. */
 import { describe, expect, it } from 'vitest';
 import { createRecordingRenderer } from '../../../core/testing';
+import { INSTANCE_FLOATS } from '../../../gl3d/scene';
+import { BALLS } from '../kit';
 import { compile, createSim, distance, GATE, type Rail, type World } from '../physics';
 import { createRound } from '../rules';
 import { TABLE_NAMES, TABLES } from '../tables';
@@ -122,7 +124,7 @@ describe.each(TABLE_NAMES)('%s', (name) => {
         for (let i = 0, j = points.length - 2; i < points.length; j = i, i += 2) {
           if (points[i + 1] > pz !== points[j + 1] > pz && px < ((points[j] - points[i]) * (pz - points[i + 1])) / (points[j + 1] - points[i + 1]) + points[i]) inside = !inside;
         }
-        if (inside) clear *= 1 - color[3];
+        if (inside) clear = Math.min(clear, 1 - color[3]); // two pieces share an edge
       }
       return 1 - clear;
     };
@@ -135,6 +137,31 @@ describe.each(TABLE_NAMES)('%s', (name) => {
         if (i < last) expect(hidden, `${i} of ${last}`).toBeGreaterThan(0.8);
         else expect(hidden, `${i} of ${last}`).toBeLessThan(0.6);
       }
+    }
+  });
+
+  it('shows a ball under its ramp soft, through the planks, and one on it or beside it whole', () => {
+    for (const rail of ramps) {
+      const round = createRound(world, 1);
+      const view = solidView(round);
+      const scene = openScene();
+      /** How strong the strongest picture of the ball is, that nearest to the eye: the last one drawn. */
+      const strength = (put: () => void) => {
+        round.sim.balls.length = 0;
+        put();
+        view.before();
+        scene.reset();
+        view.render(scene, null);
+        return scene.batches.flatMap(({ mesh, data, count, translucent }) => (translucent && BALLS.some((one) => one === mesh)
+          ? Array.from({ length: count }, (_, i) => data[i * INSTANCE_FLOATS + 19]) : []));
+      };
+      const climb = climbOf(rail);
+      const { x, z } = climb.find(({ y }) => y > 0.95)!;
+      const under = strength(() => round.sim.add({ x, z }));
+      const over = strength(() => Object.assign(round.sim.add({ x, z }), { rail, i: 20, s: rail.s[20], y: rail.pts[20][1], x: rail.pts[20][0], z: rail.pts[20][2] }));
+      expect(under).toHaveLength(1);
+      expect(under[0]).toBeLessThanOrEqual(0.5);
+      expect(over).toEqual([0.75]);
     }
   });
 
