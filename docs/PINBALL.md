@@ -123,7 +123,8 @@ The stage camera of the direction, family "tray", with its own numbers: the tabl
 | Points that must stay in view | (-5.62, 0.85, 21.9), (5.62, 0.85, 21.9), (0, 5, -1.6): the near corners of the frame and the top of the far scenery |
 | Fit | `fitPose` in the free rectangle, against its lower side. On 360 x 640 with the bar at the top: x 0, y 72, 360 x 556 |
 | Tall screen | the pitch goes up degree by degree, to 62° at most, with the same convergence, until only 60 units are free over the scenery: the table takes the height, and a message has its place. 52° on 360 x 640 |
-| Large screen (`r.free.clear`), where nothing of the page lies over the table | the frame and every place of a ball on a rail take all the height, up to 66°, and the scenery goes on beyond the edge of the screen. Wide, from 6:5: pause, score and message in a column at the left, help and view at the right. A tablet held upright: the score and the message between the two buttons |
+| Large screen held upright (`r.free.clear`), where nothing of the page lies over the table | the frame and every place of a ball on a rail take all the height, up to 66°, and the scenery goes on beyond the edge of the screen. The score and the message are between the two buttons |
+| Wide screen, from 6:5 | another camera, low behind the flippers: convergence 0.46, and the pitch goes down from 66° until the near edge has 0.74 of the width, 34° at least. 34° on 1280 x 800, 41° on 1024 x 768. The frame and every place of a ball on a rail are in view. Pause, score and message in a column at the left, help and view at the right |
 
 | On a phone of 360 x 640 (computed) | y | px for one unit | ball |
 | --- | --- | --- | --- |
@@ -136,6 +137,18 @@ The stage camera of the direction, family "tray", with its own numbers: the tabl
 up behind the arch, five units high, against a sky; the frame shows its thickness on three sides. *Test*: `measureDepth` gives a convergence of 0.66 ± 0.02; the
 frame shows 9 px of side or more at the near corners, a bumper 16 or more; the playfield takes the whole width; in the first second after a launch the ball rises by
 14 units and passes under a ramp.
+
+**Why another camera on a wide screen.** Seen from high up, the table is a narrow column between two empty floors. Three ideas were drawn and measured on 1280 x 800:
+
+| | Share of the screen | Ball at the flippers, at the far end | Flipper | |
+| --- | --- | --- | --- | --- |
+| 0.24.5: 66° | 31 % | 33, 24 px | 105 px | |
+| Low, behind the flippers | 45 % | 49, 27 px | 158 px | chosen: larger where the player acts, all in view, still |
+| Nearly from above, 78°, with the story at the sides | 25 % | 25, 22 px | 79 px | smaller than before |
+| Follows the ball, 54° | 60 % | 54, 36 px | 172 px | 490 px of movement, and the flippers out of sight when the ball is high |
+
+It costs nothing to a slow tablet, for a camera that stays still keeps its picture. From so low, what stands on the shoulders hides more of the floor behind it: a ball shows through
+five rows nearer than on an upright screen. `room.test.ts` holds the share, the size of the ball, a ball that is never hidden, and a device that is turned during a round.
 
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.
@@ -342,12 +355,13 @@ its radius on the floor, never a real light.
 Never more than one arrow that breathes for each goal, never more than five lit lamps in the upper part. Colour never speaks alone: an arrow has a shape, a lamp done
 shows a tick on the plate of its goal.
 
-**The share of the screen** that the frame of the table takes, in percent, held by `room.test.ts`: first before the version 0.24.5, then now.
+**The share of the screen** that the frame of the table takes, in percent, held by `room.test.ts`: before the version 0.24.5, with it, then with the low camera of the wide screens.
 
 | | 1280x800 | 1280x720 | 1920x1080 | 1024x768 | 800x1280 | 768x1024 | 720x1280 | 360x640 | 412x915 | 640x360 | 915x412 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Before | 22.0 | 19.3 | 21.1 | 26.2 | 61.5 | 49.5 | 57.5 | 57.5 | 51.6 | 14.6 | 12.6 |
-| Now | 31.5 | 28.3 | 28.6 | 37.8 | 68.0 | 58.4 | 66.6 | 57.5 | 51.6 | 27.3 | 22.1 |
+| 0.24.5 | 31.5 | 28.3 | 28.6 | 37.8 | 68.0 | 58.4 | 66.6 | 57.5 | 51.6 | 27.3 | 22.1 |
+| Now | 45.6 | 40.9 | 41.4 | 47.4 | 68.0 | 58.4 | 66.6 | 57.5 | 51.6 | 39.5 | 31.9 |
 
 ### 7.4 Motion of each kind
 
@@ -419,6 +433,9 @@ at medium, 50,000 at low and 20,000 at plain; what moves over it, 32,000, 13,000
 | Treasure Island: low | 1.50, 0.07, 0.38 | 0.07, 0.03, 0.02 |
 | Twenty Thousand Leagues: high | 1.62, 0.65, 0.02 | 2.04, 0.14, 0.03: a larger table |
 | Twenty Thousand Leagues: low | 1.51, 0.67, 0.02 | 0.04, 0.03, 0.03 |
+
+With the low camera of the wide screens, a second and a half after the launch: 1.99, 0.15, 0.48 and 0.11, 0.04, 0.05 for Treasure Island at high and low; 2.33, 0.30, 0.04 and
+0.07, 0.04, 0.04 for Twenty Thousand Leagues. What moves is larger, and still a tenth of the screen.
 
 The canvas has 0.41 of these pixels at the fourth step. The ball is drawn between its last two places, and the flippers a little ahead of the physics, so that they rise in the
 frame of the touch. `fluid.test.ts` holds the pixels, the calls, the triangles, the bytes and the objects of a frame, and the same round whatever the frames are.
