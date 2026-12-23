@@ -50,6 +50,18 @@ export function railRects(pieces: readonly string[]): Rect[] {
   });
 }
 
+/**
+ * The thought, over the head of the snail that waits: under the message of the page, which lies over the first 52 units on a phone held
+ * sideways, where 72 units are 44 px.
+ */
+export const THOUGHT = { x: 125, bottom: 155, margin: 5, alone: 84, over: 72, line: 21 };
+export function thoughtRect(written: string | null): Rect {
+  const { x, bottom, margin, alone, over, line } = THOUGHT;
+  const width = Math.max(alone, written === null ? 0 : textWidth(written, SAID) + 6) + 2 * margin;
+  const height = (written === null ? alone : over + line) + 2 * margin;
+  return { x: x - width / 2, y: bottom - height, width, height };
+}
+
 const inside = ({ x, y, width, height }: Rect, px: number, py: number, margin = 0) =>
   px >= x - margin && px < x + width + margin && py >= y - margin && py < y + height + margin;
 

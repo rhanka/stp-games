@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
-import { clear, createRound, drop, evidence, type Help, hop, isDone, isWon, makesSense, outlined, pick, piecesOf, start, type State, wanted, wordsOf, write } from './rules';
+import { clear, createRound, drop, evidence, type Help, hop, isDone, isWon, makesSense, pick, piecesOf, start, type State, thoughtOf, wanted, wordsOf, write } from './rules';
 import { accentOf, joined, type Lang, OBSTACLES, partsOf, spells, THINGS, thingOf, TOY_NAMES, TRAYS, trayOf } from './words';
 
 const LANGS = ['fr', 'en'] as const;
@@ -133,7 +133,7 @@ describe('createRound', () => {
     }
   });
 
-  it('shows with pictures two words that the pieces can make', () => {
+  it('has at the first level two words that the pieces can make', () => {
     for (let seed = 1; seed <= 100; seed++) {
       const { trays, shown } = createRound(createRandom(seed), 'images', 'fr');
       shown.forEach((words, i) => {
@@ -171,14 +171,16 @@ describe('a round', () => {
     expect([state.at, state.here, state.written.map(({ word }) => word)]).toEqual([1, [], ['château', 'bateau']]);
   });
 
-  it('gives help back after a wrong word: an outline, then the first piece in its place', () => {
+  it('gives help back after a wrong word: the word under the thing, then the first piece in its place', () => {
     let state = river();
-    const helps: [Help, number, number][] = [];
+    expect(thoughtOf(state)).toMatchObject({ thing: { word: 'bateau' }, written: false });
+    const helps: [Help, boolean, number][] = [];
     for (let i = 0; i < 4; i++) {
       state = hop(clearAll(state, 'ba-peau')).state;
-      helps.push([state.help, outlined(state).length, state.picked.length]);
+      expect(thoughtOf(state).thing.word).toBe('bateau');
+      helps.push([state.help, thoughtOf(state).written, state.picked.length]);
     }
-    expect(helps).toEqual([[2, 1, 0], [2, 1, 0], [2, 1, 1], [2, 1, 1]]);
+    expect(helps).toEqual([[2, true, 0], [2, true, 0], [2, true, 1], [2, true, 1]]);
     expect(piecesOf(state)[state.picked[0]]).toBe('ba');
     expect(clear(pick(state, 1)!).picked).toEqual(state.picked);
     state = hop(pick(state, piecesOf(state).indexOf('teau'))!).state;
@@ -200,11 +202,12 @@ describe('a round', () => {
     expect(piecesOf(missed)).toEqual(piecesOf(state));
   });
 
-  it('with pictures, thinks no more of what is already there', () => {
+  it('thinks no more of what is already there, and writes it from the start at the first level only', () => {
     let state = start({ ...river().round, level: 'images', shown: [['ba-teau', 'ra-deau'], [], []], snails: [2, 1, 1] });
-    expect(outlined(state)).toEqual(['ba-teau', 'ra-deau']);
+    expect(thoughtOf(state)).toMatchObject({ thing: { word: 'bateau' }, written: true });
+    expect(LEVELS.map((level) => thoughtOf(start({ ...state.round, level })).written)).toEqual([true, false, false]);
     state = hop(wordOf(state, 'ba-teau')).state;
-    expect([state.at, outlined(state), wanted(state)]).toEqual([0, ['ra-deau'], 'ra-deau']);
+    expect([state.at, thoughtOf(state).thing.word, wanted(state)]).toEqual([0, 'radeau', 'ra-deau']);
   });
 
   it('gives the star of an obstacle passed without a wrong word, by all its snails, and wins with two of them', () => {

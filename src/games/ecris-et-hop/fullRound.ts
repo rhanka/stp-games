@@ -1,7 +1,7 @@
 /** Script of a full round, played in the browser by play.e2e.ts and in the real game by index.test.ts: every tap, and what the status says. */
 import { createRandom } from '../../core/random';
 import { BUTTONS, trayRect, VIEW } from './layout';
-import { createRound, hop, isDone, type Level, pick, piecesOf, start, wanted } from './rules';
+import { createRound, hop, isDone, type Level, pick, piecesOf, start, thoughtOf, wanted } from './rules';
 import { texts } from './texts';
 import { type Lang, partsOf } from './words';
 
@@ -23,12 +23,13 @@ export function fullRound(seed: number, level: Level, lang: Lang): Tap[] {
   let state = start(createRound(createRandom(seed), level, lang));
   const add = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }, says: string, then?: string) =>
     taps.push({ x: (x + width / 2) / VIEW.width, y: (y + height / 2) / VIEW.height, says, then });
-  const place = () => (isDone(state) ? texts.arrived : state.passed > 0 ? texts.second : texts.obstacles[state.round.trays[state.at].obstacle]);
+  const place = () =>
+    (isDone(state) ? texts.arrived : texts.thinks(state.passed > 0 ? texts.second : texts.obstacles[state.round.trays[state.at].obstacle], thoughtOf(state).thing, lang));
   while (!isDone(state)) {
     const pieces = piecesOf(state);
     for (const part of partsOf(wanted(state))) {
       const index = pieces.indexOf(part);
-      add(trayRect(index, pieces.length), texts.obstacles[state.round.trays[state.at].obstacle]);
+      add(trayRect(index, pieces.length), place());
       state = pick(state, index)!;
     }
     const { state: after, answer } = hop(state);

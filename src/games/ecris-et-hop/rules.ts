@@ -53,7 +53,7 @@ export interface Round {
   readonly level: Level;
   /** Pieces in the order of the screen. */
   readonly trays: readonly Tray[];
-  /** Two words that a small tray can make for sure. With pictures, the snail thinks of them. */
+  /** Two words that a small tray can make for sure: the snail thinks of them first. */
   readonly shown: readonly (readonly string[])[];
   readonly snails: readonly number[];
 }
@@ -144,13 +144,9 @@ export function wanted({ round, at, here }: State): string {
   const free = (list: readonly string[]) => list.find((word) => !here.includes(thingOf(round.lang, joined(partsOf(word)))!));
   return free(round.shown[at]) ?? free(helps)!;
 }
-/** Words whose outline is shown over the snail. */
-export function outlined(state: State): readonly string[] {
-  const { round, at, help, here } = state;
-  // What is already there is not to be written again.
-  if (round.level === 'images') return round.shown[at].filter((word) => !here.includes(thingOf(round.lang, joined(partsOf(word)))!));
-  return help === 2 ? [wanted(state)] : [];
-}
+/** What the snail thinks of, at every level and until the right answer: nobody can guess what to write. `written`: with its word. */
+export const thoughtOf = (state: State): { readonly thing: Thing; readonly written: boolean } =>
+  ({ thing: thingOf(state.round.lang, joined(partsOf(wanted(state))))!, written: state.round.level === 'images' || state.help === 2 });
 /** After two more misses with the most help, the first piece of a useful word is put in place. */
 const LATE = 2;
 const settled = (state: State): State => {
