@@ -3,7 +3,7 @@ import { type Color, type Renderer, type Theme } from '../../gl/types';
 import { mix, withAlpha } from '../../gl/color';
 import { drawButton, inkOf } from '../../gl/ivory';
 import { tied } from '../../core/words';
-import { type Box, type Layout, NET } from './layout';
+import { type Box, type Layout, NET, NET_SIZE } from './layout';
 import { type Cube, FRAMES, inLayers, type Move, PLACES, rotated, type Vec } from './rules';
 
 const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
@@ -32,7 +32,7 @@ export interface Shown {
   buttons: readonly Button[];
   focus: string | null;
   pressed: string | null;
-  /** A lesson: its name, how far it is, its sentences and the turns that are left. */
+  /** A lesson: its name, how far it is, its sentences and the turns that are left. On a wide box, what is said in any round, under the clock. */
   told: { readonly name: string; readonly part: number; readonly lines: readonly string[]; readonly series: readonly string[]; readonly wrong: boolean } | null;
   clock: { readonly time: string; readonly turns: string; readonly best: string } | null;
   /** 0 to 1 during the joy of the end, else -1. */
@@ -49,13 +49,15 @@ export interface Eye {
   /** Units of the screen for a side of the cube. */
   readonly side: number;
   readonly middle: { readonly x: number; readonly y: number };
+  /** Around the place of the cube, x and y in turn: `field` of the contract. */
+  outline(): number[];
 }
 
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** The six faces laid open in a box, four faces wide and three high. */
 export function netOf(box: Box) {
-  const cell = Math.min(box.width / 12.6, box.height / 9.4);
+  const cell = Math.min(box.width / NET_SIZE.width, box.height / NET_SIZE.height);
   const gap = cell * 0.2;
   const face = 3 * cell + gap;
   const [left, top] = [box.x + (box.width - 4 * face + gap) / 2, box.y + (box.height - 3 * face + gap) / 2];
@@ -87,6 +89,14 @@ export function flatEye(box: () => Box): Eye {
       const { cell, corner } = netOf(box());
       const { x, y } = corner(2);
       return { x: x + 1.5 * cell, y: y + 1.5 * cell };
+    },
+    // From the upper face to the back one, the lower one and the left one: a finger that slides between them turns the whole cube.
+    outline() {
+      const { cell, corner } = netOf(box());
+      return ([[0, 0, 0], [0, 3, 0], [5, 3, 0], [5, 3, 3], [3, 3, 3], [3, 0, 3], [4, 0, 3], [4, 0, 0]] as const).flatMap(([face, across, down]) => {
+        const { x, y } = corner(face);
+        return [x + across * cell, y + down * cell];
+      });
     },
   };
 }
@@ -169,29 +179,43 @@ export function wrapped(r: Pick<Renderer, 'measureText'>, text: string, size: nu
 }
 
 const ground = (theme: Theme): Color => withAlpha(theme.raised, 0.95);
+/** The size asked for, or the one that holds in `width`. */
+const fitting = (r: Renderer, text: string, size: number, width: number, weight: Weight) => size * Math.min(1, width / Math.max(1, r.measureText(text, size, { weight })));
 
-function drawTold(r: Renderer, { panel, size, wide }: Layout, told: NonNullable<Shown['told']>, names: readonly string[]) {
+/** No smaller than this in a column, in logical units: a word that is too long is then cut by nothing, and a test says that there is none. */
+const LEAST = 9;
+function drawTold(r: Renderer, layout: Pick<Layout, 'panel' | 'wide' | 'low' | 'size'>, told: NonNullable<Shown['told']>, names: readonly string[]) {
   const { theme } = r;
+  const { panel, wide } = layout;
   const { x, width } = panel;
-  const inner = width - 24;
-  const lines = told.lines.flatMap((line, i) => wrapped(r, line, size, inner, 'label').map((text) => ({ text, first: i === 0 })));
-  const step = size * 1.24;
-  const top = told.part >= 0 ? size * 1.3 : 0;
-  const head = wide ? size * 1.2 + top : size * 1.45;
-  const chips = told.series.length > 0 ? size * 1.9 : 0;
-  const height = wide ? Math.max(panel.height, 16 + head + lines.length * step + chips) : panel.height;
+  const margin = wide ? 9 : 12;
+  const inner = width - 2 * margin;
+  // The capsule of a wide screen says which lesson it is: the part has the line of the name, or a place beside its dots on a phone.
+  const title = !wide || layout.low ? '' : told.part >= 0 ? names[told.part] : told.name;
+  const laid = (size: number) => {
+    const lines = told.lines.flatMap((line, i) => wrapped(r, line, size, inner, 'label').map((text) => ({ text, first: i === 0 })));
+    const step = size * 1.24;
+    const top = told.part >= 0 ? size * 1.3 : 0;
+    const titles = title ? wrapped(r, title, size, inner, 'title') : [];
+    const head = wide ? titles.length * size * 1.2 + top : size * 1.45;
+    const chips = told.series.length > 0 ? size * 1.9 : 0;
+    return { size, titles, lines, step, top, head, chips, height: wide ? 16 + head + lines.length * step + chips : panel.height };
+  };
+  // The largest letters whose lines have room in the column.
+  let set = laid(layout.size);
+  while (wide && set.size > LEAST && (set.height > panel.height || [...set.titles, ...set.lines.map(({ text }) => text)].some((text) => r.measureText(text, set.size, { weight: 'title' }) > inner))) set = laid(set.size - 0.5);
+  const { size, titles, lines, step, top, head, chips, height } = set;
   r.rect(x, panel.y, width, height, ground(theme), { radius: 14 });
   r.rect(x, panel.y, width, height, told.wrong ? theme.error : theme.border, { radius: 14, stroke: told.wrong ? 2.5 : 1.5 });
   // The five parts of a lesson, the ones that are done full.
-  const [dotX, dotY] = [x + 17, panel.y + 6 + size * 0.7];
+  const [dotX, dotY] = [x + margin + 5, panel.y + 6 + size * 0.7];
   for (let i = 0; i < 5 && told.part >= 0; i++) {
     if (i <= told.part) r.circle(dotX + i * 13, dotY, 4.5, i < told.part ? theme.success : theme.accent);
     else r.circle(dotX + i * 13, dotY, 4.5, theme.borderStrong, { stroke: 1.5 });
   }
-  if (told.part >= 0) r.text(names[told.part], dotX + 66, dotY, Math.max(13, size * 0.82), theme.textSecondary, { align: 'left', weight: 'label' });
-  const title = { weight: 'title' } as const;
-  if (wide) r.text(told.name, x + 12, panel.y + 6 + size * 0.7 + (top * 12) / 13, size * Math.min(1, inner / r.measureText(told.name, size, title)), theme.text, { align: 'left', weight: 'title' });
-  lines.forEach(({ text, first }, i) => r.text(text, x + 12, panel.y + 10 + head + (i + 0.45) * step, size, first ? theme.text : theme.textSecondary, { align: 'left', weight: 'label' }));
+  if (told.part >= 0 && !title) r.text(names[told.part], dotX + 66, dotY, wide ? fitting(r, names[told.part], size * 0.9, inner - 66, 'label') : Math.max(13, size * 0.82), theme.textSecondary, { align: 'left', weight: 'label' });
+  titles.forEach((text, i) => r.text(text, x + margin, panel.y + 6 + size * (0.7 + 1.2 * i) + (top * 12) / 13, size, theme.text, { align: 'left', weight: 'title' }));
+  lines.forEach(({ text, first }, i) => r.text(text, x + margin, panel.y + 10 + head + (i + 0.45) * step, size, first ? theme.text : theme.textSecondary, { align: 'left', weight: 'label' }));
   if (chips === 0) return;
   // What is left of the series, the next turn in front: under the words, or beside the name of the part when they take three lines.
   const chip = size * 1.85;
@@ -201,43 +225,55 @@ function drawTold(r: Renderer, { panel, size, wide }: Layout, told: NonNullable<
   const y = isBeside ? panel.y + 3 : panel.y + height - size * 1.75 - 5;
   const row = told.series.length > most ? told.series.slice(0, most - 1) : told.series;
   row.forEach((name, i) => {
-    const left = x + 12 + from + i * (chip + 3);
+    const left = x + margin + from + i * (chip + 3);
     r.rect(left, y, chip, size * 1.6, i === 0 ? theme.accent : theme.surface, { radius: 6 });
     r.text(name, left + chip / 2, y + size * 0.8, size * 0.88, i === 0 ? theme.accentText : theme.text, { weight: 'label' });
   });
-  if (row.length < told.series.length) r.text(`+${told.series.length - row.length}`, x + 12 + from + row.length * (chip + 3) + chip / 2, y + size * 0.8, size * 0.88, theme.textSecondary, { weight: 'label' });
+  if (row.length < told.series.length) r.text(`+${told.series.length - row.length}`, x + margin + from + row.length * (chip + 3) + chip / 2, y + size * 0.8, size * 0.88, theme.textSecondary, { weight: 'label' });
 }
 
-function drawClock(r: Renderer, { panel, wide }: Layout, { time, turns, best }: NonNullable<Shown['clock']>) {
+/** Returns its height: a message goes under it on a wide box. */
+function drawClock(r: Renderer, { panel, wide, low, clock }: Layout, { time, turns, best }: NonNullable<Shown['clock']>): number {
   const { theme } = r;
-  const { x, y, width } = panel;
-  const height = wide && !best ? 62 : panel.height;
+  const { x, y, width } = clock ?? panel;
+  // One under the other in a narrow column. Over a message on a phone on its side, there is only a row.
+  const isRow = low && !clock;
+  const bests = !wide || !best ? [] : isRow ? [best] : wrapped(r, best, low ? 19 : 15, width - 24, 'label');
+  const height = !wide ? panel.height : isRow ? (best ? 62 : 42) : 68 + bests.length * 20;
   r.rect(x, y, width, height, ground(theme), { radius: 14 });
   r.rect(x, y, width, height, theme.border, { radius: 14, stroke: 1.5 });
   if (wide) {
-    r.text(time, x + 14, y + 32, 34, theme.text, { align: 'left', weight: 'label' });
-    r.text(turns, x + width - 14, y + 32, 17, theme.text, { align: 'right', weight: 'label' });
-    r.text(best, x + 14, y + height * 0.76, 15, theme.textSecondary, { align: 'left', weight: 'label' });
-    return;
+    const inner = width - 24;
+    const write = (text: string, size: number, middle: number, most = inner, color = theme.text) =>
+      text && r.text(text, x + 12, y + middle, fitting(r, text, size, most, 'label'), color, { align: 'left', weight: 'label' });
+    write(time, 30, isRow ? 22 : 24, isRow ? inner * 0.5 : inner);
+    if (isRow) r.text(turns, x + width - 12, y + 22, fitting(r, turns, 22, inner * 0.46, 'label'), theme.text, { align: 'right', weight: 'label' });
+    else write(turns, low ? 21 : 17, 51);
+    bests.forEach((text, i) => write(text, low ? 19 : 15, (isRow ? 48 : 74) + i * 20, inner, theme.textSecondary));
+    return height;
   }
   const middle = y + height / 2 + 1;
   r.text(time, x + 14, middle, 22, theme.text, { align: 'left', weight: 'label' });
   r.text(best, x + width / 2, middle, 14, theme.textSecondary, { weight: 'label' });
   r.text(turns, x + width - 14, middle, 16, theme.text, { align: 'right', weight: 'label' });
+  return height;
 }
 
 /** All that lies over the scene, and beside it. */
 export function drawOver(r: Renderer, s: Shown, layout: Layout, eye: Eye, names: readonly string[]) {
   if (s.arrow && !s.spin) drawArrow(r, eye, s.arrow, s.time);
-  if (s.told) drawTold(r, layout, s.told, names);
-  if (s.clock) drawClock(r, layout, s.clock);
+  const { panel } = layout;
+  const height = s.clock ? drawClock(r, layout, s.clock) + 6 : 0;
+  const under = layout.clock ? 0 : height;
+  if (s.told) drawTold(r, { ...layout, panel: { ...panel, y: panel.y + under, height: panel.height - under } }, s.told, names);
   if (layout.net) {
     r.rect(layout.net.x - 6, layout.net.y - 4, layout.net.width + 12, layout.net.height + 8, ground(r.theme), { radius: 14 });
     drawNet(r, layout.net, s, true);
   }
   for (const { id, label, look, box } of s.buttons) {
-    const size = layout.wide ? Math.min(26, box.height * 0.3) : 15;
-    r.text(label, box.x + box.width / 2, drawButton(r, box, look, s.pressed === id, s.focus === id, id.startsWith('turn:') ? 12 : 16), id.startsWith('turn:') ? size * 1.15 : size, inkOf(r.theme, look), { weight: 'label' });
+    const isTurn = id.startsWith('turn:');
+    const size = (layout.wide ? Math.min(26, box.height * 0.32) : 15) * (isTurn ? 1.15 : 1);
+    r.text(label, box.x + box.width / 2, drawButton(r, box, look, s.pressed === id, s.focus === id, isTurn ? 12 : 16), layout.wide ? fitting(r, label, size, box.width - 14, 'label') : size, inkOf(r.theme, look), { weight: 'label' });
   }
 }
 

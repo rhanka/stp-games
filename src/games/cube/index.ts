@@ -3,7 +3,7 @@
  * what follows a learner in coach.ts. Here: the finger, the keys, the clock and the parts of a lesson.
  */
 import { computed, signal } from '@preact/signals';
-import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, InputEvent, Outcome } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import { createTouch } from '../../core/touch';
 import { SceneRenderer } from '../../gl3d/renderer';
@@ -60,6 +60,7 @@ const meta: GameMeta = {
   players: 1,
   hands: 'one',
   view: VIEW,
+  wide: { height: VIEW.height },
   categories: ['reflexion'],
   // The lessons teach a method step by step, and every position asks to picture a solid from three of its sides.
   educational: true,
@@ -193,7 +194,7 @@ function create(ctx: GameContext): GameInstance {
         ...(learns ? [{ id: 'next', label: buttons.pass, look: 'ready' as const }] : puzzles ? [{ id: 'ready', label: buttons.ready, look: history.length > 0 ? 'ready' as const : 'flat' as const }] : []),
       ];
     // Two buttons share the room of the three.
-    const boxes = list.length === 3 ? layout.buttons : layout.wide ? layout.buttons.slice(1) : share(layout.buttons);
+    const boxes = list.length === 3 ? layout.buttons : layout.pair;
     s.buttons = [
       ...list.map((button, i) => ({ ...button, box: boxes[i] })),
       ...(watch || touches() ? [] : layout.pad.map((box, i) => {
@@ -210,14 +211,15 @@ function create(ctx: GameContext): GameInstance {
       s.arrow = direct ?? (!watch && idea !== null && (help >= 3 || partOf() === 'together' && learns) ? rest[0] ?? null : null);
     }
     const step = idea?.step ?? 'cross';
-    const panel = learns || (help > 0 && layout.wide && !puzzles);
+    // On a wide box a message of the page would lie over the cube: the game writes all of them in its column. In the help, the page speaks.
+    const panel = learns || (layout.wide && (!isTutorial || help > 0));
     aside.value = panel;
     s.told = panel ? {
-      name: learns ? texts.steps[lesson] : texts.steps[step], part: learns ? part : -1, lines: lines.value, wrong,
+      name: learns ? texts.steps[lesson] : help > 0 ? texts.steps[step] : '', part: learns ? part : -1, lines: layout.wide && keys.value ? [keys.value] : lines.value, wrong,
       series: idea && (guided || help >= 3) ? rest.map((move) => (isWhole(move) ? '↻' : nameOf(move))) : [],
     } : null;
     const used = costOfAll(history);
-    s.clock = learns || panel ? null : puzzles
+    s.clock = learns ? null : puzzles
       ? { time: `${round + 1}/${PUZZLES.length}`, turns: texts.turns(used, PUZZLES[round]), best: '' }
       : { time: looking > 0 ? String(Math.ceil(looking)) : texts.time(seconds), turns: texts.turns(turns), best: record ? texts.best(texts.time(record.time)) : '' };
     const name = learns ? texts.steps[lesson] : puzzles ? names.task : texts.title;
@@ -732,6 +734,7 @@ function create(ctx: GameContext): GameInstance {
       if (looking <= 0) {
         running = true;
         say((t) => t.looked);
+        if (layout.wide) refresh();
       }
     } else if (running) seconds += dt;
     if (Math.floor(looking > 0 ? looking : seconds) !== before) refresh();
@@ -770,12 +773,17 @@ function create(ctx: GameContext): GameInstance {
   }
   refresh();
 
-  const arrange = (next: Box) => {
-    if (next.x === free.x && next.y === free.y && next.width === free.width && next.height === free.height) return;
-    Object.assign(free, { x: next.x, y: next.y, width: next.width, height: next.height });
-    layout = layoutOf(free, padded, learns);
-    solid?.fit(layout.cube);
+  /** The box of a screen held flat, or null: the page then leaves `free` to the scene. */
+  let shape: GameShape | null = null;
+  const lay = () => {
+    layout = layoutOf(shape ? { x: 0, y: 0, ...shape } : free, padded, learns, !solid);
+    solid?.fit(layout.cube, shape ?? undefined);
     refresh();
+  };
+  const arrange = (next: Box) => {
+    if (shape || (next.x === free.x && next.y === free.y && next.width === free.width && next.height === free.height)) return;
+    Object.assign(free, { x: next.x, y: next.y, width: next.width, height: next.height });
+    lay();
   };
   const partNames = texts.parts;
   return {
@@ -786,6 +794,11 @@ function create(ctx: GameContext): GameInstance {
     written: aside,
     chapter: learns || puzzles ? chapter : undefined,
     task: () => spokenOf(message.value),
+    fit(next) {
+      shape = next.wide ? next : null;
+      lay();
+    },
+    field: eye.outline,
     input,
     update,
     render: solid ? (r) => drawOver(r, s, layout, eye, partNames) : (r) => drawFlat(r, s, layout, eye, partNames),
@@ -811,12 +824,6 @@ function create(ctx: GameContext): GameInstance {
       queueMicrotask(() => { leaving = null; });
     },
   };
-}
-
-/** Two buttons in the room of three. */
-function share([one, , last]: readonly Box[]): Box[] {
-  const width = last.x + last.width - one.x;
-  return [{ ...one, width: width * 0.42 - 3 }, { ...one, x: one.x + width * 0.42 + 3, width: width * 0.58 - 3 }];
 }
 
 const module: GameModule = {

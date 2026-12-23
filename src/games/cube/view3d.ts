@@ -14,6 +14,12 @@ const PITCH = 0.5;
 const HALF = 1.5;
 const RIM = 1.56;
 const CORNERS: readonly Vec[] = [-RIM, RIM].flatMap((x) => [-RIM, RIM].flatMap((y) => [-RIM, RIM].map((z): Vec => [x, y, z])));
+/** Where its layers go while they turn, around each of the three axes. */
+const SWEPT: readonly Vec[] = [0, 1, 2].flatMap((axis) => [-RIM, RIM].flatMap((side) => Array.from({ length: 24 }, (_, i): Vec => {
+  const turn = (i / 24) * 2 * Math.PI;
+  const [u, v] = [Math.cos(turn) * RIM * Math.SQRT2, Math.sin(turn) * RIM * Math.SQRT2];
+  return axis === 0 ? [side, u, v] : axis === 1 ? [u, side, v] : [u, v, side];
+})));
 const TILE = 0.41;
 /** The top of a tile, from the middle of its cube. */
 const TOP = 0.515;
@@ -41,14 +47,15 @@ const made = () => (meshes ??= { tile: plate(tileShape, 0.09, 0.028), signs: SIG
 const DIM = LACQUERS.map((color) => mix(color, BODY, 0.72));
 
 export interface View3D extends Eye {
-  /** Gives the cube its place. Allocates nothing when it has not changed. */
-  fit(box: Box): void;
+  /** Gives the cube its place. Allocates nothing when it has not changed. `size`: of a wide box, where the cube has all of `box` for its turns. */
+  fit(box: Box, size?: { readonly width: number; readonly height: number }): void;
   draw(r3: Renderer3D, s: Shown): void;
 }
 
 export function createView3D(): View3D {
   const pose: Pose = { yaw: YAW, pitch: PITCH, lens: lensFor(0.72, 3, PITCH), scale: 1, x: 0, y: 0 };
   let camera: StageCamera | null = null;
+  let whole: { readonly width: number; readonly height: number } = VIEW;
   const fitted: Box = { x: NaN, y: NaN, width: NaN, height: NaN };
   let theme: Theme | null = null;
   let look: SceneLook = {};
@@ -112,13 +119,28 @@ export function createView3D(): View3D {
   const view: View3D = {
     get side() { return pose.scale * 3; },
     middle: pose,
-    fit(box) {
-      if (camera && box.x === fitted.x && box.y === fitted.y && box.width === fitted.width && box.height === fitted.height) return;
+    outline() {
+      const seen = SWEPT.map((point) => {
+        project(camera!, point[0], point[1], point[2], spot);
+        return [spot[0], spot[1]] as const;
+      });
+      // The point that is the furthest in each direction, all around.
+      return Array.from({ length: 48 }, (_, i) => {
+        const [ux, uy] = [Math.cos((i / 24) * Math.PI), Math.sin((i / 24) * Math.PI)];
+        return seen.reduce((far, one) => (one[0] * ux + one[1] * uy > far[0] * ux + far[1] * uy ? one : far));
+      }).flat();
+    },
+    fit(box, size) {
+      const { width, height } = size ?? VIEW;
+      const same = whole.width === width && whole.height === height;
+      if (camera && same && box.x === fitted.x && box.y === fitted.y && box.width === fitted.width && box.height === fitted.height) return;
+      if (!same) camera = null;
+      whole = { width, height };
       Object.assign(fitted, box);
       // Some room around it for a layer that turns.
-      const room = Math.min(box.width, box.height) * 0.035;
-      fitPose(pose, CORNERS, { x: box.x + room, y: box.y + room, width: box.width - 2 * room, height: box.height - 2 * room });
-      camera ??= createStageCamera(VIEW, pose);
+      const room = size ? 0 : Math.min(box.width, box.height) * 0.035;
+      fitPose(pose, size ? SWEPT : CORNERS, { x: box.x + room, y: box.y + room, width: box.width - 2 * room, height: box.height - 2 * room });
+      camera ??= createStageCamera(whole, pose);
       camera.set(pose);
     },
     pick(x, y) {

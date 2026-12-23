@@ -11,7 +11,6 @@ import { type Move, nameOf, scramble, TURNS, undoing } from './rules';
 import { STORAGE_KEY } from './store';
 import { fr, turnWords } from './texts';
 import { LACQUERS, netOf } from './view';
-import { createView3D } from './view3d';
 import { voice } from './voice';
 
 const { meta } = module;
@@ -369,22 +368,6 @@ describe('what is seen', () => {
         for (const other of [cube, panel]) expect(one.x >= other.x + other.width || one.x + one.width <= other.x || one.y >= other.y + other.height || one.y + one.height <= other.y, JSON.stringify([one, other])).toBe(true);
       }
       if (layout.wide) expect(layout.cube.height).toBeGreaterThan(box.height * 0.95);
-    }
-  });
-
-  it('leaves the top of a phone on its side to the message of the page, and the whole cube on the screen', () => {
-    // 740 x 360: 276 px for 520 units, under 72 px. The message ends at 102 px.
-    const px = 276 / 520;
-    const view = createView3D();
-    for (const padded of [false, true]) {
-      view.fit(layoutOf({ x: -518, y: 0, width: 1396, height: 520 }, padded, false).cube);
-      const heights = [-1.56, 1.56].flatMap((x) => [-1.56, 1.56].flatMap((y) => [-1.56, 1.56].map((z) => {
-        const out = { x: 0, y: 0 };
-        view.spot(0, [x, y, z], out);
-        return 72 + out.y * px;
-      })));
-      expect(Math.min(...heights)).toBeGreaterThan(102);
-      expect(Math.max(...heights)).toBeLessThan(350);
     }
   });
 
