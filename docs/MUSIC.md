@@ -31,6 +31,7 @@ sound. The game itself declares nothing. Two optional members make the sound fol
 
 Keep these calls together, away from the rules: `sounds.ts` in the pinball and in Petit Saut reads what a step has brought and plays one sound at most, the
 strongest. A board plays its `BoardEvent`s with `soundsOf` (`src/gl3d/board/sounds.ts`), one line in the game, when the piece touches the board.
+Play an effect from `input` or `update`, never from `render`: on a slow device some pictures are left out, and the sound follows the game, not the picture.
 Do not play the end of the round: the shell does. The seconds that a session runs unseen make no sound, and neither does a tutorial.
 
 An effect that comes again and again gets softer, down to a third of its level, and is itself again after some seconds. The bumpers go through the notes of a
@@ -39,7 +40,7 @@ small tune, so that a long rally is not one note repeated.
 | Games | World | Effects |
 | --- | --- | --- |
 | Échecs, Dames | Jardin d’hiver | A piece set down, taken, promoted; a square where nothing can start |
-| Petit Saut | Saute-ruisseau | Hop, lantern, closed way, end |
+| Petit Saut | Saute-ruisseau | Hop, kite that takes the hero, lantern, closed way, end |
 | Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost |
 | Aligne 4, Reversi | Jardin d’hiver | Not yet |
 | Sudoku, Démineur, Mot mystère, Jardin des nombres, Labyrinthe | La petite horloge | Not yet |
