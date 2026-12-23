@@ -78,6 +78,9 @@ export interface GLRendererInit {
   onSimple?(reason: unknown): void;
 }
 
+/** Frames of a scene that the graphics card may have in front of it. Two are usual on a good device: this only holds back a slow one. */
+const MOST_WAITING = 3;
+
 /** Where the box of a game lies on a larger canvas, in CSS px from its top left corner. Its height follows from its width. */
 export interface BoxOnCanvas { readonly x: number; readonly y: number; readonly width: number }
 
@@ -105,6 +108,8 @@ export class GLRenderer implements Renderer {
   /** The 2D shapes of the last frame with a scene, when they fitted in one batch. Null: the next frame must be drawn. */
   private lastShapes: Float32Array | null = null;
   private spare = new Float32Array(0);
+  /** Frames of a scene that are sent and perhaps not finished, the oldest first. */
+  private readonly sent: WebGLSync[] = [];
   private alpha = 1;
   private atlas!: GlyphAtlas;
   private scene: SceneRenderer | null = null;
@@ -223,7 +228,21 @@ export class GLRenderer implements Renderer {
     this.drawWaiting();
     this.flush();
     scene.finish();
+    const end = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (end) this.sent.push(end);
+    // Frames asked outside the loop, such as those of a change of size: the later marks say enough.
+    if (this.sent.length > MOST_WAITING) gl.deleteSync(this.sent.shift()!);
     return true;
+  }
+
+  /**
+   * False while the graphics card is `MOST_WAITING` frames late. One more would only make the picture later than the game, up to seconds, and
+   * all that waits for the card with it: the end of the round, the next one. The loop of a round then leaves this frame out.
+   */
+  ready(): boolean {
+    const { gl, sent } = this;
+    while (sent.length > 0 && gl.clientWaitSync(sent[0], gl.SYNC_FLUSH_COMMANDS_BIT, 0) !== gl.TIMEOUT_EXPIRED) gl.deleteSync(sent.shift()!);
+    return sent.length < MOST_WAITING;
   }
 
   /** Call it before the first frame of a round: a scene can only get a better quality there. */
@@ -268,6 +287,7 @@ export class GLRenderer implements Renderer {
 
   /** Frees the memory of the graphics card, and releases the context at once: browsers keep only a few alive. */
   dispose() {
+    for (const end of this.sent.splice(0)) this.gl.deleteSync(end);
     this.scene?.dispose();
     this.release();
     this.canvas.removeEventListener('webglcontextlost', this.handleLost);

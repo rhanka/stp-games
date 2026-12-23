@@ -6,7 +6,7 @@ import { createSession } from './session';
 
 afterEach(() => vi.unstubAllGlobals());
 
-function setup({ endOn }: { endOn: 'input' | 'update' }) {
+function setup({ endOn, ready }: { endOn: 'input' | 'update'; ready?: () => boolean }) {
   let pending: FrameRequestCallback | null = null;
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     pending = callback;
@@ -34,7 +34,7 @@ function setup({ endOn }: { endOn: 'input' | 'update' }) {
   };
   const session = createSession(module);
   const drawn: (string | undefined)[] = [];
-  const stop = followSession(session, () => drawn.push(outcome.peek()?.result));
+  const stop = followSession(session, () => drawn.push(outcome.peek()?.result), ready);
   session.start({});
   return { session, drawn, frame, stop, waiting: () => pending !== null };
 }
@@ -66,4 +66,20 @@ it('stops the frames during a pause', () => {
   expect(drawn).toHaveLength(2);
   stop();
   expect(waiting()).toBe(false);
+});
+
+it('goes on without a picture while the renderer is late, and still draws the state that ends the round', () => {
+  let ready = true;
+  const { session, drawn, frame, waiting } = setup({ endOn: 'input', ready: () => ready });
+  frame();
+  ready = false;
+  for (let i = 0; i < 5; i++) frame();
+  expect(drawn).toEqual([undefined]);
+  expect(waiting()).toBe(true);
+  ready = true;
+  frame();
+  expect(drawn).toEqual([undefined, undefined]);
+  ready = false;
+  session.input({ type: 'action', action: 'primary', phase: 'down' });
+  expect(drawn).toEqual([undefined, undefined, 'finished']);
 });
