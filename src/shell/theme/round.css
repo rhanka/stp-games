@@ -216,6 +216,7 @@ button.g-capsule {
 
 /* Two thumbs play: the message is at the top, away from the near half of the game, and never changes its place. */
 .stage-hands .stage-message {
+  --g-fall: -.5rem; /* the bar is right above it: a longer way would pass over the capsule */
   align-content: start;
 }
 
@@ -663,7 +664,7 @@ button.g-capsule {
 @keyframes message-come {
   from {
     opacity: 0;
-    translate: 0 -1.625rem;
+    translate: 0 var(--g-fall, -1.625rem);
   }
 }
 
