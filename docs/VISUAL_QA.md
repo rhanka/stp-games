@@ -99,7 +99,7 @@ A unit test computes the sums below from them, and fails when this page does not
 | The same for a 3D view, on top | | 19 + 9 |
 | Full round, for a game with a script | 8 to 16 | 20 |
 | Full round of the kart race | 105 | 115 |
-| Full round of the lanterns, the maze, Petit Saut, the orchard: estimates, not timed in the CI yet | | 35, 50, 40, 30 |
+| Full round of the lanterns, the maze, Petit Saut, the orchard, the comet tug: estimates, not timed in the CI yet | | 35, 90, 40, 30, 35 |
 | Full round of Bond par bond: estimate from `e2e/plays.unit.ts`, not timed in the CI yet | | 45 |
 | Ergonomics checker, per view | 55 | 80, and 5 more in 3D |
 | Film, per view: phone, desktop, smallest | 41 + 25 + 18 | 60 + 50 + 25 |

@@ -38,9 +38,10 @@ export const COST = {
  * A script that raises its time limit (`setTimeout`) and is not here counts for LONG_ROUND: a new game needs no edit.
  * Only the kart race was timed in the CI. The others are estimates, opening included, to replace after their first run: the limit of the
  * script for petit-saut, the time of the round in the rules or in the unit tests for the others (e2e/plays.unit.ts for Bond par bond).
+ * In a slow browser, a game goes more slowly.
  */
 export const LONG_ROUNDS: Record<string, number> = {
-  'bond-par-bond': 45, course: 115, envahisseurs: 35, labyrinthe: 90, 'petit-saut': 40, verger: 30,
+  asteroides: 35, 'bond-par-bond': 45, course: 115, envahisseurs: 35, labyrinthe: 90, 'petit-saut': 40, verger: 30,
 };
 export const LONG_ROUND = 200;
 
