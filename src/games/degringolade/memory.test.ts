@@ -34,6 +34,17 @@ it('keeps one best race for each circuit and speed', () => {
   expect(bestOf('paris', 'fou', 1)?.time).toBe(30);
 });
 
+it('drops an entry with one wrong field, and keeps the others', () => {
+  const good = { time: 90, kart: 'lame', pilot: 'nox', trace: '000' };
+  for (const wrong of ['{"kart":"avion"}', '{"pilot":"personne"}', '{"kart":"toString"}', '{"time":1e999}', '{"time":-1}', '{"time":"9"}', '{"trace":"00"}', '{"trace":"0 0"}', '{"trace":7}']) {
+    const bad = JSON.stringify(good).slice(0, -1) + ',' + wrong.slice(1);
+    store.set(KEY, `{"version":1,"best":{"paris/normal":${bad},"paris/nuit":null,"paris/fou":${JSON.stringify(good)}}}`);
+    expect(bestOf('paris', 'normal'), wrong).toBeNull();
+    expect(bestOf('paris', 'nuit')).toBeNull();
+    expect(bestOf('paris', 'fou')).toEqual(good);
+  }
+});
+
 it('forgets what it cannot read, and never stops a race', () => {
   store.set(KEY, '{"version":1,"best":{"paris/normal":{"time":"x"}}}');
   expect(bestOf('paris', 'normal')).toBeNull();

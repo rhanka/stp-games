@@ -19,6 +19,7 @@ export interface Texts {
   ready: string;
   go: string;
   last: string;
+  turn: string;
   state(lap: number, laps: number, rank: string): string;
   lap(lap: number, laps: number): string;
   rank(rank: number): string;
@@ -61,6 +62,7 @@ const fr: Texts = {
   ready: 'Prépare-toi…',
   go: 'Fonce !',
   last: 'Dernier tour !',
+  turn: 'Demi-tour !',
   state: (lap, laps, rank) => `Tour ${lap} sur ${laps}, ${rank}`,
   lap: (lap, laps) => `Tour ${lap}/${laps}`,
   rank: (rank) => (rank === 1 ? '1er' : `${rank}e`),
@@ -112,6 +114,7 @@ const en: Texts = {
   ready: 'Get ready…',
   go: 'Go!',
   last: 'Last lap!',
+  turn: 'Turn around!',
   state: (lap, laps, rank) => `Lap ${lap} of ${laps}, ${rank}`,
   lap: (lap, laps) => `Lap ${lap}/${laps}`,
   rank: (rank) => `${rank}${['st', 'nd', 'rd'][rank - 1] ?? 'th'}`,
@@ -135,7 +138,7 @@ const en: Texts = {
   best: (time) => `Your best: ${time}`,
   slide: 'Slide',
   seconds: (time) => clock(time, '.'),
-  outcome: (rank, time, passed) => `You finish ${rank} in ${time}.${passed > 1 ? ` ${passed} overtakings.` : ''}`,
+  outcome: (rank, time, passed) => `You finish ${rank} in ${time}.${passed > 1 ? ` ${passed} overtakes.` : ''}`,
 };
 
 export const texts = spoken({ fr, en });

@@ -53,6 +53,31 @@ describe('race', () => {
     expect(start(0.05)).toBe(0);
   });
 
+  it('puts back on its way who was turned around, and never in a loop, even for a thumb that pulls on', () => {
+    for (const level of ['nuit', 'normal', 'fou'] as const) for (const [pull, slide] of [[0, false], [100, false], [-100, true]] as const) {
+      const race = createRace({ circuit: 'paris', level, seed: 3, karts: [{ kart: 'lame', pilot: 'nox' }] });
+      const [kart] = race.karts;
+      while (race.time < 4) step(race, [none()]);
+      const { s } = kart;
+      kart.vs = -25;
+      let backs = 0;
+      for (let i = 0; i < 60 * 60; i++) {
+        step(race, [{ ...none(), pull, slide }]);
+        backs += race.events.filter(({ type }) => type === 'back').length;
+      }
+      expect(backs, `${level} ${pull}`).toBeLessThanOrEqual(6);
+      expect(kart.s - s, `${level} ${pull}: metres in a minute`).toBeGreaterThan(600);
+    }
+  });
+
+  it('gives each kart a place of its own, side by side to the last digit', () => {
+    const race = raceOf(1);
+    while (race.time < 5) step(race, race.karts.map(() => null));
+    for (const kart of race.karts) Object.assign(kart, { s: 400, d: 0, vs: 30, vd: 0, air: false });
+    step(race, race.karts.map(() => none()));
+    expect(race.karts.map(({ rank }) => rank).sort()).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+
   it('charges a slide by stages, and pays each one more', () => {
     const paid = CHARGE.map((charge) => {
       const race = alone(1.5, none);

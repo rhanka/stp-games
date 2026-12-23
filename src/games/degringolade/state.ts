@@ -3,7 +3,8 @@ import type { CircuitId } from './circuits';
 import { type Dice } from './maths';
 
 export type KartId = 'lame' | 'frelon' | 'bulldog' | 'comete';
-export type PilotId = 'nox' | 'vesper' | 'bison' | 'moka' | 'suie' | 'remi' | 'croc';
+export const PILOTS = ['nox', 'vesper', 'bison', 'moka', 'suie', 'remi', 'croc'] as const;
+export type PilotId = (typeof PILOTS)[number];
 export type Level = 'nuit' | 'normal' | 'fou';
 export type GadgetId = 'pneu' | 'matelas' | 'mousse' | 'parapluie' | 'gant' | 'canette' | 'piano';
 export type BodyId = 'pneu' | 'matelas' | 'danger';
@@ -47,6 +48,8 @@ export const LAPS = 3;
 /** Seconds before the start, and how long before it a thumb must come down for the boost. */
 export const COUNT = 5;
 export const REV = { from: 0.12, to: 0.75 };
+/** Not going on: below this speed along the road, said after so long, put back after so long, then helped to go straight for so long. In m/s and seconds. */
+export const LOST = { speed: 7, said: 0.8, back: 2.6, help: 1.6 };
 export const MOST_NUTS = 10;
 export const NUT = 0.007;
 /** m/s in the catapult. */
@@ -84,6 +87,9 @@ export interface Kart extends Mover {
   arm: number;
   ride: number;
   wall: number;
+  /** Seconds without going on: turned around, or against a wall. Then the seconds left of the help after it was put back. */
+  lost: number;
+  helped: number;
   /** Seconds behind somebody. */
   draft: number;
   nuts: number;
@@ -133,7 +139,7 @@ export interface Mind {
 
 export type EventType =
   | 'go' | 'slide' | 'stage' | 'boost' | 'jump' | 'trick' | 'land' | 'wall' | 'bump' | 'throw' | 'thrown' | 'lap' | 'finish' | 'pass'
-  | 'box' | 'gadget' | 'use' | 'nut' | 'hit' | 'parry' | 'spring' | 'foam' | 'danger' | 'power';
+  | 'box' | 'gadget' | 'use' | 'nut' | 'hit' | 'parry' | 'spring' | 'foam' | 'danger' | 'power' | 'back';
 export interface RaceEvent {
   readonly type: EventType;
   /** -1 when no kart is in it. */

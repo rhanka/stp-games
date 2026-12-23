@@ -1,5 +1,5 @@
 /** The best time of each circuit and speed, and the race that made it: one entry on this device, no network. Without it, nothing is lost but the ghost. */
-import { type KartId, LAPS, type Level, type PilotId } from './state';
+import { type KartId, KARTS, LAPS, type Level, type PilotId, PILOTS } from './state';
 
 export const KEY = 'stp-games.degringolade';
 const VERSION = 1;
@@ -15,18 +15,24 @@ export interface Mark { s: number; d: number; y: number }
 /** A race of another length has its own best time. */
 const keyOf = (circuit: string, level: Level, laps: number) => `${circuit}/${level}${laps === LAPS ? '' : `/${laps}`}`;
 
+/** Only what a race can have written: anything else is dropped, for one wrong field would stop every race after it. */
+function isBest(value: unknown): value is Best {
+  const { time, kart, pilot, trace } = (value ?? {}) as Partial<Best>;
+  return typeof time === 'number' && time > 0 && time < 3600 && typeof kart === 'string' && Object.hasOwn(KARTS, kart) && PILOTS.includes(pilot as PilotId)
+    && typeof trace === 'string' && trace.length % 3 === 0 && trace.length < 60_000 && !/[^\u0030-\u01c0]/.test(trace);
+}
+
 function readAll(): Record<string, Best> {
   try {
     const data = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { version?: number; best?: Record<string, Best> } | null;
-    return data?.version === VERSION && typeof data.best === 'object' && data.best ? data.best : {};
+    return data?.version === VERSION && typeof data.best === 'object' && data.best ? Object.fromEntries(Object.entries(data.best).filter(([, best]) => isBest(best))) : {};
   } catch {
     return {};
   }
 }
 
 export function bestOf(circuit: string, level: Level, laps = LAPS): Best | null {
-  const best = readAll()[keyOf(circuit, level, laps)];
-  return best && typeof best.time === 'number' && best.time > 0 && typeof best.trace === 'string' ? best : null;
+  return readAll()[keyOf(circuit, level, laps)] ?? null;
 }
 
 export function saveBest(circuit: string, level: Level, best: Best, laps = LAPS): void {

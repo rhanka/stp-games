@@ -13,7 +13,7 @@ import { bestOf, createTrace, type Mark, readTrace, saveBest } from './memory';
 import { createGhost } from './karts3d';
 import { isReady } from './powers';
 import { createSteps, SCENES } from './tutorial';
-import { type KartId, LAPS, type Level, type PilotId, type RaceEvent, stageOf } from './state';
+import { type KartId, LAPS, type Level, LOST, type PilotId, type RaceEvent, stageOf } from './state';
 import { texts } from './texts';
 import { roadAt } from './track';
 import { createWorld, type Part } from './world';
@@ -56,7 +56,7 @@ const GREET = { from: -3.6, to: -2.4 };
 /** Where the player starts, from the front. */
 const START = 5;
 const SOUNDS: Partial<Record<RaceEvent['type'], SoundEffect>> = {
-  slide: 'move', boost: 'hop', land: 'bump', wall: 'bump', bump: 'step', box: 'pickup', gadget: 'card', use: 'tap', power: 'dive', nut: 'pop', hit: 'error', parry: 'flip', spring: 'hop', throw: 'dive', foam: 'splash', trick: 'flip', pass: 'capture',
+  slide: 'move', boost: 'hop', land: 'bump', wall: 'bump', bump: 'step', box: 'pickup', gadget: 'card', use: 'tap', back: 'warn', power: 'dive', nut: 'pop', hit: 'error', parry: 'flip', spring: 'hop', throw: 'dive', foam: 'splash', trick: 'flip', pass: 'capture',
 };
 const smooth = (share: number): number => {
   const x = Math.max(0, Math.min(1, share));
@@ -104,7 +104,7 @@ function create(ctx: GameContext): GameInstance {
   let stagedAt = Infinity;
   let banner = '';
   let bannered = 0;
-  const learnt = { slide: false, boost: false, used: false, power: false };
+  const learnt = { slide: false, boost: false, used: false, power: false, trick: false };
 
   /** Seconds on the podium; below 0, the race. */
   let honour = -1;
@@ -123,6 +123,7 @@ function create(ctx: GameContext): GameInstance {
     const { hints } = texts;
     if (race.time < 0) return hints.start;
     if (mine.finish !== null) return '';
+    if (mine.air && mine.vy > 2 && !learnt.trick) return hints.trick;
     if (mine.slide !== 0 && stageOf(mine.charge) > 0 && !learnt.boost) return hints.release;
     if (mine.gadget && !learnt.used) return hints.gadget;
     if (isReady(mine) && !learnt.power) return hints.power;
@@ -144,12 +145,14 @@ function create(ctx: GameContext): GameInstance {
           ctx.did?.('gadget');
         }
         if (event.type === 'power') learnt.power = true;
+        if (event.type === 'trick') learnt.trick = true;
         if (event.type === 'boost' && (event.what === 'one' || event.what === 'two' || event.what === 'three')) {
           learnt.boost = true;
           ctx.did?.('release');
         }
         if (event.type === 'stage') knock(6 + 5 * (event.amount ?? 1));
         if (event.type === 'hit') knock(40);
+        if (event.type === 'back') bannered = 0;
         if (event.type === 'lap' && event.amount === race.laps) {
           banner = texts.last;
           bannered = 1.6;
@@ -205,7 +208,11 @@ function create(ctx: GameContext): GameInstance {
       hint.value = worded(advise());
       const lap = lapOf(race, mine);
       tension.value = race.time < 0 ? 0 : mine.s > (race.laps - (race.laps === 1 ? 0.4 : 1)) * track.length ? 1 : 0.15 + 0.3 * (lap - 1) + (mine.rank === 0 ? 0.1 : 0);
-      if (race.time >= 0) status.value = texts.state(lapOf(race, mine), race.laps, texts.rank(mine.rank + 1));
+      if (mine.lost > LOST.said) {
+        banner = texts.turn;
+        bannered = 0.2;
+      }
+      if (race.time >= 0) status.value = mine.lost > LOST.said ? texts.turn : texts.state(lapOf(race, mine), race.laps, texts.rank(mine.rank + 1));
       if (mine.finish !== null && race.time > mine.finish + AFTER) {
         honour = 0;
         if (lesson === undefined) {

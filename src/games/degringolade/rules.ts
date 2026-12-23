@@ -7,7 +7,7 @@ import { clamp, createDice, DT, roll, sign } from './maths';
 import { ENERGY, isReady, under, usePower } from './powers';
 import { createMind, paceOf, think } from './rivals';
 import {
-  BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, note, NUT, type PilotId, type Race, REV, stageOf, THROWN, TURN,
+  BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, LOST, note, NUT, type PilotId, type Race, REV, stageOf, THROWN, TURN,
 } from './state';
 import { GRAVITY, stepBodies, stepBoxes, stepContacts, useGadget } from './things';
 import { between, PAD, read, roadAt, sideAt, type Track, VERGE, wrap } from './track';
@@ -36,7 +36,7 @@ export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceIni
     circuit, level, laps, time: -COUNT, dice,
     karts: karts.map((who, i): Kart => ({
       ...who, s: -5 - i * GRID, d: i % 2 ? 2.6 : -2.6, vs: 0, vd: 0, y: 0, vy: 0, air: false, curve: 0, slide: 0, charge: 0, deep: 0, spent: true, boost: 0, power: 1,
-      boosted: 'one', trick: 0, turned: 0, stun: 0, safe: 0, slip: 0, shield: 0, arm: 0, ride: 0, wall: 0, draft: 0, nuts: 0, energy: 0, special: 0, gadget: null, count: 0, opening: 0, held: 0,
+      boosted: 'one', trick: 0, turned: 0, stun: 0, safe: 0, slip: 0, shield: 0, arm: 0, ride: 0, wall: 0, lost: 0, helped: 0, draft: 0, nuts: 0, energy: 0, special: 0, gadget: null, count: 0, opening: 0, held: 0,
       rank: i, finish: null, fast: 0, hits: 0, passed: 0,
     })),
     minds: karts.map((_, i) => createMind(seed * 131 + i * 17 + 3, LEVELS[level].skill)),
@@ -87,7 +87,10 @@ function rank(race: Race): void {
     const kart = karts[seat];
     if (kart.finish !== null) continue;
     let place = 0;
-    for (const other of karts) if (other !== kart && (other.finish !== null || other.s > kart.s)) place++;
+    // Side by side to the last digit, the seat decides: two karts never share a place.
+    karts.forEach((other, i) => {
+      if (i !== seat && (other.finish !== null || other.s > kart.s || (other.s === kart.s && i < seat))) place++;
+    });
     if (place < kart.rank && race.time > 4) {
       kart.passed += kart.rank - place;
       note(race, 'pass', seat, undefined, place);
@@ -96,7 +99,7 @@ function rank(race: Race): void {
   }
 }
 
-const TIMERS = ['stun', 'safe', 'slip', 'shield', 'arm', 'ride', 'wall', 'special'] as const;
+const TIMERS = ['stun', 'safe', 'slip', 'shield', 'arm', 'ride', 'wall', 'special', 'helped'] as const;
 
 function drive(race: Race, track: Track, seat: number, command: Command, pace: number, starts: boolean): void {
   const kart = race.karts[seat];
@@ -112,7 +115,8 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   const i = Math.floor(at);
   const bend = track.bend[i];
   const loose = kart.stun > 0;
-  const pull = loose ? 0 : clamp(command.pull / 100, -1, 1);
+  // Just put back on the road: a thumb that still pulls the same way does not turn it around again.
+  const pull = loose ? 0 : clamp(command.pull / 100, -1, 1) * (kart.helped > 0 ? 0.3 : 1);
   if (command.use && !loose) {
     if (isReady(kart)) usePower(race, seat);
     else useGadget(race, track, seat);
@@ -198,9 +202,26 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   }
   if (kart.trick !== 0) kart.turned = Math.min(1, kart.turned + DT / FIGURE);
   walls(race, track, seat);
+  findWay(race, seat);
   if (Math.floor(kart.s / track.length) > Math.floor((kart.s - ahead) / track.length) && kart.s > track.length / 2 && kart.finish === null) {
     note(race, 'lap', seat, undefined, lapOf(race, kart));
   }
+}
+
+/** Who no longer goes on is put back in the middle of the road, slowly on its way: the time it took is the whole price. */
+function findWay(race: Race, seat: number): void {
+  const kart = race.karts[seat];
+  if (kart.vs >= LOST.speed || kart.air || kart.stun > 0 || race.time < 2) {
+    kart.lost = Math.max(0, kart.lost - 3 * DT);
+    return;
+  }
+  kart.lost += DT;
+  if (kart.lost < LOST.back) return;
+  kart.d = kart.vd = kart.curve = kart.slide = kart.charge = kart.boost = kart.lost = 0;
+  kart.vs = LOST.speed * 1.5;
+  kart.helped = LOST.help;
+  kart.safe = Math.max(kart.safe, LOST.help);
+  note(race, 'back', seat);
 }
 
 /** Up and down: a kart stays on the road unless the road falls away faster than it can follow. */
