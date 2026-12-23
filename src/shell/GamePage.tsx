@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { GameModule } from '../core/contract';
-import { optionApplies } from '../core/options';
+import type { GameModule, GameOption } from '../core/contract';
 import { createSession } from '../core/session';
 import type { GameCard } from './catalogue/card';
-import { GameIntro } from './catalogue/GameIntro';
-import { Button, Choice } from './components';
+import { GameTags } from './catalogue/GameTags';
 import { HowToPlay } from './HowToPlay';
 import { shortage } from './learning/minutes';
 import { MinutesLeft } from './learning/MinutesText';
@@ -14,8 +12,11 @@ import { useClock } from './learning/useClock';
 import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
 import { createRoundRules } from './roundPolicy';
-import { listHref } from './router';
 import { createStartForm } from './startForm';
+import { planStart } from './startPlan';
+import { Chips, LevelChoice, StartScene } from './StartScene';
+import { texts } from './startTexts';
+import { Icon } from './theme/Icon';
 
 interface GamePageProps {
   module: GameModule;
@@ -42,6 +43,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   });
 
   const [help, setHelp] = useState(false);
+  const settings = useRef<HTMLElement>(null);
   const helpButton = useRef<HTMLButtonElement>(null);
   const helpShown = useRef(false);
   useEffect(() => {
@@ -88,15 +90,10 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     );
   }
 
+  const plan = planStart(meta, options);
+  const choose = (option: GameOption | null) => ({ value: option ? options[option.id] : '', onChange: (value: string) => option && form.choose(option.id, value) });
   return (
-    <main class="page">
-      <p><a class="back" href={listHref.value}>Tous les jeux</a></p>
-      <h1>{meta.title}</h1>
-      <p class="lead">{meta.summary}</p>
-      <GameIntro meta={meta} />
-      {rules.minutes.limited.value && <MinutesLeft />}
-      {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
-      {state.phase === 'failed' && <p class="notice" role="alert">Ce jeu a rencontré un problème et la partie s’est arrêtée.</p>}
+    <main class="g-theme g-start">
       <form
         ref={formElement}
         onSubmit={(event) => {
@@ -104,27 +101,54 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
           session.start(options);
         }}
       >
-        {meta.options?.filter((option) => optionApplies(option, options)).map((option) => (
-          <Choice
-            key={option.id}
-            name={option.id}
-            label={option.label}
-            choices={option.choices}
-            value={options[option.id]}
-            note={option.id === 'vue' ? form.viewNote.value : null}
-            onChange={(value) => form.choose(option.id, value)}
-          />
-        ))}
-        <div class="actions">
-          <Button type="submit" tone="primary">Jouer</Button>
-          <button ref={helpButton} type="button" class="button button-secondary" onClick={() => setHelp(true)}>Comment jouer</button>
+        <StartScene
+          meta={meta}
+          helpButton={helpButton}
+          onHelp={() => setHelp(true)}
+          notes={(
+            <>
+              {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
+              {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
+              {rules.minutes.limited.value && <MinutesLeft />}
+            </>
+          )}
+        >
+          <LevelChoice plan={plan} {...choose(plan.level)} />
+          {plan.row && <Chips option={plan.row} {...choose(plan.row)} hideLegend />}
+        </StartScene>
+        {plan.settings.length > 0 && (
+          <section ref={settings} class="g-panel g-settings" tabIndex={-1} aria-label={texts.settings}>
+            <h2>{texts.settings}</h2>
+            {plan.settings.map((option) => (
+              <Chips key={option.id} option={option} note={option.id === 'vue' ? form.viewNote.value : null} {...choose(option)} />
+            ))}
+          </section>
+        )}
+        <div class="g-dock">
+          {plan.settings.length > 0 && (
+            <button
+              type="button"
+              class="g-round g-main"
+              onClick={() => {
+                settings.current?.scrollIntoView({ block: 'center' });
+                settings.current?.focus({ preventScroll: true });
+              }}
+            >
+              <Icon name="options" /><span class="visually-hidden">{texts.settings}</span>
+            </button>
+          )}
+          <button type="submit" class="g-play"><Icon name="play" />{texts.play}</button>
         </div>
       </form>
-      <h2>Règles</h2>
-      <ul class="rules">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
-      <h2>Ce que l’on apprend</h2>
-      <p>{meta.learning}</p>
-      <GameRating meta={meta} />
+      <div class="g-panel g-about-game">
+        <p class="g-summary">{meta.summary}</p>
+        <GameTags meta={meta} />
+        <h2>{texts.rules}</h2>
+        <ul class="rules">{meta.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+        <h2>{texts.learning}</h2>
+        <p>{meta.learning}</p>
+        <GameRating meta={meta} />
+      </div>
     </main>
   );
 }

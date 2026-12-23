@@ -8,6 +8,7 @@ The code is in `src/shell/catalogue/`, the look in `src/shell/theme/` (values an
 | First page, `#/` | `Hero.tsx`, `Shelf.tsx` | The game of the week, the last game played, the shelves |
 | Search, `#/recherche` | `SearchView.tsx` | Every game, with the search, the categories, the educational games and the order |
 | Box of a game | `GameBox.tsx` | Picture, name, two pawns when two can play, my stars, educational, to download, and the pin |
+| Start of a game, `#/jeu/<id>` | `StartScene.tsx`, `startPlan.ts` | The box on the table, the level, one more choice, "Jouer"; below, the settings, the rules, what the game teaches and my stars |
 
 ## Shelves
 
@@ -19,6 +20,19 @@ The code is in `src/shell/catalogue/`, the look in `src/shell/theme/` (values an
 - Coming back from a game finds the page and each shelf where they were. A game opened from the search leads back to the search.
 - The game of the week is the number of the week modulo the number of games: no server is asked.
 - The colour of a box is in `bands.ts`. A game that is not there gets one of the same colours, always the same.
+
+## Start of a game
+
+Nothing to declare: `startPlan.ts` reads `meta.options`.
+
+- The level is the option with the values `facile`, `moyen`, `difficile` (or `easy`, `medium`, `hard`), else the first one with three choices, else
+  the first one. Three labels of 11 letters at most stand on the table as pawns. Longer ones, or another number, are slabs.
+- The next option with two or three choices is under it. The others, and always the view, are in "Réglages", one touch away.
+- When the level does not apply, it keeps its place and says why: "Chacun son tour" when two people play (the option waits for the value
+  `ordinateur`), "Un seul niveau" otherwise. Nothing moves under the finger.
+- While a game loads, the same scene is on screen, with the progress in place of the choices.
+- Every choice is a native radio button. They all stay above "Jouer" from 536 CSS px of height; on a lower screen, the page scrolls.
+- The texts of this screen are in `startTexts.ts`, in French and in English.
 
 ## Pictures
 

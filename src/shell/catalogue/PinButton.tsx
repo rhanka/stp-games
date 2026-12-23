@@ -15,7 +15,7 @@ export function PinButton({ meta, wide = false, onToggle }: PinButtonProps) {
   return (
     <button
       type="button"
-      class={wide ? 'pin pin-wide' : 'pin'}
+      class={wide ? 'g-round pin-wide' : 'pin'}
       data-pin={meta.id}
       aria-pressed={pinned}
       aria-label={`Épingler ${meta.title}`}
@@ -25,7 +25,7 @@ export function PinButton({ meta, wide = false, onToggle }: PinButtonProps) {
       }}
     >
       <Icon name="pin" />
-      {wide && <span>{pinned ? 'Épinglé' : 'Épingler'}</span>}
+      {wide && <span class="visually-hidden">{pinned ? 'Épinglé' : 'Épingler'}</span>}
     </button>
   );
 }

@@ -2,11 +2,12 @@ import './loading.css';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { applyUpdate, lookNow, updateReady } from '../../pwa/update';
 import type { GameCard } from '../catalogue/card';
-import { GameIntro } from '../catalogue/GameIntro';
+import { GameTags } from '../catalogue/GameTags';
 import { Button } from '../components';
 import { GamePage } from '../GamePage';
 import { library } from '../library';
-import { listHref } from '../router';
+import { StartScene } from '../StartScene';
+import { texts as startTexts } from '../startTexts';
 import { openings } from './opening';
 import { texts } from './texts';
 
@@ -39,16 +40,18 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
     void openings.ask(card);
   };
   return (
-    <main class="page">
-      <p><a class="back" href={listHref.value}>Tous les jeux</a></p>
-      <h1>{meta.title}</h1>
-      <p class="lead">{meta.summary}</p>
-      <GameIntro meta={meta} />
-      <div class="loading">
-        {opening.phase === 'broken' ? <Reload message={texts.broken} /> : <Progress id={meta.id} waiting={opening.phase === 'waiting'} online={online} onAsk={ask} />}
+    <main class="g-theme g-start">
+      <StartScene meta={meta}>
+        <div class="loading">
+          {opening.phase === 'broken' ? <Reload message={texts.broken} /> : <Progress id={meta.id} waiting={opening.phase === 'waiting'} online={online} onAsk={ask} />}
+        </div>
+      </StartScene>
+      <div class="g-panel g-about-game">
+        <p class="g-summary">{meta.summary}</p>
+        <GameTags meta={meta} />
+        <h2>{startTexts.learning}</h2>
+        <p>{meta.learning}</p>
       </div>
-      <h2>Ce que l’on apprend</h2>
-      <p>{meta.learning}</p>
     </main>
   );
 }

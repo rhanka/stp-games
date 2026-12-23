@@ -541,7 +541,275 @@ body:has(.page, .play) {
   width: 300vw;
 }
 
-/* 5. Messages of the present components, as slabs of ivory */
+/* 5. The start of a game: a wall in the light of the window or of the lamp, a table, and the box of the game on it */
+
+.g-start form {
+  display: block;
+  justify-items: normal; /* applies to blocks too: the scene would shrink to its content */
+  margin: 0;
+}
+
+.g-scene {
+  --g-line: 45%; /* where the wall meets the table */
+  background:
+    radial-gradient(80% 26% at 50% var(--g-line), rgb(255 226 160 / .2), transparent),
+    linear-gradient(var(--st-semantic-game-room-shade), var(--st-semantic-game-room-wall) 45%);
+}
+
+:root[data-color-mode="dark"] .g-scene {
+  background:
+    radial-gradient(64% 36% at 50% 38%, var(--g-glow), transparent),
+    linear-gradient(var(--st-semantic-game-room-shade), var(--st-semantic-game-room-wall) 45%);
+}
+
+.g-room {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  perspective: 40rem;
+  perspective-origin: 50% 30%;
+}
+
+/* The sun through the panes of a window, on the wall. The lamp replaces it in the evening. */
+.g-window {
+  position: absolute;
+  top: -2rem;
+  left: calc(50% - 8.5rem);
+  width: 15rem;
+  height: calc(var(--g-line) + 1rem);
+  background:
+    linear-gradient(90deg, transparent 47%, var(--st-semantic-game-room-wall) 48% 52%, transparent 53%),
+    linear-gradient(transparent 53%, var(--st-semantic-game-room-wall) 54% 57%, transparent 58%),
+    linear-gradient(rgb(214 236 190 / .2), rgb(255 244 200 / .62));
+  filter: blur(.09375rem);
+  opacity: .62;
+  transform: skewX(-20deg);
+}
+
+:root[data-color-mode="dark"] .g-window {
+  display: none;
+}
+
+/* The skirting board, then the table. */
+.g-room::before {
+  position: absolute;
+  inset: calc(var(--g-line) - 1.125rem) 0 auto;
+  height: 1.125rem;
+  background: linear-gradient(var(--g-skirting), color-mix(in srgb, var(--g-skirting) 78%, #5a3a1c));
+  box-shadow: 0 -.125rem .25rem rgb(20 8 0 / .3);
+  content: "";
+}
+
+.g-room .g-floor {
+  top: var(--g-line);
+}
+
+/* The light on the table, and the shade towards the hands. */
+.g-room::after {
+  position: absolute;
+  inset: var(--g-line) 0 0;
+  background:
+    radial-gradient(70% 42% at 50% 26%, var(--g-glow), transparent),
+    linear-gradient(rgb(40 16 2 / .4), transparent 14% 50%, rgb(30 12 2 / .5));
+  content: "";
+}
+
+/* The box that was on the shelf: its front, its side, and its shadow on the table. */
+.g-stand {
+  position: absolute;
+  top: calc(var(--g-line) + 1.25rem);
+  left: 50%;
+  z-index: 1;
+  width: clamp(10.5rem, 45vh - 7rem, 15rem);
+  aspect-ratio: 1;
+  transform: translate(-50%, -100%);
+}
+
+.g-stand::before {
+  position: absolute;
+  inset: auto -1.5rem -.625rem -.75rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(24 8 0 / .62), transparent);
+  content: "";
+}
+
+.g-stand .cover {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: .5rem;
+  box-shadow:
+    .1875rem .125rem 0 var(--g-band),
+    .375rem .25rem 0 var(--g-band),
+    .5rem .3125rem 0 color-mix(in srgb, var(--g-band) 70%, #000),
+    1rem .5rem 1.25rem rgb(20 8 0 / .5);
+}
+
+.g-stand .cover::after {
+  border-radius: inherit;
+  box-shadow: inset .125rem .125rem 0 rgb(255 255 255 / .34), inset -.125rem 0 0 rgb(0 0 0 / .2);
+}
+
+.g-start .g-bar > :first-child {
+  margin-right: auto;
+}
+
+.g-round[aria-pressed="true"] {
+  --fill: currentColor;
+}
+
+.g-name {
+  display: grid;
+  justify-items: center;
+  gap: .5rem;
+  width: 100%;
+  padding: 0 1rem;
+  box-sizing: border-box;
+  text-shadow: 0 .125rem .5rem rgb(20 8 0 / .5);
+}
+
+.g-name .notice,
+.g-name .minutes-left {
+  max-width: 30rem;
+  margin: 0;
+  text-align: center;
+  text-shadow: none;
+}
+
+/* The pawns stand in front of the box, on the near half of the table. */
+.g-level {
+  position: relative;
+  padding-top: 2.5rem;
+}
+
+.g-level legend {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.g-level legend,
+.g-slabs legend {
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: .125rem .875rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--st-semantic-game-room-shade) 82%, transparent);
+  font-size: 1.0625rem;
+  line-height: 1.625rem;
+  text-align: center;
+}
+
+.g-level .g-choice {
+  height: auto;
+}
+
+.g-level .g-choice > svg {
+  width: 5.25rem;
+  height: 6.890625rem;
+  margin-bottom: -.25rem;
+  filter: brightness(.86) saturate(.72);
+}
+
+.g-slabs {
+  position: relative;
+  gap: .625rem;
+}
+
+.g-slabs .g-plate {
+  min-height: 3rem;
+}
+
+.g-scene .g-chips {
+  position: relative;
+}
+
+.g-note {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.g-many {
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  grid-auto-flow: row;
+}
+
+.g-start .g-chip {
+  overflow-wrap: anywhere;
+}
+
+.g-panel .g-chips {
+  gap: .625rem .5rem;
+}
+
+.g-settings {
+  scroll-margin: 1rem;
+  padding-bottom: 5.875rem;
+}
+
+/* The dock rests on the panel, as it does on the table. */
+.g-settings + .g-dock {
+  margin-top: -4.875rem;
+}
+
+.g-settings:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.g-dock {
+  z-index: 4;
+}
+
+/* What the keyboard reaches is never left behind the dock. */
+:root:has(.g-dock) {
+  scroll-padding-bottom: 6rem;
+}
+
+.g-about-game {
+  padding-bottom: max(2.5rem, env(safe-area-inset-bottom));
+}
+
+.g-summary {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.g-about-game .rating {
+  margin-top: 0;
+}
+
+.g-start .loading {
+  align-self: end;
+  justify-items: center;
+  align-content: center;
+  box-sizing: border-box;
+  width: calc(100% - 2rem);
+  max-width: 26rem;
+  min-height: 9rem;
+  margin: 0 0 1rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: linear-gradient(var(--st-semantic-game-ivory-light), var(--st-semantic-game-ivory-dark));
+  box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring), 0 4px 0 var(--st-semantic-game-ivory-edge), 0 9px 12px var(--st-semantic-game-drop);
+  color: var(--st-semantic-game-ivory-text);
+  text-align: center;
+}
+
+.g-start .loading .notice {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.g-start .loading progress {
+  accent-color: var(--st-semantic-game-brass-edge);
+}
+
+/* 6. Messages of the present components, as slabs of ivory */
 
 .g-theme .notice {
   margin: 0;
@@ -567,7 +835,38 @@ body:has(.page, .play) {
   font-weight: 700;
 }
 
+/* A small phone, or one whose browser keeps its bars: every choice stays above the dock. */
+@media (max-height: 39.99rem) {
+  .g-scene {
+    --g-line: 37%;
+    min-height: max(33.5rem, 100vh);
+    min-height: max(33.5rem, 100svh);
+  }
+
+  .g-stand {
+    width: 7.25rem;
+  }
+
+  .g-level {
+    padding-top: 2.125rem;
+  }
+
+  .g-level .g-choice > svg {
+    width: 4.25rem;
+    height: 5.578125rem;
+  }
+}
+
 @media (min-width: 40rem) {
+  .g-start,
+  .g-scene {
+    max-width: none;
+  }
+
+  .g-scene::after {
+    content: none;
+  }
+
   .g-home .g-hero {
     min-height: 24rem;
   }

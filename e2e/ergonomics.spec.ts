@@ -108,7 +108,7 @@ async function observe(page: Page, driver: Driver, id: string, view: View | null
     const seen = new Set<string>();
     // The list is read again after each round: a choice can show other options, or hide them.
     for (;;) {
-      const choices = await page.locator('.choice input').evaluateAll((inputs) =>
+      const choices = await page.locator('.g-choice input').evaluateAll((inputs) =>
         (inputs as HTMLInputElement[]).map(({ name, value, checked }) => ({ name, value, checked })));
       for (const { name, value, checked } of choices) if (checked) seen.add(`${name}=${value}`);
       // Each view has its own test.
@@ -116,7 +116,7 @@ async function observe(page: Page, driver: Driver, id: string, view: View | null
       if (!next) break;
       if (Date.now() > limit) throw new Error(`stopped after ${SECONDS_FOR_OPTIONS} s, before ${next.name}=${next.value}`);
       const { name, value } = next;
-      await page.locator(`.choice input[name="${name}"][value="${value}"]`).tap();
+      await page.locator(`.g-choice input[name="${name}"][value="${value}"]`).tap();
       await driver.start();
       await driver.nextInput();
       await page.waitForTimeout(250);

@@ -80,10 +80,10 @@ In kB, as transferred, on 22 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts and styles | 74.4 |
+| Page, with its scripts, styles and two fonts | 122.8 |
 | Pictures of the games, after the first display | 25.3 |
 | Scripts shared by several games: camera, picking, colours | 2.0 |
-| All the games, with these scripts once | 165.5 |
+| All the games, with these scripts once | 165.8 |
 
 | Game | With what it shares | Its own script |
 | --- | --- | --- |

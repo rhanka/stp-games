@@ -118,22 +118,6 @@
   }
 }
 
-.game-intro {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--st-foundation-spacing-3);
-  margin-top: var(--st-foundation-spacing-4);
-}
-
-.game-intro > div {
-  display: grid;
-  flex: 1;
-  align-content: start;
-  justify-items: start;
-  gap: var(--st-foundation-spacing-3);
-  min-width: 7rem;
-}
-
 .pin,
 .move {
   display: inline-flex;
@@ -150,15 +134,6 @@
   font-size: 1rem;
   cursor: pointer;
   touch-action: manipulation;
-}
-
-.pin-wide {
-  gap: var(--st-foundation-spacing-2);
-  width: auto;
-  min-width: 7rem;
-  padding: 0 var(--st-foundation-spacing-3);
-  border-color: var(--st-component-button-secondaryBorder);
-  color: var(--st-component-button-secondaryText);
 }
 
 .pin:hover,
