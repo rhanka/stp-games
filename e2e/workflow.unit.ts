@@ -48,16 +48,21 @@ test('only a pull request is compared, and a run on main goes to its end', () =>
 
 test('a release is signed only after every part of its browser check, or a proof', () => {
   const parts = jobsOf(release);
-  expect(parts.get('build')).toMatch(/run: node e2e\/plan\.ts\n {8}env:\n {10}STEPS: check\n/); // no BASE, no GAMES: every game
-  expect(parts.get('proof')).toContain('COMMIT: ${{ needs.build.outputs.commit }}');
-  expect(parts.get('browser')).toContain('include: ${{ fromJSON(needs.build.outputs.shards) }}');
-  expect(parts.get('browser')).toContain('artifact-ids: ${{ needs.build.outputs.artifact }}');
+  expect(parts.get('proof')).toMatch(/run: node e2e\/plan\.ts\n {8}env:\n {10}STEPS: check\n {6}- id: proof\n/); // no BASE, no GAMES: every game
+  for (const line of ['COMMIT: @{{ needs.build.outputs.commit }}', 'SITE: @{{ needs.build.outputs.site }}', 'GAMES: @{{ steps.plan.outputs.games }}']) {
+    expect(parts.get('proof')).toContain(line.replace('@', '$'));
+  }
+  expect(parts.get('check')).toContain('- run: npm run check\n');
+  expect(parts.get('browser')).toContain('include: ${{ fromJSON(needs.proof.outputs.shards) }}');
+  for (const id of ['archive', 'browser']) expect(parts.get(id), id).toContain('artifact-ids: ${{ needs.build.outputs.artifact }}');
   // A condition such as always() lets a job run after a failure: each one is written here.
   const conditions = [...parts].map(([id, text]) => [id, /^ {4}needs: (.*)$/m.exec(text)?.[1], /^ {4}if: (.*)$/m.exec(text)?.[1]]);
   expect(conditions.slice(1)).toEqual([
     ['proof', 'build', undefined],
+    ['check', '[build, proof]', "${{ needs.proof.outputs.run == '' }}"],
+    ['archive', 'build', undefined],
     ['browser', '[build, proof]', "${{ needs.proof.outputs.run == '' }}"],
-    ['played', '[build, proof, browser]', '${{ always() }}'],
+    ['played', '[build, proof, check, archive, browser]', '${{ always() }}'],
     ['attest', '[build, played]', "${{ !cancelled() && needs.build.result == 'success' && needs.played.result == 'success' }}"],
     ['publish', '[build, proof, attest]', "${{ !cancelled() && needs.build.result == 'success' && needs.attest.result == 'success' }}"],
   ]);
@@ -66,24 +71,30 @@ test('a release is signed only after every part of its browser check, or a proof
 
 const runs = 'https://github.com/rhanka/stp-games/actions/runs/';
 test.each([
-  ['success', 'success', '', 'success', true],
-  ['success', 'success', `${runs}12`, 'skipped', true],
-  ['success', 'success', '', 'skipped', false],
-  ['success', 'success', undefined, 'skipped', false],
-  ['success', 'success', '', 'failure', false],
-  ['success', 'success', '', 'cancelled', false],
-  ['success', 'success', `${runs}12`, 'failure', false],
-  ['success', 'success', 'https://github.com/other/stp-games/actions/runs/12', 'skipped', false],
-  ['success', 'success', `${runs}`, 'skipped', false],
-  ['success', 'failure', '', 'skipped', false],
-  ['success', 'failure', `${runs}12`, 'skipped', false],
-  ['failure', 'skipped', undefined, 'skipped', false],
-])('a release with build %s, proof %s (%s), browser %s: %s', (build, proof, run, browser, passes) => {
+  // build, proof, its run, check, archive, browser
+  ['success', 'success', '', 'success', 'success', 'success', true],
+  ['success', 'success', `${runs}12`, 'skipped', 'success', 'skipped', true],
+  ['success', 'success', '', 'skipped', 'success', 'skipped', false],
+  ['success', 'success', undefined, 'skipped', 'success', 'skipped', false],
+  ['success', 'success', '', 'success', 'success', 'failure', false],
+  ['success', 'success', '', 'success', 'success', 'cancelled', false],
+  ['success', 'success', '', 'failure', 'success', 'success', false],
+  ['success', 'success', '', 'success', 'failure', 'success', false],
+  ['success', 'success', `${runs}12`, 'skipped', 'failure', 'skipped', false],
+  ['success', 'success', `${runs}12`, 'skipped', 'skipped', 'skipped', false],
+  ['success', 'success', `${runs}12`, 'skipped', 'success', 'failure', false],
+  ['success', 'success', `${runs}12`, 'failure', 'success', 'skipped', false],
+  ['success', 'success', 'https://github.com/other/stp-games/actions/runs/12', 'skipped', 'success', 'skipped', false],
+  ['success', 'success', `${runs}`, 'skipped', 'success', 'skipped', false],
+  ['success', 'failure', '', 'skipped', 'success', 'skipped', false],
+  ['success', 'failure', `${runs}12`, 'skipped', 'success', 'skipped', false],
+  ['failure', 'skipped', undefined, 'skipped', 'skipped', 'skipped', false],
+])('a release with build %s, proof %s (%s), check %s, archive %s, browser %s: %s', (build, proof, run, check, archive, browser, passes) => {
   const [, script] = /run: \|\n([\s\S]*?)\n {8}env:/.exec(jobsOf(release).get('played')!)!;
-  const needs = { build: { result: build, outputs: {} }, proof: { result: proof, outputs: run === undefined ? {} : { run } }, browser: { result: browser, outputs: {} } };
-  const check = () => execFileSync('bash', ['-e', '-c', script], { env: { ...process.env, NEEDS: JSON.stringify(needs, null, 2), RUNS: runs }, stdio: 'pipe' });
-  if (passes) expect(check).not.toThrow();
-  else expect(check).toThrow();
+  const results = Object.entries({ build, proof, check, archive, browser }).map(([id, result]) => [id, { result, outputs: id === 'proof' && run !== undefined ? { run } : {} }]);
+  const gate = () => execFileSync('bash', ['-e', '-c', script], { env: { ...process.env, NEEDS: JSON.stringify(Object.fromEntries(results), null, 2), RUNS: runs }, stdio: 'pipe' });
+  if (passes) expect(gate).not.toThrow();
+  else expect(gate).toThrow();
 });
 
 test('the lines for the host come first in the notes, as data; without them, no release', () => {
@@ -133,8 +144,15 @@ test('no workflow puts an expression inside a command', () => {
 
 test('every job that plays has its games, so its limit', () => {
   for (const workflow of [ci, release]) {
-    for (const [id, text] of jobsOf(workflow)) if (text.includes('npm run e2e')) expect(text, id).toContain('E2E_GAMES: ${{ matrix.games }}');
+    for (const [id, text] of jobsOf(workflow)) if (text.includes('npm run e2e\n')) expect(text, id).toContain('E2E_GAMES: ${{ matrix.games }}');
   }
+});
+
+test('the short check of the archive has its tests, and the browser never waits for apt', () => {
+  const { scripts } = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8'));
+  expect(scripts['e2e:archive']).toContain('--grep @archive games.spec.ts');
+  expect(readFileSync(join(import.meta.dirname, 'games.spec.ts'), 'utf8').match(/tag: '@archive'/g)).toHaveLength(2);
+  expect(ci + release).not.toMatch(/playwright install|with-deps/);
 });
 
 test('no workflow names a game: a new one needs no edit', () => {

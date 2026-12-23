@@ -13,7 +13,7 @@ export const runsOnce = (played: readonly string[]) => played.includes(WITNESS);
 /** Read by nobody in the browser: the unit tests, always complete, check them. */
 const HARMLESS = /^(docs\/|[^/]+\.md$)/;
 /**
- * Files that may change their version alone, for a release: the release needs the proof of main, where every game is played, anyway.
+ * Files that may change their version alone, for a release: the release needs every game, whatever the pull request played.
  * plan.ts gives both versions of them.
  */
 export const VERSIONED = ['package.json', 'package-lock.json'];
