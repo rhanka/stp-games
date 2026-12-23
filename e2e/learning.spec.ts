@@ -1,6 +1,6 @@
 // The educational mode: the question for adults, the settings, a game that waits for minutes, and the warning in a round.
 import type { Page } from '@playwright/test';
-import { Driver } from './driver';
+import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 
 const ENTRY = 'stp-games.learning';
@@ -49,6 +49,7 @@ test.describe('educational mode on a phone', () => {
     await expect(cards).toHaveCount(3);
     await driver.expectNoOverflow('no minutes left');
     await picture('no-minutes');
+    await settled(page);
     await page.getByText('Je suis un adulte').tap();
     await answer(page).fill(await solution(page));
     await page.getByRole('button', { name: 'Valider' }).tap();

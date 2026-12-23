@@ -34,5 +34,6 @@ export function roundOf(page: Page, driver: Driver, view: View | null = null): F
     start: () => driver.start(),
     tap: (x, y) => driver.tap(x, y),
     swipe: (direction) => driver.swipe(direction),
+    untilEnd: (move, times) => driver.untilEnd(move, times),
   };
 }
