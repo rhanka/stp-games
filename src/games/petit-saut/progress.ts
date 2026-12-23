@@ -5,10 +5,13 @@
  * The first version had its own entry. It is still read, and never written nor erased by a round: a tab or a device that comes back
  * to the former game finds its heroes, and what is gathered there is not lost here. A spare copy of the last good state
  * takes over when the entry is damaged.
+ *
+ * A device can also come back from a later game to this one. What this one does not know in the entry, such as another world, its
+ * record or a mission, is written again as it was found.
  */
 import { type Feats, noFeats } from './feats';
 import { HERO_IDS, type HeroId, UNLOCKS } from './heroes';
-import { advanceMissions, change, FIRST_MISSIONS, type Mission, MISSIONS, type MissionState, renew, SHOWN } from './missions';
+import { advanceMissions, change, FIRST_MISSIONS, type Mission, missionOf, MISSIONS, type MissionState, renew, SHOWN } from './missions';
 import { HAT_IDS, type HatId, PATH, PRINTS, printsOf, type Reward, type RewardType, stepOf, THING_IDS, type ThingId, TRAIL_IDS, type TrailId } from './path';
 import { WORLD_IDS, type WorldId } from './worlds/ids';
 
@@ -65,8 +68,10 @@ function readMissions(value: unknown): MissionState {
   const kept = Array.isArray(active) ? [...new Set(active)].filter((id): id is string => ids.includes(id)).slice(0, SHOWN) : [];
   for (const id of ids) if (kept.length < SHOWN && !kept.includes(id)) kept.push(id);
   const place = count(last);
+  const reached = ids.map((id) => [id, count(record(counts)[id])] as const);
   return {
-    active: kept, counts: Object.fromEntries(kept.map((id) => [id, count(record(counts)[id])])), done: count(done),
+    // One that is not shown keeps its count: it was left there by a game that had other missions.
+    active: kept, counts: Object.fromEntries(reached.filter(([id, value]) => value > 0 || kept.includes(id))), done: count(done),
     last: place > 0 && place < MISSIONS.length ? place : FIRST_MISSIONS.last,
   };
 }
@@ -124,6 +129,23 @@ export function parseProgress(text: string | null): Progress | null {
     missions: readMissions(data.missions),
   });
   return dressed(progress, data.hero, data.hat, data.trail);
+}
+
+const strangers = (value: unknown, ids: readonly string[]): string[] =>
+  Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string' && !ids.includes(id)) : [];
+
+/** The text of the entry: `next`, and all that a later game had written in `former`. */
+function entryOf(next: Progress, former: Record<string, unknown> | null): string {
+  if (!former) return JSON.stringify({ version: VERSION, ...next });
+  const { counts } = record(former.missions);
+  const others = Object.entries(record(counts)).filter(([id]) => !missionOf(id));
+  return JSON.stringify({
+    ...former, version: VERSION, ...next,
+    opened: [...next.opened, ...strangers(former.opened, HERO_IDS)], hats: [...next.hats, ...strangers(former.hats, HAT_IDS)],
+    trails: [...next.trails, ...strangers(former.trails, TRAIL_IDS)], things: [...next.things, ...strangers(former.things, THING_IDS)],
+    worlds: [...next.worlds, ...strangers(former.worlds, WORLD_IDS)], best: { ...record(former.best), ...next.best },
+    missions: { ...record(former.missions), ...next.missions, counts: { ...Object.fromEntries(others), ...next.missions.counts } },
+  });
 }
 
 const union = <T extends string>(ids: readonly T[], a: readonly T[], b: readonly T[]) => ids.filter((id) => a.includes(id) || b.includes(id));
@@ -213,9 +235,11 @@ export function createProgress(storage: () => Storage): ProgressStore {
   const write = (next: Progress) => {
     current = next;
     const former = load(STORAGE_KEY);
+    const data = readEntry(former, VERSION);
+    const text = entryOf(next, data ?? readEntry(load(SPARE_KEY), VERSION));
     // Only a state that can be read again becomes the spare copy.
-    if (parseProgress(former)) attempt((store) => store.setItem(SPARE_KEY, former!));
-    attempt((store) => store.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, ...next })));
+    if (data) attempt((store) => store.setItem(SPARE_KEY, former!));
+    attempt((store) => store.setItem(STORAGE_KEY, text));
   };
   /** Another tab may have written since: nothing it gathered is lost. */
   const latest = (): Progress => merge(current, read());
