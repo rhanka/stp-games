@@ -92,6 +92,8 @@ export interface Move {
   watch?: true;
   /** For the options of a question in `beats`, in their order. Without it: long, then short. */
   tones?: Tone[];
+  /** For taps: what is left once the open ones have emptied theirs, shown when all the clues are known. */
+  weighs?: { full: number; of: Record<string, number> };
   /** For a question in `dials`: discs or handles that a finger turns, in the place of the drums. The icons are those of the options, or of the slots. */
   control?: 'discs' | 'taps';
 }
