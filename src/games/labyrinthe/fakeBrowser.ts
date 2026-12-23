@@ -1,15 +1,20 @@
 /** For tests only: the page, the canvas and the finger of the browser check, without a browser, around the real game. */
 import { deflateSync } from 'node:zlib';
-import { LONGEST_FRAME } from '../../../e2e/pace';
 import type { FullRound, PlayFullRound } from '../../../e2e/play';
 import { RoundEnded } from '../../../e2e/touch';
 import type { GameInstance } from '../../core/contract';
 import { createFixedStep } from '../../core/loop';
 import { createTestContext, STEP, testTheme } from '../../core/testing';
 import type { Color, Renderer } from '../../gl/types';
+import type { MutableVec3 } from '../../gl3d/types';
+import { project } from '../../gl3d/picking';
+import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { Picture } from './eyes';
 import module from './index';
-import { VIEW } from './layout';
+import { cellCentre, mazeLayout, VIEW } from './layout';
+import { LEVELS } from './rules';
+import { paletteFor } from './view';
+import { gardenCamera } from './view3d';
 
 /** Width of the canvas on the phone of the browser check, in CSS pixels. */
 export const WIDTH = 329;
@@ -96,6 +101,33 @@ export function createPainter(width: number): Renderer & { picture: Picture } {
   };
 }
 
+/** The boxes of the 3D view, the furthest first, with the shades of their sides; the other shapes are discs. */
+function paint3d(game: GameInstance, painter: Renderer, reducedMotion: boolean) {
+  const camera = gardenCamera(LEVELS.facile.cols, LEVELS.facile.rows);
+  painter.clear();
+  const point: MutableVec3 = [0, 0, 0];
+  const shapes = createRecordingRenderer3D({ ...VIEW, reducedMotion }).record(game).shapes();
+  const top = ({ position, size }: (typeof shapes)[number]) => position[1] + size[1] / 2;
+  // What lies flat on the ground comes before all that stands on it.
+  const flat = (shape: (typeof shapes)[number]) => top(shape) < 0.05;
+  shapes.sort((a, b) => Number(flat(b)) - Number(flat(a)) || (flat(a) ? top(a) - top(b) : a.position[2] - b.position[2] || top(a) - top(b)));
+  for (const { shape, position: [x, y, z], size: [w, h, d], color } of shapes) {
+    const face = (corners: [number, number, number][], light: number) => painter.poly(corners.flatMap(([dx, dy, dz]) => {
+      project(camera, x + (dx * w) / 2, y + (dy * h) / 2, z + (dz * d) / 2, point);
+      return [point[0], point[1]];
+    }), [color[0] * light, color[1] * light, color[2] * light, color[3]]);
+    if (shape === 'box') {
+      face([[-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1]], 1);
+      face([[-1, 1, 1], [1, 1, 1], [1, -1, 1], [-1, -1, 1]], 0.6);
+    } else {
+      project(camera, x, y, z, point);
+      const [cx, cy] = point;
+      project(camera, x + w / 2, y, z, point);
+      painter.circle(cx, cy, Math.abs(point[0] - cx), color);
+    }
+  }
+}
+
 /** The kind of file Chromium writes, not compressed. */
 function png({ width, height, channels, data }: Picture): Buffer {
   const chunk = (type: string, body: Uint8Array) => {
@@ -118,12 +150,25 @@ function png({ width, height, channels, data }: Picture): Buffer {
 export interface Rhythm { query: number; picture: number; touch: number; frame: number }
 /**
  * What can go wrong around the game: only the first touch arrives, every touch falls where the first one did, one touch in four
- * is lost, the end is never shown, its panel tells another score, or the fifth touch is so slow that the round ends before it.
+ * is lost, the end is never shown, its panel or the page tells another score, the garden drawn is another one, its lights are never drawn
+ * or never go out, or the fifth touch is so slow that the round ends before it.
  */
-export type Broken = 'turns' | 'stuck' | 'touches' | 'ends' | 'score' | 'late';
+export type Broken = 'unlit' | 'lit' | 'turns' | 'stuck' | 'touches' | 'ends' | 'panel' | 'score' | 'garden' | 'late';
+
+export interface Played {
+  rhythm: Rhythm;
+  /** The seed of the test. The page has started `earlier` rounds before this one. */
+  seed: number;
+  earlier?: number;
+  /** The view shown, whatever the script chooses. */
+  view?: '2d' | '3d';
+  /** For a player who asks for less motion, as in the ergonomics checker. */
+  reducedMotion?: boolean;
+  broken?: Broken;
+}
 
 /** Plays one round with `play`. The script reads the time with `Date.now`: `setTime` has to set what it returns. */
-export async function playWithout(play: PlayFullRound, rhythm: Rhythm, seed: number, setTime: (ms: number) => void, broken?: Broken) {
+export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier = 0, view = '2d', reducedMotion = false, broken }: Played, setTime: (ms: number) => void) {
   let time = 0;
   setTime(time);
   let game: GameInstance | null = null;
@@ -133,40 +178,71 @@ export async function playWithout(play: PlayFullRound, rhythm: Rhythm, seed: num
   const steps = createFixedStep(() => {
     if (!game?.outcome.value) game?.update(STEP);
   });
-  /** Seconds that the frames gave to the game. */
-  let played = 0;
+  /** What the script runs in the page works here for real, with these. */
+  let frames: ((now: number) => void)[] = [];
+  const heard = new Map<string, ((event: unknown) => void)[]>();
+  const ended = () => broken !== 'ends' && !!game?.outcome.value;
+  const elements: Record<string, () => object | null> = {
+    '.score': () => ({ textContent: `Score : ${(game?.score.value ?? 0) + (broken === 'score' && time > 5000 ? 1 : 0)}` }),
+    '.end': () => (ended() ? {} : null),
+    '.stage .board': () => ({ getBoundingClientRect: () => ({ x: 0, y: 0, ...VIEW }) }),
+  };
+  const globals = {
+    requestAnimationFrame: (run: (now: number) => void) => frames.push(run),
+    window: { addEventListener: (type: string, run: (event: unknown) => void) => void heard.set(type, [...(heard.get(type) ?? []), run]) },
+    document: { querySelector: (selector: string) => elements[selector]() },
+    performance: { now: () => time },
+  };
+  const usual = Object.fromEntries(Object.keys(globals).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  for (const [name, value] of Object.entries(globals)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+
   /** The time goes by, frame by frame: as in the browser, a slow frame makes the game slower, never jump. */
   const pass = (ms: number) => {
-    setTime((time += ms));
-    for (owed += ms; owed >= rhythm.frame; owed -= rhythm.frame) {
+    const until = time + ms;
+    for (owed += ms; owed >= rhythm.frame; ) {
+      owed -= rhythm.frame;
+      setTime((time = until - owed));
       steps.advance(rhythm.frame / 1000);
-      played += Math.min(rhythm.frame / 1000, LONGEST_FRAME);
+      const due = frames;
+      frames = [];
+      for (const run of due) run(time);
     }
+    setTime((time = until));
   };
-  const ended = () => broken !== 'ends' && !!game?.outcome.value;
   const painter = createPainter(WIDTH);
   const page = {
-    evaluateHandle: async () => {
-      const from = played;
+    evaluateHandle: async (make: (arg: unknown) => unknown, arg: unknown) => {
+      const handle = make(arg);
+      pass(rhythm.query);
       return {
-        evaluate: async () => {
-          pass(rhythm.query);
-          return played - from;
+        evaluate: async (ask: (made: unknown) => unknown) => {
+          pass(rhythm.query / 2);
+          const answer = ask(handle);
+          pass(rhythm.query / 2);
+          return answer;
         },
       };
     },
-    locator: (selector: string) => ({
-      isVisible: async () => {
-        pass(rhythm.query);
-        return selector === '.end' && ended();
-      },
+    locator: () => ({
       textContent: async () => {
         const { score = 0, message = '' } = game!.outcome.value ?? {};
-        return `${message} Score : ${broken === 'score' ? score + 1 : score}.`;
+        return `${message} Score : ${broken === 'panel' ? score + 1 : score}.`;
       },
       screenshot: async () => {
         pass(rhythm.picture / 2);
-        game!.render(painter);
+        const shown = broken === 'garden' ? module.create(createTestContext({ seed: seed + 1e6, meta: module.meta, options: { vue: view } })) : game!;
+        if (view === '3d') paint3d(shown, painter, reducedMotion);
+        shown.render({ ...painter, reducedMotion });
+        if (broken === 'unlit' || broken === 'lit') {
+          const { cols, rows } = LEVELS.facile;
+          for (let cell = 0; cell < cols * rows; cell++) {
+            const [col, row] = [cell % cols, Math.floor(cell / cols)];
+            const point: MutableVec3 = [0, 0, 0];
+            if (view === '3d') project(gardenCamera(cols, rows), col - (cols - 1) / 2, 0.3, row - (rows - 1) / 2, point);
+            const { x, y } = view === '3d' ? { x: point[0], y: point[1] } : cellCentre(mazeLayout(cols, rows), col, row);
+            painter.circle(x, y, 13, paletteFor(testTheme)[broken === 'lit' ? 'glow' : 'path']);
+          }
+        }
         const file = png(painter.picture);
         pass(rhythm.picture / 2);
         return file;
@@ -176,14 +252,21 @@ export async function playWithout(play: PlayFullRound, rhythm: Rhythm, seed: num
       isVisible: async () => ended() && name === { won: 'Gagné !', lost: 'Pas cette fois', draw: '', finished: '' }[game!.outcome.value!.result],
     }),
     waitForTimeout: async (ms: number) => pass(ms),
+    keyboard: {
+      press: async (code: string) => {
+        pass(rhythm.query / 2);
+        for (const run of heard.get('keydown') ?? []) run({ code });
+        const action = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[code] as 'up';
+        for (const phase of ['down', 'up'] as const) game!.input({ type: 'action', action, phase });
+        pass(rhythm.query / 2);
+      },
+    },
   };
-  const choices: string[] = [];
   const round: Pick<FullRound, 'choose' | 'start' | 'tap'> & { page: unknown } = {
     page,
-    choose: async (label) => void choices.push(label),
+    choose: async () => {},
     start: async () => {
-      const options = { niveau: choices.includes('Facile') ? 'facile' : 'moyen', vue: choices.includes('2D') ? '2d' : '3d' };
-      game = module.create(createTestContext({ seed, meta: module.meta, options }));
+      game = module.create(createTestContext({ seed: seed + earlier, meta: module.meta, options: { niveau: 'facile', vue: view } }));
       pass(300);
     },
     tap: async (x, y) => {
@@ -193,12 +276,13 @@ export async function playWithout(play: PlayFullRound, rhythm: Rhythm, seed: num
       if (broken === 'late' && touches === 5) for (let i = 0; i < 1000 && !ended(); i++) pass(100);
       // As the driver does.
       if (ended()) throw new RoundEnded();
-      if (broken === 'turns' && touches > 1) return;
       if (broken === 'touches' && touches % 4 === 0) return;
-      if (game!.outcome.value) return;
       const at = { x: x * VIEW.width, y: y * VIEW.height };
       first ??= at;
       const place = broken === 'stuck' ? first : at;
+      for (const run of heard.get('pointerdown') ?? []) run({ clientX: place.x, clientY: place.y });
+      if (broken === 'turns' && touches > 1) return;
+      if (game!.outcome.value) return;
       game!.input({ type: 'pointer', phase: 'down', ...place });
       game!.input({ type: 'pointer', phase: 'up', ...place });
       pass(rhythm.touch / 2);
@@ -209,6 +293,11 @@ export async function playWithout(play: PlayFullRound, rhythm: Rhythm, seed: num
     await play(round as unknown as FullRound);
   } catch (thrown) {
     error = (thrown as Error).message;
+  } finally {
+    for (const [name, descriptor] of Object.entries(usual)) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete (globalThis as Record<string, unknown>)[name];
+    }
   }
   const outcome = (game as GameInstance | null)?.outcome.value;
   return { error, seconds: time / 1000, touches, result: outcome?.result, message: outcome?.message ?? '' };

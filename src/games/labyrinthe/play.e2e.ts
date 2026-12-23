@@ -1,133 +1,269 @@
 import { test } from '@playwright/test';
 import { gameClock, limitPlay, TEST_LIMIT } from '../../../e2e/pace';
 import { decodePng } from '../../../e2e/pixels';
-import type { PlayFullRound } from '../../../e2e/play';
+import type { FullRound, PlayFullRound } from '../../../e2e/play';
 import { unlessEnded } from '../../../e2e/touch';
+import { createRandom } from '../../core/random';
 import { testTheme } from '../../core/testing';
-import { createEyes } from './eyes';
-import { padButton, VIEW } from './layout';
-import { PERSON, plan } from './person';
-import type { Dir, Walker } from './rules';
+import { tied } from '../../core/words';
+import { edgesOf, lightsIn, type Picture, viewOf } from './eyes';
+import { Follower, type Happening } from './follow';
+import { padAt, padButton, VIEW } from './layout';
+import { placeOn, planRoute, type Route } from './route';
+import { createWorld, LEVELS, playerSpeed, walk, type Dir, type World } from './rules';
+import { fr } from './texts';
 
-/** Seconds of play for the whole round: 24 simulated ones took 49 to 88 s at the pace measured on a CI runner, one second per look. */
-const LIMIT = 100;
-/** Milliseconds without the firefly in the pictures after which the round is given up: another view was chosen, or the drawing is wrong. */
-const LOST_SIGHT = 20_000;
-/** Milliseconds between two looks, when the browser answers faster than that. */
-const RHYTHM = 120;
-/** Longest wait for the right moment of a touch, in milliseconds. */
-const PATIENCE = 600;
-/** Milliseconds without a new light before the plans change, and by how much they then take the delay of a touch. */
-const BORED = 4000;
-const LAGS = [1, 0.6, 1.3];
+/** Seconds of play for the whole round, which needs less than 40. */
+const LIMIT = 60;
+/** Rounds that the page can have started before this one: each one takes the next seed. */
+const EARLIER = 60;
+/** Milliseconds between two looks when nothing is near, and left before a press for a last look. */
+const REST = 150;
+const SPARE = 25;
+/** Lights that a moth, the firefly or a message can hide. */
+const HIDDEN = 7;
+/** In cells: nearer to the firefly, its own glow looks like a light, and so does the ring around a light that it has just gathered. */
+const GLOW = 1.5;
+/** Share of a new measure in the smoothed ones. */
+const SMOOTH = 0.3;
 
-/**
- * Lights that a loss needs to be accepted. With a dead control, a firefly that goes straight on until the moths have caught it
- * three times took 2 lights in the middle of 1000 rounds of Facile and 6 at most; 8 at most when every touch gave the same way.
- * This is twice that. A garden has 34 lights, and the losses of a slow machine came after 25 or more.
- */
-export const PLAYED = 17;
-/** Lights by which the pictures and the end panel can differ: the last ones can go out after the last picture. */
-const UNSEEN = 4;
+/** What the page tells since the last look: its frames in seconds, and the presses that it received, with their time on the clock. */
+interface Told {
+  told: (number | { key: string; x: number; y: number; at: number })[];
+  /** Time of the last frame on the clock, in milliseconds. */
+  frame: number;
+  score: string | null;
+  ended: boolean;
+}
 
-/** Throws unless a lost round was really played: its lights were gathered by touches, in the pictures as on the end panel. */
-function expectPlayedLoss(panel: string | null, gathered: number) {
-  const [, lights, points, score] = /^Tu as ramassé (\d+) lucioles? pour (\d+) points?.* Score\s: (\d+)\.$/.exec(panel ?? '') ?? [];
-  if (!lights) throw new Error(`The round was not won, and its end panel is not the one of a loss: “${panel}”`);
-  if (points !== score || Number(score) < Number(lights)) {
-    throw new Error(`The round was lost, and its scores do not agree: “${panel}”`);
-  }
-  if (Math.abs(Number(lights) - gathered) > UNSEEN) {
-    throw new Error(`The round was lost, and its end panel tells ${lights} lights where the pictures showed ${gathered} go out`);
-  }
-  if (Math.min(Number(lights), gathered) < PLAYED) {
-    throw new Error(`The round was lost with ${lights} lights, fewer than ${PLAYED}: the touches may do nothing`);
-  }
+/** Runs in the page: it cannot use anything defined outside. A stopwatch, and an ear for the fingers and the keys. */
+function watchRound() {
+  const page = { told: [] as Told['told'], frame: Date.now() };
+  let last = performance.now();
+  requestAnimationFrame(function tick(now) {
+    page.told.push(Math.max(0, now - last) / 1000);
+    page.frame = Date.now();
+    last = now;
+    requestAnimationFrame(tick);
+  });
+  window.addEventListener('pointerdown', ({ clientX, clientY }) => {
+    const box = document.querySelector('.stage .board')!.getBoundingClientRect();
+    page.told.push({ key: '', x: (clientX - box.x) / box.width, y: (clientY - box.y) / box.height, at: Date.now() });
+  }, { capture: true });
+  window.addEventListener('keydown', ({ code }) => void page.told.push({ key: code, x: 0, y: 0, at: Date.now() }), { capture: true });
+  return page;
+}
+
+/** Runs in the page. */
+const tell = (page: ReturnType<typeof watchRound>): Told => ({
+  told: page.told.splice(0), frame: page.frame, score: document.querySelector('.score')?.textContent ?? null, ended: document.querySelector('.end') !== null,
+});
+
+const KEYS: Record<Dir, string> = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+const DIR_OF = new Map(Object.entries(KEYS).map(([dir, key]) => [key, dir as Dir]));
+
+/** Whether the firefly keeps to the route until the next press, with what it was asked. */
+function keepsTo(route: Route, { maze, player }: World, place: number, until: number): boolean {
+  const firefly = { ...player };
+  const from = Math.max(0, place);
+  const to = Math.min(until, route.cells.length - 1 - route.walked);
+  for (let at = from; at < to - 1e-6; at += 0.5) walk(maze, firefly, Math.min(0.5, to - at));
+  const reached = placeOn(route, maze, firefly, from);
+  return reached !== null && Math.abs(reached - Math.max(from, to)) < 0.01;
 }
 
 /**
- * A full round at the easiest level, in the 2D view, by looking at the canvas and touching the arrows.
+ * A full round at the easiest level, by looking at each garden and pressing the arrows.
  *
- * It proves that a real round is played with real touches, goes on, and ends on the right panel. It does not prove that the level
- * can be won: a shared runner took one second per look, and a loss there tells about the machine. That proof is in
- * `rules.test.ts`, with the robot of `person.ts`, also at a slow pace. So a loss is accepted here, but only a played one: see PLAYED.
- *
- * Each turn of the loop starts from a new picture, and nothing of the game is copied here: there is no state to repair, so the
- * script cannot stop playing. It ends in three ways only: "Gagné !", "Pas cette fois", or LIMIT, which is a failure.
- * `play.test.ts` runs this very file against the real rules at several rhythms.
+ * The seed says which gardens the rules deal, so the whole way is chosen in advance: see route.ts. The rules then run beside the page, with
+ * its frames and with the presses that it received (follow.ts), so that nothing has to be looked for in pictures while the firefly flies.
+ * It proves that a real round is played with real presses, that both gardens are drawn as the rules have them, in the view that is shown,
+ * with every light at first and none on the last picture,
+ * that the page counts every light and flower as the rules do, and that the round is won with the right end panel.
+ * `play.test.ts` runs this very file against the real game at several rhythms.
  */
-const play: PlayFullRound = async ({ page, choose, start, tap }) => {
+const playWith = (press: (round: FullRound, way: Dir) => Promise<void>): PlayFullRound => async (round) => {
+  const { page, choose, start } = round;
   test.setTimeout(TEST_LIMIT);
+  // Written by e2e/fixtures.ts, which gives this seed to the first round of a page.
+  const seed = Number(test.info().annotations.find(({ type }) => type === 'seed')?.description);
+  if (!Number.isInteger(seed)) throw new Error('The seed of the round is not known');
   await choose('Facile');
   await choose('2D');
   await start();
+  const watch = await page.evaluateHandle(watchRound);
   const board = page.locator('.stage .board');
-  const end = page.locator('.end');
-  const look = createEyes(testTheme, 'facile');
+  // CSS pixels are enough, and four times fewer to read.
+  const picture = async () => decodePng(await board.screenshot({ scale: 'css' }));
 
-  const began = Date.now();
-  let wish: Dir | null = null;
-  let last: { x: number; y: number } | null = null;
-  let left = 0;
-  /** Lights that went out in the pictures since the start, over both gardens. */
-  let gathered = 0;
-  /** The light the firefly goes to, and since when no other one was gathered. */
-  let aim = -1;
-  let before = 0;
-  let since = began;
-  /** When the firefly was seen for the last time. */
-  let sighted = began;
-  /** Milliseconds of a touch, and from a picture to the moment the page takes the touch that it leads to: both are smoothed. */
-  let touch = 100;
-  let delay = 200;
-  const over = limitPlay(await gameClock(page), LIMIT, { about: () => `, with ${left} lights left on the canvas` });
-  while (!(await over(() => end.isVisible()))) {
-    const asked = Date.now();
-    // CSS pixels are enough, and four times fewer to read.
-    const sight = look(decodePng(await board.screenshot({ scale: 'css' })), asked);
-    const seen = (asked + Date.now()) / 2;
-    const shown = sight.lights.filter(Boolean).length;
-    gathered += Math.max(0, left - shown);
-    left = shown;
-    if (sight.firefly) sighted = seen;
-    else if (seen - sighted > LOST_SIGHT) throw new Error(`The firefly was not seen for ${LOST_SIGHT / 1000} s`);
-    // No light left: the next garden is coming, or the end, whose buttons would take the touch.
-    if (sight.firefly && left > 0) {
-      const { x, y, heading } = sight.firefly;
-      const still: boolean = last !== null && Math.hypot(x - last.x, y - last.y) < 0.05;
-      last = { x, y };
-      // A touch that got lost is made again: the firefly then stands still, or goes on the old way.
-      const firefly: Walker = { x, y, heading, facing: heading, desired: still ? heading : wish ?? heading };
-      if (left !== before) [before, since] = [left, seen];
-      // The same plan again and again can go round in circles: without a new light, the next ones differ.
-      const bored = Math.floor((seen - since) / BORED);
-      // Heedless of the moths, which are slow at this level: the round has to end, and a detour costs several slow looks.
-      const thought = plan({ ...sight, firefly }, [], aim, null, 0, { lag: (delay / 1000) * LAGS[bored % LAGS.length], between: Math.max(PERSON.between, touch / 1000) });
-      aim = thought.aim;
-      const arrival = seen + delay;
-      // A round waits for a first touch, even when the firefly already looks the right way.
-      const presses = thought.presses.length === 0 && still ? [{ way: heading, wait: 0 }] : thought.presses.slice(0, bored % 2 ? 1 : 2);
-      for (const { way, wait } of presses) {
-        const early = arrival + wait * 1000 - touch / 2 - Date.now();
-        // Another picture tells more than a long wait.
-        if (early > PATIENCE) break;
-        const waited = Math.max(0, Math.round(early));
-        if (wait > 0 && waited > 0) await page.waitForTimeout(waited);
-        const button = padButton(way);
-        const pressed = Date.now();
-        // The round can end between the picture and the touch: the loop then stops at its next look, and the result is judged below.
-        await unlessEnded(tap((button.x + button.width / 2) / VIEW.width, (button.y + button.height / 2) / VIEW.height));
-        wish = way;
-        // The page takes the touch in the middle of the command: the rest of it checks where the touch fell.
-        touch += (Date.now() - pressed - touch) * 0.3;
-        if (wait === 0) delay += ((pressed + Date.now()) / 2 - seen - delay) * 0.3;
+  // The round waits for a first press: there is time to look at the garden.
+  const { cols, rows } = LEVELS.facile;
+  const first = await picture();
+  const edges = edgesOf(testTheme, first, cols, rows);
+  const own = Array.from({ length: EARLIER }, (_, i) => (seed + i) >>> 0).find((one) =>
+    viewOf(testTheme, first, createWorld(createRandom(one), 'facile').maze, edges) !== null);
+  if (own === undefined) throw new Error('The garden on screen is none of those that the rules deal');
+  const follower = new Follower(own);
+  /** The garden drawn is the one of the rules, with its lights. Returns how many are drawn and gathered, away from these glows. */
+  const compare = (shown: Picture, glows: readonly { x: number; y: number }[] = []) => {
+    const { maze, lights } = follower.world;
+    const view = viewOf(testTheme, shown, maze);
+    if (!view) throw new Error('The garden on screen is not the one that the rules deal');
+    const drawn = lightsIn(testTheme, shown, view, maze);
+    const missing = lights.filter((on, cell) => on && !drawn[cell]).length;
+    if (missing > HIDDEN) throw new Error(`${missing} lights are not drawn`);
+    return drawn.filter((on, cell) => on && !lights[cell]
+      && glows.every(({ x, y }) => Math.hypot((cell % cols) - x, Math.floor(cell / cols) - y) > GLOW)).length;
+  };
+  compare(first);
+  let seen = 1;
+  /** The last picture, with every light out, was compared. */
+  let dark = false;
+
+  let route: Route | null = null;
+  /** Presses of the route that the page has received, and where the firefly is on it, in cells walked. */
+  let given = 0;
+  let place = 0;
+  /** Clock of the last frame that is known. */
+  let frame = Date.now();
+  let asleep = true;
+  /** Milliseconds, all smoothed: from a command to its press in the game, how far it strays from that, a whole press, a look, a plan. */
+  let [lag, stray, handling, glance, thinking] = [100, 30, 200, 50, 50];
+  /** Seconds of the game in a second of the clock. */
+  let pace = 1;
+  /** The last command: when it was given, and where the firefly was expected from. */
+  let asked: { at: number; from: number; frame: number } | null = null;
+  /** The arrows pressed since the last look. */
+  let sent: Dir[] = [];
+
+  /** One look at the page: the rules go on to the same moment. */
+  const look = async (): Promise<boolean> => {
+    const began = Date.now();
+    const { told, frame: latest, score, ended } = await watch.evaluate(tell);
+    glance += (Date.now() - began - glance) * SMOOTH;
+    const speed = playerSpeed(follower.world);
+    const seconds = told.reduce<number>((sum, one) => sum + (typeof one === 'number' ? Math.min(one, 0.1) : 0), 0);
+    if (latest - frame > 50) pace += (Math.min(1, Math.max(0.1, (seconds * 1000) / (latest - frame))) - pace) * SMOOTH;
+    frame = latest;
+    let waiting: Happening[] = [];
+    const locate = () => {
+      follower.hear(waiting, null);
+      waiting = [];
+      const { phase, restDuration, phaseTime, player, maze } = follower.world;
+      const now: number | null = !route || phase === 'caught' || phase === 'over' ? null
+        : phase === 'rest' ? (phaseTime - restDuration) * speed : placeOn(route, maze, player, Math.max(0, place));
+      if (now === null) route = null;
+      else place = now;
+    };
+    for (const one of told) {
+      if (typeof one === 'number') {
+        waiting.push(one);
+        continue;
+      }
+      const way = one.key ? DIR_OF.get(one.key) : padAt(one.x * VIEW.width, one.y * VIEW.height);
+      if (!way) continue;
+      if (!sent.includes(way)) throw new Error(`The page received the arrow “${way}”, and the one pressed was “${sent.join('”, “')}”`);
+      locate();
+      if (asked) {
+        // In the time of the game when it flies: a press counts from the last frame.
+        const flown = route && follower.world.phase === 'playing' && place > asked.from + 0.05 && place % 1 > 0.01;
+        const sample = flown ? ((place - asked.from) / (speed * pace)) * 1000 - (asked.at - asked.frame) : one.at - asked.at;
+        stray += (Math.abs(sample - lag) - stray) * SMOOTH;
+        lag += (Math.min(1000, Math.max(0, sample)) - lag) * SMOOTH;
+        asked = null;
+      }
+      waiting.push(way);
+      if (route?.presses[given]?.back) route = null;
+      given++;
+    }
+    locate();
+    sent = [];
+    if (score === null && !ended) throw new Error('The page shows no score');
+    follower.hear([], score === null ? null : Number(/\d+/.exec(score)?.[0]));
+    return ended;
+  };
+
+  const over = limitPlay(await gameClock(page), LIMIT, { about: () => `, with ${follower.world.lightsLeft} lights left` });
+  while (!(await over(look))) {
+    const { world } = follower;
+    if (world.phase === 'caught' || world.phase === 'over') {
+      // Over a second goes by before the end panel, which would cover the garden.
+      if (world.result === 'won' && !dark) {
+        dark = true;
+        const glows = [world.player, ...world.pops];
+        const last = await picture();
+        const left = (await look()) ? 0 : compare(last, glows);
+        if (left > 0) throw new Error(`${left} lights are still drawn after they were gathered`);
+      }
+      await page.waitForTimeout(REST);
+      continue;
+    }
+    if (world.wave !== seen) {
+      seen = world.wave;
+      const second = await picture();
+      await look();
+      compare(second);
+      await page.waitForTimeout(0);
+      continue;
+    }
+    // Cells walked in a millisecond.
+    const speed = (playerSpeed(world) * pace) / 1000;
+    // A flower puts the moths to sleep, and changes where they will be.
+    const sleeping = world.bonusTimeLeft > 0;
+    if (sleeping !== asleep && world.moths.some(({ state }) => state === 'active')) {
+      const danger = follower.danger();
+      if (danger && route?.cells.some((cell, i) => i - route!.walked > place && danger(cell % cols, Math.floor(cell / cols), i - route!.walked - place))) route = null;
+    }
+    asleep = sleeping;
+    if (!route || (world.phase !== 'ready' && !keepsTo(route, world, place, route.presses[given]?.at ?? Infinity))) {
+      const began = Date.now();
+      route = planRoute({
+        maze: world.maze, lights: world.lights, firefly: world.player, danger: follower.danger(),
+        waits: world.phase === 'ready' ? 'press' : world.phase === 'rest' ? (world.restDuration - world.phaseTime) * playerSpeed(world) : null,
+      }, {
+        soon: (Date.now() - frame + thinking + lag + SPARE) * speed,
+        between: (handling + SPARE) * speed,
+        stray: Math.min(0.5, 0.15 + 2 * stray * speed),
+      });
+      given = 0;
+      place = world.phase === 'rest' ? (world.phaseTime - world.restDuration) * playerSpeed(world) : 0;
+      thinking += (Date.now() - began - thinking) * SMOOTH;
+    }
+    /** Milliseconds before the command of a press. */
+    const due = (at: number) => (world.phase === 'ready' ? 0 : (at - place) / speed - (Date.now() - frame) - lag);
+    let next = given;
+    for (; route && next < route.presses.length; next++) {
+      const { way, at, back } = route.presses[next];
+      const early = due(at);
+      // With time for a look, or after a press that lasted too long, look first.
+      if (early > glance + SPARE || (next > given && early < -REST)) break;
+      if (early > 0) await page.waitForTimeout(Math.round(early));
+      const began = Date.now();
+      if (next === given) asked = { at: began, from: place, frame };
+      sent.push(way);
+      await press(round, way);
+      handling += (Date.now() - began - handling) * SMOOTH;
+      if (back || world.phase === 'ready') {
+        next++;
+        break;
       }
     }
-    await page.waitForTimeout(Math.max(0, RHYTHM - (Date.now() - asked)));
+    const coming = route?.presses[next];
+    await page.waitForTimeout(Math.round(Math.max(1, Math.min(REST, coming && next === given ? due(coming.at) - glance - SPARE : 0))));
   }
-  if (!(await page.getByRole('heading', { name: 'Gagné !', exact: true }).isVisible())) {
-    expectPlayedLoss(await page.locator('#end-message').textContent(), gathered);
-  }
+
+  const panel = (await page.locator('#end-message').textContent()) ?? '';
+  if (!(await page.getByRole('heading', { name: 'Gagné !', exact: true }).isVisible())) throw new Error(`The round was lost: “${panel}”`);
+  if (tied(panel) !== tied(`${fr.wonOutcome} Score : ${follower.world.score}.`)) throw new Error(`The end panel of a round won with ${follower.world.score} points says: “${panel}”`);
 };
+
+/** On the arrows of the game, with a finger. The round can end between a look and the touch: the loop then stops at its next look. */
+const play = playWith(({ tap }, way) => {
+  const { x, y, width, height } = padButton(way);
+  return unlessEnded(tap((x + width / 2) / VIEW.width, (y + height / 2) / VIEW.height));
+});
+
+/** With the arrows of the keyboard. */
+export const byKeyboard = playWith(({ page }, way) => page.keyboard.press(KEYS[way]));
 
 export default play;

@@ -1,6 +1,6 @@
 {
   "round": {
-    "seconds": 90,
-    "from": "estimate: simulated rounds took 49 to 88 s"
+    "seconds": 58,
+    "from": "measured on 2026-12-23: 30 rounds, on three screens in both views, took 26 to 41 s in a browser slowed 4 times; 2 s of opening and a third more"
   }
 }
