@@ -28,7 +28,7 @@ export const paperOf = (theme: Theme): Color => woodsOf(theme).ivory.face;
 export const inkOf = (theme: Theme, card: Card): Color => (isRed(card) ? RED : woodsOf(theme).ivory.mark);
 
 /** `size` is the height of the symbol. Each suit has its own outline. */
-export function drawSuit(r: Renderer, suit: Suit, cx: number, cy: number, size: number, color: Color): void {
+export function drawSuit(r: Pick<Renderer, 'circle' | 'poly'>, suit: Suit, cx: number, cy: number, size: number, color: Color): void {
   const at = (...points: number[]) => points.map((value, i) => (i % 2 === 0 ? cx : cy) + value * size);
   const dot = (x: number, y: number, radius: number) => r.circle(cx + x * size, cy + y * size, radius * size, color);
   if (suit === 3) {

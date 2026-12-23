@@ -3,7 +3,7 @@
  * 2D renderer, so that a game draws both views with the same function. What is drawn later lies a hair above what it covers.
  */
 import type { Color, Renderer } from '../../gl/types';
-import { type Point2, triangulate } from '../shapes';
+import { type Mesh, type Point2, triangulate } from '../shapes';
 import { soup } from '../surfaces';
 import type { Renderer3D } from '../types';
 import { rounded } from './card';
@@ -42,8 +42,28 @@ export function readGlyph(text: string): Glyph {
 export interface Print<Theme> extends Pen<Theme> {
   /** Width of a word, for a size. */
   measure(word: string, size: number): number;
-  /** Centred on `x`, `y`. The holes of the letters take the colour of the `paper`. */
-  word(word: string, x: number, y: number, size: number, color: Color, paper: Color): void;
+  /** Centred on `x`, `y`. */
+  word(word: string, x: number, y: number, size: number, color: Color): void;
+}
+
+/** Of the cut that joins a hole to the outline around it, as a share of a side: nobody sees it. */
+const CUT = 0.004;
+/** An outline and its holes as one outline, cut from each hole to the nearest point of what is around it. */
+export function openHoles(outline: readonly Point2[], holes: readonly (readonly Point2[])[]): Point2[] {
+  const towards = ([x, y]: Point2, [toX, toY]: Point2): Point2 => [x + (toX - x) * CUT, y + (toY - y) * CUT];
+  return holes.reduce<Point2[]>((around, hole) => {
+    let [at, from, nearest] = [0, 0, Infinity];
+    around.forEach(([x, y], i) => hole.forEach(([holeX, holeY], j) => {
+      const away = Math.hypot(x - holeX, y - holeY);
+      if (away < nearest) [at, from, nearest] = [i, j, away];
+    }));
+    // The hole goes the other way round.
+    const inside = hole.map((_, i) => hole[(from - i + hole.length) % hole.length]);
+    return [
+      ...around.slice(0, at + 1), ...inside, towards(inside[0], inside[inside.length - 1]),
+      towards(around[at], around[(at + 1) % around.length]), ...around.slice(at + 1),
+    ];
+  }, [...outline]);
 }
 
 /** Sides of a circle, for a radius in the units of the drawing. */
@@ -57,11 +77,19 @@ const around = (cx: number, cy: number, radius: number, sides: number, from = 0,
 /** Between a shape and the one that it covers, in metres. */
 export const LAYER = 0.0022;
 
+/** All the shapes of one colour. */
+export interface Printed { readonly mesh: Mesh; readonly color: Color }
+
 /**
  * Prints `draw` on the plane y = 0 of the group. Its units are those of a card `width` wide, `size` metres on the table, with the origin
  * in its middle, y towards its foot.
  */
 export function print<Theme>(r3: Renderer3D, theme: Theme, letters: Letters, width: number, size: number, draw: (pen: Print<Theme>) => void): void {
+  for (const { mesh, color } of prints(theme, letters, width, size, draw)) r3.mesh(mesh, 0, 0, 0, color);
+}
+
+/** The same shapes, to keep and to show many times: one mesh for each colour. */
+export function prints<Theme>(theme: Theme, letters: Letters, width: number, size: number, draw: (pen: Print<Theme>) => void): Printed[] {
   const unit = size / width;
   const inks = new Map<string, { color: Color; points: number[]; indices: number[] }>();
   const covered: { left: number; top: number; right: number; bottom: number; layer: number }[] = [];
@@ -131,19 +159,22 @@ export function print<Theme>(r3: Renderer3D, theme: Theme, letters: Letters, wid
       fan(Array.from({ length: points.length / 2 }, (_, i): Point2 => [points[2 * i], points[2 * i + 1]]), color);
     },
     measure,
-    word(word, x, y, height, color, paper) {
+    word(word, x, y, height, color) {
       let left = x - measure(word, height) / 2;
       const foot = y + (X_HEIGHT * height) / 2;
       for (const letter of word) {
         const { advance, contours } = glyphOf(letter);
-        for (const { points, hole } of contours) {
-          put(points.map(([px, py]): Point2 => [left + px * height, foot - py * height]), triangulate(points), hole ? paper : color);
-        }
+        const holes = contours.filter(({ hole }) => hole).map(({ points }) => points);
+        const outlines = contours.filter(({ hole }) => !hole).map(({ points }) => points);
+        const largest = outlines.reduce((most, outline) => (Math.abs(areaOf(outline)) > Math.abs(areaOf(most)) ? outline : most));
+        // An accent has no hole.
+        outlines.forEach((outline) => {
+          const points = outline === largest ? openHoles(outline, holes) : outline;
+          put(points.map(([px, py]): Point2 => [left + px * height, foot - py * height]), triangulate(points), color);
+        });
         left += advance * height;
       }
     },
   });
-  for (const { color, points, indices } of inks.values()) {
-    r3.mesh(soup(points, points.map((_, i) => (i % 3 === 1 ? 1 : 0)), indices), 0, 0, 0, color);
-  }
+  return [...inks.values()].map(({ color, points, indices }) => ({ color, mesh: soup(points, points.map((_, i) => (i % 3 === 1 ? 1 : 0)), indices) }));
 }

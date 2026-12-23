@@ -7,7 +7,9 @@ import type { MutableVec3, Renderer3D } from '../types';
 import { type CardPose, type CardShape, createCast, createPose, drawBody, drawCard, drawMark, pushSide, rounded } from './card';
 import { createMotion, floorOf } from './motion';
 import { cardAt } from './pick';
-import { type Letters, type Print, print, readGlyph } from './print';
+import { LETTERS as NAMES } from '../../games/paires/letters';
+import { LETTERS as RANKS } from '../../games/solitaire/letters';
+import { type Letters, type Print, print, prints, readGlyph } from './print';
 
 const SHAPE: CardShape = { width: 1.8, length: 2.34, thickness: 0.13, radius: 0.2 };
 const PAPER: Color = [1, 0.95, 0.85, 1];
@@ -218,6 +220,20 @@ describe('print', () => {
     expect(other).toBeCloseTo(one);
   });
 
+  it.each(Object.entries({ ...NAMES, ...RANKS }))('cuts %s in triangles that leave its holes empty', (_, text) => {
+    const area = (points: readonly (readonly [number, number])[]) => Math.abs(points.reduce((sum, [x, y], i) => {
+      const [nextX, nextY] = points[(i + 1) % points.length];
+      return sum + (x * nextY - nextX * y) / 2;
+    }, 0));
+    const { contours } = readGlyph(text);
+    const [{ mesh: { vertices, indices, size } }] = prints(null, { x: text }, 1, 1, (pen) => pen.word('x', 0, 0, 1, INK));
+    let covered = 0;
+    for (let i = 0; i < indices.length; i += 3) {
+      covered += area([0, 1, 2].map((k): [number, number] => [vertices[indices[i + k] * 6] * size[0], vertices[indices[i + k] * 6 + 2] * size[2]]));
+    }
+    expect(covered).toBeCloseTo(contours.reduce((sum, { points, hole }) => sum + (hole ? -1 : 1) * area(points), 0), 2);
+  });
+
   it('looks up, whatever the way of the outline', () => {
     const r3 = createRecordingRenderer3D();
     r3.begin(camera, LOOK);
@@ -227,7 +243,7 @@ describe('print', () => {
       pen.poly([0, 0, 10, 0, 10, 10], INK);
       pen.poly([20, 0, 30, 10, 30, 0], INK);
       pen.circle(-20, 0, 8, INK, { stroke: 2 });
-      pen.word('ee', 0, 40, 16, INK, PAPER);
+      pen.word('ee', 0, 40, 16, INK);
     });
     for (const { vertices, indices } of meshes) {
       for (let i = 0; i < indices.length; i += 3) {
@@ -240,10 +256,10 @@ describe('print', () => {
   it('centres a word, and refuses a letter without an outline', () => {
     const [ink] = printed((pen) => {
       expect(pen.measure('ee', 20)).toBeCloseTo(2 * pen.measure('e', 20));
-      pen.word('ee', 0, 0, 20, INK, PAPER);
+      pen.word('ee', 0, 0, 20, INK);
     });
     expect(Math.abs(ink.position[0])).toBeLessThan(0.03);
     expect(Math.abs(ink.position[2])).toBeLessThan(0.03);
-    expect(() => printed((pen) => pen.word('z', 0, 0, 20, INK, PAPER))).toThrow('no outline for z');
+    expect(() => printed((pen) => pen.word('z', 0, 0, 20, INK))).toThrow('no outline for z');
   });
 });

@@ -19,8 +19,8 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `createOrbit`, only for a scene that is not a board | `../../gl3d/orbit` |
 | `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |
 | `createPlayback` | `../../gl3d/board/playback` |
-| `drawCard`, `drawBody`, `pushSide`, `drawMark`, `createCast`, `createPose`, only for a game of cards | `../../gl3d/cards/card` |
-| `createMotion`, `cardAt`, `print` | `../../gl3d/cards/motion`, `pick`, `print` |
+| `drawCard`, `drawBody`, `pushCard`, `pushSide`, `drawMark`, `createCast`, `createPose`, only for a game of cards | `../../gl3d/cards/card` |
+| `createMotion`, `cardAt`, `print`, `prints`, `drawTray` | `../../gl3d/cards/motion`, `pick`, `print`, `around` |
 | `createTouch`: a finger on targets, small slides forgiven | `../../core/touch` |
 | `createToy`, `drawToy`, `drawFlatToy`, and the parts `block`, `rod`, `wheel`, `ball`, `cone`, `eye`, `smile` | `../../gl3d/toys/toy` |
 | `createRoomOf`: lacquers, light of the room and pieces of ivory, for each theme | `../../gl3d/toys/paints` |
@@ -333,10 +333,11 @@ Both cameras are an `Orbit` (`src/gl3d/orbit.ts`): plain state, tested without a
 - **Shadows** are true ones. `createCast(look)` gives the look of the frame: `add` each card, then `end`, and they are drawn again only when a card has moved. On a device without
   them, draw a disc of `shadow` under each card.
 - **Print** (`print.ts`): `print` gives a `pen` with the calls of the 2D renderer, and draws flat shapes: one function draws the face in both views, and it stays sharp when a card
-  comes near. `word` needs the outlines of its letters: `node docs/design/fonts/outlines.mjs docs/design/fonts/gabarito-700-fr-en.woff2 "abc"`.
+  comes near. `prints` gives the same shapes to keep: when many cards share a rank or a suit, draw the kept mesh on each of them with `pushCard`, `pushSide` and `r3.mesh`, and they
+  take one call. A small card has fewer sides at its corners with `steps`. `word` needs the outlines of its letters: `node docs/design/fonts/outlines.mjs docs/design/fonts/gabarito-700-fr-en.woff2 "abc"`.
 - **Motion** (`motion.ts`): `go(...legs)` leaves from where the card is now, in the air too, and `then` adds a part. No corner goes through the table.
-- **Touch** (`pick.ts`): `cardAt` finds the card under a finger, as it is drawn: lying, tilted or in the air. `groundAt` gives the place under the finger at a height, beside the view too.
-- **Around** (`around.ts`): on a wide screen, `drawAround` puts the lamp, the books, the cup and a thing of the game at the sides of the tray, as the things of `drawTable`, and
+- **Touch** (`pick.ts`): `cardAt` finds the card under a finger, as it is drawn: lying, tilted or in the air, and with `spot` the place on that card. `groundAt` gives the place under the finger at a height, beside the view too.
+- **Around** (`around.ts`): `drawTray` is the cloth in its frame. On a wide screen, `drawAround` puts the lamp, the books, the cup and a thing of the game at the sides of the tray, as the things of `drawTable`, and
   `lookAround` moves the light of the lamp with it. A seated camera is fitted to another part of the view with `fitTo(area)`: call `seatColors` again after it.
 
 ## Toys on a table

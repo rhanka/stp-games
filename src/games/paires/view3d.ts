@@ -6,10 +6,10 @@
 import type { InputEvent } from '../../core/contract';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { bake } from '../../gl3d/bake';
-import { type BoardSize, createSeatedCamera, drawTable, TABLE_TOP } from '../../gl3d/board/board';
+import { type BoardSize, createSeatedCamera, drawTable } from '../../gl3d/board/board';
 import { type BoardStep, seenStep } from '../../gl3d/board/keys';
 import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/board/seat';
-import { WIDE, drawAround, lookAround } from '../../gl3d/cards/around';
+import { WIDE, drawAround, drawTray, lookAround } from '../../gl3d/cards/around';
 import { type CardPose, type Cast, createCast, createPose, drawCard, drawMark } from '../../gl3d/cards/card';
 import { type CardMotion, createMotion } from '../../gl3d/cards/motion';
 import { cardAt, groundAt } from '../../gl3d/cards/pick';
@@ -275,22 +275,7 @@ export function createView3D(table: Table, layout: BoardLayout, view: { width: n
     return index < 0 || cards[index].phase !== 'hidden' || phase === 'resolving' || phase === 'finished';
   };
 
-  const drawTray = (r3: Renderer3D) => {
-    const { rim } = camera;
-    const high = 0.13;
-    r3.material('varnish', 5);
-    r3.box(0, (TABLE_TOP - 0.05) / 2, 0, size.columns + 2 * rim, -TABLE_TOP - 0.05, size.rows + 2 * rim, WOODS.frame, 0.05);
-    for (const end of [-1, 1]) {
-      r3.material('varnish', 7 + end);
-      r3.box(0, (high - 0.2) / 2, end * (size.rows + rim) / 2, size.columns + 2 * rim, high + 0.2, rim, WOODS.frame, 0.06);
-      r3.box(end * (size.columns + rim) / 2, (high - 0.2) / 2, 0, rim, high + 0.2, size.rows + 2 * rim, WOODS.frame, 0.06);
-      r3.material('brass');
-      r3.box(0, high, end * (size.rows + rim) / 2, size.columns + rim + 0.04, 0.012, 0.045, WOODS.brass);
-      r3.box(end * (size.columns + rim) / 2, high, 0, 0.045, 0.012, size.rows + rim, WOODS.brass);
-    }
-    r3.material('felt', 3);
-    r3.box(0, -0.05, 0, size.columns, 0.1, size.rows, CLOTH, 0);
-  };
+  const drawCloth = (r3: Renderer3D) => drawTray(r3, camera.rim, size, CLOTH);
 
   const drawCursor = (r3: Renderer3D) => {
     if (!table.cursorShown || table.state.phase === 'finished') return;
@@ -394,12 +379,12 @@ export function createView3D(table: Table, layout: BoardLayout, view: { width: n
       refresh();
       r3.begin(camera, cast.look);
       // The rows of the 2D cards are further from each other: the tray keeps them inside. At rest it is scenery, outside any group.
-      if (camera.depth === 1) r3.still('tray', bake, drawTray);
+      if (camera.depth === 1) r3.still('tray', bake, drawCloth);
       else {
         const flat = 1 - camera.depth;
         r3.push();
         r3.scale(1 + (flatSize.columns / size.columns - 1) * flat, 1, 1 + (flatSize.rows / size.rows - 1) * flat);
-        r3.still('tray', bake, drawTray);
+        r3.still('tray', bake, drawCloth);
         r3.pop();
       }
       drawTable(r3, camera, size, (inner, back) => inner.still('things', bake, (model) => (isWide ? drawAround(model, drawBox) : drawThings(model, back)), `${isWide} ${r3.theme.dark}`));

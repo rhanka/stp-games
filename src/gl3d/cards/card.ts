@@ -15,6 +15,8 @@ export interface CardShape {
   readonly thickness: number;
   /** Of the corners. */
   readonly radius: number;
+  /** Sides of a corner. Default: 5; fewer for small cards, when there are many. */
+  readonly steps?: number;
 }
 
 /** The middle of the card, then from the outside in: `spin` around the vertical, `tilt` that raises the far edge, `turn` around its long side. */
@@ -49,9 +51,9 @@ export function rounded(width: number, height: number, radius: number, steps = C
 
 const bodies = new Map<CardShape, Mesh>();
 function bodyOf(shape: CardShape): Mesh {
-  const { width, length, thickness, radius } = shape;
+  const { width, length, thickness, radius, steps } = shape;
   let body = bodies.get(shape);
-  if (!body) bodies.set(shape, (body = plate(rounded(width, length, radius), thickness, thickness * CUT)));
+  if (!body) bodies.set(shape, (body = plate(rounded(width, length, radius, steps), thickness, thickness * CUT)));
   return body;
 }
 
@@ -71,7 +73,7 @@ export function pushSide(r3: Renderer3D, shape: CardShape, side: 'face' | 'back'
 }
 
 /** Opens the group of a card in its pose. Close it with `r3.pop()`. */
-function pushCard(r3: Renderer3D, { x, y, z, spin, tilt, turn, wide, long }: Readonly<CardPose>): void {
+export function pushCard(r3: Renderer3D, { x, y, z, spin, tilt, turn, wide, long }: Readonly<CardPose>): void {
   r3.push();
   r3.translate(x, y, z);
   r3.rotateY(spin);
