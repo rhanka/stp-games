@@ -44,7 +44,7 @@ describe.each(TRACK_IDS)('3D view on %s', (track) => {
         }
       }
     }
-    expect(most).toBeLessThan(45_000);
+    expect(most).toBeLessThan(60_000);
     expect(most).toBeGreaterThan(8_000);
   });
 

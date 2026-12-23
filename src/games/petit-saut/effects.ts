@@ -101,7 +101,7 @@ export function drawSpeck(
   }
   const wide = size * (0.35 + 0.65 * left);
   if (kind !== 'star') {
-    r3.box(x, y, z, wide, wide, wide, color);
+    r3.box(x, y, z, wide, wide, wide, color, 0); // a small cube in both looks
     return;
   }
   // Four points, so that a sparkle is not a dust of another colour.

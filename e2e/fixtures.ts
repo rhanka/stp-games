@@ -1,4 +1,5 @@
 import { appendFileSync } from 'node:fs';
+import { followDocuments } from './documents';
 import { seedOf } from './seed';
 import { test as base, expect } from '@playwright/test';
 
@@ -9,7 +10,10 @@ declare global {
   }
 }
 
-/** Every test fails on a console error or on a request to another origin, and records its longest main-thread task. */
+/**
+ * Every test fails on a console error, on a request to another origin and on a page that loads itself again. It records its longest
+ * main-thread task.
+ */
 export const test = base.extend<{ seed: void; watch: void; networkErrors: boolean }>({
   /** For a test that cuts the connection: the browser then writes its failed requests in the console. */
   networkErrors: [false, { option: true }],
@@ -51,6 +55,7 @@ export const test = base.extend<{ seed: void; watch: void; networkErrors: boolea
       context.on('weberror', (failure) => errors.push(String(failure.error())));
       context.on('request', (request) => visit(request.url()));
       page.on('websocket', (socket) => visit(socket.url()));
+      const documents = followDocuments(page);
       await page.addInitScript(() => {
         window.longTasks = [];
         new PerformanceObserver((list) => {
@@ -59,11 +64,18 @@ export const test = base.extend<{ seed: void; watch: void; networkErrors: boolea
       });
 
       await use();
+      await documents.end();
 
       expect.soft(errors, 'console errors').toEqual([]);
       expect.soft(foreign, 'requests to another origin').toEqual([]);
 
-      const tasks = await page.evaluate(() => window.longTasks ?? []);
+      // The test opens nothing any more: only the page itself can cut this measure, and that is then the failure to show.
+      const tasks = await page.evaluate(() => window.longTasks ?? []).catch(async (error: unknown) => {
+        if (await documents.cut()) return [];
+        throw error;
+      });
+      await documents.settled();
+      expect.soft(documents.alone, 'the page was loaded again by itself, without the test').toEqual([]);
       const longest = tasks.sort((a, b) => b.duration - a.duration)[0];
       const description = longest
         ? `${Math.round(longest.duration)} ms, ${(longest.start / 1000).toFixed(1)} s after the page opened`

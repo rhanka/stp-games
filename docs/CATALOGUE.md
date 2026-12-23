@@ -131,4 +131,4 @@ how a large one is removed, is in [LOADING.md](LOADING.md).
 One `localStorage` entry, `stp-games.catalogue`: `{ version: 1, pinned, sort, played }`. `played` holds the start of the last round of each
 game, no score. A damaged field falls back to its default, and an entry of another version is ignored. Without storage, choices last for the
 visit. "Effacer mes choix", at the end of the catalogue, removes the entry. The [ratings](RATINGS.md) have an entry of
-their own, which it leaves.
+their own, which it leaves, and so does the choice of [2D or 3D](GAME_CONTRACT.md) of each game.

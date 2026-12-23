@@ -5,7 +5,7 @@ import './shell/theme/scenery.css';
 import { render } from 'preact';
 import { GLRenderer } from './gl/renderer';
 import { followInstall } from './pwa/install';
-import { readPacks } from './pwa/pack';
+import { readPacks, readScene } from './pwa/pack';
 import { App } from './shell/App';
 import { keepUpToDate } from './shell/autoUpdate';
 import { loadPictures } from './shell/catalogue/pictures';
@@ -13,6 +13,7 @@ import { takePlace } from './shell/catalogue/place';
 import { followColorMode } from './shell/colorMode';
 import { games } from './shell/games';
 import { library } from './shell/library';
+import { prepareScene, whenQuiet } from './shell/loading/early';
 import { followHash } from './shell/router';
 import { placeIcons } from './shell/theme/Icon';
 
@@ -31,7 +32,7 @@ if (packs) {
     fetch: (url, init) => fetch(url, init),
     caches: window.caches,
     storage: navigator.storage,
-  });
+  }, readScene(meta('packs')));
   const look = () => void library.look();
   // The worker has just stored the small games, or another tab a large one.
   navigator.serviceWorker?.addEventListener('controllerchange', look);
@@ -52,5 +53,6 @@ if (debug === 'ergo' || debug === 'ergo-data') {
 const scrollBack = takePlace();
 render(<App games={games} version={meta('version')} />, document.getElementById('app')!);
 scrollBack();
+if (packs) whenQuiet(() => void prepareScene(library));
 // The service worker exists only in a build.
 if (import.meta.env.PROD) keepUpToDate(import.meta.url);

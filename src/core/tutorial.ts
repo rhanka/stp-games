@@ -83,6 +83,11 @@ export function createTutorial(module: GameModule, view?: string): Tutorial | nu
         view = options.vue; // also when the game has ended and is not created again
         return options;
       },
+      keep(changes) {
+        const options = session.keep(changes);
+        view = options.vue;
+        return options;
+      },
       block(reason) {
         session.block(reason);
         // There is no pause panel here: the game goes on as soon as the display is back.

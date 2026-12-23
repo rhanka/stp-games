@@ -1,12 +1,16 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { testTheme } from '../core/testing';
+import { SceneRenderer } from '../gl3d/renderer';
 import { GLRenderer } from './renderer';
+
+/** Position, place in the box, box, colour, kind. */
+const FLOATS_PER_VERTEX = 13;
 
 afterEach(() => vi.unstubAllGlobals());
 
 /** Accepts every call: only the context events matter here. */
 const fakeContext = () => new Proxy({}, {
-  get: (_, name) => (name === 'isContextLost' ? () => false : /^[A-Z0-9_]+$/.test(String(name)) ? 1 : () => (name === 'getExtension' ? null : {})),
+  get: (_, name) => (name === 'isContextLost' ? () => false : name === 'checkFramebufferStatus' ? () => 1 : /^[A-Z0-9_]+$/.test(String(name)) ? 1 : () => (name === 'getExtension' ? null : {})),
   set: () => true,
 });
 
@@ -16,7 +20,7 @@ function setup(context: object | null) {
   const onLost = vi.fn();
   const onRestore = vi.fn();
   const create = (scene = false) => new GLRenderer(canvas as unknown as HTMLCanvasElement, {
-    view: { width: 10, height: 10 }, theme: testTheme, reducedMotion: false, scene, onLost, onRestore,
+    view: { width: 10, height: 10 }, theme: testTheme, reducedMotion: false, scene: scene ? SceneRenderer : undefined, onLost, onRestore,
   });
   return { canvas, create, onLost, onRestore };
 }
@@ -36,14 +40,17 @@ it('reports a lost context, asks for its return, then reports the return', () =>
   expect(onLost).toHaveBeenCalledOnce();
 });
 
-/** Refuses the program number `refused` (from 1: the 2D one, then the two of the scene), and knows the objects that are left. */
+/**
+ * Refuses the programs whose numbers are in `refused`, and knows the objects that are left. From 1: the 2D one, the soft discs, the
+ * lights, the backdrop, the two maps; the simple rendering comes after a refused one of the lights.
+ */
 function countingContext() {
   const live = new Set<object>();
-  const context = { refused: 0, programs: 0, live };
+  const context = { refused: [] as number[], programs: 0, live };
   const gl = new Proxy(fakeContext(), {
     get: (target, key) => {
       const name = String(key);
-      if (name === 'getProgramParameter') return () => context.programs !== context.refused;
+      if (name === 'getProgramParameter') return () => !context.refused.includes(context.programs);
       if (name.startsWith('create')) {
         return () => {
           if (name === 'createProgram') context.programs++;
@@ -59,20 +66,21 @@ function countingContext() {
   return { gl, context };
 }
 
-it.each([1, 2, 3])('leaves nothing on the context when the program %i fails, and can then open in 2D', (refused) => {
+it.each([[[1]], [[2]], [[3, 4]], [[4, 5]], [[5, 6]], [[6, 7]]])('leaves nothing on the context when the programs %j fail, and can then open in 2D', (refused) => {
   const { gl, context } = countingContext();
   const { create } = setup(gl);
   context.refused = refused;
   expect(() => create(true)).toThrow('WebGL program');
   expect([...context.live]).toEqual([]);
-  context.refused = 0;
+  context.refused = [];
   expect(() => create(false)).not.toThrow();
 });
 
 it.each([
-  ['restores the scene', 0, true],
-  ['goes on in 2D when the first program of the scene fails', 2, false],
-  ['goes on in 2D when the second program of the scene fails', 3, false],
+  ['restores the scene', [], true],
+  ['keeps the scene without its lights when they fail', [3], true],
+  ['goes on in 2D when the soft discs fail', [2], false],
+  ['goes on in 2D when the simple rendering fails too', [3, 4], false],
 ])('after a lost context, %s', (_, refused, restored) => {
   const { gl, context } = countingContext();
   const { canvas, create, onRestore } = setup(gl);
@@ -106,6 +114,64 @@ it('draws another view with the same context, and says when it could not draw', 
   expect(draw).toHaveBeenCalledOnce();
 });
 
+it('covers the whole canvas with a clear that fades, around the box of the game too', () => {
+  const sheets: number[][] = [];
+  const context = new Proxy(fakeContext(), {
+    get: (target, name) => (name === 'bufferSubData'
+      ? (_: number, __: number, data: Float32Array, from: number) => {
+        const corners = Array.from({ length: 6 }, (_, i) => [data[from + i * FLOATS_PER_VERTEX], data[from + i * FLOATS_PER_VERTEX + 1]]);
+        for (const pick of [0, 1]) sheets.push([Math.min(...corners.map((at) => at[pick])), Math.max(...corners.map((at) => at[pick]))]);
+      }
+      : Reflect.get(target, name)),
+  });
+  const renderer = setup(context).create();
+  // One CSS px for a unit: the box starts 20 px from the left and 30 from the top.
+  renderer.resize(100, 200, 1, { x: 20, y: 30, width: 10 });
+  renderer.frame((r) => {
+    r.opacity(0.5);
+    r.clear();
+  });
+  expect(sheets[0][0]).toBeLessThanOrEqual(-20);
+  expect(sheets[0][1]).toBeGreaterThanOrEqual(80);
+  expect(sheets[1][0]).toBeLessThanOrEqual(-30);
+  expect(sheets[1][1]).toBeGreaterThanOrEqual(170);
+});
+
 it('throws when WebGL2 is not available', () => {
   expect(setup(null).create).toThrow('WebGL2 is not available');
+});
+
+it('fades what follows an opacity, lets the scene show through a clear, and starts each frame afresh', () => {
+  const frames: { alphas: number[]; clears: number }[] = [];
+  const now = { alphas: [] as number[], clears: 0 };
+  const context = new Proxy(fakeContext(), {
+    get: (target, name) => {
+      if (name === 'clear') return () => void now.clears++;
+      if (name === 'bufferSubData') {
+        return (_: number, __: number, data: Float32Array, from: number, length: number) => {
+          const used = data.subarray(from, from + length);
+          for (let i = FLOATS_PER_VERTEX - 2; i < used.length; i += FLOATS_PER_VERTEX * 6) now.alphas.push(used[i]);
+        };
+      }
+      return Reflect.get(target, name);
+    },
+  });
+  const renderer = setup(context).create();
+  renderer.resize(10, 10, 1);
+  for (let i = 0; i < 2; i++) {
+    Object.assign(now, { alphas: [], clears: 0 });
+    renderer.frame((r) => {
+      r.rect(0, 0, 4, 4, [1, 1, 1, 1]);
+      r.opacity(0.5);
+      r.clear();
+      r.rect(0, 0, 4, 4, [1, 1, 1, 0.5]);
+      r.opacity(1);
+      r.rect(0, 0, 4, 4, [1, 1, 1, 1]);
+      if (i === 0) r.opacity(0.25);
+    });
+    frames.push({ ...now });
+  }
+  // The clear of the frame itself, then the one that fades: a sheet over what is there.
+  expect(frames[0]).toEqual({ alphas: [1, 0.5, 0.25, 1], clears: 1 });
+  expect(frames[1]).toEqual(frames[0]);
 });

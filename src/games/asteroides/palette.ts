@@ -65,14 +65,12 @@ export function vivid(color: Color, amount: number): Color {
   return [at(0), at(1), at(2), color[3]];
 }
 
-/** For what gives light: even its sides turned away from the star stay bright. */
-const glow = ([r, g, b, a]: Color): Color => [r * 1.5, g * 1.5, b * 1.5, a];
-/** The same without shading: a flat drawing takes channels from 0 to 1 only. */
+/** What gives light, in a flat drawing: stronger, and still with channels from 0 to 1. */
 const flatGlow = ([r, g, b, a]: Color): Color => [Math.min(1, r * 1.5), Math.min(1, g * 1.5), Math.min(1, b * 1.5), a];
 
-/** `flat` is for the 2D view. */
+/** `flat` is for the 2D view. The 3D view takes the colours as they are: its renderer adds the light. */
 export function createPalette(theme: Theme, flat = false): Palette {
-  const glowing = flat ? flatGlow : glow;
+  const glowing = flat ? flatGlow : (color: Color) => color;
   const { dark } = theme;
   const ink = dark ? theme.background : theme.inverse;
   const bright = dark ? theme.inverse : theme.background;

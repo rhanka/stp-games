@@ -3,18 +3,19 @@
 import { expect, it } from 'vitest';
 
 const sources = import.meta.glob<string>(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.e2e.ts', '!../**/test*.ts', '!../**/*.d.ts'], { query: '?raw', import: 'default', eager: true });
-const LAZY = /\bimport\s*\(|import\.meta\.glob|new (Shared)?Worker\(|\bimportScripts\(|\bfetch\(|XMLHttpRequest|new (Image|Audio|FontFace|EventSource|WebSocket)\b|new URL\([^)]*import\.meta\.url|\?url\b|\?worker\b/;
+const LAZY = /\bimport\s*\(|import\.meta\.glob|new (Shared)?Worker\(|\bimportScripts\(|\bfetch\(|XMLHttpRequest|new (Image|Audio|FontFace|EventSource|WebSocket)\b|new URL\([^)]*import\.meta\.url|\?url\b|modulepreload|\?worker\b/;
 /** Runs when the site is built, never in the page. */
 const isBuildOnly = (path: string) => path.startsWith('../shell/build/') || path === './plugin.ts' || path === './packs.ts';
 const page = Object.entries(sources).filter(([path]) => !isBuildOnly(path));
 
-it('loads files from five places only, and from no game, no renderer and no session', () => {
+it('loads files from six places only, and from no game, no renderer and no session', () => {
   expect(page.length).toBeGreaterThan(100);
   expect(page.filter(([, code]) => LAZY.test(code)).map(([path]) => path).sort()).toEqual([
     './library.ts', // downloads the files of a game, before it opens
     '../main.tsx', // gives `fetch` to the library, and loads the ergonomics debugger when the address asks for it
     '../shell/catalogue/pictures.ts', // asked for before the first display; nothing depends on it
     '../shell/games.ts', // imports the code of a game
+    '../shell/loading/early.ts', // the 3D part before the first 3D game, which has it in its own list: nothing depends on it
     '../shell/theme/pictures.ts', // the addresses of the painted pictures, all decoration: a missing one leaves a quiet ground
   ].sort());
 });

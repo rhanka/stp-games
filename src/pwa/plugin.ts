@@ -1,6 +1,6 @@
 import type { Logger, Plugin } from 'vite';
 import type { Pack } from './pack.ts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findLater, findPacks, type GameWeight, packsMeta, SPARE, transferSize } from './packs.ts';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findLater, findPacks, findScene, type GameWeight, packsMeta, SPARE, transferSize } from './packs.ts';
 
 /** The part of the bundler file API used here. */
 export interface FileSystem {
@@ -30,20 +30,24 @@ async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promis
   return nested.flat().sort();
 }
 
-/** Reads the files of each game in `directory`, and writes their list in the page. */
-export async function writePacks(fs: FileSystem, directory: string, games: readonly GameWeight[], files: ReadonlyMap<string, readonly string[]>): Promise<Pack[]> {
+const inPage = (path: string) => `./${encodeURI(path)}`;
+
+/** Reads the files of each game in `directory`, and writes their list in the page. `scene` names those of the 3D part. */
+export async function writePacks(
+  fs: FileSystem, directory: string, games: readonly GameWeight[], files: ReadonlyMap<string, readonly string[]>, scene: readonly string[] = [],
+): Promise<Pack[]> {
   const packs = await Promise.all(games.map(async ({ id, weight }): Promise<Pack> => ({
     id,
     ...(weight === 'large' && { large: true }),
     files: await Promise.all(files.get(id)!.map(async (path) => {
       const data = await fs.readFile(`${directory}/${path}`);
-      return [`./${encodeURI(path)}`, await integrityOf(data), data.length] as const;
+      return [inPage(path), await integrityOf(data), data.length] as const;
     })),
   })));
   packs.sort((a, b) => (a.id < b.id ? -1 : 1));
   const page = new TextDecoder().decode(await fs.readFile(`${directory}/index.html`));
   if (page.split('</head>').length !== 2) throw new Error('index.html must contain </head> exactly once');
-  await fs.writeFile(`${directory}/index.html`, page.replace('</head>', () => `${packsMeta(packs)}\n  </head>`));
+  await fs.writeFile(`${directory}/index.html`, page.replace('</head>', () => `${packsMeta(packs, scene.map(inPage))}\n  </head>`));
   return packs;
 }
 
@@ -91,10 +95,12 @@ export function serviceWorker(cards: () => Promise<{ meta: GameWeight }[]> = asy
         if (!dir) throw new Error('The service worker needs an output directory');
         const games = (await cards()).map(({ meta }) => meta);
         const files = findPacks(bundle as unknown as Bundle, games);
-        const packs = await writePacks(this.fs, dir, games, files);
+        const scene = findScene(bundle as unknown as Bundle);
+        const packs = await writePacks(this.fs, dir, games, files, scene);
         const sizes = new Map(await Promise.all([...new Set([...Object.keys(bundle), 'index.html'])].map(async (path) =>
           [path, isPublished(path) ? transferSize(path, await this.fs.readFile(`${dir}/${path}`)) : 0] as const)));
-        logger.info(`Sizes as transferred\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, findLater(bundle as unknown as Bundle, files))}`);
+        const later = findLater(bundle as unknown as Bundle, files);
+        logger.info(`Sizes as transferred\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, later, scene)}`);
         const template = new TextDecoder().decode(await this.fs.readFile(`${root}/src/pwa/sw.js`));
         await writeServiceWorker(this.fs, template, dir, packs);
       },

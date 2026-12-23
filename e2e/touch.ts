@@ -26,14 +26,21 @@ interface Shielded {
   stpShield?: () => string | null;
 }
 
+interface Wanted {
+  /** The only element that can be touched. */
+  selector: string;
+  /** Whose place the touch is given in: the canvas of a 3D game is larger than its box, and goes on under the buttons of the page. */
+  place: string;
+}
+
 /** Runs in the page, as text: it cannot use anything defined outside. From here on, only this element can be touched. */
-export function raiseShield(selector: string): Aim {
+export function raiseShield({ selector, place }: Wanted): Aim {
   const shielded = window as Window & Shielded;
   shielded.stpShield?.();
   if (document.querySelector('.end')) return 'ended';
   const wanted = document.querySelector(selector);
-  const box = wanted?.getBoundingClientRect();
-  if (!box || box.width === 0 || box.height === 0) return 'missing';
+  const box = document.querySelector(place)?.getBoundingClientRect();
+  if (!wanted || !box || box.width === 0 || box.height === 0) return 'missing';
 
   const moves = ['pointermove', 'touchmove', 'mousemove'];
   const types = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click', ...moves];
@@ -43,7 +50,7 @@ export function raiseShield(selector: string): Aim {
     // A browser also sends moves by itself, when the page changes under a pointer: they tell nothing about the touch.
     const move = moves.includes(event.type);
     // Once its start was stopped, nothing of the touch goes through, wherever it moves.
-    if (event.target === wanted && stopped === null) {
+    if (wanted.contains(event.target as Node) && stopped === null) {
       if (!move) given = true;
       return;
     }
@@ -71,12 +78,16 @@ export async function lowerShield(): Promise<{ stopped: string | null; ended: bo
 
 type Evaluating = Pick<Page, 'evaluate'>;
 
-/** Gives a touch to the canvas and to nothing else. Throws `RoundEnded` when the round ended before it. */
-export const touchCanvas = (page: Evaluating, touch: (canvas: Box) => Promise<void>) => touchOnly(page, '.stage canvas', 'the canvas', touch);
+/**
+ * Gives a touch to the canvas and to nothing else, never to the buttons of the view beside the board. `touch` gets the box of the
+ * game. Throws `RoundEnded` when the round ended before it.
+ */
+export const touchCanvas = (page: Evaluating, touch: (board: Box) => Promise<void>) =>
+  touchOnly(page, '.stage canvas', 'the canvas', touch, '.stage .board');
 
-/** The same for any element of a round in progress. `name` is for the messages. */
-export async function touchOnly(page: Evaluating, selector: string, name: string, touch: (place: Box) => Promise<void>) {
-  const aim = await page.evaluate(raiseShield, selector);
+/** The same for any element of a round in progress, which gets the touch in its own box. `name` is for the messages. */
+export async function touchOnly(page: Evaluating, selector: string, name: string, touch: (place: Box) => Promise<void>, place = selector) {
+  const aim = await page.evaluate(raiseShield, { selector, place });
   if (aim === 'ended') throw new RoundEnded();
   if (aim === 'missing') throw new Error(`Not displayed: ${name}`);
   try {
