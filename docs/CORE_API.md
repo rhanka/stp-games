@@ -14,6 +14,7 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `createIsometricCamera`, `createPerspectiveCamera`, `approach` | `../../gl3d/camera` |
 | `pickRay`, `pickGround`, `pickCell`, `project` | `../../gl3d/picking` |
 | `createSeatedCamera`, `createBoardCamera`, `pickSquare`, `findOpenSpot`, `createOpenSpots`, `projectBadge`, `projectLabel`, `firstSides`, `followSides`, `drawBoard`, `drawTable`, `drawArc`, `pushPiece`, marks | `../../gl3d/board/board` |
+| `seenStep` | `../../gl3d/board/keys` |
 | `seatColors`, `createArc`, `drawHelp` | `../../gl3d/board/seat` |
 | `createOrbit`, only for a scene that is not a board | `../../gl3d/orbit` |
 | `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |
@@ -310,6 +311,8 @@ Both cameras are an `Orbit` (`src/gl3d/orbit.ts`): plain state, tested without a
   The rules, the clock, the selection and the playback know nothing about it. A touch ends the change at once. Call `endChange` before
   the `outcome`, because `update` stops there.
 - **Limits**: 28 to 78 degrees above the horizon, all the way around. The board keeps its corners in view at every angle.
+- **Arrow keys**: `seenStep(size, yaw, across, down)` gives the step on the board for an arrow of the screen, with the yaw of the camera as it is shown now:
+  the nearest of the four sides decides. On one row, left and right change sides behind the board, and exactly from the side they are those of the front.
 - **Marks**: `createOpenSpots` gives `findOpenSpot` for each square and lets a mark glide while the board turns.
 - **Arc**: `drawArc` draws, on the table, a handle that shows the direction. `createArc` in `seat.ts` fades it after the first turn.
 - **Reduced motion**: every goal is reached in one `update`, and nothing glides.

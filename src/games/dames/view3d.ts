@@ -10,6 +10,7 @@ import {
   pickSquare, projectBadge, pushPiece, rowZ,
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
+import { type BoardStep, seenStep } from '../../gl3d/board/keys';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
 import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/board/seat';
 import type { Orbit } from '../../gl3d/orbit';
@@ -101,6 +102,8 @@ export interface View3D {
   readonly camera: Orbit;
   /** True while something is still seen moving in the scene. */
   readonly busy: boolean;
+  /** The step on the board for an arrow, `across` to the right of the screen and `down` towards the player, as the board is shown now. */
+  step(across: number, down: number): BoardStep;
   /**
    * Dark square meant by a touch, or null, as the board is shown now: a useful one first, or else the nearest. A dragged piece aims
    * at squares, not at other pieces.
@@ -271,6 +274,7 @@ export function createView3D(table: Table): View3D {
 
   return {
     camera,
+    step: (across, down) => seenStep(SIZE, camera.camera.pose.yaw, across, down),
     get busy() { return !isFlat() && playback.busy; },
     squareAt(x, y, isUseful, dragging) {
       scene = table.scene();

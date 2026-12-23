@@ -11,6 +11,7 @@ import {
   drawDot, drawDust, drawFrame, drawRing, drawTable, firstSides, followSides, pickSquare, projectBadge, projectLabel, pushPiece, rowZ,
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
+import { type BoardStep, seenStep } from '../../gl3d/board/keys';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
 import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/board/seat';
 import type { Orbit } from '../../gl3d/orbit';
@@ -106,6 +107,8 @@ export interface View3D {
   readonly camera: Orbit;
   /** True while something is still seen moving in the scene. */
   readonly busy: boolean;
+  /** The step on the board for an arrow, `across` to the right of the screen and `down` towards the player, as the board is shown now. */
+  step(across: number, down: number): BoardStep;
   /** Square meant by a touch, or -1, as the board is shown now. A dragged piece aims at squares, not at other pieces. */
   squareAt(x: number, y: number, isUseful: (square: number) => boolean, dragging: boolean): number;
   /** True when the event turned the view: the game ignores it. `isFree`: outside its own buttons. */
@@ -279,6 +282,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
   return {
     camera,
     get busy() { return !isFlat() && playback.busy; },
+    step: (across, down) => seenStep(SIZE, camera.camera.pose.yaw, across, down),
     input: (event, isUseful, isFree) => camera.input(event, (x, y) => isFree(x, y) && isOpen(x, y, isUseful)),
     isOpen,
     squareAt: (x, y, isUseful, dragging) =>

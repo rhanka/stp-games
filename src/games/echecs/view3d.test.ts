@@ -998,6 +998,57 @@ describe('camera', () => {
 });
 
 describe('two players around a board that turns', () => {
+describe('the arrows on a board that the player has turned', () => {
+  const ARROWS = { right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1] } as const;
+  const at = (game: ChessGame, name: string) => { game.focus = { square: squareFrom(name), onButton: false }; };
+  /** How far the square under the keyboard goes on the picture, for each arrow. */
+  const seenMoves = (game: ChessGame) => Object.keys(ARROWS).map((key) => {
+    at(game, 'd4');
+    const [x, y] = shownCentre(game, 'd4', 0);
+    press(game, key as keyof typeof ARROWS);
+    const [toX, toY] = shownCentre(game, squareName(game.focus!.square), 0);
+    return [toX - x, toY - y];
+  });
+
+  it('go where the player sees them go, from every side and for both players', () => {
+    for (const [fen, bottom] of [[undefined, WHITE], ['4k3/8/8/8/8/8/8/4K2R b - - 0 1', BLACK]] as const) {
+      for (let side = 0; side < 360; side += 90) for (const away of [-30, 0, 30]) {
+        const game = start({ plateau: 'tourne' }, fen);
+        expect(game.bottom).toBe(bottom);
+        turnBy(game.view, side + away);
+        seenMoves(game).forEach(([x, y], i) => {
+          const [across, down] = Object.values(ARROWS)[i];
+          expect([side + away, i, x * across + y * down > Math.abs(x * down + y * across)]).toEqual([side + away, i, true]);
+        });
+      }
+    }
+  });
+
+  it('stay the arrows of the player in 2D, whatever the turn in 3D', () => {
+    const game = start({ vue: '2d' });
+    turnBy(game.view, 90);
+    for (const [key, name] of [['right', 'e4'], ['down', 'd3'], ['left', 'c4'], ['up', 'd5']] as const) {
+      at(game, 'd4');
+      press(game, key);
+      expect(squareName(game.focus!.square)).toBe(name);
+    }
+  });
+
+  it('reach the button under the board by the edge that is at the bottom, and by no other', () => {
+    for (const [yaw, bottom] of [[0, 'd1'], [90, 'h4'], [180, 'd8'], [270, 'a4']] as const) {
+      const game = start();
+      turnBy(game.view, yaw);
+      for (const name of ['d1', 'h4', 'd8', 'a4']) for (const key of ['up', 'left', 'right', 'down'] as const) {
+        at(game, name);
+        press(game, key);
+        expect([yaw, name, key, game.focus!.onButton]).toEqual([yaw, name, key, key === 'down' && name === bottom]);
+      }
+      press(game, 'up');
+      expect(game.focus!.onButton).toBe(false);
+    }
+  });
+});
+
   const steps = (game: ChessGame, count: number) => { for (let i = 0; i < count; i++) game.update(STEP); };
   /** The move, its answer, and a first position where the move gives check, which takes longer to show. */
   const openings = [['e2e4', 'e7', 'e5', undefined], ['a1a8', 'g8', 'g7', '6k1/8/8/8/8/8/8/R5K1 w - - 0 1']] as const;

@@ -315,14 +315,10 @@ export class DamesGame implements GameInstance, Table {
       this.describeCursor();
       return;
     }
-    const turnRound = this.flipped ? -1 : 1;
-    let next = this.cursor;
-    if (action === 'up' || action === 'down') {
-      next += (action === 'up' ? -5 : 5) * turnRound;
-    } else {
-      next += (action === 'left' ? -1 : 1) * turnRound;
-      if (rowOf(next) !== rowOf(this.cursor)) next = this.cursor;
-    }
+    const { columns, rows } = this.solid.step(action === 'right' ? 1 : action === 'left' ? -1 : 0, action === 'down' ? 1 : action === 'up' ? -1 : 0);
+    // Five dark squares in a row: along it, or to the next one.
+    let next = this.cursor + columns + 5 * rows;
+    if (rows === 0 && rowOf(next) !== rowOf(this.cursor)) next = this.cursor;
     if (next >= 0 && next < 50) this.cursor = next;
     this.cursorShown = true;
     this.describeCursor();

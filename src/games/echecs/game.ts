@@ -312,11 +312,11 @@ export class ChessGame implements GameInstance, Scene {
     } else if (focus.onButton) {
       if (action === 'up') focus.onButton = false;
     } else {
-      const shown = this.bottom === WHITE ? focus.square : 63 - focus.square;
-      const row = (shown >> 3) + (action === 'down' ? 1 : action === 'up' ? -1 : 0);
-      const col = (shown & 7) + (action === 'right' ? 1 : action === 'left' ? -1 : 0);
-      if (row > 7) focus.onButton = true;
-      else if (row >= 0 && col >= 0 && col < 8) focus.square = this.bottom === WHITE ? row * 8 + col : 63 - row * 8 - col;
+      const { columns, rows } = this.solid.step(action === 'right' ? 1 : action === 'left' ? -1 : 0, action === 'down' ? 1 : action === 'up' ? -1 : 0);
+      const row = (focus.square >> 3) + rows;
+      const col = (focus.square & 7) + columns;
+      if (row >= 0 && row < 8 && col >= 0 && col < 8) focus.square = row * 8 + col;
+      else if (action === 'down') focus.onButton = true; // the button is under the board, on the side of the player
       this.lastFocus = focus.square;
     }
   }

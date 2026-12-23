@@ -331,6 +331,31 @@ describe('touch', () => {
   });
 });
 
+describe('the arrows on a board that the player has turned', () => {
+  const ARROWS = { right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1] } as const;
+  const cursorOf = (game: DamesGame) => Number(/^Case (\d+)/.exec(game.status.value)![1]) - 1;
+
+  it('go where the player sees them go, from every side, and reach every row', () => {
+    for (const vue of ['2d', '3d']) for (let side = 0; side < 360; side += 90) for (const away of [-40, 0, 40]) {
+      const game = start({ vue });
+      turnBy(game, side + away);
+      press(game, 'primary');
+      const seen = new Set<string>();
+      for (const key of ['up', 'right', 'down', 'left'] as const) {
+        const { x, y } = game.centre(cursorOf(game));
+        // To the next row, the step is on a slant: over two of them, the slants cancel out.
+        press(game, key);
+        press(game, key);
+        const next = game.centre(cursorOf(game));
+        const [across, down] = ARROWS[key];
+        expect([vue, side + away, key, (next.x - x) * across + (next.y - y) * down > 0]).toEqual([vue, side + away, key, true]);
+        seen.add(key);
+      }
+      expect([vue, side + away, seen.size]).toEqual([vue, side + away, 4]);
+    }
+  });
+});
+
 describe('the board of the next player', () => {
   it('turns after the move when it is asked for, in both views', () => {
     for (const vue of ['2d', '3d']) {
