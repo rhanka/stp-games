@@ -116,12 +116,12 @@ const CHOOSERS = ['plan.ts', 'units.ts', 'proof.ts', 'published.ts'].map((file) 
 export const UNSEEN: ReadonlySet<string> = new Set(`
   e2e/play.ts e2e/simulate.ts e2e/visual/make-sheet.ts e2e/visual/sheet.ts e2e/wide/cost.qa.ts e2e/wide/wide.qa.ts playwright.wide.config.ts
   src/audio/testing.ts src/audio/worlds/render.ts src/ergo/approximate.ts src/gl3d/board/events.ts src/gl3d/testContext.ts src/gl3d/testFill.ts
-  src/gl3d/testing.ts src/pwa/testSite.ts src/shell/build/virtual.d.ts src/shell/catalogue/card.ts src/shell/fonts/caprasimo-LICENSE.txt
+  src/gl3d/testing.ts src/pwa/testSite.ts src/core/look.ts src/shell/build/virtual.d.ts src/shell/catalogue/card.ts src/shell/fonts/caprasimo-LICENSE.txt
   src/shell/fonts/gabarito-LICENSE.txt src/shell/learning/testStorage.ts src/shell/testPage.ts src/voice/check.ts src/core/teacher.ts src/narrative/check.ts src/narrative/format.ts src/narrative/testing.ts
 `.trim().split(/\s+/));
 
-/** The three files that go through all the games by a pattern: the catalogue of the page, the one of its build, and the list of the unit tests. In one text, as above. */
-const LOADERS: ReadonlySet<string> = new Set('src/shell/games.ts src/shell/build/modules.ts vite.config.ts'.split(' '));
+/** The files that go through all the games by a pattern: the catalogue of the page, the one of its build, their looks, and the list of the unit tests. In one text, as above. */
+const LOADERS: ReadonlySet<string> = new Set('src/shell/games.ts src/shell/build/modules.ts src/shell/build/looks.ts vite.config.ts'.split(' '));
 /** Whether a file only lists the games when it reaches one by a pattern, as a unit test also does. From any other file, such a pattern is a true use of each game. */
 export const isList = (by: string) => LOADERS.has(by) || isTest(by);
 

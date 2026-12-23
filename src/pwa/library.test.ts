@@ -283,7 +283,7 @@ const SOLID = `${base}assets/solid.js`;
 
 it('downloads the 3D part once for the page and the games that ask for it at the same time', async () => {
   const { library, arrive, count, state, caches } = await setup3D();
-  const early = library.ensureScene();
+  const early = library.ensureEarly();
   const games = [library.ensure('a'), library.ensure('b')];
   await vi.waitFor(() => expect([state('a'), state('b')]).toEqual([{ phase: 'loading', done: 1 }, { phase: 'loading', done: 1 }]));
   arrive();
@@ -292,7 +292,7 @@ it('downloads the 3D part once for the page and the games that ask for it at the
   expect(count()).toBe(1);
   expect(caches!.paths(base)).toEqual(['assets/a.js', 'assets/b.js', 'assets/solid.js']);
   // Nor again later.
-  expect(await library.ensureScene()).toEqual([SOLID]);
+  expect(await library.ensureEarly()).toEqual([SOLID]);
   expect(await library.ensure('a')).toBe(true);
   expect(count()).toBe(1);
 });
@@ -305,7 +305,7 @@ it.each([[true, 1], [true, 2], [false, 1]])('asks once again for a 3D part that 
   fetch.mockImplementation((url, init) => (url === SOLID
     ? Promise.race([plain(url, init), new Promise<Response>((_, reject) => (cut = () => reject(new TypeError('Failed to fetch'))))])
     : plain(url, init)));
-  const scene = early ? library.ensureScene() : undefined;
+  const scene = early ? library.ensureEarly() : undefined;
   if (early) await vi.waitFor(() => expect(count()).toBe(1));
   const games = [library.ensure('a'), library.ensure('b')];
   for (let turn = 1; turn <= cuts; turn++) {
@@ -327,12 +327,12 @@ it('gives no address to read ahead when the 3D part could not be stored', async 
   caches.refuse = new Error('refused');
   const { library, arrive } = await setup3D({ caches });
   arrive();
-  expect(await library.ensureScene()).toEqual([]);
+  expect(await library.ensureEarly()).toEqual([]);
 });
 
 it('does not hold a new version for the early download, and tells the game that joins it what has come', async () => {
   const { library, arrive, count } = await setup3D();
-  const early = library.ensureScene();
+  const early = library.ensureEarly();
   await vi.waitFor(() => expect(count()).toBe(1));
   expect(library.busy.value).toBe(false);
   const seen: number[] = [];
@@ -367,7 +367,7 @@ it('says nothing when the early download fails, then gives the state of any game
   const { library, fetch, state } = await setup3D();
   const plain = fetch.getMockImplementation()!;
   fetch.mockRejectedValue(new TypeError('Failed to fetch'));
-  expect(await library.ensureScene()).toEqual([]);
+  expect(await library.ensureEarly()).toEqual([]);
   expect(state('a').phase).toBe('absent');
   expect(console.error).not.toHaveBeenCalled();
   expect(await library.ensure('a')).toBe(false);

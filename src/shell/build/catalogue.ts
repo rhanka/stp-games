@@ -4,6 +4,7 @@ import { type Language, LANGUAGES } from '../../core/i18n';
 import type { GameCard } from '../catalogue/card';
 import type { Picture } from '../catalogue/picture';
 import { toCard } from './card';
+import { unsaid } from './looks';
 import { modules } from './modules';
 import type { Solid } from '../catalogue/solid';
 import { recordPicture } from './pictures';
@@ -46,6 +47,9 @@ export function byShelf(made: Readonly<Record<Language, Pick<CatalogueData, 'car
   }
   return files;
 }
+
+/** What the games did not say of their look: the build prints it. */
+export const unsaidLooks = () => unsaid(Object.keys(modules));
 
 /** Those that a painted box replaces: the page asks for them only when a box cannot be loaded. */
 export const behindBox = (pictures: CatalogueData['pictures'], painted: ReadonlySet<string> = boxes) =>

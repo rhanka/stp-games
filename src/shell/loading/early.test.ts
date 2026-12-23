@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { stops } from '../../pwa/update';
-import { prepareScene, whenQuiet } from './early';
+import { prepareEarly, whenQuiet } from './early';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -66,19 +66,19 @@ const worker = (controller: unknown) => Object.assign(new EventTarget(), { contr
 
 it('has the browser read the files that came, and does nothing without them', async () => {
   const links = openPage(worker({}));
-  await prepareScene({ ensureScene: async () => [] });
+  await prepareEarly({ ensureEarly: async () => [] });
   expect(links).toEqual([]);
-  await prepareScene({ ensureScene: async () => [SOLID] });
+  await prepareEarly({ ensureEarly: async () => [SOLID] });
   expect(links).toMatchObject([{ rel: 'modulepreload', crossOrigin: '', href: SOLID }]);
 });
 
 it('does not download the part a second time while no worker answers the page', async () => {
   const none = openPage();
-  await prepareScene({ ensureScene: async () => [SOLID] });
+  await prepareEarly({ ensureEarly: async () => [SOLID] });
   expect(none).toEqual([]);
   const first = worker(null);
   const links = openPage(first);
-  await prepareScene({ ensureScene: async () => [SOLID] });
+  await prepareEarly({ ensureEarly: async () => [SOLID] });
   expect(links).toEqual([]);
   first.dispatchEvent(new Event('controllerchange')); // the end of the first install
   first.dispatchEvent(new Event('controllerchange'));
@@ -87,7 +87,7 @@ it('does not download the part a second time while no worker answers the page', 
 
 it('has the part read again when the page itself has cut it, and only then', async () => {
   const links = openPage(worker({}));
-  await prepareScene({ ensureScene: async () => [SOLID] });
+  await prepareEarly({ ensureEarly: async () => [SOLID] });
   const [cut] = links;
   stops.value++;
   cut.onerror();

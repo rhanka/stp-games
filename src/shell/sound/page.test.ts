@@ -5,8 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Engine } from '../../audio/engine';
 import type { Session } from '../../core/session';
 import { modules } from '../build/modules';
+import { worldOf } from '../look';
 import { all, click, installPage, one, page, submit } from '../testPage';
-import { worldOf } from './worlds';
 
 let shown: Session;
 vi.mock('../GameCanvas', () => ({
@@ -70,7 +70,7 @@ const LEAVING = {
 
 it.each(Object.keys(modules))('%s waits in silence, until "Reprendre"', async (id) => {
   const module = modules[id];
-  const world = worldOf(id);
+  const world = worldOf(module.meta);
   await act(() => render(h(GamePage, { module, games: [] }), page.root as unknown as Element));
   await act(() => { submit(); });
   await later(100);

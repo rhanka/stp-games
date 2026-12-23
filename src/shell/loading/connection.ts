@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 
+/** Milliseconds: a small file is most often there before anybody could read that it is on its way. */
+export const LATE = 600;
+
 const connected = () => navigator.onLine !== false;
 
 /** Whether the browser believes that it has a connection. `onBack` is called when it comes back. */
