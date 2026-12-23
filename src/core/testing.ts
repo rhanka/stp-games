@@ -67,8 +67,20 @@ export interface RecordingRendererInit {
   reducedMotion?: boolean;
 }
 
+const copies = new WeakMap<object, object>();
+/** The values of an object now. The same copy comes back as long as they do not change: a test can still tell a new object from a kept one. */
+function valuesOf<T extends object>(options: T): T {
+  const last = copies.get(options) as T | undefined;
+  const keys = Object.keys(options) as (keyof T)[];
+  if (last && keys.length === Object.keys(last).length && keys.every((key) => last[key] === options[key])) return last;
+  const copy = { ...options };
+  copies.set(options, copy);
+  return copy;
+}
+
 /**
- * Records drawing calls and throws on a non-finite number, a negative size or a malformed polygon.
+ * Records drawing calls and throws on a non-finite number, a negative size or a malformed polygon. Options are copied: a game may
+ * write the same object again for the next call.
  * Pass `meta.view` as `init` to get the size of a game.
  */
 export function createRecordingRenderer(init: RecordingRendererInit = {}): RecordingRenderer {
@@ -90,12 +102,12 @@ export function createRecordingRenderer(init: RecordingRendererInit = {}): Recor
     rect(...args) {
       const [x, y, width, height, color, options] = args;
       check('rect', [x, y, ...color, options?.rotation ?? 0], [width, height, options?.radius ?? 0, options?.stroke ?? 0]);
-      calls.push({ method: 'rect', args });
+      calls.push({ method: 'rect', args: options ? [x, y, width, height, color, valuesOf(options)] : args });
     },
     circle(...args) {
       const [cx, cy, radius, color, options] = args;
       check('circle', [cx, cy, ...color], [radius, options?.stroke ?? 0]);
-      calls.push({ method: 'circle', args });
+      calls.push({ method: 'circle', args: options ? [cx, cy, radius, color, valuesOf(options)] : args });
     },
     line(...args) {
       const [x1, y1, x2, y2, width, color] = args;
@@ -109,9 +121,9 @@ export function createRecordingRenderer(init: RecordingRendererInit = {}): Recor
       calls.push({ method: 'poly', args: [[...points], color] });
     },
     text(...args) {
-      const [, x, y, size, color] = args;
+      const [value, x, y, size, color, options] = args;
       check('text', [x, y, ...color], [size]);
-      calls.push({ method: 'text', args });
+      calls.push({ method: 'text', args: options ? [value, x, y, size, color, valuesOf(options)] : args });
     },
     measureText(value, size, options) {
       return [...value].length * size * (options?.weight === 'bold' ? 0.6 : 0.55);
@@ -243,4 +255,32 @@ export function checkTutorial(module: GameModule): string[] {
     }
   }
   return problems;
+}
+
+/**
+ * Draws the same picture three times and returns the objects that only the last one gave to the renderer: colours, options, points.
+ * A frame loop should make none. It works with both renderers.
+ */
+export function freshObjects<R extends object>(renderer: R, draw: (renderer: R) => void): string[] {
+  const known = new Set<unknown>();
+  let found: string[] = [];
+  const watched = new Proxy(renderer, {
+    get(target, name) {
+      const value: unknown = Reflect.get(target, name);
+      if (typeof value !== 'function') return value;
+      return (...args: unknown[]) => {
+        for (const arg of args) {
+          if (typeof arg !== 'object' || arg === null || known.has(arg)) continue;
+          known.add(arg);
+          found.push(`${String(name)}: ${JSON.stringify(arg)}`);
+        }
+        return value.apply(target, args) as unknown;
+      };
+    },
+  });
+  for (let frame = 0; frame < 3; frame++) {
+    found = [];
+    draw(watched);
+  }
+  return found;
 }

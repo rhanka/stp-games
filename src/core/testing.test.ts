@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameMeta } from './contract';
 import { shuffled } from './random';
-import { createRecordingRenderer, createTestContext, testTheme } from './testing';
+import { createRecordingRenderer, createTestContext, freshObjects, testTheme } from './testing';
 
 const meta: GameMeta = {
   id: 'x', title: 'X', summary: '', learning: '', rules: [], players: 1, view: { width: 100, height: 200 },
@@ -49,4 +49,16 @@ describe('recording renderer', () => {
     expect(() => r.rect(0, 0, -1, 1, testTheme.text)).toThrow('negative');
     expect(() => r.poly([0, 0, 1, 1], testTheme.text)).toThrow('three');
   });
+});
+
+it('keeps the options of each call, and finds the objects made at each frame', () => {
+  const r = createRecordingRenderer();
+  const options = { radius: 1 };
+  r.rect(0, 0, 1, 1, testTheme.text, options);
+  options.radius = 2;
+  r.rect(0, 0, 1, 1, testTheme.text, options);
+  expect(r.calls.map(({ args }) => args[5])).toEqual([{ radius: 1 }, { radius: 2 }]);
+
+  expect(freshObjects(r, (one) => one.rect(0, 0, 1, 1, testTheme.text, options))).toEqual([]);
+  expect(freshObjects(r, (one) => one.circle(0, 0, 1, testTheme.text, { stroke: 3 }))).toEqual(['circle: {"stroke":3}']);
 });

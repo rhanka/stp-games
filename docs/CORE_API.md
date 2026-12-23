@@ -16,6 +16,10 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `createSeatedCamera`, `createBoardCamera`, `pickSquare`, `findOpenSpot`, `projectBadge`, `nearSide`, `drawBoard`, `drawTable`, `pushPiece`, marks | `../../gl3d/board/board` |
 | `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |
 | `createPlayback` | `../../gl3d/board/playback` |
+| `createTouch`: a finger on targets, small slides forgiven | `../../core/touch` |
+| `createToy`, `drawToy`, `drawFlatToy`, and the parts `block`, `rod`, `wheel`, `ball`, `cone`, `eye` | `../../gl3d/toys/toy` |
+| `createRoomOf`: colours of the toys and of their table, for each theme | `../../gl3d/toys/paints` |
+| `createTableCamera`, `layOn`, `drawPlanks`, `drawToyShadow`, `drawButton`, `drawFocus`, `drawPaper`, `drawHand` | `../../gl3d/toys/table` |
 | `createRecordingRenderer3D` (test files only) | `../../gl3d/testing` |
 
 ## Input
@@ -206,6 +210,17 @@ rules -> game -> BoardEvent[] -> playback -> poses -> 3D scene
   draw the piece with its foot on the origin, inside a radius of 0.32, then call `pop`. A piece that lies down stays on its square.
 - A badge such as "?" or "!" is drawn in `render`, over the place given by `projectBadge`: the far right corner of the square, also
   while the board turns. `nearSide` tells which edge is in front, for the coordinates: keep both in view during a turn.
+
+## Toys on a table
+
+`src/gl3d/toys/` gives the look of a game made of wooden and lacquered toys. `src/games/bond-par-bond/` is an example.
+
+- A toy is data: `createToy(ball('red', 0, 0.2, 0, 0.4), rod('brass', 0, 0.6, 0, 0.05, 0.8))`. `drawToy` gives it volumes, `drawFlatToy` draws the same
+  one from the front in the 2D view. Move, turn or squash the group around it.
+- `createTableCamera` puts the origin of the table at a place of the screen, with so many logical units for one metre there.
+- Lay the touch areas out in logical units, once for both views. `layOn(camera, rect, height)` tells where such a rectangle lies on the
+  table: a thing drawn there is under the finger. Call it when the game is created.
+- `room.ink` on `room.paper` keeps 7:1 in both themes. `drawHand` shows a gesture to a child who cannot read.
 
 ## Browser check
 
