@@ -6,6 +6,7 @@ import { curve, compile } from '../physics';
 import { createRound } from '../rules';
 import { apart, drawn, onFloor, type Triangle } from '../testing/space';
 import table from '../tables/treasure-island';
+import { lensFor } from '../../../gl3d/stage';
 import { createView3D } from '../view3d';
 
 const open = (seed = 3) => {
@@ -121,6 +122,56 @@ it('draws nothing in the ways of the ball', () => {
   expect(round.over).toBe(false);
   expect(seen.size).toBeGreaterThan(400);
   expect(wrong).toEqual([]);
+});
+
+it('lets the ball be seen wherever it goes: nothing before it, or its picture nearer to the eye', () => {
+  const { view, sim } = open(11);
+  // As the camera of view3d.ts sees them: across, up, and one over the distance, that grows towards the eye.
+  const [pitch, turned] = [(52 * Math.PI) / 180, 11];
+  const lens = lensFor(0.66, 22, pitch);
+  const seen = (x: number, y: number, z: number, nearer = 0) => {
+    const back = (z - turned) * Math.cos(pitch) + y * Math.sin(pitch);
+    const near = 1 / (1 - lens * back);
+    return [x * near, (y * Math.cos(pitch) - (z - turned) * Math.sin(pitch)) * near, 1 / (1 / near - lens * nearer)];
+  };
+  const cells = new Map<string, number[][]>();
+  for (const t of drawn(view)) {
+    const s = [seen(t[0], t[1], t[2]), seen(t[3], t[4], t[5]), seen(t[6], t[7], t[8])];
+    const [x0, x1, y0, y1] = [0, 1].flatMap((axis) => [Math.min(...s.map((p) => p[axis])), Math.max(...s.map((p) => p[axis]))]).map(Math.floor);
+    if (x1 < -7 || x0 > 7) continue;
+    for (let i = Math.max(-7, x0); i <= Math.min(7, x1); i++) for (let j = y0; j <= y1; j++) {
+      const list = cells.get(`${i} ${j}`);
+      if (list) list.push(s.flat());
+      else cells.set(`${i} ${j}`, [s.flat()]);
+    }
+  }
+  const hidden = ([x, y, near]: number[]) => (cells.get(`${Math.floor(x)} ${Math.floor(y)}`) ?? []).some(([ax, ay, an, bx, by, bn, cx, cy, cn]) => {
+    const d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+    const u = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / d;
+    const v = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / d;
+    return u >= 0 && v >= 0 && u + v <= 1 && an + u * (bn - an) + v * (cn - an) > near;
+  });
+  const places: { x: number; y: number; z: number; rail: boolean }[] = [];
+  for (const { part, pts } of sim.world.rails) if (!part.def.ride) for (const [x, y, z] of pts) places.push({ x, y: y + 0.3, z, rail: true });
+  const random = createRandom(5);
+  sim.balls.length = 0;
+  for (let i = 0; i < 12_000; i++) {
+    if (i % 20 === 0) sim.hold(random() < 0.5 ? -1 : 1, random() < 0.5);
+    if (sim.balls.length === 0) sim.add();
+    if (i % 40 === 0) sim.launch(0.6 + 0.4 * random());
+    sim.step();
+    if (i % 6 === 0) for (const { x, z, r, rail, hole } of sim.balls) if (!rail && !hole) places.push({ x, y: r, z, rail: false });
+  }
+  const bad: string[] = [];
+  let behind = 0;
+  for (const { x, y, z, rail } of places) {
+    if (!hidden(seen(x, y, z, 0.35))) continue; // 0.35: the front of the ball
+    behind++;
+    if (!(rail || z < 7) || hidden(seen(x, y, z, 6))) bad.push(`${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}${rail ? ' rail' : ''}`);
+  }
+  expect(places.length).toBeGreaterThan(1000);
+  expect(behind, 'the leaves of the palms do hide the wire').toBeGreaterThan(5);
+  expect(bad).toEqual([]);
 });
 
 it('opens the chest on the map, lights the cave after the crossing, and lets the hole appear only once it is dug', () => {

@@ -32,6 +32,9 @@ const STEEL = hex('c4cad4');
 const GREEN = hex('5fd08a');
 const AMBER = hex('ffb347');
 const SHEEN = hex('dfe8ff');
+const THROUGH: Color = [STEEL[0], STEEL[1], STEEL[2], 0.75];
+/** Units towards the eye: more than there is of leaves and planks over any ball. */
+const NEARER = 6;
 
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; color: Color }
 
@@ -163,12 +166,12 @@ export function createView3D(round: Round): View3D {
     r.halo(x, y, z, size, glint, flat);
   };
 
-  function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number) {
+  function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number, color = STEEL) {
     r.push();
     r.translate(x, y, z);
     r.scale(radius);
     r.material('steel');
-    r.mesh(made!.ball, 0, 0, 0, STEEL);
+    r.mesh(made!.ball, 0, 0, 0, color);
     r.pop();
   }
   function drawBall(r: Renderer3D, q: Ball) {
@@ -178,8 +181,12 @@ export function createView3D(round: Round): View3D {
     // Its shadow says how high it is; on planks, another one says where it touches them.
     r.shadow(q.x - (kx / ky) * y, 0.045, q.z - (kz / ky) * y, q.r * 2.7, q.r * 2.7);
     r.shadow(q.x, q.rail ? q.y + 0.07 : 0.05, q.z, q.r * 1.9, q.r * 1.9);
-    // Behind the leaves and the barrels, a light still tells where it is.
-    if (q.rail || q.z < 5.4) halo(r, q.x, y, q.z, 2, SHEEN, 0.55);
+    if (q.rail || (q.z < 7 && !q.hole)) {
+      halo(r, q.x, y, q.z, 2, SHEEN, 0.55);
+      // It shows through the leaves and the barrels: the same ball on the way to the eye, so at the same place of the screen and as large.
+      const share = NEARER * pose.lens;
+      sphere(r, q.x * (1 - share), y + NEARER * Math.sin(PITCH) - share * y, q.z + NEARER * Math.cos(PITCH) - share * (q.z - MIDDLE), q.r * (1 - share), THROUGH);
+    }
     if (calm || !q.rail || q.rail.ride) return;
     // Small lamps run along the rail, ahead of the ball.
     const { pts } = q.rail;
