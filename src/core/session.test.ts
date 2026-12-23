@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { expect, it, vi } from 'vitest';
 import type { GameModule, Outcome } from './contract';
-import { allowAll, combinePolicies, createSession, type RoundEvent, type SessionPolicy } from './session';
+import { allowAll, combinePolicies, createSession, type RoundEvent, type SessionPolicy, type Stop } from './session';
 
 function setup({ refuse = null as string | null, fail = false } = {}) {
   const log = { updates: 0, disposed: 0, options: {} as Readonly<Record<string, string>>, firstRandom: [] as number[] };
@@ -224,4 +224,54 @@ it('combines policies: each one is told everything, the first refusal wins', () 
   expect(told).toEqual(['a spend', 'b spend', 'c spend', 'a round-start', 'b round-start', 'c round-start']);
   expect(combinePolicies(allowAll, named('a', null)).refusal('demo', 0)).toBeNull();
   expect(combinePolicies(allowAll).spend!('demo', 1, 0)).toBeNull();
+});
+
+it('waits for a moment of rest when the policy lets it, then stops without looking for a late end', () => {
+  let atRest = false;
+  let updates = 0;
+  const module: GameModule = {
+    meta: { id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: { width: 10, height: 10 }, endless: true },
+    create: () => ({
+      status: signal(''), score: signal(3), outcome: signal<Outcome | null>(null), atRest: () => atRest,
+      input: () => {}, update: () => { updates++; }, render: () => {}, dispose: () => {},
+    }),
+  };
+  let stop: Stop | null = null;
+  const ends: RoundEvent[] = [];
+  const session = createSession(module, { policy: { refusal: () => null, record: (event) => ends.push(event), spend: () => stop } });
+  const play = (seconds: number) => { for (let i = 0; i < seconds * 4; i++) session.tick(1 / 4); };
+  session.start({});
+  atRest = true;
+  play(3);
+  expect(session.state.value.phase).toBe('playing');
+
+  stop = { message: 'Repos', atRest: true };
+  atRest = false;
+  play(10);
+  expect(session.state.value.phase).toBe('playing');
+  stop = null; // the policy changed its mind
+  play(2);
+  atRest = true;
+  play(2);
+  expect(session.state.value.phase).toBe('playing');
+
+  stop = { message: 'Repos', atRest: true };
+  const before = updates;
+  play(2);
+  expect(session.state.value).toEqual({ phase: 'stopped', message: 'Repos', score: 3 });
+  expect(updates - before).toBeLessThanOrEqual(75);
+  expect(ends.at(-1)).toMatchObject({ type: 'round-end', outcome: null });
+  // The next round starts afresh.
+  stop = null;
+  session.restart();
+  play(3);
+  expect(session.state.value.phase).toBe('playing');
+});
+
+it('prefers a stop at once to one that waits, whatever the order of the policies', () => {
+  const says = (stop: Stop | null): SessionPolicy => ({ ...allowAll, spend: () => stop });
+  const wait = { message: 'Plus tard', atRest: true } as const;
+  expect(combinePolicies(says(null), says(wait), says('Fin')).spend!('demo', 1, 0)).toBe('Fin');
+  expect(combinePolicies(says(wait), says(null)).spend!('demo', 1, 0)).toBe(wait);
+  expect(combinePolicies(says(null), allowAll).spend!('demo', 1, 0)).toBeNull();
 });

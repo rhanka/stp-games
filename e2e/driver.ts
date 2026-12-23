@@ -2,6 +2,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { changedPixels, decodePng, drawnShare, type Pixels } from './pixels';
 import type { Direction } from './play';
+import { SETTLE_MS } from '../src/shell/settle';
+import { type Box, pauseRound, playUntilEnd, touchCanvas, touchOnly, unlessEnded } from './touch';
 
 export type Device = 'phone' | 'desktop';
 
@@ -24,6 +26,8 @@ const SWIPE_HOLD = 100;
 const INPUT_LIMIT = 4000;
 /** Milliseconds for one DevTools command, as for the actions of Playwright. */
 const DEVTOOLS_LIMIT = 10_000;
+/** Milliseconds for the pause to show after its press: many frames, even drawn in software. */
+const PAUSE_LIMIT = 10_000;
 const KEYS = ['ArrowRight', 'Enter', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowLeft', 'Enter', 'ArrowUp', 'KeyX', 'Space'];
 
 const SWEEP_KEYS = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'];
@@ -62,6 +66,14 @@ export async function within<T>(milliseconds: number, work: Promise<T>, message:
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Waits until the screen on show answers to a press, as a player who reads it does: see src/shell/settle.ts. */
+export async function settled(page: Page) {
+  // The shell counts from a frame that is asked before this one.
+  await page.evaluate((delay) => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => setTimeout(resolve, delay));
+  }), SETTLE_MS + 20);
 }
 
 export class Driver {
@@ -129,6 +141,7 @@ export class Driver {
     const choice = this.page.getByRole('radio', { name: label, exact: true });
     await expect(choice).toBeVisible();
     if (this.device === 'phone') {
+      await settled(this.page);
       await choice.tap();
     } else {
       // Tab reaches the selected radio of the group, then the arrows go from one to the next.
@@ -185,16 +198,30 @@ export class Driver {
     throw new Error(failure());
   }
 
+  /** Pauses the round, or a new one when it ends first. */
   async pause() {
-    // The round can end just before the pause: then a new one is started and paused.
-    await expect(async () => {
-      if (await this.pausePanel.isVisible()) return;
-      await this.replayIfEnded();
-      this.actions.push(this.device === 'phone' ? '“Pause”' : 'Escape');
-      if (this.device === 'phone') await this.pauseButton.tap({ timeout: 1000 });
-      else await this.page.keyboard.press('Escape');
-      await expect(this.pausePanel).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 15_000 });
+    await pauseRound({
+      isPaused: () => this.pausePanel.isVisible(),
+      hasEnded: () => this.hasEnded(),
+      replayIfEnded: () => this.replayIfEnded(),
+      press: () => this.pressPause(),
+      answer: () => this.pausePanel.or(this.endPanel).first().waitFor({ timeout: PAUSE_LIMIT }).catch(() => {}),
+      wait: (milliseconds) => this.page.waitForTimeout(milliseconds),
+      timeout: 15_000,
+    });
+  }
+
+  /**
+   * `Locator.tap` asks the page many questions before its touch, one of them over several frames, and starts again from the first
+   * one after its time limit. While a 3D game is drawn in software, each answer waits for a frame, and one second was not enough.
+   * Here the page is asked once, and the shield says whether something else was under the finger.
+   */
+  private async pressPause() {
+    this.actions.push(this.device === 'phone' ? '“Pause”' : 'Escape');
+    if (this.device === 'desktop') return this.page.keyboard.press('Escape');
+    await touchOnly(this.page, '.play-bar button', 'the Pause button', ({ x, y, width, height }) =>
+      within(DEVTOOLS_LIMIT, this.page.touchscreen.tap(x + width / 2, y + height / 2), () =>
+        `The page did not take the tap on Pause within ${DEVTOOLS_LIMIT / 1000} s`));
   }
 
   /** Nothing moves during a pause, and inputs go nowhere. */
@@ -253,14 +280,19 @@ export class Driver {
     await this.page.screenshot({ path: `${SCREENSHOTS}/${[this.id, this.view, this.device, name].filter(Boolean).join('-')}.png` });
   }
 
+  /** Taps the canvas and nothing else: throws `RoundEnded` when the round ended before the tap. */
   async tap(x: number, y: number) {
     this.actions.push(`tap ${percent(x)}, ${percent(y)}`);
-    const box = await this.canvasBox();
-    await this.page.touchscreen.tap(box.x + x * box.width, box.y + y * box.height);
+    await touchCanvas(this.page, (box) => this.page.touchscreen.tap(box.x + x * box.width, box.y + y * box.height));
+  }
+
+  /** Repeats a move until the round ends. */
+  async untilEnd(move: (turn: number) => Promise<void>, times: { timeout: number; interval: number }) {
+    await playUntilEnd(move, { ...times, hasEnded: () => this.hasEnded(), wait: (milliseconds) => this.page.waitForTimeout(milliseconds) });
   }
 
   /**
-   * Playwright only offers taps, so the gesture goes through the DevTools protocol.
+   * Playwright only offers taps, so the gesture goes through the DevTools protocol. Like a tap, it only ever touches the canvas.
    *
    * By default the finger rests before it leaves the screen: Chromium takes it as stopped after 80 ms, and starts no fling.
    * Lifted in movement, it would start one that takes the next tap, if src/core/input.ts did not consume the moves: a test of
@@ -268,7 +300,10 @@ export class Driver {
    */
   async swipe(direction: Direction, lift: 'at rest' | 'in movement' = 'at rest') {
     this.actions.push(`swipe ${direction}`);
-    const box = await this.canvasBox();
+    await touchCanvas(this.page, (box) => this.swipeOver(box, direction, lift));
+  }
+
+  private async swipeOver(box: Box, direction: Direction, lift: 'at rest' | 'in movement') {
     const [dx, dy] = VECTORS[direction];
     const reach = Math.min(box.width, box.height) * 0.25;
     const at = (t: number) => [{ x: box.x + box.width / 2 + dx * reach * t, y: box.y + box.height / 2 + dy * reach * t }];
@@ -292,12 +327,12 @@ export class Driver {
     return this.pausePanel.waitFor({ timeout: 2000 }).then(() => true, () => false);
   }
 
-  /** A generic tap. The round can end between the measure of the canvas and the tap: see END_BUTTONS. */
+  /** A generic tap, given up when the round ends first. It stays above END_BUTTONS. */
   private async probe(x: number, y: number) {
     this.actions.push(`tap ${percent(x)}, ${percent(y)}`);
-    const box = await this.canvasBox();
     const lowest = this.page.viewportSize()!.height - END_BUTTONS;
-    await this.page.touchscreen.tap(box.x + x * box.width, Math.min(box.y + y * box.height, lowest));
+    await unlessEnded(touchCanvas(this.page, (box) =>
+      this.page.touchscreen.tap(box.x + x * box.width, Math.min(box.y + y * box.height, lowest))));
   }
 
   async expectNoOverflow(where: string) {
@@ -332,7 +367,7 @@ export class Driver {
   /** Input number `index` of a long and varied sequence that covers the whole canvas, to bring a round to its end. */
   async sweep(index: number) {
     if (this.device === 'phone') {
-      if (index % 4 === 3) await this.swipe(SWIPES[Math.floor(spread(index, 5) * 4)]);
+      if (index % 4 === 3) await unlessEnded(this.swipe(SWIPES[Math.floor(spread(index, 5) * 4)]));
       else await this.probe(0.04 + 0.92 * spread(index + 1, 2), 0.04 + 0.92 * spread(index + 1, 3));
       return;
     }
@@ -354,7 +389,7 @@ export class Driver {
   }
 
   private swipeInput(direction: Direction): Input {
-    return { label: `swipe ${direction}`, kind: 'swipe', run: () => this.swipe(direction) };
+    return { label: `swipe ${direction}`, kind: 'swipe', run: () => unlessEnded(this.swipe(direction)) };
   }
 
   private keyInput(key: string): Input {
@@ -380,6 +415,8 @@ export class Driver {
 
   private async activate(target: Locator) {
     if (this.device === 'phone') {
+      await expect(target).toBeVisible();
+      await settled(this.page);
       await target.tap();
       return;
     }
@@ -395,12 +432,6 @@ export class Driver {
       await this.page.keyboard.press('Tab');
     }
     throw new Error(`Not reachable with the Tab key: ${what}`);
-  }
-
-  private async canvasBox() {
-    const box = await this.canvas.boundingBox();
-    if (!box) throw new Error('The canvas is not displayed');
-    return box;
   }
 
   private async look(): Promise<Look> {

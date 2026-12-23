@@ -99,6 +99,7 @@ A unit test computes the sums below from them, and fails when this page does not
 | The same for a 3D view, on top | | 19 + 9 |
 | Full round, for a game with a script | 8 to 16 | 20 |
 | Full round of the kart race | 105 | 115 |
+| Full round of the lanterns, the maze, Petit Saut, the orchard: estimates, not timed in the CI yet | | 35, 50, 40, 30 |
 | Ergonomics checker, per view | 55 | 80, and 5 more in 3D |
 | Film, per view: phone, desktop, smallest | 41 + 25 + 18 | 60 + 50 + 25 |
 | Longer film on the two touch screens, for a game with a script | | 30 |
@@ -109,7 +110,7 @@ A unit test computes the sums below from them, and fails when this page does not
 Measured in the CI runs 51196232278 (every step, 16 games), 51198079241, 51199920886, 51203003122 and 51203292249 (game check of 16 games in one job).
 A slow runner takes 1.6 times as long (36 s against 23, runs 51181087084 and 51179885993).
 
-A round longer than usual is in `LONG_ROUNDS`. Its film stops the script after 70 s and its ergonomics checker stops after 150 s: both report the end as not
+A round longer than usual is in `LONG_ROUNDS`. Its film stops the script after 70 s and its ergonomics checker stops after 150 s, and the sums count both in full: past them, both report the end as not
 covered. A script that raises its time limit without being in that list counts for 200 s.
 The tests needed once run in the job of the first game of the fixed set. A new `e2e/*.spec.ts` joins them without any edit, and counts for 30 s until its times are in `ONCE`.
 
@@ -123,7 +124,7 @@ check, ergonomics and film take 140.5 + 240 + 367.5 = 748 s.
 | Every game, one view each | 200 | 40 | 748 s | 1197 s | 27.6 min |
 | Every game, 40 of them with a 3D view, 67 with a script | 200 | 60 | 729 s | 1166 s | 39.1 min |
 
-The 16 games of December 2026 take 12 jobs. The kart race is alone in the longest one, 777 s, so a run that plays it lasts up to 15 minutes.
+The 20 games of December 2026 take 16 jobs. The kart race is alone in the longest one, 777 s, so a run that plays it lasts up to 15 minutes.
 
 The whole run is given at the slowest costs seen, on usual runners, when nothing else uses the 20 jobs that a GitHub Free account runs at once; the others wait.
 At the usual costs, 200 games with one view take about 18 minutes.
@@ -136,8 +137,8 @@ The jobs are small enough for each step to end before its limit on a slow runner
 a game has 150 s in each of them, and no film starts in the last three and a half minutes of its step. What is left out is reported as not covered.
 
 The release workflow runs `npm run e2e` on the unpacked archive. Its games are shared in the same way (`STEPS=check node e2e/plan.ts`), between jobs of
-3 + 10 + 2 = 15 minutes: every game is played, by touch, by keyboard and in each view, and nothing is signed unless every job succeeded. The 16 games take
-3 jobs, the longest one with 318 s of tests, or 509 s on a slow runner.
+3 + 10 + 2 = 15 minutes: every game is played, by touch, by keyboard and in each view, and nothing is signed unless every job succeeded. The 20 games take
+4 jobs, the longest one with 328 s of tests, or 525 s on a slow runner.
 
 The last job, `browser`, is the status that `main` requires. It always runs, and fails unless `plan`, every job of `play` and `contact-sheet` succeeded.
 A new game changes the matrix that `plan` computes, never the workflow; `e2e/workflow.unit.ts` checks these rules.

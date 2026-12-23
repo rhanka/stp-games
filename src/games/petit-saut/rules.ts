@@ -4,6 +4,9 @@
  * Space: `row` grows forward, `x` is measured in columns (column centres are the integers 0 to 8).
  * Every lane is periodic and every period divides CYCLE, so the traffic of a group of lanes repeats exactly.
  * A group that can be crossed once can therefore be crossed again after any wait on the safe meadow before it.
+ *
+ * Each world adds one small rule, given by its `Course`: springs, ice, belts or dives. They are properties of the rows, known by
+ * the planner, so the proof that there is always a way through holds for every world.
  */
 import { randomInt } from '../../core/random';
 
@@ -12,11 +15,22 @@ const LAST = COLUMNS - 1;
 export const START_COLUMN = 4;
 /** Seconds in the air. */
 export const HOP_TIME = 0.15;
+/** Seconds of a slide over two columns of ice. */
+export const SLIDE_TIME = 0.2;
+/** Seconds of the flight from a spring over a whole row. */
+export const SPRING_TIME = 0.4;
 /** Seconds between a bump and the end of the round. */
 export const END_TIME = 1.2;
 export const BUMP_TIME = 0.16;
 /** Seconds after which all lanes are back in the same position. */
 export const CYCLE = 24;
+/** The last animation can be cut short after this many seconds. */
+export const HURRY_TIME = 0.45;
+/**
+ * A back that dives warns for `warn` seconds. During the last `sink` of them it goes down, and it still carries the hero. Then
+ * it stays under water for `under` seconds, and shows itself again in `rise` seconds.
+ */
+export const DIVE = { warn: 1.1, sink: 0.45, under: 1.4, rise: 0.3 } as const;
 
 /** Half width of the hedgehog against a cart. */
 const REACH = 0.25;
@@ -26,27 +40,49 @@ const LOG_CATCH = 0.3;
 /** Items enter and leave this far from column 0, out of sight. */
 const LANE_MARGIN = 3;
 /** Rows generated ahead of the hedgehog. */
-const LOOKAHEAD = 14;
+export const LOOKAHEAD = 16;
+/** Free columns between the hedgehog and a cart that make a near miss: behind one that has passed, before one that arrives. */
+const NEAR = { behind: 0.32, before: 0.6 } as const;
 
 export type Pace = 'calme' | 'vif';
 export type Direction = 'up' | 'down' | 'left' | 'right';
-export type Block = 'bush' | 'stone' | 'stump';
-export type Cargo = 'hay' | 'pumpkins' | 'crates';
+/** Each world draws three kinds of obstacles and three kinds of carts. */
+export type Kind = 1 | 2 | 3;
+
+/** How likely the special rows of a world are, from 0 to 1. A missing one never appears. */
+export interface Course {
+  /** A springy cell before a single lane throws the hero over it. */
+  springs?: number;
+  /** On ice, a step aside slides over two columns. */
+  ice?: number;
+  /** On a belt, the hero is carried along with the crates. */
+  belts?: number;
+  /** Some of what floats dives at a steady rhythm. */
+  dives?: number;
+}
 
 export interface Item {
   /** Centre along the loop when the time is 0. */
   at: number;
   /** Length in columns. */
   size: number;
-  /** What a cart carries; null for a log. */
-  cargo: Cargo | null;
+  /** Which of the three carts it is; 0 for a log. */
+  cargo: Kind | 0;
+  /** Seconds between two dives and the first one, for a log that dives. */
+  dive: { period: number; at: number } | null;
 }
 
 export interface Meadow {
   kind: 'meadow';
-  blocks: readonly (Block | null)[];
+  /** 0 for a free column. */
+  blocks: readonly (Kind | 0)[];
   /** A free column linked to the previous rows. */
   trail: number;
+  ice: boolean;
+  /** Column of a spring, or -1. It throws the hero over the next row. */
+  spring: number;
+  /** Column of a lantern to gather, or -1. */
+  lantern: number;
 }
 
 export interface Lane {
@@ -55,6 +91,9 @@ export interface Lane {
   velocity: number;
   loop: number;
   items: readonly Item[];
+  ice: boolean;
+  /** A path that carries the hero at the speed of its items, as a stream does. */
+  belt: boolean;
 }
 
 export type Row = Meadow | Lane;
@@ -65,11 +104,25 @@ export interface Hop {
   toRow: number;
   toX: number;
   elapsed: number;
+  /** Seconds in the air. */
+  time: number;
+  /** A cart was about to arrive. */
+  close: boolean;
+}
+
+/** How often each thing has happened. The views compare the numbers to start their effects: no event to allocate. */
+export interface Tally {
+  hops: number;
+  landings: number;
+  lanterns: number;
+  nears: number;
+  springs: number;
 }
 
 export interface World {
   readonly random: () => number;
   readonly pace: Pace;
+  readonly course: Course;
   readonly rows: Row[];
   time: number;
   hog: {
@@ -84,6 +137,9 @@ export interface World {
   };
   /** Furthest row reached safely: the score. */
   best: number;
+  readonly tally: Tally;
+  /** Rows whose lantern was gathered. */
+  readonly gathered: Set<number>;
   /** Set when the hedgehog rolls up. The traffic then stands still. */
   end: { cause: 'cart' | 'water'; elapsed: number } | null;
 }
@@ -91,7 +147,12 @@ export interface World {
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** Closed hedge behind the start. */
-const HEDGE: Meadow = { kind: 'meadow', blocks: Array<Block>(COLUMNS).fill('bush'), trail: START_COLUMN };
+const HEDGE: Meadow = {
+  kind: 'meadow', blocks: Array<Kind>(COLUMNS).fill(1), trail: START_COLUMN, ice: false, spring: -1, lantern: -1,
+};
+
+/** Rows on which the hero moves along with the items. */
+export const carries = (row: Row): row is Lane => row.kind === 'stream' || (row.kind === 'path' && row.belt);
 
 export function rowAt(world: World, index: number): Row {
   return index < 0 ? HEDGE : world.rows[index];
@@ -103,36 +164,84 @@ export function itemX(lane: Lane, item: Item, time: number): number {
   return (along < 0 ? along + lane.loop : along) - LANE_MARGIN;
 }
 
+/** Seconds since the item came up for the last time, or -1 for an item that never dives. */
+export function sinceDive(item: Item, time: number): number {
+  if (!item.dive) return -1;
+  const since = (time - item.dive.at) % item.dive.period;
+  return since < 0 ? since + item.dive.period : since;
+}
+
+const isUnder = (item: Item, time: number) => item.dive !== null && sinceDive(item, time) >= item.dive.period - DIVE.under;
+
+/** What the views show of a dive: 0 afloat, 1 under water. It is 1 exactly while the back carries nobody. */
+export function depthOf(item: Item, time: number): number {
+  if (!item.dive) return 0;
+  if (isUnder(item, time)) return 1;
+  const since = sinceDive(item, time);
+  const left = item.dive.period - DIVE.under - since;
+  return Math.max(0, 1 - left / DIVE.sink, 1 - since / DIVE.rise);
+}
+
+const dives = (item: Item) => item.dive !== null;
+
+/** The lane has the small rule of its world: ice, a belt, or a back that dives. */
+export const isSpecial = (lane: Lane): boolean => lane.ice || lane.belt || lane.items.some(dives);
+
 export function cartAt(lane: Lane, x: number, time: number, margin = 0): Item | null {
-  return lane.items.find((item) => Math.abs(itemX(lane, item, time) - x) < item.size / 2 + REACH + margin) ?? null;
+  const { items } = lane;
+  for (let i = 0; i < items.length; i++) {
+    if (Math.abs(itemX(lane, items[i], time) - x) < items[i].size / 2 + REACH + margin) return items[i];
+  }
+  return null;
 }
 
 export function logAt(lane: Lane, x: number, time: number, grip = LOG_GRIP): Item | null {
-  return lane.items.find((item) => Math.abs(itemX(lane, item, time) - x) <= item.size / 2 + grip) ?? null;
+  const { items } = lane;
+  for (let i = 0; i < items.length; i++) {
+    if (Math.abs(itemX(lane, items[i], time) - x) <= items[i].size / 2 + grip && !isUnder(items[i], time)) return items[i];
+  }
+  return null;
 }
+
+const isClosed = (row: Row, column: number) => column < 0 || column > LAST || (row.kind === 'meadow' && row.blocks[column] !== 0);
 
 /** Where a hop lands on the row `to`, or null when the way is closed. */
 export function hopTarget(to: Row, x: number, direction: Direction): number | null {
   const side = direction === 'left' ? -1 : direction === 'right' ? 1 : 0;
-  if (to.kind === 'stream') {
+  if (carries(to)) {
     const target = clamp(x + side, 0, LAST);
     if (side === 0) return target;
     if (Math.abs(target - x) < 0.5) return null;
     return clamp(target + to.velocity * HOP_TIME, 0, LAST);
   }
   const column = Math.max(0, Math.round(x)) + side;
-  if (column < 0 || column > LAST) return null;
-  return to.kind === 'meadow' && to.blocks[column] ? null : column;
+  if (isClosed(to, column)) return null;
+  return side !== 0 && to.ice && !isClosed(to, column + side) ? column + side : column;
 }
 
-/** Free columns that can be walked to from the trail without leaving the meadow row. */
-export function openColumns(meadow: Meadow): number[] {
-  let first = meadow.trail;
-  let last = meadow.trail;
-  while (first > 0 && !meadow.blocks[first - 1]) first--;
-  while (last < LAST && !meadow.blocks[last + 1]) last++;
-  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+/** Seconds of a hop that lands on the row `to`. */
+const hopTime = (to: Row, direction: Direction) =>
+  (direction === 'left' || direction === 'right') && to.kind !== 'stream' && to.ice ? SLIDE_TIME : HOP_TIME;
+
+/** Free columns that can be walked to from `from` without leaving the meadow row, nor stepping on a spring. */
+function walk(meadow: Meadow, from: number): number[] {
+  const seen = [from];
+  for (let i = 0; i < seen.length; i++) {
+    for (const side of ['left', 'right'] as const) {
+      const column = hopTarget(meadow, seen[i], side);
+      if (column !== null && column !== meadow.spring && !seen.includes(column)) seen.push(column);
+    }
+  }
+  return seen.sort((a, b) => a - b);
 }
+
+/** Columns from which the player can leave a meadow row, once on its trail. */
+export const openColumns = (meadow: Meadow): number[] => walk(meadow, meadow.trail);
+
+/** Columns by which the player can enter a meadow row and still reach its trail. On ice, this is not the same as leaving. */
+export const entryColumns = (meadow: Meadow): number[] =>
+  Array.from({ length: COLUMNS }, (_, column) => column)
+    .filter((column) => !meadow.blocks[column] && column !== meadow.spring && walk(meadow, column).includes(meadow.trail));
 
 // --- Crossing planner ---------------------------------------------------------------------------------------------
 
@@ -140,6 +249,8 @@ export function openColumns(meadow: Meadow): number[] {
 export const PLAN_STEP = 0.5;
 const PLAN_MARGIN = 0.2;
 const PLAN_CHECK = 0.05;
+/** A plan leaves a diving back this many seconds before it goes down, and lands on it as long after it came up. */
+const PLAN_DIVE = 0.25;
 
 export type PlanMove = Direction | 'stay';
 export interface Crossing {
@@ -156,11 +267,12 @@ function stand(lane: Lane, x: number, from: number, to: number): number | null {
   const checks = Math.round((to - from) / PLAN_CHECK);
   for (let i = 0; i <= checks; i++) {
     const time = from + i * PLAN_CHECK;
+    if (i > 0 && carries(lane)) x = clamp(x + lane.velocity * PLAN_CHECK, 0, LAST);
     if (lane.kind === 'path') {
       if (cartAt(lane, x, time, PLAN_MARGIN)) return null;
     } else {
-      if (i > 0) x = clamp(x + lane.velocity * PLAN_CHECK, 0, LAST);
-      if (!logAt(lane, x, time, LOG_GRIP - PLAN_MARGIN)) return null;
+      const log = logAt(lane, x, time, LOG_GRIP - PLAN_MARGIN);
+      if (!log || isUnder(log, time - PLAN_DIVE) || isUnder(log, time + PLAN_DIVE)) return null;
     }
   }
   return x;
@@ -178,7 +290,7 @@ interface PlanNode {
 /** Breadth-first search in time over one group of lanes, between two meadow rows. */
 export function findCrossing(before: Meadow, lanes: readonly Lane[], after: Meadow): Crossing | null {
   const starts = openColumns(before);
-  const goals = new Set(openColumns(after));
+  const goals = new Set(entryColumns(after));
   const cycleSteps = Math.round(CYCLE / PLAN_STEP);
   let layer: PlanNode[] = [];
   for (let step = 0; step < cycleSteps * 2; step++) {
@@ -211,7 +323,7 @@ export function findCrossing(before: Meadow, lanes: readonly Lane[], after: Mead
       enter({ ...base, x: node.x, move: 'stay' }, time);
       for (const move of ['left', 'right'] as const) {
         const x = hopTarget(lanes[node.lane], node.x, move);
-        if (x !== null) enter({ ...base, x, move }, time + HOP_TIME);
+        if (x !== null) enter({ ...base, x, move }, time + hopTime(lanes[node.lane], move));
       }
     }
     layer = [...next.values()];
@@ -231,24 +343,60 @@ const PERIODS = {
 
 /** Full difficulty is reached after this many rows, then stays level. */
 const RAMP = 60;
+/** Lengths in columns: a small set, so that each length has its own model. */
+export const CART_SIZES = [1.5, 2, 2.5] as const;
+export const LOG_SIZES = [2.5, 3, 3.5] as const;
+/** Seconds between two dives. */
+const DIVE_PERIODS = [6, 8] as const;
+/** Chance that a meadow row has a lantern. */
+const LANTERN_CHANCE = 0.4;
 
-function makeMeadow(random: () => number, trail: number, blockCount: number): Meadow {
-  const blocks = Array<Block | null>(COLUMNS).fill(null);
-  for (let i = 0; i < blockCount; i++) {
-    const column = randomInt(random, COLUMNS);
-    if (column !== trail) blocks[column] = pick(random, ['bush', 'stone', 'stump'] as const);
-  }
-  return { kind: 'meadow', blocks, trail };
+const kindOf = (random: () => number) => (1 + randomInt(random, 3)) as Kind;
+
+interface MeadowInit {
+  trail: number;
+  blockCount: number;
+  ice?: boolean;
+  /** A column to leave free besides the trail. */
+  keep?: number;
 }
 
-function makeLane(random: () => number, kind: Lane['kind'], pace: Pace, late: boolean, direction: 1 | -1): Lane {
+function makeMeadow(random: () => number, { trail, blockCount, ice = false, keep = -1 }: MeadowInit): Meadow {
+  const blocks = Array<Kind | 0>(COLUMNS).fill(0);
+  for (let i = 0; i < blockCount; i++) {
+    const column = randomInt(random, COLUMNS);
+    if (column !== trail && column !== keep) blocks[column] = kindOf(random);
+  }
+  return { kind: 'meadow', blocks, trail, ice, spring: -1, lantern: -1 };
+}
+
+/** Adds what is found on a finished meadow row. Only the last meadow before the lanes can have a spring. */
+function dress(random: () => number, meadow: Meadow, springs: number): void {
+  if (springs > 0 && random() < springs) {
+    const free = openColumns(meadow).filter((column) => column !== meadow.trail);
+    if (free.length > 0) meadow.spring = pick(random, free);
+  }
+  if (random() < LANTERN_CHANCE) meadow.lantern = pick(random, openColumns(meadow));
+}
+
+interface LaneInit {
+  kind: Lane['kind'];
+  pace: Pace;
+  late: boolean;
+  direction: 1 | -1;
+}
+
+function makeLane(random: () => number, course: Course, { kind, pace, late, direction }: LaneInit): Lane {
   const loop = pick(random, [14, 16, 18]);
-  const period = pick<number>(random, PERIODS[pace][kind][late ? 1 : 0]);
   const path = kind === 'path';
-  const count = path ? (late && loop > 14 ? 3 : 2) : loop > 16 ? 4 : 3;
+  const belt = path && random() < (course.belts ?? 0);
+  const ice = path && random() < (course.ice ?? 0);
+  // A belt goes at the speed of a stream, because the hero has to leave it in time.
+  const period = pick<number>(random, PERIODS[pace][belt ? 'stream' : kind][late ? 1 : 0]);
+  const count = path ? (late && loop > 14 && !belt ? 3 : 2) : loop > 16 ? 4 : 3;
   const gap = path ? 2.8 : 1.2;
-  const [small, large] = path ? [1.6, 2.4] : [2.4, Math.min(3.8, loop / count - gap)];
-  const sizes = Array.from({ length: count }, () => small + random() * (large - small));
+  const sizes = Array.from({ length: count }, () =>
+    path ? pick(random, CART_SIZES) : pick(random, LOG_SIZES.filter((size) => size <= loop / count - gap)));
   const shares = sizes.map(() => 0.2 + random());
   const slack = loop - count * gap - sizes.reduce((sum, size) => sum + size, 0);
   const total = shares.reduce((sum, share) => sum + share, 0);
@@ -256,55 +404,76 @@ function makeLane(random: () => number, kind: Lane['kind'], pace: Pace, late: bo
   const items = sizes.map((size, i): Item => {
     const at = (edge + size / 2) % loop;
     edge += size + gap + (slack * shares[i]) / total;
-    return { at, size, cargo: path ? pick(random, ['hay', 'pumpkins', 'crates'] as const) : null };
+    const dives = !path && random() < (course.dives ?? 0);
+    const every = pick(random, DIVE_PERIODS);
+    return { at, size, cargo: path ? kindOf(random) : 0, dive: dives ? { period: every, at: random() * every } : null };
   });
-  return { kind, velocity: (direction * loop) / period, loop, items };
+  return { kind, velocity: (direction * loop) / period, loop, items, ice, belt };
 }
 
 /** One group of lanes and the meadow after it, checked by the planner. */
-function makeSection(random: () => number, pace: Pace, index: number, before: Meadow): Row[] {
+function makeSection(random: () => number, { pace, course, rows }: World, springs: number): Row[] {
+  const index = rows.length;
+  const before = rows[index - 1] as Meadow;
   const progress = Math.min(1, index / RAMP);
   const longest = 1 + Math.round(progress * (pace === 'vif' ? 3 : 2));
-  for (let attempt = 0; attempt < 6; attempt++) {
+  // A spring flies over one lane and lands on the meadow behind it.
+  const spring = before.spring;
+  for (let attempt = 0; attempt < 8; attempt++) {
     const lanes: Lane[] = [];
-    const count = 1 + randomInt(random, longest);
+    const count = spring < 0 ? 1 + randomInt(random, longest) : 1;
     let kind: Lane['kind'] = random() < 0.5 ? 'path' : 'stream';
     let direction: 1 | -1 = random() < 0.5 ? 1 : -1;
     for (let i = 0; i < count; i++) {
-      lanes.push(makeLane(random, kind, pace, progress >= 0.4, direction));
+      lanes.push(makeLane(random, course, { kind, pace, late: progress >= 0.4, direction }));
       if (random() < 0.35) kind = kind === 'path' ? 'stream' : 'path';
       if (random() < 0.75) direction = direction === 1 ? -1 : 1;
     }
-    const after = makeMeadow(random, randomInt(random, COLUMNS), randomInt(random, 3 + Math.round(progress * 2)));
+    let trail = randomInt(random, COLUMNS);
+    if (trail === spring) trail = (trail + 1) % COLUMNS;
+    const after = makeMeadow(random, { trail, keep: spring, blockCount: randomInt(random, 3 + Math.round(progress * 2)) });
+    // Dressed before the check: a spring closes the way along its row.
+    dress(random, after, springs);
+    // Whoever flies in has to reach the trail of the row, or the next spring.
+    if (spring >= 0 && spring !== after.spring && !entryColumns(after).includes(spring)) continue;
     if (findCrossing(before, lanes, after)) return [...lanes, after];
   }
   // One slow cart and a clear meadow: always open straight ahead.
-  const cart: Item = { at: 0, size: 1.6, cargo: 'hay' };
-  return [{ kind: 'path', velocity: 14 / 12, loop: 14, items: [cart] }, makeMeadow(random, before.trail, 0)];
+  const cart: Item = { at: 0, size: 1.5, cargo: 1, dive: null };
+  return [
+    { kind: 'path', velocity: 14 / 12, loop: 14, items: [cart], ice: false, belt: false },
+    makeMeadow(random, { trail: before.trail, blockCount: 0 }),
+  ];
 }
 
-/** Extends the course. It depends only on the seed and the pace, never on how the player moves. */
+/** Extends the course. It depends only on the seed, the world and the pace, never on how the player moves. */
 export function ensureRows(world: World, count: number): void {
-  const { rows, random, pace } = world;
+  const { rows, random, course } = world;
   while (rows.length < count) {
-    let last = rows[rows.length - 1] as Meadow;
-    const section = makeSection(random, pace, rows.length, last);
-    rows.push(...section);
-    last = section[section.length - 1] as Meadow;
-    for (let extra = randomInt(random, 3); extra > 0; extra--) {
-      last = makeMeadow(random, pick(random, openColumns(last)), randomInt(random, 5));
-      rows.push(last);
+    const extra = randomInt(random, 3);
+    const springs = course.springs ?? 0;
+    rows.push(...makeSection(random, world, extra === 0 ? springs : 0));
+    for (let left = extra - 1; left >= 0; left--) {
+      const last = rows[rows.length - 1] as Meadow;
+      const next = makeMeadow(random, {
+        trail: pick(random, openColumns(last)), blockCount: randomInt(random, 5), ice: random() < (course.ice ?? 0),
+      });
+      dress(random, next, left === 0 ? springs : 0);
+      rows.push(next);
     }
   }
 }
 
-export function createWorld(random: () => number, pace: Pace): World {
-  const rows: Row[] = [makeMeadow(random, START_COLUMN, 2), makeMeadow(random, START_COLUMN, 2)];
+export function createWorld(random: () => number, pace: Pace, course: Course = {}): World {
+  const start = { trail: START_COLUMN, blockCount: 2 };
   const world: World = {
-    random, pace, rows,
+    random, pace, course,
+    rows: [makeMeadow(random, start), makeMeadow(random, start)],
     time: 0,
     hog: { row: 0, x: START_COLUMN, facing: 'up', hop: null, bump: null, next: null },
     best: 0,
+    tally: { hops: 0, landings: 0, lanterns: 0, nears: 0, springs: 0 },
+    gathered: new Set(),
     end: null,
   };
   ensureRows(world, LOOKAHEAD);
@@ -314,6 +483,13 @@ export function createWorld(random: () => number, pace: Pace): World {
 // --- Play ---------------------------------------------------------------------------------------------------------
 
 export type HopResult = 'started' | 'queued' | 'blocked' | 'ignored';
+
+/** A cart is just beside `x`: gone by when `side` is 1, about to arrive when it is -1. */
+function isNear(row: Row, x: number, time: number, side: 1 | -1): boolean {
+  if (row.kind !== 'path' || row.belt) return false;
+  const cart = cartAt(row, x, time, side > 0 ? NEAR.behind : NEAR.before);
+  return cart !== null && (itemX(row, cart, time) - x) * row.velocity * side > 0;
+}
 
 /** Asks for one hop. While in the air, the latest request is kept for the landing. */
 export function requestHop(world: World, direction: Direction): HopResult {
@@ -331,7 +507,10 @@ export function requestHop(world: World, direction: Direction): HopResult {
     return 'blocked';
   }
   hog.bump = null;
-  hog.hop = { fromRow: hog.row, fromX: hog.x, toRow, toX, elapsed: 0 };
+  const to = rowAt(world, toRow);
+  const close = toRow !== hog.row && isNear(rowAt(world, hog.row), hog.x, world.time, -1);
+  hog.hop = { fromRow: hog.row, fromX: hog.x, toRow, toX, elapsed: 0, time: hopTime(to, direction), close };
+  world.tally.hops++;
   return 'started';
 }
 
@@ -341,6 +520,8 @@ function settle(world: World, landing: boolean): void {
   const row = rowAt(world, hog.row);
   if (row.kind === 'path' && cartAt(row, hog.x, world.time)) {
     world.end = { cause: 'cart', elapsed: 0 };
+  } else if (row.kind === 'path') {
+    if (landing && isNear(row, hog.x, world.time, 1)) world.tally.nears++;
   } else if (row.kind === 'stream') {
     const log = logAt(row, hog.x, world.time, landing ? LOG_CATCH : LOG_GRIP);
     if (!log) {
@@ -351,6 +532,26 @@ function settle(world: World, landing: boolean): void {
       hog.x = clamp(clamp(hog.x, centre - log.size / 2, centre + log.size / 2), 0, LAST);
     }
   }
+}
+
+/** Gathers the lantern of a meadow row, on the way of a slide too, then lets a spring throw the hero. */
+function arrive(world: World, hop: Hop): void {
+  const { hog, gathered, tally } = world;
+  const row = rowAt(world, hog.row);
+  if (row.kind !== 'meadow') return;
+  const from = hop.fromRow === hop.toRow ? hop.fromX : hop.toX;
+  const passes = row.lantern >= Math.min(from, hog.x) && row.lantern <= Math.max(from, hog.x);
+  if (row.lantern >= 0 && passes && !gathered.has(hog.row)) {
+    gathered.add(hog.row);
+    tally.lanterns++;
+  }
+  if (row.spring !== hog.x) return;
+  hog.facing = 'up';
+  // A hop asked during a flight waits for the end of the last one. One asked before the first spring was meant for the row of
+  // the spring: two rows further, it would be a leap in the dark.
+  if (hop.time !== SPRING_TIME) hog.next = null;
+  hog.hop = { fromRow: hog.row, fromX: hog.x, toRow: hog.row + 2, toX: hog.x, elapsed: 0, time: SPRING_TIME, close: false };
+  tally.springs++;
 }
 
 export function stepWorld(world: World, dt: number): void {
@@ -367,21 +568,32 @@ export function stepWorld(world: World, dt: number): void {
   if (!hog.hop) {
     const row = rowAt(world, hog.row);
     // At the edge of the view the hedgehog trots in place on the log until the log has gone by.
-    if (row.kind === 'stream') hog.x = clamp(hog.x + row.velocity * dt, 0, LAST);
+    if (carries(row)) hog.x = clamp(hog.x + row.velocity * dt, 0, LAST);
     settle(world, false);
     return;
   }
-  hog.hop.elapsed += dt;
-  if (hog.hop.elapsed < HOP_TIME - 1e-6) return;
-  hog.row = hog.hop.toRow;
-  hog.x = hog.hop.toX;
+  const { hop } = hog;
+  hop.elapsed += dt;
+  if (hop.elapsed < hop.time - 1e-6) return;
+  hog.row = hop.toRow;
+  hog.x = hop.toX;
   hog.hop = null;
+  world.tally.landings++;
   settle(world, true);
-  if (!world.end) world.best = Math.max(world.best, hog.row);
+  if (!world.end) {
+    if (hop.close) world.tally.nears++;
+    world.best = Math.max(world.best, hog.row);
+    arrive(world, hop);
+  }
   ensureRows(world, hog.row + LOOKAHEAD);
   const next = hog.next;
   hog.next = null;
   if (next && !world.end) requestHop(world, next);
+}
+
+/** Cuts the last animation short, once it has been understood. */
+export function hurry(world: World): void {
+  if (world.end && world.end.elapsed >= HURRY_TIME) world.end.elapsed = END_TIME;
 }
 
 export const isOver = (world: World): boolean => world.end !== null && world.end.elapsed >= END_TIME;

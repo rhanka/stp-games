@@ -11,10 +11,12 @@ export interface FullRound {
   choose(label: string): Promise<void>;
   /** Starts the round and waits for the canvas. */
   start(): Promise<void>;
-  /** Taps the canvas. Positions go from 0 to 1, from the top left corner. */
+  /** Taps the canvas, or throws: it never touches anything else. Positions go from 0 to 1, from the top left corner. */
   tap(x: number, y: number): Promise<void>;
-  /** Swipes across the middle of the canvas. */
+  /** Swipes across the middle of the canvas, or throws. */
   swipe(direction: Direction): Promise<void>;
+  /** Repeats `move` until the round ends, for the scripts that cannot tell which move is the last. Times in milliseconds. */
+  untilEnd(move: (turn: number) => Promise<void>, times: { timeout: number; interval: number }): Promise<void>;
 }
 
 /** Default export of `src/games/<id>/play.e2e.ts`: plays until the end panel is shown. */

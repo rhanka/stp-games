@@ -38,8 +38,8 @@ test('the job of the first fixed game runs every file of the game check, and is 
   expect(ids.filter((id) => shapeOf(id).once)).toEqual([FIXED[0]]);
 });
 
-// A long round is cut in the film, which says so: see LONG_ROUNDS.
-test.each(ids.filter((id) => existsSync(scriptOf(id)) && !shapeOf(id).long))('the script of %s gives itself less time than the film gives it', (id) => {
+// A round longer than the film allows is cut there, which says so: see LONG_ROUNDS.
+test.each(ids.filter((id) => existsSync(scriptOf(id)) && (shapeOf(id).long ?? 0) < FILM.scriptMs / 1000))('the script of %s gives itself less time than the film gives it', (id) => {
   const limits = [...readFileSync(scriptOf(id), 'utf8').matchAll(/timeout: ([\d_]+)/g)].map(([, value]) => Number(value.replaceAll('_', '')));
   expect(Math.max(0, ...limits)).toBeLessThan(FILM.scriptMs);
 });

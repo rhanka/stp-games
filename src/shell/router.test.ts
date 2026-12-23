@@ -16,6 +16,8 @@ it('opens each page at its top', () => {
   const place = { hash: '' };
   vi.stubGlobal('window', page);
   vi.stubGlobal('location', place);
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('cancelAnimationFrame', () => {});
   followHash();
   expect(page.scrollTo).not.toHaveBeenCalled();
   place.hash = gameHref('aligne-4');

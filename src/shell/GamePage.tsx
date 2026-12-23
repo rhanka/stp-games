@@ -3,26 +3,29 @@ import type { GameModule } from '../core/contract';
 import { optionApplies } from '../core/options';
 import { createSession } from '../core/session';
 import { GameIntro } from './catalogue/GameIntro';
+import { playedAs } from './catalogue/organise';
 import { Button, Choice } from './components';
 import { HowToPlay } from './HowToPlay';
-import { shortage } from './learning/minutes';
-import { MinutesLeft } from './learning/MinutesText';
 import { learning } from './learning/store';
 import { TimeUp } from './learning/TimeUp';
 import { useClock } from './learning/useClock';
+import { closureOf } from './limits/closure';
+import { TimeLeft } from './limits/TimeText';
 import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
 import { createRoundRules } from './roundPolicy';
 import { catalogueHref } from './router';
+import { useSettle } from './settle';
 import { createStartForm } from './startForm';
 
 /** Presentation and options of a game, then the round itself. */
 export function GamePage({ module, games }: { module: GameModule; games: readonly GameModule[] }) {
   const { meta } = module;
-  const rules = useMemo(() => createRoundRules(meta), [meta]);
-  const session = useMemo(() => createSession(module, { policy: rules.policy }), [module, rules]);
   const form = useMemo(() => createStartForm(meta), [meta]);
+  const rules = useMemo(() => createRoundRules(meta, form.options), [meta, form]);
+  const session = useMemo(() => createSession(module, { policy: rules.policy }), [module, rules]);
   const options = form.options.value;
+  const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
 
   const formElement = useRef<HTMLFormElement>(null);
@@ -45,8 +48,14 @@ export function GamePage({ module, games }: { module: GameModule; games: readonl
   const state = session.state.value;
   const inRound = state.phase === 'playing' || state.phase === 'paused' || state.phase === 'ended';
   // Not read during a round: the minutes change every second.
-  const reason = !inRound && rules.minutes.limited.value ? shortage(learning.state.value, Date.now()) : null;
-  useClock(reason ? 30_000 : null); // midnight opens the games again
+  const closure = inRound ? null : closureOf(learning.state.value, played, Date.now());
+  const timed = !inRound && (learning.state.value.settings.on || learning.state.value.limits.settings.on);
+  useClock(timed ? 30_000 : null); // midnight, a break or the evening opens or closes the game
+  useEffect(() => {
+    if (closure) learning.followClock(Date.now());
+  });
+  // A round can stop under the finger. The panels of a round have their own guard.
+  useSettle(help || inRound ? null : closure ? 'time up' : 'start');
   if (help) {
     // The tutorial has its own session, without the rules of a round: it neither uses nor earns minutes.
     return (
@@ -63,13 +72,13 @@ export function GamePage({ module, games }: { module: GameModule; games: readonl
       />
     );
   }
-  if (inRound) return <PlayScreen meta={meta} session={session} state={state} minutes={rules.minutes} onHelp={() => setHelp(true)} />;
-  if (reason) {
+  if (inRound) return <PlayScreen meta={played} session={session} state={state} minutes={rules.minutes} onHelp={() => setHelp(true)} />;
+  if (closure) {
     return (
       <TimeUp
         meta={meta}
         games={games}
-        reason={reason}
+        closure={closure}
         stopped={state.phase === 'stopped' ? state : null}
         asked={state.phase !== 'idle'}
         onGiven={() => {
@@ -86,7 +95,7 @@ export function GamePage({ module, games }: { module: GameModule; games: readonl
       <h1>{meta.title}</h1>
       <p class="lead">{meta.summary}</p>
       <GameIntro module={module} />
-      {rules.minutes.limited.value && <MinutesLeft />}
+      <TimeLeft meta={played} />
       {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
       {state.phase === 'failed' && <p class="notice" role="alert">Ce jeu a rencontré un problème et la partie s’est arrêtée.</p>}
       <form
