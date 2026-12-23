@@ -96,6 +96,7 @@ class Film {
   private async boxDrawn(mode: string) {
     const box = this.driver.card.locator('.cover canvas');
     if (await box.count() === 0) return;
+    await box.first().scrollIntoViewIfNeeded(); // far from the screen, nothing is drawn
     await expect(box.first()).toHaveClass(/cover-drawn/, { timeout: 20_000 }).catch(() => this.record.notCovered.push(`card, ${mode}: its box was not drawn in 20 s`));
   }
 
