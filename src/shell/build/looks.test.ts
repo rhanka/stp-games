@@ -32,6 +32,25 @@ it('names a music that exists, for the game and for places that it has', () => {
   }
 });
 
+/** A game can be silent, but none of these loses its music by accident. A new game has nothing to write here. */
+const SOUNDING = [
+  'a-sa-place', 'aligne-4', 'asteroides', 'bloc-qui-roule', 'bond-par-bond', 'briques', 'bulles', 'caisses-au-quai', 'cascade', 'course', 'cube',
+  'dames', 'degringolade', 'demineur', 'dernier-pion', 'dix-par-boite', 'echecs', 'ecris-et-hop', 'envahisseurs', 'flipper', 'jardin-des-nombres',
+  'labyrinthe', 'mahjong', 'mot-mystere', 'paires', 'petit-saut', 'poudre-d-escampette', 'reversi', 'serpent', 'solitaire', 'sudoku', 'sur-la-glace',
+  'un-chat-par-jardin', 'verger',
+];
+const SILENT = ['bac-endormi', 'gare-en-retard'];
+
+it('keeps the look and the music of the games that have one', () => {
+  const looks = Object.fromEntries(written);
+  expect(SOUNDING).toHaveLength(34);
+  expect(Object.keys(looks)).toEqual(expect.arrayContaining([...SOUNDING, ...SILENT]));
+  expect(SOUNDING.filter((id) => !looks[id].music)).toEqual([]);
+  expect(SILENT.filter((id) => looks[id].music)).toEqual([]);
+  expect(looks['petit-saut'].musicAt).toEqual({ marche: 'fanfare' });
+  expect(looks.course.musicAt).toEqual({ plage: 'rivage', montagne: 'canyon' });
+});
+
 it('gives a place its own music when it has one, and the music of the game when it has none', () => {
   const look: GameLook = { music: 'ruisseau', musicAt: { marche: 'fanfare' } };
   expect(worldOf({ look }, 'marche')).toBe('fanfare');

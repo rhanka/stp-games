@@ -223,6 +223,17 @@ it('removes a game with its files, except those of another kept game', async () 
   expect(fetch).toHaveBeenCalledTimes(3);
 });
 
+it('leaves the rest of the shell out of the size of the small games, whose lists have it', async () => {
+  const library = createLibrary();
+  const list = [await pack('one', false, 'assets/shared.js', 'assets/small.js'), await pack('two', false, 'assets/shared.js', 'assets/other.js')];
+  const device = { base, fetch: async () => new Response(''), caches: undefined };
+  await library.open(list, device);
+  expect(library.smallTotal.value).toBe(23);
+  await library.open(list, device, [], [list[0].files[0]]);
+  expect(library.smallTotal.value).toBe(10);
+  expect(library.total('one')).toBe(18); // what the game needs, as before
+});
+
 it('keeps a part once it has come, apart from the list of the games, and removes it with its game', async () => {
   const list = [packs[0], packs[1], { ...(await pack('big/two', false, 'assets/other.js', 'assets/shared.js')), part: true as const }];
   const { library, caches, state, paths } = await setup({ list });
