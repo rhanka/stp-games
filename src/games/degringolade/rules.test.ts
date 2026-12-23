@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+import { trackOf } from './circuits';
+import { createMind, think } from './rivals';
+import { createRace, isOver, step } from './rules';
+import { CHARGE, type Command, COUNT, giveBoost, type Level, LEVELS, type Race, stageOf } from './state';
+import { drawGadget, hit } from './things';
+
+const track = trackOf('ville');
+const FIELD = [['comete', 'suie'], ['lame', 'nox'], ['frelon', 'moka'], ['bulldog', 'bison'], ['comete', 'remi'], ['frelon', 'vesper'], ['bulldog', 'croc']] as const;
+const raceOf = (seed: number, level: Level = 'normal', count = 7) => createRace({ circuit: 'ville', level, seed, karts: FIELD.slice(0, count).map(([kart, pilot]) => ({ kart, pilot })) });
+const none = (): Command => ({ pull: 0, slide: false, use: false, held: false });
+
+/** Alone on the first straight, with this command, for some seconds after the start. */
+function alone(seconds: number, command: (race: Race) => Command, level: Level = 'normal'): Race {
+  const race = raceOf(1, level, 1);
+  while (race.time < seconds) step(race, [command(race)]);
+  return race;
+}
+
+/** A person who drives as well as this, in the last place of the grid. */
+function playOut(seed: number, level: Level, skill: number) {
+  const race = raceOf(seed, level);
+  const seat = 6;
+  race.minds[seat] = { ...createMind(seed * 77, 0.5), skill };
+  const told: Record<string, number> = {};
+  while (race.karts[seat].finish === null && race.time < 300) {
+    const command = { ...think(race, track, seat) };
+    step(race, race.karts.map((_, i) => (i === seat ? command : null)));
+    for (const { kart, type } of race.events) if (kart === seat) told[type] = (told[type] ?? 0) + 1;
+  }
+  return { race, me: race.karts[seat], told };
+}
+
+describe('race', () => {
+  it('is the same twice, and is only made of plain data', () => {
+    const [a, b] = [raceOf(5), raceOf(5)];
+    for (let i = 0; i < 1500; i++) for (const race of [a, b]) step(race, race.karts.map(() => null));
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+    const copy = JSON.parse(JSON.stringify(a)) as Race;
+    for (let i = 0; i < 300; i++) for (const race of [a, copy]) step(race, race.karts.map(() => null));
+    expect(JSON.stringify(copy)).toBe(JSON.stringify(a));
+  });
+
+  it('waits for the start, then goes fast at once', () => {
+    expect(alone(-0.1, none).karts[0].s).toBe(-5);
+    expect(alone(2.2, none).karts[0].vs).toBeGreaterThan(LEVELS.normal.top * 0.85);
+  });
+
+  it('gives a boost to a thumb that comes down just before the start, and nothing to one that was there before', () => {
+    const start = (before: number) => alone(0.3, (race) => ({ ...none(), held: race.time > -before })).karts[0].boost;
+    expect(start(0.4)).toBeGreaterThan(0.8);
+    expect(start(2)).toBe(0);
+    expect(start(0.05)).toBe(0);
+  });
+
+  it('charges a slide by stages, and pays each one more', () => {
+    const paid = CHARGE.map((charge) => {
+      const race = alone(1.5, none);
+      const [kart] = race.karts;
+      kart.slide = 1;
+      kart.charge = charge + 0.01;
+      step(race, [none()]);
+      return [kart.boosted, kart.boost, kart.power] as const;
+    });
+    expect(paid.map(([id]) => id)).toEqual(['one', 'two', 'three']);
+    expect(paid[0][1]).toBeLessThan(paid[1][1]);
+    expect(paid[1][2]).toBeLessThan(paid[2][2]);
+    expect([0, 0.6, 1.4, 2.4].map(stageOf)).toEqual([0, 1, 2, 3]);
+  });
+
+  it('starts one slide for each pull: a button held down is not a second one', () => {
+    const race = alone(1.5, none);
+    let slides = 0;
+    const hold = { ...none(), pull: 100, slide: true };
+    for (let i = 0; i < 200; i++) {
+      step(race, [hold]);
+      race.karts[0].d = 0;
+      race.karts[0].vd = 0;
+      slides += race.events.filter(({ type }) => type === 'slide').length;
+    }
+    expect(slides).toBe(1);
+  });
+
+  it('never takes a stronger boost away', () => {
+    const race = alone(1.5, none);
+    giveBoost(race, 0, 'three');
+    giveBoost(race, 0, 'draft');
+    expect(race.karts[0].power).toBe(1.36);
+  });
+
+  it('throws the karts in the air on a ramp, and pays a figure at the landing', () => {
+    const race = alone(1, none);
+    const [kart] = race.karts;
+    kart.s = Math.round(0.5 * track.length) - 10;
+    kart.vs = 40;
+    const told: string[] = [];
+    for (let i = 0; i < 150; i++) {
+      step(race, [{ ...none(), slide: kart.air }]);
+      told.push(...race.events.map(({ type, what }) => what ?? type));
+    }
+    expect(told).toEqual(expect.arrayContaining(['trick', 'land']));
+    expect(told.lastIndexOf('trick')).toBeGreaterThan(told.indexOf('trick')); // the event, then the boost of the same name
+  });
+
+  it('throws everybody back to the top of the town', () => {
+    const race = alone(1, none);
+    const [kart] = race.karts;
+    kart.s = track.throws![0] - 5;
+    const low = track.high[track.throws![0]];
+    for (let i = 0; i < 400 && kart.s < track.throws![1]; i++) step(race, [none()]);
+    expect(kart.s).toBeGreaterThanOrEqual(track.throws![1]);
+    expect(track.high[track.throws![1]] - low).toBeGreaterThan(30);
+  });
+
+  it('costs less than a second to be hit, and not twice in a row', () => {
+    const [free, struck] = [alone(3, none), alone(3, none)];
+    expect(hit(struck, 0, 'pneu')).toBe(true);
+    expect(hit(struck, 0, 'pneu')).toBe(false);
+    for (let i = 0; i < 180; i++) for (const race of [free, struck]) {
+      race.karts[0].d = race.karts[0].vd = 0;
+      step(race, [none()]);
+    }
+    const lost = (free.karts[0].s - struck.karts[0].s) / LEVELS.normal.top;
+    expect(lost).toBeGreaterThan(0.1);
+    expect(lost).toBeLessThan(1);
+  });
+
+  it('helps the last ones more than the first', () => {
+    const race = raceOf(9);
+    const count = (rank: number, ids: string[]) => Array.from({ length: 400 }, () => drawGadget(race, rank)).filter((id) => ids.includes(id)).length;
+    expect(count(6, ['canette', 'piano'])).toBeGreaterThan(200);
+    expect(count(0, ['canette', 'piano'])).toBeLessThan(40);
+    expect(count(0, ['piano', 'gant'])).toBe(0);
+  });
+
+  it('goes from the first second to the last with a middle player: overtakings, boosts, short hits', () => {
+    const games = [1, 2, 3, 4].map((seed) => playOut(seed, 'normal', 0.5));
+    const mean = (value: (game: (typeof games)[number]) => number) => games.reduce((sum, game) => sum + value(game), 0) / games.length;
+    expect(mean(({ me }) => me.passed)).toBeGreaterThanOrEqual(5);
+    expect(mean(({ me }) => me.finish!)).toBeGreaterThan(80);
+    expect(mean(({ me }) => me.finish!)).toBeLessThan(150);
+    expect(mean(({ me }) => me.fast / me.finish!)).toBeGreaterThan(0.2);
+    expect(mean(({ me }) => me.hits)).toBeLessThan(5);
+    expect(mean(({ told }) => told.slide)).toBeGreaterThan(9);
+  });
+
+  it('ends for everybody', () => {
+    const race = raceOf(2);
+    for (let i = 0; i < 60 * 220 && !isOver(race); i++) step(race, race.karts.map(() => null));
+    expect(isOver(race)).toBe(true);
+    expect(new Set(race.karts.map(({ rank }) => rank)).size).toBe(7);
+    for (const kart of race.karts) for (const value of Object.values(kart)) if (typeof value === 'number') expect(Number.isFinite(value)).toBe(true);
+  });
+});
+
+it('counts the seconds before the start', () => expect(raceOf(1).time).toBe(-COUNT));

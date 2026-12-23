@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { advance, createRecordingRenderer, createTestContext, frenchFaults, HELP_LIMIT } from '../../core/testing';
+import { createRecordingRenderer3D } from '../../gl3d/testing';
+import module from './index';
+import { en, fr } from './texts';
+
+const start = (options = {}) => module.create(createTestContext({ seed: 2, meta: module.meta, options: { vitesse: 'normal', pilote: 'nox', bolide: 'lame', ...options } }));
+
+describe('degringolade', () => {
+  it('plays a whole race with a thumb that does nothing clever', () => {
+    const game = start({ vitesse: 'nuit' });
+    expect(game.status.value).toBe(fr.ready);
+    let turn = 0;
+    for (let i = 0; i < 400 && !game.outcome.value; i++) {
+      game.input({ type: 'action', action: (turn++ % 2 ? 'left' : 'right'), phase: 'down' });
+      advance(game, 0.4);
+      game.input({ type: 'action', action: (turn % 2 ? 'right' : 'left'), phase: 'up' });
+      advance(game, 0.1);
+      game.input({ type: 'action', action: (turn % 2 ? 'left' : 'right'), phase: 'up' });
+    }
+    expect(game.outcome.value?.message).toContain('Tu finis');
+  }, 60_000);
+
+  it('draws within the budget all along a lap, and nothing that is not a number', () => {
+    const game = start();
+    const most = { drawCalls: 0, triangles: 0 };
+    const r3 = createRecordingRenderer3D(module.meta.view);
+    for (let i = 0; i < 16; i++) {
+      advance(game, 2.1);
+      const { drawCalls, triangles } = r3.record(game).stats();
+      most.drawCalls = Math.max(most.drawCalls, drawCalls);
+      most.triangles = Math.max(most.triangles, triangles);
+      const r = createRecordingRenderer();
+      game.render(r);
+      expect(r.calls.some(({ method }) => method === 'clear')).toBe(false);
+    }
+    expect(most.drawCalls).toBeLessThanOrEqual(40);
+    expect(most.triangles).toBeLessThanOrEqual(60_000);
+  });
+
+  it('helps in short sentences, in two languages', () => {
+    for (const texts of [fr, en]) for (const words of Object.values(texts.hints)) for (const text of words) expect(text.length).toBeLessThanOrEqual(HELP_LIMIT);
+    expect(frenchFaults(fr)).toEqual([]);
+    expect(fr.state(3, 3, fr.rank(1)).length).toBeLessThanOrEqual(38);
+    expect(Object.keys(en)).toEqual(Object.keys(fr));
+  });
+});

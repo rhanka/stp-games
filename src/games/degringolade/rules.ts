@@ -1,0 +1,326 @@
+/**
+ * The race: pure, seeded, in steps of 1/60 s. Every seat obeys the same lines, and a server could run them. How a kart drives is here;
+ * what lies on the road and flies over it is in things.ts, and the thumbs of the computer in rivals.ts.
+ */
+import { type CircuitId, trackOf } from './circuits';
+import { clamp, createDice, DT, roll, sign } from './maths';
+import { createMind, paceOf, think } from './rivals';
+import {
+  BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, note, NUT, type PilotId, type Race, REV, stageOf, THROWN, TURN,
+} from './state';
+import { GRAVITY, stepBodies, stepBoxes, stepContacts, useGadget } from './things';
+import { between, PAD, read, roadAt, sideAt, type Track, VERGE, wrap } from './track';
+
+export interface RaceInit {
+  circuit: CircuitId;
+  level: Level;
+  seed: number;
+  laps?: number;
+  /** From the front of the grid to its back. */
+  karts: readonly { kart: KartId; pilot: PilotId }[];
+}
+
+/** Metres between two karts of the grid. */
+const GRID = 4.4;
+export const FALL = GRAVITY;
+/** m/s² that hold a kart on a road that goes away under it. */
+const STICK = 18;
+/** Seconds of a figure in the air. */
+const FIGURE = 0.42;
+
+export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceInit): Race {
+  const track = trackOf(circuit);
+  const dice = createDice(seed * 97 + 11);
+  return {
+    circuit, level, laps, time: -COUNT, dice,
+    karts: karts.map((who, i): Kart => ({
+      ...who, s: -5 - i * GRID, d: i % 2 ? 2.6 : -2.6, vs: 0, vd: 0, y: 0, vy: 0, air: false, curve: 0, slide: 0, charge: 0, deep: 0, spent: true, boost: 0, power: 1,
+      boosted: 'one', trick: 0, turned: 0, stun: 0, safe: 0, slip: 0, shield: 0, arm: 0, ride: 0, wall: 0, draft: 0, nuts: 0, gadget: null, count: 0, opening: 0, held: 0,
+      rank: i, finish: null, fast: 0, hits: 0, passed: 0,
+    })),
+    minds: karts.map((_, i) => createMind(seed * 131 + i * 17 + 3, LEVELS[level].skill)),
+    bodies: [], foams: [], boxes: track.boxes.flatMap(() => [-9, -9, -9, -9, -9]), nuts: track.nuts.map(() => -9), nextId: 1, dangers: 0, events: [],
+  };
+}
+
+export const lapOf = (race: Race, { s }: Pick<Kart, 's'>): number => clamp(Math.floor(s / trackOf(race.circuit).length) + 1, 1, race.laps);
+export const isOver = (race: Race): boolean => race.karts.every(({ finish }) => finish !== null);
+
+/** One step of 1/60 s. `commands` has one entry for each seat; null: the computer drives. */
+export function step(race: Race, commands: readonly (Command | null)[]): void {
+  const track = trackOf(race.circuit);
+  const { karts, minds } = race;
+  race.events.length = 0;
+  const before = race.time;
+  race.time += DT;
+  if (before < 0 && race.time >= 0) note(race, 'go', -1);
+  // Whom the computer waits for, or runs after: the first person of the race.
+  const person = karts.findIndex((kart, seat) => commands[seat] && kart.finish === null);
+  for (let seat = 0; seat < karts.length; seat++) {
+    const kart = karts[seat];
+    const command = (kart.finish === null && commands[seat]) || think(race, track, seat);
+    const pace = commands[seat] ? 1 : paceOf(minds[seat], kart, person < 0 ? null : karts[person]);
+    if (race.time < 0) wait(kart, command);
+    else drive(race, track, seat, command, pace, before < 0);
+  }
+  if (race.time < 0) return;
+  stepContacts(race);
+  stepBodies(race, track);
+  stepBoxes(race, track);
+  rank(race);
+  for (let seat = 0; seat < karts.length; seat++) {
+    const kart = karts[seat];
+    if (kart.finish !== null || kart.s < race.laps * track.length) continue;
+    kart.finish = race.time;
+    note(race, 'finish', seat, undefined, kart.rank);
+  }
+}
+
+function wait(kart: Kart, { held }: Command): void {
+  kart.held = held ? kart.held + DT : 0;
+}
+
+function rank(race: Race): void {
+  const { karts } = race;
+  for (let seat = 0; seat < karts.length; seat++) {
+    const kart = karts[seat];
+    if (kart.finish !== null) continue;
+    let place = 0;
+    for (const other of karts) if (other !== kart && (other.finish !== null || other.s > kart.s)) place++;
+    if (place < kart.rank && race.time > 4) {
+      kart.passed += kart.rank - place;
+      note(race, 'pass', seat, undefined, place);
+    }
+    kart.rank = place;
+  }
+}
+
+const TIMERS = ['stun', 'safe', 'slip', 'shield', 'arm', 'ride', 'wall'] as const;
+
+function drive(race: Race, track: Track, seat: number, command: Command, pace: number, starts: boolean): void {
+  const kart = race.karts[seat];
+  const make = KARTS[kart.kart];
+  const level = LEVELS[race.level];
+  for (const timer of TIMERS) if (kart[timer] > 0) kart[timer] = Math.max(0, kart[timer] - DT);
+  if (starts && kart.held >= REV.from && kart.held <= REV.to) giveBoost(race, seat, 'start');
+  const at = wrap(track, kart.s);
+  if (track.throws && between(at, track.throws[0], track.throws[1])) {
+    fly(race, track, seat, command);
+    return;
+  }
+  const i = Math.floor(at);
+  const bend = track.bend[i];
+  const loose = kart.stun > 0;
+  const pull = loose ? 0 : clamp(command.pull / 100, -1, 1);
+  if (command.use && !loose) useGadget(race, track, seat);
+  let speed = Math.sqrt(kart.vs * kart.vs + kart.vd * kart.vd);
+
+  // The slide: asked with a side, kept as long as it is asked, paid when it is let go.
+  if (!command.slide) kart.spent = false;
+  if (kart.slide !== 0) {
+    if (loose || speed < 9) kart.slide = kart.charge = 0;
+    else if (!command.slide && !kart.air) letGo(race, seat);
+  } else if (command.slide && !kart.spent && !loose && !kart.air && Math.abs(pull) > 0.25 && speed > 12) {
+    kart.slide = sign(pull);
+    kart.charge = 0;
+    kart.spent = true;
+    note(race, 'slide', seat);
+  }
+
+  // Turning. A curve, limited by what an eye can follow.
+  let wanted: number;
+  if (loose) wanted = bend - (kart.vd / Math.max(speed, 5)) * 0.05;
+  else if (kart.slide !== 0) {
+    kart.deep = clamp((pull * kart.slide + 1) / 2, 0, 1);
+    wanted = kart.slide * (TURN.slideFrom + (TURN.slideTo - TURN.slideFrom) * kart.deep) * make.turn;
+    const { charge } = kart;
+    if (!kart.air) kart.charge += DT * make.charge * (0.55 + 0.75 * kart.deep);
+    if (stageOf(kart.charge) > stageOf(charge)) note(race, 'stage', seat, undefined, stageOf(kart.charge));
+  } else {
+    const far = Math.abs(pull);
+    wanted = level.hold * bend + sign(pull) * far * (0.35 + 0.65 * far) * TURN.wheels * make.turn;
+    if (kart.ride > 0) wanted += 0.7 * (bend - level.hold * bend) - (kart.vd / Math.max(speed, 5)) * 0.03;
+  }
+  if (kart.slip > 0) wanted *= 0.25;
+  if (kart.air) wanted = level.hold * bend + (wanted - level.hold * bend) * 0.35;
+  kart.curve += (wanted - kart.curve) * Math.min(1, (kart.slide !== 0 ? 11 : 15) * DT);
+  const turn = clamp(kart.curve * speed, -TURN.most, TURN.most) * DT;
+  let { vs, vd } = kart;
+  kart.vs = vs - vd * turn;
+  kart.vd = vd + vs * turn;
+
+  // The push.
+  let goal = level.top * make.top * pace * (1 + NUT * kart.nuts) * (1 - 0.8 * clamp(track.slope[i], -0.2, 0.12));
+  let push = 21 * make.push * (level.top / 39);
+  const rough = Math.abs(kart.d) > track.half[i] + VERGE;
+  if (kart.boost > 0) {
+    kart.boost = Math.max(0, kart.boost - DT);
+    kart.fast += DT;
+    goal *= kart.power;
+    push *= 2.6;
+  } else if (rough && !kart.air) goal *= 0.52;
+  if (kart.ride > 0) goal = Math.max(goal, level.top * 1.34);
+  if (loose) goal *= 0.4;
+  if (kart.slide !== 0) goal *= 0.985;
+  else goal *= 1 - 0.07 * Math.min(1, Math.abs(kart.curve - level.hold * bend) / TURN.wheels);
+  speed = Math.sqrt(kart.vs * kart.vs + kart.vd * kart.vd);
+  let next = speed;
+  if (kart.air) next = speed;
+  else if (speed < goal) next = Math.min(goal, speed + push * (1.05 - 0.75 * (speed / goal) ** 2) * DT);
+  else next = Math.max(goal, speed - (loose ? 46 : rough ? 38 : 4 + (speed - goal) * 1.2) * DT);
+  if (speed > 0.01) {
+    kart.vs *= next / speed;
+    kart.vd *= next / speed;
+  } else kart.vs = next;
+
+  // Along the road, whose frame turns under the kart.
+  const near = Math.max(0.25, 1 - bend * kart.d);
+  const ahead = (kart.vs / near) * DT;
+  const drift = bend * ahead;
+  ({ vs, vd } = kart);
+  kart.vs = vs + vd * drift;
+  kart.vd = vd - vs * drift;
+  const road = roadAt(track, kart.s);
+  kart.s += ahead;
+  kart.d += kart.vd * DT;
+  climb(race, track, seat, road);
+  slipstream(race, seat);
+  pads(race, track, seat, ahead);
+
+  if (kart.air && command.slide && kart.trick === 0 && kart.turned === 0 && !kart.spent && !loose) {
+    kart.trick = sign(pull) || 1;
+    kart.spent = true;
+    note(race, 'trick', seat);
+  }
+  if (kart.trick !== 0) kart.turned = Math.min(1, kart.turned + DT / FIGURE);
+  walls(race, track, seat);
+  if (Math.floor(kart.s / track.length) > Math.floor((kart.s - ahead) / track.length) && kart.s > track.length / 2 && kart.finish === null) {
+    note(race, 'lap', seat, undefined, lapOf(race, kart));
+  }
+}
+
+/** Up and down: a kart stays on the road unless the road falls away faster than it can follow. */
+function climb(race: Race, track: Track, seat: number, before: number): void {
+  const kart = race.karts[seat];
+  const road = roadAt(track, kart.s);
+  const height = before + kart.y;
+  if (kart.air) {
+    kart.vy -= GRAVITY * DT;
+    kart.y = height + kart.vy * DT - road;
+    if (kart.y > 0) return;
+    const fall = (road - before) / DT - kart.vy;
+    kart.y = 0;
+    kart.air = false;
+    if (fall > 5) note(race, 'land', seat, undefined, fall);
+    if (kart.trick !== 0 && kart.turned > 0.75) giveBoost(race, seat, 'trick');
+    kart.trick = kart.turned = 0;
+    kart.vy = 0;
+    return;
+  }
+  const rise = (road - height) / DT;
+  if (rise < kart.vy - (GRAVITY + STICK) * DT - 1.2 && kart.vs > 10) {
+    kart.air = true;
+    // A small hop at least: a jump is felt.
+    kart.vy = Math.max(kart.vy, 3);
+    kart.y = height + kart.vy * DT - road;
+    if (kart.vy > 5) note(race, 'jump', seat, undefined, kart.vy);
+    return;
+  }
+  kart.vy = rise;
+  kart.y = 0;
+}
+
+/** Between the two ends of the catapult, nobody has weight: the line is the way. */
+function fly(race: Race, track: Track, seat: number, command: Command): void {
+  const kart = race.karts[seat];
+  const [from, to] = track.throws!;
+  if (kart.trick === 0 && !kart.air) {
+    kart.air = true;
+    kart.slide = kart.charge = kart.boost = kart.stun = 0;
+    kart.turned = 0;
+    note(race, 'throw', seat);
+  }
+  const pull = clamp(command.pull / 100, -1, 1);
+  kart.vs += (THROWN - kart.vs) * Math.min(1, 5 * DT);
+  kart.vd += (clamp(pull * 11 - kart.d * 0.8, -12, 12) - kart.vd) * Math.min(1, 6 * DT);
+  kart.s += kart.vs * DT;
+  kart.d = clamp(kart.d + kart.vd * DT, -6, 6);
+  kart.y = 0;
+  kart.vy = 0;
+  if (!command.slide) kart.spent = false;
+  else if (!kart.spent && kart.trick === 0) {
+    kart.trick = sign(pull) || 1;
+    kart.spent = true;
+    note(race, 'trick', seat);
+  }
+  if (kart.trick !== 0) kart.turned = Math.min(1, kart.turned + DT / FIGURE);
+  const at = wrap(track, kart.s);
+  if (between(at, from, to)) return;
+  kart.air = false;
+  const top = LEVELS[race.level].top;
+  kart.vs = top * 1.25;
+  giveBoost(race, seat, kart.turned > 0.75 ? 'can' : 'throw');
+  kart.trick = kart.turned = 0;
+  note(race, 'thrown', seat);
+}
+
+function letGo(race: Race, seat: number): void {
+  const kart = race.karts[seat];
+  const stage = stageOf(kart.charge);
+  // The speed turns towards the road: the kick goes where one wants to go.
+  kart.vd *= 0.72;
+  kart.slide = kart.charge = 0;
+  if (stage > 0) giveBoost(race, seat, (['one', 'two', 'three'] as const)[stage - 1]);
+}
+
+function slipstream(race: Race, seat: number): void {
+  const kart = race.karts[seat];
+  let behind = false;
+  for (const other of race.karts) {
+    const gap = other.s - kart.s;
+    if (gap > 3 && gap < 17 && Math.abs(other.d - kart.d) < 1.9 && !other.air) behind = true;
+  }
+  if (behind && kart.boost === 0) kart.draft += DT;
+  else {
+    if (kart.draft > 0.9 && kart.boost === 0) giveBoost(race, seat, 'draft');
+    kart.draft = 0;
+  }
+  if (kart.draft > 1.5) {
+    giveBoost(race, seat, 'draft');
+    kart.draft = 0;
+  }
+}
+
+function pads(race: Race, track: Track, seat: number, ahead: number): void {
+  const kart = race.karts[seat];
+  if (kart.air) return;
+  for (const { s, d } of track.pads) {
+    const past = wrap(track, kart.s - s);
+    if (past < PAD.long + ahead && Math.abs(kart.d - d) < PAD.half + 0.7 && (kart.boost < BOOSTS.pad.time - 0.3 || kart.boosted !== 'pad')) giveBoost(race, seat, 'pad');
+  }
+}
+
+/** The barrier gives back a part of the speed across and takes some of the rest, all the more as one runs into it. */
+function walls(race: Race, track: Track, seat: number): void {
+  const kart = race.karts[seat];
+  const side = sign(kart.d);
+  const edge = sideAt(track, kart.s, side);
+  if (Math.abs(kart.d) <= edge) return;
+  kart.d = side * edge;
+  const into = kart.vd * side;
+  if (into <= 0) return;
+  const speed = Math.sqrt(kart.vs * kart.vs + kart.vd * kart.vd) || 1;
+  kart.vd = -side * Math.min(5, 1 + into * 0.35);
+  kart.vs *= 1 - Math.min(0.4, 0.75 * (into / speed));
+  kart.curve = 0;
+  if (into < 3) return;
+  if (kart.wall === 0) note(race, 'wall', seat, undefined, into);
+  kart.wall = 0.35;
+  if (into > 9) kart.slide = kart.charge = 0;
+}
+
+export { BOOSTS, CHARGE, LAPS, LEVELS, stageOf } from './state';
+export type { Command, Kart, KartId, Level, PilotId, Race, RaceEvent } from './state';
+/** For a race that starts among many: one seed for each one. */
+export const nextSeed = (dice: { state: number }): number => Math.floor(roll(dice) * 1e6);
+export const heightOf = (race: Race, kart: Kart): number => read(trackOf(race.circuit).high, kart.s) + kart.y;

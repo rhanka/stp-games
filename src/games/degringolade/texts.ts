@@ -1,0 +1,109 @@
+/** Every text of the game. A status fits on one line at 360 px: 38 characters at most. */
+import { spoken } from '../../core/i18n';
+import type { Words } from '../../core/words';
+import type { GadgetId, KartId, Level, PilotId } from './state';
+
+export interface Texts {
+  title: string;
+  summary: string;
+  learning: string;
+  rules: Words[];
+  options: { level: string; pilot: string; kart: string };
+  levels: Record<Level, string>;
+  pilots: Record<PilotId, string>;
+  karts: Record<KartId, string>;
+  gadgets: Record<GadgetId, string>;
+  ready: string;
+  go: string;
+  last: string;
+  state(lap: number, laps: number, rank: string): string;
+  lap(lap: number, laps: number): string;
+  rank(rank: number): string;
+  /** What stands beside the large number of the place. */
+  ordinal(rank: number): string;
+  hints: { start: Words; steer: Words; slide: Words; release: Words; gadget: Words; trick: Words };
+  slide: string;
+  seconds(time: number): string;
+  outcome(rank: string, time: string, passed: number): string;
+}
+
+const clock = (time: number, comma: string) => `${Math.floor(time / 60)}:${(time % 60).toFixed(1).padStart(4, '0').replace('.', comma)}`;
+
+const fr: Texts = {
+  title: 'Dégringolade !',
+  summary: 'Une course de nuit dans une ville en pente : glisse, lâche au bon moment et passe devant.',
+  learning: 'On apprend à regarder loin devant, à choisir sa ligne et à sentir le bon moment.',
+  rules: [
+    'Ton bolide accélère tout seul. Pose le pouce et tire du côté où tu veux aller.',
+    ['Tire plus loin dans un virage pour glisser. Reviens au milieu ou lève le pouce : tu es lancé.', 'Au clavier : les flèches tournent, Espace tenu fait glisser. Lâche Espace : tu es lancé.'],
+    'Plus la glissade est longue, plus elle lance : les étincelles passent du bleu au vert, puis au rose.',
+    ['Les cubes donnent un gadget : touche son bouton pour le lancer.', 'Les cubes donnent un gadget : la touche X le lance.'],
+    'En l’air, demande une glissade : une figure réussie te relance à l’arrivée.',
+    'Les flèches rouges au sol te lancent, et les écrous augmentent ta vitesse.',
+    'Au départ, pose le pouce juste avant le feu vert pour partir plus vite. La course fait trois tours.',
+  ],
+  options: { level: 'Vitesse', pilot: 'Pilote', kart: 'Bolide' },
+  levels: { nuit: 'Rapide', normal: 'Très rapide', fou: 'Folle' },
+  pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Rémi', croc: 'Croc' },
+  karts: { lame: 'Lame', frelon: 'Frelon', bulldog: 'Bulldog', comete: 'Comète' },
+  gadgets: { pneu: 'Pneu', matelas: 'Matelas', mousse: 'Mousse', parapluie: 'Parapluie', gant: 'Gant', canette: 'Canette', piano: 'Piano' },
+  ready: 'Prépare-toi…',
+  go: 'Partez !',
+  last: 'Dernier tour !',
+  state: (lap, laps, rank) => `Tour ${lap} sur ${laps}, ${rank}`,
+  lap: (lap, laps) => `Tour ${lap}/${laps}`,
+  rank: (rank) => (rank === 1 ? '1er' : `${rank}e`),
+  ordinal: (rank) => (rank === 1 ? 'er' : 'e'),
+  hints: {
+    start: ['Pose le pouce juste avant le feu vert.', 'Appuie sur une flèche juste avant le feu vert.'],
+    steer: ['Tire du côté où tu veux aller.', 'Les flèches gauche et droite tournent.'],
+    slide: ['Dans un virage, tire plus loin : ça glisse.', 'Dans un virage, tiens Espace : ça glisse.'],
+    release: ['Reviens au milieu : tu es lancé !', 'Lâche Espace : tu es lancé !'],
+    gadget: ['Touche le bouton du gadget.', 'La touche X lance le gadget.'],
+    trick: ['En l’air, tire loin : une figure !', 'En l’air, appuie sur Espace : une figure !'],
+  },
+  slide: 'Glisse',
+  seconds: (time) => clock(time, ','),
+  outcome: (rank, time, passed) => `Tu finis ${rank} en ${time}.${passed > 1 ? ` ${passed} dépassements.` : ''}`,
+};
+
+const en: Texts = {
+  title: 'Dégringolade!',
+  summary: 'A night race through a town that leans: slide, let go at the right moment and get ahead.',
+  learning: 'You learn to look far ahead, to choose your line and to feel the right moment.',
+  rules: [
+    'Your racer speeds up by itself. Put your thumb down and pull to the side you want to go.',
+    ['Pull further in a bend to slide. Come back to the middle or lift your thumb: off you go.', 'On a keyboard: the arrows steer, hold Space to slide. Let go of Space: off you go.'],
+    'The longer the slide, the stronger the boost: the sparks turn from blue to green, then to pink.',
+    ['The cubes hold a gadget: touch its button to use it.', 'The cubes hold a gadget: the X key uses it.'],
+    'In the air, ask for a slide: a good trick gives you a boost when you land.',
+    'The red arrows on the ground give a boost, and the nuts raise your speed.',
+    'At the start, put your thumb down just before the green light to leave faster. A race has three laps.',
+  ],
+  options: { level: 'Speed', pilot: 'Driver', kart: 'Racer' },
+  levels: { nuit: 'Fast', normal: 'Very fast', fou: 'Crazy' },
+  pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Rémi', croc: 'Croc' },
+  karts: { lame: 'Lame', frelon: 'Frelon', bulldog: 'Bulldog', comete: 'Comète' },
+  gadgets: { pneu: 'Tyre', matelas: 'Mattress', mousse: 'Foam', parapluie: 'Umbrella', gant: 'Glove', canette: 'Can', piano: 'Piano' },
+  ready: 'Get ready…',
+  go: 'Go!',
+  last: 'Last lap!',
+  state: (lap, laps, rank) => `Lap ${lap} of ${laps}, ${rank}`,
+  lap: (lap, laps) => `Lap ${lap}/${laps}`,
+  rank: (rank) => `${rank}${['st', 'nd', 'rd'][rank - 1] ?? 'th'}`,
+  ordinal: (rank) => ['st', 'nd', 'rd'][rank - 1] ?? 'th',
+  hints: {
+    start: ['Put your thumb down just before the green light.', 'Press an arrow just before the green light.'],
+    steer: ['Pull to the side you want to go.', 'The left and right arrows steer.'],
+    slide: ['In a bend, pull further: you slide.', 'In a bend, hold Space: you slide.'],
+    release: ['Come back to the middle: off you go!', 'Let go of Space: off you go!'],
+    gadget: ['Touch the button of the gadget.', 'The X key uses the gadget.'],
+    trick: ['In the air, pull far: a trick!', 'In the air, press Space: a trick!'],
+  },
+  slide: 'Slide',
+  seconds: (time) => clock(time, '.'),
+  outcome: (rank, time, passed) => `You finish ${rank} in ${time}.${passed > 1 ? ` ${passed} overtakings.` : ''}`,
+};
+
+export const texts = spoken({ fr, en });
+export { en, fr };

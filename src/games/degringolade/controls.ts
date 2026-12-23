@@ -1,0 +1,112 @@
+/**
+ * From one thumb, from two, or from the keys, to a command. The thumb is put down anywhere: that place is the anchor. A long pull slides, and coming back to
+ * the middle, or lifting the thumb, lets go. Distances are in logical units, about one CSS pixel on a phone.
+ */
+import type { InputEvent } from '../../core/contract';
+import { clamp } from './maths';
+import type { Command } from './state';
+
+export const VIEW = { width: 336, height: 494 };
+/** Of the thumb: full pull, where a slide starts, and where it ends. */
+export const THUMB = { px: 58, notch: 50, leave: 14 };
+export interface Button { x: number; y: number; r: number }
+const KEYS_RAMP = 9;
+
+export interface Wheel {
+  /** Where the thumb was put down, and its pull from -1 to 1. Null when no thumb steers. */
+  readonly ring: { readonly x: number; readonly y: number; readonly pull: number } | null;
+  readonly sliding: boolean;
+  /** Seen on the screen: the two buttons, placed by the drawing for the screen that it finds. */
+  readonly buttons: { slide: Button; use: Button };
+  readonly touched: boolean;
+  input(event: InputEvent): void;
+  step(slideOf: number): Command;
+}
+
+export function createWheel(): Wheel {
+  const ring = { x: 0, y: 0, pull: 0 };
+  const buttons = { slide: { x: VIEW.width - 52, y: VIEW.height - 60, r: 36 }, use: { x: VIEW.width - 44, y: VIEW.height - 142, r: 32 } };
+  const command: Command = { pull: 0, slide: false, use: false, held: false };
+  const held = { left: 0, right: 0, primary: 0 };
+  let latest = 0;
+  let thumb = -1;
+  let [anchor, x, y] = [0, 0, 0];
+  let slider = -1;
+  let long = 0;
+  let sliding = false;
+  let used = false;
+  let keys = 0;
+  let touched = false;
+
+  return {
+    get ring() {
+      if (thumb < 0) return null;
+      ring.x = anchor;
+      ring.y = y;
+      ring.pull = clamp((x - anchor) / THUMB.px, -1, 1);
+      return ring;
+    },
+    get sliding() { return sliding; },
+    get touched() { return touched; },
+    buttons,
+    input(event) {
+      if (event.type === 'action') {
+        const { action, phase } = event;
+        const change = phase === 'down' ? 1 : -1;
+        if (action === 'left' || action === 'right' || action === 'primary') held[action] = Math.max(0, held[action] + change);
+        if (action === 'left' && phase === 'down') latest = -1;
+        if (action === 'right' && phase === 'down') latest = 1;
+        if ((action === 'secondary' || action === 'up') && phase === 'down') used = true;
+        return;
+      }
+      if (event.type !== 'pointer') return;
+      const { phase, finger = 0 } = event;
+      if (phase === 'down') {
+        touched = true;
+        const on = ({ x: bx, y: by, r }: Button) => (event.x - bx) ** 2 + (event.y - by) ** 2 < (r + 10) ** 2;
+        if (on(buttons.use)) used = true;
+        else if (on(buttons.slide)) slider = finger;
+        else if (thumb < 0) {
+          thumb = finger;
+          [anchor, x, y] = [event.x, event.x, event.y];
+          long = 0;
+          sliding = false;
+        }
+        return;
+      }
+      if (finger === slider && phase !== 'move') slider = -1;
+      if (finger !== thumb) return;
+      if (phase !== 'move') {
+        thumb = -1;
+        sliding = false;
+        return;
+      }
+      [x, y] = [event.x, event.y];
+      anchor = clamp(anchor, x - THUMB.px, x + THUMB.px);
+    },
+    step(slideOf) {
+      const arrow = held.left && held.right ? latest : held.left ? -1 : held.right ? 1 : 0;
+      keys += clamp(arrow - keys, -KEYS_RAMP / 60, KEYS_RAMP / 60);
+      if (arrow !== 0 && keys * arrow < 0) keys = 0;
+      let pull = keys;
+      if (thumb >= 0) {
+        const way = x - anchor;
+        pull = clamp(way / THUMB.px, -1, 1);
+        long = Math.abs(way) > THUMB.notch ? long + 1 : 0;
+        if (long > 3) sliding = true;
+        if (sliding && slideOf !== 0) {
+          // In a slide the whole pull is its depth: near the anchor it is wide, far from it, tight.
+          const depth = (way * slideOf - THUMB.leave) / (THUMB.px - THUMB.leave);
+          if (depth < 0) sliding = false;
+          else pull = slideOf * (depth * 2 - 1);
+        } else if (sliding && Math.abs(way) < THUMB.leave) sliding = false;
+      }
+      command.pull = Math.round(pull * 100);
+      command.slide = sliding || slider >= 0 || held.primary > 0;
+      command.use = used;
+      command.held = thumb >= 0 || slider >= 0 || held.primary > 0 || arrow !== 0;
+      used = false;
+      return command;
+    },
+  };
+}

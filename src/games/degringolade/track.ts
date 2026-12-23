@@ -1,0 +1,184 @@
+/**
+ * A circuit: a closed line in space, seen by the rules as `s`, metres along it, and `d`, metres to its right. Everything the rules read is a table with
+ * one entry for each metre, made without a sine, so that every machine finds the same one.
+ */
+import { clamp } from './maths';
+
+/** x, height, z, and the half width of the road where it is not the usual one. */
+export type Knot = readonly [x: number, y: number, z: number, half?: number];
+
+export interface Circuit {
+  readonly id: string;
+  readonly knots: readonly Knot[];
+  /** Metres between the first knot and the finish line. */
+  readonly line: number;
+  /** Jumps, by share of the lap: metres of the slope, and its height at the end. */
+  readonly ramps: readonly { readonly at: number; readonly long: number; readonly up: number }[];
+  /** The catapult: where it takes the karts, and where it leaves them. */
+  readonly throws?: readonly [from: number, to: number];
+  readonly tunnel?: readonly [from: number, to: number];
+  /** Rough ground open on one side, inside a bend. */
+  readonly cuts: readonly { readonly from: number; readonly to: number; readonly side: -1 | 1; readonly wide: number }[];
+  /** Pads: share of the lap and place across, from -1 to 1. */
+  readonly pads: readonly (readonly [at: number, across: number])[];
+  readonly boxes: readonly number[];
+  /** Rows of nuts: share of the lap, place across at the first one and at the last. */
+  readonly nuts: readonly (readonly [at: number, from: number, to: number])[];
+  /** Where the danger of each lap starts to roll. */
+  readonly danger: number;
+}
+
+export interface Track {
+  readonly circuit: Circuit;
+  /** Metres of a lap: a whole number. */
+  readonly length: number;
+  /** For each metre. 1 / radius, positive to the right; metres up for a metre along; height of the road, ramps included; half of its width. */
+  readonly bend: Float64Array;
+  readonly slope: Float64Array;
+  readonly high: Float64Array;
+  readonly half: Float64Array;
+  /** Of the line, for the drawing: its place, and its way as a unit vector. */
+  readonly x: Float64Array;
+  readonly z: Float64Array;
+  readonly wayX: Float64Array;
+  readonly wayZ: Float64Array;
+  readonly throws: readonly [number, number] | null;
+  readonly cuts: readonly { readonly from: number; readonly to: number; readonly side: -1 | 1; readonly wide: number }[];
+  readonly pads: readonly { readonly s: number; readonly d: number }[];
+  readonly boxes: readonly number[];
+  readonly nuts: readonly { readonly s: number; readonly d: number }[];
+  readonly danger: number;
+}
+
+export const HALF = 7.5;
+/** From the edge of the road to the barrier, for the middle of a kart. */
+export const VERGE = 0.6;
+export const PAD = { long: 7, half: 2 };
+export const NUTS_IN_ROW = 5;
+
+const EASE = 7;
+
+/** Mean of the values around each one, on a ring. */
+function soften(values: Float64Array, reach: number): Float64Array {
+  const { length } = values;
+  const out = new Float64Array(length);
+  let sum = 0;
+  for (let i = -reach; i <= reach; i++) sum += values[(i + length) % length];
+  for (let i = 0; i < length; i++) {
+    out[i] = sum / (2 * reach + 1);
+    sum += values[(i + reach + 1) % length] - values[(i - reach + length) % length];
+  }
+  return out;
+}
+
+export function buildTrack(circuit: Circuit): Track {
+  const { knots } = circuit;
+  const count = knots.length;
+  // A curve through the knots, in small steps, then cut in whole metres.
+  const fine: number[][] = [];
+  const STEPS = 40;
+  for (let i = 0; i < count; i++) {
+    const [a, b, c, d] = [-1, 0, 1, 2].map((step) => knots[(i + step + count) % count]);
+    for (let j = 0; j < STEPS; j++) {
+      const t = j / STEPS;
+      const of = (p: number, q: number, r: number, s: number) => q + 0.5 * t * (r - p + t * (2 * p - 5 * q + 4 * r - s + t * (3 * (q - r) + s - p)));
+      const share = t * t * (3 - 2 * t);
+      fine.push([of(a[0], b[0], c[0], d[0]), b[1] + (c[1] - b[1]) * share * 0.35 + 0.65 * (of(a[1], b[1], c[1], d[1]) - b[1]), of(a[2], b[2], c[2], d[2]),
+        (b[3] ?? HALF) + ((c[3] ?? HALF) - (b[3] ?? HALF)) * share]);
+    }
+  }
+  const gaps = fine.map((p, i) => {
+    const q = fine[(i + 1) % fine.length];
+    return Math.sqrt((q[0] - p[0]) ** 2 + (q[2] - p[2]) ** 2);
+  });
+  const total = gaps.reduce((sum, gap) => sum + gap, 0);
+  const length = Math.round(total);
+  const [x, y, z, half] = [0, 1, 2, 3].map(() => new Float64Array(length));
+  for (let i = 0, at = 0, past = 0; i < length; i++) {
+    const goal = ((i + circuit.line) % length) * (total / length);
+    if (goal < past) at = past = 0;
+    while (past + gaps[at] < goal) past += gaps[at++];
+    const share = (goal - past) / gaps[at];
+    const [p, q] = [fine[at], fine[(at + 1) % fine.length]];
+    [x, y, z, half].forEach((out, axis) => (out[i] = p[axis] + (q[axis] - p[axis]) * share));
+  }
+  const [softX, softZ, high] = [soften(x, EASE), soften(z, EASE), soften(y, 10)];
+  const [wayX, wayZ, bend] = [new Float64Array(length), new Float64Array(length), new Float64Array(length)];
+  const next = (i: number) => (i + 1) % length;
+  const last = (i: number) => (i + length - 1) % length;
+  for (let i = 0; i < length; i++) {
+    const [dx, dz] = [softX[next(i)] - softX[last(i)], softZ[next(i)] - softZ[last(i)]];
+    const far = Math.sqrt(dx * dx + dz * dz);
+    wayX[i] = dx / far;
+    wayZ[i] = dz / far;
+  }
+  for (let i = 0; i < length; i++) {
+    const [a, b] = [last(i), next(i)];
+    const far = Math.sqrt((softX[b] - softX[a]) ** 2 + (softZ[b] - softZ[a]) ** 2);
+    bend[i] = (wayX[a] * wayZ[b] - wayZ[a] * wayX[b]) / far;
+  }
+  const place = (share: number) => Math.round(share * length) % length;
+  for (const { at, long, up } of circuit.ramps) for (let i = 0; i < long; i++) high[(place(at) + i) % length] += up * ((i + 1) / long) ** 1.35;
+  const slope = high.map((value, i) => {
+    const change = high[next(i)] - value;
+    return change < -0.9 ? 0 : change; // the end of a ramp is no slope
+  });
+  return {
+    circuit, length, bend: soften(bend, 4), slope, high, half, x: softX, z: softZ, wayX, wayZ,
+    throws: circuit.throws ? [place(circuit.throws[0]), place(circuit.throws[1])] : null,
+    cuts: circuit.cuts.map(({ from, to, ...cut }) => ({ ...cut, from: place(from), to: place(to) })),
+    pads: circuit.pads.map(([at, across]) => ({ s: place(at), d: across * (half[place(at)] - PAD.half) })),
+    boxes: circuit.boxes.map(place),
+    nuts: circuit.nuts.flatMap(([at, from, to]) => Array.from({ length: NUTS_IN_ROW }, (_, i) => {
+      const s = (place(at) + i * 6) % length;
+      return { s, d: (from + ((to - from) * i) / (NUTS_IN_ROW - 1)) * (half[s] - 1) };
+    })),
+    danger: place(circuit.danger),
+  };
+}
+
+export const wrap = (track: Track, s: number): number => ((s % track.length) + track.length) % track.length;
+/** One of the tables of the track at any `s`. */
+export function read(table: Float64Array, s: number): number {
+  const { length } = table;
+  const at = ((s % length) + length) % length;
+  const i = Math.floor(at) % length;
+  return table[i] + (table[(i + 1) % length] - table[i]) * (at - Math.floor(at));
+}
+/** Height of the road. The end of a ramp is a step, never a slope. */
+export function roadAt(track: Track, s: number): number {
+  const { high, length } = track;
+  const at = wrap(track, s);
+  const i = Math.floor(at) % length;
+  const change = high[(i + 1) % length] - high[i];
+  return high[i] + (change < -0.9 ? 0 : change * (at - Math.floor(at)));
+}
+/** Whether `s`, on the ring, is from `from` to `to`. */
+export const between = (s: number, from: number, to: number): boolean => (from <= to ? s >= from && s < to : s >= from || s < to);
+
+/** How far from the line a kart can go on this side. */
+export function sideAt(track: Track, s: number, side: number): number {
+  const at = wrap(track, s);
+  const edge = read(track.half, at) + VERGE;
+  for (const cut of track.cuts) {
+    if (cut.side !== side || !between(at, cut.from, cut.to)) continue;
+    const span = (cut.to - cut.from + track.length) % track.length;
+    const inside = (at - cut.from + track.length) % track.length;
+    return edge + cut.wide * clamp(Math.min(inside, span - inside) / 22, 0, 1);
+  }
+  return edge;
+}
+
+export interface Place { x: number; y: number; z: number; /** Unit vector along the road. */ wayX: number; wayZ: number }
+/** The point of the world at `s`, `d` and `y` metres over the road. */
+export function placeAt(out: Place, track: Track, s: number, d = 0, y = 0): Place {
+  const [wx, wz] = [read(track.wayX, s), read(track.wayZ, s)];
+  const far = Math.sqrt(wx * wx + wz * wz);
+  out.wayX = wx / far;
+  out.wayZ = wz / far;
+  // The right of the way (x, z) is (-z, x).
+  out.x = read(track.x, s) - out.wayZ * d;
+  out.y = roadAt(track, s) + y;
+  out.z = read(track.z, s) + out.wayX * d;
+  return out;
+}

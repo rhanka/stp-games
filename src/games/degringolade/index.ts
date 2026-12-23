@@ -1,16 +1,23 @@
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
-import { FETE } from '../../gl3d/moods';
-import type { SceneLook } from '../../gl3d/types';
-import { createPose, drawCar, stageOf, stepPose } from './cars3d';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, SoundEffect } from '../../core/contract';
+import { type Words, worded } from '../../core/words';
+import { FluidRenderer } from '../../gl3d/fluid';
+import type { Area, SceneLook } from '../../gl3d/types';
+import { trackOf } from './circuits';
 import { createWheel, VIEW } from './controls';
-import { createEye, createEyeCamera, followCar } from './eye';
-import { drawAction, drawPlace, drawRing, drawTable } from './hud';
-import { PAINT } from './kit';
-import { type Car, createRace, type Level, step } from './rules';
-import { placeAt, STREET } from './street';
-import { drawStreet, PIER, SEA } from './street3d';
-import { fr as texts } from './texts';
+import { createEye, createEyeCamera, followKart } from './eye';
+import { drawBanner, drawButtons, drawCount, drawRace, drawThumb, placeButtons } from './hud';
+import { createRace, lapOf, step } from './rules';
+import { createShow, drawShow, stepShow, tellShow } from './show';
+import { type KartId, type Level, type PilotId, type RaceEvent, stageOf } from './state';
+import { texts } from './texts';
+import { roadAt } from './track';
+import { createCourse, drawCourse, NIGHT } from './ville3d';
+
+const GRID: readonly { kart: KartId; pilot: PilotId }[] = [
+  { kart: 'comete', pilot: 'suie' }, { kart: 'lame', pilot: 'nox' }, { kart: 'frelon', pilot: 'moka' }, { kart: 'bulldog', pilot: 'bison' },
+  { kart: 'comete', pilot: 'remi' }, { kart: 'frelon', pilot: 'vesper' }, { kart: 'bulldog', pilot: 'croc' },
+];
 
 const meta: GameMeta = {
   id: 'degringolade',
@@ -23,99 +30,75 @@ const meta: GameMeta = {
   categories: ['adresse'],
   fingers: 2,
   draft: true,
-  options: [{
-    id: 'niveau',
-    label: texts.level,
-    choices: [{ value: 'tranquille', label: texts.levels.tranquille }, { value: 'normal', label: texts.levels.normal }],
-    default: 'normal',
-  }],
+  options: [
+    { id: 'vitesse', label: texts.options.level, choices: (['nuit', 'normal', 'fou'] as const).map((value) => ({ value, label: texts.levels[value] })), default: 'normal' },
+    { id: 'pilote', label: texts.options.pilot, choices: (['nox', 'vesper', 'bison', 'moka', 'suie', 'remi', 'croc'] as const).map((value) => ({ value, label: texts.pilots[value] })), default: 'nox' },
+    { id: 'bolide', label: texts.options.kart, choices: (['lame', 'frelon', 'bulldog', 'comete'] as const).map((value) => ({ value, label: texts.karts[value] })), default: 'lame' },
+  ],
 };
 
-export const DESCENTS = 5;
-/** Seconds after the finish: a touch before the first one is the end of a gesture, and the round ends by itself after the last. */
-const PAUSE = { touch: 0.9, end: 2.6 };
-const LOOK: SceneLook = { mood: FETE, whole: true, shadow: [...PAINT.ink.slice(0, 3), 0.3] as unknown as SceneLook['shadow'] };
-
-/** A short knock in the hand, where the device can: it says the notch and the golden moment without a look at the ring. */
+/** Seconds after the finish before the round ends: the kart rolls on, and one sees who follows. */
+const AFTER = 2.6;
+/** Where the player starts, from the front. */
+const START = 5;
+const SOUNDS: Partial<Record<RaceEvent['type'], SoundEffect>> = {
+  slide: 'move', boost: 'hop', land: 'bump', wall: 'bump', bump: 'step', box: 'pickup', gadget: 'card', use: 'tap', nut: 'pop', hit: 'error', parry: 'flip', spring: 'hop', throw: 'dive', foam: 'splash', trick: 'flip', pass: 'capture',
+};
 const knock = (milliseconds: number) => void globalThis.navigator?.vibrate?.(milliseconds);
 
-/** After the finish the car is no longer in the rules: it leaves the pier, and floats. */
-function flyOff(car: Car, dt: number): void {
-  const ground = placeAt({ x: 0, y: 0, z: 0, heading: 0, pitch: 0 }, car.s).y;
-  car.s += car.vs * dt;
-  car.nose *= 1 - 3 * dt;
-  car.boost = 0;
-  if (car.s < PIER) return;
-  const floating = SEA - 0.25 - ground;
-  car.vy -= 15 * dt;
-  car.vs *= 1 - 2.2 * dt; // it falls where the eye can see it
-  car.y += car.vy * dt;
-  if (car.y > floating) return;
-  car.y = floating;
-  car.vy = 0;
-  car.vs *= 1 - 5 * dt;
-}
-
 function create(ctx: GameContext): GameInstance {
-  const level = ctx.options.niveau as Level;
+  const { vitesse, pilote, bolide } = ctx.options;
+  const others = GRID.filter(({ pilot }) => pilot !== pilote);
+  others.splice(START, 0, { kart: bolide as KartId, pilot: pilote as PilotId });
+  const race = createRace({ circuit: 'ville', level: vitesse as Level, seed: Math.floor(ctx.random() * 1e6), karts: others });
+  const seat = START;
+  const mine = race.karts[seat];
+  const track = trackOf(race.circuit);
   const wheel = createWheel();
   const camera = createEyeCamera(VIEW);
-  const newRace = () => createRace({ level, mode: 'descent', seed: Math.floor(ctx.random() * 1e6), cars: [{ car: 'baignoire', driver: 'flaque' }] });
-  const times: number[] = [];
-  let race = newRace();
-  let phase: 'ready' | 'rolling' | 'arrived' = 'ready';
-  /** What is drawn: the car of the rules, or the one that has left the pier. */
-  let car = race.cars[0];
-  let eye = createEye(car);
-  let pose = createPose();
-  let since = 0;
-  let clock = 0;
-  let learnt: 'nothing' | 'slide' | 'gold' = 'nothing';
+  const eye = createEye();
+  const show = createShow(race);
+  let course: ReturnType<typeof createCourse> | null = null;
+  const commands = race.karts.map((): ReturnType<typeof wheel.step> | null => null);
+  const look: SceneLook = { mood: NIGHT, whole: true, set: race.circuit, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
+  let free: Area = { x: 0, y: 0, ...VIEW };
+  let stagedAt = Infinity;
+  let banner = '';
+  let bannered = 0;
+  const learnt = { slide: false, boost: false, used: false };
 
-  const status = signal(texts.ready(1, DESCENTS));
-  const hint = signal(texts.hints.start);
+  const status = signal(texts.ready);
+  const hint = signal(worded(texts.hints.start));
   const outcome = signal<Outcome | null>(null);
+  followKart(eye, track, mine, [], seat, 0);
 
-  function start(): void {
-    if (phase === 'arrived') {
-      race = newRace();
-      car = race.cars[0];
-      eye = createEye(car);
-      pose = createPose();
-    }
-    phase = 'rolling';
-    status.value = texts.running(times.length + 1, DESCENTS);
-  }
-
-  /** One line at a time, and none once the golden moment is known. */
-  function advise(): string {
+  function advise(): Words {
     const { hints } = texts;
-    if (learnt === 'gold') return '';
-    if (car.slide !== 0) return hints.gold;
-    if (learnt === 'slide') return hints.again;
-    return race.time < 5 ? hints.steer : hints.slide;
+    if (race.time < 0) return hints.start;
+    if (mine.finish !== null) return '';
+    if (mine.slide !== 0 && stageOf(mine.charge) > 0 && !learnt.boost) return hints.release;
+    if (mine.gadget && !learnt.used) return hints.gadget;
+    if (!learnt.slide) return race.time < 4 ? hints.steer : hints.slide;
+    return '';
   }
 
-  function roll(dt: number): void {
-    const command = wheel.step();
-    const before = stageOf(car);
-    step(race, [command]);
-    const after = stageOf(car);
-    if (after !== before && (after === 'low' || after === 'gold')) knock(after === 'gold' ? 22 : 8);
+  function tell(): void {
     for (const event of race.events) {
-      if (event.type === 'slide' && learnt === 'nothing') learnt = 'slide';
-      if (event.type === 'release' && event.what === 'gold') learnt = 'gold';
-      if (event.type === 'wall' || event.type === 'land') eye.shake = Math.min(1, (event.amount ?? 0) / 8);
+      if (event.kart === seat) {
+        const sound = SOUNDS[event.type];
+        if (sound) ctx.sound?.(sound);
+        if (event.type === 'slide') learnt.slide = true;
+        if (event.type === 'use') learnt.used = true;
+        if (event.type === 'boost' && (event.what === 'one' || event.what === 'two' || event.what === 'three')) learnt.boost = true;
+        if (event.type === 'stage') knock(6 + 5 * (event.amount ?? 1));
+        if (event.type === 'hit') knock(40);
+        if (event.type === 'lap' && event.amount === race.laps) {
+          banner = texts.last;
+          bannered = 1.6;
+        }
+      }
+      if (event.type === 'go') ctx.sound?.('warn');
     }
-    stepPose(pose, car, race.events, command.pull, dt);
-    hint.value = advise();
-    if (car.finish === null) return;
-    times.push(car.finish);
-    status.value = texts.arrived(texts.seconds(car.finish));
-    hint.value = '';
-    phase = 'arrived';
-    since = 0;
-    car = { ...car, slide: 0, charge: 0, vy: 2.5 };
   }
 
   return {
@@ -124,49 +107,67 @@ function create(ctx: GameContext): GameInstance {
     outcome,
     hint,
     input(event: InputEvent) {
-      if (outcome.value) return;
-      wheel.input(event);
-      if (event.type === 'swipe' || event.phase !== 'down') return;
-      if (phase === 'ready' || (phase === 'arrived' && since > PAUSE.touch && times.length < DESCENTS)) start();
+      if (!outcome.value) wheel.input(event);
     },
     update(dt) {
       if (outcome.value) return;
-      clock += dt;
-      if (phase === 'rolling') roll(dt);
-      else if (phase === 'arrived') {
-        wheel.step();
-        since += dt;
-        const above = car.y;
-        flyOff(car, dt);
-        stepPose(pose, car, above > car.y + 0.05 && car.vy === 0 ? [{ type: 'land', car: 0, amount: 6 }] : [], 0, dt);
-        if (times.length === DESCENTS && since > PAUSE.end) {
-          const seconds = times.map(texts.seconds);
-          outcome.value = { result: 'finished', message: texts.outcome(seconds, times[0] - Math.min(...times)) };
-        }
+      const command = wheel.step(mine.slide);
+      commands[seat] = command;
+      step(race, commands);
+      tell();
+      tellShow(show, race, track, race.events);
+      stepShow(show, race, track, command.pull, seat, dt);
+      followKart(eye, track, mine, race.events, seat, dt);
+      bannered -= dt;
+      hint.value = worded(advise());
+      if (race.time >= 0) status.value = texts.state(lapOf(race, mine), race.laps, texts.rank(mine.rank + 1));
+      if (mine.finish !== null && race.time > mine.finish + AFTER) {
+        const rank = texts.rank(mine.rank + 1);
+        outcome.value = { result: mine.rank === 0 ? 'won' : 'finished', message: texts.outcome(rank, texts.seconds(mine.finish), mine.passed) };
       }
-      // The eye goes to the end of the pier, over the car that floats.
-      followCar(eye, phase === 'arrived' ? { ...car, s: Math.min(car.s, STREET.length + 13), y: Math.max(0, car.y) } : car, phase === 'ready' ? 0 : dt);
     },
     render(r) {
-      const ring = wheel.ring;
-      if (phase === 'arrived' && since > PAUSE.touch) {
-        drawTable(r, texts, times, times.length < DESCENTS ? texts.touch : null);
-        return;
-      }
-      // First the car leaves the pier, then the table comes.
-      drawPlace(r, texts, times.length + (phase === 'arrived' ? 0 : 1), DESCENTS, race.time);
-      if (phase === 'ready') drawAction(r, texts.touch, VIEW.height * 0.9);
-      else if (ring && phase === 'rolling') drawRing(r, ring, car);
+      placeButtons(free, wheel.buttons);
+      drawThumb(r, wheel, mine);
+      drawRace(r, texts, free, mine, lapOf(race, mine), race.laps, race.karts.length);
+      if (mine.finish === null) drawButtons(r, texts, wheel, mine);
+      drawCount(r, texts, free, race.time);
+      if (bannered > 0) drawBanner(r, free, banner);
     },
     render3d(r3) {
-      camera.look(eye, r3.reducedMotion);
-      r3.begin(camera, LOOK);
-      drawStreet(r3, car.s, clock);
-      drawCar(r3, car, pose);
+      course ??= createCourse(track);
+      free = r3.free;
+      camera.look(eye, track, free.width / free.height, r3.reducedMotion);
+      const { x, z, lookX, lookZ } = camera.sight;
+      // The part of the world with real shadows goes with the eye, by steps: each one draws the shadows of the town again.
+      const [cx, cz] = [Math.round((x + lookX * 26) / 16) * 16, Math.round((z + lookZ * 26) / 16) * 16];
+      const cy = Math.round(roadAt(track, mine.s) / 12) * 12;
+      const key = cx * 4096 + cz + cy / 4096;
+      if (key !== stagedAt) {
+        stagedAt = key;
+        look.stage = { min: [cx - 34, cy - 16, cz - 34], max: [cx + 34, cy + 18, cz + 34] };
+      }
+      if (r3.level === 'high' || r3.level === 'medium') look.shadows = show.shadows;
+      r3.begin(camera, look);
+      drawCourse(r3, course, camera.sight, mine.s, race.time < 0);
+      drawShow(r3, show, race, track, seat, camera.sight);
     },
     dispose() {},
   };
 }
 
-const module: GameModule = { meta, create };
+const module: GameModule = {
+  meta,
+  create,
+  scene: FluidRenderer,
+  cover: {
+    seed: 4,
+    area: { x: 0, y: 60, size: 336 },
+    play({ press, wait }) {
+      wait(9);
+      press('left');
+      wait(0.1);
+    },
+  },
+};
 export default module;
