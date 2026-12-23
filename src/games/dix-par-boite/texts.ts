@@ -16,7 +16,8 @@ export interface Texts {
   next: (orders: readonly number[]) => string;
   asked: string;
   given: string;
-  order: string;
+  /** What is asked for, as its bubble says it, and what to do with it. The figures are never here when the bubble has words. */
+  order: (n: number, form: Form) => string;
   exact: (given: Stock, n: number) => string;
   otherWay: (given: Stock, n: number) => string;
   reversed: (given: number, asked: number) => string;
@@ -54,6 +55,8 @@ export interface Texts {
 const frBoxes = (n: number) => `${n} ${n > 1 ? 'boîtes' : 'boîte'}`;
 const frMarbles = (n: number) => `${n} ${n > 1 ? 'billes' : 'bille'}`;
 const frOnes = (n: number) => `${n} ${n > 1 ? 'unités' : 'unité'}`;
+/** "Vingt-et-une billes": marbles are feminine. */
+const frWordedMarbles = (n: number) => `${frenchWords(n).replace(/un$/, 'une')} billes`;
 const frTens = (n: number) => `${n} ${n > 1 ? 'dizaines' : 'dizaine'}`;
 const enBoxes = (n: number) => `${n} ${n === 1 ? 'box' : 'boxes'}`;
 const enMarbles = (n: number) => `${n} ${n === 1 ? 'marble' : 'marbles'}`;
@@ -70,6 +73,11 @@ const said = (n: number, form: Form, words: (n: number) => string, marbles: (n: 
   if (form === 4 || n === 100) return both([ones(n % 10), tens(ten)], and);
   return ten === 0 ? ones(n) : both([tens(ten - 1), ones((n % 10) + 10)], and);
 };
+
+/** Letters of a status. */
+const LONGEST = 38;
+/** The second step gives way to a long number: "Donner" is always in sight, and no day begins with such an order. */
+const task = (first: string, second: string) => (first.length + second.length < LONGEST ? `${first}${second}.` : `${first}.`);
 
 export const fr: Texts = {
   title: 'Dix par boîte',
@@ -89,7 +97,7 @@ export const fr: Texts = {
   next: (orders) => orders.map((n) => `puis ${n}`).join(', '),
   asked: 'On veut',
   given: 'Tu donnes',
-  order: 'Prépare la commande, puis donne.',
+  order: (n, form) => task(`Mets ${said(n, form, frWordedMarbles, frMarbles, frOnes, frTens, ' et ')}`, ', puis donne'),
   exact: ({ boxes, loose }, n) => `Exact : ${both([frBoxes(boxes), frMarbles(loose)], ' et ')}${boxes ? `, ${n}` : ''} !`,
   otherWay: ({ boxes, loose }, n) => (boxes === 0 ? `Exact : ${loose} billes, ou ${both([frBoxes(1), String(loose - 10)], ' et ')}.` : `Exact : ${frBoxes(boxes)} et ${loose}, ${boxes > 1 ? '' : 'c’est '}${n} aussi.`),
   reversed: (given, asked) => `${given < 10 ? `${frOnes(given)}, sans boîte` : `${given}, c’est ${frTens(Math.floor(given / 10))}`}. On veut ${asked}.`,
@@ -149,7 +157,7 @@ export const en: Texts = {
   next: (orders) => orders.map((n) => `then ${n}`).join(', '),
   asked: 'Wanted',
   given: 'You give',
-  order: 'Fill the order, then give it.',
+  order: (n, form) => task(`Put ${said(n, form, (words) => `${englishWords(words)} marbles`, enMarbles, enOnes, enTens, ' and ')}`, ', then give'),
   exact: ({ boxes, loose }, n) => `Exactly: ${both([enBoxes(boxes), enMarbles(loose)], ' and ')}${boxes ? `, ${n}` : ''}!`,
   otherWay: ({ boxes, loose }, n) => (boxes === 0 ? `Exactly: ${loose} marbles, or ${both([enBoxes(1), String(loose - 10)], ' and ')}.` : `Exactly: ${enBoxes(boxes)} and ${loose} is ${n} too.`),
   reversed: (given, asked) => `${given < 10 ? `${enOnes(given)}, and no box` : `${given} has ${enTens(Math.floor(given / 10))}`}. We want ${asked}.`,
