@@ -1,5 +1,5 @@
 /** Draws the table: slots, cards at rest, moving cards, the dragged run and the buttons. */
-import { withAlpha } from '../../gl/color';
+import { mix, withAlpha } from '../../gl/color';
 import { drawButton, drawUndo, inkOf } from '../../gl/ivory';
 import type { Color, Renderer } from '../../gl/types';
 import { drawInset, woodsOf } from '../../gl/wood';
@@ -67,8 +67,16 @@ function arc(r: Renderer, cx: number, cy: number, radius: number, from: number, 
   }
 }
 
+/** Of the suit that a foundation waits for: ivory, half way into the cloth of its slot. Without transparency, because the shapes of a suit overlap. */
+const ivorySign = (dark: boolean) => {
+  const { feltDark, shades, ink } = woodsOf({ dark });
+  return withAlpha(mix(mix(feltDark, shades[1], shades[1][3]), ink, 0.55), 1);
+};
+const SIGNS = { day: ivorySign(false), evening: ivorySign(true) };
+
 function drawSlots(r: Renderer, { state, cursor }: Scene): void {
   const { shades, ink } = woodsOf(r.theme);
+  const sign = r.theme.dark ? SIGNS.evening : SIGNS.day;
   const slot = (x: number, y: number) => {
     const chosen = cursor?.place?.x === x && cursor.place.y === y;
     r.rect(x, y, CARD.width, CARD.height, shades[1], { radius: RADIUS });
@@ -87,7 +95,7 @@ function drawSlots(r: Renderer, { state, cursor }: Scene): void {
   for (const suit of SUITS) {
     const x = foundationX(suit);
     slot(x, TOP_Y);
-    drawSuit(r, suit, x + CARD.width / 2, TOP_Y + CARD.height / 2, 28, shades[2]);
+    drawSuit(r, suit, x + CARD.width / 2, TOP_Y + CARD.height / 2, 28, sign);
   }
   state.columns.forEach(({ down, up }, index) => {
     if (down.length + up.length === 0) slot(columnX(index), TABLEAU_Y);

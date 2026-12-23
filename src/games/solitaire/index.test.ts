@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, type DrawCall, press, tap, testTheme } from '../../core/testing';
-import { mix } from '../../gl/color';
+import { contrast, mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { woodsOf } from '../../gl/wood';
 import { inkOf, paperOf } from './cards';
@@ -436,6 +436,25 @@ describe('legibility at 360 x 640', () => {
       return strip.map((call) => (call.method === 'poly' ? call.args[0] : call.args.slice(0, 3)));
     });
     expect(new Set(shapes.map((shape) => JSON.stringify(shape))).size).toBe(4);
+  });
+
+  it.each([false, true])('shows the sign of each empty foundation on its slot, dark theme: %s', (dark) => {
+    const { shades, feltDark } = woodsOf({ dark });
+    const r = { ...createRecordingRenderer(meta.view), theme: { ...testTheme, dark } };
+    drawScene(r, sceneOf({ ...crowded(), foundations: [0, 0, 0, 0] }));
+    const slot = mix(feltDark, [0, 0, 0, 1], shades[1][3]);
+    for (const suit of SUITS) {
+      const x = foundationX(suit);
+      const signs = r.calls.filter((call) => {
+        const area = shapeArea(call);
+        return (call.method === 'poly' || call.method === 'circle') && area!.left > x && area!.right < x + CARD.width && area!.top > TOP_Y && area!.bottom < TOP_Y + CARD.height;
+      });
+      expect(signs.length).toBeGreaterThan(0);
+      for (const call of signs) {
+        const color = call.args.find((arg) => Array.isArray(arg) && arg.length === 4 && arg.every((part) => part <= 1)) as unknown as Color;
+        expect(contrast(mix(slot, [color[0], color[1], color[2], 1], color[3]), slot)).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 
   it('stays legible during a round, with the cursor, the hint and every button', () => {
