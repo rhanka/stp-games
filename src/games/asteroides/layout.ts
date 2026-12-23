@@ -3,7 +3,7 @@ import type { Rect } from '../../core/contract';
 
 export const VIEW = { width: 360, height: 528 };
 /** The field of the 2D view: margins on every side, where one sees what goes through an edge. */
-export const FLAT = { x: 45, y: 40, unit: 27 };
+export const FLAT = { x: 47.5, y: 42, unit: 26.5 };
 /** Everything to touch besides the field: the button of the line. */
 export const BUTTON: Rect = { x: 196, y: 470, width: 156, height: 52 };
 /** Shield and hull. */
