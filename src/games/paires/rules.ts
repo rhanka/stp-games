@@ -1,5 +1,6 @@
 import type { Outcome } from '../../core/contract';
 import { shuffled } from '../../core/random';
+import { texts } from './texts';
 
 /**
  * Pure rules for "Paires": no DOM, no renderer, no timers.
@@ -12,36 +13,34 @@ export type FaceCategory = 'plante' | 'animal' | 'objet';
 export interface FaceDef {
   /** Stable identifier, also used to pair cards. */
   id: string;
-  /** French name shown on the revealed card. */
+  /** Name shown on the revealed card. */
   name: string;
-  /** Definite article agreeing with the name, for messages such as "paire du chat". */
-  article: 'le' | 'la';
   category: FaceCategory;
   /** Index into `theme.pieces`; a hint only — shape and name always differ too. */
   colorIndex: number;
 }
 
 /** Original simple faces: six plants, six animals and six objects. */
-export const FACES: readonly FaceDef[] = [
-  { id: 'pomme', name: 'pomme', article: 'la', category: 'plante', colorIndex: 2 },
-  { id: 'poire', name: 'poire', article: 'la', category: 'plante', colorIndex: 4 },
-  { id: 'fleur', name: 'fleur', article: 'la', category: 'plante', colorIndex: 7 },
-  { id: 'arbre', name: 'arbre', article: 'le', category: 'plante', colorIndex: 4 },
-  { id: 'feuille', name: 'feuille', article: 'la', category: 'plante', colorIndex: 4 },
-  { id: 'raisin', name: 'raisin', article: 'le', category: 'plante', colorIndex: 6 },
-  { id: 'chat', name: 'chat', article: 'le', category: 'animal', colorIndex: 1 },
-  { id: 'chien', name: 'chien', article: 'le', category: 'animal', colorIndex: 1 },
-  { id: 'oiseau', name: 'oiseau', article: 'le', category: 'animal', colorIndex: 0 },
-  { id: 'poisson', name: 'poisson', article: 'le', category: 'animal', colorIndex: 3 },
-  { id: 'lapin', name: 'lapin', article: 'le', category: 'animal', colorIndex: 7 },
-  { id: 'papillon', name: 'papillon', article: 'le', category: 'animal', colorIndex: 6 },
-  { id: 'maison', name: 'maison', article: 'la', category: 'objet', colorIndex: 0 },
-  { id: 'bateau', name: 'bateau', article: 'le', category: 'objet', colorIndex: 0 },
-  { id: 'cle', name: 'clé', article: 'la', category: 'objet', colorIndex: 0 },
-  { id: 'etoile', name: 'étoile', article: 'la', category: 'objet', colorIndex: 1 },
-  { id: 'ballon', name: 'ballon', article: 'le', category: 'objet', colorIndex: 2 },
-  { id: 'parapluie', name: 'parapluie', article: 'le', category: 'objet', colorIndex: 3 },
-];
+export const FACES: readonly FaceDef[] = ([
+  { id: 'pomme', category: 'plante', colorIndex: 2 },
+  { id: 'poire', category: 'plante', colorIndex: 4 },
+  { id: 'fleur', category: 'plante', colorIndex: 7 },
+  { id: 'arbre', category: 'plante', colorIndex: 4 },
+  { id: 'feuille', category: 'plante', colorIndex: 4 },
+  { id: 'raisin', category: 'plante', colorIndex: 6 },
+  { id: 'chat', category: 'animal', colorIndex: 1 },
+  { id: 'chien', category: 'animal', colorIndex: 1 },
+  { id: 'oiseau', category: 'animal', colorIndex: 0 },
+  { id: 'poisson', category: 'animal', colorIndex: 3 },
+  { id: 'lapin', category: 'animal', colorIndex: 7 },
+  { id: 'papillon', category: 'animal', colorIndex: 6 },
+  { id: 'maison', category: 'objet', colorIndex: 0 },
+  { id: 'bateau', category: 'objet', colorIndex: 0 },
+  { id: 'cle', category: 'objet', colorIndex: 0 },
+  { id: 'etoile', category: 'objet', colorIndex: 1 },
+  { id: 'ballon', category: 'objet', colorIndex: 2 },
+  { id: 'parapluie', category: 'objet', colorIndex: 3 },
+] as const).map((face) => ({ ...face, name: texts.faces[face.id] }));
 
 const faceById = new Map(FACES.map((face) => [face.id, face]));
 
@@ -287,10 +286,6 @@ export function resolveMismatch(state: MemoryState): MemoryState {
   };
 }
 
-function plural(count: number, singular: string, pluralForm: string): string {
-  return `${count} ${count > 1 ? pluralForm : singular}`;
-}
-
 /** Final outcome once every pair is matched, or null while playing. */
 export function outcomeFor(state: MemoryState): Outcome | null {
   if (state.matchedPairs < state.pairCount) return null;
@@ -299,7 +294,7 @@ export function outcomeFor(state: MemoryState): Outcome | null {
     return {
       result: 'won',
       score: attempts,
-      message: `Bravo, toutes les paires en ${plural(attempts, 'essai', 'essais')}.`,
+      message: texts.all(attempts),
     };
   }
   const [first, second] = state.pairs;
@@ -307,7 +302,7 @@ export function outcomeFor(state: MemoryState): Outcome | null {
     return {
       result: 'draw',
       score: first,
-      message: `Égalité : ${plural(first, 'paire', 'paires')} partout !`,
+      message: texts.draw(first),
     };
   }
   const winner = first > second ? 0 : 1;
@@ -316,6 +311,6 @@ export function outcomeFor(state: MemoryState): Outcome | null {
   return {
     result: 'won',
     score: winning,
-    message: `Joueur ${winner + 1} gagne : ${winning} contre ${losing} !`,
+    message: texts.wins(winner + 1, winning, losing),
   };
 }

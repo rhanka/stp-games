@@ -15,7 +15,7 @@ import {
 } from './rules';
 import { Search, type Level } from './search';
 import {
-  describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName,
+  describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName, texts,
 } from './texts';
 import { drawDrag, drawFlat, drawOver, type Scene } from './view';
 import { createView3D, type View3D } from './view3d';
@@ -338,7 +338,7 @@ export class ChessGame implements GameInstance, Scene {
       this.choosePromotion(promotion.index);
     } else {
       promotion.index = (promotion.index + (action === 'right' || action === 'down' ? 1 : count - 1)) % count;
-      this.status.value = `Promotion : ${pieceName(PROMOTIONS[promotion.index])}.`;
+      this.status.value = texts.promotion(pieceName(PROMOTIONS[promotion.index]));
     }
   }
 

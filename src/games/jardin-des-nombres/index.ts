@@ -18,7 +18,7 @@
  */
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, InputEvent, Outcome, Renderer, SoundEffect } from '../../core/contract';
-import { worded, type Words } from '../../core/words';
+import { worded } from '../../core/words';
 import { withAlpha } from '../../gl/color';
 import { drawButton as drawIvory, drawUndo, inkOf } from '../../gl/ivory';
 import type { Color } from '../../gl/types';
@@ -39,6 +39,7 @@ import {
   refillBoard,
 } from './rules';
 import type { Coord, LevelId } from './rules';
+import { texts } from './texts';
 
 export const VIEW_WIDTH = 360;
 export const VIEW_HEIGHT = 520;
@@ -102,12 +103,6 @@ function inside(rect: ButtonRect, x: number, y: number): boolean {
   return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
 }
 
-const LEVEL_LABELS: Record<LevelId, string> = {
-  add10: "Addition jusqu'à 10",
-  add20: "Addition jusqu'à 20",
-  mult: 'Multiplication',
-};
-
 function parseLevel(value: string | undefined): LevelId {
   return value === 'add20' || value === 'mult' ? value : 'add10';
 }
@@ -145,7 +140,7 @@ export function layoutEquation(
   const maxWidth = VIEW_WIDTH - 24;
   const overshoot = path.length > 0 && pathValue(board, path, level) > target;
   const full = formatEquation(board, path, level);
-  const shown = overshoot ? `${full} — trop grand` : full;
+  const shown = overshoot ? texts.tooMuch(full) : full;
   if (r.measureText(shown, MIN_TEXT_SIZE, { weight: 'bold' }) <= maxWidth) {
     return { text: shown, size: fitSize(r, shown, 23, maxWidth, 'bold') };
   }
@@ -153,8 +148,8 @@ export function layoutEquation(
   const terms = pathTerms(board, path);
   const abbreviated = `${terms[0]} ${separator} … ${separator} ${terms[terms.length - 1]} = ${pathValue(board, path, level)}`;
   const text =
-    overshoot && r.measureText(`${abbreviated} — trop grand`, MIN_TEXT_SIZE, { weight: 'bold' }) <= maxWidth
-      ? `${abbreviated} — trop grand`
+    overshoot && r.measureText(texts.tooMuch(abbreviated), MIN_TEXT_SIZE, { weight: 'bold' }) <= maxWidth
+      ? texts.tooMuch(abbreviated)
       : abbreviated;
   return { text, size: fitSize(r, text, 23, maxWidth, 'bold') };
 }
@@ -205,37 +200,23 @@ export function layoutButton(r: Renderer, rect: ButtonRect, label: string, icon:
   };
 }
 
-/** Under the buttons. */
-const HELP_LINES: readonly Words[] = [
-  ['Glisse pour tracer un chemin,', 'Flèches : tracer un chemin.'],
-  ['ou touche les tuiles une à une.', 'Entrée : choisir · Retour arrière : annuler.'],
-];
-
 const meta: GameModule['meta'] = {
   id: 'jardin-des-nombres',
-  title: 'Jardin des nombres',
-  summary:
-    'Trace des chemins de tuiles voisines pour atteindre chaque cible et faire fleurir le jardin.',
-  learning:
-    "Addition jusqu'à 20 et multiplication par le calcul mental, en suivant des chemins de tuiles voisines.",
-  rules: [
-    'Un chemin de tuiles voisines, au moins deux, sans repasser par la même tuile.',
-    'Additionne les tuiles pour atteindre la cible, ou multiplie-les au niveau Multiplication.',
-    'Quand le total égale la cible, les tuiles fleurissent et de nouvelles tuiles tombent.',
-    'Termine dix cibles pour finir la partie, sans compte à rebours.',
-    ['Trois boutons t’aident : Indice, Annuler et Effacer.', 'Au clavier : flèches, Entrée et Retour arrière ; sans tuile choisie, Retour arrière donne un indice.'],
-  ],
+  title: texts.title,
+  summary: texts.summary,
+  learning: texts.learning,
+  rules: texts.rules,
   players: 1,
   hands: 'one',
   view: { width: VIEW_WIDTH, height: VIEW_HEIGHT },
   options: [
     {
       id: 'level',
-      label: 'Niveau',
+      label: texts.level,
       choices: [
-        { value: 'add10', label: "Addition jusqu'à 10" },
-        { value: 'add20', label: "Addition jusqu'à 20" },
-        { value: 'mult', label: 'Multiplication' },
+        { value: 'add10', label: texts.levels.add10 },
+        { value: 'add20', label: texts.levels.add20 },
+        { value: 'mult', label: texts.levels.mult },
       ],
       default: 'add10',
     },
@@ -269,9 +250,7 @@ function createGame(ctx: GameContext): GameInstance {
   const sameTile = (a: Coord, b: Coord): boolean => a.row === b.row && a.col === b.col;
 
   function targetStatus(): string {
-    return operationOf(level) === 'mult'
-      ? `Cible : ${target}. Produit des voisines.`
-      : `Cible : ${target}. Somme des voisines.`;
+    return texts.target(target, operationOf(level) === 'mult');
   }
 
   function setupTarget(): void {
@@ -299,13 +278,13 @@ function createGame(ctx: GameContext): GameInstance {
     pointerActive = false;
     phase = 'flower';
     phaseT = 0;
-    statusSignal.value = `Bravo ! ${flowerEquation}.`;
+    statusSignal.value = texts.found(flowerEquation);
   }
 
   function finishFlower(): void {
     if (completed >= ROUND_TARGETS) {
       phase = 'done';
-      const message = `Partie terminée : ${completed} fleurs cueillies.`;
+      const message = texts.done(completed);
       outcomeSignal.value = { result: 'finished', score: scoreSignal.value, message };
       statusSignal.value = message;
       return;
@@ -332,9 +311,9 @@ function createGame(ctx: GameContext): GameInstance {
     }
     const value = currentValue();
     if (pathTiles.length === 1 && value === target) {
-      statusSignal.value = 'Il faut au moins deux tuiles.';
+      statusSignal.value = texts.two;
     } else if (value > target) {
-      statusSignal.value = 'Trop grand : annule une tuile.';
+      statusSignal.value = texts.over;
     } else {
       statusSignal.value = targetStatus();
     }
@@ -364,7 +343,7 @@ function createGame(ctx: GameContext): GameInstance {
     }
     const last = pathTiles[pathTiles.length - 1];
     if (last && !areAdjacent(last, coord)) {
-      statusSignal.value = 'Choisis une tuile voisine.';
+      statusSignal.value = texts.neighbour;
       // A finger that slides says it again at each of its movements.
       if (!viaMove) hear('tap');
       return;
@@ -399,7 +378,7 @@ function createGame(ctx: GameContext): GameInstance {
     hintUsed = true;
     hintTile = { ...solution[0] };
     cursor = { ...solution[0] };
-    statusSignal.value = `Indice : ligne ${solution[0].row + 1}, colonne ${solution[0].col + 1}.`;
+    statusSignal.value = texts.hinted(solution[0].row + 1, solution[0].col + 1);
   }
 
   function moveCursor(dRow: number, dCol: number): void {
@@ -612,7 +591,7 @@ function createGame(ctx: GameContext): GameInstance {
     r.rect(BOARD_PANEL_X, BOARD_PANEL_Y - 7, BOARD_PANEL_WIDTH, 5.5, woods.frame.face);
     drawPlate(r, 8, 3, VIEW_WIDTH - 16, 52, 12);
     const { mark: ink } = woods.ivory;
-    r.text(LEVEL_LABELS[level], 18, 16, MIN_TEXT_SIZE, ink, { align: 'left' });
+    r.text(texts.levels[level], 18, 16, MIN_TEXT_SIZE, ink, { align: 'left' });
     r.text(String(target), VIEW_WIDTH / 2, 34, 34, ink, { weight: 'bold' });
     for (let i = 0; i < ROUND_TARGETS; i++) {
       const cx = VIEW_WIDTH - 22 - (ROUND_TARGETS - 1 - i) * 12.5;
@@ -633,19 +612,19 @@ function createGame(ctx: GameContext): GameInstance {
       const layout = layoutEquation(r, board, floweredTiles, level, target);
       drawEquation(r, layout, DONE);
     } else if (phase === 'fall') {
-      r.text('De nouvelles tuiles tombent.', VIEW_WIDTH / 2, EQUATION_Y, 16, woods.ink);
+      r.text(texts.falling, VIEW_WIDTH / 2, EQUATION_Y, 16, woods.ink);
     } else if (pathTiles.length === 0) {
-      r.text('Touche des tuiles voisines', VIEW_WIDTH / 2, EQUATION_Y, 16, woods.ink);
+      r.text(texts.start, VIEW_WIDTH / 2, EQUATION_Y, 16, woods.ink);
     } else {
       const layout = layoutEquation(r, board, pathTiles, level, target);
       const overshoot = currentValue() > target;
       drawEquation(r, layout, overshoot ? TOO_MUCH : woods.ivory.mark);
     }
 
-    drawButton(r, BUTTON_HINT, 'Indice', 'hint');
+    drawButton(r, BUTTON_HINT, texts.hint, 'hint');
     drawUndo(r, BUTTON_UNDO, phase === 'pick' && pathTiles.length > 0 ? 'ready' : 'flat', false, false, BUTTON_FONT_SIZE);
-    drawButton(r, BUTTON_CLEAR, 'Effacer', 'clear');
-    const helpLines = HELP_LINES.map(worded);
+    drawButton(r, BUTTON_CLEAR, texts.clear, 'clear');
+    const helpLines = texts.help.map(worded);
     for (const [index, line] of helpLines.entries()) {
       r.text(line, VIEW_WIDTH / 2, HELP_Y + index * HELP_LINE_GAP, fitSize(r, line, 14, VIEW_WIDTH - 24), woods.ink);
     }

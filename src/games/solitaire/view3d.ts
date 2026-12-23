@@ -21,6 +21,7 @@ import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { type Part, SHAPE, UNITS, drawBlank, drawBox, drawHidden, drawInk, drawOpen, drawRing, drawTurning } from './cards3d';
 import { BUTTON, CARD, FLAT, SOLID, TABLEAU_Y, TOP_Y, VIEW, createLayout, flat } from './layout';
 import { type Card, cardOf, COLUMNS, DECK, type State, SUITS, suitOf, rankOf, type Suit, type Target } from './rules';
+import { texts } from './texts';
 import { SHELF, drawArrow, drawMat, drawShelf } from './table3d';
 import type { Scene } from './view';
 
@@ -145,7 +146,7 @@ export function createView3D(table: Table): View3D {
     fit: { ...AREA }, pitch: PITCH, converge: CONVERGE, tallest: 0.5, flat: { scale: UNITS, x: MIDDLE_X, y: MIDDLE_Y }, arrives: true,
   });
   const arc = createArc(camera, SIZE);
-  const help = createHelp('Glisse la table pour tourner autour.', HELP_Y);
+  const help = createHelp(texts.help, HELP_Y);
   const point: MutableVec3 = [0, 0, 0];
   const spot = { u: 0, v: 0 };
   const cards = DECK.map((): Shown => ({
