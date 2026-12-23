@@ -269,7 +269,9 @@ function create(ctx: GameContext): GameInstance {
   const input = (event: InputEvent) => {
     if (outcome.value || event.type === 'swipe') return;
     if (event.type === 'action') {
-      if (event.phase === 'up' || settle()) return;
+      if (event.phase === 'up') return;
+      release(); // a finger that is still down would take a piece of the next obstacle
+      if (settle()) return;
       if (event.action === 'primary') act((shown.focus ??= { kind: 'piece', index: 0 }));
       else if (event.action === 'secondary') {
         const { length } = shown.state.picked;
