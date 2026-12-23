@@ -47,7 +47,7 @@ is allowed and never blocks the flippers.
 
 | Option | Choices | Note |
 | --- | --- | --- |
-| `table` | the ten stories, default `ile-au-tresor`; two are there today | big pictures, one per story, over the levels, with the best result at each level |
+| `table` | the ten stories, default `ile-au-tresor`; three are there today | a row of cards over the levels, that slides under the finger: a picture, a name, the best result at each level. Two whole ones on a phone and the edge of the next; the chosen one comes to the middle |
 | `niveau` | `facile` Easy, `moyen` Medium (default), `difficile` Hard: the levels calm, classic and quick of this page | see 4.4 |
 | `doigts` | `cotes` one flipper on each side (default), `ensemble` both together | for the smallest: any touch raises both |
 | `vue` | `3d` (default), `2d` | chosen at the start. A game with `fingers: 2` cannot also have a view that two fingers turn, and nobody turns a table in the middle of a shot |
@@ -144,7 +144,8 @@ back 200 ms before the ball is free. Never with reduced motion.
 
 The plan of the table, as in `plans/*.svg` without the names: 26 px for one unit, x = 180 + 26 x, y = 18 + 26 z in a box of 360 x 592, a ball of 19 px. Same colours as the 3D floor, flat
 shapes with one darker edge. A ramp is a ribbon at 35 % that passes over the ball, and the ball on it is drawn over everything. Goals keep the same lamps and the
-same arrow. In the evening, on every table, the light is a fifth weaker on the table and half weaker around it; the lamps and the arrows keep theirs. A second floor (the Moon) is drawn over the far end on a disc at 92 %, and only while a ball is on it.
+same arrow. A table can paint its floor in 2D with the same function as in 3D (`traced` in `flat.ts`), and draw what stands around it (`behind`, `things`) with the moments of the 3D view: `since`, `age`,
+`left`, `riding`. A colour that changes comes from the brush (`mix`, `withAlpha`), which writes it in the same arrays at each frame. In the evening, on every table, the light is a fifth weaker on the table and half weaker around it; the lamps and the arrows keep theirs. A second floor (the Moon) is drawn over the far end on a disc at 92 %, and only while a ball is on it.
 
 ## 4. Physics
 
@@ -274,7 +275,7 @@ stopped; median scores from 448 to 826.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Treasure Island | 100 %, 102 s | 100 %, 78 s | 63 %, 126 s | 100 %, 106 s | 54 %, 119 s | 88 %, 85 s | 200, 67 ms |
 | Twenty Thousand Leagues, as built | 100 %, 104 s | 100 %, 72 s | 67 %, 131 s | 96 %, 126 s | 38 %, 94 s | 75 %, 95 s | 167, 50 ms |
-| Eighty Days | 100 %, 100 s | 100 %, 97 s | 88 %, 140 s | 88 %, 106 s | 71 %, 161 s | 79 %, 107 s | 150, 67 ms |
+| Eighty Days, as built, 300 rounds | 100 %, 123 s | 100 %, 97 s | 69 %, 162 s | 95 %, 136 s | 34 %, 186 s | 77 %, 175 s | 150, 67 ms |
 | The Odyssey | 100 %, 74 s | 100 %, 60 s | 75 %, 105 s | 100 %, 73 s | 50 %, 113 s | 71 %, 80 s | 183, 67 ms |
 | The Thousand and One Nights | 100 %, 118 s | 100 %, 85 s | 88 %, 145 s | 92 %, 114 s | 63 %, 173 s | 88 %, 122 s | 183, 67 ms |
 | The Book of Tales | 100 %, 84 s | 100 %, 65 s | 67 %, 121 s | 92 %, 90 s | 42 %, 85 s | 79 %, 84 s | 183, 67 ms |
@@ -409,7 +410,7 @@ models of its own cut. `look.set` names the cut, so the renderer frees those of 
 `levels.test.ts` plays rounds that drop and climb with the real renderer, and compares each picture and what the shadow maps hold with those of a fresh one.
 
 **Sixty pictures per second.** The pinball gives `FluidRenderer`: the steps, and what the picture loses at each, are in [3D_GAMES.md](3D_GAMES.md). Under `high`, `still` and
-the `far` of a scene are in a picture that is kept: clouds and sun, rays of light, kelp, and the sand that the plain level draws apart. The picture has 80,000 triangles at most
+the `far` of a scene are in a picture that is kept: clouds and sun, rays of light, kelp, a planet at rest, the light of street lamps, and the sand or the sky that the plain level draws apart. The picture has 80,000 triangles at most
 at medium, 50,000 at low and 20,000 at plain; what moves over it, 32,000, 13,000 and 9,500. Shaded pixels for each pixel of the screen, on
 1280 x 800, counted by `src/gl3d/testFill.ts`:
 
@@ -419,21 +420,24 @@ at medium, 50,000 at low and 20,000 at plain; what moves over it, 32,000, 13,000
 | Treasure Island: low | 1.50, 0.07, 0.38 | 0.07, 0.03, 0.02 |
 | Twenty Thousand Leagues: high | 1.62, 0.65, 0.02 | 2.04, 0.14, 0.03: a larger table |
 | Twenty Thousand Leagues: low | 1.51, 0.67, 0.02 | 0.04, 0.03, 0.03 |
+| Eighty Days: low | not measured | 0.12, 0.02, 0.03 |
 
 The canvas has 0.41 of these pixels at the fourth step. The ball is drawn between its last two places, and the flippers a little ahead of the physics, so that they rise in the
 frame of the touch. `fluid.test.ts` holds the pixels, the calls, the triangles, the bytes and the objects of a frame, and the same round whatever the frames are.
 
 **The proof.** `testing/story.ts` plays each table from its first step to four seconds after its end, with the real rules and the real view: the parts of each step are there, and the
 most balls wait (Easy has five). Two balls roll all the time. One goes up the ramp and through its ride; the other stays on the floor, never slower than 26 units/s, so its trail is
-always whole (the view draws the trail of the first ball only). The view gets enough hits for its 40 sparks to fly in every picture, and the lamps of the lanes are lit. The last goals
+always whole (the view draws the trail of the first ball only). A ride that the ramp does not lead to has a ball of its own: on Eighty Days, a third one is in the train while the second
+goes up the quay. The view gets enough hits for its 40 sparks to fly in every picture, the lamps of the lanes are lit, and the targets and the lanes move what is beside them. The last goals
 of a step are reached together: four arms still fall, with four green lamps, when the whirlpool begins. This is more than a round can show. `view3d.test.ts` draws every update of three
 such stories at each level, checks that the trail, the sparks, the balls and the lamps are really in the pictures, and compares the worst one with the limits. The size of the screen
 and the theme change nothing in these counts. The worst pictures:
 
 | | All triangles | Outside the models | Draw calls |
 | --- | --- | --- | --- |
-| Treasure Island: high, low, plain | 95,889, 35,883, 24,220 | 10,524, 5,190, 3,422 | 36 |
-| Twenty Thousand Leagues: high, low, plain | 99,388, 44,654, 24,190 | 8,986, 5,418, 3,510 | 39, 37, 39 |
+| Treasure Island: high, low, plain | 95,889, 35,883, 24,220 | 10,524, 5,190, 3,422 | 35 |
+| Twenty Thousand Leagues: high, low, plain | 99,388, 43,918, 24,190 | 8,986, 5,418, 3,510 | 38, 36, 38 |
+| Eighty Days: high, low, plain | 88,363, 41,556, 24,792 | 9,930, 5,158, 3,586 | 37 |
 
 Treasure Island in one still picture, before two balls were counted and before the lamps and the trail were made lighter, 360 x 640, software rendering on two cores:
 
@@ -651,7 +655,8 @@ is behind it.
 
 <img src="design/pinball/plans/eighty-days.svg" width="270" align="right" alt="Plan of the table Around the World in Eighty Days">
 
-A clear morning, a world map on the floor, and behind the arch the cinema of 1872: a long painted canvas that unrolls between two rollers.
+A clear morning, a world map on the floor, and behind the arch the cinema of 1872: a long painted canvas that unrolls between two rollers. **Built**, with a small planet that turns in
+place of the canvas: "As built" at the end of this section. Shapes: `src/games/flipper/scenes/eighty-days.ts`.
 
 **The toy: two carriers and a panorama.** The ball falls in the station and leaves in the tender of a small train that runs all around the far end for 4 s. The ramp
 of the quay leads to a paddle steamer that crosses behind the arch in 3 s. At each step the canvas scrolls by one picture in 1.6 s: London in the mist, a river with
@@ -693,6 +698,31 @@ with the clock: nobody is ever late. At the very end it turns back by one flap: 
 
 **Light.** Clear sun from the right, blue morning shade, no lamp. **Sounds, for later.** `steam`, `rail-joint` in the rhythm of the train, `gong` long and low,
 `paddle`, `flap` of the calendar, one bell of a clock for the end.
+
+**As built**, against the lines above. The canvas is a planet: a wheel of land of radius 6 behind the quay, that turns by a quarter in 3 s at each step, with its sky and its light. Dawn in
+London from the right, noon in India from high, evening on the ocean from the left, the white light of the snow, then the lamps of London at night. The crossing in the steamer that ends its
+goal brings the snow, while the ball is aboard. The table is an open trunk of leather lined with red cloth, on the planks of a quay, before three rows of waves cut out as in a theatre.
+Trunks, palms, an elephant and a slope of snow stand around it on a wide screen.
+
+The map is seen from above the pole, so that a journey to the east goes round it as the hand of a clock: 80 dots, one for each day, and a ring of 80 marks. Its coasts were drawn by hand, in
+even degrees, in `docs/design/pinball/coasts.mjs`; the game keeps them as letters, and a test compares the two. The passport lies between the slings, and the stamps print there: a sail, a
+temple, a palm. The station has a large clock over the leaves of the calendar: 1, 24, 57, 80 with the story, and 79 once it is told.
+
+The wagon comes down to the station for its ball, stays under it for the whole ride, leaves the engine at the end of the rails to take it down to the floor, and leans there to let it out. The
+far part of the quay ramp is a bridge that stands up while the train passes under it, but never under a ball. A story that ends inside the last turn of the planet makes it five times faster:
+planet, light and days are in London in 0.6 s at most, and at once with reduced motion. The gong
+is asked once, once and three times, the steamer once, twice, twice, the elephant and the sledge twice at the hard level only. A short wall at (-3, 2.35) gives a round end to the arc of the
+elephant: the physics has none for an arc, and the ball went through its tip.
+
+Both views ask `eighty-days.journey.ts` where the planet, the train, the steamer and the traveller are; `eighty-days.paint.ts` holds the floor that both paint. A test follows them through
+a whole story, never more than 0.02 apart. With reduced motion the light has its four ends and no middle. Sounds: a soft `whistle` when the train leaves, a `bell` on the gong.
+
+What the next tables can use is in `props.ts`: palms, trees, firs, houses, peaks, a lighthouse, a clock face, hulls, waves, clouds, smoke, stars, snow, a ground in the shape of a wheel, a sky
+by its hour, a thing that follows a track. The checks of what the ball meets and of what hides it are in `testing/ways.ts`, for all the tables. 14.9 kB of the 15 of a table.
+
+On a device that keeps the scenery in a picture, the planet is in it while it rests. When it turns it is drawn at each frame, and for two seconds more: the picture that has it again may come late.
+The sun, the moon, the stars, the street lamps, the calendar, the printed stamps and the days that have passed are in `far` too, and are drawn again with the light, one step in thirty of a quarter at
+most. Under the waves the water is a part of the scenery: only the crests move.
 
 **Traps.** No balloon: it is not in the book. People of the countries crossed are not shown as decoration: only places, animals and vehicles are. The canvas moves
 only between two steps.

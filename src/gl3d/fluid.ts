@@ -50,7 +50,7 @@ export class FluidScene extends Scene {
 
   constructor(init: SceneInit) {
     super(init);
-    this.behind = new Scene(init);
+    this.behind = Object.assign(new Scene(init), { keeps: true });
   }
 
   override begin(camera: Camera, look?: SceneLook) {

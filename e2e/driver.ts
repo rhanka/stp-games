@@ -502,7 +502,7 @@ export class Driver {
   async expectNoOverflow(where: string) {
     const width = this.page.viewportSize()!.width;
     const { content, outside, over, cut } = await this.page.evaluate((limit) => {
-      const strips = [...document.querySelectorAll('.g-row, .g-strip')].filter((element) => /auto|scroll/.test(getComputedStyle(element).overflowX));
+      const strips = [...document.querySelectorAll('.g-row, .g-strip, .g-parts')].filter((element) => /auto|scroll/.test(getComputedStyle(element).overflowX));
       const name = (element: Element) => `${element.tagName.toLowerCase()} ${element.textContent?.trim().slice(0, 40) ?? ''}`;
       const shown = (element: Element) => element.getBoundingClientRect().width > 1 && !element.closest('.visually-hidden');
       const pieces = '.g-choice, .g-spot, .g-chip, .g-round, .g-play, .g-brand, .g-heading, .button, .choice-item, .play-bar > *';

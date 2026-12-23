@@ -111,7 +111,7 @@ export const STORIES = {
   },
   'eighty-days': {
     fr: {
-      title: 'Le Tour du monde en 80 jours', from: 'D’après Jules Verne, 1872',
+      title: 'Le Tour du monde en 80 jours', from: 'D’après Jules Verne, 1873',
       steps: {
         wager: { name: 'Le pari', goal: 'Trois tampons sur le passeport, et en route !', done: 'Quatre-vingts jours, pas un de plus.' },
         india: { name: 'L’Inde', goal: 'Prenez le train, sonnez le gong, suivez l’éléphant.', done: 'La voie ferrée s’arrête là : voici la mer.' },
@@ -121,7 +121,7 @@ export const STORIES = {
       told: 'En allant vers l’est, ils avaient gagné un jour.',
     },
     en: {
-      title: 'Around the World in Eighty Days', from: 'After Jules Verne, 1872',
+      title: 'Around the World in Eighty Days', from: 'After Jules Verne, 1873',
       steps: {
         wager: { name: 'The wager', goal: 'Three stamps on the passport, and off we go!', done: 'Eighty days, and not one more.' },
         india: { name: 'India', goal: 'Take the train, ring the gong, follow the elephant.', done: 'The railway stops here: this is the sea.' },

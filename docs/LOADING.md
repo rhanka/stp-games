@@ -33,7 +33,8 @@ code of another one, or if the page loads the code of a game or the 3D renderer.
 ## The parts of a game
 
 A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
-`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has some: its two tables.
+`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has some: its three tables.
+`vite.config.ts` keeps the game itself in one file: cut in two by the bundler, because the parts use its kit, it weighed 0.6 kB more.
 
 | | First part, the default choice | The others |
 | --- | --- | --- |
@@ -42,7 +43,8 @@ A game whose options offer several stories or worlds does not download them all:
 | In the list of the build | Among the files of the game | An entry of its own, `flipper/<value>` |
 | Removed | With the game | With the app, or with its game when that one is removed. The page only offers to remove a large game |
 
-The page before a round shows the parts over the levels (`src/shell/PartChoice.tsx`): for each one a picture, `part-<game>-<value>.webp`, its name, and what the player has done
+The page before a round shows the parts over the levels (`src/shell/PartChoice.tsx`), in a row that slides under the finger, ready for ten: the edge of the next one is always seen, and the
+one that is chosen, by touch or with the arrow keys, comes to the middle. For each one a picture, `part-<game>-<value>.webp`, its name, and what the player has done
 there: stars for the hardest level won, and the best score at the level chosen now (`src/shell/results/store.ts`, entry `stp-games.results` of this device). A part that is not on the
 device while there is no connection has its picture in grey and says "Connexion nécessaire"; it can still be chosen.
 
@@ -95,7 +97,7 @@ list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>`
 | --- | --- |
 | After the first display | the picture of the week, the shelf, the boxes near the screen (`loading="lazy"`), in the light of the moment |
 | At the start of a game | its place, the shadows and the three characters: 28 to 42 kB |
-| At the install of the worker | all of them, for both lights, with the rest of the version: 342 kB. The device can change its light without a connection |
+| At the install of the worker | all of them, for both lights, with the rest of the version: 346 kB. The device can change its light without a connection |
 
 They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
@@ -156,14 +158,14 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 119.1 |
+| Page, with its scripts, styles and two fonts | 119.5 |
 | The 3D part | 19.7 |
-| The sound, engine and music | 10.6 |
-| Painted pictures by day, with the 26 boxes and the two parts | 228.5 |
-| Painted pictures in the evening, with the same boxes and parts | 236.5 |
-| All of them once, with their addresses | 341.7 |
+| The sound, engine and music | 10.7 |
+| Painted pictures by day, with the 26 boxes and the three parts | 232.8 |
+| Painted pictures in the evening, with the same boxes and parts | 240.9 |
+| All of them once, with their addresses | 346.1 |
 | Scripts shared by several games: camera, picking, colours, the table and its pieces | 27.7 |
-| All the games, with these scripts and the 3D part once | 508.5 |
+| All the games, with these scripts and the 3D part once | 525.6 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -186,7 +188,7 @@ The games below are without the 3D part.
 | echecs | 34.3 | 16.8 |
 | ecris-et-hop | 33.6 | 22.4 |
 | envahisseurs | 24.6 | 21.9 |
-| flipper | 37.2; its parts: `ile-au-tresor` 13.1, `vingt-mille-lieues` 14.8 | 32.9 |
+| flipper | 39.7; its parts: `ile-au-tresor` 12.9, `vingt-mille-lieues` 14.6, `tour-du-monde` 14.9 | 35.5 |
 | jardin-des-nombres | 7.5 | 4.6 |
 | labyrinthe | 15.1 | 12.6 |
 | mahjong | 15.9 | 14.2 |

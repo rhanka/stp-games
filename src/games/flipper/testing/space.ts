@@ -35,6 +35,25 @@ export function drawn(view: View3D, scene = openScene()): Triangle[] {
   return out;
 }
 
+/** Where each model of a frame has been put, by its name: the numbers of each instance, in the order of the calls. The place is at 3, 7 and 11. */
+export function placed(view: View3D, scene: Scene): Record<string, Float32Array[]> {
+  const put: Record<string, Float32Array[]> = {};
+  const { still } = scene;
+  scene.reset();
+  scene.still = (name, ...rest) => {
+    const before = new Map(scene.batches.map((batch) => [batch, batch.count]));
+    still.call(scene, name, ...rest);
+    const batch = scene.batches.find((one) => one.count > (before.get(one) ?? 0));
+    if (batch) (put[name] ??= []).push(batch.data.slice((batch.count - 1) * INSTANCE_FLOATS, batch.count * INSTANCE_FLOATS));
+  };
+  try {
+    view.render(scene, null);
+  } finally {
+    scene.still = still;
+  }
+  return put;
+}
+
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-4;
 /** What a frame really draws of the small things that come and go, outside the models. `wake`: colour of the trail. */
 export function loose({ batches }: Pick<Scene, 'batches'>, wake = hex('8fe8f2')) {

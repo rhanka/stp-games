@@ -36,8 +36,9 @@ const ARROW: readonly Place[] = [[0, 1.15], [0.95, 0.05], [0.42, 0.05], [0.42, -
 /** Of `count` corners. */
 const disc = (count: number) => arcOf([0, 0], 1, 0, 360 - 360 / count, count - 1);
 const SIZE = 0.34;
-/** Lit glasses, made once for every round: one mesh for the arrows, and its dark edge. */
-const [GLASS, EDGE] = [0.84, 1.2].map((k) => topOf(plate(ARROW.map(([x, z]) => [x * SIZE * k, z * SIZE * k]), 0.02, 0)));
+/** Lit glass, made once for every round: one mesh for the arrows, so one call. Their dark edge is the same one, larger. */
+const GLASS = topOf(plate(ARROW.map(([x, z]) => [x * SIZE * 0.84, z * SIZE * 0.84]), 0.02, 0));
+const EDGE = 1.2 / 0.84;
 
 /** How bright each lamp of the floor is lit, and how far its light goes. */
 const LIT = 0.3;
@@ -139,7 +140,10 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
         r.rotateY(turns[i]);
         r.rotateX(-Math.PI / 2);
         r.scale((sizes[i] / SIZE) * (wanted ? 1.25 : 1), (sizes[i] / SIZE) * (wanted ? 1.25 : 1), 1);
-        r.mesh(EDGE, 0, 0, 0, GLASS_DARK);
+        r.push();
+        r.scale(EDGE, EDGE, 1);
+        r.mesh(GLASS, 0, 0, 0, GLASS_DARK);
+        r.pop();
         r.glow(LIT * on);
         r.mesh(GLASS, 0, 0, 0.012, color);
         r.pop();
