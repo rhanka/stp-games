@@ -65,11 +65,36 @@ jobs:
           BASE: HEAD^1
           SITE: unbuilt
 
+  # With `units`, the same as `npm run check` on a computer: the types and the build here, the unit tests there.
   check:
     needs: proof
     if: ${{ !cancelled() && needs.proof.outputs.run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run types
+      - run: npm run build
+
+  # The unit tests, dealt by Vitest file by file. main does not require these jobs by name: the last one, `browser`, waits for them.
+  units:
+    # e2e/proof.ts reads the name: every part must be there.
+    name: units (${{ matrix.part }} of ${{ strategy.job-total }})
+    needs: proof
+    if: ${{ !cancelled() && needs.proof.outputs.run == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,8 +111,10 @@ jobs:
         run: node e2e/units.ts
         env:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
-      - run: npm run check
+      - run: npm run test -- --shard="$PART/$PARTS"
         env:
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
           TEST_GAMES: ${{ steps.units.outputs.games }}
 
   # Chooses the games to play: all of them, except on a pull request, by the files that it changes and the games that use them (e2e/selection.ts).
@@ -215,19 +242,19 @@ jobs:
 
   # The status that the protection of main requires, under this exact name. The jobs above change with the games; this one does not.
   browser:
-    needs: [proof, plan, play, contact-sheet]
+    needs: [proof, units, plan, play, contact-sheet]
     # Always: a job that is skipped counts as a success for the protection of a branch.
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
-      # Every job above succeeded, and that of `play` only does when each of its parallel jobs did; or all are skipped, after a merge, for a run that is named.
+      # Every job above succeeded, and those of `units` and `play` only do when each of their parallel jobs did; or all are skipped, after a merge, for a run that is named.
       - run: |
           jq --exit-status --raw-output '
-            ([.plan, .play, ."contact-sheet"] | map(.result)) as $here | (.proof.outputs.run // "") as $run |
-            if $run == "" then $here == ["success", "success", "success"]
-            elif .proof.result == "success" and $here == ["skipped", "skipped", "skipped"] then "Already played, green, on the same tree: \($run)"
+            ([.units, .plan, .play, ."contact-sheet"] | map(.result)) as $here | (.proof.outputs.run // "") as $run |
+            if $run == "" then $here == ["success", "success", "success", "success"]
+            elif .proof.result == "success" and $here == ["skipped", "skipped", "skipped", "skipped"] then "Already played, green, on the same tree: \($run)"
             else false end' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
         env:
           NEEDS: ${{ toJSON(needs) }}

@@ -55,6 +55,7 @@ What is proved where:
 
 The unit tests of a game are those of its directory, with its cases in `e2e/hands.unit.ts` and `e2e/plays.unit.ts`. They run when a file that they use changes, through any import (`e2e/units.ts`), and for every game when the change is in what goes
 through all of them, a dependency, a configuration, what chooses or a file that the graph does not reach. `TEST_GAMES=serpent npm run check` does the same on a computer.
+In CI, the job `check` makes the types and the build, and three jobs `units (…)` share the unit tests: together they are `npm run check`. In run 51442079434, where one job did it all, the tests took 299 s of its 305. Three parts, dealt by the names of the files, take about 100 s each by the times of that run: this is computed, not measured. More parts would not end sooner: `e2e/hands.unit.ts` alone takes 86 s.
 
 So two kinds of defects are seen by the daily run of `main` alone, or by one on demand, and no more before the release: one that a game causes in another without any import, and one that a file behind every game causes
 late in the round of a game that only had the short check. Look at that run: when a game is red, its summary begins with its name and its failed tests (`e2e/red-reporter.ts`), and an annotation gives them too.
@@ -173,7 +174,7 @@ STEPS=check node e2e/plan.ts            # a release without a proof
 BASE=v0.24.5 node e2e/plan.ts           # what changed since that version
 ```
 
-**A change of one game** needs 8 to 10 jobs, two or three of them for the short check of the others, and about 5 minutes: the longest ones are the job of the witness, with the tests run once, and the job `check`. This is computed from the times of runs 51409688493 and 51406961855, not measured yet. The merge puts nothing online: a [release](RELEASE.md) does.
+**A change of one game** needs 8 to 10 jobs, two or three of them for the short check of the others, and about 5 minutes: the longest one is the job of the witness, with the tests run once. This is computed from the times of runs 51409688493 and 51406961855, not measured yet. The merge puts nothing online: a [release](RELEASE.md) does.
 The jobs wait longer when other runs use the places of the account: a run of every game can take all of them.
 
 Not worth a cache or a shared build, from the logs of runs 51208258655 and 51366549659: the build takes 2 s, `npm ci` 3 s with the cache of npm, the download of the browser 3 s. The rest was apt: 10 to 30 s in

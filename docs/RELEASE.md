@@ -14,7 +14,7 @@ A small delivery is one game, one pull request, one release. The merge into `mai
 
 1. On a branch from the last `main`, change the game, in `src/games/<id>/` only.
 2. On the same branch, run `npm version 0.2.9 --no-git-tag-version`, with a new unused number, and write the three lines of `docs/releases/0.2.9.md`, below.
-3. Run `npm run check`, then open the pull request. The browser plays this game and the witness only. Merge it when `check` and `browser` are green.
+3. Run `npm run check`, then open the pull request. The browser plays this game and the witness only. Merge it when `check` and `browser` are green: `browser` waits for the unit tests too.
 4. Merge with a merge commit, never a squash or a rebase: the release finds the run of the pull request through the second parent of the merge.
 5. At once, in Actions, run **Release** on `main`: it creates the tag. `gh workflow run release.yml --ref main`, or pushing the tag `v0.2.9` on that commit, does the same.
 6. The host verifies the release and serves it, at <https://games.sent-tech.ca>, then looks at what the second line asks to see.
@@ -77,7 +77,7 @@ GitHub tests a pull request on a merge that it makes itself, not on the commit t
 | Finished, green, first attempt, each job a success; no other red or repeated run for it, or on `main` for this commit, nor a job or a step that has already failed in one that goes on or was cancelled | a partial run, a red run that was started again until it passed |
 | The commit and the pull request that every job took, read in the first lines that the checkout writes, before any code of the repository runs, in a log that goes in its order to its last line | a log that is missing, cut or expired, jobs that differ |
 | This commit is a merge signed by GitHub, of that head, with **the same tree** as the commit to release. A branch can hold another one that was merged before it | `main` received something else after the test, a merge finished by hand |
-| The unit tests of every game that changed since the last published version: the run reached all these games by itself, from the commit of `main` that it compared with | several games merged since the last version |
+| Every part of the unit tests, each on that commit, and those of every game that changed since the last published version: the run reached all these games by itself, from the commit of `main` that it compared with | a part that is missing, several games merged since the last version |
 | Each game to play in a job that succeeded | a pull request on one game when several were merged since the last version |
 | The same build: every job that plays writes the SHA-256 of the site, whatever its commit (`scripts/site.mjs`), and the release has the same one | another version of Node or of a dependency |
 | Whole answers of the API of GitHub, each asked three times at most | an error, which the summary of the job `proof` gives in the words of GitHub, a list that is cut |

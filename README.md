@@ -21,7 +21,7 @@ npm ci
 npm run dev
 ```
 
-`npm run check` runs the type check, the unit tests and the production build. CI runs the same command;
+`npm run check` runs the type check, the unit tests and the production build. CI does the same in parallel jobs, `check` and `units`;
 on a pull request it leaves out the unit tests of the games that the change does not reach.
 While you build a game, `npm run test:game -- <id>` runs the types and the unit tests of this game and of what it uses, in less than a minute.
 CI also plays the games in a real browser: `npm run e2e`, after `npm run build` and `npx playwright install chromium`.

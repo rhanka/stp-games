@@ -71,7 +71,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
       - run: npm ci
-      # The only build that is published. Its own tests here; all the others in `check`, or in the run of CI that `proof` names.
+      # The only build that is published. Its own tests here; all the others in `units`, or in the run of CI that `proof` names.
       - run: npm run build
       - run: npm run test:archive
       - run: node scripts/release.mjs
@@ -86,7 +86,7 @@ jobs:
           retention-days: 7
 
   # Looks for the green run of CI that checked this very tree, with the same build, for the pull request that this commit merges. Without it, or on any
-  # doubt, `check` and `browser` do everything here, with every game.
+  # doubt, `check`, `units` and `browser` do everything here, with every game.
   proof:
     needs: build
     runs-on: ubuntu-latest
@@ -138,7 +138,6 @@ jobs:
         env:
           STEPS: check
 
-  # The types and every unit test.
   check:
     needs: [build, proof]
     if: ${{ needs.proof.outputs.run == '' }}
@@ -155,7 +154,35 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: npm ci
-      - run: npm run check
+      - run: npm run types
+      - run: npm run build
+
+  # Every unit test, shared as in CI.
+  units:
+    name: units (${{ matrix.part }} of ${{ strategy.job-total }})
+    needs: [build, proof]
+    if: ${{ needs.proof.outputs.run == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run test -- --shard="$PART/$PARTS"
+        env:
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
 
   # Always, whatever the proof: the archive itself opens in a browser, and one game starts.
   archive:
@@ -234,10 +261,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # Passes when the archive opens, and when `check` and every part of `browser` succeeded, or were skipped for a run of CI that is named. Anything else
+  # Passes when the archive opens, and when `check` and every part of `units` and `browser` succeeded, or were skipped for a run of CI that is named. Anything else
   # stops the release.
   played:
-    needs: [build, proof, check, archive, browser]
+    needs: [build, proof, check, units, archive, browser]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -246,14 +273,14 @@ jobs:
       - run: |
           jq --exit-status --arg runs "$RUNS" '
             .build.result == "success" and .proof.result == "success" and .archive.result == "success" and
-            ([.check.result, .browser.result] as $here | (.proof.outputs.run // "") as $run | if $run == "" then $here == ["success", "success"]
-            else $here == ["skipped", "skipped"] and ($run | startswith($runs)) and ($run[($runs | length):] | test("^[0-9]+$")) end)' <<< "$NEEDS"
+            ([.check.result, .units.result, .browser.result] as $here | (.proof.outputs.run // "") as $run | if $run == "" then $here == ["success", "success", "success"]
+            else $here == ["skipped", "skipped", "skipped"] and ($run | startswith($runs)) and ($run[($runs | length):] | test("^[0-9]+$")) end)' <<< "$NEEDS"
         env:
           NEEDS: ${{ toJSON(needs) }}
           RUNS: ${{ github.server_url }}/${{ github.repository }}/actions/runs/
 
   # The jobs that can sign or publish run no code of the repository or of its dependencies.
-  # Their conditions are explicit: by default, GitHub skips every job that comes after a skipped one, here `check` and `browser`.
+  # Their conditions are explicit: by default, GitHub skips every job that comes after a skipped one, here `check`, `units` and `browser`.
   attest:
     needs: [build, played]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.played.result == 'success' }}

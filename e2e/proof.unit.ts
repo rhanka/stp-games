@@ -19,7 +19,7 @@ const pull: Pull = {
   head: { ref: 'feature', sha: head, repo: { full_name: repository } },
 };
 const main: Run = { ...run, id: 2, event: 'push', head_branch: 'main', head_sha: commit };
-const full = ['check', 'plan', 'play (1, petit-saut)', 'play (2, serpent,paires)', 'contact-sheet', 'browser'].map((name, id): Job => ({ id, name, conclusion: 'success' }));
+const full = ['check', 'plan', 'play (1, petit-saut)', 'play (2, serpent,paires)', 'contact-sheet', 'browser', 'units (1 of 2)', 'units (2 of 2)'].map((name, id): Job => ({ id, name, conclusion: 'success' }));
 
 /** The log of a job, as GitHub gives it. */
 const time = '2026-12-23T15:17:25.0164824Z ';
@@ -42,6 +42,18 @@ function proof({ runs = [run], jobs = full, jobsOf = {}, logs = () => log(merge)
 test('a green pull request that tested the tree of the commit is a proof, and says which commit it tested', () => {
   expect(proof()).toBe(1);
   expect(decide(wanted, { runs: () => [run], jobs: () => full, log: () => log(merge), commit: () => merged, pullsOf: () => [pull], pullsFrom: () => [pull] })).toEqual({ run, tested: merge });
+});
+
+test('every part of the unit tests must be there, on the same commit', () => {
+  const others = full.filter(({ name }) => !name.startsWith('units'));
+  const units = (...names: string[]) => proof({ jobs: [...others, ...names.map((name, i): Job => ({ id: 20 + i, name, conclusion: 'success' }))] });
+  expect(units('units (2 of 2)', 'units (1 of 2)')).toBe(1);
+  expect(units('units (1 of 1)')).toBe(1);
+  for (const names of [[], ['units (1 of 2)'], ['units (1 of 2)', 'units (1 of 2)'], ['units (1 of 3)', 'units (2 of 3)'], ['units (1 of 2)', 'units (3 of 2)'], ['units (1 of 2)', 'units (2 of 3)'], ['units (${{ matrix.part }} of 2)']]) {
+    expect(units(...names), names.join()).toContain('not every part of the unit tests');
+  }
+  expect(proof({ logs: ({ name }) => log(name === 'units (2 of 2)' ? other : merge) })).toContain('in a whole log');
+  expect(proof({ jobs: full.map((job) => (job.name === 'units (2 of 2)' ? { ...job, conclusion: 'failure' } : job)) })).toContain('units (2 of 2) is failure');
 });
 
 test('a run of main proves nothing by itself: it may have been asked for some games', () => {

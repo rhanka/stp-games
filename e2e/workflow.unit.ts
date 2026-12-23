@@ -22,7 +22,7 @@ test('the two required statuses have their exact names', () => {
 
 test('the last job waits for all the browser jobs and always runs', () => {
   const others = [...jobs.keys()].filter((id) => !['check', 'browser'].includes(id));
-  expect(others).toEqual(['proof', 'plan', 'play', 'contact-sheet']);
+  expect(others).toEqual(['proof', 'units', 'plan', 'play', 'contact-sheet']);
   expect(jobs.get('browser')).toContain(`needs: [${others.join(', ')}]\n`);
   expect(jobs.get('browser')).toContain('if: ${{ always() }}');
 });
@@ -30,25 +30,29 @@ test('the last job waits for all the browser jobs and always runs', () => {
 const tested = 'https://github.com/owner/name/actions/runs/12';
 test.each<[proof: string, run: string | undefined, results: string[], passes: boolean]>([
   // A pull request, the daily run, a merge without a proof, and one whose proof has failed.
-  ['skipped', undefined, ['success', 'success', 'success'], true],
-  ['success', '', ['success', 'success', 'success'], true],
-  ['failure', undefined, ['success', 'success', 'success'], true],
-  ['skipped', undefined, ['success', 'failure', 'success'], false],
-  ['skipped', undefined, ['success', 'cancelled', 'success'], false],
-  ['skipped', undefined, ['success', 'skipped', 'success'], false],
-  ['skipped', undefined, ['failure', 'skipped', 'skipped'], false],
-  ['skipped', undefined, ['skipped', 'skipped', 'skipped'], false],
-  ['success', '', ['skipped', 'skipped', 'skipped'], false],
+  ['skipped', undefined, ['success', 'success', 'success', 'success'], true],
+  ['success', '', ['success', 'success', 'success', 'success'], true],
+  ['failure', undefined, ['success', 'success', 'success', 'success'], true],
+  ['skipped', undefined, ['success', 'success', 'failure', 'success'], false],
+  ['skipped', undefined, ['success', 'success', 'cancelled', 'success'], false],
+  ['skipped', undefined, ['success', 'success', 'skipped', 'success'], false],
+  ['skipped', undefined, ['success', 'failure', 'skipped', 'skipped'], false],
+  ['skipped', undefined, ['skipped', 'skipped', 'skipped', 'skipped'], false],
+  ['success', '', ['skipped', 'skipped', 'skipped', 'skipped'], false],
+  // The unit tests alone.
+  ['skipped', undefined, ['failure', 'success', 'success', 'success'], false],
+  ['skipped', undefined, ['skipped', 'success', 'success', 'success'], false],
+  ['success', tested, ['failure', 'skipped', 'skipped', 'skipped'], false],
   // A merge whose pull request was played.
-  ['success', tested, ['skipped', 'skipped', 'skipped'], true],
-  ['failure', tested, ['skipped', 'skipped', 'skipped'], false],
-  ['success', tested, ['success', 'failure', 'success'], false],
-  ['success', tested, ['cancelled', 'skipped', 'skipped'], false],
-])('the last job with proof %s (%s) and %j: %s', (proof, run, [plan, play, sheet], passes) => {
+  ['success', tested, ['skipped', 'skipped', 'skipped', 'skipped'], true],
+  ['failure', tested, ['skipped', 'skipped', 'skipped', 'skipped'], false],
+  ['success', tested, ['success', 'success', 'failure', 'success'], false],
+  ['success', tested, ['skipped', 'cancelled', 'skipped', 'skipped'], false],
+])('the last job with proof %s (%s) and %j: %s', (proof, run, [units, plan, play, sheet], passes) => {
   const [, script] = /run: \|\n([\s\S]*?)\n {8}env:/.exec(jobs.get('browser')!)!;
   const directory = mkdtempSync(join(tmpdir(), 'stp-games-last-'));
   const summary = join(directory, 'summary');
-  const needs = { proof: { result: proof, outputs: run === undefined ? {} : { run } }, plan: { result: plan, outputs: {} }, play: { result: play, outputs: {} }, 'contact-sheet': { result: sheet, outputs: {} } };
+  const needs = { proof: { result: proof, outputs: run === undefined ? {} : { run } }, units: { result: units, outputs: {} }, plan: { result: plan, outputs: {} }, play: { result: play, outputs: {} }, 'contact-sheet': { result: sheet, outputs: {} } };
   // As GitHub runs it, with the shell that the workflow asks for: the result of jq must not be lost in the pipe.
   const last = () => execFileSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], { env: { ...process.env, NEEDS: JSON.stringify(needs, null, 2), GITHUB_STEP_SUMMARY: summary }, stdio: 'pipe' });
   try {
@@ -67,16 +71,30 @@ test('after a merge, a proof takes the place of every job; a pull request and th
   expect(proof).toContain('fetch-depth: 0\n');
   expect(proof).toMatch(/- id: changed\n {8}run: node e2e\/plan\.ts\n {8}env:\n {10}BASE: HEAD\^1\n {10}STEPS: check\n {6}- id: proof\n {8}run: node e2e\/proof\.ts\n/);
   for (const line of ['COMMIT: @{{ github.sha }}', 'GAMES: @{{ steps.changed.outputs.games }}', 'SHORT: @{{ steps.changed.outputs.short }}', 'BASE: HEAD^1', 'SITE: unbuilt']) expect(proof).toContain(`          ${line.replace('@', '$')}\n`);
-  for (const id of ['check', 'plan']) expect(jobs.get(id), id).toContain("    needs: proof\n    if: ${{ !cancelled() && needs.proof.outputs.run == '' }}\n");
+  for (const id of ['check', 'units', 'plan']) expect(jobs.get(id), id).toContain("    needs: proof\n    if: ${{ !cancelled() && needs.proof.outputs.run == '' }}\n");
   for (const id of ['play', 'contact-sheet']) expect(jobs.get(id), id).toContain("    if: ${{ !cancelled() && needs.plan.result == 'success' }}\n");
   // What the proof reads.
   for (const text of [proof, jobsOf(release).get('proof')!]) expect(text).toContain('    permissions:\n      contents: read\n      actions: read\n      pull-requests: read\n');
 });
 
 test('only a pull request is compared, and a run on main goes to its end', () => {
-  for (const id of ['plan', 'check']) expect(jobs.get(id), id).toContain("BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}\n");
-  expect(jobs.get('check')).toContain('- run: npm run check\n        env:\n          TEST_GAMES: ${{ steps.units.outputs.games }}\n');
+  for (const id of ['plan', 'units']) expect(jobs.get(id), id).toContain("BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}\n");
+  expect(jobs.get('units')).toContain('          TEST_GAMES: ${{ steps.units.outputs.games }}\n');
   expect(ci).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n");
+});
+
+test('the jobs `check` and `units` do together what `npm run check` does on a computer', () => {
+  const { scripts } = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8'));
+  expect(scripts.check).toBe('npm run types && npm run test && npm run build');
+  for (const workflow of [jobs, jobsOf(release)]) {
+    expect(workflow.get('check')).toMatch(/- run: npm ci\n {6}- run: npm run types\n {6}- run: npm run build\n/);
+    const units = workflow.get('units')!;
+    // The number of parts is the one of the matrix, so that none is forgotten.
+    expect(units).toContain('    name: units (${{ matrix.part }} of ${{ strategy.job-total }})\n');
+    expect(units).toContain('- run: npm run test -- --shard="$PART/$PARTS"\n        env:\n          PART: ${{ matrix.part }}\n          PARTS: ${{ strategy.job-total }}\n');
+    const parts = /^ {8}part: \[(.*)\]$/m.exec(units)![1].split(', ').map(Number);
+    expect(parts).toEqual(parts.map((_, i) => i + 1));
+  }
 });
 
 test('a release is signed only after every part of its browser check, or a proof', () => {
@@ -90,7 +108,6 @@ test('a release is signed only after every part of its browser check, or a proof
   for (const line of ['COMMIT: @{{ needs.build.outputs.commit }}', 'SITE: @{{ needs.build.outputs.site }}', 'GAMES: @{{ steps.changed.outputs.games }}', 'SHORT: @{{ steps.changed.outputs.short }}']) {
     expect(parts.get('proof')).toContain(line.replace('@', '$'));
   }
-  expect(parts.get('check')).toContain('- run: npm run check\n');
   expect(release).not.toContain('TEST_GAMES'); // the unit tests of every game
   expect(proof).toMatch(/- id: proof\n {8}run: node e2e\/proof\.ts\n {8}env:\n(?: {10}.*\n)*? {10}BASE: \$\{\{ steps\.published\.outputs\.base \}\}\n/);
   expect(parts.get('browser')).toContain('include: ${{ fromJSON(needs.proof.outputs.shards) }}');
@@ -100,9 +117,10 @@ test('a release is signed only after every part of its browser check, or a proof
   expect(conditions.slice(1)).toEqual([
     ['proof', 'build', undefined],
     ['check', '[build, proof]', "${{ needs.proof.outputs.run == '' }}"],
+    ['units', '[build, proof]', "${{ needs.proof.outputs.run == '' }}"],
     ['archive', 'build', undefined],
     ['browser', '[build, proof]', "${{ needs.proof.outputs.run == '' }}"],
-    ['played', '[build, proof, check, archive, browser]', '${{ always() }}'],
+    ['played', '[build, proof, check, units, archive, browser]', '${{ always() }}'],
     ['attest', '[build, played]', "${{ !cancelled() && needs.build.result == 'success' && needs.played.result == 'success' }}"],
     ['publish', '[build, proof, attest]', "${{ !cancelled() && needs.build.result == 'success' && needs.attest.result == 'success' }}"],
   ]);
@@ -111,27 +129,30 @@ test('a release is signed only after every part of its browser check, or a proof
 
 const runs = 'https://github.com/rhanka/stp-games/actions/runs/';
 test.each([
-  // build, proof, its run, check, archive, browser
-  ['success', 'success', '', 'success', 'success', 'success', true],
-  ['success', 'success', `${runs}12`, 'skipped', 'success', 'skipped', true],
-  ['success', 'success', '', 'skipped', 'success', 'skipped', false],
-  ['success', 'success', undefined, 'skipped', 'success', 'skipped', false],
-  ['success', 'success', '', 'success', 'success', 'failure', false],
-  ['success', 'success', '', 'success', 'success', 'cancelled', false],
-  ['success', 'success', '', 'failure', 'success', 'success', false],
-  ['success', 'success', '', 'success', 'failure', 'success', false],
-  ['success', 'success', `${runs}12`, 'skipped', 'failure', 'skipped', false],
-  ['success', 'success', `${runs}12`, 'skipped', 'skipped', 'skipped', false],
-  ['success', 'success', `${runs}12`, 'skipped', 'success', 'failure', false],
-  ['success', 'success', `${runs}12`, 'failure', 'success', 'skipped', false],
-  ['success', 'success', 'https://github.com/other/stp-games/actions/runs/12', 'skipped', 'success', 'skipped', false],
-  ['success', 'success', `${runs}`, 'skipped', 'success', 'skipped', false],
-  ['success', 'failure', '', 'skipped', 'success', 'skipped', false],
-  ['success', 'failure', `${runs}12`, 'skipped', 'success', 'skipped', false],
-  ['failure', 'skipped', undefined, 'skipped', 'skipped', 'skipped', false],
-])('a release with build %s, proof %s (%s), check %s, archive %s, browser %s: %s', (build, proof, run, check, archive, browser, passes) => {
+  // build, proof, its run, check, units, archive, browser
+  ['success', 'success', '', 'success', 'success', 'success', 'success', true],
+  ['success', 'success', `${runs}12`, 'skipped', 'skipped', 'success', 'skipped', true],
+  ['success', 'success', '', 'skipped', 'skipped', 'success', 'skipped', false],
+  ['success', 'success', undefined, 'skipped', 'skipped', 'success', 'skipped', false],
+  ['success', 'success', '', 'success', 'success', 'success', 'failure', false],
+  ['success', 'success', '', 'success', 'success', 'success', 'cancelled', false],
+  ['success', 'success', '', 'failure', 'success', 'success', 'success', false],
+  ['success', 'success', '', 'success', 'success', 'failure', 'success', false],
+  ['success', 'success', `${runs}12`, 'skipped', 'skipped', 'failure', 'skipped', false],
+  ['success', 'success', `${runs}12`, 'skipped', 'skipped', 'skipped', 'skipped', false],
+  ['success', 'success', `${runs}12`, 'skipped', 'skipped', 'success', 'failure', false],
+  ['success', 'success', `${runs}12`, 'failure', 'skipped', 'success', 'skipped', false],
+  ['success', 'success', 'https://github.com/other/stp-games/actions/runs/12', 'skipped', 'skipped', 'success', 'skipped', false],
+  ['success', 'success', `${runs}`, 'skipped', 'skipped', 'success', 'skipped', false],
+  ['success', 'failure', '', 'skipped', 'skipped', 'success', 'skipped', false],
+  ['success', 'failure', `${runs}12`, 'skipped', 'skipped', 'success', 'skipped', false],
+  ['failure', 'skipped', undefined, 'skipped', 'skipped', 'skipped', 'skipped', false],
+  ['success', 'success', '', 'success', 'failure', 'success', 'success', false],
+  ['success', 'success', '', 'success', 'skipped', 'success', 'success', false],
+  ['success', 'success', `${runs}12`, 'skipped', 'failure', 'success', 'skipped', false],
+])('a release with build %s, proof %s (%s), check %s, units %s, archive %s, browser %s: %s', (build, proof, run, check, units, archive, browser, passes) => {
   const [, script] = /run: \|\n([\s\S]*?)\n {8}env:/.exec(jobsOf(release).get('played')!)!;
-  const results = Object.entries({ build, proof, check, archive, browser }).map(([id, result]) => [id, { result, outputs: id === 'proof' && run !== undefined ? { run } : {} }]);
+  const results = Object.entries({ build, proof, check, units, archive, browser }).map(([id, result]) => [id, { result, outputs: id === 'proof' && run !== undefined ? { run } : {} }]);
   const gate = () => execFileSync('bash', ['-e', '-c', script], { env: { ...process.env, NEEDS: JSON.stringify(Object.fromEntries(results), null, 2), RUNS: runs }, stdio: 'pipe' });
   if (passes) expect(gate).not.toThrow();
   else expect(gate).toThrow();

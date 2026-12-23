@@ -232,6 +232,12 @@ function tested(run: Run, pull: Pull, wanted: Wanted, github: GitHub): Proof | s
   const red = jobs.find(({ name, conclusion }) => conclusion !== 'success' && !(name === 'proof' && conclusion === 'skipped'));
   if (red) return `the job ${red.name} is ${red.conclusion}`;
   for (const name of ['check', 'browser']) if (!jobs.some((job) => job.name === name)) return `no job ${name}`;
+  const units = jobs.flatMap((job) => {
+    const [, part, parts] = /^units \((\d+) of (\d+)\)$/.exec(job.name) ?? [];
+    return part ? [{ job, part: Number(part), parts: Number(parts) }] : [];
+  });
+  const parts = units[0]?.parts ?? 0;
+  if (parts < 1 || units.length !== parts || units.some((one) => one.parts !== parts || one.part < 1 || one.part > parts) || new Set(units.map(({ part }) => part)).size !== parts) return 'not every part of the unit tests';
 
   // The names of the jobs hold their games: a run can have played only some of them.
   const plays = jobs.flatMap((job) => {
@@ -246,7 +252,7 @@ function tested(run: Run, pull: Pull, wanted: Wanted, github: GitHub): Proof | s
 
   // All the jobs of a run take the same commit. Each one that counts says it, and none may differ.
   const played = plays.map(({ job }) => toldBy(github.log(job)));
-  const taken = [...played, toldBy(github.log(jobs.find(({ name }) => name === 'check')!))];
+  const taken = [...played, ...[jobs.find(({ name }) => name === 'check')!, ...units.map(({ job }) => job)].map((job) => toldBy(github.log(job)))];
   const [first] = taken;
   if (!first || taken.some((one) => one?.commit !== first.commit || one.pull !== first.pull)) return 'the tested commit cannot be read in a whole log';
   if (first.pull !== pull.number) return `tested #${first.pull}`;
