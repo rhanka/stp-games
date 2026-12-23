@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { ids, scriptOf, type View, viewsOf } from '../catalogue';
 import { FILM } from '../cost';
 import { Driver, type Device, within } from '../driver';
-import { test } from '../fixtures';
+import { expect, test } from '../fixtures';
 import { drafts, phone as smallest, roundOf } from '../games';
 import type { PlayFullRound } from '../play';
 import { requested } from '../selection';
@@ -92,6 +92,13 @@ class Film {
     }
   }
 
+  /** A box that its game draws comes after its shelf and its painter: a picture taken before shows a plain ground. */
+  private async boxDrawn(mode: string) {
+    const box = this.driver.card.locator('.cover canvas');
+    if (await box.count() === 0) return;
+    await expect(box.first()).toHaveClass(/cover-drawn/, { timeout: 20_000 }).catch(() => this.record.notCovered.push(`card, ${mode}: its box was not drawn in 20 s`));
+  }
+
   /** Pictures of the present state in each colour mode, then back to light. */
   async take(state: State) {
     const actions = this.driver.actions.splice(0);
@@ -100,7 +107,10 @@ class Film {
       await this.driver.useColourMode(mode);
       const file = `${this.prefix}-${state.replace(' ', '-')}-${mode}.jpg`;
       const options = { path: join(this.directory, file), type: 'jpeg', quality: 75, animations: 'disabled' } as const;
-      if (state === 'card') await this.driver.card.screenshot(options);
+      if (state === 'card') {
+        await this.boxDrawn(mode);
+        await this.driver.card.screenshot(options);
+      }
       else await this.page.screenshot(options);
       const { status, over } = await this.page.evaluate(() => ({
         status: document.querySelector('.status')?.textContent ?? '',

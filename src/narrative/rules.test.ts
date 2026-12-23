@@ -181,6 +181,10 @@ describe('a saved position', () => {
       expect(fromPosition(SAMPLE, text, true)).toEqual(begin(SAMPLE, true));
     }
     expect(fromPosition(SAMPLE, toPosition({ ...begin(SAMPLE, true), seconds: 1e12 })).seconds).toBe(24 * 3600);
+    expect(fromPosition(SAMPLE, toPosition({ ...begin(SAMPLE, true), pause: 1e12 })).pause).toBe(20);
+    // One of version 0.2.8 has no wait.
+    const { tried, pause, ...old } = JSON.parse(toPosition(run(begin(SAMPLE, true), FULL[0])));
+    expect([tried, pause, fromPosition(SAMPLE, JSON.stringify(old)).pause]).toEqual([[], 0, 0]);
   });
 
   it('starts again when the story has changed, with the same clock', () => {

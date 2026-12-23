@@ -1,6 +1,7 @@
 import type { Logger, Plugin } from 'vite';
+import { type Language, LANGUAGES } from '../core/i18n.ts';
 import type { Pack } from './pack.ts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, DRAWN, findLanguages, findLater, findLaters, findPacks, findParts, findScene, findSound, type GameWeight, packsMeta, SPARE, transferSize } from './packs.ts';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, DRAWN, findCities, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findScene, findSound, findStories, type GameWeight, packsMeta, SPARE, transferSize } from './packs.ts';
 
 /** The part of the bundler file API used here. */
 export interface FileSystem {
@@ -32,14 +33,16 @@ async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promis
 
 const inPage = (path: string) => `./${encodeURI(path)}`;
 
-/** Reads the files of each game and of each part in `directory`, and writes their list in the page. `scene` names those of the 3D part. */
+/** Reads the files of each game and of each part in `directory`, and writes their list in the page. `scene` names those of the 3D part, and `later` those that the page asks for by itself. */
 export async function writePacks(
   fs: FileSystem, directory: string, games: readonly GameWeight[], files: ReadonlyMap<string, readonly string[]>, scene: readonly string[] = [],
+  languages: ReadonlyMap<string, Language> = new Map(), later: readonly string[] = [],
 ): Promise<Pack[]> {
   const packs = await Promise.all([...files].map(async ([id, list]): Promise<Pack> => ({
     id,
     ...(games.some((game) => game.id === id && game.weight === 'large') && { large: true }),
     ...(id.includes('/') && { part: true }),
+    ...(list.some((path) => languages.has(path)) && { only: Object.fromEntries(LANGUAGES.map((language) => [language, list.filter((path) => languages.get(path) === language).map(inPage)])) }),
     files: await Promise.all(list.map(async (path) => {
       const data = await fs.readFile(`${directory}/${path}`);
       return [inPage(path), await integrityOf(data), data.length] as const;
@@ -48,7 +51,7 @@ export async function writePacks(
   packs.sort((a, b) => (a.id < b.id ? -1 : 1));
   const page = new TextDecoder().decode(await fs.readFile(`${directory}/index.html`));
   if (page.split('</head>').length !== 2) throw new Error('index.html must contain </head> exactly once');
-  await fs.writeFile(`${directory}/index.html`, page.replace('</head>', () => `${packsMeta(packs, scene.map(inPage))}\n  </head>`));
+  await fs.writeFile(`${directory}/index.html`, page.replace('</head>', () => `${packsMeta(packs, scene.map(inPage), later.map(inPage))}\n  </head>`));
   return packs;
 }
 
@@ -57,9 +60,10 @@ export async function writePacks(
  * holds the files copied from `public/`. The version is a hash of the worker and of every file: same build, same version.
  * The boxes that the games draw are listed apart: the worker takes them after a game that the player has opened, never at the first install.
  * The files that only large games and parts need are listed apart: the worker keeps them only for what the player has downloaded.
+ * `later` names the files that the page asks for by itself: they come with the version, even those that a large game or a part shares.
  */
-export async function writeServiceWorker(fs: FileSystem, template: string, directory: string, packs: readonly Pack[] = []): Promise<void> {
-  const small = new Set(packs.flatMap(({ large, part, files }) => (large || part ? [] : files.map(([path]) => path))));
+export async function writeServiceWorker(fs: FileSystem, template: string, directory: string, packs: readonly Pack[] = [], later: readonly string[] = []): Promise<void> {
+  const small = new Set([...later.map(inPage), ...packs.flatMap(({ large, part, files }) => (large || part ? [] : files.map(([path]) => path)))]);
   const large = packs.filter((pack) => pack.large || pack.part).map(({ id, files }) => [id, files.filter(([path]) => !small.has(path)).map(([path, integrity]) => [path, integrity])] as const);
   const apart = new Set(large.flatMap(([, files]) => files.map(([path]) => path)));
   const paths = (await listFiles(fs, directory)).filter((path) => isStored(path) && !apart.has(`./${encodeURI(path)}`));
@@ -98,14 +102,14 @@ export function serviceWorker(cards: () => Promise<{ meta: GameWeight }[]> = asy
         const games = (await cards()).map(({ meta }) => meta);
         const files = findPacks(bundle as unknown as Bundle, games);
         const scene = findScene(bundle as unknown as Bundle);
-        const packs = await writePacks(this.fs, dir, games, files, scene);
+        const later = findLater(bundle as unknown as Bundle, files);
+        const packs = await writePacks(this.fs, dir, games, files, scene, findStories(bundle as unknown as Bundle), later);
         const sizes = new Map(await Promise.all([...new Set([...Object.keys(bundle), 'index.html'])].map(async (path) =>
           [path, isPublished(path) ? transferSize(path, await this.fs.readFile(`${dir}/${path}`)) : 0] as const)));
-        const later = findLater(bundle as unknown as Bundle, files);
         const inLanguage = [...findLanguages(bundle as unknown as Bundle).keys()].map((language) => `page in ${language}: ${(coreSize(bundle as unknown as Bundle, sizes, language) / 1000).toFixed(1)} kB`).join(', ');
-        logger.info(`Sizes as transferred; ${inLanguage}\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, later, scene, findParts(bundle as unknown as Bundle, games), findSound(bundle as unknown as Bundle), findLaters(bundle as unknown as Bundle, files.keys()))}`);
+        logger.info(`Sizes as transferred; ${inLanguage}\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, later, scene, findParts(bundle as unknown as Bundle, games), findSound(bundle as unknown as Bundle), findMusic(bundle as unknown as Bundle), findCities(bundle as unknown as Bundle), findLaters(bundle as unknown as Bundle, files.keys()), findStories(bundle as unknown as Bundle), findPainter(bundle as unknown as Bundle))}`);
         const template = new TextDecoder().decode(await this.fs.readFile(`${root}/src/pwa/sw.js`));
-        await writeServiceWorker(this.fs, template, dir, packs);
+        await writeServiceWorker(this.fs, template, dir, packs, later);
       },
     },
   };

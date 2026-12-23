@@ -14,7 +14,7 @@ export default {
     sun: { kind: 'lane', p: [[3.2, 6.2], [4.2, 6.2]], aim: [3.4, 9.3] },
     rock: { kind: 'door', p: [[-2.35, 5.05], [-0.35, 5.05]], opens: 'cave' },
     cave: { kind: 'hole', at: [-1.35, 4.25], r: 0.5, hold: 1.6, out: [0.2, 1], speed: 11, spread: 3, off: true },
-    terrace: { kind: 'rail', mouth: [[0.45, 8.6], [2.2, 8.6]], wide: 1.1, solid: 0.9, to: 'carpet',
+    terrace: { kind: 'rail', mouth: [[0.45, 8.6], [2.2, 8.6]], wide: 1.1, solid: 0.75, to: 'carpet',
       path: [[1.32, 0, 8.6], [1.34, 0.15, 7.6], [1.4, 0.7, 5.8], [1.5, 1.2, 3.8], [1.4, 1.55, 1.8], [1, 1.7, 0.3]] },
     carpet: { kind: 'rail', ride: 3.6, fork: ['tower1', 'tower2', 'tower3'],
       path: [[1, 1.7, 0.3], [2.6, 2.4, -1], [0.4, 2.9, -2], [-1.6, 2.7, -1.2], [-0.3, 2.4, 0.2]] },

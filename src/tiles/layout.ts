@@ -30,7 +30,7 @@ const [KEY, GAP] = [54, 6];
 /** Of the buttons at each side of a flat screen, with their margin. */
 const SIDE = 118;
 /** 44 px and 12 px on a phone of 568 x 320. In a lesson the bar is above the stage, which is then lower still. */
-const LOW = { round: { key: 82, size: 22, side: 148 }, lesson: { key: 102, size: 28, side: 174 } } as const;
+const LOW = { round: { key: 82, size: 22, side: 148 }, lesson: { key: 102, size: 28, side: 182 } } as const;
 /** How far the capsule of the page can go from the left on such a phone: theme/round.css. */
 const capsuleOf = (width: number) => width / 2 - 148;
 const cardIn = (width: number, height: number, wide: number, key: number): Box => ({ x: (width - wide) / 2, y: (height - 142 - key) / 2, width: wide, height: 142 + key });

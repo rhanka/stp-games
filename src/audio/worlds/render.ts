@@ -4,7 +4,8 @@ import { createEngine } from '../engine';
 import { CEILING } from '../mixer';
 import { createTestAudio, decibels, measure } from '../testing';
 import { barsOf } from '../score';
-import { type WorldId, WORLDS } from '.';
+import type { WorldId } from '.';
+import { scoreOf, WORLDS } from './testing';
 
 export interface Levels {
   /** Decibels under full scale, over the whole time. */
@@ -20,7 +21,7 @@ export async function renderWorld(id: WorldId, tension: number, seconds: number)
   vi.useFakeTimers();
   try {
     const { context, audio } = createTestAudio();
-    const engine = createEngine(audio);
+    const engine = createEngine(audio, scoreOf);
     engine.setVolumes(1, 1);
     engine.open(id);
     engine.setTension(tension);
@@ -50,6 +51,40 @@ export async function renderWorld(id: WorldId, tension: number, seconds: number)
       level: toLevel(powers.reduce((sum, power) => sum + power, 0) / seconds),
       quietest: toLevel(Math.min(...powers)), loudest: toLevel(Math.max(...powers)), peak, beforeCeiling, busiest,
     };
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+/** What the loudspeakers would receive, with the tension that the game gives at each moment, then the end of a round won. */
+export async function record(id: WorldId, seconds: number, tensionAt: (second: number) => number, end = Infinity): Promise<[Float32Array, Float32Array]> {
+  vi.useFakeTimers();
+  try {
+    const { context, audio } = createTestAudio();
+    const engine = createEngine(audio, scoreOf);
+    engine.setVolumes(1, 1);
+    context.run(0.5, true); // the volumes are there
+    engine.open(id);
+    await vi.advanceTimersByTimeAsync(6000);
+    engine.setTension(tensionAt(0));
+    engine.go();
+    const parts: Float32Array[][] = [];
+    for (let i = 0; i < seconds * 20; i++) {
+      engine.setTension(tensionAt(i / 20));
+      if (i === Math.round(end * 20)) engine.finish('won');
+      parts.push(context.run(0.05));
+      vi.advanceTimersByTime(50);
+    }
+    const side = (index: number) => {
+      const out = new Float32Array(parts.reduce((sum, part) => sum + part[index].length, 0));
+      let at = 0;
+      for (const part of parts) {
+        out.set(part[index], at);
+        at += part[index].length;
+      }
+      return out;
+    };
+    return [side(0), side(1)];
   } finally {
     vi.useRealTimers();
   }

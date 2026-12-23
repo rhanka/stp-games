@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { PARIS_POINTS } from '../../cities/places/parisPoints';
+import { PARIS } from '../../cities/places/paris';
+import { trackOf } from './circuits';
+import './testCircuit';
+import { pathOfPlace } from './world';
+import { between, HALF, placeAt, read, roadAt, sideAt } from './track';
+
+const place = () => ({ x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 });
+
+describe('circuit', () => {
+  const track = trackOf('ville');
+
+  it('closes on itself, in whole metres, without a step', () => {
+    expect(track.length).toBeGreaterThan(900);
+    for (let s = 0; s < track.length; s++) {
+      const [a, b] = [placeAt(place(), track, s), placeAt(place(), track, s + 1)];
+      expect(Math.hypot(a.x - b.x, a.z - b.z), `at ${s}`).toBeGreaterThan(0.85);
+      expect(Math.hypot(a.x - b.x, a.z - b.z), `at ${s}`).toBeLessThan(1.15);
+    }
+  });
+
+  it('never bends more than a slide can', () => {
+    for (let s = 0; s < track.length; s++) expect(1 / Math.abs(track.bend[s]), `at ${s}`).toBeGreaterThan(19);
+  });
+
+  it('is a wide road: eight machines side by side', () => {
+    expect(Math.min(...track.half)).toBeGreaterThanOrEqual(HALF);
+  });
+
+  it('puts the right of the road at positive d', () => {
+    const [middle, right] = [placeAt(place(), track, 10), placeAt(place(), track, 10, 3)];
+    // In the start line the road goes to -z: its right is +x.
+    expect(middle.wayZ).toBeLessThan(-0.9);
+    expect(right.x - middle.x).toBeCloseTo(3, 0);
+  });
+
+  it('has slopes that a wheel can follow outside the catapult, and ramps that end on a step', () => {
+    const [from, to] = track.throws!;
+    for (let s = 0; s < track.length; s++) if (!between(s, from - 40, to + 20)) expect(Math.abs(track.slope[s]), `at ${s}`).toBeLessThan(0.4);
+    for (const { at, long } of track.circuit.ramps) {
+      const end = Math.round(at * track.length) + long - 1;
+      expect(roadAt(track, end) - roadAt(track, end + 1)).toBeGreaterThan(1.5);
+    }
+  });
+
+  it('opens a way inside a bend, and only there', () => {
+    const [cut] = track.cuts;
+    const middle = (cut.from + cut.to) / 2;
+    expect(sideAt(track, middle, cut.side)).toBeGreaterThan(sideAt(track, middle, -cut.side) + 8);
+    expect(sideAt(track, cut.from - 5, cut.side)).toBeCloseTo(read(track.half, cut.from - 5) + 0.6);
+  });
+
+  it('keeps what one takes on the road', () => {
+    for (const { s, d } of [...track.pads, ...track.nuts]) expect(Math.abs(d), `at ${s}`).toBeLessThan(read(track.half, s));
+  });
+});
+
+describe('Paris', () => {
+  const track = trackOf('paris');
+
+  // Times and traces are kept on the devices: this road does not change any more.
+  it('is the published road, to the centimetre', () => {
+    expect(track.length).toBe(PARIS_POINTS.length);
+    const { line, ramps } = track.circuit;
+    PARIS_POINTS.forEach((_, s) => {
+      const [x, y, z, half] = PARIS_POINTS[(s + line) % track.length];
+      const lifted = ramps.some(({ at, long }) => s >= Math.round(at * track.length) && s < Math.round(at * track.length) + long);
+      for (const [one, other] of [[x, track.x[s]], [z, track.z[s]], [half, track.half[s]], ...(lifted ? [] : [[y, track.high[s]]])]) expect(Math.abs(one - other), `at ${s}`).toBeLessThan(0.01);
+    });
+  });
+
+  it('never bends more than a slide can', () => {
+    for (let s = 0; s < track.length; s++) expect(1 / Math.abs(track.bend[s]), `at ${s}`).toBeGreaterThan(20);
+  });
+
+  it('gives the city its own metre 0: the opera is ahead where the place says that one sees it', () => {
+    const path = pathOfPlace(track);
+    expect([path.x[0], path.z[0]]).toEqual([PARIS_POINTS[0][0], PARIS_POINTS[0][2]]);
+    const [{ x, z, from }] = PARIS.landmarks;
+    const ahead = from.filter((piece) => {
+      const s = Math.floor(((piece + 0.5) * path.length) / PARIS.sees.length);
+      return (x - path.x[s]) * path.wayX[s] + (z - path.z[s]) * path.wayZ[s] > 0;
+    });
+    expect(ahead.length).toBeGreaterThan(from.length * 0.9);
+  });
+
+  it('jumps, launches and gives its boxes where the road is straight', () => {
+    const straight = (from: number, long: number) => { for (let i = 0; i < long; i++) expect(Math.abs(read(track.bend, from + i)), `at ${from + i}`).toBeLessThan(1 / 120); };
+    for (const { at, long } of track.circuit.ramps) straight(at * track.length, long + 30);
+    for (const { s } of track.pads) straight(s, 8);
+    for (const s of track.boxes) straight(s - 10, 12);
+  });
+});

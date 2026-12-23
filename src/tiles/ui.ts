@@ -70,7 +70,7 @@ export function drawKeys(r: Renderer, layout: Layout, ids: readonly ButtonId[], 
     const look = flat(id) ? 'flat' : strong(id) ? 'strong' : 'ready';
     // Its arrow takes the room of two letters.
     if (id === 'undo') {
-      drawUndo(r, box, look, pressed === id, focus === id, layout.wide ? layout.size - (layout.low ? 0 : 1) : 14, 14);
+      drawUndo(r, box, look, pressed === id, focus === id, layout.wide ? layout.size - (layout.low ? 0 : 3) : 14, 14);
       continue;
     }
     const y = drawButton(r, box, look, pressed === id, focus === id, 14);

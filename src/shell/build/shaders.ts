@@ -1,4 +1,4 @@
-// Runs when the site is built: the shaders of the 3D part lose their comments, their indentation and the spaces around their signs, which a minifier leaves inside a text.
+// Runs when the site is built: the shaders of the 3D part and of the drawn boxes lose their comments, their indentation and the spaces around their signs, which a minifier leaves inside a text.
 import type { Plugin } from 'vite';
 
 /**
@@ -14,6 +14,6 @@ export function leanShaders(): Plugin {
     name: 'stp-games:shaders',
     apply: 'build',
     enforce: 'pre',
-    transform: (code, id) => (id.endsWith('/src/gl3d/shaders.ts') ? { code: withoutNotes(code), map: null } : null),
+    transform: (code, id) => (/\/src\/(gl3d\/shaders|shell\/catalogue\/solidShaders)\.ts$/.test(id) ? { code: withoutNotes(code), map: null } : null),
   };
 }

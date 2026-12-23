@@ -36,7 +36,12 @@ const WORLDS: Readonly<Record<string, WorldId>> = {
   verger: 'ruisseau',
   // A small fair.
   flipper: 'fanfare',
-  course: 'fanfare',
+  // The race: electric, then one for each landscape.
+  course: 'neons',
+  degringolade: 'neons',
+  'course/plage': 'rivage',
+  'course/montagne': 'canyon',
+  'poudre-d-escampette': 'fanfare', // the band of the village waits at the finish
 };
 
 /** `place`: where the round takes place, as the game says it. Without a line of its own, it has the music of the game. */
