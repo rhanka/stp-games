@@ -27,6 +27,7 @@ sound. The game itself declares nothing. Two optional members make the sound fol
   faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut. Without it, the music varies by itself.
 - `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`. A second argument
   gives the seconds to wait, for a piece that is still on its way. Every effect doubles something visible: nothing is told by the sound alone.
+  In the first half second of the engine, an effect that is not made yet is left out: making it would hold the frame that asks for it.
 
 Keep these calls together, away from the rules: `sounds.ts` in the pinball and in Petit Saut reads what a step has brought and plays one sound at most, the
 strongest. A board plays its `BoardEvent`s with `soundsOf` (`src/gl3d/board/sounds.ts`), one line in the game, when the piece touches the board.
@@ -78,22 +79,26 @@ a modern edition or a recording, and give its title, composer and dates in the t
 ## When it is heard
 
 - Nothing is created or loaded before a round starts, which is always a gesture of the player.
-- A hidden, frozen or closed page is silent at once, without the fade.
+- The music starts when the state of the context is `running`, whatever the promise of `resume()` says: on an iPhone, it may never answer. The state is
+  read when the promise answers, when the context tells a change, every quarter of a second during the five seconds after a gesture, then again at the next gesture.
+- A hidden, frozen or closed page is silent at once, without the fade, and pauses the round, in every game, with the sound or without it. No game goes on
+  unseen: against the computer too, it waits.
 - A call, or anything else that takes the sound away, stops the context: its state is no longer `running` (`interrupted` on an iPhone), and
-  `navigator.audioSession`, where it exists, says the same. The round is then paused. The system may start the context again by itself after the call:
-  it is put back to rest. Only "Reprendre" brings the music back.
+  `navigator.audioSession`, where it exists, says the same. The round is then paused, also when the first note had not come yet. The system may start the
+  context again by itself after the call: it is put back to rest. Only "Reprendre" brings the music back.
+- With all the sound off there is no context, so a page that stays visible during a call knows nothing of it: that round goes on, in silence.
 - When the engine cannot be loaded, or without Web Audio, the round goes on in silence. The next round, or the next return from a pause, tries again.
 
 ## What the player chooses
 
-- The sound is on at the first visit, and soft: around -30 dB under full scale, the effects a little above the music. A tablet at half volume then
+- The sound is on at the first visit (`DEFAULTS` in `settings.ts`, the only place that says so), and soft (`LEVELS` in `sound.ts`): around -30 dB under full scale, the effects a little above the music. A tablet at half volume then
   stays under a conversation. The device has its own volume, so there is no slider: music and effects are on or off.
 - One round button at the top of the page of a game, before the first note, turns everything off, or on again as it was. "Musique" and "Bruitages" are apart in
   "Réglages" on that page, and in the sheet of the pause, right under "Reprendre". The bar of a round has no button of its own: Pause is already there,
   silent at once, and the choices are one touch further.
 - The choices stay on the device, in the `localStorage` entry `stp-games.sound`: `{ version: 1, muted, music, effects }`, three booleans.
-- Silence is never lost. An entry that cannot be read, or that another version wrote, means silence unless it says otherwise. Another tab can add silence, never
-  take it away. When the storage is cleared elsewhere, the open tab writes its choice again.
+- Silence is never lost. An entry that cannot be read, or whose `version` is not 1, means silence, and stays as it is on the device until the player chooses.
+  Another tab can add silence, never take it away. When the storage is cleared elsewhere, the open tab writes its choice again.
 - Where the browser has `navigator.audioSession` (Safari), the sound is declared `ambient`: it respects the silent switch of the phone
   and mixes with the music of the player. Other browsers do not tell a page that the phone is silent.
 - A page cannot know that a screen reader is speaking. The tutorial therefore makes no sound at all.
@@ -137,6 +142,18 @@ context follows the specification with a simpler detector, so its levels are clo
 Each sound is computed once, in slices of a few milliseconds, then played as a buffer: a note costs one source and one gain.
 The echo is part of the sample. One compressor serves everything. A world holds about fifty samples, and the previous ones are forgotten.
 The audio hardware rests during a pause, and twelve seconds after the end of a round. On a desktop computer, a world is made in 60 to 130 ms, its longest sample in 26 ms; one
-picture is drawn between two slices. The load on a real phone is not measured yet.
+picture is drawn between two slices. The effects are made first, then the music, and never inside a frame of the game.
+
+Measured in the pinball, in Chromium, with the flippers pressed from the start and the processor slowed by the browser (December 2026, one run of 12 s each):
+
+| | 4 times, 3D | 6 times, 3D | 4 times, 2D | 6 times, 2D |
+| --- | --- | --- | --- | --- |
+| Sounds made inside a frame | 0 | 0 | 0 | 0 |
+| Script of a frame, median and 95 % (ms) | 1.6, 2.3 | 2.7, 4.4 | 1.8, 3.3 | 3.3, 5.9 |
+| Longest making between two frames, a note of the music (ms) | 33 | 42 | 40 | 64 |
+| All the sounds are made, after the start of the round (s) | 4.1 | 6.7 | 3.3 | 4.9 |
+
+The longest effect takes 13 ms at 4 times and 11 ms at 6 times, and all of them are ready 0.4 s and 0.6 s after the start of a round in 2D. The longest notes can still delay a
+frame or two during these first seconds. The load on a real phone is not measured yet.
 
 `e2e/sound.spec.ts` listens to a round in a browser: level of the music, silence of the pause, change of view, no connection.
