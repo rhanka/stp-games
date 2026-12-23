@@ -10,7 +10,8 @@ export const playByHints = (seconds: number): PlayFullRound => async ({ page, st
   const at = ({ x, y, width, height }: Box) => tap((x + width / 2) / VIEW.width, (y + height / 2) / VIEW.height);
   // The arrow, then its move; once the level is done, the card brings the next one, and a tap that comes before it does nothing.
   await untilEnd(async () => {
-    const isDone = fr.solved.includes((await status.textContent()) ?? '');
+    // The page ties the signs to their words by spaces that do not break.
+    const isDone = fr.solved.includes(((await status.textContent()) ?? '').replace(/\s/g, ' '));
     await at(isDone ? cardBoxes(upright).next : upright.buttons.hint);
   }, { timeout: 60_000, interval: Math.round(seconds * 500) });
   await expect(page.getByRole('heading', { name: 'Gagné !', exact: true })).toBeVisible();
