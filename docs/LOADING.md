@@ -33,7 +33,7 @@ code of another one, or if the page loads the code of a game or the 3D renderer.
 ## The parts of a game
 
 A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
-`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has some: its three tables.
+`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has some: its four tables.
 
 | | First part, the default choice | The others |
 | --- | --- | --- |
@@ -155,14 +155,14 @@ In kB, as transferred, on 23 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 117.6 |
+| Page, with its scripts, styles and two fonts | 117.7 |
 | The 3D part | 19.4 |
 | The sound, engine and music | 10.7 |
-| Painted pictures by day, with the 26 boxes and the three parts | 232.8 |
-| Painted pictures in the evening, with the same boxes and parts | 240.9 |
-| All of them once, with their addresses | 346.1 |
+| Painted pictures by day, with the 26 boxes and the four parts | 237.7 |
+| Painted pictures in the evening, with the same boxes and parts | 245.8 |
+| All of them once, with their addresses | 351.0 |
 | Scripts shared by several games: camera, picking, colours, the table and its pieces | 27.7 |
-| All the games, with these scripts and the 3D part once | 515.6 |
+| All the games, with these scripts and the 3D part once | 530.9 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -185,7 +185,7 @@ The games below are without the 3D part.
 | echecs | 34.3 | 16.8 |
 | ecris-et-hop | 29.8 | 18.5 |
 | envahisseurs | 24.6 | 21.9 |
-| flipper | 34.4; its parts: `ile-au-tresor` 12.8, `vingt-mille-lieues` 14.5, `tour-du-monde` 15.0 | 30.1 |
+| flipper | 34.7; its parts: `ile-au-tresor` 12.8, `vingt-mille-lieues` 14.5, `tour-du-monde` 14.9, `odyssee` 15.0 | 30.4 |
 | jardin-des-nombres | 7.5 | 4.6 |
 | labyrinthe | 15.1 | 12.6 |
 | mahjong | 15.9 | 14.2 |
