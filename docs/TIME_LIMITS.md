@@ -11,10 +11,10 @@ The minutes are our careful choices, not a medical rule: the page says that too.
 | In the code | For parents | Meaning | Games |
 | --- | --- | --- | --- |
 | `calm` | Calme | The game waits | all the others |
-| `lively` | Tonique | The game moves on by itself | Briques, Serpent, Cascade at constant speed |
-| `very-lively` | Très tonique | It moves on by itself, and pushes to start again | Cascade, Petit Saut, Tout Roule ! |
+| `lively` | Tonique | The game moves on by itself | Briques, Serpent, La nuit des lampions, Labyrinthe de lucioles, Cascade at constant speed |
+| `very-lively` | Très tonique | It moves on by itself, and pushes to start again | Cascade, Petit Saut, Tout Roule !, the endless night of La nuit des lampions |
 
-A game declares `meta.energy`. The choice of an option can declare another level, for a slower pace. Without either, a game of the
+A game declares `meta.energy`. The choice of an option can declare another level, for a slower or a faster pace. Without either, a game of the
 category "Adresse", or without any category, is lively, and any other one is calm. A parent can change the level of each game, which then
 wins over everything else.
 

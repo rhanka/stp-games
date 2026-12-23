@@ -22,8 +22,16 @@ const meta: GameMeta = {
   players: 1,
   view: VIEW,
   categories: ['adresse'],
+  // The ships come down by themselves, but the night has an end.
+  energy: 'lively',
   options: [
-    { id: 'nuit', label: texts.options.night, choices: choices(NIGHTS, texts.nights), default: 'fete' },
+    {
+      id: 'nuit',
+      label: texts.options.night,
+      // The endless night is always faster, until the last lantern is lost.
+      choices: choices(NIGHTS, texts.nights).map((choice) => (choice.value === 'sansfin' ? { ...choice, energy: 'very-lively' } : choice)),
+      default: 'fete',
+    },
     { id: 'niveau', label: texts.options.level, choices: choices(LEVELS, texts.levels), default: 'facile' },
     { id: 'vue', label: texts.options.view, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
   ],

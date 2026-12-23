@@ -65,6 +65,9 @@ const meta: GameMeta = {
   ],
   players: 1,
   view: VIEW,
+  categories: ['reflexion'],
+  // Moves are counted, never the time: the orchard waits for the player.
+  energy: 'calm',
   options: [
     {
       id: 'mode',

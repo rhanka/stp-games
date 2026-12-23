@@ -19,11 +19,15 @@ it('knows which games are lively', () => {
   const metas = Object.values(modules).map(({ meta }) => meta);
   const of = (energy: Energy) => metas.filter((meta) => energyOf(meta) === energy).map(({ id }) => id).sort();
   expect(of('very-lively')).toEqual(['cascade', 'course', 'petit-saut']);
-  expect(of('lively')).toEqual(['briques', 'serpent']);
+  expect(of('lively')).toEqual(['briques', 'envahisseurs', 'labyrinthe', 'serpent']);
   // At a constant speed, Cascade is less so.
   const cascade = metas.find(({ id }) => id === 'cascade')!;
   expect(energyOf(playedAs(cascade, { pace: 'calm' }))).toBe('lively');
   expect(energyOf(playedAs(cascade, { pace: 'progressive' }))).toBe('very-lively');
+  // Without an end, the night of the lanterns is more so.
+  const night = metas.find(({ id }) => id === 'envahisseurs')!;
+  expect(energyOf(playedAs(night, { nuit: 'fete' }))).toBe('lively');
+  expect(energyOf(playedAs(night, { nuit: 'sansfin' }))).toBe('very-lively');
   // Declared by each game or in the shared file, never guessed.
   for (const meta of metas) expect(meta.energy ?? existingGames[meta.id]?.energy, meta.id).toBeDefined();
 });

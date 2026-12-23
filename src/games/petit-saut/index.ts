@@ -91,6 +91,8 @@ function create(ctx: GameContext): GameInstance {
   let swipeHandled = false;
   /** Seconds left for the message about a closed way. */
   let notice = 0;
+  /** An input that no step has shown yet, such as the choice of a hero. */
+  let fresh = false;
   /** Lanterns already written on the device. */
   let kept = 0;
   const opened: string[] = [];
@@ -154,6 +156,7 @@ function create(ctx: GameContext): GameInstance {
     if (outcome.value) return;
     if (event.type === 'action') {
       if (event.phase === 'up') return;
+      fresh = true;
       if (event.action === 'secondary') {
         if (chooser) choose(false);
         else if (canChoose()) choose(true);
@@ -195,6 +198,7 @@ function create(ctx: GameContext): GameInstance {
   function update(dt: number): void {
     if (outcome.value) return;
     swipeHandled = false;
+    fresh = false;
     // The world waits while the heroes are shown.
     if (chooser) {
       chooser.update(dt);
@@ -225,7 +229,8 @@ function create(ctx: GameContext): GameInstance {
     hint,
     input,
     update,
-    atRest: () => !world.end && !world.hog.hop && rowAt(world, world.hog.row).kind === 'meadow',
+    // On firm ground, with nothing asked and no finger down. A flight from a spring and a slide are hops; belts and backs are no meadow.
+    atRest: () => !fresh && !gesture && !world.end && !world.hog.hop && rowAt(world, world.hog.row).kind === 'meadow',
     render(r) {
       const pressed = gesture?.pad ?? null;
       if (chooser) {

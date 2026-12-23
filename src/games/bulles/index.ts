@@ -26,6 +26,8 @@ const meta: GameMeta = {
   players: 1,
   view: VIEW,
   categories: ['adresse', 'reflexion'],
+  // The reef and the tide only move after a shot: there is all the time needed to aim.
+  energy: 'calm',
   options: [
     { id: 'partie', label: texts.options.mode, choices: choices(MODES, texts.modes), default: 'voyage' },
     {

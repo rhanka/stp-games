@@ -26,6 +26,8 @@ const meta: GameMeta = {
   ],
   players: 1,
   categories: ['adresse', 'reflexion'],
+  // The firefly and the moths fly by themselves, but two or three waves end the round.
+  energy: 'lively',
   view: VIEW,
   options: [
     {
