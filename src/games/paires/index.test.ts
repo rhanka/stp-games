@@ -3,6 +3,7 @@ import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import {
   advance,
+  createEar,
   createRecordingRenderer,
   createTestContext,
   press,
@@ -376,4 +377,21 @@ it('tells the shell who plays, only when there are two players', () => {
   for (const index of [a, b]) tap(game, ...centres(12)[index]);
   advance(game, MISMATCH_VISIBLE_SECONDS + 1);
   expect(game.turn!.value).toBe(1);
+});
+
+it('gives the same sound to every card that turns, and a chime to a pair', () => {
+  const ear = createEar();
+  const deck = deckFor(5, 6);
+  const game = gameModule.create(createTestContext({ seed: 5, meta: gameModule.meta, sound: ear.sound }));
+  const touch = (index: number) => ear.of(() => tap(game, ...centres(12)[index]));
+  const twin = deck.indexOf(deck[0], 1);
+  const other = deck.findIndex((face) => face !== deck[0]);
+  expect(touch(0)).toEqual(['card']);
+  expect(touch(0), 'already seen').toEqual([]);
+  expect(touch(other), 'not the same').toEqual(['card']);
+  expect(touch(twin), 'too early').toEqual([]);
+  expect(ear.of(() => { advance(game, MISMATCH_VISIBLE_SECONDS + 1); }), 'both turn back').toEqual(['card']);
+  touch(0);
+  expect(touch(twin), 'a pair').toEqual(['pickup']);
+  expect(ear.of(() => { advance(game, 5); })).toEqual([]);
 });

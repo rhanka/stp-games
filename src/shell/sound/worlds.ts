@@ -1,6 +1,6 @@
 import type { WorldId } from '../../audio/worlds';
 
-/** The music of each game: one line for each. A game that is not here is silent, and shows no button for the sound. */
+/** The music of each game: one line for each, and one for each place of a game that has its own. A game that is not here is silent, and shows no button for the sound. */
 const WORLDS: Readonly<Record<string, WorldId>> = {
   // Quiet, for a board to look at.
   echecs: 'jardin',
@@ -13,6 +13,7 @@ const WORLDS: Readonly<Record<string, WorldId>> = {
   'mot-mystere': 'horloge',
   'jardin-des-nombres': 'horloge',
   labyrinthe: 'horloge',
+  'dix-par-boite': 'horloge',
   // The calm of cards by the fire.
   solitaire: 'coin-du-feu',
   paires: 'coin-du-feu',
@@ -20,6 +21,7 @@ const WORLDS: Readonly<Record<string, WorldId>> = {
   cascade: 'coin-du-feu',
   // Running water, for the games of skill.
   'petit-saut': 'ruisseau',
+  'petit-saut/marche': 'fanfare', // a market has its band, in the rain too
   'bond-par-bond': 'ruisseau', // numbers, but on the stones of a pond
   asteroides: 'ruisseau',
   briques: 'ruisseau',
@@ -32,4 +34,8 @@ const WORLDS: Readonly<Record<string, WorldId>> = {
   course: 'fanfare',
 };
 
-export const worldOf = (id: string): WorldId | undefined => (Object.hasOwn(WORLDS, id) ? WORLDS[id] : undefined);
+/** `place`: where the round takes place, as the game says it. Without a line of its own, it has the music of the game. */
+export function worldOf(id: string, place?: string): WorldId | undefined {
+  const line = place !== undefined && Object.hasOwn(WORLDS, `${id}/${place}`) ? `${id}/${place}` : id;
+  return Object.hasOwn(WORLDS, line) ? WORLDS[line] : undefined;
+}

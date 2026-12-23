@@ -21,11 +21,12 @@ loaded apart when a round starts with some sound on, and kept offline with the a
 ## What a game has
 
 The music of a game is one line of `src/shell/sound/worlds.ts`: its id and a world. A game without a line is silent, and shows no button for the
-sound. The game itself declares nothing. Two optional members make the sound follow it more closely:
+sound. The game itself declares nothing.
+A place of a game can have a line of its own, `'petit-saut/marche'`: the game then says where its round takes place, in `place`. Two more optional members make the sound follow it more closely:
 
 - `tension`, in the `GameInstance`, is a signal from 0 to 1. The music adds instruments as it rises, and the lively worlds go a little
-  faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut. Without it, the music varies by itself.
-- `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`. A second argument
+  faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut and, for some seconds, its giant. It can also come down again. Without it, the music varies by itself.
+- `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`, `pop`, `warn`, `dive`, `splash`. A second argument
   gives the seconds to wait, for a piece that is still on its way. Every effect doubles something visible: nothing is told by the sound alone.
   In the first half second of the engine, an effect that is not made yet is left out: making it would hold the frame that asks for it.
 
@@ -41,13 +42,50 @@ small tune, so that a long rally is not one note repeated.
 | --- | --- | --- |
 | Échecs, Dames | Jardin d’hiver | A piece set down, taken, promoted; a square where nothing can start |
 | Aligne 4 | Jardin d’hiver | A disc that lands in its cell |
+| Petit Saut | Saute-ruisseau; La fanfare des lampions at the market | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
+| Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back |
 | Reversi | Jardin d’hiver | A disc set down, with those that it turns |
-| Petit Saut | Saute-ruisseau | Hop, kite that takes the hero, lantern, closed way, end |
-| Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost |
-| Sudoku, Démineur, Mot mystère, Jardin des nombres, Labyrinthe | La petite horloge | Not yet |
-| Solitaire, Paires, Mahjong, Cascade | Au coin du feu | Not yet |
-| Bond par bond, Astéroïdes, Briques, Bulles, Envahisseurs, Serpent, Verger | Saute-ruisseau | Not yet |
-| Course | La fanfare des lampions | Not yet |
+| Dix par boîte | La petite horloge | Marbles or a box put down, something taken back or a box opened, ten marbles packed, the right number, a wrong one or a touch refused |
+| Démineur | La petite horloge | A meadow opened, a mark, a touch without effect, a hedgehog that wakes up |
+| Sudoku | La petite horloge | A digit, a pencil mark or a digit taken back, a repeated digit that is shown or a touch without effect, the grid complete |
+| Jardin des nombres | La petite horloge | A tile added, a path taken back, a total too high or a tile too far, a flower |
+| Le mot mystère | La petite horloge | A letter found, a petal that falls, a letter already tried; a tile placed or taken back |
+| Labyrinthe | La petite horloge | A flower of the evening, moths that stir, the firefly caught, a garden finished |
+| Bond par bond | Saute-ruisseau | A card, one leap for the whole way, the right stone, another one, a crossing |
+| Solitaire | Au coin du feu | A card that moves, one that joins its family, no place, everything visible |
+| Paires | Au coin du feu | A card that turns, a pair |
+| Tuiles jumelles | Au coin du feu | A tile picked, a pair when it meets, tiles that come back, a shuffle, a blocked tile |
+| Cascade | Au coin du feu | A piece that lands, symbols that go, a chain or a level, a pile near the top, a full well |
+| Astéroïdes | Saute-ruisseau | A comet that cracks, a crystal or a surprise, a row brought home, a thief that comes, a blow or a loss, a sector finished |
+| Briques | Saute-ruisseau | The paddle, a brick, a ball lost, a garden finished |
+| Bulles | Saute-ruisseau | A group that leaves, one that falls, a reef that comes down, a reef finished or begun again |
+| Envahisseurs | Saute-ruisseau | A ship that goes home, a power caught, a danger near, a lantern lost, a firework, a giant or a wave finished |
+| Serpent | Saute-ruisseau | A fruit, a half turn that is refused, the snake that stops |
+| Verger | Saute-ruisseau | A fruit chosen, fruits gathered, one chain or power for each swap, a swap refused, fruits mixed |
+| Course | La fanfare des lampions | The countdown, a touch of another kart or of the edge, a lantern, a bonus or a dash, a trick or an empty hand, a lap |
+
+What each effect says. A game takes two to five of them, for what the player does or has to notice, never for each step of a long movement: an automatic
+finish or an opened meadow is one sound. In the games that teach (`meta.educational`, and all those of letters and numbers), a mistake is a
+`tap`, or the `card` of a petal that falls: short and neutral, never `error`. A mistake that the player has chosen not to see is not heard either.
+In a game of action, `createCues` (`src/core/cues.ts`) keeps the strongest of the things that happen together. What comes by itself, or all the time, is
+silent: a rocket, a rail, a light of the maze, the other karts, the end of a chain.
+
+| Effect | Sound | Says |
+| --- | --- | --- |
+| `tap` | A light knock, the shortest | Something is touched, or a touch changes nothing |
+| `move` | One wooden piece set down | A piece, a tile, a digit or a mark is in its place |
+| `capture` | Two pieces that meet | A piece is taken |
+| `card` | A short rustle | A card turns or moves, tiles are shuffled, grass opens, a pencil writes, something is taken back |
+| `hop` | A small glide up | Something jumps |
+| `pickup` | Two rising notes | A success: a pair, a card in its family, a right answer, a lantern |
+| `error` | Two low, round notes | Not there, or not now; in a game of action, something is lost |
+| `flip` | A dull knock, the softest | A flipper, a paddle |
+| `bump` | A note that changes each time | A bumper, a brick, a comet that cracks |
+| `step` | Three rising notes | A stage is reached |
+| `pop` | A drop of water that ends on a note, which changes each time | Something light goes away: a bubble, fruits, a ship |
+| `warn` | The same note twice, in the middle | A danger that can be seen comes near |
+| `dive` | A note that sinks, then three bubbles in tune | The ball goes down in the ship (pinball) |
+| `splash` | A short stir of water | An arm lets go (pinball) |
 
 ## The worlds
 

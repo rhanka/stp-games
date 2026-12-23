@@ -118,6 +118,39 @@ test.describe('without a connection', () => {
     await driver.start();
   });
 
+  test('a part of a game, once chosen, stays on the device, and one never chosen says that it needs a connection', async ({ page, context }) => {
+    const part = 'Vingt mille lieues sous les mers';
+    const cardOf = (name: string) => page.locator('.g-parts label', { hasText: name });
+    await page.goto('./#/jeu/flipper');
+    await expect(button(page, 'Jouer')).toBeEnabled();
+    await page.goto('./');
+    await page.getByText('Jeux sur cet appareil').tap();
+    await expect(page.getByText(/petits jeux se jouent sans connexion/)).toBeVisible({ timeout: 30_000 });
+    await context.setOffline(true);
+    await page.goto('./#/jeu/flipper');
+    await settled(page); // as a player who has seen the page
+    await expect(cardOf(part)).toContainText('Connexion nécessaire');
+    await cardOf(part).tap();
+    await expect(page.getByText('ce choix n’est pas encore sur cet appareil')).toBeVisible();
+    await expect(button(page, 'Jouer')).toBeDisabled();
+    await page.screenshot({ path: 'e2e-output/screenshots/loading-part-offline-phone.png' });
+    await cardOf('L’Île au trésor').tap(); // the first one is always there
+    await expect(button(page, 'Jouer')).toBeEnabled();
+
+    await cardOf(part).tap();
+    await context.setOffline(false); // it comes by itself
+    await expect(button(page, 'Jouer')).toBeEnabled();
+    await context.setOffline(true);
+    await page.reload();
+    await expect(cardOf(part)).toBeVisible();
+    await settled(page);
+    await cardOf(part).tap();
+    await expect(cardOf(part)).toContainText('À découvrir');
+    const driver = new Driver(page, 'phone', 'flipper');
+    await driver.start();
+    await expect(page.locator('.g-capsule')).toContainText('Le monstre des mers');
+  });
+
   test.describe('nor a worker', () => {
     test.use({ serviceWorkers: 'block' });
     test('a game that is not on the device says so, then opens when the connection is back', async ({ page, context }) => {

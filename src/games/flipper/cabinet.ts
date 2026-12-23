@@ -19,27 +19,28 @@ const FLAME: Color = [1, 0.72, 0.3, 0.42];
 const GLASS: Color = [0.56, 0.81, 0.85, 0.4];
 
 /** Everything of the machine that never moves. */
-function cabinet(w: Pen, { table }: World, { colors, floor }: Scenery): void {
-  const { wood, brass } = colors;
+function cabinet(w: Pen, { table }: World, { colors, floor, shoulders: ornaments }: Scenery): void {
+  const { body, wood, brass } = colors;
   const paint = new Painter(w.cut);
   floor(paint);
   paint.draw(w, 'satin');
-  frame(w, wood, brass);
-  wall(w, [[LANE, LANE_TOP], [LANE, 21.4]], 0.55, 0.12, 'varnish', wood, { top: brass });
+  frame(w, body, wood, brass);
+  wall(w, [[LANE, LANE_TOP], [LANE, 21.4]], 0.55, 0.12, body, wood, { top: brass });
   // Two soft walls that lead the ball to the middle.
   for (const [{ c, r, a }, from] of [[SIDES.left, table.sides.from], [SIDES.right, undefined]] as const) {
-    wall(w, arcOf(c, r, from ?? a[0], a[1], 10), 0.42, 0.1, 'varnish', colors.shoulder, { top: brass });
+    wall(w, arcOf(c, r, from ?? a[0], a[1], 10), 0.42, 0.1, body, colors.shoulder, { top: brass });
   }
-  for (const side of [0, 1]) slingPosts(w, side, colors.shoulder, brass);
-  shoulders(w, colors.shoulder, brass);
-  apron(w, wood, colors.apron, brass, colors.sling);
-  for (const x of [-4.6, 3.82]) lantern(w, x, 0.44, 14.1, brass, hex('ffc766'));
+  for (const side of [0, 1]) slingPosts(w, side, body, colors.shoulder, brass);
+  shoulders(w, body, colors.shoulder, brass);
+  apron(w, body, wood, colors.apron, brass, colors.sling);
+  if (ornaments) ornaments(w);
+  else for (const x of [-4.6, 3.82]) lantern(w, x, 0.44, 14.1, brass, hex('ffc766'));
 }
 
 /** The walls of a table that nobody has drawn yet. */
-export function plainWalls(w: Pen, { table }: World, { colors: { wall: wood, brass } }: Pick<Scenery, 'colors'>): void {
-  for (const { p, floor } of table.walls ?? []) if (!floor) wall(w, p, 0.42, 0.12, 'varnish', wood, { top: brass });
-  for (const { c, r, a, floor } of table.arcs ?? []) if (!floor) wall(w, arcOf(c, r, a[0], a[1], Math.ceil((a[1] - a[0]) / 12)), 0.42, 0.12, 'varnish', wood, { top: brass });
+export function plainWalls(w: Pen, { table }: World, { colors: { body, wall: wood, brass } }: Pick<Scenery, 'colors'>): void {
+  for (const { p, floor } of table.walls ?? []) if (!floor) wall(w, p, 0.42, 0.12, body, wood, { top: brass });
+  for (const { c, r, a, floor } of table.arcs ?? []) if (!floor) wall(w, arcOf(c, r, a[0], a[1], Math.ceil((a[1] - a[0]) / 12)), 0.42, 0.12, body, wood, { top: brass });
 }
 
 /** The plain shapes of the parts that no scene draws, each with the motion of its kind. */
@@ -144,7 +145,7 @@ export function createMachine(world: World, flippers: readonly Flipper[], scene:
         slings[side](r);
         r.pop();
       }
-      for (let i = 0; i < 2; i++) r.halo(i ? 3.82 : -4.6, 0.72, 14.1, 1.9, FLAME);
+      if (!scene.shoulders) for (let i = 0; i < 2; i++) r.halo(i ? 3.82 : -4.6, 0.72, 14.1, 1.9, FLAME);
       const head = 20.52 + 0.62 * pull;
       r.push();
       r.translate(4.6, 0.3, head);

@@ -38,6 +38,13 @@ export interface Round {
   hops: readonly Step[];
 }
 
+/** Between the two rounds: some hops as a giant. Its minute is too long for the script, which leaves it from the pause. */
+export const GIANT_ROUND: Round = {
+  choices: ['Géant'],
+  hero: [],
+  hops: [{ when: /^Hérisson géant/, tap: FORWARD }, { when: /^Encore \d+ secondes de géant/, tap: FORWARD }],
+};
+
 export const ROUNDS: readonly Round[] = [
   {
     choices: ['Vif', '3D'],
@@ -45,7 +52,7 @@ export const ROUNDS: readonly Round[] = [
     hops: [{ when: /^Prairie devant/, tap: FORWARD }, { when: /^(Chemin|Ruisseau) devant/, tap: FORWARD }],
   },
   {
-    choices: ['Vallée d’avant', 'Doux', 'Vif', '3D'],
+    choices: ['Balade', 'Vallée d’avant', 'Doux', 'Vif', '3D'],
     hero: [
       { when: /^Clairière devant/, tap: HEROES },
       { when: /^Hérisson\s: prêt/, tap: NEXT_HERO },
