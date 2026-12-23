@@ -374,7 +374,7 @@
 
 .n-sheet {
   position: fixed;
-  inset: min(66.67vw, 46dvh) 0 0;
+  inset: min(66.67vw, 46dvh, 100dvh - 35rem) 0 0;
   z-index: 4;
   display: flex;
   flex-direction: column;
@@ -412,7 +412,7 @@
 
 .n-sheet footer {
   position: sticky;
-  bottom: max(-1rem, -1 * env(safe-area-inset-bottom));
+  bottom: -1rem;
   margin: auto -1rem 0;
   padding: .5rem 1rem;
   background: var(--n-solid);
