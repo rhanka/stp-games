@@ -99,12 +99,12 @@ A unit test computes the sums below from them, and fails when this page does not
 | The same for a 3D view, on top | | 19 + 9 |
 | Full round, for a game with a script | 8 to 16 | 20 |
 | Full round of the kart race | 105 | 115 |
-| Full round of the lanterns, the maze, Petit Saut, the orchard: estimates, not timed in the CI yet | | 35, 50, 40, 30 |
+| Full round of the lanterns, the maze, Petit Saut, the orchard: estimates, not timed in the CI yet | | 35, 90, 40, 30 |
 | Ergonomics checker, per view | 55 | 80, and 5 more in 3D |
 | Film, per view: phone, desktop, smallest | 41 + 25 + 18 | 60 + 50 + 25 |
 | Longer film on the two touch screens, for a game with a script | | 30 |
 | Tests needed once: catalogue, first tap, ratings, educational mode, debugger | 50 | 64 |
-| Also once: the board that turns and goes from 3D to 2D, an estimate, not timed in the CI yet | | 25 |
+| Also once: the board that turns and goes from 3D to 2D, an estimate, not timed in the CI yet | | 55 |
 | Installation, build, browser | 25 | 50 |
 | First and last job | 25 | 60, estimated for a large sheet |
 
