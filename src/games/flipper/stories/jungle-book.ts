@@ -1,6 +1,7 @@
+import { spoken } from '../../../core/i18n';
 import type { Story } from '../texts';
 
-export const FR: Story = {
+export const fr: Story = {
   title: 'Le Livre de la jungle', from: 'D’après Rudyard Kipling, 1894',
   steps: {
     council: { name: 'Le Rocher du Conseil', goal: 'Présente-toi aux trois loups.', done: 'La meute t’adopte. Qui rit, là-haut ?' },
@@ -11,7 +12,7 @@ export const FR: Story = {
   told: 'La jungle connaît ton nom, maintenant.',
 };
 
-export const EN: Story = {
+export const en: Story = {
   title: 'The Jungle Book', from: 'After Rudyard Kipling, 1894',
   steps: {
     council: { name: 'The Council Rock', goal: 'Show yourself to the three wolves.', done: 'The pack takes you in. Who laughs up there?' },
@@ -21,3 +22,5 @@ export const EN: Story = {
   },
   told: 'The jungle knows your name now.',
 };
+
+export const story = spoken({ fr, en });

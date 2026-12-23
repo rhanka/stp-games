@@ -1,6 +1,7 @@
+import { spoken } from '../../../core/i18n';
 import type { Story } from '../texts';
 
-export const FR: Story = {
+export const fr: Story = {
   title: 'Le Livre des contes', from: 'D’après Charles Perrault et les frères Grimm',
   steps: {
     pebbles: { name: 'Les cailloux blancs', goal: 'Suis les cinq cailloux du Petit Poucet.', done: 'Le chemin mène à une maison. On tourne la page…' },
@@ -11,7 +12,7 @@ export const FR: Story = {
   told: 'Ils chantèrent si fort que le livre se referma.',
 };
 
-export const EN: Story = {
+export const en: Story = {
   title: 'The Book of Tales', from: 'After Charles Perrault and the Brothers Grimm',
   steps: {
     pebbles: { name: 'The white pebbles', goal: 'Follow the five pebbles of Little Thumb.', done: 'The path leads to a house. Turn the page…' },
@@ -21,3 +22,5 @@ export const EN: Story = {
   },
   told: 'They sang so loud that the book closed itself.',
 };
+
+export const story = spoken({ fr, en });

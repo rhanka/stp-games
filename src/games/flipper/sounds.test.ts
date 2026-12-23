@@ -80,8 +80,28 @@ it('dives with the ball in the salon of the second table, and splashes for each 
   expect(heard).toEqual(['splash', 'splash', 'splash', 'step']);
 });
 
+it('whistles as soon as the station of the third table takes the ball, and rings its gong', () => {
+  const { table, sounds } = PARTS['tour-du-monde'];
+  const world = compile(table, 'classic');
+  const round = createRound(world, 3);
+  const { sim } = round;
+  const heard: SoundEffect[] = [];
+  const listen = createSounds((effect) => heard.push(effect), round, (id) => world.byId[id]?.kind, sounds);
+  for (const [ball, effect] of [[{ x: -2.35, z: 6.6, vz: -4 }, 'whistle'], [{ x: -3.4, z: 13, vx: -9, vz: -5 }, 'bell']] as const) {
+    sim.balls.length = 0;
+    heard.length = 0;
+    sim.add(ball);
+    for (let i = 0; i < 40; i++) {
+      round.update();
+      listen();
+    }
+    expect(heard).toContain(effect);
+  }
+});
+
 it('gives sounds of their own only to parts that a table has', () => {
-  for (const { table, sounds = {} } of Object.values(PARTS)) expect(Object.keys(table.parts)).toEqual(expect.arrayContaining(Object.keys(sounds)));
+  // The targets at both sides are named by the table, and made with the machine.
+  for (const { table, sounds = {} } of Object.values(PARTS)) expect(Object.keys(compile(table, 'classic').byId)).toEqual(expect.arrayContaining(Object.keys(sounds)));
 });
 
 it('follows a real round, where the music grows with the story', () => {

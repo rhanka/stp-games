@@ -27,7 +27,8 @@ A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game t
 
 - `tension`, in the `GameInstance`, is a signal from 0 to 1. The music adds instruments as it rises, and the lively worlds go a little
   faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut and, for some seconds, its giant. It can also come down again. Without it, the music varies by itself.
-- `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`, `pop`, `warn`, `dive`, `splash`. A second argument
+- `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`, `pop`, `warn`, `dive`, `splash`, `whistle`,
+  `bell`. A second argument
   gives the seconds to wait, for a piece that is still on its way. Every effect doubles something visible: nothing is told by the sound alone.
   In the first half second of the engine, an effect that is not made yet is left out: making it would hold the frame that asks for it.
 
@@ -46,7 +47,7 @@ small tune, so that a long rally is not one note repeated.
 | Échecs, Dames | Jardin d’hiver | A piece set down, taken, promoted; a square where nothing can start |
 | Aligne 4 | Jardin d’hiver | A disc that lands in its cell |
 | Petit Saut | Saute-ruisseau, la danse; Poudreuse in the village, Le boogie du trésor at the harbour, Poussière rouge in the valley, La fanfare des lampions at the market | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
-| Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back |
+| Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back; in Le Tour du monde en 80 jours, the whistle of the train and the gong |
 | Reversi | Jardin d’hiver | A disc set down, with those that it turns |
 | Dix par boîte | La petite horloge | Marbles or a box put down, something taken back or a box opened, ten marbles packed, the right number, a wrong one or a touch refused |
 | Écris, et hop ! | La petite horloge | Not yet |
@@ -93,6 +94,8 @@ silent: a rocket, a rail, a light of the maze, the other karts, the end of a cha
 | `warn` | The same note twice, in the middle | A danger that can be seen comes near |
 | `dive` | A note that sinks, then three bubbles in tune | The ball goes down in the ship (pinball) |
 | `splash` | A short stir of water | An arm lets go (pinball) |
+| `whistle` | Two calls of three notes, in a breath of steam | The train takes the ball (pinball) |
+| `bell` | One low note that lasts | The gong is struck (pinball) |
 
 ## The worlds
 

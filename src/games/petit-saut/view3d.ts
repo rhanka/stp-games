@@ -49,6 +49,7 @@ const { lead: LEAD } = BASE;
 const RUSH = 0.7;
 /** The whole screen of a phone: rows ahead of the target and behind it, metres of ground on each side, part of the way to the side. */
 const NEAR = { sight: nearSight(VIEW.width, FIELD_HEIGHT), ahead: 12, behind: 8.5, side: 9, aside: 0.8 } as const;
+const FULL_SCREEN: boolean = false;
 /** Part of the way to the side that the camera follows. */
 const ASIDE = 0.09;
 /** Under a kite the camera goes up with the hero, looks further ahead and more from above. */
@@ -218,8 +219,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const { data, look, stage, texts, record, trail } = init;
   let { hero, hat } = init;
   const cubes = look === 'pixels';
-  /** The lively pace has the full screen of a phone. */
-  const full = cubes && world.pace === 'vif';
+  /** The lively pace on the full screen of a phone: not offered yet, it is still too heavy for a slow device. */
+  const full = FULL_SCREEN && cubes && world.pace === 'vif';
   const slant = ((init.slant ?? SLANT) * Math.PI) / 180;
   /** Of an upright box. In a wide one, the path of the long lens hardly gets narrower far away: it leaves a little more room to the buttons. */
   const base = cubes ? LONG : BASE;

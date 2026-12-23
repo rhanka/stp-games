@@ -65,8 +65,7 @@ describe('3D view', () => {
   });
 
   it('shows the nine columns around the hedgehog and hides the end of the course', () => {
-    // At the calm pace. The lively one, the default since 0.2.20, has a view of its own: full.test.ts.
-    const { camera } = scene(create(1, '3d', { rythme: 'calme' }), true);
+    const { camera } = scene(create(1), true);
     for (const x of [-0.5, 8.5]) expect(shown(camera!, x, 0.22, 0)).not.toBeNull();
     const ground: MutableVec3 = [0, 0, 0];
     // Rows are known up to 16 ahead of the hedgehog, and drawn from 5 behind it to 14 ahead.
@@ -186,8 +185,7 @@ describe('3D view', () => {
         const game = create(5, '3d', { monde, aspect });
         const story: unknown[] = [];
         play(game, 30, () => story.push(game.status.value, game.score.value));
-        // The lively pace shows the big pixels from nearer, on the whole screen: full.test.ts.
-        const r3 = scene(create(5, '3d', { monde, aspect, rythme: 'calme' }), true);
+        const r3 = scene(create(5, '3d', { monde, aspect }), true);
         return { story, shapes: r3.shapes(), camera: r3.camera!.views[0].view };
       });
       expect(cubes.story).toEqual(soft.story);
@@ -241,8 +239,7 @@ describe('3D view', () => {
   });
 
   it('draws the buttons and the milestones over the scene, without a clear', () => {
-    // The lively pace has a label along the edge instead: full.test.ts.
-    const game = create(2, '3d', { rythme: 'calme' });
+    const game = create(2);
     // The long lens shows two rows less: the first milestone comes with the second hop.
     for (let hop = 0; hop < 2; hop++) {
       press(game, 'up');

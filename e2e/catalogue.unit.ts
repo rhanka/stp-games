@@ -2,10 +2,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import type { GameModule } from '../src/core/contract';
+import { partOf, withParts } from '../src/core/parts';
+import { createTestContext } from '../src/core/testing';
 import { checkSpecs, directory, ids, KNOWN, LONG_ROUNDS, scriptOf, shapeOf, viewsOf } from './catalogue';
 import { readChecks } from './checks';
 import { PLAYERS } from './graph';
 import { FILM, ONCE } from './cost';
+import { kindOf } from './kinds';
 import { REPRESENTATIVES, WITNESS } from './selection';
 import base from '../playwright.config';
 
@@ -14,6 +17,15 @@ test.each(ids)('%s has a view3d.ts exactly when it offers the option vue', async
   const { default: game } = (await import(join(directory, id, 'index.ts'))) as { default: GameModule };
   const labels = game.meta.options?.find((option) => option.id === 'vue')?.choices.map(({ label }) => label);
   expect(labels ?? [null]).toEqual(viewsOf(id));
+});
+
+test.each(ids)('the short check knows what %s shows', async (id) => {
+  const { default: game } = (await import(join(directory, id, 'index.ts'))) as { default: GameModule };
+  const context = createTestContext({ meta: game.meta });
+  const name = partOf(game, context.options);
+  const part = name === undefined ? undefined : ((await import(join(directory, id, 'parts', `${name}.ts`))) as { default: unknown }).default;
+  const kind = withParts(game, () => part).create(context).panel ? 'story' : 'canvas';
+  expect(kindOf(id), `${id} shows ${kind === 'story' ? 'a panel of its own' : 'a canvas alone'}, and e2e/kinds.ts takes it for another kind: teach it there, with its check in e2e/short.spec.ts`).toBe(kind);
 });
 
 test('the guide names the games whose round is never played to its end', () => {
