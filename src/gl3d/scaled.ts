@@ -2,7 +2,7 @@
  * The renderer of a game whose camera goes forward, with texts and buttons over the scene: 60 pictures per second first. docs/3D_GAMES.md.
  *
  * The canvas always has all its pixels, so what is written stays sharp and nothing on it moves. On a slow device the scene alone is drawn on a smaller
- * picture, then laid on the canvas. Nothing can be kept from one frame to the next, as fluid.ts does: here everything moves.
+ * picture. It always comes to the canvas as a picture with smooth edges: a canvas that smooths them once more would cost as much as the lights. Nothing can be kept from one frame to the next, as fluid.ts does: here everything moves.
  */
 import type { Step } from './fluidMeter';
 import { checkFrame, createPicture, createStore, freeStore, resolve, type Store, UNIT } from './offscreen';
@@ -17,11 +17,11 @@ import { SteppedRenderer } from './stepped';
  */
 export const SCALED_STEPS: readonly Step[] = [
   { level: 'high', ratio: 1, cost: 1 },
-  { level: 'high', ratio: 0.8, cost: 0.7 },
-  { level: 'medium', ratio: 0.8, cost: 0.6 },
-  { level: 'low', ratio: 0.8, cost: 0.4 },
-  { level: 'low', ratio: 0.62, cost: 0.3, most: 40 },
-  { level: 'plain', ratio: 0.62, cost: 0.25 },
+  { level: 'high', ratio: 0.72, cost: 0.65 },
+  { level: 'medium', ratio: 0.72, cost: 0.6 },
+  { level: 'low', ratio: 0.72, cost: 0.48 },
+  { level: 'low', ratio: 0.6, cost: 0.38, most: 40 },
+  { level: 'plain', ratio: 0.55, cost: 0.2 },
 ];
 
 const LAY_VERTEX = `#version 300 es
@@ -43,6 +43,7 @@ void main() {
 interface Small { width: number; height: number; store: Store; picture: WebGLTexture; frame: WebGLFramebuffer }
 
 export class ScaledRenderer extends SteppedRenderer {
+  static override readonly beside = true;
   /** Pixels of the scene for one of the canvas, on each side. */
   private share = 1;
   private small: Small | null = null;
@@ -85,7 +86,7 @@ export class ScaledRenderer extends SteppedRenderer {
   }
 
   override draw(width: number, height: number, now: number, place: Placement) {
-    this.prepare(Math.round(width * this.share), Math.round(height * this.share), width);
+    this.prepare(Math.round(width * this.share), Math.round(height * this.share));
     const { small } = this;
     if (!small) return super.draw(width, height, now, place);
     const share = small.width / width;
@@ -94,11 +95,11 @@ export class ScaledRenderer extends SteppedRenderer {
     this.layDown(width, height, small);
   }
 
-  /** Has the small picture ready at this size, or none when the scene goes straight to the canvas. */
-  private prepare(width: number, height: number, all: number) {
+  /** Has the picture ready at this size, or none on a device that refuses it: the scene then goes straight to the canvas. */
+  private prepare(width: number, height: number) {
     if (this.small?.width === width && this.small.height === height) return;
     this.drop();
-    if (this.refused || width >= all) return;
+    if (this.refused) return;
     const { gl } = this;
     try {
       this.lay ??= this.link(LAY_VERTEX, LAY_FRAGMENT);

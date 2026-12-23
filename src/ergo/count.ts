@@ -56,6 +56,6 @@ export function startCount(source: CountedSource): void {
     const page = document.querySelector('.stage canvas')?.getBoundingClientRect();
     const ratio = page && page.width > 0 ? ` (x${(width / page.width).toFixed(2)})` : '';
     const small = seen.scene?.small;
-    box.textContent = `${perSecond} images/s   plus longue ${longest} ms\n${seen.level ?? '2D'}   ${width} x ${height}${ratio}${small ? `, scène ${small.width} x ${small.height}` : ''}`;
+    box.textContent = `${perSecond} images/s   plus longue ${longest} ms\n${seen.level ?? '2D'}   ${width} x ${height}${ratio}${small && small.width < width ? `, scène ${small.width} x ${small.height}` : ''}`;
   }, EVERY);
 }

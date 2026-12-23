@@ -25,9 +25,11 @@ for (const id of ids) {
       test(`cost:${name}-${level}`, async ({ page }) => {
         await page.addInitScript((kept) => {
           for (const [key, value] of kept) localStorage.setItem(key, value);
-          // The page is told that its frames come at 60 per second. The level stays the one that is asked for, and the round is the same however long they take.
+          // The page is told that its frames come at 60 per second, by both of its clocks. The level stays the one that is asked for, and the round is the same however long they take.
           const ask = window.requestAnimationFrame.bind(window);
-          let [real, told] = [0, performance.now()];
+          const clock = performance.now.bind(performance);
+          let [real, told] = [0, clock()];
+          performance.now = () => told;
           window.requestAnimationFrame = (run) => ask((now) => {
             if (now !== real) [real, told] = [now, told + 1000 / 60];
             run(told);
@@ -36,7 +38,7 @@ for (const id of ids) {
           const { drawElementsInstanced, drawArrays } = WebGL2RenderingContext.prototype;
           WebGL2RenderingContext.prototype.drawElementsInstanced = function (...args) { draws.scene++; drawElementsInstanced.apply(this, args); };
           WebGL2RenderingContext.prototype.drawArrays = function (...args) { draws.flat++; draws.gl = this; drawArrays.apply(this, args); };
-          Object.assign(window, { draws });
+          Object.assign(window, { draws, clock });
         }, [
           [QUALITY_KEY, JSON.stringify({ level, since: Date.now(), last: null, best: null, falls: 0, wait: 0, held: 0 })],
           // A game with steps of its own: the first one of the level, but at high, where a slow device is at the second one.
@@ -47,7 +49,7 @@ for (const id of ids) {
         if (view) await driver.choose(view);
         await driver.start();
         const found = await page.evaluate(([frames, before, scene]) => new Promise<{ times: number[]; canvas: number[]; draws: number[] }>((resolve) => {
-          const { draws } = window as unknown as { draws: { scene: number; flat: number; gl: WebGL2RenderingContext | null } };
+          const { draws, clock } = window as unknown as { draws: { scene: number; flat: number; gl: WebGL2RenderingContext | null }; clock(): number };
           const pixel = new Uint8Array(4);
           const kind = scene ? 'scene' : 'flat';
           const times: number[] = [];
@@ -55,7 +57,7 @@ for (const id of ids) {
           requestAnimationFrame(function tick() {
             const { gl } = draws;
             gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); // waits for the picture: the page alone would go on without it
-            const now = performance.now();
+            const now = clock();
             if (draws[kind] > drawn) seen++; // a frame that shows the game
             drawn = draws[kind];
             if (seen === before) [solids, flats] = [draws.scene, draws.flat];

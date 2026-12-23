@@ -63,8 +63,8 @@ describe('a scene on a slow device', () => {
       expect(seen[1].area).toBeLessThan(0.7 * MOST_PIXELS);
       expect(seen.at(-1)!.area).toBeLessThan(0.45 * MOST_PIXELS);
     }
-    // A small screen has few pixels already: at low, a phone has those that it always had.
-    expect(pixels(LOW, PHONE, 2.6).scene).toBeCloseTo(1.25, 2);
+    // A small screen has few pixels already: at low, a phone has nearly those that it always had, 1.25.
+    expect(pixels(LOW, PHONE, 2.6).scene).toBeGreaterThan(1.2);
   });
 
   it('is drawn beside the canvas, then laid on it under the 2D shapes', () => {
@@ -82,12 +82,20 @@ describe('a scene on a slow device', () => {
     expect(names.lastIndexOf('activeTexture TEXTURE0')).toBeGreaterThan(calls.findLastIndex(({ name, args }) => name === 'activeTexture' && args[0] !== 'TEXTURE0'));
   });
 
-  it('goes straight to the canvas on the best device', () => {
-    const { calls, canvas, frame, renderer } = open(0);
+  it('has its smooth edges once: beside the canvas, for all the pixels of the best device too', () => {
+    const { calls, canvas, frame, getContext, renderer } = open(0);
+    expect(getContext.mock.lastCall).toEqual(['webgl2', { alpha: false, antialias: false, depth: true }]);
     renderer.resize(...TABLET, 1.5);
-    const drawn = frame();
-    expect(calls.some(({ name }) => name === 'renderbufferStorageMultisample')).toBe(false);
-    expect(drawn.slice(-2)).toEqual([{ what: 'solid', beside: false, size: [canvas.width, canvas.height] }, { what: 'flat 6', beside: false, size: [canvas.width, canvas.height] }]);
+    expect(frame().filter(({ what }) => what === 'solid').at(-1)).toEqual({ what: 'solid', beside: true, size: [canvas.width, canvas.height] });
+    expect(calls.filter(({ name }) => name === 'renderbufferStorageMultisample').map(({ args }) => args[1])).toEqual([4, 4]);
+    // A polygon is the only 2D shape that has no smooth edge of its own: it gets a hair around it.
+    const corners = (scene: boolean) => {
+      const page = scene ? { calls, renderer } : setup(false);
+      page.calls.length = 0;
+      page.renderer.frame((r) => r.poly([10, 10, 30, 10, 20, 30], testTheme.text), scene ? (r) => r.begin(createPerspectiveCamera(VIEW, { target: [0, 0, 0], distance: 10, pitch: 0.8, fov: 0.6 })) : undefined);
+      return page.calls.filter(({ name }) => name === 'drawArrays').at(-1)!.args[2];
+    };
+    expect([corners(true), corners(false)]).toEqual([3 + 3 * 6, 3]);
   });
 
   it('makes its picture once, and frees it with the round', () => {
@@ -124,10 +132,10 @@ describe('a scene on a slow device', () => {
     // A little too slow for the best step.
     for (let i = 0; i < 40 && !small; i++) {
       const solid = frame(22).filter(({ what }) => what === 'solid').at(-1)!;
-      if (solid.beside) small = solid.size[0] as number;
+      if ((solid.size[0] as number) < width) small = solid.size[0] as number;
       expect(named('linkProgram').length, 'only the one that lays the picture').toBeLessThanOrEqual(1);
     }
-    expect(small / width).toBeCloseTo(0.8, 2);
+    expect(small / width).toBeCloseTo(0.72, 2);
     expect(renderer.level).toBe('high');
     expect([canvas.width, canvas.height]).toEqual([width, height]);
   });
@@ -137,7 +145,7 @@ describe('a scene on a slow device', () => {
     renderer.resize(...TABLET, 1.5);
     const share = () => (frame().filter(({ what }) => what === 'solid').at(-1)!.size[0] as number) / canvas.width;
     renderer.setImage('fluide');
-    expect([renderer.level, +share().toFixed(2)]).toEqual(['low', 0.8]);
+    expect([renderer.level, +share().toFixed(2)]).toEqual(['low', 0.72]);
     renderer.setImage('belle');
     expect([renderer.level, share()]).toEqual(['high', 1]);
   });

@@ -124,6 +124,8 @@ export type Recorded = Pick<Scene, 'batches' | 'camera' | 'look' | 'theme'>;
 
 /** Draws a `Scene` on the context of the 2D renderer, which then restores its own program and buffers. */
 export class SceneRenderer {
+  /** The scene is always drawn beside the canvas, with smooth edges: the canvas needs none. */
+  static readonly beside: boolean = false;
   protected readonly gl: WebGL2RenderingContext;
   protected readonly scene: Scene;
   /** Its canvas can have less than one pixel for one of the page: too few for a 2D view. */
