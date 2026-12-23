@@ -41,7 +41,9 @@ function wide(free: Box, padded: boolean, told: boolean): Layout {
   const row = (x: number, y: number) => (_: unknown, i: number): Box => ({ x, y: y + i * (key + 2 * GAP), width: side, height: key });
   const stack = 3 * key + 4 * GAP;
   const foot = free.y + free.height - 8;
-  const panel = { x: left, y: free.y + (low ? 62 : 74), width: side, height: told ? (low ? (padded ? 150 : 210) : 236) : 96 };
+  // Between the corner of the page, with its button, and the cube, there can be room for a panel that starts higher.
+  const isHigh = low && told && left > free.x + 100;
+  const panel = { x: left, y: free.y + (isHigh ? 8 : low ? 62 : 74), width: side, height: told ? (low ? (padded ? (isHigh ? 204 : 150) : 210) : 236) : 96 };
   const under = panel.y + panel.height + 14;
   if (!padded) {
     const across = Math.min(side, ((foot - under) * 4) / 3);
@@ -68,14 +70,16 @@ function tall(free: Box, padded: boolean, told: boolean): Layout {
   const x = Math.max(4, free.x);
   const width = Math.min(VIEW.width - 8, free.width);
   // The page writes nothing over a lesson, which can then start at the top of the screen; else its message has the room over the box.
-  // The flat view has its box alone, and on a low screen the message lies over the top of it.
-  const top = told ? Math.min(0, free.y + 2) : free.height > VIEW.height ? 0 : 36;
+  const top = told ? Math.min(0, free.y + 2) : 0;
+  // The flat view has its box alone, and on a low screen the message of the page lies over the top of it: the clock goes under the cube.
+  const isUnder = !told && free.height <= VIEW.height;
   const foot = free.y + free.height;
   const rows = foot - KEY - 4;
   const pads = padded ? 2 * (KEY + GAP) : 0;
-  const panel = { x, y: top, width, height: told ? 104 : 38 };
-  const first = panel.y + panel.height + 6;
-  const last = rows - pads - 8;
+  const height = told ? 104 : 38;
+  const last = rows - pads - 8 - (isUnder ? height + 6 : 0);
+  const panel = { x, y: isUnder ? last + 6 : top, width, height };
+  const first = isUnder ? 40 : top + height + 6;
   const column = (width - 5 * GAP) / 6;
   return {
     wide: false, panel, net: null, size: 15,

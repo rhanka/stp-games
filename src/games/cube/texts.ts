@@ -100,7 +100,7 @@ export const fr: Texts = {
   colors: ['prune', 'corail', 'ambre', 'ivoire', 'ciel', 'sarcelle'],
   buttons: { undo: 'Défaire', help: 'Et maintenant ?', again: 'Revoir', next: 'À moi', pass: 'Passer', ready: 'Reprendre à zéro' },
   clock: 'Temps',
-  turns: (count, most) => (most === undefined ? `${count} ${count > 1 ? 'tours' : 'tour'}` : `${count} sur ${most} tours`),
+  turns: (count, most) => (most === undefined ? `${count} ${count > 1 ? 'tours' : 'tour'}` : `${count} sur ${most} ${most > 1 ? 'tours' : 'tour'}`),
   best: (time) => `Record : ${time}`,
   time: (seconds) => {
     const whole = Math.floor(seconds);
@@ -276,7 +276,7 @@ export const en: Texts = {
   colors: ['plum', 'coral', 'amber', 'ivory', 'sky', 'teal'],
   buttons: { undo: 'Undo', help: 'What now?', again: 'See again', next: 'My turn', pass: 'Skip', ready: 'Start over' },
   clock: 'Time',
-  turns: (count, most) => (most === undefined ? `${count} ${count === 1 ? 'turn' : 'turns'}` : `${count} of ${most} turns`),
+  turns: (count, most) => (most === undefined ? `${count} ${count === 1 ? 'turn' : 'turns'}` : `${count} of ${most} ${most > 1 ? 'turns' : 'turn'}`),
   best: (time) => `Best: ${time}`,
   time: fr.time,
   goal: ['Give each face a single colour.', 'Slide on the cube to turn a row.'],

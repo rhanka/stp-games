@@ -193,6 +193,19 @@ describe('a round', () => {
     expect(JSON.parse(data.get(STORAGE_KEY)!).saved.moyen).toBeDefined();
   });
 
+  it('keeps no record of a cube that was helped to its end', () => {
+    const data = new Map<string, string>();
+    vi.stubGlobal('window', { localStorage: { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value) } });
+    const helped = open();
+    for (let i = 0; i < 9 && !helped.outcome.value; i++) { touch(helped, fr.buttons.help); advance(helped, 2.5); }
+    expect(helped.outcome.value).toMatchObject({ result: 'won' });
+    expect(JSON.parse(data.get(STORAGE_KEY)!).best ?? {}).toEqual({});
+    const alone = open({ boutons: 'oui' }, 5);
+    for (const move of solutionFor(5, TURNS.facile)) play(alone, nameOf(move));
+    advance(alone, 3);
+    expect(JSON.parse(data.get(STORAGE_KEY)!).best.facile.turns).toBeGreaterThan(0);
+  });
+
   it('is played with the keys alone', () => {
     const game = open();
     press(game, 'right');

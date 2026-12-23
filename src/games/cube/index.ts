@@ -177,6 +177,9 @@ function create(ctx: GameContext): GameInstance {
     return held.length === colors.length && held.every((one) => colors.includes(s.cube[one]));
   };
 
+  /** On the three sides that are seen, or on the small drawing of the six. */
+  const isSeen = (colors: readonly number[]) => layout.net !== null || !solid || CUBIES.some((at) => atPiece(colors)(at) && placesOf(at).some((one) => one < 27));
+
   /** Everything that follows from the state: buttons, words over the scene, arrow. */
   const refresh = () => {
     const { buttons } = texts;
@@ -202,7 +205,7 @@ function create(ctx: GameContext): GameInstance {
     const helped = idea !== null && (guided || help >= 2);
     if (lesson !== 'pieces' || !learns) {
       // Nothing is hidden: the piece stays bright, and the others go dark only while it is spoken of.
-      s.lit = helped && idea.at && idea.colors.length > 1 && (help === 2 || (guided && rest.length === idea.moves.length)) ? atPiece(idea.colors) : null;
+      s.lit = helped && idea.at && idea.colors.length > 1 && (help === 2 || (guided && rest.length === idea.moves.length)) && isSeen(idea.colors) ? atPiece(idea.colors) : null;
       s.arrow = direct ?? (!watch && idea !== null && (help >= 3 || partOf() === 'together' && learns) ? rest[0] ?? null : null);
     }
     const step = idea?.step ?? 'cross';
@@ -340,7 +343,8 @@ function create(ctx: GameContext): GameInstance {
         outcome.value = { result: 'won', message: texts.solved[0] };
         return;
       }
-      const before = store.beat(place, { time: seconds, turns });
+      // A round that the coach has helped is won, and is no record.
+      const before = helps > 0 ? null : store.beat(place, { time: seconds, turns });
       store.save(place, null);
       outcome.value = { result: 'won', message: texts.won(texts.time(seconds), turns, before !== null && seconds < before.time) };
     });
