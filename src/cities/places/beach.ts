@@ -295,7 +295,7 @@ const sees = middles.map((one, i) => middles.flatMap((other, j) => {
   const apart = Math.min((j - i + count) % count, (i - j + count) % count);
   if (apart <= 2) return [j];
   if ((inside[i] || inside[j]) && apart > 6) return [];
-  return Math.hypot(one.x - other.x, one.z - other.z) < 430 ? [j] : [];
+  return Math.hypot(one.x - other.x, one.z - other.z) < 400 ? [j] : [];
 }));
 const everywhere = middles.flatMap((_, i) => (inside[i] ? [] : [i]));
 const landmarks: Landmark[] = [{ name: 'lighthouse', x: 466, y: 2.4, z: -216, from: everywhere }, { name: 'pavilion', x: 211, y: 3, z: -213, from: everywhere }];

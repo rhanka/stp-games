@@ -228,13 +228,13 @@ describe('two ways', () => {
     for (const level of ['nuit', 'normal', 'fou'] as const) {
       const { top } = LEVELS[level];
       expect(cross(level, 3.5, top * 1.25).told, `${level}, after a pad`).not.toContain('splash');
-      expect(cross(level, 3.5, 18).told, `${level}, slow`).toContain('splash');
+      expect(cross(level, 6.3, 18).told, `${level}, slow, beside the pad`).toContain('splash');
       for (const speed of [12, top, top * 1.36]) expect(cross(level, fork.back, speed).told, `${level}, planks at ${speed}`).not.toContain('splash');
     }
   });
 
   it('gives back who fell on the planks, sooner at the slowest speed', () => {
-    const [slow, middle, fast] = (['nuit', 'normal', 'fou'] as const).map((level) => cross(level, 3.5, 18));
+    const [slow, middle, fast] = (['nuit', 'normal', 'fou'] as const).map((level) => cross(level, 6.3, 18));
     for (const { told, kart } of [slow, middle, fast]) {
       expect(told.filter((type) => type === 'splash')).toHaveLength(1);
       expect(told).toContain('back');
