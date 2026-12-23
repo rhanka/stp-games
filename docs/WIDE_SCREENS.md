@@ -5,7 +5,7 @@ placed whole on the stage: on a flat screen it is a band in the middle, with a t
 
 ## Measures
 
-Share of the stage given to the box of the game, in percent, on a tablet held flat, at version 0.24.4 (`6105610`). The stage is what the bar and
+Share of the stage given to the box of the game, in percent, on a tablet held flat, at version 0.2.4 (`6105610`). The stage is what the bar and
 the margins of the page leave. 2D and 3D have the same box, so the same share. The box holds the texts and the buttons that the game draws: what is really
 played is smaller still.
 
