@@ -3,6 +3,7 @@
  * origin, its top is at height 0. Column 0 is on the left (-x) and row 0 at the back (-z) for the player at the front.
  */
 import type { Color } from '../../gl/types';
+import type { Material } from '../materials';
 import { multiply } from '../matrix';
 import { createOrbit, type Orbit, type OrbitInit } from '../orbit';
 import { pickCell, pickRay, project, projectWith } from '../picking';
@@ -385,16 +386,16 @@ const BRASS_AT = 0.17;
 
 /**
  * Squares of varnished wood on top of one dark block; `colorOf` tells the colour of each, marks included. `rim` is the one of the
- * camera: a line of brass goes around the squares when the frame is wide enough.
+ * camera: a line of brass goes around the squares when the frame is wide enough. `material` is the one of the squares.
  */
-export function drawBoard(r3: Renderer3D, size: BoardSize, border: Color, colorOf: (square: number) => Color, rim = HIGH_RIM): void {
+export function drawBoard(r3: Renderer3D, size: BoardSize, border: Color, colorOf: (square: number) => Color, rim = HIGH_RIM, material: Material = 'varnish'): void {
   const { columns, rows } = size;
   const top = -0.04;
   r3.push();
   r3.material('varnish', 5);
   r3.box(0, (top - THICKNESS) / 2, 0, columns + 2 * rim, top + THICKNESS, rows + 2 * rim, border, 0.05);
   for (let square = 0; square < columns * rows; square++) {
-    r3.material('varnish', square + 1);
+    r3.material(material, square + 1);
     r3.box(columnX(size, square % columns), -0.05, rowZ(size, Math.floor(square / columns)), TILE, 0.1, TILE, colorOf(square));
   }
   if (rim >= SEATED_RIM) {

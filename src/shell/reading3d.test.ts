@@ -28,7 +28,7 @@ const plain = solid.filter((module) => !inRoom.includes(module));
 const named = (modules: GameModule[]) => modules.map((module): [string, GameModule] => [module.meta.id, module]);
 
 it('has a room for the boards, and leaves the other games as they were', () => {
-  expect(inRoom.map(({ meta }) => meta.id).sort()).toEqual(['aligne-4', 'dames', 'echecs']);
+  expect(inRoom.map(({ meta }) => meta.id).sort()).toEqual(['aligne-4', 'dames', 'echecs', 'reversi']);
 });
 
 describe.each(named(inRoom))('%s, in its room', (_, module) => {
@@ -77,7 +77,8 @@ describe.each(named(inRoom))('%s, in its room', (_, module) => {
         const least = text === 'Annuler' ? 3 : 4.5;
         for (const color of behind) expect(contrast(ink, color), text).toBeGreaterThanOrEqual(least);
       }
-      expect(written).toBeGreaterThan(module.meta.id === 'aligne-4' ? 0 : 10); // the grid has no number: only the help
+      // The grid of Aligne 4 has no number: only the help. Reversi has it too, and three texts on each of its two plates.
+      expect(written).toBeGreaterThan(module.meta.id === 'aligne-4' ? 0 : module.meta.id === 'reversi' ? 6 : 10);
     });
   });
 });
