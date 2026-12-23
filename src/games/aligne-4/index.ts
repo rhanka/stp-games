@@ -7,13 +7,12 @@ import { SceneRenderer } from '../../gl3d/renderer';
 import { createThinker, type Level, type Thinker } from './computer';
 import { bounceAt, GRAVITY, landingSpeed } from './fall';
 import { COLUMNS, drop, emptyBoard, isFull, landingRow, opponent, winningCells, type Player } from './rules';
+import { texts } from './texts';
 import { replay, tutorial } from './tutorial';
 import { CELL, centreY, columnAt, drawFlat, type Scene, TOP, VIEW } from './view';
 import { createView3D } from './view3d';
 
 const CELEBRATION = 0.9; // seconds between the last move and the end of the round
-
-const NAMES: Record<Player, string> = { 1: 'Ronds', 2: 'Croix' };
 
 /** Middle of the disc that waits, in logical units. */
 const WAITING = TOP / 2;
@@ -41,8 +40,8 @@ function create(ctx: GameContext): GameInstance {
   let ending: { outcome: Outcome; delay: number } | null = null;
 
   const turnText = () => {
-    if (computer === null) return `Au tour des ${NAMES[player]}.`;
-    return player === computer ? 'L’ordinateur réfléchit…' : 'À toi de jouer, avec les Ronds.';
+    if (computer === null) return texts.turn(player);
+    return player === computer ? texts.thinking : texts.yourTurn;
   };
   const status = signal(turnText());
   const outcome = signal<Outcome | null>(null);
@@ -63,7 +62,7 @@ function create(ctx: GameContext): GameInstance {
   const play = (target: number) => {
     const row = landingRow(board, target);
     if (row < 0) {
-      status.value = 'Cette colonne est pleine, il faut en choisir une autre.';
+      status.value = texts.full;
       return;
     }
     blocks = winningCells(drop(board, target, opponent(player))).length > 0;
@@ -79,10 +78,10 @@ function create(ctx: GameContext): GameInstance {
   };
 
   const winOutcome = (): Outcome => {
-    if (computer === null) return { result: 'won', message: `Les ${NAMES[player]} ont aligné quatre jetons.` };
+    if (computer === null) return { result: 'won', message: texts.wins(player) };
     return player === computer
-      ? { result: 'lost', message: 'L’ordinateur a aligné quatre jetons.' }
-      : { result: 'won', message: 'Tu as aligné quatre jetons.' };
+      ? { result: 'lost', message: texts.computerWins }
+      : { result: 'won', message: texts.youWin };
   };
 
   const land = (disc: NonNullable<typeof falling>) => {
@@ -97,7 +96,7 @@ function create(ctx: GameContext): GameInstance {
       if (winners.length > 0) ctx.did?.('align');
     }
     if (winners.length > 0) ending = { outcome: winOutcome(), delay: CELEBRATION };
-    else if (isFull(board)) ending = { outcome: { result: 'draw', message: 'La grille est pleine, sans alignement de quatre jetons.' }, delay: CELEBRATION };
+    else if (isFull(board)) ending = { outcome: { result: 'draw', message: texts.draw }, delay: CELEBRATION };
     if (ending) {
       status.value = ending.outcome.message;
       return;
@@ -207,18 +206,10 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta: {
     id: 'aligne-4',
-    title: 'Aligne 4',
-    summary: 'Faire tomber ses jetons dans la grille et en aligner quatre avant l’autre.',
-    learning: 'Anticiper le coup suivant, repérer des alignements et surveiller le jeu de l’autre.',
-    rules: [
-      'Chacun fait tomber un jeton à son tour dans une colonne de son choix.',
-      'Le jeton se pose sur la case libre la plus basse.',
-      'Le premier qui aligne quatre jetons gagne : en ligne, en colonne ou en diagonale.',
-      'Si la grille est pleine sans alignement, il y a égalité.',
-      ['Touche une colonne pour y lâcher un jeton.', 'Au clavier : flèches gauche et droite, puis Entrée.'],
-      'En 3D, fais glisser la table pour tourner autour de la grille. Avec deux doigts, tu peux partir de n’importe où.',
-      ['', 'La vue au clavier : Maj et les flèches la tournent, la touche Début (Home) la ramène à sa place, V passe de la 3D à la 2D.'],
-    ],
+    title: texts.title,
+    summary: texts.summary,
+    learning: texts.learning,
+    rules: texts.rules,
     tutorial,
     players: '1-2',
     hands: 'one',
@@ -226,24 +217,24 @@ const module: GameModule = {
     options: [
       {
         id: 'mode',
-        label: 'Adversaire',
-        choices: [{ value: 'ordinateur', label: 'L’ordinateur' }, { value: 'duo', label: 'À deux sur cet appareil' }],
+        label: texts.opponent.label,
+        choices: [{ value: 'ordinateur', label: texts.opponent.computer }, { value: 'duo', label: texts.opponent.two }],
         default: 'ordinateur',
       },
       {
         id: 'niveau',
-        label: 'Niveau de l’ordinateur',
+        label: texts.level.label,
         choices: [
-          { value: 'facile', label: 'Facile' },
-          { value: 'moyen', label: 'Moyen' },
-          { value: 'difficile', label: 'Difficile' },
+          { value: 'facile', label: texts.level.easy },
+          { value: 'moyen', label: texts.level.medium },
+          { value: 'difficile', label: texts.level.hard },
         ],
         default: 'facile',
         when: { option: 'mode', value: 'ordinateur' },
       },
       {
         id: 'vue',
-        label: 'Vue',
+        label: texts.view,
         choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }],
         default: '3d',
       },
