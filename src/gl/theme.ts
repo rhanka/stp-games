@@ -22,7 +22,10 @@ export function readTheme(dark: boolean): Theme {
     return [r / 255, g / 255, b / 255, a / 255];
   };
 
-  probe.style.fontFamily = 'var(--st-font-sans)';
+  const family = (name: string): string => {
+    probe.style.fontFamily = `var(--st-${name})`;
+    return getComputedStyle(probe).fontFamily;
+  };
   const theme: Theme = {
     dark,
     background: color('surface-default'),
@@ -47,7 +50,9 @@ export function readTheme(dark: boolean): Theme {
       color('data-category3'), color('data-category4'), color('data-category5'), color('data-category6'),
     ],
     vivid: vividOf(dark),
-    fontFamily: getComputedStyle(probe).fontFamily,
+    fontFamily: family('font-sans'),
+    titleFamily: family('semantic-game-font-display'),
+    labelFamily: family('semantic-game-font-label'),
   };
   probe.remove();
   return theme;

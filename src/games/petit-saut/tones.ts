@@ -35,6 +35,8 @@ export interface Tones {
   /** The meadow as the light of the scene shows it: what lies under the buttons, in 3D. */
   foot: Color;
   glow: Color;
+  /** What the lamps are made of where the ground is too pale for the glow. */
+  beam: { rim: Color; body: Color } | null;
   bank: Color;
   bankSide: Color;
   air: Color;
@@ -63,6 +65,7 @@ export function createTones(data: WorldData, theme: Theme): Tones {
     shade: rgb(light.shadow),
     foot: mix(far(rgb(ground.meadow.base)), [0, 0, 0, 1], 0.17),
     glow: withAlpha(rgb(light.glow), light.night ? 0.3 : 0.16),
+    beam: light.beam ? { rim: near(rgb(light.beam.rim)), body: near(rgb(light.beam.body)) } : null,
     bank: far(rgb(data.bank)),
     bankSide: far(mix(rgb(data.bank), rgb(ground.meadow.side), 0.3)),
     air: rgb(data.air.color),

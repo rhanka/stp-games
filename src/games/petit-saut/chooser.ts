@@ -3,7 +3,6 @@
  * The first three pages are shelves: what is shown is taken at once when it is open. What is not open yet shows its shape in one dark
  * colour, and the sentence that says how to open it.
  */
-import { inkOf } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import type { Words } from '../../core/words';
 import { approach, createPerspectiveCamera } from '../../gl3d/camera';
@@ -24,7 +23,8 @@ import { advanceOf, isOpen, type ProgressStore } from './progress';
 import type { Direction } from './rules';
 import { nameOf, type Texts } from './texts';
 import { createTones, type Tones } from './tones';
-import { BOLD, BOLD_LEFT, type createPortraits, drawButton, drawPad, drawSprite } from './view';
+import { drawBar, drawPiece, LABEL, LABEL_LEFT, piecesOf, TITLE } from './pieces';
+import { type createPortraits, drawPad, drawSprite } from './view';
 import type { WorldData } from './worlds/world';
 
 /** Radians per second. */
@@ -47,12 +47,11 @@ export const PAGES = ['hero', 'hat', 'trail', 'path', 'house'] as const;
 export type Page = (typeof PAGES)[number];
 
 // Written once: an object made in the frame loop is one more for each picture.
-const CARD = { radius: 18 };
-const CARD_EDGE = { radius: 18, stroke: 1.5 };
+const CARD = { x: 20, y: 8, width: VIEW.width - 40, height: 82 } as const;
+const TRAY = { radius: 15 };
+const TAB_BOXES = PAGES.map((_, i) => ({ x: (i * VIEW.width) / PAGES.length + 5, y: TABS.y + 2, width: VIEW.width / PAGES.length - 10, height: 44 }));
 const BAR = { radius: 3.5 };
-const RING = { stroke: 1.5 };
 const SHOULDERS = { radius: 5 };
-const TAB = { radius: 10 };
 const shadows = [{ radius: 7 }, { radius: 15 }] as const;
 
 /** What a page shows one at a time. `null` stands for no hat or no trail. */
@@ -255,20 +254,17 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
   };
 
   const drawTabs = (r: Renderer) => {
-    const { theme: colors } = r;
-    const wide = TABS.width / PAGES.length;
-    r.rect(TABS.x, TABS.y, TABS.width, TABS.height, colors.surface);
-    r.rect(TABS.x, TABS.y + TABS.height - 1.5, TABS.width, 1.5, colors.border);
+    const pieces = piecesOf(r.theme);
+    r.rect(TABS.x + 1, TABS.y - 1, TABS.width - 2, TABS.height + 1, pieces.wood, TRAY);
     for (let i = 0; i < PAGES.length; i++) {
-      const x = i * wide + wide / 2;
+      const box = TAB_BOXES[i];
+      const x = box.x + box.width / 2;
       const on = i === page;
-      const color = on ? colors.text : colors.textSecondary;
-      if (on) {
-        r.rect(i * wide + 3, TABS.y + 3, wide - 6, TABS.height - 7, colors.raised, TAB);
-        r.rect(i * wide + 14, TABS.y + TABS.height - 5, wide - 28, 5, colors.accent, BAR);
-      }
-      drawIcon(r, PAGES[i], x, TABS.y + 15, color, on ? colors.raised : colors.surface);
-      r.text(texts.pages[PAGES[i]], x, TABS.y + 34, 13.5, color, on ? BOLD : undefined);
+      // The page on show is of brass, pushed down, with a line under its name.
+      const y = drawPiece(r, box, on ? 'brass' : 'ivory', on, 3, 11);
+      drawIcon(r, PAGES[i], x, y - 9, pieces.text, on ? pieces.gold : pieces.plain);
+      r.text(texts.pages[PAGES[i]], x, y + 9.5, 13.5, pieces.text, LABEL);
+      if (on) r.rect(x - 14, y + 16.5, 28, 2, pieces.text, BAR);
     }
   };
 
@@ -380,8 +376,10 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
       }
     },
     draw(r, pressed, flat) {
-      const { theme: colors } = r;
-      if (colors !== theme) useTheme(colors);
+      const pieces = piecesOf(r.theme);
+      if (r.theme !== theme) useTheme(r.theme);
+      /** The path and the house lie on the table. */
+      const onTable = PAGES[page] === 'path' || PAGES[page] === 'house';
       if (flat) {
         flatSelf.r = r;
         r.clear(tones.sky);
@@ -390,34 +388,41 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
         else drawFlatShelf(r);
       }
       // A card with the name, then what is done or left to do.
-      r.rect(20, 10, VIEW.width - 40, 78, colors.raised, CARD);
-      r.rect(20, 10, VIEW.width - 40, 78, colors.borderStrong, CARD_EDGE);
+      drawPiece(r, CARD, 'ivory', false, 4, 16);
       drawTabs(r);
       if (PAGES[page] === 'path') {
         path.drawOver(r);
       } else {
         const { open, name, line, share, advance } = cardAt(0);
-        r.text(name, VIEW.width / 2, 32, 24, colors.text, BOLD);
-        r.text(line, VIEW.width / 2, open ? 62 : 56, 15, colors.textSecondary);
+        r.text(name, VIEW.width / 2, open ? 36 : 28, 24, pieces.text, TITLE);
+        r.text(line, VIEW.width / 2, open ? 64 : 53, 15, pieces.soft);
         if (!open) {
-          r.rect(44, 72, 170, 7, colors.border, BAR);
-          r.rect(44, 72, Math.max(7, 170 * share), 7, colors.accent, BAR);
-          r.text(advance, 224, 75, 14, colors.text, BOLD_LEFT);
-          if (PAGES[page] !== 'hero') drawPrint(r, 324, 75, colors.text);
+          drawBar(r, 40, 68, 174, share);
+          r.text(advance, 224, 72, 14.5, pieces.text, LABEL_LEFT);
+          if (PAGES[page] !== 'hero') drawPrint(r, 322, 72, pieces.text);
         }
-        // One dot for each: a ring when it is not open.
+        // One counter for each: with a dot in it when it is open, of brass and larger for the one on show.
         const { cards, index } = current;
         for (let i = 0; i < cards.length; i++) {
           const x = VIEW.width / 2 + (i - (cards.length - 1) / 2) * 20;
           const on = i === index;
-          r.circle(x, 398, on ? 7.5 : 6, colors.raised);
-          r.circle(x, 398, on ? 6 : 4.5, colors.text, cards[i].open ? undefined : RING);
+          r.circle(x, 398, on ? 8.5 : 6.5, pieces.text);
+          r.circle(x, 398, on ? 6.5 : 4.8, on ? pieces.gold : pieces.plain);
+          if (cards[i].open) r.circle(x, 398, on ? 3 : 2.2, pieces.text);
         }
       }
       const open = ready();
-      const y = drawButton(r, TAKE, open, false);
-      r.text(open ? texts.take : texts.locked, TAKE.x + TAKE.width / 2, y, 20, inkOf(colors, 'ready'), BOLD);
-      drawPad(r, pressed, flat ? tones.ground.meadow.base : tones.foot);
+      const y = drawPiece(r, TAKE, open ? 'brass' : 'flat', false, 5, 23);
+      const middle = TAKE.x + TAKE.width / 2;
+      if (open) {
+        const left = middle - (r.measureText(texts.take, 25, TITLE) + 28) / 2;
+        r.poly([left, y - 9.5, left + 16, y, left, y + 9.5], pieces.text);
+        r.text(texts.take, middle + 14, y, 25, pieces.text, TITLE);
+      } else {
+        r.text(texts.locked, middle, y, 19, pieces.pale, LABEL);
+      }
+      // One brass button on the screen: here, the one that plays.
+      drawPad(r, pressed, onTable ? pieces.wood : flat ? tones.ground.meadow.base : tones.foot, false);
     },
   };
 
@@ -445,14 +450,14 @@ export function createChooser({ data, look, texts, store, portraits }: ChooserIn
 }
 
 /** The roof of the last tab: a list of points written once. */
-const ROOF = [(TABS.width * 4.5) / 5 - 10.5, TABS.y + 15, (TABS.width * 4.5) / 5, TABS.y + 5.5, (TABS.width * 4.5) / 5 + 10.5, TABS.y + 15];
+const ROOF = [(TABS.width * 4.5) / 5 - 10.5, TABS.y + 16.5, (TABS.width * 4.5) / 5, TABS.y + 7, (TABS.width * 4.5) / 5 + 10.5, TABS.y + 16.5];
 
 /** The button that opens the camp, over the scene of a round that has not begun. */
 export function drawChooseButton(r: Renderer, texts: Texts): void {
-  const y = drawButton(r, CHOOSE, false, false);
-  const x = CHOOSE.x + 26;
-  const ink = inkOf(r.theme, 'ready');
-  r.circle(x, y - 6, 6, ink);
-  r.rect(x - 9, y + 2, 18, 11, ink, SHOULDERS);
-  r.text(texts.choose, CHOOSE.x + 44, y, 18, ink, BOLD_LEFT);
+  const { text } = piecesOf(r.theme);
+  const y = drawPiece(r, CHOOSE, 'ivory', false, 4, 23);
+  const x = CHOOSE.x + 30;
+  r.circle(x, y - 6, 6, text);
+  r.rect(x - 9, y + 2, 18, 11, text, SHOULDERS);
+  r.text(texts.choose, CHOOSE.x + 50, y, 19, text, LABEL_LEFT);
 }

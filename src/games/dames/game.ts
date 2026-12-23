@@ -3,6 +3,7 @@ import { signal } from '@preact/signals';
 import type { Action, GameContext, GameInstance, GameView, InputEvent, Outcome, Renderer, Renderer3D } from '../../core/contract';
 import type { BoardEvent, BoardListener } from '../../gl3d/board/events';
 import { travelTime } from '../../gl3d/board/playback';
+import { soundsOf } from '../../gl3d/board/sounds';
 import { LEVELS, type Level, NODES_PER_STEP, Search } from './ai';
 import {
   type Move, type Result, type Side, type State,
@@ -122,6 +123,7 @@ export class DamesGame implements GameInstance, Table {
       },
     };
     this.listeners.add((events) => solid.show(events));
+    if (ctx.sound) this.listeners.add(soundsOf(ctx.sound, 10, (distance) => (this.reducedMotion ? 0 : this.in3D ? travelTime(distance) : PLAIN_STEP)));
   }
 
   input(event: InputEvent): void {

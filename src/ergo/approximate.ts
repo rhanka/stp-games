@@ -3,7 +3,7 @@ import type { MeasureText } from './shapes';
 
 export const approximate: MeasureText = (value, weight) => {
   const chars = [...value];
-  const advance = (char: string) => (/[ .,:;'’!|ilj]/.test(char) ? 0.28 : /[mwMW]/.test(char) ? 0.85 : 0.56) * (weight === 'bold' ? 1.06 : 1);
+  const advance = (char: string) => (/[ .,:;'’!|ilj]/.test(char) ? 0.28 : /[mwMW]/.test(char) ? 0.85 : 0.56) * (weight === 'normal' ? 1 : 1.06);
   const width = chars.reduce((sum, char) => sum + advance(char), 0);
   return {
     width, left: 0.05, right: width - 0.05,

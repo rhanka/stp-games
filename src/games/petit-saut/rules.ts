@@ -44,7 +44,15 @@ const LOG_CATCH = 0.3;
 /** Items enter and leave this far from column 0, out of sight. */
 const LANE_MARGIN = 3;
 /** Rows generated ahead of the hedgehog. */
-export const LOOKAHEAD = 16;
+export const LOOKAHEAD = 18;
+/**
+ * A kite lifts the hero over the rows. It lands on the first meadow at least `rows` further, and the last `warn` seconds show the
+ * cell: then nobody steers any more, so that the landing is always the one that was announced.
+ */
+export const FLIGHT = { rows: 15, speed: 2.5, least: 6, most: 8, warn: 1.5, steer: 7, lanterns: 8, reach: 0.9 } as const;
+/** The first kite waits from this row on for a calm chapter, then there are this many rows between two of them. */
+const KITES = { first: 20, least: 60, spread: 51 } as const;
+
 /** Free columns between the hedgehog and a cart that make a near miss: behind one that has passed, before one that arrives. */
 const NEAR = { behind: 0.32, before: 0.6 } as const;
 
@@ -87,6 +95,13 @@ export interface Meadow {
   spring: number;
   /** Column of a lantern to gather, or -1. */
   lantern: number;
+  /** Something rare on a free column. */
+  gift?: Gift;
+}
+
+export interface Gift {
+  kind: 'kite';
+  column: number;
 }
 
 export interface Lane {
@@ -116,6 +131,24 @@ export interface Hop {
   close: boolean;
 }
 
+/** On the way under a kite. The hero then has no hop, and `hog` follows it from row to row. */
+export interface Flight {
+  readonly fromRow: number;
+  readonly toRow: number;
+  /** Seconds, now and in all. */
+  elapsed: number;
+  readonly time: number;
+  /** Fractional. */
+  row: number;
+  x: number;
+  /** Column that it glides to. */
+  aim: number;
+  /** The cell is chosen: `aim` does not move any more. */
+  landing: boolean;
+  /** A line that waves from side to side. */
+  readonly lanterns: { readonly row: number; readonly x: number; taken: boolean }[];
+}
+
 /** How often each thing has happened. The views compare the numbers to start their effects: no event to allocate. */
 export interface Tally {
   hops: number;
@@ -123,6 +156,9 @@ export interface Tally {
   lanterns: number;
   nears: number;
   springs: number;
+  flights: number;
+  /** Lanterns gathered in flight: they count in `lanterns` too. */
+  sky: number;
 }
 
 export interface World {
@@ -143,6 +179,9 @@ export interface World {
     /** One hop asked while in the air. */
     next: Direction | null;
   };
+  flight: Flight | null;
+  /** From which row on the next kite can come. */
+  readonly rare: { kite: number };
   /** Furthest row reached safely: the score. */
   best: number;
   readonly tally: Tally;
@@ -537,6 +576,24 @@ function makeSection(random: () => number, { pace, course, rows }: World, chapte
 const extraIn = (random: () => number, chapter: Chapter, level: number) =>
   chapter.idea === 'calm' || isAbout(chapter, 'narrow') ? randomInt(random, 3) : random() < 0.75 - level * 0.5 ? randomInt(random, 3) : 0;
 
+/** Puts a kite on the way, in a calm chapter only: whoever does not want it walks around it. */
+function placeGifts(world: World, chapter: Chapter, from: number): void {
+  const { rows, rare, random } = world;
+  if (chapter.idea !== 'calm') return;
+  for (let index = Math.max(from, rare.kite); index < rows.length; index++) {
+    const row = rows[index];
+    if (row.kind !== 'meadow') continue;
+    // Not where a spring throws the hero: one takes a kite because one wants to.
+    const thrower = rowAt(world, index - 2);
+    const thrown = thrower.kind === 'meadow' ? thrower.spring : -1;
+    const free = openColumns(row).filter((column) => column !== row.lantern && column !== thrown);
+    if (free.length < 2) continue;
+    row.gift = { kind: 'kite', column: pick(random, free) };
+    rare.kite = index + KITES.least + randomInt(random, KITES.spread);
+    return;
+  }
+}
+
 /** Extends the course. It depends only on the seed, the world and the pace, never on how the player moves. */
 export function ensureRows(world: World, count: number): void {
   const { rows, random, course, outline, pace } = world;
@@ -546,6 +603,7 @@ export function ensureRows(world: World, count: number): void {
     const extra = extraIn(random, chapter, level);
     const springs = springsIn(course, chapter);
     const gentle = chapter.first && rows.length - chapter.from < 2;
+    const from = rows.length;
     rows.push(...makeSection(random, world, chapter, extra === 0 ? springs : 0));
     for (let left = extra - 1; left >= 0; left--) {
       const last = rows[rows.length - 1] as Meadow;
@@ -557,6 +615,7 @@ export function ensureRows(world: World, count: number): void {
       dress(random, next, left === 0 ? springs : 0, lanternsIn(chapter));
       rows.push(next);
     }
+    placeGifts(world, chapter, from);
   }
 }
 
@@ -568,8 +627,10 @@ export function createWorld(random: () => number, pace: Pace, course: Course = {
     outline: createOutline(!course.springs && Object.values(course).some((chance) => chance > 0), pace),
     time: 0,
     hog: { row: 0, x: START_COLUMN, facing: 'up', hop: null, bump: null, next: null },
+    flight: null,
+    rare: { kite: KITES.first },
     best: 0,
-    tally: { hops: 0, landings: 0, lanterns: 0, nears: 0, springs: 0 },
+    tally: { hops: 0, landings: 0, lanterns: 0, nears: 0, springs: 0, flights: 0, sky: 0 },
     gathered: new Set(),
     end: null,
   };
@@ -589,10 +650,15 @@ function isNear(row: Row, x: number, time: number, side: 1 | -1): boolean {
   return cart !== null && (itemX(row, cart, time) - x) * row.velocity * side > 0;
 }
 
-/** Asks for one hop. While in the air, the latest request is kept for the landing. */
+/** Asks for one hop. While in the air, the latest request is kept for the landing. Under a kite, it steers by one column. */
 export function requestHop(world: World, direction: Direction): HopResult {
-  const { hog } = world;
+  const { hog, flight } = world;
   if (world.end) return 'ignored';
+  if (flight) {
+    if (flight.landing || direction === 'up' || direction === 'down') return 'ignored';
+    flight.aim = clamp(flight.aim + (direction === 'left' ? -1 : 1), 0, LAST);
+    return 'started';
+  }
   if (hog.hop) {
     hog.next = direction;
     return 'queued';
@@ -632,16 +698,84 @@ function settle(world: World, landing: boolean): void {
   }
 }
 
-/** Gathers the lantern of a meadow row, on the way of a slide too, then lets a spring throw the hero. */
-function arrive(world: World, hop: Hop): void {
+/** Free columns of a meadow row where the hero can come down. From each of them, a way goes on: see `makeSection`. */
+const landings = (row: Row): number[] =>
+  row.kind === 'meadow' ? Array.from({ length: COLUMNS }, (_, column) => column).filter((column) => !row.blocks[column] && column !== row.spring) : [];
+
+function takeOff(world: World): void {
+  const { hog, tally } = world;
+  const fromRow = hog.row;
+  let toRow = fromRow + FLIGHT.rows;
+  for (;;) {
+    ensureRows(world, toRow + LOOKAHEAD);
+    if (landings(rowAt(world, toRow)).length > 0) break;
+    toRow++;
+  }
+  const time = clamp((toRow - fromRow) / FLIGHT.speed, FLIGHT.least, FLIGHT.most);
+  // The last one is left behind before the cell is shown.
+  const first = fromRow + 2.4;
+  const last = fromRow + ((toRow - fromRow) * (time - FLIGHT.warn - 0.3)) / time;
+  // It depends on the row alone: no draw here, since the course must not depend on how one plays.
+  const phase = ((fromRow * 73) % 97) / 15;
+  world.flight = {
+    fromRow, toRow, elapsed: 0, time, row: fromRow, x: hog.x, aim: hog.x, landing: false,
+    lanterns: Array.from({ length: FLIGHT.lanterns }, (_, i) => ({
+      row: first + ((last - first) * i) / (FLIGHT.lanterns - 1), x: LAST / 2 + 2.3 * Math.sin(phase + i * 0.68), taken: false,
+    })),
+  };
+  hog.facing = 'up';
+  hog.next = null;
+  tally.flights++;
+}
+
+function soar(world: World, flight: Flight, dt: number): void {
+  const { hog, tally } = world;
+  flight.elapsed = Math.min(flight.time, flight.elapsed + dt);
+  if (!flight.landing && flight.time - flight.elapsed <= FLIGHT.warn) {
+    flight.landing = true;
+    flight.aim = landings(rowAt(world, flight.toRow)).reduce((best, column) => (Math.abs(column - flight.x) < Math.abs(best - flight.x) ? column : best));
+  }
+  flight.x += clamp(flight.aim - flight.x, -FLIGHT.steer * dt, FLIGHT.steer * dt);
+  flight.row = flight.fromRow + ((flight.toRow - flight.fromRow) * flight.elapsed) / flight.time;
+  for (let i = 0; i < flight.lanterns.length; i++) {
+    const lantern = flight.lanterns[i];
+    if (lantern.taken || Math.abs(lantern.row - flight.row) > 0.45 || Math.abs(lantern.x - flight.x) > FLIGHT.reach) continue;
+    lantern.taken = true;
+    tally.lanterns++;
+    tally.sky++;
+  }
+  hog.row = Math.floor(flight.row);
+  hog.x = flight.x;
+  if (flight.elapsed < flight.time - 1e-6) return;
+  world.flight = null;
+  hog.row = flight.toRow;
+  hog.x = flight.aim;
+  tally.landings++;
+  world.best = Math.max(world.best, hog.row);
+  gather(world, hog.x);
+  ensureRows(world, hog.row + LOOKAHEAD);
+}
+
+/** Takes the lantern of a meadow row, when it lies between `from` and the hero. */
+function gather(world: World, from: number): void {
   const { hog, gathered, tally } = world;
+  const { lantern } = rowAt(world, hog.row) as Meadow;
+  if (lantern < 0 || lantern < Math.min(from, hog.x) || lantern > Math.max(from, hog.x) || gathered.has(hog.row)) return;
+  gathered.add(hog.row);
+  tally.lanterns++;
+}
+
+/** Gathers the lantern of a meadow row, on the way of a slide too, then lets a spring or a kite take the hero. */
+function arrive(world: World, hop: Hop): void {
+  const { hog, tally } = world;
   const row = rowAt(world, hog.row);
   if (row.kind !== 'meadow') return;
   const from = hop.fromRow === hop.toRow ? hop.fromX : hop.toX;
-  const passes = row.lantern >= Math.min(from, hog.x) && row.lantern <= Math.max(from, hog.x);
-  if (row.lantern >= 0 && passes && !gathered.has(hog.row)) {
-    gathered.add(hog.row);
-    tally.lanterns++;
+  gather(world, from);
+  if (row.gift && row.gift.column >= Math.min(from, hog.x) && row.gift.column <= Math.max(from, hog.x)) {
+    delete row.gift;
+    takeOff(world);
+    return;
   }
   if (row.spring !== hog.x) return;
   hog.facing = 'up';
@@ -659,6 +793,10 @@ export function stepWorld(world: World, dt: number): void {
     return;
   }
   world.time += dt;
+  if (world.flight) {
+    soar(world, world.flight, dt);
+    return;
+  }
   if (hog.bump !== null) {
     hog.bump += dt;
     if (hog.bump >= BUMP_TIME) hog.bump = null;
