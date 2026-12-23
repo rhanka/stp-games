@@ -8,7 +8,7 @@ const OUT = process.argv[2].replace(/\/?$/, '/'), only = process.argv[3] ?? '', 
 const meta = existsSync(META) ? JSON.parse(readFileSync(META, 'utf8')) : {}, say = console.log; console.log = () => {};
 const want = (n) => n.includes(only), W = 720, H = 1280;
 /** Most bytes of one file, by kind. */
-const LIMITS = { hero: 28_000, shelf: 2_500, place: 18_000, level: 10_000, box: 8_000, star: 4_500 };
+const LIMITS = { hero: 28_000, shelf: 2_500, place: 18_000, level: 10_000, box: 8_000, star: 4_500, nap: 18_000 };
 const shot = (file, name, args, w = W, h = H) => render(new URL(file, import.meta.url).href, name, args, w, h, 8);
 const bounds = (a, w, h) => { let x0 = w, y0 = h, x1 = 0, y1 = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3] > 6) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } x0 = Math.max(0, (x0 - 2) & ~1); y0 = Math.max(0, (y0 - 2) & ~1); return { left: x0, top: y0, width: (Math.min(w, x1 + 4) & ~1) - x0, height: (Math.min(h, y1 + 4) & ~1) - y0 }; };
 async function save(name, rgba, w, h, quality, cut) {
@@ -40,7 +40,9 @@ for (const [scheme, mood] of [['light', 'day'], ['dark', 'night']]) {
   for (const set of ['men', 'pawns']) for (const [i, l] of [...'pnk'].entries()) if (want(n(`level-${set}-${i + 1}`))) { const q = await shot('./start.mjs', 'start', { mood, layer: l, set }); const { top } = cutOut(q); await save(n(`level-${set}-${i + 1}`), q, W, H, 72, { left: i * 240, top, width: 240, height: 920 - top }); } // a third of the screen, down to the foot of the stands
   if (want(n('scene-echecs'))) { const o = { mood, marks: [], take: null }, A = await shot('./chess.mjs', 'play', { ...o, layer: 'bg' }), q = await shot('./chess.mjs', 'play', { ...o, layer: 'man' }); if (mood === 'night') haze(A, W, H); await save(n('scene-echecs'), A, W, H, 68); await save(n('scene-echecs-man'), q, W, H, 76, cutOut(q)); }
   if (want(n('scene-solitaire'))) { const glow = (r) => (mood === 'night' ? haze(r, W, H, { at: [0.15, 0.1] }) : r), A = glow(await shot('./solitaire.mjs', 'table', { mood })), B = glow(await shot('./solitaire.mjs', 'table', { mood, run: 'laid' })), q = await shot('./solitaire.mjs', 'table', { mood, run: 'up', layer: 'run' }), L = layer(A, B, W, H); await save(n('scene-solitaire'), A, W, H, 66); await save(n('scene-solitaire-run'), q, W, H, 76, cutOut(q)); await save(n('scene-solitaire-laid'), L, W, H, 76, cutOut(L)); }
-  if (want(n('scene-end'))) await save(n('scene-end'), await focus(await shot('./end.mjs', 'mate', { mood }), W, H, { from: 7.2, to: 14, radius: 16 }), W, H, 64);
+  for (const result of ['won', 'lost', 'draw']) if (want(n('scene-end-' + result))) await save(n('scene-end-' + result), await focus(await shot('./end.mjs', 'mate', { mood, result }), W, H, { from: 7.2, to: 14, radius: 16 }), W, H, 64);
+  if (want(n('scene-aligne'))) { const view = async (cells) => focus(await shot('./frame.mjs', 'frame', { mood, layer: 'bg', cells }), W, H, { from: 10.8, to: 18, radius: 12 }), A = await view('162635'), L = layer(A, await view('1626354'), W, H), q = await shot('./frame.mjs', 'frame', { mood, layer: 'disc' }); await save(n('scene-aligne'), A, W, H, 66); await save(n('scene-aligne-disc'), q, W, H, 78, cutOut(q)); await save(n('scene-aligne-done'), L, W, H, 78, cutOut(L)); }
+  if (want(n('nap'))) { const top = 96, q = await focus(await shot('./start.mjs', 'start', { mood, set: 'nap', place: 'garden' }), W, H, { from: 10.3, to: 14.5, radius: 13 }); await save(n('nap'), q, W, H, 66, { left: 0, top, width: W, height: 840 }); }
 }
 const ID = { damier: 'dames', aligne: 'aligne-4', saut: 'petit-saut', nombres: 'jardin-des-nombres' };
 for (const id of NAMES) { const name = `box-${ID[id] ?? id}`; if (want(name)) await save(name, await shot('./covers.mjs', 'cover', { id }, 264, 330), 264, 330, 74); }
