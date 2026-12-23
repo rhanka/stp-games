@@ -314,12 +314,10 @@ const buffet: Picture = {
   },
 };
 
-export const pictures: Readonly<Record<string, Picture>> = { salle, buffet };
+/** The same room, before anything can be done there but run. */
+const entree: Picture = { spots: { courir: DOOR }, draw: salle.draw };
 
-/** The things and the options, as line drawings. later.ts adds those that come with its places. */
-export const icons: Record<string, string> = {
-  laine: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M5 9c5-1 10 1 13 8M7 6c5 0 9 3 12 7M5 14c3 0 6 2 8 6M18 18l3 3',
-  aimant: 'M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4',
-  'canne-a-cle': 'M4 3c6 0 8 3 8 8M9 11v5a3 3 0 0 0 6 0v-5h-2v5a1 1 0 0 1-2 0v-5zM4 3v3',
-  'avis-papier': 'M6 3h12v18l-2-1.500-2 1.500-2-1.500-2 1.500-2-1.500L6 21zM9 7h6M9 11h6M9 15h4',
-};
+export const pictures: Readonly<Record<string, Picture>> = { entree, salle, buffet };
+
+/** The things and the options, as line drawings: later.ts brings them all. Until then, their names alone are shown. */
+export const icons: Record<string, string> = {};
