@@ -39,6 +39,7 @@ const WORLDS: Readonly<Record<string, WorldId>> = {
   course: 'neons',
   degringolade: 'neons',
   'course/plage': 'rivage',
+  'degringolade/plage': 'rivage',
   'course/montagne': 'canyon',
   'poudre-d-escampette': 'fanfare', // the band of the village waits at the finish
 };

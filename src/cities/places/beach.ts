@@ -12,6 +12,8 @@ import { boat, hut, palm, parasol, pine, rock, watchTower } from './seaBricks';
 const path: Path = pathOf(BEACH_KNOTS);
 /** Where each part of the lap begins, in metres. */
 export const BEACH_ZONES = { front: 0, pier: 384, raft: 590, mole: 648, port: 925, dunes: 1080, tunnel: 1738, wet: 1896, dry: 2052 } as const;
+/** In the raft: metres of the lap where nothing floats, beyond so many metres to the right of the line. */
+export const BEACH_GAP = { from: 593, to: 615, right: -1.5 } as const;
 type Zone = keyof typeof BEACH_ZONES;
 const ORDER = Object.entries(BEACH_ZONES) as [Zone, number][];
 export const zoneAt = (s: number): Zone => {
@@ -72,15 +74,15 @@ function ground(site: Site): void {
     }
     if (!site.road || site.bare(s)) continue;
     if (zone === 'pier' || zone === 'raft') {
-      const parts = zone === 'raft' ? 2 : detail > 2 ? 6 : detail > 1 ? 3 : 1;
+      const parts = zone === 'raft' ? 6 : detail > 2 ? 6 : detail > 1 ? 3 : 1;
       for (let i = 0; i < parts; i++) {
         const [p, q] = [s + ((end - s) * i) / parts, s + ((end - s) * (i + 1)) / parts];
         const [a, b] = [edge(p, 1), edge(q, 1)];
-        // The raft is broken: every second part is water between two rows of planks, for who did not jump well.
-        const hole = zone === 'raft' && i === 1;
-        m.use(hole ? 'water' : 'wood', 0, Math.round(p) % 5);
-        const y = hole ? -0.3 : 0;
-        m.face(hole ? nature(site, 'sea') : dim(nature(site, 'wood'), 0.86 + chance(Math.round(p)) * 0.26), up, at(p, -a, y), at(p, a, y), at(q, b, y), at(q, -b, y));
+        // The raft is broken: on its right one sees the water.
+        const hole = p + q > 2 * BEACH_GAP.from && p + q < 2 * BEACH_GAP.to;
+        m.use('wood', 0, Math.round(p) % 5);
+        const [c, d] = hole ? [BEACH_GAP.right, BEACH_GAP.right] : [a, b];
+        m.face(dim(nature(site, 'wood'), 0.86 + chance(Math.round(p)) * 0.26), up, at(p, -a, 0), at(p, c, 0), at(q, d, 0), at(q, -b, 0));
       }
     } else {
       const sand = zone === 'wet' || zone === 'dry';

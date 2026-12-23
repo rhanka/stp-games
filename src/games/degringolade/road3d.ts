@@ -2,7 +2,7 @@
 import { bake } from '../../gl3d/bake';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import { type Paint, paint, Solid } from './solid';
-import { between, PAD, type Place, placeAt, read, roadAt, sideAt, type Track, wrap } from './track';
+import { between, PAD, type Place, placeAt, read, roadAt, sideAt, type Track, WEDGE, wrap } from './track';
 
 export interface RoadPaints {
   readonly road: Paint;
@@ -25,12 +25,6 @@ const STEP = 3;
 const WHITE = paint(0xdfe4ff, 'matte', 0.55);
 const RAIL = 40;
 
-/** Of the marks over the road of a city, at night. */
-export const INK: RoadPaints = {
-  road: paint(0x1b1d2e, 'satin'), rough: paint(0x4a4038, 'earth'), line: paint(0xdce8ff, 'matte', 1.1), dash: paint(0x8f9ad0, 'matte', 0.7),
-  kerbs: [paint(0xe23a30, 'satin', 0.4), paint(0xe8edff, 'satin', 0.35)], wall: paint(0x2b2a4c), rail: paint(0x9fc3ff, 'matte', 1.2), under: paint(0x1b1a36, 'stone'),
-  accent: paint(0xff4f45, 'matte', 1.5), board: paint(0x14132a),
-};
 /** Whether there is a ramp from `s` to `long` metres after it: the race draws the road there. */
 export const rampAt = (track: Track, s: number, long: number): boolean =>
   track.circuit.ramps.some(({ at, long: metres }) => wrap(track, s - Math.round(at * track.length) + long + 2) < metres + long + 4);
@@ -109,6 +103,30 @@ function road(over: boolean, solid: Solid, INK: RoadPaints, track: Track, at: Po
 }
 
 
+/** A ramp on the right half of the road, and on the left half arrows that go on: one sees from afar that there are two ways. */
+function forked(solid: Solid, INK: RoadPaints, track: Track, at: Point): void {
+  const { fork } = track;
+  if (!fork) return;
+  const { s: foot, long, from, water, back } = fork;
+  const end = foot + long - 0.02;
+  const edge = (s: number) => sideAt(track, s, 1) + 0.9;
+  const under = at(foot, 0, -50);
+  const count = 7;
+  for (let i = 0; i < count; i++) {
+    const [a, b] = [i, i + 1].map((k) => foot + ((end - foot) * k) / count);
+    const color = i % 2 ? INK.accent : INK.board;
+    solid.face(color, under, at(a, from + WEDGE, 0), at(a, edge(a), 0), at(b, edge(b), 0), at(b, from + WEDGE, 0));
+    solid.face(INK.board, under, at(a, from, 0), at(a, from + WEDGE, 0), at(b, from + WEDGE, 0), at(b, from, 0));
+  }
+  solid.face(INK.board, at(foot, 3, 0), at(end, from, 0), at(end, from + WEDGE, 0), at(end, edge(end), 0), at(end + 0.1, edge(end), 0), at(end + 0.1, from, 0));
+  const last = foot + water[0] + water[1];
+  // The line between the two ways, then along the water.
+  for (let s = foot - 36; s < last; s += 3) solid.face(INK.line, under, at(s, from - 0.35, 0.02), at(s, from - 0.05, 0.02), at(s + (s < foot ? 1.8 : 3), from - 0.05, 0.02), at(s + (s < foot ? 1.8 : 3), from - 0.35, 0.02));
+  for (let s = foot - 34; s < last; s += 8) for (const side of [-1, 1]) {
+    solid.face(INK.line, under, at(s, back + side * 1.5, 0.03), at(s + 1.2, back + side * 1.5, 0.03), at(s + 3.2, back, 0.03), at(s + 2, back, 0.03));
+  }
+}
+
 function pads(solid: Solid, INK: RoadPaints, track: Track, at: Point, from: number, to: number): void {
   for (const pad of track.pads) {
     if (pad.s < from || pad.s >= to) continue;
@@ -143,6 +161,7 @@ export function drawMarks(r3: Renderer3D, track: Track, ink: RoadPaints): void {
       const s = Math.round(share * track.length);
       road(false, solid, ink, track, at, s - 9, s + long + 9);
     }
+    forked(solid, ink, track, at);
     pads(solid, ink, track, at, 0, track.length);
     gantry(solid, ink, track, at);
     solid.draw(into);

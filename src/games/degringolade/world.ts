@@ -6,11 +6,23 @@ import type { Theme } from '../../cities/theme';
 import { language } from '../../core/i18n';
 import type { Mood } from '../../gl3d/moods';
 import type { Renderer3D } from '../../gl3d/types';
-import { drawMarks, INK, rampAt } from './road3d';
-import { sideAt, type Track } from './track';
+import { drawMarks, rampAt, type RoadPaints } from './road3d';
+import type { Solid } from './solid';
+import { type Circuit, sideAt, type Track } from './track';
 
-/** What each file of `parts/` gives: where, and in which light. */
-export interface Part { readonly place: Place; readonly theme: Theme; readonly mood: Mood }
+/** What each file of `parts/` gives: where, in which light, and all that the race has there alone. */
+export interface Part {
+  readonly place: Place;
+  readonly theme: Theme;
+  readonly mood: Mood;
+  readonly circuit: Circuit;
+  /** What the race paints on the road. */
+  readonly ink: RoadPaints;
+  /** At night the machines light the road. */
+  readonly lamps?: true;
+  /** What rolls down the road once in each lap. */
+  readonly danger: (solid: Solid) => void;
+}
 
 export interface World {
   readonly mood: Mood;
@@ -24,14 +36,14 @@ export function pathOfPlace({ circuit: { line }, length, x, z, high, half, wayX,
   return { length, x: back(x), z: back(z), high: back(high), half: back(half), wayX: back(wayX), wayZ: back(wayZ) };
 }
 
-export function createWorld({ place, theme, mood }: Part, track: Track): World {
+export function createWorld({ place, theme, mood, ink }: Part, track: Track): World {
   const { line } = track.circuit;
   const city = createCity(place, theme, pathOfPlace(track), { edge: (s, side) => sideAt(track, s - line, side), bare: (s) => rampAt(track, s - line, 6), language });
   return {
     mood,
     draw(r3, sight, s, warm) {
       drawCity(r3, city, sight, s + line, warm);
-      drawMarks(r3, track, INK);
+      drawMarks(r3, track, ink);
     },
   };
 }

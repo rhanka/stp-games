@@ -204,3 +204,62 @@ describe('powers', () => {
 });
 
 it('counts the seconds before the start', () => expect(raceOf(1).time).toBe(-COUNT));
+
+describe('two ways', () => {
+  const beach = trackOf('plage');
+  const fork = beach.fork!;
+  /** Alone, on a straight line at this place of the road, from 12 metres before the ramp. */
+  function cross(level: Level, d: number, speed: number) {
+    const race = createRace({ circuit: 'plage', level, seed: 1, karts: [{ kart: 'comete', pilot: 'suie' }] });
+    race.time = 5;
+    const [kart] = race.karts;
+    Object.assign(kart, { s: fork.s - 12, d, vs: speed });
+    const told: string[] = [];
+    let swam = 0;
+    while (kart.s < fork.s + 90 && race.time < 20) {
+      step(race, [none()]);
+      if (kart.wet > 0) swam += 1 / 60;
+      told.push(...race.events.map(({ type }) => type));
+    }
+    return { told, swam, time: race.time - 5, kart };
+  }
+
+  it('flies over the water with some speed, falls without it, and the planks are dry at any speed', () => {
+    for (const level of ['nuit', 'normal', 'fou'] as const) {
+      const { top } = LEVELS[level];
+      expect(cross(level, 3.5, top * 1.25).told, `${level}, after a pad`).not.toContain('splash');
+      expect(cross(level, 3.5, 18).told, `${level}, slow`).toContain('splash');
+      for (const speed of [12, top, top * 1.36]) expect(cross(level, fork.back, speed).told, `${level}, planks at ${speed}`).not.toContain('splash');
+    }
+  });
+
+  it('gives back who fell on the planks, sooner at the slowest speed', () => {
+    const [slow, middle, fast] = (['nuit', 'normal', 'fou'] as const).map((level) => cross(level, 3.5, 18));
+    for (const { told, kart } of [slow, middle, fast]) {
+      expect(told.filter((type) => type === 'splash')).toHaveLength(1);
+      expect(told).toContain('back');
+      expect(kart.wet).toBe(0);
+      expect(kart.d).toBeLessThan(fork.from);
+    }
+    expect(slow.swam).toBeLessThan(1.4);
+    expect(slow.swam).toBeLessThan(middle.swam);
+    expect(middle.swam).toBeLessThan(fast.swam);
+  });
+
+  it('is raced to its end by the computer at the three speeds, which falls now and then at most', () => {
+    for (const level of ['nuit', 'normal', 'fou'] as const) {
+      const race = createRace({ circuit: 'plage', level, seed: 4, karts: FIELD.map(([kart, pilot]) => ({ kart, pilot })) });
+      let falls = 0;
+      let jumps = 0;
+      while (!isOver(race) && race.time < 400) {
+        step(race, race.karts.map(() => null));
+        falls += race.events.filter(({ type }) => type === 'splash').length;
+        for (const { kart, type } of race.events) if (type === 'jump' && race.karts[kart].d > fork.from) jumps++;
+      }
+      expect(isOver(race), level).toBe(true);
+      expect(falls, `${level}: falls of seven in three laps`).toBeLessThanOrEqual(5);
+      if (level !== 'nuit') expect(jumps, level).toBeGreaterThan(2);
+      expect(Math.max(...race.karts.map(({ finish }) => finish!)), level).toBeLessThan({ nuit: 270, normal: 230, fou: 200 }[level]);
+    }
+  });
+});

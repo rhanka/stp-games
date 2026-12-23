@@ -65,7 +65,18 @@ export function think(race: Race, track: Track, seat: number): Command {
     const far = other.s - kart.s;
     if (other !== kart && far > 1 && far < 9 && Math.abs(other.d - goal) < 2 && other.vs < kart.vs + 1) goal = other.d + (other.d > goal ? -2.4 : 2.4);
   }
-  goal = clamp(goal, -half, half);
+  // Where the road is in two: the good ones jump when they are fast enough, and nobody changes his mind at the last moment.
+  let [low, high] = [-half, half];
+  const { fork } = track;
+  if (fork) {
+    const far = wrap(track, fork.s + fork.water[0] + fork.water[1] - at);
+    if (far < 120) {
+      const jumps = far < 58 ? kart.d > fork.from : kart.vs > LEVELS[race.level].top * 0.8 && skill > 0.32 + 0.14 * ((seat + Math.floor(kart.s / track.length)) % 3);
+      if (jumps) low = fork.from + 2.4;
+      else high = fork.from - 1.4;
+    }
+  }
+  goal = clamp(goal, low, high);
 
   // The curve that brings it there, then the thumb that asks for it.
   const way = kart.vd / speed;
