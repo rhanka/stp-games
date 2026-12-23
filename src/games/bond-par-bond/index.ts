@@ -351,8 +351,8 @@ function create(ctx: GameContext): GameInstance {
     }
   };
 
-  /** Says what the arrows point at. Only the keyboard comes here: a finger sees what it touches. */
-  const tellFocus = () => {
+  /** Says what the arrows point at, `before` they moved too. Only the keyboard comes here: a finger sees what it touches. */
+  const tellFocus = (side: -1 | 1, before: string | null) => {
     const [kind, value] = (shown.focus ?? '').split(':');
     const place = Number(value);
     if (kind === 'card') {
@@ -360,8 +360,12 @@ function create(ctx: GameContext): GameInstance {
       // Its place too: two cards can have the same number, and a status that stays the same is not read again.
       if (cards.includes(place)) said.value = texts.atCard(hand()[place], cards.indexOf(place) + 1, cards.length);
     } else if (kind === 'stone') {
-      const holds = place === round.state.at + shown.steps ? 'frog' : showsBerry(shown, place) ? 'berry' : place === round.state.crossing.length ? 'flag' : 'nothing';
-      said.value = texts.atStone(place, showsNumber(shown, place), holds);
+      const holds = showsBerry(shown, place) ? 'berry' : place === round.state.crossing.length ? 'flag' : 'nothing';
+      if (showsNumber(shown, place)) said.value = texts.atStone(place, place === round.state.at + shown.steps ? 'frog' : holds);
+      else if (shown.focus !== before) { // at the end of the row, the arrows went nowhere
+        const first = texts.atBlank(side, holds, false);
+        said.value = first === said.value ? texts.atBlank(side, holds, true) : first;
+      }
     } else if (kind === 'undo' || kind === 'restart') said.value = texts.atButton(texts[kind]);
   };
 
@@ -386,8 +390,9 @@ function create(ctx: GameContext): GameInstance {
           said.value = texts.start;
         } else goBack(false);
       } else {
+        const before = shown.focus;
         moveFocus(event.action);
-        tellFocus();
+        tellFocus(event.action === 'left' ? -1 : 1, before);
       }
       return;
     }

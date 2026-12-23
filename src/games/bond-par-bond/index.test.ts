@@ -268,16 +268,26 @@ it('says what the arrows of the keyboard point at, and nothing of it to a finger
   expect(touched.status.value).toBe(fr.chosen(3));
 });
 
-it('tells a stone without its number from the last brass one: the number is what is looked for', () => {
-  const game = create({ niveau: 'b' }, 1, '20|2,2,3,4,4,5|19||');
+it('gives neither the number nor the distance of a stone whose number is hidden: this is what the child counts', () => {
+  const game = create({ niveau: 'b' }, 1, '20|2,2,3,4,4,5|8||');
   press(game, 'right'); // shows the outline on the first card
   for (let hops = 0; hops < 2; hops++) { // two exact hops of 2, and the numbers go
     for (const action of ['primary', 'right', 'right', 'primary'] as const) press(game, action);
     advance(game, 3);
   }
   press(game, 'primary');
-  const said = Array.from({ length: 4 }, () => (press(game, 'right'), game.status.value));
-  expect(said).toEqual(['Caillou 5.', '1 caillou après le 5.', '2 cailloux après le 5.', '3 cailloux après le 5.']);
+  const after = (action: 'left' | 'right') => (press(game, action), game.status.value);
+  // Two stones in a row never have the same sentence: it would not be read again.
+  expect((['right', 'right', 'right', 'right', 'left', 'left', 'left', 'left'] as const).map(after)).toEqual([
+    'Caillou 5.', 'Caillou sans numéro à droite.', 'À droite, caillou sans numéro.', 'Caillou sans numéro à droite, baie.',
+    'Caillou sans numéro à gauche.', 'À gauche, caillou sans numéro.', 'Caillou 5.', 'Caillou 4, la rainette.',
+  ]);
+  const seen = Array.from({ length: 8 }, () => after('right'));
+  expect(seen.at(-1)).toBe(seen.at(-2)); // the end of the row
+  expect(seen.filter((status) => /\d/.test(status)).every((status) => /^Caillou (5|10)\.$/.test(status)), seen.join(' ')).toBe(true); // the brass ones
+  expect([en.atBlank(1, 'nothing', false), en.atBlank(1, 'nothing', true), en.atBlank(-1, 'berry', false)]).toEqual([
+    'Stone with no number, right.', 'Right, stone with no number.', 'Stone with no number, left, a berry.',
+  ]);
 });
 
 it('completes the tutorial by touch and by keyboard', () => {
@@ -339,7 +349,8 @@ it('keeps every status within 38 characters, and the helps within 60, in both la
   for (const t of [fr, en]) {
     const statuses = [t.start, ...t.stepByStep, t.exact(30), `${t.exact(28)} ${t.berry}`, t.startCounted(25), t.off(28), t.nextStone(9), t.berry, t.missed(1), t.missed(3), t.tooFar, t.beyond, t.undone(25), t.crossing(2, 3), t.plan, ...[-2, -1, 1, 6].map(t.chosen),
       ...[-2, -1, 1, 6].map((hops) => t.atCard(hops, 7, 7)), t.atButton(t.undo), t.atButton(t.restart),
-      ...(['frog', 'berry', 'flag', 'nothing'] as const).flatMap((holds) => [t.atStone(0, true, holds), t.atStone(28, true, holds), t.atStone(29, false, holds)])];
+      ...(['frog', 'berry', 'flag', 'nothing'] as const).flatMap((holds) => [t.atStone(0, holds), t.atStone(28, holds)]),
+      ...([-1, 1] as const).flatMap((side) => [t.atBlank(side, 'flag', false), ...(['berry', 'nothing'] as const).flatMap((holds) => [t.atBlank(side, holds, false), t.atBlank(side, holds, true)])])];
     for (const status of statuses) expect(status.length, status).toBeLessThanOrEqual(38);
     for (const { text: help } of sentencesOf(t.tutorial)) expect(help.length, help).toBeLessThanOrEqual(60);
     // The sentences with a number: src/shell/helpWords.test.ts sees the rest, as for every game.

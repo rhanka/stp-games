@@ -26,16 +26,19 @@ export interface Texts {
   plan: string;
   /** What the arrows of the keyboard point at: a card, by its hops and its place among those left. */
   atCard: (hops: number, place: number, total: number) => string;
-  /** A stone without its number is told from the last brass one, as it is seen: its number is what the player looks for. */
-  atStone: (stone: number, numbered: boolean, holds: 'frog' | 'berry' | 'flag' | 'nothing') => string;
+  /** A stone whose number is on show. */
+  atStone: (stone: number, holds: 'frog' | 'berry' | 'flag' | 'nothing') => string;
+  /**
+   * A stone whose number is hidden, and the way the arrows went: neither its number nor its distance, which are what the player counts.
+   * `again` is the same in other words: a status that stays the same is not read again.
+   */
+  atBlank: (side: -1 | 1, holds: 'berry' | 'flag' | 'nothing', again: boolean) => string;
   atButton: (name: string) => string;
   undo: string;
   restart: string;
   won: (crossings: number) => string;
   tutorial: readonly { readonly text: string; readonly keys: string }[];
 }
-
-const after = (stone: number) => [stone % 5, stone - (stone % 5)] as const;
 
 export const fr: Texts = {
   title: 'Bond par bond',
@@ -72,10 +75,12 @@ export const fr: Texts = {
     const count = Math.abs(hops);
     return `${count} ${count > 1 ? 'bonds' : 'bond'}${hops < 0 ? ' en arrière' : ''}, carte ${place} sur ${total}.`;
   },
-  atStone: (stone, numbered, holds) => {
-    const [more, brass] = after(stone);
-    const name = stone === 0 ? 'La rive' : numbered ? `Caillou ${stone}` : `${more} ${more > 1 ? 'cailloux' : 'caillou'} après le ${brass}`;
-    return `${name}${{ frog: ', la rainette', berry: ', une baie', flag: ', le drapeau', nothing: '' }[holds]}.`;
+  atStone: (stone, holds) =>
+    `${stone === 0 ? 'La rive' : `Caillou ${stone}`}${{ frog: ', la rainette', berry: ', une baie', flag: ', le drapeau', nothing: '' }[holds]}.`,
+  atBlank: (side, holds, again) => {
+    const way = side < 0 ? 'à gauche' : 'à droite';
+    const what = { berry: ', baie', flag: ', drapeau', nothing: '' }[holds];
+    return again ? `${side < 0 ? 'À gauche' : 'À droite'}, caillou sans numéro${what}.` : `Caillou sans numéro ${way}${what}.`;
   },
   atButton: (name) => `Bouton ${name}.`,
   undo: 'Annuler',
@@ -123,10 +128,12 @@ export const en: Texts = {
     const count = Math.abs(hops);
     return `${count} ${count > 1 ? 'hops' : 'hop'}${hops < 0 ? ' back' : ''}, card ${place} of ${total}.`;
   },
-  atStone: (stone, numbered, holds) => {
-    const [more, brass] = after(stone);
-    const name = stone === 0 ? 'The bank' : numbered ? `Stone ${stone}` : `${more} ${more > 1 ? 'stones' : 'stone'} after ${brass}`;
-    return `${name}${{ frog: ', the frog', berry: ', a berry', flag: ', the flag', nothing: '' }[holds]}.`;
+  atStone: (stone, holds) =>
+    `${stone === 0 ? 'The bank' : `Stone ${stone}`}${{ frog: ', the frog', berry: ', a berry', flag: ', the flag', nothing: '' }[holds]}.`,
+  atBlank: (side, holds, again) => {
+    const way = side < 0 ? 'left' : 'right';
+    const what = { berry: ', a berry', flag: ', the flag', nothing: '' }[holds];
+    return again ? `${side < 0 ? 'Left' : 'Right'}, stone with no number${what}.` : `Stone with no number, ${way}${what}.`;
   },
   atButton: (name) => `${name} button.`,
   undo: 'Undo',

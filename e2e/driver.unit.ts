@@ -2,7 +2,7 @@
 import { deflateSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { Driver } from './driver';
+import { DRAWN_LIMIT, Driver } from './driver';
 
 /** A picture of 40 x 40 pixels, of one colour or with a square in it, as Chromium writes them. */
 function png(drawn: boolean): Buffer {
@@ -40,7 +40,7 @@ async function check(picture: (n: number) => readonly [milliseconds: number, dra
   const driver = new Driver(page as unknown as Page, 'phone', 'any');
   const said = driver.expectDrawn().then(() => 'drawn', (error: Error) => error.message);
   await vi.runAllTimersAsync();
-  return { said: await said, looks, limit: driver.effectLimit };
+  return { said: await said, looks };
 }
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -54,10 +54,21 @@ test('a canvas that is drawn passes, even when its first look is slow and comes 
 });
 
 test('a look that is too slow is told as such, with its time, not as a blank canvas', async () => {
-  const { said, limit } = await check(() => [600_000, true]);
-  expect(limit).toBe(48_000);
-  expect(said).toBe('the look at the canvas is too slow: not done after 48.0 s, with 0 done before it');
-  expect((await check((n) => [n === 0 ? 200 : 60_000, n > 0])).said).toBe('the look at the canvas is too slow: not done after 47.5 s, with 1 done before it');
+  expect(DRAWN_LIMIT).toBeGreaterThan(3 * 6200 + 2 * 250);
+  expect((await check(() => [600_000, true])).said).toBe('the look at the canvas is too slow: not done after 24.0 s, with 0 done before it');
+  expect((await check((n) => [n === 0 ? 200 : 60_000, n > 0])).said).toBe('the look at the canvas is too slow: not done after 23.6 s, with 1 done before it');
+  // Stuck in the second half of the time, after looks that were quicker.
+  expect((await check((n) => [n < 6 ? 2000 : 60_000, false])).said).toBe('the look at the canvas is too slow: not done after 10.5 s, with 6 done before it');
+});
+
+test('a slow look at a canvas that passes is written in the log, once, with its time', async () => {
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  await check((n) => [6200, n > 0]);
+  expect(log.mock.calls).toEqual([]);
+  await check(() => [12_300, true]);
+  await check((n) => [n === 0 ? 11_000 : 200, n > 0]); // the slow look is not the one that passes
+  expect(log.mock.calls).toEqual([['phone › any: slow look at the canvas 12.3 s'], ['phone › any: slow look at the canvas 11.0 s']]);
+  log.mockRestore();
 });
 
 test('a canvas that stays blank fails, and is told as blank, on a slow runner too', async () => {
