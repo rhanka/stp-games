@@ -20,7 +20,8 @@ export type ViewEvent =
 
 export type InputEvent =
   | { type: 'action'; action: Action; phase: 'down' | 'up' }
-  | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number } // logical units
+  /** Logical units. `finger` only in a game that declares `fingers`: the number of a finger stays the same until it leaves. */
+  | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number; finger?: 0 | 1 }
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
 export interface GameMeta {
@@ -35,8 +36,11 @@ export interface GameMeta {
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
   weight?: 'light' | 'large';       // light when missing: kept offline with the app; large: downloaded when the player asks
+  parts?: { option: string; first: string }; // each choice of this option has a file parts/<value>.ts, loaded when it is chosen; `first`, the default, comes with the game
   energy?: Energy;                  // src/core/energy.ts; by category when missing
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
+  fingers?: 2;                      // a second finger plays too; one is always enough. Not for a view that two fingers turn
+  draft?: true;                     // not finished: opens only by its direct link, and no list shows it
   tutorial?: TutorialStep[];        // three to six steps; without it, "Comment jouer" shows the rules
 }
 
@@ -68,6 +72,7 @@ export interface GameOption {
 export interface GameContext {
   random(): number;                 // seeded; never use Math.random
   options: Readonly<Record<string, string>>;
+  part?: unknown;                   // a game with `parts`: the default export of the file of the chosen one
   prepared?: string;                // tutorial only: position to start from
   did?(action: string): void;       // tutorial only: names what the player has just achieved
 }
@@ -84,18 +89,23 @@ export interface GameView {
   show(view: '2d' | '3d'): void;
 }
 
+/** The step of a round, all the time on screen: "Le fortin", 26 characters at most, and "2/4". A new object only when one of them changes. */
+export interface Chapter { readonly name: string; readonly count: string }
+
 export interface GameInstance {
   status: ReadonlySignal<string>;           // French, shown and announced (aria-live)
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
-  hint?: ReadonlySignal<string>;
+  hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
   /** True while the scene itself writes what the status says: the page then keeps it for the screen readers, and shows the hint alone. */
-  written?: ReadonlySignal<boolean>;            // French help of the moment, 60 characters at most, '' for none
+  written?: ReadonlySignal<boolean>;
   input(event: InputEvent): void;
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
   render(r: Renderer): void;                // draws only, no state change
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
+  target3d?(target: Rect): Rect | null;     // where the `target` of a tutorial step is seen in 3D now; null while 2D is shown
+  chapter?: ReadonlySignal<Chapter>;        // a round told in steps: shown by the shell in the place of the name of the game
   view?: GameView;                          // only for a view that changes inside the round
   turn?: ReadonlySignal<0 | 1>;             // who plays, for two players in turn: 0 is the side that starts. Shown by the shell
   robot?: 0 | 1;                            // the one of the two that the computer plays, if any

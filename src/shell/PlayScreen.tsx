@@ -34,7 +34,7 @@ interface PlayScreenProps {
 
 export function PlayScreen({ meta, session, state, minutes, rank, onHelp, onEasier, onView }: PlayScreenProps) {
   const { game, phase } = state;
-  const message = useMessage(game, phase !== 'playing');
+  const message = useMessage(game, phase !== 'playing', meta.fingers === 2);
 
   useEffect(() => {
     const pauseWhenHidden = () => {
@@ -89,7 +89,7 @@ export function PlayScreen({ meta, session, state, minutes, rank, onHelp, onEasi
         <GameCanvas
           meta={meta}
           session={session}
-          controls={game.view && <ViewControls view={game.view} session={session} onView={onView} />}
+          controls={game.view && <ViewControls view={game.view} session={session} turns={meta.fingers !== 2} onView={onView} />}
           onTouch={message.close}
           message={(
             <>
@@ -106,8 +106,8 @@ export function PlayScreen({ meta, session, state, minutes, rank, onHelp, onEasi
 }
 
 /** What the game says, followed for the time of a round. */
-function useMessage(game: GameInstance, held: boolean): RoundMessage {
-  const message = useMemo(createRoundMessage, [game]);
+function useMessage(game: GameInstance, held: boolean, busy: boolean): RoundMessage {
+  const message = useMemo(() => createRoundMessage(busy), [game]);
   useEffect(() => message.stop, [message]);
   useEffect(() => message.hold(held), [message, held]);
   const told = toldBy(game);

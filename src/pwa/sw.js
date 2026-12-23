@@ -4,7 +4,7 @@
  *
  * Two kinds of caches
  * - One for each version: the page, the catalogue and the small games, all of them.
- * - One for the large games, common to the versions. The page downloads a large game when the player asks
+ * - One for the large games and the parts of the games, common to the versions. The page downloads one when the player asks
  *   (src/pwa/library.ts) and marks it as kept.
  *
  * Life of a version
@@ -32,7 +32,7 @@ const RETIRED = false;
 const VERSION = '__VERSION__';
 /** Pairs of relative URL and integrity. './' stands for index.html. */
 const FILES = '__FILES__';
-/** The files that only large games need: for each game, the same pairs. */
+/** The files that only large games and parts need: for each one, the same pairs. */
 const GAMES = '__GAMES__';
 
 const BASE = new URL('./', self.location.href).href;
@@ -77,7 +77,7 @@ async function fill(name, files) {
   }));
 }
 
-/** The files of the large games that the player keeps on this device. */
+/** The files of the large games and of the parts that the player keeps on this device. */
 async function keptFiles() {
   if (!(await caches.has(GAMES_CACHE))) return [];
   const kept = await Promise.all(Object.entries(GAMES).map(async ([id, files]) => ((await find(GAMES_CACHE, keptMark(id))) ? absolute(files) : [])));
@@ -120,7 +120,7 @@ async function clean(script, asking) {
   return true;
 }
 
-/** A file of this version, or one that a page of an older version still needs, or a large game. */
+/** A file of this version, or one that a page of an older version still needs, or a large game, or a part. */
 async function answer(url, request) {
   const own = urls.has(url) ? await find(CACHE, url) : undefined;
   if (own) return own;

@@ -4,16 +4,18 @@ import { sidesOf } from './theme/sides';
 
 interface CapsuleProps {
   meta: Pick<GameMeta, 'id' | 'title'>;
-  game: Pick<GameInstance, 'score' | 'turn' | 'robot'>;
+  game: Pick<GameInstance, 'score' | 'turn' | 'robot' | 'chapter'>;
   /** Shows the message of the moment again. */
   onAgain(): void;
 }
 
-/** At the top of a round: the name of the game, whole, with who plays or the score. */
+/** At the top of a round: the name of the game, whole, or the step that the round has reached, with who plays or the score. */
 export function Capsule({ meta, game, onAgain }: CapsuleProps) {
   const score = game.score.value;
   const turn = game.turn?.value;
-  const name = <span class="g-capsule-name" style={{ '--g-letters': meta.title.length }}>{meta.title}</span>;
+  const chapter = game.chapter?.value;
+  const words = chapter ? `${chapter.name} ${chapter.count}` : meta.title;
+  const name = <span class="g-capsule-name" style={{ '--g-letters': words.length }}>{words}</span>;
   return (
     <button type="button" class={turn === undefined ? 'g-capsule' : 'g-capsule g-duel'} onClick={onAgain}>
       {turn === undefined ? (
