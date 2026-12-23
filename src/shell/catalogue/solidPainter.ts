@@ -1,0 +1,166 @@
+// Draws the boxes that the games have made themselves, with one WebGL context for all of them. A script apart: a shelf where every box is painted never asks for it.
+import { link } from '../../gl/program';
+import { contextRestored, drawPrint } from './painter';
+import { ASPECT, eyeMatrix, FLOATS, lightMatrix, linear, meshOf, placeOf, roomMesh, type Solid, type SolidMesh, SUN } from './solid';
+import { FRAGMENT, LIGHT_FRAGMENT, LIGHT_VERTEX, VERTEX } from './solidShaders';
+
+const MAP = 1024;
+/** Pixels of a print for its width. */
+const PRINT = 256;
+const NAMES = ['place', 'seen', 'eye', 'near', 'far', 'night', 'color', 'look', 'print', 'sunMap', 'skyMap', 'sun', 'sky'] as const;
+
+function start(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'low-power' });
+  if (!gl) throw new Error('WebGL2 is not available');
+  const programs = [link(gl, LIGHT_VERTEX, LIGHT_FRAGMENT), link(gl, VERTEX, FRAGMENT)] as const;
+  const at = programs.map((program) => Object.fromEntries(NAMES.map((name) => [name, gl.getUniformLocation(program, name)])) as Record<(typeof NAMES)[number], WebGLUniformLocation | null>);
+  const maps = [0, 1].map(() => {
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, MAP, MAP);
+    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]] as const) gl.texParameteri(gl.TEXTURE_2D, name, value);
+    const frame = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texture, 0);
+    gl.drawBuffers([gl.NONE]);
+    return { texture, frame };
+  });
+  const load = ({ vertices, indices }: SolidMesh) => {
+    const [array, ...buffers] = [gl.createVertexArray(), gl.createBuffer(), gl.createBuffer()];
+    gl.bindVertexArray(array);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]);
+    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[1]);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+    for (let i = 0; i < FLOATS / 3; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 3, gl.FLOAT, false, FLOATS * 4, i * 12);
+    }
+    return {
+      draw: () => gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0),
+      array,
+      free: () => {
+        gl.deleteVertexArray(array);
+        for (const buffer of buffers) gl.deleteBuffer(buffer);
+      },
+    };
+  };
+  const room = load(roomMesh());
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);
+  return { gl, programs, at, maps, load, room };
+}
+
+const source = document.createElement('canvas');
+let shared: ReturnType<typeof start> | null | undefined;
+source.addEventListener('webglcontextlost', (event) => event.preventDefault());
+source.addEventListener('webglcontextrestored', () => {
+  shared = undefined;
+  contextRestored.value++;
+});
+
+const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+
+/** Draws a box on `target`, `width` pixels wide. False when the device cannot: the plain ground of the box stays. */
+export function paintSolid(solid: Solid, target: HTMLCanvasElement, width: number): boolean {
+  if (shared === undefined) {
+    try {
+      shared = start(source);
+    } catch (error) {
+      console.error(error);
+      shared = null;
+    }
+  }
+  if (!shared || shared.gl.isContextLost()) return false;
+  const frees: (() => void)[] = [];
+  try {
+    draw(shared, solid, target, width, frees);
+    return !shared.gl.isContextLost();
+  } catch (error) {
+    // A faulty box must not hold back those that wait behind it.
+    console.error(error);
+    return false;
+  } finally {
+    for (const free of frees) free();
+  }
+}
+
+/** Puts in `frees` what gives back the memory of each thing, as soon as the thing is made. */
+function draw({ gl, programs, at, maps, load, room }: ReturnType<typeof start>, solid: Solid, target: HTMLCanvasElement, width: number, frees: (() => void)[]) {
+  const height = Math.round(width / ASPECT);
+  const meshes = solid.shapes.map((shape) => {
+    const mesh = load(meshOf(shape));
+    frees.push(mesh.free);
+    return mesh;
+  });
+  const places = solid.parts.map(placeOf);
+  gl.activeTexture(gl.TEXTURE0);
+  const prints = solid.prints.map((print) => {
+    const drawn = drawPrint(print, PRINT);
+    const texture = gl.createTexture();
+    frees.push(() => gl.deleteTexture(texture));
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    if (!drawn) return texture; // the thing keeps a plain dark side
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawn);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return texture;
+  });
+
+  const lights = [lightMatrix(SUN), lightMatrix([0, 1, 0])];
+  gl.useProgram(programs[0]);
+  gl.viewport(0, 0, MAP, MAP);
+  lights.forEach((light, i) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, maps[i].frame);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix4fv(at[0].seen, false, light);
+    solid.parts.forEach((part, k) => {
+      if (part[3] > 0.5) return; // what gives light casts no shadow
+      gl.uniformMatrix4fv(at[0].place, false, places[k]);
+      gl.bindVertexArray(meshes[part[0]].array);
+      meshes[part[0]].draw();
+    });
+  });
+
+  source.width = width;
+  source.height = height;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, width, height);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(programs[1]);
+  const to = at[1];
+  const [near, far, night, ...eye] = solid.room;
+  gl.uniformMatrix4fv(to.seen, false, eyeMatrix(solid.room));
+  gl.uniformMatrix4fv(to.sun, false, lights[0]);
+  gl.uniformMatrix4fv(to.sky, false, lights[1]);
+  gl.uniform3f(to.eye, eye[0], eye[1], eye[2]);
+  gl.uniform3f(to.near, ...linear(near));
+  gl.uniform3f(to.far, ...linear(far));
+  gl.uniform1f(to.night, night);
+  (['print', 'sunMap', 'skyMap'] as const).forEach((name, i) => {
+    gl.uniform1i(to[name], i);
+    if (i === 0) return;
+    gl.activeTexture(gl.TEXTURE0 + i);
+    gl.bindTexture(gl.TEXTURE_2D, maps[i - 1].texture);
+  });
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniformMatrix4fv(to.place, false, IDENTITY);
+  gl.uniform4f(to.look, 0, 0, 0, 3);
+  gl.bindVertexArray(room.array);
+  room.draw();
+  solid.parts.forEach((part, k) => {
+    const [shape, color, gloss, glow, print] = part;
+    gl.uniformMatrix4fv(to.place, false, places[k]);
+    gl.uniform3f(to.color, ...linear(color));
+    gl.uniform4f(to.look, gloss < 0 ? -1 - gloss : gloss, gloss < 0 ? 1 : 0, glow, print > 0 ? 1 : print < 0 ? 2 : 0);
+    if (print !== 0) gl.bindTexture(gl.TEXTURE_2D, prints[Math.abs(print) - 1]);
+    gl.bindVertexArray(meshes[shape].array);
+    meshes[shape].draw();
+  });
+  gl.bindVertexArray(null);
+  target.width = width;
+  target.height = height;
+  // Before the browser clears the WebGL canvas, which it does between two frames.
+  target.getContext('2d')!.drawImage(source, 0, 0);
+}

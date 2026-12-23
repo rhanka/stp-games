@@ -1,6 +1,5 @@
 /** Meshes that a game makes once, from an outline, and draws with `Renderer3D.mesh`. Build them on first use, never in a frame. */
-import { VERTEX_FLOATS } from './geometry';
-import type { Vec3 } from './types';
+import { VERTEX_FLOATS, type Vec3 } from './types';
 
 export type Point2 = readonly [number, number];
 

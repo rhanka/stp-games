@@ -7,9 +7,10 @@ import { createSolid } from '../solid';
 import { createRecordingRenderer3D } from '../testing';
 import type { MutableVec3 } from '../types';
 import {
-  type BoardCamera, type BoardPieces, type BoardSize, columnX, createBoardCamera, createSeatedCamera, drawBoard, drawCorners, drawDot,
-  drawFrame, drawRing, drawTable, findOpenSpot, firstSides, followSides, pickSquare, projectBadge, projectLabel, pushPiece, rowZ,
+  type BoardCamera, type BoardSize, columnX, createBoardCamera, createSeatedCamera, drawBoard, drawCorners, drawDot, drawFrame, drawRing, drawTable,
+  firstSides, followSides, projectBadge, projectLabel, pushPiece, rowZ,
 } from './board';
+import { type BoardPieces, findOpenSpot, pickSquare } from './touch';
 
 const VIEW = { width: 328, height: 428 };
 const AREA = { x: 0, y: 44, width: 328, height: 334 };

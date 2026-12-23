@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { showsScene } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, tap, testTheme } from '../../core/testing';
 import { createRandom, randomInt } from '../../core/random';
-import { type BoardPieces, columnX, createBoardCamera, createSeatedCamera, findOpenSpot, projectBadge, pushPiece, rowZ } from '../../gl3d/board/board';
+import { columnX, createBoardCamera, createSeatedCamera, projectBadge, pushPiece, rowZ } from '../../gl3d/board/board';
+import { type BoardPieces, findOpenSpot } from '../../gl3d/board/touch';
 import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback } from '../../gl3d/board/playback';
 import { VERTEX_FLOATS } from '../../gl3d/geometry';
@@ -1544,7 +1545,7 @@ describe('from 3D to 2D and back, in the round', () => {
 
   it('leaves the position, the chosen piece, the computer, the numbers of chance and the end as they were', () => {
     const story = (changes: boolean) => {
-      const game = start({ mode: 'ordinateur', camp: 'blancs', niveau: 'moyen' }, undefined, 5);
+      const game = start({ mode: 'ordinateur', camp: 'blancs', niveau: '7' }, undefined, 5);
       const flip = () => {
         if (!changes) return;
         const { selected, targets } = game;

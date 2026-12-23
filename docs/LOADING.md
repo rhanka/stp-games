@@ -51,7 +51,9 @@ settings loads the page again.
 ## The parts of a game
 
 A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
-`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). Today only the pinball has some: its two tables.
+`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). The pinball has two: its tables. Chess has one: `only: ['apprendre']` says that a single choice of the option needs a file, the school. The other
+choices come with the game, and that part is asked for when the player chooses it: the first time, it needs a connection.
+Écris, et hop ! has one, its stories: no option names it, so the page shows no choice, and it comes with the game.
 
 | | First part, the default choice | The others |
 | --- | --- | --- |
@@ -102,7 +104,7 @@ The audio engine, with all its music, is one script that no game has in its list
 and a round does not wait for it: the music comes in once it is there, and a round without it is only silent. The worker keeps it with the app from the first
 visit, so it is there without a connection ([MUSIC.md](MUSIC.md)).
 
-The [voice](VOICE.md) of a game that speaks is a file of that game, as the 3D renderer is: the page has only its button and its paper.
+The [voice](VOICE.md) is a file of the games that speak, as the 3D renderer is of those in 3D: the page has only its button and its paper.
 
 ## Painted pictures
 
@@ -113,11 +115,25 @@ list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>`
 | --- | --- |
 | After the first display | the picture of the week, the shelf, the boxes near the screen (`loading="lazy"`), in the light of the moment |
 | At the start of a game | its place, the shadows and the three characters: 28 to 42 kB |
-| At the install of the worker | all of them, for both lights, with the rest of the version: 350 kB. The device can change its light without a connection |
+| At the install of the worker | all of them, for both lights, with the rest of the version: 387 kB. The device can change its light without a connection |
 
 They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
 sets, which `style-src 'self'` allows too.
+
+## Boxes drawn by the games
+
+A new game draws its box itself ([CATALOGUE.md](CATALOGUE.md)). It is data, by shelf, and a script of 5 kB that draws it: neither is a painted picture.
+
+| When | What |
+| --- | --- |
+| After the first display | the list that says in which file each box is, less than 1 kB |
+| A box comes near the screen | the file of its shelf, 15 kB at most, and the painter with the first one. The worker keeps the file |
+| The player has opened a game | the files of all the other shelves, by the worker (`keepBoxes` in `src/pwa/update.ts`) |
+| At the install of the worker | the painter alone. A new version copies the files that have not changed |
+
+**With 200 games**, 27 of them painted, 173 boxes would weigh 105 to 175 kB, at 0.6 to 1 kB each, in 12 to 15 files. The top of the catalogue shows two or three shelves: 30 to 45 kB, after
+the first display. This is an estimate from the first boxes, not a measure.
 
 ## Several tabs, several versions
 
@@ -157,10 +173,11 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | The 3D part, which the games in 3D share | 20 kB |
 | The sound: engine and music | 14 kB |
 | Painted pictures, for one light | 280 kB |
+| Boxes drawn by the games: one box, one file of a shelf, their painter | 1, 15, 6 kB |
 | One picture: featured game, place, character, box, shadows, part, shelf | 28, 18, 10, 8, 6.5, 5, 2.5 kB |
 | Small game | 40 kB |
 | Petit Saut, a small game with its own limit | 80 kB |
-| One part of a game, not counted in its game | 15 kB |
+| One part of a game, or what it shows later (`later.ts`), not counted in the game | 15 kB |
 | Large game | 8 MB, and 2 MB for one file |
 
 A small game above 40 kB stops the build, unless `OWN_LIMITS` in `src/pwa/packs.ts` gives it a limit, with the reason. Only Petit Saut has one: it is
@@ -171,18 +188,18 @@ A game that becomes large leaves the app: players have to download it again.
 ## Measured sizes
 
 In kB, as transferred, on 23 December 2026. The version of Node changes them by less than 1%: these are
-from an official Node, as on GitHub. The Node of a Linux distribution can show 0.6% less: near a limit, only the first one tells whether the build passes.
+from an official Node 24.18.0; GitHub has an official 22.24.0. The Node of a Linux distribution can show 0.6% less: near a limit, only the first one tells whether the build passes.
 
 | | Size |
 | --- | --- |
-| Page in French, the heavier one, with its scripts, styles and two fonts | 121.3 |
-| The 3D part | 19.8 |
+| Page in French, the heavier one, with its scripts, styles and two fonts | 125.7 |
+| The 3D part | 20.0 |
 | The sound, engine and music | 10.6 |
-| Painted pictures by day, with the 26 boxes, two of them again in English, and the two parts | 236.8 |
-| Painted pictures in the evening, with the same boxes and parts | 244.9 |
-| All of them once, with their addresses | 350.2 |
-| Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces | 29.9 |
-| All the games, with these scripts and the 3D part once | 542.2 |
+| Painted pictures by day, with the 27 boxes, two of them again in English, and the two parts | 241.7 |
+| Painted pictures in the evening, with the same boxes and parts | 249.8 |
+| All of them once, with their addresses | 391.3 |
+| Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces, the voice | 32.2 |
+| All the games, with these scripts and the 3D part once | 652.0 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -192,29 +209,32 @@ The games below are without the 3D part.
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
 | a-sa-place | 29.8 | 18.5 |
-| aligne-4 | 22.4 | 7.4 |
-| asteroides | 28.3 | 25.6 |
-| bond-par-bond | 24.3 | 12.8 |
-| briques | 11.6 | 9.0 |
-| bulles | 24.0 | 23.1 |
-| cascade | 10.1 | 7.2 |
-| course | 21.5 | 18.8 |
-| dames | 30.5 | 12.9 |
+| aligne-4 | 20.2 | 7.4 |
+| asteroides | 28.4 | 25.6 |
+| bac-endormi | 40.0; loaded later: 3.7 | 39.4 |
+| bond-par-bond | 24.4 | 12.8 |
+| briques | 11.7 | 9.0 |
+| bulles | 24.2 | 23.1 |
+| cascade | 10.2 | 7.2 |
+| course | 21.6 | 18.8 |
+| cube | 30.1 | 24.3 |
+| dames | 31.2 | 13.0 |
 | demineur | 11.0 | 8.0 |
-| dix-par-boite | 25.0 | 13.5 |
-| echecs | 36.3 | 18.7 |
-| ecris-et-hop | 34.9 | 23.6 |
-| envahisseurs | 26.1 | 23.4 |
-| flipper | 38.5; its parts: `ile-au-tresor` 13.4, `vingt-mille-lieues` 14.8 | 32.1 |
-| jardin-des-nombres | 8.3 | 5.3 |
-| labyrinthe | 16.3 | 13.8 |
-| mahjong | 17.1 | 15.3 |
-| mot-mystere | 33.2 | 29.6 |
-| paires | 32.6 | 12.5 |
-| petit-saut | 75.0, for a limit of 80 | 71.4 |
+| dix-par-boite | 25.1 | 13.5 |
+| echecs | 38.8; its part: `apprendre` 10.0 | 20.6 |
+| ecris-et-hop | 39.6; its part: `histoires` 14.8 | 26.7 |
+| envahisseurs | 26.2 | 23.4 |
+| flipper | 38.8; its parts: `ile-au-tresor` 13.5, `vingt-mille-lieues` 15.0 | 32.4 |
+| jardin-des-nombres | 8.4 | 5.3 |
+| labyrinthe | 18.8 | 14.7 |
+| mahjong | 17.2 | 15.3 |
+| mot-mystere | 33.3 | 29.6 |
+| paires | 30.5 | 12.5 |
+| petit-saut | 75.5, for a limit of 80 | 71.2 |
 | poudre-d-escampette | 38.6; its parts: `descente` 4.1, `jour` 3.6, `libre` 4.4 | 31.1 |
-| reversi | 25.4 | 8.8 |
-| serpent | 8.9 | 5.9 |
-| solitaire | 39.9 | 18.8 |
+| reversi | 23.3 | 8.8 |
+| serpent | 9.0 | 5.9 |
+| solitaire | 37.7 | 18.7 |
 | sudoku | 16.0 | 13.0 |
-| verger | 19.7 | 17.2 |
+| un-chat-par-jardin | 35.6 | 25.0 |
+| verger | 19.8 | 17.2 |

@@ -57,6 +57,19 @@ test('a reload of the page is told even while the test opens an address', async 
   expect(documents.alone).toEqual(['second', 'third']);
 });
 
+test('the empty page that the test opens is its own, and nothing else that comes then', async () => {
+  const { page, documents, show, answer } = openPage();
+  for (const shown of ['about:blank', 'site']) {
+    const asked = page.goto('about:blank');
+    show(shown);
+    answer(null);
+    await asked;
+  }
+  expect(documents.alone).toEqual(['site']);
+  show('about:blank');
+  expect(documents.alone).toEqual(['site', 'about:blank']);
+});
+
 test.each(['goto', 'reload'] as const)('a %s that fails does not cover the next reload of the page', async (name) => {
   const { page, documents, show, fail } = openPage();
   const cut = page[name]('./');

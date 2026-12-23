@@ -20,6 +20,7 @@ import { PartChoice } from './PartChoice';
 import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
 import { createRoundRules } from './roundPolicy';
+import { followSaved, saved } from './saved';
 import { useSettle } from './settle';
 import { followPage, followRound } from './sound/round';
 import { hearsVoice, settings as soundSettings } from './sound/settings';
@@ -48,13 +49,15 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const form = useMemo(() => createStartForm(meta), [meta]);
   const rules = useMemo(() => createRoundRules(meta, form.options), [meta, form]);
   const spoken = useRef<Voice | null>(null);
-  const session = useMemo(() => createSession(module, { policy: rules.policy, sound: sound.effect, acted: () => spoken.current?.acted() }), [module, rules]);
+  const session = useMemo(() => createSession(module, { policy: rules.policy, sound: sound.effect, progress: () => saved.of(meta.id).progress ?? '', acted: () => spoken.current?.acted() }), [module, rules]);
   const options = form.options.value;
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
   const world = worldOf(meta.id);
   useEffect(() => world && followRound(session, (game) => worldOf(meta.id, game.place) ?? world, sound), [session, world, meta]);
   useEffect(() => followPage(sound), []);
+  useEffect(() => followSaved(session, meta.id, saved), [session, meta]);
+  const { round, progress = '' } = saved.of(meta.id);
   // Before the round: the browser needs time to give its voices.
   useEffect(() => {
     const voice = (spoken.current = module.voice?.create({ id: meta.id, start: module.voice.start, session, allowed: speaks, lower: sound.lower }) ?? null);
@@ -66,6 +69,12 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const start = () => {
     if (isReady) session.start(options);
   };
+  const resume = () => (round ? session.start({ ...options, ...round.options }, round.position) : start());
+  const startAgain = () => {
+    saved.forgetRound(meta.id);
+    start();
+  };
+  const [asksErase, setAsksErase] = useState(false);
 
   const formElement = useRef<HTMLFormElement>(null);
   const given = useRef(takeFocus);
@@ -103,11 +112,11 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         module={module}
         view={options.vue}
         part={isReady ? part : undefined} // one that is still on its way leaves its place to the first one
-        playLabel={inRound ? texts.resume : texts.play}
+        playLabel={inRound || round ? texts.resume : texts.play}
         onPlay={() => {
           setHelp(false);
           if (inRound) session.resume();
-          else start();
+          else resume();
         }}
         onLeave={() => setHelp(false)}
       />
@@ -157,7 +166,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         ref={formElement}
         onSubmit={(event) => {
           event.preventDefault();
-          start();
+          resume();
         }}
       >
         <StartScene
@@ -172,6 +181,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
               {plan.part && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />}
               {part !== undefined && <ChosenPart id={meta.id} value={part} />}
+              {module.kept?.(progress) && <p class="g-kept">{module.kept(progress)}</p>}
               <TimeLeft meta={played} />
             </>
           )}
@@ -202,7 +212,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               <Icon name="options" /><span class="visually-hidden">{texts.settings}</span>
             </button>
           )}
-          <button type="submit" class="g-play" disabled={!isReady}><Icon name="play" />{texts.play}</button>
+          {round && <button type="button" class="g-round g-main" disabled={!isReady} onClick={startAgain}><Icon name="again" /><span class="visually-hidden">{texts.fromStart}</span></button>}
+          <button type="submit" class="g-play" disabled={!isReady}><Icon name="play" />{round ? texts.resume : texts.play}</button>
         </div>
       </form>
       <div class="g-panel g-about-game">
@@ -213,6 +224,18 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         <h2>{texts.learning}</h2>
         <p>{meta.learning}</p>
         <GameRating meta={meta} />
+        {(round || progress) && (
+          <button
+            type="button"
+            class="g-chip g-erase"
+            onClick={() => {
+              if (asksErase) saved.erase(meta.id);
+              setAsksErase(!asksErase);
+            }}
+          >
+            {asksErase ? texts.eraseNow : texts.erase}
+          </button>
+        )}
       </div>
     </main>
   );

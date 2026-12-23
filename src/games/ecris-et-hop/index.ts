@@ -1,23 +1,28 @@
 /**
- * Écris, et hop ! : pieces of words make things, and the right things get a snail past six obstacles. A wrong word shows what was
- * really written; nothing is lost, and every thing that was drawn is in the garden of the end.
+ * Écris, et hop ! : pieces of words make things, and the right things get a snail past six obstacles, or through six stories of the book. A
+ * wrong word shows what was really written; nothing is lost, and every thing that was drawn is in the garden of the end.
  */
-import { language } from '../../core/i18n';
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, TutorialStep } from '../../core/contract';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, Rect, TutorialStep } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { boxRects, BUTTONS, FRAME, HINT, rowsOf, SAID, same, type Target, targetAt, textWidth, thoughtRect, trayRect, VIEW } from './layout';
-import { type Answer, ask as askHint, boxesOf, clear, createRound, drop, hop, type Ideas, isDone, isOpen, isWon, type Level, MOST, pick, piecesOf, rethink, type Round, start, type State, thoughtOf, wait } from './rules';
-import { PASS, POP, type Shown } from './stage';
-import { asked, type Texts, texts } from './texts';
+import { openBook, storyOf } from './book';
+import { type MakeBook, whole } from './stories/kit';
+import { memory } from './memory';
+import { type Answer, ask as askHint, boxesOf, clear, createRound, drawRound, drop, hop, type Ideas, isDone, isFollowed, isOpen, isWon, type Level, MOST, pick, piecesOf, rethink, type Round, start, type State, thoughtOf, wait } from './rules';
+import { ENDING, PASS, POP, type Shown } from './stage';
+import { language } from '../../core/i18n';
+import { asked, questionOf, type Texts, texts } from './texts';
 import { bubbleOf, onRail, READING, render2d, renderOver } from './view';
 import { createView3D } from './view3d';
 import { taskOf, voice } from './voice';
-import { accentOf, type Lang, type ObstacleId, partsOf, trayOf } from './words';
+import { accentOf, type Lang, partsOf, trayOf } from './words';
 
 /** Seconds: the snail and its obstacle come in; the garden before the end. */
 const ENTER = 0.55;
 const LAST = 2;
+/** What changes of a tile on its way. */
+const SIDES = ['x', 'y', 'width', 'height', 'set'] as const;
 /** A word goes back to the tray after this long, when it made something. */
 const WORD = 0.3;
 
@@ -42,6 +47,8 @@ const meta: GameMeta = {
   categories: ['reflexion'],
   // The word is the tool: nothing gets the snail past an obstacle but a word that is read, or written, piece by piece.
   educational: true,
+  // The stories of the book: one part, that comes with the game. No option names it, so the page shows no choice.
+  parts: { option: 'histoires', first: 'histoires' },
   energy: 'calm',
   options: [
     { id: 'niveau', label: texts.optionLevel, choices: (['images', 'libre', 'deux'] as const).map((value) => ({ value, label: texts.levels[value] })), default: 'libre' },
@@ -54,8 +61,8 @@ const meta: GameMeta = {
 /** A position of the tutorial: see `tutorial` in texts.ts. */
 function prepare(text: string, lang: Lang): State {
   const [obstacle, pieces, picked, closed] = text.split('|');
-  const one = (id: ObstacleId) => trayOf(lang, id);
-  const round: Round = { lang, level: 'libre', trays: [{ ...one(obstacle as ObstacleId), pieces: pieces.split(',') }, one('nuit')], shown: [[], []], snails: [1, 1] };
+  const one = (id: string) => trayOf(lang, id);
+  const round: Round = { lang, level: 'libre', trays: [{ ...one(obstacle), pieces: pieces.split(',') }, one('nuit')], shown: [[], []], snails: [1, 1] };
   return { ...start(round, closed ? {} : { 0: 0 }), picked: picked === '0' ? [] : picked.split(',').map(Number) };
 }
 
@@ -65,9 +72,11 @@ function prepare(text: string, lang: Lang): State {
  */
 let left: { readonly round: string; readonly ideas: Ideas } | null = null;
 
-function open(ctx: GameContext, lang: Lang): State {
+/** `all`: the stories that a round can have. */
+function open(ctx: GameContext, lang: Lang, all: readonly string[]): State {
   if (ctx.prepared) return prepare(ctx.prepared, lang);
-  const round = createRound(ctx.random, parseLevel(ctx.options.niveau), lang);
+  const level = parseLevel(ctx.options.niveau);
+  const round = ctx.part ? createRound(ctx.random, level, lang, drawRound(ctx.random, lang, all, memory.of)) : createRound(ctx.random, level, lang);
   const ideas = left?.round === JSON.stringify(round) ? left.ideas : {};
   left = null;
   return start(round, ideas);
@@ -75,18 +84,21 @@ function open(ctx: GameContext, lang: Lang): State {
 
 function create(ctx: GameContext): GameInstance {
   const lang: Lang = ctx.options.langue === 'en' || ctx.options.langue === 'fr' ? ctx.options.langue : language;
-  const first = open(ctx, lang);
+  const all = openBook(...whole(ctx.part as MakeBook | undefined));
+  const first = open(ctx, lang, all);
   const places = () => Array.from({ length: 9 }, () => ({ x: 0, y: 0, width: 0, height: 0, set: 0 }));
   /** Where each tile must go now. */
   const goals = places();
   const shown: Shown = {
     state: first, obstacle: first.round.trays[0].obstacle, entering: 1, thought: null, boxes: 0, pieces: [], tiles: places(), goals,
-    focus: null, pressed: null, used: null, passing: 0, star: false, standing: [], label: null, echo: null, doubt: -1, smoke: -1, garden: 0, time: 0,
+    focus: null, pressed: null, used: null, passing: 0, last: false, star: false, standing: [], label: null, echo: null, doubt: -1, smoke: -1, garden: 0, time: 0,
   };
   const status = signal('');
   /** The scene draws what this status says: the page shows the question alone, in `hint`. */
   const written = signal(true);
-  let question = texts.obstacles[first.round.trays[0].obstacle];
+  let question = questionOf(first.round.trays[0].obstacle);
+  /** The player is in front of this story: it is no longer a new one. */
+  const meet = () => { if (shown.obstacle && ctx.part && !ctx.prepared) memory.add(shown.obstacle, all); };
   const outcome = signal<Outcome | null>(null);
   const hint = signal('');
   /** Stars. */
@@ -98,18 +110,15 @@ function create(ctx: GameContext): GameInstance {
 
   // The tiles ------------------------------------------------------------------------------------------------------
 
+  const lay = (goal: number, { x, y, width, height }: Rect, set: number) => Object.assign(goals[goal], {
+    x: x + width / 2, y: y + height / 2, width: width - 2 * FRAME * set, height: height - 2 * FRAME * set, set,
+  });
   const aim = () => {
     const { state, pieces, used, echo } = shown;
     const word = onRail(shown);
     shown.boxes = isDone(state) || (used && !echo) ? 0 : Math.max(boxesOf(state), word.length);
-    pieces.forEach((_, i) => {
-      const { x, y, width, height } = trayRect(i, pieces.length);
-      Object.assign(goals[i], { x: x + width / 2, y: y + height / 2, width, height, set: 0 });
-    });
-    word.forEach((piece, k) => {
-      const { x, y, width, height } = boxRects(shown.boxes)[k];
-      Object.assign(goals[piece], { x: x + width / 2, y: y + height / 2, width: width - 2 * FRAME, height: height - 2 * FRAME, set: 1 });
-    });
+    pieces.forEach((_, i) => lay(i, trayRect(i, pieces.length), 0));
+    word.forEach((piece, k) => lay(piece, boxRects(shown.boxes)[k], 1));
   };
   const land = () => shown.tiles.forEach((tile, i) => Object.assign(tile, goals[i]));
   const say = (text: string, drawn = false) => {
@@ -148,6 +157,7 @@ function create(ctx: GameContext): GameInstance {
     const { used } = shown;
     shown.state = next;
     next = null;
+    told = false;
     shown.used = null;
     shown.passing = 0;
     shown.star = false;
@@ -158,15 +168,16 @@ function create(ctx: GameContext): GameInstance {
       // A thing already used stays there, for the second snail to see.
       if (used) shown.standing.push({ thing: used, spot: shown.standing.length, age: 1, hop: -1 });
       shown.entering = 0.4;
-      question = texts.second;
+      question = questionOf(shown.obstacle!, true);
       ask();
     } else {
       shown.standing = [];
       shown.entering = 0;
       shown.obstacle = isDone(shown.state) ? null : shown.state.round.trays[shown.state.at].obstacle;
       if (shown.obstacle) {
-        question = texts.obstacles[shown.obstacle];
+        question = questionOf(shown.obstacle);
         ask();
+        meet();
       } else say(texts.arrived);
     }
     refresh();
@@ -188,6 +199,7 @@ function create(ctx: GameContext): GameInstance {
     if (kind === 'helps' && thing) {
       shown.used = thing;
       shown.passing = 0;
+      shown.last = storyOf(shown.obstacle) !== null && !isFollowed(shown.state);
       label('thing');
       say(texts.helps(thing, lang));
       ctx.did?.('hop');
@@ -272,10 +284,19 @@ function create(ctx: GameContext): GameInstance {
     refresh();
   };
 
+  /** The word has done its work: the story ends. */
+  const conclude = () => {
+    shown.passing = Math.max(shown.passing, PASS);
+    shown.label = null;
+    say(storyOf(shown.obstacle)!.told[language][2]);
+    told = true;
+  };
+  let told = false;
+
   /** Ends what moves. True when a touch does nothing else than that. */
   const settle = (): boolean => {
     if (shown.used) {
-      if (shown.passing > POP + 0.15) proceed();
+      if (told ? shown.passing > PASS + 0.2 : shown.passing > POP + 0.15) (shown.last && !told ? conclude : proceed)();
       return true;
     }
     if (!shown.obstacle) return true;
@@ -365,12 +386,7 @@ function create(ctx: GameContext): GameInstance {
     const { tiles, label, echo, standing } = shown;
     const near = 1 - Math.exp(-dt * 22);
     for (let i = 0; i < shown.pieces.length; i++) {
-      const [tile, goal] = [tiles[i], goals[i]];
-      tile.x += (goal.x - tile.x) * near;
-      tile.y += (goal.y - tile.y) * near;
-      tile.width += (goal.width - tile.width) * near;
-      tile.height += (goal.height - tile.height) * near;
-      tile.set += (goal.set - tile.set) * near;
+      for (const key of SIDES) tiles[i][key] += (goals[i][key] - tiles[i][key]) * near;
     }
     if (shown.entering < 1) shown.entering = Math.min(1, shown.entering + dt / ENTER);
     // A step of the tutorial waits for the player, however long.
@@ -395,7 +411,8 @@ function create(ctx: GameContext): GameInstance {
     if (later.length > 0 && (later[0].after -= dt) <= 0) later.shift()!.tell();
     if (shown.used) {
       shown.passing += dt;
-      if (shown.passing >= PASS) proceed();
+      if (shown.passing >= PASS + (shown.last ? ENDING : 0)) proceed();
+      else if (shown.last && !told && shown.passing >= PASS) conclude();
     } else if (!shown.obstacle) {
       shown.garden += dt;
       if (shown.garden >= LAST) {
@@ -408,6 +425,7 @@ function create(ctx: GameContext): GameInstance {
   refresh();
   ask();
   land();
+  meet();
   const view3d = ctx.options.vue === '3d' ? createView3D(shown) : null;
   return {
     status,
@@ -433,11 +451,11 @@ const module: GameModule = {
   scene: SceneRenderer,
   voice,
   cover: {
-    seed: 11,
+    seed: 368,
     area: { x: 3, y: 48, size: 330 },
     play({ tap, wait }) {
       // "ba", "teau": the boat, with the snail on it.
-      for (const index of [0, 2]) {
+      for (const index of [3, 5]) {
         const { x, y, width, height } = trayRect(index, 6);
         tap(x + width / 2, y + height / 2);
       }

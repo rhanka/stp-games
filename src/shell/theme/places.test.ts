@@ -1,22 +1,27 @@
 // The painted pictures, against the games and against the lists that name them.
 import { expect, it, vi } from 'vitest';
 import cards from 'virtual:cards';
+import pictures from 'virtual:pictures';
+import { modules } from '../build/modules';
 import { charactersOf, FEATURED, placeOf } from './places';
 
 const names = Object.keys(import.meta.glob('./pictures/*')).map((path) => path.slice('./pictures/'.length));
 const games = Object.keys(import.meta.glob('../../games/*/index.ts')).map((path) => path.split('/').at(-2)!);
+/** Parts of a game that the page offers. One that no option names comes with its game, and is never shown: it has no picture. */
+const offered = (id: string) => modules[id].meta.options?.some((option) => option.id === modules[id].meta.parts?.option) ?? false;
 /** Of the games made of parts: `<game>-<part>`. */
-const parts = Object.keys(import.meta.glob('../../games/*/parts/*.ts')).filter((path) => !path.includes('.test.')).map((path) => path.split('/')).map((path) => `${path.at(-3)}-${path.at(-1)!.slice(0, -'.ts'.length)}`);
+const parts = Object.keys(import.meta.glob('../../games/*/parts/*.ts')).filter((path) => !path.includes('.test.')).map((path) => path.split('/')).filter((path) => offered(path.at(-3)!)).map((path) => `${path.at(-3)}-${path.at(-1)!.slice(0, -'.ts'.length)}`);
 const has = (name: string) => names.includes(`${name}.webp`);
 const inBothLights = (name: string) => has(`${name}-light`) && has(`${name}-dark`);
 
-/** These games keep the drawing that they make themselves, until somebody paints their box. */
-const NOT_PAINTED: string[] = [];
+/** The first games have a painted box. Those that came after draw their own: `cover.box`, docs/GAME_CONTRACT.md. No painting is added. */
+const PAINTED = 27;
 
-it('has a painted box for each game, except for the drafts and for those of the list', () => {
+it('has a painted box for each of the first games, and a drawn one for the others', () => {
   const listed = cards.filter(({ meta }) => !meta.draft).map(({ meta }) => meta.id);
   expect(listed.length).toBeGreaterThan(10);
-  expect(listed.filter((id) => !has(`box-${id}`)).sort()).toEqual(NOT_PAINTED);
+  expect(listed.filter((id) => has(`box-${id}`))).toHaveLength(PAINTED);
+  expect(listed.filter((id) => !has(`box-${id}`)).sort()).toEqual(Object.keys(pictures).sort());
   // Nothing is published for a game that is not here.
   expect(names.filter((name) => name.startsWith('box-')).filter((name) => !games.includes(name.slice('box-'.length, -'.webp'.length)))).toEqual(['box-ecris-et-hop-en.webp', 'box-solitaire-en.webp']);
 });
@@ -35,9 +40,14 @@ it('shows the letters of the language on the boxes that have some', async () => 
   expect(en['box-echecs']).toBe(fr['box-echecs']);
 });
 
+/** Parts that only some choices of an option need: they are chosen among the usual words (startPlan.ts), without pictures. */
+const WITHOUT_PICTURE = ['echecs-apprendre'];
+
 it('has a picture for each part of a game, the same in both lights, and no other', () => {
   expect(parts.length).toBeGreaterThan(1);
-  expect(names.filter((name) => name.startsWith('part-')).sort()).toEqual(parts.map((part) => `part-${part}.webp`).sort());
+  expect(parts).toEqual(expect.arrayContaining(WITHOUT_PICTURE));
+  const shown = parts.filter((part) => !WITHOUT_PICTURE.includes(part));
+  expect(names.filter((name) => name.startsWith('part-')).sort()).toEqual(shown.map((part) => `part-${part}.webp`).sort());
 });
 
 it('has, by day and in the evening, everything that a screen can ask for', () => {

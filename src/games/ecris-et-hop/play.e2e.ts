@@ -3,13 +3,14 @@ import { allowed, ANSWER, follow, gameClock, limitPlay, TEST_LIMIT } from '../..
 import type { PlayFullRound } from '../../../e2e/play';
 import { tied } from '../../core/words';
 import { fullRound, SECONDS } from './fullRound';
+import book from './parts/histoires';
 
-/** Six obstacles, one hint and eleven words. A tap that does not do its work gives another word, and another sentence. */
+/** Six stories, one hint and eleven words. A tap that does not do its work gives another word, and another sentence. */
 const play: PlayFullRound = async ({ page, status, start, tap }) => {
   test.setTimeout(TEST_LIMIT);
   // The first round of a test gets this seed: see e2e/fixtures.ts.
   const seed = Number(test.info().annotations.find(({ type }) => type === 'seed')!.description);
-  const taps = fullRound(seed, 'libre', 'fr');
+  const taps = fullRound(seed, 'libre', 'fr', book);
   await start();
   // Counted in the time of the game: a slow browser plays more slowly, and is given the time it needs.
   const look = limitPlay(await gameClock(page), allowed(SECONDS));
@@ -24,7 +25,8 @@ const play: PlayFullRound = async ({ page, status, start, tap }) => {
   }
   await until(() => page.locator('.end').isVisible());
   await expect(page.getByRole('heading', { name: 'Gagné !', exact: true })).toBeVisible({ timeout: ANSWER });
-  await expect(page.locator('#end-message')).toContainText(`Tu as écrit ${taps.filter(({ then }) => then).length} mots`);
+  // A word that helped in two stories is counted once.
+  await expect(page.locator('#end-message')).toContainText(`Tu as écrit ${new Set(taps.filter(({ then }) => then).map(({ says }) => says)).size} mots`);
 };
 
 export default play;

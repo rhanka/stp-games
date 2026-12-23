@@ -1,8 +1,9 @@
 import type { GameModule } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { ChessGame } from './game';
+import { EARLIER_LEVELS, RUNGS } from './search';
 import { VIEW } from './layout';
-import { texts } from './texts';
+import { lessonNames, texts } from './texts';
 
 const module: GameModule = {
   meta: {
@@ -13,24 +14,30 @@ const module: GameModule = {
     rules: texts.rules,
     players: '1-2',
     hands: 'one',
+    parts: { option: 'mode', only: ['apprendre'] },
     view: VIEW,
     options: [
       {
         id: 'mode',
         label: texts.opponent.label,
-        choices: [{ value: 'ordinateur', label: texts.opponent.computer }, { value: 'duo', label: texts.opponent.two }],
+        choices: [{ value: 'ordinateur', label: texts.opponent.computer }, { value: 'duo', label: texts.opponent.two }, { value: 'apprendre', label: texts.learn.mode }],
         default: 'ordinateur',
       },
       {
         id: 'niveau',
         label: texts.level.label,
-        choices: [
-          { value: 'facile', label: texts.level.easy },
-          { value: 'moyen', label: texts.level.medium },
-          { value: 'difficile', label: texts.level.hard },
-        ],
-        default: 'facile',
+        choices: Array.from({ length: RUNGS }, (_, index) => ({ value: `${index + 1}`, label: `${index + 1}` })),
+        default: '1',
+        rungs: true,
+        was: EARLIER_LEVELS,
         when: { option: 'mode', value: 'ordinateur' },
+      },
+      {
+        id: 'lecon',
+        label: texts.learn.lesson,
+        choices: [{ value: 'suite', label: texts.learn.next }, ...Object.entries(lessonNames).map(([value, label]) => ({ value, label }))],
+        default: 'suite',
+        when: { option: 'mode', value: 'apprendre' },
       },
       {
         id: 'camp',

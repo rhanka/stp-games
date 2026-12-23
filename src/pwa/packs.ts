@@ -19,7 +19,7 @@ export interface GameWeight {
   id: string;
   weight?: 'light' | 'large';
   /** src/core/contract.ts */
-  parts?: { option: string; first: string };
+  parts?: { option: string; first?: string; only?: readonly string[] };
 }
 
 /**
@@ -77,7 +77,7 @@ export function findParts(bundle: Bundle, games: readonly GameWeight[]): Map<str
       if (values.length > 0) throw new Error(`The game ${id} has parts, but does not say which option names them`);
       continue;
     }
-    if (!values.includes(parts.first)) throw new Error(`The game ${id} has no part ${parts.first}`);
+    for (const value of [parts.first, ...(parts.only ?? [])]) if (value !== undefined && !values.includes(value)) throw new Error(`The game ${id} has no part ${value}`);
     const own = reach(bundle, [startOf(bundle, `${id}/index`) ?? ''], true, core);
     for (const value of values) {
       const start = startOf(bundle, `${id}/parts/${value}`);
@@ -103,7 +103,9 @@ export function findPacks(bundle: Bundle, games: readonly GameWeight[]): Map<str
   const lists = new Map(games.map(({ id }) => {
     const start = startOf(bundle, `${id}/index`);
     if (!start || core.has(start)) throw new Error(`The game ${id} has no file of its own in the build`);
-    return [id, [...reach(bundle, [start], true, core)]];
+    // The page loads the story before the game: src/shell/games.ts. Both languages are kept.
+    const stories = LANGUAGES.flatMap((language) => startingWith(bundle, `/src/games/${id}/scenario.json?language=${language}`));
+    return [id, [...reach(bundle, [...stories, start], true, core)]];
   }));
   const firsts = new Set(games.map(({ id, parts }) => `${id}/${parts?.first}`));
   for (const [name, files] of findParts(bundle, games)) {
@@ -140,6 +142,11 @@ export const DEBUGGER = /^assets\/ergo-[^/]*\.js$/;
 /** The drawings behind the painted boxes, loaded only when a box cannot be (src/shell/catalogue/pictures.ts). */
 export const SPARE = /^assets\/_virtual_spare-pictures[^/]*\.js$/;
 
+/** The boxes that the games have drawn, one file for each shelf, loaded when a box of the shelf comes near the screen. */
+export const DRAWN = /^assets\/_virtual_shelf-[^/]*\.js$/;
+/** What draws them. */
+const PAINTER = /^assets\/solidPainter-[^/]*\.js$/;
+
 /** The audio engine, loaded once a round with some sound is there (src/shell/sound/sound.ts). The build stops when the page itself loads it. */
 export function findSound(bundle: Bundle): string[] {
   const start = Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/audio/engine.ts')));
@@ -152,16 +159,39 @@ export function findSound(bundle: Bundle): string[] {
 /** The files that the page asks for by itself once it is displayed: the painted pictures, and what the games without one draw. */
 export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly string[]>): string[] {
   const core = findCore(bundle);
-  const others = new Set([...packs.values(), findSound(bundle), [...findLanguages(bundle).values()]].flat());
+  const others = new Set([...packs.values(), findSound(bundle), [...findLanguages(bundle).values()], ...findLaters(bundle, packs.keys()).values()].flat());
   const starts = [...core].flatMap((name) => bundle[name]?.dynamicImports ?? []).filter((name) => !others.has(name) && !DEBUGGER.test(name) && !SPARE.test(name));
   return [...reach(bundle, starts, true, core)];
+}
+
+/**
+ * What a game shows only once a round has begun, by `<game>, later`: src/games/<id>/later.ts. The page asks for it with the game and waits for
+ * the game alone. It is kept offline with the app from the start. The build stops when the game already has it, or when it holds another game.
+ */
+export function findLaters(bundle: Bundle, ids: Iterable<string>): Map<string, string[]> {
+  const core = findCore(bundle);
+  const found = new Map<string, string[]>();
+  for (const id of ids) {
+    const start = startOf(bundle, `${id}/later`);
+    const own = reach(bundle, [startOf(bundle, `${id}/index`) ?? ''], true, core);
+    if (!start) {
+      if (Object.values(bundle).some(({ moduleIds = [] }) => moduleIds.some((path) => isGame(path, `${id}/later`)))) throw new Error(`What ${id} shows later has no file of its own in the build`);
+      continue;
+    }
+    if (own.has(start) || core.has(start)) throw new Error(`What ${id} shows later is loaded from the start`);
+    const files = [...reach(bundle, [start], true, new Set([...core, ...own]))];
+    const other = files.flatMap((path) => gamesIn(bundle[path])).find((inside) => inside !== id);
+    if (other) throw new Error(`The game ${id} loads the code of the game ${other} later`);
+    found.set(`${id}, later`, files);
+  }
+  return found;
 }
 
 const KB = 1000;
 /**
  * Limits in bytes, as transferred. A game above `light` says that it is `large`, a visible line of its code, or has its limit in OWN_LIMITS.
  * `scene` is the 3D part, counted once: neither in the page nor in the games that need it. `sound` is the audio engine with all its music, apart
- * too. `part` is what one choice of a game adds to it.
+ * too. `part` is what one choice of a game adds to it, or what it loads later.
  */
 export const LIMITS = { core: 130 * KB, scene: 20 * KB, sound: 14 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
 
@@ -174,6 +204,9 @@ export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 *
 
 /** Limits in bytes for the painted pictures: all those of one light, then one file of each kind. docs/design/PICTURES.md gives their sizes. */
 export const PAINTED = { all: 280 * KB, box: 8 * KB, hero: 28 * KB, place: 18 * KB, shade: 6.5 * KB, level: 10 * KB, shelf: 2.5 * KB, star: 4.5 * KB, part: 5 * KB } as const;
+
+/** Limits in bytes for the boxes that the games draw themselves: they are code, asked for shelf by shelf. The limit of one box, 1 kB, is in src/shell/build/catalogue.ts. */
+export const DRAWINGS = { shelf: 15 * KB, painter: 6 * KB } as const;
 
 /** Compressed size for text, as hosts send it, and the real size for the rest. */
 export const transferSize = (path: string, data: Uint8Array) => (/\.(js|css|html|json|svg|webmanifest|txt)$/.test(path) ? gzipSync(data).length : data.length);
@@ -199,6 +232,7 @@ export const coreSize = (bundle: Bundle, sizes: ReadonlyMap<string, number>, lan
 export function checkBudgets(
   core: number, games: readonly GameWeight[], packs: ReadonlyMap<string, readonly string[]>, sizes: ReadonlyMap<string, number>, later: readonly string[] = [],
   scene: readonly string[] = [], parts: ReadonlyMap<string, readonly string[]> = new Map(), sound: readonly string[] = [],
+  laters: ReadonlyMap<string, readonly string[]> = new Map(),
 ): string {
   const wrong: string[] = [];
   const sizeOf = (path: string) => sizeIn(sizes, path);
@@ -227,6 +261,9 @@ export function checkBudgets(
     const limit = Object.hasOwn(PAINTED, kind) && kind !== 'all' ? PAINTED[kind as keyof typeof PAINTED] : 0;
     if (sizeOf(path) > limit) wrong.push(`${path}: ${sizeOf(path)} bytes, over the limit of ${limit} for a picture of this kind`);
   }
+  const drawn = later.filter((path) => DRAWN.test(path));
+  table.push(line('boxes drawn by the games', sum(drawn)), line('  their painter', sum(later.filter((path) => PAINTER.test(path))), DRAWINGS.painter));
+  for (const path of drawn) table.push(line(`  ${path.slice('assets/_virtual_'.length, -'-12345678.js'.length)}`, sizeOf(path), DRAWINGS.shelf));
   table.push(line('shared by several games', sum(shared)));
   for (const { id, weight = 'light' } of games) {
     const files = lists.get(id)!;
@@ -234,9 +271,11 @@ export function checkBudgets(
     const limit = weight === 'light' && Object.hasOwn(OWN_LIMITS, id) ? OWN_LIMITS[id] : LIMITS[weight];
     table.push(line(`${id} (${weight})`, sum(files), limit, `, ${kB(own)} of its own`));
     for (const path of files) if (sizeOf(path) > LIMITS.file) wrong.push(`${path}: over the limit of ${LIMITS.file} bytes for one file`);
+    const later = laters.get(`${id}, later`);
+    if (later) table.push(line(`  ${id}, later`, sum(later), LIMITS.part));
     for (const [name, own] of parts) if (name.startsWith(`${id}/`)) table.push(line(`  ${name}`, sum(own), LIMITS.part));
   }
-  table.push(line('all the games, once', sum(new Set([...scene, ...all, ...[...parts.values()].flat()]))));
+  table.push(line('all the games, once', sum(new Set([...scene, ...all, ...[...parts.values(), ...laters.values()].flat()]))));
   if (wrong.length > 0) throw new Error(`Too large to download:\n${wrong.join('\n')}`);
   return table.join('\n');
 }

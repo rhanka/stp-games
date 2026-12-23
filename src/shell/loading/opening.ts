@@ -2,6 +2,7 @@ import { signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import type { GameModule } from '../../core/contract';
 import type { Library } from '../../pwa/library';
 import type { GameCard } from '../catalogue/card';
+import { keepBoxes } from '../../pwa/update';
 import { hasPart, loadGame, loadPart } from '../games';
 import { library } from '../library';
 
@@ -98,4 +99,8 @@ export function createOpenings(
   };
 }
 
-export const openings = createOpenings(library, loadGame, { has: hasPart, load: loadPart });
+export const openings = createOpenings(library, async (card) => {
+  const module = await loadGame(card);
+  keepBoxes();
+  return module;
+}, { has: hasPart, load: loadPart });
