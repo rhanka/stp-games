@@ -42,6 +42,15 @@ describe('degringolade', () => {
     expect(most.triangles).toBeLessThanOrEqual(60_000);
   });
 
+  it('has a sky of night on a device without the lights, also when the page is light', () => {
+    const r3 = createRecordingRenderer3D({ level: 'plain' });
+    const game = module.create(createTestContext({ meta: module.meta }));
+    r3.record(game);
+    const [red, green, blue] = r3.look!.background!;
+    expect(Math.max(red, green, blue)).toBeLessThan(0.55);
+    expect(blue).toBeGreaterThan(red);
+  });
+
   it('teaches with the thumb, step by step', () => {
     for (const { text, keys } of module.meta.tutorial!) for (const words of [text, keys!]) expect(words.length).toBeLessThanOrEqual(HELP_LIMIT);
     const told: string[] = [];

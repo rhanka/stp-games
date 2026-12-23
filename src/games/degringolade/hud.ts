@@ -150,7 +150,6 @@ export function drawFlat(r: Renderer): void {
   r.circle(168, 316, 46, pale);
   r.rect(130, 306, 76, 18, light, { radius: 9 });
   r.rect(72, 356, 192, 20, pale, { radius: 6 });
-  for (const side of [-1, 1]) r.rect(168 + side * 48 - 18, 432, 36, 12, light, { radius: 4 });
 }
 
 /** Over the podium: the place, large, and the time. */

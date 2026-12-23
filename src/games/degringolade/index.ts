@@ -104,7 +104,9 @@ function create(ctx: GameContext): GameInstance {
   const show = createShow(race);
   const world = createWorld(ctx.part as Part, track);
   const commands = race.karts.map((): ReturnType<typeof wheel.step> | null => null);
-  const look: SceneLook = { mood: world.mood, whole: true, set: race.circuit, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
+  // The simplest rendering has no backdrop: its sky is one colour, that of the horizon, and never the paper of the page.
+  const [red, green, blue] = world.mood.backdrop!.middle.map((light) => light ** 0.45);
+  const look: SceneLook = { mood: world.mood, background: [red, green, blue, 1], whole: true, set: race.circuit, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
   let free: Area = { x: 0, y: 0, ...VIEW };
   const corner = { x: 0, y: 0 };
