@@ -11,7 +11,7 @@ Expected core: 74.3 + 29.3 (fonts) + 4.4 (sheet) + 2.7 (icons) + about 4 (code) 
 **a. Base.**
 - Copy `theme/games.css` to `src/shell/theme/games.css`, and `fonts/*.woff2` with the two licences to `src/shell/fonts/`. Import the sheet in `src/main.tsx`, after `shell.css`. The old screens do not change: they have no `g-` class.
 - `src/shell/theme/Icon.tsx`: puts `icons.svg?raw` once in the page, in a hidden element, and draws `<svg aria-hidden="true"><use href="#i-play" /></svg>`. `Pawn` draws `pawn-s`, `pawn-m` or `pawn-l` with a face; `--c` and `--s` are its colour and its shade: pink `#ff9da7 #e87486`, yellow `#ffcf45 #dfa422`, blue `#2f86c9 #1b629c`.
-- Add `font-src 'self'` in `src/pwa/headers.ts`, its test and `docs/RELEASE.md` (the header, and the sentence that says "no web font"). Tell the person who runs the host.
+- Add `font-src 'self'` in `src/pwa/headers.ts`, its test and `docs/RELEASE.md` (the header, and the sentence that says "no web font"). The host already allows it.
 - `theme-color` in `index.html`: `#2b4132` and `#170c07`.
 
 **b. Catalogue** (`App.tsx`, `catalogue/*`).

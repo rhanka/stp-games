@@ -62,7 +62,7 @@ Ivory on the wall is only 2.8 by day: the icon in `ivory-text` carries the meani
 
 `--g-letters`, the number of letters of a title, makes a long name smaller: "Jardin des nombres" keeps to one line. Both fonts have the SIL Open Font License 1.1, without a reserved name; the licences are beside the files and the copyright is kept inside them. Subset: the 143 and 146 characters of French and English. Weight: Caprasimo **15.7 kB**, Gabarito **13.5 kB**. To make them again, with Node alone: `node subset.mjs in.woff out.woff2`, from `@fontsource/caprasimo` and `@fontsource/gabarito` 5.3.1.
 
-**Offline**: they are files of the build, with a hash in their name, kept by the service worker with the page; no other site is asked. Until they are there, `font-display: swap` shows Georgia and the system font. The content policy advised in `docs/RELEASE.md` blocks fonts today: **the host has to add `font-src 'self'`**, or the players will see Georgia.
+**Offline**: they are files of the build, with a hash in their name, kept by the service worker with the page; no other site is asked. Until they are there, `font-display: swap` shows Georgia and the system font. The host already allows fonts of the same origin; the policy written in `docs/RELEASE.md` and in `src/pwa/headers.ts` does not yet say `font-src 'self'`.
 
 ## 4. Pieces
 
