@@ -20,7 +20,7 @@ The pieces are those of the tray: written syllables in French, the first sound a
 | 1 | Ghost afraid of the dark | Un fantôme a peur du noir ! Que lui apporter ? | bou-gie, nou-nours, lan-ter-ne | l-amp, st-ar, b-ear | It says boo, and scares itself |
 | 1 | Dragon asleep on the bridge | Un dragon dort sur le pont ! Comment le réveiller ? | clo-che, flû-te, ré-veil | dr-um, cl-ock, fl-ute | It yawns, and the snail falls asleep |
 | 1 | Pirate with a cold head | Le pirate a froid à la tête ! Que mettre dessus ? | bon-net, cha-peau, per-ru-que | h-at, c-ap, w-ig | The parrot steals what he wears |
-| 1 | Birthday of the pig | C’est la fête du cochon ! Que manger ? | tar-te, gâ-teau, gau-fre | p-ie, b-un, c-ake | He eats the plate too |
+| 1 | Birthday of the pig | C’est l’anniversaire du cochon ! Que manger ? | tar-te, gâ-teau, gau-fre | p-ie, b-un, c-ake | He eats the plate too |
 | 1 | Snowman who melts | Le bonhomme de neige fond ! Que lui apporter ? | fri-go, gla-ce, pa-ra-sol | f-an, sn-ow, fr-idge | Now he is too cold, and shivers in a scarf |
 | 2 | Knight in the mud | Le chevalier est coincé dans la boue ! Qui peut l’aider ? | cor-de, che-val, plan-che | r-ope, h-orse, pl-ank | He is out, but his boots are still there |
 | 2 | Soup without taste | La soupe n’a aucun goût ! Que mettre dedans ? | ci-tron, to-ma-te, poi-vre | s-alt, l-ime, c-orn | The snail takes a bath in the pot |

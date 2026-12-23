@@ -112,7 +112,7 @@ export const first = ({ add, arc, ball, bar, bird, block, bounce, cone, createTo
           fr: tray('fete', 'gâ teau tar te gau fre nou nours', 'tar-te gâ-teau gau-fre', 'nou-nours', 'té gâte *frété *têteau', 'chel'),
           en: tray('fete', 'c p b l ake ie un', 'p-ie b-un c-ake', 'l-ake', 'bake lie pun', 'orse'),
         },
-        told: { fr: ['C’est la fête du cochon !', 'Que manger ?', 'Miam ! Il croque aussi l’assiette !'], en: ['It is the pig’s birthday!', 'What can he eat?', 'Yum! He eats the plate too!'] },
+        told: { fr: ['C’est l’anniversaire du cochon !', 'Que manger ?', 'Miam ! Il croque aussi l’assiette !'], en: ['It is the pig’s birthday!', 'What can he eat?', 'Yum! He eats the plate too!'] },
         play() {
           const { got, end, how } = scene;
           const bite = ended(0.3, 0.9);
