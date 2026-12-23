@@ -106,8 +106,9 @@ function create(ctx: GameContext): GameInstance {
   const status = signal(describe());
   const help = signal<Words>(chooser ? texts.chooseHint : texts.hint);
   const hint = computed(() => worded(help.value));
-  /** The card of the camp says what the status says. */
-  const written = signal(chooser !== null);
+  /** The card of the camp says what the status says, except in the house: it names one thing, and the status counts them all. */
+  const onCard = () => chooser !== null && chooser.page !== 'house';
+  const written = signal(onCard());
   const best = signal(0);
   const outcome = signal<Outcome | null>(null);
   /** Row at the camera of the flat view; it glides after the hero. */
@@ -177,7 +178,7 @@ function create(ctx: GameContext): GameInstance {
     ({ hero, hat, trail } = current);
     help.value = chooser?.hint ?? texts.hint;
     status.value = describe();
-    written.value = open;
+    written.value = onCard();
   }
 
   /** What the player answers in the camp: true to play. */
@@ -188,6 +189,7 @@ function create(ctx: GameContext): GameInstance {
     }
     status.value = describe();
     help.value = chooser!.hint;
+    written.value = onCard();
   }
 
   function hop(direction: Direction): void {
