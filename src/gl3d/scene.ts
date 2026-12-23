@@ -1,7 +1,7 @@
 import type { Color, Theme } from '../gl/types';
 import { buildGeometry, type Geometry, type Range, type Shape, SHAPES } from './geometry';
 import { DEFAULT_MATERIAL, type Material, materialIndex } from './materials';
-import type { Level } from './quality';
+import type { ImageChoice, Level } from './quality';
 import type { Mesh } from './shapes';
 import type { Area, Camera, Renderer3D, SceneLook } from './types';
 
@@ -53,6 +53,10 @@ export interface SceneInit {
   reducedMotion: boolean;
   /** The quality of a round that goes on in a new view: this one starts no higher. Default: `high`. */
   level?: Level;
+  /** What the player has chosen for the pictures. Default: `auto`. */
+  image?: ImageChoice;
+  /** Of the game: a renderer may keep what it has learnt for each one. */
+  name?: string;
 }
 
 /** What one frame costs, without the shadow maps. The budget is 40 draw calls and 60,000 triangles, 100,000 at most. */
@@ -268,6 +272,10 @@ export class Scene implements Renderer3D {
     }
     batch.fixed = this.depth === 0 && batch.count === 0;
     this.write(batch, 0, 0, 0, 1, 1, 1, 0, OPAQUE);
+  }
+
+  under(_state: unknown, draw: (renderer: Renderer3D) => void) {
+    draw(this);
   }
 
   /** Cost of the last frame. For tests and for a look at the budget, not for the frame loop. */
