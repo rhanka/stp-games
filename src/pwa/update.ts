@@ -25,7 +25,8 @@ let registration: ServiceWorkerRegistration | undefined;
 /** The active worker when the page started: another one means that another tab applied a new version. */
 let own: ServiceWorker | null = null;
 let lastLook = -Infinity;
-let reloading = false;
+/** Set between the call that loads this page again and the moment when it goes, which a slow device or network can make long: gives the reload up. */
+let giveUp: (() => void) | null = null;
 /** The older files can go, and no worker has said yet that it is done. */
 let cleanDue = false;
 
@@ -100,7 +101,7 @@ async function applyAlone() {
   const version = await versionOf(worker);
   // A newer version may have replaced this one meanwhile: it makes its own attempt.
   if (version === null || worker !== newest() || !hooks.mayReload() || !canReloadFor(version)) return;
-  applyUpdate(() => hooks.mayReload() && noteReload(version));
+  applyUpdate(() => hooks.mayReload() && noteReload(version), forgetReload);
 }
 
 /** Null without an answer: a retired worker gives none. */
@@ -142,17 +143,41 @@ function noteReload(version: string): boolean {
   }
 }
 
+/** The reload did not take place: this version can make another attempt. */
+function forgetReload() {
+  try {
+    sessionStorage.removeItem(RELOADED_KEY);
+  } catch {
+    // Without storage, no reload was noted.
+  }
+}
+
+/**
+ * The player has gone on with this page: a reload that was asked for and has not taken place yet is given up, and would otherwise take
+ * the round with it. The page stays an old one, as another tab can be, until the next return to the catalogue.
+ */
+export function stayHere() {
+  giveUp?.();
+}
+
 /**
  * Switches to the new version, then reloads this page only. Another tab loses nothing:
  * - the code of its round or of its tutorial is in memory, whole, since before the game was shown (src/shell/loading/opening.ts);
  * - the files of its version stay in the caches as long as it is open, for the games that it has not loaded yet (src/pwa/sw.js).
  * src/shell/loading/versions.test.ts and src/pwa/lazy.test.ts hold this.
- * `mayReload` is asked at the last moment, in case a game was opened in the meantime.
+ * `mayReload` is asked at the last moment, in case a game was opened in the meantime. The page still answers after that, until the new
+ * one comes: any change of address gives the reload up. `onGivenUp` is then called.
  */
-export function applyUpdate(mayReload: () => boolean) {
+export function applyUpdate(mayReload: () => boolean, onGivenUp?: () => void) {
   const reload = () => {
-    if (reloading || !mayReload()) return;
-    reloading = true;
+    if (giveUp || !mayReload()) return;
+    giveUp = () => {
+      giveUp = null;
+      window.removeEventListener('hashchange', stayHere);
+      window.stop();
+      onGivenUp?.();
+    };
+    window.addEventListener('hashchange', stayHere);
     hooks.beforeReload?.();
     location.reload();
   };

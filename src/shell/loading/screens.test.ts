@@ -169,6 +169,46 @@ it.each([
   }
 });
 
+/** A small game whose file is no longer on the server, and a new version that takes over only when the test says so. */
+async function askForReload() {
+  const worker = Object.assign(new EventTarget(), { state: 'installed', postMessage: vi.fn() });
+  const registration = Object.assign(new EventTarget(), { installing: null, waiting: worker as object | null, active: new EventTarget(), update: async () => {} });
+  Object.assign(connection, { serviceWorker: { register: async () => registration } });
+  Object.assign(window, { stop: vi.fn() });
+  await screens.update.followUpdates();
+  delete (connection as { serviceWorker?: object }).serviceWorker;
+  fetch.mockImplementation(async () => new Response('', { status: 404 }));
+  await open('petit');
+  await until(() => expect(text()).toContain(plain(fr.replaced)));
+  await press(fr.update);
+  expect(worker.postMessage).toHaveBeenCalledWith('apply-update');
+  return () => {
+    registration.waiting = null;
+    registration.active = worker;
+    worker.state = 'activated';
+    worker.dispatchEvent(new Event('statechange'));
+  };
+}
+
+it('loads the page again when the version that was asked for takes over, and no longer once the player is elsewhere', async () => {
+  const takeOver = await askForReload();
+  expect(location.reload).not.toHaveBeenCalled();
+  await show(null); // another game, perhaps in a round
+  takeOver();
+  expect(location.reload).not.toHaveBeenCalled();
+});
+
+it('gives the reload up when the game opens before the page goes', async () => {
+  const takeOver = await askForReload();
+  takeOver();
+  expect(location.reload).toHaveBeenCalledOnce();
+  expect(window.stop).not.toHaveBeenCalled();
+  fetch.mockImplementation(async (url) => served(url));
+  await act(() => { window.dispatchEvent(new Event('online')); });
+  await until(() => expect(one('button', 'Jouer')).toBeDefined());
+  expect(window.stop).toHaveBeenCalledOnce();
+});
+
 it('says when the device is full, and when a game does not start', async () => {
   await open('autre');
   await until(() => expect(all('button').length).toBeGreaterThan(1));
