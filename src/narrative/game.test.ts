@@ -128,6 +128,24 @@ it('says the price of a thing in the hand, then makes every wrong answer past th
 });
 
 
+it('tells a search in words when its picture cannot come, and goes on', async () => {
+  let asked = 0;
+  const made = { ...module, later: async () => { asked++; throw new Error('offline'); } };
+  await open({}, undefined, made as unknown as GameModule);
+  await press(name('sortir'));
+  await press('La cour');
+  await press(name('mur'));
+  const { alt } = SAMPLE.play!.moves!.mur as { alt: { fr: string } };
+  expect(shown()).toContain('n’a pas pu arriver');
+  expect(shown()).toContain(alt.fr);
+  const before = asked;
+  await press('Essayer');
+  expect(asked).toBe(before + 1);
+  await press('Continuer');
+  expect(all('section').some((one) => one.getAttribute('role') === 'dialog')).toBe(false);
+  expect(all('button').some((one) => untied(one.textContent) === 'Essayer')).toBe(false);
+});
+
 it('shows the price of a hint before it, and each rung alone', async () => {
   await open();
   await press(name('sortir'));

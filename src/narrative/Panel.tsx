@@ -539,7 +539,19 @@ function Slots({ table, act, ask, answer, change, nameOf }: AskProps) {
 function GestureOf({ table, act, gesture }: Props & { gesture: Gesture }) {
   const { value: lacks } = table.lacks;
   if (lacks && gesture.kind === 'search') {
-    return <><p role="status">{lacks === 'coming' ? texts.coming : texts.notCome}</p>{lacks === 'failed' && <button type="button" class="n-button n-main" onClick={table.bring}>{texts.tryIt}</button>}</>;
+    return (
+      <>
+        <p role="status">{lacks === 'coming' ? texts.coming : texts.notCome}</p>
+        {lacks === 'failed' && (
+          <>
+            {/* Without a connection, the words tell what there was to find, and the story goes on. */}
+            <p>{say(gesture.alt)}</p>
+            <button type="button" class="n-button n-main" onClick={table.bring}>{texts.tryIt}</button>
+            <button type="button" class="n-button" onClick={() => act(table.complete)}>{texts.goOn}</button>
+          </>
+        )}
+      </>
+    );
   }
   if (gesture.kind === 'turn') return <Turn table={table} act={act} gesture={gesture} />;
   if (gesture.kind === 'listen') return <Listen table={table} act={act} gesture={gesture} />;
