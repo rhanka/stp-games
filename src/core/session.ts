@@ -357,6 +357,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       unspent += played;
       guard(() => {
         steps.advance(elapsed);
+        current?.between?.(steps.ahead);
         if (state.peek().phase !== 'playing' || unspent < SPEND_EVERY) return;
         const stop = spend();
         if (typeof stop === 'string') cut(stop);

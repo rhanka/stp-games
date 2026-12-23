@@ -15,7 +15,7 @@ export interface Placed {
   /** Null when there are none. */
   readonly controls: PlacedControls | null;
   /** The band of the message: against the box, never far from it. Its text is at the foot of the band. `width`: when it is not that of the stage. */
-  readonly message: { readonly top: number; readonly height: number; readonly width?: number };
+  readonly message: { readonly top: number; readonly height: number; readonly width?: number; readonly left?: number };
 }
 
 /** Between the box and what is beside it, when there is room. */
@@ -26,6 +26,10 @@ export const TOAST = 50;
 export const MESSAGE = TOAST + GAP;
 /** What the box leaves to the message at the least, on a stage higher than wide. src/ergo/check.ts counts with it. */
 export const ROOM = TOAST + 2;
+/** The narrowest paper of a voice beside a box: on a phone of 640 x 360 held sideways, whose box leaves 206 px. */
+const PAPER = 200;
+/** The room of that paper at the left of the box, down to the foot of the stage, or null: it is then at the top of the stage, over the sky of the scene. */
+export const paperBeside = ({ left }: Pick<Placed, 'left'>): number | null => (left - GAP >= PAPER ? left - GAP : null);
 /** Narrower than this, a message is not beside a box: it is over it. */
 const ASIDE = 240;
 /** The same for the messages in their usual writing: two lines hold the longest one on a phone of 320 px, whose stage has this width. */
@@ -90,11 +94,33 @@ export function placeBoard(stage: Size, view: Size, row: Size | null = null, col
 }
 
 /**
+ * Two screens where nothing of the page lies over a game of two thumbs, the same questions as in theme/round.css. Wide: the game has all the height, with
+ * the bar on both sides of it. Tall, a tablet held upright: the message is in the bar, at the right of the capsule.
+ */
+export const LARGE = { wide: '(min-aspect-ratio: 6/5)', tall: '(min-width: 44rem) and (max-aspect-ratio: 1/1)' } as const;
+export type Large = keyof typeof LARGE;
+/** A round button of the bar, the capsule at its largest, and how much higher than the stage the bar is. */
+const [BUTTON, CAPSULE, BAR] = [48, { width: 272, height: 52 }, 60];
+
+/**
  * For a game that both thumbs play: the box goes down to the foot of the stage, as large as it can be on the whole width of the screen, which has
  * `edge` more on each side. Nothing of the page lies under a thumb nor over the near half of the game: the button of the view is in the corner
  * at the top right, and the message at the top left, over the box or beside it. Its room is kept all the same: what is behind it, seen on the whole screen, belongs to the scene.
+ * On a `large` screen the box has all the height of the stage.
  */
-export function placeForHands(stage: Size, view: Size, column: Size | null = null, edge = 0): Placed {
+export function placeForHands(stage: Size, view: Size, column: Size | null = null, edge = 0, large: Large | null = null): Placed {
+  if (large) {
+    const scale = Math.min((stage.width + 2 * edge) / view.width, stage.height / view.height);
+    const left = (stage.width - view.width * scale) / 2;
+    return {
+      scale,
+      left,
+      top: stage.height - view.height * scale,
+      controls: column && { at: 'corner', left: stage.width - column.width, top: large === 'wide' ? BUTTON + GAP : 0 },
+      message: large === 'wide' ? { top: BUTTON + CAPSULE.height + 2 * GAP, height: TOAST, width: left - GAP }
+        : { top: -BAR, height: TOAST, left: BUTTON + CAPSULE.width + 2 * GAP, width: stage.width - 2 * BUTTON - CAPSULE.width - 3 * GAP },
+    };
+  }
   const scale = Math.min((stage.width + 2 * edge) / view.width, Math.max(0, stage.height - ROOM) / view.height);
   const left = (stage.width - view.width * scale) / 2;
   const aside = left * 0.8; // a scene is a little wider than the box
@@ -109,15 +135,13 @@ export function placeForHands(stage: Size, view: Size, column: Size | null = nul
 }
 
 /** A screen held flat. A game with `meta.wide` then has the whole stage, and the bar of a round lies over its two upper corners. */
-export const WIDE = '(min-aspect-ratio: 6/5)';
-/** What lies there, from the top of the stage: a round button on each side, then the capsule at the left. */
-const [BUTTON, CAPSULE] = [48, 52];
+export const WIDE = LARGE.wide;
 
 /** The box is the stage itself, `height` logical units high. `bar`: that of a round lies over it; that of a lesson stays above, with its sentence. */
 export function placeWide(stage: Size, height: number, column: Size | null = null, bar = true): Placed & { shape: GameShape } {
   const scale = stage.height / height;
   const top = bar ? BUTTON + GAP : 0;
-  const said = bar ? top + CAPSULE + GAP : 0;
+  const said = bar ? top + CAPSULE.height + GAP : 0;
   return {
     scale,
     left: 0,

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createSettings, DEFAULTS, parseSettings, STORAGE_KEY } from './settings';
+import { createSettings, DEFAULTS, isHeard, parseSettings, STORAGE_KEY } from './settings';
 
 /** Two tabs share one storage. What one writes is told to the other, as browsers do, unless it sleeps. */
 function open(initial?: string) {
@@ -52,6 +52,18 @@ it('brings back one part alone when it is asked for after silence', () => {
   settings.toggleAll();
   settings.toggleAll();
   expect(settings.state.value).toEqual({ muted: false, music: false, effects: false, voice: true });
+});
+
+it('does not count the voice in a game that has none', () => {
+  const settings = open(JSON.stringify({ version: 1, muted: false, music: false, effects: false, voice: true })).tab();
+  expect([isHeard(settings.state.value), isHeard(settings.state.value, false)]).toEqual([true, false]);
+  settings.toggleAll(false); // "Remettre le son": something is heard
+  expect(settings.state.value).toEqual(ON);
+  settings.toggle('music');
+  settings.toggleAll(false);
+  expect(settings.state.value).toEqual({ ...ON, music: false, muted: true });
+  settings.toggleAll(false);
+  expect(settings.state.value).toEqual({ ...ON, music: false });
 });
 
 it('never loses a choice of silence: an entry that cannot be read means silence', () => {

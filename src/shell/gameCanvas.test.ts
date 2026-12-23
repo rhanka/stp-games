@@ -7,6 +7,7 @@ import type { GameModule, GameShape, InputEvent, Outcome } from '../core/contrac
 import { createSession } from '../core/session';
 import type { GLRendererInit } from '../gl/renderer';
 import { SceneRenderer } from '../gl3d/renderer';
+import { LARGE } from './placeBoard';
 import { FakeElement, installPage, one, page } from './testPage';
 
 const calls: { name: string; args: unknown[] }[] = [];
@@ -226,4 +227,27 @@ it('gives the whole screen to two thumbs, in 2D and in 3D, with the box at the f
     expect(message.style).toMatchObject({ top: '0px', width: '252px' });
     await act(() => render(null, page.root as unknown as Element));
   }
+});
+
+it('gives a game of two thumbs all the height of a large screen, and tells it that nothing lies over it', async () => {
+  const { matchMedia } = window;
+  for (const [name, query] of Object.entries(LARGE)) {
+    vi.stubGlobal('window', Object.assign(window, { matchMedia: (asked: string) => Object.assign(matchMedia(asked), { matches: asked === query }) }));
+    const { message, buttons } = await open('3d', 'Vue', 2);
+    const [, , , { y }] = last('resize') as [number, number, number, { y: number }];
+    const [free] = last('setFree') as [{ y: number; height: number; clear?: boolean }];
+    const scale = 400 / 190;
+    expect(free.clear).toBe(true);
+    // Up to the top of the screen when the bar is on both sides, and up to the bar when it is over the stage.
+    expect(y + free.y * scale, name).toBeCloseTo(name === 'wide' ? 0 : 100, 6);
+    expect(y + (free.y + free.height) * scale, name).toBeCloseTo(790, 6);
+    expect([message.style.top, buttons.style.top], name).toEqual(name === 'wide' ? ['116px', '56px'] : ['-60px', '0px']);
+    expect(message.style.left, name).toBe(name === 'wide' ? '' : '336px');
+    await act(() => render(null, page.root as unknown as Element));
+    // Another game keeps its place.
+    await open('3d', 'Vue');
+    expect(last('setFree')![0]).not.toHaveProperty('clear');
+    await act(() => render(null, page.root as unknown as Element));
+  }
+  Object.assign(window, { matchMedia });
 });

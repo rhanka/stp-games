@@ -238,7 +238,14 @@ function bed(w: Pen, dive = 0) {
     w.use('earth', blend(blend(SAND, w.cut > 1 && z < 2 ? FAR : ABYSS, 0.9 * smooth((Math.hypot(x, (z - 10) * 0.8) - 5) / 17)), hex('0c3a5c'), dive), 2);
     w.mesh(field([wide[i], wide[i + 1]], [rows[j], rows[j + 1]], BED, () => true));
   }
-  if (w.cut) return;
+}
+
+/** What stands outside the frame. The kelp is with `far` on the devices that let it sway. */
+function around(w: Pen) {
+  if (w.cut) for (let i = 0; i < FOREST.length; i++) {
+    const [x, z, high] = FOREST[i];
+    w.at(x, BED(x, z) - 0.1, z, () => w.scaled(0.8 + 0.05 * high, high, 0.8 + 0.05 * high, () => kelp(w)), i * 2.1);
+  }
   for (const [x, z, high, size, whole] of [[-6.75, 3.7, 2.9, 1.35, 1], [-7.2, 6.4, 1.6, 1.35, 0], [-8.7, 3.2, 3.1, 1.35, 1], [-10.6, 2.7, 2.2, 1.35, 0], [-12.6, 5.6, 3, 1.35, 1]]) column(w, x, -0.2, z, high, size, whole > 0);
   w.use('stone', MARBLE, 7);
   w.at(-7.7, 3.42, 3.45, () => w.box(0, 0, 0, 3, 0.34, 0.8, 0.03), 0.25);
@@ -661,26 +668,45 @@ export function twentyThousandLeagues(world: World): Scenery {
       w.use('ceramic', 'b79be0', 3);
       w.tube(times(7, (i): Vec3 => [lerp(ax, bx, i / 6), 0.03, lerp(az, bz, i / 6)]), 0.07, 5);
     },
+    around,
+    far: {
+      // The rays hang still in a still picture, and get weaker with the depth.
+      state: (view) => Math.round(10 * depth(view)),
+      draw(r, view) {
+        const { time, told } = view;
+        const deep = depth(view);
+        const plain = r.level === 'plain';
+        if (plain) for (const part of deep > 0.5 ? [show.dark, show.sunk] : [show.clear, show.shallow]) part(r);
+        else if (r.level !== 'low') for (let i = 0; i < FOREST.length; i++) {
+          const [x, z, high] = FOREST[i];
+          r.push();
+          r.translate(x, BED(x, z) - 0.1, z);
+          r.rotateY(i * 2.1);
+          r.rotateZ(0.07 * Math.sin(time * 0.7 + i));
+          r.scale(0.8 + 0.05 * high, high, 0.8 + 0.05 * high);
+          show.kelp(r);
+          r.pop();
+        }
+        // Light that falls from the surface; it turns with the sea at the end.
+        const light = (shafts[plain ? 0 : 1] ??= rays(plain ? 2 : 5));
+        const [wild, squall] = [since(view, 2), smooth(since(view, 2) / 2)];
+        for (let i = 0; i < 2; i++) {
+          r.push();
+          r.translate((i ? 1.3 : 0) + Math.sin(time * 0.17 + i * 2) * 0.7, 0, i ? -4.6 : -7);
+          if (wild >= 0 && told < 0) r.rotateZ(0.1 * squall * Math.sin(time * 0.9 + i));
+          r.material('matte');
+          r.glow(0.9);
+          RAY[3] = lerp(0.075, 0.032, deep) * (0.8 + 0.2 * Math.sin(time * 0.5 + i * 2.4)) * (plain ? 2.5 : 1);
+          r.mesh(light, 0, 0, 0, RAY);
+          r.pop();
+        }
+      },
+    },
     draw(r, view) {
       const { time, told } = view;
       const deep = depth(view);
       const knocked = view.left('plates') === 0 || view.step > 0 || told >= 0 ? 1 : 0;
-
       const plain = r.level === 'plain';
-      if (plain) for (const part of deep > 0.5 ? [show.dark, show.sunk] : [show.clear, show.shallow]) part(r);
-      // Light that falls from the surface; it turns with the sea at the end.
-      const light = (shafts[plain ? 0 : 1] ??= rays(plain ? 2 : 5));
-      const [wild, squall] = [since(view, 2), smooth(since(view, 2) / 2)];
-      for (let i = 0; i < 2; i++) {
-        r.push();
-        r.translate((i ? 1.3 : 0) + Math.sin(time * 0.17 + i * 2) * 0.7, 0, i ? -4.6 : -7);
-        if (wild >= 0 && told < 0) r.rotateZ(0.1 * squall * Math.sin(time * 0.9 + i));
-        r.material('matte');
-        r.glow(0.9);
-        RAY[3] = lerp(0.075, 0.032, deep) * (0.8 + 0.2 * Math.sin(time * 0.5 + i * 2.4)) * (plain ? 2.5 : 1);
-        r.mesh(light, 0, 0, 0, RAY);
-        r.pop();
-      }
 
       // The ship: its lights come on when somebody has knocked, and the shutters of the salon open when it dives.
       const inside = view.riding('salon');
@@ -740,18 +766,8 @@ export function twentyThousandLeagues(world: World): Scenery {
         r.pop();
       }
 
-      // Life around: kelp, a shoal, bubbles.
+      // Life around: a shoal, bubbles.
       if (r.level === 'high' || r.level === 'medium') {
-        for (let i = 0; i < FOREST.length; i++) {
-          const [x, z, high] = FOREST[i];
-          r.push();
-          r.translate(x, BED(x, z) - 0.1, z);
-          r.rotateY(i * 2.1);
-          r.rotateZ(0.07 * Math.sin(time * 0.7 + i));
-          r.scale(0.8 + 0.05 * high, high, 0.8 + 0.05 * high);
-          show.kelp(r);
-          r.pop();
-        }
         for (let i = 0; i < 20; i++) {
           const a = time * 0.16 + i * 0.11 + (i % 5) * 0.03;
           r.push();

@@ -26,6 +26,15 @@ it('explains the game, and each moment of it, without the word nor a piece of it
   }
 });
 
+it('says nothing of a touch: the player may have a keyboard', () => {
+  const first = start(createRound(createRandom(1), 'libre', 'fr'));
+  let full = first;
+  while (full.picked.length < thoughtOf(first).pieces) full = pick(full, piecesOf(full).findIndex((_, i) => !full.picked.includes(i)))!;
+  for (const { fr, en } of [voice.start, ...[first, pick(first, 0)!, full].map((state) => taskOf({ state, used: null }))]) {
+    expect([...fr, ...en].join(' ')).not.toMatch(/touch|clique|click|tape|\btap\b/i);
+  }
+});
+
 it('follows the word that is begun, then taken back', () => {
   const first = start(createRound(createRandom(1), 'libre', 'fr'));
   const begun = pick(first, 0)!;

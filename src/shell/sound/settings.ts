@@ -19,7 +19,8 @@ export type SoundPart = 'music' | 'effects' | 'voice';
 /** At the first visit. This line alone decides: with `muted: true`, a round is silent until the player asks for the sound. */
 export const DEFAULTS: SoundSettings = { muted: false, music: true, effects: true, voice: true };
 
-export const isHeard = ({ muted, music, effects, voice }: SoundSettings) => !muted && (music || effects || voice);
+/** `speaks`: the game has a voice. In the others, a voice that is on is not heard. */
+export const isHeard = ({ muted, music, effects, voice }: SoundSettings, speaks = true) => !muted && (music || effects || (speaks && voice));
 export const hearsMusic = ({ muted, music }: SoundSettings) => !muted && music;
 export const hearsEffects = ({ muted, effects }: SoundSettings) => !muted && effects;
 export const hearsVoice = ({ muted, voice }: SoundSettings) => !muted && voice;
@@ -52,8 +53,8 @@ const quieter = (a: SoundSettings, b: SoundSettings): SoundSettings =>
 
 export interface SettingsStore {
   readonly state: ReadonlySignal<SoundSettings>;
-  /** All off, or back as it was. */
-  toggleAll(): void;
+  /** All off, or back as it was. In a game without a voice, something else than the voice comes back. */
+  toggleAll(speaks?: boolean): void;
   /** One of them alone. After silence, only the one that is asked for comes back. */
   toggle(name: SoundPart): void;
   /** Takes the text written by another tab. It can only add silence here: sound comes back from a gesture in this tab. */
@@ -85,10 +86,12 @@ export function createSettings(storage: () => Storage): SettingsStore {
   };
   return {
     state,
-    toggleAll() {
+    toggleAll(speaks = true) {
       const now = latest();
-      if (isHeard(state.peek())) set({ ...now, muted: true });
-      else set(now.music || now.effects || now.voice ? { ...now, muted: false } : { ...DEFAULTS, muted: false });
+      const back = { ...now, muted: false };
+      if (isHeard(state.peek(), speaks)) set({ ...now, muted: true });
+      else if (isHeard(back, speaks)) set(back);
+      else set({ ...DEFAULTS, muted: false, voice: speaks ? DEFAULTS.voice : now.voice });
     },
     toggle(name) {
       const [seen, now] = [state.peek(), latest()];
