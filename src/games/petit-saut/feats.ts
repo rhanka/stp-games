@@ -6,7 +6,7 @@ import { chapterAt, isAbout } from './chapters';
 import { type Lane, rowAt, type World } from './rules';
 
 export const FEAT_IDS = [
-  'rivers', 'run', 'straight', 'nears', 'springs', 'chain', 'lanterns', 'veil', 'narrow', 'crowd', 'row', 'efforts', 'ice', 'belts', 'dives', 'sky',
+  'rivers', 'run', 'straight', 'nears', 'springs', 'chain', 'lanterns', 'veil', 'narrow', 'crowd', 'row', 'efforts', 'ice', 'belts', 'dives', 'sky', 'tossed',
 ] as const;
 export type FeatId = (typeof FEAT_IDS)[number];
 export type Feats = Record<FeatId, number>;
@@ -53,16 +53,19 @@ export function createCounter(): Counter {
     feats,
     observe(world, dt) {
       const { hog, tally } = world;
-      // The rows under a kite are not crossed: a run waits, and goes on after the landing.
-      if (world.flight || aloft) {
+      // The rows under a kite or a giant are not crossed: a run waits, and goes on after the landing.
+      if (world.flight || world.giant || aloft) {
         if (!aloft) for (let index = best + 1; index <= world.best; index++) count(world, index);
-        aloft = world.flight !== null;
+        aloft = world.flight !== null || world.giant !== null;
         still = 0;
         best = feats.row = world.best;
         row = hog.row;
         landings = tally.landings;
-        if (feats.sky === tally.sky) return false;
+        const found = tally.lanterns - tally.sky;
+        if (feats.sky === tally.sky && feats.tossed === tally.tossed && lanterns === found) return false;
         feats.sky = tally.sky;
+        feats.tossed = tally.tossed;
+        feats.lanterns = lanterns = found;
         return true;
       }
       if (!hog.hop && !world.end) {

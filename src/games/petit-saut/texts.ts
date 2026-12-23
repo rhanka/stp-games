@@ -17,7 +17,7 @@ export interface Texts {
   summary: string;
   learning: string;
   rules: string[];
-  options: { world: string; look: string; pace: string; view: string };
+  options: { world: string; game: string; look: string; pace: string; view: string };
   looks: { doux: string; pixels: string };
   paces: { calme: string; vif: string };
   worlds: Record<WorldId, string>;
@@ -26,6 +26,15 @@ export interface Texts {
   flying: string;
   landing: string;
   kite: string;
+  /** As a giant: status, its last two seconds, a round of one minute and its end, then the helps. */
+  giant: (name: string) => string;
+  smaller: string;
+  minute: (seconds: number) => string;
+  timeUp: string;
+  seed: string;
+  giantHint: string;
+  games: Record<'balade' | 'geant', string>;
+  minuteOver: (init: { tossed: number; record: boolean; opened: readonly string[]; next: string | null }) => string;
   /** Helps of the moment, shown by the shell: 60 characters at most. */
   hint: string;
   chooseHint: string;
@@ -97,17 +106,32 @@ export const fr: Texts = {
     'Sur l’herbe, la neige ou le quai, rien ne presse : prends le temps de regarder.',
     'Le voyage a des chapitres : un effort, puis une pause. La vitesse monte très doucement.',
     'Un rebond te lance par-dessus la rangée suivante.',
+    'Rarement, une graine te rend géant : tout ce que tu touches est un jouet, qui vole et se repose en douceur.',
     'Parfois, un cerf-volant t’emporte : va à gauche et à droite pour suivre les lanternes, puis il te pose sur une case sûre.',
     ...WORLDS.map(({ texts }) => texts.fr.twist),
     'Le score est la rangée la plus lointaine atteinte.',
     'Rangées, lanternes et petites missions te font avancer sur le chemin : héros, chapeaux, traînées et objets pour ta maison.',
     'Tout ce qui est ouvert reste ouvert, sur cet appareil. Rien ne presse : le chemin t’attend.',
   ],
-  options: { world: 'Monde', look: 'Aspect', pace: 'Rythme', view: 'Vue' },
+  options: { world: 'Monde', game: 'Jeu', look: 'Aspect', pace: 'Rythme', view: 'Vue' },
   looks: { doux: 'Doux', pixels: 'Gros pixels' },
   paces: { calme: 'Calme', vif: 'Vif' },
   worlds: names('fr'),
   blocked: 'Passage fermé : essaie un autre côté.',
+  giant: (name) => `${name} : saute partout !`,
+  smaller: 'Attention, tu vas rapetisser.',
+  minute: (seconds) => `Encore ${seconds} seconde${seconds > 1 ? 's' : ''} de géant.`,
+  timeUp: 'La minute est finie.',
+  seed: 'La graine te fait grandir : les jouets s’envolent !',
+  giantHint: 'Une minute de géant : fais voler le plus de jouets !',
+  games: { balade: 'Balade', geant: 'Géant' },
+  minuteOver: ({ tossed, record, opened, next }) => [
+    'Quelle minute !',
+    `Tu as fait voler ${tossed} jouet${tossed > 1 ? 's' : ''}, et tout s’est reposé en douceur.`,
+    record && 'Nouveau record de géant !',
+    opened.length > 0 && `Nouveau : ${opened.join(', ')} !`,
+    next && `${next}.`,
+  ].filter(Boolean).join(' '),
   flying: 'Tu voles ! Gauche, droite.',
   landing: 'Atterrissage sur la case marquée.',
   kite: 'Le cerf-volant t’emporte : suis les lanternes !',
@@ -154,7 +178,7 @@ export const fr: Texts = {
     frole: 'Frôle 6 fois ce qui roule', glace: 'Village : 5 lanternes sur la glace', droit: '10 rangées sans pas de côté', voile: '15 rangées de nuit ou de brume',
     tapis: 'Port : traverse 8 tapis', chaine: '2 rebonds de suite', etroit: '12 rangées de passage étroit', plongeurs: 'Vallée : 8 rivières à plongeurs',
     chapitres: '2 chapitres en une balade', foule: '12 rangées dans la foule', champignons: 'Jardin : rebondis 10 fois', loin: 'Rangée 40 en une balade',
-    ciel: '6 lanternes en cerf-volant', 'rivieres-6': '5 rivières sans t’arrêter', 'balade-8': '8 lanternes en une balade',
+    ciel: '6 lanternes en cerf-volant', geant: 'Géant : 25 jouets qui volent', 'rivieres-6': '5 rivières sans t’arrêter', 'balade-8': '8 lanternes en une balade',
   },
   step: (number, all) => `Étape ${number} sur ${all}`,
   left: (prints) => `encore ${prints}`,
@@ -193,17 +217,32 @@ export const en: Texts = {
     'On grass, snow or the quay there is no hurry: take the time to look.',
     'The journey has chapters: an effort, then a rest. The speed grows very gently.',
     'A spring throws you over the next row.',
+    'Rarely, a seed makes you a giant: all that you touch is a toy, which flies and lands softly.',
     'Now and then a kite takes you away: go left and right to follow the lanterns, then it puts you down on a safe cell.',
     ...WORLDS.map(({ texts }) => texts.en.twist),
     'The score is the furthest row reached.',
     'Rows, lanterns and small missions take you along the path: heroes, hats, trails and things for your house.',
     'What is open stays open, on this device. There is no hurry: the path waits for you.',
   ],
-  options: { world: 'World', look: 'Look', pace: 'Pace', view: 'View' },
+  options: { world: 'World', game: 'Game', look: 'Look', pace: 'Pace', view: 'View' },
   looks: { doux: 'Soft', pixels: 'Big pixels' },
   paces: { calme: 'Calm', vif: 'Lively' },
   worlds: names('en'),
   blocked: 'Closed: try another side.',
+  giant: (name) => `${name}: hop everywhere!`,
+  smaller: 'Careful, you are getting small.',
+  minute: (seconds) => `Giant for ${seconds} more second${seconds > 1 ? 's' : ''}.`,
+  timeUp: 'The minute is over.',
+  seed: 'The seed makes you grow: the toys fly away!',
+  giantHint: 'One minute as a giant: make as many toys fly as you can!',
+  games: { balade: 'Stroll', geant: 'Giant' },
+  minuteOver: ({ tossed, record, opened, next }) => [
+    'What a minute!',
+    `You sent ${tossed} toy${tossed > 1 ? 's' : ''} flying, and everything landed softly.`,
+    record && 'New giant record!',
+    opened.length > 0 && `New: ${opened.join(', ')}!`,
+    next && `${next}.`,
+  ].filter(Boolean).join(' '),
   flying: 'You are flying! Left, right.',
   landing: 'Landing on the marked cell.',
   kite: 'The kite takes you away: follow the lanterns!',
@@ -246,7 +285,7 @@ export const en: Texts = {
     rivieres: '3 rivers without a stop', balade: '4 lanterns in one outing', rebonds: 'Bounce 6 times', elan: '8 rows without a stop', frole: '6 near misses',
     glace: 'Village: 5 lanterns on the ice', droit: '10 rows without a side step', voile: '15 rows of night or mist', tapis: 'Harbour: cross 8 belts',
     chaine: '2 bounces in a row', etroit: '12 rows of narrow passage', plongeurs: 'Valley: 8 rivers with divers', chapitres: '2 chapters in one outing',
-    foule: '12 rows in the crowd', champignons: 'Garden: bounce 10 times', loin: 'Row 40 in one outing', ciel: '6 lanterns under a kite', 'rivieres-6': '5 rivers without a stop',
+    foule: '12 rows in the crowd', champignons: 'Garden: bounce 10 times', loin: 'Row 40 in one outing', ciel: '6 lanterns under a kite', geant: 'Giant: 25 toys that fly', 'rivieres-6': '5 rivers without a stop',
     'balade-8': '8 lanterns in one outing',
   },
   step: (number, all) => `Step ${number} of ${all}`,

@@ -30,7 +30,11 @@ export interface Outline {
   readonly pace: Pace;
 }
 
-export const createOutline = (twist: boolean, pace: Pace): Outline => ({ pace, efforts: EFFORTS.filter((idea) => twist || idea !== 'twist'), chapters: [], bag: [] });
+/** What a giant likes to meet: rows full of things. */
+const BUSY: readonly Idea[] = ['road', 'crowd', 'narrow'];
+
+export const createOutline = (twist: boolean, pace: Pace, busy = false): Outline =>
+  ({ pace, efforts: busy ? BUSY : EFFORTS.filter((idea) => twist || idea !== 'twist'), chapters: [], bag: [] });
 
 export const isAbout = (chapter: Chapter, idea: Idea): boolean => chapter.idea === idea || chapter.also === idea;
 
@@ -67,7 +71,7 @@ function drawEffort({ efforts, bag, chapters }: Outline, random: () => number): 
     bag.push(...shuffled(random, efforts));
     const last = chapters[chapters.length - 2]?.idea;
     if (bag[bag.length - 1] === last) bag.unshift(bag.pop()!);
-    while (chapters.length === 1 && LATER.includes(bag[bag.length - 1])) bag.unshift(bag.pop()!);
+    while (chapters.length === 1 && LATER.includes(bag[bag.length - 1]) && efforts !== BUSY) bag.unshift(bag.pop()!);
   }
   return bag.pop()!;
 }

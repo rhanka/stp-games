@@ -10,6 +10,7 @@ export type Speck = 'dust' | 'drop' | 'star' | 'ring' | 'trail' | 'wake';
 const SPECKS: readonly Speck[] = ['dust', 'drop', 'star', 'ring', 'trail', 'wake'];
 
 const COUNT = 96;
+const PUFFS = 16;
 /** x, y, z, their speeds, age, life, size. */
 const STRIDE = 9;
 const FALL: Readonly<Record<Speck, number>> = { dust: 1.2, drop: 9, star: -0.6, ring: 0, trail: 0.7, wake: 0.7 };
@@ -88,6 +89,14 @@ export function drawSpeck(
   const color = colors[kind];
   if (kind === 'ring') {
     const reach = size * (1.7 - left * 0.9);
+    if (!square && size > 1) {
+      // Under a giant: puffs that run outwards, not a wide pale disc.
+      for (let i = 0; i < PUFFS; i++) {
+        const angle = (i / PUFFS) * Math.PI * 2;
+        r3.cylinder(x + reach * Math.cos(angle), y, z + reach * Math.sin(angle), 0.05 + 0.17 * left, 0.02 + 0.05 * left, color);
+      }
+      return;
+    }
     if (!square) {
       r3.cylinder(x, y, z, reach, 0.012, color);
       return;

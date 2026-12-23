@@ -7,7 +7,7 @@ import { createEffects, type Effects } from './effects';
 import { heightOf, type Moment } from './motion';
 import type { HeroId } from './heroes';
 import type { TrailId } from './path';
-import { BUMP_TIME, COLUMNS, depthOf, type Direction, END_TIME, logAt, type Row, rowAt, SLIDE_TIME, SPRING_TIME, type World } from './rules';
+import { BUMP_TIME, COLUMNS, depthOf, type Direction, END_TIME, GIANT, logAt, type Row, rowAt, SLIDE_TIME, SPRING_TIME, type World } from './rules';
 
 /** Height of the ground in metres: whole cubes. */
 export const HEIGHTS: Readonly<Record<Row['kind'], number>> = { meadow: 0.25, path: 0.125, stream: 0 };
@@ -32,6 +32,10 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 /** From 0 on the ground to 1 at the height of a flight. */
 export const aloftIn = ({ flight }: World): number =>
   flight ? smooth(Math.min(1, flight.elapsed / RISE)) * smooth(Math.min(1, (flight.time - flight.elapsed) / FALL)) : 0;
+
+/** Seconds to become a giant, or small again. */
+const GROWTH = 0.5;
+const SHAKE = 0.34;
 
 /** Specks of each hop with a trail, both colours together. */
 const TRAIL_COUNT = 4;
@@ -59,6 +63,10 @@ export interface Stage {
   readonly rush: number;
   /** From 0 to 1 while the far rows are hidden. */
   readonly veil: number;
+  /** 0 for the hero as it is, 1 for a giant. */
+  readonly grown: number;
+  /** From 1 to 0 after a giant has landed: one soft push, never a tremor. */
+  readonly shake: number;
   update(dt: number): void;
   /** Writes `place` and `moment` for a picture. With `still`, every motion is shown at its end. */
   look(still: boolean): void;
@@ -75,6 +83,8 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
   let clock = 0;
   let rush = 0;
   let veil = 0;
+  let grown = world.giant ? 1 : 0;
+  let shake = 0;
 
   const look = (still: boolean) => {
     const { hog, end } = world;
@@ -89,6 +99,21 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
     moment.end = -1;
     moment.water = false;
     moment.push = row.kind !== 'meadow' && row.velocity < 0 ? -1 : 1;
+    if (world.giant) {
+      // It walks on the bed of a river.
+      place.ground = place.under = HEIGHTS[row.kind];
+      if (hog.hop) {
+        const { fromRow, fromX, toRow, toX, elapsed, time } = hog.hop;
+        const t = still ? 1 : Math.min(1, elapsed / time);
+        place.x = mix(fromX, toX, t);
+        place.row = mix(fromRow, toRow, t);
+        place.ground = mix(HEIGHTS[rowAt(world, fromRow).kind], HEIGHTS[rowAt(world, toRow).kind], t);
+        place.under = HEIGHTS[rowAt(world, Math.round(place.row)).kind];
+        place.lift = 1.25 * Math.sin(Math.PI * t);
+        if (!still) moment.air = t;
+      }
+      return;
+    }
     if (end) {
       const t = still ? 1 : 1 - (1 - end.elapsed / END_TIME) ** 2;
       moment.end = t;
@@ -150,6 +175,12 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
     get veil() {
       return veil;
     },
+    get grown() {
+      return grown;
+    },
+    get shake() {
+      return shake;
+    },
     look,
     update(dt) {
       const { hog, tally, end } = world;
@@ -162,11 +193,19 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
       // It comes and goes slowly, so that the eye gets used to it.
       const goal = isAbout(chapters[chapterAt(world.outline, hog.row)], 'veil') ? 1 : 0;
       if (!end) veil += Math.min(dt * 0.6, Math.max(-dt * 0.6, goal - veil));
+      const big = world.giant !== null && !world.giant.leaving;
+      grown = big ? Math.min(1, grown + dt / GROWTH) : Math.max(0, grown - dt / GROWTH);
+      shake = Math.max(0, shake - dt / SHAKE);
       const row = rowAt(world, hog.row);
       const ground = standingOn(row);
+      if (tally.giants !== seen.giants) effects.burst('dust', hog.x, ground + 0.5, -hog.row, 14, 2);
       if (tally.landings !== seen.landings) {
         landed = 0;
-        if (!end) {
+        if (big) {
+          shake = 1;
+          effects.ring(hog.x, HEIGHTS[row.kind] + 0.03, -hog.row, GIANT.near);
+          effects.burst(row.kind === 'stream' ? 'drop' : 'dust', hog.x, HEIGHTS[row.kind] + 0.1, -hog.row, 14, 2.4);
+        } else if (!end) {
           if (row.kind === 'stream') {
             effects.ring(hog.x, 0.02, -hog.row, 0.5);
             effects.burst('drop', hog.x, 0.05, -hog.row, 4, 0.8);
@@ -175,7 +214,7 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
           }
         }
       }
-      if (tally.hops !== seen.hops && trail()) {
+      if (tally.hops !== seen.hops && trail() && !big) {
         effects.burst('trail', hog.x, ground + 0.12, -hog.row + 0.2, TRAIL_COUNT / 2, 0.5);
         effects.burst('wake', hog.x, ground + 0.12, -hog.row + 0.2, TRAIL_COUNT / 2, 0.6);
       }

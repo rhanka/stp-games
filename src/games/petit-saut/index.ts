@@ -5,9 +5,9 @@ import { chapterAt, type Idea } from './chapters';
 import { createChooser, drawChooseButton } from './chooser';
 import { createCounter, type Feats } from './feats';
 import { CELL, CHOOSE, inside, padAt, VIEW } from './layout';
-import { PATH, printsOf, stepsDone } from './path';
+import { PATH, PRINTS, printsOf, stepsDone } from './path';
 import { progress, TRACE_TIME } from './progress';
-import { createWorld, type Direction, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
+import { createWorld, type Direction, GIANT, hurry, isOver, isSpecial, requestHop, rowAt, stepWorld } from './rules';
 import { createStage } from './stage';
 import { fr as texts, nameOf } from './texts';
 import { createFlatView, createPortraits } from './view';
@@ -27,6 +27,12 @@ const meta: GameMeta = {
   endless: true,
   options: [
     { id: 'monde', label: texts.options.world, choices: WORLDS.map(({ id }) => ({ value: id, label: texts.worlds[id] })), default: 'jardin' },
+    {
+      id: 'jeu',
+      label: texts.options.game,
+      choices: [{ value: 'balade', label: texts.games.balade }, { value: 'geant', label: texts.games.geant }],
+      default: 'balade',
+    },
     {
       id: 'aspect',
       label: texts.options.look,
@@ -61,11 +67,13 @@ const NEWS_TIME = 4;
 function create(ctx: GameContext): GameInstance {
   const data = worldOf(ctx.options.monde);
   const words = data.texts.fr;
-  const world = createWorld(ctx.random, ctx.options.rythme === 'vif' ? 'vif' : 'calme', data.course);
+  const giants = ctx.options.jeu === 'geant';
+  const world = createWorld(ctx.random, ctx.options.rythme === 'vif' ? 'vif' : 'calme', data.course, giants ? 'geant' : 'balade');
   // The camp changes them, before the first hop only.
   let { hero, hat, trail } = progress.current;
   const wake = () => trail;
-  const record = progress.current.best[data.id];
+  const former = progress.current.tossed;
+  const record = giants ? 0 : progress.current.best[data.id];
   const stage = createStage(world, () => hero, wake);
   const init = { data, stage, texts, record, trail: wake };
   const look: Look = ctx.options.aspect === 'doux' ? 'doux' : 'pixels';
@@ -81,7 +89,12 @@ function create(ctx: GameContext): GameInstance {
 
   const describe = (): string => {
     if (chooser) return chooser.status;
+    if (world.giant) {
+      if (world.mode === 'balade' && world.giant.left < GIANT.warn) return texts.smaller;
+      return world.mode === 'geant' && world.tally.hops > 0 ? texts.minute(Math.ceil(world.giant.left)) : texts.giant(words.giant);
+    }
     if (world.flight) return world.flight.landing ? texts.landing : texts.flying;
+    if (world.end?.cause === 'time') return texts.timeUp;
     if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
     const ahead = rowAt(world, world.hog.row + 1);
     return words.ahead[ahead.kind !== 'meadow' && isSpecial(ahead) ? 'special' : ahead.kind];
@@ -94,7 +107,7 @@ function create(ctx: GameContext): GameInstance {
   const tellChapter = () => {
     const { outline } = world;
     const at = chapterAt(outline, world.hog.row);
-    if (at === told || news > 0 || world.flight) return;
+    if (at === told || news > 0 || world.flight || world.giant) return;
     told = at;
     const { idea, also } = outline.chapters[at];
     hint.value = idea === 'calm' ? texts.ideas.calm : texts.chapter(Math.ceil(at / 2), ideaOf(idea), also && ideaOf(also));
@@ -102,7 +115,7 @@ function create(ctx: GameContext): GameInstance {
 
   const counter = createCounter();
   const status = signal(describe());
-  const hint = signal(chooser ? texts.chooseHint : texts.hint);
+  const hint = signal(chooser ? texts.chooseHint : giants ? texts.giantHint : texts.hint);
   const best = signal(0);
   const outcome = signal<Outcome | null>(null);
   /** Row at the camera of the flat view; it glides after the hero. */
@@ -124,9 +137,10 @@ function create(ctx: GameContext): GameInstance {
   function keep(): void {
     if (world.time < TRACE_TIME || ctx.did) return;
     const { lanterns } = world.tally;
-    const prints = printsOf(world.best, lanterns);
+    const { tossed } = world.tally;
+    const prints = giants ? Math.floor(tossed / PRINTS.tossed) : printsOf(world.best, lanterns);
     const { rewards, missions } = progress.add({
-      world: data.id, row: world.best, lanterns: lanterns - kept.lanterns, prints: prints - kept.prints, feats: counter.feats, before: kept.feats,
+      world: data.id, row: giants ? 0 : world.best, tossed: giants ? tossed : 0, lanterns: lanterns - kept.lanterns, prints: prints - kept.prints, feats: counter.feats, before: kept.feats,
     });
     kept.lanterns = lanterns;
     kept.prints = prints;
@@ -148,6 +162,10 @@ function create(ctx: GameContext): GameInstance {
   function conclude(): Outcome {
     keep();
     progress.renew();
+    if (giants) {
+      const { tossed } = world.tally;
+      return { result: 'finished', score: tossed, message: texts.minuteOver({ tossed, record: former > 0 && tossed > former, opened, next: nextStep() }) };
+    }
     return {
       result: 'finished',
       score: world.best,
@@ -168,7 +186,7 @@ function create(ctx: GameContext): GameInstance {
     const { current } = progress;
     if (current.hero !== hero || current.hat !== hat) solid?.setHero(current.hero, current.hat);
     ({ hero, hat, trail } = current);
-    hint.value = chooser?.hint ?? texts.hint;
+    hint.value = chooser?.hint ?? (giants ? texts.giantHint : texts.hint);
     status.value = describe();
   }
 
@@ -249,7 +267,7 @@ function create(ctx: GameContext): GameInstance {
       chooser.update(dt);
       return;
     }
-    const { landings, lanterns, flights } = world.tally;
+    const { landings, lanterns, flights, giants: grown } = world.tally;
     stepWorld(world, dt);
     stage.update(dt);
     news = Math.max(0, news - dt);
@@ -263,10 +281,14 @@ function create(ctx: GameContext): GameInstance {
       hint.value = texts.kite;
       news = NEWS_TIME;
     }
+    if (world.tally.giants !== grown) {
+      hint.value = texts.seed;
+      news = NEWS_TIME;
+    }
     camera += ((world.flight?.row ?? world.hog.row) - camera) * (1 - Math.exp(-6 * dt));
     if (!world.end && notice > 0) status.value = texts.blocked;
     else if (world.end || landed || !world.hog.hop) status.value = describe();
-    best.value = world.best;
+    best.value = giants ? world.tally.tossed : world.best;
     if (world.best > 0) tellChapter();
     // At once: the page can be closed at any time.
     if (world.tally.lanterns !== lanterns || (counted && progress.finishes(data.id, counter.feats, kept.feats))) keep();
