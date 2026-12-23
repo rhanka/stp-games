@@ -2,7 +2,7 @@
  * Who flies in the garden: the shape and the colours of the player and of the moths, in both views. The game only says what they do, with a
  * pose. Another set of characters is another `Cast`: nothing else has to change.
  */
-import { mix, withAlpha } from '../../gl/color';
+import { contrast, mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { plate, type Mesh, type Point2 } from '../../gl3d/shapes';
 import type { Renderer3D } from '../../gl3d/types';
@@ -25,6 +25,8 @@ export interface CastColors {
   mothBodyLight: Record<MothKind, Color>;
   /** The thin edge of the wings, and the feelers: against the ground, so pale on a dark one. */
   mothEdge: Record<MothKind, Color>;
+  /** Eyes, open or shut: they stand out on the head in both themes. */
+  mothEye: Record<MothKind, Color>;
 }
 /** The colours of a figure, with those that it takes from the garden. */
 export type FigureColors = CastColors & { glow: Color; glowLight: Color; ink: Color };
@@ -39,6 +41,8 @@ export interface Pose {
 export interface PlayerPose extends Pose {
   /** From 1, its whole light, to 0. */
   light: number;
+  /** Caught: curled up into a ball, its eyes shut. It says so from the first moment, before its wings are folded. */
+  curled: boolean;
 }
 export interface MothPose extends Pose {
   awake: boolean;
@@ -163,11 +167,11 @@ function ball(r3: Renderer3D, y: number, z: number, wide: number, high: number, 
   r3.pop();
 }
 /** Two fine feelers that part ahead of the head. */
-function feelers(r3: Renderer3D, z: number, length: number, color: Color): void {
+function feelers(r3: Renderer3D, z: number, length: number, color: Color, apart = 0.5): void {
   for (const side of SIDES) {
     r3.push();
     r3.translate(side * 0.012, 0.012, z);
-    r3.rotateY(side * -0.5);
+    r3.rotateY(side * -apart);
     r3.rotateX(-1.25);
     r3.cylinder(0, length / 2, 0, 0.0045, length, color);
     r3.pop();
@@ -181,8 +185,39 @@ const WINGS: readonly Wing[] = [
 ];
 const CASE: Wing = { right: 0.01, ahead: 0.045, angle: -0.98, length: 0.14, width: 0.05 };
 
+/** The dark belts around the ball of a curled firefly: how far ahead, and half their width. */
+const BELTS = [[-0.062, 0.058], [-0.03, 0.077], [0.002, 0.075]] as const;
+
+function flatCurled(pen: Pen, c: FigureColors, open: number): void {
+  for (const side of SIDES) for (const wing of WINGS) flatWing(pen, wing, side, turnOf(wing, open), 0, c.wing);
+  pen.dot(0, -0.015, 0.09, c.fireflyDark);
+  pen.dot(0, -0.015, 0.079, c.fireflyBody);
+  for (const [ahead, half] of BELTS) pen.line(-half + 0.008, ahead, half - 0.008, ahead, 0.012, c.fireflyDark);
+  pen.dot(0, 0.05, 0.04, c.fireflyFace);
+  for (const side of SIDES) {
+    pen.line(side * 0.009, 0.058, side * 0.027, 0.062, 0.009, c.ink);
+    pen.line(side * 0.03, 0.075, side * 0.088, 0.055, 0.011, c.ink);
+  }
+}
+
+function solidCurled(r3: Renderer3D, c: FigureColors, open: number): void {
+  for (const side of SIDES) {
+    for (const wing of WINGS) {
+      openWing(r3, wing, side, turnOf(wing, open), 0.1);
+      solidWing(r3, wing, 0.02, c.wing);
+      r3.pop();
+    }
+  }
+  ball(r3, 0, 0.015, 0.084, 0.07, 0.084, c.fireflyBody);
+  for (const [ahead, half] of BELTS) ball(r3, 0.002, -ahead, half + 0.008, 0.073, 0.007, c.fireflyDark);
+  ball(r3, 0.032, -0.055, 0.04, 0.036, 0.036, c.fireflyFace);
+  for (const side of SIDES) r3.box(side * 0.018, 0.064, -0.068, 0.02, 0.008, 0.009, c.ink);
+  feelers(r3, -0.06, 0.065, c.ink, 1.5);
+}
+
 const firefly: Figure<PlayerPose> = {
-  flat(pen, c, { open, beat, light }) {
+  flat(pen, c, { open, beat, light, curled }) {
+    if (curled) return flatCurled(pen, c, open);
     const lift = open * (0.25 + 0.3 * beat);
     for (const side of SIDES) {
       for (const wing of WINGS) {
@@ -204,7 +239,8 @@ const firefly: Figure<PlayerPose> = {
     pen.dot(0, 0.09, 0.029, c.fireflyFace);
     for (const side of SIDES) pen.dot(side * 0.02, 0.102, 0.0075, c.ink);
   },
-  solid(r3, c, { open, beat, light }) {
+  solid(r3, c, { open, beat, light, curled }) {
+    if (curled) return solidCurled(r3, c, open);
     for (const side of SIDES) {
       for (const wing of WINGS) {
         openWing(r3, wing, side, turnOf(wing, open), open * (0.25 + 0.3 * beat));
@@ -307,7 +343,11 @@ const moth = (kind: MothKind): Figure<MothPose> => {
       pen.oval(0, -long * 0.25, wide * 0.85, long * 0.85, body);
       pen.oval(0, long * 0.3, wide, long * 0.42, c.mothBodyLight[kind]);
       pen.dot(0, long * 0.78, wide * 0.8, body);
-      if (awake) for (const side of SIDES) pen.dot(side * wide * 0.55, long * 0.78 + 0.012, 0.009, light);
+      const [across, eyes, eye] = [wide * 0.5, long * 0.78 + 0.008, c.mothEye[kind]];
+      for (const side of SIDES) {
+        if (awake) pen.dot(side * across, eyes, 0.0095, eye);
+        else pen.line(side * (across - 0.007), eyes, side * (across + 0.007), eyes + 0.003, 0.008, eye);
+      }
     },
     solid(r3, c, { open, beat, awake }) {
       const [wingColor, dark, light, body, edge] = [c.mothWing[kind], c.mothWingDark[kind], c.mothWingLight[kind], c.mothBody[kind], c.mothEdge[kind]];
@@ -327,7 +367,11 @@ const moth = (kind: MothKind): Figure<MothPose> => {
       ball(r3, 0, long * 0.25, wide * 0.85, wide * 0.8, long * 0.85, body);
       ball(r3, 0.01, -long * 0.3, wide, wide, long * 0.42, c.mothBodyLight[kind]);
       ball(r3, 0.006, -long * 0.78, wide * 0.8, wide * 0.8, wide * 0.8, body);
-      if (awake) for (const side of SIDES) r3.sphere(side * wide * 0.55, 0.02, -long * 0.78 - 0.014, 0.01, light);
+      const [across, height, ahead, eye] = [wide * 0.5, 0.006 + wide * 0.68, -long * 0.78 - 0.006, c.mothEye[kind]];
+      for (const side of SIDES) {
+        if (awake) r3.sphere(side * across, height, ahead, 0.0105, eye);
+        else r3.box(side * across, height, ahead, 0.02, 0.008, 0.008, eye);
+      }
       feelers(r3, -long * 0.8, 0.075, edge);
     },
   };
@@ -362,6 +406,7 @@ export const FIREFLIES: Cast = {
       mothWingDark: each((kind) => mix(mothWing[kind], dark, 0.55)),
       mothBodyLight: each((kind) => mix(mothBody[kind], bright, 0.3)),
       mothEdge: each((kind) => (theme.dark ? mix(mothWing[kind], bright, 0.65) : mix(mothWing[kind], dark, 0.6))),
+      mothEye: each((kind) => (contrast(dark, mothBody[kind]) > contrast(bright, mothBody[kind]) ? dark : bright)),
     };
   },
   // Three quarters of a corridor for the firefly, as much for each moth: as large as they can be with room on both sides.

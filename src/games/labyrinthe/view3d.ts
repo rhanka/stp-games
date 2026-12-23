@@ -10,8 +10,8 @@ import { project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { CAST } from './cast';
 import { FIELD_HEIGHT, HEDGE, HUD_HEIGHT, VIEW } from './layout';
-import { cellIndex, mothMode, type Dir, type Maze, type World } from './rules';
-import { drawControls, mothPose, paletteFor, piecesOf, playerPose, scatter, type Palette } from './view';
+import { cellIndex, type Dir, type Maze, type World } from './rules';
+import { drawControls, mothPose, paletteFor, piecesOf, playerPose, scatter, sleepsOn, type Palette } from './view';
 
 const RADIANS = Math.PI / 180;
 /** Low enough to see the front of the hedges, high enough to see the ground of the paths behind them. */
@@ -164,7 +164,7 @@ export function createView3D(world: World): View3D {
       const wx = (col: number): number => col - (maze.cols - 1) / 2;
       const wz = (row: number): number => row - (maze.rows - 1) / 2;
       for (const moth of world.moths) {
-        if (mothMode(world, moth) !== 'nest') continue;
+        if (!sleepsOn(world, moth)) continue;
         if (project(camera, wx(moth.x) + 0.16, 0.6, wz(moth.y), point)) {
           r.text('z', point[0], point[1], 16, r.theme.text, { weight: 'bold' });
         }

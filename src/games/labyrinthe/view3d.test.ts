@@ -382,11 +382,11 @@ describe('picture of the catalogue', () => {
       const [xs, ys]: number[][] = [[], []];
       for (const call of r.calls) {
         if (call.method === 'poly' && colors.some((color) => same(color, call.args[1]))) {
-          if (call.args[0][1] < HUD_HEIGHT) continue; // one of the lives
+          if (call.args[0].every((value, i) => i % 2 === 0 || value < HUD_HEIGHT)) continue; // one of the lives
           call.args[0].forEach((value, i) => (i % 2 === 0 ? xs : ys).push(value));
         } else if (call.method === 'circle' && colors.some((color) => same(color, call.args[3]))) {
           const [x, y, radius] = call.args;
-          if (y < HUD_HEIGHT) continue; // one of the lives
+          if (y + radius < HUD_HEIGHT) continue; // one of the lives
           xs.push(x - radius, x + radius);
           ys.push(y - radius, y + radius);
         }

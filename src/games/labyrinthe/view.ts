@@ -129,11 +129,16 @@ function star4(r: Renderer, cx: number, cy: number, radius: number, rotation: nu
 
 const KIND_ORDER: Record<MothKind, number> = { keeper: 0, tracker: 1, roamer: 2, lurker: 3 };
 
-/** What the player's character shows, in both views. Caught, it folds its wings, its light goes down and it turns round once. */
+/** Turned aside as soon as it is caught, in radians. */
+const STARTLED = 0.7;
+/**
+ * What the player's character shows, in both views. Caught, it is another figure from the first frame: curled up, turned aside, its light
+ * out. It then folds its wings while it turns round once.
+ */
 export function playerPose({ phase, phaseTime, time }: World, reduced: boolean): PlayerPose & { turned: number } {
-  if (phase !== 'caught') return { open: 1, beat: reduced ? 0 : Math.sin(time * 22), light: 1, turned: 0 };
+  if (phase !== 'caught') return { open: 1, beat: reduced ? 0 : Math.sin(time * 22), light: 1, curled: false, turned: 0 };
   const t = reduced ? 1 : Math.min(1, phaseTime / CAUGHT_TIME);
-  return { open: 1 - Math.min(1, t * 3), beat: 0, light: 1 - 0.75 * t, turned: t * Math.PI * 2 };
+  return { open: 0.6 * (1 - Math.min(1, t * 2)), beat: 0, light: 0, curled: true, turned: STARTLED + t * Math.PI * 2 };
 }
 
 /** Asleep by a flower or in its nest, a moth folds its wings. About to wake up, it half opens them and they tremble. */
@@ -144,15 +149,18 @@ export function mothPose(world: World, moth: Moth, reduced: boolean): MothPose {
   return { open: awake ? 1 : stirs ? 0.5 + 0.1 * beat : 0, beat, awake };
 }
 
+/** Whether a moth sleeps on, in its nest or by a flower: both views write it. One that is about to wake up is no longer safe. */
+export const sleepsOn = (world: World, moth: Moth): boolean => mothMode(world, moth) !== 'awake' && !stirring(world, moth);
+
 function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: MazeLayout): void {
   const { cell } = layout;
   const c = cellCentre(layout, moth.x, moth.y);
   ellipse(r, c.x + cell * 0.03, c.y + cell * 0.09, cell * 0.19, cell * 0.12, 0, p.shadow);
   CAST.moths[moth.kind].flat(new Pen(r, c.x, c.y, cell, HEADING[moth.heading]), p, mothPose(world, moth, r.reducedMotion));
-  if (mothMode(world, moth) === 'nest' && !stirring(world, moth)) {
+  if (sleepsOn(world, moth)) {
     // Both letters stay at least 12 CSS px at the real 360 x 640 scale.
-    r.text('z', c.x + cell * 0.2, c.y - cell * 0.2, 15, p.ink, { weight: 'bold' });
-    r.text('z', c.x + cell * 0.2 + 7, c.y - cell * 0.2 - 10, 14, p.ink);
+    r.text('z', c.x + cell * 0.2, c.y - cell * 0.2, 15, r.theme.text, { weight: 'bold' });
+    r.text('z', c.x + cell * 0.2 + 7, c.y - cell * 0.2 - 10, 14, r.theme.text);
   }
 }
 
@@ -242,8 +250,8 @@ function drawPad(r: Renderer, p: Palette, world: World, pressed: Dir | null): vo
   }
 }
 
-const LIFE: PlayerPose = { open: 1, beat: 0, light: 1 };
-const LOST_LIFE: PlayerPose = { open: 0, beat: 0, light: 0 };
+const LIFE: PlayerPose = { open: 1, beat: 0, light: 1, curled: false };
+const LOST_LIFE: PlayerPose = { open: 0, beat: 0, light: 0, curled: false };
 
 /** Wave, lives and bonus timer over the maze, in both views. */
 export function drawHud(r: Renderer, p: Palette, world: World): void {

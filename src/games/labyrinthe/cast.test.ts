@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import { createRandom } from '../../core/random';
 import { createRecordingRenderer, darkTestTheme, testTheme } from '../../core/testing';
+import { contrast } from '../../gl/color';
 import { createPerspectiveCamera } from '../../gl3d/camera';
 import { INSTANCE_FLOATS, trianglesOf } from '../../gl3d/scene';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { CAST, Pen, REACH, type Figure, type MothPose, type PlayerPose } from './cast';
 import { HEDGE } from './layout';
-import { paletteFor } from './view';
+import { CAUGHT_TIME, createWorld, STIR_TIME, type MothKind } from './rules';
+import { drawScene, paletteFor, playerPose } from './view';
+import { createView3D } from './view3d';
 
 const CORRIDOR = 1 - HEDGE;
 type AnyPose = PlayerPose & MothPose;
-const POSES: AnyPose[] = [0, 0.5, 1].flatMap((open) => [-1, 0, 1].map((beat) => ({ open, beat, light: 1, awake: open === 1 })));
+const POSES: AnyPose[] = [0, 0.5, 1].flatMap((open) => [-1, 0, 1].map((beat) => ({ open, beat, light: 1, curled: false, awake: open === 1 })))
+  .concat([0, 0.6].map((open) => ({ open, beat: 0, light: 0, curled: true, awake: false })));
 const FIGURES: [string, Figure<AnyPose>][] = [['player', CAST.player], ...Object.entries(CAST.moths)];
 
 interface Extent { width: number; reach: number }
@@ -48,6 +53,27 @@ function solid(figure: Figure<AnyPose>, pose: AnyPose): Extent {
   }));
 }
 
+/** The points of a grid over a figure that it covers in the 2D view. */
+function outline(figure: Figure<AnyPose>, pose: AnyPose): boolean[] {
+  const r = createRecordingRenderer({ width: 10, height: 10 });
+  figure.flat(new Pen(r, 0, 0, 1, [0, -1]), paletteFor(testTheme), pose);
+  const inside = (points: readonly number[], x: number, y: number) => {
+    let odd = false;
+    for (let i = 0, j = points.length - 2; i < points.length; j = i, i += 2) {
+      if (points[i + 1] > y !== points[j + 1] > y && x < ((points[j] - points[i]) * (y - points[i + 1])) / (points[j + 1] - points[i + 1]) + points[i]) odd = !odd;
+    }
+    return odd;
+  };
+  return Array.from({ length: 40 * 40 }, (_, i) => {
+    const [x, y] = [((i % 40) - 19.5) * 0.015, (Math.floor(i / 40) - 19.5) * 0.015];
+    return r.calls.some((call) => (call.method === 'poly' && inside(call.args[0], x, y))
+      || (call.method === 'circle' && Math.hypot(x - call.args[0], y - call.args[1]) < call.args[2]));
+  });
+}
+/** 1 for the same outline, 0 for two that share nothing. */
+const alike = (a: boolean[], b: boolean[]) => a.filter((on, i) => on && b[i]).length / a.filter((on, i) => on || b[i]).length;
+const FLYING: AnyPose = { open: 1, beat: 0, light: 1, curled: false, awake: true };
+
 describe('those who fly in the garden', () => {
   it.each(FIGURES)('%s stays in the middle of a corridor, wings included, in both views and whichever way it turns', (_, figure) => {
     expect(REACH).toBeLessThan(CORRIDOR / 2);
@@ -57,7 +83,7 @@ describe('those who fly in the garden', () => {
   });
 
   it('draws the player over three quarters of a corridor, and every moth about as wide', () => {
-    const spread = { open: 1, light: 1, awake: true };
+    const spread = { open: 1, light: 1, curled: false, awake: true };
     for (const measure of [flat, solid]) {
       const [player, ...moths] = FIGURES.map(([, figure]) => Math.max(...[-1, -0.5, 0].map((beat) => measure(figure, { ...spread, beat }).width)) / CORRIDOR);
       expect(player).toBeGreaterThan(0.7);
@@ -70,25 +96,63 @@ describe('those who fly in the garden', () => {
   });
 
   it('tells the moths apart without their colours: no two share the same wings', () => {
-    const outline = (figure: Figure<AnyPose>) => {
-      const r = createRecordingRenderer({ width: 10, height: 10 });
-      figure.flat(new Pen(r, 0, 0, 1, [0, -1]), paletteFor(testTheme), { open: 1, beat: 0, light: 1, awake: true });
-      const inside = (points: readonly number[], x: number, y: number) => {
-        let odd = false;
-        for (let i = 0, j = points.length - 2; i < points.length; j = i, i += 2) {
-          if (points[i + 1] > y !== points[j + 1] > y && x < ((points[j] - points[i]) * (y - points[i + 1])) / (points[j + 1] - points[i + 1]) + points[i]) odd = !odd;
-        }
-        return odd;
-      };
-      const polys = r.calls.flatMap((call) => (call.method === 'poly' ? [call.args[0]] : []));
-      return Array.from({ length: 40 * 40 }, (_, i) => polys.some((points) => inside(points, ((i % 40) - 19.5) * 0.015, (Math.floor(i / 40) - 19.5) * 0.015)));
-    };
-    const outlines = Object.values(CAST.moths).map((figure) => outline(figure as Figure<AnyPose>));
-    outlines.forEach((a, i) => outlines.slice(i + 1).forEach((b) => {
-      const either = a.filter((on, at) => on || b[at]).length;
-      const both = a.filter((on, at) => on && b[at]).length;
-      expect(both / either).toBeLessThan(0.75);
-    }));
+    const outlines = Object.values(CAST.moths).map((figure) => outline(figure as Figure<AnyPose>, FLYING));
+    outlines.forEach((a, i) => outlines.slice(i + 1).forEach((b) => expect(alike(a, b)).toBeLessThan(0.75)));
+  });
+
+  it('is another figure from the very frame of the catch: curled, turned aside, its light out, then its wings fold', () => {
+    const world = createWorld(createRandom(1), 'facile');
+    const alive = playerPose(world, false);
+    Object.assign(world, { phase: 'caught', phaseTime: 0 });
+    const caught = playerPose(world, false);
+    expect(caught).toMatchObject({ curled: true, light: 0 });
+    expect(caught.turned).toBeGreaterThan(0.5);
+    const player = CAST.player as Figure<AnyPose>;
+    expect(alike(outline(player, { ...alive, beat: 0, awake: true }), outline(player, { ...caught, awake: true }))).toBeLessThan(0.65);
+    world.phaseTime = CAUGHT_TIME / 2;
+    expect(playerPose(world, false).open).toBe(0);
+    world.phaseTime = 0;
+    expect(playerPose(world, true)).toMatchObject({ curled: true, light: 0, open: 0 });
+  });
+
+  it('shows open eyes awake and shut eyes asleep, that stand out on the head in both themes', () => {
+    for (const theme of [testTheme, darkTestTheme]) {
+      const colors = paletteFor(theme);
+      for (const [kind, figure] of Object.entries(CAST.moths) as [MothKind, Figure<MothPose>][]) {
+        expect(contrast(colors.mothEye[kind], colors.mothBody[kind]), kind).toBeGreaterThan(3);
+        const eyes = (awake: boolean) => {
+          const r = createRecordingRenderer({ width: 10, height: 10 });
+          figure.flat(new Pen(r, 0, 0, 1, [0, -1]), colors, { open: 0, beat: 0, awake });
+          return r.calls.flatMap((call) => ((call.method === 'circle' && call.args[3] === colors.mothEye[kind]) || (call.method === 'line' && call.args[5] === colors.mothEye[kind]) ? [call.method] : []));
+        };
+        expect(eyes(true)).toEqual(['circle', 'circle']);
+        expect(eyes(false)).toEqual(['line', 'line']);
+      }
+    }
+  });
+
+  it('writes the sleep of every moth, in its nest or by a flower, until it stirs, in both views and both themes', () => {
+    const world = createWorld(createRandom(1), 'facile');
+    const view3d = createView3D(world);
+    const written = (theme: typeof testTheme) => [
+      (r: ReturnType<typeof createRecordingRenderer>) => drawScene(r, world, null),
+      (r: ReturnType<typeof createRecordingRenderer>) => view3d.drawOver(r, null),
+    ].map((draw) => {
+      const r = Object.assign(createRecordingRenderer({ width: 360, height: 540 }), { theme });
+      draw(r);
+      const signs = r.calls.filter((call) => call.method === 'text' && call.args[0] === 'z' && call.args[5]?.weight === 'bold');
+      for (const call of signs) if (call.method === 'text') expect(contrast(call.args[4], paletteFor(theme).path)).toBeGreaterThan(4.5);
+      return signs.length;
+    });
+    for (const theme of [testTheme, darkTestTheme]) {
+      Object.assign(world, { phase: 'playing', bonusTimeLeft: 4 });
+      for (const moth of world.moths) moth.state = 'active';
+      expect(written(theme)).toEqual([world.moths.length, world.moths.length]);
+      world.bonusTimeLeft = STIR_TIME / 2;
+      expect(written(theme)).toEqual([0, 0]);
+      world.bonusTimeLeft = 0;
+      expect(written(theme)).toEqual([0, 0]);
+    }
   });
 
   it('gives every colour in both themes', () => {
