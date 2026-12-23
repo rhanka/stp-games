@@ -1,0 +1,85 @@
+// The voice on the real page of a game: its button, its paper, its line in the settings.
+import { h, render } from 'preact';
+import { act } from 'preact/test-utils';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { Session } from '../../core/session';
+import { modules } from '../build/modules';
+import { all, click, installPage, one, page, submit } from '../testPage';
+
+let shown: Session;
+vi.mock('../GameCanvas', () => ({
+  GameCanvas: ({ session, message }: { session: Session; message: preact.ComponentChildren }) => {
+    shown = session;
+    return h('div', {}, message);
+  },
+}));
+vi.mock('../sound/sound', () => {
+  const none = () => {};
+  return { sound: { open: none, setTension: none, go: none, rest: none, finish: none, close: none, effect: none, touch: none, hide: none, lower: none } };
+});
+
+installPage();
+const said: string[] = [];
+const cancel = vi.fn();
+Object.assign(window, { speechSynthesis: { getVoices: () => [{ lang: 'fr-FR', localService: true }], speak: ({ text }: { text: string }) => said.push(text), cancel } });
+vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; constructor(text: string) { this.text = text; } });
+const { GamePage } = await import('../GamePage');
+const { settings } = await import('../sound/settings');
+
+const open = (id: string) => act(() => render(h(GamePage, { module: modules[id], games: [] }), page.root as unknown as Element));
+beforeEach(() => {
+  vi.useFakeTimers();
+  said.length = 0;
+  cancel.mockClear();
+});
+afterEach(async () => {
+  await act(() => render(null, page.root as unknown as Element));
+  vi.useRealTimers();
+});
+const play = () => act(() => {
+  window.dispatchEvent(Object.assign(new Event('click'), { detail: 1 }));
+  submit();
+});
+
+it('explains Écris, et hop ! at its start, says the task of the moment again, and stops when the page is left', async () => {
+  await open('ecris-et-hop');
+  await play();
+  expect(said).toEqual([modules['ecris-et-hop'].voice!.start.fr[0]]);
+  const paper = () => all('button').filter((button) => button.getAttribute('class') === 'g-paper');
+  expect(paper()[0].textContent).toContain(modules['ecris-et-hop'].voice!.start.fr.join(' '));
+  await act(() => { click(paper()[0]); });
+  expect(paper()).toEqual([]);
+
+  await act(() => { click(one('button', 'Écouter')); });
+  const state = shown.state.value;
+  const task = 'game' in state ? state.game.task!().fr : [];
+  expect(said.at(-1)).toBe(task[0]);
+  expect(paper()[0].textContent).toContain(task.join(' '));
+
+  cancel.mockClear();
+  await act(() => { shown.pause(); });
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(one('label', 'Voix')).toBeDefined();
+  await act(() => { click(one('button', 'Reprendre')); });
+  await act(() => { click(one('button', 'Écouter')); });
+  cancel.mockClear();
+  await act(() => render(null, page.root as unknown as Element));
+  expect(cancel).toHaveBeenCalledOnce();
+});
+
+it('is silent once the whole sound is off, and its button says so', async () => {
+  settings.toggleAll();
+  await open('ecris-et-hop');
+  await play();
+  await act(() => { click(one('button', 'Écouter')); });
+  expect(said).toEqual([]);
+  expect(one('button', 'Écouter').textContent).toContain('La voix est coupée dans les réglages.');
+  settings.toggleAll();
+});
+
+it('leaves a game without a voice as it was', async () => {
+  await open('serpent');
+  expect(all('label').filter((label) => label.textContent.includes('Voix'))).toEqual([]);
+  await play();
+  expect(all('button').filter((button) => button.textContent.includes('Écouter'))).toEqual([]);
+});

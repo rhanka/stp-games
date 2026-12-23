@@ -6,7 +6,7 @@ import { effect } from '@preact/signals';
 import type { Engine, WorldId } from '../../audio/engine';
 import type { GameContext, Outcome } from '../../core/contract';
 import { insist } from '../../pwa/update';
-import { hearsEffects, hearsMusic, isHeard, settings, type SettingsStore } from './settings';
+import { hearsEffects, hearsMusic, settings, type SettingsStore, type SoundSettings } from './settings';
 
 export interface Sound {
   /** A round opens. Nothing is heard before `go`. `onCut` is called when the system takes the sound away while it goes. */
@@ -20,6 +20,8 @@ export interface Sound {
   finish(result: Outcome['result']): void;
   close(): void;
   effect: NonNullable<GameContext['sound']>;
+  /** While a voice speaks, music and effects are under it. */
+  lower(on: boolean): void;
   /** Any gesture. Tries again when the sound of a round that goes has not started. */
   touch(): void;
   /** The page is hidden, frozen or left: silence at once, until the player goes on. */
@@ -35,6 +37,8 @@ export interface SoundInit {
 
 /** Soft, for a quiet room: the player can turn the device up, but should never have to run to turn it down. The effects tell something. */
 export const LEVELS = { music: 0.4, effects: 0.6 } as const;
+/** What is left of both under a voice. */
+export const UNDER = 0.25;
 
 /** Milliseconds before the audio hardware can rest: after the fade of a pause, a cut, a round that is left, the last phrase of a round. */
 const AFTER = { pause: 400, cut: 60, leaving: 1200, end: 12_000 } as const;
@@ -44,12 +48,16 @@ const AFTER = { pause: 400, cut: 60, leaving: 1200, end: 12_000 } as const;
  */
 const LOOK = { every: 250, times: 20 } as const;
 
+/** The voice does not come from the engine: alone, it does not load it. */
+const needsEngine = (now: SoundSettings) => hearsMusic(now) || hearsEffects(now);
+
 export function createSound({ settings, createContext, load }: SoundInit): Sound {
   let context: AudioContext | null = null;
   let engine: Engine | null = null;
   let loading = false;
   let round: { readonly world: WorldId; readonly onCut: () => void; opened: boolean } | null = null;
   let tension = 0;
+  let lowered = false;
   let going = false; // a round is being played
   let awake = false; // the player has asked for the sound, and nothing has stopped it since
   let running = false; // the context has started since then
@@ -124,7 +132,7 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
   };
 
   const wake = () => {
-    if (!isHeard(settings.state.peek())) return;
+    if (!needsEngine(settings.state.peek())) return;
     try {
       if (!context) {
         context = createContext(lose);
@@ -155,13 +163,17 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
     });
   };
 
+  const setVolumes = (now: SoundSettings) => {
+    const part = lowered ? UNDER : 1;
+    engine?.setVolumes(hearsMusic(now) ? LEVELS.music * part : 0, hearsEffects(now) ? LEVELS.effects * part : 0);
+  };
   const applySettings = () => {
     const now = settings.state.value;
-    if (!isHeard(now)) {
+    if (!needsEngine(now)) {
       silence(false);
       return;
     }
-    engine?.setVolumes(hearsMusic(now) ? LEVELS.music : 0, hearsEffects(now) ? LEVELS.effects : 0);
+    setVolumes(now);
     follow();
   };
   effect(applySettings);
@@ -201,6 +213,11 @@ export function createSound({ settings, createContext, load }: SoundInit): Sound
     },
     effect(name, after) {
       if (going && running && hearsEffects(settings.state.peek())) engine?.effect(name, after);
+    },
+    lower(on) {
+      if (lowered === on) return;
+      lowered = on;
+      setVolumes(settings.state.peek());
     },
     touch() {
       if (going && !running) wake();

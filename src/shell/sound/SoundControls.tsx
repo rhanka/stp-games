@@ -1,5 +1,5 @@
 import { Icon } from '../theme/Icon';
-import { hearsEffects, hearsMusic, isHeard, settings } from './settings';
+import { hearsEffects, hearsMusic, hearsVoice, isHeard, settings } from './settings';
 import { texts } from './texts';
 
 /** The whole sound in one touch, before the first note. Its drawing and its word say what is there, never the colour alone. */
@@ -12,15 +12,15 @@ export function SoundButton() {
   );
 }
 
-const PARTS = [['music', hearsMusic], ['effects', hearsEffects]] as const;
+const PARTS = [['music', hearsMusic], ['effects', hearsEffects], ['voice', hearsVoice]] as const;
 
-/** Music and effects, each on or off. A tick says which ones are on. */
-export function SoundChoice({ hideLegend = false }: { hideLegend?: boolean }) {
+/** Music and effects, and the voice of a game that speaks, each on or off. A tick says which ones are on. */
+export function SoundChoice({ hideLegend = false, voice }: { hideLegend?: boolean; voice: boolean }) {
   const chosen = settings.state.value;
   return (
     <fieldset class="g-chips">
       <legend class={hideLegend ? 'visually-hidden' : undefined}>{texts.title}</legend>
-      {PARTS.map(([name, hears]) => (
+      {PARTS.filter(([name]) => voice || name !== 'voice').map(([name, hears]) => (
         <label key={name} class="g-choice">
           <input type="checkbox" checked={hears(chosen)} onChange={() => settings.toggle(name)} />
           <span class="g-chip"><Icon name={name} />{texts[name]}<span class="g-tick" aria-hidden="true"><Icon name="check" /></span></span>

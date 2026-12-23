@@ -10,6 +10,7 @@ No game engine, no other runtime dependency, no Python.
 | `src/core/` | foundation lane: contract types, loop, input, session, random generator |
 | `src/gl/` | foundation lane: shared WebGL2 renderer |
 | `src/gl3d/` | 3D lane: shared low-poly renderer, cameras and picking; `board/` is shared by the board games |
+| `src/voice/` | foundation lane: the voice of the games that speak, [VOICE.md](VOICE.md) |
 | `src/shell/` | foundation lane: catalogue, game page, pause, theme |
 | `src/pwa/`, `public/` | installable lane: installation, offline support, icons |
 | `src/games/<id>/` | exactly one game lane |
@@ -105,6 +106,7 @@ export interface GameInstance {
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
   hint?: ReadonlySignal<string>;            // French help of the moment, 60 characters at most, '' for none
   written?: ReadonlySignal<boolean>;         // true while the scene writes itself what the status says: the page shows the hint alone
+  task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never the answer
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   place?: string;                           // where this round takes place, for a place that has its own music: src/shell/sound/worlds.ts
   input(event: InputEvent): void;
@@ -139,6 +141,7 @@ export interface GameModule {
   create(ctx: GameContext): GameInstance;
   cover?: GameCover;
   scene?: typeof SceneRenderer;             // with a `render3d`: the shared 3D renderer, from src/gl3d/renderer.ts
+  voice?: { create: typeof createVoice; start: Spoken }; // optional: says the task aloud, { fr, en } of one or two sentences. See VOICE.md
 }
 ```
 

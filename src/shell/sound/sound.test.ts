@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Engine } from '../../audio/engine';
 import { createSettings, isHeard } from './settings';
-import { createSound, LEVELS } from './sound';
+import { createSound, LEVELS, UNDER } from './sound';
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => {
@@ -288,4 +288,22 @@ it('lets the games go on without Web Audio or without the engine, and tries agai
   none.effect('tap');
   none.finish('won');
   expect(load).toHaveBeenCalledTimes(2);
+});
+
+it('goes under a voice, and comes back, also when the engine comes in between', async () => {
+  const { sound, told, start } = setup();
+  const under = `volumes ${LEVELS.music * UNDER} ${LEVELS.effects * UNDER}`;
+  await told(() => sound.lower(true)); // the voice starts with the round
+  expect(await start()).toEqual([under, 'open jardin', 'go']);
+  expect(await told(() => sound.lower(true))).toEqual([]);
+  expect(await told(() => sound.lower(false))).toEqual([VOLUMES]);
+});
+
+it('does not load the engine for the voice alone', async () => {
+  const { settings, load, start } = setup();
+  settings.toggle('music');
+  settings.toggle('effects');
+  expect(isHeard(settings.state.peek())).toBe(true);
+  expect(await start()).toEqual([]);
+  expect(load).not.toHaveBeenCalled();
 });

@@ -74,6 +74,8 @@ export interface SessionInit {
   seed?: () => number;
   /** Plays the effects of the game. Never called for the seconds that run unseen. */
   sound?: GameContext['sound'];
+  /** The player has acted on the scene: a finger is down, or a key. */
+  acted?(): void;
 }
 
 export interface Session {
@@ -124,7 +126,7 @@ const LATE_END_STEPS = Math.round(5 / STEP);
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
-export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed, sound }: SessionInit = {}): Session {
+export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed, sound, acted }: SessionInit = {}): Session {
   const state = signal<SessionState>({ phase: 'idle' });
   const blocked = signal<string | null>(null);
   let options: Readonly<Record<string, string>> = {};
@@ -322,6 +324,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     input(event) {
       if (state.peek().phase !== 'playing') return;
       if (event.type === 'swipe' || event.phase === 'down') noteActed();
+      if (event.type !== 'swipe' && event.phase === 'down') acted?.(); // a swipe has begun with a finger down
       guard(() => {
         if (module.meta.hands === 'one') inputOfOneHand(event);
         else current?.input(event);
