@@ -123,14 +123,14 @@ A slow runner takes 1.6 times as long (36 s against 23, runs 51181087084 and 511
 A game whose full round is longer than usual says so in its own directory, in `checks.json`: `{ "round": { "seconds": 35, "from": "estimate: the rules" } }`. `from` says where the
 number comes from; replace an estimate after the first run. Its film stops the script after 70 s and its ergonomics checker stops after 150 s, and the sums count both in full: past them, both report the end as not
 covered. A script that raises its time limit without saying how long it is counts for 200 s.
-The tests needed once run in the job of the witness. A new `e2e/*.spec.ts` joins them without any edit, and counts for 30 s until its times are in `ONCE`.
+The tests needed once run in the job of the witness, Paires: one view and a short round, since every pull request plays it. A new `e2e/*.spec.ts` joins them without any edit, and counts for 30 s until its times are in `ONCE`.
 
 A step lasts at most half of the sum of its tests, plus half of the longest one. For five games with one view, the largest job of a full run,
 check, ergonomics and film take 140.5 + 240 + 367.5 = 748 s.
 
 | Run | Games | Jobs | Tests of the longest job | On a slow runner | Whole run |
 | --- | --- | --- | --- | --- | --- |
-| Pull request, one game | 2 | 2 | 541 s | 866 s | 10.8 min |
+| Pull request, one game | 2 | 2 | 360 s | 576 s | 7.8 min |
 | Every game, one view each | 20 | 10 | 351 s | 562 s | 7.7 min |
 | Every game, one view each | 200 | 40 | 748 s | 1197 s | 27.6 min |
 | Every game, 40 of them with a 3D view, 67 with a script | 200 | 60 | 729 s | 1166 s | 39.1 min |
@@ -139,7 +139,7 @@ This page has no figure that changes with each game. These commands print the pr
 
 ```sh
 node e2e/plan.ts                        # every game
-GAMES=aligne-4,serpent node e2e/plan.ts # a pull request on serpent, with the witness
+GAMES=paires,serpent node e2e/plan.ts   # a pull request on serpent, with the witness
 STEPS=check node e2e/plan.ts            # a release that plays every game itself
 ```
 
