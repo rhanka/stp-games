@@ -1,8 +1,8 @@
 import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
-import { readPacks } from './pack';
-import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
+import { readPacks, readScene } from './pack';
+import { type Bundle, checkBudgets, coreSize, findCore, findLater, findPacks, findScene, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
 
@@ -81,6 +81,34 @@ it('accepts a size at the limit and stops the build above it', () => {
   expect(() => checkBudgets(1, [{ id: 'b', weight: 'large' }], new Map([['b', ['1', '2', '3', '4', '5']]]), new Map(['1', '2', '3', '4', '5'].map((name) => [name, LIMITS.file])))).toThrow('b (large)');
 });
 
+/** The game b is in 3D: it reaches the renderer, which takes a program from the page and brings a file of its own. */
+const with3D: Bundle = {
+  ...bundle,
+  'assets/b-aaaaaaaa.js': { ...bundle['assets/b-aaaaaaaa.js'], imports: ['assets/index-aaaaaaaa.js', 'assets/solid-aaaaaaaa.js'] },
+  'assets/solid-aaaaaaaa.js': chunk({ moduleIds: ['/home/me/stp-games/src/gl3d/shaders.ts', '/home/me/stp-games/src/gl3d/renderer.ts'], imports: ['assets/core-aaaaaaaa.js', 'assets/lights-aaaaaaaa.js'] }),
+  'assets/lights-aaaaaaaa.js': chunk(),
+};
+
+it('finds the 3D part with what it needs beside the page, in the list of the games that import it only', () => {
+  expect(findScene(bundle)).toEqual([]);
+  const part = ['assets/lights-aaaaaaaa.js', 'assets/solid-aaaaaaaa.js'];
+  expect(findScene(with3D)).toEqual(part);
+  const packs = findPacks(with3D, [{ id: 'a' }, { id: 'b' }]);
+  expect(packs.get('b')).toEqual(expect.arrayContaining(part));
+  expect(packs.get('a')!.filter((path) => part.includes(path))).toEqual([]);
+  const eager = { ...with3D, 'assets/core-aaaaaaaa.js': chunk({ imports: ['assets/solid-aaaaaaaa.js'] }) };
+  expect(() => findScene(eager)).toThrow('The page loads the 3D renderer');
+});
+
+it('counts the 3D part once, within a limit of its own, and not in the games', () => {
+  const packs = new Map([['a', ['solid', 'a']], ['b', ['solid', 'b']]]);
+  const check = (solid: number) => checkBudgets(1, [{ id: 'a' }, { id: 'b' }], packs, new Map([['solid', solid], ['a', LIMITS.light], ['b', 2000]]), [], ['solid']).replace(/ +/g, ' ').split('\n');
+  expect(check(LIMITS.scene)).toEqual(expect.arrayContaining([
+    '3D part 20.0 / 20 kB', 'shared by several games 0.0 kB', 'a (light) 40.0 / 40 kB, 40.0 of its own', 'all the games, once 62.0 kB',
+  ]));
+  expect(() => check(LIMITS.scene + 1)).toThrow('3D part: 20001 bytes, over the limit of 20000');
+});
+
 it('gives a higher limit only to the small game that declares it', () => {
   const check = (id: string, size: number) => () => checkBudgets(1, [{ id }], new Map([[id, ['f']]]), new Map([['f', size]]));
   expect(OWN_LIMITS).toEqual({ 'petit-saut': 80_000 });
@@ -134,6 +162,13 @@ it('writes the list in the page so that it can be read again', () => {
   expect(content.split('sha256-+/=')).toHaveLength(2); // described once for both games
   expect(readPacks(content.replaceAll('&lt;', '<').replaceAll('&#39;', "'").replaceAll('&amp;', '&'))).toEqual(packs);
   expect(readPacks(undefined)).toBeNull();
+  // The 3D part is named by the places of its files in the same list.
+  expect(readScene(content)).toEqual([]);
+  expect(readScene(undefined)).toEqual([]);
+  const [first, second] = [['./b.js', 'sha256-b', 2], ['./c.js', 'sha256-c', 3]] as const;
+  const named = /content='([^']*)'/.exec(packsMeta([{ id: 'a', files: [first, second] }], ['./c.js']))![1];
+  expect(readScene(named)).toEqual([second]);
+  expect(named.split('sha256-c')).toHaveLength(2);
 });
 
 it('publishes the page, the worker and the table of the sizes at the end of a build, the same for the same files', async () => {

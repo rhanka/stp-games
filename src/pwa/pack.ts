@@ -12,6 +12,8 @@ export interface Pack {
 /** As written in the page: each file once, and for each game the places of its files in that list. */
 export interface PackList {
   files: PackFile[];
+  /** The places of the files of the 3D part, which every 3D game has among its own. */
+  scene?: number[];
   games: (Omit<Pack, 'files'> & { files: number[] })[];
 }
 
@@ -20,6 +22,13 @@ export function readPacks(text: string | undefined): Pack[] | null {
   if (!text) return null;
   const { files, games } = JSON.parse(text) as PackList;
   return games.map((game) => ({ ...game, files: game.files.map((place) => files[place]) }));
+}
+
+/** The files of the 3D part, that the page asks for early. None outside a build. */
+export function readScene(text: string | undefined): PackFile[] {
+  if (!text) return [];
+  const { files, scene = [] } = JSON.parse(text) as PackList;
+  return scene.map((place) => files[place]);
 }
 
 /** Name shared by every cache of the site at this address. Other sites can share the same origin. */

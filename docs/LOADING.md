@@ -18,7 +18,7 @@ No game is large today. Sizes shown to the player are those of the files once de
 | `src/shell/build/` | Runs with the build: cards and pictures of the games, from the games themselves ([CATALOGUE.md](CATALOGUE.md)) |
 | `src/pwa/packs.ts` | Runs with the build: the files of each game, and the limits below |
 | `src/pwa/library.ts` | What is stored, downloads, removal |
-| `src/shell/loading/` | Opens a game, says what happens, lists what is kept |
+| `src/shell/loading/` | Opens a game, says what happens, lists what is kept, asks early for the 3D part |
 | `src/pwa/sw.js` | Stores the versions, answers from the caches, updates the kept games |
 
 The build writes in `index.html` the list of the files of each game, with their SHA-256: a page always knows the files of its own
@@ -27,7 +27,21 @@ once all of them are there.
 
 Each game has its own script. The bundler puts what the page and the games share in the main script, which the games import. That script also
 leads to every game, so the list of a game stops at the files of the page. The build stops if a file holds the code of two games, if a game needs the
-code of another one, or if the page loads the code of a game. `src/pwa/build.test.ts` checks it on a real build.
+code of another one, or if the page loads the code of a game or the 3D renderer. `src/pwa/build.test.ts` checks it on a real build.
+
+## The 3D part
+
+The shared 3D renderer, with its shaders, shadows and moods, is not in the page: the first page shows no 3D. It is one script, that the games in 3D
+import (`scene: SceneRenderer` in their `index.ts`). So it is in the list of each of them, and follows the rules of their own files: checked, kept
+offline with the app, whole in memory before "Jouer", with the same message and the same "Réessayer" when it does not come. A 2D game does not
+have it in its list, and never waits for it.
+
+The page asks for it early, once its first load is over and the browser is idle (`src/shell/loading/early.ts`): it downloads the part unless the
+device has it, then has its code read without running it. A failure is silent there; the game that needs the part asks again. This download never
+delays a new version.
+
+The library asks for a file once, whoever needs it at the same time: two games, or a game and the early download, follow the same request.
+The request ends when the last one stops waiting. The worker takes from the caches what the page has already stored.
 
 The ergonomics debugger ([ERGONOMICS.md](ERGONOMICS.md)) is a file apart: it is loaded only when the address asks for it, is never stored, and
 counts in no limit.
@@ -78,12 +92,13 @@ from the network, and nothing is kept for offline play. None of these cases writ
 ## Limits, checked by the build
 
 Transfer sizes: compressed for text, real size for the rest. The build prints the table and stops above a limit.
-What a game shares with others counts in the limit of each of them. Every game shares the colours (0.1 kB): a request for that file does not tell
+What a game shares with others counts in the limit of each of them, except the 3D part, which has its own. Every game shares the colours (0.1 kB): a request for that file does not tell
 which game was opened, so `e2e/asked.ts` looks at the files that only one game has.
 
 | | Limit |
 | --- | --- |
 | Page (`index.html` with the list of the files), its scripts and styles, without icons and pictures | 130 kB |
+| The 3D part, which the games in 3D share | 20 kB |
 | Painted pictures, for one light | 280 kB |
 | One picture: featured game, place, character, box, shadows, shelf | 28, 18, 10, 8, 6.5, 2.5 kB |
 | Small game | 40 kB |
@@ -101,14 +116,18 @@ In kB, as transferred, on 22 December 2026. The version of Node changes them by 
 
 | | Size |
 | --- | --- |
-| Page, with its scripts, styles and two fonts | 129.0 |
+| Page, with its scripts, styles and two fonts | 103.4 |
+| The 3D part | 18.6 |
 | Painted pictures by day, with the 21 boxes | 249.8 |
 | Painted pictures in the evening, with the same boxes | 256.2 |
 | All of them once, with their addresses | 384.0 |
 | Scripts shared by several games: camera, picking, colours, the table and its pieces | 13.8 |
-| All the games, with these scripts once | 314.1 |
+| All the games, with these scripts and the 3D part once | 333.0 |
 
-The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`).
+The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
+indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
+
+The games below are without the 3D part.
 
 | Game | With what it shares | Its own script |
 | --- | --- | --- |
@@ -118,16 +137,16 @@ The build leaves out of the page the thousand variables of the design system tha
 | bulles | 21.7 | 21.0 |
 | cascade | 6.2 | 6.1 |
 | course | 18.8 | 17.4 |
-| dames | 24.6 | 11.4 |
+| dames | 24.7 | 11.5 |
 | demineur | 7.2 | 7.1 |
-| echecs | 29.8 | 16.6 |
+| echecs | 29.9 | 16.7 |
 | envahisseurs | 23.0 | 21.6 |
 | jardin-des-nombres | 4.5 | 4.4 |
 | labyrinthe | 14.0 | 12.6 |
 | mahjong | 14.8 | 14.1 |
 | mot-mystere | 29.5 | 28.8 |
 | paires | 5.9 | 5.8 |
-| petit-saut | 52.3, for a limit of 80 | 50.9 |
+| petit-saut | 52.3, for a limit of 80 | 51.0 |
 | reversi | 5.5 | 5.4 |
 | serpent | 4.7 | 4.6 |
 | solitaire | 10.5 | 10.4 |

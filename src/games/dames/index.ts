@@ -1,4 +1,5 @@
 import type { GameModule } from '../../core/contract';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { DamesGame } from './game';
 import { VIEW } from './view';
 
@@ -76,6 +77,7 @@ const module: GameModule = {
     ],
   },
   create: (ctx) => new DamesGame(ctx),
+  scene: SceneRenderer,
 };
 
 export default module;

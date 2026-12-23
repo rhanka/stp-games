@@ -10,6 +10,7 @@
  */
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import { SceneRenderer } from '../../gl3d/renderer';
 import {
   ALPHABET, type BandChoice, createRound, guessLetter, isPlacedRealWord, isWrongOrder, type Lang, type Mode,
   petalsLeft, plainForm, removeLast, scoreOf, toggleTile,
@@ -318,6 +319,7 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta,
   create,
+  scene: SceneRenderer,
   // Seed 20 in ordering mode is « nez » with tray « nze»: place n, then e, leaving z in the tray.
   // The crop holds the answer slots and the tray row, so the letters stay readable at card size.
   cover: {

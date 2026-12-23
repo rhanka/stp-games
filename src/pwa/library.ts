@@ -51,10 +51,23 @@ interface Entry {
 
 export type Library = ReturnType<typeof createLibrary>;
 
+/** One file on its way, for all those that need it. */
+interface Coming {
+  stop: AbortController;
+  received: number;
+  /** Told about each part as it comes. */
+  followers: Set<(count: number) => void>;
+  /** Resolves once the file is checked and stored, or with why it could not be stored. */
+  result: Promise<unknown>;
+}
+
 /** Without `open`, outside a build for instance, every game is ready. */
 export function createLibrary() {
   let device: Device;
   const entries = signal<ReadonlyMap<string, Entry>>(new Map());
+  let scene: readonly PackFile[] = [];
+  /** By path. Two games, or a game and the page, can need the same file at the same time: it is asked for once. */
+  const coming = new Map<string, Coming>();
 
   const sum = (files: readonly PackFile[]) => files.reduce((total, [, , size]) => total + size, 0);
   const address = (path: string) => new URL(path, device.base).href;
@@ -123,6 +136,52 @@ export function createLibrary() {
     }
   }
 
+  /** Asks for one file and stores it, or follows the request that is already under way. The last one that stops waiting ends the request. */
+  async function obtain(file: PackFile, stop: AbortSignal, onBytes: (count: number) => void): Promise<unknown> {
+    const [path, , size] = file;
+    let work = coming.get(path);
+    if (!work) {
+      const started: Coming = { stop: new AbortController(), received: 0, followers: new Set(), result: Promise.resolve() };
+      const tell = (count: number) => {
+        started.received += count;
+        for (const follower of started.followers) follower(count);
+      };
+      const run = async () => {
+        if (await isStored(file)) return tell(size); // it has just come for another one
+        started.stop.signal.throwIfAborted();
+        const response = await read(file, started.stop.signal, tell).catch((error) => {
+          if (error instanceof Silence) return read(file, started.stop.signal, tell); // one new attempt
+          throw error;
+        });
+        return store(address(path), response).catch((error: unknown) => error);
+      };
+      coming.set(path, started);
+      started.result = run().finally(() => {
+        if (coming.get(path) === started) coming.delete(path);
+      });
+      work = started;
+    }
+    const { followers, received, result, stop: end } = work;
+    followers.add(onBytes);
+    if (received > 0) onBytes(received);
+    let leave = () => {};
+    const left = new Promise<void>((resolve) => (leave = resolve));
+    const onStop = () => {
+      followers.delete(onBytes);
+      if (followers.size > 0) return leave();
+      if (coming.get(path)?.stop === end) coming.delete(path); // who asks now needs a new request
+      end.abort();
+    };
+    if (stop.aborted) onStop();
+    else stop.addEventListener('abort', onStop);
+    try {
+      return await Promise.race([result, left]);
+    } finally {
+      stop.removeEventListener('abort', onStop);
+      followers.delete(onBytes);
+    }
+  }
+
   async function download(entry: Entry, stop: AbortSignal) {
     const { pack } = entry;
     const missing = await missingOf(entry);
@@ -144,15 +203,8 @@ export function createLibrary() {
     stop.addEventListener('abort', onStop);
     const failures: unknown[] = [];
     const get = async (file: PackFile) => {
-      const response = await read(file, halt.signal, onBytes).catch((error) => {
-        if (error instanceof Silence) return read(file, halt.signal, onBytes); // one new attempt
-        throw error;
-      });
-      try {
-        await store(address(file[0]), response);
-      } catch (error) {
-        if (pack.large) throw error; // a small game is played without being stored: the worker keeps it
-      }
+      const refused = await obtain(file, halt.signal, onBytes);
+      if (refused && pack.large) throw refused; // a small game is played without being stored: the worker keeps it
     };
     const queue = [...missing];
     const next = async () => {
@@ -173,9 +225,10 @@ export function createLibrary() {
   }
 
   const library = {
-    /** Takes the list of the files that the page holds, and looks at what is stored. */
-    async open(packs: readonly Pack[], given: Device) {
+    /** Takes the list of the files that the page holds, with those of the 3D part, and looks at what is stored. */
+    async open(packs: readonly Pack[], given: Device, sceneFiles: readonly PackFile[] = []) {
       device = given;
+      scene = sceneFiles;
       entries.value = new Map(packs.map((pack) => {
         const total = sum(pack.files);
         return [pack.id, { pack, total, state: signal<PackState>({ phase: 'absent', missing: total }), work: null }];
@@ -242,6 +295,19 @@ export function createLibrary() {
       entry.work = work;
       work.result = run();
       return work.result;
+    },
+
+    /**
+     * Downloads the 3D part before any game needs it, unless it is there. Resolves with the addresses of its files, or with none when it
+     * failed: nobody waits for it, and a 3D game, which has the same files in its list, will ask again and say what is wrong. It does not
+     * count as `busy`: a new version does not wait for it.
+     */
+    async ensureScene(): Promise<string[]> {
+      const { signal: never } = new AbortController();
+      const results = await Promise.allSettled(scene.map(async (file) => {
+        if (!(await isStored(file))) await obtain(file, never, () => {});
+      }));
+      return results.every(({ status }) => status === 'fulfilled') ? scene.map(([path]) => address(path)) : [];
     },
 
     /** Stops a download. What is already stored stays, for the next time. */

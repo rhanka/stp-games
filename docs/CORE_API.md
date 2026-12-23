@@ -121,7 +121,7 @@ r.calls;   // every drawing call
 
 ## 3D scene
 
-A game with a `render3d` is drawn in 3D. The shell calls `render3d(r3)`, then `render(r)` over the scene, on the same canvas:
+A game with a `render3d` is drawn in 3D. Its module gives the shared renderer: `scene: SceneRenderer`, from `../../gl3d/renderer`. The shell calls `render3d(r3)`, then `render(r)` over the scene, on the same canvas:
 `render` draws only texts and buttons, and must not call `clear`. `src/games/petit-saut/view3d.ts` is a full example.
 
 ```ts

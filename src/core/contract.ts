@@ -1,5 +1,6 @@
 import type { ReadonlySignal } from '@preact/signals';
 import type { Renderer } from '../gl/types';
+import type { SceneRenderer } from '../gl3d/renderer';
 import type { Renderer3D } from '../gl3d/types';
 import type { Category } from './categories';
 import type { Energy } from './energy';
@@ -115,4 +116,10 @@ export interface GameCover {
 export const showsScene = ({ view, render3d }: Pick<GameInstance, 'view' | 'render3d'>): boolean =>
   (view ? view.shown.peek() !== '2d' : render3d !== undefined);
 
-export interface GameModule { meta: GameMeta; create(ctx: GameContext): GameInstance; cover?: GameCover }
+export interface GameModule {
+  meta: GameMeta;
+  create(ctx: GameContext): GameInstance;
+  cover?: GameCover;
+  /** The shared 3D renderer, for a game with a `render3d`: its import puts it among the files of the game. A 2D game does without. */
+  scene?: typeof SceneRenderer;
+}

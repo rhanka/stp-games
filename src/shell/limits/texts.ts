@@ -276,4 +276,4 @@ export const texts: Readonly<Record<'fr' | 'en', LimitTexts>> = {
 };
 
 /** The texts in the language of the interface: French for now. */
-export const t = (): LimitTexts => texts.fr;
+export const t = (): LimitTexts => fr; // not `texts.fr`: the build then leaves the other language out of the page

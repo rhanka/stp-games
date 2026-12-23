@@ -4,7 +4,7 @@ import { VERTEX_FLOATS } from './geometry';
 import { buildNoise, NOISE_SIZE, surfaceTable } from './materials';
 import { invert, multiply } from './matrix';
 import { backdropOf, type Behind, type Mood, moodOf, unit } from './moods';
-import { type Quality, QUALITIES, QualityMeter, WorkClock } from './quality';
+import { pixelRatioFor, type Quality, QUALITIES, QualityMeter, WorkClock } from './quality';
 import { type Batch, INSTANCE_FLOATS, Scene, type SceneInit, sharedGeometry, trianglesOf } from './scene';
 import type { Mesh } from './shapes';
 import { createFit, emptyBox, findStage, Maps } from './shadows';
@@ -179,6 +179,11 @@ export class SceneRenderer {
   /** What the device can afford now. */
   get quality(): Quality {
     return QUALITIES[this.meter.level];
+  }
+
+  /** Device pixels per CSS pixel that the canvas can have at this size. */
+  pixelRatioFor(cssWidth: number, cssHeight: number, device: number): number {
+    return pixelRatioFor(this.quality, cssWidth, cssHeight, device);
   }
 
   /** Creates every GL object, or none when it throws. Called again after a restored context. */

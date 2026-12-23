@@ -1,11 +1,12 @@
 // Loading: the catalogue without the games, one game at a time, no connection, a large game to download and to remove.
 import type { Page } from '@playwright/test';
-import { readPacks } from '../src/pwa/pack';
+import { readPacks, readScene } from '../src/pwa/pack';
 import { gamesAsked } from './asked';
 import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 
 const packsOf = async (page: Page) => readPacks(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content))!;
+const sceneOf = async (page: Page) => readScene(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content)).map(([path]) => new URL(path, page.url()).href);
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
 
 test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
@@ -22,7 +23,8 @@ test.describe('without a worker', () => {
     const packs = await packsOf(page);
     const files = (list: typeof packs) => new Set(list.flatMap((pack) => pack.files.map(([path]) => new URL(path, page.url()).href)));
     const ofGames = files(packs);
-    const loaded = () => [...new Set(asked)].filter((url) => ofGames.has(url)).sort();
+    const scene = await sceneOf(page); // asked for early, by the page itself
+    const loaded = () => [...new Set(asked)].filter((url) => ofGames.has(url) && !scene.includes(url)).sort();
     expect(packs.length).toBeGreaterThan(10);
     expect(loaded()).toEqual([]); // not even a file that the games share
     const driver = new Driver(page, 'phone', 'serpent');
@@ -30,6 +32,31 @@ test.describe('without a worker', () => {
     await driver.start();
     expect(gamesAsked(packs, asked, page.url())).toEqual(['serpent']);
     expect(loaded()).toEqual([...files(packs.filter(({ id }) => id === 'serpent'))].sort());
+  });
+
+  test('the 3D part comes early, and a 2D game does not wait for it', async ({ page }) => {
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    const asked: string[] = [];
+    await page.route(/\/assets\/renderer-/, async (route) => {
+      asked.push(route.request().url());
+      await arrived;
+      await route.continue();
+    });
+    await page.goto('./');
+    const scene = await sceneOf(page);
+    expect(scene).toHaveLength(1);
+    await expect.poll(() => asked).toEqual(scene); // nobody has opened a game
+    const driver = new Driver(page, 'phone', 'reversi');
+    await page.goto('./#/jeu/reversi'); // the same page: only its hash changes
+    await driver.start();
+    await driver.quit();
+    // A 3D game waits for the request that is under way, and does not make another one.
+    await page.goto('./#/jeu/dames');
+    await expect(page.getByText('Le jeu se charge…')).toBeVisible();
+    expect(asked).toEqual(scene);
+    arrive();
+    await expect(button(page, 'Jouer')).toBeVisible();
   });
 
   test('a large game shows its size, is downloaded once asked, and can be removed', async ({ page }) => {

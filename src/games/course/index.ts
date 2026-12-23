@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, Outcome } from '../../core/contract';
+import { SceneRenderer } from '../../gl3d/renderer';
 import { createWheel } from './controls';
 import { CALM, createEye, followKart, LIVELY } from './eye';
 import { createHud, isDriving } from './hud';
@@ -126,6 +127,7 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta,
   create,
+  scene: SceneRenderer,
   // Close to the karts: four of them, side by side in front of a row of lanterns.
   cover: {
     seed: 15,

@@ -59,13 +59,16 @@ export function GameCanvas({ meta, session, children, controls }: GameCanvasProp
 
     let shown: OpenedView<GLRenderer>;
     try {
-      shown = openView(session, (scene, events) => new GLRenderer(element, {
-        view,
-        theme: readTheme(dark.peek()),
-        reducedMotion: motion.matches,
-        scene,
-        ...events,
-      }), draw);
+      shown = openView(session, (scene, events) => {
+        if (scene && !session.scene) throw new Error(`${meta.id} has a scene but gives no 3D renderer`);
+        return new GLRenderer(element, {
+          view,
+          theme: readTheme(dark.peek()),
+          reducedMotion: motion.matches,
+          scene: scene ? session.scene : undefined,
+          ...events,
+        });
+      }, draw);
     } catch (error) {
       console.error(error);
       session.block(NO_VIEW);

@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { GameModule, Outcome } from '../core/contract';
 import { createSession } from '../core/session';
 import type { GLRendererInit } from '../gl/renderer';
+import { SceneRenderer } from '../gl3d/renderer';
 import { FakeElement, installPage, one, page } from './testPage';
 
 const calls: { name: string; args: unknown[] }[] = [];
@@ -65,6 +66,7 @@ async function open(vue: '2d' | '3d', controls?: string) {
       status: signal(''), score: signal(null), outcome: signal<Outcome | null>(null), input() {}, update() {}, render() {}, dispose() {},
       render3d: ctx.options.vue === '3d' ? () => {} : undefined,
     }),
+    scene: SceneRenderer,
   };
   const session = createSession(module, { policy: { refusal: () => null, record() {} }, seed: () => 1 });
   session.start({});
@@ -83,10 +85,12 @@ it('gives the canvas the size of the box of the game in 2D', async () => {
   expect(last('resize')).toEqual([380, 400, 2]);
   expect(last('setFree')).toBeUndefined();
   expect(last('frame')![1]).toBeUndefined();
+  expect(events.scene).toBeUndefined();
 });
 
 it('spreads the canvas of a scene on the whole screen, with the box of the game where it was', async () => {
   const { stage, board, canvas } = await open('3d');
+  expect(events.scene).toBe(SceneRenderer); // the one that the game gives
   expect(stage.classes.has('stage-solid')).toBe(true);
   expect(board.style).toMatchObject({ width: '380px', height: '400px' });
   expect(canvas.style.width).toBeFalsy();

@@ -75,6 +75,8 @@ export interface SessionInit {
 }
 
 export interface Session {
+  /** The 3D renderer of the game, if it has one. */
+  readonly scene: GameModule['scene'];
   readonly state: ReadonlySignal<SessionState>;
   /** French reason why the game cannot be displayed, or null. No round is played meanwhile. */
   readonly blocked: ReadonlySignal<string | null>;
@@ -250,6 +252,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   };
 
   return {
+    scene: module.scene,
     state,
     blocked,
     start,
