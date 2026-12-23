@@ -41,6 +41,8 @@ export interface Staging {
   page?: string[];
   /** A good moment for a break, and what is said there. */
   rest?: { scene: string; text: Text };
+  /** Weathers that the player opens in the whole house, one at a time, as often as wanted: facts of the type `memory`, with a name. To own one is to reach all that it shows. */
+  airs?: string[];
   /** What the hand does, by step. */
   moves?: Record<string, Move>;
   /** Written by the build, never by hand: the steps after which the texts of the later file are needed. */
@@ -84,7 +86,7 @@ export interface Move {
   /** For `move`: what the light must find in the picture. `x` and `y` go from 0 to 100. */
   finds?: { x: number; y: number; name: Text }[];
   /** For `move`: the thing goes to the place found instead of a light, by the hand (`reach`) or thrown from `from` (`throw`). */
-  how?: 'reach' | 'throw';
+  how?: 'reach' | 'throw' | 'wipe';
   from?: { x: number; y: number };
   /** For `listen`: the sequence, which is also shown. */
   notes?: (Tone | 'rest')[];
@@ -131,13 +133,16 @@ export interface Scene {
 }
 
 /** Negative conditions exist here only: they change what is told, never what can be done. */
-export interface Paragraph extends Text { readonly when?: Condition; readonly unless?: Condition; readonly by?: string }
+export interface Paragraph extends Text { readonly when?: Condition; readonly unless?: Condition; readonly by?: string; /** Told while this weather is open: `Staging.airs`. */ readonly air?: string }
 
 export interface Step {
   id: string;
   label: Text;
   needs?: Condition;
   locked?: Text;
+  /** Done only while this weather is open: `Staging.airs`. `still` is said under any other. */
+  air?: string;
+  still?: Text;
   with?: string;
   choice?: string;
   uses?: string[];
@@ -152,7 +157,7 @@ export interface Step {
 
 export type Sign = 'leaf' | 'star' | 'boat' | 'key' | 'moon' | 'fish' | 'bell' | 'cloud';
 
-export type Look = 'dials' | 'pick' | 'order' | 'beats' | 'sentence' | 'plan';
+export type Look = 'dials' | 'pick' | 'order' | 'beats' | 'sentence' | 'plan' | 'trace' | 'overlay';
 
 /** One option for each slot. */
 export type Answer = Readonly<Record<string, string>>;

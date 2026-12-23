@@ -21,6 +21,8 @@ export interface Play {
   readonly tried: readonly string[];
   /** Seconds before the next answer: see `PATIENCE`. */
   readonly pause: number;
+  /** The open weather: src/narrative/format.ts, `airs`. */
+  readonly air: string | null;
 }
 
 export type PlayAction =
@@ -30,6 +32,7 @@ export type PlayAction =
   | { type: 'answer'; step: string; answer: Answer }
   | { type: 'go'; scene: string }
   | { type: 'rung'; step: string }
+  | { type: 'air'; air: string | null }
   | { type: 'back' };
 
 export type ReplyKind = 'done' | 'again' | 'wrong' | 'moved' | 'nothing';
@@ -74,8 +77,8 @@ export const isPuzzle = (step: Step): boolean => Boolean(step.ask || (step.uses 
 export const holds = (condition: Condition | undefined, truths: ReadonlySet<string>): boolean =>
   (condition ?? []).every((part) => (typeof part === 'string' ? truths.has(part) : part.of.filter((id) => truths.has(id)).length >= part.count));
 
-export const shownOf = (paragraphs: readonly Paragraph[] | undefined, truths: ReadonlySet<string>): Paragraph[] =>
-  (paragraphs ?? []).filter(({ when, unless }) => holds(when, truths) && !(unless && holds(unless, truths)));
+export const shownOf = (paragraphs: readonly Paragraph[] | undefined, truths: ReadonlySet<string>, open: string | null = null): Paragraph[] =>
+  (paragraphs ?? []).filter(({ when, unless, air }) => holds(when, truths) && !(unless && holds(unless, truths)) && (!air || air === open));
 
 const factsOfLogs = new WeakMap<readonly string[], ReadonlySet<string>>();
 /** A fact never becomes false: each step and each scene of the log only adds some. */
@@ -120,6 +123,11 @@ export const places = (play: Play): readonly Scene[] =>
 const isAnswered = (play: Play, { id, choice }: Step) =>
   choice !== undefined && [...indexOf(play.scenario).steps.values()].some(({ step }) => step.choice === choice && step.id !== id && truths(play).has(step.id));
 
+/** The weather that this step waits for is open. */
+const isUnder = (play: Play, { air }: Step) => !air || air === play.air;
+/** The weathers that the player can open. */
+export const airsOf = (play: Play): readonly string[] => (play.scenario.play?.airs ?? []).filter((id) => truths(play).has(id));
+
 export interface Offer { readonly step: Step; readonly state: 'open' | 'locked' | 'done' }
 /** The steps of the scene, and what can be said to a person met in this chapter. One that waits without a word stays hidden. */
 export function offers(play: Play): readonly Offer[] {
@@ -130,7 +138,7 @@ export function offers(play: Play): readonly Offer[] {
     .flatMap(({ step }): Offer[] => {
       if (all.has(step.id)) return [{ step, state: 'done' }];
       if (isAnswered(play, step)) return [];
-      if (holds(step.needs, all)) return [{ step, state: 'open' }];
+      if (holds(step.needs, all)) return [{ step, state: isUnder(play, step) ? 'open' : 'locked' }];
       return step.locked ? [{ step, state: 'locked' }] : [];
     });
 }
@@ -211,7 +219,7 @@ export function resultOf(play: Play): Result {
 // 5. To play
 
 export const begin = (scenario: Scenario, timed = false): Play =>
-  ({ scenario, log: [scenario.start], at: scenario.start, rungs: {}, role: null, timed: timed && isTimed(scenario), seconds: 0, faults: [], tried: [], pause: 0 });
+  ({ scenario, log: [scenario.start], at: scenario.start, rungs: {}, role: null, timed: timed && isTimed(scenario), seconds: 0, faults: [], tried: [], pause: 0, air: null });
 
 const enter = (play: Play, scene: string): Play => ({ ...play, at: scene, log: truths(play).has(scene) ? play.log : [...play.log, scene] });
 const doStep = (play: Play, step: Step): Play => {
@@ -220,7 +228,7 @@ const doStep = (play: Play, step: Step): Play => {
 };
 /** What is told once a step is done: its own words, or those of what it gives. */
 export function replyOf(play: Play, step: Step): readonly Paragraph[] {
-  const own = shownOf(step.reply, truths(play));
+  const own = shownOf(step.reply, truths(play), play.air);
   return own.length ? own : (step.gives ?? []).flatMap((id) => factOf(play, id)?.text ?? []);
 }
 
@@ -246,6 +254,7 @@ export function act(play: Play, action: PlayAction): { play: Play; reply: Reply 
     const open = places(play).some(({ id }) => id === action.scene);
     return open && action.scene !== play.at ? answer(enter(play, action.scene), 'moved') : nothing();
   }
+  if (action.type === 'air') return action.air === null || airsOf(play).includes(action.air) ? answer({ ...play, air: action.air }, 'moved') : nothing();
   if (action.type === 'back') {
     if (play.scenario.kind !== 'story') return nothing();
     const last = play.log.findLastIndex((id) => indexOf(play.scenario).steps.has(id));
@@ -272,7 +281,7 @@ export function act(play: Play, action: PlayAction): { play: Play; reply: Reply 
     return answer({ ...play, rungs: { ...play.rungs, [step.id]: rung + 1 } }, 'nothing', [step.hints[rung]]);
   }
   if (state === 'done') return answer(play, 'again', replyOf(play, step));
-  if (state === 'locked') return nothing(step.locked);
+  if (state === 'locked') return nothing(isUnder(play, step) || !holds(step.needs, truths(play)) ? step.locked : step.still);
   if (action.type === 'touch') return step.uses || step.ask ? nothing(step.uses ? step.wrong : step.ask!.text) : finish(step);
   if (action.type === 'bring') {
     if (!step.uses || !action.things.length || !action.things.every((id) => known(play, 'thing').includes(id))) return nothing();
@@ -293,8 +302,8 @@ export function act(play: Play, action: PlayAction): { play: Play; reply: Reply 
 
 // 6. To save
 
-export const toPosition = ({ scenario, log, at, rungs, role, timed, seconds, faults, tried, pause }: Play): string =>
-  JSON.stringify({ version: scenario.version, log, at, rungs, role, timed, seconds: Math.round(seconds), faults, tried, pause: Math.ceil(pause) });
+export const toPosition = ({ scenario, log, at, rungs, role, timed, seconds, faults, tried, pause, air }: Play): string =>
+  JSON.stringify({ version: scenario.version, log, at, rungs, role, timed, seconds: Math.round(seconds), faults, tried, pause: Math.ceil(pause), ...(air && { air }) });
 
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((one) => typeof one === 'string') : []);
 const faultsIn = (value: unknown) => [...new Set(strings(value))].filter((fault) => /^[a-z0-9-]+:(answer|object|pair):/.test(fault));
@@ -320,7 +329,7 @@ export function fromPosition(scenario: Scenario, text: string, timed = false): P
     if (scenes.has(id)) {
       if (places(play).some((scene) => scene.id === id)) play = enter(play, id);
     } else if (found && !all.has(id) && !sceneOf(play).ending && !isAnswered(play, found.step)
-      && holds(found.step.needs, all) && holds(found.step.uses, all)
+      && holds(found.step.needs, all) && holds(found.step.uses, all) && (!found.step.air || all.has(found.step.air))
       && (found.scene === null || found.scene.id === play.at || (isRoam(play) && found.scene.chapter === sceneOf(play).chapter && all.has(found.scene.id)))) {
       play = doStep(play, found.step);
     }
@@ -336,5 +345,6 @@ export function fromPosition(scenario: Scenario, text: string, timed = false): P
     faults: faultsIn(data.faults),
     tried: faultsIn(data.tried),
     pause: typeof data.pause === 'number' ? Math.min(Math.max(0, data.pause), PATIENCE.seconds) : 0,
+    air: airsOf(play).find((id) => id === data.air) ?? null,
   };
 }

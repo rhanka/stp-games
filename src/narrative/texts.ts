@@ -152,6 +152,7 @@ export function textsOf(scenario: Scenario): { key: string; text: Text }[] {
   const step = (one: Step) => {
     add(`${one.id}.label`, one.label);
     add(`${one.id}.locked`, one.locked);
+    add(`${one.id}.still`, one.still);
     all(`${one.id}.reply`, one.reply);
     add(`${one.id}.wrong`, one.wrong);
     all(`${one.id}.hints`, one.hints);

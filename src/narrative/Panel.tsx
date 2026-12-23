@@ -121,7 +121,7 @@ function Panel({ table, act }: Props) {
 function Told({ table }: { table: Table }) {
   const { said: { value: { kind, paragraphs, gained, turn, penalty } }, play: { value: play }, scenario } = table;
   const scene = sceneOf(play);
-  const page = shownOf(scene.text, truths(play));
+  const page = shownOf(scene.text, truths(play), play.air);
   const shown = kind === 'scene' || !paragraphs.length ? [...(kind === 'scene' ? paragraphs : []), ...page] : paragraphs;
   return (
     <section class={`n-told n-is-${kind}`}>

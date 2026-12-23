@@ -87,13 +87,14 @@ interface Scene {
 }
 
 /** Negative conditions exist here only: they change what is told, never what can be done. */
-interface Paragraph extends Text { when?: Condition; unless?: Condition; by?: string }
+interface Paragraph extends Text { when?: Condition; unless?: Condition; by?: string; air?: string }
 
 interface Step {
   id: string;
   label: Text;                   // the name of the spot, or the words of the choice
   needs?: Condition;
   locked?: Text;                 // shown while `needs` does not hold; without it, the step is hidden
+  air?: string; still?: Text;    // done only under this weather, and what is said under the others: see "The weathers"
   with?: string;                 // said to this person, wherever this person stands
   choice?: string;               // the steps with this name are answers to one question: doing one hides the others
   uses?: string[];               // things to bring from the bag; two or more for a step of the bag. With `with`: a present, not a puzzle
@@ -224,6 +225,17 @@ A move without these members is played with the plain control: one button. So a 
 keyboard, and has no price. After a thing is brought, only a mechanism to turn.
 
 Two steps can share one place of a picture, the same object in `spots`: the last one that is open is shown.
+
+### The weathers
+
+`play.airs` names facts of the type `memory` that the player can open in the whole house, one at a time, as often as wanted. A step with `air` is done only while that one is open, and says `still` under
+the others; a paragraph with `air` is told only then. The open one is in the saved position.
+
+Nothing is closed by it. A weather that the player has is never lost, and to change it is free, so **to own one is to reach all that it shows**: the proof reads `air` as one more thing in `needs`, and keeps
+its form. A step may wait for one weather only: two could never be open together.
+
+The rules and the proof have it. The page does not draw the row of weathers yet, nor the looks `trace` (options joined in order, from point to point) and `overlay` (a sheet that slides and turns), nor `move` with
+`how: 'wipe'`. `src/narrative/drafts/` holds the stories that wait for them: the check reads them like the others, and no page loads them.
 
 ## What is loaded
 
