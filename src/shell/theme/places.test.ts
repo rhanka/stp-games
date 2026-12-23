@@ -11,7 +11,7 @@ const has = (name: string) => names.includes(`${name}.webp`);
 const inBothLights = (name: string) => has(`${name}-light`) && has(`${name}-dark`);
 
 /** These games keep the drawing that they make themselves, until somebody paints their box. */
-const NOT_PAINTED: string[] = [];
+const NOT_PAINTED: string[] = ['bac-endormi'];
 
 it('has a painted box for each game, except for the drafts and for those of the list', () => {
   const listed = cards.filter(({ meta }) => !meta.draft).map(({ meta }) => meta.id);

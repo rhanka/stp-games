@@ -114,7 +114,7 @@ list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>`
 | --- | --- |
 | After the first display | the picture of the week, the shelf, the boxes near the screen (`loading="lazy"`), in the light of the moment |
 | At the start of a game | its place, the shadows and the three characters: 28 to 42 kB |
-| At the install of the worker | all of them, for both lights, with the rest of the version: 355 kB. The device can change its light without a connection |
+| At the install of the worker | all of them, for both lights, with the rest of the version: 387 kB. The device can change its light without a connection |
 
 They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
@@ -161,7 +161,7 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | One picture: featured game, place, character, box, shadows, part, shelf | 28, 18, 10, 8, 6.5, 5, 2.5 kB |
 | Small game | 40 kB |
 | Petit Saut, a small game with its own limit | 80 kB |
-| One part of a game, not counted in its game | 15 kB |
+| One part of a game, or what it shows later (`later.ts`), not counted in the game | 15 kB |
 | Large game | 8 MB, and 2 MB for one file |
 
 A small game above 40 kB stops the build, unless `OWN_LIMITS` in `src/pwa/packs.ts` gives it a limit, with the reason. Only Petit Saut has one: it is
@@ -176,14 +176,14 @@ from an official Node 24.18.0; GitHub has an official 22.24.0. The Node of a Lin
 
 | | Size |
 | --- | --- |
-| Page in French, the heavier one, with its scripts, styles and two fonts | 122.3 |
+| Page in French, the heavier one, with its scripts, styles and two fonts | 124.3 |
 | The 3D part | 19.8 |
 | The sound, engine and music | 10.6 |
 | Painted pictures by day, with the 27 boxes, two of them again in English, and the two parts | 241.7 |
 | Painted pictures in the evening, with the same boxes and parts | 249.8 |
-| All of them once, with their addresses | 355.1 |
-| Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces, the voice | 31.7 |
-| All the games, with these scripts and the 3D part once | 583.0 |
+| All of them once, with their addresses | 391.3 |
+| Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces, the voice | 32.2 |
+| All the games, with these scripts and the 3D part once | 626.1 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
@@ -195,6 +195,7 @@ The games below are without the 3D part.
 | a-sa-place | 29.9 | 18.5 |
 | aligne-4 | 22.5 | 7.4 |
 | asteroides | 28.4 | 25.6 |
+| bac-endormi | 40.0; loaded later: 3.7 | 39.4 |
 | bond-par-bond | 24.4 | 12.8 |
 | briques | 11.8 | 9.0 |
 | bulles | 24.1 | 23.1 |
@@ -213,7 +214,7 @@ The games below are without the 3D part.
 | mahjong | 17.2 | 15.3 |
 | mot-mystere | 33.3 | 29.6 |
 | paires | 32.8 | 12.5 |
-| petit-saut | 75.4, for a limit of 80 | 71.7 |
+| petit-saut | 75.4, for a limit of 80 | 71.2 |
 | reversi | 25.5 | 8.8 |
 | serpent | 9.0 | 5.9 |
 | solitaire | 40.0 | 18.8 |
