@@ -27,13 +27,14 @@ function say(r: Renderer, text: string, x: number, y: number, wanted: number, co
 /** Where the buttons are, on this screen: under the right thumb or under the left one, above what the page keeps. */
 export function placeButtons(r: Renderer, free: Area, buttons: Wheel['buttons'], left: boolean): void {
   const bottom = free.y + free.height;
-  const from = (units: number) => (left ? free.x + units : free.x + free.width - units);
-  buttons.use.r = readable(r, 60, 44) / 2;
-  buttons.slide.r = readable(r, 68, 44) / 2;
-  buttons.slide.x = from(50);
-  buttons.slide.y = bottom - 50;
-  buttons.use.x = from(46);
-  buttons.use.y = bottom - 130;
+  const { use, slide } = buttons;
+  use.r = readable(r, 60, 44) / 2;
+  slide.r = readable(r, 68, 44) / 2;
+  // On a very low screen the buttons grow: both stay whole, one above the other.
+  const edge = Math.max(50, slide.r + 2);
+  slide.x = use.x = left ? free.x + edge : free.x + free.width - edge;
+  slide.y = bottom - edge;
+  use.y = slide.y - Math.max(80, slide.r + use.r + 4);
 }
 
 export function drawRace(r: Renderer, texts: Texts, { x: left, y: top }: { readonly x: number; readonly y: number }, kart: Kart, count: number): void {
