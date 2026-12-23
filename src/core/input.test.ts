@@ -20,7 +20,7 @@ it('ignores taps, slow drags and diagonals', () => {
 describe('attached to a round', () => {
   const init = (type: string, fields: object) => Object.assign(new Event(type, { cancelable: true }), fields);
 
-  function setup() {
+  function setup({ fingers }: { fingers?: 2 } = {}) {
     const page = new EventTarget();
     vi.stubGlobal('window', page);
     vi.stubGlobal('Element', class {});
@@ -40,6 +40,7 @@ describe('attached to a round', () => {
     const source = attachInput({
       canvas: canvas as unknown as HTMLCanvasElement,
       view: { width: 100, height: 100 },
+      fingers,
       isActive: () => session.state.peek().phase === 'playing',
       send: session.input,
     });
@@ -64,6 +65,45 @@ describe('attached to a round', () => {
     received.length = 0;
     session[method]();
     expect(received).toEqual([left('up'), { type: 'pointer', phase: 'cancel', x: 30, y: 40 }]);
+  });
+
+  describe('with a second finger that plays', () => {
+    const seen = (events: InputEvent[]) => events.flatMap((event) => (event.type === 'pointer' ? [`${event.finger} ${event.phase} ${event.x}`] : []));
+
+    it('gives two series of events, each with the number of its finger', () => {
+      const { received, pointer } = setup({ fingers: 2 });
+      pointer('pointerdown', 20, 40);
+      pointer('pointerdown', 180, 160, 2);
+      pointer('pointerdown', 100, 100, 3); // a third finger plays nothing
+      pointer('pointermove', 40, 40);
+      pointer('pointermove', 160, 160, 2);
+      pointer('pointermove', 90, 90, 3);
+      pointer('pointerup', 40, 40);
+      pointer('pointermove', 150, 160, 2);
+      pointer('pointerdown', 60, 40, 4); // the free number is taken again
+      pointer('pointerup', 150, 160, 2);
+      expect(seen(received)).toEqual([
+        '0 down 10', '1 down 90', '0 move 20', '1 move 80', '0 up 20', '1 move 75', '0 down 30', '1 up 75',
+      ]);
+    });
+
+    it('ends both of them before a pause, each at its own place', () => {
+      const { session, received, pointer } = setup({ fingers: 2 });
+      pointer('pointerdown', 20, 40);
+      pointer('pointerdown', 180, 160, 2);
+      received.length = 0;
+      session.pause();
+      expect(seen(received)).toEqual(['0 cancel 10', '1 cancel 90']);
+    });
+
+    it('changes nothing for a game that does not ask for it', () => {
+      const { received, pointer } = setup();
+      pointer('pointerdown', 20, 40);
+      pointer('pointerdown', 180, 160, 2);
+      pointer('pointerup', 180, 160, 2);
+      expect(received).toEqual([{ type: 'pointer', phase: 'down', x: 10, y: 20 }]);
+      expect(received[0]).not.toHaveProperty('finger');
+    });
   });
 
   it('starts afresh after a pause', () => {

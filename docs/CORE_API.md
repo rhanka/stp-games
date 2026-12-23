@@ -24,6 +24,8 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
   Backspace, X and the right mouse button send `secondary`. Key auto-repeat is filtered out.
 - Escape and P belong to the shell (pause).
 - One pointer at a time. `move` is also sent for a hovering mouse, without a `down` before it.
+- With `meta.fingers: 2`, a second finger plays at the same time, and each event of a pointer carries `finger`, 0 or 1: the first free number
+  when the finger comes down, the same until it leaves. One finger must still be enough. Not for a game with a `view`.
 - A swipe is reported after its `pointer` `up`. A game that uses both taps and swipes acts on
   `up`, never on `down`, and compares the two positions to leave swipes out.
 - The core consumes the touch moves that start on the canvas, so that the first tap after a fast swipe reaches its button.

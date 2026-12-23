@@ -70,6 +70,7 @@ export function GameCanvas({ meta, session, children }: GameCanvasProps) {
     const input = attachInput({
       canvas: element,
       view,
+      fingers: meta.fingers,
       isActive: () => session.state.peek().phase === 'playing',
       send: session.input,
     });
