@@ -77,7 +77,7 @@ export class ChessGame implements GameInstance, Scene {
   private readonly solid: View3D | null = null;
 
   constructor(ctx: GameContext, fen?: string) {
-    const { mode, niveau, camp, plateau, vue } = ctx.options;
+    const { mode, niveau, camp, plateau, vue, camera } = ctx.options;
     this.match = new Match(fen);
     this.random = () => ctx.random();
     this.level = niveau as Level;
@@ -88,7 +88,7 @@ export class ChessGame implements GameInstance, Scene {
     this.bottom = this.human ?? (this.turnsBoard ? this.match.turn : WHITE);
     this.lastFocus = squareFrom(this.bottom === WHITE ? 'e2' : 'e7');
     if (vue === '3d') {
-      const solid = createView3D(this);
+      const solid = createView3D(this, camera !== 'haut');
       this.solid = solid;
       this.render3d = (r3) => {
         this.reducedMotion = r3.reducedMotion;
@@ -158,6 +158,15 @@ export class ChessGame implements GameInstance, Scene {
     return this.solid ? this.solid.squareAt(x, y, isUseful, dragging) : squareAt(x, y, this.bottom, isUseful);
   }
 
+  /**
+   * The square of a touch that goes on. In 3D, a near square can answer for a piece, and the squares where it goes show up as
+   * soon as it is chosen, perhaps under the finger: until that finger is lifted, it means the piece, and plays nothing.
+   */
+  private squareHeld(press: Press, x: number, y: number): number {
+    const chooses = this.solid && !this.drag && press.piece >= 0 && press.piece === this.selected && !press.wasSelected;
+    return chooses ? press.piece : this.squareUnder(x, y, this.drag !== null);
+  }
+
   private handlePointer(phase: 'down' | 'move' | 'up' | 'cancel', x: number, y: number): void {
     if (phase === 'down') {
       this.focus = null;
@@ -191,15 +200,16 @@ export class ChessGame implements GameInstance, Scene {
       if (press.piece >= 0 && press.piece === this.selected) {
         if (this.drag || far) this.drag = { square: press.piece, x, y };
       }
-      this.hover = this.squareUnder(x, y, this.drag !== null);
+      this.hover = this.squareHeld(press, x, y);
       return;
     }
     const dragged = this.drag !== null;
+    const square = phase === 'up' && !this.promotion && this.canPlay ? this.squareHeld(press, x, y) : -1;
     this.press = null;
     this.drag = null;
     this.hover = -1;
     if (this.promotion) this.promotion.index = -1;
-    if (phase === 'up') this.release(press, x, y, dragged);
+    if (phase === 'up') this.release(press, x, y, square, dragged);
   }
 
   /** Marks the promotion choice under the finger: the choice is made on release. */
@@ -207,7 +217,7 @@ export class ChessGame implements GameInstance, Scene {
     if (this.promotion) this.promotion.index = promotionAt(x, y);
   }
 
-  private release(press: Press, x: number, y: number, dragged: boolean): void {
+  private release(press: Press, x: number, y: number, square: number, dragged: boolean): void {
     if (inside(TAKE_BACK_BUTTON, press.x, press.y)) {
       // Sliding off the button gives up, as with any button.
       if (inside(TAKE_BACK_BUTTON, x, y)) this.takeBack();
@@ -220,7 +230,6 @@ export class ChessGame implements GameInstance, Scene {
       return;
     }
     if (!this.canPlay) return;
-    const square = this.squareUnder(x, y, dragged);
     const castling = this.castlingWith(square);
     if (castling !== undefined) this.play(castling, dragged ? square : -1);
     else if (this.isTarget(square)) this.playTo(square, dragged);
