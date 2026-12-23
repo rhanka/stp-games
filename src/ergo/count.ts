@@ -7,7 +7,9 @@ import type { Level } from '../gl3d/quality';
 export interface CountedSource {
   prototype: { frame(...args: never[]): unknown };
 }
-interface Seen { level?: Level; canvas?: { width: number; height: number } }
+interface Size { width: number; height: number }
+/** `small`: the picture of a scene that has fewer pixels than its canvas (src/gl3d/scaled.ts). */
+interface Seen { level?: Level; canvas?: Size; scene?: { small?: Size | null } | null }
 
 /** Milliseconds between two readings, and those that the longest frame is taken from. */
 const EVERY = 500;
@@ -53,6 +55,7 @@ export function startCount(source: CountedSource): void {
     const { width, height } = seen.canvas;
     const page = document.querySelector('.stage canvas')?.getBoundingClientRect();
     const ratio = page && page.width > 0 ? ` (x${(width / page.width).toFixed(2)})` : '';
-    box.textContent = `${perSecond} images/s   plus longue ${longest} ms\n${seen.level ?? '2D'}   ${width} x ${height}${ratio}`;
+    const small = seen.scene?.small;
+    box.textContent = `${perSecond} images/s   plus longue ${longest} ms\n${seen.level ?? '2D'}   ${width} x ${height}${ratio}${small ? `, scène ${small.width} x ${small.height}` : ''}`;
   }, EVERY);
 }
