@@ -6,6 +6,7 @@ import type { Color } from '../../gl/types';
 import { multiply } from '../matrix';
 import { createOrbit, type Orbit, type OrbitInit } from '../orbit';
 import { pickCell, pickRay, project, projectWith } from '../picking';
+import { BEHIND, PLANKS, UNDER, WOODS, drawThings } from '../places/table';
 import { type Solid, enterSolid } from '../solid';
 import type { Area, Camera, MutableVec3, Renderer3D, Vec3 } from '../types';
 import type { ShownPiece } from './playback';
@@ -19,6 +20,8 @@ export interface BoardSize {
 const HIGH_RIM = 0.1;
 const SEATED_RIM = 0.26;
 const THICKNESS = 0.42;
+/** Height of the table under it. */
+export const TABLE_TOP = -THICKNESS;
 /** From above: high enough to see the square behind a piece, low enough to know the piece by its outline. */
 const HIGH_PITCH = (55 * Math.PI) / 180;
 /** Tallest piece that stays in view on the last row, in squares. */
@@ -36,8 +39,8 @@ export interface BoardCamera extends Orbit, Camera {
   readonly rim: number;
   /** Where the far edge of the table is drawn in the base view, in logical units. It stays there when the eye goes down. */
   readonly horizon: number;
-  /** Where the near edge of the table is drawn, for every view: under the arc. */
-  readonly ledge: number;
+  /** The base view of the player at the front. */
+  readonly base: Camera;
   /** The one of the scene, before it becomes flat. */
   readonly lens: number;
 }
@@ -50,9 +53,6 @@ export interface BoardCameraInit extends Pick<OrbitInit, 'back' | 'arrives' | 'f
   /** Of the tallest piece, in squares. Default: 1.42. */
   tallest?: number;
 }
-
-/** Under the board, for the arc. */
-const ARC_ROOM = 44;
 
 /** Of a frame seen by its corner: the corners stick out, so less of them stays in view and the squares keep their size. */
 const CORNER = 0.6;
@@ -80,8 +80,8 @@ function createCamera(view: ViewSize, size: BoardSize, init: BoardCameraInit, ri
   });
   // The base view of the player at the front, whatever is shown first.
   const base = createOrbit({ view, free: fit, points: () => points, pitch, converge, depth: size.rows + 2 * rim });
-  project(base.camera, 0, -THICKNESS, -(size.rows / 2 + TABLE_FAR), foot);
-  return Object.assign(orbit, { views: orbit.camera.views, rim, horizon: foot[1], ledge: fit.y + fit.height + ARC_ROOM, lens: base.camera.pose.lens });
+  project(base.camera, 0, -THICKNESS, -(size.rows / 2 + BEHIND), foot);
+  return Object.assign(orbit, { views: orbit.camera.views, rim, horizon: foot[1], base: base.camera, lens: base.camera.pose.lens });
 }
 
 /** The board from above, with parallel lines: every square keeps the same size on the screen, near or far. */
@@ -361,7 +361,7 @@ export function projectLabel(camera: BoardCamera, size: BoardSize, axis: 'x' | '
   const faces = Math.max(0, side * (axis === 'x' ? -view[8] : view[0]));
   const [from, to] = FACE_PITCH;
   const front = faces * (1 - Math.min(1, Math.max(0, (camera.camera.pose.pitch - from) / (to - from))));
-  const away = (camera.rim / 2) * (1 + front);
+  const away = camera.rim * (0.52 + 0.48 * front);
   const y = (-THICKNESS / 2) * front;
   return axis === 'x'
     ? project(camera, side * (size.columns / 2 + away), y, rowZ(size, index), out)
@@ -370,41 +370,56 @@ export function projectLabel(camera: BoardCamera, size: BoardSize, axis: 'x' | '
 
 // Drawing ----------------------------------------------------------------------------------------------------------
 
-/** From the left, a little behind the board: shadows fall towards the player, and the sides of the board stand out. */
-export const BOARD_LIGHT: Vec3 = [-0.62, 1, -0.3];
+/** From the left, a little behind the board, as in the moods of the table: shadows fall towards the player. */
+const BOARD_LIGHT: Vec3 = [-0.54, 0.72, -0.43];
 
-/** Squares are flat on top of one block; `colorOf` tells the colour of each, marks included. `rim` is the one of the camera. */
+/** Of a square, which leaves a thin dark line around it. */
+const TILE = 0.992;
+const BRASS_LINE = 0.04;
+/** From the squares, as a share of the frame: the coordinates have the rest of it. */
+const BRASS_AT = 0.17;
+
+/**
+ * Squares of varnished wood on top of one dark block; `colorOf` tells the colour of each, marks included. `rim` is the one of the
+ * camera: a line of brass goes around the squares when the frame is wide enough.
+ */
 export function drawBoard(r3: Renderer3D, size: BoardSize, border: Color, colorOf: (square: number) => Color, rim = HIGH_RIM): void {
   const { columns, rows } = size;
-  r3.box(0, -THICKNESS / 2 - 0.02, 0, columns + 2 * rim, THICKNESS - 0.04, rows + 2 * rim, border, 0.05);
+  const top = -0.04;
+  r3.push();
+  r3.material('varnish', 5);
+  r3.box(0, (top - THICKNESS) / 2, 0, columns + 2 * rim, top + THICKNESS, rows + 2 * rim, border, 0.05);
   for (let square = 0; square < columns * rows; square++) {
-    r3.box(columnX(size, square % columns), -0.05, rowZ(size, Math.floor(square / columns)), 1, 0.1, 1, colorOf(square));
+    r3.material('varnish', square + 1);
+    r3.box(columnX(size, square % columns), -0.05, rowZ(size, Math.floor(square / columns)), TILE, 0.1, TILE, colorOf(square));
   }
-}
-
-export interface TableColors {
-  top: Color;
-  /** Every second plank. */
-  plank: Color;
-  side: Color;
+  if (rim >= SEATED_RIM) {
+    r3.material('brass');
+    const wide = columns + 2 * BRASS_AT * rim;
+    const deep = rows + 2 * BRASS_AT * rim;
+    for (let end = -1; end <= 1; end += 2) {
+      r3.box(0, top, (end * deep) / 2, wide + BRASS_LINE, 0.012, BRASS_LINE, WOODS.brass);
+      r3.box((end * wide) / 2, top, 0, BRASS_LINE, 0.012, deep, WOODS.brass);
+    }
+  }
+  r3.pop();
 }
 
 const TABLE_THICKNESS = 0.4;
-/** What is seen of its front at most, in logical units: the name of the player is just under it. */
-const TABLE_FRONT = 6;
+/** From one plank to the next, and what is left between them. */
 const PLANK = 1.5;
-/** Of the table around the squares: on each side, behind the board, and at least in front of it. */
-const TABLE_SIDE = 2.75;
-const TABLE_FAR = 4.75;
+const GAP = 0.015;
 const TABLE_NEAR = 0.6;
+/** Beyond what the controls of the page leave, in logical units: the scene goes on under them. */
+const UNDER_CONTROLS = 260;
 /** Of a table seen from low down: far enough for any screen. */
 const TABLE_MOST = 40;
 
 /**
- * The table under the board of a seated player. It stays in front of the eye: it is the board that turns on it. Its planks go away
- * from the player, on either side of the board: they converge like the squares, and the board leaves its shadow on them.
+ * The table under the board, and what stands on it. It stays in front of the eye: it is the board that turns on it. Its planks lie
+ * across the view, from the wall to under the player.
  */
-export function drawTable(r3: Renderer3D, camera: BoardCamera, size: BoardSize, { top, plank, side }: TableColors): void {
+export function drawTable(r3: Renderer3D, camera: BoardCamera, size: BoardSize): void {
   const y = -THICKNESS;
   const { view } = camera.views[0];
   const { pitch, lens, scale, x: middle, y: centre } = camera.camera.pose;
@@ -414,18 +429,31 @@ export function drawTable(r3: Renderer3D, camera: BoardCamera, size: BoardSize, 
     const slope = scale * Math.sin(pitch) + below * lens * Math.cos(pitch);
     return slope > 0 ? (below * (1 - lens * y * Math.sin(pitch)) + scale * y * Math.cos(pitch)) / slope : -Infinity;
   };
-  // Both edges keep their height on the screen when the eye goes up or down: the table is as long as it takes, and as wide.
-  const near = Math.max(size.rows / 2 + TABLE_NEAR, inFront(camera.ledge));
-  const far = Math.min(TABLE_MOST, Math.max(size.rows / 2 + TABLE_FAR, -inFront(camera.horizon)));
-  const half = (Math.max(middle, r3.width - middle) / scale) * (1 + lens * (far * Math.cos(pitch) - y * Math.sin(pitch)));
-  const planks = Math.ceil(Math.max(half, size.columns / 2 + TABLE_SIDE) / PLANK - 0.5);
-  const depth = near + far;
-  const thick = Math.min(TABLE_THICKNESS, TABLE_FRONT / (scale * Math.max(0.01, Math.cos(pitch))));
-  const z = (near - far) / 2;
+  const { free } = r3;
+  // From above, there is no wall: the table is everywhere.
+  const seated = camera.rim >= SEATED_RIM;
+  const horizon = seated ? camera.horizon : Math.min(free.y, 0) - UNDER_CONTROLS;
+  // The far edge keeps its height on the screen when the eye goes up or down: the table is as long as it takes, and as wide.
+  const near = Math.max(size.rows / 2 + TABLE_NEAR, inFront(Math.max(r3.height, free.y + free.height) + UNDER_CONTROLS));
+  const far = Math.min(TABLE_MOST, Math.max(size.rows / 2 + BEHIND, -inFront(horizon)));
+  const aside = Math.max(middle - Math.min(0, free.x), Math.max(r3.width, free.x + free.width) - middle) + UNDER_CONTROLS / 4;
+  const half = (aside / scale) * (1 + lens * (far * Math.cos(pitch) - y * Math.sin(pitch)));
   r3.push();
   r3.rotateY(Math.atan2(-view[8], view[0]));
-  r3.box(0, y - 0.04 - thick / 2, z, (2 * planks + 1) * PLANK + 0.04, thick, depth + 0.04, side, 0.06);
-  for (let i = -planks; i <= planks; i++) r3.box(i * PLANK, y - 0.05, z, PLANK, 0.1, depth, i % 2 ? plank : top);
+  r3.material('wood');
+  r3.box(0, y - 0.04 - TABLE_THICKNESS / 2, (near - far) / 2, 2 * half + 0.04, TABLE_THICKNESS, near + far + 0.04, UNDER, 0.06);
+  for (let i = Math.floor(-far / PLANK); i * PLANK < near; i++) {
+    const from = Math.max(-far, i * PLANK);
+    const to = Math.min(near, (i + 1) * PLANK) - GAP;
+    if (to - from < 0.1) continue;
+    r3.material('wood', i + 50);
+    r3.box(0, y - 0.05, (from + to) / 2, 2 * half, 0.1, to - from, PLANKS[(i + 70) % PLANKS.length]);
+  }
+  r3.material('satin');
+  if (seated) {
+    r3.translate(0, y, 0);
+    drawThings(r3, size.rows / 2);
+  }
   r3.pop();
   const wide = size.columns + 2 * SEATED_RIM;
   const deep = size.rows + 2 * SEATED_RIM;
@@ -480,11 +508,13 @@ const SHADOW_LENGTH = Math.hypot(SHADOW_X, SHADOW_Z);
 const SHADOW_TURN = Math.atan2(-SHADOW_Z, SHADOW_X);
 
 /** Falls away from the light, as long as the piece is tall, and leaves its foot when the piece is lifted. */
-function drawShadow(r3: Renderer3D, x: number, z: number, lift: number, height: number, radius: number, ground = 0): void {
+function drawShadow(r3: Renderer3D, x: number, z: number, lift: number, height: number, radius: number, ground: number, eye: number): void {
   if (radius <= 0) return;
   const wide = 2.5 * radius * (1 + 0.25 * Math.min(2, lift));
   r3.push();
-  r3.translate(x + SHADOW_X * (lift - ground), ground, z + SHADOW_Z * (lift - ground));
+  r3.translate(x, ground, z);
+  r3.rotateY(eye); // the light stays where it is for the player
+  r3.translate(SHADOW_X * (lift - ground), 0, SHADOW_Z * (lift - ground));
   r3.rotateY(SHADOW_TURN);
   r3.shadow((SHADOW_LENGTH * height) / 2, 0.001, 0, SHADOW_LENGTH * height + wide, wide);
   r3.pop();
@@ -498,16 +528,16 @@ const FLAT_THICKNESS = 0.3;
 /**
  * Opens the group of a piece, its foot on the origin, and draws its shadow. Close it with `r3.pop()`.
  * `height` and `radius` are those of the piece, in squares. `flat`, from 0 to 1, lays a tall piece down on its square with its head
- * away from the player at `home`: seen from above, it is then its 2D drawing.
+ * away from the player at `home`: seen from above, it is then its 2D drawing. `eye` is the yaw of the camera, for the light.
  */
-export function pushPiece(r3: Renderer3D, size: BoardSize, pose: ShownPiece, height: number, radius: number, flat = 0, home = 0): void {
+export function pushPiece(r3: Renderer3D, size: BoardSize, pose: ShownPiece, height: number, radius: number, flat = 0, home = 0, eye = 0): void {
   const { column, row, lift, fall, yaw, flip, tip = 0, roll = 0 } = pose;
   let { scale } = pose;
   const x = columnX(size, column);
   const z = rowZ(size, row);
   // Over the edge, the shadow is on the table.
   const ground = tip > 0 && Math.abs(x) > size.columns / 2 + SEATED_RIM ? -THICKNESS : 0;
-  drawShadow(r3, x, z, lift, height * scale * (1 - Math.max(fall, tip, flat)), radius * scale, ground);
+  drawShadow(r3, x, z, lift, height * scale * (1 - Math.max(fall, tip, flat)), radius * scale, ground, eye);
   r3.push();
   r3.translate(x, lift, z);
   if (flat > 0 && fall === 0 && tip === 0) {
@@ -563,10 +593,17 @@ export function drawDust(r3: Renderer3D, size: BoardSize, { column, row, dust = 
 
 // Marks: each one has its own shape, so that none depends on its colour --------------------------------------------
 
+/** Light given by a mark, so that its colour stays the same in a shadow. */
+export const MARK_GLOW = 0.35;
+
 /** A square that can be reached. */
 export function drawDot(r3: Renderer3D, x: number, z: number, color: Color, edge: Color): void {
+  r3.push();
+  r3.material('enamel');
   r3.cylinder(x, 0.015, z, 0.2, 0.03, edge);
+  r3.glow(MARK_GLOW);
   r3.cylinder(x, 0.03, z, 0.155, 0.05, color);
+  r3.pop();
 }
 
 const RING_SIDES = 16;

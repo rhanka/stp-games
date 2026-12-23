@@ -223,6 +223,7 @@ export class GLRenderer implements Renderer {
     }
     this.drawWaiting();
     this.flush();
+    scene.finish();
     return true;
   }
 
@@ -266,7 +267,10 @@ export class GLRenderer implements Renderer {
 
   clear(color: Color = this.theme.background) {
     if (this.alpha < 1) {
-      this.rect(0, 0, this.width, this.height, color);
+      // Over the whole canvas, which can be larger than the box of the game.
+      const { scale, left, top, canvas } = this;
+      const [halfWidth, halfHeight] = [canvas.width / scale / 2, canvas.height / scale / 2];
+      this.box(halfWidth - left / scale, halfHeight - top / scale, halfWidth, halfHeight, 0, 0, 0, color);
       return;
     }
     this.drawWaiting();

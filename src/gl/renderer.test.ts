@@ -113,6 +113,29 @@ it('draws another view with the same context, and says when it could not draw', 
   expect(draw).toHaveBeenCalledOnce();
 });
 
+it('covers the whole canvas with a clear that fades, around the box of the game too', () => {
+  const sheets: number[][] = [];
+  const context = new Proxy(fakeContext(), {
+    get: (target, name) => (name === 'bufferSubData'
+      ? (_: number, __: number, data: Float32Array, from: number) => {
+        const corners = Array.from({ length: 6 }, (_, i) => [data[from + i * FLOATS_PER_VERTEX], data[from + i * FLOATS_PER_VERTEX + 1]]);
+        for (const pick of [0, 1]) sheets.push([Math.min(...corners.map((at) => at[pick])), Math.max(...corners.map((at) => at[pick]))]);
+      }
+      : Reflect.get(target, name)),
+  });
+  const renderer = setup(context).create();
+  // One CSS px for a unit: the box starts 20 px from the left and 30 from the top.
+  renderer.resize(100, 200, 1, { x: 20, y: 30, width: 10 });
+  renderer.frame((r) => {
+    r.opacity(0.5);
+    r.clear();
+  });
+  expect(sheets[0][0]).toBeLessThanOrEqual(-20);
+  expect(sheets[0][1]).toBeGreaterThanOrEqual(80);
+  expect(sheets[1][0]).toBeLessThanOrEqual(-30);
+  expect(sheets[1][1]).toBeGreaterThanOrEqual(170);
+});
+
 it('throws when WebGL2 is not available', () => {
   expect(setup(null).create).toThrow('WebGL2 is not available');
 });

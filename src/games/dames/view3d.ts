@@ -6,7 +6,7 @@ import type { InputEvent } from '../../core/contract';
 import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import {
-  type BoardPieces, columnX, createOpenSpots, createSeatedCamera, drawBoard, drawCorners, drawDot, drawDust, drawFrame, drawRing, drawTable,
+  type BoardCamera, type BoardPieces, MARK_GLOW, columnX, createOpenSpots, createSeatedCamera, drawBoard, drawCorners, drawDot, drawDust, drawFrame, drawRing, drawTable,
   pickSquare, projectBadge, pushPiece, rowZ,
 } from '../../gl3d/board/board';
 import type { BoardEvent } from '../../gl3d/board/events';
@@ -14,10 +14,11 @@ import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
 import { type SeatColors, createArc, drawHelp, seatColors } from '../../gl3d/board/seat';
 import type { Orbit } from '../../gl3d/orbit';
 import { pickGround, project } from '../../gl3d/picking';
+import { SIGNAL, WOODS } from '../../gl3d/places/table';
 import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { DISC_RADIUS, type DiscColors, KING_HEIGHT, drawPiece3D, heightOf, solidOf } from './pieces3d';
 import { columnOf, rowOf, squareAtCell } from './rules';
-import { type Palette, type Scene, BOARD, CELL, HELP_Y, SEATED_AREA, VIEW, drawCross, drawQuestion, paletteOf } from './view';
+import { type Palette, type Scene, BOARD, CELL, HELP_Y, SEATED_AREA, VIEW, drawCross, drawQuestion } from './view';
 
 const COLUMNS = 10;
 const SIZE = { columns: COLUMNS, rows: 10 };
@@ -35,6 +36,11 @@ export const CHOSEN_LIFT = 0.12;
 const REACH = 22;
 const CLEAR = 26;
 const NUMBER = 10;
+/** Lighter than the paper of the pieces: it is small, on wood in full light. */
+const NUMBER_INK: Color = [1, 0.99, 0.95, 1];
+/** Around a number, as if burnt in the wood; on a square that a mark has made light, the other way round. */
+const NUMBER_BURNT: Color = [0.1, 0.05, 0.03, 0.4];
+const NUMBER_LIT: Color = [1, 0.95, 0.8, 0.4];
 /** Of a mark that a piece hides whatever its place, over that piece. */
 const THROUGH = 0.45;
 
@@ -43,7 +49,6 @@ export const cellOf = (square: number): number => rowOf(square) * COLUMNS + colu
 const squareOf = (cell: number): number | null => squareAtCell(Math.floor(cell / COLUMNS), cell % COLUMNS);
 
 interface Colors extends Palette, SeatColors {
-  border: Color;
   /** A square whose piece must capture. */
   due: Color;
   last: Color;
@@ -54,18 +59,18 @@ interface Colors extends Palette, SeatColors {
   takenBlack: DiscColors;
 }
 
-function createColors(theme: Theme): Colors {
-  const flat = paletteOf(theme);
-  const { paper, ink, dark } = flat;
-  const body = mix(ink, paper, 0.2);
+function createColors(theme: Theme, camera: BoardCamera): Colors {
+  const { boxwood: paper, ebony: ink, maple: light, walnut: dark } = WOODS;
   const faded = (colors: DiscColors): DiscColors => ({ body: mix(colors.body, dark, 0.55), trim: mix(colors.trim, dark, 0.55) });
-  const white = { body: paper, trim: body };
-  const black = { body, trim: paper };
+  const white = { body: paper, trim: ink };
+  const black = { body: ink, trim: mix(paper, ink, 0.12) };
   return {
-    ...flat,
-    ...seatColors(theme, paper, ink),
-    border: mix(ink, theme.accent, 0.3),
-    due: mix(dark, theme.warning, 0.75),
+    paper,
+    ink,
+    light,
+    dark,
+    ...seatColors(theme, camera, SIZE, VIEW.width),
+    due: mix(dark, DUE, 0.7),
     last: mix(dark, paper, 0.75),
     white,
     black,
@@ -73,6 +78,9 @@ function createColors(theme: Theme): Colors {
     takenBlack: faded(black),
   };
 }
+
+/** Yellower than any of the woods. */
+const DUE: Color = [0.95, 0.74, 0.14, 1];
 
 /** What the view reads of the round. */
 export interface Table {
@@ -137,7 +145,7 @@ export function createView3D(table: Table): View3D {
   const useTheme = (next: Theme) => {
     if (next === theme) return;
     theme = next;
-    colors = createColors(next);
+    colors = createColors(next, camera);
   };
   const xOf = (square: number) => columnX(SIZE, columnOf(square));
   const zOf = (square: number) => rowZ(SIZE, rowOf(square));
@@ -171,17 +179,17 @@ export function createView3D(table: Table): View3D {
   const colorOf = (cell: number): Color => {
     const square = squareOf(cell);
     if (square === null) return colors.light;
-    if (square === scene.selected) return theme!.accent;
+    if (square === scene.selected) return SIGNAL;
     return scene.mustCapture.includes(square) ? colors.due : colors.dark;
   };
 
   const drawMarks = (r3: Renderer3D) => {
-    const { accent, error } = r3.theme;
+    const { error } = r3.theme;
     const { lastMove, mustCapture, selected, targets, trail, cursor, mark } = scene;
     if (lastMove) for (const square of [lastMove.from, lastMove.to]) drawFrame(r3, xOf(square), zOf(square), 0.045, 0.02, colors.last);
     for (const square of mustCapture) drawCorners(r3, xOf(square), zOf(square), colors.paper);
     // The way already made by a capture in several jumps.
-    for (const square of trail) if (square !== selected) drawFrame(r3, xOf(square), zOf(square), 0.07, 0.03, accent);
+    for (const square of trail) if (square !== selected) drawFrame(r3, xOf(square), zOf(square), 0.07, 0.03, SIGNAL);
     if (selected !== null) drawFrame(r3, xOf(selected), zOf(selected), 0.06, 0.04, colors.paper);
     if (targets.length) spots.refresh();
     for (const { square, victim } of targets) {
@@ -191,7 +199,7 @@ export function createView3D(table: Table): View3D {
       }
       spots.at(cellOf(square), point);
       if (victim !== null) drawRing(r3, point[0], point[2], 0.27, 0.05, 0.03, colors.paper);
-      drawDot(r3, point[0], point[2], accent, colors.paper);
+      drawDot(r3, point[0], point[2], SIGNAL, victim === null ? colors.ink : colors.paper);
     }
     if (mark) drawFrame(r3, xOf(mark.square), zOf(mark.square), 0.05, 0.03, colors.ink);
     if (cursor !== null) {
@@ -201,7 +209,7 @@ export function createView3D(table: Table): View3D {
   };
 
   const drawPose = (r3: Renderer3D, pose: ShownPiece, taken: boolean, raise = 0) => {
-    pushPiece(r3, SIZE, pose, heightOf(pose.piece), DISC_RADIUS);
+    pushPiece(r3, SIZE, pose, heightOf(pose.piece), DISC_RADIUS, 0, 0, camera.camera.pose.yaw);
     r3.translate(0, raise, 0);
     if (pose.piece > 0) drawPiece3D(r3, pose.piece, taken ? colors.takenWhite : colors.white);
     else drawPiece3D(r3, pose.piece, taken ? colors.takenBlack : colors.black);
@@ -225,7 +233,8 @@ export function createView3D(table: Table): View3D {
     for (let square = 0; square < 50; square++) {
       if (scene.board[square] !== 0) continue;
       project(camera, xOf(square) + view[0] * right + view[8] * away, 0, zOf(square) + view[8] * right - view[0] * away, point);
-      r.text(String(square + 1), point[0], point[1], NUMBER, colors.ink);
+      r.circle(point[0], point[1], 8, square === scene.selected || scene.mustCapture.includes(square) ? NUMBER_LIT : NUMBER_BURNT);
+      r.text(String(square + 1), point[0], point[1], NUMBER, square === scene.selected || scene.mustCapture.includes(square) ? colors.ink : NUMBER_INK);
     }
   };
 
@@ -274,10 +283,13 @@ export function createView3D(table: Table): View3D {
       // Told by the renderer only: not even the first frame shows a view on its way.
       if (r3.reducedMotion) sit(0, true);
       r3.begin(camera, colors.look);
-      drawTable(r3, camera, SIZE, colors.table);
+      drawTable(r3, camera, SIZE);
       arc.draw(r3, colors);
-      drawBoard(r3, SIZE, colors.border, colorOf, camera.rim);
+      drawBoard(r3, SIZE, WOODS.frame, colorOf, camera.rim);
+      r3.push();
+      r3.glow(MARK_GLOW);
       drawMarks(r3);
+      r3.pop();
       const pieces = r3.reducedMotion ? playback.settled : playback.pieces;
       const { dragged, selected, taken } = scene;
       const isTaken = ({ square, tip = 0 }: ShownPiece) => tip > 0 || taken.some((other) => cellOf(other) === square);
@@ -303,8 +315,8 @@ export function createView3D(table: Table): View3D {
         if (spots.at(cellOf(square), point)) continue;
         project(camera, xOf(square), 0, zOf(square), point);
         r.opacity(opacity * THROUGH);
-        r.circle(point[0], point[1], 7.5, colors.paper);
-        r.circle(point[0], point[1], 5, r.theme.accent);
+        r.circle(point[0], point[1], 7.5, colors.ink);
+        r.circle(point[0], point[1], 5.8, SIGNAL);
         r.opacity(opacity);
       }
       const { mark } = scene;

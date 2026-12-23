@@ -519,7 +519,7 @@ export class ChessGame implements GameInstance, Scene {
       drawFlat(r, this);
       if (ink < 1) r.opacity(1);
     }
-    drawOver(r, this);
+    drawOver(r, this, 1 - ink);
     if (ink === 1) drawDrag(r, this);
   }
 

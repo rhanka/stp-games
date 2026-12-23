@@ -181,7 +181,7 @@ describe('a capture in several jumps', () => {
     expect(move.path).toHaveLength(2);
     const reds = () => scene(game).shapes('box').filter(({ color }) => color[0] > 0.6 && color[1] < 0.35).length;
     const crosses = () => overlay(game).calls.filter((call) => call.method === 'line' && call.args[4] === 3).length;
-    const discs = () => new Set(scene(game).shapes('cylinder').filter(({ size }) => Math.abs(size[0] - 2 * DISC_RADIUS) < 1e-3).map(({ position }) => position.map((v) => v.toFixed(1)).join())).size;
+    const discs = () => new Set(scene(game).shapes('mesh').filter(({ size }) => Math.abs(size[0] - 2 * DISC_RADIUS) < 1e-3).map(({ position }) => position.map((v) => v.toFixed(1)).join())).size;
     const before = discs();
     tapSquare(game, move.from);
     expect([reds(), crosses()]).toEqual([16, 0]); // a ring around the first victim
@@ -407,7 +407,7 @@ describe('time', () => {
       game.update(STEP);
     }
     expect(game.outcome.value?.result).toBe('finished');
-    expect(scene(game).shapes('cylinder').filter(({ size }) => Math.abs(size[0] - 2 * DISC_RADIUS) < 1e-3)).toHaveLength(2);
+    expect(scene(game).shapes('mesh').filter(({ size }) => Math.abs(size[0] - 2 * DISC_RADIUS) < 1e-3)).toHaveLength(1);
     expect(picture(game)).toBe(last);
   });
 
@@ -430,8 +430,10 @@ describe('scene', () => {
     const full = createState(Array.from({ length: 50 }, (_, square) => (square < 20 ? -KING : square >= 30 ? KING : 0)), WHITE);
     const game = start({}, full);
     const stats = scene(game).stats();
-    expect(stats.triangles).toBeLessThan(50_000);
-    expect(stats.drawCalls).toBeLessThanOrEqual(11);
+    // Twice the discs of a round: over the 60,000 of a usual scene, under the 100,000 of the richest one.
+    expect(stats.triangles).toBeLessThan(70_000);
+    expect(stats.drawCalls).toBeLessThanOrEqual(20);
+    expect(scene(create()).stats().triangles).toBeLessThan(45_000);
     for (let yaw = 0; yaw < 360; yaw += 30) {
       turnBy(game, 30, yaw % 60 ? 30 : -30);
       game.update(STEP);

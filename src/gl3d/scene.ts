@@ -1,6 +1,7 @@
 import type { Color, Theme } from '../gl/types';
-import { buildGeometry, type Geometry, type Shape, SHAPES, triangles } from './geometry';
+import { buildGeometry, type Geometry, type Range, type Shape, SHAPES } from './geometry';
 import { DEFAULT_MATERIAL, type Material, materialIndex } from './materials';
+import type { Mesh } from './shapes';
 import type { Area, Camera, Renderer3D, SceneLook } from './types';
 
 /**
@@ -23,7 +24,9 @@ const GROUND = 9;
 
 /** Instances of one shape, drawn by one call for each eye. */
 export interface Batch {
-  readonly shape: Shape;
+  readonly shape: Shape | 'mesh';
+  /** Of the shape `mesh` only. */
+  readonly mesh?: Mesh;
   readonly translucent: boolean;
   data: Float32Array;
   count: number;
@@ -46,9 +49,19 @@ let shared: Geometry | null = null;
 /** Built on first use: 2D games never pay for it. */
 export const sharedGeometry = (): Geometry => (shared ??= buildGeometry());
 
+const createBatch = (shape: Batch['shape'], translucent: boolean, mesh?: Mesh): Batch =>
+  ({ shape, mesh, translucent, data: new Float32Array(FIRST_CAPACITY * INSTANCE_FLOATS), count: 0 });
+
+/** The triangles of a batch: a part of `indices`. */
+export function trianglesOf({ shape, mesh }: Batch): Pick<Geometry, 'vertices' | 'indices'> & Range {
+  if (mesh) return { vertices: mesh.vertices, indices: mesh.indices, first: 0, count: mesh.indices.length };
+  const { vertices, indices, ranges } = sharedGeometry();
+  return { vertices, indices, ...ranges[shape as Shape] };
+}
+
 const createBatches = (shapes: readonly Shape[], translucent: boolean) =>
   Object.fromEntries(shapes.map((shape): [Shape, Batch] => [
-    shape, { shape, translucent, data: new Float32Array(FIRST_CAPACITY * INSTANCE_FLOATS), count: 0 },
+    shape, createBatch(shape, translucent),
   ])) as Record<Shape, Batch>;
 
 const SOLIDS = SHAPES.filter((shape) => shape !== 'shadow');
@@ -64,14 +77,15 @@ export class Scene implements Renderer3D {
   /** Null until `begin`. */
   camera: Camera | null = null;
   look: SceneLook | undefined;
-  /** In drawing order: opaque shapes, shadows, translucent shapes. */
-  readonly batches: readonly Batch[];
+  /** In drawing order: opaque shapes, shadows, translucent shapes. A mesh gets its own the first time it is drawn. */
+  readonly batches: Batch[];
   /** Open groups. */
   depth = 0;
 
   private readonly solids = createBatches(SOLIDS, false);
   private readonly glass = createBatches(SOLIDS, true);
   private readonly shadows = createBatches(['shadow'], true).shadow;
+  private readonly meshes = [new Map<Mesh, Batch>(), new Map<Mesh, Batch>()] as const;
   private readonly shadowColor: [number, number, number, number] = [0, 0, 0, 0];
   private readonly stack = new Float64Array((MAX_DEPTH + 1) * ROWS);
   private readonly own = new Float64Array((MAX_DEPTH + 1) * OWN);
@@ -178,6 +192,18 @@ export class Scene implements Renderer3D {
     this.add('sphere', x, y, z, radius * 2, radius * 2, radius * 2, 0, color);
   }
 
+  mesh(mesh: Mesh, x: number, y: number, z: number, color: Color) {
+    const { size, centre } = mesh;
+    const translucent = color[3] < 1;
+    const known = this.meshes[translucent ? 1 : 0];
+    let batch = known.get(mesh);
+    if (!batch) {
+      known.set(mesh, (batch = createBatch('mesh', translucent, mesh)));
+      this.batches.splice(translucent ? this.batches.length : this.batches.indexOf(this.shadows), 0, batch);
+    }
+    this.write(batch, x + centre[0], y + centre[1], z + centre[2], size[0], size[1], size[2], 0, color);
+  }
+
   shadow(x: number, y: number, z: number, width: number, depth: number) {
     this.write(this.shadows, x, y, z, width, 1, depth, 0, this.shadowColor);
   }
@@ -185,12 +211,12 @@ export class Scene implements Renderer3D {
   /** Cost of the last frame. For tests and for a look at the budget, not for the frame loop. */
   stats(): SceneStats {
     const views = this.camera?.views.length ?? 0;
-    const geometry = sharedGeometry();
     const total = { drawCalls: 0, triangles: 0, instances: 0 };
-    for (const { shape, count } of this.batches) {
+    for (const batch of this.batches) {
+      const { count } = batch;
       if (count === 0) continue;
       total.drawCalls += views;
-      total.triangles += views * count * triangles(geometry, shape);
+      total.triangles += (views * count * trianglesOf(batch).count) / 3;
       total.instances += count;
     }
     return total;

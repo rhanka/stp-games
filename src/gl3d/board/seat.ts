@@ -1,28 +1,38 @@
-/** What surrounds the board of a seated player, the same for every board game: the wood of the table, the arc, the line of help. */
+/** What surrounds the board of a seated player, the same for every board game: the room, the arc, the line of help, the ground of a text. */
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
-import type { Renderer3D, SceneLook } from '../types';
-import { BOARD_LIGHT, type BoardCamera, type BoardSize, type TableColors, drawArc } from './board';
+import { project } from '../picking';
+import { WOODS, shadeAt, tableLook } from '../places/table';
+import type { MutableVec3, Renderer3D, SceneLook } from '../types';
+import { type BoardCamera, type BoardSize, TABLE_TOP, drawArc } from './board';
 
 export interface SeatColors {
   look: SceneLook;
-  table: TableColors;
   /** Raised by a piece that lands. */
   dust: Color;
   arc: Color;
   knob: Color;
 }
 
-/** `light` and `dark` are the two tones of the pieces. */
-export function seatColors(theme: Theme, light: Color, dark: Color): SeatColors {
-  const wood = mix(theme.raised, theme.pieces[1], theme.dark ? 0.3 : 0.4);
+/** The room is placed once, for the base view: it stays there when the player turns the board. */
+export function seatColors(theme: Theme, camera: BoardCamera, size: BoardSize, width: number): SeatColors {
+  const shade: MutableVec3 = [0, 0, 0];
+  project(camera.base, ...shadeAt(size.rows / 2, TABLE_TOP), shade);
   return {
-    look: { background: theme.background, light: BOARD_LIGHT, ambient: 0.42, shadow: [dark[0], dark[1], dark[2], 0.42] },
-    table: { top: wood, plank: mix(wood, theme.raised, theme.dark ? 0.12 : 0.16), side: mix(wood, dark, 0.35) },
-    dust: mix(light, wood, 0.35),
-    arc: mix(theme.warning, dark, 0.2),
-    knob: mix(theme.warning, light, 0.45),
+    look: tableLook(theme, Math.max(size.columns, size.rows) / 2, { shade: [shade[0], shade[1]], horizon: camera.horizon, width }),
+    dust: mix(WOODS.boxwood, WOODS.table, 0.35),
+    arc: mix(WOODS.brass, WOODS.table, 0.25),
+    knob: mix(WOODS.brass, WOODS.boxwood, 0.45),
   };
+}
+
+/** Opacity of a ground under a text: what is behind does not change how it reads. */
+const GROUND = 0.92;
+
+/** A quiet ground of the page under a text or a button that is written over the room. `shown` is 0 over the 2D board. */
+export function drawGround(r: Renderer, x: number, y: number, width: number, height: number, shown: number): void {
+  if (shown <= 0) return;
+  r.rect(x, y, width, height, withAlpha(r.theme.raised, GROUND * shown), { radius: 10 });
 }
 
 /** What is left of the arc after the first turn, and how fast it fades, per second. */
@@ -48,13 +58,13 @@ export function createArc(camera: BoardCamera, size: BoardSize): Arc {
     update(dt, reducedMotion) {
       if (camera.turned) left = reducedMotion ? ARC_LEFT : Math.max(ARC_LEFT, left - ARC_FADE * dt);
     },
-    draw: (r3, colors) => drawArc(r3, camera, size, fade(line, colors.arc, colors.table.top), fade(knob, colors.knob, colors.table.top)),
+    draw: (r3, colors) => drawArc(r3, camera, size, fade(line, colors.arc, WOODS.table), fade(knob, colors.knob, WOODS.table)),
   };
 }
 
 /** One line on the table, for the first moments of a round. */
 export function drawHelp(r: Renderer, text: string, y: number): void {
   const width = Math.min(r.width, r.measureText(text, 12) + 16);
-  r.rect((r.width - width) / 2, y - 10, width, 20, withAlpha(r.theme.raised, 0.85), { radius: 10 });
+  r.rect((r.width - width) / 2, y - 10, width, 20, withAlpha(r.theme.raised, GROUND), { radius: 10 });
   r.text(text, r.width / 2, y, 12, r.theme.text);
 }

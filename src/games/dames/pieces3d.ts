@@ -4,6 +4,7 @@
  */
 import type { Color } from '../../gl/types';
 import { type Solid, createSolid } from '../../gl3d/solid';
+import { type Mesh, lathe } from '../../gl3d/shapes';
 import type { Renderer3D } from '../../gl3d/types';
 import { isKing } from './rules';
 
@@ -24,11 +25,16 @@ export interface DiscColors {
   trim: Color;
 }
 
+/** Turned in wood: soft edges, and a groove around it for the belt. */
+let turnedDisc: Mesh | null = null;
+const disc = () => (turnedDisc ??= lathe([
+  [0, 0], [DISC_RADIUS - 0.03, 0], [DISC_RADIUS, 0.03], [DISC_RADIUS, 0.1], [DISC_RADIUS - 0.013, 0.113], [DISC_RADIUS - 0.04, 0.113],
+  [DISC_RADIUS - 0.04, 0.227], [DISC_RADIUS - 0.013, 0.227], [DISC_RADIUS, 0.24], [DISC_RADIUS, 0.31], [DISC_RADIUS - 0.03, THICKNESS], [0, THICKNESS],
+]));
+
 function drawDisc(r3: Renderer3D, y: number, { body, trim }: DiscColors): void {
-  const third = THICKNESS / 3;
-  r3.cylinder(0, y + third / 2, 0, DISC_RADIUS, third, body);
-  r3.cylinder(0, y + THICKNESS / 2, 0, DISC_RADIUS - 0.025, third, trim);
-  r3.cylinder(0, y + THICKNESS - third / 2, 0, DISC_RADIUS, third, body);
+  r3.mesh(disc(), 0, y, 0, body);
+  r3.cylinder(0, y + THICKNESS / 2, 0, DISC_RADIUS - 0.025, 0.114, trim);
 }
 
 const POINTS = 5;
@@ -36,6 +42,13 @@ const POINTS = 5;
 /** Draws a cell of the board: a man or a king, of either side. */
 export function drawPiece3D(r3: Renderer3D, cell: number, colors: DiscColors): void {
   const king = isKing(cell);
+  r3.push();
+  r3.material('turned', cell);
+  drawShapes(r3, cell, king, colors);
+  r3.pop();
+}
+
+function drawShapes(r3: Renderer3D, cell: number, king: boolean, colors: DiscColors): void {
   drawDisc(r3, 0, colors);
   if (king) {
     r3.cylinder(0, THICKNESS, 0, DISC_RADIUS - 0.08, 2 * GAP, colors.trim);

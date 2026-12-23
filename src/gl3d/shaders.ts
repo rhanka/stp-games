@@ -57,12 +57,15 @@ float meltAt() {
 }
 `;
 
-/** What the light sees. A thing between the light and the box is brought to its side: it still casts its shadow. */
+/**
+ * What the light sees. A thing between the light and the box is brought to its side: it still casts its shadow. A thing that gives
+ * light itself, such as the shade of a lamp, casts none.
+ */
 export const SHADOW_VERTEX = `${INSTANCE}${LIGHT_PLACE}
 void main() {
   vec3 at = lightAxes * place(shapePoint());
   vec3 seen = vec3(at.xy - shadowFrom.xy, max(shadowFrom.z - at.z, 0.0)) * shadowScale;
-  gl_Position = vec4(seen * 2.0 - 1.0, 1.0);
+  gl_Position = own.z > 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(seen * 2.0 - 1.0, 1.0);
 }`;
 
 export const SHADOW_FRAGMENT = `#version 300 es
@@ -148,7 +151,7 @@ vec3 develop(vec3 c) {
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
 }
 
-vec3 backdropAt() {
+vec3 wallAt() {
   vec2 q = vec2(gl_FragCoord.x, canvasSize.y - gl_FragCoord.y) / canvasSize;
   vec3 c = mix(backTop, backMiddle, smoothstep(0.0, backShape.x, q.y));
   c = mix(c, backBottom, smoothstep(backShape.x, 1.0, q.y));
@@ -156,8 +159,9 @@ vec3 backdropAt() {
     vec2 d = (q - glow.xy) * vec2(canvasSize.x / canvasSize.y, 1.0) * glow.z;
     c += glowColor * glow.w * exp(-2.0 * dot(d, d));
   }
-  return backShape.y > 0.5 ? develop(c) : c;
+  return c;
 }
+vec3 shownWall(vec3 c) { return backShape.y > 0.5 ? develop(c) : c; }
 
 /** Less than one step of noise, against bands in soft gradients. */
 float grit() {
@@ -192,6 +196,8 @@ uniform vec3 rimColor;
 uniform vec3 windowDir;     // what glossy things reflect
 uniform vec3 windowColor;
 uniform vec2 windowEdge;    // cosines of its outer and inner edge
+uniform vec4 lamp;          // a small lamp in the scene: its place, then 1 / metres of its reach
+uniform vec3 lampColor;
 uniform vec3 pool;          // of a lamp: radius of the full light, 1 / metres to its end, share left there
 uniform vec4 haze;          // colour, then density per metre
 uniform vec4 hazeSun;       // colour added towards the sun, then the distance where the haze starts
@@ -329,6 +335,11 @@ void main() {
   vec3 around = mix(bounce, sky, n.y * 0.5 + 0.5) * air;
 
   vec3 rgb = (base + vOwn.x) * (1.0 - metal) * (key * max(mix(facing, 1.0, leaf * 0.35), 0.0) * lit + around);
+  if (lampColor.r > 0.0) {
+    vec3 way = lamp.xyz - vWorld;
+    float near = 1.0 + dot(way, way) * lamp.w * lamp.w;
+    rgb += base * (1.0 - metal) * lampColor * max(dot(n, normalize(way)), 0.0) * air / (near * near);
+  }
   // Through leaves, then on the edges of cloth and fur.
   rgb += base * vec3(1.25, 1.1, 0.45) * key * leaf * max(0.35 - 0.75 * dot(v, keyDir), 0.0) * (0.35 + 0.65 * lit) * 0.5;
   rgb += (base + 0.06) * vSurface.w * edge * edge * edge * air * (sky + key * lit * 0.5);
@@ -357,7 +368,7 @@ void main() {
   float gone = meltAt();
   if (veil > 0.0 && fogColor.a > 0.0) shown = mix(shown, fogColor.rgb, veil);
   else gone = max(gone, veil);
-  if (gone > 0.0) shown = mix(shown, backdropAt(), gone);
+  if (gone > 0.0) shown = mix(shown, shownWall(wallAt()), gone);
   result = vec4((shown + grit()) * vColor.a, vColor.a);
 }`;
 
@@ -368,12 +379,34 @@ void main() {
   gl_Position = vec4(corner, 1.0, 1.0);
 }`;
 
+/** Of a room, at most. */
+export const BACKDROP_LIGHTS = 6;
+
 export const BACKDROP_FRAGMENT = `#version 300 es
 precision highp float;
 out vec4 result;
 ${SCREEN}
+uniform vec3 viewPlace;     // left and top of the box of the game in pixels, then pixels for one of its units
+uniform vec4 pane;          // of the window: its middle, then half of its size, in units of the view
+uniform vec3 paneTop;
+uniform vec3 paneBottom;
+uniform vec4 halos[${BACKDROP_LIGHTS}];     // x, y, 1 / radius, then 1 for a halo and 0 for a disc
+uniform vec4 haloColors[${BACKDROP_LIGHTS}];
 void main() {
-  result = vec4(backdropAt() + grit(), 1.0);
+  vec3 c = wallAt();
+  vec2 at = (vec2(gl_FragCoord.x, canvasSize.y - gl_FragCoord.y) - viewPlace.xy) / viewPlace.z;
+  if (pane.z > 0.0) {
+    vec2 off = abs(at - pane.xy) / pane.zw;
+    vec2 edge = 1.0 - smoothstep(vec2(0.88), vec2(1.12), off);
+    vec2 bars = smoothstep(vec2(0.01), vec2(0.075), off * vec2(1.0, pane.w / pane.z));
+    vec3 sky = mix(paneTop, paneBottom, smoothstep(-1.0, 1.0, (at.y - pane.y) / pane.w));
+    c = mix(c, sky, edge.x * edge.y * (0.1 + 0.9 * bars.x * bars.y));
+  }
+  for (int i = 0; i < ${BACKDROP_LIGHTS}; i++) {
+    float d = distance(at, halos[i].xy) * halos[i].z;
+    c += haloColors[i].rgb * mix(1.0 - smoothstep(0.86, 1.0, d), exp(-2.0 * d * d), halos[i].w);
+  }
+  result = vec4(shownWall(c) + grit(), 1.0);
 }`;
 
 // The rendering without the lights: for a device that cannot run the shaders above ----------------------------------

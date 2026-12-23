@@ -1,6 +1,7 @@
 /** Draws a game of chess. Reads the scene, never changes it. */
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
+import { drawGround } from '../../gl3d/board/seat';
 import {
   BOARD, BOARD_BOTTOM, BOARD_TOP, PROMOTION_PANEL, SQUARE, TAKE_BACK_BUTTON,
   promotionTile, squarePosition, type Box,
@@ -62,13 +63,13 @@ export function drawFlat(r: Renderer, scene: Scene): void {
   drawMark(r, scene, colors);
 }
 
-/** Players, button and promotion choice: the same over the 2D board and over the 3D one. */
-export function drawOver(r: Renderer, scene: Scene): void {
+/** Players, button and promotion choice: the same over the 2D board and over the 3D one. `room` is 0 over the 2D board. */
+export function drawOver(r: Renderer, scene: Scene, room = 0): void {
   const colors = palette(r.theme);
   const top = -scene.bottom as Side;
-  drawPlayer(r, scene, top, 13, 32, BOARD);
-  drawPlayer(r, scene, scene.bottom, BOARD_BOTTOM + 16, BOARD_BOTTOM + 37, TAKE_BACK_BUTTON.x - 8);
-  drawTakeBack(r, scene, colors);
+  drawPlayer(r, scene, top, 13, 32, BOARD, room);
+  drawPlayer(r, scene, scene.bottom, BOARD_BOTTOM + 16, BOARD_BOTTOM + 37, TAKE_BACK_BUTTON.x - 8, room);
+  drawTakeBack(r, scene, colors, room);
   if (scene.promotion) drawPromotion(r, scene, scene.promotion.index, colors);
 }
 
@@ -242,38 +243,45 @@ function drawFocus(r: Renderer, scene: Scene, colors: Palette): void {
 const MATERIAL = [0, 1, 3, 3, 5, 9, 0];
 
 /** Name of the player, pieces taken, and material lead. */
-function drawPlayer(r: Renderer, scene: Scene, side: Side, nameY: number, takenY: number, width: number): void {
+function drawPlayer(r: Renderer, scene: Scene, side: Side, nameY: number, takenY: number, width: number, room: number): void {
   const { theme } = r;
   const { match } = scene;
   const active = match.turn === side && !match.ending;
-  if (active) r.poly([2, nameY - 6, 11, nameY, 2, nameY + 6], theme.accent);
-  const name = scene.playerName(side);
-  const color = active ? theme.text : theme.textSecondary;
-  const weight = active ? 'bold' : 'normal';
-  r.text(name, 17, nameY, 14, color, { align: 'left', weight });
-  const label = sideName(side);
-  if (label !== name) {
-    r.text(label, 17 + r.measureText(name, 14, { weight }) + 7, nameY, 12, theme.textSecondary, { align: 'left' });
-  }
-
   const taken = match.history
     .filter(({ piece, captured }) => captured && Math.sign(piece) === side)
     .map(({ captured }) => captured)
     .sort((a, b) => Math.abs(b) - Math.abs(a));
   const step = Math.min(14, (width - 50) / Math.max(1, taken.length));
-  taken.forEach((piece, i) => drawPiece(r, piece, 11 + i * step, takenY, 21));
-
   let lead = 0;
   for (const piece of match.position.board) lead += MATERIAL[Math.abs(piece)] * Math.sign(piece) * side;
+  const name = scene.playerName(side);
+  const weight = active ? 'bold' : 'normal';
+  const label = sideName(side);
+  if (room > 0) {
+    // As small as it can be, so that the room is seen around it.
+    const first = 17 + r.measureText(name, 14, { weight }) + (label === name ? 0 : 7 + r.measureText(label, 12));
+    const second = taken.length || lead > 0 ? 11 + taken.length * step + (lead > 0 ? 24 : 0) : 0;
+    drawGround(r, 0, nameY - 11, Math.min(width, Math.max(first, second) + 10), second > 0 ? 42 : 22, room);
+  }
+  if (active) r.poly([2, nameY - 6, 11, nameY, 2, nameY + 6], theme.accent);
+  const color = active ? theme.text : theme.textSecondary;
+  r.text(name, 17, nameY, 14, color, { align: 'left', weight });
+  if (label !== name) {
+    r.text(label, 17 + r.measureText(name, 14, { weight }) + 7, nameY, 12, theme.textSecondary, { align: 'left' });
+  }
+
+  taken.forEach((piece, i) => drawPiece(r, piece, 11 + i * step, takenY, 21));
+
   if (lead > 0) {
     r.text(`+${lead}`, 11 + taken.length * step + 2, takenY, 12, theme.textSecondary, { align: 'left', weight: 'bold' });
   }
 }
 
 /** Without a move to take back, only the label is left: neither frame nor arrow. */
-function drawTakeBack(r: Renderer, scene: Scene, colors: Palette): void {
+function drawTakeBack(r: Renderer, scene: Scene, colors: Palette, room: number): void {
   const { theme } = r;
   const box = TAKE_BACK_BUTTON;
+  drawGround(r, box.x, box.y, box.width, box.height, room);
   const y = box.y + box.height / 2;
   const x = box.x + 12;
   if (scene.canTakeBack) {

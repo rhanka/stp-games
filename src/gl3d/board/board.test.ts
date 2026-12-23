@@ -221,7 +221,7 @@ describe.each(cameras)('all around the board, $name', ({ name, create }) => {
         expect(wrong).toEqual([]);
       }
     }
-  });
+  }, 30_000); // thousands of touches: some seconds on a busy computer
 
   it.each(SIZES)('keeps the frame, the coordinates and the squares in view, large enough: %o', (size) => {
     const near = firstSides();
@@ -341,10 +341,12 @@ describe('drawing', () => {
     for (const back of [false, true]) {
       const camera = createSeatedCamera(VIEW, CHESS, { fit: FIT, back });
       const r3 = createRecordingRenderer3D(VIEW);
-      r3.record({ render3d() { r3.begin(camera); drawTable(r3, camera, CHESS, { top: color, plank: color, side: color }); } });
+      r3.record({ render3d() { r3.begin(camera); drawTable(r3, camera, CHESS); } });
       const [slab] = r3.shapes('roundedBox');
       expect(slab.position[1]).toBeLessThan(-0.4);
-      expect(slab.position[2] * (back ? -1 : 1)).toBeLessThan(0); // most of it is behind the board
+      const [way, half] = [back ? -1 : 1, slab.size[2] / 2];
+      expect(slab.position[2] * way - half).toBeLessThan(-CHESS.rows / 2 - 4); // room for the lamp behind the board
+      expect(slab.position[2] * way + half).toBeGreaterThan(CHESS.rows / 2 + 2); // and it goes on under the player
       const out: MutableVec3 = [0, 0, 0];
       const near = (CHESS.rows / 2) * (back ? -1 : 1);
       expect(project(camera, slab.size[0] / 2, -0.42, near, out)).toBe(false);
@@ -354,7 +356,7 @@ describe('drawing', () => {
   it('keeps the table under the whole view, its far edge at the same height, wherever the eye is', () => {
     const horizon = (camera: BoardCamera) => {
       const r3 = createRecordingRenderer3D(VIEW);
-      r3.record({ render3d() { r3.begin(camera); drawTable(r3, camera, CHESS, { top: color, plank: color, side: color }); } });
+      r3.record({ render3d() { r3.begin(camera); drawTable(r3, camera, CHESS); } });
       const slab = r3.shapes('roundedBox').at(-1)!;
       const [width, , depth] = slab.size;
       const { yaw } = camera.camera.pose;
@@ -374,7 +376,8 @@ describe('drawing', () => {
         const { left, right, near } = horizon(camera);
         expect(left[0]).toBeLessThan(1);
         expect(right[0]).toBeGreaterThan(VIEW.width - 1);
-        expect(left[1]).toBeLessThan(seat.left[1] + 1.5);
+        // From lower down, the end of any table comes nearer to the board.
+        expect(left[1]).toBeLessThan(pitch < 40 ? 24 : seat.left[1] + 1.5);
         if (pitch < 54) expect(left[1]).toBeGreaterThan(seat.left[1] - 6);
         expect([yaw, pitch, near[1] > 415]).toEqual([yaw, pitch, true]);
       }

@@ -69,6 +69,73 @@ function read(store: Store | null, now: number): Kept {
   return { level: 'high', since: now, last: null };
 }
 
+/** A phone that saves its battery holds its frames at 30 per second. One that needs no more than this for a frame would keep up with 60. */
+const LIGHT_WORK = 14;
+
+/**
+ * What a frame cost: the time since the last one, or the time of its `work` when the device had finished long before and only waited.
+ * Without a measure of the work, a long wait counts as slow.
+ */
+export const costOf = (interval: number, work: number | undefined): number =>
+  work !== undefined && work <= LIGHT_WORK && work < interval ? work : interval;
+
+/** Milliseconds between two looks at a frame that the graphics card draws. */
+const LOOK_EVERY = 3;
+/** Frames that come faster have nothing to explain. */
+const LONG = 18;
+
+/** Measures how long the page and the graphics card really work on a frame. It watches only when the frames come slowly. */
+export class WorkClock {
+  private readonly gl: WebGL2RenderingContext;
+  private start = 0;
+  private fence: WebGLSync | null = null;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private work: number | undefined;
+
+  constructor(gl: WebGL2RenderingContext) {
+    this.gl = gl;
+  }
+
+  /** Milliseconds of the work of the last frame that was watched, once it is known. */
+  get last(): number | undefined {
+    return this.work;
+  }
+
+  /** At the start of a frame, `interval` after the last one. */
+  begin(now: number) {
+    this.forget();
+    this.start = now;
+  }
+
+  /** Once everything of the frame has been sent. `interval` is 0 for the first frame after a still picture: the next one can be long. */
+  end(interval: number) {
+    if (interval > 0 && interval <= LONG) return;
+    const { gl } = this;
+    this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    // A browser tells the end of the work between two tasks only.
+    const look = () => {
+      if (!this.fence) return;
+      const state = gl.clientWaitSync(this.fence, gl.SYNC_FLUSH_COMMANDS_BIT, 0);
+      if (state === gl.TIMEOUT_EXPIRED) {
+        this.timer = setTimeout(look, LOOK_EVERY);
+        return;
+      }
+      const work = performance.now() - this.start;
+      this.forget();
+      if (state !== gl.WAIT_FAILED) this.work = work;
+    };
+    this.timer = setTimeout(look, LOOK_EVERY);
+  }
+
+  /** A frame that is not finished when the next one begins has no measure: it took all the time there was. */
+  forget() {
+    clearTimeout(this.timer);
+    if (this.fence) this.gl.deleteSync(this.fence);
+    this.fence = null;
+    this.work = undefined;
+  }
+}
+
 /** The level of one opened view. It never goes up while the view is open. */
 export class QualityMeter {
   private readonly store: Store | null;
@@ -94,9 +161,13 @@ export class QualityMeter {
     return this.kept.level;
   }
 
-  /** Takes the milliseconds between two frames that were drawn. Returns true when the level has just gone down. */
-  add(milliseconds: number): boolean {
-    if (!(milliseconds > 0) || milliseconds > GAP) return false;
+  /**
+   * Takes the milliseconds between two frames that were drawn, and those of the work of the first one when they are known. Returns true
+   * when the level has just gone down.
+   */
+  add(interval: number, work?: number): boolean {
+    if (!(interval > 0) || interval > GAP) return false;
+    const milliseconds = costOf(interval, work);
     this.seen++;
     if (this.seen <= WARM_UP) return false;
     this.total += milliseconds;

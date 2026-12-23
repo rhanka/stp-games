@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { pixelRatioFor, QUALITIES, QUALITY_KEY, QualityMeter } from './quality';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { costOf, pixelRatioFor, QUALITIES, QUALITY_KEY, QualityMeter, WorkClock } from './quality';
 
 const DAY = 24 * 3600 * 1000;
 
@@ -103,4 +103,98 @@ it('limits the pixels of the canvas, but never below a plain screen', () => {
   expect(pixelRatioFor(QUALITIES.low, 412, 915, 3)).toBe(1.25);
   expect(pixelRatioFor(QUALITIES.high, 1920, 1080, 2)).toBe(1);
   expect(pixelRatioFor(QUALITIES.low, 1920, 1080, 0.8)).toBe(0.8);
+});
+
+describe('a device that holds its frames at 30 per second', () => {
+  const held = (meter: QualityMeter, work: number | undefined, frames = 2000) =>
+    Array.from({ length: frames }, () => meter.add(33.3, work)).filter(Boolean).length;
+
+  it('stays high when the work of a frame is light, and is a fast one for the next round', () => {
+    const phone = device();
+    const meter = phone.open();
+    expect(held(meter, 9)).toBe(0);
+    expect(meter.level).toBe('high');
+    meter.end();
+    expect(phone.kept()).toMatchObject({ level: 'high', last: 9 });
+  });
+
+  it('goes down when the work is heavy, or unknown', () => {
+    for (const work of [25, 33.3, undefined]) {
+      const meter = device().open();
+      expect(held(meter, work, 40)).toBe(1);
+      expect(meter.level).toBe('medium');
+    }
+  });
+
+  it('starts to save its battery in the middle of a round without a loss, and gets slow later', () => {
+    const meter = device().open();
+    expect(run(meter, 300, 16.7)).toBe(0);
+    expect(held(meter, 10, 300)).toBe(0);
+    expect(held(meter, 28, 45)).toBe(1);
+  });
+
+  it('counts the longer of the two when the work says nothing', () => {
+    expect([costOf(33, 8), costOf(33, 20), costOf(33, undefined), costOf(16, 30)]).toEqual([8, 33, 33, 16]);
+  });
+});
+
+describe('the work of a frame', () => {
+  afterEach(() => void vi.useRealTimers());
+
+  /** A graphics card that ends its work `cost` milliseconds after it got it. */
+  const card = (cost: number) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    const fences = new Set<{ end: number }>();
+    const gl = {
+      SYNC_GPU_COMMANDS_COMPLETE: 1, SYNC_FLUSH_COMMANDS_BIT: 1, TIMEOUT_EXPIRED: 2, CONDITION_SATISFIED: 3, WAIT_FAILED: 4,
+      fenceSync() {
+        const fence = { end: performance.now() + cost };
+        fences.add(fence);
+        return fence;
+      },
+      clientWaitSync: (fence: { end: number }) => (performance.now() >= fence.end ? 3 : 2),
+      deleteSync: (fence: { end: number }) => void fences.delete(fence),
+    };
+    const clock = new WorkClock(gl as unknown as WebGL2RenderingContext);
+    /** One frame whose page needs 2 ms, then the wait for the next one. Returns what the next one reads. */
+    const frame = (interval: number) => {
+      clock.begin(performance.now());
+      vi.advanceTimersByTime(2);
+      clock.end(interval);
+      vi.advanceTimersByTime((interval || 33) - 2);
+      return clock.last;
+    };
+    return { clock, fences, frame };
+  };
+
+  it('is that of the page and of the card, not the time until the next frame', () => {
+    const { fences, frame } = card(6);
+    const work = frame(33)!;
+    expect(work).toBeGreaterThanOrEqual(8);
+    expect(work).toBeLessThanOrEqual(11); // it is looked at every 3 ms
+    expect(fences.size).toBe(0);
+  });
+
+  it('is known from the first frame after a still picture', () => {
+    expect(card(6).frame(0)).toBeLessThanOrEqual(11);
+  });
+
+  it('is unknown when the card is still at work at the next frame', () => {
+    const { clock, fences, frame } = card(60);
+    expect(frame(33)).toBeUndefined();
+    clock.begin(performance.now());
+    expect(fences.size).toBe(0);
+  });
+
+  it('is not watched while the frames come fast, and leaves nothing behind', () => {
+    const { clock, fences, frame } = card(60);
+    expect(frame(16)).toBeUndefined();
+    expect(fences.size).toBe(0);
+    clock.begin(performance.now());
+    clock.end(33);
+    expect(fences.size).toBe(1);
+    clock.forget();
+    expect(fences.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

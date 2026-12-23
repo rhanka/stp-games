@@ -163,7 +163,7 @@ export class DamesGame implements GameInstance, Table {
       drawFlat(r, scene);
       if (ink < 1) r.opacity(1);
     }
-    drawOver(r, scene);
+    drawOver(r, scene, 1 - ink);
     if (ink === 1) drawDragged(r, scene);
   }
 

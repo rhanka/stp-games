@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { testTheme } from '../core/testing';
 import type { Color } from '../gl/types';
 import { createIsometricCamera } from './camera';
-import { INSTANCE_FLOATS } from './scene';
+import { INSTANCE_FLOATS, trianglesOf } from './scene';
+import { lathe } from './shapes';
 import { createRecordingRenderer3D } from './testing';
 import type { Renderer3D } from './types';
 
@@ -203,4 +204,23 @@ it('finds the mistakes of a game', () => {
     r.sphere(0, 0, 0, 1, RED);
     r.pop();
   })).toThrow('non-finite group');
+});
+
+it('draws every copy of a mesh at once, before the shadows, and counts its triangles', () => {
+  const cone = lathe([[0, 0], [1, 0], [0, 2]], 12);
+  const other = lathe([[0, 0], [1, 0], [1, 2], [0, 2]], 12);
+  const r3 = record((r) => {
+    r.shadow(0, 0, 0, 1, 1);
+    for (let i = 0; i < 3; i++) r.mesh(cone, i, 0, 0, RED);
+    r.mesh(other, 0, 0, 3, RED);
+    r.mesh(cone, 0, 0, 5, GLASS);
+  });
+  const used = r3.batches.filter(({ count }) => count > 0);
+  expect(used.map(({ shape, mesh, count, translucent }) => [shape, mesh === cone, count, translucent])).toEqual([
+    ['mesh', true, 3, false], ['mesh', false, 1, false], ['shadow', false, 1, true], ['mesh', true, 1, true],
+  ]);
+  const triangles = (mesh: typeof cone) => mesh.indices.length / 3;
+  expect(trianglesOf(used[0]).count).toBe(cone.indices.length);
+  expect(r3.stats()).toMatchObject({ drawCalls: 4, instances: 6 });
+  expect(r3.stats().triangles).toBeGreaterThanOrEqual(4 * triangles(cone) + triangles(other));
 });

@@ -1,6 +1,7 @@
 import type { Color, Theme } from '../gl/types';
 import type { Material } from './materials';
 import type { Backdrop, Mood } from './moods';
+import type { Mesh } from './shapes';
 
 /**
  * Space, as in WebXR: metres, right-handed, x to the right, y up, z towards the viewer. Forward is -z.
@@ -49,6 +50,12 @@ export interface SceneLook {
   backdrop?: Backdrop;
   /** Part of the scene that casts and receives shadows. Default: what the camera shows of it, up to 48 metres. */
   stage?: Box3;
+  /** A small lamp in the scene, on top of the lights of the mood: it casts no shadow. `reach` is where a quarter of it is left, in metres. */
+  lamp?: { at: Vec3; color: Vec3; reach: number };
+  /** The lights turn with the eye: the room stays around the player, and it is the thing in the middle that turns. */
+  follows?: boolean;
+  /** The scene is modelled as far as the sides of the canvas. Default: around the box of the game, it melts into what is behind it. */
+  whole?: boolean;
   /** Colour behind the scene when neither the mood nor the look has a backdrop. Default: `theme.background`. */
   background?: Color;
   /** Direction from the scene to the light, of any length. Default: the one of the mood. */
@@ -118,6 +125,8 @@ export interface Renderer3D {
   /** Axis along y, the tip up. */
   cone(x: number, y: number, z: number, radius: number, height: number, color: Color): void;
   sphere(x: number, y: number, z: number, radius: number, color: Color): void;
+  /** A shape of `shapes.ts`. Here `x`, `y`, `z` is the place of its own origin, and not of its middle. One draw call for each mesh. */
+  mesh(mesh: Mesh, x: number, y: number, z: number, color: Color): void;
   /**
    * Soft shadow lying on a horizontal surface at height `y`: a disc, or a stadium when the sides differ. It draws nothing where the
    * real shadows are, and stays for what is far away and for the devices without them.

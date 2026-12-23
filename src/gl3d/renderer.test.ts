@@ -4,9 +4,10 @@ import { GLRenderer } from '../gl/renderer';
 import type { Renderer } from '../gl/types';
 import { createPerspectiveCamera } from './camera';
 import { multiply, orthographic, orbit, perspective, transformPoint } from './matrix';
-import { GOLDEN } from './moods';
+import { EVENING, GOLDEN } from './moods';
 import { QUALITY_KEY } from './quality';
-import { eyeOf, widen } from './renderer';
+import { eyeOf, headingOf, widen } from './renderer';
+import { lathe } from './shapes';
 import type { MutableVec3, Renderer3D, SceneLook } from './types';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -122,6 +123,25 @@ it('gives the 2D renderer its state back', () => {
   expect(after.depthMask).toEqual([true]);
   expect(after.capabilities).toEqual(['enable', 'disable', 'disable', 'disable', 'disable']);
   expect([after.blending, after.unit, after.frame]).toEqual([['FUNC_ADD'], ['TEXTURE0'], ['FRAMEBUFFER', null]]);
+});
+
+it('compares depths in the shadow map only, and leaves the texture of the texts as it is', () => {
+  const { calls } = setup(true);
+  /** The parameters and the storage of each texture. A real card refuses every draw when they do not suit its sampler. */
+  const textures = new Map<unknown, string[]>();
+  const bound = new Map<unknown, unknown>();
+  let unit: unknown = 'TEXTURE0';
+  for (const { name, args } of calls) {
+    if (name === 'activeTexture') [unit] = args;
+    if (name === 'bindTexture') bound.set(unit, args[1]);
+    if (!/^tex(Parameteri|Storage2D|Image2D)$/.test(name)) continue;
+    const texture = bound.get(unit);
+    textures.set(texture, [...(textures.get(texture) ?? []), ...args.map(String)]);
+  }
+  const compared = [...textures.values()].filter((said) => said.includes('TEXTURE_COMPARE_MODE'));
+  expect(textures.size).toBe(4); // texts, grain, depths, heights
+  expect(compared).toHaveLength(1);
+  expect(compared[0]).toContain('DEPTH_COMPONENT24');
 });
 
 it('uploads only the instances of the frame', () => {
@@ -397,4 +417,73 @@ it('tells the game what the controls leave', () => {
   renderer.setFree({ x: -10, y: 0, width: 120, height: 200 });
   renderer.frame(flat, look);
   expect(seen).toEqual([{ x: 0, y: 0, width: 100, height: 200 }, { x: -10, y: 0, width: 120, height: 200 }]);
+});
+
+it('keeps the lights around the eye of a look that asks for it, and with the scene otherwise', () => {
+  const { calls, named, renderer } = setup(true);
+  const seen = (yaw: number, follows: boolean) => {
+    const eye = createPerspectiveCamera(VIEW, { distance: 10, yaw, area: { x: 0, y: 0, width: 100, height: 150 } });
+    calls.length = 0;
+    renderer.frame(flat, (r3) => {
+      r3.begin(eye, { mood: EVENING, follows });
+      r3.box(0, 0, 0, 1, 1, 1, testTheme.accent);
+    });
+    const [x, y, z] = named('uniform3f').find(({ args }) => (args[0] as { uniform?: string }).uniform === 'keyDir')!.args.slice(1) as number[];
+    const { view } = eye.views[0];
+    const heading = headingOf(eye.views[0]);
+    // From the eye: across, up and towards it.
+    return { heading, light: [x * view[0] + z * view[8], y, x * Math.sin(heading) + z * Math.cos(heading)] };
+  };
+  const [front, side] = [seen(0, true), seen(Math.PI / 2, true)];
+  expect(Math.abs(side.heading - front.heading)).toBeCloseTo(Math.PI / 2, 5);
+  side.light.forEach((value, i) => expect(value).toBeCloseTo(front.light[i], 5));
+  expect(seen(Math.PI / 2, false).light[0]).not.toBeCloseTo(front.light[0], 1);
+});
+
+it('sends the triangles of a mesh once, whatever the number of its copies', () => {
+  const cone = lathe([[0, 0], [1, 0], [0, 2]], 12);
+  const { calls, named, renderer } = setup(true);
+  const cones = (count: number) => renderer.frame(flat, (r3) => {
+    r3.begin(camera);
+    for (let i = 0; i < count; i++) r3.mesh(cone, i, 0, 0, testTheme.accent);
+  });
+  cones(1);
+  expect(named('bufferData').filter(({ args }) => args[1] === cone.vertices)).toHaveLength(1);
+  calls.length = 0;
+  cones(5);
+  expect(named('bufferData').filter(({ args }) => args[1] === cone.vertices)).toHaveLength(0);
+  const copies = named('drawElementsInstanced').filter(({ args }) => args[1] === cone.indices.length);
+  expect(copies.length).toBeGreaterThan(0);
+  for (const { args } of copies) expect(args[4]).toBe(5);
+});
+
+it('goes on to the sides of the canvas with a whole scene', () => {
+  const { calls, named, renderer } = setup(true);
+  renderer.resize(200, 400, 2, { x: 50, y: 80, width: 100 });
+  calls.length = 0;
+  renderer.frame(flat, draw({ whole: true }));
+  const areas = named('viewport').map(({ args }) => args);
+  // The area of the camera stops 50 units over the bottom of the box: the scene stays above it.
+  expect(areas).toContainEqual([0, 800 - 460, 400, 460]);
+});
+
+it('stays at its quality when a phone holds the frames but has little to do', () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  try {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
+    const { canvas, named, renderer } = setup(true);
+    for (let i = 0; i < 200; i++) {
+      renderer.frame(flat, (r3) => {
+        r3.begin(camera);
+        r3.box(i / 100, 0, 0, 1, 1, 1, testTheme.accent);
+      });
+      vi.advanceTimersByTime(33);
+    }
+    expect(canvas.width).toBe(200);
+    expect(named('fenceSync').length).toBeGreaterThan(150);
+    renderer.dispose();
+    expect(named('deleteSync')).toHaveLength(named('fenceSync').length);
+  } finally {
+    vi.useRealTimers();
+  }
 });

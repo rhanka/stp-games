@@ -18,6 +18,10 @@ export interface Backdrop {
   horizon: number;
   /** A halo: a lamp, or a low sun. `x` is a share of the width. */
   glow?: { x: number; y: number; radius: number; color: Light };
+  /** A window with a cross, out of focus. As for `lights`, in logical units of the view: it stays with the scene. */
+  window?: { x: number; y: number; halfWidth: number; halfHeight: number; top: Light; bottom: Light };
+  /** At most `BACKDROP_LIGHTS` discs of light out of focus, or with `soft` halos that fade from their middle. */
+  lights?: readonly { x: number; y: number; radius: number; color: Light; soft?: boolean }[];
 }
 
 export interface Mood {

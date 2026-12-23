@@ -173,8 +173,10 @@ export class Maps {
     this.gl = gl;
     try {
       const depths = this.texture(Maps.SHADOW_UNIT, gl.DEPTH_COMPONENT24, SHADOW_SIZE, 1, gl.LINEAR);
+      gl.activeTexture(gl.TEXTURE0 + Maps.SHADOW_UNIT);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+      gl.activeTexture(gl.TEXTURE0);
       this.shadow = { ...this.program(SHADOW_VERTEX, SHADOW_FRAGMENT), frame: this.frame(gl.DEPTH_ATTACHMENT, depths) };
       this.heights = this.texture(Maps.HEIGHT_UNIT, gl.R8, HEIGHT_SIZE, Math.log2(HEIGHT_SIZE) + 1, gl.LINEAR_MIPMAP_LINEAR);
       this.height = { ...this.program(HEIGHT_VERTEX, HEIGHT_FRAGMENT), frame: this.frame(gl.COLOR_ATTACHMENT0, this.heights) };

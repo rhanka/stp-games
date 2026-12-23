@@ -7,7 +7,7 @@ import type { BoardEvent } from '../../gl3d/board/events';
 import { createPlayback } from '../../gl3d/board/playback';
 import { VERTEX_FLOATS } from '../../gl3d/geometry';
 import { pickCell, project } from '../../gl3d/picking';
-import { INSTANCE_FLOATS, Scene as Scene3D, sharedGeometry } from '../../gl3d/scene';
+import { INSTANCE_FLOATS, Scene as Scene3D, trianglesOf } from '../../gl3d/scene';
 import { solidWork } from '../../gl3d/solid';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { Orbit } from '../../gl3d/orbit';
@@ -122,8 +122,17 @@ const touched = (game: ChessGame, x: number, y: number): string => {
   return hover < 0 ? '' : squareName(hover);
 };
 /** Points on the edge of every solid of a scene, in the world. */
-const outlinePoints = (r3: Scene3D): MutableVec3[] => r3.batches.flatMap(({ shape, data, count }) => {
+const outlinePoints = (r3: Scene3D): MutableVec3[] => r3.batches.flatMap((batch) => {
+  const { shape, data, count } = batch;
   if (shape === 'shadow') return [];
+  if (shape === 'mesh') {
+    const { vertices } = trianglesOf(batch);
+    return Array.from({ length: count }, (_, index) => data.subarray(index * INSTANCE_FLOATS, (index + 1) * INSTANCE_FLOATS)).flatMap((m) =>
+      Array.from({ length: vertices.length / VERTEX_FLOATS }, (_, i): MutableVec3 => {
+        const [x, y, z] = [0, 1, 2].map((axis) => vertices[i * VERTEX_FLOATS + axis] * m[12 + axis]);
+        return [0, 4, 8].map((row) => m[row] * x + m[row + 1] * y + m[row + 2] * z + m[row + 3]) as MutableVec3;
+      }));
+  }
   const round = Array.from({ length: 24 }, (_, i) => [Math.cos((i * Math.PI) / 12) / 2, Math.sin((i * Math.PI) / 12) / 2]);
   const around = shape === 'cylinder' || shape === 'cone' ? round : [[-0.5, -0.5], [-0.5, 0.5], [0.5, -0.5], [0.5, 0.5]];
   return Array.from({ length: count }, (_, index) => data.subarray(index * INSTANCE_FLOATS, (index + 1) * INSTANCE_FLOATS)).flatMap((m) =>
@@ -501,14 +510,14 @@ describe('touch follows the drawing', () => {
 
   /** The triangles of the solids that only the first scene has, on the screen: what the graphics card fills. */
   const drawnTriangles = (r3: Scene3D, without: Scene3D): number[][] => {
-    const solids = (scene: Scene3D) => scene.batches.flatMap(({ shape, data, count }) => (shape === 'shadow' ? [] : Array.from({ length: count }, (_, i) => ({
-      shape, m: [...data.subarray(i * INSTANCE_FLOATS, (i + 1) * INSTANCE_FLOATS)],
+    const solids = (scene: Scene3D) => scene.batches.flatMap((batch) => (batch.shape === 'shadow' ? [] : Array.from({ length: batch.count }, (_, i) => ({
+      batch, m: [...batch.data.subarray(i * INSTANCE_FLOATS, (i + 1) * INSTANCE_FLOATS)],
     }))));
-    const others = new Set(solids(without).map((solid) => JSON.stringify(solid)));
-    const { vertices, indices, ranges } = sharedGeometry();
+    const nameOf = ({ batch, m }: ReturnType<typeof solids>[number]) => JSON.stringify([batch.shape, m]);
+    const others = new Set(solids(without).map(nameOf));
     const out: MutableVec3 = [0, 0, 0];
-    return solids(r3).filter((solid) => !others.has(JSON.stringify(solid))).flatMap(({ shape, m }) => {
-      const { first, count } = ranges[shape];
+    return solids(r3).filter((solid) => !others.has(nameOf(solid))).flatMap(({ batch, m }) => {
+      const { vertices, indices, first, count } = trianglesOf(batch);
       const points = Array.from(indices.subarray(first, first + count), (index) => {
         const [x, y, z] = [0, 1, 2].map((i) => vertices[index * VERTEX_FLOATS + i] * (m[12 + i] - 2 * m[15]) + vertices[index * VERTEX_FLOATS + 3 + i] * m[15]);
         const [px, py, pz] = [0, 4, 8].map((row) => m[row] * x + m[row + 1] * y + m[row + 2] * z + m[row + 3]);
@@ -858,8 +867,9 @@ describe('animations', () => {
   it('never makes the next player wait: a touch cuts what still moves', () => {
     const game = start();
     tapMove(game, 'e2e4', 0.1);
-    const moving = scene(game).shapes('sphere').some(({ position }) => position[1] > 0.95);
-    expect(moving).toBe(true);
+    /** How high the foot of the highest piece is: its belt. */
+    const highest = () => Math.max(...scene(game).shapes('cylinder').filter(({ size }) => Math.abs(size[0] - 0.55) < 1e-3).map(({ position }) => position[1] - 0.11));
+    expect(highest()).toBeGreaterThan(0.2);
     tapSquare(game, 'e7');
     expect(squareName(game.selected)).toBe('e7');
     const still = picture(game);
@@ -1207,10 +1217,11 @@ describe('scene', () => {
       for (const square of ['a8', 'b1', 'h1', 'e2']) {
         tapSquare(game, square);
         const { drawCalls, triangles } = scene(game).stats();
-        expect(drawCalls).toBeLessThanOrEqual(11);
+        expect(drawCalls).toBeLessThanOrEqual(26);
         most = Math.max(most, triangles);
       }
-      expect(most).toBeLessThan(35_000);
+      // Eighteen queens go over the 60,000 of a usual scene, under the 100,000 of the richest one.
+      expect(most).toBeLessThan(fen ? 70_000 : 50_000);
     }
   });
 

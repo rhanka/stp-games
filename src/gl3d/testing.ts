@@ -9,8 +9,8 @@ import type { Vec3 } from './types';
 
 /** One shape as it lies in the world, with every group applied. */
 export interface RecordedShape {
-  /** A box with cut edges is a `box` too. */
-  shape: Exclude<Shape, 'bevelBox'>;
+  /** A box with cut edges is a `box` too. Two different meshes differ by their size. */
+  shape: Exclude<Shape, 'bevelBox'> | 'mesh';
   /** Centre, in metres. */
   position: Vec3;
   /** Width, height and depth before the scale and the rotation of the groups. */
