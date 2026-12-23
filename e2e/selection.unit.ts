@@ -51,7 +51,7 @@ test('without a comparison, every game is played', () => {
 const catalogue = (count: number): GameShape[] =>
   Array.from({ length: count }, (_, i) => ({ id: `game-${i}`, views: i % 5 === 0 ? 2 : 1, script: i % 3 === 0 }));
 
-test.each([1, 2, 4, 59, 60, 61, 100, 200, 233, 1000])('%d games: each one once, and no job past its limits', (count) => {
+test.each([1, 2, 4, 59, 60, 61, 100, 200, 233, 800])('%d games: each one once, and no job past its limits', (count) => {
   const games = catalogue(count);
   const shards = split(games);
   const own = shards.map((shard) => shard.games.split(',').map((id) => games.find((game) => game.id === id)!));
@@ -62,7 +62,16 @@ test.each([1, 2, 4, 59, 60, 61, 100, 200, 233, 1000])('%d games: each one once, 
   }
   // Jobs that wait are only worth it once the others are full, and then they fill the places of the account.
   if (shards.length > PARALLEL) expect(shards.length % PARALLEL === 0 || shards.length === count).toBe(true);
-  if (shards.length < PARALLEL) for (const { seconds } of shards) expect(seconds).toBeLessThanOrEqual(QUICK_SECONDS);
+  if (shards.length < PARALLEL) for (const job of shards) if (job.count > 1) expect(job.seconds).toBeLessThanOrEqual(QUICK_SECONDS);
+});
+
+test('a game that is long by itself does not multiply the jobs of the others', () => {
+  const others = catalogue(8);
+  const long: GameShape = { id: 'long', views: 2, script: true, long: 115 };
+  expect(playSeconds([long])).toBeGreaterThan(QUICK_SECONDS);
+  const shards = split([...others, long]);
+  expect(shards.find(({ games }) => games === 'long')).toBeDefined();
+  expect(shards.length).toBeLessThan(others.length);
 });
 
 test('the split stops where GitHub does, with a clear message', () => {

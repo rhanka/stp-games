@@ -1,8 +1,9 @@
 // The games, read from their directories. plan.ts and visual/make-sheet.ts run it without any dependency installed.
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { GameShape } from './cost.ts';
+import { type GameShape, LONG_ROUND, LONG_ROUNDS, NEW_SPEC, ONCE } from './cost.ts';
+import { runsOnce } from './selection.ts';
 
 /** The label of a choice of the option `vue`. */
 export type View = '2D' | '3D';
@@ -19,4 +20,13 @@ export const viewsOf = (id: string): (View | null)[] => (idsIn3D.includes(id) ? 
 /** The full-round script of a game, which it may not have. */
 export const scriptOf = (id: string) => join(directory, id, 'play.e2e.ts');
 
-export const shapeOf = (id: string): GameShape => ({ id, views: viewsOf(id).length, script: existsSync(scriptOf(id)) });
+/** The files of the game check. All of them but games.spec.ts run once, whatever the games: a new one needs no edit. */
+export const checkSpecs = readdirSync(import.meta.dirname).filter((file) => file.endsWith('.spec.ts') && file !== 'ergonomics.spec.ts').sort();
+
+const once = { check: checkSpecs.flatMap((file) => ONCE[file] ?? [NEW_SPEC]), ergonomics: ONCE['ergonomics.spec.ts'] };
+
+export function shapeOf(id: string): GameShape {
+  const script = existsSync(scriptOf(id));
+  const long = script ? LONG_ROUNDS[id] ?? (/\bsetTimeout\(/.test(readFileSync(scriptOf(id), 'utf8')) ? LONG_ROUND : undefined) : undefined;
+  return { id, views: viewsOf(id).length, script, ...(long && { long }), ...(runsOnce([id]) && { once }) };
+}

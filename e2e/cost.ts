@@ -8,22 +8,48 @@ export interface GameShape {
   views: number;
   /** It has a play.e2e.ts. */
   script: boolean;
+  /** Seconds of its full round, when it is a long one: see LONG_ROUNDS. */
+  long?: number;
+  /** Its job also runs the tests that are needed once: see ONCE. */
+  once?: Partial<Record<Step, number[]>>;
 }
 
+/** The parts of a browser job. The release workflow only runs the first one. */
+export const STEPS = ['check', 'ergonomics', 'film'] as const;
+export type Step = (typeof STEPS)[number];
+
 /**
- * Seconds of each test: the slowest one seen in the CI runs 51182217416, 51186119215, 51186868947 and 51192043675, rounded up. The summary of
- * each run compares its jobs with their plan: raise a value when a job goes past it.
+ * Seconds of each test: the slowest one seen in the CI runs 51196232278 (every step), 51198079241, 51199920886, 51203003122 and 51203292249
+ * (game check), rounded up. The summary of each run compares its jobs with their plan: raise a value when a job goes past it.
  */
 export const COST = {
   /** For each view, then the full round of a script. */
-  check: { phone: 28, desktop: 19, script: 14 },
-  /** What the 3D view of a game adds to its two checks. */
-  solid: { phone: 18, desktop: 6 },
+  check: { phone: 31, desktop: 19, script: 20 },
+  /** What the 3D view of a game adds to its checks. */
+  solid: { phone: 19, desktop: 9, ergonomics: 5 },
   /** For each view. */
-  ergonomics: 60,
-  /** For each view. A script was cut after 30 s on the phone, and can last 60 s: hence the 30 s more. */
-  film: { phone: 60, desktop: 41, small: 22, script: 30 },
+  ergonomics: 80,
+  /** For each view. A script plays on the two touch screens. */
+  film: { phone: 60, desktop: 50, small: 25, script: 30 },
 };
+
+/**
+ * Full rounds that last longer than COST.check.script, in seconds, by game. The film and the ergonomics checker cut them at their own limits.
+ * A script that raises its time limit (`setTimeout`) and is not here counts for LONG_ROUND: a new game needs no edit.
+ */
+export const LONG_ROUNDS: Record<string, number> = { course: 115 };
+export const LONG_ROUND = 200;
+
+/** Seconds of the tests that a whole run needs once, by file of e2e/. The job that plays the first game of the fixed set runs them. */
+export const ONCE: Record<string, number[]> = {
+  'catalogue.spec.ts': [6, 3, 2],
+  'ergonomics.spec.ts': [2, 3],
+  'games.spec.ts': [5, 2],
+  'learning.spec.ts': [14, 1],
+  'ratings.spec.ts': [19, 3, 2, 1, 1],
+};
+/** For a new file of shared tests, until its times are written above. */
+export const NEW_SPEC = 30;
 /** Before the first test: installation, build, browser. */
 export const SETUP_SECONDS = 50;
 /** The first and the last job of a run, together. */
@@ -39,9 +65,6 @@ export const PARALLEL = 20;
 /** Limits of the parts of a browser job, in minutes. Together they stay within `timeout-minutes` in .github/workflows/ci.yml. */
 export const MINUTES = { setup: 3, check: 10, ergonomics: 10, film: 15, upload: 2 };
 
-/** Limit of `npm run e2e` on every game in a single job, as the release workflow does. Its job has 15 minutes, installation included. */
-export const ONE_JOB_MINUTES = 12;
-
 /** Milliseconds. A film ends by itself, and says what it leaves out: no limit of Playwright is ever reached because it is slow. */
 export const FILM = {
   /** A full-round script may take 60 s to end the round (docs/VISUAL_QA.md), after it has chosen its options and started. */
@@ -51,31 +74,33 @@ export const FILM = {
   /** Limit of Playwright for the same test, with the opening of the browser. */
   testMs: 180_000,
 };
-/** Server start, and the few tests that run once for the whole catalogue. */
+/** Server start, opening of the browsers and reports. */
 const SPARE_SECONDS = 60;
 /** No film starts later than this after the start of its step: the last one still ends within the limit of the step. */
 export const LAST_FILM_MS = MINUTES.film * 60_000 - FILM.testMs - 30_000;
 
-type Step = 'check' | 'ergonomics' | 'film';
-
 const repeat = (times: number, seconds: number[]) => Array.from({ length: times }, () => seconds).flat();
 
 /** Seconds of each test of a game, in each step. */
-export function testsOf({ views, script }: GameShape): Record<Step, number[]> {
+export function testsOf({ views, script, long, once }: GameShape): Record<Step, number[]> {
   const { check, solid, ergonomics, film } = COST;
+  // With a long round, a film lasts until the script is cut, and the ergonomics checker until its own limit.
+  const ending = long ? FILM.scriptMs / 1000 + 10 : script ? film.script : 0;
+  const checker = long ? FILM.limitMs / 1000 + 5 : ergonomics;
   return {
     check: [
-      check.phone, check.desktop, ...(views > 1 ? [check.phone + solid.phone, check.desktop + solid.desktop] : []), ...(script ? [check.script] : []),
+      check.phone, check.desktop, ...(views > 1 ? [check.phone + solid.phone, check.desktop + solid.desktop] : []), ...(script ? [long ?? check.script] : []),
+      ...(once?.check ?? []),
     ],
-    ergonomics: repeat(views, [ergonomics]),
-    film: repeat(views, [film.phone + (script ? film.script : 0), film.desktop, film.small]),
+    ergonomics: [checker, ...(views > 1 ? [long ? checker : checker + solid.ergonomics] : []), ...(once?.ergonomics ?? [])],
+    film: [...repeat(views, [film.phone + ending, film.desktop, film.small + ending]), ...(once?.film ?? [])],
   };
 }
 
 export const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 
 /** Sum of all the tests of a game. */
-export const weightOf = (game: GameShape) => sum(Object.values(testsOf(game)).flat());
+export const weightOf = (game: GameShape, steps: readonly Step[] = STEPS) => sum(steps.flatMap((step) => testsOf(game)[step]));
 
 /**
  * Longest time that each step can take: with tests given in turn to the free worker, the last one starts at the latest when the others
@@ -92,40 +117,13 @@ export function stepSeconds(games: readonly GameShape[]): Record<Step, number> {
 }
 
 /** Longest time that a job plays, without its installation. */
-export const playSeconds = (games: readonly GameShape[]) => sum(Object.values(stepSeconds(games)));
+export const playSeconds = (games: readonly GameShape[], steps: readonly Step[] = STEPS) => sum(steps.map((step) => stepSeconds(games)[step]));
 
 /** Even on the slowest runner seen, each step ends before its limit, and every film starts. */
-export function fits(games: readonly GameShape[]): boolean {
-  const { check, ergonomics, film } = stepSeconds(games);
-  return check * SLOW <= MINUTES.check * 60 - SPARE_SECONDS
-    && ergonomics * SLOW <= MINUTES.ergonomics * 60 - SPARE_SECONDS
-    && film * SLOW <= LAST_FILM_MS / 1000;
-}
-
-/** Name of one game check: `other` is for the views that are not the default one, which is in 3D when there are two. */
-export const checkName = (device: 'phone' | 'desktop', id: string, other = false) => `${device} ${id}${other ? ' other' : ''}`;
-
-/**
- * The game checks that one job can hold within ONE_JOB_MINUTES, at the slowest costs seen: every game by touch first, then the other
- * views, then the keyboard. The rest is shown as skipped. The full rounds always count.
- */
-export function oneJob(games: readonly GameShape[]): Set<string> {
-  const { check, solid } = COST;
-  const orders = [
-    games.map(({ id, views }) => ({ name: checkName('phone', id), seconds: check.phone + (views > 1 ? solid.phone : 0) })),
-    games.filter(({ views }) => views > 1).map(({ id }) => ({ name: checkName('phone', id, true), seconds: check.phone })),
-    games.map(({ id, views }) => ({ name: checkName('desktop', id), seconds: check.desktop + (views > 1 ? solid.desktop : 0) })),
-    games.filter(({ views }) => views > 1).map(({ id }) => ({ name: checkName('desktop', id, true), seconds: check.desktop })),
-  ];
-  const longest = check.phone + solid.phone;
-  let left = (ONE_JOB_MINUTES * 60 - SPARE_SECONDS - longest) * WORKERS - games.filter(({ script }) => script).length * check.script;
-  const held = new Set<string>();
-  for (const { name, seconds } of orders.flat()) {
-    left -= seconds;
-    if (left < 0) break;
-    held.add(name);
-  }
-  return held;
+export function fits(games: readonly GameShape[], steps: readonly Step[] = STEPS): boolean {
+  const seconds = stepSeconds(games);
+  const limits = { check: MINUTES.check * 60 - SPARE_SECONDS, ergonomics: MINUTES.ergonomics * 60 - SPARE_SECONDS, film: LAST_FILM_MS / 1000 };
+  return steps.every((step) => seconds[step] * SLOW <= limits[step]);
 }
 
 /** Time of a whole run: each job goes to the first free place, after the installation. `pace` is 1 at the cost of the table. */

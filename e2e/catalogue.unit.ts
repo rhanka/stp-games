@@ -2,10 +2,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import type { GameModule } from '../src/core/contract';
-import { directory, ids, idsIn3D, scriptOf, viewsOf } from './catalogue';
-import { FILM } from './cost';
+import { checkSpecs, directory, ids, idsIn3D, scriptOf, shapeOf, viewsOf } from './catalogue';
+import { FILM, LONG_ROUNDS, ONCE } from './cost';
 import { KNOWN } from './known-defects';
 import { FIXED, FIXED_3D } from './selection';
+import base from '../playwright.config';
 
 // The browser checks need the names of their tests before any page is open: they look for view3d.ts, not for the option.
 test.each(ids)('%s has a view3d.ts exactly when it offers the option vue', async (id) => {
@@ -26,7 +27,19 @@ test('the fixed set exists, with what it is chosen for', () => {
   expect(idsIn3D).toContain(FIXED_3D);
 });
 
-test.each(ids.filter((id) => existsSync(scriptOf(id))))('the script of %s gives itself less time than the film gives it', (id) => {
+test('the costs name real games and real files', () => {
+  expect(Object.keys(LONG_ROUNDS).filter((id) => !shapeOf(id).script)).toEqual([]);
+  expect(Object.keys(ONCE).filter((file) => !existsSync(join(import.meta.dirname, file)))).toEqual([]);
+});
+
+test('the job of the first fixed game runs every file of the game check, and is the only one that counts the shared tests', () => {
+  if (!process.env.E2E_GAMES) expect(base.projects?.[0].testMatch).toEqual(checkSpecs);
+  expect(checkSpecs).toEqual(expect.arrayContaining(['catalogue.spec.ts', 'games.spec.ts', 'learning.spec.ts', 'ratings.spec.ts']));
+  expect(ids.filter((id) => shapeOf(id).once)).toEqual([FIXED[0]]);
+});
+
+// A long round is cut in the film, which says so: see LONG_ROUNDS.
+test.each(ids.filter((id) => existsSync(scriptOf(id)) && !shapeOf(id).long))('the script of %s gives itself less time than the film gives it', (id) => {
   const limits = [...readFileSync(scriptOf(id), 'utf8').matchAll(/timeout: ([\d_]+)/g)].map(([, value]) => Number(value.replaceAll('_', '')));
   expect(Math.max(0, ...limits)).toBeLessThan(FILM.scriptMs);
 });

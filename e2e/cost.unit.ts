@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import base from '../playwright.config';
 import visual from '../playwright.visual.config';
-import { checkName, COST, FILM, fits, type GameShape, LAST_FILM_MS, MINUTES, ONE_JOB_MINUTES, oneJob, playSeconds, runSeconds, SETUP_SECONDS, SLOW, stepSeconds, sum } from './cost';
+import { COST, FILM, fits, type GameShape, LAST_FILM_MS, LONG_ROUND, MINUTES, playSeconds, runSeconds, SETUP_SECONDS, SLOW, stepSeconds, sum } from './cost';
 import { ids, shapeOf } from './catalogue';
 import { FIXED, SAMPLE, split } from './selection';
 
@@ -12,13 +12,28 @@ const plain = (count: number): GameShape[] => Array.from({ length: count }, (_, 
 const solid: GameShape = { id: 'solid', views: 2, script: true };
 
 test('the time of a step: tests shared between two workers, the longest one last', () => {
-  expect(stepSeconds(plain(1))).toEqual({ check: 28 + 19 / 2, ergonomics: 60, film: 60 + (41 + 22) / 2 });
-  expect(stepSeconds(plain(2)).ergonomics).toBe(90);
+  expect(stepSeconds(plain(1))).toEqual({ check: 31 + 19 / 2, ergonomics: 80, film: 60 + (50 + 25) / 2 });
+  expect(stepSeconds(plain(2)).ergonomics).toBe(120);
   expect(stepSeconds([])).toEqual({ check: 0, ergonomics: 0, film: 0 });
 });
 
-test('a game with two views and a script fits alone in a job', () => {
+test('a game with two views and a script fits alone in a job, even with the longest round', () => {
   expect(fits([solid])).toBe(true);
+  expect(stepSeconds([{ ...solid, long: LONG_ROUND }]).check).toBe(LONG_ROUND + (31 + 19 + 50 + 28) / 2);
+  expect(fits([{ ...solid, long: LONG_ROUND }])).toBe(true);
+});
+
+test('the tests needed once count in the job that runs them', () => {
+  const [plainGame] = plain(1);
+  expect(stepSeconds([{ ...plainGame, once: { check: [10, 6], ergonomics: [4] } }])).toEqual({ check: 31 + (19 + 16) / 2, ergonomics: 82, film: 97.5 });
+});
+
+test.each([[['check'] as const], [undefined]])('the games of today fit in their jobs, all together or few: %j', (steps) => {
+  const ofJob = (games: string) => games.split(',').map(shapeOf);
+  const runs = [ids, ...ids.map((id) => [...new Set([id, ...FIXED])])];
+  for (const run of runs) for (const { games } of split(run.map(shapeOf), steps)) expect(fits(ofJob(games), steps), games).toBe(true);
+  const shared = split(ids.map(shapeOf), steps).filter(({ games }) => ofJob(games).some(({ once }) => once));
+  expect(shared).toHaveLength(1);
 });
 
 test('the limits of the steps hold within the limit of the job', () => {
@@ -29,23 +44,10 @@ test('the limits of the steps hold within the limit of the job', () => {
   expect(SETUP_SECONDS * SLOW).toBeLessThan(MINUTES.setup * 60);
 });
 
-// .github/workflows/release.yml runs `npm run e2e` on the content of the archive, without E2E_GAMES.
-test('one job plays the whole catalogue of a release within its limit', () => {
+test('a job of the release has the time of its installation, its game check and its upload', () => {
   const [, minutes] = /\n {2}browser:\n(?:.*\n)*? {4}timeout-minutes: (\d+)/.exec(read('.github/workflows/release.yml'))!;
-  expect(Number(minutes)).toBeLessThanOrEqual(15);
-  expect(ONE_JOB_MINUTES + MINUTES.setup).toBeLessThanOrEqual(Number(minutes));
-  if (!process.env.E2E_GAMES) expect(base.globalTimeout).toBe(ONE_JOB_MINUTES * 60_000);
-  const held = oneJob(ids.map(shapeOf));
-  expect(ids.filter((id) => !held.has(checkName('phone', id)))).toEqual([]);
-});
-
-test('when a single job cannot hold everything, touch and the two views come before the keyboard', () => {
-  const small = [...plain(5), solid];
-  expect(oneJob(small).size).toBe(2 * 5 + 4);
-  const held = [...oneJob([...plain(25), solid])];
-  expect(held.filter((name) => name.startsWith('phone'))).toHaveLength(27);
-  expect(held.length).toBeLessThan(2 * 25 + 4);
-  expect(oneJob(plain(500)).size).toBeLessThan(500);
+  expect(MINUTES.setup + MINUTES.check + MINUTES.upload).toBeLessThanOrEqual(Number(minutes));
+  expect(base.globalTimeout).toBe(process.env.E2E_GAMES ? MINUTES.check * 60_000 : 0);
 });
 
 test('a slow film ends by itself, before any limit of Playwright', () => {

@@ -7,8 +7,11 @@ import { ids } from './catalogue';
 
 const directory = join(import.meta.dirname, '../.github/workflows');
 const ci = readFileSync(join(directory, 'ci.yml'), 'utf8');
+const release = readFileSync(join(directory, 'release.yml'), 'utf8');
 /** The text of each job, by id. */
-const jobs = new Map(ci.slice(ci.indexOf('\njobs:\n') + 7).split(/\n(?= {2}[\w-]+:\n)/).map((text) => [/^\s*([\w-]+):/.exec(text)![1], text]));
+const jobsOf = (workflow: string) =>
+  new Map(workflow.slice(workflow.indexOf('\njobs:\n') + 7).split(/\n(?= {2}[\w-]+:\n)/).map((text) => [/^\s*([\w-]+):/.exec(text)![1], text]));
+const jobs = jobsOf(ci);
 
 test('the two required statuses have their exact names', () => {
   for (const id of ['check', 'browser']) expect(jobs.get(id), id).not.toMatch(/^ {4}(name|strategy):/m);
@@ -37,8 +40,26 @@ test.each([
   else expect(run).toThrow();
 });
 
+test('a release is signed only after every part of its browser check', () => {
+  const parts = jobsOf(release);
+  expect(parts.get('build')).toMatch(/run: node e2e\/plan\.ts\n {8}env:\n {10}STEPS: check\n/); // no BASE, no GAMES: every game
+  expect(parts.get('browser')).toContain('include: ${{ fromJSON(needs.build.outputs.shards) }}');
+  expect(parts.get('browser')).toContain('artifact-ids: ${{ needs.build.outputs.artifact }}');
+  expect(parts.get('attest')).toContain('needs: [build, browser]\n');
+  expect(parts.get('publish')).toContain('needs: [build, attest]\n');
+  // A condition such as always() would let a job run after a failure.
+  for (const id of ['browser', 'attest', 'publish']) expect(parts.get(id), id).not.toMatch(/^ {4}if:/m);
+  expect(release).not.toContain('continue-on-error');
+});
+
+test('every job that plays has its games, so its limit', () => {
+  for (const workflow of [ci, release]) {
+    for (const [id, text] of jobsOf(workflow)) if (text.includes('npm run e2e')) expect(text, id).toContain('E2E_GAMES: ${{ matrix.games }}');
+  }
+});
+
 test('no workflow names a game: a new one needs no edit', () => {
-  for (const id of ids) expect(ci, id).not.toMatch(new RegExp(`\\b${id}\\b`));
+  for (const id of ids) expect(ci + release, id).not.toMatch(new RegExp(`\\b${id}\\b`));
 });
 
 test('actions are pinned by commit, and CI only reads', () => {

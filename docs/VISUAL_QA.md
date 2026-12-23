@@ -95,44 +95,52 @@ A unit test computes the sums below from them, and fails when this page does not
 
 | Seconds of tests | Usual | Slowest seen, used for the sums |
 | --- | --- | --- |
-| Game check, per view: phone, desktop | 18 + 11 | 28 + 19 |
-| The same for a 3D view, on top | | 18 + 6 |
-| Full round, for a game with a script | 8 | 14 |
-| Ergonomics checker, per view | 45 | 60 |
-| Film, per view: phone, desktop, smallest | 45 + 25 + 17 | 60 + 41 + 22 |
-| Longer film on the phone, for a game with a script | | 30, estimated |
+| Game check, per view: phone, desktop | 18 + 11 | 31 + 19 |
+| The same for a 3D view, on top | | 19 + 9 |
+| Full round, for a game with a script | 8 to 16 | 20 |
+| Full round of the kart race | 105 | 115 |
+| Ergonomics checker, per view | 55 | 80, and 5 more in 3D |
+| Film, per view: phone, desktop, smallest | 41 + 25 + 18 | 60 + 50 + 25 |
+| Longer film on the two touch screens, for a game with a script | | 30 |
+| Tests needed once: catalogue, first tap, ratings, educational mode, debugger | 50 | 64 |
 | Installation, build, browser | 25 | 50 |
 | First and last job | 25 | 60, estimated for a large sheet |
 
-Measured in the CI runs 51192043675 (all 13 games: check), 51182217416, 51186868947 (ten games: check and ergonomics), 51186119215 (four games: check and film) and 51179885993 (installation).
-Only five views have been filmed so far, one of them in 3D. A slow runner takes 1.6 times as long (36 s against 23, runs 51181087084 and 51179885993).
+Measured in the CI runs 51196232278 (every step, 16 games), 51198079241, 51199920886, 51203003122 and 51203292249 (game check of 16 games in one job).
+A slow runner takes 1.6 times as long (36 s against 23, runs 51181087084 and 51179885993).
+
+A round longer than usual is in `LONG_ROUNDS`. Its film stops the script after 70 s and its ergonomics checker stops after 150 s: both report the end as not
+covered. A script that raises its time limit without being in that list counts for 200 s.
+The tests needed once run in the job of the first game of the fixed set. A new `e2e/*.spec.ts` joins them without any edit, and counts for 30 s until its times are in `ONCE`.
 
 A step lasts at most half of the sum of its tests, plus half of the longest one. For five games with one view, the largest job of a full run,
-check, ergonomics and film take 131.5 + 180 + 337.5 = 649 s.
+check, ergonomics and film take 140.5 + 240 + 367.5 = 748 s.
 
 | Run | Games | Jobs | Tests of the longest job | On a slow runner | Whole run |
 | --- | --- | --- | --- | --- | --- |
-| Pull request, one game | 4 | 2 | 304 s | 486 s | 6.9 min |
-| Pull request, shared files | 16 | 6 | 419 s | 670 s | 8.8 min |
-| Every game, one view each | 200 | 40 | 649 s | 1038 s | 24.3 min |
-| Every game, 40 of them with a 3D view, 67 with a script | 200 | 60 | 607 s | 971 s | 33.4 min |
+| Pull request, one game | 4 | 2 | 351 s | 562 s | 7.7 min |
+| Pull request, shared files | 16 | 9 | 464 s | 742 s | 9.6 min |
+| Every game, one view each | 200 | 40 | 748 s | 1197 s | 27.6 min |
+| Every game, 40 of them with a 3D view, 67 with a script | 200 | 60 | 729 s | 1166 s | 39.1 min |
+
+The 16 games of December 2026 take 12 jobs. The kart race is alone in the longest one, 777 s, so a run that plays it lasts up to 15 minutes.
 
 The whole run is given at the slowest costs seen, on usual runners, when nothing else uses the 20 jobs that a GitHub Free account runs at once; the others wait.
-At the usual costs, 200 games with one view take about 17 minutes.
+At the usual costs, 200 games with one view take about 18 minutes.
 
-**A run of every game does not hold in ten minutes at two hundred games**: 200 games are 200 x 160 / 2 = 16000 s of work, or 13 minutes for 20 jobs without any
-installation. A pull request does, on a usual runner. Without the films, the full run would take about 9 minutes; a paid plan, with more jobs at once, is the other way.
+**A run of every game does not hold in ten minutes at two hundred games**: 200 games are 200 x 170 / 2 = 17000 s of work, or 14 minutes for 20 jobs without any
+installation. A pull request without a long round does, on a usual runner. Without the films, the full run would take about 10 minutes; a paid plan, with more jobs at once, is the other way.
 
 Each part of a job has its own limit, in minutes: installation, game check, ergonomics, film and upload have 3 + 10 + 10 + 15 + 2 = 40 minutes, which is the limit of the job.
 The jobs are small enough for each step to end before its limit on a slow runner. If one is slower still, the report steps give up by themselves:
 a game has 150 s in each of them, and no film starts in the last three and a half minutes of its step. What is left out is reported as not covered.
 
-The release workflow runs `npm run e2e` on the unpacked archive in one job of 15 minutes, without `E2E_GAMES`. It plays everything while that fits in 12 minutes
-at the slowest costs. A larger catalogue is played by touch first, then in its other views, then by keyboard: what is left out is listed as skipped, on a commit
-that CI has already checked. The 13 games of today took 4.9 minutes (run 51192043675).
+The release workflow runs `npm run e2e` on the unpacked archive. Its games are shared in the same way (`STEPS=check node e2e/plan.ts`), between jobs of
+3 + 10 + 2 = 15 minutes: every game is played, by touch, by keyboard and in each view, and nothing is signed unless every job succeeded. The 16 games take
+3 jobs, the longest one with 318 s of tests, or 509 s on a slow runner.
 
 The last job, `browser`, is the status that `main` requires. It always runs, and fails unless `plan`, every job of `play` and `contact-sheet` succeeded.
 A new game changes the matrix that `plan` computes, never the workflow; `e2e/workflow.unit.ts` checks these rules.
 
-Above `QUICK_SECONDS` per job and 20 jobs, the jobs grow, then wait for each other. GitHub accepts 256 of them, about a thousand games: past that, the job `plan` fails
+Above `QUICK_SECONDS` per job and 20 jobs, the jobs grow, then wait for each other. GitHub accepts 256 of them, about eight hundred games: past that, the job `plan` fails
 and says so. The summary of each run compares its slowest job with its plan. The time to load a catalogue of two hundred games is unknown.

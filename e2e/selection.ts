@@ -1,5 +1,5 @@
 // Chooses the games that a browser run plays, and splits them between parallel jobs. Run by plan.ts without any dependency.
-import { fits, type GameShape, PARALLEL, playSeconds, weightOf } from './cost.ts';
+import { fits, type GameShape, PARALLEL, playSeconds, type Step, STEPS, weightOf } from './cost.ts';
 import { seedOf } from './seed.ts';
 
 /**
@@ -7,6 +7,8 @@ import { seedOf } from './seed.ts';
  * that moves by itself and is played with swipes, and a game with timed pictures. catalogue.unit.ts checks that they exist.
  */
 export const FIXED = ['aligne-4', 'serpent', 'paires'];
+/** Whether a job that plays these games also runs the tests needed once: the catalogue, the ratings, the educational mode... */
+export const runsOnce = (played: readonly string[]) => played.includes(FIXED[0]);
 /** Added to the fixed set when shared files change: a game with a 3D view. */
 export const FIXED_3D = 'petit-saut';
 /**
@@ -76,27 +78,28 @@ export function select(ids: readonly string[], files: readonly string[] | null, 
 /**
  * Splits the games by cost: the heaviest first, each to the job with the least to do. There are as many jobs as needed for short
  * ones, up to what the account runs at once. Past that, they grow to their limit, and only then come more jobs, which wait.
+ * A game that is long by itself has its own job, and does not multiply the others. `steps` are the parts that the jobs run.
  */
-export function split(games: readonly GameShape[]): Shard[] {
+export function split(games: readonly GameShape[], steps: readonly Step[] = STEPS): Shard[] {
   if (games.length === 0) return [];
-  const heaviest = [...games].sort((a, b) => weightOf(b) - weightOf(a));
+  const heaviest = [...games].sort((a, b) => weightOf(b, steps) - weightOf(a, steps));
   const deal = (count: number) => {
     const jobs = Array.from({ length: count }, () => ({ weight: 0, own: [] as GameShape[] }));
     for (const game of heaviest) {
       const lightest = jobs.reduce((least, job) => (job.weight < least.weight ? job : least));
       lightest.own.push(game);
-      lightest.weight += weightOf(game);
+      lightest.weight += weightOf(game, steps);
     }
     return jobs.map(({ own }) => own);
   };
 
   let count = 1;
   let jobs = deal(count);
-  while (count < Math.min(PARALLEL, games.length) && jobs.some((own) => playSeconds(own) > QUICK_SECONDS)) jobs = deal(++count);
-  while (count < games.length && !jobs.every(fits)) {
+  while (count < Math.min(PARALLEL, games.length) && jobs.some((own) => own.length > 1 && playSeconds(own, steps) > QUICK_SECONDS)) jobs = deal(++count);
+  while (count < games.length && !jobs.every((own) => fits(own, steps))) {
     count = Math.min(games.length, count < PARALLEL ? count + 1 : count + PARALLEL);
     jobs = deal(count);
   }
   if (count > MAX_JOBS) throw new Error(`${games.length} games need ${count} jobs, and GitHub accepts ${MAX_JOBS}: see "Duration" in docs/VISUAL_QA.md`);
-  return jobs.map((own, i) => ({ shard: i + 1, games: own.map(({ id }) => id).join(','), count: own.length, seconds: Math.ceil(playSeconds(own)) }));
+  return jobs.map((own, i) => ({ shard: i + 1, games: own.map(({ id }) => id).join(','), count: own.length, seconds: Math.ceil(playSeconds(own, steps)) }));
 }
