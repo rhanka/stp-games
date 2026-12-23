@@ -6,7 +6,7 @@ Each lot goes online alone, in this order. Read `GAME_THEME.md` first; values an
 
 ## Lot 1. Catalogue and start screen
 
-Expected core: 74.3 + 29.3 (fonts) + 4.4 (sheet) + 2.7 (icons) + about 4 (code) = about 115 kB. Three pull requests are possible: a, b, c.
+Expected core: 74.3 + 29.3 (fonts) + 4.8 (sheet) + 2.7 (icons) + about 4 (code) = about 115 kB. Three pull requests are possible: a, b, c.
 
 **a. Base.**
 - Copy `theme/games.css` to `src/shell/theme/games.css`, and `fonts/*.woff2` with the two licences to `src/shell/fonts/`. Import the sheet in `src/main.tsx`, after `shell.css`. The old screens do not change: they have no `g-` class.
@@ -52,7 +52,7 @@ Tutorial, rating, minutes and parents, install, a game that is not on the device
 
 ## Lot 6. Painted pictures
 
-Heroes, board of the shelf, places of the start screen, level characters, boxes: see `PICTURES.md`.
+Boxes, featured games, shelf, places of the start screen, level characters, stars: the files are in `pictures/`, the brief is in `PICTURES.md`, section 5. It can start as soon as lot 1 is online.
 
 ## Lot 7. The package
 

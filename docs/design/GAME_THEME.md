@@ -92,8 +92,8 @@ States of all pieces: rest; mouse over (a box goes up 4 px); focus; pressed (dow
 - *Search*: when the field has the focus or a word, the featured game and the shelves leave their place to four chips for the sort, one for "Jeux éducatifs", the count, and `g-grid`, two boxes in a row. The field does not move. A round counter at its right, or Escape, brings the shelves back.
 - *End*: a panel with what is kept on the device, the parents page, the version.
 
-**Start of a game.** `g-scene`, as high as the screen: back at x 12, pin at 244, rules at 300, all at y 12; the name centred at y 60; the level; a row of chips at y 512; then `g-dock`, which stays at the bottom: settings counter if there are settings, and Play, 312 or 244 wide, at y 570. Below: the settings, the rules, what the game teaches, my rating.
-- *Level*: three tiles of 120. The chosen picture is in full light, 8 px up, 6 % larger, and its plate is brass with a tick; the others are dimmed to 60 %. A game whose choices are not levels ("Addition jusqu'à 10") shows slabs, one under the other. Without a painted picture, the tile shows the pawns of `icons.svg`: small pink, medium yellow, large blue with a crown.
+**Start of a game.** `g-scene`, as high as the screen, in one of the two places (`g-place`, see `PICTURES.md`): back at x 12, pin at 244, rules at 300, all at y 12; the name centred at y 60; the level; a row of chips at y 512; then `g-dock`, which stays at the bottom: settings counter if there are settings, and Play, 312 or 244 wide, at y 570. Below: the settings, the rules, what the game teaches, my rating.
+- *Level*: three tiles of 120, each one third of the scene on every phone. The chosen picture is in full light, 8 px up, 6 % larger, and its plate is brass with a tick; the others are dimmed to 60 %. A game whose choices are not levels ("Addition jusqu'à 10") shows slabs, one under the other. Without a painted picture, the tile shows the pawns of `icons.svg`: small pink, medium yellow, large blue with a crown.
 - *Two players*: the level is disabled, its legend becomes "Chacun son tour", the pieces stay in full light.
 
 **Play.** The scene fills the screen. Over it, at y 12: Pause, `g-capsule` in the middle, Rules. The name of the game is a hidden `h1`.
@@ -116,4 +116,4 @@ Kept: its layers, names, spacing, density `lg` (48), form behaviour, and its loo
 
 ## 8. Not verified
 
-The sheet was parsed and weighed (4.4 kB compressed), but not run in a browser: sizes come from the metrics of the fonts and from calculation. To look at first: the `fieldset` used as a grid with its `legend`, the dock over the scene, the icons through `use`, the fonts under the content policy.
+The sheet was parsed and weighed (4.8 kB compressed), but not run in a browser: sizes come from the metrics of the fonts and from calculation. To look at first: the `fieldset` used as a grid with its `legend`, the dock over the scene, the icons through `use`, the fonts under the content policy.
