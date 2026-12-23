@@ -1,8 +1,10 @@
 /** The 2D view: the whole hedge maze from above, plus the controls shared with the 3D view. */
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
-import { BONUS_TIME, CAUGHT_TIME, cellIndex, hedgeTiles, mothMode, WIN_WAVES, type Dir, type Moth, type MothKind, type World } from './rules';
-import { cellCentre, FIELD_HEIGHT, HUD_HEIGHT, mazeLayout, PAD, padButton, VIEW, type MazeLayout } from './layout';
+import { BONUS_TIME, CAUGHT_TIME, cellIndex, mothMode, type Dir, type Maze, type Moth, type MothKind, type World } from './rules';
+import {
+  cellCentre, FIELD_HEIGHT, HEDGE, hedgePieces, HUD_HEIGHT, mazeLayout, PAD, padButton, VIEW, type HedgePiece, type MazeLayout,
+} from './layout';
 import { fr } from './texts';
 
 export const HEADING: Record<Dir, readonly [number, number]> = {
@@ -86,18 +88,20 @@ export function createPalette(theme: Theme): Palette {
     roamer: light(mothBody.roamer, 0.3),
     lurker: light(mothBody.lurker, 0.3),
   };
-  const glow = light(yellow, 0.35);
+  const glow = light(yellow, theme.dark ? 0.35 : 0.12);
+  // Dusk lies on the paths: dark enough for the lights to shine on them, pale enough for the hedges to stand out.
+  const ground = mix(mix(theme.background, green, theme.dark ? 0.3 : 0.4), blue, 0.18);
   const fireflyBody = shade(orange, 0.3);
   return {
     shade,
     light,
     dusk: mix(theme.background, blue, theme.dark ? 0.08 : 0.22),
     shadow: withAlpha(dark, 0.28),
-    hedge: [shade(green, 0.16), shade(green, 0.28), shade(green, 0.38)] as const,
-    hedgeDark: shade(green, 0.5),
+    hedge: [shade(green, 0.24), shade(green, 0.32), shade(green, 0.4)] as const,
+    hedgeDark: shade(green, 0.58),
     leafLight: light(green, 0.35),
-    path: mix(theme.background, green, theme.dark ? 0.32 : 0.18),
-    pathAlt: mix(theme.background, green, theme.dark ? 0.38 : 0.24),
+    path: ground,
+    pathAlt: mix(ground, green, 0.12),
     glow,
     glowLight: light(glow, 0.5),
     petal: light(theme.pieces[7], 0.35),
@@ -132,15 +136,17 @@ export const mixNumber = (a: number, b: number, t: number): number => a + (b - a
 /** Stable variety for the scenery, without touching the seeded generator. */
 export const scatter = (a: number, b: number): number => (((a * 73 + b * 151 + 7) % 97) + 97) % 97;
 
-const tilesCache = new WeakMap<object, ReturnType<typeof hedgeTiles>>();
-const tilesOf = (world: World): ReturnType<typeof hedgeTiles> => {
-  let tiles = tilesCache.get(world.maze);
-  if (!tiles) {
-    tiles = hedgeTiles(world.maze);
-    tilesCache.set(world.maze, tiles);
+const piecesCache = new WeakMap<Maze, HedgePiece[]>();
+
+/** The hedges of a maze, computed once and kept: every wave has its own maze. */
+export function piecesOf(maze: Maze): HedgePiece[] {
+  let pieces = piecesCache.get(maze);
+  if (!pieces) {
+    pieces = hedgePieces(maze);
+    piecesCache.set(maze, pieces);
   }
-  return tiles;
-};
+  return pieces;
+}
 
 function ellipse(r: Renderer, cx: number, cy: number, rx: number, ry: number, angle: number, color: Color): void {
   const points: number[] = [];
@@ -374,10 +380,10 @@ function drawFlower(r: Renderer, p: Palette, world: World, layout: MazeLayout, c
   const c = cellCentre(layout, col, row);
   const cell = layout.cell;
   const rotation = r.reducedMotion ? 0.3 : world.time * 0.6;
-  ellipse(r, c.x + 2, c.y + cell * 0.2, cell * 0.42, cell * 0.16, 0, p.shadow);
+  ellipse(r, c.x + 2, c.y + cell * 0.16, cell * 0.34, cell * 0.14, 0, p.shadow);
   for (let i = 0; i < 6; i++) {
     const a = rotation + (i * Math.PI) / 3;
-    ellipse(r, c.x + Math.cos(a) * cell * 0.3, c.y + Math.sin(a) * cell * 0.3, cell * 0.24, cell * 0.12, a, p.petal);
+    ellipse(r, c.x + Math.cos(a) * cell * 0.22, c.y + Math.sin(a) * cell * 0.22, cell * 0.17, cell * 0.1, a, p.petal);
   }
   r.circle(c.x, c.y, cell * 0.15, p.glow);
   r.circle(c.x, c.y, cell * 0.15, p.petalDark, { stroke: 2 });
@@ -410,7 +416,7 @@ function drawPad(r: Renderer, world: World, pressed: Dir | null): void {
 /** Wave, lives and bonus timer over the maze, in both views. */
 export function drawHud(r: Renderer, p: Palette, world: World): void {
   const { theme } = r;
-  r.text(fr.waveLabel(world.wave, WIN_WAVES), 10, 12, 14, theme.text, { align: 'left', weight: 'bold' });
+  r.text(fr.waveLabel(world.wave, world.config.waves), 10, 12, 14, theme.text, { align: 'left', weight: 'bold' });
   for (let i = 0; i < 3; i++) {
     const cx = VIEW.width - 24 - i * 34;
     const alive = i < world.lives;
@@ -450,10 +456,8 @@ export function drawScene(r: Renderer, world: World, pressed: Dir | null): void 
   const p = paletteFor(r.theme);
   const { maze } = world;
   const layout = mazeLayout(maze.cols, maze.rows);
-  const tiles = tilesOf(world);
-  const tile = layout.cell / 2;
+  const { cell: size } = layout;
   r.clear(p.dusk);
-  r.rect(layout.x - 5, layout.y - 5, layout.width + 10, layout.height + 10, p.hedgeDark, { radius: 10 });
   r.rect(layout.x, layout.y, layout.width, layout.height, p.path);
   for (let row = 0; row < maze.rows; row++) {
     for (let col = 0; col < maze.cols; col++) {
@@ -462,15 +466,22 @@ export function drawScene(r: Renderer, world: World, pressed: Dir | null): void 
       }
     }
   }
-  for (let ty = 0; ty < tiles.height; ty++) {
-    for (let tx = 0; tx < tiles.width; tx++) {
-      if (!tiles.hedge[ty * tiles.width + tx]) continue;
-      const x = layout.x + tx * tile;
-      const y = layout.y + ty * tile;
-      const seed = scatter(tx, ty);
-      r.rect(x - 0.5, y - 0.5, tile + 1, tile + 1, p.hedge[seed % 3], { radius: tile * 0.22 });
-      if (seed % 5 === 0) r.circle(x + tile * 0.3, y + tile * 0.3, tile * 0.09, p.leafLight);
-      else if (seed % 7 === 0) r.circle(x + tile * 0.68, y + tile * 0.32, tile * 0.08, p.petal);
+  const thick = size * HEDGE;
+  for (const [i, piece] of piecesOf(maze).entries()) {
+    const x = layout.x + (piece.x + 0.5) * size;
+    const y = layout.y + (piece.y + 0.5) * size;
+    const width = piece.width * size;
+    const height = piece.height * size;
+    // A dark foot, then the leaves on it: the same volumes as in the 3D view, seen from above.
+    r.rect(x, y, width, height, p.hedgeDark);
+    r.rect(x + 0.5, y + 0.5, width - 1, height - 1 - thick * 0.22, p.hedge[scatter(i, 1) % 3], { radius: thick * 0.3 });
+    const long = Math.max(width, height);
+    for (let at = thick * 0.6, k = 0; at < long - thick * 0.4; at += thick * 1.7, k++) {
+      const seed = scatter(i, k);
+      const aside = thick * (0.3 + 0.02 * (seed % 10));
+      const [cx, cy] = width >= height ? [x + at, y + aside] : [x + aside, y + at];
+      if (seed % 7 === 0) r.circle(cx, cy, thick * 0.17, p.petal);
+      else r.circle(cx, cy, thick * 0.13, p.leafLight);
     }
   }
   for (let row = 0; row < maze.rows; row++) {
@@ -491,6 +502,3 @@ export function drawScene(r: Renderer, world: World, pressed: Dir | null): void 
   drawFirefly(r, p, world, layout);
   drawControls(r, world, pressed);
 }
-
-
-

@@ -15,12 +15,12 @@ const meta: GameMeta = {
   learning: 'S’orienter dans un labyrinthe, garder une direction en tête et reconnaître les habitudes de chacun.',
   rules: [
     'Glisse le doigt, touche une flèche du bas ou utilise les flèches du clavier : la luciole garde la direction jusqu’au prochain carrefour.',
-    'Ramasse toutes les petites étoiles du jardin pour finir une vague. Il y a trois vagues.',
+    'Ramasse toutes les petites étoiles du jardin pour finir une vague. Il y a deux vagues en Facile, trois en Moyen et en Difficile.',
     'Chaque lumière vaut un point, chaque fleur du soir deux points et chaque vague finie cinq points de plus.',
     'Margot, la phalène aux gros pois sombres, garde les lumières : elle vole vers la lumière non ramassée la plus proche d’elle, pas directement vers toi. Mais elle s’ennuie vite : après quelques secondes au-dessus d’une lumière, elle s’envole au loin, et tu peux la ramasser tranquillement.',
     'Oscar, la phalène aux grosses rayures claires, suit ta piste parfumée, avec quelques cases de retard sur tes pas.',
     'Rosalie, la phalène aux grosses taches sombres, se promène vers un endroit du jardin choisi au loin, sans te chercher.',
-    'Mira, la phalène aux ailes festonnées, guette les fleurs du soir et tourne autour d’elles.',
+    'Mira, la phalène aux ailes festonnées, guette les fleurs du soir et tourne autour d’elles. Elle s’ennuie aussi : après quelques secondes, elle s’envole au loin et laisse la place libre.',
     'La fleur du soir endort toutes les phalènes éveillées, sur place, quelques instants : elles ne bougent plus, tu peux passer sans risque. Quand elles se réveillent, elles repartent dans leur sens.',
     'Touché par une phalène éveillée, tu perds une vie. Trois vies au départ, une vie rendue à chaque vague finie, puis la nuit douce pour tout le monde.',
   ],
@@ -210,18 +210,17 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta,
   create,
-  // The catalogue picture: the whole 2D garden (the cover is forced to 2D),
-  // firefly set off up the first lane so moths and lights show at small size.
+  // The catalogue picture, in 2D like every one: the firefly takes a turn, and the first moth to wake flies across the garden.
   cover: {
-    seed: 1,
-    area: { x: 12, y: 110, size: 336 },
+    seed: 9,
+    area: { x: 24, y: 36, size: 246 },
     play({ press, wait }) {
       press('right');
-      wait(1.2);
-      press('up');
-      wait(1.2);
+      wait(9);
       press('left');
-      wait(0.8);
+      wait(1);
+      press('up');
+      wait(1.6);
     },
   },
 };

@@ -1,134 +1,77 @@
-import { expect } from '@playwright/test';
 import { decodePng } from '../../../e2e/pixels';
-import type { Direction, PlayFullRound } from '../../../e2e/play';
-import { seedOf } from '../../../e2e/seed';
-import { createRandom } from '../../core/random';
-import { STEP } from '../../core/loop';
-import { botDirection } from './bot';
-import { mazeLayout, VIEW } from './layout';
-import { cellIndex, createWorld, queueDirection, stepWorld, type Dir, type World } from './rules';
+import type { PlayFullRound } from '../../../e2e/play';
+import { testTheme } from '../../core/testing';
+import { decide } from './bot';
+import { createEyes } from './eyes';
+import { padButton, VIEW } from './layout';
+import { walk, type Dir, type Walker } from './rules';
+
+/** Milliseconds for the whole round, won in 30 to 45 s at an ordinary rhythm. The test itself stops at 90 s, opening included. */
+const LIMIT = 70_000;
+/** Milliseconds between two looks, when the browser answers faster than that. */
+const RHYTHM = 120;
 
 /**
- * A full round played with purpose, on the easiest level, in the 2D view.
+ * A full round won at the easiest level, in the 2D view, by looking at the canvas and touching the arrows.
  *
- * The harness seeds every round deterministically (e2e/seed.ts), so the exact
- * garden is rebuilt here as a shadow world. The care robot plans on that
- * shadow and its turns are sent as swipes — what a player does. Between
- * rounds of swipes the shadow is stepped by the elapsed wall time (capped
- * like the game's own loop), and every couple of seconds the firefly is
- * read back from the canvas screenshot — again what a player sees — and the
- * shadow is stepped until its firefly stands in the same cell, so any drift
- * in timing or moths is corrected instead of compounding. The round is won
- * in about forty seconds of game time, well inside the limit however the
- * runner's speed stretches the wall clock.
+ * Each turn of the loop starts from a new picture, and nothing of the game is copied here: there is no state to repair, so the
+ * script cannot stop playing. It ends in three ways only: "Gagné", "Perdu", which is a failure, or LIMIT, which is another one.
+ * `play.test.ts` runs this very file against the real rules at several rhythms.
  */
-const play: PlayFullRound = async ({ page, status, choose, start, swipe }) => {
+const play: PlayFullRound = async ({ page, choose, start, tap }) => {
   await choose('Facile');
   await choose('2D');
   await start();
-  const won = page.getByRole('heading', { name: 'Gagné', exact: true });
-  const lost = page.getByRole('heading', { name: 'Perdu', exact: true });
   const canvas = page.locator('.stage canvas');
-  const seed = seedOf('full round › labyrinthe', process.env.E2E_SEED);
-  let shadow: World = createWorld(createRandom(seed), 'facile');
-  const log: { step: number; dir: Dir }[] = [];
-  let shadowSteps = 0;
-  const playerCellOf = (world: World): number =>
-    cellIndex(world.maze.cols, Math.round(world.player.x), Math.round(world.player.y));
-  const stepShadow = (count: number): void => {
-    for (let i = 0; i < count; i++) {
-      stepWorld(shadow, STEP);
-      shadowSteps++;
-    }
-  };
-  const rebuild = (): void => {
-    shadow = createWorld(createRandom(seed), 'facile');
-    shadowSteps = 0;
-    let at = 0;
-    for (const entry of log) {
-      while (at < entry.step) { stepWorld(shadow, STEP); shadowSteps++; at++; }
-      queueDirection(shadow, entry.dir);
-    }
-  };
-  const layout = mazeLayout(shadow.maze.cols, shadow.maze.rows);
-  /** The firefly's cell as seen on the canvas: its orange body, centroid of the cluster. */
-  const seenCell = async (): Promise<number | null> => {
-    const shot = await canvas.screenshot();
-    const img = decodePng(shot);
-    let sumX = 0;
-    let sumY = 0;
-    let count = 0;
-    for (let y = 0; y < img.height; y++) {
-      for (let x = 0; x < img.width; x++) {
-        const at = (y * img.width + x) * img.channels;
-        const r = img.data[at];
-        const g = img.data[at + 1];
-        const b = img.data[at + 2];
-        if (r > 140 && g > 70 && g < 190 && b < 120 && r > g + 35) {
-          sumX += x;
-          sumY += y;
-          count++;
-        }
-      }
-    }
-    if (count < 20) return null;
-    const lx = (sumX / count) * (VIEW.width / img.width);
-    const ly = (sumY / count) * (VIEW.height / img.height);
-    const col = Math.min(shadow.maze.cols - 1, Math.max(0, Math.floor((lx - layout.x) / layout.cell)));
-    const row = Math.min(shadow.maze.rows - 1, Math.max(0, Math.floor((ly - layout.y) / layout.cell)));
-    return cellIndex(shadow.maze.cols, col, row);
-  };
-  const syncToSeen = async (): Promise<void> => {
-    const cell = await seenCell();
-    if (cell === null) return;
-    const forward = (): boolean => {
-      for (let i = 0; i < 360 && playerCellOf(shadow) !== cell && shadow.phase === 'playing'; i++) stepShadow(1);
-      return playerCellOf(shadow) === cell;
-    };
-    if (!forward()) {
-      rebuild();
-      forward();
-    }
-  };
+  const end = page.locator('.end');
+  const look = createEyes(testTheme, 'facile');
 
-  const first: Dir = shadow.player.heading;
-  queueDirection(shadow, first);
-  log.push({ step: 0, dir: first });
-  await swipe(first as Direction);
-
-  const deadline = Date.now() + 65_000;
-  let lastSync = 0;
-  let lastTick = Date.now();
-  while (Date.now() < deadline) {
-    if ((await won.isVisible()) || (await lost.isVisible())) break;
-    const now = Date.now();
-    if (now - lastSync > 1500) {
-      await syncToSeen();
-      const text = (await status.textContent()) ?? '';
-      const match = /(\d+) luciole/.exec(text);
-      if (match && shadow.phase === 'playing' && Number(match[1]) !== shadow.lightsLeft) {
-        rebuild();
-        await syncToSeen();
+  const began = Date.now();
+  const seconds = () => ((Date.now() - began) / 1000).toFixed(1);
+  let wish: Dir | null = null;
+  let last: Walker | null = null;
+  let left = 0;
+  let lookedAt = began;
+  /** Milliseconds of a turn of the loop, and from a picture to the touch that it leads to: both are smoothed. */
+  let turn = 200;
+  /** Milliseconds spent before the last touch, waiting for its moment. */
+  let waited = 0;
+  let delay = 100;
+  while (!(await end.isVisible())) {
+    if (Date.now() - began > LIMIT) throw new Error(`No end after ${seconds()} s, with ${left} lights left on the canvas`);
+    const asked = Date.now();
+    // CSS pixels are enough, and four times fewer to read.
+    const sight = look(decodePng(await canvas.screenshot({ scale: 'css' })), asked);
+    const seen = (asked + Date.now()) / 2;
+    turn += (seen - lookedAt - waited - turn) * 0.2;
+    waited = 0;
+    lookedAt = seen;
+    left = sight.lights.filter(Boolean).length;
+    // No light left: the next garden is coming, or the end, whose buttons would take the touch.
+    if (sight.firefly && left > 0) {
+      const { x, y, heading } = sight.firefly;
+      const firefly: Walker = { x, y, heading, facing: heading, desired: wish ?? heading };
+      const still: boolean = last !== null && Math.hypot(x - last.x, y - last.y) < 0.05;
+      last = { ...firefly };
+      // Where it will be when the touch arrives.
+      if (!still) walk(sight.maze, firefly, (sight.speed * delay) / 1000);
+      const press = decide({ ...sight, firefly }, turn / 1000, 0.1, 0.5);
+      const next = press.way;
+      // A touch that got lost is made again: the firefly then stands still, or goes on the old way.
+      if (next !== wish || still) {
+        wish = next;
+        waited = press.wait * 1000;
+        await page.waitForTimeout(waited);
+        const button = padButton(next);
+        await tap((button.x + button.width / 2) / VIEW.width, (button.y + button.height / 2) / VIEW.height);
+        delay += (Date.now() - waited - seen - delay) * 0.2;
       }
-      lastSync = Date.now();
-      lastTick = Date.now();
     }
-    if (shadow.phase === 'playing') {
-      const dir = botDirection(shadow);
-      if (dir !== shadow.player.desired) {
-        queueDirection(shadow, dir);
-        log.push({ step: shadowSteps, dir });
-        await swipe(dir as Direction);
-      }
-    }
-    const elapsed = Math.min(0.1, (Date.now() - lastTick) / 1000);
-    lastTick = Date.now();
-    stepShadow(Math.round(elapsed / STEP));
-    await page.waitForTimeout(30);
+    await page.waitForTimeout(Math.max(0, RHYTHM - (Date.now() - asked)));
   }
-  await expect(async () => {
-    expect((await won.isVisible()) || (await lost.isVisible())).toBe(true);
-  }).toPass({ timeout: 75_000, intervals: [300] });
+  if (!(await page.getByRole('heading', { name: 'Gagné', exact: true }).isVisible())) {
+    throw new Error(`The round ended after ${seconds()} s, but it was not won`);
+  }
 };
 
 export default play;

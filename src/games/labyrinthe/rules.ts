@@ -41,40 +41,44 @@ export interface LevelConfig {
   /** Evening flowers dealt per wave, spread far apart, never in the four corners on purpose. */
   flowers: number;
   braid: number;
+  /** Without dead ends, a moth can never shut the firefly in: there is always another way out. */
+  deadEnds: boolean;
+  /** Gardens to clear for a win. */
+  waves: number;
 }
 
 export const LEVELS: Record<LevelId, LevelConfig> = {
   facile: {
-    cols: 7, rows: 8,
+    cols: 5, rows: 7,
     mothKinds: ['roamer', 'keeper'],
-    playerSpeed: 6.4, mothFactor: 0.3, releaseStep: 6.0,
-    trailLag: 6, flowers: 2, braid: 0.25,
+    playerSpeed: 3, mothFactor: 0.24, releaseStep: 9,
+    trailLag: 6, flowers: 2, braid: 0.4, deadEnds: false, waves: 2,
   },
   moyen: {
-    cols: 11, rows: 15,
+    cols: 9, rows: 13,
     mothKinds: ['keeper', 'tracker', 'roamer'],
     playerSpeed: 5.9, mothFactor: 0.55, releaseStep: 3.2,
-    trailLag: 8, flowers: 3, braid: 0.22,
+    trailLag: 8, flowers: 3, braid: 0.22, deadEnds: true, waves: 3,
   },
   difficile: {
-    cols: 13, rows: 17,
+    cols: 11, rows: 16,
     mothKinds: ['keeper', 'tracker', 'roamer', 'lurker'],
     playerSpeed: 6.4, mothFactor: 0.62, releaseStep: 2.2,
-    trailLag: 6, flowers: 3, braid: 0.18,
+    trailLag: 6, flowers: 3, braid: 0.18, deadEnds: true, waves: 3,
   },
 };
 
-/** Waves to clear for a win. */
-export const WIN_WAVES = 3;
 export const START_LIVES = 3;
-/** Seconds the keeper hovers over one light before getting bored and flying off. */
+/** Seconds a moth hovers over the one light or flower it watches before getting bored and flying off. */
 export const GUARD_TIME = 3;
-/** Seconds the keeper spends away at the far end of the garden before guarding again. */
+/** Seconds it then spends away, at the far end of the garden, before watching again. */
 export const GUARD_LEAVE_TIME = 6;
 /** Seconds an evening flower keeps every awake moth asleep where it stands. */
 export const BONUS_TIME = 5.5;
 export const CAUGHT_TIME = 1.1;
 export const REST_TIME = 1.7;
+/** How far past a crossing, in cells, a turn asked too late is still taken there. */
+export const LATE_TURN = 0.35;
 const CAPTURE_RADIUS = 0.45;
 const PICKUP_RADIUS = 0.46;
 /** One light, one point. */
@@ -117,7 +121,7 @@ export interface Moth {
   wanderTarget: number | null;
   wanderUntil: number;
   corner: number;
-  /** Keeper only: the light being guarded, when it started, and the far cell it flies off to. */
+  /** Keeper and lurker: the light or flower being watched, since when, and the far cell it flies off to. */
   guardCell: number | null;
   guardSince: number;
   leaveTarget: number | null;
@@ -208,7 +212,7 @@ const carve = (open: number[], a: number, b: number, dir: Dir): void => {
  * A perfect maze by backtracking, then braided: some walls fall so that loops
  * let a watched child slip away from a moth. Removing walls keeps every cell reachable.
  */
-export function generateMaze(random: () => number, cols: number, rows: number, braid: number): Maze {
+export function generateMaze(random: () => number, cols: number, rows: number, braid: number, deadEnds = true): Maze {
   const open = new Array<number>(cols * rows).fill(0);
   const seen = new Array<boolean>(cols * rows).fill(false);
   const stack = [0];
@@ -244,24 +248,25 @@ export function generateMaze(random: () => number, cols: number, rows: number, b
     }
   }
   for (const wall of shuffled(random, walls)) {
-    if (random() < braid) carve(open, wall.a, wall.b, wall.dir);
+    const shut = !deadEnds && [wall.a, wall.b].some((cell) => DIRS.filter((dir) => open[cell] & BIT[dir]).length === 1);
+    if (random() < braid || shut) carve(open, wall.a, wall.b, wall.dir);
   }
   return { cols, rows, open };
 }
 
-/** Farthest-point sampling: spread-out cells, the first one far from `from`. */
-function farthestCells(maze: Maze, from: number, count: number, excluded: ReadonlySet<number>): number[] {
+/** Farthest-point sampling: cells spread out, far from every cell of `from` and from each other. */
+function farthestCells(maze: Maze, from: readonly number[], count: number): number[] {
   const chosen: number[] = [];
   const nearest = new Int32Array(maze.cols * maze.rows).fill(0x7fffffff);
   const grow = (seed: number): void => {
     const dist = bfsDistances(maze, seed);
     for (let i = 0; i < nearest.length; i++) if (dist[i] >= 0 && dist[i] < nearest[i]) nearest[i] = dist[i];
   };
-  grow(from);
+  for (const cell of from) grow(cell);
   while (chosen.length < count) {
     let best = -1;
     for (let i = 0; i < nearest.length; i++) {
-      if (i === from || excluded.has(i) || chosen.includes(i)) continue;
+      if (nearest[i] === 0) continue;
       if (best === -1 || nearest[i] > nearest[best]) best = i;
     }
     if (best === -1) break;
@@ -294,7 +299,7 @@ function placeActors(world: World): void {
     desired: kept ?? heading,
   };
   world.trail = [world.start];
-  const homes = farthestCells(maze, world.start, config.mothKinds.length, new Set([world.start]));
+  const homes = farthestCells(maze, [world.start], config.mothKinds.length);
   const corners = [
     cellIndex(maze.cols, 0, 0),
     cellIndex(maze.cols, maze.cols - 1, 0),
@@ -323,15 +328,16 @@ function placeActors(world: World): void {
 /** A fresh maze for a wave: lights everywhere except the start cell, the level's evening flowers spread out. */
 function setupWave(world: World): void {
   const { config } = world;
-  world.maze = generateMaze(world.random, config.cols, config.rows, config.braid);
+  world.maze = generateMaze(world.random, config.cols, config.rows, config.braid, config.deadEnds);
   world.start = cellIndex(config.cols, Math.floor(config.cols / 2), config.rows - 1);
   const cells = config.cols * config.rows;
   world.lights = new Array<boolean>(cells).fill(true);
   world.lights[world.start] = false;
   world.lightsLeft = cells - 1;
   world.collected = 0;
-  const homes = new Set(farthestCells(world.maze, world.start, config.mothKinds.length, new Set([world.start])));
-  const flowers = farthestCells(world.maze, world.start, config.flowers, new Set([world.start, ...homes]));
+  // The nests count as taken places, so that no flower opens beside one: sleep must be fetched, not found on a doorstep.
+  const homes = farthestCells(world.maze, [world.start], config.mothKinds.length);
+  const flowers = farthestCells(world.maze, [world.start, ...homes], config.flowers);
   world.bonuses = new Array<boolean>(cells).fill(false);
   for (const flower of flowers) world.bonuses[flower] = true;
   world.pops = [];
@@ -418,10 +424,10 @@ export function mothSpeed(world: World, moth: Moth): number {
 /**
  * Asks for a turn. The wish is kept until a way opens that way, across rests
  * and captures too, so no turn is ever lost. The face is not turned here: it
- * follows the way the firefly actually walks, see movePlayer.
+ * follows the way the firefly actually walks, see walk.
  */
 export function queueDirection(world: World, dir: Dir): void {
-  world.player.desired = dir;
+  ask(world.maze, world.player, dir);
   if (world.phase === 'ready') {
     world.phase = 'playing';
     world.phaseTime = 0;
@@ -441,24 +447,34 @@ const playerCell = (world: World): number => {
   return cellIndex(world.maze.cols, col, row);
 };
 
-/** Nearest evening flower to a moth; its corner of the round when every flower is picked. */
-function nearestFlower(world: World, moth: Moth): number {
-  const { maze } = world;
-  const cell = cellIndex(maze.cols, Math.round(moth.x), Math.round(moth.y));
-  const corners = [
-    cellIndex(maze.cols, 0, 0),
-    cellIndex(maze.cols, maze.cols - 1, 0),
-    cellIndex(maze.cols, maze.cols - 1, maze.rows - 1),
-    cellIndex(maze.cols, 0, maze.rows - 1),
-  ];
-  let best = -1;
-  const dist = bfsDistances(maze, cell);
-  for (let at = 0; at < world.bonuses.length; at++) {
-    if (world.bonuses[at] && dist[at] >= 0 && (best === -1 || dist[at] < dist[best])) best = at;
+/** Where a bored moth is flying off to, or null while it is not. */
+function flyingOff(world: World, moth: Moth, cell: number): number | null {
+  if (moth.leaveTarget === null) return null;
+  if (cell !== moth.leaveTarget && world.time < moth.leaveUntil) return moth.leaveTarget;
+  moth.leaveTarget = null;
+  moth.guardCell = null;
+  return null;
+}
+
+/**
+ * Watching must never become a wall: after GUARD_TIME hovering within a cell of one light or flower, the moth flies off
+ * to the far end of the garden and stays away a while, so nobody has to be caught to get there, not even in a dead end.
+ */
+function watch(world: World, moth: Moth, target: number, distance: number): number {
+  if (distance > 1) {
+    moth.guardCell = null;
+    return target;
   }
-  if (best !== -1) return best;
-  if (cell === corners[moth.corner]) moth.corner = (moth.corner + 1) % corners.length;
-  return corners[moth.corner];
+  if (moth.guardCell !== target) {
+    moth.guardCell = target;
+    moth.guardSince = world.time;
+  }
+  if (world.time - moth.guardSince < GUARD_TIME) return target;
+  const away = bfsDistances(world.maze, target);
+  moth.leaveTarget = away.indexOf(Math.max(...away));
+  moth.leaveUntil = world.time + GUARD_LEAVE_TIME;
+  moth.guardCell = null;
+  return moth.leaveTarget;
 }
 
 /**
@@ -470,43 +486,14 @@ export function mothTarget(world: World, moth: Moth): number {
   const cell = cellIndex(maze.cols, Math.round(moth.x), Math.round(moth.y));
   switch (moth.kind) {
     case 'keeper': {
-      // Guarding must never become a wall: after GUARD_TIME hovering over one
-      // light, the keeper flies off to the far end of the garden and stays
-      // away a while, so nobody has to be caught to take that light.
-      if (moth.leaveTarget !== null) {
-        if (cell === moth.leaveTarget || world.time >= moth.leaveUntil) {
-          moth.leaveTarget = null;
-          moth.guardCell = null;
-          moth.guardSince = 0;
-        } else return moth.leaveTarget;
-      }
+      const away = flyingOff(world, moth, cell);
+      if (away !== null) return away;
       const dist = bfsDistances(maze, cell);
       let target = -1;
       for (let at = 0; at < world.lights.length; at++) {
         if (world.lights[at] && dist[at] >= 0 && (target === -1 || dist[at] < dist[target])) target = at;
       }
-      if (target === -1) return playerCell(world);
-      if (dist[target] <= 1) {
-        if (moth.guardCell !== target) {
-          moth.guardCell = target;
-          moth.guardSince = world.time;
-        } else if (world.time - moth.guardSince >= GUARD_TIME) {
-          const fromTarget = bfsDistances(maze, target);
-          let far = -1;
-          for (let at = 0; at < fromTarget.length; at++) {
-            if (fromTarget[at] > 0 && (far === -1 || fromTarget[at] > fromTarget[far])) far = at;
-          }
-          moth.leaveTarget = far === -1 ? target : far;
-          moth.leaveUntil = world.time + GUARD_LEAVE_TIME;
-          moth.guardCell = null;
-          moth.guardSince = 0;
-          return moth.leaveTarget;
-        }
-      } else {
-        moth.guardCell = null;
-        moth.guardSince = 0;
-      }
-      return target;
+      return target === -1 ? playerCell(world) : watch(world, moth, target, dist[target]);
     }
     case 'tracker': {
       const at = Math.max(0, world.trail.length - 1 - config.trailLag);
@@ -518,8 +505,25 @@ export function mothTarget(world: World, moth: Moth): number {
         moth.wanderUntil = world.time + 6;
       }
       return moth.wanderTarget;
-    case 'lurker':
-      return nearestFlower(world, moth);
+    case 'lurker': {
+      const away = flyingOff(world, moth, cell);
+      if (away !== null) return away;
+      const dist = bfsDistances(maze, cell);
+      let target = -1;
+      for (let at = 0; at < world.bonuses.length; at++) {
+        if (world.bonuses[at] && dist[at] >= 0 && (target === -1 || dist[at] < dist[target])) target = at;
+      }
+      if (target !== -1) return watch(world, moth, target, dist[target]);
+      // Every flower is picked: a round of the garden, from corner to corner.
+      const corners = [
+        cellIndex(maze.cols, 0, 0),
+        cellIndex(maze.cols, maze.cols - 1, 0),
+        cellIndex(maze.cols, maze.cols - 1, maze.rows - 1),
+        cellIndex(maze.cols, 0, maze.rows - 1),
+      ];
+      if (cell === corners[moth.corner]) moth.corner = (moth.corner + 1) % corners.length;
+      return corners[moth.corner];
+    }
   }
 }
 
@@ -554,35 +558,51 @@ function chooseMothDir(world: World, moth: Moth): Dir {
   return bestDir(world, moth, bfsDistances(maze, mothTarget(world, moth)));
 }
 
+/** What walks: a position, the way it goes and the remembered wish. */
+export interface Walker { x: number; y: number; heading: Dir; facing: Dir; desired: Dir }
+
+/**
+ * Remembers a wish. A child often asks for a turn just after the crossing: when that crossing opens that way and the next cell
+ * does not, the firefly steps back to it instead of missing it. When both do, the wish is for the next one, asked early.
+ */
+export function ask(maze: Maze, p: Walker, dir: Dir): void {
+  p.desired = dir;
+  if (dir === p.heading || dir === OPPOSITE[p.heading] || atCentre(p.x, p.y)) return;
+  const { x, y } = DELTA[p.heading];
+  const behind = x + y > 0 ? { x: Math.floor(p.x), y: Math.floor(p.y) } : { x: Math.ceil(p.x), y: Math.ceil(p.y) };
+  const past = Math.abs(p.x - behind.x) + Math.abs(p.y - behind.y);
+  if (past <= LATE_TURN && isOpen(maze, behind.x, behind.y, dir) && !isOpen(maze, behind.x + x, behind.y + y, dir)) {
+    p.heading = OPPOSITE[p.heading];
+  }
+}
+
 /** Distance from `pos` along `heading` to the next cell centre. */
 function toNextCentre(pos: number, heading: Dir): number {
   if (heading === 'right' || heading === 'down') return Math.floor(pos + 1e-9) + 1 - pos;
   return pos - (Math.ceil(pos - 1e-9) - 1);
 }
 
-/** Moves the firefly, turning at centres when the remembered turn opens. The face follows the heading. */
-function movePlayer(world: World, dt: number): void {
-  const p = world.player;
+/** Walks the firefly `left` cells, turning at centres when the remembered turn opens. The face follows the heading. */
+export function walk(maze: Maze, p: Walker, left: number): void {
   if (p.desired === OPPOSITE[p.heading]) {
     // Half-turn on the spot between centres, where the way back is the way it came.
     // At a centre, a shut way back must not be taken: keep walking the open heading
     // and keep the wish for a later cell where that way opens.
     const col = Math.round(p.x);
     const row = Math.round(p.y);
-    if (!atCentre(p.x, p.y) || isOpen(world.maze, col, row, p.desired)) {
+    if (!atCentre(p.x, p.y) || isOpen(maze, col, row, p.desired)) {
       p.heading = p.desired;
       p.facing = p.heading;
     }
   }
-  let left = playerSpeed(world) * dt;
   for (let guard = 0; guard < 5 && left > 0; guard++) {
     if (atCentre(p.x, p.y)) {
       p.x = Math.round(p.x);
       p.y = Math.round(p.y);
       const col = p.x;
       const row = p.y;
-      if (isOpen(world.maze, col, row, p.desired)) p.heading = p.desired;
-      else if (!isOpen(world.maze, col, row, p.heading)) return;
+      if (isOpen(maze, col, row, p.desired)) p.heading = p.desired;
+      else if (!isOpen(maze, col, row, p.heading)) return;
       p.facing = p.heading;
     }
     const axis = p.heading === 'left' || p.heading === 'right' ? 'x' : 'y';
@@ -671,7 +691,7 @@ function collectAt(world: World): void {
 function finishWave(world: World): void {
   world.score += WAVE_POINTS;
   world.bonusTimeLeft = 0;
-  if (world.wave >= WIN_WAVES) {
+  if (world.wave >= world.config.waves) {
     world.phase = 'over';
     world.phaseTime = 0;
     world.result = 'won';
@@ -773,7 +793,7 @@ export function stepWorld(world: World, dt: number): void {
         if (atCentre(moth.x, moth.y)) moth.heading = chooseMothDir(world, moth);
       }
     }
-    movePlayer(world, h);
+    walk(world.maze, world.player, playerSpeed(world) * h);
     // The trail the tracker reads: one entry per new centre cell, this life.
     const here = playerCell(world);
     if (world.trail[world.trail.length - 1] !== here) {
@@ -802,6 +822,3 @@ export function stepWorld(world: World, dt: number): void {
 }
 
 export const isOver = (world: World): boolean => world.phase === 'over';
-
-
-

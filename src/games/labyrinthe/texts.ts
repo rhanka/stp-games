@@ -38,9 +38,7 @@ export const fr: Texts = {
   lostStatus: 'La nuit douce pour tout le monde.',
   wonOutcome: 'Le jardin brille de mille feux : claire comme une luciole, tu as tout ramassé.',
   lostOutcome: (collected, score) =>
-    collected === 1
-      ? `Les phalènes sont trop rapides ce soir. Tu as ramassé 1 luciole pour ${score} points : le jardin t’attend demain.`
-      : `Les phalènes sont trop rapides ce soir. Tu as ramassé ${collected} lucioles pour ${score} points : le jardin t’attend demain.`,
+    `Tu as ramassé ${collected} luciole${collected > 1 ? 's' : ''} pour ${score} point${score > 1 ? 's' : ''}, malgré des phalènes bien rapides.`,
   mothNames: { keeper: 'Margot', tracker: 'Oscar', roamer: 'Rosalie', lurker: 'Mira' },
 };
 
@@ -58,8 +56,6 @@ export const en: Texts = {
   lostStatus: 'A soft night for everyone.',
   wonOutcome: 'The garden sparkles with a thousand lights: bright as a firefly, you gathered them all.',
   lostOutcome: (collected, score) =>
-    collected === 1
-      ? `The moths were too quick tonight. You gathered 1 firefly for ${score} points: the garden waits for you tomorrow.`
-      : `The moths were too quick tonight. You gathered ${collected} fireflies for ${score} points: the garden waits for you tomorrow.`,
+    `You gathered ${collected} ${collected === 1 ? 'firefly' : 'fireflies'} for ${score} point${score === 1 ? '' : 's'}, in spite of some very quick moths.`,
   mothNames: { keeper: 'Margot', tracker: 'Oscar', roamer: 'Rosie', lurker: 'Mira' },
 };

@@ -2,20 +2,75 @@ import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, testTheme } from '../../core/testing';
+import type { Color } from '../../gl/types';
 import type { MutableVec3 } from '../../gl3d/types';
-import { project } from '../../gl3d/picking';
+import { pickGround, project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { prepareCover } from '../../shell/catalogue/cover';
 import module from './index';
-import { cellCentre, FIELD_HEIGHT, mazeLayout, padButton, VIEW } from './layout';
-import { cellIndex, createWorld, hedgeTiles, queueDirection, stepWorld } from './rules';
+import { cellCentre, FIELD_HEIGHT, HEDGE, HUD_HEIGHT, mazeLayout, padButton, VIEW } from './layout';
+import { cellIndex, createWorld, isOpen, LEVELS, queueDirection, stepWorld, type LevelId, type Maze, type World } from './rules';
 import { drawScene, paletteFor } from './view';
-import { createView3D } from './view3d';
+import { createView3D, gardenCamera, HEIGHTS } from './view3d';
 
 const { meta } = module;
 const create = (seed: number, vue: string, niveau = 'facile') =>
   module.create(createTestContext({ seed, meta, options: { vue, niveau } }));
 const scene = (game: GameInstance, reducedMotion = false) =>
   createRecordingRenderer3D({ ...meta.view, reducedMotion }).record(game);
+
+const LEVEL_IDS = Object.keys(LEVELS) as LevelId[];
+/** CSS pixels of a unit of the view, on the phone of the browser check. */
+const CSS = 329 / VIEW.width;
+
+/** A box seen from above, in cells: the centres of the cells have integer coordinates. */
+interface Box { x: number; y: number; width: number; height: number }
+
+/** The hedges drawn have to stand on every shut side of a cell, and leave the same free way on both sides of every centre. */
+function expectHedges(maze: Maze, boxes: readonly Box[]): void {
+  const covered = (x: number, y: number) =>
+    boxes.some((box) => x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height);
+  const free = 0.5 - HEDGE / 2 - 0.02;
+  for (let row = 0; row < maze.rows; row++) {
+    for (let col = 0; col < maze.cols; col++) {
+      const where = `cell ${col},${row}`;
+      for (const [x, y] of [[0, 0], [-free, -free], [free, -free], [-free, free], [free, free]]) {
+        expect(covered(col + x, row + y), where).toBe(false);
+      }
+      for (const [dir, x, y] of [['right', 1, 0], ['down', 0, 1], ['left', -1, 0], ['up', 0, -1]] as const) {
+        for (const aside of [-free, 0, free]) {
+          expect(covered(col + x / 2 + y * aside, row + y / 2 + x * aside), `${where} ${dir}`).toBe(!isOpen(maze, col, row, dir));
+        }
+      }
+    }
+  }
+}
+
+const same = (a: Color, b: Color) => a.every((value, i) => Math.abs(value - b[i]) < 1e-5);
+
+/** The hedges of the 2D view. */
+function hedges2d(world: World): Box[] {
+  const r = createRecordingRenderer(meta.view);
+  drawScene(r, world, null);
+  const layout = mazeLayout(world.maze.cols, world.maze.rows);
+  const first = cellCentre(layout, 0, 0);
+  return r.calls.flatMap((call) => {
+    if (call.method !== 'rect' || !same(call.args[4], paletteFor(testTheme).hedgeDark)) return [];
+    const [x, y, width, height] = call.args;
+    return [{ x: (x - first.x) / layout.cell, y: (y - first.y) / layout.cell, width: width / layout.cell, height: height / layout.cell }];
+  });
+}
+
+/** The hedges of the 3D view. */
+function hedges3d(world: World): Box[] {
+  const r3 = createRecordingRenderer3D(meta.view);
+  createView3D(world).draw(r3);
+  return r3.shapes('box').flatMap(({ position, size, color }) => {
+    if (!same(color, paletteFor(testTheme).hedgeDark) || Math.abs(position[1] + size[1] / 2 - HEIGHTS.body) > 1e-5) return [];
+    const [x, y] = [position[0] + (world.maze.cols - 1) / 2, position[2] + (world.maze.rows - 1) / 2];
+    return [{ x: x - size[0] / 2, y: y - size[2] / 2, width: size[0], height: size[2] }];
+  });
+}
 
 /** Turning in turn, now and then: the same round on every view. */
 function play(game: GameInstance, seconds: number, each: () => void): void {
@@ -42,70 +97,97 @@ describe('3D view', () => {
     }
   });
 
-  it('draws the hedges of each wave, waves 2 and 3 against the rules walls', () => {
-    const world = createWorld(createRandom(1), 'facile');
-    const view = createView3D(world);
-    const hedgeBoxes = (): string[] => {
-      const r3 = createRecordingRenderer3D(meta.view);
-      view.draw(r3);
-      return r3
-        .shapes('box')
-        .filter((s) => Math.abs(s.position[1] - 0.26) < 1e-6 && Math.abs(s.size[0] - 0.5) < 1e-6 && Math.abs(s.size[1] - 0.52) < 1e-6)
-        .map((s) => `${s.position[0]},${s.position[2]}`)
-        .sort();
-    };
-    const expectHedges = (): void => {
-      const tiles = hedgeTiles(world.maze);
-      const expected: string[] = [];
-      for (let ty = 0; ty < tiles.height; ty++) {
-        for (let tx = 0; tx < tiles.width; tx++) {
-          if (tiles.hedge[ty * tiles.width + tx]) expected.push(`${(tx - world.maze.cols) * 0.5},${(ty - world.maze.rows) * 0.5}`);
-        }
-      }
-      expect(hedgeBoxes()).toEqual(expected.sort());
-    };
-    const finishWave = (): void => {
+  it('draws the hedges of the rules in both views, wave after wave, with every corridor centred on its cells', () => {
+    const world = createWorld(createRandom(1), 'moyen');
+    for (let wave = 1; wave <= 3; wave++) {
+      expect(world.wave).toBe(wave);
+      expectHedges(world.maze, hedges2d(world));
+      expectHedges(world.maze, hedges3d(world));
+      if (wave === 3) break;
       if (world.phase === 'ready') queueDirection(world, world.player.heading);
       world.lights.fill(false);
-      const cell = cellIndex(world.maze.cols, Math.round(world.player.x), Math.round(world.player.y));
-      world.lights[cell] = true;
+      world.lights[cellIndex(world.maze.cols, Math.round(world.player.x), Math.round(world.player.y))] = true;
       world.lightsLeft = 1;
-      for (const moth of world.moths) {
-        moth.state = 'nest';
-        moth.releaseAt = 9999;
-      }
       stepWorld(world, STEP);
       for (let i = 0; i < 300 && world.phase === 'rest'; i++) stepWorld(world, STEP);
       expect(world.phase).toBe('playing');
-    };
-    expectHedges();
-    finishWave();
-    expect(world.wave).toBe(2);
-    expectHedges();
-    finishWave();
-    expect(world.wave).toBe(3);
-    expectHedges();
+    }
+    for (const level of ['facile', 'difficile'] as const) {
+      const other = createWorld(createRandom(3), level);
+      expectHedges(other.maze, hedges2d(other));
+      expectHedges(other.maze, hedges3d(other));
+    }
   });
 
-  it('shows the whole maze, top of the maze at the top of the screen', () => {
-    const game = create(1, '3d');
-    const { camera } = scene(game, true);
-    expect(camera).toBeDefined();
+  it.each(LEVEL_IDS)('shows the whole garden of %s from a low camera, in perspective', (level) => {
+    const { cols, rows } = LEVELS[level];
+    const camera = gardenCamera(cols, rows);
     const shown = (x: number, y: number, z: number): MutableVec3 => {
       const out: MutableVec3 = [0, 0, 0];
-      expect(project(camera!, x, y, z, out)).toBe(true);
+      expect(project(camera, x, y, z, out)).toBe(true);
       return out;
     };
-    // Facile is 9 x 13: corners of the maze, in metres centred on the origin.
-    for (const [x, z] of [[-4.5, -6.5], [4.5, -6.5], [-4.5, 6.5], [4.5, 6.5]] as const) {
-      const p = shown(x, 0, z);
-      expect(p[0]).toBeGreaterThanOrEqual(0);
-      expect(p[0]).toBeLessThanOrEqual(VIEW.width);
-      expect(p[1]).toBeGreaterThanOrEqual(0);
-      expect(p[1]).toBeLessThanOrEqual(FIELD_HEIGHT);
+    const [x, z] = [(cols + HEDGE) / 2, (rows + HEDGE) / 2];
+    for (const side of [-x, x]) {
+      for (const depth of [-z, z]) {
+        for (const height of [HEIGHTS.path, HEIGHTS.leaves]) {
+          const [px, py] = shown(side, height, depth);
+          expect(px).toBeGreaterThanOrEqual(0);
+          expect(px).toBeLessThanOrEqual(VIEW.width);
+          expect(py).toBeGreaterThanOrEqual(HUD_HEIGHT);
+          expect(py).toBeLessThanOrEqual(FIELD_HEIGHT);
+        }
+      }
     }
-    expect(shown(0, 0, -6)[1]).toBeLessThan(shown(0, 0, 6)[1]);
-    expect(shown(-4, 0, 0)[0]).toBeLessThan(shown(4, 0, 0)[0]);
+    // The far end is narrower and higher on the screen: a flat map would show the same width everywhere.
+    const across = (depth: number) => shown(x, 0, depth)[0] - shown(-x, 0, depth)[0];
+    expect(across(z) / across(-z)).toBeGreaterThan(1.35);
+    expect(shown(0, 0, -z)[1]).toBeLessThan(shown(0, 0, z)[1]);
+    // The front of a hedge shows a good part of what its top does.
+    const front = shown(0, HEIGHTS.path, 0)[1] - shown(0, HEIGHTS.leaves, 0)[1];
+    const top = shown(0, HEIGHTS.leaves, HEDGE)[1] - shown(0, HEIGHTS.leaves, 0)[1];
+    expect(front / top).toBeGreaterThan(0.9);
+  });
+
+  it.each(LEVEL_IDS)('hides no light and no moth of %s behind a hedge, and keeps them large enough', (level) => {
+    const { cols, rows } = LEVELS[level];
+    const camera = gardenCamera(cols, rows);
+    const [at, over, aside]: MutableVec3[] = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (let row = 0; row < rows; row++) {
+      const z = row - (rows - 1) / 2;
+      for (const x of [-(cols - 1) / 2, 0, (cols - 1) / 2]) {
+        // The heart of a light; moths fly higher. The ray to the eye has to be over the leaves before the hedge in front.
+        project(camera, x, 0.3, z, at);
+        expect(pickGround(camera, at[0], at[1], over, HEIGHTS.leaves)).toBe(true);
+        expect(over[2] - z).toBeLessThan(0.5 - HEDGE / 2);
+        project(camera, x + 0.34, 0.3, z, aside);
+        expect((aside[0] - at[0]) * CSS).toBeGreaterThan(5);
+      }
+    }
+  });
+
+  it('never lays two surfaces of different colours at the same height', () => {
+    for (const level of LEVEL_IDS) {
+      const world = createWorld(createRandom(2), level);
+      const r3 = createRecordingRenderer3D(meta.view);
+      createView3D(world).draw(r3);
+      const flat = r3.shapes('box')
+        .filter(({ up, color }) => up[1] > 0.999 && color[3] === 1)
+        .map(({ position: [x, y, z], size: [width, height, depth], color }) => ({
+          left: x - width / 2, right: x + width / 2, back: z - depth / 2, front: z + depth / 2, top: y + height / 2, color,
+        }))
+        .sort((a, b) => a.top - b.top);
+      expect(flat.length).toBeGreaterThan(50);
+      const clashes: string[] = [];
+      for (let i = 0; i < flat.length; i++) {
+        for (let j = i + 1; j < flat.length && flat[j].top - flat[i].top < 0.005; j++) {
+          const [a, b] = [flat[i], flat[j]];
+          const apart = a.right < b.left + 1e-4 || b.right < a.left + 1e-4 || a.front < b.back + 1e-4 || b.front < a.back + 1e-4;
+          if (!apart && !same(a.color, b.color)) clashes.push(`${level}: ${a.top.toFixed(3)} and ${b.top.toFixed(3)}`);
+        }
+      }
+      expect(clashes).toEqual([]);
+    }
   });
 
   it('stays within the budget during whole rounds, at every level', () => {
@@ -144,7 +226,7 @@ describe('3D view', () => {
     game.render(r);
     expect(r.calls.some(({ method }) => method === 'clear')).toBe(false);
     expect(r.texts()).toContain('Glisse ou flèche pour partir');
-    expect(r.texts()).toContain('Vague 1/3');
+    expect(r.texts()).toContain('Vague 1/2');
     // Text stays legible and pads stay tappable at the real 360 x 640 scale (about 0.915).
     const scale = Math.min(336 / VIEW.width, 494 / VIEW.height);
     for (const call of r.calls) {
@@ -172,6 +254,21 @@ describe('3D view', () => {
 });
 
 describe('2D details shared with the 3D view', () => {
+  it('keeps the whole garden and its outer hedge inside the frame', () => {
+    for (const level of LEVEL_IDS) {
+      const world = createWorld(createRandom(1), level);
+      const layout = mazeLayout(world.maze.cols, world.maze.rows);
+      for (const { x, y, width, height } of hedges2d(world)) {
+        const corner = cellCentre(layout, x, y);
+        const opposite = cellCentre(layout, x + width, y + height);
+        expect(corner.x).toBeGreaterThanOrEqual(0);
+        expect(corner.y).toBeGreaterThanOrEqual(HUD_HEIGHT - 1e-6);
+        expect(opposite.x).toBeLessThanOrEqual(VIEW.width);
+        expect(opposite.y).toBeLessThanOrEqual(FIELD_HEIGHT);
+      }
+    }
+  });
+
   it('does not spread pop rings under reduced motion, in either view', () => {
     const world = createWorld(createRandom(1), 'facile');
     const layout = mazeLayout(world.maze.cols, world.maze.rows);
@@ -268,5 +365,43 @@ describe('2D details shared with the 3D view', () => {
       if (call.method === 'text') expect(call.args[3] * scale).toBeGreaterThanOrEqual(12);
     }
     game.dispose();
+  });
+});
+
+describe('picture of the catalogue', () => {
+  it('shows the firefly and a whole moth, and cuts no other one', () => {
+    const { game, area } = prepareCover(module);
+    expect(game.outcome.value).toBeNull();
+    const r = createRecordingRenderer(meta.view);
+    game.render(r);
+    expect(area.x).toBeGreaterThanOrEqual(0);
+    expect(area.y).toBeGreaterThanOrEqual(HUD_HEIGHT);
+    expect(area.x + area.size).toBeLessThanOrEqual(VIEW.width);
+    expect(area.y + area.size).toBeLessThanOrEqual(FIELD_HEIGHT);
+    /** Whether what is drawn in these colours is wholly in the frame, wholly out of it, or cut. */
+    const seen = (colors: readonly Color[]): 'in' | 'out' | 'cut' => {
+      const [xs, ys]: number[][] = [[], []];
+      for (const call of r.calls) {
+        if (call.method === 'poly' && colors.some((color) => same(color, call.args[1]))) {
+          call.args[0].forEach((value, i) => (i % 2 === 0 ? xs : ys).push(value));
+        } else if (call.method === 'circle' && colors.some((color) => same(color, call.args[3]))) {
+          const [x, y, radius] = call.args;
+          if (y < HUD_HEIGHT) continue; // one of the lives
+          xs.push(x - radius, x + radius);
+          ys.push(y - radius, y + radius);
+        }
+      }
+      expect(xs.length).toBeGreaterThan(0);
+      const inside = Math.min(...xs) >= area.x && Math.max(...xs) <= area.x + area.size
+        && Math.min(...ys) >= area.y && Math.max(...ys) <= area.y + area.size;
+      const outside = Math.min(...xs) > area.x + area.size || Math.max(...xs) < area.x
+        || Math.min(...ys) > area.y + area.size || Math.max(...ys) < area.y;
+      return inside ? 'in' : outside ? 'out' : 'cut';
+    };
+    const p = paletteFor(testTheme);
+    expect(seen([p.fireflyBody, p.fireflyFace, p.fireflyDark])).toBe('in');
+    const moths = (['roamer', 'keeper'] as const).map((kind) => seen([p.mothWing[kind], p.mothBody[kind], p.mothWingDark[kind]]));
+    expect(moths).toContain('in');
+    expect(moths).not.toContain('cut');
   });
 });

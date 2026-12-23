@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { advance, createTestContext, press, STEP, tap } from '../../core/testing';
-import { botDirection } from './bot';
+import { createRobot, lookAt } from './bot';
 import module from './index';
 import { padButton } from './layout';
 import {
-  allReachable, bfsDistances, BONUS_TIME, CAUGHT_TIME, cellIndex, colOf, createWorld, DELTA, DIRS, generateMaze, GUARD_LEAVE_TIME, GUARD_TIME, isOpen, LEVELS,
-  mothMode, mothTarget, openDirs, OPPOSITE, queueDirection, REST_TIME, rowOf, segmentDistance, stepWorld, WIN_WAVES,
+  allReachable, bfsDistances, BONUS_TIME, CAUGHT_TIME, cellIndex, colOf, createWorld, DELTA, DIRS, generateMaze, GUARD_LEAVE_TIME, GUARD_TIME, isOpen, LATE_TURN, LEVELS,
+  mothMode, mothSpeed, mothTarget, openDirs, OPPOSITE, queueDirection, REST_TIME, rowOf, segmentDistance, stepWorld,
   type Dir, type LevelConfig, type LevelId, type MothKind, type World,
 } from './rules';
 import { en, fr, MAX_STATUS } from './texts';
@@ -149,7 +149,61 @@ describe('generated mazes', () => {
   });
 });
 
+describe('evening flowers', () => {
+  it('open away from the nests, at every level: sleep has to be fetched', () => {
+    // Steps between a flower and the nearest nest: at least, and on average.
+    const far = { facile: [2, 3], moyen: [4, 8], difficile: [4, 9] } as const;
+    for (const level of Object.keys(LEVELS) as LevelId[]) {
+      const steps: number[] = [];
+      for (let seed = 1; seed <= 200; seed++) {
+        const world = createWorld(createRandom(seed), level);
+        const nests = world.moths.map((moth) => bfsDistances(world.maze, moth.spawn));
+        world.bonuses.forEach((flower, cell) => {
+          if (flower) steps.push(Math.min(...nests.map((dist) => dist[cell])));
+        });
+      }
+      expect(Math.min(...steps), level).toBeGreaterThanOrEqual(far[level][0]);
+      expect(steps.reduce((sum, step) => sum + step, 0) / steps.length, level).toBeGreaterThanOrEqual(far[level][1]);
+    }
+  });
+});
+
+describe('the garden of Facile', () => {
+  it('has no dead end where a moth could shut a child in, and still has hedges to walk around', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const { maze } = createWorld(createRandom(seed), 'facile');
+      let ways = 0;
+      for (let cell = 0; cell < maze.open.length; cell++) {
+        const open = openDirs(maze, colOf(maze, cell), rowOf(maze, cell)).length;
+        expect(open, `seed ${seed} cell ${cell}`).toBeGreaterThanOrEqual(2);
+        ways += open / 2;
+      }
+      const possible = maze.rows * (maze.cols - 1) + maze.cols * (maze.rows - 1);
+      expect(ways / possible, `seed ${seed}`).toBeLessThan(0.95);
+    }
+  });
+});
+
 describe('remembered turns', () => {
+  it('still takes a turn asked just after the crossing, but not one asked too late', () => {
+    const world = createWorld(createRandom(1), 'facile');
+    const { maze } = world;
+    // A crossing on a straight way: right goes on, up opens here and not at the next cell.
+    const cell = maze.open.findIndex((_, at) => {
+      const [col, row] = [colOf(maze, at), rowOf(maze, at)];
+      return isOpen(maze, col, row, 'right') && isOpen(maze, col, row, 'up') && !isOpen(maze, col + 1, row, 'up');
+    });
+    expect(cell).toBeGreaterThanOrEqual(0);
+    const [col, row] = [colOf(maze, cell), rowOf(maze, cell)];
+    for (const [past, turns] of [[LATE_TURN - 0.05, true], [LATE_TURN + 0.1, false]] as const) {
+      parkAtWall(world);
+      setPlayer(world, col + past, row, 'right');
+      queueDirection(world, 'up');
+      run(world, 0.25);
+      expect(world.player.x === col && world.player.y < row, `${past} past`).toBe(turns);
+    }
+  });
+
   it('turns at the next opening, not before', () => {
     const world = createWorld(createRandom(1), 'facile');
     let spot: { col: number; row: number } | null = null;
@@ -168,9 +222,26 @@ describe('remembered turns', () => {
     run(world, 0.1);
     // Still on the row, heading for the opening.
     expect(world.player.y).toBe(spot.row);
-    run(world, 0.2);
+    run(world, 0.4);
     expect(world.player.heading).toBe('up');
     expect(world.player.y).toBeLessThan(spot.row);
+  });
+
+  it('keeps a turn asked early for the next cell, when both cells open that way', () => {
+    const world = createWorld(createRandom(1), 'moyen');
+    const { maze } = world;
+    const cell = maze.open.findIndex((_, at) => {
+      const [col, row] = [colOf(maze, at), rowOf(maze, at)];
+      return isOpen(maze, col, row, 'right') && isOpen(maze, col, row, 'down') && isOpen(maze, col + 1, row, 'down');
+    });
+    expect(cell).toBeGreaterThanOrEqual(0);
+    const [col, row] = [colOf(maze, cell), rowOf(maze, cell)];
+    parkAtWall(world);
+    setPlayer(world, col + 0.2, row, 'right');
+    queueDirection(world, 'down');
+    run(world, 0.25);
+    expect(world.player.x).toBe(col + 1);
+    expect(world.player.y).toBeGreaterThan(row);
   });
 
   it('reverses at once in mid-corridor and waits at a closed wall', () => {
@@ -334,7 +405,7 @@ describe('moth habits', () => {
   });
 
   it('Margot la gardienne vole vers la lumière, pas vers la luciole', () => {
-    const world = createWorld(createRandom(5), 'facile');
+    const world = createWorld(createRandom(5), 'moyen');
     parkAtWall(world);
     const spot = waitingSpot(world);
     const playerCell = cellIndex(world.maze.cols, spot.col, spot.row);
@@ -357,7 +428,7 @@ describe('moth habits', () => {
       bfsDistances(world.maze, cell)[cellIndex(world.maze.cols, Math.round(moth.x), Math.round(moth.y))];
     const lightBefore = distTo(lightCell);
     const playerBefore = distTo(playerCell);
-    run(world, 0.6);
+    run(world, 0.3);
     expect(distTo(lightCell)).toBeLessThan(lightBefore);
     // Not chasing the firefly: at most the one cell the way to the light passes by.
     expect(distTo(playerCell)).toBeGreaterThanOrEqual(playerBefore - 1);
@@ -398,18 +469,20 @@ describe('moth habits', () => {
       world.lightsLeft = 1;
       const moth = mothOf(world, 'keeper');
       placeMoth(world, 'keeper', dead, out);
+      // The firefly waits outside the garden: Margot may fly off anywhere.
+      setPlayer(world, -9, 0, 'left');
       const distToDead = (): number =>
         bfsDistances(world.maze, dead)[cellIndex(world.maze.cols, Math.round(moth.x), Math.round(moth.y))];
       // She is off the light (she only ever bounced within 1 cell of it) after a few seconds.
       let leftAt = -1;
-      for (let i = 0; i < (GUARD_TIME + GUARD_LEAVE_TIME) * 60 && leftAt === -1; i++) {
+      for (let i = 0; i < (GUARD_TIME + GUARD_LEAVE_TIME + 3) * 60 && leftAt === -1; i++) {
         stepWorld(world, STEP);
         if (distToDead() >= 3) leftAt = world.time;
       }
       expect(leftAt, `${level} keeper leaves`).toBeGreaterThan(0);
-      expect(leftAt, `${level} leaves after a few seconds`).toBeLessThan(GUARD_TIME + 3);
-      // Wait until she is well away on her way to the far end.
-      for (let i = 0; i < GUARD_LEAVE_TIME * 60 && distToDead() < 6; i++) stepWorld(world, STEP);
+      expect(leftAt, `${level} leaves after a few seconds`).toBeLessThan(GUARD_TIME + 3 + 3 / mothSpeed(world, moth));
+      // On the larger gardens, wait until she is well away on her way to the far end.
+      for (let i = 0; level !== 'facile' && i < GUARD_LEAVE_TIME * 60 && distToDead() < 6; i++) stepWorld(world, STEP);
       // The light can now be taken without losing a life: dash in while she is away.
       const lives = world.lives;
       const totalBefore = world.totalCollected;
@@ -424,6 +497,37 @@ describe('moth habits', () => {
       expect(taken, `${level} dead-end light taken`).toBe(true);
       expect(world.lives, `${level} no life lost`).toBe(lives);
     }
+  });
+
+  it('Mira leaves the last flower of every dead end after a few seconds, and it can then be taken safely', () => {
+    let gardens = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const world = createWorld(createRandom(seed), 'difficile');
+      const { maze } = world;
+      parkAtWall(world);
+      const parked = cellIndex(maze.cols, world.player.x, world.player.y);
+      const from = bfsDistances(maze, parked);
+      const dead = maze.open.findIndex((_, at) => from[at] > 3 && openDirs(maze, colOf(maze, at), rowOf(maze, at)).length === 1);
+      if (dead === -1) continue;
+      gardens++;
+      const out = openDirs(maze, colOf(maze, dead), rowOf(maze, dead))[0];
+      const door = dead + DELTA[out].x + DELTA[out].y * maze.cols;
+      world.bonuses.fill(false);
+      world.bonuses[dead] = true;
+      placeMoth(world, 'lurker', dead, out);
+      const mira = mothOf(world, 'lurker');
+      const steps = bfsDistances(maze, dead);
+      const away = () => steps[cellIndex(maze.cols, Math.round(mira.x), Math.round(mira.y))];
+      const began = world.time;
+      while (away() < 5 && world.time - began < 60) stepWorld(world, STEP);
+      expect(world.time - began, `seed ${seed}`).toBeLessThan(GUARD_TIME + 3);
+      // The firefly slips in from the door: Mira has to be far enough not to come back first.
+      setPlayer(world, colOf(maze, door), rowOf(maze, door), OPPOSITE[out]);
+      for (let i = 0; i < 60 && world.bonuses[dead]; i++) stepWorld(world, STEP);
+      expect(world.bonuses[dead], `seed ${seed}`).toBe(false);
+      expect(world.lives).toBe(3);
+    }
+    expect(gardens).toBeGreaterThan(30);
   });
 
   it('Oscar suit la piste derrière la luciole, Rosalie garde son endroit choisi, Mira approche de sa fleur', () => {
@@ -450,7 +554,7 @@ describe('moth habits', () => {
     expect(mothTarget(trackerWorld, oscar)).toBe(trailCell);
 
     // Rosalie: one far-off spot, kept until she gets there or six seconds pass.
-    const roamerWorld = createWorld(createRandom(6), 'facile');
+    const roamerWorld = createWorld(createRandom(6), 'moyen');
     parkAtWall(roamerWorld);
     roamerWorld.bonuses.fill(false);
     const rStart = cellAtDistance(roamerWorld, roamerWorld.start, 6);
@@ -488,7 +592,7 @@ describe('moth habits', () => {
 
 describe('evening flower bonus', () => {
   it('puts awake moths to sleep where they stand: no fleeing, no catching, no half-turn', () => {
-    const world = createWorld(createRandom(7), 'facile');
+    const world = createWorld(createRandom(7), 'moyen');
     parkAtWall(world);
     const flower = world.bonuses.findIndex(Boolean);
     const col = colOf(world.maze, flower);
@@ -535,7 +639,7 @@ describe('waves, tries, win and loss', () => {
   }
 
   it('deals the new maze at once, rests still on it, and gives a life back', () => {
-    const world = createWorld(createRandom(8), 'facile');
+    const world = createWorld(createRandom(8), 'moyen');
     parkAtWall(world);
     const spot = waitingSpot(world);
     setPlayer(world, spot.col, spot.row, spot.heading, spot.desired);
@@ -556,7 +660,7 @@ describe('waves, tries, win and loss', () => {
     expect(world.lives).toBe(2);
     expect(world.player.x).toBe(colOf(world.maze, world.start));
     expect(world.player.y).toBe(rowOf(world.maze, world.start));
-    expect(world.lightsLeft).toBe(LEVELS.facile.cols * LEVELS.facile.rows - 1);
+    expect(world.lightsLeft).toBe(LEVELS.moyen.cols * LEVELS.moyen.rows - 1);
     run(world, 0.5);
     expect(world.phase).toBe('rest');
     expect(world.player.x).toBe(colOf(world.maze, world.start));
@@ -595,16 +699,20 @@ describe('waves, tries, win and loss', () => {
     expect(world.totalCollected).toBe(2);
   });
 
-  it('wins clearly after the third wave and loses gently after three tries', () => {
-    const won = createWorld(createRandom(8), 'facile');
-    won.wave = WIN_WAVES;
-    parkAtWall(won);
-    const spot = waitingSpot(won);
-    setPlayer(won, spot.col, spot.row, spot.heading, spot.desired);
-    lastLight(won);
-    stepWorld(won, STEP);
-    expect(won.phase).toBe('over');
-    expect(won.result).toBe('won');
+  it('wins after the last wave of the level, two on Facile and three elsewhere, and loses gently after three tries', () => {
+    for (const [level, waves] of [['facile', 2], ['moyen', 3], ['difficile', 3]] as const) {
+      const won = createWorld(createRandom(8), level);
+      for (let wave = 1; wave <= waves; wave++) {
+        expect(won.result, `${level} wave ${wave}`).toBeNull();
+        parkAtWall(won);
+        const spot = waitingSpot(won);
+        setPlayer(won, spot.col, spot.row, spot.heading, spot.desired);
+        lastLight(won);
+        stepWorld(won, STEP);
+      }
+      expect(won.phase).toBe('over');
+      expect(won.result).toBe('won');
+    }
 
     const lost = createWorld(createRandom(8), 'facile');
     lost.lives = 1;
@@ -636,26 +744,35 @@ describe('waves, tries, win and loss', () => {
   });
 });
 
-
-describe('a careful firefly can clear the first wave', () => {
-  it('collects every light on Facile without losing the round, for several seeds', () => {
-    for (const seed of [1, 2, 3, 5, 8, 13]) {
-      const world = createWorld(createRandom(seed), 'facile');
-      queueDirection(world, world.player.heading);
-      let seconds = 0;
-      const waveDone = (): boolean =>
-        world.phase === 'over' || (world.phase === 'rest' && world.pending === 'nextWave');
-      while (!waveDone() && seconds < 240) {
-        if (world.phase === 'playing') queueDirection(world, botDirection(world));
-        stepWorld(world, STEP);
-        seconds += STEP;
-      }
-      expect(world.lives, `seed ${seed}`).toBeGreaterThan(0);
-      expect(world.phase, `seed ${seed} in ${seconds}s`).toBe('rest');
-      // The new maze is already dealt: its lights are full, the old wave's are all gathered.
-      expect(world.totalCollected, `seed ${seed}`).toBe(LEVELS.facile.cols * LEVELS.facile.rows - 1);
+/** A round played by the robot, which decides every `low` to `high` seconds and acts `lag` seconds after it has looked. */
+function childRound(seed: number, low: number, high: number, lag = 0): { result: World['result']; seconds: number; lives: number } {
+  const world = createWorld(createRandom(seed), 'facile');
+  const hand = createRandom(seed * 77 + 5);
+  const robot = createRobot();
+  const asked: { at: number; dir: Dir }[] = [];
+  let seconds = 0;
+  let next = 0;
+  for (; world.phase !== 'over' && seconds < 200; seconds += STEP) {
+    if (seconds >= next && (world.phase === 'playing' || world.phase === 'ready')) {
+      const pause = low + (high - low) * hand();
+      next = seconds + pause;
+      asked.push({ at: seconds + lag, dir: robot(lookAt(world), pause) });
     }
-  }, 120_000);
+    while (asked.length > 0 && asked[0].at <= seconds) queueDirection(world, asked.shift()!.dir);
+    stepWorld(world, STEP);
+  }
+  return { result: world.result, seconds, lives: world.lives };
+}
+
+describe('Facile, for a child who decides two or three times a second', () => {
+  it.each([[0.3, 0.3, 0], [0.4, 0.4, 0], [0.5, 0.5, 0], [0.3, 0.5, 0], [0.3, 0.5, 0.2]])(
+    'is won nearly every time when deciding every %f to %f s, %f s late',
+    (low, high, lag) => {
+      const rounds = Array.from({ length: 20 }, (_, i) => childRound(i + 1, low, high, lag));
+      expect(rounds.filter(({ result }) => result === 'won').length).toBeGreaterThanOrEqual(18);
+    },
+    60_000,
+  );
 
   it('is deterministic for the same seed and the same turns', () => {
     const play = (): unknown => {
@@ -678,55 +795,25 @@ describe('a careful firefly can clear the first wave', () => {
   });
 });
 
-describe('the browser full-round rhythm, simulated', () => {
-  // The browser script (play.e2e.ts) applies the careful robot's turns as
-  // swipes at the cadence of its screenshot loop. Simulating that cadence
-  // here — new pair of eyes every rhythm, held wish between them — over many
-  // seeds proves the round ends well inside the browser limit at any runner
-  // speed, because the script is driven by what it sees, not by a schedule.
-  it('wins Facile between 0.08 s and 0.12 s rhythms, on many seeds, well within 75 s', () => {
-    for (const rhythm of [0.08, 0.1, 0.12]) {
-      for (let seed = 1; seed <= 24; seed++) {
-        const world = createWorld(createRandom(seed), 'facile');
-        queueDirection(world, world.player.heading);
-        let seconds = 0;
-        let since = rhythm;
-        while (world.phase !== 'over' && seconds < 75) {
-          if (world.phase === 'playing') {
-            since += STEP;
-            if (since >= rhythm) {
-              queueDirection(world, botDirection(world));
-              since = 0;
-            }
-          }
-          stepWorld(world, STEP);
-          seconds += STEP;
-        }
-        expect(world.result, `seed ${seed} rhythm ${rhythm}`).toBe('won');
-        expect(seconds, `seed ${seed} rhythm ${rhythm} in ${seconds.toFixed(1)}s`).toBeLessThan(65);
-      }
-    }
-  }, 300_000);
-});
-
 describe('full rounds through the game interface', () => {
   /**
    * Steers a real game with the careful firefly computed on a shadow world
    * with the same seed: every turn goes through the interface (a key press or
-   * a pad tap), so a win here proves the whole round, waves included.
+   * a pad tap), so a win here proves the whole round, both waves included.
    */
   function playBotRound(game: ReturnType<typeof createGame>, apply: (dir: Dir) => void) {
     const shadow = createWorld(createRandom(1), 'facile');
     queueDirection(shadow, shadow.player.heading);
     apply(shadow.player.heading);
     let applied = shadow.player.heading;
+    const robot = createRobot();
     const waves = new Set<number>([1]);
     let bonusSeen = false;
     let bonusHeld = 0;
     let countingBonus = false;
     for (let i = 0; i < 60 * 600 && !game.outcome.value; i++) {
-      if (shadow.phase === 'playing') {
-        const dir = botDirection(shadow);
+      if (shadow.phase === 'playing' && i % 6 === 0) {
+        const dir = robot(lookAt(shadow), 0.1);
         if (dir !== applied) {
           apply(dir);
           queueDirection(shadow, dir);
@@ -760,8 +847,7 @@ describe('full rounds through the game interface', () => {
     const game = createGame(1);
     const { waves, bonusSeen, bonusHeld } = playBotRound(game, (dir) => press(game, dir));
     expect(game.outcome.value?.result).toBe('won');
-    expect(waves.has(2)).toBe(true);
-    expect(waves.has(3)).toBe(true);
+    expect([...waves]).toEqual([1, 2]);
     expect(bonusSeen).toBe(true);
     expect(bonusHeld).toBeGreaterThanOrEqual(18);
     expect(game.status.value.length).toBeLessThanOrEqual(MAX_STATUS);
@@ -775,8 +861,7 @@ describe('full rounds through the game interface', () => {
       tap(game, button.x + button.width / 2, button.y + button.height / 2);
     });
     expect(game.outcome.value?.result).toBe('won');
-    expect(waves.has(2)).toBe(true);
-    expect(waves.has(3)).toBe(true);
+    expect([...waves]).toEqual([1, 2]);
     game.dispose();
   }, 120_000);
 
@@ -886,11 +971,19 @@ describe('texts', () => {
     expect(en.lightsLeft(1)).toBe('1 firefly to find.');
     expect(fr.lightsLeft(2)).toContain('lucioles');
     expect(en.lightsLeft(2)).toContain('fireflies');
+    expect(fr.lostOutcome(1, 1)).toContain('1 luciole pour 1 point,');
+    expect(fr.lostOutcome(2, 7)).toContain('pour 7 points,');
     expect(fr.lostOutcome(1, 7)).toContain('1 luciole pour');
     expect(en.lostOutcome(1, 7)).toContain('1 firefly for');
     expect(fr.lostOutcome(2, 7)).toContain('2 lucioles');
     expect(en.lostOutcome(2, 7)).toContain('2 fireflies');
   });
+
+  it('says what was achieved and never calls the player back', () => {
+    for (const texts of [fr, en]) {
+      const all = Object.values(texts).flatMap((text) => (typeof text === 'string' ? [text] : []));
+      for (const text of [...all, texts.lostOutcome(12, 14)]) expect(text).not.toMatch(/demain|attend|reviens|tomorrow|wait|come back/i);
+      expect(texts.lostOutcome(12, 14)).toMatch(/12.*14/);
+    }
+  });
 });
-
-
