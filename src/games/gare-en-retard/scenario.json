@@ -3,7 +3,7 @@
   "id": "gare-en-retard",
   "version": 1,
   "kind": "escape",
-  "title": { "fr": "La gare a du retard", "en": "The Station Is Running Late" },
+  "title": { "fr": "La gare a du retard", "en": "The Station Is Late" },
   "goal": { "fr": "Sois à Haute-Ourle avant minuit, avec le gâteau de Lou.", "en": "Be in Upper Ourle before midnight, with Lou’s cake." },
   "age": 13,
   "minutes": 90,
