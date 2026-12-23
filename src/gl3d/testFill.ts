@@ -4,6 +4,7 @@
  */
 import { widen } from './renderer';
 import { type Batch, INSTANCE_FLOATS, MODEL_FLOATS, type Scene, trianglesOf } from './scene';
+import type { Area } from './types';
 
 /** What is free for a game on a screen, and where its box lies there, in the units of its view. */
 export interface Screen {
@@ -14,7 +15,7 @@ export interface Screen {
   readonly left: number;
   readonly top: number;
   readonly scale: number;
-  readonly free: { x: number; y: number; width: number; height: number };
+  readonly free: Area;
 }
 
 export interface Fill {

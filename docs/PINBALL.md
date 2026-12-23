@@ -122,7 +122,8 @@ The stage camera of the direction, family "tray", with its own numbers: the tabl
 | Target | (0, 0, 11) |
 | Points that must stay in view | (-5.62, 0.85, 21.9), (5.62, 0.85, 21.9), (0, 5, -1.6): the near corners of the frame and the top of the far scenery |
 | Fit | `fitPose` in the free rectangle, against its lower side. On 360 x 640 with the bar at the top: x 0, y 72, 360 x 556 |
-| Tall screen | the pitch goes up degree by degree, to 62° at most, with the same convergence, until only 60 units are free over the scenery: the table takes the height, and a message has its place. 52° on 360 x 640 and on a computer |
+| Tall screen | the pitch goes up degree by degree, to 62° at most, with the same convergence, until only 60 units are free over the scenery: the table takes the height, and a message has its place. 52° on 360 x 640 |
+| Large screen (`r.free.clear`), where nothing of the page lies over the table | the frame and every place of a ball on a rail take all the height, up to 66°, and the scenery goes on beyond the edge of the screen. Wide, from 6:5: pause, score and message in a column at the left, help and view at the right. A tablet held upright: the score and the message between the two buttons |
 
 | On a phone of 360 x 640 (computed) | y | px for one unit | ball |
 | --- | --- | --- | --- |
@@ -341,6 +342,13 @@ its radius on the floor, never a real light.
 Never more than one arrow that breathes for each goal, never more than five lit lamps in the upper part. Colour never speaks alone: an arrow has a shape, a lamp done
 shows a tick on the plate of its goal.
 
+**The share of the screen** that the frame of the table takes, in percent, held by `room.test.ts`: first before the version 0.24.7, then now.
+
+| | 1280x800 | 1280x720 | 1920x1080 | 1024x768 | 800x1280 | 768x1024 | 720x1280 | 360x640 | 412x915 | 640x360 | 915x412 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before | 22.0 | 19.3 | 21.1 | 26.2 | 61.5 | 49.5 | 57.5 | 57.5 | 51.6 | 14.6 | 12.6 |
+| Now | 31.5 | 28.3 | 28.6 | 37.8 | 68.0 | 58.4 | 66.6 | 57.5 | 51.6 | 27.3 | 22.1 |
+
 ### 7.4 Motion of each kind
 
 All motions start at the event, in the same frame. They are visual: the physics is already further. With reduced motion, everything is drawn at its end, and the
@@ -407,10 +415,10 @@ at medium, 50,000 at low and 20,000 at plain; what moves over it, 32,000, 13,000
 
 | | Before: opaque, translucent, discs | Now, with one plain copy of the picture |
 | --- | --- | --- |
-| Treasure Island: high | 1.52, 0.12, 0.38 | the same |
-| Treasure Island: low | 1.50, 0.07, 0.38 | 0.05, 0.02, 0.01 |
-| Twenty Thousand Leagues: high | 1.62, 0.65, 0.02 | the same |
-| Twenty Thousand Leagues: low | 1.51, 0.67, 0.02 | 0.03, 0.02, 0.02 |
+| Treasure Island: high | 1.52, 0.12, 0.38 | 1.70, 0.04, 0.30: a larger table |
+| Treasure Island: low | 1.50, 0.07, 0.38 | 0.07, 0.03, 0.02 |
+| Twenty Thousand Leagues: high | 1.62, 0.65, 0.02 | 2.04, 0.14, 0.03: a larger table |
+| Twenty Thousand Leagues: low | 1.51, 0.67, 0.02 | 0.04, 0.03, 0.03 |
 
 The canvas has 0.41 of these pixels at the fourth step. The ball is drawn between its last two places, and the flippers a little ahead of the physics, so that they rise in the
 frame of the touch. `fluid.test.ts` holds the pixels, the calls, the triangles, the bytes and the objects of a frame, and the same round whatever the frames are.

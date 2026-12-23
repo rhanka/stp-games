@@ -22,6 +22,8 @@ export interface Area {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  /** Only in what is free for a game: nothing of the page lies over it, not even a message. */
+  readonly clear?: boolean;
 }
 
 /** What one eye sees. An XRView gives the same data: `projectionMatrix` and `transform.inverse.matrix`. */

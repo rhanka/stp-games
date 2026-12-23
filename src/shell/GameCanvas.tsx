@@ -11,7 +11,7 @@ import { dark } from './colorMode';
 import { image } from './image';
 import { MESSAGE_ID } from './components';
 import { NO_VIEW, openView, type OpenedView } from './openView';
-import { type Placed, type Size, placeBoard, placeForHands, TOAST } from './placeBoard';
+import { type Placed, type Size, LARGE, type Large, placeBoard, placeForHands, TOAST } from './placeBoard';
 
 interface GameCanvasProps {
   meta: GameMeta;
@@ -99,6 +99,12 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
     }
     const { renderer } = shown;
 
+    /** The bar of a lesson stays over the stage, with its sentence. */
+    const largeAs = (): Large | null => {
+      if (!hands || container.closest('.play-lesson')) return null;
+      return (['wide', 'tall'] as const).find((name) => window.matchMedia(LARGE[name]).matches) ?? null;
+    };
+
     /** Where all is on the stage. The buttons go where the box leaves room, if there are any. */
     const place = (stage: Size): Placed => {
       const measure = (inColumn: boolean): Size => {
@@ -107,7 +113,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       };
       const row = measure(false);
       const shown = row.width > 0 && row.height > 0;
-      const placed = hands ? placeForHands(stage, view, shown ? measure(true) : null, (window.innerWidth - stage.width) / 2)
+      const placed = hands ? placeForHands(stage, view, shown ? measure(true) : null, (window.innerWidth - stage.width) / 2, largeAs())
         : shown ? placeBoard(stage, view, row, measure(true), says) : placeBoard(stage, view, null, null, says);
       const { controls, message } = placed;
       container.classList.toggle('stage-under', controls?.at === 'below');
@@ -118,6 +124,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       }
       said.style.top = `${message.top}px`;
       said.style.height = `${message.height}px`;
+      said.style.left = message.left === undefined ? '' : `${message.left}px`;
       said.style.width = message.width === undefined ? '' : `${message.width}px`;
       said.classList.toggle('stage-low', message.height < TOAST);
       said.classList.toggle('stage-aside', !hands && message.width !== undefined);
@@ -159,9 +166,12 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
         const [x, y] = [game.left - screen.left, game.top - screen.top];
         cut = `inset(${y}px ${screen.width - x - size.width}px ${screen.height - y - size.height}px ${x}px round 0.5rem)`;
         const height = placed.controls?.at === 'below' ? placed.controls.top : free.height;
+        const large = largeAs();
+        const above = large === 'wide' ? free.top - screen.top : 0;
         renderer.setFree({
-          x: ((hands ? screen.left : free.left) - game.left) / scale, y: (free.top - game.top) / scale,
-          width: (hands ? screen.width : free.width) / scale, height: height / scale,
+          x: ((hands ? screen.left : free.left) - game.left) / scale, y: (free.top - above - game.top) / scale,
+          width: (hands ? screen.width : free.width) / scale, height: (height + above) / scale,
+          ...(large && { clear: true }),
         });
       } else {
         renderer.resize(size.width, size.height, ratio);

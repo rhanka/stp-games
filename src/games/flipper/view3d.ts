@@ -21,13 +21,18 @@ import { ORIGIN, UNIT, VIEW } from './view2d';
 
 /** Degrees. On a tall screen the player looks from higher up, step by step, until the table takes the height too. */
 const [LOW, STEEP] = [52, 62];
-/** What stays free over the scenery then, in logical units: the message of the moment is there. */
+/** On a large screen, where nothing lies over the table, it goes up to the edge, with the scenery beyond it: he looks from higher still. */
+const STEEPEST = 66;
+/** What stays free over the scenery on a phone, in logical units: the message of the moment is there. */
 const OVER = 60;
 /** The middle of the table lies at the origin of the camera. */
 const MIDDLE = 11;
 /** What stays in view: the near corners of the frame, then the top of the far scenery. */
 const [SIDE, HIGH, NEAR_END] = [5.62, 0.85, 21.9];
 const SHOWN: readonly Vec3[] = [[-SIDE, HIGH, NEAR_END - MIDDLE], [SIDE, HIGH, NEAR_END - MIDDLE], [0, 5, -1.6 - MIDDLE]];
+/** The far edge of the frame, and what a ball needs over a rail, with the camera that comes nearer during a ride. */
+const EDGE: readonly Vec3[] = [40, 65, 90, 115, 140].map((a) => [SIDE * Math.cos(a * RAD), HIGH, 5 - SIDE * Math.sin(a * RAD) - MIDDLE]);
+const ROUND_BALL = 0.9;
 const STAGE = { min: [-6.2, -0.6, -4], max: [6.2, 5, 22.5] } as const;
 
 /** The trail: speed that asks for it, places kept. */
@@ -68,6 +73,12 @@ export interface View3D {
   /** Where a rectangle of the flat view is seen, from the floor to the top of the frame. Null before the first frame. */
   seen(target: Rect): Rect | null;
 }
+
+/** The top of these places on the view. */
+const highest = ({ pitch, lens, scale, y: middle }: Pose, places: readonly Vec3[]) => {
+  const [cos, sin] = [Math.cos(pitch), Math.sin(pitch)];
+  return Math.min(...places.map(([, y, z]) => middle - (scale * (y * cos - z * sin)) / (1 - lens * (z * cos + y * sin))));
+};
 
 /** `sceneOf`: what the table adds. */
 export function createView3D(round: Round, sceneOf: (world: World) => Scenery = plain): View3D {
@@ -149,7 +160,9 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
   // Camera and look.
   const pose: Pose = { yaw: 0, pitch: 0, lens: 0, scale: 1, x: 0, y: 0 };
   const shown: Pose = { ...pose };
-  const fitted = { x: NaN, y: NaN, width: NaN, height: NaN };
+  const fitted: { x: number; y: number; width: number; height: number; clear?: boolean } = { x: NaN, y: NaN, width: NaN, height: NaN };
+  /** On a large screen: the frame, and every place where a ball goes. */
+  const played: Vec3[] = [...SHOWN.slice(0, 2), ...EDGE, ...world.rails.flatMap(({ pts }) => pts.map(([x, y, z]): Vec3 => [x, y + ROUND_BALL, z - MIDDLE]))];
   let camera: ReturnType<typeof createStageCamera> | null = null;
   let look: SceneLook & { shadows: number } | null = null;
   let lookFor: Theme | null = null;
@@ -163,17 +176,14 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
     return 0;
   };
   function place(r: Renderer3D) {
-    const { x, y, width, height } = r.free;
-    if (!camera || x !== fitted.x || y !== fitted.y || width !== fitted.width || height !== fitted.height) {
-      Object.assign(fitted, { x, y, width, height });
-      for (let degrees = LOW; degrees <= STEEP; degrees++) {
+    const { x, y, width, height, clear } = r.free;
+    if (!camera || x !== fitted.x || y !== fitted.y || width !== fitted.width || height !== fitted.height || clear !== fitted.clear) {
+      Object.assign(fitted, { x, y, width, height, clear });
+      for (let degrees = LOW; degrees <= (clear ? STEEPEST : STEEP); degrees++) {
         pose.pitch = degrees * RAD;
         pose.lens = lensFor(0.66, 22, pose.pitch);
-        fitPose(pose, SHOWN, fitted, 1);
-        const [, high, back] = SHOWN[2];
-        const [cos, sin] = [Math.cos(pose.pitch), Math.sin(pose.pitch)];
-        const top = pose.y - (pose.scale * (high * cos - back * sin)) / (1 - pose.lens * (back * cos + high * sin));
-        if (top <= fitted.y + OVER) break;
+        fitPose(pose, clear ? played : SHOWN, fitted, 1);
+        if (highest(pose, clear ? played : SHOWN.slice(2)) <= y + (clear ? 1 : OVER)) break; // the table takes the height too
       }
       Object.assign(shown, pose);
       camera ??= createStageCamera(VIEW, pose);
@@ -206,7 +216,6 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
   };
   let made: ReturnType<typeof make> | null = null;
 
-  const { key: { direction: [kx, ky, kz] } } = scene.mood;
   const glint: [number, number, number, number] = [0, 0, 0, 0];
   const halo = (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number, flat?: boolean) => {
     for (let i = 0; i < 3; i++) glint[i] = color[i];
@@ -228,6 +237,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
     const { x, y: foot, z } = glide(q);
     const y = foot + q.r - sunk;
     sphere(r, x, y, z, q.r);
+    const [kx, ky, kz] = mood.key.direction;
     // Its shadow says how high it is; on planks, another one says where it touches them.
     r.shadow(x - (kx / ky) * y, 0.045, z - (kz / ky) * y, q.r * 2.7, q.r * 2.7);
     r.shadow(x, q.rail ? foot + 0.07 : 0.05, z, q.r * 1.9, q.r * 1.9);
