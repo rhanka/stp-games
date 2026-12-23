@@ -3,7 +3,7 @@
  *
  * Everything drawn here is ours. What we keep away from, so that nobody mistakes this game for another one:
  * - no hen, chick, frog or duck as a hero, and no hero, name, costume, sound or sentence taken from an existing game;
- * - no motorway with cars, lorries and trains, no level crossing with its red lights, no eagle that comes for a slow player;
+ * - no motorway with its lines of cars, no train, no level crossing with its red lights, no eagle that comes for a slow player;
  * - no slanted view of a road seen from the side: our camera stands right behind the hero, and the rows stay level;
  * - no coin, no machine that gives a hero by chance, no price;
  * - no known dinosaur, snowman, octopus or hedgehog from a film, a toy or a game: ours are drawn from the animal, with our colours;

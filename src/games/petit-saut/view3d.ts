@@ -19,7 +19,7 @@ import {
 import { HEIGHTS, type Stage } from './stage';
 import type { Texts } from './texts';
 import { createTones, type GroundTones, type Tones } from './tones';
-import { drawControls, drawRecord, scatter } from './view';
+import { BOLD, drawControls, drawRecord, scatter } from './view';
 import { LANTERN } from './worlds/shared';
 import type { Prop, WorldData } from './worlds/world';
 
@@ -513,7 +513,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
         // The letters follow the size of the board, near or far.
         // Half a board is still read: only one that is fully out has no number.
         if (project(camera, SIGN_X, SIGN_Y, z, point) || point[0] > -20) {
-          r.text(String(index), point[0], point[1], right - point[0], r.theme.text, { weight: 'bold' });
+          r.text(String(index), point[0], point[1], right - point[0], r.theme.text, BOLD);
         }
       }
       if (record > 0 && project(camera, COLUMNS - 1, 0.3, -(record + 0.5), point)) drawRecord(r, texts, record, point[1]);

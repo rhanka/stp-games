@@ -12,9 +12,9 @@ export const FIELD_HEIGHT = 474;
 export const PAD: readonly Direction[] = ['left', 'down', 'up', 'right'];
 const ZONE = VIEW.width / PAD.length;
 
-export function padButton(direction: Direction): Rect {
-  return { x: PAD.indexOf(direction) * ZONE + 4, y: FIELD_HEIGHT + 6, width: ZONE - 8, height: VIEW.height - FIELD_HEIGHT - 12 };
-}
+const BUTTONS: readonly Rect[] = PAD.map((_, i) => ({ x: i * ZONE + 4, y: FIELD_HEIGHT + 6, width: ZONE - 8, height: VIEW.height - FIELD_HEIGHT - 12 }));
+
+export const padButton = (direction: Direction): Rect => BUTTONS[PAD.indexOf(direction)];
 
 export function padAt(x: number, y: number): Direction | null {
   if (y < FIELD_HEIGHT || y > VIEW.height || x < 0 || x >= VIEW.width) return null;

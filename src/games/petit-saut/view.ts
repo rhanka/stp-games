@@ -129,11 +129,28 @@ function createPictures(data: WorldData, tones: Tones): Pictures {
 
 const screenX = (x: number) => (x + 0.5) * CELL;
 
+// Written once: an object made in the frame loop is one more for each picture.
+export const BOLD = { weight: 'bold' } as const;
+const BOLD_LEFT = { weight: 'bold', align: 'left' } as const;
+const LABEL = { radius: 6.5 };
+const LABEL_EDGE = { radius: 6.5, stroke: 1.5 };
+const BUTTON = { radius: 12 };
+const BUTTON_EDGE = { radius: 12, stroke: 1.5 };
+const PILL = { radius: 17 };
+const PILL_EDGE = { radius: 17, stroke: 1.5 };
+const CAP = { radius: 1.5 };
+const PAPER = { radius: 6 };
+const SOFT = { radius: 3 };
+const THIN = { stroke: 1.5 };
+const MIDDLING = { stroke: 2 };
+const WIDE = { stroke: 2.5 };
+const TILTED = { rotation: Math.PI / 4 };
+
 function label(r: Renderer, text: string, x: number, y: number, size: number): void {
-  const width = r.measureText(text, size, { weight: 'bold' }) + 14;
-  r.rect(x - width / 2, y - size * 0.8, width, size * 1.6, r.theme.raised, { radius: size * 0.5 });
-  r.rect(x - width / 2, y - size * 0.8, width, size * 1.6, r.theme.borderStrong, { radius: size * 0.5, stroke: 1.5 });
-  r.text(text, x, y, size, r.theme.text, { weight: 'bold' });
+  const width = r.measureText(text, size, BOLD) + 14;
+  r.rect(x - width / 2, y - size * 0.8, width, size * 1.6, r.theme.raised, LABEL);
+  r.rect(x - width / 2, y - size * 0.8, width, size * 1.6, r.theme.borderStrong, LABEL_EDGE);
+  r.text(text, x, y, size, r.theme.text, BOLD);
 }
 
 /** The label of the best row, on the right of its ribbon. */
@@ -145,16 +162,25 @@ export function drawButton(r: Renderer, box: { x: number; y: number; width: numb
   const { theme } = r;
   const { x, y, width, height } = box;
   const top = down ? y + 3 : y;
-  r.rect(x, y + 3, width, height - 3, theme.borderStrong, { radius: 12 });
-  r.rect(x, top, width, height - 3, main ? theme.accent : theme.raised, { radius: 12 });
-  if (!main) r.rect(x, top, width, height - 3, theme.borderStrong, { radius: 12, stroke: 1.5 });
+  r.rect(x, y + 3, width, height - 3, theme.borderStrong, BUTTON);
+  r.rect(x, top, width, height - 3, main ? theme.accent : theme.raised, BUTTON);
+  if (!main) r.rect(x, top, width, height - 3, theme.borderStrong, BUTTON_EDGE);
   return top + (height - 3) / 2;
 }
+
+/** The last tip of each arrow: a button stays where it is. */
+const tips: Partial<Record<Direction, { x: number; y: number; points: number[] }>> = {};
 
 export function drawArrow(r: Renderer, x: number, y: number, direction: Direction, color: Color): void {
   const [hx, hy] = HEADING[direction];
   r.line(x - hx * 11, y - hy * 11, x + hx * 4, y + hy * 4, 5, color);
-  r.poly([x + hx * 14, y + hy * 14, x + hx * 2 - hy * 10, y + hy * 2 + hx * 10, x + hx * 2 + hy * 10, y + hy * 2 - hx * 10], color);
+  let tip = tips[direction];
+  if (!tip || tip.x !== x || tip.y !== y) {
+    tip = tips[direction] = {
+      x, y, points: [x + hx * 14, y + hy * 14, x + hx * 2 - hy * 10, y + hy * 2 + hx * 10, x + hx * 2 + hy * 10, y + hy * 2 - hx * 10],
+    };
+  }
+  r.poly(tip.points, color);
 }
 
 export function drawPad(r: Renderer, pressed: Direction | null): void {
@@ -175,13 +201,13 @@ export function drawControls(r: Renderer, world: World, pressed: Direction | nul
   const { lanterns } = world.tally;
   if (lanterns > 0) {
     const text = String(lanterns);
-    const width = 46 + r.measureText(text, 17, { weight: 'bold' });
-    r.rect(8, 8, width, 34, theme.raised, { radius: 17 });
-    r.rect(8, 8, width, 34, theme.borderStrong, { radius: 17, stroke: 1.5 });
-    r.rect(20, 14, 10, 3, theme.text, { radius: 1.5 });
-    r.rect(17, 17, 16, 15, theme.warning, { radius: 6 });
-    r.rect(20, 32, 10, 3, theme.text, { radius: 1.5 });
-    r.text(text, 40, 26, 17, theme.text, { weight: 'bold', align: 'left' });
+    const width = 46 + r.measureText(text, 17, BOLD);
+    r.rect(8, 8, width, 34, theme.raised, PILL);
+    r.rect(8, 8, width, 34, theme.borderStrong, PILL_EDGE);
+    r.rect(20, 14, 10, 3, theme.text, CAP);
+    r.rect(17, 17, 16, 15, theme.warning, PAPER);
+    r.rect(20, 32, 10, 3, theme.text, CAP);
+    r.text(text, 40, 26, 17, theme.text, BOLD_LEFT);
   }
   drawPad(r, pressed);
 }
@@ -209,7 +235,7 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
   const frontY = (row: number) => ANCHOR + (camera - row) * ROW_DEPTH;
 
   const shadow = (x: number, y: number, width: number, depth: number) =>
-    r.rect(x - width / 2 + 5, y - depth / 2, width, depth, tones.shadow, { radius: 3 });
+    r.rect(x - width / 2 + 5, y - depth / 2, width, depth, tones.shadow, SOFT);
 
   const drawMeadow = (meadow: Meadow, index: number, y: number) => {
     for (let column = 0; column < COLUMNS; column++) {
@@ -279,7 +305,7 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
     if (left > DIVE.warn) return;
     for (let bubble = 0; bubble < 6; bubble++) {
       const phase = (world.time * 2.4 + bubble * 0.37 + index) % 1;
-      r.circle(x + ((bubble - 2.5) * item.size * CELL) / 6, feet + (bubble % 2 ? 14 : -20) - phase * 6, 2 + 3 * phase, tones.specks.drop, { stroke: 1.5 });
+      r.circle(x + ((bubble - 2.5) * item.size * CELL) / 6, feet + (bubble % 2 ? 14 : -20) - phase * 6, 2 + 3 * phase, tones.specks.drop, THIN);
     }
   };
 
@@ -295,8 +321,8 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
       const t = moment.end;
       if (moment.water) {
         const ring = withAlpha(tones.specks.drop, 1);
-        r.circle(x, base, 20 + 12 * t, ring, { stroke: 2.5 });
-        r.circle(x, base, 18 + 4 * t, ring, { stroke: 2 });
+        r.circle(x, base, 20 + 12 * t, ring, WIDE);
+        r.circle(x, base, 18 + 4 * t, ring, MIDDLING);
       } else {
         shadow(x, feet, 30, 14);
       }
@@ -362,8 +388,8 @@ export function createFlatView(world: World, { data, hero, stage, texts, record,
           const px = screenX(x);
           const py = frontY(-z) - ROW_DEPTH / 2 - y * RISE;
           const wide = size * CELL;
-          if (kind === 'ring') r.circle(px, py, wide * (1.6 - left * 0.8), withAlpha(tones.specks.ring, left), { stroke: 2.5 });
-          else r.rect(px - wide / 2, py - wide / 2, wide, wide, tones.specks[kind], kind === 'star' ? { rotation: Math.PI / 4 } : undefined);
+          if (kind === 'ring') r.circle(px, py, wide * (1.6 - left * 0.8), withAlpha(tones.specks.ring, left), WIDE);
+          else r.rect(px - wide / 2, py - wide / 2, wide, wide, tones.specks[kind], kind === 'star' ? TILTED : undefined);
         });
       }
       drawControls(r, world, pressed);
