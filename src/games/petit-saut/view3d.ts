@@ -710,8 +710,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
           drawCue(r3, item, x, y, z, cue);
           drawLamp(r3, item, x, y, z, way, 1);
         } else {
-          if (trap?.kind === 'bridges') drawBridge(r3, built, item, x, z);
-          else drawFloat(r3, built, item, x, z, way, still, i);
+          if (trap?.kind === 'bridges') {
+            drawBridge(r3, built, item, x, z);
+            drawLamp(r3, item, x, HEIGHTS.stream, z, way, 1 - depthOf(item, world.time));
+          } else drawFloat(r3, built, item, x, z, way, still, i);
           drawCue(r3, item, x, y, z, cue);
           // It hangs from a crane, far above the picture.
           if (trap?.kind === 'cranes') {

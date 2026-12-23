@@ -100,6 +100,8 @@ describe.each(WORLDS.map((data) => [data.id, data.course] as const))('generated 
       })();
       rows.forEach((row, i) => {
         if (row.kind !== 'meadow') {
+          // The obstacles of a world are not its small rule.
+          if (row.trap) return;
           if (row.ice || row.belt || row.beat || row.items.some(({ dive }) => dive)) seen.special++;
           return;
         }

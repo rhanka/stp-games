@@ -195,12 +195,12 @@ it('draws less scenery at the sides for a slow device, and always the same path'
 
 it('keeps the scenery that is seen when the device gets slower during a round: only the rows that come have less', () => {
   const shape = shapeOf(STAGES[0]);
-  const game = open({ vue: '3d' });
+  const game = open({ vue: '3d', rythme: 'calme' });
   game.fit!(shape);
   const drawn = (level: 'high' | 'low') => createRecordingRenderer3D({ ...shape, level }).record(game).shapes();
   const before = drawn('high');
   expect(drawn('low')).toEqual(before);
-  const fresh = open({ vue: '3d' });
+  const fresh = open({ vue: '3d', rythme: 'calme' });
   fresh.fit!(shape);
   expect(createRecordingRenderer3D({ ...shape, level: 'low' }).record(fresh).shapes().length).toBeLessThan(before.length);
   // Beyond the rows of that first picture, it is the scenery of a slow device.
