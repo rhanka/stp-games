@@ -124,8 +124,8 @@ class GridRound<P extends Puzzle> implements GameInstance {
   readonly written = computed(() => this.shownHint.value !== null);
   readonly view: GameView;
 
-  private readonly progress: Progress;
-  private readonly saves: boolean;
+  private readonly journey: Progress;
+  private readonly keeps: boolean;
   private spot!: Place;
   private puzzle!: P;
   private board!: Board;
@@ -155,8 +155,8 @@ class GridRound<P extends Puzzle> implements GameInstance {
 
   constructor(private readonly game: GridGame<P>, private readonly ctx: GameContext) {
     // A picture of the catalogue and a test have no sound; a tutorial has steps. None of them is a round of the player.
-    this.saves = ctx.sound !== undefined && ctx.did === undefined && ctx.prepared === undefined;
-    this.progress = createProgress(game.id, this.saves ? () => window.localStorage : null, () => today.now().getTime());
+    this.keeps = ctx.sound !== undefined && ctx.did === undefined && ctx.prepared === undefined;
+    this.journey = createProgress(game.id, this.keeps ? () => window.localStorage : null, () => today.now().getTime());
     const [text, values] = ctx.prepared?.split('|') ?? [];
     this.spot = text ? { ...this.firstPlace(), text } : this.firstPlace();
     this.setUp();
@@ -176,7 +176,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
         camera.show(view, true);
       },
     };
-    const kept = this.saves ? this.progress.left(this.key) : null;
+    const kept = this.keeps ? this.journey.left(this.key) : null;
     if (kept?.values.length === this.sheet.values.length && kept.without.length === kept.values.length) {
       this.write(kept.values, kept.without);
       this.helped = kept.helped;
@@ -192,7 +192,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
   }
 
   private firstPlace(): Place {
-    const { level, progress, game } = this;
+    const { level, journey: progress, game } = this;
     if (this.ctx.options.partie === 'jour') return this.placeOfDay(dayNumber(today.now()));
     const count = game.grids[level].length;
     const last = progress.lastGrid(`${level}/`);
@@ -231,7 +231,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
       values: Int8Array.from({ length: cells }, (_, at) => (puzzle.given?.[at] ? puzzle.solution[at] : -1)),
       before: new Int8Array(cells).fill(-1), without: new Uint16Array(cells), since: new Float32Array(cells).fill(LONG_AGO),
       right: new Float32Array(parts).fill(-1),
-      wrong: null, hint: null, cursor: -1, finish: -1, gifts: this.progress.gifts, trophy: this.trophy(), time: 0,
+      wrong: null, hint: null, cursor: -1, finish: -1, gifts: this.journey.gifts, trophy: this.trophy(), time: 0,
     };
     this.history = [];
     this.helped = false;
@@ -247,7 +247,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
   }
 
   private trophy(): P | null {
-    const { game, level, progress } = this;
+    const { game, level, journey: progress } = this;
     for (let grid = game.grids[level].length - 1; grid >= 0; grid--) if (progress.mark(level, grid)) return this.puzzleOf(this.placeOnPath(grid));
     return null;
   }
@@ -265,9 +265,9 @@ class GridRound<P extends Puzzle> implements GameInstance {
   }
 
   private save(): void {
-    if (!this.saves || this.sheet.finish >= 0) return;
+    if (!this.keeps || this.sheet.finish >= 0) return;
     const { values, without } = this.sheet;
-    this.progress.leave({ grid: this.key, values: [...values], without: [...without], helped: this.helped, at: today.now().getTime() });
+    this.journey.leave({ grid: this.key, values: [...values], without: [...without], helped: this.helped, at: today.now().getTime() });
   }
 
   // Writing ----------------------------------------------------------------------------------------------------------
@@ -381,7 +381,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
   }
 
   private win(): void {
-    const { game, spot: place, progress, sheet, helped, puzzle } = this;
+    const { game, spot: place, journey: progress, sheet, helped, puzzle } = this;
     const { gifts } = progress;
     if (place.party === 'jour') progress.finishDay(`${place.level}:${place.day}`, !helped);
     else progress.finish(place.level, place.grid, !helped);
@@ -468,7 +468,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
   private showPath(): void {
     this.giveUp();
     this.closePanel();
-    const { game, progress, level, spot: place } = this;
+    const { game, journey: progress, level, spot: place } = this;
     if (this.days) {
       const now = dayNumber(today.now());
       this.stones = Array.from({ length: DAYS }, (_, i) => {
@@ -510,8 +510,8 @@ class GridRound<P extends Puzzle> implements GameInstance {
 
   private pathLine(): string {
     const { gifts } = this.game.texts;
-    if (this.progress.gifts >= gifts.length) return texts.allGifts;
-    return texts.gift(GIFT - (this.progress.onPath % GIFT));
+    if (this.journey.gifts >= gifts.length) return texts.allGifts;
+    return texts.gift(GIFT - (this.journey.onPath % GIFT));
   }
 
   // Input ------------------------------------------------------------------------------------------------------------
