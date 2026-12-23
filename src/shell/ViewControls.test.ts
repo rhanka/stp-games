@@ -16,7 +16,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function setup(first: ShownView = '3d') {
+async function setup(first: ShownView = '3d', turning?: boolean) {
   const { ViewControls } = await import('./ViewControls');
   const { failed3D } = await import('./openView');
   const shown = signal<ShownView>(first);
@@ -26,7 +26,7 @@ async function setup(first: ShownView = '3d') {
   const onView = vi.fn();
   const view = { shown, moved, turn() {}, show() {} };
   const session = { turn: (event: ViewEvent) => void turns.push(event), keep };
-  await act(() => render(h(ViewControls, { view, session, onView }), page.root as unknown as Element));
+  await act(() => render(h(ViewControls, { view, session, turns: turning, onView }), page.root as unknown as Element));
   const button = (label: string) => all('button').find((element) => element.getAttribute('aria-label') === label)!;
   const pointer = (label: string, type: string) => act(() => { button(label).dispatchEvent(Object.assign(new Event(type), { button: 0 })); });
   return { shown, moved, turns, keep, onView, failed3D, button, pointer };
@@ -40,6 +40,11 @@ it('offers the base view only when the player has left it, and keeps its place',
   expect(off(one('button', 'Vue de base'))).toBe(false);
   click(one('button', 'Vue de base'));
   expect(turns).toEqual([{ key: 'base', phase: 'down' }]);
+});
+
+it('offers only the choice of the view when two fingers play', async () => {
+  const { button } = await setup('3d', false);
+  expect(all('button')).toEqual([button('Vue 3D')]);
 });
 
 it('goes to 2D and back, and keeps the choice once the view is there, by a button or by a key', async () => {

@@ -74,7 +74,8 @@ SHARP_FROM=/path/to/a/project/with/sharp/package.json node docs/design/pictures/
 ```
 
 Plain Node, no graphics card; the whole set takes about three minutes on eight threads. `sharp` writes the files and is not a dependency of the app. Caprasimo and Gabarito (`fonts/`) must be installed for the
-letters and the numbers on the pieces. A new game: one entry in `covers-more.mjs`: a shape for each thing, a colour for each material, a camera. The subject stays in the upper two thirds, away from the band.
+letters and the numbers on the pieces. `box-flipper` is not from the studio: it is the game itself, the ball aboard the ship, cut and made smaller.
+A new game: one entry in `covers-more.mjs`: a shape for each thing, a colour for each material, a camera. The subject stays in the upper two thirds, away from the band.
 
 ## 7. Not verified
 

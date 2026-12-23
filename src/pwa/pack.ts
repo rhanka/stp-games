@@ -6,6 +6,8 @@ export interface Pack {
   id: string;
   /** Downloaded only when the player asks. The others are kept offline with the app. */
   large?: true;
+  /** A part of a game, `<game>/<value>`: downloaded when the player chooses it, then kept offline. The first one is among the files of its game. */
+  part?: true;
   files: PackFile[];
 }
 
@@ -33,7 +35,7 @@ export function readScene(text: string | undefined): PackFile[] {
 
 /** Name shared by every cache of the site at this address. Other sites can share the same origin. */
 export const cachePrefix = (base: string) => `stp-games ${base} `;
-/** Cache of the large games, common to all the versions. src/pwa/sw.js uses the same names. */
+/** Cache of the large games and of the parts, common to all the versions. src/pwa/sw.js uses the same names. */
 export const gamesCache = (base: string) => `${cachePrefix(base)}games`;
-/** Address of the entry that says that a large game is kept on this device. It is never requested. */
+/** Address of the entry that says that a large game or a part is kept on this device. It is never requested. */
 export const keptMark = (base: string, id: string) => `${base}kept/${id}`;

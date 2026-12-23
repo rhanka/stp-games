@@ -3,14 +3,15 @@ import type { GameInstance } from '../core/contract';
 import { testTheme } from '../core/testing';
 import type { Color, Theme } from '../gl/types';
 import type { Shape } from './geometry';
-import { type Batch, INSTANCE_FLOATS, Scene } from './scene';
+import { type Batch, INSTANCE_FLOATS, type Model, Scene, type SceneStats, trianglesOf } from './scene';
 import { type Material, MATERIALS } from './materials';
-import type { Vec3 } from './types';
+import type { Level } from './quality';
+import type { Renderer3D, Vec3 } from './types';
 
 /** One shape as it lies in the world, with every group applied. */
 export interface RecordedShape {
   /** A box with cut edges is a `box` too. Two different meshes differ by their size. */
-  shape: Exclude<Shape, 'bevelBox'> | 'mesh';
+  shape: Exclude<Shape, 'bevelBox'> | 'mesh' | 'halo';
   /** Centre, in metres. */
   position: Vec3;
   /** Width, height and depth before the scale and the rotation of the groups. */
@@ -30,12 +31,39 @@ export interface RecordingRenderer3DInit {
   height?: number;
   reducedMotion?: boolean;
   theme?: Theme;
+  /** What the device can afford. Default: `high`. */
+  level?: Level;
 }
+
+type Rows = ArrayLike<number>;
+/** A matrix of three rows after another one. */
+const after = (a: Rows, b: Rows): number[] => [0, 4, 8].flatMap((row) => [0, 1, 2, 3].map((column) =>
+  a[row] * b[column] + a[row + 1] * b[column + 4] + a[row + 2] * b[column + 8] + (column === 3 ? a[row + 3] : 0)));
+
+/** What a batch holds, one shape after the other. */
+const recorded = ({ shape, data, count }: Batch, group?: Rows, light = 0) => Array.from({ length: count }, (_, index): RecordedShape => {
+  const own = data.subarray(index * INSTANCE_FLOATS, (index + 1) * INSTANCE_FLOATS);
+  const m = group ? after(group, own) : own;
+  return {
+    shape: own[23] > 0 ? 'halo' : shape === 'bevelBox' ? 'box' : shape as Exclude<Shape, 'bevelBox'> | 'mesh',
+    position: [m[3], m[7], m[11]],
+    size: [own[12], own[13], own[14]],
+    radius: own[15],
+    color: [own[16], own[17], own[18], own[19]],
+    up: [m[1], m[5], m[9]],
+    material: MATERIALS[own[20]],
+    seed: own[21],
+    glow: own[22] + light,
+  };
+});
 
 /** The real scene, without the graphics card. It throws on a non-finite number or a negative size. */
 export class RecordingRenderer3D extends Scene {
-  constructor({ width = 360, height = 480, reducedMotion = false, theme = testTheme }: RecordingRenderer3DInit = {}) {
-    super({ view: { width, height }, theme, reducedMotion });
+  /** What each model is made of. */
+  private readonly made = new Map<Model, readonly Batch[]>();
+
+  constructor({ width = 360, height = 480, reducedMotion = false, theme = testTheme, level }: RecordingRenderer3DInit = {}) {
+    super({ view: { width, height }, theme, reducedMotion, level });
   }
 
   /** Runs `render3d` for one new frame, then checks that it chose a camera and closed its groups. */
@@ -51,24 +79,39 @@ export class RecordingRenderer3D extends Scene {
     return this;
   }
 
-  /** The shapes of the last frame, or those of one kind. Not in the order of the calls. */
+  /** The shapes of the last frame, or those of one kind, with those of the models. Not in the order of the calls. */
   shapes(kind?: RecordedShape['shape']): RecordedShape[] {
-    const named = this.batches.map((batch) => ({ ...batch, shape: batch.shape === 'bevelBox' ? 'box' as const : batch.shape }));
-    return named.filter(({ shape }) => !kind || shape === kind).flatMap(({ shape, data, count }) =>
-      Array.from({ length: count }, (_, index): RecordedShape => {
-        const at = (i: number) => data[index * INSTANCE_FLOATS + i];
-        return {
-          shape,
-          position: [at(3), at(7), at(11)],
-          size: [at(12), at(13), at(14)],
-          radius: at(15),
-          color: [at(16), at(17), at(18), at(19)],
-          up: [at(1), at(5), at(9)],
-          material: MATERIALS[at(20)],
-          seed: at(21),
-          glow: at(22),
-        };
-      }));
+    return this.batches.flatMap((batch) => {
+      const parts = batch.model && this.made.get(batch.model);
+      if (!parts) return recorded(batch);
+      return Array.from({ length: batch.count }, (_, i) => batch.data.subarray(i * INSTANCE_FLOATS, (i + 1) * INSTANCE_FLOATS))
+        .flatMap((group) => parts.flatMap((part) => recorded(part, group, group[22])));
+    }).filter(({ shape }) => !kind || shape === kind);
+  }
+
+  /** The real one, but nothing is baked: a test sees every shape of a model. */
+  override still(name: string, _bake: unknown, draw: (renderer: Renderer3D) => void, state?: unknown) {
+    super.still(name, (all) => {
+      const batches = all.filter(({ count }) => count > 0);
+      for (const { shape, data, count } of batches) {
+        const used = data.subarray(0, count * INSTANCE_FLOATS);
+        if (!used.every((value, i) => Number.isFinite(value) && (i % INSTANCE_FLOATS < 12 || i % INSTANCE_FLOATS > 14 || value >= 0))) {
+          throw new Error(`still: ${name} has a ${shape} with a non-finite number or a negative size`);
+        }
+      }
+      const model: Model = {
+        vertices: new Float32Array(0),
+        indices: new Uint32Array(batches.reduce((sum, batch) => sum + batch.count * trianglesOf(batch).count, 0)),
+      };
+      this.made.set(model, batches);
+      return model;
+    }, draw, state);
+  }
+
+  /** `still`: those of the triangles that belong to models. */
+  override stats(): SceneStats & { still: number } {
+    const models = this.batches.filter(({ model }) => model);
+    return { ...super.stats(), still: models.reduce((sum, { model, count }) => sum + (count * model!.indices.length) / 3, 0) };
   }
 
   protected override write(batch: Batch, ...values: [

@@ -2,7 +2,7 @@
 import { ids } from './catalogue';
 import { Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
-import { fullRounds, otherViews, phone, roundOf } from './games';
+import { drafts, fullRounds, otherViews, phone, roundOf } from './games';
 import { requested, runsOnce, WITNESS } from './selection';
 
 /** E2E_GAMES limits a run to some games: see selection.ts. */
@@ -12,7 +12,7 @@ async function playable(driver: Driver) {
   // The two checks of the inputs can take 48 s each on the phone, more than the 90 s of the configuration. The rest gets
   // 60 s: whole phone tests that passed took 21 to 34 s in CI. So a game that does not answer fails with the message of the check.
   test.setTimeout(60_000 + 2 * driver.effectLimit);
-  await driver.openFromCatalogue();
+  await driver.open(drafts);
   await driver.start();
   await driver.expectDrawn();
   await driver.expectNoOverflow('round');
@@ -40,7 +40,7 @@ test('the catalogue lists every game', async ({ page }) => {
   const cards = page.locator('a.card');
   await expect(cards.first()).toBeVisible();
   const links = await cards.evaluateAll((elements) => elements.map((element) => element.getAttribute('href')));
-  expect(links.sort()).toEqual(ids.map((id) => `#/jeu/${id}`));
+  expect(links.sort()).toEqual(ids.filter((id) => !drafts.has(id)).map((id) => `#/jeu/${id}`));
 });
 
 // When a round ends on a swipe, the next touch is on "Rejouer" and has to count.
@@ -86,7 +86,7 @@ test.describe('full round', () => {
     if (!played.includes(id)) continue;
     test(id, async ({ page }) => {
       const driver = new Driver(page, 'phone', id);
-      await driver.openFromCatalogue();
+      await driver.open(drafts);
       await play(roundOf(page, driver));
       await driver.expectEnded();
       await driver.screenshot('end');
