@@ -16,8 +16,11 @@ const FRAME = 100;
 const PACE = 80;
 /** Frames before the first gesture, for each gesture, then after the last one: the answer can be a movement. */
 const FRAMES = { before: 5, gesture: 3, after: 5 };
-/** Gestures before each comparison: a few are enough for nearly every game, and the last ones are for a game that answers in some places only. */
-const TURNS = [4, 8];
+/**
+ * Gestures before each comparison: a few are enough for nearly every game, and the last ones are for a game that answers in some places only. A gesture and
+ * its opposite are never between the same two looks: the second one can undo the first, as two arrows do on both sides of a choice. twins.unit.ts checks it.
+ */
+export const TURNS = [3, 3, 3, 3];
 /** Fewer changed pixels than this is noise. */
 const NOISE = 50;
 /** A share of the pixels: a few small shapes. */
