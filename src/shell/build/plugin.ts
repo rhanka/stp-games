@@ -17,6 +17,14 @@ export interface CataloguePlugin extends Plugin {
   cards(): Promise<CatalogueData['cards']>;
 }
 
+/** The games run here without a page: a sheet that one of them brings says nothing. Those that are read as text keep their `?raw`. */
+const noStyle: Plugin = {
+  name: 'stp-games:no-style',
+  enforce: 'pre',
+  resolveId: (id) => (id.endsWith('.css') ? '\0no-style' : null),
+  load: (id) => (id === '\0no-style' ? '' : null),
+};
+
 type Made = { data: CatalogueData & { spare: CatalogueData['pictures'] }; files: string[] };
 /** A fresh start for each language: a game reads its texts as it is loaded. */
 const SOURCES = { fr: 'catalogue.ts', en: 'catalogue.en.ts' } as const satisfies Record<Language, string>;
@@ -32,7 +40,7 @@ export function gameCatalogue(): CataloguePlugin {
 
   async function make(themeFile: string, language: Language): Promise<Made> {
     const sheets = [themeFile, `${root}/${GAMES}`];
-    const { module, dependencies } = await runnerImport<Pick<typeof import('./catalogue.ts'), 'describeGames' | 'withoutBox' | 'behindBox'>>(`${root}/src/shell/build/${SOURCES[language]}`, { root, logLevel: 'warn' });
+    const { module, dependencies } = await runnerImport<Pick<typeof import('./catalogue.ts'), 'describeGames' | 'withoutBox' | 'behindBox'>>(`${root}/src/shell/build/${SOURCES[language]}`, { root, logLevel: 'warn', plugins: [noStyle] });
     const data = module.describeGames((await Promise.all(sheets.map((file) => readFile(file, 'utf8')))).join('\n'));
     return { data: { ...data, pictures: module.withoutBox(data.pictures), spare: module.behindBox(data.pictures) }, files: [...dependencies, ...sheets] };
   }

@@ -12,7 +12,7 @@ import { imageOf } from './image';
 import { MESSAGE_ID } from './components';
 import { NO_VIEW, openView, type OpenedView } from './openView';
 import {
-  flatRatio, type Placed, type Size, LARGE, type Large, paperBeside, placeBoard, placeForHands, placeWide, TOAST, WIDE,
+  flatRatio, type Placed, type Size, LARGE, type Large, paperBeside, placeBoard, placeForHands, placeForPanel, placeWide, TOAST, WIDE,
 } from './placeBoard';
 
 interface GameCanvasProps {
@@ -22,6 +22,8 @@ interface GameCanvasProps {
   children?: ComponentChildren;
   /** Buttons beside the box, in the room that it leaves on the stage. Null or nothing: the box is in the middle of the stage. */
   controls?: ComponentChildren;
+  /** The game has a panel of its own: the picture fills the stage. */
+  filled?: boolean;
   /** What is said over the scene, against the box. */
   message?: ComponentChildren;
   /** The player has touched the board. */
@@ -35,10 +37,10 @@ const lastRounds = new WeakMap<Session, { round: number; level?: GLRendererInit[
  * Connects the canvas, the input and the frame loop to a session. The text of the `Message` describes it. The box of the game is as
  * large as the stage allows, and the buttons take the room that it leaves. A scene is drawn on the whole screen, behind the bar and the
  * message. A flat board is a card on the painted table of the page: the canvas has the size of the box, or shows only that part.
- * A game of two fingers has the whole screen in 2D too: a thumb plays from the very edge of it. So has a game with `meta.wide` on a screen held
- * flat: its box is then the stage, whose shape it is told.
+ * A game of two fingers has the whole screen in 2D too: a thumb plays from the very edge of it. So has a game with a panel, which finds the place
+ * of the box in `--box-left`, `--box-top` and `--box-width`. So has a game with `meta.wide` on a screen held flat: its box is then the stage, whose shape it is told.
  */
-export function GameCanvas({ meta, session, children, controls, message, onTouch }: GameCanvasProps) {
+export function GameCanvas({ meta, session, children, controls, filled = false, message, onTouch }: GameCanvasProps) {
   const stage = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -85,7 +87,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
     const draw = () => untracked(frame);
 
     let shown: OpenedView<GLRenderer>;
-    const covers = () => shown.scene || hands || isWide();
+    const covers = () => shown.scene || hands || filled || isWide();
     try {
       shown = openView(session, (scene, events) => {
         if (scene && !session.scene) throw new Error(`${meta.id} has a scene but gives no 3D renderer`);
@@ -102,6 +104,8 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       }, draw);
     } catch (error) {
       console.error(error);
+      // The texts and the controls of a panel are enough to play.
+      if (filled) return followSession(session, () => {});
       session.block(NO_VIEW);
       return () => session.block(null);
     }
@@ -133,7 +137,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       const shown = row.width > 0 && row.height > 0;
       const wide = isWide() ? placeWide(stage, meta.wide!.height, shown ? measure(true) : null, !container.closest('.play-lesson')) : null;
       if (meta.wide) tell(wide?.shape ?? { ...meta.view, wide: false, over: { left: 0, right: 0 } });
-      const placed = wide ?? (hands ? placeForHands(stage, view, shown ? measure(true) : null, (window.innerWidth - stage.width) / 2, largeAs())
+      const placed = wide ?? (filled ? placeForPanel(stage, view) : hands ? placeForHands(stage, view, shown ? measure(true) : null, (window.innerWidth - stage.width) / 2, largeAs())
         : shown ? placeBoard(stage, view, row, measure(true), says) : placeBoard(stage, view, null, null, says));
       const { controls, message } = placed;
       container.classList.toggle('stage-under', controls?.at === 'below');
@@ -156,7 +160,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
 
     /** A board seen in 2D is a card on the table, also when its canvas covers the screen. */
     const lay = () => {
-      const open = hands || isWide();
+      const open = hands || filled || isWide();
       container.classList.toggle('stage-flat', !open && (whole === false || flat));
       element.style.clipPath = whole && cut && !open ? (flat ? cut : 'inset(0)') : '';
     };
@@ -176,6 +180,12 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       for (const { style } of [box, element]) {
         style.left = `${placed.left}px`;
         style.top = `${placed.top}px`;
+      }
+      if (filled) {
+        const { style } = container.parentElement!;
+        style.setProperty('--box-left', `${placed.left}px`);
+        style.setProperty('--box-top', `${placed.top}px`);
+        style.setProperty('--box-width', `${size.width}px`);
       }
       if (whole !== covers()) {
         whole = covers();
@@ -273,7 +283,7 @@ export function GameCanvas({ meta, session, children, controls, message, onTouch
       renderer.dispose();
       session.block(null);
     };
-  }, [meta, session, says]);
+  }, [meta, session, says, filled]);
 
   return (
     <div class="stage" ref={stage}>

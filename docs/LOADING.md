@@ -114,7 +114,7 @@ list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>`
 | --- | --- |
 | After the first display | the picture of the week, the shelf, the boxes near the screen (`loading="lazy"`), in the light of the moment |
 | At the start of a game | its place, the shadows and the three characters: 28 to 42 kB |
-| At the install of the worker | all of them, for both lights, with the rest of the version: 350 kB. The device can change its light without a connection |
+| At the install of the worker | all of them, for both lights, with the rest of the version: 387 kB. The device can change its light without a connection |
 
 They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
@@ -161,7 +161,7 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | One picture: featured game, place, character, box, shadows, part, shelf | 28, 18, 10, 8, 6.5, 5, 2.5 kB |
 | Small game | 40 kB |
 | Petit Saut, a small game with its own limit | 80 kB |
-| One part of a game, not counted in its game | 15 kB |
+| One part of a game, or what it shows later (`later.ts`), not counted in the game | 15 kB |
 | Large game | 8 MB, and 2 MB for one file |
 
 A small game above 40 kB stops the build, unless `OWN_LIMITS` in `src/pwa/packs.ts` gives it a limit, with the reason. Only Petit Saut has one: it is
@@ -181,9 +181,9 @@ from an official Node, as on GitHub. The Node of a Linux distribution can show 0
 | The sound, engine and music | 10.6 |
 | Painted pictures by day, with the 26 boxes, two of them again in English, and the two parts | 236.8 |
 | Painted pictures in the evening, with the same boxes and parts | 244.9 |
-| All of them once, with their addresses | 350.2 |
-| Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces | 30.0 |
-| All the games, with these scripts and the 3D part once | 555.1 |
+| All of them once, with their addresses | 386.7 |
+| Scripts shared by several games: camera, picking, colours, the steps of a slow device, the table and its pieces | 30.6 |
+| All the games, with these scripts and the 3D part once | 598.3 |
 
 The build leaves out of the page the thousand variables of the design system that nothing reads (`src/shell/build/variables.ts`), the comments and the
 indentation of the sheets (`src/shell/build/sheets.ts`), and the texts of the language that is not shown.
