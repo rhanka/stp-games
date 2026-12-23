@@ -34,19 +34,27 @@ export interface Camera {
   readonly views: readonly EyeView[];
 }
 
+/** Smallest and largest x, y and z, in metres. */
+export interface Box3 {
+  readonly min: Vec3;
+  readonly max: Vec3;
+}
+
 /** Look of a scene. Keep it in a constant, or rebuild it only when the theme changes. */
 export interface SceneLook {
   /** Light and air of the place, from moods.ts. Default: `NEUTRAL`, where a level face in the light keeps the colour of the theme. */
   mood?: Mood;
   /** What is seen behind the scene. Default: the one of the mood, else a soft gradient made from `background`. */
   backdrop?: Backdrop;
+  /** Part of the scene that casts and receives shadows. Default: what the camera shows of it, up to 48 metres. */
+  stage?: Box3;
   /** Colour behind the scene when neither the mood nor the look has a backdrop. Default: `theme.background`. */
   background?: Color;
   /** Direction from the scene to the light, of any length. Default: the one of the mood. */
   light?: Vec3;
   /** Only for the simple rendering of a device without the lights: light left on the faces turned away, from 0 to 1. Default: 0.55. */
   ambient?: number;
-  /** Colour of the soft shadows; its alpha is their strength. Default: the darkest colour of the theme. */
+  /** Colour of the soft discs of `shadow`; its alpha is their strength. Default: the darkest colour of the theme. */
   shadow?: Color;
   /**
    * The scene fades into `color` (default: what is behind it) from `near` to `far`, in metres along the axis of the camera.
@@ -93,6 +101,9 @@ export interface Renderer3D {
   /** Axis along y, the tip up. */
   cone(x: number, y: number, z: number, radius: number, height: number, color: Color): void;
   sphere(x: number, y: number, z: number, radius: number, color: Color): void;
-  /** Soft shadow lying on a horizontal surface at height `y`: a disc, or a stadium when the sides differ. */
+  /**
+   * Soft shadow lying on a horizontal surface at height `y`: a disc, or a stadium when the sides differ. It draws nothing where the
+   * real shadows are, and stays for what is far away and for the devices without them.
+   */
   shadow(x: number, y: number, z: number, width: number, depth: number): void;
 }

@@ -6,7 +6,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 /** Accepts every call: only the context events matter here. */
 const fakeContext = () => new Proxy({}, {
-  get: (_, name) => (name === 'isContextLost' ? () => false : /^[A-Z0-9_]+$/.test(String(name)) ? 1 : () => (name === 'getExtension' ? null : {})),
+  get: (_, name) => (name === 'isContextLost' ? () => false : name === 'checkFramebufferStatus' ? () => 1 : /^[A-Z0-9_]+$/.test(String(name)) ? 1 : () => (name === 'getExtension' ? null : {})),
   set: () => true,
 });
 
@@ -38,7 +38,7 @@ it('reports a lost context, asks for its return, then reports the return', () =>
 
 /**
  * Refuses the programs whose numbers are in `refused`, and knows the objects that are left. From 1: the 2D one, the soft discs, the
- * lights, the backdrop; the simple rendering comes after a refused one of the lights.
+ * lights, the backdrop, the two maps; the simple rendering comes after a refused one of the lights.
  */
 function countingContext() {
   const live = new Set<object>();
@@ -62,7 +62,7 @@ function countingContext() {
   return { gl, context };
 }
 
-it.each([[[1]], [[2]], [[3, 4]], [[4, 5]]])('leaves nothing on the context when the programs %j fail, and can then open in 2D', (refused) => {
+it.each([[[1]], [[2]], [[3, 4]], [[4, 5]], [[5, 6]], [[6, 7]]])('leaves nothing on the context when the programs %j fail, and can then open in 2D', (refused) => {
   const { gl, context } = countingContext();
   const { create } = setup(gl);
   context.refused = refused;

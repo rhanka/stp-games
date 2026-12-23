@@ -22,6 +22,8 @@ export interface Backdrop {
 export interface Mood {
   /** The main light. `direction` goes to the light, `soft` is the radius of the edge of a shadow in metres. */
   key: { direction: Vec3; color: Light; soft: number };
+  /** Share of the main light that a shadow takes away, from 0 to 1. */
+  shadow: number;
   /** The main light is a lamp over the origin: full up to `full` metres, then less, down to the share `rest` at `end`. */
   pool?: { full: number; end: number; rest: number };
   /** Light from above, then the one sent back by the ground. */
@@ -49,6 +51,7 @@ const SUN: Vec3 = [-0.62, 0.5, -0.6];
 /** The table, dark theme. */
 export const EVENING: Mood = {
   key: { direction: [-0.52, 0.74, -0.42], color: [2.45, 1.72, 1.06], soft: 0.07 },
+  shadow: 1,
   pool: { full: 3.8, end: 12, rest: 0.1 },
   sky: [0.24, 0.265, 0.36],
   bounce: [0.3, 0.19, 0.12],
@@ -68,6 +71,7 @@ export const EVENING: Mood = {
 /** The table, light theme. */
 export const DAY: Mood = {
   key: { direction: [-0.56, 0.7, -0.44], color: [2.5, 2.28, 1.92], soft: 0.12 },
+  shadow: 1,
   pool: { full: 6, end: 16, rest: 0.7 },
   sky: [0.44, 0.5, 0.6],
   bounce: [0.42, 0.34, 0.26],
@@ -84,6 +88,7 @@ export const DAY: Mood = {
 /** The garden. */
 export const GOLDEN: Mood = {
   key: { direction: SUN, color: [2.35, 1.42, 0.66], soft: 0.1 },
+  shadow: 1,
   sky: [0.34, 0.4, 0.74],
   bounce: [0.24, 0.2, 0.12],
   rim: { direction: [0.5, 0.5, -0.7], color: [0.5, 0.36, 0.42] },
@@ -103,6 +108,7 @@ export const GOLDEN: Mood = {
 /** Games not adapted yet, both themes: a level face in the light keeps the colour of the theme. */
 export const NEUTRAL: Mood = {
   key: { direction: [-0.5, 0.78, -0.38], color: [0.897, 0.846, 0.769], soft: 0.07 },
+  shadow: 0.55, // two colours that a rule tells apart must stay so in a shadow
   sky: [0.3, 0.34, 0.4],
   bounce: [0.27, 0.25, 0.23],
   rim: { direction: [0.66, 0.3, -0.68], color: [0.25, 0.28, 0.34] },
@@ -197,7 +203,7 @@ export function shade(mood: Mood, normal: Vec3, color: Color, { view = SEATED, l
   const light = [0, 1, 2].map((i) => {
     const base = toLinear(color[i]);
     const around = (mood.bounce[i] + (mood.sky[i] - mood.bounce[i]) * up) * air;
-    return (base + shine) * (mood.key.color[i] * facing * lit + around) + (base * 0.7 + 0.12) * mood.rim.color[i] * behind;
+    return (base + shine) * (mood.key.color[i] * facing * (1 - mood.shadow * (1 - lit)) + around) + (base * 0.7 + 0.12) * mood.rim.color[i] * behind;
   });
   return develop(mood, light as unknown as Light);
 }

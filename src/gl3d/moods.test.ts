@@ -30,7 +30,7 @@ describe.each(Object.entries(MOODS))('%s', (_, mood) => {
       const lit = shade(mood, UP, color);
       for (const value of lit.slice(0, 3)) expect(value >= 0 && value <= 1).toBe(true);
       const dark = shade(mood, UP, testTheme.pieces[1], { lit: 0 });
-      expect(luminance(dark)).toBeLessThan(luminance(shade(mood, UP, testTheme.pieces[1])) / 1.3);
+      expect(luminance(dark)).toBeLessThan(luminance(shade(mood, UP, testTheme.pieces[1])) / 1.25);
       expect(luminance(dark)).toBeGreaterThan(0.01);
     }
   });

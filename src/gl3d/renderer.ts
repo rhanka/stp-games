@@ -3,7 +3,8 @@ import type { Theme } from '../gl/types';
 import { VERTEX_FLOATS } from './geometry';
 import { invert, multiply } from './matrix';
 import { backdropOf, type Behind, type Mood, moodOf, unit } from './moods';
-import { INSTANCE_FLOATS, Scene, type SceneInit, sharedGeometry } from './scene';
+import { type Batch, INSTANCE_FLOATS, Scene, type SceneInit, sharedGeometry } from './scene';
+import { createFit, emptyBox, findStage, Maps } from './shadows';
 import {
   BACKDROP_FRAGMENT, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_FRAGMENT, LIT_VERTEX, PLAIN_FRAGMENT, PLAIN_VERTEX,
 } from './shaders';
@@ -12,6 +13,7 @@ import type { EyeView, Renderer3D, SceneLook, Vec3 } from './types';
 const DEFAULT_LIGHT: Vec3 = [-0.45, 0.8, 0.4];
 const DEFAULT_AMBIENT = 0.55;
 const NONE: Vec3 = [0, 0, 0];
+const NO_FIT = createFit();
 const INSTANCE_LAYOUT = [4, 4, 4, 4, 4];
 
 /** No limit in a uniform. */
@@ -56,13 +58,17 @@ export class SceneRenderer {
   /** What `mood` and `behind` were made from. */
   private lookFor: { look: SceneLook | undefined; theme: Theme } | null = null;
   private readonly eye = new Float64Array(4);
-  /** In the order of `scene.batches`. */
-  private buffers: { vertexArray: WebGLVertexArrayObject; instances: WebGLBuffer }[] = [];
+  private maps: Maps | null = null;
+  private readonly stage = emptyBox();
+  private readonly solids: Batch[];
+  /** In the order of `scene.batches`. `data` is what the graphics card holds. */
+  private buffers: { vertexArray: WebGLVertexArrayObject; instances: WebGLBuffer; data: Float32Array }[] = [];
 
   /** The context needs a depth buffer. */
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
     this.gl = gl;
     this.scene = new Scene(init);
+    this.solids = this.scene.batches.filter(({ shape, translucent }) => !translucent && shape !== 'shadow');
     this.setup();
   }
 
@@ -82,6 +88,7 @@ export class SceneRenderer {
     } catch (error) {
       this.failure = error;
       this.backdrop = null;
+      this.maps = null;
       try {
         this.solid = this.link(PLAIN_VERTEX, PLAIN_FRAGMENT);
       } catch (plainError) {
@@ -114,7 +121,7 @@ export class SceneRenderer {
         gl.vertexAttribDivisor(index + 2, 1);
         offset += size;
       });
-      return { vertexArray, instances };
+      return { vertexArray, instances, data: new Float32Array(0) };
     });
     gl.bindVertexArray(null);
   }
@@ -124,8 +131,10 @@ export class SceneRenderer {
     this.solid = this.link(LIT_VERTEX, LIT_FRAGMENT);
     try {
       this.backdrop = this.link(BACKDROP_VERTEX, BACKDROP_FRAGMENT);
+      this.maps = new Maps(this.gl);
     } catch (error) {
       this.gl.deleteProgram(this.solid.program);
+      if (this.backdrop) this.gl.deleteProgram(this.backdrop.program);
       throw error;
     }
   }
@@ -139,19 +148,21 @@ export class SceneRenderer {
     draw(scene);
 
     const { batches, camera, look } = scene;
+    let moved = false;
+    for (let i = 0; i < batches.length; i++) if (this.upload(batches[i], buffers[i]) && this.solids.includes(batches[i])) moved = true;
+    if (camera) {
+      this.chooseMood(look, theme);
+      // Before the canvas is cleared: a phone loses time when it leaves a picture half drawn.
+      if (this.maps && (look?.stage || findStage(this.stage, this.solids, camera))) {
+        this.maps.update(look?.stage ?? this.stage, this.mood.key.direction, moved, this.drawSolids);
+      }
+      this.setLook(look, theme, width, height);
+    }
+
     const background = look?.background ?? theme.background;
     gl.clearColor(background[0], background[1], background[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (!camera) return;
-    this.setLook(look, theme, width, height);
-
-    for (let i = 0; i < batches.length; i++) {
-      const { data, count } = batches[i];
-      if (count === 0) continue;
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffers[i].instances);
-      // A new store each time: the card may still be reading the one of the last frame.
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW, 0, count * INSTANCE_FLOATS);
-    }
 
     if (this.backdrop) {
       gl.viewport(0, 0, width, height);
@@ -166,6 +177,37 @@ export class SceneRenderer {
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.DEPTH_TEST);
   }
+
+  /** Sends the instances of a batch when they differ from the ones that the graphics card holds, and says whether they did. */
+  private upload({ data, count }: Batch, buffer: { instances: WebGLBuffer; data: Float32Array }): boolean {
+    const { gl } = this;
+    const length = count * INSTANCE_FLOATS;
+    if (buffer.data.length === length) {
+      let same = 0;
+      while (same < length && buffer.data[same] === data[same]) same++;
+      if (same === length) return false;
+      buffer.data.set(data.subarray(0, length));
+    } else {
+      buffer.data = data.slice(0, length);
+    }
+    if (length === 0) return true;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer.instances);
+    // A new store each time: the card may still be reading the one of the last frame.
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW, 0, length);
+    return true;
+  }
+
+  /** Every opaque instance, with the current program. */
+  private readonly drawSolids = () => {
+    const { gl, scene: { batches }, buffers } = this;
+    const { ranges } = sharedGeometry();
+    for (let i = 0; i < batches.length; i++) {
+      const { shape, count } = batches[i];
+      if (count === 0 || !this.solids.includes(batches[i])) continue;
+      gl.bindVertexArray(buffers[i].vertexArray);
+      gl.drawElementsInstanced(gl.TRIANGLES, ranges[shape].count, gl.UNSIGNED_SHORT, ranges[shape].first * 2, count);
+    }
+  };
 
   private drawView(eye: EyeView, width: number, height: number) {
     const { gl, scene, buffers } = this;
@@ -216,14 +258,18 @@ export class SceneRenderer {
     gl.uniform4f(at.eye, x, y, z, w);
   }
 
+  private chooseMood(look: SceneLook | undefined, theme: Theme) {
+    if (this.lookFor?.look === look && this.lookFor?.theme === theme) return;
+    this.lookFor = { look, theme };
+    this.mood = moodOf(look);
+    this.behind = backdropOf(look, theme);
+  }
+
   /** Sets every uniform that stays the same for all the eyes of a frame. A program ignores those it does not have. */
   private setLook(look: SceneLook | undefined, theme: Theme, width: number, height: number) {
-    if (this.lookFor?.look !== look || this.lookFor?.theme !== theme) {
-      this.lookFor = { look, theme };
-      this.mood = moodOf(look);
-      this.behind = backdropOf(look, theme);
-    }
     this.setFog(this.disc, look, theme);
+    this.setShadowPlace(this.disc);
+    this.gl.uniform1f(this.disc.at.mapped, this.maps ? 1 : 0);
     this.setFog(this.solid, look, theme);
     if (!this.backdrop) {
       const { gl, solid: { at } } = this;
@@ -233,6 +279,8 @@ export class SceneRenderer {
       return;
     }
     this.setMood();
+    this.setShadowPlace(this.solid);
+    this.setMaps(this.maps!);
     this.setScreen(this.solid, width, height);
     this.setScreen(this.backdrop, width, height);
   }
@@ -247,6 +295,29 @@ export class SceneRenderer {
     // Without a colour of its own, the scene melts into the backdrop: alpha 0 says so to the lit shader.
     if (this.backdrop) gl.uniform4f(at.fogColor, color[0], color[1], color[2], fog?.color ? 1 : 0);
     else gl.uniform3f(at.fogColor, color[0], color[1], color[2]);
+  }
+
+  private setShadowPlace({ at }: Program) {
+    const { gl } = this;
+    const { axes, shadowFrom, shadowScale } = this.maps?.fit ?? NO_FIT;
+    gl.uniformMatrix3fv(at.lightAxes, false, axes);
+    gl.uniform3f(at.shadowFrom, shadowFrom[0], shadowFrom[1], shadowFrom[2]);
+    gl.uniform3f(at.shadowScale, shadowScale[0], shadowScale[1], shadowScale[2]);
+  }
+
+  /** The lit program is the current one. */
+  private setMaps({ fit: { heightFrom, heightSide, low, range }, shadowTexel, heightTexel }: Maps) {
+    const { gl, mood: { key, shadow, occlusion: { radius, strength } }, solid: { at } } = this;
+    /** Level of the height map where one point is as wide as this. */
+    const level = (metres: number) => Math.min(6, Math.max(0, Math.log2(metres / heightTexel)));
+    gl.uniform1i(at.shadowMap, Maps.SHADOW_UNIT);
+    gl.uniform1i(at.heights, Maps.HEIGHT_UNIT);
+    gl.uniform1f(at.shadowTexel, shadowTexel);
+    gl.uniform1f(at.softness, Math.max(key.soft, 1.5 * shadowTexel));
+    gl.uniform1f(at.shadowDepth, shadow);
+    gl.uniform4f(at.heightBox, heightFrom[0], heightFrom[1], 1 / heightSide, low);
+    gl.uniform1f(at.heightRange, range);
+    gl.uniform4f(at.corner, radius, strength, level(radius * 0.6), level(radius * 1.1));
   }
 
   /** The lit program is the current one. */
@@ -287,7 +358,7 @@ export class SceneRenderer {
   private link(vertex: string, fragment: string): Program {
     const program = link(this.gl, vertex, fragment);
     const at: Record<string, WebGLUniformLocation | null> = {};
-    for (const [, name] of (vertex + fragment).matchAll(/^uniform (?:\w+ )?\w+ (\w+);/gm)) at[name] = this.gl.getUniformLocation(program, name);
+    for (const [, name] of (vertex + fragment).matchAll(/^uniform \w+ (\w+);/gm)) at[name] = this.gl.getUniformLocation(program, name);
     return { program, at };
   }
 }

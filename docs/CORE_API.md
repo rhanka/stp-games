@@ -138,13 +138,16 @@ input(event) {
 
 - Units are metres, right-handed, y up, forward along -z, as in WebXR. Angles are in radians, counterclockwise.
   `x`, `y`, `z` is the centre of a shape. Cylinders and cones stand along y: turn a group to lay them down.
-- Shapes: `box` (rounded with a radius), `cylinder`, `cone`, `sphere`, and `shadow`, a soft blob. There is no shadow map.
+- Shapes: `box` (rounded with a radius), `cylinder`, `cone`, `sphere`, and `shadow`, a soft blob.
   Call order does not matter. An alpha below 1 is translucent and unsorted: keep it for a highlight or a ghost piece.
 - Triangles per shape: box 12, rounded box 108, cylinder 60, cone 30, sphere 196. Use plain boxes for small details.
 - Light: `look.mood` is one of `EVENING`, `DAY`, `GOLDEN` or `NEUTRAL` (the default) from `../../gl3d/moods`. In `NEUTRAL` a level face in
   the light keeps the colour of the theme within 8 levels out of 255 (15 for the brightest colours, white becomes `f1f1f1`); the three
   others give deeper colours. `look.light` only turns the main light. `shade(mood, normal, color)` gives the colour on the screen, to
   measure a contrast in a test.
+- Shadows: every opaque shape casts and receives them, and corners go dark by themselves, without a line in the game. They cover what the
+  camera shows, up to 48 metres; `look.stage` chooses another box, and a smaller one gives sharper shadows. Glass casts nothing.
+  `shadow()` then draws nothing where the real shadows are: keep calling it for far things and for the devices without them.
 - Behind the scene: the backdrop of the mood or `look.backdrop`, else a soft gradient around `look.background` on which `text` and
   `textSecondary` stay readable. `look.fog` melts the scene into it.
 - A device that cannot run the lights draws the scene with one plain light, and the shell tells the player.

@@ -26,6 +26,7 @@ function fakeContext(broken?: string) {
         calls.push({ name, args });
         if (name === 'isContextLost') return false;
         if (name === 'getExtension') return null;
+        if (name === 'checkFramebufferStatus') return broken === 'framebuffer' ? 'FRAMEBUFFER_UNSUPPORTED' : 'FRAMEBUFFER_COMPLETE';
         if (name === 'getUniformLocation') return { program: args[0], uniform: args[1] };
         if (name === 'shaderSource') sources.set(args[0], args[1] as string);
         if (name === 'attachShader') sources.set(args[0], (sources.get(args[0]) ?? '') + sources.get(args[1]));
@@ -77,11 +78,16 @@ it('draws what is behind the scene, the scene in its area, then the 2D shapes ov
   calls.length = 0;
   renderer.frame(flat, solid);
   expect(named('drawElementsInstanced', 'drawArrays').map(({ name, args }) => [name, args.at(-1)])).toEqual([
+    // The opaque shapes seen by the light, then from above.
+    ['drawElementsInstanced', 2], ['drawElementsInstanced', 2],
     ['drawArrays', 3], ['drawElementsInstanced', 2], ['drawElementsInstanced', 1], ['drawElementsInstanced', 1], ['drawArrays', 6],
   ]);
-  // One clear, before the scene: the 2D renderer must not erase it.
-  expect(named('clear').map(({ args }) => args)).toEqual([[3]]);
-  expect(named('viewport').map(({ args }) => args)).toEqual([[0, 0, 200, 400], [0, 100, 200, 300], [0, 0, 200, 400]]);
+  // The two maps, then one clear of the canvas, before the scene: the 2D renderer must not erase it.
+  expect(named('clear').map(({ args }) => args)).toEqual([[2], [1], [3]]);
+  expect(named('viewport').map(({ args }) => args)).toEqual([
+    [0, 0, 1024, 1024], [0, 0, 256, 256], [0, 0, 200, 400], [0, 100, 200, 300], [0, 0, 200, 400],
+  ]);
+  expect(named('bindFramebuffer').at(-1)!.args).toEqual(['FRAMEBUFFER', null]);
 });
 
 it('follows a new logical size', () => {
@@ -90,7 +96,7 @@ it('follows a new logical size', () => {
   renderer.resize(200, 200, 1);
   calls.length = 0;
   renderer.frame(flat, solid);
-  expect(named('viewport').map(({ args }) => args)).toEqual([[0, 0, 200, 200], [0, 50, 100, 150], [0, 0, 200, 200]]);
+  expect(named('viewport').map(({ args }) => args).slice(-3)).toEqual([[0, 0, 200, 200], [0, 50, 100, 150], [0, 0, 200, 200]]);
 });
 
 it('gives the 2D renderer its state back', () => {
@@ -103,7 +109,8 @@ it('gives the 2D renderer its state back', () => {
       before.findLast(({ name, args }) => (name === 'enable' || name === 'disable') && args[0] === capability)?.name;
     return {
       program: last('useProgram'), vertexArray: last('bindVertexArray'), buffer: last('bindBuffer'), depthMask: last('depthMask'),
-      capabilities: ['BLEND', 'DEPTH_TEST', 'CULL_FACE', 'POLYGON_OFFSET_FILL'].map(enabled),
+      blending: last('blendEquation'), unit: last('activeTexture'), frame: last('bindFramebuffer'),
+      capabilities: ['BLEND', 'DEPTH_TEST', 'CULL_FACE', 'POLYGON_OFFSET_FILL', 'SCISSOR_TEST'].map(enabled),
     };
   };
   renderer.frame(flat);
@@ -112,7 +119,8 @@ it('gives the 2D renderer its state back', () => {
   const after = stateAt2D();
   expect([after.program, after.vertexArray, after.buffer]).toEqual([alone.program, alone.vertexArray, alone.buffer]);
   expect(after.depthMask).toEqual([true]);
-  expect(after.capabilities).toEqual(['enable', 'disable', 'disable', 'disable']);
+  expect(after.capabilities).toEqual(['enable', 'disable', 'disable', 'disable', 'disable']);
+  expect([after.blending, after.unit, after.frame]).toEqual([['FUNC_ADD'], ['TEXTURE0'], ['FRAMEBUFFER', null]]);
 });
 
 it('uploads only the instances of the frame', () => {
@@ -120,6 +128,27 @@ it('uploads only the instances of the frame', () => {
   calls.length = 0;
   renderer.frame(flat, solid);
   expect(named('bufferData').map(({ args }) => args.at(-1))).toEqual([40, 20, 20]);
+});
+
+it('draws the maps again only when something opaque, the light or the frame of the maps has changed', () => {
+  const { calls, named, renderer } = setup(true);
+  const scene = (x: number, ghost: number, look?: SceneLook) => (r3: Renderer3D) => {
+    r3.begin(camera, look);
+    r3.box(0, 0, 0, 4, 1, 4, testTheme.surface);
+    r3.box(x, 1, 0, 1, 1, 1, testTheme.accent);
+    r3.sphere(ghost, 1, 0, 1, [1, 1, 1, 0.5]);
+  };
+  const maps = (draw: (r3: Renderer3D) => void) => {
+    calls.length = 0;
+    renderer.frame(flat, draw);
+    return { drawn: named('generateMipmap').length, sent: named('bufferData').length };
+  };
+  expect(maps(scene(0, 0))).toEqual({ drawn: 1, sent: 2 });
+  expect(maps(scene(0, 0))).toEqual({ drawn: 0, sent: 0 });
+  expect(maps(scene(0, 1))).toEqual({ drawn: 0, sent: 1 }); // glass casts nothing
+  expect(maps(scene(0.5, 1))).toEqual({ drawn: 1, sent: 1 });
+  expect(maps(scene(0.5, 1, { light: [1, 1, 1] }))).toEqual({ drawn: 1, sent: 0 });
+  expect(maps(scene(0.5, 1, { light: [1, 1, 1], stage: { min: [-1, 0, -1], max: [1, 2, 1] } }))).toEqual({ drawn: 1, sent: 0 });
 });
 
 it('clears the canvas even when the scene has no camera', () => {
@@ -132,13 +161,16 @@ it('clears the canvas even when the scene has no camera', () => {
 
 it('builds its programs and buffers again after a lost context', () => {
   const { calls, canvas, named, renderer } = setup(true);
-  const created = () => named('createProgram', 'createBuffer', 'createVertexArray').length;
+  renderer.frame(flat, solid);
+  const created = () => named('createProgram', 'createBuffer', 'createVertexArray', 'createTexture', 'createFramebuffer').length;
   const first = created();
   calls.length = 0;
   canvas.dispatchEvent(new Event('webglcontextrestored'));
   expect(created()).toBe(first);
   renderer.frame(flat, solid);
-  expect(named('drawElementsInstanced')).toHaveLength(3);
+  // Everything is sent and drawn again: the maps, then the scene.
+  expect(named('drawElementsInstanced')).toHaveLength(2 + 3);
+  expect(named('generateMipmap')).toHaveLength(1);
 });
 
 it('sets every uniform that its shaders declare, with the right type, whatever the look', () => {
@@ -148,24 +180,33 @@ it('sets every uniform that its shaders declare, with the right type, whatever t
       calls.length = 0;
       renderer.frame(flat, draw(look));
       const drawn = new Set(named('useProgram').map(({ args }) => args[0]));
-      expect(drawn.size).toBe(broken ? 3 : 4); // with the one of the 2D renderer
+      expect(drawn.size).toBe(broken ? 3 : 6); // with the one of the 2D renderer
       for (const program of drawn) {
-        const declared = [...sources.get(program)!.matchAll(/^uniform (\w+) (\w+);/gm)].map(([, type, name]) => `${type} ${name}`);
+        const declared = [...sources.get(program)!.matchAll(/^uniform (\w+) (\w+);/gm)].map(([, type, name]) => `${type.replace(/^sampler.*/, 'sampler')} ${name}`);
         const set = calls.flatMap(({ name, args }) => {
           const at = args[0] as { program?: unknown; uniform?: string } | undefined;
           if (!name.startsWith('uniform') || !at || at.program !== program) return [];
           expect(args.slice(1).flat().every((value) => typeof value !== 'number' || Number.isFinite(value))).toBe(true);
-          const type = { uniformMatrix4fv: 'mat4', uniform1f: 'float', uniform1i: 'int', uniform2f: 'vec2', uniform3f: 'vec3', uniform4f: 'vec4' }[name];
+          const type = {
+            uniformMatrix3fv: 'mat3', uniformMatrix4fv: 'mat4', uniform1f: 'float', uniform1i: 'sampler', uniform2f: 'vec2', uniform3f: 'vec3', uniform4f: 'vec4',
+          }[name];
           return [`${type} ${at.uniform}`];
         });
-        expect(declared.filter((uniform) => !uniform.startsWith('sampler') && !set.includes(uniform))).toEqual([]);
+        expect(declared.filter((uniform) => uniform !== 'sampler atlas' && !set.includes(uniform))).toEqual([]);
       }
     }
   }
 });
 
-it('keeps the simple rendering when the lights do not work, and says so once', () => {
-  const { calls, canvas, named, onSimple, renderer } = setup(true, LIGHTS);
+it.each([
+  ['the lights', LIGHTS],
+  ['the backdrop', 'gl_VertexID'],
+  ['the shadow map', 'max(shadowFrom.z'],
+  ['a framebuffer', 'framebuffer'],
+])('keeps the simple rendering when %s cannot work, and says so once', (_, broken) => {
+  const { calls, canvas, named, onSimple, renderer } = setup(true, broken);
+  const left = (kind: string) => named(`create${kind}`).length - named(`delete${kind}`).length;
+  expect(['Program', 'Texture', 'Framebuffer'].map(left)).toEqual([3, 1, 0]); // the 2D renderer, the discs, the simple rendering
   expect(onSimple).toHaveBeenCalledOnce();
   expect(onSimple.mock.calls[0][0]).toBeInstanceOf(Error);
   calls.length = 0;

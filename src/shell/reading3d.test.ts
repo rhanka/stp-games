@@ -39,6 +39,18 @@ describe.each(solid.map((module): [string, GameModule] => [module.meta.id, modul
       }));
     });
 
+    it('keeps things apart in a shadow too', () => {
+      const r3 = scene();
+      const mood = moodOf(r3.look);
+      const list = [...new Map(r3.shapes().filter(({ shape, color }) => shape !== 'shadow' && color[3] === 1)
+        .map(({ color }) => [String(color), color] as const)).values()];
+      const seen = list.map((color) => shade(mood, [0, 1, 0], color, { lit: 0, air: 0.8 }));
+      list.forEach((a, i) => list.slice(0, i).forEach((b, j) => {
+        const before = contrast(a, b);
+        if (before >= 3) expect(contrast(seen[i], seen[j])).toBeGreaterThan(before * 0.5);
+      }));
+    });
+
     it('keeps the texts written over what is behind the scene', () => {
       const { look } = scene();
       const { top, middle, bottom, light } = backdropOf(look, theme);

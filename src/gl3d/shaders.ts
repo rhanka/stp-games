@@ -26,6 +26,53 @@ vec3 turn(vec3 n) {
 }
 `;
 
+/** Where the maps of shadows.ts lie. */
+const LIGHT_PLACE = `
+uniform mat3 lightAxes;     // rows: right, up, towards the light
+uniform vec3 shadowFrom;    // smallest right and up, largest height towards the light
+uniform vec3 shadowScale;   // 1 / size of the box
+`;
+const HEIGHT_PLACE = `
+uniform vec4 heightBox;     // smallest x and z, 1 / side, lowest height
+uniform float heightRange;  // metres between 0 and 1
+`;
+/** 1 inside a map, 0 near its sides, where the shadows fade out. */
+const INSIDE = `
+float inside(vec2 at) {
+  vec2 off = abs(at - 0.5);
+  return 1.0 - smoothstep(0.43, 0.49, max(off.x, off.y));
+}
+`;
+
+/** What the light sees. A thing between the light and the box is brought to its side: it still casts its shadow. */
+export const SHADOW_VERTEX = `${INSTANCE}${LIGHT_PLACE}
+void main() {
+  vec3 at = lightAxes * place(shapePoint());
+  vec3 box = vec3(at.xy - shadowFrom.xy, max(shadowFrom.z - at.z, 0.0)) * shadowScale;
+  gl_Position = vec4(box * 2.0 - 1.0, 1.0);
+}`;
+
+export const SHADOW_FRAGMENT = `#version 300 es
+precision highp float;
+void main() {}`;
+
+/** The heights seen from above: the blend keeps the largest one. */
+export const HEIGHT_VERTEX = `${INSTANCE}${HEIGHT_PLACE}
+out float vHeight;
+void main() {
+  vec3 at = place(shapePoint());
+  vHeight = (at.y - heightBox.w) / heightRange;
+  gl_Position = vec4((at.xz - heightBox.xy) * heightBox.z * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+export const HEIGHT_FRAGMENT = `#version 300 es
+precision highp float;
+in float vHeight;
+out vec4 result;
+void main() {
+  result = vec4(clamp(vHeight, 0.0, 1.0), 0.0, 0.0, 1.0);
+}`;
+
 export const LIT_VERTEX = `${INSTANCE}
 uniform mat4 view;
 uniform mat4 projection;
@@ -96,7 +143,10 @@ float grit() {
 `;
 
 export const LIT_FRAGMENT = `#version 300 es
+#define TAPS 8
 precision highp float;
+precision highp sampler2D;
+precision highp sampler2DShadow;
 in vec3 vWorld;
 in vec3 vNormal;
 in float vDepth;
@@ -115,8 +165,51 @@ uniform vec4 hazeSun;       // colour added towards the sun, then the distance w
 uniform float hazeMost;
 uniform vec2 fog;           // start, 1 / length: the scene melts into what lies behind it
 uniform vec4 fogColor;      // alpha 0: the colour of the backdrop at the same place
+uniform sampler2DShadow shadowMap;
+uniform float shadowTexel;  // metres
+uniform float softness;     // radius of the edge of a shadow, metres
+uniform float shadowDepth;  // share of the main light that a shadow takes away
+uniform sampler2D heights;
+uniform vec4 corner;        // of the dark corners: radius in metres, strength, level of the near look, level of the far look
 out vec4 result;
-${SCREEN}
+${LIGHT_PLACE}${HEIGHT_PLACE}${INSIDE}${SCREEN}
+#if TAPS == 8
+const vec2 DISC[8] = vec2[8](vec2(-0.94, -0.40), vec2(0.35, -0.93), vec2(0.90, 0.38), vec2(-0.34, 0.93),
+                             vec2(0.0, 0.0), vec2(-0.45, 0.28), vec2(0.42, -0.26), vec2(0.20, 0.50));
+#else
+const vec2 DISC[4] = vec2[4](vec2(-0.6, -0.6), vec2(0.6, -0.6), vec2(0.6, 0.6), vec2(-0.6, 0.6));
+#endif
+
+/** Share of the main light that arrives here. */
+float shadowAt(vec3 n, float facing) {
+  vec3 p = lightAxes * (vWorld + n * shadowTexel * 1.5);
+  // Each comparison follows the slope of the surface: without it, a low sun draws stripes on the ground.
+  vec2 slope = -(lightAxes * n).xy / max(facing, 0.35);
+  float lit = 0.0;
+  for (int i = 0; i < TAPS; i++) {
+    vec2 o = DISC[i] * softness;
+    vec3 at = vec3(p.xy + o - shadowFrom.xy, shadowFrom.z - p.z - dot(slope, o) - shadowTexel * 0.6) * shadowScale;
+    lit += textureLod(shadowMap, at, 0.0);
+  }
+  return 1.0 - shadowDepth * (1.0 - lit / float(TAPS)) * inside((p.xy - shadowFrom.xy) * shadowScale.xy);
+}
+
+/** How much a thing hides that stands so many metres higher nearby. A bridge high over the ground hides nothing. */
+float hiddenBy(float above, float radius) {
+  return clamp(above / radius, 0.0, 1.0) * (1.0 - smoothstep(2.5, 4.5, above));
+}
+
+/** Share of the light around that arrives here: less in corners, gaps and at the foot of things. */
+float openAt(vec3 n) {
+  vec2 near = (vWorld.xz + n.xz * corner.x * 0.45 - heightBox.xy) * heightBox.z;
+  vec2 far = (vWorld.xz + n.xz * corner.x * 0.9 - heightBox.xy) * heightBox.z;
+  // Half a step of the map less: a flat ground must not hide itself.
+  float below = heightBox.w - vWorld.y - heightRange * 0.002;
+  float hidden = hiddenBy(textureLod(heights, near, corner.z).r * heightRange + below, corner.x * 0.9) * 0.62
+               + hiddenBy(textureLod(heights, far, corner.w).r * heightRange + below, corner.x * 1.2) * 0.5;
+  return (1.0 - corner.y * min(hidden, 1.0) * inside(near)) * (1.0 + 0.5 * min(n.y, 0.0));
+}
+
 void main() {
   vec3 base = vColor.rgb;
   vec3 n = normalize(vNormal);
@@ -124,8 +217,8 @@ void main() {
   float facing = dot(n, keyDir);
   // Never below 0: a power of a negative number is undefined.
   float edge = clamp(1.0 - dot(n, v), 0.0, 1.0);
-  float lit = 1.0;
-  float air = 1.0;
+  float lit = facing > 0.0 ? shadowAt(n, facing) : 0.0;
+  float air = openAt(n);
   vec3 key = keyColor * mix(1.0, pool.z, smoothstep(0.0, 1.0, (length(vWorld.xz) - pool.x) * pool.y));
   vec3 around = mix(bounce, sky, n.y * 0.5 + 0.5) * air;
 
@@ -198,7 +291,8 @@ void main() {
 }`;
 
 /** A soft disc under a shape. */
-export const DISC_VERTEX = `${PLAIN}
+export const DISC_VERTEX = `${PLAIN}${LIGHT_PLACE}${INSIDE}
+uniform float mapped;       // 1 when the scene has real shadows: the discs are then left out where they are
 out vec2 vPlane;
 flat out vec2 vHalf;
 flat out vec4 vColor;
@@ -206,7 +300,8 @@ void main() {
   vec4 eyePoint = view * vec4(place(position * size.xyz), 1.0);
   vPlane = position.xz * size.xz;
   vHalf = size.xz * 0.5;
-  vColor = vec4(color.rgb, color.a * (1.0 - fogAt(eyePoint)));
+  vec2 at = ((lightAxes * place(vec3(0.0))).xy - shadowFrom.xy) * shadowScale.xy;
+  vColor = vec4(color.rgb, color.a * (1.0 - fogAt(eyePoint)) * (1.0 - mapped * inside(at)));
   gl_Position = projection * eyePoint;
 }`;
 
