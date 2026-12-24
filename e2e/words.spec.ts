@@ -32,13 +32,14 @@ for (const [language, locale, play] of [['fr', 'fr-CA', 'Jouer'], ['en', 'en-CA'
 const SIDES = [{ width: 740, height: 412 }, { width: 740, height: 360 }, { width: 568, height: 320 }];
 const placesOf = (id: string) => (JSON.parse(readFileSync(join(directory, id, 'scenario.json'), 'utf8')) as Scenario).scenes.filter(({ steps }) => steps?.length).map((scene) => scene.id);
 
-/** What a finger would not meet, of all the controls of the page: in the middle of each, and near its corners. A row or a text that slides is moved to it first. */
+/** What a finger would not meet, of all the controls of the page: in the middle of each, near its sides, and between: a place can be round. A row or a text that slides is moved to it first. */
 const covered = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.n-body button, .n-foot button')].flatMap((button) => {
   button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
   const { left, top, right, bottom } = button.getBoundingClientRect();
   const [x, y] = [(left + right) / 2, (top + bottom) / 2];
-  const near = 6; // the corners are round
-  return [[x, y], [left + near, top + near], [right - near, top + near], [left + near, bottom - near], [right - near, bottom - near]].flatMap(([px, py]) => {
+  const [wide, high] = [right - left, bottom - top];
+  const aside = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [x + a * wide * 0.34, y + b * high * 0.34]);
+  return [[x, y], [left + 4, y], [right - 4, y], [x, top + 4], [x, bottom - 4], ...aside].flatMap(([px, py]) => {
     const met = document.elementFromPoint(px, py);
     return met && button.contains(met) ? [] : [`${button.dataset.id ?? button.textContent} at ${Math.round(px)}, ${Math.round(py)}: ${met?.closest('button')?.textContent ?? met?.className ?? 'outside the screen'}`];
   });

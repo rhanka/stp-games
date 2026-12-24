@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Scenario, Step } from '../src/narrative/format';
 import type { Picture } from '../src/narrative/picture';
-import { begin, holds, joins, known, offers, places, type Play, sceneOf, toPosition, truths } from '../src/narrative/rules';
+import { begin, fromPosition, holds, joins, known, offers, places, type Play, sceneOf, toPosition, truths } from '../src/narrative/rules';
 import { directory } from './catalogue';
 
 const ROUNDS = 400;
@@ -57,7 +57,9 @@ async function count(id: string): Promise<FullBag[]> {
       met.set(toPosition(play), { weight, names });
       // What can be done here goes before another place, more often than not: else few rounds reach the end.
       const rooms = places(play).map((scene) => scene.id);
-      const ways = [...offers(play).filter(({ step, state }) => state !== 'done' && [step.needs, step.uses, step.air ? [step.air] : []].every((all) => holds(all, truths(play)))).map(({ step }) => step), ...joins(play), ...rooms.filter((room) => room !== play.at)]
+      const here = [...offers(play).filter(({ state }) => state !== 'done').map(({ step }) => step), ...joins(play)]
+        .filter((step) => [step.needs, step.uses, step.air ? [step.air] : []].every((all) => holds(all, truths(play))));
+      const ways = [...here, ...rooms.filter((room) => room !== play.at)]
         .map((way) => ({ way, order: chance() * (typeof way === 'string' ? 1 : 0.6) })).sort((a, b) => a.order - b.order);
       let next: Play | undefined;
       for (const { way } of ways) {
@@ -81,6 +83,8 @@ async function count(id: string): Promise<FullBag[]> {
   while (left.size) {
     const [position, one] = [...met].reduce((most, next) => (news(next[1]).length > news(most[1]).length ? next : most));
     const steps = news(one);
+    // The page plays the list of a round again: a step that it refuses would be missing there.
+    if (fromPosition(scenario, position, true).log.length !== (JSON.parse(position) as { log: string[] }).log.length) throw new Error(`${id} refuses the round ${position}`);
     for (const name of steps) left.delete(name);
     found.push({ place: steps[0].split('/')[0], position, steps: steps.map((name) => name.split('/')[1]) });
   }
