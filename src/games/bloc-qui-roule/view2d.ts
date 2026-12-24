@@ -29,7 +29,7 @@ export function drawGround(r: Renderer) {
   const { dark } = r.theme;
   r.clear(dark ? C.grassNight : C.grass);
   // A path above, and beds of flowers above and below.
-  r.rect(0, -34, r.width, 26, mix(C.slab[1], C.night, dark ? 0.6 : 0));
+  r.rect(-BEYOND, -40, r.width + 2 * BEYOND, 26, mix(C.slab[1], C.night, dark ? 0.6 : 0), { radius: 1 });
   for (const [y, first] of [[-128, 0], [566, 1]]) for (let i = 0; i < 2; i++) {
     const x = 14 + (i * r.width) / 2;
     r.rect(x, y, r.width / 2 - 28, 62, C.planter, { radius: 6 });

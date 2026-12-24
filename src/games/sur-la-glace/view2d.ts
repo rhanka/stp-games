@@ -37,7 +37,7 @@ export function drawSnow(r: Renderer, s: Shown) {
   r.clear(dark ? C.night : C.snow);
   for (let i = 0; i < 16; i++) r.circle(hash(i + 3) * r.width, hash(i + 60) * (r.height + BEYOND) - BEYOND / 2, 14 + 20 * hash(i), withAlpha(dark ? C.nightSnow : C.snowShade, 0.35));
   // Two cabins under their snow, and firs, above and below the lake.
-  for (const [x, y] of [[112, -106], [262, -118]]) {
+  for (const [x, y] of [[112, -88], [262, -94]]) {
     r.rect(x - 38, y - 24, 76, 56, [0.05, 0.15, 0.25, 0.25], { radius: 8 });
     r.rect(x - 34, y + 14, 68, 14, C.trunk, { radius: 3 });
     r.rect(x - 6, y + 14, 12, 14, C.glow);
@@ -45,7 +45,7 @@ export function drawSnow(r: Renderer, s: Shown) {
     r.line(x - 34, y - 5, x + 34, y - 5, 2, C.block);
     r.rect(x + 14, y - 22, 12, 12, C.block, { radius: 2 });
   }
-  for (const [x, y, size] of [[30, -70, 62], [334, -60, 56], [186, -92, 44], [40, 592, 66], [318, 604, 60], [96, 622, 42]]) drawFir2d(r, x, y, size);
+  for (const [x, y, size] of [[30, -70, 62], [334, -60, 56], [187, -78, 44], [40, 592, 66], [318, 604, 60], [96, 622, 42]]) drawFir2d(r, x, y, size);
   if (r.reducedMotion) return;
   for (let i = 0; i < 22; i++) {
     const y = (hash(i + 200) * r.height + s.time * (14 + 12 * hash(i))) % r.height;

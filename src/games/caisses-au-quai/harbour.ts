@@ -134,9 +134,10 @@ function drawShore(r3: Renderer3D, deep: number, side: number) {
 function drawBollard(r3: Renderer3D) {
   r3.material('steel');
   r3.cylinder(0, 0.13, 0, 0.1, 0.26, C.hoop);
-  r3.cylinder(0, 0.27, 0, 0.15, 0.07, C.hoop);
+  r3.cylinder(0, 0.27, 0, 0.15, 0.07, C.funnel);
+  r3.cylinder(0, 0.32, 0, 0.09, 0.04, C.pale);
   r3.material('straw');
-  for (const y of [0.07, 0.13]) r3.cylinder(0, y, 0, 0.13, 0.055, C.rope);
+  for (const y of [0.07, 0.13]) r3.cylinder(0, y, 0, 0.19, 0.055, C.rope);
 }
 function drawCoil(r3: Renderer3D) {
   r3.material('straw');

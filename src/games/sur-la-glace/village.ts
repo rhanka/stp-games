@@ -2,7 +2,7 @@
 import { hex } from '../../gl/color';
 import type { Color } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
-import type { Thing } from '../../tiles/around';
+import { drawDot, type Thing } from '../../tiles/around';
 import { C } from './view2d';
 
 const LOG = hex(0xa06a42);
@@ -20,7 +20,7 @@ export function drawFir(r3: Renderer3D, size = 1) {
   // Snow on the branches.
   r3.material('matte');
   r3.cone(0, 0.93, 0, 0.12, 0.17, C.igloo);
-  for (let i = 0; i < 4; i++) r3.sphere(Math.sin(i * 1.7) * 0.27, 0.27, Math.cos(i * 1.7) * 0.27, 0.075, C.igloo);
+  for (let i = 0; i < 4; i++) drawDot(r3, Math.sin(i * 1.7) * 0.27, 0.27, Math.cos(i * 1.7) * 0.27, 0.075, C.igloo);
 }
 const fir = (size: number) => (r3: Renderer3D) => drawFir(r3, size);
 
