@@ -473,7 +473,8 @@ export class BoardRound implements GameInstance {
     if (!under || (pressed.chose && under.cell === this.done[0]?.cell)) return;
     // A drag that ends where nothing can be done leaves the piece chosen.
     if (pressed.chose && !under.useful) return;
-    this.choose(under.cell);
+    // The place that is refused stays marked until the next press: a second wrong touch is seen too, though the words are the same.
+    if (!this.choose(under.cell) && this.ready) this.aimed = under.cell;
   }
 
   private push(button: ButtonName): void {
