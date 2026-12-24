@@ -8,6 +8,7 @@ import { addCircuit, trackOf } from './circuits';
 import { createWheel, VIEW } from './controls';
 import { createEye, createEyeCamera, followKart } from './eye';
 import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawEnd, drawFlat, drawRace, drawThumb, placeButtons } from './hud';
+import { rivalOf } from './rivals';
 import { createRace, lapOf, step } from './rules';
 import { createShow, drawGhost, drawPodium, drawShow, stepPodium, stepShow, tellShow } from './show';
 import { bestOf, createTrace, type Mark, readTrace, saveBest } from './memory';
@@ -15,7 +16,7 @@ import { createGhost } from './karts3d';
 import { isReady } from './powers';
 import { createHum, soundOf } from './sounds';
 import { createSteps } from './tutorial';
-import { type KartId, LAPS, type Level, LOST, type PilotId, PILOTS, stageOf } from './state';
+import { type KartId, LAPS, type Level, LOST, type PilotId, stageOf } from './state';
 import { texts } from './texts';
 import { roadAt, wrap } from './track';
 import { createWorld, type Part } from './world';
@@ -24,6 +25,9 @@ const GRID: readonly { kart: KartId; pilot: PilotId }[] = [
   { kart: 'comete', pilot: 'suie' }, { kart: 'lame', pilot: 'nox' }, { kart: 'frelon', pilot: 'moka' }, { kart: 'bulldog', pilot: 'bison' },
   { kart: 'comete', pilot: 'remi' }, { kart: 'frelon', pilot: 'vesper' }, { kart: 'bulldog', pilot: 'croc' },
 ];
+
+/** In the order of the texts, which is the same in both languages. */
+const choicesOf = (labels: Readonly<Record<string, string>>, says?: Readonly<Record<string, string>>) => Object.entries(labels).map(([value, label]) => ({ value, label, ...(says && { says: says[value] }) }));
 
 const meta: GameMeta = {
   id: 'degringolade',
@@ -41,12 +45,12 @@ const meta: GameMeta = {
   parts: { option: 'circuit', first: 'paris' },
   tutorial: createSteps(texts),
   options: [
-    { id: 'circuit', label: texts.options.circuit, choices: (['paris', 'plage', 'jungle', 'paris1900', 'cartoon', 'today'] as const).map((value) => ({ value, label: texts.circuits[value] })), default: 'paris' },
-    { id: 'vitesse', label: texts.options.level, choices: (['nuit', 'normal', 'fou'] as const).map((value) => ({ value, label: texts.levels[value] })), default: 'normal' },
-    { id: 'tours', label: texts.options.laps, choices: ([1, LAPS] as const).map((laps) => ({ value: String(laps), label: texts.laps[laps] })), default: String(LAPS) },
-    { id: 'pilote', label: texts.options.pilot, choices: PILOTS.map((value) => ({ value, label: texts.pilots[value], says: texts.powers[value] })), default: 'nox' },
-    { id: 'bolide', label: texts.options.kart, choices: (['lame', 'frelon', 'bulldog', 'comete'] as const).map((value) => ({ value, label: texts.karts[value] })), default: 'lame' },
-    { id: 'boutons', label: texts.options.side, choices: (['droite', 'gauche'] as const).map((value) => ({ value, label: texts.sides[value] })), default: 'droite' },
+    { id: 'circuit', label: texts.options.circuit, choices: choicesOf(texts.circuits), default: 'paris' },
+    { id: 'vitesse', label: texts.options.level, choices: choicesOf(texts.levels), default: 'normal' },
+    { id: 'tours', label: texts.options.laps, choices: choicesOf(texts.laps), default: String(LAPS) },
+    { id: 'pilote', label: texts.options.pilot, choices: choicesOf(texts.pilots, texts.powers), default: 'nox' },
+    { id: 'bolide', label: texts.options.kart, choices: choicesOf(texts.karts), default: 'lame' },
+    { id: 'boutons', label: texts.options.side, choices: choicesOf(texts.sides), default: 'droite' },
   ],
 };
 
@@ -93,6 +97,8 @@ function create(ctx: GameContext): GameInstance {
   }
   // The race of the best time, seen again beside this one.
   const best = lesson === undefined ? bestOf(race.circuit, race.level, race.laps) : null;
+  /** Of the race before the rival: still read, never raced against. */
+  const before = lesson === undefined ? bestOf(race.circuit, race.level, race.laps, true) : null;
   const replay = best && readTrace(best.trace);
   const trace = createTrace();
   const mark: Mark = { s: 0, d: 0, y: 0 };
@@ -123,13 +129,27 @@ function create(ctx: GameContext): GameInstance {
   let honour = -1;
   let order: number[] = [];
   const tension = signal(0);
-  const status = signal(texts.ready);
+  const foe = race.karts[rivalOf(seat)];
+  const challenge = lesson === undefined ? texts.rival(texts.pilots[foe.pilot]) : '';
+  const status = signal(challenge ? `${challenge} ${texts.ready}` : texts.ready);
+  /** The banner writes the rival, and the lights say the start. */
+  const written = signal(challenge !== '');
+  /** The time of the race before the rival, drawn on the podium and said at the end. */
+  let former = '';
+  /** On the line itself: who leaves just after it keeps the record. */
+  function keep(time: number): void {
+    const own = { time, kart: mine.kart, pilot: mine.pilot, trace: trace.text };
+    const stands = saveBest(race.circuit, race.level, own, race.laps);
+    praise = !stands ? texts.unkept : stands === own ? texts.record : texts.best(texts.seconds(stands.time));
+    if (before) former = texts.before(texts.seconds(before.time));
+  }
   const hint = signal(worded(texts.hints.start));
   const outcome = signal<Outcome | null>(null);
   followKart(eye, track, mine, [], seat, 0);
+  if (challenge) say(challenge, 2);
 
   function conclude(): void {
-    outcome.value = { result: mine.rank === 0 ? 'won' : 'finished', message: texts.outcome(texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), mine.passed) };
+    outcome.value = { result: mine.rank === 0 ? 'won' : 'finished', message: [texts.outcome(texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), mine.passed), challenge && texts.duel(texts.pilots[foe.pilot], mine.rank < foe.rank), former && `${former}.`, praise === texts.unkept && praise].filter(Boolean).join(' ') };
   }
 
   function advise(): Words {
@@ -180,6 +200,7 @@ function create(ctx: GameContext): GameInstance {
         }
         if (event.type === 'parry') say(texts.saved, 1);
         if (event.type === 'back') bannered = 0;
+        if (event.type === 'finish' && challenge) keep(mine.finish!);
         if (event.type === 'lap' && event.amount === race.laps && race.laps > 1 && mine.finish === null) {
           say(texts.last, 1.6);
         }
@@ -190,6 +211,7 @@ function create(ctx: GameContext): GameInstance {
 
   return {
     status,
+    written,
     score: signal(null),
     outcome,
     hint,
@@ -244,14 +266,10 @@ function create(ctx: GameContext): GameInstance {
         say(texts.turn, 0.2);
       }
       if (race.time >= 0 && chapter.value.name !== texts.state(lap, race.laps)) chapter.value = { name: texts.state(lap, race.laps), count: '' };
+      if (race.time >= 0) written.value = false;
       if (race.time >= 0) status.value = mine.lost > LOST.said ? texts.turn : texts.state(lap, race.laps);
       if (mine.finish !== null && race.time > mine.finish + AFTER) {
         honour = 0;
-        if (lesson === undefined) {
-          const record = !best || mine.finish < best.time;
-          praise = record ? texts.record : texts.best(texts.seconds(best.time));
-          if (record) saveBest(race.circuit, race.level, { time: mine.finish, kart: mine.kart, pilot: mine.pilot, trace: trace.text }, race.laps);
-        }
         order = race.karts.map((_, i) => i).sort((a, b) => race.karts[a].rank - race.karts[b].rank).slice(0, 3);
         for (const one of show.sparks) one.life = 0;
         Object.assign(eye, createEye());
@@ -263,7 +281,7 @@ function create(ctx: GameContext): GameInstance {
       if (flat) return drawFlat(r);
       if (honour >= 0) {
         if (outcome.value) return; // the panel of the page says it from now on
-        drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), praise, mine.rank === 0);
+        drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), praise, former, mine.rank === 0);
         if (part.place.credit) drawCredit(r, free, texts.credit);
         return;
       }

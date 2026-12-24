@@ -5,9 +5,9 @@
 import { trackOf } from './circuits';
 import { clamp, createDice, DT, roll, sign } from './maths';
 import { ENERGY, isReady, under, usePower } from './powers';
-import { createMind, paceOf, think } from './rivals';
+import { createMind, paceOf, rivalOf, rivalPace, think } from './rivals';
 import {
-  BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, LOST, note, NUT, type PilotId, type Race, REV, stageOf, TURN,
+  CHARGED, BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, LOST, note, NUT, type PilotId, type Race, REV, stageOf, TURN,
 } from './state';
 import { GRAVITY, stepBodies, stepBoxes, stepContacts, useGadget } from './things';
 import { type CircuitId, groundAt, isWater, liftAt, PAD, sideAt, soilAt, type Track, VERGE, wrap } from './track';
@@ -57,10 +57,11 @@ export function step(race: Race, commands: readonly (Command | null)[]): void {
   if (before < 0 && race.time >= 0) note(race, 'go', -1);
   // Whom the computer waits for, or runs after: the first person of the race.
   const person = karts.findIndex((kart, seat) => commands[seat] && kart.finish === null);
+  const rival = rivalOf(person);
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];
-    const command = (kart.finish === null && commands[seat]) || think(race, track, seat);
-    const pace = commands[seat] ? 1 : paceOf(minds[seat], kart, person < 0 ? null : karts[person], LEVELS[race.level].pace);
+    const command = (kart.finish === null && commands[seat]) || think(race, track, seat, seat === rival ? karts[person] : null);
+    const pace = commands[seat] ? 1 : seat === rival ? rivalPace(minds[seat], kart, karts[person], LEVELS[race.level].pace, race.laps * track.length) : paceOf(minds[seat], kart, person < 0 ? null : karts[person], LEVELS[race.level].pace);
     if (race.time < 0) wait(kart, command);
     else drive(race, track, seat, command, pace, before < 0);
   }
@@ -141,9 +142,6 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   else if (kart.slide !== 0) {
     kart.deep = clamp((pull * kart.slide + 1) / 2, 0, 1);
     wanted = kart.slide * (TURN.slideFrom + (TURN.slideTo - TURN.slideFrom) * kart.deep) * make.turn;
-    const { charge } = kart;
-    if (!kart.air) kart.charge += DT * make.charge * (under(kart, 'vesper') ? 2 : 1) * (0.55 + 0.75 * kart.deep);
-    if (stageOf(kart.charge) > stageOf(charge)) note(race, 'stage', seat, undefined, stageOf(kart.charge));
   } else {
     const far = Math.abs(pull);
     wanted = level.hold * bend + sign(pull) * far * (0.35 + 0.65 * far) * TURN.wheels * make.turn;
@@ -194,6 +192,12 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   const road = groundAt(track, kart.s, kart.d);
   kart.s += ahead;
   kart.d += kart.vd * DT;
+  if (kart.slide !== 0 && !kart.air) {
+    const { charge } = kart;
+    // By the metre that is really driven, and not by the second: a bend gives the same stages at any speed. Twice as much is the power of Vesper, whoever drives it.
+    kart.charge += (Math.hypot(kart.vs, kart.vd) * DT / CHARGED) * make.charge * (under(kart, 'vesper') ? 2 : 1) * (0.55 + 0.75 * kart.deep);
+    if (stageOf(kart.charge) > stageOf(charge)) note(race, 'stage', seat, undefined, stageOf(kart.charge));
+  }
   climb(race, track, seat, road);
   slipstream(race, seat);
   pads(race, track, seat, ahead);

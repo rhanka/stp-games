@@ -17,7 +17,6 @@ const FLICK = { most: 12, slide: 36 };
 export interface Wheel {
   /** Where the thumb was put down, and its pull from -1 to 1. Null when no thumb steers. */
   readonly ring: { readonly x: number; readonly y: number; readonly pull: number } | null;
-  readonly sliding: boolean;
   /** Seen on the screen: the two buttons, placed by the drawing for the screen that it finds. */
   readonly buttons: { slide: Button; use: Button };
   readonly touched: boolean;
@@ -56,7 +55,6 @@ export function createWheel(): Wheel {
       ring.pull = clamp((x - anchor) / THUMB.px, -1, 1);
       return ring;
     },
-    get sliding() { return sliding; },
     get touched() { return touched; },
     buttons,
     shown,

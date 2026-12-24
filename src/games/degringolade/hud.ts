@@ -165,11 +165,12 @@ export function drawFlat(r: Renderer): void {
 }
 
 /** Over the podium: the place, large, and the time. */
-export function drawEnd(r: Renderer, free: Area, rank: string, time: string, best: string, first: boolean): void {
+export function drawEnd(r: Renderer, free: Area, rank: string, time: string, best: string, before: string, first: boolean): void {
   const [x, y] = [free.x + free.width / 2, free.y + free.height * 0.17];
   say(r, rank, x, y, 74, first ? hex(0xffe14a) : WHITE);
   say(r, time, x, y + 52, 22, WHITE);
   if (best) say(r, best, x, y + 78, 15, hex(0xb8ff2e));
+  if (before) say(r, before, x, y + 100, 13, WHITE);
 }
 
 export function drawBanner(r: Renderer, free: Area, text: string): void {

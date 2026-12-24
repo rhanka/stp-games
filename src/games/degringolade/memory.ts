@@ -2,6 +2,8 @@
 import { type KartId, KARTS, LAPS, type Level, type PilotId, PILOTS } from './state';
 
 export const KEY = 'stp-games.degringolade';
+/** Where a text that nobody can read is put aside, once and as it was, before a new list begins. */
+export const ASIDE = `${KEY}.unread`;
 const VERSION = 1;
 /** Seconds between two marks of a trace. */
 export const MARK = 0.2;
@@ -12,34 +14,57 @@ const MIDDLE = 100;
 export interface Best { readonly time: number; readonly kart: KartId; readonly pilot: PilotId; readonly trace: string }
 export interface Mark { s: number; d: number; y: number }
 
-/** A race of another length has its own best time. */
-const keyOf = (circuit: string, level: Level, laps: number) => `${circuit}/${level}${laps === LAPS ? '' : `/${laps}`}`;
+/** A race of another length has its own best time. So has the race before the rival, whose stages and chevrons were others: its times stay as they are, and are only read. */
+const keyOf = (circuit: string, level: Level, laps: number, before = false) => `${circuit}/${level}${laps === LAPS ? '' : `/${laps}`}${before ? '' : '+'}`;
 
-/** Only what a race can have written: anything else is dropped, for one wrong field would stop every race after it. */
+/** Only what a race can have written: anything else is not read, for one wrong field would stop every race after it. */
 function isBest(value: unknown): value is Best {
   const { time, kart, pilot, trace } = (value ?? {}) as Partial<Best>;
   return typeof time === 'number' && time > 0 && time < 3600 && typeof kart === 'string' && Object.hasOwn(KARTS, kart) && PILOTS.includes(pilot as PilotId)
     && typeof trace === 'string' && trace.length % 3 === 0 && trace.length < 60_000 && !/[^\u0030-\u01c0]/.test(trace);
 }
 
-function readAll(): Record<string, Best> {
+/** All that is kept, with what is not understood in it. `broken` is a text that nobody can read. That of a later version is not ours: it throws. */
+function readAll(): { data: { version: number; best: Record<string, unknown> }; broken?: string } {
+  const text = localStorage.getItem(KEY);
+  let data;
   try {
-    const data = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { version?: number; best?: Record<string, Best> } | null;
-    return data?.version === VERSION && typeof data.best === 'object' && data.best ? Object.fromEntries(Object.entries(data.best).filter(([, best]) => isBest(best))) : {};
+    data = JSON.parse(text ?? '');
   } catch {
-    return {};
+    // Broken, or nothing yet.
+  }
+  if (data?.version > VERSION) throw data;
+  if (data?.version === VERSION && data.best && typeof data.best === 'object' && !Array.isArray(data.best)) return { data };
+  return { data: { version: VERSION, best: {} }, broken: text ?? undefined };
+}
+
+export function bestOf(circuit: string, level: Level, laps = LAPS, before = false): Best | null {
+  try {
+    const best = readAll().data.best[keyOf(circuit, level, laps, before)];
+    return isBest(best) ? best : null;
+  } catch {
+    return null;
   }
 }
 
-export function bestOf(circuit: string, level: Level, laps = LAPS): Best | null {
-  return readAll()[keyOf(circuit, level, laps)] ?? null;
-}
-
-export function saveBest(circuit: string, level: Level, best: Best, laps = LAPS): void {
+/**
+ * Writes its own key and nothing else: an entry that is not understood stays as it is. A text that is broken as a whole is put aside, the first one only: a
+ * second one, later, is lost. Gives the time that stands now, which is another one when a better race has ended since this one began, in another tab for
+ * instance. Null when nothing can be written here.
+ */
+export function saveBest(circuit: string, level: Level, best: Best, laps = LAPS): Best | null {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, best: { ...readAll(), [keyOf(circuit, level, laps)]: best } }));
+    const { data, broken } = readAll();
+    if (broken !== undefined && localStorage.getItem(ASIDE) === null) localStorage.setItem(ASIDE, broken);
+    const key = keyOf(circuit, level, laps);
+    const old = data.best[key];
+    if (isBest(old) && old.time <= best.time) return old;
+    data.best[key] = best;
+    localStorage.setItem(KEY, JSON.stringify(data));
+    return best;
   } catch {
-    // No room, or no storage: the race was run all the same.
+    // No room, no storage, or the text of a later version: the race was run all the same.
+    return null;
   }
 }
 

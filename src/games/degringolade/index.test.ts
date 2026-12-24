@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext, frenchFaults, HELP_LIMIT } from '../../core/testing';
 import { WORLD_IDS } from '../../audio/worlds';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
@@ -20,7 +20,7 @@ const start = (options = {}) => module.create(createTestContext({ seed: 2, meta:
 describe('degringolade', () => {
   it('plays a whole race with a thumb that does nothing clever', () => {
     const game = start({ vitesse: 'nuit' });
-    expect(game.status.value).toBe(fr.ready);
+    expect(game.status.value).toBe(`Vesper te défie ! ${fr.ready}`);
     let turn = 0;
     for (let i = 0; i < 800 && !game.outcome.value; i++) {
       game.input({ type: 'action', action: (turn++ % 2 ? 'left' : 'right'), phase: 'down' });
@@ -29,7 +29,7 @@ describe('degringolade', () => {
       advance(game, 0.1);
       game.input({ type: 'action', action: (turn % 2 ? 'left' : 'right'), phase: 'up' });
     }
-    expect(game.outcome.value?.message).toContain('Tu finis');
+    expect(game.outcome.value?.message).toMatch(/^Tu finis .*Vesper, ton rival, est (derrière|devant) toi\. Ce temps ne peut pas être gardé ici\.$/);
   }, 60_000);
 
   it.each(['paris', 'paris1900', 'cartoon', 'today', 'plage', 'jungle'])('draws within the budget all along a lap of %s, and nothing that is not a number', (circuit) => {
@@ -48,6 +48,77 @@ describe('degringolade', () => {
     expect(most.drawCalls).toBeLessThanOrEqual(40);
     expect(most.triangles).toBeLessThanOrEqual(60_000);
   });
+
+  it('keeps the time on the line, not before it, not after, and nothing of a race that is left', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) });
+    const quick = { vitesse: 'fou', tours: '1' };
+    const left = start(quick);
+    advance(left, 20);
+    left.dispose();
+    expect(store.size).toBe(0);
+    const KEPT = 'stp-games.degringolade';
+    const race = () => {
+      const game = start(quick);
+      const before = store.get(KEPT);
+      for (let i = 0; i < 60 * 300 && store.get(KEPT) === before && !game.outcome.value; i++) advance(game, 1 / 60);
+      return game;
+    };
+    // Written at the step of the finish: the podium has not come yet, and the player may leave.
+    const first = race();
+    const { time, trace } = JSON.parse(store.get(KEPT)!).best['paris/fou/1+'];
+    expect(first.outcome.value).toBeNull();
+    // As long as the trace says, within two marks: five seconds before the start are not in it.
+    expect(Math.abs((trace.length / 3) * 0.2 - time)).toBeLessThan(0.41);
+    first.dispose();
+    // A better one of another tab stands, and the podium does not call this one a record.
+    const second = start(quick);
+    advance(second, 10);
+    const better = store.get(KEPT)!.replace(String(time), '20.5');
+    store.set(KEPT, better);
+    const said = new Set<string>();
+    for (let i = 0; i < 600 && !second.outcome.value; i++) {
+      advance(second, 0.5);
+      const r = createRecordingRenderer();
+      second.render(r);
+      for (const text of r.texts()) said.add(text);
+    }
+    vi.unstubAllGlobals();
+    expect(store.get(KEPT)).toBe(better);
+    expect(said).toContain(fr.best(fr.seconds(20.5)));
+    expect(said).not.toContain(fr.record);
+  }, 60_000);
+
+  it('offers the same choices in the same order as before the lists came from the texts', () => {
+    const values = Object.fromEntries(module.meta.options!.map(({ id, choices }) => [id, choices.map(({ value }) => value).join(' ')]));
+    expect(values).toEqual({ circuit: 'paris plage jungle paris1900 cartoon today', vitesse: 'nuit normal fou', tours: '1 3', pilote: 'nox vesper bison moka suie remi croc', bolide: 'lame frelon bulldog comete', boutons: 'droite gauche' });
+    for (const key of ['circuits', 'levels', 'laps', 'pilots', 'karts', 'sides'] as const) expect(Object.keys(en[key])).toEqual(Object.keys(fr[key]));
+  });
+
+  it('says the rival and the time of the race before, in both languages, not only on the picture', () => {
+    const store = new Map([['stp-games.degringolade', '{"version":1,"best":{"paris/fou/1":{"time":61.5,"kart":"lame","pilot":"nox","trace":"000"}}}']]);
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) });
+    const game = start({ vitesse: 'fou', tours: '1', pilote: 'vesper' });
+    expect(game.status.value).toContain('Rémi te défie !');
+    expect(game.written?.value).toBe(true);
+    for (let i = 0; i < 600 && !game.outcome.value; i++) advance(game, 0.5);
+    expect(game.written?.value).toBe(false);
+    expect(game.outcome.value?.message).toMatch(/Rémi, ton rival, .* Ancienne course : 1:01,5\.$/);
+    // Where nothing can be written, it is said.
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => { throw new Error('full'); } });
+    const lost = start({ vitesse: 'fou', tours: '1' });
+    for (let i = 0; i < 600 && !lost.outcome.value; i++) advance(lost, 0.5);
+    expect(lost.outcome.value?.message).toContain(fr.unkept);
+    vi.unstubAllGlobals();
+    // A lesson has no rival.
+    const lesson = module.create(createTestContext({ meta: module.meta, prepared: 'route', options: { vitesse: 'fou', tours: '1' } }));
+    expect(lesson.status.value).toBe(fr.ready);
+    for (let i = 0; i < 600 && !lesson.outcome.value; i++) advance(lesson, 0.5);
+    expect(lesson.outcome.value?.message).toMatch(/^Tu finis /);
+    expect(lesson.outcome.value?.message).not.toContain('rival');
+    expect(en.duel('Vesper', true)).toBe('Vesper, your rival, is behind you.');
+    expect(en.duel('Vesper', false)).toBe('Vesper, your rival, is ahead of you.');
+  }, 60_000);
 
   it('has a sky of night on a device without the lights, also when the page is light', () => {
     const r3 = createRecordingRenderer3D({ level: 'plain' });
