@@ -22,7 +22,7 @@ const TOLD = 1.6;
 const OVER = 0.6;
 /** From 3D to 2D and back: the ball waits. */
 const CROSSING = 0.25;
-/** Seconds that the balls of one round wait at the most, all together, while the 3D view finds the pictures that the device can draw. */
+/** Seconds that the balls of one round wait at the most, all together, while the 3D view finds the pictures that the device can draw, and as many while it makes the models of another level. */
 const LOOK = 2;
 /** Seconds after which it is said: a ball that leaves almost at once needs no word. */
 const SOON = 0.4;
@@ -84,9 +84,10 @@ function create(ctx: GameContext): GameInstance {
   const moved = signal(false);
   bring();
 
-  /** The 3D view still looks at the device, which can stop the pictures for a moment: no ball rolls meanwhile. */
+  /** The 3D view still looks at the device, or makes its models for it, which can stop the pictures for a moment: no ball rolls meanwhile. */
   let looking = false;
   let looked = 0;
+  let renewing = false;
   const held = () => looking && ink < 1 && looked < LOOK;
   /** A pull that was let go too early: the ball leaves as soon as it can. */
   let asked: number | null = null;
@@ -244,9 +245,12 @@ function create(ctx: GameContext): GameInstance {
     },
     render3d(r3) {
       calm = r3.reducedMotion;
-      looking = r3.settled === false;
       steps = 0;
       solid.render(r3, hands.pull ?? asked);
+      // Each renewal has its own two seconds.
+      if (solid.renewing && !renewing) looked = 0;
+      renewing = solid.renewing;
+      looking = r3.settled === false || (renewing && waits(sim)); // a ball that rolls is not stopped for models
       r3.busy = !held() && !waits(sim) && outcome.peek() === null;
     },
     target3d: (target) => (shown.peek() === '2d' ? aims?.target ?? null : solid.seen(aims?.target ?? target)),

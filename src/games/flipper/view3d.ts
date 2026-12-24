@@ -5,12 +5,11 @@
 import type { Rect } from '../../core/contract';
 import type { Color, Theme } from '../../gl/types';
 import type { Mesh } from '../../gl3d/shapes';
-import { bake } from '../../gl3d/bake';
 import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage';
 import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { STEP } from '../../core/loop';
-import { createMachine, porthole } from './cabinet';
-import { BALLS, BEADS, type Cut, cutOf, dim, hex, Pen, RAD, VEILS } from './kit';
+import { createMachine, model, porthole, Renewal } from './cabinet';
+import { BALLS, BEADS, type Cut, dim, hex, RAD, VEILS } from './kit';
 import { createLamps } from './lamps';
 import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
 import type { Ball, World } from './physics';
@@ -78,6 +77,8 @@ export interface View3D {
   update(dt: number): void;
   /** The table has been pushed. */
   push(dx: number, dz: number): void;
+  /** Models still wait for the drawing of the level that the device has gone to. */
+  readonly renewing: boolean;
   /** `pull`: 0 to 1 while the launcher is pulled. */
   render(r: Renderer3D, pull: number | null): void;
   /** Where a rectangle of the flat view is seen, from the floor to the top of the frame. Null before the first frame. */
@@ -222,19 +223,19 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   }
 
   // Models: made at the first frame in 3D. The device can go down one level or two in its first seconds: the picture loses its lights in that very
-  // frame, and that is where the lighter drawing comes. It comes back before the first frame of a later round, which makes its own models.
-  const make = (cut: Cut) => {
-    const machine = createMachine(world, sim.flippers, scene);
-    const lamps = createLamps(world, round, scene.colors);
-    const still = (inner: Renderer3D) => {
-      const w = new Pen(inner);
-      machine.still(w);
-      if (!cut) scene.around?.(w);
-      lamps.still(w);
-    };
-    return { cut, machine, lamps, still, icon: porthole(scene, view), ball: BALLS[cut], bead: BEADS[cut], veil: VEILS[cut] };
-  };
-  let made: ReturnType<typeof make> | null = null;
+  // frame, then the models take their lighter drawing, some in each frame. They come back before the first frame of a later round, which makes its own models.
+  const machine = createMachine(world, sim.flippers, scene);
+  const lamps = createLamps(world, round, scene.colors);
+  const icon = porthole(scene, view);
+  /** What never moves. The scenery on both sides is only for the devices that can draw it, or that draw it once: then apart. In one piece, though a slow device needs a whole frame to make it: two more pieces would be two more calls in every frame of a round. */
+  const fixed = model('table', (w) => {
+    machine.still(w);
+    if (!w.cut) scene.around?.(w);
+    lamps.still(w);
+  });
+  const sides = scene.around && model('around', scene.around, 1);
+  const renewal = new Renewal();
+  let cut: Cut = 0;
 
   const glint: [number, number, number, number] = [0, 0, 0, 0];
   const dimmed: [number, number, number, number] = [0, 0, 0, 0];
@@ -250,7 +251,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     r.halo(x, y, z, size, glint, flat);
   };
 
-  function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number, color = STEEL, mesh: Mesh = made!.ball, dull = false) {
+  function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number, color = STEEL, mesh: Mesh = BALLS[cut], dull = false) {
     r.push();
     r.translate(x, y, z);
     r.scale(radius);
@@ -289,8 +290,6 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     }
   }
 
-  /** Drawn once when the renderer keeps a still picture. */
-  const around = (inner: Renderer3D) => scene.around!(new Pen(inner));
   const far = (r: Renderer3D) => scene.far!.draw(r, view);
   return {
     before() {
@@ -376,40 +375,40 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
         trailed = Math.min(TRAIL, trailed + 1);
       } else trailed = Math.max(0, trailed - 1);
     },
+    get renewing() { return renewal.late.size > 0; },
     render(r, pull) {
       calm = r.reducedMotion;
-      const cut = cutOf(r.level);
-      const again = made?.cut !== cut;
-      if (!made || again) made = make(cut);
+      cut = renewal.begin(r);
       view.time = calm ? 0 : time;
       view.step = round.step;
       view.since = calm ? ENDED : since;
       view.told = calm && told >= 0 ? ENDED : told;
       const now = scene.moodAt?.(view) ?? scene.mood;
       shine = scene.shine?.(view) ?? 0;
-      if (!look || again || lookFor !== r.theme || mood !== now) {
+      if (!look || lookFor !== r.theme || mood !== now) {
         lookFor = r.theme;
         mood = now;
         look = {
-          // Every name of a model belongs to one table, one level of play and one cut.
-          set: `${table.id} ${world.levelName} ${cut}`,
+          // Every name of a model belongs to one table and one level of play.
+          set: `${table.id} ${world.levelName}`,
           mood: { ...mood, exposure: mood.exposure * (r.theme.dark ? 1 : 1.12) },
           lamps: lights, stage: STAGE, whole: true, shadow: [0.1, 0.09, 0.2, 0.5], shadows: 0,
         };
       }
       look.shadows = scene.settled(view);
       r.begin(place(r), look);
-      r.still('table', bake, made.still);
-      if (cut === 1 && r.keeps && scene.around) r.still('around', bake, around);
+      fixed(r);
+      if (cut === 1 && r.keeps) sides?.(r);
       if (scene.far) r.under(scene.far.state(view), far);
-      made.machine.draw(r, view, pull ?? 0, lead);
-      made.icon(r);
-      made.lamps.draw(r, view, calm, lost);
+      machine.draw(r, view, pull ?? 0, lead);
+      icon(r);
+      lamps.draw(r, view, calm, lost);
       r.push();
       scene.draw(r, view);
       r.pop();
-      for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 0.93, 20.66 + 0.115 * i, 0.27, STEEL, made.bead);
+      for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 0.93, 20.66 + 0.115 * i, 0.27, STEEL, BEADS[cut]);
       for (const q of sim.balls) if (q.live) drawBall(r, q);
+      renewal.end(r);
       if (calm) return;
       for (let i = 1; i <= trailed; i++) {
         const at = trail[(trailEnd + TRAIL - i) % TRAIL];
@@ -420,13 +419,13 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
         glint[0] = red;
         glint[1] = green;
         glint[2] = blue;
-        glint[3] = 0.16 * (1 - i / (TRAIL + 1)) * made.veil.strong;
+        glint[3] = 0.16 * (1 - i / (TRAIL + 1)) * VEILS[cut].strong;
         r.push();
         r.translate(at.x, 0.08, at.z);
         r.scale(0.62 - 0.045 * i);
         r.material('matte');
         r.glow(0.6);
-        r.mesh(made.veil.mesh, 0, 0, 0, glint);
+        r.mesh(VEILS[cut].mesh, 0, 0, 0, glint);
         r.pop();
       }
       r.push();
