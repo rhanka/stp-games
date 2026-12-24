@@ -34,7 +34,9 @@ it('says that the other games have not come, offers to try again, then to load t
   Object.assign(document, { querySelector: find });
   await show();
   expect(page.root.textContent).not.toContain(fr.othersMissed);
-  await act(() => loadCards().catch(() => {}));
+  // At the start, and by a page opened meanwhile: one request, one refusal.
+  await act(async () => { await Promise.allSettled([loadCards(), loadCards()]); });
+  expect(arrival.ask).toHaveBeenCalledOnce();
   await show();
   expect(page.root.textContent).toContain(fr.othersMissed);
   expect(buttons()).toEqual([fr.retry, fr.reload]);
