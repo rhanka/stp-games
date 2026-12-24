@@ -9,7 +9,7 @@ import { readChecks } from './checks';
 import { PLAYERS } from './graph';
 import { FILM, ONCE } from './cost';
 import { kindOf } from './kinds';
-import { REPRESENTATIVES, WITNESS } from './selection';
+import { REPRESENTATIVES, split, toPlay, WITNESS } from './selection';
 import base from '../playwright.config';
 
 // The browser checks need the names of their tests before any page is open: they look for view3d.ts, not for the option.
@@ -76,6 +76,19 @@ test('the job of the witness runs every file of the game check, and is the only 
   for (const file of PLAYERS) expect(existsSync(join(import.meta.dirname, '..', file)), file).toBe(true);
   expect(checkSpecs).toEqual(expect.arrayContaining(['catalogue.spec.ts', 'games.spec.ts', 'learning.spec.ts', 'ratings.spec.ts', 'view.spec.ts']));
   expect(ids.filter((id) => shapeOf(id).once)).toEqual([WITNESS]);
+});
+
+test('the jobs of a run have together the first words of every game, each one once', () => {
+  for (const whole of [ids, REPRESENTATIVES, [WITNESS]]) {
+    const shapes = (some: readonly string[]) => some.map((id) => shapeOf(id));
+    // As the workflow does: a job without a game of its own has only pictures, and does not run the check.
+    const jobs = split(shapes(whole), { short: shapes(ids.filter((id) => !whole.includes(id))) }).filter(({ games, short }) => games || short);
+    const words = jobs.flatMap(({ games, short }) => {
+      const job = toPlay({ E2E_GAMES: games, E2E_SHORT: short }, ids, viewsOf);
+      return specsOf(job).includes('words.spec.ts') ? [...job.games, ...job.short] : [];
+    });
+    expect(words.sort()).toEqual(ids.toSorted());
+  }
 });
 
 // A round longer than the film allows is cut there, which says so: see LONG_ROUNDS.
