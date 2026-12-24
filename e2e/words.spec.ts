@@ -44,7 +44,7 @@ for (const { width, height, locale, chrono } of [
         document.documentElement.dataset.met = met.closest<HTMLElement>('.n-step')?.dataset.id ?? `nothing but ${met.closest('[class]')?.className}`;
       }, true));
       const wrong = new Set<string>();
-      for (const { position, steps } of fullBags(id, chrono === 'oui')) {
+      for (const { position, steps } of await fullBags(id, chrono === 'oui')) {
         await page.goto('./');
         await page.evaluate(([game, at, clock]) => localStorage.setItem('stp-games.saved', JSON.stringify({ version: 1, games: { [game]: { round: { position: at, options: { chrono: clock, niveau: 'moyen' }, at: Date.now() } } } })), [id, position, chrono]);
         await page.goto('about:blank'); // the pages of the site keep what they have read
