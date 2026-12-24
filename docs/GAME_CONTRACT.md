@@ -260,7 +260,7 @@ A kept round goes on in its own look, or in the one that the player has chosen s
 - Each other look is a part, `parts/<value>.ts`: nobody pays for a look that they did not choose. It is data and drawings: the rules, the sizes that count for a touch or a catch, and the
   score are those of the game, and a test plays the same round in both.
 - A game whose parts are already something else, such as lessons, names its looks with `meta.skins = { option: 'decor', only: [...] }`: the same files, `parts/<value>.ts`, and the round receives the look as `ctx.skin`,
-  beside `ctx.part`. A round never waits for such a look: when it is not there, the round starts in the first look, the page says so, and the next round has the chosen one once it has come.
+  beside `ctx.part`. A round never waits for such a look: when it is not there, the round starts in the first look, the page says so and asks for the look again, and the next round has it once it has come. The lesson is in the chosen look too, if it is there.
 - Its names, its characters and its drawings are original. They keep the reading rules of the game: outlines that differ without their colours, and the same contrasts.
 
 `src/games/labyrinthe` is the example: `skin.ts` says what a look gives, `night.ts` is the night forest, `figures.ts` draws a character from one list of parts in 2D and in 3D.

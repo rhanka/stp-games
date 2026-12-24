@@ -1,7 +1,7 @@
 import { computed } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameModule, GameOption } from '../core/contract';
-import { partOf, skinOf } from '../core/parts';
+import { lacksLook, partOf, skinOf } from '../core/parts';
 import { createSession } from '../core/session';
 import { rulesFor } from '../core/words';
 import { chosenAge } from './catalogue/age';
@@ -75,20 +75,16 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const left = round && form.ofKept(round.options);
   const leftPart = left && partOf(module, left);
   const canResume = round ? isHere(leftPart) : isReady;
-  /** The look that these options need. No round waits for it: without it, the round is in the first look, and says so. */
+  /** The look that these options need. No round waits for it. */
   const skin = skinOf(module, left ?? options);
   useEffect(() => void (skin !== undefined && openings.askPart(meta.id, skin)), [meta, skin]);
   useConnection((begun) => skin !== undefined && openings.askPartAgain(meta.id, skin, begun));
-  const play = (own: Record<string, string>, position?: string) => {
-    session.start(own, position);
-    if (!isHere(skinOf(module, own))) viewNews.value = pageTexts.noLook;
-  };
   const start = () => {
-    if (isReady) play(options);
+    if (isReady) session.start(options);
   };
   const resume = () => {
     if (!round) start();
-    else if (canResume) play(left!, round.position);
+    else if (canResume) session.start(left!, round.position);
   };
   const startAgain = () => {
     saved.forgetRound(meta.id);
@@ -122,6 +118,13 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
 
   const state = session.state.value;
   const inRound = state.phase === 'playing' || state.phase === 'paused' || state.phase === 'ended';
+  /** A round on screen without its look says so, however it began, and asks for the look again: the next one may have it. */
+  const plain = 'game' in state && lacksLook(state.game) ? state.game : null;
+  useEffect(() => {
+    if (!plain) return;
+    viewNews.value ??= pageTexts.noLook; // a word on the view itself comes first
+    void openings.askPart(meta.id, skinOf(module, session.options())!);
+  }, [plain]);
   // Not read during a round: the minutes change every second.
   const closure = inRound ? null : closureOf(learning.state.value, played, Date.now());
   const timed = !inRound && (learning.state.value.settings.on || learning.state.value.limits.settings.on);
@@ -132,13 +135,15 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   // A round can stop under the finger. The panels of a round have their own guard.
   useSettle(help || inRound ? null : closure ? 'time up' : 'start');
   if (help) {
-    const explained = partOf(module, inRound ? session.options() : left ?? options);
+    const own = inRound ? session.options() : left ?? options;
+    const [explained, look] = [partOf(module, own), skinOf(module, own)];
     // The tutorial has its own session, without the rules of a round: it neither uses nor earns minutes.
     return (
       <HowToPlay
         module={module}
         view={options.vue}
         part={isHere(explained) ? explained : undefined} // one that is still on its way leaves its place to the first one
+        skin={isHere(look) ? look : undefined}
         playLabel={inRound || round ? texts.resume : texts.play}
         onPlay={() => {
           setHelp(false);

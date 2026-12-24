@@ -1,7 +1,7 @@
 import type { GameMeta } from '../../core/contract';
 
 /** What the shell knows about a game before its code is loaded. */
-export type CardMeta = Pick<GameMeta, 'id' | 'title' | 'summary' | 'learning' | 'players' | 'categories' | 'educational' | 'energy' | 'endless' | 'weight' | 'parts' | 'draft' | 'look'> & {
+export type CardMeta = Pick<GameMeta, 'id' | 'title' | 'summary' | 'learning' | 'players' | 'categories' | 'educational' | 'energy' | 'endless' | 'weight' | 'parts' | 'skins' | 'draft' | 'look'> & {
   /** It has a large picture for the top of the catalogue. */
   featured?: true;
 };

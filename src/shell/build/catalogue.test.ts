@@ -53,6 +53,9 @@ it('completes the card of an older game with the shared file, which describes on
   expect(card({ categories: ['cartes'], educational: false })).toMatchObject({ categories: ['cartes'], educational: false });
   expect(card({ id: 'new' })).toMatchObject({ categories: [], educational: false });
   expect(card({ weight: 'large' }).weight).toBe('large');
+  const named = { parts: { option: 'mode', only: ['ecole'] }, skins: { option: 'decor', only: ['salon'] } };
+  expect(card(named)).toMatchObject(named);
+  expect([card({}).skins, card({ skins: named.skins }).parts]).toEqual([undefined, undefined]);
   expect([card({}).draft, card({ draft: true }).draft]).toEqual([undefined, true]);
 });
 

@@ -16,11 +16,11 @@ interface HelpActions {
   onLeave(): void;
 }
 
-/** Explains a game: its tutorial, in the `view` and with the `part` of the player, or its rules when it has none. Escape or one button leaves it. */
-export function HowToPlay({ module, view, part, ...actions }: HelpActions & { module: GameModule; view: string | undefined; part?: string }) {
+/** Explains a game: its tutorial, in the `view`, with the `part` and in the look (`skin`) of the player, or its rules when it has none. Escape or one button leaves it. */
+export function HowToPlay({ module, view, part, skin, ...actions }: HelpActions & { module: GameModule; view: string | undefined; part?: string; skin?: string }) {
   const { meta } = module;
   const { onLeave } = actions;
-  const [tutorial] = useState(() => createTutorial(module, view, part));
+  const [tutorial] = useState(() => createTutorial(module, view, part, skin));
   useEffect(() => () => tutorial?.stop(), [tutorial]);
 
   const leave = useRef(onLeave);
