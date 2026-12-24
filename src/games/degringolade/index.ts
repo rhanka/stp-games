@@ -30,7 +30,7 @@ const meta: GameMeta = {
   summary: texts.summary,
   learning: texts.learning,
   // The duty of the licence of the map, which is that of each Paris: their names say which.
-  rules: [...texts.rules, `${(['paris', 'paris1900', 'cartoon'] as const).map((id) => texts.circuits[id]).join(', ')}. ${texts.credit}`],
+  rules: [...texts.rules, `${(['paris', 'today', 'paris1900', 'cartoon'] as const).map((id) => texts.circuits[id]).join(', ')}. ${texts.credit}`],
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
@@ -40,7 +40,7 @@ const meta: GameMeta = {
   parts: { option: 'circuit', first: 'paris' },
   tutorial: createSteps(texts),
   options: [
-    { id: 'circuit', label: texts.options.circuit, choices: (['paris', 'plage', 'jungle', 'paris1900', 'cartoon'] as const).map((value) => ({ value, label: texts.circuits[value] })), default: 'paris' },
+    { id: 'circuit', label: texts.options.circuit, choices: (['paris', 'plage', 'jungle', 'paris1900', 'cartoon', 'today'] as const).map((value) => ({ value, label: texts.circuits[value] })), default: 'paris' },
     { id: 'vitesse', label: texts.options.level, choices: (['nuit', 'normal', 'fou'] as const).map((value) => ({ value, label: texts.levels[value] })), default: 'normal' },
     { id: 'tours', label: texts.options.laps, choices: ([1, LAPS] as const).map((laps) => ({ value: String(laps), label: texts.laps[laps] })), default: String(LAPS) },
     { id: 'pilote', label: texts.options.pilot, choices: PILOTS.map((value) => ({ value, label: texts.pilots[value], says: texts.powers[value] })), default: 'nox' },
