@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { type PackFile, readShare, readShares, type Share } from '../src/pwa/pack';
 import { gamesAsked } from './asked';
-import { Driver, settled } from './driver';
+import { allCardsHere, Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 
 /** What the lists of files say, that the page names: read from the site, not through the page. */
@@ -216,6 +216,7 @@ test.describe('without a connection', () => {
     await driver.start();
     await driver.quit();
     await page.reload();
+    await allCardsHere(page);
     // The painted pictures are all there, those of the other light too, and all the boxes of the shelves already seen.
     for (const cover of await page.locator('.cover').all()) {
       if (unseen.includes(await cover.evaluate((element) => element.closest('a')!.getAttribute('href')!))) continue;
