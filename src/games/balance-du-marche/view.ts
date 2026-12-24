@@ -139,22 +139,23 @@ function drawKey(r: Renderer, { focus, pressed, state }: Shown, name: Target, re
   drawButton(r, rect, label, look);
 }
 
+/** What the beam does, as a sign between the pans. */
+function drawSign(r: Renderer, room: Room, { state: { pans: { left, right } }, layout: { beam }, trial, leans }: Shown): void {
+  if (!trial && left.length + right.length === 0) return;
+  const size = Math.max(17, readable(r, 0, 13));
+  r.circle(beam.x, beam.y, size + 2, room.ink);
+  r.circle(beam.x, beam.y, size, room.paper);
+  r.text(leans === null ? '=' : leans === 'left' ? '>' : '<', beam.x, beam.y, size * 1.4, room.ink, BOLD);
+}
+
 /** Slate, tags, numbers and buttons, over the scene too. */
 export function renderOver(r: Renderer, shown: Shown): void {
   const room = roomOf(r.theme);
   const { state, layout, pad, focus, selected, joy } = shown;
-  const { targets, beam } = layout;
+  const { targets } = layout;
   const still = r.reducedMotion;
   const stall = stallOf(state);
   drawSlate(r, room, shown);
-  // The sign between the pans says what the beam does.
-  const { left, right } = state.pans;
-  if (shown.trial || left.length + right.length > 0) {
-    const size = Math.max(17, readable(r, 0, 13));
-    r.circle(beam.x, beam.y, size + 2, room.ink);
-    r.circle(beam.x, beam.y, size, room.paper);
-    r.text(shown.leans === null ? '=' : shown.leans === 'left' ? '>' : '<', beam.x, beam.y, size * 1.4, room.ink, BOLD);
-  }
   eachThing(shown, still, (toy, x, y, size, value) => drawValue(r, room, toy, x, y, size, value));
   if (selected) {
     // Where it can go.
@@ -168,6 +169,7 @@ export function renderOver(r: Renderer, shown: Shown): void {
     drawPaper(r, room, x, y, width, height, 9);
     const size = Math.min(width, height) * 0.8;
     drawThing(r, room, toyOf(stall, { kind: 'fruit', index: pad }), x + width / 2, y + height / 2 + size / 2, size);
+    drawSign(r, room, shown);
     for (const [name, rect] of layout.pad) drawKey(r, shown, name, rect, name === 'close' ? '×' : name.slice(1));
     return;
   }
@@ -181,7 +183,6 @@ export function renderOver(r: Renderer, shown: Shown): void {
     r.text(known ? String(state.tags[i]) : '?', x + width / 2, y + (height - 4) / 2, size, room.ink, BOLD);
     // A line of ink under a number that is right.
     if (known) r.rect(at + wide * 0.22, y + height - 11, wide * 0.56, 2.5, room.ink, rounded(1));
-    if (joy >= 0 && shown.star && i === 0) drawStar(r, room, beam.x, layout.pan - layout.thing * 1.4, still ? 30 : 30 * Math.min(1, joy / 0.3));
   }
   drawKey(r, shown, 'clear', targets.get('clear')!, texts.clear);
   drawKey(r, shown, 'hint', targets.get('hint')!, texts.hint);
@@ -190,6 +191,8 @@ export function renderOver(r: Renderer, shown: Shown): void {
     const { x, y, width, height } = targets.get(target)!;
     drawFocus(r, room, x + 4, y + 4, width - 8, height - 8, 10);
   }
+  drawSign(r, room, shown);
+  if (joy >= 0 && shown.star) drawStar(r, room, layout.beam.x, layout.pan - layout.thing * 1.4, still ? 30 : 30 * Math.min(1, joy / 0.3));
 }
 
 const roomOf = createRoomOf();
@@ -212,7 +215,7 @@ export function render2d(r: Renderer, shown: Shown): void {
   // The scales.
   r.rect(beam.x - 5, beam.y, 10, foot - beam.y - 4, paints.brass.shade, rounded(4));
   r.rect(beam.x - 3.5, beam.y, 5, foot - beam.y - 4, paints.brass.face, rounded(3));
-  r.rect(beam.x - 44, foot - 11, 88, 11, paints.walnut.face, rounded(5));
+  r.rect(beam.x - 44, foot - 11, 88, 11, paints.brass.face, rounded(5));
   const lean = beam.half * 0.05 + layout.sway * tiltOf(shown, still) * 0.55;
   r.line(beam.x - beam.half, beam.y + lean, beam.x + beam.half, beam.y - lean + beam.half * 0.1, 8, paints.brass.shade);
   r.line(beam.x - beam.half, beam.y + lean - 1, beam.x + beam.half, beam.y - lean + beam.half * 0.1 - 1, 5, paints.brass.face);
@@ -220,7 +223,8 @@ export function render2d(r: Renderer, shown: Shown): void {
     const x = panX(layout, side);
     const y = panAt(shown, side, still);
     const end = beam.y + (side === 'left' ? lean : beam.half * 0.1 - lean);
-    r.circle(x, end, 6, paints.walnut.face);
+    r.circle(x, end, 6, paints.cream.face);
+    r.circle(x, end, 4.5, paints.red.face);
     r.line(x, end, x - halfPan + 4, y, 1.8, brass);
     r.line(x, end, x + halfPan - 4, y, 1.8, brass);
     r.rect(x - halfPan, y, 2 * halfPan, 9, paints.brass.shade, rounded(4.5));

@@ -73,7 +73,7 @@ export function layoutOf(shape: GameShape, fruits: number, weights: number): Lay
   pad.set('close', { x: left + 2, y: top + tall + 4, width: key - 4, height: tall });
   const thing = Math.min(56, half / 5.2);
   return {
-    shape, targets, pad, padFruit: { x: left + 2, y: top, width: key - 4, height: tall }, beam: { x, y: 46, half: half * 0.54 }, pan: foot - 44, sway: 30, halfPan: half * 0.44, thing, foot, shelf: top + tall, slate,
+    shape, targets, pad, padFruit: { x: left + 2, y: top, width: key - 4, height: tall }, beam: { x, y: 46, half: half * 0.54 }, pan: foot - 60, sway: 30, halfPan: half * 0.44, thing, foot, shelf: top + tall, slate,
     field: [x - half, 6, x + half, 6, width - sides, height - 4, sides, height - 4],
   };
 }

@@ -98,8 +98,15 @@ export function createView3D(shown: Shown): View3D {
         const endX = cx + sign * reach * Math.cos(angle);
         const endY = cy + sign * reach * Math.sin(angle);
         const wide = halfPan / UNIT;
-        r3.cylinder(x, y - 0.03, SCALES, wide, 0.06, paints.brass.face);
-        r3.cylinder(x, y + 0.004, SCALES, wide * 0.92, 0.02, paints.cream.face);
+        // An oval, so that it stays over the counter.
+        r3.push();
+        r3.translate(x, y, SCALES);
+        r3.scale(1, 1, 0.45);
+        r3.cylinder(0, -0.03, 0, wide, 0.06, paints.brass.face);
+        r3.material('ceramic');
+        r3.cylinder(0, 0.004, 0, wide * 0.92, 0.02, paints.cream.face);
+        r3.pop();
+        r3.material('brass');
         for (let k = -1; k <= 1; k += 2) {
           const toX = x + k * wide * 0.94;
           const long = Math.hypot(toX - endX, endY - y);
