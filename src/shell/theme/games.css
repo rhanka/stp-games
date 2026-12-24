@@ -11,6 +11,7 @@
   --st-semantic-game-room-text: #fff8ea;
   --st-semantic-game-room-veil: rgb(18 36 26 / .84);
   --st-semantic-game-room-foot: rgb(40 20 8 / .94);
+  --st-semantic-game-ivory-glint: #fffefb;
   --st-semantic-game-ivory-light: #fffaf0;
   --st-semantic-game-ivory-dark: #f0dcb6;
   --st-semantic-game-ivory-edge: #b48748;
@@ -21,6 +22,14 @@
   --st-semantic-game-brass-dark: #f1b043;
   --st-semantic-game-brass-edge: #a4661a;
   --st-semantic-game-brass-text: #2c1a0f;
+  --st-semantic-game-brass-shine: rgb(255 255 255 / .22);
+  --st-semantic-game-tick-text: #fffaf0;
+  --st-semantic-game-pawn-l: #2f86c9;
+  --st-semantic-game-pawn-lShade: #1b629c;
+  --st-semantic-game-pawn-m: #ffcf45;
+  --st-semantic-game-pawn-mShade: #dfa422;
+  --st-semantic-game-pawn-s: #ff9da7;
+  --st-semantic-game-pawn-sShade: #e87486;
   --st-semantic-game-frame-light: #a8744c;
   --st-semantic-game-frame-face: #6b3f27;
   --st-semantic-game-frame-edge: #331a0d;
@@ -157,6 +166,109 @@
   --st-font-display: var(--st-semantic-game-font-display);
 }
 
+/*
+ * The site for an age: :root[data-age], set by src/shell/ageLook.ts. Only values, after those of the house. A role that the house does not define has its value
+ * where it is read: --st-semantic-game-radius-piece, -turn-ground, -picture-blend, -picture-ground, -picture-tint, -picture-size, -picture-clear, -picture-end, -room-scene, -figure-display, -figure-content, -face-display.
+ */
+
+/* From 11 to 14 years: night and graphite, two sharp colours, tight corners. */
+:root[data-age="11-14"] {
+  --st-semantic-game-room-wall: #2b3347;
+  --st-semantic-game-room-shade: #161b2a;
+  --st-semantic-game-room-text: #f3f6fc;
+  --st-semantic-game-room-veil: rgb(10 13 22 / .84);
+  --st-semantic-game-room-foot: rgb(10 13 22 / .95);
+  --st-semantic-game-room-scene: linear-gradient(transparent 58%, rgb(75 216 255 / .55) 58% 58.2%, transparent 58.2% 66%, #0d111b 88%), repeating-conic-gradient(from 90deg at 50% 0, rgb(75 216 255 / .3) 0 .35deg, transparent .5deg 9.65deg, rgb(75 216 255 / .3) 10deg) 0 100% / 100% 42% no-repeat, radial-gradient(70% 20% at 50% 58%, rgb(75 216 255 / .26), transparent), linear-gradient(#0f1320 30%, #232b45 58%, #131827 58%, #0d111b);
+  --st-semantic-game-picture-blend: luminosity;
+  --st-semantic-game-picture-ground: #2b3347;
+  --st-semantic-game-picture-tint: #0f6f9c;
+  --st-semantic-game-picture-size: min(75vw, 62rem) auto;
+  --st-semantic-game-picture-clear: min(25vw, 20rem);
+  --st-semantic-game-picture-end: min(72vw, 60rem);
+  --st-semantic-game-ivory-glint: #394359;
+  --st-semantic-game-ivory-light: #303a50;
+  --st-semantic-game-ivory-dark: #1f2636;
+  --st-semantic-game-ivory-edge: #0a0d15;
+  --st-semantic-game-ivory-ring: #7787a8;
+  --st-semantic-game-ivory-text: #f3f6fc;
+  --st-semantic-game-ivory-textSoft: #bcc7dc;
+  --st-semantic-game-brass-light: #d2ff5a;
+  --st-semantic-game-brass-dark: #b4ef2c;
+  --st-semantic-game-brass-edge: #59790e;
+  --st-semantic-game-brass-text: #10141f;
+  --st-semantic-game-brass-shine: transparent;
+  --st-semantic-game-tick-text: #10141f;
+  --st-semantic-game-turn-ground: #0d111b;
+  --st-semantic-game-frame-light: #56627e;
+  --st-semantic-game-frame-face: #262e40;
+  --st-semantic-game-frame-edge: #0a0d15;
+  --st-semantic-game-frame-shade: rgb(0 0 0 / .55);
+  --st-semantic-game-drop: rgb(4 6 12 / .5);
+  --st-semantic-game-font-display: var(--st-semantic-game-font-label);
+  --st-semantic-game-radius-piece: .375rem;
+  --st-semantic-game-figure-display: none;
+  --st-semantic-game-figure-content: "";
+  --st-semantic-game-face-display: none;
+  --st-semantic-game-pawn-l: #4bd8ff;
+  --st-semantic-game-pawn-lShade: #1f9cc4;
+  --st-semantic-game-pawn-m: #d2ff5a;
+  --st-semantic-game-pawn-mShade: #9fd31f;
+  --st-semantic-game-pawn-s: #bcc7dc;
+  --st-semantic-game-pawn-sShade: #8c99b3;
+  --st-semantic-surface-default: #e9edf5;
+  --st-semantic-surface-subtle: #dbe1ec;
+  --st-semantic-surface-raised: #f7f9fc;
+  --st-semantic-surface-inverse: #161b2a;
+  --st-semantic-surface-overlay: rgb(8 11 19 / .7);
+  --st-semantic-text-primary: #141927;
+  --st-semantic-text-secondary: #38435a;
+  --st-semantic-text-muted: #4b5770;
+  --st-semantic-text-inverse: #f3f6fc;
+  --st-semantic-border-subtle: #b9c3d5;
+  --st-semantic-border-strong: #5b6985;
+  --st-semantic-border-interactive: #0b607c;
+  --st-semantic-action-primary: #0b607c;
+  --st-semantic-action-primaryText: #ffffff;
+  --st-component-link-text: #0b5a75;
+  --st-component-input-background: #f7f9fc;
+  --st-component-card-background: #f7f9fc;
+  --st-component-card-border: #b9c3d5;
+  --st-component-tag-neutralBackground: #dbe1ec;
+  --st-component-tag-neutralText: #38435a;
+  --st-component-button-radius: .375rem;
+  --st-component-input-radius: .375rem;
+  --st-radius-md: .375rem;
+  --st-radius-lg: .375rem;
+}
+
+:root[data-age="11-14"][data-color-mode="dark"] {
+  --st-semantic-game-room-wall: #1c2233;
+  --st-semantic-game-room-shade: #0c101a;
+  --st-semantic-game-picture-ground: #1c2233;
+  --st-semantic-game-ivory-glint: #30394d;
+  --st-semantic-game-ivory-light: #283145;
+  --st-semantic-game-ivory-dark: #1a2130;
+  --st-semantic-surface-default: #111623;
+  --st-semantic-surface-subtle: #1a2130;
+  --st-semantic-surface-raised: #222a3c;
+  --st-semantic-surface-inverse: #f3f6fc;
+  --st-semantic-text-primary: #f3f6fc;
+  --st-semantic-text-secondary: #c3cde0;
+  --st-semantic-text-muted: #a0acc4;
+  --st-semantic-text-inverse: #141927;
+  --st-semantic-border-subtle: #343f56;
+  --st-semantic-border-strong: #7787a8;
+  --st-semantic-border-interactive: #4bd8ff;
+  --st-semantic-action-primary: #4bd8ff;
+  --st-semantic-action-primaryText: #10141f;
+  --st-component-link-text: #7fe3ff;
+  --st-component-input-background: #222a3c;
+  --st-component-card-background: #222a3c;
+  --st-component-card-border: #343f56;
+  --st-component-tag-neutralBackground: #1a2130;
+  --st-component-tag-neutralText: #c3cde0;
+}
+
 .g-theme {
   min-height: 100vh;
   min-height: 100dvh;
@@ -172,18 +284,24 @@
 
 .g-pawn {
   flex: none;
-  --c: #2f86c9;
-  --s: #1b629c;
+  --c: var(--st-semantic-game-pawn-l);
+  --s: var(--st-semantic-game-pawn-lShade);
 }
 
 .g-pawn-s {
-  --c: #ff9da7;
-  --s: #e87486;
+  --c: var(--st-semantic-game-pawn-s);
+  --s: var(--st-semantic-game-pawn-sShade);
 }
 
 .g-pawn-m {
-  --c: #ffcf45;
-  --s: #dfa422;
+  --c: var(--st-semantic-game-pawn-m);
+  --s: var(--st-semantic-game-pawn-mShade);
+}
+
+/* The face of a pawn is its second drawing. */
+.g-pawn > use + use,
+.g-token use + use {
+  display: var(--st-semantic-game-face-display, inline);
 }
 
 /* 2. Type */
@@ -253,8 +371,8 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 999px;
-  background: radial-gradient(circle at 34% 26%, #fffefb, var(--st-semantic-game-ivory-light) 42%, var(--st-semantic-game-ivory-dark));
+  border-radius: var(--st-semantic-game-radius-piece, 999px);
+  background: radial-gradient(circle at 34% 26%, var(--st-semantic-game-ivory-glint), var(--st-semantic-game-ivory-light) 42%, var(--st-semantic-game-ivory-dark));
   box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring), 0 4px 0 var(--st-semantic-game-ivory-edge), 0 9px 12px var(--st-semantic-game-drop);
   color: var(--st-semantic-game-ivory-text);
   font: 700 1.0625rem/1.5rem var(--st-semantic-game-font-label);
@@ -293,7 +411,7 @@
   min-width: 8.75rem;
   min-height: 3.5rem;
   padding: 0 .875rem;
-  background: linear-gradient(rgb(255 255 255 / .22) 50%, transparent 50%), linear-gradient(var(--st-semantic-game-brass-light), var(--st-semantic-game-brass-dark));
+  background: linear-gradient(var(--st-semantic-game-brass-shine) 50%, transparent 50%), linear-gradient(var(--st-semantic-game-brass-light), var(--st-semantic-game-brass-dark));
   box-shadow: 0 5px 0 var(--st-semantic-game-brass-edge), 0 11px 14px var(--st-semantic-game-drop);
   color: var(--st-semantic-game-brass-text);
   font: 400 1.5625rem/2rem var(--st-semantic-game-font-display);
@@ -313,7 +431,7 @@
 /* Chosen: brass, and always a tick or a filled icon besides the colour. */
 .g-round[aria-pressed="true"],
 .g-choice :checked ~ :is(.g-chip, .g-plate) {
-  background: linear-gradient(rgb(255 255 255 / .22) 50%, transparent 50%), linear-gradient(var(--st-semantic-game-brass-light), var(--st-semantic-game-brass-dark));
+  background: linear-gradient(var(--st-semantic-game-brass-shine) 50%, transparent 50%), linear-gradient(var(--st-semantic-game-brass-light), var(--st-semantic-game-brass-dark));
   box-shadow: 0 3px 0 var(--st-semantic-game-brass-edge), 0 8px 10px var(--st-semantic-game-drop);
   color: var(--st-semantic-game-brass-text);
 }
@@ -334,7 +452,7 @@
 .g-capsule,
 .g-plate {
   box-sizing: border-box;
-  border-radius: 1rem;
+  border-radius: var(--st-semantic-game-radius-piece, 1rem);
   background: linear-gradient(var(--st-semantic-game-ivory-light), var(--st-semantic-game-ivory-dark));
   box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring), 0 4px 0 var(--st-semantic-game-ivory-edge), 0 9px 12px var(--st-semantic-game-drop);
   color: var(--st-semantic-game-ivory-text);
@@ -354,7 +472,7 @@
 .g-slab img {
   width: 3.8125rem;
   height: 4.75rem;
-  border-radius: .5rem;
+  border-radius: var(--st-semantic-game-radius-piece, .5rem);
   object-fit: cover;
   object-position: 50% 0;
 }
@@ -376,7 +494,7 @@
   max-width: calc(100vw - 1.5rem);
   min-height: 2.875rem;
   padding: .6875rem 1.25rem;
-  border-radius: 1.4375rem;
+  border-radius: var(--st-semantic-game-radius-piece, 1.4375rem);
   font: 700 1.0625rem/1.5rem var(--st-semantic-game-font-label);
   text-align: center;
 }
@@ -389,7 +507,7 @@
   min-width: 5.25rem;
   height: 3rem;
   padding: 0 .625rem;
-  border-radius: 999px;
+  border-radius: var(--st-semantic-game-radius-piece, 999px);
 }
 
 /* 4. Focus: a white line and a blue halo. One of the two always stands out by 3:1 or more, on every ground of the theme. */
@@ -418,7 +536,8 @@
   min-height: min(84vw, 21rem);
   min-height: min(104vw, 27.5rem, max(16rem, 100svh - 24.25rem));
   padding: max(.75rem, env(safe-area-inset-top)) 1.25rem .75rem;
-  background: var(--st-semantic-game-room-shade) var(--g-picture, none) center / cover;
+  background: var(--st-semantic-game-picture-tint, var(--st-semantic-game-room-shade)) var(--g-picture, none) center / cover;
+  background-blend-mode: var(--st-semantic-game-picture-blend, normal);
   color: var(--st-semantic-game-room-text);
   overflow: hidden;
   isolation: isolate;
@@ -465,6 +584,7 @@
   background:
     var(--g-board, none) 0 100% / 100% 6.25rem no-repeat,
     linear-gradient(var(--st-semantic-game-room-shade) 2.875rem, transparent 7.75rem) var(--st-semantic-game-room-wall);
+  background-blend-mode: var(--st-semantic-game-picture-blend, normal);
   color: var(--st-semantic-game-room-text);
 }
 
@@ -510,7 +630,7 @@
   grid-template-rows: 9.5rem minmax(2.5rem, auto);
   width: 8.75rem;
   overflow: hidden;
-  border-radius: .5rem;
+  border-radius: var(--st-semantic-game-radius-piece, .5rem);
   background: var(--g-band, #63432a);
   box-shadow: 0 2px 0 rgb(0 0 0 / .28), 8px 11px 12px var(--st-semantic-game-drop);
   color: #fffaf0;
@@ -574,7 +694,7 @@
   gap: .25rem;
   height: 1.5rem;
   padding: 0 .4375rem;
-  border-radius: 999px;
+  border-radius: var(--st-semantic-game-radius-piece, 999px);
   background: var(--st-semantic-game-ivory-light);
   box-shadow: 0 2px 4px var(--st-semantic-game-drop);
   color: var(--st-semantic-game-ivory-text);
@@ -608,7 +728,7 @@
 .g-find {
   position: relative;
   display: block;
-  border-radius: 999px;
+  border-radius: var(--st-semantic-game-radius-piece, 999px);
   color: var(--st-semantic-game-ivory-text);
   text-decoration: none;
 }
@@ -627,7 +747,7 @@
   min-height: 3rem;
   padding: 0 1.125rem;
   border: 2px solid var(--st-semantic-game-ivory-ring);
-  border-radius: 999px;
+  border-radius: var(--st-semantic-game-radius-piece, 999px);
   background: var(--st-semantic-game-ivory-light);
   box-shadow: inset 0 2px 3px rgb(80 45 10 / .28);
   color: var(--st-semantic-game-ivory-text);
@@ -699,9 +819,9 @@ input.g-field {
   place-items: center;
   width: 1.25rem;
   height: 1.25rem;
-  border-radius: 50%;
+  border-radius: var(--st-semantic-game-radius-piece, 50%);
   background: var(--st-semantic-game-ivory-text);
-  color: #fffaf0;
+  color: var(--st-semantic-game-tick-text);
 }
 
 .g-tick svg {
@@ -759,6 +879,26 @@ input.g-field {
 
 .g-figure .cover-drawn {
   opacity: 1;
+}
+
+/* The box of the game in its place, for an age whose horizon says nothing of it. */
+.g-scene .g-boxed .cover {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  width: auto;
+  height: min(100% - 1.75rem, 22rem);
+  border: 0;
+  border-radius: var(--st-semantic-game-radius-piece, .5rem);
+  box-shadow: 0 0 0 1px var(--st-semantic-game-ivory-ring), 0 1rem 1.5rem var(--st-semantic-game-drop);
+  aspect-ratio: .8;
+  transform: translateX(-50%);
+}
+
+.g-scene .g-boxed canvas {
+  position: static;
+  height: 100%;
+  transform: none;
 }
 
 .g-figure ~ .g-slabs {
@@ -827,11 +967,12 @@ input.g-field {
   z-index: -2;
   width: var(--g-q);
   height: calc(var(--g-q) * 2.3333);
-  background: var(--g-picture, none) 0 0 / 100% 100%;
+  background: var(--st-semantic-game-room-scene, var(--g-picture, none) 0 0 / 100% 100%);
   content: "";
 }
 
 .g-place::after {
+  display: var(--st-semantic-game-figure-display, block);
   bottom: calc(2.75rem - var(--g-w) * .6111);
   left: calc(var(--g-w) * -.5);
   width: var(--g-w);
@@ -899,6 +1040,30 @@ input.g-field {
   transform-origin: 50% 94%;
 }
 
+/* Without the characters, each level has as many bars as its rank. */
+.g-level .g-choice::before {
+  --g-rank: 1;
+
+  width: 38%;
+  height: calc(var(--g-rank) * var(--g-w) * .15 - var(--g-w) * .025);
+  margin-bottom: 1.5rem;
+  background: repeating-linear-gradient(0deg, var(--g-bars, var(--st-semantic-game-ivory-ring)) 0 calc(var(--g-w) * .05), transparent 0 calc(var(--g-w) * .075));
+  content: var(--st-semantic-game-figure-content, none);
+  transform: skewY(-14deg);
+}
+
+.g-level .g-choice:nth-of-type(2)::before {
+  --g-rank: 2;
+}
+
+.g-level .g-choice:nth-of-type(3)::before {
+  --g-rank: 3;
+}
+
+.g-level .g-choice:has(:checked)::before {
+  --g-bars: var(--st-semantic-game-brass-dark);
+}
+
 /* The characters of icons.svg, for a game without painted pieces. */
 .g-level .g-choice > svg {
   width: 6rem;
@@ -928,7 +1093,7 @@ input.g-field {
   width: calc(100% - .5rem);
   max-width: 6.75rem;
   min-height: 2.75rem;
-  border-radius: 1.375rem;
+  border-radius: var(--st-semantic-game-radius-piece, 1.375rem);
   box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring), 0 3px 0 var(--st-semantic-game-ivory-edge), 0 8px 10px var(--st-semantic-game-drop);
   font: 700 1.0625rem/1.4375rem var(--st-semantic-game-font-label);
 }
@@ -956,7 +1121,7 @@ input.g-field {
   max-width: none;
   min-height: 3.5rem;
   padding: .25rem 1rem;
-  border-radius: 1rem;
+  border-radius: var(--st-semantic-game-radius-piece, 1rem);
   font-size: 1.1875rem;
   text-align: center;
 }
@@ -1024,7 +1189,7 @@ input.g-field {
   width: 100%;
   height: auto;
   margin-bottom: -.625rem;
-  border-radius: .75rem;
+  border-radius: var(--st-semantic-game-radius-piece, .75rem);
 }
 
 /* Tablets and computers: the pictures keep their size and melt into the shade of the room. */
@@ -1033,9 +1198,10 @@ input.g-field {
     min-height: 25rem;
     padding-inline: max(1.25rem, 50vw - 30rem);
     background:
-      linear-gradient(270deg, transparent 6rem, var(--st-semantic-game-room-shade) 22.375rem),
-      var(--g-picture, none) 100% 50% / auto 100% no-repeat,
-      var(--st-semantic-game-room-shade);
+      linear-gradient(270deg, transparent var(--st-semantic-game-picture-clear, 6rem), var(--st-semantic-game-room-shade) var(--st-semantic-game-picture-end, 22.375rem)),
+      var(--g-picture, none) 100% 50% / var(--st-semantic-game-picture-size, auto 100%) no-repeat,
+      var(--st-semantic-game-picture-tint, var(--st-semantic-game-room-shade));
+    background-blend-mode: var(--st-semantic-game-picture-blend, normal);
   }
 
   .g-hero::after {
@@ -1246,7 +1412,7 @@ a.g-slab:active,
   height: 100%;
   box-sizing: border-box;
   padding: .25rem .25rem .375rem;
-  border-radius: 1rem;
+  border-radius: var(--st-semantic-game-radius-piece, 1rem);
   font-size: .875rem;
   line-height: 1.0625rem;
   text-align: center;
@@ -1261,7 +1427,7 @@ a.g-slab:active,
   position: relative;
   width: 100%;
   aspect-ratio: 9 / 4;
-  border-radius: .8125rem;
+  border-radius: var(--st-semantic-game-radius-piece, .8125rem);
   background: var(--st-semantic-game-room-shade);
   overflow: hidden;
 }

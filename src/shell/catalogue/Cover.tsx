@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { ageLook } from '../ageLook';
 import { dark } from '../colorMode';
 import { painted, useCutPicture } from '../theme/painted';
 import { isSolid, loadPainter, loadShelf, loadSolidPainter, loadSparePictures, pictures } from './pictures';
@@ -75,6 +76,9 @@ function Drawing({ id, print, alone = false }: { id: string; print: boolean; alo
     }, { rootMargin: '50% 0px', scrollMargin: '0px 50%' } as IntersectionObserverInit); // also along a shelf, where the browser knows how
     const refresh = () => {
       current = false;
+      // Its old colours never stay among the new ones while it waits for its turn.
+      element.classList.remove('cover-drawn');
+      element.width = 0;
       // Observing again reports the position at once.
       observer.unobserve(element);
       observer.observe(element);
@@ -86,7 +90,7 @@ function Drawing({ id, print, alone = false }: { id: string; print: boolean; alo
       known = pictures.value[id];
       refresh();
     };
-    const stops = [...(print ? [] : [dark.subscribe(refresh)]), contextRestored.subscribe(refresh), pictures.subscribe(arrived)];
+    const stops = [dark.subscribe(refresh), ageLook.subscribe(refresh), contextRestored.subscribe(refresh), pictures.subscribe(arrived)];
     return () => {
       gone = true;
       for (const stop of stops) stop();

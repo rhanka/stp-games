@@ -10,6 +10,7 @@ import { cardsAsked, catalogue, loadCards } from './shell/catalogue/cards';
 import { loadPictures } from './shell/catalogue/pictures';
 import { takePlace } from './shell/catalogue/place';
 import { texts as catalogueTexts } from './shell/catalogue/texts';
+import { followAge } from './shell/ageLook';
 import { followColorMode } from './shell/colorMode';
 import { library } from './shell/library';
 import { whenBack } from './shell/loading/connection';
@@ -22,6 +23,7 @@ import { tieTexts } from './shell/typography';
 const meta = (name: string) => document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content;
 
 followColorMode();
+followAge();
 followInput();
 tieTexts();
 placeIcons();
