@@ -51,7 +51,7 @@ export interface GameMeta {
   summary: string;                  // one French sentence
   learning: string;                 // educational intent, French
   rules: Words[];                   // short French rules; a pair says it for a finger, then for the keyboard: src/core/words.ts
-  players: 1 | 2 | '1-2';
+  players: 1 | 2 | '1-2' | '1-4';
   view: { width: number; height: number }; // logical size, portrait friendly
   wide?: WideBox;                   // on a screen held flat the box is the whole stage; needs `fit` and `field`: docs/WIDE_SCREENS.md
   around?: true;                    // in 2D too, an upright screen shows the place around the box: the canvas covers it, as with a scene

@@ -1,0 +1,138 @@
+import { expect, it } from 'vitest';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, darkTestTheme, press, tap, testTheme } from '../../core/testing';
+import { RecordingRenderer3D } from '../../gl3d/testing';
+import { contrast } from '../../gl/color';
+import { spokenFaults } from '../../voice/check';
+import module from '.';
+import type { Rain } from './game';
+import { EMPTY, DROP, INK } from './paint';
+import { LEVELS, NONE, read } from './rules';
+import { voice, taskOf } from './voice';
+
+const { meta } = module;
+const start = (prepared?: string, options: Record<string, string> = {}, did?: (action: string) => void) =>
+  module.create(createTestContext({ meta, prepared, did, options: { vue: '2d', enfants: '3', ...options } })) as Rain;
+const touch = (game: Rain, place: number) => {
+  const { x, y } = game.centre(place);
+  tap(game, x, y);
+};
+const FULL = 'abcdefabcdef|0000|1|0';
+
+it('goes from one child to the next', () => {
+  const game = start(FULL);
+  expect(game.status.value).toBe('Le lapin : choisis une chose à rentrer.');
+  touch(game, 5);
+  advance(game, 2);
+  expect(game.status.value).toBe('L’ours : choisis une chose à rentrer.');
+  expect(read(game.saves.value, LEVELS.facile)).toMatchObject({ clouds: [0, 1, 0, 0], turns: 1 });
+  for (const place of [0, 1]) {
+    touch(game, place);
+    advance(game, 2);
+  }
+  expect(game.status.value).toContain('Le lapin');
+});
+
+it('takes one touch for one turn: nothing more while a helper walks', () => {
+  const game = start(FULL);
+  touch(game, 5);
+  advance(game, 0.3);
+  touch(game, 6);
+  advance(game, 2);
+  expect(game.saves.value.split('|')[0].split('').filter((thing) => thing === NONE)).toHaveLength(1);
+});
+
+it('forgives a finger that slips to the next thing, and ignores one that only pokes a cloud', () => {
+  const game = start(FULL);
+  const [from, to] = [game.centre(5), game.centre(6)];
+  game.input({ type: 'pointer', phase: 'down', ...from });
+  game.input({ type: 'pointer', phase: 'move', ...to });
+  game.input({ type: 'pointer', phase: 'up', ...to });
+  advance(game, 2);
+  expect(game.saves.value[6]).toBe(NONE);
+  const before = game.saves.value;
+  tap(game, from.x, from.y - 172);
+  advance(game, 2);
+  expect(game.saves.value).toBe(before);
+});
+
+it('is won together, and lost together with kind words', () => {
+  const won = start('.....b......|2323|1|11');
+  touch(won, 5);
+  advance(won, 6);
+  expect(won.outcome.value).toEqual({ result: 'won', message: 'Bravo, tout est rentré avant la pluie !' });
+  const lost = start('ab..a.......|3000|0|5');
+  touch(lost, 1);
+  advance(lost, 6);
+  expect(lost.outcome.value).toEqual({ result: 'lost', message: 'Plouf, la pluie est arrivée ! Tout va sécher. On recommence ?' });
+});
+
+it('shows the row to help when nobody plays, and hides it with the next turn', () => {
+  const game = start('ab..a.......|2000|0|5');
+  advance(game, 8);
+  expect([game.hint.value, game.shown().helped]).toEqual(['', -1]);
+  advance(game, 2);
+  expect([game.hint.value, game.shown().helped]).toEqual(['Regarde la rangée qui brille.', 0]);
+  touch(game, 0);
+  expect([game.hint.value, game.shown().helped]).toEqual(['', -1]);
+});
+
+it('is played with the keys alone, in both views', () => {
+  for (const vue of ['2d', '3d']) {
+    const game = start(FULL, { vue });
+    advance(game, 2);
+    press(game, 'primary');
+    press(game, 'left');
+    press(game, 'down');
+    expect(game.shown().aimed).toBe(8);
+    press(game, 'primary');
+    advance(game, 2);
+    expect(game.saves.value[8]).toBe(NONE);
+  }
+});
+
+it('is played with a finger in 3D, on every place', () => {
+  for (let place = 0; place < 12; place++) {
+    const game = start(FULL, { vue: '3d' });
+    advance(game, 3);
+    touch(game, place);
+    advance(game, 2);
+    expect(game.saves.value[place], String(place)).toBe(NONE);
+  }
+});
+
+it('says that a kept round cannot be read, and starts another', () => {
+  const game = start('abc|0');
+  expect(game.status.value).toContain('abîmée');
+  touch(game, 0);
+  advance(game, 2);
+  expect(game.status.value).toContain('L’ours');
+});
+
+it('marks the wind without motion, and waits for nothing', () => {
+  const game = start(FULL);
+  game.render(Object.assign(createRecordingRenderer(meta.view), { reducedMotion: true }));
+  expect(game.shown().sway).toEqual([0, 0, 0, 0]);
+  touch(game, 5);
+  expect(game.status.value).toContain('L’ours');
+});
+
+it('draws its place within the budget, by day and in the evening, for four helpers and under the rain', () => {
+  for (const theme of [testTheme, darkTestTheme]) for (const prepared of [FULL, 'gbcdeghbcdgf|4320|13|6']) {
+    const { drawCalls, triangles } = new RecordingRenderer3D({ ...meta.view, theme }).record(start(prepared, { vue: '3d', enfants: '4', niveau: 'moyen' })).stats();
+    expect(drawCalls).toBeLessThanOrEqual(60);
+    expect(triangles).toBeLessThan(120_000);
+  }
+  expect(contrast(DROP, EMPTY)).toBeGreaterThan(3);
+  expect(contrast(INK, EMPTY)).toBeGreaterThan(7);
+});
+
+it('says what to do in words that a device can say', () => {
+  expect(spokenFaults(voice.start)).toEqual([]);
+  for (const line of [FULL, 'abcdefabcdef|0000||0', 'g...........|0000|0|3']) for (let helper = 0; helper < 4; helper++) for (const end of [null, 'won', 'lost'] as const) {
+    expect(spokenFaults(taskOf(read(line, LEVELS.moyen)!, helper, end))).toEqual([]);
+  }
+});
+
+it('teaches with three gestures that work', () => {
+  expect(checkTutorial(module)).toEqual([]);
+});
