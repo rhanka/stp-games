@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { bestOf, createTrace, KEY, readTrace, saveBest } from './memory';
+import { ASIDE, bestOf, createTrace, KEY, readTrace, saveBest } from './memory';
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -63,12 +63,33 @@ it('leaves what it does not understand where it is, and writes its own key alone
   saveBest('plage', 'fou', good);
   expect(store.get(KEY)).toBe(`{"version":1,"best":{${kept},"plage/fou+":${JSON.stringify(good)}},"later":7}`);
   expect([bestOf('plage', 'fou'), bestOf('paris', 'normal', 3, true)]).toEqual([good, null]);
-  // A text that nobody can read, or that a later version wrote, is not ours to replace.
-  for (const text of ['{', '', '7', 'null', '{"version":2,"best":{}}', '{"version":1,"best":[]}', '{"version":1}']) {
+  // What a later version wrote is not ours to replace.
+  const later = '{"version":2,"best":{}}';
+  store.set(KEY, later);
+  expect(saveBest('plage', 'fou', good)).toBe(false);
+  expect([...store]).toEqual([[KEY, later]]);
+});
+
+it('puts aside a text that nobody can read, once, and begins a new list', () => {
+  const good = { time: 90, kart: 'lame', pilot: 'nox', trace: '000' } as const;
+  for (const text of ['{', '', ' ', '7', 'null', '{"version":1,"best":[]}', '{"version":1}']) {
+    store.clear();
     store.set(KEY, text);
-    saveBest('plage', 'fou', good);
-    expect(store.get(KEY)).toBe(text);
+    expect(bestOf('plage', 'fou')).toBeNull();
+    expect([...store], 'reading writes nothing').toEqual([[KEY, text]]);
+    expect(saveBest('plage', 'fou', good)).toBe(true);
+    expect([bestOf('plage', 'fou'), store.get(ASIDE)]).toEqual([good, text]);
+    // Broken again: the first one stays aside, and the records work.
+    store.set(KEY, '{{');
+    expect(saveBest('plage', 'fou', good)).toBe(true);
+    expect([bestOf('plage', 'fou'), store.get(ASIDE)]).toEqual([good, text]);
   }
+  // No room to put it aside: it is not replaced.
+  store.clear();
+  store.set(KEY, '{');
+  vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: () => { throw new Error('full'); } });
+  expect(saveBest('plage', 'fou', good)).toBe(false);
+  expect([...store]).toEqual([[KEY, '{']]);
 });
 
 it('goes to the page of 0.2.65 and back: the old times and the new ones are there, beside a damaged one', () => {

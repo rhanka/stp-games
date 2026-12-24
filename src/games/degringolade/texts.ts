@@ -38,6 +38,8 @@ export interface Texts {
   record: string;
   best(time: string): string;
   before(time: string): string;
+  /** When the device lets nothing be written. */
+  unkept: string;
   rival(name: string): string;
   /** At the end: whether the player came before the rival. */
   duel(name: string, won: boolean): string;
@@ -63,7 +65,7 @@ const fr: Texts = {
     'À la plage et dans la jungle, le tremplin saute par-dessus l’eau si tu vas vite. À sa gauche, les planches passent toujours.',
     'Chaque glissade remplit le pouvoir de ton pilote. Quand il est prêt, son bouton s’allume.',
     'Un parapluie ouvert arrête un coup, même celui d’un pouvoir. Les autres t’attendent un peu, et la chance aide les derniers.',
-    'Celui qui part juste devant toi est ton rival. Il reste près de toi. De temps en temps, il te ferme la porte une seconde : l’autre côté est libre.',
+    'Celui qui part juste devant toi est ton rival. De temps en temps, il te ferme la porte une seconde : passe de l’autre côté.',
     'Ton meilleur temps est gardé : la prochaine fois, tu cours contre ton fantôme.',
     'Au départ, pose le pouce juste avant le feu vert pour partir plus vite. La course fait trois tours, ou un seul.',
   ],
@@ -113,6 +115,7 @@ const fr: Texts = {
   record: 'Nouveau record !',
   best: (time) => `Ton record : ${time}`,
   before: (time) => `Ancienne course : ${time}`,
+  unkept: 'Ce temps ne peut pas être gardé ici.',
   rival: (name) => `${name} te défie !`,
   duel: (name, won) => `${name}, ton rival, est ${won ? 'derrière' : 'devant'} toi.`,
   slide: 'Glisse',
@@ -135,7 +138,7 @@ const en: Texts = {
     'At the beach and in the jungle, the ramp jumps over the water if you are fast. On its left, the planks always get you across.',
     'Each slide fills the power of your driver. When it is ready, its button lights up.',
     'An open umbrella stops one blow, even from a power. The others wait for you a little, and luck helps the last ones.',
-    'The one who starts just before you is your rival. They stay near you. Now and then they close the door for a second: the other side is open.',
+    'The one who starts just before you is your rival. Now and then they close the door for a second: pass on the other side.',
     'Your best time is kept: next time, you race against your ghost.',
     'At the start, put your thumb down just before the green light to leave faster. A race has three laps, or one.',
   ],
@@ -185,6 +188,7 @@ const en: Texts = {
   record: 'New record!',
   best: (time) => `Your best: ${time}`,
   before: (time) => `Race before: ${time}`,
+  unkept: 'This time cannot be kept here.',
   rival: (name) => `${name} dares you!`,
   duel: (name, won) => `${name}, your rival, is ${won ? 'behind' : 'ahead of'} you.`,
   slide: 'Slide',
