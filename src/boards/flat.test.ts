@@ -4,6 +4,7 @@ import { createTestContext } from '../core/testing';
 import { textWidth } from '../games/ecris-et-hop/layout';
 import { modules } from '../shell/build/modules';
 import { placeWide } from '../shell/placeBoard';
+import buttons from '../shell/theme/games.css?raw';
 import sheet from '../shell/theme/round.css?raw';
 import { boardGames } from './testing';
 import { placeOf } from './view';
@@ -36,8 +37,10 @@ const asideOf = (width: number, height: number) => width / 2 - height / 2 + 54 -
 
 const TOAST = `${WIDE}:has(.g-duel) .stage-message .g-toast`;
 const COLUMN = '.play-body:has(.stage-wide):has(.g-duel) .stage-column';
-/** The buttons of the page, at the right. */
+/** The buttons of the page, at the right: the two that turn, the one that comes back, and the names of the view. */
 const SWITCH = px(valueOf(`${COLUMN} .view-switch`, 'width', LOW));
+const BUTTON = px(valueOf('.g-round', 'height', buttons.replace(/\/\*[^]*?\*\//g, '')));
+const BUTTONS = 3 * (BUTTON + px(valueOf(`${COLUMN} .view-controls`, 'gap', LOW))) + px(valueOf(`${COLUMN} .view-switch`, 'height', LOW));
 
 /** Foot of the name of the game, from the top of the stage, its edge included: as a browser lays it, between the two pawns. */
 function footOf(title: string, aside: number): number {
@@ -63,8 +66,7 @@ it('keeps the name, the message and the paper as narrow as the room beside the b
 });
 
 it('has room for the three buttons and the two names of the view, one over the other', () => {
-  const [gap, names] = [px(valueOf(`${COLUMN} .view-controls`, 'gap', LOW)), px(valueOf(`${COLUMN} .view-switch`, 'height', LOW))];
-  expect(56 + 3 * (48 + gap) + names).toBeLessThanOrEqual(320 - 2 * MARGIN);
+  expect(BUTTON + 8 + BUTTONS).toBeLessThanOrEqual(320 - 2 * MARGIN);
 });
 
 describe.each(boardGames.map(({ id }) => id))('%s', (id) => {
@@ -74,7 +76,7 @@ describe.each(boardGames.map(({ id }) => id))('%s', (id) => {
     const name = Math.max(footOf(fr.title, aside), footOf(en.title, aside));
     for (const vue of ['2d', '3d']) {
       const { meta, create } = modules[id];
-      const { shape, scale, message } = placeWide({ width: width - 2 * MARGIN, height: height - 2 * MARGIN }, meta.wide!.height, { width: SWITCH, height: 160 });
+      const { shape, scale, message } = placeWide({ width: width - 2 * MARGIN, height: height - 2 * MARGIN }, meta.wide!.height, { width: SWITCH, height: BUTTONS });
       expect(name).toBeLessThanOrEqual(message.top);
       const game = create(createTestContext({ meta, options: { mode: 'duo', vue }, did: () => {} }));
       game.fit!(shape);
