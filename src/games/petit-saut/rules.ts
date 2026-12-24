@@ -9,7 +9,8 @@
  * the planner, so the proof that there is always a way through holds for every world.
  *
  * Two rare pick-ups change the play for a moment: a kite carries the hero over the rows, a seed makes a giant of it. Neither can end
- * a round, and both put the hero back where the planner knows a way on. The rows themselves never depend on what the player does.
+ * a round, and both put the hero back where the planner knows a way on. What comes never depends on what the player does: a giant clears rows and thin ice
+ * breaks, but only on rows that are there already.
  *
  * Each world also has obstacles of its own, in traps.ts: they act at a beat, warn before, and are known by the planner too.
  *
@@ -348,6 +349,8 @@ const isUnder = (item: Item, time: number) => item.dive !== null && untilDive(it
 export function depthOf(item: Item, time: number): number {
   if (!item.dive) return 0;
   if (isUnder(item, time)) return 1;
+  // A block of ice does not sink: it holds until it breaks.
+  if (item.dive.period === FOREVER) return 0;
   const since = sinceDive(item, time);
   const left = untilDive(item, time);
   return Math.max(0, 1 - left / DIVE.sink, 1 - since / DIVE.rise);
@@ -788,7 +791,9 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
     if (alone || trap === 'cracks') held = trap;
     const lanes: Lane[] = trap ? makeTrap(random, trap, { pace, haste, level, gentle, far: pace === 'vif' && index > 60 }) : [];
     // An obstacle comes with one lane less, and three burning rows alone.
-    const count = trap ? (gentle || alone ? 0 : randomInt(random, 1 + Math.min(2, longest))) : spring < 0 ? Math.max(shortest, 1 + randomInt(random, longest + 1)) : 1;
+    // From each thin block, one can go back, or to a thick one, or up to the ground behind: that one is then free, and nothing else comes in between.
+    const closed = trap === 'cracks' ? before.blocks.flatMap((block, column) => (block && !lanes[0].trap!.cells.some((thick) => Math.abs(thick.column - column) < 2) ? [column] : [])) : [];
+    const count = trap ? (gentle || alone || closed.length > 0 ? 0 : randomInt(random, 1 + Math.min(2, longest))) : spring < 0 ? Math.max(shortest, 1 + randomInt(random, longest + 1)) : 1;
     let direction: 1 | -1 = random() < 0.5 ? 1 : -1;
     let kind: Lane['kind'] = random() < paths ? 'path' : 'stream';
     for (let i = 0; i < count; i++) {
@@ -809,7 +814,7 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
     if (trap === 'cracks' && lanes[0].trap!.cells.some(({ column }) => before.blocks[column])) continue;
     // Nothing stands behind a gate or a passage: there is no way aside in it.
     const { trap: last } = lanes[lanes.length - 1];
-    if (last && (last.kind === 'gates' || last.kind === 'cracks' || isWalled(last))) for (const { column } of last.cells) (after.blocks as (Kind | 0)[])[column] = 0;
+    if (last && (last.kind === 'gates' || last.kind === 'cracks' || isWalled(last))) for (const column of [...last.cells.map((cell) => cell.column), ...closed]) (after.blocks as (Kind | 0)[])[column] = 0;
     // Dressed before the check: a spring closes the way along its row.
     dress(random, after, springs, lanternsIn(chapter), spring);
     // Whoever flies in has to reach the trail of the row, or the next spring.

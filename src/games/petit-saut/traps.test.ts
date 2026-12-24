@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { isActing, omenOf } from '../../core/rhythm';
 import type { GameContext, GameInstance } from '../../core/contract';
-import { advance, createTestContext, press, STEP } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, press, STEP } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { FIRST } from './obstacles/first';
+import { createFlatView, createPortraits } from './view';
 import {
   carry, COLUMNS, createWorld, cycleOf, ensureRows, findCrossing, HOP_TIME, hopTarget, isCracking, isStruck, itemX, type Lane, logAt, type Meadow, requestHop, type Row, stepWorld, trapAhead, type World,
 } from './rules';
@@ -270,6 +272,80 @@ describe('the thin ice of the village', () => {
     run(safe, 60);
     expect([safe.end, safe.hog.row, safe.tally.cracks]).toEqual([null, 1, 0]);
   });
+
+  it('carries the hero at its full height until it breaks, then lets it down, in both views', () => {
+    const { world, hot, thin } = river('calme', false);
+    // Nothing of the ice is drawn: what is left is the hero and the ground.
+    const data = { ...dataOf('village'), obstacles: { ...FIRST, cracks: { solid: () => {}, flat: () => {} } } };
+    const stage = createStage(world, () => 'herisson');
+    const init = { data, trail: () => null, stage, texts: fr, record: 0 };
+    const solid = createView3D(world, { ...init, look: 'pixels', hero: 'herisson', hat: null });
+    const flat = createFlatView(world, { ...init, hero: () => 'herisson', hat: () => null, portraits: createPortraits() });
+    const pictures = () => {
+      const r = createRecordingRenderer(meta.view);
+      flat.draw(r, 0, null);
+      return JSON.stringify([createRecordingRenderer3D(meta.view).record({ render3d: solid.draw } as unknown as GameInstance).shapes(), r.calls]);
+    };
+    const go = (seconds: number) => {
+      for (let i = Math.round(seconds / STEP); i > 0; i--) {
+        stepWorld(world, STEP);
+        stage.update(STEP);
+      }
+      stage.look(false);
+    };
+    world.hog.x = thin;
+    requestHop(world, 'up');
+    go(HOP_TIME);
+    const lane = world.rows[1] as Lane;
+    for (let time = 0; time < hot - 0.1; time += 0.05) {
+      expect([world.end, stage.place.ground]).toEqual([null, 0.25]);
+      const seen = pictures();
+      const { items } = lane;
+      lane.items = items.map((item) => ({ ...item, dive: null }));
+      expect(pictures()).toBe(seen);
+      lane.items = items;
+      go(0.05);
+    }
+    go(0.2);
+    expect(world.end?.cause).toBe('water');
+    const down = stage.place.ground;
+    expect(down).toBeLessThan(0.2);
+    go(0.2);
+    expect(stage.place.ground).toBeLessThan(down);
+  });
+
+  it('leaves a way on from each block to a child who waits there as long as it carries', () => {
+    let blocks = 0;
+    for (const pace of PACES) {
+      for (let seed = 1; seed <= 24; seed++) {
+        const course = createWorld(createRandom(seed), pace, dataOf('village').course);
+        ensureRows(course, 300);
+        course.rows.forEach((row, at) => {
+          if (row.kind === 'meadow' || row.trap?.kind !== 'cracks') return;
+          const { trap } = row;
+          const [before, after] = [course.rows[at - 1], course.rows[at + 1]];
+          for (let x = 0; x < COLUMNS; x++) {
+            // Everything thin around it is gone already.
+            const items = row.items.filter((item) => item.at === x + 3 || isThick(trap, item));
+            const ways = (['down', 'left', 'right', 'up'] as const).filter((way) => {
+              // What moves behind the ice is not a sure way.
+              if (way === 'up' && after.kind !== 'meadow') return false;
+              const world = createWorld(createRandom(1), pace);
+              world.rows.splice(0, world.rows.length, before, { ...row, items }, after, ...course.rows.slice(at + 2));
+              Object.assign(world.hog, { row: 1, x });
+              run(world, trap.hot - 0.05);
+              if (world.end || requestHop(world, way) !== 'started') return false;
+              run(world, 0.5);
+              return !world.end;
+            });
+            blocks++;
+            expect(ways.length, `${pace}, seed ${seed}, row ${at}, column ${x}`).toBeGreaterThan(0);
+          }
+        });
+      }
+    }
+    expect(blocks).toBeGreaterThan(2000);
+  }, 60_000);
 
   it('can still be crossed from everywhere when all the thin ice is gone, and a thick block is never a dead end', () => {
     const { course } = WORLDS.find(({ id }) => id === 'village')!;
