@@ -47,20 +47,19 @@ it('meets a ball head-on just beyond the tip of the hammer, whose tip is wider t
   expect(Math.hypot(at.x - f.x - f.ux * f.len, at.z - f.z - f.uz * f.len)).toBeCloseTo(f.tip + ball.r, 6);
 });
 
-it('leaves a ball alone beside a flipper of an upper floor, which is not drawn', () => {
+it('leaves a ball alone beside a flipper of another floor', () => {
   const sim = createSim(compile(norseMyths, 'classic'));
   const [low] = sim.flippers;
   const ball = sim.add({ x: low.x + low.ux, z: low.z + low.uz });
   for (const [floor, of] of [[0, 0], [1, 1], [0, 1], [1, 0]]) {
     const at = { x: ball.x, z: ball.z };
     keepOut([{ ...low, floor: of }], { ...ball, floor }, at, 0);
-    // Only the two of the lowest floor meet.
-    expect(at.x !== ball.x || at.z !== ball.z, `ball on ${floor}, flipper on ${of}`).toBe(floor === 0 && of === 0);
+    expect(at.x !== ball.x || at.z !== ball.z, `ball on ${floor}, flipper on ${of}`).toBe(floor === of);
   }
 });
 
 describe.each(tables)('%s', (_name, table) => {
-  const drawn = compile(table, 'classic').flippers.flatMap(({ floor }, n) => (floor ? [] : [n]));
+  const drawn = compile(table, 'classic').flippers.map((_, n) => n);
   it.each(drawn.flatMap((n) => (['rising', 'held', 'falling'] as const).map((motion) => [n, motion] as const)))('draws flipper %i, %s, beside the ball and on its right side, from its axle to its tip, at any moment between two steps', (n, motion) => {
     const round = createRound(compile(table, 'classic'), 4);
     const { sim } = round;
@@ -81,7 +80,7 @@ describe.each(tables)('%s', (_name, table) => {
       const gap = f.base + (f.tip - f.base) * where + 0.36 + (fast ? 0.15 : 0.01);
       const up = f.ux > 0 ? -over : over;
       const [nx, nz] = [-f.uz * up, f.ux * up];
-      const ball = sim.add({ x: f.x + f.ux * f.len * where + nx * gap, z: f.z + f.uz * f.len * where + nz * gap, vx: -nx * fast, vz: -nz * fast });
+      const ball = sim.add({ x: f.x + f.ux * f.len * where + nx * gap, z: f.z + f.uz * f.len * where + nz * gap, vx: -nx * fast, vz: -nz * fast, floor: f.floor });
       sim.hold(f.side, motion !== 'falling');
       for (let i = 0; i < 9; i++) {
         view.before();

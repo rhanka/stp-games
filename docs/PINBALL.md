@@ -301,7 +301,7 @@ stopped; median scores from 448 to 826.
 | The Thousand and One Nights | 100 %, 118 s | 100 %, 85 s | 88 %, 145 s | 92 %, 114 s | 63 %, 173 s | 88 %, 122 s | 183, 67 ms |
 | The Book of Tales | 100 %, 84 s | 100 %, 65 s | 67 %, 121 s | 92 %, 90 s | 42 %, 85 s | 79 %, 84 s | 183, 67 ms |
 | The Nine Worlds, as built, 300 rounds | 100 %, 89 s | 100 %, 69 s | 81 %, 110 s | 96 %, 88 s | 53 %, 107 s | 83 %, 96 s | 167, 67 ms |
-| From the Earth to the Moon | 100 %, 90 s | 100 %, 65 s | 79 %, 99 s | 92 %, 83 s | 50 %, 100 s | 88 %, 80 s | 183, 50 ms |
+| From the Earth to the Moon | 100 %, 90 s | 100 %, 72 s | 79 %, 100 s | 100 %, 92 s | 50 %, 104 s | 79 %, 80 s | 183, 50 ms |
 | Alice | 100 %, 118 s | 100 %, 77 s | 83 %, 118 s | 88 %, 106 s | 63 %, 102 s | 83 %, 82 s | 133, 33 ms |
 | The Jungle Book | 100 %, 114 s | 100 %, 88 s | 83 %, 125 s | 100 %, 104 s | 79 %, 126 s | 96 %, 89 s | 117, 33 ms |
 
@@ -1052,6 +1052,20 @@ silence on the Moon.
 
 **Traps.** The three seconds in the gun are part of the story, not a countdown: rings, no numbers. While the Moon is down it hides the far third of the table:
 allowed only because the single ball is on it. No face on the Moon, no rocket: a shell and a gun.
+
+**As built** (`scenes/earth-to-moon*.ts`, `parts/de-la-terre-a-la-lune.ts`). Where this differs from the
+tables above, this is right.
+
+- The look is a night: a floor of dark blue with cyan lines, copper edges, orange flippers, sky and sea in the dark. No tents and no flags: roofs and
+  chimneys of a town of foundries with small lamps, a lighthouse and a mast of steel.
+- The Moon is a floor of the physics (`floor: 1`) drawn at the height that `Scenery.upper` gives. The ball, its shadow, its trail and the two small flippers
+  are drawn there. In 2D, `FlatTable.upper` draws it.
+- The camera steps back for the flight and as long as the ball plays on the Moon, so that both stay on the screen, and comes back in 0.42 s once the ball rolls
+  down the wire. With reduced motion it stays
+  still, far enough back for the whole round.
+- On both sides of the table: quays with sheds, lit windows and chimneys. The light of a lamp of the floor goes 10 % less far, as four are lit at once.
+- The way back is a wire that starts where the ball leaves the Moon and comes down along the right lane. A ball on the floor passes under it.
+- The sounds are those that the other tables have: a bell for a furnace, a low one for the gun, a soft thud for a crater.
 
 ### 10.9 Alice au pays des merveilles · Alice in Wonderland
 

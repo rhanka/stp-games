@@ -127,17 +127,16 @@ export function soon({ a, w, held }: Pick<Flipper, 'a' | 'w' | 'held'>, seconds:
 
 /**
  * The picture shows a ball a little late and a flipper a little early, up to 1.1 apart at its tip: the ball would be drawn inside a flipper that rises, or
- * on its other side. It is drawn on the surface instead, on the side where the rules have it. Only the flippers that `draw` shows count: those of the
- * lowest floor. Called for each ball in each picture: it makes no object.
+ * on its other side. It is drawn on the surface instead, on the side where the rules have it. Only the flippers of its own floor count.
+ * Called for each ball in each picture: it makes no object.
  */
 export function keepOut(flippers: readonly Flipper[], { x, z, r, floor }: Ball, at: { x: number; z: number }, lead: number): void {
-  if (floor) return;
   for (let i = 0; i < flippers.length; i++) {
     const f = flippers[i];
     const reach = f.len + Math.max(f.base, f.tip) + r;
     const px = at.x - f.x;
     const pz = at.z - f.z;
-    if (f.floor || px * px + pz * pz > reach * reach) continue;
+    if (f.floor !== floor || px * px + pz * pz > reach * reach) continue;
     const angle = f.rest * RAD - f.a - soon(f, lead);
     const sin = Math.sin(angle);
     const cos = -f.side * Math.cos(angle);
@@ -190,9 +189,10 @@ export function createMachine(world: World, flippers: readonly Flipper[], scene:
       }
       for (let i = 0; i < flippers.length; i++) {
         const { x, z, ux, uz, floor, side } = flippers[i];
-        if (floor) continue;
+        const high = floor ? scene.upper?.(view) ?? 0 : 0;
+        if (floor && !high) continue;
         r.push();
-        r.translate(x, 0, z);
+        r.translate(x, high, z);
         // The angle of the physics, never eased, and even a little ahead of it: the hand feels a delay of 30 ms.
         r.rotateY(Math.atan2(-uz, ux) - side * soon(flippers[i], lead));
         paddles[i](r);

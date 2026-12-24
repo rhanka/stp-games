@@ -23,6 +23,9 @@ import { screenOf } from './testing/screen';
 const VIEW = { width: 360, height: 592 };
 const NAMES = Object.entries(TABLES).filter(([, table]) => READY.some(({ value }) => value === table.id)).map(([name]) => name as keyof typeof TABLES);
 
+/** The share of the balls still seen, that says there is something to measure: 0.97, but on the open floor of the Moon table only 2.8 % of them is hidden. */
+const OPEN: Partial<Record<keyof typeof TABLES, number>> = { 'earth-to-moon': 0.98 };
+
 afterEach(() => vi.unstubAllGlobals());
 
 /** A round a second and a half after the launch, or in a later step. */
@@ -121,7 +124,7 @@ describe.each(NAMES)('a frame of %s on a device that keeps the scenery in a pict
         for (const side of [-1, 1] as const) round.sim.hold(side, i % 50 < 12);
         round.update();
         const [q] = round.sim.balls;
-        if (!q?.live || q.hole || q.z > 20) continue; // lower, it sinks into the apron
+        if (!q?.live || q.hole || q.floor || q.rail?.lands || q.z > 20) continue; // lower, it sinks into the apron; the upper floor is not in the still picture
         const up = q.y + q.r;
         if (places.every(([, y, z], n) => Math.hypot(places[n][0] - q.x, z - 0.6 * y - q.z + 0.6 * up) > 1.3)) places.push([q.x, up, q.z, q.r]);
       }
@@ -140,7 +143,7 @@ describe.each(NAMES)('a frame of %s on a device that keeps the scenery in a pict
       return fillOf({ batches, camera: scene.camera, width: scene.width, height: scene.height } as unknown as Scene, screen, ({ fixed }) => fixed === true, 1 / 0.64, back).solid;
     };
     const [whole, exact, drawn] = [seen(false), seen(true), seen(true, BACK)];
-    expect(exact, 'some are hidden in part').toBeLessThan(0.97 * whole);
+    expect(exact, 'some are hidden in part').toBeLessThan((OPEN[name] ?? 0.97) * whole);
     expect((drawn - exact) / whole, 'share of the balls that should be hidden').toBeLessThan(0.0015);
   });
 

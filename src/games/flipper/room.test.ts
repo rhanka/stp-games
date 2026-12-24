@@ -1,6 +1,6 @@
 // The share of the screen that the table takes in 3D, on tablets and on phones, with every place of a ball in sight.
 import { describe, expect, it } from 'vitest';
-import { testTheme } from '../../core/testing';
+import { STEP, testTheme } from '../../core/testing';
 import { FluidScene } from '../../gl3d/fluid';
 import type { Scene } from '../../gl3d/scene';
 import { fillOf } from '../../gl3d/testFill';
@@ -105,7 +105,7 @@ describe.each(NAMES)('the room of %s', (name) => {
     expect(share).toBeGreaterThan(before - 0.1);
     // All of the frame, and a ball anywhere on a rail, are under what the page keeps for itself: on a wide screen it is on both sides.
     const top = screen.top + screen.free.y * screen.scale;
-    for (const [x, y] of [...frame, ...world.rails.flatMap(({ pts }) => pts.map(([a, b, c]) => at(a, b + 0.72, c)))]) {
+    for (const [x, y] of [...frame, ...world.rails.filter(({ lands }) => !lands).flatMap(({ pts }) => pts.map(([a, b, c]) => at(a, b + 0.72, c)))]) {
       expect(y).toBeGreaterThan(top - 0.5);
       expect(y).toBeLessThan(height);
       expect(x).toBeGreaterThan(-0.5);
@@ -114,4 +114,68 @@ describe.each(NAMES)('the room of %s', (name) => {
     // The capsule and the message of a wide screen are beside the frame: at their height it is not yet wide.
     if (width / height >= 6 / 5) expect(Math.min(...frame.filter(([, y]) => y < 190).map(([x]) => x)), 'the column at the left').toBeGreaterThan(Math.min(0.2 * width, 160));
   });
+});
+
+it.each([[1280, 800], [740, 360], [800, 1280], [360, 640]])('steps back while a ball is on an upper floor or flies to it, and only then, on %i x %i', (width, height) => {
+  for (const still of [false, true]) {
+    const round = createRound(compile(TABLES['earth-to-moon'], 'classic'), 3);
+    const { sim } = round;
+    const flight = sim.world.rails.find(({ lands }) => lands > 0)!;
+    const view = solidView(round);
+    const screen = screenOf(width, height);
+    const r = new RecordingRenderer3D({ ...VIEW, reducedMotion: still });
+    r.free = screen.free;
+    const look = () => {
+      r.record({ render3d: (r3) => view.render(r3, null) });
+      const [{ projection: p, view: v }] = r.camera!.views;
+      return (x: number, y: number, z: number) => {
+        const e = [0, 1, 2, 3].map((i) => v[i] * x + v[4 + i] * y + v[8 + i] * z + v[12 + i]);
+        const c = [0, 1, 2, 3].map((i) => p[i] * e[0] + p[4 + i] * e[1] + p[8 + i] * e[2] + p[12 + i] * e[3]);
+        return [screen.left + screen.scale * (c[0] / c[3] + 1) * (VIEW.width / 2), screen.top + screen.scale * (1 - c[1] / c[3]) * (VIEW.height / 2)] as const;
+      };
+    };
+    const wide = () => { const at = look(); return at(4, 0, 18)[0] - at(-4, 0, 18)[0]; };
+    const before = wide();
+    // A real shot of the gun, from its hole to the upper floor.
+    sim.set('gun', true);
+    sim.launch(1);
+    const [ball] = sim.balls;
+    Object.assign(ball, { x: -0.4, z: 6.5, vx: 0, vz: -3 });
+    const frame = () => {
+      view.before();
+      round.update();
+      view.see();
+      view.update(STEP);
+    };
+    let flown = 0;
+    for (let i = 0; i < 900 && !(ball.floor === 1 && !ball.rail); i++) {
+      frame();
+      if (ball.rail !== flight) continue;
+      flown++;
+      const [px, py] = look()(ball.x, ball.y + 0.72, ball.z);
+      expect(Math.min(px, width - px, py, height - py), `${still ? 'still, ' : ''}frame ${flown}`).toBeGreaterThan(0);
+    }
+    expect(flown).toBeGreaterThan(10);
+    expect(ball.floor).toBe(1);
+    // As long as it plays up there: the ball, and the whole round floor under it.
+    const top = flight.pts.at(-1)![1];
+    const [{ c: [cx, cz], r: radius }] = sim.world.table.arcs!.filter(({ floor }) => floor);
+    let played = 0;
+    for (let i = 0; i < 3000 && ball.floor === 1 && !ball.rail; i++) {
+      frame();
+      if (!(ball.floor === 1 && !ball.rail) || i % 6) continue;
+      played++;
+      const at = look();
+      for (const [x, z] of [[ball.x, ball.z], ...Array.from({ length: 12 }, (_, n) => [cx + radius * Math.cos((n * Math.PI) / 6), cz + radius * Math.sin((n * Math.PI) / 6)])]) {
+        const [px, py] = at(x, top + 0.36, z);
+        expect(Math.min(px, width - px, py, height - py), `${still ? 'still, ' : ''}up there, frame ${i}, ${x.toFixed(1)} ${z.toFixed(1)}`).toBeGreaterThan(0);
+      }
+    }
+    expect(played).toBeGreaterThan(5);
+    expect(ball.floor === 1 && !ball.rail, 'it has left').toBe(false);
+    // It is back before the ball is free again.
+    for (let i = 0; i < 600 && ball.rail; i++) frame();
+    expect(ball.rail).toBeNull();
+    expect(wide() / before, 'back once it has left').toBeCloseTo(1, 2);
+  }
 });

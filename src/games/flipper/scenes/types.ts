@@ -53,11 +53,15 @@ export interface Scenery {
   moodAt?(view: TableView): Mood;
   /** For a dark table: the ball is white and gives this share of light by itself. */
   shine?(view: TableView): number;
+  /** How high the second floor of the table is while a ball can play on it, else 0: its ball and its flippers are drawn there. */
+  upper?(view: TableView): number;
   /** Under water, the ball leaves bubbles. */
   readonly bubbles?: boolean;
   /** Nearer than this row, nothing stands over the floor: a ball further away shows through what is before it. Default: 7. */
   readonly covered?: number;
   readonly lamps: readonly Lamp[];
+  /** How far the light of a lamp of the floor goes, as a share of the usual way: less where many are lit at once. */
+  readonly reach?: number;
   readonly trail: Color;
   readonly colors: Colors;
   /** The picture of the floor. */

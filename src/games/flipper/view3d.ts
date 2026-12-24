@@ -10,7 +10,7 @@ import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage
 import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { STEP } from '../../core/loop';
 import { createMachine, keepOut, porthole } from './cabinet';
-import { BALLS, BEADS, type Cut, cutOf, dim, hex, Pen, RAD, RINGS, VEILS } from './kit';
+import { BALLS, BEADS, type Cut, cutOf, dim, hex, Pen, RAD, RINGS, times, TURN, VEILS } from './kit';
 import { createLamps } from './lamps';
 import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
 import type { Ball, World } from './physics';
@@ -134,6 +134,8 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   let ahead = STEP;
   /** The same seconds for the flippers, which never wait for the next update. */
   let lead = 0;
+  /** Height of the floor where this ball plays. */
+  const footing = ({ floor, rail }: Ball) => (floor && !rail ? scene.upper?.(view) ?? 0 : 0);
   const at = { x: 0, y: 0, z: 0 };
   /** The place of a ball in this frame. A ball that was carried away in one step is at once where it is. */
   const glide = (q: Ball) => {
@@ -176,7 +178,14 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   const shown: Pose = { ...pose };
   const fitted: { x: number; y: number; width: number; height: number; clear?: boolean } = { x: NaN, y: NaN, width: NaN, height: NaN };
   /** On a large screen: the frame, and every place where a ball goes. */
-  const played: Vec3[] = [...SHOWN.slice(0, 2), ...EDGE, ...world.rails.flatMap(({ pts }) => pts.map(([x, y, z]): Vec3 => [x, y + ROUND_BALL, z - MIDDLE]))];
+  const alongs = (rails: World['rails']) => rails.flatMap(({ pts }) => pts.map(([x, y, z]): Vec3 => [x, y + ROUND_BALL, z - MIDDLE]));
+  /** An upper floor and the flight to it are much higher than the rest: the camera steps back while a ball is there. */
+  const flight = world.rails.find(({ lands }) => lands > 0);
+  const played: Vec3[] = [...SHOWN.slice(0, 2), ...EDGE, ...alongs(world.rails.filter((rail) => rail !== flight))];
+  const top = flight ? flight.pts[flight.pts.length - 1][1] : 0;
+  const rim = (world.table.arcs ?? []).filter(({ floor }) => floor).flatMap(({ c: [x, z], r }) => times(24, (i): Vec3 => [x + (r + 0.3) * Math.cos(i * TURN / 24), top + ROUND_BALL, z + (r + 0.3) * Math.sin(i * TURN / 24) - MIDDLE]));
+  const flown: Vec3[] = [...played, ...alongs(world.rails), ...rim];
+  const back: Pose = { ...pose };
   let camera: ReturnType<typeof createStageCamera> | null = null;
   /** The eye is behind the flippers. */
   let low = false;
@@ -196,6 +205,10 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     for (const { rail, wait } of sim.balls) if (rail?.ride) return smooth(Math.min(wait, rail.ride - 0.2 - wait) / TIME.camera);
     return 0;
   };
+  /** Whether a ball is on the upper floor, on its way there, or about to leave for it. */
+  const flying = () => flight !== undefined && sim.balls.some(({ rail, hole, wait, floor }) => rail === flight || (floor > 0 && !rail) || (hole?.part.def.to === flight.part.id && wait < TIME.camera));
+  /** 0 to 1 while it is, and back once it has left. */
+  let gone = 0;
   function place(r: Renderer3D) {
     const { x, y, width, height, clear } = r.free;
     if (!camera || x !== fitted.x || y !== fitted.y || width !== fitted.width || height !== fitted.height || clear !== fitted.clear) {
@@ -209,15 +222,19 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
         lookFrom(degrees, FAR_END, clear ? played : SHOWN);
         if (highest(pose, clear ? played : SHOWN.slice(2)) <= y + (clear ? 1 : OVER)) break; // the table takes the height too
       }
+      Object.assign(back, pose);
+      if (clear && flight) fitPose(back, flown, fitted, 1);
+      if (calm) Object.assign(pose, back); // the camera stays still: from there for the whole round
       Object.assign(shown, pose);
       camera ??= createStageCamera(VIEW, pose);
     }
     const ride = calm ? 0 : aboard();
     const away = calm ? 0 : smooth(told / TIME.camera);
     const shift = calm ? 0 : pushed(push.age);
-    shown.scale = pose.scale * (1 + 0.05 * ride - 0.04 * away);
-    shown.x = pose.x + shift * push.dx;
-    shown.y = pose.y + 10 * ride + shift * push.dz - 0.04 * away * (pose.y - fitted.y - fitted.height);
+    const far = calm ? 0 : smooth(gone);
+    shown.scale = (pose.scale + (back.scale - pose.scale) * far) * (1 + 0.05 * ride - 0.04 * away);
+    shown.x = pose.x + (back.x - pose.x) * far + shift * push.dx;
+    shown.y = pose.y + (back.y - pose.y) * far + 10 * ride + shift * push.dz - 0.04 * away * (pose.y - fitted.y - fitted.height);
     camera.set(shown);
     // The table keeps its own places: the world moves, and not the things.
     const m = camera.views[0].view;
@@ -229,7 +246,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   // frame, and that is where the lighter drawing comes. It comes back before the first frame of a later round, which makes its own models.
   const make = (cut: Cut) => {
     const machine = createMachine(world, sim.flippers, scene);
-    const lamps = createLamps(world, round, scene.colors);
+    const lamps = createLamps(world, round, scene.colors, scene.reach);
     const still = (inner: Renderer3D) => {
       const w = new Pen(inner);
       machine.still(w);
@@ -259,18 +276,19 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   function drawBall(r: Renderer3D, q: Ball) {
     const sunk = q.hole ? 0.3 * (calm ? 1 : smooth(((q.hole.part.def.hold ?? 1) - q.wait) / TIME.sink)) : 0;
     const { x, y: foot, z } = glide(q);
-    const y = foot + q.r - sunk;
+    const base = footing(q);
+    const y = base + foot + q.r - sunk;
     sphere(r, x, y, z, q.r);
     const [kx, ky, kz] = mood.key.direction;
     // Its shadow says how high it is; on planks, another one says where it touches them.
-    r.shadow(x - (kx / ky) * y, 0.045, z - (kz / ky) * y, q.r * 2.7, q.r * 2.7);
-    r.shadow(x, q.rail ? foot + 0.07 : 0.05, z, q.r * 1.9, q.r * 1.9);
+    r.shadow(x - (kx / ky) * (y - base), base + 0.045, z - (kz / ky) * (y - base), q.r * 2.7, q.r * 2.7);
+    r.shadow(x, q.rail ? foot + 0.07 : base + 0.05, z, q.r * 1.9, q.r * 1.9);
     if (shine) {
-      r.shadow(x, 0.04, z, 1.9, 1.9);
+      r.shadow(x, base + 0.04, z, 1.9, 1.9);
       halo(r, x, y, z, 2.4, SHEEN, 0.7 * shine);
     }
     const covered = Math.min((scene.covered ?? 7) + (low ? HIDES : 0), PLAYED);
-    const seen = q.rail ? 1 : q.hole ? 0 : smooth((covered - z) / COMES);
+    const seen = q.rail ? 1 : q.hole || q.floor ? 0 : smooth((covered - z) / COMES);
     // On the way to the eye, so at the same place of the screen, whatever is before the ball: leaves, a giant, the planks of a ramp.
     const share = NEARER * pose.lens;
     if (seen > 0) for (const [size, color] of AROUND) {
@@ -331,14 +349,14 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
         const part = byId[id];
         if (!part || (type !== 'hit' && type !== 'pass' && type !== 'catch' && type !== 'arrive')) continue;
         hit[part.index] = 0;
-        if (type === 'hit' && (part.kind === 'bumper' || part.kind === 'target')) burst(x, 0.5, z, 4, wake);
+        if (type === 'hit' && (part.kind === 'bumper' || part.kind === 'target')) burst(x, 0.5 + (part.def.floor ? scene.upper?.(view) ?? 0 : 0), z, 4, wake);
       }
       for (const e of round.events) {
         if (e.type === 'goal') {
           const { index } = wayTo.get(e.id)!;
           reached[index] = 0;
           const [ball] = sim.balls;
-          if (ball) burst(ball.x, 0.5 + ball.y, ball.z, 10, GREEN);
+          if (ball) burst(ball.x, 0.5 + ball.y + footing(ball), ball.z, 10, GREEN);
         } else if (e.type === 'step' && !round.told) since = 0; // the last step stays
         else if (e.type === 'told') {
           told = 0;
@@ -360,6 +378,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       time += dt;
       since += dt;
       push.age += dt;
+      gone = Math.min(1, Math.max(0, gone + (flying() ? dt : -dt) / TIME.camera));
       if (told >= 0) told += dt;
       if (round.over) lost = Math.min(1, lost + dt / TIME.lost);
       for (const list of ages) for (let i = 0; i < list.length; i++) list[i] += dt;
@@ -376,7 +395,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
         const at = trail[trailEnd];
         trailEnd = (trailEnd + 1) % TRAIL;
         at.x = first.x;
-        at.y = first.r;
+        at.y = first.r + footing(first);
         at.z = first.z;
         trailed = Math.min(TRAIL, trailed + 1);
       } else trailed = Math.max(0, trailed - 1);

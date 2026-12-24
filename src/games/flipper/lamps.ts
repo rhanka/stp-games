@@ -44,7 +44,8 @@ const EDGE = 1.2 / 0.84;
 const LIT = 0.3;
 const HALO = 3.1;
 
-export function createLamps(world: World, round: Round, { brass, quiet }: Colors) {
+/** `reach`: how far the light of a lamp goes, as a share of the usual way. */
+export function createLamps(world: World, round: Round, { brass, quiet }: Colors, reach = 1) {
   const { table, byId } = world;
   /** Every place that the story asks for, once. */
   const ways = [...new Set(table.story.flatMap(({ goals }) => goals.map(({ id, by }) => by ?? id)))].filter((id) => !byId[id].def.floor);
@@ -61,7 +62,7 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
     halo[3] = 0.12 * on * strong;
     r.push();
     r.translate(x, 0.07, z);
-    r.scale(size * HALO, 1, size * HALO);
+    r.scale(size * HALO * reach, 1, size * HALO * reach);
     r.material('matte');
     r.glow(0.4);
     r.mesh(mesh, 0, 0, 0, halo);
