@@ -1,6 +1,6 @@
 /**
  * The cards of the look for adults: faces, figures and back of our own, drawn as the printers do, with a few flat inks on a linen paper. A card
- * is 48 units wide and 66 high, its middle at 0. No renderer here, only what draws with a pen: the same on a page and on a card in 3D.
+ * is 48 units wide and 70 high, as a true one of 63 mm by 92, its middle at 0. No renderer here, only what draws with a pen: the same on a page and on a card in 3D.
  */
 import { hex, mix } from '../gl/color';
 import type { Color } from '../gl/types';
@@ -34,7 +34,7 @@ export const PAPER = hex(0xf6efdf);
 const WEAVE = mix(PAPER, hex(0xb9a988), 0.26);
 const WORN = mix(PAPER, hex(0xa58a5c), 0.42);
 const BLACK = hex(0x14110f);
-const RED = hex(0x9d0f16);
+export const RED = hex(0x9d0f16);
 const BLUE = hex(0x17305e);
 const GOLD = hex(0xb07a1c);
 const SKIN = hex(0xecc9a0);
@@ -81,19 +81,19 @@ export function drawPip(pen: Pen, suit: Suit, cx: number, cy: number, size: numb
 
 /** Linen: a thread every so many units, across and down, a little darker than the paper. Then the edge, that hands have worn. */
 export function drawPaper(pen: Pen): void {
-  pen.rect(-24, -33, 48, 66, WORN, { radius: 3.6 });
-  pen.rect(-23.55, -32.55, 47.1, 65.1, PAPER, { radius: 3.2 });
+  pen.rect(-24, -35, 48, 70, WORN, { radius: 3.6 });
+  pen.rect(-23.55, -34.55, 47.1, 69.1, PAPER, { radius: 3.2 });
 }
 export function drawLinen(pen: Pen, color: Color = WEAVE): void {
-  for (let x = -22.5; x <= 22.5; x += 1.5) pen.rect(x - 0.17, -31.5, 0.34, 63, color);
-  for (let y = -31.5; y <= 31.5; y += 1.5) pen.rect(-22.5, y - 0.17, 45, 0.34, color);
+  for (let x = -22.5; x <= 22.5; x += 1.5) pen.rect(x - 0.17, -33, 0.34, 66, color);
+  for (let y = -33; y <= 33; y += 1.5) pen.rect(-22.5, y - 0.17, 45, 0.34, color);
 }
 
 // Half of a face, for the pen: the other half is the same, turned -------------------------------------------------
 
 const RANK_SIZE = 20.5;
 const RANK_MOST = 10.4;
-export const INDEX = { x: -17.7, rank: -23.4, suit: -10.6, size: 10 } as const;
+export const INDEX = { x: -17.7, rank: -25.2, suit: -12.4, size: 10 } as const;
 
 /** The rank and its suit, in the corner at the top left. `beside`: next to each other, when little of the card is seen. */
 export function drawIndex(pen: Pen, label: string, suit: Suit, beside = false): void {
@@ -103,7 +103,7 @@ export function drawIndex(pen: Pen, label: string, suit: Suit, beside = false): 
   else drawPip(pen, suit, INDEX.x, INDEX.suit, INDEX.size, inkOf(suit));
 }
 
-const [SIDE, ROW] = [6.6, 23];
+const [SIDE, ROW] = [6.6, 24.6];
 const COLUMNS: Readonly<Record<number, readonly number[]>> = { 4: [-1, 1], 5: [-1, 1], 6: [-1, 0, 1], 7: [-1, 0, 1], 8: [-1, 0, 1], 9: [-1, -1 / 3, 1 / 3, 1], 10: [-1, -1 / 3, 1 / 3, 1] };
 /** Rows of the middle column. */
 const MIDDLE: Readonly<Record<number, readonly number[]>> = { 1: [0], 2: [-1, 1], 3: [-1, 0, 1], 5: [0], 7: [-0.5], 8: [-0.5, 0.5], 9: [0], 10: [-2 / 3, 2 / 3] };
@@ -125,7 +125,7 @@ export function drawPips(pen: Pen, rank: number, suit: Suit): void {
 
 // The figures ------------------------------------------------------------------------------------------------------
 
-export const FRAME = { x: 11.9, y: 28.6 } as const;
+export const FRAME = { x: 11.9, y: 30.4 } as const;
 /** Two inks for the clothes, the colour of the hair: another person for each suit. */
 const PEOPLE = [
   { robe: BLUE, coat: RED, hair: hex(0x3a2417) },
@@ -270,15 +270,15 @@ export function drawBelt(pen: Pen): void {
 
 // The back ---------------------------------------------------------------------------------------------------------
 
-const INDIGO = hex(0x1d3a63);
+export const INDIGO = hex(0x1d3a63);
 const PALE = mix(INDIGO, PAPER, 0.72);
 
 /** A trellis with a small flower in each of its meshes, and a compass rose in the middle: the same whichever way it lies. */
 export function drawBackPrint(pen: Pen): void {
-  const [x, y] = [20.4, 29.4];
+  const [x, y] = [20.4, 31.4];
   pen.rect(-x, -y, 2 * x, 2 * y, INDIGO, { radius: 1.8 });
   pen.rect(-x + 1, -y + 1, 2 * x - 2, 2 * y - 2, PALE, { radius: 1.2, stroke: 0.42 });
-  const [wide, high] = [18.4, 27.3];
+  const [wide, high] = [18.4, 29.4];
   const step = 4.6;
   // Each thread of the trellis stops at the border.
   for (const way of [-1, 1]) {

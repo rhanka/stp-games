@@ -6,10 +6,10 @@ import { type Print, type Printed, prints } from '../gl3d/cards/print';
 import type { Mood } from '../gl3d/moods';
 import type { Renderer3D } from '../gl3d/types';
 import type { Suit } from './cards';
-import { drawBackPrint, drawBelt, drawFigure, drawFrame, drawIndex, drawLinen, drawPaper, drawPip, drawPips, PAPER, RANKS } from './realFaces';
+import { drawBackPrint, drawBelt, drawFigure, drawFrame, drawIndex, drawLinen, drawPaper, drawPip, drawPips, INDIGO, PAPER, RANKS, RED } from './realFaces';
 
-/** In metres, for a card of 48 units by 66. */
-export const REAL_SHAPE: CardShape = { width: 1, length: 66 / 48, thickness: 0.014, radius: 3.6 / 48, steps: 5 };
+/** In metres, for a card of 48 units by 70. */
+export const REAL_SHAPE: CardShape = { width: 1, length: 70 / 48, thickness: 0.022, radius: 3.6 / 48, steps: 5 };
 const EDGE = hex(0xe3d8c0);
 /** The inks of a figure lie on many layers: pressed together, they stay under the card that covers them. */
 const PRESS = 0.16;
@@ -23,7 +23,9 @@ const kept = <Value>(make: (...key: [number, number, string]) => Value) => {
     return value;
   };
 };
-const printed = (draw: (pen: Print<null>) => void) => prints(null, RANKS, 48, 1, draw);
+/** The lamp makes a red lighter than on a page: it is printed darker. */
+const DEEP = hex(0x7c0a10);
+const printed = (draw: (pen: Print<null>) => void) => prints(null, RANKS, 48, 1, draw).map((part) => (part.color.join() === RED.join() ? { ...part, color: DEEP } : part));
 const paper = kept(() => printed(drawPaper));
 const linen = kept(() => printed(drawLinen));
 const back = kept(() => printed(drawBackPrint));
@@ -33,7 +35,7 @@ const index = kept((_, suit, label) => printed((pen) => drawIndex(pen, label, su
 const pips = kept((rank, suit) => printed((pen) => drawPips(pen, rank, suit as Suit)));
 const figure = kept((rank, suit) => printed((pen) => drawFigure(pen, rank, suit as Suit)));
 const sign = kept((_, suit) => printed((pen) => drawPip(pen, suit as Suit, 0, 0, 24, PAPER)));
-const slot = kept(() => printed((pen) => pen.rect(-24, -33, 48, 66, PAPER, { radius: 3.6, stroke: 0.7 })));
+const slot = kept(() => printed((pen) => pen.rect(-24, -35, 48, 70, PAPER, { radius: 3.6, stroke: 0.7 })));
 
 function lay(r3: Renderer3D, parts: readonly Printed[], height: number, press = PRESS, color?: Color, turned = false): void {
   r3.push();
@@ -85,7 +87,8 @@ export function drawInk(r3: Renderer3D, rank: number, suit: Suit, label: string)
 
 // The table --------------------------------------------------------------------------------------------------------
 
-const CLOTH = hex(0x1d5c3d);
+const CLOTH = hex(0x1c4a36);
+const NIGHT = hex(0x050a08);
 const SEAM = mix(CLOTH, PAPER, 0.3);
 /** The cloth goes on to a rail of dark wood, far around the cards. */
 export function drawCloth(r3: Renderer3D, wide: number, deep: number): void {
@@ -97,6 +100,28 @@ export function drawCloth(r3: Renderer3D, wide: number, deep: number): void {
     r3.box(end * (wide / 2 + 0.3), 0, 0, 0.6, 0.5, deep + 1.2, hex(0x4a2413), 0.2);
   }
 }
+/** The soft edge of the shadow of a card, on the cloth only: what lies on it hides the rest. `lit` cloth goes darker towards the card. */
+const shade = kept(() => printed((pen) => {
+  for (let i = 0; i < 6; i++) {
+    const out = 3.6 - 0.72 * i;
+    pen.rect(-24 - out + 0.9, -35 - out + 1.3, 48 + 2 * out, 70 + 2 * out, mix(CLOTH, NIGHT, 0.1 + 0.11 * i), { radius: 3.6 + out });
+  }
+}));
+/** The group stands on the cloth, turned as the card is. */
+export function drawShade(r3: Renderer3D): void {
+  r3.material('cloth', 3);
+  lay(r3, shade(), 0.0006, 0.3);
+}
+
+/** The pack in its box, closed: the only thing beside the cards. */
+export function drawPack(r3: Renderer3D): void {
+  r3.material('satin');
+  r3.box(0, 0.17, 0, 1.1, 0.34, 1.56, mix(INDIGO, NIGHT, 0.15), 0.025);
+  r3.box(0, 0.17, 0.02, 1.02, 0.3, 1.56, EDGE, 0.01);
+  r3.translate(0, 0.341, 0);
+  lay(r3, back(), 0, 0.3);
+}
+
 /** The place of a pile, sewn in the cloth, with the sign of its family. */
 export function drawPlace(r3: Renderer3D, suit: Suit | null): void {
   r3.material('felt', 3);
@@ -106,16 +131,16 @@ export function drawPlace(r3: Renderer3D, suit: Suit | null): void {
 
 /** One large warm lamp over the table, a room in the dark around it. */
 export const UNDER_LAMP: Mood = {
-  key: { direction: [-0.34, 0.86, -0.38], color: [2.75, 2.25, 1.62], soft: 0.13 },
+  key: { direction: [-0.34, 0.86, -0.38], color: [2.05, 1.82, 1.46], soft: 0.13 },
   shadow: 1,
   pool: { full: 2.2, end: 9.5, rest: 0.08 },
-  sky: [0.2, 0.215, 0.26],
+  sky: [0.17, 0.18, 0.21],
   bounce: [0.2, 0.17, 0.12],
   rim: { direction: [0.66, 0.3, -0.68], color: [0.2, 0.2, 0.24] },
   window: { direction: [-0.3, 0.8, -0.52], outer: 0.9, inner: 0.985, color: [1.9, 1.5, 1] },
   occlusion: { radius: 0.35, strength: 0.8 },
   exposure: 1,
-  saturation: 1.02,
+  saturation: 0.94,
   vignette: 0.42,
   shine: 0,
   backdrop: { top: [0.012, 0.01, 0.01], middle: [0.05, 0.034, 0.024], bottom: [0.03, 0.02, 0.015], horizon: 0.36 },
