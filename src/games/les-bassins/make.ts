@@ -21,6 +21,13 @@ function basinsOf(side: number, count: number, most: number): number[] | null {
     sizes[own]++;
   }
   if (sizes.some((size) => size < 2)) return null;
+  // Water at one level everywhere: what is under any layer, with it, is in one piece. No arch with two feet.
+  for (let own = 0; own < count; own++) for (let row = 0; row < side; row++) {
+    const under = basin.flatMap((one, at) => (one === own && at >= row * side ? [at] : []));
+    const reached = new Set(under.slice(0, 1));
+    for (const at of reached) for (const next of near(at)) if (basin[next] === own && next >= row * side) reached.add(next);
+    if (reached.size < under.length) return null;
+  }
   // Named in the order of the page.
   const names = new Map<number, number>();
   return basin.map((own) => names.get(own) ?? (names.set(own, names.size), names.get(own)!));

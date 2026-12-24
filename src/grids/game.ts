@@ -111,8 +111,8 @@ const CALM_ENDING = 1;
 const DAYS = 7;
 
 export type Zone = 'board' | 'brush' | 'button' | 'hint' | 'path';
-interface Stroke { from: number; last: number; line: 'row' | 'column' | null; time: number; done: boolean }
-interface Moment { values: Int8Array; without: Uint16Array }
+export interface Stroke { from: number; last: number; line: 'row' | 'column' | null; time: number; done: boolean }
+export interface Moment { values: Int8Array; without: Uint16Array }
 interface Place { party: string; level: Level; grid: number; day: number; text: string; way: number }
 
 const today = { now: () => new Date() };
@@ -145,10 +145,10 @@ export class GridRound<P extends Puzzle> implements GameInstance {
   private readonly framed = new Framed();
   protected sheet!: { -readonly [K in keyof Sheet<P>]: Sheet<P>[K] };
   protected history: Moment[] = [];
-  private before: Moment | null = null;
+  protected before: Moment | null = null;
   protected helped = false;
   private stroke: Stroke | null = null;
-  private brush = 0;
+  protected brush = 0;
   /** With more than two values: a touch rules the value of the brush out, instead of writing it. */
   protected excludes = false;
   protected zone: Zone = 'board';
@@ -673,7 +673,7 @@ export class GridRound<P extends Puzzle> implements GameInstance {
 
   private readonly seen = { x: 0, y: 0 };
   /** The cell under a place of the screen, in the view that is shown. */
-  private cellUnder(x: number, y: number): number {
+  protected cellUnder(x: number, y: number): number {
     const { seen } = this;
     if (this.solid.camera.shown.peek() === '2d') [seen.x, seen.y] = [(x - this.layout.sheet.left) / this.layout.sheet.zoom, (y - this.layout.sheet.top) / this.layout.sheet.zoom];
     else if (!this.solid.flatten(x, y, seen)) return -1;
