@@ -9,14 +9,14 @@ import { drawWick, look } from './view';
 import { setting } from './view3d';
 
 const COLUMN_Y = 76;
-/** The four families share the width of three columns: each one leaves the rank and the suit of the one before it. */
+/** The four families share the width of three columns: a card that is home lies over the empty place beside it, and leaves the rank and a large suit of the one before it. */
 const FAMILY = { x: LEFT + CELLS * PITCH, step: 34 };
 
 const places: Place[] = [
   ...Array.from({ length: CELLS }, (_, i): Place => ({ name: 'cell', x: LEFT + i * PITCH, y: TOP, rise: 0.06, mark: drawWick })),
   ...Array.from({ length: FAMILIES }, (_, i): Place => ({
-    name: 'family', x: FAMILY.x + i * FAMILY.step, y: TOP, home: true, rise: 0.06 + i * 0.05,
-    mark: (pen, cx, cy, color) => drawSuit(pen, suitOf(i * 13), cx - (i < FAMILIES - 1 ? 6 : 0), cy, 26, color),
+    name: 'family', x: FAMILY.x + i * FAMILY.step, y: TOP, home: true, rise: 0.06 + i * 0.004,
+    mark: (pen, cx, cy, color) => drawSuit(pen, suitOf(i * 13), cx + [-7, 0, 0, 7][i], cy, 20, color),
     zone: { x: FAMILY.x, y: 0, width: 150, height: 72 },
   })),
   ...Array.from({ length: COLUMNS }, (_, i): Place => ({ name: 'column', x: LEFT + i * PITCH, y: COLUMN_Y, column: follows })),
@@ -36,8 +36,8 @@ export const patience: Patience = {
   look,
   setting,
   categories: ['cartes', 'reflexion'],
-  // Its family, else another card, else an empty column, and a cell last: it is the dearest place.
-  worth: ({ piles }, { to }) => (to >= FIRST_COLUMN ? (piles[to].length > 0 ? 2 : 1) : to >= FIRST_FAMILY ? 3 : 0),
+  // Its family, else another card, else a cell, and an empty column last: it is the dearest place.
+  worth: ({ piles }, { to }) => (to >= FIRST_COLUMN ? (piles[to].length > 0 ? 2 : 0) : to >= FIRST_FAMILY ? 3 : 1),
   /** By the number of cells that are enough: two, three, and all four. rules.test.ts */
   deals: [
     'i,1q,5,c,1,f,2,8,7,4,o,p,d,6,1,1m,f',

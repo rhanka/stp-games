@@ -20,8 +20,8 @@ import type { Card } from './cards';
 import { drawAgain } from './figures';
 import { SHAPE, UNITS, drawBlank, drawHidden, drawInk, drawOpen, drawRing, drawShaded, drawSign, drawTurning } from './face3d';
 import { type State, topOf } from './rules';
-import { BOTTOM, BUTTON, CARD, cardY, PITCH, type Place, type Plan, SEEN, type Spot, TOP, VIEW } from './table';
-import { type Look, RING, type Scene } from './view';
+import { BOTTOM, BUTTON, CARD, cardY, PITCH, type Place, type Plan, SEEN, type Spot, stepsIn, TOP, VIEW } from './table';
+import { familyBeside, type Look, RING, type Scene } from './view';
 
 /** The plan of the 2D view, larger: the table is seen from its side, so that it needs more length for the same picture. */
 const WIDER = 54 / PITCH;
@@ -35,6 +35,11 @@ const SIZE: BoardSize = { columns: (6 * 54 + CARD.width + 10) / UNITS, rows: (FO
 /** Of the middle of a card whose top left corner is there in the 2D view, in metres. */
 const worldZ = (y: number) => (TOP + (y - TOP) * LONGER + CARD.height / 2 - MIDDLE_Y) / UNITS;
 const flatY = (z: number) => TOP + (z * UNITS + MIDDLE_Y - CARD.height / 2 - TOP) / LONGER + CARD.height / 2;
+
+/** CSS pixels of a unit of the plan, down the table, for one of the 2D view: at the far end, on the narrowest screens. */
+const FLATTER = 0.8;
+/** How large the signs of a covered card are: whole on what is seen of it, and none where that has less than 12 CSS px. */
+export const signsOn = (strip: number, pixels: number): number => (strip * pixels * FLATTER < 12 ? 0 : Math.min(1, strip / SEEN.solid));
 
 const AREA = { x: 0, y: 2, width: VIEW.width, height: BUTTON.y - 44 };
 const BESIDE = 3;
@@ -140,7 +145,9 @@ interface Shown {
   known: boolean;
   /** The cards that lie on it, and what they leave of it. */
   above: readonly Card[];
-  part: 'strip' | 'none';
+  part: 'strip' | 'side' | 'none';
+  /** What is seen of it then, in units of the plan. */
+  strip: number;
   dim: boolean;
   /** Where it is drawn. */
   pose: CardPose;
@@ -157,7 +164,7 @@ export function createView3D(table: Table): View3D {
   const at = { u: 0, v: 0 };
   const cards = Array.from({ length: 52 }, (): Shown => ({
     motion: createMotion(SHAPE, createPose()), spot: { pile: 0, index: 0 }, level: 0, rest: createPose(), goal: createPose(), faceUp: false, known: false,
-    above: [], part: 'none', dim: false, pose: createPose(),
+    above: [], part: 'none', strip: 0, dim: false, pose: createPose(),
   }));
   /** Pile after pile, from the lowest card: never in the order of the pack. */
   let order: Card[] = [];
@@ -195,6 +202,11 @@ export function createView3D(table: Table): View3D {
     order = [];
     next.piles.forEach((pile, i) => {
       const place = places[i];
+      const steps = stepsIn(place, pile, SEEN.solid);
+      const beside = familyBeside(places, next, i);
+      // A card that is home lies on the one of the family before it, and never under an empty place.
+      let raised = 0;
+      if (place.home) for (let k = i - 1; places[k]?.home && next.piles[k].length > 0; k--) raised += 2;
       let tilt = 0;
       for (let level = place.lean?.level ?? 0; level > 0; level--) tilt = leaning(tilt, (place.lean!.step * LONGER) / UNITS);
       pile.forEach((card, index) => {
@@ -202,14 +214,14 @@ export function createView3D(table: Table): View3D {
         const isTop = index === pile.length - 1;
         const y = cardY(place, pile, index, SEEN.solid);
         const turn = isUp ? 0 : Math.PI;
-        const rest = flatAt(place, y, place.column || place.home ? 0 : index, turn);
+        const rest = flatAt(place, y, place.home ? raised : place.column ? 0 : index, turn);
         if (place.column && index > 0) tilt = leaning(tilt, ((y - cardY(place, pile, index - 1, SEEN.solid)) * LONGER) / UNITS);
         lean(rest, tilt);
         const covers = (place.under ?? []).flatMap((other) => topOf(next, other) ?? []);
         order.push(card);
         Object.assign(cards[card], {
-          spot: { pile: i, index }, level: place.home ? 0 : index, rest, faceUp: isUp, above: isTop ? covers : [pile[index + 1]],
-          part: (isTop ? place.under : place.column) ? 'strip' : 'none', dim: isTop && place.under !== undefined,
+          spot: { pile: i, index }, level: place.home ? raised : index, rest, faceUp: isUp, above: isTop ? (place.home ? beside : covers) : [pile[index + 1]],
+          part: isTop && beside.length > 0 ? 'side' : (isTop ? place.under : place.column) ? 'strip' : 'none', strip: place.column ? steps[index] : 30, dim: isTop && place.under !== undefined,
         });
       });
     });
@@ -309,11 +321,12 @@ export function createView3D(table: Table): View3D {
   /** Fills this part of the view, then gives each column its 44 CSS px: an upright phone lends the margins of the page, then the columns go apart. */
   const fill = (area: Area, view?: { width: number; height: number }) => {
     const before = spread;
+    const measure = () => { size.columns = SIZE.columns + (6 * 54 * (spread - 1)) / UNITS; };
     const at = (x: number) => (project(camera.base, x, 0, worldZ(TOP), point), point[0]);
     let wide = 1;
     spread = 1;
     for (let turn = 0; turn < 4; turn++) {
-      size.columns = SIZE.columns + (6 * 54 * (spread - 1)) / UNITS;
+      measure();
       camera.fitTo({ ...area, x: area.x - (area.width * (wide - 1)) / 2, width: area.width * wide }, view);
       const more = FINGER / pixels / (at((54 / UNITS) * spread) - at(0));
       if (more <= 1) break;
@@ -321,6 +334,8 @@ export function createView3D(table: Table): View3D {
       if (!whole && turn === 0) wide = Math.min(more, ((1 + (2 * MARGIN) / pixels / area.width) * frame) / (frame - 2 * SEATED_RIM - 10 / UNITS));
       else spread = Math.min(1.6, spread * more * 1.005);
     }
+    // The last turn may have moved the columns once more: the cloth goes with them.
+    measure();
     if (spread === before) return;
     slots = slotsOf();
     if (!state) return;
@@ -470,7 +485,7 @@ export function createView3D(table: Table): View3D {
       if (scene.won === null) drawMarks(r3, scene);
       const discs = r3.level === 'low' || r3.level === 'plain';
       for (const card of order) {
-        const { pose, above, part, dim, known, faceUp, motion, spot } = cards[card];
+        const { pose, above, part, strip, dim, known, faceUp, motion, spot } = cards[card];
         const covered = !isAway(card) && above.some((other) => !isAway(other));
         const shows = known && pose.turn < Math.PI - 1e-3;
         const turning = shows && (motion.busy || !faceUp) && pose.turn > 1e-3;
@@ -479,9 +494,10 @@ export function createView3D(table: Table): View3D {
         cast.add(name, pose);
         drawCard(r3, name, pose, MODELS[name]);
         if (name === 'blank') continue;
-        if (shows) {
+        const size = covered && part === 'strip' ? signsOn(strip, pixels) : 1;
+        if (shows && size > 0) {
           pushCard(r3, pose);
-          drawInk(r3, card, covered && part !== 'none' ? part : 'full');
+          drawInk(r3, card, covered && part !== 'none' ? part : 'full', size);
           r3.pop();
         }
         if (discs) r3.shadow(pose.x + 0.3 * pose.y, 0.003, pose.z + 0.25 * pose.y, 1.2, LONG * 1.15);

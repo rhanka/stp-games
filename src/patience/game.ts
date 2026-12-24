@@ -497,7 +497,8 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
       const to = preferred(source.from, source.count);
       if (to !== null) commit({ ...source, to });
       else refuse(cardsAt(state, source), texts.noPlace(cardName(cardsAt(state, source)[0])));
-    } else if (index >= 0) refuse([state.piles[pile][index]], places[pile].home ? texts.home(capitalise(cardName(topOf(state, pile)!))) : texts.covered);
+    } else if (index >= 0 && places[pile].home) status.value = texts.home(capitalise(cardName(topOf(state, pile)!)));
+    else if (index >= 0) refuse([state.piles[pile][index]], texts.covered);
   }
 
   // Keyboard
@@ -673,7 +674,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   function liftedCards(): Scene['lifted'] {
     if (!gesture?.source || !gesture.dragging) return null;
     const { source, home, x, y, startX, startY } = gesture;
-    return { cards: cardsAt(state, source), x: home.x + x - startX, y: home.y + y - startY, step: stepsIn(places[source.from], state.piles[source.from]).at(-source.count)! };
+    return { cards: cardsAt(state, source), x: home.x + x - startX, y: home.y + y - startY, step: Math.max(SEEN.flat, stepsIn(places[source.from], state.piles[source.from]).at(-source.count)!) };
   }
   function sceneCursor(): Scene['cursor'] {
     if (!keyboard || ending || running) return null;

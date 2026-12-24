@@ -125,7 +125,7 @@ function ground2d(r: Renderer, { width, middle, stretch, places }: Plan, won: nu
   const shelf = places.filter(({ name }) => name === 'family');
   const [left, right] = [shelf[0].x - 1.5, shelf[3].x + CARD.width + 1.5];
   r.rect(left, 2, right - left, CARD.height + 6, C.slab, { radius: 6 });
-  for (const { x } of shelf.slice(1)) r.line(x - 0.5, 10, x - 0.5, CARD.height, 1.2, C.trunk);
+  for (const x of [1, 2, 3].map((i) => (shelf[i - 1].x + shelf[i].x + CARD.width) / 2)) r.line(x, 10, x, CARD.height, 1.2, C.trunk);
   places.forEach(({ name, x, y }, i) => {
     if (name !== 'cell') return;
     const lit = piles[i].length > 0;

@@ -34,6 +34,8 @@ export interface Placement {
   /** The cards that hide a part of it, and what they leave. */
   readonly above: readonly Card[];
   readonly strip: number;
+  /** The family beside it covers its right edge. */
+  readonly side: boolean;
   /** It cannot be taken as long as those cards are there. */
   readonly dim: boolean;
 }
@@ -81,6 +83,10 @@ export interface Look {
   readonly stock?: number;
 }
 
+/** The last cards of the next family, that lie on the edge of this one: two of them, for the last one may be on its way. */
+export const familyBeside = (places: readonly Place[], { piles }: State, pile: number): readonly Card[] =>
+  (places[pile].home && places[pile + 1]?.home ? piles[pile + 1].slice(-2) : []);
+
 /** Visible cards in drawing order. */
 export function placementsOf(places: readonly Place[], state: State): Placement[] {
   const { piles, down } = state;
@@ -88,6 +94,7 @@ export function placementsOf(places: readonly Place[], state: State): Placement[
     const place = places[i];
     const covers = (place.under ?? []).flatMap((other) => topOf(state, other) ?? []);
     const steps = stepsIn(place, pile);
+    const beside = familyBeside(places, state, i);
     const first = place.column ? 0 : Math.max(0, pile.length - 3);
     return pile.slice(first).map((card, k): Placement => {
       const index = first + k;
@@ -95,8 +102,8 @@ export function placementsOf(places: readonly Place[], state: State): Placement[
       const isTop = next === undefined;
       return {
         card, pile: i, x: place.x, y: cardY(place, pile, index), faceUp: index >= down[i],
-        hiddenBy: place.column ? undefined : next, above: isTop ? covers : place.column ? [next] : [],
-        strip: place.column ? steps[index] : 30, dim: isTop && place.under !== undefined,
+        hiddenBy: place.column ? undefined : next, above: place.home ? beside : isTop ? covers : place.column ? [next] : [],
+        strip: place.column ? steps[index] : 30, dim: isTop && place.under !== undefined, side: beside.length > 0,
       };
     });
   });
@@ -202,7 +209,7 @@ export function drawScene(r: Renderer, plan: Plan, look: Look, scene: Scene): vo
   const face = (card: Card, x: number, y: number, options: Omit<FaceOptions, 'frame'>) =>
     drawFace(r, card, x + (shake?.cards.includes(card) ? swing : 0), y, { ...options, frame: frames.get(card) ?? null });
 
-  for (const { card, pile, x, y, faceUp, hiddenBy, above, strip, dim } of placements) {
+  for (const { card, pile, x, y, faceUp, hiddenBy, above, strip, dim, side } of placements) {
     if (pile === look.stock || away.has(card) || (hiddenBy !== undefined && !away.has(hiddenBy))) continue;
     if (!faceUp) {
       drawBack(r, x, y, null, look.back);
@@ -211,7 +218,7 @@ export function drawScene(r: Renderer, plan: Plan, look: Look, scene: Scene): vo
     const covered = above.some((other) => !away.has(other));
     // The cards that are home hop once after a win.
     const hop = r.reducedMotion ? 0 : Math.max(0, Math.sin(Math.min(1, won ?? 0) * Math.PI)) * 5;
-    face(card, x, y - hop, { part: covered ? 'strip' : 'full', strip, dim: covered && dim });
+    face(card, x, y - hop, { part: !covered ? 'full' : side ? 'side' : 'strip', strip, dim: covered && dim });
   }
 
   for (const placement of placements) {

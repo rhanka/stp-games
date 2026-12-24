@@ -16,6 +16,8 @@ const RANK_WIDTH = 18;
 const INSET = 5.5;
 /** Centre of the strip that stays visible in a run. */
 const STRIP = 12.5;
+/** Middle of what the next family leaves of a card, from its left edge. */
+export const SIDE = 17;
 
 const RED: Color = [0.68, 0.13, 0.09, 1];
 /** The colours of the back: its ground, then a line and a sun. Each patience has its own. */
@@ -37,9 +39,9 @@ function outline(r: Renderer, x: number, y: number, width: number, frame: Frame 
 
 export interface FaceOptions {
   frame: Frame | null;
-  /** 'strip': a card of the column covers all but the top. */
-  part: 'full' | 'strip';
-  /** What is seen of a strip, in units: the signs get smaller under 23, down to 12 CSS px. */
+  /** 'strip': a card of the column covers all but the top. 'side': the family beside it covers its right edge. */
+  part: 'full' | 'strip' | 'side';
+  /** What is seen of a strip, in units: the signs get smaller under 23, down to 12 CSS px. Where they would be cut, only the edge of the card is drawn. */
   strip?: number;
   /** Under another card: it cannot be taken, and it is not as bright. */
   dim?: boolean;
@@ -52,16 +54,17 @@ export function drawFace(r: Renderer, card: Card, x: number, y: number, { frame,
   const wide = r.measureText(label, RANK_SIZE, { weight: 'bold' });
   const small = part === 'strip' ? Math.min(1, strip / 23) : 1;
   const size = Math.max(readable(r, 13), RANK_SIZE * Math.min(small, RANK_WIDTH / wide));
-  const middleOfStrip = STRIP * small;
+  const middleOfStrip = part === 'strip' ? Math.min(STRIP * small, strip / 2 - 0.5) : STRIP;
   const { ivory, shades } = woodsOf(theme);
   // The card throws a thin shade on the one that it covers.
   r.rect(x - 0.5, y - 1.5, CARD.width + 1, CARD.height + 3, shades[1], CORNER);
   r.rect(x, y, CARD.width, CARD.height, dim ? mix(ivory.face, ivory.edge, 0.4) : ivory.face, CORNER);
   outline(r, x, y, CARD.width, frame, ivory.edge);
+  if (part === 'strip' && strip < readable(r, 12) - 0.7) return;
   r.text(label, x + INSET, y + middleOfStrip, size, ink, { align: 'left', weight: 'bold' });
-  drawSuit(r, suitOf(card), x + CARD.width - 11.5, y + middleOfStrip, Math.max(14 * small, Math.min(readable(r, 12), strip)), ink);
+  if (part !== 'side') drawSuit(r, suitOf(card), x + CARD.width - 11.5, y + middleOfStrip, Math.max(14 * small, Math.min(readable(r, 12), strip)), ink);
   if (part === 'strip') return;
-  const [suit, rank, middle] = [suitOf(card), rankOf(card), x + CARD.width / 2];
+  const [suit, rank, middle] = [suitOf(card), rankOf(card), x + (part === 'side' ? SIDE : CARD.width / 2)];
   if (rank > 10) {
     drawSuit(r, suit, middle, y + 50, 25, ink);
     drawEyes(r, suit, middle, y + 50, ivory.face);

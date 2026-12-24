@@ -27,8 +27,12 @@ The engine of the family is in `src/patience/`. Two games use it: `pyramide-de-t
 ## Rules of the family
 
 - Seven columns at the most. On every phone each one is 44 CSS px wide in both views: `planOf` and `fill` move the columns apart for it. Eight columns would have 40 px at 320 px.
-- A covered card shows its rank and its suit, 12 CSS px at the least. `column` can say which cards follow each other: past that limit, only the inside of a run is pressed together.
-- A pile of a family is `home`: its cards stay, and the next pile may cover a part of it.
+- A covered card shows its rank and its suit, on 12 CSS px at the least, with one exception. `column` can say which cards follow each other: when a column is too long, the cards inside a run
+  are pressed together, for the first and the last one tell them. They may then have less than 12 px, down to 9 px in 2D and 6 px in 3D on a phone of 568 x 320, for the longest column of `quatre-cases-libres`, 20 cards.
+  The first and the last card of a run, and every card out of a run, keep their 12 px. A rank is never cut: its signs get smaller with the strip, and under 12 px only the edge of the card is drawn.
+  The card inside a run that is next to its first one shows least, some 2 px in 3D: the arrows go up and down a run card after card, and reach each of them.
+- A pile of a family is `home`: its cards stay. A card that is home is whole over the empty places; the card of the next family may cover its right edge, and it then shows its rank and one large suit at the left.
+  A touch on it says which card it is, and nothing shakes.
 - Every deal has a proof of its end. Somebody who plays without a thought wins one round in three at the most.
 - When no way is left, the game says so and shows how to stop. Undo goes back to the start.
 - A round that is left can be resumed: it is kept as its deal and its moves, so undo still goes back to the start.
