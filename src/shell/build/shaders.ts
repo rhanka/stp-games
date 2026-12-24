@@ -8,12 +8,31 @@ import type { Plugin } from 'vite';
 export const withoutNotes = (code: string) => code.replace(/[ \t]*\/\/.*$/gm, '').replace(/^[ \t]+/gm, '').replace(/\n{2,}/g, '\n')
   .replace(/^(?!.*#).*$/gm, (line) => line.replace(/ *([*/=<>?:,;{}()|&!]) */g, '$1').replace(/(?<![-+]) *([-+]) *(?![-+ ])/g, '$1'));
 
+/**
+ * Shorter still, for a script whose shaders stand whole in their texts and whose code knows them by their uniforms alone: these keep their names, with
+ * what the vertices give. The others take one letter, the same one in the whole file, since a name goes from a shader to the next one. `1.0` becomes `1.`, and only the first line, `#version`, stays a line.
+ */
+export function shortened(code: string): string {
+  const shaders = /`#version[^`]*`/g;
+  const text = (code.match(shaders) ?? []).join('\n');
+  const uniforms = [...text.matchAll(/\buniform \w+ (\w+)/g)].map(([, name]) => name);
+  const names = [...new Set([...text.matchAll(/(?<!\bin )\b(?:bool|int|float|vec[234]|mat[34]) (\w{3,})/g)].map(([, name]) => name))].filter((name) => !uniforms.includes(name));
+  if (names.length > 26 || /\b[A-Z]\b/.test(text)) throw new Error('The shaders have too many names for the letters');
+  return code.replace(shaders, (shader) => shader
+    .replace(/(?<!\.)\b[a-zA-Z]\w+/g, (word) => (names.includes(word) ? String.fromCharCode(65 + names.indexOf(word)) : word))
+    .replace(/(?<=\d\.)0(?!\d)/g, '').replace(/(?<![\w.])0(?=\.\d)/g, '')
+    .replace(/(?<=[;{}])\n/g, ''));
+}
+
 /** In the build only, before the types are taken out. */
 export function leanShaders(): Plugin {
   return {
     name: 'stp-games:shaders',
     apply: 'build',
     enforce: 'pre',
-    transform: (code, id) => (/\/src\/(gl3d\/shaders|shell\/catalogue\/solidShaders)\.ts$/.test(id) ? { code: withoutNotes(code), map: null } : null),
+    transform(code, id) {
+      if (id.endsWith('/src/gl3d/shaders.ts')) return { code: withoutNotes(code), map: null };
+      return id.endsWith('/src/shell/catalogue/solidShaders.ts') ? { code: shortened(withoutNotes(code)), map: null } : null;
+    },
   };
 }
