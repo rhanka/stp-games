@@ -20,7 +20,7 @@ export const WORDS = { fr, en };
 
 /** The nickname in the language of this device. Null for anything but two numbers of the list. */
 export function nicknameFrom(value: unknown): string | null {
-  if (!Array.isArray(value) || value.length !== 2) return null;
+  if (!Array.isArray(value) || value.length !== 2 || !value.every(Number.isInteger)) return null;
   const [animal, trait] = [words.animals[value[0]], words.traits[value[1]]];
   return typeof animal === 'string' && typeof trait === 'string' ? words.join(animal, trait) : null;
 }

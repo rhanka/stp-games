@@ -133,6 +133,19 @@ it.each([null, { ...FOX, kind: undefined }, { ...FOX, kind: 'parent' }, { ...FOX
   expect(onAlone).toHaveBeenCalledOnce();
 });
 
+it('sends nothing for a choice that is not in the lists, and names nobody', async () => {
+  const { asked } = await open();
+  const list = all('select')[0] as unknown as { value: string; dispatchEvent(event: Event): void };
+  list.value = '99';
+  list.dispatchEvent(new Event('change'));
+  await settle();
+  submit();
+  await settle();
+  expect(asked).toEqual([]);
+  expect(text()).toContain(texts.notSent);
+  expect(text()).not.toContain('null');
+});
+
 it('keeps the round of a page that goes without a word of its player: only a button leaves', async () => {
   const { round, left } = await open();
   click(all('button', one('li'))[0]);

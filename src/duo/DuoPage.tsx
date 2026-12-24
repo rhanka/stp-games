@@ -180,8 +180,9 @@ function Friends({ me, friends, game, players, onPlay }: FriendsProps) {
     return friend.calls === game ? texts.calls(friend.nickname) : '';
   };
   const send = async () => {
-    const done = await inTime(pageClock, () => players.ask(name).then(() => true));
-    setNews(done ? texts.sent(nicknameFrom(name)!) : texts.notSent);
+    const nickname = nicknameFrom(name);
+    const done = nickname !== null && await inTime(pageClock, () => players.ask(name).then(() => true));
+    setNews(done ? texts.sent(nickname) : texts.notSent);
   };
   const calling = friends.filter(({ link, calls }) => link === 'friend' && calls === game).map(({ nickname }) => texts.calls(nickname)).join(' ');
   return (

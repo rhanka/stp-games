@@ -15,7 +15,7 @@ it('has the same number of words in both languages, no word twice, and nothing b
   }
 });
 
-it.each([null, 'Léa', '06 12 34 56', 'lea.example.org', [0], [0, 0, 0], [-1, 0], [0, 999], [0.5, 0], ['0', 'length'], ['length', 0], ['06 12', '34 56'], { 0: 0, 1: 0, length: 2 }])('makes no nickname from %j', (value) => {
+it.each([null, 'Léa', '06 12 34 56', 'lea.example.org', [0], [0, 0, 0], [-1, 0], [0, 999], [0.5, 0], ['0', 'length'], ['length', 0], ['06 12', '34 56'], ['0', '0'], [[0], [0]], [null, 0], [NaN, 0], [0, Infinity], { 0: 0, 1: 0, length: 2 }])('makes no nickname from %j', (value) => {
   expect(nicknameFrom(value)).toBeNull();
   expect(readMe({ ...FOX, nickname: value })).toBeNull();
   expect(readFriends([{ ...FOX, nickname: value, state: 'yes' }])).toEqual([]);
