@@ -8,9 +8,11 @@ import { TOAST } from './placeBoard';
 const parseColor = (hex: string): Color => [...[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255), 1] as unknown as Color;
 /** What the rules with exactly this selector say, all together. */
 const block = (selector: string) => css.split(`\n${selector} {`).slice(1).map((rest) => rest.split('}')[0]).join('');
+/** Without the values of an age: theme/theme.test.ts has them. */
+const house = game.replace(/\n:root\[data-age[^{]*\{[^}]*\}/g, '');
 /** A value of the theme: the first one is that of the day, and the last one that of the evening. */
 const value = (name: string, light: string) => {
-  const found = [...game.matchAll(new RegExp(`--st-semantic-game-${name}: ([^;]*);`, 'g'))].map((match) => match[1]);
+  const found = [...house.matchAll(new RegExp(`--st-semantic-game-${name}: ([^;]*);`, 'g'))].map((match) => match[1]);
   return parseColor(light === 'day' ? found[0] : found.at(-1)!);
 };
 const HEX = /#[0-9a-f]{6}/;

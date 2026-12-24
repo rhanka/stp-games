@@ -92,10 +92,11 @@ export function createHelp(text: string, y: number, size = 12): Help {
   };
 }
 
-/** One line on the table, for the first moments of a round. */
+/** One line on the table, for the first moments of a round: on paper, or on a piece of a site dressed for an age. */
 function drawHelp(r: Renderer, text: string, y: number, size: number): void {
   const width = Math.min(r.width, r.measureText(text, size) + 16);
   const half = size - 0.5;
-  r.rect((r.width - width) / 2, y - half, width, 2 * half, withAlpha(r.theme.raised, GROUND), { radius: half });
-  r.text(text, r.width / 2, y, size, r.theme.text);
+  const { pageButtons, raised, text: ink } = r.theme;
+  r.rect((r.width - width) / 2, y - half, width, 2 * half, withAlpha(pageButtons?.ivory.dark ?? raised, GROUND), { radius: Math.min(half, pageButtons?.radius ?? half) });
+  r.text(text, r.width / 2, y, size, pageButtons?.ivory.text ?? ink);
 }

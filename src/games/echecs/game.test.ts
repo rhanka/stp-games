@@ -554,7 +554,7 @@ describe('render', () => {
   });
 
   it('has the ivory of the theme of the page', () => {
-    const values = (name: string) => [...sheet.matchAll(new RegExp(`--st-semantic-game-ivory-${name}: (#[0-9a-f]{6});`, 'g'))].map((match) => match[1]);
+    const values = (name: string) => [...sheet.replace(/\n:root\[data-age[^{]*\{[^}]*\}/g, '').matchAll(new RegExp(`--st-semantic-game-ivory-${name}: (#[0-9a-f]{6});`, 'g'))].map((match) => match[1]);
     const written = (color: Color) => `#${color.slice(0, 3).map((part) => Math.round(part * 255).toString(16).padStart(2, '0')).join('')}`;
     for (const name of ['light', 'dark', 'edge', 'ring', 'text'] as const) {
       expect([written(IVORY.day[name]), written(IVORY.evening[name])]).toEqual([values(name)[0], values(name).at(-1)]);

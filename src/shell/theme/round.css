@@ -18,7 +18,7 @@
   position: absolute;
   inset: 0;
   z-index: -2;
-  background: var(--g-picture, none) 50% calc(100% + 11.11vw) / 100% auto no-repeat;
+  background: var(--st-semantic-game-room-scene, var(--g-picture, none) 50% calc(100% + 11.11vw) / 100% auto no-repeat);
 }
 
 .play-body {
@@ -102,7 +102,7 @@ button.g-capsule {
   place-items: center;
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: 50%;
+  border-radius: var(--st-semantic-game-radius-piece, 50%);
   opacity: .55;
 }
 
@@ -112,7 +112,7 @@ button.g-capsule {
 }
 
 .g-token.g-now {
-  background: #3d2616;
+  background: var(--st-semantic-game-turn-ground, #3d2616);
   box-shadow: inset 0 0 0 3px var(--st-semantic-game-brass-dark);
   opacity: 1;
 }
@@ -138,7 +138,7 @@ button.g-capsule {
 
 .stage canvas {
   display: block;
-  border-radius: .5rem;
+  border-radius: var(--st-semantic-game-radius-piece, .5rem);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -157,7 +157,7 @@ button.g-capsule {
 
 /* A flat board is a tray of wood on the table: its bottom is lower than the edge, which has the light above it and throws its shade inside. */
 .stage-flat .board {
-  border-radius: .375rem;
+  border-radius: var(--st-semantic-game-radius-piece, .375rem);
   box-shadow:
     inset 0 3px 5px var(--st-semantic-game-frame-shade),
     0 0 0 1.5px var(--st-semantic-game-frame-edge),
@@ -265,7 +265,7 @@ button.g-capsule {
 .stage-wide .stage-slim.stage-message .g-toast {
   min-height: 0;
   padding: .3125rem .5rem;
-  border-radius: 1rem;
+  border-radius: var(--st-semantic-game-radius-piece, 1rem);
   font-size: .8125rem;
   line-height: 1rem;
   text-wrap: balance;
@@ -290,7 +290,7 @@ button.g-capsule {
 .stage-low .g-toast {
   min-height: 0;
   padding: .3125rem .75rem;
-  border-radius: 1rem;
+  border-radius: var(--st-semantic-game-radius-piece, 1rem);
   font-size: .9375rem;
   line-height: 1.125rem;
   text-wrap: balance;
@@ -326,7 +326,7 @@ button.g-capsule {
   margin: 0;
   padding: 6px 36px 6px 12px; /* not larger with the text: the words need the room */
   border: 0;
-  border-radius: .75rem;
+  border-radius: var(--st-semantic-game-radius-piece, .75rem);
   background: linear-gradient(var(--st-semantic-game-ivory-light), var(--st-semantic-game-ivory-dark));
   box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring), 0 4px 0 var(--st-semantic-game-ivory-edge), 0 9px 12px var(--st-semantic-game-drop);
   color: var(--st-semantic-game-ivory-text);
@@ -452,7 +452,7 @@ button.g-capsule {
 
 /* What is on screen: a dark ground and a line, not only a colour. */
 .view-switch .view-shown {
-  border-radius: .5rem;
+  border-radius: var(--st-semantic-game-radius-piece, .5rem);
   background: var(--st-semantic-game-ivory-text);
   color: var(--st-semantic-game-ivory-light);
   text-decoration: underline;
@@ -470,7 +470,7 @@ button.g-capsule {
   height: 4.25em;
   padding: 0 1rem;
   overflow: auto;
-  border-radius: 1rem;
+  border-radius: var(--st-semantic-game-radius-piece, 1rem);
   background: linear-gradient(var(--st-semantic-game-ivory-light), var(--st-semantic-game-ivory-dark));
   box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring), 0 4px 0 var(--st-semantic-game-ivory-edge), 0 9px 12px var(--st-semantic-game-drop);
   color: var(--st-semantic-game-ivory-text);
@@ -561,7 +561,7 @@ button.g-capsule {
   padding: 1.25rem 1.5rem max(1.125rem, env(safe-area-inset-bottom));
   overflow: auto;
   overscroll-behavior: contain;
-  border-radius: 1.75rem 1.75rem 0 0;
+  border-radius: var(--st-semantic-game-radius-piece, 1.75rem) var(--st-semantic-game-radius-piece, 1.75rem) 0 0;
   box-shadow: 0 -2px 0 var(--st-semantic-border-subtle), 0 -14px 34px rgb(0 0 0 / .4);
 }
 
@@ -663,7 +663,7 @@ button.g-capsule {
 /* A piece of the same veil under the sentences: they stay readable where the veil of the head has melted, on any last picture. */
 .end-head > p {
   padding: .125rem .75rem;
-  border-radius: .75rem;
+  border-radius: var(--st-semantic-game-radius-piece, .75rem);
   background: var(--st-semantic-game-room-veil);
 }
 
@@ -693,7 +693,7 @@ button.g-capsule {
   max-width: 100%;
   margin: .5rem 0 0;
   padding: .5625rem 1.125rem;
-  border-radius: 1.4375rem;
+  border-radius: var(--st-semantic-game-radius-piece, 1.4375rem);
   background: linear-gradient(var(--st-semantic-game-ivory-light), var(--st-semantic-game-ivory-dark));
   box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring), 0 4px 0 var(--st-semantic-game-ivory-edge), 0 9px 12px var(--st-semantic-game-drop);
   color: var(--st-semantic-game-ivory-text);
@@ -812,7 +812,7 @@ button.g-capsule {
     /* From one side to the other: the place is soft enough to grow. */
     background:
       radial-gradient(ellipse at 50% 50%, transparent 45%, rgb(20 8 0 / .4)),
-      var(--g-picture, none) 50% 84% / cover no-repeat;
+      var(--st-semantic-game-room-scene, var(--g-picture, none) 50% 84% / cover no-repeat);
   }
 
   .keys {

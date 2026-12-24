@@ -1,9 +1,21 @@
 /** Straight (non-premultiplied) RGBA, each channel in 0..1. */
 export type Color = readonly [r: number, g: number, b: number, a: number];
 
+/** The pieces that the page lays around the board, for a site dressed for an age: --st-semantic-game-ivory-*, -brass-*, -focus-* and -radius-piece. */
+export interface PieceColors {
+  readonly ivory: { /** The light on the upper edge of a button. */ readonly glint: Color; readonly light: Color; readonly dark: Color; readonly edge: Color; readonly ring: Color; readonly text: Color };
+  readonly brass: { /** The same, on brass. */ readonly shine: Color; readonly light: Color; readonly dark: Color; readonly edge: Color; readonly text: Color };
+  /** A light line and its dark halo, for the keyboard: one of the two stands out on any ground. */
+  readonly focus: { readonly line: Color; readonly halo: Color };
+  /** Of the corners of a button, in CSS pixels. */
+  readonly radius: number;
+}
+
 /** Colours resolved from the design system CSS variables. Light or dark, following the device. */
 export interface Theme {
   readonly dark: boolean;
+  /** Only for an age that has its own look. Without it, the pieces are those of the house: src/gl/ivory.ts. */
+  readonly pageButtons?: PieceColors;
   /** Page background: --st-semantic-surface-default. */
   readonly background: Color;
   /** Quiet zone, such as a board: --st-semantic-surface-subtle. */

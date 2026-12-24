@@ -2,7 +2,7 @@
 import { spoken } from '../core/i18n';
 import { hex, mix, withAlpha } from './color';
 import { roundOf } from './options';
-import type { Color, Renderer, Theme } from './types';
+import type { Color, PieceColors, Renderer, Theme } from './types';
 
 /** The values of src/shell/theme/games.css, which a canvas does not read: ivory.test.ts compares them. */
 export const IVORY = {
@@ -20,22 +20,24 @@ export const EDGE = 3;
 export interface Face { readonly face: Color; readonly shine: Color; readonly edge: Color; readonly ring: Color; readonly ink: Color; /** Over the face while it is pressed. */ readonly wash: Color }
 type Faces = Record<'ready' | 'flat' | 'strong', Face>;
 
-function facesOf(light: 'day' | 'evening'): Faces {
-  const [ivory, brass] = [IVORY[light], BRASS[light]];
+/** The light on the upper edge of a button is white in the house, and has a value of its own for an age. */
+function facesOf({ ivory, brass }: { ivory: Omit<PieceColors['ivory'], 'glint'> & { glint?: Color }; brass: Omit<PieceColors['brass'], 'shine'> & { shine?: Color } }): Faces {
   const flat = mix(ivory.light, ivory.dark, 0.6);
   const pressed = { ivory: withAlpha(ivory.edge, 0.25), brass: withAlpha(brass.edge, 0.25) };
   return {
-    ready: { face: mix(ivory.light, ivory.dark, 0.3), shine: withAlpha([1, 1, 1, 1], 0.7), edge: ivory.edge, ring: ivory.ring, ink: ivory.text, wash: pressed.ivory },
+    ready: { face: mix(ivory.light, ivory.dark, 0.3), shine: ivory.glint ?? [1, 1, 1, 0.7], edge: ivory.edge, ring: ivory.ring, ink: ivory.text, wash: pressed.ivory },
     flat: { face: flat, shine: withAlpha(flat, 0), edge: ivory.edge, ring: mix(ivory.ring, flat, 0.35), ink: mix(ivory.text, flat, 0.33), wash: pressed.ivory },
-    strong: { face: mix(brass.light, brass.dark, 0.55), shine: withAlpha([1, 1, 1, 1], 0.5), edge: brass.edge, ring: brass.edge, ink: brass.text, wash: pressed.brass },
+    strong: { face: mix(brass.light, brass.dark, 0.55), shine: brass.shine ?? [1, 1, 1, 0.5], edge: brass.edge, ring: brass.edge, ink: brass.text, wash: pressed.brass },
   };
 }
-const FACES = { day: facesOf('day'), evening: facesOf('evening') };
+const FACES = { day: facesOf({ ivory: IVORY.day, brass: BRASS.day }), evening: facesOf({ ivory: IVORY.evening, brass: BRASS.evening }) };
+/** Those of an age are made for each button: a few short sums. */
+const facesFor = ({ dark, pageButtons }: Theme): Faces => (pageButtons ? facesOf(pageButtons) : FACES[dark ? 'evening' : 'day']);
 
 /** `flat`: nothing to do with it now. `strong`: of brass, chosen or the best way on. */
 export type ButtonLook = keyof Faces;
 /** The colours of a look, for a button of another shape and for the holes of its sign. */
-export const faceOf = (theme: Theme, look: ButtonLook): Face => FACES[theme.dark ? 'evening' : 'day'][look];
+export const faceOf = (theme: Theme, look: ButtonLook): Face => facesFor(theme)[look];
 /** Of what is written on a button. */
 export const inkOf = (theme: Theme, look: ButtonLook): Color => faceOf(theme, look).ink;
 
@@ -53,7 +55,7 @@ export function drawButton(r: Renderer, { x, y, width, height }: ButtonBox, look
   const up = look !== 'flat' && !pressed;
   const tall = height - EDGE;
   const top = up ? y : y + EDGE;
-  const round = Math.min(radius, tall / 2);
+  const round = Math.min(radius, tall / 2, r.theme.pageButtons?.radius ?? radius);
   if (up) r.rect(x, y + EDGE, width, tall, edge, roundOf(round));
   r.rect(x, top, width, tall, face, roundOf(round));
   if (up) r.rect(x + 2 + round / 2, top + 2.5, width - 4 - round, 1.5, shine, SHINE);
@@ -61,8 +63,9 @@ export function drawButton(r: Renderer, { x, y, width, height }: ButtonBox, look
   r.rect(x, top, width, tall, ring, roundOf(round, 2));
   if (focused) {
     // A dark line and a light one, for the keyboard: they show on any ground.
-    r.rect(x, y, width, height, IVORY.day.text, roundOf(round, 5));
-    r.rect(x + 1.5, y + 1.5, width - 3, height - 3, IVORY.day.light, roundOf(round - 1.5, 2));
+    const focus = r.theme.pageButtons?.focus;
+    r.rect(x, y, width, height, focus?.halo ?? IVORY.day.text, roundOf(round, 5));
+    r.rect(x + 1.5, y + 1.5, width - 3, height - 3, focus?.line ?? IVORY.day.light, roundOf(round - 1.5, 2));
   }
   return top + tall / 2;
 }
