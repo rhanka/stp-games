@@ -61,7 +61,7 @@ const meta: GameMeta = {
   hands: 'one',
   view: VIEW,
   wide: { height: VIEW.height },
-  categories: ['reflexion'],
+  categories: ['pousser'],
   // The lessons teach a method step by step, and every position asks to picture a solid from three of its sides.
   educational: true,
   // Nothing moves by itself: the clock counts, and never ends a round.

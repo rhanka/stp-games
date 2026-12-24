@@ -48,7 +48,7 @@ export default createTileGame({
     summary: texts.summary,
     learning: texts.learning,
     rules: [...texts.rules],
-    categories: ['reflexion'],
+    categories: ['pousser'],
     educational: true,
     tutorial: [
       { ...tutorial[0], start: { prepared: FIRST }, target: cell(0, 4), action: 'move' },
