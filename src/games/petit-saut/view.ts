@@ -7,7 +7,7 @@ import { Framed } from '../../gl/framed';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { HERO_ART } from './art/heroes';
 import { isHat, wearing } from './art/hats';
-import { chapterAt } from './chapters';
+import { chapterAt, gateOf } from './chapters';
 import { type Facing, readVoxels, type Sprite, spriteOf, type View } from './art/voxels';
 import { drawModel } from './art/model';
 import type { Rig, Twin } from './art/twin';
@@ -630,7 +630,8 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       const { chapters } = world.outline;
       let at2 = chapterAt(world.outline, far);
       if (chapters[at2].idea === 'calm' && at2 > 0) at2--;
-      const gate = chapters[at2].idea === 'calm' ? -1 : chapters[at2].from;
+      const first = rowAt(world, chapters[at2].from);
+      const gate = chapters[at2].idea === 'calm' ? -9 : gateOf(chapters[at2], first.kind === 'meadow' ? undefined : first.trap?.kind);
       for (let index = far; index >= near; index--) {
         const row = rowAt(world, index);
         const rise = elevation(row);
@@ -661,7 +662,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
           for (let i = 0; i < COLUMNS * 2; i++) r.rect((i * CELL) / 2, y - ROW_DEPTH - 2, CELL / 2, 5, i % 2 === 0 ? tones.specks.star : tones.bank);
           drawRecord(r, texts, record, y - ROW_DEPTH);
         }
-        if (index === gate - 1) drawGate(y - ROW_DEPTH);
+        if (index === gate) drawGate(y - ROW_DEPTH);
         if (index === heroRow && !world.flight && !world.giant) drawHero();
       }
       if (world.giant) {

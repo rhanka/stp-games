@@ -16,7 +16,7 @@ import { buildKite, drawKite, RARE_PAINT, SEED } from './art/rare';
 import type { Seen } from './art/voxels';
 import { build, buildFar, buildPlain, buildRig, type BuiltRig, createPose, drawRig, type Look, paintRig, resetPose, weighRig } from './art/twin';
 import { drawSpeck, isTrail, weighShock } from './effects';
-import { chapterAt } from './chapters';
+import { chapterAt, gateOf } from './chapters';
 import type { HeroId } from './heroes';
 import { FIELD_HEIGHT, type Layout, SIDES, UPRIGHT, VIEW } from './layout';
 import { BANK, fogIn, halfWidth, LONG_FOV, MIDDLE, nearSight, rowsIn, type Sight, SLANT, uprightSight, wideSight } from './sight';
@@ -1179,7 +1179,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
       share();
       const { chapters } = world.outline;
       for (let at = chapterAt(world.outline, lastRow()); at > 0 && chapters[at].from > firstRow(); at--) {
-        if (chapters[at].idea !== 'calm') drawGate(r3, chapters[at].from - 1);
+        if (chapters[at].idea !== 'calm') {
+          const first = rowAt(world, chapters[at].from);
+          drawGate(r3, gateOf(chapters[at], first.kind === 'meadow' ? undefined : first.trap?.kind));
+        }
       }
       for (let index = firstRow(), last = lastRow(); index <= last; index++) {
         const row = rowAt(world, index);

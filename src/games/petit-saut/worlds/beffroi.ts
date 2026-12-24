@@ -42,24 +42,24 @@ const cart = (size: number, kind: 1 | 2 | 3): Prop => {
   ]);
 };
 
-/** A counterweight that crosses the well: a brass tray between two chains. */
+/** A counterweight that crosses the well: a tray of cold steel between two chains. Brass is kept for what one gathers. */
 const tray = (size: number): Prop => cubed([size - 0.1, 0.84, 0.14], [
   long(0, 3, size, `
-    bBBbBBBBbBBb
-    bbbbbbbbbbbb`),
+    vVVvVVVVvVVv
+    vvvvvvvvvvvv`),
   long(3, 3, size, lift('ss........ss\nss........ss', 2)),
 ]);
 
 const gear: Prop = cubed([0.8, 0.5, 0.9], [
   [0, 1, `
-    ..b..b..
-    .bbbbbb.
-    bbBBBBbb
-    .bBkkBb.
-    .bBkkBb.
-    bbBBBBbb
-    .bbbbbb.
-    ..b..b..`],
+    ..i..i..
+    .iiiiii.
+    iiIIIIii
+    .iIkkIi.
+    .iIkkIi.
+    iiIIIIii
+    .iiiiii.
+    ..i..i..`],
   [2, 2, 'cccccccc'],
 ]);
 const spool: Prop = cubed([0.8, 0.8, 0.8], [
@@ -139,14 +139,26 @@ const great = (body: string, hub: string): Prop => cubed([1.9, 0.8, 2], [
   [2, 2, 'CCCCCCCCCCCCCCCC\nCCCCCCCCCCCCCCCC'],
 ]);
 const floor = (line: string, top: string): Prop => cubed([1, 0.8, 0.6], [[0, 3, `${'c'.repeat(8)}\n${line.repeat(8)}\n${'c'.repeat(8)}\n${'c'.repeat(8)}`], [0, 1, lift(top, 4)]]);
-const weight = ball('bBBBBBb', '.bbbbb.');
-const bird: Prop = cubed([0.4, 0.4, 0], [[0, 1, `
-  .ttt.
-  .tkty
-  .ttt.
-  ttww.
-  .tww.
-  ..k..`]]);
+/** Black iron with a red belt: the only thing of these colours, and the only one that strikes on its row. */
+const weight = ball('nnrrrnn', '.nrrrn.');
+const bird: Prop = cubed([0.7, 0.4, 0], [
+  [0, 1, `
+    ..www..
+    ..wkw..
+    ..wwwrr
+    t.www..
+    tttww..
+    .ttww..
+    ..ww...`],
+  [2, 2, `
+    .......
+    ..www..
+    ..www..
+    ..www..
+    .tttw..
+    ..tww..
+    .......`],
+]);
 
 export const beffroi: Omit<WorldData, 'id'> = {
   course: { traps: ['cogs', 'pendulums', 'cuckoos'] },
@@ -165,18 +177,18 @@ export const beffroi: Omit<WorldData, 'id'> = {
   light: { sun: [-0.6, 0.85, -0.3], ambient: 0.7, sky: 0x6b4a34, fog: { near: 21, far: 35 }, shadow: 0x2a1609, shadowStrength: 0.36, glow: 0xffd070 },
   veil: 0xd9a45c,
   ground: {
-    meadow: { base: 0xc08a52, other: 0xb47e48, side: 0x7a4d2c, mark: 0xd6a469, pattern: 'planks' },
+    meadow: { base: 0xcfb48f, other: 0xc3a680, side: 0x7a5636, mark: 0xdcc6a4, pattern: 'planks' },
     path: { base: 0x7b6a55, other: 0x71614d, side: 0x5a4a39, mark: 0xa8946f, pattern: 'ruts' },
     stream: { base: 0x17302f, other: 0x1b3735, side: 0x122625, mark: 0x3f6a60, pattern: 'waves' },
   },
   dust: 0xf2dcae, bank: 0x4a2c18, drop: 0xf6d98c,
   air: { color: 0xffe6a6, count: 16, size: 0.03, fall: 0.03, drift: 0.12 },
-  // Oak c, C; brass b, B, y; red enamel r, R, d; green enamel t; springs s; dials w; a snail g.
-  paint: { c: 0xa8703c, C: 0x6e4424, b: 0xd9a63a, B: 0xf5d06a, y: 0xffe08a, r: 0xc93b3b, R: 0x96282f, d: 0xb5343a, t: 0x2c8f86, s: 0xb9c4c9, w: 0xfff6e0, g: 0x9cc06a, k: 0x2a1b14 },
+  // Oak c, C; brass b, B, y; bronze o; iron i, I, n; cold steel v, V; red enamel r, R, d; green enamel t; springs s; dials w; a snail g.
+  paint: { c: 0xa8703c, C: 0x6e4424, b: 0xd9a63a, B: 0xf5d06a, y: 0xffe08a, r: 0xc93b3b, R: 0x96282f, d: 0xb5343a, t: 0x2c8f86, s: 0xb9c4c9, w: 0xfff6e0, g: 0x9cc06a, k: 0x2a1b14, o: 0x6b4a2a, i: 0x56616b, I: 0x7d8a94, n: 0x2b323a, v: 0x6f8a8c, V: 0x93abab },
   blocks: { 1: gear, 2: spool, 3: oil },
   cart, float: tray, obstacles,
   traps: { cogs: gear, pendulums: weight, cuckoos: bird },
-  decor: [cubed([0, 0, 0], [[0, 1, 'bb']]), cubed([0, 0, 0], [[0, 0, 'k']]), cubed([0, 0, 0], [[0, 0, 'CC']])],
+  decor: [cubed([0, 0, 0], [[0, 1, 'CC']]), cubed([0, 0, 0], [[0, 0, 'k']]), cubed([0, 0, 0], [[0, 0, 'CC']])],
   sides: [panel('w'), post, panel('w'), gear, panel('B')],
   behind: [floor('C', '..cccc..'), floor('C', '..bbbb..'), floor('C', '........')],
   far: [great('b', 'r'), post, great('B', 't')],
