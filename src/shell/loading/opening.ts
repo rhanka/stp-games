@@ -1,6 +1,6 @@
 import { signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import type { GameModule } from '../../core/contract';
-import type { Library } from '../../pwa/library';
+import { type Library, SILENCE } from '../../pwa/library';
 import type { GameCard } from '../catalogue/card';
 import { keepBoxes } from '../../pwa/update';
 import { hasPart, loadGame, loadPart } from '../games';
@@ -40,6 +40,8 @@ export function createOpenings(
   };
   /** By id of a game, or by `<game>/<value>`. */
   const running = new Map<string, Promise<void>>();
+  /** When the latest attempt began. */
+  const began = new Map<string, number>();
 
   async function run(card: GameCard, asked: boolean) {
     const { id } = card.meta;
@@ -82,15 +84,21 @@ export function createOpenings(
 
   /** Two callers share one attempt. */
   const once = (name: string, begin: () => Promise<void>) => {
+    if (!running.has(name)) began.set(name, performance.now());
     const work = running.get(name) ?? begin().finally(() => running.delete(name));
     running.set(name, work);
     return work;
   };
   /**
    * The connection is back. The attempt under way can have begun without it: it then fails after this, and nobody would ask again. So another one
-   * follows it, which does nothing for what is open.
+   * follows it, which does nothing for what is open. Not after a silence: that attempt has already asked twice, and the player has waited for its words long enough.
    */
-  const anew = (name: string, begin: () => Promise<void>) => running.get(name)?.then(() => once(name, begin)) ?? once(name, begin);
+  const anew = (name: string, begin: () => Promise<void>) => {
+    const work = running.get(name);
+    if (!work) return once(name, begin);
+    const since = began.get(name)!;
+    return work.then(() => (performance.now() - since < SILENCE ? once(name, begin) : undefined));
+  };
 
   return {
     state: (id: string): ReadonlySignal<Opening> => stateOf(id),
