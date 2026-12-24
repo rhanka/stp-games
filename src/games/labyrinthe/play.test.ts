@@ -90,9 +90,20 @@ describe('the browser script, against the real rules and without a browser', () 
   it('leaves the judgement to the end panel when the round is won between a look and its touch', async () => {
     wrong.won = true;
     expect(await round({ broken: 'late' })).toMatchObject({ error: '', result: 'won', touches: 5 });
-    // During the round, a touch that is stopped is a fault.
-    wrong.won = false;
-    expect((await round({ broken: 'beside' })).error).toBe('A touch fell on button, not on the canvas');
+  }, 60_000);
+
+  it('fails when a single touch falls on a button over the arrows, at any time of the round', async () => {
+    const { touches, error } = await round();
+    expect({ error, enough: touches > 10 }).toEqual({ error: '', enough: true });
+    for (const beside of [2, Math.round(touches / 2), touches]) {
+      const played = await round({ broken: 'beside', beside });
+      expect(played.touches, `touch ${beside}`).toBeGreaterThanOrEqual(beside);
+      expect(played.error, `touch ${beside}`).toMatch(/^No end after 60 s|^The round was lost|^A touch fell on button “Tourner”, not on the canvas/);
+    }
+    // Even when the round is won all the same.
+    wrong.won = true;
+    const { touches: last } = await round();
+    expect(await round({ broken: 'beside', beside: last })).toMatchObject({ result: 'won', error: 'A touch fell on button “Tourner”, not on the canvas' });
   }, 60_000);
 
   it.each<[Broken, RegExp]>([
