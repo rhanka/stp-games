@@ -4,8 +4,8 @@ import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import { createRecordingRenderer } from '../../core/testing';
 import { project } from '../../gl3d/picking';
-import { createRecordingRenderer3D } from '../../gl3d/testing';
-import type { MutableVec3 } from '../../gl3d/types';
+import { createRecordingRenderer3D, type RecordedShape } from '../../gl3d/testing';
+import type { Area, MutableVec3 } from '../../gl3d/types';
 import { FIELD_HEIGHT, layoutFor, VIEW } from './layout';
 import { COLUMNS, createWorld, ensureRows, type Meadow } from './rules';
 import { createStage } from './stage';
@@ -29,7 +29,7 @@ function open(slant: number, data: (typeof WORLDS)[number], seed: number, row: n
   world.hog.x = column ?? (world.rows[row].kind === 'meadow' ? (world.rows[row] as Meadow).trail : 4);
   world.time = row * 1.7;
   for (let i = 0; i < 60; i++) view.follow(0.1);
-  const draw = (free: (typeof PHONES)[number]['free'], level: 'high' | 'low' = 'high') => {
+  const draw = (free: Area, level: 'high' | 'low' = 'high') => {
     const r3 = createRecordingRenderer3D({ ...module.meta.view, level });
     Object.assign(r3, { free });
     return r3.record({ render3d: view.draw } as unknown as GameInstance);
@@ -142,6 +142,38 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
       }
     }
     expect(most, where).toBeLessThan(33_000);
+  });
+
+  it.each(WORLDS.map((data) => [data.id, data] as const))('leaves out only what is off the screen: %s', (_, data) => {
+    const at: MutableVec3 = [0, 0, 0];
+    const nameOf = ({ shape, position, size, color }: RecordedShape) => [shape, ...[...position, ...size, ...color].map((value) => value.toFixed(3))].join(' ');
+    for (const row of [23, 50, 68, 131]) {
+      for (const phone of PHONES) {
+        const { draw } = open(slant, data, row === 68 ? 2 : 3, row);
+        const some = draw(phone.free);
+        const left = new Map<string, number>();
+        for (const shape of some.shapes()) left.set(nameOf(shape), (left.get(nameOf(shape)) ?? 0) + 1);
+        // As if the screen were ten times larger: nothing is left out.
+        const all = draw({ x: -1800, y: -3000, width: 3960, height: 7000 });
+        for (const shape of all.shapes()) {
+          const { position: [x, y, z], size: [width, height, depth] } = shape;
+          let [from, to, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+          for (let corner = 0; corner < 8; corner++) {
+            project(all.camera!, x + (corner & 1 ? width : -width) / 2, y + (corner & 2 ? height : -height) / 2, z + (corner & 4 ? depth : -depth) / 2, at);
+            [from, to, top, bottom] = [Math.min(from, at[0]), Math.max(to, at[0]), Math.min(top, at[1]), Math.max(bottom, at[1])];
+          }
+          const count = left.get(nameOf(shape)) ?? 0;
+          if (count > 0) left.set(nameOf(shape), count - 1);
+          if (Math.min(to - phone.left, phone.right - from, bottom - phone.top, phone.bottom - top) > 0.5) expect(count, `${nameOf(shape)}, row ${row}`).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('draws little around the screen on a good device', () => {
+    let [sum, pictures] = [0, 0];
+    for (const data of WORLDS) for (const seed of [1, 2]) for (let row = 5; row < 150; row += 18) for (const phone of PHONES) [sum, pictures] = [sum + open(slant, data, seed, row).draw(phone.free).stats().triangles, pictures + 1];
+    expect(sum / pictures).toBeLessThan(19_500);
   });
 
   it.each(WORLDS.map((data) => [data.id, data] as const))('is lighter for a slow device: %s', (_, data) => {
