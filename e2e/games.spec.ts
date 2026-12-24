@@ -1,4 +1,5 @@
 // Plays every game of the built site in Chromium. A new game is covered without any change here.
+import type { Page } from '@playwright/test';
 import { keyOf, STEPS } from '../src/gl3d/fluidMeter';
 import { keyOf as imageKey } from '../src/shell/image';
 import { ids, KEPT, played as lists } from './catalogue';
@@ -85,29 +86,41 @@ for (const device of ['phone', 'desktop'] as const) {
   });
 }
 
+/** The share of the canvas that is drawn, in a round at this step of src/gl3d/fluidMeter.ts. */
+async function shareAt(page: Page, id: string, step: number): Promise<number> {
+  // The step kept by the round before, without a try of the one above. « Belle » for the first one: a slow runner would leave it at once.
+  const kept = { [keyOf(id)]: JSON.stringify({ step, wait: 9, next: 9, room: false }), [imageKey(id)]: step === 0 ? 'belle' : 'auto' };
+  await page.goto('./');
+  await page.evaluate((entries) => { for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value); }, kept);
+  await page.goto('about:blank'); // the pages of the site keep what they have read
+  const driver = new Driver(page, 'phone', id, '3D');
+  await driver.open(drafts);
+  await driver.start();
+  await driver.expectDrawn();
+  const share = drawnShare(await driver.picture());
+  await driver.screenshot(`step-${step}`);
+  return share;
+}
+/** An empty still picture left 0.24 of the canvas, for what moves; a good one 0.95. */
+const DRAWN = 0.4;
+
 // A slow device shows what never moves from a picture that it keeps. A test of the calls saw nothing when this picture came out empty: this one reads the screen.
 test.describe('a still picture reaches the screen', () => {
   test.use(devices.phone);
   for (const id of played.filter((id) => KEPT[id])) {
     test(id, async ({ page }) => {
       test.setTimeout(2 * TEST_LIMIT);
-      const shares: number[] = [];
-      for (const step of STEPS.keys()) {
-        // The step kept by the round before, without a try of the one above. « Belle » for the first one: a slow runner would leave it at once.
-        const kept = { [keyOf(id)]: JSON.stringify({ step, wait: 9, next: 9, room: false }), [imageKey(id)]: step === 0 ? 'belle' : 'auto' };
-        await page.goto('./');
-        await page.evaluate((entries) => { for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value); }, kept);
-        await page.goto('about:blank'); // the pages of the site keep what they have read
-        const driver = new Driver(page, 'phone', id, '3D');
-        await driver.open(drafts);
-        await driver.start();
-        await driver.expectDrawn();
-        shares.push(drawnShare(await driver.picture()));
-        await driver.screenshot(`step-${step}`);
-      }
-      // Step 0 keeps no picture and draws everything at each frame: it has much to show, and the others at least as much, or nearly.
-      expect(shares[0]).toBeGreaterThan(0.4);
-      for (const [step, share] of shares.entries()) expect(share, `step ${step}: ${shares.map((one) => one.toFixed(2)).join(', ')}`).toBeGreaterThan(0.6 * shares[0]);
+      for (const step of STEPS.keys()) if (step > 0) expect(await shareAt(page, id, step), `step ${step}`).toBeGreaterThan(DRAWN);
+    });
+  }
+});
+
+// « Belle » draws everything at each frame. A quarter of the pixels of the phone: a runner has no graphics card.
+test.describe('the most beautiful picture reaches the screen', () => {
+  test.use({ ...devices.phone, deviceScaleFactor: 1 });
+  for (const id of played.filter((id) => KEPT[id])) {
+    test(id, async ({ page }) => {
+      expect(await shareAt(page, id, 0)).toBeGreaterThan(DRAWN);
     });
   }
 });
