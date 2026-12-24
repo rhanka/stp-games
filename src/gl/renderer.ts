@@ -37,6 +37,12 @@ uniform float scale; // device pixels per logical unit
 out vec4 result;
 void main() {
   float coverage = 1.0;
+  if (vKind > 2.5) {
+    float near = max(0.0, 1.0 - length(vLocal) / vBox.x);
+    float light = 1.0 - exp(-vColor.a * near * (0.5 + 0.75 * near));
+    result = vec4(vColor.rgb * light, light);
+    return;
+  }
   if (vKind > 1.5) {
     coverage = textureLod(atlas, vLocal, 0.0).a;
   } else if (vKind > 0.5) {
@@ -52,6 +58,7 @@ void main() {
 const POLYGON = 0;
 const BOX = 1;
 const GLYPH = 2;
+const HALO = 3;
 
 const LAYOUT = [2, 2, 4, 4, 1];
 const FLOATS = LAYOUT.reduce((sum, size) => sum + size, 0);
@@ -348,7 +355,7 @@ export class GLRenderer implements Renderer {
   }
 
   circle(cx: number, cy: number, radius: number, color: Color, options: CircleOptions = {}) {
-    this.box(cx, cy, radius, radius, radius, options.stroke ?? 0, 0, color);
+    this.box(cx, cy, radius, radius, radius, options.stroke ?? 0, 0, color, options.halo ? HALO : BOX);
   }
 
   line(x1: number, y1: number, x2: number, y2: number, width: number, color: Color) {
@@ -412,7 +419,7 @@ export class GLRenderer implements Renderer {
     return this.atlas.layout(value, options.weight ?? 'normal').reduce((sum, char) => sum + char.advance, 0) * size;
   }
 
-  private box(cx: number, cy: number, halfWidth: number, halfHeight: number, radius: number, stroke: number, rotation: number, color: Color) {
+  private box(cx: number, cy: number, halfWidth: number, halfHeight: number, radius: number, stroke: number, rotation: number, color: Color, kind = BOX) {
     if (halfWidth <= 0 || halfHeight <= 0) return;
     const pad = 1 / this.scale; // room for the smooth edge
     const w = halfWidth + pad;
@@ -422,7 +429,7 @@ export class GLRenderer implements Renderer {
     const corner = Math.min(radius, halfWidth, halfHeight);
     this.reserve(6);
     const at = (lx: number, ly: number) =>
-      this.vertex(cx + lx * cos - ly * sin, cy + lx * sin + ly * cos, lx, ly, halfWidth, halfHeight, corner, stroke, color, BOX);
+      this.vertex(cx + lx * cos - ly * sin, cy + lx * sin + ly * cos, lx, ly, halfWidth, halfHeight, corner, stroke, color, kind);
     at(-w, -h);
     at(w, -h);
     at(w, h);
