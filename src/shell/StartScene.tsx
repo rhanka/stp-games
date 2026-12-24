@@ -2,7 +2,8 @@ import type { ComponentChildren, Ref } from 'preact';
 import { useState } from 'preact/hooks';
 import type { GameOption } from '../core/contract';
 import type { CardMeta } from './catalogue/card';
-import { Figure } from './catalogue/Cover';
+import { ageLook } from './ageLook';
+import { Cover, Figure } from './catalogue/Cover';
 import { PinButton } from './catalogue/PinButton';
 import { charactersOf, placeOf, worldOf } from './look';
 import { listHref } from './router';
@@ -49,7 +50,10 @@ export function StartScene({ meta, onHelp, helpButton, notes, characters = false
         {notes}
       </div>
       {/* Not while the game loads: as the characters, it comes with the choices. */}
-      {onHelp && !characters && meta.look?.figure && <Figure id={meta.id} />}
+      {onHelp && !characters && (meta.look?.figure
+        ? <Figure id={meta.id} />
+        // The horizon of an age has nothing of the game: its box stands on it.
+        : ageLook.value && <span class="g-figure g-boxed" aria-hidden="true"><Cover id={meta.id} /></span>)}
       {children}
     </div>
   );

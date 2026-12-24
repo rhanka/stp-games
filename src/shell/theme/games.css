@@ -168,7 +168,7 @@
 
 /*
  * The site for an age: :root[data-age], set by src/shell/ageLook.ts. Only values, after those of the house. A role that the house does not define has its value
- * where it is read: --st-semantic-game-radius-piece, -turn-ground, -picture-blend, -picture-ground, -room-scene, -figure-display, -figure-content, -face-display.
+ * where it is read: --st-semantic-game-radius-piece, -turn-ground, -picture-blend, -picture-ground, -picture-tint, -room-scene, -figure-display, -figure-content, -face-display.
  */
 
 /* From 11 to 14 years: night and graphite, two sharp colours, tight corners. */
@@ -178,9 +178,10 @@
   --st-semantic-game-room-text: #f3f6fc;
   --st-semantic-game-room-veil: rgb(10 13 22 / .84);
   --st-semantic-game-room-foot: rgb(10 13 22 / .95);
-  --st-semantic-game-room-scene: linear-gradient(transparent 58%, rgb(75 216 255 / .55) 58% 58.2%, transparent 58.2% 66%, #0d111b 88%), repeating-conic-gradient(from 90deg at 50% 0, rgb(75 216 255 / .34) 0 .35deg, transparent .5deg 9.65deg, rgb(75 216 255 / .34) 10deg) 0 100% / 100% 42% no-repeat, radial-gradient(70% 20% at 50% 58%, rgb(75 216 255 / .32), transparent), linear-gradient(#0f1320 30%, #232b45 58%, #131827 58%, #0d111b);
+  --st-semantic-game-room-scene: linear-gradient(transparent 58%, rgb(75 216 255 / .55) 58% 58.2%, transparent 58.2% 66%, #0d111b 88%), repeating-conic-gradient(from 90deg at 50% 0, rgb(75 216 255 / .3) 0 .35deg, transparent .5deg 9.65deg, rgb(75 216 255 / .3) 10deg) 0 100% / 100% 42% no-repeat, radial-gradient(70% 20% at 50% 58%, rgb(75 216 255 / .26), transparent), linear-gradient(#0f1320 30%, #232b45 58%, #131827 58%, #0d111b);
   --st-semantic-game-picture-blend: luminosity;
   --st-semantic-game-picture-ground: #2b3347;
+  --st-semantic-game-picture-tint: #0f6f9c;
   --st-semantic-game-ivory-glint: #394359;
   --st-semantic-game-ivory-light: #303a50;
   --st-semantic-game-ivory-dark: #1f2636;
@@ -532,7 +533,7 @@
   min-height: min(84vw, 21rem);
   min-height: min(104vw, 27.5rem, max(16rem, 100svh - 24.25rem));
   padding: max(.75rem, env(safe-area-inset-top)) 1.25rem .75rem;
-  background: var(--st-semantic-game-room-shade) var(--g-picture, none) center / cover;
+  background: var(--st-semantic-game-picture-tint, var(--st-semantic-game-room-shade)) var(--g-picture, none) center / cover;
   background-blend-mode: var(--st-semantic-game-picture-blend, normal);
   color: var(--st-semantic-game-room-text);
   overflow: hidden;
@@ -877,6 +878,26 @@ input.g-field {
   opacity: 1;
 }
 
+/* The box of the game in its place, for an age whose horizon says nothing of it. */
+.g-boxed .cover {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  width: auto;
+  height: min(100% - 1.75rem, 22rem);
+  border: 0;
+  border-radius: var(--st-semantic-game-radius-piece, .5rem);
+  box-shadow: 0 0 0 1px var(--st-semantic-game-ivory-ring), 0 1rem 1.5rem var(--st-semantic-game-drop);
+  aspect-ratio: .8;
+  transform: translateX(-50%);
+}
+
+.g-boxed .cover canvas {
+  position: static;
+  height: 100%;
+  transform: none;
+}
+
 .g-figure ~ .g-slabs {
   grid-row: 4;
 }
@@ -1176,7 +1197,7 @@ input.g-field {
     background:
       linear-gradient(270deg, transparent 6rem, var(--st-semantic-game-room-shade) 22.375rem),
       var(--g-picture, none) 100% 50% / auto 100% no-repeat,
-      var(--st-semantic-game-room-shade);
+      var(--st-semantic-game-picture-tint, var(--st-semantic-game-room-shade));
     background-blend-mode: var(--st-semantic-game-picture-blend, normal);
   }
 

@@ -57,7 +57,7 @@ function contrast(a: string, b: string) {
 /** The colours of the sheet under these selectors, the last one first. */
 const valuesOf = (...selectors: string[]) => (name: string) => {
   const blocks = selectors.flatMap((selector) => [...css.matchAll(/^([^\n{}]+) \{\n([^}]*)\}/gm)].filter((match) => match[1] === selector).map((match) => match[2]));
-  const found = blocks.flatMap((block) => new RegExp(`--st-semantic-${name}: (#[0-9a-f]{6});`).exec(block)?.[1] ?? []);
+  const found = blocks.flatMap((block) => new RegExp(`--st-${name.startsWith('component-') ? '' : 'semantic-'}${name}: (#[0-9a-f]{6});`).exec(block)?.[1] ?? []);
   if (found.length === 0) throw new Error(`No colour ${name}`);
   return found.at(-1)!;
 };
@@ -93,6 +93,40 @@ it.each(Object.entries(LIGHTS))('keeps the contrasts of the design, %s', (_, val
     expect(Math.max(...['line', 'halo'].map((part) => contrast(value(`game-focus-${part}`), value(ground)))), `focus on ${ground}`).toBeGreaterThanOrEqual(3);
   }
   for (const ground of ['game-ivory-dark', 'surface-default']) expect(contrast(value('game-ivory-ring'), value(ground)), `ring on ${ground}`).toBeGreaterThanOrEqual(3);
+});
+
+it.each(Object.entries(LIGHTS))('keeps the contrasts of the links, the signs and the edges, %s', (_, value) => {
+  for (const ground of ['surface-default', 'surface-raised']) {
+    for (const ink of ['component-link-text', 'feedback-success', 'feedback-warning', 'feedback-error', 'feedback-info']) expect(contrast(value(ink), value(ground)), `${ink} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+    for (const edge of ['border-strong', 'border-interactive']) expect(contrast(value(edge), value(ground)), `${edge} on ${ground}`).toBeGreaterThanOrEqual(3);
+  }
+});
+
+/** What is seen of a colour laid over another one. */
+const over = (top: string, alpha: number, ground: string) => `#${[1, 3, 5].map((at) => Math.round(parseInt(top.slice(at, at + 2), 16) * alpha + parseInt(ground.slice(at, at + 2), 16) * (1 - alpha)).toString(16).padStart(2, '0')).join('')}`;
+const DRESSED = Object.entries(LIGHTS).filter(([name]) => name.includes('years'));
+
+it.each(DRESSED)('can still be read when a button waits, %s', (_, value) => {
+  const opacity = Number(/\.g-choice :disabled [^{]*\{[^}]*?opacity: ([\d.]+);/.exec(css)![1]);
+  for (const [piece, face] of [['ivory', 'light'], ['ivory', 'dark'], ['brass', 'light'], ['brass', 'dark']]) {
+    for (const ground of ['game-room-shade', 'game-room-wall']) {
+      const [ink, plate] = ['text', face].map((part) => over(value(`game-${piece}-${part}`), opacity, value(ground)));
+      expect(contrast(ink, plate), `${piece} ${face} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
+
+it.each(DRESSED)('writes over the lit horizon what can be read, also on a ray of its floor, %s', (_, value) => {
+  const scene = /--st-semantic-game-room-scene: ([^;]*);/.exec(css)![1];
+  const lights = [...scene.matchAll(/rgb\((\d+) (\d+) (\d+) \/ (\.\d+)\)/g)].map(([, red, green, blue, alpha]) => [`#${[red, green, blue].map((part) => Number(part).toString(16).padStart(2, '0')).join('')}`, Number(alpha)] as const);
+  const [line, ray, , glow] = lights;
+  expect(lights).toHaveLength(4);
+  const [, sky, floor] = /#[0-9a-f]{6} 30%, (#[0-9a-f]{6}) 58%, (#[0-9a-f]{6}) 58%/.exec(scene)!;
+  const text = value('game-room-text');
+  expect(contrast(text, over(...glow, sky)), 'sky').toBeGreaterThanOrEqual(4.5);
+  expect(contrast(text, over(...ray, over(...glow, floor))), 'ray').toBeGreaterThanOrEqual(4.5);
+  // The line itself is brighter, but thinner than the stroke of a letter.
+  expect(scene).toContain(`rgb(75 216 255 / ${String(line[1]).slice(1)}) 58% 58.2%`);
 });
 
 it('counts a shelf that is not laid out as high as the same one laid out, so that a pin moves nothing under the finger', () => {
