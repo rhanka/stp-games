@@ -85,6 +85,8 @@ function stepOf({ under, above }: Ponds, masks: Masks, parts: readonly number[],
   const changes = narrow(masks, cells);
   return changes && { cells: changes, parts, text };
 }
+/** The other cells of the line show where to look. */
+const withLine = (step: Step | null, line: readonly number[]): Step | null => step && { ...step, why: line.filter((at) => !step.cells.some((cell) => cell.at === at)) };
 const worthOf = (step: Step | null) => step?.cells.reduce((sum, { mask }) => sum + (mask === ON ? 3 : 1), 0) ?? 0;
 
 /** A deduction on one line at a time. Of all the lines where it finds something, the one that gives the most. */
@@ -97,7 +99,7 @@ function onLines(name: string, level: number, find: (line: Line, isRow: boolean,
         const line = lineOf(ponds, masks, part);
         if (line.open === 0) continue;
         const found = find(line, part < ponds.rows, ponds);
-        const step = found && stepOf(ponds, masks, [part], found);
+        const step = found && withLine(stepOf(ponds, masks, [part], found), line.cells);
         if (worthOf(step) > worthOf(best)) best = step;
       }
       return best;
@@ -178,7 +180,7 @@ export const RULES: readonly Rule<Ponds>[] = [
           const part = [...touched].find((one) => !canBe(ponds, trial, one));
           if (part === undefined) continue;
           const step = stepOf(ponds, masks, [part], mask === ON ? { dry: [at], text: why.flood[side(part < rows)] } : { wet: [at], text: why.drought[side(part < rows)] });
-          if (step) return { ...step, why: lines[part].filter((one) => !step.cells.some((cell) => cell.at === one)) };
+          if (step) return withLine(step, lines[part]);
         }
       }
       return null;

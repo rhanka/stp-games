@@ -210,7 +210,7 @@ function drawAround(r3: Renderer3D, { board, gifts, time }: Sheet<Ponds>): void 
       r3.material('earth');
       r3.box(x, 0.02, -d, 0.56, 0.12, 2 * d - 0.8, SOIL, 0.04);
       r3.material('leaf', 2);
-      for (let i = 0; i < 4 * d; i++) {
+      for (let i = 0; i < 4 * d - 1; i++) {
         const [px, pz] = [x + ((i % 2) - 0.5) * 0.26, -0.7 - (i * (2 * d - 1.4)) / (4 * d - 1)];
         r3.box(px, 0.16, pz, 0.16, 0.2, 0.05, LEAVES[i % 3], 0);
         r3.push();
@@ -230,7 +230,9 @@ function drawAround(r3: Renderer3D, { board, gifts, time }: Sheet<Ponds>): void 
     at(x, z, scale * size, () => THINGS[kind](r3, now, Math.round(Math.abs(across * 7 + down * 3))));
   }
   GIFTS.slice(0, gifts).forEach(({ upright, flat, draw }) => {
-    const [x, z, scale] = wide ? [flat[0] + Math.sign(flat[0]) * w, -d + flat[1], flat[2]] : [upright[0] * w, (upright[1] < 0 ? -d : d) + upright[1] * size, upright[2] * size];
+    // On a tablet, the capsule and the message lie over the far corner at the left: what is on that bank comes nearer.
+    const near = flat[0] < 0 && flat[1] > 0 && r3.width < 1.9 * r3.height ? 2.6 : 0;
+    const [x, z, scale] = wide ? [flat[0] + Math.sign(flat[0]) * w, -d + flat[1] + near, flat[2]] : [upright[0] * w, (upright[1] < 0 ? -d : d) + upright[1] * size, upright[2] * size];
     at(x, z, scale, () => draw(r3, now));
   });
 }
@@ -283,7 +285,7 @@ const THINGS = [drawTree, drawBush, drawReeds, drawRocks, drawPath] as const;
 type Thing = readonly [across: number, down: number, scale: number, kind: number];
 /** Held flat: from the side of the garden and from its near edge. Upright: across, in halves of the garden, and from its far or its near edge. */
 const WIDE: readonly Thing[] = [
-  [-3.6, -4.4, 1, 0], [-2.2, -3.4, 0.85, 1], [-4.9, -2.6, 1.1, 0], [-1.9, -1.8, 0.8, 3], [-3.4, -0.9, 0.9, 1], [-5.4, -5.4, 0.9, 2], [-1.7, 0.6, 0.8, 1], [-5.6, 0.6, 1, 0],
+  [-4.7, -4.5, 1, 0], [-2.2, -3.4, 0.85, 1], [-4.9, -2.6, 1.1, 0], [-1.9, -1.8, 0.8, 3], [-3.4, -0.9, 0.9, 1], [-5.4, -5.4, 0.9, 2], [-1.7, 0.6, 0.8, 1], [-5.6, 0.6, 1, 0],
   [3.4, -4.2, 1.05, 0], [4.6, -5.5, 0.9, 1], [5.5, -4, 1, 0], [2.7, -2.9, 0.9, 3], [4, -2.1, 0.9, 1], [4.9, -0.7, 1.1, 0], [2.6, -0.9, 0.75, 1], [3.6, 0.6, 0.9, 2], [-0.2, 0.9, 1, 4],
 ];
 const UPRIGHT: readonly Thing[] = [
@@ -409,8 +411,9 @@ export const solid: Solid<Ponds> = {
     drawAround(r3, sheet);
     drawLanterns(r3, sheet);
     drawBasins(r3, sheet);
-    const { board, values, puzzle: { columns } } = sheet;
-    drawSolidMarks(r3, sheet, (at) => bedOf(board, Math.floor(at / columns)) + (values[at] === WATER ? 0.13 : 0.03));
+    const { board, puzzle: { columns } } = sheet;
+    // On the walls: they would hide the near side of a frame.
+    drawSolidMarks(r3, sheet, (at) => bedOf(board, Math.floor(at / columns)) + WALL);
   },
   over(r, sheet, see, least) {
     const { board, puzzle, finish } = sheet;
