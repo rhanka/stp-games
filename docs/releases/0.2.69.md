@@ -1,0 +1,3 @@
+What changes: a new card patience, Les collines. Put on the open card a free card worth one more or one less, until two hills are clear. Each card played in a row grows a flower and sounds one note higher. On the easy level, a sign tells the two values to look for.
+To see in the browser: play Les collines on the easy level, two cards one after the other: two flowers open on the path, the notes go up, and the sign beside the open card changes each time. Touch the stock: the flowers of your best row stay as daisies.
+Saved data: nothing changes for the other games. A round of Les collines is kept after each move, as in the other patiences.

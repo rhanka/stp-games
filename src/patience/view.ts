@@ -68,6 +68,10 @@ export interface Scene {
   time: number;
   /** Seconds since the win, or null. */
   won: number | null;
+  /** Cards played one after the other since the stock was touched, and the most of them in this round. */
+  row: { readonly now: number; readonly best: number };
+  /** That of the deal, from 0. */
+  readonly level: number;
 }
 
 /** What a table has of its own, besides its places. */
@@ -78,7 +82,7 @@ export interface Look {
   readonly line: Color;
   readonly back: Back;
   /** The whole picture under the cards in 2D, cloth included: up to the edges of the screen. */
-  ground2d(r: Renderer, plan: Plan, won: number | null, time: number, state: State): void;
+  ground2d(r: Renderer, plan: Plan, won: number | null, time: number, scene: Scene): void;
   /** The pile that is touched for a new card, with the number of cards left on it. */
   readonly stock?: number;
 }
@@ -201,7 +205,7 @@ export function drawScene(r: Renderer, plan: Plan, look: Look, scene: Scene): vo
   const frames = framesOf(r, scene);
   const away = new Set([...flights.keys(), ...(lifted?.cards ?? [])]);
 
-  look.ground2d(r, plan, won, scene.time, scene.state);
+  look.ground2d(r, plan, won, scene.time, scene);
   drawPlaces(r, places, look, scene);
   drawLandings(r, places, scene);
 
