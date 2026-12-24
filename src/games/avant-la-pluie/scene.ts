@@ -19,7 +19,8 @@ function layoutIn({ x, y, width, height }: Area): Layout {
 
 /** On a screen held flat, the name and the message have the left, and the buttons of the page the right. */
 export function placeOf(shape?: GameShape): Place {
-  if (!shape?.wide) return { ...VIEW, layout: layoutIn({ x: 4, y: 6, width: 352, height: 448 }), seated: { x: 2, y: 4, width: 356, height: 440 } };
+  // Upright, the clouds stay under the first message of a small phone.
+  if (!shape?.wide) return { ...VIEW, layout: layoutIn({ x: 4, y: 40, width: 352, height: 414 }), seated: { x: 2, y: 68, width: 356, height: 388 } };
   const { width, height } = shape;
   const low = shape.over.left > 0.35 * height;
   const left = low ? 214 : Math.min(200, Math.max(172, width * 0.24));

@@ -398,6 +398,7 @@ export function createView3D(first: Place, shownNow: () => Shown) {
         at(r3, xOf(row + shown.slide[row], spread) + shown.sway[row], ALOFT + bob, zOf(0), () => drawCloud(r3, shown.clouds[row], shown.full, shown.wind.includes(row)));
         // These two will change places: an arrow with two heads, in front of them.
         if (shown.swap === row) at(r3, xOf(row + 0.5, spread), 0.24, zOf(0.5), () => {
+          r3.rotateX(-PITCH);
           r3.glow(0.3);
           for (const [size, color, near] of [[1, INK, 0], [0.62, GOLD, 0.03]] as const) {
             r3.box(0, 0, near, 0.36, 0.09 * size, 0.04, color, 0.01);
