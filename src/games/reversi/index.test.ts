@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { optionApplies } from '../../core/options';
 import { woodsOf } from '../../gl/wood';
-import { STEP, advance, createRecordingRenderer, createTestContext, press, tap, testTheme } from '../../core/testing';
+import { STEP, advance, costsOf, createRecordingRenderer, createTestContext, press, tap, testTheme } from '../../core/testing';
 import { inputKind } from '../../core/words';
 import gameModule, { AI_SLICES_PER_UPDATE } from './index';
 import { BOARD_LEFT, BOARD_SIZE, BOARD_TOP, CELL_SIZE, VIEW_HEIGHT, cellCenter } from './view';
@@ -270,21 +270,22 @@ describe('computer opponent', () => {
 
   // The discs that the player turned are shown first, a little longer in 3D: this wait has its own limit.
   it.each([['2d', 0.32], ['3d', 0.52]])('answers within 300 ms at the hardest level, in slices that never stall a frame, in %s', (vue, longestTurn) => {
-    const game = gameModule.create(
-      createTestContext({ seed: 9, meta: gameModule.meta, options: { vue, mode: 'ordinateur', niveau: 'difficile' } }),
-    );
-    // The first legal square, by the keyboard: the same one in both views.
-    press(game, 'primary');
+    const begin = () => {
+      const game = gameModule.create(
+        createTestContext({ seed: 9, meta: gameModule.meta, options: { vue, mode: 'ordinateur', niveau: 'difficile' } }),
+      );
+      // The first legal square, by the keyboard: the same one in both views.
+      press(game, 'primary');
+      return game;
+    };
+    const game = begin();
     expect(game.score.value).toBe(4);
     let turningSteps = 0;
     // Step update by update: from the first "thinking" status to the computer's
     // flip message must stay inside 300 ms of simulated time.
     let thinkingSteps = -1;
-    let maxUpdateMs = 0;
     for (let step = 0; step < 600 && thinkingSteps < 0.3 / STEP; step++) {
-      const started = Date.now();
       game.update(STEP);
-      maxUpdateMs = Math.max(maxUpdateMs, Date.now() - started);
       if (game.status.value.includes('réfléchit')) {
         if (thinkingSteps < 0) thinkingSteps = 0;
         else thinkingSteps++;
@@ -302,7 +303,11 @@ describe('computer opponent', () => {
     expect(game.status.value).toContain('retourne');
     // A handful of search slices per update at most: no single update runs the search.
     expect(AI_SLICES_PER_UPDATE).toBeLessThanOrEqual(8);
-    expect(maxUpdateMs).toBeLessThan(50);
+    const updates = costsOf((measure) => {
+      const again = begin();
+      for (let step = 0; step <= turningSteps + thinkingSteps; step++) measure(() => again.update(STEP));
+    });
+    expect(Math.max(...updates)).toBeLessThan(50);
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
-import { advance, createRecordingRenderer, createTestContext, HELP_LIMIT, press, STEP, tap, testTheme } from '../../core/testing';
+import { advance, costsOf, createRecordingRenderer, createTestContext, HELP_LIMIT, press, STEP, tap, testTheme } from '../../core/testing';
 import { worded } from '../../core/words';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import module from './index';
@@ -205,20 +205,17 @@ it('has the same texts in both languages, short enough for the status', () => {
 });
 
 it('updates in far less than 4 ms', () => {
-  const times: number[] = [];
   for (const niveau of ['facile', 'difficile']) {
-    const game = create({ niveau, vue: '3d' });
-    const inputs = byTouch(game);
-    play(game, (step) => {
-      inputs(step);
-      const start = performance.now();
-      game.update(STEP);
-      times.push(performance.now() - start);
+    const steps = costsOf((measure) => {
+      const game = create({ niveau, vue: '3d' });
+      const inputs = byTouch(game);
+      play(game, (step) => {
+        inputs(step);
+        measure(() => game.update(STEP));
+      });
     });
+    expect(Math.max(...steps), niveau).toBeLessThan(4);
   }
-  times.sort((a, b) => a - b);
-  // The very longest ones are pauses of the machine, not of the game.
-  expect(times[Math.floor(times.length * 0.999)]).toBeLessThan(4);
   expect(FIELD_HEIGHT).toBeLessThan(VIEW.height);
 });
 

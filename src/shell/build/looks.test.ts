@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { GameLook } from '../../core/look';
 import { version } from '../../../package.json';
+import { AGES } from '../../core/ages';
 import { WORLDS } from '../../audio/worlds/testing';
 import { charactersOf, placeOf, worldOf } from '../look';
 import { lookOf, unsaid } from './looks';
@@ -54,6 +55,30 @@ it('names a music that exists, for the game and for places that it has', () => {
   }
 });
 
+it('says for which ages every game is: side by side, because its box shows one range', () => {
+  const looks = Object.fromEntries(written);
+  // All of them in one list: with 200 games, one run names every one to complete.
+  const wrong = Object.keys(modules).flatMap((id) => {
+    const { ages = [], from } = looks[id] ?? {};
+    if (ages.length === 0) return `${id}: no age in its look.ts, see docs/AGES.md`;
+    const at = AGES.indexOf(ages[0]);
+    if (ages.join() !== AGES.slice(at, at + ages.length).join()) return `${id}: ${ages.join()} are not side by side, from the youngest`;
+    const [least, most] = ages[0].split('-').map(Number);
+    // The first band holds this age: whoever has it finds the game, and the badge tells the same.
+    return from === undefined || (from > least && from <= (most ?? 99)) ? [] : `${id}: from ${from} does not go with ${ages.join()}`;
+  });
+  expect(wrong).toEqual([]);
+});
+
+it('gives a story the age that it says itself', () => {
+  const stories = Object.entries(import.meta.glob<{ age: number }>('../../games/*/scenario.json', { eager: true, import: 'default' }));
+  expect(stories.length).toBeGreaterThan(2);
+  for (const [path, { age }] of stories) {
+    const { ages, from } = lookOf(path.split('/').at(-2)!);
+    expect(from ?? Number(ages![0].split('-')[0]), path).toBe(age);
+  }
+});
+
 /** A game can be silent, but none of these loses its music by accident. A new game has nothing to write here. */
 const SOUNDING = [
   'a-sa-place', 'aligne-4', 'asteroides', 'bloc-qui-roule', 'bond-par-bond', 'briques', 'bulles', 'caisses-au-quai', 'cascade', 'course', 'cube',
@@ -91,8 +116,8 @@ it('plays at the table with the pawns of the house, unless the game says otherwi
 });
 
 it('names in the log of the build a game that says nothing of its look, or not its colour', () => {
-  const looks = { '../../games/whole/look.ts': { band: '#1c4a40', since: '0.2.9' }, '../../games/pale/look.ts': { music: 'jardin' } } as const;
+  const looks = { '../../games/whole/look.ts': { band: '#1c4a40', since: '0.2.9', ages: ['7-10'] }, '../../games/pale/look.ts': { music: 'jardin' } } as const;
   expect(unsaid(['whole', 'pale', 'silent'], looks)).toEqual([
-    expect.stringMatching(/games\/pale\/look\.ts gives no band/), expect.stringMatching(/games\/pale\/look\.ts does not say since/), expect.stringMatching(/games\/silent\/look\.ts is missing/),
+    expect.stringMatching(/games\/pale\/look\.ts gives no band/), expect.stringMatching(/games\/pale\/look\.ts does not say since/), expect.stringMatching(/games\/pale\/look\.ts does not say for which ages/), expect.stringMatching(/games\/silent\/look\.ts is missing/),
   ]);
 });

@@ -1,8 +1,10 @@
 // Order, groups and search of the catalogue: no DOM here.
+import type { Age } from '../../core/ages';
 import { CATEGORIES } from '../../core/categories';
 import type { Energy, GameMeta } from '../../core/contract';
 import { locale } from '../../core/i18n';
 import { t } from '../learning/texts';
+import { ageName, suits } from './age';
 import type { CardMeta, GameCard } from './card';
 import type { Preferences } from './preferences';
 import { texts } from './texts';
@@ -126,7 +128,7 @@ export const lastArrived = (games: readonly GameCard[]) => {
 const groupId = (label: string) => `category-${normalise(label).replaceAll(' ', '-')}` as const;
 
 export interface Group {
-  id: 'new' | 'pinned' | 'all' | `category-${string}`;
+  id: 'new' | 'pinned' | 'all' | 'age' | `category-${string}`;
   title: string;
   games: GameCard[];
 }
@@ -187,11 +189,15 @@ const ALONE = CATEGORIES.filter((category) => 'alone' in category).map(({ id }) 
 
 /**
  * The rows of the first page: the new games, the pinned ones, then the categories, in the order chosen by the player inside each one. A new or a pinned game
- * also keeps its place in its categories, so that nothing moves under the finger that pins it.
+ * also keeps its place in its categories, so that nothing moves under the finger that pins it. With an age, its games have the first row and come first in
+ * every other one; no game leaves its rows.
  */
-export function shelves(games: readonly GameCard[], preferences: Preferences, starsOf?: (gameId: string) => number): ShelfRow[] {
+export function shelves(games: readonly GameCard[], preferences: Preferences, starsOf?: (gameId: string) => number, age?: Age): ShelfRow[] {
   const sort = preferences.sort === 'category' ? 'name' : preferences.sort;
   const sorted = arrange(games, '', { ...preferences, pinned: [], sort }, false, starsOf).groups.flatMap((group) => group.games);
+  const fits = ({ meta }: GameCard) => Number(suits(meta, age));
+  if (age) sorted.sort((a, b) => fits(b) - fits(a));
+  const fit = age ? sorted.filter(fits) : [];
   const pinned = preferences.pinned.flatMap((id) => sorted.find(({ meta }) => meta.id === id) ?? []);
   const rows = labelsOf(games).map((label): ShelfRow => {
     const members = sorted.filter(({ meta }) => shelfLabels(meta).includes(label));
@@ -205,14 +211,15 @@ export function shelves(games: readonly GameCard[], preferences: Preferences, st
       id: 'category-together', title: [first, ...others.map((title) => title.toLowerCase())].join(', '), games: together, total: together.length, more: null,
     });
   }
-  // A row too long keeps the games of the player, then the latest ones. Their order stays the one of the row.
+  // A row too long keeps the games of the age, then those of the player, then the latest ones. Their order stays the one of the row.
   const own = ({ meta }: GameCard) => Number(preferences.pinned.includes(meta.id) || preferences.played[meta.id] > 0);
   const short = (members: GameCard[]) => {
-    const kept = new Set([...members].sort((a, b) => own(b) - own(a) || latestFirst(a, b)).slice(0, ROW_LIMIT));
+    const kept = new Set([...members].sort((a, b) => fits(b) - fits(a) || own(b) - own(a) || latestFirst(a, b)).slice(0, ROW_LIMIT));
     return members.filter((game) => kept.has(game));
   };
   const latest = newest(games);
   return [
+    ...(age ? [{ id: 'age' as const, title: ageName(age), games: fit, total: fit.length, more: null }] : []),
     { id: 'new' as const, title: texts.newGames, games: latest, total: latest.length, more: null },
     { id: 'pinned' as const, title: texts.pinned, games: pinned, total: pinned.length, more: null },
     ...rows.filter((row) => small.length < 2 || !small.includes(row)),

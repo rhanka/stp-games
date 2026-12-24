@@ -87,6 +87,7 @@ it('shows nothing about limits before the question for adults, then turns them o
   await show(h(ParentsPage, { games }));
   expect(text()).not.toContain(fr.on);
   expect(text()).toContain('Un vrai contrôle parental demande un compte.');
+  expect(text()).toContain('Les âges de la première page aident à choisir : ils changent l’ordre des jeux et n’en ferment aucun.');
   expect(text()).toContain(other.settings.limits);
   await show(null);
 
