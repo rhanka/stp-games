@@ -33,7 +33,7 @@ function setup({ muted = false, load: loads = async () => {} } = {}) {
   const note = (name: string) => (...values: unknown[]) => { log.push([name, ...values.filter((value) => value !== undefined)].join(' ')); };
   const engine: Engine = {
     open: note('open'), setTension: () => {}, go: note('go'), rest: (cut) => note('rest')(cut ? 'cut' : 'fade'), finish: note('finish'), close: note('close'),
-    effect: note('effect'), setVolumes: note('volumes'), voices: 0,
+    effect: note('effect'), hold: note('hold'), setVolumes: note('volumes'), voices: 0,
   };
   const context = new FakeContext();
   let cut = () => {};
@@ -440,4 +440,21 @@ it('leaves no timer behind once the round of the voice is over', async () => {
   sound.rest();
   await vi.advanceTimersByTimeAsync(500);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it('keeps up a sound that lasts only while the round goes and the effects are heard', async () => {
+  const { sound, settings, start, told } = setup();
+  const hold = () => told(() => sound.hold('motor', 0.5, 1.2));
+  expect(await hold()).toEqual([]);
+  await start();
+  expect(await hold()).toEqual(['hold motor 0.5 1.2']);
+  await told(() => sound.rest());
+  expect(await hold()).toEqual([]);
+  await told(() => sound.go());
+  expect(await hold()).toEqual(['hold motor 0.5 1.2']);
+  await told(() => sound.hide());
+  expect(await hold()).toEqual([]);
+  await told(() => sound.touch());
+  await told(() => { if (isHeard(settings.state.peek())) settings.toggleAll(); });
+  expect(await hold()).toEqual([]);
 });
