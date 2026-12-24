@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { texts } from './texts';
 
 /** Milliseconds without news before the words say that the page still waits: a request can stay without an answer for 20 s, and a game asks twice. */
@@ -25,11 +25,9 @@ export function Waiting({ message, news }: { message: string; news?: unknown }) 
 }
 
 /**
- * Under the words of a failure, from the first try that the page begins by itself, and for as long as they are there. One line that is true between two
- * tries as well: a screen reader says it once on a network that blinks, and only the points come and go, for the eyes.
+ * Under the words of a failure, from the first try that the page begins by itself, even one that is refused at once, and for as long as they are there. One
+ * line that is true between two tries as well: a screen reader says it once on a network that blinks, and only the points come and go, for the eyes.
  */
 export function Trying({ trying }: { trying: boolean }) {
-  const seen = useRef(false);
-  seen.current ||= trying;
-  return seen.current ? <p role="status" class={trying ? 'waiting' : undefined}>{texts.trying}</p> : null;
+  return <p role="status" class={trying ? 'waiting' : undefined}>{texts.trying}</p>;
 }

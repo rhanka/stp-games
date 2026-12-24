@@ -145,6 +145,42 @@ describe.each(['fr', 'en'] as const)('in the language %s', (language) => {
     expect([...lines]).toHaveLength(1);
   });
 
+  it('says its line for a try that is refused at once, and until the player asks', async () => {
+    Object.assign((await import('./connection')).AGAIN, { least: 1000, most: 1000 });
+    const { ask, wait, tell, text } = await setup({ phase: 'failed', held: true });
+    expect(text()).not.toContain(said.trying);
+    await act(() => { window.dispatchEvent(new Event('online')); });
+    await wait(1000);
+    expect(ask).toHaveBeenCalledTimes(1);
+    await tell({ phase: 'failed', held: true });
+    expect(one('p', said.trying).getAttribute('class')).toBeNull();
+    await act(() => { click(one('button', said.again)); });
+    await tell({ phase: 'coming', held: true });
+    await tell({ phase: 'failed', held: true });
+    expect(text()).toContain(said.failed);
+    expect(text()).not.toContain(said.trying);
+  });
+
+  it('tries again behind the words when the connection comes back after a request without an answer, and gives that try its time', async () => {
+    Object.assign((await import('./connection')).AGAIN, { least: 1000, most: 1000 });
+    const { ask, wait, text } = await setup({ phase: 'coming', held: true });
+    await wait(SILENCE);
+    expect(text()).toContain(said.failed);
+    const button = one('button', said.again);
+    button.focus();
+    await act(() => { window.dispatchEvent(new Event('online')); });
+    await wait(1000);
+    expect(ask).toHaveBeenCalledTimes(1);
+    const line = one('p', said.trying);
+    expect(line.getAttribute('class')).toBe('waiting');
+    expect([text().includes(said.failed), page.focused]).toEqual([true, button]);
+    await wait(SILENCE - 1);
+    expect(line.getAttribute('class')).toBe('waiting');
+    await wait(1);
+    expect(line.getAttribute('class')).toBeNull();
+    expect([one('p', said.trying), text().includes(said.failed)]).toEqual([line, true]);
+  });
+
   it('leaves the focus alone when the player was elsewhere, goes to another round or leaves', async () => {
     const { onFreed, tell, change } = await setup({ phase: 'failed', held: true });
     await tell(null);

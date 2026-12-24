@@ -18,6 +18,8 @@ export function Awaited({ load, children }: { load(): Promise<unknown>; children
   const [again, setAgain] = useState(false);
   /** The page tries again by itself, behind the words of the failure and their buttons, which stay. */
   const [trying, setTrying] = useState(false);
+  /** It has done so since the player asked. */
+  const [tried, setTried] = useState(false);
   /** The attempt under way: whether the page has come. */
   const work = useRef<Promise<boolean> | null>(null);
   const left = useRef(false);
@@ -65,10 +67,14 @@ export function Awaited({ load, children }: { load(): Promise<unknown>; children
   }, []);
   // An attempt under way can have begun without the connection, and be about to fail: another one then follows it, if the player still waits here.
   const follow = (begun?: () => void) => {
-    if (!work.current) return ask();
+    if (!work.current) {
+      setTried(true);
+      return ask();
+    }
     void work.current.then((came) => {
       if (came || left.current || work.current) return;
       begun?.();
+      setTried(true);
       ask({ follows: true });
     });
   };
@@ -88,11 +94,12 @@ export function Awaited({ load, children }: { load(): Promise<unknown>; children
             onAgain={() => {
               asked();
               setAgain(true);
+              setTried(false);
               ask({ pressed: true });
             }}
           />
         ) : <Waiting message={state === 'late' ? texts.loadingPage : ''} />}
-        {failed && <Trying trying={trying} />}
+        {failed && tried && <Trying trying={trying} />}
       </div>
     </main>
   );

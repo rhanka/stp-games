@@ -18,8 +18,8 @@ export function ChosenPart({ id, value, onFreed }: { id: string; value: string; 
   const phase = openings.part(id, value).value;
   const ask = () => void openings.askPart(id, value);
   useEffect(ask, [id, value]);
-  const { shown, trying, ...tries } = useTrying(value, phase);
-  const connection = useConnection((begun) => tries.begin(openings.askPartAgain(id, value, begun)));
+  const { shown, trying, tried, ...tries } = useTrying(value, openings.part(id, value));
+  const connection = useConnection((begun) => tries.begin(() => openings.askPartAgain(id, value, begun)));
   const { box, had } = useKeptFocus();
   const isFreed = had && phase === 'open';
   useEffect(() => {
@@ -46,7 +46,7 @@ export function ChosenPart({ id, value, onFreed }: { id: string; value: string; 
   return (
     <div class="loading" ref={box} tabIndex={-1}>
       {shown === 'broken' ? <Reload message={texts.brokenPart} onAgain={again} /> : <Progress id={`${id}/${value}`} waiting={shown === 'waiting'} trying={trying} online={connection.online} onAsk={again} words={words} />}
-      {(shown === 'waiting' || shown === 'broken') && <Trying key={value} trying={trying} />}
+      {tried && (shown === 'waiting' || shown === 'broken') && <Trying trying={trying} />}
     </div>
   );
 }

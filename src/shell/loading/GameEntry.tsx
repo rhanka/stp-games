@@ -22,11 +22,11 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
   const asked = useRef(false);
   useEffect(() => void openings.enter(card), [card]);
   // A small game that was missing comes by itself. A large one still waits for the player.
-  const { shown, trying, ...tries } = useTrying(meta.id, opening.phase);
-  const connection = useConnection((begun) => tries.begin(openings.enterAgain(card, begun)));
+  const { shown, trying, tried, ...tries } = useTrying(meta.id, openings.state(meta.id));
+  const connection = useConnection((begun) => tries.begin(() => openings.enterAgain(card, begun)));
   const pressed = useRef(false); // the attempt under way is one that the player has asked for: no other one follows it
   useWorkerTaking(() => {
-    if (!pressed.current) tries.begin(openings.enterAgain(card));
+    if (!pressed.current) tries.begin(() => openings.enterAgain(card));
   });
   const { box, had } = useKeptFocus();
   asked.current ||= had && opening.phase === 'open';
@@ -56,7 +56,7 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
       <StartScene meta={meta}>
         <div class="loading" ref={box} tabIndex={-1}>
           {shown === 'broken' ? <Reload message={texts.broken} onAgain={ask} /> : <Progress id={meta.id} waiting={shown === 'waiting'} trying={trying} online={connection.online} onAsk={ask} />}
-          {(shown === 'waiting' || shown === 'broken') && <Trying trying={trying} />}
+          {tried && (shown === 'waiting' || shown === 'broken') && <Trying trying={trying} />}
         </div>
       </StartScene>
       <div class="g-panel g-about-game">

@@ -34,15 +34,15 @@ function Held({ isFailed, hadFocus, onAsk }: { isFailed: boolean; hadFocus: { cu
   /** The request on its way, by number: each one has its time. Without an answer, it counts as failed; an answer that still comes is taken. */
   const [request, setRequest] = useState(0);
   const [silent, setSilent] = useState(-1);
-  /** The one that the page has asked for by itself: the words of the failure and their buttons stay meanwhile. */
+  /** The latest one that the page has asked for by itself since the player asked: the words of the failure and their buttons stay meanwhile. */
   const [own, setOwn] = useState(-1);
   const ask = () => {
     setRequest((number) => number + 1);
     onAsk();
   };
-  // A request that hangs goes on when the connection blinks, and so does its time.
+  // A request that hangs goes on when the connection blinks, and so does its time. Once that time is over, another one begins.
   const { asked } = useConnection(() => {
-    if (!isFailed) return onAsk();
+    if (!isFailed && silent !== request) return onAsk();
     setOwn(request + 1);
     ask();
   });
@@ -67,13 +67,14 @@ function Held({ isFailed, hadFocus, onAsk }: { isFailed: boolean; hadFocus: { cu
   const again = () => {
     slab.current?.focus({ preventScroll: true }); // Safari gives no focus to a button that is touched
     asked();
+    setOwn(-1);
     ask();
   };
   return (
     <div class="held">
       <div class="loading" ref={slab} tabIndex={-1}>
         {failed ? <Reload message={texts.viewNotCome} onAgain={again} /> : <Waiting message={texts.loadingView} />}
-        {failed && <Trying trying={trying} />}
+        {failed && own >= 0 && <Trying trying={trying} />}
       </div>
     </div>
   );

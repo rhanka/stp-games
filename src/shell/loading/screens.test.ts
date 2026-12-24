@@ -1,4 +1,5 @@
 // The page of a game while it loads, and the list of what is kept, run in a minimal page. The library is the real one.
+import { readFileSync } from 'node:fs';
 import { signal } from '@preact/signals';
 import { h, render, type ComponentChild } from 'preact';
 import { act } from 'preact/test-utils';
@@ -687,13 +688,13 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
     await back(); // refused
     await until(() => expect(tries()).toBe(2));
     await pause(20);
-    expect([words.textContent, text().includes(fr.trying)]).toEqual([told, false]); // refused at once: nothing to say
+    // Refused at once: the line is there all the same, without its points.
+    const line = one('p', fr.trying);
+    expect([words.textContent, line.getAttribute('class')]).toEqual([told, null]);
     let fail = () => {};
     answer(() => new Promise((_, reject) => { fail = () => reject(new TypeError('Failed to fetch')); }));
     await back();
-    await until(() => expect(text()).toContain(fr.trying));
-    const line = one('p', fr.trying);
-    expect(line.getAttribute('class')).toBe('waiting');
+    await until(() => expect(line.getAttribute('class')).toBe('waiting'));
     await act(async () => fail());
     await until(() => expect(line.getAttribute('class')).toBeNull()); // no points between two tries
     await back();
@@ -731,6 +732,23 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('does not say that it tries again for a large game, which waits for the player', async () => {
+    await wait(0);
+    await open('grand');
+    await until(() => expect(all('button').length).toBeGreaterThan(1));
+    const asked = fetch.mock.calls.length;
+    await back();
+    await pause(40);
+    expect(fetch.mock.calls.length).toBe(asked);
+    expect(text()).toContain(plain(fr.largeGame));
+    expect(text()).not.toContain(fr.trying);
+  });
+
+  it('draws the points of a wait in the colours that a system forces', () => {
+    const css = readFileSync(new URL('./loading.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/@media \(forced-colors: active\) \{\s*\.waiting:not\(:empty\)::after \{[^}]*border-bottom: [^;]+ dotted CanvasText;/);
   });
 
   it('says nothing of the part before when another one is chosen during an automatic try', async () => {
