@@ -26,7 +26,7 @@ Written on 23 December 2026. It wins over [KART_DIRECTION.md](KART_DIRECTION.md)
 
 A place comes from `src/cities`: data for the streets, and a theme for the look. `src/games/degringolade/world.ts` joins it to the race; each file of `parts/` is one place in one light, 15 kB at most.
 The city draws the road, its barriers and all that stands beside it: 65,000 triangles at `high`, 40,000 at `medium`, 20,000 at `low`, 25 calls. The race draws kerbs, arrows, pads, ramps and the gantry 5 cm over that road (`road3d.ts`), then
-the machines and what lies on the road: 35,000, 20,000 and 15,000 triangles, 15 calls. A line has bends of 20 m of radius at least, both ways, and no more than 300 m without one. The road is exactly the published one of the place, with nothing made round here (`published` in `circuits.ts`, held to the centimetre by `track.test.ts`): once a race is online its road does not change, since best times and traces are kept on the devices. A theme never changes the line, a width or a grip: one time is worth the other.
+the machines and what lies on the road: 35,000, 20,000 and 15,000 triangles, 15 calls. A line has bends of 20 m of radius at least, both ways, and no more than 300 m without one. The road is exactly the published one of the place, with nothing made round here (`published` in `track.ts`, held to the centimetre by `track.test.ts`): once a race is online its road does not change, since best times and traces are kept on the devices. A theme never changes the line, a width or a grip: one time is worth the other.
 
 **What we take, and what is ours.** The owner's favourite racers of the genre were studied for their principles. In ten lines:
 
@@ -34,7 +34,7 @@ the machines and what lies on the road: 35,000, 20,000 and 15,000 triangles, 15 
 3. Taken: rivals close together from the first bend to the last. 4. Taken: a row of boxes each fifteen seconds or so, and calm between two rows.
 5. Taken: one power for each pilot, a garage, and series of races. 6. Different: the power is **earned by slides**, not by waiting. 7. Different: seven gadgets that do not resemble each other, a hit that costs
 less than a second, and two seconds of peace after it. 8. Different: improvements are **won by racing**; nothing is bought, nothing runs out, a race can always be played again.
-9. **Ours: real places.** The streets of a real district, at several times and in several moods; and once a lap something enormous throws the seven karts through the sky where the place allows it.
+9. **Ours: real places.** The streets of a real district, at several times and in several moods; and a long jump over a crossing, where the place allows it.
 10. **Recognized at first sight**: the place itself, the line of light at the tail of each kart, bodies cut like folded sheet metal, and dry absurd objects (a grand piano on the road).
 
 **Machines.** Low, wide, open wheels on visible arms: they steer, and each one jumps on its spring. A nose like a blade, side pods, a wing, two exhausts whose flame has the colour of the boost, headlights, one line of light at the
