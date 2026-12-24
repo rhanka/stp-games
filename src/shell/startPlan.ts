@@ -26,7 +26,7 @@ const PLATE = 11;
 
 const isScale = ({ choices }: GameOption) => SCALES.some((scale) => scale.length === choices.length && scale.every((value, index) => choices[index].value === value));
 
-const isLevel = (option: GameOption) => option.rungs === true || isScale(option);
+export const isLevel = (option: GameOption) => option.rungs === true || isScale(option);
 
 /** More than three choices, or three with a long word, need several lines. */
 export const needsLines = ({ choices }: GameOption) => choices.length > 3 || (choices.length === 3 && choices.some(({ label }) => label.split(' ').some((word) => word.length > PLATE)));

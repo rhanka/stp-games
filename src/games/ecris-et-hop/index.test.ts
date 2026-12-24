@@ -1117,9 +1117,10 @@ function robot(seed: number, level: Level, lang: Lang, words: (state: State, ran
       state = pick(state, index) ?? state;
     }
     tap(game, ...middle(BUTTONS.go));
-    state = hop(state).state;
-    // The end of what was read again, or of the way past.
-    advance(game, 3);
+    const { state: after, answer } = hop(state);
+    state = after;
+    // A word that helps is looked at until the end of the way past. Any other one is read again only until the next touch, which counts.
+    advance(game, answer.kind === 'helps' ? 3 : 0.1);
   }
   advance(game, 3);
   expect(game.score.value).toBe(state.stars);
@@ -1145,16 +1146,20 @@ const pupil = (state: State, random: () => number) => {
 };
 
 describe.each(LANGS)('robots in %s', (lang) => {
-  it.each(LEVELS)('chance does not win level %s, and a child of six who is wrong one time in five does', (level) => {
-    const share = (words: typeof chance, rounds: number) => {
-      const all = Array.from({ length: rounds }, (_, seed) => robot(seed, level, lang, words));
-      // Everybody comes to the garden, and only the stars tell who has won.
-      for (const { result, won } of all) expect(result).toBe(won ? 'won' : 'finished');
-      return all.filter(({ won }) => won).length / rounds;
-    };
-    const [lucky, able] = [share(chance, 100), share(pupil, 100)];
-    console.log(`ecris-et-hop ${lang} ${level}: chance wins ${(lucky * 100).toFixed(1)} % of 100 rounds, a child wrong one time in five ${(able * 100).toFixed(0)} % of 100; all finished`);
+  const share = (level: Level, words: typeof chance, rounds: number) => {
+    const all = Array.from({ length: rounds }, (_, seed) => robot(seed, level, lang, words));
+    // Everybody comes to the garden, and only the stars tell who has won.
+    for (const { result, won } of all) expect(result).toBe(won ? 'won' : 'finished');
+    return all.filter(({ won }) => won).length / rounds;
+  };
+  it.each(LEVELS)('chance does not win level %s', (level) => {
+    const lucky = share(level, chance, 100);
+    console.log(`ecris-et-hop ${lang} ${level}: chance wins ${(lucky * 100).toFixed(1)} % of 100 rounds, all finished`);
     expect(lucky).toBeLessThan(0.1);
+  }, 30_000);
+  it.each(LEVELS)('a child of six who is wrong one time in five wins level %s', (level) => {
+    const able = share(level, pupil, 100);
+    console.log(`ecris-et-hop ${lang} ${level}: a child wrong one time in five wins ${(able * 100).toFixed(0)} % of 100 rounds, all finished`);
     expect(able).toBeGreaterThan(0.9);
   }, 30_000);
 });

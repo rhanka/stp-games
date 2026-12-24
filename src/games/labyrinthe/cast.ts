@@ -1,6 +1,6 @@
 /**
  * Who flies in the garden: the shape and the colours of the player and of the moths, in both views. The game only says what they do, with a
- * pose. Another set of characters is another `Cast`: nothing else has to change.
+ * pose. Another set of characters is another `Cast`, in a `Skin`: nothing else has to change.
  */
 import { contrast, mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
@@ -103,7 +103,7 @@ export class Pen {
 }
 
 /** The same figure, so many times larger in both views. */
-const sized = <P extends Pose>(figure: Figure<P>, size: number): Figure<P> => ({
+export const sized = <P extends Pose>(figure: Figure<P>, size: number): Figure<P> => ({
   flat: (pen, colors, pose) => figure.flat(pen.sized(size), colors, pose),
   solid(r3, colors, pose) {
     r3.push();
@@ -416,5 +416,5 @@ export const FIREFLIES: Cast = {
   moths: { keeper: sized(moth('keeper'), 0.72), tracker: sized(moth('tracker'), 0.68), roamer: sized(moth('roamer'), 0.7), lurker: sized(moth('lurker'), 0.72) },
 };
 
-/** Those who play now. */
+/** Those who play when no other look is chosen. */
 export const CAST = FIREFLIES;

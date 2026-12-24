@@ -23,7 +23,7 @@ const EARLIER = 60;
 const REST = 150;
 const SPARE = 25;
 /** Lights that a moth, the firefly or a message can hide. */
-const HIDDEN = 7;
+const HIDDEN = 5;
 /** In cells: nearer to the firefly, its own glow looks like a light, and so does the ring around a light that it has just gathered. */
 const GLOW = 1.5;
 /** Share of a new measure in the smoothed ones. */
