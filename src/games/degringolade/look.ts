@@ -5,5 +5,5 @@ export const look: GameLook = {
   on: '2026-12-23',
   band: '#5c1450',
   music: 'neons',
-  musicAt: { plage: 'rivage', jungle: 'rivage' },
+  musicAt: { plage: 'rivage', jungle: 'rivage', paris1900: 'fanfare' },
 };

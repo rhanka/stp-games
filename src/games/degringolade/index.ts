@@ -40,7 +40,7 @@ const meta: GameMeta = {
   parts: { option: 'circuit', first: 'paris' },
   tutorial: createSteps(texts),
   options: [
-    { id: 'circuit', label: texts.options.circuit, choices: (['paris', 'plage', 'jungle'] as const).map((value) => ({ value, label: texts.circuits[value] })), default: 'paris' },
+    { id: 'circuit', label: texts.options.circuit, choices: (['paris', 'plage', 'jungle', 'paris1900'] as const).map((value) => ({ value, label: texts.circuits[value] })), default: 'paris' },
     { id: 'vitesse', label: texts.options.level, choices: (['nuit', 'normal', 'fou'] as const).map((value) => ({ value, label: texts.levels[value] })), default: 'normal' },
     { id: 'tours', label: texts.options.laps, choices: ([1, LAPS] as const).map((laps) => ({ value: String(laps), label: texts.laps[laps] })), default: String(LAPS) },
     { id: 'pilote', label: texts.options.pilot, choices: PILOTS.map((value) => ({ value, label: texts.pilots[value], says: texts.powers[value] })), default: 'nox' },

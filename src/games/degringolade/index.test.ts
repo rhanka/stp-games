@@ -5,11 +5,12 @@ import { withParts } from '../../core/parts';
 import game from './index';
 import { PARIS } from '../../cities/places/paris';
 import paris from './parts/paris';
+import paris1900 from './parts/paris1900';
 import jungle from './parts/jungle';
 import plage from './parts/plage';
 import { en, fr } from './texts';
 
-const module = withParts(game, (value) => (value === 'jungle' ? jungle : value === 'plage' ? plage : paris));
+const module = withParts(game, (value) => (value === 'paris1900' ? paris1900 : value === 'jungle' ? jungle : value === 'plage' ? plage : paris));
 const start = (options = {}) => module.create(createTestContext({ seed: 2, meta: module.meta, options: { vitesse: 'normal', pilote: 'nox', bolide: 'lame', ...options } }));
 
 describe('degringolade', () => {
@@ -27,7 +28,7 @@ describe('degringolade', () => {
     expect(game.outcome.value?.message).toContain('Tu finis');
   }, 60_000);
 
-  it.each(['paris', 'plage', 'jungle'])('draws within the budget all along a lap of %s, and nothing that is not a number', (circuit) => {
+  it.each(['paris', 'paris1900', 'plage', 'jungle'])('draws within the budget all along a lap of %s, and nothing that is not a number', (circuit) => {
     const game = start({ circuit });
     const most = { drawCalls: 0, triangles: 0 };
     const r3 = createRecordingRenderer3D(module.meta.view);
@@ -60,6 +61,7 @@ describe('degringolade', () => {
       return r.calls.filter(({ method }) => method === 'text').map(({ args }) => String(args[0])).join(' ');
     };
     expect(written('paris')).toContain('IGN');
+    expect(written('paris1900')).toContain('IGN');
     expect(written('plage')).not.toContain('IGN');
   });
 
