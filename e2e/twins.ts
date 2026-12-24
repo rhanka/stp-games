@@ -19,10 +19,11 @@ const PACE = 80;
 /** Frames before the first gesture, for each gesture, then after the last one: the answer can be a movement. */
 const FRAMES = { before: 5, gesture: 3, after: 5 };
 /**
- * Gestures before each comparison: a few are enough for nearly every game, and the last ones are for a game that answers in some places only. A gesture and
- * its opposite are never between the same two looks: the second one can undo the first, as two arrows do on both sides of a choice. twins.unit.ts checks it.
+ * Gestures before each comparison: one is enough for nearly every game, and the last ones are for a game that answers in some places only. What can undo a
+ * gesture is never between the same two looks as this one. Not its opposite, as two arrows on both sides of a choice; and not another tap: at the first
+ * level of dernier-pion, one chooses the peg in the middle, and the next one, on an empty hole, lets it go. twins.unit.ts checks both.
  */
-export const TURNS = [3, 3, 3, 3];
+export const TURNS = [1, 2, 1, 2, 1, 2, 1, 2];
 /** Fewer changed pixels than this is noise. */
 const NOISE = 50;
 /** A share of the pixels: a few small shapes. */
@@ -132,7 +133,7 @@ export async function expectAnswer({ start, pass, gesture, look: picture, rounds
     for (const end = given + turn; given < end; given++) await Promise.all([gesture(), pass(FRAMES.gesture, PACE)]);
     await pass(FRAMES.after, 0);
     const after = await look();
-    if (drawnShare(after) <= DRAWN) throw new Error(`The canvas is blank after ${given} gestures`);
+    if (drawnShare(after) <= DRAWN) throw new Error(`The canvas is blank after gesture ${given}`);
     if (changedPixels(alone[i + 1], after) > NOISE) return;
   }
   throw new Error(`The canvas shows the same after ${given} different gestures as without any`);
