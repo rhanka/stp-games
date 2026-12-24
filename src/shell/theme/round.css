@@ -261,6 +261,16 @@ button.g-capsule {
   padding-inline: 0;
 }
 
+/* The paper of a game that asked for a narrow one, `meta.wide.paper`: as wide as the capsule on a phone, so that the longest sentence takes three lines. */
+.stage-wide .stage-slim.stage-message .g-toast {
+  min-height: 0;
+  padding: .3125rem .5rem;
+  border-radius: 1rem;
+  font-size: .8125rem;
+  line-height: 1rem;
+  text-wrap: balance;
+}
+
 /* Never wider than the band, beside the button of the view: a long sentence goes to a second line. */
 .stage-message > .view-news {
   max-width: 100%;
@@ -485,6 +495,33 @@ button.g-capsule {
 
 .play-lesson .stage {
   margin-block: .25rem;
+}
+
+/* A game whose lesson asks for the height, `meta.wide.lesson`, on a phone held flat: the sentence is beside the name of the game. */
+@media (min-aspect-ratio: 6/5) and (max-height: 30rem) {
+  .play-lesson:has(.stage-brief) .play-bar {
+    justify-content: start;
+  }
+
+  .play-lesson:has(.stage-brief) .play-bar::after {
+    display: none;
+  }
+
+  .play-lesson:has(.stage-brief) .g-capsule {
+    width: 11.5rem; /* the longest name, on one line */
+  }
+
+  .play-lesson:has(.stage-brief) .message {
+    z-index: 1;
+    height: 3.25rem;
+    margin: -3.75rem 0 0 15.5rem;
+    padding: 0 .75rem;
+  }
+
+  .play-lesson:has(.stage-brief) .step {
+    font-size: .9375rem;
+    line-height: 1.0625rem;
+  }
 }
 
 .play-lesson .end-actions {

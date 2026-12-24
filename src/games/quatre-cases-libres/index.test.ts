@@ -5,6 +5,7 @@ import { createPatience } from '../../patience/game';
 import { type State, writeState } from '../../patience/rules';
 import { CARD, cardY, planOf, SEEN, spotAt, stepsIn, VIEW } from '../../patience/table';
 import { checkPatience } from '../../patience/testing/family';
+import { RING } from '../../patience/view';
 import { INKS } from '../../patience/face3d';
 import { project } from '../../gl3d/picking';
 import { type Batch, INSTANCE_FLOATS } from '../../gl3d/scene';
@@ -62,7 +63,7 @@ describe('the longest column, of twenty cards', () => {
     for (const pile of [FIRST_COLUMN, PILES - 1]) for (const vue of ['2d', '3d']) {
       const game = opened(longest(pile), vue);
       const cards = game.state.piles[pile];
-      const [place, last] = [places[pile], cards.length - 1];
+      const [place, last] = [(vue === '2d' ? plan.places : places)[pile], cards.length - 1];
       expect(last).toBe(19);
       if (wide) game.fit!(shape);
       const r = Object.assign(createRecordingRenderer(shape), { pixels });
@@ -213,4 +214,33 @@ it('sends a card in the way to a cell, and to an empty column once the four cell
   expect(worth(0)).toBe(0);
   expect(worth(3)).toBe(3);
   expect(worth(4)).toBe(FIRST_COLUMN);
+});
+
+it.each([['2d'], ['3d']])('presses the last column together on the smallest phone held flat, so that no card is under the button of the view: %s', (vue) => {
+  const column = { width: 100, height: 228 };
+  const { shape, scale } = placeWide({ width: 544, height: 296 }, 436, column, true, 162);
+  const last = PILES - 1;
+  // Six cards of the deal, then the longest run that there is.
+  const loose = [2, 4, 6, 8, 10, 12].map((rank) => cardOf(2, rank));
+  const run = Array.from({ length: 13 }, (_, i) => cardOf(i % 2 ? 1 : 0, 13 - i));
+  for (const count of [0, 1, 5, 13]) {
+    const piles = emptyPiles();
+    piles[last] = [...loose, ...run.slice(0, count)];
+    PACK.filter((card) => !piles[last].includes(card)).forEach((card, i) => piles[FIRST_COLUMN + (i % (COLUMNS - 1))].push(card));
+    const game = opened(piles, vue);
+    game.fit!(shape);
+    game.render(Object.assign(createRecordingRenderer(shape), { pixels: scale }));
+    advance(game, 3);
+    const place = planOf(places, shape, scale).places[last];
+    const { length } = piles[last];
+    const foot = vue === '3d' ? game.solid.frame(last) : { y: cardY(place, piles[last], length - 1), height: CARD.height };
+    expect(foot.y + foot.height, String(count)).toBeLessThanOrEqual(shape.over.right - 58 / scale + (vue === '3d' ? RING : 0));
+    // The six first ones still say what they are, and every card can be reached.
+    if (vue === '2d') {
+      const steps = stepsIn(place, piles[last]);
+      expect(Math.min(...steps.slice(0, 6)) * scale).toBeGreaterThanOrEqual(12);
+      expect(Math.min(...steps)).toBeGreaterThanOrEqual(4);
+      piles[last].forEach((_, index) => expect(spotAt(planOf(places, shape, scale).places, game.state, place.x + 20, cardY(place, piles[last], index) + 1)).toEqual({ pile: last, index }));
+    }
+  }
 });
