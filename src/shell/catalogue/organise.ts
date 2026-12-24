@@ -97,6 +97,10 @@ const latestFirst = (a: GameCard, b: GameCard) => arrival(b) - arrival(a) || a.m
 /** The games of the shelf of the new ones. */
 export const newest = (games: readonly GameCard[]) => games.filter((game) => arrival(game) > 0).sort(latestFirst).slice(0, NEW_LIMIT);
 
+/** Those of them that nobody has played on this device: their boxes say so, on every shelf and in the search. */
+export const unseen = (games: readonly GameCard[], { played }: Pick<Preferences, 'played'>): ReadonlySet<string> =>
+  new Set(newest(games).map(({ meta }) => meta.id).filter((id) => !played[id]));
+
 /** Those that came last, of these games: all of them when none says when it came. */
 export const lastArrived = (games: readonly GameCard[]) => {
   const last = Math.max(...games.map(arrival));

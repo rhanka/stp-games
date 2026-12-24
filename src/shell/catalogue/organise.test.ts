@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameMeta, GameModule } from '../../core/contract';
 import {
-  arrange, categoryLabels, energyOf, isEducational, labelsOf, lastArrived, lastPlayed, matches, newest, normalise, pickFeatured, ROW_LIMIT, shelves, suggest,
+  arrange, categoryLabels, energyOf, isEducational, labelsOf, lastArrived, lastPlayed, matches, newest, normalise, pickFeatured, ROW_LIMIT, shelves, suggest, unseen,
 } from './organise';
 import type { GameCard } from './card';
 import { DEFAULTS, type Preferences } from './preferences';
@@ -125,6 +125,7 @@ describe('the first page', () => {
     expect(second.id).toBe('pinned');
     expect(shelves(some, DEFAULTS)[1].games).toHaveLength(versions.length);
     expect(newest(many(3, 'adresse'))).toEqual([]); // no shelf when no game says when it came
+    expect([...unseen(some, { played: { a2: 5, a3: 5 } })]).toEqual(['a1', 'a4', 'a0', 'a9', 'a8', 'a7', 'a6']); // the ninth does not take the place of the one played
     expect(lastArrived([some[0], some[1], some[4]]).map(({ meta }) => meta.id)).toEqual(['a1', 'a4']);
     expect(lastArrived([some[5]])).toHaveLength(1);
   });
