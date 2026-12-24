@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import type { GameModule } from '../src/core/contract';
 import { partOf, withParts } from '../src/core/parts';
 import { createTestContext } from '../src/core/testing';
-import { checkSpecs, directory, ids, KNOWN, LONG_ROUNDS, scriptOf, shapeOf, specsOf, viewsOf } from './catalogue';
+import { checkSpecs, directory, ids, KEPT, KNOWN, LONG_ROUNDS, scriptOf, shapeOf, specsOf, viewsOf } from './catalogue';
 import { readChecks } from './checks';
 import { PLAYERS } from './graph';
 import { FILM, ONCE } from './cost';
@@ -35,8 +35,10 @@ test('the guide names the games whose round is never played to its end', () => {
 });
 
 test.each(ids)('the tables hold what %s says of itself', (id) => {
-  const { round, known } = readChecks(join(directory, id, 'checks.json'));
+  const { round, kept, known } = readChecks(join(directory, id, 'checks.json'));
   expect(LONG_ROUNDS[id]).toBe(round?.seconds);
+  expect(KEPT[id]).toBe(kept?.seconds);
+  expect(shapeOf(id).kept).toBe(kept?.seconds);
   expect(KNOWN[id]).toEqual(known);
   if (round) expect(shapeOf(id)).toMatchObject({ script: true, long: round.seconds });
 });
