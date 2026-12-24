@@ -39,8 +39,9 @@ export function raiseShield({ selector, place }: Wanted): Aim {
   shielded.stpShield?.();
   if (document.querySelector('.end')) return 'ended';
   // The bench of a story lies over the canvas of the round, which draws nothing then: the thing is turned where neither the page nor the words are.
+  // A touch there can open a sheet of the story, where the next one falls.
   const bench = selector === '.stage canvas' ? document.querySelector('.g-bench-view') : null;
-  const wanted = bench ?? document.querySelector(selector);
+  const wanted = bench?.closest('.n-panel') ?? document.querySelector(selector);
   const box = (bench ? bench.querySelector('.g-bench-free') : document.querySelector(place))?.getBoundingClientRect();
   if (!wanted || !box || box.width === 0 || box.height === 0) return 'missing';
 
