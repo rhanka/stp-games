@@ -33,6 +33,8 @@ for (const language of ['fr', 'en'] as const satisfies readonly Language[]) {
       await expect(page.locator('a.card h3').first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       const wrong = (await cut(page)).map((what) => `catalogue: ${what}`);
+      // The boxes to come keep the place of two lines: a third one moves the page under the finger.
+      wrong.push(...await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.g-box h3')].filter((title) => title.offsetHeight > 40).map((title) => `${title.textContent}: more than two lines on its box`)));
 
       await page.getByRole('link', { name: settings }).tap();
       await expect(page.getByRole('group', { name: 'Langue · Language' })).toBeVisible();
