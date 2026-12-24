@@ -69,6 +69,14 @@ describe.each(boardGames.map((board) => [board.id, board] as const))('%s', (_, b
     expect(game.turn.value).toBe(1);
   });
 
+  it('gives a hint in less than a second of steps', () => {
+    const game = start({ mode: 'duo', vue: '2d' });
+    playFirst(game);
+    push(game, 'hint');
+    expect(game.status.value).toBe(common.texts.searching);
+    wait(game, () => game.status.value !== common.texts.searching, 1);
+  });
+
   it('lets each one start in turn, once a round is over', () => {
     const next = (progress: string, options = {}) => new BoardRound(board, { ...createTestContext({ meta: module.meta, options }), progress }).robot;
     expect([next(''), next('toi'), next('ordinateur')]).toEqual([1, 0, 1]);

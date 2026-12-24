@@ -16,6 +16,8 @@ import { createView3D } from './view3d';
 const LEAST_THINKING = 0.35;
 /** Positions examined in one fixed step of 1/60 s. */
 export const NODES_PER_STEP = 600;
+/** Positions examined for a hint, at most: less than a second at 60 steps a second, about two on a tablet that is slower. */
+const HINT_NODES = 30_000;
 const END_HOLD = 1;
 /** Half of the smallest comfortable touch target, in logical units. */
 const REACH = 24;
@@ -143,10 +145,11 @@ export class BoardRound implements GameInstance {
     const copy = this.game.start();
     // The search changes its position, and the views read this one.
     for (const move of this.history) copy.play(move);
-    const level = hint ? 'difficile' : (this.ctx.options.niveau as LevelName);
+    const { levels } = this.game;
+    const strength = hint ? { ...levels.difficile, nodes: Math.min(levels.difficile.nodes, HINT_NODES) } : levels[this.ctx.options.niveau as LevelName];
     const known = this.done.length === 0 ? (this.game.opening?.(copy, this.ctx.random) ?? null) : null;
     const among = known !== null ? [known] : this.done.length > 0 ? this.matching().map(({ move }) => move) : undefined;
-    this.thinker = { search: new Thinker(copy, this.game.levels[level], this.ctx.random, among), time: 0, hint };
+    this.thinker = { search: new Thinker(copy, strength, this.ctx.random, among), time: 0, hint };
   }
 
   /** The moves that begin with what is done. */

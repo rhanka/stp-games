@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { replay } from '../../boards/game';
-import { LINES, Morris, NEXT, POINTS, isPoint, partsOf } from './rules';
+import { board } from './family';
+import { LINES, Morris, NEXT, POINTS, QUIET_MOVES, isPoint, partsOf } from './rules';
 
 const after = (text: string) => {
   const position = new Morris();
@@ -51,6 +52,29 @@ describe('a move', () => {
     expect(ways(alone).filter((way) => way.startsWith('18-')).sort()).toEqual(['18-0', '18-3', '18-6']);
   });
 
+  it('takes one piece only when two lines are closed at once', () => {
+    // 17 closes the line 16 17 18 and the line 3 10 17.
+    const position = after('16 48 18 27 3 22 10 45');
+    expect(ways(position).filter((way) => way.startsWith('17')).sort()).toEqual(['17-22', '17-27', '17-45', '17-48']);
+    replay(position, '17-22');
+    expect([position.counts, position.turn]).toEqual([[5, 3], 1]);
+  });
+
+  it('shows the free points as long as there is a piece to place', () => {
+    expect(['', '17', '17 0 16 48', PLACED.split(' ').slice(0, 17).join(' ')].map((text) => board.shows!(after(text)))).toEqual([true, true, true, true]);
+    expect(board.shows!(after(PLACED))).toBe(false);
+  });
+
+  it('does not fly with four pieces', () => {
+    const position = new Morris();
+    position.hands.fill(0);
+    for (const [cell, piece] of [[0, 1], [10, 1], [48, 1], [30, 1], [3, 2], [17, 2], [38, 2], [42, 2]]) (position as unknown as { put(point: number, piece: number): void }).put(POINTS.indexOf(cell), piece);
+    expect(position.counts[0]).toBe(4);
+    const moves = position.moves().map(partsOf);
+    expect(moves.length).toBeGreaterThan(0);
+    for (const { from, to } of moves) expect(NEXT[from]).toContain(to);
+  });
+
   it('slides to a next point, and flies with three pieces', () => {
     const position = after(PLACED);
     for (const move of position.moves()) {
@@ -79,6 +103,25 @@ describe('the end', () => {
     put(8, 1);
     for (const cell of [27, 22]) put(cell, 2);
     expect(position.end()).toEqual({ winner: 1, reason: 'blocked' });
+  });
+
+  it('has no winner after thirty moves each without a capture', () => {
+    const position = after(PLACED);
+    const quiet = () => position.moves().filter((move) => partsOf(move).taken === POINTS.length);
+    for (let i = 1; i < QUIET_MOVES; i++) {
+      // Any move that does not end the round: the pieces wander, and no position comes three times.
+      const next = quiet().find((move) => {
+        position.play(move);
+        const goes = position.end() === null && quiet().length > 0;
+        position.undo();
+        return goes;
+      });
+      expect(next, `move ${i}`).toBeDefined();
+      position.play(next!);
+    }
+    expect(position.end()).toBeNull();
+    position.play(quiet()[0]);
+    expect(position.end()).toEqual({ winner: null, reason: 'quiet' });
   });
 
   it('has no winner when the same position comes three times', () => {

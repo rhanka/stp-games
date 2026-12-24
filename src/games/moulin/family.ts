@@ -54,8 +54,7 @@ export const board: BoardGame<Morris> = {
     if (position.closes(2 - position.turn, to)) done.push('block');
     return done;
   },
-  // Where to begin: afterwards, everyone knows.
-  shows: ({ counts }) => counts[0] + counts[1] < 2,
+  shows: ({ hands, turn }) => hands[turn] > 0,
   drawFlat,
   drawSolid,
   ground,
