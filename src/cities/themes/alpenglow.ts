@@ -16,7 +16,7 @@ export const ALPENGLOW: Theme = {
     bounce: [0.6, 0.4, 0.46],
     rim: { direction: [-0.5, 0.3, -0.8], color: [1.2, 0.55, 0.3] },
     window: { direction: [-0.4, 0.3, -0.85], outer: 0.86, inner: 0.98, color: [3, 1.6, 0.8] },
-    haze: { color: [0.94, 0.56, 0.5], density: 0.0011, start: 90, most: 0.58, sun: [0.2, 0.09, 0.02] },
+    haze: { color: [0.94, 0.56, 0.5], density: 0.0008, start: 120, most: 0.46, sun: [0.2, 0.09, 0.02] },
     exposure: 0.88,
     saturation: 1.2,
     vignette: 0.26,

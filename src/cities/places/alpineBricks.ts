@@ -114,18 +114,18 @@ export function cableCar(site: Site, stops: readonly V[], cabins: number, paint:
 /** A far mountain in flat faces: rock below, snow above, one edge towards the light. */
 export function peak(m: Mason, [x, y, z]: V, wide: number, tall: number, seed: number, rock: Paint, snow: Paint): void {
   const sides = 9;
-  const heights = [0, 0.34, 0.66, 1];
+  const heights = [0, 0.4, 0.72, 1];
   const point = (ring: number, side: number): V => {
     const k = ((side % sides) + sides) % sides;
     const angle = (k / sides) * Math.PI * 2 + seed;
-    const r = ring === 3 ? 0 : wide * (1 - heights[ring]) * (0.72 + chance(seed, k, ring) * 0.62);
+    const r = ring === 3 ? 0 : wide * (1 - heights[ring]) * (0.6 + chance(seed, k, ring) * 0.85);
     return [x + Math.sin(angle) * r, y + tall * (heights[ring] + (ring % 3 ? (chance(seed, k, ring, 2) - 0.5) * 0.16 : 0)), z + Math.cos(angle) * r];
   };
   m.base = [x, y, z];
   m.use('matte');
   for (let ring = 0; ring < 3; ring++) for (let side = 0; side < sides; side++) {
     const angle = ((side + 0.5) / sides) * Math.PI * 2 + seed;
-    const paint = ring === 0 ? dim(rock, 0.8 + chance(seed, side) * 0.35) : ring === 1 && chance(seed, side, 5) < 0.42 ? mix(rock, snow, 0.25) : dim(snow, 0.9 + chance(seed, side, ring) * 0.14);
+    const paint = ring === 0 ? dim(rock, 0.62 + chance(seed, side) * 0.35) : ring === 1 && chance(seed, side, 5) < 0.62 ? mix(rock, snow, chance(seed, side, 6) * 0.3) : dim(snow, 0.92 + chance(seed, side, ring) * 0.12);
     const out: V = [Math.sin(angle), 0.6, Math.cos(angle)];
     const [a, b, c, d] = [point(ring, side), point(ring, side + 1), point(ring + 1, side + 1), point(ring + 1, side)];
     m.face(paint, out, a, b, c);
