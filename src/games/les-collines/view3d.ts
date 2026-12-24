@@ -147,6 +147,9 @@ export const setting: Setting = {
   },
   over(r, at, scene) {
     const { x, y } = at(SIGN.x, SIGN.y);
-    drawBoard(r, x, y, scene);
+    // The board always stands up: when the table is turned, it stays beside the open card and never over it.
+    const open = at(180, SIGN.y);
+    const aside = Math.abs(y - open.y) < 60 ? Math.max(80, Math.abs(x - open.x)) : Math.abs(x - open.x);
+    drawBoard(r, open.x + (x < open.x ? -aside : aside), y, scene);
   },
 };
