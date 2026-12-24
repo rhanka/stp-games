@@ -20,19 +20,23 @@ export function Awaited({ load, children }: { load(): Promise<unknown>; children
   const left = useRef(false);
   const silence = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const { box } = useKeptFocus();
-  const ask = () => {
+  /** The attempt under way is one that the player has asked for. */
+  const byPlayer = useRef(false);
+  const ask = (pressed = false) => {
+    byPlayer.current = pressed;
     setState((now) => (now === 'soon' ? now : 'late'));
     clearTimeout(silence.current);
     // An answer that still comes is taken.
     silence.current = setTimeout(() => setState('silent'), SILENCE);
     const own = load().then(() => true, (error: unknown) => {
       console.error(error);
-      setState('failed');
       return false;
-    }).finally(() => {
-      if (work.current !== own) return;
+    }).then((came) => {
+      if (work.current !== own || left.current) return came; // another attempt says how it goes
       work.current = null;
       clearTimeout(silence.current);
+      if (!came) setState('failed');
+      return came;
     });
     work.current = own;
   };
@@ -55,7 +59,9 @@ export function Awaited({ load, children }: { load(): Promise<unknown>; children
     });
   };
   const { asked } = useConnection(follow);
-  useWorkerTaking(() => follow());
+  useWorkerTaking(() => {
+    if (!work.current || !byPlayer.current) follow(); // whoever has just pressed the button is not followed by another try
+  });
   const failed = state === 'failed' || state === 'silent';
   return (
     <main class="page" aria-busy={!failed}>
@@ -63,12 +69,12 @@ export function Awaited({ load, children }: { load(): Promise<unknown>; children
       <div class="loading" ref={box} tabIndex={-1}>
         {failed ? (
           <Reload
-            message={again ? texts.stillBroken : texts.brokenPage}
+            message={state === 'silent' ? texts.slowPage : again ? texts.stillBroken : texts.brokenPage}
             reloadFirst={again || state === 'silent'}
             onAgain={() => {
               asked();
               setAgain(true);
-              ask();
+              ask(true);
             }}
           />
         ) : <p role="status">{state === 'late' && texts.loadingPage}</p>}

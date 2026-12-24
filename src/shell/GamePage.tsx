@@ -92,6 +92,12 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     formElement.current.querySelector<HTMLElement>('button[type="submit"]')?.focus();
   });
 
+  /** The notice of a part has gone with the focus: it goes to the round, or to the choice while the round still waits for something else. */
+  const toRound = () => {
+    const play = formElement.current?.querySelector<HTMLButtonElement>('button[type="submit"]');
+    (play?.disabled ? formElement.current!.querySelector<HTMLElement>('input:checked') : play)?.focus();
+  };
+
   const [help, setHelp] = useState(false);
   const settings = useRef<HTMLElement>(null);
   const helpButton = useRef<HTMLButtonElement>(null);
@@ -191,8 +197,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
               {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
               {plan.part && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />}
-              {leftPart !== undefined && <ChosenPart key="left" id={meta.id} value={leftPart} />}
-              {part !== undefined && part !== leftPart && <ChosenPart key="chosen" id={meta.id} value={part} />}
+              {leftPart !== undefined && <ChosenPart key="left" id={meta.id} value={leftPart} onFreed={toRound} />}
+              {part !== undefined && part !== leftPart && <ChosenPart key="chosen" id={meta.id} value={part} onFreed={toRound} />}
               {module.kept?.(progress) && <p class="g-kept">{module.kept(progress)}</p>}
               <TimeLeft meta={played} />
             </>

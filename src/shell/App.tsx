@@ -43,7 +43,8 @@ function UpdateNotice() {
 
 /** The button goes with the answer, whoever has asked, the player or the page: whoever had its focus goes on from the first shelf. */
 function toShelves() {
-  if (document.activeElement !== document.body) return;
+  // A little later: the player can have left the first page.
+  if (route.peek().page !== 'catalogue' || document.activeElement !== document.body) return;
   const heading = document.querySelector<HTMLElement>('.shelf h2');
   heading?.setAttribute('tabindex', '-1');
   heading?.focus({ preventScroll: true });

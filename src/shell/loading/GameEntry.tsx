@@ -21,7 +21,10 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
   useEffect(() => void openings.enter(card), [card]);
   // A small game that was missing comes by itself. A large one still waits for the player.
   const connection = useConnection((begun) => void openings.enterAgain(card, begun));
-  useWorkerTaking(() => void openings.enterAgain(card));
+  const pressed = useRef(false); // the attempt under way is one that the player has asked for: no other one follows it
+  useWorkerTaking(() => {
+    if (!pressed.current) void openings.enterAgain(card);
+  });
   const { box, had } = useKeptFocus();
   asked.current ||= had && opening.phase === 'open';
 
@@ -39,7 +42,10 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
   const ask = () => {
     asked.current = true;
     connection.asked();
-    void openings.ask(card);
+    pressed.current = true;
+    void openings.ask(card).then(() => {
+      pressed.current = false;
+    });
   };
   return (
     <main class="g-theme g-start">
