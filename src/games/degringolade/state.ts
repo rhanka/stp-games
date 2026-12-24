@@ -30,15 +30,15 @@ export const LEVELS: Readonly<Record<Level, { top: number; hold: number; skill: 
 
 /** Curves in 1 / metres. A thumb asks for a curve, not for a force: a bend is taken in the same way at any speed. */
 export const TURN = { wheels: 1 / 30, slideFrom: 1 / 75, slideTo: 1 / 17, most: 2.7 };
-/** Seconds of charge at which a slide gives one, two and three stages. A tight slide charges faster. */
-export const CHARGE = [0.55, 1.35, 2.35] as const;
+/** Seconds of charge at which a slide gives one, two and three stages: a good bend, held to its end, gives two; the longest ones, taken tight, give three. A tight slide charges faster. */
+export const CHARGE = [0.4, 0.85, 1.35] as const;
 /** Seconds, share of the top speed, and how much of the way to it is made at once. */
 export const BOOSTS: Readonly<Record<BoostId, { time: number; top: number; kick: number }>> = {
   one: { time: 0.7, top: 1.24, kick: 0.45 },
-  two: { time: 1.25, top: 1.3, kick: 0.6 },
-  three: { time: 1.95, top: 1.36, kick: 0.75 },
+  two: { time: 1.5, top: 1.3, kick: 0.6 },
+  three: { time: 2.4, top: 1.36, kick: 0.75 },
   start: { time: 1.3, top: 1.32, kick: 0.5 },
-  pad: { time: 0.95, top: 1.32, kick: 0.7 },
+  pad: { time: 0.6, top: 1.2, kick: 0.4 },
   trick: { time: 0.8, top: 1.27, kick: 0.6 },
   draft: { time: 0.9, top: 1.2, kick: 0.3 },
   can: { time: 1.5, top: 1.38, kick: 0.8 },
@@ -134,6 +134,10 @@ export interface Mind {
   goal: number;
   wait: number;
   rev: number;
+  /** Of the rival alone: seconds left of a door that it closes and of an answer to who has passed it, and when it may close the next door. */
+  door: number;
+  answer: number;
+  next: number;
 }
 
 export type EventType =

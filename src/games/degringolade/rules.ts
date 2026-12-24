@@ -5,7 +5,7 @@
 import { trackOf } from './circuits';
 import { clamp, createDice, DT, roll, sign } from './maths';
 import { ENERGY, isReady, under, usePower } from './powers';
-import { createMind, paceOf, think } from './rivals';
+import { createMind, paceOf, rivalOf, rivalPace, think } from './rivals';
 import {
   BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, LOST, note, NUT, type PilotId, type Race, REV, stageOf, TURN,
 } from './state';
@@ -57,10 +57,11 @@ export function step(race: Race, commands: readonly (Command | null)[]): void {
   if (before < 0 && race.time >= 0) note(race, 'go', -1);
   // Whom the computer waits for, or runs after: the first person of the race.
   const person = karts.findIndex((kart, seat) => commands[seat] && kart.finish === null);
+  const rival = rivalOf(person);
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];
-    const command = (kart.finish === null && commands[seat]) || think(race, track, seat);
-    const pace = commands[seat] ? 1 : paceOf(minds[seat], kart, person < 0 ? null : karts[person], LEVELS[race.level].pace);
+    const command = (kart.finish === null && commands[seat]) || think(race, track, seat, seat === rival ? karts[person] : null);
+    const pace = commands[seat] ? 1 : seat === rival ? rivalPace(minds[seat], kart, karts[person], LEVELS[race.level].pace, race.laps * track.length) : paceOf(minds[seat], kart, person < 0 ? null : karts[person], LEVELS[race.level].pace);
     if (race.time < 0) wait(kart, command);
     else drive(race, track, seat, command, pace, before < 0);
   }
@@ -142,7 +143,8 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
     kart.deep = clamp((pull * kart.slide + 1) / 2, 0, 1);
     wanted = kart.slide * (TURN.slideFrom + (TURN.slideTo - TURN.slideFrom) * kart.deep) * make.turn;
     const { charge } = kart;
-    if (!kart.air) kart.charge += DT * make.charge * (under(kart, 'vesper') ? 2 : 1) * (0.55 + 0.75 * kart.deep);
+    // By the metre and not by the second: a bend gives the same stages at any speed.
+    if (!kart.air) kart.charge += DT * (level.top / 39) * make.charge * (under(kart, 'vesper') ? 2 : 1) * (0.55 + 0.75 * kart.deep);
     if (stageOf(kart.charge) > stageOf(charge)) note(race, 'stage', seat, undefined, stageOf(kart.charge));
   } else {
     const far = Math.abs(pull);

@@ -11,16 +11,44 @@ import { read, type Track, wrap } from './track';
 export function createMind(seed: number, skill: number): Mind {
   const dice = createDice(seed);
   for (let i = 0; i < 5; i++) roll(dice);
-  return { dice, skill: clamp(skill + (roll(dice) - 0.5) * 0.3, 0, 1), lane: (roll(dice) - 0.5) * 1.4, until: 0, pull: 0, slide: false, goal: 1, wait: 1, rev: roll(dice) };
+  return { dice, skill: clamp(skill + (roll(dice) - 0.5) * 0.3, 0, 1), lane: (roll(dice) - 0.5) * 1.4, until: 0, pull: 0, slide: false, goal: 1, wait: 1, rev: roll(dice), door: 0, answer: 0, next: 0 };
 }
 
 /** 4 % at most, by the gap with the first person: nobody is waited for in plain sight. Out of sight, those ahead wait a little more: nobody races alone. */
 export const paceOf = ({ skill }: Mind, kart: Kart, person: Kart | null, pace: number): number =>
   pace + 0.035 * skill + (person ? clamp((person.s - kart.s) * 0.0005, -0.04, 0.04) - clamp((kart.s - person.s - 45) * 0.002, 0, 0.16) : 0);
 
+/** The rival of a person: who starts just before, and the same one in every race. */
+export const rivalOf = (person: number): number => (person < 0 ? -1 : person > 0 ? person - 1 : 1);
+
+/** It stays near, a little before: at most 12 % slower and 9 % faster. In the last 300 metres it has only what it is worth: the end is won, not given. */
+export function rivalPace({ skill, answer }: Mind, kart: Kart, person: Kart, pace: number, end: number): number {
+  const most = end - person.s < 300 ? 0.03 : 1;
+  return pace + 0.035 * skill + (answer > 0 ? 0.02 : 0) + clamp((person.s + 5 - kart.s) * 0.003, -Math.min(most, 0.12), Math.min(most, 0.09));
+}
+
+/** It closes the door once to who comes behind, then leaves it open for a while: the other side is free. Who has passed it is followed, and it dives out of the draft. */
+function duel(race: Race, mind: Mind, kart: Kart, person: Kart, goal: number): number {
+  const gap = kart.s - person.s;
+  mind.door = Math.max(0, mind.door - DT);
+  mind.answer = Math.max(0, mind.answer - DT);
+  if (gap > 3 && gap < 20 && person.vs > kart.vs - 2 && race.time > mind.next) {
+    mind.door = 1.1;
+    mind.next = race.time + 3.5 + 2 * roll(mind.dice);
+  }
+  // Just passed.
+  if (gap < 0 && gap > -4 && mind.answer === 0 && person.finish === null) {
+    mind.answer = 5;
+    mind.wait = Math.min(mind.wait, 0.4);
+  }
+  if (mind.door > 0) return person.d;
+  return mind.answer > 0 && gap < -9 && gap > -40 ? person.d : goal;
+}
+
 const command: Command = { pull: 0, slide: false, use: false, held: false };
 
-export function think(race: Race, track: Track, seat: number): Command {
+/** `person`: whom this one is the rival of. */
+export function think(race: Race, track: Track, seat: number, person: Kart | null = null): Command {
   const kart = race.karts[seat];
   const mind = race.minds[seat];
   const { dice, skill } = mind;
@@ -54,6 +82,7 @@ export function think(race: Race, track: Track, seat: number): Command {
     }
   }
   for (const pad of track.pads) if (wrap(track, pad.s - at) < 60 * (0.4 + skill) && Math.abs(pad.d - kart.d) < 6) goal = pad.d;
+  if (person) goal = duel(race, mind, kart, person, goal);
   // What is in the way: the ones who see it well go round it.
   for (const body of race.bodies) {
     const far = body.s - kart.s;
