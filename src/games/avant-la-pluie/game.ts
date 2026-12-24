@@ -111,15 +111,23 @@ export class Rain implements GameInstance {
       this.again = 0;
       this.chapter!.value = this.chapterNow();
     } else this.again = Math.min(9, this.again + 1);
+    const before = this.level;
     this.level = this.levelNow();
     this.sky = startSky(this.ctx.random, this.level);
     this.home = [];
     this.ended = null;
     this.idle = 0;
     this.watered.fill(Infinity);
-    this.repaired = won ? texts.news[this.part] : texts.again;
+    this.repaired = won ? this.newsAfter(before) : this.level.full > before.full ? texts.kinder : texts.again;
     this.keep(this.sky);
     this.tell();
+  }
+
+  /** What this shower has that the last one had not; '' when nothing is new. */
+  private newsAfter({ blankets, moves }: Level): string {
+    const { level } = this;
+    if (level.moves > moves) return texts.moves;
+    return level.blankets <= blankets ? '' : blankets === 0 ? texts.blanket : texts.blankets;
   }
 
   private keep(sky: Sky): void {

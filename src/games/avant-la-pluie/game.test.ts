@@ -98,12 +98,28 @@ it('follows with three showers: the flowers stay, and a lost shower starts again
   advance(lost, 6);
   expect(lost.outcome.value).toBeNull();
   expect(lost.shown()).toMatchObject({ part: 1, flowers: 1, full: 5 });
-  expect(lost.status.value).toBe('On recommence cette averse, le vent est plus doux.');
+  expect(lost.status.value).toBe('On recommence : il faut une goutte de plus pour la pluie.');
   expect(start(lost.saves.value, day).shown()).toMatchObject({ part: 1, full: 5, things: lost.shown().things });
   const last = start('2.1/.....b......|2323|1|11', day);
   touch(last, 5);
   advance(last, 6);
   expect(last.outcome.value).toEqual({ result: 'won', message: 'Bravo, trois averses et tout est au sec !' });
+});
+
+it('says what is new in a shower, and nothing when nothing is', () => {
+  const after = (line: string, place: number, niveau: string) => {
+    const game = start(line, { duree: 'journee', niveau });
+    touch(game, place);
+    advance(game, 6);
+    return game.status.value;
+  };
+  const [LAST, WET] = ['.....b......|2323|1|11', 'ab..a.......|XX00|0|5'];
+  expect(after(`0.0/${LAST}`, 5, 'facile')).toContain('Voici une couverture');
+  expect(after(`0.0/${LAST}`, 5, 'moyen')).toContain('Encore une couverture');
+  expect(after(`0.0/${LAST}`, 5, 'difficile')).toContain('choisis une chose');
+  expect(after(`1.0/${LAST}`, 5, 'difficile')).toContain('changent de place');
+  expect(after(`0.2/${WET.replace('XX', '50')}`, 1, 'facile')).toContain('une goutte de plus');
+  expect(after(`0.3/${WET.replace('XX', '60')}`, 1, 'facile')).toBe('On recommence cette averse.');
 });
 
 it('moves two clouds one towards the other, then changes their places', () => {
