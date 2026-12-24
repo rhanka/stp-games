@@ -149,6 +149,12 @@ export const offersElsewhere = (play: Play): readonly Offer[] =>
 export const joins = (play: Play): readonly Step[] =>
   (play.scenario.bag ?? []).filter((step) => !truths(play).has(step.id) && holds(step.needs, truths(play)));
 
+/** What the help lists: two things of the bag that go together, then each step with hints that is seen and not done, those of this place first. */
+export const helped = (play: Play): readonly Step[] => [...new Set([
+  ...(play.scenario.bag ?? []).filter(({ id, uses }) => !truths(play).has(id) && uses!.every((one) => truths(play).has(one))),
+  ...[...offers(play), ...offersElsewhere(play)].filter(({ step, state }) => state !== 'done' && step.hints).map(({ step }) => step),
+])];
+
 /** Every clue of `from` is known. */
 export const ready = (play: Play, step: Step): boolean => holds(step.ask?.from, truths(play));
 
@@ -221,7 +227,7 @@ export function resultOf(play: Play): Result {
 
 // 5. To play
 
-/** The scenario at its easy level: the same places and the same steps, so that a saved round reads both. Null when it has one level only. */
+/** The scenario at its easy level: the same places and the same steps, so that a saved round reads both. Null when it has one level only. A story with `hard` steps goes through shorter.ts first. */
 export function easier(scenario: Scenario): Scenario | null {
   const [steps, facts] = [scenario.scenes.flatMap((scene) => scene.steps ?? []), Object.values(scenario.facts)];
   if (![...steps, ...facts].some(({ easy }) => easy)) return null;

@@ -10,7 +10,7 @@ import { controlOf, type Gesture, gestureOf } from './moves';
 import './narrative.css';
 import { type AskProps, Drawing, leftOf, type Playing, type Props, say, type SheetProps, STEP } from './parts';
 import { LITTLE, VIEW } from './picture';
-import { joins, known, offers, offersElsewhere, type Offer, optionsOf, places, type Play, priceOf, quests, ready, sceneOf, shownOf, truths, isPuzzle } from './rules';
+import { helped, joins, known, offers, type Offer, optionsOf, places, type Play, priceOf, quests, ready, sceneOf, shownOf, truths } from './rules';
 import { texts } from './texts';
 
 export const panelOf = (table: Table): ComponentType<PanelProps> => ({ act }) => <Panel table={table} act={act} />;
@@ -330,16 +330,13 @@ function Book({ table }: { table: Table }) {
   );
 }
 
-/** The open puzzles, those of this place first. Then the rungs of one of them. */
+/** The steps with hints that are to be done. Then the rungs of one of them. */
 function Help({ table, act, step }: Props & { step: Step | null }) {
   const { play: { value: play }, scenario } = table;
   const [sure, setSure] = useState(false);
   const { hint: prices } = clockOf(scenario);
   if (!step) {
-    const seen = truths(play);
-    const stuck = [...new Map([...offers(play), ...offersElsewhere(play)].filter(({ step: one, state }) => state !== 'done' && isPuzzle(one) && one.hints).map(({ step: one }) => [one.id, one])).values()];
-    const doing = (scenario.bag ?? []).filter((one) => !seen.has(one.id) && one.uses!.every((id) => seen.has(id)));
-    const list = [...doing, ...stuck];
+    const list = helped(play);
     return (
       <>
         <p>{list.length ? texts.stuck : texts.nothingStuck}</p>
@@ -463,9 +460,11 @@ function GestureOf({ table, act, gesture }: Props & { gesture: Gesture }) {
   const { value: lacks } = table.lacks;
   void table.arrived.value;
   const { turn: Turn, listen: Listen } = table.gestures;
+  const Shadow = gesture.kind === 'shadow' && table.gestures[gesture.by];
   const playing = table.playing();
   if (gesture.kind === 'turn' && Turn) return <Turn table={table} act={act} gesture={gesture} />;
   if (gesture.kind === 'listen' && Listen) return <Listen table={table} act={act} gesture={gesture} />;
+  if (gesture.kind === 'shadow' && Shadow) return <Shadow table={table} act={act} gesture={gesture} />;
   if (gesture.kind !== 'look') {
     if (gesture.kind === 'search' && playing && !lacks) return <InPicture table={table} act={act} gesture={gesture} playing={playing} />;
     const isSearch = gesture.kind === 'search';

@@ -261,6 +261,12 @@ test('the places of an adventure have a room and may have hints', () => {
   says(adventure((yard) => { yard.closed = { N: { fr: 'Fermé.' } }; }), /^cour\.closed\.N: no text in en/);
 });
 
+test('hints that nobody could ask for are refused', () => {
+  says(changed((_s, yard) => { yard.hints = hints; }), /^cour: the help has the hints of the steps/);
+  says(changed((_s, yard) => { yard.steps[0].hints = hints.slice(1); }), /^pot: a puzzle needs three hints/);
+  assert.deepEqual(changed((_s, yard) => { yard.steps[0].hints = hints; }).errors, []);
+});
+
 test('one screen: two roles can share every place and each hold a part of the clues', () => {
   const pair = (change: (s: Loose) => void) => changed((s, yard) => {
     s.players = '1-2';

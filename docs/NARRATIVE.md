@@ -187,6 +187,10 @@ A step can have `easy`, with its own `ask`, `hints` or `wrong`, and a fact its o
 game then offers « Niveau », « Moyen » by default. The places and the steps are the same at both levels, so that a saved round reads either. `check` proves the two stories, and starts what
 it says of the second one with `easy level:`.
 
+A step with `hard: true` is not in the easy story, nor is anything that only it gives: the conditions, texts and quests that name it do without it. So a long story can have a
+shorter way for the younger players. A saved round keeps its level, and a picture reads it in `see.easy`. `easy` can also replace `gives` and `reply`, a `Move` of the kind
+`shadow` has `easy.stage`, and `clock.easy` has the `penalty` and the `hint` of that level. The title gives `shorter` of `shorter.ts`: the others do not carry it.
+
 ### The part `play`
 
 What the screen adds to the texts. The proof of the way does not depend on it.
@@ -203,7 +207,7 @@ interface Staging {
     most?: number;                // of one step, hints included
     end?: { inTime: Text; over: Text }; // one sentence for the end, instead of a rank
   };
-  page?: string[];                // places left by their own step only, and not entered again
+  page?: string[];                // places left by their own step only, and not entered again; or the first page of the end, whose texts then come later
   rest?: { scene: string; text: Text }; // a good moment for a break
   moves?: Record<string, Move>;   // what the hand does, by step
 }
@@ -222,6 +226,7 @@ A `Move` has a `kind`, and members for the page. `gesture`, `parts`, `sees` and 
 | `move` | a light over a dark picture, until each thing has been seen | `picture`, `alt`, `finds`: `x` and `y` from 0 to 100, and a name |
 | `move`, `how: 'reach'` | a thing that hangs, led by the finger to its place | the same, one find, and `from` |
 | `move`, `how: 'throw'` | a thing pulled back like a sling, then let go; a miss is free and shows the whole way | the same |
+| `shadow` | things and a lamp to move until their shadow fills an outline: `src/shadows/`, whose stages the title gives with `shadowsOf(stages)`, as `shadow` in `gestures.ts` or as `walls` in `laterGestures.ts` | `stage`, `easy.stage`, and `waits` for one of `walls` |
 | `listen` | a sequence, heard and shown | `notes`: `long`, `short`, `low`, `middle`, `high`, `rest`; `watch` for a light, without a sound |
 
 A title names the gestures and the controls that its story needs in its own `gestures.ts`, one import for each: a game never loads those of another. `checkPictures` compares the list with the
