@@ -3,6 +3,9 @@
  * returns what the loudspeakers would have received. The compressor follows the curve and the make-up gain of the Web Audio
  * specification with a simpler detector, so levels are close to those of a browser, not equal to them.
  */
+export { CEILING } from './mixer';
+export { turnsOf } from './player';
+
 type Event = { kind: 'set' | 'line' | 'target'; time: number; value: number; constant: number };
 
 const BLOCK = 128;

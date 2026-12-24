@@ -9,7 +9,7 @@ import { PATH, type Reward, type TrailId } from './path';
 import type { Tones } from './tones';
 import { drawTrail, drawTrail3D } from './trails';
 import { drawSprite, type Painted, pictureOf } from './view';
-import { worldOf } from './worlds';
+import { knownWorld } from './worlds/known';
 
 /** Specks that stand for a trail. */
 const SPECKS = 7;
@@ -36,9 +36,9 @@ export function drawFlatWake(r: Renderer, id: TrailId, x: number, y: number, siz
 }
 
 const paintOf = (reward: Reward): Paint =>
-  reward.type === 'hat' ? HAT_PAINT : reward.type === 'thing' ? HOUSE_PAINT : reward.type === 'world' ? worldOf(reward.id).paint : {};
+  reward.type === 'hat' ? HAT_PAINT : reward.type === 'thing' ? HOUSE_PAINT : reward.type === 'world' ? knownWorld(reward.id).paint : {};
 const twinOf = (reward: Reward): Twin | null =>
-  reward.type === 'hat' ? HATS[reward.id] : reward.type === 'thing' ? HOUSE[reward.id] : reward.type === 'world' ? worldOf(reward.id).blocks[3] : null;
+  reward.type === 'hat' ? HATS[reward.id] : reward.type === 'thing' ? HOUSE[reward.id] : reward.type === 'world' ? knownWorld(reward.id).blocks[3] : null;
 
 /** Size that fits a thing on a stone of the path. */
 function sizeOf(reward: Reward): number {
@@ -63,6 +63,8 @@ interface Gift {
 export interface Gifts {
   /** Call it when the theme changes: everything is painted again. */
   retone(tones: Tones): void;
+  /** Everything is made again: a world has come, with its things. */
+  forget(): void;
   /** The reward of a step of the path, on the origin of the group. Dark until the step is reached. */
   draw3d(r3: Renderer3D, step: number, open: boolean, turn: number, clock: number): void;
   draw(r: Renderer, step: number, open: boolean, x: number, y: number, cube: number, clock: number): void;
@@ -92,6 +94,9 @@ export function createGifts(look: Look): Gifts {
   return {
     retone(next) {
       tones = next;
+      gifts.length = 0;
+    },
+    forget() {
       gifts.length = 0;
     },
     draw3d(r3, step, open, turn, clock) {

@@ -286,8 +286,6 @@ export const marche: WorldData = {
   course: { turns: 0.4, traps: ['bridges', 'slants'] },
   texts: {
     fr: {
-      name: 'Marché sous la pluie',
-      record: 'au marché',
       ahead: {
         meadow: 'Place devant : un endroit sûr.',
         path: 'Rue devant : évite les étals.',
@@ -298,11 +296,8 @@ export const marche: WorldData = {
       chapters: { twist: 'Demi-tours', veil: 'Grosse averse' },
       giant: 'Escargot géant',
       splash: 'Plouf ! De toute façon, il pleuvait.',
-      twist: 'Au marché, des étals font demi-tour : un rond de lumière montre de quel côté ils vont repartir.',
     },
     en: {
-      name: 'Market in the rain',
-      record: 'at the market',
       ahead: {
         meadow: 'Square ahead: a safe place.',
         path: 'Street ahead: mind the stalls.',
@@ -313,7 +308,6 @@ export const marche: WorldData = {
       chapters: { twist: 'There and back', veil: 'Heavy shower' },
       giant: 'Giant snail',
       splash: 'Splash! It was raining anyway.',
-      twist: 'At the market, some stalls turn back: a ring of light shows which way they will go next.',
     },
   },
   light: {

@@ -4,12 +4,12 @@ import { advance, createRecordingRenderer, createTestContext, press, STEP, tap }
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { chapterAt } from './chapters';
 import { createCounter } from './feats';
-import module from './index';
 import { VIEW } from './layout';
 import { progress } from './progress';
 import { COLUMNS, createWorld, ensureRows, findCrossing, FLIGHT, type Lane, type Meadow, openColumns, type Pace, requestHop, stepWorld, type World } from './rules';
 import { piecesOf } from './pieces';
 import { aloftIn } from './stage';
+import { module } from './testing';
 import { fr } from './texts';
 import { worldOf, WORLDS } from './worlds';
 
