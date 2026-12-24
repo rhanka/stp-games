@@ -25,8 +25,8 @@ const spread = (i: number, by: number): number => (i * by + 0.37) % 1;
 const [A, B, C] = [0.6180339, 0.7548777, 0.5698403];
 
 /** What is written or pressed over the picture. */
-const kept = ({ wide, hud, width, buttons }: Layout): Rect[] => (wide ? [{ ...hud, ...LIVES }, ...buttons] : [{ x: 0, y: 0, width, height: HUD_HEIGHT }]);
-const isIn = (x: number, y: number, by: number) => (box: Rect) => x > box.x - by && x < box.x + box.width + by && y > box.y - by && y < box.y + box.height + by;
+export const kept = ({ wide, hud, width, buttons }: Layout): Rect[] => (wide ? [{ ...hud, ...LIVES }, ...buttons] : [{ x: 0, y: 0, width, height: HUD_HEIGHT }]);
+export const isIn = (x: number, y: number, by: number) => (box: Rect) => x > box.x - by && x < box.x + box.width + by && y > box.y - by && y < box.y + box.height + by;
 
 const tallOf = (size: number): number => 0.75 + 0.45 * size;
 

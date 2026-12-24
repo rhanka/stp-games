@@ -8,14 +8,16 @@ import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { CAST, HALO, Pen, REACH, type Figure, type MothPose, type PlayerPose } from './cast';
 import { HEDGE, UPRIGHT } from './layout';
 import { CAPTURE_RADIUS, CAUGHT_TIME, createWorld, queueDirection, stepWorld, STIR_TIME, type MothKind } from './rules';
-import { drawScene, mothPose, paletteFor, playerPose } from './view';
-import { createView3D, mothSize } from './view3d';
+import night from './parts/foret';
+import { drawScene, hunterSize, mothPose, mothSize, paletteFor, playerPose } from './view';
+import { createView3D } from './view3d';
 
 const CORRIDOR = 1 - HEDGE;
 type AnyPose = PlayerPose & MothPose;
 const POSES: AnyPose[] = [0, 0.5, 1].flatMap((open) => [-1, 0, 1].map((beat) => ({ open, beat, light: 1, curled: false, awake: open === 1 })))
   .concat([0, 0.6].map((open) => ({ open, beat: 0, light: 0, curled: true, awake: false })));
 const FIGURES: [string, Figure<AnyPose>][] = [['player', CAST.player], ...Object.entries(CAST.moths)];
+const NIGHT: [string, Figure<AnyPose>][] = [['drone', night.cast.player], ...Object.entries(night.cast.moths)];
 
 interface Extent { width: number; reach: number }
 const extent = (points: readonly (readonly [number, number])[]): Extent => ({
@@ -75,7 +77,7 @@ const alike = (a: boolean[], b: boolean[]) => a.filter((on, i) => on && b[i]).le
 const FLYING: AnyPose = { open: 1, beat: 0, light: 1, curled: false, awake: true };
 
 describe('those who fly in the garden', () => {
-  it.each(FIGURES)('%s stays in the middle of a corridor, wings included, in both views and whichever way it turns', (_, figure) => {
+  it.each([...FIGURES, ...NIGHT])('%s stays in the middle of a corridor, wings included, in both views and whichever way it turns', (_, figure) => {
     expect(REACH * UPRIGHT.player).toBeLessThan(CORRIDOR / 2);
     for (const pose of POSES) {
       for (const measure of [flat, solid]) expect(measure(figure, pose).reach).toBeLessThan(REACH);
@@ -98,10 +100,18 @@ describe('those who fly in the garden', () => {
   it('draws a moth asleep half as large again in 3D, inside its corridor, and back to its size awake', () => {
     expect(mothSize(1)).toBe(1);
     expect(mothSize(0)).toBe(1.5);
-    for (const [name, figure] of FIGURES.slice(1)) {
+    for (const [name, figure] of [...FIGURES.slice(1), ...NIGHT.slice(1)]) {
       for (const open of [0, 0.4, 0.5, 0.6]) {
         const { reach } = solid(figure, { open, beat: 0, light: 1, curled: false, awake: false });
         expect(reach * mothSize(open), `${name}, open ${open}`).toBeLessThan(CORRIDOR / 2);
+      }
+    }
+    for (const [name, figure] of NIGHT.slice(1)) {
+      for (const open of [0, 0.5, 0.8, 1]) {
+        for (const measure of [flat, solid]) {
+          const { reach } = measure(figure, { open, beat: 0, light: 1, curled: false, awake: open === 1 });
+          expect(reach * hunterSize(open, UPRIGHT.player), `${name}, open ${open}`).toBeLessThan(CORRIDOR / 2);
+        }
       }
     }
     // Its body in the scene of a round, asleep then awake.
@@ -133,8 +143,8 @@ describe('those who fly in the garden', () => {
     expect(HALO.player).toBeGreaterThan(CAPTURE_RADIUS);
   });
 
-  it('tells the moths apart without their colours: no two share the same wings', () => {
-    const outlines = Object.values(CAST.moths).map((figure) => outline(figure as Figure<AnyPose>, FLYING));
+  it.each([['garden', CAST], ['night forest', night.cast]])('tells the hunters of the %s apart without their colours: no two share the same outline', (_, cast) => {
+    const outlines = Object.values(cast.moths).map((figure) => outline(figure as Figure<AnyPose>, FLYING));
     outlines.forEach((a, i) => outlines.slice(i + 1).forEach((b) => expect(alike(a, b)).toBeLessThan(0.75)));
   });
 

@@ -4,6 +4,7 @@ import type { GameModule, GameOption } from '../core/contract';
 import { partOf } from '../core/parts';
 import { createSession } from '../core/session';
 import { rulesFor } from '../core/words';
+import { chosenAge } from './catalogue/age';
 import type { GameCard } from './catalogue/card';
 import { GameTags } from './catalogue/GameTags';
 import { playedAs } from './catalogue/organise';
@@ -46,7 +47,7 @@ interface GamePageProps {
 /** Presentation and options of a game, then the round itself. */
 export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const { meta } = module;
-  const form = useMemo(() => createStartForm(meta), [meta]);
+  const form = useMemo(() => createStartForm(meta, chosenAge.peek(), saved.of(meta.id).round?.options), [meta]);
   const rules = useMemo(() => createRoundRules(meta, form.options), [meta, form]);
   const spoken = useRef<Voice | null>(null);
   const session = useMemo(() => createSession(module, { policy: rules.policy, sound: sound.effect, progress: () => saved.of(meta.id).progress ?? '', acted: () => spoken.current?.acted() }), [module, rules]);
@@ -67,8 +68,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const part = partOf(module, options);
   const isHere = (value: string | undefined) => value === undefined || openings.part(meta.id, value).value === 'open';
   const isReady = isHere(part);
-  /** The saved round goes on with its own options, so with its own part, whatever the form shows. */
-  const left = round && { ...options, ...round.options };
+  /** The saved round goes on with its own options, so with its own part, whatever the form shows: only its look can be another one. */
+  const left = round && form.ofKept(round.options);
   const leftPart = left && partOf(module, left);
   const canResume = round ? isHere(leftPart) : isReady;
   const start = () => {

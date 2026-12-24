@@ -102,7 +102,7 @@ async function shareAt(page: Page, id: string, step: number): Promise<number> {
   return share;
 }
 /** An empty still picture left 0.24 of the canvas, for what moves; a good one 0.95. */
-const DRAWN = 0.4;
+const DRAWN = 0.55;
 
 // A slow device shows what never moves from a picture that it keeps. A test of the calls saw nothing when this picture came out empty: this one reads the screen.
 test.describe('a still picture reaches the screen', () => {

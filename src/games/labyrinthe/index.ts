@@ -4,7 +4,8 @@ import { worded } from '../../core/words';
 import { FluidRenderer } from '../../gl3d/fluid';
 import { FIELD_HEIGHT, HEDGE, layoutFor, mazeLayout, padAt, UPRIGHT, VIEW } from './layout';
 import { createWorld, queueDirection, stepWorld, STIR_TIME, type Dir, type LevelId, type World } from './rules';
-import { texts } from './texts';
+import type { Skin } from './skin';
+import { texts, type Texts } from './texts';
 import { drawScene } from './view';
 import { createView3D } from './view3d';
 import { LOOK } from './wait';
@@ -23,6 +24,7 @@ const meta: GameMeta = {
   energy: 'lively',
   view: VIEW,
   wide: { height: VIEW.height },
+  parts: { option: 'decor', only: ['foret'] },
   options: [
     {
       id: 'niveau',
@@ -33,6 +35,15 @@ const meta: GameMeta = {
         { value: 'difficile', label: texts.levels.hard },
       ],
       default: 'facile',
+    },
+    {
+      id: 'decor',
+      label: texts.setting,
+      choices: [
+        { value: 'jardin', label: texts.settings.garden },
+        { value: 'foret', label: texts.settings.forest, ages: ['11-14', '15'] },
+      ],
+      default: 'jardin',
     },
     {
       id: 'vue',
@@ -63,19 +74,21 @@ const SOON = 0.4;
 const isDir = (value: string): value is Dir =>
   value === 'up' || value === 'down' || value === 'left' || value === 'right';
 
-function conclude(world: World): Outcome {
+function conclude(world: World, say: Texts): Outcome {
   if (world.result === 'won') {
-    return { result: 'won', score: world.score, message: texts.wonOutcome };
+    return { result: 'won', score: world.score, message: say.wonOutcome };
   }
-  return { result: 'lost', score: world.score, message: texts.lostOutcome(world.totalCollected, world.score) };
+  return { result: 'lost', score: world.score, message: say.lostOutcome(world.totalCollected, world.score) };
 }
 
 function create(ctx: GameContext): GameInstance {
   const level: LevelId = ctx.options.niveau === 'moyen' || ctx.options.niveau === 'difficile' ? ctx.options.niveau : 'facile';
   const world = createWorld(ctx.random, level);
-  const solid = ctx.options.vue === '3d' ? createView3D(world) : null;
+  const skin = (ctx.part as Skin | undefined) ?? null;
+  const say: Texts = { ...texts, ...skin?.words };
+  const solid = ctx.options.vue === '3d' ? createView3D(world, skin) : null;
   let layout = UPRIGHT;
-  const status = signal(worded(texts.ready));
+  const status = signal(worded(say.ready));
   const score = signal(world.score);
   const outcome = signal<Outcome | null>(null);
   const held = new Set<Dir>();
@@ -112,22 +125,22 @@ function create(ctx: GameContext): GameInstance {
 
   function refreshStatus(): void {
     if (world.announce === 'bonusStart') {
-      notice = texts.bonusStart;
+      notice = say.bonusStart;
       noticeUntil = clock + NOTICE_TIME;
     } else if (world.announce === 'bonusEnd') {
-      notice = texts.bonusEnd;
+      notice = say.bonusEnd;
       noticeUntil = clock + NOTICE_TIME;
     }
-    if (world.phase === 'ready') status.value = asked && askedFor > SOON ? texts.soon : worded(texts.ready);
-    else if (world.phase === 'caught' && world.caughtBy) status.value = texts.caught(texts.mothNames[world.caughtBy]);
+    if (world.phase === 'ready') status.value = asked && askedFor > SOON ? say.soon : worded(say.ready);
+    else if (world.phase === 'caught' && world.caughtBy) status.value = say.caught(say.mothNames[world.caughtBy]);
     else if (world.phase === 'rest') {
-      status.value = world.pending === 'nextWave' ? texts.waveClear : texts.respawn;
+      status.value = world.pending === 'nextWave' ? say.waveClear : say.respawn;
     } else if (world.phase === 'over') {
-      status.value = world.result === 'won' ? texts.wonStatus : texts.lostStatus;
+      status.value = world.result === 'won' ? say.wonStatus : say.lostStatus;
     } else if (clock < noticeUntil) status.value = notice;
-    else if (world.announce === 'waveClear') status.value = texts.waveClear;
-    else if (world.lightsLeft !== lastLights) status.value = texts.lightsLeft(world.lightsLeft);
-    else if (lastPhase !== world.phase) status.value = texts.lightsLeft(world.lightsLeft);
+    else if (world.announce === 'waveClear') status.value = say.waveClear;
+    else if (world.lightsLeft !== lastLights) status.value = say.lightsLeft(world.lightsLeft);
+    else if (lastPhase !== world.phase) status.value = say.lightsLeft(world.lightsLeft);
   }
 
   /** What the last step brings. The lights are silent: there is one at each place. */
@@ -215,7 +228,7 @@ function create(ctx: GameContext): GameInstance {
     score.value = world.score;
     if (world.phase === 'over') {
       endTimer += dt;
-      if (endTimer >= END_TIME) outcome.value = conclude(world);
+      if (endTimer >= END_TIME) outcome.value = conclude(world, say);
     }
   }
 
@@ -241,7 +254,7 @@ function create(ctx: GameContext): GameInstance {
     render(r) {
       const pressed = gesture?.pad ?? [...held].at(-1) ?? null;
       if (solid) solid.drawOver(r, pressed);
-      else drawScene(r, world, pressed, layout);
+      else drawScene(r, world, pressed, layout, skin);
     },
     render3d: solid ? (r3) => {
       const looks = r3.settled === false;
