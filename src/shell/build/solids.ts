@@ -41,7 +41,7 @@ function viewOf(game: { render(r: Renderer): void }, area: { x: number; y: numbe
       opacity: (value) => r.opacity(value),
       clear: (color) => r.clear(color),
       rect: (x, y, w, h, color, { radius = 0, rotation = 0, stroke = 0 } = {}) => r.rect(X(x), Y(y), w * s, h * s, color, { radius: radius * s, rotation, stroke: stroke * s }),
-      circle: (x, y, radius, color, { stroke = 0 } = {}) => r.circle(X(x), Y(y), radius * s, color, { stroke: stroke * s }),
+      circle: (x, y, radius, color, { stroke = 0, halo } = {}) => r.circle(X(x), Y(y), radius * s, color, { stroke: stroke * s, halo }),
       line: (x1, y1, x2, y2, w, color) => r.line(X(x1), Y(y1), X(x2), Y(y2), w * s, color),
       poly: (points, color) => r.poly(points.map((value, i) => (i % 2 ? Y(value) : X(value))), color),
       text: (value, x, y, size, color, options) => r.text(value, X(x), Y(y), size * s, color, options),
