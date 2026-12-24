@@ -1,9 +1,13 @@
 // A small game that is only a list of pixels: a sprite that the gestures move, and another one that moves by itself.
 import type { Page } from '@playwright/test';
 import { afterEach, expect, test, vi } from 'vitest';
+import { FluidMeter, STEPS } from '../src/gl3d/fluidMeter';
+import type { Store } from '../src/gl3d/quality';
+import { SCALED_STEPS } from '../src/gl3d/scaled';
+import { createImageStore } from '../src/shell/image';
 import { Driver } from './driver';
 import type { Pixels } from './pixels';
-import { expectAnswer, holdTime, TURNS } from './twins';
+import { expectAnswer, holdTime, keptBySlow, TURNS } from './twins';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -119,7 +123,7 @@ test('the speed of the device is held with the time of the round', () => {
   vi.stubGlobal('localStorage', { clear: () => {}, setItem: () => {} });
   vi.stubGlobal('performance', { now: () => real });
   vi.stubGlobal('crypto', { getRandomValues: (array: Uint32Array) => array });
-  holdTime({ frame: 100, image: 'image' });
+  holdTime({ frame: 100, kept: {} });
   real = 2000;
   expect(performance.now()).toBe(2000); // no round yet
 
@@ -144,4 +148,18 @@ test('the speed of the device is held with the time of the round', () => {
   let readings = 0;
   while (performance.now() < until) readings++;
   expect(readings).toBeGreaterThan(1000);
+});
+
+test.each([['of fast action', STEPS], ['whose camera goes forward', SCALED_STEPS]])('a game %s has its lightest picture from the first frame, and keeps it', (_, steps) => {
+  const kept = new Map(Object.entries(keptBySlow('ski')));
+  const store = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) };
+  const meter = new FluidMeter('ski', undefined, store as Store, steps);
+  meter.image = createImageStore('ski', () => store as unknown as Storage).choice.value;
+  expect(meter.image).toBe('fluide');
+  meter.begin();
+  // The held clock tells almost nothing of each frame.
+  for (let i = 0; i < 200; i++) {
+    expect(meter.level).toBe('plain');
+    expect(meter.add(0.002)).toBe(false);
+  }
 });
