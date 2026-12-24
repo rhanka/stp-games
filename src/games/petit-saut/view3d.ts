@@ -128,8 +128,8 @@ interface Built {
   glow: number;
 }
 
-/** The models of one world, built once for the round. */
-interface Models {
+/** The things of one world. Only their colours change, with the theme. */
+interface Things {
   blocks: Record<Kind, Built>;
   carts: Map<number, Built>;
   floats: Map<number, Built>;
@@ -141,6 +141,14 @@ interface Models {
   traps: Partial<Record<TrapKind, Built>>;
   wall: Built | null;
   lantern: Built;
+  /** All of the above. */
+  all: Built[];
+  /** The theme whose colours they have. */
+  painted: Theme | null;
+}
+
+/** With the bodies of the round. */
+interface Models extends Things {
   flyer: BuiltRig;
   hero: BuiltRig;
   kite: Model;
@@ -153,8 +161,8 @@ const cartKey = (size: number, kind: Kind, belt: boolean) => size * 100 + kind *
 const floatKey = (size: number, dives: boolean) => size * 100 + (dives ? 1 : 0);
 const KIND_LIST: readonly Kind[] = [1, 2, 3];
 
-/** All of them before the round: none is made while it goes on, when a picture would be late. `full`: the round can fill the screen of a phone. */
-function buildModels(data: WorldData, look: Look, hero: HeroId, hat: HatId | null, full: boolean): Models {
+/** `full`: the round can fill the screen of a phone. */
+function buildThings(data: WorldData, look: Look, full: boolean): Things {
   /** The camera stands in front of the things, and above them. Only what goes both ways is turned around. */
   const make = (prop: Prop, seen: Seen = 'front', flies = false): Built => {
     const model = build(prop, look, seen);
@@ -174,7 +182,7 @@ function buildModels(data: WorldData, look: Look, hero: HeroId, hat: HatId | nul
   for (const dives of data.course.dives ? [false, true] : [false]) {
     for (const size of LOG_SIZES) floats.set(floatKey(size, dives), make(data.float(size, dives), 'above'));
   }
-  return {
+  const things = {
     blocks: { 1: make(data.blocks[1], 'front', true), 2: make(data.blocks[2], 'front', true), 3: make(data.blocks[3], 'front', true) },
     carts,
     floats,
@@ -186,6 +194,26 @@ function buildModels(data: WorldData, look: Look, hero: HeroId, hat: HatId | nul
     traps: Object.fromEntries(Object.entries(data.traps).map(([kind, prop]) => [kind, make(prop, 'all')])),
     wall: data.wall ? make(data.wall) : null,
     lantern: make(LANTERN),
+  };
+  const { blocks, decor, sides, behind, far, spring, traps, wall, lantern } = things;
+  const all = [...Object.values(blocks), ...carts.values(), ...floats.values(), ...decor, ...sides, ...behind, ...far, lantern, spring, ...Object.values(traps), ...(wall ? [wall] : [])];
+  return { ...things, all, painted: null };
+}
+
+/** The things of the last two rounds that were not alike: to play again does not make them again. */
+const kept: { data: WorldData; look: Look; full: boolean; things: Things }[] = [];
+
+function thingsOf(data: WorldData, look: Look, full: boolean): Things {
+  const at = kept.findIndex((one) => one.data === data && one.look === look && one.full === full);
+  const one = at < 0 ? { data, look, full, things: buildThings(data, look, full) } : kept.splice(at, 1)[0];
+  kept.unshift(one);
+  kept.length = Math.min(kept.length, 2);
+  return one.things;
+}
+
+/** All of them before the round: none is made while it goes on, when a picture would be late. */
+function buildBodies(data: WorldData, look: Look, hero: HeroId, hat: HatId | null): Omit<Models, keyof Things> {
+  return {
     flyer: buildRig(data.flyer.rig, look),
     hero: buildRig(wearing(hero, hat).rig, look),
     kite: buildKite(look),
@@ -264,7 +292,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
   });
   let camera = cameraFor();
   lift();
-  const models = buildModels(data, look, hero, hat, full);
+  const things = thingsOf(data, look, full);
+  const models: Models = { ...things, ...buildBodies(data, look, hero, hat) };
   const pose = createPose();
   const wings = createPose();
   const { sun } = data.light;
@@ -322,16 +351,15 @@ export function createView3D(world: World, init: ViewInit): View3D {
     scene = {
       background: sky, light: sun, ambient: data.light.ambient - (cubes ? DEEPER : 0), shadow: tones.shadow, fog, sharp: cubes, whole: layout.wide || full,
     };
-    const { blocks, carts, floats, decor, sides, behind, far, spring, lantern, flyer, traps, wall } = models;
-    const all = [...Object.values(blocks), ...carts.values(), ...floats.values(), ...decor, ...sides, ...behind, ...far, lantern, spring, ...Object.values(traps), ...(wall ? [wall] : [])];
-    for (const { model, toy, plain, lean, high } of all) {
+    things.painted = next;
+    for (const { model, toy, plain, lean, high } of things.all) {
       paint(model, tones.colorOf);
       if (toy) paint(toy, tones.colorOf);
       if (plain) paint(plain, tones.colorOf);
       if (lean !== model) paint(lean, tones.colorOf);
       if (high !== model) paint(high, tones.colorOf);
     }
-    paintRig(flyer, tones.colorOf);
+    paintRig(models.flyer, tones.colorOf);
     paint(models.kite, tones.heroColor(RARE_PAINT));
     paint(models.seed, tones.heroColor(RARE_PAINT));
     if (models.giant) paintRig(models.giant, tones.heroColor(giantArt().paint));
@@ -1264,7 +1292,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       if (theme) paintHero();
     },
     draw(r3) {
-      if (r3.theme !== theme) useTheme(r3.theme);
+      if (r3.theme !== theme || things.painted !== theme) useTheme(r3.theme);
       const still = r3.reducedMotion;
       if (still) camera.moveTo(goalX(), goalY(), goalZ(0));
       drawVeil();
