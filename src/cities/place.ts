@@ -63,6 +63,9 @@ export function unpack({ plots, sees, ...rest }: Packed, line: Pick<Place, 'cred
     ...rest,
     ...line,
     plots: plots.map(([high, year, sides, ...ring]) => ({ high: high / 5, year, sides: [...String(sides).padStart(ring.length / 2, '0')].map(Number), ring: unroll(ring, 2) as unknown as Plot['ring'] })),
-    sees: sees.map((ranges, i) => ranges.flatMap((first, k) => (k % 2 ? [] : Array.from({ length: ranges[k + 1] }, (_, j) => (i + first + j) % sees.length)))),
+    sees: spread(sees),
   };
 }
+
+export const spread = (sees: Packed['sees']): number[][] =>
+  sees.map((ranges, i) => ranges.flatMap((first, k) => (k % 2 ? [] : Array.from({ length: ranges[k + 1] }, (_, j) => (i + first + j) % sees.length))));

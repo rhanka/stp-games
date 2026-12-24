@@ -9,7 +9,7 @@ import { clamp } from './maths';
 export type Knot = readonly [x: number, y: number, z: number, half?: number];
 
 /** `ville` is a drawn road of the tests: testCircuit.ts. It is not in what a player downloads. */
-export type CircuitId = 'paris' | 'plage' | 'jungle' | 'ville';
+export type CircuitId = 'paris' | 'plage' | 'jungle' | 'paris1900' | 'ville';
 
 /** On its right, a ramp and a hole after it; on its left, the road goes on. */
 export interface Fork {
