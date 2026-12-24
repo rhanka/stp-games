@@ -30,13 +30,9 @@ function facesOf({ ivory, brass }: { ivory: Omit<PieceColors['ivory'], 'glint'> 
     strong: { face: mix(brass.light, brass.dark, 0.55), shine: brass.shine ?? [1, 1, 1, 0.5], edge: brass.edge, ring: brass.edge, ink: brass.text, wash: pressed.brass },
   };
 }
-const HOUSE = { day: { ivory: IVORY.day, brass: BRASS.day }, evening: { ivory: IVORY.evening, brass: BRASS.evening } };
-/** Made once for each light, and for each theme of a site dressed for an age. */
-const made = new WeakMap<object, Faces>();
-function facesFor({ dark, pageButtons = HOUSE[dark ? 'evening' : 'day'] }: { dark: boolean; pageButtons?: Parameters<typeof facesOf>[0] }): Faces {
-  if (!made.has(pageButtons)) made.set(pageButtons, facesOf(pageButtons));
-  return made.get(pageButtons)!;
-}
+const FACES = { day: facesOf({ ivory: IVORY.day, brass: BRASS.day }), evening: facesOf({ ivory: IVORY.evening, brass: BRASS.evening }) };
+/** Those of an age are made for each button: a few short sums. */
+const facesFor = ({ dark, pageButtons }: Theme): Faces => (pageButtons ? facesOf(pageButtons) : FACES[dark ? 'evening' : 'day']);
 
 /** `flat`: nothing to do with it now. `strong`: of brass, chosen or the best way on. */
 export type ButtonLook = keyof Faces;
@@ -59,7 +55,7 @@ export function drawButton(r: Renderer, { x, y, width, height }: ButtonBox, look
   const up = look !== 'flat' && !pressed;
   const tall = height - EDGE;
   const top = up ? y : y + EDGE;
-  const round = Math.min(radius, tall / 2, r.theme.pageButtons?.radius ?? FULL);
+  const round = Math.min(radius, tall / 2, r.theme.pageButtons?.radius ?? radius);
   if (up) r.rect(x, y + EDGE, width, tall, edge, roundOf(round));
   r.rect(x, top, width, tall, face, roundOf(round));
   if (up) r.rect(x + 2 + round / 2, top + 2.5, width - 4 - round, 1.5, shine, SHINE);
@@ -67,9 +63,9 @@ export function drawButton(r: Renderer, { x, y, width, height }: ButtonBox, look
   r.rect(x, top, width, tall, ring, roundOf(round, 2));
   if (focused) {
     // A dark line and a light one, for the keyboard: they show on any ground.
-    const { halo, line } = r.theme.pageButtons?.focus ?? { halo: IVORY.day.text, line: IVORY.day.light };
-    r.rect(x, y, width, height, halo, roundOf(round, 5));
-    r.rect(x + 1.5, y + 1.5, width - 3, height - 3, line, roundOf(round - 1.5, 2));
+    const focus = r.theme.pageButtons?.focus;
+    r.rect(x, y, width, height, focus?.halo ?? IVORY.day.text, roundOf(round, 5));
+    r.rect(x + 1.5, y + 1.5, width - 3, height - 3, focus?.line ?? IVORY.day.light, roundOf(round - 1.5, 2));
   }
   return top + tall / 2;
 }
