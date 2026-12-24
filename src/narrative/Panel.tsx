@@ -63,9 +63,9 @@ function Panel({ table, act }: Props) {
     for (const one of [root.current!, foot, bar]) watch.observe(one);
     return () => watch.disconnect();
   }, [ended.value, waits]);
-  // The row of the places may be longer than such a screen.
+  // The row of the places may be longer than the screen.
   useLayoutEffect(() => {
-    if (isLittle()) root.current?.querySelector('.n-places [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    root.current?.querySelector('.n-places [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [play.at, waits, table.frame.value]);
   // A new text is read from its first line, whatever button was pressed under it.
   const read = useRef(-1);

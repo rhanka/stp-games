@@ -19,6 +19,22 @@
   font-weight: 700;
 }
 
+/* A small phone upright: the weathers and the places have one line each, which slides. On several lines, they left no room for the texts, and the notebook
+   and the help went out of the screen. */
+@media (min-width: 18.01em) and (max-height: 50em) and (max-aspect-ratio: 1/1) {
+  .n-foot:has(.n-airs) :is(.n-airs, .n-places) {
+    flex-wrap: nowrap;
+    margin: -5px; /* room for the ring of the focus */
+    padding: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .n-panel .n-air {
+    flex: none;
+  }
+}
+
 /* A small phone on its side, LITTLE in picture.ts: before the bag, by their drawings alone. A row of their own would take the room of the picture. */
 @media (max-height: 27em) and (min-aspect-ratio: 6/5) {
   .n-airs {
