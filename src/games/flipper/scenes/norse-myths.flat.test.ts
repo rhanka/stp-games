@@ -94,7 +94,7 @@ it('draws the gate of the bridge over the ball that comes down, and up before it
   let seen = 0;
   tell(table, (round) => (flat = flatView(round), { ...solidView(round), see: () => flat.see(), update: (dt) => flat.update(dt) }), (_view, _at, { sim }) => {
     const q = riding(sim, 'bifrost');
-    if (!q || q.z < 5 || q.z + q.r < 7.24) return;
+    if (!q || q.x > 0 || q.z + q.r < 7.24) return; // not the foot where it climbs
     seen++;
     r.reset();
     flat.render(r, null);
