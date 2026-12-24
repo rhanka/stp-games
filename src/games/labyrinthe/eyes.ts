@@ -32,8 +32,14 @@ export interface Edge { col: number; row: number; dir: 'right' | 'down'; hedge: 
 type Place = (x: number, y: number, height: number) => readonly [number, number];
 /** The two views, in the order of the readings. */
 export const VIEWS = ['2D', '3D'] as const;
-/** Points of the colour of a light, on 81 around its centre, that make one. */
-const LIT = 3;
+/**
+ * Points across the place of a light, in both directions, and the cells between two of them: about one for each pixel of the pictures. The star of a light turns
+ * and beats, and is a few pixels wide: with 81 points, the same garden seemed to miss from 1 to 10 lights, one picture after the other.
+ */
+const ACROSS = 17;
+const APART = 0.02;
+/** Points of the colour of a light that make one. In the pictures of a browser, a light had at least 11 of them, and the bare ground none. */
+const LIT = 6;
 
 const placesOf = (cols: number, rows: number, room: Layout): Place[] => {
   const layout = mazeLayout(cols, rows, room);
@@ -119,8 +125,8 @@ export function lightsIn(theme: Theme, picture: Picture, view: (typeof VIEWS)[nu
   const place = placesOf(cols, rows, room)[VIEWS.indexOf(view)];
   return Array.from({ length: cols * rows }, (_, cell) => {
     let points = 0;
-    for (let i = 0; i < 81; i++) {
-      const [x, up] = [((i % 9) - 4) * 0.04, (Math.floor(i / 9) - 4) * 0.04];
+    for (let i = 0; i < ACROSS ** 2; i++) {
+      const [x, up] = [(i % ACROSS) - (ACROSS - 1) / 2, Math.floor(i / ACROSS) - (ACROSS - 1) / 2].map((steps) => steps * APART);
       const [col, row] = [cell % cols, Math.floor(cell / cols)];
       // The lights of the 3D view stand upright.
       const shade = shadeAt(picture, ...(view === '2D' ? place(col + x, row + up, 0) : place(col + x, row, LIGHT_HEIGHT + up)), room);
