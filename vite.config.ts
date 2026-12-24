@@ -33,8 +33,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     // The builder of the cities in a file of its own, as the 3D part: src/pwa/packs.ts counts it once. A place and its look are parts of a game.
-    // The parts of the pinball need its kit: without a file of its own, the bundler cuts the game in two that compress less well, with the list of all they exchange.
-    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'cities', test: /\/src\/cities\/(?!places\/|themes\/)/ }, { name: 'flipper', test: /\/src\/(games\/flipper\/(?!look\.|later\.|view2d\.|parts\/|scenes\/|stories\/|tables\/(?!ready|index)))[^?]*$/ }] } } },
+    // The parts of the pinball need its kit, and what the kart race loads later needs the race: without a file of its own, the bundler cuts the game in two that compress less well, with the list of all they exchange.
+    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'cities', test: /\/src\/cities\/(?!places\/|themes\/)/ }, { name: 'degringolade', test: /\/src\/games\/degringolade\/(?!look\.|box\.|later\.|podium\.|expert\.|twoButtons\.|parisRoad\.|parts\/)[^?]*$/ }, { name: 'flipper', test: /\/src\/(games\/flipper\/(?!look\.|later\.|view2d\.|parts\/|scenes\/|stories\/|tables\/(?!ready|index)))[^?]*$/ }] } } },
     assetsInlineLimit: 0, // the security policy refuses data: addresses
     // @sentropic/design-system-themes 0.23.0 ships a malformed `prefers-color-scheme: dark` block that the
     // minifier rejects. Browsers skip that block; src/shell/colorMode.ts selects the valid explicit dark block.

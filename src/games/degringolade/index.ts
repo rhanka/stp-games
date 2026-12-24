@@ -5,12 +5,13 @@ import { ScaledRenderer } from '../../gl3d/scaled';
 import type { Area, SceneLook } from '../../gl3d/types';
 import { box } from './box';
 import { addCircuit, trackOf } from './circuits';
+import { assist } from './assist';
 import { createWheel, VIEW } from './controls';
 import { createEye, createEyeCamera, followKart } from './eye';
-import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawEnd, drawFlat, drawRace, drawThumb, placeButtons } from './hud';
+import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawFlat, drawRace, drawThumb, placeButtons } from './hud';
 import { rivalOf } from './rivals';
 import { createRace, lapOf, step } from './rules';
-import { createShow, drawGhost, drawPodium, drawShow, stepPodium, stepShow, tellShow } from './show';
+import { createShow, drawGhost, drawShow, stepShow, tellShow } from './show';
 import { bestOf, createTrace, type Mark, readTrace, saveBest } from './memory';
 import { createGhost } from './karts3d';
 import { isReady } from './powers';
@@ -19,6 +20,7 @@ import { createSteps } from './tutorial';
 import { type KartId, LAPS, type Level, LOST, type PilotId, stageOf } from './state';
 import { texts } from './texts';
 import { roadAt, wrap } from './track';
+import { LATER } from './ways';
 import { createWorld, type Part } from './world';
 
 const GRID: readonly { kart: KartId; pilot: PilotId }[] = [
@@ -50,6 +52,8 @@ const meta: GameMeta = {
     { id: 'tours', label: texts.options.laps, choices: choicesOf(texts.laps), default: String(LAPS) },
     { id: 'pilote', label: texts.options.pilot, choices: choicesOf(texts.pilots, texts.powers), default: 'nox' },
     { id: 'bolide', label: texts.options.kart, choices: choicesOf(texts.karts), default: 'lame' },
+    { id: 'conduite', label: texts.options.drive, choices: choicesOf(texts.drives, { expert: texts.expert }), default: 'pouce' },
+    { id: 'aide', label: texts.options.help, choices: choicesOf(texts.helps), default: 'oui' },
     { id: 'boutons', label: texts.options.side, choices: choicesOf(texts.sides), default: 'droite' },
   ],
 };
@@ -74,7 +78,8 @@ const knock = (milliseconds: number) => void globalThis.navigator?.vibrate?.(mil
 const FLAT = 'dessin';
 
 function create(ctx: GameContext): GameInstance {
-  const { vitesse, tours, pilote, bolide } = ctx.options;
+  const { vitesse, tours, pilote, bolide, conduite } = ctx.options;
+  const helped = ctx.options.aide !== 'non' && vitesse !== 'fou';
   const part = ctx.part as Part;
   addCircuit(part.circuit);
   const others = GRID.filter(({ pilot }) => pilot !== pilote);
@@ -105,7 +110,11 @@ function create(ctx: GameContext): GameInstance {
   let ghost: ReturnType<typeof createGhost> | null = null;
   let steered = 0;
   let praise = '';
-  const wheel = createWheel();
+  let wheel = createWheel();
+  // The other ways to drive have been on their way since the page of the game. Until they come, or if they never do, the thumb steers.
+  const take = () => void (wheel = LATER.drives?.[conduite]?.() ?? wheel);
+  take();
+  if (!LATER.drives) ctx.later?.().then(take, () => {});
   const camera = createEyeCamera(VIEW);
   const eye = createEye();
   const show = createShow(race, part);
@@ -123,7 +132,7 @@ function create(ctx: GameContext): GameInstance {
   const hum = ctx.hold && createHum(ctx.hold, race.level, mine);
   /** The name of the game leaves its place to the lap: nothing else stays over the road. */
   const chapter = signal({ name: texts.title, count: '' });
-  const learnt = { slide: false, boost: false, used: false, power: false, trick: false };
+  const learnt = { slide: conduite === 'expert', boost: conduite === 'expert', used: false, power: false, trick: false };
 
   /** Seconds on the podium; below 0, the race. */
   let honour = -1;
@@ -239,15 +248,16 @@ function create(ctx: GameContext): GameInstance {
       if (outcome.value) return;
       if (honour >= 0) {
         honour += dt;
-        stepPodium(show, race, track, PODIUM.s, dt);
+        LATER.podium!.stepPodium(show, race, track, PODIUM.s, dt);
         if (honour > PODIUM.time) conclude();
         return;
       }
       const command = wheel.step(mine.slide);
-      commands[seat] = command;
-      step(race, commands);
       const long = steered;
       steered = Math.abs(command.pull) > 45 ? steered + dt : 0;
+      if (helped) assist(command, mine, track);
+      commands[seat] = command;
+      step(race, commands);
       if (steered > 0.35 && long <= 0.35) ctx.did?.('steer');
       if (race.time >= 0 && mine.finish === null) trace.step(race.time, mine);
       tell();
@@ -269,6 +279,7 @@ function create(ctx: GameContext): GameInstance {
       if (race.time >= 0) written.value = false;
       if (race.time >= 0) status.value = mine.lost > LOST.said ? texts.turn : texts.state(lap, race.laps);
       if (mine.finish !== null && race.time > mine.finish + AFTER) {
+        if (!LATER.podium) return conclude();
         honour = 0;
         order = race.karts.map((_, i) => i).sort((a, b) => race.karts[a].rank - race.karts[b].rank).slice(0, 3);
         for (const one of show.sparks) one.life = 0;
@@ -281,11 +292,11 @@ function create(ctx: GameContext): GameInstance {
       if (flat) return drawFlat(r);
       if (honour >= 0) {
         if (outcome.value) return; // the panel of the page says it from now on
-        drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), praise, former, mine.rank === 0);
+        LATER.podium!.drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), praise, former, mine.rank === 0);
         if (part.place.credit) drawCredit(r, free, texts.credit);
         return;
       }
-      placeButtons(r, free, wheel.buttons, ctx.options.boutons === 'gauche');
+      placeButtons(r, free, wheel, ctx.options.boutons === 'gauche');
       drawThumb(r, wheel, mine);
       // The page has its own pieces in the corner of a wide box: the place is under them.
       corner.x = free.x + 14;
@@ -319,7 +330,7 @@ function create(ctx: GameContext): GameInstance {
       if (r3.level === 'high' || r3.level === 'medium') look.shadows = show.shadows;
       r3.begin(camera, look);
       world.draw(r3, camera.sight, honour >= 0 ? PODIUM.s : mine.s, race.time < 0);
-      if (honour >= 0) drawPodium(r3, show, race, track, PODIUM.s, order, seat);
+      if (honour >= 0) LATER.podium!.drawPodium(r3, show, race, track, PODIUM.s, order, seat);
       else {
         drawShow(r3, show, race, track, seat, camera.sight);
         if (best && replay?.(mark, race.time)) drawGhost(r3, track, mark, mine, (ghost ??= createGhost(best.kart, best.pilot)));

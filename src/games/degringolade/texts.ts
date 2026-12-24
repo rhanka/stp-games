@@ -10,7 +10,11 @@ export interface Texts {
   summary: string;
   learning: string;
   rules: Words[];
-  options: { circuit: string; level: string; laps: string; pilot: string; kart: string; side: string };
+  options: { circuit: string; level: string; laps: string; pilot: string; kart: string; side: string; drive: string; help: string };
+  drives: Record<'pouce' | 'boutons' | 'expert', string>;
+  /** What the last one asks for: the help of the race is that of the first one. */
+  expert: string;
+  helps: Record<'oui' | 'non', string>;
   sides: Record<'droite' | 'gauche', string>;
   circuits: Record<'paris' | 'plage' | 'jungle' | 'paris1900' | 'cartoon' | 'today', string>;
   levels: Record<Level, string>;
@@ -57,7 +61,7 @@ const fr: Texts = {
   learning: 'On apprend à regarder loin devant, à choisir sa ligne et à sentir le bon moment.',
   rules: [
     'Ton bolide accélère tout seul. Pose le pouce et tire du côté où tu veux aller.',
-    ['Tire plus loin dans un virage pour glisser. Reviens au milieu ou lève le pouce : tu es lancé.', 'Au clavier : les flèches tournent, Espace tenu fait glisser. Lâche Espace : tu es lancé.'],
+    ['Dans un virage, tiens Glisse avec l’autre pouce, puis lâche : tu es lancé. D’un seul pouce : tape deux fois et garde-le posé, puis lève-le.', 'Au clavier : les flèches tournent, Espace tenu fait glisser. Lâche Espace : tu es lancé.'],
     'Plus la glissade est longue, plus elle lance : les étincelles passent du bleu au vert, puis au rose.',
     ['Les cubes donnent un gadget : touche son bouton, ou pousse vite ton pouce vers le haut sans le lever.', 'Les cubes donnent un gadget : la touche X le lance.'],
     'En l’air, demande une glissade : une figure réussie te relance à l’arrivée.',
@@ -69,7 +73,10 @@ const fr: Texts = {
     'Ton meilleur temps est gardé : la prochaine fois, tu cours contre ton fantôme.',
     'Au départ, pose le pouce juste avant le feu vert pour partir plus vite. La course fait trois tours, ou un seul.',
   ],
-  options: { circuit: 'Circuit', level: 'Vitesse', laps: 'Course', pilot: 'Pilote', kart: 'Bolide', side: 'Boutons' },
+  options: { circuit: 'Circuit', level: 'Vitesse', laps: 'Course', pilot: 'Pilote', kart: 'Bolide', side: 'Boutons', drive: 'Conduite', help: 'Aide' },
+  drives: { pouce: 'Pouce', boutons: 'Deux boutons', expert: 'Expert' },
+  expert: 'Un seul pouce fait tout : tire loin pour glisser, reviens au milieu pour lâcher.',
+  helps: { oui: 'Tient la route', non: 'Sans aide' },
   sides: { droite: 'À droite', gauche: 'À gauche' },
   circuits: { paris: 'Paris', plage: 'La plage', jungle: 'La jungle', paris1900: 'Paris 1900', cartoon: 'Paris en dessin animé', today: 'Paris aujourd’hui' },
   levels: { nuit: 'Rapide', normal: 'Très rapide', fou: 'Folle' },
@@ -99,17 +106,17 @@ const fr: Texts = {
   hints: {
     start: ['Pose le pouce juste avant le feu vert.', 'Appuie sur une flèche juste avant le feu vert.'],
     steer: ['Tire du côté où tu veux aller.', 'Les flèches gauche et droite tournent.'],
-    slide: ['Dans un virage, tire plus loin : ça glisse.', 'Dans un virage, tiens Espace : ça glisse.'],
-    release: ['Reviens au milieu : tu es lancé !', 'Lâche Espace : tu es lancé !'],
+    slide: ['Dans un virage, tiens le bouton Glisse.', 'Dans un virage, tiens Espace : ça glisse.'],
+    release: ['Lâche Glisse : tu es lancé !', 'Lâche Espace : tu es lancé !'],
     gadget: ['Touche le gadget, ou pousse ton pouce vers le haut.', 'La touche X lance le gadget.'],
-    trick: ['En l’air, tire loin : une figure !', 'En l’air, appuie sur Espace : une figure !'],
+    trick: ['En l’air, touche Glisse : une figure !', 'En l’air, appuie sur Espace : une figure !'],
     fork: 'À gauche, les planches. À droite, le saut : fonce !',
     power: ['Pouvoir prêt : touche-le, ou pousse ton pouce vers le haut.', 'Ton pouvoir est prêt : touche X.'],
   },
   tutorial: {
     steer: ['Pose le pouce et tire à gauche ou à droite.', 'Tourne avec les flèches gauche et droite.'],
-    slide: ['Dans un virage, tire plus loin : ça glisse.', 'Dans un virage, tiens Espace avec une flèche : ça glisse.'],
-    release: ['Glisse, puis reviens au milieu : tu es lancé !', 'Glisse, puis lâche Espace : tu es lancé !'],
+    slide: ['Dans un virage, tiens le bouton Glisse.', 'Dans un virage, tiens Espace avec une flèche : ça glisse.'],
+    release: ['Lâche Glisse : tu es lancé !', 'Glisse, puis lâche Espace : tu es lancé !'],
     gadget: ['Tu as un gadget : touche son bouton.', 'Tu as un gadget : lance-le avec la touche X.'],
   },
   record: 'Nouveau record !',
@@ -130,7 +137,7 @@ const en: Texts = {
   learning: 'You learn to look far ahead, to choose your line and to feel the right moment.',
   rules: [
     'Your racer speeds up by itself. Put your thumb down and pull to the side you want to go.',
-    ['Pull further in a bend to slide. Come back to the middle or lift your thumb: off you go.', 'On a keyboard: the arrows steer, hold Space to slide. Let go of Space: off you go.'],
+    ['In a bend, hold Slide with the other thumb, then let go: off you go. With one thumb: tap twice and keep it down, then lift it.', 'On a keyboard: the arrows steer, hold Space to slide. Let go of Space: off you go.'],
     'The longer the slide, the stronger the boost: the sparks turn from blue to green, then to pink.',
     ['The cubes hold a gadget: touch its button, or push your thumb up quickly without lifting it.', 'The cubes hold a gadget: the X key uses it.'],
     'In the air, ask for a slide: a good trick gives you a boost when you land.',
@@ -142,7 +149,10 @@ const en: Texts = {
     'Your best time is kept: next time, you race against your ghost.',
     'At the start, put your thumb down just before the green light to leave faster. A race has three laps, or one.',
   ],
-  options: { circuit: 'Track', level: 'Speed', laps: 'Race', pilot: 'Driver', kart: 'Racer', side: 'Buttons' },
+  options: { circuit: 'Track', level: 'Speed', laps: 'Race', pilot: 'Driver', kart: 'Racer', side: 'Buttons', drive: 'Driving', help: 'Help' },
+  drives: { pouce: 'Thumb', boutons: 'Two buttons', expert: 'Expert' },
+  expert: 'One thumb does it all: pull far to slide, come back to the middle to let go.',
+  helps: { oui: 'Holds the road', non: 'No help' },
   sides: { droite: 'On the right', gauche: 'On the left' },
   circuits: { paris: 'Paris', plage: 'The beach', jungle: 'The jungle', paris1900: 'Paris 1900', cartoon: 'Cartoon Paris', today: 'Paris today' },
   levels: { nuit: 'Fast', normal: 'Very fast', fou: 'Crazy' },
@@ -172,17 +182,17 @@ const en: Texts = {
   hints: {
     start: ['Put your thumb down just before the green light.', 'Press an arrow just before the green light.'],
     steer: ['Pull to the side you want to go.', 'The left and right arrows steer.'],
-    slide: ['In a bend, pull further: you slide.', 'In a bend, hold Space: you slide.'],
-    release: ['Come back to the middle: off you go!', 'Let go of Space: off you go!'],
+    slide: ['In a bend, hold the Slide button.', 'In a bend, hold Space: you slide.'],
+    release: ['Let go of Slide: off you go!', 'Let go of Space: off you go!'],
     gadget: ['Touch the gadget, or push your thumb up.', 'The X key uses the gadget.'],
-    trick: ['In the air, pull far: a trick!', 'In the air, press Space: a trick!'],
+    trick: ['In the air, touch Slide: a trick!', 'In the air, press Space: a trick!'],
     fork: 'On the left, the planks. On the right, the jump: go fast!',
     power: ['Power ready: touch it, or push your thumb up.', 'Your power is ready: press X.'],
   },
   tutorial: {
     steer: ['Put your thumb down and pull left or right.', 'Steer with the left and right arrows.'],
-    slide: ['In a bend, pull further: you slide.', 'In a bend, hold Space with an arrow: you slide.'],
-    release: ['Slide, then come back to the middle: off you go!', 'Slide, then let go of Space: off you go!'],
+    slide: ['In a bend, hold the Slide button.', 'In a bend, hold Space with an arrow: you slide.'],
+    release: ['Let go of Slide: off you go!', 'Slide, then let go of Space: off you go!'],
     gadget: ['You have a gadget: touch its button.', 'You have a gadget: use it with the X key.'],
   },
   record: 'New record!',

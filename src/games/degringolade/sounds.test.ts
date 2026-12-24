@@ -28,6 +28,8 @@ function race(sounds: boolean) {
   for (let i = 0; i < 60 * 200 && !instance.outcome.value; i++) {
     if (i % 90 === 0) instance.input({ type: 'pointer', phase: 'down', x: 180, y: 400 });
     if (i % 90 === 10) instance.input({ type: 'pointer', phase: 'move', x: i % 180 < 90 ? 250 : 110, y: 400 });
+    // The other thumb slides.
+    if (i % 90 === 14 || i % 90 === 60) instance.input({ type: 'pointer', phase: i % 90 === 14 ? 'down' : 'up', x: 284, y: 434, finger: 1 });
     if (i % 90 === 70) instance.input({ type: 'pointer', phase: 'up', x: 180, y: 400 });
     instance.update(1 / 60);
     names.add(`${instance.chapter!.value.name}${instance.chapter!.value.count}`);

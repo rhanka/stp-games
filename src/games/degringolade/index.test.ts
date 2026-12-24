@@ -4,6 +4,8 @@ import { WORLD_IDS } from '../../audio/worlds';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { withParts } from '../../core/parts';
 import game from './index';
+import './later';
+import { LATER } from './ways';
 import { look } from './look';
 import { PARIS } from '../../cities/places/paris';
 import paris from './parts/paris';
@@ -91,8 +93,8 @@ describe('degringolade', () => {
 
   it('offers the same choices in the same order as before the lists came from the texts', () => {
     const values = Object.fromEntries(module.meta.options!.map(({ id, choices }) => [id, choices.map(({ value }) => value).join(' ')]));
-    expect(values).toEqual({ circuit: 'paris plage jungle paris1900 cartoon today', vitesse: 'nuit normal fou', tours: '1 3', pilote: 'nox vesper bison moka suie remi croc', bolide: 'lame frelon bulldog comete', boutons: 'droite gauche' });
-    for (const key of ['circuits', 'levels', 'laps', 'pilots', 'karts', 'sides'] as const) expect(Object.keys(en[key])).toEqual(Object.keys(fr[key]));
+    expect(values).toEqual({ circuit: 'paris plage jungle paris1900 cartoon today', vitesse: 'nuit normal fou', tours: '1 3', pilote: 'nox vesper bison moka suie remi croc', bolide: 'lame frelon bulldog comete', conduite: 'pouce boutons expert', aide: 'oui non', boutons: 'droite gauche' });
+    for (const key of ['circuits', 'levels', 'laps', 'pilots', 'karts', 'sides', 'drives', 'helps'] as const) expect(Object.keys(en[key])).toEqual(Object.keys(fr[key]));
   });
 
   it('says the rival and the time of the race before, in both languages, not only on the picture', () => {
@@ -169,6 +171,27 @@ describe('degringolade', () => {
     expect(WORLD_IDS).toEqual(expect.arrayContaining(played));
   });
 
+  it('drives in the way that was chosen, and ends without a podium when its file has not come', () => {
+    /** The left of the screen, pulled far: a slide for the expert alone. */
+    const slides = (conduite: string) => {
+      const game = start({ conduite, vitesse: 'fou', tours: '1' });
+      const heard: string[] = [];
+      const lesson = module.create(createTestContext({ meta: module.meta, prepared: 'virage', options: { conduite }, did: (action) => heard.push(action) }));
+      game.dispose();
+      lesson.input({ type: 'pointer', phase: 'down', x: 150, y: 300, finger: 0 });
+      lesson.input({ type: 'pointer', phase: 'move', x: 60, y: 300, finger: 0 });
+      advance(lesson, 0.8);
+      return heard.includes('slide');
+    };
+    expect(['pouce', 'boutons', 'expert'].map(slides)).toEqual([false, false, true]);
+    const { podium } = LATER;
+    LATER.podium = undefined;
+    const game = start({ vitesse: 'fou', tours: '1' });
+    for (let i = 0; i < 600 && !game.outcome.value; i++) advance(game, 0.5);
+    LATER.podium = podium;
+    expect(game.outcome.value?.message).toMatch(/^Tu finis /);
+  }, 60_000);
+
   it('teaches with the thumb, step by step', () => {
     for (const { text, keys } of module.meta.tutorial!) for (const words of [text, keys!]) expect(words.length).toBeLessThanOrEqual(HELP_LIMIT);
     const told: string[] = [];
@@ -177,8 +200,10 @@ describe('degringolade', () => {
     advance(curve, 3.1);
     curve.input({ type: 'pointer', phase: 'down', x: 150, y: 300, finger: 0 });
     curve.input({ type: 'pointer', phase: 'move', x: 80, y: 300, finger: 0 });
-    advance(curve, 0.7);
-    curve.input({ type: 'pointer', phase: 'up', x: 80, y: 300, finger: 0 });
+    advance(curve, 0.05);
+    curve.input({ type: 'pointer', phase: 'down', x: 284, y: 434, finger: 1 });
+    advance(curve, 1.4);
+    curve.input({ type: 'pointer', phase: 'up', x: 284, y: 434, finger: 1 });
     advance(curve, 0.2);
     expect(told).toEqual(expect.arrayContaining(['steer', 'slide', 'release']));
     const cube = lesson('cube');

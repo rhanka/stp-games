@@ -4,7 +4,7 @@ import { withAlpha } from '../../gl/color';
 import { readable } from '../../gl/readable';
 import type { Color, Renderer } from '../../gl/types';
 import type { Area } from '../../gl3d/types';
-import { type Button, THUMB, type Wheel } from './controls';
+import type { Button, Wheel } from './controls';
 import { LOOKS } from './karts3d';
 import { isReady } from './powers';
 import { STAGES } from './show';
@@ -12,7 +12,7 @@ import { type GadgetId, type Kart, stageOf } from './state';
 import { hex } from './solid';
 import type { Texts } from './texts';
 
-const WHITE = hex(0xffffff);
+export const WHITE = hex(0xffffff);
 const INK = hex(0x0b0a1e);
 /** Under a button: dark enough for white letters on sand, on foam and on water. */
 const DISC = withAlpha(INK, 0.62);
@@ -24,22 +24,32 @@ function edged(r: Renderer, text: string, x: number, y: number, size: number, co
   r.text(text, x, y, size, color, how);
 }
 /** Never under 12 CSS pixels. */
-function say(r: Renderer, text: string, x: number, y: number, wanted: number, color: Color, align: 'left' | 'center' | 'right' = 'center'): void {
+export function say(r: Renderer, text: string, x: number, y: number, wanted: number, color: Color, align: 'left' | 'center' | 'right' = 'center'): void {
   const size = readable(r, wanted);
   edged(r, text, x, y, size, color, { align, weight: 'title' });
 }
 
 /** Where the buttons are, on this screen: under the right thumb or under the left one, above what the page keeps. */
-export function placeButtons(r: Renderer, free: Area, buttons: Wheel['buttons'], left: boolean): void {
+export function placeButtons(r: Renderer, free: Area, wheel: Wheel, left: boolean): void {
+  const { pixels = 1 } = r;
+  wheel.fit(pixels, Math.min(free.width, free.height) * pixels);
+  const { buttons } = wheel;
   const bottom = free.y + free.height;
   const { use, slide } = buttons;
-  use.r = readable(r, 60, 44) / 2;
-  slide.r = readable(r, 68, 44) / 2;
+  use.r = readable(r, 60, 52) / 2;
+  slide.r = readable(r, 84, 72) / 2;
   // On a very low screen the buttons grow: both stay whole, one above the other.
   const edge = Math.max(50, slide.r + 2);
   slide.x = use.x = left ? free.x + edge : free.x + free.width - edge;
   slide.y = bottom - edge;
-  use.y = slide.y - Math.max(80, slide.r + use.r + 4);
+  use.y = slide.y - slide.r - use.r - 10;
+  // Those that steer are under the other thumb, side by side.
+  const { left: one, right: other } = buttons;
+  if (!one || !other) return;
+  one.r = other.r = slide.r;
+  one.y = other.y = slide.y;
+  one.x = left ? free.x + free.width - 3 * slide.r - 12 : free.x + edge;
+  other.x = one.x + 2 * slide.r + 8;
 }
 
 /** What the buttons leave of this area, on their other side. */
@@ -58,14 +68,14 @@ export function drawRace(r: Renderer, texts: Texts, { x: left, y: top }: { reado
 }
 
 /** A small mark on the road under the thumb, hardly there, that takes the colour of the slide. Nothing without a thumb. */
-export function drawThumb(r: Renderer, { ring }: Wheel, kart: Kart): void {
+export function drawThumb(r: Renderer, { ring, travel }: Wheel, kart: Kart): void {
   if (!ring) return;
   const stage = kart.slide !== 0 ? stageOf(kart.charge) : -1;
   const color = stage < 0 ? WHITE : STAGES[stage];
   const { x, y, pull } = ring;
-  r.line(x - THUMB.px, y, x + THUMB.px, y, 3, withAlpha(INK, 0.25));
-  r.line(x, y, x + pull * THUMB.px, y, 3, withAlpha(color, 0.6));
-  r.circle(x + pull * THUMB.px, y, stage < 0 ? 9 : 11 + stage * 2, withAlpha(color, stage < 0 ? 0.35 : 0.7));
+  r.line(x - travel, y, x + travel, y, 3, withAlpha(INK, 0.25));
+  r.line(x, y, x + pull * travel, y, 3, withAlpha(color, 0.6));
+  r.circle(x + pull * travel, y, stage < 0 ? 9 : 11 + stage * 2, withAlpha(color, stage < 0 ? 0.35 : 0.7));
 }
 
 /** Drawn with a few shapes, in one line of light, as all the signs of the town. */
@@ -96,11 +106,16 @@ function drawIcon(r: Renderer, id: GadgetId, x: number, y: number, k: number): v
 }
 
 export function drawButtons(r: Renderer, texts: Texts, { buttons, touched }: Wheel, kart: Kart): void {
-  const { use, slide } = buttons;
+  const { use, slide, left, right } = buttons;
   const round = ({ x, y, r: radius }: Button, color: Color) => {
     r.circle(x, y, radius, DISC);
     r.circle(x, y, radius, color, { stroke: 2 });
   };
+  for (const [button, side] of [[left, -1], [right, 1]] as const) if (button) {
+    const { x, y } = button;
+    round(button, WHITE);
+    r.poly([x + side * 14, y, x - side * 9, y - 15, x - side * 9, y + 15], WHITE);
+  }
   if (kart.gadget) {
     round(use, CORAL);
     drawIcon(r, kart.gadget, use.x, use.y, 1.15);
@@ -162,15 +177,6 @@ export function drawFlat(r: Renderer): void {
   r.circle(168, 316, 46, pale);
   r.rect(130, 306, 76, 18, light, { radius: 9 });
   r.rect(72, 356, 192, 20, pale, { radius: 6 });
-}
-
-/** Over the podium: the place, large, and the time. */
-export function drawEnd(r: Renderer, free: Area, rank: string, time: string, best: string, before: string, first: boolean): void {
-  const [x, y] = [free.x + free.width / 2, free.y + free.height * 0.17];
-  say(r, rank, x, y, 74, first ? hex(0xffe14a) : WHITE);
-  say(r, time, x, y + 52, 22, WHITE);
-  if (best) say(r, best, x, y + 78, 15, hex(0xb8ff2e));
-  if (before) say(r, before, x, y + 100, 13, WHITE);
 }
 
 export function drawBanner(r: Renderer, free: Area, text: string): void {

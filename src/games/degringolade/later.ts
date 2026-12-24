@@ -1,0 +1,7 @@
+/** What a race does not wait for, in a file of its own: the other ways to drive, and the podium. Kept offline with the game from the start. */
+import { createWheel } from './expert';
+import { drawEnd, drawPodium, stepPodium } from './podium';
+import { createButtons } from './twoButtons';
+import { LATER } from './ways';
+
+export default Object.assign(LATER, { drives: { boutons: createButtons, expert: createWheel }, podium: { drawEnd, drawPodium, stepPodium } });

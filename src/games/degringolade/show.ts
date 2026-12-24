@@ -15,7 +15,7 @@ import type { Part } from './world';
 import { isWater, type Place, placeAt, read, slopeAt, type Track, wrap } from './track';
 
 /** A little larger than in the rules: a machine must be seen. */
-const SIZE = 1.14;
+export const SIZE = 1.14;
 const ACCENT = hex(0xff4f45);
 /** Of the three stages of a slide: ice, acid, magenta. Each one also throws more, and further. */
 export const STAGES: readonly Color[] = [hex(0x9fb4e8), hex(0xbfe9ff), hex(0xb8ff2e), hex(0xff3df0)];
@@ -23,11 +23,8 @@ const FLAMES: Readonly<Record<Kart['boosted'], Color>> = {
   one: STAGES[1], two: STAGES[2], three: STAGES[3], start: hex(0xffffff), pad: ACCENT, trick: hex(0xffe14a), draft: hex(0x9fc3ff), can: hex(0xffe14a),
 };
 const WHITE = hex(0xffffff);
-const PAPER = [0x37e0ff, 0xff4f45, 0xffe14a, 0xb8ff2e, 0xf4f4ff].map((code) => hex(code));
 const DUST = hex(0x6b6fa8);
 
-/** Of the podium: place across and height. */
-const STEPS = [[0, 1.5], [-3.5, 0.95], [3.5, 0.55]] as const;
 
 interface Pose {
   spin: number;
@@ -50,7 +47,7 @@ interface Pose {
 }
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; full: number; size: number; color: Color; /** Above 0: a spark; 0: dust; under 0: paper. */ long: number }
 
-const MOST = 220;
+export const MOST = 220;
 
 export interface Show {
   readonly poses: readonly Pose[];
@@ -70,7 +67,7 @@ export const createShow = (race: Race, part: Part): Show => ({
   sparks: Array.from({ length: MOST }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, full: 1, size: 0.1, color: WHITE, long: 1 })), next: 0, clock: 0, shadows: 0, dice: createDice(1),
 });
 
-const place: Place = { x: 0, y: 0, z: 0, wayX: 0, wayZ: -1 };
+export const place: Place = { x: 0, y: 0, z: 0, wayX: 0, wayZ: -1 };
 
 /** From a place of the machine (right, up, back), with a speed in the same frame. */
 function spark(show: Show, track: Track, kart: Kart, nose: number, right: number, up: number, back: number, vr: number, vu: number, vb: number, life: number, size: number, color: Color, long: number): void {
@@ -151,7 +148,7 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
 }
 
 const SPRAY = hex(0xe8fbff);
-function fall(show: Show, dt: number): void {
+export function fall(show: Show, dt: number): void {
   for (const one of show.sparks) {
     if (one.life <= 0) continue;
     one.life -= dt;
@@ -189,7 +186,7 @@ export function tellShow(show: Show, race: Race, track: Track, events: readonly 
   }
 }
 
-function drawSparks(r3: Renderer3D, { sparks }: Show): void {
+export function drawSparks(r3: Renderer3D, { sparks }: Show): void {
   for (const { x, y, z, vx, vy, vz, life, full, size, color, long } of sparks) {
     if (life <= 0) continue;
     const share = life / full;
@@ -234,7 +231,7 @@ function drawFlames(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm:
 }
 
 /** Rises, turns and leans as the road does. The space that follows is that of the machine. */
-function stand(r3: Renderer3D, track: Track, s: number, d: number, y: number): void {
+export function stand(r3: Renderer3D, track: Track, s: number, d: number, y: number): void {
   placeAt(place, track, s, d, y);
   r3.translate(place.x, place.y, place.z);
   r3.rotateY(Math.atan2(-place.wayX, -place.wayZ));
@@ -260,7 +257,7 @@ function drawChain(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: 
 }
 
 /** A machine with who drives it, in its own space: on its springs, its wheels turned. */
-function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, alive: boolean, light = false): void {
+export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, alive: boolean, light = false): void {
   WHEELS.forEach(({ x, z, r, wide }, wheel) => {
     r3.push();
     r3.translate(x, r + (calm ? 0 : pose.bounce[wheel]), z);
@@ -299,14 +296,6 @@ const MODELS = {
     }
     solid.box(stick, [-0.02, -0.75, -0.02], [0.02, 0.42, 0.02]);
     solid.box(stick, [-0.02, -0.78, -0.02], [0.02, -0.73, 0.14]);
-  },
-  /** Three steps, for the three first ones. */
-  podium(solid: Solid): void {
-    const [block, light] = [paint(0x232a45, 'enamel'), paint(0xff4f45, 'matte', 1.5)];
-    STEPS.forEach(([x, high]) => {
-      solid.box(block, [x - 1.7, 0, -1.9], [x + 1.7, high, 1.9]);
-      solid.box(light, [x - 1.7, high - 0.14, -1.94], [x + 1.7, high - 0.04, -1.9]);
-    });
   },
   box(solid: Solid): void {
     const [shell, edge] = [paint(0x2a1030, 'glass'), paint(0xff4f45, 'matte', 1.6)];
@@ -363,7 +352,7 @@ const model = (r3: Renderer3D, name: keyof typeof MODELS): void => r3.still(name
   solid.draw(into);
 }, 0);
 
-const NIGHT = [0, 0, 0.02] as const;
+export const NIGHT = [0, 0, 0.02] as const;
 const HEADLIGHT = [0.75, 0.85, 1, 1] as const;
 
 /** Everything that moves, seen from the kart at `seat`. */
@@ -509,56 +498,6 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
   if (calm) return;
   drawSparks(r3, show);
   wind(r3, track, mine, clock, !show.part.lamps);
-}
-
-/** The three first ones, where the race began, facing who looks. `order` is the seat of each, from the first. */
-export function drawPodium(r3: Renderer3D, show: Show, race: Race, track: Track, s: number, order: readonly number[], seat: number): void {
-  r3.push();
-  stand(r3, track, s, 0, 0);
-  markRoad(r3, 11, 5, NIGHT, 0.6);
-  model(r3, 'podium');
-  const beside = order.includes(seat) ? order : [...order, seat];
-  beside.forEach((seat, i) => {
-    // Who is not among the three is there too, on the road before them, on the side that is far from the eye.
-    const [x, y] = STEPS[i] ?? [-1.7, 0];
-    r3.push();
-    r3.translate(x, y, i < 3 ? 0 : -4);
-    if (i === 3) r3.rotateY(-0.3);
-    r3.scale(SIZE);
-    if (i < 3 && !r3.reducedMotion) r3.translate(0, Math.max(0, Math.sin(show.clock * (5.5 - i) + i)) * (i === 0 ? 0.22 : 0.1), 0);
-    drawKart(r3, race.karts[seat], show.poses[seat], show.clock, r3.reducedMotion, true);
-    r3.pop();
-  });
-  r3.pop();
-  if (!r3.reducedMotion) drawSparks(r3, show);
-}
-
-/** For the podium: everybody at rest, heads that turn, and paper that falls. */
-export function stepPodium(show: Show, race: Race, track: Track, s: number, dt: number): void {
-  show.clock += dt;
-  show.shadows++;
-  for (let i = 0; i < show.poses.length; i++) {
-    const [pose, kart] = [show.poses[i], race.karts[i]];
-    pose.steer = 0.35 * Math.sin(show.clock * 1.7 + i);
-    pose.look = 0.45 * Math.sin(show.clock * 1.3 + i * 2);
-    pose.sway = 0.4 * Math.sin(show.clock * 1.1 + i);
-    pose.lean = pose.dive = pose.flame = 0;
-    pose.bounce.fill(0);
-    kart.vs = 0;
-  }
-  if (roll(show.dice) < 0.7) {
-    placeAt(place, track, s, 0, 0);
-    const one = show.sparks[show.next];
-    show.next = (show.next + 1) % MOST;
-    const [right, back] = [(roll(show.dice) - 0.5) * 12, (roll(show.dice) - 0.5) * 5];
-    [one.x, one.y, one.z] = [place.x - place.wayZ * right - place.wayX * back, place.y + 7, place.z + place.wayX * right - place.wayZ * back];
-    [one.vx, one.vy, one.vz] = [roll(show.dice) - 0.5, -1, roll(show.dice) - 0.5];
-    one.life = one.full = 2.2;
-    one.size = 0.13;
-    one.long = -1;
-    one.color = PAPER[Math.floor(roll(show.dice) * PAPER.length)];
-  }
-  fall(show, dt);
 }
 
 /** Whom one raced last time. */
