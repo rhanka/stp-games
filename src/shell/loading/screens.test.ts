@@ -159,6 +159,24 @@ it('asks again for a small game whose attempt began without the connection, once
   expect(loadGame).toHaveBeenCalledOnce();
 });
 
+it('asks again for a page whose attempt began without the connection and fails once it is back', async () => {
+  const { Awaited } = await import('./Awaited');
+  const fails: (() => void)[] = [];
+  let coming: Promise<void> | undefined;
+  // As loadRest does: two callers share one request.
+  const load = () => coming ??= new Promise<void>((_, reject) => fails.push(() => {
+    coming = undefined;
+    reject(new TypeError('Failed to fetch'));
+  }));
+  await show(h(Awaited, { load }));
+  await act(() => { window.dispatchEvent(new Event('online')); });
+  await act(async () => fails[0]());
+  await until(() => expect(fails).toHaveLength(2));
+  await act(async () => fails[1]());
+  await until(() => expect(one('p', fr.brokenPage).getAttribute('role')).toBe('alert'));
+  expect(fails).toHaveLength(2);
+});
+
 it('shows the size of a large game before anything is downloaded, then its progress, a stop and the rest', async () => {
   await open('grand');
   const button = plain(fr.download(2_000_005));

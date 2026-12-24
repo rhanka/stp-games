@@ -1,6 +1,6 @@
 import './loading.css';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { LATE, useConnection } from './connection';
 import { Reload } from './Progress';
 import { texts } from './texts';
@@ -12,19 +12,24 @@ import { texts } from './texts';
 export function Awaited({ load, children }: { load(): Promise<unknown>; children?: ComponentChildren }) {
   const [state, setState] = useState<'soon' | 'late' | 'failed'>('soon');
   const [again, setAgain] = useState(false);
+  const work = useRef<Promise<void> | null>(null);
   const ask = () => {
     setState((now) => (now === 'failed' ? 'late' : now));
-    load().catch((error: unknown) => {
+    const own = load().then(() => {}, (error: unknown) => {
       console.error(error);
       setState('failed');
+    }).finally(() => {
+      if (work.current === own) work.current = null;
     });
+    work.current = own;
   };
   useEffect(() => {
     ask();
     const timer = setTimeout(() => setState((now) => (now === 'soon' ? 'late' : now)), LATE);
     return () => clearTimeout(timer);
   }, []);
-  useConnection(ask);
+  // An attempt under way can have begun without the connection, and be about to fail: another one follows it.
+  useConnection(() => void (work.current ? work.current.then(() => work.current ?? ask()) : ask()));
   return (
     <main class="page" aria-busy={state !== 'failed'}>
       {children}
