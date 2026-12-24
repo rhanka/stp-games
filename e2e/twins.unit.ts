@@ -74,7 +74,12 @@ test('a gesture that a later one undoes is an answer all the same', async () => 
   expect(await answer({ only: 8, undone: 11 }, false)).toBe('answers');
 });
 
-test('no comparison has a gesture of the phone and its opposite', () => {
+test('a tap that chooses is an answer, although the next one lets the choice go', async () => {
+  // At the first level of dernier-pion, in 3D: the peg in the middle, then an empty hole. All the rest does nothing.
+  for (const only of [1, 4, 7, 10]) expect(await answer({ only, undone: only + 1 }, false), String(only)).toBe('answers');
+});
+
+test('no comparison has two taps of the phone, nor a gesture and its opposite', () => {
   const page = { locator: () => null, getByRole: () => null };
   const labels = new Driver(page as unknown as Page, 'phone', 'any')['inputs'].map(({ label }) => label);
   expect(labels).toHaveLength(TURNS.reduce((sum, turn) => sum + turn, 0));
@@ -84,6 +89,7 @@ test('no comparison has a gesture of the phone and its opposite', () => {
   let from = 0;
   for (const turn of TURNS) {
     const together = labels.slice(from, from += turn);
+    expect(together.filter((label) => label.startsWith('tap')).length, together.join(', ')).toBeLessThanOrEqual(1);
     expect(together.filter((label) => label !== oppositeOf(label) && together.includes(oppositeOf(label))), together.join(', ')).toEqual([]);
   }
 });
@@ -99,7 +105,7 @@ test('a canvas that is frozen fails, although the status changes', async () => {
 });
 
 test('a canvas that a gesture clears fails, although all its pixels changed', async () => {
-  for (const moving of [true, false]) expect(await answer({ clears: true }, moving)).toBe('The canvas is blank after 3 gestures');
+  for (const moving of [true, false]) expect(await answer({ clears: true }, moving)).toBe('The canvas is blank after gesture 1');
 });
 
 test('another round that begins by itself is no answer, although its picture differs', async () => {
