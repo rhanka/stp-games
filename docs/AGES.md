@@ -12,7 +12,7 @@ is checked, and no game is ever hidden or closed. The bands are in `src/core/age
 
 ## The table
 
-For the owner to correct: each line is one line `ages` in `src/games/<id>/look.ts`. Three ages are stated by the scenario of the game. The others are judged on the
+For the owner to correct: each line is one line `ages` in `src/games/<id>/look.ts`. Four ages are stated by the scenario of the game. The others are judged on the
 rules, the texts, the options and the tone; none is measured with players. A good game with the tone of a story for small children is **not** given to teenagers: the
 last column says what is missing. "Level to begin with" is in the order of the bands: advice for whoever chooses, the page does not set it.
 
@@ -49,6 +49,7 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | Le mot mystère | 7 and up | Words of 8-10 ans, 11 ans et plus, Adultes | Spelling, with a clue to read. From 11 years the flower has no face, and the words are neutral | A look without a flower |
 | Le renard et les oies | 7 and up | Facile, Moyen, Difficile | One gesture for each side, then a plan: closing ranks, or finding the gap. Seven rules to read, no time limit. An easy round lasts 30 to 50 turns | |
 | Le remorqueur des comètes | 7-14 | Facile, Moyen | Thrust and drift to control, a sober look of space | 15: another tone in the texts |
+| Le théâtre des ombres | 7-14 | | Stated by its scenario, from 7: about 45 minutes, five walls of shadows to fill. The easy level is shorter, and no hint or mistake costs a minute there | 15: a plot with more false leads |
 | Les bassins | 7 and up | Facile, Moyen, Difficile | Counting and deduction, on 5 × 5 to 7 × 7 | |
 | Les bulles du lagon | 7-10 | Facile | Angles, many rules, no time limit | 11-14: "Difficile" is hard enough. Other characters |
 | Les caisses au quai | 7 and up | The first levels | Two crates at first, answers of 37 pushes at the end | |
