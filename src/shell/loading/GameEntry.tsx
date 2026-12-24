@@ -40,7 +40,7 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
     <main class="g-theme g-start">
       <StartScene meta={meta}>
         <div class="loading">
-          {opening.phase === 'broken' ? <Reload message={texts.broken} /> : <Progress id={meta.id} waiting={opening.phase === 'waiting'} online={online} onAsk={ask} />}
+          {opening.phase === 'broken' ? <Reload message={texts.broken} onAgain={ask} /> : <Progress id={meta.id} waiting={opening.phase === 'waiting'} online={online} onAsk={ask} />}
         </div>
       </StartScene>
       <div class="g-panel g-about-game">

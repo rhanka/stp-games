@@ -19,6 +19,8 @@ export interface Solid<P extends Puzzle> {
   /** Height of the eye in radians, and the far edge / the near one. */
   readonly pitch?: number;
   readonly converge?: number;
+  /** Metres up for each metre to the back: a grid in terraces, on a hillside. The middle of each row is on this slope. */
+  readonly rise?: number;
   look(theme: Theme, board: Board): SceneLook;
   draw(r3: Renderer3D, sheet: Sheet<P>): void;
   /** Numbers over the scene. `least`: the size of the smallest letter that can be read on this screen, 12 px. */
@@ -47,7 +49,9 @@ const LEAST = 14.6;
 export function createSolidView<P extends Puzzle>(solid: Solid<P>, board: Board): SolidView<P> {
   const { halfWidth, halfDepth, pitch: unit, tray } = board;
   const [middleX, middleY] = [tray.x + tray.width / 2, tray.y + tray.height / 2];
-  const points: Vec3[] = [0, solid.tallest].flatMap((y) => [-1, 1].flatMap((x) => [-1, 1].map((z): Vec3 => (y ? [x * (halfWidth - 0.6), y, z * (halfDepth - 0.6)] : [x * halfWidth, 0, z * halfDepth]))));
+  const rise = solid.rise ?? 0;
+  const groundAt = (z: number) => rise * (halfDepth - z);
+  const points: Vec3[] = [0, solid.tallest].flatMap((y) => [-1, 1].flatMap((x) => [-1, 1].map((z): Vec3 => (y ? [x * (halfWidth - 0.6), y + rise * (halfDepth - z * (halfDepth - 0.6)), z * (halfDepth - 0.6)] : [x * halfWidth, rise * (halfDepth - z * halfDepth), z * halfDepth]))));
   const [view, free, flat] = [{ width: UPRIGHT.width, height: UPRIGHT.height }, { ...UPRIGHT.scene }, { scale: unit, x: middleX, y: middleY }];
   let layout = UPRIGHT;
   const camera = createOrbit({
@@ -69,7 +73,7 @@ export function createSolidView<P extends Puzzle>(solid: Solid<P>, board: Board)
   let look: SceneLook;
   const cornersOf = (left: number, top: number, right: number, bottom: number) => [[left, top], [right, top], [right, bottom], [left, bottom]].map(([x, y]) => {
     if (camera.shown.peek() === '2d') return [layout.sheet.left + x * layout.sheet.zoom, layout.sheet.top + y * layout.sheet.zoom];
-    project(camera.camera, (x - middleX) / unit, 0, (y - middleY) / unit, point);
+    project(camera.camera, (x - middleX) / unit, groundAt((y - middleY) / unit), (y - middleY) / unit, point);
     return [point[0], point[1]];
   });
   return {
@@ -86,6 +90,8 @@ export function createSolidView<P extends Puzzle>(solid: Solid<P>, board: Board)
     outline: () => cornersOf(tray.x, tray.y, tray.x + tray.width, tray.y + tray.height).flat(),
     flatten(x, y, out) {
       if (!pickGround(camera.camera, x, y, point)) return false;
+      // Nearer to the slope each time: a few steps are enough for one that a garden can have.
+      for (let i = 0; rise && i < 8; i++) if (!pickGround(camera.camera, x, y, point, groundAt(point[2]))) return false;
       out.x = middleX + point[0] * unit;
       out.y = middleY + point[2] * unit;
       return true;

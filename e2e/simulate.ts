@@ -2,7 +2,8 @@
 // `playwright` in place of '@playwright/test', and vitest then gives it to the script.
 import { vi } from 'vitest';
 import type { GameInstance, GameModule } from '../src/core/contract';
-import { advance, createTestContext, tap as touch } from '../src/core/testing';
+import { advance, createTestContext, STEP, tap as touch } from '../src/core/testing';
+import type { Happening } from './pace';
 import type { FullRound, PlayFullRound } from './play';
 import { playUntilEnd, RoundEnded } from './touch';
 
@@ -27,7 +28,7 @@ export const playwright = {
   }),
 };
 
-/** Milliseconds of a touch, then of a look at the page, in a browser that is not fast. */
+/** Milliseconds of a touch, unless a test says more, then of a look at the page, in a browser that is not fast. */
 const TOUCH = 250;
 const LOOK = 60;
 
@@ -36,18 +37,35 @@ interface Accidents {
   lost?: boolean;
   /** The touches, counted from 1, that the page never gives to the game. */
   drop?: (touch: number) => boolean;
+  /** Milliseconds of the clock that each touch takes: the game goes on meanwhile. */
+  busy?: number;
+  /** For a game with `parts`: what its file gives. */
+  part?: unknown;
 }
 
 /** Plays a script, and says how long it lasted, in seconds, and how many touches it gave. The test uses the false clock of vitest, for `Date` alone. */
-export async function simulate({ meta, create }: GameModule, script: PlayFullRound, seed: number, { lost = false, drop = () => false }: Accidents = {}) {
+export async function simulate({ meta, create }: GameModule, script: PlayFullRound, seed: number, { lost = false, drop = () => false, busy = TOUCH, part }: Accidents = {}) {
   stand.seed = seed;
   let game: GameInstance | undefined;
   const options: Record<string, string> = Object.fromEntries((meta.options ?? []).map(({ id, default: value }) => [id, value]));
   let touches = 0;
   const start = Date.now();
   const sleep = (milliseconds: number) => {
+    const from = played();
     vi.setSystemTime(Date.now() + milliseconds);
-    if (game) advance(game, milliseconds / 1000);
+    if (!game) return;
+    for (let step = 1; step <= Math.round(milliseconds / 1000 / STEP); step++) {
+      advance(game, STEP);
+      look(from + step * STEP);
+    }
+  };
+  /** What the page would note: see roundClock. */
+  const happened: Happening[] = [];
+  let status: string | null = null;
+  const look = (at: number) => {
+    const text = game!.status.value.replace(/\s+/g, ' ').trim();
+    if (text !== status) happened.push({ at, what: 'status', text: status = text });
+    if (ended() && happened.at(-1)?.what !== 'end') happened.push({ at, what: 'end', text: '' });
   };
   stand.sleep = sleep;
   const ended = () => game!.outcome.value !== null;
@@ -56,20 +74,31 @@ export async function simulate({ meta, create }: GameModule, script: PlayFullRou
   const round = {
     page: {
       getByRole: (_role: string, { name }: { name: string }) => element(() => (ended() && name === (lost ? 'Pas cette fois' : 'Gagné !') ? name : null)),
-      locator: () => element(() => game!.outcome.value?.message ?? null),
+      locator: (selector: string) => {
+        const chapter = game!.chapter?.value;
+        if (selector === '.g-capsule-name') return element(() => (chapter ? `${chapter.name} ${chapter.count}` : meta.title));
+        if (selector.startsWith('.stage-controls')) return { count: async () => (options.vue === '3d' ? 1 : 0) };
+        return element(() => game!.outcome.value?.message ?? null);
+      },
+      getByText: (text: string) => ({ first: () => element(() => (game!.outcome.value?.message.includes(text) ? text : null)) }),
       waitForTimeout: async (milliseconds: number) => sleep(milliseconds),
-      evaluateHandle: async () => ({ evaluate: async () => played() }),
+      evaluateHandle: async () => ({ evaluate: async (read: (told: { seconds: number; happened: Happening[] }) => unknown) => read({ seconds: played(), happened }) }),
     },
     status: element(() => game!.status.value),
     choose: async (label: string) => {
       const [[id, value]] = (meta.options ?? []).flatMap((option) => option.choices.filter((choice) => choice.label === label).map((choice) => [option.id, choice.value]));
       options[id] = value;
     },
-    start: async () => { game = create(createTestContext({ seed, meta, options })); },
+    start: async () => {
+      game = create({ ...createTestContext({ seed, meta, options }), part });
+      look(played());
+    },
     tap: async (x: number, y: number) => {
-      sleep(TOUCH);
+      sleep(busy);
       if (ended()) throw new RoundEnded();
+      happened.push({ at: played(), what: 'touch', text: '' });
       if (!drop(++touches)) touch(game!, x * width, y * height);
+      look(played());
       sleep(LOOK);
     },
     untilEnd: (move: Parameters<FullRound['untilEnd']>[0], times: Parameters<FullRound['untilEnd']>[1]) =>

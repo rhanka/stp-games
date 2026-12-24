@@ -169,7 +169,7 @@ test('a game that is long by itself does not multiply the jobs of the others', (
   const long: GameShape = { id: 'long', views: 2, script: true, long: 115 };
   const alone = split(others).length;
   const shards = split([...others, long]);
-  expect(shards.length).toBeLessThanOrEqual(alone + 6); // its check, each report of its two views, and one more for the others
+  expect(shards.length).toBeLessThanOrEqual(alone + 7); // its check, each report of its two views, and one or two more for the others: it was already two with nine games
 });
 
 test('the check of a heavy game and its films are in different jobs', () => {

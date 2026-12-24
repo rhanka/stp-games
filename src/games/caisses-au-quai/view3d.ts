@@ -2,10 +2,13 @@
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
+import { isAtRest, lightOf, putAround } from '../../tiles/around';
 import type { Shown, View } from '../../tiles/game';
+import { ease, hash } from '../../tiles/numbers';
 import type { Board } from '../../tiles/rules';
 import type { Quay } from './rules';
-import { between, C, drawFlat, drawGround, ease, hash } from './view2d';
+import { drawGull, HARBOUR } from './harbour';
+import { between, C, drawFlat, drawGround } from './view2d';
 
 const HALF_TURN = Math.PI;
 /** Angle of a figure that looks to the south at 0, for each way. */
@@ -19,11 +22,10 @@ function lookFor(theme: Theme) {
     theme, sea,
     look: {
       background: mix(sea, dark ? [0.02, 0.05, 0.12, 1] : [0.85, 0.95, 0.95, 1], 0.3),
-      light: dark ? [0.55, 0.8, 0.35] : [-0.6, 0.75, 0.45],
-      stage: { min: [-6.5, -0.8, -7], max: [6.5, 1.8, 6.5] },
+      mood: lightOf(dark, [2.3, 1.95, 1.45]),
+      stage: { min: [-7, -0.8, -10], max: [7, 2, 8] },
       // The lantern of the quay, in the evening.
       ...(dark && { lamp: { at: [-3.4, 1.9, -3.6], color: [2.4, 1.5, 0.6], reach: 4.5 } as const }),
-      fog: { near: 9, far: 30 },
       whole: true,
     },
   };
@@ -62,9 +64,9 @@ export function quayView(board: Board, rules: Quay): View {
       r3.push();
       r3.translate(0, 0.79, 0);
       r3.rotateY(0.6);
-      r3.box(-0.07, 0, 0.03, 0.06, 0.03, 0.12, C.done, 0.01);
+      r3.box(-0.07, 0, 0.03, 0.06, 0.03, 0.12, C.tick, 0.01);
       r3.rotateY(-1.5);
-      r3.box(0.05, 0, 0.05, 0.06, 0.03, 0.22, C.done, 0.01);
+      r3.box(0.05, 0, 0.05, 0.06, 0.03, 0.22, C.tick, 0.01);
       r3.pop();
     }
     r3.pop();
@@ -74,6 +76,10 @@ export function quayView(board: Board, rules: Quay): View {
     const isWalking = s.t < 1 && !r3.reducedMotion;
     const swing = isWalking ? Math.sin((s.time * 13) % (2 * Math.PI)) : 0;
     const hop = s.joy >= 0 && !r3.reducedMotion ? Math.abs(Math.sin(s.joy * 9.4)) * 0.28 : 0;
+    // A pale ring with a dark edge: on a large board of a phone, it shows at once where the small otter is.
+    r3.material('matte');
+    r3.cylinder(x, 0.028, z, 0.43, 0.012, C.eye);
+    r3.cylinder(x, 0.034, z, 0.36, 0.014, C.jersey);
     r3.push();
     r3.translate(x, hop, z);
     r3.rotateY(s.joy >= 0 ? 0 : FACING[s.dir]);
@@ -119,13 +125,21 @@ export function quayView(board: Board, rules: Quay): View {
     r3.material('ceramic');
     r3.sphere(0, 0.685, 0.215, 0.034, C.nose);
     for (const side of [-1, 1]) r3.sphere(side * 0.085, 0.735, 0.185, 0.024, C.eye);
+    // A yellow rain hat, lower on the neck: seen from above, nothing else on the quay has its shape nor its colour.
+    r3.translate(0, 0.79, -0.05);
+    r3.rotateX(-0.22);
+    r3.material('rubber');
+    r3.cylinder(0, 0, 0, 0.29, 0.03, C.coatDark);
+    r3.cylinder(0, 0.02, 0, 0.275, 0.03, C.coat);
+    r3.scale(1, 0.75, 1);
+    r3.sphere(0, 0.05, 0, 0.18, C.coat);
     r3.pop();
   }
 
   function drawBoat(r3: Renderer3D, s: Shown) {
-    const still = r3.reducedMotion;
+    const still = isAtRest(r3);
     // Once everything is on board, it leaves.
-    const away = s.joy > 0.35 && !still ? ((s.joy - 0.35) / 0.65) ** 2 * 5 : 0;
+    const away = s.joy > 0.35 && !r3.reducedMotion ? ((s.joy - 0.35) / 0.65) ** 2 * 5 : 0;
     r3.push();
     r3.translate(0.4 + away, -0.42 + (still ? 0 : 0.035 * Math.sin(s.time * 1.3)), -halfZ - 1.55);
     r3.rotateZ(still ? 0 : 0.02 * Math.sin(s.time * 0.9));
@@ -160,7 +174,7 @@ export function quayView(board: Board, rules: Quay): View {
     draw3d(r3, s, begin) {
       const { look, sea } = lookFor(r3.theme);
       begin(look);
-      const still = r3.reducedMotion;
+      const still = isAtRest(r3);
       r3.material('water');
       r3.box(0, -0.72, 0, 70, 0.2, 70, sea, 0);
       r3.material('matte');
@@ -171,6 +185,23 @@ export function quayView(board: Board, rules: Quay): View {
         r3.box(x, -0.612, z, 0.5 + swell * 0.5, 0.012, 0.05, withAlpha(C.foam, 0.3 + 0.4 * swell), 0);
       }
       drawBoat(r3, s);
+      putAround(r3, board, -0.62, HARBOUR, s.time, 11);
+      // One of the gulls watches from a post, and a rope hangs along the quay.
+      r3.push();
+      r3.translate(-halfX - 0.2, 0.39, -halfZ - 0.2);
+      r3.rotateY(0.7 + (still ? 0 : 0.5 * Math.sin(s.time * 0.5)));
+      drawGull(r3, null);
+      r3.pop();
+      r3.material('straw');
+      for (let i = 0; i < 24; i++) {
+        const at = (i + 0.5) / 12 - 1;
+        const slope = 0.5 * at * Math.abs(at);
+        r3.push();
+        r3.translate(at * (halfX + 0.1), -0.02 - 0.32 * (1 - at * at), halfZ + 0.36);
+        r3.rotateZ(slope);
+        r3.box(0, 0, 0, (width + 0.4) / 23, 0.055, 0.055, C.rope, 0.02);
+        r3.pop();
+      }
 
       // The quay: planks from side to side, on posts.
       r3.material('wood', 2);

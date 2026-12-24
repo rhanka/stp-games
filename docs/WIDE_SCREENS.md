@@ -175,7 +175,7 @@ the camera is. In 3D it already had the whole screen, and there it has a camera 
 
 ### Logic grids
 
-Les toits en vue, Tableau caché and Un chat par jardin, by `src/grids/layout.ts`. The grid has all the height, in the middle, with the brushes at its left and the buttons at its right.
+Le code des coquillages, Les bassins, Les toits en vue, Tableau caché and Un chat par jardin, by `src/grids/layout.ts`. The grid has all the height, in the middle, with the brushes at its left and the buttons at its right.
 
 - **Phone on its side**: the buttons of the view take the whole height at the right, 100 px wide. So all that is touched is at the left, in three or four rows under the capsule, and the grid
   stands between the two. Buttons have 44 px and letters 12 px from 568 x 320 on; `src/grids/family.ts` holds it for each game, in a round and in a lesson, with each number of brushes that it has.
