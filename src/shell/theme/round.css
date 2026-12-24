@@ -268,6 +268,14 @@ button.g-capsule {
     font-size: .75rem;
   }
 
+  /* Two lines of the message end above the plates of the game. */
+  .play-body:not(.play-lesson):has(.stage-wide):has(.g-duel) .stage-message .g-toast {
+    min-height: 0;
+    padding: .3125rem .75rem;
+    font-size: .9375rem;
+    line-height: 1.125rem;
+  }
+
   /* On the other side, the two names of the view one over the other: the last pieces of the near row are beside them. */
   .play-body:has(.stage-wide):has(.g-duel) .stage-column .view-controls {
     gap: .375rem;
@@ -281,7 +289,7 @@ button.g-capsule {
   }
 }
 
-/* The smallest one: two lines of the message end above the plates of the game. */
+/* The smallest one: the same with less room. */
 @media (max-height: 350px) {
   .play-body:not(.play-lesson):has(.stage-wide):has(.g-duel) .stage-message .g-toast {
     min-height: 0;

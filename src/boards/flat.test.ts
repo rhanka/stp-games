@@ -85,8 +85,8 @@ describe.each(boardGames.map(({ id }) => id))('%s', (id) => {
       // The buttons of the page are on the other side.
       expect(nearRight, vue).toBeLessThanOrEqual(width - 2 * MARGIN - SWITCH);
       // Two lines of the message, and the edge of its piece, end above the plates.
-      const [above] = valueOf(TOAST, 'padding', SMALL).split(' ').map(px);
-      if (height <= 350) expect(message.top + 2 * (above + px(valueOf(TOAST, 'line-height', SMALL))) + 4).toBeLessThanOrEqual(placeOf(boardGames.find((game) => game.id === id)!.size, shape).plates[0].y * scale);
+      const [above] = valueOf(TOAST, 'padding', height <= 350 ? SMALL : LOW).split(' ').map(px);
+      expect(message.top + 2 * (above + px(valueOf(TOAST, 'line-height', height <= 350 ? SMALL : LOW))) + 4).toBeLessThanOrEqual(placeOf(boardGames.find((game) => game.id === id)!.size, shape).plates[0].y * scale);
     }
   });
 });
