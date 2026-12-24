@@ -8,8 +8,24 @@ import { clamp } from './maths';
 /** x, height, z, and the half width of the road where it is not the usual one. */
 export type Knot = readonly [x: number, y: number, z: number, half?: number];
 
+/** `ville` is a drawn road of the tests: testCircuit.ts. It is not in what a player downloads. */
+export type CircuitId = 'paris' | 'plage' | 'ville';
+
+/** On its right, a ramp and a hole after it; on its left, the road goes on. */
+export interface Fork {
+  /** Metres of the ramp, and its height at its end. */
+  readonly long: number;
+  readonly up: number;
+  /** Metres to the right of the line: the ramp and the hole are beyond it. */
+  readonly from: number;
+  /** Metres from the foot of the ramp to the water, then of water. */
+  readonly water: readonly [after: number, long: number];
+  /** Where the road goes on, in metres to the right: who fell comes back there. */
+  readonly back: number;
+}
+
 export interface Circuit {
-  readonly id: string;
+  readonly id: CircuitId;
   readonly knots: readonly Knot[];
   /** Metres between the first knot and the finish line. */
   readonly line: number;
@@ -22,6 +38,9 @@ export interface Circuit {
   /** The catapult: where it takes the karts, and where it leaves them. */
   readonly throws?: readonly [from: number, to: number];
   readonly tunnel?: readonly [from: number, to: number];
+  readonly fork?: Fork & { /** Share of the lap. */ readonly at: number };
+  /** Shares of the lap where the left half of the road is wet sand, fast and slippery, and the right half dry sand, heavy, where a wheel holds. */
+  readonly sand?: readonly [from: number, to: number];
   /** Rough ground open on one side, inside a bend. */
   readonly cuts: readonly { readonly from: number; readonly to: number; readonly side: -1 | 1; readonly wide: number }[];
   /** Pads: share of the lap and place across, from -1 to 1. */
@@ -31,6 +50,8 @@ export interface Circuit {
   readonly nuts: readonly (readonly [at: number, from: number, to: number])[];
   /** Where the danger of each lap starts to roll. */
   readonly danger: number;
+  /** Where the scenes of the lessons begin, as shares of the lap: on a straight, with the time to read before the bend. */
+  readonly lessons?: Readonly<Record<string, number>>;
 }
 
 export interface Track {
@@ -48,6 +69,8 @@ export interface Track {
   readonly wayX: Float64Array;
   readonly wayZ: Float64Array;
   readonly throws: readonly [number, number] | null;
+  readonly fork: (Fork & { readonly s: number }) | null;
+  readonly sand: readonly [number, number] | null;
   readonly cuts: readonly { readonly from: number; readonly to: number; readonly side: -1 | 1; readonly wide: number }[];
   readonly pads: readonly { readonly s: number; readonly d: number }[];
   readonly boxes: readonly number[];
@@ -147,6 +170,8 @@ export function buildTrack(circuit: Circuit): Track {
   return {
     circuit, length, bend: soften(bend, 4), slope, high, half, x, z, wayX, wayZ,
     throws: circuit.throws ? [place(circuit.throws[0]), place(circuit.throws[1])] : null,
+    fork: circuit.fork ? { ...circuit.fork, s: place(circuit.fork.at) } : null,
+    sand: circuit.sand ? [place(circuit.sand[0]), place(circuit.sand[1])] : null,
     cuts: circuit.cuts.map(({ from, to, ...cut }) => ({ ...cut, from: place(from), to: place(to) })),
     pads: circuit.pads.map(([at, across]) => ({ s: place(at), d: across * (half[place(at)] - PAD.half) })),
     boxes: circuit.boxes.map(place),
@@ -174,6 +199,28 @@ export function roadAt(track: Track, s: number): number {
   const change = high[(i + 1) % length] - high[i];
   return high[i] + (change < -0.9 ? 0 : change * (at - Math.floor(at)));
 }
+/** Metres over which the side of the ramp of a fork goes down to the road. */
+export const WEDGE = 1.6;
+/** What the ramp of a fork adds to the road, which is the same from one side to the other. */
+export function liftAt({ fork, length }: Track, s: number, d: number): number {
+  if (!fork || d <= fork.from) return 0;
+  const share = ((((s - fork.s) % length) + length) % length) / fork.long;
+  return share < 1 ? fork.up * share * (0.5 + 0.5 * share) * Math.min(1, (d - fork.from) / WEDGE) : 0;
+}
+/** Height of what a wheel touches. */
+export const groundAt = (track: Track, s: number, d: number): number => roadAt(track, s) + liftAt(track, s, d);
+/** Metres up for a metre along. */
+export function slopeAt(track: Track, s: number, d = 0): number {
+  const lift = liftAt(track, s, d);
+  return read(track.slope, s) + (lift > 0 ? (lift - liftAt(track, s - 0.2, d)) / 0.2 : 0);
+}
+/** What the ground takes from the curve of a wheel and gives to its speed, as shares. */
+const [ROAD, WET, DRY] = [{ grip: 1, pace: 1 }, { grip: 0.7, pace: 1.05 }, { grip: 1, pace: 0.94 }] as const;
+export const soilAt = (track: Track, s: number, d: number): { readonly grip: number; readonly pace: number } =>
+  !track.sand || !between(wrap(track, s), track.sand[0], track.sand[1]) ? ROAD : d < 0 ? WET : DRY;
+/** Whether there is no road there, only water. */
+export const isWater = (track: Track, s: number, d: number): boolean =>
+  track.fork !== null && d > track.fork.from && between(wrap(track, s - track.fork.s), track.fork.water[0], track.fork.water[0] + track.fork.water[1]);
 /** Whether `s`, on the ring, is from `from` to `to`. */
 export const between = (s: number, from: number, to: number): boolean => (from <= to ? s >= from && s < to : s >= from || s < to);
 
@@ -199,7 +246,7 @@ export function placeAt(out: Place, track: Track, s: number, d = 0, y = 0): Plac
   out.wayZ = wz / far;
   // The right of the way (x, z) is (-z, x).
   out.x = read(track.x, s) - out.wayZ * d;
-  out.y = roadAt(track, s) + y;
+  out.y = groundAt(track, s, d) + y;
   out.z = read(track.z, s) + out.wayX * d;
   return out;
 }
