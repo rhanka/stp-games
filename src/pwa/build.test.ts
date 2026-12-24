@@ -11,7 +11,7 @@ import { texts as limitTexts } from '../shell/limits/texts';
 import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, findCode, findCore, findKept, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
 
 const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
-const games: GameWeight[] = modules.map(({ meta: { id, parts } }) => ({ id, parts }));
+const games: GameWeight[] = modules.map(({ meta: { id, parts, skins } }) => ({ id, parts, skins }));
 
 type Output = Rolldown.RolldownOutput['output'][number];
 async function bundle(output: Rolldown.OutputOptions = {}): Promise<Record<string, Output>> {

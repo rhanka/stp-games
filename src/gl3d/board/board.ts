@@ -102,13 +102,13 @@ const BRASS_AT = 0.17;
 
 /**
  * Squares of varnished wood on top of one dark block; `colorOf` tells the colour of each, marks included. `rim` is the one of the
- * camera: a line of brass goes around the squares when the frame is wide enough. `material` is the one of the squares.
+ * camera: a line of brass goes around the squares when the frame is wide enough. `material` is the one of the squares, `frame` the one around them.
  */
-export function drawBoard(r3: Renderer3D, size: BoardSize, border: Color, colorOf: (square: number) => Color, rim = HIGH_RIM, material: Material = 'varnish'): void {
+export function drawBoard(r3: Renderer3D, size: BoardSize, border: Color, colorOf: (square: number) => Color, rim = HIGH_RIM, material: Material = 'varnish', frame: Material = 'varnish'): void {
   const { columns, rows } = size;
   const top = -0.04;
   r3.push();
-  r3.material('varnish', 5);
+  r3.material(frame, 5);
   r3.box(0, (top - THICKNESS) / 2, 0, columns + 2 * rim, top + THICKNESS, rows + 2 * rim, border, 0.05);
   for (let square = 0; square < columns * rows; square++) {
     r3.material(material, square + 1);
