@@ -4,7 +4,7 @@ import { bake } from '../../gl3d/bake';
 import type { Renderer3D } from '../../gl3d/types';
 import { apron, arcOf, type Cut, cutOf, flipper, frame, hex, lantern, Painter, Pen, plankRamp, PORTHOLE, shoulders, sling, slingPosts, RAD, times, TURN, wall, wireRail } from './kit';
 import { bend, squash, tilt, tremble } from './motion';
-import { curve, FLIPPER, type Flipper, LANE, LANE_TOP, SIDES, type World } from './physics';
+import { type Ball, curve, FLIPPER, type Flipper, LANE, LANE_TOP, SIDES, type World } from './physics';
 import type { Scenery, TableView } from './scenes/types';
 
 type Shown = (r: Renderer3D, state?: unknown) => void;
@@ -173,6 +173,32 @@ function plainParts({ parts }: World, { parts: drawn, colors }: Scenery): ((r: R
 export function soon({ a, w, held }: Pick<Flipper, 'a' | 'w' | 'held'>, seconds: number): number {
   const next = held ? Math.min(FLIPPER.pushSpeed, w + FLIPPER.push * seconds) : Math.max(-FLIPPER.fallSpeed, w - FLIPPER.fall * seconds);
   return Math.min((FLIPPER.rest + FLIPPER.up) * RAD, Math.max(0, a + ((w + next) / 2) * seconds)) - a;
+}
+
+/** Where a place is seen from a flipper turned by `a`: how far along it, and across it. */
+const beside = ({ side, rest }: Flipper, a: number, px: number, pz: number) => {
+  const [sin, cos] = [Math.sin(rest * RAD - a), -side * Math.cos(rest * RAD - a)];
+  return { sin, cos, along: px * cos + pz * sin, across: pz * cos - px * sin };
+};
+/**
+ * The picture shows a ball a little late and a flipper a little early, up to 1.1 apart at its tip: the ball would be drawn inside a flipper that rises, or
+ * on its other side. It is drawn on the surface instead, on the side where the rules have it.
+ */
+export function keepOut(flippers: readonly Flipper[], { x, z, r, floor }: Ball, at: { x: number; z: number }, lead: number): void {
+  for (const f of flippers) {
+    const reach = f.len + f.base + r;
+    if (f.floor !== floor || Math.hypot(at.x - f.x, at.z - f.z) > reach) continue;
+    const { sin, cos, along, across } = beside(f, f.a + soon(f, lead), at.x - f.x, at.z - f.z);
+    const real = beside(f, f.a, x - f.x, z - f.z);
+    const past = along - Math.min(f.len, Math.max(0, along));
+    const thick = f.base + (f.tip - f.base) * Math.min(1, Math.max(0, along / f.len)) + r;
+    if (Math.abs(past) >= thick) continue;
+    const side = Math.sign(real.along < 0 || real.along > f.len ? across : real.across) || 1;
+    const more = Math.sqrt(thick * thick - past * past) - side * across;
+    if (more <= 0 || more > reach) continue;
+    at.x -= side * more * sin;
+    at.z += side * more * cos;
+  }
 }
 
 /** The machine of a table with its scene. */
