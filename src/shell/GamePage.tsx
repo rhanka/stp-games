@@ -4,6 +4,7 @@ import type { GameModule, GameOption } from '../core/contract';
 import { partOf } from '../core/parts';
 import { createSession } from '../core/session';
 import { rulesFor } from '../core/words';
+import { chosenAge } from './catalogue/age';
 import type { GameCard } from './catalogue/card';
 import { GameTags } from './catalogue/GameTags';
 import { playedAs } from './catalogue/organise';
@@ -46,7 +47,7 @@ interface GamePageProps {
 /** Presentation and options of a game, then the round itself. */
 export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const { meta } = module;
-  const form = useMemo(() => createStartForm(meta), [meta]);
+  const form = useMemo(() => createStartForm(meta, chosenAge.peek()), [meta]);
   const rules = useMemo(() => createRoundRules(meta, form.options), [meta, form]);
   const spoken = useRef<Voice | null>(null);
   const session = useMemo(() => createSession(module, { policy: rules.policy, sound: sound.effect, progress: () => saved.of(meta.id).progress ?? '', acted: () => spoken.current?.acted() }), [module, rules]);

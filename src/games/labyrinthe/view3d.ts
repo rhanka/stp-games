@@ -11,10 +11,11 @@ import { createRig, type CameraRig } from '../../gl3d/camera';
 import { perspective } from '../../gl3d/matrix';
 import { project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
-import { CAST, HALO } from './cast';
+import { HALO } from './cast';
 import { HEDGE, UPRIGHT, type Layout } from './layout';
 import { drawMeadow3d, growMeadow } from './meadow';
 import { cellIndex, type Dir, type Maze, type World } from './rules';
+import type { Skin } from './skin';
 import { drawControls, mothPose, paletteFor, piecesOf, playerPose, scatter, sleepsOn, type Palette } from './view';
 
 const RADIANS = Math.PI / 180;
@@ -46,16 +47,16 @@ interface Colors extends Palette {
   spark: Color;
 }
 
-function createColors(theme: Theme): Colors {
-  const p = paletteFor(theme);
+function createColors(theme: Theme, skin: Skin | null): Colors {
+  const p = paletteFor(theme, skin);
   return {
     ...p,
     ground: p.path,
     chequer: p.pathAlt,
     shaded: p.shade(p.pathAlt, 0.3),
     glowBright: p.light(p.glow, 0.45),
-    pool: withAlpha(p.glow, theme.dark ? 0.9 : 1),
-    spark: withAlpha(p.glow, theme.dark ? 0.25 : 0.24),
+    pool: withAlpha(p.glow, skin ? 0.5 : theme.dark ? 0.9 : 1),
+    spark: withAlpha(p.glow, 0.25),
   };
 }
 
@@ -123,7 +124,7 @@ function cameraAt(cols: number, rows: number, layout: Layout, pitch: number): Ca
   });
 }
 
-export function createView3D(world: World): View3D {
+export function createView3D(world: World, skin: Skin | null = null): View3D {
   let layout = UPRIGHT;
   let camera = gardenCamera(world.maze.cols, world.maze.rows);
   let meadow = growMeadow(camera, layout, world.maze.cols, world.maze.rows);
@@ -144,7 +145,7 @@ export function createView3D(world: World): View3D {
     draw(r3) {
       if (r3.theme !== theme) {
         theme = r3.theme;
-        colors = createColors(theme);
+        colors = createColors(theme, skin);
         meadow = { ...meadow };
       }
       const maze = world.maze;
@@ -158,11 +159,14 @@ export function createView3D(world: World): View3D {
       const wx = (col: number): number => col - (maze.cols - 1) / 2;
       const wz = (row: number): number => row - (maze.rows - 1) / 2;
       const reduced = r3.reducedMotion;
-      look.background = colors.meadow;
-      r3.begin(camera, look);
-      // Both are models, made once for a maze, a screen and a theme: a frame draws what moves.
-      r3.still('meadow', bake, (model) => drawMeadow3d(model, colors, meadow), meadow);
-      r3.still('garden', bake, (model) => drawGarden3d(model, colors, maze), meadow);
+      if (skin) skin.around(r3, camera, layout, maze, reduced ? 0 : world.time, (model) => drawGarden3d(model, colors, maze));
+      else {
+        look.background = colors.meadow;
+        r3.begin(camera, look);
+        // Both are models, made once for a maze, a screen and a theme: a frame draws what moves.
+        r3.still('meadow', bake, (model) => drawMeadow3d(model, colors, meadow), meadow);
+        r3.still('garden', bake, (model) => drawGarden3d(model, colors, maze), meadow);
+      }
       for (let row = 0; row < maze.rows; row++) {
         for (let col = 0; col < maze.cols; col++) {
           const cell = cellIndex(maze.cols, col, row);
@@ -196,7 +200,7 @@ export function createView3D(world: World): View3D {
         r3.translate(x, FLIGHT.moth + (pose.awake ? 0.012 * pose.beat : 0), z);
         r3.rotateX(LEAN);
         r3.rotateY(TURN[moth.heading]);
-        CAST.moths[moth.kind].solid(r3, colors, pose);
+        colors.cast.moths[moth.kind].solid(r3, colors, pose);
         r3.pop();
       }
       drawPlayer3d(r3, colors, world, wx(world.player.x), wz(world.player.y), layout.player);
@@ -208,10 +212,10 @@ export function createView3D(world: World): View3D {
       for (const moth of world.moths) {
         if (!sleepsOn(world, moth)) continue;
         if (project(camera, wx(moth.x) + 0.16, 0.6, wz(moth.y), point)) {
-          r.text('z', point[0], point[1], readable(r, 16), r.theme.text, { weight: 'bold' });
+          r.text('z', point[0], point[1], readable(r, 16), paletteFor(r.theme, skin).words, { weight: 'bold' });
         }
       }
-      drawControls(r, world, pressed, layout);
+      drawControls(r, world, pressed, layout, skin);
     },
   };
 }
@@ -238,7 +242,8 @@ function drawGarden3d(r3: Renderer3D, c: Colors, maze: Maze): void {
     const { x, y, width, height } = pieces[i];
     const cx = left + 0.5 + x + width / 2;
     const cz = back + 0.5 + y + height / 2;
-    slab(r3, cx + SHADE.x, cz + SHADE.z, width, height, HEIGHTS.shade, 0.05, c.shaded);
+    // Another look brings its own lights, and the shadows that go with them.
+    if (!c.skin) slab(r3, cx + SHADE.x, cz + SHADE.z, width, height, HEIGHTS.shade, 0.05, c.shaded);
     slab(r3, cx, cz, width, height, HEIGHTS.body, HEIGHTS.body, c.hedgeDark);
     slab(r3, cx, cz, width - 0.05, height - 0.05, HEIGHTS.leaves, 0.14, c.hedge[scatter(i, 1) % 3]);
     // Tufts and small flowers along the top.
@@ -282,7 +287,7 @@ function drawPops3d(r3: Renderer3D, c: Colors, world: World): void {
     const alpha = (1 - t) * 0.9;
     const x = pop.x - (world.maze.cols - 1) / 2;
     const z = pop.y - (world.maze.rows - 1) / 2;
-    const color = pop.kind === 'bonus' ? c.petal : pop.kind === 'caught' ? c.ink : c.glow;
+    const color = pop.kind === 'bonus' ? c.petal : pop.kind === 'caught' ? c.words : c.glow;
     // Reduced motion: the ring is born at its final size, it only fades.
     const grow = r3.reducedMotion ? 1 : t;
     // A light that is gathered fades in a soft gleam: only a flower or a catch draws a ring.
@@ -315,6 +320,6 @@ function drawPlayer3d(r3: Renderer3D, c: Colors, world: World, x: number, z: num
   r3.rotateX(LEAN);
   r3.rotateY(TURN[world.player.facing] - pose.turned);
   r3.scale(grown);
-  CAST.player.solid(r3, c, pose);
+  c.cast.player.solid(r3, c, pose);
   r3.pop();
 }

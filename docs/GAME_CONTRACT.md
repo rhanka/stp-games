@@ -80,7 +80,7 @@ export interface TutorialScene {
 export interface GameOption {
   id: string;
   label: string;
-  choices: { value: string; label: string; energy?: Energy }[]; // energy: when this choice changes that of the game
+  choices: { value: string; label: string; energy?: Energy; ages?: readonly Age[] }[]; // energy: when this choice changes that of the game; ages: a look made for them
   default: string;
   when?: { option: string; value: string }; // shown only while another option has this value
   rungs?: true;                    // a ladder: each choice is a level, named by its number, a little stronger than the one before
@@ -240,6 +240,19 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - A game with a choice of worlds, stories or tables keeps each one in a **part**: `meta.parts` names the option, and each of its choices has a file
   `parts/<value>.ts` whose default export the round receives as `ctx.part`. The game itself imports none of them, except types. The shell loads
   the part when the player chooses it, and starts the round once it is there. 15 kB compressed at most for each one, beside the 40 kB of the game.
+
+## Looks, for other ages
+
+The same round can have another look: other characters, another place and other words, for instance for players of 11 to 15 years. It is a choice of the player, never a guess about their age.
+A choice may say the ages it was made for, `ages: ['11-14', '15']`: when the player has chosen one of them on the first page, the page of the game proposes the first such look instead of `default`.
+The player can still choose the other one, nothing is stored, and a level never says ages.
+
+- An option `decor`, "Décor", with one choice for each look; the first one is the look of the game, and its default. `meta.parts = { option: 'decor', only: [...] }` names the others.
+- Each other look is a part, `parts/<value>.ts`: nobody pays for a look that they did not choose. It is data and drawings: the rules, the sizes that count for a touch or a catch, and the
+  score are those of the game, and a test plays the same round in both.
+- Its names, its characters and its drawings are original. They keep the reading rules of the game: outlines that differ without their colours, and the same contrasts.
+
+`src/games/labyrinthe` is the example: `skin.ts` says what a look gives, `night.ts` is the night forest, `figures.ts` draws a character from one list of parts in 2D and in 3D.
 
 ## Texts, in two languages
 

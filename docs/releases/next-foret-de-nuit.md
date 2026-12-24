@@ -1,0 +1,3 @@
+What changes: the Labyrinthe de lucioles has a second look, "Forêt de nuit", for older players: a small drone gathers sparks in a dark forest, among an owl, a stag beetle, a bat and a snake. It is chosen on the page of the game, under "Décor". The rules, the mazes and the speeds are the same, and the garden stays the default.
+To see in the browser: open the Labyrinthe de lucioles, choose "Forêt de nuit" under "Décor", and play in 3D, then in 2D, on a phone upright and on a tablet held flat. Choose "Jardin" again: nothing has changed there.
+Saved data: nothing new. The choice of the look lasts for the visit, as the one of the level.

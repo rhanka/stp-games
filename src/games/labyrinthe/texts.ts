@@ -15,6 +15,8 @@ export interface Texts {
   rules: Words[];
   level: string;
   levels: { easy: string; medium: string; hard: string };
+  setting: string;
+  settings: { garden: string; forest: string };
   view: string;
   ready: readonly [touch: string, keys: string];
   lightsLeft: (count: number) => string;
@@ -49,9 +51,12 @@ export const fr: Texts = {
     'Mira, la phalène aux ailes festonnées, guette les fleurs du soir et tourne autour d’elles. Elle s’ennuie aussi : après quelques secondes, elle s’envole au loin et laisse la place libre.',
     'La fleur du soir endort toutes les phalènes éveillées, sur place, quelques instants : elles ne bougent plus, tu peux passer sans risque. Juste avant leur réveil, leurs ailes tremblent. Puis elles repartent dans leur sens.',
     'Touché par une phalène éveillée, tu perds une vie. Trois vies au départ, une vie rendue à chaque vague finie, puis la nuit douce pour tout le monde.',
+    'Dans la forêt de nuit, les règles sont les mêmes : un drone ramasse des étincelles. Vesper, la chouette, garde les lumières comme Margot ; Cobalt, le lucane, suit ta piste comme Oscar ; Suie, la chauve-souris, se promène comme Rosalie ; Ronce, le serpent, guette les fleurs comme Mira.',
   ],
   level: 'Niveau',
   levels: { easy: 'Facile', medium: 'Moyen', hard: 'Difficile' },
+  setting: 'Décor',
+  settings: { garden: 'Jardin', forest: 'Forêt de nuit' },
   view: 'Vue',
   ready: ['Glisse le doigt pour partir.', 'Une flèche pour partir.'],
   lightsLeft: (count) => (count === 1 ? '1 luciole à trouver.' : `${count} lucioles à trouver.`),
@@ -86,9 +91,12 @@ export const en: Texts = {
     'Mira, the moth with scalloped wings, watches the evening flowers and circles around them. She gets bored too: after a few seconds, she flies far away and leaves the way free.',
     'The evening flower puts all the moths to sleep where they are, for a moment: they stop moving and you can pass safely. Just before they wake up, their wings tremble. Then they set off again.',
     'If a moth that is awake touches you, you lose a life. You start with three lives and get one back after each wave, and then a soft night for everyone.',
+    'In the night forest the rules are the same: a drone gathers sparks. Vesper the owl guards the lights like Margot, Cobalt the stag beetle follows your trail like Oscar, Soot the bat wanders like Rosie, and Bramble the snake watches the flowers like Mira.',
   ],
   level: 'Level',
   levels: { easy: 'Easy', medium: 'Medium', hard: 'Hard' },
+  setting: 'Setting',
+  settings: { garden: 'Garden', forest: 'Night forest' },
   view: 'View',
   ready: ['Swipe to set off.', 'Press an arrow to set off.'],
   lightsLeft: (count) => (count === 1 ? '1 firefly to find.' : `${count} fireflies to find.`),
