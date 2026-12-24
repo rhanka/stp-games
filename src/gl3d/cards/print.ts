@@ -3,7 +3,8 @@
  * 2D renderer, so that a game draws both views with the same function. What is drawn later lies a hair above what it covers.
  */
 import type { Color, Renderer } from '../../gl/types';
-import { type Mesh, type Point2, triangulate } from '../shapes';
+import { type Point2, triangulate } from '../faces';
+import type { Mesh } from '../shapes';
 import { soup } from '../surfaces';
 import type { Renderer3D } from '../types';
 import { rounded } from './card';
