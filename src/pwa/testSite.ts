@@ -22,14 +22,14 @@ export function memory(files: Files): FileSystem {
   };
 }
 
-/** The files of each game, beside those of the page. */
+/** The files of each game, beside those of the page. A part is `<game>/<value>`. */
 export type Games = Record<string, { weight?: GameWeight['weight']; files: string[] }>;
 
-export async function publish(source: Files, code = template, games: Games = {}): Promise<Files> {
+export async function publish(source: Files, code = template, games: Games = {}, later: readonly string[] = []): Promise<Files> {
   const files = { ...source };
   const list = Object.entries(games).map(([id, { weight }]) => ({ id, weight }));
   const packs = list.length > 0 ? await writePacks(memory(files), 'dist', list, new Map(Object.entries(games).map(([id, game]) => [id, game.files]))) : [];
-  await writeServiceWorker(memory(files), code, 'dist', packs);
+  await writeServiceWorker(memory(files), code, 'dist', packs, later);
   return files;
 }
 
