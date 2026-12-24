@@ -261,6 +261,11 @@ button.g-capsule {
   padding-inline: 0;
 }
 
+/* Never wider than the band, beside the button of the view: a long sentence goes to a second line. */
+.stage-message > .view-news {
+  max-width: 100%;
+}
+
 .stage-message > .view-news:empty {
   display: none;
 }
