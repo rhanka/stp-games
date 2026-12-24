@@ -18,6 +18,8 @@ const fr = {
   allGifts: 'Toutes les surprises sont là.',
   closed: 'Cette grille s’ouvrira un peu plus loin.',
   opened: (name: string) => `Grille ${name}.`,
+  stone: (name: string, open: boolean, mark: number, here: boolean) =>
+    `Grille ${name}, ${mark === 2 ? 'finie sans indice' : mark ? 'finie' : open ? 'à faire' : 'fermée'}${here ? ', sur la table' : ''}.`,
   undone: 'C’est annulé.',
   nothing: 'Rien à annuler.',
   mistake: 'Regarde ce qui est entouré : quelque chose n’y est pas à sa place.',
@@ -44,6 +46,8 @@ const en: typeof fr = {
   allGifts: 'Every surprise is here.',
   closed: 'This grid opens a little further on.',
   opened: (name) => `Grid ${name}.`,
+  stone: (name, open, mark, here) =>
+    `Grid ${name}, ${mark === 2 ? 'done without a hint' : mark ? 'done' : open ? 'to do' : 'closed'}${here ? ', on the table' : ''}.`,
   undone: 'Taken back.',
   nothing: 'Nothing to take back.',
   mistake: 'Look at what is circled: something there is out of place.',

@@ -23,6 +23,11 @@ export const fr = {
   brushes: ['Pas ici', 'Chat'],
   start: ['Un chat par jardin, par rangée et par colonne.', 'Entrée met un chat, X note une case sans chat.'] as Words,
   right: 'Un chat de plus chez lui.',
+  /** In the order of gardens.ts, by what grows there. */
+  gardens: ['de marguerites', 'de lavande', 'de galets', 'de roses', 'de dalles', 'de citrouilles', 'de salades', 'de neige'],
+  cell(value: number, seen: boolean, row: number, column: number, garden: number, home: boolean): string {
+    return `${value > 0 ? 'Chat' : `${value < 0 ? 'Case libre' : 'Case notée sans chat'}${seen ? ', un chat l’interdit' : ''}`}. Rangée ${row}, colonne ${column}. Jardin ${this.gardens[garden]}${home ? ', qui a son chat' : ''}.`;
+  },
   won: () => 'Tous les chats sont chez eux !',
   gifts: ['Caramel s’installe sur le muret.', 'Réglisse s’installe sur le muret.', 'Flocon s’installe sur le muret.', 'Brume s’installe sur le muret.', 'Moustache s’installe sur le muret.', 'Pépite s’installe sur le muret.'],
   tutorial: [
@@ -68,6 +73,10 @@ export const en: typeof fr = {
   brushes: ['Not here', 'Cat'],
   start: ['One cat per garden, per row and per column.', 'Enter puts a cat, X notes a cell without a cat.'],
   right: 'One more cat is home.',
+  gardens: ['of daisies', 'of lavender', 'of pebbles', 'of roses', 'of slabs', 'of pumpkins', 'of lettuces', 'of snow'],
+  cell(value, seen, row, column, garden, home) {
+    return `${value > 0 ? 'Cat' : `${value < 0 ? 'Free cell' : 'Cell noted without a cat'}${seen ? ', ruled out by a cat' : ''}`}. Row ${row}, column ${column}. Garden ${this.gardens[garden]}${home ? ', which has its cat' : ''}.`;
+  },
   won: () => 'All the cats are home!',
   gifts: ['Caramel settles on the wall.', 'Liquorice settles on the wall.', 'Snowflake settles on the wall.', 'Misty settles on the wall.', 'Whiskers settles on the wall.', 'Nugget settles on the wall.'],
   tutorial: [
