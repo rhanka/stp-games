@@ -151,6 +151,51 @@ it('jumps once with a game that was stuck', () => {
   expect(player.heard!.place).toBeCloseTo(pulse.now() % 4, 1);
 });
 
+it.each([0.3, 0.9, 1.4, 2.3, 3.6, 5.2])('never plays again what has been heard when the page itself was stuck: %s s', (stuck) => {
+  for (const before of [1.2, 2.7, 3.4, 5.1]) {
+    const { voices, wait, player, pulse, context, first } = follows();
+    wait(before);
+    const from = voices.length;
+    const last = voices.slice(first).filter(({ level }) => level > 0.5).length;
+    context.run(stuck, true); // the clock of the sound goes on, no timer runs
+    wait(3);
+    // The melody of the demo has eight notes, all of them on a beat: it goes on forward, at the place of the game in its bar.
+    expect(player.heard!.place).toBeCloseTo(pulse.now() % 4, 1);
+    const tune = voices.slice(first).filter(({ level }) => level > 0.5);
+    const keys = (list: Voice[]) => list.map(({ buffer, rate }) => `${buffer.length} ${rate.toFixed(4)}`);
+    const whole = follows();
+    whole.wait(20);
+    const all = keys(whole.voices.slice(whole.first).filter(({ level }) => level > 0.5));
+    const rest = keys(tune.slice(last));
+    // At most one bar is left out, and nothing comes back.
+    const skipped = [0, 1, 2, 3].filter((skip) => rest.every((key, i) => key === all[last + skip + i]));
+    expect(skipped.length, `${before} s, then ${stuck} s`).toBeGreaterThan(0);
+    expect(voices.length).toBeGreaterThan(from);
+  }
+});
+
+it.each([['a clock that is not a number', 120, NaN], ['an endless one', 120, Infinity], ['no tempo', NaN, 1], ['a tempo of zero', 0, 1], ['a tempo that goes back', -120, 1], ['a tempo without end', Infinity, 1]])('goes on at its own tempo with %s', (_, tempo, now) => {
+  const { player, voices, wait, beats } = setup();
+  player.pulse = { tempo, now: () => now };
+  wait(3);
+  expect(beats().every((beat) => onBeat(beat * 2))).toBe(true);
+  expect(voices.length).toBeGreaterThan(8);
+  const { tempo: heard, place } = player.heard!;
+  expect(heard).toBe(120);
+  wait(0.5);
+  expect(player.heard!.place).not.toBeCloseTo(place, 1);
+});
+
+it('waits at the next beat while it is late, and never goes back inside a bar', () => {
+  const { player, wait, context } = setup();
+  wait(1.8);
+  const { place } = player.heard!;
+  expect(place).toBeGreaterThan(3);
+  context.run(3, true);
+  expect(player.heard!.place).toBeGreaterThanOrEqual(place);
+  expect(Number.isInteger(player.heard!.place)).toBe(true);
+});
+
 it('says what is heard only while it is', () => {
   const { wait, player, pause } = setup();
   expect(player.heard).toBeNull();

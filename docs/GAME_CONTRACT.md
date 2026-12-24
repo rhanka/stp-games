@@ -97,7 +97,7 @@ export interface GameContext {
   beat?(): MusicBeat | null;        // for a drawing only: null when no music is heard (off, not started, refused by the browser, paused). No rule may read it
 }
 
-/** `place` is in beats from the start of the bar: 0 on its first beat, 1.5 between the second and the third. */
+/** `place` is in beats from the start of the bar: 0 on its first beat, 1.5 between the second and the third, `beats` while the first beat of the next bar is late. */
 export interface MusicBeat { readonly tempo: number; readonly beats: number; readonly place: number }
 /** The clock of the game, in beats: whole on the beat, 0 on the first of a bar. */
 export interface GamePulse { readonly tempo: number; now(): number }
