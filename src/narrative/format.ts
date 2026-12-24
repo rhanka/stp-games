@@ -113,6 +113,8 @@ export interface Fact {
   until?: string;
   sound?: string;
   decor?: true;
+  /** What takes the place of these members at the easy level. */
+  easy?: Partial<Pick<Fact, 'text' | 'decor'>>;
 }
 
 export interface Scene {
@@ -153,6 +155,8 @@ export interface Step {
   wrong?: Text;
   hints?: [Text, Text, Text];
   sign?: Sign;
+  /** What takes the place of these members at the easy level: a shorter way to the same end. */
+  easy?: Partial<Pick<Step, 'ask' | 'hints' | 'wrong'>>;
 }
 
 export type Sign = 'leaf' | 'star' | 'boat' | 'key' | 'moon' | 'fish' | 'bell' | 'cloud';

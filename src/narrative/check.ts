@@ -6,7 +6,7 @@ import { LANGUAGES } from '../core/i18n';
 import { clockOf, isTimed } from './clock';
 import type { Answer, Condition, Paragraph, Question, Rule, Scenario, Scene, Step } from './format';
 import { gestureOf, turnsOf } from './moves';
-import { broken, holds, isPuzzle, shownOf as shown } from './rules';
+import { broken, easier, holds, isPuzzle, shownOf as shown } from './rules';
 import { textsOf } from './texts';
 
 const KINDS = ['escape', 'investigation', 'story', 'adventure'];
@@ -559,7 +559,19 @@ export interface Facts {
   story?: Ways & { paths: number; loop: boolean; shared: string[] };
 }
 
-export function check(scenario: Scenario): { errors: string[]; warnings: string[]; facts: Partial<Facts> } {
+type Checked = { errors: string[]; warnings: string[]; facts: Partial<Facts> };
+
+/** Both levels, when the scenario has two: each is proven as a story of its own. */
+export function check(scenario: Scenario): Checked {
+  const checked = checkOne(scenario);
+  const easy = scenario.facts && scenario.scenes ? easier(scenario) : null;
+  if (!easy) return checked;
+  const { errors, warnings } = checkOne(easy);
+  const added = (all: string[], known: string[]) => all.filter((text) => !known.includes(text)).map((text) => `easy level: ${text}`);
+  return { ...checked, errors: [...checked.errors, ...added(errors, checked.errors)], warnings: [...checked.warnings, ...added(warnings, checked.warnings)] };
+}
+
+function checkOne(scenario: Scenario): Checked {
   const errors: string[] = [];
   const warnings: string[] = [];
   const limit = checkTexts(scenario, errors);

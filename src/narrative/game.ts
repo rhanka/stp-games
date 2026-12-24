@@ -9,7 +9,7 @@ import { controlOf, type Gesture, gestureOf } from './moves';
 import { panelOf } from './Panel';
 import type { Gestures, Playing } from './parts';
 import { BESIDE, fieldIn, type Frame, frameIn, LITTLE, type Picture, type Seen, VIEW, WHOLE } from './picture';
-import { act, begin, faultOf, fromPosition, type Offer, offers, PATIENCE, type Play, type PlayAction, ready, type Reply, resultOf, sceneOf, timeLeft, toPosition, truths, wait } from './rules';
+import { act, begin, easier, faultOf, fromPosition, type Offer, offers, PATIENCE, type Play, type PlayAction, ready, type Reply, resultOf, sceneOf, timeLeft, toPosition, truths, wait } from './rules';
 import { spokenText, texts } from './texts';
 
 export interface Title {
@@ -117,7 +117,8 @@ export function fill(value: unknown, told: readonly string[]) {
 }
 
 export function createRound(title: Title, ctx: GameContext): GameInstance & { table: Table } {
-  const scenario = title.scenario as Scenario;
+  const whole = title.scenario as Scenario;
+  const scenario = (ctx.options.niveau === 'facile' && easier(whole)) || whole;
   const play = signal(ctx.prepared ? fromPosition(scenario, ctx.prepared, ctx.options.chrono !== 'non') : begin(scenario, ctx.options.chrono !== 'non'));
   // A position is kept from the first step on: without one, it could not be read.
   const isAnew = Boolean(ctx.prepared) && play.peek().log.length < 2;
@@ -137,7 +138,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     later.value = 'coming';
     try {
       Object.assign(pictures, await ctx.later!());
-      if (cut) fill(scenario, toldOf(`${title.meta.id}/rest`));
+      if (cut) fill(whole, toldOf(`${title.meta.id}/rest`));
       later.value = false;
     } catch {
       hasFailed = true;
@@ -393,8 +394,8 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
       const r = now === WHOLE ? under : framed.on(under, { ...VIEW, ...now });
       const seen = see(r.reducedMotion);
       const picture = table.picture();
-      if (picture) picture.draw(r, seen);
-      else r.clear(NIGHT);
+      if (!picture || now !== WHOLE) r.clear(NIGHT); // a picture can end before a stage that is nearly square
+      picture?.draw(r, seen);
       inPicture()?.draw?.(r, time);
       const spot = picture?.spots?.[focus.peek() ?? ''];
       if (spot && !sheet.peek()) r.rect(spot.x, spot.y, spot.width, spot.height, [1, 0.9, 0.62, 0.95], { radius: 9, stroke: 1.8 });
@@ -435,12 +436,17 @@ export function narrativeGame(title: Title): GameModule {
       categories: [scenario.kind === 'escape' ? 'escape' : 'reflexion'],
       wide: { height: VIEW.height },
       energy: 'calm',
-      options: timed ? [{
+      options: timed || easier(scenario) ? [...(easier(scenario) ? [{
+        id: 'niveau',
+        label: texts.level,
+        choices: [{ value: 'facile', label: texts.easy }, { value: 'normal', label: texts.normal }],
+        default: 'normal',
+      }] : []), ...(timed ? [{
         id: 'chrono',
         label: texts.clock,
         choices: [{ value: 'oui', label: texts.timed(clockOf(scenario).minutes) }, { value: 'non', label: texts.calm }],
         default: clockOf(scenario).start === 'countdown' ? 'oui' : 'non',
-      }] : undefined,
+      }] : [])] : undefined,
       ...title.meta,
     },
     create: (ctx) => createRound(title, ctx),

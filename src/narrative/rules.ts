@@ -218,6 +218,17 @@ export function resultOf(play: Play): Result {
 
 // 5. To play
 
+/** The scenario at its easy level: the same places and the same steps, so that a saved round reads both. Null when it has one level only. */
+export function easier(scenario: Scenario): Scenario | null {
+  const [steps, facts] = [scenario.scenes.flatMap((scene) => scene.steps ?? []), Object.values(scenario.facts)];
+  if (![...steps, ...facts].some(({ easy }) => easy)) return null;
+  return {
+    ...scenario,
+    facts: Object.fromEntries(Object.entries(scenario.facts).map(([id, fact]) => [id, { ...fact, ...fact.easy }])),
+    scenes: scenario.scenes.map((scene) => (scene.steps ? { ...scene, steps: scene.steps.map((step) => ({ ...step, ...step.easy })) } : scene)),
+  };
+}
+
 export const begin = (scenario: Scenario, timed = false): Play =>
   ({ scenario, log: [scenario.start], at: scenario.start, rungs: {}, role: null, timed: timed && isTimed(scenario), seconds: 0, faults: [], tried: [], pause: 0, air: null });
 

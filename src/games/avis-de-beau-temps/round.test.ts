@@ -3,7 +3,9 @@ import { h, render } from 'preact';
 import { expect, it } from 'vitest';
 import { createSession } from '../../core/session';
 import { createRecordingRenderer } from '../../core/testing';
+import type { Scenario } from '../../narrative/format';
 import { VIEW } from '../../narrative/picture';
+import { easier } from '../../narrative/rules';
 import { all, click, installPage, page } from '../../shell/testPage';
 import later, { FLOWERS } from './later';
 import { FIT } from './Overlay';
@@ -75,4 +77,18 @@ it('lays the clear sheet where the story says that it fits', () => {
   const { slots, answer } = data.scenes.flatMap(({ steps = [] }) => steps as { id: string; ask?: { slots: { id: string; options: string[] }[]; answer: Record<string, string> } }[]).find(({ id }) => id === 'aligner-calque')!.ask!;
   const at = Object.fromEntries(slots.map(({ id, options }) => [id, options.indexOf(answer[id])]));
   expect(at).toEqual({ glisse: FIT.glisse - 1, monte: FIT.monte - 1, tourne: FIT.tourne });
+});
+
+it('asks one more thing of the player at the usual level than at the easy one', () => {
+  const usual = data as unknown as Scenario;
+  const easy = easier(usual)!;
+  const answersOf = (one: Scenario) => Object.fromEntries(one.scenes.flatMap(({ steps = [] }) => steps).filter(({ ask }) => ask).map(({ id, ask }) => [id, Object.values(ask!.answer).join(' ')]));
+  const [all, short] = [answersOf(usual), answersOf(easy)];
+  // The song as it is heard, or from its end, as the night rules of the hall ask.
+  expect(short['porte-toit']).toBe('grave aigu moyen moyen aigu');
+  expect(all['porte-toit']).toBe(short['porte-toit'].split(' ').reverse().join(' '));
+  expect({ ...all, 'porte-toit': '' }).toEqual({ ...short, 'porte-toit': '' });
+  expect(easy.facts.consigne.text!.fr).not.toContain('envers');
+  expect(usual.facts.consigne.text!.fr).toContain('envers');
+  expect(game.meta.options!.map((option) => [option.id, option.default])).toEqual([['niveau', 'normal'], ['chrono', 'oui']]);
 });

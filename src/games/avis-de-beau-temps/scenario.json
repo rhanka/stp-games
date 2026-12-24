@@ -210,10 +210,16 @@
         "en": "The night rules"
       },
       "text": {
-        "fr": "« Un seul temps ouvert à la fois. On rebouche, on change, on ne casse rien. La porte du toit s’ouvre au chant des girouettes. »",
-        "en": "“One weather open at a time. Close it, change it, break nothing. The door to the roof opens to the song of the weathercocks.”"
+        "fr": "« Un seul temps ouvert à la fois. On rebouche, on change, on ne casse rien. La porte du toit s’ouvre au chant des girouettes joué à l’envers. Sinon, le vent l’ouvrirait tout seul. »",
+        "en": "“One weather open at a time. Close it, change it, break nothing. The door to the roof opens to the song of the weathercocks played backwards. Otherwise the wind would open it by itself.”"
       },
-      "decor": true
+      "easy": {
+        "text": {
+          "fr": "« Un seul temps ouvert à la fois. On rebouche, on change, on ne casse rien. La porte du toit s’ouvre au chant des girouettes. »",
+          "en": "“One weather open at a time. Close it, change it, break nothing. The door to the roof opens to the song of the weathercocks.”"
+        },
+        "decor": true
+      }
     },
     "faire-part": {
       "type": "clue",
@@ -409,8 +415,14 @@
         "en": "Yesterday’s record"
       },
       "text": {
-        "fr": "« Matin : clair. Midi : pas un souffle. Soir : doux. À 23 h, l’aiguille saute sur “tonnerre”, tout près. À 23 h 05, plus rien : ciel vide. »",
-        "en": "“Morning: clear. Noon: not a breath. Evening: mild. At 11 p.m. the needle jumps to ‘thunder’, very near. At 11:05, nothing: empty sky.”"
+        "fr": "« L’aiguille écoute le ciel. Matin : rien ne ronfle. Midi : rien ne se balance. Soir : rien ne colle. À 23 h, un bond si fort qu’elle troue le papier. À 23 h 05, plus rien : ciel vide. »",
+        "en": "“The needle listens to the sky. Morning: nothing snores. Noon: nothing rocks. Evening: nothing sticks. At 11 p.m., a jump so strong that it goes through the paper. At 11:05, nothing more: empty sky.”"
+      },
+      "easy": {
+        "text": {
+          "fr": "« Matin : clair. Midi : pas un souffle. Soir : doux. À 23 h, l’aiguille saute sur “tonnerre”, tout près. À 23 h 05, plus rien : ciel vide. »",
+          "en": "“Morning: clear. Noon: not a breath. Evening: mild. At 11 p.m. the needle jumps to ‘thunder’, very near. At 11:05, nothing: empty sky.”"
+        }
       }
     },
     "orage-disparu": {
@@ -1594,30 +1606,32 @@
               }
             },
             "answer": {
-              "note-1": "grave",
-              "note-2": "aigu",
+              "note-1": "aigu",
+              "note-2": "moyen",
               "note-3": "moyen",
-              "note-4": "moyen",
-              "note-5": "aigu"
+              "note-4": "aigu",
+              "note-5": "grave"
             },
             "from": [
-              "chant-des-girouettes"
+              "chant-des-girouettes",
+              "consigne"
             ],
             "rules": [
               {
                 "clues": [
-                  "chant-des-girouettes"
+                  "chant-des-girouettes",
+                  "consigne"
                 ],
                 "is": {
-                  "note-1": "grave",
-                  "note-2": "aigu",
+                  "note-1": "aigu",
+                  "note-2": "moyen",
                   "note-3": "moyen",
-                  "note-4": "moyen",
-                  "note-5": "aigu"
+                  "note-4": "aigu",
+                  "note-5": "grave"
                 },
                 "text": {
-                  "fr": "La serrure fait la grimace. Les girouettes ne chantaient pas comme ça.",
-                  "en": "The lock makes a face. That is not how the weathercocks sang."
+                  "fr": "La serrure fait la grimace. Et la consigne de nuit, que dit-elle de ce chant ?",
+                  "en": "The lock makes a face. What do the night rules say about this song?"
                 }
               }
             ]
@@ -1634,18 +1648,105 @@
           },
           "hints": [
             {
-              "fr": "Il faut entendre un air qui vient du toit.",
-              "en": "You need to hear a tune that comes from the roof."
+              "fr": "Il faut un air qui vient du toit, et une règle écrite dans l’entrée.",
+              "en": "You need a tune that comes from the roof, and a rule written in the hall."
             },
             {
-              "fr": "Les girouettes ne chantent que si quelque chose les fait tourner. Écoute-les d’ici.",
-              "en": "The weathercocks sing only if something makes them turn. Listen to them from here."
+              "fr": "Les girouettes ne chantent que dans le vent. La consigne de nuit dit comment jouer leur chant.",
+              "en": "The weathercocks sing only in the wind. The night rules say how to play their song."
             },
             {
-              "fr": "Joue : grave, aigu, moyen, moyen, aigu. C’est leur chant.",
-              "en": "Play: low, high, middle, middle, high. That is their song."
+              "fr": "Joue leur chant en commençant par la fin : aigu, moyen, moyen, aigu, grave.",
+              "en": "Play their song starting from the end: high, middle, middle, high, low."
             }
-          ]
+          ],
+          "easy": {
+            "ask": {
+              "look": "beats",
+              "text": {
+                "fr": "Trois tubes de cuivre pendent près de la serrure.",
+                "en": "Three copper tubes hang by the lock."
+              },
+              "slots": [
+                {
+                  "id": "note-1"
+                },
+                {
+                  "id": "note-2"
+                },
+                {
+                  "id": "note-3"
+                },
+                {
+                  "id": "note-4"
+                },
+                {
+                  "id": "note-5"
+                }
+              ],
+              "options": [
+                "grave",
+                "moyen",
+                "aigu"
+              ],
+              "words": {
+                "grave": {
+                  "fr": "Grave",
+                  "en": "Low"
+                },
+                "moyen": {
+                  "fr": "Moyen",
+                  "en": "Middle"
+                },
+                "aigu": {
+                  "fr": "Aigu",
+                  "en": "High"
+                }
+              },
+              "answer": {
+                "note-1": "grave",
+                "note-2": "aigu",
+                "note-3": "moyen",
+                "note-4": "moyen",
+                "note-5": "aigu"
+              },
+              "from": [
+                "chant-des-girouettes"
+              ],
+              "rules": [
+                {
+                  "clues": [
+                    "chant-des-girouettes"
+                  ],
+                  "is": {
+                    "note-1": "grave",
+                    "note-2": "aigu",
+                    "note-3": "moyen",
+                    "note-4": "moyen",
+                    "note-5": "aigu"
+                  },
+                  "text": {
+                    "fr": "La serrure fait la grimace. Les girouettes ne chantaient pas comme ça.",
+                    "en": "The lock makes a face. That is not how the weathercocks sang."
+                  }
+                }
+              ]
+            },
+            "hints": [
+              {
+                "fr": "Il faut entendre un air qui vient du toit.",
+                "en": "You need to hear a tune that comes from the roof."
+              },
+              {
+                "fr": "Les girouettes ne chantent que si quelque chose les fait tourner. Écoute-les d’ici.",
+                "en": "The weathercocks sing only if something makes them turn. Listen to them from here."
+              },
+              {
+                "fr": "Joue : grave, aigu, moyen, moyen, aigu. C’est leur chant.",
+                "en": "Play: low, high, middle, middle, high. That is their song."
+              }
+            ]
+          }
         },
         {
           "id": "sortir-orage",
@@ -1899,13 +2000,17 @@
             },
             "from": [
               "bulletin",
-              "releve"
+              "releve",
+              "mines-des-bocaux",
+              "registre"
             ],
             "rules": [
               {
                 "clues": [
                   "bulletin",
-                  "releve"
+                  "releve",
+                  "mines-des-bocaux",
+                  "registre"
                 ],
                 "not": {
                   "mot": [
@@ -1913,14 +2018,16 @@
                   ]
                 },
                 "text": {
-                  "fr": "Le relevé dit : « Matin : clair. » Pas de brume.",
-                  "en": "The record says: “Morning: clear.” No fog."
+                  "fr": "La brume, ça ronfle. L’aiguille n’a rien entendu ronfler.",
+                  "en": "Fog snores. The needle heard nothing snore."
                 }
               },
               {
                 "clues": [
                   "bulletin",
-                  "releve"
+                  "releve",
+                  "mines-des-bocaux",
+                  "registre"
                 ],
                 "not": {
                   "mot": [
@@ -1928,14 +2035,16 @@
                   ]
                 },
                 "text": {
-                  "fr": "Le relevé dit : « Pas un souffle. »",
-                  "en": "The record says: “Not a breath.”"
+                  "fr": "Le vent, ça se balance. À midi, rien ne bougeait.",
+                  "en": "Wind rocks. At noon, nothing was moving."
                 }
               },
               {
                 "clues": [
                   "bulletin",
-                  "releve"
+                  "releve",
+                  "mines-des-bocaux",
+                  "registre"
                 ],
                 "not": {
                   "mot": [
@@ -1943,8 +2052,8 @@
                   ]
                 },
                 "text": {
-                  "fr": "Le relevé dit : « Soir : doux. »",
-                  "en": "The record says: “Evening: mild.”"
+                  "fr": "Le gel, ça colle. Le soir, rien ne collait.",
+                  "en": "Frost sticks. In the evening, nothing was sticking."
                 }
               }
             ]
@@ -1958,18 +2067,124 @@
           },
           "hints": [
             {
-              "fr": "Il faut comparer deux papiers du pupitre.",
-              "en": "You need to compare two papers on the desk."
+              "fr": "Il faut comparer deux papiers du pupitre, et te souvenir des bocaux.",
+              "en": "You need to compare two papers on the desk, and remember the jars."
             },
             {
-              "fr": "Heure par heure : ce qui était annoncé, et ce que l’aiguille a senti.",
-              "en": "Hour by hour: what was announced, and what the needle felt."
+              "fr": "Chaque temps a sa manière : l’un ronfle, l’un se balance, l’un colle. Relis ton carnet, puis le relevé.",
+              "en": "Each weather has its ways: one snores, one rocks, one sticks. Read your notebook again, then the record."
             },
             {
-              "fr": "C’est « orage » : à 23 h, l’aiguille a senti le tonnerre.",
-              "en": "It is “thunderstorm”: at 11 p.m. the needle felt thunder."
+              "fr": "Rien n’a ronflé : pas de brume. Rien ne s’est balancé : pas de vent. Rien n’a collé : pas de gel. Il reste « orage ».",
+              "en": "Nothing snored: no fog. Nothing rocked: no wind. Nothing stuck: no frost. That leaves “thunderstorm”."
             }
-          ]
+          ],
+          "easy": {
+            "ask": {
+              "look": "pick",
+              "text": {
+                "fr": "Un seul mot du bulletin disait vrai. Lequel ?",
+                "en": "Only one word of the bulletin was true. Which one?"
+              },
+              "slots": [
+                {
+                  "id": "mot"
+                }
+              ],
+              "options": [
+                "mot-brume",
+                "mot-vent",
+                "mot-gel",
+                "mot-orage"
+              ],
+              "words": {
+                "mot-brume": {
+                  "fr": "Brume",
+                  "en": "Fog"
+                },
+                "mot-vent": {
+                  "fr": "Vent",
+                  "en": "Wind"
+                },
+                "mot-gel": {
+                  "fr": "Gel",
+                  "en": "Frost"
+                },
+                "mot-orage": {
+                  "fr": "Orage",
+                  "en": "Thunderstorm"
+                }
+              },
+              "answer": {
+                "mot": "mot-orage"
+              },
+              "from": [
+                "bulletin",
+                "releve"
+              ],
+              "rules": [
+                {
+                  "clues": [
+                    "bulletin",
+                    "releve"
+                  ],
+                  "not": {
+                    "mot": [
+                      "mot-brume"
+                    ]
+                  },
+                  "text": {
+                    "fr": "Le relevé dit : « Matin : clair. » Pas de brume.",
+                    "en": "The record says: “Morning: clear.” No fog."
+                  }
+                },
+                {
+                  "clues": [
+                    "bulletin",
+                    "releve"
+                  ],
+                  "not": {
+                    "mot": [
+                      "mot-vent"
+                    ]
+                  },
+                  "text": {
+                    "fr": "Le relevé dit : « Pas un souffle. »",
+                    "en": "The record says: “Not a breath.”"
+                  }
+                },
+                {
+                  "clues": [
+                    "bulletin",
+                    "releve"
+                  ],
+                  "not": {
+                    "mot": [
+                      "mot-gel"
+                    ]
+                  },
+                  "text": {
+                    "fr": "Le relevé dit : « Soir : doux. »",
+                    "en": "The record says: “Evening: mild.”"
+                  }
+                }
+              ]
+            },
+            "hints": [
+              {
+                "fr": "Il faut comparer deux papiers du pupitre.",
+                "en": "You need to compare two papers on the desk."
+              },
+              {
+                "fr": "Heure par heure : ce qui était annoncé, et ce que l’aiguille a senti.",
+                "en": "Hour by hour: what was announced, and what the needle felt."
+              },
+              {
+                "fr": "C’est « orage » : à 23 h, l’aiguille a senti le tonnerre.",
+                "en": "It is “thunderstorm”: at 11 p.m. the needle felt thunder."
+              }
+            ]
+          }
         },
         {
           "id": "comprendre",

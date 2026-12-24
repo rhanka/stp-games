@@ -181,6 +181,12 @@ A step of the first escape game, with its question (shortened):
 A lock takes several slots, options of its own for each slot, and other right answers in `also`. An option that is a fact is offered only once the player
 knows it, so the list of options never tells what remains to be found.
 
+### Two levels
+
+A step can have `easy`, with its own `ask`, `hints` or `wrong`, and a fact its own `text`: they take the place of the usual ones when the player chooses the easy level. The page of the
+game then offers « Niveau », normal by default. The places and the steps are the same at both levels, so that a saved round reads either. `check` proves the two stories, and starts what
+it says of the second one with `easy level:`.
+
 ### The part `play`
 
 What the screen adds to the texts. The proof of the way does not depend on it.
