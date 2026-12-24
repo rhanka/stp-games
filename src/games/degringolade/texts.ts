@@ -182,7 +182,7 @@ const en: Texts = {
   record: 'New record!',
   best: (time) => `Your best: ${time}`,
   before: (time) => `Race before: ${time}`,
-  rival: (name) => `${name} challenges you!`,
+  rival: (name) => `${name} dares you!`,
   slide: 'Slide',
   seconds: (time) => clock(time, '.'),
   outcome: (rank, time, passed) => `You finish ${rank} in ${time}.${passed > 1 ? ` ${passed} overtakes.` : ''}`,
