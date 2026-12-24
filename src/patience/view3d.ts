@@ -41,7 +41,7 @@ const BESIDE = 3;
 /** Less height on a wide screen, where the tray would touch the buttons at its side. */
 const SHORTER = 14;
 /** The least that a finger needs, and what an upright phone has around the box, in CSS pixels. */
-const [FINGER, MARGIN] = [44.5, 11];
+const [FINGER, MARGIN] = [44.4, 8];
 /** Low, and with little perspective: the far row is then nearly as wide as the near one. */
 const VIEW_PITCH = (50 * Math.PI) / 180;
 const CONVERGE = 0.94;

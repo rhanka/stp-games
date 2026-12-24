@@ -70,13 +70,16 @@ const TABLE = 7 * PITCH;
 /** What each button takes beside the table. */
 const ASIDE = 122;
 
+/** CSS pixels: the smallest phone is 320 wide, and no card touches its edges. */
+const NARROWEST = 312;
+
 type Shape = Pick<GameShape, 'width' | 'height' | 'wide'> & Partial<Pick<GameShape, 'over'>>;
 /** `pixels`: CSS pixels of a unit on this screen. The buttons keep 44 of them, and so does each column: on a phone of 320 px, the outer ones go into the margin of the page. */
 export function planOf(places: readonly Place[], { width, height, wide, over }: Shape, pixels = 1): Plan {
   const middle = width / 2;
   const tall = Math.max(BUTTON.height, 44 / pixels);
   const least = 44 / pixels / PITCH;
-  const stretch = Math.max(1, wide ? Math.min(Math.max(1.25, least), (width - 2 * ASIDE) / TABLE) : Math.min(1.06, least));
+  const stretch = Math.max(1, wide ? Math.min(Math.max(1.25, least), (width - 2 * ASIDE) / TABLE) : Math.min((NARROWEST / pixels - CARD.width) / (6 * PITCH), least));
   const x = (left: number) => middle + (left - VIEW.width / 2) * stretch;
   const apart = stretch === 1 && middle === VIEW.width / 2 ? places : places.map((place) => ({ ...place, x: x(place.x + CARD.width / 2) - CARD.width / 2, zone: place.zone && { ...place.zone, x: x(place.zone.x), width: place.zone.width * stretch } }));
   if (!wide) {

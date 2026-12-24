@@ -10,14 +10,14 @@ import { setting } from './view3d';
 
 const COLUMN_Y = 76;
 /** The four families share the width of three columns: each one leaves the rank and the suit of the one before it. */
-const FAMILY = { x: LEFT + CELLS * PITCH, step: 35 };
+const FAMILY = { x: LEFT + CELLS * PITCH, step: 34 };
 
 const places: Place[] = [
   ...Array.from({ length: CELLS }, (_, i): Place => ({ name: 'cell', x: LEFT + i * PITCH, y: TOP, rise: 0.06, mark: drawWick })),
   ...Array.from({ length: FAMILIES }, (_, i): Place => ({
     name: 'family', x: FAMILY.x + i * FAMILY.step, y: TOP, home: true, rise: 0.06 + i * 0.05,
     mark: (pen, cx, cy, color) => drawSuit(pen, suitOf(i * 13), cx - (i < FAMILIES - 1 ? 6 : 0), cy, 26, color),
-    zone: { x: FAMILY.x, y: 0, width: 153, height: 72 },
+    zone: { x: FAMILY.x, y: 0, width: 150, height: 72 },
   })),
   ...Array.from({ length: COLUMNS }, (_, i): Place => ({ name: 'column', x: LEFT + i * PITCH, y: COLUMN_Y, column: follows })),
 ];
@@ -35,7 +35,7 @@ export const patience: Patience = {
   places,
   look,
   setting,
-  categories: ['cartes', 'logique'],
+  categories: ['cartes', 'reflexion'],
   // Its family, else another card, else an empty column, and a cell last: it is the dearest place.
   worth: ({ piles }, { to }) => (to >= FIRST_COLUMN ? (piles[to].length > 0 ? 2 : 1) : to >= FIRST_FAMILY ? 3 : 0),
   /** By the number of cells that are enough: two, three, and all four. rules.test.ts */

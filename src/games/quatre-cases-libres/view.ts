@@ -7,7 +7,7 @@ import type { State } from '../../patience/rules';
 import type { Look } from '../../patience/view';
 
 export const C = {
-  snow: hex(0xc3d3ea), snowNight: hex(0x4a5c8c), shade: hex(0x8ba3cc), night: hex(0x1b2447),
+  snow: hex(0xc3d3ea), snowNight: hex(0x4a5c8c), snowDeep: hex(0x7486b8), shade: hex(0x8ba3cc), night: hex(0x1b2447),
   plank: [hex(0x8a5a3c), hex(0x7d5036)], log: hex(0x6d4430), roof: hex(0x4c3a44), window: hex(0xffcf6b),
   wool: hex(0x8f2333), band: hex(0x6f1828), stitch: hex(0xf1dcbc), slab: hex(0xb98a58),
   iron: hex(0x3a3440), glass: hex(0x75809a), lit: hex(0xffc24d), warm: hex(0xffa63a),
@@ -74,14 +74,14 @@ function drawFox(r: Renderer, x: number, y: number, k: number, won: number | nul
 /** Logs, a roof under the snow, and a window where somebody has left a light. */
 function drawCabin(r: Renderer, x: number, y: number, k: number, shade: number, snow: Color): void {
   const box = (dx: number, dy: number, wide: number, high: number, color: Color) => r.rect(x + dx * k, y + dy * k, wide * k, high * k, color, { radius: 2 * k });
-  r.circle(x, y + 12 * k, 62 * k, withAlpha(C.warm, 0.1));
+  if (r.theme.dark) r.circle(x, y + 12 * k, 62 * k, withAlpha(C.warm, 0.12));
   for (let i = 0; i < 5; i++) box(-48, -12 + i * 11, 96, 11, mix(i % 2 ? C.plank[0] : C.log, C.night, shade));
   box(-32, -4, 30, 26, C.trunk);
   box(-29, -1, 24, 20, C.window);
   box(-18.5, -1, 3, 20, C.trunk);
   box(12, -6, 22, 49, mix(C.roof, C.night, shade));
   r.poly([x - 60 * k, y - 10 * k, x, y - 52 * k, x + 60 * k, y - 10 * k], mix(C.roof, C.night, shade));
-  r.poly([x - 64 * k, y - 16 * k, x, y - 62 * k, x + 64 * k, y - 16 * k, x + 46 * k, y - 18 * k, x, y - 44 * k, x - 46 * k, y - 18 * k], snow);
+  for (const side of [-1, 1]) r.poly([x, y - 62 * k, x + side * 66 * k, y - 13 * k, x + side * 50 * k, y - 15 * k, x, y - 44 * k], mix(snow, C.white, 0.45));
 }
 
 function ground2d(r: Renderer, { width, middle, stretch, places }: Plan, won: number | null, time: number, { piles }: State): void {
@@ -98,24 +98,28 @@ function ground2d(r: Renderer, { width, middle, stretch, places }: Plan, won: nu
   const beside = middle - half;
   const aside = beside > 60;
   // The planks of the porch go from side to side under the blanket.
-  const porch = aside ? Math.min(half + 18, middle) : middle + 30;
-  r.rect(middle - porch, -22, 2 * porch, BOTTOM + 40, withAlpha(C.night, 0.3), { radius: 4 });
+  const porch = aside ? Math.min(half + 18, middle) : Math.max(middle, half) + 30;
+  r.rect(middle - porch, -24, 2 * porch, BOTTOM + 44, mix(C.trunk, C.night, 0.4), { radius: 4 });
   for (let y = -24, i = 0; y < BOTTOM + 10; y += 23, i++) r.rect(middle - porch, y, 2 * porch, 22, mix(C.plank[i % 2], C.night, shade));
   if (aside) {
     const k = Math.min(beside / 150, 1.5);
     drawCabin(r, beside * 0.45, height * 0.6, k * 0.9, shade, snow);
-    drawFir(r, width - beside * 0.32, height * 0.44, k * 74, shade);
-    drawFox(r, width - beside * 0.48, height * 0.66, k, won, time, calm);
+    drawFir(r, width - beside * 0.3, height * 0.68, k * 74, shade);
+    drawFox(r, width - beside * 0.5, height * 0.42, k, won, time, calm);
   } else {
     drawCabin(r, 84, -86, 0.8, shade, snow);
-    drawFir(r, 330, -98, 76, shade);
-    drawFox(r, 236, -64, 0.92, won, time, calm);
-    for (const [x, y, size] of [[26, 566, 84], [336, 556, 70], [182, 604, 62]]) drawFir(r, x, y, size, shade);
+    for (const [x, y, size] of [[330, -98, 76], [190, 574, 62], [330, 556, 70]]) drawFir(r, x, y, size, shade);
+    // Under the message of the moment.
+    drawFox(r, 78, 576, 0.9, won, time, calm);
   }
   r.rect(middle - half + 3, 3, 2 * half, BOTTOM + 1, withAlpha(C.night, 0.35), { radius: 5 });
   r.rect(middle - half, -3, 2 * half, BOTTOM + 3, C.band, { radius: 4 });
   r.rect(middle - half + 3, 0, 2 * half - 6, BOTTOM - 3, C.wool, { radius: 3 });
-  for (const y of [76, 82, BOTTOM - 12, BOTTOM - 6]) r.rect(middle - half + 3, y, 2 * half - 6, 1.6, withAlpha(C.stitch, 0.35));
+  for (const y of [BOTTOM - 52, BOTTOM - 34]) r.rect(middle - half + 3, y, 2 * half - 6, 10, C.band);
+  for (let i = 0; i < 26; i++) {
+    const x = middle - half + 9 + (i * (2 * half - 26)) / 25;
+    r.line(x, BOTTOM - 10, x + 8, BOTTOM - 10, 1.6, C.stitch);
+  }
   // A shelf for the families, and a lantern around each cell: it is lit as long as a card waits there.
   const shelf = places.filter(({ name }) => name === 'family');
   const [left, right] = [shelf[0].x - 1.5, shelf[3].x + CARD.width + 1.5];

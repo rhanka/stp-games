@@ -23,7 +23,7 @@ export const fr = {
   },
   empty: { cell: 'Case libre, lanterne éteinte', family: 'Famille vide : elle attend un as', column: 'Colonne vide' },
   tutorial: [
-    ['Voici sept colonnes : touche le valet rouge, il va sur la dame noire.', 'Prends le valet rouge et pose-le sur la dame noire.'],
+    ['Sept colonnes : touche le valet, il va sur la dame noire.', 'Prends le valet rouge et pose-le sur la dame noire.'],
     ['Ce roi gêne : touche-le, il attend dans une case libre.', 'Ce roi gêne : envoie-le dans une case libre.'],
     ['Le 10 est libre : touche-le, il rejoint sa famille.', 'Le 10 est libre : envoie-le dans sa famille.'],
   ],
@@ -50,7 +50,7 @@ export const en: typeof fr = {
   },
   empty: { cell: 'Free cell, lantern out', family: 'Empty suit: it waits for an ace', column: 'Empty column' },
   tutorial: [
-    ['Here are seven columns: tap the red jack, it goes on the black queen.', 'Pick up the red jack and put it on the black queen.'],
+    ['Seven columns: tap the red jack, it goes on a black queen.', 'Pick up the red jack and put it on the black queen.'],
     ['This king is in the way: tap it, it waits in a free cell.', 'This king is in the way: send it to a free cell.'],
     ['The 10 is free: tap it, it joins its suit.', 'The 10 is free: send it to its suit.'],
   ],

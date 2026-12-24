@@ -1,20 +1,24 @@
 /** The porch of a cabin, on a night of snow: a red wool blanket under the cards, a lantern for each cell, firs around, and a fox asleep. */
+import { mix } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 import type { BoardSize } from '../../gl3d/board/camera';
 import { lathe, type Mesh } from '../../gl3d/shapes';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import { NIGHT } from '../../grids/outdoors';
-import { LEFT, PITCH, TOP } from '../../patience/table';
+import { BOTTOM, CARD, LEFT, PITCH, TOP } from '../../patience/table';
 import type { Setting } from '../../patience/view3d';
 import { CELLS } from './rules';
 import { C } from './view';
 
 /** The snow gives back the light of the moon: by day the night is blue, in the evening it is deep. */
 const MOON = { ...NIGHT, key: { ...NIGHT.key, color: [0.98, 0.98, 1.06] as const }, sky: [0.56, 0.6, 0.78] as const };
-const DEEP = { ...NIGHT, key: { ...NIGHT.key, color: [0.62, 0.68, 0.98] as const }, sky: [0.48, 0.52, 0.82] as const };
+const DEEP = { ...NIGHT, key: { ...NIGHT.key, color: [0.74, 0.79, 1.02] as const }, sky: [0.51, 0.55, 0.8] as const };
 /** Of the planks, then of the snow around them. */
 const FLOOR = -0.07;
 const SNOW = -0.55;
+
+/** Under the moon, then under a few stars. */
+const snowOf = (r3: Renderer3D): Color => (r3.theme.dark ? C.snowDeep : C.snow);
 
 const once = (make: () => Mesh) => {
   let mesh: Mesh | null = null;
@@ -44,7 +48,7 @@ function drawFir(r3: Renderer3D, x: number, z: number, size: number, turn: numbe
     r3.material('leaf', turn + i);
     r3.mesh(skirt(), 0, 0, 0, C.fir[i % 2]);
     r3.material('matte');
-    r3.mesh(cap(), 0, 0.02, 0, C.snow);
+    r3.mesh(cap(), 0, 0.02, 0, snowOf(r3));
     r3.pop();
   }
   r3.pop();
@@ -72,35 +76,35 @@ function drawCabin(r3: Renderer3D, z: number): void {
   r3.material('wood', 2);
   r3.box(0, 0, -0.5, 8.6, 0.16, 2.6, C.roof, 0.03);
   r3.material('matte');
-  r3.box(0, 0.24, -0.5, 8.7, 0.36, 2.66, C.snow, 0.16);
+  r3.box(0, 0.24, -0.5, 8.7, 0.36, 2.66, snowOf(r3), 0.16);
   r3.pop();
 }
 
 function still(r3: Renderer3D, { columns, rows }: BoardSize): void {
   const [side, back] = [columns / 2, rows / 2];
   r3.material('matte');
-  r3.box(0, SNOW - 0.3, 0, 90, 0.6, 90, C.snow, 0);
+  r3.box(0, SNOW - 0.3, 0, 90, 0.6, 90, snowOf(r3), 0);
   for (const [x, z, wide, deep, high] of [[-12, -13, 8, 5, 1.6], [9, -14, 10, 5, 2.1], [15, -4, 6, 7, 1.3], [-15, 3, 6, 7, 1.1], [13, 8, 6, 5, 0.7], [-7.2, 5.6, 2.4, 2, 0.5], [7.4, 1.8, 2.2, 2.6, 0.45]]) {
     r3.push();
     r3.translate(x, SNOW - 0.1, z);
     r3.scale(wide, high, deep);
-    r3.mesh(drift(), 0, 0, 0, C.snow);
+    r3.mesh(drift(), 0, 0, 0, snowOf(r3));
     r3.pop();
   }
   // The planks of the porch, with snow blown on their ends.
-  const [from, to] = [-back - 2.2, back + 1];
+  const [from, to] = [-back - 2.2, back + 1.7];
   const count = 15;
   const deep = (to - from) / count;
   for (let i = 0; i < count; i++) {
     r3.material('wood', i * 7);
-    r3.box((i % 3) * 0.06 - 0.06, FLOOR - 0.11, from + (i + 0.5) * deep, 2 * side + 3.6, 0.22, deep - 0.03, C.plank[i % 2], 0.03);
+    r3.box((i % 3) * 0.06 - 0.06, FLOOR - 0.11, from + (i + 0.5) * deep, 2 * side + 3.6, 0.22, deep - 0.03, mix(C.plank[i % 2], C.night, r3.theme.dark ? 0.35 : 0), 0.03);
   }
   r3.material('matte');
   for (const end of [-1, 1]) for (let i = 0; i < 5; i++) {
     r3.push();
     r3.translate(end * (side + 1.75), FLOOR - 0.08, from + 0.7 + i * ((to - from - 1) / 4));
     r3.scale(0.42 + (i % 2) * 0.16, 0.2, 0.95);
-    r3.mesh(drift(), 0, 0, 0, C.snow);
+    r3.mesh(drift(), 0, 0, 0, snowOf(r3));
     r3.pop();
   }
   // The blanket, with its darker border and its two lines of stitches.
@@ -109,6 +113,7 @@ function still(r3: Renderer3D, { columns, rows }: BoardSize): void {
   r3.box(0, -0.035, 0, 2 * half, 0.06, 2 * long, C.band, 0.02);
   r3.material('felt', 3);
   r3.box(0, -0.028, 0, 2 * half - 0.2, 0.056, 2 * long - 0.2, C.wool, 0);
+  for (const z of [1.1, 0.72]) r3.box(0, -0.026, long - z, 2 * half - 0.2, 0.056, 0.2, C.band, 0);
   for (const end of [-1, 1]) for (let i = 0; i < 26; i++) r3.box(-half + 0.3 + (i * (2 * half - 0.6)) / 25, 0, end * (long - 0.16), 0.14, 0.012, 0.035, C.stitch, 0);
   drawCabin(r3, -back - 2.5);
   for (const [x, z, size, turn] of [[side + 3.4, -back - 1.8, 1.15, 0.4], [-side - 4.4, -back - 1.4, 1.3, 1.9], [side + 4.4, 1.6, 1.05, 2.6], [-side - 3.6, 1.4, 0.95, 0.9], [side + 6.6, -2.6, 1.5, 3.3], [-side - 7, -1.4, 1.5, 4], [6.2, -back - 6, 1.6, 5], [-side - 5.6, 5.6, 1.1, 1.3], [side + 5.8, 5.4, 1.2, 2]]) drawFir(r3, x, z, size, turn);
@@ -176,10 +181,11 @@ export const setting: Setting = {
       const [x, z] = place(LEFT + i * PITCH, TOP);
       drawLantern(r3, x, z - 0.86, state.piles[i].length > 0, calm ? 0 : 0.05 * Math.sin(time * 5 + i * 2));
     }
-    // Behind the blanket on an upright screen, beside it on a flat one: it is always in the picture.
-    const [right, back] = place(LEFT + 6 * PITCH, TOP);
+    // Before the blanket on an upright screen, between the buttons; beside it on a flat one.
+    const [right] = place(LEFT + 6 * PITCH, TOP);
+    const [, front] = place(0, BOTTOM - CARD.height);
     const wide = r3.width > r3.height;
-    const [x, z] = wide ? [right + 1.35, 0.3] : [right - 1.1, back - 1.65];
+    const [x, z] = wide ? [right + 1.35, 0.3] : [0, front + 1.5];
     r3.shadow(x, FLOOR + 0.006, z, 1.4, 1.1);
     r3.push();
     r3.translate(x, FLOOR, z);

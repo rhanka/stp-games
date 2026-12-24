@@ -156,7 +156,9 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
       // The cards of a family are not taken: all of them receive a card together.
       const taken = places.flatMap((place, pile) => (place.home || place.exit ? [] : [pile]));
       for (const a of taken) {
-        expect(Math.abs(x(a) - shape.width / 2) * pixels + 22).toBeLessThanOrEqual(across / 2);
+        // Around a card, 4 units more: `frame`.
+        const half = vue === '2d' ? CARD.width / 2 : game.solid.frame(a).width / 2 - 4;
+        expect((Math.abs(x(a) - shape.width / 2) + half) * pixels).toBeLessThanOrEqual(across / 2);
         for (const b of taken) if (places[a].y === places[b].y && places[b].x > places[a].x) expect((x(b) - x(a)) * pixels, `${vue} ${a} ${b}`).toBeGreaterThanOrEqual(43.9);
       }
     }
