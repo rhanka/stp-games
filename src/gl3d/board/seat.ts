@@ -88,7 +88,7 @@ export interface Help {
 }
 
 /** The line that says how to turn around the board. It leaves by itself. */
-export function createHelp(text: string, y: number): Help {
+export function createHelp(text: string, y: number, size = 12): Help {
   let shown = 0;
   return {
     update(dt) {
@@ -98,15 +98,16 @@ export function createHelp(text: string, y: number): Help {
       if (shown >= HELP_TIME) return;
       const left = r.reducedMotion ? 1 : Math.min(1, (HELP_TIME - shown) / HELP_FADE);
       if (left < 1) r.opacity(opacity * left);
-      drawHelp(r, text, y);
+      drawHelp(r, text, y, size);
       if (left < 1) r.opacity(opacity);
     },
   };
 }
 
 /** One line on the table, for the first moments of a round. */
-function drawHelp(r: Renderer, text: string, y: number): void {
-  const width = Math.min(r.width, r.measureText(text, 12) + 16);
-  r.rect((r.width - width) / 2, y - 11.5, width, 23, withAlpha(r.theme.raised, GROUND), { radius: 11.5 });
-  r.text(text, r.width / 2, y, 12, r.theme.text);
+function drawHelp(r: Renderer, text: string, y: number, size: number): void {
+  const width = Math.min(r.width, r.measureText(text, size) + 16);
+  const half = size - 0.5;
+  r.rect((r.width - width) / 2, y - half, width, 2 * half, withAlpha(r.theme.raised, GROUND), { radius: half });
+  r.text(text, r.width / 2, y, size, r.theme.text);
 }
