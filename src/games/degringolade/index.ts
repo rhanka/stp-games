@@ -60,7 +60,7 @@ const CREDITED = -1;
 /** Where the player starts, from the front. */
 const START = 5;
 const SOUNDS: Partial<Record<RaceEvent['type'], SoundEffect>> = {
-  slide: 'move', boost: 'hop', land: 'bump', wall: 'bump', bump: 'step', box: 'pickup', gadget: 'card', use: 'tap', back: 'warn', splash: 'splash', power: 'dive', nut: 'pop', hit: 'error', struck: 'error', parry: 'flip', spring: 'hop', throw: 'dive', foam: 'splash', trick: 'flip', pass: 'capture',
+  slide: 'move', boost: 'hop', land: 'bump', wall: 'bump', bump: 'step', box: 'pickup', gadget: 'card', use: 'tap', back: 'warn', splash: 'splash', power: 'dive', nut: 'pop', hit: 'error', struck: 'error', parry: 'flip', spring: 'hop', foam: 'splash', trick: 'flip', pass: 'capture',
 };
 const smooth = (share: number): number => {
   const x = Math.max(0, Math.min(1, share));

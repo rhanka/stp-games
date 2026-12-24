@@ -31,15 +31,10 @@ export interface Circuit {
   readonly knots: readonly Knot[];
   /** Metres between the first knot and the finish line. */
   readonly line: number;
-  /** The knots of a place of `src/cities`: the road is exactly the published one, for its times and traces last as long as it does. */
-  readonly published?: true;
-  /** Metres on each side over which the line is made round: more for the corners of streets. */
-  readonly ease?: number;
+  /** A line that is already made, from the finish: for the tests. Else the road is exactly the one of its place in `src/cities`, for its times and traces last as long as it does. */
+  readonly path?: Line;
   /** Jumps, by share of the lap: metres of the slope, and its height at the end. */
   readonly ramps: readonly { readonly at: number; readonly long: number; readonly up: number }[];
-  /** The catapult: where it takes the karts, and where it leaves them. */
-  readonly throws?: readonly [from: number, to: number];
-  readonly tunnel?: readonly [from: number, to: number];
   readonly fork?: Fork & { /** Share of the lap. */ readonly at: number };
   /** Shares of the lap where the left half of the road is wet sand, fast and slippery, and the right half dry sand, heavy, where a wheel holds. */
   readonly sand?: readonly [from: number, to: number];
@@ -72,7 +67,6 @@ export interface Track {
   readonly z: Float64Array;
   readonly wayX: Float64Array;
   readonly wayZ: Float64Array;
-  readonly throws: readonly [number, number] | null;
   readonly fork: (Fork & { readonly s: number }) | null;
   readonly sand: readonly [number, number] | null;
   readonly cuts: readonly { readonly from: number; readonly to: number; readonly side: -1 | 1; readonly wide: number }[];
@@ -88,10 +82,8 @@ export const VERGE = 0.6;
 export const PAD = { long: 7, half: 2 };
 export const NUTS_IN_ROW = 5;
 
-const EASE = 5;
-
 /** Mean of the values around each one, on a ring. */
-function soften(values: Float64Array, reach: number): Float64Array {
+export function soften(values: Float64Array, reach: number): Float64Array {
   const { length } = values;
   const out = new Float64Array(length);
   let sum = 0;
@@ -103,50 +95,7 @@ function soften(values: Float64Array, reach: number): Float64Array {
   return out;
 }
 
-type Line = Pick<Track, 'length' | 'x' | 'z' | 'high' | 'half' | 'wayX' | 'wayZ'>;
-
-/** The line of a road that we draw: a curve through the knots, cut in whole metres from the finish line, then made round. */
-function drawn({ knots, line, ease = EASE }: Circuit): Line {
-  const count = knots.length;
-  // A curve through the knots, in small steps, then cut in whole metres.
-  const fine: number[][] = [];
-  const STEPS = 40;
-  for (let i = 0; i < count; i++) {
-    const [a, b, c, d] = [-1, 0, 1, 2].map((step) => knots[(i + step + count) % count]);
-    for (let j = 0; j < STEPS; j++) {
-      const t = j / STEPS;
-      const of = (p: number, q: number, r: number, s: number) => q + 0.5 * t * (r - p + t * (2 * p - 5 * q + 4 * r - s + t * (3 * (q - r) + s - p)));
-      const share = t * t * (3 - 2 * t);
-      fine.push([of(a[0], b[0], c[0], d[0]), b[1] + (c[1] - b[1]) * share * 0.35 + 0.65 * (of(a[1], b[1], c[1], d[1]) - b[1]), of(a[2], b[2], c[2], d[2]),
-        (b[3] ?? HALF) + ((c[3] ?? HALF) - (b[3] ?? HALF)) * share]);
-    }
-  }
-  const gaps = fine.map((p, i) => {
-    const q = fine[(i + 1) % fine.length];
-    return Math.sqrt((q[0] - p[0]) ** 2 + (q[2] - p[2]) ** 2);
-  });
-  const total = gaps.reduce((sum, gap) => sum + gap, 0);
-  const length = Math.round(total);
-  const [x, y, z, half] = [0, 1, 2, 3].map(() => new Float64Array(length));
-  for (let i = 0, at = 0, past = 0; i < length; i++) {
-    const goal = ((i + line) % length) * (total / length);
-    if (goal < past) at = past = 0;
-    while (past + gaps[at] < goal) past += gaps[at++];
-    const share = (goal - past) / gaps[at];
-    const [p, q] = [fine[at], fine[(at + 1) % fine.length]];
-    [x, y, z, half].forEach((out, axis) => (out[i] = p[axis] + (q[axis] - p[axis]) * share));
-  }
-  const [softX, softZ] = [soften(soften(x, ease), ease), soften(soften(z, ease), ease)];
-  const [wayX, wayZ] = [new Float64Array(length), new Float64Array(length)];
-  for (let i = 0; i < length; i++) {
-    const [before, after] = [(i + length - 1) % length, (i + 1) % length];
-    const [dx, dz] = [softX[after] - softX[before], softZ[after] - softZ[before]];
-    const far = Math.sqrt(dx * dx + dz * dz);
-    wayX[i] = dx / far;
-    wayZ[i] = dz / far;
-  }
-  return { length, x: softX, z: softZ, high: soften(y, 10), half, wayX, wayZ };
-}
+export type Line = Pick<Track, 'length' | 'x' | 'z' | 'high' | 'half' | 'wayX' | 'wayZ'>;
 
 /** The line of a place of `src/cities`: its very own, that nothing here makes round. Only the metre 0 moves, to the finish line. */
 function published({ knots, line }: Circuit): Line {
@@ -156,7 +105,7 @@ function published({ knots, line }: Circuit): Line {
 }
 
 export function buildTrack(circuit: Circuit): Track {
-  const { length, x, z, high, half, wayX, wayZ } = circuit.published ? published(circuit) : drawn(circuit);
+  const { length, x, z, high, half, wayX, wayZ } = circuit.path ?? published(circuit);
   const next = (i: number) => (i + 1) % length;
   const last = (i: number) => (i + length - 1) % length;
   const bend = new Float64Array(length);
@@ -173,7 +122,6 @@ export function buildTrack(circuit: Circuit): Track {
   });
   return {
     circuit, length, bend: soften(bend, 4), slope, high, half, x, z, wayX, wayZ,
-    throws: circuit.throws ? [place(circuit.throws[0]), place(circuit.throws[1])] : null,
     fork: circuit.fork ? { ...circuit.fork, s: place(circuit.fork.at) } : null,
     sand: circuit.sand ? [place(circuit.sand[0]), place(circuit.sand[1])] : null,
     cuts: circuit.cuts.map(({ from, to, ...cut }) => ({ ...cut, from: place(from), to: place(to) })),
