@@ -99,7 +99,7 @@ it('leaves the spaces that do not break to src/core/words.ts', () => {
 
 it('cuts lines in a canvas only with the helper that ties the signs', () => {
   const cutters = Object.entries(sources).filter(([, text]) => /for \(const word of .*split\(' '\)/.test(text));
-  expect(cutters.map(([file]) => file).sort()).toEqual(['../games/chacun-sa-part/view.ts', '../games/degringolade/hud.ts', '../games/mot-mystere/view.ts', '../games/sudoku/view.ts']);
+  expect(cutters.map(([file]) => file).sort()).toEqual(['../games/chacun-sa-part/view.ts', '../games/degringolade/hud.ts', '../games/la-corde-a-sauter/view.ts', '../games/mot-mystere/view.ts', '../games/sudoku/view.ts']);
   for (const [file, text] of cutters) expect(text, file).toMatch(/of tied\(text\)\.split\(' '\)/);
 });
 

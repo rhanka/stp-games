@@ -159,7 +159,7 @@ export function heightOf({ time, jump }: State): number {
 }
 
 /** A round that is kept: the level, then the stars of the tunes that were played, "1|323.". An unfinished tune begins again. */
-export const savedOf = ({ level, stars, step }: State): string => (stars.length === 0 || step === 'done' ? '' : `${LEVELS.indexOf(level)}|${stars.join('')}.`);
+export const savedOf = ({ level, stars }: State): string => (stars.length === 0 || stars.length === TUNES.length ? '' : `${LEVELS.indexOf(level)}|${stars.join('')}.`);
 export function resume(text: string): State | null {
   const found = /^([012])\|([123]+)\.$/.exec(text);
   return found && found[2].length <= TUNES.length ? start(LEVELS[Number(found[1])], [...found[2]].map(Number)) : null;
