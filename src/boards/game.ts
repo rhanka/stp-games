@@ -50,6 +50,9 @@ export const strengthOf = ({ levels }: Pick<BoardGame, 'levels'>, level: LevelNa
 
 export class BoardRound implements GameInstance {
   readonly status = signal('');
+  /** A refusal is said in full to the screen readers, and shortly on the paper. */
+  readonly written = signal(false);
+  readonly hint = signal('');
   readonly score = signal<number | null>(null);
   readonly outcome = signal<Outcome | null>(null);
   readonly turn = signal<Side>(0);
@@ -77,6 +80,8 @@ export class BoardRound implements GameInstance {
   private thinker: { search: Thinker; time: number; hint: boolean } | null = null;
   private hinted: readonly number[] = NONE;
   private notice = '';
+  /** The last refusal, with the name of the place. */
+  private refusal = '';
   /** What is said of a kept round that could not be read to its end, until the first gesture. */
   private repaired = '';
   /** What the side of the player has to do, until the first gesture. */
@@ -220,9 +225,10 @@ export class BoardRound implements GameInstance {
     }
     if (!step) {
       const { columns } = this.game.size;
-      this.notice = texts.notHere(Math.floor(cell / columns) + 1, (cell % columns) + 1);
+      this.notice = texts.notAt(Math.floor(cell / columns) + 1, (cell % columns) + 1);
       // A screen reader says only what changes: the same place refused again has one more space.
       if (this.notice === before) this.notice += ' ';
+      this.refusal = this.notice;
       this.refused = cell;
       this.send([{ type: 'refused', at: cell }]);
       this.tell();
@@ -361,7 +367,11 @@ export class BoardRound implements GameInstance {
   }
 
   private tell(): void {
-    this.status.value = this.message();
+    const message = this.message();
+    // The page shows the short sentence alone.
+    this.written.value = message === this.refusal;
+    this.hint.value = this.written.value ? texts.notHere : '';
+    this.status.value = message;
   }
 
   private message(): string {
