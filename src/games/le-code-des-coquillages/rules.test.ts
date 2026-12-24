@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createTestContext, press, tap } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
 import { testFamily } from '../../grids/family';
 import { UPRIGHT } from '../../grids/layout';
 import { LEVELS, masksOf } from '../../grids/logic';
@@ -73,6 +73,24 @@ describe('the tries of the player', () => {
     expect(round.outcome.value).toBeNull();
     play(round, [2]);
     expect(valuesOf(round).slice(6)).toEqual([2, 0, 4, 2, -1, -1, -1, -1, -1]);
+  });
+
+  it('leave the 2D sheet still between two answers: the same picture is not painted twice', () => {
+    const round = open();
+    const shot = () => {
+      const r = createRecordingRenderer(module.meta.view);
+      round.render(r);
+      return r.calls;
+    };
+    advance(round, 3);
+    const first = shot();
+    expect(first.length).toBeLessThan(1300);
+    advance(round, 0.7);
+    expect(shot()).toEqual(first);
+    play(round, [2, 0, 4]);
+    advance(round, 0.9);
+    expect(shot().length).toBeGreaterThan(0);
+    expect(shot()).not.toEqual(first);
   });
 
   it('are washed away when the sand is full: a round has no end but the code', () => {

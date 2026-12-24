@@ -23,7 +23,7 @@ const game: TurnGame<Safe> = {
   ...base, id: 'safe', marks: false, slidesMarks: false, tutorial: [], series: undefined, name: undefined, picture: undefined,
   texts: { ...base.texts, brushes: ['A', 'B', 'C', 'D'], start: 'Start.' },
   grids: { facile: ['x'], moyen: ['x'], difficile: ['x'] }, days: undefined, ways: 1,
-  read: () => safe, board: () => boardOf(3, 4), values: () => 4,
+  read: () => safe, board: () => BOARD, values: () => 4,
   rules: [{ name: 'told', level: 0, find: (_, masks) => {
     const at = masks.findIndex((mask) => !isOne(mask));
     return at < 0 ? null : { cells: SECRET.slice(at % 3).map((value, i) => ({ at: at + i, mask: 1 << value })), text: 'The safe says so.' };
@@ -34,6 +34,7 @@ const game: TurnGame<Safe> = {
   cell: (_, values, at, without) => `Cell ${at}: ${values[at]}, out ${without}.`,
   turns: { row: (_, values) => rowOf(values), told, washed: 'Washed.' },
 };
+const BOARD = boardOf(3, 4, 0.24, 0.24, undefined, 1.5);
 const module = turnGame(game);
 
 const open = (prepared = 'x') => {
@@ -42,7 +43,7 @@ const open = (prepared = 'x') => {
   const brush = (index: number) => tap(round, ...middleOf(UPRIGHT.brushes(5)[index]));
   return {
     round, sheet, write: (...values: number[]) => values.forEach(brush), cross: () => brush(4),
-    touch: (at: number) => tap(round, ...middleOf(cellRect(boardOf(3, 4), at))),
+    touch: (at: number) => tap(round, ...middleOf(cellRect(BOARD, at))),
     button: (index: number) => tap(round, ...middleOf(UPRIGHT.buttons[index])),
     row: (row: number) => [...sheet.values.slice(row * 3, row * 3 + 3)],
     said: (...actions: Parameters<typeof press>[1][]) => {
@@ -66,6 +67,25 @@ describe('a grid that is filled one try after the other', () => {
     expect(sheet.cursor).toBe(4);
   });
 
+  it('reads a try that is touched, or its answer, and aims at its column', () => {
+    const { round, sheet, write, touch, row } = open();
+    write(1);
+    touch(2);
+    expect(sheet.cursor).toBe(5);
+    expect(round.status.value).toBe('Cell 2: 2, out 0.');
+    // Over a shell of the row: it stays.
+    touch(0);
+    expect(sheet.cursor).toBe(3);
+    expect(row(1)).toEqual([1, -1, -1]);
+    const last = cellRect(BOARD, 2);
+    tap(round, last.x + last.width * 1.3, last.y + last.height / 2);
+    expect(sheet.cursor).toBe(5);
+    // A row for later has nothing to read.
+    touch(10);
+    expect(sheet.cursor).toBe(4);
+    expect(round.status.value).toBe('Cell 2: 2, out 0.');
+  });
+
   it('empties a cell that is touched again, and leaves the other rows alone', () => {
     const { sheet, write, touch, row } = open();
     write(1);
@@ -75,7 +95,7 @@ describe('a grid that is filled one try after the other', () => {
     touch(0);
     touch(8);
     expect(row(0)).toEqual([0, 1, 2]);
-    expect(sheet.cursor).toBe(3);
+    expect(sheet.cursor).toBe(5);
   });
 
   it('has no value twice in a row: it moves', () => {
