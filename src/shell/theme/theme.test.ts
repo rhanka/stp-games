@@ -54,16 +54,44 @@ function contrast(a: string, b: string) {
   return (high + 0.05) / (low + 0.05);
 }
 
-it.each(['day', 'evening'])('keeps the contrasts of the design, by %s', (light) => {
-  const value = (name: string) => {
-    const found = [...css.matchAll(new RegExp(`--st-semantic-${name}: (#[0-9a-f]{6});`, 'g'))].map((match) => match[1]);
-    return light === 'day' ? found[0] : found.at(-1)!; // a role with one value has the same in both
-  };
+/** The colours of the sheet under these selectors, the last one first. */
+const valuesOf = (...selectors: string[]) => (name: string) => {
+  const blocks = selectors.flatMap((selector) => [...css.matchAll(/^([^\n{}]+) \{\n([^}]*)\}/gm)].filter((match) => match[1] === selector).map((match) => match[2]));
+  const found = blocks.flatMap((block) => new RegExp(`--st-semantic-${name}: (#[0-9a-f]{6});`).exec(block)?.[1] ?? []);
+  if (found.length === 0) throw new Error(`No colour ${name}`);
+  return found.at(-1)!;
+};
+const EVENING = ':root[data-color-mode="dark"]';
+const TEENS = ':root[data-age="11-14"]';
+const LIGHTS = {
+  'by day': valuesOf(':root'),
+  'in the evening': valuesOf(':root', EVENING),
+  'from 11 to 14 years, by day': valuesOf(':root', TEENS),
+  'from 11 to 14 years, in the evening': valuesOf(':root', EVENING, TEENS, `${TEENS}[data-color-mode="dark"]`),
+};
+
+it('gives an age values only, each one on its line, and as many colours of its own as the house has', () => {
+  const rules = [...css.matchAll(/^([^\n{}]*data-age[^\n{}]*) \{\n([^}]*)\}/gm)];
+  expect(rules.map(([, selector]) => selector)).toEqual([TEENS, `${TEENS}[data-color-mode="dark"]`]);
+  for (const [, , block] of rules) for (const line of block.trimEnd().split('\n')) expect(line).toMatch(/^  --st-[\w-]+: [^;]+;$/);
+  // The wood, the ivory and the brass of the house are nowhere in it.
+  for (const name of ['room-wall', 'room-shade', 'ivory-light', 'ivory-dark', 'brass-dark', 'frame-face']) {
+    for (const [own, house] of [['from 11 to 14 years, by day', 'by day'], ['from 11 to 14 years, in the evening', 'in the evening']] as const) expect(LIGHTS[own](`game-${name}`)).not.toBe(LIGHTS[house](`game-${name}`));
+  }
+});
+
+it.each(Object.entries(LIGHTS))('keeps the contrasts of the design, %s', (_, value) => {
   const text = [
     ['game-ivory-text', 'game-ivory-dark'], ['game-ivory-textSoft', 'game-ivory-dark'], ['game-ivory-textSoft', 'game-ivory-light'], ['game-brass-text', 'game-brass-dark'],
+    ['game-ivory-text', 'game-ivory-light'], ['game-brass-text', 'game-brass-light'], ['game-tick-text', 'game-ivory-text'], ['action-primaryText', 'action-primary'],
+    ['text-primary', 'surface-default'], ['text-secondary', 'surface-default'], ['text-muted', 'surface-default'], ['text-secondary', 'surface-raised'],
     ['game-room-text', 'game-room-shade'], ['text-primary', 'surface-subtle'], ['text-secondary', 'surface-subtle'], ['text-muted', 'surface-subtle'],
   ];
   for (const [ink, ground] of text) expect(contrast(value(ink), value(ground)), `${ink} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+  // Of the line and the halo of the focus, one always stands out.
+  for (const ground of ['game-ivory-light', 'game-ivory-dark', 'game-brass-light', 'game-room-wall', 'game-room-shade', 'surface-default']) {
+    expect(Math.max(...['line', 'halo'].map((part) => contrast(value(`game-focus-${part}`), value(ground)))), `focus on ${ground}`).toBeGreaterThanOrEqual(3);
+  }
   for (const ground of ['game-ivory-dark', 'surface-default']) expect(contrast(value('game-ivory-ring'), value(ground)), `ring on ${ground}`).toBeGreaterThanOrEqual(3);
 });
 

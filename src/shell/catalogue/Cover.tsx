@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { ageLook } from '../ageLook';
 import { dark } from '../colorMode';
 import { painted, useCutPicture } from '../theme/painted';
 import { isSolid, loadPainter, loadShelf, loadSolidPainter, loadSparePictures, pictures } from './pictures';
@@ -86,7 +87,7 @@ function Drawing({ id, print, alone = false }: { id: string; print: boolean; alo
       known = pictures.value[id];
       refresh();
     };
-    const stops = [...(print ? [] : [dark.subscribe(refresh)]), contextRestored.subscribe(refresh), pictures.subscribe(arrived)];
+    const stops = [...(print ? [] : [dark.subscribe(refresh), ageLook.subscribe(refresh)]), contextRestored.subscribe(refresh), pictures.subscribe(arrived)];
     return () => {
       gone = true;
       for (const stop of stops) stop();

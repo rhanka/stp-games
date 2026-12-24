@@ -7,6 +7,7 @@ import { attachInput } from '../core/input';
 import type { Session } from '../core/session';
 import { GLRenderer, type GLRendererInit } from '../gl/renderer';
 import { readTheme } from '../gl/theme';
+import { lightOf } from './ageLook';
 import { dark } from './colorMode';
 import { imageOf } from './image';
 import { MESSAGE_ID } from './components';
@@ -244,6 +245,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
     const stopInterrupt = session.onInterrupt(input.release);
 
     const stopTheme = effect(() => {
+      lightOf();
       renderer.theme = readTheme(dark.value);
       draw();
     });

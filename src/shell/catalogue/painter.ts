@@ -1,6 +1,7 @@
 // Draws every picture with one WebGL context, away from the page, then copies the result: phones keep few contexts alive.
 import { GLRenderer } from '../../gl/renderer';
 import { readTheme } from '../../gl/theme';
+import { lightOf } from '../ageLook';
 import { dark } from '../colorMode';
 import { drawPicture, type Picture } from './picture';
 import { contextRestored } from './queue';
@@ -10,11 +11,14 @@ const MAX_PIXEL_RATIO = 2;
 
 const source = document.createElement('canvas');
 let shared: GLRenderer | null | undefined;
+/** The look and the light of the colours that `shared` has. */
+let light = '';
 
 /** Null when WebGL2 is missing: the placeholders stay. */
 function sharedRenderer(view: { width: number; height: number }): GLRenderer | null {
   if (shared === undefined) {
     try {
+      light = lightOf();
       shared = new GLRenderer(source, {
         view,
         theme: readTheme(dark.peek()),
@@ -47,7 +51,10 @@ export function paint(picture: Picture, target: HTMLCanvasElement, evening = dar
   if (!renderer) return false;
   try {
     const scale = size / area.size;
-    if (renderer.theme.dark !== dark.peek()) renderer.theme = readTheme(dark.peek());
+    if (light !== lightOf()) {
+      light = lightOf();
+      renderer.theme = readTheme(dark.peek());
+    }
     renderer.setView(view);
     renderer.resize(view.width * scale, view.height * scale, 1);
     if (!renderer.frame((r) => drawPicture(r, picture, evening))) return false;
