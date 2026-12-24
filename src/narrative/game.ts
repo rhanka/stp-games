@@ -252,7 +252,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
 
   const table: Table = {
     scenario, pictures, lacks, waits, bring: () => void bring(), pause, icons: title.icons ?? {}, colours: title.colours, gestures, arrived, playing: () => playing, play, said, sheet, hand, drafts: new Map(), light, found, frame: shares, measured: (...free) => {
-      if (free.every((share, at) => Math.abs(share - room[at]) < 0.001)) return;
+      if (`${free}` === `${room}`) return;
       room = free;
       if (box) fit(box);
     }, focus, called, ended, sound,

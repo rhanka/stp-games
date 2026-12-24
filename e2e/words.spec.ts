@@ -33,7 +33,8 @@ const SIDES = [{ width: 740, height: 412 }, { width: 740, height: 360 }, { width
 const placesOf = (id: string) => (JSON.parse(readFileSync(join(directory, id, 'scenario.json'), 'utf8')) as Scenario).scenes.filter(({ steps }) => steps?.length).map((scene) => scene.id);
 
 /** What a finger would not meet, of all the controls of the page: in the middle of each, near its sides, and between: a place can be round. A row or a text that slides is moved to it first. */
-const covered = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.n-body button, .n-foot button')].flatMap((button) => {
+const covered = (page: Page) => page.evaluate(() => [...[...document.querySelectorAll('.n-spots .n-label')].flatMap((name) =>
+  (name.getBoundingClientRect().right > document.querySelector('.n-body')!.getBoundingClientRect().left + 1 ? [`the name "${name.textContent}" lies over the texts`] : [])), ...[...document.querySelectorAll<HTMLElement>('.n-body button, .n-foot button')].flatMap((button) => {
   button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
   const { left, top, right, bottom } = button.getBoundingClientRect();
   const [x, y] = [(left + right) / 2, (top + bottom) / 2];
@@ -43,7 +44,7 @@ const covered = (page: Page) => page.evaluate(() => [...document.querySelectorAl
     const met = document.elementFromPoint(px, py);
     return met && button.contains(met) ? [] : [`${button.dataset.id ?? button.textContent} at ${Math.round(px)}, ${Math.round(py)}: ${met?.closest('button')?.textContent ?? met?.className ?? 'outside the screen'}`];
   });
-}));
+})]);
 
 /** A story keeps its places and its bag at the foot of its picture. On a small phone on its side, they once lay over what has to be touched. One test for each place, so that those of a story share the job. */
 for (const locale of ['fr-CA', 'en-CA']) {
