@@ -1,8 +1,9 @@
 import { sinceStart } from '../../../core/rhythm';
 import type { Color } from '../../../gl/types';
 import type { Trap, TrapCell } from '../traps';
-import type { Obstacle, Obstacles } from './obstacle';
+import type { Obstacle, Obstacles, SolidItem } from './obstacle';
 
+/** The middle of the spot in the scene, whiter than on the flat view: as it always was. */
 const PURE: Color = [1, 1, 1, 1];
 
 /** Where the ball of `tumbles` is, and its height from 0 to 1; null while it is away. It comes down in the middle of the time when it strikes. */
@@ -35,8 +36,16 @@ export function spotAt(trap: Trap, time: number): { column: number; size: number
   return since > last + hot ? null : { column: column + way * (cells.length - 1) * Math.min(1, Math.max(0, (since - hot / 2) / last)), size: 1 };
 }
 
+const carpet: SolidItem = ({ r3, stage, tones: { shade }, y, z, still, tools: { drawModel } }, { model }, item, x, i) => {
+  // The shadow is what is played, and the darkest thing of the row: exactly as long as the rules say. The carpet is high above it.
+  r3.box(x, y + 0.02, z, item.size, 0.012, 0.94, shade);
+  r3.push();
+  r3.translate(x, y + 1.15 + (still ? 0 : 0.06 * Math.sin(stage.clock * 2 + i)), z);
+  drawModel(r3, model);
+  r3.pop();
+};
 const shades: Obstacle = {
-  solid({ r3, world, stage, tones: { specks, ground, shade }, trap, index, y, z, still, wall, filled, beyond, put, items, tools: { drawModel, isWall, COLUMNS, MIDDLE, HEAT } }) {
+  solid({ r3, world, stage, tones: { specks, ground, shade }, trap, index, y, z, still, wall, filled, beyond, put, items, tools: { isWall, COLUMNS, MIDDLE, HEAT } }) {
     const { hog } = world;
     // The ground burns: it is pale, with waves of heat.
     r3.box(MIDDLE, y + 0.004, z, COLUMNS + 2 * (filled ? beyond : 0.5), 0.008, 0.98, specks.dust);
@@ -49,14 +58,7 @@ const shades: Obstacle = {
       r3.box(hog.x, y + 0.05, z + 0.34, 1, 0.03, 0.18, shade);
       r3.box(hog.x - 0.46 * (1 - heat), y + 0.07, z + 0.34, 0.92 * heat, 0.03, 0.1, HEAT);
     }
-    items(({ model }, item, x, i) => {
-      // The shadow is what is played, and the darkest thing of the row: exactly as long as the rules say. The carpet is high above it.
-      r3.box(x, y + 0.02, z, item.size, 0.012, 0.94, shade);
-      r3.push();
-      r3.translate(x, y + 1.15 + (still ? 0 : 0.06 * Math.sin(stage.clock * 2 + i)), z);
-      drawModel(r3, model);
-      r3.pop();
-    });
+    items(carpet);
   },
   /** A row that burns, the shadows to walk in, and the carpets over them. */
   flat({ r, world, stage, tones: { specks, ground, shade }, lane, trap, index, y, feet, still, picture, wall, tools: { drawSprite, screenX, isWall, itemX, COLUMNS, CELL, ROW_DEPTH, WIDTH, HEAT } }) {

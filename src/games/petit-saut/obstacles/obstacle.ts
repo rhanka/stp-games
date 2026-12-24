@@ -27,7 +27,7 @@ interface Common {
 }
 
 /** What floats: `i` is its place in the row, `way` where it goes. */
-export type SolidItem = (built: Built, item: Item, x: number, i: number, way: 1 | -1) => void;
+export type SolidItem = (row: Solid, built: Built, item: Item, x: number, i: number, way: 1 | -1) => void;
 
 /** One row of the scene, on the ground at `y`. */
 export interface Solid extends Common {
@@ -42,7 +42,7 @@ export interface Solid extends Common {
   /** Columns of such a wall on each side of the path. */
   beyond: number;
   /** From 1 on a beat that is heard to 0 before the next one. */
-  beat: number;
+  beat(): number;
   /** With its shadow, when it is on the screen. */
   put(r3: Renderer3D, built: Built, x: number, y: number, z: number): void;
   cast(r3: Renderer3D, x: number, y: number, z: number, width: number, depth: number, height: number): void;
@@ -52,7 +52,7 @@ export interface Solid extends Common {
   items(draw?: SolidItem, over?: SolidItem): void;
 }
 
-export type FlatItem = (item: Item, x: number, depth: number) => void;
+export type FlatItem = (row: Flat, item: Item, x: number, depth: number) => void;
 
 /** One row of the flat view: its near edge is at `y`, and the feet of what stands on it at `feet`. */
 export interface Flat extends Common {
@@ -66,7 +66,10 @@ export interface Flat extends Common {
   items(draw?: FlatItem, over?: FlatItem): void;
 }
 
-/** Each of the two draws the whole row on its ground, and calls `items` where its carts or its floats come. */
+/**
+ * Each of the two draws the whole row on its ground, and calls `items` where its carts or its floats come. The row that they receive is the same object for all
+ * rows: nothing is made while a picture is drawn, and nothing may keep it.
+ */
 export interface Obstacle {
   solid(row: Solid): void;
   flat(row: Flat): void;
