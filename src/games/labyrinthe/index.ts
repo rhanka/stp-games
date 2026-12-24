@@ -17,7 +17,7 @@ const meta: GameMeta = {
   players: 1,
   // One way at a time: a finger that rests would turn the firefly once more after an arrow.
   hands: 'one',
-  categories: ['adresse', 'deplacer'],
+  categories: ['adresse', 'reflexion'],
   // The firefly and the moths fly by themselves, but two or three waves end the round.
   energy: 'lively',
   view: VIEW,

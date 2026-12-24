@@ -62,7 +62,7 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     },
   },
   cascade: {
-    categories: ['deplacer', 'adresse'],
+    categories: ['pousser', 'adresse'],
     // Turning pieces trains the eye, but the falling pace decides the game more than thinking does.
     educational: false,
     cover: {
@@ -184,7 +184,7 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     },
   },
   serpent: {
-    categories: ['adresse'],
+    categories: ['adresse', 'reflexion'],
     // Mostly speed and reflexes on a grid.
     educational: false,
     energy: 'lively',

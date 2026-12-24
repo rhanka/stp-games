@@ -55,7 +55,7 @@ const meta: GameMeta = {
   players: 1,
   hands: 'one',
   view: VIEW,
-  categories: ['deplacer'],
+  categories: ['pousser'],
   // Moves are counted, never the time: the orchard waits for the player.
   energy: 'calm',
   options: [
