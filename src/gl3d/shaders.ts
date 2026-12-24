@@ -169,9 +169,9 @@ vec3 wallAt() {
 }
 vec3 shownWall(vec3 c) { return backShape.y > 0.5 ? develop(c) : c; }
 
-/** Less than one step of noise, against bands in soft gradients. */
+// Less than one step of noise, against bands in soft gradients: with these two steps, pixels that are close together get numbers spread evenly from 0 to 1.
 float grit() {
-  return (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+  return (fract(dot(gl_FragCoord.xy, sqrt(vec2(2.0, 3.0)))) - 0.5) / 255.0;
 }
 `;
 

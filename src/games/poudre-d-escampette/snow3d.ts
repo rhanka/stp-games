@@ -1,6 +1,7 @@
 /** The snow that moves: what the skis throw, the lines that they leave, and what falls from the sky. All in memory made once. */
+import { chance } from '../../core/random';
 import type { Renderer3D } from '../../gl3d/types';
-import { chance, clamp, DT } from './maths';
+import { clamp, DT } from './maths';
 import { type Ride, speedOf } from './rules';
 import type { Eye } from './eye';
 

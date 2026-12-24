@@ -4,6 +4,7 @@
  * and the cards are told pile after pile: nothing in the scene says what it is.
  */
 import type { GameShape, InputEvent } from '../../core/contract';
+import { chance } from '../../core/random';
 import type { Renderer, Theme } from '../../gl/types';
 import { readable } from '../../gl/readable';
 import { woodsOf } from '../../gl/wood';
@@ -128,7 +129,7 @@ const CLASSIC: Style = {
   ink: drawInk,
 };
 
-const wobble = (index: number, seed: number) => Math.sin((index + 1) * 12.9898 + seed * 78.233);
+const wobble = (index: number, seed: number) => 2 * chance(index, seed) - 1;
 export const worldX = (x: number) => (x - MIDDLE_X) / UNITS;
 const same = (a: Readonly<CardPose>, b: Readonly<CardPose>) =>
   a.x === b.x && a.y === b.y && a.z === b.z && a.spin === b.spin && a.tilt === b.tilt && a.turn === b.turn;

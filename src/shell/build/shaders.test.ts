@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { BACKDROP_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment } from '../../gl3d/shaders';
 import { FRAGMENT } from '../catalogue/solidShaders';
-import { shortened, withoutNotes } from './shaders';
+import { AMONG_CODE, leanShaders, shortened, withoutNotes } from './shaders';
 
 const sources = Object.values(import.meta.glob<string>(['../../gl3d/shaders.ts', '../catalogue/solidShaders.ts'], { query: '?raw', import: 'default', eager: true }));
 
@@ -13,7 +13,7 @@ it('takes out the comments, the indentation, the empty lines and the spaces arou
 it('leaves every word and every sign of the shaders, on the same lines, and every uniform at the start of its line', () => {
   // As a compiler reads them: `a - -b` is not `a--b`, and `< =` is not `<=`.
   const SIGNS = /[\w$.]+|\+\+|--|&&|\|\||\^\^|=>|<<|>>|[-+*/=<>!%&|]=|\/\*|\*\/|[^\s\w]/g;
-  const words = (code: string) => code.replace(/\/\/.*$/gm, '').split('\n').map((line) => (line.includes('#') ? line.trim() : line.match(SIGNS)?.join(' ') ?? '')).filter(Boolean);
+  const words = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').split('\n').map((line) => (line.includes('#') ? line.trim() : line.match(SIGNS)?.join(' ') ?? '')).filter(Boolean);
   for (const [one, other] of [['a - -b', 'a--b'], ['a < = b', 'a <= b'], ['a * /b', 'a */b']]) expect(words(one)).not.toEqual(words(other));
   expect(sources).toHaveLength(2);
   const uniforms = (code: string) => [...code.matchAll(/^uniform \w+ (\w+)(?:\[\d+\])?;/gm)].map(([, name]) => name);
@@ -50,4 +50,17 @@ it('shortens the shaders of the boxes without changing a number, a sign or a uni
   const uniforms = (code: string) => [...code.matchAll(/uniform \w+ \w+/g)].map(([text]) => text);
   expect(uniforms(short)).toEqual(uniforms(long));
   expect(shortened('const A = `#version 300 es\nvec3 off = 0.0 + 10.50 + 1.0;`; // 1.0 off')).toBe('const A = `#version 300 es\nvec3 A = 0. + 10.50 + 1.;`; // 1.0 off');
+});
+
+it('leaves no comment in any shader of the site', () => {
+  const files = import.meta.glob<string>(['/src/**/*.ts', '!/src/**/*.test.ts', '!/src/shell/build/*'], { query: '?raw', import: 'default', eager: true });
+  const WHOLE = /`#version[^`]*`/g;
+  const holders = Object.keys(files).filter((file) => files[file].includes('`#version') || files[file].includes('gl_Position'));
+  expect(holders.sort()).toEqual([...AMONG_CODE, '/src/gl3d/shaders.ts', '/src/shell/catalogue/solidShaders.ts'].sort());
+  const transform = leanShaders().transform as (code: string, id: string) => { code: string } | null;
+  for (const file of holders) {
+    const texts = transform(files[file], file)!.code.match(WHOLE)!;
+    expect(texts.length, file).toBe(files[file].match(WHOLE)!.length);
+    for (const text of texts) expect(text, file).not.toMatch(/\/\/|\/\*/);
+  }
 });
