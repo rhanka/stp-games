@@ -416,7 +416,7 @@
   gap: .125rem .75rem;
   /* The design has 27.5rem. Here a low screen gets less, so that the first box of the first shelf is always whole. */
   min-height: min(84vw, 21rem);
-  min-height: min(104vw, 27.5rem, max(19rem, 100svh - 20.75rem));
+  min-height: min(104vw, 27.5rem, max(16rem, 100svh - 24.25rem));
   padding: max(.75rem, env(safe-area-inset-top)) 1.25rem .75rem;
   background: var(--st-semantic-game-room-shade) var(--g-picture, none) center / cover;
   color: var(--st-semantic-game-room-text);

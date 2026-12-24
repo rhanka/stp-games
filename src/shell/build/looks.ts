@@ -27,5 +27,6 @@ export const unsaid = (ids: readonly string[], known: Readonly<Record<string, Ga
   return [
     ...(look.band ? [] : [`src/games/${id}/look.ts gives no band: this game has a colour of the house`]),
     ...(look.since ? [] : [`src/games/${id}/look.ts does not say since which version it is there: it is not among the new games`]),
+    ...(look.ages?.length ? [] : [`src/games/${id}/look.ts does not say for which ages it is: it comes last for each of them`]),
   ];
 });
