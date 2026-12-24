@@ -1,0 +1,192 @@
+/** The common round, on every game of the family. */
+import { describe, expect, it, vi } from 'vitest';
+import type { GameInstance } from '../core/contract';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, darkTestTheme, frenchFaults, press, tap, testTheme } from '../core/testing';
+import { createRecordingRenderer3D } from '../gl3d/testing';
+import { BoardRound } from './game';
+import { createBoardGame } from './module';
+import { boardGames } from './testing';
+import * as common from './texts';
+import { VIEW, WIDE_HEIGHT, placeOf } from './view';
+import { placeWide } from '../shell/placeBoard';
+
+const wait = (game: GameInstance, until: () => boolean, seconds = 20) => {
+  for (let i = 0; i < seconds * 20 && !until(); i++) advance(game, 0.05);
+  expect(until()).toBe(true);
+};
+const push = (game: GameInstance, name: 'undo' | 'hint') => {
+  const { x, y, width, height } = placeOf(boardGames[0].size).buttons.find((button) => button.name === name)!;
+  tap(game, x + width / 2, y + height / 2);
+};
+/** The number of pieces that are shown, and the marks around them, by the 2D view. */
+const drawn = (game: GameInstance) => {
+  const r = createRecordingRenderer(VIEW);
+  game.render(r);
+  return JSON.stringify(r.calls);
+};
+
+describe.each(boardGames.map((board) => [board.id, board] as const))('%s', (_, board) => {
+  const module = createBoardGame(board);
+  const start = (options: Record<string, string> = {}, seed = 1) => new BoardRound(board, createTestContext({ meta: module.meta, options, seed }));
+  /** The cells of the first move of a new round. */
+  const first = () => {
+    const position = board.start();
+    return position.steps(position.moves()[0]).map(({ cell }) => cell);
+  };
+  const playFirst = (game: BoardRound) => {
+    for (const cell of first()) {
+      const { x, y } = game.centre(cell);
+      tap(game, x, y);
+    }
+  };
+
+  it('has a tutorial that can be played, and texts that speak to the player', () => {
+    expect(checkTutorial(module)).toEqual([]);
+    expect(frenchFaults(module.meta)).toEqual([]);
+    expect(frenchFaults(common.fr)).toEqual([]);
+  });
+
+  it.each(['2d', '3d'])('plays the cell that is touched, and the computer answers: %s', (vue) => {
+    const game = start({ vue });
+    advance(game, 2);
+    playFirst(game);
+    expect(game.turn.value).toBe(1);
+    expect(game.status.value).toBe(common.texts.thinking);
+    wait(game, () => game.turn.value === 0);
+    expect(game.outcome.value).toBeNull();
+  });
+
+  it('lets the computer start, and gives a whole turn back', () => {
+    const game = start({ debut: 'ordinateur', vue: '2d' });
+    expect(game.robot).toBe(0);
+    wait(game, () => game.turn.value === 1);
+    advance(game, 1);
+    const before = game.status.value;
+    push(game, 'undo');
+    expect(game.status.value).toBe(before);
+    push(game, 'hint');
+    wait(game, () => game.status.value !== common.texts.searching);
+    expect(game.turn.value).toBe(1);
+  });
+
+  it('lets each one start in turn, once a round is over', () => {
+    const next = (progress: string, options = {}) => new BoardRound(board, { ...createTestContext({ meta: module.meta, options }), progress }).robot;
+    expect([next(''), next('toi'), next('ordinateur')]).toEqual([1, 0, 1]);
+    expect([next('toi', { debut: 'toi' }), next('ordinateur', { debut: 'ordinateur' })]).toEqual([1, 0]);
+  });
+
+  it('keeps the round, and goes on with it', () => {
+    const game = start({ vue: '2d' });
+    expect(game.saves.value).toBe('');
+    playFirst(game);
+    wait(game, () => game.turn.value === 0);
+    const kept = game.saves.value;
+    expect(kept.split(' ').length).toBe(2);
+    const resumed = (prepared: string) => new BoardRound(board, createTestContext({ meta: module.meta, options: { vue: '2d' }, prepared }));
+    const pieces = (one: BoardRound) => (one as unknown as { shown: number[] }).shown;
+    expect(resumed(kept).saves.value).toBe(kept);
+    expect(pieces(resumed(kept))).toEqual(pieces(game));
+    // A damaged text goes on from what can be read.
+    expect(resumed(`${kept} 999-1 0`).saves.value).toBe(kept);
+    push(game, 'undo');
+    expect(game.saves.value).toBe(' ');
+    expect(pieces(resumed(' '))).toEqual(pieces(start()));
+  });
+
+  it('takes a touch just outside the outer cells', () => {
+    const game = start({ mode: 'duo', vue: '2d' });
+    const cells = board.start().moves().map((move) => board.start().steps(move)[0].cell);
+    const { layout } = placeOf(board.size);
+    const lowest = cells.reduce((a, b) => (Math.floor(b / board.size.columns) > Math.floor(a / board.size.columns) ? b : a));
+    if (Math.floor(lowest / board.size.columns) < board.size.rows - 1) return;
+    const { x, y } = game.centre(lowest);
+    expect(y).toBeCloseTo(layout.y + (board.size.rows - 1) * layout.cell);
+    tap(game, x, Math.min(y + 32, 408));
+    expect(game.saves.value.split('-')[0]).toBe(String(lowest));
+  });
+
+  it('takes moves back to the first one, for two and against the computer', () => {
+    for (const mode of ['duo', 'ordinateur']) {
+      const game = start({ mode, vue: '2d' });
+      const empty = drawn(game);
+      playFirst(game);
+      if (mode === 'ordinateur') wait(game, () => game.turn.value === 0);
+      advance(game, 2);
+      expect(drawn(game)).not.toBe(empty);
+      push(game, 'undo');
+      advance(game, 2);
+      expect(game.turn.value).toBe(0);
+      expect(drawn(game)).toBe(empty);
+      push(game, 'undo');
+      expect(drawn(game)).toBe(empty);
+    }
+  });
+
+  it('plays the hints of the computer to the end of a round, for two', () => {
+    const game = start({ mode: 'duo', vue: '2d' });
+    const pick = vi.fn();
+    for (let i = 0; i < 400 && !game.outcome.value; i++) {
+      // Not the hints themselves, which are slow: any move, by its gestures.
+      const { choices } = game as unknown as { choices: readonly { steps: readonly { cell: number }[] }[] };
+      if (choices.length > 0) for (const { cell } of choices[(i * 7) % choices.length].steps) (game as unknown as { choose(cell: number): boolean }).choose(cell);
+      pick(game.status.value);
+      advance(game, 1);
+    }
+    wait(game, () => game.outcome.value !== null);
+    expect(['finished', 'draw']).toContain(game.outcome.value!.result);
+    for (const [status] of pick.mock.calls) expect([...status].length, status).toBeLessThanOrEqual(38);
+  });
+
+  it('can be played with the keyboard alone, buttons included', () => {
+    const game = start({ mode: 'duo', vue: '2d' });
+    for (let i = 0; i < 400 && game.turn.value === 0; i++) press(game, i % 2 === 0 ? 'primary' : i % 7 === 1 ? 'right' : i % 5 === 1 ? 'up' : 'left');
+    expect(game.turn.value).toBe(1);
+    for (let i = 0; i < 30; i++) press(game, 'down');
+    press(game, 'primary');
+    expect(game.turn.value).toBe(0);
+    press(game, 'right');
+    press(game, 'primary');
+    expect(game.status.value).toBe(common.texts.searching);
+  });
+
+  it('gives the same round for the same seed', () => {
+    const play = () => {
+      const game = start({ niveau: 'moyen', vue: '2d' }, 9);
+      playFirst(game);
+      wait(game, () => game.turn.value === 0);
+      advance(game, 2);
+      return drawn(game);
+    };
+    expect(play()).toBe(play());
+  });
+
+  it('draws both views in both lights, with no small text, and few triangles', () => {
+    for (const theme of [testTheme, darkTestTheme]) {
+      const game = start({ mode: 'duo' });
+      playFirst(game);
+      advance(game, 1);
+      const r3 = createRecordingRenderer3D({ ...VIEW, theme }).record(game);
+      expect(r3.stats().triangles).toBeLessThan(60_000);
+      const r = Object.assign(createRecordingRenderer(VIEW), { theme });
+      game.render(r);
+      for (const call of r.calls) if (call.method === 'text') expect(call.args[3]).toBeGreaterThanOrEqual(12);
+    }
+  });
+});
+
+describe('a screen held flat', () => {
+  // Phones, then tablets, in a round and in a lesson, whose bar is above the stage.
+  it.each([[568, 320], [640, 360], [740, 360], [844, 390], [1024, 768], [1280, 720], [1280, 800]])('has letters of 12 px and buttons of 44 px, clear of the page: %d x %d', (across, tall) => {
+    for (const lesson of [false, true]) {
+      const { shape, scale } = placeWide({ width: across - 24, height: tall - 24 - (lesson ? 60 : 0) }, WIDE_HEIGHT, { width: 100, height: 228 }, !lesson);
+      const { plates, buttons, letter } = placeOf(boardGames[0].size, shape);
+      expect(letter * scale).toBeGreaterThanOrEqual(12);
+      for (const { width, height } of buttons) expect(Math.min(width, height) * scale).toBeGreaterThanOrEqual(44);
+      const column = [...plates, ...buttons];
+      // A message of one line; on the lowest phone, the second line of a long one is over the first plate while it lasts.
+      expect(plates[0].y).toBeGreaterThanOrEqual(shape.over.left * 0.85);
+      column.slice(1).forEach(({ y }, i) => expect(y).toBeGreaterThanOrEqual(column[i].y + column[i].height));
+      expect(column.at(-1)!.y + column.at(-1)!.height).toBeLessThanOrEqual(shape.height);
+    }
+  });
+});
