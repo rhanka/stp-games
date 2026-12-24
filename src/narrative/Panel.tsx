@@ -480,9 +480,11 @@ function GestureOf({ table, act, gesture }: Props & { gesture: Gesture }) {
   }
   void table.arrived.value;
   const { turn: Turn, listen: Listen } = table.gestures;
+  const Shadow = gesture.kind === 'shadow' && table.gestures[gesture.by];
   const playing = table.playing();
   if (gesture.kind === 'turn' && Turn) return <Turn table={table} act={act} gesture={gesture} />;
   if (gesture.kind === 'listen' && Listen) return <Listen table={table} act={act} gesture={gesture} />;
+  if (gesture.kind === 'shadow' && Shadow) return <Shadow table={table} act={act} gesture={gesture} />;
   if (gesture.kind === 'search' && playing) return <InPicture table={table} act={act} gesture={gesture} playing={playing} />;
   // To look closer. And any gesture whose file is not there: its words, and a way on.
   const isLook = gesture.kind === 'look';
