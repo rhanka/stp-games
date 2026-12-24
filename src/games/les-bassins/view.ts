@@ -9,7 +9,7 @@ import { type Border, bordersOf, keptFor } from '../../grids/zones';
 import { DRY, type Ponds, WATER } from './rules';
 
 /** In front of the rows and above the columns: the numbers. */
-export const EDGE = 1.02;
+export const EDGE = 1;
 export const boardFor = ({ columns, rows }: Pick<Ponds, 'columns' | 'rows'>): Board => boardOf(columns, rows, EDGE, 0.3);
 /** The walls, around the grid too. */
 export const wallsOf = keptFor<Ponds, Border[]>(({ columns, rows, basin }) => bordersOf(columns, rows, (a, b) => (a < 0 ? -1 : basin[a]) !== (b < 0 ? -1 : basin[b])));
@@ -49,7 +49,7 @@ export function drawNumber(r: Renderer, told: Told, value: number, x: number, y:
 }
 
 /** The place of a number: before its row, or above its column. In cells. */
-export const numberAt = ({ rows }: Ponds, part: number): readonly [column: number, row: number] => (part < rows ? [-0.58, part] : [part - rows, -0.58]);
+export const numberAt = ({ rows }: Ponds, part: number): readonly [column: number, row: number] => (part < rows ? [-1.04, part] : [part - rows, -1.04]);
 
 export function drawBrush(r: Renderer, value: number, x: number, y: number, size: number): void {
   const reach = size * 0.42;

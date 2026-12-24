@@ -13,6 +13,8 @@ import { drawNumber, LIGHT, MIDDLE, numberAt, shineOf, toldOf, wallsOf } from '.
 
 /** Metres from one terrace to the next. */
 const STEP = 0.2;
+/** The lawn passes under the back of each bed. */
+const LAWN_DOWN = STEP / 2 + 0.03;
 const WALL = 0.17;
 const LAWN = hex(0x7fa04f);
 const BEDS = [hex(0xe0d2b2), hex(0xd8c8a4)];
@@ -152,8 +154,8 @@ function drawLanterns(r3: Renderer3D, sheet: Sheet<Ponds>): void {
     const y = groundOf(board, z);
     const lit = finish >= 0 || toldOf(sheet, part) === 'right';
     r3.material('stone', part);
-    r3.cylinder(x, y + 0.02, z, 0.4, 0.2, STONES[part % 3]);
-    r3.cylinder(x, y + 0.13, z, 0.35, 0.05, CAP);
+    r3.cylinder(x, y - 0.02, z, 0.38, 0.28, STONES[part % 3]);
+    r3.cylinder(x, y + 0.13, z, 0.33, 0.05, CAP);
     if (lit) r3.halo(x, y + 0.3, z, r3.theme.dark ? 1.15 : 0.8, FLAME);
   }
 }
@@ -167,13 +169,13 @@ function drawAround(r3: Renderer3D, { board, gifts, time }: Sheet<Ponds>): void 
   const now = calm ? 0 : time;
   const at = (x: number, z: number, scale: number, draw: () => void) => {
     r3.push();
-    r3.translate(x, groundOf(board, z) - 0.03, z);
+    r3.translate(x, groundOf(board, z) - LAWN_DOWN, z);
     r3.scale(scale);
     draw();
     r3.pop();
   };
   r3.push();
-  r3.translate(0, -0.03, d);
+  r3.translate(0, -LAWN_DOWN, d);
   r3.rotateX(Math.atan(STEP));
   r3.material('grass');
   r3.box(0, -0.35, 0, 90, 0.7, 70, LAWN, 0);
