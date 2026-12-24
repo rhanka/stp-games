@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { RoomCode } from '../../src/core/net/contract';
 import { type Clock, pageClock } from '../../src/core/net/wire';
 import type { Accounts } from './accounts';
+import { createCount, createPace, LIMITS } from './limits';
 import { createService } from '../../src/core/net/service';
 import { simulatedRooms } from './rooms';
 import { createRounds, type Rounds } from './rounds';
@@ -26,12 +27,22 @@ export interface AppInit {
   origin: string;
   tell(event: Event): void;
   clock?: Clock;
+  limits?: Partial<typeof LIMITS>;
+  /** Asked by the health address: an exception says no. */
+  isWell?(): unknown;
   /** In the trial: the files of the site, which another server gives on line. */
-  rest?(request: Request): Response | null;
+  rest?(request: Request): Response | Promise<Response>;
 }
 
-export function createApp({ accounts, trial = false, codes, rules, origin, tell, clock = pageClock, rest }: AppInit): { server: Server; rounds: Rounds; stop(): Promise<void> } {
+/** A cookie that no script reads, that leaves on a safe connection alone, and that a page of another site does not send. */
+export const isKept = (cookie: string): boolean => [/;\s*secure\s*(;|$)/i, /;\s*httponly\s*(;|$)/i, /;\s*samesite=(lax|strict)\s*(;|$)/i].every((one) => one.test(cookie));
+
+export function createApp({ accounts, trial = false, codes, rules, origin, tell, clock = pageClock, limits: own, isWell, rest }: AppInit): { server: Server; rounds: Rounds; stop(): Promise<void> } {
   if (accounts.madeUp && !trial) throw new Error('These people are made up: only a trial starts with them');
+  const isOnLine = !trial || origin.startsWith('https:');
+  const limits = { ...LIMITS, ...own };
+  const mayWrite = createPace(clock, limits.writes, limits.writeMs);
+  const count = createCount((session) => (session === '' ? limits.ofNobody : limits.ofSession));
   const signer = createSigner();
   const bytes = (length: number) => crypto.getRandomValues(new Uint8Array(length));
   const rooms = simulatedRooms(createService({ codes, rules, read: signer.read, clock, bytes }));
@@ -40,10 +51,15 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
   const answer = async (incoming: IncomingMessage, sent: Buffer): Promise<Response> => {
     const request = requestOf(incoming, origin, sent);
     const { pathname } = new URL(request.url);
-    if (!pathname.startsWith('/api/games/')) return rest?.(request) ?? new Response(null, { status: 404 });
+    if (pathname === '/healthz') {
+      isWell?.();
+      return new Response('ok');
+    }
+    if (!pathname.startsWith('/api/games/')) return await rest?.(request) ?? new Response(null, { status: 404 });
     if (request.method !== 'GET' && incoming.headers.origin !== origin) return new Response(null, { status: 403 });
-    if (pathname.startsWith('/api/games/v1/')) return accounts.router.fetch(request);
     const who = accounts.who(incoming);
+    if (request.method !== 'GET' && who && !mayWrite(who.session)) return new Response(null, { status: 429 });
+    if (pathname.startsWith('/api/games/v1/')) return accounts.router.fetch(request);
     if (!who) return new Response(null, { status: 401 });
     if (`${request.method} ${pathname}` === 'GET /api/games/play') return Response.json(rounds.calls(who.person));
     const { game, friend, room } = request.method === 'POST' ? await request.json().catch(() => null) as Record<string, unknown> | null ?? {} : {};
@@ -57,7 +73,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
     return new Response(null, { status: 404 });
   };
 
-  const server = createServer((incoming, outgoing) => {
+  const server = createServer({ headersTimeout: limits.headersMs, requestTimeout: limits.requestMs, connectionsCheckingInterval: 1000 }, (incoming, outgoing) => {
     void (async () => {
       const chunks: Buffer[] = [];
       let size = 0;
@@ -68,6 +84,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
       }
       const response = await answer(incoming, Buffer.concat(chunks));
       const cookies = response.headers.getSetCookie(); // a sign-in gives two of them: the entries of the headers would keep the last one alone
+      if (isOnLine && !cookies.every(isKept)) throw new Error('A cookie that others can have');
       outgoing.writeHead(response.status, { ...Object.fromEntries(response.headers), ...(cookies.length > 0 && { 'set-cookie': cookies }), ...HEADERS });
       outgoing.end(Buffer.from(await response.arrayBuffer()));
     })().catch(() => {
@@ -76,10 +93,20 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
       outgoing.end();
     });
   });
+  server.maxConnections = limits.connections;
+  const sessionOf = (incoming: IncomingMessage): string => {
+    try {
+      return accounts.who(incoming)?.session ?? '';
+    } catch {
+      return ''; // the accounts have failed: the first word of the page asks them again
+    }
+  };
   server.on('upgrade', (incoming, socket, early) => {
     socket.on('error', () => {});
     const isOurs = incoming.url === '/rooms/ws' && incoming.headers.origin === origin;
-    if (!isOurs || !accept(incoming, socket, early, (link) => rounds.attach(incoming, link))) socket.end('HTTP/1.1 403 Forbidden\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n');
+    const release = isOurs ? count(sessionOf(incoming)) : null;
+    if (release) socket.on('close', release);
+    if (!release || !accept(incoming, socket, early, (link) => rounds.attach(incoming, link))) socket.end('HTTP/1.1 403 Forbidden\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n');
   });
   server.on('listening', () => tell('started'));
 

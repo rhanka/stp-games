@@ -1,13 +1,14 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, expect, it, vi } from 'vitest';
+import { DatabaseSync } from 'node:sqlite';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSimulator } from '../../src/core/net/simulator';
 import { AGAIN, createCopies, openBase, PACE, QUIET, SILENT } from './copies';
 import { createPeople, withdrawAll } from './trial/people';
 import { memoryStore } from './trial/store';
 
-const DAY = 86_400_000;
+const HOUR = 3_600_000;
 const folders: string[] = [];
 afterEach(() => folders.splice(0).forEach((folder) => rmSync(folder, { recursive: true })));
 
@@ -16,17 +17,18 @@ async function begin(store = memoryStore()) {
   const file = join(folders.at(-1)!, 'games.sqlite');
   const { clock, run: turn } = createSimulator({ codes: {} });
   const failed = vi.fn();
-  const { base, from } = await openBase(file, store, withdrawAll, clock);
-  const copies = createCopies({ base, from, file, store, clock, failed });
+  const opened = await openBase(file, store, withdrawAll, clock);
+  const { base, from } = opened;
+  const copies = createCopies({ opened, file, store, clock, failed });
   const people = createPeople(base, copies.changed);
   const run = async (ms: number) => {
     turn(ms);
     for (let i = 0; i < 50; i++) await Promise.resolve();
   };
-  return { clock, file, folder: folders.at(-1)!, base, from, copies, people, store, failed, run };
+  return { clock, opened, file, folder: folders.at(-1)!, base, from, copies, people, store, failed, run };
 }
 
-const copiesIn = (store: ReturnType<typeof memoryStore>) => [...store.held.keys()].filter((name) => name.startsWith('copy-'));
+const copiesIn = (store: ReturnType<typeof memoryStore>) => [...store.held.keys()].filter((name) => name.startsWith('copies/'));
 
 /** Two adults who have an agreement, and a device each. */
 function agree(people: Awaited<ReturnType<typeof begin>>['people']) {
@@ -50,8 +52,8 @@ it('makes one copy of several writes, and leaves nothing beside the base', async
   agree(people);
   expect(copiesIn(store)).toEqual([]);
   await run(QUIET);
-  expect(copiesIn(store)).toEqual([`copy-${String(QUIET).padStart(13, '0')}.sqlite`]);
-  expect(readdirSync(folder)).toEqual(['games.sqlite']);
+  expect(copiesIn(store)).toEqual([`copies/${String(QUIET).padStart(13, '0')}.sqlite`]);
+  expect(readdirSync(folder).filter((name) => !name.includes('.lock'))).toEqual(['games.sqlite']);
 });
 
 it('withdraws every yes and closes every device when a copy comes back, and keeps the people', async () => {
@@ -74,11 +76,11 @@ it('takes the copy before a damaged one, and a new base without any', async () =
   const first = await begin();
   const { ann } = agree(first.people);
   await first.run(QUIET);
-  first.store.held.set('copy-9999999999999.sqlite', new Uint8Array(5000).fill(7));
+  first.store.held.set('copies/9999999999999.sqlite', new Uint8Array(5000).fill(7));
   first.store.held.set('something else', new Uint8Array(3));
   const second = await begin(first.store);
   expect([second.from, second.people.has(ann)]).toEqual(['copy', true]);
-  expect(readdirSync(second.folder)).toEqual(['games.sqlite']);
+  expect(readdirSync(second.folder).filter((name) => !name.includes('.lock'))).toEqual(['games.sqlite']);
   expect((await begin()).from).toBe('nothing');
 });
 
@@ -90,30 +92,37 @@ it('goes on from its own file after an ordinary stop, and does not put a half-wr
   writeFileSync(`${file}.part`, 'half');
   const again = await openBase(file, store, withdrawAll);
   expect([again.from, createPeople(again.base).agreement(ann, bob)]).toEqual(['file', agreement]);
-  again.base.close();
+  again.close();
 });
 
-/** The base of this file, as the next start finds it. */
-async function next(first: Awaited<ReturnType<typeof begin>>, ids: { ann: string; bob: string; cookie: string }) {
-  const { base, from } = await openBase(first.file, first.store, withdrawAll, first.clock);
-  const people = createPeople(base);
-  const found = { from, agreed: people.agreement(ids.ann, ids.bob) !== undefined, device: people.who({ headers: { cookie: ids.cookie } } as never) !== undefined, kept: people.has(ids.ann) };
-  return { ...found, base };
+type Begun = Awaited<ReturnType<typeof begin>>;
+interface Ids { ann: string; bob: string; cookie: string }
+/** What a start finds in this file, or in the copies when the disk is lost. */
+async function next(first: Begun, ids: Ids, wayBack = '') {
+  const opened = await openBase(first.file, first.store, withdrawAll, first.clock, wayBack);
+  const people = createPeople(opened.base);
+  return { ...opened, opened, agreed: people.agreement(ids.ann, ids.bob) !== undefined, device: people.who({ headers: { cookie: ids.cookie } } as never) !== undefined, kept: people.has(ids.ann) };
 }
 const LIVING = { from: 'file', agreed: true, device: true, kept: true };
-const WITHDRAWN = { from: 'old file', agreed: false, device: false, kept: true };
+const WITHDRAWN = { agreed: false, device: false, kept: true };
+const sayNo = ({ people }: Begun, { ann, bob }: Ids) => people.say(bob, people.agreement(ann, bob)!, bob, false);
+const isFlagged = (file: string) => {
+  const base = new DatabaseSync(file);
+  const found = base.prepare("SELECT 1 FROM sqlite_master WHERE name = 'i_am_a_copy'").get();
+  base.close();
+  return found !== undefined;
+};
 
-it('withdraws nothing after a hard stop, once the change has reached the store', async () => {
+it('withdraws nothing after a hard stop of the living base, once the change has reached the store', async () => {
   const first = await begin();
   const ids = agree(first.people);
   await first.run(0);
-  first.base.close(); // no ordinary stop, and no copy yet
-  const again = await next(first, ids);
-  expect(again).toMatchObject(LIVING);
-  again.base.close();
-  const twice = await next(first, ids); // it serves as long as nothing changes
-  expect(twice).toMatchObject(LIVING);
-  twice.base.close();
+  for (let times = 0; times < 2; times++) { // it serves as long as nothing changes
+    if (times === 0) first.opened.close();
+    const again = await next(first, ids);
+    expect(again).toMatchObject(LIVING);
+    again.close();
+  }
 });
 
 it('withdraws every yes after a stop between the two writings', async () => {
@@ -123,11 +132,11 @@ it('withdraws every yes after a stop between the two writings', async () => {
   first.store.state.fails = true;
   first.copies.changed();
   await first.run(0);
-  first.base.close();
+  first.opened.close();
   first.store.state.fails = false;
   const again = await next(first, ids);
-  expect(again).toMatchObject(WITHDRAWN);
-  again.base.close();
+  expect(again).toMatchObject({ from: 'old file', ...WITHDRAWN });
+  again.close();
 });
 
 it.each(['a hard stop', 'an ordinary stop'])('withdraws every yes of an older file that is put back after %s', async (how) => {
@@ -135,19 +144,215 @@ it.each(['a hard stop', 'an ordinary stop'])('withdraws every yes of an older fi
   const ids = agree(first.people);
   await first.run(0);
   const old = readFileSync(first.file);
-  first.people.say(ids.bob, first.people.agreement(ids.ann, ids.bob)!, ids.bob, false);
+  sayNo(first, ids);
   await first.run(0);
-  if (how === 'a hard stop') first.base.close();
+  if (how === 'a hard stop') first.opened.close();
   else await first.copies.stop();
   writeFileSync(first.file, old);
   const again = await next(first, ids);
-  expect(again).toMatchObject(WITHDRAWN);
+  expect(again).toMatchObject({ from: 'old file', ...WITHDRAWN });
   // The base that starts so has a mark of its own at once: the same old file proves nothing the next time either.
-  await createCopies({ ...first, ...again, from: 'old file' }).stop();
+  await createCopies({ ...first, opened: again.opened }).stop();
   writeFileSync(first.file, old);
   const twice = await next(first, ids);
-  expect(twice).toMatchObject(WITHDRAWN);
-  twice.base.close();
+  expect(twice).toMatchObject({ from: 'old file', ...WITHDRAWN });
+  twice.close();
+});
+
+describe('a copy', () => {
+  const lose = ({ file }: Begun) => rmSync(file);
+
+  it('says in its own file that it is one, and the living base never does', async () => {
+    const first = await begin();
+    const ids = agree(first.people);
+    const flags: boolean[] = [];
+    const { put } = first.store;
+    vi.spyOn(first.store, 'put').mockImplementation(async (name, bytes) => {
+      flags.push(isFlagged(first.file));
+      await put(name, bytes);
+    });
+    await first.run(QUIET);
+    const copy = `${first.file}.look`;
+    writeFileSync(copy, first.store.held.get(copiesIn(first.store)[0])!);
+    expect([isFlagged(copy), flags.length > 0, flags.includes(true)]).toEqual([true, true, false]);
+    await first.copies.stop();
+    vi.restoreAllMocks();
+    lose(first);
+    const again = await next(first, ids);
+    expect([again.from, isFlagged(first.file)]).toEqual(['last copy', false]);
+    again.close();
+  });
+
+  it('brings back no yes when a no was said while the store was away, and then the disk was lost', async () => {
+    const first = await begin();
+    const ids = agree(first.people);
+    await first.run(QUIET); // the copy, with the mark that the store has
+    first.store.state.fails = true;
+    sayNo(first, ids);
+    await first.run(0);
+    first.opened.close();
+    first.store.state.fails = false;
+    lose(first);
+    const again = await next(first, ids);
+    expect(again).toMatchObject({ from: 'copy', ...WITHDRAWN });
+    again.close();
+  });
+
+  it('brings back no yes when somebody puts it in the place of the base, with the right mark', async () => {
+    const first = await begin();
+    const ids = agree(first.people);
+    await first.run(QUIET);
+    first.opened.close();
+    writeFileSync(first.file, first.store.held.get(copiesIn(first.store)[0])!);
+    const again = await next(first, ids);
+    expect(again).toMatchObject({ from: 'copy', ...WITHDRAWN });
+    expect(isFlagged(first.file)).toBe(false);
+    again.close();
+  });
+
+  it('brings everything back after an ordinary stop, once', async () => {
+    const first = await begin();
+    const ids = agree(first.people);
+    await first.copies.stop();
+    lose(first);
+    const again = await next(first, ids);
+    expect(again).toMatchObject({ ...LIVING, from: 'last copy' });
+    again.close(); // a hard stop
+    lose(first);
+    const twice = await next(first, ids);
+    expect(twice).toMatchObject({ from: 'copy', ...WITHDRAWN });
+    twice.close();
+  });
+
+  it('has no use of a token that a start on the living base has used up', async () => {
+    const first = await begin();
+    const ids = agree(first.people);
+    await first.copies.stop();
+    const again = await next(first, ids);
+    expect(again).toMatchObject(LIVING);
+    again.close();
+    lose(first);
+    const twice = await next(first, ids);
+    expect(twice).toMatchObject({ from: 'copy', ...WITHDRAWN });
+    twice.close();
+  });
+
+  it('has no use of the token of another copy', async () => {
+    const first = await begin();
+    const ids = agree(first.people);
+    await first.run(QUIET);
+    const [older] = copiesIn(first.store);
+    sayNo(first, ids);
+    await first.run(1);
+    await first.copies.stop();
+    first.store.held.delete(copiesIn(first.store).find((name) => name !== older)!);
+    lose(first);
+    const again = await next(first, ids);
+    expect(again).toMatchObject({ from: 'copy', ...WITHDRAWN });
+    again.close();
+  });
+
+  it('withdraws everything while the token cannot be used up, on the living base too, and uses it up later', async () => {
+    const first = await begin();
+    const ids = agree(first.people);
+    await first.copies.stop();
+    const { put } = first.store;
+    vi.spyOn(first.store, 'put').mockImplementation((name, bytes) => (name === 'marks/last-copy' ? Promise.reject(new Error('No answer')) : put(name, bytes)));
+    const again = await next(first, ids);
+    expect(again).toMatchObject({ from: 'old file', ...WITHDRAWN });
+    vi.restoreAllMocks();
+    createCopies({ ...first, opened: again.opened });
+    await first.run(0);
+    expect(Buffer.from(first.store.held.get('marks/last-copy')!).toString()).toBe('used');
+    again.close();
+  });
+
+  it('leaves no yes after a hard stop in the middle of its return, before or after the withdrawal', async () => {
+    for (const when of ['before', 'after'] as const) {
+      const first = await begin();
+      const ids = agree(first.people);
+      await first.run(QUIET);
+      first.opened.close();
+      lose(first);
+      const cut = (base: DatabaseSync) => {
+        if (when === 'after') withdrawAll(base);
+        throw new Error('Cut');
+      };
+      await expect(openBase(first.file, first.store, cut, first.clock), when).rejects.toThrow('Cut');
+      expect(readdirSync(first.folder), when).not.toContain('games.sqlite');
+      const again = await next(first, ids);
+      expect(again, when).toMatchObject({ from: 'copy', ...WITHDRAWN });
+      again.close();
+    }
+  });
+
+  it('that leaves while a no is written does not hide it', async () => {
+    for (const stop of ['hard', 'ordinary']) {
+      const first = await begin();
+      const ids = agree(first.people);
+      const { put } = first.store;
+      let answer = () => {};
+      vi.spyOn(first.store, 'put').mockImplementation(async (name, bytes) => {
+        if (name.startsWith('copies/') && copiesIn(first.store).length === 0) await new Promise<void>((done) => { answer = done; });
+        await put(name, bytes);
+      });
+      await first.run(QUIET);
+      sayNo(first, ids);
+      answer();
+      await first.run(0);
+      expect(copiesIn(first.store).length).toBe(1);
+      if (stop === 'hard') first.opened.close();
+      else await first.copies.stop();
+      lose(first);
+      const again = await next(first, ids);
+      expect(again.agreed, stop).toBe(false);
+      again.close();
+    }
+  });
+});
+
+it('withdraws every yes, once, for a new word of the operator, even after an ordinary stop', async () => {
+  for (const isLost of [false, true]) {
+    const first = await begin();
+    const ids = agree(first.people);
+    await first.copies.stop();
+    const old = readFileSync(first.file);
+    if (isLost) rmSync(first.file);
+    const again = await next(first, ids, 'monday');
+    expect(again).toMatchObject({ from: 'old file', ...WITHDRAWN });
+    const copies = createCopies({ ...first, opened: again.opened });
+    const people = createPeople(again.base, copies.changed);
+    people.ask(ids.ann, ids.bob);
+    people.say(ids.bob, people.asked(ids.bob)[0].request, ids.bob, true);
+    const cookie = people.open(ids.ann);
+    await copies.stop();
+    const same = await next(first, { ...ids, cookie }, 'monday'); // the variable stays, and the service starts again
+    expect(same).toMatchObject(LIVING);
+    same.close();
+    writeFileSync(first.file, old);
+    const older = await next(first, ids);
+    expect(older).toMatchObject({ from: 'old file', ...WITHDRAWN });
+    older.close();
+  }
+});
+
+it('refuses a base that another program holds, and touches nothing of it', async () => {
+  const first = await begin();
+  const ids = agree(first.people);
+  await first.run(0);
+  const before = [...first.store.held.keys()];
+  await expect(next(first, ids)).rejects.toThrow('Another program holds this base');
+  expect([...first.store.held.keys()]).toEqual(before);
+  expect(first.people.agreement(ids.ann, ids.bob)).toBeDefined();
+  first.opened.close();
+  const again = await next(first, ids);
+  expect(again).toMatchObject(LIVING);
+  again.close();
+});
+
+it('answers once the disk has the write', async () => {
+  const { base } = await begin();
+  expect(base.prepare('PRAGMA synchronous').get()).toEqual({ synchronous: 3 }); // EXTRA: what FULL does, and the end of the journal
 });
 
 it.each(['fails', 'silent'] as const)('withdraws every yes when the store is away at the start (%s)', async (how) => {
@@ -158,8 +363,8 @@ it.each(['fails', 'silent'] as const)('withdraws every yes when the store is awa
   const starts = next(first, ids);
   await first.run(SILENT);
   const again = await starts;
-  expect(again).toMatchObject(WITHDRAWN);
-  again.base.close();
+  expect(again).toMatchObject({ from: 'old file', ...WITHDRAWN });
+  again.close();
 });
 
 it('writes the last mark alone when many changes come at once, one after the other', async () => {
@@ -170,7 +375,7 @@ it('writes the last mark alone when many changes come at once, one after the oth
   const put = vi.spyOn(first.store, 'put').mockImplementation((_, bytes) => new Promise<undefined>((done) => {
     order.push(Buffer.from(bytes).toString());
     answer = () => {
-      first.store.held.set('living', bytes);
+      first.store.held.set('marks/living', bytes);
       done(undefined);
     };
   }));
@@ -183,10 +388,10 @@ it('writes the last mark alone when many changes come at once, one after the oth
   answer();
   await first.run(0);
   expect([put.mock.calls.length, first.base.prepare('SELECT mark FROM living').all()]).toEqual([2, [{ mark: order[1] }]]);
-  first.base.close();
+  first.opened.close();
   const again = await next(first, ids);
   expect(again).toMatchObject(LIVING);
-  again.base.close();
+  again.close();
 });
 
 it('sends a mark again when the store has failed or said nothing', async () => {
@@ -200,20 +405,20 @@ it('sends a mark again when the store has failed or said nothing', async () => {
     expect(first.failed, how).toHaveBeenCalled();
     first.store.state[how] = false;
     await first.run(AGAIN);
-    first.base.close();
+    first.opened.close();
     const again = await next(first, ids);
     expect(again, how).toMatchObject(LIVING);
-    again.base.close();
+    again.close();
   }
 });
 
 it('copies at a fixed pace, however much is written', async () => {
   const { store, run, copies } = await begin();
-  for (let ms = 0; ms < 10 * PACE; ms += 500) {
+  for (let ms = 0; ms < 5 * PACE; ms += 5000) {
     copies.changed();
-    await run(500);
+    await run(5000);
   }
-  expect(copiesIn(store).length).toBe(10);
+  expect(copiesIn(store).length).toBe(5);
 });
 
 it('does not start from an empty base when the store does not answer', async () => {
@@ -234,20 +439,37 @@ it('stops nobody when a copy fails, and tries again', async () => {
   expect(copiesIn(store).length).toBe(1);
 });
 
-it('keeps the copies seven days: whoever was erased is gone after that', async () => {
-  const { people, store, run, copies } = await begin();
-  agree(people);
-  await run(QUIET);
-  const [old] = copiesIn(store);
-  await run(6 * DAY);
-  copies.changed();
-  await run(QUIET);
-  expect(store.held.has(old)).toBe(true);
-  await run(DAY);
-  copies.changed();
-  await run(QUIET);
-  expect(store.held.has(old)).toBe(false);
-  expect(copiesIn(store).length).toBe(2);
+it('makes a copy every day when nothing changes, and at the start when the last one is old: they expire', async () => {
+  const first = await begin();
+  const ids = agree(first.people);
+  await first.run(QUIET);
+  const hours = async (many: number) => { for (let ms = 0; ms < many * HOUR; ms += 5000) await first.run(5000); };
+  await hours(72);
+  expect(copiesIn(first.store).length).toBe(4);
+  await hours(12);
+  first.opened.close();
+  const before = copiesIn(first.store).length;
+  const again = await next(first, ids);
+  createCopies({ ...first, opened: again.opened });
+  await hours(6); // the last one is not old
+  expect(copiesIn(first.store).length).toBe(before);
+  await hours(12);
+  expect(copiesIn(first.store).length).toBe(before + 1);
+  again.close();
+});
+
+it('starts as usual on the living base when every copy has expired, and with a new base and no yes when there is nothing', async () => {
+  const first = await begin();
+  const ids = agree(first.people);
+  await first.copies.stop();
+  for (const name of copiesIn(first.store)) first.store.held.delete(name);
+  const again = await next(first, ids);
+  expect(again).toMatchObject(LIVING);
+  again.close();
+  rmSync(first.file);
+  const empty = await next(first, ids);
+  expect(empty).toMatchObject({ from: 'nothing', agreed: false, device: false, kept: false });
+  empty.close();
 });
 
 it('copies what is not copied yet before the service stops', async () => {

@@ -1,0 +1,40 @@
+// What one device, or somebody who holds none, can ask of the service. The numbers are those of a few families.
+import type { Clock } from '../../src/core/net/wire';
+
+export const LIMITS = {
+  headersMs: 5000,
+  requestMs: 10_000, // with its body
+  connections: 500, // in all, of any kind
+  ofSession: 4, // rooms opened at once by one device: a page that is loaded again, and its old connection
+  ofNobody: 50, // rooms opened at once without a device: each is closed at its first word, or after five seconds
+  writes: 30, // of one device at once, then one more every `writeMs`
+  writeMs: 2000,
+};
+const MANY = 1000;
+
+/** Whether this one may write now. Each has a stock that fills again with time. */
+export function createPace(clock: Clock, most: number, everyMs: number) {
+  const stocks = new Map<string, { left: number; at: number }>();
+  const now = (stock: { left: number; at: number }) => Math.min(most, stock.left + (clock.now() - stock.at) / everyMs);
+  return (key: string): boolean => {
+    if (stocks.size > MANY) for (const [one, stock] of stocks) if (now(stock) >= most) stocks.delete(one);
+    const left = now(stocks.get(key) ?? { left: most, at: clock.now() });
+    stocks.set(key, { left: left < 1 ? left : left - 1, at: clock.now() });
+    return left >= 1;
+  };
+}
+
+/** How many of this one are open now. Gives what to call when it closes, or null: too many. */
+export function createCount(most: (key: string) => number) {
+  const open = new Map<string, number>();
+  return (key: string): (() => void) | null => {
+    const count = open.get(key) ?? 0;
+    if (count >= most(key)) return null;
+    open.set(key, count + 1);
+    return () => {
+      const left = open.get(key)! - 1;
+      if (left > 0) open.set(key, left);
+      else open.delete(key);
+    };
+  };
+}

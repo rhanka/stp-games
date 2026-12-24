@@ -105,6 +105,23 @@ describe('what a player sees', () => {
     expect((await call('/me')).status).toBe(401);
   });
 
+  it('asks nobody when two people have the nickname, and binds the two who were meant when it is one of theirs', async () => {
+    const { open, router, lea, noe, ann, bob, asked, addPerson, say, agreement } = families();
+    const call = (nickname: unknown) => router.fetch(new Request('http://games.test/api/games/v1/connections', { method: 'POST', headers: { cookie: open(lea) }, body: JSON.stringify({ nickname }) }));
+    const twin = addPerson('child', [1, 1], ann);
+    expect((await call([1, 1])).status).toBe(204); // the same answer as ever
+    expect([asked(ann), asked(bob)]).toEqual([[], []]);
+    // A request that was made before is about one person, whoever comes after with the same nickname.
+    const other = addPerson('child', [6, 6], bob);
+    await call([6, 6]);
+    addPerson('child', [6, 6], ann);
+    const [{ request }] = asked(bob);
+    say(ann, request, lea, true);
+    say(bob, request, other, true);
+    expect(agreement(lea, other)).toBeDefined();
+    for (const id of [noe, twin]) expect(agreement(lea, id)).toBeUndefined();
+  });
+
   it('refuses a person without a nickname of the list, and a child without an adult', () => {
     const { addPerson, lea } = families();
     expect(() => addPerson('adult', [99, 0])).toThrow();

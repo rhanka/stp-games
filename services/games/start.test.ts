@@ -45,5 +45,5 @@ it('holds a round with the rules as they are built', async () => {
     await service.stop();
     rmSync(folder, { recursive: true });
   }
-  expect([...store.held.keys()].map((name) => name.split('-')[0]).sort()).toEqual(['copy', 'living']);
+  expect([...store.held.keys()].map((name) => name.replace(/\d+/, 'time')).sort()).toEqual(['copies/time.sqlite', 'marks/last-copy', 'marks/living']);
 });

@@ -1,34 +1,30 @@
 // The trial of the service on this workstation: the site, two families of made-up people, and a page to open a device as one of them.
-// `npm run families`, then http://127.0.0.1:4175/trial. It listens to this machine alone.
+// `npm run families`, then the address that it prints: it listens to this machine alone. Elsewhere, the variables of docs/SERVICE_GAMES.md say the rest.
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
-import { nicknameFrom, type Nickname } from '../../../src/duo/words';
 import { securityHeaders } from '../../../src/pwa/headers';
+import { settingsFrom } from '../settings';
 import { start } from '../start';
 import { createPeople, type People, withdrawAll } from './people';
+import { addAll, trialPage } from './page';
 import { folderStore } from './store';
 
 const [flag, folder = 'e2e-output/families', port = '4175'] = process.argv.slice(2);
-const origin = `http://127.0.0.1:${port}`;
+const settings = settingsFrom(process.env, { folder, origin: `http://127.0.0.1:${port}`, port: Number(port), store: () => folderStore(join(folder, 'copies')) });
+const { origin } = settings;
 const TYPES: Readonly<Record<string, string>> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
-const PEOPLE: readonly [string, Nickname, string?][] = [['ann', [10, 0]], ['bob', [11, 1]], ['lea', [0, 0], 'ann'], ['noe', [1, 1], 'bob']];
 let people: People;
 
-const html = (body: string) => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The families</title><body>${body}`, { headers: { 'content-type': TYPES['.html'] } });
-const button = (values: Record<string, string>, label: string) => `<form method="get" action="/trial">${Object.entries(values).map(([name, value]) => `<input type="hidden" name="${name}" value="${value}">`).join('')}<button>${label}</button></form>`;
+/** Drawn at each start, or chosen by the operator, who then finds it nowhere in the journal: another program, or a page of another site, does not know it. */
+const chosen = process.env.GAMES_TRIAL_SECRET;
+if (chosen ? chosen.length < 32 : settings.host !== '127.0.0.1') throw new Error('GAMES_TRIAL_SECRET: 32 characters at least, whenever others can come');
+const secret = chosen || randomBytes(24).toString('base64url');
+const trial = trialPage({ people: () => people, secret, origin });
 
-/** The people, and what each adult is asked. A real approval never goes through an address: these people do not exist. */
-function trial(url: URL): Response {
-  const { as, adult, request, child, yes } = Object.fromEntries(url.searchParams) as Record<string, string | undefined>;
-  if (PEOPLE.some(([id]) => id === as)) return new Response(null, { status: 302, headers: { location: '/#/jeu/aligne-4', 'set-cookie': `${people.open(as!)}; Path=/; HttpOnly; SameSite=Strict` } });
-  if (adult && request && child) people.say(adult, request, child, yes === 'yes');
-  return html(`<h1>The families</h1><p>One browser profile for each person.</p>${PEOPLE.map(([id, nickname]) => `<h2>${id}: ${nicknameFrom(nickname)}</h2>${button({ as: id }, `Open this device as ${id}`)}${people.asked(id)
-    .map((one) => `<p>${nicknameFrom(one.child.nickname)} with ${nicknameFrom(one.other.nickname)}${one.said ? ': yes' : ''}</p>${['yes', 'no'].map((answer) => button({ adult: id, request: one.request, child: one.child.id, yes: answer }, `${id} says ${answer}`)).join('')}`).join('')}`).join('')}`);
-}
-
-function rest(request: Request): Response {
+function rest(request: Request): Response | Promise<Response> {
   const url = new URL(request.url);
-  if (url.pathname === '/trial') return trial(url);
+  if (url.pathname === '/trial') return trial(request);
   const path = normalize(decodeURIComponent(url.pathname)).replace(/\/$/, '/index.html');
   const found = join(folder, 'site', path);
   if (path.includes('..') || !existsSync(found)) return new Response(null, { status: 404 });
@@ -36,17 +32,15 @@ function rest(request: Request): Response {
 }
 
 const service = await start({
-  trial: flag === '--trial', origin, port: Number(port), host: '127.0.0.1', rest,
-  file: join(folder, 'families.sqlite'),
-  store: folderStore(join(folder, 'copies')),
+  ...settings, trial: flag === '--trial', rest,
   script: readFileSync(join(folder, 'rooms.js'), 'utf8'),
   accountsOn: (base, changed) => {
     people = createPeople(base, changed);
-    for (const [id, nickname, guardian] of PEOPLE) if (!people.has(id)) people.addPerson(guardian ? 'child' : 'adult', nickname, guardian, id);
+    addAll(people);
     return people;
   },
   withdrawAll,
   tell: (event) => console.log(event),
 });
-console.log(`${origin}/trial`);
+if (!chosen) console.log(`${origin}/trial?secret=${secret}`);
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void service.stop().then(() => process.exit(0)));

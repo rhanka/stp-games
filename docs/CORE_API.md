@@ -184,10 +184,18 @@ yet: the site has neither the button nor any of this code (`src/duo/closed.test.
   cookie, the name of the agreement between two people, is this device still open) and `rooms.ts`. A page names the room and nothing more: the service finds the person
   from the cookie, looks at the agreement, and signs the ticket of that person's own seat, which the page never sees. A seat belongs to a person and the device where they asked.
 - It looks again after each write of the accounts and every 4 seconds. A no, another agreement, a closed device or two errors in a row end the round for both with
-  4000, as when a player leaves; a return gets 4003. After a lost base, a copy or an older file put back,
-  no agreement is in force. Each change draws a mark, kept in the base, then beside the copies: a file that has the mark of that place is the living one, however the service
-  stopped. In doubt, every yes is withdrawn.
-- To try the service: `npm run families`, then `http://127.0.0.1:4175/trial`, one browser profile for each person. Its people are made up, in `trial/` alone: the service refuses
+  4000, as when a player leaves; a return gets 4003.
+- Nothing that can be older than a no brings a yes or a device back. Each copy says in its own file that it is one, and a start on a copy withdraws everything. The one
+  exception is the last copy of an ordinary stop: a token in the store names it by its digest, and every start uses the token up. Each change also draws a mark, kept in the
+  base, then in the store: a base with another mark withdraws everything. In doubt, or when the store does not answer, everything is withdrawn.
+- The store has two folders: `copies/`, which expires after seven days by a rule of the store, and `marks/`, which must never expire. The key of the service writes, reads and
+  lists; it never deletes. A copy leaves two seconds after a change, one minute apart at least, and once in less than a day when nothing changes.
+- **Two instances must never hold the same base**: a volume for one program, and the old one stopped before the new one starts. The start is refused while another program
+  of the same machine holds the base. Never put a snapshot of the volume back: delete the base, and the service starts from the last copy, without any yes.
+- Each device has a pace of writes and a few connections, and a request has little time to arrive: `LIMITS` in `limits.ts`. Outside of a trial, no cookie leaves without
+  `Secure`, `HttpOnly` and `SameSite`.
+- For its operator: docs/SERVICE_GAMES.md.
+- To try the service: `npm run families`, then the address that it prints, one browser profile for each person. Its people are made up, in `trial/` alone: the service refuses
   them without `--trial`, and the folder goes away once cluster-mesh has the accounts (27 December 2026).
 
 ## 3D scene

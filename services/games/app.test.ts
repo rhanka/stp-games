@@ -1,7 +1,7 @@
 // The service on a real port of this machine: cookies, origin, journal, and the WebSocket of Node as the device.
 import { once } from 'node:events';
 import { get, type IncomingMessage } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type AddressInfo, connect } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { build, type Rolldown } from 'vite';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -20,13 +20,13 @@ const ORIGIN = 'http://games.test';
 const stops: (() => unknown)[] = [];
 afterEach(async () => { for (const stop of stops.splice(0).reverse()) await stop(); });
 
-async function start() {
+async function start(init: Partial<Parameters<typeof createApp>[0]> = {}) {
   let changed = () => {};
   const people = createPeople(new DatabaseSync(':memory:'), () => changed());
   const [ann, bob] = [people.addPerson('adult', [10, 0]), people.addPerson('adult', [11, 1])];
   const [lea, noe] = [people.addPerson('child', [0, 0], ann), people.addPerson('child', [1, 1], bob)];
   const told = vi.fn();
-  const { server, rounds, stop } = createApp({ accounts: people, trial: true, codes: { 'aligne-4': room }, rules: RULES, origin: ORIGIN, tell: told });
+  const { server, rounds, stop } = createApp({ accounts: people, trial: true, codes: { 'aligne-4': room }, rules: RULES, origin: ORIGIN, tell: told, ...init });
   changed = rounds.changed;
   stops.push(stop);
   server.listen(0, '127.0.0.1');
@@ -130,6 +130,82 @@ it('gives every cookie of an answer: a sign-in has two of them', async () => {
   vi.spyOn(people.router, 'fetch').mockImplementation(async () => new Response(null, { status: 204, headers: cookies.map((cookie) => ['set-cookie', cookie] as [string, string]) }));
   const response = await fetch(`http://${base}/api/games/v1/session`, { method: 'POST', headers: { origin: ORIGIN } });
   expect([response.status, response.headers.getSetCookie(), response.headers.get('cache-control')]).toEqual([204, cookies, 'no-store']);
+});
+
+it('sends no cookie that a script or another site could have, outside of a trial', async () => {
+  const people = createPeople(new DatabaseSync(':memory:'));
+  let cookie = '';
+  const { base, told } = await start({ trial: false, accounts: { ...people, madeUp: undefined, router: { fetch: () => new Response(null, { status: 204, headers: [['set-cookie', 'a=1; Path=/; HttpOnly; Secure; SameSite=Strict'], ['set-cookie', cookie]] }) } } });
+  const ask = () => fetch(`http://${base}/api/games/v1/session`, { method: 'POST', headers: { origin: ORIGIN } });
+  cookie = 'b=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
+  expect((await ask()).status).toBe(204);
+  for (cookie of ['b=1; HttpOnly; SameSite=Lax', 'b=1; Secure; SameSite=Lax', 'b=1; HttpOnly; Secure', 'b=1; HttpOnly; Secure; SameSite=None', 'Secure=HttpOnly; Path=/; SameSite=Lax']) {
+    const response = await ask();
+    expect([response.status, response.headers.getSetCookie()], cookie).toEqual([503, []]);
+  }
+  expect(told).toHaveBeenLastCalledWith('request failed');
+});
+
+it('says at once whether it is well, to anyone and without a word more', async () => {
+  let isWell = true;
+  const { base } = await start({ isWell: () => { if (!isWell) throw new Error('The base is closed'); } });
+  const ask = async () => { const response = await fetch(`http://${base}/healthz`); return [response.status, await response.text()]; };
+  expect(await ask()).toEqual([200, 'ok']);
+  isWell = false;
+  expect(await ask()).toEqual([503, '']);
+});
+
+it('keeps a room open long after the time that a request has', async () => {
+  const { people, socket, lea } = await start({ limits: { headersMs: 200, requestMs: 400 } });
+  const link = socket({ cookie: people.open(lea), origin: ORIGIN });
+  const ended = vi.fn();
+  link.onclose = ended;
+  await new Promise((done) => { link.onopen = done; });
+  await new Promise((done) => setTimeout(done, 2500)); // the check of the times runs every second
+  expect(ended).not.toHaveBeenCalled();
+  link.close();
+});
+
+it('lets one device write at a pace, and another one all the same', async () => {
+  const { people, call, lea, noe } = await start({ limits: { writes: 3, writeMs: 60_000 } });
+  const [first, second] = [people.open(lea), people.open(noe)];
+  const wish = async (cookie: string, path = '/api/games/v1/connections') => (await call(cookie, path, { method: 'POST', body: '{}' })).status;
+  expect([await wish(first), await wish(first, '/api/games/play'), await wish(first), await wish(first), await wish(first, '/api/games/play')]).toEqual([204, 404, 204, 429, 429]);
+  expect([(await call(first, '/api/games/v1/friends')).status, await wish(second)]).toEqual([200, 204]);
+});
+
+it('opens a few connections for one device, and gives the place back', async () => {
+  const { people, socket, lea, noe } = await start({ limits: { ofSession: 2, ofNobody: 1 } });
+  const [first, second] = [people.open(lea), people.open(noe)];
+  const open = async (cookie: string) => {
+    const link = socket({ cookie, origin: ORIGIN });
+    const got = await new Promise<string>((done) => {
+      link.onopen = () => done('open');
+      link.onclose = () => done('refused');
+    });
+    return { link, got };
+  };
+  const [one, two, three, other, nobody, nobodyToo] = [await open(first), await open(first), await open(first), await open(second), await open(''), await open('games=x')];
+  expect([one, two, three, other, nobody, nobodyToo].map(({ got }) => got)).toEqual(['open', 'open', 'refused', 'open', 'open', 'refused']);
+  one.link.close();
+  await until(() => one.link.readyState === WebSocket.CLOSED);
+  await new Promise((done) => setTimeout(done, 50));
+  expect((await open(first)).got).toBe('open');
+  two.link.close();
+});
+
+it('cuts a request that does not come to its end, and refuses a crowd', async () => {
+  const { base } = await start({ limits: { headersMs: 300, requestMs: 600, connections: 3 } });
+  const [host, port] = base.split(':');
+  const began = performance.now();
+  const talk = (text: string) => new Promise<number>((done) => {
+    const socket = connect(Number(port), host, () => socket.write(text));
+    socket.on('error', () => {}).on('close', () => done(performance.now() - began)).resume();
+  });
+  const slow = [talk('GET /api/games/v1/me HTTP/1.1\r\nHost: x\r\n'), talk(`POST /api/games/play HTTP/1.1\r\nHost: x\r\nOrigin: ${ORIGIN}\r\nContent-Length: 100\r\n\r\n{`), talk('')];
+  await new Promise((done) => setTimeout(done, 100));
+  expect(await talk('GET / HTTP/1.1\r\nHost: x\r\n\r\n')).toBeLessThan(280); // the fourth one, at once
+  for (const ms of await Promise.all(slow)) expect(ms).toBeLessThan(4000);
 });
 
 it('is cut in the middle: both screens close, and a page that comes back to the next service has no seat', async () => {

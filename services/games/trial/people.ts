@@ -129,8 +129,8 @@ export function createPeople(base: DatabaseSync, changed: () => void = () => {},
     if (path === 'GET /connections') return Response.json(own.asked(me));
     const body = request.method === 'POST' ? await request.json().catch(() => null) as Record<string, unknown> | null : null;
     if (path === 'POST /connections') {
-      const row = nicknameFrom(body?.nickname) === null ? undefined : base.prepare('SELECT id FROM person WHERE animal = ? AND trait = ?').get(...body!.nickname as Nickname as [number, number]) as unknown as { id: string } | undefined;
-      if (row) own.ask(me, row.id);
+      const rows = nicknameFrom(body?.nickname) === null ? [] : base.prepare('SELECT id FROM person WHERE animal = ? AND trait = ?').all(...body!.nickname as Nickname as [number, number]) as unknown as { id: string }[];
+      if (rows.length === 1) own.ask(me, rows[0].id); // two people with one nickname: nobody knows which one is meant
       return NOTHING.clone(); // it does not say whether somebody has this nickname
     }
     if (path === 'POST /connections/cancel' && typeof body?.id === 'string') {
