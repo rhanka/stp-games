@@ -170,8 +170,10 @@ describe.each(boardGames.map((board) => [board.id, board] as const))('%s', (_, b
     const moves = position.moves().map((move) => position.steps(move));
     if (moves[0][0].does !== 'lift' || new Set(moves.map(([{ cell }]) => cell)).size > 1) return;
     const game = start({ mode: 'duo', vue: '2d' });
-    const { x, y } = game.centre(moves[0][1].cell);
-    tap(game, x, y);
+    for (const { cell } of moves[0].slice(1)) {
+      const { x, y } = game.centre(cell);
+      tap(game, x, y);
+    }
     expect(game.saves.value).toBe(moves[0].map(({ cell }) => cell).join('-'));
   });
 
@@ -278,13 +280,16 @@ describe.each(boardGames.map((board) => [board.id, board] as const))('%s', (_, b
 
   it('takes a touch just outside the outer cells', () => {
     const game = start({ mode: 'duo', vue: '2d' });
-    const cells = board.start().moves().map((move) => board.start().steps(move)[0].cell);
+    const moves = board.start().moves().map((move) => board.start().steps(move));
+    const cells = moves.map(([{ cell }]) => cell);
     const { layout } = placeOf(board.size);
     const lowest = cells.reduce((a, b) => (Math.floor(b / board.size.columns) > Math.floor(a / board.size.columns) ? b : a));
     if (Math.floor(lowest / board.size.columns) < board.size.rows - 1) return;
     const { x, y } = game.centre(lowest);
     expect(y).toBeCloseTo(layout.y + (board.size.rows - 1) * layout.cell);
     tap(game, x, Math.min(y + 32, 408));
+    // The other gestures of the move, if there are any.
+    for (const { cell } of moves.find(([first]) => first.cell === lowest)!.slice(1)) tap(game, game.centre(cell).x, game.centre(cell).y);
     expect(game.saves.value.split('-')[0]).toBe(String(lowest));
   });
 
