@@ -2,7 +2,7 @@
 // has changed. No exception, up to the end of the round: a game that throws closes the round of the player. And no action of a touch that is
 // over: a second round, the twin, hears the same without the rest of that touch, and stays the same: its words, its drawing and its scene, while
 // the finger is still down and once it has left.
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type Action, type GameModule, type InputEvent, showsScene } from '../src/core/contract';
 import { withParts } from '../src/core/parts';
 import { createRandom } from '../src/core/random';
@@ -239,17 +239,21 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test.each(tested)('%s goes on when a finger leaves after a key', (id) => {
+describe.each(tested)('%s goes on when a finger leaves after a key', (id) => {
   const module = modules.get(id)!;
-  const errors = listenToErrors();
   const ways = waysOf(module);
-  const rounds = Array.from({ length: Math.max(ROUNDS, ways.length) }, (_, seed) => play(module, seed + 1, ways[seed % ways.length]));
-  expect(errors).toEqual([]);
-  expect(rounds.flatMap(({ acted }) => acted ?? []), 'the finger has played after the key').toEqual([]);
-  const ends = rounds.map(({ phase }) => phase);
-  expect(ends).not.toContain('failed');
-  if (!NO_END_BY_CHANCE.includes(id)) expect(ends, 'no round came to its end').toContain('ended');
-}, TIME);
+  const ends: string[] = [];
+  // A test for each round, with its own time: all is computed here, nothing is waited for, and a dozen rounds under one limit measured how busy the machine was.
+  test.each(Array.from({ length: Math.max(ROUNDS, ways.length) }, (_, index) => index + 1))('round %i', (seed) => {
+    const errors = listenToErrors();
+    const { phase, acted } = play(module, seed, ways[(seed - 1) % ways.length]);
+    ends.push(phase);
+    expect(errors).toEqual([]);
+    expect(acted, 'the finger has played after the key').toBeNull();
+    expect(phase).not.toBe('failed');
+  }, TIME);
+  if (!NO_END_BY_CHANCE.includes(id)) test('one of them came to its end', () => expect(ends, 'no round came to its end').toContain('ended'));
+});
 
 test.each(tested.filter((id) => modules.get(id)!.meta.players !== 1))('%s forgets a finger that was down before the turn has changed', (id) => {
   const module = modules.get(id)!;
