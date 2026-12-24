@@ -349,8 +349,8 @@
           "en": "Your summer job: to list what is in an old undersea cable station, before the sale. The boat has gone. The next one comes at 6 a.m."
         },
         {
-          "fr": "22 h 31. La lumière s’éteint. Et dans le noir, un téléphone sonne. Trois coups, puis rien.",
-          "en": "10:31 p.m. The light goes out. And in the dark, a telephone rings. Three times, then nothing."
+          "fr": "22 h 31. Toutes les lumières s’éteignent d’un coup. Il ne reste que ta lampe, posée sur l’établi de l’atelier. Et là-bas, un téléphone sonne. Trois coups, puis rien.",
+          "en": "10:31 p.m. All the lights go out at once. Only your lamp is left, standing on the bench of the workshop. And in there, a telephone rings. Three times, then nothing."
         },
         {
           "fr": "Toutes les lignes sont coupées depuis 1989.",
@@ -361,8 +361,8 @@
         {
           "id": "entrer",
           "label": {
-            "fr": "Entrer, la lampe à la main",
-            "en": "Go in, lamp in hand"
+            "fr": "Entrer dans l’atelier",
+            "en": "Go into the workshop"
           },
           "to": "etabli"
         }

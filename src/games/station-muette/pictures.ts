@@ -46,8 +46,7 @@ const nuit: Picture = {
     for (const x of [226, 250]) r.rect(x, 122, 18, 22, ink('#0b0f14'));
     planks(r, 160, 118, 32, 56, OAK, 4, true);
     r.rect(160, 118, 32, 56, ink('#1a1310'), { stroke: 2.4 });
-    glow(r, 176, 112, 26, LAMP, 0.7);
-    r.circle(176, 112, 2.6, LAMP);
+    r.circle(176, 112, 2.6, ink('#4a4438'));
     r.circle(186, 148, 1.6, BRASS);
     strand(r, bend([276, 160], [330, 170], [372, 214], 12), 3.6, ink('#0c1014'));
     vignette(r, DARK, 0.5);

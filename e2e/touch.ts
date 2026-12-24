@@ -38,7 +38,8 @@ export function raiseShield({ selector, place }: Wanted): Aim {
   const shielded = window as Window & Shielded;
   shielded.stpShield?.();
   if (document.querySelector('.end')) return 'ended';
-  const wanted = document.querySelector(selector);
+  // The bench of a story lies over the canvas of the round, which draws nothing then.
+  const wanted = (selector === '.stage canvas' ? document.querySelector('.g-bench-view') : null) ?? document.querySelector(selector);
   const box = document.querySelector(place)?.getBoundingClientRect();
   if (!wanted || !box || box.width === 0 || box.height === 0) return 'missing';
 

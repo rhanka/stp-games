@@ -34,6 +34,8 @@ const LENS = 0.085;
 const [TURN, PART] = [0.45, 0.8];
 /** Pixels from a finger to what it touches. */
 const REACH = 40;
+/** Behind the things when the device is too slow for the light of the lamp: never the colour of the page, which may be a light one. */
+const DARK = [0.055, 0.043, 0.037, 1] as const;
 const KEYS = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 'up', ArrowDown: 'down' } as const;
 const ease = (t: number) => t * t * (3 - 2 * t);
 
@@ -63,7 +65,7 @@ export function View(props: ViewProps) {
     const corners = ([w, h, d]: Vec3): Vec3[] => [-w, w].flatMap((x) => [0, h].flatMap((y) => [-d, d].map((z): Vec3 => [x, y, z])));
     const draw3d = (r3: Renderer3D) => {
       const { look, thing } = now.current;
-      r3.begin(camera, { mood: look.mood, follows: true, stage: { min: [-4, -0.4, -4], max: [4, 3.4, 4] }, lamps: look.lamps(thing, places) });
+      r3.begin(camera, { mood: look.mood, follows: true, background: DARK, stage: { min: [-4, -0.4, -4], max: [4, 3.4, 4] }, lamps: look.lamps(thing, places) });
       look.draw(r3, thing, places);
     };
     const placed = (step: string) => {

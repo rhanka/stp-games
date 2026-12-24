@@ -246,9 +246,9 @@ mechanism: each part is a step of the place**, with its `needs`, its `uses` and 
 A thing says what is seen on its five faces (front, right side, back, left side, top) in words that follow the facts, and `on` says on which face each step is. A step with `until` leaves
 the face once it is done and that other step too: a screw, a cover. Without it, it stays to be read again. A step never leaves before it is done, so nothing can be missed.
 
-A title gives the shapes: `bench: benchOf({ place: () => import('./benches/chapter') })` in its gestures, one file for each chapter, loaded when its bench opens. `BenchLook` (src/bench/bench.ts) has the size of
-each thing, the point where each step is touched, and `places`, the state of the parts read from the facts. When 3D does not start, src/bench/flat.ts draws the same things as still pictures;
-when their file does not come, the words and the buttons are enough to play. Arrows turn the thing when it has the keyboard.
+A title gives the shapes: `bench: benchOf({ place: look })` in laterGestures.ts, one file of things for each chapter: they come after the game, and a round has nothing left to load. `BenchLook` (src/bench/bench.ts) has the size of
+each thing, the point where each step is touched, and `places`, the state of the parts read from the facts. When 3D does not start, src/bench/flat.ts draws the same things as still pictures.
+The words and the buttons are enough to play. Arrows turn the thing when it has the keyboard.
 
 ### The weathers
 

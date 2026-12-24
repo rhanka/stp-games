@@ -29,7 +29,7 @@ const play: PlayFullRound = async ({ page, start }) => {
   }
   await thing('La boîte à outils');
   await tap('Les quatre roulettes');
-  for (const [wheel, times] of [1, 9, 2, 7].entries()) for (let i = 0; i < times; i++) await panel.locator('.n-dials > *').nth(wheel).getByRole('button').last().tap({ timeout: ANSWER });
+  for (const [wheel, times] of [1, 9, 2, 7].entries()) for (let i = 0; i < times; i++) await panel.locator('.n-dials > *').nth(wheel).getByRole('button').first().tap({ timeout: ANSWER });
   await tap('Essayer');
   await thing('Le testeur');
   await turn('ArrowRight', 2);

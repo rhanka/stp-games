@@ -12,7 +12,7 @@ import { look } from './inventory';
 
 const things = (data as unknown as Scenario).play!.benches!.etabli;
 const all = things.flatMap(({ on }) => Object.keys(on));
-const VIEW = { width: 360, height: 340 };
+const VIEW = { width: 360, height: 296 };
 
 it('has each thing of the story, and a place for each of its steps', () => {
   expect(Object.keys(look.things)).toEqual(things.map(({ id }) => id));
@@ -34,7 +34,7 @@ const cameraOn = (thing: string, face: number) => {
   const { size: [w, h, d] } = look.things[thing];
   const round = Math.hypot(w, d) * 0.9;
   const pose: Pose = { ...eyeAt(look.things[thing], face), lens: 0.085, scale: 1, x: 0, y: 0 };
-  fitPose(pose, [-round, round].flatMap((x) => [0, h].flatMap((y) => [-1, 1].map((z): Vec3 => [x, y, z * round * 0.6]))), { x: 12, y: 56, width: 336, height: 268 });
+  fitPose(pose, [-round, round].flatMap((x) => [0, h].flatMap((y) => [-1, 1].map((z): Vec3 => [x, y, z * round * 0.6]))), { x: 12, y: 56, width: 336, height: 224 });
   return createStageCamera(VIEW, pose);
 };
 

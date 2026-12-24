@@ -72,7 +72,8 @@ it('gives each game a file of its own, within the limits, and none to the page',
   // The 3D part is in the lists of the games in 3D, and of no other: a 2D game does not wait for it. The page never loads it by itself.
   const scene = findScene(plan(files));
   expect(scene).not.toEqual([]);
-  const solid = modules.filter((module) => module.scene).map(({ meta }) => meta.id).sort();
+  // A story with a bench draws its things in 3D, over a picture that stays flat.
+  const solid = [...modules.filter((module) => module.scene).map(({ meta }) => meta.id), 'station-muette'].sort();
   for (const path of scene) expect([...(owners.get(path) ?? [])].sort(), path).toEqual(solid);
   expect(scene.filter((path) => core.has(path) || findLater(plan(files), packs).includes(path))).toEqual([]);
   // Nothing of it stays behind in the page.
