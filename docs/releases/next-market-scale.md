@@ -1,0 +1,3 @@
+What changes: a new game of numbers, La balance du marché. Each fruit hides a number. Put fruits and weights on both pans, read which side is heavier, then write the number on the tag of the fruit. Three levels: a sum of weights, a difference, then fruits weighed against other fruits.
+To see in the browser: play La balance du marché on the easy level. Touch a fruit, then a pan, then weights on the other pan: when both sides are level, the equation is written on the slate. Write a wrong number: the scales show the fruit against it.
+Saved data: nothing changes for the other games. A round of La balance du marché is kept after each move.
