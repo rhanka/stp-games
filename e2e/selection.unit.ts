@@ -12,9 +12,10 @@ const ids = ['a-sa-place', 'aligne-4', 'asteroides', 'briques', 'cascade', 'pair
 const project: Record<string, string> = {
   'index.html': '<script src="./src/main.tsx"></script>',
   'src/main.tsx': "import './core/input'; import { games } from './shell/games';",
-  'src/shell/games.ts': "import.meta.glob(['../games/*/index.ts', '../games/*/parts/*.ts', '../games/*/later.ts', '../games/*/scenario.json']);",
+  'src/shell/games.ts': "import shares from 'virtual:game-code';",
+  'src/shell/build/code.ts': "const FILES = ['/src/games/*/index.ts', '/src/games/*/parts/*.ts', '/src/games/*/later.ts', '/src/games/*/laterGestures.ts', '/src/games/*/scenario.json'];",
   'src/core/input.ts': '', 'src/gl/wood.ts': '', 'src/gl3d/cards.ts': "import type { Mark } from './types';", 'src/gl3d/types.ts': '', 'src/gl/color.ts': '', 'src/core/spare.ts': '',
-  'vite.config.ts': "import './src/pwa/plugin.ts'; const include = ['src/**/*.test.ts'];", 'src/pwa/plugin.ts': "readFile(`${root}/src/pwa/sw.js`)", 'src/pwa/sw.js': '',
+  'vite.config.ts': "import './src/pwa/plugin.ts'; import './src/shell/build/code.ts'; const include = ['src/**/*.test.ts'];", 'src/pwa/plugin.ts': "readFile(`${root}/src/pwa/sw.js`)", 'src/pwa/sw.js': '',
   'playwright.config.ts': '', 'playwright.visual.config.ts': '',
   'e2e/games.spec.ts': "import './driver';", 'e2e/driver.ts': '', 'e2e/voice.spec.ts': "import './ear';", 'e2e/ear.ts': '',
   'e2e/plan.ts': "import './selection.ts';", 'e2e/selection.ts': '', 'e2e/proof.ts': '', 'e2e/published.ts': '',
@@ -52,7 +53,7 @@ test('a file that some games share plays them whole, and the others by the short
   expect(play('src/gl/wood.ts', 'src/games/briques/rules.ts').games).toEqual(['briques', 'paires', 'serpent', WITNESS]);
 });
 
-test.each(['src/main.tsx', 'src/core/input.ts', 'src/shell/games.ts', 'src/pwa/plugin.ts', 'src/pwa/sw.js', 'e2e/driver.ts', 'e2e/games.spec.ts', 'index.html', 'src/gl/color.ts', 'public/icons/icon.svg'])(
+test.each(['src/main.tsx', 'src/core/input.ts', 'src/shell/games.ts', 'src/shell/build/code.ts', 'src/pwa/plugin.ts', 'src/pwa/sw.js', 'e2e/driver.ts', 'e2e/games.spec.ts', 'index.html', 'src/gl/color.ts', 'public/icons/icon.svg'])(
   'a change of %s, behind every game, plays four of them whole and gives the others the short check', (file) => {
     expect(select(ids, change(file), users)).toEqual({ games: REPRESENTATIVES.toSorted(), short: others, reports: REPRESENTATIVES.toSorted(), reason: `changed: ${file} for every game; and the witness; the others by the short check` });
     const both = select(ids, change('src/games/briques/rules.ts', file), users);

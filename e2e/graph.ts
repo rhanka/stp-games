@@ -121,7 +121,7 @@ export const UNSEEN: ReadonlySet<string> = new Set(`
 `.trim().split(/\s+/));
 
 /** The files that go through all the games by a pattern: the catalogue of the page, the one of its build, their looks, and the list of the unit tests. In one text, as above. */
-const LOADERS: ReadonlySet<string> = new Set('src/shell/games.ts src/shell/build/modules.ts src/shell/build/looks.ts vite.config.ts'.split(' '));
+const LOADERS: ReadonlySet<string> = new Set('src/shell/build/code.ts src/shell/build/modules.ts src/shell/build/looks.ts vite.config.ts'.split(' '));
 /** Whether a file only lists the games when it reaches one by a pattern, as a unit test also does. From any other file, such a pattern is a true use of each game. */
 export const isList = (by: string) => LOADERS.has(by) || isTest(by);
 

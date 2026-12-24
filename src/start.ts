@@ -1,11 +1,15 @@
-// The first script: it finds the language, then loads the texts of that one and the page together.
+// The first script: it finds the language, then loads the texts of that one and the page together, with all the cards when the first screen needs them.
 import '@sentropic/design-system-themes/css/sent-tech.css';
 import './shell/shell.css';
 import './shell/theme/games.css';
 import './shell/theme/scenery.css';
 import './shell/theme/round.css';
+import { fetchCards, needsAllCards } from './shell/catalogue/allCards';
 import { takeLanguage } from './shell/language';
 
 const words = { fr: () => import('virtual:language-fr'), en: () => import('virtual:language-en') };
+const told = words[takeLanguage()]();
+// At the same time, never one after the other. Without them, the page still has its first cards, and asks again.
+const cards = needsAllCards() ? fetchCards().catch(console.error) : undefined;
 // The page reads its texts as soon as it runs. index.html already asks for its script: src/shell/build/languages.ts.
-void words[takeLanguage()]().then(() => import('./main'));
+void Promise.all([told, cards]).then(() => import('./main'));

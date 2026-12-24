@@ -13,7 +13,6 @@ const INK: Color = [0.17, 0.1, 0.06, 1];
 const PAPER: Color = [1, 0.975, 0.91, 1];
 const NIGHT: Color = [0.95, 0.9, 0.79, 1];
 const LABEL = { weight: 'label' } as const;
-const LABEL_LEFT = { weight: 'label', align: 'left' } as const;
 const LABEL_RIGHT = { weight: 'label', align: 'right' } as const;
 const TITLE = { weight: 'title' } as const;
 
@@ -35,30 +34,26 @@ export function drawStars(r: Renderer, x: number, y: number, size: number, won: 
   }
 }
 
-export interface Head { title: string; counted: string; count: number; best: number; stars: number }
-export function drawHead(r: Renderer, { head, wide, low, size }: Layout, { title, counted, count, stars }: Head) {
+export interface Head { counted: string; count: number; best: number; stars: number }
+export function drawHead(r: Renderer, { head, wide, low, size }: Layout, { counted, count, stars }: Head) {
   const paper = withAlpha(paperOf(r), 0.94);
   const { x, y, width, height } = head;
   r.rect(x, y, width, height, paper, { radius: 12 });
   if (low) {
-    // The name of the day is in the capsule of the page, and has no room here.
-    const [middle, first] = [x + width / 2, title && title.length <= 11 ? 20 : 8];
-    if (first === 20) r.text(title, middle, y + first, size, INK, LABEL);
-    r.text(counted, middle, y + first + 27, size, INK, LABEL);
-    r.text(String(count), middle, y + first + 57, size + 6, INK, LABEL);
-    drawStars(r, middle, y + first + 90, 11, stars);
+    const middle = x + width / 2;
+    r.text(counted, middle, y + 20, size, INK, LABEL);
+    r.text(String(count), middle, y + 50, size + 6, INK, LABEL);
+    drawStars(r, middle, y + 83, 11, stars);
     return;
   }
   const moves = `${counted} ${count}`;
   if (wide) {
-    if (title) r.text(title, x + width / 2, y + 17, title.length > 11 ? 12 : 16, INK, LABEL);
-    r.text(moves, x + width / 2, y + (title ? 39 : 28), 15, INK, LABEL);
-    drawStars(r, x + width / 2, y + (title ? 64 : 56), 10, stars);
+    r.text(moves, x + width / 2, y + 20, 16, INK, LABEL);
+    drawStars(r, x + width / 2, y + 46, 10, stars);
     return;
   }
   const middle = y + height / 2;
-  if (title) r.text(title, x + 14, middle, 16, INK, LABEL_LEFT);
-  drawStars(r, x + width / 2 + 8, middle, 10, stars);
+  drawStars(r, x + 46, middle, 10, stars);
   r.text(moves, x + width - 14, middle, 16, INK, LABEL_RIGHT);
 }
 

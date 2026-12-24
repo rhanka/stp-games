@@ -100,7 +100,7 @@ describe('the options', () => {
   it('names three levels, and offers only stories that are ready', () => {
     const labels = (id: string) => meta.options!.find((option) => option.id === id)?.choices.map(({ label }) => label);
     expect(labels('niveau')).toEqual(['Facile', 'Moyen', 'Difficile']);
-    expect(labels('table')).toEqual(['L’Île au trésor', 'Vingt mille lieues sous les mers', 'Le Tour du monde en 80 jours']);
+    expect(labels('table')).toEqual(['L’Île au trésor', 'Vingt mille lieues sous les mers', 'Le Tour du monde en 80 jours', 'L’Odyssée']);
     expect(meta).toMatchObject({ fingers: 2 });
     expect(meta.rules.at(-2)).toMatch(/^Facile et Moyen : un bon tir se courbe/);
     expect(rulesFor(meta.rules, 'keys').at(-1)).toMatch(/^Au clavier, la touche V/);
@@ -241,10 +241,10 @@ describe('the tutorial', () => {
   });
   /** What each step points at, on the table: launcher, flippers, the ball on the flipper, the middle. */
   const THINGS: readonly Vec3[] = [[4.6, 0.3, 20.6], [-2.3, 0.3, 18.8], [1.6, 0.3, 18.8], [-4.2, 0.4, 12.4], [0, 0, 10]];
-  /** Where the first goal of the other tables is: the dome of iron, the stamp in the middle. */
+  /** Where the first goal of these tables is: the dome of iron, the stamp in the middle. The others begin at the target on the left. */
   const GOALS: Readonly<Record<string, Vec3>> = { 'vingt-mille-lieues': [-0.25, 0.5, 4.6], 'tour-du-monde': [-0.53, 0.4, 5.41] };
   it.each(everyTable([[0, 'down'], [1, 'none'], [2, 'none'], [3, 'none'], [4, 'up']] as const))('points at the thing of the step %i where it is seen in 3D, and a finger on it (%s) completes the step: %s', (index, slide, table) => {
-    const isOwn = index === 3 && table !== READY[0].value;
+    const isOwn = index === 3 && table in GOALS;
     const goal = GOALS[table];
     const thing = isOwn ? goal : THINGS[index];
     const { target } = meta.tutorial![index];

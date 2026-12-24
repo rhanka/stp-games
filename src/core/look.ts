@@ -8,6 +8,8 @@ export interface GameLook {
    * 0.24.5, say '0.2.1', the version that came after it.
    */
   since?: string;
+  /** The day it arrived, '2026-12-23', about: its box no longer says that it is new a month later. Without it, that lasts until its first round, or until eight games have come after it. */
+  on?: string;
   /** The colour of the band under the picture of its box, `#rrggbb`. White has to read on it at 7:1 or more. Without it, one of the colours of the house, always the same. */
   band?: string;
   /** Where the game is played: in the garden, or without it at the table of the living room. */

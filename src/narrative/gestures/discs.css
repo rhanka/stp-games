@@ -1,0 +1,119 @@
+/* Discs and taps, turned by a finger */
+
+.n-discs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .75rem 1rem;
+}
+
+.n-disc {
+  display: grid;
+  flex: 0 1 9.5rem;
+  justify-items: center;
+  gap: .25rem;
+  min-width: 0;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.n-taps .n-disc {
+  flex-basis: 7rem;
+}
+
+.n-face {
+  width: 100%;
+  max-width: 9.5rem;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .n-taps .n-disc {
+    flex-basis: calc(50% - 1rem);
+  }
+
+  .n-taps .n-face {
+    max-width: 7.5rem;
+  }
+}
+
+.n-face svg {
+  display: block;
+  overflow: visible;
+}
+
+.n-disc strong {
+  min-height: 2.5em;
+  font-size: 1rem;
+}
+
+/* The same in turn.css and in discs.css: a title can have one without the other. */
+.n-rim {
+  fill: #0a0e16;
+  stroke: #3a4356;
+  stroke-width: 6;
+}
+
+.n-drum {
+  fill: #5c4730;
+  stroke: #2b2014;
+  stroke-width: 3;
+}
+
+.n-mark,
+.n-handle {
+  fill: none;
+  stroke: #2a1c0c;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.n-taps .n-drum {
+  fill: var(--n-raised);
+}
+
+.n-handle {
+  stroke: #e08a5a;
+  stroke-width: 1.8;
+}
+
+.n-pin {
+  fill: #e0444c;
+}
+
+/* What the open taps leave. */
+.n-level {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem;
+  margin: 0;
+  font-weight: 700;
+}
+
+.n-level span {
+  display: flex;
+  gap: .1875rem;
+}
+
+.n-level i {
+  width: .75rem;
+  height: 1rem;
+  border: 1px solid #5da5dc;
+  border-radius: .1875rem;
+}
+
+.n-level .n-full {
+  background: #5da5dc;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .n-taps .n-settles {
+    transition: transform .18s ease-out;
+  }
+}

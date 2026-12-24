@@ -1,13 +1,13 @@
 /** The board of pegs seen from above, and what both views share. */
-import { mix } from '../../gl/color';
+import { hex, mix } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import type { Shown } from '../../tiles/game';
-import type { Grid } from '../../tiles/layout';
+import type { Grid, Room } from '../../tiles/layout';
 import type { Board } from '../../tiles/rules';
 import { drawStar } from '../../tiles/ui';
+import { BEYOND, ease } from '../../tiles/numbers';
 import { isPeg, type Jump, type Pegs } from './rules';
 
-const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
 export const C = {
   cloth: hex(0xf3e7d3), check: hex(0xd9584c), night: hex(0x5b3b46), nightCheck: hex(0x8a3440),
   board: hex(0x7d4a2b), light: hex(0xa9693f), edge: hex(0x55301b), hole: hex(0x2f1a10), star: hex(0xffc93c), starEdge: hex(0x99610d),
@@ -15,7 +15,6 @@ export const C = {
   /** Of a peg, by its place: a jump of two tiles never changes it. */
   pegs: [hex(0xe2483d), hex(0x2f7fc4), hex(0xf0b32e), hex(0x3d9a5c)], dark: [hex(0x8c211b), hex(0x17466f), hex(0x8d5f0a), hex(0x1c5733)],
 };
-export const ease = (t: number) => t * t * (3 - 2 * t);
 export const colorOf = (cell: number, width: number): number => (cell % width) % 2 + 2 * (Math.floor(cell / width) % 2);
 
 /** The jump between two positions, or null. */
@@ -32,13 +31,30 @@ export function jumpOf(from: string, to: string, board: Board): Jump | null {
   return { from: 2 * over - end, over, to: end };
 }
 
-export function drawCloth(r: Renderer) {
+export function drawCloth(r: Renderer, _: Shown, rooms: readonly Room[] | null) {
   const { dark } = r.theme;
   r.clear(dark ? C.night : C.cloth);
   const step = 60;
   const check: Color = [...(dark ? C.nightCheck : C.check).slice(0, 3), dark ? 0.5 : 0.42] as unknown as Color;
-  for (let x = 0; x < r.width; x += step) r.rect(x, 0, step / 2, r.height, check);
-  for (let y = 0; y < r.height; y += step) r.rect(0, y, r.width, step / 2, check);
+  for (let x = -step; x < r.width + step; x += step) r.rect(x, -BEYOND, step / 2, r.height + 2 * BEYOND, check);
+  for (let y = -240; y < r.height + BEYOND; y += step) r.rect(-BEYOND, y, r.width + 2 * BEYOND, step / 2, check, { radius: 0.1 });
+  // Cups, and biscuits on a plate, above and below the board; two of them beside the head, where the smallest phone shows them whole.
+  const table = rooms ? rooms.map(({ x, y, size }, i) => [x, y, 1 - i, size / 80]) : [[36, 20, 1, 0.64], [324, 20, 0, 0.64], [84, -92, 0, 1], [280, -96, 1, 1], [292, 596, 1, 1], [80, 604, 0, 1]];
+  for (const [x, y, isCup, k] of table) {
+    r.circle(x, y + 3 * k, 36 * k, [0, 0, 0, 0.2]);
+    r.circle(x, y, 35 * k, C.ring);
+    r.circle(x, y, 30 * k, C.pegs[1], { stroke: 2 * k });
+    if (isCup) {
+      r.rect(x + 14 * k, y - 4 * k, 20 * k, 8 * k, C.ring, { radius: 4 * k });
+      r.circle(x, y, 20 * k, C.pegs[1]);
+      r.circle(x, y, 18 * k, C.ring);
+      r.circle(x, y, 15 * k, C.light);
+    } else for (const [dx, dy] of [[-11, -7], [11, -6], [0, 11]]) {
+      r.circle(x + dx * k, y + dy * k, 11 * k, C.board);
+      r.circle(x + dx * k, y + dy * k, 9.5 * k, C.star);
+      for (const at of [-4, 3]) r.circle(x + (dx + at) * k, y + (dy + at / 2) * k, 1.6 * k, C.board);
+    }
+  }
 }
 
 /** Four marks on the hats, so that the pegs differ without their colours. */

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { GameLook } from '../../core/look';
+import { version } from '../../../package.json';
 import { WORLDS } from '../../audio/worlds/testing';
 import { charactersOf, placeOf, worldOf } from '../look';
 import { lookOf, unsaid } from './looks';
@@ -24,7 +25,24 @@ it('gives every game a colour that white reads on, its own or always the same on
 });
 
 it('says since which version each game is there, as a version is written', () => {
-  for (const [id, { since }] of written) expect(since, id).toMatch(/^\d+\.\d+\.\d+$/);
+  // A branch that waits for its number has a note called next-*.md: a game can name the next version there, and no later one, which would keep it first for long.
+  const waits = Object.keys(import.meta.glob('../../../docs/releases/next-*.md', { query: '?url' })).length > 0;
+  const numbers = (version: string) => version.split('.').map(Number);
+  const [major, minor, patch] = numbers(version);
+  const last = `${major}.${minor}.${patch + Number(waits)}`;
+  const isLater = (one: string, other: string) => {
+    const [a, b] = [numbers(one), numbers(other)];
+    const at = a.findIndex((part, index) => part !== b[index]);
+    return at >= 0 && a[at] > b[at];
+  };
+  expect([isLater('0.2.10', '0.2.9'), isLater('0.2.9', '0.2.10'), isLater('0.2.9', '0.2.9'), isLater('1.0.0', '0.9.9')]).toEqual([true, false, false, true]);
+  for (const [id, { since, on }] of written) {
+    expect(since, id).toMatch(/^\d{1,3}\.\d{1,3}\.\d{1,3}$/);
+    expect(isLater(since!, last), `${id}: ${since} is later than ${last}`).toBe(false);
+    if (on === undefined) continue;
+    expect(new Date(on).toISOString().slice(0, 10), id).toBe(on);
+    expect(Date.parse(on), `${id}: ${on} is still to come`).toBeLessThan(Date.now() + 86_400_000); // the day is not the same everywhere
+  }
 });
 
 it('names a music that exists, for the game and for places that it has', () => {
@@ -43,7 +61,7 @@ const SOUNDING = [
   'labyrinthe', 'mahjong', 'mot-mystere', 'paires', 'petit-saut', 'poudre-d-escampette', 'reversi', 'serpent', 'solitaire', 'sudoku', 'sur-la-glace',
   'un-chat-par-jardin', 'verger',
 ];
-const SILENT = ['bac-endormi', 'gare-en-retard'];
+const SILENT = ['avis-de-beau-temps', 'bac-endormi', 'gare-en-retard'];
 
 it('keeps the look and the music of the games that have one', () => {
   const looks = Object.fromEntries(written);
