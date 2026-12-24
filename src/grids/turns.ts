@@ -58,11 +58,27 @@ class TurnRound<P extends Puzzle> extends GridRound<P> {
     sheet.cursor = this.aim;
   }
 
-  /** A touch on a cell of the row: the next shell goes there. What was in it goes away. */
+  /** What stands beside a try, its answer, is a part of its last cell. */
+  protected override cellUnder(x: number, y: number): number {
+    const { seen, board: { left, top, pitch, tray }, puzzle: { columns, rows } } = this;
+    seen.x = NaN;
+    const at = super.cellUnder(x, y);
+    const row = Math.floor((seen.y - top) / pitch);
+    const beside = seen.x >= left + columns * pitch && seen.x < tray.x + tray.width && row >= 0 && row < rows && row !== this.row;
+    return at < 0 && beside ? (row + 1) * columns - 1 : at;
+  }
+
+  /** A touch on a cell of the row: the next shell goes there. What was in it goes away. On another row: its try is read again, and the aim is at its column. */
   protected override touchCell(at: number): void {
-    if (!this.isInRow(at)) return;
-    const { sheet: { values, without } } = this;
+    const { game, puzzle, puzzle: { columns }, sheet: { values, without } } = this;
     this.closePanel();
+    if (!this.isInRow(at)) {
+      this.aim = this.row * columns + (at % columns);
+      this.sheet.cursor = this.aim;
+      if (game.cell && values[at] >= 0) this.say(game.cell(puzzle, values, at, 0));
+      this.ctx.did?.('aim');
+      return;
+    }
     if (values[at] >= 0) {
       this.begin();
       this.set(at, -1, without[at]);

@@ -69,35 +69,38 @@ export const jumpOf = (finish: number, column: number, calm: boolean) => {
 };
 
 export function drawFlat(r: Renderer, sheet: Sheet<Code>): void {
-  const { board, puzzle, values, without, since, right, finish, time, cursor } = sheet;
+  const { board, puzzle, values, without, since, right, finish, cursor } = sheet;
   const { columns, rows, tries, kinds } = puzzle;
   const { pitch, tray, left, top } = board;
   const calm = r.reducedMotion;
   const tone = r.theme.dark ? EVENING : DAY;
-  // Further than the view: the page shows it on the whole screen.
+  // Further than the view: the page shows it on the whole screen, which is hardly wider than an upright view.
+  const [from, to] = r.width > r.height ? [-900, 1260] : [-220, 580];
   r.rect(-900, -400, 2160, 1400, tone.beach);
-  for (let i = -12; i < 28; i++) for (let k = -3; k < 6; k++) r.line(k * 150 + (i % 2) * 70, i * 34, k * 150 + 80 + (i % 2) * 70, i * 34 + (k % 2 ? 5 : -5), 2.5, tone.line);
-  const tide = calm ? 0 : Math.sin(time * 0.8) * 4 + waveOf(sheet) * 15;
+  for (let i = -1; i < 28; i++) for (let k = Math.floor(from / 150); k * 150 < to; k++) r.line(k * 150 + (i % 2) * 70, i * 34, k * 150 + 80 + (i % 2) * 70, i * 34 + (k % 2 ? 5 : -5), 2.5, tone.line);
+  // The water only moves to bring an answer: a sheet that stays the same is not painted again, and the battery lasts.
+  const wave = calm ? 0 : waveOf(sheet);
+  const tide = wave * 15;
   r.rect(-900, -412, 2160, 374, tone.sea);
   // Waves that come in, one row behind the other.
   for (let row = 0; row < 9; row++) {
     if (row > 3) r.rect(-900, -900 + (9 - row) * 34, 2160, 560, tone.deepSea);
-    for (let i = -6; i < 14; i++) {
-      const [wx, wy] = [i * 74 + (row % 2) * 37 + (calm ? 0 : Math.sin(time * 0.6 + row) * 7), -58 - row * 34 + tide];
+    for (let i = Math.floor(from / 74); i * 74 < to && (row < 6 || r.width > r.height); i++) {
+      const [wx, wy] = [i * 74 + (row % 2) * 37 + Math.sin(row + wave) * 7, -58 - row * 34 + tide];
       for (const [ax, ay, bx, by] of WAVE) r.line(wx + ax, wy + ay, wx + bx, wy + by, 2.4, tone.wave);
     }
   }
   // The sand that the last wave has left wet, then the foam: one line that goes up and down.
-  for (let i = -75; i < 105; i++) {
-    const [from, to] = [-1 + edgeOf(i * 0.35, 2) * 9, -1 + edgeOf(i * 0.35 + 0.35, 2) * 9];
-    r.rect(i * 12, -34, 12.5, 34 + Math.min(from, to), tone.damp);
-    r.line(i * 12, from - 2, i * 12 + 12, to - 2, 6, tone.damp);
+  for (let i = Math.floor(from / 12); i * 12 < to; i++) {
+    const [here, next] = [-1 + edgeOf(i * 0.35, 2) * 9, -1 + edgeOf(i * 0.35 + 0.35, 2) * 9];
+    r.rect(i * 12, -34, 12.5, 34 + Math.min(here, next), tone.damp);
+    r.line(i * 12, here - 2, i * 12 + 12, next - 2, 6, tone.damp);
   }
-  const drift = calm ? 0 : time * 0.3;
-  for (const [lift, color] of [[0, tone.foam], [7, tone.sea]] as const) for (let i = -75; i < 105; i++) {
-    const [from, to] = [-15 - lift + tide + edgeOf(i * 0.35, drift) * 7, -15 - lift + tide + edgeOf(i * 0.35 + 0.35, drift) * 7];
-    if (lift) r.rect(i * 12, -44, 12.5, 44 + Math.min(from, to), color);
-    r.line(i * 12, from - 3, i * 12 + 12, to - 3, 8, color);
+  const drift = wave * 0.6;
+  for (const [lift, color] of [[0, tone.foam], [7, tone.sea]] as const) for (let i = Math.floor(from / 12); i * 12 < to; i++) {
+    const [here, next] = [-15 - lift + tide + edgeOf(i * 0.35, drift) * 7, -15 - lift + tide + edgeOf(i * 0.35 + 0.35, drift) * 7];
+    if (lift) r.rect(i * 12, -44, 12.5, 44 + Math.min(here, next), color);
+    r.line(i * 12, here - 3, i * 12 + 12, next - 3, 8, color);
   }
 
   drawGround(r, tone);

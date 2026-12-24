@@ -137,7 +137,7 @@ export class GridRound<P extends Puzzle> implements GameInstance {
   private readonly keeps: boolean;
   private spot!: Place;
   protected puzzle!: P;
-  private board!: Board;
+  protected board!: Board;
   protected count = 2;
   protected readonly solid: SolidView<P>;
   private layout: Layout = UPRIGHT;
@@ -671,9 +671,9 @@ export class GridRound<P extends Puzzle> implements GameInstance {
     }
   }
 
-  private readonly seen = { x: 0, y: 0 };
+  protected readonly seen = { x: 0, y: 0 };
   /** The cell under a place of the screen, in the view that is shown. */
-  private cellUnder(x: number, y: number): number {
+  protected cellUnder(x: number, y: number): number {
     const { seen } = this;
     if (this.solid.camera.shown.peek() === '2d') [seen.x, seen.y] = [(x - this.layout.sheet.left) / this.layout.sheet.zoom, (y - this.layout.sheet.top) / this.layout.sheet.zoom];
     else if (!this.solid.flatten(x, y, seen)) return -1;
