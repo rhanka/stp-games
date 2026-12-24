@@ -103,17 +103,19 @@ it('asks again for the cleanup when it was refused, at most once a minute, until
   }
 });
 
-it('names to the worker what the page has loaded before it, and says nothing without a worker', async () => {
-  vi.stubGlobal('performance', { getEntriesByType: () => [{ name: 'https://games.example/assets/shelf.js' }] });
+it('names to the worker the shelves that the page has loaded before it, then each new one, and says nothing without a worker', async () => {
   const controller = new FakeWorker();
-  const { keepSeenBoxes } = await import('./update');
+  const { keepSeenBoxes, noteShelf } = await import('./update');
   vi.stubGlobal('navigator', {});
-  keepSeenBoxes();
+  noteShelf('https://games.example/assets/one.js');
   vi.stubGlobal('navigator', { serviceWorker: { controller: null } });
   keepSeenBoxes();
   vi.stubGlobal('navigator', { serviceWorker: { controller } });
   keepSeenBoxes();
-  expect(controller.postMessage.mock.calls).toEqual([[{ seen: ['https://games.example/assets/shelf.js'] }]]);
+  expect(controller.postMessage).toHaveBeenLastCalledWith({ seen: ['https://games.example/assets/one.js'] });
+  noteShelf('https://games.example/assets/two.js');
+  expect(controller.postMessage).toHaveBeenLastCalledWith({ seen: ['https://games.example/assets/one.js', 'https://games.example/assets/two.js'] });
+  expect(controller.postMessage).toHaveBeenCalledTimes(2);
 });
 
 const neverReady = () => Object.assign(new FakeRegistration(), { installing: new FakeWorker(), update: vi.fn(async () => {}) });
