@@ -56,6 +56,21 @@ describe.each(boardGames.map((board) => [board.id, board] as const))('%s', (_, b
     expect(game.outcome.value).toBeNull();
   });
 
+  it('marks each place that it refuses, so that a second wrong touch is seen too', () => {
+    const game = start({ mode: 'duo', vue: '2d' });
+    advance(game, 2);
+    const cells = Array.from({ length: board.size.columns * board.size.rows }, (_, cell) => cell).filter((cell) => board.isCell?.(cell) ?? true).slice(0, 2);
+    // Where a piece can enter, the first round fills the two places; the second finds them taken.
+    const seen = [...cells, ...cells].map((cell) => {
+      const { x, y } = game.centre(cell);
+      tap(game, x, y);
+      advance(game, 2);
+      return [game.status.value, drawn(game)];
+    }).slice(2);
+    expect(seen.map(([status]) => status)).toEqual([common.texts.notHere, common.texts.notHere]);
+    expect(seen[0][1]).not.toBe(seen[1][1]);
+  });
+
   it('lets the computer start, and gives a whole turn back', () => {
     const game = start({ debut: 'ordinateur', vue: '2d' });
     expect(game.robot).toBe(0);
