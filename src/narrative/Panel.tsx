@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { PanelProps } from '../core/contract';
 import { tied } from '../core/words';
 import { clockOf } from './clock';
-import type { Answer, Question, Step } from './format';
+import type { Answer, Paragraph, Question, Step } from './format';
 import { latest, type Sheet, type Table } from './game';
 import { controlOf, type Gesture, gestureOf } from './moves';
 import './narrative.css';
@@ -21,6 +21,8 @@ const ON = ['ArrowDown', 'ArrowRight'];
 function Panel({ table, act }: Props) {
   const { play: { value: play }, sheet: { value: sheet }, ended } = table;
   const { airs: Airs } = table.gestures;
+  void table.arrived.value; // without the bench, its place has its text and the names of its steps
+  const Bench = table.scenario.play?.benches?.[play.at] && table.gestures.bench;
   const root = useRef<HTMLDivElement>(null);
   /** The button that opened the sheet, to come back to. */
   const opener = useRef<string | null>(null);
@@ -99,8 +101,7 @@ function Panel({ table, act }: Props) {
   return (
     <div ref={root} style={table.colours} class={`n-panel${table.hand.value ? ' n-holding' : ''}${sheet ? ' n-covered' : ''}${search || (sheet?.kind === 'gesture' && sheet.gesture.kind === 'look') ? ' n-closer' : ''}`} data-own-keys onKeyDown={onKeyDown} onFocusIn={() => { inside.current = true; }} onFocusOut={({ relatedTarget }) => { if (relatedTarget) inside.current = false; }}>
       <div class="n-body" inert={opened}>
-        <Told table={table} />
-        <Steps table={table} act={act} open={open} />
+        {Bench ? <Bench key={play.at} table={table} act={act} open={open} Told={Told} /> : <><Told table={table} /><Steps table={table} act={act} open={open} /></>}
         {ended.value && <button type="button" class="n-button n-main" onClick={() => act(table.finish)}>{texts.ending}</button>}
       </div>
       {!ended.value && (
@@ -120,10 +121,10 @@ function Panel({ table, act }: Props) {
 }
 
 /** The text of the place, or what has just been answered. */
-function Told({ table }: { table: Table }) {
+function Told({ table, page: seen }: { table: Table; page?: readonly Paragraph[] }) {
   const { said: { value: { kind, paragraphs, gained, turn, penalty } }, play: { value: play }, scenario } = table;
   const scene = sceneOf(play);
-  const page = shownOf(scene.text, truths(play), play.air);
+  const page = seen ?? shownOf(scene.text, truths(play), play.air);
   const shown = kind === 'scene' || !paragraphs.length ? [...(kind === 'scene' ? paragraphs : []), ...page] : paragraphs;
   return (
     <section class={`n-told n-is-${kind}`}>

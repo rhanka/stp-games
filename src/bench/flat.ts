@@ -1,13 +1,15 @@
-/** The same things without a graphics card: one still picture for each face, made from the triangles of the scene by the processor. Only fetched when 3D does not start. */
-import { INSTANCE_FLOATS, type Scene, trianglesOf } from '../gl3d/scene';
+/** The same things without a graphics card: one still picture for each face, made from the triangles of the scene by the processor. */
+import { type Scene, trianglesOf } from '../gl3d/scene';
 import { project } from '../gl3d/picking';
-import { MATERIALS, SURFACES } from '../gl3d/materials';
+import { surfaceTable } from '../gl3d/materials';
 import type { MutableVec3, Vec3 } from '../gl3d/types';
 
 const unit = ([x, y, z]: Vec3): Vec3 => {
   const length = Math.hypot(x, y, z) || 1;
   return [x / length, y / length, z / length];
 };
+/** That of scene.ts, INSTANCE_FLOATS: bench.test.ts compares them. A name less in the file that every 3D game loads. */
+export const STRIDE = 24;
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** Draws the scene in `out`, `ratio` pixels for one unit of the view. `yaw` is that of the eye: the lamp goes with it. */
@@ -22,12 +24,13 @@ export function drawFlat(scene: Scene, out: CanvasRenderingContext2D, ratio: num
   const [lamp, back] = [seen([-0.5, 0.74, 0.46]), seen([0, 0.42, 0.9])];
   const half = unit([lamp[0] + back[0], lamp[1] + back[1], lamp[2] + back[2]]);
   const at: MutableVec3 = [0, 0, 0];
+  const surfaces = surfaceTable();
   for (const batch of scene.batches) {
     if (!batch.count || batch.shape === 'shadow') continue;
     const { vertices, indices, first, count } = trianglesOf(batch);
     for (let k = 0; k < batch.count; k++) {
-      const d = batch.data.subarray(k * INSTANCE_FLOATS);
-      const { gloss, metal = 0 } = SURFACES[MATERIALS[d[20]]];
+      const d = batch.data.subarray(k * STRIDE);
+      const [gloss, , metal] = surfaces.subarray(d[20] * 8);
       const r = d[15];
       const corners = new Map<number, readonly number[]>();
       const corner = (index: number) => {

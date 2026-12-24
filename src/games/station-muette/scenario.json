@@ -1,0 +1,1835 @@
+{
+  "format": 1,
+  "id": "station-muette",
+  "version": 1,
+  "kind": "escape",
+  "title": {
+    "fr": "La station muette",
+    "en": "The Silent Station"
+  },
+  "goal": {
+    "fr": "Trouve du courant, et réponds au téléphone.",
+    "en": "Find some power, and answer the phone."
+  },
+  "age": 13,
+  "minutes": 40,
+  "players": 1,
+  "people": [
+    {
+      "id": "maud",
+      "name": {
+        "fr": "Maud",
+        "en": "Maud"
+      },
+      "text": {
+        "fr": "Une voix au bout du fil, calme et précise.",
+        "en": "A voice on the line, calm and precise."
+      }
+    }
+  ],
+  "quests": [
+    {
+      "id": "q-boite",
+      "name": {
+        "fr": "Ouvre la boîte à outils.",
+        "en": "Open the toolbox."
+      },
+      "text": {
+        "fr": "Elle est sur l’établi.",
+        "en": "It is on the bench."
+      },
+      "done": [
+        "serrure"
+      ]
+    },
+    {
+      "id": "q-courant",
+      "name": {
+        "fr": "Trouve du courant.",
+        "en": "Find some power."
+      },
+      "text": {
+        "fr": "La magnéto de secours peut en faire.",
+        "en": "The emergency magneto can make some."
+      },
+      "start": [
+        "serrure"
+      ],
+      "done": [
+        "tourner"
+      ]
+    },
+    {
+      "id": "q-ligne",
+      "name": {
+        "fr": "Trouve quelle ligne appelle, et branche-la.",
+        "en": "Find which line is calling, and plug it in."
+      },
+      "text": {
+        "fr": "Le tableau est dans le hall.",
+        "en": "The switchboard is in the hall."
+      },
+      "start": [
+        "tourner"
+      ],
+      "done": [
+        "brancher"
+      ]
+    },
+    {
+      "id": "q-repondre",
+      "name": {
+        "fr": "Réponds au téléphone.",
+        "en": "Answer the phone."
+      },
+      "text": {
+        "fr": "Il lui manque une pièce.",
+        "en": "It lacks a part."
+      },
+      "start": [
+        "brancher"
+      ],
+      "done": [
+        "decrocher"
+      ]
+    }
+  ],
+  "chapters": [
+    {
+      "id": "arrivee",
+      "title": {
+        "fr": "22 h 31",
+        "en": "10:31 p.m."
+      }
+    },
+    {
+      "id": "inventaire",
+      "title": {
+        "fr": "L’inventaire",
+        "en": "The Inventory"
+      },
+      "roam": true
+    },
+    {
+      "id": "appel",
+      "title": {
+        "fr": "L’appel",
+        "en": "The Call"
+      }
+    }
+  ],
+  "start": "nuit",
+  "facts": {
+    "regle-code": {
+      "type": "clue",
+      "name": {
+        "fr": "L’étiquette de la boîte",
+        "en": "The label of the toolbox"
+      },
+      "text": {
+        "fr": "« Code : l’année du plus vieil appareil de l’établi. »",
+        "en": "“Code: the year of the oldest machine on the bench.”"
+      }
+    },
+    "an-testeur": {
+      "type": "clue",
+      "name": {
+        "fr": "Le testeur",
+        "en": "The tester"
+      },
+      "text": {
+        "fr": "Au dos : numéro 0417, 1961.",
+        "en": "On the back: number 0417, 1961."
+      }
+    },
+    "an-telephone": {
+      "type": "clue",
+      "name": {
+        "fr": "Le téléphone",
+        "en": "The telephone"
+      },
+      "text": {
+        "fr": "Au dos : 1927.",
+        "en": "On the back: 1927."
+      }
+    },
+    "an-magneto": {
+      "type": "clue",
+      "name": {
+        "fr": "La magnéto",
+        "en": "The magneto"
+      },
+      "text": {
+        "fr": "Au dos : 1938.",
+        "en": "On the back: 1938."
+      }
+    },
+    "an-voyant": {
+      "type": "clue",
+      "name": {
+        "fr": "Le voyant",
+        "en": "The signal lamp"
+      },
+      "text": {
+        "fr": "Derrière, sur le socle : 1952.",
+        "en": "Behind, on the base: 1952."
+      }
+    },
+    "ligne-testeur": {
+      "type": "clue",
+      "name": {
+        "fr": "La plaque du testeur",
+        "en": "The plate of the tester"
+      },
+      "text": {
+        "fr": "C’est gravé : L4.",
+        "en": "It is engraved: L4."
+      }
+    },
+    "repere-testeur": {
+      "type": "clue",
+      "name": {
+        "fr": "Le côté du testeur",
+        "en": "The side of the tester"
+      },
+      "text": {
+        "fr": "C’est gravé : K2-E4.",
+        "en": "It is engraved: K2-E4."
+      }
+    },
+    "ligne-telephone": {
+      "type": "clue",
+      "name": {
+        "fr": "La plaque du téléphone",
+        "en": "The plate of the telephone"
+      },
+      "text": {
+        "fr": "C’est gravé : L2.",
+        "en": "It is engraved: L2."
+      },
+      "decor": true
+    },
+    "repere-telephone": {
+      "type": "clue",
+      "name": {
+        "fr": "Le côté du téléphone",
+        "en": "The side of the telephone"
+      },
+      "text": {
+        "fr": "C’est gravé : K3-E1.",
+        "en": "It is engraved: K3-E1."
+      },
+      "decor": true
+    },
+    "mode-secours": {
+      "type": "clue",
+      "name": {
+        "fr": "La plaque de la magnéto",
+        "en": "The plate of the magneto"
+      },
+      "text": {
+        "fr": "« Secours : un fusible, une manivelle, dix tours. »",
+        "en": "“Emergency: one fuse, one crank, ten turns.”"
+      },
+      "decor": true
+    },
+    "plan-tableau": {
+      "type": "clue",
+      "name": {
+        "fr": "La règle du tableau",
+        "en": "The rule of the switchboard"
+      },
+      "text": {
+        "fr": "« L : la ligne. K : le câble. E : la prise. Chaque appareil porte les siens. »",
+        "en": "“L: the line. K: the cable. E: the socket. Each machine bears its own.”"
+      }
+    },
+    "registre-1989": {
+      "type": "clue",
+      "name": {
+        "fr": "Le registre, 1989",
+        "en": "The logbook, 1989"
+      },
+      "text": {
+        "fr": "« 22 h 40. Ligne 4 coupée, de ma main. Je ferme la station. M. Kerrien. »",
+        "en": "“10:40 p.m. Line 4 cut, by my own hand. I am closing the station. M. Kerrien.”"
+      }
+    },
+    "ligne-appelle": {
+      "type": "clue",
+      "name": {
+        "fr": "Le voyant du tableau",
+        "en": "The lamp of the switchboard"
+      },
+      "text": {
+        "fr": "La lampe de la ligne 4 clignote. Quelqu’un appelle.",
+        "en": "The lamp of line 4 is blinking. Someone is calling."
+      }
+    },
+    "tournevis": {
+      "type": "thing",
+      "name": {
+        "fr": "Le tournevis",
+        "en": "The screwdriver"
+      },
+      "text": {
+        "fr": "Un manche de bois, une lame plate.",
+        "en": "A wooden handle, a flat blade."
+      }
+    },
+    "pince": {
+      "type": "thing",
+      "name": {
+        "fr": "La pince",
+        "en": "The pliers"
+      },
+      "text": {
+        "fr": "Une petite pince à bec fin.",
+        "en": "Small pliers with a thin nose."
+      }
+    },
+    "fusible": {
+      "type": "thing",
+      "name": {
+        "fr": "Le fusible",
+        "en": "The fuse"
+      },
+      "text": {
+        "fr": "Un tube de verre. Son fil est entier.",
+        "en": "A glass tube. Its wire is whole."
+      }
+    },
+    "manivelle": {
+      "type": "thing",
+      "name": {
+        "fr": "La manivelle",
+        "en": "The crank"
+      },
+      "text": {
+        "fr": "Une manivelle d’acier. Son trou est carré.",
+        "en": "A steel crank. Its hole is square."
+      }
+    },
+    "manivelle-chaude": {
+      "type": "thing",
+      "name": {
+        "fr": "La manivelle",
+        "en": "The crank"
+      },
+      "text": {
+        "fr": "La même. Elle est tiède.",
+        "en": "The same one. It is warm."
+      }
+    },
+    "ampoule": {
+      "type": "thing",
+      "name": {
+        "fr": "L’ampoule",
+        "en": "The bulb"
+      },
+      "text": {
+        "fr": "Une petite ampoule à vis.",
+        "en": "A small bulb with a screw base."
+      }
+    }
+  },
+  "bag": [],
+  "scenes": [
+    {
+      "id": "nuit",
+      "chapter": "arrivee",
+      "picture": "nuit",
+      "alt": {
+        "fr": "La nuit. Une station de pierre sur un îlot. Une seule fenêtre est éclairée. La mer est noire.",
+        "en": "Night. A stone station on an islet. A single window is lit. The sea is black."
+      },
+      "text": [
+        {
+          "fr": "Ton job d’été : faire l’inventaire d’une vieille station de câbles sous-marins, avant la vente. La navette est partie. La prochaine vient à 6 h.",
+          "en": "Your summer job: to list what is in an old undersea cable station, before the sale. The boat has gone. The next one comes at 6 a.m."
+        },
+        {
+          "fr": "22 h 31. La lumière s’éteint. Et dans le noir, un téléphone sonne. Trois coups, puis rien.",
+          "en": "10:31 p.m. The light goes out. And in the dark, a telephone rings. Three times, then nothing."
+        },
+        {
+          "fr": "Toutes les lignes sont coupées depuis 1989.",
+          "en": "Every line has been cut since 1989."
+        }
+      ],
+      "steps": [
+        {
+          "id": "entrer",
+          "label": {
+            "fr": "Entrer, la lampe à la main",
+            "en": "Go in, lamp in hand"
+          },
+          "to": "etabli"
+        }
+      ]
+    },
+    {
+      "id": "etabli",
+      "chapter": "inventaire",
+      "name": {
+        "fr": "L’établi",
+        "en": "The bench"
+      },
+      "text": [
+        {
+          "fr": "L’établi de l’atelier. Cinq objets attendent sous ta lampe. Chacun a des vis, des plaques et des secrets : tourne-les.",
+          "en": "The bench of the workshop. Five objects are waiting under your lamp. Each has screws, plates and secrets: turn them around."
+        }
+      ],
+      "steps": [
+        {
+          "id": "etiquette",
+          "label": {
+            "fr": "L’étiquette",
+            "en": "The label"
+          },
+          "gives": [
+            "regle-code"
+          ]
+        },
+        {
+          "id": "serrure",
+          "label": {
+            "fr": "Les quatre roulettes",
+            "en": "The four wheels"
+          },
+          "gives": [
+            "tournevis",
+            "pince"
+          ],
+          "reply": [
+            {
+              "fr": "Clac. Le couvercle se lève. Il reste deux outils : un tournevis et une pince.",
+              "en": "Clack. The lid lifts. Two tools are left: a screwdriver and pliers."
+            }
+          ],
+          "wrong": {
+            "fr": "Les roulettes tournent, la boîte reste fermée.",
+            "en": "The wheels turn, the box stays shut."
+          },
+          "hints": [
+            {
+              "fr": "Le code est une année. L’étiquette de la boîte dit laquelle.",
+              "en": "The code is a year. The label of the box says which one."
+            },
+            {
+              "fr": "Les quatre autres appareils ont leur année gravée au dos. Compare-les.",
+              "en": "The four other machines have their year engraved on the back. Compare them."
+            },
+            {
+              "fr": "Le plus vieux est le téléphone. Mets 1, 9, 2, 7.",
+              "en": "The oldest is the telephone. Set 1, 9, 2, 7."
+            }
+          ],
+          "ask": {
+            "look": "dials",
+            "text": {
+              "fr": "Quatre roulettes de laiton, de 0 à 9.",
+              "en": "Four brass wheels, from 0 to 9."
+            },
+            "slots": [
+              {
+                "id": "r1",
+                "label": {
+                  "fr": "Première",
+                  "en": "First"
+                }
+              },
+              {
+                "id": "r2",
+                "label": {
+                  "fr": "Deuxième",
+                  "en": "Second"
+                }
+              },
+              {
+                "id": "r3",
+                "label": {
+                  "fr": "Troisième",
+                  "en": "Third"
+                }
+              },
+              {
+                "id": "r4",
+                "label": {
+                  "fr": "Quatrième",
+                  "en": "Fourth"
+                }
+              }
+            ],
+            "options": [
+              "0",
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6",
+              "7",
+              "8",
+              "9"
+            ],
+            "answer": {
+              "r1": "1",
+              "r2": "9",
+              "r3": "2",
+              "r4": "7"
+            },
+            "from": [
+              "regle-code",
+              "an-testeur",
+              "an-telephone",
+              "an-magneto",
+              "an-voyant"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "regle-code",
+                  "an-testeur",
+                  "an-telephone",
+                  "an-magneto",
+                  "an-voyant"
+                ],
+                "is": {
+                  "r1": "1",
+                  "r2": "9",
+                  "r3": "2",
+                  "r4": "7"
+                },
+                "text": {
+                  "fr": "Compare les quatre années. Le plus vieil appareil a la plus petite.",
+                  "en": "Compare the four years. The oldest machine has the smallest one."
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "cadran",
+          "label": {
+            "fr": "Le cadran",
+            "en": "The dial"
+          },
+          "reply": [
+            {
+              "unless": [
+                "tourner"
+              ],
+              "fr": "L’aiguille est couchée à gauche : pas de courant.",
+              "en": "The needle lies on the left: no power."
+            },
+            {
+              "when": [
+                "tourner"
+              ],
+              "fr": "L’aiguille tremble au milieu. Il y a du courant sur la ligne.",
+              "en": "The needle trembles in the middle. There is power on the line."
+            }
+          ]
+        },
+        {
+          "id": "plaque-testeur",
+          "label": {
+            "fr": "La plaque",
+            "en": "The plate"
+          },
+          "gives": [
+            "ligne-testeur"
+          ]
+        },
+        {
+          "id": "cote-testeur",
+          "label": {
+            "fr": "La petite plaque",
+            "en": "The small plate"
+          },
+          "gives": [
+            "repere-testeur"
+          ]
+        },
+        {
+          "id": "dos-testeur",
+          "label": {
+            "fr": "La gravure",
+            "en": "The engraving"
+          },
+          "gives": [
+            "an-testeur"
+          ]
+        },
+        {
+          "id": "vis-gauche",
+          "label": {
+            "fr": "La vis de gauche",
+            "en": "The screw on the left"
+          },
+          "needs": [
+            "tournevis"
+          ],
+          "locked": {
+            "fr": "Elle est serrée. Il faut un tournevis.",
+            "en": "It is tight. You need a screwdriver."
+          },
+          "reply": [
+            {
+              "unless": [
+                "vis-gauche",
+                "vis-droite"
+              ],
+              "fr": "La vis est sortie. Il en reste une.",
+              "en": "The screw is out. One is left."
+            },
+            {
+              "when": [
+                "vis-gauche",
+                "vis-droite"
+              ],
+              "fr": "La vis est sortie. Le couvercle ne tient plus.",
+              "en": "The screw is out. Nothing holds the cover now."
+            }
+          ]
+        },
+        {
+          "id": "vis-droite",
+          "label": {
+            "fr": "La vis de droite",
+            "en": "The screw on the right"
+          },
+          "needs": [
+            "tournevis"
+          ],
+          "locked": {
+            "fr": "Elle est serrée. Il faut un tournevis.",
+            "en": "It is tight. You need a screwdriver."
+          },
+          "reply": [
+            {
+              "unless": [
+                "vis-gauche",
+                "vis-droite"
+              ],
+              "fr": "La vis est sortie. Il en reste une.",
+              "en": "The screw is out. One is left."
+            },
+            {
+              "when": [
+                "vis-gauche",
+                "vis-droite"
+              ],
+              "fr": "La vis est sortie. Le couvercle ne tient plus.",
+              "en": "The screw is out. Nothing holds the cover now."
+            }
+          ]
+        },
+        {
+          "id": "couvercle",
+          "label": {
+            "fr": "Le couvercle",
+            "en": "The cover"
+          },
+          "needs": [
+            "vis-gauche",
+            "vis-droite"
+          ],
+          "locked": {
+            "fr": "Il ne bouge pas. Deux vis le tiennent.",
+            "en": "It does not move. Two screws hold it."
+          },
+          "reply": [
+            {
+              "fr": "Le couvercle s’enlève. Dedans, un tube de verre brille entre deux pinces.",
+              "en": "The cover comes off. Inside, a glass tube shines between two clips."
+            }
+          ]
+        },
+        {
+          "id": "prendre-fusible",
+          "label": {
+            "fr": "Le tube de verre",
+            "en": "The glass tube"
+          },
+          "needs": [
+            "couvercle"
+          ],
+          "gives": [
+            "fusible"
+          ],
+          "reply": [
+            {
+              "fr": "Clic. Le fusible est dans ton sac. Son fil est entier.",
+              "en": "Click. The fuse is in your bag. Its wire is whole."
+            }
+          ]
+        },
+        {
+          "id": "plaque-telephone",
+          "label": {
+            "fr": "La plaque",
+            "en": "The plate"
+          },
+          "gives": [
+            "ligne-telephone"
+          ]
+        },
+        {
+          "id": "cote-telephone",
+          "label": {
+            "fr": "La petite plaque",
+            "en": "The small plate"
+          },
+          "gives": [
+            "repere-telephone"
+          ]
+        },
+        {
+          "id": "dos-telephone",
+          "label": {
+            "fr": "La gravure",
+            "en": "The engraving"
+          },
+          "gives": [
+            "an-telephone"
+          ]
+        },
+        {
+          "id": "goupille",
+          "label": {
+            "fr": "La goupille",
+            "en": "The pin"
+          },
+          "uses": [
+            "pince"
+          ],
+          "reply": [
+            {
+              "fr": "La goupille glisse. Plus rien ne retient la manivelle.",
+              "en": "The pin slides out. Nothing holds the crank now."
+            }
+          ],
+          "wrong": {
+            "fr": "Une goupille traverse l’axe. Tes doigts sont trop gros pour la tirer.",
+            "en": "A pin goes through the axle. Your fingers are too big to pull it."
+          },
+          "hints": [
+            {
+              "fr": "Il faut tirer la goupille, avec un outil fin.",
+              "en": "The pin must be pulled, with a thin tool."
+            },
+            {
+              "fr": "Il y a deux outils dans la boîte à outils.",
+              "en": "There are two tools in the toolbox."
+            },
+            {
+              "fr": "Prends la pince dans ton sac, puis touche la goupille.",
+              "en": "Take the pliers from your bag, then touch the pin."
+            }
+          ]
+        },
+        {
+          "id": "prendre-manivelle",
+          "label": {
+            "fr": "La manivelle",
+            "en": "The crank"
+          },
+          "needs": [
+            "goupille"
+          ],
+          "locked": {
+            "fr": "Elle tourne dans le vide, mais elle ne sort pas : une goupille la retient.",
+            "en": "It turns freely, but it does not come off: a pin holds it."
+          },
+          "gives": [
+            "manivelle"
+          ],
+          "reply": [
+            {
+              "fr": "La manivelle vient d’un coup. Son trou est carré.",
+              "en": "The crank comes off at once. Its hole is square."
+            }
+          ]
+        },
+        {
+          "id": "plaque-magneto",
+          "label": {
+            "fr": "La grande plaque",
+            "en": "The large plate"
+          },
+          "gives": [
+            "mode-secours"
+          ]
+        },
+        {
+          "id": "dos-magneto",
+          "label": {
+            "fr": "La gravure",
+            "en": "The engraving"
+          },
+          "gives": [
+            "an-magneto"
+          ]
+        },
+        {
+          "id": "trappe",
+          "label": {
+            "fr": "La trappe",
+            "en": "The hatch"
+          },
+          "reply": [
+            {
+              "fr": "La trappe s’ouvre à la main. Derrière : deux pinces vides.",
+              "en": "The hatch opens by hand. Behind it: two empty clips."
+            }
+          ]
+        },
+        {
+          "id": "mettre-fusible",
+          "label": {
+            "fr": "Les deux pinces",
+            "en": "The two clips"
+          },
+          "needs": [
+            "trappe"
+          ],
+          "uses": [
+            "fusible"
+          ],
+          "reply": [
+            {
+              "fr": "Clic. Le fusible est en place.",
+              "en": "Click. The fuse is in place."
+            }
+          ],
+          "wrong": {
+            "fr": "Il manque une pièce entre les deux pinces, longue comme un doigt.",
+            "en": "A part is missing between the two clips, as long as a finger."
+          },
+          "hints": [
+            {
+              "fr": "Il faut un fusible dont le fil est entier.",
+              "en": "It takes a fuse whose wire is whole."
+            },
+            {
+              "fr": "Celui du voyant est mort. Un autre appareil en cache un.",
+              "en": "The one in the signal lamp is dead. Another machine hides one."
+            },
+            {
+              "fr": "Ouvre le dos du testeur avec le tournevis, prends le fusible, puis touche les pinces de la magnéto.",
+              "en": "Open the back of the tester with the screwdriver, take the fuse, then touch the clips of the magneto."
+            }
+          ]
+        },
+        {
+          "id": "mettre-manivelle",
+          "label": {
+            "fr": "L’axe carré",
+            "en": "The square axle"
+          },
+          "uses": [
+            "manivelle"
+          ],
+          "reply": [
+            {
+              "fr": "La manivelle entre juste. Même carré, même taille.",
+              "en": "The crank fits exactly. Same square, same size."
+            }
+          ],
+          "wrong": {
+            "fr": "Un bout d’axe carré dépasse. Quelque chose doit s’y emboîter.",
+            "en": "The end of a square axle sticks out. Something must fit on it."
+          },
+          "hints": [
+            {
+              "fr": "Il faut une manivelle à trou carré.",
+              "en": "It takes a crank with a square hole."
+            },
+            {
+              "fr": "Un autre appareil de l’établi en a une.",
+              "en": "Another machine on the bench has one."
+            },
+            {
+              "fr": "Enlève la manivelle du téléphone, puis touche l’axe de la magnéto.",
+              "en": "Take the crank off the telephone, then touch the axle of the magneto."
+            }
+          ]
+        },
+        {
+          "id": "tourner",
+          "label": {
+            "fr": "Tourner la manivelle",
+            "en": "Turn the crank"
+          },
+          "needs": [
+            "mettre-fusible",
+            "mettre-manivelle"
+          ],
+          "locked": {
+            "fr": "Il manque encore une pièce : relis la grande plaque.",
+            "en": "A part is still missing: read the large plate again."
+          },
+          "reply": [
+            {
+              "fr": "Dix tours. La magnéto ronfle, l’accumulateur se charge. Au loin, dans le hall, quelque chose claque et s’allume.",
+              "en": "Ten turns. The magneto hums, the battery charges. Far off, in the hall, something clacks and lights up."
+            }
+          ]
+        },
+        {
+          "id": "reprendre",
+          "label": {
+            "fr": "Reprendre la manivelle",
+            "en": "Take the crank back"
+          },
+          "needs": [
+            "tourner"
+          ],
+          "gives": [
+            "manivelle-chaude"
+          ],
+          "reply": [
+            {
+              "fr": "L’accumulateur est chargé. Tu reprends la manivelle, encore tiède.",
+              "en": "The battery is charged. You take the crank back, still warm."
+            }
+          ]
+        },
+        {
+          "id": "dos-voyant",
+          "label": {
+            "fr": "La gravure",
+            "en": "The engraving"
+          },
+          "gives": [
+            "an-voyant"
+          ]
+        },
+        {
+          "id": "fusible-mort",
+          "label": {
+            "fr": "Le tube de verre",
+            "en": "The glass tube"
+          },
+          "reply": [
+            {
+              "fr": "Un fusible. Son fil est fondu en deux : il est mort.",
+              "en": "A fuse. Its wire has melted in two: it is dead."
+            }
+          ]
+        },
+        {
+          "id": "globe",
+          "label": {
+            "fr": "Le globe rouge",
+            "en": "The red globe"
+          },
+          "reply": [
+            {
+              "fr": "Le globe se dévisse. Dessous, une petite ampoule, intacte.",
+              "en": "The globe unscrews. Under it, a small bulb, unbroken."
+            }
+          ]
+        },
+        {
+          "id": "prendre-ampoule",
+          "label": {
+            "fr": "La petite ampoule",
+            "en": "The small bulb"
+          },
+          "needs": [
+            "globe"
+          ],
+          "gives": [
+            "ampoule"
+          ],
+          "reply": [
+            {
+              "fr": "Un quart de tour. L’ampoule est dans ton sac.",
+              "en": "A quarter turn. The bulb is in your bag."
+            }
+          ]
+        },
+        {
+          "id": "rendre-manivelle",
+          "label": {
+            "fr": "L’axe du téléphone",
+            "en": "The axle of the telephone"
+          },
+          "needs": [
+            "brancher"
+          ],
+          "uses": [
+            "manivelle-chaude"
+          ],
+          "reply": [
+            {
+              "fr": "La manivelle retrouve sa place. Le téléphone sonne aussitôt.",
+              "en": "The crank is back in its place. The telephone rings at once."
+            }
+          ],
+          "wrong": {
+            "fr": "Sans sa manivelle, il ne peut pas répondre.",
+            "en": "Without its crank, it cannot answer."
+          },
+          "hints": [
+            {
+              "fr": "Le téléphone n’est pas entier.",
+              "en": "The telephone is not whole."
+            },
+            {
+              "fr": "Tu lui as pris une pièce pour la magnéto.",
+              "en": "You took a part from it for the magneto."
+            },
+            {
+              "fr": "Reprends la manivelle de la magnéto, puis touche l’axe du téléphone.",
+              "en": "Take the crank back from the magneto, then touch the axle of the telephone."
+            }
+          ]
+        },
+        {
+          "id": "decrocher",
+          "label": {
+            "fr": "Le combiné",
+            "en": "The handset"
+          },
+          "needs": [
+            "rendre-manivelle"
+          ],
+          "locked": {
+            "fr": "Tu décroches. Pas un souffle : rien n’est branché.",
+            "en": "You pick it up. Not a breath: nothing is connected."
+          },
+          "to": "appel-maud"
+        }
+      ]
+    },
+    {
+      "id": "hall",
+      "chapter": "inventaire",
+      "name": {
+        "fr": "Le hall",
+        "en": "The hall"
+      },
+      "picture": "hall",
+      "alt": {
+        "fr": "Un hall de pierre. Au mur, un grand tableau de prises et de câbles. Un registre ouvert sur un comptoir. La mer derrière la fenêtre.",
+        "en": "A stone hall. On the wall, a large board of sockets and cables. An open logbook on a counter. The sea behind the window."
+      },
+      "text": [
+        {
+          "unless": [
+            "tourner"
+          ],
+          "fr": "Le hall est noir. Ta lampe glisse sur un mur de prises : le tableau. Il est éteint.",
+          "en": "The hall is black. Your lamp slides over a wall of sockets: the switchboard. It is off."
+        },
+        {
+          "when": [
+            "tourner"
+          ],
+          "unless": [
+            "mettre-ampoule"
+          ],
+          "fr": "Le tableau ronronne. Trois de ses petites lampes brillent. À la quatrième place, il n’y a qu’un trou.",
+          "en": "The switchboard purrs. Three of its small lamps are shining. In the fourth place, there is only a hole."
+        },
+        {
+          "when": [
+            "mettre-ampoule"
+          ],
+          "unless": [
+            "brancher"
+          ],
+          "fr": "La quatrième lampe clignote, sans se lasser.",
+          "en": "The fourth lamp is blinking, and does not tire."
+        },
+        {
+          "when": [
+            "brancher"
+          ],
+          "fr": "Le câble est en place. Du côté de l’établi, le téléphone fait un petit bruit, comme s’il voulait sonner.",
+          "en": "The cable is in place. Over by the bench, the telephone makes a small noise, as if it wanted to ring."
+        }
+      ],
+      "steps": [
+        {
+          "id": "regle",
+          "label": {
+            "fr": "La règle, au mur",
+            "en": "The rule, on the wall"
+          },
+          "gives": [
+            "plan-tableau"
+          ]
+        },
+        {
+          "id": "mettre-ampoule",
+          "label": {
+            "fr": "Le trou sans lampe",
+            "en": "The hole without a lamp"
+          },
+          "needs": [
+            "tourner"
+          ],
+          "locked": {
+            "fr": "Un trou à vis, sous le chiffre 4. Le tableau est éteint.",
+            "en": "A screw hole, under the number 4. The switchboard is off."
+          },
+          "uses": [
+            "ampoule"
+          ],
+          "gives": [
+            "ligne-appelle"
+          ],
+          "reply": [
+            {
+              "fr": "Elle s’allume, s’éteint, se rallume. Quelqu’un appelle sur la ligne 4.",
+              "en": "It lights up, goes out, lights up again. Someone is calling on line 4."
+            }
+          ],
+          "wrong": {
+            "fr": "Il manque une petite ampoule à vis.",
+            "en": "A small bulb with a screw base is missing."
+          },
+          "hints": [
+            {
+              "fr": "Il faut une petite ampoule.",
+              "en": "It takes a small bulb."
+            },
+            {
+              "fr": "Un objet de l’établi est fait pour briller.",
+              "en": "One object on the bench is made to shine."
+            },
+            {
+              "fr": "Dévisse le globe rouge du voyant, prends l’ampoule, puis touche le trou.",
+              "en": "Unscrew the red globe of the signal lamp, take the bulb, then touch the hole."
+            }
+          ]
+        },
+        {
+          "id": "brancher",
+          "label": {
+            "fr": "Les câbles",
+            "en": "The cables"
+          },
+          "needs": [
+            "mettre-ampoule"
+          ],
+          "locked": {
+            "fr": "Quatre câbles pendent sous six prises. Lequel, et où ? Il faut d’abord savoir quelle ligne appelle.",
+            "en": "Four cables hang under six sockets. Which one, and where? First you must know which line is calling."
+          },
+          "reply": [
+            {
+              "fr": "La fiche entre d’un coup sec. La lampe cesse de clignoter : la ligne 4 est ouverte.",
+              "en": "The plug goes in with a sharp click. The lamp stops blinking: line 4 is open."
+            }
+          ],
+          "wrong": {
+            "fr": "Rien. Tu retires la fiche.",
+            "en": "Nothing. You pull the plug out."
+          },
+          "hints": [
+            {
+              "fr": "Il faut le câble et la prise de la ligne qui appelle.",
+              "en": "It takes the cable and the socket of the line that is calling."
+            },
+            {
+              "fr": "Un seul appareil de l’établi porte la ligne 4. Son repère est gravé sur un côté.",
+              "en": "Only one machine on the bench bears line 4. Its mark is engraved on one side."
+            },
+            {
+              "fr": "Le testeur porte L4 et K2-E4 : câble K2, prise E4.",
+              "en": "The tester bears L4 and K2-E4: cable K2, socket E4."
+            }
+          ],
+          "ask": {
+            "look": "pick",
+            "text": {
+              "fr": "Quel câble, dans quelle prise ?",
+              "en": "Which cable, in which socket?"
+            },
+            "slots": [
+              {
+                "id": "cable",
+                "label": {
+                  "fr": "Le câble",
+                  "en": "The cable"
+                },
+                "options": [
+                  "k1",
+                  "k2",
+                  "k3",
+                  "k4"
+                ]
+              },
+              {
+                "id": "prise",
+                "label": {
+                  "fr": "La prise",
+                  "en": "The socket"
+                },
+                "options": [
+                  "e1",
+                  "e2",
+                  "e3",
+                  "e4",
+                  "e5",
+                  "e6"
+                ]
+              }
+            ],
+            "words": {
+              "k1": {
+                "fr": "K1",
+                "en": "K1"
+              },
+              "k2": {
+                "fr": "K2",
+                "en": "K2"
+              },
+              "k3": {
+                "fr": "K3",
+                "en": "K3"
+              },
+              "k4": {
+                "fr": "K4",
+                "en": "K4"
+              },
+              "e1": {
+                "fr": "E1",
+                "en": "E1"
+              },
+              "e2": {
+                "fr": "E2",
+                "en": "E2"
+              },
+              "e3": {
+                "fr": "E3",
+                "en": "E3"
+              },
+              "e4": {
+                "fr": "E4",
+                "en": "E4"
+              },
+              "e5": {
+                "fr": "E5",
+                "en": "E5"
+              },
+              "e6": {
+                "fr": "E6",
+                "en": "E6"
+              }
+            },
+            "answer": {
+              "cable": "k2",
+              "prise": "e4"
+            },
+            "from": [
+              "plan-tableau",
+              "ligne-appelle",
+              "ligne-testeur",
+              "repere-testeur"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "plan-tableau",
+                  "ligne-appelle",
+                  "ligne-testeur",
+                  "repere-testeur"
+                ],
+                "is": {
+                  "cable": "k2",
+                  "prise": "e4"
+                },
+                "text": {
+                  "fr": "La ligne 4 appelle. Cherche l’appareil qui porte L4, et lis son côté.",
+                  "en": "Line 4 is calling. Look for the machine that bears L4, and read its side."
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "registre",
+          "label": {
+            "fr": "Le registre",
+            "en": "The logbook"
+          },
+          "gives": [
+            "registre-1989"
+          ]
+        },
+        {
+          "id": "fenetre",
+          "label": {
+            "fr": "La fenêtre",
+            "en": "The window"
+          },
+          "reply": [
+            {
+              "fr": "La mer est basse. Sur les rochers, une ligne d’algues montre jusqu’où elle monte : plus haut que la porte.",
+              "en": "The tide is low. On the rocks, a line of seaweed shows how high it comes: above the door."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "appel-maud",
+      "chapter": "appel",
+      "name": {
+        "fr": "Ligne 4",
+        "en": "Line 4"
+      },
+      "ending": "success",
+      "picture": "appel",
+      "alt": {
+        "fr": "Le combiné décroché, sous la lampe. Derrière la fenêtre, la mer et la lune.",
+        "en": "The handset off its hook, under the lamp. Behind the window, the sea and the moon."
+      },
+      "text": [
+        {
+          "by": "maud",
+          "fr": "« Ligne quatre. Enfin. »",
+          "en": "“Line four. At last.”"
+        },
+        {
+          "fr": "Une voix de femme, tout près. Elle continue avant que tu aies dit un mot.",
+          "en": "A woman’s voice, very near. She goes on before you have said a word."
+        },
+        {
+          "by": "maud",
+          "fr": "« Le fusible du testeur dans la magnéto : bonne idée. Je suis Maud Kerrien. La mer sera haute à six heures. D’ici là, il faut remettre la station en service. »",
+          "en": "“The fuse of the tester in the magneto: good idea. I am Maud Kerrien. The tide will be high at six. By then, the station must be running again.”"
+        },
+        {
+          "when": [
+            "registre-1989"
+          ],
+          "fr": "Kerrien. C’est la signature du registre : celle qui a coupé la ligne 4, de sa main.",
+          "en": "Kerrien. That is the signature in the logbook: the one who cut line 4, by her own hand."
+        },
+        {
+          "fr": "Tu regardes autour de toi. Comment sait-elle, pour le fusible ?",
+          "en": "You look around you. How does she know about the fuse?"
+        },
+        {
+          "fr": "Fin du premier chapitre.",
+          "en": "End of the first chapter."
+        }
+      ]
+    }
+  ],
+  "play": {
+    "format": 1,
+    "clock": {
+      "start": "none",
+      "minutes": 40,
+      "penalty": {
+        "answer": 2,
+        "object": 1,
+        "pair": 0
+      },
+      "hint": [
+        0,
+        1,
+        3
+      ],
+      "most": 5,
+      "end": {
+        "inTime": {
+          "fr": "La ligne 4 est ouverte, et la mer est encore basse.",
+          "en": "Line 4 is open, and the tide is still low."
+        },
+        "over": {
+          "fr": "La ligne 4 est ouverte. La mer a commencé à monter.",
+          "en": "Line 4 is open. The tide has begun to rise."
+        }
+      }
+    },
+    "rest": {
+      "scene": "hall",
+      "text": {
+        "fr": "Un bon moment pour une pause : la partie est gardée.",
+        "en": "A good moment for a break: your game is kept."
+      }
+    },
+    "benches": {
+      "etabli": [
+        {
+          "id": "coffre",
+          "name": {
+            "fr": "La boîte à outils",
+            "en": "The toolbox"
+          },
+          "faces": [
+            [
+              {
+                "unless": [
+                  "serrure"
+                ],
+                "fr": "Une boîte de chêne, cerclée de laiton. Quatre roulettes à chiffres la ferment.",
+                "en": "An oak box with brass bands. Four wheels with digits keep it shut."
+              },
+              {
+                "when": [
+                  "serrure"
+                ],
+                "fr": "La boîte est ouverte. Les roulettes disent 1927.",
+                "en": "The box is open. The wheels say 1927."
+              }
+            ],
+            [
+              {
+                "fr": "Une poignée de fer, et du chêne usé.",
+                "en": "An iron handle, and worn oak."
+              }
+            ],
+            [
+              {
+                "fr": "Une étiquette de papier, collée au dos.",
+                "en": "A paper label, stuck on the back."
+              }
+            ],
+            [
+              {
+                "fr": "Une poignée de fer. Rien d’autre.",
+                "en": "An iron handle. Nothing else."
+              }
+            ],
+            [
+              {
+                "unless": [
+                  "serrure"
+                ],
+                "fr": "Le couvercle, fermé.",
+                "en": "The lid, shut."
+              },
+              {
+                "when": [
+                  "serrure"
+                ],
+                "fr": "Le fond est tapissé de feutre. Il n’y a plus rien.",
+                "en": "The bottom is lined with felt. There is nothing left."
+              }
+            ]
+          ],
+          "on": {
+            "serrure": {
+              "face": 0,
+              "until": "serrure"
+            },
+            "etiquette": {
+              "face": 2
+            }
+          }
+        },
+        {
+          "id": "testeur",
+          "name": {
+            "fr": "Le testeur",
+            "en": "The tester"
+          },
+          "faces": [
+            [
+              {
+                "fr": "Un cadran rond, deux bornes, une plaque de laiton.",
+                "en": "A round dial, two terminals, a brass plate."
+              }
+            ],
+            [
+              {
+                "fr": "Du bois verni. Rien d’autre.",
+                "en": "Varnished wood. Nothing else."
+              }
+            ],
+            [
+              {
+                "unless": [
+                  "vis-gauche",
+                  "vis-droite"
+                ],
+                "fr": "Un couvercle de laiton gravé, tenu par des vis.",
+                "en": "An engraved brass cover, held by screws."
+              },
+              {
+                "when": [
+                  "vis-gauche",
+                  "vis-droite"
+                ],
+                "unless": [
+                  "couvercle"
+                ],
+                "fr": "Un couvercle de laiton gravé. Plus de vis.",
+                "en": "An engraved brass cover. No screws left."
+              },
+              {
+                "when": [
+                  "couvercle"
+                ],
+                "unless": [
+                  "prendre-fusible"
+                ],
+                "fr": "Le boîtier est ouvert. Un tube de verre tient dans deux pinces.",
+                "en": "The case is open. A glass tube sits in two clips."
+              },
+              {
+                "when": [
+                  "prendre-fusible"
+                ],
+                "fr": "Le boîtier est ouvert. Les deux pinces sont vides.",
+                "en": "The case is open. The two clips are empty."
+              }
+            ],
+            [
+              {
+                "fr": "Une petite plaque de laiton gravée.",
+                "en": "A small engraved brass plate."
+              }
+            ],
+            [
+              {
+                "fr": "Une poignée de cuir, usée au milieu.",
+                "en": "A leather handle, worn in the middle."
+              }
+            ]
+          ],
+          "on": {
+            "cadran": {
+              "face": 0
+            },
+            "plaque-testeur": {
+              "face": 0
+            },
+            "dos-testeur": {
+              "face": 2,
+              "until": "couvercle"
+            },
+            "vis-gauche": {
+              "face": 2,
+              "until": "vis-gauche"
+            },
+            "vis-droite": {
+              "face": 2,
+              "until": "vis-droite"
+            },
+            "couvercle": {
+              "face": 2,
+              "until": "couvercle"
+            },
+            "prendre-fusible": {
+              "face": 2,
+              "until": "prendre-fusible"
+            },
+            "cote-testeur": {
+              "face": 3
+            }
+          }
+        },
+        {
+          "id": "telephone",
+          "name": {
+            "fr": "Le téléphone",
+            "en": "The telephone"
+          },
+          "faces": [
+            [
+              {
+                "unless": [
+                  "rendre-manivelle"
+                ],
+                "fr": "Un téléphone sans cadran. Le combiné est sur son crochet. Une plaque de laiton.",
+                "en": "A telephone without a dial. The handset is on its hook. A brass plate."
+              },
+              {
+                "when": [
+                  "rendre-manivelle"
+                ],
+                "fr": "Le téléphone sonne. Le combiné tremble sur son crochet.",
+                "en": "The telephone is ringing. The handset trembles on its hook."
+              }
+            ],
+            [
+              {
+                "unless": [
+                  "goupille"
+                ],
+                "fr": "Une manivelle d’acier, retenue par une goupille.",
+                "en": "A steel crank, held by a pin."
+              },
+              {
+                "when": [
+                  "goupille"
+                ],
+                "unless": [
+                  "prendre-manivelle"
+                ],
+                "fr": "Une manivelle d’acier. La goupille est partie.",
+                "en": "A steel crank. The pin is gone."
+              },
+              {
+                "when": [
+                  "prendre-manivelle"
+                ],
+                "unless": [
+                  "rendre-manivelle"
+                ],
+                "fr": "Un bout d’axe carré, sans manivelle.",
+                "en": "The end of a square axle, without a crank."
+              },
+              {
+                "when": [
+                  "rendre-manivelle"
+                ],
+                "fr": "La manivelle est à sa place.",
+                "en": "The crank is in its place."
+              }
+            ],
+            [
+              {
+                "fr": "Une plaque gravée, vissée sous deux timbres de laiton.",
+                "en": "An engraved plate, under two brass bells."
+              }
+            ],
+            [
+              {
+                "fr": "Une petite plaque de laiton gravée.",
+                "en": "A small engraved brass plate."
+              }
+            ],
+            [
+              {
+                "fr": "Le combiné noir, froid et lourd.",
+                "en": "The black handset, cold and heavy."
+              }
+            ]
+          ],
+          "on": {
+            "plaque-telephone": {
+              "face": 0
+            },
+            "decrocher": {
+              "face": 0
+            },
+            "goupille": {
+              "face": 1,
+              "until": "goupille"
+            },
+            "prendre-manivelle": {
+              "face": 1,
+              "until": "prendre-manivelle"
+            },
+            "rendre-manivelle": {
+              "face": 1,
+              "until": "rendre-manivelle"
+            },
+            "dos-telephone": {
+              "face": 2
+            },
+            "cote-telephone": {
+              "face": 3
+            }
+          }
+        },
+        {
+          "id": "magneto",
+          "name": {
+            "fr": "La magnéto",
+            "en": "The magneto"
+          },
+          "faces": [
+            [
+              {
+                "fr": "Un gros aimant d’acier en arche, une bobine de cuivre. Une plaque gravée.",
+                "en": "A large arch of magnet steel, a coil of copper. An engraved plate."
+              }
+            ],
+            [
+              {
+                "unless": [
+                  "mettre-manivelle"
+                ],
+                "fr": "Un bout d’axe carré dépasse.",
+                "en": "The end of a square axle sticks out."
+              },
+              {
+                "when": [
+                  "mettre-manivelle"
+                ],
+                "unless": [
+                  "reprendre"
+                ],
+                "fr": "La manivelle est sur son axe.",
+                "en": "The crank is on its axle."
+              },
+              {
+                "when": [
+                  "reprendre"
+                ],
+                "fr": "L’axe carré, tiède.",
+                "en": "The square axle, still warm."
+              }
+            ],
+            [
+              {
+                "fr": "Un socle de bois, une gravure.",
+                "en": "A wooden base, an engraving."
+              }
+            ],
+            [
+              {
+                "unless": [
+                  "trappe"
+                ],
+                "fr": "Une petite trappe de laiton, avec un bouton.",
+                "en": "A small brass hatch, with a knob."
+              },
+              {
+                "when": [
+                  "trappe"
+                ],
+                "unless": [
+                  "mettre-fusible"
+                ],
+                "fr": "La trappe est ouverte sur deux pinces vides.",
+                "en": "The hatch is open on two empty clips."
+              },
+              {
+                "when": [
+                  "mettre-fusible"
+                ],
+                "fr": "Le fusible est en place entre ses pinces.",
+                "en": "The fuse is in place between its clips."
+              }
+            ],
+            [
+              {
+                "fr": "L’aimant, vu de haut. La bobine passe dessous.",
+                "en": "The magnet, seen from above. The coil runs under it."
+              }
+            ]
+          ],
+          "on": {
+            "plaque-magneto": {
+              "face": 0
+            },
+            "mettre-manivelle": {
+              "face": 1,
+              "until": "mettre-manivelle"
+            },
+            "tourner": {
+              "face": 1,
+              "until": "tourner"
+            },
+            "reprendre": {
+              "face": 1,
+              "until": "reprendre"
+            },
+            "dos-magneto": {
+              "face": 2
+            },
+            "trappe": {
+              "face": 3,
+              "until": "trappe"
+            },
+            "mettre-fusible": {
+              "face": 3,
+              "until": "mettre-fusible"
+            }
+          }
+        },
+        {
+          "id": "voyant",
+          "name": {
+            "fr": "Le voyant",
+            "en": "The signal lamp"
+          },
+          "faces": [
+            [
+              {
+                "unless": [
+                  "globe"
+                ],
+                "fr": "Un globe rouge sur un socle rond. Devant, un tube de verre dans deux pinces.",
+                "en": "A red globe on a round base. In front, a glass tube in two clips."
+              },
+              {
+                "when": [
+                  "globe"
+                ],
+                "unless": [
+                  "prendre-ampoule"
+                ],
+                "fr": "Le globe est parti. Une petite ampoule est vissée dessous.",
+                "en": "The globe is gone. A small bulb is screwed in under it."
+              },
+              {
+                "when": [
+                  "prendre-ampoule"
+                ],
+                "fr": "Une douille vide. Devant, un tube de verre dans deux pinces.",
+                "en": "An empty lamp holder. In front, a glass tube in two clips."
+              }
+            ],
+            [
+              {
+                "fr": "Un socle rond, cerclé de laiton.",
+                "en": "A round base with a brass ring."
+              }
+            ],
+            [
+              {
+                "fr": "Une plaque gravée sur le socle.",
+                "en": "An engraved plate on the base."
+              }
+            ],
+            [
+              {
+                "fr": "Un socle rond, cerclé de laiton.",
+                "en": "A round base with a brass ring."
+              }
+            ],
+            [
+              {
+                "unless": [
+                  "globe"
+                ],
+                "fr": "Le globe, vu de haut.",
+                "en": "The globe, seen from above."
+              },
+              {
+                "when": [
+                  "globe"
+                ],
+                "fr": "La douille de laiton, vue de haut.",
+                "en": "The brass lamp holder, seen from above."
+              }
+            ]
+          ],
+          "on": {
+            "globe": {
+              "face": 0,
+              "until": "globe"
+            },
+            "prendre-ampoule": {
+              "face": 0,
+              "until": "prendre-ampoule"
+            },
+            "fusible-mort": {
+              "face": 0
+            },
+            "dos-voyant": {
+              "face": 2
+            }
+          }
+        }
+      ]
+    }
+  }
+}

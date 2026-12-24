@@ -1,40 +1,11 @@
-/** Two things of the bench: the line tester, with its cover, its screws and its fuse, and the signal lamp that lacks one. In metres, about four times life size: the lights of the tables are made for that. */
-import type { Color } from '../gl/types';
-import { lathe, type Mesh, plate, type Point2 } from '../gl3d/shapes';
-import { tube } from '../gl3d/surfaces';
-import type { Mood } from '../gl3d/moods';
-import type { Renderer3D, Vec3 } from '../gl3d/types';
-import { brushed, engraved, groove } from './engraving';
+/** The line tester, with its cover, its screws and its fuse, and the signal lamp. In metres, about four times life size: the lights of the tables are made for that. */
+import { lathe, plate, type Point2 } from '../../../gl3d/shapes';
+import { tube } from '../../../gl3d/surfaces';
+import type { Renderer3D, Vec3 } from '../../../gl3d/types';
+import { brushed, engraved, groove } from '../../../bench/engraving';
+import { ARCH, cut, onWall, PAINT, rounded } from './shared';
 
-const rgb = (hex: string, alpha = 1): Color => [...[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255), alpha] as unknown as Color;
-export const PAINT = {
-  walnut: rgb('#5a3420'), dark: rgb('#4a2916'), brass: rgb('#c89c52'), cut: rgb('#7d5a22'), black: rgb('#1d1c1f'), ivory: rgb('#efe3c4'), ink: rgb('#2a2320'), red: rgb('#a3271f'),
-  felt: rgb('#2b3b36'), wine: rgb('#4c2529'), oak: rgb('#3a281c'), steel: rgb('#b8bcc2'), washer: rgb('#7d7f84'), glass: rgb('#cfe6ea', 0.28), jewel: rgb('#7d1a0e'), lit: rgb('#ff8a1f'), leather: rgb('#3a2018'), bakelite: rgb('#3b1712'),
-};
-/** One lamp over the shoulder, the rest of the room in the dark. For a look that `follows`: it stays with the eye, and it is the thing that turns under it. */
-export const LAMPLIGHT: Mood = {
-  key: { direction: [-0.5, 0.74, 0.46], color: [2.7, 2.05, 1.35], soft: 0.06 },
-  shadow: 1,
-  pool: { full: 2.4, end: 7.5, rest: 0.03 },
-  sky: [0.17, 0.17, 0.178],
-  bounce: [0.2, 0.15, 0.11],
-  rim: { direction: [0.7, 0.35, -0.62], color: [0.8, 0.95, 1.2] },
-  window: { direction: [-0.42, -0.12, 0.9], outer: 0.7, inner: 0.99, color: [1.3, 1.16, 0.95] },
-  occlusion: { radius: 0.45, strength: 0.9 },
-  exposure: 1,
-  saturation: 0.98,
-  vignette: 0.5,
-  shine: 0,
-  backdrop: { top: [0.014, 0.012, 0.012], middle: [0.035, 0.027, 0.022], bottom: [0.022, 0.017, 0.014], horizon: 0.3 },
-};
 export const HALF = { x: 1.7, y: 1.1, z: 0.68 };
-
-const rounded = (w: number, h: number, r: number): Point2[] => [[w - r, -h, -90], [w, h - r, 0], [-w + r, h, 90], [-w, -h + r, 180]].flatMap(([, , from], corner) => {
-  const [cx, cy] = [[w - r, -h + r], [w - r, h - r], [-w + r, h - r], [-w + r, -h + r]][corner];
-  return [0, 1, 2, 3, 4].map((i): Point2 => { const a = ((from + i * 22.5) * Math.PI) / 180; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
-});
-
-const ARCH = Array.from({ length: 23 }, (_, i) => Math.min(Math.PI - 1e-9, (i / 22) * Math.PI));
 
 let made: ReturnType<typeof make> | undefined;
 const make = () => ({
@@ -61,8 +32,12 @@ const make = () => ({
   serial: engraved('N 0417', 0.2),
   year: engraved('1961', 0.13),
   mark: engraved('K2-E4', 0.15),
+  lampYear: engraved('1952', 0.17),
+  bulb: lathe([[0, 0], [0.07, 0.02], [0.13, 0.1], [0.15, 0.2], [0.12, 0.3], [0.06, 0.35], [0, 0.36]], 24),
+  thread: lathe([[0, 0], [0.05, 0], ...Array.from({ length: 8 }, (_, i): Point2 => [i % 2 ? 0.082 : 0.07, 0.02 + i * 0.015]), [0.07, 0.14], [0, 0.14]], 20),
+  wire: tube([[-0.05, 0, 0], [-0.03, 0.1, 0], [0, 0.06, 0], [0.03, 0.1, 0], [0.05, 0, 0]], 0.005, 5),
   handle: tube(ARCH.map((a): Vec3 => [-0.62 * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.6, 0.31 * Math.sin(a) ** 0.6, 0]), ARCH.map((a) => 0.04 + 0.035 * Math.sin(a) ** 3), 18),
-  coil: tube(Array.from({ length: 73 }, (_, i): Vec3 => [-0.3 + i / 120, Math.sin(i * 0.7) * 0.045, Math.cos(i * 0.7) * 0.045]), 0.008, 5),
+  coil: tube(Array.from({ length: 73 }, (_, i): Vec3 => [-0.48 + i / 75, Math.sin(i * 0.7) * 0.045, Math.cos(i * 0.7) * 0.045]), 0.008, 5),
   clip: plate([[-0.17, 0.18], [-0.115, 0.09], [-0.138, 0], [-0.1, -0.1], [0, -0.14], [0.1, -0.1], [0.138, 0], [0.115, 0.09], [0.17, 0.18], [0.145, 0.19], [0.09, 0.09], [0.114, 0], [0.08, -0.08], [0, -0.112], [-0.08, -0.08], [-0.114, 0], [-0.09, 0.09], [-0.145, 0.19]], 0.1, 0.004),
   cap: lathe([[0, 0], [0.1, 0], [0.112, 0.015], [0.112, 0.15], [0.1, 0.165], [0, 0.165]], 24),
   dome: lathe([[0.34, 0], [0.33, 0.12], [0.27, 0.25], [0.17, 0.35], [0.08, 0.39], [0, 0.4]], 24),
@@ -72,50 +47,23 @@ const make = () => ({
 });
 const shapes = () => (made ??= make());
 
-/** What faces z is turned towards y: the turned things stand on a wall. */
-const onWall = (r3: Renderer3D, x: number, y: number, z: number, draw: () => void, spin = 0) => {
-  r3.push();
-  r3.translate(x, y, z);
-  r3.rotateX(Math.PI / 2);
-  if (spin) r3.rotateY(spin);
-  draw();
-  r3.pop();
-};
-const cut = (r3: Renderer3D, mesh: Mesh, x: number, y: number, z: number, color = PAINT.cut) => {
-  r3.material('brass');
-  r3.mesh(mesh, x, y, z + 0.004, color);
-};
-
-/** The wood of the bench, with the mat where the things stand, its top at `y` 0. */
-export function drawBench(r3: Renderer3D): void {
-  for (let i = -5; i <= 5; i++) {
-    r3.material('varnish', i + 7);
-    r3.box(0, -0.3, i * 1.55, 24, 0.5, 1.53, PAINT.oak, 0.02);
-  }
-  r3.material('felt', 3);
-  r3.box(0, -0.03, 0, 5.4, 0.06, 4, PAINT.felt, 0.03);
-}
-
 /** A glass fuse lying along x. */
-export function drawFuse(r3: Renderer3D, warm = 0): void {
+export function drawFuse(r3: Renderer3D, dead = false): void {
   const { cap, coil } = shapes();
   r3.material('brass');
   for (const side of [-1, 1]) {
     r3.push();
-    r3.translate(side * 0.47, 0, 0);
+    r3.translate(side * 0.64, 0, 0);
     r3.rotateZ(side * Math.PI / 2);
     r3.mesh(cap, 0, -0.165, 0, PAINT.brass);
     r3.pop();
   }
-  r3.push();
-  r3.material('steel');
-  r3.glow(warm);
-  r3.mesh(coil, 0, 0, 0, warm ? PAINT.lit : PAINT.steel);
-  r3.pop();
+  r3.material(dead ? 'matte' : 'steel');
+  r3.mesh(coil, 0, 0, 0, dead ? PAINT.ink : PAINT.steel);
   r3.push();
   r3.rotateZ(Math.PI / 2);
   r3.material('glass');
-  r3.cylinder(0, 0, 0, 0.092, 0.68, PAINT.glass);
+  r3.cylinder(0, 0, 0, 0.092, 1, PAINT.glass);
   r3.pop();
 }
 
@@ -124,10 +72,12 @@ export interface TesterState {
   screws: readonly [number, number];
   cover: number;
   fuse: number;
+  /** 0: no power. */
+  needle: number;
 }
 
 /** Stands on `y` 0, its front towards z. */
-export function drawTester(r3: Renderer3D, { screws, cover, fuse }: TesterState): void {
+export function drawTester(r3: Renderer3D, { screws, cover, fuse, needle }: TesterState): void {
   const its = shapes();
   const { x, y, z } = HALF;
   const wall = 0.12;
@@ -167,7 +117,7 @@ export function drawTester(r3: Renderer3D, { screws, cover, fuse }: TesterState)
   r3.mesh(its.arc, 0, 0, 0.004, PAINT.ink);
   r3.push();
   r3.translate(0, -0.12, 0.02);
-  r3.rotateZ(1.05);
+  r3.rotateZ(1.05 - needle * 1.05);
   r3.material('enamel');
   r3.box(0, 0.2, 0, 0.018, 0.44, 0.012, PAINT.red, 0);
   r3.pop();
@@ -257,8 +207,8 @@ export function drawTester(r3: Renderer3D, { screws, cover, fuse }: TesterState)
   r3.pop();
 }
 
-/** The signal lamp. `fuse` from 0, away, to 1, in its clips; then it shines. */
-export function drawSignal(r3: Renderer3D, { fuse, lit }: { fuse: number; lit: number }): void {
+/** The signal lamp. `globe` and `bulb`: from 0, in their place, to 1, taken. Its fuse is dead. */
+export function drawSignal(r3: Renderer3D, { globe, bulb }: { globe: number; bulb: number }): void {
   const its = shapes();
   r3.material('ceramic');
   r3.mesh(its.base, 0, 0, 0, PAINT.bakelite);
@@ -269,28 +219,54 @@ export function drawSignal(r3: Renderer3D, { fuse, lit }: { fuse: number; lit: n
   r3.translate(0, 0.46, -0.32);
   r3.material('brass');
   r3.mesh(its.collar, 0, 0, 0, PAINT.brass);
-  r3.push();
-  r3.material('glass');
-  r3.glow(lit * 0.4);
-  r3.mesh(its.dome, 0, 0.1, 0, lit > 0.5 ? PAINT.lit : PAINT.jewel);
+  r3.mesh(its.socket, 0, 0.02, 0, PAINT.brass);
+  if (globe && bulb < 1) {
+    r3.push();
+    r3.translate(0, bulb * 1.2, 0);
+    r3.mesh(its.thread, 0, 0.06, 0, PAINT.brass);
+    r3.material('steel');
+    r3.mesh(its.wire, 0, 0.3, 0, PAINT.steel);
+    r3.material('glass');
+    r3.mesh(its.bulb, 0, 0.17, 0, PAINT.glass);
+    r3.pop();
+  }
+  if (globe < 1) {
+    r3.push();
+    r3.translate(globe * 0.5, globe * 2.4, 0);
+    r3.rotateY(-globe * 9);
+    r3.material('ceramic');
+    r3.mesh(its.dome, 0, 0.1, 0, PAINT.jewel);
+    r3.pop();
+  }
   r3.pop();
-  if (lit) r3.halo(0, 0.3, 0, 2.6, [1, 0.62, 0.22, 0.5 * lit]);
+  // The year, on a small plate that leans at the back.
+  r3.push();
+  r3.rotateY(Math.PI);
+  r3.translate(0, 0.5, 0.86);
+  r3.rotateX(-0.95);
+  r3.material('brass');
+  r3.mesh(its.small, 0, 0, 0, PAINT.brass);
+  r3.mesh(its.smallFace, 0, 0, 0.0165, PAINT.brass);
+  cut(r3, its.lampYear, 0, 0, 0.016);
   r3.pop();
   r3.push();
   r3.translate(0, 0.62, 0.55);
   r3.material('ceramic');
   r3.box(0, -0.12, 0, 1.5, 0.1, 0.4, PAINT.ivory, 0.03);
+  drawClips(r3);
+  r3.translate(0, 0.05, 0);
+  drawFuse(r3, true);
+  r3.pop();
+}
+
+/** Two clips that hold a fuse along x, open towards y. */
+export function drawClips(r3: Renderer3D): void {
   r3.material('brass');
   for (const side of [-1, 1]) {
     r3.push();
     r3.translate(side * 0.55, 0.05, 0);
     r3.rotateY(Math.PI / 2);
-    r3.mesh(its.clip, 0, 0, 0, PAINT.brass);
+    r3.mesh(shapes().clip, 0, 0, 0, PAINT.brass);
     r3.pop();
   }
-  if (fuse > 0) {
-    r3.translate(0, 0.05 + (1 - fuse) * 1.5, (1 - fuse) * 0.8);
-    drawFuse(r3, lit * 0.8);
-  }
-  r3.pop();
 }
