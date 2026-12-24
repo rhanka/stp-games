@@ -6,7 +6,7 @@ import { createRecordingRenderer } from '../../core/testing';
 import { project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
-import { FIELD_HEIGHT, VIEW } from './layout';
+import { FIELD_HEIGHT, layoutFor, VIEW } from './layout';
 import { COLUMNS, createWorld, ensureRows, type Meadow } from './rules';
 import { createStage } from './stage';
 import { module } from './testing';
@@ -59,6 +59,21 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
             });
           }
         }
+      }
+    }
+  });
+
+  it('goes on under the buttons: the renderer stops a scene sharply where its area ends inside the box', () => {
+    for (const world of WORLDS) {
+      const { draw, view } = open(slant, world, 1, 40);
+      for (const turned of [false, true]) {
+        // The screen turned, then turned back: the camera is made again.
+        if (turned) {
+          view.fit(layoutFor({ width: 915, height: 412, wide: true, over: { left: 0, right: 0 } }));
+          view.fit(layoutFor({ ...VIEW, wide: false, over: { left: 0, right: 0 } }));
+        }
+        const { area } = draw(PHONES[0].free).camera!.views[0];
+        expect([area.x, area.y, area.width, area.height], world.id).toEqual([0, 0, VIEW.width, VIEW.height]);
       }
     }
   });

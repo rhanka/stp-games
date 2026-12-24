@@ -240,18 +240,25 @@ export function createView3D(world: World, init: ViewInit): View3D {
   let landSide = landWidth();
   /** On the ground, from the hero to the target: what this box takes from the upright one. */
   let nearer = LEAD - sight.lead;
+  /** The whole box over the field above the buttons, for a world that goes on under them: the renderer stops a scene where its area ends. */
+  const taller = () => (filled() ? VIEW.height / FIELD_HEIGHT : 1);
+  /** The field keeps its place: what is more is below. */
+  const lift = () => {
+    camera.views[0].projection[9] = 1 / taller() - 1;
+  };
   const cameraFor = () => createPerspectiveCamera(layout, {
-    area: { x: 0, y: 0, width: layout.width, height: layout.wide ? layout.height : FIELD_HEIGHT },
+    area: { x: 0, y: 0, width: layout.width, height: layout.wide ? layout.height : FIELD_HEIGHT * taller() },
     target: [MIDDLE, 0, -sight.lead],
     distance: sight.distance,
     pitch: sight.pitch,
     yaw: yaw(),
-    fov: sight.fov,
+    fov: 2 * Math.atan(Math.tan(sight.fov / 2) * taller()),
     near: sight.distance * 0.4,
     far: sight.distance + (full ? 40 : 24),
     speed: 7,
   });
   let camera = cameraFor();
+  lift();
   const models = buildModels(data, look, hero, hat);
   const pose = createPose();
   const wings = createPose();
@@ -1175,6 +1182,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (aloft === turned) return;
     turned = aloft;
     camera.turnTo(yaw(), sight.pitch + HIGH.pitch * aloft);
+    lift();
   };
 
   return {
@@ -1184,6 +1192,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       nearer = LEAD - sight.lead;
       landSide = landWidth();
       camera = cameraFor();
+      lift();
       camera.moveTo(goalX(), goalY(), goalZ(stage.rush));
       turned = 0;
       turnCamera();
