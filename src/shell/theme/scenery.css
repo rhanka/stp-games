@@ -101,6 +101,26 @@ body:has(.page) {
   padding: 0;
 }
 
+.g-age legend {
+  float: left; /* a line of its own, in the order of the others */
+  flex: 0 0 100%;
+  padding: 0;
+  color: var(--st-semantic-game-room-text); /* straight on the ground of the room */
+  font: 700 1rem/1.5rem var(--st-semantic-game-font-label);
+}
+
+/* On a phone, that line takes its height from the space around the rows: the first game stays whole on the first screen. */
+@media (max-width: 40rem) {
+  .g-notes:has(.g-age) {
+    padding-block: .25rem .375rem;
+  }
+
+  .g-age legend {
+    font-size: .875rem;
+    line-height: 1rem;
+  }
+}
+
 .g-age .g-chip {
   padding-inline: 0;
   white-space: nowrap;
@@ -711,6 +731,7 @@ body:has(.page) {
   }
 
   .g-quick {
+    align-self: end; /* in line with the ages, under their name */
     align-items: center;
     justify-content: start;
   }

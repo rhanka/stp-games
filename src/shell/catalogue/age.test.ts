@@ -67,6 +67,6 @@ describe('with an age', () => {
     expect(cards.map(({ meta }) => agesOf(meta))).toEqual(['De 3 à 10 ans', 'À partir de 13 ans', 'De 11 à 14 ans', null]);
     expect(cards.map(({ meta }) => agesShort(meta))).toEqual(['3-10', '13+', '11-14', null]);
     expect([undefined, ...AGES].map((band) => choiceOf(band).name)).toEqual(['Tous, tous les âges', '3-6, de 3 à 6 ans', '7-10, de 7 à 10 ans', 'Ados, de 11 à 14 ans', '15+, à partir de 15 ans']);
-    expect(AGES.map(ageName)).toEqual(['De 3 à 6 ans', 'De 7 à 10 ans', 'Ados', 'À partir de 15 ans']);
+    expect(AGES.map(ageName)).toEqual(['De 3 à 6 ans', 'De 7 à 10 ans', 'Ados', '15 ans et +']);
   });
 });
