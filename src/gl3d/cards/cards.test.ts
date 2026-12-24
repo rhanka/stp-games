@@ -8,7 +8,7 @@ import { type CardPose, type CardShape, createCast, createPose, drawBody, drawCa
 import { createMotion, floorOf } from './motion';
 import { cardAt } from './pick';
 import { LETTERS as NAMES } from '../../games/paires/letters';
-import { LETTERS as RANKS } from '../../games/solitaire/letters';
+import { LETTERS as RANKS } from '../../patience/letters';
 import { type Letters, type Print, print, prints, readGlyph } from './print';
 
 const SHAPE: CardShape = { width: 1.8, length: 2.34, thickness: 0.13, radius: 0.2 };

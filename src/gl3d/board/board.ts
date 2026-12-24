@@ -4,127 +4,26 @@
  */
 import type { Color } from '../../gl/types';
 import type { Material } from '../materials';
-import { createOrbit, type Orbit, type OrbitInit } from '../orbit';
 import { project } from '../picking';
 import { ALARM, BEHIND, PLANKS, UNDER, WOODS, drawThings } from '../places/table';
-import type { StageCamera } from '../stage';
-import type { Area, Camera, MutableVec3, Renderer3D, Vec3 } from '../types';
+import type { MutableVec3, Renderer3D, Vec3 } from '../types';
+import { type BoardCamera, type BoardSize, HIGH_RIM, SEATED_RIM, THICKNESS } from './camera';
 import type { ShownPiece } from './playback';
 
-export interface BoardSize {
-  readonly columns: number;
-  readonly rows: number;
-}
+export { type BoardCamera, type BoardCameraInit, type BoardSize, createBoardCamera, createSeatedCamera, type SeatedCameraInit } from './camera';
 
-/** From above, the frame is thin: on a phone the width belongs to the squares. A seated player sees more of it. */
-const HIGH_RIM = 0.1;
-const SEATED_RIM = 0.26;
-const THICKNESS = 0.42;
 /** Height of the table under it. */
 export const TABLE_TOP = -THICKNESS;
-/** From above: high enough to see the square behind a piece, low enough to know the piece by its outline. */
-const HIGH_PITCH = (55 * Math.PI) / 180;
-/** Tallest piece that stays in view on the last row, in squares. */
-const TALLEST = 1.42;
-/** Of a player on a chair: the far edge of the board is a quarter shorter than the near one. Lower, tall pieces hide too much. */
-const SEATED_PITCH = (54 * Math.PI) / 180;
-const SEATED_CONVERGE = 0.75;
 
 const foot: MutableVec3 = [0, 0, 0];
+/** Where the far edge of the table is drawn in the base view, in logical units. It stays there when the eye goes down. */
+export function horizonOf({ base, behind }: BoardCamera): number {
+  project(base, 0, TABLE_TOP, -(behind + BEHIND), foot);
+  return foot[1];
+}
 
 export const columnX = ({ columns }: BoardSize, column: number): number => column - (columns - 1) / 2;
 export const rowZ = ({ rows }: BoardSize, row: number): number => row - (rows - 1) / 2;
-
-/** The camera of a board, which the player turns. See `Orbit`. */
-export interface BoardCamera extends Orbit, Camera {
-  /** Width of the frame that this camera leaves in view around the squares. */
-  readonly rim: number;
-  /** Where the far edge of the table is drawn in the base view, in logical units. It stays there when the eye goes down. */
-  readonly horizon: number;
-  /** From the middle to the far side of the board, as the things of the table count it. */
-  readonly behind: number;
-  /** The base view of the player at the front. */
-  readonly base: StageCamera;
-  /** The one of the scene, before it becomes flat. */
-  readonly lens: number;
-  /**
-   * Fills another part of the view, from now on: what the page leaves free can be wider than the view. `view`: when the view itself has another size,
-   * on a screen held flat. Make `seatColors` again after it.
-   */
-  fitTo(area: Area, view?: ViewSize): void;
-}
-
-type ViewSize = { width: number; height: number };
-
-export interface BoardCameraInit extends Pick<OrbitInit, 'back' | 'arrives' | 'flat'> {
-  /** Part of the view for the board, its frame and its pieces. The arc needs 44 more under it. */
-  fit: Area;
-  /** Of the tallest piece, in squares. Default: 1.42. */
-  tallest?: number;
-  /** Room for what stands high: the things of the table are this far from the middle, and 2 to 7 more. Default: half of the rows. */
-  behind?: number;
-}
-
-/** Of a frame seen by its corner: the corners stick out, so less of them stays in view and the squares keep their size. */
-const CORNER = 0.6;
-
-function createCamera(first: ViewSize, size: BoardSize, init: BoardCameraInit, rim: number, pitch: number, converge: number): BoardCamera {
-  const view = { width: first.width, height: first.height };
-  const { fit, tallest = TALLEST, behind = size.rows / 2, ...rest } = init;
-  const free = { ...fit };
-  // The corners of the frame, on top and at the foot, then the heads of four pieces. Reused at each turn.
-  const points: MutableVec3[] = Array.from({ length: 12 }, (_, i) => [0, i < 4 ? 0 : i < 8 ? -THICKNESS : tallest, 0]);
-  const orbit = createOrbit({
-    view,
-    free,
-    points(yaw) {
-      const shown = rim * (1 - CORNER * Math.sin(2 * yaw) ** 2);
-      for (let i = 0; i < points.length; i++) {
-        const out = i < 8 ? shown : -0.2;
-        points[i][0] = (i & 1 ? 1 : -1) * (size.columns / 2 + out);
-        points[i][2] = (i & 2 ? 1 : -1) * (size.rows / 2 + out);
-      }
-      return points;
-    },
-    pitch,
-    converge,
-    depth: size.rows + 2 * rim,
-    ...rest,
-  });
-  // The base view of the player at the front, whatever is shown first.
-  const base = createOrbit({ view, free, points: () => points, pitch, converge, depth: size.rows + 2 * rim });
-  const camera = Object.assign(orbit, {
-    views: orbit.camera.views, rim, behind, horizon: 0, base: base.camera, lens: base.camera.pose.lens,
-    fitTo(area: Area, next?: ViewSize) {
-      Object.assign(free, area);
-      if (next) for (const box of [view, orbit.camera.views[0].area, base.camera.views[0].area]) Object.assign(box, { width: next.width, height: next.height });
-      orbit.update(0, false);
-      base.update(0, true);
-      look();
-    },
-  });
-  const look = () => {
-    project(base.camera, 0, -THICKNESS, -(behind + BEHIND), foot);
-    camera.horizon = foot[1];
-  };
-  look();
-  return camera;
-}
-
-/** The board from above, with parallel lines: every square keeps the same size on the screen, near or far. */
-export const createBoardCamera = (view: ViewSize, size: BoardSize, init: BoardCameraInit): BoardCamera =>
-  createCamera(view, size, init, HIGH_RIM, HIGH_PITCH, 1);
-
-export interface SeatedCameraInit extends BoardCameraInit {
-  /** Height of the eye above the horizon, in radians. Default: 54 degrees, for tall pieces. */
-  pitch?: number;
-  /** Far edge of the board / near edge. Default: 0.75. */
-  converge?: number;
-}
-
-/** The board as a player sees it from a chair, in perspective: the near edge, frame included, takes the width of `fit`. */
-export const createSeatedCamera = (view: ViewSize, size: BoardSize, { pitch = SEATED_PITCH, converge = SEATED_CONVERGE, ...init }: SeatedCameraInit): BoardCamera =>
-  createCamera(view, size, init, SEATED_RIM, pitch, converge);
 
 // Over the scene ---------------------------------------------------------------------------------------------------
 
@@ -255,7 +154,7 @@ export function drawTable(r3: Renderer3D, camera: BoardCamera, size: BoardSize, 
   const { free } = r3;
   // From above, there is no wall: the table is everywhere.
   const seated = camera.rim >= SEATED_RIM;
-  const horizon = seated ? camera.horizon : Math.min(free.y, 0) - UNDER_CONTROLS;
+  const horizon = seated ? horizonOf(camera) : Math.min(free.y, 0) - UNDER_CONTROLS;
   // The far edge keeps its height on the screen when the eye goes up or down: the table is as long as it takes, and as wide.
   const near = Math.max(size.rows / 2 + TABLE_NEAR, inFront(Math.max(r3.height, free.y + free.height) + UNDER_CONTROLS));
   const far = Math.min(TABLE_MOST, Math.max(camera.behind + BEHIND, -inFront(horizon)));
