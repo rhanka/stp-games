@@ -54,7 +54,7 @@ settings loads the page again.
 ## The parts of a game
 
 A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
-`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). The pinball has four: its tables. Chess has one: `only: ['apprendre']` says that a single choice of the option needs a file, the school. The other
+`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). The pinball has five: its tables. Chess has one: `only: ['apprendre']` says that a single choice of the option needs a file, the school. The other
 choices come with the game, and that part is asked for when the player chooses it: the first time, it needs a connection.
 `vite.config.ts` keeps the game itself in one file: cut in two by the bundler, because the parts use its kit, it weighed 0.6 kB more.
 Petit Saut has four, its worlds beside the garden, which is in the game. Its `later.ts` holds the same four: they all come by themselves just after
@@ -77,7 +77,8 @@ device while there is no connection has its picture in grey and says "Connexion 
 
 The page asks for a part as soon as it is chosen. "Jouer" waits for it: a round never loads anything. If that takes more than 0.6 s, the page says
 "Ce choix se charge…"; without a connection, that this choice is not on the device yet, with "Réessayer", and the other choices still play. A part comes by itself
-when the connection is back. When its files are there but it does not start, the page offers "Réessayer", which tries again in place, and "Recharger la page".
+when the connection is back, like a game, a page and the other cards: 0.3 to 1.5 s after its return, at random, so that all the players do not ask at the same second. A connection that comes
+and goes brings one try, then another one 5 s later at the earliest; without another return, nothing asks again but "Réessayer" (`src/shell/loading/connection.ts`). When its files are there but it does not start, the page offers "Réessayer", which tries again in place, and "Recharger la page".
 When the device is full, or refuses a file for another reason, the round is played and the part is not kept: it has no mark, so the next version does not look for it.
 
 What the parts and the game share stays in the script of the game. What several parts share, and the game does not, is in a file that is in the list of each of

@@ -8,9 +8,11 @@ import { FRAGMENT, LIGHT_FRAGMENT, LIGHT_VERTEX, VERTEX } from './solidShaders';
 const MAP = 1024;
 /** Pixels of a print for its width. */
 const PRINT = 256;
+/** Size of the things of a figure, for those of its box. */
+const ALONE = 0.92;
 
 function start(canvas: HTMLCanvasElement) {
-  const gl = canvas.getContext('webgl2', { alpha: false, powerPreference: 'low-power' });
+  const gl = canvas.getContext('webgl2', { powerPreference: 'low-power' });
   if (!gl) throw new Error('WebGL2 is not available');
   const programs = [link(gl, LIGHT_VERTEX, LIGHT_FRAGMENT), link(gl, VERTEX, FRAGMENT)] as const;
   /** A browser keeps these places by name once the program is linked. */
@@ -65,8 +67,8 @@ source.addEventListener('webglcontextrestored', () => {
   contextRestored.value++;
 });
 
-/** Draws a box on `target`, `width` pixels wide. False when the device cannot: the plain ground of the box stays. */
-export function paintSolid(solid: Solid, target: HTMLCanvasElement, width: number): boolean {
+/** Draws a box on `target`, `width` pixels wide. `alone`: its things and their shadow, on nothing. False when the device cannot: the plain ground of the box stays. */
+export function paintSolid(solid: Solid, target: HTMLCanvasElement, width: number, alone = false): boolean {
   if (shared === undefined) {
     try {
       shared = start(source);
@@ -78,7 +80,7 @@ export function paintSolid(solid: Solid, target: HTMLCanvasElement, width: numbe
   if (!shared || shared.gl.isContextLost()) return false;
   const frees: (() => void)[] = [];
   try {
-    draw(shared, solid, target, width, frees);
+    draw(shared, alone ? { ...solid, parts: solid.parts.filter((_, k) => !solid.behind?.includes(k)) } : solid, target, width, alone, frees);
     return !shared.gl.isContextLost();
   } catch (error) {
     // A faulty box must not hold back those that wait behind it.
@@ -90,7 +92,7 @@ export function paintSolid(solid: Solid, target: HTMLCanvasElement, width: numbe
 }
 
 /** Puts in `frees` what gives back the memory of each thing, as soon as the thing is made. */
-function draw({ gl, programs, at, maps, load, room }: ReturnType<typeof start>, solid: Solid, target: HTMLCanvasElement, width: number, frees: (() => void)[]) {
+function draw({ gl, programs, at, maps, load, room }: ReturnType<typeof start>, solid: Solid, target: HTMLCanvasElement, width: number, alone: boolean, frees: (() => void)[]) {
   const height = Math.round(width / ASPECT);
   const meshes = solid.shapes.map((shape) => {
     const mesh = load(meshOf(shape));
@@ -134,7 +136,8 @@ function draw({ gl, programs, at, maps, load, room }: ReturnType<typeof start>, 
   gl.useProgram(programs[1]);
   const to = at[1];
   const [near, far, night, ...eye] = solid.room;
-  gl.uniformMatrix4fv(to('seen'), false, eyeMatrix(solid.room));
+  // Alone, a little smaller: what a box cuts at its sides is whole.
+  gl.uniformMatrix4fv(to('seen'), false, eyeMatrix(solid.room).map((value, i) => (alone && i % 4 < 2 ? value * ALONE : value)));
   gl.uniformMatrix4fv(to('sun'), false, lights[0]);
   gl.uniformMatrix4fv(to('sky'), false, lights[1]);
   gl.uniform3fv(to('eye'), eye.slice(0, 3));
@@ -149,7 +152,7 @@ function draw({ gl, programs, at, maps, load, room }: ReturnType<typeof start>, 
   });
   gl.activeTexture(gl.TEXTURE0);
   gl.uniformMatrix4fv(to('place'), false, placeOf([]));
-  gl.uniform4f(to('look'), 0, 0, 0, 3);
+  gl.uniform4f(to('look'), 0, 0, 0, alone ? 4 : 3);
   room.draw();
   solid.parts.forEach((part, k) => {
     const [shape, color, gloss, glow, print] = part;

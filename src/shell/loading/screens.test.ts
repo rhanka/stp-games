@@ -69,6 +69,7 @@ beforeEach(async () => {
   await (await import('../loadRest')).loadRest(); // the page has asked for it early
   screens = { library, GameEntry: (await import('./GameEntry')).GameEntry, KeptGames: (await import('./KeptGames')).KeptGames, update: await import('../../pwa/update') };
   ({ fr } = await import('./texts'));
+  Object.assign((await import('./connection')).AGAIN, { least: 0, most: 0, apart: 0 }); // connection.test.ts holds the waits
 });
 afterEach(async () => {
   await show(null);
@@ -159,6 +160,53 @@ it('asks again for a small game whose attempt began without the connection, once
   expect(loadGame).toHaveBeenCalledOnce();
 });
 
+it('asks again for a page whose attempt began without the connection and fails once it is back', async () => {
+  const { Awaited } = await import('./Awaited');
+  const fails: (() => void)[] = [];
+  let coming: Promise<void> | undefined;
+  // As loadRest does: two callers share one request.
+  const load = () => coming ??= new Promise<void>((_, reject) => fails.push(() => {
+    coming = undefined;
+    reject(new TypeError('Failed to fetch'));
+  }));
+  await show(h(Awaited, { load }));
+  await act(() => { window.dispatchEvent(new Event('online')); });
+  await act(async () => fails[0]());
+  await until(() => expect(fails).toHaveLength(2));
+  await act(async () => fails[1]());
+  await until(() => expect(one('p', fr.brokenPage).getAttribute('role')).toBe('alert'));
+  expect(fails).toHaveLength(2);
+});
+
+it('asks nothing more for a page that has come, or that the player has left, and asks again when the worker takes the page', async () => {
+  const { Awaited } = await import('./Awaited');
+  const answers: { come(): void; fail(): void }[] = [];
+  const load = vi.fn(() => new Promise<void>((resolve, reject) => answers.push({ come: resolve, fail: () => reject(new TypeError('Failed to fetch')) })));
+  const back = () => act(async () => {
+    window.dispatchEvent(new Event('online'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  const workers = new EventTarget();
+  Object.assign(connection, { serviceWorker: workers });
+  await show(h(Awaited, { load }));
+  await back();
+  await act(async () => answers[0].come());
+  expect(load).toHaveBeenCalledOnce();
+  await show(null);
+
+  await show(h(Awaited, { load }));
+  await act(async () => answers[1].fail());
+  await until(() => expect(one('p', fr.brokenPage)).toBeDefined());
+  await act(async () => { workers.dispatchEvent(new Event('controllerchange')); });
+  expect(load).toHaveBeenCalledTimes(3);
+  await back();
+  await show(null);
+  await act(async () => answers[2].fail());
+  await act(async () => { workers.dispatchEvent(new Event('controllerchange')); });
+  expect(load).toHaveBeenCalledTimes(3);
+  delete (connection as { serviceWorker?: object }).serviceWorker;
+});
+
 it('shows the size of a large game before anything is downloaded, then its progress, a stop and the rest', async () => {
   await open('grand');
   const button = plain(fr.download(2_000_005));
@@ -200,6 +248,24 @@ it.each([
     await act(async () => { click(all('button').at(-1)!); });
     await until(() => expect(one('button', 'Jouer')).toBeDefined());
   }
+});
+
+it('does not offer the same reload again when the file is still absent after it: it says so, asks again in place, and takes a new version that is ready', async () => {
+  vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type: 'reload' } as unknown as PerformanceEntry]);
+  fetch.mockImplementation(async () => new Response('', { status: 404 }));
+  await open('petit');
+  await until(() => expect(one('p', fr.stillAbsent).getAttribute('role')).toBe('alert'));
+  const buttons = () => all('button').map((button) => button.textContent);
+  expect(buttons()).toContain(fr.retry);
+  expect(buttons()).not.toContain(fr.reload);
+  await act(() => { screens.update.updateReady.value = true; });
+  expect(text()).toContain(plain(fr.replaced));
+  expect(buttons()).toContain(fr.update);
+  await act(() => { screens.update.updateReady.value = false; });
+  fetch.mockImplementation(async (url) => served(url));
+  await press(fr.retry);
+  await until(() => expect(one('button', 'Jouer')).toBeDefined());
+  expect(location.reload).not.toHaveBeenCalled();
 });
 
 /** A small game whose file is no longer on the server, and a new version that takes over only when the test says so. */
@@ -474,7 +540,7 @@ it('shows what the player has done with each part, level by level, and which one
   expect(cardOf('Une')).toContain(plain(start.wonAt('Moyen')));
   connection.onLine = true;
   await act(() => { window.dispatchEvent(new Event('online')); });
-  expect(cardOf('Deux')).toContain(start.untold);
+  await until(() => expect(cardOf('Deux')).toContain(start.untold));
   page.storage = () => { throw new Error('No storage'); };
 });
 

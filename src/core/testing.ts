@@ -1,7 +1,7 @@
 /** Helpers for game tests. They need neither a DOM nor WebGL. */
 import type { Color, Renderer, Theme } from '../gl/types';
 import { vividOf } from '../gl/vivid';
-import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, SoundEffect } from './contract';
+import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Rect, SoundEffect } from './contract';
 import { STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
@@ -258,8 +258,8 @@ export const HELP_LIMIT = 60;
 const SWIPES = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] } as const;
 
 /** What a finger can do in one gesture: a tap on the target, or a swipe from it. */
-function gesturesOf(meta: GameMeta, index: number): InputEvent[][] {
-  const { x, y, width, height } = meta.tutorial![index].target ?? { x: 0, y: 0, ...meta.view };
+function gesturesOf(meta: GameMeta, target: Rect | undefined): InputEvent[][] {
+  const { x, y, width, height } = target ?? { x: 0, y: 0, ...meta.view };
   const from = { x: x + width / 2, y: y + height / 2 };
   const drag = (dx: number, dy: number): InputEvent[] => [
     { type: 'pointer', phase: 'down', ...from },
@@ -278,6 +278,14 @@ function gesturesOf(meta: GameMeta, index: number): InputEvent[][] {
 
 function run(tutorial: Tutorial, seconds: number, until = () => false) {
   for (let i = 0; i < seconds / STEP && !until(); i++) tutorial.session.tick(STEP);
+}
+
+/** Where the target of a step is seen now: a camera that arrives is given the time to do it. */
+function seenTarget(tutorial: Tutorial, target: Rect | undefined): Rect | undefined {
+  const state = tutorial.session.state.peek();
+  if (!target || !('game' in state) || !state.game.target3d) return target;
+  run(tutorial, 1);
+  return state.game.target3d(target) ?? target;
 }
 
 function perform(tutorial: Tutorial, gesture: readonly InputEvent[]): boolean {
@@ -324,6 +332,7 @@ export function checkTutorial(module: GameModule): string[] {
       const tutorial = createTutorial(module)!;
       for (let i = 0; i < index; i++) {
         if (played && path[i].length > 0) {
+          seenTarget(tutorial, steps[i].target);
           perform(tutorial, path[i]);
           run(tutorial, STEP_PAUSE / 1000);
         }
@@ -339,8 +348,12 @@ export function checkTutorial(module: GameModule): string[] {
       tutorial.stop();
       if (phase !== 'playing') return [...problems, `${name}: the game is ${phase}`];
 
-      const gesture = step.action === undefined ? [] : gesturesOf(meta, i).find((candidate) => {
+      const looked = reach(i);
+      const gestures = step.action === undefined ? [] : gesturesOf(meta, seenTarget(looked, step.target));
+      looked.stop();
+      const gesture = step.action === undefined ? [] : gestures.find((candidate) => {
         const attempt = reach(i);
+        seenTarget(attempt, step.target);
         const done = perform(attempt, candidate);
         attempt.stop();
         return done;

@@ -50,7 +50,7 @@ const meta: GameMeta = {
   // A finger that is still down would act on what a key has begun: the story, the right page or the next one.
   hands: 'one',
   view: VIEW,
-  categories: ['reflexion'],
+  categories: ['grilles'],
   // The room is made from the text and from nothing else: only a sentence that is understood puts a thing at its place.
   educational: true,
   energy: 'calm',

@@ -29,6 +29,8 @@ export const fr = {
   partNoAnswer: 'Le site ne répond pas, et ce choix n’est pas encore sur cet appareil. Appuie sur « Réessayer », ou fais un autre choix.',
   offline: 'La connexion s’est interrompue. Ce qui est déjà téléchargé est gardé.',
   replaced: 'Le site a changé depuis l’ouverture de cette page : ce jeu a besoin de la nouvelle version.',
+  // The page has been loaded again, and the file is still not there
+  stillAbsent: 'Le site n’est pas encore complet : réessaie un peu plus tard.',
   full: (missing: number) => `Il n’y a plus assez de place sur cet appareil : il faut ${taille(missing)}. Tu peux retirer un grand jeu à la fin de la liste des jeux.`,
   broken: 'Ce jeu n’a pas pu démarrer. Réessaie, ou recharge la page.',
   loadingPage: 'La page se charge…',
@@ -79,6 +81,7 @@ export const en: Texts = {
   partNoAnswer: 'The site does not answer, and this choice is not on this device yet. Press “Try again”, or make another choice.',
   offline: 'The connection was lost. What is already downloaded is kept.',
   replaced: 'The site has changed since this page was opened: this game needs the new version.',
+  stillAbsent: 'The site is not complete yet: try again a little later.',
   full: (missing) => `There is not enough room left on this device: ${size(missing)} are needed. You can remove a large game at the end of the list of games.`,
   broken: 'This game could not start. Try again, or reload the page.',
   loadingPage: 'Loading the page…',
