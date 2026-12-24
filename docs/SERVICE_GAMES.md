@@ -78,9 +78,9 @@ The others are ordinary: `401` nobody holds this device, `403` another address o
 | `marks/` | `marks/living`, the mark of the last change, and `marks/last-copy`, which says once that a stop was an ordinary one. No person in them | **never** |
 
 The program deletes nothing in the bucket. It needs no copy to start while its base is there. Without a base it takes the last copy; without either, it starts empty.
-While the service runs and the bucket does not answer, a no always applies at once. Nine seconds after a change that the bucket has not had, whatever the change, no agreement is
-in force: the rounds end with « La partie est terminée. », a friend who is asked cannot play for the moment, and no yes is taken (`503`). It asks again every five seconds, and
-all opens again by itself.
+While the service runs and the bucket does not answer, a no always applies at once. Nine seconds after the first change that the bucket has not had, whatever this change is, no
+agreement is in force: the rounds end with « La partie est terminée. », a friend who is asked cannot play for the moment, and no yes and no new request is taken (`503`). It tries again
+every five seconds. Once the bucket has the changes, the agreements are in force again by themselves; a round that ended stays ended, and the players begin another one.
 If the bucket does not answer at the start: with a base, the service starts, and every yes and every device is withdrawn; without one, it refuses to start.
 
 ## The volume comes back from an older state

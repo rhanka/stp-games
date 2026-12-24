@@ -179,6 +179,37 @@ it('CANNOT SEE a volume that returns to a moment whose mark the store still has:
   }
 });
 
+it('counts from the oldest change that the store has not had, also when it answers slowly each time', async () => {
+  const late = vi.fn();
+  const store = memoryStore();
+  let open: (() => void)[] = [];
+  let isSlow = false;
+  const first = await begin({ ...store, put: async (name, bytes) => {
+    if (isSlow && name === 'marks/living') await new Promise<void>((done) => open.push(done));
+    await store.put(name, bytes);
+  } }, late);
+  const { ann } = agree(first.people);
+  await first.run(0);
+  await first.run(PACE);
+  expect(first.copies.isLate()).toBe(false);
+  isSlow = true;
+  const arrive = async () => {
+    open.splice(0).forEach((done) => done());
+    await first.run(0);
+  };
+  first.people.open(ann); // on its way at once
+  await first.run(1000);
+  first.people.open(ann); // has to wait for the first one
+  await first.run(7000);
+  await arrive(); // after 8 s; the second one is 7 s old, and on its way
+  await first.run(1999);
+  expect([late.mock.calls.length, first.copies.isLate()]).toEqual([0, false]);
+  await first.run(1);
+  expect([late.mock.calls.length, first.copies.isLate()]).toEqual([1, true]);
+  await arrive();
+  expect(first.copies.isLate()).toBe(false);
+});
+
 it('is late nine seconds after the first change that the store has not had, and no longer once it has the last one', async () => {
   const late = vi.fn();
   const first = await begin(memoryStore(), late);

@@ -13,8 +13,22 @@ import { accept } from './webSocket';
 const BODY = 4096;
 const HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 
-/** The calls of the accounts that give a yes. */
-const YES = ['/api/games/v1/connections/accept', '/api/games/v1/connections/confirm'];
+/** The calls that write no yes, each by its whole name. While the store is late every other one waits, a route that is added later too: it passes once somebody has read it and named it here. */
+const NO_YES = /^\/api\/games\/v1\/(connections\/(refuse|cancel|digits)|session(\/end)?|devices(\/(attach|detach))?|people\/(me|child|erase|forgot))$/;
+
+/** Whether this request can give a yes, on the page of the trial as well. */
+async function canBeYes(request: Request, pathname: string): Promise<boolean> {
+  if (request.method === 'GET' || request.method === 'HEAD' || NO_YES.test(pathname)) return false;
+  const text = await request.clone().text();
+  if (!pathname.startsWith('/api/games/')) return new URLSearchParams(text).get('yes') === 'yes';
+  if (!pathname.startsWith('/api/games/v1/')) return false;
+  try {
+    return pathname !== '/api/games/v1/connections/answer' || JSON.parse(text).yes !== false;
+  } catch {
+    return true;
+  }
+}
+const LATER = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Not now</title><body><p>Your yes was not taken: the service cannot keep it at the moment. Please try again in a minute.</p><p><a href="/trial">Back</a></p>';
 
 /** All that a journal can hold: these words, and nothing of a person, an address, a room or a ticket. */
 export type Event = 'started' | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn';
@@ -60,11 +74,12 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
       isWell?.();
       return new Response('ok');
     }
+    const isOurs = incoming.headers.origin === origin;
+    if (isOurs && isLate() && await canBeYes(request, pathname)) return new Response(LATER, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
     if (!pathname.startsWith('/api/games/')) return await rest?.(request) ?? new Response(null, { status: 404 });
-    if (request.method !== 'GET' && incoming.headers.origin !== origin) return new Response(null, { status: 403 });
+    if (request.method !== 'GET' && !isOurs) return new Response(null, { status: 403 });
     const who = accounts.who(incoming);
     if (request.method !== 'GET' && who && !mayWrite(who.session)) return new Response(null, { status: 429 });
-    if (YES.includes(pathname) && isLate()) return new Response(null, { status: 503 });
     if (pathname.startsWith('/api/games/v1/')) return accounts.router.fetch(request);
     if (!who) return new Response(null, { status: 401 });
     if (`${request.method} ${pathname}` === 'GET /api/games/play') return Response.json(rounds.calls(who.person));

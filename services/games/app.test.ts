@@ -15,6 +15,7 @@ import { room } from '../../src/games/aligne-4/online/room';
 import { createSeat } from '../../src/games/aligne-4/online/seat';
 import { createApp } from './app';
 import { TIMES } from './rounds';
+import { trialPage } from './trial/page';
 import { createPeople } from './trial/people';
 
 const ORIGIN = 'http://games.test';
@@ -276,9 +277,9 @@ it('keeps a room open long after the time that a request has', async () => {
   link.close();
 });
 
-it('has no agreement in force and takes no yes while the store is late, and always takes a no', async () => {
+it('has no agreement in force while the store is late, and has it again after', async () => {
   let isLate = false;
-  const { people, call, rounds, playersOf, answer, ann, bob, lea, noe } = await start({ isLate: () => isLate });
+  const { people, rounds, playersOf, answer, ann, bob, lea, noe } = await start({ isLate: () => isLate });
   people.ask(lea, noe);
   for (const adult of [ann, bob]) answer(adult, true);
   const places = await Promise.all([takePlace(playersOf(people.open(lea)), 'aligne-4', noe, pageClock), takePlace(playersOf(people.open(noe)), 'aligne-4', lea, pageClock)]);
@@ -287,17 +288,68 @@ it('has no agreement in force and takes no yes while the store is late, and alwa
   isLate = true;
   rounds.changed();
   await until(() => seats.every((seat) => seat.closing.value === 'over')); // the same end as ever
-  const cookie = people.open(lea);
-  const friend = playersOf(cookie);
+  const friend = playersOf(people.open(lea));
   expect(await takePlace(friend, 'aligne-4', noe, pageClock)).toBeNull();
-  const status = async (path: string, body: object) => (await call(cookie, `/api/games/v1/connections/${path}`, { method: 'POST', body: JSON.stringify(body) })).status;
-  expect([await status('accept', {}), await status('confirm', {}), await status('cancel', { id: noe })]).toEqual([503, 503, 204]);
-  answer(bob, false);
   isLate = false;
-  expect(await takePlace(friend, 'aligne-4', noe, pageClock)).toBeNull(); // that no counts
-  people.ask(lea, noe);
-  for (const adult of [ann, bob]) answer(adult, true);
   expect(await takePlace(friend, 'aligne-4', noe, pageClock)).not.toBeNull();
+});
+
+it.each(['the call of the accounts', 'the page of the trial'])('takes no yes by %s while the store is late, and always takes a no', async (way) => {
+  let isLate = false;
+  const page = trialPage({ people: () => people, secret: 'a secret', origin: ORIGIN });
+  const { people, call, playersOf, ann, bob, lea, noe } = await start({ isLate: () => isLate, rest: page });
+  const post = async (cookie: string, path: string, body: BodyInit) => call(cookie, path, { method: 'POST', body, redirect: 'manual' });
+  const door = (await post('', '/trial', new URLSearchParams({ secret: 'a secret' }))).headers.getSetCookie()[0].split(';')[0];
+  const say = async (adult: string, child: string, yes: boolean) => {
+    const cookie = `${door}; ${people.open(adult)}`;
+    const [{ request }] = people.asked(adult);
+    const response = way === 'the page of the trial'
+      ? await post(cookie, '/trial', new URLSearchParams({ request, child, yes: yes ? 'yes' : 'no' }))
+      : await post(cookie, '/api/games/v1/connections/answer', JSON.stringify({ request, child, yes }));
+    return [response.status < 400, response.status === 503 && (await response.text()).includes('Please try again in a minute')];
+  };
+  people.ask(lea, noe);
+  isLate = true;
+  expect(await say(ann, lea, true)).toEqual([false, true]);
+  expect(people.asked(ann)[0].said).toBe(false);
+  isLate = false;
+  expect([await say(ann, lea, true), await say(bob, noe, true)]).toEqual([[true, false], [true, false]]);
+  expect(people.agreement(lea, noe)).toBeDefined();
+  isLate = true;
+  expect(await say(bob, noe, false)).toEqual([true, false]);
+  isLate = false;
+  expect([people.agreement(lea, noe), people.asked(ann)]).toEqual([undefined, []]);
+  // An adult who asks says yes for themselves. The page hears it, and says that the request has not left; the rest of it goes on.
+  isLate = true;
+  const players = playersOf(people.open(ann));
+  await expect(players.ask([11, 1])).rejects.toThrow('503');
+  expect(readMe(await players.me())).toMatchObject({ id: ann });
+  expect((await post(people.open(ann), '/api/games/v1/connections', JSON.stringify({ nickname: [11, 1] }))).status).toBe(503);
+  expect(people.asked(ann)).toEqual([]);
+});
+
+it('lets the accounts of cluster-mesh hear a no and nothing that can be a yes while the store is late, however it is written', async () => {
+  let isLate = true;
+  const heard: string[] = [];
+  const people = createPeople(new DatabaseSync(':memory:'));
+  const { call } = await start({ isLate: () => isLate, accounts: { ...people, router: { fetch(request) {
+    heard.push(new URL(request.url).pathname.slice('/api/games/v1/'.length));
+    return new Response(null, { status: 204 });
+  } } } });
+  const all = async (paths: string[], body = '{"yes":false}') => {
+    for (const path of paths) await call('', `/api/games/v1/${path}`, { method: 'POST', body });
+    return heard.splice(0);
+  };
+  const yes = ['connections', 'connections/accept', 'connections/confirm', 'connections/accept/', '%63onnections/confirm', 'people/%2e%2e%2fconnections/accept', 'connections/one-of-later', 'people/one-of-later', 'one-of-later'];
+  const others = ['connections/refuse', 'connections/cancel', 'connections/digits', 'session', 'session/end', 'devices', 'devices/attach', 'devices/detach', 'people/me', 'people/child', 'people/erase', 'people/forgot'];
+  expect(await all(yes)).toEqual([]);
+  expect(await all(others)).toEqual(others);
+  expect(await all(['connections/answer'], 'not json')).toEqual([]);
+  const looks = ['me', 'friends', 'family', 'connections'];
+  for (const path of looks) await call('', `/api/games/v1/${path}`);
+  expect(heard.splice(0)).toEqual(looks); // to look writes nothing
+  isLate = false;
+  expect(await all(yes)).toHaveLength(yes.length);
 });
 
 it('lets one device write at a pace, and another one all the same', async () => {

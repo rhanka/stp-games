@@ -18,20 +18,20 @@ it('opens a device, and takes the answer of the adult of this device, for whoeve
     return { status, cookies: headers.getSetCookie(), text: await response.text() };
   };
   const get = async (path: string, cookie = '') => look(await page(new Request(`${ORIGIN}${path}`, { headers: { cookie } })));
-  const post = async (form: Record<string, string>, cookie = '', origin = ORIGIN) => look(await page(new Request(`${ORIGIN}/trial`, { method: 'POST', body: new URLSearchParams(form), headers: { origin, cookie } })));
+  const post = async (form: Record<string, string>, cookie = '', origin: string | null = ORIGIN) => look(await page(new Request(`${ORIGIN}/trial`, { method: 'POST', body: new URLSearchParams(form), headers: { cookie, ...(origin !== null && { origin }) } })));
 
   // The door: an address says nothing, a form of this page alone does.
   for (const path of ['/trial', `/trial?secret=${SECRET}`, `/trial?as=lea&secret=${SECRET}`]) expect(await get(path), path).toMatchObject({ status: 200, cookies: [], text: expect.not.stringContaining('Open this device') });
   for (const [form, cookie] of [[{}], [{ secret: 'x' }], [{ as: 'lea' }], [{ as: 'lea' }, 'games-trial=x']] as [Record<string, string>, string?][]) expect(await post(form, cookie)).toMatchObject({ status: 403, cookies: [], text: expect.not.stringContaining('Open this device') });
   // Our own page alone: not another site, not one that hides its name (`null`), not a request without any.
-  const elsewhere = ['null', 'https://other.test', 'https://games.test.other.test', 'http://games.test', ''];
-  for (const origin of elsewhere) expect(await post({ secret: SECRET }, '', origin), origin).toMatchObject({ status: 404, cookies: [], text: '' });
+  const elsewhere = ['null', 'https://other.test', 'https://games.test.other.test', 'http://games.test', '', null];
+  for (const origin of elsewhere) expect(await post({ secret: SECRET }, '', origin), `${origin}`).toMatchObject({ status: 404, cookies: [], text: '' });
   expect((await page(new Request(`${ORIGIN}/trial`))).headers.get('referrer-policy')).toBe('same-origin'); // a browser then gives the origin of its form
   const { cookies: [given] } = await post({ secret: SECRET, as: 'lea' });
   expect(given).toSatisfy(isKept);
   const door = given.split(';')[0];
   expect((await get('/trial', door)).text).toContain('Open this device as lea');
-  for (const origin of elsewhere) expect(await post({ as: 'lea' }, door, origin), origin).toMatchObject({ status: 404, cookies: [], text: '' }); // even with the cookie
+  for (const origin of elsewhere) expect(await post({ as: 'lea' }, door, origin), `${origin}`).toMatchObject({ status: 404, cookies: [], text: '' }); // even with the cookie
 
   const cookieOf = async (as: string) => {
     const { cookies } = await post({ as }, door);

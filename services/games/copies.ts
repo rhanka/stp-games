@@ -193,7 +193,7 @@ interface CopiesInit {
   store: Store;
   clock: Clock;
   failed(): void;
-  /** The store has not had a change for `LATE`: `isLate` is true from now on, until it has them all. */
+  /** The oldest change that the store has not had is `LATE` old: `isLate` is true from now on, until none is that old. */
   late?(): void;
 }
 
@@ -208,16 +208,19 @@ export function createCopies({ opened, file, store, clock, failed, late = () => 
   let cancelSend = () => {};
   let cancelLate: (() => void) | null = null;
   let isLate = false;
-  const wait = () => {
-    cancelLate ??= clock.after(LATE, () => {
+  let next: number | null = null; // when the first change came after the mark that is on its way
+  const wait = (since: number) => {
+    if (!isLate) cancelLate ??= clock.after(Math.max(0, Math.min(LATE, since + LATE - clock.now())), () => {
       isLate = true;
       late();
     });
   };
-  const noWait = () => {
+  /** The mark on its way has arrived: the oldest change that is missing is now `next`. */
+  const arrived = () => {
     cancelLate?.();
     cancelLate = null;
-    isLate = false;
+    if (next === null || clock.now() - next < LATE) isLate = false;
+    if (next !== null) wait(next);
   };
   /** One at a time, and the last one only: many changes at once cost two writes in the store. */
   const send = (): Promise<void> => {
@@ -230,10 +233,10 @@ export function createCopies({ opened, file, store, clock, failed, late = () => 
         isTokenLeft = false;
         while (sent !== mark) {
           const own = mark!;
+          next = null;
           await inTime(clock, store.put(LIVING, Buffer.from(own)));
           sent = own;
-          noWait();
-          if (mark !== own) wait();
+          arrived();
         }
       } catch {
         failed();
@@ -250,7 +253,8 @@ export function createCopies({ opened, file, store, clock, failed, late = () => 
     try {
       keep.run(mark);
     } finally {
-      wait();
+      next ??= clock.now();
+      wait(next);
       void send(); // also when the base has not taken it: the two differ, and nothing is proved
     }
   };
