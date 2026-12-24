@@ -2,7 +2,7 @@
 import type { Color, Renderer } from '../../gl/types';
 import type { Later } from '../../narrative/game';
 import { bend, blend, faded, glow, grain, ink, oval, planks, shadeAcross, shadeDown, strand, vignette, WORLD } from '../../narrative/paint';
-import type { Picture } from '../../narrative/picture';
+import type { Picture, Seen } from '../../narrative/picture';
 import { boat, BRASS, child, curtain, DARK, elephant, icons, letters, PAPER, paper, RED, room, SHADE, SHINE, spotlight, sun, swan, WALL, WIDE, WOOD } from './pictures';
 
 const [GLASS_RED, GLASS_BLUE] = [ink('#e2574c'), ink('#4f86e0')];
@@ -81,7 +81,7 @@ const reserve: Picture = {
       r.circle(309, 98, 5, BRASS);
       r.rect(308, 97, 2, 5, DARK);
     }
-    if (!see.has('sous-armoire')) r.poly([294, 160, 320, 160, 326, 170, 298, 172], PAPER);
+    if (!see.easy && !see.has('sous-armoire')) r.poly([294, 160, 320, 160, 326, 170, 298, 172], PAPER);
     // A basket of swords, and a drum.
     for (let i = 0; i < 4; i++) r.line(28 + i * 6, 160, 20 + i * 11, 118 + (i % 2) * 6, 2, i % 2 ? BRASS : ink('#9aa3ad'));
     r.poly([16, 146, 58, 146, 52, 178, 22, 178], WOOD);
@@ -94,6 +94,22 @@ const reserve: Picture = {
 
 const WHEEL = { x: 14, y: 114, width: 60, height: 68 };
 const ROPES = [96, 116, 140, 166];
+
+/** Not in the easy story, which never needs them. */
+function posterAndBox(r: Renderer, see: Seen) {
+  // The new poster, with its garlands.
+  paper(r, 272, 58, 68, 56, 0, ink('#ffe9b0'));
+  for (let i = 0; i < 6; i++) r.poly([275 + i * 10.5, 62, 284 + i * 10.5, 62, 279.5 + i * 10.5, 71], [RED, GLASS_BLUE, BRASS][i % 3]);
+  sun(r, 306, 91, 0.55, ink('#e58a2c'));
+  // The box with one hand.
+  r.rect(272, 130, 70, 50, blend(WOOD, DARK, 0.2), { radius: 3 });
+  r.rect(275, 133, 64, 44, blend(RED, DARK, 0.3), { radius: 2 });
+  r.circle(307, 155, 19, PAPER);
+  for (let i = 0; i < 12; i++) r.circle(307 + Math.cos(i * 0.5236) * 15.5, 155 + Math.sin(i * 0.5236) * 15.5, 1, DARK);
+  const hour = see.has('boite') ? 3.665 : 0;
+  r.line(307, 155, 307 + Math.sin(hour) * 11, 155 - Math.cos(hour) * 11, 2.2, DARK);
+  r.circle(307, 155, 2.4, BRASS);
+}
 
 const cabine: Picture = {
   spots: {
@@ -152,18 +168,7 @@ const cabine: Picture = {
       glow(r, 224, 90, 90, ink('#ffd08a'), 0.45);
     } else for (let i = 0; i < 9; i++) r.rect(193, 57 + i * 7.6, 62, 6.4, blend(ink('#58705c'), SHINE, 0.05 + 0.08 * grain(i, 3)));
     r.rect(222.5, 52, 3, see.has('ombre-poisson') ? 6 : 78, blend(WOOD, DARK, 0.3));
-    // The new poster, with its garlands.
-    paper(r, 272, 58, 68, 56, 0, ink('#ffe9b0'));
-    for (let i = 0; i < 6; i++) r.poly([275 + i * 10.5, 62, 284 + i * 10.5, 62, 279.5 + i * 10.5, 71], [RED, GLASS_BLUE, BRASS][i % 3]);
-    sun(r, 306, 91, 0.55, ink('#e58a2c'));
-    // The box with one hand.
-    r.rect(272, 130, 70, 50, blend(WOOD, DARK, 0.2), { radius: 3 });
-    r.rect(275, 133, 64, 44, blend(RED, DARK, 0.3), { radius: 2 });
-    r.circle(307, 155, 19, PAPER);
-    for (let i = 0; i < 12; i++) r.circle(307 + Math.cos(i * 0.5236) * 15.5, 155 + Math.sin(i * 0.5236) * 15.5, 1, DARK);
-    const hour = see.has('boite') ? 3.665 : 0;
-    r.line(307, 155, 307 + Math.sin(hour) * 11, 155 - Math.cos(hour) * 11, 2.2, DARK);
-    r.circle(307, 155, 2.4, BRASS);
+    if (!see.easy) posterAndBox(r, see);
     vignette(r, DARK, 0.42);
   },
 };

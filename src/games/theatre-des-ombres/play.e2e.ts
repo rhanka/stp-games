@@ -65,7 +65,20 @@ const play: PlayFullRound = async ({ page, start }) => {
   await inOrder('loup', 'lune', 'pirate', 'roi');
   await go('La scène');
   await tap('La troisième toile');
-  await keys('La lampe', 'ArrowRight', 3);
+  // Held down, the lamp goes through its right place and nothing is found. It counts where it is let go: one step from the left.
+  const lamp = panel.getByRole('slider', { name: 'La lampe' });
+  await lamp.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = (await lamp.boundingBox())!;
+  const to = (place: number) => page.mouse.move(x + 8 + ((width - 16) * place) / 4, y + height / 2, { steps: 6 });
+  await to(0);
+  await page.mouse.down();
+  await to(3);
+  await expect(lamp).toHaveValue('3', { timeout: ANSWER });
+  await expect(panel.locator('.g-shadow-says')).not.toContainText('La forme est remplie');
+  await to(1);
+  await page.mouse.up();
+  await expect(lamp).toHaveValue('1', { timeout: ANSWER });
+  await keys('La lampe', 'ArrowRight', 2);
   await filled();
   await tap('Continuer', 'Le carnet tombé');
   await go('Derrière l’écran');

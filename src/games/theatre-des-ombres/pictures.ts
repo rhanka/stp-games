@@ -198,7 +198,7 @@ const scene: Picture = {
     if (see.has('mot')) letters(r, 311, 85, 1, -1, PAPER);
     else for (let i = 0; i < 3; i++) r.line(291 + i * 15, 98, 301 + i * 15, 98, 1.6, ink('#dfe8e2', 0.75));
     r.rect(304, 112, 14, 3, PAPER, { radius: 1 });
-    if (see.has('ombre-cygne') && !see.has('ramasser-carnet')) {
+    if (see.has('ombre-cygne') && !see.easy && !see.has('ramasser-carnet')) {
       r.poly([288, 172, 318, 166, 326, 178, 295, 184], ink('#33557a'));
       r.poly([290, 171, 318, 165.5, 325, 176, 296, 182], PAPER);
       r.line(304, 168.5, 311, 179, 1, faded(DARK, 0.6));

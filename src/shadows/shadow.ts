@@ -52,6 +52,8 @@ export interface Stage {
   readonly start: Pose;
   /** The shape to find is the shadow of this one. */
   readonly goal: Pose;
+  /** In the place of `REST`, for a shape with a small part that has to be right: a string, a tail. */
+  readonly rest?: number;
   /** What the shape is: told once it is found. */
   readonly shape: Translated<string>;
   /** The outline part by part, without its name, for who does not see it. */
@@ -210,7 +212,7 @@ export function match(stage: Stage, pose: Pose): Match {
   /** From the middle of the shape. */
   const sideOf = (cells: Uint8Array): Side | null => {
     const at = middle(stage, cells);
-    if (at.count < goal.count * REST) return null;
+    if (at.count < goal.count * (stage.rest ?? REST)) return null;
     const [x, y] = [at.x - goal.x, at.y - goal.y];
     return Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'bottom' : 'top';
   };

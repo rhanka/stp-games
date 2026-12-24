@@ -12,9 +12,9 @@ const percent = (stage: Stage, pose: Pose) => Math.round(match(stage, pose).shar
 describe.each(all)('%s', (name, stage) => {
   const poses = posesOf(stage);
 
-  it('is drawn by one pose only, apart from things that are alike from both sides', () => {
+  it('is drawn by one pose only', () => {
     expect(match(stage, stage.goal)).toEqual({ exact: true, share: 1, empty: null, beyond: null });
-    expect(poses.filter((pose) => match(stage, pose).exact)).toEqual(name === 'elephant' ? [[0, 0, 1], [0, 4, 1]] : [stage.goal]);
+    expect(poses.filter((pose) => match(stage, pose).exact)).toEqual([stage.goal]);
   });
 
   it('is not there at the start, nor after one gesture, except for the boat: there the gesture is to choose', () => {
@@ -71,6 +71,7 @@ describe.each(all)('%s', (name, stage) => {
 
 it('says where some shadow is missing', () => {
   expect(match(stages.elephant, [2, 0, 1])).toMatchObject({ exact: false, empty: 'left' }); // no trunk
+  expect(match(stages.elephant, [0, 4, 1])).toMatchObject({ exact: false, empty: 'right' }); // the string on the other side
   expect(match(stages.elephant, [0, 0, 0])).toMatchObject({ exact: false, beyond: 'left' }); // the lamp too near
   expect(match(stages.sun, [1, 0])).toMatchObject({ exact: false, empty: 'right' });
   expect(match(stages.fish, [4, 0])).toMatchObject({ exact: false, empty: 'left' });

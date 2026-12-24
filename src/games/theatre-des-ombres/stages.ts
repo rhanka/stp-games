@@ -47,6 +47,7 @@ export const elephant: Stage = {
   wall: { left: -130, bottom: -19, width: 260, height: 152 },
   start: [2, 2, 2],
   goal: [0, 0, 1],
+  rest: 0.01, // the string of the stool: on the other side, it is not the tail
   shape: { fr: 'un éléphant', en: 'an elephant' },
   outline: { fr: 'À gauche, une longue pointe monte. À côté, il y a une grosse boule. À droite, un corps long tient sur deux pieds. Tout à droite, un fil pend.', en: 'On the left, a long point goes up. Beside it is a big ball. On the right, a long body stands on two feet. At the far right, a thread hangs.' },
   shade: ([pot, seat, lamp], control) => [

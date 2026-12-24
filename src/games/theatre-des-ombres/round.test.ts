@@ -38,6 +38,8 @@ const slide = async (name: string, place: number) => {
   range.value = String(place);
   range.dispatchEvent(new Event('input'));
   await settle();
+  range.dispatchEvent(new Event('change'));
+  await settle();
 };
 const says = () => untied(page.root.textContent);
 

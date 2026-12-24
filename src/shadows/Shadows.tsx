@@ -133,16 +133,16 @@ export function Shadows({ stage, pose, onPose, onFound }: ShadowsProps) {
         </div>
       </div>
       <div class="g-shadow-hands">
-        {controls.map((control, index) => <Hand key={index} control={control} place={pose[index]} shown={shown[index]} go={(to) => place(index, to)} slip={(by) => setSlip(by === null ? null : { index, by })} />)}
+        {controls.map((control, index) => <Hand key={index} control={control} place={pose[index]} shown={shown[index]} under={slip?.index === index ? pose[index] + slip.by : null} go={(to) => place(index, to)} slip={(by) => setSlip(by === null ? null : { index, by })} />)}
       </div>
     </div>
   );
 }
 
-interface HandProps { control: Control; place: number; shown: number; go(place: number): void; slip(by: number | null): void }
+interface HandProps { control: Control; place: number; shown: number; under: number | null; go(place: number): void; slip(by: number | null): void }
 
 function Hand(props: HandProps) {
-  const { control: { kind, name, says, ends, draws = [] }, place, go } = props;
+  const { control: { kind, name, says, ends, draws = [] }, place, under, go, slip } = props;
   if (kind === 'turn') return <Turned {...props} />;
   if (kind === 'switch') return <button type="button" class="g-shadow-switch" onClick={() => go(1 - place)}>{draws[place] && <Held solids={draws[place]} />}<span>{spoken(says[place])}</span></button>;
   if (kind === 'pick') {
@@ -161,10 +161,15 @@ function Hand(props: HandProps) {
         min={0}
         max={says.length - 1}
         step={1}
-        value={place}
+        value={under ?? place}
         aria-valuetext={spoken(says[place])}
         onKeyDown={(event) => event.stopPropagation()}
-        onInput={(event) => go(Number(event.currentTarget.value))}
+        onInput={(event) => slip(Number(event.currentTarget.value) - place)}
+        onChange={(event) => {
+          slip(null);
+          go(Number(event.currentTarget.value));
+        }}
+        onPointerCancel={() => slip(null)}
       />
       {ends && <span class="g-shadow-ends" aria-hidden="true"><span>{spoken(ends[0])}</span><span>{spoken(ends[1])}</span></span>}
     </label>
