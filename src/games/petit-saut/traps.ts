@@ -17,9 +17,11 @@ import type { Lane, Pace } from './rules';
  * - `gutters`: a wall with one passage, a gutter that carries the hero sideways, open at its end, and a wall with a passage before that end; `cells`: the
  *   passages, `hot`: seconds of one column. `signs`: four slabs that light one after the other, on the beat of the music: only a lit one carries. `warn`: how
  *   long it pales. `sheets`: washing over three columns that swells, then falls.
+ * - `cogs`: a wheel that carries the hero by one whole column at each tick, then waits. `pendulums`: a weight that sweeps the row, low and fast in the middle,
+ *   slow and out of reach at both ends. `cuckoos`: planks that come out of a wall over the void, then go back.
  * - `jets`: holes that boil, then spout. `leaps`: a fish over four columns of a river. `bridges`: two drawbridges, one up when the other is down.
  */
-export type TrapKind = 'gates' | 'pads' | 'rollers' | 'slants' | 'gusts' | 'waves' | 'cranes' | 'jets' | 'leaps' | 'bridges' | 'shades' | 'tumbles' | 'mirrors' | 'gutters' | 'signs' | 'sheets';
+export type TrapKind = 'gates' | 'pads' | 'rollers' | 'slants' | 'gusts' | 'waves' | 'cranes' | 'jets' | 'leaps' | 'bridges' | 'shades' | 'tumbles' | 'mirrors' | 'gutters' | 'signs' | 'sheets' | 'cogs' | 'pendulums' | 'cuckoos';
 
 export interface TrapCell {
   /** -1 for the whole row. */
@@ -68,6 +70,8 @@ const BEAT = 0.375;
 const COLUMNS = 9;
 /** What an item is moved by, so that its column is its place at the time 0. */
 export const OFF = 3;
+/** The weight of a pendulum: metres from its middle to an end, and from there on it is too high to strike. */
+export const SWING = { reach: 4.6, low: 3.4 } as const;
 const COLUMN_LIST = Array.from({ length: COLUMNS }, (_, column) => column);
 
 export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, level, gentle, far = false }: TrapInit): Lane[] {
@@ -220,6 +224,28 @@ export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, le
         period: 16 * BEAT, hot: 2 * BEAT, warn: 4 * BEAT, strikes: true,
         cells: places.flatMap((place, i) => [-1, 0, 1].map((side) => ({ column: place + side, at: ((start + i * (slow ? 2 : 1)) * 4 * BEAT) / haste }))),
       }) })];
+    }
+    case 'cogs': {
+      const period = slow ? 1.5 : 1;
+      // Two wheels that turn against each other, as they do in a clock.
+      return Array.from({ length: gentle ? 1 : 2 }, (_, i) => lane({ trap: trap({ period, hot: 0.22, warn: 0.45, way: i ? (-way as 1 | -1) : way, cells: [{ column: -1, at: 0 }] }) }));
+    }
+    case 'pendulums': {
+      const period = slow ? 6 : 4;
+      const start = moment(period);
+      const steps = 48;
+      // Where it is at each moment of its swing, while it is low enough.
+      const cells = Array.from({ length: steps }, (_, i) => ({ column: (COLUMNS - 1) / 2 + way * SWING.reach * Math.cos((2 * Math.PI * i) / steps), at: start + ((i - 0.5) * period) / steps / haste }))
+        .filter(({ column }) => Math.abs(column - (COLUMNS - 1) / 2) < SWING.low);
+      return [lane({ trap: trap({ period, hot: period / steps, warn: 0.5, strikes: true, way, cells }) })];
+    }
+    case 'cuckoos': {
+      const period = slow ? 8 : 6;
+      const start = moment(period);
+      const items = [0, 1, 2, 3].map((i) => ({
+        at: 1 + 2 * i + randomInt(random, 2) + OFF, size: 1.4, cargo: 0 as const, dive: { period: period / haste, at: start + ((i % 2) * period) / 2 / haste, under: (period * 0.42) / haste },
+      }));
+      return [lane({ kind: 'stream', items, trap: trap({ period, warn: 1, way }) })];
     }
     case 'bridges': {
       const period = slow ? 8 : 6;

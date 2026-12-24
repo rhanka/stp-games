@@ -49,6 +49,9 @@ export const climbAt = (row: number, pace: Pace): number => {
   const t = Math.min(1, Math.max(0, (row - from) / (to - from)));
   return t * t * (3 - 2 * t);
 };
+/** The row behind which the garland of a chapter hangs. In front of the cuckoos, one row earlier: it would hide their doors. */
+export const gateOf = ({ from }: Chapter, trap: string | undefined): number => from - (trap === 'cuckoos' ? 2 : 1);
+
 /** How dense and long the efforts are, from 0 to 1. Still growing after 500 rows. At "Calme": 0.22 at 40, 0.83 at 60, 0.87 at 100, 0.93 at 200. */
 export const levelAt = (row: number, pace: Pace): number => 1 - Math.exp(-row / 160) * (1 - 0.75 * climbAt(row, pace));
 
