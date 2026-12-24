@@ -7,11 +7,11 @@ import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 
 /** What the lists of files say, that the page names: read from the site, not through the page. */
-async function readLists(page: Page) {
+async function readLists(page: Page, language: 'fr' | 'en' = 'fr') {
   const site = test.info().project.use.baseURL!;
   const html = await (await page.request.get(site)).text();
   const names = readShares(/<meta name="packs" content="([^"]*)">/.exec(html)![1])!;
-  const shares = await Promise.all(names.map(async ([path]) => readShare(await (await page.request.get(new URL(path, site).href)).text())));
+  const shares = await Promise.all(names.map(async ([path]) => readShare(await (await page.request.get(new URL(path, site).href)).text(), language)));
   const urls = (of: (share: Share) => PackFile[]) => [...new Set(shares.flatMap(of).map(([path]) => new URL(path, site).href))];
   return { packs: shares.flatMap(({ packs }) => packs), early: urls(({ early }) => early), scene: urls(({ scene }) => scene), own: urls(({ own }) => own) };
 }
@@ -221,6 +221,7 @@ test.describe('without a connection', () => {
     const page = await context.newPage();
     await page.goto('./#/jeu/bac-endormi');
     await expect(button(page, 'Jouer')).toBeEnabled();
+    const lists = { fr: (await readLists(page)).packs, en: (await readLists(page, 'en')).packs };
     await page.goto('./');
     await page.getByText('Jeux sur cet appareil').tap();
     await expect(page.getByText(/petits jeux se jouent sans connexion/)).toBeVisible({ timeout: 30_000 });
@@ -242,10 +243,9 @@ test.describe('without a connection', () => {
     }
 
     // This device has lost the story in English: the page says so in English, and leaves a way to try again and a way back.
-    const list = await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content);
-    const filesOf = (language: 'fr' | 'en') => readPacks(list, language)!.find(({ id }) => id === 'gare-en-retard')!.files.map(([path]) => path);
-    const french = filesOf('fr');
-    const story = filesOf('en').filter((path) => !french.includes(path)).map((path) => new URL(path, page.url()).href);
+    const filesOf = (packs: Share['packs']) => packs.find(({ id }) => id === 'gare-en-retard')!.files.map(([path]) => path);
+    const french = filesOf(lists.fr);
+    const story = filesOf(lists.en).filter((path) => !french.includes(path)).map((path) => new URL(path, page.url()).href);
     expect(story.length).toBeGreaterThan(0);
     await page.evaluate(async (urls) => {
       for (const name of await caches.keys()) for (const url of urls) await (await caches.open(name)).delete(url, { ignoreVary: true });
