@@ -50,6 +50,24 @@ it('plays nothing before the round goes, is silent less than 0.3 s after a pause
   expect(await play(3)).toBeGreaterThan(-40);
 });
 
+it('tells no beat while its music is being made, nor once it fades', async () => {
+  const { engine, play } = await setup();
+  expect(engine.beat).toBeNull();
+  engine.go();
+  await play(1);
+  expect(engine.beat).toMatchObject({ beats: expect.any(Number) });
+  engine.open('fanfare');
+  expect(engine.beat).toBeNull();
+  await play(3);
+  expect(engine.beat).not.toBeNull();
+  engine.rest();
+  expect(engine.beat).toBeNull();
+  engine.go();
+  await play(1);
+  engine.close();
+  expect(engine.beat).toBeNull();
+});
+
 it('waits for the player when a pause comes while the sounds of the music are being made', async () => {
   const { engine, context } = await setup();
   engine.go();
@@ -161,6 +179,29 @@ it('makes an effect that comes again and again softer, and lets it rest', async 
   expect(last).toBeGreaterThan(first * 0.2);
   context.run(8, true);
   expect(peak()).toBeCloseTo(first, 2);
+});
+
+it('plays a note higher than the one before, as loud, and stays on its scale', async () => {
+  const { context, engine } = await ready();
+  const rates: number[] = [];
+  const create = context.createBufferSource.bind(context);
+  vi.spyOn(context, 'createBufferSource').mockImplementation(() => {
+    const source = create();
+    queueMicrotask(() => rates.push(source.playbackRate.value));
+    return source;
+  });
+  const peaks: number[] = [];
+  for (const note of [undefined, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 99, -3, NaN]) {
+    engine.effect('low', 0, note);
+    await Promise.resolve();
+    peaks.push(measure(context.run(0.3)[0]).peak);
+  }
+  const [plain, ...notes] = rates;
+  expect(notes[0]).toBe(plain);
+  for (let i = 1; i <= 10; i++) expect(notes[i]).toBeGreaterThan(notes[i - 1]);
+  expect(notes[10] / plain).toBeCloseTo(4);
+  expect(notes.slice(11)).toEqual([notes[10], plain, plain]);
+  expect(peaks[8]).toBeGreaterThan(peaks[1] * 0.7);
 });
 
 it('is silent when both volumes are at zero', async () => {

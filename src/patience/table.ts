@@ -87,9 +87,9 @@ export function planOf(places: readonly Place[], { width, height, wide, over }: 
   const least = 44 / pixels / PITCH;
   const stretch = Math.max(1, wide ? Math.min(Math.max(1.25, least), (width - 2 * ASIDE) / TABLE, Math.max(least, (width - (PAGE.left + PAGE.view) / pixels) / TABLE)) : Math.min((NARROWEST / pixels - CARD.width) / (6 * PITCH), least));
   // On a small phone held flat the table makes room for the name of the game, that would hide cards of the first column. A column can stop
-  // above the button of the view; without columns, all the cards stay at the left of it.
+  // above the button of the view; without columns, all the cards stay at the left of it, unless those at the right lie over it.
   const beside = (width - TABLE * stretch) / 2;
-  const middle = width / 2 + (wide && over?.left ? Math.max(0, Math.min(PAGE.left / pixels - beside, beside - (places.some(({ column }) => column) ? PAGE.right : PAGE.view) / pixels)) : 0);
+  const middle = width / 2 + (wide && over?.left ? Math.max(0, Math.min(PAGE.left / pixels - beside, beside - (places.every(({ column, x, y }) => column || x < 250 || y + CARD.height < (over.right ?? 0) - PAGE.low / pixels) ? PAGE.right : PAGE.view) / pixels)) : 0);
   const x = (left: number) => middle + (left - VIEW.width / 2) * stretch;
   const corner = wide && over?.left && over.right ? { x: width - PAGE.view / pixels, y: over.right - PAGE.low / pixels } : null;
   const apart = stretch === 1 && middle === VIEW.width / 2 ? places : places.map((place) => ({ ...place, x: x(place.x + CARD.width / 2) - CARD.width / 2, zone: place.zone && { ...place.zone, x: x(place.zone.x), width: place.zone.width * stretch } }));

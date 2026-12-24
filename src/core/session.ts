@@ -76,6 +76,8 @@ export interface SessionInit {
   sound?: GameContext['sound'];
   /** Keeps up the sounds that last, in the same way. */
   hold?: GameContext['hold'];
+  /** The beat of the music that is heard. */
+  beat?: GameContext['beat'];
   /** What the game kept from earlier rounds. */
   progress?: () => string;
   /** The player has acted on the scene: a finger is down, or a key. */
@@ -136,7 +138,7 @@ const LATE_END_STEPS = Math.round(5 / STEP);
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
-export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed, sound, hold, progress, acted }: SessionInit = {}): Session {
+export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed, sound, beat, hold, progress, acted }: SessionInit = {}): Session {
   const state = signal<SessionState>({ phase: 'idle' });
   const blocked = signal<string | null>(null);
   let options: Readonly<Record<string, string>> = {};
@@ -252,9 +254,10 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       prepared,
       later: module.later,
       progress: progress?.() ?? '',
-      sound: sound && ((effect, after) => {
-        if (!unseen) sound(effect, after);
+      sound: sound && ((...heard) => {
+        if (!unseen) sound(...heard);
       }),
+      beat: beat && (() => (unseen ? null : beat())),
       hold: hold && ((name, level, rate) => {
         if (!unseen) hold(name, level, rate);
       }),

@@ -1,6 +1,6 @@
 # Card patiences
 
-The engine of the family is in `src/patience/`. Two games use it: `pyramide-de-treize`, by pairs, and `quatre-cases-libres`, with columns, cells and families. Solitaire came before it and keeps its own rules and its own table, with the suits, the figures and the letters of `figures.ts` and `letters.ts`.
+The engine of the family is in `src/patience/`. Three games use it: `pyramide-de-treize`, by pairs, `quatre-cases-libres`, with columns, cells and families, and `les-collines`, by rows of neighbours. Solitaire came before it and keeps its own rules and its own table, with the suits, the figures and the letters of `figures.ts` and `letters.ts`.
 
 ## What the engine does
 
@@ -20,7 +20,7 @@ The engine of the family is in `src/patience/`. Two games use it: `pyramide-de-t
 1. `rules.ts`: `deal`, `takes`, `accepts`, `isWon`, and what the search needs, `estimate` and `key`. No DOM and no GL.
 2. `index.ts`: the place of each pile, with a `mark` that says what it is for while it is empty, and the seeds of three levels. The way from each seed to the next is written in base 36. `testing/measure.ts` gives the numbers of a deal.
 3. `view.ts` and `view3d.ts`: the place around the cards. `look` has the colours of the cloth, of its lines and of the back of the cards, with `ground2d`; `setting` has the light,
-   what never moves (`still`) and what moves a little (`moving`). Each patience has a place of its own, and one thing that lives there.
+   what never moves (`still`), what moves a little (`moving`) and what is written over the scene (`over`). Each patience has a place of its own, and one thing that lives there.
 4. `texts.ts`, `box.ts`, `look.ts`, `checks.json`, and `play.e2e.ts` with `hintedRound`.
 5. `index.test.ts` with `checkPatience`, then the name of the game in `src/shell/gameWords.test.ts`, `src/shell/reading3d.test.ts` and `e2e/hands.unit.ts`.
 
@@ -34,6 +34,7 @@ The engine of the family is in `src/patience/`. Two games use it: `pyramide-de-t
 - A pile of a family is `home`: its cards stay. A card that is home is whole over the empty places; the card of the next family may cover its right edge, and it then shows its rank and one large suit at the left.
   A touch on it says which card it is, and nothing shakes.
 - Every deal has a proof of its end. Somebody who plays without a thought wins one round in three at the most.
+- With `rows`, cards played one after the other are heard as notes that go up, and the drawing reads how many there are in `scene.row`. The end of a row makes no sound of its own.
 - When no way is left, the game says so and shows how to stop. Undo goes back to the start.
 - A round that is left can be resumed: it is kept as its deal and its moves, so undo still goes back to the start.
   A point ends its text: without it, or with a move that cannot be read, the round goes on a little earlier and says so. A deal that cannot be read gives a new one, kept at once, and says so once.
