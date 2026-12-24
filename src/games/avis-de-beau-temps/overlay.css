@@ -43,3 +43,21 @@
   justify-content: center;
   gap: .375rem;
 }
+
+/* A small phone on its side: the buttons beside the map, so that both are in sight. */
+@media (max-height: 27em) and (min-aspect-ratio: 6/5) {
+  .n-overlay {
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+  }
+
+  .n-overlay > svg {
+    width: 58dvh;
+  }
+
+  .n-moves {
+    max-width: 14rem;
+  }
+}

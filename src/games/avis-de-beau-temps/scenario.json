@@ -1919,8 +1919,8 @@
         {
           "id": "soulever-cartes",
           "label": {
-            "fr": "Derrière les cartes",
-            "en": "Behind the maps"
+            "fr": "Sous les cartes",
+            "en": "Under the maps"
           },
           "air": "vent",
           "gives": [
