@@ -14,6 +14,12 @@ const expectPainted = (page: Page, variable: '--g-picture' | '--g-shade', name: 
   expect.poll(() => page.locator('.g-place').evaluate((element, key) => getComputedStyle(element).getPropertyValue(key), variable))
     .toMatch(new RegExp(`/${name}-[^/]*dark-[\\w-]{8}\\.webp"\\)$`));
 
+/** The page of a game while it loads has the name and the tags already: the start screen takes its place, and only then its guard against fast taps begins. */
+async function gameSettled(page: Page) {
+  await expect(page.getByRole('button', { name: 'Jouer', exact: true })).toBeVisible();
+  await settled(page);
+}
+
 const titles = (page: Page) => page.locator('a.card h3');
 const pinned = (page: Page) => page.getByRole('region', { name: 'Épinglés', exact: true }).locator('a.card h3');
 /** One button only: on the page of a game, or in the search, where each game has one box. */
@@ -101,7 +107,7 @@ test.describe('catalogue on a phone', () => {
     expect(new URL(page.url()).hash).toBe(address);
     const { look } = await import(`../src/games/${address.replace('#/jeu/', '')}/look.ts`) as { look: GameLook };
     await expectPainted(page, '--g-picture', `place-${placeOf({ look })}`);
-    await settled(page);
+    await gameSettled(page);
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
 
     // A game with three levels, from its own card: the three characters stand in its place, with their shadows.
@@ -135,7 +141,7 @@ test.describe('catalogue on a phone', () => {
     expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toMatch(/"age|3-6/);
     await shelf.locator('a.card').first().tap();
     await expect(page.locator('.g-about-game .tag').first()).toHaveText(/^De 3 à |^À partir de 3 ans/);
-    await settled(page);
+    await gameSettled(page);
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
     await expect(age('3-6, de 3 à 6 ans')).toBeChecked();
     await settled(page);
@@ -192,7 +198,7 @@ test.describe('catalogue on a phone', () => {
     expect(new URL(page.url()).hash).toBe('');
     await page.goto('./#/jeu/briques');
     await expect(page.getByRole('heading', { level: 1, name: 'Briques du jardin' })).toBeVisible();
-    await settled(page);
+    await gameSettled(page);
     await pin(page, 'Briques du jardin').tap();
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
     await expect(pinned(page).nth(1)).toHaveText('Briques du jardin');
