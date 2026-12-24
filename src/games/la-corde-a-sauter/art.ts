@@ -15,7 +15,7 @@ const coat = (face: Color) => ({ face, shade: mix(face, INK, 0.26) });
 export const COATS: Paints = { ...PAINTED, purple: coat(hex(0x8f5b35)), leaf: coat(hex(0xd9b48a)), grey: coat(hex(0x8b93a3)), green: coat(hex(0x7fbf4d)), orange: coat(hex(0xe8782a)) };
 
 export const TONES = {
-  grass: hex(0x7fae55), grassFar: hex(0x5f9147), court: hex(0xe0b184), courtEdge: hex(0xf6ead2),
+  grass: hex(0x6d9a54), grassFar: hex(0x55834a), court: hex(0xe0b184), courtEdge: hex(0xf6ead2),
   mat: hex(0x3a7f95), matEdge: hex(0x1f5663), matLit: hex(0xffd65a), matRim: hex(0x7a3412),
   rope: hex(0xfff3da), ropeDark: hex(0xb4472f), handle: hex(0xd8432f),
   wall: hex(0xf2d5ae), wall2: hex(0xd98f6c), wall3: hex(0x9fb8c4), roof: hex(0xa8472f), roof2: hex(0x6b4a63), window: hex(0xffdc82), door: hex(0x7a4a2c),

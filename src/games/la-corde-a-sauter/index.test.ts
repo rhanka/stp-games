@@ -6,7 +6,7 @@ import { spokenFaults } from '../../voice/check';
 import module from './index';
 import { placesOf, UPRIGHT, VIEW } from './layout';
 import { LEVELS, MOMENT, notesOf, periodOf } from './rules';
-import { ropeOf, SIZE, standOf } from './scene';
+import { ropeOf, sizeOf, standOf } from './scene';
 import { en, fr } from './texts';
 import { TUNES } from './tunes';
 import { layWords, noteAt } from './view';
@@ -126,7 +126,7 @@ describe('the places', () => {
     for (const [at, pixels] of [[UPRIGHT, 320 / 336] as const, ...FLAT.map((shape) => [placesOf(shape), shape.pixels] as const)]) {
       const name = `${at.width} x ${at.height}`;
       // Those who turn it, half a friend further out.
-      expect(at.x - (2.05 + 0.45 * SIZE) * at.unit, name).toBeGreaterThanOrEqual(0);
+      expect(at.x - (2.05 + 0.45 * sizeOf(1)) * at.unit, name).toBeGreaterThanOrEqual(0);
       const top = Math.max(...Array.from(ropeOf(0.5)).filter((_, i) => i % 3 === 1));
       expect(at.ground - top * at.unit, name).toBeGreaterThan(at.score.y + at.score.height - 1);
       expect(at.ground + 0.3 * at.unit, name).toBeLessThanOrEqual(at.paper.y + 1);
@@ -198,7 +198,7 @@ describe('the voice and the lesson', () => {
     const game = module.create({ ...context, did: (action) => void done.push(action) });
     playTune(game, 'facile', 0);
     expect(done.slice(0, 2)).toEqual(['start', 'note']);
-    expect(checkTutorial(module)).toEqual([]);
+    expect(checkTutorial(module).join("; ")).toBe("");
   });
   it('keeps the rope at the feet, the mat lit, as long as the first jump has not come', () => {
     const { game, heard } = open({ niveau: 'facile' }, module.meta.tutorial![1].start!.prepared);

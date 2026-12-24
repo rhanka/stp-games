@@ -14,20 +14,20 @@ export interface Shown {
   came: number;
 }
 
-/** Of a friend, for one of its metres. */
-export const SIZE = 0.6;
+/** Of a friend, for one of its metres: smaller once they are many on the mat. */
+export const sizeOf = (count: number): number => (count < 4 ? 0.74 : 0.6);
 /** Metres of a jump. */
 export const HIGH = 0.42;
 /** Where the friends who turn it stand, and hold it. */
 export const HOLDER = 2.05;
-const HAND = { x: 1.8, y: 0.62 };
+const HAND = { x: 1.76, y: 0.46 };
 
 /** Where the friend who came `index`th stands among `count`: side by side, a little in front or behind once they are many. */
 export function standOf(index: number, count: number): { x: number; z: number } {
   // The first one stays near the middle, the next ones come at its sides.
   let line = 0;
   for (let place = 0; ORDER[place] !== index; place++) if (ORDER[place] < count) line++;
-  const step = Math.min(0.62, 2.75 / count);
+  const step = Math.min(0.74, 2.75 / count);
   return { x: (line - (count - 1) / 2) * step, z: count > 3 ? (line % 2 ? 0.14 : -0.14) : 0 };
 }
 /** Who stands at each place from left to right: the friend who came `ORDER[place]`th. */
@@ -43,7 +43,7 @@ export function ropeOf(turn: number, shake = 0): Float32Array {
   const angle = turn * 2 * Math.PI;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   // Longer over the heads than at the feet: the arms give.
-  const radius = 0.6 + 0.72 * ((1 - cos) / 2);
+  const radius = 0.44 + 1.04 * ((1 - cos) / 2);
   for (let i = 0; i <= ROPE_POINTS; i++) {
     const share = i / ROPE_POINTS;
     const bulge = Math.sin(Math.PI * share) ** 0.75 * radius;

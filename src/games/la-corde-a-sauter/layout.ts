@@ -28,10 +28,11 @@ export function placesOf(shape?: GameShape): Places {
   // On a phone on its side a letter takes more units, and the pieces of the page go further down at the left.
   const low = over.left > 0.35 * height;
   const wide = Math.min(440, width - (low ? 380 : 200));
+  const said = Math.min(500, width - 24);
   const ground = height - 86;
   return {
     width, height, unit: Math.min((ground - 96) / 1.98, (width - 12) / SPAN), x: width / 2, ground,
-    score: { x: (width - wide) / 2, y: 8, width: wide, height: 88 }, paper: { x: (width - wide) / 2, y: height - 50, width: wide, height: 44 }, letters: low ? 17 : 16,
+    score: { x: (width - wide) / 2, y: 8, width: wide, height: 88 }, paper: { x: (width - said) / 2, y: height - 50, width: said, height: 44 }, letters: low ? 17 : 16,
   };
 }
 /** Around all that is played, x and y in turn. */

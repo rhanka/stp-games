@@ -6,7 +6,7 @@ import { drawToy } from '../../gl3d/toys/toy';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import { COATS, type Friend, FRIEND_NAMES, FRIENDS, TONES } from './art';
 import type { Places } from './layout';
-import { enteringOf, HOLDER, isGlad, isMoment, isSignal, jumpersOf, jumpOf, ROPE_POINTS, ropeOf, type Shown, shownTurn, SIZE, standOf } from './scene';
+import { enteringOf, HOLDER, isGlad, isMoment, isSignal, jumpersOf, jumpOf, ROPE_POINTS, ropeOf, type Shown, shownTurn, sizeOf, standOf } from './scene';
 
 const PITCH = 13;
 const SLOPE = Math.tan((PITCH * Math.PI) / 180);
@@ -17,7 +17,9 @@ export function cameraFor({ width, height, unit, x, ground }: Places): TableCame
 }
 
 const FAR = -7;
-const DUSK: Mood = { ...EVENING, pool: undefined, key: { ...EVENING.key, color: [1.7, 1.35, 1.2] }, sky: [0.34, 0.36, 0.52], backdrop: { top: [0.02, 0.022, 0.075], middle: [0.1, 0.075, 0.2], bottom: [0.3, 0.16, 0.2], horizon: 0.42 } };
+/** Metres that the wire of the lanterns goes up at each of them, times the square of how far it is from the middle. */
+const SAG = 0.018;
+const DUSK: Mood = { ...EVENING, pool: undefined, key: { ...EVENING.key, color: [1.05, 0.86, 0.84] }, sky: [0.34, 0.36, 0.52], backdrop: { top: [0.02, 0.022, 0.075], middle: [0.1, 0.075, 0.2], bottom: [0.3, 0.16, 0.2], horizon: 0.42 } };
 const AFTERNOON: Mood = { ...DAY, backdrop: { top: [0.2, 0.44, 0.68], middle: [0.55, 0.72, 0.8], bottom: [0.95, 0.72, 0.45], horizon: 0.42 } };
 const lookOf = ({ dark }: Theme): SceneLook => ({
   mood: dark ? DUSK : AFTERNOON,
@@ -34,7 +36,7 @@ function drawHouse(r3: Renderer3D, x: number, wide: number, tall: number, wall: 
   r3.translate(x, tall, FAR);
   r3.scale(1, 0.8, 1);
   r3.rotateZ(Math.PI / 4);
-  r3.box(0, 0, 0, wide * 0.76, wide * 0.76, 1.8, roof, 0.04);
+  r3.box(0, 0, 0, wide * 0.76, wide * 0.76, 1.56, roof, 0.04);
   r3.pop();
   r3.material('ceramic');
   for (let i = 0; i < 4; i++) r3.box(x + (i % 2 ? 0.24 : -0.24) * wide, tall * (i < 2 ? 0.72 : 0.36), FAR + 0.82, wide * 0.24, tall * 0.2, 0.05, dark ? TONES.window : TONES.wall3, 0.02);
@@ -68,19 +70,24 @@ function drawPlace(r3: Renderer3D): void {
   r3.box(0, -0.005, 0.1, 5.1, 0.05, 1.8, TONES.court, 0.02);
   // Lanterns on a wire that hangs between the trees.
   for (let i = -6; i <= 6; i++) {
-    const [x, y] = [i * 0.62, 2.62 + (i / 6) ** 2 * 0.55 * 1.2];
+    const [x, y] = [i * 0.62, 2.62 + i * i * SAG];
     r3.material('matte');
-    r3.box(x + 0.31, y + 0.12 + (2 * i + 1) * 0.0092, -1.9, 0.63, 0.02, 0.02, TONES.wire, 0);
+    const next = (2 * i + 1) * SAG;
+    r3.push();
+    r3.translate(x + 0.31, y + 0.12 + next / 2, -1.9);
+    r3.rotateZ(Math.atan2(next, 0.62));
+    r3.box(0, 0, 0, Math.hypot(0.62, next) + 0.01, 0.02, 0.02, TONES.wire, 0);
+    r3.pop();
     r3.material(dark ? 'matte' : 'enamel');
     r3.sphere(x, y, -1.9, 0.12, TONES.lamps[((i % 4) + 4) % 4]);
   }
 }
 
-function drawFriend(r3: Renderer3D, name: Friend, glad: boolean, x: number, y: number, z: number, turn: number): void {
-  r3.shadow(x, 0.05, z, 0.56, 0.44);
+function drawFriend(r3: Renderer3D, name: Friend, glad: boolean, x: number, y: number, z: number, turn: number, size: number): void {
+  r3.shadow(x, 0.05, z, 0.94 * size, 0.74 * size);
   r3.push();
   r3.translate(x, y + 0.04, z);
-  r3.scale(SIZE, SIZE, SIZE);
+  r3.scale(size, size, size);
   r3.rotateY(turn);
   drawToy(r3, FRIENDS[name][glad ? 1 : 0], COATS);
   r3.pop();
@@ -94,7 +101,7 @@ function drawRope(r3: Renderer3D, points: Float32Array): void {
     r3.translate(points[a] + dx / 2, points[a + 1] + dy / 2 + 0.03, points[a + 2] + dz / 2);
     r3.rotateY(Math.atan2(-dz, dx));
     r3.rotateZ(Math.atan2(dy, Math.hypot(dx, dz)) - Math.PI / 2);
-    r3.cylinder(0, 0, 0, 0.035, Math.hypot(dx, dy, dz) + 0.03, i % 2 ? TONES.rope : TONES.handle);
+    r3.cylinder(0, 0, 0, 0.035, Math.hypot(dx, dy, dz) + 0.012, i % 2 ? TONES.rope : TONES.handle);
     r3.pop();
   }
 }
@@ -119,14 +126,14 @@ export function createView3D(shown: Shown): View3D {
       const edge = lit ? 0.16 : 0.07;
       r3.box(0, 0.035, 0.06, 3.1 - edge, 0.05, 1.05 - edge, lit ? TONES.matLit : TONES.mat, 0.02);
       const signal = isSignal(shown);
-      for (let side = 0; side < 2; side++) drawFriend(r3, FRIEND_NAMES[side], signal, (side * 2 - 1) * HOLDER, 0, 0, (0.5 - side) * 0.7);
+      for (let side = 0; side < 2; side++) drawFriend(r3, FRIEND_NAMES[side], signal, (side * 2 - 1) * HOLDER, 0, 0, (0.5 - side) * 0.7, sizeOf(1));
       drawRope(r3, ropeOf(shownTurn(state, still)));
       const count = jumpersOf(state);
       const [glad, jump] = [isGlad(shown), jumpOf(shown, still)];
       for (let i = 0; i < count; i++) {
         const { x, z } = standOf(i, count);
         const come = i === count - 1 && count > 1 ? enteringOf(shown, still) : 1;
-        drawFriend(r3, FRIEND_NAMES[i + 2], glad, x + (1 - come) * 2.6, come < 1 ? Math.abs(Math.sin(come * 9)) * 0.2 : jump, z, x * -0.08);
+        drawFriend(r3, FRIEND_NAMES[i + 2], glad, x + (1 - come) * 2.6, come < 1 ? Math.abs(Math.sin(come * 9)) * 0.2 : jump, z, x * -0.08, sizeOf(count));
       }
     },
   };

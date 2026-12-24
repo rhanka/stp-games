@@ -9,7 +9,7 @@ import { drawFlatToy } from '../../gl3d/toys/toy';
 import { COATS, type Friend, FRIEND_NAMES, FRIENDS, TONES } from './art';
 import type { Places } from './layout';
 import { notesOf } from './rules';
-import { comingOf, enteringOf, HOLDER, isGlad, isMoment, isSignal, jumpersOf, jumpOf, ROPE_POINTS, ropeOf, type Shown, shownTurn, SIZE, standOf } from './scene';
+import { comingOf, enteringOf, HOLDER, isGlad, isMoment, isSignal, jumpersOf, jumpOf, ROPE_POINTS, ropeOf, type Shown, shownTurn, sizeOf, standOf } from './scene';
 import { texts } from './texts';
 import { PHRASE, TUNES } from './tunes';
 
@@ -38,7 +38,7 @@ export function layWords(r: Pick<Renderer, 'measureText'>, text: string, { paper
 /** Of a note: its middle on the score. The five lines are three of its ten steps apart, as on paper. */
 export function noteAt({ score }: Pick<Places, 'score'>, index: number, note: number): { x: number; y: number } {
   const wide = (score.width - 24) / PHRASE;
-  const [low, high] = [score.y + score.height - 30, score.y + 15];
+  const [low, high] = [score.y + score.height - 30, score.y + 24];
   return { x: score.x + 12 + (index + 0.5) * wide, y: low - (note / 10) * (low - high) };
 }
 
@@ -61,7 +61,7 @@ function drawScore(r: Renderer, room: Room, { state, places, time, played }: Sho
     const [past, now] = [index < at, index === at];
     // The one that was just played jumps with the friends.
     const up = index === at - 1 && !r.reducedMotion ? Math.max(0, 1 - (time - played) / 0.3) * 5 : 0;
-    r.rect(x + NOTE - 3, y - 24 - up, 2.6, 24, INK, rounded(1));
+    r.rect(x + NOTE - 3, y - 19 - up, 2.6, 19, INK, rounded(1));
     if (now) r.circle(x, y, NOTE + 5, INK, ring(2.4));
     r.circle(x, y - up, NOTE, INK);
     r.circle(x, y - up, NOTE - 2.2, past ? TONES.note : RIM);
@@ -123,11 +123,11 @@ const OUT = 30;
 const SHADE: Color = [0.16, 0.1, 0.05, 0.24];
 const pose = { scale: 1, wide: 1, tall: 1 };
 
-function drawFriend(r: Renderer, places: Places, name: Friend, glad: boolean, x: number, y: number, z: number): void {
+function drawFriend(r: Renderer, places: Places, name: Friend, glad: boolean, x: number, y: number, z: number, size: number): void {
   const { unit } = places;
   const [cx, foot] = [places.x + x * unit, places.ground + z * DEEP * unit];
-  r.rect(cx - 0.24 * unit, foot - 4, 0.48 * unit, 8, SHADE, rounded(4));
-  pose.scale = SIZE * unit;
+  r.rect(cx - 0.4 * size * unit, foot - 4, 0.8 * size * unit, 8, SHADE, rounded(4));
+  pose.scale = size * unit;
   drawFlatToy(r, FRIENDS[name][glad ? 1 : 0], COATS, cx, foot - y * unit, pose);
 }
 function drawRope(r: Renderer, { places: { x, ground, unit } }: Shown, points: Float32Array): void {
@@ -184,7 +184,7 @@ export function createView2D(shown: Shown): DrawOver {
     drawPlace(r, places);
     drawMat(r, shown);
     const signal = isSignal(shown);
-    for (let side = 0; side < 2; side++) drawFriend(r, places, FRIEND_NAMES[side], signal, (side * 2 - 1) * HOLDER, 0, 0);
+    for (let side = 0; side < 2; side++) drawFriend(r, places, FRIEND_NAMES[side], signal, (side * 2 - 1) * HOLDER, 0, 0, sizeOf(1));
     const points = ropeOf(shownTurn(state, still));
     const behind = points[(ROPE_POINTS / 2) * 3 + 2] < 0;
     if (behind) drawRope(r, shown, points);
@@ -195,7 +195,7 @@ export function createView2D(shown: Shown): DrawOver {
         const { x, z } = standOf(i, count);
         if ((z > 0) !== (layer === 1)) continue;
         const come = i === count - 1 && count > 1 ? enteringOf(shown, still) : 1;
-        drawFriend(r, places, FRIEND_NAMES[i + 2], glad, x + (1 - come) * 2.6, come < 1 ? Math.abs(Math.sin(come * 9)) * 0.2 : jump, z);
+        drawFriend(r, places, FRIEND_NAMES[i + 2], glad, x + (1 - come) * 2.6, come < 1 ? Math.abs(Math.sin(come * 9)) * 0.2 : jump, z, sizeOf(count));
       }
     }
     if (!behind) drawRope(r, shown, points);

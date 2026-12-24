@@ -28,6 +28,7 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | Dix par boîte | 7-10 | Jusqu’à 50 | Tens and units, a subject of the first school years | Nothing: its subject ends there |
 | Échecs | 7 and up | Facile, Moyen, Difficile | Many rules, no time limit, neutral look | |
 | Écris, et hop ! | 3-10 | Image et mot, Image seule | Building words from syllables, from 5 or 6 years | Nothing: its subject ends there |
+| La corde à sauter | 7-10 | Tranquille, Qui change, Pressée | One gesture in time, and no failure. The easy rope never changes its pace: 3-6 only once children have been seen with it | Nothing: its subject ends there |
 | Flipper des histoires | 7 and up | Facile, Moyen, Difficile | Two short texts at a time, aim and timing, stories of all ages | |
 | Gomme brûlée | 7 and up | Rapide, Très rapide, Folle | Slides to time against rivals. The words are short, the tone is not one for small children | |
 | Grand damier | 7 and up | Facile, Moyen, Difficile | Captures to calculate, neutral look | |

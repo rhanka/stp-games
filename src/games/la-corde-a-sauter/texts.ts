@@ -52,14 +52,14 @@ export const fr: Texts = {
   slower: 'Attention, plus doucement !',
   trip: 'Oups, la corde ! On reprend quand tu veux.',
   kinder: 'La corde va t’attendre un peu. On reprend ?',
-  sung: (stars) => `${stars === 3 ? 'Magnifique' : stars === 2 ? 'Très joli' : 'Tout l’air est joué'} ! Un ami arrive pour l’air suivant.`,
-  damaged: 'Ta partie était abîmée. On en commence une neuve !',
-  resumed: (tune) => `On reprend avec « ${tune} ». Lance la corde !`,
+  sung: (stars) => `${stars === 3 ? 'Magnifique' : stars === 2 ? 'Très joli' : 'Tout est joué'} ! Un ami arrive pour la suite.`,
+  damaged: 'Ta partie était abîmée. En voici une neuve !',
+  resumed: (tune) => `« ${tune} » : lance la corde !`,
   won: (stars, most) => `Les six airs sont joués, et tous les amis ont sauté ! ${stars} étoiles sur ${most}.`,
   tutorial: [
     { text: 'Touche pour lancer la corde.', keys: 'Au clavier : Entrée lance la corde.' },
     { text: 'Le tapis s’allume : touche pour sauter.', keys: 'Le tapis s’allume : Entrée pour sauter.' },
-    { text: 'Un saut, une note ! Et la corde revient…', keys: 'Un saut, une note ! Et la corde revient…' },
+    { text: 'Chaque saut réussi joue la note suivante.', keys: 'Chaque saut réussi joue la note suivante.' },
   ],
 };
 
@@ -85,14 +85,14 @@ export const en: Texts = {
   slower: 'Look out, slower!',
   trip: 'Oops, the rope! Go on when you like.',
   kinder: 'The rope will wait for you a little. Shall we go on?',
-  sung: (stars) => `${stars === 3 ? 'Wonderful' : stars === 2 ? 'Very nice' : 'The whole tune is played'}! A friend is coming for the next tune.`,
-  damaged: 'Your game was damaged. Let’s start a new one!',
-  resumed: (tune) => `We go on with “${tune}”. Start the rope!`,
+  sung: (stars) => `${stars === 3 ? 'Wonderful' : stars === 2 ? 'Very nice' : 'All played'}! A friend is coming for the next tune.`,
+  damaged: 'Your game was damaged. Here is a new one!',
+  resumed: (tune) => `“${tune}”: start the rope!`,
   won: (stars, most) => `All six tunes are played, and every friend has jumped! ${stars} stars out of ${most}.`,
   tutorial: [
     { text: 'Tap to start the rope.', keys: 'Keyboard: Enter starts the rope.' },
     { text: 'The mat lights up: tap to jump.', keys: 'The mat lights up: Enter to jump.' },
-    { text: 'One jump, one note! And the rope comes back…', keys: 'One jump, one note! And the rope comes back…' },
+    { text: 'Each good jump plays the next note.', keys: 'Each good jump plays the next note.' },
   ],
 };
 
