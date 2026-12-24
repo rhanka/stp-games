@@ -4,7 +4,7 @@
  */
 import { effect } from '@preact/signals';
 import type { Engine, WorldId } from '../../audio/door';
-import type { GameContext, Outcome } from '../../core/contract';
+import type { GameContext, GamePulse, MusicBeat, Outcome } from '../../core/contract';
 import { insist } from '../../pwa/update';
 import { hearsEffects, hearsMusic, settings, type SettingsStore, type SoundSettings } from './settings';
 
@@ -13,6 +13,10 @@ export interface Sound {
   open(world: WorldId, onCut: () => void): void;
   /** From 0 to 1: how lively the music is. */
   setTension(tension: number): void;
+  /** The clock of the game that the music follows, or null. */
+  setPulse(pulse: GamePulse | null): void;
+  /** The beat of the music, only while it can be heard. */
+  beat(): MusicBeat | null;
   /** The round goes, or goes on. To call from the gesture of the player: browsers let a page sound only from there. */
   go(): void;
   /** The round is paused: silence. */
@@ -67,6 +71,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
   let loading = false;
   let round: { readonly world: WorldId; readonly onCut: () => void; opened: boolean } | null = null;
   let tension = 0;
+  let pulse: GamePulse | null = null;
   let lowered = false; // a voice of the page speaks
   let excuse: ReturnType<typeof setTimeout> | undefined; // runs for a short time after that voice
   let going = false; // a round is being played
@@ -96,6 +101,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     if (wanted && !round.opened) engine.open(round.world);
     else if (!wanted && round.opened) engine.close();
     round.opened = wanted;
+    engine.setPulse(pulse);
     engine.setTension(tension);
     engine.go();
   };
@@ -223,6 +229,11 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
       tension = next;
       if (running) engine?.setTension(next);
     },
+    setPulse(next) {
+      pulse = next;
+      if (running) engine?.setPulse(next);
+    },
+    beat: () => (going && running && round?.opened && engine ? engine.beat : null),
     go() {
       if (!round) return;
       going = true;
@@ -249,8 +260,8 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
       round = null;
       if (awake) sleep(AFTER.leaving);
     },
-    effect(name, after) {
-      if (going && running && hearsEffects(settings.state.peek())) engine?.effect(name, after);
+    effect(name, after, note) {
+      if (going && running && hearsEffects(settings.state.peek())) engine?.effect(name, after, note);
     },
     hold(name, level, rate) {
       if (going && running && hearsEffects(settings.state.peek())) engine?.hold(name, level, rate);

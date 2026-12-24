@@ -30,8 +30,8 @@ import {
 import { aloftIn, BEAM, DIVE_DEPTH, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { actionOf, omenOf, sinceStart } from '../../core/rhythm';
-import { BRIM, landingAt, leapAt, spotAt, tumbleAt, type Trap, type TrapKind } from './traps';
-import { createTones, HEAT, type GroundTones, type Tones } from './tones';
+import { BRIM, flowOf, isWalled, landingAt, leapAt, OFF, slabAt, spotAt, tumbleAt, type Trap, type TrapKind } from './traps';
+import { CLOUD as CORE, createTones, HEAT, type GroundTones, type Tones } from './tones';
 import { LABEL, piecesOf } from './pieces';
 import { drawControls, drawLabel, drawMark, drawRecord, LABEL_SIZE, scatter } from './view';
 import { LANTERN } from './worlds/shared';
@@ -250,6 +250,8 @@ export interface ViewInit {
   texts: Texts;
   /** Furthest row of the other rounds in this world, or 0. */
   record: number;
+  /** From 1 on a beat that is heard to 0 before the next one; 0 without music. For the drawing only. */
+  pulse?: () => number;
   /** Default: `SLANT`. */
   slant?: number;
 }
@@ -532,8 +534,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const own = row.trap && models.traps[row.trap.kind];
     if (row.trap) {
       // What gl3d/hazards.ts draws is counted at its most.
-      sum += 14 * 12 * Math.max(1, row.trap.cells.length / 2) + (own?.weights[level] ?? 0) * row.trap.cells.length;
-      if (row.trap.kind === 'gates' || (row.trap.kind === 'shades' && row.trap.cells.length > 0)) sum += (models.wall?.weights[level] ?? 0) * COLUMNS;
+      sum += 14 * 12 * Math.max(1, row.trap.cells.length / 2) + (own?.weights[level] ?? 0) * (row.trap.kind === 'sheets' ? 3 : row.trap.cells.length);
+      if (row.trap.kind === 'gates' || (isWalled(row.trap) && row.trap.cells.length > 0)) sum += (models.wall?.weights[level] ?? 0) * COLUMNS;
     }
     for (let i = 0; i < row.items.length; i++) {
       const { size, cargo, dive } = row.items[i];
@@ -837,6 +839,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const { trap } = lane;
     const own = trap && trap.kind !== 'leaps' ? models.traps[trap.kind] : undefined;
     if (trap) drawTrap(r3, trap, index, y, z, still);
+    if (trap?.kind === 'gutters') {
+      for (const item of items) drawGutter(r3, trap, item, z);
+      return;
+    }
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const built = item.cargo
@@ -858,7 +864,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
             drawBridge(r3, built, item, x, z, still);
             drawBubbles(r3, item, x, z);
             drawLamp(r3, item, x, HEIGHTS.stream, z, way, 1 - depthOf(item, world.time));
-          } else if (trap?.kind === 'shades') {
+          } else if (trap?.kind === 'signs') drawSlab(r3, built, trap, item, x, z, still);
+          else if (trap?.kind === 'shades') {
             // The shadow is what is played, and the darkest thing of the row: exactly as long as the rules say. The carpet is high above it.
             r3.box(x, y + 0.02, z, item.size, 0.012, 0.94, tones.shade);
             r3.push();
@@ -880,6 +887,45 @@ export function createView3D(world: World, init: ViewInit): View3D {
   /** The light on the side where it is about to go. */
   const drawCue = (r3: Renderer3D, item: Item, x: number, y: number, z: number, cue: number) => {
     if (cue !== 0) r3.cylinder(x + Math.sign(cue) * (item.size / 2 + 0.42), y + 0.03, z, 0.1 + 0.26 * Math.abs(cue), 0.014, tones.specks.star);
+  };
+
+  /** A sign that lies over the street: high and bright while it is lit, low and dark the rest of the time. Its light gets shorter while it pales. */
+  const drawSlab = (r3: Renderer3D, { model }: Built, trap: Trap, item: Item, x: number, z: number, still: boolean) => {
+    const { lit, soon } = slabAt(trap, item, world.time);
+    const y = lit > 0 ? 0.12 : -0.06;
+    r3.push();
+    r3.translate(x, y, z);
+    drawModel(r3, model);
+    r3.pop();
+    const wide = item.size - 0.3;
+    if (lit === 0) {
+      r3.box(x, y + 0.13, z, wide, 0.02, 0.62, tones.shade);
+      // It wakes from its middle.
+      if (soon > 0) r3.box(x, y + 0.15, z, wide * soon, 0.02, 0.12, tones.specks.star);
+      return;
+    }
+    const beat = still ? 0 : 0.06 * (init.pulse?.() ?? 0);
+    r3.box(x, y + 0.13, z, wide, 0.02, 0.62, tones.bank);
+    r3.box(x, y + 0.15, z, (wide + beat) * lit, 0.03, 0.62 + beat, tones.specks.star);
+    // A sun for each slab, no letter: the light itself is what one reads.
+    r3.cylinder(x, y + 0.17, z, 0.2 * lit, 0.02, CORE);
+  };
+
+  /** Half a pipe full of rain that runs to its open end. */
+  const drawGutter = (r3: Renderer3D, trap: Trap, { at, size }: Item, z: number) => {
+    const { specks, ground } = tones;
+    const x = at - OFF;
+    r3.box(x, 0.05, z, size, 0.1, 0.86, ground.path.base);
+    for (let side = -1; side <= 1; side += 2) r3.box(x, 0.1, z + side * 0.44, size, 0.24, 0.09, ground.path.mark);
+    const run = (((world.time * flowOf(trap)) % 1) + 1) % 1;
+    for (let i = 0; i < size; i++) {
+      const drop = x - size / 2 + ((i + run) % size);
+      for (let step = 0; step < 2; step++) r3.box(drop + trap.way * step * 0.12, 0.11, z, 0.12, 0.03, 0.5 - step * 0.28, specks.drop);
+    }
+    // The end is open: a bright rim, and the rain that falls from it.
+    const end = x + (trap.way * size) / 2;
+    r3.box(end, 0.11, z, 0.14, 0.28, 0.98, HEAT);
+    r3.box(end + trap.way * 0.16, -0.12, z, 0.14, 0.4, 0.6, specks.drop);
   };
 
   /** Two leaves that swing up around their outer ends, and shiver before they do. */
@@ -938,6 +984,27 @@ export function createView3D(world: World, init: ViewInit): View3D {
       for (const { column, at } of cells) {
         put(r3, built!, column, y, z);
         drawJet(r3, column, y + 0.1, z, omenOf(trap, at, time), actionOf(trap, at, time), still ? 0 : stage.clock, ground.stream.base, specks.drop);
+      }
+    } else if (kind === 'gutters') {
+      if (cells.length === 0) return;
+      const beyond = filled() ? landSide : 1;
+      for (let column = -beyond; column < COLUMNS + beyond; column++) {
+        if (isWall(trap, column)) put(r3, models.wall!, column, y, z);
+        else r3.box(column, y + 0.012, z, 0.8, 0.014, 0.8, specks.star);
+      }
+    } else if (kind === 'sheets') {
+      r3.box(MIDDLE, y + 1.3, z - 0.3, COLUMNS + 1, 0.03, 0.03, tones.bank);
+      for (let i = 1; i < cells.length; i += 3) {
+        const { column, at } = cells[i];
+        const omen = omenOf(trap, at, time);
+        const act = actionOf(trap, at, time);
+        if (omen > 0) r3.box(column, y + 0.014, z, 2.9 * omen, 0.012, 0.92, tones.shade);
+        const high = act < 0 ? 0.62 : Math.max(0, 0.62 - act * 8, (act - 0.85) * 4);
+        r3.push();
+        r3.translate(column, y + high, z - 0.3 * (act < 0 ? 1 : 0));
+        r3.scale(1, act < 0 ? 0.72 : 0.8, 1 + (act < 0 ? 2.2 * omen : 2.6));
+        drawModel(r3, built!.model);
+        r3.pop();
       }
     } else if (kind === 'shades') {
       // The ground burns: it is pale, with waves of heat.

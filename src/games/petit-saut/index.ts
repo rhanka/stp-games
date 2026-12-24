@@ -7,7 +7,7 @@ import type { Look } from './art/twin';
 import { chapterAt, type Idea } from './chapters';
 import { createChooser, drawChooseButton } from './chooser';
 import { createCounter, type Feats } from './feats';
-import { CELL, FIELD_HEIGHT, inside, layoutFor, padAt, UPRIGHT, VIEW, within } from './layout';
+import { CELL, FIELD_HEIGHT, isOnChoose, layoutFor, padAt, UPRIGHT, VIEW, within } from './layout';
 import { createMood } from './mood';
 import { PATH, PRINTS, printsOf, stepOf, stepsDone } from './path';
 import { isWorldOpen, progress, TRACE_TIME } from './progress';
@@ -92,7 +92,13 @@ function create(ctx: GameContext): GameInstance {
   const stage = createStage(world, () => hero, wake);
   const listen = createSounds(ctx.sound, world);
   const feel = createMood(world);
-  const init = { data, stage, texts, record, trail: wake };
+  /** The music follows this clock; the rules never read the music. */
+  const beats = data.tempo ? data.tempo / 60 : 0;
+  const pulse = () => {
+    const heard = beats > 0 && ctx.beat?.();
+    return heard ? 1 - (heard.place % 1) : 0;
+  };
+  const init = { data, stage, texts, record, trail: wake, pulse };
   const look: Look = ctx.options.aspect === 'doux' ? 'doux' : 'pixels';
   const portraits = createPortraits();
   const solid = ctx.options.vue === '3d' ? createView3D(world, { ...init, look, hero, hat }) : null;
@@ -294,7 +300,7 @@ function create(ctx: GameContext): GameInstance {
       const [dx, dy] = solid && !chooser ? solid.unslant(...straight) : straight;
       if (Math.hypot(dx, dy) < TAP_SLOP) {
         if (chooser) answer(chooser.tap(x, y));
-        else if (canChoose() && inside(layout.choose, x, y)) choose(true);
+        else if (canChoose() && isOnChoose(layout, x, y)) choose(true);
         else if (world.flight) hop(columnAt(x) < world.flight.aim ? 'left' : 'right');
         else hop('up');
       } else if (chooser) {
@@ -354,6 +360,7 @@ function create(ctx: GameContext): GameInstance {
     written,
     // A calm round has a calmer version of the music of its world.
     place: world.pace === 'calme' ? `${data.id} calme` : data.id,
+    pulse: data.tempo ? { tempo: data.tempo, now: () => world.time * beats } : undefined,
     tension: computed(() => Math.min(1, Math.max(0, best.value / 80 + mood.value))),
     fit(shape) {
       layout = layoutFor(shape);

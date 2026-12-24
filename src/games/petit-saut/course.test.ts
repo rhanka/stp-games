@@ -55,8 +55,11 @@ describe.each(WORLDS.map((data) => [data.id, data.course] as const))('generated 
         expect(Math.abs(row.velocity)).toBeLessThanOrEqual(3 * row.haste + 1e-9);
         for (const item of row.items) {
           if (item.dive) expect(cycleOf(row) / item.dive.period).toBeCloseTo(Math.round(cycleOf(row) / item.dive.period), 9);
-          expect(-3 + item.size / 2).toBeLessThan(-0.5);
-          expect(row.loop - 3 - item.size / 2).toBeGreaterThan(COLUMNS - 0.5);
+          // What does not move never wraps: a gutter can be long.
+          if (row.velocity !== 0) {
+            expect(-3 + item.size / 2).toBeLessThan(-0.5);
+            expect(row.loop - 3 - item.size / 2).toBeGreaterThan(COLUMNS - 0.5);
+          }
           for (const other of row.items) {
             // Leaves that do not move can touch: one walks from one to the next.
             if (other === item || row.velocity === 0) continue;
