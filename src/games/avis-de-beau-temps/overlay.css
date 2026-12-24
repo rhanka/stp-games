@@ -46,6 +46,10 @@
 
 /* A small phone on its side: the buttons beside the map, so that both are in sight. */
 @media (max-height: 27em) and (min-aspect-ratio: 6/5) {
+  .n-sheet:has(.n-overlay) {
+    gap: .375rem;
+  }
+
   .n-overlay {
     grid-template-columns: auto auto;
     align-items: center;
@@ -54,7 +58,7 @@
   }
 
   .n-overlay > svg {
-    width: 58dvh;
+    width: 50dvh;
   }
 
   .n-moves {
