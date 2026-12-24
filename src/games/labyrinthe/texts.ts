@@ -18,6 +18,8 @@ export interface Texts {
   view: string;
   ready: readonly [touch: string, keys: string];
   lightsLeft: (count: number) => string;
+  /** An arrow was given, and the firefly still waits for the pictures. */
+  soon: string;
   bonusStart: string;
   bonusEnd: string;
   caught: (name: string) => string;
@@ -54,6 +56,7 @@ export const fr: Texts = {
   levels: { easy: 'Facile', medium: 'Moyen', hard: 'Difficile' },
   view: 'Vue',
   ready: ['Glisse le doigt pour partir.', 'Une flèche pour partir.'],
+  soon: 'La luciole part dans un instant.',
   lightsLeft: (count) => (count === 1 ? '1 luciole à trouver.' : `${count} lucioles à trouver.`),
   bonusStart: 'Fleur du soir : les phalènes dorment !',
   bonusEnd: 'Les phalènes se réveillent.',
@@ -91,6 +94,7 @@ export const en: Texts = {
   levels: { easy: 'Easy', medium: 'Medium', hard: 'Hard' },
   view: 'View',
   ready: ['Swipe to set off.', 'Press an arrow to set off.'],
+  soon: 'The firefly leaves in a moment.',
   lightsLeft: (count) => (count === 1 ? '1 firefly to find.' : `${count} fireflies to find.`),
   bonusStart: 'Evening flower: the moths are asleep!',
   bonusEnd: 'The moths are waking up.',

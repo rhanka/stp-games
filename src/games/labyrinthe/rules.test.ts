@@ -989,6 +989,7 @@ describe('texts', () => {
     for (const texts of [fr, en]) {
       const statuses = [
         ...texts.ready,
+        texts.soon,
         texts.lightsLeft(0),
         texts.lightsLeft(1),
         texts.lightsLeft(220),

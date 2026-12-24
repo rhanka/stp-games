@@ -54,6 +54,13 @@ const END_TIME = 1.2;
 /** Seconds a flower message stays up, long enough for a child to read it. */
 const NOTICE_TIME = 1.4;
 
+/** Seconds that the start of a round waits at the most, while the 3D view finds the pictures that the device can draw. */
+const LOOK = 2;
+/** Seconds before the end of a rest: more than a late frame can add to the clock of the round. */
+const NEARLY = 0.25;
+/** Seconds after which it is said: a firefly that leaves almost at once needs no word. */
+const SOON = 0.4;
+
 const isDir = (value: string): value is Dir =>
   value === 'up' || value === 'down' || value === 'left' || value === 'right';
 
@@ -87,8 +94,21 @@ function create(ctx: GameContext): GameInstance {
   let notice = '';
   let noticeUntil = -1;
 
+  /** The 3D view still looks at the device, which can stop the pictures for a moment: nobody flies meanwhile. */
+  let looking = false;
+  let looked = 0;
+  const waits = () => looking && looked < LOOK && world.phase === 'ready';
+  /** The last way that was asked too early: the firefly takes it as soon as it can. */
+  let asked: Dir | null = null;
+  let askedFor = 0;
+  /** Steps since the last picture. */
+  let steps = 0;
+
   function turn(dir: Dir): void {
-    queueDirection(world, dir);
+    asked = waits() ? dir : null;
+    // Its arrow is lit at once, even when the firefly has to wait.
+    if (asked) world.player.desired = asked;
+    else queueDirection(world, dir);
   }
 
   function refreshStatus(): void {
@@ -99,7 +119,7 @@ function create(ctx: GameContext): GameInstance {
       notice = texts.bonusEnd;
       noticeUntil = clock + NOTICE_TIME;
     }
-    if (world.phase === 'ready') status.value = worded(texts.ready);
+    if (world.phase === 'ready') status.value = asked && askedFor > SOON ? texts.soon : worded(texts.ready);
     else if (world.phase === 'caught' && world.caughtBy) status.value = texts.caught(texts.mothNames[world.caughtBy]);
     else if (world.phase === 'rest') {
       status.value = world.pending === 'nextWave' ? texts.waveClear : texts.respawn;
@@ -181,6 +201,11 @@ function create(ctx: GameContext): GameInstance {
 
   function update(dt: number): void {
     if (outcome.value) return;
+    if (waits()) {
+      looked += dt;
+      // After a very long frame, the clock of the round is late: its last steps count for more.
+      if (asked) askedFor += ++steps > 4 ? 4 * dt : dt;
+    } else if (asked) turn(asked);
     clock += dt;
     const asleep = world.bonusTimeLeft;
     stepWorld(world, dt);
@@ -219,7 +244,13 @@ function create(ctx: GameContext): GameInstance {
       if (solid) solid.drawOver(r, pressed);
       else drawScene(r, world, pressed, layout);
     },
-    render3d: solid ? (r3) => solid.draw(r3) : undefined,
+    render3d: solid ? (r3) => {
+      looking = r3.settled === false;
+      steps = 0;
+      solid.draw(r3);
+      // The pictures become lighter while everybody is still: before the start, and in a rest until it is nearly over.
+      r3.busy = outcome.peek() === null && !waits() && (world.phase !== 'rest' || world.restDuration - world.phaseTime < NEARLY);
+    } : undefined,
     dispose() {
       gesture = null;
       held.clear();
