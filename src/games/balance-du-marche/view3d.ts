@@ -73,6 +73,8 @@ export function createView3D(shown: Shown): View3D {
       // The counter of the scales, the shelf of the fruits and that of the weights, each one nearer.
       r3.material('varnish');
       shelf(r3, foot, -0.1, 0.3, 1.5, paints.walnut.face);
+      // The board under it, light behind the fruits.
+      shelf(r3, foot + 26, -0.24, 5, 0.2, paints.wood.face);
       shelf(r3, layout.shelf - 3, FRUIT + 0.35, 5, 0.9, paints.pine.face);
       if (!shape.wide) shelf(r3, targets.get('w0')!.y + 56, FRONT + 0.4, 4, 0.85, paints.wood.face);
 

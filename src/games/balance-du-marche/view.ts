@@ -97,7 +97,7 @@ function drawValue(r: Renderer, room: Room, toy: Toy | null, x: number, y: numbe
     r.text(text, x, y - size * 0.43, readable(r, size * 0.52), room.ink, BOLD);
   } else if (value > 0) {
     r.circle(x, y - size * 0.36, size * 0.31, room.paper);
-    r.text(text, x, y - size * 0.35, Math.max(readable(r, 0), size * (value > 9 ? 0.4 : 0.46)), room.ink, BOLD);
+    r.text(text, x, y - size * 0.35, Math.max(readable(r, 0), size * (value > 9 ? 0.34 : 0.46)), room.ink, BOLD);
   }
 }
 
@@ -177,10 +177,10 @@ export function renderOver(r: Renderer, shown: Shown): void {
     const at = x + (width - wide) / 2;
     const known = state.known[i];
     const size = readable(r, 22, 15);
-    drawPaper(r, room, at, y + 2, wide, height - 8, 8);
+    drawPaper(r, room, at, y, wide, height - 4, 8);
     r.text(known ? String(state.tags[i]) : '?', x + width / 2, y + (height - 4) / 2, size, room.ink, BOLD);
     // A line of ink under a number that is right.
-    if (known) r.rect(at + wide * 0.22, y + height - 12, wide * 0.56, 2.5, room.ink, rounded(1));
+    if (known) r.rect(at + wide * 0.22, y + height - 11, wide * 0.56, 2.5, room.ink, rounded(1));
     if (joy >= 0 && shown.star && i === 0) drawStar(r, room, beam.x, layout.pan - layout.thing * 1.4, still ? 30 : 30 * Math.min(1, joy / 0.3));
   }
   drawKey(r, shown, 'clear', targets.get('clear')!, texts.clear);
@@ -205,7 +205,7 @@ export function render2d(r: Renderer, shown: Shown): void {
   const { pale, frame, brass } = woodsOf(r.theme);
   drawTable(r);
   // The stall, with its two shelves.
-  const from = layout.shelf - 26;
+  const from = foot + 2;
   drawTile(r, -40, from, width + 80, height - from + 40, pale, 0, 6);
   r.rect(-40, layout.shelf - 4, width + 80, 5, frame.face);
   if (!layout.shape.wide && pad === null) r.rect(-40, layout.targets.get('w0')!.y + 56, width + 80, 4, frame.face);

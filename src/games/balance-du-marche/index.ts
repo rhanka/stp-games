@@ -252,7 +252,7 @@ function create(ctx: GameContext): GameInstance {
     else if (target === 'clear' || target === 'hint' || target === 'close') status.value = texts.atButton(texts[target]);
     else if (target[0] === 'n') status.value = String(index);
     else if (target[0] === 't') status.value = texts.tag(texts.fruits[fruitOf(stallOf(shown.state), index)]);
-    else status.value = `${nameOf({ kind: target[0] === 'f' ? 'fruit' : 'weight', index })}.`;
+    else status.value = texts.thing(nameOf({ kind: target[0] === 'f' ? 'fruit' : 'weight', index }));
   };
 
   const rects = () => (shown.pad === null ? shown.layout.targets : shown.layout.pad);

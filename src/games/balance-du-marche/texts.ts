@@ -8,7 +8,7 @@ interface Texts {
   level: string; levels: Record<'facile' | 'moyen' | 'difficile', string>; view: string;
   fruits: Record<FruitName, string>;
   start: string; stall: (n: number, of: number) => string;
-  chosen: (thing: string) => string; weight: (n: number) => string;
+  thing: (thing: string) => string; chosen: (thing: string) => string; weight: (n: number) => string;
   /** The state of the scales, for who does not see them. */
   left: string; right: string; balanced: string; empty: string;
   taken: string; full: string; none: string; nothing: string;
@@ -41,6 +41,7 @@ export const fr: Texts = {
   start: 'Combien pèse chaque fruit ?',
   stall: (n, of) => `Étal ${n} sur ${of} : combien pèse chaque fruit ?`,
   chosen: (thing) => `${capital(thing)} : sur quel plateau ?`,
+  thing: (thing) => `${capital(thing)}.`,
   weight: (n) => `le poids ${n}`,
   left: 'Le côté gauche est plus lourd.',
   right: 'Le côté droit est plus lourd.',
@@ -94,6 +95,7 @@ export const en: Texts = {
   start: 'How much does each fruit weigh?',
   stall: (n, of) => `Stall ${n} of ${of}: how much does each fruit weigh?`,
   chosen: (thing) => `${capital(thing)}: on which pan?`,
+  thing: (thing) => `${capital(thing)}.`,
   weight: (n) => `the weight ${n}`,
   left: 'The left side is heavier.',
   right: 'The right side is heavier.',
