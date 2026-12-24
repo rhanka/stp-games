@@ -58,5 +58,6 @@ it('lists the rules for each kind, without the empty side of a pair', () => {
 it('ties a sign to its word, and touches nothing else', () => {
   expect(tied('Bravo ! Le mot « lune » : ça va ? Oui ; à toi.')).toBe('Bravo\u00a0! Le mot «\u00a0lune\u00a0»\u00a0: ça va\u00a0? Oui\u00a0; à toi.');
   expect(tied(' : 12')).toBe('\u00a0: 12');
+  expect(tied('Avant 6 h. À 23 h 12, 2 heures.')).toBe('Avant 6\u00a0h. À 23\u00a0h\u00a012, 2 heures.');
   for (const text of ['Well done! One: two.', 'Un - deux', '']) expect(tied(text)).toBe(text);
 });

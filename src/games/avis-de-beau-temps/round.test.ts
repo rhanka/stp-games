@@ -5,7 +5,7 @@ import { createSession } from '../../core/session';
 import { createRecordingRenderer } from '../../core/testing';
 import type { Scenario } from '../../narrative/format';
 import { VIEW } from '../../narrative/picture';
-import { easier } from '../../narrative/rules';
+import { begin, easier, replyOf } from '../../narrative/rules';
 import { all, click, installPage, page } from '../../shell/testPage';
 import later, { FLOWERS } from './later';
 import { FIT } from './Overlay';
@@ -90,5 +90,16 @@ it('asks one more thing of the player at the usual level than at the easy one', 
   expect({ ...all, 'porte-toit': '' }).toEqual({ ...short, 'porte-toit': '' });
   expect(easy.facts.consigne.text!.fr).not.toContain('envers');
   expect(usual.facts.consigne.text!.fr).toContain('envers');
+  expect(easy.facts['bottes-dehors'].text!.fr).toContain('sa gauche, c’est ta droite');
+  expect(usual.facts['bottes-dehors'].text!.fr).not.toContain('gauche');
   expect(game.meta.options!.map((option) => [option.id, option.default])).toEqual([['niveau', 'moyen'], ['chrono', 'oui']]);
+});
+
+it('gives Barnabé something new to say once he is cured', () => {
+  const story = data as unknown as Scenario;
+  const talk = story.scenes.flatMap(({ steps = [] }) => steps).find(({ id }) => id === 'parler-barnabe')!;
+  const heard = (...log: string[]) => replyOf({ ...begin(story), log }, talk).map(({ fr }) => fr).join(' ');
+  expect(heard('nuit')).toContain('rhume');
+  expect(heard('nuit', 'sortir-orage')).toContain('léger');
+  expect(heard('nuit', 'sortir-orage')).not.toContain('rhume');
 });

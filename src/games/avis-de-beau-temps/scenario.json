@@ -285,6 +285,12 @@
       "text": {
         "fr": "Des empreintes de bottes, juste derrière la vitre, et dehors. Le bout des bottes est tourné vers la maison.",
         "en": "Boot prints, right behind the pane, and outside. The toes point towards the house."
+      },
+      "easy": {
+        "text": {
+          "fr": "Des empreintes de bottes, juste derrière la vitre, et dehors. Le bout des bottes est tourné vers la maison. Qui a dessiné sur la vitre se tenait là : sa gauche, c’est ta droite.",
+          "en": "Boot prints, right behind the pane, and outside. The toes point towards the house. Whoever drew on the pane stood there: their left is your right."
+        }
       }
     },
     "moufles": {
@@ -1460,6 +1466,17 @@
           "reply": [
             {
               "by": "barnabe",
+              "when": [
+                "sortir-orage"
+              ],
+              "fr": "Je me sens léger, mais léger ! Et la porte, je la passe dans les deux sens. Regarde. Encore. Merci, toi.",
+              "en": "I feel so light! And I fit through the door both ways. Look. Again. Thank you."
+            },
+            {
+              "by": "barnabe",
+              "unless": [
+                "sortir-orage"
+              ],
               "fr": "Les étiquettes ? C’est mon rhume. Un rayon de soleil dans l’œil, et atchoum ! Tout ce que j’ai avalé ressort. C’est très gênant.",
               "en": "The labels? I have a cold. One ray of sun in my eye, and achoo! Everything I have swallowed comes out. It is very embarrassing."
             }
