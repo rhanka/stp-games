@@ -24,6 +24,8 @@ export interface Solid {
   shapes: SolidShape[];
   parts: SolidPart[];
   prints: Picture[];
+  /** The parts that only the box has: a figure is without them. */
+  behind?: number[];
 }
 
 /** Position, normal, and place in the shape from 0 to 1, for the print. */
