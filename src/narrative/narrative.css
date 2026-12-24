@@ -870,8 +870,8 @@
   }
 }
 
-/* A page with a single way on: its button stays in sight at the foot of a long text, which scrolls behind it.
-   Not with a very large text, which needs all the place. */
+/* A page with a single way on: its button stays in sight at the foot of a long text, which scrolls behind it. On a screen held flat, a way on that
+   has its place in the picture is there already. Not with a very large text, which needs all the room. */
 @media (min-width: 18.01em) and (max-aspect-ratio: 1/1), (min-height: 16.01em) and (max-height: 27em) and (min-aspect-ratio: 6/5) {
   .n-told + .n-steps:has(> :only-child) {
     position: sticky;
@@ -879,6 +879,16 @@
     margin: -.5rem 0 -.75rem;
     padding: 1rem 0 .75rem;
     background: linear-gradient(transparent, var(--n-foot, var(--n-solid)) 1rem);
+  }
+}
+
+@media (min-width: 18.01em) and (max-aspect-ratio: 1/1) {
+  .n-told + .n-spots:last-child:has(> :only-child) {
+    position: sticky;
+    bottom: -.75rem;
+    margin: -.5rem 0 -.75rem;
+    padding: 1rem 0 .75rem;
+    background: linear-gradient(transparent, var(--n-solid) 1rem);
   }
 }
 
