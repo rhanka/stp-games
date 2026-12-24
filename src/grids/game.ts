@@ -3,7 +3,7 @@
  * drawn and which deductions they allow come from the game: see `GridGame`.
  */
 import { computed, signal } from '@preact/signals';
-import type { Chapter, GameContext, GameCover, GameInstance, GameMeta, GameModule, GameShape, GameView, InputEvent, Outcome, Rect, TutorialStep } from '../core/contract';
+import type { Action, Chapter, GameContext, GameCover, GameInstance, GameMeta, GameModule, GameShape, GameView, InputEvent, Outcome, Rect, TutorialStep } from '../core/contract';
 import type { Words } from '../core/words';
 import { Framed } from '../gl/framed';
 import type { Renderer } from '../gl/types';
@@ -110,7 +110,7 @@ const ENDING = 1.9;
 const CALM_ENDING = 1;
 const DAYS = 7;
 
-type Zone = 'board' | 'brush' | 'button' | 'hint' | 'path';
+export type Zone = 'board' | 'brush' | 'button' | 'hint' | 'path';
 interface Stroke { from: number; last: number; line: 'row' | 'column' | null; time: number; done: boolean }
 interface Moment { values: Int8Array; without: Uint16Array }
 interface Place { party: string; level: Level; grid: number; day: number; text: string; way: number }
@@ -119,7 +119,8 @@ const today = { now: () => new Date() };
 /** For the tests: another day. */
 export const setClock = (now: () => Date) => void (today.now = now);
 
-class GridRound<P extends Puzzle> implements GameInstance {
+/** `turns.ts` changes how its cells are filled. */
+export class GridRound<P extends Puzzle> implements GameInstance {
   readonly status = signal('');
   readonly score = signal<number | null>(null);
   readonly outcome = signal<Outcome | null>(null);
@@ -135,25 +136,25 @@ class GridRound<P extends Puzzle> implements GameInstance {
   private readonly journey: Progress;
   private readonly keeps: boolean;
   private spot!: Place;
-  private puzzle!: P;
+  protected puzzle!: P;
   private board!: Board;
-  private count = 2;
-  private readonly solid: SolidView<P>;
+  protected count = 2;
+  protected readonly solid: SolidView<P>;
   private layout: Layout = UPRIGHT;
   /** Draws in the units of the upright box. */
   private readonly framed = new Framed();
-  private sheet!: { -readonly [K in keyof Sheet<P>]: Sheet<P>[K] };
-  private history: Moment[] = [];
+  protected sheet!: { -readonly [K in keyof Sheet<P>]: Sheet<P>[K] };
+  protected history: Moment[] = [];
   private before: Moment | null = null;
-  private helped = false;
+  protected helped = false;
   private stroke: Stroke | null = null;
   private brush = 0;
   /** With more than two values: a touch rules the value of the brush out, instead of writing it. */
-  private excludes = false;
-  private zone: Zone = 'board';
+  protected excludes = false;
+  protected zone: Zone = 'board';
   private focus = 0;
   /** Drawn only once a key was used. */
-  private keys = false;
+  protected keys = false;
   private pressed = -1;
   private stones: readonly Stone[] = [];
   private pictures: (P | null)[] = [];
@@ -164,7 +165,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
   private rest = 0;
   private gift = '';
 
-  constructor(private readonly game: GridGame<P>, private readonly ctx: GameContext) {
+  constructor(protected readonly game: GridGame<P>, protected readonly ctx: GameContext) {
     // A picture of the catalogue and a test have no sound; a tutorial has steps. None of them is a round of the player.
     this.keeps = ctx.sound !== undefined && ctx.did === undefined && ctx.prepared === undefined;
     this.journey = createProgress(game.id, this.keeps ? () => window.localStorage : null, () => today.now().getTime());
@@ -231,7 +232,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
   }
 
   /** The place as it is, with nothing written yet. */
-  private setUp(): void {
+  protected setUp(): void {
     const { game, spot: place } = this;
     const puzzle = game.read(place.text, place.level, place.way);
     this.puzzle = puzzle;
@@ -295,7 +296,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
     return { values: this.sheet.values.slice(), without: this.sheet.without.slice() };
   }
 
-  private set(at: number, value: number, without: number): boolean {
+  protected set(at: number, value: number, without: number): boolean {
     const { sheet, puzzle } = this;
     if (puzzle.given?.[at] || (sheet.values[at] === value && sheet.without[at] === without)) return false;
     sheet.before[at] = sheet.values[at];
@@ -320,7 +321,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
   }
 
   /** One gesture on one cell. */
-  private touchCell(at: number, other: boolean): void {
+  protected touchCell(at: number, other: boolean): void {
     this.begin();
     const { values, without } = this.sheet;
     // Two marks: a second tap writes the other one, and a third one takes it off, without a look at the brushes.
@@ -331,13 +332,13 @@ class GridRound<P extends Puzzle> implements GameInstance {
     if (changed) this.ctx.did?.(value < 0 ? (ruled ? 'mark' : 'clear') : this.game.marks && value === 0 ? 'mark' : 'place');
   }
 
-  private begin(): void {
+  protected begin(): void {
     this.closePanel();
     this.before = this.moment();
   }
 
   /** Ends a gesture that has changed something, or nothing. */
-  private commit(changed: boolean): void {
+  protected commit(changed: boolean): void {
     const { before } = this;
     this.before = null;
     if (!changed || !before) return;
@@ -349,7 +350,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
   }
 
   /** What is right now, what is wrong, and whether the grid is finished. */
-  private readParts(told: boolean): void {
+  protected readParts(told: boolean): void {
     const { game, puzzle, sheet } = this;
     let fresh = false;
     for (let part = 0; part < sheet.right.length; part++) {
@@ -377,13 +378,13 @@ class GridRound<P extends Puzzle> implements GameInstance {
     else if (!this.sayCell()) this.say(this.startText());
   }
 
-  private isDone(): boolean {
+  protected isDone(): boolean {
     const { puzzle: { solution }, sheet: { values }, game } = this;
     for (let at = 0; at < solution.length; at++) if (values[at] !== solution[at] && !(game.marks && solution[at] === 0 && values[at] < 1)) return false;
     return true;
   }
 
-  private isFull(): boolean {
+  protected isFull(): boolean {
     const { puzzle: { solution }, sheet: { values }, game } = this;
     let [written, asked] = [0, 0];
     for (let at = 0; at < solution.length; at++) {
@@ -427,7 +428,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
     return true;
   }
 
-  private undo(): void {
+  protected undo(): void {
     this.closePanel();
     const last = this.history.pop();
     if (!last) {
@@ -451,6 +452,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
     const whole = (1 << count) - 1;
     const mistakes: { at: number; mask: number }[] = [];
     solution.forEach((value, at) => {
+      if (!this.inHand(at)) return;
       if ((sheet.values[at] >= 0 && sheet.values[at] !== value) || sheet.without[at] & bit(value)) mistakes.push({ at, mask: whole });
     });
     // The player has ruled out everything but one.
@@ -460,12 +462,20 @@ class GridRound<P extends Puzzle> implements GameInstance {
       : only >= 0 ? { rule: 'only', cells: [{ at: only, mask: whole & ~sheet.without[only] }], text: texts.only }
       : hintFor(puzzle, game.rules, masksOf(puzzle, count, sheet.values, sheet.without));
     if (!found) return;
-    this.showHint(found);
+    this.showHint(this.shorter(found));
     this.zone = 'hint';
     this.focus = 0;
     this.say(found.text);
     this.sound('card');
     this.ctx.did?.('hint');
+  }
+
+  /** Whether the player can still write in a cell. */
+  protected inHand(_at: number): boolean {
+    return true;
+  }
+  protected shorter(hint: Hint): Hint {
+    return hint;
   }
 
   private showHint(hint: Hint | null): void {
@@ -484,7 +494,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
     this.ctx.did?.('follow');
   }
 
-  private closePanel(): void {
+  protected closePanel(): void {
     if (this.zone === 'hint' || this.zone === 'path') {
       this.zone = 'board';
       this.focus = 0;
@@ -555,20 +565,20 @@ class GridRound<P extends Puzzle> implements GameInstance {
 
   // Input ------------------------------------------------------------------------------------------------------------
 
-  private say(text: string): void {
+  protected say(text: string): void {
     this.named.value = false;
     this.hint.value = '';
     this.status.value = text;
   }
   /** Where the keys are. */
-  private sayCell(): boolean {
+  protected sayCell(): boolean {
     const { game, keys, zone, puzzle, sheet: { cursor, values, without } } = this;
     if (!game.cell || !keys || zone !== 'board' || cursor < 0) return false;
     this.sayNamed(game.cell(puzzle, values, cursor, without[cursor]));
     return true;
   }
   /** For who does not see the scene, which shows it already: what is wrong stays in sight. */
-  private sayNamed(text: string): void {
+  protected sayNamed(text: string): void {
     const { hint, wrong } = this.sheet;
     this.say(text);
     if (!hint) this.hint.value = wrong?.text ?? '';
@@ -591,14 +601,22 @@ class GridRound<P extends Puzzle> implements GameInstance {
       if (cross && focus === this.count) this.sayNamed(cross);
       else {
         const name = game.texts.brushes[value];
-        this.sayNamed(value === this.brush ? `${texts.chosen(name)}${excludes ? ` ${cross}` : ''}` : `${name}.`);
+        this.sayNamed(value === this.chosen ? `${texts.chosen(name)}${excludes ? ` ${cross}` : ''}` : `${name}.`);
       }
     }
   }
-  private sound(effect: Parameters<NonNullable<GameContext['sound']>>[0]): void {
+  protected sound(effect: Parameters<NonNullable<GameContext['sound']>>[0]): void {
     this.ctx.sound?.(effect);
   }
 
+  /** The cell that is marked when there is neither a finger nor a key. */
+  protected get idle(): number {
+    return -1;
+  }
+  /** The value that a touch on a cell writes, or -1. */
+  protected get chosen(): number {
+    return this.brush;
+  }
   private get brushCount(): number {
     return this.game.marks || this.count === 2 ? 2 : this.count + 1;
   }
@@ -612,7 +630,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
     const { stroke, before, sheet } = this;
     this.stroke = null;
     this.pressed = -1;
-    if (!this.keys) sheet.cursor = -1;
+    if (!this.keys) sheet.cursor = this.idle;
     if (!stroke || !before) return;
     this.before = null;
     for (let at = 0; at < before.values.length; at++) this.set(at, before.values[at], before.without[at]);
@@ -637,7 +655,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
     return button >= 0 ? { zone: 'button', index: button } : null;
   }
 
-  private act(zone: Zone, index: number): void {
+  protected act(zone: Zone, index: number): void {
     if (index < 0) return;
     if (zone === 'path') this.chooseStone(index);
     else if (zone === 'hint') {
@@ -718,11 +736,11 @@ class GridRound<P extends Puzzle> implements GameInstance {
         this.ctx.did?.('paint');
       } else this.touchCell(stroke.from, false);
     }
-    sheet.cursor = -1;
+    sheet.cursor = this.idle;
   }
 
   /** The finger follows one line of the grid, however it shakes: what it has passed is painted, and comes off when it goes back. */
-  private slide(stroke: Stroke, x: number, y: number): void {
+  protected slide(stroke: Stroke, x: number, y: number): void {
     const { sheet, puzzle: { columns } } = this;
     let at = this.cellUnder(x, y);
     if (at < 0 && !stroke.line) return;
@@ -749,8 +767,8 @@ class GridRound<P extends Puzzle> implements GameInstance {
     }
   }
 
-  private press(action: 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary'): void {
-    const { sheet, puzzle: { columns, rows } } = this;
+  private press(action: Action): void {
+    const { sheet } = this;
     this.giveUp();
     if (!this.keys) {
       this.keys = true;
@@ -759,16 +777,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
     }
     const [across, down] = [action === 'right' ? 1 : action === 'left' ? -1 : 0, action === 'down' ? 1 : action === 'up' ? -1 : 0];
     if (this.zone === 'board') {
-      if (action === 'primary' || action === 'secondary') {
-        this.touchCell(sheet.cursor, action === 'secondary');
-        return;
-      }
-      const step = this.solid.step(across, down);
-      const [column, row] = [(sheet.cursor % columns) + step.columns, Math.floor(sheet.cursor / columns) + step.rows];
-      if (column >= 0 && column < columns && row >= 0 && row < rows) {
-        sheet.cursor = row * columns + column;
-        this.sayCell();
-      } else if (down > 0) this.goTo('brush', this.game.marks ? 1 - this.brush : this.brush);
+      this.pressBoard(action, across, down);
       return;
     }
     if (action === 'primary') {
@@ -795,7 +804,21 @@ class GridRound<P extends Puzzle> implements GameInstance {
     else this.sayControl();
   }
 
-  private goTo(zone: 'board' | 'brush' | 'button', focus: number): void {
+  protected pressBoard(action: Action, across: number, down: number): void {
+    const { sheet, puzzle: { columns, rows } } = this;
+    if (action === 'primary' || action === 'secondary') {
+      this.touchCell(sheet.cursor, action === 'secondary');
+      return;
+    }
+    const step = this.solid.step(across, down);
+    const [column, row] = [(sheet.cursor % columns) + step.columns, Math.floor(sheet.cursor / columns) + step.rows];
+    if (column >= 0 && column < columns && row >= 0 && row < rows) {
+      sheet.cursor = row * columns + column;
+      this.sayCell();
+    } else if (down > 0) this.goTo('brush', this.game.marks ? 1 - this.brush : this.brush);
+  }
+
+  protected goTo(zone: 'board' | 'brush' | 'button', focus: number): void {
     this.zone = zone;
     this.focus = Math.min(focus, zone === 'brush' ? this.brushCount - 1 : focus);
     if (zone !== 'board') {
@@ -867,7 +890,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
       return;
     }
     drawBrushes(r, layout.brushes(this.brushCount), layout.letter, this.brushCount === 2 ? game.texts.brushes : null, (index) => this.brushAt(index), {
-      chosen: game.marks ? 1 - this.brush : this.brush, excludes: this.excludes, focus: at('brush'), pressed: down('brush'),
+      chosen: game.marks ? 1 - this.brush : this.chosen, excludes: this.excludes, focus: at('brush'), pressed: down('brush'),
     }, (value, x, y, size) => game.brush(r, value, x, y, size, sheet));
     drawButtons(r, layout, this.history.length > 0, this.days, at('button'), down('button'));
   }
@@ -897,7 +920,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
 }
 
 /** Everything that the shell asks for, from what one game says. */
-export function gridGame<P extends Puzzle>(game: GridGame<P>): GameModule {
+export function gridGame<P extends Puzzle>(game: GridGame<P>, create = (ctx: GameContext): GameInstance => new GridRound(game, ctx)): GameModule {
   const { texts: own } = game;
   return {
     meta: {
@@ -910,7 +933,7 @@ export function gridGame<P extends Puzzle>(game: GridGame<P>): GameModule {
       ],
       tutorial: game.tutorial,
     },
-    create: (ctx) => new GridRound(game, ctx),
+    create,
     cover: game.cover,
     scene: SceneRenderer,
   };
