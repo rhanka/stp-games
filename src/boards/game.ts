@@ -6,14 +6,16 @@ import { createPlayback, travelTime } from '../gl3d/board/playback';
 import { isSettled } from '../gl3d/board/seat';
 import { soundsOf } from '../gl3d/board/sounds';
 import { DISC } from './pieces';
-import { Thinker } from './search';
+import { type Strength, Thinker } from './search';
 import { texts } from './texts';
-import type { BoardGame, End, LevelName, Position, Side, Step } from './types';
+import type { BoardGame, End, LevelName, Position, Rival, Side, SideTexts, Step } from './types';
 import { type ButtonName, type Place, type Scene, buttonAt, centreOf, drawAround, drawFlat, outlineOf, placeOf } from './view';
 import { createView3D } from './view3d';
 
 /** The computer never answers at once, so that the player sees the turn change. */
 const LEAST_THINKING = 0.35;
+/** With something to read first, it leaves the time to do so. */
+const READING = 2.5;
 /** Positions examined in one fixed step of 1/60 s. */
 export const NODES_PER_STEP = 600;
 /** Positions examined for a hint, at most: less than a second at 60 steps a second, about two on a tablet that is slower. */
@@ -40,6 +42,12 @@ export function replay<P extends Position>(position: P, text: string): number[] 
 
 interface Choice { readonly move: number; readonly steps: readonly Step[] }
 
+/** How strong the computer is on this side. */
+export const strengthOf = ({ levels }: Pick<BoardGame, 'levels'>, level: LevelName, side: Side): Strength => {
+  const strength = levels[level];
+  return 'depth' in strength ? strength : strength[side];
+};
+
 export class BoardRound implements GameInstance {
   readonly status = signal('');
   /** A refusal is said in full to the screen readers, and shortly on the paper. */
@@ -51,6 +59,7 @@ export class BoardRound implements GameInstance {
   readonly robot: Side | undefined;
   readonly view: GameView;
 
+  private readonly rival: Rival | undefined;
   private readonly position: Position;
   private readonly history: number[] = [];
   /** The same moves, each one as the cells of its gestures. */
@@ -76,6 +85,8 @@ export class BoardRound implements GameInstance {
   private refusals = 0;
   /** What is said of a kept round that could not be read to its end, until the first gesture. */
   private repaired = '';
+  /** What the side of the player has to do, until the first gesture. */
+  private goal = '';
   private last: readonly number[] = NONE;
 
   private aimed: number | null = null;
@@ -97,7 +108,8 @@ export class BoardRound implements GameInstance {
     this.progress = signal(ctx.progress ?? '');
     const starts = debut === 'tour' ? (ctx.progress === 'toi' ? 'ordinateur' : 'toi') : debut;
     this.robot = mode === 'duo' ? undefined : starts === 'ordinateur' ? 0 : 1;
-    this.position = game.start();
+    this.rival = this.robot === undefined ? undefined : { level: ctx.options.niveau as LevelName, side: this.robot };
+    this.position = game.start(this.rival);
     // For the tutorial: moves, then after `|` the first gestures of the next one.
     const [moves = '', begun = ''] = ctx.prepared?.split('|') ?? [];
     const kept = moves.split(' ').filter(Boolean);
@@ -110,6 +122,7 @@ export class BoardRound implements GameInstance {
       this.said.push(text);
     }
     if (this.said.length < kept.length) this.repaired = this.said.length > 0 ? texts.earlier : texts.damaged;
+    else if (this.robot !== undefined && !ctx.prepared) this.goal = game.texts.sides?.goals[this.robot === 0 ? 1 : 0] ?? '';
     this.saves.value = this.said.join(' ');
     this.shown = [...Array.from(this.position.board)];
     this.look = game.piece ?? DISC;
@@ -154,11 +167,11 @@ export class BoardRound implements GameInstance {
   }
 
   private think(hint: boolean): void {
-    const copy = this.game.start();
+    const copy = this.game.start(this.rival);
     // The search changes its position, and the views read this one.
     for (const move of this.history) copy.play(move);
-    const { levels } = this.game;
-    const strength = hint ? { ...levels.difficile, nodes: Math.min(levels.difficile.nodes, HINT_NODES) } : levels[this.ctx.options.niveau as LevelName];
+    const level = strengthOf(this.game, hint ? 'difficile' : (this.ctx.options.niveau as LevelName), this.position.turn);
+    const strength = hint ? { ...level, spread: 0, slip: 0, nodes: Math.min(level.nodes, HINT_NODES) } : level;
     const known = this.done.length === 0 ? (this.game.opening?.(copy, this.ctx.random) ?? null) : null;
     const among = known !== null ? [known] : this.done.length > 0 ? this.matching().map(({ move }) => move) : undefined;
     this.thinker = { search: new Thinker(copy, strength, this.ctx.random, among), time: 0, hint };
@@ -170,8 +183,15 @@ export class BoardRound implements GameInstance {
   }
 
   /** What can be done now, by cell. */
-  private next(): Map<number, Step> {
-    return new Map(this.matching().flatMap(({ steps }) => (steps.length > this.done.length ? [[steps[this.done.length].cell, steps[this.done.length]] as const] : [])));
+  private next(at = this.done.length): Map<number, Step> {
+    return new Map(this.matching().flatMap(({ steps }) => (steps.length > at ? [[steps[at].cell, steps[at]] as const] : [])));
+  }
+
+  /** The only piece that can move, before it is chosen: where it goes can be touched at once. */
+  private alone(): Step | null {
+    if (this.done.length > 0) return null;
+    const [first, ...others] = this.next().values();
+    return first?.does === 'lift' && others.length === 0 ? first : null;
   }
 
   private get ready(): boolean {
@@ -183,11 +203,16 @@ export class BoardRound implements GameInstance {
     if (!this.ready) return false;
     const before = this.notice;
     this.notice = '';
+    this.read();
     this.refused = null;
-    this.repaired = '';
     this.hinted = NONE;
     this.thinker = null;
     let step = this.next().get(cell);
+    const alone = step ? null : this.alone();
+    if (alone && this.next(1).has(cell)) {
+      this.done = [alone];
+      step = this.next().get(cell);
+    }
     const [first] = this.done;
     if (!step && this.done.length === 1 && first.does === 'lift') {
       // Another piece instead, or none.
@@ -240,7 +265,13 @@ export class BoardRound implements GameInstance {
       const piece = shown[from];
       shown[from] = 0;
       shown[cell] = piece;
-      return [{ type: 'moved', piece, from, to: cell, jumps: far > 1 }];
+      const moved: BoardEvent = { type: 'moved', piece, from, to: cell, jumps: far > 1 };
+      const { over } = step;
+      if (over === undefined) return [moved];
+      const caught: BoardEvent = { type: 'captured', piece: shown[over], at: over };
+      shown[over] = 0;
+      this.glad = 0;
+      return [caught, moved];
     }
     if (does === 'swap') {
       const piece = shown[cell];
@@ -257,14 +288,17 @@ export class BoardRound implements GameInstance {
 
   private commit({ move, steps }: Choice, events: BoardEvent[]): void {
     const { position } = this;
-    if (position.turn !== this.robot) for (const what of ['move', ...(this.game.achieves?.(position, move) ?? [])]) this.ctx.did?.(what);
+    // The computer has answered: it is up to the player now.
+    if (position.turn === this.robot) this.repaired = '';
+    else for (const what of ['move', ...(this.game.achieves?.(position, move) ?? [])]) this.ctx.did?.(what);
     position.play(move);
     this.history.push(move);
     this.said.push(wayOf(steps));
     this.saves.value = this.said.join(' ');
     this.last = steps.filter(({ does }) => does !== 'lift' && does !== 'take').slice(-1).map(({ cell }) => cell);
-    if (steps.some(({ does }) => does === 'take')) this.glad = 0;
-    this.send([...events, ...this.settleBoard()]);
+    const left = this.settleBoard();
+    if (steps.some(({ does }) => does === 'take') || left.some(({ type }) => type === 'captured')) this.glad = 0;
+    this.send([...events, ...left]);
     this.startTurn();
   }
 
@@ -315,7 +349,7 @@ export class BoardRound implements GameInstance {
     // Nothing is left: a space, for an empty text would leave the former moves on the device.
     this.saves.value = this.said.join(' ') || ' ';
     this.notice = '';
-    this.repaired = '';
+    this.read();
     this.glad = Infinity;
     this.send(events);
     this.startTurn();
@@ -328,6 +362,12 @@ export class BoardRound implements GameInstance {
 
   // Messages -----------------------------------------------------------------------------------------------------
 
+  /** The first gesture: what was said at the start has been read. */
+  private read(): void {
+    this.repaired = '';
+    this.goal = '';
+  }
+
   private tell(): void {
     const message = this.message();
     // The page shows the short sentence alone. A touch closes the paper, and only a sentence that is not the same opens it again: one refusal in two has one more space.
@@ -339,16 +379,20 @@ export class BoardRound implements GameInstance {
   private message(): string {
     const { end, position } = this;
     if (end) return `${this.verdict(end)}.`;
-    if (this.repaired) return this.repaired;
+    if (this.repaired || this.goal) return this.repaired || this.goal;
     if (this.thinker) return this.thinker.hint ? texts.searching : texts.thinking;
     if (this.notice) return this.notice;
     const what = this.game.ask(position, this.done);
-    return this.robot === undefined ? texts.sideTurn(position.turn, what) : texts.yourTurn(what);
+    return this.robot === undefined ? texts.sideTurn(this.sides.names[position.turn], what) : texts.yourTurn(what);
+  }
+
+  private get sides(): Pick<SideTexts, 'names' | 'wins'> {
+    return this.game.texts.sides ?? texts.sides;
   }
 
   private verdict({ winner }: End): string {
     if (winner === null) return texts.draw;
-    if (this.robot === undefined) return texts.sideWins(winner);
+    if (this.robot === undefined) return this.sides.wins[winner];
     return winner === this.robot ? texts.computerWins : texts.youWin;
   }
 
@@ -385,7 +429,7 @@ export class BoardRound implements GameInstance {
       return Math.abs(at - inside) <= OUTSIDE ? inside : at;
     };
     [touch.x, touch.y] = [nearer(touch.x, layout.x, columns), nearer(touch.y, layout.y, rows)];
-    const next = this.next();
+    const next = this.alone() ? new Map([...this.next(), ...this.next(1)]) : this.next();
     const lifts = this.done.length === 1 && this.done[0].does === 'lift' ? new Set(this.choices.map(({ steps }) => steps[0].cell)) : null;
     let found: { cell: number; useful: boolean } | null = null;
     let shortest = Infinity;
@@ -411,6 +455,10 @@ export class BoardRound implements GameInstance {
     if (this.solid.input(event, this.isFree)) {
       this.letGo();
       return;
+    }
+    if ((this.repaired || this.goal) && (event.type === 'pointer' ? event.phase === 'down' : event.type === 'action' && event.phase === 'down')) {
+      this.read();
+      this.tell();
     }
     if (event.type === 'pointer') this.point(event.phase, event.x, event.y);
     else if (event.type === 'action' && event.phase === 'down') this.act(event.action);
@@ -460,7 +508,6 @@ export class BoardRound implements GameInstance {
     if (button === 'undo') this.undo();
     else if (this.ready && !this.thinker) {
       this.notice = '';
-      this.repaired = '';
       this.think(true);
       this.tell();
     }
@@ -550,7 +597,7 @@ export class BoardRound implements GameInstance {
       this.notice = this.game.why?.(this.position, choice.move) || texts.hint;
       this.ctx.did?.('hint');
       this.tell();
-    } else if (thinker.time >= LEAST_THINKING && !this.playback.busy) {
+    } else if (thinker.time >= (this.repaired || this.goal ? READING : LEAST_THINKING) && !this.playback.busy) {
       this.commit(choice, choice.steps.flatMap((step) => this.make(step)));
     }
   }
@@ -559,12 +606,12 @@ export class BoardRound implements GameInstance {
     const { position, done, end } = this;
     const next = this.ready ? this.next() : new Map<number, Step>();
     const cells = (does: Step['does']) => [...next.values()].filter((step) => step.does === does).map(({ cell }) => cell);
-    const lands = cells('land');
+    const lands = this.ready && this.alone() ? [...this.next(1).keys()] : cells('land');
     const aimedStep = this.aimed === null ? undefined : next.get(this.aimed);
     return {
       pieces: this.reducedMotion ? this.playback.settled : this.playback.pieces,
-      names: this.robot === undefined ? (texts.sides as [string, string]) : this.robot === 1 ? [texts.you, texts.computer] : [texts.computer, texts.you],
-      plates: [this.game.plate(position, 0), this.game.plate(position, 1)],
+      names: this.robot === undefined ? this.sides.names : this.robot === 1 ? [texts.you, texts.computer] : [texts.computer, texts.you],
+      plates: [this.game.plate(position, 0, done), this.game.plate(position, 1, done)],
       lit: end ? end.winner : position.turn,
       won: end !== null,
       last: this.last,
