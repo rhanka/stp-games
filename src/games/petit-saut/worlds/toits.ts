@@ -2,6 +2,7 @@
 import type { Part } from '../art/model';
 import { cubed, lift, long, spread, wheels } from './shared';
 import type { Prop, WorldData } from './world';
+import { obstacles } from '../obstacles/toits';
 
 /** What crosses the zinc: a long cat in a scarf, a trolley of flower pots, and a chimney brush that rolls home on its own. No sign carries a letter. */
 const cart = (size: number, kind: 1 | 2 | 3): Prop => {
@@ -288,6 +289,7 @@ export const toits: WorldData = {
   cart,
   float: cradle,
   gait: 0.03,
+  obstacles,
   traps: { signs: sign, sheets: sheet },
   wall: parapet,
   decor: [

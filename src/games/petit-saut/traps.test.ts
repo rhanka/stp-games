@@ -9,7 +9,10 @@ import {
 } from './rules';
 import { createStage } from './stage';
 import { createView3D } from './view3d';
-import { landingAt, leapAt, makeTrap, slabAt, spotAt, tumbleAt, type TrapKind } from './traps';
+import { landingAt, spotAt, tumbleAt } from './obstacles/midi';
+import { slabAt } from './obstacles/toits';
+import { leapAt } from './obstacles/vallee';
+import { makeTrap, type TrapKind } from './traps';
 import { en, fr } from './texts';
 import game from './index';
 import { progress } from './progress';

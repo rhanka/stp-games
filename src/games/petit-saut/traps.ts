@@ -4,7 +4,7 @@
  * they act; all their periods divide the cycle of the traffic.
  */
 import { randomInt, shuffled } from '../../core/random';
-import { type Rhythm, sinceStart } from '../../core/rhythm';
+import type { Rhythm } from '../../core/rhythm';
 import type { Lane, Pace } from './rules';
 
 /**
@@ -46,56 +46,6 @@ const TUMBLE = 0.55;
 /** Rows of a slope, and seconds by which a ball is felt before and after its own row. */
 const SLOPE = 3;
 export const BRIM = 0.1;
-
-/**
- * Where the fish of `leaps` is: its column, and how far its leap is, from 0 to 1; null while it swims. It is over each column at the middle of the
- * time when it strikes there.
- */
-export function leapAt(trap: Trap, time: number): { column: number; done: number } | null {
-  const { cells, way, hot } = trap;
-  const [{ column, at }, next] = cells;
-  const since = sinceStart(trap, at, time);
-  const step = next.at - at;
-  const done = since / (hot + step * (cells.length - 1));
-  return done < 1 ? { column: column + way * ((since - hot / 2) / step), done } : null;
-}
-
-/** Where the ball of `tumbles` is, and its height from 0 to 1; null while it is away. It comes down in the middle of the time when it strikes. */
-export function tumbleAt(trap: Trap, time: number): { column: number; lift: number } | null {
-  const { cells, way, hot, period } = trap;
-  const [{ column, at }, next] = cells;
-  const step = next.at - at;
-  let along = (sinceStart(trap, at, time) - hot / 2) / step;
-  // It comes from beyond the side of the row.
-  if (along > cells.length) along -= period / step;
-  return along < -1 ? null : { column: column + way * 2 * along, lift: Math.abs(Math.sin(Math.PI * along)) };
-}
-
-/** How near the landing in this cell is: from 0, when the ball leaves the ground for it, to 1 as long as it strikes. -1 before that and after. */
-export function landingAt(trap: Trap, { at }: TrapCell, time: number): number {
-  const step = trap.cells[1].at - trap.cells[0].at;
-  const since = sinceStart(trap, at, time);
-  if (since < trap.hot) return 1;
-  const left = trap.period - since;
-  return left < step ? 1 - left / step : -1;
-}
-
-/** Where the spot of `mirrors` is, and its size: it grows in the first column before it sets off. Null while there is none. */
-export function spotAt(trap: Trap, time: number): { column: number; size: number } | null {
-  const { cells, way, warn, hot, period } = trap;
-  const [{ column, at }] = cells;
-  const last = cells[cells.length - 1].at - at;
-  const since = sinceStart(trap, at, time);
-  if (period - since < warn) return { column, size: 0.3 + 0.5 * (1 - (period - since) / warn) };
-  return since > last + hot ? null : { column: column + way * (cells.length - 1) * Math.min(1, Math.max(0, (since - hot / 2) / last)), size: 1 };
-}
-
-/** What one sees of a slab: `lit` from 0 to 1, less and less while it pales; `soon` from 0 to 1 before it lights. */
-export function slabAt(trap: Trap, { dive }: { dive: { period: number; at: number; under?: number } | null }, time: number): { lit: number; soon: number } {
-  const since = sinceStart(trap, dive!.at, time);
-  const left = trap.period - dive!.under! - since;
-  return { lit: Math.min(1, Math.max(0, left / trap.warn)), soon: Math.max(0, 1 - (trap.period - since) / trap.warn) };
-}
 
 export interface TrapInit {
   pace: Pace;
