@@ -439,8 +439,8 @@ export function narrativeGame(title: Title): GameModule {
       options: timed || easier(scenario) ? [...(easier(scenario) ? [{
         id: 'niveau',
         label: texts.level,
-        choices: [{ value: 'facile', label: texts.easy }, { value: 'normal', label: texts.normal }],
-        default: 'normal',
+        choices: [{ value: 'facile', label: texts.easy }, { value: 'moyen', label: texts.medium }],
+        default: 'moyen',
       }] : []), ...(timed ? [{
         id: 'chrono',
         label: texts.clock,

@@ -1478,8 +1478,8 @@
         {
           "id": "voir-vitre",
           "label": {
-            "fr": "La grande vitre",
-            "en": "The big pane"
+            "fr": "La vitre",
+            "en": "The pane"
           },
           "air": "brume",
           "gives": [
@@ -1493,8 +1493,8 @@
         {
           "id": "voir-bottes",
           "label": {
-            "fr": "Derrière la vitre",
-            "en": "Behind the pane"
+            "fr": "Dehors",
+            "en": "Outside"
           },
           "gives": [
             "bottes-dehors"

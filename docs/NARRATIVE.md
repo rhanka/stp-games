@@ -184,7 +184,7 @@ knows it, so the list of options never tells what remains to be found.
 ### Two levels
 
 A step can have `easy`, with its own `ask`, `hints` or `wrong`, and a fact its own `text`: they take the place of the usual ones when the player chooses the easy level. The page of the
-game then offers « Niveau », normal by default. The places and the steps are the same at both levels, so that a saved round reads either. `check` proves the two stories, and starts what
+game then offers « Niveau », « Moyen » by default. The places and the steps are the same at both levels, so that a saved round reads either. `check` proves the two stories, and starts what
 it says of the second one with `easy level:`.
 
 ### The part `play`

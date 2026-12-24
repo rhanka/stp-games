@@ -90,5 +90,5 @@ it('asks one more thing of the player at the usual level than at the easy one', 
   expect({ ...all, 'porte-toit': '' }).toEqual({ ...short, 'porte-toit': '' });
   expect(easy.facts.consigne.text!.fr).not.toContain('envers');
   expect(usual.facts.consigne.text!.fr).toContain('envers');
-  expect(game.meta.options!.map((option) => [option.id, option.default])).toEqual([['niveau', 'normal'], ['chrono', 'oui']]);
+  expect(game.meta.options!.map((option) => [option.id, option.default])).toEqual([['niveau', 'moyen'], ['chrono', 'oui']]);
 });
