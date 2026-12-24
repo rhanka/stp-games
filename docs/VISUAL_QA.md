@@ -157,7 +157,7 @@ The places of the stories: run 51646226483. `E2E_GAMES=bac-endormi` leaves them 
 A slow runner takes 1.6 times as long (36 s against 23, runs 51181087084 and 51179885993).
 
 A game whose full round is longer than usual says so in its own directory, in `checks.json`: `{ "round": { "seconds": 35, "from": "estimate: the rules" } }`. `from` says where the
-number comes from; replace an estimate after the first run. Its film stops the script after 70 s and its ergonomics checker stops after 150 s, and the sums count both in full: past them, both report the end as not
+number comes from; replace an estimate after the first run. A round longer than that gives a warning in the run, and no failure. Its film stops the script after 70 s and its ergonomics checker stops after 150 s, and the sums count both in full: past them, both report the end as not
 covered. A game whose 3D view keeps a still picture on a slow device (`FluidRenderer`, [3D_GAMES.md](3D_GAMES.md)) says `"kept": { "seconds": 60, "from": "…" }` in the same file: its pixels are then read at every step, in two tests of that length.
 A script that raises its time limit without saying how long it is counts for 200 s.
 The tests needed once run in the job of the witness, Sudoku: one view and a short round, since every pull request plays it. A new `e2e/*.spec.ts` joins them without any edit, and counts for 30 s until its times are in `ONCE`.

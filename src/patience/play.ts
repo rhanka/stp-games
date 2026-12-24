@@ -1,11 +1,11 @@
 /** The full round of a patience in the browser: every hint is asked, then followed, until the result. For `play.e2e.ts` only. */
 import { expect, test } from '@playwright/test';
-import { ANSWER } from '../../e2e/pace';
+import { ANSWER, follow, gameClock, limitPlay } from '../../e2e/pace';
 import type { PlayFullRound } from '../../e2e/play';
-import { createRandom } from '../core/random';
-import { dealOf, type Patience } from './game';
+import type { GameMeta } from '../core/contract';
+import type { Patience } from './game';
 import { type ButtonId, planOf, VIEW } from './table';
-import { hintsOf } from './testing/measure';
+import { middleOf, rehearsed } from './testing/rehearse';
 import { fr } from './texts';
 
 /** The hint puts the cursor on its card: Enter takes it, and Enter again lets it go on its place. A card from the stock, or one that leaves alone, needs one key. */
@@ -23,26 +23,43 @@ export const hintedRound = (): PlayFullRound => async ({ page, status, start, ta
   await expect(page.getByRole('heading', { name: 'Gagné !', exact: true })).toBeVisible();
 };
 
+/** Seconds of play for a whole round by the hints. */
+const ROUND = 60;
+/** The page is asked what it says at one hint out of so many. */
+const ASKED = 10;
+
 /**
  * The same for a long patience where a card is always taken, then let go, and that finishes by itself in the end. In 3D, drawn without a graphics card, each
- * question to the page costs a whole picture: the script knows the deal from its seed, and so how many hints there are. It asks nothing between two moves, and a
- * key that is lost shows at the end, where the game does not offer to finish.
+ * question to the page costs a whole picture: the script has played the round of this seed beforehand, and only looks from time to time whether the page says
+ * the same. The game must offer to finish after the very hint where it did so without a browser: not before, not after.
  */
-export const knownRound = (patience: Patience): PlayFullRound => async ({ page, status, start, tap }) => {
+export const knownRound = (patience: Patience, meta: GameMeta): PlayFullRound => async ({ page, status, start, tap }) => {
   // The first round of a test gets this seed: see e2e/fixtures.ts.
-  const seed = Number(test.info().annotations.find(({ type }) => type === 'seed')!.description);
-  const { buttons } = planOf([], { ...VIEW, wide: false });
-  const touch = (id: ButtonId) => tap((buttons[id].x + buttons[id].width / 2) / VIEW.width, (buttons[id].y + buttons[id].height / 2) / VIEW.height);
+  const given = test.info().annotations.find(({ type }) => type === 'seed')?.description;
+  const seed = Number(given);
+  if (!given || !Number.isInteger(seed)) throw new Error(`The test does not say the seed of its round: its annotation “seed” is ${given === undefined ? 'missing' : `“${given}”`}. See e2e/fixtures.ts`);
+  const hints = rehearsed(patience, meta, seed);
+  const touch = (id: ButtonId) => tap(middleOf(id).x / VIEW.width, middleOf(id).y / VIEW.height);
   await start();
-  const hints = hintsOf(patience.rules, dealOf(patience, createRandom(seed), 0));
-  for (let hint = 0; hint < hints; hint++) {
+  let at = 0;
+  const look = limitPlay(await gameClock(page), ROUND, { about: () => `, hint ${at} of ${hints.length}, seed ${seed}` });
+  for (const { idea, done } of hints) {
+    const last = ++at === hints.length;
+    const asked = at === 1 || at % ASKED === 0 || last;
+    const where = `hint ${at} of ${hints.length}, seed ${seed}`;
+    // Just before the last one: the game does not offer to finish too early.
+    if (last) await expect(status, `before ${where}`).toHaveText(hints[at - 2].done);
     await touch('hint');
-    // The first one can ask for some thought. It finds the whole way.
-    if (hint === 0) await expect(status).toContainText('?', { timeout: ANSWER });
+    // Only the first one is a search, of some seconds of play.
+    if (asked) await expect(status, where).toHaveText(idea, at === 1 ? { timeout: ANSWER } : {});
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
+    if (asked) {
+      await expect(status, `after ${where}`).toHaveText(done);
+      await look(async () => false);
+    }
   }
-  await expect(status, `after ${hints} hints`).toContainText('Ranger');
   await touch('middle');
-  await expect(page.getByRole('heading', { name: 'Gagné !', exact: true })).toBeVisible({ timeout: ANSWER });
+  // The cards that sort themselves take some five seconds of play, and up to four times as long on the clock of a runner: the limit is the one of the round.
+  await follow(look, () => page.getByRole('heading', { name: 'Gagné !', exact: true }).isVisible(), (milliseconds) => page.waitForTimeout(milliseconds));
 };

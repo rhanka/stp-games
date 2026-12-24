@@ -38,15 +38,3 @@ export function measure(rules: Rules, start: State, limit?: number) {
   }
   return { answer, seen, moves: answer.length, choices: all / open, open: wide / open };
 }
-
-/** How many hints lead from a deal to the moment when the game can finish by itself. */
-export function hintsOf(rules: Rules, start: State): number {
-  let state = start;
-  let hints = 0;
-  for (const move of solve(rules, start).answer!) {
-    if (rules.finish?.(state)) break;
-    state = play(rules, state, move)!;
-    hints++;
-  }
-  return hints;
-}
