@@ -7,9 +7,9 @@ import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outco
 import { SceneRenderer } from '../../gl3d/renderer';
 import { box } from './box';
 import { layoutOf, type Target, targetAt, UPRIGHT, VIEW, wayFrom, WIDE } from './layout';
-import { check, clear, help, isDone, leans, leftOf, type Level, load, makeRound, put, save, type Side, startRound, type State, tag, take, type Thing } from './rules';
+import { check, clear, help, isDone, leans, leftOf, type Level, load, makeRound, next, put, save, type Side, startRound, type State, tag, take, type Thing, told } from './rules';
 import { texts } from './texts';
-import { fruitOf, render2d, renderOver, type Shown, stallOf } from './view';
+import { fruitOf, render2d, renderOver, type Shown, stallOf, touched } from './view';
 import { createView3D } from './view3d';
 
 /** Seconds: a finished stall stays in sight, and the least time before a touch goes on to the next one. */
@@ -20,7 +20,7 @@ const SLIDE = 12;
 
 // Two stalls of the lesson, after nothing, with the apple in the hand, on the scales, and with its tag open.
 const LESSON = '7.3:1.2.5.10|0|0.0|0|0|';
-const [FIRST, HELD, LEVEL, ASKED] = [`${LESSON}=w2.w1|`, `${LESSON}=w2.w1|*`, `${LESSON}f0=w2.w1|`, `${LESSON}f0=w2.w1|?`];
+const [FIRST, HELD, LEVEL, ASKED] = [`${LESSON}=w2.w1|`, `${LESSON}=w2.w1|*`, `${LESSON}f0=w2.w1|f0=w2.w1`, `${LESSON}f0=w2.w1|f0=w2.w1?`];
 const upright = layoutOf(UPRIGHT, 2, 4);
 const lessonTarget = (name: Target): Rect => (upright.targets.get(name) ?? upright.pad.get(name))!;
 
@@ -74,6 +74,7 @@ function create(ctx: GameContext): GameInstance {
   /** The round after the stall that is finished, while it is still in sight. */
   let after: State | null = null;
   let speed = 0;
+  let still = false;
   let finger: { x: number; y: number; slid: boolean; target: Target | null } | null = null;
 
   const nameOf = ({ kind, index }: Thing) => {
@@ -86,19 +87,23 @@ function create(ctx: GameContext): GameInstance {
     if (trial) shown.leans = stall.fruits[trial.fruit] === trial.value ? null : stall.fruits[trial.fruit] > trial.value ? 'left' : 'right';
     else shown.leans = leans(stall, now.pans);
     const { left, right } = now.pans;
-    const isLevel = left.length > 0 && right.length > 0 && shown.leans === null;
-    const finds = isLevel && [...left, ...right].some(({ kind, index }) => kind === 'fruit' && !now.known[index]);
-    hint.value = after || trial || pad !== null || selected ? '' : finds ? texts.write : left.length + right.length === 0 ? texts.choosePan : '';
+    hint.value = after || trial || pad !== null || selected ? '' : told(now) !== null ? texts.write : left.length + right.length === 0 ? texts.choosePan : '';
+  };
+  /** What the scales say now, in words. */
+  const reading = () => {
+    const { pans: { left, right } } = shown.state;
+    if (left.length + right.length === 0) return texts.empty;
+    if (shown.leans) return texts[shown.leans];
+    const fruit = told(shown.state);
+    return fruit === null ? texts.balanced : texts.told(texts.fruits[fruitOf(stallOf(shown.state), fruit)]);
   };
   const weighed = () => {
-    const { left, right } = shown.state.pans;
     refresh();
-    if (left.length + right.length === 0) status.value = texts.empty;
-    else status.value = shown.leans === null ? texts.balanced : texts[shown.leans];
+    status.value = reading();
   };
-  const change = (next: State) => {
-    shown.state = next;
-    saves.value = save(next);
+  const change = (now: State) => {
+    shown.state = now;
+    saves.value = save(now);
   };
 
   const pick = (thing: Thing) => {
@@ -119,22 +124,22 @@ function create(ctx: GameContext): GameInstance {
     refresh();
     ctx.did?.('take');
   };
-  const drop = (side: Side) => {
+  const drop = (side: Side, place = shown.state.pans[side].length - 1) => {
     const { selected, state: now } = shown;
     if (!selected) {
-      const next = take(now, side, now.pans[side].length - 1);
-      if (!next) {
+      const lighter = take(now, side, place);
+      if (!lighter) {
         status.value = texts.nothing;
         ctx.sound?.('tap');
         return;
       }
-      change(next);
+      change(lighter);
       weighed();
       ctx.sound?.('card');
       return;
     }
-    const next = put(now, selected, side);
-    if (!next) {
+    const heavier = put(now, selected, side);
+    if (!heavier) {
       status.value = leftOf(now, selected) === 0 ? texts.none : texts.full;
       ctx.sound?.('tap');
       return;
@@ -142,11 +147,20 @@ function create(ctx: GameContext): GameInstance {
     shown.selected = null;
     shown.side = side;
     shown.dropped = 0;
-    change(next);
+    change(heavier);
     weighed();
     const isLevel = shown.leans === null;
     ctx.sound?.(isLevel ? 'step' : 'move');
     if (isLevel) ctx.did?.('balance');
+  };
+  /** Every tag of the stall is right: it stays in sight for a moment, and what is kept is this stall. */
+  const finish = () => {
+    const { state: now } = shown;
+    after = next(now);
+    shown.star = after.stars > now.stars;
+    shown.joy = 0;
+    status.value = texts.stallDone(shown.star);
+    score.value = after.stars;
   };
   const write = (value: number) => {
     const fruit = shown.pad!;
@@ -159,14 +173,9 @@ function create(ctx: GameContext): GameInstance {
       status.value = (result.leans === 'left' ? texts.less : texts.more)(name, value);
       ctx.sound?.('tap');
       change(result.state);
-    } else if (result.opens) {
-      after = result.state;
-      shown.star = after.stars > now.stars;
-      shown.joy = 0;
-      shown.state = { ...now, tags: now.tags.map((old, i) => (i === fruit ? value : old)), known: now.known.map(() => true) };
-      status.value = texts.stallDone(shown.star);
-      score.value = after.stars;
-      saves.value = isDone(after) ? '' : save(after);
+    } else if (result.ends) {
+      change(result.state);
+      finish();
       ctx.sound?.('bell');
     } else {
       status.value = texts.exact(name, value);
@@ -180,17 +189,18 @@ function create(ctx: GameContext): GameInstance {
 
   /** Goes on to the next stall, or ends the round. */
   const proceed = () => {
-    const next = after!;
+    const opened = after!;
     after = shown.trial = null;
-    if (isDone(next)) {
-      outcome.value = { result: 'won', message: texts.won(next.stars, next.stalls.length) };
+    if (isDone(opened)) {
+      saves.value = '';
+      outcome.value = { result: 'won', message: texts.won(opened.stars, opened.stalls.length) };
       return;
     }
     shown.joy = -1;
-    shown.state = next;
-    shown.layout = laidOut(next);
+    change(opened);
+    shown.layout = laidOut(opened);
     shown.focus &&= 'f0';
-    status.value = ask(next);
+    status.value = ask(opened);
     refresh();
   };
   /** A finished stall goes on under the finger, which then does nothing else. A number on the scales leaves with any touch. */
@@ -206,9 +216,9 @@ function create(ctx: GameContext): GameInstance {
     return false;
   };
 
-  const act = (target: Target) => {
+  const act = (target: Target, at?: { x: number; y: number }) => {
     const index = Number(target.slice(1));
-    if (target === 'left' || target === 'right') drop(target);
+    if (target === 'left' || target === 'right') drop(target, at && touched(shown, target, at.x, at.y));
     else if (target === 'close') {
       shown.focus &&= `t${shown.pad!}`;
       shown.pad = null;
@@ -219,13 +229,14 @@ function create(ctx: GameContext): GameInstance {
       weighed();
       ctx.sound?.('card');
     } else if (target === 'hint') {
-      const next = help(shown.state);
-      if (!next) return;
+      const laid = help(shown.state);
+      if (!laid) return;
+      const isNew = laid !== shown.state;
       shown.selected = null;
-      change(next);
+      if (isNew) change(laid);
       shown.dropped = 9;
-      refresh();
-      status.value = texts.shown;
+      weighed();
+      if (isNew) status.value = texts.shown;
       ctx.sound?.('move');
     } else if (target[0] === 'n') write(index);
     else if (target[0] === 't') {
@@ -248,7 +259,7 @@ function create(ctx: GameContext): GameInstance {
   /** Says what the arrows point at. Only the keyboard comes here: a finger sees what it touches. */
   const tellFocus = (target: Target) => {
     const index = Number(target.slice(1));
-    if (target === 'left' || target === 'right') status.value = `${texts.pans[target]} ${shown.leans ? texts[shown.leans] : ''}`.trim();
+    if (target === 'left' || target === 'right') status.value = `${texts.pans[target]} ${reading()}`;
     else if (target === 'clear' || target === 'hint' || target === 'close') status.value = texts.atButton(texts[target]);
     else if (target[0] === 'n') status.value = String(index);
     else if (target[0] === 't') status.value = texts.tag(texts.fruits[fruitOf(stallOf(shown.state), index)]);
@@ -288,8 +299,12 @@ function create(ctx: GameContext): GameInstance {
       finger = settle() ? null : { x, y, slid: false, target: hit() };
       shown.pressed = finger?.target ?? null;
     } else if (event.phase === 'cancel') {
-      if (shown.drag) shown.selected = null;
+      const carried = shown.drag !== null;
       finger = shown.drag = shown.pressed = null;
+      if (carried) {
+        shown.selected = null;
+        weighed();
+      }
     } else if (finger) {
       if (!finger.slid && Math.hypot(x - finger.x, y - finger.y) >= SLIDE) {
         finger.slid = true;
@@ -311,7 +326,7 @@ function create(ctx: GameContext): GameInstance {
         if (carried && target !== 'left' && target !== 'right') {
           shown.selected = null;
           weighed();
-        } else if (target) act(target);
+        } else if (target) act(target, { x, y });
       }
     }
   };
@@ -321,13 +336,18 @@ function create(ctx: GameContext): GameInstance {
     shown.dropped += dt;
     // A beam that swings a little before it rests.
     const goal = shown.leans === null ? 0 : shown.leans === 'left' ? 1 : -1;
-    speed += ((goal - shown.tilt) * 90 - speed * 11) * dt;
+    speed += ((goal - shown.tilt) * 90 - speed * 16) * dt;
     shown.tilt += speed * dt;
     if (!after) return;
     shown.joy += dt;
-    if (shown.joy >= THANKS) proceed();
+    // Without motion, nothing changes by itself: a touch or a key goes on.
+    if (shown.joy < THANKS) return;
+    if (still) hint.value = texts.goOn;
+    else proceed();
   };
 
+  // Closed while a finished stall was in sight.
+  if (!state.known.includes(false)) finish();
   refresh();
   const view3d = ctx.options.vue === '3d' ? createView3D(shown) : null;
   return {
@@ -343,7 +363,10 @@ function create(ctx: GameContext): GameInstance {
       }
       return null;
     },
-    render: view3d ? (r) => renderOver(r, shown) : (r) => render2d(r, shown),
+    render(r) {
+      still = r.reducedMotion;
+      (view3d ? renderOver : render2d)(r, shown);
+    },
     render3d: view3d ? (r3) => view3d.draw(r3) : undefined,
     dispose: () => {
       finger = shown.drag = null;

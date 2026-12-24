@@ -1,7 +1,7 @@
 /** Script of a full round, played in the browser by play.e2e.ts and in the real game by index.test.ts: every tap, and what the status says. */
 import { createRandom } from '../../core/random';
 import { layoutOf, type Target, UPRIGHT, VIEW } from './layout';
-import { leans, type Level, makeRound, type Pans, proofOf, type Thing } from './rules';
+import { check, clear, type Level, leans, makeRound, proofOf, put, startRound, type State, tag, type Thing, told } from './rules';
 import { texts } from './texts';
 import { fruitOf } from './view';
 
@@ -28,21 +28,24 @@ export function fullRound(seed: number, level: Level): Tap[] {
     const nameOf = ({ kind, index }: Thing) => (kind === 'fruit' ? fruitName(index) : texts.weight(stall.weights[index]));
     const proof = proofOf(stall)!;
     let isEmpty = true;
+    let state: State = startRound([stall]);
     proof.forEach((weighing, step) => {
       if (!isEmpty) touch('clear', texts.empty);
       isEmpty = false;
-      let pans: Pans = { left: [], right: [] };
+      state = clear(state);
       for (const side of ['left', 'right'] as const) {
         for (const thing of weighing[side]) {
           touch(`${thing.kind === 'fruit' ? 'f' : 'w'}${thing.index}`, texts.chosen(nameOf(thing)));
-          pans = { ...pans, [side]: [...pans[side], thing] };
-          const heavier = leans(stall, pans);
-          touch(side, heavier ? texts[heavier] : texts.balanced);
+          state = put(state, thing, side)!;
+          const heavier = leans(stall, state.pans);
+          const fruit = told(state);
+          touch(side, heavier ? texts[heavier] : fruit === null ? texts.balanced : texts.told(fruitName(fruit)));
         }
       }
       const name = fruitName(weighing.fruit);
       const value = stall.fruits[weighing.fruit];
       touch(`t${weighing.fruit}`, texts.ask(name));
+      state = check(tag(state, weighing.fruit, value)!, weighing.fruit)!.state;
       const isLast = step === proof.length - 1;
       touch(`n${value}`, isLast ? texts.stallDone(true) : texts.exact(name, value), isLast && at < stalls.length - 1 ? texts.stall(at + 2, stalls.length) : undefined);
     });

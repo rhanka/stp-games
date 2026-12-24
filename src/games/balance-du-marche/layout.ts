@@ -51,7 +51,7 @@ export function layoutOf(shape: GameShape, fruits: number, weights: number): Lay
   // The message is at the left above, the buttons of the page at the right: the scales stand between them, and the stall takes the whole foot.
   const sides = Math.max(104, Math.min(150, width * 0.145));
   const cell = Math.min(86, (width - 24 - 2 * sides) / Math.max(7, fruits + weights));
-  const tall = Math.min(cell, 78);
+  const tall = Math.min(cell, 82);
   const top = height - 2 * tall - 10;
   const from = Math.min(width * 0.3, over.left * 1.4);
   const to = width - Math.min(width * 0.12, over.right * 0.5);
@@ -63,7 +63,7 @@ export function layoutOf(shape: GameShape, fruits: number, weights: number): Lay
   const fruitsAt = middle - (weights * cell) / 2 - 6;
   const targets = new Map<Target, Rect>([
     ['left', { x: x - half, y: 6, width: half - 3, height: foot - 6 }], ['right', { x: x + 3, y: 6, width: half - 3, height: foot - 6 }],
-    ...row('f', fruits, fruitsAt, top, cell, tall), ...row('t', fruits, fruitsAt, top + tall + 4, cell, tall - 4),
+    ...row('f', fruits, fruitsAt, top, cell, tall), ...row('t', fruits, fruitsAt, top + tall + 4, cell, tall),
     ...row('w', weights, middle + (fruits * cell) / 2 + 6, top, cell, tall),
     ['clear', { x: 8, y: height - tall - 8, width: sides - 8, height: tall }], ['hint', { x: width - sides, y: height - tall - 8, width: sides - 8, height: tall }],
   ]);

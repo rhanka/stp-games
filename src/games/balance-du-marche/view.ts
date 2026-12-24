@@ -41,9 +41,29 @@ const toyOf = (stall: Stall, { kind, index }: Thing): Toy => (kind === 'fruit' ?
 const same = (a: Thing | null, kind: Thing['kind'], index: number) => a !== null && a.kind === kind && a.index === index;
 
 export const tiltOf = ({ tilt, leans }: Shown, still: boolean) => (still ? (leans === null ? 0 : leans === 'left' ? 1 : -1) : tilt);
+/** What the beam shows at this very moment, not where it goes: nothing while it swings through the level. */
+export function signOf(shown: Shown, still: boolean): '>' | '<' | '=' | '' {
+  const tilt = tiltOf(shown, still);
+  if (Math.abs(tilt) > 0.15) return tilt > 0 ? '>' : '<';
+  return shown.leans === null ? '=' : '';
+}
 /** Height of a pan now. */
 export const panAt = (shown: Shown, side: Side, still: boolean) => shown.layout.pan + shown.layout.sway * tiltOf(shown, still) * (side === 'left' ? 1 : -1);
 export const panX = ({ beam }: Layout, side: Side) => beam.x + (side === 'left' ? -beam.half : beam.half);
+
+/** The place of the thing on a pan that is touched there, or the last one. */
+export function touched(shown: Shown, side: Side, x: number, y: number): number {
+  const { state: { pans }, layout } = shown;
+  const pan = pans[side];
+  let best = pan.length - 1;
+  let least = layout.thing * 0.75;
+  for (let i = 0; i < pan.length; i++) {
+    const at = placeOn(i, pan.length, layout.thing);
+    const far = Math.hypot(panX(layout, side) + at.x - x, panAt(shown, side, false) - at.y - layout.thing / 2 - y);
+    if (far < least) [best, least] = [i, far];
+  }
+  return best;
+}
 
 /** `value` is the number to write on it: that of a weight, or of the tag that is tried. A null thing is that tag. */
 export type Visit = (toy: Toy | null, x: number, y: number, size: number, value: number, held: boolean) => void;
@@ -140,18 +160,21 @@ function drawKey(r: Renderer, { focus, pressed, state }: Shown, name: Target, re
 }
 
 /** What the beam does, as a sign between the pans. */
-function drawSign(r: Renderer, room: Room, { state: { pans: { left, right } }, layout: { beam }, trial, leans }: Shown): void {
+function drawSign(r: Renderer, room: Room, shown: Shown): void {
+  const { state: { pans: { left, right } }, layout: { beam }, trial } = shown;
   if (!trial && left.length + right.length === 0) return;
   const size = Math.max(17, readable(r, 0, 13));
   r.circle(beam.x, beam.y, size + 2, room.ink);
   r.circle(beam.x, beam.y, size, room.paper);
-  r.text(leans === null ? '=' : leans === 'left' ? '>' : '<', beam.x, beam.y, size * 1.4, room.ink, BOLD);
+  const sign = signOf(shown, r.reducedMotion);
+  if (sign) r.text(sign, beam.x, beam.y, size * 1.4, room.ink, BOLD);
 }
 
 /** Slate, tags, numbers and buttons, over the scene too. */
 export function renderOver(r: Renderer, shown: Shown): void {
   const room = roomOf(r.theme);
   const { state, layout, pad, focus, selected, joy } = shown;
+  const { left, right } = state.pans;
   const { targets } = layout;
   const still = r.reducedMotion;
   const stall = stallOf(state);
@@ -180,9 +203,25 @@ export function renderOver(r: Renderer, shown: Shown): void {
     const known = state.known[i];
     const size = readable(r, 22, 15);
     drawPaper(r, room, at, y, wide, height - 4, 8);
-    r.text(known ? String(state.tags[i]) : '?', x + width / 2, y + (height - 4) / 2, size, room.ink, BOLD);
+    const tried = known ? null : state.tags[i];
+    r.text(known ? String(state.tags[i]) : '?', x + width / 2 - (tried === null ? 0 : wide * 0.2), y + (height - 4) / 2, size, room.ink, BOLD);
+    // The last number tried, crossed out.
+    if (tried !== null) {
+      const small = readable(r, 15);
+      const cross = r.measureText(String(tried), small) / 2 + 3;
+      const cx = x + width / 2 + wide * 0.2;
+      r.text(String(tried), cx, y + (height - 4) / 2, small, room.ink);
+      r.line(cx - cross, y + (height - 4) / 2 + 5, cx + cross, y + (height - 4) / 2 - 5, 2, room.ink);
+    }
     // A line of ink under a number that is right.
     if (known) r.rect(at + wide * 0.22, y + height - 11, wide * 0.56, 2.5, room.ink, rounded(1));
+  }
+  // The first touch of a round: the fruits have the blue frame that the pans have next.
+  if (state.at === 0 && state.notes.length + left.length + right.length === 0 && !selected && !shown.trial && !state.known.includes(true)) {
+    for (let i = 0; i < stall.fruits.length; i++) {
+      const { x, y, width, height } = targets.get(`f${i}`)!;
+      r.rect(x + 1, y - 1, width - 2, height + 2, room.paints.water.face, outline(14, 3));
+    }
   }
   drawKey(r, shown, 'clear', targets.get('clear')!, texts.clear);
   drawKey(r, shown, 'hint', targets.get('hint')!, texts.hint);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import {
-  check, clear, COPIES, hintOf, isDone, leans, leftOf, type Level, LEVELS, makeRound, MOST, nextWeighing, proofOf, put, ROOM, type Stall, STALLS, startRound, type State, tag, take, type Thing,
-  usesBothPans, usesFruits, type Weighing,
+  check, clear, COPIES, help, hintOf, isDone, leans, leftOf, type Level, LEVELS, makeRound, MOST, next, nextWeighing, proofOf, put, ROOM, type Stall, STALLS, startRound, type State, tag, take, type Thing,
+  told, usesBothPans, usesFruits, type Weighing,
 } from './rules';
 
 const fruit = (index: number): Thing => ({ kind: 'fruit', index });
@@ -69,22 +69,45 @@ describe('the tags', () => {
     expect(tag(state, 5, 3)).toBeNull();
     state = tag(state, 0, 2)!;
     const wrong = check(state, 0)!;
-    expect(wrong).toMatchObject({ leans: 'left', opens: false, state: { misses: 1, tags: [2, null], known: [false, false] } });
+    expect(wrong).toMatchObject({ leans: 'left', ends: false, state: { misses: 1, tags: [2, null], known: [false, false] } });
     expect(check(tag(wrong.state, 0, 9)!, 0)!.leans).toBe('right');
     state = check(tag(wrong.state, 0, 3)!, 0)!.state;
     expect(state.known).toEqual([true, false]);
     // A right tag stays.
     expect(tag(state, 0, 5)).toBeNull();
     expect(check(state, 0)).toBeNull();
+    // One wrong tag is a try: the star is still there. The second one takes it.
     const last = check(tag(state, 1, 7)!, 1)!;
-    expect(last).toMatchObject({ opens: true, state: { at: 1, stars: 0, misses: 0, tags: [null, null], notes: [] } });
-    state = last.state;
+    expect(last.ends).toBe(true);
+    expect(next(last.state).stars).toBe(1);
+    expect(next({ ...last.state, misses: 2 }).stars).toBe(0);
+    state = next(last.state);
+    expect(state).toMatchObject({ at: 1, stars: 1, misses: 0, tags: [null, null], notes: [] });
     for (const [i, value] of [4, 6].entries()) state = check(tag(state, i, value)!, i)!.state;
+    state = next(state);
     expect(isDone(state)).toBe(true);
-    expect(state.stars).toBe(1);
+    expect(state.stars).toBe(2);
     expect(hintOf(state)).toBeNull();
     expect(put(state, weight(0), 'left')).toBeNull();
   });
+});
+
+it('tell a fruit only when nothing else on them is unknown', () => {
+  const stall: Stall = { fruits: [7, 3], weights: [1, 2, 5, 10] };
+  const laid = (left: Thing[], right: Thing[], state = startRound([stall])) => {
+    for (const thing of left) state = put(state, thing, 'left')!;
+    for (const thing of right) state = put(state, thing, 'right')!;
+    return state;
+  };
+  expect(told(laid([fruit(0)], [weight(1), weight(2)]))).toBe(0);
+  expect(told(laid([fruit(0)], [weight(2)]))).toBeNull();
+  // 7 + 3 = 10 tells neither of them, and 7 = 7 tells nothing.
+  expect(told(laid([fruit(0), fruit(1)], [weight(3)]))).toBeNull();
+  expect(told(laid([fruit(0)], [fruit(0)]))).toBeNull();
+  const known = check(tag(startRound([stall]), 1, 3)!, 1)!.state;
+  expect(told(laid([fruit(0), fruit(1)], [weight(3)], known))).toBe(0);
+  // A hint on scales that tell nothing takes the star.
+  expect(next(help(laid([fruit(0), fruit(1)], [weight(3)]))!).stars).toBe(0);
 });
 
 describe('the proof of a stall', () => {
@@ -146,7 +169,11 @@ describe.each(NAMES)('the round of level %s', (level) => {
         for (const side of ['left', 'right'] as const) for (const thing of hint[side]) state = put(state, thing, side)!;
         expect(leans(state.stalls[state.at], state.pans)).toBeNull();
         expect(state.notes.length).toBeGreaterThan(0);
+        // These scales tell that fruit, so a hint changes nothing and costs nothing.
+        expect(told(state)).toBe(hint.fruit);
+        expect(help(state)).toBe(state);
         state = check(tag(state, hint.fruit, solved(hint, weights, worth))!, hint.fruit)!.state;
+        if (!state.known.includes(false)) state = next(state);
       }
       expect(state.stars).toBe(STALLS);
     }

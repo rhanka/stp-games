@@ -8,6 +8,7 @@ import module, { THANKS } from './index';
 import { layoutOf, type Target, targetAt, UPRIGHT, VIEW, wayFrom, WIDE } from './layout';
 import { createRandom } from '../../core/random';
 import { type Level, load, makeRound, MOST, proofOf, save, STALLS, startRound } from './rules';
+import { placeWide } from '../../shell/placeBoard';
 import { en, fr } from './texts';
 import { fruitOf } from './view';
 
@@ -35,22 +36,27 @@ describe('a round by touch', () => {
           expect(game.status.value).toBe(then);
         }
       }
-      expect(game.saves!.value).toBe('');
+      // Closed now, the round comes back at its last moment, and is won.
+      const again = create({ niveau }, 99, game.saves!.value);
+      expect(again.status.value).toBe(fr.stallDone(true));
+      advance(again, THANKS + 0.1);
+      expect(again.outcome.value!.message).toContain(`${STALLS} étoiles sur ${STALLS}`);
       advance(game, THANKS + 0.1);
+      expect(game.saves!.value).toBe('');
       expect(game.outcome.value).toMatchObject({ result: 'won' });
       expect(game.outcome.value!.message).toContain(`${STALLS} étoiles sur ${STALLS}`);
       expect(game.score.value).toBe(STALLS);
     }
   });
 
-  it('shows why a number is wrong, keeps what was weighed, and gives no star for that stall', () => {
+  it('shows why a number is wrong, keeps what was weighed, and takes the star at the second one', () => {
     const game = create({}, 1, STALL);
     touch(game, 'f0', 'left', 'w1', 'right');
     expect(game.status.value).toBe(fr.left);
     touch(game, 't0', 'n5');
     expect(game.status.value).toBe('Pas 5 : la pomme pèse plus.');
     touch(game, 'w2', 'right');
-    expect(game.status.value).toBe(fr.balanced);
+    expect(game.status.value).toBe('Égal ! Alors combien pèse la pomme ?');
     expect(game.hint!.value).toBe(fr.write);
     touch(game, 't0', 'n9');
     expect(game.status.value).toBe('Pas 9 : la pomme pèse moins.');
@@ -99,7 +105,7 @@ describe('a round by touch', () => {
     const game = create({}, 1, STALL);
     touch(game, 'hint');
     expect(game.status.value).toBe(fr.shown);
-    expect(game.saves!.value).toMatch(/\|1\|0\|f\d=/);
+    expect(game.saves!.value).toMatch(/\|2\|0\|f\d=/);
     touch(game, 't0', 'n7', 't1', 'n3');
     expect(game.score.value).toBe(0);
   });
@@ -177,7 +183,7 @@ describe('what is kept', () => {
   it('is refused when it is not a round, and a new one begins', () => {
     const good = save(startRound(makeRound(createRandom(1), 'facile')));
     expect(load(good)).not.toBeNull();
-    const bad = ['x', '|', good.slice(0, -4), good.slice(5), `${good}|1`, STALL.replace('7.3', '7.7'), STALL.replace('7.3', '4.99'), STALL.replace('|0|0.0', '|9|0.0'), STALL.replace('0.0', '7.3'), STALL.replace('0.0', '5.0'),
+    const bad = ['x', '|', good.slice(0, -4), good.slice(5), `${good}|1`, STALL.replace('7.3', '7.7'), STALL.replace('7.3', '4.99'), STALL.replace('|0|0.0', '|9|0.0'), STALL.replace('0.0', '5.0'), STALL.replace('0.0', '!5.0'), STALL.replace('|0|0.0|0|', '|0|!7.0|1|'), '10.5:5.5|0|0.0|0|0|=|', '10:1.2.5.10|0|0|0|0|=|', STALL.replace('1.2.5.10/', '1.2.5/'), `${STALL}f0=w1`, `${STALL}f0=w1.w2/w1.w2=f0`,
       STALL.replace('|=|', '|f7=|'), STALL.replace('|=|', '|w0.w0=|'), STALL.replace('|0|0|=', '|0|3|='), STALL.replace(':1.2.5.10/', ':/')];
     for (const text of bad) {
       expect(load(text), text).toBeNull();
@@ -189,17 +195,83 @@ describe('what is kept', () => {
   });
 });
 
+describe('the scenes of the lesson and of the box', () => {
+  it('open the very pans that they are written for', () => {
+    const starts = [...meta.tutorial!.map(({ start }) => start!.prepared!), module.cover!.prepared!];
+    const pans = ['=w2.w1', '=w2.w1', 'f0=w2.w1', 'f0=w2.w1', 'f0=w2.w1'];
+    expect(starts).toHaveLength(pans.length);
+    starts.forEach((prepared, i) => {
+      expect(save(load(prepared.replace(/[*?]$/, ''))!)).toContain(`|0|0|${pans[i]}|`);
+      // Whatever the seed, never a new round.
+      for (const seed of [1, 2, 3]) expect(create({}, seed, prepared).status.value).not.toBe(fr.damaged);
+    });
+  });
+});
+
+it('shows on the beam the side that is down now, not the one it goes to', () => {
+  const game = create({ vue: '2d' }, 1, STALL);
+  const sign = (reducedMotion = false) => {
+    const r = createRecordingRenderer({ ...VIEW, reducedMotion });
+    game.render(r);
+    return r.texts().find((text) => ['<', '>', '='].includes(text)) ?? '';
+  };
+  touch(game, 'f0', 'left');
+  expect(sign()).toBe('');
+  advance(game, 1.5);
+  expect(sign()).toBe('>');
+  touch(game, 'w3', 'right');
+  expect(game.status.value).toBe(fr.right);
+  // The beam is still down on the left.
+  expect(sign()).toBe('>');
+  expect(sign(true)).toBe('<');
+  const seen: string[] = [];
+  for (let i = 0; i < 90; i++) {
+    advance(game, 1 / 60);
+    if (seen.at(-1) !== sign()) seen.push(sign());
+  }
+  expect(seen).toEqual(['>', '', '<']);
+});
+
+it('takes the very thing that is touched on a pan', () => {
+  const game = create({}, 1, STALL);
+  touch(game, 'f0', 'left', 'w0', 'left', 'w1', 'left');
+  advance(game, 2);
+  const { beam, pan, sway, thing } = lesson;
+  tap(game, beam.x - beam.half - thing * 1.06, pan + sway - thing / 2);
+  expect(game.saves!.value).toContain('|w0.w1=|');
+});
+
+it('keeps a number that was wrong, says the scales to who does not see them, and waits for who wants no motion', () => {
+  const game = create({}, 1, STALL);
+  touch(game, 't0', 'n5');
+  const again = create({ vue: '2d' }, 4, game.saves!.value);
+  const r = createRecordingRenderer({ ...VIEW, reducedMotion: true });
+  again.render(r);
+  expect(r.texts().filter((text) => text === '5')).toHaveLength(2); // the weight, and the number tried
+  touch(again, 'f0', 'left', 'w1', 'right', 'w2', 'right');
+  const wide = again.status.value;
+  expect(wide).toBe('Égal ! Alors combien pèse la pomme ?');
+  for (let i = 0; i < 4 && !again.status.value.startsWith('Plateau'); i++) press(again, i < 1 ? 'down' : 'up');
+  expect(again.status.value).toMatch(/^Plateau (gauche|droit)\. Égal ! Alors combien pèse la pomme \?$/);
+  touch(again, 't0', 'n7', 't1', 'n3');
+  expect(again.score.value).toBe(1);
+  advance(again, 5);
+  expect(again.hint!.value).toBe(fr.goOn);
+  touch(again, 'left');
+  expect(again.status.value).toContain('Étal 2 sur 2');
+});
+
 describe('the places', () => {
   it('are large enough for a finger, apart, and in the box, on every screen', () => {
-    // Width and height in pixels of what the page leaves on a phone upright, a small and a large phone held flat, and two tablets.
-    const screens = [{ shape: UPRIGHT, pixels: 1 }, ...[[544, 296], [716, 336], [820, 366], [1000, 744], [1256, 776], [1256, 696]].map(([width, height]) => ({ shape: wideShape((width * WIDE) / height), pixels: height / WIDE }))];
+    // A phone upright, three phones held flat, and three larger screens: the box that the page gives, 12 px of its own around.
+    const screens = [{ shape: UPRIGHT, pixels: 1 }, ...[[568, 320], [740, 360], [844, 390], [1024, 768], [1280, 800], [1280, 720]].map(([width, height]) => ({ shape: placeWide({ width: width - 24, height: height - 24 }, WIDE, null).shape, pixels: (height - 24) / WIDE }))];
     for (const { shape, pixels } of screens) {
       for (const [fruits, weights] of [[2, 4], [3, 4], [3, 3], [4, 2], [3, 1]]) {
         const { targets, pad } = layoutOf(shape, fruits, weights);
         for (const rects of [targets, pad]) {
           const all = [...rects];
           for (const [i, [name, a]] of all.entries()) {
-            expect(Math.min(a.width, a.height) * pixels, `${name} ${shape.width}`).toBeGreaterThanOrEqual(39.5);
+            expect(Math.min(a.width, a.height) * pixels, `${name} ${shape.width}`).toBeGreaterThanOrEqual(44);
             expect(a.x).toBeGreaterThanOrEqual(0);
             expect(a.y).toBeGreaterThanOrEqual(0);
             expect(a.x + a.width).toBeLessThanOrEqual(shape.width);
@@ -268,9 +340,9 @@ describe('the words', () => {
     const said = (texts: typeof fr) => {
       const names = Object.values(texts.fruits);
       return [
-        texts.start, texts.left, texts.right, texts.balanced, texts.empty, texts.taken, texts.full, texts.none, texts.nothing, texts.shown, texts.choosePan, texts.write, texts.damaged,
+        texts.start, texts.left, texts.right, texts.balanced, texts.empty, texts.goOn, texts.full, texts.none, texts.nothing, texts.shown, texts.choosePan, texts.write, texts.damaged,
         texts.stall(4, 4), texts.stallDone(true), texts.stallDone(false), texts.won(1, 4), texts.won(3, 4), texts.won(0, 4), texts.chosen(texts.weight(12)),
-        ...names.flatMap((name) => [texts.chosen(name), texts.ask(name), texts.known(name, MOST), texts.less(name, MOST), texts.more(name, MOST), texts.exact(name, MOST), texts.tag(name)]),
+        ...names.flatMap((name) => [texts.told(name), texts.chosen(name), texts.ask(name), texts.known(name, MOST), texts.less(name, MOST), texts.more(name, MOST), texts.exact(name, MOST), texts.tag(name)]),
       ];
     };
     expect(frenchFaults([fr.rules, fr.tutorial, fr.title, fr.summary, fr.learning, said(fr)])).toEqual([]);

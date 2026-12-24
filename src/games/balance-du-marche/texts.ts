@@ -11,13 +11,13 @@ interface Texts {
   thing: (thing: string) => string; chosen: (thing: string) => string; weight: (n: number) => string;
   /** The state of the scales, for who does not see them. */
   left: string; right: string; balanced: string; empty: string;
-  taken: string; full: string; none: string; nothing: string;
+  full: string; none: string; nothing: string;
   ask: (fruit: string) => string; known: (fruit: string, n: number) => string;
   less: (fruit: string, n: number) => string; more: (fruit: string, n: number) => string; exact: (fruit: string, n: number) => string;
-  shown: string; choosePan: string; write: string;
+  told: (fruit: string) => string; shown: string; choosePan: string; write: string;
   clear: string; hint: string; close: string;
   pans: Record<'left' | 'right', string>; tag: (fruit: string) => string; atButton: (name: string) => string;
-  damaged: string; stallDone: (star: boolean) => string; won: (stars: number, of: number) => string;
+  damaged: string; goOn: string; stallDone: (star: boolean) => string; won: (stars: number, of: number) => string;
   tutorial: { text: string; keys: string }[];
 }
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
@@ -30,8 +30,8 @@ export const fr: Texts = {
     'La balance dit seulement quel côté est le plus lourd.',
     'Pose des fruits et des poids sur les deux plateaux, comme tu veux.',
     'Quand les plateaux sont égaux, cherche ce que pèse le fruit, puis écris-le sur son étiquette.',
-    'Une étiquette fausse ne fait rien perdre : la balance montre pourquoi.',
-    'Un étal réussi sans erreur et sans indice donne une étoile.',
+    'Tu peux aussi essayer un nombre : la balance montre s’il est trop grand ou trop petit.',
+    'La première étiquette fausse d’un étal ne coûte rien. La deuxième, ou un indice, enlève son étoile.',
     ['', 'Au clavier : flèches et Entrée pour choisir et poser, Retour arrière pour enlever.'],
   ],
   level: 'Niveau',
@@ -45,9 +45,8 @@ export const fr: Texts = {
   weight: (n) => `le poids ${n}`,
   left: 'Le côté gauche est plus lourd.',
   right: 'Le côté droit est plus lourd.',
-  balanced: 'Égal ! Combien pèse le fruit ?',
+  balanced: 'Égal : les deux côtés pèsent pareil.',
   empty: 'La balance est vide.',
-  taken: 'Enlevé. Et maintenant ?',
   full: 'Ce plateau est plein.',
   none: 'Il n’y en a plus à poser.',
   nothing: 'Choisis d’abord un fruit ou un poids.',
@@ -56,6 +55,7 @@ export const fr: Texts = {
   less: (fruit, n) => `Pas ${n} : ${fruit} pèse plus.`,
   more: (fruit, n) => `Pas ${n} : ${fruit} pèse moins.`,
   exact: (fruit, n) => `Oui, ${fruit} pèse ${n} !`,
+  told: (fruit) => `Égal ! Alors combien pèse ${fruit} ?`,
   shown: 'Voilà une pesée utile. Que dit-elle ?',
   choosePan: 'Touche un fruit ou un poids, puis un plateau.',
   write: 'Touche le « ? » sous le fruit pour écrire son nombre.',
@@ -66,6 +66,7 @@ export const fr: Texts = {
   tag: (fruit) => `L’étiquette : ${fruit}.`,
   atButton: (name) => `Bouton ${name}.`,
   damaged: 'Ta partie était abîmée. On en commence une neuve !',
+  goOn: 'Touche le jeu pour continuer.',
   stallDone: (star) => (star ? 'Étal fini : une étoile !' : 'Étal fini, tout est juste !'),
   won: (stars, of) => (stars === 0 ? 'Tous les fruits sont pesés.' : `Tous les fruits sont pesés : ${stars} ${stars > 1 ? 'étoiles' : 'étoile'} sur ${of}.`),
   tutorial: [
@@ -84,8 +85,8 @@ export const en: Texts = {
     'The scales only say which side is heavier.',
     'Put fruits and weights on both pans, as you like.',
     'When the pans are level, work out what the fruit weighs, then write it on its tag.',
-    'A wrong tag costs nothing: the scales show why.',
-    'A stall done with no mistake and no hint gives a star.',
+    'You can also try a number: the scales show if it is too big or too small.',
+    'The first wrong tag of a stall costs nothing. The second one, or a hint, takes its star.',
     ['', 'Keyboard: arrows and Enter to choose and put, Backspace to take back.'],
   ],
   level: 'Level',
@@ -99,9 +100,8 @@ export const en: Texts = {
   weight: (n) => `the weight ${n}`,
   left: 'The left side is heavier.',
   right: 'The right side is heavier.',
-  balanced: 'Level! How much is the fruit?',
+  balanced: 'Level: both sides weigh the same.',
   empty: 'The scales are empty.',
-  taken: 'Taken back. What now?',
   full: 'This pan is full.',
   none: 'There are no more of these.',
   nothing: 'First choose a fruit or a weight.',
@@ -110,6 +110,7 @@ export const en: Texts = {
   less: (fruit, n) => `Not ${n}: ${fruit} weighs more.`,
   more: (fruit, n) => `Not ${n}: ${fruit} weighs less.`,
   exact: (fruit, n) => `Yes, ${fruit} weighs ${n}!`,
+  told: (fruit) => `Level! So how much is ${fruit}?`,
   shown: 'Here is a useful weighing. What does it say?',
   choosePan: 'Tap a fruit or a weight, then a pan.',
   write: 'Tap the “?” under the fruit to write its number.',
@@ -120,6 +121,7 @@ export const en: Texts = {
   tag: (fruit) => `The tag: ${fruit}.`,
   atButton: (name) => `${name} button.`,
   damaged: 'Your round was damaged. Here is a new one!',
+  goOn: 'Tap the game to go on.',
   stallDone: (star) => (star ? 'Stall done: a star!' : 'Stall done, all correct!'),
   won: (stars, of) => (stars === 0 ? 'All the fruits are weighed.' : `All the fruits are weighed: ${stars} ${stars === 1 ? 'star' : 'stars'} out of ${of}.`),
   tutorial: [

@@ -28,7 +28,7 @@ export interface State {
   readonly known: readonly boolean[];
   /** The weighings that balanced at this stall, the last one at the end. */
   readonly notes: readonly Pans[];
-  /** Wrong tags at this stall, then stalls without any. */
+  /** Wrong tags at this stall, then stars: stalls with one at most, and without help. */
   readonly misses: number;
   readonly stars: number;
 }
@@ -38,6 +38,8 @@ export const COPIES = 3;
 export const ROOM = 5;
 export const MOST = 20;
 export const STALLS = 4;
+/** Wrong tags at a stall that still leave its star: the first one is a try. */
+export const FREE = 1;
 
 const EMPTY: Pans = { left: [], right: [] };
 const valueOf = ({ fruits, weights }: Stall, { kind, index }: Thing) => (kind === 'fruit' ? fruits : weights)[index];
@@ -194,22 +196,31 @@ export function tag(state: State, fruit: number, value: number): State | null {
   if (state.known[fruit] !== false || !Number.isInteger(value) || value < 1 || value > MOST) return null;
   return { ...state, tags: state.tags.map((old, i) => (i === fruit ? value : old)) };
 }
-/** Compares the tag of a fruit with what it weighs: `leans` as the scales would, the fruit at the left. The last right tag opens the next stall. */
-export function check(state: State, fruit: number): { state: State; leans: Side | null; opens: boolean } | null {
+/** The next stall, once every tag is right. */
+export const next = ({ stalls, at, stars, misses }: State): State => opened(stalls, at + 1, stars + (misses <= FREE ? 1 : 0));
+/** Compares the tag of a fruit with what it weighs: `leans` as the scales would, the fruit at the left. `ends`: every tag of the stall is right. */
+export function check(state: State, fruit: number): { state: State; leans: Side | null; ends: boolean } | null {
   const value = state.tags[fruit];
   if (state.known[fruit] !== false || value === null) return null;
   const more = state.stalls[state.at].fruits[fruit] - value;
-  if (more !== 0) return { state: { ...state, misses: state.misses + 1 }, leans: more > 0 ? 'left' : 'right', opens: false };
+  if (more !== 0) return { state: { ...state, misses: state.misses + 1 }, leans: more > 0 ? 'left' : 'right', ends: false };
   const known = state.known.map((is, i) => is || i === fruit);
-  if (known.includes(false)) return { state: { ...state, known }, leans: null, opens: false };
-  return { state: opened(state.stalls, state.at + 1, state.stars + (state.misses === 0 ? 1 : 0)), leans: null, opens: true };
+  return { state: { ...state, known }, leans: null, ends: !known.includes(false) };
 }
 /** The next weighing of the proof, from what the player knows. */
 export const hintOf = (state: State): Weighing | null => (isDone(state) ? null : nextWeighing(state.stalls[state.at], state.known));
-/** The scales laid as the next weighing: the stall is then no longer found alone, and gives no star. */
+/** The one fruit that the scales tell now: they are level, and nothing else on them is unknown. Null when there is none. */
+export function told({ stalls, at, pans, known }: State): number | null {
+  if (at === stalls.length || !isBalance(stalls[at], pans)) return null;
+  const count = (pan: readonly Thing[], fruit: number) => pan.filter(({ kind, index }) => kind === 'fruit' && index === fruit).length;
+  const hidden = known.flatMap((is, fruit) => (!is && count(pans.left, fruit) + count(pans.right, fruit) > 0 ? [fruit] : []));
+  return hidden.length === 1 && count(pans.left, hidden[0]) !== count(pans.right, hidden[0]) ? hidden[0] : null;
+}
+/** The scales laid as the next weighing: the stall then gives no star. Scales that tell a fruit already stay as they are, and cost nothing. */
 export function help(state: State): State | null {
+  if (told(state) !== null) return state;
   const weighing = hintOf(state);
-  return weighing && laid({ ...state, misses: state.misses + 1 }, { left: weighing.left, right: weighing.right });
+  return weighing && laid({ ...state, misses: state.misses + FREE + 1 }, { left: weighing.left, right: weighing.right });
 }
 
 // What is kept ---------------------------------------------------------------------------------------------------
@@ -217,32 +228,36 @@ export function help(state: State): State | null {
 const PLACE = /^[fw]\d$/;
 const nameOf = ({ kind, index }: Thing) => kind[0] + index;
 const pansTo = ({ left, right }: Pans) => [left, right].map((pan) => pan.map(nameOf).join('.')).join('=');
-/** "fruits:weights/...|stall|tags known|wrong tags|stars|pans|notes" */
+/** "fruits:weights/...|stall|tags|wrong tags|stars|pans|notes". A tag is a number that is right, "!" and a wrong one, or 0. */
 export const save = ({ stalls, at, tags, known, misses, stars, pans, notes }: State): string =>
-  [stalls.map(({ fruits, weights }) => `${fruits.join('.')}:${weights.join('.')}`).join('/'), at, tags.map((value, i) => (known[i] ? value : 0)).join('.'), misses, stars, pansTo(pans), notes.map(pansTo).join('/')].join('|');
+  [stalls.map(({ fruits, weights }) => `${fruits.join('.')}:${weights.join('.')}`).join('/'), at, tags.map((value, i) => (known[i] ? value : value === null ? 0 : `!${value}`)).join('.'), misses, stars, pansTo(pans), notes.map(pansTo).join('/')].join('|');
 
 const whole = (text: string, low: number, high: number): number | null => (/^\d{1,3}$/.test(text) && Number(text) >= low && Number(text) <= high ? Number(text) : null);
 const listOf = (text: string): number[] | null => {
   const numbers = text.split('.').map((part) => whole(part, 1, MOST));
   return numbers.includes(null) ? null : (numbers as number[]);
 };
-/** The round that was kept, played again thing by thing. Null when it is not one. */
+const SETS = Object.values(LEVELS).flatMap(({ weights }) => weights.map((set) => set.join('.')));
+/** The round that was kept, played again thing by thing. Null when anything in it is not of a round: nothing is read by halves. */
 export function load(text: string): State | null {
   const [market, place, tags, misses, stars, pans, notes, ...more] = text.split('|');
   if (notes === undefined || more.length > 0) return null;
   const stalls: Stall[] = [];
   for (const written of market.split('/')) {
     const [fruits, weights, rest] = written.split(':').map(listOf);
-    if (!fruits || !weights || rest !== undefined || fruits.length > 4 || weights.length > 4 || new Set(fruits).size < fruits.length || !proofOf({ fruits, weights })) return null;
+    if (!fruits || !weights || rest !== undefined || fruits.length < 2 || fruits.length > 4 || !SETS.includes(weights.join('.')) || new Set(fruits).size < fruits.length || !proofOf({ fruits, weights })) return null;
     stalls.push({ fruits, weights });
   }
+  if (stalls.length > STALLS) return null;
   const at = whole(place, 0, stalls.length - 1);
   const [missed, won] = [whole(misses, 0, 999), whole(stars, 0, at ?? 0)];
   if (at === null || missed === null || won === null) return null;
   const { fruits } = stalls[at];
-  const right = tags.split('.');
-  if (right.length !== fruits.length || right.some((tag, i) => tag !== '0' && tag !== String(fruits[i])) || !right.includes('0')) return null;
-  const start: State = { ...opened(stalls, at, won), misses: missed, tags: right.map((tag) => Number(tag) || null), known: right.map((tag) => tag !== '0') };
+  const said = tags.split('.');
+  const wrong = (tag: string, i: number) => tag[0] === '!' && whole(tag.slice(1), 1, MOST) !== null && Number(tag.slice(1)) !== fruits[i];
+  if (said.length !== fruits.length || said.some((tag, i) => tag !== '0' && tag !== String(fruits[i]) && !wrong(tag, i))) return null;
+  if (said.some(wrong) && missed === 0) return null;
+  const start: State = { ...opened(stalls, at, won), misses: missed, tags: said.map((tag) => Number(tag.replace('!', '')) || null), known: said.map((tag) => tag !== '0' && tag[0] !== '!') };
   const layAll = (state: State, sides: string): State | null => {
     const both = sides.split('=');
     if (both.length !== 2) return null;
@@ -252,8 +267,10 @@ export function load(text: string): State | null {
     }
     return now;
   };
-  // What balances is noted by laying it again: a note that does not is left out.
+  // What balances is noted by laying it again: each note must be one, and the pans add none but the last.
   let state: State | null = start;
-  for (const note of notes ? notes.split('/') : []) state = state && layAll(state, note);
-  return state && layAll(state, pans);
+  const list = notes ? notes.split('/') : [];
+  for (const note of list) state = state && layAll(state, note);
+  state = state && layAll(state, pans);
+  return state && state.notes.map(pansTo).join('/') === notes ? state : null;
 }
