@@ -151,8 +151,9 @@ Things of a game can act on the beat of its music. The game leads, and the music
 - `ctx.beat?.()` says which beat is heard now, for a drawing only: a light that beats, a sign that sways. It is null when no music is heard, so the drawing
   has its own way without it.
 
-Measured on 24 December 2026, Chromium without a screen on a computer, Les néons at 150: from the picture that shows a beat to the sound of that beat, 4 to 7 ms in the
-middle of 14 s of play, also with the processor slowed 4 times and after pauses. The music stays within 33 ms of the clock of the game. Not measured: a real phone, a real loudspeaker, Bluetooth, which
+Measured on 24 December 2026, Chromium without a screen on a computer, Les néons at 150: the median from the picture that shows a beat to
+the sound of that beat is 4 to 7 ms, also with the processor slowed 4 times and after pauses. When the page is blocked (250 ms each 2 s, 700 ms each 4 s), the music is on
+the nearest beat again at the next one, and on the beat of the bar at its next bar: until then it can be one beat away. Not measured: a real phone, a real loudspeaker, Bluetooth, which
 adds a delay that browsers do not always tell.
 
 ## When it is heard
