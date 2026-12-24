@@ -1,0 +1,122 @@
+/** The cards of realFaces.ts in 3D: thin, of paper, on a table covered with green cloth under a lamp. */
+import { hex, mix } from '../gl/color';
+import type { Color } from '../gl/types';
+import { type CardShape, drawBody, pushSide } from '../gl3d/cards/card';
+import { type Print, type Printed, prints } from '../gl3d/cards/print';
+import type { Mood } from '../gl3d/moods';
+import type { Renderer3D } from '../gl3d/types';
+import type { Suit } from './cards';
+import { drawBackPrint, drawBelt, drawFigure, drawFrame, drawIndex, drawLinen, drawPaper, drawPip, drawPips, PAPER, RANKS } from './realFaces';
+
+/** In metres, for a card of 48 units by 66. */
+export const REAL_SHAPE: CardShape = { width: 1, length: 66 / 48, thickness: 0.014, radius: 3.6 / 48, steps: 5 };
+const EDGE = hex(0xe3d8c0);
+/** The inks of a figure lie on many layers: pressed together, they stay under the card that covers them. */
+const PRESS = 0.16;
+
+const kept = <Value>(make: (...key: [number, number, string]) => Value) => {
+  const known = new Map<string, Value>();
+  return (a = 0, b = 0, c = ''): Value => {
+    const key = `${a} ${b} ${c}`;
+    let value = known.get(key);
+    if (value === undefined) known.set(key, (value = make(a, b, c)));
+    return value;
+  };
+};
+const printed = (draw: (pen: Print<null>) => void) => prints(null, RANKS, 48, 1, draw);
+const paper = kept(() => printed(drawPaper));
+const linen = kept(() => printed(drawLinen));
+const back = kept(() => printed(drawBackPrint));
+const frame = kept(() => printed(drawFrame));
+const belt = kept(() => printed(drawBelt));
+const index = kept((_, suit, label) => printed((pen) => drawIndex(pen, label, suit as Suit)));
+const pips = kept((rank, suit) => printed((pen) => drawPips(pen, rank, suit as Suit)));
+const figure = kept((rank, suit) => printed((pen) => drawFigure(pen, rank, suit as Suit)));
+const sign = kept((_, suit) => printed((pen) => drawPip(pen, suit as Suit, 0, 0, 24, PAPER)));
+const slot = kept(() => printed((pen) => pen.rect(-24, -33, 48, 66, PAPER, { radius: 3.6, stroke: 0.7 })));
+
+function lay(r3: Renderer3D, parts: readonly Printed[], height: number, press = PRESS, color?: Color, turned = false): void {
+  r3.push();
+  r3.translate(0, height, 0);
+  if (turned) r3.rotateY(Math.PI);
+  r3.scale(1, press, 1);
+  for (const { mesh, color: own } of parts) r3.mesh(mesh, 0, 0, 0, color ?? own);
+  r3.pop();
+}
+
+export function drawBlank(r3: Renderer3D): void {
+  r3.material('matte');
+  drawBody(r3, REAL_SHAPE, EDGE);
+}
+function drawSide(r3: Renderer3D, side: 'face' | 'back'): void {
+  pushSide(r3, REAL_SHAPE, side);
+  r3.material('satin');
+  lay(r3, paper(), 0);
+  lay(r3, side === 'face' ? linen() : back(), 0.0008);
+  r3.pop();
+}
+/** Every hidden card is the same one. */
+export function drawHidden(r3: Renderer3D): void {
+  drawBlank(r3);
+  drawSide(r3, 'back');
+}
+export function drawOpen(r3: Renderer3D): void {
+  drawBlank(r3);
+  drawSide(r3, 'face');
+}
+export function drawTurning(r3: Renderer3D): void {
+  drawHidden(r3);
+  drawSide(r3, 'face');
+}
+/** All that is printed on an open card. The group is that of the card. */
+export function drawInk(r3: Renderer3D, rank: number, suit: Suit, label: string): void {
+  pushSide(r3, REAL_SHAPE, 'face');
+  r3.material('satin');
+  for (const turned of [false, true]) {
+    lay(r3, index(0, suit, label), 0.002, PRESS, undefined, turned);
+    if (rank > 10) lay(r3, figure(rank, suit), 0.002, PRESS, undefined, turned);
+  }
+  if (rank > 10) {
+    lay(r3, frame(), 0.002);
+    lay(r3, belt(), 0.0105);
+  } else lay(r3, pips(rank, suit), 0.002);
+  r3.pop();
+}
+
+// The table --------------------------------------------------------------------------------------------------------
+
+const CLOTH = hex(0x1d5c3d);
+const SEAM = mix(CLOTH, PAPER, 0.3);
+/** The cloth goes on to a rail of dark wood, far around the cards. */
+export function drawCloth(r3: Renderer3D, wide: number, deep: number): void {
+  r3.material('cloth', 3);
+  r3.box(0, -0.15, 0, wide, 0.3, deep, CLOTH, 0);
+  r3.material('varnish', 7);
+  for (const end of [-1, 1]) {
+    r3.box(0, 0, end * (deep / 2 + 0.3), wide + 1.2, 0.5, 0.6, hex(0x4a2413), 0.2);
+    r3.box(end * (wide / 2 + 0.3), 0, 0, 0.6, 0.5, deep + 1.2, hex(0x4a2413), 0.2);
+  }
+}
+/** The place of a pile, sewn in the cloth, with the sign of its family. */
+export function drawPlace(r3: Renderer3D, suit: Suit | null): void {
+  r3.material('felt', 3);
+  lay(r3, slot(), 0, 1, SEAM);
+  if (suit !== null) lay(r3, sign(0, suit), 0, 1, SEAM);
+}
+
+/** One large warm lamp over the table, a room in the dark around it. */
+export const UNDER_LAMP: Mood = {
+  key: { direction: [-0.34, 0.86, -0.38], color: [2.75, 2.25, 1.62], soft: 0.13 },
+  shadow: 1,
+  pool: { full: 2.2, end: 9.5, rest: 0.08 },
+  sky: [0.2, 0.215, 0.26],
+  bounce: [0.2, 0.17, 0.12],
+  rim: { direction: [0.66, 0.3, -0.68], color: [0.2, 0.2, 0.24] },
+  window: { direction: [-0.3, 0.8, -0.52], outer: 0.9, inner: 0.985, color: [1.9, 1.5, 1] },
+  occlusion: { radius: 0.35, strength: 0.8 },
+  exposure: 1,
+  saturation: 1.02,
+  vignette: 0.42,
+  shine: 0,
+  backdrop: { top: [0.012, 0.01, 0.01], middle: [0.05, 0.034, 0.024], bottom: [0.03, 0.02, 0.015], horizon: 0.36 },
+};
