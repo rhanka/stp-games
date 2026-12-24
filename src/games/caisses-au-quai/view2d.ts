@@ -1,5 +1,5 @@
 /** The quay seen from above, and what both views share: its colours, and where things are between two positions. */
-import { hex, withAlpha } from '../../gl/color';
+import { hex, mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import type { Shown } from '../../tiles/game';
 import type { Grid } from '../../tiles/layout';
@@ -30,9 +30,10 @@ export function between(from: string, to: string, t: number): { crates: { cell: 
 }
 
 export function drawGround(r: Renderer, s: Shown) {
-  const sea = r.theme.dark ? C.night : C.sea;
+  const { dark } = r.theme;
+  const sea = dark ? C.night : C.sea;
   r.clear(sea);
-  const foam = withAlpha(C.foam, r.theme.dark ? 0.16 : 0.34);
+  const foam = withAlpha(C.foam, dark ? 0.16 : 0.34);
   for (let i = 0; i < 14; i++) {
     const swell = r.reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(s.time * 0.8 + i * 1.9);
     const [x, y] = [hash(i + 3) * r.width, hash(i + 40) * (r.height + BEYOND) - BEYOND / 2];
@@ -40,8 +41,8 @@ export function drawGround(r: Renderer, s: Shown) {
   }
   // The stones of the harbour above and below, with what waits on them, and two rowing boats.
   for (const [y, edge] of [[-BEYOND - 82, -88], [582, 582]]) {
-    r.rect(-BEYOND, y, r.width + 2 * BEYOND, BEYOND, C.stone);
-    r.rect(-BEYOND, edge, r.width + 2 * BEYOND, 6, C.pale);
+    r.rect(-BEYOND, y, r.width + 2 * BEYOND, BEYOND, dark ? mix(C.stone, C.night, 0.55) : C.stone);
+    r.rect(-BEYOND, edge, r.width + 2 * BEYOND, 6, dark ? mix(C.pale, C.night, 0.45) : C.pale);
   }
   for (const [x, y, size] of [[24, -132, 34], [62, -128, 30], [300, 596, 36], [272, 618, 30]]) drawCrate2d(r, x, y, size, false);
   for (const [x, y] of [[318, -112], [286, -118], [40, 612], [74, 604]]) drawBarrel2d(r, x, y, 34);
