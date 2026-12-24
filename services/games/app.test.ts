@@ -14,17 +14,20 @@ import { playersOn } from '../../src/duo/service';
 import { room } from '../../src/games/aligne-4/online/room';
 import { createSeat } from '../../src/games/aligne-4/online/seat';
 import { createApp } from './app';
+import { AGAIN } from './copies';
 import { TIMES } from './rounds';
 import { trialPage } from './trial/page';
 import { createPeople } from './trial/people';
 
 const ORIGIN = 'http://games.test';
+const HOUR = 3_600_000;
 const stops: (() => unknown)[] = [];
 afterEach(async () => { for (const stop of stops.splice(0).reverse()) await stop(); });
 
 async function start(init: Partial<Parameters<typeof createApp>[0]> = {}) {
   let changed = () => {};
-  const people = createPeople(new DatabaseSync(':memory:'), () => changed());
+  const base = new DatabaseSync(':memory:');
+  const people = createPeople(base, () => changed());
   const [ann, bob] = [people.addPerson('adult', [10, 0]), people.addPerson('adult', [11, 1])];
   const [lea, noe] = [people.addPerson('child', [0, 0], ann), people.addPerson('child', [1, 1], bob)];
   const told = vi.fn();
@@ -33,12 +36,12 @@ async function start(init: Partial<Parameters<typeof createApp>[0]> = {}) {
   stops.push(stop);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  const base = `127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const call = (cookie: string, path: string, init: RequestInit = {}) => fetch(`http://${base}${path}`, { ...init, headers: { ...init.headers, cookie, origin: ORIGIN } });
-  const socket = (headers: Record<string, string>) => new WebSocket(`ws://${base}/rooms/ws`, { headers } as unknown as string[]);
+  const address = `127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const call = (cookie: string, path: string, init: RequestInit = {}) => fetch(`http://${address}${path}`, { ...init, headers: { ...init.headers, cookie, origin: ORIGIN } });
+  const socket = (headers: Record<string, string>) => new WebSocket(`ws://${address}/rooms/ws`, { headers } as unknown as string[]);
   const playersOf = (cookie: string) => playersOn({ rules: RULES, fetch: (path, init) => call(cookie, path as string, init), open: () => socket({ cookie, origin: ORIGIN }) });
   const answer = (adult: string, yes: boolean) => people.asked(adult).forEach(({ request, child }) => people.say(adult, request, child.id, yes));
-  return { people, rounds, base, call, socket, playersOf, answer, told, stop, ann, bob, lea, noe };
+  return { people, rounds, base: address, tables: base, call, socket, playersOf, answer, told, stop, ann, bob, lea, noe };
 }
 const until = async (is: () => boolean, ms = 8000) => {
   for (const end = Date.now() + ms; !is() && Date.now() < end;) await new Promise((done) => setTimeout(done, 20));
@@ -353,7 +356,7 @@ it('lets the accounts of cluster-mesh hear a no and what closes while the store 
   const refused = (paths: string[]) => ({ statuses: paths.map(() => 503), heard: [] });
   const heardAll = (paths: string[]) => ({ statuses: paths.map(() => 204), heard: paths });
   expect(await all([...waits, 'one-of-later', 'play/one-of-later'])).toEqual(refused([...waits, 'one-of-later', 'play/one-of-later']));
-  expect(await all(['v1/connections/answer'], { method: 'POST', body: 'not json' })).toEqual(refused(['']));
+  for (const body of ['not json', 'null', '{"yes":0}']) expect(await all(['v1/connections/answer'], { method: 'POST', body }), body).toEqual(refused(['']));
   for (const method of ['PUT', 'PATCH', 'DELETE']) expect(await all(passes, { method }), method).toEqual(refused(passes));
   expect(await all(passes)).toEqual(heardAll(passes));
   expect(await all(['play', 'play/renew', 'play/leave'])).toEqual({ statuses: [401, 401, 401], heard: [] }); // ours answers, as ever: nobody holds this device
@@ -369,6 +372,128 @@ it('lets one device write at a pace, and another one all the same', async () => 
   const wish = async (cookie: string, path = '/api/games/v1/connections') => (await call(cookie, path, { method: 'POST', body: '{}' })).status;
   expect([await wish(first), await wish(first, '/api/games/play'), await wish(first), await wish(first), await wish(first, '/api/games/play')]).toEqual([204, 404, 204, 429, 429]);
   expect([(await call(first, '/api/games/v1/friends')).status, await wish(second)]).toEqual([200, 204]);
+});
+
+it.each(['the call of the accounts', 'the page of the trial'])('ends every round for a no by %s that the base cannot write, keeps it, and writes it once the base can', async (way) => {
+  const { clock, run } = createSimulator({ codes: {} });
+  const page = trialPage({ people: () => people, secret: 'a secret', origin: ORIGIN });
+  let tables!: DatabaseSync;
+  const trust = () => tables.exec('UPDATE request SET open = open');
+  const { people, rounds, call, answer, told, ann, bob, lea, noe, ...rest } = await start({ clock, rest: page, trust });
+  ({ tables } = rest);
+  people.ask(lea, noe);
+  for (const adult of [ann, bob]) answer(adult, true);
+  const request = { headers: { cookie: people.open(lea) } } as IncomingMessage;
+  const mayPlay = () => rounds.open(request, 'aligne-4', noe) !== null;
+  const post = (cookie: string, path: string, body: BodyInit) => call(cookie, path, { method: 'POST', body, redirect: 'manual' });
+  const door = (await post('', '/trial', new URLSearchParams({ secret: 'a secret' }))).headers.getSetCookie()[0].split(';')[0];
+  const cookies = { [ann]: people.open(ann), [bob]: people.open(bob) };
+  const say = async (adult: string, yes: boolean) => {
+    const { request, child } = people.asked(adult)[0];
+    const said = { request, child: child.id };
+    return (await (way === 'the page of the trial'
+      ? post(`${door}; ${cookies[adult]}`, '/trial', new URLSearchParams({ ...said, yes: yes ? 'yes' : 'no' }))
+      : post(cookies[adult], '/api/games/v1/connections/answer', JSON.stringify({ ...said, yes })))).status;
+  };
+  expect([mayPlay(), rounds.count().rounds]).toEqual([true, 1]);
+  tables.exec('PRAGMA query_only = ON'); // the volume is full, or read only
+  expect(await say(bob, false)).toBe(503);
+  expect([rounds.count().rounds, mayPlay(), told.mock.calls.flat().includes('request failed')]).toEqual([0, false, true]);
+  run(3 * AGAIN);
+  await new Promise((done) => setTimeout(done, 50));
+  expect([mayPlay(), await say(ann, true)]).toEqual([false, 503]);
+  tables.exec('PRAGMA query_only = OFF');
+  expect((await post(request.headers.cookie!, '/api/games/v1/connections/cancel', JSON.stringify({ id: ann }))).status).toBe(204); // another no is written: it says nothing of the first one
+  expect([mayPlay(), await say(ann, true)]).toEqual([false, 503]); // and no yes comes before the no that waits
+  run(AGAIN);
+  await until(() => people.asked(bob).length === 0); // nobody had to say it again
+  expect([people.agreement(lea, noe), mayPlay()]).toEqual([undefined, false]);
+  people.ask(lea, noe);
+  await until(() => rounds.count().rounds === 0);
+  expect([(await say(ann, true)) < 400, (await say(bob, true)) < 400, mayPlay()]).toEqual([true, true, true]);
+});
+
+it('keeps no code of a parent: an erasure that is not written ends the rounds, and has to be asked again', async () => {
+  const { clock, run } = createSimulator({ codes: {} });
+  let isFull = false;
+  let erasures = 0;
+  const people = createPeople(new DatabaseSync(':memory:'));
+  const accounts = { ...people, router: { fetch(request: Request) {
+    if (request.url.endsWith('/people/erase')) erasures++;
+    return new Response(null, { status: request.url.endsWith('/people/child') ? 503 : isFull ? 503 : request.url.endsWith('/refuse') ? 404 : 204 });
+  } } };
+  const { call, rounds } = await start({ clock, accounts, trust() { if (isFull) throw new Error('full'); } });
+  const [ann, bob] = [people.addPerson('adult', [10, 0]), people.addPerson('adult', [11, 1])];
+  people.ask(ann, bob);
+  people.say(bob, people.asked(bob)[0].request, bob, true);
+  const request = { headers: { cookie: people.open(ann) } } as IncomingMessage;
+  const mayPlay = () => rounds.open(request, 'aligne-4', bob) !== null;
+  const post = async (name: string) => (await call(request.headers.cookie!, `/api/games/v1/${name}`, { method: 'POST', body: '{"code":"123456"}' })).status;
+  expect([await post('people/child'), await post('connections/refuse'), mayPlay()]).toEqual([503, 404, true]); // neither is a no that was lost
+  isFull = true;
+  expect([await post('people/erase'), mayPlay()]).toEqual([503, false]);
+  run(2 * AGAIN);
+  await new Promise((done) => setTimeout(done, 50));
+  expect(mayPlay()).toBe(false);
+  isFull = false;
+  run(AGAIN);
+  await until(mayPlay);
+  expect(erasures).toBe(1);
+});
+
+it('stays closed as long as one no is not written, also when the base takes other writes', async () => {
+  const { clock, run } = createSimulator({ codes: {} });
+  let isBroken = true;
+  let asked = 0;
+  const people = createPeople(new DatabaseSync(':memory:'));
+  const accounts = { ...people, router: { fetch(request: Request) {
+    if (!request.url.endsWith('/refuse')) return new Response(null, { status: 204 });
+    asked++;
+    return new Response(null, { status: isBroken ? 503 : 204 });
+  } } };
+  const trust = vi.fn();
+  const { call, rounds } = await start({ clock, accounts, trust });
+  const [ann, bob] = [people.addPerson('adult', [10, 0]), people.addPerson('adult', [11, 1])];
+  people.ask(ann, bob);
+  people.say(bob, people.asked(bob)[0].request, bob, true);
+  const request = { headers: { cookie: people.open(ann) } } as IncomingMessage;
+  const mayPlay = () => rounds.open(request, 'aligne-4', bob) !== null;
+  const post = async (name: string) => (await call(request.headers.cookie!, `/api/games/v1/${name}`, { method: 'POST', body: '{}' })).status;
+  expect([await post('connections/refuse'), await post('connections/cancel')]).toEqual([503, 204]);
+  for (let times = 2; times < 5; times++) {
+    run(AGAIN);
+    await until(() => asked === times);
+    await new Promise((done) => setTimeout(done, 20));
+    expect([mayPlay(), trust.mock.calls.length]).toEqual([false, 0]);
+  }
+  isBroken = false;
+  run(AGAIN);
+  await until(mayPlay);
+  expect(trust.mock.calls.length).toBe(1);
+});
+
+it('never refuses a no because of other writes: a no and what closes have their own limit, and the code of a parent another one', async () => {
+  const people = createPeople(new DatabaseSync(':memory:'));
+  const accounts = { ...people, router: { fetch: () => new Response(null, { status: 204 }) } };
+  const { call } = await start({ accounts, limits: { writeMs: HOUR, refusalMs: HOUR, erasureMs: HOUR } });
+  const ann = people.addPerson('adult', [10, 0]);
+  const [first, second] = [people.open(ann), people.open(ann)];
+  const post = async (cookie: string, name: string, body: object = {}, method = 'POST') => (await call(cookie, `/api/games/${name}`, { method, body: JSON.stringify(body) })).status;
+  const many = async (times: number, ...of: [string, object?, string?]) => {
+    const seen = new Set<number>();
+    for (let i = 0; i < times; i++) seen.add(await post(first, ...of));
+    return [...seen];
+  };
+  const noes: [string, object?][] = [['v1/connections/refuse'], ['v1/connections/cancel'], ['v1/connections/answer', { yes: false }], ['v1/devices/detach'], ['v1/session/end'], ['play/leave', { room: 'x' }]];
+  expect(await many(30, 'v1/connections/accept')).toEqual([204]);
+  const writes: [string, object?, string?][] = [['v1/connections/accept'], ['v1/connections/digits'], ['v1/connections/answer', { yes: true }], ['v1/connections/answer'], ['v1/connections/refuse', {}, 'PUT'], ['v1/people/child'], ['play']];
+  for (const of of writes) expect(await post(first, ...of), of[0]).toBe(429);
+  for (const of of noes) expect(await post(first, ...of), of[0]).toBe(204);
+  expect(await many(10, 'v1/people/erase')).toEqual([204]);
+  expect(await many(20, 'v1/people/erase')).toEqual([429]); // the code of the parent is not tried thirty times
+  expect(await many(24, 'v1/connections/refuse')).toEqual([204]); // thirty in all
+  for (const of of noes) expect(await post(first, ...of), of[0]).toBe(429);
+  for (const of of [...noes, ['v1/people/erase'] as [string]]) expect(await post(second, ...of), of[0]).toBe(204); // another device
 });
 
 it('opens a few connections for one device, and gives the place back', async () => {

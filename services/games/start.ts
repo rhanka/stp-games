@@ -24,20 +24,43 @@ export interface StartInit extends Pick<AppInit, 'trial' | 'origin' | 'tell' | '
   host: string;
 }
 
+/** The base cannot be opened: other tables, a later version, a damaged file. The journal has said it, in one line. */
+export class BaseRefused extends Error {}
+
 export async function start({ file, wayBack, store, accountsOn, withdrawAll, script, port, host, tell, ...app }: StartInit) {
   // Our own rules, which find neither a clock, a network nor a file by name. It is no barrier against foreign code: the rooms of cluster-mesh give them a process.
   // `Uint8Array` is ours, since the rooms accept no bytes of another context.
   const codes = new Script(`${script};rooms`).runInContext(createContext(Object.assign(Object.create(null), { Uint8Array }))) as Record<string, RoomCode>;
-  const opened = await openBase(file, store, withdrawAll, pageClock, wayBack);
+  const refuse = (cause: unknown): never => {
+    tell('base refused');
+    throw new BaseRefused('The base cannot be opened', { cause });
+  };
+  const withdraw = (base: DatabaseSync) => {
+    try {
+      withdrawAll(base);
+    } catch (error) {
+      refuse(error);
+    }
+  };
+  const opened = await openBase(file, store, withdraw, pageClock, wayBack).catch((error: unknown) => {
+    if ((error as { code?: string }).code === 'ERR_SQLITE_ERROR') return refuse(error);
+    throw error; // also when another program holds it, or there is no store
+  });
   const { base, from } = opened;
   let looks = () => {};
   const copies = createCopies({ opened, file, store, clock: pageClock, failed: () => tell('copy failed'), late: () => looks() });
+  let accounts: Accounts;
+  try {
+    accounts = accountsOn(base, () => {
+      looks();
+      copies.changed();
+    });
+  } catch (error) {
+    opened.close();
+    return refuse(error);
+  }
   if (from === 'old file' || from === 'copy') tell('every yes withdrawn');
-  const accounts = accountsOn(base, () => {
-    looks();
-    copies.changed();
-  });
-  const { server, rounds, stop } = createApp({ ...app, accounts, isLate: copies.isLate, isWell: () => base.prepare('SELECT mark FROM living').get(), codes, rules: createHash('sha256').update(script).digest('hex'), tell });
+  const { server, rounds, stop } = createApp({ ...app, accounts, isLate: copies.isLate, doubt: copies.doubt, trust: copies.trust, isWell: () => base.prepare('SELECT mark FROM living').get(), codes, rules: createHash('sha256').update(script).digest('hex'), tell });
   looks = rounds.changed;
   server.listen(port, host);
   await once(server, 'listening');

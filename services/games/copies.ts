@@ -261,10 +261,11 @@ export function createCopies({ opened, file, store, clock, failed, late = () => 
   };
   if (mark === undefined) base.prepare('INSERT INTO living VALUES (?)').run('');
   const keep = base.prepare('UPDATE living SET mark = ?');
+  let isDoubted = false;
   const renew = () => {
     mark = randomUUID();
     try {
-      keep.run(mark);
+      keep.run(isDoubted ? '' : mark);
     } finally {
       next ??= clock.now();
       wait(next);
@@ -324,11 +325,29 @@ export function createCopies({ opened, file, store, clock, failed, late = () => 
   void inTime(clock, store.list()).then((names) => Math.max(-Infinity, ...names.map((name) => Number(NAME.exec(name)?.[1] ?? -Infinity))), () => -Infinity).then((newest) => {
     if (last === -Infinity) daily(newest);
   });
+  const noteChange = () => {
+    renew();
+    plan();
+  };
   return {
     /** After each write, in the same turn. */
-    changed() {
-      renew();
-      plan();
+    changed: noteChange,
+    /** The base lacks something that was asked of it: whatever stops the program now, the next start asks every agreement again. Until `trust`. */
+    doubt() {
+      isDoubted = true;
+      try {
+        renew();
+      } catch { /* the store has the new mark, and the base has not: that is what it is for */ }
+    },
+    /** Throws, and changes nothing, as long as the base takes nothing. */
+    trust() {
+      isDoubted = false;
+      try {
+        noteChange();
+      } catch (error) {
+        isDoubted = true;
+        throw error;
+      }
     },
     isLate: () => isLate,
     /** An ordinary stop, once nothing is written any more: the last mark, the last copy, then the token that names this copy. */
@@ -341,7 +360,7 @@ export function createCopies({ opened, file, store, clock, failed, late = () => 
       cancelSend();
       await run();
       cancelCopy?.();
-      if (digest !== null && sent === mark && !isTokenLeft) await inTime(clock, store.put(TOKEN, Buffer.from(digest))).catch(failed);
+      if (digest !== null && sent === mark && markOf(base) === mark && !isTokenLeft) await inTime(clock, store.put(TOKEN, Buffer.from(digest))).catch(failed);
       opened.close();
     },
   };

@@ -9,6 +9,10 @@ export const LIMITS = {
   ofNobody: 50, // rooms opened at once without a device: each is closed at its first word, or after five seconds
   writes: 30, // of one device at once, then one more every `writeMs`
   writeMs: 2000,
+  refusals: 30, // the same for a no and for what closes, on their own: no other write uses them up
+  refusalMs: 2000,
+  erasures: 10, // on their own too, and few: each one tries the code of the parent. The accounts lock after five wrong ones
+  erasureMs: 360_000,
 };
 const MANY = 1000;
 

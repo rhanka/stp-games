@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, w
 import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
 import { expect, it, vi } from 'vitest';
@@ -125,6 +126,15 @@ it('keeps a no whose answer has just left, and the other yes too, when it is kil
         expect(refused.heard.error).toContain(`Missing: ${name}`);
         expect(refused.heard.out + refused.heard.error).not.toContain(name === 'GAMES_TRIAL_SECRET' ? EXAMPLE.key : secret);
       }
+      // A base with other tables under the same names: one line, and no stack of errors.
+      const older = mkdtempSync(join(folder, 'older-'));
+      const base = new DatabaseSync(join(older, 'families.sqlite'));
+      base.exec('CREATE TABLE person (name TEXT)');
+      base.close();
+      const refused = program({ ...all, GAMES_FOLDER: older });
+      expect((await once(refused.child, 'close'))[0]).toBe(1);
+      expect([refused.heard.out, /Error:|\n\s+at /.test(refused.heard.error)]).toEqual(['base refused\n', false]);
+      rmSync(older, { recursive: true });
       const onLine = program(all);
       await vi.waitFor(async () => expect((await fetch(`${origin}/healthz`)).status).toBe(200), 10_000);
       const opened = await fetch(`${origin}/trial`, { method: 'POST', body: new URLSearchParams({ secret }), redirect: 'manual', headers: { origin: 'https://games.test' } });

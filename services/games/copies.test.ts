@@ -150,6 +150,29 @@ it('withdraws every yes after a hard stop between the two writings of a mark, or
   again.close();
 });
 
+it.each(['a hard stop', 'an ordinary stop', 'an ordinary stop, then the loss of the volume'])('asks every agreement again after %s with a no that the base could not write', async (how) => {
+  for (const isTrusted of [false, true]) {
+    const first = await begin();
+    const ids = agree(first.people);
+    await first.run(0);
+    first.base.exec('PRAGMA query_only = ON');
+    first.copies.doubt();
+    expect(() => first.copies.trust()).toThrow();
+    await first.run(0);
+    first.base.exec('PRAGMA query_only = OFF');
+    first.people.open(ids.bob); // the base writes again, and something else is written: the no is still missing
+    await first.run(0);
+    if (isTrusted) first.copies.trust();
+    await first.run(0);
+    if (how === 'a hard stop') first.opened.close();
+    else await first.copies.stop();
+    if (how.endsWith('volume')) rmSync(first.file);
+    const again = await next(first, ids);
+    expect(again).toMatchObject(isTrusted ? { agreed: true, device: true, kept: true } : WITHDRAWN);
+    again.close();
+  }
+});
+
 /** Another process writes in this base, and dies in the middle: its journal stays. */
 function dieWriting(file: string): void {
   const { signal, stderr } = spawnSync(process.execPath, ['-e', `

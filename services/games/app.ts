@@ -5,6 +5,7 @@ import { type Clock, pageClock } from '../../src/core/net/wire';
 import type { Accounts } from './accounts';
 import { createCount, createPace, LIMITS } from './limits';
 import { createService } from '../../src/core/net/service';
+import { createRefusals } from './refusals';
 import { simulatedRooms } from './rooms';
 import { createRounds, type Rounds } from './rounds';
 import { createSigner } from './tickets';
@@ -13,35 +14,42 @@ import { accept } from './webSocket';
 const BODY = 4096;
 const HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 
+const accountsCall = (name: string) => `POST /api/games/v1/${name}`;
+/** A no and what closes. They have a limit of their own. */
+const NO = new Set([...['connections/refuse', 'connections/cancel', 'devices/detach', 'session/end'].map(accountsCall), 'POST /api/games/play/leave']);
+const ERASE = accountsCall('people/erase');
 /**
  * All that is taken while the store is late, each by its method and its whole name. Every other write waits, a route that is added later too: it passes once somebody has read it and
  * named it here.
  */
 const ALWAYS = new Set([
-  // A no, what closes, and six digits to read aloud: none of them writes a yes.
-  ...['connections/refuse', 'connections/cancel', 'connections/digits', 'people/erase', 'devices/detach', 'session/end'].map((name) => `POST /api/games/v1/${name}`),
-  'POST /api/games/play/leave', // a player can always leave
+  ...NO, ERASE,
+  accountsCall('connections/digits'), // six digits to read aloud: no yes is written
   'POST /api/games/play', 'POST /api/games/play/renew', // they write nothing, and give nothing without an agreement in force
 ]);
 
+async function isNo(request: Request, name: string): Promise<boolean> {
+  if (name === 'POST /trial') {
+    const said = new URLSearchParams(await request.clone().text());
+    return said.get('yes') === 'no' && !said.has('as');
+  }
+  if (name !== accountsCall('connections/answer')) return NO.has(name);
+  return await request.clone().json().then((said) => said?.yes === false, () => false); // of the trial alone
+}
+
 /** Whether this request has to wait while the store is late. */
-async function hasToWait(request: Request, pathname: string): Promise<boolean> {
-  if (request.method === 'GET' || request.method === 'HEAD' || ALWAYS.has(`${request.method} ${pathname}`)) return false;
-  const text = await request.clone().text();
-  if (pathname === '/trial') { // passes: a no, or the secret alone. To open a device writes too
-    const said = new URLSearchParams(text);
-    return said.has('as') || (said.has('yes') ? said.get('yes') !== 'no' : !said.has('secret'));
-  }
-  try {
-    return pathname !== '/api/games/v1/connections/answer' || JSON.parse(text).yes !== false; // of the trial alone
-  } catch {
-    return true;
-  }
+async function hasToWait(request: Request, name: string): Promise<boolean> {
+  if (request.method === 'GET' || request.method === 'HEAD' || ALWAYS.has(name)) return false;
+  if (await isNo(request, name)) return false;
+  if (name !== 'POST /trial') return true;
+  const said = new URLSearchParams(await request.clone().text());
+  return !said.has('secret') || said.has('as') || said.has('yes'); // the secret alone writes nothing, to open a device does
 }
 const LATER = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Not now</title><body><p>This was not taken: the service cannot keep it at the moment. Please try again in a few minutes.</p><p lang="fr">Ce n’est pas enregistré. Réessaie dans quelques minutes.</p><p><a href="/trial">Back</a></p>';
+const KEPT = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Not yet</title><body><p>Your no is not written yet, but it counts: every round has ended. The service writes it by itself as soon as it can.</p><p lang="fr">Ton non n’est pas encore enregistré, mais il compte : toutes les parties sont arrêtées. Il sera enregistré tout seul dès que possible.</p><p><a href="/trial">Back</a></p>';
 
 /** All that a journal can hold: these words, and nothing of a person, an address, a room or a ticket. */
-export type Event = 'started' | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn';
+export type Event = 'started' | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn' | 'base refused';
 
 export interface AppInit {
   accounts: Accounts;
@@ -57,6 +65,9 @@ export interface AppInit {
   limits?: Partial<typeof LIMITS>;
   /** The store of the copies has not had the last changes for a while: no agreement is in force and nothing is written but a no and what closes, until it has them. */
   isLate?(): boolean;
+  /** Of the copies: what the base lacks, and that it lacks nothing more. */
+  doubt?(): void;
+  trust?(): void;
   /** Asked by the health address: an exception says no. */
   isWell?(): unknown;
   /** In the trial: the files of the site, which another server gives on line. */
@@ -66,16 +77,19 @@ export interface AppInit {
 /** A cookie that no script reads, that leaves on a safe connection alone, and that a page of another site does not send. */
 export const isKept = (cookie: string): boolean => [/;\s*secure\s*(;|$)/i, /;\s*httponly\s*(;|$)/i, /;\s*samesite=(lax|strict)\s*(;|$)/i].every((one) => one.test(cookie));
 
-export function createApp({ accounts, trial = false, codes, rules, origin, tell, clock = pageClock, limits: own, isLate = () => false, isWell, rest }: AppInit): { server: Server; rounds: Rounds; stop(): Promise<void> } {
+export function createApp({ accounts, trial = false, codes, rules, origin, tell, clock = pageClock, limits: own, isLate = () => false, doubt = () => {}, trust = () => {}, isWell, rest }: AppInit): { server: Server; rounds: Rounds; stop(): Promise<void> } {
   if (accounts.madeUp && !trial) throw new Error('These people are made up: only a trial starts with them');
   const isOnLine = !trial || origin.startsWith('https:');
   const limits = { ...LIMITS, ...own };
   const mayWrite = createPace(clock, limits.writes, limits.writeMs);
+  const mayRefuse = createPace(clock, limits.refusals, limits.refusalMs);
+  const mayErase = createPace(clock, limits.erasures, limits.erasureMs);
   const count = createCount((session) => (session === '' ? limits.ofNobody : limits.ofSession));
   const signer = createSigner();
   const bytes = (length: number) => crypto.getRandomValues(new Uint8Array(length));
   const rooms = simulatedRooms(createService({ codes, rules, read: signer.read, clock, bytes }));
-  const rounds = createRounds({ accounts: { ...accounts, isLive: (session) => accounts.isLive(session), agreement: (one, two) => (isLate() ? undefined : accounts.agreement(one, two)) }, rooms, games: Object.keys(codes), sign: signer.sign, clock, bytes });
+  const refusals = createRefusals({ clock, doubt, trust, changed: () => rounds.changed() });
+  const rounds: Rounds = createRounds({ accounts: { ...accounts, isLive: (session) => accounts.isLive(session), agreement: (one, two) => (isLate() || refusals.isShut() ? undefined : accounts.agreement(one, two)) }, rooms, games: Object.keys(codes), sign: signer.sign, clock, bytes });
 
   const answer = async (incoming: IncomingMessage, sent: Buffer): Promise<Response> => {
     const request = requestOf(incoming, origin, sent);
@@ -85,15 +99,28 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
       return new Response('ok');
     }
     const isOurs = incoming.headers.origin === origin;
+    const name = `${request.method} ${pathname}`;
+    const no = await isNo(request, name);
+    const may = name === ERASE ? mayErase : no ? mayRefuse : mayWrite;
+    /** A no is kept until it is written. An erasure is not: it holds the code of the parent. */
+    const handTo = async (to: (request: Request) => Response | Promise<Response>): Promise<Response> => {
+      if (!no && name !== ERASE) return to(request);
+      const own = request.clone();
+      const key = no ? [incoming.headers.cookie, name, await request.clone().text()].join('\n') : null;
+      const response = await refusals.send(key, () => to(own.clone()));
+      if (response) return response;
+      tell('request failed');
+      return new Response(no ? KEPT : null, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    };
     // The store is asked last, right before the request goes on. A yes that is written while it becomes late is in force for nobody: there is no agreement until the store has it.
-    if (isOurs && await hasToWait(request, pathname) && isLate()) return new Response(LATER, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
-    if (!pathname.startsWith('/api/games/')) return await rest?.(request) ?? new Response(null, { status: 404 });
+    if (isOurs && await hasToWait(request, name) && (isLate() || refusals.isShut())) return new Response(LATER, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    if (!pathname.startsWith('/api/games/')) return rest ? handTo(rest) : new Response(null, { status: 404 });
     if (request.method !== 'GET' && !isOurs) return new Response(null, { status: 403 });
     const who = accounts.who(incoming);
-    if (request.method !== 'GET' && who && !mayWrite(who.session)) return new Response(null, { status: 429 });
-    if (pathname.startsWith('/api/games/v1/')) return accounts.router.fetch(request);
+    if (request.method !== 'GET' && who && !may(who.session)) return new Response(null, { status: 429 });
+    if (pathname.startsWith('/api/games/v1/')) return handTo((one) => accounts.router.fetch(one));
     if (!who) return new Response(null, { status: 401 });
-    if (`${request.method} ${pathname}` === 'GET /api/games/play') return Response.json(rounds.calls(who.person));
+    if (name === 'GET /api/games/play') return Response.json(rounds.calls(who.person));
     const { game, friend, room } = request.method === 'POST' ? await request.json().catch(() => null) as Record<string, unknown> | null ?? {} : {};
     // A refusal is always the same, and says nothing.
     if (pathname === '/api/games/play' && typeof game === 'string' && typeof friend === 'string') return Response.json(rounds.open(incoming, game, friend));
@@ -146,6 +173,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
     server, rounds,
     stop: () => new Promise((done) => {
       rounds.stop();
+      refusals.stop();
       server.close(() => done());
       setTimeout(() => server.closeAllConnections(), 200).unref(); // the ends leave first
     }),

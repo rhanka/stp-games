@@ -69,6 +69,11 @@ After **any** return of this volume to an older state: see « The volume comes b
 From the program: the base or the accounts have failed, or a request broke. Nothing was opened, and the page says that it did not work. From the entry in front of it: the
 service is not there. On `/auth`, `/api/games` and `/rooms` the entry must then answer `503` without a page, never the first page of the site.
 The others are ordinary: `401` nobody holds this device, `403` another address or too many rooms, `404` every refusal, `413` too long, `429` too many writes.
+Each device has three limits on its writes, and none of them uses up another: a no and what closes (refuse, cancel, detach, sign out, leave a round), 30 at once, then one every two
+seconds; to erase somebody, which tries the code of the parent, 10 at once, then one every six minutes; all the rest, 30 at once, then one every two seconds.
+
+`connect-src` of the pages where two devices play: `'self' wss://<address>`. Older iPads (iPadOS 15) do not take `wss:` for `'self'`. The trial sends it by itself. On line, the server of
+the site has to, on the day when these pages open. Not verified on such a device.
 
 ## The bucket
 
@@ -82,19 +87,43 @@ While the service runs and the bucket does not answer, a no always applies at on
 agreement is in force: the rounds end with « La partie est terminée. », a friend who is asked cannot play for the moment, and
 what would write waits (`503`: a yes, a new request, a sign-in, a new device or player). Only a no and what closes are taken: refuse, cancel, erase, detach, sign out. To look goes on.
 It tries again every five seconds. Once the bucket has the changes, the agreements are in force again by themselves; a round that ended stays ended, and the players begin another one.
+If the base itself takes nothing (its volume is full, read only or broken), a no answers `503` with its own words, and the journal says `request failed`. From then on every round ends, no
+agreement is in force and no yes is taken, for anybody. The service keeps this no in memory, tries it again every five seconds, and all opens again once each one is written. To erase
+somebody has to be asked again: the code of the parent is not kept. If the program stops before that,
+its next start asks every agreement again. Give the volume some room.
 If the bucket does not answer at the start: with a base, the service starts, and every yes and every device is withdrawn; without one, it refuses to start.
+
+If the journal says `base refused` and the program ends with the code 1, the base cannot be opened: a later version has written it, its tables are others, or its file is damaged. Nothing was
+taken out of it. Put back the archive that wrote it, or see « To go back ». A new archive opens the bases of the one before: each change of a table brings its own step.
+One exception: the made-up people have tables of their own, and the real accounts never start on them.
+
+## From the made-up people to the real accounts
+
+Once, before the first real family. Nothing of the trial is kept. The journal says `base refused` as long as the base of the made-up people or one of its copies is there, even with a new word.
+Deleting the base alone is not enough: the service takes its last copy back from the bucket. The key of the service cannot delete: k8s does steps 2 and 3, when stp-games asks.
+
+1. Stop the service and wait for its end: the first two commands of « The volume comes back from an older state ». Its last copy leaves at the stop, so nothing is emptied before.
+2. k8s empties `copies/` in the bucket. `marks/` may stay: without a base and without a copy, a mark proves nothing.
+3. k8s gives a new, empty volume on `/data`. The one of the trial is not used again.
+4. Put the archive with the real accounts in place, with its own command and settings, after a look at its SHA-256.
+5. Put a word that was never used in `GAMES_WAY_BACK`, and start.
+6. The journal says `started`, without `every yes withdrawn` and without `base refused`, and `/healthz` answers `200`. There is nobody and no agreement.
+
+If it says one of these two, something of before was still there. Stop, and do steps 2 and 3 again, **both**: this start may have put the old copy on the new volume.
+The refusals and the start with the marks alone are tested on each push. These steps were not tried yet on a cluster.
 
 ## The volume comes back from an older state
 
 A snapshot, a restore, a volume copied from another one: the base can then be older than a no, and nothing in it says so. **Never start on it.** The service
 sees most of these returns by the mark, and withdraws everything. One it **cannot** see: a volume that returns to a moment whose mark the bucket still has, when a no was said since while
 the bucket was away. **Only deleting the base first covers it.** So delete the base first, always; the service then
-starts on its last copy. The names below, `games`, `<claim>` and `<image>`, are those of the installation. These commands were not tried yet: Monday 28 December.
+starts on its last copy. The names below, `games` and `<claim>`, are those of the installation. The image
+is the toolbox: the command needs `sh` and `rm`, which the image of Node does not have. These commands were not tried yet: Monday 28 December.
 
 ```
 kubectl scale deployment/games --replicas=0
 kubectl wait --for=delete pod -l app=games --timeout=90s
-kubectl run games-base --rm -i --restart=Never --image=<image> --overrides='{"spec":{"volumes":[{"name":"data","persistentVolumeClaim":{"claimName":"<claim>"}}],"containers":[{"name":"games-base","image":"<image>","command":["sh","-c","rm -v /data/families.sqlite*; ls -la /data"],"volumeMounts":[{"name":"data","mountPath":"/data"}]}]}}'
+kubectl run games-base --rm -i --restart=Never --image=ghcr.io/rhanka/base/toolbox:1 --overrides='{"spec":{"volumes":[{"name":"data","persistentVolumeClaim":{"claimName":"<claim>"}}],"containers":[{"name":"games-base","image":"ghcr.io/rhanka/base/toolbox:1","command":["sh","-c","rm -v /data/families.sqlite*; ls -la /data"],"volumeMounts":[{"name":"data","mountPath":"/data"}]}]}}'
 kubectl set env deployment/games GAMES_WAY_BACK=<a word that was never used>
 kubectl scale deployment/games --replicas=1
 kubectl logs deployment/games
@@ -106,15 +135,15 @@ If a program has already started on the older volume, do the same at once: its r
 
 ## The volume is lost
 
-The base is gone, and the service will start on its last copy. If the last line of the journal is not `stopped`, start with a new word.
-Read this line **before** the pod is deleted, since its journal goes with it:
+The base is gone, and the service will start on its last copy. Start with a new word, unless the last line of the journal is `stopped` **and** the line before it
+is not `copy failed`: this copy can be older than a no. Read these two lines **before** the pod is deleted, since its journal goes with it:
 
 ```
-kubectl logs deployment/games --tail=1              # the pod is there, and its program has not started again
-kubectl logs deployment/games --previous --tail=1   # its program has started again in the same pod: the journal of before
+kubectl logs deployment/games --tail=2              # the pod is there, and its program has not started again
+kubectl logs deployment/games --previous --tail=2   # its program has started again in the same pod: the journal of before
 ```
 
-The pod is already gone: read the last line of the program in the place where the cluster keeps the journals. This line cannot be found: do as if it were not `stopped`.
+The pod is already gone: read the last two lines of the program in the place where the cluster keeps the journals. These lines cannot be found: start with a new word.
 
 ```
 kubectl scale deployment/games --replicas=0

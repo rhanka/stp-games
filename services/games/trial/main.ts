@@ -4,9 +4,9 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
-import { securityHeaders } from '../../../src/pwa/headers';
+import { headersWithRooms } from '../../../src/pwa/headers';
 import { settingsFrom } from '../settings';
-import { start } from '../start';
+import { BaseRefused, start } from '../start';
 import { createPeople, type People, withdrawAll } from './people';
 import { addAll, trialPage } from './page';
 import { folderStore } from './store';
@@ -36,7 +36,7 @@ function rest(request: Request): Response | Promise<Response> {
   const path = normalize(decodeURIComponent(url.pathname)).replace(/\/$/, '/index.html');
   const found = join(folder, 'site', path);
   if (path.includes('..') || !existsSync(found)) return new Response(null, { status: 404 });
-  return new Response(new Uint8Array(readFileSync(found)), { headers: { 'content-type': TYPES[extname(found)] ?? 'application/octet-stream', ...securityHeaders } });
+  return new Response(new Uint8Array(readFileSync(found)), { headers: { 'content-type': TYPES[extname(found)] ?? 'application/octet-stream', ...headersWithRooms(origin) } });
 }
 
 const service = await start({
@@ -49,6 +49,9 @@ const service = await start({
   },
   withdrawAll,
   tell: (event) => console.log(event),
+}).catch((error: unknown) => {
+  if (error instanceof BaseRefused) process.exit(1); // the journal has said it: docs/SERVICE_GAMES.md
+  throw error;
 });
 if (isHere) console.log(`${origin}/trial, with the secret of ${secretFile}`);
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void service.stop().then(() => process.exit(0)));
