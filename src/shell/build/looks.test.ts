@@ -86,7 +86,7 @@ const SOUNDING = [
   'labyrinthe', 'mahjong', 'mot-mystere', 'paires', 'petit-saut', 'poudre-d-escampette', 'reversi', 'serpent', 'solitaire', 'sudoku', 'sur-la-glace',
   'un-chat-par-jardin', 'verger',
 ];
-const SILENT = ['avis-de-beau-temps', 'bac-endormi', 'gare-en-retard'];
+const SILENT = ['avis-de-beau-temps', 'bac-endormi', 'gare-en-retard', 'theatre-des-ombres'];
 
 it('keeps the look and the music of the games that have one', () => {
   const looks = Object.fromEntries(written);

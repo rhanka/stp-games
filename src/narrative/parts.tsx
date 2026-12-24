@@ -53,6 +53,9 @@ export interface Gestures {
   readonly airs?: ComponentType<Props>;
   readonly turn?: ComponentType<SheetProps<'turn'>>;
   readonly listen?: ComponentType<SheetProps<'listen'>>;
+  /** It holds the shadows of the story: src/narrative/gestures/Shadow.tsx. */
+  readonly shadow?: ComponentType<SheetProps<'shadow'>>;
+  readonly walls?: ComponentType<SheetProps<'shadow'>>;
   readonly light?: (table: Table, gesture: Search) => Playing;
   readonly reach?: (table: Table, gesture: Search) => Playing;
   readonly throw?: (table: Table, gesture: Search) => Playing;
