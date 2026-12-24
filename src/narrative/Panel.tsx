@@ -10,7 +10,7 @@ import { controlOf, type Gesture, gestureOf } from './moves';
 import './narrative.css';
 import { type AskProps, Drawing, leftOf, type Playing, type Props, say, type SheetProps, STEP } from './parts';
 import { LITTLE, VIEW } from './picture';
-import { joins, known, offers, type Offer, optionsOf, places, type Play, priceOf, quests, ready, sceneOf, shownOf, truths, isPuzzle } from './rules';
+import { joins, known, offers, offersElsewhere, type Offer, optionsOf, places, type Play, priceOf, quests, ready, sceneOf, shownOf, truths, isPuzzle } from './rules';
 import { texts } from './texts';
 
 export const panelOf = (table: Table): ComponentType<PanelProps> => ({ act }) => <Panel table={table} act={act} />;
@@ -337,9 +337,7 @@ function Help({ table, act, step }: Props & { step: Step | null }) {
   const { hint: prices } = clockOf(scenario);
   if (!step) {
     const seen = truths(play);
-    const here = offers(play);
-    const elsewhere = places(play).filter(({ id }) => id !== play.at && seen.has(id)).flatMap((scene) => offers({ ...play, at: scene.id }));
-    const stuck = [...new Map([...here, ...elsewhere].filter(({ step: one, state }) => state !== 'done' && isPuzzle(one) && one.hints).map(({ step: one }) => [one.id, one])).values()];
+    const stuck = [...new Map([...offers(play), ...offersElsewhere(play)].filter(({ step: one, state }) => state !== 'done' && isPuzzle(one) && one.hints).map(({ step: one }) => [one.id, one])).values()];
     const doing = (scenario.bag ?? []).filter((one) => !seen.has(one.id) && one.uses!.every((id) => seen.has(id)));
     const list = [...doing, ...stuck];
     return (
