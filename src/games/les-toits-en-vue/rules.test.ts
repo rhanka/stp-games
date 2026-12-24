@@ -69,13 +69,33 @@ it('tells the keys what is on a plot and what the birds of its two streets see',
   expect(round.status.value).toBe(cell(0, 1, [2, 2], 2, [2, 2]));
 });
 
-it('tells a street that is right by a mark too, not by its colour alone', () => {
-  const strokes = (says: 'right' | null) => {
+it('tells the keys which height is chosen, the cross, and what was ruled out', () => {
+  const round = openGrid(module, {}, { prepared: '2143341212344321:ffff' });
+  const said = (...actions: Parameters<typeof press>[1][]) => {
+    for (const action of actions) press(round, action);
+    return round.status.value;
+  };
+  expect(said('down', 'down', 'down', 'down')).toBe('Choisi : 1 étage.');
+  expect(said('right')).toBe('2 étages.');
+  expect(said('primary')).toBe('Choisi : 2 étages.');
+  expect(said('right', 'right', 'right')).toBe('Croix pour écarter : inactive.');
+  expect(said('primary')).toBe('Croix pour écarter : active.');
+  expect(said('left', 'left', 'left')).toBe('Choisi : 2 étages. Croix pour écarter : active.');
+  expect(round.written!.value).toBe(true);
+  expect(said('up')).toBe(fr.cell(0, 4, [1, 4], 1, [3, 1]));
+  expect(said('primary')).toBe(fr.cell(0, 4, [1, 4], 1, [3, 1], [2]));
+  expect(round.status.value).toContain('Terrain libre. Hauteurs écartées : 2. Toits en vue');
+  expect(said('down', 'down')).toBe('Indice');
+});
+
+it('tells a street that is right or wrong by a mark too, not by its colour alone', () => {
+  const strokes = (says: 'right' | 'wrong' | null) => {
     const r = createRecordingRenderer(VIEW);
     drawSign(r, says, 2, 50, 50, 9);
-    return r.calls.filter(({ method }) => method === 'line').length;
+    return r.calls.filter(({ method }) => method === 'line').map(({ args }) => args.slice(0, 4).join());
   };
-  expect([strokes(null), strokes('right')]).toEqual([0, 2]);
+  expect([strokes(null), strokes('right'), strokes('wrong')].map(({ length }) => length)).toEqual([0, 2, 2]);
+  expect(strokes('wrong')).not.toEqual(strokes('right'));
 });
 
 it('writes its numbers on roofs that are light enough, and gives each height its colour', () => {

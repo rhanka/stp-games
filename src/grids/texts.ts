@@ -23,6 +23,8 @@ const fr = {
   mistake: 'Regarde ce qui est entouré : quelque chose n’y est pas à sa place.',
   only: 'Ici, tout le reste est écarté : il n’en reste qu’un.',
   notYet: 'Il reste une erreur : l’indice la montre.',
+  chosen: (brush: string) => `Choisi : ${brush}.`,
+  cross: (on: boolean) => `Croix pour écarter : ${on ? 'active' : 'inactive'}.`,
 };
 
 const en: typeof fr = {
@@ -47,6 +49,8 @@ const en: typeof fr = {
   mistake: 'Look at what is circled: something there is out of place.',
   only: 'Everything else is ruled out here: only one is left.',
   notYet: 'One mistake is left: the hint shows it.',
+  chosen: (brush) => `Chosen: ${brush}.`,
+  cross: (on) => `Cross to rule out: ${on ? 'on' : 'off'}.`,
 };
 
 export const texts = spoken({ fr, en });

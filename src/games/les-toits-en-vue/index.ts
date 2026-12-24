@@ -2,6 +2,7 @@
 import type { TutorialStep } from '../../core/contract';
 import { gridGame, type GridGame } from '../../grids/game';
 import { cellRect, UPRIGHT } from '../../grids/layout';
+import { bit } from '../../grids/logic';
 import { box } from './box';
 import { drawStreet } from './houses';
 import { faultIn, isRight, readTown, RULES, type Town } from './rules';
@@ -68,10 +69,10 @@ export const game: GridGame<Town> = {
   picture: drawStreet,
   // A small town takes two minutes.
   series: { facile: 3 },
-  cell: ({ columns, birds }, values, at) => {
+  cell: ({ columns, birds }, values, at, without) => {
     const [row, column] = [Math.floor(at / columns), at % columns];
     const seen = (line: number) => [birds[2 * line], birds[2 * line + 1]] as const;
-    return texts.cell(values[at] + 1, row + 1, seen(row), column + 1, seen(columns + column));
+    return texts.cell(values[at] + 1, row + 1, seen(row), column + 1, seen(columns + column), Array.from({ length: columns }, (_, height) => height + 1).filter((height) => without & bit(height - 1)));
   },
   ending: 2.6,
 };

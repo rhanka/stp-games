@@ -94,8 +94,8 @@ export interface GridGame<P extends Puzzle> {
   readonly solid: Solid<P>;
   /** What a finished grid leaves on its stone. */
   picture?(r: Renderer, puzzle: P, x: number, y: number, size: number): void;
-  /** What is in a cell and what its lines ask, in words: said when the keys go there, for a player who does not see the grid. */
-  cell?(puzzle: P, values: ArrayLike<number>, at: number): string;
+  /** What is in a cell and what its lines ask, in words: said when the keys go there, for a player who does not see the grid. `without`: what was ruled out there, a bit for each value. */
+  cell?(puzzle: P, values: ArrayLike<number>, at: number, without: number): string;
   /** Grids of the path in one round, for the levels whose grids are short. */
   readonly series?: Readonly<Partial<Record<Level, number>>>;
   /** Seconds of the end, before the result. */
@@ -560,12 +560,33 @@ class GridRound<P extends Puzzle> implements GameInstance {
   }
   /** Where the keys are. */
   private sayCell(): boolean {
-    const { game, keys, zone, puzzle, sheet: { cursor, values, wrong } } = this;
+    const { game, keys, zone, puzzle, sheet: { cursor, values, without } } = this;
     if (!game.cell || !keys || zone !== 'board' || cursor < 0) return false;
-    this.say(game.cell(puzzle, values, cursor));
-    this.hint.value = wrong?.text ?? '';
-    this.named.value = true;
+    this.sayNamed(game.cell(puzzle, values, cursor, without[cursor]));
     return true;
+  }
+  /** For who does not see the scene, which shows it already: what is wrong stays in sight. */
+  private sayNamed(text: string): void {
+    const { hint, wrong } = this.sheet;
+    this.say(text);
+    if (!hint) this.hint.value = wrong?.text ?? '';
+    this.named.value = true;
+  }
+  /** The brush or the button under the keys, and what is chosen. */
+  private sayControl(): void {
+    const { zone, focus, keys, game, excludes } = this;
+    if (!keys) return;
+    if (zone === 'button') this.sayNamed([texts.undo, texts.hint, this.days ? texts.days : texts.path][focus]);
+    else if (zone === 'hint') this.sayNamed([texts.doIt, texts.close][focus]);
+    else if (zone === 'brush') {
+      const cross = this.brushCount > 2 ? texts.cross(excludes) : '';
+      const value = this.brushAt(focus);
+      if (cross && focus === this.count) this.sayNamed(cross);
+      else {
+        const name = game.texts.brushes[value];
+        this.sayNamed(value === this.brush ? `${texts.chosen(name)}${excludes ? ` ${cross}` : ''}` : `${name}.`);
+      }
+    }
   }
   private sound(effect: Parameters<NonNullable<GameContext['sound']>>[0]): void {
     this.ctx.sound?.(effect);
@@ -620,6 +641,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
       if (!this.game.marks && index === this.count) this.excludes = !this.excludes;
       else this.brush = this.brushAt(index);
       this.sound('tap');
+      this.sayControl();
       this.ctx.did?.('brush');
     }
   }
@@ -762,12 +784,18 @@ class GridRound<P extends Puzzle> implements GameInstance {
     if (this.zone === 'brush' && down > 0) this.goTo('button', Math.min(2, this.focus));
     else if (this.zone === 'button' && down < 0) this.goTo('brush', this.focus);
     else if (this.zone === 'brush' && down < 0) this.goTo('board', 0);
+    else this.sayControl();
   }
 
   private goTo(zone: 'board' | 'brush' | 'button', focus: number): void {
     this.zone = zone;
     this.focus = Math.min(focus, zone === 'brush' ? this.brushCount - 1 : focus);
-    if (zone === 'board' && this.sheet.cursor < 0) this.sheet.cursor = 0;
+    if (zone !== 'board') {
+      this.sayControl();
+      return;
+    }
+    if (this.sheet.cursor < 0) this.sheet.cursor = 0;
+    if (!this.sayCell()) this.say(this.sheet.wrong?.text ?? this.startText());
   }
 
   // Time and pictures ------------------------------------------------------------------------------------------------

@@ -28,8 +28,8 @@ export const fr = {
   brushes: ['1 étage', '2 étages', '3 étages', '4 étages', '5 étages', '6 étages'],
   start: ['Choisis une hauteur, puis touche un terrain.', 'Flèches et Entrée. Tout en bas : les hauteurs.'] as Words,
   right: 'Les fenêtres de cette rue s’allument.',
-  cell: (floors: number, row: number, across: readonly [number, number], column: number, down: readonly [number, number]) =>
-    `${floors ? `Maison de ${floors} étage${floors > 1 ? 's' : ''}` : 'Terrain libre'}. Toits en vue, rangée ${row} : ${ends(across, ['à gauche', 'à droite'], 'aucun oiseau')}. Colonne ${column} : ${ends(down, ['en haut', 'en bas'], 'aucun oiseau')}.`,
+  cell: (floors: number, row: number, across: readonly [number, number], column: number, down: readonly [number, number], out: readonly number[] = []) =>
+    `${floors ? `Maison de ${floors} étage${floors > 1 ? 's' : ''}` : 'Terrain libre'}.${out.length ? ` Hauteurs écartées : ${out.join(', ')}.` : ''} Toits en vue, rangée ${row} : ${ends(across, ['à gauche', 'à droite'], 'aucun oiseau')}. Colonne ${column} : ${ends(down, ['en haut', 'en bas'], 'aucun oiseau')}.`,
   won: () => 'Toute la ville s’allume !',
   gifts: ['Une fontaine coule sur la place.', 'Un tramway passe derrière la ville.', 'Une tour à horloge se dresse sur la place.', 'Un moulin tourne sur la colline.', 'Une grande roue s’installe derrière la ville.', 'Une montgolfière s’envole.'],
   tutorial: [
@@ -73,8 +73,8 @@ export const en: typeof fr = {
   brushes: ['1 floor', '2 floors', '3 floors', '4 floors', '5 floors', '6 floors'],
   start: ['Choose a height, then tap a plot.', 'Arrow keys and Enter. At the bottom: the heights.'],
   right: 'The windows of this street light up.',
-  cell: (floors, row, across, column, down) =>
-    `${floors ? `House of ${floors} floor${floors > 1 ? 's' : ''}` : 'Free plot'}. Roofs in view, row ${row}: ${ends(across, ['on the left', 'on the right'], 'no bird')}. Column ${column}: ${ends(down, ['at the top', 'at the bottom'], 'no bird')}.`,
+  cell: (floors, row, across, column, down, out = []) =>
+    `${floors ? `House of ${floors} floor${floors > 1 ? 's' : ''}` : 'Free plot'}.${out.length ? ` Heights ruled out: ${out.join(', ')}.` : ''} Roofs in view, row ${row}: ${ends(across, ['on the left', 'on the right'], 'no bird')}. Column ${column}: ${ends(down, ['at the top', 'at the bottom'], 'no bird')}.`,
   won: () => 'The whole town lights up!',
   gifts: ['A fountain runs on the square.', 'A tram goes by behind the town.', 'A clock tower stands on the square.', 'A windmill turns on the hill.', 'A big wheel settles behind the town.', 'A hot-air balloon takes off.'],
   tutorial: [
