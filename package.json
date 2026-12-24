@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "vite",
     "preview": "vite preview",
+    "rooms": "vite --config src/shell/build/trial.config.ts",
     "types": "tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json",
     "test": "vitest run",
     "test:game": "node scripts/test-game.mjs",

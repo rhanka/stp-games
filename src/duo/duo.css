@@ -1,0 +1,90 @@
+/* The pages of text and buttons around a round between two devices. The round itself has round.css. */
+.g-duo-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--st-semantic-surface-default);
+}
+
+.g-duo-page .g-bar {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: max(.75rem, env(safe-area-inset-top)) .75rem 0;
+}
+
+.g-duo-page .g-panel {
+  justify-items: start;
+  padding-top: .75rem;
+}
+
+.g-duo-page h1 {
+  margin: 0;
+  font: 400 1.75rem/2.125rem var(--st-semantic-game-font-display);
+  overflow-wrap: anywhere;
+}
+
+.g-duo-page h1:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.g-duo-page p {
+  margin: 0;
+}
+
+.g-duo-page .g-chip {
+  white-space: normal;
+}
+
+.g-duo-friends {
+  display: grid;
+  gap: .75rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.g-duo-friends > li {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .75rem;
+}
+
+.g-duo-friends .g-pawn {
+  width: 1.75rem;
+  height: auto;
+}
+
+.g-duo-friends strong {
+  overflow-wrap: anywhere;
+}
+
+.g-duo-page form {
+  display: grid;
+  justify-items: start;
+  gap: .5rem;
+  width: 100%;
+}
+
+.g-duo-page label {
+  font: 700 1.0625rem/1.5rem var(--st-semantic-game-font-label);
+}
+
+.g-duo-page input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 20rem;
+  height: 2.75rem;
+  padding: 0 .75rem;
+  border: 1px solid var(--st-semantic-border-strong);
+  border-radius: .5rem;
+  background: var(--st-semantic-surface-default);
+  color: var(--st-semantic-text-primary);
+  font: inherit;
+}
+
+/* Keeps its line, so that nothing moves under the finger. */
+#duo-news {
+  min-height: 1.5em;
+}

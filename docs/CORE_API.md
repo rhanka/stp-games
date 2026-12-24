@@ -165,14 +165,21 @@ r.calls;   // every drawing call
 
 A test speaks French. For English, load the modules again: `vi.resetModules()`, then `(await import('../../core/i18n')).speak('en')`, then `await import('./index')`.
 
-## Rooms, not open to players
+## Two devices, not open to players
 
-Two people, each on their own device. The site reaches none of this code: `src/duo/closed.test.ts`.
+Two people, each on their own device. Nobody plays at a distance without an account, and an adult approves the friends of a child. The accounts are not there
+yet: the site has neither the button nor any of this code (`src/duo/closed.test.ts`, `src/duo/published.test.ts`).
 
+- `src/duo/players.ts` is all that the site knows of accounts: me, my friends, ask to connect, may I play, open a round, leave. A real provider implements
+  `Players`, and `src/duo/open.ts` names it. Whatever it answers late, wrong or not at all is a refusal. The right to play has an end: `keepRight` asks again long before it.
+- An end that the board has not decided has the same words for everyone, and the same message between devices: the other player never learns why.
+- `src/duo/game.ts` is what a game gives, from `src/games/<id>/online/index.ts`. The pages come when the button is pressed.
 - `src/core/net/contract.ts` is the contract with the service of the rooms, copied as it is: never edit it. A game gives its referee, a `RoomCode`, as
   `room` in `src/games/<id>/online/room.ts`, with the language only: no clock, no chance, nothing later, 8,192 bytes at most.
 - `src/shell/build/rules.ts` puts these referees in one script of their own. `npm run build` does not make it.
 - `src/core/net/simulator.ts` is the service on a network with its own clock, for the unit tests: delay, losses, silence, cuts, rules that start again.
+- To try it: `npm run rooms`, then `http://127.0.0.1:4174/`. This window is the adult, the accounts and the service: keep it open, and open two people from it, side
+  by side. Its buttons answer yes, no, nothing or late, withdraw a friend, cut a player. `?seed=1` always gives the same first player, `?lasts=8` a right of 8 s.
 
 ## 3D scene
 

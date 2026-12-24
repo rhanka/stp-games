@@ -27,6 +27,7 @@ import { followPage, followRound } from './sound/round';
 import { hearsVoice, settings as soundSettings } from './sound/settings';
 import { sound } from './sound/sound';
 import { SoundChoice } from './sound/SoundControls';
+import { together } from '../duo/open';
 import type { Voice } from '../voice/voice';
 import { createStartForm } from './startForm';
 import { levelRank, planStart } from './startPlan';
@@ -83,6 +84,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     start();
   };
   const [asksErase, setAsksErase] = useState(false);
+  const [withFriend, setWithFriend] = useState(false);
 
   const formElement = useRef<HTMLFormElement>(null);
   const given = useRef(takeFocus);
@@ -158,6 +160,21 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
       />
     );
   }
+  const alone = together?.games[meta.id];
+  if (together && alone && withFriend) {
+    return (
+      <together.Page
+        module={module}
+        view={options.vue}
+        onView={(view) => form.choose('vue', view)}
+        onLeave={() => setWithFriend(false)}
+        onAlone={() => {
+          setWithFriend(false);
+          session.start({ ...options, ...alone });
+        }}
+      />
+    );
+  }
   if (closure) {
     return (
       <TimeUp
@@ -201,6 +218,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               {part !== undefined && part !== leftPart && <ChosenPart key="chosen" id={meta.id} value={part} onFreed={toRound} />}
               {module.kept?.(progress) && <p class="g-kept">{module.kept(progress)}</p>}
               <TimeLeft meta={played} />
+              {together && alone && <together.Button onClick={() => setWithFriend(true)} />}
             </>
           )}
         >

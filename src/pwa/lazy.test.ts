@@ -5,10 +5,10 @@ import { expect, it } from 'vitest';
 const sources = import.meta.glob<string>(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.e2e.ts', '!../**/test*.ts', '!../**/testing/**', '!../**/*.d.ts'], { query: '?raw', import: 'default', eager: true });
 const LAZY = /\bimport\s*\(|import\.meta\.glob|new (Shared)?Worker\(|\bimportScripts\(|\bfetch\(|XMLHttpRequest|new (Image|Audio|FontFace|EventSource|WebSocket)\b|new URL\([^)]*import\.meta\.url|\?url\b|modulepreload|\?worker\b/;
 /** Runs when the site is built, never in the page. */
-const isBuildOnly = (path: string) => path.startsWith('../shell/build/') || path === './plugin.ts' || path === './packs.ts';
+const isBuildOnly = (path: string) => path.startsWith('../shell/build/') || path === './plugin.ts' || path === './packs.ts' || path.startsWith('../duo/trial/');
 const page = Object.entries(sources).filter(([path]) => !isBuildOnly(path));
 
-it('loads files from ten places only, and from no game, no renderer and no session', () => {
+it('loads files from eleven places only, and from no game, no renderer and no session', () => {
   expect(page.length).toBeGreaterThan(100);
   expect(page.filter(([, code]) => LAZY.test(code)).map(([path]) => path).sort()).toEqual([
     './library.ts', // downloads the files of a game, before it opens
@@ -21,6 +21,7 @@ it('loads files from ten places only, and from no game, no renderer and no sessi
     '../shell/sound/sound.ts', // the audio engine, once a round with some sound is there: a round goes on in silence without it
     '../audio/worlds/index.ts', // the music of the round: it goes on in silence without it
     '../shell/theme/pictures.ts', // the addresses of the painted pictures, all decoration: a missing one leaves a quiet ground
+    '../duo/entry.tsx', // the pages for two devices, before a round: a page that no account opens yet (src/duo/closed.test.ts)
   ].sort());
 });
 
