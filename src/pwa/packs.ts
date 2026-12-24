@@ -234,10 +234,10 @@ export function findLaters(bundle: Bundle, ids: Iterable<string>): Map<string, s
  * bundler gives such a part a file of its own that only leads to the shared one: without it, the part cannot be opened offline.
  */
 export function findKept(bundle: Bundle, games: readonly GameWeight[]): string[] {
-  const small = games.filter(({ weight }) => weight !== 'large');
-  const shown = new Set([...findLaters(bundle, small.map(({ id }) => id)).values()].flat());
-  const made = [...findParts(bundle, small).values()].filter((files) => files.some((name) => shown.has(name)));
-  return [...new Set([...shown, ...made.flat()])];
+  return [...new Set(games.filter(({ weight }) => weight !== 'large').flatMap((game) => {
+    const shown = [...findLaters(bundle, [game.id]).values()].flat();
+    return [...shown, ...[...findParts(bundle, [game]).values()].filter((files) => files.some((name) => shown.includes(name))).flat()];
+  }))];
 }
 
 const KB = 1000;
