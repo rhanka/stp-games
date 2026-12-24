@@ -35,6 +35,8 @@ export interface Rules {
   sure?(state: State): Step | null;
   /** The steps that end the round without any thought, when there are some. */
   finish?(state: State): Step[] | null;
+  /** A kept deal that has all its cards may still lay them where no round begins: then it is not read. */
+  begins?(state: State): boolean;
   isWon(state: State): boolean;
   /** Cards that are where they must be: the score. */
   placed(state: State): number;
