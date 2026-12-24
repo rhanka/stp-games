@@ -196,7 +196,7 @@ export function shelves(games: readonly GameCard[], preferences: Preferences, st
   const rows = labelsOf(games).map((label): ShelfRow => {
     const members = sorted.filter(({ meta }) => shelfLabels(meta).includes(label));
     return { id: groupId(label), title: label, games: members, total: members.length, more: null };
-  });
+  }).filter(({ total }) => total > 0); // the games of a larger category can all be on other shelves
   const small = rows.filter(({ title, total }) => total < ROW_LEAST && !ALONE.includes(title));
   if (small.length > 1) {
     const together = sorted.filter((game) => small.some((row) => row.games.includes(game)));

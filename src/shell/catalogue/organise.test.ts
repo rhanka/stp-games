@@ -171,7 +171,7 @@ describe('the first page', () => {
     for (const { meta } of listed) expect(shown.some(({ games }) => games.some((one) => one.meta.id === meta.id)), meta.id).toBe(true);
     const row = (title: string) => shown.find((one) => one.title === title)?.games.map(({ meta }) => meta.id);
     expect(row('Grilles et mots')).toContain('sudoku');
-    expect(row('Réflexion')).toBeUndefined();
+    expect(shown.map(({ title }) => title).filter((title) => title.includes('Réflexion'))).toEqual([]);
   });
 
   it('leaves no game out of every shelf with 200 of them, whatever they say: on it, or behind its "Tout voir"', () => {
