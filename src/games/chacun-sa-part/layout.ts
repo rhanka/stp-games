@@ -58,8 +58,6 @@ const UPRIGHT: Places = {
 
 /** `CLOSE`: between the numbers, which are many. */
 const [EDGE, GAP, CLOSE] = [6, 6, 4];
-/** Of what lies over the box at the left, the pause and the capsule. The rest is the message, which the game writes itself. */
-const CAPSULE = 2 / 3;
 function wide({ width, height, over }: GameShape): Places {
   // On a phone on its side a finger and a letter take more units, and there is more room at both sides.
   const low = over.left > 0.35 * height || width > 2.1 * height;
@@ -77,7 +75,9 @@ function wide({ width, height, over }: GameShape): Places {
   const [across, down] = [3, HIGHEST / 3];
   const pad = Math.min(key, (height - over.right - 1) / (down + 1) - CLOSE);
   const above = low ? 2 : 3;
-  const words: Rect = { x: EDGE, y: over.left * CAPSULE + EDGE, width: column, height: low ? 150 : 128 };
+  // At the foot: under the capsule, the words of the voice would cover it when the round begins.
+  const tall = low ? 150 : 128;
+  const words: Rect = { x: EDGE, y: height - EDGE - 3 - tall, width: column, height: tall };
   return {
     width, height, wide: true, scale, spread, left: (width - middle) / 2, top: (height - PART.height * spread) / 2,
     paper: words, side: words, letters: low ? [18, 16.5] : [14, 9], small: low ? 16.5 : 12,

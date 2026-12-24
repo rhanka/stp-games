@@ -737,6 +737,11 @@ describe('a screen held flat', () => {
           if (a.x + a.width > at.width - 60) expect(a.y, name).toBeGreaterThanOrEqual(shape.over.right);
         }
       }
+      // Room under the capsule for the words of the voice, which must not cover the order: four lines of 18 pixels and 12 around them, three lines at 568 x 320.
+      for (const paper of [at.paper, at.side]) {
+        expect((paper.y - (shape.over.left * 2) / 3) * pixels).toBeGreaterThanOrEqual(18 * (shape.width * pixels < 600 ? 3 : 4) + 12);
+        expect(paper.y + paper.height).toBeLessThanOrEqual(at.height);
+      }
       const [x1, , x2] = outlineOf(at);
       expect(x1).toBeGreaterThan(at.paper.x + at.paper.width);
       expect(x2).toBeLessThan(at.buttons.all.x);
