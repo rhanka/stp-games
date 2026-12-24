@@ -227,6 +227,21 @@ body:has(.page) {
   margin-left: -.1875rem;
 }
 
+/* A long title has the whole width: the pawns stand at the end of its last line. */
+.g-box .g-long-title {
+  display: block;
+}
+
+.g-long-title .g-two {
+  float: right;
+  margin-top: -.125rem;
+}
+
+.g-long-title .g-two .g-pawn {
+  width: .9375rem;
+  height: 1.25rem;
+}
+
 .g-box .g-badges {
   right: 3.5rem;
 }
