@@ -7,5 +7,5 @@ export const look: GameLook = {
   looksFor: ['11-14'],
   band: '#5c1450',
   music: 'neons',
-  musicAt: { plage: 'rivage', jungle: 'rivage', paris1900: 'fanfare', cartoon: 'abordage' },
+  musicAt: { plage: 'rivage', jungle: 'rivage', paris1900: 'fanfare', cartoon: 'abordage', col: 'poudreuse' },
 };
