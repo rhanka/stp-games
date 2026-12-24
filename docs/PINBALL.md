@@ -468,7 +468,7 @@ and the theme change nothing in these counts. The worst pictures:
 | Treasure Island: high, low, plain | 95,889, 35,883, 24,220 | 10,524, 5,190, 3,422 | 35 |
 | Twenty Thousand Leagues: high, low, plain | 99,388, 43,918, 24,190 | 8,986, 5,418, 3,510 | 38, 36, 38 |
 | Eighty Days: high, low, plain | 75,977, 33,823, 21,795 | 9,930, 5,158, 3,586 | 38 |
-| The Odyssey: high, low, plain | 76,239, 37,889, 22,459 | 9,804, 5,032, 3,460 | 37, 37, 38 |
+| The Odyssey: high, low, plain | 76,239, 37,718, 22,603 | 9,804, 5,032, 3,460 | 37, 37, 38 |
 
 Treasure Island in one still picture, before two balls were counted and before the lamps and the trail were made lighter, 360 x 640, software rendering on two cores:
 
@@ -821,8 +821,8 @@ of Aeolus, the rams that go home, the two cliffs, the house of Ithaca with the a
 | 4 | Twelve double axes come up two by two on the walls of their row, and ring one after the other |
 
 The loom painted between the slings weaves a band at each step: the key, two rams, the ship, the axes. When the story is told the cloth is whole, and Argos stands up and wags his tail. The
-sirens are three round rocks that sing with their eyes closed. The bag is asked twice, twice and three times, everything else once. The end of the arc on the left has a short wall at
-(-2.57, 1.94), as on Eighty Days. A story that ends inside the last turn makes it five times faster: the evening is there in half a second, and the dawn comes after it.
+sirens are three round rocks that sing with their eyes closed. The bag is asked twice, everything else once. The end of the arc on the left has a short wall at
+(-3.06, 2.43), as on Eighty Days: it stands beside the plank, under which the ball rolls freely. A story that ends inside the last turn makes it five times faster: the evening is there in half a second, and the dawn comes after it.
 
 Both views ask `odyssey.journey.ts` for the hour, the face of the cup, the wind, the ship, the ram, the rock and the rows of the cloth; `odyssey.paint.ts` holds what both paint. The
 readable outlines of the figures are in `docs/design/pinball/figures.mjs`; the game keeps them as letters, and a test compares the two. The wind that is drawn is computed from the clock of
