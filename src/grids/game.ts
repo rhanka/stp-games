@@ -450,7 +450,6 @@ export class GridRound<P extends Puzzle> implements GameInstance {
   private askHint(): void {
     const { game, puzzle, sheet, count } = this;
     const { solution } = puzzle;
-    this.helped = true;
     const whole = (1 << count) - 1;
     const mistakes: { at: number; mask: number }[] = [];
     solution.forEach((value, at) => {
@@ -459,11 +458,14 @@ export class GridRound<P extends Puzzle> implements GameInstance {
     });
     // The player has ruled out everything but one.
     const only = game.marks || count === 2 ? -1 : sheet.values.findIndex((value, at) => value < 0 && isOne(whole & ~sheet.without[at]));
-    const found: Hint | null = mistakes.length > 0
+    // Every other deduction is worth a word: once none is left, what is still to be written is seen at a glance.
+    const left = solution.flatMap((value, at) => (sheet.values[at] !== value && this.inHand(at) ? [{ at, mask: bit(value) }] : []));
+    const found: Hint = mistakes.length > 0
       ? { rule: 'mistake', cells: mistakes, why: mistakes.map(({ at }) => at), text: texts.mistake }
       : only >= 0 ? { rule: 'only', cells: [{ at: only, mask: whole & ~sheet.without[only] }], text: texts.only }
-      : hintFor(puzzle, game.rules, masksOf(puzzle, count, sheet.values, sheet.without));
-    if (!found) return;
+      : hintFor(puzzle, game.rules, masksOf(puzzle, count, sheet.values, sheet.without)) ?? { rule: 'left', cells: left, text: texts.left };
+    if (!found.cells.length) return;
+    this.helped = true;
     this.showHint(this.shorter(found));
     this.zone = 'hint';
     this.focus = 0;
