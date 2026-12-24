@@ -21,6 +21,8 @@ export const NODES_PER_STEP = 600;
 /** Positions examined for a hint, at most: less than a second at 60 steps a second, about two on a tablet that is slower. */
 const HINT_NODES = 30_000;
 const END_HOLD = 1;
+/** The place that the computer sinks waits for its piece to land. */
+const SINKS_AFTER = 0.5;
 /** Half of the smallest comfortable touch target, in logical units. */
 const REACH = 24;
 /** Beyond the outer cells, a touch still counts for them this far. */
@@ -66,6 +68,8 @@ export class BoardRound implements GameInstance {
   private readonly said: string[] = [];
   /** The pieces as the player sees them: those of the position, with the gestures of a move that is not over. */
   private shown: number[];
+  /** For places that go away: as for `TileLook`. A little below 0 while the piece of the computer is still on its way. */
+  private gone: number[] = [];
   private choices: readonly Choice[] = [];
   private done: Step[] = [];
   /** Who started the last round against the computer: the other one starts the next, unless the option says who. */
@@ -78,7 +82,7 @@ export class BoardRound implements GameInstance {
   private glad = Infinity;
 
   private thinker: { search: Thinker; time: number; hint: boolean } | null = null;
-  private hinted: readonly number[] = NONE;
+  private hinted: readonly Step[] = [];
   private notice = '';
   /** The last refusal, with the name of the place. */
   private refusal = '';
@@ -125,6 +129,7 @@ export class BoardRound implements GameInstance {
     else if (this.robot !== undefined && !ctx.prepared) this.goal = game.texts.sides?.goals[this.robot === 0 ? 1 : 0] ?? '';
     this.saves.value = this.said.join(' ');
     this.shown = [...Array.from(this.position.board)];
+    this.settleTiles(Infinity);
     this.look = game.piece ?? DISC;
     this.shaped = placeOf(game.size);
     this.playback = createPlayback(this.shown, game.size.columns, { jump: 0.9 });
@@ -154,7 +159,7 @@ export class BoardRound implements GameInstance {
   private startTurn(): void {
     const { position } = this;
     this.done = [];
-    this.hinted = NONE;
+    this.hinted = [];
     this.turn.value = position.turn;
     this.end = position.end();
     this.waited = 0;
@@ -205,7 +210,8 @@ export class BoardRound implements GameInstance {
     this.notice = '';
     this.read();
     this.refused = null;
-    this.hinted = NONE;
+    // The hop was the one of the hint: the place to sink stays marked.
+    this.hinted = this.hinted.some((step) => step.does === 'land' && step.cell === cell) ? this.hinted.filter(({ does }) => does === 'sink') : [];
     this.thinker = null;
     let step = this.next().get(cell);
     const alone = step ? null : this.alone();
@@ -278,6 +284,10 @@ export class BoardRound implements GameInstance {
       shown[cell] = this.position.turn + 1;
       return [{ type: 'turned', piece, into: shown[cell], at: cell }];
     }
+    if (does === 'sink') {
+      this.gone[cell] = this.position.turn === this.robot ? -SINKS_AFTER : Number.MIN_VALUE;
+      return [{ type: 'captured', piece: 0, at: cell }];
+    }
     if (does === 'take') {
       const piece = shown[cell];
       shown[cell] = 0;
@@ -295,9 +305,9 @@ export class BoardRound implements GameInstance {
     this.history.push(move);
     this.said.push(wayOf(steps));
     this.saves.value = this.said.join(' ');
-    this.last = steps.filter(({ does }) => does !== 'lift' && does !== 'take').slice(-1).map(({ cell }) => cell);
+    this.last = steps.filter(({ does }) => does !== 'lift' && does !== 'take' && does !== 'sink').slice(-1).map(({ cell }) => cell);
     const left = this.settleBoard();
-    if (steps.some(({ does }) => does === 'take') || left.some(({ type }) => type === 'captured')) this.glad = 0;
+    if (steps.some(({ does }) => does === 'take' || does === 'sink') || left.some(({ type }) => type === 'captured')) this.glad = 0;
     this.send([...events, ...left]);
     this.startTurn();
   }
@@ -310,7 +320,14 @@ export class BoardRound implements GameInstance {
       return [into === 0 ? { type: 'captured', piece, at } : piece === 0 ? { type: 'placed', piece: into, at } : { type: 'promoted', piece, into, at }];
     });
     this.shown = Array.from(this.position.board);
+    this.settleTiles(Number.MIN_VALUE);
     return events;
+  }
+
+  /** The places that are there now. `gone`: for one that has left without a gesture. */
+  private settleTiles(gone: number): void {
+    const { tiles } = this.game;
+    if (tiles) this.gone = this.shown.map((_, cell) => (tiles.stands(this.position, cell) ? 0 : this.gone[cell] || gone));
   }
 
   private get canUndo(): boolean {
@@ -577,6 +594,7 @@ export class BoardRound implements GameInstance {
     else this.playback.update(dt);
     this.solid.update(dt, this.reducedMotion);
     this.glad += dt;
+    for (let cell = 0; cell < this.gone.length; cell++) if (this.gone[cell] !== 0) this.gone[cell] = this.gone[cell] + dt || Number.MIN_VALUE;
     if (this.end) {
       this.waited += dt;
       if (this.waited >= END_HOLD && !this.playback.busy && isSettled(this.solid.camera, this.waited - END_HOLD)) {
@@ -593,7 +611,7 @@ export class BoardRound implements GameInstance {
     const choice = this.choices.find(({ move }) => move === thinker.search.choice)!;
     if (thinker.hint) {
       this.thinker = null;
-      this.hinted = choice.steps.slice(this.done.length).map(({ cell }) => cell);
+      this.hinted = choice.steps.slice(this.done.length);
       this.notice = this.game.why?.(this.position, choice.move) || texts.hint;
       this.ctx.did?.('hint');
       this.tell();
@@ -617,12 +635,13 @@ export class BoardRound implements GameInstance {
       last: this.last,
       decided: end?.cells ?? NONE,
       targets: lands.length > 0 ? lands : this.game.shows?.(position) ? cells('place') : NONE,
-      victims: cells('take'),
+      victims: [...cells('take'), ...this.hinted.filter(({ does }) => does === 'sink').map(({ cell }) => cell)],
       chosen: done.length === 1 && done[0].does === 'lift' ? done[0].cell : null,
       aimed: this.ready ? this.aimed ?? this.refused : null,
       held: aimedStep?.does === 'place' ? position.turn + 1 : 0,
-      hinted: this.hinted.length > 0 ? this.hinted : cells('swap'),
+      hinted: this.hinted.length > 0 ? this.hinted.filter(({ does }) => does !== 'sink').map(({ cell }) => cell) : cells('swap'),
       glad: this.glad,
+      gone: this.gone,
       button: { focused: this.focused, pressed: this.pressed?.button ?? null, undo: this.canUndo, hint: this.ready && !this.thinker },
     };
   }
