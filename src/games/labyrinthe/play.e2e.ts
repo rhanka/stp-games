@@ -285,8 +285,9 @@ const play: PlayFullRound = async (round) => {
       if (typeof place === 'string') throw new Error(`The game cannot be touched: ${place}`);
     },
   });
-  const { stopped } = await page.evaluate(lowerShield);
-  if (stopped !== null) throw new Error(`A touch fell on ${stopped}, not on the canvas`);
+  const { stopped, ended } = await page.evaluate(lowerShield);
+  // After the end, a last touch can fall on the panel: it was stopped there, and says nothing about the game.
+  if (stopped !== null && !ended) throw new Error(`A touch fell on ${stopped}, not on the canvas`);
 };
 
 /** With the arrows of the keyboard. */

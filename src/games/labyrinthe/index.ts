@@ -245,7 +245,7 @@ function create(ctx: GameContext): GameInstance {
     },
     render3d: solid ? (r3) => {
       const looks = r3.settled === false;
-      // It looks again after a lost WebGL context: with all its time.
+      // It looks again after a lost WebGL context: with all its time. Known: not when the first look had run out of time without an answer.
       if (looks && !looking) looked = 0;
       looking = looks;
       steps = 0;

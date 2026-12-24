@@ -125,7 +125,7 @@ test.describe('every step shows as much as the most beautiful one', () => {
       const shares: number[] = [];
       for (const step of STEPS.keys()) shares.push(await shareAt(page, id, step));
       expect(shares[0]).toBeGreaterThan(DRAWN);
-      for (const [step, share] of shares.entries()) expect(share, `step ${step}: ${shares.map((one) => one.toFixed(2)).join(', ')}`).toBeGreaterThan(0.6 * shares[0]);
+      for (const [step, share] of shares.entries()) expect(share, `step ${step}: ${shares.map((one) => one.toFixed(2)).join(', ')}`).toBeGreaterThan(Math.max(DRAWN, 0.6 * shares[0]));
     });
   }
 });

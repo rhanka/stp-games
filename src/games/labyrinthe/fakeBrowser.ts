@@ -159,9 +159,9 @@ export interface Rhythm { query: number; picture: number; touch: number; frame: 
 /**
  * What can go wrong around the game: only the first touch arrives, every touch falls where the first one did, one touch in four
  * is lost, the end is never shown, its panel or the page tells another score, the garden drawn is another one, its lights are never drawn
- * or never go out, or the fifth touch is so slow that the round ends before it.
+ * or never go out, the fifth touch is so slow that the round ends before it, or a touch falls beside the canvas.
  */
-export type Broken = 'unlit' | 'lit' | 'turns' | 'stuck' | 'touches' | 'ends' | 'panel' | 'score' | 'garden' | 'late';
+export type Broken = 'unlit' | 'lit' | 'turns' | 'stuck' | 'touches' | 'ends' | 'panel' | 'score' | 'garden' | 'late' | 'beside';
 
 export interface Played {
   rhythm: Rhythm;
@@ -192,6 +192,8 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
   setTime(time);
   let game: GameInstance | null = null;
   let touches = 0;
+  /** What the shield had to stop. */
+  let stopped: string | null = null;
   let first: { x: number; y: number } | null = null;
   let owed = 0;
   const steps = createFixedStep(() => {
@@ -234,7 +236,11 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
     pass(rhythm.touch / 2);
     touches++;
     if (broken === 'late' && touches === 5) for (let i = 0; i < 1000 && !ended(); i++) pass(100);
-    if (ended()) return;
+    if (broken === 'beside') stopped = 'button';
+    if (ended()) {
+      stopped = 'end panel';
+      return;
+    }
     if (broken === 'touches' && touches % 4 === 0) return;
     const at = { x: x * room.width, y: y * room.height };
     first ??= at;
@@ -292,7 +298,7 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
     // Of e2e/touch.ts: the shield, which stops what falls on the end panel.
     evaluate: async (run: unknown) => {
       pass(rhythm.query);
-      return run === raiseShield ? box : { stopped: null, ended: ended() };
+      return run === raiseShield ? box : { stopped, ended: ended() && broken !== 'beside' };
     },
     touchscreen: { tap: (x: number, y: number) => touch((x - box.x) / box.width, (y - box.y) / box.height) },
     keyboard: {
