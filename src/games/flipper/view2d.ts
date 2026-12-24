@@ -358,7 +358,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
   /** Ramps and wires pass over the ball that is on the floor. */
   function rails() {
     for (const rail of world.rails) {
-      if (rail.ride || !sim.on[rail.part.index]) continue;
+      if (rail.ride || rail.lands || !sim.on[rail.part.index]) continue; // a flight to the second floor has no wire
       const { left, right } = ribbons.get(rail)!;
       const ramp = rail.sides.length > 0;
       // A ball rolls under the glass; where it has no room, the ramp is full.
@@ -487,8 +487,9 @@ function arcPoints(s: Solid): Place[] {
 function ribbonOf(rail: Rail): { left: Place[]; right: Place[] } {
   const { pts } = rail;
   const half = (rail.part.def.wide ?? 0.62) / 2;
-  const mouth = rail.part.def.mouth;
-  const wide = mouth ? Math.sqrt((mouth[0][0] - mouth[1][0]) ** 2 + (mouth[0][1] - mouth[1][1]) ** 2) / 2 : half;
+  const { mouth, floor } = rail.part.def;
+  // The way out of a second floor is as wide as that floor: only its wires are drawn.
+  const wide = mouth && !floor ? Math.sqrt((mouth[0][0] - mouth[1][0]) ** 2 + (mouth[0][1] - mouth[1][1]) ** 2) / 2 : half;
   const left: Place[] = [];
   const right: Place[] = [];
   for (let i = 0; i < pts.length; i += 2) {

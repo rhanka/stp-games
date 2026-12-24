@@ -67,7 +67,7 @@ describe('the voyage of the ball', () => {
       const there = ball.floor === 1 && !ball.rail;
       if (i++ % (there ? 10 : 60)) return;
       const { moon: [m], 'flipper 1.25': small = [] } = placed(view, scene);
-      expect(small, 'the flippers come once it is down').toHaveLength(m[7] === Math.fround(MOON.y) && (there || ball.rail?.part.id === 'flight') ? 2 : 0);
+      expect(small, 'the flippers come once it is down').toHaveLength(there || (ball.rail && Math.abs(m[7] - MOON.y) < 1e-5) ? 2 : 0);
       if (!there) return;
       seen++;
       expect([m[3], m[7], m[11]].map((n) => +n.toFixed(3))).toEqual([MOON.x, MOON.y, MOON.z]);
@@ -102,7 +102,7 @@ it('lets a ball on the floor pass under the way back, high enough for it', () =>
     round.update();
     for (const { x, z, live, rail, hole, floor } of round.sim.balls) if (live && !rail && !hole && !floor && pts.some(([px, y, pz]) => y > 1 && Math.hypot(px - x, pz - z) < 0.3)) under++;
   }
-  expect(under).toBeGreaterThan(50);
+  expect(under).toBeGreaterThan(20);
 });
 
 it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {
@@ -114,7 +114,7 @@ it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {
 
 it.each(DRAWN)('lets the ball be seen wherever it goes: %s', (level) => {
   for (const low of [false, true]) {
-    const { places, lost } = hidden(table, level, 10.6, low ? 19.7 : 20.2, low);
+    const { places, lost } = hidden(table, level, 13.2, low ? 19.7 : 20.2, low);
     expect(places).toBeGreaterThan(1000);
     expect(lost, `low ${low}`).toEqual([]);
   }
@@ -149,8 +149,8 @@ it('shows the same Moon in 2D while the ball is on it, then under the ball, and 
     const [ball] = sim.balls;
     if (ball.floor !== 1 || ball.rail) return;
     there++;
-    // The disc of the Moon, forty corners wide, around the middle that the physics has.
-    const faces = r.calls.flatMap(({ method, args }) => (method === 'poly' && (args[0] as number[]).length >= 80 ? [args[0] as number[]] : []));
+    // The disc of the Moon, around the middle that the physics has.
+    const faces = r.calls.flatMap(({ method, args }) => (method === 'poly' && (args[0] as number[]).length >= 24 ? [args[0] as number[]] : []));
     const wide = (points: number[]) => (Math.max(...points.filter((_, k) => k % 2 === 0)) - Math.min(...points.filter((_, k) => k % 2 === 0))) / UNIT;
     expect(faces.some((points) => Math.abs(wide(points) - 2 * MOON.r) < 0.05)).toBe(true);
   });

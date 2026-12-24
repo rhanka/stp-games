@@ -217,7 +217,7 @@ export function earthToMoon(world: World): Scenery {
   const skies = Object.values(models(Object.fromEntries(SKIES.map((tones, n) => [`sky ${n}`, skyOf(tones)]))));
 
   return {
-    mood: MOODS[0], lamps: [furnace, mouth], trail: hex('ffa24a'), colors, covered: 10.6, upper: (view) => (moonDown(view) === 1 ? MOON.y : 0), shine: () => 0.22,
+    mood: MOODS[0], lamps: [furnace, mouth], trail: hex('ffa24a'), colors, covered: 13.2, upper: (view) => (moonDown(view) === 1 ? MOON.y : 0), shine: () => 0.22,
     moodAt: (view) => MOODS[Math.round(STEPS * hour(view))],
     parts: Object.keys(world.table.parts).concat('telescope', 'sailor'),
     floor: plan,
@@ -270,7 +270,7 @@ export function earthToMoon(world: World): Scenery {
       const down = moonDown(view);
       const [sx, sy, sz, size] = SKY[+wide];
       const rises = earthrise(view);
-      if (rises > 0) stand(r, show.earth, 2.5, 0.4 + 3.2 * rises, -5.6, 0, -0.5, 0, wide ? 0.7 : 0.9);
+      if (rises > 0) stand(r, show.earth, 3.6, 0.4 + 3.2 * rises, -5.6, 0, -0.5, 0, wide ? 0.7 : 0.9);
       const ends = splash(view);
       if (ends > 0) stand(r, show.shell, -1.6, -1.6 + 1.7 * ends + 0.07 * Math.sin(time * 1.4), -2.3, 0.3, -0.25, 0.3 + 0.08 * Math.sin(time * 1.1), 0.95, 0.2);
 
