@@ -110,11 +110,11 @@ const CHOOSERS = ['plan.ts', 'units.ts', 'proof.ts', 'published.ts'].map((file) 
 
 /**
  * Shared files that the graph does not reach, because no run of the CI has anything of them in its browser: types alone, what only unit tests use, licences, the
- * page of the report, and the measures of a wide screen, which are taken by hand. Any other file that it does not reach plays every game: a use that the graph misses must never pass for no use at all.
+ * page of the report, the measures of a wide screen and the look at WebKit, which are taken by hand. Any other file that it does not reach plays every game: a use that the graph misses must never pass for no use at all.
  * In one text: a path alone between quotes would be a use of the file by this one.
  */
 export const UNSEEN: ReadonlySet<string> = new Set(`
-  e2e/play.ts e2e/simulate.ts e2e/visual/make-sheet.ts e2e/visual/sheet.ts e2e/wide/cost.qa.ts e2e/wide/wide.qa.ts playwright.wide.config.ts
+  e2e/play.ts e2e/simulate.ts e2e/visual/make-sheet.ts e2e/visual/sheet.ts e2e/webkit/webkit.qa.ts e2e/wide/cost.qa.ts e2e/wide/wide.qa.ts playwright.webkit.config.ts playwright.wide.config.ts
   src/audio/testing.ts src/audio/worlds/render.ts src/ergo/approximate.ts src/gl3d/board/events.ts src/gl3d/testContext.ts src/gl3d/testFill.ts
   src/gl3d/testing.ts src/pwa/testSite.ts src/core/look.ts src/shell/build/virtual.d.ts src/shell/catalogue/card.ts src/shell/fonts/caprasimo-LICENSE.txt
   src/shell/fonts/gabarito-LICENSE.txt src/shell/learning/testStorage.ts src/shell/testPage.ts src/voice/check.ts src/core/teacher.ts src/narrative/check.ts src/narrative/format.ts src/narrative/testing.ts
