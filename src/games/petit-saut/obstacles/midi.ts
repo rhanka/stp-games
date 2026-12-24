@@ -6,7 +6,11 @@ import type { Flat, Obstacle, Obstacles, SolidItem } from './obstacle';
 /** The middle of the spot in the scene, whiter than on the flat view: as it always was. */
 const PURE: Color = [1, 1, 1, 1];
 
-/** Where the ball of `tumbles` is, and its height from 0 to 1; null while it is away. It comes down in the middle of the time when it strikes. */
+const BALL = { column: 0, lift: 0 };
+/**
+ * Where the ball of `tumbles` is, and its height from 0 to 1; null while it is away. It comes down in the middle of the time when it strikes.
+ * The same object at each call: nothing is made for a picture.
+ */
 export function tumbleAt(trap: Trap, time: number): { column: number; lift: number } | null {
   const { cells, way, hot, period } = trap;
   const [{ column, at }, next] = cells;
@@ -14,7 +18,10 @@ export function tumbleAt(trap: Trap, time: number): { column: number; lift: numb
   let along = (sinceStart(trap, at, time) - hot / 2) / step;
   // It comes from beyond the side of the row.
   if (along > cells.length) along -= period / step;
-  return along < -1 ? null : { column: column + way * 2 * along, lift: Math.abs(Math.sin(Math.PI * along)) };
+  if (along < -1) return null;
+  BALL.column = column + way * 2 * along;
+  BALL.lift = Math.abs(Math.sin(Math.PI * along));
+  return BALL;
 }
 
 /** How near the landing in this cell is: from 0, when the ball leaves the ground for it, to 1 as long as it strikes. -1 before that and after. */
@@ -26,14 +33,18 @@ export function landingAt(trap: Trap, { at }: TrapCell, time: number): number {
   return left < step ? 1 - left / step : -1;
 }
 
-/** Where the spot of `mirrors` is, and its size: it grows in the first column before it sets off. Null while there is none. */
+const SPOT = { column: 0, size: 0 };
+/** Where the spot of `mirrors` is, and its size: it grows in the first column before it sets off. Null while there is none. The same object at each call. */
 export function spotAt(trap: Trap, time: number): { column: number; size: number } | null {
   const { cells, way, warn, hot, period } = trap;
   const [{ column, at }] = cells;
   const last = cells[cells.length - 1].at - at;
   const since = sinceStart(trap, at, time);
-  if (period - since < warn) return { column, size: 0.3 + 0.5 * (1 - (period - since) / warn) };
-  return since > last + hot ? null : { column: column + way * (cells.length - 1) * Math.min(1, Math.max(0, (since - hot / 2) / last)), size: 1 };
+  const grows = period - since < warn;
+  if (!grows && since > last + hot) return null;
+  SPOT.column = grows ? column : column + way * (cells.length - 1) * Math.min(1, Math.max(0, (since - hot / 2) / last));
+  SPOT.size = grows ? 0.3 + 0.5 * (1 - (period - since) / warn) : 1;
+  return SPOT;
 }
 
 const carpet: SolidItem = ({ r3, stage, tones: { shade }, y, z, still, tools: { drawModel } }, { model }, item, x, i) => {

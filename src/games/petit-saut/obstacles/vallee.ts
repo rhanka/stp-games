@@ -25,9 +25,10 @@ const jets: Obstacle = {
   },
 };
 
+const FISH = { column: 0, done: 0 };
 /**
  * Where the fish of `leaps` is: its column, and how far its leap is, from 0 to 1; null while it swims. It is over each column at the middle of the
- * time when it strikes there.
+ * time when it strikes there. The same object at each call: nothing is made for a picture.
  */
 export function leapAt(trap: Trap, time: number): { column: number; done: number } | null {
   const { cells, way, hot } = trap;
@@ -35,7 +36,10 @@ export function leapAt(trap: Trap, time: number): { column: number; done: number
   const since = sinceStart(trap, at, time);
   const step = next.at - at;
   const done = since / (hot + step * (cells.length - 1));
-  return done < 1 ? { column: column + way * ((since - hot / 2) / step), done } : null;
+  if (done >= 1) return null;
+  FISH.column = column + way * ((since - hot / 2) / step);
+  FISH.done = done;
+  return FISH;
 }
 
 const RING = { stroke: 2.5 };
