@@ -121,6 +121,7 @@ function create(ctx: GameContext): GameInstance {
     }
     if (world.flight) return world.flight.landing ? texts.landing : texts.flying;
     if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
+    if (world.hog.sun > 0) return texts.sun;
     const ahead = rowAt(world, world.hog.row + 1);
     if (ahead.kind !== 'meadow' && ahead.trap) {
       const now = trapAhead(world);

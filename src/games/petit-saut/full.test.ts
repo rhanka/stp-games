@@ -131,23 +131,22 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
     expect(Math.min(...seconds)).toBeGreaterThan(0.6);
   });
 
-  it('stays inside the budget of the big pixels: what is off the screen is not drawn', () => {
+  // Each world on its own: all of them together are long for one test.
+  it.each(WORLDS.map((data) => [data.id, data] as const))('stays inside the budget of the big pixels: what is off the screen is not drawn: %s', (_, data) => {
     let [most, where] = [0, ''];
-    for (const data of WORLDS) {
-      for (let seed = 1; seed <= 4; seed++) {
-        for (let row = 5; row < 150; row += 9) {
-          const { triangles, drawCalls } = open(slant, data, seed, row).draw(PHONES[0].free).stats();
-          expect(drawCalls).toBeLessThan(200);
-          if (triangles > most) [most, where] = [triangles, `${data.id}, seed ${seed}, row ${row}`];
-        }
+    for (let seed = 1; seed <= 4; seed++) {
+      for (let row = 5; row < 150; row += 9) {
+        const { triangles, drawCalls } = open(slant, data, seed, row).draw(PHONES[0].free).stats();
+        expect(drawCalls).toBeLessThan(200);
+        if (triangles > most) [most, where] = [triangles, `seed ${seed}, row ${row}`];
       }
     }
     expect(most, where).toBeLessThan(33_000);
   });
 
-  it('is lighter for a slow device', () => {
+  it.each(WORLDS.map((data) => [data.id, data] as const))('is lighter for a slow device: %s', (_, data) => {
     let most = 0;
-    for (const data of WORLDS) for (const seed of [1, 3, 4]) for (let row = 5; row < 150; row += 9) most = Math.max(most, open(slant, data, seed, row).draw(PHONES[0].free, 'low').stats().triangles);
+    for (const seed of [1, 3, 4]) for (let row = 5; row < 150; row += 9) most = Math.max(most, open(slant, data, seed, row).draw(PHONES[0].free, 'low').stats().triangles);
     expect(most).toBeLessThan(26_000);
   });
 
