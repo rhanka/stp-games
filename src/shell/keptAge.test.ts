@@ -66,12 +66,38 @@ it('shows all the games for what it cannot read, and holds for the visit without
   expect([chosenAge.value, keptAge()]).toEqual(['11-14', undefined]);
 });
 
+it('never writes over the entry of a later release, and "Tous" still removes it', () => {
+  const later = JSON.stringify({ version: 2, bands: ['11-14'] });
+  entries.set(STORAGE_KEY, later);
+  keepAge('3-6');
+  expect([entries.get(STORAGE_KEY), keptAge()]).toEqual([later, undefined]);
+  keepAge(undefined);
+  expect(entries.size).toBe(0);
+  entries.set(STORAGE_KEY, '{'); // damaged: nothing to lose
+  keepAge('3-6');
+  expect(keptAge()).toBe('3-6');
+});
+
 it('dresses the page before anything else, for a band that has a look', () => {
+  const bars = [{ content: '#2b4132', dataset: {} }, { content: '#170c07', dataset: {} }];
+  Object.assign(document, { querySelectorAll: () => bars });
+  const light = { matches: false };
+  vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => (document.documentElement.dataset.colorMode === 'dark' ? ' #0c101a' : ' #161b2a') }));
+  Object.assign(window, { matchMedia: () => light });
   for (const band of [undefined, ...AGES]) {
     delete document.documentElement.dataset.age;
     keepAge(band);
     dressPage();
     expect(document.documentElement.dataset.age, band).toBe(band && DRESSED.includes(band) ? band : undefined);
+    expect(bars.map(({ content }) => content), band).toEqual(band && DRESSED.includes(band) ? ['#161b2a', '#161b2a'] : ['#2b4132', '#170c07']);
+    bars.forEach((bar, index) => (bar.content = ['#2b4132', '#170c07'][index]));
+  }
+  // The bar of the browser at the same moment, in the light of the device.
+  keepAge('11-14');
+  for (const [matches, shade] of [[true, '#0c101a'], [false, '#161b2a']] as const) {
+    light.matches = matches;
+    dressPage();
+    expect(bars.map(({ content }) => content)).toEqual([shade, shade]);
   }
 });
 
@@ -107,5 +133,11 @@ it('is read by the first page, the look and the page of a game: not by the accou
   expect(readers).toEqual(['../main.tsx', './GamePage.tsx', './ageLook.ts', './catalogue/AgeChoice.tsx', './catalogue/Hero.tsx', './catalogue/Shelf.tsx', './catalogue/age.ts']);
   const asks = naming(/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/);
   expect(asks.length).toBeGreaterThan(1);
-  expect(asks.filter((file) => readers.includes(file))).toEqual(['../main.tsx']); // it takes the age, and fetches files by their names
+  expect(asks.filter((file) => readers.includes(file))).toEqual(['../main.tsx']);
+  // It fetches the files of the site by their names. All that it knows of the band is this call, which gives nothing back.
+  const main = sources.find(([file]) => file === '../main.tsx')![1];
+  expect(main.split('\n').filter((line) => /\b\w+Age\b|\bband\b/.test(line))).toEqual([
+    "import { takeAge } from './shell/catalogue/age';", "import { followAge } from './shell/ageLook';", 'takeAge();', 'followAge();',
+  ]);
+  expect(takeAge()).toBeUndefined();
 });

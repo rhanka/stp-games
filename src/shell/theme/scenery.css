@@ -105,6 +105,7 @@ body:has(.page) {
   float: left; /* a line of its own, in the order of the others */
   flex: 0 0 100%;
   padding: 0;
+  color: var(--st-semantic-game-room-text); /* straight on the ground of the room */
   font: 700 1rem/1.5rem var(--st-semantic-game-font-label);
 }
 
