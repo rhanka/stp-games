@@ -17,11 +17,14 @@ export function assist(command: Command, kart: Kart, track: Track): void {
   const half = read(track.half, at) - 1;
   // Where it will be across the road if nothing changes.
   const there = kart.d + kart.vd * HELP.ahead + 0.5 * (kart.curve - read(track.bend, at)) * (kart.vs * HELP.ahead) ** 2;
-  const share = clamp((Math.abs(there) / half - HELP.free) / (1.15 - HELP.free), 0, 1) * HELP.most;
+  const near = clamp((Math.abs(there) / half - HELP.free) / (1.15 - HELP.free), 0, 1);
+  const share = near * HELP.most;
   if (kart.slide !== 0) {
-    // The middle of the thumb follows the bend, softly: at rest a slide turns shorter than most bends, and ends on the inside. Its two ends stay the widest slide and the shortest one.
+    // The middle of the thumb follows the bend, softly: at rest a slide turns shorter than most bends, and ends on the inside.
+    // Near a barrier only this middle is pushed away. The two ends stay the widest slide and the shortest one wherever the kart is, and the nearer the barrier, the sooner the thumb gets there.
     const side = kart.slide;
-    const thumb = (clamp(command.pull * side, -100, 100) * (1 - share) / 100) ** 3;
+    const asked = clamp((command.pull * side) / 100, -1, 1);
+    const thumb = sign(asked) * Math.abs(asked) ** (3 - near);
     const middle = clamp((200 * (bend * side - TURN.slideFrom)) / (TURN.slideTo - TURN.slideFrom) - 100 - sign(there) * side * 100 * share, -100, 100);
     command.pull = Math.round(side * (middle + thumb * (thumb > 0 ? 100 - middle : 100 + middle)));
     return;

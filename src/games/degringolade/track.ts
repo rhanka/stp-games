@@ -47,7 +47,10 @@ export interface Circuit {
   readonly boxes: readonly number[];
   /** Rows of nuts: share of the lap, place across at the first one and at the last. */
   readonly nuts: readonly (readonly [at: number, from: number, to: number])[];
-  /** What the others gain here on a player, as a share of their pace, below 0 where they lose: a road does not suit them as it suits a thumb. Not in a tight pack. */
+  /**
+   * What the others gain here on a player, as a share of their pace, below 0 where they lose: with the same pace, a thumb would win nearly every race on the beach and none on the pass, where it touches the
+   * barriers. Measured with testHands.ts. At the slowest speed only what is above 0 counts; in a tight pack, nothing.
+   */
   readonly rivals?: number;
   /** Where the danger of each lap starts to roll. */
   readonly danger: number;
