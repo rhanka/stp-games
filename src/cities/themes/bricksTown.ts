@@ -1,4 +1,4 @@
-/** Bricks of a town by day: lanterns, barriers, flags, and the small houses of the pavement. */
+/** Bricks of a town by day: lanterns, barriers, and the small houses of the pavement. */
 import { chance, dim, hex, mix, type Paint, pick, type V } from '../mason';
 import { type Barrier, every, type Extra, type Lamp, type Site } from '../street';
 
@@ -57,32 +57,6 @@ export const rails = (wood: Paint, flags: readonly Paint[]): Barrier => (site, f
     m.face(flags[i % flags.length], [inside[0] - spot[0], 0, inside[2] - spot[2]], at(s - 0.22, d, 1.9), at(s + 0.22, d, 1.9), at(s, d, 1.42));
   }
 };
-/** Flags on the walls, over the pavement: upright bands along the pole, the first one beside it, or one colour each. */
-export const flags = (paints: readonly Paint[], single = false): Extra => (site) => {
-  const { m, detail, at, edge, way } = site;
-  if (detail === 0) return;
-  every(site, 18, (s, i) => {
-    for (const side of [-1, 1]) {
-      const wall = edge(s, side) + 4;
-      const [wx, , wz] = way(s);
-      // `fly`: from the pole to the free end, towards the road. `up`: along the pole, which is nearly upright.
-      const spot = (fly: number, up: number): V => at(s + Math.sin(fly * 5 + s) * 0.14 * fly, side * (wall - 0.4 - up * 0.5 - fly * 2.2), 8.4 + up * 1.9 - fly * 0.35);
-      m.base = spot(0, 0);
-      m.use('wood');
-      m.bar(hex(0x5a3a22), spot(0, -0.35), spot(0, 1.1), 0.08);
-      m.use('cloth');
-      const bands = single ? [paints[(i + (side > 0 ? 1 : 0)) % paints.length]] : paints;
-      const parts = detail > 1 ? Math.ceil(4 / bands.length) : 1;
-      bands.forEach((paint, k) => {
-        for (let j = 0; j < parts; j++) {
-          const [from, to] = [(k + j / parts) / bands.length, (k + (j + 1) / parts) / bands.length];
-          m.face(paint, [-wx, 0, -wz], spot(from, 0), spot(to, 0), spot(to, 1), spot(from, 1));
-        }
-      });
-    }
-  }, 7);
-};
-
 /** Newspapers, then posters: the two small green houses of the pavement. */
 export const kiosks = (green: Paint): Extra => (site) => {
   const { m, theme, detail, at, edge, way } = site;
