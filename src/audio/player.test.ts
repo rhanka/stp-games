@@ -93,6 +93,67 @@ it('takes the tension of the game at the next beat', () => {
   expect(drums.every((at) => onBeat((at - START) / BEAT))).toBe(true);
 });
 
+/** A game that acts on a beat, with its own clock: `late` seconds behind the context, and `rate` times as fast. */
+const follows = (late = 0, rate = 1, tempo = 120, latency = 0) => {
+  const made = setup({ ...demo, rush: 0.5 });
+  Object.assign(made.context, { outputLatency: latency });
+  made.pause();
+  const first = made.voices.length;
+  const clock = { base: made.context.currentTime + late, from: made.context.currentTime };
+  const pulse = { tempo, now: () => ((made.context.currentTime - clock.from) * rate + clock.from - clock.base) * tempo / 60 };
+  made.player.pulse = pulse;
+  made.player.go();
+  /** Seconds between each note that is heard and the nearest beat of the game. */
+  const gaps = (from = first) => made.voices.slice(from).filter(({ level }) => level > 0.5).map(({ at }) => {
+    const place = pulse.now() + ((at + latency - made.context.currentTime) * rate * tempo) / 60;
+    return ((place - Math.round(place)) * 60) / tempo;
+  });
+  return { ...made, pulse, gaps, first };
+};
+
+it.each([0, 0.13, 0.31, 0.47])('starts with a beat of the game, whatever its clock says: %s s', (late) => {
+  const { wait, gaps, player } = follows(late);
+  wait(6);
+  expect(Math.max(...gaps().map(Math.abs))).toBeLessThan(0.002);
+  // The place in the bar is that of the game, and it is heard: both say the same.
+  expect(player.heard).toMatchObject({ beats: 4 });
+});
+
+it('takes the time that the device needs to be heard into account', () => {
+  const { wait, player, pulse, gaps } = follows(0.2, 1, 120, 0.18);
+  wait(5);
+  expect(Math.max(...gaps().map(Math.abs))).toBeLessThan(0.002);
+  const { place } = player.heard!;
+  const now = ((pulse.now() % 4) + 4) % 4;
+  expect(Math.abs(((place - now + 6) % 4) - 2)).toBeLessThan(0.02);
+});
+
+it('comes back to the beat of a game that has slowed down, little by little, and at its tempo whatever the tension', () => {
+  const { voices, wait, gaps, player, first } = follows(0, 0.99, 132);
+  player.tension = 1;
+  wait(20);
+  const from = voices.length;
+  wait(6);
+  expect(Math.max(...gaps(from).map(Math.abs))).toBeLessThan(0.03);
+  const times = voices.slice(first).filter(({ level }) => level > 0.5).map(({ at }) => at);
+  times.slice(1).forEach((at, i) => expect(Math.abs(at - times[i] - 60 / 132)).toBeLessThan((60 / 132) * 0.031));
+});
+
+it('says what is heard only while it is', () => {
+  const { wait, player, pause } = setup();
+  expect(player.heard).toBeNull();
+  wait(0.3);
+  expect(player.heard).toMatchObject({ tempo: 120, beats: 4 });
+  expect(player.heard!.place).toBeCloseTo(0.5, 1);
+  pause();
+  expect(player.heard).toBeNull();
+  player.go();
+  wait(0.5);
+  expect(player.heard).not.toBeNull();
+  player.finish('won');
+  expect(player.heard).toBeNull();
+});
+
 it('is silent in a pause, runs no timer there, and goes on from the start of the bar', () => {
   const { voices, wait, player, context, pause } = setup();
   wait(3.4); // beat 6 of 8, in the second bar

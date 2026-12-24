@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { GameModule, Outcome } from '../../core/contract';
+import type { GameModule, GamePulse, Outcome } from '../../core/contract';
 import { createSession } from '../../core/session';
 import { followPage, followRound } from './round';
 import type { Sound } from './sound';
@@ -17,12 +17,12 @@ function setup() {
       note('open')(world);
     },
     setTension: note('tension'), go: note('go'), rest: note('rest'), finish: note('finish'), close: note('close'), effect: note('effect'), lower: note('lower'),
-    touch: () => note('touch')(), hide: () => note('hide')(),
+    setPulse: (pulse) => note('pulse')(pulse?.tempo ?? 'none'), beat: () => null, touch: () => note('touch')(), hide: () => note('hide')(),
   };
   const outcome = signal<Outcome | null>(null);
   const tension = signal(0);
   /** Where the next round takes place. */
-  const at: { place?: string } = {};
+  const at: { place?: string; pulse?: GamePulse } = {};
   const module: GameModule = {
     meta: { id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, energy: 'calm', view: { width: 1, height: 1 } },
     create: () => ({ ...at, status: signal(''), score: signal(null), outcome, tension, input: () => {}, update: () => {}, render: () => {}, dispose: () => {} }),
@@ -32,7 +32,7 @@ function setup() {
   const told = (run: () => void) => {
     log.length = 0;
     run();
-    return log.filter((line) => !line.startsWith('tension'));
+    return log.filter((line) => !/^(tension|pulse)/.test(line));
   };
   return { session, sound, outcome, tension, leave, told, log, at, cut: () => cut() };
 }
@@ -52,6 +52,18 @@ it('follows a round from its start to its end', () => {
   outcome.value = null;
   expect(told(session.restart)).toEqual(['open jardin', 'go']);
   expect(told(session.stop)).toEqual(['close']);
+});
+
+it('gives the music the beat of each round before it opens, and none to the next one', () => {
+  const { session, at, log } = setup();
+  at.pulse = { tempo: 150, now: () => 0 };
+  session.start({});
+  expect(log.filter((line) => !line.startsWith('tension'))).toEqual(['pulse 150', 'open jardin', 'go']);
+  session.stop();
+  delete at.pulse;
+  log.length = 0;
+  session.start({});
+  expect(log[0]).toBe('pulse none');
 });
 
 it('plays the music of the place of each round', () => {

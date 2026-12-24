@@ -36,7 +36,7 @@ vi.mock('./sound', async (original) => {
   const none = () => {};
   const engine: Engine = {
     open: none, setTension: none, go: () => { heard = 'go'; }, rest: () => { heard = 'rest'; }, finish: none, close: () => { heard = 'close'; },
-    effect: none, setVolumes: none, voices: 0,
+    effect: none, setVolumes: none, setPulse: none, beat: null, voices: 0,
   };
   return { sound: createSound({ settings, createContext: () => context as unknown as AudioContext, load: async () => () => engine }) };
 });
