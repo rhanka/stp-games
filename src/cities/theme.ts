@@ -21,6 +21,8 @@ export interface Theme {
     readonly setts?: boolean;
     /** A wet road shows what shines, upside down: how much of the road hides it, from 0 to 1. Null: a dry road. */
     readonly wet: number | null };
+  /** Paints of what no town has: sand, sea, rock. A place outside of a town says which names it needs. */
+  readonly nature?: Readonly<Record<string, Paint>>;
   readonly walls: readonly Paint[];
   readonly wall: Material;
   readonly trim: Paint;

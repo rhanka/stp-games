@@ -32,6 +32,14 @@ export function ball(m: Mason, paint: Paint, at: V, radius: number, sides: numbe
     return [i === 0 || i === rings ? 0 : Math.cos(angle) * radius, Math.sin(angle) * radius * tall];
   }), sides);
 }
+/** Round clouds, far away, all around `middle`. */
+export function puffs(m: Mason, [x, , z]: V, paint: Paint): void {
+  m.use('matte', 0.25);
+  for (let i = 0; i < 9; i++) for (let k = 0; k < 4; k++) {
+    const angle = (i / 9) * Math.PI * 2 + 0.1 + k * 0.045;
+    ball(m, paint, [x + Math.sin(angle) * 900, 175 + (i % 3) * 45 + Math.sin(k * 2) * 6, z - Math.cos(angle) * 900], 26 + 14 * Math.sin(((k + 0.5) / 4) * Math.PI), 7, 0.7);
+  }
+}
 export const ballLamp: Lamp = ({ m, detail, at, edge }, s, side) => {
   const [x, y, z] = at(s, side * (edge(s, side) + 0.9), 0.1);
   m.base = [x, y, z];
@@ -122,7 +130,7 @@ export const folk = (dresses: number, hats: number, head: number): Person => ({ 
   m.face(hat ? felt : hair, back, at(-brim, middle), at(brim, middle), at(wide * 0.8, crown), at(-wide * 0.8, crown));
 };
 
-/** Flags on the walls, over the pavement: bands along the pole, or one colour each. */
+/** Flags on the walls, over the pavement: upright bands along the pole, the first one beside it, or one colour each. */
 export const flags = (paints: readonly Paint[], single = false): Extra => (site) => {
   const { m, detail, at, edge, way } = site;
   if (detail === 0) return;
@@ -130,16 +138,19 @@ export const flags = (paints: readonly Paint[], single = false): Extra => (site)
     for (const side of [-1, 1]) {
       const wall = edge(s, side) + 4;
       const [wx, , wz] = way(s);
-      const spot = (u: number, v: number): V => at(s + Math.sin(u * 5 + v * 3 + s) * 0.12, side * (wall - 0.4 - u * 1.6), 9 + u * 1.1 - v * 1.7);
+      // `fly`: from the pole to the free end, towards the road. `up`: along the pole, which is nearly upright.
+      const spot = (fly: number, up: number): V => at(s + Math.sin(fly * 5 + s) * 0.14 * fly, side * (wall - 0.4 - up * 0.5 - fly * 2.2), 8.4 + up * 1.9 - fly * 0.35);
       m.base = spot(0, 0);
       m.use('wood');
-      m.bar(hex(0x5a3a22), spot(-0.2, 0), spot(1.15, 0), 0.07);
+      m.bar(hex(0x5a3a22), spot(0, -0.35), spot(0, 1.1), 0.08);
       m.use('cloth');
       const bands = single ? [paints[(i + (side > 0 ? 1 : 0)) % paints.length]] : paints;
-      const parts = detail > 1 ? 4 : 1;
-      // Along the pole: the first colour next to it.
+      const parts = detail > 1 ? Math.ceil(4 / bands.length) : 1;
       bands.forEach((paint, k) => {
-        for (let j = 0; j < parts; j++) m.face(paint, [-wx, 0, -wz], spot(j / parts, k / bands.length), spot((j + 1) / parts, k / bands.length), spot((j + 1) / parts, (k + 1) / bands.length), spot(j / parts, (k + 1) / bands.length));
+        for (let j = 0; j < parts; j++) {
+          const [from, to] = [(k + j / parts) / bands.length, (k + (j + 1) / parts) / bands.length];
+          m.face(paint, [-wx, 0, -wz], spot(from, 0), spot(to, 0), spot(to, 1), spot(from, 1));
+        }
       });
     }
   }, 7);
