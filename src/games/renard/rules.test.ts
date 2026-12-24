@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { replay } from '../../boards/game';
+import { BoardRound, replay } from '../../boards/game';
+import { createBoardGame } from '../../boards/module';
+import { advance, createTestContext, press, tap } from '../../core/testing';
 import { board } from './family';
 import { Chase, EATEN, EATEN_EASY, FOX, GEESE, GOOSE, MORE, PLACES, QUIET_MOVES, isPlace } from './rules';
 import { en, fr } from './texts';
 
+const module = createBoardGame(board);
+/** A round whose last move is two jumps. */
+const CHAIN = '24-23 18-25 23-22 16-23 22-24-26'.split(' ');
 const after = (text: string) => {
   const position = new Chase();
   replay(position, text);
@@ -66,6 +71,49 @@ describe('the fox', () => {
     for (const way of ways(square)) expect(way.split('-').length).toBeGreaterThanOrEqual(2);
     // Over 17, over 9, and there the way ends.
     expect(ways(at(24, [17, 9, 45, 46, 44, 39, 38, 37]))).toContain('24-10');
+  });
+
+  it('jumps sixteen times when sixteen geese are on its way, the most that there can be', () => {
+    const longest = (position: Chase) => ways(position).reduce((a, b) => (b.split('-').length > a.split('-').length ? b : a)).split('-').length - 1;
+    // A tenth jump, over 25 to 18.
+    expect(longest(at(30, [23, 17, 11, 3, 9, 15, 21, 29, 31, 25]))).toBe(10);
+    // Between the twelve places that it can reach by jumps from a corner of the middle.
+    const between = [3, 9, 11, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 37, 39, 45];
+    const position = at(30, between);
+    expect(longest(position)).toBe(16);
+    const move = position.moves().find((each) => position.steps(each).length === 17)!;
+    const before = JSON.stringify([...position.board]);
+    expect(new Set(position.steps(move).slice(1).map(({ over }) => over)).size).toBe(16);
+    position.play(move);
+    expect(position.geese).toBe(0);
+    position.undo();
+    expect(JSON.stringify([...position.board])).toBe(before);
+  });
+
+  it.each(['2d', '3d'])('takes each goose away as it jumps it, before the next jump: %s', (vue) => {
+    const start = () => new BoardRound(board, createTestContext({ meta: module.meta, options: { mode: 'duo', vue }, prepared: CHAIN.slice(0, -1).join(' ') }));
+    const game = start();
+    const shown = game as unknown as { shown: number[]; scene(): { plates: string[]; pieces: { piece: number }[] } };
+    const geese = () => shown.shown.filter((piece) => piece === GOOSE).length;
+    const [, first, second] = CHAIN.at(-1)!.split('-').map(Number);
+    const touch = (cell: number) => {
+      const { x, y } = game.centre(cell);
+      tap(game, x, y);
+      advance(game, 2);
+    };
+    advance(game, 2);
+    const before = geese();
+    touch(first);
+    expect([geese(), shown.scene().pieces.filter(({ piece }) => piece === GOOSE).length, game.turn.value]).toEqual([before - 1, before - 1, 0]);
+    expect(shown.scene().plates).toEqual([fr.eaten(GEESE - before + 1, EATEN), fr.geese(before - 1)]);
+    // Taken back in the middle, the goose is there again.
+    press(game, 'secondary');
+    advance(game, 2);
+    expect(geese()).toBe(before);
+    touch(first);
+    touch(second);
+    expect([geese(), game.turn.value]).toEqual([before - 2, 1]);
+    expect(game.saves.value).toBe(CHAIN.join(' '));
   });
 
   it('goes back in all four ways', () => {

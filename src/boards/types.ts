@@ -12,8 +12,9 @@ import type { Strength } from './search';
 /** Side 0 starts and has the dark pieces, side 1 has the light ones. */
 export type Side = 0 | 1;
 
-/** One gesture of a move, on a cell of the board: a piece enters, a piece is chosen, it goes there, a piece of the other side leaves, or changes sides. */
-export interface Step { readonly does: 'place' | 'lift' | 'land' | 'take' | 'swap'; readonly cell: number }
+/** One gesture of a move, on a cell of the board: a piece enters, a piece is chosen, it goes there, a piece of the other side leaves, or changes sides. `over`: the piece
+ * that is jumped on the way leaves at once, before the next jump. */
+export interface Step { readonly does: 'place' | 'lift' | 'land' | 'take' | 'swap'; readonly cell: number; readonly over?: number }
 
 /** `reason` is a key of `texts.reasons`. `cells`: what decided, to be shown. */
 export interface End { readonly winner: Side | null; readonly reason: string; readonly cells?: readonly number[] }
@@ -81,8 +82,8 @@ export interface BoardGame<P extends Position = Position> {
   levels: Readonly<Record<LevelName, Strength | readonly [Strength, Strength]>>;
   /** What the side to play has to do now, after "À toi : ". `done` are the gestures already made. At most 24 letters. */
   ask(position: P, done: readonly Step[]): string;
-  /** Under the name of a side. */
-  plate(position: P, side: Side): string;
+  /** Under the name of a side. `done`: the gestures already made, which the position does not know yet. */
+  plate(position: P, side: Side, done: readonly Step[]): string;
   /** What the computer plays from memory, such as a fair first move: the search then looks at nothing. */
   opening?(position: P, random: () => number): number | null;
   /** Why a move is good, for the hint: at most 38 letters. */

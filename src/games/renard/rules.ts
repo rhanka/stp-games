@@ -37,11 +37,12 @@ export const QUIET_MOVES = 40;
 
 export const FOX = 1;
 export const GOOSE = 2;
-/** A step is where from and where to; a row of jumps, from this number on, is its ways in base 5, the first one in the lowest digit. */
+/**
+ * A step is where from and where to; a row of jumps, from this number on, is its ways in base 5, the first one in the lowest digit.
+ * A jump keeps the fox on rows and columns of the same parity, and each goose is jumped once: from there, 16 places at most can hold one. 16 digits of base 5 are below 2^53.
+ */
 const JUMPS = COUNT * COUNT;
 const BASE = WAYS.length + 1;
-/** Of a row of jumps: its number has to stay below 2^31. */
-const LONGEST = 9;
 
 /** Numbers that make the key of a position: one for each piece on each place, one for the side to play. */
 const noise = Array.from({ length: 80 }, (_, i) => {
@@ -116,7 +117,7 @@ export class Chase implements Position {
     const { at, fox } = this;
     const all: number[] = [];
     if (this.turn === 0) {
-      this.jumps(fox, 0, 1, 0, all);
+      this.jumps(fox, 0, 1, all);
       for (const to of toWay[fox]) if (to >= 0 && at[to] === 0) all.push(fox * COUNT + to);
       return all;
     }
@@ -129,10 +130,10 @@ export class Chase implements Position {
   }
 
   /** Every row of jumps, each one to its end; True when there is one from here. */
-  private jumps(from: number, code: number, unit: number, length: number, all: number[]): boolean {
+  private jumps(from: number, code: number, unit: number, all: number[]): boolean {
     const { at } = this;
     let went = false;
-    if (length < LONGEST) for (let way = 0; way < WAYS.length; way++) {
+    for (let way = 0; way < WAYS.length; way++) {
       const over = toWay[from][way];
       if (over < 0 || at[over] !== GOOSE) continue;
       const to = toWay[over][way];
@@ -140,7 +141,7 @@ export class Chase implements Position {
       went = true;
       at[over] = 0;
       const next = code + unit * (way + 1);
-      if (!this.jumps(to, next, unit * BASE, length + 1, all)) all.push(JUMPS + next);
+      if (!this.jumps(to, next, unit * BASE, all)) all.push(JUMPS + next);
       at[over] = GOOSE;
     }
     return went;
@@ -247,8 +248,9 @@ export class Chase implements Position {
     let at = this.fox;
     for (let code = move - JUMPS; code > 0; code = Math.floor(code / BASE)) {
       const way = (code % BASE) - 1;
-      at = toWay[toWay[at][way]][way];
-      steps.push({ does: 'land', cell: PLACES[at] });
+      const over = toWay[at][way];
+      at = toWay[over][way];
+      steps.push({ does: 'land', cell: PLACES[at], over: PLACES[over] });
     }
     return steps;
   }

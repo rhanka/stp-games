@@ -56,19 +56,50 @@ describe.each(boardGames.map((board) => [board.id, board] as const))('%s', (_, b
     expect(game.outcome.value).toBeNull();
   });
 
-  it('marks each place that it refuses, so that a second wrong touch is seen too', () => {
+  /** A round for two where the first two places refuse a touch. */
+  const refusing = () => {
     const game = start({ mode: 'duo', vue: '2d' });
     advance(game, 2);
-    const cells = Array.from({ length: board.size.columns * board.size.rows }, (_, cell) => cell).filter((cell) => board.isCell?.(cell) ?? true).slice(0, 2);
-    // Where a piece can enter, the first round fills the two places; the second finds them taken.
-    const seen = [...cells, ...cells].map((cell) => {
+    const places = Array.from({ length: board.size.columns * board.size.rows }, (_, cell) => cell).filter((cell) => board.isCell?.(cell) ?? true).slice(0, 2);
+    const touch = (cell: number) => {
       const { x, y } = game.centre(cell);
       tap(game, x, y);
       advance(game, 2);
-      return [game.status.value, drawn(game)];
-    }).slice(2);
-    expect(seen.map(([status]) => status)).toEqual([common.texts.notHere, common.texts.notHere]);
-    expect(seen[0][1]).not.toBe(seen[1][1]);
+      return drawn(game);
+    };
+    // Where a piece can enter, this fills them.
+    for (const cell of places) touch(cell);
+    // What was said of them is over.
+    press(game, 'left');
+    game.fit({ width: VIEW.width, height: VIEW.height, wide: false, over: { left: 0, right: 0 } });
+    return { game, places, touch };
+  };
+  const placeName = (cell: number) => common.texts.notHere(Math.floor(cell / board.size.columns) + 1, (cell % board.size.columns) + 1);
+
+  it('marks each place that it refuses, and says each refusal, the same place included', () => {
+    const { game, places: [one, two], touch } = refusing();
+    const said: string[] = [];
+    const stop = game.status.subscribe((status) => said.push(status));
+    said.length = 0;
+    const seen = [touch(one), touch(two), touch(two)];
+    stop();
+    expect(said.filter((text) => text.startsWith(placeName(one)) || text.startsWith(placeName(two)))).toEqual([placeName(one), placeName(two), `${placeName(two)} `]);
+    expect(seen[0]).not.toBe(seen[1]);
+    expect(seen[1]).toBe(seen[2]);
+  });
+
+  it.each<[string, (game: BoardRound) => void]>([
+    ['a turn of the view', ({ view }) => { view.turn({ key: 'right', phase: 'down' }); view.turn({ key: 'right', phase: 'up' }); }],
+    ['another view', ({ view }) => { view.show('3d'); view.show('2d'); }],
+    ['a new size', (game) => game.fit({ width: VIEW.width, height: VIEW.height, wide: false, over: { left: 0, right: 0 } })],
+    ['the keyboard', (game) => press(game, 'secondary')],
+  ])('no longer marks the refused place after %s, and the keyboard does not start from it', (_, change) => {
+    const { game, places: [one], touch } = refusing();
+    const marked = (game as unknown as { scene(): { aimed: number | null } });
+    touch(one);
+    expect(marked.scene().aimed).toBe(one);
+    change(game);
+    expect(marked.scene().aimed).toBeNull();
   });
 
   it('lets the computer start, and gives a whole turn back', () => {

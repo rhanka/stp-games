@@ -1,5 +1,5 @@
 import type { BoardGame, Step } from '../../boards/types';
-import { centreOf, layoutOf } from '../../boards/view';
+import { areaOf, centreOf, layoutOf } from '../../boards/view';
 import type { TutorialStep } from '../../core/contract';
 import { drawBox } from './box';
 import { piece } from './pieces';
@@ -10,12 +10,7 @@ import { drawFlat } from './view';
 import { drawSolid } from './view3d';
 
 const options = { mode: 'duo' }; // no move of the computer between two steps
-/** Around a place of the 2D board. */
-const around = (cell: number) => {
-  const layout = layoutOf(SIZE);
-  const { x, y } = centreOf(SIZE, layout, cell);
-  return { x: x - layout.cell / 2, y: y - layout.cell / 2, width: layout.cell, height: layout.cell };
-};
+const around = (cell: number) => areaOf(SIZE, cell);
 const { tutorial: told } = texts;
 const tutorial: TutorialStep[] = [
   { text: told.fox[0], keys: told.fox[1], start: { options }, target: around(31), action: 'move' },
@@ -55,7 +50,10 @@ export const board: BoardGame<Chase> = {
     if (left <= WARNED) return turn === 0 ? texts.hold(left) : texts.hurry(left);
     return turn === 0 ? texts.fox : last === 'lift' ? texts.walk : texts.goose;
   },
-  plate: (position, side) => (side === 0 ? texts.eaten(position.eaten, position.enough) : texts.geese(position.geese)),
+  plate({ eaten, enough, geese }, side, done) {
+    const now = done.filter(({ over }) => over !== undefined).length;
+    return side === 0 ? texts.eaten(eaten + now, enough) : texts.geese(geese - now);
+  },
   why: (position, move) => (isJump(move) ? texts.eats : guards(position, move) ? texts.guards : ''),
   achieves: (position, move) => (isJump(move) ? ['take'] : guards(position, move) ? ['guard'] : []),
   drawFlat,

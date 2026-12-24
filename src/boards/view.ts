@@ -127,6 +127,13 @@ export interface Scene {
 /** The middle of a cell in the 2D view. */
 export const centreOf = (size: BoardSize, { x, y, cell }: Layout, index: number) => ({ x: x + (index % size.columns) * cell, y: y + Math.floor(index / size.columns) * cell });
 
+/** Around a cell of the board of an upright box, in the 2D view: a target of the tutorial. */
+export function areaOf(size: BoardSize, index: number): Area {
+  const layout = layoutOf(size);
+  const { x, y } = centreOf(size, layout, index);
+  return { x: x - layout.cell / 2, y: y - layout.cell / 2, width: layout.cell, height: layout.cell };
+}
+
 /** The frame of the board and its ground; `radius` rounds the corners. */
 export function drawPanel(r: Renderer, size: BoardSize, { x, y, cell }: Layout, ground: Color, radius = 3): void {
   const [left, top, width, height] = [x - cell / 2, y - cell / 2, cell * size.columns, cell * size.rows];

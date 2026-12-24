@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import family from '../../docs/BOARD_FAMILY.md?raw';
 import { createRandom, randomInt } from '../core/random';
 import { NODES_PER_STEP, strengthOf } from './game';
 import { Thinker } from './search';
@@ -11,6 +12,9 @@ import { type Player, boardGames, faultsOf, measure } from './testing';
 
 const { MATCH, ROUNDS = '60', SEED = '1' } = process.env;
 const PAIRS: readonly (readonly [Player, Player])[] = [['enfant', 'facile'], ['enfant', 'moyen'], ['moyen', 'facile'], ['difficile', 'moyen'], ['difficile', 'difficile']];
+
+/** The document is in English, and names the games in French. */
+const titles: Readonly<Record<string, string>> = { moulin: 'Le moulin', renard: 'Le renard et les oies' };
 
 describe.each(boardGames.map((game) => [game.id, game] as const))('%s', (id, game) => {
   it('takes every move back, and tells its moves apart', () => {
@@ -33,6 +37,14 @@ describe.each(boardGames.map((game) => [game.id, game] as const))('%s', (id, gam
       }
     }
   });
+
+  // Always the same rounds: the margin is for a smaller number of them than in the document.
+  it.each([['facile', 0], ['moyen', 1]] as const)('leaves a child the share that docs/BOARD_FAMILY.md says, at the level %s', (level, column) => {
+    const line = family.split('\n').find((text) => text.startsWith(`| ${titles[id]} |`))!;
+    const said = Number(line.split('|')[column + 2]) / 100;
+    const { share } = measure(game, 'enfant', level, 100, 1);
+    expect(Math.abs(share - said), `${share} for ${said}`).toBeLessThanOrEqual(0.12);
+  }, 120_000);
 
   it.runIf(MATCH === id)('measures its levels', () => {
     for (const [strong, weak] of PAIRS) console.log(id, strong, weak, JSON.stringify(measure(game, strong, weak, Number(ROUNDS), Number(SEED))));
