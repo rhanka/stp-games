@@ -3,7 +3,23 @@ import type { Color, Renderer } from '../../gl/types';
 import type { Later } from '../../narrative/game';
 import { bend, blend, faded, glow, grain, ink, oval, planks, shadeAcross, shadeDown, strand, vignette, WORLD } from '../../narrative/paint';
 import type { Picture, Seen } from '../../narrative/picture';
-import { boat, BRASS, child, curtain, DARK, elephant, icons, letters, PAPER, paper, RED, room, SHADE, SHINE, spotlight, sun, swan, WALL, WIDE, WOOD } from './pictures';
+import { boat, BRASS, child, curtain, DARK, elephant, icons, letters, PAPER, paper, RED, room, SHADE, SHINE, spotlight, swan, WALL, WIDE, WOOD } from './pictures';
+
+/** `half`: 1 the right half, -1 the left one, 0 both. */
+function sun(r: Renderer, x: number, y: number, s: number, color: Color, half = 0) {
+  for (let i = 0; i < 12; i++) {
+    const angle = ((i + 0.5) / 12) * Math.PI * 2;
+    const [a, b] = [Math.sin(angle), -Math.cos(angle)];
+    if (half && Math.sign(a) !== half) continue;
+    r.poly([x + a * 17 * s - b * 3 * s, y + b * 17 * s + a * 3 * s, x + a * 28 * s, y + b * 28 * s, x + a * 17 * s + b * 3 * s, y + b * 17 * s - a * 3 * s], color);
+  }
+  const points: number[] = [];
+  for (let i = 0; i <= 24; i++) {
+    const angle = half ? half * (i / 24) * Math.PI : (i / 24) * Math.PI * 2;
+    points.push(x + Math.sin(angle) * 14 * s, y - Math.cos(angle) * 14 * s);
+  }
+  r.poly(points, color);
+}
 
 const [GLASS_RED, GLASS_BLUE] = [ink('#e2574c'), ink('#4f86e0')];
 

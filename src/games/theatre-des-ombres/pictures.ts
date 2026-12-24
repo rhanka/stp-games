@@ -38,21 +38,6 @@ export const swan: Shape = (r, x, y, s, color) => {
   oval(r, x - 13.5 * s, y - 34 * s, 5.4 * s, 4 * s, color, 0.3);
   r.poly([x - 17 * s, y - 36 * s, x - 26 * s, y - 31 * s, x - 17 * s, y - 31.5 * s], color);
 };
-/** `half`: 1 the right half, -1 the left one, 0 both. */
-export function sun(r: Renderer, x: number, y: number, s: number, color: Color, half = 0) {
-  for (let i = 0; i < 12; i++) {
-    const angle = ((i + 0.5) / 12) * Math.PI * 2;
-    const [a, b] = [Math.sin(angle), -Math.cos(angle)];
-    if (half && Math.sign(a) !== half) continue;
-    r.poly([x + a * 17 * s - b * 3 * s, y + b * 17 * s + a * 3 * s, x + a * 28 * s, y + b * 28 * s, x + a * 17 * s + b * 3 * s, y + b * 17 * s - a * 3 * s], color);
-  }
-  const points: number[] = [];
-  for (let i = 0; i <= 24; i++) {
-    const angle = half ? half * (i / 24) * Math.PI : (i / 24) * Math.PI * 2;
-    points.push(x + Math.sin(angle) * 14 * s, y - Math.cos(angle) * 14 * s);
-  }
-  r.poly(points, color);
-}
 /** A child who waves a little. `hat`: that of Filoche, with its feather. */
 export function child(r: Renderer, x: number, y: number, s: number, color: Color, time: number, hat = false) {
   const lean = Math.sin(time * 0.8) * 0.8 * s;
