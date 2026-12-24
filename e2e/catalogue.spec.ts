@@ -13,6 +13,7 @@ const expectPainted = (page: Page, variable: '--g-picture' | '--g-shade', name: 
   expect.poll(() => page.locator('.g-place').evaluate((element, key) => getComputedStyle(element).getPropertyValue(key), variable))
     .toMatch(new RegExp(`/${name}-[^/]*dark-[\\w-]{8}\\.webp"\\)$`));
 
+const titles = (page: Page) => page.locator('a.card h3');
 const pinned = (page: Page) => page.getByRole('region', { name: 'Épinglés', exact: true }).locator('a.card h3');
 /** One button only: on the page of a game, or in the search, where each game has one box. */
 const pin = (page: Page, title: string) => page.getByRole('button', { name: `Épingler ${title}`, exact: true });
@@ -127,6 +128,11 @@ test.describe('catalogue on a phone', () => {
     await expect(marks).toHaveCount(count - 1);
     await expect(page.locator(`a.card[href="${address}"] .g-new`)).toHaveCount(0);
     await expect(cards.first()).toHaveAttribute('href', address);
+    // The search marks the same games.
+    await page.getByRole('link', { name: 'Rechercher' }).tap();
+    await expect(page.locator('.g-grid .g-new')).toHaveCount(count - 1);
+    await expect(page.locator(`.g-grid a.card[href="${address}"]`)).toBeVisible();
+    await expect(page.locator(`.g-grid a.card[href="${address}"] .g-new`)).toHaveCount(0);
   });
 
   test('pins by touch, on a card and on the page of a game, then erases', async ({ page }) => {
@@ -200,7 +206,7 @@ test.describe('catalogue on a desktop', () => {
     const search = page.getByRole('searchbox', { name: 'Rechercher' });
     await expect(search).toBeFocused();
     await search.fill('MEMOIRE');
-    await expect(pinned(page)).toHaveText(['Paires']);
+    await expect(titles(page)).toHaveText(['Paires']);
     await expect(page.locator('.count')).toHaveText('1 jeu');
     await search.fill('zzz');
     await expect(page.locator('.count')).toHaveText('Aucun jeu trouvé');
