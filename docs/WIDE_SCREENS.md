@@ -173,11 +173,11 @@ the camera is. In 3D it already had the whole screen, and there it has a camera 
 
 ### Logic grids
 
-Tableau caché and Un chat par jardin, by `src/grids/layout.ts`. The grid has all the height, in the middle, with the brushes at its left and the buttons at its right.
+Les toits en vue, Tableau caché and Un chat par jardin, by `src/grids/layout.ts`. The grid has all the height, in the middle, with the brushes at its left and the buttons at its right.
 
-- **Phone on its side**: the buttons of the view take the whole height at the right, 100 px wide. So all that is touched is at the left, in three rows under the capsule, and the grid
-  stands between the two. Buttons have 44 px and letters 12 px from 568 x 320 on; `src/grids/family.ts` holds it for each game, in a round and in a lesson.
-- **Not covered**: there is one row for the brushes on such a phone, which is right for two of them. A game with more needs its own place for them.
+- **Phone on its side**: the buttons of the view take the whole height at the right, 100 px wide. So all that is touched is at the left, in three or four rows under the capsule, and the grid
+  stands between the two. Buttons have 44 px and letters 12 px from 568 x 320 on; `src/grids/family.ts` holds it for each game, in a round and in a lesson, with each number of brushes that it has.
+- **More than two brushes**: three in a row, up to seven. The seventh stands beside the hint, and the arrow that takes a move back is then without its word.
 - **Fair play**: nothing moves by itself, and nothing comes.
 
 ### Quart de tour

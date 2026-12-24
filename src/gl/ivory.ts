@@ -79,10 +79,10 @@ export function drawUndo(r: Renderer, box: ButtonBox, look: ButtonLook, pressed 
   const ink = inkOf(r.theme, look);
   const arrow = ARROW * size;
   const wide = r.measureText(word, size, BOLD);
-  const x = box.x + (box.width - arrow - AFTER * size - wide) / 2;
+  const x = box.x + (box.width - arrow - (word ? AFTER * size + wide : 0)) / 2;
   const head = arrow * 0.42;
   r.line(x, y, x + arrow, y, 2, ink);
   r.line(x, y, x + head, y - head, 2, ink);
   r.line(x, y, x + head, y + head, 2, ink);
-  r.text(word, x + arrow + AFTER * size + wide / 2, y, size, ink, BOLD);
+  if (word) r.text(word, x + arrow + AFTER * size + wide / 2, y, size, ink, BOLD);
 }
