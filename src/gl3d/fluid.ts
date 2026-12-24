@@ -231,7 +231,7 @@ export class FluidRenderer extends SteppedRenderer {
   /** A picture drawn at once, then one drawn in bands, have been seen to hold something on this device. */
   private readonly proved = [false, false];
   /** A look at a picture that the graphics card has not answered yet. A round makes a few: the browser frees them. */
-  private proof: { way: number; end: WebGLSync } | null = null;
+  private proof: { way: number; end: WebGLSync; pixels: WebGLBuffer } | null = null;
   override readonly coarse = true;
   private sheets: Sheets | null = null;
   private lay: Program | null = null;
@@ -262,10 +262,6 @@ export class FluidRenderer extends SteppedRenderer {
     // Those of a lost context are gone with it.
     this.sheets = this.lay = this.rich = this.made = this.proof = null;
     this.proved?.fill(false);
-    // The place of the answers to `look`. Nothing else reads pixels, so it stays bound.
-    const { gl } = this;
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.PIXEL_PACK_BUFFER, 8, gl.STREAM_READ);
     super.setup();
   }
 
@@ -282,7 +278,7 @@ export class FluidRenderer extends SteppedRenderer {
   }
 
   private drop() {
-    this.proof = null;
+    this.forget();
     this.sheets?.dispose();
     this.sheets = this.made = null;
   }
@@ -338,7 +334,7 @@ export class FluidRenderer extends SteppedRenderer {
     this.hear(sheets);
     const follows = () => slide(slides[1], sheets.shown.projection, now) && eye.view.every((value, i) => Math.abs(value - sheets.shown.view[i]) < 1e-5);
     if (!this.made || !this.sameThings(this.made) || !follows()) {
-      this.proof = null; // of a picture that nobody will see
+      this.forget(); // it was for a picture that nobody will see
       this.make();
       this.drawStill(true, 0, sheets.height, place);
       this.band = BANDS;
@@ -385,6 +381,10 @@ export class FluidRenderer extends SteppedRenderer {
   private look(way: number, sheet: Sheet, width: number, height: number) {
     const { gl } = this;
     if (!this.follow(sheet)) return;
+    // Nothing else reads pixels, so it stays bound until it is gone. A new one is full of 0: what could not be read is empty as well.
+    const pixels = gl.createBuffer();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pixels);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, 8, gl.STREAM_READ);
     const read = (at: number) => gl.readPixels(width >> 1, height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, at);
     gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.frame);
     read(0);
@@ -396,8 +396,15 @@ export class FluidRenderer extends SteppedRenderer {
     gl.clearDepth(1);
     gl.disable(gl.DEPTH_TEST); // as a picture finds it
     read(4);
-    const end = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    this.proof = end && { way, end };
+    this.proof = { way, pixels, end: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)! };
+  }
+
+  /** Whatever the answer is. */
+  private forget() {
+    if (!this.proof) return;
+    this.gl.deleteSync(this.proof.end);
+    this.gl.deleteBuffer(this.proof.pixels);
+    this.proof = null;
   }
 
   /** The answer to `look`, once it is there. Throws when the picture is empty: the screen would be black. */
@@ -406,7 +413,7 @@ export class FluidRenderer extends SteppedRenderer {
     if (!proof || gl.clientWaitSync(proof.end, gl.SYNC_FLUSH_COMMANDS_BIT, 0) === gl.TIMEOUT_EXPIRED) return;
     const pixels = new Uint32Array(2);
     gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, pixels);
-    this.proof = null;
+    this.forget();
     if (gl.isContextLost()) return;
     // The background of a scene is opaque, so never 0. Then the violet, whose bytes are the same from both ends.
     if (!pixels[0] || pixels[1] === 0xffff00ff) throw new Error('still picture: empty');

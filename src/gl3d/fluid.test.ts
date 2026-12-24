@@ -243,6 +243,40 @@ describe('a still picture under the best level', () => {
     expect(frame()).toMatchObject({ screen: 3, laid: false });
   });
 
+  it.each([['the first picture', 1], ['the one in bands', 3], ['the first one of a new size', 5]])('is left out when nothing at all can be read of %s, whatever was read before', (_, from) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let reads = 0;
+    const { frame, state, renderer } = open(3, { call: 'readPixels', when: () => ++reads >= from, silent: true, nothing: true, error: 'INVALID_OPERATION' });
+    frame();
+    frame();
+    state.sun = 1;
+    for (let i = 0; i < BANDS + FADE + 3; i++) frame();
+    renderer.resize(120, 240, 2);
+    for (let i = 0; i < 3; i++) frame();
+    expect(frame()).toMatchObject({ screen: 3, still: 0, laid: false });
+  });
+
+  it.each([['is heard', false], ['never comes', true]])('leaves nothing behind when the answer %s', (_, never) => {
+    let late = never;
+    const { frame, state, renderer, calls } = open(3, { call: '', late: () => late });
+    const all: string[] = [];
+    const some = (frames: number) => { for (let i = 0; i < frames; i++) all.push(...frame().calls); };
+    some(4);
+    state.sun = 1;
+    some(BANDS + 2);
+    state.look = { ...state.look, set: 'b' };
+    some(4);
+    renderer.resize(120, 240, 2);
+    some(4);
+    calls.length = 0;
+    renderer.dispose();
+    all.push(...calls.map(({ name }) => name));
+    const count = (name: string) => all.filter((one) => one === name).length;
+    expect(count('fenceSync')).toBeGreaterThan(2);
+    expect(count('deleteSync')).toBe(count('fenceSync'));
+    expect(count('deleteBuffer')).toBeGreaterThanOrEqual(count('createBuffer'));
+  });
+
   it('never leaves the canvas cut when a band cannot be drawn', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     let cut = false;

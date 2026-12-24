@@ -22,7 +22,7 @@ const TOLD = 1.6;
 const OVER = 0.6;
 /** From 3D to 2D and back: the ball waits. */
 const CROSSING = 0.25;
-/** Seconds of the round that the ball waits at the most, while the 3D view finds the pictures that the device can draw. */
+/** Seconds that the balls of one round wait at the most, all together, while the 3D view finds the pictures that the device can draw. */
 const LOOK = 2;
 
 /**
