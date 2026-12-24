@@ -134,6 +134,11 @@ export function recordSolid(module: GameModule, evening: Theme): Solid {
       draw();
       now = before;
     },
+    behind(draw) {
+      const from = solid.parts.length;
+      draw();
+      (solid.behind ??= []).push(...solid.parts.slice(from).map((_, i) => from + i));
+    },
     view: viewOf(game, area, module.meta.view),
   };
   try {

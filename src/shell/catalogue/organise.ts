@@ -1,8 +1,10 @@
 // Order, groups and search of the catalogue: no DOM here.
+import type { Age } from '../../core/ages';
 import { CATEGORIES } from '../../core/categories';
 import type { Energy, GameMeta } from '../../core/contract';
 import { locale } from '../../core/i18n';
 import { t } from '../learning/texts';
+import { ageName, suits } from './age';
 import type { CardMeta, GameCard } from './card';
 import type { Preferences } from './preferences';
 import { texts } from './texts';
@@ -29,6 +31,8 @@ const labels = texts.categories;
 
 export const FOR_TWO = labels.two;
 const UNSORTED = labels.others;
+/** The categories that have parts. */
+const LARGER: readonly string[] = CATEGORIES.flatMap((one) => ('of' in one ? labels[one.of] : []));
 /** Every label, in display order. */
 const ALL_LABELS = [...CATEGORIES.map(({ id }) => labels[id]), FOR_TWO, UNSORTED];
 
@@ -45,6 +49,9 @@ export function categoryLabels(meta: CardMeta): string[] {
   return own.length > 0 ? own : [UNSORTED];
 }
 
+/** The larger categories of a game that says a part of one: only the search knows them. */
+const largerLabels = ({ categories = [] }: CardMeta) => CATEGORIES.flatMap((one) => ('of' in one && categories.includes(one.id) ? labels[one.of] : []));
+
 /** Lower case, without accents or punctuation. */
 export function normalise(text: string): string {
   return text
@@ -57,9 +64,9 @@ export function normalise(text: string): string {
     .trim();
 }
 
-/** True when every word of the query is in the title, the summary, the learning, the categories or the educational tag. */
+/** True when every word of the query is in the title, the summary, the learning, the categories, larger ones too, or the educational tag. */
 export function matches(meta: CardMeta, query: string): boolean {
-  const text = normalise([meta.title, meta.summary, meta.learning, ...categoryLabels(meta), isEducational(meta) ? t().tag : ''].join(' '));
+  const text = normalise([meta.title, meta.summary, meta.learning, ...categoryLabels(meta), ...largerLabels(meta), isEducational(meta) ? t().tag : ''].join(' '));
   return normalise(query).split(' ').every((word) => text.includes(word));
 }
 
@@ -71,11 +78,18 @@ export function suggest(games: readonly GameCard[], played: Preferences['played'
     .slice(0, 3);
 }
 
-/** True when the game has this label, or when none is asked. */
-export const inCategory = (meta: CardMeta, label: string | null) => label === null || categoryLabels(meta).includes(label);
+/** True when the game has this label, or a part of it, or when none is asked. */
+export const inCategory = (meta: CardMeta, label: string | null) => label === null || categoryLabels(meta).includes(label) || largerLabels(meta).includes(label);
 
 /** The labels that at least one game has, in display order. */
 export const labelsOf = (games: readonly GameCard[]) => ALL_LABELS.filter((label) => games.some(({ meta }) => inCategory(meta, label)));
+
+/** The labels whose shelf has this game: a larger category leaves its own to the others, and keeps those that have no other. */
+export function shelfLabels(meta: CardMeta): string[] {
+  const all = categoryLabels(meta);
+  const own = all.filter((label) => !LARGER.includes(label) && label !== FOR_TWO);
+  return own.length > 0 ? all.filter((label) => !LARGER.includes(label)) : all;
+}
 
 /** The game shown at the top of the catalogue: another one each week, the same for everybody, without asking any server. */
 export function pickFeatured(games: readonly GameCard[], now: number): GameCard | undefined {
@@ -110,8 +124,11 @@ export const lastArrived = (games: readonly GameCard[]) => {
   return games.filter((game) => arrival(game) === last);
 };
 
+/** The name of a group as the id of an element: `aria-labelledby` takes a space for the end of an id. */
+const groupId = (label: string) => `category-${normalise(label).replaceAll(' ', '-')}` as const;
+
 export interface Group {
-  id: 'new' | 'pinned' | 'all' | `category-${string}`;
+  id: 'new' | 'pinned' | 'all' | 'age' | `category-${string}`;
   title: string;
   games: GameCard[];
 }
@@ -141,7 +158,7 @@ export function arrange(
   if (sort === 'category') {
     for (const title of ALL_LABELS) {
       const members = others.filter(({ meta }) => categoryLabels(meta).includes(title));
-      groups.push({ id: `category-${normalise(title)}`, title, games: members });
+      groups.push({ id: groupId(title), title, games: members });
     }
   } else {
     // The sort is stable: games never played, or not rated, stay in alphabetical order, after the others.
@@ -172,16 +189,20 @@ const ALONE = CATEGORIES.filter((category) => 'alone' in category).map(({ id }) 
 
 /**
  * The rows of the first page: the new games, the pinned ones, then the categories, in the order chosen by the player inside each one. A new or a pinned game
- * also keeps its place in its categories, so that nothing moves under the finger that pins it.
+ * also keeps its place in its categories, so that nothing moves under the finger that pins it. With an age, its games have the first row and come first in
+ * every other one; no game leaves its rows.
  */
-export function shelves(games: readonly GameCard[], preferences: Preferences, starsOf?: (gameId: string) => number): ShelfRow[] {
+export function shelves(games: readonly GameCard[], preferences: Preferences, starsOf?: (gameId: string) => number, age?: Age): ShelfRow[] {
   const sort = preferences.sort === 'category' ? 'name' : preferences.sort;
   const sorted = arrange(games, '', { ...preferences, pinned: [], sort }, false, starsOf).groups.flatMap((group) => group.games);
+  const fits = ({ meta }: GameCard) => Number(suits(meta, age));
+  if (age) sorted.sort((a, b) => fits(b) - fits(a));
+  const fit = age ? sorted.filter(fits) : [];
   const pinned = preferences.pinned.flatMap((id) => sorted.find(({ meta }) => meta.id === id) ?? []);
   const rows = labelsOf(games).map((label): ShelfRow => {
-    const members = sorted.filter(({ meta }) => inCategory(meta, label));
-    return { id: `category-${normalise(label)}`, title: label, games: members, total: members.length, more: null };
-  });
+    const members = sorted.filter(({ meta }) => shelfLabels(meta).includes(label));
+    return { id: groupId(label), title: label, games: members, total: members.length, more: null };
+  }).filter(({ total }) => total > 0); // the games of a larger category can all be on other shelves
   const small = rows.filter(({ title, total }) => total < ROW_LEAST && !ALONE.includes(title));
   if (small.length > 1) {
     const together = sorted.filter((game) => small.some((row) => row.games.includes(game)));
@@ -190,14 +211,15 @@ export function shelves(games: readonly GameCard[], preferences: Preferences, st
       id: 'category-together', title: [first, ...others.map((title) => title.toLowerCase())].join(', '), games: together, total: together.length, more: null,
     });
   }
-  // A row too long keeps the games of the player, then the latest ones. Their order stays the one of the row.
+  // A row too long keeps the games of the age, then those of the player, then the latest ones. Their order stays the one of the row.
   const own = ({ meta }: GameCard) => Number(preferences.pinned.includes(meta.id) || preferences.played[meta.id] > 0);
   const short = (members: GameCard[]) => {
-    const kept = new Set([...members].sort((a, b) => own(b) - own(a) || latestFirst(a, b)).slice(0, ROW_LIMIT));
+    const kept = new Set([...members].sort((a, b) => fits(b) - fits(a) || own(b) - own(a) || latestFirst(a, b)).slice(0, ROW_LIMIT));
     return members.filter((game) => kept.has(game));
   };
   const latest = newest(games);
   return [
+    ...(age ? [{ id: 'age' as const, title: ageName(age), games: fit, total: fit.length, more: null }] : []),
     { id: 'new' as const, title: texts.newGames, games: latest, total: latest.length, more: null },
     { id: 'pinned' as const, title: texts.pinned, games: pinned, total: pinned.length, more: null },
     ...rows.filter((row) => small.length < 2 || !small.includes(row)),

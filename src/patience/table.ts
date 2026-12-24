@@ -1,0 +1,144 @@
+/**
+ * Where everything lies, in the logical units of the 2D view. A game gives the place of each pile; the 3D view stretches the same plan, so that
+ * a game writes it once.
+ */
+import type { GameShape, Rect } from '../core/contract';
+import type { Mark } from './figures';
+import type { State } from './rules';
+
+/** At 360 x 640 one unit is 336 / 360 CSS px: 13 units are the smallest text, 48 the smallest button. */
+export const VIEW = { width: 360, height: 486 };
+export const CARD = { width: 48, height: 66 };
+/** No card goes further down. */
+export const BOTTOM = 431;
+/** From one column to the next, and the left edge of the first of seven: the widest table there is. */
+export const PITCH = 51;
+export const LEFT = 3;
+export const TOP = 5;
+/** Reach around a card, 22 CSS px at 360 x 640. */
+export const AIM = 24;
+/** What is seen of a card in a column, at most. */
+const OPEN = 30;
+
+export interface Place {
+  /** What the tutorial calls it (`to-cell`), and the text of a card that goes there while it is empty. */
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+  /** The cards go down the table, one over another. Otherwise they lie in a pile, and the last one hides the others. */
+  readonly column?: true;
+  /** Nothing is drawn there once it is empty. */
+  readonly bare?: true;
+  /** Cards that leave the round go there: a tap sends them at once, and nobody takes them back. */
+  readonly exit?: true;
+  /** Says what the place is for, while it is empty: drawn around `cx`, `cy` on both tables, some 26 units large. */
+  readonly mark?: Mark;
+  /** The piles whose cards lie on this one. */
+  readonly under?: readonly number[];
+  /** How many cards lean one on the other up to this one, for a pile that covers others, and how far they are from each other. */
+  readonly lean?: { readonly level: number; readonly step: number };
+  /** Of the stand under it, in metres of the 3D view. */
+  readonly rise?: number;
+  /** Where cards may be let go for it, when this is larger than the place. */
+  readonly zone?: Rect;
+}
+
+export type ButtonId = 'undo' | 'middle' | 'hint';
+export const BUTTON = { width: 114, height: 48, y: 435 };
+export const BUTTONS: readonly ButtonId[] = ['undo', 'middle', 'hint'];
+
+/** The table in the box of the moment, for the 2D view, and the buttons of both views. */
+export interface Plan {
+  readonly width: number;
+  readonly places: readonly Place[];
+  readonly buttons: Readonly<Record<ButtonId, Rect>>;
+  /** The columns go apart from the middle, by this much, where a screen held flat leaves room for it. */
+  readonly middle: number;
+  readonly stretch: number;
+  /** The button in the middle takes the place of the hint, which has nothing to say then: beside a table there is room for two. */
+  readonly swaps: boolean;
+}
+/** Height of the box on a screen held flat: that of the table. docs/WIDE_SCREENS.md */
+export const WIDE = { height: 436 };
+const TABLE = 7 * PITCH;
+/** What each button takes beside the table. */
+const ASIDE = 122;
+
+type Shape = Pick<GameShape, 'width' | 'height' | 'wide'> & Partial<Pick<GameShape, 'over'>>;
+/** `pixels`: CSS pixels of a unit on this screen. The buttons keep 44 of them. */
+export function planOf(places: readonly Place[], { width, height, wide, over }: Shape, pixels = 1): Plan {
+  const middle = width / 2;
+  const tall = Math.max(BUTTON.height, 44 / pixels);
+  if (!wide) {
+    const box = (i: number) => ({ x: LEFT + i * (BUTTON.width + 6), y: Math.min(BUTTON.y, height - tall), width: BUTTON.width, height: tall });
+    return { width, places, buttons: { undo: box(0), middle: box(1), hint: box(2) }, middle, stretch: 1, swaps: false };
+  }
+  const stretch = Math.max(1, Math.min(1.25, (width - 2 * ASIDE) / TABLE));
+  const size = { width: Math.min((BUTTON.width * tall) / BUTTON.height, (width - TABLE * stretch) / 2 - 8), height: tall };
+  const x = (left: number) => middle + (left - VIEW.width / 2) * stretch;
+  const y = height - 5 - tall;
+  // On a small phone the buttons of the view take all the height at the right: ours are then one over the other, at the left.
+  const hint = y < (over?.right ?? 0) - 8 / pixels ? { x: 5, y: y - tall - 8, ...size } : { x: width - 5 - size.width, y, ...size };
+  return {
+    width, middle, stretch, swaps: true, buttons: { undo: { x: 5, y, ...size }, middle: hint, hint },
+    places: places.map((place) => ({ ...place, x: x(place.x + CARD.width / 2) - CARD.width / 2, zone: place.zone && { ...place.zone, x: x(place.zone.x), width: place.zone.width * stretch } })),
+  };
+}
+
+/** 0 inside the box. */
+const distance = ({ x: left, y: top, width, height }: Rect, x: number, y: number) =>
+  Math.hypot(Math.max(left - x, 0, x - left - width), Math.max(top - y, 0, y - top - height));
+
+/** The button under a position. The one in the middle is not always there. */
+export const buttonAt = ({ buttons }: Plan, x: number, y: number, middle: boolean): ButtonId | null =>
+  BUTTONS.find((id) => (id !== 'middle' || middle) && distance(buttons[id], x, y) === 0) ?? null;
+
+/** From one card of a column to the next: the longest ones are pressed together. */
+export const stepIn = (place: Place, count: number) => (place.column ? Math.min(OPEN, (BOTTOM - place.y - CARD.height) / Math.max(1, count - 1)) : 0);
+/** Top edge of a card; one past the last is the place of the next one. */
+export const cardY = (place: Place, count: number, index: number) => place.y + index * stepIn(place, Math.max(count, index + 1));
+
+/** Which part of a table is meant: a pile, and the card that is seen there; -1 when the pile is empty. */
+export interface Spot { readonly pile: number; readonly index: number }
+
+const areaOf = (place: Place): Rect => (place.column
+  ? { x: place.x - 1.5, y: place.y - 6, width: PITCH, height: BOTTOM - place.y + 6 }
+  : { x: place.x - 1.5, y: place.y - 1.5, width: PITCH, height: CARD.height + 3 });
+
+const isThere = (places: readonly Place[], { piles }: State, pile: number) => piles[pile].length > 0 || !places[pile].bare;
+
+/** The pile under a point, the last one first since it lies on the others; else the nearest one within reach. */
+export function spotAt(places: readonly Place[], state: State, x: number, y: number): Spot | null {
+  let pile = -1;
+  let nearest = AIM;
+  for (let i = places.length - 1; i >= 0; i--) {
+    if (!isThere(places, state, i)) continue;
+    const away = distance(areaOf(places[i]), x, y);
+    if (away >= nearest) continue;
+    pile = i;
+    nearest = away;
+    if (away === 0) break;
+  }
+  if (pile < 0) return null;
+  const { length } = state.piles[pile];
+  if (!places[pile].column) return { pile, index: length - 1 };
+  // Far under the last card, a column does not answer: the cloth turns the table there.
+  if (y > cardY(places[pile], length, Math.max(0, length - 1)) + CARD.height + AIM) return null;
+  return { pile, index: length === 0 ? -1 : Math.max(0, Math.min(length - 1, Math.floor((y - places[pile].y) / stepIn(places[pile], length)))) };
+}
+
+/** The pile, among those that are allowed, nearest to the middle of a card in hand. */
+export function aimedAt(places: readonly Place[], from: number, targets: readonly number[], x: number, y: number): number | null {
+  if (distance(areaOf(places[from]), x, y) === 0 && !places[from].under) return null;
+  let best: number | null = null;
+  let nearest = Infinity;
+  for (const target of targets) {
+    const place = places[target];
+    const away = distance(place.zone ?? areaOf(place), x, y);
+    if (away > AIM) continue;
+    // Between two that are as near, the one whose middle is.
+    const score = away * 100 + Math.hypot(place.x + CARD.width / 2 - x, place.column ? 0 : place.y + CARD.height / 2 - y);
+    if (score < nearest) [best, nearest] = [target, score];
+  }
+  return best;
+}

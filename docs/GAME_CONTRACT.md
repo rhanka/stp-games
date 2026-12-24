@@ -10,6 +10,7 @@ No game engine, no other runtime dependency, no Python.
 | `src/core/` | foundation lane: contract types, loop, input, session, random generator |
 | `src/gl/` | foundation lane: shared WebGL2 renderer |
 | `src/gl3d/` | 3D lane: shared low-poly renderer, cameras and picking; `board/` is shared by the board games |
+| `src/boards/` | board family lane: the common engine of the games on squares, holes and points, [BOARD_FAMILY.md](BOARD_FAMILY.md) |
 | `src/voice/` | foundation lane: the voice of the games that speak, [VOICE.md](VOICE.md) |
 | `src/shell/` | foundation lane: catalogue, game page, pause, theme |
 | `src/pwa/`, `public/` | installable lane: installation, offline support, icons |
@@ -178,10 +179,12 @@ export interface GameModule {
 import type { GameLook } from '../../core/look';
 
 export const look: GameLook = {
+  ages: ['7-10', '11-14', '15'],   // the bands of age it suits, side by side; every game says them: docs/AGES.md
   since: '0.2.17',                 // the version it arrives in: the latest games are on the shelf "Nouveautés"
   on: '2026-12-23',                // the day, about: its box says "Nouveau" for a month at most
   band: '#255a30',                 // the band of its box, on which white reads at 7:1 or more; without it, a colour of the house, always the same
   place: 'garden',                 // without it, the table of the living room
+  figure: true,                    // the things of its box stand on its start page: for a game without three levels, whose characters stand there
   music: 'ruisseau',               // docs/MUSIC.md; without it, the game is silent and shows no button for the sound
   musicAt: { marche: 'fanfare' },  // only for places of the game with a music of their own
 };
@@ -189,7 +192,7 @@ export const look: GameLook = {
 
 ### The box of a game
 
-`cover.box` draws what the player sees on the shelf. The kit is in `src/core/box.ts`: `room` (ground, far colour, eye, night), `block`, `ball`, `turned`, `cut`, `rod`, `group`, and `view`, the 2D view of the game.
+`cover.box` draws what the player sees on the shelf. The kit is in `src/core/box.ts`: `room` (ground, far colour, eye, night), `block`, `ball`, `turned`, `cut`, `rod`, `group`, `behind` (what only the box has, such as a sun far away: the `figure` of `look.ts` is without it), and `view`, the 2D view of the game.
 
 ```ts
 cover: {

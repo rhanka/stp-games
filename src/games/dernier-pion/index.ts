@@ -80,7 +80,7 @@ export default createTileGame({
     summary: texts.summary,
     learning: texts.learning,
     rules: [...texts.rules],
-    categories: ['reflexion'],
+    categories: ['plateaux'],
     educational: true,
     tutorial: [
       { ...tutorial[0], start: { prepared: FIRST }, target: cell(1, 2), action: 'choose' },

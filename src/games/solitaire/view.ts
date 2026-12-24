@@ -3,7 +3,8 @@ import { mix, withAlpha } from '../../gl/color';
 import { drawButton, drawUndo, inkOf } from '../../gl/ivory';
 import type { Color, Renderer } from '../../gl/types';
 import { drawInset, woodsOf } from '../../gl/wood';
-import { drawAgain, drawBack, drawFace, drawSuit, drawTurning, type FaceOptions, type Frame, RADIUS } from './cards';
+import { drawAgain, drawSuit } from '../../patience/figures';
+import { drawBack, drawFace, drawTurning, type FaceOptions, type Frame, RADIUS } from './cards';
 import { BUTTON, type ButtonId, buttonX, CARD, columnX, foundationX, landingOf, PITCH, type Placement, STOCK, TABLEAU_Y, TOP_Y, VIEW, WASTE } from './layout';
 import { type Card, cardOf, type State, type Suit, SUITS, suitOf, type Target } from './rules';
 

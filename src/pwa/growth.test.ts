@@ -32,7 +32,7 @@ function writeGame(directory: string, index: number) {
   // As dark as the colours of real boxes.
   const band = [31, 53, 71].map((step) => (16 + ((index * step) % 112)).toString(16)).join('');
   mkdirSync(join(directory, id, 'parts'), { recursive: true });
-  writeFileSync(join(directory, id, 'look.ts'), `export const look = { band: '#${band}', music: 'jardin' };\n`);
+  writeFileSync(join(directory, id, 'look.ts'), `export const look = { band: '#${band}', music: 'jardin', ages: ['7-10', '11-14', '15'] };\n`);
   if (parts) for (const value of ['one', 'two']) writeFileSync(join(directory, id, 'parts', `${value}.ts`), `export default ${JSON.stringify(say(40))};\n`);
   writeFileSync(join(directory, id, 'index.ts'), `
 import { signal } from '@preact/signals';
