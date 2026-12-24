@@ -1,8 +1,9 @@
 import { sinceStart } from '../../../core/rhythm';
 import type { Color } from '../../../gl/types';
 import type { Trap, TrapCell } from '../traps';
-import type { Obstacle, Obstacles } from './obstacle';
+import type { Flat, Obstacle, Obstacles, SolidItem } from './obstacle';
 
+/** The middle of the spot in the scene, whiter than on the flat view: as it always was. */
 const PURE: Color = [1, 1, 1, 1];
 
 /** Where the ball of `tumbles` is, and its height from 0 to 1; null while it is away. It comes down in the middle of the time when it strikes. */
@@ -35,8 +36,29 @@ export function spotAt(trap: Trap, time: number): { column: number; size: number
   return since > last + hot ? null : { column: column + way * (cells.length - 1) * Math.min(1, Math.max(0, (since - hot / 2) / last)), size: 1 };
 }
 
+const carpet: SolidItem = ({ r3, stage, tones: { shade }, y, z, still, tools: { drawModel } }, { model }, item, x, i) => {
+  // The shadow is what is played, and the darkest thing of the row: exactly as long as the rules say. The carpet is high above it.
+  r3.box(x, y + 0.02, z, item.size, 0.012, 0.94, shade);
+  r3.push();
+  r3.translate(x, y + 1.15 + (still ? 0 : 0.06 * Math.sin(stage.clock * 2 + i)), z);
+  drawModel(r3, model);
+  r3.pop();
+};
+/** All of them on the flat view, also those that come back on the other side. */
+const eachCarpet = (row: Flat, draw: (row: Flat, x: number, wide: number) => void) => {
+  const { world, lane, tools: { screenX, itemX, CELL, WIDTH } } = row;
+  for (const item of lane.items) {
+    const wide = item.size * CELL;
+    for (let turn = -1; turn <= 1; turn++) {
+      const x = screenX(itemX(lane, item, world.time) + turn * lane.loop);
+      if (x > -wide && x < WIDTH + wide) draw(row, x, wide);
+    }
+  }
+};
+const flatShade = ({ r, y, tones, tools: { ROW_DEPTH } }: Flat, x: number, wide: number) => r.rect(x - wide / 2, y - ROW_DEPTH + 1, wide, ROW_DEPTH - 2, tones.shade);
+const flatCarpet = ({ r, feet, picture, tools: { drawSprite } }: Flat, x: number) => drawSprite(r, picture, x, feet - 28);
 const shades: Obstacle = {
-  solid({ r3, world, stage, tones: { specks, ground, shade }, trap, index, y, z, still, wall, filled, beyond, put, items, tools: { drawModel, isWall, COLUMNS, MIDDLE, HEAT } }) {
+  solid({ r3, world, stage, tones: { specks, ground, shade }, trap, index, y, z, still, wall, filled, beyond, put, items, tools: { isWall, COLUMNS, MIDDLE, HEAT } }) {
     const { hog } = world;
     // The ground burns: it is pale, with waves of heat.
     r3.box(MIDDLE, y + 0.004, z, COLUMNS + 2 * (filled ? beyond : 0.5), 0.008, 0.98, specks.dust);
@@ -49,24 +71,17 @@ const shades: Obstacle = {
       r3.box(hog.x, y + 0.05, z + 0.34, 1, 0.03, 0.18, shade);
       r3.box(hog.x - 0.46 * (1 - heat), y + 0.07, z + 0.34, 0.92 * heat, 0.03, 0.1, HEAT);
     }
-    items(({ model }, item, x, i) => {
-      // The shadow is what is played, and the darkest thing of the row: exactly as long as the rules say. The carpet is high above it.
-      r3.box(x, y + 0.02, z, item.size, 0.012, 0.94, shade);
-      r3.push();
-      r3.translate(x, y + 1.15 + (still ? 0 : 0.06 * Math.sin(stage.clock * 2 + i)), z);
-      drawModel(r3, model);
-      r3.pop();
-    });
+    items(carpet);
   },
   /** A row that burns, the shadows to walk in, and the carpets over them. */
-  flat({ r, world, stage, tones: { specks, ground, shade }, lane, trap, index, y, feet, still, picture, wall, tools: { drawSprite, screenX, isWall, itemX, COLUMNS, CELL, ROW_DEPTH, WIDTH, HEAT } }) {
-    const { hog, time } = world;
+  flat(row) {
+    const { r, world, stage, tones: { specks, ground, shade }, trap, index, y, feet, still, wall, tools: { drawSprite, screenX, isWall, COLUMNS, ROW_DEPTH, WIDTH, HEAT } } = row;
+    const { hog } = world;
     r.rect(0, y - ROW_DEPTH, WIDTH, ROW_DEPTH + 0.5, specks.dust);
     for (let i = 0; i < COLUMNS; i++) r.rect(screenX(i) - 10 + (still ? 0 : 8 * Math.sin(stage.clock * 3 + i)), feet + ((i % 3) - 1) * 13, 20, 3, ground.path.mark);
-    const seen = lane.items.flatMap((item) => [-1, 0, 1].map((turn) => ({ x: screenX(itemX(lane, item, time) + turn * lane.loop), wide: item.size * CELL }))).filter(({ x, wide }) => x > -wide && x < WIDTH + wide);
-    for (const { x, wide } of seen) r.rect(x - wide / 2, y - ROW_DEPTH + 1, wide, ROW_DEPTH - 2, shade);
+    eachCarpet(row, flatShade);
     for (let column = 0; column < COLUMNS; column++) if (isWall(trap, column)) drawSprite(r, wall, screenX(column), feet + 6);
-    for (const { x } of seen) drawSprite(r, picture, x, feet - 28);
+    eachCarpet(row, flatCarpet);
     if (hog.row !== index || hog.sun === 0 || world.end) return;
     const heat = Math.min(1, hog.sun / trap.hot);
     const x = screenX(hog.x);

@@ -21,8 +21,8 @@ import { CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, FLIGHT, GIAN
 import { BEAM, HEADING, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { FIRST } from './obstacles/first';
-import type { FlatItem } from './obstacles/obstacle';
-import type { TrapKind } from './traps';
+import type { Flat, FlatItem } from './obstacles/obstacle';
+import { flowOf, OFF, type TrapKind } from './traps';
 import { CLOUD, createTones, HEAT, type Tones } from './tones';
 import { LANTERN } from './worlds/shared';
 import { crowned } from './art/hats';
@@ -201,7 +201,7 @@ export function drawRecord(r: Renderer, texts: Texts, record: number, y: number,
 }
 
 /** What the game lends to the drawings of the obstacles, in both views: ./obstacles/obstacle.ts. */
-export const TOOLS = { drawModel, drawSprite, drawArrow, screenX, isWall, itemX, depthOf, untilDive, DIVE, COLUMNS, CELL, ROW_DEPTH, CUBE, RISE, MIDDLE, WIDTH: VIEW.width, HEAT, CLOUD };
+export const TOOLS = { drawModel, drawSprite, drawArrow, screenX, isWall, itemX, depthOf, untilDive, DIVE, COLUMNS, CELL, ROW_DEPTH, CUBE, RISE, MIDDLE, WIDTH: VIEW.width, HEAT, CLOUD, OFF, flowOf };
 
 /** The last tip of each arrow: a button stays where it is. */
 const tips: Partial<Record<Direction, { x: number; y: number; points: number[] }>> = {};
@@ -366,6 +366,9 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     }
   };
 
+  /** The row of an obstacle that is being drawn, for ./obstacles: the same object each time, filled again. */
+  const line = { world, stage, tools: TOOLS, shadow, items: (draw, over) => drawItems(line.lane, line.index, line.y, draw, over) } as Flat;
+
   const drawLane = (lane: Lane, index: number, y: number) => {
     const special = isMarked(lane);
     const tone = tones.ground[special ? 'special' : lane.kind];
@@ -393,13 +396,22 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       }
     }
     const { trap } = lane;
-    const items = (draw?: FlatItem, over?: FlatItem) => drawItems(lane, index, y, draw, over);
     const obstacle = trap && (data.obstacles ?? FIRST)[trap.kind];
     if (!obstacle) {
-      items();
+      drawItems(lane, index, y);
       return;
     }
-    obstacle.flat({ r, tools: TOOLS, world, stage, tones, lane, trap, index, still: r.reducedMotion, y, feet: y - ROW_DEPTH / 2, picture: pictures.traps[trap.kind]!, wall: pictures.wall!, shadow, items });
+    line.r = r;
+    line.tones = tones;
+    line.lane = lane;
+    line.trap = trap;
+    line.index = index;
+    line.still = r.reducedMotion;
+    line.y = y;
+    line.feet = y - ROW_DEPTH / 2;
+    line.picture = pictures.traps[trap.kind]!;
+    line.wall = pictures.wall!;
+    obstacle.flat(line);
   };
 
   const drawItems = (lane: Lane, index: number, y: number, draw?: FlatItem, over?: FlatItem) => {
@@ -419,7 +431,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         } else {
           drawFloat(item, lane, x, feet, index, draw);
           drawCue(item, x, feet, cue);
-          over?.(item, x, depthOf(item, world.time));
+          over?.(line, item, x, depthOf(item, world.time));
         }
       }
     }
@@ -456,7 +468,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       // It goes out with a back that dives.
       drawLamp(item, lane, x, feet, 1 - depth);
       shadow(x, feet + 5, item.size * CELL * scale, 26 * scale);
-      if (draw) draw(item, x, depth);
+      if (draw) draw(line, item, x, depth);
       else drawSprite(r, own ?? pictures.floats.get(itemKey(item, lane))!, x, feet, CUBE * scale);
     }
     if (left > DIVE.warn) return;

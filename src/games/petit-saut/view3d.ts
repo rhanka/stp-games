@@ -29,7 +29,7 @@ import {
 import { aloftIn, BEAM, DIVE_DEPTH, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { FIRST } from './obstacles/first';
-import type { SolidItem } from './obstacles/obstacle';
+import type { Solid, SolidItem } from './obstacles/obstacle';
 import { isWalled, type TrapKind } from './traps';
 import { createTones, type GroundTones, type Tones } from './tones';
 import { LABEL, piecesOf } from './pieces';
@@ -829,18 +829,30 @@ export function createView3D(world: World, init: ViewInit): View3D {
     }
   };
 
+  /** Metres in view on each side of that row. */
+  let inSight = 0;
+
   const drawLane = (r3: Renderer3D, lane: Lane, index: number, sight: number, still: boolean) => {
     const { trap } = lane;
-    const items = (draw?: SolidItem, over?: SolidItem) => drawItems(r3, lane, index, sight, still, draw, over);
     const obstacle = trap && (data.obstacles ?? FIRST)[trap.kind];
     if (!obstacle) {
-      items();
+      drawItems(r3, lane, index, sight, still);
       return;
     }
-    obstacle.solid({
-      r3, tools: TOOLS, world, stage, tones, lane, trap, index, still, y: HEIGHTS[lane.kind], z: -index, built: models.traps[trap.kind]!, wall: models.wall!,
-      filled: filled(), beyond: filled() ? landSide : 1, beat: init.pulse?.() ?? 0, put, cast, bubbles: drawBubbles, lamp: drawLamp, items,
-    });
+    inSight = sight;
+    line.r3 = r3;
+    line.tones = tones;
+    line.lane = lane;
+    line.trap = trap;
+    line.index = index;
+    line.still = still;
+    line.y = HEIGHTS[lane.kind];
+    line.z = -index;
+    line.built = models.traps[trap.kind]!;
+    line.wall = models.wall!;
+    line.filled = filled();
+    line.beyond = line.filled ? landSide : 1;
+    obstacle.solid(line);
   };
 
   const drawItems = (r3: Renderer3D, lane: Lane, index: number, sight: number, still: boolean, draw?: SolidItem, over?: SolidItem) => {
@@ -872,10 +884,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
           drawCue(r3, item, x, y, z, cue);
           drawLamp(r3, item, x, y, z, way, 1);
         } else {
-          if (draw) draw(built, item, x, i, way);
+          if (draw) draw(line, built, item, x, i, way);
           else drawFloat(r3, built, item, x, z, way, still, i);
           drawCue(r3, item, x, y, z, cue);
-          over?.(built, item, x, i, way);
+          over?.(line, built, item, x, i, way);
         }
       }
     }
@@ -1102,6 +1114,13 @@ export function createView3D(world: World, init: ViewInit): View3D {
     camera.turnTo(yaw(), sight.pitch + HIGH.pitch * aloft);
     lift();
   };
+
+  /** The row of an obstacle that is being drawn, for ./obstacles: the same object each time, filled again. */
+  const line = {
+    world, stage, tools: TOOLS, put, cast, beat: () => init.pulse?.() ?? 0,
+    bubbles: drawBubbles, lamp: drawLamp,
+    items: (draw, over) => drawItems(line.r3, line.lane, line.index, inSight, line.still, draw, over),
+  } as Solid;
 
   return {
     fit(next) {

@@ -1,6 +1,6 @@
 import { omenOf, sinceStart } from '../../../core/rhythm';
 import type { Trap } from '../traps';
-import type { Obstacle, Obstacles } from './obstacle';
+import type { Obstacle, Obstacles, SolidItem } from './obstacle';
 
 /** Columns that a wheel has gone since the last tick, from 0 to 1: the same way as the rules carry the hero. */
 const stepOf = (trap: Trap, time: number) => {
@@ -95,32 +95,34 @@ const outOf = (trap: Trap, { dive }: { dive: { at: number; under?: number } | nu
   return { open: left > 0 ? 1 : Math.min(1, soon * 3), out: left > 0 ? Math.min(1, left / 0.3) : Math.max(0, soon * 4 - 3), soon, last: left > 0 && left < trap.warn ? 1 - left / trap.warn : 0 };
 };
 
+/** Two doors, and the plank that comes out of them with the bird on it. */
+const perch: SolidItem = ({ r3, world: { time }, tones: { shade, colorOf, specks }, trap, z, still, tools: { drawModel } }, { model }, item, x) => {
+  const { open, out, last } = outOf(trap, item, time);
+  const shiver = last > 0 && !still ? 0.03 * Math.sin(time * 26) : 0;
+  r3.box(x, 0.3, z - 0.44, item.size, 0.56, 0.1, open > 0 ? shade : colorOf('d'));
+  for (let side = -1; side <= 1; side += 2) {
+    r3.push();
+    r3.translate(x + (side * item.size) / 2, 0.3, z - 0.38);
+    r3.rotateY(-side * 1.9 * open);
+    r3.box((-side * item.size) / 4, 0, 0, item.size / 2, 0.56, 0.06, colorOf('d'));
+    r3.box((-side * item.size) / 4, 0, 0.035, item.size / 4, 0.3, 0.03, colorOf('w'));
+    r3.pop();
+  }
+  if (out === 0) return;
+  const long = 0.84 * out;
+  r3.box(x + shiver, 0.12, z - 0.42 + long / 2, item.size - 0.1, 0.12, long, colorOf('c'));
+  r3.box(x + shiver, 0.19, z - 0.42 + long - 0.05, item.size - 0.1, 0.03, 0.1, last > 0 ? colorOf('r') : specks.star);
+  r3.push();
+  r3.translate(x + item.size / 2 - 0.26, 0.18, z - 0.42 + long * 0.35);
+  r3.rotateY(-Math.PI / 2);
+  drawModel(r3, model);
+  r3.pop();
+};
 const cuckoos: Obstacle = {
-  solid({ r3, world: { time }, tones: { bank, shade, colorOf, specks }, trap, z, still, filled, beyond, items, tools: { COLUMNS, MIDDLE, drawModel } }) {
+  solid({ r3, tones: { bank }, z, filled, beyond, items, tools: { COLUMNS, MIDDLE } }) {
     // The wall that they come out of, on the far side of the void.
     r3.box(MIDDLE, 0.16, z - 0.46, COLUMNS + 2 * (filled ? beyond : 1), 0.3, 0.08, bank);
-    items(({ model }, item, x) => {
-      const { open, out, last } = outOf(trap, item, time);
-      const shiver = last > 0 && !still ? 0.03 * Math.sin(time * 26) : 0;
-      r3.box(x, 0.3, z - 0.44, item.size, 0.56, 0.1, open > 0 ? shade : colorOf('d'));
-      for (let side = -1; side <= 1; side += 2) {
-        r3.push();
-        r3.translate(x + (side * item.size) / 2, 0.3, z - 0.38);
-        r3.rotateY(-side * 1.9 * open);
-        r3.box((-side * item.size) / 4, 0, 0, item.size / 2, 0.56, 0.06, colorOf('d'));
-        r3.box((-side * item.size) / 4, 0, 0.035, item.size / 4, 0.3, 0.03, colorOf('w'));
-        r3.pop();
-      }
-      if (out === 0) return;
-      const long = 0.84 * out;
-      r3.box(x + shiver, 0.12, z - 0.42 + long / 2, item.size - 0.1, 0.12, long, colorOf('c'));
-      r3.box(x + shiver, 0.19, z - 0.42 + long - 0.05, item.size - 0.1, 0.03, 0.1, last > 0 ? colorOf('r') : specks.star);
-      r3.push();
-      r3.translate(x + item.size / 2 - 0.26, 0.18, z - 0.42 + long * 0.35);
-      r3.rotateY(-Math.PI / 2);
-      drawModel(r3, model);
-      r3.pop();
-    });
+    items(perch);
   },
   flat({ r, world: { time }, tones: { bank, colorOf, specks, shade }, lane, trap, y, feet, picture, tools: { CELL, CUBE, ROW_DEPTH, WIDTH, screenX, drawSprite } }) {
     r.rect(0, y - ROW_DEPTH, WIDTH, 9, bank);

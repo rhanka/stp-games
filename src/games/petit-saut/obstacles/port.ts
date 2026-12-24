@@ -1,6 +1,6 @@
 import { actionOf, burst, omenOf } from '../../../core/rhythm';
 import { drawFlood } from '../../../gl3d/hazards';
-import type { Obstacle, Obstacles } from './obstacle';
+import type { FlatItem, Obstacle, Obstacles, SolidItem } from './obstacle';
 
 const SOFT = { radius: 3 };
 
@@ -27,15 +27,17 @@ const waves: Obstacle = {
   },
 };
 
+/** They hang from a crane, far above the picture. */
+const ropes: SolidItem = ({ r3, z, tones: { bank } }, _, __, x) => {
+  for (let side = -1; side <= 1; side += 2) r3.box(x + side * 1.1, 1.9, z - 0.38, 0.05, 3.4, 0.05, bank);
+  r3.box(x, 0.32, z - 0.38, 2.25, 0.08, 0.08, bank);
+};
+const flatRopes: FlatItem = ({ r, feet, tones: { bank }, tools: { CELL } }, _, x) => {
+  for (let side = -1; side <= 1; side += 2) r.rect(x + side * 1.1 * CELL - 1.5, feet - 70, 3, 58, bank);
+};
 const cranes: Obstacle = {
-  // They hang from a crane, far above the picture.
-  solid: ({ r3, tones: { bank }, z, items }) => items(undefined, (_, __, x) => {
-    for (let side = -1; side <= 1; side += 2) r3.box(x + side * 1.1, 1.9, z - 0.38, 0.05, 3.4, 0.05, bank);
-    r3.box(x, 0.32, z - 0.38, 2.25, 0.08, 0.08, bank);
-  }),
-  flat: ({ r, tones: { bank }, feet, items, tools: { CELL } }) => items(undefined, (_, x) => {
-    for (let side = -1; side <= 1; side += 2) r.rect(x + side * 1.1 * CELL - 1.5, feet - 70, 3, 58, bank);
-  }),
+  solid: ({ items }) => items(undefined, ropes),
+  flat: ({ items }) => items(undefined, flatRopes),
 };
 
 export const obstacles: Obstacles = { waves, cranes };

@@ -1,10 +1,8 @@
 import { actionOf, omenOf, sinceStart } from '../../../core/rhythm';
 import type { Trap } from '../traps';
-import type { Obstacle, Obstacles } from './obstacle';
+import type { Obstacle, Obstacles, SolidItem } from './obstacle';
 
 const SOFT = { radius: 3 };
-/** What an item is moved by: ../traps.ts. */
-const OFF = 3;
 
 /** What one sees of a slab: `lit` from 0 to 1, less and less while it pales; `soon` from 0 to 1 before it lights. */
 export function slabAt(trap: Trap, { dive }: { dive: { period: number; at: number; under?: number } | null }, time: number): { lit: number; soon: number } {
@@ -14,11 +12,11 @@ export function slabAt(trap: Trap, { dive }: { dive: { period: number; at: numbe
 }
 
 /** How far the rain has run in a gutter, from 0 to 1 column. */
-const runOf = (trap: Trap, time: number) => (((time * (trap.way / trap.hot)) % 1) + 1) % 1;
+const runOf = (flow: number, time: number) => (((time * flow) % 1) + 1) % 1;
 
 /** A wall with its passage, or half a pipe full of rain that runs to its open end: a bright rim, and the rain that falls from it. */
 const gutters: Obstacle = {
-  solid({ r3, world: { time }, tones: { specks, ground }, lane, trap, y, z, wall, beyond, put, tools: { isWall, COLUMNS, HEAT } }) {
+  solid({ r3, world: { time }, tones: { specks, ground }, lane, trap, y, z, wall, beyond, put, tools: { isWall, flowOf, COLUMNS, OFF, HEAT } }) {
     if (trap.cells.length > 0) {
       for (let column = -beyond; column < COLUMNS + beyond; column++) {
         if (isWall(trap, column)) put(r3, wall, column, y, z);
@@ -29,7 +27,7 @@ const gutters: Obstacle = {
       const x = at - OFF;
       r3.box(x, 0.05, z, size, 0.1, 0.86, ground.path.base);
       for (let side = -1; side <= 1; side += 2) r3.box(x, 0.1, z + side * 0.44, size, 0.24, 0.09, ground.path.mark);
-      const run = runOf(trap, time);
+      const run = runOf(flowOf(trap), time);
       for (let i = 0; i < size; i++) {
         const drop = x - size / 2 + ((i + run) % size);
         for (let step = 0; step < 2; step++) r3.box(drop + trap.way * step * 0.12, 0.11, z, 0.12, 0.03, 0.5 - step * 0.28, specks.drop);
@@ -39,7 +37,7 @@ const gutters: Obstacle = {
       r3.box(end + trap.way * 0.16, -0.12, z, 0.14, 0.4, 0.6, specks.drop);
     }
   },
-  flat({ r, world: { time }, tones: { specks, ground }, lane, trap, feet, wall, tools: { drawSprite, drawArrow, screenX, isWall, COLUMNS, CELL, HEAT } }) {
+  flat({ r, world: { time }, tones: { specks, ground }, lane, trap, feet, wall, tools: { drawSprite, drawArrow, screenX, isWall, flowOf, COLUMNS, CELL, OFF, HEAT } }) {
     for (let column = 0; column < COLUMNS && trap.cells.length > 0; column++) {
       if (isWall(trap, column)) drawSprite(r, wall, screenX(column), feet + 6);
       else r.rect(screenX(column) - 17, feet - 17, 34, 34, specks.star, SOFT);
@@ -49,7 +47,7 @@ const gutters: Obstacle = {
       const wide = size * CELL;
       r.rect(x - wide / 2, feet - 20, wide, 40, ground.path.mark);
       r.rect(x - wide / 2, feet - 15, wide, 30, ground.path.base);
-      const run = runOf(trap, time);
+      const run = runOf(flowOf(trap), time);
       for (let i = 0; i < size; i++) drawArrow(r, x - wide / 2 + ((i + run) % size) * CELL, feet, trap.way > 0 ? 'right' : 'left', specks.drop);
       r.rect(x + (trap.way * wide) / 2 - 3, feet - 22, 6, 44, HEAT);
     }
@@ -57,30 +55,29 @@ const gutters: Obstacle = {
 };
 
 /** Signs that lie over the street: high and bright while they are lit, low and dark the rest of the time. Their light gets shorter while it pales. */
+const slab: SolidItem = ({ r3, world: { time }, tones: { specks, bank, shade }, trap, z, still, beat, tools: { drawModel, CLOUD } }, { model }, item, x) => {
+  const { lit, soon } = slabAt(trap, item, time);
+  const y = lit > 0 ? 0.12 : -0.06;
+  r3.push();
+  r3.translate(x, y, z);
+  drawModel(r3, model);
+  r3.pop();
+  const wide = item.size - 0.3;
+  if (lit === 0) {
+    r3.box(x, y + 0.13, z, wide, 0.02, 0.62, shade);
+    // It wakes from its middle.
+    if (soon > 0) r3.box(x, y + 0.15, z, wide * soon, 0.02, 0.12, specks.star);
+    return;
+  }
+  const swell = still ? 0 : 0.06 * beat();
+  r3.box(x, y + 0.13, z, wide, 0.02, 0.62, bank);
+  r3.box(x, y + 0.15, z, (wide + swell) * lit, 0.03, 0.62 + swell, specks.star);
+  // A sun for each slab, no letter: the light itself is what one reads.
+  r3.cylinder(x, y + 0.17, z, 0.2 * lit, 0.02, CLOUD);
+};
 const signs: Obstacle = {
-  solid({ r3, world: { time }, tones: { specks, bank, shade }, trap, z, still, beat: heard, items, tools: { drawModel, CLOUD } }) {
-    items(({ model }, item, x) => {
-      const { lit, soon } = slabAt(trap, item, time);
-      const y = lit > 0 ? 0.12 : -0.06;
-      r3.push();
-      r3.translate(x, y, z);
-      drawModel(r3, model);
-      r3.pop();
-      const wide = item.size - 0.3;
-      if (lit === 0) {
-        r3.box(x, y + 0.13, z, wide, 0.02, 0.62, shade);
-        // It wakes from its middle.
-        if (soon > 0) r3.box(x, y + 0.15, z, wide * soon, 0.02, 0.12, specks.star);
-        return;
-      }
-      const beat = still ? 0 : 0.06 * heard;
-      r3.box(x, y + 0.13, z, wide, 0.02, 0.62, bank);
-      r3.box(x, y + 0.15, z, (wide + beat) * lit, 0.03, 0.62 + beat, specks.star);
-      // A sun for each slab, no letter: the light itself is what one reads.
-      r3.cylinder(x, y + 0.17, z, 0.2 * lit, 0.02, CLOUD);
-    });
-  },
-  flat({ r, world: { time }, tones: { specks, bank, shade }, lane, trap, feet, tools: { screenX, CELL, CLOUD } }) {
+  solid: ({ items }) => items(slab),
+  flat({ r, world: { time }, tones: { specks, bank, shade }, lane, trap, feet, tools: { screenX, CELL, OFF, CLOUD } }) {
     for (const item of lane.items) {
       const { lit, soon } = slabAt(trap, item, time);
       const x = screenX(item.at - OFF);

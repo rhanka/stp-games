@@ -1,10 +1,16 @@
 import { actionOf, omenOf } from '../../../core/rhythm';
+import type { Trap, TrapCell } from '../traps';
 import type { Obstacle, Obstacles } from './obstacle';
+
+const gateAt = ({ cells }: Trap, column: number): TrapCell | null => {
+  for (let i = 0; i < cells.length; i++) if (cells[i].column === column) return cells[i];
+  return null;
+};
 
 const gates: Obstacle = {
   solid({ r3, world: { time, hog }, tones, trap, index, y, z, still, built, wall, beyond, put, tools: { drawModel, COLUMNS } }) {
     for (let column = -beyond; column < COLUMNS + beyond; column++) {
-      const cell = trap.cells.find((one) => one.column === column);
+      const cell = gateAt(trap, column);
       if (!cell) {
         put(r3, wall, column, y, z);
         continue;
@@ -26,7 +32,7 @@ const gates: Obstacle = {
   },
   flat({ r, world: { time, hog }, tones, trap, index, feet, still, picture, wall, tools: { drawSprite, screenX, COLUMNS, CUBE } }) {
     for (let column = 0; column < COLUMNS; column++) {
-      const cell = trap.cells.find((one) => one.column === column);
+      const cell = gateAt(trap, column);
       const x = screenX(column);
       if (!cell) {
         drawSprite(r, wall, x, feet);
