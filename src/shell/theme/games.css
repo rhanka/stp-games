@@ -953,7 +953,7 @@ input.g-field {
   left: calc(var(--g-w) * -.5);
   width: var(--g-w);
   height: calc(var(--g-w) * 2.3333);
-  background: var(--g-shade, none) 0 0 / 100% 100%;
+  background-image: var(--g-shade, none);
   mask-image: var(--g-edge, none);
 }
 

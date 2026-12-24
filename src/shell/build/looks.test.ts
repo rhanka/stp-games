@@ -55,6 +55,13 @@ it('names a music that exists, for the game and for places that it has', () => {
   }
 });
 
+it('says that a box looks right only for ages of the game, each one once', () => {
+  for (const [path, { ages = [], looksFor = [] }] of Object.entries(import.meta.glob<GameLook>('../../games/*/look.ts', { import: 'look', eager: true }))) {
+    expect(ages, path).toEqual(expect.arrayContaining([...looksFor]));
+    expect(new Set(looksFor).size, path).toBe(looksFor.length);
+  }
+});
+
 it('says for which ages every game is: side by side, because its box shows one range', () => {
   const looks = Object.fromEntries(written);
   // All of them in one list: with 200 games, one run names every one to complete.

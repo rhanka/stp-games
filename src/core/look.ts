@@ -13,7 +13,7 @@ export interface GameLook {
   on?: string;
   /** The bands of age that it suits, side by side, from the youngest. Every game says them: docs/AGES.md. */
   ages?: readonly Age[];
-  /** Those of its ages for which its box also looks right: it stands among the first ones for them. */
+  /** Those of its ages for which its box also looks right: it stands among the first ones on the shelf of the age and on those of the categories. */
   looksFor?: readonly Age[];
   /** The age it starts from, when that is not the one of its first band: 13 for a story that is written for thirteen and over. */
   from?: number;
