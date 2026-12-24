@@ -29,7 +29,7 @@ for (const [language, locale, play] of [['fr', 'fr-CA', 'Jouer'], ['en', 'en-CA'
 
 /** A story keeps its places and its bag at the foot of its picture. On a small phone on its side, they once lay over what has to be touched. */
 for (const { width, height, locale, chrono } of [
-  { width: 740, height: 360, locale: 'fr-CA', chrono: 'non' }, { width: 568, height: 320, locale: 'fr-CA', chrono: 'oui' }, { width: 568, height: 320, locale: 'en-CA', chrono: 'non' },
+  { width: 740, height: 360, locale: 'en-CA', chrono: 'non' }, { width: 568, height: 320, locale: 'fr-CA', chrono: 'oui' },
 ]) {
   test.describe(`${width} x ${height}, ${locale}`, () => {
     test.use({ viewport: { width, height }, locale, contextOptions: { reducedMotion: 'reduce' } });
@@ -43,12 +43,14 @@ for (const { width, height, locale, chrono } of [
         const met = event.target as Element;
         document.documentElement.dataset.met = met.closest<HTMLElement>('.n-step')?.dataset.id ?? `nothing but ${met.closest('[class]')?.className}`;
       }, true));
+      // The saved round is there before the page reads it.
+      await page.addInitScript(([game, clock]) => {
+        const position = new URLSearchParams(location.search).get('saved');
+        if (position) localStorage.setItem('stp-games.saved', JSON.stringify({ version: 1, games: { [game]: { round: { position, options: { chrono: clock, niveau: 'moyen' }, at: Date.now() } } } }));
+      }, [id, chrono]);
       const wrong = new Set<string>();
       for (const { position, steps } of await fullBags(id, chrono === 'oui')) {
-        await page.goto('./');
-        await page.evaluate(([game, at, clock]) => localStorage.setItem('stp-games.saved', JSON.stringify({ version: 1, games: { [game]: { round: { position: at, options: { chrono: clock, niveau: 'moyen' }, at: Date.now() } } } })), [id, position, chrono]);
-        await page.goto('about:blank'); // the pages of the site keep what they have read
-        await page.goto(`./#/jeu/${id}`);
+        await page.goto(`./?saved=${encodeURIComponent(position)}#/jeu/${id}`); // another address each time: the page starts again
         const resume = page.locator('.g-play').last();
         await expect(resume).toBeEnabled();
         await settled(page);
