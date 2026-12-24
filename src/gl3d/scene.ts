@@ -166,7 +166,7 @@ export class Scene implements Renderer3D {
   }
 
   push() {
-    if (this.depth === MAX_DEPTH) throw new Error('push: too many groups inside each other');
+    if (this.depth === MAX_DEPTH) throw new Error('push: too many groups');
     const from = this.depth * ROWS;
     this.stack.copyWithin(from + ROWS, from, from + ROWS);
     const own = this.depth++ * OWN;

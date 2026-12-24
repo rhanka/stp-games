@@ -15,6 +15,7 @@ const module: GameModule = {
     players: '1-2',
     hands: 'one',
     parts: { option: 'mode', only: ['apprendre'] },
+    skins: { option: 'decor', only: ['salon'] },
     view: VIEW,
     options: [
       {
@@ -56,6 +57,12 @@ const module: GameModule = {
         choices: [{ value: 'fixe', label: texts.board.still }, { value: 'tourne', label: texts.board.turns }],
         default: 'fixe',
         when: { option: 'mode', value: 'duo' },
+      },
+      {
+        id: 'decor',
+        label: texts.set.label,
+        choices: [{ value: 'classique', label: texts.set.classic }, { value: 'salon', label: texts.set.real, ages: ['15'] }],
+        default: 'classique',
       },
       {
         id: 'vue',
