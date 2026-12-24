@@ -157,9 +157,9 @@ const DETAILS: Record<Kind, (r3: Renderer3D, tones: Tones) => void> = {
   [BISHOP](r3, { deep }) {
     // The cut goes in from one side only, leaning.
     r3.push();
-    r3.translate(0.055, 0.915, 0);
+    r3.translate(0.052, 0.905, 0);
     r3.rotateZ(0.62);
-    r3.box(0, 0, 0, 0.16, 0.017, 0.2, deep);
+    r3.box(0, 0, 0, 0.142, 0.016, 0.17, deep);
     r3.pop();
   },
   [QUEEN](r3, { wood }) {
