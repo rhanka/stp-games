@@ -46,7 +46,7 @@ it('tells the two tokens of the flat board apart', () => {
 it('writes every word on ivory', () => {
   const r = createRecordingRenderer(meta.view);
   start().render(r);
-  expect(r.texts()).toEqual(['Toi', 'Croquées : 0 sur 7', 'Ordinateur', 'En jeu : 17', 'Annuler', 'Indice', 'Glisse la table pour tourner autour du plateau.']);
+  expect(r.texts()).toEqual(['Toi', 'Croquées : 0/7', 'Ordinateur', 'En jeu : 17', 'Annuler', 'Indice', 'Glisse la table pour tourner autour du plateau.']);
 });
 
 it('swings the bell when a goose is taken, and stops it', () => {
