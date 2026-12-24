@@ -10,7 +10,7 @@ import type { Mesh } from '../../../gl3d/shapes';
 import type { Vec3 } from '../../../gl3d/types';
 import { model, plainWalls } from '../cabinet';
 import {
-  across, arcOf, between, blend, type Cut, cutOf, dice, dim, field, hex, lerp, Painter, type Pen, plankRamp, RAD, rocks, times, TURN, VEILS, wireRail,
+  across, arcOf, between, blend, type Cut, cutOf, dice, dim, field, hex, lerp, Painter, palm, type Pen, plankRamp, RAD, rocks, times, TURN, VEILS, wireRail,
 } from '../kit';
 import { arch, left, since, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
@@ -282,30 +282,6 @@ function rose(p: Painter) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- island
-
-function palm(w: Pen, chance: ReturnType<typeof dice>, x: number, y: number, z: number, high: number, lean: number, turn: number, size: number) {
-  w.at(x, y, z, () => w.scaled(size, size, size, () => {
-    w.use('turned', '8a6a45', x * 5);
-    w.tube(times(9, (i): Vec3 => [lean * (i / 8) ** 2 * high, (i / 8) * high, 0]), (t) => 0.095 - 0.035 * t + 0.012 * Math.sin(t * 50), 8);
-    const top = lean * high;
-    for (let i = 0; i < 9; i++) {
-      const a = (i * TURN) / 9 + chance(0, 0.4);
-      const [long, droop] = [chance(0.85, 1.15), chance(0.5, 0.95)];
-      w.use('leaf', blend(hex('4f8a34'), hex('9db84a'), chance()), i + x);
-      w.sheet((u, v) => {
-        const q = v * 2 - 1;
-        const wide = 0.17 * Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.95)) ** 0.8 * (0.8 + 0.2 * Math.cos(u * 40));
-        const far = u * long;
-        return [
-          top + Math.cos(a) * far + Math.sin(a) * q * wide, high + 0.32 * Math.sin(u * 2.1) * long - droop * u * u * 0.95 - Math.abs(q) * 0.07,
-          Math.sin(a) * far - Math.cos(a) * q * wide,
-        ];
-      }, 9, 2);
-    }
-    w.use('turned', '5d3a22', 2);
-    for (let i = 0; i < 3; i++) w.lump(top + Math.cos(i * 2.1) * 0.1, high - 0.09, Math.sin(i * 2.1) * 0.1, 0.075, i, 8, 0.05);
-  }), turn);
-}
 
 const CAVE = { x: 1.72, z: HILL.z + 1.18 } as const;
 /** Spy-glass Hill: rock, grass, palms, and the mouth of the cave. */

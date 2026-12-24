@@ -12,6 +12,9 @@ export const model = (name: string, draw: (w: Pen) => void) => {
   const paint = (inner: Renderer3D) => draw(new Pen(inner));
   return (r: Renderer3D, state?: unknown) => r.still(name, bake, paint, state);
 };
+/** Many of them, each under its own name. */
+export const models = <Name extends string>(draws: Readonly<Record<Name, (w: Pen) => void>>) =>
+  Object.fromEntries(Object.entries<(w: Pen) => void>(draws).map(([name, draw]) => [name, model(name, draw)])) as Record<Name, ReturnType<typeof model>>;
 
 const TARGET = hex('d98f2a');
 const DARK = hex('16202c');

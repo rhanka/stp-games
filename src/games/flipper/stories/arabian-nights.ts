@@ -1,6 +1,7 @@
+import { spoken } from '../../../core/i18n';
 import type { Story } from '../texts';
 
-export const FR: Story = {
+export const fr: Story = {
   title: 'Les Mille et Une Nuits', from: 'D’après Antoine Galland, 1704',
   steps: {
     sesame: { name: 'Les trois signes', goal: ['D’abord la lune.', 'Puis l’étoile.', 'Enfin le soleil.'], done: 'Le rocher a frémi. Dis-lui le mot !' },
@@ -11,7 +12,7 @@ export const FR: Story = {
   told: 'La suite ? À la mille et deuxième nuit.',
 };
 
-export const EN: Story = {
+export const en: Story = {
   title: 'The Thousand and One Nights', from: 'After Antoine Galland, 1704',
   steps: {
     sesame: { name: 'The three signs', goal: ['First the moon.', 'Then the star.', 'At last the sun.'], done: 'The rock has stirred. Say the word!' },
@@ -21,3 +22,5 @@ export const EN: Story = {
   },
   told: 'The rest? On night one thousand and two.',
 };
+
+export const story = spoken({ fr, en });
