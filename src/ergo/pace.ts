@@ -96,7 +96,9 @@ export function createPace() {
     if (drew) {
       if (last !== null) {
         // A gap is what the player has seen. Without one, the turns of the screen are more regular than the page.
-        const ms = begun - last.begun > GAPS[0] ? begun - last.begun : time - last.time;
+        // The turn that follows a gap comes at once, and its time makes up for all that was missed: it is not a second gap.
+        const [shown, planned] = [begun - last.begun, time - last.time];
+        const ms = shown > GAPS[0] || planned > GAPS[0] ? shown : planned;
         push(last.begun, ms, false);
         intervals[Math.min(TENTHS, Math.round(ms * 10))]++;
         count++;
@@ -208,7 +210,7 @@ export function createPace() {
       return {
         perSecond: recent.filter(([end]) => time - end < 1000).length,
         // The one that goes on counts as well.
-        longest: recent.reduce((most, [, ms]) => Math.max(most, ms), last !== null && turn?.live ? time - last.time : 0),
+        longest: recent.reduce((most, [, ms]) => Math.max(most, ms), last !== null && turn?.live ? turn.begun - last.begun : 0),
       };
     },
     read() {

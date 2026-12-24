@@ -219,11 +219,13 @@ describe('the pace of a round', () => {
       pace.live();
       pace.drew(3);
     };
-    late(from + 6 * TURN, from + 122);
+    late(from + TURN, from + 122);
     late(from + 8 * TURN, from + 8 * TURN + 1);
     late(from + 9 * TURN, from + 9 * TURN);
     expect(pace.read().over).toEqual([1, 1, 0]);
+    expect(pace.read().gaps).toHaveLength(1);
     expect(pace.read().gaps[0].ms).toBeCloseTo(122);
+    expect(pace.now().longest).toBeCloseTo(122);
   });
 
   it('stays right in a round of hours, and keeps a few changes of level', () => {
