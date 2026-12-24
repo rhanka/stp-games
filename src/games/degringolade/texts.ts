@@ -12,7 +12,7 @@ export interface Texts {
   rules: Words[];
   options: { circuit: string; level: string; laps: string; pilot: string; kart: string; side: string };
   sides: Record<'droite' | 'gauche', string>;
-  circuits: Record<'paris' | 'plage', string>;
+  circuits: Record<'paris' | 'plage' | 'jungle', string>;
   levels: Record<Level, string>;
   laps: Record<1 | 3, string>;
   pilots: Record<PilotId, string>;
@@ -47,7 +47,7 @@ const clock = (time: number, comma: string) => `${Math.floor(time / 60)}:${(time
 const fr: Texts = {
   title: 'Gomme brûlée',
   credit: 'Source : IGN, BD TOPO®, 15 septembre 2026, Licence Ouverte 2.0. Données modifiées, parcours adapté.',
-  summary: 'Des bolides dans Paris la nuit ou au bord de la mer : glisse, lâche au bon moment et passe devant.',
+  summary: 'Des bolides dans Paris la nuit, au bord de la mer ou dans la jungle : glisse, lâche au bon moment et passe devant.',
   learning: 'On apprend à regarder loin devant, à choisir sa ligne et à sentir le bon moment.',
   rules: [
     'Ton bolide accélère tout seul. Pose le pouce et tire du côté où tu veux aller.',
@@ -56,7 +56,7 @@ const fr: Texts = {
     ['Les cubes donnent un gadget : touche son bouton, ou pousse vite ton pouce vers le haut sans le lever.', 'Les cubes donnent un gadget : la touche X le lance.'],
     'En l’air, demande une glissade : une figure réussie te relance à l’arrivée.',
     'Les chevrons rouges au sol te lancent, et les écrous augmentent ta vitesse.',
-    'À la plage, le tremplin saute par-dessus l’eau si tu vas vite. À sa gauche, les planches passent toujours.',
+    'À la plage et dans la jungle, le tremplin saute par-dessus l’eau si tu vas vite. À sa gauche, les planches passent toujours.',
     'Chaque glissade remplit le pouvoir de ton pilote. Quand il est prêt, son bouton s’allume.',
     'Un parapluie ouvert arrête un coup, même celui d’un pouvoir. Les autres t’attendent un peu, et la chance aide les derniers.',
     'Ton meilleur temps est gardé : la prochaine fois, tu cours contre ton fantôme.',
@@ -64,7 +64,7 @@ const fr: Texts = {
   ],
   options: { circuit: 'Circuit', level: 'Vitesse', laps: 'Course', pilot: 'Pilote', kart: 'Bolide', side: 'Boutons' },
   sides: { droite: 'À droite', gauche: 'À gauche' },
-  circuits: { paris: 'Paris', plage: 'La plage' },
+  circuits: { paris: 'Paris', plage: 'La plage', jungle: 'La jungle' },
   levels: { nuit: 'Rapide', normal: 'Très rapide', fou: 'Folle' },
   laps: { 1: 'Un tour', 3: 'Trois tours' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Rémi', croc: 'Croc' },
@@ -115,7 +115,7 @@ const fr: Texts = {
 const en: Texts = {
   title: 'Burnt Rubber',
   credit: 'Source: IGN, BD TOPO®, 15 September 2026, Open Licence 2.0. Data changed, route adapted.',
-  summary: 'Racers through Paris at night or along the sea: slide, let go at the right moment and get ahead.',
+  summary: 'Racers through Paris at night, along the sea or through the jungle: slide, let go at the right moment and get ahead.',
   learning: 'You learn to look far ahead, to choose your line and to feel the right moment.',
   rules: [
     'Your racer speeds up by itself. Put your thumb down and pull to the side you want to go.',
@@ -124,7 +124,7 @@ const en: Texts = {
     ['The cubes hold a gadget: touch its button, or push your thumb up quickly without lifting it.', 'The cubes hold a gadget: the X key uses it.'],
     'In the air, ask for a slide: a good trick gives you a boost when you land.',
     'The red chevrons on the ground give a boost, and the nuts raise your speed.',
-    'At the beach, the ramp jumps over the water if you are fast. On its left, the planks always get you across.',
+    'At the beach and in the jungle, the ramp jumps over the water if you are fast. On its left, the planks always get you across.',
     'Each slide fills the power of your driver. When it is ready, its button lights up.',
     'An open umbrella stops one blow, even from a power. The others wait for you a little, and luck helps the last ones.',
     'Your best time is kept: next time, you race against your ghost.',
@@ -132,7 +132,7 @@ const en: Texts = {
   ],
   options: { circuit: 'Track', level: 'Speed', laps: 'Race', pilot: 'Driver', kart: 'Racer', side: 'Buttons' },
   sides: { droite: 'On the right', gauche: 'On the left' },
-  circuits: { paris: 'Paris', plage: 'The beach' },
+  circuits: { paris: 'Paris', plage: 'The beach', jungle: 'The jungle' },
   levels: { nuit: 'Fast', normal: 'Very fast', fou: 'Crazy' },
   laps: { 1: 'One lap', 3: 'Three laps' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Remy', croc: 'Croc' },

@@ -6,12 +6,13 @@ import { RecordingRenderer3D } from '../../../gl3d/testing';
 import { hex } from '../kit';
 import { compile, type LevelName } from '../physics';
 import { createRound, riding } from '../rules';
+import { hour, stands } from '../motion';
 import table from '../tables/odyssey';
 import { solidView } from '../testing/parts';
 import { apart, DRAWN, drawn, loose, openScene, placed } from '../testing/space';
 import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
-import { faceOf, flip, hour, stands, type Trip, wind, woven } from './odyssey.journey';
+import { faceOf, flip, type Trip, wind, woven } from './odyssey.journey';
 import { AXES, FIGURES } from './odyssey.paint';
 
 /** The figures as they were drawn, and how they become letters. */

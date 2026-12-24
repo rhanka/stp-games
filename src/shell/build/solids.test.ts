@@ -35,6 +35,17 @@ it('records what a game puts in its box, each shape and each print once', () => 
   expect(() => record((kit) => kit.ball([NaN, 0, 0], 1, '#ffffff'))).toThrow('not a number');
 });
 
+it('says which things only the box has, for the figure that is without them', () => {
+  const solid = record((kit) => {
+    kit.ball([0, 0, 0], 1, '#ffffff');
+    kit.behind(() => [1, 2].forEach((x) => kit.ball([x, 0, 0], 1, '#ffffff')));
+    kit.ball([3, 0, 0], 1, '#ffffff');
+  });
+  expect(solid.parts).toHaveLength(4);
+  expect(solid.behind).toEqual([1, 2]);
+  expect(record((kit) => kit.ball([0, 0, 0], 1, '#ffffff'))).not.toHaveProperty('behind');
+});
+
 it('gives the same box each time, and a board on a table to a game that draws none', () => {
   const plain = recordSolid(game, darkTestTheme);
   expect(recordSolid(game, darkTestTheme)).toEqual(plain);

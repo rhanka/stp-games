@@ -14,7 +14,10 @@ const { groundOf, painted } = await import('../theme/painted');
 const { stops } = await import('../../pwa/update');
 const { pictures } = await import('./pictures');
 const { Cover } = await import('./Cover');
-const { LevelChoice } = await import('../StartScene');
+const { LevelChoice, StartScene } = await import('../StartScene');
+const { default: cards } = await import('virtual:cards');
+const { modules } = await import('../build/modules');
+const { planStart } = await import('../startPlan');
 
 const show = (what: ComponentChild) => act(() => render(what, page.root as unknown as Element));
 const addresses = () => all('img').map((image) => image.getAttribute('src'));
@@ -70,4 +73,24 @@ it('shows the drawn pawn in place of one character, and leaves the others', asyn
   await fail(1);
   expect(addresses()).toEqual(['1.webp', '3.webp']);
   expect(all('svg').map((image) => image.getAttribute('class')).filter((name) => name?.startsWith('g-pawn'))).toEqual(['g-pawn g-pawn-m']);
+});
+
+it('stands the thing of a game before its place, once it is loaded and unless three characters are there', async () => {
+  const [{ meta }] = cards.filter((card) => card.meta.look?.figure);
+  const figures = () => all('span').filter((one) => one.getAttribute('class') === 'g-figure').length;
+  for (const [asked, count] of [[{ onHelp() {} }, 1], [{}, 0], [{ onHelp() {}, characters: true }, 0]] as const) {
+    await show(h(StartScene, { meta, ...asked }));
+    expect(figures()).toBe(count);
+  }
+  await show(null);
+});
+
+it('leaves no story with a time and an empty place', () => {
+  const stories = Object.values(modules).filter(({ meta }) => meta.categories?.includes('escape'));
+  expect(stories.length).toBeGreaterThan(2);
+  for (const { meta, cover } of stories) {
+    const card = cards.find((one) => one.meta.id === meta.id)!;
+    const { pawns } = planStart(meta, Object.fromEntries((meta.options ?? []).map((option) => [option.id, option.default])));
+    expect(pawns || (card.meta.look?.figure && cover?.box !== undefined), meta.id).toBe(true);
+  }
 });

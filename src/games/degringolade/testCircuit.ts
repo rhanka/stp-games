@@ -1,6 +1,7 @@
 /** A drawn road that has everything a circuit can have: catapults, a tunnel, a shortcut. For the tests only. */
 import { addCircuit } from './circuits';
 import paris from './parts/paris';
+import jungle from './parts/jungle';
 import plage from './parts/plage';
 import type { Circuit, Knot } from './track';
 
@@ -24,4 +25,4 @@ const VILLE: Circuit = {
   nuts: [[0.02, -0.5, -0.5], [0.105, 0.7, -0.2], [0.23, 0.5, 0.8], [0.3, 0.6, 0.8], [0.37, 0.3, -0.6], [0.46, -0.7, 0], [0.53, 0.6, -0.6], [0.61, -0.8, -0.8], [0.9, -0.5, -0.8]],
   danger: 0.23,
 };
-for (const circuit of [VILLE, paris.circuit, plage.circuit]) addCircuit(circuit);
+for (const circuit of [VILLE, paris.circuit, plage.circuit, jungle.circuit]) addCircuit(circuit);
