@@ -72,7 +72,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
     hit: (id) => flash[byId[id].index],
     on: (id) => sim.on[byId[id].index],
     pace: world.level.pace, ball: () => sim.balls[0],
-    carrier: 0, time: 0, step: 0, since: ENDED, told: -1,
+    wide: false, carrier: 0, time: 0, step: 0, since: ENDED, told: -1,
     age: (id) => (calm ? ENDED : ages[byId[id].index]),
     left: (goal) => leftOf(round, goal),
     riding: (rail) => riding(sim, rail),
@@ -413,6 +413,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
       r = renderer;
       used = 0;
       const still = (calm = r.reducedMotion);
+      view.wide = !!r.wide;
       view.time = still ? 0 : time;
       view.step = round.step;
       view.since = still ? ENDED : since;

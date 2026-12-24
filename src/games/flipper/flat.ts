@@ -48,6 +48,8 @@ export function shape(b: Brush, x: number, z: number, angle: number, corners: re
 export interface FlatView extends Pick<TableView, 'time' | 'pace' | 'ball' | 'step' | 'since' | 'told' | 'on' | 'age' | 'left' | 'riding'> {
   /** 1 when the part has just been hit, then down to 0. */
   hit(id: string): number;
+  /** The room is beside the table, and not over the arch. */
+  wide: boolean;
   /** Place of the thing that carries the ball, from 0 at the start of its rail to 1 at its end. */
   carrier: number;
 }

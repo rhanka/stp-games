@@ -75,7 +75,7 @@ export function odysseyFlat(): FlatTable {
     for (const body of BODY) brush.poly(body, BLUES[1]);
     for (let i = 0; i + 1 < CREST.length; i++) b.line(x + CREST[i][0] * long, z - CREST[i][1] * tall, x + CREST[i + 1][0] * long, z - CREST[i + 1][1] * tall, 0.07, CREAM);
   };
-  /** The great cup turns over as a coin. It is over the arch when the screen is high, beside the table when it is wide: no screen shows both. */
+  /** The great cup turns over as a coin. It is over the arch, or beside the table on a wide screen: one of the two is drawn. */
   const cup = (b: Brush, view: FlatView, x: number, z: number, r: number) => {
     const now = hour(view);
     const shown = faceOf(now);
@@ -100,7 +100,7 @@ export function odysseyFlat(): FlatTable {
       const { time } = view;
       const from = Math.min(3, Math.floor(now));
       for (let i = 0; i < 3; i++) b.poly(BANDS[i], b.mix(skies[from][i], skies[from + 1][i], now - from));
-      cup(b, view, 0, -1.9, 2.7);
+      if (!view.wide) cup(b, view, 0, -1.9, 2.7);
       b.poly(WATER[0], BLUES[0]);
       for (let i = 0; i < 24; i++) {
         const z = -0.6 + i * 1.45;
@@ -111,7 +111,7 @@ export function odysseyFlat(): FlatTable {
         const wide = i < 16 ? 11 : 5;
         for (let k = -wide; k < wide; k++) if (i < 2 || i > 15 || Math.abs(x + k * 2.1 + 1) > 4.6) curl(b, x + k * 2.1, z + 0.06 * Math.cos(a), 2.1, 0.85);
       }
-      cup(b, view, 11.4, 4.5, 1.6);
+      if (view.wide) cup(b, view, 11.4, 4.5, 1.6);
       // What stands beside the arch, from one step to the next, then goes down under the sea.
       const setting = Math.min(3, Math.round(now));
       const up = stands(now, setting);

@@ -827,7 +827,7 @@ sirens are three round rocks that sing with their eyes closed. The bag is asked 
 Both views ask `odyssey.journey.ts` for the hour, the face of the cup, the wind, the ship, the ram, the rock and the rows of the cloth; `odyssey.paint.ts` holds what both paint. The
 readable outlines of the figures are in `docs/design/pinball/figures.mjs`; the game keeps them as letters, and a test compares the two. The wind that is drawn is computed from the clock of
 the physics, in its own updates (`TableView.pace`). A test follows a whole story: ship, ram and rock are at the same place in both views, the wind has the same force, the same axes are up.
-Seen from above, the cup is over the arch on a high screen, before the bands of the sky, and beside the table on the right on a wide one, where the picture stops at the arch and shows no sky.
+Seen from above, the cup is over the arch, before the bands of the sky. On a wide screen (`wide` of the renderer, the rule of the 3D view), where the picture stops at the arch, it is beside the table on the right.
 The sail starts 0.2 above the ball and never comes nearer than its skin: a test measures it during the whole crossing.
 One sound of its own, `gust`, when the bag is hit. 15.0 kB of the 15 of a table; a flat picture that stands up, eyes, a curl and the brush that puts a picture somewhere
 are in the files of this table, that alone uses them. Under high, the bands of the sea, the scenery, the cup and its face are in the still picture: the cup leaves it while it
