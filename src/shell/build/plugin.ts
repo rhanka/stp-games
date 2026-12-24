@@ -4,10 +4,12 @@ import type { Language } from '../../core/i18n.ts';
 import type { CatalogueData } from './catalogue.ts';
 
 const CARDS = 'virtual:cards';
+/** The outline of the shelves, and the cards of the first screen: src/shell/catalogue/firstPart.ts. */
+const FIRST = 'virtual:first-cards';
 const PICTURES = 'virtual:pictures';
 const SPARE = 'virtual:spare-pictures';
-/** `virtual:cards-en`, for instance. Without a language, a build reads the cards that the file of the language has told. */
-const ASKED = new RegExp(`^(${CARDS}|${PICTURES}|${SPARE})(?:-(fr|en))?$`);
+/** `virtual:cards-en`, for instance. Without a language, a build reads the first cards that the file of the language has told. */
+const ASKED = new RegExp(`^(${CARDS}|${FIRST}|${PICTURES}|${SPARE})(?:-(fr|en))?$`);
 /** `virtual:shelf-cartes`, or `virtual:shelf-cartes-en` for the boxes with words: what the games of one shelf have drawn. */
 const SHELF = /^virtual:shelf-(.+)$/;
 const THEME = '@sentropic/design-system-themes/css/sent-tech.css';
@@ -87,7 +89,7 @@ export function gameCatalogue(): CataloguePlugin {
       const [, name, language] = (id.startsWith('\0') && ASKED.exec(id.slice(1))) || [];
       if (!name) return null;
       if (!language) {
-        if (isBuild && name === CARDS) return `import { toldOf } from '/src/core/i18n.ts';\nexport default toldOf('${CARDS}');`;
+        if (isBuild && name === FIRST) return `import { toldOf } from '/src/core/i18n.ts';\nexport default toldOf('${FIRST}');`;
         return `import { spoken } from '/src/core/i18n.ts';\nimport fr from '${name}-fr';\nimport en from '${name}-en';\nexport default spoken({ fr, en });`;
       }
       if (name === PICTURES) {
@@ -97,6 +99,8 @@ export function gameCatalogue(): CataloguePlugin {
         return `${ways.join('\n')}\nexport default { ${files.flatMap(([, games], i) => Object.keys(games).map((game) => `'${game}': f${i}`)).join(', ')} };`;
       }
       const { data } = await read(language as Language);
+      // Outside a build, the first part is the whole.
+      if (name === FIRST) return asJson(isBuild ? data.first : { cards: data.cards, rows: null });
       return asJson(name === CARDS ? data.cards : data.spare);
     },
     watchChange() {

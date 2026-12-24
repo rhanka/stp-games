@@ -1,6 +1,6 @@
 import './catalogue.css';
 import '../ratings/ratings.css';
-import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../components';
 import { t } from '../learning/texts';
 import { useOpenings } from '../limits/Wait';
@@ -9,6 +9,7 @@ import { texts as ratingTexts } from '../ratings/texts';
 import { searchHref } from '../router';
 import { groundOf } from '../theme/painted';
 import type { GameCard } from './card';
+import { type FirstRow, firstShelves } from './firstPart';
 import { GameBox } from './GameBox';
 import { shelves, type ShelfRow, unseen } from './organise';
 import { PinOrder } from './PinOrder';
@@ -18,9 +19,9 @@ import { category, resetSearch } from './query';
 import { texts } from './texts';
 
 /** The shelves of the first page, and what is kept on the device. */
-export function Shelf({ games }: { games: readonly GameCard[] }) {
-  const rows = shelves(games, preferences.state.value, (id) => ratings.get(id)?.stars ?? 0);
-  const marked = unseen(games, preferences.state.value);
+export function Shelf({ games, outline = null }: { games: readonly GameCard[]; outline?: readonly FirstRow[] | null }) {
+  const rows = outline ? firstShelves(outline, games, preferences.state.value, texts.pinned) : shelves(games, preferences.state.value, (id) => ratings.get(id)?.stars ?? 0);
+  const marked = unseen(games, preferences.state.value, Date.now());
   const [ordering, setOrdering] = useState(false);
   const [news, setNews] = useState('');
   const shelf = useRef<HTMLDivElement>(null);
@@ -28,6 +29,13 @@ export function Shelf({ games }: { games: readonly GameCard[] }) {
   const id = useId();
   useFirstPagePlace();
   useOpenings();
+
+  const waited = useRef(outline !== null);
+  useEffect(() => {
+    if (outline || !waited.current) return;
+    waited.current = false;
+    setNews(texts.allHere(games.length));
+  }, [outline]);
 
   // The shelf of the pins comes, grows or goes above the button just pressed: the page follows, so that nothing moves under the finger.
   useLayoutEffect(() => {
@@ -101,8 +109,10 @@ function Row({ row, marked, onToggle }: { row: ShelfRow; marked: ReadonlySet<str
     if (place.get() > 0) list.current!.scrollLeft = place.get();
   }, []);
   return (
-    <ul class="g-row" ref={list} onScroll={(event) => place.note(event.currentTarget)}>
+    <ul class="g-row" ref={list} aria-busy={row.waiting ? true : undefined} onScroll={(event) => place.note(event.currentTarget)}>
       {row.games.map((game) => <GameBox key={game.meta.id} meta={game.meta} isNew={marked.has(game.meta.id)} onToggle={onToggle(game)} />)}
+      {/* The place of the others, at its size: nothing moves when they come. */}
+      {Array.from({ length: row.waiting ?? 0 }, (_, index) => <li key={`waiting-${index}`} aria-hidden="true"><span class="g-box" /></li>)}
     </ul>
   );
 }

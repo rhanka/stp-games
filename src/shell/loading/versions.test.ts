@@ -2,8 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameModule } from '../../core/contract';
 import { createLibrary } from '../../pwa/library';
-import { readPacks } from '../../pwa/pack';
-import { FakeCaches, publish, serve, start, template, type FakeWindow, type Files, type Games } from '../../pwa/testSite';
+import { readShare } from '../../pwa/pack';
+import { FakeCaches, publish, readSite, sharesOf, serve, start, template, type FakeWindow, type Files, type Games } from '../../pwa/testSite';
 import type { GameCard } from '../catalogue/card';
 
 vi.mock('../games', () => ({ loadGame: () => { throw new Error('Given by each tab'); }, loadPart: vi.fn(), hasPart: vi.fn() }));
@@ -65,13 +65,14 @@ class Browser {
     return response;
   }
 
-  /** Opens the page of this version in a new tab. */
-  async open(version: 1 | 2) {
+  /** Opens the page of this version in a new tab. `late`: its lists of files have not come yet. */
+  async open(version: 1 | 2, { late = false } = {}) {
     const window: FakeWindow = { id: `tab ${this.windows.length} of ${version}`, url: base };
     this.windows.push(window);
-    const packs = readPacks(/content='([^']*)'/.exec(site[version]['index.html'])![1])!;
+    const packs = readSite(site[version]).packs;
     const library = createLibrary();
-    await library.open(packs, { base, fetch: (url) => this.read(url), caches: this.caches as unknown as CacheStorage });
+    library.openShares({ files: sharesOf(site[version]), read: readShare }, { base, fetch: (url) => this.read(url), caches: this.caches as unknown as CacheStorage });
+    if (!late) await library.look();
     /** Imports the files of the game one after the other. The module holds what each one says. */
     const load = vi.fn(async ({ meta }: GameCard) => {
       const code: string[] = [];
@@ -157,6 +158,18 @@ describe.each(['small', 'large'] as const)('a %s game on this device', (id) => {
     expect(other.codeOf(id)).toEqual(expected(id, 2));
     expect(browser.asked).toEqual([]);
   });
+});
+
+it('finds the lists of files of its version, even when another one is applied before they are asked for, without a connection', async () => {
+  const tab = await browser.open(1, { late: true });
+  browser.deploy(2);
+  const other = await browser.applyElsewhere();
+  await other.clean();
+  for (const path of Object.keys(browser.server)) delete browser.server[path];
+  browser.asked = [];
+  await tab.openings.enter(card('small'));
+  expect(tab.codeOf('small')).toEqual(expected('small', 1));
+  expect(browser.asked).toEqual([]);
 });
 
 it('goes on with the download of a large game of the old version while the server has it', async () => {

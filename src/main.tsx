@@ -2,15 +2,15 @@ import { render } from 'preact';
 import { followInput } from './core/input';
 import { followInstall } from './pwa/install';
 import { language } from './core/i18n';
-import { readEarly, readPacks, readRest } from './pwa/pack';
+import { readShare, readShares } from './pwa/pack';
 import { keepSeenBoxes, stops } from './pwa/update';
 import { App } from './shell/App';
 import { keepUpToDate } from './shell/autoUpdate';
+import { catalogue, loadCards } from './shell/catalogue/cards';
 import { loadPictures } from './shell/catalogue/pictures';
 import { takePlace } from './shell/catalogue/place';
 import { texts as catalogueTexts } from './shell/catalogue/texts';
 import { followColorMode } from './shell/colorMode';
-import { games } from './shell/games';
 import { library } from './shell/library';
 import { prepareEarly, whenQuiet } from './shell/loading/early';
 import { texts } from './shell/pageTexts';
@@ -30,15 +30,15 @@ followInstall();
 document.title = catalogueTexts.home;
 document.querySelector<HTMLMetaElement>('meta[name="description"]')!.content = texts.description;
 void loadPictures();
-const packs = readPacks(meta('packs'), language);
-if (packs) {
-  void library.open(packs, {
+const shares = readShares(meta('packs'));
+if (shares) {
+  library.openShares({ files: shares, read: (text) => readShare(text, language) }, {
     base: new URL('./', location.href).href,
     fetch: (url, init) => fetch(url, init),
     caches: window.caches,
     storage: navigator.storage,
     stops: () => stops.peek(),
-  }, readEarly(meta('packs')), readRest(meta('packs')));
+  });
   const look = () => void library.look();
   // The worker has just stored the small games, or another tab a large one.
   navigator.serviceWorker?.addEventListener('controllerchange', look);
@@ -59,9 +59,21 @@ if (debug === 'ergo' || debug === 'ergo-data' || debug === 'images') {
     console.error(error);
   }
 }
+const version = meta('version');
+function Site() {
+  const { cards, rows } = catalogue.value;
+  return <App games={cards} outline={rows} version={version} />;
+}
 const scrollBack = takePlace();
-render(<App games={games} version={meta('version')} />, document.getElementById('app')!);
+render(<Site />, document.getElementById('app')!);
 scrollBack();
-if (packs) whenQuiet(() => void prepareEarly(library));
+// The other cards, right after the first display. Whatever cut them, they are asked for again at the next occasion.
+const completeCards = () => void loadCards().catch(console.error);
+completeCards();
+// The attempt under way can have begun without the connection, and fail now: another one follows it.
+window.addEventListener('online', () => void loadCards().catch(loadCards).catch(console.error));
+window.addEventListener('hashchange', completeCards);
+// Then the lists of files, what is stored, and what the first game needs.
+if (shares) whenQuiet(() => void library.look().then(() => prepareEarly(library)));
 // The service worker exists only in a build.
 if (import.meta.env.PROD) keepUpToDate(import.meta.url);

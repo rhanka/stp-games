@@ -13,9 +13,11 @@ painted pictures in `pictures/`): see [the design](design/GAME_THEME.md) and [it
 ## Shelves
 
 - "Nouveautés": the eight latest games, by `since` in their `look.ts`, a version and never a date. Each one also stays on its own shelf. The mark "Nouveau" is on its
-  box on every shelf and in the search until its first round on the device: `played`, below, says so, and nothing more is kept.
+  box on every shelf and in the search until its first round on the device: `played`, below, says so, and nothing more is kept. It goes a month after
+  the day that `on` gives, too.
 - Then the pinned games, then one shelf for each category. Categories with fewer than three games share one.
 - A shelf shows 24 games at most, those played or pinned, then the latest ones, in the order of the shelf. Then "Tout voir (48)" opens the search on that category: the first page stays short with hundreds of games.
+- The page comes with the cards of the first screen only; the others follow, in boxes that already have their place ([LOADING.md](LOADING.md)).
 - The order chosen in the search is also the one inside each shelf.
 - A pinned game also stays on the shelf of its category, and the page follows when the shelf of the pins appears above: nothing moves under
   the finger. The button of the pin measures 44 px, in a corner of 60 px where a touch beside it does nothing.

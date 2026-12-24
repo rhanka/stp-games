@@ -24,7 +24,7 @@ export function SearchView({ games }: { games: readonly GameCard[] }) {
   const label = category.value;
   const starsOf = (gameId: string) => ratings.get(gameId)?.stars ?? 0;
   const { groups, count } = arrange(games.filter(({ meta }) => inCategory(meta, label)), query.value, state.value, educationalOnly.value, starsOf);
-  const marked = unseen(games, state.value); // of all the games, whatever is found
+  const marked = unseen(games, state.value, Date.now()); // of all the games, whatever is found
   const [news, setNews] = useState('');
   const page = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
