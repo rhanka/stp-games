@@ -1,7 +1,7 @@
 import { computed } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameModule, GameOption } from '../core/contract';
-import { partOf } from '../core/parts';
+import { partOf, skinOf } from '../core/parts';
 import { createSession } from '../core/session';
 import { rulesFor } from '../core/words';
 import { chosenAge } from './catalogue/age';
@@ -16,8 +16,11 @@ import { useClock } from './learning/useClock';
 import { closureOf } from './limits/closure';
 import { TimeLeft } from './limits/TimeText';
 import { ChosenPart } from './loading/ChosenPart';
+import { useConnection } from './loading/connection';
 import { openings } from './loading/opening';
 import { charactersOf, worldOf } from './look';
+import { viewNews } from './openView';
+import { texts as pageTexts } from './pageTexts';
 import { PartChoice } from './PartChoice';
 import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
@@ -72,12 +75,20 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const left = round && form.ofKept(round.options);
   const leftPart = left && partOf(module, left);
   const canResume = round ? isHere(leftPart) : isReady;
+  /** The look that these options need. No round waits for it: without it, the round is in the first look, and says so. */
+  const skin = skinOf(module, left ?? options);
+  useEffect(() => void (skin !== undefined && openings.askPart(meta.id, skin)), [meta, skin]);
+  useConnection((begun) => skin !== undefined && openings.askPartAgain(meta.id, skin, begun));
+  const play = (own: Record<string, string>, position?: string) => {
+    session.start(own, position);
+    if (!isHere(skinOf(module, own))) viewNews.value = pageTexts.noLook;
+  };
   const start = () => {
-    if (isReady) session.start(options);
+    if (isReady) play(options);
   };
   const resume = () => {
     if (!round) start();
-    else if (canResume) session.start(left!, round.position);
+    else if (canResume) play(left!, round.position);
   };
   const startAgain = () => {
     saved.forgetRound(meta.id);

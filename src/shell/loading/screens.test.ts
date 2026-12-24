@@ -383,6 +383,41 @@ async function leaveRound() {
 }
 const isOff = (label: string) => one('button', label).getAttribute('disabled') !== null;
 
+it('never waits for a look: the round starts in the first one and says so, and the next one has it once the connection is back', async () => {
+  const looks: unknown[] = [];
+  const dressed: GameModule = {
+    ...module,
+    meta: {
+      ...module.meta, skins: { option: 'decor', only: ['b'] },
+      options: [{ id: 'decor', label: 'Décor', default: 'a', choices: [{ value: 'a', label: 'Premier' }, { value: 'b', label: 'Salon' }] }],
+    },
+    create(ctx) {
+      looks.push([ctx.options.decor, ctx.skin]);
+      return module.create(ctx);
+    },
+  };
+  loadGame.mockResolvedValue(withParts(dressed, (value) => (loaded.has(`petit/${value}`) ? 'the look' : undefined)));
+  await open('petit');
+  await until(() => expect(canPlay()).toBe(true));
+  expect(fetch).toHaveBeenCalledOnce(); // nobody pays for a look that they did not choose
+  fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+  await pick('Salon');
+  expect(canPlay()).toBe(true);
+  await until(() => expect(fetch.mock.calls.length).toBeGreaterThan(1));
+  await act(() => { submit(); });
+  expect(shown.state.value.phase).toBe('playing');
+  // The picture of the round, which writes it, is not in this page.
+  expect((await import('../openView')).viewNews.value).toBe('Ce décor n’est pas encore là : voici le premier.');
+
+  fetch.mockImplementation(async (url) => served(url));
+  await act(() => { window.dispatchEvent(new Event('online')); });
+  await until(() => expect(loaded.has('petit/b')).toBe(true));
+  await act(() => { shown.input({ type: 'action', action: 'up', phase: 'down' }); });
+  await press('Rejouer');
+  expect(looks).toEqual([['a', undefined], ['b', 'the look']]);
+  expect(caches.paths(base)).toEqual(expect.arrayContaining(['kept/petit/b']));
+});
+
 it('waits for the part of a saved round, not for the one of the form, then resumes', async () => {
   const played = await leaveRound();
   let fail = () => {};
