@@ -9,6 +9,7 @@ import { ratings } from '../ratings/store';
 import { texts as ratingTexts } from '../ratings/texts';
 import { searchHref } from '../router';
 import { groundOf } from '../theme/painted';
+import { chosenAge } from './age';
 import type { GameCard } from './card';
 import { takeArrival } from './cards';
 import { type FirstRow, firstShelves } from './firstPart';
@@ -17,12 +18,12 @@ import { shelves, type ShelfRow, unseen } from './organise';
 import { PinOrder } from './PinOrder';
 import { rowPlace, useFirstPagePlace } from './place';
 import { preferences } from './preferences';
-import { category, resetSearch } from './query';
+import { category, onlyAge, resetSearch } from './query';
 import { texts } from './texts';
 
 /** The shelves of the first page, and what is kept on the device. */
 export function Shelf({ games, outline = null }: { games: readonly GameCard[]; outline?: readonly FirstRow[] | null }) {
-  const rows = outline ? firstShelves(outline, games, preferences.state.value, texts.pinned) : shelves(games, preferences.state.value, (id) => ratings.get(id)?.stars ?? 0);
+  const rows = outline ? firstShelves(outline, games, preferences.state.value, texts.pinned) : shelves(games, preferences.state.value, (id) => ratings.get(id)?.stars ?? 0, chosenAge.value);
   const marked = unseen(games, preferences.state.value, Date.now());
   const [ordering, setOrdering] = useState(false);
   const [news, setNews] = useState('');
@@ -67,7 +68,8 @@ export function Shelf({ games, outline = null }: { games: readonly GameCard[]; o
                   href={searchHref}
                   onClick={() => {
                     resetSearch();
-                    category.value = row.more;
+                    if (row.id === 'age') onlyAge.value = chosenAge.peek();
+                    else category.value = row.more;
                   }}
                 >
                   {texts.seeAll(row.total)}
@@ -75,7 +77,7 @@ export function Shelf({ games, outline = null }: { games: readonly GameCard[]; o
                 </a>
               )}
             </div>
-            {canOrder && ordering ? <PinOrder games={row.games} announce={setNews} /> : <Row row={row} marked={marked} onToggle={onToggle} />}
+            {canOrder && ordering ? <PinOrder games={row.games} announce={setNews} /> : <Row key={chosenAge.value} row={row} marked={marked} onToggle={onToggle} />}
           </section>
         );
       })}
@@ -115,7 +117,7 @@ function showWhole({ target, currentTarget: list }: TargetedFocusEvent<HTMLUList
 /** A shelf, which scrolls sideways and keeps its place. */
 function Row({ row, marked, onToggle }: { row: ShelfRow; marked: ReadonlySet<string>; onToggle(game: GameCard): (pinned: boolean, button: HTMLElement) => void }) {
   const list = useRef<HTMLUListElement>(null);
-  const place = rowPlace(row.id);
+  const place = rowPlace(row.id + (chosenAge.value ?? '')); // another age puts other games first
   useLayoutEffect(() => {
     if (place.get() > 0) list.current!.scrollLeft = place.get();
   }, []);

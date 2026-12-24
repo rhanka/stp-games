@@ -179,6 +179,7 @@ export interface GameModule {
 import type { GameLook } from '../../core/look';
 
 export const look: GameLook = {
+  ages: ['7-10', '11-14', '15'],   // the bands of age it suits, side by side; every game says them: docs/AGES.md
   since: '0.2.17',                 // the version it arrives in: the latest games are on the shelf "Nouveautés"
   on: '2026-12-23',                // the day, about: its box says "Nouveau" for a month at most
   band: '#255a30',                 // the band of its box, on which white reads at 7:1 or more; without it, a colour of the house, always the same
