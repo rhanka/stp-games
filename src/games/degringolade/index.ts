@@ -29,8 +29,8 @@ const meta: GameMeta = {
   title: texts.title,
   summary: texts.summary,
   learning: texts.learning,
-  // The duty of the licence of the map, which is that of two tracks: their names say which.
-  rules: [...texts.rules, `${texts.circuits.paris}, ${texts.circuits.paris1900}. ${texts.credit}`],
+  // The duty of the licence of the map, which is that of each Paris: their names say which.
+  rules: [...texts.rules, `${(['paris', 'paris1900', 'cartoon'] as const).map((id) => texts.circuits[id]).join(', ')}. ${texts.credit}`],
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
@@ -40,7 +40,7 @@ const meta: GameMeta = {
   parts: { option: 'circuit', first: 'paris' },
   tutorial: createSteps(texts),
   options: [
-    { id: 'circuit', label: texts.options.circuit, choices: (['paris', 'plage', 'jungle', 'paris1900'] as const).map((value) => ({ value, label: texts.circuits[value] })), default: 'paris' },
+    { id: 'circuit', label: texts.options.circuit, choices: (['paris', 'plage', 'jungle', 'paris1900', 'cartoon'] as const).map((value) => ({ value, label: texts.circuits[value] })), default: 'paris' },
     { id: 'vitesse', label: texts.options.level, choices: (['nuit', 'normal', 'fou'] as const).map((value) => ({ value, label: texts.levels[value] })), default: 'normal' },
     { id: 'tours', label: texts.options.laps, choices: ([1, LAPS] as const).map((laps) => ({ value: String(laps), label: texts.laps[laps] })), default: String(LAPS) },
     { id: 'pilote', label: texts.options.pilot, choices: PILOTS.map((value) => ({ value, label: texts.pilots[value], says: texts.powers[value] })), default: 'nox' },
@@ -109,7 +109,7 @@ function create(ctx: GameContext): GameInstance {
   const commands = race.karts.map((): ReturnType<typeof wheel.step> | null => null);
   // The simplest rendering has no backdrop: its sky is one colour, that of the horizon, and never the paper of the page.
   const [red, green, blue] = world.mood.backdrop!.middle.map((light) => light ** 0.45);
-  const look: SceneLook = { mood: world.mood, background: [red, green, blue, 1], whole: true, set: race.circuit, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
+  const look: SceneLook = { mood: world.mood, background: [red, green, blue, 1], whole: true, set: ctx.options.circuit, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
   let free: Area = { x: 0, y: 0, ...VIEW };
   const corner = { x: 0, y: 0 };
@@ -193,7 +193,8 @@ function create(ctx: GameContext): GameInstance {
     outcome,
     hint,
     tension,
-    place: race.circuit,
+    // Its look too: two of them may have the same road.
+    place: ctx.options.circuit,
     fit(next) {
       shape = next;
       camera.fit(next);
