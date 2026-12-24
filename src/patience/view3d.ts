@@ -325,7 +325,7 @@ export function createView3D(table: Table): View3D {
     const at = (x: number) => (project(camera.base, x, 0, worldZ(TOP), point), point[0]);
     let wide = 1;
     spread = 1;
-    for (let turn = 0; turn < 4; turn++) {
+    for (let turn = 0; turn < 12; turn++) {
       measure();
       camera.fitTo({ ...area, x: area.x - (area.width * (wide - 1)) / 2, width: area.width * wide }, view);
       const more = FINGER / pixels / (at((54 / UNITS) * spread) - at(0));
@@ -334,7 +334,7 @@ export function createView3D(table: Table): View3D {
       if (!whole && turn === 0) wide = Math.min(more, ((1 + (2 * MARGIN) / pixels / area.width) * frame) / (frame - 2 * SEATED_RIM - 10 / UNITS));
       else spread = Math.min(1.6, spread * more * 1.005);
     }
-    // The last turn may have moved the columns once more: the cloth goes with them.
+    // When the turns run out, the columns have moved once more: the cloth goes with them.
     measure();
     if (spread === before) return;
     slots = slotsOf();
