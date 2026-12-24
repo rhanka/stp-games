@@ -2,7 +2,7 @@
 import { signal } from '@preact/signals';
 import { h, render, type ComponentChild } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameContext, GameModule, Outcome } from '../../core/contract';
 import { withParts } from '../../core/parts';
 import { createTutorial } from '../../core/tutorial';
@@ -617,4 +617,103 @@ it('offers to try a page again, then to load the site again first once that try 
   isThere = true;
   await act(async () => { click(one('button', fr.retry)); });
   expect(labels()).toEqual([]);
+});
+
+describe('« Réessayer », when the page is about to ask by itself', () => {
+  const back = () => act(async () => { window.dispatchEvent(new Event('online')); });
+  const pause = (time: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, time)));
+  const refused = () => Promise.reject(new TypeError('Failed to fetch'));
+  const wait = async (time: number) => Object.assign((await import('./connection')).AGAIN, { least: time, most: time, apart: 0 });
+  /** Each screen, once its button is there; `tries` counts what it asks for. */
+  const places = {
+    async page() {
+      const load = vi.fn(refused);
+      await show(h((await import('./Awaited')).Awaited, { load }));
+      return { tries: () => load.mock.calls.length, hold: () => load.mockImplementation(() => new Promise(() => {})), said: fr.loadingPage };
+    },
+    async game() {
+      fetch.mockImplementation(refused);
+      await open('petit');
+      return { tries: () => fetch.mock.calls.length, hold: () => fetch.mockImplementation(() => new Promise(() => {})), said: fr.loading };
+    },
+    async part() {
+      loadGame.mockResolvedValue(withStories);
+      await open('petit');
+      await until(() => expect(canPlay()).toBe(true));
+      fetch.mockClear().mockImplementation(refused);
+      await pick('Deux');
+      await pause(LATE + 20);
+      return { tries: () => fetch.mock.calls.length, hold: () => fetch.mockImplementation(() => new Promise(() => {})), said: fr.loadingPart };
+    },
+  };
+
+  it.each(['page', 'game', 'part'] as const)('asks once for a %s when the player is first', async (place) => {
+    await wait(60);
+    const { tries } = await places[place]();
+    await until(() => expect(one('button', fr.retry)).toBeDefined());
+    expect(tries()).toBe(1);
+    await back();
+    await press(fr.retry);
+    await pause(120);
+    expect(tries()).toBe(2);
+  });
+
+  it.each(['page', 'game', 'part'] as const)('gives the focus of its button to the words when a %s is asked for by itself', async (place) => {
+    const { hold, said } = await places[place]();
+    await until(() => expect(one('button', fr.retry)).toBeDefined());
+    hold();
+    one('button', fr.retry).focus();
+    await back();
+    await until(() => expect(all('button').map(({ textContent }) => textContent)).not.toContain(fr.retry));
+    expect(page.focused?.textContent).toContain(said);
+  });
+
+  it('leaves the focus elsewhere alone, and on the button of a large game, which still waits', async () => {
+    await places.page();
+    await back();
+    expect(page.focused).toBeNull();
+    await open('grand');
+    await until(() => expect(all('button').length).toBeGreaterThan(0));
+    const button = all('button').at(-1)!;
+    button.focus();
+    await back();
+    await pause(20);
+    expect(page.focused).toBe(button);
+  });
+});
+
+it('ends with the words and the ways out when the script of a page never gets an answer, and still takes one that comes', async () => {
+  const { Awaited } = await import('./Awaited');
+  const { SILENCE } = await import('../../pwa/library');
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    let fail = () => {};
+    const load = vi.fn(() => new Promise<void>((_, reject) => { fail = () => reject(new TypeError('Failed to fetch')); }));
+    const pass = (time: number) => act(async () => { vi.advanceTimersByTime(time); });
+    const labels = () => all('button').map(({ textContent }) => textContent);
+    await show(h(Awaited, { load }));
+    await pass(SILENCE - 1);
+    expect(text()).toBe(plain(fr.loadingPage));
+    await pass(1);
+    expect(one('p', fr.brokenPage).getAttribute('role')).toBe('alert');
+    expect(labels()).toEqual([fr.reload, fr.retry]); // only a new page asks again for a script that the browser still waits for
+    await press(fr.retry);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(text()).toBe(plain(fr.loadingPage));
+    await pass(SILENCE);
+    expect(labels()).toEqual([fr.reload, fr.retry]);
+    // The connection is back while the old request still hangs: it is followed, then asked for again.
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    await pass(1);
+    expect(load).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      fail();
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+    expect(load).toHaveBeenCalledTimes(3);
+    await show(null);
+    await pass(SILENCE);
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -16,7 +16,6 @@ const SAID = {
 beforeEach(() => {
   vi.resetModules();
   installPage();
-  Object.defineProperty(document, 'activeElement', { get: () => page.focused });
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
 afterEach(async () => {
@@ -56,6 +55,25 @@ describe.each(['fr', 'en'] as const)('in the language %s', (language) => {
     const change = () => act(() => { state.value = roundOf({ ...view, late: signal(null) }); });
     return { ask, onFreed, viewNews, shown, wait, tell, go, change, text: () => page.root.textContent };
   }
+
+  it('keeps the focus in the notice when the connection comes back and the view is asked for again by itself, once if the player was first', async () => {
+    Object.assign((await import('./connection')).AGAIN, { least: 1000, most: 1000 });
+    const { ask, wait, tell } = await setup({ phase: 'failed', held: true });
+    ask.mockImplementation(() => void tell({ phase: 'coming', held: true }));
+    const back = () => act(() => { window.dispatchEvent(new Event('online')); });
+    one('button', said.again).focus();
+    await back();
+    await wait(1000);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(page.focused?.textContent).toBe(said.loading);
+    await tell({ phase: 'failed', held: true });
+    await wait(10_000);
+    await back();
+    await act(() => { click(one('button', said.again)); });
+    await tell({ phase: 'failed', held: true });
+    await wait(10_000);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
 
   it('says that the view of a held round is on its way, then that it has not come, with a button to try again', async () => {
     const { ask, onFreed, viewNews, wait, tell, text } = await setup({ phase: 'coming', held: true });
