@@ -80,6 +80,8 @@ export interface Renderer {
   readonly height: number;
   /** CSS pixels of a logical unit on this screen, 1 when missing: `readable` of readable.ts keeps texts and buttons large enough with it. */
   readonly pixels?: number;
+  /** A screen wider than high, large enough that the page leaves all of it to a game with a scene: there is room beside the box, and none above it. */
+  readonly wide?: boolean;
   /** True when the player asked for reduced motion: draw the end state of animations. */
   readonly reducedMotion: boolean;
   /** Multiplies every colour that follows in this frame, from 0 to 1. For a drawing that appears over a scene. */

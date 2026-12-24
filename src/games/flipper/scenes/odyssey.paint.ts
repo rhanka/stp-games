@@ -3,7 +3,7 @@
  * it from here, one with the painter of the floor in 3D, the other with that of src/games/flipper/flat.ts.
  */
 import type { Color } from '../../../gl/types';
-import { type Point2, triangulate } from '../../../gl3d/faces';
+import { type At, cut, figureOf, paintAll } from '../figures';
 import { arcOf, hex, lerp, type Painter, RAD, times, TURN } from '../kit';
 import type { Place } from '../tables/types';
 
@@ -26,19 +26,8 @@ export const FIGURES = {
   wind: 'wFBPAWFXJ\\K[N]PZR]TXZV`LbD^BTCJ cXaPfDd2h<a.]:X,R<P2HBIFTJ\\ cBHJIUER=J7H<>:',
 } as const;
 export type FigureName = keyof typeof FIGURES;
-/** Its feet at 0, z down. The faces are triangles, for any brush. */
-const cut = (corners: readonly Place[]) => {
-  const area = corners.reduce((sum, [a, b], i) => sum + a * corners[(i + 1) % corners.length][1] - b * corners[(i + 1) % corners.length][0], 0);
-  const outline: readonly Point2[] = area > 0 ? corners : [...corners].reverse();
-  return { outline: outline as readonly Place[], faces: triangulate(outline).map((face) => face.map((i) => outline[i] as Place)) };
-};
-export const figure = (name: FigureName) => FIGURES[name].split(' ').map((shape) => ({
-  color: COLORS[shape[0]], ...cut(times((shape.length - 1) / 2, (i): Place => [(shape.charCodeAt(2 * i + 1) - 80) / 20, (80 - shape.charCodeAt(2 * i + 2)) / 20])),
-}));
-type At = (x: number, z: number) => Place;
-export const paint = (p: Painter, name: FigureName, at: At, color?: Color) => {
-  for (const shape of figure(name)) for (const face of shape.faces) p.fill(face.map(([x, z]) => at(x, z)), color ?? shape.color);
-};
+export const figure = (name: FigureName) => figureOf(FIGURES[name], COLORS);
+export const paint = (p: Painter, name: FigureName, at: At, color?: Color) => paintAll(p, figure(name), at, color);
 
 /** The wave of the Greeks, one long and one high: it rises, curls over and comes back under itself. */
 export const CURL: readonly Place[] = [[0, 0], [0.22, 0.12], [0.36, 0.36], [0.44, 0.68], [0.56, 0.92], [0.74, 1], [0.92, 0.9], [1, 0.68], [0.96, 0.5], [0.86, 0.43], [0.77, 0.52], [0.83, 0.66], [0.73, 0.73], [0.63, 0.6], [0.62, 0.36], [0.74, 0.14], [1, 0]];
@@ -54,6 +43,9 @@ export function curls(p: Painter, from: number, count: number, z: number, long: 
 export function key(p: Painter, count: number, at: At, wide: number, color: Color) {
   for (let i = 0; i < count; i++) p.path([[1, 1], [0, 1], [0, 0], [0.78, 0], [0.78, 0.7], [0.38, 0.7], [0.38, 0.36]].map(([a, b]) => at((i + a) / count, b)), wide, color);
 }
+
+/** On the rock of the cave, its darker side and its crack: it has to read as a stone, never as a compass. */
+export const SIDES = [[-0.6, 0.3, 0.6, 0.1, 0.4, 0.5, -0.3, 0.6], [-0.4, 0.2, 0, -0.1, 0, 0], [0, -0.1, 0.1, -0.1, 0, 0.3], [0, 0.2, 0, 0.3, 0.4, -0.2]];
 
 /** The six gates of the row: x and z of an axe, on the left wall then on the right one. */
 export const AXES = times(12, (i): Place => {

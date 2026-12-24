@@ -3,41 +3,13 @@
  * side, as a painter of vases would do. Where everything is comes from odyssey.journey.ts, for both views.
  */
 import type { Color } from '../../../gl/types';
-import { type Brush, type FlatTable, type FlatView, PLAIN, traced } from '../flat';
+import { type Brush, type FlatTable, type FlatView, placing, PLAIN, traced } from '../flat';
 import { along, arcOf, hex, times, TURN } from '../kit';
-import { arch, left, smooth } from '../motion';
+import { arch, hour, left, smooth, stands } from '../motion';
 import table from '../tables/odyssey';
 import type { Place } from '../tables/types';
-import { BAG, CROSSING, DOG, faceOf, flip, hour, looks, rolled, sailed, sings, SKIES, stands, WALK, walked, wind, woven } from './odyssey.journey';
-import { AXES, BLACK, BLUES, CLAY, CREAM, CURL, FACES, type FigureName, key, LOOM, paint, pupil, vase, weft, WINE } from './odyssey.paint';
-
-/** A brush that puts what it draws somewhere, wider and taller, turned: `placing()(b, x, z, wide, tall, turn).poly(…)`. One for all, so that a frame makes nothing. */
-function placing() {
-  const corners: number[] = [];
-  let [b, x, z, wide, tall, s, c] = [undefined as unknown as Brush, 0, 0, 1, 1, 0, 1];
-  const placed = {
-    poly(points: readonly number[], color: Color) {
-      corners.length = points.length;
-      for (let i = 0; i < points.length; i += 2) {
-        const across = points[i] * wide;
-        const down = points[i + 1] * tall;
-        corners[i] = x + across * c - down * s;
-        corners[i + 1] = z + across * s + down * c;
-      }
-      b.poly(corners, color);
-    },
-  } as Brush;
-  return (brush: Brush, atX: number, atZ: number, w = 1, t = w, turn = 0): Brush => {
-    b = brush;
-    x = atX;
-    z = atZ;
-    wide = w;
-    tall = t;
-    s = Math.sin(turn);
-    c = Math.cos(turn);
-    return placed;
-  };
-}
+import { BAG, CROSSING, DOG, faceOf, flip, looks, rolled, sailed, sings, SKIES, WALK, walked, wind, woven } from './odyssey.journey';
+import { AXES, BLACK, BLUES, CLAY, CREAM, CURL, FACES, type FigureName, key, LOOM, paint, pupil, SIDES, vase, weft, WINE } from './odyssey.paint';
 
 const [STONE, SAND, ROCK, SEA, BRONZE, FIRE, COAT, WOOD, LEATHER] = ['cfc2a6', '978a7c', '31434a', '5d8f86', 'd99a4e', 'ff9a3c', 'dcc7a2', '7a4a2c', '5b2740'].map(hex);
 const WATER = [[-40, -1, 40, -1, 40, 40, -40, 40]];
@@ -48,8 +20,6 @@ const CREST = CURL.slice(0, 10);
 const CLIFF = [-1.3, 0, 1.3, 0, 0.9, -1, 0.2, -2.6, -0.3, -2.7, -0.9, -1.3];
 const HOUSE = [-1.5, -2.6, 1.5, -2.6, 0, -3.4];
 const BLADE = [0, 0.05, 0.3, 0.2, 0.36, 0, 0.3, -0.2, 0, -0.05];
-/** On the rock, its darker side and its crack: it has to read as a stone, never as a compass. */
-const SIDES = [[-0.6, 0.3, 0.6, 0.1, 0.4, 0.5, -0.3, 0.6], [-0.4, 0.2, 0, -0.1, 0, 0], [0, -0.1, 0.1, -0.1, 0, 0.3], [0, 0.2, 0, 0.3, 0.4, -0.2]];
 /** The hill of the cave, from its door around to its door. */
 const HILL: readonly Place[] = [[-0.95, 5.7], ...arcOf([0.05, 4.56], 1, 180, 0, 9), [1.05, 5.7]];
 const SIRENS = ['siren1', 'siren2', 'siren3'] as const;
@@ -75,7 +45,7 @@ export function odysseyFlat(): FlatTable {
     for (const body of BODY) brush.poly(body, BLUES[1]);
     for (let i = 0; i + 1 < CREST.length; i++) b.line(x + CREST[i][0] * long, z - CREST[i][1] * tall, x + CREST[i + 1][0] * long, z - CREST[i + 1][1] * tall, 0.07, CREAM);
   };
-  /** The great cup turns over as a coin. It is over the arch when the screen is high, beside the table when it is wide: no screen shows both. */
+  /** The great cup turns over as a coin. It is over the arch, or beside the table on a wide screen: one of the two is drawn. */
   const cup = (b: Brush, view: FlatView, x: number, z: number, r: number) => {
     const now = hour(view);
     const shown = faceOf(now);
@@ -100,7 +70,7 @@ export function odysseyFlat(): FlatTable {
       const { time } = view;
       const from = Math.min(3, Math.floor(now));
       for (let i = 0; i < 3; i++) b.poly(BANDS[i], b.mix(skies[from][i], skies[from + 1][i], now - from));
-      cup(b, view, 0, -1.9, 2.7);
+      if (!view.wide) cup(b, view, 0, -1.9, 2.7);
       b.poly(WATER[0], BLUES[0]);
       for (let i = 0; i < 24; i++) {
         const z = -0.6 + i * 1.45;
@@ -111,7 +81,7 @@ export function odysseyFlat(): FlatTable {
         const wide = i < 16 ? 11 : 5;
         for (let k = -wide; k < wide; k++) if (i < 2 || i > 15 || Math.abs(x + k * 2.1 + 1) > 4.6) curl(b, x + k * 2.1, z + 0.06 * Math.cos(a), 2.1, 0.85);
       }
-      cup(b, view, 11.4, 4.5, 1.6);
+      if (view.wide) cup(b, view, 11.4, 4.5, 1.6);
       // What stands beside the arch, from one step to the next, then goes down under the sea.
       const setting = Math.min(3, Math.round(now));
       const up = stands(now, setting);
