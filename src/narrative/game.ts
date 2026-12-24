@@ -8,7 +8,7 @@ import type { Answer, Paragraph, Scenario, Step } from './format';
 import { controlOf, type Gesture, gestureOf, nameOf } from './moves';
 import { panelOf } from './Panel';
 import type { Gestures, Playing } from './parts';
-import { BESIDE, fieldIn, type Frame, frameIn, LITTLE, type Picture, type Seen, VIEW, WHOLE } from './picture';
+import { BESIDE, fieldIn, type Frame, frameAbove, frameIn, LITTLE, type Picture, type Seen, VIEW, WHOLE } from './picture';
 import { act, begin, easier, faultOf, fromPosition, type Offer, offers, PATIENCE, type Play, type PlayAction, ready, type Reply, resultOf, sceneOf, timeLeft, toPosition, truths, wait } from './rules';
 import { spokenText, texts } from './texts';
 
@@ -363,7 +363,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     panel: panelOf(table),
     fit(shape: GameShape) {
       beside = shape.wide ? frameIn({ width: shape.width * (1 - BESIDE), height: shape.height }) : WHOLE;
-      frame = !shape.wide ? WHOLE : globalThis.matchMedia?.(LITTLE).matches ? beside : frameIn(shape);
+      frame = !shape.wide ? WHOLE : globalThis.matchMedia?.(LITTLE).matches ? frameAbove(shape, shape.height / globalThis.innerHeight) : frameIn(shape);
       shares.value = shape.wide ? [frame.left / shape.width, frame.top / shape.width, (VIEW.width * frame.zoom) / shape.width] : null;
     },
     field: () => fieldIn(frame),

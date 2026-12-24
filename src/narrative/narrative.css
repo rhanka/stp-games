@@ -241,6 +241,7 @@
 }
 
 .n-foot {
+  position: relative;
   display: grid;
   flex: none;
   grid-template-columns: minmax(0, 1fr); /* a full bag scrolls: it never pushes the help out of the screen */
@@ -280,7 +281,6 @@
 }
 
 .n-bag {
-  position: static;
   display: flex;
   gap: .375rem;
   min-width: 0;
@@ -331,10 +331,6 @@
 
 .n-holding .n-told {
   min-height: 8.5rem;
-}
-
-.n-foot {
-  position: relative;
 }
 
 .n-tools {
@@ -976,10 +972,6 @@
 
 /* The same on its side, and a small phone on its side: the names go up, away from the text, and the places take several lines. */
 @media (max-height: 27em) and (min-aspect-ratio: 1/1) {
-  .n-foot {
-    grid-template-columns: minmax(0, 1fr) fit-content(62%);
-  }
-
   .n-panel .n-place {
     flex: 1 0 auto;
   }
@@ -1033,6 +1025,24 @@
     right: .75rem;
     left: auto;
     width: calc(36vw - .75rem);
+  }
+
+  /* Two lines, whatever they hold: the picture ends above them (FOOT in picture.ts). The places and the bag scroll, each in its own line. */
+  .n-foot {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .125rem;
+    padding-block: .25rem max(.375rem, env(safe-area-inset-bottom));
+  }
+
+  .n-places,
+  .n-bag {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .n-panel .n-place:focus-visible {
+    outline-offset: -3px;
   }
 
   .n-look {
