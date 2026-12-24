@@ -137,12 +137,11 @@ describe.each(tables)('%s', (_name, table) => {
     expect(wrong).toEqual([]);
   });
 
-  it('has a body at both ends of every arc: a ball that is shot at them never comes on them', () => {
+  it('has a body at both ends of every arc of the floor: a ball that is shot at them never comes on them', () => {
     const world = compile(table, 'classic');
     const wrong: string[] = [];
     for (const arc of world.solids) {
       if (arc.k !== ARC || arc.floor) continue;
-      if (Math.hypot(arc.sx - arc.ex, arc.sz - arc.ez) < 1e-6) continue; // a whole circle
       for (const [ax, az] of [[arc.sx, arc.sz], [arc.ex, arc.ez]]) {
         const [x, z] = [arc.cx + ax * arc.r, arc.cz + az * arc.r];
         for (let turn = 0; turn < 24; turn++) for (const speed of [4, 14, 30]) {

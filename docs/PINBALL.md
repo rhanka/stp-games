@@ -313,7 +313,7 @@ stay inside the limits, and no ball stops.
 **After the ends of the pier of Treasure Island got a body, 24 December 2026** (m): until then a plain launch at 40 to 50 % of the pull sent the ball straight to the
 right end of the pier, and at most of these strengths it sank into it. The right part of the pier ends at 30° instead of 18°, so that no pocket holds a ball beside the new
 end. Stories told with the same seeds, before then after: classic adult 92.3 then 91.9 % (800 rounds), classic child 69.8 then 69.0 % (400 rounds). The table stays inside
-the limits, and no ball stops. `through.test.ts` shoots at both ends of every arc of every table.
+the limits, and no ball stops. `through.test.ts` shoots at both ends of every arc on the floor of the tables that can be played.
 
 **What it does not prove.** That a table is fun, that a real child plays like the robot, that a phone is fast enough. The numbers compare tables with each other: a
 table that a robot tells half as often as the others needs an easier step before anybody plays it.
