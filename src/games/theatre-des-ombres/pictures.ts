@@ -175,8 +175,9 @@ const scene: Picture = {
     // The shadows already found stay at the edges of the wall, the next one is a pale outline.
     if (next) {
       const y = next === boat ? 144 : 138;
-      next(r, 172, y, 2.1, ink('#b98f5c', 0.6));
-      next(r, 172, y - 1.5, 1.96, ink('#f3dcae'));
+      // An edge of the same width all around: the shape in dark at eight places, then in light over them.
+      for (let i = 0; i < 8; i++) next(r, 172 + Math.cos(i * 0.785) * 1.7, y + Math.sin(i * 0.785) * 1.7, 2, ink('#a5283a'));
+      next(r, 172, y, 2, ink('#fdf0d2'));
       if (next !== swan) r.rect(84, 40, 180, 3, blend(WOOD, DARK, 0.2));
     } else letters(r, 176, 96, 1.7, 1, SHADE);
     if (see.has('ombre-elephant')) elephant(r, 106, 156, 0.62, SHADE);
