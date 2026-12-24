@@ -215,7 +215,8 @@ function Steps({ table, act, open }: Props & { open: Open }) {
     const gap = y - spot.y - spot.height;
     return y + height > LOW && gap > -4 && gap < 14 && x < spot.x + spot.width && spot.x < x + width;
   });
-  const part = (value: number, whole: number) => `${(value / whole) * 100}%`;
+  /** A share of the width of the picture. */
+  const part = (value: number) => `${(value / VIEW.width) * 100}cqw`;
   return (
     <>
       {placed.length > 0 && (
@@ -223,7 +224,7 @@ function Steps({ table, act, open }: Props & { open: Open }) {
           {placed.map((offer) => {
             const { x, y, width, height } = spots[offer.step.id];
             return (
-              <li key={offer.step.id} class={y + height > LOW || crowded(spots[offer.step.id]) ? 'n-low' : undefined} style={{ '--x': part(x, VIEW.width), '--y': part(y, VIEW.height), '--w': part(width, VIEW.width), '--h': part(height, VIEW.height) }}>{button(offer)}</li>
+              <li key={offer.step.id} class={y + height > LOW || crowded(spots[offer.step.id]) ? 'n-low' : undefined} style={{ '--x': part(x), '--y': part(y), '--w': part(width), '--h': part(height) }}>{button(offer)}</li>
             );
           })}
         </ul>

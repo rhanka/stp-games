@@ -672,6 +672,7 @@
     aspect-ratio: 3 / 2;
     pointer-events: none;
     isolation: isolate;
+    container-type: inline-size;
   }
 
   .n-spots li {
@@ -721,7 +722,8 @@
     width: max-content;
     max-width: 11rem;
     padding: .1875rem .625rem;
-    translate: -50% 0;
+    /* Under the middle of its spot, but never past what is seen of the picture: the texts are there (SAFE in picture.ts, in hundredths of the width). */
+    translate: clamp(4cqw - var(--x) - var(--w) / 2, -50%, 96cqw - var(--x) - var(--w) / 2 - 100%) 0;
     border-radius: .375rem;
     background: var(--n-glass);
     font-size: .9375rem;
