@@ -7,11 +7,12 @@ import { PARIS } from '../../cities/places/paris';
 import paris from './parts/paris';
 import paris1900 from './parts/paris1900';
 import cartoon from './parts/cartoon';
+import today from './parts/today';
 import jungle from './parts/jungle';
 import plage from './parts/plage';
 import { en, fr } from './texts';
 
-const module = withParts(game, (value) => ({ paris, paris1900, cartoon, jungle, plage })[value]);
+const module = withParts(game, (value) => ({ paris, paris1900, cartoon, today, jungle, plage })[value]);
 const start = (options = {}) => module.create(createTestContext({ seed: 2, meta: module.meta, options: { vitesse: 'normal', pilote: 'nox', bolide: 'lame', ...options } }));
 
 describe('degringolade', () => {
@@ -29,7 +30,7 @@ describe('degringolade', () => {
     expect(game.outcome.value?.message).toContain('Tu finis');
   }, 60_000);
 
-  it.each(['paris', 'paris1900', 'cartoon', 'plage', 'jungle'])('draws within the budget all along a lap of %s, and nothing that is not a number', (circuit) => {
+  it.each(['paris', 'paris1900', 'cartoon', 'today', 'plage', 'jungle'])('draws within the budget all along a lap of %s, and nothing that is not a number', (circuit) => {
     const game = start({ circuit });
     const most = { drawCalls: 0, triangles: 0 };
     const r3 = createRecordingRenderer3D(module.meta.view);
@@ -64,11 +65,12 @@ describe('degringolade', () => {
     expect(written('paris')).toContain('IGN');
     expect(written('paris1900')).toContain('IGN');
     expect(written('cartoon')).toContain('IGN');
+    expect(written('today')).toContain('IGN');
     expect(written('plage')).not.toContain('IGN');
   });
 
   it('keeps the credit of the map in each lesson of every Paris, beside the buttons', () => {
-    for (const circuit of ['paris', 'paris1900', 'cartoon']) for (const prepared of ['route', 'virage', 'cube']) for (const boutons of ['droite', 'gauche']) {
+    for (const circuit of ['paris', 'paris1900', 'cartoon', 'today']) for (const prepared of ['route', 'virage', 'cube']) for (const boutons of ['droite', 'gauche']) {
       const r = createRecordingRenderer();
       const game = module.create(createTestContext({ meta: module.meta, prepared, options: { circuit, boutons } }));
       advance(game, 6);
@@ -78,15 +80,15 @@ describe('degringolade', () => {
     }
   });
 
-  it('has one road for the two looks of Paris, so one best time, and a set of models and a music for each', () => {
-    expect(cartoon.circuit).toBe(paris.circuit);
-    const looks = ['paris', 'cartoon'].map((circuit) => {
+  it('has one road for the three looks of Paris, so one best time, and a set of models and a music for each', () => {
+    for (const look of [cartoon, today]) expect(look.circuit).toBe(paris.circuit);
+    const looks = ['paris', 'cartoon', 'today'].map((circuit) => {
       const r3 = createRecordingRenderer3D(module.meta.view);
       const game = start({ circuit });
       r3.record(game);
       return [r3.look!.set, game.place];
     });
-    expect(looks).toEqual([['paris', 'paris'], ['cartoon', 'cartoon']]);
+    expect(looks).toEqual([['paris', 'paris'], ['cartoon', 'cartoon'], ['today', 'today']]);
   });
 
   it('teaches with the thumb, step by step', () => {
