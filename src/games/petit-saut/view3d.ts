@@ -406,8 +406,9 @@ export function createView3D(world: World, init: ViewInit): View3D {
     // A thing can be a little larger than its foot.
     const reach = (wide / 2 + 0.3) * UNIT;
     // Its shadow goes to the right, as far as `cast` says: on the left, it can be seen without its thing. Above the top, what stands goes on upwards.
-    // A slow device keeps one margin on all sides: that is its budget.
-    const [left, over] = scenery === 'edge' ? [reach, reach] : [reach + 0.48 * castX * tall * UNIT, (Math.max(1, wide) / 2 + 0.1) * UNIT];
+    // The same on all devices: nothing goes away at the edges when one gets slower during a round.
+    const left = reach + 0.48 * castX * tall * UNIT;
+    const over = (Math.max(1, wide) / 2 + 0.1) * UNIT;
     return point[0] > edges.left - left && point[0] < edges.right + reach && point[1] > edges.top - over && point[1] < edges.bottom + reach + tall * UNIT * 0.55;
   };
 
