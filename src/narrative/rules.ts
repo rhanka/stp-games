@@ -149,6 +149,12 @@ export const offersElsewhere = (play: Play): readonly Offer[] =>
 export const joins = (play: Play): readonly Step[] =>
   (play.scenario.bag ?? []).filter((step) => !truths(play).has(step.id) && holds(step.needs, truths(play)));
 
+/** What the help lists: two things of the bag that go together, then each step with hints that is seen and not done, those of this place first. */
+export const helped = (play: Play): readonly Step[] => [...new Set([
+  ...(play.scenario.bag ?? []).filter(({ id, uses }) => !truths(play).has(id) && uses!.every((one) => truths(play).has(one))),
+  ...[...offers(play), ...offersElsewhere(play)].filter(({ step, state }) => state !== 'done' && step.hints).map(({ step }) => step),
+])];
+
 /** Every clue of `from` is known. */
 export const ready = (play: Play, step: Step): boolean => holds(step.ask?.from, truths(play));
 

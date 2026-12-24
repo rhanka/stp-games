@@ -9,7 +9,7 @@ import { cutStory, storyInOneLanguage } from '../shell/build/stories';
 import type { Scenario, Step } from './format';
 import { all as every, click, installPage, page } from '../shell/testPage';
 import type { Title } from './game';
-import { act, airsOf, begin, easier, fromPosition, joins, known, offers, type PlayAction, places, type Play, quests, sceneOf, shownOf, toPosition, truths } from './rules';
+import { act, airsOf, begin, easier, fromPosition, helped, isPuzzle, joins, known, offers, type PlayAction, places, type Play, quests, sceneOf, shownOf, toPosition, truths } from './rules';
 import { shorter } from './shorter';
 
 installPage();
@@ -199,5 +199,17 @@ it.each(cases)('%s in %s: a round taken up again past those steps waits, then sh
       expect(table.waits.value).toBe(false);
       expect(seen(table.play.value)).toEqual(seen(fromPosition(model, position, true)));
     }
+  }
+});
+
+it.each(ids)('%s: the help has every step with hints at one moment or another', (id) => {
+  for (const level of ['moyen', 'facile']) {
+    const scenario = atLevel(JSON.parse(read(id, 'fr')) as Scenario, level);
+    const steps = [...(scenario.bag ?? []), ...scenario.scenes.flatMap((scene) => scene.steps ?? [])].filter(({ hints }) => hints);
+    const listed = new Set<string>();
+    explore(begin(scenario, true), [], false, (play) => { for (const step of helped(play)) listed.add(step.id); });
+    expect([...listed].sort(), level).toEqual(steps.map((step) => step.id).sort());
+    // The first three have hints for their puzzles only: the walls of the theatre are the first steps of another kind to have some.
+    if (['gare-en-retard', 'avis-de-beau-temps', 'bac-endormi'].includes(id)) expect(steps.filter((step) => !isPuzzle(step))).toEqual([]);
   }
 });

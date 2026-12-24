@@ -374,6 +374,7 @@ function checkStructure(scenario: Scenario, errors: string[]) {
     if (scene.needs && !roam) errors.push(`${scene.id}: only a place of a roam chapter can open later`);
     if (Boolean(scene.room) !== (scenario.kind === 'adventure' && Boolean(roam))) errors.push(`${scene.id}: the places of an adventure have a room, and no other scene`);
     if (scene.hints && scene.hints.length !== 3) errors.push(`${scene.id}: three hints, or none`);
+    if (scene.hints && scenario.kind !== 'adventure') errors.push(`${scene.id}: the help has the hints of the steps, nobody could ask for those of a place`);
     if (scene.ending && !['success', 'other'].includes(scene.ending)) errors.push(`${scene.id}: unknown ending`);
     if (scene.ending && scene.steps) errors.push(`${scene.id}: an ending has no step`);
     if (scene.ending && roam) errors.push(`${scene.id}: an ending is a page of its own, outside a roam chapter`);
@@ -390,8 +391,8 @@ function checkStructure(scenario: Scenario, errors: string[]) {
     if (Boolean(step.air) !== Boolean(step.still)) errors.push(`${step.id}: a step under a weather says something under the others`);
     if (step.sign && !SIGNS.includes(step.sign)) errors.push(`${step.id}: unknown sign`);
     for (const id of list(step.uses)) if (scenario.facts?.[id]?.type !== 'thing') errors.push(`${step.id}: "${id}" is not a thing to use`);
+    if ((step.hints || isPuzzle(step)) && step.hints?.length !== 3) errors.push(`${step.id}: a puzzle needs three hints: what is needed, a nudge, the solution`);
     if (isPuzzle(step)) {
-      if (step.hints?.length !== 3) errors.push(`${step.id}: a puzzle needs three hints: what is needed, a nudge, the solution`);
       if (!step.wrong) errors.push(`${step.id}: a puzzle needs a reply to a wrong try`);
     }
     if (!step.to && !step.reply && !list(step.gives).some((id) => scenario.facts?.[id]?.text)) errors.push(`${step.id}: nothing is told once it is done`);
