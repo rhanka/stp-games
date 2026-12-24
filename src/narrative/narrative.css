@@ -870,6 +870,17 @@
   }
 }
 
+/* A page with a single way on: its button stays in sight at the foot of a long text, which scrolls behind it. */
+@media (max-aspect-ratio: 1/1), (max-height: 27em) and (min-aspect-ratio: 6/5) {
+  .n-told + .n-steps:has(> :only-child) {
+    position: sticky;
+    bottom: -.75rem;
+    margin: -.5rem 0 -.75rem;
+    padding: 1rem 0 .75rem;
+    background: linear-gradient(transparent, #0b101a 1rem);
+  }
+}
+
 /* Very large text on a narrow screen, or a page enlarged as much: nothing is held in place, all of it scrolls. In em, so that the choice of the
    browser counts. */
 @media (max-width: 18em) and (max-aspect-ratio: 1/1) {
@@ -917,6 +928,10 @@
 
   .n-body {
     overflow: visible;
+  }
+
+  .n-told + .n-steps:has(> :only-child) {
+    position: static;
   }
 
   .n-panel .n-hand {
