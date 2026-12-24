@@ -6,7 +6,7 @@ import { LATE, useConnection, useWorkerTaking } from './connection';
 import { useKeptFocus } from './keepFocus';
 import { Reload } from './Progress';
 import { texts } from './texts';
-import { Waiting } from './Waiting';
+import { Trying, Waiting } from './Waiting';
 
 /**
  * In place of a page whose script is on its way: a quiet screen, a word when it takes its time, a button when it does not come. A second try that is refused
@@ -92,7 +92,7 @@ export function Awaited({ load, children }: { load(): Promise<unknown>; children
             }}
           />
         ) : <Waiting message={state === 'late' ? texts.loadingPage : ''} />}
-        {failed && trying && <Waiting message={texts.trying} />}
+        {failed && <Trying trying={trying} />}
       </div>
     </main>
   );

@@ -13,7 +13,7 @@ import { openings } from './opening';
 import { Progress, Reload } from './Progress';
 import { texts } from './texts';
 import { useTrying } from './trying';
-import { Waiting } from './Waiting';
+import { Trying } from './Waiting';
 
 /** The page of a game: what is known of it, how far its loading is, then the game itself. */
 export function GameEntry({ card, games }: { card: GameCard; games: readonly GameCard[] }) {
@@ -56,7 +56,7 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
       <StartScene meta={meta}>
         <div class="loading" ref={box} tabIndex={-1}>
           {shown === 'broken' ? <Reload message={texts.broken} onAgain={ask} /> : <Progress id={meta.id} waiting={shown === 'waiting'} trying={trying} online={connection.online} onAsk={ask} />}
-          {trying && <Waiting message={texts.trying} />}
+          {(shown === 'waiting' || shown === 'broken') && <Trying trying={trying} />}
         </div>
       </StartScene>
       <div class="g-panel g-about-game">

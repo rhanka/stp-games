@@ -687,10 +687,12 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
     await back(); // refused
     await until(() => expect(tries()).toBe(2));
     await pause(20);
-    expect([words.textContent, text().includes(fr.trying)]).toEqual([told, false]);
+    const line = one('p', fr.trying);
+    expect([words.textContent, line.getAttribute('class')]).toEqual([told, null]); // no points between two tries
     hold();
     await back();
-    await until(() => expect(text()).toContain(fr.trying));
+    await until(() => expect(line.getAttribute('class')).toBe('waiting'));
+    expect(all('p').filter((other) => other.textContent === fr.trying)).toEqual([line]);
     expect([words.parentNode !== null, words.textContent]).toEqual([true, told]); // the very same line: no screen reader says it again
     expect(page.focused).toBe(button);
     expect(text()).not.toContain(plain(said));
@@ -699,6 +701,29 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
     expect(text()).toContain(plain(said));
     expect(text()).not.toContain(fr.trying);
     expect(page.focused?.textContent).toContain(said);
+  });
+
+  it.each(['page', 'game', 'part'] as const)('says its line once in a minute of tries that fail, for a %s', async (place) => {
+    const { tries } = await places[place]();
+    await until(() => expect(one('button', fr.retry)).toBeDefined());
+    Object.assign((await import('./connection')).AGAIN, { least: 300, most: 300, apart: 5000 });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      const lines = new Set<unknown>();
+      const before = tries();
+      for (let time = 0; time < 60_000; time += 1000) {
+        if (time % 6000 === 0) await back();
+        await act(async () => {
+          vi.advanceTimersByTime(1000);
+          for (let turn = 0; turn < 20; turn++) await new Promise((resolve) => setImmediate(resolve));
+        });
+        for (const line of all('p')) if (line.getAttribute('role') === 'status' && line.textContent !== '') lines.add(line);
+      }
+      expect(tries() - before).toBeGreaterThan(8);
+      expect([...lines].map((line) => (line as { textContent: string }).textContent)).toEqual([fr.trying]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says nothing of the part before when another one is chosen during an automatic try', async () => {
@@ -774,20 +799,28 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
   });
 });
 
-it('says after some seconds without news that it takes long, and no more once something comes', async () => {
+it('says after some seconds without news that it takes long, once, however slowly the files come', async () => {
   const { LONG, Waiting } = await import('./Waiting');
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   try {
     const pass = (time: number) => act(async () => { vi.advanceTimersByTime(time); });
     await show(h(Waiting, { message: fr.loading, news: 0 }));
+    const line = all('p')[0];
+    expect(line.getAttribute('role')).toBe('status');
+    await pass(LONG - 1);
+    await show(h(Waiting, { message: fr.loading, news: 1000 })); // the first seconds again
     await pass(LONG - 1);
     expect(text()).toBe(plain(fr.loading));
-    await pass(1);
-    expect(text()).toBe(plain(`${fr.loading} ${fr.stillWaiting}`));
-    expect(all('p')[0].getAttribute('role')).toBe('status');
-    await show(h(Waiting, { message: fr.loading, news: 1000 }));
-    await pass(LONG - 1);
-    expect(text()).toBe(plain(fr.loading));
+    const said = [text()];
+    const listen = () => { if (text() !== said.at(-1)) said.push(text()); };
+    for (let file = 2; file < 6; file++) {
+      await pass(LONG + 1000);
+      listen();
+      await show(h(Waiting, { message: fr.loading, news: file * 1000 }));
+      listen();
+    }
+    expect(said).toEqual([plain(fr.loading), plain(`${fr.loading} ${fr.stillWaiting}`)]);
+    expect(all('p')).toEqual([line]);
   } finally {
     vi.useRealTimers();
   }

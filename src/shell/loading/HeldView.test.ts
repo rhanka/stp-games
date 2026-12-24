@@ -9,8 +9,8 @@ import { SILENCE } from '../../pwa/library';
 import { all, click, installPage, one, page } from '../testPage';
 
 const SAID = {
-  fr: { loading: 'La vue 2D se charge…', long: ' C’est long, mais on attend encore.', trying: 'On essaie encore…', failed: 'La vue 2D n’a pas pu se charger. La partie t’attend.', again: 'Réessayer', stays: 'La vue 2D n’a pas pu se charger : le jeu reste en 3D.' },
-  en: { loading: 'Loading the 2D view…', long: ' It is taking a while, but we are still waiting.', trying: 'Trying again…', failed: 'The 2D view could not be loaded. Your round is waiting for you.', again: 'Try again', stays: 'The 2D view could not be loaded: the game stays in 3D.' },
+  fr: { loading: 'La vue 2D se charge…', long: ' C’est long, mais on attend encore.', trying: 'On réessaie à chaque retour de la connexion.', failed: 'La vue 2D n’a pas pu se charger. La partie t’attend.', again: 'Réessayer', stays: 'La vue 2D n’a pas pu se charger : le jeu reste en 3D.' },
+  en: { loading: 'Loading the 2D view…', long: ' It is taking a while, but we are still waiting.', trying: 'We try again each time the connection is back.', failed: 'The 2D view could not be loaded. Your round is waiting for you.', again: 'Try again', stays: 'The 2D view could not be loaded: the game stays in 3D.' },
 };
 
 beforeEach(() => {
@@ -68,7 +68,7 @@ describe.each(['fr', 'en'] as const)('in the language %s', (language) => {
     expect(page.focused).toBe(one('button', said.again)); // the words and the button stay meanwhile
     expect([text().includes(said.failed), text().includes(said.trying)]).toEqual([true, true]);
     await tell({ phase: 'failed', held: true });
-    expect([text().includes(said.failed), text().includes(said.trying)]).toEqual([true, false]);
+    expect([text().includes(said.failed), text().includes(said.trying)]).toEqual([true, true]); // the line stays between two tries
     await wait(10_000);
     await back();
     await act(() => { click(one('button', said.again)); });
@@ -126,6 +126,23 @@ describe.each(['fr', 'en'] as const)('in the language %s', (language) => {
     expect(text()).toBe(said.loading + said.long);
     await wait(1000);
     expect(text()).toContain(said.failed);
+  });
+
+  it('says its line once in a minute of tries that fail', async () => {
+    Object.assign((await import('./connection')).AGAIN, { least: 300, most: 300 });
+    const { ask, wait, tell } = await setup({ phase: 'failed', held: true });
+    ask.mockImplementation(() => void tell({ phase: 'coming', held: true }));
+    const lines = new Set<unknown>();
+    for (let time = 0; time < 60_000; time += 6000) {
+      await act(() => { window.dispatchEvent(new Event('online')); });
+      for (const part of [1000, 5000]) {
+        await wait(part);
+        for (const line of all('p')) if (line.getAttribute('role') === 'status') lines.add(line);
+        if (part === 1000) await tell({ phase: 'failed', held: true });
+      }
+    }
+    expect(ask.mock.calls.length).toBeGreaterThan(8);
+    expect([...lines]).toHaveLength(1);
   });
 
   it('leaves the focus alone when the player was elsewhere, goes to another round or leaves', async () => {

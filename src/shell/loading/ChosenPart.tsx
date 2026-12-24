@@ -6,7 +6,7 @@ import { openings } from './opening';
 import { Progress, Reload } from './Progress';
 import { texts } from './texts';
 import { useTrying } from './trying';
-import { Waiting } from './Waiting';
+import { Trying } from './Waiting';
 
 const words = { loading: texts.loadingPart, notHere: texts.partNotHere, noAnswer: texts.partNoAnswer };
 
@@ -46,7 +46,7 @@ export function ChosenPart({ id, value, onFreed }: { id: string; value: string; 
   return (
     <div class="loading" ref={box} tabIndex={-1}>
       {shown === 'broken' ? <Reload message={texts.brokenPart} onAgain={again} /> : <Progress id={`${id}/${value}`} waiting={shown === 'waiting'} trying={trying} online={connection.online} onAsk={again} words={words} />}
-      {trying && <Waiting message={texts.trying} />}
+      {(shown === 'waiting' || shown === 'broken') && <Trying key={value} trying={trying} />}
     </div>
   );
 }

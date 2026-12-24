@@ -15,8 +15,8 @@ export const fr = {
   loading: 'Le jeu se charge…',
   // After some seconds without news
   stillWaiting: 'C’est long, mais on attend encore.',
-  // Under the words of a failure, while the page tries again by itself
-  trying: 'On essaie encore…',
+  // Under the words of a failure, once the page has begun to try again by itself
+  trying: 'On réessaie à chaque retour de la connexion.',
   loadingPart: 'Ce choix se charge…',
   progress: (done: number, total: number) => `${taille(done)} sur ${taille(total)}`,
   download: (total: number) => `Télécharger (${taille(total)})`,
@@ -72,7 +72,7 @@ export const en: Texts = {
   size,
   loading: 'Loading the game…',
   stillWaiting: 'It is taking a while, but we are still waiting.',
-  trying: 'Trying again…',
+  trying: 'We try again each time the connection is back.',
   loadingPart: 'Loading this choice…',
   progress: (done, total) => `${size(done)} of ${size(total)}`,
   download: (total) => `Download (${size(total)})`,

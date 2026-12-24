@@ -58,6 +58,15 @@
   }
 }
 
+/* These colours leave no background: the points are a border. */
+@media (forced-colors: active) {
+  .waiting:not(:empty)::after {
+    height: 0;
+    border-bottom: 0.35em dotted CanvasText;
+    background: none;
+  }
+}
+
 @keyframes waiting {
   from {
     clip-path: inset(0 100% 0 0);
