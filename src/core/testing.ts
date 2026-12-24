@@ -392,3 +392,53 @@ export function freshObjects<R extends object>(renderer: R, draw: (renderer: R) 
   }
   return found;
 }
+
+/** What the reference work leaves, so that no engine takes it for useless. */
+let left = 0;
+/** About one millisecond on the machine of a developer: lists, maps and sums, as in the rules of a game. */
+function reference(): void {
+  const counts = new Map<number, number>();
+  let list: { key: number; at: number }[] = [];
+  for (let at = 0; at < 40000; at++) {
+    const key = (at * 7919) % 97;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    list.push({ key, at });
+    if (list.length > 200) list = list.filter((one) => one.key < 0);
+    left += Math.sqrt(key + at);
+  }
+  left += counts.size + list.length;
+}
+
+const timeOf = (run: () => void) => {
+  const start = performance.now();
+  run();
+  return performance.now() - start;
+};
+
+/**
+ * What each measured step costs, in the milliseconds of a normal machine: a slow or a loaded one is slow for the reference work too, which is measured
+ * around the steps. `replay` plays the same thing each time it is called, from the start, and gives each step to `measure`; the least time of each step
+ * counts, because a pause of the machine does not fall on the same step again and again. So the longest step can be judged too.
+ */
+export function costsOf(replay: (measure: (step: () => void) => void) => void, replays = 3): number[] {
+  timeOf(reference); // it is compiled first
+  let least: number[] = [];
+  for (let turn = 0; turn < replays; turn++) {
+    const times: number[] = [];
+    const units = [timeOf(reference)];
+    let since = 0;
+    replay((step) => {
+      const time = timeOf(step);
+      times.push(time);
+      since += time;
+      if (since < 10) return;
+      since = 0;
+      units.push(timeOf(reference));
+    });
+    units.push(timeOf(reference), timeOf(reference));
+    if (turn > 0 && times.length !== least.length) throw new Error(`The replays differ: ${times.length} steps, then ${least.length}`);
+    const unit = units.sort((a, b) => a - b)[Math.floor(units.length / 2)];
+    least = times.map((time, index) => Math.min(time / unit, least[index] ?? Infinity));
+  }
+  return least;
+}
