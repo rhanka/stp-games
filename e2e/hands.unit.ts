@@ -33,11 +33,11 @@ const TIME = 60_000;
 /** A game, with the parts that its rounds need. */
 async function load(id: string): Promise<GameModule> {
   const { default: module } = (await import(`../src/games/${id}/index.ts`)) as { default: GameModule };
-  const { parts, options = [] } = module.meta;
-  if (!parts) return module;
-  const values = parts.only ?? options.find((option) => option.id === parts.option)?.choices.map(({ value }) => value) ?? (parts.first ? [parts.first] : []);
+  const { parts, skins, options = [] } = module.meta;
+  if (!parts && !skins) return module;
+  const values = !parts ? [] : parts.only ?? options.find((option) => option.id === parts.option)?.choices.map(({ value }) => value) ?? (parts.first ? [parts.first] : []);
   const loaded = new Map<string, unknown>();
-  for (const value of values) loaded.set(value, ((await import(`../src/games/${id}/parts/${value}.ts`)) as { default: unknown }).default);
+  for (const value of [...values, ...(skins?.only ?? [])]) loaded.set(value, ((await import(`../src/games/${id}/parts/${value}.ts`)) as { default: unknown }).default);
   return withParts(module, (value) => loaded.get(value));
 }
 const modules = new Map<string, GameModule>();
