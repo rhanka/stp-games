@@ -163,7 +163,7 @@ function Told({ table }: { table: Table }) {
           </p>
         ))}
       </div>
-      {table.lacks.value === 'failed' && <p class="n-hint">{texts.notCome}</p>}
+      {table.lacks.value === 'failed' && <><p class="n-hint">{texts.notCome}</p><button type="button" class="n-button" onClick={table.bring}>{texts.tryIt}</button></>}
       {kind === 'scene' && scenario.play?.rest?.scene === scene.id && <p class="n-hint">{say(scenario.play.rest.text)}</p>}
       {!scene.ending && <p class="n-goal">{goalOf(play)}</p>}
     </section>
@@ -463,33 +463,34 @@ function Slots({ table, act, ask, answer, change, nameOf }: AskProps) {
 
 function GestureOf({ table, act, gesture }: Props & { gesture: Gesture }) {
   const { value: lacks } = table.lacks;
-  if (lacks && gesture.kind === 'search') {
-    return (
-      <>
-        <p role="status">{lacks === 'coming' ? texts.coming : texts.notCome}</p>
-        {lacks === 'failed' && (
-          <>
-            {/* Without a connection, the words tell what there was to find, and the story goes on. */}
-            <p>{say(gesture.alt)}</p>
-            <button type="button" class="n-button n-main" onClick={table.bring}>{texts.tryIt}</button>
-            <button type="button" class="n-button" onClick={() => act(table.complete)}>{texts.goOn}</button>
-          </>
-        )}
-      </>
-    );
-  }
   void table.arrived.value;
   const { turn: Turn, listen: Listen } = table.gestures;
   const playing = table.playing();
   if (gesture.kind === 'turn' && Turn) return <Turn table={table} act={act} gesture={gesture} />;
   if (gesture.kind === 'listen' && Listen) return <Listen table={table} act={act} gesture={gesture} />;
-  if (gesture.kind === 'search' && playing) return <InPicture table={table} act={act} gesture={gesture} playing={playing} />;
-  // To look closer. And any gesture whose file is not there: its words, and a way on.
-  const isLook = gesture.kind === 'look';
-  const { paragraphs, gained } = isLook ? table.said.value : { paragraphs: [], gained: [] };
+  if (gesture.kind !== 'look') {
+    if (gesture.kind === 'search' && playing && !lacks) return <InPicture table={table} act={act} gesture={gesture} playing={playing} />;
+    const isSearch = gesture.kind === 'search';
+    return (
+      <>
+        {/* On its way, or not come: it is asked for again. In no file at all: nobody could ever solve it, and the story goes on without it. */}
+        <p role="status">{!lacks ? texts.noGesture : lacks === 'coming' ? (isSearch ? texts.coming : texts.nextComing) : isSearch ? texts.notCome : texts.nextNotCome}</p>
+        {lacks !== 'coming' && (
+          <>
+            {/* The words tell what there was to find, and the story goes on. What the hand has to solve waits for its file: the sheet closes, and the round is kept. */}
+            {isSearch ? <p>{say(gesture.alt)}</p> : gesture.text && <p>{say(gesture.text)}</p>}
+            {lacks && <button type="button" class="n-button n-main" onClick={table.bring}>{texts.tryIt}</button>}
+            {(isSearch || !lacks) && <button type="button" class="n-button" onClick={() => act(table.complete)}>{texts.goOn}</button>}
+          </>
+        )}
+      </>
+    );
+  }
+  // To look closer.
+  const { paragraphs, gained } = table.said.value;
   return (
     <>
-      {'alt' in gesture && <p class={lacks || !isLook || !table.picture() ? undefined : 'visually-hidden'}>{say(gesture.alt)}</p>}
+      <p class={lacks || !table.picture() ? undefined : 'visually-hidden'}>{say(gesture.alt)}</p>
       {gesture.text && <p>{say(gesture.text)}</p>}
       <div aria-live="polite">{paragraphs.map((paragraph) => <p key={paragraph.fr} class="n-read">{say(paragraph)}</p>)}</div>
       {gained.length > 0 && <div class="n-gains">{gained.map((id) => <p key={id} class="n-gained"><span><small>{texts.gotClue}</small>{say(table.scenario.facts[id].name!)}</span></p>)}</div>}

@@ -155,7 +155,61 @@ it('tells a search in words when its picture cannot come, and goes on', async ()
   expect(asked).toBe(before + 1);
   await press('Continuer');
   expect(all('section').some((one) => one.getAttribute('role') === 'dialog')).toBe(false);
+});
+
+it('asks again, from its place, for a picture that could not come', async () => {
+  let asked = 0;
+  const made = { ...module, later: async () => {
+    if (asked++ < 3) throw new Error('offline');
+    return { cour: { draw: () => {} } };
+  } };
+  await open({}, undefined, made as unknown as GameModule);
+  await press(name('sortir'));
+  await press('La cour');
+  while (asked < 3) await press('Essayer');
+  expect(shown()).toContain('L’image n’a pas pu arriver');
+  await press('Essayer');
+  expect(shown()).not.toContain('n’a pas pu arriver');
   expect(all('button').some((one) => untied(one.textContent) === 'Essayer')).toBe(false);
+});
+
+it('never counts as done a gesture whose file could not come: it is asked for again, or left with the round kept', async () => {
+  let isThere = false;
+  const { turn, ...others } = gestures;
+  const made = { ...narrativeGame({ meta: { id: 'perdu', learning: '' }, gestures: others, hasMoreGestures: true, pictures: { cour: { draw: () => {} } }, scenario: SAMPLE }), later: async () => {
+    if (isThere) tell('perdu/gestures', { turn });
+    return {};
+  } };
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { game } = await open({}, undefined, made);
+  const { table } = game as typeof game & { table: Table };
+  await press(name('sortir'));
+  table.play.value = { ...table.play.value, log: [...table.play.value.log, 'bois', 'caisse', 'assembler'] };
+  await settle();
+  const door = async () => {
+    await press('Un levier');
+    await press(name('porte'));
+  };
+  await door();
+  expect(shown()).toContain('La suite n’a pas pu arriver. Ta partie est gardée.');
+  expect(all('button').some((one) => untied(one.textContent) === 'Continuer')).toBe(false);
+  await press('Essayer');
+  await settle();
+  expect(shown()).toContain('La suite n’a pas pu arriver.');
+  // The way out: the sheet closes, and the round goes on elsewhere.
+  await press('Fermer');
+  expect(table.play.value.log).not.toContain('porte');
+  await press('Le grenier');
+  expect(JSON.parse(game.saves!.value).log).toContain('assembler');
+  await press('La cour');
+  isThere = true;
+  await door();
+  await press('Essayer');
+  await settle();
+  expect(shown()).toContain('Pousse le levier.');
+  await press('Tourner');
+  expect(table.play.value.log).not.toContain('porte');
+  quiet.mockRestore();
 });
 
 it('keeps the picture of a search whole beside its sheet on a screen held flat', async () => {
@@ -396,16 +450,22 @@ it('finds under a finger the same thing in a wide box as in its own', async () =
   expect(touchedAt({ width: 433, height: 240, wide: true }, 60, 200)).toBe(false);
 });
 
-it.each(['mur', 'porte', 'ecouter'])('tells a gesture in words, with a way on, when no file of the title has it: %s', async (id) => {
+it.each([['mur', false], ['porte', false], ['ecouter', false], ['porte', true]] as const)('tells a gesture in words, with a way on, when no file of the title has it: %s, more files %s', async (id, more) => {
   const wall = { picture: 'cour', alt: { fr: 'Un mur.', en: 'A wall.' }, text: { fr: 'Vas-y.', en: 'Go.' } };
   const moves = { mur: { kind: 'move', ...wall, finds: [{ x: 75, y: 42, name: { fr: 'Pris', en: 'Held' } }] }, porte: { kind: 'set', text: wall.text, right: { turns: 2 } }, ecouter: { kind: 'listen', text: wall.text, notes: ['long'] } };
-  const made = narrativeGame({ meta: { id: 'essai', learning: '' }, gestures: {}, pictures: {}, scenario: changed({ bois: moves[id as keyof typeof moves] }) });
+  // The second file has come, and does not have it either.
+  const later = async () => {
+    tell('aucun/gestures', { listen: gestures.listen });
+    return {};
+  };
+  const made = { ...narrativeGame({ meta: { id: 'aucun', learning: '' }, gestures: {}, ...(more && { hasMoreGestures: true }), pictures: {}, scenario: changed({ bois: moves[id] }) }), ...(more && { later }) };
   const { game } = await open({}, undefined, made);
   const { table } = game as typeof game & { table: Table };
   await press(name('sortir'));
   await press(name('bois'));
-  expect(shown()).toContain('Vas-y.');
-  if (id === 'mur') expect(shown()).toContain('Un mur.');
+  expect(shown()).toContain('Cette page ne connaît pas ce geste.');
+  expect(shown()).toContain(id === 'mur' ? 'Un mur.' : 'Vas-y.');
+  expect(all('button').some((one) => untied(one.textContent) === 'Essayer')).toBe(false);
   expect(table.play.value.log).not.toContain('bois');
   await press('Continuer');
   expect(table.play.value.log).toContain('bois');
@@ -424,7 +484,8 @@ it('goes on without the gestures that a title promised and did not bring, and sh
   const { table } = game as typeof game & { table: Table };
   await press(name('sortir'));
   await press(name('bois'));
-  expect(shown()).toContain('Continuer');
+  expect(shown()).toContain('La suite n’a pas pu arriver.');
+  expect(all('button').some((one) => untied(one.textContent) === 'Continuer')).toBe(false);
   isThere = true;
   tell('avec/gestures', { turn });
   table.bring();

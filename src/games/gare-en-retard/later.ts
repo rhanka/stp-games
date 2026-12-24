@@ -1,5 +1,6 @@
 /** The three rooms along the corridor, all that comes after the turn, and what is looked at closer: loaded while the round goes, and kept
  * offline with the game. */
+import { language } from '../../core/i18n';
 import type { Color, Renderer } from '../../gl/types';
 import type { Later } from '../../narrative/game';
 import { bend, blend, faded, glow, grain, ink, oval, planks, shadeAcross, shadeDown, strand, vignette, WORLD } from '../../narrative/paint';
@@ -756,14 +757,19 @@ const closer: Record<string, Picture> = {
       oval(r, 226, 104, 78, 41, ink('#fffaf4'));
       for (let i = 0; i < 26; i++) r.circle(226 + Math.cos(i * 0.242) * 74, 104 + Math.sin(i * 0.242) * 38, 5, i % 2 ? ink('#ff9fb0') : ink('#ffd3da'));
       for (let i = 0; i < 5; i++) r.line(152 + i * 7, 60 + i * 5, 143 + i * 6, 66 + i * 6, 1.3, ink('#d5bfa8', 0.8));
-      // LOU A 1 and what is left of a 6.
+      // LOU A 1, or LOU IS 1, and what is left of a 6.
       const red = ink('#c23a48');
       const write = (points: readonly (readonly [number, number])[]) => strand(r, points, 4.4, red);
       write([[184, 80], [184, 96], [194, 96]]);
       r.circle(207, 88, 7, red, { stroke: 4 });
       write([[220, 80], [220, 92], [225, 96], [231, 92], [231, 80]]);
-      write([[182, 126], [189, 108], [196, 126]]);
-      write([[185, 120], [193, 120]]);
+      if (language === 'en') {
+        write([[182, 108], [182, 126]]);
+        write([[201, 109], [195, 108], [191, 112], [195, 116], [200, 119], [201, 123], [197, 126], [191, 125]]);
+      } else {
+        write([[182, 126], [189, 108], [196, 126]]);
+        write([[185, 120], [193, 120]]);
+      }
       write([[214, 112], [220, 108], [220, 126]]);
       oval(r, 276, 119, 13, 5, red, 0.5);
       oval(r, 282, 125, 9, 3, ink('#e58a92'), -0.4);

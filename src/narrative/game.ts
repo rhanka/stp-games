@@ -5,7 +5,7 @@ import { Framed } from '../gl/framed';
 import { better, clockText, isTimed, clockOf, parseResult, type Result } from './clock';
 import { language, toldOf } from '../core/i18n';
 import type { Answer, Paragraph, Scenario, Step } from './format';
-import { controlOf, type Gesture, gestureOf } from './moves';
+import { controlOf, type Gesture, gestureOf, nameOf } from './moves';
 import { panelOf } from './Panel';
 import type { Gestures, Playing } from './parts';
 import { BESIDE, fieldIn, type Frame, frameAbove, frameIn, LITTLE, type Picture, type Seen, VIEW, WHOLE } from './picture';
@@ -71,7 +71,7 @@ export interface Table {
   readonly found: Signal<readonly number[]>;
   /** The gesture of the open sheet, when it is made in the picture. */
   readonly playing: () => Playing | undefined;
-  /** The picture of the sheet or of the place is on its way, or could not come. The texts say all that it shows. */
+  /** The picture of the sheet or of the place, or the gesture of the sheet, is on its way, or could not come. The texts say all that a picture shows. */
   readonly lacks: ReadonlySignal<false | 'coming' | 'failed'>;
   /** The same for the texts of the place, and for the first gesture that is still on its way: the round waits for them, and the clock with it. */
   readonly waits: ReadonlySignal<false | 'coming' | 'failed'>;
@@ -136,12 +136,15 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   const arrived = signal(0);
   const later = signal<false | 'coming' | 'failed'>(false);
   let hasFailed = false;
+  /** Every file of gestures has come: what is still missing, none of them has. */
+  let hasGestures = !title.hasMoreGestures;
   const bring = async () => {
     later.value = 'coming';
     try {
       Object.assign(pictures, await ctx.later!());
       // The easy level has copies of some paragraphs.
       if (cut) for (const story of [whole, scenario]) fill(story, toldOf(`${title.meta.id}/rest`));
+      cut = undefined; // they stay, whatever is asked again
       later.value = false;
     } catch {
       hasFailed = true;
@@ -150,29 +153,34 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     if (!title.hasMoreGestures) return;
     try {
       Object.assign(gestures, toldOf(`${title.meta.id}/gestures`));
+      hasGestures = true;
     } catch (error) {
-      if (later.peek() === false) console.error(error); // the story goes on: the plain controls, and the words of the others
+      if (later.peek() === false) console.error(error); // the story goes on with the plain controls; a gesture can be asked for again
       return;
     }
     const open = sheet.peek();
     if (open?.kind === 'gesture') prepare(open.gesture);
     arrived.value++;
   };
-  const cut = scenario.play?.cut;
-  /** What is open needs a gesture that is on its way for the first time. When it cannot come, the plain control and the words do without it. */
+  let cut = scenario.play?.cut;
+  const isGestureMissing = () => {
+    const open = sheet.value;
+    return open?.kind === 'gesture' && open.gesture.kind !== 'look' && !gestures[nameOf(open.gesture)];
+  };
+  /** What is open needs a gesture that is on its way for the first time. When it cannot come, a question has the plain control, and a gesture says so. */
   const awaits = computed(() => {
     const open = sheet.value;
     if (!title.hasMoreGestures || hasFailed || later.value !== 'coming') return false;
-    if (open?.kind === 'gesture') return open.gesture.kind !== 'look' && !gestures[open.gesture.kind === 'search' ? open.gesture.how ?? 'light' : open.gesture.kind];
+    if (isGestureMissing()) return true;
     const control = open?.kind === 'ask' && controlOf(open.step.ask!, scenario.play?.moves?.[open.step.id]);
     return Boolean(control && !gestures[control]);
   });
   const waits = computed(() => (awaits.value || (later.value !== false && cut?.some((id) => truths(play.value).has(id))) ? later.value : false));
   const lacks = computed(() => {
     const key = pictureKey();
-    const open = sheet.value;
-    const isMissing = open?.kind === 'gesture' && open.gesture.kind === 'search' && !playing;
-    return later.value !== false && (isMissing || (key !== undefined && !pictures[key])) ? later.value : false;
+    void arrived.value;
+    if (!hasGestures && isGestureMissing()) return later.value || 'failed';
+    return later.value !== false && key !== undefined && !pictures[key] ? later.value : false;
   });
   const focus = signal<string | null>(null);
   const shares: Table['frame'] = signal(null);

@@ -250,7 +250,10 @@ asked for while the round goes, kept offline with the app, and has the limit of 
 
 - `src/games/<id>/later.ts` exports by default pictures that the round can do without for a moment. The texts say all that they show.
 - `src/games/<id>/laterGestures.ts`, beside it and with `hasMoreGestures`, exports by default the gestures and the controls of the places further on. The first question that needs one
-  waits for it, with the clock stopped. When they cannot come, a question has the plain control, and a gesture is told in words.
+  waits for it, with the clock stopped. When they cannot come, a question has the plain control, a search is told in words, and any other gesture is not counted as
+  done: the page says that the round is kept, and asks for the file again on a button. A gesture that
+  is in no file of the title, once they have all come, is told in words with a way on: else nobody could finish. A picture that could not come has the button that asks again.
+- What a picture has in writing is in the language of the page, as its text says it: a test reads the strokes with `src/narrative/testingLetters.ts`.
 - With `play.page`, the build cuts the story at the step that leads to the first page (`cutStory` in `src/shell/build/stories.ts`). The texts that nobody can read
   before that step are in a second file. If it is not there in time, the round and its clock wait, and the page says so.
 - `play.after` names steps of the same use, without a page: some way into the story, so that the file has come long before. The hints and the question of a named
