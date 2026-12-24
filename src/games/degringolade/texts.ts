@@ -37,6 +37,8 @@ export interface Texts {
   /** On the podium. */
   record: string;
   best(time: string): string;
+  before(time: string): string;
+  rival(name: string): string;
   slide: string;
   seconds(time: number): string;
   outcome(rank: string, time: string, passed: number): string;
@@ -59,6 +61,7 @@ const fr: Texts = {
     'À la plage et dans la jungle, le tremplin saute par-dessus l’eau si tu vas vite. À sa gauche, les planches passent toujours.',
     'Chaque glissade remplit le pouvoir de ton pilote. Quand il est prêt, son bouton s’allume.',
     'Un parapluie ouvert arrête un coup, même celui d’un pouvoir. Les autres t’attendent un peu, et la chance aide les derniers.',
+    'Celui qui part juste devant toi est ton rival. Il reste près de toi, ferme la porte une fois, puis laisse l’autre côté libre.',
     'Ton meilleur temps est gardé : la prochaine fois, tu cours contre ton fantôme.',
     'Au départ, pose le pouce juste avant le feu vert pour partir plus vite. La course fait trois tours, ou un seul.',
   ],
@@ -107,6 +110,8 @@ const fr: Texts = {
   },
   record: 'Nouveau record !',
   best: (time) => `Ton record : ${time}`,
+  before: (time) => `Ancienne course : ${time}`,
+  rival: (name) => `${name} te défie !`,
   slide: 'Glisse',
   seconds: (time) => clock(time, ','),
   outcome: (rank, time, passed) => `Tu finis ${rank} en ${time}.${passed > 1 ? ` ${passed} dépassements.` : ''}`,
@@ -127,6 +132,7 @@ const en: Texts = {
     'At the beach and in the jungle, the ramp jumps over the water if you are fast. On its left, the planks always get you across.',
     'Each slide fills the power of your driver. When it is ready, its button lights up.',
     'An open umbrella stops one blow, even from a power. The others wait for you a little, and luck helps the last ones.',
+    'The one who starts just before you is your rival. They stay near you, close the door once, then leave the other side open.',
     'Your best time is kept: next time, you race against your ghost.',
     'At the start, put your thumb down just before the green light to leave faster. A race has three laps, or one.',
   ],
@@ -175,6 +181,8 @@ const en: Texts = {
   },
   record: 'New record!',
   best: (time) => `Your best: ${time}`,
+  before: (time) => `Race before: ${time}`,
+  rival: (name) => `${name} challenges you!`,
   slide: 'Slide',
   seconds: (time) => clock(time, '.'),
   outcome: (rank, time, passed) => `You finish ${rank} in ${time}.${passed > 1 ? ` ${passed} overtakes.` : ''}`,

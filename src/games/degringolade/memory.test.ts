@@ -38,7 +38,7 @@ it('drops an entry with one wrong field, and keeps the others', () => {
   const good = { time: 90, kart: 'lame', pilot: 'nox', trace: '000' };
   for (const wrong of ['{"kart":"avion"}', '{"pilot":"personne"}', '{"kart":"toString"}', '{"time":1e999}', '{"time":-1}', '{"time":"9"}', '{"trace":"00"}', '{"trace":"0 0"}', '{"trace":7}']) {
     const bad = JSON.stringify(good).slice(0, -1) + ',' + wrong.slice(1);
-    store.set(KEY, `{"version":1,"best":{"paris/normal":${bad},"paris/nuit":null,"paris/fou":${JSON.stringify(good)}}}`);
+    store.set(KEY, `{"version":1,"best":{"paris/normal+":${bad},"paris/nuit+":null,"paris/fou+":${JSON.stringify(good)}}}`);
     expect(bestOf('paris', 'normal'), wrong).toBeNull();
     expect(bestOf('paris', 'nuit')).toBeNull();
     expect(bestOf('paris', 'fou')).toEqual(good);
@@ -46,7 +46,7 @@ it('drops an entry with one wrong field, and keeps the others', () => {
 });
 
 it('forgets what it cannot read, and never stops a race', () => {
-  store.set(KEY, '{"version":1,"best":{"paris/normal":{"time":"x"}}}');
+  store.set(KEY, '{"version":1,"best":{"paris/normal+":{"time":"x"}}}');
   expect(bestOf('paris', 'normal')).toBeNull();
   store.set(KEY, '{');
   expect(bestOf('paris', 'normal')).toBeNull();
@@ -55,13 +55,16 @@ it('forgets what it cannot read, and never stops a race', () => {
   expect(() => saveBest('paris', 'normal', { time: 1, kart: 'lame', pilot: 'nox', trace: '' })).not.toThrow();
 });
 
-it('keeps the form of 0.2.14: a version without the beach reads its Paris, and gives the beach back untouched', () => {
-  const [paris, beach] = [{ time: 90, kart: 'lame', pilot: 'nox', trace: '000' }, { time: 88, kart: 'comete', pilot: 'remi', trace: '111' }] as const;
-  // As 0.2.14 wrote it, to the letter.
-  store.set(KEY, `{"version":1,"best":{"paris/normal":${JSON.stringify(paris)}}}`);
+it('starts a new list for the race with a rival, and never touches a time of the race before', () => {
+  const [paris, short, beach] = [{ time: 90, kart: 'lame', pilot: 'nox', trace: '000' }, { time: 31, kart: 'lame', pilot: 'nox', trace: '222' }, { time: 88, kart: 'comete', pilot: 'remi', trace: '111' }] as const;
+  // As every version until 0.2.65 wrote it, to the letter.
+  const old = `{"version":1,"best":{"paris/normal":${JSON.stringify(paris)},"paris/normal/1":${JSON.stringify(short)}`;
+  store.set(KEY, `${old}}}`);
+  expect(bestOf('paris', 'normal')).toBeNull();
+  // Worse than the old one, and first of its list all the same.
+  saveBest('paris', 'normal', { ...paris, time: 95 });
   saveBest('plage', 'normal', beach);
-  expect(store.get(KEY)).toBe(`{"version":1,"best":{"paris/normal":${JSON.stringify(paris)},"plage/normal":${JSON.stringify(beach)}}}`);
-  // Then a record in Paris, by the lines that have not changed since 0.2.14.
-  saveBest('paris', 'normal', { ...paris, time: 80 });
-  expect([bestOf('paris', 'normal')?.time, bestOf('plage', 'normal')]).toEqual([80, beach]);
+  expect(store.get(KEY)).toBe(`${old},"paris/normal+":${JSON.stringify({ ...paris, time: 95 })},"plage/normal+":${JSON.stringify(beach)}}}`);
+  expect([bestOf('paris', 'normal')?.time, bestOf('paris', 'normal', 3, true), bestOf('paris', 'normal', 1, true)]).toEqual([95, paris, short]);
+  expect(bestOf('plage', 'normal', 3, true)).toBeNull();
 });

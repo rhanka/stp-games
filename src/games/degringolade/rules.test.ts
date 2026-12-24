@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { trackOf } from './circuits';
 import './testCircuit';
-import { createMind, paceOf, think } from './rivals';
+import { createMind, paceOf, rivalOf, rivalPace, think } from './rivals';
 import { createRace, isOver, step } from './rules';
 import { CHARGE, type Command, COUNT, giveBoost, type Level, LEVELS, type Race, stageOf } from './state';
 import { drawGadget, hit } from './things';
@@ -91,7 +91,7 @@ describe('race', () => {
     expect(paid.map(([id]) => id)).toEqual(['one', 'two', 'three']);
     expect(paid[0][1]).toBeLessThan(paid[1][1]);
     expect(paid[1][2]).toBeLessThan(paid[2][2]);
-    expect([0, 0.6, 1.4, 2.4].map(stageOf)).toEqual([0, 1, 2, 3]);
+    expect([0, 0.4, 0.8, 1.3].map(stageOf)).toEqual([0, 1, 2, 3]);
   });
 
   it('starts one slide for each pull: a button held down is not a second one', () => {
@@ -208,6 +208,54 @@ describe('the leaders', () => {
     expect(lost(85)).toBeCloseTo(0.08, 6);
     for (const gap of [125, 600, 9000]) expect(lost(gap), `${gap} m`).toBeCloseTo(0.16, 6);
     expect(paceOf({ ...mind, skill: 0 }, kart, person, LEVELS.nuit.pace)).toBeGreaterThan(0.75);
+  });
+});
+
+describe('the rival', () => {
+  /** What happens between the two in some races, as in the page: the person starts sixth. */
+  const played = [1, 2, 3, 4].map((seed) => {
+    const race = raceOf(seed);
+    const [seat, foe] = [5, rivalOf(5)];
+    race.minds[seat] = { ...createMind(seed * 77, 0.5), skill: 0.6 };
+    const told = { steps: 0, near: 0, doors: 0, answers: 0, passes: 0, longest: 0 };
+    let [door, answer, ahead] = [0, 0, false];
+    while (race.karts[seat].finish === null && race.time < 300) {
+      const command = { ...think(race, track, seat) };
+      step(race, race.karts.map((_, i) => (i === seat ? command : null)));
+      const gap = race.karts[foe].s - race.karts[seat].s;
+      const mind = race.minds[foe];
+      told.steps++;
+      if (Math.abs(gap) < 25) told.near++;
+      if (mind.door > door) told.doors++;
+      if (mind.answer > answer) told.answers++;
+      if (gap > 1 && !ahead) told.passes++;
+      if (Math.abs(gap) > 1) ahead = gap > 1;
+      told.longest = Math.max(told.longest, mind.door);
+      [door, answer] = [mind.door, mind.answer];
+    }
+    return told;
+  });
+  const sum = (key: keyof (typeof played)[number]) => played.reduce((all, one) => all + one[key], 0);
+
+  it('stays near, closes the door for a second, and answers who passes it', () => {
+    expect(sum('near') / sum('steps')).toBeGreaterThan(0.4);
+    expect(sum('doors')).toBeGreaterThan(4);
+    expect(Math.max(...played.map(({ longest }) => longest))).toBeLessThanOrEqual(1.1);
+    expect(sum('answers')).toBeGreaterThan(4);
+    expect(sum('passes')).toBeGreaterThan(4);
+  });
+
+  it('has only what it is worth in the last 300 metres', () => {
+    const [mind, race] = [{ ...createMind(1, 0.5), skill: 0.5 }, raceOf(1)];
+    const [kart, person] = race.karts;
+    const more = (s: number, gap: number) => {
+      [person.s, kart.s] = [s, s + gap];
+      return rivalPace(mind, kart, person, 1, 3000) - 1 - 0.035 * mind.skill;
+    };
+    expect(more(1000, -200)).toBeCloseTo(0.09, 6);
+    expect(more(1000, 200)).toBeCloseTo(-0.12, 6);
+    expect(more(2800, -200)).toBeCloseTo(0.03, 6);
+    expect(more(2800, 200)).toBeCloseTo(-0.03, 6);
   });
 });
 

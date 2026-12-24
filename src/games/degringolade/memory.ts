@@ -12,8 +12,8 @@ const MIDDLE = 100;
 export interface Best { readonly time: number; readonly kart: KartId; readonly pilot: PilotId; readonly trace: string }
 export interface Mark { s: number; d: number; y: number }
 
-/** A race of another length has its own best time. */
-const keyOf = (circuit: string, level: Level, laps: number) => `${circuit}/${level}${laps === LAPS ? '' : `/${laps}`}`;
+/** A race of another length has its own best time. So has the race before the rival, whose stages and chevrons were others: its times stay as they are, and are only read. */
+const keyOf = (circuit: string, level: Level, laps: number, before = false) => `${circuit}/${level}${laps === LAPS ? '' : `/${laps}`}${before ? '' : '+'}`;
 
 /** Only what a race can have written: anything else is dropped, for one wrong field would stop every race after it. */
 function isBest(value: unknown): value is Best {
@@ -31,8 +31,8 @@ function readAll(): Record<string, Best> {
   }
 }
 
-export function bestOf(circuit: string, level: Level, laps = LAPS): Best | null {
-  return readAll()[keyOf(circuit, level, laps)] ?? null;
+export function bestOf(circuit: string, level: Level, laps = LAPS, before = false): Best | null {
+  return readAll()[keyOf(circuit, level, laps, before)] ?? null;
 }
 
 export function saveBest(circuit: string, level: Level, best: Best, laps = LAPS): void {

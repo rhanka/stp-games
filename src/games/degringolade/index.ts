@@ -8,6 +8,7 @@ import { addCircuit, trackOf } from './circuits';
 import { createWheel, VIEW } from './controls';
 import { createEye, createEyeCamera, followKart } from './eye';
 import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawEnd, drawFlat, drawRace, drawThumb, placeButtons } from './hud';
+import { rivalOf } from './rivals';
 import { createRace, lapOf, step } from './rules';
 import { createShow, drawGhost, drawPodium, drawShow, stepPodium, stepShow, tellShow } from './show';
 import { bestOf, createTrace, type Mark, readTrace, saveBest } from './memory';
@@ -93,6 +94,8 @@ function create(ctx: GameContext): GameInstance {
   }
   // The race of the best time, seen again beside this one.
   const best = lesson === undefined ? bestOf(race.circuit, race.level, race.laps) : null;
+  /** Of the race before the rival: still read, never raced against. */
+  const before = lesson === undefined ? bestOf(race.circuit, race.level, race.laps, true) : null;
   const replay = best && readTrace(best.trace);
   const trace = createTrace();
   const mark: Mark = { s: 0, d: 0, y: 0 };
@@ -127,6 +130,7 @@ function create(ctx: GameContext): GameInstance {
   const hint = signal(worded(texts.hints.start));
   const outcome = signal<Outcome | null>(null);
   followKart(eye, track, mine, [], seat, 0);
+  if (lesson === undefined) say(texts.rival(texts.pilots[race.karts[rivalOf(seat)].pilot]), 2);
 
   function conclude(): void {
     outcome.value = { result: mine.rank === 0 ? 'won' : 'finished', message: texts.outcome(texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), mine.passed) };
@@ -263,7 +267,7 @@ function create(ctx: GameContext): GameInstance {
       if (flat) return drawFlat(r);
       if (honour >= 0) {
         if (outcome.value) return; // the panel of the page says it from now on
-        drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), praise, mine.rank === 0);
+        drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), praise, before ? texts.before(texts.seconds(before.time)) : '', mine.rank === 0);
         if (part.place.credit) drawCredit(r, free, texts.credit);
         return;
       }

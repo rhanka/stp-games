@@ -5,6 +5,7 @@ import { approach } from '../../gl3d/camera';
 import type { Color } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
 import { CHAINS, drawMachine, drawMachineAlive, drawWheel, LOOKS, PIPE, PIPES, WHEELS } from './karts3d';
+import { rivalOf } from './rivals';
 import { clamp, createDice, type Dice, roll } from './maths';
 import { type Kart, LEVELS, type Race, type RaceEvent } from './state';
 import { hex, paint, Solid } from './solid';
@@ -408,7 +409,9 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     drawKart(r3, kart, pose, clock, calm, i === seat, r3.level === 'low' || r3.level === 'plain' || (i !== seat && (!wet || r3.level === 'medium' || gap > 78 || gap < 42)));
     const tail = hex(LOOKS[kart.pilot].tail);
     if (kart.special > 0) r3.halo(0, 0.8, 0, 5 + (calm ? 0 : 0.5 * Math.sin(clock * 12)), [tail[0], tail[1], tail[2], 0.6]);
-    r3.halo(0, 1, 1.45, 1.9, [tail[0], tail[1], tail[2], 0.2]);
+    // The rival has a larger light behind it: one finds it at once.
+    const foe = i === rivalOf(seat);
+    r3.halo(0, 1, 1.45, foe ? 3.4 : 1.9, [tail[0], tail[1], tail[2], foe ? 0.45 : 0.2]);
     if (kart.arm > 0) {
       const out = armOf(kart);
       r3.push();
