@@ -241,8 +241,8 @@ test.describe('without a connection', () => {
     await expect(page.getByText(/petits jeux se jouent sans connexion/)).toBeVisible({ timeout: 30_000 });
     await context.setOffline(true);
     await page.goto('./#/jeu/flipper');
-    await settled(page); // as a player who has seen the page
     await expect(cardOf(part)).toContainText('Connexion nécessaire');
+    await settled(page); // counted once the page of the game is there: a tap that comes before is not for it
     await cardOf(part).tap();
     await expect(page.getByText('ce choix n’est pas encore sur cet appareil')).toBeVisible();
     await expect(button(page, 'Jouer')).toBeDisabled();
