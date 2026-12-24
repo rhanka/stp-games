@@ -23,8 +23,9 @@ export interface StartInit extends Pick<AppInit, 'trial' | 'origin' | 'tell' | '
 }
 
 export async function start({ file, store, accountsOn, withdrawAll, script, port, host, tell, ...app }: StartInit) {
-  /** With the language alone: no clock, no network, no file. */
-  const codes = new Script(`${script};rooms`).runInContext(createContext(Object.create(null))) as Record<string, RoomCode>;
+  // Our own rules, which find neither a clock, a network nor a file by name. It is no barrier against foreign code: the rooms of cluster-mesh give them a process.
+  // `Uint8Array` is ours, since the rooms accept no bytes of another context.
+  const codes = new Script(`${script};rooms`).runInContext(createContext(Object.assign(Object.create(null), { Uint8Array }))) as Record<string, RoomCode>;
   const { base, from } = await openBase(file, store, withdrawAll);
   const copies = createCopies({ base, file, store, clock: pageClock, failed: () => tell('copy failed') });
   let looks = () => {};
