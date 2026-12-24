@@ -33,6 +33,9 @@ function trim(mark: (string | number | number[] | undefined)[], least: number): 
 
 type Area = Picture['area'];
 
+/** Circles in circles that give the light of a halo: a recorded picture knows no other shape, and is painted once. */
+const RINGS = 26;
+
 /** The calls of one frame that can be seen in `area`. The colours are numbered from 0, in the order of their first use. */
 function record(draw: (r: Renderer) => void, theme: Theme, view: Picture['view'], area: Area) {
   const colors: string[] = [];
@@ -58,7 +61,12 @@ function record(draw: (r: Renderer) => void, theme: Theme, view: Picture['view']
       if (!seen(x - reach, y - reach, x + width + reach, y + height + reach)) return;
       marks.push(trim(['r', round(x), round(y), round(width), round(height), paint(color), round(radius), roundAngle(rotation), round(stroke)], 6));
     },
-    circle(cx, cy, radius, color, { stroke = 0 } = {}) {
+    circle(cx, cy, radius, color, { stroke = 0, halo } = {}) {
+      if (halo) {
+        const [red, green, blue, alpha] = color;
+        for (let i = 0; i < RINGS; i++) this.circle(cx, cy, radius * (1 - i / RINGS), [red, green, blue, (alpha / RINGS) * (0.5 + (1.5 * i) / RINGS)]);
+        return;
+      }
       if (seen(cx - radius, cy - radius, cx + radius, cy + radius)) marks.push(trim(['o', round(cx), round(cy), round(radius), paint(color), round(stroke)], 5));
     },
     line(x1, y1, x2, y2, width, color) {

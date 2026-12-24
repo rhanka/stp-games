@@ -23,7 +23,7 @@ export class Framed implements Renderer {
   private top = 0;
   private zoom = 1;
   private readonly box: { radius?: number; rotation?: number; stroke?: number } = {};
-  private readonly ring: { stroke?: number } = {};
+  private readonly ring: { stroke?: number; halo?: true } = {};
   private readonly points: number[] = [];
 
   /** Call it at each frame, before the drawing. */
@@ -60,6 +60,7 @@ export class Framed implements Renderer {
   circle(cx: number, cy: number, radius: number, color: Color, options?: CircleOptions) {
     const { zoom, ring } = this;
     ring.stroke = (options?.stroke ?? 0) * zoom;
+    ring.halo = options?.halo;
     this.under.circle(this.left + cx * zoom, this.top + cy * zoom, radius * zoom, color, ring);
   }
 
