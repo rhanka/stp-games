@@ -247,8 +247,8 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
       round = null;
       if (awake) sleep(AFTER.leaving);
     },
-    effect(name, after) {
-      if (going && running && hearsEffects(settings.state.peek())) engine?.effect(name, after);
+    effect(name, after, note) {
+      if (going && running && hearsEffects(settings.state.peek())) engine?.effect(name, after, note);
     },
     lower(on) {
       if (lowered === on) return;

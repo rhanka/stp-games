@@ -93,7 +93,7 @@ export interface GameContext {
   prepared?: string;                // position to start from: a tutorial, a round to resume, the picture of the catalogue
   progress?: string;                // what the game kept from earlier rounds; '' the first time
   did?(action: string): void;       // tutorial only: names what the player has just achieved
-  sound?(effect: SoundEffect, after?: number): void; // plays a sound with what has just become visible, or `after` seconds later: MUSIC.md
+  sound?(effect: SoundEffect, after?: number, note?: number): void; // plays a sound with what has just become visible, or `after` seconds later; `note`: a step of a scale, from 0 to 10: MUSIC.md
 }
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
