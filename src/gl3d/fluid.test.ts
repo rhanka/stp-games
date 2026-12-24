@@ -106,7 +106,7 @@ describe('a still picture under the best level', () => {
     const { frame, state } = open(3);
     frame();
     state.sun = 1;
-    for (let i = 0; i < BANDS + FADE - 1; i++) expect(frame(0).laid, `frame ${i}`).toBe(true);
+    for (let i = 0; i < BANDS + FADE; i++) expect(frame(0).laid, `frame ${i}`).toBe(true);
     expect(frame(0).laid).toBe(false); // the screen keeps the last one
   });
 
@@ -133,37 +133,55 @@ describe('a still picture under the best level', () => {
   });
 
   it.each([
-    ['says an error', { error: 'INVALID_OPERATION' }], ['copies nothing, without a word', { pixels: [0, 0, 0, 0] }],
+    ['copies nothing, without a word', { pixels: [0, 0, 0, 0] }], ['copies nothing and says an error', { error: 'INVALID_OPERATION', pixels: [0, 0, 0, 0] }],
     ['copies no depth', { pixels: [255, 0, 255, 255] }],
-  ])('is left out on a device that %s, before anything black is shown', (_, answer) => {
+  ])('is left out on a device that %s, as soon as the graphics card has answered', (_, answer) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { frame } = open(3, { call: 'blitFramebuffer', when: (args) => args[8] === 3, silent: true, ...answer });
-    const { calls, screen } = frame();
-    expect(calls.slice(0, calls.lastIndexOf('readPixels')).filter((name) => name === 'getError').length).toBeGreaterThan(1);
-    // The scene is drawn over the test, in this very frame.
-    expect(calls.lastIndexOf('clear')).toBeGreaterThan(calls.lastIndexOf('readPixels'));
-    expect(screen).toBeGreaterThan(0);
+    frame();
+    // Nothing moves, and yet the answer is heard, and the whole scene is drawn in this very frame.
+    expect(frame(0).screen).toBeGreaterThan(1);
     for (let i = 0; i < 3; i++) expect(frame()).toMatchObject({ screen: 3, still: 0, laid: false });
   });
 
   it('is left out on a device that refuses only the bands, before they are shown', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     let copies = 0;
-    const { frame, state } = open(3, { call: 'blitFramebuffer', when: (args) => args[8] === 3 && ++copies === 2, silent: true, error: 'INVALID_OPERATION' });
+    const { frame, state } = open(3, { call: 'blitFramebuffer', when: (args) => args[8] === 3 && ++copies === 2, silent: true, pixels: [0, 0, 0, 0] });
     expect(frame().laid).toBe(true);
     state.sun = 1;
-    for (let i = 0; i < BANDS; i++) frame();
+    for (let i = 0; i < BANDS; i++) expect(frame().laid).toBe(true);
+    frame();
     expect(frame()).toMatchObject({ screen: 3, laid: false });
   });
 
-  it('is proved once for each way of drawing it: that waits for the graphics card', () => {
+  it('never makes the page wait for the graphics card, and always shows the scenery meanwhile', () => {
+    let late = true;
+    const { frame, state, stalls } = open(3, { call: '', late: () => late });
+    const some = (frames: number) => Array.from({ length: frames }, () => frame());
+    frame();
+    stalls.length = 0; // those of the start
+    state.sun = 1;
+    expect(some(20).every(({ still, laid }) => laid && still === 0), 'the first picture stays until it is known').toBe(true);
+    late = false;
+    const drawn = some(BANDS);
+    expect(drawn.every(({ laid }) => laid)).toBe(true);
+    expect(drawn.some(({ still }) => still > 0), 'then the new one is drawn').toBe(true);
+    late = true;
+    expect(some(FADE + 5).every(({ laid }) => laid)).toBe(true);
+    late = false;
+    expect(some(FADE + 5).every(({ laid }) => laid)).toBe(true);
+    expect(stalls).toEqual([]);
+  });
+
+  it('is proved once for each way of drawing it', () => {
     const { frame, state } = open(3);
-    const asked = (frames: number) => Array.from({ length: frames }, () => frame().calls).flat().filter((name) => name === 'getError' || name === 'readPixels').length;
+    const asked = (frames: number) => Array.from({ length: frames }, () => frame().calls).flat().filter((name) => name === 'readPixels').length;
     expect(asked(1)).toBeGreaterThan(0);
     expect(asked(30)).toBe(0);
     state.sun = 1;
     expect(asked(BANDS)).toBeGreaterThan(0);
-    asked(FADE + 1);
+    asked(FADE + 2);
     state.sun = 2;
     expect(asked(BANDS + FADE)).toBe(0);
   });
@@ -204,18 +222,15 @@ describe('a still picture under the best level', () => {
     }
   });
 
-  it('is proved once more for a new size, when that size lasts', () => {
-    const { frame, renderer } = open(3);
-    const reads = (frames: number, move = 0.1) => Array.from({ length: frames }, () => frame(move).calls).flat().filter((name) => name === 'readPixels').length;
-    const once = reads(1);
-    let moving = 0;
+  it('shows the scenery in every frame while the window is pulled, without any wait', () => {
+    const { frame, renderer, stalls } = open(3);
+    frame();
+    stalls.length = 0; // those of the start
     for (let i = 1; i < 40; i++) {
       renderer.resize(100 + i, 200 + i, 2);
-      moving += reads(i % 3 + 1);
+      for (let n = 0; n <= i % 3; n++) expect(frame()).toMatchObject({ laid: true });
     }
-    expect(moving, 'while the window is pulled').toBe(0);
-    expect(reads(40, 0), 'even when nothing moves in the game').toBe(once);
-    expect(reads(60)).toBe(0);
+    expect(stalls).toEqual([]);
   });
 
   it('is left out when only a new size is refused', () => {
@@ -226,6 +241,49 @@ describe('a still picture under the best level', () => {
     renderer.resize(120, 240, 2);
     for (let i = 0; i < 21; i++) frame(0);
     expect(frame()).toMatchObject({ screen: 3, laid: false });
+  });
+
+  it.each([['the first picture', 1], ['the one in bands', 3], ['the first one of a new size', 5]])('is left out when nothing at all can be read of %s, whatever was read before', (_, from) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let reads = 0;
+    const { frame, state, renderer } = open(3, { call: 'readPixels', when: () => ++reads >= from, silent: true, nothing: true, error: 'INVALID_OPERATION' });
+    frame();
+    frame();
+    state.sun = 1;
+    for (let i = 0; i < BANDS + FADE + 3; i++) frame();
+    renderer.resize(120, 240, 2);
+    for (let i = 0; i < 3; i++) frame();
+    expect(frame()).toMatchObject({ screen: 3, still: 0, laid: false });
+  });
+
+  it.each([['is heard', false], ['never comes', true]])('leaves nothing behind when the answer %s', (_, never) => {
+    let late = never;
+    const { frame, state, renderer, calls } = open(3, { call: '', late: () => late });
+    const all: string[] = [];
+    const some = (frames: number) => { for (let i = 0; i < frames; i++) all.push(...frame().calls); };
+    some(4);
+    state.sun = 1;
+    some(BANDS + 2);
+    state.look = { ...state.look, set: 'b' };
+    some(4);
+    renderer.resize(120, 240, 2);
+    some(4);
+    calls.length = 0;
+    renderer.dispose();
+    all.push(...calls.map(({ name }) => name));
+    const count = (name: string) => all.filter((one) => one === name).length;
+    expect(count('fenceSync')).toBeGreaterThan(2);
+    expect(count('deleteSync')).toBe(count('fenceSync'));
+    expect(count('deleteBuffer')).toBeGreaterThanOrEqual(count('createBuffer'));
+  });
+
+  it('keeps no question that has no answer, when the context is lost at that very moment', () => {
+    const { frame } = open(3, { call: 'fenceSync', silent: true, nothing: true });
+    const { calls, laid } = frame();
+    expect(laid).toBe(true);
+    expect(calls).toContain('deleteBuffer');
+    expect(frame()).toMatchObject({ laid: true });
+    expect(frame().calls).not.toContain('getBufferSubData');
   });
 
   it('never leaves the canvas cut when a band cannot be drawn', () => {
@@ -266,7 +324,7 @@ describe('a still picture under the best level', () => {
     renderer.reducedMotion = true;
     frame();
     state.sun = 1;
-    for (let i = 0; i < BANDS; i++) expect(frame(0).laid).toBe(true);
+    for (let i = 0; i < BANDS + 1; i++) expect(frame(0).laid).toBe(true); // the last one hears that the picture is good
     expect(frame(0).laid).toBe(false);
   });
 
@@ -294,6 +352,29 @@ describe('the picture on the screen', () => {
       for (const axis of [0, 1]) expect(seen[axis] * out[axis] + out[axis + 2]).toBeCloseTo(drawn[axis], 5);
     }
     expect(slide(out, from, matrix({ lens: 0.03 }))).toBe(false);
+  });
+
+  const ordinary = [1.5, 0, 0, 0, 0, 2, 0, 0, 0, 0, -1.02, -1, 0, 0, -0.2, 0];
+  const good = matrix({});
+  /** The same matrix with other numbers at some places. */
+  const but = (...changes: [place: number, value: number][]) => {
+    const one = new Float32Array(good);
+    for (const [place, value] of changes) one[place] = value;
+    return one;
+  };
+  it.each<[string, ArrayLike<number>, ArrayLike<number>]>([
+    ['0 in [15], even when nothing has moved', ordinary, ordinary], ['0 in [15] of the new one', good, ordinary],
+    ['no width in the new one', good, but([0, 0], [12, 0])], ['no height in the new one', good, but([5, 0], [9, 0], [13, 0])],
+    ['no width in the last one', but([0, 0], [12, 0]), good], ['no height in the last one', but([5, 0], [9, 0], [13, 0]), good],
+    ['no width in both', but([0, 0], [12, 0]), but([0, 0], [12, 0])],
+    ...[0, 5, 10, 15].flatMap((at): [string, ArrayLike<number>, ArrayLike<number>][] => [NaN, Infinity].flatMap((value) => [
+      [`${value} in [${at}] of the new one`, good, but([at, value])], [`${value} in [${at}] of the last one`, but([at, value]), good],
+    ])),
+  ])('is refused, and its place stays what it was, with %s', (_, from, to) => {
+    const out = new Float32Array([0.9, 0.8, 0.1, 0.2]);
+    const before = [...out];
+    expect(slide(out, new Float32Array(from), new Float32Array(to))).toBe(false);
+    expect([...out]).toEqual(before);
   });
 });
 
