@@ -99,15 +99,15 @@ export function roomsOf({ wide, low, width, height, head, buttons }: Layout, tra
   if (!wide) return null;
   const rooms: Room[] = [];
   const right = tray.x + tray.width;
-  // Between the buttons and the tray, or else over the buttons.
+  // Between the buttons and the tray, under the message, or else over the buttons.
   const [left, end] = [buttons.map.x + buttons.map.width, buttons.undo.x];
   const add = (from: number, to: number, top: number, foot: number) => {
     const size = Math.min(to - from, foot - top, 170) - 16;
     if (size > 60) rooms.push({ x: (from + to) / 2, y: (top + foot) / 2, size });
   };
-  if (tray.x - left > 90) add(left, tray.x, height * 0.36, height);
+  if (tray.x - left > 90) add(left, tray.x, height * 0.6, height);
   else if (!low) add(0, tray.x, head.y + head.height, buttons.again.y);
-  if (end - right > 90) add(right, end, height * 0.36, height);
+  if (end - right > 90) add(right, end, height * 0.6, height);
   else if (!low) add(right, width, head.y, buttons.hint.y);
   return rooms;
 }
