@@ -32,7 +32,7 @@ export const fr = {
   // The page has been loaded again, and the file is still not there
   stillAbsent: 'Le site n’est pas encore complet : réessaie un peu plus tard.',
   full: (missing: number) => `Il n’y a plus assez de place sur cet appareil : il faut ${taille(missing)}. Tu peux retirer un grand jeu à la fin de la liste des jeux.`,
-  broken: 'Ce jeu n’a pas pu démarrer. Recharge la page pour réessayer.',
+  broken: 'Ce jeu n’a pas pu démarrer. Réessaie, ou recharge la page.',
   loadingPage: 'La page se charge…',
   brokenPage: 'Cette page n’a pas pu s’ouvrir. Réessaie, ou recharge la page.',
   stillBroken: 'Cette page ne s’ouvre toujours pas. Recharge la page.',
@@ -83,7 +83,7 @@ export const en: Texts = {
   replaced: 'The site has changed since this page was opened: this game needs the new version.',
   stillAbsent: 'The site is not complete yet: try again a little later.',
   full: (missing) => `There is not enough room left on this device: ${size(missing)} are needed. You can remove a large game at the end of the list of games.`,
-  broken: 'This game could not start. Reload the page to try again.',
+  broken: 'This game could not start. Try again, or reload the page.',
   loadingPage: 'Loading the page…',
   brokenPage: 'This page could not be opened. Try again, or reload the page.',
   stillBroken: 'This page still does not open. Reload the page.',
