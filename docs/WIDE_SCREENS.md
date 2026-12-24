@@ -173,6 +173,14 @@ the camera is. In 3D it already had the whole screen, and there it has a camera 
 - **At the sides**: the place and the clock under the pause, the things, the notebook and the help in the corner at the lower right, the text at the lower left.
 - **Fair play**: a player alone, and nothing to see at the edges that the text does not say.
 
+### Patiences
+
+La pyramide de treize, by `src/patience/table.ts`. The table has all the height, in the middle, and its columns go apart by a quarter at the most. The buttons stand at the lower corners. The place of the game goes on up to the edges.
+
+- **Phone on its side**: buttons have 44 px and words 12 px from 568 x 320 on, whatever the scale. Where the buttons of the view take the whole height at the right, the hint stands over the
+  undo button, at the left. The button that ends a round takes the place of the hint. `src/patience/testing/family.ts` holds it for each game, in a round and in a lesson.
+- **Fair play**: nothing moves by itself but the cat, and nothing comes.
+
 ### Logic grids
 
 Le code des coquillages, Les bassins, Les toits en vue, Tableau caché and Un chat par jardin, by `src/grids/layout.ts`. The grid has all the height, in the middle, with the brushes at its left and the buttons at its right.
