@@ -66,7 +66,9 @@ describe('the night forest', () => {
     expect(firs.length).toBeGreaterThan(20);
     for (const { position: [x, y, z], size } of firs) {
       for (const up of [-size[1] / 2, 0, size[1] / 2]) {
-        if (project(r3.camera!, x, y + up, z, at)) expect(column(UPRIGHT).some(isIn(at[0], at[1], 0)), `${at}`).toBe(false);
+        // Past the edges too: the title is over the box.
+        project(r3.camera!, x, y + up, z, at);
+        expect(column(UPRIGHT).some(isIn(at[0], at[1], 0)), `${at}`).toBe(false);
       }
     }
   });

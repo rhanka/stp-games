@@ -31,8 +31,8 @@ export interface Skin {
   readonly colors: GardenColors;
   /** What changes in the sentences of a round. */
   readonly words: Partial<Texts>;
-  /** Begins the scene, then draws the place with the garden in it. `garden` draws the ground and the hedges, which never move. */
-  around(r3: Renderer3D, camera: CameraRig, room: Layout, maze: Maze, time: number, garden: (r3: Renderer3D) => void): void;
+  /** Begins the scene, then draws the place with the garden in it. `garden` draws the ground and the hedges, which never move: a model, made again for another `state`. */
+  around(r3: Renderer3D, camera: CameraRig, room: Layout, maze: Maze, time: number, garden: (r3: Renderer3D) => void, state: object): void;
   /** The place from above, and nothing over the garden. */
   aroundFlat(r: Renderer, room: Layout, garden: MazeLayout, time: number): void;
 }

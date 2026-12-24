@@ -66,9 +66,9 @@ function treesOf(camera: CameraRig, room: Layout, { cols, rows }: Maze): Tree[] 
     const [x, z] = [(spread(i, A) - 0.5) * (cols + 19), -halfZ - 9 + spread(i, B) * (rows + 9.6)];
     const wide = 0.45 + 0.4 * spread(i, C);
     const tall = 1.5 + 1.5 * spread(i * 3, C);
-    // Its crown on the screen, from the ground to the tip of its last cone.
+    // Its crown on the screen, from the ground to the tip of its last cone. Also past the edges of the box, where `project` says no: the title is there.
     const inWords = [0, 0.28, 0.56, 0.84, 1.1].some((up) => {
-      if (!project(camera, x + wide, GROUND + up * tall, z, at)) return false;
+      project(camera, x + wide, GROUND + up * tall, z, at);
       const side = at[0];
       project(camera, x, GROUND + up * tall, z, at);
       return words.some(isIn(at[0], at[1], Math.abs(side - at[0]) * 1.15 + 4));
@@ -221,9 +221,9 @@ function lookOf(camera: CameraRig, c: ForestColors, { cols, rows }: Maze): Scene
 }
 
 /** The forest with the garden in it. A clearing and its trees are models: they are made once for a maze. */
-export function drawForest(r3: Renderer3D, c: ForestColors, camera: CameraRig, room: Layout, maze: Maze, time: number, garden: (r3: Renderer3D) => void): void {
+export function drawForest(r3: Renderer3D, c: ForestColors, camera: CameraRig, room: Layout, maze: Maze, time: number, garden: (r3: Renderer3D) => void, state: object): void {
   r3.begin(camera, lookOf(camera, c, maze));
-  r3.still('garden', bake, garden, maze);
+  r3.still('garden', bake, garden, state);
   drawTrees(r3, c, camera, room, maze);
   r3.under(camera, (behind) => drawMist(behind, c, maze));
   drawLamps(r3, c, maze, time);

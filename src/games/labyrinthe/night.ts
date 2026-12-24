@@ -160,6 +160,6 @@ export const colors = ((): GardenColors & ForestColors => {
 
 export const night: Skin = {
   cast, colors, words,
-  around: (r3, camera, room, maze, time, garden) => drawForest(r3, colors, camera, room, maze, time, garden),
+  around: (r3, camera, room, maze, time, garden, state) => drawForest(r3, colors, camera, room, maze, time, garden, state),
   aroundFlat: (r, room, garden, time) => drawForest2d(r, colors, room, garden, time),
 };

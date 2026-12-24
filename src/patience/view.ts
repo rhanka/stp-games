@@ -8,7 +8,10 @@ import type { Card } from './cards';
 import { drawAgain } from './figures';
 import { type Back, drawBack, drawFace, type FaceOptions, type Frame, RADIUS } from './face';
 import { type State, topOf } from './rules';
-import { type ButtonId, CARD, cardY, PITCH, type Place, type Plan, stepIn, VIEW } from './table';
+import { type ButtonId, CARD, cardY, PITCH, type Place, type Plan, stepsIn, VIEW } from './table';
+
+/** From a card to the frame that a lesson puts around it: the rank stays in sight. */
+export const RING = 7;
 
 /** A card on its way to its place. */
 export interface Flight {
@@ -31,6 +34,8 @@ export interface Placement {
   /** The cards that hide a part of it, and what they leave. */
   readonly above: readonly Card[];
   readonly strip: number;
+  /** The family beside it covers its right edge. */
+  readonly side: boolean;
   /** It cannot be taken as long as those cards are there. */
   readonly dim: boolean;
 }
@@ -73,10 +78,14 @@ export interface Look {
   readonly line: Color;
   readonly back: Back;
   /** The whole picture under the cards in 2D, cloth included: up to the edges of the screen. */
-  ground2d(r: Renderer, plan: Plan, won: number | null, time: number): void;
+  ground2d(r: Renderer, plan: Plan, won: number | null, time: number, state: State): void;
   /** The pile that is touched for a new card, with the number of cards left on it. */
   readonly stock?: number;
 }
+
+/** The last cards of the next family, that lie on the edge of this one: two of them, for the last one may be on its way. */
+export const familyBeside = (places: readonly Place[], { piles }: State, pile: number): readonly Card[] =>
+  (places[pile].home && places[pile + 1]?.home ? piles[pile + 1].slice(-2) : []);
 
 /** Visible cards in drawing order. */
 export function placementsOf(places: readonly Place[], state: State): Placement[] {
@@ -84,15 +93,17 @@ export function placementsOf(places: readonly Place[], state: State): Placement[
   return piles.flatMap((pile, i) => {
     const place = places[i];
     const covers = (place.under ?? []).flatMap((other) => topOf(state, other) ?? []);
+    const steps = stepsIn(place, pile);
+    const beside = familyBeside(places, state, i);
     const first = place.column ? 0 : Math.max(0, pile.length - 3);
     return pile.slice(first).map((card, k): Placement => {
       const index = first + k;
       const next = pile[index + 1];
       const isTop = next === undefined;
       return {
-        card, pile: i, x: place.x, y: cardY(place, pile.length, index), faceUp: index >= down[i],
-        hiddenBy: place.column ? undefined : next, above: isTop ? covers : place.column ? [next] : [],
-        strip: place.column ? stepIn(place, pile.length) : 30, dim: isTop && place.under !== undefined,
+        card, pile: i, x: place.x, y: cardY(place, pile, index), faceUp: index >= down[i],
+        hiddenBy: place.column ? undefined : next, above: place.home ? beside : isTop ? covers : place.column ? [next] : [],
+        strip: place.column ? steps[index] : 30, dim: isTop && place.under !== undefined, side: beside.length > 0,
       };
     });
   });
@@ -135,7 +146,7 @@ function drawLandings(r: Renderer, places: readonly Place[], { state, targets, a
   for (const target of targets) {
     const place = places[target];
     const count = state.piles[target].length;
-    const y = cardY(place, count + 1, place.column ? count : 0);
+    const y = cardY(place, state.piles[target], count - 1) + (place.column && count > 0 ? 12 : 0);
     if (target === aimed) r.rect(place.x - 1.5, place.y - 4, PITCH, y - place.y + CARD.height + 8, withAlpha(woodsOf(r.theme).mark, 0.3), { radius: RADIUS + 1 });
     if (count > 0) continue;
     r.rect(place.x, place.y, CARD.width, CARD.height, woodsOf(r.theme).mark, { radius: RADIUS, stroke: target === aimed ? 4 : 2.5 });
@@ -190,7 +201,7 @@ export function drawScene(r: Renderer, plan: Plan, look: Look, scene: Scene): vo
   const frames = framesOf(r, scene);
   const away = new Set([...flights.keys(), ...(lifted?.cards ?? [])]);
 
-  look.ground2d(r, plan, won, scene.time);
+  look.ground2d(r, plan, won, scene.time, scene.state);
   drawPlaces(r, places, look, scene);
   drawLandings(r, places, scene);
 
@@ -198,7 +209,7 @@ export function drawScene(r: Renderer, plan: Plan, look: Look, scene: Scene): vo
   const face = (card: Card, x: number, y: number, options: Omit<FaceOptions, 'frame'>) =>
     drawFace(r, card, x + (shake?.cards.includes(card) ? swing : 0), y, { ...options, frame: frames.get(card) ?? null });
 
-  for (const { card, pile, x, y, faceUp, hiddenBy, above, strip, dim } of placements) {
+  for (const { card, pile, x, y, faceUp, hiddenBy, above, strip, dim, side } of placements) {
     if (pile === look.stock || away.has(card) || (hiddenBy !== undefined && !away.has(hiddenBy))) continue;
     if (!faceUp) {
       drawBack(r, x, y, null, look.back);
@@ -207,7 +218,7 @@ export function drawScene(r: Renderer, plan: Plan, look: Look, scene: Scene): vo
     const covered = above.some((other) => !away.has(other));
     // The cards that are home hop once after a win.
     const hop = r.reducedMotion ? 0 : Math.max(0, Math.sin(Math.min(1, won ?? 0) * Math.PI)) * 5;
-    face(card, x, y - hop, { part: covered ? 'strip' : 'full', strip, dim: covered && dim });
+    face(card, x, y - hop, { part: !covered ? 'full' : side ? 'side' : 'strip', strip, dim: covered && dim });
   }
 
   for (const placement of placements) {
