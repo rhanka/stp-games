@@ -1,7 +1,6 @@
 /** For tests only: the page, the canvas and the finger of the browser check, without a browser, around the real game. */
 import { deflateSync } from 'node:zlib';
 import type { FullRound, PlayFullRound } from '../../../e2e/play';
-import { raiseShield } from '../../../e2e/touch';
 import type { GameInstance } from '../../core/contract';
 import { createFixedStep } from '../../core/loop';
 import { createTestContext, STEP, testTheme } from '../../core/testing';
@@ -155,7 +154,7 @@ export interface Rhythm { query: number; picture: number; touch: number; frame: 
 /**
  * What can go wrong around the game: only the first touch arrives, every touch falls where the first one did, one touch in four
  * is lost, the end is never shown, its panel or the page tells another score, the garden drawn is another one, its lights are never drawn
- * or never go out, the fifth touch is so slow that the round ends before it, or a touch falls beside the canvas.
+ * or never go out, the fifth touch is so slow that the round ends before it, or one touch falls on a button that lies over the arrows.
  */
 export type Broken = 'unlit' | 'lit' | 'turns' | 'stuck' | 'touches' | 'ends' | 'panel' | 'score' | 'garden' | 'late' | 'beside';
 
@@ -169,16 +168,16 @@ export interface Played {
   /** For a player who asks for less motion, as in the ergonomics checker. */
   reducedMotion?: boolean;
   broken?: Broken;
+  /** Which touch falls `beside`. */
+  beside?: number;
 }
 
 /** Plays one round with `play`. The script reads the time with `Date.now`: `setTime` has to set what it returns. */
-export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier = 0, view = '2d', reducedMotion = false, broken }: Played, setTime: (ms: number) => void) {
+export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier = 0, view = '2d', reducedMotion = false, broken, beside }: Played, setTime: (ms: number) => void) {
   let time = 0;
   setTime(time);
   let game: GameInstance | null = null;
   let touches = 0;
-  /** What the shield had to stop. */
-  let stopped: string | null = null;
   let first: { x: number; y: number } | null = null;
   let owed = 0;
   const steps = createFixedStep(() => {
@@ -187,15 +186,29 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
   /** What the script runs in the page works here for real, with these. */
   let frames: ((now: number) => void)[] = [];
   const heard = new Map<string, ((event: unknown) => void)[]>();
+  /** An event of the page, for each one that listens in turn until one stops it. Returns whether it came through. */
+  const send = (type: string, init: object) => {
+    let through = true;
+    const event = { type, cancelable: true, preventDefault() {}, stopImmediatePropagation: () => void (through = false), ...init };
+    for (const run of [...(heard.get(type) ?? [])]) if (through) run(event);
+    return through;
+  };
+  const canvas = { localName: 'canvas', textContent: '', contains: (other: unknown) => other === canvas };
+  const button = { localName: 'button', textContent: 'Tourner' };
+  const panel = { localName: 'section', textContent: 'Gagné !' };
   const ended = () => broken !== 'ends' && !!game?.outcome.value;
   const elements: Record<string, () => object | null> = {
     '.score': () => ({ textContent: `Score : ${(game?.score.value ?? 0) + (broken === 'score' && time > 5000 ? 1 : 0)}` }),
-    '.end': () => (ended() ? {} : null),
+    '.end': () => (ended() ? panel : null),
+    '.stage canvas': () => canvas,
     '.stage .board': () => ({ getBoundingClientRect: () => ({ x: 0, y: 0, ...VIEW }) }),
   };
   const globals = {
     requestAnimationFrame: (run: (now: number) => void) => frames.push(run),
-    window: { addEventListener: (type: string, run: (event: unknown) => void) => void heard.set(type, [...(heard.get(type) ?? []), run]) },
+    window: {
+      addEventListener: (type: string, run: (event: unknown) => void) => void heard.set(type, [...(heard.get(type) ?? []), run]),
+      removeEventListener: (type: string, run: (event: unknown) => void) => void heard.set(type, (heard.get(type) ?? []).filter((one) => one !== run)),
+    },
     document: { querySelector: (selector: string) => elements[selector]() },
     performance: { now: () => time },
   };
@@ -222,21 +235,19 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
     pass(rhythm.touch / 2);
     touches++;
     if (broken === 'late' && touches === 5) for (let i = 0; i < 1000 && !ended(); i++) pass(100);
-    if (broken === 'beside') stopped = 'button';
-    if (ended()) {
-      stopped = 'end panel';
-      return;
-    }
     if (broken === 'touches' && touches % 4 === 0) return;
     const at = { x, y };
     first ??= at;
     const place = broken === 'stuck' ? first : at;
-    for (const run of heard.get('pointerdown') ?? []) run({ clientX: place.x, clientY: place.y });
-    if (broken === 'turns' && touches > 1) return;
-    if (game!.outcome.value) return;
-    game!.input({ type: 'pointer', phase: 'down', ...place });
-    game!.input({ type: 'pointer', phase: 'up', ...place });
+    const target = ended() ? panel : broken === 'beside' && touches === beside ? button : canvas;
+    // The shield of e2e/touch.ts, for real, stops what falls beside the canvas, and all that comes after it.
+    const [down, , up] = ['pointerdown', 'touchstart', 'pointerup', 'touchend'].map((type) => send(type, { target, clientX: place.x, clientY: place.y }));
+    if (target === canvas && !game!.outcome.value && !(broken === 'turns' && touches > 1)) {
+      if (down) game!.input({ type: 'pointer', phase: 'down', ...place });
+      if (up) game!.input({ type: 'pointer', phase: 'up', ...place });
+    }
     pass(rhythm.touch / 2);
+    send('click', { target: ended() ? panel : target });
   };
   const page = {
     evaluateHandle: async (make: (arg: unknown) => unknown, arg: unknown) => {
@@ -281,10 +292,11 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
       isVisible: async () => ended() && name === { won: 'Gagné !', lost: 'Pas cette fois', draw: '', finished: '' }[game!.outcome.value!.result],
     }),
     waitForTimeout: async (ms: number) => pass(ms),
-    // Of e2e/touch.ts: the shield, which stops what falls on the end panel.
-    evaluate: async (run: unknown) => {
-      pass(rhythm.query);
-      return run === raiseShield ? box : { stopped, ended: ended() && broken !== 'beside' };
+    evaluate: async (run: (argument: unknown) => unknown, argument: unknown) => {
+      const answer = run(argument);
+      // It can wait for a frame.
+      pass(Math.max(rhythm.query, 2 * rhythm.frame));
+      return answer;
     },
     touchscreen: { tap: touch },
     keyboard: {
