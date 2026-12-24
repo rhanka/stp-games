@@ -11,6 +11,8 @@ import type { Place } from './place';
 import { PARIS } from './places/paris';
 import { PARIS_BACK } from './places/parisBack';
 import { PARIS_POINTS } from './places/parisPoints';
+import { PASS } from './places/pass';
+import { ALPENGLOW } from './themes/alpenglow';
 import { BELLE_EPOQUE } from './themes/belleEpoque';
 import { CARTOON } from './themes/cartoon';
 import { CYBERPUNK } from './themes/cyberpunk';
@@ -159,4 +161,12 @@ describe('a theme', () => {
     expect(fr.length).toBe(en.length);
     for (const word of [...fr, ...en]) expect(canWrite(word), word).toBe(true);
   });
+});
+
+it('makes the mountains around the pass once, with the first picture, and never in the middle of a race', () => {
+  const line = pathOf(PASS.knots);
+  const far = vi.fn(PASS.far!);
+  const drawn = [...drive(createCity({ ...PASS, far }, ALPENGLOW, line), 'high', 60, line)].map(() => far.mock.calls.length);
+  expect(drawn.length).toBeGreaterThan(20);
+  expect(new Set(drawn)).toEqual(new Set([1]));
 });

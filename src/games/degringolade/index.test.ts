@@ -36,8 +36,10 @@ describe('degringolade', () => {
     const game = start({ circuit });
     const most = { drawCalls: 0, triangles: 0 };
     const r3 = createRecordingRenderer3D(module.meta.view);
-    for (let i = 0; i < 28; i++) {
-      advance(game, 2.1);
+    // Down to the second lap: with the help, a kart that nobody steers goes round by itself.
+    let i = 0;
+    for (; i < 90 && !game.status.value.includes('Tour 2'); i++) {
+      advance(game, 1);
       const { drawCalls, triangles } = r3.record(game).stats();
       most.drawCalls = Math.max(most.drawCalls, drawCalls);
       most.triangles = Math.max(most.triangles, triangles);
@@ -45,6 +47,8 @@ describe('degringolade', () => {
       game.render(r);
       expect(r.calls.some(({ method }) => method === 'clear')).toBe(false);
     }
+    expect(game.status.value).toContain('Tour 2');
+    expect(i).toBeGreaterThan(30);
     expect(most.drawCalls).toBeLessThanOrEqual(40);
     expect(most.triangles).toBeLessThanOrEqual(60_000);
   });

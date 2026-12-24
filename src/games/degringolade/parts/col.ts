@@ -2,7 +2,7 @@
 import { PASS, PASS_LAP as LAP, PASS_ZONES } from '../../../cities/places/pass';
 import { ALPENGLOW } from '../../../cities/themes/alpenglow';
 import { hex, paint } from '../solid';
-import { roadAt } from '../track';
+import { roadAt, wrap } from '../track';
 import type { Part } from '../world';
 
 const POWDER = hex(0xfff2f6);
@@ -30,7 +30,10 @@ const part: Part = {
     accent: paint(0xff7a2a, 'satin', 0.5), board: paint(0x2b2438, 'satin'),
   },
   /** Snow under the wheels, above the last meadows. */
-  trail: (track, s) => (s % track.length > PASS_ZONES.tunnel && s % track.length < PASS_ZONES.top ? null : roadAt(track, s) > 30 ? POWDER : null),
+  trail(track, s) {
+    const at = wrap(track, s);
+    return (at <= PASS_ZONES.tunnel || at >= PASS_ZONES.top) && roadAt(track, s) > 30 ? POWDER : null;
+  },
   /** A snowball as high as a house door. */
   danger(solid) {
     const ring = (y: number, wide: number): [number, number, number][] => Array.from({ length: 9 }, (_, i) => [Math.cos((i / 9) * Math.PI * 2) * wide, 1.15 + y, Math.sin((i / 9) * Math.PI * 2) * wide]);

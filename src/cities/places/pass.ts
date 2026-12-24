@@ -26,8 +26,8 @@ export const passZoneAt = (s: number): Zone => {
 const UP: V = [0, 1, 0];
 const nature = (site: Site, name: string): Paint => site.theme.nature?.[name] ?? [1, 0, 1];
 const smooth = (value: number) => { const t = Math.max(0, Math.min(1, value)); return t * t * (3 - 2 * t); };
-/** The road, each nine metres: the ground is made around it. */
-const ROAD = Array.from({ length: Math.floor(path.length / 9) }, (_, i) => [path.x[i * 9], path.high[i * 9], path.z[i * 9]] as const);
+/** The road, each nine metres: the ground is made around it. Then its weight: the lower roads count more, from the pass one looks down on the hairpins. */
+const ROAD = Array.from({ length: Math.floor(path.length / 9) }, (_, i) => [path.x[i * 9], path.high[i * 9], path.z[i * 9], Math.exp(-path.high[i * 9] / 17)] as const);
 const MIDDLE = (PASS_ZONES.bridge + PASS_ZONES.home) / 2;
 const [GX, GZ, WX, WZ] = [path.x[MIDDLE], path.z[MIDDLE], path.wayX[MIDDLE], path.wayZ[MIDDLE]];
 /** Where the sun goes down, as an angle from -z, and how much the ridge gives way there: from 0 to 1. */
@@ -36,11 +36,14 @@ const notch = (x: number, z: number) => Math.exp(-(((Math.atan2(x, -z) - SUNSET)
 /** Height of the ground: that of the roads around, then the mountain on the side of the sun, and the valley on the other one. */
 function land(x: number, z: number): number {
   let [sum, all, near] = [0, 0, 1e9];
-  for (const [px, py, pz] of ROAD) {
-    const d = (px - x) ** 2 + (pz - z) ** 2;
-    // The lower roads count more: from the pass one looks down on the hairpins.
-    const weight = Math.exp(-py / 17) / (d + 30) ** 2;
-    [sum, all, near] = [sum + py * weight, all + weight, Math.min(near, d)];
+  // Some thousands of times for the horizon: nothing is made in here.
+  for (let i = 0; i < ROAD.length; i++) {
+    const one = ROAD[i];
+    const d = (one[0] - x) ** 2 + (one[2] - z) ** 2;
+    const weight = one[3] / (d + 30) ** 2;
+    sum += one[1] * weight;
+    all += weight;
+    if (d < near) near = d;
   }
   const away = smooth((Math.sqrt(near) - 26) / 170);
   const north = Math.max(-1, Math.min(1, (-x * 0.62 - z * 0.78 - 20) / 190));
