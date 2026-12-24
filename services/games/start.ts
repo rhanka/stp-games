@@ -1,0 +1,47 @@
+// Puts the service together: the base, its copies, the accounts, the rules of the games, the door.
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import type { DatabaseSync } from 'node:sqlite';
+import { createContext, Script } from 'node:vm';
+import type { RoomCode } from '../../src/core/net/contract';
+import { pageClock } from '../../src/core/net/wire';
+import type { Accounts } from './accounts';
+import { type AppInit, createApp } from './app';
+import { createCopies, openBase, type Store } from './copies';
+
+export interface StartInit extends Pick<AppInit, 'trial' | 'origin' | 'tell' | 'rest'> {
+  /** The file of the base, on its volume. */
+  file: string;
+  store: Store;
+  accountsOn(base: DatabaseSync, changed: () => void): Accounts;
+  /** After a copy was put back. */
+  withdrawAll(base: DatabaseSync): void;
+  /** The script of the rules of the rooms. */
+  script: string;
+  port: number;
+  host: string;
+}
+
+export async function start({ file, store, accountsOn, withdrawAll, script, port, host, tell, ...app }: StartInit) {
+  /** With the language alone: no clock, no network, no file. */
+  const codes = new Script(`${script};rooms`).runInContext(createContext(Object.create(null))) as Record<string, RoomCode>;
+  const { base, from } = await openBase(file, store, withdrawAll);
+  const copies = createCopies({ base, file, store, clock: pageClock, failed: () => tell('copy failed') });
+  let looks = () => {};
+  const accounts = accountsOn(base, () => {
+    looks();
+    copies.changed();
+  });
+  const { server, rounds, stop } = createApp({ ...app, accounts, codes, rules: createHash('sha256').update(script).digest('hex'), tell });
+  looks = rounds.changed;
+  server.listen(port, host);
+  await once(server, 'listening');
+  return {
+    server, rounds, accounts, from,
+    async stop() {
+      await stop();
+      await copies.stop();
+      base.close();
+    },
+  };
+}

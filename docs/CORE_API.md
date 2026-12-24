@@ -178,8 +178,15 @@ yet: the site has neither the button nor any of this code (`src/duo/closed.test.
   `room` in `src/games/<id>/online/room.ts`, with the language only: no clock, no chance, nothing later, 8,192 bytes at most.
 - `src/shell/build/rules.ts` puts these referees in one script of their own. `npm run build` does not make it.
 - `src/core/net/simulator.ts` is the service on a network with its own clock, for the unit tests: delay, losses, silence, cuts, rules that start again.
-- To try it: `npm run rooms`, then `http://127.0.0.1:4174/`. This window is the adult, the accounts and the service: keep it open, and open two people from it, side
+- To try the pages: `npm run rooms`, then `http://127.0.0.1:4174/`. This window is the adult, the accounts and the service: keep it open, and open two people from it, side
   by side. Its buttons answer yes, no, nothing or late, withdraw a friend, cut a player. `?seed=1` always gives the same first player, `?lasts=8` a right of 8 s.
+- `services/games/` is the service of the games, on line nowhere, with no dependency of its own. What it asks of others is in two small files: `accounts.ts` (who holds this
+  cookie, the name of the agreement between two people, is this device still open) and `rooms.ts`. A page names the room and nothing more: the service finds the person
+  from the cookie, looks at the agreement, and signs the ticket of that person's own seat, which the page never sees. A seat belongs to a person and the device where they asked.
+- It looks again after each write of the accounts and every 4 seconds. A no, another agreement, a closed device or two errors in a row end the round for both with
+  4000, as when a player leaves; a return gets 4003. After a lost base or a copy put back, no agreement is in force.
+- To try the service: `npm run families`, then `http://127.0.0.1:4175/trial`, one browser profile for each person. Its people are made up, in `trial/` alone: the service refuses
+  them without `--trial`, and the folder goes away once cluster-mesh has the accounts (27 December 2026).
 
 ## 3D scene
 

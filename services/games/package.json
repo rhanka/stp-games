@@ -1,0 +1,12 @@
+{
+  "name": "@stp-games/games-service",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The service of the games: tickets of the rooms, their door, and the check that keeps a round open. No dependency of its own.",
+  "type": "module",
+  "engines": { "node": ">=26" },
+  "scripts": {
+    "build": "node build.ts",
+    "trial": "node trial/build.ts"
+  }
+}

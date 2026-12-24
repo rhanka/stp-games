@@ -43,7 +43,7 @@ export default defineConfig({
   preview: { headers: securityHeaders },
   // A loaded runner is five times slower than a workstation: 5 s, the default, once stopped a release on a test that was right.
   test: {
-    testTimeout: 20_000, include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'e2e/**/*.unit.ts'], environment: 'node', css: true,
+    testTimeout: 20_000, include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'e2e/**/*.unit.ts', 'services/**/*.test.ts'], environment: 'node', css: true,
     exclude: [...configDefaults.exclude, ...(tested.length > 0 ? [`src/games/!(${tested.join('|')})/**`] : [])],
   },
 });

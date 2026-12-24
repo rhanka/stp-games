@@ -1,0 +1,150 @@
+// The service on a real port of this machine: cookies, origin, journal, and the WebSocket of Node as the device.
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+import { DatabaseSync } from 'node:sqlite';
+import { build, type Rolldown } from 'vite';
+import { afterEach, expect, it, vi } from 'vitest';
+import { ends } from '../../src/core/net/contract';
+import { RULES } from '../../src/core/net/simulator';
+import { pageClock } from '../../src/core/net/wire';
+import { readFriends, readMe } from '../../src/duo/accounts';
+import { inTime, takePlace } from '../../src/duo/players';
+import { playersOn } from '../../src/duo/service';
+import { room } from '../../src/games/aligne-4/online/room';
+import { createSeat } from '../../src/games/aligne-4/online/seat';
+import { createApp } from './app';
+import { createPeople } from './trial/people';
+
+const ORIGIN = 'http://games.test';
+const stops: (() => unknown)[] = [];
+afterEach(async () => { for (const stop of stops.splice(0).reverse()) await stop(); });
+
+async function start() {
+  let changed = () => {};
+  const people = createPeople(new DatabaseSync(':memory:'), () => changed());
+  const [ann, bob] = [people.addPerson('adult', [10, 0]), people.addPerson('adult', [11, 1])];
+  const [lea, noe] = [people.addPerson('child', [0, 0], ann), people.addPerson('child', [1, 1], bob)];
+  const told = vi.fn();
+  const { server, rounds, stop } = createApp({ accounts: people, trial: true, codes: { 'aligne-4': room }, rules: RULES, origin: ORIGIN, tell: told });
+  changed = rounds.changed;
+  stops.push(stop);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const call = (cookie: string, path: string, init: RequestInit = {}) => fetch(`http://${base}${path}`, { ...init, headers: { ...init.headers, cookie, origin: ORIGIN } });
+  const socket = (headers: Record<string, string>) => new WebSocket(`ws://${base}/rooms/ws`, { headers } as unknown as string[]);
+  const playersOf = (cookie: string) => playersOn({ rules: RULES, fetch: (path, init) => call(cookie, path as string, init), open: () => socket({ cookie, origin: ORIGIN }) });
+  const answer = (adult: string, yes: boolean) => people.asked(adult).forEach(({ request, child }) => people.say(adult, request, child.id, yes));
+  return { people, rounds, base, call, socket, playersOf, answer, told, stop, ann, bob, lea, noe };
+}
+const until = async (is: () => boolean, ms = 8000) => {
+  for (const end = Date.now() + ms; !is() && Date.now() < end;) await new Promise((done) => setTimeout(done, 20));
+  expect(is()).toBe(true);
+};
+
+it('goes from the request of a child to a round, then to the no of an adult, and its journal names nobody', async () => {
+  const { people, playersOf, answer, told, ann, bob, lea, noe } = await start();
+  const lines = ['log', 'info', 'warn', 'error'].map((name) => vi.spyOn(console, name as 'log'));
+  const written = vi.spyOn(process.stdout, 'write');
+  const players = [playersOf(people.open(lea)), playersOf(people.open(noe))];
+  expect(readMe(await players[0].me())).toMatchObject({ id: lea, nickname: 'Renard bleu' });
+  let seen: unknown;
+  stops.push(players[0].follow((friends) => { seen = friends; }));
+  await players[0].ask([1, 1]);
+  await until(() => readFriends(seen)[0]?.link === 'waiting');
+  expect(await takePlace(players[0], 'aligne-4', noe, pageClock)).toBeNull();
+  answer(ann, true);
+  expect(await takePlace(players[0], 'aligne-4', noe, pageClock)).toBeNull();
+  answer(bob, true);
+  const places = await Promise.all([takePlace(players[0], 'aligne-4', noe, pageClock), takePlace(players[1], 'aligne-4', lea, pageClock)]);
+  const seats = places.map((place) => createSeat({ connect: place!.connect }));
+  await until(() => seats.every((seat) => seat.table.value?.here === 3));
+  seats.find((seat) => seat.table.value!.round.turn === seat.table.value!.seat)!.play(3);
+  await until(() => seats.every((seat) => seat.table.value!.round.moves.length === 1));
+  expect(await places[0]!.renew()).toBe(60_000);
+
+  // Another device of the same person takes the seat; the first one can take it back.
+  const again = createSeat({ connect: (await takePlace(playersOf(people.open(lea)), 'aligne-4', noe, pageClock))!.connect });
+  await until(() => again.table.value?.round.moves.length === 1 && seats[0].closing.value === 'replaced');
+  seats[0].here();
+  await until(() => seats[0].state.value === 'open' && again.closing.value === 'replaced');
+
+  const began = performance.now();
+  answer(bob, false);
+  await until(() => seats.every((seat) => seat.state.value === 'closed'));
+  expect(performance.now() - began).toBeLessThan(1000); // told, not found by the check
+  expect(seats.map((seat) => seat.closing.value)).toEqual(['over', 'over']);
+  expect(await takePlace(players[1], 'aligne-4', lea, pageClock)).toBeNull();
+  expect(told.mock.calls).toEqual([['started']]);
+  for (const spy of [...lines, written]) expect(spy).not.toHaveBeenCalled();
+  vi.restoreAllMocks();
+});
+
+it('takes a connection from the site alone, and closes with 4003 for whoever has no seat', async () => {
+  const { people, socket, call, base, lea, noe } = await start();
+  const cookie = people.open(lea);
+  for (const headers of [{ cookie }, { cookie, origin: 'http://other.test' }, { cookie, origin: `${ORIGIN}.other.test` }] as Record<string, string>[]) {
+    const [{ code }] = await once(socket(headers), 'close') as [CloseEvent];
+    expect(code).toBe(1006);
+  }
+  for (const first of ['{"ticket":"x","rules":"x","device":"x"}', 'not a hello', new Uint8Array(3), `{"ticket":"${'x'.repeat(5000)}"}`]) {
+    const link = socket({ cookie, origin: ORIGIN });
+    await once(link, 'open');
+    link.send(first);
+    const [{ code, reason }] = await once(link, 'close') as [CloseEvent];
+    expect([code, reason]).toEqual([ends.refused, '']);
+  }
+  const body = JSON.stringify({ game: 'aligne-4', friend: noe });
+  for (const path of ['/api/games/play', '/api/games/v1/connections']) {
+    for (const headers of [{ cookie }, { cookie, origin: 'http://other.test' }] as Record<string, string>[]) expect((await fetch(`http://${base}${path}`, { method: 'POST', body, headers })).status).toBe(403);
+    expect((await call('', path, { method: 'POST', body })).status).toBe(401);
+  }
+  const refused = await call(cookie, '/api/games/play', { method: 'POST', body });
+  expect([refused.status, await refused.json()]).toEqual([200, null]);
+  expect((await call(cookie, '/api/games/play', { method: 'POST', body: 'x'.repeat(5000) })).status).toBe(413);
+  for (const text of ['[', 'null', '3']) expect((await call(cookie, '/api/games/play', { method: 'POST', body: text })).status).toBe(404);
+  for (const path of ['/api/games/play', '/api/games/v1/me', '/api/games/v1/friends', '/api/games/unknown', '/elsewhere']) expect((await call(cookie, path)).headers.get('cache-control'), path).toBe('no-store');
+});
+
+it('is cut in the middle: both screens close, and a page that comes back to the next service has no seat', async () => {
+  const { people, playersOf, answer, stop, ann, bob, lea, noe } = await start();
+  people.ask(lea, noe);
+  for (const adult of [ann, bob]) answer(adult, true);
+  const cookies = [people.open(lea), people.open(noe)];
+  const places = await Promise.all([takePlace(playersOf(cookies[0]), 'aligne-4', noe, pageClock), takePlace(playersOf(cookies[1]), 'aligne-4', lea, pageClock)]);
+  const seats = places.map((place) => createSeat({ connect: place!.connect }));
+  await until(() => seats.every((seat) => seat.table.value?.here === 3));
+  await stop();
+  await until(() => seats.every((seat) => seat.state.value === 'closed'));
+  expect(seats.map((seat) => seat.closing.value)).toEqual(['over', 'over']);
+});
+
+it('starts with made-up people for a trial alone, and the real service does not contain them', async () => {
+  const people = createPeople(new DatabaseSync(':memory:'));
+  expect(() => createApp({ accounts: people, codes: {}, rules: '', origin: ORIGIN, tell() {} })).toThrow('only a trial');
+  const { output } = await build({ root: import.meta.dirname, configFile: false, publicDir: false, logLevel: 'silent', build: { ssr: 'main.ts', target: 'node24', write: false } }) as Rolldown.RolldownOutput;
+  const modules = output.flatMap((file) => ('moduleIds' in file ? file.moduleIds : []));
+  expect(modules.some((id) => id.endsWith('/games/main.ts'))).toBe(true);
+  expect(modules.filter((id) => /\/trial\//.test(id))).toEqual([]);
+  expect(output.map((file) => ('code' in file ? file.code : '')).join()).not.toContain('CREATE TABLE');
+});
+
+it('is nobody for a page when something else answers: the site itself, an error, or another shape', async () => {
+  const answers: [string, () => Response][] = [
+    ['the page of the site, with 200', () => new Response('<!doctype html><title>Jeux</title>', { headers: { 'content-type': 'text/html' } })],
+    ['the page of the site, said to be JSON', () => new Response('<!doctype html>', { headers: { 'content-type': 'application/json' } })],
+    ['503', () => new Response(null, { status: 503 })], ['401', () => new Response(null, { status: 401 })],
+    ['another shape', () => Response.json({ user: 'Max' })], ['a word', () => Response.json('yes')], ['nothing', () => { throw new TypeError('No network'); }],
+  ];
+  for (const [what, give] of answers) {
+    const players = playersOn({ rules: RULES, fetch: async () => give(), open: () => { throw new Error('No connection expected'); } });
+    expect(readMe(await inTime(pageClock, () => players.me())), what).toBeNull();
+    expect(await takePlace(players, 'aligne-4', 'noe', pageClock), what).toBeNull();
+    expect(await inTime(pageClock, () => players.open('aligne-4', 'noe')), what).toBeNull();
+    let seen: unknown = [];
+    const stop = players.follow((friends) => { seen = friends; });
+    await new Promise((done) => setTimeout(done, 5));
+    stop();
+    expect(readFriends(seen), what).toEqual([]);
+  }
+});

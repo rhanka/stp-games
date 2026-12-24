@@ -15,7 +15,7 @@ async function bundle(plugins: Plugin[] = []): Promise<Files> {
 const codeOf = (file: Files[string]) => ('code' in file ? file.code : typeof file.source === 'string' ? file.source : '');
 const modulesOf = (file: Files[string]) => ('moduleIds' in file ? file.moduleIds : []);
 const weigh = (files: Files, paths: Iterable<string>) => [...paths].reduce((sum, path) => sum + gzipSync(codeOf(files[path])).length, 0);
-const OURS = /\/src\/(core\/net|duo|games\/[^/]+\/online)\//;
+const OURS = /\/(src\/(core\/net|duo|games\/[^/]+\/online)|services)\//;
 
 /** As in the trial, the only provider there is. */
 const provided: Plugin = {

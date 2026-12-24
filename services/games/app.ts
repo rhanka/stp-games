@@ -1,0 +1,103 @@
+// The service of the games: the accounts, the requests to play, and the door of the rooms. Who asks is read from the cookie alone, never from what the page says.
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import type { RoomCode } from '../../src/core/net/contract';
+import { type Clock, pageClock } from '../../src/core/net/wire';
+import type { Accounts } from './accounts';
+import { createService } from '../../src/core/net/service';
+import { simulatedRooms } from './rooms';
+import { createRounds, type Rounds } from './rounds';
+import { createSigner } from './tickets';
+import { accept } from './webSocket';
+
+const BODY = 4096;
+const HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+
+/** All that a journal can hold: these words, and nothing of a person, an address, a room or a ticket. */
+export type Event = 'started' | 'stopped' | 'request failed' | 'copy failed';
+
+export interface AppInit {
+  accounts: Accounts;
+  /** Made-up people are refused without it. */
+  trial?: boolean;
+  codes: Readonly<Record<string, RoomCode>>;
+  /** SHA-256 of their script. */
+  rules: string;
+  /** The only address whose pages may write or open a connection. */
+  origin: string;
+  tell(event: Event): void;
+  clock?: Clock;
+  /** In the trial: the files of the site, which another server gives on line. */
+  rest?(request: Request): Response | null;
+}
+
+export function createApp({ accounts, trial = false, codes, rules, origin, tell, clock = pageClock, rest }: AppInit): { server: Server; rounds: Rounds; stop(): Promise<void> } {
+  if (accounts.madeUp && !trial) throw new Error('These people are made up: only a trial starts with them');
+  const signer = createSigner();
+  const bytes = (length: number) => crypto.getRandomValues(new Uint8Array(length));
+  const rooms = simulatedRooms(createService({ codes, rules, read: signer.read, clock, bytes }));
+  const rounds = createRounds({ accounts, rooms, games: Object.keys(codes), sign: signer.sign, clock, bytes });
+
+  const answer = async (incoming: IncomingMessage, sent: Buffer): Promise<Response> => {
+    const request = requestOf(incoming, origin, sent);
+    const { pathname } = new URL(request.url);
+    if (!pathname.startsWith('/api/games/')) return rest?.(request) ?? new Response(null, { status: 404 });
+    if (request.method !== 'GET' && incoming.headers.origin !== origin) return new Response(null, { status: 403 });
+    if (pathname.startsWith('/api/games/v1/')) return accounts.router.fetch(request);
+    const who = accounts.who(incoming);
+    if (!who) return new Response(null, { status: 401 });
+    if (`${request.method} ${pathname}` === 'GET /api/games/play') return Response.json(rounds.calls(who.person));
+    const { game, friend, room } = request.method === 'POST' ? await request.json().catch(() => null) as Record<string, unknown> | null ?? {} : {};
+    // A refusal is always the same, and says nothing.
+    if (pathname === '/api/games/play' && typeof game === 'string' && typeof friend === 'string') return Response.json(rounds.open(incoming, game, friend));
+    if (pathname === '/api/games/play/renew' && typeof room === 'string') return Response.json(rounds.renew(incoming, room));
+    if (pathname === '/api/games/play/leave' && typeof room === 'string') {
+      rounds.leave(incoming, room);
+      return new Response(null, { status: 204 });
+    }
+    return new Response(null, { status: 404 });
+  };
+
+  const server = createServer((incoming, outgoing) => {
+    void (async () => {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of incoming as AsyncIterable<Buffer>) {
+        size += chunk.length;
+        if (size > BODY) return void outgoing.writeHead(413, { ...HEADERS, connection: 'close' }).end();
+        chunks.push(chunk);
+      }
+      const response = await answer(incoming, Buffer.concat(chunks));
+      outgoing.writeHead(response.status, { ...Object.fromEntries(response.headers), ...HEADERS });
+      outgoing.end(Buffer.from(await response.arrayBuffer()));
+    })().catch(() => {
+      tell('request failed');
+      if (!outgoing.headersSent) outgoing.writeHead(503, HEADERS);
+      outgoing.end();
+    });
+  });
+  server.on('upgrade', (incoming, socket, early) => {
+    socket.on('error', () => {});
+    const isOurs = incoming.url === '/rooms/ws' && incoming.headers.origin === origin;
+    if (!isOurs || !accept(incoming, socket, early, (link) => rounds.attach(incoming, link))) socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+  });
+  server.on('listening', () => tell('started'));
+
+  return {
+    server, rounds,
+    stop: () => new Promise((done) => {
+      rounds.stop();
+      server.close(() => {
+        tell('stopped');
+        done();
+      });
+      setTimeout(() => server.closeAllConnections(), 200).unref(); // the ends leave first
+    }),
+  };
+}
+
+function requestOf(incoming: IncomingMessage, origin: string, body: Buffer): Request {
+  const method = incoming.method ?? 'GET';
+  const headers = new Headers();
+  for (const name of ['cookie', 'content-type']) if (typeof incoming.headers[name] === 'string') headers.set(name, incoming.headers[name]);
+  return new Request(new URL(incoming.url ?? '/', origin), { method, headers, ...(body.length > 0 && method !== 'GET' && method !== 'HEAD' && { body: new Uint8Array(body) }) });
+}

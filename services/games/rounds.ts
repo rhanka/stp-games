@@ -1,0 +1,236 @@
+// The rounds between two people: who holds which seat, and the check that keeps a round open. A seat belongs to a person and the session with which they asked
+// for it. The page knows the name of the room, which opens nothing: the ticket is signed here, for this connection, and goes to the rooms alone.
+import type { IncomingMessage } from 'node:http';
+import { ends, type Hello, type Ticket } from '../../src/core/net/contract';
+import { base64url, type Clock, type Data, type Guest, type Link } from '../../src/core/net/wire';
+import type { Accounts } from './accounts';
+import type { Rooms } from './rooms';
+
+/** Milliseconds. */
+export const TIMES = {
+  check: 4000,
+  retry: 1000, // after an error of the accounts. The second one is a no
+  fresh: 6000, // since the last good check: nothing passes after it, even when the process was held
+  ticket: 120_000,
+  lasts: 60_000, // how long a page goes on without news of its right
+  empty: 600_000, // without any connection, as in the rooms
+  hello: 5000,
+};
+const HELLO = 4096;
+
+export interface RoundsInit {
+  accounts: Accounts;
+  rooms: Rooms;
+  /** The games that two devices can play. */
+  games: readonly string[];
+  sign(ticket: Ticket): string;
+  clock: Clock;
+  bytes(length: number): Uint8Array;
+}
+
+interface Hold { readonly session: string; readonly serial: number; link: Link | null }
+interface Round {
+  readonly game: string;
+  readonly room: string;
+  /** The agreement with which it began. */
+  readonly agreement: string;
+  /** The people in the order of their seats. */
+  readonly pair: readonly [string, string];
+  readonly holds: [Hold | null, Hold | null];
+  serial: number;
+  /** The last good check. */
+  good: number;
+  /** The accounts have failed since. */
+  failed: boolean;
+  /** Since when nobody is connected. */
+  empty: number;
+  cancel(): void;
+}
+
+export type Rounds = ReturnType<typeof createRounds>;
+
+/** An end of the whole room. The page never learns which. */
+const OVER: readonly number[] = [ends.done, ends.failed, ends.refused, ends.over, ends.dismissed];
+
+export function createRounds({ accounts, rooms, games, sign, clock, bytes }: RoundsInit) {
+  const rounds = new Map<string, Round>(); // by room
+  const seats = new Map<string, { readonly round: Round; readonly at: 0 | 1 }>(); // by session: one seat at most
+
+  /** The ordinary end, the same for both whatever the reason. Nothing brings the room back. */
+  const end = (round: Round) => {
+    if (!rounds.delete(round.room)) return;
+    round.cancel();
+    rooms.end(round.room); // first: a connection that closes before it would tell the other player that this one is gone
+    for (const hold of round.holds) {
+      if (!hold) continue;
+      seats.delete(hold.session);
+      hold.link?.close(ends.done, 'done');
+    }
+  };
+
+  /** Asks the accounts now. A no ends the round at once, an error is asked again a second later. */
+  const check = (round: Round): boolean => {
+    if (rounds.get(round.room) !== round) return false;
+    round.cancel();
+    const now = clock.now();
+    if (round.holds.some((hold) => hold?.link)) round.empty = now;
+    let good: boolean | null = null;
+    try {
+      good = now - round.empty <= TIMES.empty && accounts.agreement(...round.pair) === round.agreement && round.holds.every((hold) => !hold || accounts.isLive(hold.session));
+    } catch { /* null: nobody knows */ }
+    if (good === false || (good === null && round.failed)) {
+      end(round);
+      return false;
+    }
+    round.failed = good === null;
+    if (good) round.good = now;
+    round.cancel = clock.after(good ? TIMES.check : TIMES.retry, () => void check(round));
+    return good === true;
+  };
+  /** For each message, in both directions: a process that was held does not pass what waited. */
+  const passes = (round: Round) => clock.now() - round.good <= TIMES.fresh || check(round);
+
+  const seatOf = (request: IncomingMessage, room: string) => {
+    const who = accounts.who(request);
+    const seat = who && seats.get(who.session);
+    if (!seat || seat.round.room !== room || seat.round.pair[seat.at] !== who.person) return null;
+    return { ...seat, hold: seat.round.holds[seat.at]! };
+  };
+
+  return {
+    /** The player of this request wants to play with this friend. Null: no, whatever the reason. */
+    open(request: IncomingMessage, game: string, friend: string): { room: string; lasts: number } | null {
+      const who = accounts.who(request);
+      if (!who || who.person === friend || !games.includes(game)) return null;
+      const agreement = accounts.agreement(who.person, friend);
+      if (!agreement) return null;
+      const pair = [who.person, friend].sort() as [string, string];
+      let round = [...rounds.values()].find((one) => one.game === game && one.pair.join() === pair.join());
+      if (round && !check(round)) {
+        if (rounds.has(round.room)) return null; // the accounts have failed: nobody knows
+        round = undefined;
+      }
+      const before = seats.get(who.session);
+      if (before && before.round !== round) end(before.round); // one seat for a session: its player has left the other one
+      if (!round) {
+        const now = clock.now();
+        round = { game, room: base64url(bytes(16)), agreement, pair, holds: [null, null], serial: 0, good: now, failed: false, empty: now, cancel() {} };
+        rounds.set(round.room, round);
+      }
+      const at = pair[0] === who.person ? 0 : 1;
+      const old = round.holds[at];
+      if (old?.session !== who.session) {
+        // The person asks on another device: the seat goes there, with a higher number than any ticket of before.
+        if (old) seats.delete(old.session);
+        round.holds[at] = { session: who.session, serial: ++round.serial, link: null };
+        seats.set(who.session, { round, at });
+        old?.link?.close(ends.replaced, 'replaced');
+      }
+      return check(round) ? { room: round.room, lasts: TIMES.lasts } : null;
+    },
+
+    /** How long the page may go on without asking again. Null: it is over. */
+    renew(request: IncomingMessage, room: string): number | null {
+      const seat = seatOf(request, room);
+      return seat && check(seat.round) ? TIMES.lasts : null;
+    },
+
+    /** The player has left: the round is over for both. */
+    leave(request: IncomingMessage, room: string): void {
+      const seat = seatOf(request, room);
+      if (seat) end(seat.round);
+    },
+
+    /** The friends who wait for this person now, and in which game. */
+    calls(person: string): Record<string, string> {
+      const waiting = [...rounds.values()].filter(({ pair, holds }) => pair.includes(person) && !holds[pair.indexOf(person)]?.link && holds[1 - pair.indexOf(person)]?.link);
+      return Object.fromEntries(waiting.map(({ game, pair }) => [pair[1 - pair.indexOf(person)], game]));
+    },
+
+    /** The accounts have written something. */
+    changed: () => rounds.forEach((round) => void check(round)),
+
+    /** One connection of a page, opened by this request. Every entry, also a return after a cut, asks the accounts before any seat. */
+    attach(request: IncomingMessage, link: Link): Guest {
+      let closed = false;
+      let asked = false;
+      let inner: Guest | null = null;
+      let place: { readonly round: Round; readonly hold: Hold } | null = null;
+
+      const release = () => {
+        closed = true;
+        cancelSlow();
+        if (place?.hold.link === outer) {
+          place.hold.link = null;
+          place.round.empty = clock.now();
+        }
+        inner?.ended();
+      };
+      const outer: Link = {
+        send: (data) => { if (!closed && place && passes(place.round)) link.send(data); },
+        close(code, reason) {
+          if (closed) return;
+          release();
+          link.close(code, reason);
+        },
+      };
+      const cancelSlow = clock.after(TIMES.hello, () => outer.close(ends.slow, 'slow'));
+
+      const enter = (hello: Hello) => {
+        const seat = seatOf(request, hello.ticket);
+        if (!seat || !check(seat.round)) return outer.close(seat?.round.failed ? 1011 : ends.refused, ''); // 1011: nobody knows, the page comes back by itself
+        const { round, hold, at } = seat;
+        place = { round, hold };
+        inner = rooms.attach({
+          send(data) {
+            // The first text: the room has given the seat. A return that it has refused has taken nothing.
+            if (hold.link !== outer && typeof data === 'string') hold.link = outer;
+            outer.send(data);
+          },
+          close(code, reason) {
+            if (hold.link === outer && OVER.includes(code)) end(round);
+            else outer.close(OVER.includes(code) ? ends.refused : code, OVER.includes(code) ? '' : reason);
+          },
+        });
+        const from = clock.now();
+        const ticket = sign({ v: 1, app: 'games', game: round.game, room: round.room, seats: 2, seat: at + 1, serial: hold.serial, from, until: from + TIMES.ticket });
+        inner.message(JSON.stringify({ ...hello, ticket } satisfies Hello));
+      };
+
+      return {
+        message(data: Data) {
+          if (closed) return;
+          if (asked) {
+            if (inner && place && passes(place.round)) inner.message(data);
+            return;
+          }
+          asked = true;
+          cancelSlow();
+          const hello = typeof data === 'string' && data.length <= HELLO ? readHello(data) : null;
+          try {
+            if (hello) enter(hello);
+            else outer.close(ends.refused, '');
+          } catch {
+            outer.close(1011, ''); // the accounts have failed
+          }
+        },
+        ended() {
+          if (!closed) release();
+        },
+      };
+    },
+
+    count: () => ({ rounds: rounds.size, seats: seats.size }),
+    stop: () => rounds.forEach(end),
+  };
+}
+
+function readHello(text: string): Hello | null {
+  try {
+    const { ticket, rules, device, take, life } = JSON.parse(text) as Partial<Hello>;
+    if (typeof ticket !== 'string' || typeof rules !== 'string' || typeof device !== 'string') return null;
+    return { ticket, rules, device, ...(take === true && { take }), ...(typeof life === 'string' && { life }) };
+  } catch {
+    return null;
+  }
+}
