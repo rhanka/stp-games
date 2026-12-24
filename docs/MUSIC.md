@@ -46,7 +46,7 @@ small tune, so that a long rally is not one note repeated.
 | --- | --- | --- |
 | Échecs, Dames | Jardin d’hiver | A piece set down, taken, promoted; a square where nothing can start |
 | Aligne 4 | Jardin d’hiver | A disc that lands in its cell |
-| Petit Saut | Saute-ruisseau, la danse; Poudreuse in the village, Le boogie du trésor at the harbour, Poussière rouge in the valley, La fanfare des lampions at the market | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
+| Petit Saut | Saute-ruisseau, la danse; Poudreuse in the village, Le boogie du trésor at the harbour, Poussière rouge in the valley, La fanfare des lampions at the market, Sable et lianes in the desert | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
 | Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back; in Le Tour du monde en 80 jours, the whistle of the train and the gong; in L’Odyssée, the winds that come out of their bag, and the water when the ship has put its ball down; in Les Neuf Mondes, the iron of the anvil and the water when a coil of the serpent is pushed back |
 | Reversi | Jardin d’hiver | A disc set down, with those that it turns |
 | Dix par boîte | La petite horloge | Marbles or a box put down, something taken back or a box opened, ten marbles packed, the right number, a wrong one or a touch refused |

@@ -46,9 +46,11 @@ const GROUND = -0.12;
 /** Metres free of trees around the last hedge: grass and ferns only. */
 const EDGE = 0.75;
 
-/** Where no tree stands: the words, and on a screen held flat all the column of the page, of the words and of the arrows. */
-const column = (room: Layout): Rect[] =>
-  (room.wide ? [...kept(room), { x: 0, y: 0, width: Math.max(...room.buttons.map(({ x, width }) => x + width)), height: room.height }] : [...kept(room), ...room.buttons]);
+/** On a phone upright, the title and the message of the page over the box: their width, and all the height above. */
+const TITLE: Rect = { x: 66, y: -1000, width: 228, height: 1000 };
+/** Where no tree stands: the words, the title, and on a screen held flat all the column of the page, of the words and of the arrows. */
+export const column = (room: Layout): Rect[] =>
+  (room.wide ? [...kept(room), { x: 0, y: 0, width: Math.max(...room.buttons.map(({ x, width }) => x + width)), height: room.height }] : [TITLE, ...kept(room), ...room.buttons]);
 
 interface Tree { x: number; z: number; tall: number; wide: number; far: number }
 const forests = new WeakMap<CameraRig, Tree[]>();
@@ -64,8 +66,8 @@ function treesOf(camera: CameraRig, room: Layout, { cols, rows }: Maze): Tree[] 
     const [x, z] = [(spread(i, A) - 0.5) * (cols + 19), -halfZ - 9 + spread(i, B) * (rows + 9.6)];
     const wide = 0.45 + 0.4 * spread(i, C);
     const tall = 1.5 + 1.5 * spread(i * 3, C);
-    // Its crown on the screen, from the ground to the top.
-    const inWords = [0, 0.25, 0.5, 0.75, 1].some((up) => {
+    // Its crown on the screen, from the ground to the tip of its last cone.
+    const inWords = [0, 0.28, 0.56, 0.84, 1.1].some((up) => {
       if (!project(camera, x + wide, GROUND + up * tall, z, at)) return false;
       const side = at[0];
       project(camera, x, GROUND + up * tall, z, at);

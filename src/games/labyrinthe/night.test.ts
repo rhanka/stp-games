@@ -6,7 +6,12 @@ import { contrast } from '../../gl/color';
 import type { Color } from '../../gl/types';
 import { moodOf, shade } from '../../gl3d/moods';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { project } from '../../gl3d/picking';
+import type { MutableVec3 } from '../../gl3d/types';
+import { column } from './forest';
 import module from './index';
+import { UPRIGHT } from './layout';
+import { isIn } from './meadow';
 import { colors } from './night';
 import night from './parts/foret';
 import { resolveOptions } from '../../core/options';
@@ -50,6 +55,19 @@ describe('the night forest', () => {
       expect(triangles - still).toBeLessThan(25_000);
       expect(triangles).toBeLessThan(60_000);
       expect(still).toBeGreaterThan(5000);
+    }
+  });
+
+  it('shows no tree behind the title, the words nor the arrows of a phone', () => {
+    const r3 = createRecordingRenderer3D(meta.view).record(open('foret', '3d'));
+    const at: MutableVec3 = [0, 0, 0];
+    // The tufts are cones too, far smaller.
+    const firs = r3.shapes('cone').filter(({ size }) => size[1] > 0.5);
+    expect(firs.length).toBeGreaterThan(20);
+    for (const { position: [x, y, z], size } of firs) {
+      for (const up of [-size[1] / 2, 0, size[1] / 2]) {
+        if (project(r3.camera!, x, y + up, z, at)) expect(column(UPRIGHT).some(isIn(at[0], at[1], 0)), `${at}`).toBe(false);
+      }
     }
   });
 

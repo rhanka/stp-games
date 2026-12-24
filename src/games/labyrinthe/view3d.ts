@@ -29,6 +29,8 @@ export const HEIGHTS = { path: 0, chequer: 0.006, shade: 0.014, glow: 0.02, blob
 export const LIGHT_HEIGHT = 0.235;
 /** Height of those who fly: low enough for the ground to tell which cell they are in, high enough to show over the hedge in front. */
 const FLIGHT = { firefly: 0.23, moth: 0.34 };
+/** A moth asleep has its wings folded: it is drawn that much larger, to be found on a small screen. It is back to its size as they open. */
+const ASLEEP = 0.5;
 /** Those who fly lean towards the eye: their whole outline shows, and it needs no more width for it. */
 const LEAN = 0.45;
 /** How far the shadow of a hedge falls, to the right and towards the player: the light comes from the far left. */
@@ -200,6 +202,7 @@ export function createView3D(world: World, skin: Skin | null = null): View3D {
         r3.translate(x, FLIGHT.moth + (pose.awake ? 0.012 * pose.beat : 0), z);
         r3.rotateX(LEAN);
         r3.rotateY(TURN[moth.heading]);
+        r3.scale(1 + ASLEEP * (1 - pose.open));
         colors.cast.moths[moth.kind].solid(r3, colors, pose);
         r3.pop();
       }

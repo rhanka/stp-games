@@ -208,15 +208,6 @@ Le code des coquillages, Les bassins, Les toits en vue, Tableau caché and Un ch
 - **Phone on its side**: the same columns, with larger keys and letters. With the twelve turns, the button of the help is over them, and the letters of the longest help are small, 9 to 11 px.
 - **Fair play**: nothing moves by itself, and nothing comes. The small drawing shows the faces that a phone shows by turning the whole cube, which is not counted as a turn.
 
-## The family of board games
-
-Every game of `src/boards/` ([BOARD_FAMILY.md](BOARD_FAMILY.md)) has the wide box without a line of its own: `placeOf` in `view.ts` says where everything is.
-
-- **2D**: the board has the full height. **3D**: the eye is as high as on a phone, and the board goes from the top of the stage to the arc under it.
-- **At the left**, under the message of the page: the two plates, then "Annuler" and "Indice", one above the other. **At the right**, the buttons of the page.
-- **A phone held flat**: the buttons keep 44 px and the letters 12 px from 568 x 320 on; each plate then has one line, since the capsule of the page has the names.
-- What is measured is the board with its frame, from the first seat.
-
 ### Labyrinthe de lucioles
 
 | Share of the stage, in percent | 1280 x 800 | 1280 x 720 | 1024 x 768 |
@@ -231,3 +222,12 @@ Every game of `src/boards/` ([BOARD_FAMILY.md](BOARD_FAMILY.md)) has the wide bo
   as wide as high, as it looks in 3D.
 - **Fair play**: the whole garden is seen on every screen, so nobody sees more. `wide.test.ts` in the game plays the same round upright and turned, step by step, and
   keeps the garden clear of the page, of the arrows and of the lives, on three tablets and a phone.
+
+## The family of board games
+
+Every game of `src/boards/` ([BOARD_FAMILY.md](BOARD_FAMILY.md)) has the wide box without a line of its own: `placeOf` in `view.ts` says where everything is.
+
+- **2D**: the board has the full height. **3D**: the eye is as high as on a phone, and the board goes from the top of the stage to the arc under it.
+- **At the left**, under the message of the page: the two plates, then "Annuler" and "Indice", one above the other. **At the right**, the buttons of the page.
+- **A phone held flat**: the buttons keep 44 px and the letters 12 px from 568 x 320 on; each plate then has one line, since the capsule of the page has the names.
+- What is measured is the board with its frame, from the first seat.

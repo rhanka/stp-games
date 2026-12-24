@@ -58,6 +58,27 @@ describe('circuit', () => {
   });
 });
 
+describe('Paris the other way', () => {
+  const [track, there] = [trackOf('paris1900'), trackOf('paris')];
+  const LINES = track.circuit.line + there.circuit.line;
+
+  it('is the same road, metre for metre, driven backwards', () => {
+    expect(track.length).toBe(there.length);
+    for (let s = 0; s < track.length; s++) {
+      const same = (2 * track.length - LINES - s) % track.length;
+      for (const table of ['x', 'z', 'half'] as const) expect(Math.abs(track[table][s] - there[table][same]), `${table} at ${s}`).toBeLessThan(0.02);
+      expect(track.wayX[s] * there.wayX[same] + track.wayZ[s] * there.wayZ[same], `way at ${s}`).toBeLessThan(-0.999);
+    }
+  });
+
+  it('jumps, launches and gives its boxes where the road is straight', () => {
+    const straight = (from: number, long: number) => { for (let i = 0; i < long; i++) expect(Math.abs(read(track.bend, from + i)), `at ${from + i}`).toBeLessThan(1 / 120); };
+    for (const { at, long } of track.circuit.ramps) straight(at * track.length, long + 30);
+    for (const { s } of track.pads) straight(s, 8);
+    for (const s of track.boxes) straight(s - 10, 12);
+  });
+});
+
 describe('Paris', () => {
   const track = trackOf('paris');
 

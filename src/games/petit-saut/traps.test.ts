@@ -3,9 +3,9 @@ import { createRandom } from '../../core/random';
 import { isActing, omenOf } from '../../core/rhythm';
 import { STEP } from '../../core/testing';
 import {
-  carry, COLUMNS, createWorld, cycleOf, ensureRows, HOP_TIME, hopTarget, isStruck, type Lane, logAt, type Meadow, requestHop, type Row, stepWorld, trapAhead, type World,
+  carry, COLUMNS, createWorld, cycleOf, ensureRows, HOP_TIME, hopTarget, isStruck, itemX, type Lane, logAt, type Meadow, requestHop, type Row, stepWorld, trapAhead, type World,
 } from './rules';
-import { leapAt, makeTrap, type TrapKind } from './traps';
+import { landingAt, leapAt, makeTrap, spotAt, tumbleAt, type TrapKind } from './traps';
 import { en, fr } from './texts';
 import { WORLDS } from './worlds';
 
@@ -26,7 +26,7 @@ const run = (world: World, seconds: number) => {
 
 describe('the obstacles of each world', () => {
   it.each(WORLDS.map((data) => [data.id, data] as const))('come alone and slowly before row 25, then often, and are named in both languages: %s', (_, { course, texts, traps }) => {
-    expect(course.traps).toHaveLength(2);
+    expect([2, 3]).toContain(course.traps!.length);
     for (const kind of course.traps!) for (const words of [texts.fr, texts.en]) expect(words.traps[kind]!.length, words.traps[kind]).toBeLessThanOrEqual(38);
     for (const kind of course.traps!) expect(Boolean(traps[kind]), kind).toBe(kind !== 'waves' && kind !== 'gusts');
     const times = new Map<string, number>();
@@ -38,7 +38,7 @@ describe('the obstacles of each world', () => {
         for (const kind of course.traps!) {
           const at = kinds.indexOf(kind);
           expect(at, `${kind}, ${pace}, seed ${seed}`).toBeGreaterThan(0);
-          expect(at, `${kind}, ${pace}, seed ${seed}`).toBeLessThan(25);
+          expect(at, `${kind}, ${pace}, seed ${seed}`).toBeLessThan(course.traps!.indexOf(kind) < 2 ? 25 : 32);
           expect(world.rows[at - 1].kind).toBe('meadow');
           const end = world.rows.findIndex((row, i) => i > at && row.kind === 'meadow');
           expect(kinds.slice(at, end).every((other) => other === kind)).toBe(true);
@@ -50,8 +50,8 @@ describe('the obstacles of each world', () => {
     for (const [kind, all] of times) expect(all / 120, kind).toBeGreaterThan(5);
   });
 
-  it('are ten, all different, and never in the minute of a giant', () => {
-    expect(new Set(KINDS).size).toBe(10);
+  it('are thirteen, all different, and never in the minute of a giant', () => {
+    expect(new Set(KINDS).size).toBe(13);
     const world = createWorld(createRandom(3), 'vif', WORLDS[0].course, 'geant');
     ensureRows(world, 200);
     expect(world.rows.some((row) => row.kind !== 'meadow' && row.trap)).toBe(false);
@@ -158,7 +158,7 @@ describe('what they do', () => {
   });
 
   it('has one line of the rules in both languages', () => {
-    for (const texts of [fr, en]) expect(texts.rules.some((rule) => /deux obstacles à lui|two obstacles of its own/.test(String(rule)))).toBe(true);
+    for (const texts of [fr, en]) expect(texts.rules.some((rule) => /deux ou trois obstacles à lui|two or three obstacles of its own/.test(String(rule)))).toBe(true);
   });
 });
 
@@ -189,4 +189,113 @@ it('says when the way in front of the hero closes, and when a gate is open', () 
   crossing.time = dive!.at + dive!.period - dive!.under! - 0.5;
   expect(trapAhead(crossing)).toBe('busy');
   for (const { trapNow } of [fr, en]) for (const text of Object.values(trapNow)) expect(text.length).toBeLessThanOrEqual(38);
+});
+
+describe('at high noon', () => {
+  const onSand = (lane: Lane, x: number, time: number) => {
+    const world = worldWith(lane);
+    Object.assign(world, { time });
+    Object.assign(world.hog, { row: 1, x });
+    return world;
+  };
+
+  it('lets the hero stay in a shadow as long as it walks with it, and warms it in the sun', () => {
+    for (const pace of PACES) {
+      const [, lane] = lanesOf('shades', 3, pace, false);
+      const { hot } = lane.trap!;
+      // A moment when a shadow has its middle on the first column of its way.
+      const from = lane.velocity > 0 ? 1 : 7;
+      const start = Array.from({ length: 2400 }, (_, i) => i * 0.01).find((time) => lane.items.some((item) => Math.abs(itemX(lane, item, time) - from) < 0.02))!;
+      const walks = onSand(lane, from, start);
+      for (let step = 1; step <= 5; step++) {
+        run(walks, 1 / Math.abs(lane.velocity) - HOP_TIME);
+        requestHop(walks, lane.velocity > 0 ? 'right' : 'left');
+        run(walks, HOP_TIME + STEP);
+      }
+      expect([walks.end, walks.hog.sun, walks.hog.x]).toEqual([null, 0, from + 5 * Math.sign(lane.velocity)]);
+
+      const stays = onSand({ ...lane, items: [] }, 4, 0);
+      run(stays, hot - 0.1);
+      expect([stays.end, stays.hog.sun]).toEqual([null, expect.closeTo(hot - 0.1, 1)]);
+      run(stays, 0.2);
+      expect(stays.end?.cause).toBe('cart');
+    }
+  });
+
+  it('forgets the sun in the shade and on the sand, never from one burning row to the next', () => {
+    const [, lane] = lanesOf('shades', 3, 'vif', false);
+    const bare = { ...lane, items: [] };
+    const world = worldWith(bare, bare);
+    Object.assign(world.hog, { row: 1 });
+    run(world, 0.6);
+    requestHop(world, 'up');
+    run(world, HOP_TIME + STEP);
+    expect([world.hog.row, world.hog.sun > 0.55]).toEqual([2, true]);
+    requestHop(world, 'up');
+    run(world, HOP_TIME + STEP);
+    expect([world.hog.row, world.hog.sun]).toEqual([3, 0]);
+    const cools = onSand({ ...lane, velocity: 0, items: [{ at: 7, size: 3, cargo: 0, dive: null }] }, 4, 0);
+    cools.hog.sun = 0.6;
+    run(cools, 0.21);
+    expect(cools.hog.sun).toBe(0);
+  });
+
+  it('says that the shade is in front of the hero, and a giant leaves the carpets where they are', () => {
+    const [, lane] = lanesOf('shades');
+    const still = { ...lane, velocity: 0, items: [{ at: 7, size: 3, cargo: 0 as const, dive: null }] };
+    const world = worldWith(still);
+    expect(trapAhead(world)).toBe('shade');
+    world.hog.x = 8;
+    expect(trapAhead(world)).toBeNull();
+    world.rows.push(free, free);
+    world.giant = { left: 5, time: 10, leaving: false };
+    world.hog.x = 4;
+    requestHop(world, 'up');
+    run(world, 2);
+    expect(world.rows[1]).toHaveProperty('items', still.items);
+    // A wall under its feet is a toy.
+    const [wall] = lanesOf('shades');
+    const walled = worldWith(free as unknown as Lane, wall);
+    walled.rows.push(free, free);
+    walled.giant = { left: 5, time: 10, leaving: false };
+    requestHop(walled, 'up');
+    run(walled, 1);
+    expect([walled.hog.row, walled.tally.tossed, hopTarget(walled.rows[2], 0, 'up'), hopTarget(walled.rows[2], 8, 'up')]).toEqual([2, COLUMNS - 2, 0, 8]);
+    for (const { sun } of [fr, en]) expect(sun.length).toBeLessThanOrEqual(38);
+  });
+
+  it('shows the ball on the ground while it strikes, high between two bounces, and its next landing one bounce before', () => {
+    for (const pace of PACES) {
+      for (let seed = 1; seed <= 20; seed++) {
+        const [{ trap }] = makeTrap(createRandom(seed), 'tumbles', { pace, haste: 1.1, level: 1, gentle: false });
+        const { cells, hot } = trap!;
+        const step = cells[1].at - cells[0].at;
+        cells.forEach((cell, i) => {
+          const there = tumbleAt(trap!, cell.at + hot / 2)!;
+          expect(there.column).toBeCloseTo(cell.column, 6);
+          expect(there.lift).toBeCloseTo(0, 6);
+          expect(tumbleAt(trap!, cell.at + hot / 2 + step / 2)!.lift).toBeCloseTo(1, 6);
+          expect(landingAt(trap!, cell, cell.at + hot / 2)).toBe(1);
+          expect(landingAt(trap!, cell, cell.at - step + 0.01)).toBeGreaterThan(0);
+          expect(landingAt(trap!, cell, cell.at - step - 0.01)).toBe(-1);
+          // Nothing else is announced at that moment than this cell and the one where the ball is.
+          expect(cells.filter((other) => landingAt(trap!, other, cell.at - 0.05) >= 0).length, String(i)).toBeLessThanOrEqual(2);
+        });
+      }
+    }
+  });
+
+  it('shows the spot of the mirror over the column that it strikes, and grows before it leaves', () => {
+    for (const pace of PACES) {
+      const [lane] = lanesOf('mirrors', 5, pace, false);
+      const { cells, hot, warn } = lane.trap!;
+      for (const { column, at } of cells) {
+        expect(spotAt(lane.trap!, at + hot / 2)!.column).toBeCloseTo(column, 6);
+        expect(isStruck(lane, column, at + hot / 2)).toBe(true);
+      }
+      const [{ at, column }] = cells;
+      expect(spotAt(lane.trap!, at - 0.1)).toMatchObject({ column });
+      expect(spotAt(lane.trap!, at - warn - 0.1)).toBeNull();
+    }
+  });
 });

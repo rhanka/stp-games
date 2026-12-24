@@ -1,4 +1,8 @@
-/** What a world is made of. A new world is one file of this shape, one line in index.ts and in names.ts, one name in ids.ts and one file in ../parts. */
+/**
+ * What a world is made of. A new world is one file of this shape, one line in index.ts and in names.ts, one name at the end of ids.ts and one file in ../parts.
+ * It is not added to ../later.ts: it has the 15 kB of a part for itself, comes when the player chooses it, and stays on the device from then on. Its obstacles
+ * are in ../traps.ts and in both views, which are in the 80 kB of the game: `midi` is the example to follow.
+ */
 import type { Vec3 } from '../../../gl3d/types';
 import type { Paint } from '../art/model';
 import type { Rig, Twin } from '../art/twin';
@@ -89,7 +93,7 @@ export interface WorldData {
   float(size: number, dives: boolean): Prop;
   /** What its own obstacles are made of. A jet, a wave and a gust are drawn by gl3d/hazards.ts. */
   traps: Partial<Record<TrapKind, Prop>>;
-  /** Between two gates. */
+  /** Between two gates, or two passages of a burning row. */
   wall?: Prop;
   /** Small things on free cells, never in the way: at most a hand high. */
   decor: readonly Prop[];

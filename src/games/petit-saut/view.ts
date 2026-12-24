@@ -15,12 +15,12 @@ import { HERO_IDS, type HeroId } from './heroes';
 import { HAT_IDS, type HatId, type TrailId } from './path';
 import { drawTrail } from './trails';
 import { ANCHOR, CELL, FIELD_HEIGHT, type Layout, PAD, padButton, ROW_DEPTH, UPRIGHT, VIEW } from './layout';
-import { CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, FLIGHT, GIANT, headingOf, isMarked, isOver, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, untilDive, type World } from './rules';
+import { CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, FLIGHT, GIANT, headingOf, isMarked, isOver, isWall, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, untilDive, type World } from './rules';
 import { BEAM, HEADING, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { actionOf, burst, omenOf, sinceStart } from '../../core/rhythm';
-import { BRIM, leapAt, type Trap, type TrapKind } from './traps';
-import { createTones, type Tones } from './tones';
+import { BRIM, landingAt, leapAt, spotAt, tumbleAt, type Trap, type TrapKind } from './traps';
+import { CLOUD, createTones, HEAT, type Tones } from './tones';
 import { LANTERN } from './worlds/shared';
 import { crowned } from './art/hats';
 import { GIANTS } from './art/giants';
@@ -388,6 +388,10 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     }
     const cue = cueOf(lane, world.time);
     if (lane.trap) drawTrap(lane.trap, index, y);
+    if (lane.trap?.kind === 'shades') {
+      drawShades(lane, lane.trap, index, y);
+      return;
+    }
     for (const item of lane.items) {
       // What goes out on one side comes back on the other: its lamp is there before it.
       for (let turn = -1; turn <= 1; turn++) {
@@ -408,6 +412,24 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       }
     }
     if (lane.trap?.kind === 'leaps') drawLeap(lane.trap, y);
+  };
+
+  /** A row that burns, the shadows to walk in, and the carpets over them. */
+  const drawShades = (lane: Lane, trap: Trap, index: number, y: number) => {
+    const { hog, time } = world;
+    const feet = y - ROW_DEPTH / 2;
+    r.rect(0, y - ROW_DEPTH, VIEW.width, ROW_DEPTH + 0.5, tones.specks.dust);
+    for (let i = 0; i < COLUMNS; i++) r.rect(screenX(i) - 10 + (r.reducedMotion ? 0 : 8 * Math.sin(stage.clock * 3 + i)), feet + ((i % 3) - 1) * 13, 20, 3, tones.ground.path.mark);
+    const seen = lane.items.flatMap((item) => [-1, 0, 1].map((turn) => ({ x: screenX(itemX(lane, item, time) + turn * lane.loop), wide: item.size * CELL }))).filter(({ x, wide }) => x > -wide && x < VIEW.width + wide);
+    for (const { x, wide } of seen) r.rect(x - wide / 2, y - ROW_DEPTH + 1, wide, ROW_DEPTH - 2, tones.shade);
+    for (let column = 0; column < COLUMNS; column++) if (isWall(trap, column)) drawSprite(r, pictures.wall!, screenX(column), feet + 6);
+    for (const { x } of seen) drawSprite(r, pictures.traps.shades!, x, feet - 28);
+    if (hog.row !== index || hog.sun === 0 || world.end) return;
+    const heat = Math.min(1, hog.sun / trap.hot);
+    const x = screenX(hog.x);
+    r.circle(x, feet + 2, 12 + 9 * heat, HEAT);
+    r.rect(x - 20, feet + 12, 40, 8, tones.shade);
+    r.rect(x - 18, feet + 14, 36 * heat, 4, HEAT);
   };
 
   const drawCue = (item: Item, x: number, feet: number, cue: number) => {
@@ -470,6 +492,28 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         r.rect(x - 8, feet - high, 16, high, ground.stream.base);
         r.rect(x - 22, feet - high - 5, 44, 11, specks.drop);
       }
+    } else if (kind === 'tumbles') {
+      for (const cell of cells) {
+        const near = landingAt(trap, cell, time);
+        const x = screenX(cell.column);
+        const half = near < 0 ? 7 : 18;
+        r.rect(x - half, feet - half, 2 * half, 2 * half, near < 0 ? ground.path.mark : HEAT);
+        if (near < 0) continue;
+        r.rect(x - 14, feet - 14, 28, 28, specks.dust);
+        r.rect(x - 14 * near, feet - 14 * near, 28 * near, 28 * near, HEAT);
+      }
+      const ball = tumbleAt(trap, time);
+      if (ball) drawSprite(r, picture!, screenX(ball.column), feet + 8 - ball.lift * RISE);
+    } else if (kind === 'mirrors') {
+      for (let column = 0; column < COLUMNS; column++) drawArrow(r, screenX(column), feet, way < 0 ? 'left' : 'right', ground.path.mark);
+      const spot = spotAt(trap, time);
+      if (spot) {
+        const x = screenX(spot.column);
+        r.circle(x, feet, 22 * spot.size, HEAT);
+        r.circle(x, feet, 17 * spot.size, specks.star);
+        r.circle(x, feet, 9 * spot.size, CLOUD);
+      }
+      drawSprite(r, picture!, way > 0 ? 10 : VIEW.width - 10, feet + 8, CUBE * 0.8);
     } else if (kind === 'rollers' || kind === 'slants') {
       for (const { column, at } of cells) {
         for (let step = -1; step <= 1; step++) r.rect(screenX(column - way * step * 0.33) - 10, feet - step * 14 - 4, 20, 8, ground.path.mark);
