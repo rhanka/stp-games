@@ -1,5 +1,5 @@
 /** What a race is made of. Only numbers, strings and lists of them: a server can keep it, send it, and compare it with another one. */
-import type { CircuitId } from './circuits';
+import type { CircuitId } from './track';
 import { type Dice } from './maths';
 
 export type KartId = 'lame' | 'frelon' | 'bulldog' | 'comete';
@@ -21,11 +21,11 @@ export const KARTS: Readonly<Record<KartId, { mass: number; top: number; push: n
   comete: { mass: 190, top: 1, push: 1, turn: 1, charge: 1.12 },
 };
 
-/** Top speed in m/s, the share of a bend that the wheels take by themselves, how well the others drive, from 0 to 1, and their pace. */
-export const LEVELS: Readonly<Record<Level, { top: number; hold: number; skill: number; pace: number }>> = {
-  nuit: { top: 34, hold: 0.62, skill: 0.25, pace: 0.965 },
-  normal: { top: 39, hold: 0.32, skill: 0.55, pace: 0.965 },
-  fou: { top: 48, hold: 0.18, skill: 0.85, pace: 0.978 },
+/** Top speed in m/s, the share of a bend that the wheels take by themselves, how well the others drive, from 0 to 1, their pace, and the seconds that a fall in the water costs. */
+export const LEVELS: Readonly<Record<Level, { top: number; hold: number; skill: number; pace: number; wet: number }>> = {
+  nuit: { top: 34, hold: 0.62, skill: 0.25, pace: 0.965, wet: 1.2 },
+  normal: { top: 39, hold: 0.32, skill: 0.55, pace: 0.965, wet: 2 },
+  fou: { top: 48, hold: 0.18, skill: 0.85, pace: 0.978, wet: 2.6 },
 };
 
 /** Curves in 1 / metres. A thumb asks for a curve, not for a force: a bend is taken in the same way at any speed. */
@@ -90,6 +90,8 @@ export interface Kart extends Mover {
   /** Seconds without going on: turned around, or against a wall. Then the seconds left of the help after it was put back. */
   lost: number;
   helped: number;
+  /** Seconds left in the water. */
+  wet: number;
   /** Seconds behind somebody. */
   draft: number;
   nuts: number;
@@ -139,7 +141,7 @@ export interface Mind {
 
 export type EventType =
   | 'go' | 'slide' | 'stage' | 'boost' | 'jump' | 'trick' | 'land' | 'wall' | 'bump' | 'throw' | 'thrown' | 'lap' | 'finish' | 'pass'
-  | 'box' | 'gadget' | 'use' | 'nut' | 'hit' | 'parry' | 'spring' | 'foam' | 'danger' | 'power' | 'struck' | 'back';
+  | 'box' | 'gadget' | 'use' | 'nut' | 'hit' | 'parry' | 'spring' | 'foam' | 'danger' | 'power' | 'struck' | 'back' | 'splash';
 export interface RaceEvent {
   readonly type: EventType;
   /** -1 when no kart is in it. */

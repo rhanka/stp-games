@@ -24,5 +24,8 @@ export function lookOf(id: string): GameLook & { band: string } {
 export const unsaid = (ids: readonly string[], known: Readonly<Record<string, GameLook>> = looks): string[] => ids.flatMap((id) => {
   const look = known[`../../games/${id}/look.ts`];
   if (!look) return `src/games/${id}/look.ts is missing: this game has a colour of the house and no music, at the table of the living room`;
-  return look.band ? [] : `src/games/${id}/look.ts gives no band: this game has a colour of the house`;
+  return [
+    ...(look.band ? [] : [`src/games/${id}/look.ts gives no band: this game has a colour of the house`]),
+    ...(look.since ? [] : [`src/games/${id}/look.ts does not say since which version it is there: it is not among the new games`]),
+  ];
 });

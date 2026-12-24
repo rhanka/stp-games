@@ -13,7 +13,7 @@ const expectPainted = (page: Page, variable: '--g-picture' | '--g-shade', name: 
   expect.poll(() => page.locator('.g-place').evaluate((element, key) => getComputedStyle(element).getPropertyValue(key), variable))
     .toMatch(new RegExp(`/${name}-[^/]*dark-[\\w-]{8}\\.webp"\\)$`));
 
-const titles = (page: Page) => page.locator('a.card h3');
+const pinned = (page: Page) => page.getByRole('region', { name: 'Épinglés', exact: true }).locator('a.card h3');
 /** One button only: on the page of a game, or in the search, where each game has one box. */
 const pin = (page: Page, title: string) => page.getByRole('button', { name: `Épingler ${title}`, exact: true });
 
@@ -110,6 +110,25 @@ test.describe('catalogue on a phone', () => {
     await page.screenshot({ path: 'e2e-output/screenshots/game-page-phone-dark.png' });
   });
 
+  test('shows the latest games first, with a mark until their first round', async ({ page }) => {
+    await page.goto('./');
+    const row = page.getByRole('region').first();
+    await expect(row.getByRole('heading', { level: 2 })).toHaveText('Nouveautés');
+    const cards = row.locator('a.card');
+    expect(await cards.count()).toBeGreaterThan(5);
+    const [marks, count] = [row.locator('.g-new'), await cards.count()];
+    await expect(marks).toHaveCount(count);
+    await expect(cards.first()).toHaveAccessibleDescription(/^Nouveau\. /);
+    await new Driver(page, 'phone', 'catalogue').expectNoOverflow('catalogue with the new games');
+    // Played once: its mark goes, on this shelf and on its own.
+    const address = (await cards.first().getAttribute('href'))!;
+    await page.evaluate((id) => localStorage.setItem('stp-games.catalogue', JSON.stringify({ version: 1, pinned: [], sort: 'name', played: { [id]: 1 } })), address.replace('#/jeu/', ''));
+    await page.reload();
+    await expect(marks).toHaveCount(count - 1);
+    await expect(page.locator(`a.card[href="${address}"] .g-new`)).toHaveCount(0);
+    await expect(cards.first()).toHaveAttribute('href', address);
+  });
+
   test('pins by touch, on a card and on the page of a game, then erases', async ({ page }) => {
     await page.goto('./');
     // On a shelf below: the shelf of the pins comes above it, and nothing moves under the finger.
@@ -119,7 +138,7 @@ test.describe('catalogue on a phone', () => {
     expect(Math.min(before.width, before.height)).toBeGreaterThanOrEqual(44);
     await button.tap();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
-    await expect(titles(page).first()).toHaveText('Serpent');
+    await expect(pinned(page).first()).toHaveText('Serpent');
     expect(Math.abs((await button.boundingBox())!.y - before.y)).toBeLessThan(2);
     // A near miss does nothing: neither the pin nor the game.
     await page.touchscreen.tap(before.x - 3, before.y + before.height + 3);
@@ -130,15 +149,15 @@ test.describe('catalogue on a phone', () => {
     await settled(page);
     await pin(page, 'Briques du jardin').tap();
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
-    await expect(titles(page).nth(1)).toHaveText('Briques du jardin');
+    await expect(pinned(page).nth(1)).toHaveText('Briques du jardin');
     await settled(page);
 
     await page.getByRole('button', { name: 'Changer l’ordre' }).tap();
     await page.getByRole('button', { name: 'Monter Briques du jardin' }).tap();
     await page.getByRole('button', { name: 'Terminé' }).tap();
-    await expect(titles(page).first()).toHaveText('Briques du jardin');
+    await expect(pinned(page).first()).toHaveText('Briques du jardin');
     await page.reload();
-    await expect(titles(page).first()).toHaveText('Briques du jardin');
+    await expect(pinned(page).first()).toHaveText('Briques du jardin');
 
     await page.getByText('Tes choix restent sur cet appareil').tap();
     await page.getByRole('button', { name: 'Effacer mes choix' }).tap();
@@ -181,7 +200,7 @@ test.describe('catalogue on a desktop', () => {
     const search = page.getByRole('searchbox', { name: 'Rechercher' });
     await expect(search).toBeFocused();
     await search.fill('MEMOIRE');
-    await expect(titles(page)).toHaveText(['Paires']);
+    await expect(pinned(page)).toHaveText(['Paires']);
     await expect(page.locator('.count')).toHaveText('1 jeu');
     await search.fill('zzz');
     await expect(page.locator('.count')).toHaveText('Aucun jeu trouvé');

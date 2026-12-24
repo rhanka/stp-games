@@ -69,7 +69,7 @@ describe('the tries of the player', () => {
   it('get an answer, and the next row is there', () => {
     const round = open();
     play(round, [2, 0, 4]);
-    expect(round.status.value).toBe('2 perles : bien placés.');
+    expect(round.status.value).toBe('2 perles : bien placées.');
     expect(round.outcome.value).toBeNull();
     play(round, [2]);
     expect(valuesOf(round).slice(6)).toEqual([2, 0, 4, 2, -1, -1, -1, -1, -1]);
@@ -109,9 +109,17 @@ it('says what a pearl and a pebble mean with the first answer of an easy round, 
   const round = openGrid(module, {}, { prepared: '5:cab:ced,dab' });
   const fill = (...shells: number[]) => shells.forEach((kind) => tap(round, ...middleOf(UPRIGHT.brushes(6)[kind])));
   fill(2, 1, 0);
-  expect(round.status.value).toBe('1 perle : bien placé. 2 galets : ailleurs dans la rangée.');
+  expect(round.status.value).toBe('1 perle : bien placée. 2 galets : ailleurs dans la rangée.');
   fill(2, 1, 4);
   expect(round.status.value).toBe('1 perle, 1 galet. Essaie encore.');
+});
+
+it('agrees with what it counts', () => {
+  expect([[1, 0], [2, 0], [0, 1], [0, 2], [1, 1]].map(([pearls, pebbles]) => fr.explained(pearls, pebbles))).toEqual([
+    '1 perle : bien placée.', '2 perles : bien placées.', '1 galet : ailleurs dans la rangée.', '2 galets : ailleurs dans la rangée.', '1 perle : bien placée. 1 galet : ailleurs dans la rangée.',
+  ]);
+  expect([[1, 0], [2, 1]].map(([pearls, pebbles]) => en.explained(pearls, pebbles))).toEqual(['1 pearl: at the right place.', '2 pearls: at the right place. 1 pebble: elsewhere in the row.']);
+  expect([[1, 0], [0, 2], [3, 1]].map(([pearls, pebbles]) => fr.told(pearls, pebbles))).toEqual(['1 perle. Essaie encore.', '2 galets. Essaie encore.', '3 perles, 1 galet. Essaie encore.']);
 });
 
 it('names the only shell that is left, and the tries that say so', () => {
