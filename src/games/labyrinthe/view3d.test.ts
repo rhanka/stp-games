@@ -139,14 +139,16 @@ describe('3D view', () => {
         }
       }
     }
-    // The far end is narrower and higher on the screen: a flat map would show the same width everywhere.
+    // The far end is narrower and higher on the screen: a flat map would show the same width everywhere. The eye went from 50 to 62 degrees for a
+    // larger garden on a phone, where a child has to find small insects: these two floors are what still looks like volumes there.
     const across = (depth: number) => shown(x, 0, depth)[0] - shown(-x, 0, depth)[0];
-    expect(across(z) / across(-z)).toBeGreaterThan(1.35);
+    expect(across(z) / across(-z)).toBeGreaterThan(1.25);
     expect(shown(0, 0, -z)[1]).toBeLessThan(shown(0, 0, z)[1]);
     // The front of a hedge shows a good part of what its top does.
     const front = shown(0, HEIGHTS.path, 0)[1] - shown(0, HEIGHTS.leaves, 0)[1];
     const top = shown(0, HEIGHTS.leaves, HEDGE)[1] - shown(0, HEIGHTS.leaves, 0)[1];
-    expect(front / top).toBeGreaterThan(0.9);
+    // At 62 degrees it is 0.68 of it: still a wall, and not a line on the ground.
+    expect(front / top).toBeGreaterThan(0.65);
   });
 
   it.each(LEVEL_IDS)('hides no light and no moth of %s behind a hedge, and keeps them large enough', (level) => {

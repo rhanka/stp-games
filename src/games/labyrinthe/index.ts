@@ -1,8 +1,8 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import { worded } from '../../core/words';
-import { SceneRenderer } from '../../gl3d/renderer';
-import { padAt, VIEW } from './layout';
+import { FluidRenderer } from '../../gl3d/fluid';
+import { FIELD_HEIGHT, HEDGE, layoutFor, mazeLayout, padAt, UPRIGHT, VIEW } from './layout';
 import { createWorld, queueDirection, stepWorld, STIR_TIME, type Dir, type LevelId, type World } from './rules';
 import { texts } from './texts';
 import { drawScene } from './view';
@@ -21,6 +21,7 @@ const meta: GameMeta = {
   // The firefly and the moths fly by themselves, but two or three waves end the round.
   energy: 'lively',
   view: VIEW,
+  wide: { height: VIEW.height },
   options: [
     {
       id: 'niveau',
@@ -67,6 +68,7 @@ function create(ctx: GameContext): GameInstance {
   const level: LevelId = ctx.options.niveau === 'moyen' || ctx.options.niveau === 'difficile' ? ctx.options.niveau : 'facile';
   const world = createWorld(ctx.random, level);
   const solid = ctx.options.vue === '3d' ? createView3D(world) : null;
+  let layout = UPRIGHT;
   const status = signal(worded(texts.ready));
   const score = signal(world.score);
   const outcome = signal<Outcome | null>(null);
@@ -141,7 +143,7 @@ function create(ctx: GameContext): GameInstance {
     }
     if (event.phase === 'down') {
       swipeStale = false;
-      const pad = padAt(event.x, event.y);
+      const pad = padAt(event.x, event.y, layout);
       // A held pad press turns at once, like a held arrow key: the wish is
       // remembered until the next opening. A slide starting on the pad can
       // still take over with its own direction once it stretches out.
@@ -197,12 +199,25 @@ function create(ctx: GameContext): GameInstance {
     status,
     score: computed(() => score.value),
     outcome,
+    fit(shape) {
+      layout = layoutFor(shape);
+      solid?.fit(layout);
+      // The arrow under a finger is no longer there.
+      gesture = null;
+    },
+    field() {
+      if (solid) return solid.field();
+      if (!layout.wide) return [0, 0, VIEW.width, 0, VIEW.width, FIELD_HEIGHT, 0, FIELD_HEIGHT];
+      const { x, y, width, height, cellX, cellY } = mazeLayout(world.maze.cols, world.maze.rows, layout);
+      const [left, top, right, foot] = [x - (cellX * HEDGE) / 2, y - (cellY * HEDGE) / 2, x + width + (cellX * HEDGE) / 2, y + height + (cellY * HEDGE) / 2];
+      return [left, top, right, top, right, foot, left, foot];
+    },
     input,
     update,
     render(r) {
       const pressed = gesture?.pad ?? [...held].at(-1) ?? null;
       if (solid) solid.drawOver(r, pressed);
-      else drawScene(r, world, pressed);
+      else drawScene(r, world, pressed, layout);
     },
     render3d: solid ? (r3) => solid.draw(r3) : undefined,
     dispose() {
@@ -215,7 +230,7 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta,
   create,
-  scene: SceneRenderer,
+  scene: FluidRenderer,
   // The catalogue picture, in 2D like every one: the firefly takes a turn, and the first moth to wake flies across the garden.
   cover: {
     seed: 9,

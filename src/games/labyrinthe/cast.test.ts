@@ -5,9 +5,9 @@ import { contrast } from '../../gl/color';
 import { createPerspectiveCamera } from '../../gl3d/camera';
 import { INSTANCE_FLOATS, trianglesOf } from '../../gl3d/scene';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
-import { CAST, Pen, REACH, type Figure, type MothPose, type PlayerPose } from './cast';
-import { HEDGE } from './layout';
-import { CAUGHT_TIME, createWorld, STIR_TIME, type MothKind } from './rules';
+import { CAST, HALO, Pen, REACH, type Figure, type MothPose, type PlayerPose } from './cast';
+import { HEDGE, UPRIGHT } from './layout';
+import { CAPTURE_RADIUS, CAUGHT_TIME, createWorld, STIR_TIME, type MothKind } from './rules';
 import { drawScene, paletteFor, playerPose } from './view';
 import { createView3D } from './view3d';
 
@@ -76,23 +76,28 @@ const FLYING: AnyPose = { open: 1, beat: 0, light: 1, curled: false, awake: true
 
 describe('those who fly in the garden', () => {
   it.each(FIGURES)('%s stays in the middle of a corridor, wings included, in both views and whichever way it turns', (_, figure) => {
-    expect(REACH).toBeLessThan(CORRIDOR / 2);
+    expect(REACH * UPRIGHT.player).toBeLessThan(CORRIDOR / 2);
     for (const pose of POSES) {
       for (const measure of [flat, solid]) expect(measure(figure, pose).reach).toBeLessThan(REACH);
     }
   });
 
-  it('draws the player over three quarters of a corridor, and every moth about as wide', () => {
+  it('draws the player over half a corridor, and every moth about as wide', () => {
     const spread = { open: 1, light: 1, curled: false, awake: true };
     for (const measure of [flat, solid]) {
       const [player, ...moths] = FIGURES.map(([, figure]) => Math.max(...[-1, -0.5, 0].map((beat) => measure(figure, { ...spread, beat }).width)) / CORRIDOR);
-      expect(player).toBeGreaterThan(0.7);
-      expect(player).toBeLessThan(0.78);
+      expect(player).toBeGreaterThan(0.46);
+      expect(player).toBeLessThan(0.52);
       for (const moth of moths) {
-        expect(moth).toBeGreaterThan(0.66);
+        expect(moth).toBeGreaterThan(0.44);
         expect(moth).toBeLessThan(player + 0.02);
       }
     }
+  });
+
+  it('lets the lights of the firefly and of a moth touch well before the catch, so that nobody is caught by surprise', () => {
+    expect(HALO.player + HALO.moth).toBeGreaterThan(CAPTURE_RADIUS * 1.5);
+    expect(HALO.player).toBeGreaterThan(CAPTURE_RADIUS);
   });
 
   it('tells the moths apart without their colours: no two share the same wings', () => {
