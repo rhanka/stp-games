@@ -12,9 +12,10 @@ import { takePlace } from './shell/catalogue/place';
 import { texts as catalogueTexts } from './shell/catalogue/texts';
 import { followColorMode } from './shell/colorMode';
 import { library } from './shell/library';
+import { whenBack } from './shell/loading/connection';
 import { prepareEarly, whenQuiet } from './shell/loading/early';
 import { texts } from './shell/pageTexts';
-import { followHash } from './shell/router';
+import { followHash, route } from './shell/router';
 import { placeIcons } from './shell/theme/Icon';
 import { tieTexts } from './shell/typography';
 
@@ -68,10 +69,14 @@ const scrollBack = takePlace();
 render(<Site />, document.getElementById('app')!);
 scrollBack();
 // The other cards, right after the first display. Whatever cut them, they are asked for again at the next occasion.
-const completeCards = () => void loadCards().catch(console.error);
+let asked = Promise.resolve();
+const completeCards = () => void (asked = loadCards().catch(console.error));
 completeCards();
-// The attempt under way can have begun without the connection, and fail now: another one follows it.
-window.addEventListener('online', () => void loadCards().catch(loadCards).catch(console.error));
+// An attempt under way can have begun without the connection, and be about to fail: another one follows it. On the first page only: another page that needs
+// the cards asks by itself (Awaited), a round does not need them, and the way back from it asks for them below.
+whenBack(() => void asked.then(() => {
+  if (route.peek().page === 'catalogue') completeCards();
+}));
 window.addEventListener('hashchange', completeCards);
 // Then the lists of files, what is stored, and what the first game needs.
 if (shares) whenQuiet(() => void library.look().then(() => prepareEarly(library)));
