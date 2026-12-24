@@ -107,10 +107,12 @@ const mane = once(() => {
     const [fromX, fromY] = back[i];
     const length = Math.hypot(x - fromX, y - fromY);
     const [outX, outY] = [(y - fromY) / length, (fromX - x) / length];
-    return [[fromX + outX * 0.052, fromY + outY * 0.052], [x + outX * 0.02, y + outY * 0.02]];
+    return [[fromX + outX * 0.042, fromY + outY * 0.042], [x + outX * 0.026, y + outY * 0.026]];
   });
-  return plate([...locks, ...[...back].reverse().map(([x, y]): Point2 => [x - 0.05, y])], 0.062, 0.014);
+  return plate([...locks, ...[...back].reverse().map(([x, y]): Point2 => [x - 0.05, y])], 0.064, 0.022);
 });
+/** A small round tip, one high and as wide, on its own foot: a point of the crown, an ear. */
+const bud = once(() => lathe([[0.5, 0], [0.48, 0.3], [0.36, 0.62], [0.18, 0.88], [0, 1]], 6));
 /** A cross with arms that widen, over the king. */
 const cross = once(() => {
   const [middle, arm, narrow, wide] = [1.352, 0.068, 0.014, 0.032];
@@ -146,11 +148,9 @@ const DETAILS: Record<Kind, (r3: Renderer3D, tones: Tones) => void> = {
     for (let side = -1; side <= 1; side += 2) {
       r3.sphere(-0.1, 0.815, side * 0.076, 0.016, deep);
       r3.push();
-      r3.translate(0.012, 0.93, side * 0.046);
-      r3.rotateX(side * 0.18);
-      r3.rotateZ(0.12);
-      r3.scale(1, 1, 0.62);
-      r3.cone(0, 0, 0, 0.036, 0.135, wood);
+      r3.translate(0.012, 0.88, side * 0.046);
+      r3.scale(0.064, 0.12, 0.064);
+      r3.mesh(bud(), 0, 0, 0, wood);
       r3.pop();
     }
   },
@@ -166,7 +166,11 @@ const DETAILS: Record<Kind, (r3: Renderer3D, tones: Tones) => void> = {
     // The points of her crown: they stand on its rim, half in the wood.
     for (let i = 0; i < 9; i++) {
       const angle = (i * 2 * Math.PI) / 9;
-      r3.cone(0.172 * Math.sin(angle), 1.176, 0.172 * Math.cos(angle), 0.03, 0.056, wood);
+      r3.push();
+      r3.translate(0.171 * Math.sin(angle), 1.15, 0.171 * Math.cos(angle));
+      r3.scale(0.06, 0.05, 0.06);
+      r3.mesh(bud(), 0, 0, 0, wood);
+      r3.pop();
     }
   },
   [KING](r3, { wood }) {
