@@ -251,9 +251,16 @@ test.each(tested)('%s goes on when a finger leaves after a key', (id) => {
   if (!NO_END_BY_CHANCE.includes(id)) expect(ends, 'no round came to its end').toContain('ended');
 }, TIME);
 
-/** Two sides that play in turn, or more. Where everybody plays together there is none: the test of that game says that a late finger plays nothing. */
-const hasSides = (module: GameModule) => module.meta.players !== 1 && waysOf(module).some((options) => module.create(createTestContext({ meta: module.meta, options })).turn !== undefined);
-test.each(tested.filter((id) => hasSides(modules.get(id)!)))('%s forgets a finger that was down before the turn has changed', (id) => {
+/** Two sides that play in turn, or more. */
+const hasSides = (module: GameModule) => waysOf(module).some((options) => module.create(createTestContext({ meta: module.meta, options })).turn !== undefined);
+/** All play together, with no side. Their own test says that a late finger plays nothing: a game is added here only with that test. */
+const TOGETHER = ['avant-la-pluie'];
+const sided = tested.filter((id) => modules.get(id)!.meta.players !== 1 && !TOGETHER.includes(id));
+test('finds the sides of every game for two or more', () => {
+  expect(sided.filter((id) => !hasSides(modules.get(id)!))).toEqual([]);
+  expect(TOGETHER.filter((id) => tested.includes(id) && hasSides(modules.get(id)!))).toEqual([]);
+});
+test.each(sided)('%s forgets a finger that was down before the turn has changed', (id) => {
   const module = modules.get(id)!;
   const errors = listenToErrors();
   const ways = waysOf(module).flatMap((way) => ('vue' in way ? [] : [{ ...way, vue: '2d' }, { ...way, vue: '3d' }]));

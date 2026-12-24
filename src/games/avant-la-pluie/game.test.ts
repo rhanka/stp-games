@@ -43,8 +43,9 @@ it('takes one touch for one turn: nothing more while a helper walks', () => {
 });
 
 it('forgets a finger that was down before the turn of the next child', () => {
-  for (const seconds of [0, 0.5]) {
-    const game = start(FULL);
+  for (const vue of ['2d', '3d']) for (const seconds of [0, 0.5]) {
+    const game = start(FULL, { vue });
+    advance(game, 3);
     touch(game, 5);
     advance(game, seconds);
     const at = game.centre(6);
@@ -53,6 +54,7 @@ it('forgets a finger that was down before the turn of the next child', () => {
     const before = game.saves.value;
     game.input({ type: 'pointer', phase: 'up', ...at });
     advance(game, 2);
+    expect(before.split('|')[0].split(NONE)).toHaveLength(2);
     expect(game.saves.value).toBe(before);
   }
 });
