@@ -459,7 +459,7 @@ const bigFir: Prop = {
 
 export const village: WorldData = {
   id: 'village',
-  course: { ice: 0.35, traps: ['rollers', 'gusts'] },
+  course: { ice: 0.35, traps: ['rollers', 'gusts', 'cracks'] },
   texts: {
     fr: {
       ahead: {
@@ -468,7 +468,7 @@ export const village: WorldData = {
         stream: 'Rivière devant : saute sur la glace.',
         special: 'Verglas devant : de côté, ça glisse !',
       },
-      traps: { rollers: 'Pente : gare aux boules de neige.', gusts: 'Rue du vent : il pousse d’une case.' },
+      traps: { rollers: 'Pente : gare aux boules de neige.', gusts: 'Rue du vent : il pousse d’une case.', cracks: 'Glace fine : elle casse sous toi.' },
       chapters: { twist: 'Tout en verglas', veil: 'Rafale de neige' },
       giant: 'Chouette géante',
       splash: 'Plouf ! Vite, une boisson chaude.',
@@ -480,7 +480,7 @@ export const village: WorldData = {
         stream: 'River ahead: hop onto a floe.',
         special: 'Ice ahead: a side step slides!',
       },
-      traps: { rollers: 'Slope: mind the snowballs.', gusts: 'Windy street: it pushes you one cell.' },
+      traps: { rollers: 'Slope: mind the snowballs.', gusts: 'Windy street: it pushes you one cell.', cracks: 'Thin ice: it breaks under you.' },
       chapters: { twist: 'All ice', veil: 'Snow flurry' },
       giant: 'Giant owl',
       splash: 'Splash! Quick, a warm drink.',
