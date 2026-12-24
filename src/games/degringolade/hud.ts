@@ -17,10 +17,10 @@ const INK = hex(0x0b0a1e);
 const SHADE = withAlpha(INK, 0.42);
 export const CORAL = hex(0xff4f45);
 
-/** A sentence that reads on anything: white, with its shade under it. Never under 12 CSS pixels. */
+/** A sentence that reads on anything: white, with a dark edge all around and its shade under it. Never under 12 CSS pixels. */
 function say(r: Renderer, text: string, x: number, y: number, wanted: number, color: Color, align: 'left' | 'center' | 'right' = 'center'): void {
   const size = readable(r, wanted);
-  r.text(text, x + size * 0.045, y + size * 0.06, size, withAlpha(INK, 0.75), { align, weight: 'title' });
+  for (const [dx, dy] of [[0.045, 0.06], [-0.04, 0], [0.02, -0.04]]) r.text(text, x + size * dx, y + size * dy, size, withAlpha(INK, 0.75), { align, weight: 'title' });
   r.text(text, x, y, size, color, { align, weight: 'title' });
 }
 

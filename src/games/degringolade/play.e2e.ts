@@ -7,9 +7,10 @@ const ROUND = 100_000;
 /** Between two gestures. */
 const EVERY = 900;
 
-/** The short race, that a player can choose too: taps on both sides and on the two buttons, until the podium is over. */
+/** The short race, that a player can choose too: taps on both sides and on the two buttons, until the podium is over. The fingers race on the beach, the keys in Paris. */
 const play: PlayFullRound = async ({ choose, start, tap, swipe, untilEnd }) => {
   test.setTimeout(TEST_LIMIT);
+  await choose('La plage À découvrir');
   await choose('Un tour');
   await choose('Folle');
   await start();

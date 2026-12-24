@@ -4,7 +4,8 @@ import { PARIS } from '../../cities/places/paris';
 import { trackOf } from './circuits';
 import './testCircuit';
 import { pathOfPlace } from './world';
-import { between, HALF, placeAt, read, roadAt, sideAt } from './track';
+import { BEACH_GAP, zoneAt } from '../../cities/places/beach';
+import { between, groundAt, HALF, isWater, liftAt, placeAt, read, roadAt, sideAt } from './track';
 
 const place = () => ({ x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 });
 
@@ -90,5 +91,39 @@ describe('Paris', () => {
     for (const { at, long } of track.circuit.ramps) straight(at * track.length, long + 30);
     for (const { s } of track.pads) straight(s, 8);
     for (const s of track.boxes) straight(s - 10, 12);
+  });
+});
+
+describe('the beach', () => {
+  const track = trackOf('plage');
+  const fork = track.fork!;
+
+  it('never bends more than a slide can, and is as wide as the others', () => {
+    for (let s = 0; s < track.length; s++) expect(1 / Math.abs(track.bend[s]), `at ${s}`).toBeGreaterThan(20);
+    expect(Math.min(...track.half)).toBeGreaterThan(6.9);
+  });
+
+  it('gives its pads, its boxes and its ramp where the road is straight', () => {
+    const straight = (from: number, long: number) => { for (let i = 0; i < long; i++) expect(Math.abs(read(track.bend, from + i)), `at ${from + i}`).toBeLessThan(1 / 110); };
+    for (const { s } of track.pads) straight(s, 8);
+    for (const s of track.boxes) straight(s - 10, 12);
+    straight(fork.s - 10, fork.water[0] + fork.water[1] + 20);
+  });
+
+  it('has its hole where the place draws none of its planks, and a road beside it', () => {
+    for (let s = 0; s < track.length; s++) {
+      const hole = s >= BEACH_GAP.from && s < BEACH_GAP.to;
+      expect(isWater(track, s, 4), `at ${s}`).toBe(hole);
+      if (hole) expect(zoneAt(s)).toBe('raft');
+      for (const d of [fork.back - 1.5, fork.back, fork.back + 1.5]) expect(isWater(track, s, d)).toBe(false);
+    }
+  });
+
+  it('goes up on the right alone, and ends on a step before the water', () => {
+    const end = fork.s + fork.long;
+    expect(liftAt(track, end - 0.01, 4)).toBeGreaterThan(fork.up * 0.98);
+    expect(liftAt(track, end, 4)).toBe(0);
+    expect(groundAt(track, end - 0.01, fork.back)).toBe(roadAt(track, end - 0.01));
+    expect(isWater(track, end, 4)).toBe(false);
   });
 });
