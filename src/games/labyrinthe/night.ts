@@ -13,7 +13,7 @@ const [NIGHT, WHITE] = [rgb(0x0a1420), rgb(0xf4fbff)];
 
 const rotor = (ahead: number): Part[] => [
   { ball: [0.15, ahead, 0.035], size: [0.08, 0.08, 0.008], both: true, paint: 'rotor', when: 'whole' },
-  { ball: [0.15, ahead, 0.035], size: [0.022, 0.022, 0.02], both: true, paint: 'trim' },
+  { ball: [0.15, ahead, 0.035], size: [0.022, 0.022, 0.02], both: true, paint: 'trim', only: 'flat' },
 ];
 /** Four rotors in a cross and one lamp: nothing else in the forest is so regular. */
 const DRONE: readonly Part[] = [
@@ -87,7 +87,7 @@ const HUNTERS: Record<MothKind, readonly Part[]> = {
   ],
 };
 const COLORS: Record<MothKind, readonly [body: number, light: number, size: number]> = {
-  keeper: [0xcdbb98, 0xfff3dc, 0.72], tracker: [0x22a0ae, 0x9af2ff, 0.72], roamer: [0x8f62e6, 0xd6bcff, 0.7], lurker: [0xe0406a, 0xffb0c2, 0.74],
+  keeper: [0xcdbb98, 0xfff3dc, 0.72], tracker: [0x22a0ae, 0x9af2ff, 0.72], roamer: [0x8f62e6, 0xf0e6ff, 0.7], lurker: [0xe0406a, 0xffb0c2, 0.74],
 };
 const KINDS = Object.keys(COLORS) as MothKind[];
 const each = <T>(make: (kind: MothKind) => T): Record<MothKind, T> => Object.fromEntries(KINDS.map((kind) => [kind, make(kind)])) as Record<MothKind, T>;
@@ -154,7 +154,7 @@ export const colors = ((): GardenColors & ForestColors => {
   return {
     meadow: deep, blade: leaf, daisy: WHITE, dusk: deep, mist, trunk: rgb(0x2a1f1a), leaves: [leaf, mix(leaf, deep, 0.35), mix(leaf, NIGHT, 0.5), mix(leaf, mist, 0.65)] as const, lamp: glow,
     words: WHITE, shadow: withAlpha(NIGHT, 0.4), hedge: [rgb(0x1c4a3a), rgb(0x184234), rgb(0x143a2d)] as const, hedgeDark: rgb(0x0c2620), leafLight: rgb(0x3f8a68),
-    path, pathAlt: rgb(0x5a7893), glow, glowLight: rgb(0xfff0b8), petal: rgb(0xff9ad5), petalDark: rgb(0xc4569a), ink: NIGHT,
+    path, pathAlt: rgb(0x57748f), glow, glowLight: rgb(0xfff0b8), petal: rgb(0xff9ad5), petalDark: rgb(0xc4569a), ink: NIGHT,
   };
 })();
 

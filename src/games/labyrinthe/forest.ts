@@ -1,4 +1,5 @@
 /** The night forest around the garden, in both views: it goes on to the sides of the screen, and nothing of it lies over the garden. */
+import type { Rect } from '../../core/contract';
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import { bake } from '../../gl3d/bake';
@@ -45,6 +46,10 @@ const GROUND = -0.12;
 /** Metres free of trees around the last hedge: grass and ferns only. */
 const EDGE = 0.75;
 
+/** Where no tree stands: the words, and on a screen held flat all the column of the page, of the words and of the arrows. */
+const column = (room: Layout): Rect[] =>
+  (room.wide ? [...kept(room), { x: 0, y: 0, width: Math.max(...room.buttons.map(({ x, width }) => x + width)), height: room.height }] : [...kept(room), ...room.buttons]);
+
 interface Tree { x: number; z: number; tall: number; wide: number; far: number }
 const forests = new WeakMap<CameraRig, Tree[]>();
 /** The trees around a garden of so many cells, thick at its edge, then thinner in the mist. None stands behind the words nor the arrows that this camera shows over them. */
@@ -52,15 +57,20 @@ function treesOf(camera: CameraRig, room: Layout, { cols, rows }: Maze): Tree[] 
   const known = forests.get(camera);
   if (known) return known;
   const [halfX, halfZ] = [(cols + HEDGE) / 2, (rows + HEDGE) / 2];
-  const words = [...kept(room), ...room.buttons];
+  const words = column(room);
   const at: MutableVec3 = [0, 0, 0];
   const trees: Tree[] = [];
-  for (let i = 0; trees.length < 100 && i < 4000; i++) {
+  for (let i = 0; trees.length < 80 && i < 4000; i++) {
     const [x, z] = [(spread(i, A) - 0.5) * (cols + 19), -halfZ - 9 + spread(i, B) * (rows + 9.6)];
     const wide = 0.45 + 0.4 * spread(i, C);
     const tall = 1.5 + 1.5 * spread(i * 3, C);
-    const inWords = [[0, 0], [-1, 0.25], [1, 0.25], [-0.7, 0.5], [0.7, 0.5], [0, 0.75], [0, 1.05]].some(([aside, up]) =>
-      project(camera, x + aside * wide, GROUND + up * tall, z, at) && words.some(isIn(at[0], at[1], 8)));
+    // Its crown on the screen, from the ground to the top.
+    const inWords = [0, 0.25, 0.5, 0.75, 1].some((up) => {
+      if (!project(camera, x + wide, GROUND + up * tall, z, at)) return false;
+      const side = at[0];
+      project(camera, x, GROUND + up * tall, z, at);
+      return words.some(isIn(at[0], at[1], Math.abs(side - at[0]) * 1.15 + 4));
+    });
     const away = Math.max(Math.abs(x) - halfX, -halfZ - z);
     // Beside the garden, a tree leans out of it on the screen: only its foot has to leave room.
     if (inWords || away < EDGE + wide * 0.8 || trees.some((tree) => Math.hypot(tree.x - x, tree.z - z) < (tree.wide + wide) * 0.62)) continue;
@@ -87,7 +97,7 @@ function drawTrees(r3: Renderer3D, c: ForestColors, camera: CameraRig, room: Lay
       model.translate(x, GROUND, z);
       model.rotateZ(leaning);
       // Firs and round trees.
-      if (i % 5) {
+      if (i % 8) {
         for (let k = 0; k < 3; k++) {
           model.push();
           model.rotateY(i + k * 0.7);
@@ -106,7 +116,7 @@ function drawTrees(r3: Renderer3D, c: ForestColors, camera: CameraRig, room: Lay
       model.pop();
     }
     // The edge of the clearing: tufts, ferns and a few stones, low everywhere, also in front of the garden.
-    for (let i = 0; i < 210; i++) {
+    for (let i = 0; i < 150; i++) {
       const [x, z] = [(spread(i, A) - 0.5) * (cols + 11), (spread(i, B) - 0.5) * (rows + 8)];
       const away = Math.max(Math.abs(x) - halfX, Math.abs(z) - halfZ);
       if (away < 0.42) continue;
@@ -121,10 +131,10 @@ function drawTrees(r3: Renderer3D, c: ForestColors, camera: CameraRig, room: Lay
         continue;
       }
       model.material('leaf', i);
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < 2; k++) {
         model.push();
         model.translate(x, GROUND, z);
-        model.rotateY(i + k * 2.1);
+        model.rotateY(i + k * 2.6);
         model.rotateX(0.55);
         model.cone(0, size * 0.8, 0, size * 0.3, size * 1.7, c.leaves[(i + k) % 3]);
         model.pop();
@@ -162,7 +172,7 @@ function drawLamps(r3: Renderer3D, c: ForestColors, { cols, rows }: Maze, time: 
 /** The same forest from above. `garden`: the box that it leaves free. */
 export function drawForest2d(r: Renderer, c: ForestColors, layout: Layout, garden: MazeLayout, time: number): void {
   const { width, height } = layout;
-  const words = [...kept(layout), ...layout.buttons];
+  const words = column(layout);
   const [left, top, right, foot] = [garden.x - 7, garden.y - 7, garden.x + garden.width + 7, garden.y + garden.height + 7];
   r.clear(c.dusk);
   const trees = Math.min(110, Math.round((width * height) / 3800));
