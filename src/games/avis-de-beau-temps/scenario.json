@@ -210,8 +210,8 @@
         "en": "The night rules"
       },
       "text": {
-        "fr": "« Un seul temps ouvert à la fois. On rebouche, on change, on ne casse rien. La porte du toit s’ouvre au chant des girouettes joué à l’envers. À l’endroit, le moindre vent l’ouvrirait. »",
-        "en": "“One weather open at a time. Close it, change it, break nothing. The door to the roof opens to the song of the weathercocks played backwards. Played forwards, any wind would open it.”"
+        "fr": "« Un seul temps ouvert à la fois. On rebouche, on change, on ne casse rien. La porte du toit s’ouvre au chant des girouettes joué à l’envers. Si c’était à l’endroit, le vent l’ouvrirait tout seul. »",
+        "en": "“One weather open at a time. Close it, change it, break nothing. The door to the roof opens to the song of the weathercocks played backwards. If it were forwards, the wind would open it by itself.”"
       },
       "easy": {
         "text": {
@@ -2312,8 +2312,8 @@
                   "pourquoi": "pour-le-mariage"
                 },
                 "text": {
-                  "fr": "Relis le faire-part : une fête dehors, et un orage qui arrivait la veille…",
-                  "en": "Read the invitation again: an outdoor party, and a storm coming the night before…"
+                  "fr": "Relis deux papiers : le faire-part, pour la fête dehors, et le bulletin, pour l’orage.",
+                  "en": "Read two papers again: the invitation, for the outdoor party, and the bulletin, for the storm."
                 }
               }
             ]
