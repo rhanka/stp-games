@@ -27,6 +27,8 @@ const HIDDEN = 7;
 const GLOW = 1.5;
 /** Share of a new measure in the smoothed ones. */
 const SMOOTH = 0.3;
+/** Milliseconds of a whole press from which a finger misses turns: the firefly passes a crossing meanwhile. */
+const HEAVY = 400;
 
 /** What the page tells since the last look: its frames in seconds, and the presses that it received, with their time on the clock. */
 interface Told {
@@ -83,7 +85,7 @@ function keepsTo(route: Route, { maze, player }: World, place: number, until: nu
  * that the page counts every light and flower as the rules do, and that the round is won with the right end panel.
  * `play.test.ts` runs this very file against the real game at several rhythms.
  */
-const playWith = (press: (round: FullRound, way: Dir, room: Layout) => Promise<void>): PlayFullRound => async (round) => {
+const playWith = (press: (round: FullRound, way: Dir, room: Layout, slow: boolean) => Promise<void>): PlayFullRound => async (round) => {
   const { page, choose, start } = round;
   test.setTimeout(TEST_LIMIT);
   // Written by e2e/fixtures.ts, which gives this seed to the first round of a page.
@@ -133,6 +135,8 @@ const playWith = (press: (round: FullRound, way: Dir, room: Layout) => Promise<v
   let asleep = true;
   /** Milliseconds, all smoothed: from a command to its press in the game, how far it strays from that, a whole press, a look, a plan. */
   let [lag, stray, handling, glance, thinking] = [100, 30, 200, 50, 50];
+  /** A machine that was too slow for a finger once stays so. */
+  let slow = false;
   /** Seconds of the game in a second of the clock. */
   let pace = 1;
   /** The last command: when it was given, and where the firefly was expected from. */
@@ -245,8 +249,9 @@ const playWith = (press: (round: FullRound, way: Dir, room: Layout) => Promise<v
       const began = Date.now();
       if (next === given) asked = { at: began, from: place, frame };
       sent.push(way);
-      await press(round, way, room);
+      await press(round, way, room, slow);
       handling += (Date.now() - began - handling) * SMOOTH;
+      slow ||= handling > HEAVY;
       if (back || world.phase === 'ready') {
         next++;
         break;
@@ -261,8 +266,12 @@ const playWith = (press: (round: FullRound, way: Dir, room: Layout) => Promise<v
   if (tied(panel) !== tied(`${fr.wonOutcome} Score : ${follower.world.score}.`)) throw new Error(`The end panel of a round won with ${follower.world.score} points says: “${panel}”`);
 };
 
-/** On the arrows of the game, with a finger. The round can end between a look and the touch: the loop then stops at its next look. */
-const play = playWith(({ tap }, way, room) => {
+/**
+ * On the arrows of the game, with a finger. The round can end between a look and the touch: the loop then stops at its next look.
+ * A touch of the driver is four commands, 700 ms on a busy runner: one press of a key then takes its place, which is a single one.
+ */
+const play = playWith(({ page, tap }, way, room, slow) => {
+  if (slow) return page.keyboard.press(KEYS[way]);
   const { x, y, width, height } = padButton(way, room);
   return unlessEnded(tap((x + width / 2) / room.width, (y + height / 2) / room.height));
 });
