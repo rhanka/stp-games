@@ -167,6 +167,9 @@ export class Driver {
   /** Opened by its address: no list shows it. */
   private draft = false;
 
+  /** The list that led to the game, by its heading: the first page, or the search. */
+  private list: 'Jeux en famille' | 'Rechercher' = 'Jeux en famille';
+
   /** `view` is the label of the view to choose before the round, for a game that offers several. */
   constructor(page: Page, device: Device, id: string, view: string | null = null) {
     this.page = page;
@@ -195,7 +198,7 @@ export class Driver {
     await this.expectPage();
   }
 
-  /** Opens the catalogue, then the page of the game from its card. */
+  /** Opens the catalogue, then the page of the game from its card, on a shelf or in the search. */
   async openFromCatalogue(address = './') {
     await this.openCatalogue(address);
     await this.openPage();
@@ -208,8 +211,36 @@ export class Driver {
 
   async openCatalogue(address = './') {
     await this.page.goto(address);
+    await expect(this.page.locator('a.card').first()).toBeVisible();
+    this.list = 'Jeux en famille';
+    if (await this.card.count() === 0) await this.openShelf();
     await expect(this.card).toBeVisible();
     await this.expectNoOverflow('catalogue');
+  }
+
+  /**
+   * A shelf shows the first games of a large category, `ROW_LIMIT` in src/shell/catalogue/organise.ts: the others are behind its link "Tout voir".
+   * That link lists the games of its category only, so the one that shows the game is the link of its own shelf.
+   */
+  private async openShelf() {
+    const links = this.page.getByRole('link', { name: /^Tout voir/ });
+    await expect(links.first()).toBeVisible();
+    const count = await links.count();
+    for (let i = 0; i < count; i++) {
+      await links.nth(i).click();
+      await this.expectList('Rechercher');
+      if (await this.card.count() > 0) {
+        this.list = 'Rechercher';
+        return;
+      }
+      await this.page.goBack();
+      await this.expectList('Jeux en famille');
+    }
+    throw new Error(`${this.id} is on no shelf of the first page, nor behind one of its ${count} links "Tout voir"`);
+  }
+
+  private async expectList(name: string) {
+    await expect(this.page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
   }
 
   async openPage() {
@@ -383,7 +414,8 @@ export class Driver {
   async quit() {
     await this.leaveRound();
     await this.activate(this.page.getByRole('link', { name: 'Tous les jeux', exact: true }));
-    await expect(this.page.getByRole('heading', { level: 1, name: 'Jeux en famille' })).toBeVisible();
+    // A game leads back to the list that the player came from.
+    await this.expectList(this.list);
     if (this.draft) await expect(this.card).toHaveCount(0);
     else await expect(this.card).toBeVisible();
   }
