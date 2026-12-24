@@ -5,7 +5,7 @@ import { pickGround, project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
 import { placeWide } from '../../shell/placeBoard';
-import { FIELD_HEIGHT, layoutFor, PAD, padAt, padButton, UPRIGHT, VIEW } from './layout';
+import { FIELD_HEIGHT, isOnChoose, layoutFor, PAD, padAt, padButton, UPRIGHT, VIEW } from './layout';
 import { progress } from './progress';
 import { COLUMNS } from './rules';
 import { BANK, FOV, halfWidth, LONG_FOV, MIDDLE, rowsIn, uprightSight, wideSight } from './sight';
@@ -80,6 +80,21 @@ it.each(TABLETS)('has buttons of 44 px at least, off the path and away from the 
   expect(padAt(shape.width / 2, shape.height - 10, layout)).toBeNull();
   expect(layout.choose.y).toBeGreaterThanOrEqual(shape.over.right);
   expect(layout.buttons[1].y).toBeGreaterThan(shape.over.left);
+});
+
+it.each([...STAGES, [716, 336]] as const)('opens the camp with 44 px at least, and never over an arrow: %i x %i', (...stage) => {
+  // The page has its button for the help in the corner.
+  const { shape } = placeWide({ width: stage[0], height: stage[1] }, module.meta.wide!.height, { width: 48, height: 48 });
+  const layout = layoutFor(shape);
+  const px = stage[1] / shape.height;
+  const { x, width } = layout.choose;
+  const middle = x + width / 2;
+  const heights = Array.from({ length: Math.ceil(shape.height) }, (_, y) => y).filter((y) => isOnChoose(layout, middle, y));
+  expect((heights.at(-1)! - heights[0]) * px).toBeGreaterThanOrEqual(44);
+  expect(width * px).toBeGreaterThanOrEqual(44);
+  expect(20 * px).toBeGreaterThanOrEqual(12);
+  expect(heights[0]).toBeGreaterThanOrEqual(shape.over.right);
+  for (const y of heights) for (const at of [x, middle, x + width]) expect(padAt(at, y, layout)).toBeNull();
 });
 
 it.each(['2d', '3d'])('hops where the finger says on a wide box in %s', (vue) => {

@@ -58,7 +58,7 @@ export function layoutFor({ width, height, wide, over }: GameShape): Layout {
     width, height, wide,
     // Each side of the path has its button; the way ahead is under the right thumb.
     buttons: [button(false, false), button(false, true), button(true, true), button(true, false)],
-    choose: { ...CHOOSE, x: width - 134, y: over.right + 8 },
+    choose: { ...CHOOSE, x: width - 134, y: over.right + 8, height: 60 },
     counter: over.right + 8,
     camp: place(FIELD_HEIGHT),
     flat: place(FLAT_HEIGHT),
@@ -79,6 +79,10 @@ export function padAt(x: number, y: number, layout = UPRIGHT): Direction | null 
   if (y < FIELD_HEIGHT || y > VIEW.height || x < 0 || x >= VIEW.width) return null;
   return PAD[Math.floor(x / ZONE)];
 }
+
+/** The button of the camp. On a phone held flat its picture is under 44 px high: the finger has 8 units more above it and below, off the arrows. */
+export const isOnChoose = ({ wide, choose }: Layout, x: number, y: number): boolean =>
+  inside(wide ? { ...choose, y: choose.y - 8, height: choose.height + 16 } : choose, x, y);
 
 /** What is at `x`, `y` of the box, in the units of a drawing that lies in it. */
 export const within = ({ left, top, zoom }: Place, x: number, y: number) => ({ x: (x - left) / zoom, y: (y - top) / zoom });

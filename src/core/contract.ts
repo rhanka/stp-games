@@ -105,7 +105,14 @@ export interface GameContext {
   progress?: string;                // what the game kept from earlier rounds; '' the first time
   did?(action: string): void;       // tutorial only: names what the player has just achieved
   sound?(effect: SoundEffect, after?: number, note?: number): void; // plays a sound with what has just become visible, or `after` seconds later; `note`: a step of a scale, from 0 to 10
+  beat?(): MusicBeat | null;        // for a drawing only: null when no music is heard (off, not started, refused by the browser, paused). No rule may read it
 }
+
+/** The music that is heard now. `place` is in beats from the start of the bar: 0 on its first beat, 1.5 between the second and the third. */
+export interface MusicBeat { readonly tempo: number; readonly beats: number; readonly place: number }
+
+/** The beat of the game, on its own clock: the music follows it, never the other way. `now` is in beats, whole on the beat, 0 on the first of a bar. */
+export interface GamePulse { readonly tempo: number; now(): number }
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
 
@@ -155,6 +162,7 @@ export interface GameInstance {
   written?: ReadonlySignal<boolean>;
   task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never an answer that the game does not show
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
+  pulse?: GamePulse;                        // things of the game act on a beat: the music is set on it, at this tempo, which is the one of the music
   place?: string;                           // where this round takes place, for a place that has its own music: `musicAt` in look.ts
   fit?(shape: GameShape): void;             // for `meta.wide`: before the first picture and after each change of shape; until then, `meta.view`
   field?(): readonly number[];              // for `meta.wide`: outline of what is played, convex, x and y in turn, in the box; not the scenery nor the buttons
