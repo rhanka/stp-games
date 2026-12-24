@@ -293,3 +293,17 @@ describe.each(['plage', 'jungle'] as const)('two ways: %s', (circuit) => {
     }
   });
 });
+
+it('is raced to its end by the computer in Paris 1900, at the three speeds', () => {
+  const { length } = trackOf('paris1900');
+  for (const level of ['nuit', 'normal', 'fou'] as const) {
+    const race = createRace({ circuit: 'paris1900', level, seed: 4, karts: FIELD.map(([kart, pilot]) => ({ kart, pilot })) });
+    while (!isOver(race) && race.time < 400) step(race, race.karts.map(() => null));
+    expect(isOver(race), level).toBe(true);
+    expect(new Set(race.karts.map(({ rank }) => rank)).size, level).toBe(7);
+    for (const { finish, s } of race.karts) {
+      expect(s, level).toBeGreaterThan(race.laps * length);
+      expect(finish!, level).toBeLessThan({ nuit: 330, normal: 280, fou: 240 }[level]);
+    }
+  }
+}, 30_000);
