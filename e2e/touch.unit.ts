@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { VIEW_KEYS } from '../src/core/input';
 import { GENERIC_KEYS } from './driver';
-import { pauseRound, playUntilEnd, RoundEnded, touchCanvas, touchOnly, unlessEnded } from './touch';
+import { lowerShield, pauseRound, playUntilEnd, raiseShield, RoundEnded, touchCanvas, touchOnly, unlessEnded } from './touch';
 
 const BOX = { x: 10, y: 20, width: 300, height: 400 };
 /** In 3D the canvas covers the screen, and the box of the game is a part of it. */
@@ -102,6 +102,35 @@ test('counts as given the touch that ends the round, and stops its late click', 
     tapOn(canvas, link);
   });
   expect(received).not.toContain('click a');
+});
+
+test('judges each touch by itself when it stays for a whole round', async () => {
+  const raise = () => raiseShield({ selector: '.stage canvas', place: '.stage .board' });
+  raise();
+  tapOn(canvas);
+  tapOn(canvas);
+  expect(received).toHaveLength(10);
+  // A button over the canvas, for one touch only: it is told, and nothing goes through after it, not even in a round that then ends.
+  tapOn(turn);
+  tapOn(canvas);
+  ended = true;
+  tapOn(link);
+  expect(received).toHaveLength(10);
+  expect(await lowerShield()).toEqual({ stopped: 'button “”', during: true, ended: true });
+
+  // The late click of the touch that ends the round is no fault, nor is a whole touch after it.
+  ended = false;
+  raise();
+  tapOn(canvas);
+  ended = true;
+  tapOn(canvas, link);
+  expect(await lowerShield()).toEqual({ stopped: null, during: false, ended: true });
+  ended = false;
+  raise();
+  tapOn(canvas);
+  ended = true;
+  tapOn(link);
+  expect(await lowerShield()).toEqual({ stopped: 'a “Autres jeux”', during: false, ended: true });
 });
 
 test('removes the shield when the touch itself fails', async () => {
