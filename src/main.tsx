@@ -49,11 +49,14 @@ if (shares) {
   });
 }
 // The ergonomics debugger is a separate chunk that observes the drawn frames: see docs/ERGONOMICS.md.
-const debug = new URLSearchParams(location.search).get('debug');
-if (debug === 'ergo' || debug === 'ergo-data' || debug === 'images') {
+// So is the measure of the pace, for a player to photograph: `?mesure`.
+const asks = new URLSearchParams(location.search);
+const debug = asks.has('mesure') ? 'mesure' : asks.get('debug');
+if (debug === 'ergo' || debug === 'ergo-data' || debug === 'images' || debug === 'mesure') {
   try {
     const [tools, { GLRenderer }] = await Promise.all([import('./ergo/ergo'), import('./gl/renderer')]);
-    if (debug === 'images') tools.startCount(GLRenderer);
+    if (debug === 'mesure') tools.startMeter(GLRenderer);
+    else if (debug === 'images') tools.startCount(GLRenderer);
     else tools.start(GLRenderer, debug === 'ergo');
   } catch (error) {
     // It is not stored for offline play, so it can be missing. The games and the updates must still start.
