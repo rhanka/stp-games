@@ -12,6 +12,10 @@ it('has every text in both languages, and nothing left in French in the English 
   expect(english.filter((text, index) => text === french[index] || /[éèàçêô]/i.test(text))).toEqual([]);
 });
 
+it('names the button to press when the site does not answer', () => {
+  for (const { noAnswer, partNoAnswer, retry } of [fr, en]) for (const text of [noAnswer, partNoAnswer]) expect(text).toContain(retry);
+});
+
 it('writes a size the way people read it', () => {
   const plain = (text: string) => text.replace(/\s/g, ' ');
   expect([0, 12_400, 999_400, 999_600, 6_240_000, 12_000_000].map((bytes) => plain(fr.size(bytes)))).toEqual(['1 ko', '12 ko', '999 ko', '1 Mo', '6,2 Mo', '12 Mo']);

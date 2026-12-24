@@ -4,8 +4,11 @@ import { Button } from '../components';
 import { library } from '../library';
 import { texts } from './texts';
 
+/** The page has just been loaded again, or was earlier in this visit: another reload brings the same files, unless a new version is ready. */
+const isReloaded = () => (performance.getEntriesByType?.('navigation')?.[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
+
 /** What is said of a game, or of one of its parts. */
-type Words = Pick<typeof texts, 'loading' | 'notHere'>;
+type Words = Pick<typeof texts, 'loading' | 'notHere' | 'noAnswer'>;
 
 /** How far the files of a game, or of one of its parts, have come. `id` is that of the library. */
 export function Progress({ id, waiting, online, onAsk, words = texts }: { id: string; waiting: boolean; online: boolean; onAsk(): void; words?: Words }) {
@@ -29,18 +32,29 @@ export function Progress({ id, waiting, online, onAsk, words = texts }: { id: st
     );
   }
 
-  if (state.phase === 'failed' && state.reason === 'replaced') return <Reload message={texts.replaced} />;
+  if (state.phase === 'failed' && state.reason === 'replaced') return isReloaded() && !updateReady.value ? <StillAbsent onAsk={onAsk} /> : <Reload message={texts.replaced} />;
   const missing = state.phase === 'absent' || state.phase === 'failed' ? state.missing : total;
   const label = !large ? texts.retry : missing < total ? texts.resume(missing) : texts.download(total);
   return (
     <>
       {!online && <p class="notice" role="alert">{words.notHere}</p>}
       {online && state.phase === 'failed' && (
-        <p class="notice" role="alert">{state.reason === 'full' ? texts.full(state.missing) : large ? texts.offline : words.notHere}</p>
+        <p class="notice" role="alert">{state.reason === 'full' ? texts.full(state.missing) : large ? texts.offline : words.noAnswer}</p>
       )}
       {large && state.phase !== 'failed' && <p>{texts.largeGame}</p>}
       {/* The browser can be wrong about the connection: the player can always try. */}
       <Button tone="primary" onClick={onAsk}>{label}</Button>
+    </>
+  );
+}
+
+/** The file is not on the site either after a reload: this is not offered again. A new version that comes meanwhile takes this place. */
+function StillAbsent({ onAsk }: { onAsk(): void }) {
+  useEffect(lookNow, []);
+  return (
+    <>
+      <p class="notice" role="alert">{texts.stillAbsent}</p>
+      <Button tone="primary" onClick={onAsk}>{texts.retry}</Button>
     </>
   );
 }

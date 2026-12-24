@@ -1,7 +1,7 @@
 // Two tabs, two versions. The worker, the library and the opening are the real ones; the browser and the server are in memory.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameModule } from '../../core/contract';
-import { createLibrary } from '../../pwa/library';
+import { createLibrary, SILENCE } from '../../pwa/library';
 import { readShare } from '../../pwa/pack';
 import { FakeCaches, publish, readSite, sharesOf, serve, start, template, type FakeWindow, type Files, type Games } from '../../pwa/testSite';
 import type { GameCard } from '../catalogue/card';
@@ -283,4 +283,29 @@ it('says that a game does not start when its files are there and its code fails,
   expect(openings.state('small').value.phase).toBe('broken');
   await openings.enter(card('small'));
   expect(openings.state('small').value.phase).toBe('open');
+});
+
+it.each([
+  ['quick', 1000, 2],
+  ['silent', 2 * SILENCE, 1],
+])('when the connection comes back during an attempt whose failure is %s, asks again only if it was not a silence', async (_, lasts, attempts) => {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(5000);
+  const answers: ((came: boolean) => void)[] = [];
+  const openings = createOpenings({ ensure: () => new Promise((resolve) => answers.push(resolve)), isLarge: () => false, isReady: async () => true }, vi.fn(), { has: () => false, load: async () => {} });
+  const entered = openings.enter(card('small'));
+  await vi.waitFor(() => expect(answers).toHaveLength(1));
+  void openings.enterAgain(card('small'));
+  void openings.enterAgain(card('small'));
+  now.mockReturnValue(5000 + lasts);
+  answers[0](false);
+  await entered;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(answers).toHaveLength(attempts);
+  expect(openings.state('small').value.phase).toBe(attempts > 1 ? 'loading' : 'waiting');
+  // Another return asks again, whatever the attempt before was.
+  answers[1]?.(false);
+  await vi.waitFor(() => expect(openings.state('small').value.phase).toBe('waiting'));
+  void openings.enterAgain(card('small'));
+  await vi.waitFor(() => expect(answers).toHaveLength(attempts + 1));
+  now.mockRestore();
 });
