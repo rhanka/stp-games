@@ -760,6 +760,7 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
   const longest = gentle ? 0 : wide ? 1 + Math.round(level * (most - 1 + lively)) : Math.round(level * most);
   const shortest = level < 0.2 || gentle || !wide ? 1 : 2;
   const starts = parts(before);
+  const ways = starts.map((trail) => walk(before, trail));
   /** Its passages rarely fit the row before at once: it is tried again rather than another one. */
   let held: TrapKind | null = null;
   for (let attempt = 0; attempt < (debut === 'shades' ? 90 : debut ? 30 : 8); attempt++) {
@@ -790,6 +791,9 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
     dress(random, after, springs, lanternsIn(chapter), spring);
     // Whoever flies in has to reach the trail of the row, or the next spring.
     if (spring >= 0 && spring !== after.spring && !entryColumns(after).includes(spring)) continue;
+    // A passage that nobody can reach, or that leads nowhere: known at once, without a search that takes time on a phone.
+    const passes = (columns: readonly number[], lane: Lane) => lane.trap?.kind !== 'shades' || columns.some((column) => !isWall(lane.trap!, column));
+    if (!passes(entryColumns(after), lanes[lanes.length - 1]) || !ways.every((columns) => passes(columns, lanes[0]))) continue;
     // From every part of the row before: whoever lands anywhere can go on.
     if (starts.every((trail) => findCrossing({ ...before, trail }, lanes, after))) {
       if (debut) world.met++;
