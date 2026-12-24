@@ -1,6 +1,7 @@
 /** The card design, that of Solitaire: large rank and suit on the top strip, so that an overlapped card still shows both. */
 import { mix, withAlpha } from '../gl/color';
 import type { Color, Renderer, Theme } from '../gl/types';
+import { readable } from '../gl/readable';
 import { woodsOf } from '../gl/wood';
 import { type Card, isRed, rankOf, suitOf } from './cards';
 import { rankLabel } from './names';
@@ -50,7 +51,7 @@ export function drawFace(r: Renderer, card: Card, x: number, y: number, { frame,
   const label = rankLabel(rankOf(card));
   const wide = r.measureText(label, RANK_SIZE, { weight: 'bold' });
   const small = part === 'strip' ? Math.min(1, strip / 23) : 1;
-  const size = Math.max(13, RANK_SIZE * Math.min(small, RANK_WIDTH / wide));
+  const size = Math.max(readable(r, 13), RANK_SIZE * Math.min(small, RANK_WIDTH / wide));
   const middleOfStrip = STRIP * small;
   const { ivory, shades } = woodsOf(theme);
   // The card throws a thin shade on the one that it covers.

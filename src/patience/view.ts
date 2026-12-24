@@ -1,5 +1,6 @@
 /** Draws the table in 2D: the places, the cards at rest, those that move, the ones in hand and the buttons. */
 import { mix, withAlpha } from '../gl/color';
+import { readable } from '../gl/readable';
 import { drawButton, drawUndo, inkOf } from '../gl/ivory';
 import type { Color, Renderer } from '../gl/types';
 import { drawInset, woodsOf } from '../gl/wood';
@@ -126,7 +127,7 @@ function drawPlaces(r: Renderer, places: readonly Place[], { stock, cloth, line,
   drawBack(r, x, y, cursor?.pile === stock ? { color: brass, width: 4 } : null, back);
   if (stockAimed) r.rect(x + 4, y + 4, CARD.width - 8, CARD.height - 8, ivory.light, { radius: 4, stroke: 3 });
   r.circle(x + CARD.width / 2, y + CARD.height / 2, 16, ivory.face);
-  r.text(String(state.piles[stock].length), x + CARD.width / 2, y + CARD.height / 2, 15, ivory.mark, { weight: 'bold' });
+  r.text(String(state.piles[stock].length), x + CARD.width / 2, y + CARD.height / 2, Math.min(24, readable(r, 15)), ivory.mark, { weight: 'bold' });
 }
 
 /** Marks the empty places that can take the cards, and the whole pile that is aimed at: a dragged card hides part of it. */
@@ -156,26 +157,28 @@ function framesOf(r: Renderer, { state, picked, targets, aimed, cursor }: Scene)
 const ICON = { width: 18, gap: 7, margin: 8 };
 
 export function drawButtons(r: Renderer, plan: Plan, { buttons, cursor }: Pick<Scene, 'buttons' | 'cursor'>): void {
+  const most = readable(r, 16);
+  const k = most / 16;
   for (const { id, label, enabled, strong, pressed } of buttons) {
     const focused = cursor?.button === id;
     const box = plan.buttons[id];
     const look = strong ? 'strong' : enabled ? 'ready' : 'flat';
     if (id === 'undo') {
-      drawUndo(r, box, look, pressed, focused, 16, undefined, label);
+      drawUndo(r, box, look, pressed, focused, most, undefined, label);
       continue;
     }
     const cy = drawButton(r, box, look, pressed, focused);
     const color = inkOf(r.theme, look);
     // A bulb before the hint.
-    const icon = id === 'hint' ? ICON.width + ICON.gap : 0;
-    const size = Math.max(13, Math.min(16, (16 * (box.width - 2 * ICON.margin - icon)) / r.measureText(label, 16, { weight: 'bold' })));
+    const icon = id === 'hint' ? (ICON.width + ICON.gap) * k : 0;
+    const size = Math.max(readable(r, 13), Math.min(most, (most * (box.width - 2 * ICON.margin - icon)) / r.measureText(label, most, { weight: 'bold' })));
     const left = box.x + (box.width - icon - r.measureText(label, size, { weight: 'bold' })) / 2;
     r.text(label, left + icon, cy, size, color, { align: 'left', weight: 'bold' });
     if (!icon) continue;
-    const cx = left + ICON.width / 2;
-    r.circle(cx, cy - 2.5, 6.5, color, { stroke: 2.2 });
-    r.line(cx, cy + 3.5, cx, cy + 5, 5, color);
-    r.line(cx - 2, cy + 8.5, cx + 2, cy + 8.5, 2, color);
+    const cx = left + (ICON.width / 2) * k;
+    r.circle(cx, cy - 2.5 * k, 6.5 * k, color, { stroke: 2.2 * k });
+    r.line(cx, cy + 3.5 * k, cx, cy + 5 * k, 5 * k, color);
+    r.line(cx - 2 * k, cy + 8.5 * k, cx + 2 * k, cy + 8.5 * k, 2 * k, color);
   }
 }
 

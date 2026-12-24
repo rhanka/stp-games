@@ -2,7 +2,7 @@
  * What a patience is: piles of cards, and which cards go from one to another. A game gives its rules, this file gives the moves.
  * No DOM, no GL, no clock. A state is never changed in place, so undo keeps the old ones.
  */
-import { type Card, parseCards, writeCards } from './cards';
+import { type Card, PACK, parseCards, writeCards } from './cards';
 
 export interface State {
   /** The last card of a pile lies on the others. */
@@ -97,6 +97,13 @@ export function parseState(text: string): State {
 }
 export const writeState = ({ piles, down, again }: State): string =>
   `${piles.map((pile, i) => (pile.length === 0 ? '-' : down[i] ? `${writeCards(pile.slice(0, down[i]))}*${writeCards(pile.slice(down[i]))}` : writeCards(pile))).join('/')}@${again}`;
+
+/** Whether this text is one that `writeState` gives for a round on so many piles: no part is missing, and each card of the pack is there once. */
+export function isWhole(text: string, piles: number): boolean {
+  const state = parseState(text);
+  const cards = new Set(state.piles.flat());
+  return state.piles.length === piles && cards.size === PACK.length && PACK.every((card) => cards.has(card)) && writeState(state) === text;
+}
 
 /** `3.1.12`, or `s` for the stock. */
 export const writeMove = (move: Move): string => (move === 'stock' ? 's' : `${move.from}.${move.count}.${move.to}`);

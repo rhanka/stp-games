@@ -29,4 +29,5 @@ The engine of the family is in `src/patience/`. The first game that uses it is `
 - Every deal has a proof of its end. Somebody who plays without a thought wins one round in three at the most.
 - When no way is left, the game says so and shows how to stop. Undo goes back to the start.
 - A round that is left can be resumed: it is kept as its deal and its moves, so undo still goes back to the start.
+  A point ends its text: without it, or with a move that cannot be read, the round goes on a little earlier and says so. A deal that cannot be read gives a new one, and says so.
 - In the catalogue, a patience has its own box and its own place. Its categories say what one thinks of there: the pyramid is with the cards and the sums, not on the shelf of Solitaire's other category.

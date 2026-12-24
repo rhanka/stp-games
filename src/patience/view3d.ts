@@ -6,6 +6,7 @@
 import type { GameShape, InputEvent, Rect } from '../core/contract';
 import type { Renderer, Theme } from '../gl/types';
 import { hex, mix } from '../gl/color';
+import { readable } from '../gl/readable';
 import { woodsOf } from '../gl/wood';
 import { bake } from '../gl3d/bake';
 import { type BoardSize, createSeatedCamera } from '../gl3d/board/camera';
@@ -460,9 +461,11 @@ export function createView3D(table: Table): View3D {
       r.opacity(1 - camera.ink);
       if (count === 0) drawAgain(r, x, y, ivory.face);
       else {
-        r.circle(x, y, 11.5, ivory.edge);
-        r.circle(x, y, 10.5, ivory.face);
-        r.text(String(count), x, y, 13, ivory.mark, { weight: 'bold' });
+        // Never larger than the card that it lies on.
+        const size = Math.min(24, readable(r, 13));
+        r.circle(x, y, size * 0.88, ivory.edge);
+        r.circle(x, y, size * 0.8, ivory.face);
+        r.text(String(count), x, y, size, ivory.mark, { weight: 'bold' });
       }
       r.opacity(1);
     },

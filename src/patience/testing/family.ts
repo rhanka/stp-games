@@ -1,14 +1,17 @@
 /** What every patience must pass: the quality floor of docs/GAME_FACTORY.md that a machine can measure. A game calls it in its own test. */
+import { effect } from '@preact/signals';
 import { describe, expect, it } from 'vitest';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, darkTestTheme, press, tap, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
 import { shade } from '../../gl3d/moods';
 import { createRecordingRenderer3D, RecordingRenderer3D } from '../../gl3d/testing';
 import { INKS, PAPER, SHADED } from '../face3d';
+import { placeWide } from '../../shell/placeBoard';
 import { createPatience, packOf, type Patience, patienceGame, type PatienceInstance, seedsOf } from '../game';
 import { type Move, play, type State, targetsOf } from '../rules';
 import { createSearch } from '../search';
 import { AIM, BOTTOM, BUTTON, type ButtonId, CARD, cardY, planOf, spotAt, VIEW } from '../table';
+import { texts } from '../texts';
 import { luck, measure } from './measure';
 
 const LEVELS = [0, 1, 2];
@@ -103,6 +106,48 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
     });
   });
 
+  describe('a screen held flat', () => {
+    const measured = createRecordingRenderer();
+    it.each([[568, 320], [640, 360], [740, 360], [844, 390], [1024, 768], [1280, 800]])('of %i x %i has buttons of 44 px, words of 12 px, and nothing under the page', (across, tall) => {
+      for (const lesson of [false, true]) {
+        // The buttons of a view that turns: src/shell/ViewControls.tsx.
+        const column = { width: 100, height: tall < 400 ? 228 : 140 };
+        const { shape, scale } = placeWide({ width: across - 24, height: tall - 24 - (lesson ? 60 : 0) }, module.meta.wide!.height, column, !lesson);
+        const game = started({ vue: '2d' });
+        game.fit!(shape);
+        const r = Object.assign(createRecordingRenderer(shape), { pixels: scale });
+        game.render(r);
+        const { buttons, places: seen, stretch, middle } = planOf(places, shape, scale);
+        for (const [id, box] of Object.entries(buttons)) {
+          expect(Math.min(box.width, box.height) * scale, id).toBeGreaterThanOrEqual(43.99);
+          expect(box.y).toBeGreaterThanOrEqual(shape.over.left);
+          expect(box.y + box.height).toBeLessThanOrEqual(shape.height);
+          if (box.x + box.width > shape.width - column.width / scale) expect(box.y * scale).toBeGreaterThanOrEqual(shape.over.right * scale - 8.01);
+          // The table is between them.
+          expect(box.x + box.width <= middle - 178 * stretch || box.x >= middle + 178 * stretch).toBe(true);
+        }
+        expect(buttons.undo.x === buttons.hint.x ? buttons.hint.y + buttons.hint.height < buttons.undo.y : buttons.undo.x + buttons.undo.width < buttons.hint.x).toBe(true);
+        expect(seen.every(({ x }) => x >= 0 && x + CARD.width <= shape.width)).toBe(true);
+        const words = r.calls.filter(({ method }) => method === 'text');
+        expect(words.length).toBeGreaterThan(3);
+        for (const { args } of words) expect((args[3] as number) * scale, String(args[0])).toBeGreaterThanOrEqual(11.99);
+        for (const word of Object.values(texts.buttons)) expect(measured.measureText(word, 12 / scale, { weight: 'bold' })).toBeLessThan(buttons.hint.width);
+        // The drawing and the finger agree.
+        tap(game, buttons.hint.x + buttons.hint.width / 2, buttons.hint.y + 2);
+        advance(game, 3);
+        expect(game.status.value).not.toBe(patience.words.start);
+      }
+    });
+  });
+
+  it('keeps its buttons at 44 px on the smallest phone, inside the box', () => {
+    for (const { y, height } of Object.values(planOf(places, { ...VIEW, wide: false }, 296 / 360).buttons)) {
+      expect((height * 296) / 360).toBeGreaterThanOrEqual(43.99);
+      expect(y).toBeGreaterThanOrEqual(BOTTOM);
+      expect(y + height).toBeLessThanOrEqual(VIEW.height);
+    }
+  });
+
   describe('a round', () => {
     it.each(['2d', '3d'])('is won by touch in %s, by the way that was found', (vue) => {
       const game = started({ vue }, 3);
@@ -154,10 +199,56 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
       expect(kept.length).toBeLessThan(1000);
       const again = create({ vue: '2d' }, 9, kept);
       expect(again.state).toEqual(game.state);
+      // Nothing was wrong: nothing is said of it.
+      expect(again.status.value).toBe(patience.words.start);
       for (const _ of some) press2D(again, 'undo');
       expect(again.state).toEqual(start);
-      // A damaged text gives what can be read of it, and never stops the page.
-      expect(create({ vue: '2d' }, 9, `${kept} 99.1.2 x`).state).toEqual(game.state);
+    });
+
+    it('says once that a kept round was damaged, and goes on from what can be read', () => {
+      const game = started({ vue: '2d' }, 5);
+      const search = createSearch(rules, game.state);
+      search.step(Infinity);
+      const states = [game.state];
+      for (const move of search.answer!.slice(0, 6)) {
+        byTouch(game, move);
+        advance(game, 0.8);
+        states.push(game.state);
+      }
+      const kept = game.saves!.value;
+      const deal = kept.indexOf('|');
+      /** All that is said, from the opening to the first gesture and after it. */
+      const open = (text: string) => {
+        const round = create({ vue: '2d' }, 9, text);
+        const said: string[] = [];
+        const stop = effect(() => { said.push(round.status.value); });
+        const { state, saves } = round;
+        const next = saves!.value;
+        advance(round, 5);
+        expect(said).toHaveLength(1);
+        press(round, 'up');
+        expect(said.at(-1)).not.toBe(said[0]);
+        stop();
+        return { state, said: said[0], next };
+      };
+      // Nothing can be read: a new deal.
+      for (const text of ['x', '|', '{}', kept.slice(0, deal - 3), kept.slice(5), kept.replace('/', ''), `9${kept}`]) {
+        const { state, said, next } = open(text);
+        expect(said, text).toBe(texts.damaged);
+        expect(state.piles.flat()).toHaveLength(52);
+        expect(next).toBe('');
+      }
+      // Cut anywhere in the moves: a position of the same round, one or more moves before.
+      for (let end = deal; end < kept.length; end++) {
+        const { state, said, next } = open(kept.slice(0, end));
+        expect(said).toBe(texts.earlier);
+        expect(states).toContainEqual(state);
+        if (next) expect(open(next)).toMatchObject({ state, said: patience.words.start });
+      }
+      // A move in the middle that is no move.
+      const broken = open(kept.replace(/(\|(?: \S+){2} )\S+/, '$199.1.2'));
+      expect(broken.said).toBe(texts.earlier);
+      expect(broken.state).toEqual(states[2]);
     });
 
     it('says so when no way is left, and can be stopped', () => {

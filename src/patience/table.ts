@@ -55,6 +55,8 @@ export interface Plan {
   /** The columns go apart from the middle, by this much, where a screen held flat leaves room for it. */
   readonly middle: number;
   readonly stretch: number;
+  /** The button in the middle takes the place of the hint, which has nothing to say then: beside a table there is room for two. */
+  readonly swaps: boolean;
 }
 /** Height of the box on a screen held flat: that of the table. docs/WIDE_SCREENS.md */
 export const WIDE = { height: 436 };
@@ -62,19 +64,23 @@ const TABLE = 7 * PITCH;
 /** What each button takes beside the table. */
 const ASIDE = 122;
 
-export function planOf(places: readonly Place[], { width, height, wide }: Pick<GameShape, 'width' | 'height' | 'wide'>): Plan {
+type Shape = Pick<GameShape, 'width' | 'height' | 'wide'> & Partial<Pick<GameShape, 'over'>>;
+/** `pixels`: CSS pixels of a unit on this screen. The buttons keep 44 of them. */
+export function planOf(places: readonly Place[], { width, height, wide, over }: Shape, pixels = 1): Plan {
   const middle = width / 2;
+  const tall = Math.max(BUTTON.height, 44 / pixels);
   if (!wide) {
-    const box = (i: number) => ({ x: LEFT + i * (BUTTON.width + 6), ...BUTTON });
-    return { width, places, buttons: { undo: box(0), middle: box(1), hint: box(2) }, middle, stretch: 1 };
+    const box = (i: number) => ({ x: LEFT + i * (BUTTON.width + 6), y: Math.min(BUTTON.y, height - tall), width: BUTTON.width, height: tall });
+    return { width, places, buttons: { undo: box(0), middle: box(1), hint: box(2) }, middle, stretch: 1, swaps: false };
   }
   const stretch = Math.max(1, Math.min(1.25, (width - 2 * ASIDE) / TABLE));
-  const size = { width: Math.min(BUTTON.width, (width - TABLE * stretch) / 2 - 8), height: BUTTON.height };
+  const size = { width: Math.min((BUTTON.width * tall) / BUTTON.height, (width - TABLE * stretch) / 2 - 8), height: tall };
   const x = (left: number) => middle + (left - VIEW.width / 2) * stretch;
-  const box = (left: number, up: number) => ({ x: left, y: height - 5 - BUTTON.height - up, ...size });
-  const right = width - 5 - size.width;
+  const y = height - 5 - tall;
+  // On a small phone the buttons of the view take all the height at the right: ours are then one over the other, at the left.
+  const hint = y < (over?.right ?? 0) - 8 / pixels ? { x: 5, y: y - tall - 8, ...size } : { x: width - 5 - size.width, y, ...size };
   return {
-    width, middle, stretch, buttons: { undo: box(5, 0), middle: box(right, BUTTON.height + 10), hint: box(right, 0) },
+    width, middle, stretch, swaps: true, buttons: { undo: { x: 5, y, ...size }, middle: hint, hint },
     places: places.map((place) => ({ ...place, x: x(place.x + CARD.width / 2) - CARD.width / 2, zone: place.zone && { ...place.zone, x: x(place.zone.x), width: place.zone.width * stretch } })),
   };
 }
