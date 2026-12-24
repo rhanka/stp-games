@@ -60,13 +60,46 @@ export function stretch(rows: string, start: number, end: number, length: number
   }).join('\n');
 }
 
+/** The same outline, where spots of four cubes at most take the colour that is the most around them: fewer boxes for a slow device. */
+export function meltSpots(voxels: Voxels): Voxels {
+  const { nx, ny, nz } = voxels;
+  const cells = voxels.cells.slice();
+  const around = (i: number): number[] => {
+    const [x, y, z] = [i % nx, Math.floor(i / nx) % ny, Math.floor(i / (nx * ny))];
+    return [x > 0 ? i - 1 : -1, x < nx - 1 ? i + 1 : -1, y > 0 ? i - nx : -1, y < ny - 1 ? i + nx : -1, z > 0 ? i - nx * ny : -1, z < nz - 1 ? i + nx * ny : -1].filter((at) => at >= 0 && voxels.cells[at] > 0);
+  };
+  const known = new Uint8Array(cells.length);
+  for (let start = 0; start < cells.length; start++) {
+    const color = voxels.cells[start];
+    if (!color || known[start]) continue;
+    const spot = [start];
+    known[start] = 1;
+    for (const i of spot) {
+      for (const next of around(i)) {
+        if (voxels.cells[next] !== color || known[next]) continue;
+        known[next] = 1;
+        spot.push(next);
+      }
+    }
+    if (spot.length > 4) continue;
+    const votes = new Uint8Array(256);
+    for (const i of spot) for (const next of around(i)) if (voxels.cells[next] !== color) votes[voxels.cells[next]]++;
+    const most = votes.indexOf(Math.max(...votes));
+    if (votes[most] > 0) for (const i of spot) cells[i] = most;
+  }
+  return { ...voxels, cells };
+}
+
+export type Seen = 'all' | 'above' | 'front';
+
 const ORDERS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] as const;
 
 /**
  * Covers the cubes with as few boxes as a simple search finds. Neighbours of one colour become one box, so their faces inside
  * are gone. A cube that nobody can see has no colour: any box may run over it, and it asks for no box of its own.
+ * `seen`: from every side, never from below, or from above and the front only, for a thing on the ground that never turns.
  */
-export function mergeVoxels({ nx, ny, nz, cells, letters }: Voxels, origin = nx / 2): Part[] {
+export function mergeVoxels({ nx, ny, nz, cells, letters }: Voxels, origin = nx / 2, seen: Seen = 'all'): Part[] {
   const size = [nx, ny, nz] as const;
   const at = (x: number, y: number, z: number) =>
     x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz ? 0 : cells[x + nx * (y + ny * z)];
@@ -74,7 +107,7 @@ export function mergeVoxels({ nx, ny, nz, cells, letters }: Voxels, origin = nx 
   for (let z = 0; z < nz; z++) {
     for (let y = 0; y < ny; y++) {
       for (let x = 0; x < nx; x++) {
-        if (at(x, y, z) && at(x - 1, y, z) && at(x + 1, y, z) && at(x, y - 1, z) && at(x, y + 1, z) && at(x, y, z - 1) && at(x, y, z + 1)) {
+        if (at(x, y, z) && at(x - 1, y, z) && at(x + 1, y, z) && (seen !== 'all' || at(x, y - 1, z)) && at(x, y + 1, z) && (seen === 'front' || at(x, y, z - 1)) && at(x, y, z + 1)) {
           hidden[x + nx * (y + ny * z)] = 1;
         }
       }
@@ -117,7 +150,11 @@ export function mergeVoxels({ nx, ny, nz, cells, letters }: Voxels, origin = nx 
     }
     return parts;
   };
-  return ORDERS.map(attempt).reduce((best, parts) => (parts.length < best.length ? parts : best));
+  const best = ORDERS.map(attempt).reduce((best, parts) => (parts.length < best.length ? parts : best));
+  if (seen === 'all') return best;
+  // A box that may run over fewer cubes sometimes ends better: the search is a simple one.
+  const whole = mergeVoxels({ nx, ny, nz, cells, letters }, origin);
+  return whole.length < best.length ? whole : best;
 }
 
 /** Runs of one colour on a flat picture of the cubes: `x`, `y` is the top left corner from the feet of the model. */

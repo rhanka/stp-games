@@ -1,10 +1,13 @@
 /** A wooden board on a checked cloth, with small wooden people for pegs. */
 import type { Theme } from '../../gl/types';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
+import { isAtRest, lightOf, putAround } from '../../tiles/around';
 import type { Shown, View } from '../../tiles/game';
+import { ease } from '../../tiles/numbers';
 import type { Board } from '../../tiles/rules';
 import { isPeg, type Pegs } from './rules';
-import { C, colorOf, drawCloth, drawFlat, ease, jumpOf } from './view2d';
+import { TEA_TIME } from './tea';
+import { C, colorOf, drawCloth, drawFlat, jumpOf } from './view2d';
 
 let looks: { theme: Theme; look: SceneLook } | null = null;
 function lookFor(theme: Theme) {
@@ -14,8 +17,8 @@ function lookFor(theme: Theme) {
     theme,
     look: {
       background: dark ? C.night : C.cloth,
-      light: dark ? [0.5, 0.85, 0.35] : [-0.55, 0.8, 0.45],
-      stage: { min: [-6, -0.6, -6.5], max: [6, 1.8, 6.5] },
+      mood: lightOf(dark, [2.1, 1.8, 1.35], [0.46, 0.46, 0.52]),
+      stage: { min: [-7, -0.6, -10], max: [7, 1.8, 8] },
       ...(dark && { lamp: { at: [-3.3, 1.7, -3.4], color: [2.6, 1.6, 0.7], reach: 5 } as const }),
       whole: true,
     },
@@ -85,6 +88,7 @@ export function pegsView(board: Board, rules: Pegs): View {
         r3.box(i * 1.5, -0.396, 0, 0.75, 0.006, 40, check, 0);
         r3.box(0, -0.392, i * 1.5, 40, 0.006, 0.75, check, 0);
       }
+      putAround(r3, board, -0.39, TEA_TIME, s.time, 7);
       r3.material('wood', 5);
       r3.box(0, -0.24, 0, width + 0.64, 0.32, height + 0.64, C.edge, 0.12);
       r3.box(0, -0.1, 0, width + 0.44, 0.16, height + 0.44, C.board, 0.07);
@@ -123,7 +127,7 @@ export function pegsView(board: Board, rules: Pegs): View {
         const isMe = cell === s.chosen;
         const hop = still ? 0 : s.joy >= 0 ? Math.abs(Math.sin(s.joy * 9.4)) * 0.3 : isMe ? 0.06 + 0.04 * Math.sin(s.time * 6) : 0;
         // Each one looks around now and then.
-        const turn = still || isMe ? 0 : 0.35 * Math.sin(s.time * 0.6 + cell * 1.7);
+        const turn = isAtRest(r3) || isMe ? 0 : 0.35 * Math.sin(s.time * 0.6 + cell * 1.7);
         drawPeg(r3, x, 0.01 + hop, z, colorOf(cell, width), { isKing: s.joy >= 0, isAwake: isMe, turn, size: isMe ? 1.08 : 1 });
         r3.shadow(x, 0.02, z, 0.7, 0.7);
       }
@@ -136,24 +140,19 @@ export function pegsView(board: Board, rules: Pegs): View {
         const left = t < 0.4 ? 1 : Math.max(0, 1 - (t - 0.4) * 2);
         if (left > 0.05) drawPeg(r3, x3(jump.over), 0.01, z3(jump.over), colorOf(jump.over, width), { size: left, turn: (1 - left) * 5 });
       }
-      // A teacup, and a candle in the evening, beside the board.
-      const [cx, cz] = [-halfX - 0.95, -halfZ + 0.4];
+      // A candle in the evening, beside the board.
+      const [cx, cz] = [-halfX - 1.1, -halfZ + 0.2];
       if (dark) {
         r3.material('enamel');
         r3.cylinder(cx, -0.34, cz, 0.42, 0.08, C.gold);
         r3.material('ceramic');
         r3.cylinder(cx, 0, cz, 0.17, 0.62, C.ring);
-        const flicker = still ? 0 : 0.03 * Math.sin(s.time * 11) + 0.02 * Math.sin(s.time * 17);
+        const flicker = isAtRest(r3) ? 0 : 0.03 * Math.sin(s.time * 11) + 0.02 * Math.sin(s.time * 17);
         r3.push();
         r3.glow(1);
         r3.cone(cx, 0.45, cz, 0.06, 0.24 + flicker, C.star);
         r3.pop();
         r3.halo(cx, 0.45, cz, 1.6 + flicker * 4, [1, 0.7, 0.3, 0.45]);
-      } else {
-        r3.material('ceramic');
-        r3.cylinder(cx, -0.36, cz, 0.55, 0.05, C.ring);
-        r3.cylinder(cx, -0.12, cz, 0.33, 0.44, C.pegs[1]);
-        r3.cylinder(cx, 0.105, cz, 0.29, 0.02, C.board);
       }
     },
     ground2d: drawCloth,

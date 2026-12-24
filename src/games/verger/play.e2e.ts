@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { answers, gameClock, TEST_LIMIT } from '../../../e2e/pace';
+import { answers, roundClock, TEST_LIMIT } from '../../../e2e/pace';
 import type { PlayFullRound } from '../../../e2e/play';
 import { unlessEnded } from '../../../e2e/touch';
-import { tied } from '../../core/words';
 import { fr } from './texts';
 
 /**
@@ -35,7 +34,7 @@ const PAIRS: readonly Pair[] = Array.from({ length: COLS * ROWS }, (_, cell): Ce
 const MOST_PAIRS = 80;
 /** What the status says of the round when it has nothing else to say: the moves that are left, then the harvest. */
 const MOVES = /^(\d+) coups?\b/;
-const [SELECTED, INVALID, HINT] = [fr.msgSelected, fr.msgInvalid, fr.msgHint].map(tied);
+const [SELECTED, INVALID, HINT] = [fr.msgSelected, fr.msgInvalid, fr.msgHint].map((text) => text.trim());
 /** Seconds of play from the answer to a good pair to the end of its fall, when nothing else follows. The game says so when there is more. */
 const FALL = 0.6;
 
@@ -48,21 +47,18 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
   await choose('2D');
   await start();
   const end = page.locator('.end');
-  const clock = await gameClock(page);
-  const until = answers(clock, (milliseconds) => page.waitForTimeout(milliseconds));
-  const read = async () => tied((await status.textContent())?.trim() ?? '');
+  const until = answers(await roundClock(page), (milliseconds) => page.waitForTimeout(milliseconds));
   let said = '';
   let over = false;
-  /** Waits for what the game says, or for the end of the round. */
-  const hear = (isAnswer: () => boolean | Promise<boolean>) => until(async () => {
-    over = await end.isVisible();
-    said = over ? '' : await read();
-    return over || isAnswer();
-  });
+  /** What the game says, or the end of the round. */
+  const hear = (text: string | null) => {
+    over = text === null;
+    said = text ?? '';
+  };
   // A long fall can end the round just before the tap: the result is judged below.
   const touch = ([col, row]: Cell) => until.touch(() => unlessEnded(tap(...centre(col, row))));
   const movesIn = (text: string) => Number(MOVES.exec(text)?.[1] ?? NaN);
-  let moves = movesIn(await read());
+  let moves = movesIn((await status.textContent()) ?? '');
 
   let waiting: Pair[] = [];
   /** The fruit that the game keeps chosen after a pair that lines up nothing. A touch beside it would be another pair. */
@@ -72,17 +68,16 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
     if (!waiting.some(([one]) => isFar(one))) waiting = [...waiting, ...PAIRS];
     const [[one, other]] = waiting.splice(waiting.findIndex(([first]) => isFar(first)), 1);
     await touch(one);
-    await hear(() => said === SELECTED);
+    hear(await until.saysOrEnds((text) => text === SELECTED));
     if (over) break;
     // The pair is refused, or it costs a move. The first of the two sentences can also leave by itself: that is no answer, nor is the hint of the game.
     await touch(other);
-    await hear(() => said === INVALID || movesIn(said) < moves || !(MOVES.test(said) || [SELECTED, HINT].includes(said)));
+    hear(await until.saysOrEnds((text) => text === INVALID || movesIn(text) < moves || !(MOVES.test(text) || [SELECTED, HINT].includes(text))));
     kept = said === INVALID ? one : null;
     if (kept || over) continue;
     moves--;
     // A touch during the fall follows its fruit to another place: the next one waits.
-    const from = await clock.played();
-    await hear(async () => MOVES.test(said) && await clock.played() >= from + FALL);
+    hear(await until.settles((text) => MOVES.test(text), FALL));
   }
   await expect(end, `No end after ${MOST_PAIRS} pairs`).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Gagné !', exact: true }), 'the round was not won').toBeVisible();

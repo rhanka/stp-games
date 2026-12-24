@@ -45,6 +45,7 @@ export interface GameMeta {
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
   wide?: { height: number };        // on a screen held flat the box is the whole stage, this high; needs `fit` and `field`: see Wide screens
+  around?: true;                    // in 2D too, an upright screen shows the place around the box: the canvas covers it, as with a scene
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
@@ -171,7 +172,7 @@ export interface GameModule {
 
 ### The look of a game
 
-`src/games/<id>/look.ts` says what the shell shows of the game around its own code. Only the build reads it: it weighs nothing in what the player downloads. Every field is optional, and so is the file; the build names, in a warning, a game without this file, without a band or without `since`.
+`src/games/<id>/look.ts` says what the shell shows of the game around its own code. Only the build reads it, and copies it on the card of the game: a few bytes in what the player downloads. Every field is optional, and so is the file; the build names, in a warning, a game without this file, without a band or without `since`.
 
 ```ts
 import type { GameLook } from '../../core/look';
@@ -258,7 +259,7 @@ export const texts = spoken({ fr, en });
 - Scores have no separator of thousands. Dates and sizes use `Intl` with `locale()`.
 - `src/shell/bothLanguages.test.ts` plays the first moments of every game in both languages: no text missing, none left in the other one as far as its lists of words can tell, a message of two lines at most.
   It limits the length of titles, options and choices, not that of rules and summaries. A title that is the same in both languages is in `src/shell/sameTitles.ts`.
-  `e2e/language.spec.ts` measures the words of the page and of the start of a round on a screen of 320 x 568, not those drawn in the scene, nor the help, the pause and the end.
+  `e2e/language.spec.ts` measures the words of the page, and `e2e/words.spec.ts` those of the start of a round, on a screen of 320 x 568, not those drawn in the scene, nor the help, the pause and the end.
 
 ## Help
 

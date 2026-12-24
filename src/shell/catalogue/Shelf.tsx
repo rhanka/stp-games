@@ -9,6 +9,7 @@ import { texts as ratingTexts } from '../ratings/texts';
 import { searchHref } from '../router';
 import { groundOf } from '../theme/painted';
 import type { GameCard } from './card';
+import { takeArrival } from './cards';
 import { type FirstRow, firstShelves } from './firstPart';
 import { GameBox } from './GameBox';
 import { shelves, type ShelfRow, unseen } from './organise';
@@ -30,11 +31,9 @@ export function Shelf({ games, outline = null }: { games: readonly GameCard[]; o
   useFirstPagePlace();
   useOpenings();
 
-  const waited = useRef(outline !== null);
+  // Also when they came while the player was in a game.
   useEffect(() => {
-    if (outline || !waited.current) return;
-    waited.current = false;
-    setNews(texts.allHere(games.length));
+    if (!outline && takeArrival()) setNews(texts.allHere(games.length));
   }, [outline]);
 
   // The shelf of the pins comes, grows or goes above the button just pressed: the page follows, so that nothing moves under the finger.

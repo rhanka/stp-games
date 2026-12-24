@@ -14,7 +14,8 @@ import { drawModel, type Model, paint, weightOf } from './art/model';
 import { crowned } from './art/hats';
 import { GIANTS } from './art/giants';
 import { buildKite, drawKite, RARE_PAINT, SEED } from './art/rare';
-import { build, buildFar, buildRig, type BuiltRig, createPose, drawRig, type Look, paintRig, resetPose, weighRig } from './art/twin';
+import type { Seen } from './art/voxels';
+import { build, buildFar, buildPlain, buildRig, type BuiltRig, createPose, drawRig, type Look, paintRig, resetPose, weighRig } from './art/twin';
 import { drawSpeck, isTrail, weighShock } from './effects';
 import { chapterAt } from './chapters';
 import type { HeroId } from './heroes';
@@ -49,7 +50,6 @@ const { lead: LEAD } = BASE;
 const RUSH = 0.7;
 /** The whole screen of a phone: rows ahead of the target and behind it, metres of ground on each side, part of the way to the side. */
 const NEAR = { sight: nearSight(VIEW.width, FIELD_HEIGHT), ahead: 12, behind: 8.5, side: 9, aside: 0.8 } as const;
-const FULL_SCREEN: boolean = false;
 /** Part of the way to the side that the camera follows. */
 const ASIDE = 0.09;
 /** Under a kite the camera goes up with the hero, looks further ahead and more from above. */
@@ -63,6 +63,9 @@ export const sightAt = (ahead: number, { distance, pitch, spread }: Sight = LONG
 const DISTANT = 3.5;
 /** Triangles left to the things on the rows, and to a giant. The ground with its usual marks, the hero, the air and the effects take less than 20,000 more. */
 const LOAD = 33_000;
+
+/** Triangles of the things of one row, above which a slow device draws them plain on a full screen. */
+const CROWDED = 700;
 
 const BOTTOM = -0.6;
 /** Milestones stand beside the first column, above the carts, and lean back to face the camera. */
@@ -111,6 +114,8 @@ export const TURN: Record<Direction, number> = { up: Math.PI / 2, left: Math.PI,
 type Scenery = 'all' | 'half' | 'edge';
 
 interface Built {
+  prop: Prop;
+  seen: Seen;
   model: Model;
   /** For the far rows, then for all of them under a flight. */
   lean: Model;
@@ -147,32 +152,33 @@ const floatKey = (size: number, dives: boolean) => size * 100 + (dives ? 1 : 0);
 const KIND_LIST: readonly Kind[] = [1, 2, 3];
 
 function buildModels(data: WorldData, look: Look, hero: HeroId, hat: HatId | null): Models {
-  const make = (prop: Prop): Built => {
-    const model = build(prop, look);
+  /** The camera stands in front of the things, and above them. Only what goes both ways is turned around. */
+  const make = (prop: Prop, seen: Seen = 'front'): Built => {
+    const model = build(prop, look, seen);
     const lean = buildFar(prop, look, model);
     const high = buildFar(prop, look, model, true);
     // A pool of light is one more disc.
     const pool = prop.glow ? 60 : 0;
-    return { model, lean, high, weights: [weightOf(model) + pool, weightOf(lean) + pool, weightOf(high) + pool], shade: prop.shade, glow: prop.glow ?? 0 };
+    return { prop, seen, model, lean, high, weights: [weightOf(model) + pool, weightOf(lean) + pool, weightOf(high) + pool], shade: prop.shade, glow: prop.glow ?? 0 };
   };
   const carts = new Map<number, Built>();
   const floats = new Map<number, Built>();
   for (const belt of data.course.belts ? [false, true] : [false]) {
-    for (const size of CART_SIZES) for (const kind of KIND_LIST) carts.set(cartKey(size, kind, belt), make(data.cart(size, kind, belt)));
+    for (const size of CART_SIZES) for (const kind of KIND_LIST) carts.set(cartKey(size, kind, belt), make(data.cart(size, kind, belt), 'above'));
   }
   for (const dives of data.course.dives ? [false, true] : [false]) {
-    for (const size of LOG_SIZES) floats.set(floatKey(size, dives), make(data.float(size, dives)));
+    for (const size of LOG_SIZES) floats.set(floatKey(size, dives), make(data.float(size, dives), 'above'));
   }
   return {
     blocks: { 1: make(data.blocks[1]), 2: make(data.blocks[2]), 3: make(data.blocks[3]) },
     carts,
     floats,
-    decor: data.decor.map(make),
-    sides: data.sides.map(make),
-    behind: data.behind.map(make),
-    far: data.far.map(make),
+    decor: data.decor.map((prop) => make(prop)),
+    sides: data.sides.map((prop) => make(prop)),
+    behind: data.behind.map((prop) => make(prop)),
+    far: data.far.map((prop) => make(prop)),
     spring: make(data.spring),
-    traps: Object.fromEntries(Object.entries(data.traps).map(([kind, prop]) => [kind, make(prop)])),
+    traps: Object.fromEntries(Object.entries(data.traps).map(([kind, prop]) => [kind, make(prop, 'all')])),
     wall: data.wall ? make(data.wall) : null,
     lantern: make(LANTERN),
     flyer: buildRig(data.flyer.rig, look),
@@ -219,8 +225,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const { data, look, stage, texts, record, trail } = init;
   let { hero, hat } = init;
   const cubes = look === 'pixels';
-  /** The lively pace on the full screen of a phone: not offered yet, it is still too heavy for a slow device. */
-  const full = FULL_SCREEN && cubes && world.pace === 'vif';
+  /** The lively pace on the full screen of a phone. */
+  const full = cubes && world.pace === 'vif';
   const slant = ((init.slant ?? SLANT) * Math.PI) / 180;
   /** Of an upright box. In a wide one, the path of the long lens hardly gets narrower far away: it leaves a little more room to the buttons. */
   const base = cubes ? LONG : BASE;
@@ -234,18 +240,25 @@ export function createView3D(world: World, init: ViewInit): View3D {
   let landSide = landWidth();
   /** On the ground, from the hero to the target: what this box takes from the upright one. */
   let nearer = LEAD - sight.lead;
+  /** The whole box over the field above the buttons, for a world that goes on under them: the renderer stops a scene where its area ends. */
+  const taller = () => (filled() ? VIEW.height / FIELD_HEIGHT : 1);
+  /** The field keeps its place: what is more is below. */
+  const lift = () => {
+    camera.views[0].projection[9] = 1 / taller() - 1;
+  };
   const cameraFor = () => createPerspectiveCamera(layout, {
-    area: { x: 0, y: 0, width: layout.width, height: layout.wide ? layout.height : FIELD_HEIGHT },
+    area: { x: 0, y: 0, width: layout.width, height: layout.wide ? layout.height : FIELD_HEIGHT * taller() },
     target: [MIDDLE, 0, -sight.lead],
     distance: sight.distance,
     pitch: sight.pitch,
     yaw: yaw(),
-    fov: sight.fov,
+    fov: 2 * Math.atan(Math.tan(sight.fov / 2) * taller()),
     near: sight.distance * 0.4,
     far: sight.distance + (full ? 40 : 24),
     speed: 7,
   });
   let camera = cameraFor();
+  lift();
   const models = buildModels(data, look, hero, hat);
   const pose = createPose();
   const wings = createPose();
@@ -294,8 +307,21 @@ export function createView3D(world: World, init: ViewInit): View3D {
     }
     return models.giant;
   };
+  /** The cubes that fly turn over: they need the ones that nobody sees on the ground. Made when the first one goes. */
+  const toys = new Map<Built, Model>();
+  const inTheAir = (built: Built, near: boolean): Model => {
+    if (!cubes) return near ? built.lean : built.high;
+    let toy = toys.get(built);
+    if (!toy) {
+      toys.set(built, (toy = build(built.prop, look)));
+      paint(toy, tones.colorOf);
+    }
+    return toy;
+  };
   const useTheme = (next: Theme) => {
     theme = next;
+    toys.clear();
+    plains.clear();
     tones = createTones(data, next, cubes);
     dark = mix(tones.bank, BLACK, 0.62);
     const { meadow, special } = tones.ground;
@@ -354,7 +380,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const shows = (x: number, z: number, wide = 1, tall = 0): boolean => {
     if (!filled()) return true;
     projectWith(toScreen, camera.views[0].area, x, 0, z, point);
-    const reach = (wide / 2 + 0.6) * UNIT;
+    const reach = (wide / 2 + 0.3) * UNIT;
     return point[0] > edges.left - reach && point[0] < edges.right + reach && point[1] > edges.top - reach && point[1] < edges.bottom + reach + tall * UNIT * 0.55;
   };
 
@@ -371,17 +397,39 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (shade[0] > 0) cast(r3, x, y, z, shade[0], shade[1], shade[2]);
     if (glow > 0) {
       r3.cylinder(x, y + 0.01, z, glow, 0.012, tones.glow);
-      r3.cylinder(x, y + 0.02, z, glow * 0.55, 0.012, tones.glow);
+      if (!isPlain(-z)) r3.cylinder(x, y + 0.02, z, glow * 0.55, 0.012, tones.glow);
     }
   };
 
-  const put = (r3: Renderer3D, { model, lean, high, shade, glow }: Built, x: number, y: number, z: number, turned = false, raised = 0) => {
+  const plains = new Map<Built, Model>();
+  const plainOf = (built: Built): Model => {
+    let plain = plains.get(built);
+    if (!plain) {
+      plains.set(built, (plain = buildPlain(built.prop, built.seen)));
+      paint(plain, tones.colorOf);
+    }
+    return plain;
+  };
+  /**
+   * On a full screen, a slow device draws the crowded rows without the small spots of their things. A row is judged once, alone and before it is seen: it never
+   * changes under the eyes of the player.
+   */
+  const crowded = new Map<number, boolean>();
+  const isPlain = (index: number): boolean => {
+    if (!filled() || index < 0 || sceneryOf(index) !== 'edge') return false;
+    let plain = crowded.get(index);
+    if (plain === undefined) crowded.set(index, (plain = weigh(index, 0) > CROWDED));
+    return plain;
+  };
+
+  const put = (r3: Renderer3D, built: Built, x: number, y: number, z: number, turned = false, raised = 0) => {
+    const { model, lean, high, shade, glow } = built;
     if (!shows(x, z, Math.max(shade[0], 2 * glow), shade[2])) return;
     drawFoot(r3, shade, glow, x, y, z);
     r3.push();
     r3.translate(x, y + raised, z);
     if (turned) r3.rotateY(Math.PI);
-    drawModel(r3, above || -z > distant ? high : -z > detailed ? lean : model);
+    drawModel(r3, isPlain(-z) ? plainOf(built) : above || -z > distant ? high : -z > detailed ? lean : model);
     r3.pop();
   };
 
@@ -492,7 +540,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     let sum = giantWeight + shock;
     for (let i = 0; i < world.thrown.length; i++) {
       const toy = isFlying(world.thrown[i]) ? toyOf(world.thrown[i]) : null;
-      if (toy) sum += toy.weights[isNew(i) ? 1 : 2];
+      if (toy) sum += weightOf(inTheAir(toy, isNew(i)));
     }
     return sum;
   };
@@ -633,7 +681,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
         put(r3, models.blocks[block], column, y, z);
         continue;
       }
-      if (column === meadow.spring || column === meadow.lantern || column === meadow.gift?.column || index > detailed) continue;
+      if (column === meadow.spring || column === meadow.lantern || column === meadow.gift?.column || index > detailed || isPlain(index)) continue;
       const seed = scatter(index, column);
       if (seed % 3 !== 0) continue;
       const { model } = models.decor[seed % models.decor.length];
@@ -674,7 +722,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const out = COLUMNS / 2 + 1.9;
     if (filled()) {
       // The land on both sides, a thing here and there.
-      for (let side = -1; side <= 1; side += 2) for (let step = 1; step < NEAR.side; step++) {
+      for (let side = -1; side <= 1; side += 2) for (let step = 1; step < NEAR.side && !isPlain(index); step++) {
         const built = besides(index, side, step);
         if (built) put(r3, built, MIDDLE + side * (COLUMNS / 2 + step + 0.5), y, z);
       }
@@ -1034,7 +1082,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       if (backwards) r3.rotateY(Math.PI);
       r3.scale(toss.size);
       r3.translate(0, -0.35, 0);
-      drawModel(r3, isNew(i) ? built.lean : built.high);
+      drawModel(r3, inTheAir(built, isNew(i)));
       r3.pop();
     }
   };
@@ -1134,6 +1182,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (aloft === turned) return;
     turned = aloft;
     camera.turnTo(yaw(), sight.pitch + HIGH.pitch * aloft);
+    lift();
   };
 
   return {
@@ -1143,6 +1192,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       nearer = LEAD - sight.lead;
       landSide = landWidth();
       camera = cameraFor();
+      lift();
       camera.moveTo(goalX(), goalY(), goalZ(stage.rush));
       turned = 0;
       turnCamera();

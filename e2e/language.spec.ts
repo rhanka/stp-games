@@ -1,49 +1,19 @@
-// Both languages on the smallest screen: the language of the browser, the choice in the settings, and the places of every title and button.
-import type { Page } from '@playwright/test';
+// Both languages on the smallest screen: the language of the browser, the choice in the settings, and the places of every title and button. The first words of
+// each round are in words.spec.ts.
 import type { Language } from '../src/core/i18n';
 import { SAME_TITLES } from '../src/shell/sameTitles';
-import { ids, inRun } from './catalogue';
+import { ids } from './catalogue';
 import { settled } from './driver';
 import { expect, test } from './fixtures';
+import { cut, smallest } from './places';
 import { titlesOf } from './titles';
 
-test.use({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+test.use(smallest);
 
 const SITE = {
   fr: { locale: 'fr-CA', title: 'Jeux en famille', play: 'Jouer', settings: 'Réglages des parents' },
   en: { locale: 'en-CA', title: 'Family games', play: 'Play', settings: 'Parent settings' },
 } as const;
-
-/** The words that go past the screen or past their own place, sideways or behind an edge that hides them. */
-const cut = (page: Page) => page.evaluate(() => {
-  const wrong = new Set<string>();
-  const wide = document.documentElement.scrollWidth;
-  if (wide > window.innerWidth) wrong.add(`the page is ${wide} px wide`);
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const own = node.parentElement!;
-    // For screen readers only.
-    if (!node.textContent!.trim() || !own.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || own.closest('.visually-hidden, script, style') || own.getBoundingClientRect().width === 1) continue;
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    const rows = [...range.getClientRects()].filter(({ width }) => width > 0);
-    const say = (what: string) => wrong.add(`${node!.textContent!.trim()}: ${what}`);
-    let near = true; // until the first ancestor with a box of its own
-    for (let around: Element | null = own; around && around !== document.documentElement; around = around.parentElement) {
-      const { display, overflowX, overflowY } = getComputedStyle(around);
-      if (display === 'inline' || display === 'contents') continue;
-      const box = around.getBoundingClientRect();
-      if ((near || overflowX !== 'visible') && rows.some(({ left, right }) => left < box.left - 1 || right > box.right + 1)) {
-        // A row that slides under the finger.
-        if (!/auto|scroll/.test(overflowX)) say(`sticks out of its ${around.className || around.tagName}`);
-        break;
-      }
-      if (/hidden|clip/.test(overflowY) && rows.some(({ top, bottom }) => top < box.top - 3 || bottom > box.bottom + 3)) say(`hidden by its ${around.className || around.tagName}`);
-      near = false;
-    }
-  }
-  return [...wrong];
-});
 
 for (const language of ['fr', 'en'] as const satisfies readonly Language[]) {
   test.describe(language, () => {
@@ -75,24 +45,6 @@ for (const language of ['fr', 'en'] as const satisfies readonly Language[]) {
         await expect(page.locator('h1'), `the page of ${id}`).toContainText(titles[language]);
         await expect(page.getByRole('button', { name: play, exact: true })).toBeEnabled();
         wrong.push(...(await cut(page)).map((what) => `${id}: ${what}`));
-      }
-      expect(wrong).toEqual([]);
-    });
-
-    // Two halves, so that each one ends well within its time on a slow runner.
-    for (const half of [0, 1]) test(`holds the first words of a round of the games of this run, half ${half + 1}`, async ({ page }) => {
-      const wrong: string[] = [];
-      for (const id of inRun.filter((_, i) => i % 2 === half)) {
-        await page.goto(`./#/jeu/${id}`);
-        const start = page.getByRole('button', { name: play, exact: true });
-        await expect(start).toBeEnabled();
-        await settled(page); // a press that comes too soon after the page is not one
-        await start.tap();
-        await expect(page.locator('canvas').first()).toBeVisible();
-        await settled(page);
-        wrong.push(...(await cut(page)).map((what) => `${id}: ${what}`));
-        await page.goto('./#/');
-        await expect(page.locator('a.card h3').first()).toBeVisible();
       }
       expect(wrong).toEqual([]);
     });

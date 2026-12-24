@@ -934,6 +934,12 @@ input.g-field {
   font: 700 1.0625rem/1.4375rem var(--st-semantic-game-font-label);
 }
 
+/* A level of two words takes two lines. */
+.g-level .g-plate {
+  line-height: 1.1875rem;
+  text-align: center;
+}
+
 /* One to three small stars under the word of a level. */
 .g-rank {
   display: flex;
@@ -1056,21 +1062,22 @@ input.g-field {
     max-width: none;
   }
 
-  form:has(.g-scene) {
-    background: var(--st-semantic-game-room-shade);
-  }
-
+  /* The place goes to both edges: its picture is soft, and can be as wide as the screen while its ground stays under the feet of the characters. Their shadows keep
+     their size, and end softly, for no edge of the screen cuts them here. */
   .g-scene {
-    max-width: calc(max(40rem, 100vh) * .5625);
-    margin-inline: auto;
+    --g-edge: linear-gradient(90deg, #000 93%, transparent);
+    --g-left: -50vw;
   }
 
-  .g-scene::after {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: linear-gradient(90deg, var(--st-semantic-game-room-shade), transparent 15% 85%, var(--st-semantic-game-room-shade));
-    content: "";
+  .g-scene .g-bar {
+    padding-inline: max(.75rem, 50vw - 30rem);
+  }
+
+  .g-place::before {
+    --g-q: max(var(--g-p), (var(--g-h) - 11.5rem) * .585, 56vw);
+
+    left: var(--g-left);
+    width: 100vw;
   }
 }
 
@@ -1336,5 +1343,146 @@ a.g-slab:active,
   .g-part {
     font-size: 1rem;
     line-height: 1.1875rem;
+  }
+}
+
+/* On a wide screen, larger parts, side by side in the whole width. */
+@media (min-width: 40rem) {
+  .g-parts {
+    grid-auto-columns: minmax(9.25rem, 16rem);
+    gap: .875rem;
+    max-width: 62rem;
+  }
+
+  .g-scene:has(.g-parts) {
+    --g-w: clamp(16.75rem, (var(--g-h) - 30rem) * 1.34, var(--g-p));
+  }
+}
+
+@media (min-width: 40rem) and (min-height: 46rem) {
+  .g-scene:has(.g-parts) {
+    --g-w: clamp(16.75rem, (var(--g-h) - 34.5rem) * 1.34, var(--g-p));
+  }
+}
+
+/* A phone held flat: the levels stand on the right, from the top to the button, and the rest is on the left. Everything is in the screen. */
+@media (min-width: 40rem) and (max-height: 39.99rem) {
+  /* Nothing to touch under a notch: only the scenery goes there. */
+  .g-scene {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+
+  /* No level to choose: one column is enough. */
+  .g-scene:not(:has(.g-level, .g-slabs)) {
+    min-height: max(20rem, 100vh);
+    min-height: max(20rem, 100svh);
+  }
+
+  .g-scene:has(.g-level, .g-slabs) {
+    --g-w: clamp(15rem, (var(--g-h) - 11rem) * 1.34, 24rem);
+    --g-side: calc(var(--g-w) + 1rem);
+    --g-left: calc(var(--g-side) / 2 + env(safe-area-inset-right) - 100vw);
+
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr) var(--g-side);
+    min-height: max(20rem, 100vh);
+    min-height: max(20rem, 100svh);
+  }
+
+  .g-scene:has(.g-slabs) {
+    --g-w: 23rem;
+  }
+
+  .g-parts {
+    grid-auto-columns: minmax(8.5rem, 16rem);
+    gap: .625rem;
+  }
+
+  .g-level .g-plate {
+    width: calc(100% - .25rem);
+    font-size: .9375rem;
+  }
+
+  .g-scene:has(.g-level, .g-slabs) > .g-bar {
+    position: relative;
+    z-index: 3;
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+
+  .g-scene:has(.g-level, .g-slabs) > .g-name {
+    grid-row: 2;
+    grid-column: 1;
+    align-content: center;
+  }
+
+  /* The name of the game is beside the way back, over its parts. */
+  .g-scene:has(.g-level) > .g-name:has(.g-parts) {
+    align-content: start;
+    margin-top: -3.375rem;
+  }
+
+  .g-name:has(.g-parts) > .g-title {
+    display: grid;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 3rem;
+    padding-left: 3.5rem;
+  }
+
+  .g-scene:has(.g-level, .g-slabs) > :is(.g-level, .g-slabs) {
+    grid-row: 1 / 4;
+    grid-column: 2;
+    align-self: end;
+  }
+
+  /* Under the buttons of the bar, on two columns: all of them stay above the button that starts. */
+  .g-scene:has(.g-level, .g-slabs) > .g-slabs {
+    grid-row: 2 / 4;
+  }
+
+  .g-slabs:not(.g-many) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: 1rem;
+  }
+
+  /* Seven choices or more: three columns. */
+  .g-scene:has(.g-slabs:not(.g-ladder) > :nth-of-type(7)) {
+    --g-w: 26rem;
+  }
+
+  .g-slabs:not(.g-ladder):has(> :nth-of-type(7)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .g-slabs .g-plate {
+    height: 100%;
+    padding-inline: .5rem;
+    font-size: 1.0625rem;
+    line-height: 1.25rem;
+  }
+
+  .g-scene:has(.g-level, .g-slabs) > .g-place {
+    left: 50%;
+    grid-row: 1 / 4;
+    grid-column: 2 / 3; /* without its end, the area would go under the notch */
+  }
+
+  .g-scene:has(.g-level, .g-slabs) > .g-chips {
+    grid-row: 3;
+    grid-column: 1;
+  }
+
+  .g-scene .g-level {
+    padding-top: 0;
+  }
+
+  .g-scene .g-level legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

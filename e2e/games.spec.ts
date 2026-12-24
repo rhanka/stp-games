@@ -3,6 +3,7 @@ import { ids, played as lists } from './catalogue';
 import { DRAWN_LIMIT, Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
 import { drafts, fullRounds, otherViews, phone, roundOf } from './games';
+import { TEST_LIMIT } from './pace';
 import { runsOnce, WITNESS } from './selection';
 
 const played = lists.games;
@@ -86,6 +87,7 @@ test.describe('full round', () => {
   for (const [id, play] of fullRounds) {
     if (!played.includes(id)) continue;
     test(id, async ({ page }) => {
+      test.setTimeout(TEST_LIMIT); // each script limits the time of play by itself
       const driver = new Driver(page, 'phone', id);
       await driver.open(drafts);
       await play(roundOf(page, driver));

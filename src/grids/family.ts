@@ -4,7 +4,7 @@ import type { GameModule } from '../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, freshObjects, press, tap } from '../core/testing';
 import { createRecordingRenderer3D } from '../gl3d/testing';
 import { placeWide } from '../shell/placeBoard';
-import type { GridGame } from './game';
+import type { GridGame, Sheet } from './game';
 import { boardOf, cellRect, layoutFor, stoneOf, UPRIGHT, VIEW } from './layout';
 import { LEVELS, type Puzzle } from './logic';
 import { hintWidth, linesOfText } from './panel';
@@ -54,6 +54,27 @@ export function testFamily<P extends Puzzle>(game: GridGame<P>, module: GameModu
       expect(round.outcome.value!.message.length).toBeGreaterThan(8);
     });
 
+    it('always answers who asks for a hint, whatever is left to find', () => {
+      type Inside = { sheet: Sheet<P>; helped: boolean };
+      for (const niveau of LEVELS) {
+        const start = openGrid(module, { niveau }) as unknown as Inside;
+        const { solution, given } = start.sheet.puzzle;
+        // Where rows are tries, only the row under way is in hand.
+        if (given) continue;
+        for (let missing = 0; missing < solution.length; missing++) {
+          const round = openGrid(module, { niveau });
+          const { sheet } = round as unknown as Inside;
+          solution.forEach((value, at) => { sheet.values[at] = at === missing ? -1 : value; });
+          if (Array.from({ length: game.parts(sheet.puzzle) }, (_, part) => game.isRight(sheet.puzzle, sheet.values, part)).every(Boolean)) continue;
+          expect((round as unknown as Inside).helped).toBe(false);
+          tap(round, ...middleOf(UPRIGHT.buttons[1]));
+          expect(sheet.hint?.cells.some(({ at }) => at === missing), `${niveau}, cell ${missing}`).toBe(true);
+          expect(sheet.hint!.text).not.toBe('');
+          expect((round as unknown as Inside).helped).toBe(true);
+        }
+      }
+    });
+
     it('has a tutorial that can be played, in both views', () => {
       expect(checkTutorial(module)).toEqual([]);
     });
@@ -61,7 +82,7 @@ export function testFamily<P extends Puzzle>(game: GridGame<P>, module: GameModu
     it('explains each deduction in two lines at the most upright, and in the column of a flat screen', () => {
       const measured = { measureText: (value: string, size: number) => [...value].length * size * LETTER };
       const over = { left: 100, right: 180 };
-      for (const text of hints) {
+      for (const text of [...hints, texts.left]) {
         expect(linesOfText(measured, text, UPRIGHT.hintSize, hintWidth(UPRIGHT)).length, text).toBeLessThanOrEqual(2);
         for (const width of [618, 744, 830]) {
           const layout = layoutFor({ width, height: VIEW.height, wide: true, over });
