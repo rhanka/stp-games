@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Action, GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { STEP, advance, createEar, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
+import { STEP, advance, costsOf, createEar, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
 import { WIN_SECONDS, createSudoku, type SudokuGame, type SudokuInit } from './game';
 import { drawPuzzle, levelsOf } from './grids';
 import sudoku from './index';
@@ -644,18 +644,14 @@ describe('options and time', () => {
   });
 
   it('is ready at its creation, in less than a frame, and no update takes 4 ms', () => {
-    const fastest = (play: () => void) => Math.min(...Array.from({ length: 5 }, () => {
-      const start = performance.now();
-      play();
-      return performance.now() - start;
-    }));
+    const cost = (play: () => void) => costsOf((measure) => measure(play), 5)[0];
     for (const size of SIZES) {
       for (const level of levelsOf(size)) {
         const context = () => createTestContext({ seed: 11, meta: sudoku.meta, options: { size: String(size), [`level${size}`]: level } });
-        expect(fastest(() => sudoku.create(context())), `create ${size} ${level}`).toBeLessThan(16);
+        expect(cost(() => sudoku.create(context())), `create ${size} ${level}`).toBeLessThan(16);
         const game = sudoku.create(context()) as SudokuGame;
         expect(game.state.grid.some(Boolean)).toBe(true);
-        expect(fastest(() => game.update(STEP)), `update ${size} ${level}`).toBeLessThan(4);
+        expect(cost(() => game.update(STEP)), `update ${size} ${level}`).toBeLessThan(4);
       }
     }
   });
