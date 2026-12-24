@@ -43,15 +43,21 @@ const countIn = (values: ArrayLike<number>, line: readonly number[], value: numb
 export const wetIn = (values: ArrayLike<number>, line: readonly number[]): number => countIn(values, line, WATER);
 export const isRight = ({ lines, clues }: Ponds, values: ArrayLike<number>, part: number): boolean => wetIn(values, lines[part]) === clues[part];
 
-/** Too much water in a line, or too many dry cells for its number. */
+/** Every line with too much water, or with too many dry cells for its number. The words are those of the first one. */
 export function faultIn({ rows, lines, clues }: Ponds, values: ArrayLike<number>): { parts: number[]; cells?: number[]; text: string } | null {
-  for (let part = 0; part < lines.length; part++) {
-    const line = lines[part];
-    const isRow = part < rows;
-    if (wetIn(values, line) > clues[part]) return { parts: [part], text: isRow ? texts.bad.row : texts.bad.column };
-    if (line.length - countIn(values, line, DRY) < clues[part]) return { parts: [part], cells: line.filter((at) => values[at] === DRY), text: isRow ? texts.bad.dryRow : texts.bad.dryColumn };
-  }
-  return null;
+  const parts: number[] = [];
+  const cells = new Set<number>();
+  let text = '';
+  lines.forEach((line, part) => {
+    const flooded = wetIn(values, line) > clues[part];
+    if (!flooded && line.length - countIn(values, line, DRY) >= clues[part]) return;
+    parts.push(part);
+    if (!flooded) for (const at of line) if (values[at] === DRY) cells.add(at);
+    const { row, column, dryRow, dryColumn } = texts.bad;
+    text ||= part < rows ? (flooded ? row : dryRow) : flooded ? column : dryColumn;
+  });
+  if (parts.length === 0) return null;
+  return cells.size > 0 ? { parts, cells: [...cells], text } : { parts, text };
 }
 
 // Deductions -------------------------------------------------------------------------------------------------------

@@ -3,6 +3,7 @@ import { t } from '../learning/texts';
 import { library } from '../library';
 import { texts } from '../loading/texts';
 import type { CardMeta } from './card';
+import { agesOf } from './age';
 import { categoryLabels, FOR_TWO, isEducational } from './organise';
 import { texts as catalogueTexts } from './texts';
 
@@ -17,8 +18,10 @@ export const EducationalIcon = () => (
 
 /** "À deux" is left out: the number of players already says it. */
 export function GameTags({ meta }: { meta: CardMeta }) {
+  const ages = agesOf(meta);
   return (
     <span class="game-tags">
+      {ages && <Tag>{ages}</Tag>}
       {isEducational(meta) && <Tag><EducationalIcon />{t().tag}</Tag>}
       <DownloadTag id={meta.id} />
       <Tag>{playersOf(meta)}</Tag>

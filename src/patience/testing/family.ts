@@ -5,6 +5,7 @@ import { advance, checkTutorial, createRecordingRenderer, createTestContext, dar
 import { contrast } from '../../gl/color';
 import { shade } from '../../gl3d/moods';
 import { createRecordingRenderer3D, RecordingRenderer3D } from '../../gl3d/testing';
+import { PACK } from '../cards';
 import { INKS, PAPER, SHADED } from '../face3d';
 import { placeWide } from '../../shell/placeBoard';
 import { createPatience, packOf, type Patience, patienceGame, type PatienceInstance, seedsOf } from '../game';
@@ -12,6 +13,7 @@ import { type Move, play, type State, targetsOf } from '../rules';
 import { createSearch } from '../search';
 import { AIM, BOTTOM, BUTTON, type ButtonId, CARD, cardY, planOf, spotAt, VIEW } from '../table';
 import { texts } from '../texts';
+import { RING } from '../view';
 import { luck, measure } from './measure';
 
 const LEVELS = [0, 1, 2];
@@ -39,7 +41,7 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
     const index = length === 0 ? -1 : length - count;
     if (game.view!.shown.peek() !== '2d') return game.solid.seenAt({ pile, index });
     const place = places[pile];
-    return { x: place.x + 20, y: cardY(place, length, Math.max(0, index)) + (count > 1 ? 10 : 30) };
+    return { x: place.x + 20, y: cardY(place, game.state.piles[pile], index) + (count > 1 ? 4 : 30) };
   };
   const drag = (game: PatienceInstance, from: { x: number; y: number }, to: { x: number; y: number }) => {
     game.input({ type: 'pointer', phase: 'down', ...from });
@@ -91,7 +93,7 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
         expect(place.x).toBeGreaterThanOrEqual(0);
         expect(place.x + CARD.width).toBeLessThanOrEqual(VIEW.width);
         expect(place.y).toBeGreaterThanOrEqual(0);
-        expect(cardY(place, 19, place.column ? 18 : 0) + CARD.height).toBeLessThanOrEqual(BOTTOM + 0.01);
+        expect(cardY(place, PACK.slice(0, 19), 18) + CARD.height).toBeLessThanOrEqual(BOTTOM + 0.01);
       }
     });
 
@@ -99,7 +101,7 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
       const state = starts[0][0];
       places.forEach((place, pile) => {
         if (!rules.takes(state, pile, 1) || state.piles[pile].length === 0) return;
-        const y = cardY(place, state.piles[pile].length, state.piles[pile].length - 1);
+        const y = cardY(place, state.piles[pile], state.piles[pile].length - 1);
         for (const [dx, dy] of [[2, 24], [46, 24], [24, 20], [24, 64]]) expect(spotAt(places, state, place.x + dx, y + dy)).toEqual({ pile, index: state.piles[pile].length - 1 });
       });
       expect(AIM * 2 * (336 / 360)).toBeGreaterThanOrEqual(44);
@@ -138,6 +140,28 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
         expect(game.status.value).not.toBe(patience.words.start);
       }
     });
+  });
+
+  it.each([[320, 568], [340, 600], [360, 640], [390, 844], [412, 915], [568, 320], [640, 360], [740, 360], [844, 390]])('gives each card a width of 44 px on a screen of %i x %i, in 2D and in 3D, and keeps all of them on it', (across, tall) => {
+    const wide = across > tall;
+    const flat = placeWide({ width: across - 24, height: tall - 24 }, module.meta.wide!.height, { width: 100, height: 228 });
+    const shape = wide ? flat.shape : { ...VIEW, wide, over: { left: 0, right: 0 } };
+    const pixels = wide ? flat.scale : (across - 24) / VIEW.width;
+    const plan = planOf(places, shape, pixels);
+    for (const vue of ['2d', '3d']) {
+      const game = create({ vue });
+      if (wide) game.fit!(shape);
+      game.render(Object.assign(createRecordingRenderer(shape), { pixels }));
+      advance(game, 3);
+      const x = (pile: number) => (vue === '2d' ? plan.places[pile].x + CARD.width / 2 : game.solid.seenAt({ pile, index: game.state.piles[pile].length ? 0 : -1 }).x);
+      // The cards of a family are not taken: all of them receive a card together.
+      const taken = places.flatMap((place, pile) => (place.home || place.exit ? [] : [pile]));
+      for (const a of taken) {
+        const half = vue === '2d' ? CARD.width / 2 : game.solid.frame(a).width / 2 - RING;
+        expect((Math.abs(x(a) - shape.width / 2) + half) * pixels).toBeLessThanOrEqual(across / 2);
+        for (const b of taken) if (places[a].y === places[b].y && places[b].x > places[a].x) expect((x(b) - x(a)) * pixels, `${vue} ${a} ${b}`).toBeGreaterThanOrEqual(43.99);
+      }
+    }
   });
 
   it('keeps its buttons at 44 px on the smallest phone, inside the box', () => {

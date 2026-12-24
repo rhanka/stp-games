@@ -42,6 +42,12 @@ export function placeButtons(r: Renderer, free: Area, buttons: Wheel['buttons'],
   use.y = slide.y - Math.max(80, slide.r + use.r + 4);
 }
 
+/** What the buttons leave of this area, on their other side. */
+export function besideButtons({ x, y, width, height }: Area, { slide }: Wheel['buttons'], left: boolean): Area {
+  const edge = left ? slide.x + slide.r + 6 : slide.x - slide.r - 6;
+  return left ? { x: edge, y, width: x + width - edge, height } : { x, y, width: edge - x, height };
+}
+
 export function drawRace(r: Renderer, texts: Texts, { x: left, y: top }: { readonly x: number; readonly y: number }, kart: Kart, count: number): void {
   const rank = Math.min(count, kart.rank + 1);
   const size = 46;
@@ -135,6 +141,7 @@ export function drawCredit(r: Renderer, free: Area, text: string): void {
     else lines.push(word);
   }
   const [x, bottom] = [free.x + free.width / 2, free.y + free.height - 14];
+  r.rect(free.x, bottom - (lines.length - 0.2) * size * 1.33, free.width, lines.length * size * 1.33 + 14, withAlpha(INK, 0.55));
   lines.forEach((line, i) => {
     const y = bottom - (lines.length - 1 - i) * size * 1.33;
     edged(r, line, x, y, size, WHITE, { align: 'center' });

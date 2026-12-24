@@ -32,8 +32,11 @@ export function Cover({ id, print = false }: { id: string; print?: boolean }) {
   );
 }
 
+/** The thing on the box of a game, large and alone, before its place. The name of the game says the same. */
+export const Figure = ({ id }: { id: string }) => <span class="g-figure" aria-hidden="true"><Drawing id={id} print alone /></span>;
+
 /** Drawn when it comes near the screen, and again when the theme changes. */
-function Drawing({ id, print }: { id: string; print: boolean }) {
+function Drawing({ id, print, alone = false }: { id: string; print: boolean; alone?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -51,7 +54,7 @@ function Drawing({ id, print }: { id: string; print: boolean }) {
           if (gone || current) return;
           cancel(); // the box can have been asked for again during the load
           cancel = schedule(() => {
-            current = paintSolid(picture, element, width);
+            current = paintSolid(picture, element, width, alone);
             if (current) show(element);
           });
         }, console.error);
@@ -90,7 +93,7 @@ function Drawing({ id, print }: { id: string; print: boolean }) {
       observer.disconnect();
       cancel();
     };
-  }, [id, print]);
+  }, [id, print, alone]);
 
   return <canvas ref={canvas} />;
 }

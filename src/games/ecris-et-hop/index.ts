@@ -44,7 +44,7 @@ const meta: GameMeta = {
   // A finger that is still down would take a piece of the next obstacle after a key.
   hands: 'one',
   view: VIEW,
-  categories: ['reflexion'],
+  categories: ['grilles'],
   // The word is the tool: nothing gets the snail past an obstacle but a word that is read, or written, piece by piece.
   educational: true,
   // The stories of the book: one part, that comes with the game. No option names it, so the page shows no choice.

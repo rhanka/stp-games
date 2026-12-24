@@ -26,6 +26,14 @@ export const fr = {
   isPinned: (game: string) => `${game} : épinglé.`,
   isUnpinned: (game: string) => `${game} : épingle retirée.`,
 
+  // Ages. A shelf, never a verdict: no word says that a game is for the small ones
+  age: 'Âge',
+  allAges: 'Tous les âges',
+  allShort: 'Tous',
+  teens: 'Ados',
+  ages: (from: string, to?: string) => (to ? `De ${from} à ${to} ans` : `À partir de ${from} ans`),
+  ageShown: (age: string, count: string) => `${age} : ${count}.`,
+
   // Search
   search: 'Rechercher',
   allGames: 'Tous les jeux',
@@ -33,7 +41,7 @@ export const fr = {
   sorts: { name: 'Nom', recent: 'Joués récemment', category: 'Catégorie' },
   otherGames: 'Autres jeux',
   /** In display order. The last two come from the number of players, and from a game without a category. */
-  categories: { escape: 'Escape games', reflexion: 'Réflexion', adresse: 'Adresse', memoire: 'Mémoire', calcul: 'Calcul', cartes: 'Cartes', two: 'À deux', others: 'Autres' },
+  categories: { escape: 'Escape games', reflexion: 'Réflexion', grilles: 'Grilles et mots', plateaux: 'Jeux de plateau', pousser: 'Pousser, glisser, tourner', adresse: 'Adresse', memoire: 'Mémoire', calcul: 'Calcul', cartes: 'Cartes', two: 'À deux', others: 'Autres' },
   players: { 1: '1 joueur', 2: '2 joueurs', '1-2': '1 ou 2 joueurs' },
   filters: 'Montrer seulement',
   count: (count: number) => (count === 0 ? 'Aucun jeu trouvé' : `${count} ${count > 1 ? 'jeux' : 'jeu'}`),
@@ -73,12 +81,19 @@ export const en: Texts = {
   isPinned: (game) => `${game}: pinned.`,
   isUnpinned: (game) => `${game}: no longer pinned.`,
 
+  age: 'Age',
+  allAges: 'All ages',
+  allShort: 'All',
+  teens: 'Teens',
+  ages: (from, to) => (to ? `Ages ${from} to ${to}` : `Ages ${from} and up`),
+  ageShown: (age, count) => `${age}: ${count}.`,
+
   search: 'Search',
   allGames: 'All games',
   sort: 'Sort by',
   sorts: { name: 'Name', recent: 'Recently played', category: 'Category' },
   otherGames: 'Other games',
-  categories: { escape: 'Escape rooms', reflexion: 'Thinking', adresse: 'Skill', memoire: 'Memory', calcul: 'Numbers', cartes: 'Cards', two: 'For two players', others: 'Others' },
+  categories: { escape: 'Escape rooms', reflexion: 'Thinking', grilles: 'Grids and words', plateaux: 'Board games', pousser: 'Push, slide, turn', adresse: 'Skill', memoire: 'Memory', calcul: 'Numbers', cartes: 'Cards', two: 'For two players', others: 'Others' },
   players: { 1: '1 player', 2: '2 players', '1-2': '1 or 2 players' },
   filters: 'Show only',
   count: (count) => (count === 0 ? 'No game found' : `${count} ${count > 1 ? 'games' : 'game'}`),

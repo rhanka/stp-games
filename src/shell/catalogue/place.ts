@@ -49,7 +49,7 @@ export function takePlace(): () => void {
     const { search, educational, top, rows: along } = place as Record<string, unknown>;
     if (typeof search === 'string') query.value = search;
     if (typeof educational === 'boolean') educationalOnly.value = educational;
-    if (Array.isArray(along)) for (const [id, left] of along) if (typeof id === 'string' && typeof left === 'number') rows.set(id, left);
+    if (Array.isArray(along)) for (const [id, left] of along) if (typeof id === 'string' && typeof left === 'number') rows.set(id.replaceAll(' ', '-'), left); // the ids had spaces until 0.2.38
     if (typeof top !== 'number') return () => {};
     return () => {
       const now = shelfTop();

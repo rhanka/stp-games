@@ -17,6 +17,16 @@ async function readLists(page: Page, language: 'fr' | 'en' = 'fr') {
 }
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
 
+/**
+ * Waits, on the first page, until the small games work without a connection: their files are kept, and the worker answers for this page. The page sees the
+ * files in the cache a moment before, while the worker still checks them all; until it takes the page, a script is asked from the network.
+ */
+async function keepSmallGames(page: Page) {
+  await page.getByText('Jeux sur cet appareil').tap();
+  await expect(page.getByText(/petits jeux se jouent sans connexion/)).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null), { timeout: 30_000 }).toBe(true);
+}
+
 test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 
 test.describe('without a worker', () => {
@@ -186,8 +196,7 @@ test.describe('without a connection', () => {
     await page.goto('./');
     // A box that a game has drawn is kept once it was near the screen: the player looks at the first shelf. The others wait for a game opened with a connection.
     await expect(page.locator('.cover canvas.cover-drawn').first()).toBeAttached();
-    await page.getByText('Jeux sur cet appareil').tap();
-    await expect(page.getByText(/petits jeux se jouent sans connexion/)).toBeVisible({ timeout: 30_000 });
+    await keepSmallGames(page);
     expect(shelves.size).toBeGreaterThan(0);
     await expect.poll(() => page.evaluate(async (files) => (await Promise.all(files.map((file) => caches.match(file)))).every(Boolean), [...shelves])).toBe(true);
     const asked = (await Promise.all([...shelves].map(async (file) => (await page.request.get(file)).text()))).join();
@@ -223,8 +232,7 @@ test.describe('without a connection', () => {
     await expect(button(page, 'Jouer')).toBeEnabled();
     const lists = { fr: (await readLists(page)).packs, en: (await readLists(page, 'en')).packs };
     await page.goto('./');
-    await page.getByText('Jeux sur cet appareil').tap();
-    await expect(page.getByText(/petits jeux se jouent sans connexion/)).toBeVisible({ timeout: 30_000 });
+    await keepSmallGames(page);
     await context.setOffline(true);
     await page.goto('./#/parents');
     await settled(page);
@@ -274,8 +282,7 @@ test.describe('without a connection', () => {
     await page.goto('./#/jeu/flipper');
     await expect(button(page, 'Jouer')).toBeEnabled();
     await page.goto('./');
-    await page.getByText('Jeux sur cet appareil').tap();
-    await expect(page.getByText(/petits jeux se jouent sans connexion/)).toBeVisible({ timeout: 30_000 });
+    await keepSmallGames(page);
     await context.setOffline(true);
     await page.goto('./#/jeu/flipper');
     await expect(cardOf(part)).toContainText('Connexion nécessaire');

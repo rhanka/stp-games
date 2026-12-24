@@ -61,4 +61,14 @@ export const NAMES: Readonly<Record<WorldId, { fr: WorldNames; en: WorldNames }>
       twist: 'At the market, some stalls turn back: a ring of light shows which way they will go next.',
     },
   },
+  midi: {
+    fr: {
+      name: 'Midi pile', record: 'au désert',
+      twist: 'Au désert, le soleil de midi brûle : marche dans l’ombre du tapis volant.',
+    },
+    en: {
+      name: 'High noon', record: 'in the desert',
+      twist: 'In the desert, the sun of noon burns: walk in the shade of the flying carpet.',
+    },
+  },
 };

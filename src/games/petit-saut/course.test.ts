@@ -87,7 +87,7 @@ describe.each(WORLDS.map((data) => [data.id, data.course] as const))('generated 
         }
       }
     }
-    for (const idea of EFFORTS) expect(ideas.includes(idea), idea).toBe(idea !== 'twist' || !course.springs);
+    for (const idea of EFFORTS) expect(ideas.includes(idea), idea).toBe(idea !== 'twist' || Boolean(course.ice || course.belts || course.dives || course.turns));
   }, 60_000);
 
   it('puts each spring before a single lane with a free cell behind it, and each lantern within reach', () => {
@@ -119,9 +119,9 @@ describe.each(WORLDS.map((data) => [data.id, data.course] as const))('generated 
       });
     }
     expect(seen.lanterns).toBeGreaterThan(50);
-    // Each world has its own rule, and has it often enough to learn it.
+    // Each world has its own rule, and has it often enough to learn it, or a third obstacle.
     const { springs = 0, ice = 0, belts = 0, dives = 0, turns = 0 } = course as Course;
-    expect([springs, ice, belts, dives, turns].filter((chance) => chance > 0)).toHaveLength(1);
+    expect([springs, ice, belts, dives, turns].filter((chance) => chance > 0)).toHaveLength(course.traps!.length === 3 ? 0 : 1);
     // Every world has the springs of their chapter.
     expect(seen.springs).toBeGreaterThan(40);
     expect(seen.special > 40).toBe(ice + belts + dives + turns > 0);
