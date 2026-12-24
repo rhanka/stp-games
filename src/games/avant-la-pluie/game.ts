@@ -2,7 +2,7 @@
 import { signal } from '@preact/signals';
 import type { Action, GameContext, GameInstance, GameShape, GameView, InputEvent, Outcome, Rect, Renderer, Renderer3D } from '../../core/contract';
 import { isSettled } from '../../gl3d/board/camera';
-import { BLANKET, FOLDED, LEVELS, type Level, type LevelName, NONE, ROWS, type Sky, type Turn, TOYS, play, read, rowOf, slackOf, startSky, urgent, workOf, written } from './rules';
+import { BLANKET, FOLDED, type Level, type LevelName, NONE, PARTS, ROWS, type Sky, type Turn, TOYS, levelOf, play, read, rowOf, slackOf, startSky, urgent, workOf, written } from './rules';
 import { type Helper, LINE, type Place, SIZE, type Shown, centreOf, placeOf } from './scene';
 import { texts } from './texts';
 import { drawFlat } from './view2d';
@@ -12,6 +12,8 @@ import { taskOf } from './voice';
 /** Seconds: a helper goes there and back, the wind blows, and what is seen of the end. */
 const WALK = 1.1;
 const BLOW = 0.7;
+/** Two clouds change places. */
+const SLIDE = 0.9;
 const END = 2.6;
 /** Without a gesture for so long, the row that needs help shines. */
 const HELP_AFTER = 9;
@@ -31,7 +33,13 @@ export class Rain implements GameInstance {
   readonly saves = signal('');
   readonly view: GameView;
 
-  private readonly level: Level;
+  /** Three showers in a row; else a single one. */
+  private readonly day: boolean;
+  private part = 0;
+  /** How often this shower has been played again. */
+  private again = 0;
+  private level: Level;
+  readonly chapter;
   private readonly players: number;
   private sky: Sky;
   /** What has come in, in this order. */
@@ -54,10 +62,14 @@ export class Rain implements GameInstance {
   private readonly touch = { x: 0, y: 0 };
 
   constructor(private readonly ctx: GameContext) {
-    const { niveau, enfants, vue } = ctx.options;
-    this.level = LEVELS[niveau as LevelName];
+    const { enfants, vue, duree } = ctx.options;
+    this.day = duree === 'journee';
+    const [, part, again, line] = /^(?:([0-2])\.(\d)\/)?(.*)$/.exec(ctx.prepared ?? '')!;
+    if (this.day) [this.part, this.again] = [Number(part ?? 0), Number(again ?? 0)];
+    this.level = this.levelNow();
+    this.chapter = this.day ? signal(this.chapterNow()) : undefined;
     this.players = Number(enfants);
-    const kept = ctx.prepared ? read(ctx.prepared, this.level) : null;
+    const kept = line ? read(line, this.level) : null;
     if (ctx.prepared && !kept) this.repaired = texts.damaged;
     this.sky = kept ?? startSky(ctx.random, this.level);
     if (kept) {
@@ -84,12 +96,47 @@ export class Rain implements GameInstance {
     this.tell();
   }
 
+  private levelNow(): Level {
+    return levelOf(this.ctx.options.niveau as LevelName, this.part, this.again);
+  }
+
+  private chapterNow() {
+    return { name: texts.parts[this.part], count: `${this.part + 1}/${PARTS}` };
+  }
+
+  /** The next shower of the day, or the same one again. The flowers stay. */
+  private follow(won: boolean): void {
+    if (won) {
+      this.part++;
+      this.again = 0;
+      this.chapter!.value = this.chapterNow();
+    } else this.again = Math.min(9, this.again + 1);
+    this.level = this.levelNow();
+    this.sky = startSky(this.ctx.random, this.level);
+    this.home = [];
+    this.ended = null;
+    this.idle = 0;
+    this.watered.fill(Infinity);
+    this.repaired = won ? texts.news[this.part] : texts.again;
+    this.keep(this.sky);
+    this.tell();
+  }
+
+  private keep(sky: Sky): void {
+    this.saves.value = `${this.day ? `${this.part}.${this.again}/` : ''}${written(sky)}`;
+  }
+
   private get ready(): boolean {
     return !this.walk && !this.ended;
   }
 
   private get helper(): number {
-    return this.sky.turns % this.players;
+    return this.playerOf(this.sky);
+  }
+
+  /** Each shower begins with another child. */
+  private playerOf(sky: Sky): number {
+    return (sky.turns + this.part + this.again) % this.players;
   }
 
   task() {
@@ -113,7 +160,7 @@ export class Rain implements GameInstance {
     this.repaired = '';
     this.hint.value = '';
     // An end is not kept: the page forgets the round then.
-    if (!turn.end) this.saves.value = written(turn.sky);
+    if (!turn.end) this.keep(turn.sky);
     const later = this.reducedMotion ? 0 : 1;
     ctx.sound?.('hop');
     ctx.sound?.('pickup', later * (WALK / 2));
@@ -227,6 +274,10 @@ export class Rain implements GameInstance {
 
   // Time and drawing ---------------------------------------------------------------------------------------------
 
+  private blowing({ from, turn }: { from: Sky; turn: Turn }): number {
+    return from.wind.length > 0 && turn.end !== 'won' ? BLOW : 0;
+  }
+
   update(dt: number): void {
     if (this.outcome.value) return;
     this.time += dt;
@@ -236,13 +287,15 @@ export class Rain implements GameInstance {
     const { walk, ended } = this;
     if (walk) {
       walk.time += dt;
-      const blows = walk.from.wind.length > 0 && walk.turn.end !== 'won';
-      if (this.reducedMotion || walk.time >= WALK + (blows ? BLOW : 0)) this.arrive();
+      if (this.reducedMotion || walk.time >= WALK + this.blowing(walk) + (walk.turn.swap >= 0 ? SLIDE : 0)) this.arrive();
       return;
     }
     if (ended) {
       ended.time += dt;
-      if (ended.time >= END && isSettled(this.solid.camera, ended.time - END)) this.outcome.value = { result: ended.end, message: texts[ended.end] };
+      if (ended.time < END) return;
+      const won = ended.end === 'won';
+      if (this.day && !(won && this.part === PARTS - 1)) this.follow(won);
+      else if (isSettled(this.solid.camera, ended.time - END)) this.outcome.value = { result: ended.end, message: this.day ? texts.wonDay : texts[ended.end] };
       return;
     }
     this.idle += dt;
@@ -252,7 +305,7 @@ export class Rain implements GameInstance {
   private helpers(): Helper[] {
     const { walk, ended, players } = this;
     const step = walk && Math.min(1, walk.time / WALK);
-    const plays = walk ? walk.from.turns % players : this.helper;
+    const plays = walk ? this.playerOf(walk.from) : this.helper;
     return Array.from({ length: players }, (_, kind): Helper => {
       const column = ((kind + 0.5) * ROWS) / players - 0.5;
       const dances = ended && !this.reducedMotion ? 0.22 * Math.abs(Math.sin(ended.time * 5 + kind)) : 0;
@@ -274,12 +327,18 @@ export class Rain implements GameInstance {
     const sky = walk ? walk.from : this.sky;
     const blown = walk ? Math.max(0, Math.min(1, (walk.time - WALK) / BLOW)) : 0;
     const wind = ended ? [] : sky.wind;
+    const swap = walk ? walk.turn.swap : -1;
+    const slid = walk && swap >= 0 ? smooth(Math.max(0, Math.min(1, (walk.time - WALK - this.blowing(walk)) / SLIDE))) : 0;
     const taken = walk && walk.time >= WALK / 2 ? walk.place : -1;
     return {
       things: sky.things.map((thing, place) => (place !== taken ? thing : thing === BLANKET ? FOLDED : NONE)),
       clouds: sky.clouds.map((drops, row) => drops + (walk && walk.turn.end !== 'won' && wind.includes(row) ? smooth(blown) : 0)),
       full: level.full,
       wind,
+      slide: ALL.map((row) => (row === swap ? slid : row === swap + 1 && swap >= 0 ? -slid : 0)),
+      swap: ended || slid > 0 ? -1 : sky.swap,
+      part: this.part,
+      flowers: this.part + (this.day && ended?.end === 'won' ? 1 : 0),
       sway: ALL.map((row) => {
         if (reducedMotion) return 0;
         const poke = this.poked.row === row && this.poked.left > 0 ? 0.1 * Math.sin(this.poked.left * 30) * (this.poked.left / POKED) : 0;

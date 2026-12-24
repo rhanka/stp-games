@@ -11,7 +11,7 @@ import { voice, taskOf } from './voice';
 
 const { meta } = module;
 const start = (prepared?: string, options: Record<string, string> = {}, did?: (action: string) => void) =>
-  module.create(createTestContext({ meta, prepared, did, options: { vue: '2d', enfants: '3', ...options } })) as Rain;
+  module.create(createTestContext({ meta, prepared, did, options: { vue: '2d', enfants: '3', duree: 'averse', ...options } })) as Rain;
 const touch = (game: Rain, place: number) => {
   const { x, y } = game.centre(place);
   tap(game, x, y);
@@ -79,6 +79,42 @@ it('is won together, and lost together with kind words', () => {
   touch(lost, 1);
   advance(lost, 6);
   expect(lost.outcome.value).toEqual({ result: 'lost', message: 'Plouf, la pluie est arrivée ! Tout va sécher. On recommence ?' });
+});
+
+it('follows with three showers: the flowers stay, and a lost shower starts again alone', () => {
+  const day = { duree: 'journee' };
+  const game = start('0.0/.....b......|2323|1|11', day);
+  expect(game.chapter!.value).toEqual({ name: 'Le matin', count: '1/3' });
+  touch(game, 5);
+  advance(game, 5);
+  expect(game.outcome.value).toBeNull();
+  expect(game.chapter!.value).toEqual({ name: 'L’après-midi', count: '2/3' });
+  expect(game.shown()).toMatchObject({ part: 1, flowers: 1, home: [] });
+  expect(game.shown().things).toContain('g');
+  expect(game.saves.value).toMatch(/^1\.0\//);
+  const lost = start('1.0/ab..a.......|3000|0|5', day);
+  touch(lost, 1);
+  advance(lost, 6);
+  expect(lost.outcome.value).toBeNull();
+  expect(lost.shown()).toMatchObject({ part: 1, flowers: 1, full: 5 });
+  expect(lost.status.value).toBe('On recommence cette averse, le vent est plus doux.');
+  expect(start(lost.saves.value, day).shown()).toMatchObject({ part: 1, full: 5, things: lost.shown().things });
+  const last = start('2.1/.....b......|2323|1|11', day);
+  touch(last, 5);
+  advance(last, 6);
+  expect(last.outcome.value).toEqual({ result: 'won', message: 'Bravo, trois averses et tout est au sec !' });
+});
+
+it('moves two clouds one towards the other, then changes their places', () => {
+  const game = start('2.0/abcdefabcdef|0201|3|0|0', { duree: 'journee' });
+  expect(game.shown()).toMatchObject({ swap: 0, slide: [0, 0, 0, 0] });
+  touch(game, 4);
+  advance(game, 2.3);
+  const { slide, swap } = game.shown();
+  expect(slide[0]).toBeGreaterThan(0.2);
+  expect([slide[1], swap]).toEqual([-slide[0], -1]);
+  advance(game, 1);
+  expect(game.shown()).toMatchObject({ clouds: [2, 0, 0, 2], slide: [0, 0, 0, 0] });
 });
 
 it('shows the row to help when nobody plays, and hides it with the next turn', () => {

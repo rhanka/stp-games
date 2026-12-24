@@ -5,6 +5,7 @@ import { VIEW, centreOf, placeOf } from './scene';
 /** Everything is touched, one after the other: the round is won or it rains, and both are an end. */
 const playRound: PlayFullRound = async ({ page, status, choose, start, tap, untilEnd }) => {
   await choose('2 enfants');
+  await choose('Une averse');
   await choose('2D');
   await start();
   await expect(status).toContainText('Le lapin : choisis une chose à rentrer.');

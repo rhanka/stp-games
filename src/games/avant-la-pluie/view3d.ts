@@ -11,7 +11,7 @@ import {
   BLUE, BROWN, COATS, CREAM, DROP, EMPTY, GOLD, GRASS, HELPERS, INK, LEAF, NIGHT, PETALS, PINK, PLANK, RAINBOW, RED, SIGNAL, TRUNK, TUFT, type Tone, WHITE, WOOD, cloudOf, rowColor, toneOf,
 } from './paint';
 import { NONE, ROWS } from './rules';
-import { type Helper, LINE, type Place, SIZE, type Shown } from './scene';
+import { type Helper, LINE, type Place, BED, SIZE, type Shown, bedOf } from './scene';
 
 const PITCH = (52 * Math.PI) / 180;
 const CONVERGE = 0.8;
@@ -197,7 +197,7 @@ function drawTree(r3: Renderer3D, tone: Tone, high: number): void {
 /** What stands around, the far things first: across, away, and how high. */
 const TREES = [[-3.4, -4.6, 1.7], [3.2, -4.9, 2], [-4.6, -2.2, 1.6], [4.7, -1.8, 1.8], [-5.6, 0.8, 1.9], [5.8, 1.2, 1.7]];
 
-function drawGarden(r3: Renderer3D, tone: Tone, spread: number, { clouds, full, rain, things, home, won, helped }: Shown): void {
+function drawGarden(r3: Renderer3D, tone: Tone, spread: number, { clouds, full, rain, things, home, won, helped, flowers }: Shown): void {
   r3.material('grass');
   r3.box(0, -0.29, 0, 90, 0.5, 90, tone(GRASS), 0);
   for (let row = 0; row < ROWS; row++) {
@@ -220,6 +220,14 @@ function drawGarden(r3: Renderer3D, tone: Tone, spread: number, { clouds, full, 
       });
     }
   }
+  // Those of the day, along the shelter.
+  for (const [i, column] of bedOf(flowers).entries()) at(r3, xOf(column, spread), 0, zOf(BED), () => {
+    r3.material('leaf');
+    drawDot(r3, 0, 0.05, 0, 0.08, tone(LEAF));
+    r3.material('matte');
+    for (let k = 0; k < 5; k++) drawDot(r3, Math.cos(k * 1.257) * 0.07, 0.15, Math.sin(k * 1.257) * 0.07, 0.05, PETALS[i % 3]);
+    drawDot(r3, 0, 0.17, 0, 0.04, i % 3 === 1 ? RED : GOLD);
+  });
   // The shelter: a floor of boards, and what is already safe along its near side.
   r3.material('wood', 5);
   for (let i = 0; i < 4; i++) r3.box(0, -0.01, zOf(3.65 + i * 0.25), 4 * spread + 0.1, 0.07, 0.235, tone(i % 2 ? PLANK : WOOD), 0.012);
@@ -260,8 +268,11 @@ function drawRain(r3: Renderer3D, spread: number, row: number, strength: number,
   }
 }
 
-const lookOf = ({ dark }: Theme): SceneLook => ({
-  mood: lightOf(dark, [1.5, 1.4, 1.18], [0.44, 0.52, 0.64]),
+/** The light of the morning, of the afternoon, and of the evening. */
+const SUNS = [[1.5, 1.4, 1.18], [1.56, 1.5, 1.34], [1.72, 1.24, 0.86]] as const;
+
+const lookOf = ({ dark }: Theme, part: number): SceneLook => ({
+  mood: lightOf(dark, SUNS[part], [0.44, 0.52, 0.64]),
   stage: { min: [-6, -0.1, -5.5], max: [6, 2.4, 4] },
   whole: true,
   background: dark ? NIGHT : mix(EMPTY, SIGNAL, 0.35),
@@ -284,6 +295,7 @@ export function createView3D(first: Place, shownNow: () => Shown) {
   const point: MutableVec3 = [0, 0, 0];
   let theme: Theme | null = null;
   let look: SceneLook;
+  let part = 0;
 
   return {
     camera,
@@ -337,12 +349,13 @@ export function createView3D(first: Place, shownNow: () => Shown) {
     input: (event: InputEvent, isFree: (x: number, y: number) => boolean): boolean => camera.input(event, isFree),
     update: (dt: number, reducedMotion: boolean): void => camera.update(dt, reducedMotion),
     draw(r3: Renderer3D): void {
-      if (r3.theme !== theme) {
-        theme = r3.theme;
-        look = lookOf(theme);
-      }
       if (r3.reducedMotion) camera.update(0, true);
       const shown = shownNow();
+      if (r3.theme !== theme || shown.part !== part) {
+        ({ theme } = r3);
+        ({ part } = shown);
+        look = lookOf(theme, part);
+      }
       const tone = toneOf(r3.theme.dark);
       const still = isAtRest(r3);
       r3.begin(camera, look);
@@ -378,7 +391,18 @@ export function createView3D(first: Place, shownNow: () => Shown) {
       });
       for (let row = 0; row < ROWS; row++) {
         const bob = still ? 0 : 0.03 * Math.sin(shown.time * 1.1 + row * 1.7);
-        at(r3, xOf(row, spread) + shown.sway[row], ALOFT + bob, zOf(0), () => drawCloud(r3, shown.clouds[row], shown.full, shown.wind.includes(row)));
+        at(r3, xOf(row + shown.slide[row], spread) + shown.sway[row], ALOFT + bob, zOf(0), () => drawCloud(r3, shown.clouds[row], shown.full, shown.wind.includes(row)));
+        // These two will change places: an arrow with two heads, in front of them.
+        if (shown.swap === row) at(r3, xOf(row + 0.5, spread), 0.24, zOf(0.5), () => {
+          r3.glow(0.3);
+          for (const [size, color, near] of [[1, INK, 0], [0.62, GOLD, 0.03]] as const) {
+            r3.box(0, 0, near, 0.36, 0.09 * size, 0.04, color, 0.01);
+            for (const side of [-1, 1]) at(r3, side * 0.24, 0, near, () => {
+              r3.rotateZ(-side * Math.PI / 2);
+              r3.cone(0, 0, 0, 0.12 * size, 0.2 * size, color);
+            });
+          }
+        });
         if (shown.rain[row] > 0) drawRain(r3, spread, row, shown.rain[row], still ? 0 : shown.time);
       }
     },

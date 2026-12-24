@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
-import { LEVELS, type Level, type LevelName, NONE, ROWS, type Sky, play, read, rowOf, startSky, urgent, workOf, written } from './rules';
+import { LEVELS, type Level, type LevelName, NONE, PARTS, ROWS, type Sky, levelOf, play, read, rowOf, startSky, urgent, workOf, written } from './rules';
 
 type Who = (sky: Sky, level: Level, random: () => number) => number;
 const places = ({ things }: Sky) => things.flatMap((thing, place) => (thing === NONE ? [] : [place]));
@@ -24,7 +24,7 @@ function round(seed: number, level: Level, who: Who) {
     sky = turn.sky;
   }
 }
-const share = (name: LevelName, who: string, rounds = 1500) => Array.from({ length: rounds }, (_, seed) => round(seed + 1, LEVELS[name], WHO[who])).filter(({ won }) => won).length / rounds;
+const share = (name: LevelName, who: string, rounds = 1500, part = 0, again = 0) => Array.from({ length: rounds }, (_, seed) => round(seed + 1, levelOf(name, part, again), WHO[who])).filter(({ won }) => won).length / rounds;
 
 it('is won two times in three by who takes anything, at the easy level, and always by who looks at the wind', () => {
   expect(share('facile', 'chance')).toBeGreaterThan(0.6);
@@ -38,6 +38,27 @@ it('asks for more at each level, and never for the impossible', () => {
   expect(share('moyen', 'careful')).toBeGreaterThan(0.95);
   expect(share('difficile', 'wind')).toBeLessThan(0.55);
   expect(share('difficile', 'careful')).toBeGreaterThan(0.58);
+});
+
+it('is a little harder in each shower of a day, and kinder each time that one is played again', () => {
+  for (const name of ['facile', 'moyen', 'difficile'] as const) {
+    for (let part = 0; part < PARTS; part++) {
+      const [first, second, third] = [0, 1, 2].map((again) => share(name, 'wind', 500, part, again));
+      expect(second, `${name} ${part}`).toBeGreaterThanOrEqual(first);
+      expect(third).toBeGreaterThan(0.84);
+    }
+    // Played for the third time, by who takes anything.
+    if (name !== 'difficile') expect(share(name, 'chance', 500, 1, 2)).toBeGreaterThan(0.8);
+  }
+  expect(share('facile', 'wind', 500, 2)).toBeLessThan(share('facile', 'wind', 500, 0));
+  expect(share('facile', 'careful', 500, 2)).toBeGreaterThan(0.95);
+});
+
+it('changes the places of two clouds, told one turn before, and never of one that rains', () => {
+  const level = levelOf('facile', 2, 0);
+  expect(play(read('abcdefabcdef|0201|3|0|0', level)!, 4, level, () => 0.99).sky.clouds).toEqual([2, 0, 0, 2]);
+  const full = play(read('.bcd.f.bc.ef|3201|0|4|0', level)!, 1, level, () => 0.99);
+  expect([full.sky.clouds, full.swap, full.rained]).toEqual([[4, 2, 0, 1], -1, [0]]);
 });
 
 it('starts with twelve things, and a blanket in as many rows as the level says', () => {

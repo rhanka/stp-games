@@ -4,7 +4,7 @@ import { roundOf } from '../../gl/options';
 import type { Color, Renderer } from '../../gl/types';
 import { BLUE, BROWN, COATS, CREAM, DROP, EMPTY, GOLD, GRASS, HELPERS, INK, LEAF, PETALS, PINK, PLANK, RAINBOW, RED, SIGNAL, TUFT, WHITE, WOOD, cloudOf, rowColor, toneOf } from './paint';
 import { NONE, ROWS } from './rules';
-import { type Helper, LINE, type Layout, SIZE, type Shown, centreOf } from './scene';
+import { type Helper, LINE, type Layout, BED, SIZE, type Shown, bedOf, centreOf } from './scene';
 
 /** A thing around (x, y), as wide as `s` on each side. */
 export function drawThing(r: Renderer, thing: string, x: number, y: number, s: number): void {
@@ -128,9 +128,18 @@ export function drawFlat(r: Renderer, layout: Layout, shown: Shown): void {
       r.circle(fx, fy, cell * 0.04, i % 3 === 1 ? RED : GOLD);
     }
   }
+  const flower = (x: number, y: number, i: number) => {
+    for (let k = 0; k < 5; k++) r.circle(x + Math.cos(k * 1.257) * cell * 0.06, y + Math.sin(k * 1.257) * cell * 0.06, cell * 0.05, PETALS[i % 3]);
+    r.circle(x, y, cell * 0.04, i % 3 === 1 ? RED : GOLD);
+  };
   const [left, right] = [at(-0.5, 3.52), at(ROWS - 0.5, SIZE.rows - 0.5)];
   r.rect(left.x, left.y, right.x - left.x, right.y - left.y, tone(WOOD), roundOf(cell * 0.1));
   for (let i = 1; i < 4; i++) r.line(left.x + 4, left.y + (i * (right.y - left.y)) / 4, right.x - 4, left.y + (i * (right.y - left.y)) / 4, 1.5, tone(PLANK));
+  for (const [i, column] of bedOf(shown.flowers).entries()) {
+    const { x, y } = at(column, BED + 0.02);
+    r.circle(x, y + cell * 0.05, cell * 0.08, tone(LEAF));
+    flower(x, y, i);
+  }
   for (const [i, thing] of shown.home.slice(-12).entries()) {
     const { x, y } = at(((i + 0.5) * ROWS) / 12 - 0.5, 4.38);
     drawThing(r, thing, x, y, cell * 0.105);
@@ -154,13 +163,21 @@ export function drawFlat(r: Renderer, layout: Layout, shown: Shown): void {
     if (helper.carries) drawThing(r, helper.carries, x, y - cell * 0.36, cell * 0.2);
   }
   for (let row = 0; row < ROWS; row++) {
-    const { x, y } = at(row, 0);
+    const { x, y } = at(row + shown.slide[row], 0);
     const color: Color = withAlpha(DROP, 0.75);
     if (shown.rain[row] > 0) for (let i = 0; i < 16; i++) {
       if (i / 16 > shown.rain[row]) break;
       const fall = (((i * 0.37 + shown.time * 1.3) % 1) + 1) % 1;
       const [dx, dy] = [(((i * 7) % 16) / 16 - 0.47) * cell * 0.9, (0.5 + fall * 2.9) * cell];
       r.line(x + dx, y + dy, x + dx - cell * 0.02, y + dy + cell * 0.13, 2, color);
+    }
+    if (shown.swap === row) {
+      // These two will change places.
+      const [from, to, high] = [at(row + 0.24, 0).x, at(row + 0.76, 0).x, y + cell * 0.47];
+      for (const [width, color] of [[0.13, INK], [0.07, GOLD]] as const) {
+        r.line(from, high, to, high, cell * width, color);
+        for (const [tip, way] of [[from, 1], [to, -1]]) for (const side of [-1, 1]) r.line(tip, high, tip + way * cell * 0.11, high + side * cell * 0.09, cell * width, color);
+      }
     }
     drawCloud(r, x + shown.sway[row] * cell, y, cell, shown.clouds[row], shown.full, shown.wind.includes(row));
   }

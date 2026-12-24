@@ -16,13 +16,27 @@ export interface Level {
   readonly calm: number;
   readonly gust: number;
   readonly blankets: number;
+  /** How often two clouds that are side by side say that they will change places. */
+  readonly moves: number;
 }
 
 export const LEVELS: Readonly<Record<LevelName, Level>> = {
-  facile: { full: 4, drops: [0, 0, 0, 0], calm: 0.2, gust: 0, blankets: 0 },
-  moyen: { full: 5, drops: [0, 0, 0, 1], calm: 0.1, gust: 0.2, blankets: 2 },
-  difficile: { full: 5, drops: [0, 0, 1, 1], calm: 0.1, gust: 0.2, blankets: 4 },
+  facile: { full: 4, drops: [0, 0, 0, 0], calm: 0.2, gust: 0, blankets: 0, moves: 0 },
+  moyen: { full: 5, drops: [0, 0, 0, 1], calm: 0.1, gust: 0.2, blankets: 2, moves: 0 },
+  difficile: { full: 5, drops: [0, 0, 1, 1], calm: 0.1, gust: 0.2, blankets: 4, moves: 0 },
 };
+
+/** The three showers of a day: the first one as it is, then one more blanket, then clouds that change places. */
+export const PARTS = 3;
+/** A shower that is played again is a little kinder each time, so that every day comes to its end. */
+export function levelOf(name: LevelName, part: number, again: number): Level {
+  const level = LEVELS[name];
+  return {
+    ...level, full: Math.min(7, level.full + again),
+    ...(part === 1 && { blankets: Math.min(ROWS, level.blankets + 1) }),
+    ...(part === 2 && { moves: 0.3 }),
+  };
+}
 
 export interface Sky {
   /** What lies in each place, row by row from the back: a letter of `TOYS`, a blanket, or nothing. */
@@ -31,6 +45,8 @@ export interface Sky {
   readonly clouds: readonly number[];
   /** The clouds that shake: they get a drop after this turn. */
   readonly wind: readonly number[];
+  /** This cloud and the next one change places after this turn; -1 when none does. */
+  readonly swap: number;
   /** Turns played by everybody. */
   readonly turns: number;
 }
@@ -51,18 +67,29 @@ function blow(random: Random, { full, calm, gust }: Level, clouds: readonly numb
   return random() < gust && others.length > 0 ? [first, pick(random, others)].sort() : [first];
 }
 
+/** Two clouds side by side that are not full, told one turn before. */
+function move(random: Random, { full, moves }: Level, clouds: readonly number[]): number {
+  if (moves === 0 || random() >= moves) return -1;
+  const pairs = [0, 1, 2].filter((row) => clouds[row] < full && clouds[row + 1] < full && clouds[row] !== clouds[row + 1]);
+  return pairs.length > 0 ? pick(random, pairs) : -1;
+}
+
+const swapped = (clouds: readonly number[], swap: number): number[] => clouds.map((drops, row) => (swap < 0 ? drops : row === swap ? clouds[row + 1] : row === swap + 1 ? clouds[row - 1] : drops));
+
 export function startSky(random: Random, level: Level): Sky {
   const toys = shuffled(random, [...TOYS, ...TOYS]);
   const rows = shuffled(random, [0, 1, 2, 3]).slice(0, level.blankets);
   const things = toys.map((toy, place) => (rows.includes(rowOf(place)) && place === rowOf(place) + ROWS * (rowOf(place) % DEEP) ? BLANKET : toy));
   const clouds = shuffled(random, level.drops);
-  return { things, clouds, wind: blow(random, level, clouds), turns: 0 };
+  return { things, clouds, wind: blow(random, level, clouds), swap: move(random, level, clouds), turns: 0 };
 }
 
 export interface Turn {
   readonly sky: Sky;
   /** Rows on which it begins to rain. */
   readonly rained: readonly number[];
+  /** The clouds that have changed places, or -1. */
+  readonly swap: number;
   readonly end: 'won' | 'lost' | null;
 }
 
@@ -72,15 +99,22 @@ export function play(sky: Sky, place: number, level: Level, random: Random): Tur
   if (!thing || thing === NONE) throw new Error(`Nothing at ${place}`);
   const things = sky.things.map((each, at) => (at !== place ? each : thing === BLANKET ? FOLDED : NONE));
   const turns = sky.turns + 1;
-  if (things.every((left) => left === NONE)) return { sky: { things, clouds: sky.clouds, wind: [], turns }, rained: [], end: 'won' };
-  const clouds = sky.clouds.map((drops, row) => drops + (sky.wind.includes(row) ? 1 : 0));
-  const rained = sky.wind.filter((row) => clouds[row] >= level.full);
-  if (rained.some((row) => workOf({ things }, row) > 0)) return { sky: { things, clouds, wind: [], turns }, rained, end: 'lost' };
-  return { sky: { things, clouds, wind: blow(random, level, clouds), turns }, rained, end: null };
+  if (things.every((left) => left === NONE)) return { sky: { things, clouds: sky.clouds, wind: [], swap: -1, turns }, rained: [], swap: -1, end: 'won' };
+  const filled = sky.clouds.map((drops, row) => drops + (sky.wind.includes(row) ? 1 : 0));
+  const rained = sky.wind.filter((row) => filled[row] >= level.full);
+  if (rained.some((row) => workOf({ things }, row) > 0)) return { sky: { things, clouds: filled, wind: [], swap: -1, turns }, rained, swap: -1, end: 'lost' };
+  // A cloud that rains stays where it is.
+  const swap = sky.swap >= 0 && filled[sky.swap] < level.full && filled[sky.swap + 1] < level.full ? sky.swap : -1;
+  const clouds = swapped(filled, swap);
+  return { sky: { things, clouds, wind: blow(random, level, clouds), swap: move(random, level, clouds), turns }, rained, swap, end: null };
 }
 
 /** Turns that can be lost before it rains on this row: under zero, nobody can save it any more unless the wind is kind. */
-export const slackOf = (sky: Sky, level: Level, row: number): number => level.full - sky.clouds[row] - workOf(sky, row) - (sky.wind.includes(row) ? 0.5 : 0);
+export function slackOf(sky: Sky, level: Level, row: number): number {
+  // The cloud that comes counts, and so does the one that is there, for this turn.
+  const heavy = sky.clouds.map((drops, at) => drops + (sky.wind.includes(at) ? 0.5 : 0));
+  return level.full - Math.max(heavy[row] >= level.full - 0.5 ? heavy[row] : 0, swapped(heavy, sky.swap)[row]) - workOf(sky, row);
+}
 
 /** The row where help is needed first. */
 export function urgent(sky: Sky, level: Level): number {
@@ -89,13 +123,13 @@ export function urgent(sky: Sky, level: Level): number {
 }
 
 /** The round in one line, for a round that goes on later. */
-export const written = ({ things, clouds, wind, turns }: Sky): string => [things.join(''), clouds.join(''), wind.join(''), turns].join('|');
+export const written = ({ things, clouds, wind, swap, turns }: Sky): string => [things.join(''), clouds.join(''), wind.join(''), turns, ...(swap < 0 ? [] : [swap])].join('|');
 
 /** The round of such a line; null when it cannot be one of this level. */
 export function read(line: string, { full }: Level): Sky | null {
-  const [, things, drops, wind, turns] = /^([a-h.]{12})\|(\d{4})\|([0-3]{0,2})\|(\d{1,2})$/.exec(line) ?? [];
+  const [, things, drops, wind, turns, swap = '-1'] = /^([a-h.]{12})\|(\d{4})\|([0-3]{0,2})\|(\d{1,2})(?:\|([0-2]))?$/.exec(line) ?? [];
   if (!things || !/[^.]/.test(things)) return null;
-  const sky: Sky = { things: [...things], clouds: [...drops].map(Number), wind: [...new Set(wind)].map(Number), turns: Number(turns) };
+  const sky: Sky = { things: [...things], clouds: [...drops].map(Number), wind: [...new Set(wind)].map(Number), swap: Number(swap), turns: Number(turns) };
   const isFair = sky.clouds.every((count, row) => count < full || (count === full && workOf(sky, row) === 0 && !sky.wind.includes(row)));
   return isFair ? sky : null;
 }

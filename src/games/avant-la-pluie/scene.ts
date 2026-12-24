@@ -29,6 +29,10 @@ export function placeOf(shape?: GameShape): Place {
   return { width, height, layout: layoutIn(free), seated: { x: near, y: 6, width: width - near - (low ? 62 : 26), height: height - 20 } };
 }
 
+/** The flowers of the day grow along the shelter, four for each shower: their columns. */
+export const bedOf = (flowers: number): number[] => Array.from({ length: 12 }, (_, i) => i).filter((i) => i % 3 < flowers).map((i) => (i + 0.5) / 3 - 0.5);
+export const BED = 3.5;
+
 export const LINE = (place: number) => 1 + Math.floor(place / ROWS);
 export const centreOf = ({ x, y, cell, across }: Layout, column: number, line: number) => ({ x: x + column * across, y: y + line * cell });
 /** Around a thing in the box of a phone: a target of the tutorial. */
@@ -60,6 +64,13 @@ export interface Shown {
   /** The clouds that shake, and how far each cloud is aside, in cells. */
   readonly wind: readonly number[];
   readonly sway: readonly number[];
+  /** How far each cloud has gone towards the place of its neighbour, in rows. */
+  readonly slide: readonly number[];
+  /** This cloud and the next one will change places; -1 for none. */
+  readonly swap: number;
+  /** 0 for the morning, 1 for the afternoon, 2 for the evening; and the showers already won, whose flowers stay. */
+  readonly part: number;
+  readonly flowers: number;
   /** How strong the rain is on each row, from 0 to 1. */
   readonly rain: readonly number[];
   readonly helpers: readonly Helper[];
