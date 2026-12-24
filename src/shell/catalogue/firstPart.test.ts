@@ -57,6 +57,7 @@ it('asks for all the cards with the page only when its first screen needs them',
   expect(visit('', { 'stp-games.language': 'en', other: '1' })).toBe(false);
   expect(visit('', { 'stp-games.catalogue': '{}' })).toBe(true);
   expect(visit('', {}, { 'stp-games.place': '{}' })).toBe(true);
+  expect(visit('', {}, { 'stp-games.reloaded': '1' })).toBe(false);
   vi.stubGlobal('localStorage', undefined);
   expect(needsAllCards()).toBe(false);
 });

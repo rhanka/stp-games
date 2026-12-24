@@ -54,3 +54,17 @@ it('says that the other games have not come, offers to try again, then to load t
   expect(focus).toHaveBeenCalledOnce();
   expect(page.root.textContent).toContain('Tous les jeux sont là : 60.');
 });
+
+it('says it on the first page when they came while the player was elsewhere, and once', async () => {
+  const { takeArrival } = await import('./cards');
+  expect(takeArrival()).toBe(false); // said above
+  const { Shelf } = await import('./Shelf');
+  catalogue.value = firstPart(cards);
+  await act(() => loadCards());
+  const said = async () => {
+    await act(() => render(null, page.root as unknown as Element));
+    await act(() => render(h(Shelf, { games: cards }), page.root as unknown as Element));
+    return page.root.textContent.includes('Tous les jeux sont là : 60.');
+  };
+  expect([await said(), await said()]).toEqual([true, false]);
+});

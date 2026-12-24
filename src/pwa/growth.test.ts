@@ -66,7 +66,11 @@ async function publish(count: number) {
   logger.info = (text) => { if (/^core /m.test(text)) table = text; };
   await build({ root: site, configFile: join(site, 'vite.config.ts'), customLogger: logger, build: { outDir: join(site, 'dist'), reportCompressedSize: false } });
   const size = (name: string) => Number(new RegExp(`^ *${name} +([\\d.]+)`, 'm').exec(table)![1]);
-  const page = readFileSync(join(site, 'dist/index.html'), 'utf8');
+  // The page, and the scripts that it names: what comes whatever the language.
+  const html = readFileSync(join(site, 'dist/index.html'), 'utf8');
+  const scripts = [...html.matchAll(/(?:src|href)="\.\/(assets\/[^"]+\.js)"/g)].map(([, path]) => path);
+  if (scripts.length === 0) throw new Error('The page names no script');
+  const page = [html, ...scripts.map((path) => readFileSync(join(site, 'dist', path), 'utf8'))].join('\n');
   return { core: size('core'), cards: size('cards of all the games'), lists: size('lists of files, \\d+ in all'), code: size('where their code is'), page, files: readdirSync(join(site, 'dist/assets')) };
 }
 
