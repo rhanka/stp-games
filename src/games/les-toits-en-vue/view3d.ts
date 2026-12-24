@@ -10,7 +10,7 @@ import { DAYLIGHT, NIGHT } from '../../grids/outdoors';
 import type { Solid } from '../../grids/solid';
 import { BIRDS, DOOR, type Feather, INK, isLit, LIT, PANE, perchOf, TERRACE, TRIMS, WALLS, WHITE } from './houses';
 import type { Town } from './rules';
-import { BOLD, drawNotes, drawSign, hopOf, signOf } from './view';
+import { BOLD, drawNotes, drawSign, hopOf, NOTE_STEP, signOf } from './view';
 
 const FLOOR = 0.155;
 /** Of the signs, above the ground. */
@@ -366,13 +366,15 @@ const GIFTS: readonly (readonly [x: number, z: number, draw: (r3: Renderer3D, ti
 
 export const solid: Solid<Town> = {
   tallest: 1.1,
+  // Higher than over the other grids: the plot behind a tall house has to show its notes.
+  pitch: (68 * Math.PI) / 180,
   look,
   draw(r3, sheet) {
     drawAround(r3, sheet);
     drawTown(r3, sheet);
     drawSolidMarks(r3, sheet, () => 0.03);
   },
-  over(r, sheet, see) {
+  over(r, sheet, see, least) {
     const { board, values, without, puzzle: { columns, birds }, since, finish } = sheet;
     if (finish < 0) for (let at = 0; at < values.length; at++) {
       const value = values[at];
@@ -382,10 +384,14 @@ export const solid: Solid<Town> = {
         const { x, y, unit } = see(column, 0.08 + FLOOR * (value + 1), row + 0.05);
         r.text(String(value + 1), x, y, Math.max(13, unit * 0.44), INK, BOLD);
       } else if (without[at]) {
-        // A tall house in front hides the foot of the plot: smaller, and further back.
-        const hidden = values[at + columns] > 2;
-        const { x, y, unit } = see(column, 0.03, row - (hidden ? 0.24 : 0));
-        drawNotes(r, without[at], columns, x, y, unit * (hidden ? 0.8 : 1), INK);
+        const top = see(column, 0.03, row - 0.43).y;
+        let bottom = see(column, 0.03, row + 0.43).y;
+        // The roof of a tall house in front hides the foot of the plot.
+        const before = values[at + columns];
+        const roof = before >= 0 ? see(column, FLOOR * (before + 1) + 0.05, row + 1 - 0.375).y : bottom;
+        if (roof > top) bottom = Math.min(bottom, roof);
+        const { x, unit } = see(column, 0.03, row);
+        drawNotes(r, without[at], columns, x, top, bottom, unit * NOTE_STEP, Math.max(least, unit * 0.31), INK);
       }
     }
     for (let bird = 0; bird < birds.length; bird++) {
