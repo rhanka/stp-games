@@ -1000,8 +1000,8 @@
             "rendre-manivelle"
           ],
           "locked": {
-            "fr": "Tu décroches. Pas un souffle : rien n’est branché.",
-            "en": "You pick it up. Not a breath: nothing is connected."
+            "fr": "Tu décroches. Pas un souffle : il manque encore quelque chose.",
+            "en": "You pick it up. Not a breath: something is still missing."
           },
           "to": "appel-maud"
         }
