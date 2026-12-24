@@ -244,6 +244,7 @@
   position: relative;
   display: grid;
   flex: none;
+  grid-template-columns: minmax(0, 1fr); /* a full bag scrolls: it never pushes the help out of the screen */
   gap: .375rem;
   padding: .5rem .75rem max(.5rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--n-line);
@@ -283,7 +284,10 @@
   display: flex;
   gap: .375rem;
   min-width: 0;
+  margin: -5px; /* room for the ring of the focus, which a row that scrolls would cut */
+  padding: 5px;
   overflow-x: auto;
+  scroll-padding: 5px;
 }
 
 .n-panel .n-empty {
@@ -639,7 +643,7 @@
   }
 
   .n-foot:not(:has(.n-places)) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .n-row {
