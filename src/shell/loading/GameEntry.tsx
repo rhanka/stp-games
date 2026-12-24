@@ -7,7 +7,8 @@ import { rest } from '../loadRest';
 import { useSettle } from '../settle';
 import { StartScene } from '../StartScene';
 import { texts as startTexts } from '../startTexts';
-import { useConnection } from './connection';
+import { useConnection, useWorkerTaking } from './connection';
+import { useKeptFocus } from './keepFocus';
 import { openings } from './opening';
 import { Progress, Reload } from './Progress';
 import { texts } from './texts';
@@ -19,7 +20,13 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
   const asked = useRef(false);
   useEffect(() => void openings.enter(card), [card]);
   // A small game that was missing comes by itself. A large one still waits for the player.
-  const online = useConnection(() => void openings.enterAgain(card));
+  const connection = useConnection((begun) => void openings.enterAgain(card, begun));
+  const pressed = useRef(false); // the attempt under way is one that the player has asked for: no other one follows it
+  useWorkerTaking(() => {
+    if (!pressed.current) void openings.enterAgain(card);
+  });
+  const { box, had } = useKeptFocus();
+  asked.current ||= had && opening.phase === 'open';
 
   // What the button does changes under the finger: to download, then to stop. The start screen has its own guard.
   useSettle(opening.phase === 'open' ? null : opening.phase);
@@ -34,13 +41,17 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
   if (opening.phase === 'open' && rest.value) return <rest.value.GamePage module={opening.module} games={games} takeFocus={asked.current} />;
   const ask = () => {
     asked.current = true;
-    void openings.ask(card);
+    connection.asked();
+    pressed.current = true;
+    void openings.ask(card).then(() => {
+      pressed.current = false;
+    });
   };
   return (
     <main class="g-theme g-start">
       <StartScene meta={meta}>
-        <div class="loading">
-          {opening.phase === 'broken' ? <Reload message={texts.broken} onAgain={ask} /> : <Progress id={meta.id} waiting={opening.phase === 'waiting'} online={online} onAsk={ask} />}
+        <div class="loading" ref={box} tabIndex={-1}>
+          {opening.phase === 'broken' ? <Reload message={texts.broken} onAgain={ask} /> : <Progress id={meta.id} waiting={opening.phase === 'waiting'} online={connection.online} onAsk={ask} />}
         </div>
       </StartScene>
       <div class="g-panel g-about-game">

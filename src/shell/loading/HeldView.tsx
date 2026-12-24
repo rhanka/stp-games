@@ -5,6 +5,7 @@ import type { Session } from '../../core/session';
 import { SILENCE } from '../../pwa/library';
 import { viewNews } from '../openView';
 import { LATE, useConnection } from './connection';
+import { useKeptFocus } from './keepFocus';
 import { Reload } from './Progress';
 import { texts } from './texts';
 
@@ -28,7 +29,7 @@ export function HeldView({ session, onFreed }: { session: Pick<Session, 'state'>
 }
 
 function Held({ isFailed, hadFocus, onAsk }: { isFailed: boolean; hadFocus: { current: boolean }; onAsk(): void }) {
-  const slab = useRef<HTMLDivElement>(null);
+  const { box: slab } = useKeptFocus();
   /** The request on its way, by number: each one has its time. Without an answer, it counts as failed; an answer that still comes is taken. */
   const [request, setRequest] = useState(0);
   const [silent, setSilent] = useState(-1);
@@ -36,7 +37,8 @@ function Held({ isFailed, hadFocus, onAsk }: { isFailed: boolean; hadFocus: { cu
     setRequest((number) => number + 1);
     onAsk();
   };
-  useConnection(ask);
+  // A request that hangs goes on when the connection blinks, and so does its time.
+  const { asked } = useConnection(() => (isFailed ? ask() : onAsk()));
   useEffect(() => {
     if (isFailed) return;
     const timer = setTimeout(() => setSilent(request), SILENCE);
@@ -55,7 +57,8 @@ function Held({ isFailed, hadFocus, onAsk }: { isFailed: boolean; hadFocus: { cu
   wasSeen.current ||= failed || isLate;
   if (!wasSeen.current) return null;
   const again = () => {
-    slab.current?.focus({ preventScroll: true }); // the button goes away
+    slab.current?.focus({ preventScroll: true }); // Safari gives no focus to a button that is touched
+    asked();
     ask();
   };
   return (

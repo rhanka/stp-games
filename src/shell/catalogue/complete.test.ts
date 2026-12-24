@@ -31,7 +31,7 @@ it('says that the other games have not come, offers to try again, then to load t
   arrival.ask.mockRejectedValue(new Error('refused'));
   const focus = vi.fn();
   const find = vi.fn(() => ({ focus, setAttribute: () => {} }));
-  Object.assign(document, { querySelector: find });
+  Object.assign(document, { querySelector: find, body: null }); // no focus: that of the page
   await show();
   expect(page.root.textContent).not.toContain(fr.othersMissed);
   // At the start, and by a page opened meanwhile: one request, one refusal.
@@ -47,8 +47,11 @@ it('says that the other games have not come, offers to try again, then to load t
   expect(page.root.textContent).toContain(fr.othersStillMissed);
   expect(buttons()).toEqual([fr.reload, fr.retry]);
 
+  // Whoever asks, the player or the page by itself: the button goes, and its focus with it.
   arrival.ask.mockResolvedValue(cards);
-  await again();
+  one('button', fr.retry).focus();
+  await act(() => loadCards());
+  await new Promise((resolve) => setTimeout(resolve, 20)); // the focus follows once the button is gone
   await show();
   expect(catalogue.value.rows).toBeNull();
   expect(buttons()).toEqual([]);
