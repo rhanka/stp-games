@@ -92,7 +92,13 @@ function create(ctx: GameContext): GameInstance {
   const stage = createStage(world, () => hero, wake);
   const listen = createSounds(ctx.sound, world);
   const feel = createMood(world);
-  const init = { data, stage, texts, record, trail: wake };
+  /** The music follows this clock; the rules never read the music. */
+  const beats = data.tempo ? data.tempo / 60 : 0;
+  const pulse = () => {
+    const heard = beats > 0 && ctx.beat?.();
+    return heard ? 1 - (heard.place % 1) : 0;
+  };
+  const init = { data, stage, texts, record, trail: wake, pulse };
   const look: Look = ctx.options.aspect === 'doux' ? 'doux' : 'pixels';
   const portraits = createPortraits();
   const solid = ctx.options.vue === '3d' ? createView3D(world, { ...init, look, hero, hat }) : null;
@@ -354,6 +360,7 @@ function create(ctx: GameContext): GameInstance {
     written,
     // A calm round has a calmer version of the music of its world.
     place: world.pace === 'calme' ? `${data.id} calme` : data.id,
+    pulse: data.tempo ? { tempo: data.tempo, now: () => world.time * beats } : undefined,
     tension: computed(() => Math.min(1, Math.max(0, best.value / 80 + mood.value))),
     fit(shape) {
       layout = layoutFor(shape);
