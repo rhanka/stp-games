@@ -1,7 +1,6 @@
 /** The other shadows of the theatre: loaded while the round goes. Each one asks for another gesture: pick, slide the lamp, bring nearer to the wall, open and turn over. */
 import { between, type Control, type Outline, type Point, seenFrom, type Solid, type Stage } from '../../shadows/shadow';
 import { arc, bar, bars, board, round } from '../../shadows/solids';
-import { both } from './stages';
 
 const WALL = { left: -118, bottom: -26, width: 236, height: 152 };
 
@@ -16,23 +15,20 @@ const PICKS = [{ solids: sign, at: [-2, 14, 40] }, { solids: closed, at: [-2, 14
 
 export const boat: Stage = {
   controls: [{
-    kind: 'pick', name: both('Ce que tu poses devant la lampe', 'What you put in front of the lamp'), draws: [sign, closed, cane],
-    says: [both('Rien', 'Nothing'), both('La pancarte', 'The sign'), both('Le parapluie', 'The umbrella'), both('La canne', 'The cane')],
+    kind: 'pick', name: { fr: 'Ce que tu poses devant la lampe', en: 'What you put in front of the lamp' }, draws: [sign, closed, cane],
+    says: [{ fr: 'Rien', en: 'Nothing' }, { fr: 'La pancarte', en: 'The sign' }, { fr: 'Le parapluie', en: 'The umbrella' }, { fr: 'La canne', en: 'The cane' }],
   }],
   scene: ([pick]) => ({ lamps: [[0, 40, 220]], things: [{ solids: basin, at: [0, -6, 40] }, { solids: square, at: [4, 22, 40] }, ...PICKS.slice(pick - 1, pick || 0)] }),
   wall: WALL,
   start: [0],
   goal: [1],
-  shape: both('un bateau', 'a boat'),
-  outline: both(
-    'En bas, il y a une coque creuse. Au-dessus, à droite, il y a un grand triangle. À côté du triangle, un trait droit monte. Il finit par un carré.',
-    'At the bottom is a hollow hull. Above it, on the right, is a large triangle. Beside the triangle, a straight line goes up. It ends with a square.',
-  ),
+  shape: { fr: 'un bateau', en: 'a boat' },
+  outline: { fr: 'En bas, il y a une coque creuse. Au-dessus, à droite, il y a un grand triangle. À côté du triangle, un trait droit monte. Il finit par un carré.', en: 'At the bottom is a hollow hull. Above it, on the right, is a large triangle. Beside the triangle, a straight line goes up. It ends with a square.' },
   shade: ([pick]) => [
-    both('Il y a la coque et le triangle. À côté, il n’y a rien.', 'There are the hull and the triangle. Beside them, there is nothing.'),
-    both('L’ombre est un trait droit, avec un carré en haut.', 'The shadow is a straight line, with a square at the top.'),
-    both('Le haut de l’ombre est pointu. Il faut un carré.', 'The top of the shadow is pointed. It takes a square.'),
-    both('Le haut de l’ombre est courbe. Il faut un carré.', 'The top of the shadow is curved. It takes a square.'),
+    { fr: 'Il y a la coque et le triangle. À côté, il n’y a rien.', en: 'There are the hull and the triangle. Beside them, there is nothing.' },
+    { fr: 'L’ombre est un trait droit, avec un carré en haut.', en: 'The shadow is a straight line, with a square at the top.' },
+    { fr: 'Le haut de l’ombre est pointu. Il faut un carré.', en: 'The top of the shadow is pointed. It takes a square.' },
+    { fr: 'Le haut de l’ombre est courbe. Il faut un carré.', en: 'The top of the shadow is curved. It takes a square.' },
   ][pick],
 };
 
@@ -44,8 +40,8 @@ const ALONG = [-75, -40, -5, 30, 65];
 /** With its tail for the older ones. */
 export const swan = (tail: boolean): Stage => ({
   controls: [{
-    kind: 'slide', name: both('La lampe', 'The lamp'), ends: [both('À gauche', 'Left'), both('À droite', 'Right')],
-    says: [both('Tout à gauche.', 'Far left.'), both('À gauche.', 'Left.'), both('Au milieu.', 'In the middle.'), both('À droite.', 'Right.'), both('Tout à droite.', 'Far right.')],
+    kind: 'slide', name: { fr: 'La lampe', en: 'The lamp' }, ends: [{ fr: 'À gauche', en: 'Left' }, { fr: 'À droite', en: 'Right' }],
+    says: [{ fr: 'Tout à gauche.', en: 'Far left.' }, { fr: 'À gauche.', en: 'Left.' }, { fr: 'Au milieu.', en: 'In the middle.' }, { fr: 'À droite.', en: 'Right.' }, { fr: 'Tout à droite.', en: 'Far right.' }],
   }],
   scene: ([lamp]) => ({
     lamps: [[between(ALONG, lamp), 40, 220]],
@@ -54,16 +50,16 @@ export const swan = (tail: boolean): Stage => ({
   wall: WALL,
   start: [0],
   goal: [3],
-  shape: both('un cygne', 'a swan'),
+  shape: { fr: 'un cygne', en: 'a swan' },
   outline: tail
-    ? both('En bas, il y a un corps creux. À gauche du corps, un long cou monte. Il se courbe vers la gauche. À droite, une plume se lève.', 'At the bottom is a hollow body. At the left of the body, a long neck goes up. It bends to the left. On the right, a feather rises.')
-    : both('En bas, il y a un corps creux. À gauche du corps, un long cou monte. Il se courbe vers la gauche.', 'At the bottom is a hollow body. At the left of the body, a long neck goes up. It bends to the left.'),
+    ? { fr: 'En bas, il y a un corps creux. À gauche du corps, un long cou monte. Il se courbe vers la gauche. À droite, une plume se lève.', en: 'At the bottom is a hollow body. At the left of the body, a long neck goes up. It bends to the left. On the right, a feather rises.' }
+    : { fr: 'En bas, il y a un corps creux. À gauche du corps, un long cou monte. Il se courbe vers la gauche.', en: 'At the bottom is a hollow body. At the left of the body, a long neck goes up. It bends to the left.' },
   shade: ([lamp]) => [
-    both('Le cou est loin à droite du corps.', 'The neck is far to the right of the body.'),
-    both('Le cou est à droite du corps.', 'The neck is at the right of the body.'),
-    both('Le cou est au milieu du corps.', 'The neck is in the middle of the body.'),
-    both('Le cou est au bord gauche du corps.', 'The neck is at the left edge of the body.'),
-    both('Le cou est trop à gauche. Il ne touche plus le corps.', 'The neck is too far to the left. It does not touch the body any more.'),
+    { fr: 'Le cou est loin à droite du corps.', en: 'The neck is far to the right of the body.' },
+    { fr: 'Le cou est à droite du corps.', en: 'The neck is at the right of the body.' },
+    { fr: 'Le cou est au milieu du corps.', en: 'The neck is in the middle of the body.' },
+    { fr: 'Le cou est au bord gauche du corps.', en: 'The neck is at the left edge of the body.' },
+    { fr: 'Le cou est trop à gauche. Il ne touche plus le corps.', en: 'The neck is too far to the left. It does not touch the body any more.' },
   ][lamp],
 });
 
@@ -72,27 +68,27 @@ export const swan = (tail: boolean): Stage => ({
 const plate = [board(arc(0, 0, 22, 0, 2 * Math.PI, 24), 0.8)];
 const fan = [board([[0, 0], [24, -19], [24, 19]], 0.6)];
 const AWAY = [10, 30, 50, 75, 100];
-const nearness: Control['says'] = [both('Contre le mur.', 'Against the wall.'), both('Près du mur.', 'Near the wall.'), both('Au milieu.', 'Half way.'), both('Près de toi.', 'Near you.'), both('Tout près de toi.', 'Very near you.')];
-const ends: Control['ends'] = [both('Le mur', 'The wall'), both('Toi', 'You')];
+const nearness: Control['says'] = [{ fr: 'Contre le mur.', en: 'Against the wall.' }, { fr: 'Près du mur.', en: 'Near the wall.' }, { fr: 'Au milieu.', en: 'Half way.' }, { fr: 'Près de toi.', en: 'Near you.' }, { fr: 'Tout près de toi.', en: 'Very near you.' }];
+const ends: Control['ends'] = [{ fr: 'Le mur', en: 'The wall' }, { fr: 'Toi', en: 'You' }];
 
 export const fish: Stage = {
   controls: [
-    { kind: 'slide', name: both('L’assiette', 'The plate'), draws: [plate], says: nearness, ends },
-    { kind: 'slide', name: both('L’éventail', 'The fan'), draws: [fan], says: nearness.slice(0, 3), ends },
+    { kind: 'slide', name: { fr: 'L’assiette', en: 'The plate' }, draws: [plate], says: nearness, ends },
+    { kind: 'slide', name: { fr: 'L’éventail', en: 'The fan' }, draws: [fan], says: nearness.slice(0, 3), ends },
   ],
   // The red one above, the blue one below.
   scene: ([dish, wing]) => ({ lamps: [[0, 90, 220], [0, -10, 220]], things: [{ solids: plate, at: [-14, 40, between(AWAY, dish)] }, { solids: fan, at: [12, 40, between(AWAY, wing)] }] }),
   wall: WALL,
   start: [4, 2],
   goal: [2, 0],
-  shape: both('un poisson', 'a fish'),
-  outline: both('À gauche, il y a une amande couchée. À droite, il y a un triangle. Sa pointe touche presque l’amande.', 'On the left is an almond lying down. On the right is a triangle. Its point nearly touches the almond.'),
+  shape: { fr: 'un poisson', en: 'a fish' },
+  outline: { fr: 'À gauche, il y a une amande couchée. À droite, il y a un triangle. Sa pointe touche presque l’amande.', en: 'On the left is an almond lying down. On the right is a triangle. Its point nearly touches the almond.' },
   shade: ([dish, wing], control) => (control
-    ? [both('Le noir de l’éventail est un grand triangle.', 'The black of the fan is a large triangle.'), both('Le noir de l’éventail est un triangle plus petit.', 'The black of the fan is a smaller triangle.'), both('Le noir de l’éventail est un petit triangle, trop à droite.', 'The black of the fan is a small triangle, too far to the right.')]
-    : [both('Le noir de l’assiette est presque un rond entier.', 'The black of the plate is almost a whole circle.'), both('Le noir de l’assiette est un rond aplati.', 'The black of the plate is a flattened circle.'), both('Le noir de l’assiette est une amande couchée.', 'The black of the plate is an almond lying down.'), both('Le noir de l’assiette est une amande très fine.', 'The black of the plate is a very thin almond.')]
+    ? [{ fr: 'Le noir de l’éventail est un grand triangle.', en: 'The black of the fan is a large triangle.' }, { fr: 'Le noir de l’éventail est un triangle plus petit.', en: 'The black of the fan is a smaller triangle.' }, { fr: 'Le noir de l’éventail est un petit triangle, trop à droite.', en: 'The black of the fan is a small triangle, too far to the right.' }]
+    : [{ fr: 'Le noir de l’assiette est presque un rond entier.', en: 'The black of the plate is almost a whole circle.' }, { fr: 'Le noir de l’assiette est un rond aplati.', en: 'The black of the plate is a flattened circle.' }, { fr: 'Le noir de l’assiette est une amande couchée.', en: 'The black of the plate is an almond lying down.' }, { fr: 'Le noir de l’assiette est une amande très fine.', en: 'The black of the plate is a very thin almond.' }]
   )[control ? wing : dish] ?? (control
-    ? both('Les deux ombres de l’éventail sont séparées. Il n’y a pas de noir.', 'The two shadows of the fan are apart. There is no black.')
-    : both('Les deux ombres de l’assiette sont séparées. Il n’y a pas de noir.', 'The two shadows of the plate are apart. There is no black.')),
+    ? { fr: 'Les deux ombres de l’éventail sont séparées. Il n’y a pas de noir.', en: 'The two shadows of the fan are apart. There is no black.' }
+    : { fr: 'Les deux ombres de l’assiette sont séparées. Il n’y a pas de noir.', en: 'The two shadows of the plate are apart. There is no black.' }),
 };
 
 // 4. The sun: open the umbrella, then turn it over. The other half is painted on the wall.
@@ -109,18 +105,18 @@ const painted: Outline[] = [
 
 export const sun: Stage = {
   controls: [
-    { kind: 'switch', name: both('Le parapluie', 'The umbrella'), says: [both('Ouvrir le parapluie', 'Open the umbrella'), both('Fermer le parapluie', 'Close the umbrella')] },
-    { kind: 'switch', name: both('Le côté', 'The side'), says: [both('Le retourner', 'Turn it over'), both('Le retourner', 'Turn it over')] },
+    { kind: 'switch', name: { fr: 'Le parapluie', en: 'The umbrella' }, says: [{ fr: 'Ouvrir le parapluie', en: 'Open the umbrella' }, { fr: 'Fermer le parapluie', en: 'Close the umbrella' }] },
+    { kind: 'switch', name: { fr: 'Le côté', en: 'The side' }, says: [{ fr: 'Le retourner', en: 'Turn it over' }, { fr: 'Le retourner', en: 'Turn it over' }] },
   ],
   scene: ([open, side]) => ({ lamps: [[0, 40, 220]], things: [{ solids: open ? opened : lying, at: [0, 40, 64], turn: side ? 0 : 4 }], painted }),
   wall: WALL,
   start: [0, 0],
   goal: [1, 1],
-  shape: both('un soleil', 'a sun'),
-  outline: both('C’est un grand rond, avec des traits tout autour. La moitié gauche est déjà peinte.', 'It is a large circle, with lines all around. The left half is already painted.'),
+  shape: { fr: 'un soleil', en: 'a sun' },
+  outline: { fr: 'C’est un grand rond, avec des traits tout autour. La moitié gauche est déjà peinte.', en: 'It is a large circle, with lines all around. The left half is already painted.' },
   shade: ([open, side]) => (open
-    ? side ? both('L’ombre est un demi-rond à droite, avec des traits.', 'The shadow is half a circle on the right, with lines.') : both('L’ombre est un demi-rond à gauche, avec des traits. Elle tombe sur la moitié peinte.', 'The shadow is half a circle on the left, with lines. It falls on the painted half.')
-    : side ? both('L’ombre est un trait fin. Sa pointe est à droite.', 'The shadow is a thin line. Its tip is on the right.') : both('L’ombre est un trait fin. Sa pointe est à gauche.', 'The shadow is a thin line. Its tip is on the left.')),
+    ? side ? { fr: 'L’ombre est un demi-rond à droite, avec des traits.', en: 'The shadow is half a circle on the right, with lines.' } : { fr: 'L’ombre est un demi-rond à gauche, avec des traits. Elle tombe sur la moitié peinte.', en: 'The shadow is half a circle on the left, with lines. It falls on the painted half.' }
+    : side ? { fr: 'L’ombre est un trait fin. Sa pointe est à droite.', en: 'The shadow is a thin line. Its tip is on the right.' } : { fr: 'L’ombre est un trait fin. Sa pointe est à gauche.', en: 'The shadow is a thin line. Its tip is on the left.' }),
 };
 
 export const walls = { boat, swan: swan(true), cygnet: swan(false), fish, sun };

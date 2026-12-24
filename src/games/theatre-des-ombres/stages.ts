@@ -1,15 +1,12 @@
 /** The first shadow of the theatre, which comes with the game: turn a teapot and a stool. walls.ts has the others. */
-import type { Translated } from '../../core/i18n';
 import { between, type Stage } from '../../shadows/shadow';
 import { arc, bar, bars, box, round } from '../../shadows/solids';
 
-export const both = (fr: string, en: string): Translated<string> => ({ fr, en });
-
 /** The turns of a thing with something at one side, the first one at the left. */
 const looks = (fr: string, en: string) => [
-  ['à gauche', 'to the left'], ['à gauche, un peu vers le mur', 'to the left, a little towards the wall'], ['vers le mur', 'towards the wall'], ['à droite, un peu vers le mur', 'to the right, a little towards the wall'],
-  ['à droite', 'to the right'], ['à droite, un peu vers toi', 'to the right, a little towards you'], ['vers toi', 'towards you'], ['à gauche, un peu vers toi', 'to the left, a little towards you'],
-].map(([a, b]) => both(`${fr} ${a}.`, `${en} ${b}.`));
+  { fr: 'à gauche', en: 'to the left' }, { fr: 'à gauche, un peu vers le mur', en: 'to the left, a little towards the wall' }, { fr: 'vers le mur', en: 'towards the wall' }, { fr: 'à droite, un peu vers le mur', en: 'to the right, a little towards the wall' },
+  { fr: 'à droite', en: 'to the right' }, { fr: 'à droite, un peu vers toi', en: 'to the right, a little towards you' }, { fr: 'vers toi', en: 'towards you' }, { fr: 'à gauche, un peu vers toi', en: 'to the left, a little towards you' },
+].map((way) => ({ fr: `${fr} ${way.fr}.`, en: `${en} ${way.en}.` }));
 
 const teapot = [
   round(0, 0, [[8, 0], [13, 5], [14, 11], [11, 18], [6, 21]], 0.62),
@@ -34,13 +31,13 @@ const toLeft = (turn: number) => turn < 2 || turn > 6;
 
 export const elephant: Stage = {
   controls: [
-    { kind: 'turn', name: both('La théière', 'The teapot'), says: looks('Bec', 'Spout'), draws: [teapot], loose: true },
+    { kind: 'turn', name: { fr: 'La théière', en: 'The teapot' }, says: looks('Bec', 'Spout'), draws: [teapot], loose: true },
     // Its string is at the right as it is built.
-    { kind: 'turn', name: both('Le tabouret', 'The stool'), says: string.map((_, i) => string[(i + 4) % 8]), draws: [stool], loose: true },
+    { kind: 'turn', name: { fr: 'Le tabouret', en: 'The stool' }, says: string.map((_, i) => string[(i + 4) % 8]), draws: [stool], loose: true },
     {
-      kind: 'slide', name: both('La lampe', 'The lamp'), loose: true,
-      ends: [both('Tout près : grandes ombres', 'Very near: large shadows'), both('Loin : petites ombres', 'Far: small shadows')],
-      says: [both('Tout près.', 'Very near.'), both('Près.', 'Near.'), both('Au milieu.', 'Half way.'), both('Loin.', 'Far.'), both('Très loin.', 'Very far.')],
+      kind: 'slide', name: { fr: 'La lampe', en: 'The lamp' }, loose: true,
+      ends: [{ fr: 'Tout près : grandes ombres', en: 'Very near: large shadows' }, { fr: 'Loin : petites ombres', en: 'Far: small shadows' }],
+      says: [{ fr: 'Tout près.', en: 'Very near.' }, { fr: 'Près.', en: 'Near.' }, { fr: 'Au milieu.', en: 'Half way.' }, { fr: 'Loin.', en: 'Far.' }, { fr: 'Très loin.', en: 'Very far.' }],
     },
   ],
   scene: ([pot, seat, lamp]) => ({
@@ -50,16 +47,13 @@ export const elephant: Stage = {
   wall: { left: -130, bottom: -19, width: 260, height: 152 },
   start: [2, 2, 2],
   goal: [0, 0, 1],
-  shape: both('un éléphant', 'an elephant'),
-  outline: both(
-    'À gauche, une longue pointe monte. À côté, il y a une grosse boule. À droite, un corps long tient sur deux pieds. Tout à droite, un fil pend.',
-    'On the left, a long point goes up. Beside it is a big ball. On the right, a long body stands on two feet. At the far right, a thread hangs.',
-  ),
+  shape: { fr: 'un éléphant', en: 'an elephant' },
+  outline: { fr: 'À gauche, une longue pointe monte. À côté, il y a une grosse boule. À droite, un corps long tient sur deux pieds. Tout à droite, un fil pend.', en: 'On the left, a long point goes up. Beside it is a big ball. On the right, a long body stands on two feet. At the far right, a thread hangs.' },
   shade: ([pot, seat, lamp], control) => [
-    aside(pot) === 2 ? both('L’ombre de la théière est ronde, sans pointe.', 'The shadow of the teapot is round, without a point.')
-      : toLeft(pot) ? (aside(pot) ? both('Une pointe courte sort à gauche.', 'A short point comes out on the left.') : both('Une longue pointe sort à gauche.', 'A long point comes out on the left.'))
-        : aside(pot) ? both('Une pointe courte sort à droite.', 'A short point comes out on the right.') : both('Une longue pointe sort à droite.', 'A long point comes out on the right.'),
-    [both('L’ombre du tabouret est longue. Ses pieds sont écartés.', 'The shadow of the stool is long. Its feet are apart.'), both('L’ombre du tabouret est moins longue.', 'The shadow of the stool is not as long.'), both('L’ombre du tabouret est étroite. Ses pieds sont serrés.', 'The shadow of the stool is narrow. Its feet are close together.')][aside(seat)],
-    [both('Les ombres sont très grandes.', 'The shadows are very large.'), both('Les ombres sont grandes.', 'The shadows are large.'), both('Les ombres sont moyennes.', 'The shadows are middling.'), both('Les ombres sont petites.', 'The shadows are small.'), both('Les ombres sont très petites.', 'The shadows are very small.')][lamp],
+    aside(pot) === 2 ? { fr: 'L’ombre de la théière est ronde, sans pointe.', en: 'The shadow of the teapot is round, without a point.' }
+      : toLeft(pot) ? (aside(pot) ? { fr: 'Une pointe courte sort à gauche.', en: 'A short point comes out on the left.' } : { fr: 'Une longue pointe sort à gauche.', en: 'A long point comes out on the left.' })
+        : aside(pot) ? { fr: 'Une pointe courte sort à droite.', en: 'A short point comes out on the right.' } : { fr: 'Une longue pointe sort à droite.', en: 'A long point comes out on the right.' },
+    [{ fr: 'L’ombre du tabouret est longue. Ses pieds sont écartés.', en: 'The shadow of the stool is long. Its feet are apart.' }, { fr: 'L’ombre du tabouret est moins longue.', en: 'The shadow of the stool is not as long.' }, { fr: 'L’ombre du tabouret est étroite. Ses pieds sont serrés.', en: 'The shadow of the stool is narrow. Its feet are close together.' }][aside(seat)],
+    [{ fr: 'Les ombres sont très grandes.', en: 'The shadows are very large.' }, { fr: 'Les ombres sont grandes.', en: 'The shadows are large.' }, { fr: 'Les ombres sont moyennes.', en: 'The shadows are middling.' }, { fr: 'Les ombres sont petites.', en: 'The shadows are small.' }, { fr: 'Les ombres sont très petites.', en: 'The shadows are very small.' }][lamp],
   ][control],
 };

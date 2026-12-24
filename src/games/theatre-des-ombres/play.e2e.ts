@@ -52,7 +52,9 @@ const play: PlayFullRound = async ({ page, start }) => {
   await panel.locator('.n-thing', { hasText: 'La clé' }).tap();
   await tap('L’armoire', 'Les affiches par terre', 'Un coin de papier', 'L’étiquette du mur');
   await go('La scène');
-  await tap('La deuxième toile', 'La canne', 'La pancarte');
+  await tap('La deuxième toile');
+  // The bag has the same names behind the sheet.
+  for (const thing of ['La canne', 'La pancarte']) await panel.locator('.g-shadow-thing', { hasText: thing }).tap({ timeout: ANSWER });
   await filled();
   await tap('Continuer');
   await go('La réserve');
