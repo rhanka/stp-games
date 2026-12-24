@@ -221,12 +221,12 @@ describe('the leaders', () => {
   });
 });
 
-describe('two ways', () => {
-  const beach = trackOf('plage');
-  const fork = beach.fork!;
+describe.each(['plage', 'jungle'] as const)('two ways: %s', (circuit) => {
+  const track = trackOf(circuit);
+  const fork = track.fork!;
   /** Alone, on a straight line at this place of the road, from 3 metres before the ramp. */
   function cross(level: Level, d: number, speed: number) {
-    const race = createRace({ circuit: 'plage', level, seed: 1, karts: [{ kart: 'comete', pilot: 'suie' }] });
+    const race = createRace({ circuit, level, seed: 1, karts: [{ kart: 'comete', pilot: 'suie' }] });
     race.time = 5;
     const [kart] = race.karts;
     Object.assign(kart, { s: fork.s - 3, d, vs: speed });
@@ -262,12 +262,12 @@ describe('two ways', () => {
     expect(middle.swam).toBeLessThan(fast.swam);
   });
 
-  it('slides wide and fast on the wet sand, and holds on the dry one', () => {
+  it('slides wide and fast on the wet side, and holds on the other', () => {
     const on = (d: number) => {
-      const race = createRace({ circuit: 'plage', level: 'normal', seed: 1, karts: [{ kart: 'comete', pilot: 'suie' }] });
+      const race = createRace({ circuit, level: 'normal', seed: 1, karts: [{ kart: 'comete', pilot: 'suie' }] });
       race.time = 5;
       const [kart] = race.karts;
-      Object.assign(kart, { s: beach.sand![0] + 78, d, vs: 36 });
+      Object.assign(kart, { s: track.sand![0] + 78, d, vs: 36 });
       for (let i = 0; i < 20; i++) step(race, [{ ...none(), pull: 60 }]);
       return { curve: kart.curve, speed: Math.hypot(kart.vs, kart.vd) };
     };
@@ -278,7 +278,7 @@ describe('two ways', () => {
 
   it('is raced to its end by the computer at the three speeds, which falls now and then at most', () => {
     for (const level of ['nuit', 'normal', 'fou'] as const) {
-      const race = createRace({ circuit: 'plage', level, seed: 4, karts: FIELD.map(([kart, pilot]) => ({ kart, pilot })) });
+      const race = createRace({ circuit, level, seed: 4, karts: FIELD.map(([kart, pilot]) => ({ kart, pilot })) });
       let falls = 0;
       let jumps = 0;
       while (!isOver(race) && race.time < 400) {

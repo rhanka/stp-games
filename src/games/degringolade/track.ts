@@ -43,6 +43,8 @@ export interface Circuit {
   readonly fork?: Fork & { /** Share of the lap. */ readonly at: number };
   /** Shares of the lap where the left half of the road is wet sand, fast and slippery, and the right half dry sand, heavy, where a wheel holds. */
   readonly sand?: readonly [from: number, to: number];
+  /** Shares of the lap where the road hangs and swings: only to be seen. */
+  readonly swings?: readonly [from: number, to: number];
   /** Rough ground open on one side, inside a bend. */
   readonly cuts: readonly { readonly from: number; readonly to: number; readonly side: -1 | 1; readonly wide: number }[];
   /** Pads: share of the lap and place across, from -1 to 1. */

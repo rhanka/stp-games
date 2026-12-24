@@ -14,13 +14,14 @@ const path: Path = pathOf(JUNGLE_KNOTS);
 /** Metres of the lap. */
 export const JUNGLE_LAP = path.length;
 /** Where each part of the lap begins, in metres. */
-export const JUNGLE_ZONES = { camp: 0, climb: 150, bridge: 474, slope: 642, temple: 984, woods: 1080, ford: 1240, bank: 1446 } as const;
+export const JUNGLE_ZONES = { camp: 0, climb: 120, bridge: 636, slope: 804, temple: 1170, woods: 1266, ford: 1640, bank: 1826 } as const;
 /** In the bridge: metres of the lap where the planks are gone, beyond so many metres to the right of the line. */
-export const JUNGLE_GAP = { from: 552, to: 576, right: -1.3 } as const;
+export const JUNGLE_GAP = { from: 712, to: 736, right: -1.3 } as const;
 type Zone = keyof typeof JUNGLE_ZONES;
 const ORDER = Object.entries(JUNGLE_ZONES) as [Zone, number][];
 export const jungleZoneAt = (s: number): Zone => {
   const at = ((s % path.length) + path.length) % path.length;
+  if (at > path.length - 90) return 'camp'; // it stands on both sides of the line
   return ORDER.reduce((found, [name, from]) => (at >= from ? name : found), 'camp' as Zone);
 };
 
@@ -28,22 +29,22 @@ const UP: V = [0, 1, 0];
 const nature = (site: Site, name: string): Paint => site.theme.nature?.[name] ?? [1, 0, 1];
 const smooth = (value: number) => { const t = Math.max(0, Math.min(1, value)); return t * t * (3 - 2 * t); };
 const inGap = (s: number, end: number) => s + end > 2 * JUNGLE_GAP.from && s + end < 2 * JUNGLE_GAP.to;
-const FALLS = [128, -322] as const;
+const FALLS = [232, -322] as const;
 /** The middle of the river, and half of its width. */
-const river = (z: number) => FALLS[0] * smooth((-200 - z) / 110) + 9 * Math.sin(z / 47) * smooth((z + 180) / 60);
-const wide = (z: number) => 30 - 8 * smooth((z + 160) / 60) + 40 * smooth((z - 120) / 60);
+const river = (z: number) => FALLS[0] * smooth((-206 - z) / 96) + 9 * Math.sin(z / 47) * smooth((z + 180) / 60);
+const wide = (z: number) => 30 - 8 * smooth((z + 160) / 60) + 40 * smooth((z - 280) / 50);
 /** Height of the ground, without the road. */
 function land(x: number, z: number): number {
   const bank = Math.abs(x - river(z)) - wide(z);
   if (bank < 0) return -2.5;
   const plain = 7 - 5 * smooth((z + 60) / 220) + 1.2 * Math.sin(x / 21 + z / 33) * smooth(bank / 60);
-  const rim = 58 * smooth((Math.hypot(x, z * 0.9) - 330) / 160);
+  const rim = 58 * smooth((Math.hypot(x, z * 0.9) - 432) / 110);
   const cliff = 84 * smooth((-292 - z) / 26) * (0.86 + 0.14 * Math.sin(x / 37));
-  return -2.5 + (plain + 2.5) * smooth(bank / (z > 100 ? 40 : 14)) + Math.max(rim, cliff);
+  return -2.5 + (plain + 2.5) * smooth(bank / (z > 255 ? 40 : 14)) + Math.max(rim, cliff);
 }
 const soil = (site: Site, x: number, z: number, high: number): Paint => {
   const some = chance(Math.round(x), Math.round(z));
-  if (z < -290 && high > 12 && high < 78) return dim(nature(site, 'rock'), 0.76 + some * 0.4);
+  if (z < -290 && high > 12 && high < 78) return dim(nature(site, 'rock'), 0.42 + some * 0.26); // dark, for the white of the fall
   if (high < 0.6) return dim(nature(site, 'rock'), 0.8 + some * 0.3);
   return dim(mix(nature(site, 'floor'), nature(site, 'moss'), some), 0.86 + some * 0.24);
 };
@@ -61,7 +62,7 @@ export function giant(m: Mason, [x, y, z]: V, detail: Detail, seed: number, bark
     for (const side of [-1, 1]) m.face(dim(bark, side > 0 ? 1.08 : 0.72), [dz * side, 0.3, -dx * side], [x, y + 4.4, z], [x + dx * thick, y - 0.5, z + dz * thick], foot);
   }
   m.use('leaf');
-  const sides = detail > 1 ? 8 : 5;
+  const sides = detail > 1 ? 7 : 5;
   ball(m, dim(leaf, 0.8 + chance(seed, 4) * 0.3), [x, y + tall, z], 6 + chance(seed, 5) * 2, sides, 0.42);
   if (detail > 0) ball(m, dim(leaf, 1.12), [x + 3.4 * Math.sin(turn), y + tall - 3, z + 3.4 * Math.cos(turn)], 3.6, sides, 0.45);
 }
@@ -282,18 +283,19 @@ function things(site: Site): (() => void)[] {
   return [
     () => on('climb slope woods bank camp', detail > 0 ? 9 : 12, (s, i) => {
       for (const side of [-1, 1]) {
+        if (jungleZoneAt(s) === 'camp' && (i + side) % 4 === 0) continue;
         const spot = beside(s, side, (jungleZoneAt(s) === 'camp' ? 15 : 5) + chance(i, side) * 12);
         if (dry(spot)) giant(m, spot, detail, i * 2 + side, nature(site, 'bark'), nature(site, i % 3 ? 'leaf' : 'dark'));
       }
     }),
-    () => detail > 0 && on('climb slope woods bank ford temple', detail > 1 ? 3.2 : 5, (s, i) => {
+    () => detail > 0 && on('climb slope woods bank ford temple', detail > 1 ? 4 : 6, (s, i) => {
       for (const side of [-1, 1]) {
         const zone = jungleZoneAt(s);
         if (chance(i, side, 1) < 0.85) broadLeaves(m, beside(s, side, (zone === 'temple' ? 3.4 : 1.5) + chance(i, side, 2) * 2.6), detail, i * 2 + side, 1.3 + chance(i, side, 3) * 1.5, nature(site, chance(i, side, 4) < 0.5 ? 'bright' : 'leaf'));
       }
     }),
     () => on('climb slope woods', 27, (s, i) => arch(site, s, i), 8),
-    () => on('climb slope woods bank', 18, (s, i) => glows.push({ at: at(s, (chance(i, 2) - 0.5) * 8, 0.07), size: 7 + chance(i) * 4, paint: nature(site, 'gold'), strength: 0.2, flat: true })),
+    () => on('climb slope woods bank', 18, (s, i) => glows.push({ at: at(s, (chance(i, 2) - 0.5) * 8, 0.07), size: 7 + chance(i) * 4, paint: nature(site, 'gold'), strength: 0.2, flat: true }, { at: at(s, (i % 2 ? 1 : -1) * 9, 6), size: 15, paint: nature(site, 'gold'), strength: 0.2 })),
     () => on('camp', 10, (s, i) => { for (const side of [-1, 1]) if ((i + side) % 3) hut(m, beside(s, side, 8), heading(s) + side * (Math.PI / 2), detail, i * 2 + side, cloths); }, 3),
     () => on('camp', 12, (s, i) => banner(m, at(s, (i % 2 ? 1 : -1) * (edge(s, 1) + 1), 0), heading(s) + (i % 2 ? 0 : Math.PI), detail, pick(cloths, (i % 3) / 3)), 5),
     () => crowd(site, (s) => jungleZoneAt(s) === 'camp'),
@@ -305,28 +307,32 @@ function things(site: Site): (() => void)[] {
 /** The great fall: sheets of water one before the other, its pool, and the mist at its foot. */
 function falls({ m, theme, detail, glows }: Site, [x, y, z]: V): void {
   const paint = (name: string): Paint => theme.nature?.[name] ?? [1, 1, 1];
-  const top = 76;
+  const top = 82;
   m.base = [x, 40, z];
+  // It looks at the bridge, where everybody comes from.
+  const at = (right: number, high: number, front: number): V => [x + right * 0.74 - front * 0.67, y + high, z + right * 0.67 + front * 0.74];
   for (let k = 0; k < 11; k++) {
-    const [left, half, out] = [-21 + k * 4.2, 2.6 + chance(k) * 1.6, 1 + (k % 3) * 1.5];
+    const [left, half, out] = [-30 + k * 6, 3.6 + chance(k) * 2, 1 + (k % 3) * 1.5];
     const step = 26 + chance(k, 2) * 14;
-    m.use('water', 0.35);
-    const sheet = (tone: Paint, a: number, b: number, za: number, zb: number) => m.face(tone, [0, 0.2, 1], [x + left - half, y + a, z + za], [x + left + half, y + a, z + za], [x + left + half, y + b, z + zb], [x + left - half, y + b, z + zb]);
-    sheet(mix(paint('water'), paint('foam'), 0.35 + (k % 3) * 0.25), top - chance(k, 3) * 2, step, out, out + 2);
-    sheet(mix(paint('water'), paint('foam'), 0.55 + (k % 2) * 0.35), step, 0, out + 2, out + 6);
+    m.use('water', 0.55);
+    const sheet = (tone: Paint, a: number, b: number, za: number, zb: number) => m.face(tone, [-0.67, 0.2, 0.74], at(left - half, a, za), at(left + half, a, za), at(left + half, b, zb), at(left - half, b, zb));
+    sheet(mix(paint('water'), paint('foam'), 0.5 + (k % 3) * 0.25), top - chance(k, 3) * 2, step, out, out + 2);
+    sheet(mix(paint('water'), paint('foam'), 0.7 + (k % 2) * 0.3), step, 0, out + 2, out + 6);
   }
-  for (const side of [-1, 1]) for (let k = 0; k < 4; k++) rock(m, [x + side * (25 + k * 3), y + k * 17, z + 5 - k], 9 - k, detail, k + side, paint('rock'));
+  for (const side of [-1, 1]) for (let k = 0; k < 5; k++) rock(m, at(side * (48 - k), k * 18, -2 - k * 2), 20 - k, detail, k + side, dim(paint('rock'), 0.5));
+  for (let k = 0; k < 10; k++) rock(m, at(8 + (k % 2) * 20, 8 + Math.floor(k / 2) * 15, -19), 19, detail, k, dim(paint('rock'), 0.5));
   m.use('matte', 0.3);
-  m.turn(paint('foam'), [x, 0.05, z + 10], [[30, 0], [12, 1.2], [0, 1.6]], 12);
-  for (let k = 0; k < 5; k++) glows.push({ at: [x - 20 + k * 10, y + 6 + (k % 2) * 7, z + 14], size: 34, paint: hex(0xe8fff0), strength: 0.22 });
+  m.turn(paint('foam'), [x, 0.05, z + 10], [[42, 0], [18, 1.2], [0, 1.6]], 12);
+  for (let k = 0; k < 5; k++) glows.push({ at: [x - 30 + k * 15, y + 6 + (k % 2) * 7, z + 14], size: 44, paint: hex(0xe8fff0), strength: 0.22 });
 }
 
 /** The ground out of reach, the river, and the roof of the trees: one model for the whole place. */
 function far(site: Site): void {
   const { m, at } = site;
-  const line = Array.from({ length: Math.floor(path.length / 6) }, (_, i) => ({ s: i * 6, at: at(i * 6, 0, 0) })).filter(({ s }) => jungleZoneAt(s) !== 'bridge');
+  const every6 = Array.from({ length: Math.floor(path.length / 6) }, (_, i) => ({ s: i * 6, at: at(i * 6, 0, 0) }));
+  const line = every6.filter(({ s }) => jungleZoneAt(s) !== 'bridge');
   const [SIZE, X0, Z0, count] = [20, -500, -400, 46];
-  const away = (x: number, z: number) => line.reduce((best, { at: [px, py, pz] }) => { const d = Math.hypot(px - x, pz - z); return d < best[0] ? [d, py] : best; }, [1e9, 0]);
+  const away = (x: number, z: number, from = line) => from.reduce((best, { at: [px, py, pz] }) => { const d = Math.hypot(px - x, pz - z); return d < best[0] ? [d, py] : best; }, [1e9, 0]);
   const grid = Array.from({ length: (count + 1) ** 2 }, (_, n): V => {
     const [x, z] = [X0 + (n % (count + 1)) * SIZE * 1.08, Z0 + Math.floor(n / (count + 1)) * SIZE];
     const [gap, road] = away(x, z);
@@ -345,10 +351,10 @@ function far(site: Site): void {
     m.face(paint, UP, a, b, c);
     m.face(dim(paint, 0.94), UP, a, c, d);
     // Tree tops, where nobody drives.
-    if (y > 1.5 && (z > -290 || y > 78) && away(x, z)[0] > 46 && chance(i, j) < (Math.hypot(x, z) < 330 ? 0.62 : 0.4)) {
+    if (y > 1.5 && (z > -290 || y > 78) && away(x, z, every6)[0] > 44 && chance(i, j) < (Math.hypot(x, z) < 330 ? 0.55 : 0.32)) {
       m.use('leaf');
       const tone = dim(nature(site, chance(i, j, 2) < 0.5 ? 'dark' : 'leaf'), 0.75 + chance(i, j, 3) * 0.45);
-      m.turn((ring) => dim(tone, 0.8 + ring * 0.22), [x, y - 1, z], [[8.5, 4], [11, 11], [0, 17 + chance(i, j, 4) * 6]], 5);
+      m.turn((ring) => dim(tone, 0.8 + ring * 0.22), [x, y - 1, z], [[8, -1], [11.5, 8], [4.5, 15 + chance(i, j, 4) * 5]], 5);
     }
   }
   m.use('water');
@@ -372,10 +378,10 @@ const middles = Array.from({ length: pieces }, (_, i) => Math.round(((i + 0.5) *
 /** Trees hide what is far: one sees along the track, and from the bridge down the whole river. */
 const sees = middles.map((s, i) => middles.flatMap((t, j) => {
   const apart = Math.min((j - i + pieces) % pieces, (i - j + pieces) % pieces);
-  const open = jungleZoneAt(s) === 'bridge' || jungleZoneAt(s) === 'ford' ? 260 : 190;
+  const open = jungleZoneAt(s) === 'bridge' || jungleZoneAt(s) === 'ford' ? 260 : 172;
   return apart <= 2 || Math.hypot(path.x[s] - path.x[t], path.z[s] - path.z[t]) < open ? [j] : [];
 }));
-const landmarks: Landmark[] = [{ name: 'falls', x: FALLS[0], y: 0, z: FALLS[1] + 8, from: middles.map((_, i) => i) }];
+const landmarks: Landmark[] = [{ name: 'falls', x: FALLS[0], y: 0, z: FALLS[1] + 26, from: middles.map((_, i) => i) }];
 
 export const JUNGLE: Place = {
   id: 'jungle', credit: '', knots: JUNGLE_KNOTS, plots: [], landmarks, sees, most: 18, monuments: { falls },

@@ -4,7 +4,7 @@ import { multiply, orbit, perspective } from '../../gl3d/matrix';
 import type { Camera, EyeView } from '../../gl3d/types';
 import { clamp } from './maths';
 import type { Kart, RaceEvent } from './state';
-import { type Place, placeAt, roadAt, type Track } from './track';
+import { type Place, placeAt, roadAt, type Track, wrap } from './track';
 import type { Sight } from '../../cities/city';
 
 const DEGREES = Math.PI / 180;
@@ -51,13 +51,16 @@ export function followKart(eye: Eye, track: Track, kart: Kart, events: readonly 
   eye.s = kart.s;
   eye.d = approach(eye.d, kart.d * 0.86, 9, dt);
   eye.heading += turned(heading - eye.heading) * (1 - Math.exp(-7.5 * dt));
-  eye.dip = approach(eye.dip, clamp(kart.wet > 0 ? dip + 0.26 : dip, -0.5, 0.75), flown ? 4 : 6, dt);
+  eye.dip = approach(eye.dip, clamp(kart.wet > 0 ? dip + (track.fork?.deep ? 0.6 : 0.26) : dip, -0.5, 0.75), flown ? 4 : 6, dt);
   // Who falls in the water is looked at from the pier.
   eye.rise = approach(eye.rise, kart.wet > 0 ? 1.4 : kart.y * 0.62, kart.wet > 0 ? 6 : 14, dt);
   const rush = kart.boost > 0 ? clamp((kart.power - 1) * 2.9, 0, 1) : flown ? 0.8 : 0;
   eye.rush = approach(eye.rush, rush, rush > eye.rush ? 9 : 2.6, dt);
   eye.lag = approach(eye.lag, kart.boost > 0 ? 1 : 0, kart.boost > 0 ? 7 : 2.5, dt);
-  eye.lean = approach(eye.lean, kart.slide * 0.055 + clamp(kart.curve * 0.6, -0.03, 0.03), 6, dt);
+  const { swings } = track.circuit;
+  const share = wrap(track, kart.s) / track.length;
+  const swing = swings && share > swings[0] && share < swings[1] ? 0.024 * Math.sin(eye.clock * 2.2) : 0;
+  eye.lean = approach(eye.lean, kart.slide * 0.055 + clamp(kart.curve * 0.6, -0.03, 0.03) + swing, 6, dt);
   eye.shake = Math.max(0, eye.shake - dt * 3);
   for (const { type, kart: who, amount = 0 } of events) {
     if (who !== seat) continue;

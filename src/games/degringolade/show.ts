@@ -6,11 +6,11 @@ import type { Color } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
 import { CHAINS, drawMachine, drawMachineAlive, drawWheel, LOOKS, PIPE, PIPES, WHEELS } from './karts3d';
 import { clamp, createDice, type Dice, roll } from './maths';
-import type { Kart, Race, RaceEvent } from './state';
+import { type Kart, LEVELS, type Race, type RaceEvent } from './state';
 import { hex, paint, Solid } from './solid';
 import { armOf, FOAM, LANES } from './things';
 import type { Part } from './world';
-import { type Place, placeAt, read, slopeAt, type Track, wrap } from './track';
+import { isWater, type Place, placeAt, read, slopeAt, type Track, wrap } from './track';
 
 /** A little larger than in the rules: a machine must be seen. */
 const SIZE = 1.14;
@@ -125,6 +125,11 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
       pose.bouncing[wheel] += ((rest - pose.bounce[wheel]) * 700 - pose.bouncing[wheel] * 26) * dt;
       pose.bounce[wheel] = clamp(pose.bounce[wheel] + pose.bouncing[wheel] * dt, -0.14, 0.14);
     }
+    // From a high bridge, the spray waits for the water.
+    const deep = track.fork?.deep;
+    if (deep && kart.wet > 0 && Math.abs(LEVELS[race.level].wet - kart.wet - deep / 13 - 0.05) < 0.06) {
+      for (let n = 0; n < 6; n++) spark(show, track, kart, pose.nose, (chance() - 0.5) * 2.4, 0.4, 0.4, (chance() - 0.5) * 12, 4 + chance() * 8, (chance() - 0.5) * 12, 0.45 + 0.35 * chance(), 0.2, SPRAY, 1.6);
+    }
     const dust = show.part.trail?.(track, kart.s, kart.d);
     // Sand or spray behind the wheels, more of it at full speed.
     if (dust && !kart.air && chance() < (speed / 60) * (i === seat ? 0.75 : 0.4)) {
@@ -143,6 +148,7 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
   fall(show, dt);
 }
 
+const SPRAY = hex(0xe8fbff);
 function fall(show: Show, dt: number): void {
   for (const one of show.sparks) {
     if (one.life <= 0) continue;
@@ -172,7 +178,7 @@ export function tellShow(show: Show, race: Race, track: Track, events: readonly 
       for (let i = 0; i < 4; i++) pose.bouncing[i] += 0.28 * Math.min(12, amount || 9);
       pose.diving -= 0.9;
       burst(8, show.part.trail?.(track, kart.s, kart.d) ?? DUST, 4, 0.1);
-    } else if (type === 'splash') burst(40, hex(0xe8fbff), 9, 0.16);
+    } else if (type === 'splash') burst(track.fork?.deep ? 6 : 40, SPRAY, 9, 0.16);
     else if (type === 'wall' || type === 'bump') burst(8, hex(0xffd9a0), 4, 0.06);
     else if (type === 'power') burst(30, hex(LOOKS[kart.pilot].tail), 8, 0.12);
     else if (type === 'struck') burst(14, hex(LOOKS[what as Kart['pilot']].tail), 5, 0.1);
@@ -381,7 +387,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       const [red, green, blue] = hex(LOOKS[kart.pilot].tail);
       if (kart.wet <= 0) r3.halo(0, 0.06, 0.2, 5.4, [red, green, blue, wet ? 0.95 : 0.34], true);
     }
-    if (kart.wet <= 0) markRoad(r3, 2.6, 3.7, NIGHT, kart.air ? 0.35 : 0.65);
+    if (kart.wet <= 0 && !isWater(track, kart.s, kart.d)) markRoad(r3, 2.6, 3.7, NIGHT, kart.air ? 0.35 : 0.65);
     r3.translate(0, kart.y, 0);
     r3.rotateY(-pose.nose - Math.atan2(kart.vd, Math.max(8, kart.vs)) - (calm ? 0 : pose.whirl));
     r3.scale(SIZE);
