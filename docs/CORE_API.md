@@ -16,6 +16,7 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `pickRay`, `eyeRay`, `pickGround`, `pickCell`, `project` | `../../gl3d/picking` |
 | `createSeatedCamera`, `createBoardCamera`, `pickSquare`, `findOpenSpot`, `createOpenSpots`, `projectBadge`, `projectLabel`, `firstSides`, `followSides`, `drawBoard`, `drawTable`, `drawArc`, `pushPiece`, marks | `../../gl3d/board/board` |
 | `seatColors`, `createArc`, `createHelp`, `drawGround`, `isSettled` | `../../gl3d/board/seat` |
+| `createSeatedCamera`, `createBoardCamera`, `isSettled` alone, without the wooden table: for a game that is played elsewhere | `../../gl3d/board/camera` |
 | `seenStep` | `../../gl3d/board/keys` |
 | `createOrbit`, only for a scene that is not a board | `../../gl3d/orbit` |
 | `BoardEvent`, `BoardListener` | `../../gl3d/board/events` |

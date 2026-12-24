@@ -173,6 +173,14 @@ the camera is. In 3D it already had the whole screen, and there it has a camera 
 - **At the sides**: the place and the clock under the pause, the things, the notebook and the help in the corner at the lower right, the text at the lower left.
 - **Fair play**: a player alone, and nothing to see at the edges that the text does not say.
 
+### Patiences
+
+La pyramide de treize, by `src/patience/table.ts`. The table has all the height, in the middle, and its columns go apart by a quarter at the most. The buttons stand at the lower corners. The place of the game goes on up to the edges.
+
+- **Phone on its side**: buttons have 44 px and words 12 px from 568 x 320 on, whatever the scale. Where the buttons of the view take the whole height at the right, the hint stands over the
+  undo button, at the left. The button that ends a round takes the place of the hint. `src/patience/testing/family.ts` holds it for each game, in a round and in a lesson.
+- **Fair play**: nothing moves by itself but the cat, and nothing comes.
+
 ### Logic grids
 
 Le code des coquillages, Les bassins, Les toits en vue, Tableau caché and Un chat par jardin, by `src/grids/layout.ts`. The grid has all the height, in the middle, with the brushes at its left and the buttons at its right.
@@ -199,3 +207,12 @@ Le code des coquillages, Les bassins, Les toits en vue, Tableau caché and Un ch
   go under the message. The flat view keeps the clock at the left, over the message.
 - **Phone on its side**: the same columns, with larger keys and letters. With the twelve turns, the button of the help is over them, and the letters of the longest help are small, 9 to 11 px.
 - **Fair play**: nothing moves by itself, and nothing comes. The small drawing shows the faces that a phone shows by turning the whole cube, which is not counted as a turn.
+
+## The family of board games
+
+Every game of `src/boards/` ([BOARD_FAMILY.md](BOARD_FAMILY.md)) has the wide box without a line of its own: `placeOf` in `view.ts` says where everything is.
+
+- **2D**: the board has the full height. **3D**: the eye is as high as on a phone, and the board goes from the top of the stage to the arc under it.
+- **At the left**, under the message of the page: the two plates, then "Annuler" and "Indice", one above the other. **At the right**, the buttons of the page.
+- **A phone held flat**: the buttons keep 44 px and the letters 12 px from 568 x 320 on; each plate then has one line, since the capsule of the page has the names.
+- What is measured is the board with its frame, from the first seat.

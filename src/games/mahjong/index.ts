@@ -20,7 +20,7 @@ const meta: GameMeta = {
   rules: texts.rules,
   players: 1,
   hands: 'one',
-  categories: ['reflexion'],
+  categories: ['plateaux'],
   // Nothing moves by itself: there is all the time needed.
   energy: 'calm',
   view: VIEW,

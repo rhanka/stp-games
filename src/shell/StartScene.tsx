@@ -2,6 +2,7 @@ import type { ComponentChildren, Ref } from 'preact';
 import { useState } from 'preact/hooks';
 import type { GameOption } from '../core/contract';
 import type { CardMeta } from './catalogue/card';
+import { Figure } from './catalogue/Cover';
 import { PinButton } from './catalogue/PinButton';
 import { charactersOf, placeOf, worldOf } from './look';
 import { listHref } from './router';
@@ -47,6 +48,8 @@ export function StartScene({ meta, onHelp, helpButton, notes, characters = false
         <h1 class="g-title" style={{ '--g-letters': Math.max(meta.title.length, 10) }}>{meta.title}</h1>
         {notes}
       </div>
+      {/* Not while the game loads: as the characters, it comes with the choices. */}
+      {onHelp && !characters && meta.look?.figure && <Figure id={meta.id} />}
       {children}
     </div>
   );

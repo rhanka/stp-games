@@ -82,7 +82,7 @@ a drawn box, and what a painted box leaves behind when it cannot be loaded. The 
 
 ```ts
 const module: GameModule = {
-  meta: { /* ... */ categories: ['reflexion'] },
+  meta: { /* ... */ categories: ['grilles'] },
   create,
   cover: {
     seed: 3,
@@ -124,6 +124,9 @@ The recorded calls need no painter, are smaller than an image, and are sharp on 
 
 `src/core/categories.ts` holds the list. A game declares `meta.categories`; "À deux" comes from `meta.players` and is never declared.
 A category with fewer than three games shares its shelf with the other small ones, unless it says `alone`: the escape games come first, on a shelf of their own.
+The thinking games are in three parts: `grilles` (grids to fill, words to find), `plateaux` (boards and their pieces) and `pousser` (things to push, slide or turn).
+A game says its part. The search keeps "Réflexion" too, with the three parts and the games that say `reflexion` beside another category: on the first page, these are
+on the shelf of that other one. A test fails when a game is behind "Tout voir" on one of its shelves: it is time for a new part.
 A game without any category is labelled "Autres", on its card, in the search and when the list is sorted by category. Otherwise it
 appears under each of its categories.
 

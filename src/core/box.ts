@@ -43,6 +43,8 @@ export interface BoxKit {
   rod(from: Place, to: Place, radius: number, look: Look): void;
   /** What `draw` puts is moved, turned (degrees around x, then y, then z) and scaled as one thing. */
   group(place: { at?: Place; turn?: Place; scale?: number }, draw: () => void): void;
+  /** What `draw` puts belongs to the box only, such as a sun far away: `figure` of look.ts leaves it out. */
+  behind(draw: () => void): void;
   /** A `print` with the 2D view of the game, in the state that `cover.play` has reached. */
   readonly view: (r: Renderer, width: number, height: number) => void;
 }
