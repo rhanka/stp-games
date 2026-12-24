@@ -113,6 +113,7 @@ export class GLRenderer implements Renderer {
   private count = 0;
   scale = 1;
   pixels = 1;
+  wide = false;
   /** Pixels of the canvas at the left of the box of the game and above it. */
   left = 0;
   top = 0;
@@ -201,6 +202,7 @@ export class GLRenderer implements Renderer {
 
   /** What the controls of the page leave to a scene, in logical units. */
   setFree(free: Area) {
+    this.wide = !!free.clear && free.width > free.height;
     this.lastShapes = null;
     this.scene?.setFree(free);
   }
