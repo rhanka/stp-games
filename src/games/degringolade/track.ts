@@ -47,6 +47,8 @@ export interface Circuit {
   readonly boxes: readonly number[];
   /** Rows of nuts: share of the lap, place across at the first one and at the last. */
   readonly nuts: readonly (readonly [at: number, from: number, to: number])[];
+  /** What the others gain here on a player, as a share of their pace, below 0 where they lose: a road does not suit them as it suits a thumb. Not in a tight pack. */
+  readonly rivals?: number;
   /** Where the danger of each lap starts to roll. */
   readonly danger: number;
   /** Where the scenes of the lessons begin, as shares of the lap: on a straight, with the time to read before the bend. */

@@ -2,8 +2,9 @@ import { expect, it } from 'vitest';
 import { assist } from './assist';
 import { trackOf } from './circuits';
 import { createRace, step } from './rules';
-import type { Command, Level } from './state';
+import { type Command, type Level, TURN } from './state';
 import './testCircuit';
+import { read, wrap } from './track';
 
 const track = trackOf('ville');
 const FIELD = [['comete', 'suie'], ['frelon', 'moka'], ['bulldog', 'bison'], ['comete', 'remi'], ['frelon', 'vesper'], ['lame', 'nox'], ['bulldog', 'croc']] as const;
@@ -82,4 +83,28 @@ it('leaves the thumb alone in the middle of a straight road, takes the wheel bac
       expect(helped(5 * side, 8 * side, -100 * side)).toBe(-100 * side);
     }
   }
+});
+
+it('follows the bend in a slide with the middle of the thumb, and leaves the widest and the shortest slide to its two ends', () => {
+  const race = createRace({ circuit: 'ville', level: 'normal', seed: 1, karts: [{ kart: 'lame', pilot: 'nox' }] });
+  const [kart] = race.karts;
+  let bends = 0;
+  for (let s = 0; s < track.length; s += 5) {
+    const bend = read(track.bend, wrap(track, s + 30 * 0.25));
+    const side = Math.sign(bend);
+    if (Math.abs(bend) < 1 / 60 || Math.abs(bend) > 1 / 20) continue;
+    // On the line of the bend, in the middle of the road: nothing is near.
+    Object.assign(kart, { s, vs: 30, d: 0, vd: 0, slide: side, curve: read(track.bend, wrap(track, s + 30 * 0.36)) });
+    const curve = (pull: number) => {
+      const command = { pull: pull * side, slide: true, use: false, held: true };
+      assist(command, kart, track);
+      return TURN.slideFrom + ((TURN.slideTo - TURN.slideFrom) * (command.pull * side + 100)) / 200;
+    };
+    bends++;
+    expect(curve(0), `at ${s}`).toBeCloseTo(Math.abs(bend), 3);
+    expect(curve(100), `at ${s}`).toBeCloseTo(TURN.slideTo, 6);
+    expect(curve(-100), `at ${s}`).toBeCloseTo(TURN.slideFrom, 6);
+    for (let pull = -100; pull < 100; pull += 10) expect(curve(pull + 10), `at ${s}`).toBeGreaterThanOrEqual(curve(pull));
+  }
+  expect(bends).toBeGreaterThan(5);
 });
