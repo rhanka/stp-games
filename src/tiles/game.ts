@@ -9,7 +9,7 @@ import type { Renderer } from '../gl/types';
 import { SceneRenderer } from '../gl3d/renderer';
 import type { Renderer3D } from '../gl3d/types';
 import { type Eye, flatEye, solidEye } from './eye';
-import { type Box, BUTTONS, type ButtonId, cardBoxes, type Grid, inside, layoutOf, mapOf, PER_CHAPTER, upright, VIEW, WIDE } from './layout';
+import { type Box, BUTTONS, type ButtonId, cardBoxes, type Grid, inside, layoutOf, mapOf, PER_CHAPTER, type Room, roomsOf, upright, VIEW, WIDE } from './layout';
 import { type Board, createSearch, type Dir, DIRS, DX, DY, readBoard, type Rules, type Search, turnBoard } from './rules';
 import { createStore } from './store';
 import { texts as shared } from './texts';
@@ -70,12 +70,12 @@ export interface View {
   /** One tile is one metre, the middle of the board is the origin, and its top is at the height 0. */
   draw3d(r3: Renderer3D, shown: Shown, begin: (look: Parameters<Renderer3D['begin']>[1]) => void): void;
   draw2d(r: Renderer, shown: Shown, grid: Grid): void;
-  /** The place behind the board, in 2D. */
-  ground2d(r: Renderer, shown: Shown): void;
+  /** The place behind the board, in 2D. `rooms`: free places beside it on a flat screen; null upright, where the place goes `BEYOND` above and below the box. */
+  ground2d(r: Renderer, shown: Shown, rooms: readonly Room[] | null): void;
 }
 
 export interface TileGame {
-  readonly meta: Omit<GameMeta, 'view' | 'wide' | 'options' | 'players' | 'hands' | 'energy'> & Partial<Pick<GameMeta, 'energy'>>;
+  readonly meta: Omit<GameMeta, 'view' | 'wide' | 'around' | 'options' | 'players' | 'hands' | 'energy'> & Partial<Pick<GameMeta, 'energy'>>;
   /** The boards, then the moves for three stars: `text|moves`. The path goes from the first one to the last one. */
   readonly levels: readonly string[];
   readonly days: readonly string[];
@@ -144,6 +144,7 @@ export function createTileGame(game: TileGame): GameModule {
     let view!: View;
     let eye!: Eye;
     let layout = layoutOf(flatShape);
+    let rooms: readonly Room[] | null = null;
     let history: string[] = [];
     let state = '';
     let count = 0;
@@ -202,6 +203,9 @@ export function createTileGame(game: TileGame): GameModule {
     const place = () => {
       const { width, height } = boardNow;
       eye = isSolid ? solidEye(layout, width, height, view) : flatEye(layout, width, height, view);
+      if (isSolid) return;
+      const [x, y, right, , , foot] = eye.outlineOf();
+      rooms = roomsOf(layout, { x, y, width: right - x, height: foot - y });
     };
     let boardNow: Board = readBoard('.');
     const open = (board: Board, par: number) => {
@@ -648,7 +652,7 @@ export function createTileGame(game: TileGame): GameModule {
       chapter: isTutorial ? undefined : chapter,
       render(r) {
         if (!isSolid) {
-          view.ground2d(r, s);
+          view.ground2d(r, s, rooms);
           view.draw2d(r, s, (eye as ReturnType<typeof flatEye>).grid);
         }
         if (map) {
@@ -692,7 +696,7 @@ export function createTileGame(game: TileGame): GameModule {
   ];
   return {
     scene: SceneRenderer,
-    meta: { energy: 'calm', ...game.meta, players: 1, hands: 'one', view: VIEW, wide: WIDE, options },
+    meta: { energy: 'calm', ...game.meta, players: 1, hands: 'one', view: VIEW, wide: WIDE, around: true, options },
     create,
     cover: game.cover,
   };

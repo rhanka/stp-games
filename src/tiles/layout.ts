@@ -92,6 +92,26 @@ export type Grid = ReturnType<typeof gridIn>;
 
 export const inside = ({ x, y, width, height }: Box, px: number, py: number, more = 0): boolean => px >= x - more && px <= x + width + more && py >= y - more && py <= y + height + more;
 
+/** The middle and the size of a place that nothing covers beside the board. */
+export interface Room { readonly x: number; readonly y: number; readonly size: number }
+/** On a flat screen, the largest room at each side of the tray, for the place in 2D. Null upright: it is then above and below the box. */
+export function roomsOf({ wide, low, width, height, head, buttons }: Layout, tray: Box): readonly Room[] | null {
+  if (!wide) return null;
+  const rooms: Room[] = [];
+  const right = tray.x + tray.width;
+  // Between the buttons and the tray, or else over the buttons.
+  const [left, end] = [buttons.map.x + buttons.map.width, buttons.undo.x];
+  const add = (from: number, to: number, top: number, foot: number) => {
+    const size = Math.min(to - from, foot - top, 170) - 16;
+    if (size > 60) rooms.push({ x: (from + to) / 2, y: (top + foot) / 2, size });
+  };
+  if (tray.x - left > 90) add(left, tray.x, height * 0.36, height);
+  else if (!low) add(0, tray.x, head.y + head.height, buttons.again.y);
+  if (end - right > 90) add(right, end, height * 0.36, height);
+  else if (!low) add(right, width, head.y, buttons.hint.y);
+  return rooms;
+}
+
 /** The two buttons at the foot of the card. */
 export function cardBoxes({ card: { x, y, width, height } }: Pick<Layout, 'card'>): Record<'retry' | 'next', Box> {
   const key = height - 142;

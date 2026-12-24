@@ -1,3 +1,0 @@
-What changes: the four games of tiles now stand in a place, also on an upright phone: a harbour with moored boats, gulls and a lighthouse around Les caisses au quai, cabins, lanterns and a snowman around Sur la glace, beds of vegetables and a glasshouse around Le bloc qui roule, a tea time around Le dernier pion. They have the light of Un chat par jardin, by day and in the evening, and the board looks larger on an upright phone. The number of the level is written once, at the top.
-To see in the browser: the four games on an upright phone, then on a tablet held flat, in 3D and in 2D, and once in the evening colours.
-Saved data: nothing changes; return to version 0.2.19 without loss.

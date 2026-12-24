@@ -36,7 +36,7 @@ export function iceView(board: Board, rules: Ice): View {
   const home = tiles.indexOf('x');
 
   function drawFish3d(r3: Renderer3D, x: number, z: number, s: Shown, cell: number) {
-    const time = r3.reducedMotion ? 0 : s.time;
+    const time = isAtRest(r3) ? 0 : s.time;
     r3.push();
     r3.translate(x, 0.32 + 0.05 * Math.sin(time * 2.4 + cell), z);
     r3.rotateY(0.5 * Math.sin(time * 1.3 + cell));

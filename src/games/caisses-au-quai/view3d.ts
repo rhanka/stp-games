@@ -125,6 +125,14 @@ export function quayView(board: Board, rules: Quay): View {
     r3.material('ceramic');
     r3.sphere(0, 0.685, 0.215, 0.034, C.nose);
     for (const side of [-1, 1]) r3.sphere(side * 0.085, 0.735, 0.185, 0.024, C.eye);
+    // A yellow rain hat, lower on the neck: seen from above, nothing else on the quay has its shape nor its colour.
+    r3.translate(0, 0.79, -0.05);
+    r3.rotateX(-0.22);
+    r3.material('rubber');
+    r3.cylinder(0, 0, 0, 0.29, 0.03, C.coatDark);
+    r3.cylinder(0, 0.02, 0, 0.275, 0.03, C.coat);
+    r3.scale(1, 0.75, 1);
+    r3.sphere(0, 0.05, 0, 0.18, C.coat);
     r3.pop();
   }
 

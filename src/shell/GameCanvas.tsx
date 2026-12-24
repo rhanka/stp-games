@@ -39,7 +39,7 @@ const lastRounds = new WeakMap<Session, { round: number; level?: GLRendererInit[
  * large as the stage allows, and the buttons take the room that it leaves. A scene is drawn on the whole screen, behind the bar and the
  * message. A flat board is a card on the painted table of the page: the canvas has the size of the box, or shows only that part.
  * A game of two fingers has the whole screen in 2D too: a thumb plays from the very edge of it. So has a game with a panel, which finds the place
- * of the box in `--box-left`, `--box-top` and `--box-width`. So has a game with `meta.wide` on a screen held flat: its box is then the stage, whose shape it is told.
+ * of the box in `--box-left`, `--box-top` and `--box-width`. So has a game with `meta.around`, which draws its place beyond its box. So has a game with `meta.wide` on a screen held flat: its box is then the stage, whose shape it is told.
  */
 export function GameCanvas({ meta, session, children, controls, filled = false, message, onTouch }: GameCanvasProps) {
   const stage = useRef<HTMLDivElement>(null);
@@ -59,6 +59,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
     const view = { ...meta.view };
     const image = imageOf(meta.id);
     const hands = meta.fingers === 2;
+    const spread = hands || filled || meta.around === true;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const flatScreen = window.matchMedia(WIDE);
     const isWide = () => meta.wide !== undefined && flatScreen.matches;
@@ -88,7 +89,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
     const draw = () => untracked(frame);
 
     let shown: OpenedView<GLRenderer>;
-    const covers = () => shown.scene || hands || filled || isWide();
+    const covers = () => shown.scene || spread || isWide();
     try {
       shown = openView(session, (scene, events) => {
         if (scene && !session.scene) throw new Error(`${meta.id} has a scene but gives no 3D renderer`);
@@ -161,7 +162,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
 
     /** A board seen in 2D is a card on the table, also when its canvas covers the screen. */
     const lay = () => {
-      const open = hands || filled || isWide();
+      const open = spread || isWide();
       container.classList.toggle('stage-flat', !open && (whole === false || flat));
       element.style.clipPath = whole && cut && !open ? (flat ? cut : 'inset(0)') : '';
     };

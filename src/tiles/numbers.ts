@@ -2,5 +2,5 @@
 export const hash = (n: number): number => ((n * 2654435761) >>> 0) / 4294967296;
 /** Slow, quick, slow, from 0 to 1. */
 export const ease = (t: number): number => t * t * (3 - 2 * t);
-/** On an upright phone a flat view goes as far above and below its box; a game draws its place there too. */
+/** On an upright phone the canvas goes up to about 190 units above and below the box, never as far as this; a game draws its place there, in 2D too: `around` in the contract. */
 export const BEYOND = 260;

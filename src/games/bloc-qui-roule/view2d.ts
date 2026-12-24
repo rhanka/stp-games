@@ -2,7 +2,7 @@
 import { hex, mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import type { Shown } from '../../tiles/game';
-import type { Grid } from '../../tiles/layout';
+import type { Grid, Room } from '../../tiles/layout';
 import type { Board } from '../../tiles/rules';
 import { BEYOND, ease, hash } from '../../tiles/numbers';
 import { blockOf, type Garden } from './rules';
@@ -25,16 +25,26 @@ export function drawFlower(r: Renderer, x: number, y: number, size: number, colo
   r.circle(x, y, size * 0.34, C.heart);
 }
 
-export function drawGround(r: Renderer) {
+/** A bed of flowers between its planks, `columns` by two. */
+function drawBed(r: Renderer, x: number, y: number, width: number, height: number, columns: number, first: number) {
+  r.rect(x, y, width, height, C.planter, { radius: 6 });
+  r.rect(x + 5, y + 5, width - 10, height - 10, C.soil, { radius: 4 });
+  for (let k = 0; k < 2 * columns; k++) {
+    drawFlower(r, x + ((k % columns) + 0.5) * ((width - 10) / columns) + 5, y + height * (k < columns ? 0.32 : 0.7), Math.min(9, height * 0.16), mix(C.petal[(k + first) % 4], C.night, r.theme.dark ? 0.35 : 0));
+  }
+}
+
+export function drawGround(r: Renderer, _: Shown, rooms: readonly Room[] | null) {
   const { dark } = r.theme;
   r.clear(dark ? C.grassNight : C.grass);
-  // A path above, and beds of flowers above and below.
-  r.rect(-BEYOND, -40, r.width + 2 * BEYOND, 26, mix(C.slab[1], C.night, dark ? 0.6 : 0), { radius: 1 });
-  for (const [y, first] of [[-128, 0], [566, 1]]) for (let i = 0; i < 2; i++) {
-    const x = 14 + (i * r.width) / 2;
-    r.rect(x, y, r.width / 2 - 28, 62, C.planter, { radius: 6 });
-    r.rect(x + 5, y + 5, r.width / 2 - 38, 52, C.soil, { radius: 4 });
-    for (let k = 0; k < 8; k++) drawFlower(r, x + 24 + (k % 4) * ((r.width / 2 - 76) / 3), y + 19 + Math.floor(k / 4) * 25, 9, mix(C.petal[(k + i + first) % 4], C.night, dark ? 0.35 : 0));
+  if (rooms) rooms.forEach(({ x, y, size }, i) => {
+    for (const side of [-1, 1]) drawBed(r, x - size / 2, y + side * size * 0.27 - size * 0.21, size, size * 0.42, 3, i + side + 1);
+  });
+  // A path above, and beds of flowers above and below; two of them beside the head, where the smallest phone shows them whole.
+  else {
+    r.rect(-BEYOND, -38, r.width + 2 * BEYOND, 26, mix(C.slab[1], C.night, dark ? 0.6 : 0), { radius: 1 });
+    for (const [y, first] of [[-128, 0], [566, 1]]) for (let i = 0; i < 2; i++) drawBed(r, 14 + (i * r.width) / 2, y, r.width / 2 - 28, 62, 4, i + first);
+    for (const [i, x] of [6, 292].entries()) drawBed(r, x, -2, 62, 40, 3, i + 2);
   }
   for (let i = 0; i < 40; i++) {
     const [x, y] = [hash(i + 3) * r.width, hash(i + 90) * (r.height + 60) - 30];

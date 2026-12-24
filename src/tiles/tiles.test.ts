@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { GameModule } from '../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press, tap } from '../core/testing';
+import { C as QUAY } from '../games/caisses-au-quai/view2d';
 import { createRecordingRenderer3D } from '../gl3d/testing';
 import { placeWide } from '../shell/placeBoard';
 import { levelOfDay, readLevel, starsFor } from './game';
@@ -131,6 +132,8 @@ describe('store', () => {
 
 // The games of the family, with their levels and their rules.
 const GAMES = ['caisses-au-quai', 'sur-la-glace', 'bloc-qui-roule', 'dernier-pion'] as const;
+/** Colours of the pieces that the place shows too, in 2D: the nails of a crate and the lid of a barrel. */
+const PIECES: Partial<Record<(typeof GAMES)[number], readonly unknown[]>> = { 'caisses-au-quai': [QUAY.nail, QUAY.lid] };
 const parts = async (id: string) => {
   const [levels, game] = await Promise.all([import(`../games/${id}/levels.ts`), import(`../games/${id}/index.ts`)]);
   return { levels: levels as { LEVELS: readonly string[]; DAYS: readonly string[] }, module: game.default as GameModule, rulesOf: game.rulesOf as (board: ReturnType<typeof readBoard>) => import('./game').PlayRules };
@@ -276,6 +279,49 @@ describe.each(GAMES)('%s', async (id) => {
     const { game } = open({ partie: 'jour' });
     follow(game);
     expect(game.outcome.value?.result).toBe('won');
+  });
+
+  const atLevel = (level: number, options: Record<string, string>) => {
+    const storage = createStorage();
+    storage.setItem(`stp-games.${id}`, JSON.stringify({ version: 1, stars: '1'.repeat(level - 1) }));
+    return open(options, storage).game;
+  };
+
+  it('gives the same picture again while nobody plays, on a slow device and under reduced motion', () => {
+    for (const level of [1, 40]) for (const calm of [{ level: 'low' }, { level: 'plain' }, { reducedMotion: true }] as const) {
+      const game = atLevel(level, { vue: '3d' });
+      const picture = () => JSON.stringify(createRecordingRenderer3D({ ...module.meta.view, ...calm }).record(game).shapes());
+      const first = picture();
+      advance(game, 1.3);
+      expect(picture() === first, `${level} ${JSON.stringify(calm)}`).toBe(true);
+    }
+  });
+
+  it('draws its place in 2D where a phone and a flat screen show it, and nothing like a piece within one square of the board', () => {
+    // The canvas goes beyond the box: about 25 units at the least on a phone of 360 x 640.
+    expect(module.meta.around).toBe(true);
+    for (const level of [1, 40]) for (const screen of [null, [1256, 776], [716, 336]]) {
+      const game = atLevel(level, { vue: '2d' });
+      const shape = screen ? placeWide({ width: screen[0], height: screen[1] }, 540, null).shape : { ...module.meta.view, wide: false, over: { left: 0, right: 0 } };
+      game.fit!(shape);
+      const r = createRecordingRenderer(shape);
+      game.render(r);
+      const [left, top, right, , , foot] = game.field!();
+      const { tiles, width } = all[level - 1].board;
+      const square = (right - left) / (width + 1);
+      expect(tiles.length).toBeGreaterThan(0);
+      const boxes = r.calls.flatMap((call) => {
+        if (call.method === 'circle') return [{ x: call.args[0] - call.args[2], y: call.args[1] - call.args[2], width: 2 * call.args[2], height: 2 * call.args[2], color: call.args[3] }];
+        return call.method === 'rect' ? [{ x: call.args[0], y: call.args[1], width: call.args[2], height: call.args[3], color: call.args[4] }] : [];
+      });
+      const outside = (box: (typeof boxes)[number], more = 0) => box.x + box.width <= left - more || box.x >= right + more || box.y + box.height <= top - more || box.y >= foot + more;
+      const { head } = layoutOf(shape);
+      const free = (box: (typeof boxes)[number]) => box.x >= head.x + head.width || box.x + box.width <= head.x || box.y >= head.y + head.height || box.y + box.height <= head.y;
+      const seen = boxes.filter((box) => box.width >= 24 && box.width < 200 && box.height >= 10 && box.x >= -4 && box.y >= -25 && box.x + box.width <= shape.width + 4 && box.y + box.height <= upright.buttons.map.y && outside(box) && free(box));
+      expect(seen.length, `${level} ${screen}`).toBeGreaterThanOrEqual(2);
+      const pieces = PIECES[id] ?? [];
+      for (const box of boxes) if (pieces.includes(box.color) && outside(box)) expect(outside(box, square), `${level} ${screen} ${JSON.stringify(box)}`).toBe(true);
+    }
   });
 
   it('is light enough on every board', () => {

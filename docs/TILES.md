@@ -49,7 +49,11 @@ Where one thing is chosen among others, as a peg, the game sets `cursor`: the ar
 and `follow` says which thing stays chosen after a move. A move may have several steps; only the first one is counted then.
 
 The place is a list of things in a file of the game (`harbour.ts`, `village.ts`, `allotment.ts`, `tea.ts`), the nearest or most telling first: a slow phone draws only the
-first ones. An upright phone shows about 260 units above and below the box: no flat colour there, in 3D or in 2D. `drawDot` is a ball of few triangles, for what is small.
+first ones, and nothing that only decorates moves there. `drawDot` is a ball of few triangles, for what is small.
+
+In 2D, `ground2d` draws the same place seen from above. `meta.around` gives it the whole screen of an upright phone, where a 2D canvas is otherwise as large as
+the box: a phone of 360 x 640 shows 139 units above the box, behind the pieces of the page, and 18 under it; one of 412 x 915 shows 188 and 133. What must be seen on every phone stands beside the head, in the two upper corners of the box. On a flat screen `roomsOf` gives the free places at the sides of
+the board. A thing that looks like a piece of the game, a crate, a barrel or a peg, stays more than one square away from the board: `tiles.test.ts`.
 
 `reading.test.ts` measures what a player must tell apart in the light of the place, by day and in the evening; a new game gives its pairs there, and its name in
 `ROOMS` of `src/shell/reading3d.test.ts`.

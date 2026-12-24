@@ -2,7 +2,7 @@
 import { hex, mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import type { Shown } from '../../tiles/game';
-import type { Grid } from '../../tiles/layout';
+import type { Grid, Room } from '../../tiles/layout';
 import { type Board, cellAt, DX, DY } from '../../tiles/rules';
 import { BEYOND, ease, hash } from '../../tiles/numbers';
 import { cratesOf, type Quay } from './rules';
@@ -29,7 +29,23 @@ export function between(from: string, to: string, t: number): { crates: { cell: 
   };
 }
 
-export function drawGround(r: Renderer, s: Shown) {
+/** A rowing boat, `size` long. */
+function drawBoat2d(r: Renderer, x: number, y: number, size: number, color: Color) {
+  const k = size / 68;
+  const plank = (dx: number, dy: number, w: number, h: number, paint: Color, radius: number) => r.rect(x + dx * k, y + dy * k, w * k, h * k, paint, { radius: radius * k });
+  plank(-34, -14, 68, 28, C.beam, 14);
+  plank(-32, -12, 64, 24, color, 12);
+  plank(-24, -8, 48, 16, C.plank[0], 7);
+  for (const at of [-10, 8]) plank(at, -9, 6, 18, C.beam, 1);
+}
+function drawBuoy2d(r: Renderer, x: number, y: number, size: number) {
+  r.circle(x, y, size, withAlpha(C.foam, 0.4));
+  r.circle(x, y, size * 0.8, C.hull);
+  r.circle(x, y, size * 0.52, C.stripe);
+  r.circle(x, y, size * 0.24, C.hull);
+}
+
+export function drawGround(r: Renderer, s: Shown, rooms: readonly Room[] | null) {
   const { dark } = r.theme;
   const sea = dark ? C.night : C.sea;
   r.clear(sea);
@@ -39,18 +55,23 @@ export function drawGround(r: Renderer, s: Shown) {
     const [x, y] = [hash(i + 3) * r.width, hash(i + 40) * (r.height + BEYOND) - BEYOND / 2];
     r.line(x, y, x + 14 + 16 * swell, y, 2, foam);
   }
-  // The stones of the harbour above and below, with what waits on them, and two rowing boats.
+  if (rooms) {
+    rooms.forEach(({ x, y, size }, i) => {
+      drawBoat2d(r, x, y - size * 0.1, size, i ? C.done : C.roof);
+      drawBuoy2d(r, x + size * 0.2, y + size * 0.4, size * 0.09);
+    });
+    return;
+  }
+  // The stones of the harbour above and below, with what waits on them, and rowing boats: two of them beside the head, where the smallest phone shows them whole.
   for (const [y, edge] of [[-BEYOND - 82, -88], [582, 582]]) {
     r.rect(-BEYOND, y, r.width + 2 * BEYOND, BEYOND, dark ? mix(C.stone, C.night, 0.55) : C.stone);
     r.rect(-BEYOND, edge, r.width + 2 * BEYOND, 6, dark ? mix(C.pale, C.night, 0.45) : C.pale);
   }
   for (const [x, y, size] of [[24, -132, 34], [62, -128, 30], [300, 596, 36], [272, 618, 30]]) drawCrate2d(r, x, y, size, false);
+  drawBuoy2d(r, 180, 552, 8);
   for (const [x, y] of [[318, -112], [286, -118], [40, 612], [74, 604]]) drawBarrel2d(r, x, y, 34);
-  for (const [x, y, color] of [[96, -48, C.roof], [262, -44, C.done]] as const) {
-    r.rect(x - 34, y - 14, 68, 28, C.beam, { radius: 14 });
-    r.rect(x - 32, y - 12, 64, 24, color, { radius: 12 });
-    r.rect(x - 24, y - 8, 48, 16, C.plank[0], { radius: 7 });
-    for (const at of [-10, 8]) r.rect(x + at, y - 9, 6, 18, C.beam);
+  for (const [x, y, color] of [[36, 20, C.roof], [325, 16, C.done], [112, -66, C.hull], [256, -62, C.roof]] as const) {
+    drawBoat2d(r, x, y, 62, color);
   }
 }
 
@@ -121,6 +142,9 @@ export function drawCrate2d(r: Renderer, x: number, y: number, size: number, isD
 export function drawPorter2d(r: Renderer, x: number, y: number, size: number, s: Shown) {
   const hop = s.joy >= 0 && !r.reducedMotion ? Math.abs(Math.sin(s.joy * 9.4)) * size * 0.18 : 0;
   const swing = s.t < 1 && !r.reducedMotion ? Math.sin(s.time * 13) * size * 0.05 : 0;
+  // A pale ring with a dark edge, as in 3D.
+  r.circle(x, y, size * 0.47, C.eye);
+  r.circle(x, y, size * 0.43, C.jersey);
   r.circle(x, y + size * 0.06, size * 0.35, [0, 0, 0, 0.25]);
   const top = y - hop;
   /** `ahead` and `aside` in tiles, from the middle of the otter. */
@@ -139,6 +163,11 @@ export function drawPorter2d(r: Renderer, x: number, y: number, size: number, s:
   dot(0.12, 0, 0.145, C.furLight);
   dot(0.25, 0, 0.04, C.nose);
   for (const side of [-1, 1]) dot(0.13, side * 0.1, 0.028, C.eye);
+  // The rain hat, on the back of the head.
+  dot(-0.11, 0, 0.19, C.coatDark);
+  dot(-0.11, 0, 0.17, C.coat);
+  dot(-0.11, 0, 0.1, C.coatDark);
+  dot(-0.11, 0, 0.085, C.coat);
 }
 
 /** A pennant of the boat, for a stage of the path. */

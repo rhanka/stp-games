@@ -2,7 +2,7 @@
 import { hex, mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import type { Shown } from '../../tiles/game';
-import type { Grid } from '../../tiles/layout';
+import type { Grid, Room } from '../../tiles/layout';
 import { type Board, cellAt, DX, DY } from '../../tiles/rules';
 import { BEYOND, hash } from '../../tiles/numbers';
 import type { Ice } from './rules';
@@ -32,20 +32,31 @@ export function isGoneNow(s: Shown, rules: Ice, cell: number, at: { x: number; y
   return (at.x - (cell % width)) * DX[s.dir] + (at.y - Math.floor(cell / width)) * DY[s.dir] >= more;
 }
 
-export function drawSnow(r: Renderer, s: Shown) {
+/** `size` wide, under its snow. */
+function drawCabin2d(r: Renderer, x: number, y: number, size: number) {
+  const k = size / 76;
+  const part = (dx: number, dy: number, w: number, h: number, color: Color, radius: number) => r.rect(x + dx * k, y + dy * k, w * k, h * k, color, { radius: radius * k });
+  part(-38, -24, 76, 56, [0.05, 0.15, 0.25, 0.25], 8);
+  part(-34, 14, 68, 14, C.trunk, 3);
+  part(-6, 14, 12, 14, C.glow, 1);
+  part(-38, -28, 76, 46, r.theme.dark ? C.nightSnow : C.igloo, 8);
+  r.line(x - 34 * k, y - 5 * k, x + 34 * k, y - 5 * k, 2 * k, C.block);
+  part(14, -22, 12, 12, C.block, 2);
+}
+
+export function drawSnow(r: Renderer, s: Shown, rooms: readonly Room[] | null) {
   const { dark } = r.theme;
   r.clear(dark ? C.night : C.snow);
   for (let i = 0; i < 16; i++) r.circle(hash(i + 3) * r.width, hash(i + 60) * (r.height + BEYOND) - BEYOND / 2, 14 + 20 * hash(i), withAlpha(dark ? C.nightSnow : C.snowShade, 0.35));
-  // Two cabins under their snow, and firs, above and below the lake.
-  for (const [x, y] of [[112, -88], [262, -94]]) {
-    r.rect(x - 38, y - 24, 76, 56, [0.05, 0.15, 0.25, 0.25], { radius: 8 });
-    r.rect(x - 34, y + 14, 68, 14, C.trunk, { radius: 3 });
-    r.rect(x - 6, y + 14, 12, 14, C.glow);
-    r.rect(x - 38, y - 28, 76, 46, dark ? C.nightSnow : C.igloo, { radius: 8 });
-    r.line(x - 34, y - 5, x + 34, y - 5, 2, C.block);
-    r.rect(x + 14, y - 22, 12, 12, C.block, { radius: 2 });
+  if (rooms) rooms.forEach(({ x, y, size }, i) => {
+    drawCabin2d(r, x + size * 0.04 * (i ? 1 : -1), y - size * 0.1, size * 0.9);
+    drawFir2d(r, x + size * 0.3 * (i ? -1 : 1), y + size * 0.3, size * 0.4);
+  });
+  // Two cabins and firs, above and below the lake; two of them beside the head, where the smallest phone shows them whole.
+  else {
+    for (const [x, y] of [[112, -88], [262, -94]]) drawCabin2d(r, x, y, 76);
+    for (const [x, y, size] of [[34, 16, 46], [326, 12, 50], [30, -70, 62], [334, -60, 56], [187, -78, 44], [40, 592, 66], [318, 604, 60], [96, 622, 42]]) drawFir2d(r, x, y, size);
   }
-  for (const [x, y, size] of [[30, -70, 62], [334, -60, 56], [187, -78, 44], [40, 592, 66], [318, 604, 60], [96, 622, 42]]) drawFir2d(r, x, y, size);
   if (r.reducedMotion) return;
   for (let i = 0; i < 22; i++) {
     const y = (hash(i + 200) * r.height + s.time * (14 + 12 * hash(i))) % r.height;
