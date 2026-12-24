@@ -263,8 +263,9 @@ export function createTileGame(game: TileGame): GameModule {
       ctx.did?.('hint');
     };
     const askHint = () => {
-      if (isWon || s.lost) return s.lost ? say(shared.lost, shared.stuck) : undefined;
+      // First the move on its way: it may be the one that wins, or that loses.
       if (queue.length > 0 || s.t < 1) finish();
+      if (isWon || s.lost) return s.lost ? say(shared.lost, shared.stuck) : undefined;
       // Asked again: the arrow is followed.
       if (pointed) return play(rules.steps(state, pointed));
       if (answer.length > 0) return point();

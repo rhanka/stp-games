@@ -10,6 +10,7 @@ import { isGood } from './make';
 import { measure } from './measure';
 import { createSearch, nameOfBoard, readBoard, type Rules, solve, turnBoard, writeBoard } from './rules';
 import { createStore } from './store';
+import { fr } from './texts';
 
 /** Counts from 0 to 6, two ways; 9 is a trap. */
 const line: Rules = {
@@ -215,6 +216,20 @@ describe.each(GAMES)('%s', async (id) => {
     expect(createStore(id, () => storage).stars()).toEqual([2, 2, 2]);
   });
 
+  it('keeps the words of the win when a hint is asked during the last step', () => {
+    const { game } = open();
+    const { x, y } = upright.buttons.hint;
+    const ask = () => tap(game, x + 20, y + 20);
+    // The first level: one move. The arrow, the move, then once more before it lands.
+    ask();
+    advance(game, 0.2);
+    for (let i = 0; i < 12 && !fr.solved.includes(game.status!.value); i++) {
+      ask();
+      advance(game, 1 / 60);
+      expect(game.status!.value).not.toBe(fr.searching);
+    }
+    expect(fr.solved).toContain(game.status!.value);
+  });
   it('comes back where it was left, with its moves', () => {
     const storage = createStorage();
     // A level of several moves.
