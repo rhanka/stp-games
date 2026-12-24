@@ -1,6 +1,6 @@
 // The story of an escape game, src/games/<id>/scenario.json. In a build, the page loads it in one language (src/shell/games.ts), and the game
-// reads what the page has told. A story that turns a page, `play.page`, leaves the texts of what follows to a second file, loaded ahead while
-// the round goes. Elsewhere, the game imports the whole file.
+// reads what the page has told. A story that turns a page, `play.page`, or that names a step, `play.after`, leaves the texts of what follows
+// to a second file, loaded ahead while the round goes. Elsewhere, the game imports the whole file.
 import { readFile } from 'node:fs/promises';
 import type { Plugin } from 'vite';
 import { LANGUAGES } from '../../core/i18n.ts';
@@ -22,20 +22,21 @@ export function storyInOneLanguage(code: string, language: string): string {
 
 type Condition = readonly (string | { readonly count: number; readonly of: readonly string[] })[];
 interface Placed { id: string; needs?: Condition; gives?: string[]; to?: string }
-interface Told { id: string; chapter?: string; needs?: Condition; gives?: string[]; steps?: (Placed & { label?: object; locked?: object; reply?: { when?: Condition }[] })[]; text: { when?: Condition }[]; name?: object; closed?: object }
+interface Told { id: string; chapter?: string; needs?: Condition; gives?: string[]; steps?: (Placed & { label?: object; locked?: object; hints?: object[]; easy?: { hints?: object[] }; reply?: { when?: Condition }[] })[]; text: { when?: Condition }[]; name?: object; closed?: object }
 interface Story {
   start: string; facts: Record<string, object>; bag?: Placed[]; people?: { says?: { when?: Condition }[] }[]; scenes: Told[];
-  play?: { page?: string[]; moves?: Record<string, object>; end?: object; rest?: object; cut?: string[] };
+  play?: { page?: string[]; after?: string[]; moves?: Record<string, object>; end?: object; rest?: object; cut?: string[] };
 }
 
 /**
- * Takes out of a story in one language the texts that nobody can read before the first page is turned: a number stands in their place.
- * `texts` holds them, in the order of the numbers, or is null for a story without a page.
+ * Takes out of a story in one language the texts that nobody can read before the first page is turned, or the steps of `play.after` done: a number stands in
+ * their place.
+ * `texts` holds them, in the order of the numbers, or is null for a story without any.
  */
 export function cutStory(code: string, language: string): { story: string; texts: string[] | null } {
   const story = JSON.parse(code) as Story;
-  const pages = story.play?.page ?? [];
-  const cut = story.scenes.flatMap(({ steps = [] }) => steps.filter(({ to }) => to !== undefined && pages.includes(to)).map(({ id }) => id));
+  const { page: pages = [], after = [] } = story.play ?? {};
+  const cut = story.scenes.flatMap(({ steps = [] }) => steps.filter(({ id, to }) => after.includes(id) || (to !== undefined && pages.includes(to))).map(({ id }) => id));
   if (!cut.length) return { story: code, texts: null };
   // All that can become true without those steps. Whatever the player tries, nothing else can be seen.
   const all = new Set<string>();
@@ -74,9 +75,13 @@ export function cutStory(code: string, language: string): { story: string; texts
     if (!reached.has(scene.id)) leave(others);
     for (const paragraph of text) if (!reached.has(scene.id) || !holds(paragraph.when)) leave(paragraph);
     for (const step of steps) {
-      const { label, locked, reply = [], ...inside } = step;
+      const { label, locked, hints, easy, reply = [], ...inside } = step;
       if (!reached.has(scene.id)) leave([label, locked]);
-      if (!isKnown(step.id)) leave(inside);
+      if (!isKnown(step.id)) {
+        // A step that is shown locked is in the help already, with its hints.
+        const isOffered = locked !== undefined && reached.has(scene.id);
+        leave([inside, isOffered ? { ...easy, hints: undefined } : { hints, easy }]);
+      }
       for (const paragraph of reply) if (!isKnown(step.id) || cut.includes(step.id) || !holds(paragraph.when)) leave(paragraph);
     }
   }

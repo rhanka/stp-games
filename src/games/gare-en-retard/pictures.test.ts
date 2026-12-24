@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
+import { LANGUAGES, speak } from '../../core/i18n';
 import { createRecordingRenderer } from '../../core/testing';
 import type { Scenario } from '../../narrative/format';
 import { ink } from '../../narrative/paint';
 import { VIEW } from '../../narrative/picture';
+import { readLetters } from '../../narrative/testingLetters';
 import { checkPictures } from '../../narrative/testingPictures';
 import { gestures } from './gestures';
 import later, { STICKERS, TANKS, TAPS, VIEWS } from './later';
@@ -42,4 +44,15 @@ it('draws the tanks as the story tells them', () => {
   expect(Object.values(of).reduce((sum, one) => sum + one, 0)).toBe(full);
   expect(TAPS.map(([which]) => which)).toEqual(steps.find(({ id }) => id === 'vannes')!.ask!.slots.map(({ id }) => id));
   expect(TANKS.map(([which]) => which)).not.toEqual(TAPS.map(([which]) => which));
+});
+
+it('writes on the cake what the notebook says of it, in both languages', () => {
+  for (const language of LANGUAGES) {
+    speak(language);
+    const r = createRecordingRenderer(VIEW);
+    pictures['pres-gateau'].draw(r, { has: () => false, time: 0 } as never);
+    const line = (y: number) => readLetters(r.calls, ink('#c23a48'), { x: 160, y, width: 80, height: 20 });
+    expect(scenario.facts.gateau.text![language].replaceAll(/\s/g, ' ')).toContain(`${line(78)} ${line(107).replace('1', ' 1')}`);
+  }
+  speak('fr');
 });

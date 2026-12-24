@@ -5,6 +5,7 @@ import { type PackFile, readShare, readShares, type Share } from '../src/pwa/pac
 import { gamesAsked } from './asked';
 import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
+import { keepSmallGames, takenByWorker } from './kept';
 
 /** What the lists of files say, that the page names: read from the site, not through the page. */
 async function readLists(page: Page, language: 'fr' | 'en' = 'fr') {
@@ -16,16 +17,6 @@ async function readLists(page: Page, language: 'fr' | 'en' = 'fr') {
   return { packs: shares.flatMap(({ packs }) => packs), early: urls(({ early }) => early), scene: urls(({ scene }) => scene), own: urls(({ own }) => own) };
 }
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
-
-/**
- * Waits, on the first page, until the small games work without a connection: their files are kept, and the worker answers for this page. The page sees the
- * files in the cache a moment before, while the worker still checks them all; until it takes the page, a script is asked from the network.
- */
-async function keepSmallGames(page: Page) {
-  await page.getByText('Jeux sur cet appareil').tap();
-  await expect(page.getByText(/petits jeux se jouent sans connexion/)).toBeVisible({ timeout: 30_000 });
-  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null), { timeout: 30_000 }).toBe(true);
-}
 
 test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 
@@ -231,6 +222,7 @@ test.describe('without a connection', () => {
     await page.goto('./#/jeu/bac-endormi');
     await expect(button(page, 'Jouer')).toBeEnabled();
     const lists = { fr: (await readLists(page)).packs, en: (await readLists(page, 'en')).packs };
+    await takenByWorker(page);
     await page.goto('./');
     await keepSmallGames(page);
     await context.setOffline(true);
@@ -281,6 +273,7 @@ test.describe('without a connection', () => {
     const cardOf = (name: string) => page.locator('.g-parts label', { hasText: name });
     await page.goto('./#/jeu/flipper');
     await expect(button(page, 'Jouer')).toBeEnabled();
+    await takenByWorker(page);
     await page.goto('./');
     await keepSmallGames(page);
     await context.setOffline(true);

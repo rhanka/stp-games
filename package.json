@@ -1,6 +1,6 @@
 {
   "name": "stp-games",
-  "version": "0.2.80",
+  "version": "0.2.81",
   "private": true,
   "description": "Free, ad-free, open-source family games",
   "type": "module",

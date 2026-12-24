@@ -44,6 +44,7 @@ const fr = {
   twice: 'Chaque réponse ne sert qu’une fois.',
   // The second part of a story
   nextComing: 'La suite arrive…',
+  noGesture: 'Cette page ne connaît pas ce geste. L’histoire continue sans lui.',
   nextNotCome: 'La suite n’a pas pu arriver. Ta partie est gardée. Vérifie la connexion.',
   // Bag and notebook
   emptyBag: 'Ton sac est vide.',
@@ -113,6 +114,7 @@ const en: EngineTexts = {
   freeTry: 'A try is free for now.',
   twice: 'Each answer serves once only.',
   nextComing: 'The next part is on its way…',
+  noGesture: 'This page does not know this gesture. The story goes on without it.',
   nextNotCome: 'The next part could not come. Your game is kept. Check the connection.',
   emptyBag: 'Your bag is empty.',
   joinWith: 'Touch another thing to put them together, or a spot in the scene.',

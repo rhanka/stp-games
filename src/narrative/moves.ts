@@ -10,6 +10,9 @@ export type Gesture =
   | { readonly kind: 'search'; readonly how?: Move['how']; readonly from: { readonly x: number; readonly y: number }; readonly text?: Text; readonly picture: string; readonly alt: Text; readonly finds: NonNullable<Move['finds']> }
   | { readonly kind: 'listen'; readonly text?: Text; readonly notes: NonNullable<Move['notes']>; readonly watch?: true };
 
+/** Its name in the gestures of a title. */
+export const nameOf = (gesture: Exclude<Gesture, { kind: 'look' }>) => (gesture.kind === 'search' ? gesture.how ?? 'light' : gesture.kind);
+
 export const turnsOf = ({ kind, right }: Move): number | null =>
   (kind === 'set' && typeof right === 'object' && right !== null && 'turns' in right && typeof right.turns === 'number' ? right.turns : null);
 
