@@ -11,9 +11,10 @@ import { groundOf } from '../theme/painted';
 import type { GameCard } from './card';
 import { GameBox } from './GameBox';
 import { EducationalIcon } from './GameTags';
+import { ageName, suits } from './age';
 import { arrange, inCategory, labelsOf, unseen } from './organise';
 import { preferences, type Sort, SORTS } from './preferences';
-import { category, educationalOnly, query, resetSearch } from './query';
+import { category, educationalOnly, onlyAge, query, resetSearch } from './query';
 import { texts } from './texts';
 
 const sortLabels: Record<Sort, string> = { ...texts.sorts, rating: ratingTexts.sort };
@@ -22,8 +23,9 @@ const sortLabels: Record<Sort, string> = { ...texts.sorts, rating: ratingTexts.s
 export function SearchView({ games }: { games: readonly GameCard[] }) {
   const { state } = preferences;
   const label = category.value;
+  const age = onlyAge.value;
   const starsOf = (gameId: string) => ratings.get(gameId)?.stars ?? 0;
-  const { groups, count } = arrange(games.filter(({ meta }) => inCategory(meta, label)), query.value, state.value, educationalOnly.value, starsOf);
+  const { groups, count } = arrange(games.filter(({ meta }) => inCategory(meta, label) && suits(meta, age)), query.value, state.value, educationalOnly.value, starsOf);
   const marked = unseen(games, state.value, Date.now()); // of all the games, whatever is found
   const [news, setNews] = useState('');
   const page = useRef<HTMLElement>(null);
@@ -34,7 +36,7 @@ export function SearchView({ games }: { games: readonly GameCard[] }) {
 
   useEffect(() => {
     // Whoever comes for one category, or back from a game, already has a list: the keyboard of the phone would hide it.
-    if (query.peek() === '' && category.peek() === null && !educationalOnly.peek()) field.current?.focus();
+    if (query.peek() === '' && category.peek() === null && !onlyAge.peek() && !educationalOnly.peek()) field.current?.focus();
     // A game leads back to this list. The first page starts afresh.
     return () => {
       if (route.peek().page !== 'game') resetSearch();
@@ -79,6 +81,12 @@ export function SearchView({ games }: { games: readonly GameCard[] }) {
             />
             <span class="g-chip"><EducationalIcon />{t().filter}<Tick /></span>
           </label>
+          {age && (
+            <label class="g-choice only">
+              <input type="checkbox" checked onChange={() => void (onlyAge.value = undefined)} />
+              <span class="g-chip">{ageName(age)}<Tick /></span>
+            </label>
+          )}
           {labelsOf(games).map((title) => (
             <label key={title} class="g-choice">
               <input
@@ -108,7 +116,7 @@ export function SearchView({ games }: { games: readonly GameCard[] }) {
         <p class="visually-hidden" role="status">{news}</p>
         {count === 0 && (
           <div class="nothing g-slab">
-            <p>{query.value.trim() ? texts.nothing(query.value.trim()) : educationalOnly.value && label === null ? t().noEducationalGame : texts.nothingHere}</p>
+            <p>{query.value.trim() ? texts.nothing(query.value.trim()) : educationalOnly.value && label === null && !age ? t().noEducationalGame : texts.nothingHere}</p>
             <button
               type="button"
               class="g-chip"
