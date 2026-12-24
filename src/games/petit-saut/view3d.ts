@@ -5,7 +5,6 @@
 import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { createPerspectiveCamera } from '../../gl3d/camera';
-import { drawFlood, drawGust, drawJet } from '../../gl3d/hazards';
 import { multiply } from '../../gl3d/matrix';
 import { project, projectWith } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
@@ -25,15 +24,16 @@ import type { HatId, TrailId } from './path';
 import { drawTrail3D } from './trails';
 import { flyAway, poseGiant, poseHero, type Toss, TOSS_TIME } from './motion';
 import {
-  CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, type Gift, type Item, headingOf, isMarked, isWall, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, rowAt, type Thrown, untilDive, type World,
+  CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, type Gift, type Item, headingOf, isMarked, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, rowAt, type Thrown, untilDive, type World,
 } from './rules';
 import { aloftIn, BEAM, DIVE_DEPTH, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
-import { actionOf, omenOf, sinceStart } from '../../core/rhythm';
-import { BRIM, flowOf, isWalled, landingAt, leapAt, OFF, slabAt, spotAt, tumbleAt, type Trap, type TrapKind } from './traps';
-import { CLOUD as CORE, createTones, HEAT, type GroundTones, type Tones } from './tones';
+import { FIRST } from './obstacles/first';
+import type { SolidItem } from './obstacles/obstacle';
+import { isWalled, type TrapKind } from './traps';
+import { createTones, type GroundTones, type Tones } from './tones';
 import { LABEL, piecesOf } from './pieces';
-import { drawControls, drawLabel, drawMark, drawRecord, LABEL_SIZE, scatter } from './view';
+import { drawControls, drawLabel, drawMark, drawRecord, LABEL_SIZE, scatter, TOOLS } from './view';
 import { LANTERN } from './worlds/shared';
 import type { Prop, WorldData } from './worlds/world';
 
@@ -113,7 +113,7 @@ export const TURN: Record<Direction, number> = { up: Math.PI / 2, left: Math.PI,
 
 type Scenery = 'all' | 'half' | 'edge';
 
-interface Built {
+export interface Built {
   model: Model;
   /** The big pixels, when it flies: it turns over, and shows the cubes that nobody sees on the ground. */
   toy: Model | null;
@@ -830,6 +830,20 @@ export function createView3D(world: World, init: ViewInit): View3D {
   };
 
   const drawLane = (r3: Renderer3D, lane: Lane, index: number, sight: number, still: boolean) => {
+    const { trap } = lane;
+    const items = (draw?: SolidItem, over?: SolidItem) => drawItems(r3, lane, index, sight, still, draw, over);
+    const obstacle = trap && (data.obstacles ?? FIRST)[trap.kind];
+    if (!obstacle) {
+      items();
+      return;
+    }
+    obstacle.solid({
+      r3, tools: TOOLS, world, stage, tones, lane, trap, index, still, y: HEIGHTS[lane.kind], z: -index, built: models.traps[trap.kind]!, wall: models.wall!,
+      filled: filled(), beyond: filled() ? landSide : 1, beat: init.pulse?.() ?? 0, put, cast, bubbles: drawBubbles, lamp: drawLamp, items,
+    });
+  };
+
+  const drawItems = (r3: Renderer3D, lane: Lane, index: number, sight: number, still: boolean, draw?: SolidItem, over?: SolidItem) => {
     const z = -index;
     const y = HEIGHTS[lane.kind];
     const backwards = lane.velocity < 0;
@@ -837,16 +851,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
     /** Where the carts go now: some of them come back. */
     const way = headingOf(lane, world.time);
     const { gait = 0 } = data;
-    const { items } = lane;
+    const { items, trap } = lane;
     // A beam goes further than the middle of a disc.
     const around = tones.beam ? LAMP.ahead + LAMP.radius : 0.35;
-    const { trap } = lane;
     const own = trap && trap.kind !== 'leaps' ? models.traps[trap.kind] : undefined;
-    if (trap) drawTrap(r3, trap, index, y, z, still);
-    if (trap?.kind === 'gutters') {
-      for (const item of items) drawGutter(r3, trap, item, z);
-      return;
-    }
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const built = item.cargo
@@ -864,25 +872,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
           drawCue(r3, item, x, y, z, cue);
           drawLamp(r3, item, x, y, z, way, 1);
         } else {
-          if (trap?.kind === 'bridges') {
-            drawBridge(r3, built, item, x, z, still);
-            drawBubbles(r3, item, x, z);
-            drawLamp(r3, item, x, HEIGHTS.stream, z, way, 1 - depthOf(item, world.time));
-          } else if (trap?.kind === 'signs') drawSlab(r3, built, trap, item, x, z, still);
-          else if (trap?.kind === 'shades') {
-            // The shadow is what is played, and the darkest thing of the row: exactly as long as the rules say. The carpet is high above it.
-            r3.box(x, y + 0.02, z, item.size, 0.012, 0.94, tones.shade);
-            r3.push();
-            r3.translate(x, y + 1.15 + (still ? 0 : 0.06 * Math.sin(stage.clock * 2 + i)), z);
-            drawModel(r3, built.model);
-            r3.pop();
-          } else drawFloat(r3, built, item, x, z, way, still, i);
+          if (draw) draw(built, item, x, i, way);
+          else drawFloat(r3, built, item, x, z, way, still, i);
           drawCue(r3, item, x, y, z, cue);
-          // It hangs from a crane, far above the picture.
-          if (trap?.kind === 'cranes') {
-            for (let side = -1; side <= 1; side += 2) r3.box(x + side * 1.1, 1.9, z - 0.38, 0.05, 3.4, 0.05, tones.bank);
-            r3.box(x, 0.32, z - 0.38, 2.25, 0.08, 0.08, tones.bank);
-          }
+          over?.(built, item, x, i, way);
         }
       }
     }
@@ -891,217 +884,6 @@ export function createView3D(world: World, init: ViewInit): View3D {
   /** The light on the side where it is about to go. */
   const drawCue = (r3: Renderer3D, item: Item, x: number, y: number, z: number, cue: number) => {
     if (cue !== 0) r3.cylinder(x + Math.sign(cue) * (item.size / 2 + 0.42), y + 0.03, z, 0.1 + 0.26 * Math.abs(cue), 0.014, tones.specks.star);
-  };
-
-  /** A sign that lies over the street: high and bright while it is lit, low and dark the rest of the time. Its light gets shorter while it pales. */
-  const drawSlab = (r3: Renderer3D, { model }: Built, trap: Trap, item: Item, x: number, z: number, still: boolean) => {
-    const { lit, soon } = slabAt(trap, item, world.time);
-    const y = lit > 0 ? 0.12 : -0.06;
-    r3.push();
-    r3.translate(x, y, z);
-    drawModel(r3, model);
-    r3.pop();
-    const wide = item.size - 0.3;
-    if (lit === 0) {
-      r3.box(x, y + 0.13, z, wide, 0.02, 0.62, tones.shade);
-      // It wakes from its middle.
-      if (soon > 0) r3.box(x, y + 0.15, z, wide * soon, 0.02, 0.12, tones.specks.star);
-      return;
-    }
-    const beat = still ? 0 : 0.06 * (init.pulse?.() ?? 0);
-    r3.box(x, y + 0.13, z, wide, 0.02, 0.62, tones.bank);
-    r3.box(x, y + 0.15, z, (wide + beat) * lit, 0.03, 0.62 + beat, tones.specks.star);
-    // A sun for each slab, no letter: the light itself is what one reads.
-    r3.cylinder(x, y + 0.17, z, 0.2 * lit, 0.02, CORE);
-  };
-
-  /** Half a pipe full of rain that runs to its open end. */
-  const drawGutter = (r3: Renderer3D, trap: Trap, { at, size }: Item, z: number) => {
-    const { specks, ground } = tones;
-    const x = at - OFF;
-    r3.box(x, 0.05, z, size, 0.1, 0.86, ground.path.base);
-    for (let side = -1; side <= 1; side += 2) r3.box(x, 0.1, z + side * 0.44, size, 0.24, 0.09, ground.path.mark);
-    const run = (((world.time * flowOf(trap)) % 1) + 1) % 1;
-    for (let i = 0; i < size; i++) {
-      const drop = x - size / 2 + ((i + run) % size);
-      for (let step = 0; step < 2; step++) r3.box(drop + trap.way * step * 0.12, 0.11, z, 0.12, 0.03, 0.5 - step * 0.28, specks.drop);
-    }
-    // The end is open: a bright rim, and the rain that falls from it.
-    const end = x + (trap.way * size) / 2;
-    r3.box(end, 0.11, z, 0.14, 0.28, 0.98, HEAT);
-    r3.box(end + trap.way * 0.16, -0.12, z, 0.14, 0.4, 0.6, specks.drop);
-  };
-
-  /** Two leaves that swing up around their outer ends, and shiver before they do. */
-  const drawBridge = (r3: Renderer3D, { model, shade }: Built, item: Item, x: number, z: number, still: boolean) => {
-    const { time } = world;
-    const left = untilDive(item, time);
-    const depth = depthOf(item, time);
-    const angle = 1.3 * depth + (left > 0 && left < DIVE.warn ? 0.05 + (still ? 0 : 0.04 * Math.sin(time * 26)) : 0);
-    if (depth < 0.5) cast(r3, x, HEIGHTS.stream, z, item.size, shade[1], shade[2]);
-    for (let side = -1; side <= 1; side += 2) {
-      r3.box(x + side * (item.size / 2 + 0.06), 0.3, z, 0.16, 0.6, 0.94, tones.bank);
-      r3.push();
-      r3.translate(x + (side * item.size) / 2, 0.02, z);
-      r3.rotateZ(-side * angle);
-      r3.translate((-side * item.size) / 4, 0, 0);
-      drawModel(r3, model);
-      r3.pop();
-    }
-  };
-
-  /** What is only here in this world, all of it read from the time of the rules. */
-  const drawTrap = (r3: Renderer3D, trap: Trap, index: number, y: number, z: number, still: boolean) => {
-    const { kind, cells, way } = trap;
-    const { time, hog } = world;
-    const built = models.traps[kind];
-    const { specks, ground } = tones;
-    const [first] = cells;
-    if (kind === 'gates') {
-      // On a full screen the wall goes on to its edges: there is no way around.
-      const beyond = filled() ? landSide : 1;
-      for (let column = -beyond; column < COLUMNS + beyond; column++) {
-        const cell = cells.find((one) => one.column === column);
-        if (!cell) {
-          put(r3, models.wall!, column, y, z);
-          continue;
-        }
-        const act = actionOf(trap, cell.at, time);
-        // It waits for whoever stands in it.
-        const held = hog.row === index && Math.round(hog.x) === column;
-        const shut = held || act < 0 ? 0 : Math.min(1, act * 20, (1 - act) * 20);
-        const shiver = !held && (act < 0 ? omenOf(trap, cell.at, time) > 0 : act > 0.7) && !still ? 0.1 * Math.sin(time * 22) : 0;
-        for (let side = -1; side <= 1; side += 2) r3.box(column + side * 0.47, y + 0.45, z, 0.1, 0.9, 0.16, tones.bank);
-        r3.push();
-        r3.translate(column - 0.42, y, z);
-        r3.rotateY(-1.45 * (1 - shut) + shiver);
-        r3.translate(0.42, 0, 0);
-        r3.scale(0.86, 1, 1);
-        drawModel(r3, built!.model);
-        r3.pop();
-      }
-    } else if (kind === 'waves') {
-      drawFlood(r3, MIDDLE, COLUMNS, y, z, omenOf(trap, first.at, time), actionOf(trap, first.at, time), ground.stream.base, specks.drop, tones.bank);
-    } else if (kind === 'gusts') {
-      drawGust(r3, MIDDLE, COLUMNS, y, z, way === -1 ? -1 : 1, omenOf(trap, first.at, time), actionOf(trap, first.at, time), still ? 0 : stage.clock, ground.path.mark, specks.dust);
-    } else if (kind === 'jets') {
-      for (const { column, at } of cells) {
-        put(r3, built!, column, y, z);
-        drawJet(r3, column, y + 0.1, z, omenOf(trap, at, time), actionOf(trap, at, time), still ? 0 : stage.clock, ground.stream.base, specks.drop);
-      }
-    } else if (kind === 'gutters') {
-      if (cells.length === 0) return;
-      const beyond = filled() ? landSide : 1;
-      for (let column = -beyond; column < COLUMNS + beyond; column++) {
-        if (isWall(trap, column)) put(r3, models.wall!, column, y, z);
-        else r3.box(column, y + 0.012, z, 0.8, 0.014, 0.8, specks.star);
-      }
-    } else if (kind === 'sheets') {
-      r3.box(MIDDLE, y + 1.3, z - 0.3, COLUMNS + 1, 0.03, 0.03, tones.bank);
-      for (let i = 1; i < cells.length; i += 3) {
-        const { column, at } = cells[i];
-        const omen = omenOf(trap, at, time);
-        const act = actionOf(trap, at, time);
-        if (omen > 0) r3.box(column, y + 0.014, z, 2.9 * omen, 0.012, 0.92, tones.shade);
-        const high = act < 0 ? 0.62 : Math.max(0, 0.62 - act * 8, (act - 0.85) * 4);
-        r3.push();
-        r3.translate(column, y + high, z - 0.3 * (act < 0 ? 1 : 0));
-        r3.scale(1, act < 0 ? 0.72 : 0.8, 1 + (act < 0 ? 2.2 * omen : 2.6));
-        drawModel(r3, built!.model);
-        r3.pop();
-      }
-    } else if (kind === 'shades') {
-      // The ground burns: it is pale, with waves of heat.
-      r3.box(MIDDLE, y + 0.004, z, COLUMNS + 2 * (filled() ? landSide : 0.5), 0.008, 0.98, specks.dust);
-      for (let i = 0; i < COLUMNS; i++) r3.box(i + 0.25 * (still ? 0 : Math.sin(stage.clock * 3 + i)), y + 0.01, z + ((i % 3) - 1) * 0.28, 0.5, 0.01, 0.07, ground.path.mark);
-      const beyond = cells.length === 0 ? -1 : filled() ? landSide : 1;
-      for (let column = -beyond; column < COLUMNS + beyond; column++) if (isWall(trap, column)) put(r3, models.wall!, column, y, z);
-      if (hog.row === index && hog.sun > 0 && !world.end) {
-        // Under the feet, a burning plate grows as long as one stays in the sun; in front of them, a bar fills up.
-        const heat = Math.min(1, hog.sun / trap.hot);
-        r3.box(hog.x, y + 0.034, z, 0.9 + 0.5 * heat, 0.012, 0.6 + 0.3 * heat, HEAT);
-        r3.box(hog.x, y + 0.05, z + 0.34, 1, 0.03, 0.18, tones.shade);
-        r3.box(hog.x - 0.46 * (1 - heat), y + 0.07, z + 0.34, 0.92 * heat, 0.03, 0.1, HEAT);
-      }
-    } else if (kind === 'tumbles') {
-      // Where it can land, then one bounce before, where it will: a target whose middle fills up until it is there.
-      for (const cell of cells) {
-        const near = landingAt(trap, cell, time);
-        const size = near < 0 ? 0.36 : 0.92;
-        r3.box(cell.column, y + 0.014, z, size, 0.012, size, near < 0 ? ground.path.mark : HEAT);
-        if (near < 0) continue;
-        r3.box(cell.column, y + 0.024, z, 0.7, 0.012, 0.7, specks.dust);
-        r3.box(cell.column, y + 0.034, z, 0.7 * near, 0.012, 0.7 * near, HEAT);
-      }
-      const ball = tumbleAt(trap, time);
-      if (!ball) return;
-      const { column: x, lift } = ball;
-      r3.push();
-      r3.translate(x, y + 0.45 + lift, z);
-      if (!still) r3.rotateZ(-x * 1.2);
-      r3.translate(0, -0.44, 0);
-      drawModel(r3, built!.model);
-      r3.pop();
-    } else if (kind === 'mirrors') {
-      put(r3, built!, way > 0 ? -1 : COLUMNS, y, z);
-      // Which way it goes, at rest too.
-      for (let x = 0; x < COLUMNS; x++) for (let step = 0; step < 2; step++) r3.box(x + way * step * 0.12, y + 0.012, z, 0.12, 0.012, 0.44 - step * 0.24, ground.path.mark);
-      const spot = spotAt(trap, time);
-      if (!spot) return;
-      const { column: x, size } = spot;
-      // The spot: white in the middle, burning on its edge.
-      r3.box(x, y + 0.024, z, 1.16 * size, 0.012, 0.98 * size, HEAT);
-      r3.box(x, y + 0.034, z, 0.94 * size, 0.012, 0.76 * size, specks.star);
-      r3.box(x, y + 0.044, z, 0.5 * size, 0.012, 0.4 * size, CLOUD);
-    } else if (kind === 'leaps') {
-      drawLeap(r3, trap, y, z);
-    } else if (kind === 'rollers' || kind === 'slants') {
-      for (const { column, at } of cells) {
-        // The groove, which says where one will roll.
-        for (let step = -1; step <= 1; step++) r3.box(column - way * step * 0.33, y + 0.012, z - step * 0.33, 0.5, 0.02, 0.2, ground.path.mark);
-        const since = sinceStart(trap, at, time) - BRIM;
-        const past = since / (trap.hot - 2 * BRIM);
-        const omen = trap.top ? omenOf(trap, at, time) : 0;
-        // It waits at the edge of the slope, and shivers.
-        const rolling = past >= 0 && past < 1;
-        if (!rolling && omen === 0) continue;
-        const t = rolling ? past : 0;
-        const x = column + way * (t - 0.5) + (rolling || still ? 0 : 0.04 * Math.sin(time * 24));
-        cast(r3, x, y, z + t - 0.5, 0.8, 0.8, 0.5);
-        r3.push();
-        r3.translate(x, y + 0.44, z + t - 0.5);
-        if (rolling) r3.rotateX(t * 2.4);
-        r3.scale(rolling ? 1 : 0.4 + 0.6 * Math.min(1, omen * 3));
-        r3.translate(0, -0.44, 0);
-        drawModel(r3, built!.model);
-        r3.pop();
-      }
-    }
-  };
-
-  /** Rings where it will pass, the first one bubbling, then the fish over them. */
-  const drawLeap = (r3: Renderer3D, trap: Trap, y: number, z: number) => {
-    const { cells, way } = trap;
-    const { time } = world;
-    const [{ at }] = cells;
-    const omen = omenOf(trap, at, time);
-    if (omen > 0) {
-      for (let i = 0; i < cells.length; i++) {
-        const size = (i === 0 ? 0.85 : 0.6) * omen;
-        r3.box(cells[i].column, y + 0.3, z, size, 0.02, size * 0.7, tones.specks.drop);
-      }
-      // Its fin comes up first.
-      r3.box(cells[0].column - way * 0.5, y + 0.1 + 0.3 * omen, z, 0.35, 0.3, 0.1, tones.colorOf('z'));
-    }
-    const leap = leapAt(trap, time);
-    if (!leap) return;
-    const { column: x, done: t } = leap;
-    r3.push();
-    r3.translate(x, y + 0.1 + 1.1 * Math.sin(Math.PI * t), z);
-    if (way < 0) r3.rotateY(Math.PI);
-    r3.rotateZ(Math.cos(Math.PI * t) * 0.9);
-    drawModel(r3, models.traps.leaps!.model);
-    r3.pop();
   };
 
   const drawLamp = (r3: Renderer3D, item: Item, x: number, y: number, z: number, way: 1 | -1, size: number) => {

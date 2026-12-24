@@ -1,0 +1,142 @@
+import { sinceStart } from '../../../core/rhythm';
+import type { Color } from '../../../gl/types';
+import type { Trap, TrapCell } from '../traps';
+import type { Obstacle, Obstacles } from './obstacle';
+
+const PURE: Color = [1, 1, 1, 1];
+
+/** Where the ball of `tumbles` is, and its height from 0 to 1; null while it is away. It comes down in the middle of the time when it strikes. */
+export function tumbleAt(trap: Trap, time: number): { column: number; lift: number } | null {
+  const { cells, way, hot, period } = trap;
+  const [{ column, at }, next] = cells;
+  const step = next.at - at;
+  let along = (sinceStart(trap, at, time) - hot / 2) / step;
+  // It comes from beyond the side of the row.
+  if (along > cells.length) along -= period / step;
+  return along < -1 ? null : { column: column + way * 2 * along, lift: Math.abs(Math.sin(Math.PI * along)) };
+}
+
+/** How near the landing in this cell is: from 0, when the ball leaves the ground for it, to 1 as long as it strikes. -1 before that and after. */
+export function landingAt(trap: Trap, { at }: TrapCell, time: number): number {
+  const step = trap.cells[1].at - trap.cells[0].at;
+  const since = sinceStart(trap, at, time);
+  if (since < trap.hot) return 1;
+  const left = trap.period - since;
+  return left < step ? 1 - left / step : -1;
+}
+
+/** Where the spot of `mirrors` is, and its size: it grows in the first column before it sets off. Null while there is none. */
+export function spotAt(trap: Trap, time: number): { column: number; size: number } | null {
+  const { cells, way, warn, hot, period } = trap;
+  const [{ column, at }] = cells;
+  const last = cells[cells.length - 1].at - at;
+  const since = sinceStart(trap, at, time);
+  if (period - since < warn) return { column, size: 0.3 + 0.5 * (1 - (period - since) / warn) };
+  return since > last + hot ? null : { column: column + way * (cells.length - 1) * Math.min(1, Math.max(0, (since - hot / 2) / last)), size: 1 };
+}
+
+const shades: Obstacle = {
+  solid({ r3, world, stage, tones: { specks, ground, shade }, trap, index, y, z, still, wall, filled, beyond, put, items, tools: { drawModel, isWall, COLUMNS, MIDDLE, HEAT } }) {
+    const { hog } = world;
+    // The ground burns: it is pale, with waves of heat.
+    r3.box(MIDDLE, y + 0.004, z, COLUMNS + 2 * (filled ? beyond : 0.5), 0.008, 0.98, specks.dust);
+    for (let i = 0; i < COLUMNS; i++) r3.box(i + 0.25 * (still ? 0 : Math.sin(stage.clock * 3 + i)), y + 0.01, z + ((i % 3) - 1) * 0.28, 0.5, 0.01, 0.07, ground.path.mark);
+    if (trap.cells.length > 0) for (let column = -beyond; column < COLUMNS + beyond; column++) if (isWall(trap, column)) put(r3, wall, column, y, z);
+    if (hog.row === index && hog.sun > 0 && !world.end) {
+      // Under the feet, a burning plate grows as long as one stays in the sun; in front of them, a bar fills up.
+      const heat = Math.min(1, hog.sun / trap.hot);
+      r3.box(hog.x, y + 0.034, z, 0.9 + 0.5 * heat, 0.012, 0.6 + 0.3 * heat, HEAT);
+      r3.box(hog.x, y + 0.05, z + 0.34, 1, 0.03, 0.18, shade);
+      r3.box(hog.x - 0.46 * (1 - heat), y + 0.07, z + 0.34, 0.92 * heat, 0.03, 0.1, HEAT);
+    }
+    items(({ model }, item, x, i) => {
+      // The shadow is what is played, and the darkest thing of the row: exactly as long as the rules say. The carpet is high above it.
+      r3.box(x, y + 0.02, z, item.size, 0.012, 0.94, shade);
+      r3.push();
+      r3.translate(x, y + 1.15 + (still ? 0 : 0.06 * Math.sin(stage.clock * 2 + i)), z);
+      drawModel(r3, model);
+      r3.pop();
+    });
+  },
+  /** A row that burns, the shadows to walk in, and the carpets over them. */
+  flat({ r, world, stage, tones: { specks, ground, shade }, lane, trap, index, y, feet, still, picture, wall, tools: { drawSprite, screenX, isWall, itemX, COLUMNS, CELL, ROW_DEPTH, WIDTH, HEAT } }) {
+    const { hog, time } = world;
+    r.rect(0, y - ROW_DEPTH, WIDTH, ROW_DEPTH + 0.5, specks.dust);
+    for (let i = 0; i < COLUMNS; i++) r.rect(screenX(i) - 10 + (still ? 0 : 8 * Math.sin(stage.clock * 3 + i)), feet + ((i % 3) - 1) * 13, 20, 3, ground.path.mark);
+    const seen = lane.items.flatMap((item) => [-1, 0, 1].map((turn) => ({ x: screenX(itemX(lane, item, time) + turn * lane.loop), wide: item.size * CELL }))).filter(({ x, wide }) => x > -wide && x < WIDTH + wide);
+    for (const { x, wide } of seen) r.rect(x - wide / 2, y - ROW_DEPTH + 1, wide, ROW_DEPTH - 2, shade);
+    for (let column = 0; column < COLUMNS; column++) if (isWall(trap, column)) drawSprite(r, wall, screenX(column), feet + 6);
+    for (const { x } of seen) drawSprite(r, picture, x, feet - 28);
+    if (hog.row !== index || hog.sun === 0 || world.end) return;
+    const heat = Math.min(1, hog.sun / trap.hot);
+    const x = screenX(hog.x);
+    r.circle(x, feet + 2, 12 + 9 * heat, HEAT);
+    r.rect(x - 20, feet + 12, 40, 8, shade);
+    r.rect(x - 18, feet + 14, 36 * heat, 4, HEAT);
+  },
+};
+
+/** Where it can land, then one bounce before, where it will: a target whose middle fills up until it is there. */
+const tumbles: Obstacle = {
+  solid({ r3, world: { time }, tones: { specks, ground }, trap, y, z, still, built, tools: { drawModel, HEAT } }) {
+    for (const cell of trap.cells) {
+      const near = landingAt(trap, cell, time);
+      const size = near < 0 ? 0.36 : 0.92;
+      r3.box(cell.column, y + 0.014, z, size, 0.012, size, near < 0 ? ground.path.mark : HEAT);
+      if (near < 0) continue;
+      r3.box(cell.column, y + 0.024, z, 0.7, 0.012, 0.7, specks.dust);
+      r3.box(cell.column, y + 0.034, z, 0.7 * near, 0.012, 0.7 * near, HEAT);
+    }
+    const ball = tumbleAt(trap, time);
+    if (!ball) return;
+    const { column: x, lift } = ball;
+    r3.push();
+    r3.translate(x, y + 0.45 + lift, z);
+    if (!still) r3.rotateZ(-x * 1.2);
+    r3.translate(0, -0.44, 0);
+    drawModel(r3, built.model);
+    r3.pop();
+  },
+  flat({ r, world: { time }, tones: { specks, ground }, trap, feet, picture, tools: { drawSprite, screenX, RISE, HEAT } }) {
+    for (const cell of trap.cells) {
+      const near = landingAt(trap, cell, time);
+      const x = screenX(cell.column);
+      const half = near < 0 ? 7 : 18;
+      r.rect(x - half, feet - half, 2 * half, 2 * half, near < 0 ? ground.path.mark : HEAT);
+      if (near < 0) continue;
+      r.rect(x - 14, feet - 14, 28, 28, specks.dust);
+      r.rect(x - 14 * near, feet - 14 * near, 28 * near, 28 * near, HEAT);
+    }
+    const ball = tumbleAt(trap, time);
+    if (ball) drawSprite(r, picture, screenX(ball.column), feet + 8 - ball.lift * RISE);
+  },
+};
+
+/** Which way it goes, at rest too; then the spot: white in the middle, burning on its edge. */
+const mirrors: Obstacle = {
+  solid({ r3, world: { time }, tones: { specks, ground }, trap, y, z, built, put, tools: { COLUMNS, HEAT } }) {
+    const { way } = trap;
+    put(r3, built, way > 0 ? -1 : COLUMNS, y, z);
+    for (let x = 0; x < COLUMNS; x++) for (let step = 0; step < 2; step++) r3.box(x + way * step * 0.12, y + 0.012, z, 0.12, 0.012, 0.44 - step * 0.24, ground.path.mark);
+    const spot = spotAt(trap, time);
+    if (!spot) return;
+    const { column: x, size } = spot;
+    r3.box(x, y + 0.024, z, 1.16 * size, 0.012, 0.98 * size, HEAT);
+    r3.box(x, y + 0.034, z, 0.94 * size, 0.012, 0.76 * size, specks.star);
+    r3.box(x, y + 0.044, z, 0.5 * size, 0.012, 0.4 * size, PURE);
+  },
+  flat({ r, world: { time }, tones: { specks, ground }, trap, feet, picture, tools: { drawSprite, drawArrow, screenX, COLUMNS, CUBE, WIDTH, HEAT, CLOUD } }) {
+    const { way } = trap;
+    for (let column = 0; column < COLUMNS; column++) drawArrow(r, screenX(column), feet, way < 0 ? 'left' : 'right', ground.path.mark);
+    const spot = spotAt(trap, time);
+    if (spot) {
+      const x = screenX(spot.column);
+      r.circle(x, feet, 22 * spot.size, HEAT);
+      r.circle(x, feet, 17 * spot.size, specks.star);
+      r.circle(x, feet, 9 * spot.size, CLOUD);
+    }
+    drawSprite(r, picture, way > 0 ? 10 : WIDTH - 10, feet + 8, CUBE * 0.8);
+  },
+};
+
+export const obstacles: Obstacles = { shades, tumbles, mirrors };

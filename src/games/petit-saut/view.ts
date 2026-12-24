@@ -9,17 +9,20 @@ import { HERO_ART } from './art/heroes';
 import { isHat, wearing } from './art/hats';
 import { chapterAt } from './chapters';
 import { type Facing, readVoxels, type Sprite, spriteOf, type View } from './art/voxels';
+import { drawModel } from './art/model';
 import type { Rig, Twin } from './art/twin';
 import { isTrail } from './effects';
 import { HERO_IDS, type HeroId } from './heroes';
 import { HAT_IDS, type HatId, type TrailId } from './path';
+import { MIDDLE } from './sight';
 import { drawTrail } from './trails';
 import { ANCHOR, CELL, FIELD_HEIGHT, type Layout, PAD, padButton, ROW_DEPTH, UPRIGHT, VIEW } from './layout';
 import { CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, FLIGHT, GIANT, headingOf, isMarked, isOver, isWall, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, untilDive, type World } from './rules';
 import { BEAM, HEADING, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
-import { actionOf, burst, omenOf, sinceStart } from '../../core/rhythm';
-import { BRIM, flowOf, landingAt, leapAt, OFF, slabAt, spotAt, tumbleAt, type Trap, type TrapKind } from './traps';
+import { FIRST } from './obstacles/first';
+import type { FlatItem } from './obstacles/obstacle';
+import type { TrapKind } from './traps';
 import { CLOUD, createTones, HEAT, type Tones } from './tones';
 import { LANTERN } from './worlds/shared';
 import { crowned } from './art/hats';
@@ -30,9 +33,9 @@ import { drawPiece, LABEL, LABEL_LEFT, piecesOf } from './pieces';
 import type { WorldData } from './worlds/world';
 
 /** Units for one metre of height. */
-const RISE = 34;
+export const RISE = 34;
 const elevation = (row: Row) => HEIGHTS[row.kind] * RISE;
-const CUBE = CELL / 8;
+export const CUBE = CELL / 8;
 /** Smallest text over the scene: 13 CSS px on a canvas 336 px wide. */
 export const LABEL_SIZE = 14;
 /** Part of its size that a back loses when it goes down, seen from above. */
@@ -161,7 +164,7 @@ function createPictures(data: WorldData, tones: Tones): Pictures {
   };
 }
 
-const screenX = (x: number) => (x + 0.5) * CELL;
+export const screenX = (x: number) => (x + 0.5) * CELL;
 
 // Written once: an object made in the frame loop is one more for each picture.
 const TAG = { radius: 6.5 };
@@ -196,6 +199,9 @@ export function drawRecord(r: Renderer, texts: Texts, record: number, y: number,
   const text = texts.record(record);
   drawLabel(r, text, right - labelWidth(r, text) / 2, y);
 }
+
+/** What the game lends to the drawings of the obstacles, in both views: ./obstacles/obstacle.ts. */
+export const TOOLS = { drawModel, drawSprite, drawArrow, screenX, isWall, itemX, depthOf, untilDive, DIVE, COLUMNS, CELL, ROW_DEPTH, CUBE, RISE, MIDDLE, WIDTH: VIEW.width, HEAT, CLOUD };
 
 /** The last tip of each arrow: a button stays where it is. */
 const tips: Partial<Record<Direction, { x: number; y: number; points: number[] }>> = {};
@@ -386,16 +392,18 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         for (let side = -1; side <= 1; side += 2) r.poly([x + side * 26, y - 22, x + side * 11, y - 32, x + side * 11, y - 12], tone.other);
       }
     }
+    const { trap } = lane;
+    const items = (draw?: FlatItem, over?: FlatItem) => drawItems(lane, index, y, draw, over);
+    const obstacle = trap && (data.obstacles ?? FIRST)[trap.kind];
+    if (!obstacle) {
+      items();
+      return;
+    }
+    obstacle.flat({ r, tools: TOOLS, world, stage, tones, lane, trap, index, still: r.reducedMotion, y, feet: y - ROW_DEPTH / 2, picture: pictures.traps[trap.kind]!, wall: pictures.wall!, shadow, items });
+  };
+
+  const drawItems = (lane: Lane, index: number, y: number, draw?: FlatItem, over?: FlatItem) => {
     const cue = cueOf(lane, world.time);
-    if (lane.trap) drawTrap(lane.trap, index, y);
-    if (lane.trap?.kind === 'shades') {
-      drawShades(lane, lane.trap, index, y);
-      return;
-    }
-    if (lane.trap?.kind === 'signs' || (lane.trap?.kind === 'gutters' && lane.kind === 'stream')) {
-      for (const item of lane.items) (lane.trap.kind === 'signs' ? drawSlab : drawGutter)(lane.trap, item, y - ROW_DEPTH / 2);
-      return;
-    }
     for (const item of lane.items) {
       // What goes out on one side comes back on the other: its lamp is there before it.
       for (let turn = -1; turn <= 1; turn++) {
@@ -409,180 +417,16 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
           drawCue(item, x, feet, cue);
           drawSprite(r, pictures.carts.get(itemKey(item, lane))!, x, feet);
         } else {
-          drawFloat(item, lane, x, feet, index);
+          drawFloat(item, lane, x, feet, index, draw);
           drawCue(item, x, feet, cue);
-          if (lane.trap?.kind === 'cranes') for (let side = -1; side <= 1; side += 2) r.rect(x + side * 1.1 * CELL - 1.5, feet - 70, 3, 58, tones.bank);
+          over?.(item, x, depthOf(item, world.time));
         }
       }
     }
-    if (lane.trap?.kind === 'leaps') drawLeap(lane.trap, y);
-  };
-
-  /** A sign over the street: large and bright while it is lit, a dark frame the rest of the time. Its light gets shorter while it pales. */
-  const drawSlab = (trap: Trap, item: Item, feet: number) => {
-    const { lit, soon } = slabAt(trap, item, world.time);
-    const x = screenX(item.at - OFF);
-    const wide = item.size * CELL - 12;
-    r.rect(x - wide / 2 - 3, feet - 18, wide + 6, 36, tones.shade, SOFT);
-    if (lit === 0) {
-      r.rect(x - (wide * soon) / 2, feet - 2, wide * soon, 4, tones.specks.star);
-      return;
-    }
-    r.rect(x - wide / 2, feet - 15, wide, 30, tones.bank);
-    r.rect(x - (wide * lit) / 2, feet - 15, wide * lit, 30, tones.specks.star);
-    r.circle(x, feet, 9 * lit, CLOUD);
-  };
-
-  const drawGutter = (trap: Trap, { at, size }: Item, feet: number) => {
-    const { ground, specks } = tones;
-    const x = screenX(at - OFF);
-    const wide = size * CELL;
-    r.rect(x - wide / 2, feet - 20, wide, 40, ground.path.mark);
-    r.rect(x - wide / 2, feet - 15, wide, 30, ground.path.base);
-    const run = (((world.time * flowOf(trap)) % 1) + 1) % 1;
-    for (let i = 0; i < size; i++) drawArrow(r, x - wide / 2 + ((i + run) % size) * CELL, feet, trap.way > 0 ? 'right' : 'left', specks.drop);
-    r.rect(x + (trap.way * wide) / 2 - 3, feet - 22, 6, 44, HEAT);
-  };
-
-  /** A row that burns, the shadows to walk in, and the carpets over them. */
-  const drawShades = (lane: Lane, trap: Trap, index: number, y: number) => {
-    const { hog, time } = world;
-    const feet = y - ROW_DEPTH / 2;
-    r.rect(0, y - ROW_DEPTH, VIEW.width, ROW_DEPTH + 0.5, tones.specks.dust);
-    for (let i = 0; i < COLUMNS; i++) r.rect(screenX(i) - 10 + (r.reducedMotion ? 0 : 8 * Math.sin(stage.clock * 3 + i)), feet + ((i % 3) - 1) * 13, 20, 3, tones.ground.path.mark);
-    const seen = lane.items.flatMap((item) => [-1, 0, 1].map((turn) => ({ x: screenX(itemX(lane, item, time) + turn * lane.loop), wide: item.size * CELL }))).filter(({ x, wide }) => x > -wide && x < VIEW.width + wide);
-    for (const { x, wide } of seen) r.rect(x - wide / 2, y - ROW_DEPTH + 1, wide, ROW_DEPTH - 2, tones.shade);
-    for (let column = 0; column < COLUMNS; column++) if (isWall(trap, column)) drawSprite(r, pictures.wall!, screenX(column), feet + 6);
-    for (const { x } of seen) drawSprite(r, pictures.traps.shades!, x, feet - 28);
-    if (hog.row !== index || hog.sun === 0 || world.end) return;
-    const heat = Math.min(1, hog.sun / trap.hot);
-    const x = screenX(hog.x);
-    r.circle(x, feet + 2, 12 + 9 * heat, HEAT);
-    r.rect(x - 20, feet + 12, 40, 8, tones.shade);
-    r.rect(x - 18, feet + 14, 36 * heat, 4, HEAT);
   };
 
   const drawCue = (item: Item, x: number, feet: number, cue: number) => {
     if (cue !== 0) r.circle(x + Math.sign(cue) * ((item.size * CELL) / 2 + 14), feet + 2, 5 + 10 * Math.abs(cue), tones.specks.star);
-  };
-
-  /** The obstacles of this world, with the same warnings as in the scene. */
-  const drawTrap = (trap: Trap, index: number, y: number) => {
-    const { kind, cells, way } = trap;
-    const { time, hog } = world;
-    const { specks, ground } = tones;
-    const picture = pictures.traps[kind];
-    const feet = y - ROW_DEPTH / 2;
-    const [first] = cells;
-    const omen = first ? omenOf(trap, first.at, time) : 0;
-    const act = first ? actionOf(trap, first.at, time) : -1;
-    if (kind === 'gates') {
-      for (let column = 0; column < COLUMNS; column++) {
-        const cell = cells.find((one) => one.column === column);
-        const x = screenX(column);
-        if (!cell) {
-          drawSprite(r, pictures.wall!, x, feet);
-          continue;
-        }
-        const shut = actionOf(trap, cell.at, time);
-        const open = shut < 0 || (hog.row === index && Math.round(hog.x) === column);
-        const shiver = (open ? omenOf(trap, cell.at, time) > 0 : shut > 0.7) && !r.reducedMotion ? 1.5 * Math.sin(time * 22) : 0;
-        for (let side = -1; side <= 1; side += 2) r.rect(x + side * 18 - 2, feet - 34, 4, 36, tones.bank);
-        if (open) r.rect(x - 16 + shiver, feet - 28, 5, 34, tones.bankSide);
-        else drawSprite(r, picture!, x + shiver, feet, CUBE * 0.86);
-      }
-    } else if (kind === 'gutters') {
-      for (let column = 0; column < COLUMNS && cells.length > 0; column++) {
-        if (isWall(trap, column)) drawSprite(r, pictures.wall!, screenX(column), feet + 6);
-        else r.rect(screenX(column) - 17, feet - 17, 34, 34, specks.star, SOFT);
-      }
-    } else if (kind === 'sheets') {
-      r.rect(0, feet - 44, VIEW.width, 2, tones.bank);
-      for (let i = 1; i < cells.length; i += 3) {
-        const x = screenX(cells[i].column);
-        const swell = omenOf(trap, cells[i].at, time);
-        const fall = actionOf(trap, cells[i].at, time);
-        if (swell > 0) r.rect(x - 1.46 * CELL * swell, feet - 17, 2.92 * CELL * swell, 34, tones.shade);
-        drawSprite(r, picture!, x, feet + (fall < 0 ? -22 + 8 * swell : 12), CUBE * (fall < 0 ? 0.94 : 1));
-      }
-    } else if (kind === 'waves') {
-      const high = act < 0 ? 0 : 12 * burst(act);
-      for (let i = 0; i < 5 && omen > 0; i++) r.rect(((i + 0.5 - omen / 2) * VIEW.width) / 5, y - 12 - 24 * omen, (VIEW.width / 5) * omen, 24 * omen, ground.stream.base, SOFT);
-      if (high > 0) {
-        r.rect(0, y - ROW_DEPTH - high, VIEW.width, ROW_DEPTH + high, ground.stream.base);
-        for (let i = 0; i < 9; i++) r.rect(i * CELL + (i % 2) * 12, y - 12 - (i % 3) * 12 - high, 24, 5, specks.drop);
-      }
-      for (let side = 0; side < 2; side++) {
-        const x = side ? VIEW.width - 8 : 4;
-        r.rect(x, y - 62, 4, 40, tones.bank);
-        r.rect(x - 3, y - 30 - 26 * Math.max(omen, act < 0 ? 0 : 1), 10, 7, specks.drop);
-      }
-    } else if (kind === 'gusts') {
-      for (let i = 0; i < 3; i++) drawArrow(r, (i + 0.5) * 3 * CELL, feet, way < 0 ? 'left' : 'right', ground.path.mark);
-      const long = act >= 0 ? 56 : 8 + 12 * omen;
-      for (let i = 0; i < 8 && (omen > 0 || act >= 0); i++) {
-        const along = (time * (act >= 0 ? 360 : 80) + i * 116) % VIEW.width;
-        r.rect((way < 0 ? VIEW.width - along : along) - long / 2, feet - 24 + (i % 4) * 10, long, 2.5, specks.dust);
-      }
-    } else if (kind === 'jets') {
-      for (const { column, at } of cells) {
-        const x = screenX(column);
-        const boil = omenOf(trap, at, time);
-        const spout = actionOf(trap, at, time);
-        drawSprite(r, picture!, x, feet);
-        for (let i = 0; i < 4 && boil > 0; i++) r.circle(x + ((i % 2) - 0.5) * 14, feet - 4 - ((time * 2.2 + i * 0.27) % 1) * 16 * (0.4 + boil), 2 + 4 * boil, specks.drop);
-        if (spout < 0) continue;
-        const high = 50 * burst(spout);
-        r.rect(x - 8, feet - high, 16, high, ground.stream.base);
-        r.rect(x - 22, feet - high - 5, 44, 11, specks.drop);
-      }
-    } else if (kind === 'tumbles') {
-      for (const cell of cells) {
-        const near = landingAt(trap, cell, time);
-        const x = screenX(cell.column);
-        const half = near < 0 ? 7 : 18;
-        r.rect(x - half, feet - half, 2 * half, 2 * half, near < 0 ? ground.path.mark : HEAT);
-        if (near < 0) continue;
-        r.rect(x - 14, feet - 14, 28, 28, specks.dust);
-        r.rect(x - 14 * near, feet - 14 * near, 28 * near, 28 * near, HEAT);
-      }
-      const ball = tumbleAt(trap, time);
-      if (ball) drawSprite(r, picture!, screenX(ball.column), feet + 8 - ball.lift * RISE);
-    } else if (kind === 'mirrors') {
-      for (let column = 0; column < COLUMNS; column++) drawArrow(r, screenX(column), feet, way < 0 ? 'left' : 'right', ground.path.mark);
-      const spot = spotAt(trap, time);
-      if (spot) {
-        const x = screenX(spot.column);
-        r.circle(x, feet, 22 * spot.size, HEAT);
-        r.circle(x, feet, 17 * spot.size, specks.star);
-        r.circle(x, feet, 9 * spot.size, CLOUD);
-      }
-      drawSprite(r, picture!, way > 0 ? 10 : VIEW.width - 10, feet + 8, CUBE * 0.8);
-    } else if (kind === 'rollers' || kind === 'slants') {
-      for (const { column, at } of cells) {
-        for (let step = -1; step <= 1; step++) r.rect(screenX(column - way * step * 0.33) - 10, feet - step * 14 - 4, 20, 8, ground.path.mark);
-        const past = (sinceStart(trap, at, time) - BRIM) / (trap.hot - 2 * BRIM);
-        const rolling = past >= 0 && past < 1;
-        const waits = trap.top ? omenOf(trap, at, time) : 0;
-        if (!rolling && waits === 0) continue;
-        const t = rolling ? past : 0;
-        const x = screenX(column + way * (t - 0.5)) + (rolling || r.reducedMotion ? 0 : 1.5 * Math.sin(time * 24));
-        const foot = feet + (t - 0.5) * ROW_DEPTH;
-        shadow(x, foot + 4, 30, 16);
-        drawSprite(r, picture!, x, foot, CUBE * (rolling ? 1 : 0.4 + 0.6 * Math.min(1, waits * 3)));
-      }
-    }
-  };
-
-  /** Over what floats. */
-  const drawLeap = (trap: Trap, y: number) => {
-    const { cells, way } = trap;
-    const [{ at }] = cells;
-    const feet = y - ROW_DEPTH / 2;
-    const omen = omenOf(trap, at, world.time);
-    for (let i = 0; i < cells.length && omen > 0; i++) r.circle(screenX(cells[i].column), feet - 4, (i === 0 ? 17 : 11) * omen, tones.specks.drop, WIDE);
-    const leap = leapAt(trap, world.time);
-    if (leap) drawSprite(r, pictures.traps.leaps!, screenX(leap.column), feet - 34 * Math.sin(Math.PI * leap.done), CUBE, -way * Math.cos(Math.PI * leap.done) * 0.8);
   };
 
   const drawLamp = (item: Item, lane: Lane, x: number, feet: number, size: number) => {
@@ -603,7 +447,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     }
   };
 
-  const drawFloat = (item: Item, lane: Lane, x: number, feet: number, index: number) => {
+  const drawFloat = (item: Item, lane: Lane, x: number, feet: number, index: number, draw?: FlatItem) => {
     const left = untilDive(item, world.time);
     const own = lane.trap && lane.trap.kind !== 'leaps' ? pictures.traps[lane.trap.kind] : undefined;
     const depth = depthOf(item, world.time);
@@ -612,11 +456,8 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       // It goes out with a back that dives.
       drawLamp(item, lane, x, feet, 1 - depth);
       shadow(x, feet + 5, item.size * CELL * scale, 26 * scale);
-      if (own && lane.trap?.kind === 'bridges') {
-        // Both leaves go back to their ends.
-        const shiver = left > 0 && left < DIVE.warn && !r.reducedMotion ? 2 * Math.sin(world.time * 26) : 0;
-        for (let side = -1; side <= 1; side += 2) drawSprite(r, own, x + side * item.size * CELL * (0.25 + 0.2 * depth), feet + shiver, CUBE * (1 - 0.8 * depth));
-      } else drawSprite(r, own ?? pictures.floats.get(itemKey(item, lane))!, x, feet, CUBE * scale);
+      if (draw) draw(item, x, depth);
+      else drawSprite(r, own ?? pictures.floats.get(itemKey(item, lane))!, x, feet, CUBE * scale);
     }
     if (left > DIVE.warn) return;
     for (let bubble = 0; bubble < 6; bubble++) {
