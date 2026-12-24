@@ -154,7 +154,7 @@ function drawWriteStep(r: Renderer, shown: Shown, room: Room): void {
   for (let i = 0; i < HIGHEST; i++) {
     const at = places.number(i);
     const cy = drawIvory(r, at, 'ready', pressed?.kind === 'number' && pressed.index === i, focus?.kind === 'number' && focus.index === i, 14);
-    r.text(DIGITS[i + 1], at.x + at.width / 2, cy, 22, inkOf(r.theme, 'ready'), BOLD);
+    r.text(DIGITS[i + 1], at.x + at.width / 2, cy, at.width < 44 ? 18 : 22, inkOf(r.theme, 'ready'), BOLD);
   }
 }
 const RIGHT = mix(PAINTED.green.face, RIM, 0.62);

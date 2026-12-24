@@ -128,7 +128,7 @@ export function plateLane(at: Places, page: Page, index: number): Lane {
 export function guestFoot(at: Places, count: number, index: number): { x: number; y: number; size: number } {
   const { x, width, y, height } = guestRect(at, count, index);
   const [tray, behind] = count > 4 ? [16.5, 9.5] : [20, 18];
-  return { x: x + width / 2, y: y + height - tray * at.spread - behind * at.scale, size: at.scale * (at.wide ? 0.93 : 1) * (count > 4 ? 42 : count === 4 ? 74 : count === 3 ? 90 : 100) };
+  return { x: x + width / 2, y: y + height - tray * at.spread - behind * at.scale, size: at.scale * (at.wide ? 0.86 : 1) * (count > 4 ? 42 : count === 4 ? 74 : count === 3 ? 90 : 100) };
 }
 
 const FOOD = { y: 178, height: 134 };
