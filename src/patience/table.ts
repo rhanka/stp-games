@@ -74,7 +74,7 @@ const ASIDE = 122;
 const NARROWEST = 312;
 
 /** CSS pixels at the sides of a wide stage: under the name of the game at the left, and under the round buttons at the right. */
-const PAGE = { left: 168, right: 78 } as const;
+const PAGE = { left: 174, right: 72 } as const;
 
 type Shape = Pick<GameShape, 'width' | 'height' | 'wide'> & Partial<Pick<GameShape, 'over'>>;
 /** `pixels`: CSS pixels of a unit on this screen. The buttons keep 44 of them, and so does each column: on a phone of 320 px, the outer ones go into the margin of the page. */
