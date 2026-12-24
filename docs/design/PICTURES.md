@@ -20,18 +20,18 @@ Sizes in CSS pixels on a phone of 360. Weights in kB (1 kB = 1,000 bytes), real 
 
 | Files | Size | One | All, for one light |
 | --- | --- | --- | --- |
-| `box-<game>`: the 16 games of today; 6 to come: `bulles`, `envahisseurs`, `labyrinthe`, `verger`, `bond-par-bond`, `asteroides` | 132 x 165 | 2.5 to 6.3; `box-flipper` 7.2 | 4.2 on average |
-| `hero-echecs`, `hero-petit-saut` | 360 x 400 | 11.9 to 21.3 | 33.7 by day, 33.3 in the evening |
+| `box-<game>`: the 16 games of today; 6 to come: `bulles`, `envahisseurs`, `labyrinthe`, `verger`, `bond-par-bond`, `asteroides` | 132 x 144: what a box shows, down to its title; nine files still have the foot under it, 132 x 165 | 2.3 to 5.1; `box-flipper` 7.2 | 111.4, both languages; 3.8 on average |
+| `hero-echecs`, `hero-petit-saut` | 360 x 400 | 10.5 to 18.5 | 29.4 by day, 29.1 in the evening |
 | `shelf` | 360 x 100 | 1.9 | 1.9 |
-| `place-table`, `place-garden` | 360 x 840 | 7.7 to 17.0 | 21.2 by day, 26.3 in the evening |
-| `shade-table-men`, `shade-table-pawns`, `shade-garden-pawns`: the shadows of the characters | 360 x 840 | 3.9 to 6.0 | 12.5, 14.3 |
-| `level-men-1` to `3` (pawn, knight, king), `level-pawns-1` to `3` (the family) | 120 x 153 to 254 | 4.5 to 7.9 | 34.4, 36.0 |
-| `star-full`, `star-empty` | 108 x 108 | 2.8, 3.6 | 6.4 |
+| `place-table`, `place-garden` | 360 x 840 | 7.3 to 14.9 | 19.2 by day, 23.5 in the evening |
+| `shade-table-men`, `shade-table-pawns`, `shade-garden-pawns`: the shadows of the characters. Kept at 240 x 560: they are soft | 360 x 840 | 2.3 to 3.5 | 7.3, 8.3 |
+| `level-men-1` to `3` (pawn, knight, king), `level-pawns-1` to `3` (the family) | 120 x 153 to 254 | 4.1 to 7.0 | 31.0, 32.5 |
+| `star-full`, `star-empty` | 108 x 108 | 2.6, 3.4 | 6.0 |
 | `part-<game>-<part>`: a table of the pinball, on the choice before a round, the same in both lights | 120 x 80 | 3.5, 4.3, 4.7 | 12.5 |
 | `part-degringolade-<track>`: a track of the kart, seen from behind the machine, the same in both lights. Kept at 192 x 128 so that all the pictures together stay under their limit | 120 x 80 | 2.6, 2.6, 2.7 | 7.9 |
 | `nap`: the family asleep in the garden, when the minutes are used up | 360 x 420 | 17.7, 17.8 | 17.7, 17.8 |
 
-The build prints what one light weighs, and [LOADING.md](../LOADING.md) gives the limits. The start of a game loads one place, one shade and three characters: 28 to 42 kB.
+The build prints what one light weighs, and [LOADING.md](../LOADING.md) gives the limits. The start of a game loads one place, one shade and three characters: 24 to 35 kB.
 
 ## 3. Nothing of this in the core
 
@@ -41,8 +41,8 @@ size of each picture is known, so nothing jumps.
 | When | What | kB |
 | --- | --- | --- |
 | Right after the first display | the featured game, the shelf, the boxes in sight (`loading="lazy"`) | about 42 |
-| Then, by the service worker | the other files of the light in use | 210 to 220 in all |
-| When the light changes, or with a connection and nothing else to load | the files of the other light | about 130 |
+| Then, by the service worker | the other files of the light in use | 242 by day, 249 in the evening, in all |
+| When the light changes, or with a connection and nothing else to load | the files of the other light | about 90 |
 | When an adult turns the educational mode on | `nap`, both lights: it must be there offline | 35 |
 
 If this is too much, leave out the second featured game first (12), then the garden (14 to 17).
@@ -52,7 +52,7 @@ Limits, checked by the studio for each file and to add to `src/pwa/packs.ts` as 
 
 - **Everything is decoration**: `alt=""`, or a background. The names are in the text.
 - `src/shell/theme/pictures.ts` lists the addresses by name and light; Preact sets the variables. An address from the same origin is allowed by the security policy.
-- *Box*: `<img width="132" height="165">` in `g-box`; the band of the title covers its foot. *Featured game*: `--g-picture` on `g-hero`. Only a game with a `hero` file is featured. *Shelf*: `--g-board` on `g-niche`.
+- *Box*: `<img width="132" height="165">` in `g-box`, held by its top; the band of the title is under it, and the file ends there: 264 x 288 pixels. *Featured game*: `--g-picture` on `g-hero`. Only a game with a `hero` file is featured. *Shelf*: `--g-board` on `g-niche`.
 - *Start*: the class `g-place` goes on the element of the choice (`g-level` or `g-slabs`, or an empty `div` for a game without a choice), with `--g-picture` for the place and `--g-shade` for the shadows, only with the
   three characters. The sheet makes the place as wide as the scene and hangs it from the foot of the choice: characters and shadows meet from 320 to 430 wide, whatever the height. It has 160 more above a screen
   of 640, for tall phones. A character is one third of the scene wide, and its file ends at the foot of its stand.
@@ -75,8 +75,9 @@ Limits, checked by the studio for each file and to add to `src/pwa/packs.ts` as 
 SHARP_FROM=/path/to/a/project/with/sharp/package.json node docs/design/pictures/studio/studio.mjs /tmp/pictures box-sudoku
 ```
 
-Quality 48 for a box, 50 for a featured game, a place or a character, 60 for a star, with `preset: 'photo'` and `smartDeblock`. These were chosen on both versions side by side, at two and three pixels for one
-unit of the page: 22% less than quality 62 to 76 without the filter, and no difference to be seen. The next step, if a light comes near its limit again, is AVIF: 31% less at the same likeness, measured on eight of them.
+Quality 40, 50 for a star, with `preset: 'photo'` and `smartDeblock`. They were chosen on both versions side by side, at two pixels for one unit of the page, first 48 to 60, then 40 to 50 in 0.2.46: 28 kB less for one light with the boxes
+cut under their title and the smaller shadows, and no difference to be seen. Smaller files for the other pictures were tried and left: at 85% of the size, the edges of the pieces are softer on a tablet, and the characters weigh more.
+The seven boxes with letters or numbers whose font was missing on the day, `box-solitaire-en` and `box-flipper` keep their files of before. The next step, if a light comes near its limit again, is AVIF: 31% less at the same likeness, measured on eight of them.
 
 Plain Node, no graphics card; the whole set takes about three minutes on eight threads. `sharp` writes the files and is not a dependency of the app. Caprasimo and Gabarito (`fonts/`) must be installed for the
 letters and the numbers on the pieces. Without Gabarito, the letters are empty squares, and `sharp` does not read the WOFF2 files of `fonts/`: `box-solitaire-en`, the cards K, Q and A, was painted with the outlines of `src/patience/letters.ts` in place of the text. `box-flipper` is not from the studio: it is the game itself, the ball aboard the ship, cut and made smaller. So are the `part-flipper-*`: each table in its busiest picture. The three `part-poudre-d-escampette-*` are the scene of the game too, drawn by the formulas of the shaders in plain numbers, quality 48.
