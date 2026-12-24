@@ -22,8 +22,8 @@ export function createButtons(): Wheel {
       else sides.delete(finger);
     }
     if (side || before) return;
-    // The other buttons as they are. Elsewhere nothing steers.
-    if (phase !== 'down' || onButton(event, buttons.slide) || onButton(event, buttons.use)) wheel.input(event);
+    // The other buttons as they are, while they are on the screen. Elsewhere nothing steers.
+    if (phase !== 'down' || (wheel.shown.slide && onButton(event, buttons.slide)) || (wheel.shown.use && onButton(event, buttons.use))) wheel.input(event);
   };
   return Object.defineProperties({ ...wheel, input }, {
     ring: { get: () => null },

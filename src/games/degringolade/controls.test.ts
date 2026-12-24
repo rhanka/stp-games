@@ -176,7 +176,16 @@ it('drives with the keys in each way to drive', () => {
 
 it('drives with two buttons: a thumb glides from one to the other, and nothing else steers', () => {
   const wheel = boutons();
-  const { left, right, slide } = wheel.buttons;
+  const { left, right, slide, use } = wheel.buttons;
+  // Before the start the two others are hidden: a finger there does nothing, and is not a thumb that waits for the green light.
+  wheel.shown.slide = wheel.shown.use = false;
+  for (const { x, y } of [slide, use]) {
+    wheel.input(at('down', x, y));
+    wheel.input(at('move', x - 60, y));
+    expect(after(wheel, 12)).toEqual({ pull: 0, slide: false, use: false, held: false });
+    wheel.input(at('up', x - 60, y));
+  }
+  wheel.shown.slide = wheel.shown.use = true;
   wheel.input(at('down', left!.x, left!.y));
   expect(after(wheel, 12).pull).toBe(-100);
   wheel.input(at('move', right!.x, right!.y));

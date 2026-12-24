@@ -105,20 +105,29 @@ function drawIcon(r: Renderer, id: GadgetId, x: number, y: number, k: number): v
   }
 }
 
+const RIM = { stroke: 2 };
+/** The corners of the two arrows, written again at each picture. */
+const POINTS = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]];
+function drawArrow(r: Renderer, { x, y, r: radius }: Button, side: number, points: number[]): void {
+  r.circle(x, y, radius, DISC);
+  r.circle(x, y, radius, WHITE, RIM);
+  points[0] = x + side * 14;
+  points[2] = points[4] = x - side * 9;
+  points[1] = y;
+  points[3] = y - 15;
+  points[5] = y + 15;
+  r.poly(points, WHITE);
+}
+
 export function drawButtons(r: Renderer, texts: Texts, { buttons, shown }: Wheel, kart: Kart): void {
   const { use, slide, left, right } = buttons;
   const round = ({ x, y, r: radius }: Button, color: Color) => {
     r.circle(x, y, radius, DISC);
     r.circle(x, y, radius, color, { stroke: 2 });
   };
-  const arrow = (button: Button, side: number) => {
-    const { x, y } = button;
-    round(button, WHITE);
-    r.poly([x + side * 14, y, x - side * 9, y - 15, x - side * 9, y + 15], WHITE);
-  };
   if (left && right) {
-    arrow(left, -1);
-    arrow(right, 1);
+    drawArrow(r, left, -1, POINTS[0]);
+    drawArrow(r, right, 1, POINTS[1]);
   }
   if (kart.gadget) {
     round(use, CORAL);

@@ -11,7 +11,9 @@ export function assist(command: Command, kart: Kart, track: Track): void {
   const bend = read(track.bend, wrap(track, kart.s + kart.vs * 0.25));
   if (command.slide && Math.abs(command.pull) < 10) {
     const side = kart.slide || (Math.abs(bend) > 1 / 90 ? sign(bend) : 0);
-    command.pull = kart.slide ? Math.round(side * clamp((200 * (bend * side - TURN.slideFrom)) / (TURN.slideTo - TURN.slideFrom) - 100, -100, 100)) : side * 40;
+    if (kart.slide) {
+      if (command.pull === 0) command.pull = Math.round(side * clamp((200 * (bend * side - TURN.slideFrom)) / (TURN.slideTo - TURN.slideFrom) - 100, -100, 100));
+    } else if (command.pull === 0 || command.pull * side > 0) command.pull = side * 40; // never to the side that a light thumb does not ask
   }
   const at = wrap(track, kart.s + kart.vs * HELP.ahead * 0.6);
   const half = read(track.half, at) - 1;
@@ -20,5 +22,5 @@ export function assist(command: Command, kart: Kart, track: Track): void {
   const share = clamp((Math.abs(there) / half - HELP.free) / (1.15 - HELP.free), 0, 1) * (kart.slide === 0 ? HELP.most : HELP.slide);
   const held = Math.round(command.pull * (1 - share) - sign(there) * 100 * share);
   // It softens what the thumb asks, down to nothing, and never turns it round. A wheel that nobody holds is brought back.
-  command.pull = Math.abs(command.pull) >= 10 && held * command.pull < 0 ? 0 : held;
+  command.pull = held * command.pull < 0 ? 0 : held;
 }
