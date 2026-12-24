@@ -29,10 +29,10 @@ const WORDS = {
     drawing: 'Dessin', changes: (count: number) => (count > 1 ? `${count} changements` : count ? '1 changement' : 'aucun changement'),
     pace: (middle: string, worst: string) => `Images par seconde : ${middle} au milieu, ${worst} pour les 5 pires sur 100`, none: 'Images par seconde : rien de mesuré',
     gaps: ([a, b, c]: readonly number[]) => `Arrêts : ${a} de plus de ${GAPS[0]} ms, dont ${b} de plus de ${GAPS[1]} et ${c} de plus de ${GAPS[2]}`,
-    longest: 'Les plus longs', noGap: 'aucun', gap: (ms: string, at: string, page: string) => `${ms} ms à ${at} s (page ${page} ms`,
+    longest: 'Les plus longs', noGap: 'aucun', gap: (ms: string, at: string, during: string) => `${ms} ms à ${at} s (${during})`, lost: (times: string | number, seconds: string) => `Contexte perdu : ${times} fois, ${seconds} s sans image`,
     work: (mean: string, most: string, step: string) => `Travail de la page : ${mean} ms par image, ${most} au plus ; règles et reste ${step} ms par pas`,
     cost: (ms: string) => `La mesure coûte ${ms} ms par image. Rien ne quitte cet appareil.`,
-    causes: { opening: 'ouverture', round: 'nouvelle manche', level: 'autre palier', models: 'modèles', shaders: 'programmes', still: 'image fixe', card: 'carte en retard', sound: 'son', worker: 'calcul à part', file: 'fichier' },
+    causes: { opening: 'ouverture', round: 'nouvelle manche', level: 'autre palier', models: 'modèles', shaders: 'programmes', still: 'image fixe', card: 'carte en retard', sound: 'son', worker: 'calcul à part', file: 'fichier', lost: 'contexte perdu' },
   },
   en: {
     line: (perSecond: string, level: string, longest: string) => `${perSecond} pictures/s · ${level} · gap ${longest} ms`,
@@ -42,17 +42,17 @@ const WORDS = {
     drawing: 'Drawing', changes: (count: number) => (count > 1 ? `${count} changes` : count ? '1 change' : 'no change'),
     pace: (middle: string, worst: string) => `Pictures per second: ${middle} in the middle, ${worst} for the worst 5 in 100`, none: 'Pictures per second: nothing measured',
     gaps: ([a, b, c]: readonly number[]) => `Gaps: ${a} over ${GAPS[0]} ms, of which ${b} over ${GAPS[1]} and ${c} over ${GAPS[2]}`,
-    longest: 'The longest', noGap: 'none', gap: (ms: string, at: string, page: string) => `${ms} ms at ${at} s (page ${page} ms`,
+    longest: 'The longest', noGap: 'none', gap: (ms: string, at: string, during: string) => `${ms} ms at ${at} s (${during})`, lost: (times: string | number, seconds: string) => `Context lost: ${times} times, ${seconds} s without a picture`,
     work: (mean: string, most: string, step: string) => `Work of the page: ${mean} ms per picture, ${most} at most; rules and the rest ${step} ms per step`,
     cost: (ms: string) => `Measuring costs ${ms} ms per picture. Nothing leaves this device.`,
-    causes: { opening: 'opening', round: 'new round', level: 'other step', models: 'models', shaders: 'shaders', still: 'still picture', card: 'card is late', sound: 'sound', worker: 'worker', file: 'file' },
+    causes: { opening: 'opening', round: 'new round', level: 'other step', models: 'models', shaders: 'shaders', still: 'still picture', card: 'card is late', sound: 'sound', worker: 'worker', file: 'file', lost: 'context lost' },
   },
 } as const;
 
 const STYLE = `
 .pace-line, .pace-card { position: fixed; z-index: 2147483647; left: 50%; transform: translateX(-50%); box-sizing: border-box; color: #fff; font: 600 14px/1.4 system-ui, sans-serif; }
-.pace-line { bottom: 0; min-height: 44px; padding: 20px 0 0; border: 0; background: none; white-space: nowrap; font-size: 13px; contain: layout; }
-.pace-line span { display: block; padding: 2px 10px; border-radius: 6px 6px 0 0; background: #000d; }
+.pace-line { bottom: 0; padding: 0; border: 0; pointer-events: none; background: none; white-space: nowrap; font-size: 13px; contain: layout; }
+.pace-line span { display: block; padding: 4px 10px; pointer-events: auto; border-radius: 6px 6px 0 0; background: #000d; }
 .pace-line:focus-visible span, .pace-card button:focus-visible { outline: 3px solid #ffd84d; outline-offset: -3px; }
 .pace-card { top: 50%; transform: translate(-50%, -50%); width: min(40rem, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; padding: 12px 16px; border-radius: 10px; background: #000; user-select: text; }
 .pace-card ol { margin: 0; padding: 0; list-style: none; }
@@ -117,7 +117,10 @@ export function startMeter(source: MeteredSource): void {
     const drawn = frame.apply(this as never, args);
     const to = performance.now();
     seen = this;
-    if (inside) pace.drew(to - from);
+    if (inside) {
+      if (drawn === false) pace.lost();
+      else pace.drew(to - from);
+    }
     pace.level(levelOf());
     own.pictures++;
     own.ms += performance.now() - to;
@@ -160,6 +163,7 @@ export function startMeter(source: MeteredSource): void {
     if (chosen.length > 0) choices = chosen.join(', ');
   };
   for (const type of ['click', 'change']) document.addEventListener(type, readChoices, true);
+  document.addEventListener('click', ({ timeStamp }) => pace.ask(timeStamp), true);
 
   const nameOfCard = () => {
     const gl = seen?.gl;
@@ -169,7 +173,7 @@ export function startMeter(source: MeteredSource): void {
   };
   const by = ({ width, height }: Size) => `${Math.round(width)} x ${Math.round(height)}`;
   const lines = (): string[] => {
-    const { seconds, perSecond, over, gaps, work, step, levels } = pace.read();
+    const { seconds, perSecond, over, gaps, work, step, levels, changes: count, lost } = pace.read();
     const version = document.querySelector<HTMLMetaElement>('meta[name="version"]')?.content;
     const game = /^#\/jeu\/([^/?]+)/.exec(location.hash)?.[1];
     const canvas = seen?.canvas;
@@ -179,10 +183,10 @@ export function startMeter(source: MeteredSource): void {
       [words.title, game, choices, `${say(seconds)} ${words.seconds}`, version].filter(Boolean).join(' · '),
       `${words.card} : ${nameOfCard()}`,
       words.screen(by({ width: innerWidth, height: innerHeight }), say(devicePixelRatio, 2), canvas ? by(small ?? canvas) : '-'),
-      `${words.drawing} : ${levels[0]?.level ?? '-'}, ${words.changes(changes.length)}${changes.length ? ` (${changes.slice(-4).join(', ')})` : ''}`,
+      `${words.drawing} : ${levels[0]?.level ?? '-'}, ${words.changes(count)}${changes.length ? ` (${changes.join(', ')})` : ''}${lost.times ? `. ${words.lost(lost.times, say(lost.seconds, 1))}` : ''}`,
       perSecond ? words.pace(say(perSecond.middle), say(perSecond.worst)) : words.none,
       words.gaps(over),
-      `${words.longest} : ${gaps.map(({ ms, at, page, causes }) => `${[words.gap(say(ms), say(at, 1), say(page)), ...causes.map((cause) => words.causes[cause])].join(', ')})`).join(' ; ') || words.noGap}`,
+      `${words.longest} : ${gaps.map(({ ms, at, page, causes }) => words.gap(say(ms), say(at, 1), [`page ${say(page)} ms`, ...causes.map((cause) => words.causes[cause])].join(', '))).join(' ; ') || words.noGap}`,
       words.work(say(work.mean, 1), say(work.most), say(step, 2)),
       words.cost(say(own.ms / Math.max(1, own.pictures), 3)),
     ];
@@ -213,6 +217,11 @@ export function startMeter(source: MeteredSource): void {
     card = null;
     byItself = false;
   }
+  /** The player closes it. */
+  const leave = () => {
+    hide();
+    line.focus({ preventScroll: true });
+  };
   const show = () => {
     hide();
     const told = lines();
@@ -232,10 +241,7 @@ export function startMeter(source: MeteredSource): void {
         copy.textContent = words.failed;
       }
     });
-    close.addEventListener('click', () => {
-      hide();
-      line.focus({ preventScroll: true });
-    });
+    close.addEventListener('click', leave);
     return copy;
   };
   line.addEventListener('click', () => {
@@ -244,6 +250,12 @@ export function startMeter(source: MeteredSource): void {
   });
   // The keys of the card are not those of the game.
   for (const type of ['keydown', 'keyup'] as const) document.addEventListener(type, (event) => {
+    if (card && type === 'keydown' && event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      leave();
+      return;
+    }
     if (event.target instanceof Element && event.target.closest('.pace-line, .pace-card')) event.stopPropagation();
   }, true);
 

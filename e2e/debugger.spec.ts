@@ -56,16 +56,17 @@ test.describe('ergonomics debugger', () => {
 
   test('measures the pace of a round, says it on one card, and sends nothing', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(`${request.method()} ${request.url()}`));
     const driver = new Driver(page, 'phone', id);
     await driver.openFromCatalogue('./?mesure');
     const line = page.locator('.pace-line');
     await expect(line).toBeHidden();
     await driver.start();
     await expect(line).toContainText(/images\/s · .* · arrêt \d+ ms/);
-    const asked: string[] = [];
-    page.on('request', (request) => asked.push(`${request.method()} ${request.url()}`));
     await page.waitForTimeout(1500);
-    await line.tap();
+    const touch = line.locator('span');
+    await touch.tap();
     const card = page.locator('.pace-card');
     await expect(card.locator('li')).toHaveCount(9);
     await expect(card.locator('li').first()).toContainText(id);
@@ -76,7 +77,13 @@ test.describe('ergonomics debugger', () => {
     await expect(card.getByRole('button').first()).toHaveText('Copié');
     expect((await page.evaluate(() => navigator.clipboard.readText())).split('\n')).toHaveLength(9);
     expect(asked.filter((one) => !one.startsWith('GET ') || new URL(one.slice(4)).origin !== new URL(page.url()).origin)).toEqual([]);
+    expect(asked.length).toBeGreaterThan(0);
     await card.getByRole('button', { name: 'Fermer' }).tap();
     await expect(card).toHaveCount(0);
+    await touch.tap();
+    await expect(card).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+    await expect(line).toBeFocused();
   });
 });
