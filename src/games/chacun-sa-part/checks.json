@@ -1,0 +1,10 @@
+{
+  "round": {
+    "seconds": 43,
+    "from": "estimate: e2e/plays.unit.ts plays the script in 26 s at most; the opening of the page and a slower runner are added"
+  },
+  "known": {
+    "duplicate": "what the paper of the scene says is also the status, which the page then keeps for the screen readers and does not show",
+    "canvas-target": "\"1 tarte\" is the name of a length, under the line that measures it: it is no button"
+  }
+}
