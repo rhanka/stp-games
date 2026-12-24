@@ -43,9 +43,12 @@ export interface FaceOptions {
    * so the suit goes under the rank.
    */
   part: 'full' | 'strip' | 'side';
+  /** Held flat, a long column leaves less of a card: its rank and its suit are nearer to the edge, their middle at this height. */
+  high?: number | false;
 }
 
-export function drawFace(r: Renderer, card: Card, x: number, y: number, { frame, part }: FaceOptions): void {
+export function drawFace(r: Renderer, card: Card, x: number, y: number, { frame, part, high }: FaceOptions): void {
+  const strip = high || STRIP;
   const { theme } = r;
   const ink = inkOf(theme, card);
   const label = rankLabel(rankOf(card));
@@ -56,12 +59,12 @@ export function drawFace(r: Renderer, card: Card, x: number, y: number, { frame,
   r.rect(x - 0.5, y - 1.5, CARD.width + 1, CARD.height + 3, shades[1], CORNER);
   r.rect(x, y, CARD.width, CARD.height, ivory.face, CORNER);
   outline(r, x, y, CARD.width, frame, ivory.edge);
-  r.text(label, x + INSET, y + STRIP, size, ink, { align: 'left', weight: 'bold' });
+  r.text(label, x + INSET, y + strip, size, ink, { align: 'left', weight: 'bold' });
   if (part === 'side') {
     drawSuit(r, suitOf(card), x + INSET + 7, y + 33, 15, ink);
     return;
   }
-  drawSuit(r, suitOf(card), x + CARD.width - 11.5, y + STRIP, 14, ink);
+  drawSuit(r, suitOf(card), x + CARD.width - 11.5, y + strip, 14, ink);
   if (part === 'strip') return;
   const [suit, rank, middle] = [suitOf(card), rankOf(card), x + CARD.width / 2];
   if (rank > 10) {

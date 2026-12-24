@@ -75,6 +75,12 @@ export function fitsColumn(state: State, card: Card, index: number): boolean {
   return rankOf(card) === rankOf(last) - 1 && isRed(card) !== isRed(last);
 }
 
+/** The cards of the columns as they are dealt: row after row, without those that a move has taken away. */
+export function dealt({ columns }: State): Card[] {
+  const all = columns.map(({ down, up }) => [...down, ...up]);
+  return DECK.slice(0, COLUMNS).flatMap((row) => all.slice(row).map((cards) => cards[row])).filter((card) => card !== undefined);
+}
+
 /** Every legal place for a source, columns from left to right and then the foundation. */
 export function targetsOf(state: State, from: Source): Target[] {
   const cards = cardsAt(state, from);

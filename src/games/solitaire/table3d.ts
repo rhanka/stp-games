@@ -32,8 +32,6 @@ export function drawMat(r3: Renderer3D, rim: number, size: BoardSize, slots: Slo
   });
 }
 
-let section: ReturnType<typeof plate> | null = null;
-
 /** The four families: a wedge of the wood of the frame, with a lip that holds the cards, and cloth on its slope. */
 export function drawShelf(r3: Renderer3D, slots: Slots): void {
   const families = SUITS.map((suit) => slots[2 + suit].pose);
@@ -46,7 +44,8 @@ export function drawShelf(r3: Renderer3D, slots: Slots): void {
   const foot = SHELF.foot - 0.015;
   const points: Point2[] = [[-0.09, 0], [deep + 0.09, 0], [deep + 0.09, foot + deep * Math.tan(SHELF.tilt) + 0.03], [deep, foot + deep * Math.tan(SHELF.tilt) + 0.03], [deep, foot + deep * Math.tan(SHELF.tilt)],
     [0, foot], [-0.01, foot + 0.075], [-0.09, foot + 0.05]];
-  section ??= plate(points, wide, 0.012);
+  // Shown once for each model of the shelf.
+  const section = plate(points, wide, 0.012);
   r3.push();
   r3.translate((first.x + last.x) / 2, 0, front);
   // x of the section goes to -z.

@@ -18,14 +18,11 @@ export const WINNABLE_SEEDS: readonly number[] = [...GAPS].map((gap) => (last +=
 export const deckOf = (seed: number): Card[] => shuffled(createRandom(seed), DECK);
 
 /** Changes of suit that keep the colours apart: a deal keeps its solution, so each one makes eight deals. */
-const RELABELLINGS: readonly (readonly [Suit, Suit, Suit, Suit])[] = [
-  [0, 1, 2, 3], [2, 1, 0, 3], [0, 3, 2, 1], [2, 3, 0, 1],
-  [1, 0, 3, 2], [1, 2, 3, 0], [3, 0, 1, 2], [3, 2, 1, 0],
-];
+const RELABELLINGS = ['0123', '2103', '0321', '2301', '1032', '1230', '3012', '3210'];
 
 export function createDeal(random: () => number, kind: DealKind, drawCount: DrawCount): State {
   if (kind === 'hasard') return deal(shuffled(random, DECK), drawCount);
   const seed = WINNABLE_SEEDS[randomInt(random, WINNABLE_SEEDS.length)];
   const suits = RELABELLINGS[randomInt(random, RELABELLINGS.length)];
-  return deal(deckOf(seed).map((card) => cardOf(suits[suitOf(card)], rankOf(card))), drawCount);
+  return deal(deckOf(seed).map((card) => cardOf(+suits[suitOf(card)] as Suit, rankOf(card))), drawCount);
 }
