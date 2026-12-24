@@ -10,6 +10,7 @@ No game engine, no other runtime dependency, no Python.
 | `src/core/` | foundation lane: contract types, loop, input, session, random generator |
 | `src/gl/` | foundation lane: shared WebGL2 renderer |
 | `src/gl3d/` | 3D lane: shared low-poly renderer, cameras and picking; `board/` is shared by the board games |
+| `src/boards/` | board family lane: the common engine of the games on squares, holes and points, [BOARD_FAMILY.md](BOARD_FAMILY.md) |
 | `src/voice/` | foundation lane: the voice of the games that speak, [VOICE.md](VOICE.md) |
 | `src/shell/` | foundation lane: catalogue, game page, pause, theme |
 | `src/pwa/`, `public/` | installable lane: installation, offline support, icons |

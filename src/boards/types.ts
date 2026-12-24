@@ -1,0 +1,105 @@
+/**
+ * What a game of the family says of itself: its board, its pieces, its rules and its texts. The rest is common (docs/BOARD_FAMILY.md): the
+ * round, the computer, the hint, taking back, both views, the keyboard.
+ */
+import type { GameCover, TutorialStep } from '../core/contract';
+import type { Words } from '../core/words';
+import type { Renderer, Theme } from '../gl/types';
+import type { BoardCamera, BoardSize } from '../gl3d/board/board';
+import type { Renderer3D, SceneLook } from '../gl3d/types';
+import type { Strength } from './search';
+
+/** Side 0 starts and has the dark pieces, side 1 has the light ones. */
+export type Side = 0 | 1;
+
+/** One gesture of a move, on a cell of the board: a piece enters, a piece is chosen, it goes there, a piece of the other side leaves, or changes sides. */
+export interface Step { readonly does: 'place' | 'lift' | 'land' | 'take' | 'swap'; readonly cell: number }
+
+/** `reason` is a key of `texts.reasons`. `cells`: what decided, to be shown. */
+export interface End { readonly winner: Side | null; readonly reason: string; readonly cells?: readonly number[] }
+
+/**
+ * A round, changed in place: the search plays and takes back thousands of moves. A move is a number, chosen by the game. No drawing, no time.
+ */
+export interface Position {
+  /** The piece of each cell, row by row; 0: none. */
+  readonly board: ArrayLike<number>;
+  readonly turn: Side;
+  moves(): number[];
+  /** The moves that the search looks at, the best ones first, when `moves` has too many. */
+  likely?(): number[];
+  play(move: number): void;
+  /** Takes the last move back. */
+  undo(): void;
+  end(): End | null;
+  /** How good the position is for the side to play, far below `WIN`. */
+  value(): number;
+  /** The same number for the same position and side to play: the search then looks at it once. */
+  key?(): number;
+  /** What the player touches, in this order. The search never asks for it. */
+  steps(move: number): readonly Step[];
+}
+
+export type LevelName = 'facile' | 'moyen' | 'difficile';
+
+/** The place of the cells in the 2D view: the middle of the first one, and from one to the next. */
+export interface Layout { readonly x: number; readonly y: number; readonly cell: number }
+
+export interface FamilyTexts {
+  title: string;
+  summary: string;
+  learning: string;
+  /** Of this game only: the lines about the keyboard and the view are common. */
+  rules: Words[];
+  /** What decided, after "Tu gagnes : ". */
+  reasons: Readonly<Record<string, string>>;
+}
+
+export interface BoardGame<P extends Position = Position> {
+  id: string;
+  texts: FamilyTexts;
+  size: BoardSize;
+  /** False for a place of the grid that is not on the board. */
+  isCell?(cell: number): boolean;
+  start(): P;
+  levels: Readonly<Record<LevelName, Strength>>;
+  /** What the side to play has to do now, after "À toi : ". `done` are the gestures already made. At most 24 letters. */
+  ask(position: P, done: readonly Step[]): string;
+  /** Under the name of a side. */
+  plate(position: P, side: Side): string;
+  /** What the computer plays from memory, such as a fair first move: the search then looks at nothing. */
+  opening?(position: P, random: () => number): number | null;
+  /** Why a move is good, for the hint: at most 38 letters. */
+  why?(position: P, move: number): string;
+  /** What a move achieves, for the steps of the tutorial. Asked before it is played. */
+  achieves?(position: P, move: number): string[];
+  /** True to show each place where a piece can enter. */
+  shows?(position: P): boolean;
+  /** True to draw a line across the board through the place of the piece in hand: on small cells, a finger hides it. */
+  guides?: boolean;
+  /** The board alone, without its pieces. */
+  drawFlat(r: Renderer, layout: Layout): void;
+  drawSolid(r3: Renderer3D, rim: number): void;
+  /** Where it is played. Default: the table of the living room. */
+  ground?: Ground;
+  /** Around its middle. Default: a disc of wood with its sign. */
+  piece?: PieceLook;
+  tutorial: TutorialStep[];
+  cover: GameCover;
+}
+
+/** A place of its own around the board, in both views. `glad`: seconds since a piece was last taken, `Infinity` before. */
+export interface Ground {
+  look(theme: Theme): SceneLook;
+  /** Under the flat board, on the whole canvas: an upright screen shows it above and below the box. */
+  drawFlat(r: Renderer, layout: Layout, glad: number): void;
+  drawSolid(r3: Renderer3D, camera: BoardCamera, glad: number): void;
+}
+
+export interface PieceLook {
+  /** In cells. */
+  readonly radius: number;
+  readonly height: number;
+  drawFlat(r: Renderer, x: number, y: number, radius: number, piece: number): void;
+  drawSolid(r3: Renderer3D, piece: number): void;
+}

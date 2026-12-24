@@ -1,0 +1,183 @@
+/** The same round on the wooden table, on the shared board layer. Pieces come from the same playback as in the 2D view, marks from the same scene. */
+import type { InputEvent, Rect } from '../core/contract';
+import type { Renderer, Theme } from '../gl/types';
+import {
+  type BoardSize, MARK_GLOW, TABLE_TOP, columnX, createSeatedCamera, drawAlarm, drawDot, drawDust, drawFrame, drawRing, drawTable, pushPiece, rowZ,
+} from '../gl3d/board/board';
+import { type BoardStep, seenStep } from '../gl3d/board/keys';
+import { type SeatColors, createArc, createHelp, seatColors } from '../gl3d/board/seat';
+import type { Orbit } from '../gl3d/orbit';
+import { pickGround, project } from '../gl3d/picking';
+import { SIGNAL, WOODS } from '../gl3d/places/table';
+import type { Material } from '../gl3d/materials';
+import type { Color } from '../gl/types';
+import type { MutableVec3, Renderer3D } from '../gl3d/types';
+import { texts } from './texts';
+import type { BoardGame, Layout, PieceLook } from './types';
+import type { Place, Scene } from './view';
+
+/** Pieces are low, and every cell can be a place to touch: the eye is high, so that the far ones stay tall. */
+const PITCH = (58 * Math.PI) / 180;
+const CONVERGE = 0.82;
+/** How high the chosen piece and the piece in hand are, in cells. */
+const CHOSEN = 0.14;
+const IN_HAND = 0.4;
+
+/** One slab with a frame of dark wood and a line of brass, its top at the height of the board: the ground of a board without squares. */
+export function drawSlab(r3: Renderer3D, { columns, rows }: BoardSize, rim: number, color: Color, material: Material, planks = 1): void {
+  const [wide, deep] = [columns + 2 * rim, rows + 2 * rim];
+  r3.push();
+  r3.material('varnish', 5);
+  r3.box(0, (TABLE_TOP - 0.04) / 2, 0, wide, -TABLE_TOP - 0.04, deep, WOODS.frame, 0.05);
+  r3.material('brass');
+  const line = 0.34 * rim;
+  for (let end = -1; end <= 1; end += 2) {
+    r3.box(0, -0.036, (end * (rows + line)) / 2, columns + line, 0.012, 0.04, WOODS.brass);
+    r3.box((end * (columns + line)) / 2, -0.036, 0, 0.04, 0.012, rows + line, WOODS.brass);
+  }
+  for (let i = 0; i < planks; i++) {
+    r3.material(material, 3 + 7 * i);
+    r3.box(0, -0.05, ((i + 0.5) / planks - 0.5) * rows, columns, 0.1, rows / planks - (planks > 1 ? 0.012 : 0), color, 0.02);
+  }
+  r3.pop();
+}
+
+export interface View3D {
+  readonly camera: Orbit;
+  /** The outline of the board with its frame, as it is seen in the base view. */
+  outline(): number[];
+  /** The view has another shape, from now on. */
+  fit(place: Place): void;
+  /** Where a touch would be in the 2D view. False above the horizon. */
+  flatten(x: number, y: number, out: { x: number; y: number }): boolean;
+  step(across: number, down: number): BoardStep;
+  /** Where the middle of a cell is seen now, and where a part of the 2D board is. */
+  centre(cell: number): { x: number; y: number };
+  seen(target: Rect): Rect;
+  /** True when the event turned the view. `isFree`: a touch there would play nothing. */
+  input(event: InputEvent, isFree: (x: number, y: number) => boolean): boolean;
+  update(dt: number, reducedMotion: boolean): void;
+  draw(r3: Renderer3D): void;
+  drawOver(r: Renderer, fresh: boolean): void;
+}
+
+export function createView3D({ size, drawSolid, guides, ground }: BoardGame, look: PieceLook, first: Place, sceneNow: () => Scene): View3D {
+  let place = first;
+  let { layout } = place;
+  /** Where the 2D view has the middle of the board: the camera reads it. */
+  const flatOf = ({ x, y, cell }: Layout) => ({ scale: cell, x: x + ((size.columns - 1) * cell) / 2, y: y + ((size.rows - 1) * cell) / 2 });
+  const flat = flatOf(layout);
+  const camera = createSeatedCamera(place, size, { fit: place.seated, pitch: PITCH, converge: CONVERGE, tallest: 2 * look.height, arrives: true, flat });
+  const arc = createArc(camera, size);
+  let help = createHelp(texts.help, place.helpY, place.letter);
+  const point: MutableVec3 = [0, 0, 0];
+  let theme: Theme | null = null;
+  let colors: SeatColors;
+  const xOf = (cell: number) => columnX(size, cell % size.columns);
+  const zOf = (cell: number) => rowZ(size, Math.floor(cell / size.columns));
+  const eye = () => camera.camera.pose.yaw;
+  const inHand = { piece: 0, square: -1, column: 0, row: 0, lift: IN_HAND, scale: 1, fall: 0, yaw: 0, flip: 0 };
+
+  const drawMarks = (r3: Renderer3D, { last, decided, targets, victims, chosen, aimed, held, hinted }: Scene) => {
+    const around = look.radius + 0.07;
+    for (const cell of last) drawRing(r3, xOf(cell), zOf(cell), around, 0.05, 0.02, WOODS.brass);
+    for (const cell of targets) drawDot(r3, xOf(cell), zOf(cell), SIGNAL, WOODS.ebony);
+    for (const cell of victims) drawAlarm(r3, xOf(cell), zOf(cell), around);
+    for (const cell of [...decided, ...hinted, ...(chosen === null ? [] : [chosen])]) {
+      drawRing(r3, xOf(cell), zOf(cell), around, 0.13, 0.03, WOODS.ebony);
+      drawRing(r3, xOf(cell), zOf(cell), around, 0.075, 0.06, SIGNAL);
+    }
+    if (aimed === null) return;
+    if (guides && held) {
+      r3.box(0, 0.012, zOf(aimed), size.columns, 0.02, 0.09, SIGNAL);
+      r3.box(xOf(aimed), 0.012, 0, 0.09, 0.02, size.rows, SIGNAL);
+    }
+    drawFrame(r3, xOf(aimed), zOf(aimed), 0.1, 0.03, WOODS.ebony);
+    drawFrame(r3, xOf(aimed), zOf(aimed), 0.06, 0.06, SIGNAL, 0.02);
+  };
+
+  return {
+    camera,
+    outline() {
+      const [x, z] = [size.columns / 2 + camera.rim, size.rows / 2 + camera.rim];
+      return [[-x, -z], [x, -z], [x, z], [-x, z]].flatMap(([across, away]) => {
+        project(camera.base, across, 0, away, point);
+        return [point[0], point[1]];
+      });
+    },
+    fit(next) {
+      place = next;
+      ({ layout } = place);
+      Object.assign(flat, flatOf(layout));
+      camera.fitTo(place.seated, place);
+      help = createHelp(texts.help, place.helpY, place.letter);
+      theme = null;
+    },
+    flatten(x, y, out) {
+      if (!pickGround(camera, x, y, point, look.height / 2)) return false;
+      out.x = layout.x + (point[0] + (size.columns - 1) / 2) * layout.cell;
+      out.y = layout.y + (point[2] + (size.rows - 1) / 2) * layout.cell;
+      return true;
+    },
+    step: (across, down) => seenStep(size, eye(), across, down),
+    centre(cell) {
+      project(camera, xOf(cell), look.height / 2, zOf(cell), point);
+      return { x: point[0], y: point[1] };
+    },
+    seen({ x, y, width, height }) {
+      const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([left, top]) => {
+        project(camera, (left - layout.x) / layout.cell - (size.columns - 1) / 2, 0, (top - layout.y) / layout.cell - (size.rows - 1) / 2, point);
+        return [point[0], point[1]];
+      });
+      const [left, top] = [0, 1].map((axis) => Math.min(...corners.map((corner) => corner[axis])));
+      const [right, bottom] = [0, 1].map((axis) => Math.max(...corners.map((corner) => corner[axis])));
+      return { x: left, y: top, width: right - left, height: bottom - top };
+    },
+    input: camera.input,
+    update(dt, reducedMotion) {
+      camera.update(dt, reducedMotion);
+      arc.update(dt, reducedMotion);
+      if (camera.shown.peek() !== '2d') help.update(dt);
+    },
+    draw(r3) {
+      if (r3.theme !== theme) {
+        theme = r3.theme;
+        colors = seatColors(theme, camera, size, place.width);
+        if (ground) colors.look = ground.look(theme);
+      }
+      // Told by the renderer only: not even the first frame shows a view on its way.
+      if (r3.reducedMotion) camera.update(0, true);
+      const scene = sceneNow();
+      r3.begin(camera, colors.look);
+      if (ground) ground.drawSolid(r3, camera, scene.glad);
+      else drawTable(r3, camera, size);
+      arc.draw(r3, colors);
+      drawSolid(r3, camera.rim);
+      r3.push();
+      r3.glow(MARK_GLOW);
+      drawMarks(r3, scene);
+      r3.pop();
+      for (const pose of scene.pieces) {
+        pushPiece(r3, size, pose, look.height, look.radius, 0, 0, eye());
+        if (pose.square === scene.chosen) r3.translate(0, CHOSEN, 0);
+        look.drawSolid(r3, pose.piece);
+        r3.pop();
+        drawDust(r3, size, pose, look.radius, colors.dust);
+      }
+      if (scene.aimed === null || !scene.held) return;
+      inHand.piece = scene.held;
+      inHand.column = scene.aimed % size.columns;
+      inHand.row = Math.floor(scene.aimed / size.columns);
+      pushPiece(r3, size, inHand, look.height, look.radius, 0, 0, eye());
+      look.drawSolid(r3, inHand.piece);
+      r3.pop();
+    },
+    drawOver(r, fresh) {
+      const opacity = 1 - camera.ink;
+      if (opacity <= 0 || !fresh || camera.turned) return;
+      if (opacity < 1) r.opacity(opacity);
+      help.draw(r, opacity);
+      if (opacity < 1) r.opacity(1);
+    },
+  };
+}
