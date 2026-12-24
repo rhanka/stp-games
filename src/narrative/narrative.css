@@ -241,6 +241,7 @@
 }
 
 .n-foot {
+  position: relative;
   display: grid;
   flex: none;
   gap: .375rem;
@@ -279,7 +280,6 @@
 }
 
 .n-bag {
-  position: static;
   display: flex;
   gap: .375rem;
   min-width: 0;
@@ -327,10 +327,6 @@
 
 .n-holding .n-told {
   min-height: 8.5rem;
-}
-
-.n-foot {
-  position: relative;
 }
 
 .n-tools {
@@ -972,17 +968,15 @@
 
 /* The same on its side, and a small phone on its side: the names go up, away from the text, and the places take several lines. */
 @media (max-height: 27em) and (min-aspect-ratio: 1/1) {
-  .n-foot {
-    grid-template-columns: minmax(0, 1fr) fit-content(62%);
-  }
-
   .n-panel .n-place {
     flex: 1 0 auto;
   }
 
+  /* A long name may lie over the middle of the next spot: the finger goes through it. */
   .n-spots .n-label {
     top: 0;
     font-size: .8125rem;
+    pointer-events: none;
   }
 
   /* Under the bar, whose buttons would hide the cross. */
@@ -1031,10 +1025,51 @@
     width: calc(36vw - .75rem);
   }
 
+  /* Two lines: the places, then the weathers with the bag. The picture ends above them (Panel.tsx measures them). The places and the bag scroll, each in its own line. */
+  .n-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .125rem .5rem;
+    padding-block: .25rem max(.375rem, env(safe-area-inset-bottom));
+  }
+
+  .n-places {
+    flex: 0 0 100%;
+    order: -1;
+  }
+
+  .n-row {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .n-places,
+  .n-bag {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .n-panel .n-place:focus-visible {
+    outline-offset: -3px;
+  }
+
   .n-look {
     inset: auto .75rem .75rem auto;
     width: calc(36vw - 1.5rem);
     max-height: calc(100dvh - 4.75rem);
     translate: none;
+  }
+}
+
+/* The same with words twice as large: one line that scrolls, or nothing would be left for the picture. */
+@media (max-height: 16em) and (min-aspect-ratio: 6/5) {
+  .n-foot {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .n-foot > * {
+    flex: none;
   }
 }
