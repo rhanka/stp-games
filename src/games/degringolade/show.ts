@@ -479,7 +479,12 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       r3.scale(0.5, 0.75, 0.75);
       drawWheel(r3);
     } else {
-      if (body.kind === 'danger' && !calm) r3.rotateZ(Math.sin(clock * 6) * 0.07);
+      const { rolls } = show.part;
+      if (body.kind === 'danger' && rolls) {
+        r3.translate(0, rolls, 0);
+        r3.rotateX(-body.s / rolls);
+        r3.translate(0, -rolls, 0);
+      } else if (body.kind === 'danger' && !calm) r3.rotateZ(Math.sin(clock * 6) * 0.07);
       if (body.kind === 'danger') r3.still('danger', bake, (into) => {
         const solid = new Solid();
         show.part.danger(solid);

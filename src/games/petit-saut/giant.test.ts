@@ -92,7 +92,8 @@ describe('a giant', () => {
         landings = world.tally.landings;
         const row = world.rows[world.hog.row];
         if (row.kind === 'meadow') expect(row.blocks.every((block) => block === 0)).toBe(true);
-        if (row.kind === 'path') expect(row.items.map((item) => itemX(row, item, world.time)).filter((x) => x > -1 && x < COLUMNS)).toEqual([]);
+        // Carpets fly over everybody.
+        if (row.kind === 'path' && row.trap?.kind !== 'shades') expect(row.items.map((item) => itemX(row, item, world.time)).filter((x) => x > -1 && x < COLUMNS)).toEqual([]);
       });
       expect(world.time - start).toBeGreaterThan(GIANT.time - 0.1);
       expect(world.time - start).toBeLessThan(GIANT.time + GIANT.hop * 2 + GIANT.leap + 0.1);

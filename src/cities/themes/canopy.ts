@@ -1,7 +1,7 @@
 /** Under great trees: green shade, gold where the sun comes through, warm mist. */
 import { hex, paints } from '../mason';
 import type { Theme } from '../theme';
-import { rails } from './bricksDay';
+import { rails } from './bricksTown';
 import { SUNNY } from './seaside';
 
 export const CANOPY: Theme = {

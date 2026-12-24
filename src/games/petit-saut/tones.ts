@@ -48,6 +48,11 @@ export interface Tones {
   heroColor(paint: Paint): (letter: string) => Color;
 }
 
+/** What burns: only on the ground, where one must not stay. */
+export const HEAT = rgb(0xff4a1c);
+/** The middle of a spot of light. */
+export const CLOUD = rgb(0xfffdf4);
+
 /** What the big pixels add to the colours of a world: each face is one plain colour, so it can be a strong one. */
 const VIVID = 0.3;
 

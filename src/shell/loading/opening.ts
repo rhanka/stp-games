@@ -93,26 +93,30 @@ export function createOpenings(
    * The connection is back. The attempt under way can have begun without it: it then fails after this, and nobody would ask again. So another one
    * follows it, which does nothing for what is open. Not after a silence: that attempt has already asked twice, and the player has waited for its words long enough.
    */
-  const anew = (name: string, begin: () => Promise<void>) => {
+  const anew = (name: string, begin: () => Promise<void>, begun?: () => void) => {
     const work = running.get(name);
     if (!work) return once(name, begin);
     const since = began.get(name)!;
-    return work.then(() => (performance.now() - since < SILENCE ? once(name, begin) : undefined));
+    return work.then(() => {
+      if (performance.now() - since >= SILENCE) return;
+      begun?.();
+      return once(name, begin);
+    });
   };
 
   return {
     state: (id: string): ReadonlySignal<Opening> => stateOf(id),
     /** The page of the game is shown: opens it, unless it is a large game to download first. */
     enter: (card: GameCard) => once(card.meta.id, () => run(card, false)),
-    /** The same, when the connection comes back. */
-    enterAgain: (card: GameCard) => anew(card.meta.id, () => run(card, false)),
+    /** The same, when the connection comes back. `begun`: see AskAgain in connection.ts. */
+    enterAgain: (card: GameCard, begun?: () => void) => anew(card.meta.id, () => run(card, false), begun),
     /** The player asks for the game. */
     ask: (card: GameCard) => once(card.meta.id, () => run(card, true)),
     part: (id: string, value: string): ReadonlySignal<PartOpening> => partOf(id, value),
     /** The player has chosen this part. */
     askPart: (id: string, value: string) => once(`${id}/${value}`, () => runPart(id, value)),
     /** The same, when the connection comes back. */
-    askPartAgain: (id: string, value: string) => anew(`${id}/${value}`, () => runPart(id, value)),
+    askPartAgain: (id: string, value: string, begun?: () => void) => anew(`${id}/${value}`, () => runPart(id, value), begun),
   };
 }
 

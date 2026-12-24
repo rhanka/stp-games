@@ -6,7 +6,7 @@ import { readShare, readShares } from './pwa/pack';
 import { keepSeenBoxes, stops } from './pwa/update';
 import { App } from './shell/App';
 import { keepUpToDate } from './shell/autoUpdate';
-import { catalogue, loadCards } from './shell/catalogue/cards';
+import { cardsAsked, catalogue, loadCards } from './shell/catalogue/cards';
 import { loadPictures } from './shell/catalogue/pictures';
 import { takePlace } from './shell/catalogue/place';
 import { texts as catalogueTexts } from './shell/catalogue/texts';
@@ -74,9 +74,12 @@ const completeCards = () => void (asked = loadCards().catch(console.error));
 completeCards();
 // An attempt under way can have begun without the connection, and be about to fail: another one follows it. On the first page only: another page that needs
 // the cards asks by itself (Awaited), a round does not need them, and the way back from it asks for them below.
-whenBack(() => void asked.then(() => {
-  if (route.peek().page === 'catalogue') completeCards();
+const again = whenBack((begun) => void asked.then(() => {
+  if (route.peek().page !== 'catalogue') return;
+  begun();
+  completeCards();
 }));
+cardsAsked.subscribe(again.asked);
 window.addEventListener('hashchange', completeCards);
 // Then the lists of files, what is stored, and what the first game needs.
 if (shares) whenQuiet(() => void library.look().then(() => prepareEarly(library)));

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { noFeats } from './feats';
 import { HERO_IDS, UNLOCKS } from './heroes';
 import { FIRST_MISSIONS, MISSIONS, SHOWN } from './missions';
@@ -137,6 +137,42 @@ describe('the progress of the first version', () => {
     // A hero that is not open cannot be chosen by hand, and one that was opened stays so.
     expect(migrate(first({ hero: 'cactus' }))!.hero).toBe('herisson');
     expect(migrate(first({ hero: 'cactus', opened: ['cactus'] }))!.hero).toBe('cactus');
+  });
+});
+
+describe('a device that goes back to 0.2.38, without High noon, then comes again', () => {
+  /** The store of that version: neither the sixth world nor its mission. */
+  const former = async () => {
+    vi.resetModules();
+    vi.doMock('./worlds/ids', async (original) => {
+      const ids = await original<typeof import('./worlds/ids')>();
+      return { ...ids, WORLD_IDS: ids.WORLD_IDS.filter((id) => id !== 'midi') };
+    });
+    const missions = await import('./missions');
+    (missions.MISSIONS as unknown[]).splice(missions.MISSIONS.findIndex(({ id }) => id === 'soleil'), 1);
+    const old = await import('./progress');
+    vi.doUnmock('./worlds/ids');
+    vi.resetModules();
+    return old;
+  };
+
+  it('finds the best row of High noon and the count of its mission', async () => {
+    const missions = { active: ['soleil', 'tapis', 'plongeurs'], counts: { soleil: 5, tapis: 3, plongeurs: 2 }, done: 9, last: 21 };
+    const { entries, storage } = createDevice({ [STORAGE_KEY]: JSON.stringify({ version: 2, prints: 20, best: { jardin: 30, port: 12 }, missions }) });
+    gain(createProgress(storage), 'midi', 33, 0);
+
+    const old = (await former()).createProgress(storage);
+    expect(old.current.best).not.toHaveProperty('midi');
+    expect(old.current.missions.active).not.toContain('soleil');
+    // It plays, and changes a mission: both write the whole entry.
+    old.add({ world: 'jardin', row: 41, lanterns: 1 });
+    old.change(2);
+    expect(JSON.parse(entries.get(STORAGE_KEY)!)).toMatchObject({ best: { jardin: 41, midi: 33 }, missions: { counts: { soleil: 5 } } });
+
+    const { current } = createProgress(storage);
+    expect(current.best).toMatchObject({ jardin: 41, port: 12, midi: 33 });
+    expect(current.missions.counts).toMatchObject({ soleil: 5, tapis: 3, plongeurs: 2 });
+    expect(current.missions.done).toBe(9);
   });
 });
 
