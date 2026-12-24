@@ -1,4 +1,5 @@
-import { hintedRound } from '../../patience/play';
+import { knownRound } from '../../patience/play';
+import { patience } from './index';
 
-/** Follows the hints of an easy deal, until the cards sort themselves. */
-export default hintedRound();
+/** Follows the hints of an easy deal, then lets the cards sort themselves. index.test.ts does the same with every easy deal. */
+export default knownRound(patience);

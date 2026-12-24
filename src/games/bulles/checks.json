@@ -1,0 +1,6 @@
+{
+  "round": {
+    "seconds": 60,
+    "from": "measured: 55 s, the slowest of 8 green jobs of the CI on 2026-12-24"
+  }
+}

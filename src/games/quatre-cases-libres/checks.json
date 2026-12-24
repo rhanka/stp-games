@@ -1,6 +1,6 @@
 {
   "round": {
-    "seconds": 60,
-    "from": "estimate: some thirty moves by the hints, with one to three presses each; the opening of the page and a slower runner are added"
+    "seconds": 150,
+    "from": "estimate: 300 s in the CI on 2026-12-24 with 106 hints of 3.9 s on a computer; now 72 hints of 2.4 s, then the cards that sort themselves"
   }
 }

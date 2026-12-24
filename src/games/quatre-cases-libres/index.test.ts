@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
+import { createRandom } from '../../core/random';
 import { type Card, cardOf, PACK } from '../../patience/cards';
-import { createPatience } from '../../patience/game';
+import { createPatience, dealOf, packOf, seedsOf } from '../../patience/game';
 import { type State, writeState } from '../../patience/rules';
 import { CARD, cardY, planOf, SEEN, spotAt, stepsIn, VIEW } from '../../patience/table';
 import { checkPatience } from '../../patience/testing/family';
+import { hintsOf } from '../../patience/testing/measure';
 import { RING } from '../../patience/view';
 import { INKS } from '../../patience/face3d';
 import { project } from '../../gl3d/picking';
@@ -243,4 +245,37 @@ it.each([['2d'], ['3d']])('presses the last column together on the smallest phon
       piles[last].forEach((_, index) => expect(spotAt(planOf(places, shape, scale).places, game.state, place.x + 20, cardY(place, piles[last], index) + 1)).toEqual({ pile: last, index }));
     }
   }
+});
+
+describe('the script of the full round', () => {
+  it('knows the deal from the seed', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      expect(createPatience(patience, createTestContext({ seed, meta: module.meta })).state).toEqual(dealOf(patience, createRandom(seed), 0));
+    }
+  });
+
+  it.each(seedsOf(patience.deals[0]))('wins the easy deal %i by the hints, then with the button that finishes', (seed) => {
+    const start = patience.rules.deal(packOf(seed), 0);
+    const game = createPatience(patience, { ...createTestContext({ seed: 1, meta: module.meta }), prepared: `${writeState(start)}|.` });
+    const touch = (id: 'hint' | 'middle') => {
+      const { x, y, width, height } = planOf([], { ...VIEW, wide: false }).buttons[id];
+      tap(game, x + width / 2, y + height / 2);
+    };
+    advance(game, 1);
+    const hints = hintsOf(patience.rules, start);
+    for (let hint = 0; hint < hints; hint++) {
+      expect(game.status.value, `hint ${hint}`).not.toContain('Ranger');
+      touch('hint');
+      for (let wait = 0; hint === 0 && !game.status.value.endsWith('?') && wait < 40; wait++) advance(game, 0.1);
+      expect(game.status.value).toMatch(/\?$/);
+      // Without any time between the keys, as a quick hand.
+      press(game, 'primary');
+      press(game, 'primary');
+      advance(game, 0.05);
+    }
+    expect(game.status.value).toContain('Ranger');
+    touch('middle');
+    advance(game, 15);
+    expect(game.outcome.value?.result).toBe('won');
+  });
 });

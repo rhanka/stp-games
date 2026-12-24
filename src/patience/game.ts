@@ -81,7 +81,8 @@ export const seedsOf = (list: string): number[] => {
 };
 export const packOf = (seed: number): Card[] => shuffled(createRandom(seed), PACK);
 
-function dealOf({ rules, deals, suits }: Pick<Patience, 'rules' | 'deals' | 'suits'>, random: () => number, level: number): State {
+/** The deal of a round: the first thing that it draws. The script of a full round knows it so. */
+export function dealOf({ rules, deals, suits }: Pick<Patience, 'rules' | 'deals' | 'suits'>, random: () => number, level: number): State {
   const seeds = seedsOf(deals[level]);
   const cards = packOf(seeds[randomInt(random, seeds.length)]);
   // Other suits make another deal of it, with the same way to its end. Where colours count, both suits of a colour stay together.
