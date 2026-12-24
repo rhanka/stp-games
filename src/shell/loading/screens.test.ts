@@ -5,7 +5,6 @@ import { h, render, type ComponentChild } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameContext, GameModule, Outcome } from '../../core/contract';
-import { withParts } from '../../core/parts';
 import { createTutorial } from '../../core/tutorial';
 import type { Session } from '../../core/session';
 import type { Pack } from '../../pwa/pack';
@@ -49,6 +48,11 @@ let caches: FakeCaches;
 let fetch: ReturnType<typeof vi.fn<(url: string) => Promise<Response>>>;
 let screens: { GameEntry: typeof import('./GameEntry').GameEntry; KeptGames: typeof import('./KeptGames').KeptGames; library: typeof import('../library').library; update: typeof import('../../pwa/update') };
 let fr: typeof import('./texts').fr;
+/** Of the page: it knows the rounds that lack their look. */
+let withParts: typeof import('../../core/parts').withParts;
+let openings: typeof import('./opening').openings;
+/** Of the only part of the small game. */
+const openedAs = () => openings.part('petit', 'b').value;
 const connection = { onLine: true };
 
 beforeEach(async () => {
@@ -70,6 +74,8 @@ beforeEach(async () => {
   await (await import('../loadRest')).loadRest(); // the page has asked for it early
   screens = { library, GameEntry: (await import('./GameEntry')).GameEntry, KeptGames: (await import('./KeptGames')).KeptGames, update: await import('../../pwa/update') };
   ({ fr } = await import('./texts'));
+  ({ openings } = await import('./opening'));
+  ({ withParts } = await import('../../core/parts'));
   Object.assign((await import('./connection')).AGAIN, { least: 0, most: 0, apart: 0 }); // connection.test.ts holds the waits
 });
 afterEach(async () => {
@@ -382,6 +388,122 @@ async function leaveRound() {
   return played;
 }
 const isOff = (label: string) => one('button', label).getAttribute('disabled') !== null;
+
+/** The small game with a second look, a file to load. Tells the look of each round and lesson. */
+const withLooks = (looks: unknown[]) => withParts({
+  ...module,
+  meta: {
+    ...module.meta, skins: { option: 'decor', only: ['b'] },
+    options: [{ id: 'decor', label: 'Décor', default: 'a', choices: [{ value: 'a', label: 'Premier' }, { value: 'b', label: 'Salon' }] }],
+  },
+  create(ctx) {
+    looks.push(ctx.options.decor + (ctx.skin ? ', dressed' : ''));
+    return module.create(ctx);
+  },
+}, (value) => (loaded.has(`petit/${value}`) ? 'the look' : undefined));
+const NO_LOOK = 'Ce décor n’est pas encore là : voici le premier.';
+/** The picture of the round, which writes the news, is not in this page. */
+const news = async () => (await import('../openView')).viewNews;
+const finish = () => act(() => { shown.input({ type: 'action', action: 'up', phase: 'down' }); });
+
+it('never waits for a look: each round without it says so and asks for it again, and the next one has it', async () => {
+  const looks: unknown[] = [];
+  loadGame.mockResolvedValue(withLooks(looks));
+  await open('petit');
+  await until(() => expect(canPlay()).toBe(true));
+  expect(fetch).toHaveBeenCalledOnce(); // nobody pays for a look that they did not choose
+  fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+  await pick('Salon');
+  expect(canPlay()).toBe(true);
+  await until(() => expect(openedAs()).toBe('waiting'));
+  await act(() => { submit(); });
+  expect(shown.state.value.phase).toBe('playing');
+  expect((await news()).value).toBe(NO_LOOK);
+
+  // Played again, still without it: asked again without any sign of a connection, and said again after another news.
+  await until(() => expect(openedAs()).toBe('waiting'));
+  await finish();
+  (await news()).value = 'Autre nouvelle';
+  fetch.mockClear().mockImplementation(async (url) => served(url));
+  await press('Rejouer');
+  expect((await news()).value).toBe('Autre nouvelle');
+  await act(async () => { (await news()).value = null; });
+  expect((await news()).value).toBe(NO_LOOK);
+  await until(() => expect(loaded.has('petit/b')).toBe(true));
+  // The word does not go on into a round that has its look.
+  await finish();
+  await press('Rejouer');
+  expect((await news()).value).toBeNull();
+  expect(looks).toEqual(['a', 'a', 'b, dressed']);
+  expect(caches.paths(base)).toEqual(expect.arrayContaining(['kept/petit/b']));
+});
+
+it('says it again after the help, and never over the end of a round', async () => {
+  loadGame.mockResolvedValue(withLooks([]));
+  await open('petit');
+  await until(() => expect(canPlay()).toBe(true));
+  fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+  await pick('Salon');
+  await until(() => expect(openedAs()).toBe('waiting'));
+  await act(() => { submit(); });
+  expect((await news()).value).toBe(NO_LOOK);
+  await press('Comment jouer');
+  expect((await news()).value).toBeNull();
+  await press('Fermer');
+  expect((await news()).value).toBe(NO_LOOK);
+  await press('Reprendre');
+  // Behind another news, which leaves after the end.
+  await finish();
+  expect((await news()).value).toBeNull();
+  (await news()).value = 'Autre nouvelle';
+  await act(async () => { (await news()).value = null; });
+  expect((await news()).value).toBeNull();
+});
+
+it('asks again for a look whose code did not start', async () => {
+  const looks: unknown[] = [];
+  loadGame.mockResolvedValue(withLooks(looks));
+  loadPart.mockRejectedValueOnce(new Error('broken'));
+  await open('petit');
+  await until(() => expect(canPlay()).toBe(true));
+  await pick('Salon');
+  await until(() => expect(openedAs()).toBe('broken'));
+  await act(() => { submit(); });
+  await until(() => expect(loaded.has('petit/b')).toBe(true));
+  await finish();
+  await press('Rejouer');
+  expect(looks).toEqual(['a', 'b, dressed']);
+});
+
+it('says nothing of a look when no round has begun', async () => {
+  const looks: unknown[] = [];
+  const game = withLooks(looks);
+  loadGame.mockResolvedValue({ ...game, create: () => { throw new Error('bad position'); } });
+  fetch.mockImplementation(async (url) => { if (url.includes('conte')) throw new TypeError('Failed to fetch'); return served(url); });
+  await open('petit');
+  await until(() => expect(canPlay()).toBe(true));
+  await pick('Salon');
+  await act(() => { submit(); });
+  expect(all('button').some((button) => button.textContent === 'Jouer')).toBe(true);
+  expect((await news()).value).toBeNull();
+});
+
+it('gives the lesson in the chosen look, and in the first one while that look is not there', async () => {
+  const looks: unknown[] = [];
+  loadGame.mockResolvedValue(withLooks(looks));
+  await open('petit');
+  await until(() => expect(canPlay()).toBe(true));
+  fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+  await pick('Salon');
+  await until(() => expect(openedAs()).toBe('waiting'));
+  await press('Comment jouer');
+  await press('Fermer');
+  fetch.mockImplementation(async (url) => served(url));
+  await act(() => { window.dispatchEvent(new Event('online')); });
+  await until(() => expect(openedAs()).toBe('open'));
+  await press('Comment jouer');
+  expect(looks).toEqual(['a', 'b, dressed']);
+});
 
 it('waits for the part of a saved round, not for the one of the form, then resumes', async () => {
   const played = await leaveRound();

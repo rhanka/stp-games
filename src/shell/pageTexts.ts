@@ -35,6 +35,7 @@ export const fr = {
   noReturn: 'La 3D s’est interrompue : le jeu passe en 2D.',
   simple: 'Lumières simplifiées sur cet appareil. Le jeu reste le même.',
   noView: 'Ce navigateur ne peut pas afficher le jeu : WebGL2 n’est pas disponible.',
+  noLook: 'Ce décor n’est pas encore là : voici le premier.',
   lost: 'L’affichage du jeu a été interrompu. La partie est en pause jusqu’à son retour.',
   failed3D: 'La vue 3D n’a pas pu s’afficher sur cet appareil : choisis 3D pour réessayer.',
 };
@@ -69,6 +70,7 @@ export const en: typeof fr = {
   noReturn: 'The 3D view has stopped: the game goes on in 2D.',
   simple: 'Simpler lights on this device. The game stays the same.',
   noView: 'This browser cannot show the game: WebGL2 is not available.',
+  noLook: 'This look is not here yet: here is the first one.',
   lost: 'The game cannot be shown for now. The round is paused until it comes back.',
   failed3D: 'The 3D view could not be shown on this device: choose 3D to try again.',
 };

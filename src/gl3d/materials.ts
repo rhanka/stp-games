@@ -46,6 +46,8 @@ const surfaces = {
   sail: { gloss: 0, sharpness: 1, sheen: 0.1, leaf: 0.95, grain: 'fine', amount: 0.14, scale: 0.6 },
   rubber: { gloss: 0.16, sharpness: 26 },
   glass: { gloss: 1, sharpness: 300 },
+  // Good furniture: fine quiet veins under a varnish that shines softly.
+  polish: { gloss: 0.3, sharpness: 48, grain: 'wood', amount: 0.2, scale: 2 },
 } satisfies Record<string, Surface>;
 
 export type Material = keyof typeof surfaces;

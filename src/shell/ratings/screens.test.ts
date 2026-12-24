@@ -38,6 +38,7 @@ const buttons = () => all('button').map((button) => button.textContent);
 function round(id: string, phase: 'playing' | 'paused' | 'ended') {
   const state = { phase, game: instance(), outcome: { result: 'won', message: 'Bravo.' } } as never;
   const session = {
+    options: () => ({}),
     state: signal(state), blocked: signal(null), block: () => {}, pause: () => {}, resume: () => {}, onInterrupt: () => () => {},
   } as unknown as Session;
   const minutes = { limited: signal(false), notice: signal(null), reward: signal(null) };

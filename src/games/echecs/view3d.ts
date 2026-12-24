@@ -16,17 +16,20 @@ import { type BoardStep, seenStep } from '../../gl3d/board/keys';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
 import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/board/seat';
 import type { Orbit } from '../../gl3d/orbit';
+import type { Material } from '../../gl3d/materials';
 import { pickGround, project } from '../../gl3d/picking';
 import { ALARM, SIGNAL, WOODS } from '../../gl3d/places/table';
-import type { MutableVec3, Renderer3D } from '../../gl3d/types';
+import type { Solid } from '../../gl3d/solid';
+import type { Area, MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
 import { COLUMNS } from './events';
 import { BOARD, BOARD_TOP, CLEAR, HELP_Y, REACH, SCENE_AREA, SEATED_AREA, SQUARE, VIEW } from './layout';
 import { FOOT_RADIUS, HEIGHTS, type PieceColors, drawPiece3D, solidOf } from './pieces3d';
-import { BLACK, PROMOTIONS, castlingRookSquare, isEnPassant, kindOf, moveFrom, movePromotion, moveTo, type Move } from './rules';
+import { BLACK, type Kind, PROMOTIONS, castlingRookSquare, isEnPassant, kindOf, moveFrom, movePromotion, moveTo, type Move } from './rules';
 import { texts } from './texts';
 import { type Palette, type Scene, drawCastlingSign, drawExclamation, drawQuestion } from './view';
 
 const SIZE = { columns: COLUMNS, rows: 8 };
+const VIEW_AREA: Area = { x: 0, y: 0, ...VIEW };
 /** The piece in hand is above the finger, in logical units and in squares. */
 const DRAG_ABOVE = 16;
 const DRAG_LIFT = 0.45;
@@ -51,15 +54,18 @@ interface Colors extends Palette, SeatColors {
   black: PieceColors;
 }
 
-function createColors(theme: Theme, camera: BoardCamera): Colors {
-  const { boxwood: light, ebony: dark, maple: lightSquare, walnut: darkSquare } = WOODS;
+function createColors(theme: Theme, camera: BoardCamera, free: Area, skin?: Skin): Colors {
+  const { boxwood: light, ebony: dark, maple, walnut } = WOODS;
+  const [lightSquare, darkSquare] = skin?.squares ?? [maple, walnut];
+  const seat = seatColors(theme, camera, SIZE, VIEW.width);
   const pair = (tint: Color, amount: number): Pair => [mix(lightSquare, tint, amount), mix(darkSquare, tint, amount)];
   return {
     light,
     dark,
     lightSquare,
     darkSquare,
-    ...seatColors(theme, camera, SIZE, VIEW.width),
+    ...seat,
+    look: skin?.lookOf(seat.look, free) ?? seat.look,
     plain: [lightSquare, darkSquare],
     last: pair(LAST, 0.42),
     check: pair(ALARM, 0.45),
@@ -103,6 +109,25 @@ function drawCastlingMark(r3: Renderer3D, x: number, z: number, yaw: number, { l
   r3.pop();
 }
 
+/** Another set on another board: a file of `parts/`. The squares, the marks and the rules are those of the game. */
+export interface Skin {
+  heights: Readonly<Record<Kind, number>>;
+  /** Radius of the widest foot. */
+  foot: number;
+  drawPiece(r3: Renderer3D, piece: number): void;
+  solidOf(piece: number): Solid;
+  squares: Pair;
+  border: Color;
+  /** Of the squares and of the frame. */
+  material: Material;
+  /** Where the seated board goes in what the page leaves free, and what stands on the table around it. */
+  areaOf(free: Area): Area;
+  things(r3: Renderer3D, back: number): void;
+  /** The tone of one square of this colour: no two pieces of wood are alike. */
+  toneOf(color: Color, square: number): Color;
+  lookOf(look: SceneLook, free: Area): SceneLook;
+}
+
 export interface View3D {
   /** What the player turns. The shell and the game read which view is shown from it. */
   readonly camera: Orbit;
@@ -128,8 +153,9 @@ export interface View3D {
 }
 
 /** `seated`: from a chair, or from high above the board. */
-export function createView3D(scene: Scene, seated = true): View3D {
+export function createView3D(scene: Scene, seated = true, skin?: Skin): View3D {
   const { match } = scene;
+  const foot = skin?.foot ?? FOOT_RADIUS;
   const back = scene.bottom === BLACK;
   const flat = { scale: SQUARE, x: BOARD / 2, y: BOARD_TOP + BOARD / 2 };
   const camera = seated
@@ -151,10 +177,20 @@ export function createView3D(scene: Scene, seated = true): View3D {
   /** The mark of a check waits for the end of the move that gives it. */
   let calm = true;
 
+  /** The 64 tones of a pair of colours, made once: a frame allocates nothing. */
+  const toned = new Map<Pair, readonly Color[]>();
+  const tonesOf = (pair: Pair, { toneOf }: Skin) => {
+    if (!toned.has(pair)) toned.set(pair, Array.from({ length: 64 }, (_, square) => toneOf(pair[((square >> 3) + square) & 1], square)));
+    return toned.get(pair)!;
+  };
+  /** Of the canvas around the game, as the last frame told it: only a look asks for more than the view. */
+  let free: Area = VIEW_AREA;
+  let area: Area = SCENE_AREA;
   const useTheme = (next: Theme) => {
     if (next === theme) return;
     theme = next;
-    colors = createColors(next, camera);
+    colors = createColors(next, camera, free, skin);
+    toned.clear();
   };
   const xOf = (square: number) => columnX(SIZE, square % COLUMNS);
   const zOf = (square: number) => rowZ(SIZE, square >> 3);
@@ -163,7 +199,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
   const standing: BoardPieces = {
     solidAt(square) {
       const piece = match.position.board[square];
-      return piece ? solidOf(piece) : null;
+      return piece ? (skin?.solidOf ?? solidOf)(piece) : null;
     },
     liftAt: liftOf,
   };
@@ -176,7 +212,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
     if (last && (square === moveFrom(last.move) || square === moveTo(last.move))) pair = colors.last;
     if (square === checkedSquare()) pair = colors.check;
     if (square === scene.selected) pair = colors.chosen;
-    return pair[((square >> 3) + square) & 1];
+    return skin ? tonesOf(pair, skin)[square] : pair[((square >> 3) + square) & 1];
   };
 
   /**
@@ -228,14 +264,15 @@ export function createView3D(scene: Scene, seated = true): View3D {
   };
 
   const drawPose = (r3: Renderer3D, pose: ShownPiece, raise = 0) => {
-    pushPiece(r3, SIZE, pose, HEIGHTS[kindOf(pose.piece)], FOOT_RADIUS, lying, camera.home, camera.camera.pose.yaw);
+    pushPiece(r3, SIZE, pose, (skin?.heights ?? HEIGHTS)[kindOf(pose.piece)], foot, lying, camera.home, camera.camera.pose.yaw);
     r3.translate(0, raise, 0);
-    drawPiece3D(r3, pose.piece, pose.piece > 0 ? colors.white : colors.black);
+    if (skin) skin.drawPiece(r3, pose.piece);
+    else drawPiece3D(r3, pose.piece, pose.piece > 0 ? colors.white : colors.black);
     r3.pop();
   };
 
   const drawInHand = (r3: Renderer3D, { square, x, y }: { square: number; x: number; y: number }) => {
-    const { x: left, y: top, width, height } = SCENE_AREA;
+    const { x: left, y: top, width, height } = area;
     const shownX = Math.min(left + width, Math.max(left, x));
     const shownY = Math.min(top + height, Math.max(top, y - DRAG_ABOVE));
     inHand.piece = match.position.board[square];
@@ -249,7 +286,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
   const drawLabel = (r: Renderer, axis: 'x' | 'z', index: number, label: string) => {
     projectLabel(camera, SIZE, axis, sides, index, point);
     // Seen by its corner, the frame touches the sides of the view.
-    const x = Math.min(BOARD - LABEL / 2, Math.max(LABEL / 2, point[0]));
+    const x = Math.min(area.x + area.width - LABEL / 2, Math.max(area.x + LABEL / 2, point[0]));
     // From above, it is on a square: light on the dark ones, dark on the light ones.
     const other = (axis === 'x' ? sides.x : sides.z) > 0 ? 7 : 0;
     r.text(label, x, point[1], LABEL, seated || (index + other) & 1 ? colors.light : colors.dark, { weight: 'bold' });
@@ -311,6 +348,13 @@ export function createView3D(scene: Scene, seated = true): View3D {
       if (!isFlat()) help.update(dt);
     },
     draw(r3) {
+      if (skin && seated && r3.free !== free) {
+        free = r3.free;
+        const next = skin.areaOf(free);
+        camera.fitTo(next);
+        area = { ...SCENE_AREA, x: next.x, width: next.width };
+        theme = null;
+      }
       useTheme(r3.theme);
       // Told by the renderer only: not even the first frame shows a view on its way.
       if (r3.reducedMotion && !scene.held) {
@@ -321,9 +365,9 @@ export function createView3D(scene: Scene, seated = true): View3D {
       lying = 1 - camera.depth;
       calm = r3.reducedMotion || !playback.busy;
       r3.begin(camera, colors.look);
-      drawTable(r3, camera, SIZE);
+      drawTable(r3, camera, SIZE, skin?.things);
       if (seated) arc.draw(r3, colors);
-      drawBoard(r3, SIZE, WOODS.frame, colorOf, camera.rim);
+      drawBoard(r3, SIZE, skin?.border ?? WOODS.frame, colorOf, camera.rim, skin?.material, skin?.material);
       r3.push();
       r3.glow(MARK_GLOW);
       drawMarks(r3);
@@ -332,7 +376,7 @@ export function createView3D(scene: Scene, seated = true): View3D {
       for (let i = 0; i < pieces.length; i++) {
         const { square } = pieces[i];
         if (scene.drag?.square !== square) drawPose(r3, pieces[i], liftOf(square));
-        drawDust(r3, SIZE, pieces[i], FOOT_RADIUS, colors.dust);
+        drawDust(r3, SIZE, pieces[i], foot, colors.dust);
       }
       if (scene.drag) drawInHand(r3, scene.drag);
     },

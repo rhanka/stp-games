@@ -41,6 +41,7 @@ export const fr = {
   lessons: { tour: 'La tour', parer: 'Parer l’échec', couloir: 'Le couloir', echelle: 'Deux tours', fourchette: 'La fourchette' },
   side: { label: 'Tes pièces', white: 'Blancs (commencent)', black: 'Noirs', chance: 'Au hasard' },
   board: { label: 'Plateau', still: 'Fixe', turns: 'Tourne à chaque coup' },
+  set: { label: 'Décor', classic: 'Bois peint', real: 'Buis et ébène' },
   view: 'Vue',
   camera: { label: 'Caméra', seated: 'Assis', high: 'Haut' },
 
@@ -124,6 +125,7 @@ export const en: typeof fr = {
   lessons: { tour: 'The rook', parer: 'Stop the check', couloir: 'The back rank', echelle: 'Two rooks', fourchette: 'The fork' },
   side: { label: 'Your pieces', white: 'White (plays first)', black: 'Black', chance: 'Surprise me' },
   board: { label: 'Board', still: 'Stays still', turns: 'Turns after each move' },
+  set: { label: 'Look', classic: 'Painted wood', real: 'Boxwood and ebony' },
   view: 'View',
   camera: { label: 'Camera', seated: 'Seated', high: 'High' },
 
