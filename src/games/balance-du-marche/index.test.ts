@@ -154,6 +154,27 @@ it.each(LEVELS)('ends at level %s by the keyboard alone', (niveau) => {
   expect(game.score.value).toBe(STALLS);
 });
 
+it('weighs and writes by keys that are written here one by one, the left pan at the left', () => {
+  const game = create({}, 1, STALL);
+  // The apple on the left pan: Enter takes it, and is then on the pan.
+  press(game, 'primary');
+  press(game, 'primary');
+  expect(game.saves!.value).toContain('|f0=|');
+  expect(game.status.value).toBe('Le côté gauche est plus lourd.');
+  press(game, 'right');
+  expect(game.status.value).toBe('Plateau droit. Le côté gauche est plus lourd.');
+  press(game, 'left');
+  expect(game.status.value).toBe('Plateau gauche. Le côté gauche est plus lourd.');
+  expect(lesson.targets.get('left')!.x).toBeLessThan(lesson.targets.get('right')!.x);
+  // Down to the apple, down again to its tag, then 7: one to the right of 6, under 1.
+  for (const by of ['down', 'down'] as const) press(game, by);
+  expect(game.status.value).toBe('L’étiquette : la pomme.');
+  for (const by of ['primary', 'down', 'right'] as const) press(game, by);
+  expect(game.status.value).toBe('7');
+  press(game, 'primary');
+  expect(game.status.value).toBe('Oui, la pomme pèse 7 !');
+});
+
 it('takes back, unselects and closes with the second key', () => {
   const game = create({}, 1, STALL);
   press(game, 'primary');
