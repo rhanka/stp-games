@@ -2,7 +2,7 @@
 import { hex, mix } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
-import { lightOf, putAround } from '../../tiles/around';
+import { isAtRest, lightOf, putAround } from '../../tiles/around';
 import type { Shown, View } from '../../tiles/game';
 import { ease, hash } from '../../tiles/numbers';
 import { type Board, DX, DY } from '../../tiles/rules';
@@ -199,10 +199,10 @@ export function gardenView(board: Board, rules: Garden): View {
       }
       if (s.joy < 0) for (const cell of rules.under(t > 0.5 ? s.to : s.from)) r3.shadow(x3(cell), 0.02, z3(cell), 1.1, 1.1);
       const robin = Math.atan2(x3(to.cell) - halfX, z3(to.cell) + halfZ + 0.3);
-      drawRobin(r3, s, robin + (still ? 0 : 0.25 * Math.sin(s.time * 0.7)));
+      drawRobin(r3, s, robin + (isAtRest(r3) ? 0 : 0.25 * Math.sin(s.time * 0.7)));
 
       // Two butterflies by day, fireflies in the evening.
-      for (let i = 0; i < (still ? 0 : dark ? 5 : 2); i++) {
+      for (let i = 0; i < (isAtRest(r3) ? 0 : dark ? 5 : 2); i++) {
         const [a, b] = [s.time * (0.35 + 0.1 * i) + i * 2.4, s.time * (0.5 + 0.07 * i) + i];
         const [x, y, z] = [Math.sin(a) * (halfX + 0.5), 0.9 + 0.35 * Math.sin(b * 2), Math.cos(b) * (halfZ + 0.2)];
         if (dark) r3.halo(x, y * 0.6, z, 0.4, [1, 0.9, 0.4, 0.6 + 0.3 * Math.sin(b * 5)]);

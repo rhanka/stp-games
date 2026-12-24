@@ -106,14 +106,13 @@ function drawSledge(r3: Renderer3D) {
     for (const z of [-0.3, 0.25]) r3.box(side * 0.22, 0.14, z, 0.05, 0.14, 0.05, LOG_DARK, 0);
   }
   for (const x of [-0.18, 0, 0.18]) r3.box(x, 0.23, -0.02, 0.15, 0.05, 0.95, LOG, 0.01);
-  // A box of fish on it.
-  r3.box(0, 0.36, -0.15, 0.46, 0.2, 0.46, LOG_DARK, 0.02);
-  r3.material('enamel');
-  for (const [x, z] of [[-0.1, -0.22], [0.08, -0.12], [-0.02, -0.02]]) {
+  // Logs on it, and no fish: those of the lake are to be taken.
+  for (const [x, y] of [[-0.14, 0.33], [0.06, 0.33], [-0.04, 0.48]]) {
     r3.push();
-    r3.translate(x, 0.48, z);
-    r3.scale(1.7, 0.8, 0.8);
-    r3.sphere(0, 0, 0, 0.075, C.fish);
+    r3.translate(x, y, -0.05);
+    r3.rotateX(Math.PI / 2);
+    r3.cylinder(0, 0, 0, 0.09, 0.7, LOG_DARK);
+    r3.cylinder(0, 0.352, 0, 0.07, 0.01, C.glow);
     r3.pop();
   }
 }

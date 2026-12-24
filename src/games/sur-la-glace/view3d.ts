@@ -2,7 +2,7 @@
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
-import { lightOf, putAround } from '../../tiles/around';
+import { isAtRest, lightOf, putAround } from '../../tiles/around';
 import type { Shown, View } from '../../tiles/game';
 import { hash } from '../../tiles/numbers';
 import { type Board, cellAt } from '../../tiles/rules';
@@ -95,7 +95,7 @@ export function iceView(board: Board, rules: Ice): View {
     const isSliding = s.t < 1 && !still;
     // It lies down for the slide and gets up at the end of it.
     const lie = isSliding ? Math.min(1, s.t * 6, (1 - s.t) * 5) : 0;
-    const wave = still ? 0 : isJoy ? Math.sin(s.joy * 30) : 0.12 * Math.sin(s.time * 2);
+    const wave = still ? 0 : isJoy ? Math.sin(s.joy * 30) : isAtRest(r3) ? 0 : 0.12 * Math.sin(s.time * 2);
     r3.push();
     r3.translate(x, isJoy && !still ? Math.abs(Math.sin(s.joy * 9.4)) * 0.3 : 0, z);
     r3.rotateY(isJoy ? 0 : FACING[s.dir]);
@@ -167,7 +167,7 @@ export function iceView(board: Board, rules: Ice): View {
             r3.material('matte');
             for (let i = 0; i < 3; i++) {
               r3.push();
-              r3.translate(x + (hash(cell + i) - 0.5) * 0.55, -0.085 + (still ? 0 : 0.012 * Math.sin(s.time * 2 + i)), z + (hash(cell + i + 40) - 0.5) * 0.55);
+              r3.translate(x + (hash(cell + i) - 0.5) * 0.55, -0.085 + (isAtRest(r3) ? 0 : 0.012 * Math.sin(s.time * 2 + i)), z + (hash(cell + i + 40) - 0.5) * 0.55);
               r3.rotateY(hash(cell + i + 9) * 3);
               r3.box(0, 0, 0, 0.22, 0.03, 0.16, C.thin, 0.01);
               r3.pop();
@@ -218,7 +218,7 @@ export function iceView(board: Board, rules: Ice): View {
       const [x, z] = [at.x + 0.5 - halfX, at.y + 0.5 - halfZ];
       const isHome = cellAt(s.to, 0) === home && s.t > 0.7 && rules.isDone(s.to);
       drawPenguin(r3, s, x, z + (isHome ? 0.72 : 0));
-      if (!still) for (let i = 0; i < 24; i++) {
+      if (!isAtRest(r3)) for (let i = 0; i < 24; i++) {
         const y = 3 - ((hash(i + 200) * 3 + s.time * (0.35 + 0.25 * hash(i))) % 3.2);
         r3.sphere((hash(i + 100) - 0.5) * (width + 5) + 0.2 * Math.sin(s.time + i), y, (hash(i + 150) - 0.5) * (height + 4), 0.022, C.igloo);
       }

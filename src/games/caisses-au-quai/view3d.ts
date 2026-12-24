@@ -2,7 +2,7 @@
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
-import { lightOf, putAround } from '../../tiles/around';
+import { isAtRest, lightOf, putAround } from '../../tiles/around';
 import type { Shown, View } from '../../tiles/game';
 import { ease, hash } from '../../tiles/numbers';
 import type { Board } from '../../tiles/rules';
@@ -76,6 +76,10 @@ export function quayView(board: Board, rules: Quay): View {
     const isWalking = s.t < 1 && !r3.reducedMotion;
     const swing = isWalking ? Math.sin((s.time * 13) % (2 * Math.PI)) : 0;
     const hop = s.joy >= 0 && !r3.reducedMotion ? Math.abs(Math.sin(s.joy * 9.4)) * 0.28 : 0;
+    // A pale ring with a dark edge: on a large board of a phone, it shows at once where the small otter is.
+    r3.material('matte');
+    r3.cylinder(x, 0.028, z, 0.43, 0.012, C.eye);
+    r3.cylinder(x, 0.034, z, 0.36, 0.014, C.jersey);
     r3.push();
     r3.translate(x, hop, z);
     r3.rotateY(s.joy >= 0 ? 0 : FACING[s.dir]);
@@ -125,9 +129,9 @@ export function quayView(board: Board, rules: Quay): View {
   }
 
   function drawBoat(r3: Renderer3D, s: Shown) {
-    const still = r3.reducedMotion;
+    const still = isAtRest(r3);
     // Once everything is on board, it leaves.
-    const away = s.joy > 0.35 && !still ? ((s.joy - 0.35) / 0.65) ** 2 * 5 : 0;
+    const away = s.joy > 0.35 && !r3.reducedMotion ? ((s.joy - 0.35) / 0.65) ** 2 * 5 : 0;
     r3.push();
     r3.translate(0.4 + away, -0.42 + (still ? 0 : 0.035 * Math.sin(s.time * 1.3)), -halfZ - 1.55);
     r3.rotateZ(still ? 0 : 0.02 * Math.sin(s.time * 0.9));
@@ -162,7 +166,7 @@ export function quayView(board: Board, rules: Quay): View {
     draw3d(r3, s, begin) {
       const { look, sea } = lookFor(r3.theme);
       begin(look);
-      const still = r3.reducedMotion;
+      const still = isAtRest(r3);
       r3.material('water');
       r3.box(0, -0.72, 0, 70, 0.2, 70, sea, 0);
       r3.material('matte');

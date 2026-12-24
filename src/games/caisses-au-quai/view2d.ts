@@ -113,8 +113,8 @@ export function drawCrate2d(r: Renderer, x: number, y: number, size: number, isD
     // A tick on a round seal: it differs by its shape too.
     const [cx, cy] = [x + size / 2, y + size / 2];
     r.circle(cx, cy, size * 0.24, C.mark);
-    r.line(cx - size * 0.11, cy + size * 0.01, cx - size * 0.03, cy + size * 0.1, size * 0.07, C.done);
-    r.line(cx - size * 0.03, cy + size * 0.1, cx + size * 0.12, cy - size * 0.09, size * 0.07, C.done);
+    r.line(cx - size * 0.11, cy + size * 0.01, cx - size * 0.03, cy + size * 0.1, size * 0.07, C.tick);
+    r.line(cx - size * 0.03, cy + size * 0.1, cx + size * 0.12, cy - size * 0.09, size * 0.07, C.tick);
   } else r.line(a, top + side - size * 0.17, b, top + size * 0.17, size * 0.11, slat);
 }
 

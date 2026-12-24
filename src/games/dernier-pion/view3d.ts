@@ -1,7 +1,7 @@
 /** A wooden board on a checked cloth, with small wooden people for pegs. */
 import type { Theme } from '../../gl/types';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
-import { lightOf, putAround } from '../../tiles/around';
+import { isAtRest, lightOf, putAround } from '../../tiles/around';
 import type { Shown, View } from '../../tiles/game';
 import { ease } from '../../tiles/numbers';
 import type { Board } from '../../tiles/rules';
@@ -127,7 +127,7 @@ export function pegsView(board: Board, rules: Pegs): View {
         const isMe = cell === s.chosen;
         const hop = still ? 0 : s.joy >= 0 ? Math.abs(Math.sin(s.joy * 9.4)) * 0.3 : isMe ? 0.06 + 0.04 * Math.sin(s.time * 6) : 0;
         // Each one looks around now and then.
-        const turn = still || isMe ? 0 : 0.35 * Math.sin(s.time * 0.6 + cell * 1.7);
+        const turn = isAtRest(r3) || isMe ? 0 : 0.35 * Math.sin(s.time * 0.6 + cell * 1.7);
         drawPeg(r3, x, 0.01 + hop, z, colorOf(cell, width), { isKing: s.joy >= 0, isAwake: isMe, turn, size: isMe ? 1.08 : 1 });
         r3.shadow(x, 0.02, z, 0.7, 0.7);
       }
@@ -147,7 +147,7 @@ export function pegsView(board: Board, rules: Pegs): View {
         r3.cylinder(cx, -0.34, cz, 0.42, 0.08, C.gold);
         r3.material('ceramic');
         r3.cylinder(cx, 0, cz, 0.17, 0.62, C.ring);
-        const flicker = still ? 0 : 0.03 * Math.sin(s.time * 11) + 0.02 * Math.sin(s.time * 17);
+        const flicker = isAtRest(r3) ? 0 : 0.03 * Math.sin(s.time * 11) + 0.02 * Math.sin(s.time * 17);
         r3.push();
         r3.glow(1);
         r3.cone(cx, 0.45, cz, 0.06, 0.24 + flicker, C.star);

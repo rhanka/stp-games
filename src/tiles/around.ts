@@ -24,6 +24,9 @@ export function drawDot(r3: Renderer3D, x: number, y: number, z: number, radius:
   r3.pop();
 }
 
+/** On a slow device, or for who wants no motion, what only decorates stands still: a picture equal to the last one is not drawn again. */
+export const isAtRest = (r3: Renderer3D): boolean => r3.reducedMotion || r3.level === 'low' || r3.level === 'plain';
+
 /** Where it stands and how it is turned, as beside a board of five by five, whose tray ends at 2.8; then what it is. */
 export type Thing = readonly [x: number, z: number, turn: number, draw: (r3: Renderer3D, time: number) => void];
 
@@ -43,7 +46,7 @@ export function putAround(r3: Renderer3D, { width, height }: { width: number; he
     r3.translate(away(x, width / 2, size), ground, away(z, height / 2, size));
     r3.rotateY(turn);
     r3.scale(size);
-    draw(r3, r3.reducedMotion ? 0 : time + Math.abs(x));
+    draw(r3, isAtRest(r3) ? 0 : time + Math.abs(x));
     r3.pop();
   }
 }

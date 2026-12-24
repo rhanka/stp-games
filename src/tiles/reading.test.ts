@@ -27,6 +27,7 @@ const PAIRS: Readonly<Record<string, readonly (readonly [string, Paint, readonly
     ['the hoop of a barrel on the quay', [QUAY.hoop, 'steel'], QUAY.plank.map((plank) => [plank, 'wood']), 2],
     ['a crate and its slats', [QUAY.crate, 'wood'], [[QUAY.slat, 'wood']], 1.3],
     ['the seal of a crate on its mark', [QUAY.tick, 'enamel'], [[QUAY.mark, 'enamel']], 2],
+    ['the ring under the otter', [QUAY.eye, 'matte'], [[QUAY.jersey, 'matte'], ...QUAY.plank.map((plank): Paint => [plank, 'wood'])], 3],
     ['the fur of the otter on the quay', [QUAY.fur, 'fur'], QUAY.plank.map((plank) => [plank, 'wood']), 1.5],
   ],
   'sur-la-glace': [
