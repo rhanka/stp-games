@@ -250,6 +250,60 @@ button.g-capsule {
   justify-items: start;
 }
 
+/* A phone held flat, two sides on a square board: what is over its left stays beside it. The name takes two lines, or three. src/boards/flat.test.ts has the same width. */
+@media (max-height: 430px) {
+  .play-body:not(.play-lesson):has(.stage-wide):has(.g-duel) {
+    --g-aside: calc(50vw - 50vh + 54px - (max(12px, env(safe-area-inset-left)) + max(12px, env(safe-area-inset-right))) / 2);
+  }
+
+  .play-body:not(.play-lesson):has(.stage-wide) :is(.g-duel, .stage-message) {
+    max-width: var(--g-aside);
+  }
+
+  .play-body:not(.play-lesson):has(.stage-wide) .g-duel {
+    gap: .375rem;
+  }
+
+  .play-body:not(.play-lesson):has(.stage-wide) .g-duel .g-capsule-name {
+    font-size: .75rem;
+  }
+
+  /* Two lines of the message end above the plates of the game. */
+  .play-body:not(.play-lesson):has(.stage-wide):has(.g-duel) .stage-message .g-toast {
+    min-height: 0;
+    padding: .3125rem .75rem;
+    font-size: .9375rem;
+    line-height: 1.125rem;
+  }
+
+  /* On the other side, the two names of the view one over the other: the last pieces of the near row are beside them. */
+  .play-body:has(.stage-wide):has(.g-duel) .stage-column .view-controls {
+    gap: .375rem;
+  }
+
+  .play-body:has(.stage-wide):has(.g-duel) .stage-column .view-switch {
+    flex-direction: column;
+    gap: .125rem;
+    width: 3rem;
+    height: 4.5rem;
+  }
+}
+
+/* The smallest one: the same with less room. */
+@media (max-height: 350px) {
+  .play-body:not(.play-lesson):has(.stage-wide):has(.g-duel) .stage-message .g-toast {
+    min-height: 0;
+    padding: .0625rem .5rem;
+    font-size: .8125rem;
+    line-height: 1rem;
+  }
+
+  .play-body:not(.play-lesson):has(.stage-wide):has(.g-duel) .stage-message .g-more {
+    font-size: .8125rem;
+    line-height: 1rem;
+  }
+}
+
 /* The button of the view is beside it on a phone: two lines still hold the longest message. */
 :is(.stage-hands, .stage-wide) .stage-message .g-long,
 :is(.stage-hands, .stage-wide) .stage-message .g-more {
