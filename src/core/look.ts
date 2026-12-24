@@ -14,6 +14,8 @@ export interface GameLook {
   band?: string;
   /** Where the game is played: in the garden, or without it at the table of the living room. */
   place?: 'garden';
+  /** The thing drawn on its box stands before its place on the start page, for a game without three characters there. Its `cover.box` can leave out what is `behind`. */
+  figure?: true;
   /** Who stands for the three levels: a pawn, a knight and a king, or without it the three pawns of the house. */
   characters?: 'men';
   /** Its music. Without it, the game is silent, and shows no button for the sound. */
