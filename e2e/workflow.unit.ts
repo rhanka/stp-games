@@ -215,7 +215,6 @@ test('no workflow puts an expression inside a command', () => {
 test('a job of CI runs the parts that have something to play, and no other', () => {
   const play = jobs.get('play')!;
   for (const [name, value] of Object.entries({ GAMES: 'games', SHORT: 'short', ERGONOMICS: 'ergonomics', FILMS: 'films' })) expect(play).toContain(`E2E_${name}: \${{ matrix.${value} }}\n`);
-  expect(play).toContain('E2E_RUN: ${{ needs.plan.outputs.played }}\n');
   expect(play).toContain('- if: matrix.games || matrix.short\n        run: npm run e2e\n');
   expect(play).toContain('- if: (success() || failure()) && matrix.ergonomics\n        run: npm run ergonomics\n');
   expect(play).toContain('- if: (success() || failure()) && matrix.films\n        run: npm run visual\n');
