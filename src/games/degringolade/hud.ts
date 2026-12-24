@@ -135,6 +135,7 @@ export function drawCredit(r: Renderer, free: Area, text: string): void {
     else lines.push(word);
   }
   const [x, bottom] = [free.x + free.width / 2, free.y + free.height - 14];
+  r.rect(free.x, bottom - (lines.length - 0.2) * size * 1.33, free.width, lines.length * size * 1.33 + 14, withAlpha(INK, 0.55));
   lines.forEach((line, i) => {
     const y = bottom - (lines.length - 1 - i) * size * 1.33;
     edged(r, line, x, y, size, WHITE, { align: 'center' });

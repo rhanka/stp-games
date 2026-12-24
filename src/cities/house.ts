@@ -93,6 +93,11 @@ export function facade(site: Site, front: Front): void {
       if (cut) {
         stone();
         jamb(dim(wall, 0.93), along > 0 ? u1 : u0, w0, w1, deep, 0);
+        // By day one would see the sky between the wall and the glass, when the eye looks back: before the start and on the podium.
+        if (!theme.night && detail > 2) {
+          const u = along > 0 ? u0 : u1;
+          m.face(dim(wall, 0.93), [-back[0], 0, -back[2]], at(u, w0, deep), at(u, w1, deep), at(u, w1, 0), at(u, w0, 0));
+        }
         under(dim(wall, 0.9), u0, u1, w1, deep, 0);
       } else if (!theme.night && detail > 0) {
         stone();
