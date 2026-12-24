@@ -667,6 +667,7 @@
     width: calc(var(--box-width) * var(--wide, 1));
     aspect-ratio: 3 / 2;
     pointer-events: none;
+    isolation: isolate;
   }
 
   .n-spots li {
@@ -698,6 +699,7 @@
     left: 50%;
     width: .75rem;
     height: .75rem;
+    z-index: -2;
     translate: -50% -50%;
     box-shadow: 0 0 0 .3rem rgb(243 189 98 / .3), 0 0 0 1px rgb(20 12 0 / .6);
   }
@@ -706,8 +708,10 @@
     opacity: 0;
   }
 
+  /* A long name may lie over the next spot: it is behind every spot, so the finger meets that one, and the name answers where no spot is. */
   .n-spots .n-label {
     position: absolute;
+    z-index: -1;
     top: calc(100% - .5rem);
     left: 50%;
     width: max-content;
@@ -972,11 +976,9 @@
     flex: 1 0 auto;
   }
 
-  /* A long name may lie over the middle of the next spot: the finger goes through it. */
   .n-spots .n-label {
     top: 0;
     font-size: .8125rem;
-    pointer-events: none;
   }
 
   /* Under the bar, whose buttons would hide the cross. */
