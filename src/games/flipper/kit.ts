@@ -11,16 +11,13 @@ import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import { AXIS, curve, FLIPPER, LOWER, mirror } from './physics';
 import type { Place, Point } from './tables/types';
 
+export * from './props';
+
 export const TURN = 2 * Math.PI;
 export const RAD = Math.PI / 180;
 /** `count` values, each from its number. */
 export const times = <T>(count: number, make: (i: number) => T): T[] => Array.from({ length: count }, (_, i) => make(i));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-/** Every number of two things of the same form, such as two moods. */
-export const mixed = <T>(a: T, b: T, t: number): T => (
-  typeof a === 'number' ? lerp(a, b as number, t) : Array.isArray(a) ? a.map((value, i) => mixed(value, (b as unknown[])[i], t))
-    : Object.fromEntries(Object.entries(a as object).map(([key, value]) => [key, mixed(value, (b as Record<string, unknown>)[key], t)]))
-) as T;
 export const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 export const hex = (value: string): Color => {
@@ -138,7 +135,7 @@ export class Pen {
   }
 
   box(x: number, y: number, z: number, width: number, height: number, depth: number, radius?: number) {
-    this.r.box(x, y, z, width, height, depth, this.color, this.cut > 1 ? 0 : this.cut ? undefined : radius);
+    this.r.box(x, y, z, width, height, depth, this.color, this.cut > 1 || radius === 0 ? 0 : this.cut ? undefined : radius);
   }
 
   cylinder(x: number, y: number, z: number, radius: number, height: number) {
@@ -309,23 +306,6 @@ const covered = (sides: number, rings: number) => times(rings, (k) => (1 - k / r
  * 24 triangles, more than twenty times in a busy picture. `strong`: multiplies its alpha, so that fewer discs give as much light.
  */
 export const VEILS = ([[16, 6], [12, 4], [10, 3]] as const).map(([sides, rings]) => ({ mesh: veils(sides, rings), strong: covered(16, 6) / covered(sides, rings) }));
-
-/** Shafts of light that fall from the surface, on an upright sheet: some thin veils on each other. */
-export function rays(veils: number): Mesh {
-  const chance = dice(77);
-  const points: number[] = [];
-  const indices: number[] = [];
-  for (let i = 0; i < 17; i++) {
-    const [x, wide, low] = [-22 + i * 2.7 + chance(-1, 1), chance(0.35, 1.1), -6];
-    for (let k = 1; k <= veils; k++) {
-      const first = points.length / 3;
-      const [top, foot] = [wide * 0.45 * (k / veils), wide * (0.4 + k / veils)];
-      points.push(x - top, 13, 0, x + top, 13, 0, x + 7 + foot, low, 0, x + 7 - foot, low, 0);
-      indices.push(first, first + 3, first + 2, first, first + 2, first + 1);
-    }
-  }
-  return soup(points, points.map((_, i) => (i % 3 === 2 ? 1 : 0)), indices);
-}
 
 /** Walls along places, with a round post at each corner. `top`: a line of another colour in their upper side. */
 export function wall(w: Pen, places: readonly Place[], height: number, thick: number, material: Material, color: Color, { top, seed = 1 }: { top?: Color; seed?: number } = {}) {

@@ -1,6 +1,7 @@
+import { spoken } from '../../../core/i18n';
 import type { Story } from '../texts';
 
-export const FR: Story = {
+export const fr: Story = {
   title: 'Les Neuf Mondes', from: 'D’après Snorri Sturluson, vers 1220',
   steps: {
     hammer: { name: 'Le marteau de Thor', goal: 'Le troisième flipper est un marteau : les runes !', done: 'Les runes brillent. L’arc-en-ciel se lève.' },
@@ -11,7 +12,7 @@ export const FR: Story = {
   told: 'Qui boit au puits connaît les neuf mondes.',
 };
 
-export const EN: Story = {
+export const en: Story = {
   title: 'The Nine Worlds', from: 'After Snorri Sturluson, about 1220',
   steps: {
     hammer: { name: 'Thor’s hammer', goal: 'The third flipper is a hammer: strike the runes!', done: 'The runes glow. The rainbow rises.' },
@@ -21,3 +22,5 @@ export const EN: Story = {
   },
   told: 'Who drinks at the well knows the nine worlds.',
 };
+
+export const story = spoken({ fr, en });

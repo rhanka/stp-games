@@ -35,8 +35,8 @@ changing a number.
 | --- | --- | --- |
 | `physics.ts`, `rules.ts` | A | ports of the reference |
 | `tables/types.ts`, `tables/<table>.ts`, `tables/index.ts` | A | the format and the ten tables |
-| `tables/ready.ts` | E to J | the value and the title of the tables that players can choose |
-| `texts.ts`, `stories/<table>.ts` | A | both languages: what all the stories share, then one file for each story |
+| `tables/ready.ts` | E to J | the tables that players can choose: their values and titles are `tables` in `texts.ts` |
+| `texts.ts`, `stories/<table>.ts` | A | both languages: what all the stories share, then one file for each story. The build puts each language in a file of its own, for the game and for each part (`src/shell/build/languages.ts`) |
 | `testing/robot.ts`, `testing/check.ts`, `testing/trace.json` | A | for tests only, never imported by the game |
 | `hands.ts` | B | fingers and keys to flippers, pull and push |
 | `index.ts`, `view2d.ts`, `play.e2e.ts` | B | the module, the flat view, the scripted round |
@@ -205,7 +205,7 @@ comes back. Reduced motion shows only ends. No triangle budget over 7.6. The sam
 **As built.**
 
 - The files: `kit.ts` (shapes and the painter of floors), `cabinet.ts` (the machine), `lamps.ts`, `motion.ts`, `view3d.ts`, and `scenes/`: one file for a table, and
-  `plain.ts` for those nobody has drawn yet.
+  `plain.ts` for those nobody has drawn yet, which only the tests use: it is not in the build.
 - A ball that a wire carries is drawn down to 0.6 above the floor, and the wire stops there: lower, its legs and its rails stand in a lane where balls roll. The legs
   lean on the wall beside it.
 - Light on a floor in full sun: `halo` adds light and does not show on something already bright. Lamps, trail and cave use `veils`, a pile of translucent discs. Halos
@@ -213,7 +213,8 @@ comes back. Reduced motion shows only ends. No triangle budget over 7.6. The sam
 - The arrows that ask for nothing have the colour of the sand; the one to shoot at is amber with a dark outline. Four red arrows and an amber one asked where to look.
 - The change 2D / 3D is a crossfade of 0.25 s during which the ball waits. Both views follow the round all the time. With reduced motion, it is at once.
 - Each table is a part of the game, that the shell loads when the player chooses it: its data, its story, its scene in 3D and its flat picture. The game without any table
-  weighs 29.2 kB of its 40, Treasure Island 13.4 of its 15. What a scene shares with another one goes to `kit.ts`, `cabinet.ts` or `motion.ts`: the game has it once.
+  weighs 29.2 kB of its 40, Treasure Island 13.4 of its 15. What a scene shares with another one goes to `kit.ts`, `props.ts`, `cabinet.ts` or `motion.ts`: the game has it once. What only one table uses stays in
+  its own files, such as `scenes/eighty-days.props.ts`, so that a new table adds nothing to the game.
 - The upper floors of the other tables are left to their own lots: `plain` draws their walls.
 
 **Done when** the ten tables can be played in 3D with bare walls, and the picture of one of them is good enough to be shown.
@@ -272,11 +273,11 @@ Every table follows the same way:
    no two things alike. A render uses two cores: one at a time, with `nice`.
 3. Show the picture to the owner before the port.
 4. Port it: `still`, `draw`, set pieces, finale.
-5. Write `parts/<value>.ts`, and add the value and the title to `READY`.
+5. Write `parts/<value>.ts`, with an import of `story` from the file of its story, and add the value and the title to `tables` in `texts.ts`, in both languages.
 
 | Lot | What is new, and shared by its two tables | Traps |
 | --- | --- | --- |
-| G | **Carriers and the upper floor.** Train, steamer and shell carry the ball: one function `carry(rail, thing)` keeps the thing under the ball. The Moon is the only second floor: a disc that comes down, two small flippers, a wire that brings the ball back | the panorama and the flight take the eye far away: the ball is held at that time, never free. The Moon needs its own `still` key |
+| G, Eighty Days *done* ("As built" in 10.3) | **Carriers and the upper floor.** Train, steamer and shell carry the ball: one function `carry(rail, thing)` keeps the thing under the ball. The Moon is the only second floor: a disc that comes down, two small flippers, a wire that brings the ball back | the panorama and the flight take the eye far away: the ball is held at that time, never free. The Moon needs its own `still` key |
 | H | **The air.** Wind strokes, smoke, cloth: one grid of cloth (12 x 8) serves the sail of the raft and the carpet. The player steers: show which tower is chosen, at every instant | the drawing of the wind comes 400 ms before its force: read the clock of the gust, do not guess. The left and right flippers still move during the ride: that is right |
 | I | **Paper and size.** Hinged plates that fold; a bent page (16 x 6). The ball has a radius: everything drawn with it uses `ball.r`, never `BALL` | a page turns above a ball that plays: nothing below z 5.5 or lower than 2. The little door is a flap: any ball gets out |
 | J | **Living things.** The hammer is a flipper: it uses the angle of the physics. Coils, python, monkeys: `tube` with fixed poses, blended | the ice is light: check every lamp on it. Kaa turns its head *after* a ride, for the next one. No runic letter anywhere |

@@ -1,4 +1,4 @@
-/** A table that nobody has drawn yet: bare walls on a bare floor. */
+/** A table that nobody has drawn yet: bare walls on a bare floor. For the tests: a player only gets the tables of tables/ready.ts. */
 import { NEUTRAL } from '../../../gl3d/moods';
 import { plainWalls } from '../cabinet';
 import { arcOf, hex, type Pen } from '../kit';

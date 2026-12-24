@@ -15,7 +15,6 @@ import { createLamps } from './lamps';
 import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
 import type { Ball, World } from './physics';
 import { leftOf, riding, type Round } from './rules';
-import { plain } from './scenes/plain';
 import type { Scenery, TableView } from './scenes/types';
 import { ORIGIN, UNIT, VIEW } from './view2d';
 
@@ -92,7 +91,7 @@ const highest = ({ pitch, lens, scale, y: middle }: Pose, places: readonly Vec3[
 };
 
 /** `sceneOf`: what the table adds. */
-export function createView3D(round: Round, sceneOf: (world: World) => Scenery = plain): View3D {
+export function createView3D(round: Round, sceneOf: (world: World) => Scenery): View3D {
   const { sim } = round;
   const { world } = sim;
   const { table, parts, byId } = world;
@@ -239,11 +238,11 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
 
   const glint: [number, number, number, number] = [0, 0, 0, 0];
   const dimmed: [number, number, number, number] = [0, 0, 0, 0];
-  /** From 0 beside every ramp to 1 under the planks of one. */
+  /** From 0 beside every ramp to 1 under the planks of one: it turns while the middle of the ball crosses their edge. */
   const beneath = ({ rail, floor }: Ball, x: number, z: number) => {
-    let near = 9;
-    if (!rail && !floor) for (const { sides, pts } of world.rails) if (sides.length) for (const p of pts) if (p[1] > 0.6) near = Math.min(near, Math.hypot(p[0] - x, p[2] - z));
-    return smooth((0.85 - near) / 0.35);
+    let inside = -9;
+    if (!rail && !floor) for (const { sides, pts, part } of world.rails) if (sides.length) for (const p of pts) if (p[1] > 0.6) inside = Math.max(inside, part.def.wide! / 2 - Math.hypot(p[0] - x, p[2] - z));
+    return smooth((inside + 0.13) / 0.26);
   };
   const halo = (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number, flat?: boolean) => {
     for (let i = 0; i < 3; i++) glint[i] = color[i];
@@ -335,7 +334,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery = 
           reached[index] = 0;
           const [ball] = sim.balls;
           if (ball) burst(ball.x, 0.5 + ball.y, ball.z, 10, GREEN);
-        } else if (e.type === 'step') since = 0;
+        } else if (e.type === 'step' && !round.told) since = 0; // the last step stays
         else if (e.type === 'told') {
           told = 0;
           burst(0, 1, 6, 24, AMBER, 6);
