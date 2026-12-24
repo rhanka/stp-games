@@ -47,7 +47,7 @@ export const patience: Patience = {
   deals: [
     '4u2,z5,301,er,4r7,1t8,165,c9l,2w3,1ix,3w,1ag,28w,395,2kt,21h,3sv,ji,6u6,8p,17r,11o,1,48r,30d,1i5,2ut,7e4',
     'k9,86,1pe,r2,t6,17u,cb,yo,16s,e1,8o,ix,ju,y6,a8,2bm,up,xc,b4,1lw,p,1u,cp,nw,ae,1pj,at,b9,142,a',
-    '7h,mn,nx,41,7e,l5,7e,190,3af,13q,1c9,jg,17y,8v,xo,23g,184,98,dm,3x,he,1w8,1f1,32,1co,fb,en,1q0,t4,5i',
+    '7h,mn,nx,41,7e,l5,7e,190,3af,13q,1c9,jg,17y,8v,xo,23g,184,98,dm,3x,he,1w8,1f1,32,1co,fb,24n,t4,5i',
   ],
   suits: 'free',
   tutorial: [
