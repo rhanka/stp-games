@@ -7,11 +7,11 @@ import { shade } from '../../gl3d/moods';
 import { createRecordingRenderer3D, RecordingRenderer3D } from '../../gl3d/testing';
 import { PACK } from '../cards';
 import { INKS, PAPER, SHADED } from '../face3d';
-import { placeWide } from '../../shell/placeBoard';
+import { lessonHeight, placeWide } from '../../shell/placeBoard';
 import { createPatience, packOf, type Patience, patienceGame, type PatienceInstance, seedsOf } from '../game';
 import { type Move, play, type State, targetsOf } from '../rules';
 import { createSearch } from '../search';
-import { AIM, BOTTOM, BUTTON, type ButtonId, CARD, cardY, planOf, spotAt, VIEW } from '../table';
+import { AIM, BOTTOM, BUTTON, type ButtonId, CARD, cardY, planOf, spotAt, VIEW, WIDE } from '../table';
 import { texts } from '../texts';
 import { RING } from '../view';
 import { luck, measure } from './measure';
@@ -110,11 +110,11 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
 
   describe('a screen held flat', () => {
     const measured = createRecordingRenderer();
-    it.each([[568, 320], [640, 360], [740, 360], [844, 390], [1024, 768], [1280, 800]])('of %i x %i has buttons of 44 px, words of 12 px, and nothing under the page', (across, tall) => {
+    it.each([[568, 320], [640, 360], [667, 375], [740, 360], [844, 390], [1024, 768], [1280, 800]])('of %i x %i has buttons of 44 px, words of 12 px, and nothing under the page', (across, tall) => {
       for (const lesson of [false, true]) {
         // The buttons of a view that turns: src/shell/ViewControls.tsx.
         const column = { width: 100, height: tall < 400 ? 228 : 140 };
-        const { shape, scale } = placeWide({ width: across - 24, height: tall - 24 - (lesson ? 60 : 0) }, module.meta.wide!.height, column, !lesson);
+        const { shape, scale } = placeWide({ width: across - 24, height: tall - 24 - (lesson ? 128 : 0) }, lesson ? lessonHeight(module.meta.wide!, tall - 152) : WIDE.height, column, !lesson);
         const game = started({ vue: '2d' });
         game.fit!(shape);
         const r = Object.assign(createRecordingRenderer(shape), { pixels: scale });
@@ -140,6 +140,30 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
         expect(game.status.value).not.toBe(patience.words.start);
       }
     });
+  });
+
+  it.each([[568, 320], [640, 360], [667, 375], [740, 360], [844, 390], [1024, 768], [1280, 800]])('keeps every card of a screen of %i x %i out of the message, and out of the button of the view', (across, tall) => {
+    const column = { width: 100, height: tall < 400 ? 228 : 140 };
+    const { shape, scale, message } = placeWide({ width: across - 24, height: tall - 24 }, WIDE.height, column, true, module.meta.wide!.paper);
+    const corner = { x: shape.width - column.width / scale, y: shape.over.right - 60 / scale };
+    for (const vue of ['2d', '3d']) {
+      const game = create({ vue });
+      game.fit!(shape);
+      game.render(Object.assign(createRecordingRenderer(shape), { pixels: scale }));
+      advance(game, 3);
+      const plan = planOf(places, shape, scale);
+      game.state.piles.forEach((pile, i) => {
+        if (pile.length === 0 && places[i].bare) return;
+        const flat = plan.places[i];
+        const box = vue === '3d' ? game.solid.frame(i) : { x: flat.x - RING, y: cardY(flat, pile, pile.length - 1) - RING, width: CARD.width + 2 * RING, height: CARD.height + 2 * RING };
+        const [head, foot] = [flat.column && vue === '2d' ? flat.y : box.y + RING, box.y + box.height - RING];
+        // The name of the game, then the message of three lines.
+        for (const [from, to, width] of [[56, 108, 166], [message.top, message.top + 58, message.width!]]) {
+          if (foot * scale > from && head * scale < to) expect((box.x + RING) * scale, `${vue} ${i}`).toBeGreaterThanOrEqual(width - 1);
+        }
+        if (box.x + box.width - RING > corner.x) expect(foot, `${vue} ${i}`).toBeLessThanOrEqual(corner.y);
+      });
+    }
   });
 
   it.each([[320, 568], [340, 600], [360, 640], [390, 844], [412, 915], [568, 320], [640, 360], [740, 360], [844, 390]])('gives each card a width of 44 px on a screen of %i x %i, in 2D and in 3D, and keeps all of them on it', (across, tall) => {
