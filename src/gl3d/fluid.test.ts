@@ -155,29 +155,23 @@ describe('a still picture under the best level', () => {
     expect(frame()).toMatchObject({ screen: 3, laid: false });
   });
 
-  it('never makes the page wait for the graphics card: the answer comes when it comes', () => {
+  it('never makes the page wait for the graphics card, and always shows the scenery meanwhile', () => {
     let late = true;
-    const { frame, state, calls } = open(3, { call: '', late: () => late });
-    const all: { name: string; args: unknown[] }[] = [];
-    const some = (frames: number) => Array.from({ length: frames }, () => {
-      const seen = frame();
-      all.push(...calls);
-      return seen;
-    });
-    some(1);
+    const { frame, state, stalls } = open(3, { call: '', late: () => late });
+    const some = (frames: number) => Array.from({ length: frames }, () => frame());
+    frame();
+    stalls.length = 0; // those of the start
     state.sun = 1;
     expect(some(20).every(({ still, laid }) => laid && still === 0), 'the first picture stays until it is known').toBe(true);
     late = false;
-    some(BANDS);
+    const drawn = some(BANDS);
+    expect(drawn.every(({ laid }) => laid)).toBe(true);
+    expect(drawn.some(({ still }) => still > 0), 'then the new one is drawn').toBe(true);
     late = true;
-    expect(some(FADE + 5).every(({ band }) => band.length === 0)).toBe(true);
-    const names = all.map(({ name }) => name);
-    for (const name of ['getError', 'finish']) expect(names).not.toContain(name);
-    for (const { args } of all.filter(({ name }) => name === 'readPixels')) expect(args[6], 'into a buffer').toBeTypeOf('number');
-    expect(names.filter((name) => name === 'getBufferSubData'), 'that of the first picture').toHaveLength(1);
+    expect(some(FADE + 5).every(({ laid }) => laid)).toBe(true);
     late = false;
-    some(FADE + 5);
-    expect(all.filter(({ name }) => name === 'getBufferSubData').length).toBe(2);
+    expect(some(FADE + 5).every(({ laid }) => laid)).toBe(true);
+    expect(stalls).toEqual([]);
   });
 
   it('is proved once for each way of drawing it', () => {
@@ -228,16 +222,15 @@ describe('a still picture under the best level', () => {
     }
   });
 
-  it('is proved again for a new size, while the window is pulled as well: it costs no wait', () => {
-    const { frame, renderer } = open(3);
-    const reads = (frames: number, move = 0.1) => Array.from({ length: frames }, () => frame(move).calls).flat().filter((name) => name === 'readPixels').length;
-    const once = reads(1);
-    reads(1); // hears the answer
+  it('shows the scenery in every frame while the window is pulled, without any wait', () => {
+    const { frame, renderer, stalls } = open(3);
+    frame();
+    stalls.length = 0; // those of the start
     for (let i = 1; i < 40; i++) {
       renderer.resize(100 + i, 200 + i, 2);
-      expect(reads(i % 3 + 1, 0)).toBe(once);
+      for (let n = 0; n <= i % 3; n++) expect(frame()).toMatchObject({ laid: true });
     }
-    expect(reads(60)).toBe(0);
+    expect(stalls).toEqual([]);
   });
 
   it('is left out when only a new size is refused', () => {
@@ -318,12 +311,27 @@ describe('the picture on the screen', () => {
     expect(slide(out, from, matrix({ lens: 0.03 }))).toBe(false);
   });
 
-  it('is refused for a matrix with 0 in [15], even when nothing has moved: its place would not be a number', () => {
-    const ordinary = new Float32Array([1.5, 0, 0, 0, 0, 2, 0, 0, 0, 0, -1.02, -1, 0, 0, -0.2, 0]);
-    const out = new Float32Array(4);
-    expect(slide(out, ordinary, ordinary)).toBe(false);
-    expect(slide(out, matrix({}), ordinary)).toBe(false);
-    expect([...out].every(Number.isFinite)).toBe(true);
+  const ordinary = [1.5, 0, 0, 0, 0, 2, 0, 0, 0, 0, -1.02, -1, 0, 0, -0.2, 0];
+  const good = matrix({});
+  /** The same matrix with other numbers at some places. */
+  const but = (...changes: [place: number, value: number][]) => {
+    const one = new Float32Array(good);
+    for (const [place, value] of changes) one[place] = value;
+    return one;
+  };
+  it.each<[string, ArrayLike<number>, ArrayLike<number>]>([
+    ['0 in [15], even when nothing has moved', ordinary, ordinary], ['0 in [15] of the new one', good, ordinary],
+    ['no width in the new one', good, but([0, 0], [12, 0])], ['no height in the new one', good, but([5, 0], [9, 0], [13, 0])],
+    ['no width in the last one', but([0, 0], [12, 0]), good], ['no height in the last one', but([5, 0], [9, 0], [13, 0]), good],
+    ['no width in both', but([0, 0], [12, 0]), but([0, 0], [12, 0])],
+    ...[0, 5, 10, 15].flatMap((at): [string, ArrayLike<number>, ArrayLike<number>][] => [NaN, Infinity].flatMap((value) => [
+      [`${value} in [${at}] of the new one`, good, but([at, value])], [`${value} in [${at}] of the last one`, but([at, value]), good],
+    ])),
+  ])('is refused, and its place stays what it was, with %s', (_, from, to) => {
+    const out = new Float32Array([0.9, 0.8, 0.1, 0.2]);
+    const before = [...out];
+    expect(slide(out, new Float32Array(from), new Float32Array(to))).toBe(false);
+    expect([...out]).toEqual(before);
   });
 });
 

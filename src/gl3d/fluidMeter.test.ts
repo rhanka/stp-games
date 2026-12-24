@@ -174,6 +174,23 @@ describe('the step of a game that needs 60 pictures per second', () => {
     expect(meter.step).toBe(step);
   });
 
+  it.each([['nothing', {}], ['a slow device in the other games', known('plain')]])('is still a guess at the next visit when a round was left before the first look, with %s', (_, map) => {
+    const store = storeOf(map);
+    for (let visit = 0; visit < 4; visit++) {
+      const meter = new FluidMeter('a', undefined, store);
+      meter.begin();
+      for (let n = 0; n < 3; n++) meter.add(16, 16);
+      expect(meter.settled, `visit ${visit}`).toBe(false);
+      meter.end();
+    }
+    // A whole round then says what the device can do, and the best picture comes back.
+    const steps = Array.from({ length: 6 }, () => play(new FluidMeter('a', undefined, store), 12).steps.at(-1));
+    expect(steps.at(-1)).toBe(0);
+    const last = new FluidMeter('a', undefined, store);
+    last.begin();
+    expect(last.settled).toBe(true);
+  });
+
   it('is known at once in the next rounds, but for a try', () => {
     const store = storeOf();
     settle(new FluidMeter('a', undefined, store), 60);

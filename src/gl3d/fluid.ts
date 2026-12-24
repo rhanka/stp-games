@@ -78,20 +78,20 @@ export class FluidScene extends Scene {
 
 /**
  * How a picture made with the matrix `from` is moved to be the one of `to`: writes the scale and the shift of the place in the picture, both from 0 to
- * 1, for a place on the screen. False when no move of a flat picture can do it, and for a matrix with 0 in [15].
+ * 1, for a place on the screen. False, and nothing written, when no move of a flat picture can do it: for a matrix with 0 in [15] as well, or without
+ * any width or height. The tests are written so that what is not a number is refused.
  */
 export function slide(out: Float32Array, from: Mat4, to: Mat4): boolean {
+  const place: number[] = [];
   for (let axis = 0; axis < 2; axis++) {
     const scale = to[axis * 5] / from[axis * 5];
     const shift = (to[12 + axis] - scale * from[12 + axis]) / from[15];
-    for (let column = 0; column < 16; column += 4) {
-      // Written so that what is not a number is refused: `shift` is none for a camera with 0 in [15], such as an ordinary perspective.
-      if (!(Math.abs(to[column + axis] - scale * from[column + axis] - shift * from[column + 3]) <= 1e-4)) return false;
-    }
-    out[axis] = 1 / scale;
-    out[axis + 2] = (1 - shift / scale - 1 / scale) / 2;
+    for (let i = axis; i < 16; i += 4) if (!(scale > 0 && Math.abs(to[i] - scale * from[i] - shift * from[i | 3]) <= 1e-4)) return false;
+    place[axis] = 1 / scale;
+    place[axis + 2] = (1 - shift / scale - 1 / scale) / 2;
   }
-  for (let i = 0; i < 16; i++) if (i % 4 > 1 && Math.abs(from[i] - to[i]) > 1e-5) return false;
+  for (let i = 0; i < 16; i++) if (i & 2 && !(Math.abs(from[i] - to[i]) <= 1e-5)) return false;
+  out.set(place);
   return true;
 }
 
@@ -274,8 +274,10 @@ export class FluidRenderer extends SteppedRenderer {
     this.drop();
     if (this.lay) this.gl.deleteProgram(this.lay.program);
     this.lay = null;
-    this.rich?.maps.dispose();
-    if (this.rich) this.gl.deleteProgram(this.rich.solid.program);
+    if (this.rich) {
+      this.rich.maps.dispose();
+      this.gl.deleteProgram(this.rich.solid.program);
+    }
     this.rich = null;
   }
 
@@ -339,10 +341,10 @@ export class FluidRenderer extends SteppedRenderer {
       this.proof = null; // of a picture that nobody will see
       this.make();
       this.drawStill(true, 0, sheets.height, place);
-      if (!this.proved[0]) this.look(0, sheets.shown, width, height);
       this.band = BANDS;
       this.faded = FADE;
-      if (!slide(slides[1], sheets.shown.projection, now)) throw new Error('still picture: camera');
+      if (!this.follow(sheets.shown)) throw new Error('still picture: camera');
+      if (!this.proved[0]) this.look(0, sheets.shown, width, height);
     } else if (this.band < BANDS || (this.faded >= FADE && !this.proof && this.isStale(this.made))) {
       if (this.band >= BANDS) {
         this.make();
@@ -353,7 +355,7 @@ export class FluidRenderer extends SteppedRenderer {
       if (this.band === BANDS) {
         if (this.proved[1]) this.turn(sheets);
         else this.look(1, sheets.other!, width, height);
-        slide(slides[1], sheets.shown.projection, now);
+        this.follow(sheets.shown);
       }
     } else if (++this.idle === IDLE) sheets.rest();
     if (this.faded < FADE) {
@@ -361,6 +363,11 @@ export class FluidRenderer extends SteppedRenderer {
       // Seen from elsewhere, the last picture has nothing more to say.
       if (!slide(slides[0], sheets.other!.projection, now)) this.faded = FADE;
     }
+  }
+
+  /** Puts the picture where the eye is now. One that cannot go there keeps its last place for this frame, and the next one draws another. */
+  private follow(sheet: Sheet) {
+    return slide(this.slides[1], sheet.projection, this.now) || (this.made = null);
   }
 
   /** The new picture takes the place of the other one. */
@@ -376,13 +383,13 @@ export class FluidRenderer extends SteppedRenderer {
    * first picture is shown meanwhile, the first one in bands waits for its answer.
    */
   private look(way: number, sheet: Sheet, width: number, height: number) {
-    const { gl, slides } = this;
+    const { gl } = this;
+    if (!this.follow(sheet)) return;
     const read = (at: number) => gl.readPixels(width >> 1, height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, at);
     gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.frame);
     read(0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     // An empty depth is 0 everywhere, and nothing is behind that: the violet stays.
-    slide(slides[1], sheet.projection, this.now);
     gl.clearColor(1, 0, 1, 1);
     gl.clearDepth(0);
     this.layDown(width, height, sheet, gl.GREATER);

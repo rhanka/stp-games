@@ -177,7 +177,8 @@ export class FluidMeter implements Meter {
       kept.next = Math.min(MOST_WAIT, kept.next * 2);
       kept.wait = kept.next;
     }
-    this.save();
+    // A guess is not kept: the next visit would take it for what this device has shown.
+    if (this.known || this.trying) this.save();
     this.restart();
     return this.step !== step;
   }
@@ -225,14 +226,13 @@ export class FluidMeter implements Meter {
     if (this.trying) {
       this.trying = false;
       this.at = kept.step;
-      this.save();
     } else {
       let to = step + 1;
       while (to < last && steps[to].cost > steps[step].cost * (Math.max(WANTED * turn, steps[to].most ?? 0) / work)) to++;
       this.at = kept.step = to;
       kept.wait = kept.next;
-      this.save();
     }
+    this.save();
     this.restart();
     return true;
   }
@@ -268,8 +268,8 @@ export class FluidMeter implements Meter {
 
   private save() {
     try {
-      if (!this.store) throw new Error('no store');
-      this.store.setItem(this.key, JSON.stringify(this.kept));
+      // Without a store as well, this throws.
+      this.store!.setItem(this.key, JSON.stringify(this.kept));
     } catch {
       visit.set(this.key, this.kept);
     }
