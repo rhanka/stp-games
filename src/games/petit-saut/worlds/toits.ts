@@ -268,7 +268,7 @@ export const toits: WorldData = {
       splash: 'Oops! A striped awning caught you.',
     },
   },
-  light: { sun: [-0.6, 0.85, -0.3], ambient: 0.68, sky: 0xe58a86, fog: { near: 21, far: 35 }, shadow: 0x1d1740, shadowStrength: 0.38, glow: 0xffc861, night: true },
+  light: { sun: [-0.6, 0.85, -0.3], ambient: 0.68, sky: 0xe58a86, fog: { near: 21, far: 35 }, shadow: 0x1d1740, shadowStrength: 0.38, glow: 0xffc861, night: true, beam: { rim: 0x2b1a3c, body: 0xffd868 } },
   veil: 0xb98aa8,
   ground: {
     meadow: { base: 0xc9715a, other: 0xbd6552, side: 0x9c4f49, mark: 0xe08c6c, pattern: 'patches' },
