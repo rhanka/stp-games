@@ -2,7 +2,7 @@
 import { signal } from '@preact/signals';
 import type { Action, GameContext, GameInstance, GameShape, GameView, InputEvent, Outcome, Rect, Renderer, Renderer3D } from '../../core/contract';
 import { isSettled } from '../../gl3d/board/camera';
-import { BLANKET, FOLDED, type Level, type LevelName, NONE, PARTS, ROWS, type Sky, type Turn, TOYS, levelOf, play, read, rowOf, slackOf, startSky, urgent, workOf, written } from './rules';
+import { BLANKET, FOLDED, type Level, type LevelName, NONE, PARTS, ROWS, type Sky, type Turn, TOYS, broughtIn, levelOf, play, read, rowOf, slackOf, startSky, urgent, workOf, written } from './rules';
 import { type Helper, LINE, type Place, SIZE, type Shown, centreOf, placeOf } from './scene';
 import { texts } from './texts';
 import { drawFlat } from './view2d';
@@ -73,9 +73,9 @@ export class Rain implements GameInstance {
     if (ctx.prepared && !kept) this.repaired = texts.damaged;
     this.sky = kept ?? startSky(ctx.random, this.level);
     if (kept) {
-      // The line does not say what has come in: one of each, in turn.
-      const missing = kept.things.filter((thing) => thing === NONE).length;
-      this.home = Array.from({ length: missing }, (_, i) => TOYS[i % TOYS.length]);
+      this.home = broughtIn(kept, this.level);
+      // A prepared line does not say what has come in: one of each, in turn.
+      if (kept.seed === 0) this.home = kept.things.filter((thing) => thing === NONE).map((_, i) => TOYS[i % TOYS.length]);
       this.saves.value = ctx.prepared!;
     }
     this.solid = createView3D(this.spot, () => this.shown());
@@ -154,7 +154,7 @@ export class Rain implements GameInstance {
   private bring(place: number): void {
     const { sky, ctx } = this;
     if (!this.ready || sky.things[place] === NONE) return;
-    const turn = play(sky, place, this.level, ctx.random);
+    const turn = play(sky, place, this.level);
     this.walk = { from: sky, place, turn, time: 0 };
     this.idle = 0;
     this.repaired = '';

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
-import { LEVELS, type Level, type LevelName, NONE, PARTS, ROWS, type Sky, levelOf, play, read, rowOf, startSky, urgent, workOf, written } from './rules';
+import { LEVELS, type Level, type LevelName, NONE, PARTS, ROWS, type Sky, levelOf, play, read, rowOf, skyOf, startSky, urgent, workOf, written } from './rules';
 
 type Who = (sky: Sky, level: Level, random: () => number) => number;
 const places = ({ things }: Sky) => things.flatMap((thing, place) => (thing === NONE ? [] : [place]));
@@ -19,12 +19,40 @@ function round(seed: number, level: Level, who: Who) {
   const random = createRandom(seed);
   let sky = startSky(random, level);
   for (;;) {
-    const turn = play(sky, who(sky, level, random), level, random);
+    const turn = play(sky, who(sky, level, random), level);
     if (turn.end) return { won: turn.end === 'won', turns: turn.sky.turns };
     sky = turn.sky;
   }
 }
 const share = (name: LevelName, who: string, rounds = 1500, part = 0, again = 0) => Array.from({ length: rounds }, (_, seed) => round(seed + 1, levelOf(name, part, again), WHO[who])).filter(({ won }) => won).length / rounds;
+
+/** Looks at every play: whether one of them wins this shower. The things of a row are worth the same. */
+function canWin(sky: Sky, level: Level, known = new Map<string, boolean>()): boolean {
+  const key = `${sky.turns}:${[0, 1, 2, 3].map((row) => workOf(sky, row)).join('')}`;
+  const found = known.get(key);
+  if (found !== undefined) return found;
+  const wins = [0, 1, 2, 3].some((row) => {
+    const place = sky.things.findIndex((thing, at) => thing !== NONE && rowOf(at) === row);
+    if (place < 0) return false;
+    const turn = play(sky, place, level);
+    return turn.end ? turn.end === 'won' : canWin(turn.sky, level, known);
+  });
+  known.set(key, wins);
+  return wins;
+}
+
+it('can always be won, at each level and in each shower of the day, by who helps the row that shines', () => {
+  const lost: string[] = [];
+  for (const name of ['facile', 'moyen', 'difficile'] as const) for (let part = 0; part < PARTS; part++) {
+    const level = levelOf(name, part, 0);
+    for (let seed = 1; seed <= 300; seed++) if (!canWin(startSky(createRandom(seed), level), level)) lost.push(`${name} ${part} ${seed}`);
+    expect(share(name, 'careful', 300, part), `${name} ${part}`).toBe(1);
+  }
+  expect(lost).toEqual([]);
+  // The solver does find the showers that nobody can win: startSky leaves them out.
+  const hard = levelOf('difficile', 2, 0);
+  expect(Array.from({ length: 100 }, (_, seed) => skyOf(seed + 1, hard)).some((sky) => !canWin(sky, hard))).toBe(true);
+});
 
 it('is won two times in three by who takes anything, at the easy level, and always by who looks at the wind', () => {
   expect(share('facile', 'chance')).toBeGreaterThan(0.6);
@@ -32,12 +60,11 @@ it('is won two times in three by who takes anything, at the easy level, and alwa
   expect(share('facile', 'wind')).toBeGreaterThan(0.99);
 });
 
-it('asks for more at each level, and never for the impossible', () => {
+it('asks for more at each level', () => {
   expect(share('moyen', 'chance')).toBeLessThan(0.4);
   expect(share('moyen', 'wind')).toBeGreaterThan(0.72);
-  expect(share('moyen', 'careful')).toBeGreaterThan(0.95);
-  expect(share('difficile', 'wind')).toBeLessThan(0.55);
-  expect(share('difficile', 'careful')).toBeGreaterThan(0.58);
+  expect(share('difficile', 'chance')).toBeLessThan(0.2);
+  expect(share('difficile', 'wind')).toBeLessThan(0.7);
 });
 
 it('is a little harder in each shower of a day, and kinder each time that one is played again', () => {
@@ -51,7 +78,6 @@ it('is a little harder in each shower of a day, and kinder each time that one is
     if (name !== 'difficile') expect(share(name, 'chance', 500, 1, 2)).toBeGreaterThan(0.8);
   }
   expect(share('facile', 'wind', 500, 2)).toBeLessThan(share('facile', 'wind', 500, 0));
-  expect(share('facile', 'careful', 500, 2)).toBeGreaterThan(0.95);
 });
 
 it('changes the places of two clouds, told one turn before, and never of one that rains', () => {
