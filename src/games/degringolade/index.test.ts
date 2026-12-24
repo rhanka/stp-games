@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { advance, createRecordingRenderer, createTestContext, frenchFaults, HELP_LIMIT } from '../../core/testing';
+import { describe, expect, it, vi } from 'vitest';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, HELP_LIMIT } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { withParts } from '../../core/parts';
 import game from './index';
+import './later';
+import { LATER } from './ways';
 import { PARIS } from '../../cities/places/paris';
 import paris from './parts/paris';
 import paris1900 from './parts/paris1900';
@@ -44,6 +46,12 @@ describe('degringolade', () => {
     }
     expect(most.drawCalls).toBeLessThanOrEqual(40);
     expect(most.triangles).toBeLessThanOrEqual(60_000);
+  });
+
+  it('offers the same choices in the same order as before the lists came from the texts', () => {
+    const values = Object.fromEntries(module.meta.options!.map(({ id, choices }) => [id, choices.map(({ value }) => value).join(' ')]));
+    expect(values).toEqual({ circuit: 'paris plage jungle paris1900 cartoon', vitesse: 'nuit normal fou', tours: '1 3', pilote: 'nox vesper bison moka suie remi croc', bolide: 'lame frelon bulldog comete', conduite: 'pouce boutons expert', aide: 'oui non', boutons: 'droite gauche' });
+    for (const key of ['circuits', 'levels', 'laps', 'pilots', 'karts', 'sides', 'drives', 'helps'] as const) expect(Object.keys(en[key])).toEqual(Object.keys(fr[key]));
   });
 
   it('has a sky of night on a device without the lights, also when the page is light', () => {
@@ -89,7 +97,106 @@ describe('degringolade', () => {
     expect(looks).toEqual([['paris', 'paris'], ['cartoon', 'cartoon']]);
   });
 
+  it('drives in the way that was chosen, and keeps the time without a podium when its file has not come', () => {
+    const quick = { vitesse: 'fou', tours: '1' };
+    /** The left of the screen, pulled far, after the start: a slide for the expert alone. */
+    const slides = (conduite: string) => {
+      const heard: string[] = [];
+      const game = module.create(createTestContext({ meta: module.meta, options: { ...quick, conduite }, did: (action) => heard.push(action) }));
+      advance(game, 9);
+      game.input({ type: 'pointer', phase: 'down', x: 150, y: 300, finger: 0 });
+      game.input({ type: 'pointer', phase: 'move', x: 60, y: 300, finger: 0 });
+      advance(game, 0.8);
+      return heard.includes('slide');
+    };
+    expect(['pouce', 'boutons', 'expert'].map(slides)).toEqual([false, false, true]);
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) });
+    const { podium } = LATER;
+    LATER.podium = undefined;
+    // With the help, without it, and at the speed that has none.
+    for (const options of [{ tours: '1' }, { tours: '1', aide: 'non' }, quick]) {
+      const game = start(options);
+      for (let i = 0; i < 600 && !game.outcome.value; i++) advance(game, 0.5);
+      expect(game.outcome.value?.message).toMatch(/^Tu finis /);
+    }
+    LATER.podium = podium;
+    vi.unstubAllGlobals();
+    expect(Object.keys(JSON.parse([...store.values()][0]).best)).toEqual(['paris/normal/1+aide', 'paris/normal/1', 'paris/fou/1']);
+  }, 60_000);
+
+  it('waits at the start for the way to drive that was chosen, and never takes the wheel from under a finger', () => {
+    const { drives } = LATER;
+    const begins = (game: ReturnType<typeof start>) => game.status.value !== fr.ready;
+    try {
+      LATER.drives = undefined;
+      const game = start({ conduite: 'expert' });
+      advance(game, 7);
+      expect(begins(game)).toBe(false);
+      game.input({ type: 'pointer', phase: 'down', x: 100, y: 300, finger: 0 });
+      LATER.drives = drives;
+      advance(game, 7);
+      expect(begins(game), 'under a finger').toBe(false);
+      game.input({ type: 'pointer', phase: 'up', x: 100, y: 300, finger: 0 });
+      advance(game, 7);
+      expect(begins(game)).toBe(true);
+      // Never there: the thumb drives, and the screen says it.
+      LATER.drives = undefined;
+      const lost = start({ conduite: 'boutons' });
+      advance(lost, 8.5);
+      const r = createRecordingRenderer();
+      lost.render(r);
+      expect(r.texts()).toContain(fr.drives.pouce);
+      advance(lost, 7);
+      expect(begins(lost)).toBe(true);
+      // The thumb waits for nothing.
+      const thumb = start();
+      advance(thumb, 7);
+      expect(begins(thumb)).toBe(true);
+    } finally {
+      LATER.drives = drives;
+    }
+  });
+
+  it('stops the lesson until the gesture is made, and again until the thumb lets go', () => {
+    const told: string[] = [];
+    const lesson = (prepared: string, conduite = 'pouce') => module.create(createTestContext({ meta: module.meta, prepared, options: { conduite, vitesse: 'fou', aide: 'non' }, did: (action) => told.push(action) }));
+    const button = (phase: 'down' | 'up') => ({ type: 'pointer', phase, x: 284, y: 434, finger: 1 }) as const;
+    for (const [wait, hold] of [[0, 0.05], [3, 1], [30, 6]]) {
+      told.length = 0;
+      const curve = lesson('virage');
+      advance(curve, wait);
+      expect(told).toEqual([]);
+      curve.input(button('down'));
+      advance(curve, hold);
+      curve.input(button('up'));
+      advance(curve, 1);
+      expect(told, `after ${wait} s, held ${hold} s`).toEqual(expect.arrayContaining(['slide', 'release']));
+    }
+    // It teaches the thumb whatever was chosen: the credit never meets the two arrows.
+    const [thumb, two] = ['pouce', 'boutons'].map((conduite) => {
+      const r = createRecordingRenderer();
+      lesson('virage', conduite).render(r);
+      return JSON.stringify(r.calls);
+    });
+    expect(two).toBe(thumb);
+  });
+
+  it('lets go of the fingers when the screen is turned', () => {
+    const heard: string[] = [];
+    const game = module.create(createTestContext({ meta: module.meta, options: { vitesse: 'fou' }, did: (action) => heard.push(action) }));
+    game.fit!({ width: 336, height: 494, wide: false, over: { left: 0, right: 0 } });
+    advance(game, 9);
+    game.input({ type: 'pointer', phase: 'down', x: 150, y: 300, finger: 0 });
+    game.input({ type: 'pointer', phase: 'move', x: 60, y: 300, finger: 0 });
+    game.fit!({ width: 1015, height: 494, wide: true, over: { left: 0, right: 0 } });
+    advance(game, 1);
+    expect(heard).not.toContain('steer');
+  });
+
   it('teaches with the thumb, step by step', () => {
+    // One swipe or one tap completes each step.
+    expect(checkTutorial(module)).toEqual([]);
     for (const { text, keys } of module.meta.tutorial!) for (const words of [text, keys!]) expect(words.length).toBeLessThanOrEqual(HELP_LIMIT);
     const told: string[] = [];
     const lesson = (prepared: string) => module.create(createTestContext({ meta: module.meta, prepared, did: (action) => told.push(action) }));
@@ -97,8 +204,10 @@ describe('degringolade', () => {
     advance(curve, 3.1);
     curve.input({ type: 'pointer', phase: 'down', x: 150, y: 300, finger: 0 });
     curve.input({ type: 'pointer', phase: 'move', x: 80, y: 300, finger: 0 });
+    advance(curve, 0.05);
+    curve.input({ type: 'pointer', phase: 'down', x: 284, y: 434, finger: 1 });
     advance(curve, 0.7);
-    curve.input({ type: 'pointer', phase: 'up', x: 80, y: 300, finger: 0 });
+    curve.input({ type: 'pointer', phase: 'up', x: 284, y: 434, finger: 1 });
     advance(curve, 0.2);
     expect(told).toEqual(expect.arrayContaining(['steer', 'slide', 'release']));
     const cube = lesson('cube');

@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { bestOf, createTrace, KEY, readTrace, saveBest } from './memory';
+import { bestOf, createTrace, KEY, saveBest } from './memory';
+import { readTrace } from './ghost';
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -64,4 +65,16 @@ it('keeps the form of 0.2.14: a version without the beach reads its Paris, and g
   // Then a record in Paris, by the lines that have not changed since 0.2.14.
   saveBest('paris', 'normal', { ...paris, time: 80 });
   expect([bestOf('paris', 'normal')?.time, bestOf('plage', 'normal')]).toEqual([80, beach]);
+});
+
+it('keeps the times with the help apart from those without it', () => {
+  store.clear();
+  const [alone, helped] = [{ time: 80, kart: 'lame', pilot: 'nox', trace: '' }, { time: 70, kart: 'lame', pilot: 'nox', trace: '' }] as const;
+  saveBest('paris', 'normal', alone);
+  saveBest('paris', 'normal', helped, 3, 'helped');
+  expect([bestOf('paris', 'normal'), bestOf('paris', 'normal', 3, 'helped')]).toEqual([alone, helped]);
+  // The lists of before are those without help: their names have not changed.
+  expect(Object.keys((JSON.parse(store.get(KEY)!) as { best: object }).best)).toEqual(['paris/normal', 'paris/normal+aide']);
+  saveBest('paris', 'normal', { ...alone, time: 75 });
+  expect(bestOf('paris', 'normal', 3, 'helped')).toEqual(helped);
 });

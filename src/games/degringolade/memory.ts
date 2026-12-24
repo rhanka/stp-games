@@ -6,14 +6,17 @@ const VERSION = 1;
 /** Seconds between two marks of a trace. */
 export const MARK = 0.2;
 /** First character of a trace. A mark has three: decimetres since the last one, decimetres from the middle, decimetres over the road. */
-const ZERO = 0x30;
-const MIDDLE = 100;
+export const ZERO = 0x30;
+export const MIDDLE = 100;
 
 export interface Best { readonly time: number; readonly kart: KartId; readonly pilot: PilotId; readonly trace: string }
 export interface Mark { s: number; d: number; y: number }
 
+/** Two lists that never meet: the races without help, which all those of before were, and the races with it. */
+const LISTS = { alone: '', helped: '+aide' };
+export type List = keyof typeof LISTS;
 /** A race of another length has its own best time. */
-const keyOf = (circuit: string, level: Level, laps: number) => `${circuit}/${level}${laps === LAPS ? '' : `/${laps}`}`;
+const keyOf = (circuit: string, level: Level, laps: number, list: List) => `${circuit}/${level}${laps === LAPS ? '' : `/${laps}`}${LISTS[list]}`;
 
 /** Only what a race can have written: anything else is dropped, for one wrong field would stop every race after it. */
 function isBest(value: unknown): value is Best {
@@ -31,13 +34,13 @@ function readAll(): Record<string, Best> {
   }
 }
 
-export function bestOf(circuit: string, level: Level, laps = LAPS): Best | null {
-  return readAll()[keyOf(circuit, level, laps)] ?? null;
+export function bestOf(circuit: string, level: Level, laps = LAPS, list: List = 'alone'): Best | null {
+  return readAll()[keyOf(circuit, level, laps, list)] ?? null;
 }
 
-export function saveBest(circuit: string, level: Level, best: Best, laps = LAPS): void {
+export function saveBest(circuit: string, level: Level, best: Best, laps = LAPS, list: List = 'alone'): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, best: { ...readAll(), [keyOf(circuit, level, laps)]: best } }));
+    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, best: { ...readAll(), [keyOf(circuit, level, laps, list)]: best } }));
   } catch {
     // No room, or no storage: the race was run all the same.
   }
@@ -60,28 +63,5 @@ export function createTrace() {
       put(d * 10 + MIDDLE, 2 * MIDDLE);
       put(y * 10, 400);
     },
-  };
-}
-
-/** Reads it back: one table, and at each frame the place between two marks. */
-export function readTrace(text: string): (out: Mark, time: number) => boolean {
-  const count = Math.floor(text.length / 3);
-  const marks = new Float64Array(count * 3);
-  let s = 0;
-  for (let i = 0; i < count; i++) {
-    s += text.charCodeAt(i * 3) - ZERO;
-    marks[i * 3] = s / 10;
-    marks[i * 3 + 1] = (text.charCodeAt(i * 3 + 1) - ZERO - MIDDLE) / 10;
-    marks[i * 3 + 2] = (text.charCodeAt(i * 3 + 2) - ZERO) / 10;
-  }
-  return (out, time) => {
-    const at = time / MARK;
-    const i = Math.floor(at);
-    if (i < 0 || i + 1 >= count) return false;
-    const part = (k: number) => marks[i * 3 + k] + (marks[i * 3 + 3 + k] - marks[i * 3 + k]) * (at - i);
-    out.s = part(0);
-    out.d = part(1);
-    out.y = part(2);
-    return true;
   };
 }
