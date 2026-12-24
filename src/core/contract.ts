@@ -5,6 +5,7 @@ import type { SceneRenderer } from '../gl3d/renderer';
 import type { Renderer3D } from '../gl3d/types';
 import type { Spoken } from '../voice/texts';
 import type { createVoice } from '../voice/voice';
+import type { Age } from './ages';
 import type { BoxKit } from './box';
 import type { Category } from './categories';
 import type { Energy } from './energy';
@@ -88,7 +89,7 @@ export interface TutorialScene {
 export interface GameOption {
   id: string;
   label: string;
-  choices: { value: string; label: string; energy?: Energy; says?: string }[]; // energy: when this choice changes that of the game; says: one sentence shown under the row while it is chosen
+  choices: { value: string; label: string; energy?: Energy; says?: string; ages?: readonly Age[] }[]; // energy: when this choice changes that of the game; says: one sentence shown under the row while it is chosen; ages: a look made for them, chosen already for a visit at that age. Never on a level
   default: string;
   when?: { option: string; value: string }; // shown only while another option has this value
   rungs?: true;                    // a ladder: each choice is a level, named by its number, a little stronger than the one before
