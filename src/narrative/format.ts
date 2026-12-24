@@ -47,8 +47,22 @@ export interface Staging {
   airs?: string[];
   /** What the hand does, by step. */
   moves?: Record<string, Move>;
+  /** Places where things lie under a lamp, and are turned, opened and put together: src/narrative/gestures/Bench.tsx. */
+  benches?: Record<string, BenchThing[]>;
   /** Written by the build, never by hand: the steps after which the texts of the later file are needed. */
   cut?: string[];
+}
+
+/** A thing of a bench. What the hand does on it are the steps of the place: each one is on one thing. */
+export interface BenchThing {
+  id: string;
+  name: Text;
+  /** Not under the lamp before. */
+  needs?: Condition;
+  /** What is seen on the front, the right side, the back, the left side and the top, in words. */
+  faces: Paragraph[][];
+  /** On which face each step is, from 0. `until`: once it is done, this step is there until that one is done too, itself or another. Else it stays, to be read again. */
+  on: Record<string, { face: number; until?: string }>;
 }
 
 export interface Clock {

@@ -49,12 +49,15 @@ export const specsOf = ({ games, short }: Pick<typeof played, 'games' | 'short'>
   ...(runsOnce(games) ? checkSpecs : games.length > 0 ? ['games.spec.ts'] : []), ...(short.length > 0 ? ['short.spec.ts'] : []), 'words.spec.ts',
 ];
 
-/** The places of a story where something is done: words.spec.ts has one test for each, per language. None for the other games. */
+/**
+ * The places of a story where something is done: words.spec.ts has one test for each, per language. None for the other games. A bench is not one of them: it shows the steps
+ * of one face at a time, and the tests of the title turn it (its benches/bench.test.ts for the room of a finger, its play.e2e.ts for the touches).
+ */
 export function placesOf(id: string): string[] {
   const path = join(directory, id, 'scenario.json');
   if (!existsSync(path)) return [];
-  const { scenes } = JSON.parse(readFileSync(path, 'utf8')) as { scenes: { id: string; steps?: unknown[] }[] };
-  return scenes.filter(({ steps }) => steps?.length).map((scene) => scene.id);
+  const { scenes, play } = JSON.parse(readFileSync(path, 'utf8')) as { scenes: { id: string; steps?: unknown[] }[]; play?: { benches?: Record<string, unknown> } };
+  return scenes.filter(({ id: place, steps }) => steps?.length && !play?.benches?.[place]).map((scene) => scene.id);
 }
 
 export function shapeOf(id: string): GameShape {

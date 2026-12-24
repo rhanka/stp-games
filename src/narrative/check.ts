@@ -86,7 +86,8 @@ function model(scenario: Scenario) {
   /** The ids that change anything: the useful ones, and those that a text or an option waits for. */
   const read = new Set([
     ...useful,
-    ...[...scenario.scenes.flatMap((scene) => list(scene.text)), ...steps.flatMap(({ step }) => list(step.reply)), ...list(scenario.people).flatMap((one) => list(one.says))]
+    ...[...scenario.scenes.flatMap((scene) => list(scene.text)), ...steps.flatMap(({ step }) => list(step.reply)), ...list(scenario.people).flatMap((one) => list(one.says)),
+      ...Object.values(scenario.play?.benches ?? {}).flat().flatMap(({ faces }) => faces.flat())]
       .flatMap((paragraph) => [...idsOf(paragraph.when), ...idsOf(paragraph.unless), ...(paragraph.air ? [paragraph.air] : [])]),
     ...list(scenario.quests).flatMap((quest) => [...idsOf(quest.start), ...idsOf(quest.done)]),
     ...Object.values(facts).flatMap((fact) => fact.until ?? []),
@@ -413,6 +414,23 @@ function checkStaging({ play, scenes }: Scenario, steps: readonly Step[], seen: 
   for (const id of list(play.page)) {
     const scene = scenes.find((one) => one.id === id);
     if (!scene?.steps?.some(({ to, needs }) => to && !needs)) errors.push(`${id}: a place that fills the page needs a step that leaves it, always open`);
+  }
+  for (const [at, things] of Object.entries(play.benches ?? {})) {
+    const here = list(scenes.find(({ id }) => id === at)?.steps);
+    if (!here.length) errors.push(`play: the bench "${at}" is not a place with something to do`);
+    if (things[0]?.needs) errors.push(`${at}: the first thing of a bench is there from the start`);
+    for (const { id } of here) if (things.filter(({ on }) => id in on).length !== 1) errors.push(`${id}: a step of a bench is on one thing`);
+    for (const { id, needs, faces, on } of things) {
+      if (faces.length !== 5 || faces.some((face) => !face.length)) errors.push(`${id}: a thing of a bench tells its five faces`);
+      for (const [step, { face, until }] of Object.entries(on)) {
+        const found = here.find((one) => one.id === step);
+        if (!found) errors.push(`${id}: "${step}" is not a step of ${at}`);
+        if (!(face >= 0 && face < faces.length)) errors.push(`${step}: no such face`);
+        if (until && !here.some((one) => one.id === until)) errors.push(`${step}: "${until}" is not a step of ${at}`);
+        // The proofs count a step as soon as its needs are met: the thing has to be there then.
+        if (list(needs).some((need) => !list(found?.needs).includes(need))) errors.push(`${step}: needs what brings "${id}" under the lamp`);
+      }
+    }
   }
   for (const [id, move] of Object.entries(play.moves ?? {})) {
     const step = steps.find((one) => one.id === id);
