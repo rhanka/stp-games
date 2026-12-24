@@ -102,6 +102,8 @@ export interface Move {
   control?: 'discs' | 'taps';
   /** For `shadow`: which shadow of the title has to be made. */
   stage?: string;
+  /** Its stage comes with laterGestures.ts, under the name `walls`, and not with the game under the name `shadow`. */
+  waits?: true;
   /** What takes the place of these members at the easy level. */
   easy?: Partial<Pick<Move, 'stage'>>;
 }

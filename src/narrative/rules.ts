@@ -218,33 +218,14 @@ export function resultOf(play: Play): Result {
 
 // 5. To play
 
-/**
- * The scenario at its easy level: the same places, and the same steps but for the `hard` ones, so that a saved round reads both. Null when it has one
- * level only. No condition names what the easy level does not have; a text that is told only with it is not told.
- */
+/** The scenario at its easy level: the same places and the same steps, so that a saved round reads both. Null when it has one level only. A story with `hard` steps goes through shorter.ts first. */
 export function easier(scenario: Scenario): Scenario | null {
   const [steps, facts] = [scenario.scenes.flatMap((scene) => scene.steps ?? []), Object.values(scenario.facts)];
   if (![...steps, ...facts].some(({ easy }) => easy)) return null;
-  const kept = new Set([...steps.filter(({ hard }) => !hard).flatMap(({ id, gives = [], easy }) => [id, ...(easy?.gives ?? gives)]), ...scenario.scenes.flatMap(({ gives = [] }) => gives)]);
-  const gone = new Set(steps.flatMap(({ id, gives = [] }) => [id, ...gives]).filter((id) => !kept.has(id)));
-  const without = (condition?: Condition) => condition?.flatMap((part) => (typeof part === 'string' ? (gone.has(part) ? [] : part) : { ...part, of: part.of.filter((id) => !gone.has(id)) }));
-  const told = (paragraphs: Paragraph[]) => paragraphs.filter(({ when = [] }) => !when.some((part) => typeof part === 'string' && gone.has(part))).map((one) => (one.unless ? { ...one, unless: without(one.unless) } : one));
-  const { play } = scenario;
   return {
     ...scenario,
-    play: play && {
-      ...play,
-      clock: play.clock && { ...play.clock, ...play.clock.easy },
-      moves: play.moves && Object.fromEntries(Object.entries(play.moves).filter(([id]) => !gone.has(id)).map(([id, move]) => [id, { ...move, ...move.easy }])),
-    },
-    quests: scenario.quests?.map((quest) => ({ ...quest, start: without(quest.start), done: without(quest.done)! })),
-    facts: Object.fromEntries(Object.entries(scenario.facts).filter(([id]) => !gone.has(id)).map(([id, fact]) => [id, { ...fact, ...fact.easy }])),
-    scenes: scenario.scenes.map((scene) => ({
-      ...scene,
-      needs: without(scene.needs),
-      text: told(scene.text),
-      steps: scene.steps?.filter(({ hard }) => !hard).map((step) => ({ ...step, needs: without(step.needs), ...step.easy })),
-    })),
+    facts: Object.fromEntries(Object.entries(scenario.facts).map(([id, fact]) => [id, { ...fact, ...fact.easy }])),
+    scenes: scenario.scenes.map((scene) => (scene.steps ? { ...scene, steps: scene.steps.map((step) => ({ ...step, ...step.easy })) } : scene)),
   };
 }
 

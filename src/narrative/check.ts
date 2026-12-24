@@ -7,6 +7,7 @@ import { clockOf, isTimed } from './clock';
 import type { Answer, Condition, Paragraph, Question, Rule, Scenario, Scene, Step } from './format';
 import { gestureOf, turnsOf } from './moves';
 import { broken, easier, holds, isPuzzle, shownOf as shown } from './rules';
+import { shorter } from './shorter';
 import { textsOf } from './texts';
 
 const KINDS = ['escape', 'investigation', 'story', 'adventure'];
@@ -403,14 +404,13 @@ function checkStructure(scenario: Scenario, errors: string[]) {
   return steps;
 }
 
-function checkStaging({ play, scenes, chapters }: Scenario, steps: readonly Step[], seen: ReadonlyMap<string, string>, errors: string[]) {
+function checkStaging({ play, scenes }: Scenario, steps: readonly Step[], seen: ReadonlyMap<string, string>, errors: string[]) {
   if (!play) return;
   if (play.format !== 1) errors.push('play: format 1 is the only one');
   for (const id of [...list(play.page), ...(play.rest ? [play.rest.scene] : [])]) if (seen.get(id) !== 'scene') errors.push(`play: "${id}" is not a scene`);
   for (const id of list(play.page)) {
     const scene = scenes.find((one) => one.id === id);
     if (!scene?.steps?.some(({ to, needs }) => to && !needs)) errors.push(`${id}: a place that fills the page needs a step that leaves it, always open`);
-    if (!chapters.some((chapter) => chapter.id === scene?.chapter && chapter.roam)) errors.push(`${id}: only a place of a roam chapter fills the page`);
   }
   for (const [id, move] of Object.entries(play.moves ?? {})) {
     const step = steps.find((one) => one.id === id);
@@ -565,7 +565,7 @@ type Checked = { errors: string[]; warnings: string[]; facts: Partial<Facts> };
 /** Both levels, when the scenario has two: each is proven as a story of its own. */
 export function check(scenario: Scenario): Checked {
   const checked = checkOne(scenario);
-  const easy = scenario.facts && scenario.scenes ? easier(scenario) : null;
+  const easy = scenario.facts && scenario.scenes ? easier(shorter(scenario)) : null;
   if (!easy) return checked;
   const { errors, warnings } = checkOne(easy);
   const added = (all: string[], known: string[]) => all.filter((text) => !known.includes(text)).map((text) => `easy level: ${text}`);
