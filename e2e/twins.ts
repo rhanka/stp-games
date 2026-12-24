@@ -2,6 +2,8 @@
 // frozen. Here the same round is played twice, from the same seed and with the same frames, once without a gesture and once with some: only the gestures
 // can make the two pictures differ. Used by short.spec.ts.
 import type { Page } from '@playwright/test';
+import { keyOf as stepOf, STEPS } from '../src/gl3d/fluidMeter';
+import { keyOf as imageOf } from '../src/shell/image';
 import { changedPixels, drawnShare, type Pixels } from './pixels';
 
 declare global {
@@ -33,11 +35,12 @@ const DRAWN = 0.005;
  * The clock that a game measures the device with stands still too: a few microseconds go by at each reading, so that a wait on it always ends. If not, the
  * speed of the runner is in the picture: a slow one loses quality after a dozen frames (src/gl3d/fluidMeter.ts), and a town is built in as many frames as its
  * share of each one asks for (src/cities/city.ts). Two rounds then differ without a gesture, or a gesture seems to have done what only the runner did.
+ * `kept`: what the page finds in its storage.
  */
-export function holdTime({ frame, image }: { frame: number; image: string }) {
+export function holdTime({ frame, kept }: { frame: number; kept: Readonly<Record<string, string>> }) {
   try {
     localStorage.clear();
-    localStorage.setItem(image, 'fluide');
+    for (const [key, value] of Object.entries(kept)) localStorage.setItem(key, value);
   } catch {
     return; // an empty page
   }
@@ -81,8 +84,13 @@ export function holdTime({ frame, image }: { frame: number; image: string }) {
     },
   };
 }
-/** To call before the page is opened. `image`: where the page keeps the choice of the picture of this game. */
-export const holdRounds = (page: Page, image: string) => page.addInitScript(holdTime, { frame: FRAME, image });
+/**
+ * What a device that draws without a graphics card has kept of a game: the picture *Fluide* and, for a game that follows steps, the last one. With the clock
+ * held, the game cannot find by itself that the device is slow: it would keep its lights, and a frame of the ski took half a second in run 51464709340.
+ */
+export const keptBySlow = (id: string): Readonly<Record<string, string>> => ({ [imageOf(id)]: 'fluide', [stepOf(id)]: JSON.stringify({ step: STEPS.length - 1 }) });
+/** To call before the page is opened. */
+export const holdRounds = (page: Page, id: string) => page.addInitScript(holdTime, { frame: FRAME, kept: keptBySlow(id) });
 export const pass = (page: Page, frames: number, pace: number) => page.evaluate(([count, slowly]) => window.stpTime!.pass(count, slowly), [frames, pace] as const);
 /** The rounds that the page has begun since it was opened. */
 export const roundsOf = (page: Page) => page.evaluate(() => window.stpTime!.rounds());

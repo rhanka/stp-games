@@ -17,7 +17,7 @@
  * further on: all its periods are divided by the same `haste`, so its cycle is shorter and the proof still holds.
  */
 import { randomInt } from '../../core/random';
-import { isActing, sinceStart } from '../../core/rhythm';
+import { isActing, omenOf, sinceStart } from '../../core/rhythm';
 import { type Chapter, climbAt, createOutline, hasteAt, type Idea, isAbout, levelAt, nextChapter, type Outline } from './chapters';
 import { makeTrap, type Trap, type TrapKind } from './traps';
 
@@ -391,6 +391,20 @@ export function isStruck({ trap }: Lane, x: number, time: number, margin = 0): b
     if ((column < 0 || Math.abs(column - x) < STRIKE + margin) && isActing(trap, at, time)) return true;
   }
   return false;
+}
+
+/** What the obstacle of the next row does right in front of the hero: it acts or is about to, a gate is open, or nothing to say. */
+export function trapAhead(world: World): 'busy' | 'open' | null {
+  const { hog, time } = world;
+  const row = rowAt(world, hog.row + 1);
+  if (row.kind === 'meadow' || !row.trap) return null;
+  const { trap } = row;
+  const x = Math.round(hog.x);
+  const busy = trap.cells.some(({ column, at }) => (column < 0 || column === x) && (isActing(trap, at, time) || omenOf(trap, at, time) > 0));
+  if (busy) return 'busy';
+  if (trap.kind === 'gates' && trap.cells.some(({ column }) => column === x)) return 'open';
+  const { items } = row;
+  return items.some((item) => item.dive && Math.abs(itemX(row, item, time) - x) < item.size / 2 && untilDive(item, time) < DIVE.warn) ? 'busy' : null;
 }
 
 /** A row of gates is a wall, but for the gates that are open. Nobody is ever caught in one: it waits for whoever stands in it. */

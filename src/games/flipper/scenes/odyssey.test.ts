@@ -143,7 +143,7 @@ it.each(['calm', 'classic', 'quick'] as const)('shows the wind that the physics 
   const round = createRound(compile(table, level), 3);
   const { sim } = round;
   round.save = 99;
-  // Two hits open the bag at the first two levels, three at the last one.
+  // Two hits open the bag, at every level.
   const real = sim.step;
   let hits = 0;
   sim.step = () => {
@@ -151,7 +151,7 @@ it.each(['calm', 'classic', 'quick'] as const)('shows the wind that the physics 
     if (round.step === 0) sim.events.push({ type: 'hit', id: 'bag', x: 0, z: 0, speed: 9, ball: null }), hits++;
   };
   while (round.step === 0) round.update();
-  expect(hits).toBe(level === 'quick' ? 3 : 2);
+  expect(hits).toBe(2);
   let [turns, before, since] = [0, 0, 0];
   const seen: number[] = [];
   for (let i = 0; i < 1500; i++) {

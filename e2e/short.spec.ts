@@ -7,7 +7,6 @@ import { DRAWN_LIMIT, Driver } from './driver';
 import { expect, test } from './fixtures';
 import { phone, sizes } from './games';
 import { type Kind, kindOf } from './kinds';
-import { keyOf } from '../src/shell/image';
 import { expectAnswer, holdRounds, pass, roundsOf } from './twins';
 
 const TABLET = { width: 820, height: 1180 };
@@ -22,7 +21,7 @@ const TEST_LIMIT = 180_000;
 /** How each kind of game is checked: a new kind does not compile without its own check. */
 const checks: Readonly<Record<Kind, (page: Page, id: string, view: ReturnType<typeof viewsOf>[number]) => Promise<void>>> = {
   async canvas(page, id, view) {
-    await holdRounds(page, keyOf(id));
+    await holdRounds(page, id);
     let driver = new Driver(page, 'phone', id, view);
     await expectAnswer({
       start: async () => {

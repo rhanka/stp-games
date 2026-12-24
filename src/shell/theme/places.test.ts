@@ -41,7 +41,7 @@ it('shows the letters of the language on the boxes that have some', async () => 
 });
 
 /** Parts that only some choices of an option need: they are chosen among the usual words (startPlan.ts), without pictures. */
-const WITHOUT_PICTURE = ['echecs-apprendre'];
+const WITHOUT_PICTURE = ['echecs-apprendre', 'petit-saut-marche', 'petit-saut-port', 'petit-saut-vallee', 'petit-saut-village'];
 
 it('has a picture for each part of a game, the same in both lights, and no other', () => {
   expect(parts.length).toBeGreaterThan(1);

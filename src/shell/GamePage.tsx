@@ -65,11 +65,19 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   }, [module, session, meta]);
   /** The part that these options need. The round starts once it is there. */
   const part = partOf(module, options);
-  const isReady = part === undefined || openings.part(meta.id, part).value === 'open';
+  const isHere = (value: string | undefined) => value === undefined || openings.part(meta.id, value).value === 'open';
+  const isReady = isHere(part);
+  /** The saved round goes on with its own options, so with its own part, whatever the form shows. */
+  const left = round && { ...options, ...round.options };
+  const leftPart = left && partOf(module, left);
+  const canResume = round ? isHere(leftPart) : isReady;
   const start = () => {
     if (isReady) session.start(options);
   };
-  const resume = () => (round ? session.start({ ...options, ...round.options }, round.position) : start());
+  const resume = () => {
+    if (!round) start();
+    else if (canResume) session.start(left!, round.position);
+  };
   const startAgain = () => {
     saved.forgetRound(meta.id);
     start();
@@ -106,12 +114,13 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   // A round can stop under the finger. The panels of a round have their own guard.
   useSettle(help || inRound ? null : closure ? 'time up' : 'start');
   if (help) {
+    const explained = partOf(module, inRound ? session.options() : left ?? options);
     // The tutorial has its own session, without the rules of a round: it neither uses nor earns minutes.
     return (
       <HowToPlay
         module={module}
         view={options.vue}
-        part={isReady ? part : undefined} // one that is still on its way leaves its place to the first one
+        part={isHere(explained) ? explained : undefined} // one that is still on its way leaves its place to the first one
         playLabel={inRound || round ? texts.resume : texts.play}
         onPlay={() => {
           setHelp(false);
@@ -123,7 +132,9 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     );
   }
   if (inRound) {
-    const rank = levelRank(meta, options);
+    // Those of the round: a saved one can have others than the form.
+    const own = session.options();
+    const rank = levelRank(meta, own);
     return (
       <PlayScreen
         meta={played}
@@ -134,7 +145,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         rank={rank}
         onEasier={() => {
           if (rank?.easier) form.choose(rank.easier.option, rank.easier.value);
-          session.start(form.options.value);
+          session.start({ ...own, ...(rank?.easier && { [rank.easier.option]: rank.easier.value }) });
         }}
         onHelp={() => setHelp(true)}
         onView={(view) => form.choose('vue', view)}
@@ -180,7 +191,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
               {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
               {plan.part && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />}
-              {part !== undefined && <ChosenPart id={meta.id} value={part} />}
+              {leftPart !== undefined && <ChosenPart key="left" id={meta.id} value={leftPart} />}
+              {part !== undefined && part !== leftPart && <ChosenPart key="chosen" id={meta.id} value={part} />}
               {module.kept?.(progress) && <p class="g-kept">{module.kept(progress)}</p>}
               <TimeLeft meta={played} />
             </>
@@ -213,7 +225,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             </button>
           )}
           {round && <button type="button" class="g-round g-main" disabled={!isReady} onClick={startAgain}><Icon name="again" /><span class="visually-hidden">{texts.fromStart}</span></button>}
-          <button type="submit" class="g-play" disabled={!isReady}><Icon name="play" />{round ? texts.resume : texts.play}</button>
+          <button type="submit" class="g-play" disabled={!canResume}><Icon name="play" />{round ? texts.resume : texts.play}</button>
         </div>
       </form>
       <div class="g-panel g-about-game">

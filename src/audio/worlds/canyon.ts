@@ -16,7 +16,7 @@ export const canyon: World = {
   swing: 0.65,
   key: 'A',
   mode: 'blues',
-  gain: 0.48,
+  gain: 0.43,
   tracks: {
     lead: { instrument: 'drive', gain: 0.24, pan: -0.1 },
     guitar: { instrument: 'twang', gain: 0.54, pan: 0.15 },

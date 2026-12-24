@@ -309,10 +309,11 @@ function boulder(w: Pen) {
 }
 /** A rock that sings: two wings, a black foot. Its mouth opens apart. */
 function siren(w: Pen) {
+  const around = w.cut > 1 ? 16 : 24;
   w.use('enamel', BLACK, 2);
-  w.lathe(0, 0, 0, [[0.6, 0], [0.62, 0.08], [0.52, 0.18], [0.4, 0.34], [0.36, 0.42]], 24);
+  w.lathe(0, 0, 0, [[0.6, 0], [0.62, 0.08], [0.52, 0.18], [0.4, 0.34], [0.36, 0.42]], around);
   w.use('satin', CLAY, 1);
-  w.lathe(0, 0.1, 0, [[0.61, 0], [0.62, 0.03], [0.58, 0.06]], 24);
+  w.lathe(0, 0.1, 0, [[0.61, 0], [0.62, 0.03], [0.58, 0.06]], around);
   w.use('stone', COAT, 3);
   w.scaled(1.08, 1.1, 0.95, () => w.lump(0, 0.76, 0, 0.5, 6, 18, 0.05));
   // Two wings, three feathers each, held up as arms.
@@ -338,10 +339,14 @@ const hoop = (count: number, radius: number, y: number) => times(count, (i): Vec
 /** A double axe on its post, the ring of its handle up. */
 function axe(w: Pen) {
   w.use('wood', '5a3420', 2);
-  w.cylinder(0, 0.35, 0, 0.055, 1.5);
+  // On a weak device, few faces: twelve of them stand at the same time.
+  if (w.cut > 1) w.rod([0, -0.4, 0], [0, 1.1, 0], 0.055, 5);
+  else w.cylinder(0, 0.35, 0, 0.055, 1.5);
   w.use('brass', BRONZE, 1);
-  for (const s of [-1, 1]) w.mesh(plate(([[0, 0.12], [0.16, 0.12], [0.34, 0.3], [0.42, 0.1], [0.42, -0.1], [0.34, -0.3], [0.16, -0.12], [0, -0.12]] as const).map(([x, y]) => [s * x, y + 0.92] as const), 0.06, w.cut ? 0 : 0.015));
-  w.tube(hoop(9, 0.09, 1.2), 0.025, 5, true);
+  if (w.cut > 1) w.mesh(plate([[-0.16, 0.8], [0.16, 0.8], [0.34, 0.62], [0.44, 0.92], [0.34, 1.22], [0.16, 1.04], [-0.16, 1.04], [-0.34, 1.22], [-0.44, 0.92], [-0.34, 0.62]], 0.06, 0));
+  else for (const s of [-1, 1]) w.mesh(plate(([[0, 0.12], [0.16, 0.12], [0.34, 0.3], [0.42, 0.1], [0.42, -0.1], [0.34, -0.3], [0.16, -0.12], [0, -0.12]] as const).map(([x, y]) => [s * x, y + 0.92] as const), 0.06, w.cut ? 0 : 0.015));
+  if (w.cut > 1) w.tube(hoop(6, 0.09, 1.2), 0.028, 3, true);
+  else w.tube(hoop(9, 0.09, 1.2), 0.025, 5, true);
 }
 /** The bag where the winds sleep: ox leather, a cord of silver. */
 function bag(w: Pen) {

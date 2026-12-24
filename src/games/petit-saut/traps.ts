@@ -4,7 +4,7 @@
  * they act; all their periods divide the cycle of the traffic.
  */
 import { randomInt, shuffled } from '../../core/random';
-import type { Rhythm } from '../../core/rhythm';
+import { type Rhythm, sinceStart } from '../../core/rhythm';
 import type { Lane, Pace } from './rules';
 
 /**
@@ -38,6 +38,19 @@ export const LEAP = { columns: 4, step: 0.22 } as const;
 /** Rows of a slope, and seconds by which a ball is felt before and after its own row. */
 const SLOPE = 3;
 export const BRIM = 0.1;
+
+/**
+ * Where the fish of `leaps` is: its column, and how far its leap is, from 0 to 1; null while it swims. It is over each column at the middle of the
+ * time when it strikes there.
+ */
+export function leapAt(trap: Trap, time: number): { column: number; done: number } | null {
+  const { cells, way, hot } = trap;
+  const [{ column, at }, next] = cells;
+  const since = sinceStart(trap, at, time);
+  const step = next.at - at;
+  const done = since / (hot + step * (cells.length - 1));
+  return done < 1 ? { column: column + way * ((since - hot / 2) / step), done } : null;
+}
 
 export interface TrapInit {
   pace: Pace;

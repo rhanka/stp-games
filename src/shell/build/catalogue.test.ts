@@ -100,8 +100,14 @@ function read({ method, args }: DrawCall, theme: Theme): { words: string; number
 const same = (a: ReturnType<typeof read>, b: ReturnType<typeof read>) =>
   a.words === b.words && a.numbers.length === b.numbers.length && a.numbers.every((value, i) => Math.abs(value - b.numbers[i]) <= 0.0051);
 
+/** What a halo was before it became one shape: the pictures of the catalogue still have these circles, with the same colours. */
+const circlesOf = (r: Renderer, [x, y, radius, [red, green, blue, strength]]: Parameters<Renderer['circle']>) => {
+  for (let i = 0; i < 26; i++) r.circle(x, y, radius * (1 - i / 26), [red, green, blue, (strength / 26) * (0.5 + (1.5 * i) / 26)]);
+};
 function callsOf(view: { width: number; height: number }, theme: Theme, draw: (r: Renderer) => void) {
   const recorder = createRecordingRenderer(view);
+  const { circle } = recorder;
+  recorder.circle = (...args) => (args[4]?.halo ? circlesOf(recorder, args) : circle(...args));
   draw(Object.assign(recorder, { theme, measureText: (text: string, size: number, options?: Pick<TextOptions, 'weight'>) => estimateWidth(text, size, options?.weight) }));
   return recorder.calls;
 }
@@ -130,6 +136,19 @@ it.each(listed.map((game) => [game.meta.id, game] as const))('shows for %s what 
       const [x, y] = method === 'circle' ? [a, b] : [a + c / 2, b + d / 2];
       if (x > area.x && x < area.x + area.size && y > area.y && y < area.y + area.size) expect(kept).toContain(index);
     });
+  }
+});
+
+it('opens the halos of the two stories into the circles of their pictures', () => {
+  for (const id of ['bac-endormi', 'gare-en-retard']) {
+    const { game: round } = prepareCover(modules[id]);
+    const recorder = createRecordingRenderer(modules[id].meta.view);
+    round.render(Object.assign(recorder, { theme: light }));
+    const halos = recorder.calls.filter(({ method, args }) => method === 'circle' && (args[4] as { halo?: true } | undefined)?.halo);
+    expect(halos.length, id).toBeGreaterThan(0);
+    const [x, y, radius] = halos[0].args as number[];
+    const circles = drawings[id].marks.filter((mark) => mark[0] === 'o' && Math.abs(mark[1] - x) < 0.01 && Math.abs(mark[2] - y) < 0.01 && mark[3] <= radius + 0.01);
+    expect(circles.length, id).toBeGreaterThanOrEqual(26);
   }
 });
 

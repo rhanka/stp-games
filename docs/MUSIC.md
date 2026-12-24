@@ -9,7 +9,8 @@ the engine is loaded apart when a round starts with some sound on, then the one 
 | `score.ts`, `notes.ts` | The score format: texts to notes |
 | `player.ts` | Plays a world beat by beat, and follows the game |
 | `synthesis.ts`, `instruments.ts`, `effects.ts` | The samples of the notes and of the effects |
-| `engine.ts` | The whole of it for the shell: a world, its tension, pause, end, effects |
+| `engine.ts`, `samples.ts` | The whole of it, for the effects and the worlds that it is given: a world, its tension, pause, end, effects |
+| `door.ts` | The engine with the effects and the worlds of this site, for the shell. It says which files are to leave for the design system |
 | `mixer.ts` | Volumes, compressor, ceiling, fades that leave nothing behind |
 | `testing.ts` | An audio context in plain numbers, for the tests |
 | `games/<id>/look.ts` | The world of each game |
@@ -45,7 +46,7 @@ small tune, so that a long rally is not one note repeated.
 | --- | --- | --- |
 | Échecs, Dames | Jardin d’hiver | A piece set down, taken, promoted; a square where nothing can start |
 | Aligne 4 | Jardin d’hiver | A disc that lands in its cell |
-| Petit Saut | Saute-ruisseau; La fanfare des lampions at the market | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
+| Petit Saut | Saute-ruisseau, la danse; Poudreuse in the village, Le boogie du trésor at the harbour, Poussière rouge in the valley, La fanfare des lampions at the market | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
 | Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back; in Le Tour du monde en 80 jours, the whistle of the train and the gong; in L’Odyssée, the winds that come out of their bag, and the water when the ship has put its ball down |
 | Reversi | Jardin d’hiver | A disc set down, with those that it turns |
 | Dix par boîte | La petite horloge | Marbles or a box put down, something taken back or a box opened, ten marbles packed, the right number, a wrong one or a touch refused |
@@ -99,8 +100,9 @@ silent: a rocket, a rail, a light of the maze, the other karts, the end of a cha
 
 ## The worlds
 
-All five are original compositions, written for this project directly in the score format. No existing work, theme or recording was
-transcribed or imitated. The second table has the lively ones, each written for one game or one kind of games.
+All are original compositions, written for this project directly in the score format. No existing work, theme or recording was
+transcribed or imitated. The second table has the lively ones, each written for one game or one kind of games. Three of them have a calmer
+version, `<id>-calme`, slower and without cymbals, made by `calm.ts` from the same file.
 
 | World | Id | Character | Source |
 | --- | --- | --- | --- |
@@ -114,7 +116,10 @@ transcribed or imitated. The second table has the lively ones, each written for 
 | --- | --- | --- | --- |
 | Les néons | `neons` | Electro funk at night: saw lead, slap bass, four on the floor, E minor, 150 | Original, stp-games |
 | Sable et lianes | `rivage` | Surf guitar, brass, steel drum and hand drums, D major, 156 | Original, stp-games |
-| Poussière rouge | `canyon` | Rock shuffle: hot guitar, organ, walking bass, A blues, 142 | Original, stp-games |
+| Poussière rouge | `canyon` | Rock shuffle: hot guitar, organ, walking bass, A blues, 142, calm 112 | Original, stp-games |
+| Saute-ruisseau, la danse | `sautille` | The tunes of Saute-ruisseau with a walking bass, claps and a break, G major, 124 | Original, stp-games |
+| Le boogie du trésor | `abordage` | Rock and roll boogie on twelve bars: guitar, brass, organ, D blues, 158, calm 126 | Original, stp-games |
+| Poudreuse | `poudreuse` | For a descent on skis: fast and bright, zigzag tune, G major, 166, calm 126 | Original, stp-games |
 
 A work of the past is also welcome when its composer died more than a hundred years ago. Write it from the notes themselves, never from
 a modern edition or a recording, and give its title, composer and dates in the table.
@@ -125,7 +130,7 @@ a modern edition or a recording, and give its title, composer and dates in the t
   the key. No eight bars come back identical within ten minutes.
 - Every change waits for the next beat. The notes are written about a quarter of a second ahead, so the wait is one beat at most, plus that.
 - The last lap: when the tension reaches `rise.from`, a short step begins at the next bar, once in a round. Its last chord leads to a higher key, where
-  the form goes on until the end. The three pieces of the race share the same call for it: two short notes and a long one, twice, then a run up under a roll of the snare.
+  the form goes on until the end.
 - A pause is a fade of 0.24 s, then nothing: no note, no timer, no node left in the graph, and the audio hardware rests 0.4 s after the touch.
   The music goes on from the start of the bar that was heard.
 - To go from 2D to 3D and back is the same round: the music does not notice. A round that starts again starts its music again.

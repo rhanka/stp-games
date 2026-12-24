@@ -369,8 +369,6 @@ export const jardin: WorldData = {
   course: { springs: 0.4, traps: ['gates', 'pads'] },
   texts: {
     fr: {
-      name: 'Jardin doré',
-      record: 'au jardin',
       ahead: {
         meadow: 'Prairie devant : un endroit sûr.',
         path: 'Chemin devant : évite les charrettes.',
@@ -381,11 +379,8 @@ export const jardin: WorldData = {
       chapters: { twist: 'Champignons', veil: 'La nuit tombe' },
       giant: 'Hérisson géant',
       splash: 'Plouf ! Tout va bien, ça flotte.',
-      twist: 'Au jardin, le champignon violet te lance par-dessus la rangée suivante.',
     },
     en: {
-      name: 'Golden garden',
-      record: 'in the garden',
       ahead: {
         meadow: 'Meadow ahead: a safe place.',
         path: 'Path ahead: keep clear of the carts.',
@@ -396,7 +391,6 @@ export const jardin: WorldData = {
       chapters: { twist: 'Mushrooms', veil: 'Night is falling' },
       giant: 'Giant hedgehog',
       splash: 'Splash! All is well, it floats.',
-      twist: 'In the garden, the purple mushroom throws you over the next row.',
     },
   },
   light: {

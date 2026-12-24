@@ -297,7 +297,7 @@ stopped; median scores from 448 to 826.
 | Treasure Island | 100 %, 102 s | 100 %, 78 s | 63 %, 126 s | 100 %, 106 s | 54 %, 119 s | 88 %, 85 s | 200, 67 ms |
 | Twenty Thousand Leagues, as built | 100 %, 104 s | 100 %, 72 s | 67 %, 131 s | 96 %, 126 s | 38 %, 94 s | 75 %, 95 s | 167, 50 ms |
 | Eighty Days, as built, 300 rounds | 100 %, 121 s | 100 %, 93 s | 67 %, 172 s | 95 %, 134 s | 33 %, 189 s | 77 %, 165 s | 150, 67 ms |
-| The Odyssey, as built, 300 rounds | 100 %, 92 s | 100 %, 66 s | 68 %, 113 s | 94 %, 83 s | 34 %, 89 s | 60 %, 78 s | 183, 67 ms |
+| The Odyssey, as built, 300 rounds | 100 %, 92 s | 100 %, 67 s | 69 %, 108 s | 92 %, 81 s | 42 %, 87 s | 73 %, 73 s | 183, 67 ms |
 | The Thousand and One Nights | 100 %, 118 s | 100 %, 85 s | 88 %, 145 s | 92 %, 114 s | 63 %, 173 s | 88 %, 122 s | 183, 67 ms |
 | The Book of Tales | 100 %, 84 s | 100 %, 65 s | 67 %, 121 s | 92 %, 90 s | 42 %, 85 s | 79 %, 84 s | 183, 67 ms |
 | The Nine Worlds | 100 %, 91 s | 100 %, 82 s | 75 %, 135 s | 96 %, 94 s | 67 %, 106 s | 96 %, 99 s | 167, 67 ms |
@@ -468,7 +468,7 @@ and the theme change nothing in these counts. The worst pictures:
 | Treasure Island: high, low, plain | 95,889, 35,883, 24,220 | 10,524, 5,190, 3,422 | 35 |
 | Twenty Thousand Leagues: high, low, plain | 99,388, 43,918, 24,190 | 8,986, 5,418, 3,510 | 38, 36, 38 |
 | Eighty Days: high, low, plain | 75,977, 33,823, 21,795 | 9,930, 5,158, 3,586 | 38 |
-| The Odyssey: high, low, plain | 76,323, 37,977, 23,494 | 9,804, 5,032, 3,460 | 36, 36, 37 |
+| The Odyssey: high, low, plain | 76,239, 37,889, 22,459 | 9,804, 5,032, 3,460 | 37, 37, 38 |
 
 Treasure Island in one still picture, before two balls were counted and before the lamps and the trail were made lighter, 360 x 640, software rendering on two cores:
 

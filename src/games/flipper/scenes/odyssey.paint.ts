@@ -3,7 +3,7 @@
  * it from here, one with the painter of the floor in 3D, the other with that of src/games/flipper/flat.ts.
  */
 import type { Color } from '../../../gl/types';
-import { type Point2, triangulate } from '../../../gl3d/shapes';
+import { type Point2, triangulate } from '../../../gl3d/faces';
 import { arcOf, hex, lerp, type Painter, RAD, times, TURN } from '../kit';
 import type { Place } from '../tables/types';
 
