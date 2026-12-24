@@ -31,6 +31,7 @@ export const fr = {
   allAges: 'Tous les âges',
   allShort: 'Tous',
   teens: 'Ados',
+  adults: '15 ans et +', // one line beside « Tout voir » on the narrowest phone
   ages: (from: string, to?: string) => (to ? `De ${from} à ${to} ans` : `À partir de ${from} ans`),
   ageShown: (age: string, count: string) => `${age} : ${count}.`,
 
@@ -86,6 +87,7 @@ export const en: Texts = {
   allAges: 'All ages',
   allShort: 'All',
   teens: 'Teens',
+  adults: '15 and over',
   ages: (from, to) => (to ? `Ages ${from} to ${to}` : `Ages ${from} and up`),
   ageShown: (age, count) => `${age}: ${count}.`,
 

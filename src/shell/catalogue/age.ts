@@ -35,4 +35,4 @@ export function choiceOf(band: Age | undefined): { short: string; name: string }
 }
 
 /** What a band is called over its shelf. */
-export const ageName = (age: Age) => (age === '11-14' ? texts.teens : texts.ages(age.split('-')[0], age.split('-')[1]));
+export const ageName = (age: Age) => (age === '11-14' ? texts.teens : age === '15' ? texts.adults : texts.ages(age.split('-')[0], age.split('-')[1]));
