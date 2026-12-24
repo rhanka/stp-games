@@ -80,7 +80,8 @@ The page asks for a part as soon as it is chosen. "Jouer" waits for it: a round 
 when the connection is back, like a game, a page and the other cards: 0.3 to 1.5 s after its return, at random, so that all the players do not ask at the same second. A connection that comes
 and goes brings one try, then another one 5 s later at the earliest; without another return, nothing asks again but "Réessayer" (`src/shell/loading/connection.ts`), and the worker when it takes the page at a first visit.
 When a button goes away with the focus, the focus goes to the notice (`src/shell/loading/keepFocus.ts`), then to the round. Unverified: whether a screen reader then says the words of the notice twice, as a live region and as the box that has the focus.
-A page without an answer for 20 s says that it takes long, and offers to load the page again; an answer that comes later is still taken. When its files are there but it does not start, the page offers "Réessayer", which tries again in place, and "Recharger la page".
+A page without an answer for 20 s says that it takes long, and offers to load the page again; an answer that comes later is still taken.
+To do, in a small version: when the network blinks and breaks each request, the words and their buttons go away at each automatic try and come back when it fails (measured on 24 December 2026: words at 11.1 s, gone at 16.8 s, words at 19.1 s, gone at 22.6 s, words at 23.1 s). The notice has to stay during an automatic try, and only say that one is under way. When its files are there but it does not start, the page offers "Réessayer", which tries again in place, and "Recharger la page".
 When the device is full, or refuses a file for another reason, the round is played and the part is not kept: it has no mark, so the next version does not look for it.
 
 What the parts and the game share stays in the script of the game. What several parts share, and the game does not, is in a file that is in the list of each of
