@@ -45,5 +45,5 @@ it('holds a round with the rules as they are built', async () => {
     await service.stop();
     rmSync(folder, { recursive: true });
   }
-  expect(store.held.size).toBe(1);
+  expect([...store.held.keys()].map((name) => name.split('-')[0])).toEqual(['copy', 'living']);
 });

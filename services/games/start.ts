@@ -14,7 +14,7 @@ export interface StartInit extends Pick<AppInit, 'trial' | 'origin' | 'tell' | '
   file: string;
   store: Store;
   accountsOn(base: DatabaseSync, changed: () => void): Accounts;
-  /** After a copy was put back. */
+  /** After a copy was put back, or a file that is not proved to be the living one. */
   withdrawAll(base: DatabaseSync): void;
   /** The script of the rules of the rooms. */
   script: string;
@@ -28,6 +28,7 @@ export async function start({ file, store, accountsOn, withdrawAll, script, port
   const codes = new Script(`${script};rooms`).runInContext(createContext(Object.assign(Object.create(null), { Uint8Array }))) as Record<string, RoomCode>;
   const { base, from } = await openBase(file, store, withdrawAll);
   const copies = createCopies({ base, file, store, clock: pageClock, failed: () => tell('copy failed') });
+  if (from === 'old file' || from === 'copy') tell('every yes withdrawn');
   let looks = () => {};
   const accounts = accountsOn(base, () => {
     looks();
@@ -42,7 +43,6 @@ export async function start({ file, store, accountsOn, withdrawAll, script, port
     async stop() {
       await stop();
       await copies.stop();
-      base.close();
     },
   };
 }

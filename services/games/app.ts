@@ -13,7 +13,7 @@ const BODY = 4096;
 const HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 
 /** All that a journal can hold: these words, and nothing of a person, an address, a room or a ticket. */
-export type Event = 'started' | 'stopped' | 'request failed' | 'copy failed';
+export type Event = 'started' | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn';
 
 export interface AppInit {
   accounts: Accounts;
@@ -78,7 +78,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
   server.on('upgrade', (incoming, socket, early) => {
     socket.on('error', () => {});
     const isOurs = incoming.url === '/rooms/ws' && incoming.headers.origin === origin;
-    if (!isOurs || !accept(incoming, socket, early, (link) => rounds.attach(incoming, link))) socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+    if (!isOurs || !accept(incoming, socket, early, (link) => rounds.attach(incoming, link))) socket.end('HTTP/1.1 403 Forbidden\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n');
   });
   server.on('listening', () => tell('started'));
 

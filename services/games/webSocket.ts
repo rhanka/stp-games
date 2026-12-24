@@ -19,7 +19,7 @@ const frame = (kind: number, body: Uint8Array): Buffer => {
 export function accept(request: IncomingMessage, socket: Duplex, early: Buffer, attach: (link: Link) => Guest): boolean {
   const key = request.headers['sec-websocket-key'];
   if (request.headers.upgrade?.toLowerCase() !== 'websocket' || request.headers['sec-websocket-version'] !== '13' || !key) return false;
-  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${createHash('sha1').update(key + GUID).digest('base64')}\r\n\r\n`);
+  socket.write(`HTTP/1.1 101 Switching Protocols\r\nCache-Control: no-store\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${createHash('sha1').update(key + GUID).digest('base64')}\r\n\r\n`);
 
   let closed = false;
   let waiting = early;

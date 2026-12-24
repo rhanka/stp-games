@@ -1,5 +1,6 @@
 // The service on a real port of this machine: cookies, origin, journal, and the WebSocket of Node as the device.
 import { once } from 'node:events';
+import { get, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { build, type Rolldown } from 'vite';
@@ -104,6 +105,23 @@ it('takes a connection from the site alone, and closes with 4003 for whoever has
   expect((await call(cookie, '/api/games/play', { method: 'POST', body: 'x'.repeat(5000) })).status).toBe(413);
   for (const text of ['[', 'null', '3']) expect((await call(cookie, '/api/games/play', { method: 'POST', body: text })).status).toBe(404);
   for (const path of ['/api/games/play', '/api/games/v1/me', '/api/games/v1/friends', '/api/games/unknown', '/elsewhere']) expect((await call(cookie, path)).headers.get('cache-control'), path).toBe('no-store');
+});
+
+it('asks that no answer to the opening of a connection is kept, a yes or a no', async () => {
+  const { people, base, lea } = await start();
+  const cookie = people.open(lea);
+  const [host, port] = base.split(':');
+  for (const [origin, status] of [[ORIGIN, 101], ['http://other.test', 403]] as const) {
+    const asked = get({ host, port, path: '/rooms/ws', headers: { cookie, origin, connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==' } });
+    const response = await new Promise<IncomingMessage>((done, failed) => {
+      asked.on('error', failed).on('response', done).on('upgrade', (answer, socket) => {
+        socket.destroy();
+        done(answer);
+      });
+    });
+    response.resume();
+    expect([response.statusCode, response.headers['cache-control']]).toEqual([status, 'no-store']);
+  }
 });
 
 it('is cut in the middle: both screens close, and a page that comes back to the next service has no seat', async () => {

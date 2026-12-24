@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { TIMES } from './rounds';
+import type { Link } from '../../src/core/net/wire';
+import type { Accounts } from './accounts';
+import { createRounds, TIMES } from './rounds';
 import { createFamilies, GAME, requestOf } from './trial/families';
 import { createPeople } from './trial/people';
 
@@ -318,6 +320,24 @@ describe('accounts that fail', () => {
     await run(3000);
     expect(own.seat.table.value?.seat).toBeDefined();
   });
+});
+
+it('says that nobody waits while the first word of the rooms has not passed: a process that was held, then accounts that fail', () => {
+  let time = 0;
+  let fails = false;
+  let given: Link | null = null;
+  const accounts = { who: () => ({ person: 'lea', session: 's' }), isLive: () => true, agreement: () => { if (fails) throw new Error('No answer'); return 'one'; } } as unknown as Accounts;
+  const rounds = createRounds({
+    accounts, games: [GAME], sign: () => 'ticket', bytes: (length) => new Uint8Array(length), clock: { now: () => time, after: () => () => {} },
+    rooms: { attach: (link) => { given = link; return { message() {}, ended() {} }; }, endRoom() {} },
+  });
+  const { room } = rounds.open(requestOf(''), GAME, 'noe')!;
+  const heard: unknown[] = [];
+  rounds.attach(requestOf(''), { send: (data) => heard.push(data), close: (code) => heard.push(code) }).message(JSON.stringify({ ticket: room, rules: 'r', device: 'd' }));
+  time += TIMES.fresh + 1;
+  fails = true;
+  given!.send('{"seat":1}');
+  expect([heard, rounds.calls('noe')]).toEqual([[1011], {}]);
 });
 
 it('gives the other player the same end, whatever the reason', async () => {

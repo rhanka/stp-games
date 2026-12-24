@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -80,15 +80,61 @@ it('takes the copy before a damaged one, and a new base without any', async () =
   expect((await begin()).from).toBe('nothing');
 });
 
-it('goes on from its own file, and does not put a half-written copy in its place', async () => {
-  const { file, base, people, store } = await begin();
+it('goes on from its own file after an ordinary stop, and does not put a half-written copy in its place', async () => {
+  const { file, people, store, copies } = await begin();
   const { ann, bob } = agree(people);
   const agreement = people.agreement(ann, bob);
-  base.close();
+  await copies.stop();
   writeFileSync(`${file}.part`, 'half');
   const again = await openBase(file, store, withdrawAll);
   expect([again.from, createPeople(again.base).agreement(ann, bob)]).toEqual(['file', agreement]);
   again.base.close();
+});
+
+it('withdraws every yes of a file that is not proved to be the living one', async () => {
+  const { file, people, store, copies } = await begin();
+  const { ann, bob, cookie } = agree(people);
+  await copies.stop();
+  const old = readFileSync(file); // whoever keeps the volume has this
+  const next = await openBase(file, store, withdrawAll);
+  expect(next.from).toBe('file');
+  next.base.exec('UPDATE request SET open = 0'); // the no
+  const later = createCopies({ base: next.base, file, store, clock: createSimulator({ codes: {} }).clock, failed() {} });
+  await later.stop();
+  writeFileSync(file, old);
+  const { base, from } = await openBase(file, store, withdrawAll);
+  const back = createPeople(base);
+  expect([from, back.has(ann), back.agreement(ann, bob), back.who({ headers: { cookie } } as never)]).toEqual(['old file', true, undefined, undefined]);
+  base.close();
+});
+
+it('withdraws every yes after a stop that was not an ordinary one, and when the mark did not reach the store', async () => {
+  for (const how of ['cut', 'cut after a good start', 'the store fails at the end']) {
+    const first = await begin();
+    const { ann, bob } = agree(first.people);
+    let { base } = first;
+    if (how === 'cut after a good start') {
+      await first.copies.stop();
+      ({ base } = await openBase(first.file, first.store, withdrawAll));
+      expect(createPeople(base).agreement(ann, bob), how).toBeDefined();
+    }
+    if (how === 'the store fails at the end') {
+      first.store.state.fails = true;
+      await first.copies.stop();
+      expect(first.failed).toHaveBeenCalled();
+      first.store.state.fails = false;
+    } else base.close();
+    const again = await openBase(first.file, first.store, withdrawAll);
+    expect([again.from, createPeople(again.base).agreement(ann, bob)], how).toEqual(['old file', undefined]);
+    again.base.close();
+  }
+});
+
+it('does not open its file while the store does not answer: an old mark could serve again', async () => {
+  const { file, store, copies } = await begin();
+  await copies.stop();
+  store.state.fails = true;
+  await expect(openBase(file, store, withdrawAll)).rejects.toThrow();
 });
 
 it('does not start from an empty base when the store does not answer', async () => {
@@ -129,5 +175,5 @@ it('copies what is not copied yet before the service stops', async () => {
   const { people, store, copies } = await begin();
   agree(people);
   await copies.stop();
-  expect(store.held.size).toBe(1);
+  expect(store.held.size).toBe(2);
 });

@@ -193,8 +193,14 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
         }
         inner?.ended();
       };
+      /** Whether it has left. */
+      const pass = (data: Data): boolean => {
+        if (closed || !place || !passes(place.round) || closed) return false;
+        link.send(data);
+        return true;
+      };
       const outer: Link = {
-        send: (data) => { if (!closed && place && passes(place.round)) link.send(data); },
+        send: (data) => void pass(data),
         close(code, reason) {
           if (closed) return;
           release();
@@ -212,8 +218,10 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
         inner = rooms.attach({
           send(data) {
             // The first text: the room has given the seat. A return that it has refused has taken nothing.
-            if (!closed && hold.link !== outer && typeof data === 'string') hold.link = outer;
-            outer.send(data);
+            const passed = pass(data);
+            if (hold.link === outer || typeof data !== 'string') return;
+            if (passed && !closed) hold.link = outer;
+            else outer.close(1011, ''); // its place is not told: it comes back by itself
           },
           close(code, reason) {
             if (hold.link === outer && OVER.includes(code)) end(round);
