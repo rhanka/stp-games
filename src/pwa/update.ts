@@ -124,10 +124,19 @@ export function keepBoxes() {
   workers?.controller?.postMessage('boxes');
 }
 
-/** The boxes that this page has already shown: at a first visit, they come before the worker, which has not seen them pass. */
+/** The addresses of the shelves whose boxes this page has loaded. */
+const shelves: string[] = [];
+
+/** Names them to the worker: at a first visit, they come before it, and it has not seen them pass. */
 export function keepSeenBoxes() {
   const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined;
-  workers?.controller?.postMessage({ seen: performance.getEntriesByType('resource').map(({ name }) => name) });
+  workers?.controller?.postMessage({ seen: shelves });
+}
+
+/** The page has loaded the file of a shelf. The worker may have come while it was on its way. */
+export function noteShelf(file: string) {
+  shelves.push(file);
+  keepSeenBoxes();
 }
 
 /** At most one reload for each version: a version that does not take over, or a tab without storage, keeps the notice. */
