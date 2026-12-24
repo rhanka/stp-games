@@ -750,7 +750,7 @@ input.g-field {
   position: absolute;
   bottom: -1.5rem;
   left: 50%;
-  height: min(100% + 3.5rem, 34rem, 145vw);
+  height: min(100% + 3.5rem, 34rem, 125vw);
   pointer-events: none;
   aspect-ratio: .8;
   opacity: 0;

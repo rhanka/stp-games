@@ -9,7 +9,7 @@ const MAP = 1024;
 /** Pixels of a print for its width. */
 const PRINT = 256;
 /** Size of the things of a figure, for those of its box. */
-const ALONE = 0.86;
+const ALONE = 0.92;
 
 function start(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', { powerPreference: 'low-power' });
