@@ -496,3 +496,9 @@ Engine: agents that go their way, a queue of events, a pause to think.
 | Long texts written in both languages, and their voice | Le sentier aux choix |
 | Solid bodies that rest without shaking: nobody has proved it here | La tour de guingois, La catapulte à citrouilles, Le petit pont, Les quilles |
 | Figures in 3D that move well | Cailloux de lune, Belle Joute |
+
+## Known faults, to correct
+
+| Fault | What the player meets | Way out today |
+| --- | --- | --- |
+| At a first visit, a page that begins to load while the worker (`src/pwa/sw.js`) installs, and comes once it is active, stays without a worker: the worker takes the open pages once, when it starts. Seen in Chromium each time that the second page began during the install, 5 times out of 5 | After a reload, a change of language or a second tab in the first moments, the page says that the small games work without a connection. If the connection is then cut, a game not opened yet says that it could not start | Loading the page again repairs it, even without a connection: the files are kept. The tests of `e2e/loading.spec.ts` that load two pages wait for the worker first, so they do not meet this |

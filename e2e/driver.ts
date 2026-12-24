@@ -131,6 +131,12 @@ export async function endLeft(page: Pick<Page, 'evaluate' | 'waitForTimeout'> & 
   keyboard.press = press;
 }
 
+/**
+ * Waits until the first page has the cards of every shelf. The page comes with a part of them: a shelf that waits for the others says that it is busy.
+ * Nothing is busy either before the shelves are drawn, so one look asks for both: shelves, and none of them busy. To call before counting boxes.
+ */
+export const allCardsHere = (page: Page) => expect(page.locator('.shelf:not(:has([aria-busy])) .g-row a.card').first()).toBeAttached();
+
 /** Waits until the screen on show answers to a press, as a player who reads it does: see src/shell/settle.ts. */
 export async function settled(page: Page) {
   // The shell counts from a frame that is asked before this one.
