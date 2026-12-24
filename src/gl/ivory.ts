@@ -20,24 +20,22 @@ export const EDGE = 3;
 export interface Face { readonly face: Color; readonly shine: Color; readonly edge: Color; readonly ring: Color; readonly ink: Color; /** Over the face while it is pressed. */ readonly wash: Color }
 type Faces = Record<'ready' | 'flat' | 'strong', Face>;
 
-/** `gloss`: how much the light shows on the upper edge of a button. */
-function facesOf({ ivory, brass }: Pick<PieceColors, 'ivory' | 'brass'>, gloss = 1): Faces {
+/** The light on the upper edge of a button is white in the house, and has a value of its own for an age. */
+function facesOf({ ivory, brass }: { ivory: Omit<PieceColors['ivory'], 'glint'> & { glint?: Color }; brass: Omit<PieceColors['brass'], 'shine'> & { shine?: Color } }): Faces {
   const flat = mix(ivory.light, ivory.dark, 0.6);
   const pressed = { ivory: withAlpha(ivory.edge, 0.25), brass: withAlpha(brass.edge, 0.25) };
   return {
-    ready: { face: mix(ivory.light, ivory.dark, 0.3), shine: withAlpha([1, 1, 1, 1], 0.7 * gloss), edge: ivory.edge, ring: ivory.ring, ink: ivory.text, wash: pressed.ivory },
+    ready: { face: mix(ivory.light, ivory.dark, 0.3), shine: ivory.glint ?? [1, 1, 1, 0.7], edge: ivory.edge, ring: ivory.ring, ink: ivory.text, wash: pressed.ivory },
     flat: { face: flat, shine: withAlpha(flat, 0), edge: ivory.edge, ring: mix(ivory.ring, flat, 0.35), ink: mix(ivory.text, flat, 0.33), wash: pressed.ivory },
-    strong: { face: mix(brass.light, brass.dark, 0.55), shine: withAlpha([1, 1, 1, 1], 0.5 * gloss), edge: brass.edge, ring: brass.edge, ink: brass.text, wash: pressed.brass },
+    strong: { face: mix(brass.light, brass.dark, 0.55), shine: brass.shine ?? [1, 1, 1, 0.5], edge: brass.edge, ring: brass.edge, ink: brass.text, wash: pressed.brass },
   };
 }
-const FACES = { day: facesOf({ ivory: IVORY.day, brass: BRASS.day }), evening: facesOf({ ivory: IVORY.evening, brass: BRASS.evening }) };
-/** Those of a site dressed for an age, made once for each theme. */
-const dressed = new WeakMap<PieceColors, Faces>();
-function facesFor({ dark, pageButtons }: Theme): Faces {
-  if (!pageButtons) return FACES[dark ? 'evening' : 'day'];
-  let faces = dressed.get(pageButtons);
-  if (!faces) dressed.set(pageButtons, (faces = facesOf(pageButtons, 0.2)));
-  return faces;
+const HOUSE = { day: { ivory: IVORY.day, brass: BRASS.day }, evening: { ivory: IVORY.evening, brass: BRASS.evening } };
+/** Made once for each light, and for each theme of a site dressed for an age. */
+const made = new WeakMap<object, Faces>();
+function facesFor({ dark, pageButtons = HOUSE[dark ? 'evening' : 'day'] }: { dark: boolean; pageButtons?: Parameters<typeof facesOf>[0] }): Faces {
+  if (!made.has(pageButtons)) made.set(pageButtons, facesOf(pageButtons));
+  return made.get(pageButtons)!;
 }
 
 /** `flat`: nothing to do with it now. `strong`: of brass, chosen or the best way on. */
@@ -69,8 +67,9 @@ export function drawButton(r: Renderer, { x, y, width, height }: ButtonBox, look
   r.rect(x, top, width, tall, ring, roundOf(round, 2));
   if (focused) {
     // A dark line and a light one, for the keyboard: they show on any ground.
-    r.rect(x, y, width, height, IVORY.day.text, roundOf(round, 5));
-    r.rect(x + 1.5, y + 1.5, width - 3, height - 3, IVORY.day.light, roundOf(round - 1.5, 2));
+    const { halo, line } = r.theme.pageButtons?.focus ?? { halo: IVORY.day.text, line: IVORY.day.light };
+    r.rect(x, y, width, height, halo, roundOf(round, 5));
+    r.rect(x + 1.5, y + 1.5, width - 3, height - 3, line, roundOf(round - 1.5, 2));
   }
   return top + tall / 2;
 }

@@ -1,6 +1,7 @@
 // The look of the whole site for an age: src/shell/theme/games.css has its values, under :root[data-age].
 import { computed, effect } from '@preact/signals';
 import type { Age } from '../core/ages';
+import type { Color, PieceColors, Theme } from '../gl/types';
 import { chosenAge } from './catalogue/age';
 import { dark } from './colorMode';
 
@@ -12,6 +13,27 @@ export const ageLook = computed(() => (chosenAge.value && DRESSED.includes(chose
 
 /** The look and the light together: a drawing of another one has to be made again. */
 export const lightOf = () => `${ageLook.value ?? ''} ${dark.value}`;
+
+/** They are all in games.css, which the build keeps whole: it has nothing to look for here. */
+const ROLES = '--st-semantic-game-';
+
+/** The theme of a canvas, with the buttons of the age: the same values as those of the page, which writes them as #rrggbb, transparent and rem. */
+export function dressed(theme: Theme): Theme {
+  if (!ageLook.peek()) return theme;
+  const style = getComputedStyle(document.documentElement);
+  const read = (name: string) => style.getPropertyValue(ROLES + name).trim();
+  const color = (name: string) => [1, 3, 5].map((at) => parseInt(read(name).slice(at, at + 2), 16) / 255).concat(1) as unknown as Color;
+  const part = (piece: string, ...own: string[]) => Object.fromEntries([...own, 'light', 'dark', 'edge', 'text'].map((name) => [name, color(`${piece}-${name}`)]));
+  return {
+    ...theme,
+    pageButtons: {
+      ivory: part('ivory', 'glint', 'ring'),
+      brass: { ...part('brass'), shine: read('brass-shine') === 'transparent' ? [0, 0, 0, 0] : color('brass-shine') },
+      focus: { line: color('focus-line'), halo: color('focus-halo') },
+      radius: parseFloat(read('radius-piece')) * parseFloat(style.fontSize),
+    } as unknown as PieceColors,
+  };
+}
 
 /** At once, before any other effect reads the colours: main.tsx calls it first. */
 export function followAge() {

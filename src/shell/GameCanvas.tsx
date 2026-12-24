@@ -7,7 +7,7 @@ import { attachInput } from '../core/input';
 import type { Session } from '../core/session';
 import { GLRenderer, type GLRendererInit } from '../gl/renderer';
 import { readTheme } from '../gl/theme';
-import { lightOf } from './ageLook';
+import { dressed, lightOf } from './ageLook';
 import { dark } from './colorMode';
 import { imageOf } from './image';
 import { MESSAGE_ID } from './components';
@@ -96,7 +96,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
         if (scene && !session.scene) throw new Error(`${meta.id} has a scene but gives no 3D renderer`);
         return new GLRenderer(element, {
           view: meta.view,
-          theme: readTheme(dark.peek()),
+          theme: dressed(readTheme(dark.peek())),
           reducedMotion: motion.matches,
           scene: scene ? session.scene : undefined,
           level: lastRounds.get(session)?.level,
@@ -246,7 +246,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
 
     const stopTheme = effect(() => {
       lightOf();
-      renderer.theme = readTheme(dark.value);
+      renderer.theme = dressed(readTheme(dark.value));
       draw();
     });
 
