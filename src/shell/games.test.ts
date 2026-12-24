@@ -1,8 +1,10 @@
 // Checks every game against the contract, so a game lane gets this for free.
 import { describe, expect, it, vi } from 'vitest';
+import { AGES } from '../core/ages';
 import { CATEGORIES } from '../core/categories';
 import { showsScene } from '../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, HELP_LIMIT, press } from '../core/testing';
+import { isLook, resolveOptions } from '../core/options';
 import { rulesFor } from '../core/words';
 import { FluidRenderer } from '../gl3d/fluid';
 import { ScaledRenderer } from '../gl3d/scaled';
@@ -12,6 +14,7 @@ import { createRecordingRenderer3D } from '../gl3d/testing';
 import { prepareCover } from './catalogue/cover';
 import { toCard } from './build/card';
 import { modules, partNames } from './build/modules';
+import { planStart } from './startPlan';
 
 it('finds games by directory', () => {
   expect(Object.keys(modules).every((id) => /^[a-z0-9-]+$/.test(id))).toBe(true);
@@ -56,6 +59,16 @@ for (const [directory, module] of Object.entries(modules)) {
           expect(other!.when, `${option.id}: chained when`).toBeUndefined();
         }
       }
+    });
+
+    it('says the ages of a look, never of a level', () => {
+      // Whatever is chosen: a level can depend on another option.
+      const plans = [{}, ...(meta.options ?? []).flatMap(({ id, choices }) => choices.map(({ value }) => ({ [id]: value })))].map((chosen) => planStart(meta, resolveOptions(meta, chosen)));
+      const levels = [...plans.map(({ level }) => level), ...(meta.options ?? []).filter(({ id, rungs }) => rungs || id === 'niveau')];
+      for (const level of levels) expect(level?.choices.filter(({ ages }) => ages) ?? [], level?.id).toEqual([]);
+      // The first look is the one of the game: it is for everybody.
+      for (const { choices, default: usual } of (meta.options ?? []).filter(isLook)) expect(choices[0]).toEqual({ value: usual, label: choices[0].label });
+      for (const age of AGES) expect(resolveOptions(meta, resolveOptions(meta), age), 'what is chosen wins').toEqual(resolveOptions(meta));
     });
 
     // The level itself is in the tests of the game: this file names no game, so a new one never edits it.
