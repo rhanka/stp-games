@@ -19,8 +19,9 @@ const KEPT = { half: 1.35, share: 0.88 };
 export interface Eye {
   s: number;
   d: number;
-  /** Where the machine is across the road: the eye comes after it. */
+  /** Where the machine is across the road and over it: the eye comes after it. */
   own: number;
+  high: number;
   heading: number;
   dip: number;
   rise: number;
@@ -41,7 +42,7 @@ function headingAt(track: Track, s: number): number {
 }
 const turned = (angle: number) => angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI));
 
-export const createEye = (): Eye => ({ s: 0, d: 0, own: 0, heading: 0, dip: 0, rise: 0, rush: 0, lag: 0, lean: 0, shake: 0, clock: 0, fresh: true });
+export const createEye = (): Eye => ({ s: 0, d: 0, own: 0, high: 0, heading: 0, dip: 0, rise: 0, rush: 0, lag: 0, lean: 0, shake: 0, clock: 0, fresh: true });
 
 export function followKart(eye: Eye, track: Track, kart: Kart, events: readonly RaceEvent[], seat: number, dt: number): void {
   const { back, up } = EYE.tall;
@@ -54,6 +55,7 @@ export function followKart(eye: Eye, track: Track, kart: Kart, events: readonly 
   }
   eye.s = kart.s;
   eye.own = kart.d;
+  eye.high = kart.y;
   eye.d = approach(eye.d, kart.d * 0.86, 9, dt);
   eye.heading += turned(heading - eye.heading) * (1 - Math.exp(-7.5 * dt));
   eye.dip = approach(eye.dip, clamp(kart.wet > 0 ? dip + (track.fork?.deep ? 0.6 : 0.26) : dip, -0.5, 0.75), flown ? 4 : 6, dt);
@@ -140,12 +142,17 @@ export function createEyeCamera(size: { width: number; height: number }): EyeCam
       sight.z = z;
       sight.lookX = away;
       sight.lookZ = -right;
-      // The lens goes to the side when the machine comes to the edge.
-      placeAt(place, track, eye.s, eye.own);
-      const deep = -(own.view[2] * place.x + own.view[6] * place.y + own.view[10] * place.z + own.view[14]);
-      const across = (own.projection[0] * (own.view[0] * place.x + own.view[4] * place.y + own.view[8] * place.z + own.view[12])) / deep;
-      const most = Math.max(0, KEPT.share - (own.projection[0] * KEPT.half) / deep);
-      aside = approach(aside, (across - clamp(across, -most, most)) * (1 - front), 20, Math.max(0, eye.clock - looked));
+      // On a tall screen the lens goes to the side when the machine comes to the edge. At once when one asked for less motion.
+      let goal = 0;
+      if (tall > 0) {
+        placeAt(place, track, eye.s, eye.own);
+        const seen = (row: number) => own.view[row] * place.x + own.view[row + 4] * (place.y + eye.high) + own.view[row + 8] * place.z + own.view[row + 12];
+        const scale = own.projection[0] / -seen(2);
+        const most = Math.max(0, KEPT.share - scale * KEPT.half);
+        goal = (scale * seen(0) - clamp(scale * seen(0), -most, most)) * (1 - front);
+      }
+      if (eye.clock < looked) aside = 0; // another eye: that of the podium
+      aside = calm ? goal : approach(aside, goal, 20, Math.max(0, eye.clock - looked));
       looked = eye.clock;
       own.projection[8] = aside;
       sight.wide = Math.tan(field / 2) * Math.max(aspect, view.width / view.height) * (1.1 + Math.abs(aside));

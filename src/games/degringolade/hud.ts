@@ -14,12 +14,13 @@ import type { Texts } from './texts';
 
 const WHITE = hex(0xffffff);
 const INK = hex(0x0b0a1e);
-const SHADE = withAlpha(INK, 0.42);
+/** Under a button: dark enough for white letters on sand, on foam and on water. */
+const DISC = withAlpha(INK, 0.62);
 export const CORAL = hex(0xff4f45);
 
 /** Letters with a dark edge all around and their shade under them: they read on anything. */
-function edged(r: Renderer, text: string, x: number, y: number, size: number, color: Color, how: { align?: 'left' | 'center' | 'right'; weight?: 'title' | 'label' }, dark = 0.75): void {
-  for (const [dx, dy] of [[0.045, 0.06], [-0.04, 0], [0.02, -0.04]]) r.text(text, x + size * dx, y + size * dy, size, withAlpha(INK, dark), how);
+function edged(r: Renderer, text: string, x: number, y: number, size: number, color: Color, how: { align?: 'left' | 'center' | 'right'; weight?: 'title' | 'label' }): void {
+  for (const [dx, dy] of [[0.045, 0.06], [-0.04, 0], [0.02, -0.04]]) r.text(text, x + size * dx, y + size * dy, size, withAlpha(INK, 0.75), how);
   r.text(text, x, y, size, color, how);
 }
 /** Never under 12 CSS pixels. */
@@ -91,7 +92,7 @@ function drawIcon(r: Renderer, id: GadgetId, x: number, y: number, k: number): v
 export function drawButtons(r: Renderer, texts: Texts, { buttons, touched }: Wheel, kart: Kart): void {
   const { use, slide } = buttons;
   const round = ({ x, y, r: radius }: Button, color: Color) => {
-    r.circle(x, y, radius, SHADE);
+    r.circle(x, y, radius, DISC);
     r.circle(x, y, radius, color, { stroke: 2 });
   };
   if (kart.gadget) {
@@ -113,7 +114,7 @@ export function drawButtons(r: Renderer, texts: Texts, { buttons, touched }: Whe
   if (!touched) return; // the button of the slide is for thumbs
   const stage = kart.slide !== 0 ? stageOf(kart.charge) : 0;
   round(slide, withAlpha(stage ? STAGES[stage] : WHITE, stage ? 0.9 : 0.28));
-  edged(r, texts.slide, slide.x, slide.y, readable(r, 13), withAlpha(WHITE, 0.9), { weight: 'label' }, 0.45);
+  edged(r, texts.slide, slide.x, slide.y, readable(r, 13), WHITE, { weight: 'label' });
 }
 
 export function drawCount(r: Renderer, texts: Texts, free: Area, time: number): void {
