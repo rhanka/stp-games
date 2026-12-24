@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'preact/hooks';
 import type { GameInstance, GameMeta } from '../core/contract';
+import { lacksLook, skinOf } from '../core/parts';
 import type { Session, SessionState } from '../core/session';
 import type { Voice } from '../voice/voice';
 import { Capsule } from './Capsule';
@@ -80,7 +81,7 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, onHelp,
           {phase !== 'ended' && (
             <>
               <button type="button" class="g-round" onClick={session.pause}><Icon name="pause" /><span class="visually-hidden">{texts.pause}</span></button>
-              <Capsule meta={meta} game={game} onAgain={message.again} />
+              <Capsule meta={meta} game={game} plain={skinOf({ meta }, session.options()) !== undefined && !lacksLook(game)} onAgain={message.again} />
               {voice && <ListenButton voice={voice} />}
               <button
                 type="button"

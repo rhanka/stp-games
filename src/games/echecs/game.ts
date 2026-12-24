@@ -20,7 +20,7 @@ import {
   describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName, texts,
 } from './texts';
 import { drawDrag, drawFlat, drawOver, type Scene } from './view';
-import { createView3D, type View3D } from './view3d';
+import { createView3D, type Skin, type View3D } from './view3d';
 
 /** Seconds. */
 const MOVE_TIME = 0.2;
@@ -107,7 +107,7 @@ export class ChessGame implements GameInstance, Scene {
     this.turnsBoard = this.human === null && plateau === 'tourne';
     this.bottom = this.human ?? (this.turnsBoard ? this.match.turn : WHITE);
     this.lastFocus = squareFrom(this.bottom === WHITE ? 'e2' : 'e7');
-    const solid = createView3D(this, camera !== 'haut');
+    const solid = createView3D(this, camera !== 'haut', ctx.skin as Skin | undefined);
     this.solid = solid;
     if (vue !== '3d') solid.camera.show('2d', true);
     this.view = {

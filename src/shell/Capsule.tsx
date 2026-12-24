@@ -5,12 +5,14 @@ import { sidesOf } from './theme/sides';
 interface CapsuleProps {
   meta: Pick<GameMeta, 'id' | 'title'>;
   game: Pick<GameInstance, 'score' | 'turn' | 'robot' | 'chapter'>;
+  /** In a look of its own, the game has plain pieces: they do not smile. */
+  plain?: boolean;
   /** Shows the message of the moment again. */
   onAgain(): void;
 }
 
 /** At the top of a round: the name of the game, whole, or the step that the round has reached, with who plays or the score. */
-export function Capsule({ meta, game, onAgain }: CapsuleProps) {
+export function Capsule({ meta, game, plain, onAgain }: CapsuleProps) {
   const score = game.score.value;
   const turn = game.turn?.value;
   const chapter = game.chapter?.value;
@@ -25,9 +27,9 @@ export function Capsule({ meta, game, onAgain }: CapsuleProps) {
         </>
       ) : (
         <>
-          <Token id={meta.id} side={0} now={turn === 0} robot={game.robot === 0} />
+          <Token id={meta.id} side={0} now={turn === 0} robot={game.robot === 0} plain={plain} />
           {name}
-          <Token id={meta.id} side={1} now={turn === 1} robot={game.robot === 1} />
+          <Token id={meta.id} side={1} now={turn === 1} robot={game.robot === 1} plain={plain} />
         </>
       )}
       <span class="visually-hidden">. {texts.again}</span>
@@ -36,13 +38,13 @@ export function Capsule({ meta, game, onAgain }: CapsuleProps) {
 }
 
 /** One of the two players. Who plays has a ring and a dark ground; the hidden status says it in words. */
-function Token({ id, side, now, robot }: { id: string; side: 0 | 1; now: boolean; robot: boolean }) {
+function Token({ id, side, now, robot, plain }: { id: string; side: 0 | 1; now: boolean; robot: boolean; plain?: boolean }) {
   const [light, shade] = sidesOf(id)[side];
   return (
     <span class={now ? 'g-token g-now' : 'g-token'} aria-hidden="true">
       <svg viewBox="0 0 64 84" style={{ '--c': light, '--s': shade }}>
         <use href={robot ? '#robot' : '#pawn-l'} />
-        {!robot && <use href="#f-smile" x="16" y="9" width="32" height="32" />}
+        {!robot && !plain && <use href="#f-smile" x="16" y="9" width="32" height="32" />}
       </svg>
     </span>
   );
