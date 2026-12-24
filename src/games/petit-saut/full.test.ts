@@ -106,6 +106,31 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
     }
   });
 
+  it('shows what comes from the sides in time to hop back, from every column and at the fastest pace', () => {
+    const { world, view, draw } = open(slant, WORLDS[0], 1, 40);
+    ensureRows(world, 160);
+    const fastest = Math.max(...world.rows.map((row) => (row.kind === 'path' ? Math.abs(row.velocity) : 0)));
+    const at: MutableVec3 = [0, 0, 0];
+    const seconds: number[] = [];
+    for (let column = 0; column < COLUMNS; column++) {
+      world.hog.x = column;
+      for (let i = 0; i < 60; i++) view.follow(0.1);
+      const { camera } = draw(PHONES[1].free);
+      for (const side of [-1, 1]) {
+        // On the next row, from the hero to the side of the screen.
+        let reach = 0;
+        for (; reach < COLUMNS; reach += 0.05) {
+          project(camera!, column + side * reach, 0.4, -41, at);
+          if (at[0] < PHONES[1].left || at[0] > PHONES[1].right) break;
+        }
+        seconds.push((reach - 0.3) / fastest);
+      }
+    }
+    expect(fastest).toBeGreaterThan(3);
+    // Four hops of 0.15 s.
+    expect(Math.min(...seconds)).toBeGreaterThan(0.6);
+  });
+
   it('stays inside the budget of the big pixels: what is off the screen is not drawn', () => {
     let [most, where] = [0, ''];
     for (const data of WORLDS) {
