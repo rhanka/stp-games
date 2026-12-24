@@ -100,8 +100,12 @@ export interface TileGame {
 
 /** Levels in one round. */
 export const STAGE = 3;
-/** Positions looked at in one step of 1/60 s: a phone needs less than 4 ms for them. */
-const PER_STEP = 260;
+/**
+ * Positions looked at in one step of 1/60 s. A count and not a time: two rounds of one seed stay the same. With 260, on a processor slowed six times and the
+ * longest board of Les caisses au quai (6350 positions, 4 January 2027), the second after a move fell from 43 images to between 2 and 13, with one of 402 ms.
+ * With 60, none lasts more than 100 ms, and the hint of that board, the longest to come, is there after about 1.6 s.
+ */
+const PER_STEP = 60;
 const JOY = 1.5;
 const SURE = 20;
 
