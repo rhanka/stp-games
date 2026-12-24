@@ -12,9 +12,9 @@ import type { GameCard } from './card';
 import { GameBox } from './GameBox';
 import { EducationalIcon } from './GameTags';
 import { ageName, suits } from './age';
-import { arrange, inCategory, labelsOf, unseen } from './organise';
+import { arrange, hasOrder, inCategory, labelsOf, unseen } from './organise';
 import { preferences, type Sort, SORTS } from './preferences';
-import { category, educationalOnly, onlyAge, query, resetSearch } from './query';
+import { category, educationalOnly, onlyAge, ourOrder, query, resetSearch } from './query';
 import { texts } from './texts';
 
 const sortLabels: Record<Sort, string> = { ...texts.sorts, rating: ratingTexts.sort };
@@ -25,7 +25,10 @@ export function SearchView({ games }: { games: readonly GameCard[] }) {
   const label = category.value;
   const age = onlyAge.value;
   const starsOf = (gameId: string) => ratings.get(gameId)?.stars ?? 0;
-  const { groups, count } = arrange(games.filter(({ meta }) => inCategory(meta, label) && suits(meta, age)), query.value, state.value, educationalOnly.value, starsOf);
+  // The list goes on from the shelf of the age: the same order, under a word of its own.
+  const canOrder = hasOrder(games, age);
+  const isOurs = canOrder && ourOrder.value && state.value.sort === 'name';
+  const { groups, count } = arrange(games.filter(({ meta }) => inCategory(meta, label) && suits(meta, age)), query.value, state.value, educationalOnly.value, starsOf, isOurs ? age : undefined);
   const marked = unseen(games, state.value, Date.now()); // of all the games, whatever is found
   const [news, setNews] = useState('');
   const page = useRef<HTMLElement>(null);
@@ -102,9 +105,33 @@ export function SearchView({ games }: { games: readonly GameCard[] }) {
         </div>
         <fieldset class="g-strip">
           <legend>{texts.sort}</legend>
+          {canOrder && (
+            <label class="g-choice">
+              <input
+                type="radio"
+                name={`${id}-sort`}
+                value="ours"
+                checked={isOurs}
+                onChange={() => {
+                  ourOrder.value = true;
+                  preferences.setSort('name');
+                }}
+              />
+              <span class="g-chip">{texts.ourOrder}<Tick /></span>
+            </label>
+          )}
           {SORTS.map((sort) => (
             <label key={sort} class="g-choice">
-              <input type="radio" name={`${id}-sort`} value={sort} checked={state.value.sort === sort} onChange={() => preferences.setSort(sort)} />
+              <input
+                type="radio"
+                name={`${id}-sort`}
+                value={sort}
+                checked={state.value.sort === sort && !isOurs}
+                onChange={() => {
+                  ourOrder.value = false;
+                  preferences.setSort(sort);
+                }}
+              />
               <span class="g-chip">{sortLabels[sort]}<Tick /></span>
             </label>
           ))}

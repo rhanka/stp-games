@@ -68,6 +68,14 @@ last column says what is missing. "Level to begin with" is in the order of the b
 
 The bands are wide: 3 and up on Sudoku and Tuiles jumelles means from about 4 or 5 years, with somebody beside the child.
 
+## The order of a shelf
+
+`src/core/ageOrder.ts` holds the order of the games on the shelf of an age, once: only "Ados" has one. It comes from the subject, the pace and the tone of each game, and is not measured with players.
+A new game that is not in it comes after those that are, by name: it never disappears. An age without an order has its games by name, those whose box looks right first.
+
+The search opened by "Tout voir" goes on in the same order, under a word of its own among the sorts, "Notre choix": "Nom" stays alphabetical. Another sort chosen there wins, on the shelf too, until
+the end of the visit. Nothing new is written on the device: a sort by name that was kept, chosen or not, begins the next visit in our order for that shelf.
+
 ## In a game
 
 ```ts

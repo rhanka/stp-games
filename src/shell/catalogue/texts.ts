@@ -38,6 +38,7 @@ export const fr = {
   search: 'Rechercher',
   allGames: 'Tous les jeux',
   sort: 'Trier par',
+  ourOrder: 'Notre choix',
   sorts: { name: 'Nom', recent: 'Joués récemment', category: 'Catégorie' },
   otherGames: 'Autres jeux',
   /** In display order. The last two come from the number of players, and from a game without a category. */
@@ -91,6 +92,7 @@ export const en: Texts = {
   search: 'Search',
   allGames: 'All games',
   sort: 'Sort by',
+  ourOrder: 'Our choice',
   sorts: { name: 'Name', recent: 'Recently played', category: 'Category' },
   otherGames: 'Other games',
   categories: { escape: 'Escape rooms', reflexion: 'Thinking', grilles: 'Grids and words', plateaux: 'Board games', pousser: 'Push, slide, turn', adresse: 'Skill', memoire: 'Memory', calcul: 'Numbers', cartes: 'Cards', two: 'For two players', others: 'Others' },

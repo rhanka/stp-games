@@ -248,6 +248,35 @@ test.describe('without a worker', () => {
   });
 });
 
+test.describe('the shelf of an age with an order of ours', () => {
+  test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+
+  test('goes on in the search in the same order, until the player takes another sort', async ({ page }) => {
+    await page.goto('./');
+    await allBoxes(page);
+    const shelf = page.getByRole('region', { name: 'Ados', exact: true });
+    await page.locator('.g-age .g-chip', { hasText: 'Ados' }).tap();
+    const order = await shelf.locator('a.card h3').allTextContents();
+    expect(order[0]).toBe('Gomme brûlée');
+    await settled(page);
+    await shelf.getByRole('link', { name: /Tout voir/ }).tap();
+    const sort = (name: string) => page.getByRole('radio', { name, exact: true });
+    await expect(sort('Notre choix')).toBeChecked();
+    const all = await titles(page).allTextContents();
+    expect(all.slice(0, order.length)).toEqual(order);
+    expect(all.length).toBeGreaterThan(order.length);
+    await new Driver(page, 'phone', 'catalogue').expectNoOverflow('search of an age, in our order');
+    await page.screenshot({ path: 'e2e-output/screenshots/search-ados-phone.png' });
+    await settled(page);
+    await page.locator('.g-choice', { has: sort('Nom') }).tap();
+    const byName = [...all].sort((a, b) => a.localeCompare(b, 'fr'));
+    await expect(titles(page)).toHaveText(byName);
+    await expect(sort('Notre choix')).not.toBeChecked();
+    await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
+    await expect(shelf.locator('a.card h3').first()).not.toHaveText('Gomme brûlée');
+  });
+});
+
 test.describe('catalogue on a desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 

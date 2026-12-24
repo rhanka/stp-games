@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import type { GameLook } from '../../core/look';
 import { version } from '../../../package.json';
-import { AGES } from '../../core/ages';
+import { type Age, AGES } from '../../core/ages';
+import { AGE_ORDER } from '../../core/ageOrder';
 import { WORLDS } from '../../audio/worlds/testing';
 import { charactersOf, placeOf, isHeardIn, worldOf } from '../look';
 import { lookOf, unsaid } from './looks';
@@ -60,6 +61,17 @@ it('says that a box looks right only for ages of the game, each one once', () =>
     expect(ages, path).toEqual(expect.arrayContaining([...looksFor]));
     expect(new Set(looksFor).size, path).toBe(looksFor.length);
   }
+});
+
+it('orders the shelf of an age with games of that age, each one once, and gives each card its place', () => {
+  const looks = Object.fromEntries(written);
+  for (const [age, order] of Object.entries(AGE_ORDER) as [Age, readonly string[]][]) {
+    expect(order.filter((id) => !looks[id]?.ages?.includes(age)), age).toEqual([]); // a game that has gone, or of another age
+    expect(new Set(order).size, age).toBe(order.length);
+    expect(order.map((id) => lookOf(id).places?.[age]), age).toEqual(order.map((_, index) => index));
+  }
+  expect(written.filter(([, look]) => look.places)).toEqual([]);
+  expect(lookOf('unknown').places).toBeUndefined();
 });
 
 it('says for which ages every game is: side by side, because its box shows one range', () => {

@@ -91,6 +91,14 @@ export function shelfLabels(meta: CardMeta): string[] {
   return own.length > 0 ? all.filter((label) => !LARGER.includes(label)) : all;
 }
 
+/** Whether we have an order for the games of this age, that a sort by name would hide. */
+export const hasOrder = (games: readonly GameCard[], age: Age | undefined) => !!age && games.some(({ meta }) => meta.look?.places?.[age] !== undefined);
+/** In that order, then the games that have no place in it, as they were. */
+export const inOrder = (games: readonly GameCard[], age: Age): GameCard[] => {
+  const place = ({ meta }: GameCard) => meta.look?.places?.[age] ?? games.length + 1000;
+  return [...games].sort((a, b) => place(a) - place(b));
+};
+
 /** The game shown at the top of the catalogue: another one each week, the same for everybody, without asking any server. */
 export function pickFeatured(games: readonly GameCard[], now: number): GameCard | undefined {
   const byId = [...games].sort((a, b) => (a.meta.id < b.meta.id ? -1 : 1));
@@ -147,10 +155,13 @@ export function arrange(
   { pinned, sort, played }: Preferences,
   educationalOnly = false,
   starsOf: (gameId: string) => number = () => 0,
+  /** The age whose order of ours stands in place of the names. */
+  ordered?: Age,
 ): Arrangement {
   const found = games
     .filter(({ meta }) => matches(meta, query) && (!educationalOnly || isEducational(meta)))
     .sort((a, b) => a.meta.title.localeCompare(b.meta.title, locale()));
+  if (ordered && sort === 'name') found.splice(0, found.length, ...inOrder(found, ordered));
   const first = pinned.flatMap((id) => found.find(({ meta }) => meta.id === id) ?? []);
   const others = found.filter((game) => !first.includes(game));
 
@@ -190,15 +201,17 @@ const ALONE = CATEGORIES.filter((category) => 'alone' in category).map(({ id }) 
 /**
  * The rows of the first page: the new games, the pinned ones, then the categories, in the order chosen by the player inside each one. A new or a pinned game
  * also keeps its place in its categories, so that nothing moves under the finger that pins it. With an age, its games have the first row and come first in
- * every other one; no game leaves its rows.
+ * every other one; no game leaves its rows. `ours`: the player has chosen no other sort, so that an age that has an order of ours is in it.
  */
-export function shelves(games: readonly GameCard[], preferences: Preferences, starsOf?: (gameId: string) => number, age?: Age): ShelfRow[] {
+export function shelves(games: readonly GameCard[], preferences: Preferences, starsOf?: (gameId: string) => number, age?: Age, ours = true): ShelfRow[] {
   const sort = preferences.sort === 'category' ? 'name' : preferences.sort;
   const sorted = arrange(games, '', { ...preferences, pinned: [], sort }, false, starsOf).groups.flatMap((group) => group.games);
   // Those whose box looks its age before the others.
   const fits = ({ meta }: GameCard) => (suits(meta, age) ? 1 + Number(!!age && !!meta.look?.looksFor?.includes(age)) : 0);
   if (age) sorted.sort((a, b) => fits(b) - fits(a));
-  const fit = age ? sorted.filter(fits) : [];
+  const suited = age ? sorted.filter(fits) : [];
+  const isOurs = ours && sort === 'name' && hasOrder(suited, age);
+  const fit = isOurs ? inOrder(suited, age!) : suited;
   const pinned = preferences.pinned.flatMap((id) => sorted.find(({ meta }) => meta.id === id) ?? []);
   const rows = labelsOf(games).map((label): ShelfRow => {
     const members = sorted.filter(({ meta }) => shelfLabels(meta).includes(label));
@@ -225,5 +238,5 @@ export function shelves(games: readonly GameCard[], preferences: Preferences, st
     { id: 'pinned' as const, title: texts.pinned, games: pinned, total: pinned.length, more: null },
     ...rows.filter((row) => small.length < 2 || !small.includes(row)),
   ].filter(({ total }) => total > 0).map((row) =>
-    row.id === 'pinned' || row.total <= ROW_LIMIT ? row : { ...row, games: short(row.games), more: row.title });
+    row.id === 'pinned' || row.total <= ROW_LIMIT ? row : { ...row, games: row.id === 'age' && isOurs ? row.games.slice(0, ROW_LIMIT) : short(row.games), more: row.title });
 }
