@@ -49,6 +49,8 @@ export interface State {
   readonly useful: boolean;
   /** Seconds before it when its touch may have come: see `touch`. */
   readonly slack: number;
+  /** When the friends are down again, for a touch that came in the moment while they were still in the air: they jump again at once. */
+  readonly landing: number | null;
   /** What was already said of the rope that comes: nothing, that it comes, or its note. */
   readonly told: 0 | 1 | 2;
   /** Ropes that touched the feet in this tune, and jumps in a row now. */
@@ -79,7 +81,7 @@ export function changeOf({ level, tune, note, step }: State): -1 | 0 | 1 {
 /** The friends who jump: one more for each tune, all of them at the last one. */
 export const jumpersOf = ({ tune }: State): number => Math.min(tune, TUNES.length - 1) + 1;
 
-const STILL = { step: 'wait', time: 0, pass: 0, jump: -Infinity, useful: true, slack: 0, told: 0, run: 0 } as const;
+const STILL = { step: 'wait', time: 0, pass: 0, jump: -Infinity, useful: true, slack: 0, landing: null, told: 0, run: 0 } as const;
 /** How long the rope waits at the feet now. */
 export const lateOf = ({ level, again }: State): number => MOMENT[level].late + Math.min(KINDEST, KINDER * Math.max(0, again - 1));
 export const start = (level: Level, stars: readonly number[] = []): State =>
@@ -106,6 +108,9 @@ function played(state: State): Step {
   return { state: { ...state, note: note + 1, again: 0, run: run + 1, useful: true, step: 'sung', stars: [...stars, starsFor(trips)] }, events: [...events, { kind: 'sung' }] };
 }
 
+/** No jump can begin: the friends are in the air, or get their breath back after a jump for nothing. */
+const isBusy = ({ time, jump, useful }: State): boolean => time < jump + AIR + (useful ? 0 : REST);
+
 /** Whether a jump that began at `jump` is over the rope that passes at `pass`. */
 const isOver = ({ level, jump, slack, pass }: State): boolean => jump >= pass - MOMENT[level].early - slack;
 
@@ -118,7 +123,11 @@ export function touch(state: State, picture = 0): Step {
   if (step === 'done') return { state, events: [] };
   if (step === 'sung') return { state: { ...STILL, level, tune: tune + 1, note: 0, trips: 0, again: 0, stars: state.stars, step: tune + 1 < TUNES.length ? 'wait' : 'done' }, events: [] };
   if (step === 'wait') return { state: { ...state, ...STILL, step: 'turn', pass: LEAD * periodOf(level, note) }, events: [] };
-  if (time < jump + AIR + (useful ? 0 : REST)) return { state, events: [] };
+  if (isBusy(state)) {
+    // The ground is lit: this touch counts, and its jump begins on landing. The notes that come two by two stay quick.
+    const kept = useful && state.landing === null && time >= pass - MOMENT[level].early - picture;
+    return { state: kept ? { ...state, landing: jump + AIR } : state, events: [] };
+  }
   const jumps: State = { ...state, jump: time, useful: false, slack: picture };
   const events: Event[] = [{ kind: 'jump' }];
   if (time < pass) return { state: jumps, events };
@@ -132,6 +141,11 @@ export function advance(state: State, seconds: number): Step {
   const events: Event[] = [];
   const end = state.time + seconds;
   while (now.step === 'turn') {
+    if (now.landing !== null) {
+      if (now.landing > end) break;
+      events.push({ kind: 'jump' });
+      now = { ...now, jump: now.landing, useful: false, slack: 0, landing: null };
+    }
     const { told, pass, level, tune, note } = now;
     const at = told === 0 ? pass - MOMENT[level].early : told === 1 ? pass : pass + lateOf(now);
     if (at > end) break;
@@ -164,9 +178,9 @@ export function turnOf({ level, step, time, pass, note }: State): number {
   const left = (pass - time) / period;
   return left <= 0 ? 1 : 1 - (left % 1 || 1);
 }
-/** Whether a touch now is a jump over the rope: the ground lights, which says it without any motion. */
+/** Whether a touch now is a jump over the rope, or one already is: the ground lights, which says it without any motion. It stays dark for who has just jumped for nothing. */
 export const isMoment = (state: State): boolean =>
-  state.step === 'turn' && state.time >= state.pass - MOMENT[state.level].early && state.time <= state.pass + lateOf(state);
+  state.step === 'turn' && state.time >= state.pass - MOMENT[state.level].early && state.time <= state.pass + lateOf(state) && (state.useful || isOver(state) || !isBusy(state));
 /** From 0 to 1 while the rope comes, for an arc that fills where nothing may move: it is full when the rope is at the feet. */
 export const comingOf = ({ level, step, time, pass, note }: State): number =>
   (step === 'turn' ? Math.min(1, Math.max(0, 1 - (pass - time) / periodOf(level, note))) : 0);
@@ -179,12 +193,14 @@ export function heightOf({ time, jump }: State): number {
 /** A round that is kept: the level, the stars of the tunes that were played, then in the tune that goes on the notes, the ropes at the feet and those at this note, "1|323.12.3.1". */
 export const savedOf = ({ level, stars, step, note, trips, again }: State): string => {
   const [notes, ropes, here] = step === 'sung' ? [0, 0, 0] : [note, Math.min(trips, 9), Math.min(again, 9)];
-  return stars.length === TUNES.length || stars.length + notes + ropes === 0 ? '' : `${LEVELS.indexOf(level)}|${stars.join('')}.${notes}.${ropes}.${here}`;
+  return stars.length + notes + ropes === 0 ? '' : `${LEVELS.indexOf(level)}|${stars.join('')}.${notes}.${ropes}.${here}`;
 };
 export function resume(text: string): State | null {
-  const found = /^([012])\|([123]*)\.(\d|[1-9]\d)\.(\d)\.(\d)$/.exec(text);
+  const found = /^([012])\|([123]{0,6})\.(\d|[1-9]\d)\.(\d)\.(\d)$/.exec(text);
   if (!found) return null;
   const [level, note, trips, again] = [LEVELS[Number(found[1])], Number(found[3]), Number(found[4]), Number(found[5])];
   const state = start(level, [...found[2]].map(Number));
-  return state.step === 'wait' && note < notesOf(level, state.tune).length && again <= trips ? { ...state, note, trips, again } : null;
+  // All was played, and the player left before the result: it is still to be given.
+  if (state.step === 'done') return note + trips + again === 0 ? state : null;
+  return note < notesOf(level, state.tune).length && again <= trips ? { ...state, note, trips, again } : null;
 }

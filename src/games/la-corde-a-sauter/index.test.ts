@@ -57,6 +57,11 @@ describe('a round', () => {
     }
     expect(heard.filter(({ effect }) => effect === 'low').map(({ note }) => note)).toEqual(TUNES.flatMap((_, tune) => notesOf(niveau, tune)));
     expect(game.outcome.value).toBeNull();
+    // Who leaves now has the result when coming back.
+    const { game: later } = open({}, game.saves!.value);
+    expect([later.outcome.value, later.score.value]).toEqual([null, 18]);
+    advance(later, 3);
+    expect([later.outcome.value?.result, later.outcome.value?.score, later.saves!.value]).toEqual(['won', 18, '']);
     advance(game, 3);
     expect(game.outcome.value).toEqual({ result: 'won', score: 18, message: fr.won(18, 18) });
     expect(game.saves!.value).toBe('');
@@ -90,7 +95,7 @@ describe('a round', () => {
     touch(game);
     advance(game, 4);
     expect(game.status.value).toBe(fr.trip);
-    expect(heard.at(-1)).toEqual({ effect: 'bump' });
+    expect(heard.at(-1)).toEqual({ effect: 'thud' });
     advance(game, 120);
     expect([game.status.value, game.outcome.value]).toEqual([fr.trip, null]);
     playTune(game, 'facile', 0);
@@ -158,6 +163,14 @@ describe('the places', () => {
       expect(at.ground + 0.3 * at.unit, name).toBeLessThanOrEqual(at.paper.y + 1);
       expect(at.paper.y + at.paper.height, name).toBeLessThanOrEqual(at.height);
       expect(at.score.x, name).toBeGreaterThanOrEqual(0);
+    }
+    // On a phone on its side, the notes leave the name of the tune alone.
+    for (const shape of FLAT) {
+      const at = placesOf(shape);
+      if (shape.over.left > 160) expect(at.score.x, `${shape.width}`).toBeGreaterThanOrEqual(shape.over.left);
+    }
+    for (const at of [UPRIGHT, ...FLAT.map(placesOf)]) {
+      const name = `${at.width} x ${at.height}`;
       const [low, high] = [noteAt(at, 0, 0), noteAt(at, 7, 10)];
       expect(low.y, name).toBeLessThan(at.score.y + at.score.height - 24);
       expect(high.y - 9.5, name).toBeGreaterThan(at.score.y);

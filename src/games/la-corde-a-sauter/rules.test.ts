@@ -136,21 +136,66 @@ describe('the moment to jump', () => {
     }
   });
 
-  it('never opens before the friends are down again, at any turn of any level', () => {
-    for (const level of LEVELS) for (let note = 1; note < notesOf(level, 0).length; note++) {
-      expect(periodOf(level, note) - MOMENT[level].early, `${level} ${note}`).toBeGreaterThanOrEqual(AIR - 1e-9);
+  /** Whether the note of the rope that comes is won by a touch now, or already is. */
+  const would = (state: State) => {
+    const touched = touch(state);
+    let now = touched.state;
+    const events = [...touched.events];
+    while (now.step === 'turn' && now.note === state.note) {
+      const step = advance(now, 0.05);
+      now = step.state;
+      events.push(...step.events);
     }
+    return events.some(({ kind }) => kind === 'note');
+  };
+  it.each(LEVELS)('is what the ground says, at level %s: it is lit exactly when a touch would do, after any jump over any note', (level) => {
+    const { early, late } = MOMENT[level];
+    let lit = 0;
+    for (let tune = 0; tune < TUNES.length; tune++) for (const at of [-early + 0.01, -0.01, late - 0.01]) {
+      let state = turning(level, Array.from({ length: tune }, () => 3));
+      const count = notesOf(level, tune).length;
+      for (let note = 0; note < count; note++) {
+        const { pass } = state;
+        while (state.step === 'turn' && state.time < pass + at - 1e-9) {
+          expect(isMoment(state), `${tune} ${note} ${at} ${state.time - pass}`).toBe(would(state));
+          if (isMoment(state)) lit++;
+          state = advance(state, Math.min(0.0237, pass + at - state.time)).state;
+        }
+        state = touch(state).state;
+        if (at < 0) {
+          // Until the note is played.
+          while (state.note === note) state = advance(state, 0.005).state;
+        }
+        expect([state.note, state.trips]).toEqual([note + 1, 0]);
+      }
+      expect(state.step).toBe('sung');
+    }
+    expect(lit).toBeGreaterThan(500);
   });
-
-  it('is what the ground says: it lights exactly when a touch would do', () => {
-    for (const level of LEVELS) {
-      let state = turning(level);
+  it('stays dark for who has just jumped for nothing, until a touch would do again', () => {
+    for (const level of LEVELS) for (let before = MOMENT[level].early + 0.01; before < 1.3; before += 0.0311) {
+      const start = turning(level);
+      let state = touch(advance(start, start.pass - before).state).state;
       while (state.step === 'turn') {
-        const would = [...touch(state).events, ...run(touch(state).state, 0.5).events].some(({ kind }) => kind === 'note');
-        expect(isMoment(state), `${state.time - state.pass}`).toBe(would);
+        expect(isMoment(state), `${level} ${before} ${state.time - state.pass}`).toBe(would(state));
         state = advance(state, 0.0137).state;
       }
     }
+  });
+  it('keeps a touch that comes in the air while the ground is lit: the next jump begins on landing', () => {
+    let state = turning('difficile');
+    // Up to the first of the notes that come two by two, each touch as late as it can be.
+    const late = MOMENT.difficile.late - 0.01;
+    while (state.note < 13) state = touch(advance(state, state.pass + late - state.time).state).state;
+    const { jump, pass } = state;
+    const lit = advance(state, pass - MOMENT.difficile.early + 0.001 - state.time).state;
+    expect([isMoment(lit), heightOf(lit) > 0]).toEqual([true, true]);
+    const kept = touch(lit);
+    expect([kept.events, heightOf(kept.state)]).toEqual([[], heightOf(lit)]);
+    const { state: after, events } = advance(kept.state, pass + 0.001 - lit.time);
+    expect(kinds(events)).toEqual(['jump', 'pass', 'note']);
+    expect(after.jump).toBeCloseTo(jump + AIR);
+    expect(heightOf(after)).toBeGreaterThan(0.2);
   });
 });
 
@@ -290,7 +335,8 @@ describe('a round that was left', () => {
     expect(savedOf(state)).toBe('1|313.0.0.0');
     expect(resume('1|313.0.0.0')).toEqual(touch(state).state);
     expect(savedOf(start('facile'))).toBe('');
-    expect(savedOf(start('facile', [1, 2, 3, 1, 2, 3]))).toBe('');
+    // The result is still to be given.
+    expect(resume(savedOf(start('facile', [1, 2, 3, 1, 2, 3])))).toEqual(start('facile', [1, 2, 3, 1, 2, 3]));
   });
   it('is kept at each note, and goes on at the same one: who leaves in the middle of a tune loses nothing', () => {
     const state = resume('0|.12.3.1')!;
@@ -306,6 +352,6 @@ describe('a round that was left', () => {
     expect(lateOf(state)).toBeGreaterThan(MOMENT.difficile.late + 0.7);
   });
   it('is refused when it is damaged', () => {
-    for (const text of ['', '1|', '3|1.0.0.0', '1|313.', '1|303.0.0.0', '1|123123.0.0.0', '1|1231231.0.0.0', '1|3 1.0.0.0', '1|3.99.0.0', '1|3.01.0.0', '1|3.4.0.1', '1|3.4', 'x']) expect(resume(text), text).toBeNull();
+    for (const text of ['', '1|', '3|1.0.0.0', '1|313.', '1|303.0.0.0', '1|123123.1.0.0', '1|123123.0.1.1', '1|1231231.0.0.0', '1|3 1.0.0.0', '1|3.99.0.0', '1|3.01.0.0', '1|3.4.0.1', '1|3.4', 'x']) expect(resume(text), text).toBeNull();
   });
 });

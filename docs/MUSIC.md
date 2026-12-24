@@ -28,7 +28,7 @@ A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game t
 - `tension`, in the `GameInstance`, is a signal from 0 to 1. The music adds instruments as it rises, and the lively worlds go a little
   faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut and, for some seconds, its giant. It can also come down again. Without it, the music varies by itself.
 - `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`, `pop`, `warn`, `dive`, `splash`, `whistle`,
-  `bell`, `gust`. A second argument
+  `bell`, `gust`, `low`, `middle`, `high`, `thud`. A second argument
   gives the seconds to wait, for a piece that is still on its way. A third one, `note`, plays the effect higher, for something that goes up step by step:
   from 0, its usual note, to 10, two octaves over it, on a scale of five notes in the key of the music. A number outside is brought back to the nearest end. Without
   it nothing changes. Every effect doubles something visible: nothing is told by the sound alone.

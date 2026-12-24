@@ -64,7 +64,7 @@ function create(ctx: GameContext): GameInstance {
   const saves = signal('');
   /** Seconds before a touch does something again, then before the end. */
   let wait = 0;
-  let party = -1;
+  let party = kept?.step === 'done' ? PARTY : -1;
   /** Steps of the game in the last picture. */
   let steps = 0;
   let drawn = false;
@@ -94,7 +94,7 @@ function create(ctx: GameContext): GameInstance {
     } else if (event.kind === 'trip') {
       shown.tripped = shown.time;
       wait = PAUSE.trip;
-      ctx.sound?.('bump');
+      ctx.sound?.('thud');
       say(lateOf(state) > MOMENT[state.level].late ? texts.kinder : texts.trip);
     } else if (event.kind === 'sung') {
       wait = PAUSE.sung;
@@ -126,7 +126,7 @@ function create(ctx: GameContext): GameInstance {
   };
 
   news();
-  say(holds ? texts.jump : kept ? texts.resumed(texts.tunes[tuneOf(kept)]) : ctx.prepared ? texts.damaged : texts.start);
+  say(holds ? texts.jump : party >= 0 ? texts.tunes[TUNES.length - 1] : kept ? texts.resumed(texts.tunes[tuneOf(kept)]) : ctx.prepared ? texts.damaged : texts.start);
   const view3d = ctx.options.vue === '3d' ? createView3D(shown) : null;
   const flat = view3d ? createOver(shown) : createView2D(shown);
   return {
@@ -147,7 +147,10 @@ function create(ctx: GameContext): GameInstance {
       shown.time += dt;
       wait = Math.max(0, wait - dt);
       if (!holds) take(advance(shown.state, dt));
-      if (party >= 0 && (party -= dt) < 0) outcome.value = { result: 'won', score: score.value, message: texts.won(score.value, 3 * TUNES.length) };
+      if (party >= 0 && (party -= dt) < 0) {
+        outcome.value = { result: 'won', score: score.value, message: texts.won(score.value, 3 * TUNES.length) };
+        saves.value = '';
+      }
     },
     render(r) {
       drawn = true;

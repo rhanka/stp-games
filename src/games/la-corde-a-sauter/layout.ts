@@ -27,7 +27,7 @@ export function placesOf(shape?: GameShape): Places {
   const { width, height, over } = shape;
   // On a phone on its side a letter takes more units, and the pieces of the page go further down at the left.
   const low = over.left > 0.35 * height;
-  const wide = Math.min(440, width - (low ? 380 : 200));
+  const wide = Math.min(440, low ? Math.max(290, width - 2 * (over.left + 8)) : width - 200);
   const said = Math.min(500, width - 24);
   const ground = height - 86;
   return {
