@@ -4,8 +4,10 @@ import { createTestContext } from '../core/testing';
 import { textWidth } from '../games/ecris-et-hop/layout';
 import { modules } from '../shell/build/modules';
 import { placeWide } from '../shell/placeBoard';
+import buttons from '../shell/theme/games.css?raw';
 import sheet from '../shell/theme/round.css?raw';
 import { boardGames } from './testing';
+import { placeOf } from './view';
 import type { FamilyTexts } from './types';
 
 const titles = import.meta.glob<Record<'fr' | 'en', FamilyTexts>>('../games/*/texts.ts');
@@ -25,12 +27,20 @@ function valueOf(selector: string, property: string, from = css): string {
   if (!found) throw new Error(`${selector}: no ${property}`);
   return found[1];
 }
+const SMALL = css.slice(css.indexOf('@media (max-height: 350px)'));
 const px = (value: string) => parseFloat(value) * (value.endsWith('rem') ? 16 : 1);
 const WIDE = '.play-body:not(.play-lesson):has(.stage-wide)';
 
 const MARGIN = 12;
 /** `--g-aside` in theme/round.css, without a notch. */
 const asideOf = (width: number, height: number) => width / 2 - height / 2 + 54 - MARGIN;
+
+const TOAST = `${WIDE}:has(.g-duel) .stage-message .g-toast`;
+const COLUMN = '.play-body:has(.stage-wide):has(.g-duel) .stage-column';
+/** The buttons of the page, at the right: the two that turn, the one that comes back, and the names of the view. */
+const SWITCH = px(valueOf(`${COLUMN} .view-switch`, 'width', LOW));
+const BUTTON = px(valueOf('.g-round', 'height', buttons.replace(/\/\*[^]*?\*\//g, '')));
+const BUTTONS = 3 * (BUTTON + px(valueOf(`${COLUMN} .view-controls`, 'gap', LOW))) + px(valueOf(`${COLUMN} .view-switch`, 'height', LOW));
 
 /** Foot of the name of the game, from the top of the stage, its edge included: as a browser lays it, between the two pawns. */
 function footOf(title: string, aside: number): number {
@@ -55,6 +65,10 @@ it('keeps the name, the message and the paper as narrow as the room beside the b
   expect(valueOf(`${WIDE} .g-duel .g-capsule-name`, 'font-size', LOW)).toBe('.75rem');
 });
 
+it('has room for the three buttons and the two names of the view, one over the other', () => {
+  expect(BUTTON + 8 + BUTTONS).toBeLessThanOrEqual(320 - 2 * MARGIN);
+});
+
 describe.each(boardGames.map(({ id }) => id))('%s', (id) => {
   it.each(PHONES)('is whole beside the name on %i x %i', async (width, height) => {
     const { fr, en } = await titles[`../games/${id}/texts.ts`]();
@@ -62,7 +76,7 @@ describe.each(boardGames.map(({ id }) => id))('%s', (id) => {
     const name = Math.max(footOf(fr.title, aside), footOf(en.title, aside));
     for (const vue of ['2d', '3d']) {
       const { meta, create } = modules[id];
-      const { shape, scale, message } = placeWide({ width: width - 2 * MARGIN, height: height - 2 * MARGIN }, meta.wide!.height, { width: 48, height: 160 });
+      const { shape, scale, message } = placeWide({ width: width - 2 * MARGIN, height: height - 2 * MARGIN }, meta.wide!.height, { width: SWITCH, height: BUTTONS });
       expect(name).toBeLessThanOrEqual(message.top);
       const game = create(createTestContext({ meta, options: { mode: 'duo', vue }, did: () => {} }));
       game.fit!(shape);
@@ -71,7 +85,10 @@ describe.each(boardGames.map(({ id }) => id))('%s', (id) => {
       expect(left(name), vue).toBeGreaterThanOrEqual(aside);
       expect(left(PAPER), vue).toBeGreaterThanOrEqual(aside - FRAME);
       // The buttons of the page are on the other side.
-      expect(nearRight, vue).toBeLessThanOrEqual(width - 2 * MARGIN - 48);
+      expect(nearRight, vue).toBeLessThanOrEqual(width - 2 * MARGIN - SWITCH);
+      // Two lines of the message, and the edge of its piece, end above the plates.
+      const [above] = valueOf(TOAST, 'padding', height <= 350 ? SMALL : LOW).split(' ').map(px);
+      expect(message.top + 2 * (above + px(valueOf(TOAST, 'line-height', height <= 350 ? SMALL : LOW))) + 4).toBeLessThanOrEqual(placeOf(boardGames.find((game) => game.id === id)!.size, shape).plates[0].y * scale);
     }
   });
 });

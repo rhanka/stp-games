@@ -1,7 +1,7 @@
 /** For tests only: the page, the canvas and the finger of the browser check, without a browser, around the real game. */
 import { deflateSync } from 'node:zlib';
 import type { FullRound, PlayFullRound } from '../../../e2e/play';
-import { RoundEnded } from '../../../e2e/touch';
+import { raiseShield } from '../../../e2e/touch';
 import type { GameInstance } from '../../core/contract';
 import { createFixedStep } from '../../core/loop';
 import { createTestContext, STEP, testTheme } from '../../core/testing';
@@ -11,18 +11,21 @@ import { project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { Picture } from './eyes';
 import module from './index';
-import { cellCentre, mazeLayout, VIEW } from './layout';
+import { placeWide } from '../../shell/placeBoard';
+import { cellCentre, layoutFor, mazeLayout, UPRIGHT, VIEW, type Layout } from './layout';
 import { LEVELS } from './rules';
 import { paletteFor } from './view';
 import { gardenCamera, LIGHT_HEIGHT } from './view3d';
 
 /** Width of the canvas on the phone of the browser check, in CSS pixels. */
 export const WIDTH = 329;
+/** The stage of a tablet of 1280 x 800 held flat. */
+const FLAT = { width: 1256, height: 776 };
 
 /** `width` in pixels. There is no smoothing of the edges, and no text. */
-export function createPainter(width: number): Renderer & { picture: Picture } {
-  const scale = width / VIEW.width;
-  const height = Math.round(VIEW.height * scale);
+export function createPainter(width: number, box: Pick<Layout, 'width' | 'height'> = VIEW): Renderer & { picture: Picture } {
+  const scale = width / box.width;
+  const height = Math.round(box.height * scale);
   const channels = 3;
   const data = new Uint8Array(width * height * channels);
 
@@ -51,12 +54,13 @@ export function createPainter(width: number): Renderer & { picture: Picture } {
   return {
     picture: { width, height, channels, data },
     theme: testTheme,
-    ...VIEW,
+    width: box.width,
+    height: box.height,
     reducedMotion: false,
     opacity(value) {
       ink = value;
     },
-    clear: (color = testTheme.background) => fill(0, 0, VIEW.width, VIEW.height, color),
+    clear: (color = testTheme.background) => fill(0, 0, box.width, box.height, color),
     rect(x, y, w, h, color, { radius = 0, stroke = 0 } = {}) {
       const within = (px: number, py: number, inset: number) => {
         const corner = Math.max(0, radius - inset);
@@ -102,11 +106,11 @@ export function createPainter(width: number): Renderer & { picture: Picture } {
 }
 
 /** The boxes of the 3D view, the furthest first, with the shades of their sides; the other shapes are discs. */
-function paint3d(game: GameInstance, painter: Renderer, reducedMotion: boolean) {
-  const camera = gardenCamera(LEVELS.facile.cols, LEVELS.facile.rows);
+function paint3d(game: GameInstance, painter: Renderer, reducedMotion: boolean, room: Layout) {
+  const camera = gardenCamera(LEVELS.facile.cols, LEVELS.facile.rows, room);
   painter.clear();
   const point: MutableVec3 = [0, 0, 0];
-  const shapes = createRecordingRenderer3D({ ...VIEW, reducedMotion }).record(game).shapes();
+  const shapes = createRecordingRenderer3D({ width: room.width, height: room.height, reducedMotion }).record(game).shapes();
   const top = ({ position, size }: (typeof shapes)[number]) => position[1] + size[1] / 2;
   // What lies flat on the ground comes before all that stands on it.
   const flat = (shape: (typeof shapes)[number]) => top(shape) < 0.05;
@@ -155,9 +159,9 @@ export interface Rhythm { query: number; picture: number; touch: number; frame: 
 /**
  * What can go wrong around the game: only the first touch arrives, every touch falls where the first one did, one touch in four
  * is lost, the end is never shown, its panel or the page tells another score, the garden drawn is another one, its lights are never drawn
- * or never go out, or the fifth touch is so slow that the round ends before it.
+ * or never go out, the fifth touch is so slow that the round ends before it, or a touch falls beside the canvas.
  */
-export type Broken = 'unlit' | 'lit' | 'turns' | 'stuck' | 'touches' | 'ends' | 'panel' | 'score' | 'garden' | 'late';
+export type Broken = 'unlit' | 'lit' | 'turns' | 'stuck' | 'touches' | 'ends' | 'panel' | 'score' | 'garden' | 'late' | 'beside';
 
 export interface Played {
   rhythm: Rhythm;
@@ -168,15 +172,28 @@ export interface Played {
   view?: '2d' | '3d';
   /** For a player who asks for less motion, as in the ergonomics checker. */
   reducedMotion?: boolean;
+  /** On a tablet held flat, with its wide box. */
+  flat?: boolean;
   broken?: Broken;
 }
 
 /** Plays one round with `play`. The script reads the time with `Date.now`: `setTime` has to set what it returns. */
-export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier = 0, view = '2d', reducedMotion = false, broken }: Played, setTime: (ms: number) => void) {
+export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier = 0, view = '2d', reducedMotion = false, flat = false, broken }: Played, setTime: (ms: number) => void) {
+  const { shape } = placeWide(FLAT, VIEW.height);
+  const room = flat ? layoutFor(shape) : UPRIGHT;
+  /** Of the box, in CSS pixels. */
+  const box = { x: 0, y: 0, ...(flat ? FLAT : VIEW) };
+  const open = (init: Parameters<typeof createTestContext>[0]) => {
+    const made = module.create(createTestContext(init));
+    if (flat) made.fit!(shape);
+    return made;
+  };
   let time = 0;
   setTime(time);
   let game: GameInstance | null = null;
   let touches = 0;
+  /** What the shield had to stop. */
+  let stopped: string | null = null;
   let first: { x: number; y: number } | null = null;
   let owed = 0;
   const steps = createFixedStep(() => {
@@ -189,7 +206,7 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
   const elements: Record<string, () => object | null> = {
     '.score': () => ({ textContent: `Score : ${(game?.score.value ?? 0) + (broken === 'score' && time > 5000 ? 1 : 0)}` }),
     '.end': () => (ended() ? {} : null),
-    '.stage .board': () => ({ getBoundingClientRect: () => ({ x: 0, y: 0, ...VIEW }) }),
+    '.stage .board': () => ({ getBoundingClientRect: () => box }),
   };
   const globals = {
     requestAnimationFrame: (run: (now: number) => void) => frames.push(run),
@@ -213,7 +230,28 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
     }
     setTime((time = until));
   };
-  const painter = createPainter(WIDTH);
+  const painter = createPainter(flat ? FLAT.width / 2 : WIDTH, room);
+  const touch = async (x: number, y: number) => {
+    // The page takes a touch in the middle of the command.
+    pass(rhythm.touch / 2);
+    touches++;
+    if (broken === 'late' && touches === 5) for (let i = 0; i < 1000 && !ended(); i++) pass(100);
+    if (broken === 'beside') stopped = 'button';
+    if (ended()) {
+      stopped = 'end panel';
+      return;
+    }
+    if (broken === 'touches' && touches % 4 === 0) return;
+    const at = { x: x * room.width, y: y * room.height };
+    first ??= at;
+    const place = broken === 'stuck' ? first : at;
+    for (const run of heard.get('pointerdown') ?? []) run({ clientX: (place.x / room.width) * box.width, clientY: (place.y / room.height) * box.height });
+    if (broken === 'turns' && touches > 1) return;
+    if (game!.outcome.value) return;
+    game!.input({ type: 'pointer', phase: 'down', ...place });
+    game!.input({ type: 'pointer', phase: 'up', ...place });
+    pass(rhythm.touch / 2);
+  };
   const page = {
     evaluateHandle: async (make: (arg: unknown) => unknown, arg: unknown) => {
       const handle = make(arg);
@@ -228,22 +266,23 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
       };
     },
     locator: () => ({
+      boundingBox: async () => box,
       textContent: async () => {
         const { score = 0, message = '' } = game!.outcome.value ?? {};
         return `${message} Score : ${broken === 'panel' ? score + 1 : score}.`;
       },
       screenshot: async () => {
         pass(rhythm.picture / 2);
-        const shown = broken === 'garden' ? module.create(createTestContext({ seed: seed + 1e6, meta: module.meta, options: { vue: view } })) : game!;
-        if (view === '3d') paint3d(shown, painter, reducedMotion);
+        const shown = broken === 'garden' ? open({ seed: seed + 1e6, meta: module.meta, options: { vue: view } }) : game!;
+        if (view === '3d') paint3d(shown, painter, reducedMotion, room);
         shown.render({ ...painter, reducedMotion });
         if (broken === 'unlit' || broken === 'lit') {
           const { cols, rows } = LEVELS.facile;
           for (let cell = 0; cell < cols * rows; cell++) {
             const [col, row] = [cell % cols, Math.floor(cell / cols)];
             const point: MutableVec3 = [0, 0, 0];
-            if (view === '3d') project(gardenCamera(cols, rows), col - (cols - 1) / 2, LIGHT_HEIGHT, row - (rows - 1) / 2, point);
-            const { x, y } = view === '3d' ? { x: point[0], y: point[1] } : cellCentre(mazeLayout(cols, rows), col, row);
+            if (view === '3d') project(gardenCamera(cols, rows, room), col - (cols - 1) / 2, LIGHT_HEIGHT, row - (rows - 1) / 2, point);
+            const { x, y } = view === '3d' ? { x: point[0], y: point[1] } : cellCentre(mazeLayout(cols, rows, room), col, row);
             painter.circle(x, y, 13, paletteFor(testTheme)[broken === 'lit' ? 'glow' : 'path']);
           }
         }
@@ -256,6 +295,12 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
       isVisible: async () => ended() && name === { won: 'Gagné !', lost: 'Pas cette fois', draw: '', finished: '' }[game!.outcome.value!.result],
     }),
     waitForTimeout: async (ms: number) => pass(ms),
+    // Of e2e/touch.ts: the shield, which stops what falls on the end panel.
+    evaluate: async (run: unknown) => {
+      pass(rhythm.query);
+      return run === raiseShield ? box : { stopped, ended: ended() && broken !== 'beside' };
+    },
+    touchscreen: { tap: (x: number, y: number) => touch((x - box.x) / box.width, (y - box.y) / box.height) },
     keyboard: {
       press: async (code: string) => {
         pass(rhythm.query / 2);
@@ -266,30 +311,12 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
       },
     },
   };
-  const round: Pick<FullRound, 'choose' | 'start' | 'tap'> & { page: unknown } = {
+  const round: Pick<FullRound, 'choose' | 'start'> & { page: unknown } = {
     page,
     choose: async () => {},
     start: async () => {
-      game = module.create(createTestContext({ seed: seed + earlier, meta: module.meta, options: { niveau: 'facile', vue: view } }));
+      game = open({ seed: seed + earlier, meta: module.meta, options: { niveau: 'facile', vue: view } });
       pass(300);
-    },
-    tap: async (x, y) => {
-      // The page takes a touch in the middle of the command: what comes before finds the canvas, what comes after checks the shield.
-      pass(rhythm.touch / 2);
-      touches++;
-      if (broken === 'late' && touches === 5) for (let i = 0; i < 1000 && !ended(); i++) pass(100);
-      // As the driver does.
-      if (ended()) throw new RoundEnded();
-      if (broken === 'touches' && touches % 4 === 0) return;
-      const at = { x: x * VIEW.width, y: y * VIEW.height };
-      first ??= at;
-      const place = broken === 'stuck' ? first : at;
-      for (const run of heard.get('pointerdown') ?? []) run({ clientX: place.x, clientY: place.y });
-      if (broken === 'turns' && touches > 1) return;
-      if (game!.outcome.value) return;
-      game!.input({ type: 'pointer', phase: 'down', ...place });
-      game!.input({ type: 'pointer', phase: 'up', ...place });
-      pass(rhythm.touch / 2);
     },
   };
   let error = '';

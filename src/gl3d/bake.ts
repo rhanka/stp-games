@@ -35,7 +35,7 @@ export function bake(batches: readonly Batch[]): Model {
   const local = [0, 0, 0];
   const flat = [0, 0, 0];
   const unitBytes = (x: number, y: number, z: number, at: number) => {
-    const scale = 127 / (Math.hypot(x, y, z) || 1);
+    const scale = 127 / (Math.sqrt(x * x + y * y + z * z) || 1);
     bytes[at] = Math.round(x * scale);
     bytes[at + 1] = Math.round(y * scale);
     bytes[at + 2] = Math.round(z * scale);
@@ -44,7 +44,7 @@ export function bake(batches: readonly Batch[]): Model {
     for (let m = 0; m < count * INSTANCE_FLOATS; m += INSTANCE_FLOATS) {
       const radius = data[m + 15];
       // Rows of the matrix of cofactors.
-      const turn = [0, 1, 2].map((row) => {
+      const turn = [0, 1, 2].flatMap((row) => {
         const [a, b] = [m + ((row + 1) % 3) * 4, m + ((row + 2) % 3) * 4];
         return [data[a + 1] * data[b + 2] - data[a + 2] * data[b + 1], data[a + 2] * data[b] - data[a] * data[b + 2], data[a] * data[b + 1] - data[a + 1] * data[b]];
       });
@@ -63,9 +63,10 @@ export function bake(batches: readonly Batch[]): Model {
           const row = m + axis * 4;
           out[to + axis] = data[row] * local[0] + data[row + 1] * local[1] + data[row + 2] * local[2] + data[row + 3];
         }
-        const [nx, ny, nz] = turn.map(([a, b, c]) => a * flat[0] + b * flat[1] + c * flat[2]);
-        unitBytes(nx, ny, nz, to * 4 + 12);
-        unitBytes(flat[0], flat[1], flat[2], to * 4 + 16);
+        // Thousands of times for one model: no list is made here.
+        const [x, y, z] = flat;
+        unitBytes(turn[0] * x + turn[1] * y + turn[2] * z, turn[3] * x + turn[4] * y + turn[5] * z, turn[6] * x + turn[7] * y + turn[8] * z, to * 4 + 12);
+        unitBytes(x, y, z, to * 4 + 16);
         bytes[to * 4 + 23] = -1; // 255: opaque
       }
       for (let i = 0; i < used.length; i++) indices[index++] = base + used[i] - low;

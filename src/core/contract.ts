@@ -31,7 +31,9 @@ export type InputEvent =
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
 /** Every sound doubles something visible: nothing is told by the sound alone. */
-export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step' | 'pop' | 'warn' | 'dive' | 'splash' | 'whistle' | 'bell' | 'gust' | 'low' | 'middle' | 'high';
+export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step' | 'pop' | 'warn' | 'dive' | 'splash' | 'whistle' | 'bell' | 'gust' | 'low' | 'middle' | 'high' | 'thud';
+/** Sounds that last as long as what makes them: a motor, tyres that slide, the wind of a dash. */
+export type HeldSound = 'motor' | 'tyres' | 'wind';
 
 /** What a game asks for on a screen held flat. docs/WIDE_SCREENS.md */
 export interface WideBox {
@@ -105,6 +107,7 @@ export interface GameContext {
   did?(action: string): void;       // tutorial only: names what the player has just achieved
   sound?(effect: SoundEffect, after?: number): void; // plays a sound with what has just become visible, or `after` seconds later
   beat?(): MusicBeat | null;        // for a drawing only: null when no music is heard (off, not started, refused by the browser, paused). No rule may read it
+  hold?(sound: HeldSound, level: number, rate?: number): void; // to call in each `update`: how loud it is now, from 0 to 1, and its pitch, 1 as made. It dies away by itself once the calls stop
 }
 
 /** The music that is heard now. `place` is in beats from the start of the bar: 0 on its first beat, 1.5 between the second and the third. */

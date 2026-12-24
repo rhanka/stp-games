@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { advance, createEar, createTestContext, press } from '../../core/testing';
+import { createRecordingRenderer3D } from '../../gl3d/testing';
 import module from './index';
 import type { World } from './rules';
 
@@ -14,6 +15,8 @@ function start() {
   const ear = createEar();
   const game = module.create(createTestContext({ seed: 3, meta: module.meta, options: { niveau: 'moyen' }, sound: ear.sound }));
   const world = last.world as World;
+  // The first picture, on a device that is known: nobody has to wait.
+  createRecordingRenderer3D(module.meta.view).record(game);
   expect(ear.of(() => { press(game, 'primary'); advance(game, 0.1); }), 'a start and the lights are silent').toEqual([]);
   return { ear, game, world };
 }

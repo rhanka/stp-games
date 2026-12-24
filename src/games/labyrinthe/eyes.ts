@@ -6,7 +6,7 @@
 import type { Color, Theme } from '../../gl/types';
 import type { MutableVec3 } from '../../gl3d/types';
 import { project } from '../../gl3d/picking';
-import { cellCentre, HEDGE, mazeLayout, VIEW } from './layout';
+import { cellCentre, HEDGE, mazeLayout, UPRIGHT, type Layout } from './layout';
 import { isOpen, type Maze } from './rules';
 import { paletteFor } from './view';
 import { gardenCamera, HEIGHTS, LIGHT_HEIGHT } from './view3d';
@@ -35,9 +35,9 @@ export const VIEWS = ['2D', '3D'] as const;
 /** Points of the colour of a light, on 81 around its centre, that make one. */
 const LIT = 3;
 
-const placesOf = (cols: number, rows: number): Place[] => {
-  const layout = mazeLayout(cols, rows);
-  const camera = gardenCamera(cols, rows);
+const placesOf = (cols: number, rows: number, room: Layout): Place[] => {
+  const layout = mazeLayout(cols, rows, room);
+  const camera = gardenCamera(cols, rows, room);
   return [
     (x, y) => {
       const centre = cellCentre(layout, x, y);
@@ -51,23 +51,23 @@ const placesOf = (cols: number, rows: number): Place[] => {
   ];
 };
 
-const shadeAt = ({ width, height, channels, data }: Picture, x: number, y: number): [number, number, number] => {
-  const px = Math.min(width - 1, Math.max(0, Math.floor((x / VIEW.width) * width)));
-  const py = Math.min(height - 1, Math.max(0, Math.floor((y / VIEW.height) * height)));
+const shadeAt = ({ width, height, channels, data }: Picture, x: number, y: number, box: Layout): [number, number, number] => {
+  const px = Math.min(width - 1, Math.max(0, Math.floor((x / box.width) * width)));
+  const py = Math.min(height - 1, Math.max(0, Math.floor((y / box.height) * height)));
   const i = (py * width + px) * channels;
   return [data[i] / 255, data[i + 1] / 255, data[i + 2] / 255];
 };
 const apart = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 /** The places between the cells in a picture, read as 2D, then as 3D. */
-export function edgesOf(theme: Theme, picture: Picture, cols: number, rows: number): Edge[][] {
+export function edgesOf(theme: Theme, picture: Picture, cols: number, rows: number, room = UPRIGHT): Edge[][] {
   const p = paletteFor(theme);
   const known: [boolean, Color][] = [
     ...[...p.hedge, p.hedgeDark, p.leafLight].map((color): [boolean, Color] => [true, color]),
     ...[p.path, p.pathAlt, p.shade(p.pathAlt, 0.3)].map((color): [boolean, Color] => [false, color]),
   ];
   const at = (x: number, y: number): boolean | null => {
-    const shade = shadeAt(picture, x, y);
+    const shade = shadeAt(picture, x, y, room);
     let name: boolean | null = null;
     let closest = CLOSE;
     for (const [hedge, color] of known) {
@@ -76,7 +76,7 @@ export function edgesOf(theme: Theme, picture: Picture, cols: number, rows: numb
     }
     return name;
   };
-  return placesOf(cols, rows).map((place) => {
+  return placesOf(cols, rows, room).map((place) => {
     const edges: Edge[] = [];
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
@@ -113,17 +113,17 @@ export function viewOf(theme: Theme, picture: Picture, maze: Maze, read = edgesO
 }
 
 /** For each cell, whether the picture shows a light in it. A moth or the firefly can hide one, and the firefly has its own glow. */
-export function lightsIn(theme: Theme, picture: Picture, view: (typeof VIEWS)[number], { cols, rows }: Pick<Maze, 'cols' | 'rows'>): boolean[] {
+export function lightsIn(theme: Theme, picture: Picture, view: (typeof VIEWS)[number], { cols, rows }: Pick<Maze, 'cols' | 'rows'>, room = UPRIGHT): boolean[] {
   const { glow, glowLight, light } = paletteFor(theme);
   const shades = [glow, glowLight, light(glow, 0.45)];
-  const place = placesOf(cols, rows)[VIEWS.indexOf(view)];
+  const place = placesOf(cols, rows, room)[VIEWS.indexOf(view)];
   return Array.from({ length: cols * rows }, (_, cell) => {
     let points = 0;
     for (let i = 0; i < 81; i++) {
       const [x, up] = [((i % 9) - 4) * 0.04, (Math.floor(i / 9) - 4) * 0.04];
       const [col, row] = [cell % cols, Math.floor(cell / cols)];
       // The lights of the 3D view stand upright.
-      const shade = shadeAt(picture, ...(view === '2D' ? place(col + x, row + up, 0) : place(col + x, row, LIGHT_HEIGHT + up)));
+      const shade = shadeAt(picture, ...(view === '2D' ? place(col + x, row + up, 0) : place(col + x, row, LIGHT_HEIGHT + up)), room);
       if (shades.some((one) => apart(one, shade) < 0.12)) points++;
     }
     return points >= LIT;

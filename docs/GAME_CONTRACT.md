@@ -95,6 +95,7 @@ export interface GameContext {
   did?(action: string): void;       // tutorial only: names what the player has just achieved
   sound?(effect: SoundEffect, after?: number): void; // plays a sound with what has just become visible, or `after` seconds later: MUSIC.md
   beat?(): MusicBeat | null;        // for a drawing only: null when no music is heard (off, not started, refused by the browser, paused). No rule may read it
+  hold?(sound: HeldSound, level: number, rate?: number): void; // to call in each `update`: a sound that lasts, how loud it is now, from 0 to 1, and its pitch. It dies away once the calls stop
 }
 
 /** `place` is in beats from the start of the bar: 0 on its first beat, 1.5 between the second and the third, `beats` while the first beat of the next bar is late. */
