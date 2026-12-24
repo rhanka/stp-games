@@ -581,6 +581,13 @@
   font: 700 .9375rem/1.5rem var(--st-semantic-game-font-label);
 }
 
+/* A game that has just arrived, until its first round here. */
+.g-new {
+  background: linear-gradient(var(--st-semantic-game-brass-light), var(--st-semantic-game-brass-dark));
+  color: var(--st-semantic-game-brass-text);
+  font-size: .8125rem;
+}
+
 .g-badge svg {
   width: 1rem;
   height: 1rem;

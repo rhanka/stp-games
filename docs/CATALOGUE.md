@@ -5,23 +5,25 @@ painted pictures in `pictures/`): see [the design](design/GAME_THEME.md) and [it
 
 | Screen | Code | What it shows |
 | --- | --- | --- |
-| First page, `#/` | `Hero.tsx`, `Shelf.tsx` | The search, the game of the week, the last game played, the shelves |
+| First page, `#/` | `Hero.tsx`, `Shelf.tsx` | The search, the featured game, the last game played, the shelves |
 | Search, `#/recherche` | `SearchView.tsx` | Every game, with the search, the categories, the educational games and the order |
 | Box of a game | `GameBox.tsx` | Picture, name, two pawns when two can play, my stars, educational, to download, and the pin |
 | Start of a game, `#/jeu/<id>` | `StartScene.tsx`, `startPlan.ts` | The place of the game, the level, one more choice, "Jouer"; below, the settings, the rules, what the game teaches and my stars |
 
 ## Shelves
 
-- The pinned games, then one shelf for each category. Categories with fewer than three games share one.
-- A shelf shows 24 games at most, then "Tout voir (48)" opens the search on that category: the first page stays short with hundreds of games.
+- "Nouveautés": the eight latest games, by `since` in their `look.ts`, a version and never a date. Each one also stays on its own shelf. The mark "Nouveau" is on its
+  box on every shelf and in the search until its first round on the device: `played`, below, says so, and nothing more is kept.
+- Then the pinned games, then one shelf for each category. Categories with fewer than three games share one.
+- A shelf shows 24 games at most, those played or pinned, then the latest ones, in the order of the shelf. Then "Tout voir (48)" opens the search on that category: the first page stays short with hundreds of games.
 - The order chosen in the search is also the one inside each shelf.
 - A pinned game also stays on the shelf of its category, and the page follows when the shelf of the pins appears above: nothing moves under
   the finger. The button of the pin measures 44 px, in a corner of 60 px where a touch beside it does nothing.
 - Coming back from a game finds the page and each shelf where they were. A game opened from the search leads back to the search.
 - A game closed by the [time limits](TIME_LIMITS.md) or by the [educational mode](LEARNING_MODE.md) says so on its box, with the time when it
   opens again. Its page gives the reason, and other games to play.
-- The game of the week is the number of the week modulo the number of games that have a large picture (`theme/pictures/hero-<id>-light.webp` and `-dark`): no server is
-  asked. A closed one is left out. When all of them wait, an open game comes over the picture of its place.
+- The featured game is the latest one that has a large picture (`theme/pictures/hero-<id>-light.webp` and `-dark`). When several came in the same version, it is the number
+  of the week modulo their number: no server is asked. A closed one is left out. When all of them wait, an open game comes over the picture of its place.
 - The colour of a box is in the folder of the game, `look.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). A game that names none gets one of the house, always the same.
 
 ## Start of a game
