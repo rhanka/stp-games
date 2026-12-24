@@ -7,7 +7,7 @@ import type { Sheet } from '../../grids/game';
 import type { Board } from '../../grids/layout';
 import { drawSolidMarks } from '../../grids/marks';
 import { DAYLIGHT, NIGHT } from '../../grids/outdoors';
-import type { Solid } from '../../grids/solid';
+import type { See, Solid } from '../../grids/solid';
 import { BIRDS, DOOR, type Feather, INK, isLit, LIT, PANE, perchOf, TERRACE, TRIMS, WALLS, WHITE } from './houses';
 import type { Town } from './rules';
 import { BOLD, drawNotes, drawSign, hopOf, NOTE_STEP, signOf } from './view';
@@ -364,6 +364,13 @@ const GIFTS: readonly (readonly [x: number, z: number, draw: (r3: Renderer3D, ti
   [-3, -2.4, drawMill, -2.35, 0.85, 0.75], [0.75, -2.7, drawWheel, 1.5, 0.65, 0.75], [2.9, -2.6, drawBalloon, 1.4, 2.6, 0.7],
 ];
 
+const SIDES = [[0, -1], [0, 1], [-1, 0], [1, 0]] as const;
+/** The highest and the lowest of its sides on the screen. */
+function edgesOf(see: See, x: number, height: number, z: number, half: number): [top: number, bottom: number] {
+  const ys = SIDES.map(([across, down]) => see(x + across * half, height, z + down * half).y);
+  return [Math.min(...ys), Math.max(...ys)];
+}
+
 export const solid: Solid<Town> = {
   tallest: 1.1,
   // Higher than over the other grids: the plot behind a tall house has to show its notes.
@@ -384,12 +391,16 @@ export const solid: Solid<Town> = {
         const { x, y, unit } = see(column, 0.08 + FLOOR * (value + 1), row + 0.05);
         r.text(String(value + 1), x, y, Math.max(13, unit * 0.44), INK, BOLD);
       } else if (without[at]) {
-        const top = see(column, 0.03, row - 0.43).y;
-        let bottom = see(column, 0.03, row + 0.43).y;
-        // The roof of a tall house in front hides the foot of the plot.
-        const before = values[at + columns];
-        const roof = before >= 0 ? see(column, FLOOR * (before + 1) + 0.05, row + 1 - 0.375).y : bottom;
-        if (roof > top) bottom = Math.min(bottom, roof);
+        const [top, foot] = edgesOf(see, column, 0.03, row, 0.43);
+        let bottom = foot;
+        // The roof of a tall house hides the foot of the plot behind it. Which one is in front depends on how the town is turned.
+        for (const [across, down] of SIDES) {
+          const [other, beside] = [at + across + down * columns, (at % columns) + across];
+          if (beside < 0 || beside >= columns || !(values[other] >= 0)) continue;
+          if (see(column + across, 0.03, row + down).y < foot) continue;
+          const [roof] = edgesOf(see, column + across, FLOOR * (values[other] + 1) + 0.05, row + down, 0.375);
+          if (roof > top) bottom = Math.min(bottom, roof);
+        }
         const { x, unit } = see(column, 0.03, row);
         drawNotes(r, without[at], columns, x, top, bottom, unit * NOTE_STEP, Math.max(least, unit * 0.31), INK);
       }
