@@ -1,0 +1,3 @@
+What changes: In Flipper des histoires, a slow tablet chooses its level of drawing before the first ball leaves, and never changes it while a ball rolls; the check of the still picture no longer makes the page wait, in the pinball and in Poudre d’escampette; a device known to be slow in the other 3D games starts light. In Les Neuf Mondes, the wolf’s step says that the well counts too.
+To see in the browser: on a slow tablet, open a table in 3D for the first time and pull the launcher at once: the table is there, and the ball leaves by itself within two seconds; then play a whole ball. On a fast device the picture is the same as before.
+Saved data: nothing changes form, and nothing new is kept. Return to the version before without loss.

@@ -22,6 +22,8 @@ const TOLD = 1.6;
 const OVER = 0.6;
 /** From 3D to 2D and back: the ball waits. */
 const CROSSING = 0.25;
+/** Seconds of the round that the ball waits at the most, while the 3D view finds the pictures that the device can draw. */
+const LOOK = 2;
 
 /**
  * Tutorial scenes with a ball that plays. The ball that rolls down a lane, or falls in the middle, comes back to the same place when it is
@@ -80,8 +82,19 @@ function create(ctx: GameContext): GameInstance {
   const moved = signal(false);
   bring();
 
+  /** The 3D view still looks at the device, which can stop the pictures for a moment: no ball rolls meanwhile. */
+  let looking = false;
+  let looked = 0;
+  const held = () => looking && ink < 1 && looked < LOOK;
+  /** A pull that was let go too early: the ball leaves as soon as it can. */
+  let asked: number | null = null;
+  const launch = (pull: number) => {
+    asked = held() && waits(sim) ? pull : null;
+    return asked === null && sim.launch(pull);
+  };
+
   const hands = createHands({
-    sim: { balls: sim.balls, hold: sim.hold, launch: sim.launch, nudge(dx, dz) {
+    sim: { balls: sim.balls, hold: sim.hold, launch, nudge(dx, dz) {
       const pushed = sim.nudge(dx, dz);
       if (pushed) {
         flat?.push(dx, dz);
@@ -181,6 +194,13 @@ function create(ctx: GameContext): GameInstance {
       }
       if (outcome.peek()) return;
       hands.update(dt);
+      if (held()) {
+        looked += dt;
+        if (!waits(sim)) return;
+      } else if (asked !== null && launch(asked)) {
+        asked = null;
+        did?.('launched');
+      }
       if (frozen && !sim.flippers.some(({ held }) => held)) return;
       frozen = false;
       round.update();
@@ -215,7 +235,9 @@ function create(ctx: GameContext): GameInstance {
     },
     render3d(r3) {
       calm = r3.reducedMotion;
-      solid.render(r3, hands.pull);
+      looking = r3.settled === false;
+      solid.render(r3, hands.pull ?? asked);
+      r3.busy = !held() && !waits(sim) && outcome.peek() === null;
     },
     target3d: (target) => (shown.peek() === '2d' ? aims?.target ?? null : solid.seen(aims?.target ?? target)),
     view: {

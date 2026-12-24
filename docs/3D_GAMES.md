@@ -64,17 +64,23 @@ not carry it. On a good device it draws exactly what `SceneRenderer` draws. Unde
 - **The still picture.** The models shown by `still` outside any group are drawn once, with their depth, in a picture a little larger than the canvas. A frame lays it
   down, then draws the rest over it. The camera may push, zoom and move by a few hundredths: the picture is moved with it. Any other move of the eye draws it again in one
   frame: such a camera wants `SceneRenderer`. The picture has four samples for each pixel, and `blitFramebuffer` resolves both its colour and its depth: OpenGL ES 3.0.6,
-  section 4.3.3, allows it for the same format and the same rectangle. The first picture, then the first one in bands, are read back once, and one more time when the canvas has kept another size for 20 frames: after an error, or when they are
-  empty, the device draws everything at each frame. The depth is put back by 0.0006 at most, 3 cm here, so that a shadow stays over the floor: a ball behind a rail stays there.
+  section 4.3.3, allows it for the same format and the same rectangle. The first picture, then the first one in bands, are looked at once for each size of the canvas: when they are
+  empty, the device draws everything at each frame. The page never waits for that answer (a buffer, a fence, and the answer read in a later frame): the wait was the longest
+  stop of a round. The first picture is shown meanwhile, so a device that refuses it can show a few empty frames, once in each round; the first one in bands waits for its answer. The depth is put back by 0.0006 at most, 3 cm here, so that a shadow stays over the floor: a ball behind a rail stays there.
 - **What the game does.** `r.keeps` says that the picture is there: the pinball then shows at low the scenery on both sides. `look.whole`, `look.stage` and one eye on the whole view, or nothing is kept. `r.under(state, draw)` for what stays where it is without being a
   model: veils, halos of the sun, a floor. It is drawn again when `state` changes, and must not count on moving.
 - **A light that changes** (`look.mood`, the fog, a lamp by more than 12%, `state`, and `look.shadows` at medium) draws the picture again in 8 bands, one for each frame, copied together after the last one, then
   the new one takes the place of the old one in 10 frames, or at once for a player who asks for less motion. A lamp that flickers by more than that keeps the device busy for nothing.
-- **The choice** (`src/gl3d/fluidMeter.ts`). Four frames to warm up, a look at eight, then at thirty, without their two longest: an average above 1.14 turns of the
+- **The choice** (`src/gl3d/fluidMeter.ts`). Four frames to warm up, a look at eight, or at three that are very long, then at thirty, without their two longest: an average above 1.14 turns of the
   screen, 19 ms at 60 Hz, goes at once to the first step that should hold, never to 30 pictures per second on a screen that shows more. The pace of a slower screen (50 Hz, or 30
   when the device saves its battery) is learnt while nothing is drawn: on the first page of the game, and after a round. When it changes during a round, the step can go down.
-  The step is kept for each game (`stp-games.3d-quality.<game>`), and a first visit starts at 0. After a fluid round of one second or more, the next one tries half of the way up;
+  The step is kept for each game (`stp-games.3d-quality.<game>`), and a first visit starts at 0, or at the level that
+  the games without steps have found on this device (`stp-games.3d-quality`), read and never written here. After a fluid round of one second or more, the next one tries half of the way up;
   once a try has failed, only the step above, more and more seldom.
+- **Never in the middle of an action.** A new level builds models and shaders, which stops the picture for a moment. `r.settled` is false until the step is known: the game shows
+  itself at once, and lets nothing go meanwhile, for two seconds at the most, or four frames when they are longer still. `r.busy = true`, written in each frame that has something on its way, keeps the step; one that has to go
+  down waits for a frame without it, and a better one is only tried at the start of a round. The pinball does both (`src/games/flipper/start.test.ts`): a launch asked too early leaves as
+  soon as it can. A game that writes neither is changed at once, as before.
 - **Things that glide.** `between(ahead)` of a game comes before each frame with the seconds since the last update: draw a ball between its last two places, and a thing under
   the hand a little ahead of it.
 

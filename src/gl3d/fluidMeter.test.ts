@@ -127,7 +127,7 @@ describe('the step of a game that needs 60 pictures per second', () => {
   });
 
   it('is kept for each game, and takes nothing from the others', () => {
-    const store = storeOf({ [QUALITY_KEY]: { level: 'low' } });
+    const store = storeOf();
     expect(new FluidMeter('a', undefined, store).step).toBe(0);
     play(new FluidMeter('b', undefined, store), 120);
     expect(JSON.parse(store.map.get(keyOf('b'))!).step).toBe(LAST);
@@ -145,6 +145,77 @@ describe('the step of a game that needs 60 pictures per second', () => {
     // The device was only busy: it finds its best picture again.
     const steps = Array.from({ length: 60 }, () => play(new FluidMeter('a', undefined, store), 10).steps.at(-1));
     expect(steps.at(-1)).toBe(0);
+  });
+
+  const known = (level: string) => ({ [QUALITY_KEY]: { level, since: 0, last: 30, best: null, falls: 1, wait: 0, held: 0 } });
+  it.each([['high', 0], ['medium', 1], ['low', 3], ['plain', 5]])('starts at %s on a device where the other games in 3D are there', (level, step) => {
+    const store = storeOf(known(level));
+    expect(new FluidMeter('a', undefined, store).step).toBe(step);
+    // The device was only busy that day: the best picture comes back.
+    const steps = Array.from({ length: 6 }, () => play(new FluidMeter('a', undefined, store), 12).steps.at(-1));
+    expect(steps.at(-1)).toBe(0);
+    expect(store.map.get(QUALITY_KEY)).toBe(JSON.stringify(known(level)[QUALITY_KEY]));
+  });
+
+  /** Frames of `slowest` ms at the first step until the round may go on, in milliseconds. */
+  const settle = (meter: FluidMeter, slowest: number) => {
+    meter.begin();
+    let time = 0;
+    while (!meter.settled && time < 9000) {
+      const work = Math.max(1000 / 60, slowest * STEPS[meter.step].cost);
+      time += work;
+      meter.add(work, work);
+    }
+    return time;
+  };
+  it.each([[10, 0], [40, 2], [80, 4], [130, 5], [300, 5], [700, 5], [2000, 5]])('is known in two seconds, or in four frames, for frames of %i ms', (slowest, step) => {
+    const meter = new FluidMeter('a', undefined, storeOf());
+    expect(settle(meter, slowest)).toBeLessThanOrEqual(Math.max(2200, 4 * slowest));
+    expect(meter.step).toBe(step);
+  });
+
+  it('is known at once in the next rounds, but for a try', () => {
+    const store = storeOf();
+    settle(new FluidMeter('a', undefined, store), 60);
+    const meter = new FluidMeter('a', undefined, store);
+    meter.begin();
+    expect(meter.settled).toBe(true);
+    const tries = new FluidMeter('b', undefined, storeOf({ [keyOf('b')]: { step: 3, wait: 0, next: 1, room: true } }));
+    expect(settle(tries, 120)).toBeGreaterThan(0);
+    expect(tries.step).toBe(3);
+  });
+
+  it('never changes while something is on its way, then at once', () => {
+    const store = storeOf({ [keyOf('a')]: { step: 0, wait: 0, next: 1, room: false } });
+    const meter = new FluidMeter('a', undefined, store);
+    meter.begin();
+    meter.busy = true;
+    for (let n = 0; n < 200; n++) expect(meter.add(120, 120)).toBe(false);
+    meter.busy = false;
+    expect(meter.add(120, 120)).toBe(true);
+    expect(meter.step).toBe(LAST);
+  });
+
+  it('starts the next round lighter when the slow one had no moment for it', () => {
+    const store = storeOf({ [keyOf('a')]: { step: 0, wait: 0, next: 1, room: false } });
+    const meter = new FluidMeter('a', undefined, store);
+    meter.begin();
+    meter.busy = true;
+    for (let n = 0; n < 200; n++) meter.add(120, 120);
+    expect(meter.begin()).toBe(true);
+    expect(meter.step).toBe(LAST);
+    expect(Object.keys(JSON.parse(store.map.get(keyOf('a'))!))).toEqual(['step', 'wait', 'next', 'room']);
+  });
+
+  it('forgets a slow moment that has passed before the change', () => {
+    const meter = new FluidMeter('a', undefined, storeOf({ [keyOf('a')]: { step: 0, wait: 0, next: 1, room: false } }));
+    meter.begin();
+    meter.busy = true;
+    for (let n = 0; n < 60; n++) meter.add(60, 60);
+    for (let n = 0; n < 90; n++) meter.add(16.7, 10);
+    meter.busy = false;
+    expect(meter.add(16.7, 10)).toBe(false);
+    expect(meter.step).toBe(0);
   });
 
   it('does what the player asks for', () => {

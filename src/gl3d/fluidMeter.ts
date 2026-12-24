@@ -36,6 +36,8 @@ const FIRST = 8;
 const NEXT = 30;
 /** Milliseconds that are enough for a look, when the frames are so long that they do not come. */
 const LONG_LOOK = 600;
+/** The same for the first look, which a round waits for: three frames can be enough. */
+const FAR = 100;
 /** Frames that prove a step during a round, those that are enough when it ends, and their average, in turns, that leaves room for a step above. */
 const PROOF = 240;
 const SHORT = 60;
@@ -113,6 +115,11 @@ export class FluidMeter implements Meter {
   /** The work of these frames, where it is known: a frame of 20 ms waits for the second turn of the screen, and seems to take 33. */
   private worked = 0;
   private looks = 0;
+  /** The step is not a guess: it was kept by a round, or has been looked at in this one. */
+  private known: boolean;
+  busy = false;
+  /** What a frame costs, when a lighter step must wait for the end of what is on its way. */
+  private due = 0;
   /** Of the round. */
   private frames = 0;
   private total = 0;
@@ -123,15 +130,17 @@ export class FluidMeter implements Meter {
     this.steps = steps;
     this.key = keyOf(name);
     const { step, wait, next, room } = read(store, this.key) ?? visit.get(this.key) ?? {};
-    // Nothing is taken from the other games: they may have stopped at a step for reasons of their own, and a slow device is found out in a second.
-    this.kept = typeof step === 'number' && steps[step]
+    const known = typeof step === 'number' && steps[step] !== undefined;
+    this.known = known;
+    this.kept = known
       ? { step, wait: Number(wait) || 0, next: Number(next) || 1, room: room === true }
-      : { step: 0, wait: 0, next: 1, room: false };
+      // A device that is slow in the other games starts light, and climbs after a fluid round. Below that, each game has reasons of its own.
+      : { step: this.first(read(store, QUALITY_KEY)?.level), wait: 0, next: 1, room: false };
     this.at = Math.max(this.kept.step, this.first(most));
   }
 
   /** The richest step of a level. */
-  private first(level?: Level): number {
+  private first(level: unknown): number {
     return Math.max(0, this.steps.findIndex((step) => step.level === level));
   }
 
@@ -148,6 +157,10 @@ export class FluidMeter implements Meter {
     return this.steps[this.step].ratio;
   }
 
+  get settled(): boolean {
+    return this.known || this.image === 'belle';
+  }
+
   begin(): boolean {
     const { kept, step } = this;
     this.end();
@@ -158,6 +171,7 @@ export class FluidMeter implements Meter {
     else if (goal < kept.step && this.image !== 'belle' && kept.room) {
       this.at = goal;
       this.trying = true;
+      this.known = false;
       this.before = { wait: kept.wait, next: kept.next };
       // As if it had failed, until it is proved: a page closed in the middle of it does not try again at once.
       kept.next = Math.min(MOST_WAIT, kept.next * 2);
@@ -174,6 +188,7 @@ export class FluidMeter implements Meter {
     this.early = interval < 0.75 * turn ? this.early + 1 : 0;
     if (this.early > 2) turn = TURN;
     const cost = costOf(interval, work);
+    if (this.due > 0 && !this.busy) return this.lower(this.due);
     this.seen++;
     if (this.seen <= WARM_UP && this.warm < WARM_TIME) {
       this.warm += interval;
@@ -186,21 +201,22 @@ export class FluidMeter implements Meter {
     this.second = Math.max(this.second, Math.min(this.longest, cost));
     this.longest = Math.max(this.longest, cost);
     this.worked += Math.min(interval, work ?? interval);
-    const ripe = this.count >= (this.looks === 0 ? FIRST : NEXT) || (this.count > 3 && this.sum - this.longest - this.second >= LONG_LOOK);
-    if (!ripe) return false;
-    const mean = (this.sum - this.longest - this.second) / (this.count - 2);
-    const worked = this.worked / this.count;
+    const [most, long] = this.looks === 0 ? [FIRST, FAR] : [NEXT, LONG_LOOK];
+    const rest = this.sum - this.longest - this.second;
+    if (this.count < most && (this.count < 3 || rest < long)) return false;
+    const mean = rest / (this.count - 2);
     this.looks++;
+    this.known = true;
+    this.due = mean > Math.max(SLOW * turn, this.steps[this.step].most ?? 0) ? Math.min(mean, this.worked / this.count) : 0;
     this.count = this.sum = this.longest = this.second = this.worked = 0;
-    if (mean <= Math.max(SLOW * turn, this.steps[this.step].most ?? 0)) {
-      if (this.trying && this.frames >= PROOF) this.pass();
-      return false;
-    }
-    return this.lower(Math.min(mean, worked));
+    if (this.due > 0) return !this.busy && this.lower(this.due);
+    if (this.trying && this.frames >= PROOF) this.pass();
+    return false;
   }
 
   /** At once to the first step that can do, instead of one slow look after the other. */
   private lower(work: number): boolean {
+    this.due = 0;
     const { step, steps } = this;
     const last = steps.length - 1;
     if (step === last) return false;
@@ -230,6 +246,7 @@ export class FluidMeter implements Meter {
 
   end() {
     const { kept } = this;
+    if (this.due > 0) this.lower(this.due); // for the next round
     if (this.frames >= SHORT) {
       const mean = this.total / this.frames;
       if (this.trying && mean <= SLOW * turn) this.pass();

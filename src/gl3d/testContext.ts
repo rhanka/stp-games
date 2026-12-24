@@ -6,8 +6,9 @@ import { SceneRenderer } from './renderer';
 
 export const VIEW = { width: 100, height: 200 };
 
-/** `silent`: the call throws nothing. `error`: what `getError` says once after it. `pixels`: what is read after it, or 200 everywhere. */
-interface Refused { call: string; when?: (args: unknown[]) => boolean; silent?: boolean; error?: string; pixels?: readonly number[] }
+/** `silent`: the call throws nothing. `error`: what `getError` says once after it. `pixels`: what is read after it, or 200 everywhere.
+ * `late`: the graphics card has not finished yet. */
+interface Refused { call: string; when?: (args: unknown[]) => boolean; silent?: boolean; error?: string; pixels?: readonly number[]; late?: () => boolean }
 
 /**
  * Logs the calls of a WebGL context. Constants are their own name, and every created object is unique.
@@ -19,6 +20,8 @@ export function fakeContext(broken?: string, refused?: Refused) {
   let created = 0;
   let error = 'NO_ERROR';
   let pixels: readonly number[] = [200, 200, 200, 255];
+  /** What was read into a buffer, by its place, until somebody asks for it. */
+  const packed: number[] = [];
   const sources = new Map<unknown, string>();
   const gl = new Proxy({}, {
     get: (_, key) => {
@@ -38,7 +41,10 @@ export function fakeContext(broken?: string, refused?: Refused) {
           error = 'NO_ERROR';
           return said;
         }
+        if (name === 'readPixels' && typeof args[6] === 'number') return void pixels.forEach((value, i) => (packed[(args[6] as number) + i] = value));
         if (name === 'readPixels') return void (args[6] as Uint8Array).set(pixels);
+        if (name === 'getBufferSubData') return void new Uint8Array((args[2] as Uint32Array).buffer).set(packed);
+        if (name === 'clientWaitSync') return refused?.late?.() ? 'TIMEOUT_EXPIRED' : 'CONDITION_SATISFIED';
         if (name === 'getExtension') return null;
         if (name === 'checkFramebufferStatus') return broken === 'framebuffer' ? 'FRAMEBUFFER_UNSUPPORTED' : 'FRAMEBUFFER_COMPLETE';
         if (name === 'getUniformLocation') return { program: args[0], uniform: args[1] };
