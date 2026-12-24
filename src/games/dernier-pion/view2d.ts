@@ -1,13 +1,13 @@
 /** The board of pegs seen from above, and what both views share. */
-import { mix } from '../../gl/color';
+import { hex, mix } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import type { Shown } from '../../tiles/game';
 import type { Grid } from '../../tiles/layout';
 import type { Board } from '../../tiles/rules';
 import { drawStar } from '../../tiles/ui';
+import { BEYOND, ease } from '../../tiles/numbers';
 import { isPeg, type Jump, type Pegs } from './rules';
 
-const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
 export const C = {
   cloth: hex(0xf3e7d3), check: hex(0xd9584c), night: hex(0x5b3b46), nightCheck: hex(0x8a3440),
   board: hex(0x7d4a2b), light: hex(0xa9693f), edge: hex(0x55301b), hole: hex(0x2f1a10), star: hex(0xffc93c), starEdge: hex(0x99610d),
@@ -15,7 +15,6 @@ export const C = {
   /** Of a peg, by its place: a jump of two tiles never changes it. */
   pegs: [hex(0xe2483d), hex(0x2f7fc4), hex(0xf0b32e), hex(0x3d9a5c)], dark: [hex(0x8c211b), hex(0x17466f), hex(0x8d5f0a), hex(0x1c5733)],
 };
-export const ease = (t: number) => t * t * (3 - 2 * t);
 export const colorOf = (cell: number, width: number): number => (cell % width) % 2 + 2 * (Math.floor(cell / width) % 2);
 
 /** The jump between two positions, or null. */
@@ -37,8 +36,24 @@ export function drawCloth(r: Renderer) {
   r.clear(dark ? C.night : C.cloth);
   const step = 60;
   const check: Color = [...(dark ? C.nightCheck : C.check).slice(0, 3), dark ? 0.5 : 0.42] as unknown as Color;
-  for (let x = 0; x < r.width; x += step) r.rect(x, 0, step / 2, r.height, check);
-  for (let y = 0; y < r.height; y += step) r.rect(0, y, r.width, step / 2, check);
+  for (let x = 0; x < r.width; x += step) r.rect(x, -BEYOND, step / 2, r.height + 2 * BEYOND, check);
+  for (let y = -240; y < r.height + BEYOND; y += step) r.rect(0, y, r.width, step / 2, check);
+  // Two cups, and biscuits on a plate, for who has an upright phone.
+  for (const [x, y, isCup] of [[62, -44, 1], [296, -50, 0], [292, 596, 1], [80, 604, 0]]) {
+    r.circle(x, y + 3, 36, [0, 0, 0, 0.2]);
+    r.circle(x, y, 35, C.ring);
+    r.circle(x, y, 30, C.pegs[1], { stroke: 2 });
+    if (isCup) {
+      r.rect(x + 14, y - 4, 20, 8, C.ring, { radius: 4 });
+      r.circle(x, y, 20, C.pegs[1]);
+      r.circle(x, y, 18, C.ring);
+      r.circle(x, y, 15, C.light);
+    } else for (const [dx, dy] of [[-11, -7], [11, -6], [0, 11]]) {
+      r.circle(x + dx, y + dy, 11, C.board);
+      r.circle(x + dx, y + dy, 9.5, C.star);
+      for (const at of [-4, 3]) r.circle(x + dx + at, y + dy + at / 2, 1.6, C.board);
+    }
+  }
 }
 
 /** Four marks on the hats, so that the pegs differ without their colours. */
