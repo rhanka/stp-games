@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { describe, expect, it, vi } from 'vitest';
-import type { Action, GameModule, InputEvent, Outcome } from './contract';
+import type { Action, GameModule, InputEvent, LateView, Outcome } from './contract';
 import { allowAll, combinePolicies, createSession, type RoundEvent, type SessionPolicy, type Stop } from './session';
 
 function setup({ refuse = null as string | null, fail = false } = {}) {
@@ -53,6 +53,57 @@ it('reports the start and the end of a round with the active time only', () => {
   expect(events[0]).toEqual({ type: 'round-start', gameId: 'demo', startedAt: 1000 });
   expect(events[1]).toMatchObject({ type: 'round-end', startedAt: 1000, endedAt: 9000, outcome: { result: 'won' } });
   expect((events[1] as { activeSeconds: number }).activeSeconds).toBeCloseTo(1);
+});
+
+describe('a round held until its flat view is there', () => {
+  function heldRound(late: LateView | null = { phase: 'coming', held: true }) {
+    const view = { shown: signal<'2d'>('2d'), moved: signal(false), turn: vi.fn(), show() {}, late: signal(late) };
+    const game = {
+      status: signal(''), score: signal(null), outcome: signal<Outcome | null>(null), view,
+      input: vi.fn(), update: vi.fn(), render() {}, render3d() {}, dispose() {},
+    };
+    const module: GameModule = { meta: { id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: { width: 10, height: 10 } }, create: () => game };
+    const events: RoundEvent[] = [];
+    let time = 1000;
+    const session = createSession(module, { policy: { refusal: () => null, record: (event) => events.push(event) }, now: () => time });
+    session.start({});
+    return { session, game, events, late: view.late, at: (value: number) => { time = value; } };
+  }
+
+  it('starts for the policy only once it is free', () => {
+    const { session, game, events, late, at } = heldRound();
+    const run = vi.fn();
+    session.tick(1);
+    session.act(run);
+    session.input(press);
+    expect([events, game.update.mock.calls, run.mock.calls, game.input.mock.calls]).toEqual([[], [], [], []]);
+    at(5000);
+    late.value = null;
+    session.tick(1);
+    session.tick(1);
+    session.act(run);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(events).toEqual([{ type: 'round-start', gameId: 'demo', startedAt: 5000 }]);
+    session.stop();
+    expect(events[1]).toMatchObject({ type: 'round-end', startedAt: 5000, activeSeconds: 2 });
+  });
+
+  it('is no round when the player leaves it before', () => {
+    const { session, events } = heldRound();
+    session.tick(1);
+    session.restart();
+    session.stop();
+    expect(events).toEqual([]);
+  });
+
+  it('counts at once when nothing holds it', () => {
+    for (const late of [null, { phase: 'coming', held: false }] as const) {
+      const { session, events } = heldRound(late);
+      expect(events).toEqual([{ type: 'round-start', gameId: 'demo', startedAt: 1000 }]);
+      session.stop();
+      expect(events).toHaveLength(2);
+    }
+  });
 });
 
 it('closes an abandoned round once, and restarts with a new seed', () => {

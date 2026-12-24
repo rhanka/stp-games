@@ -6,7 +6,7 @@ import { BALLS } from '../kit';
 import { compile, createSim, distance, GATE, type Rail, type World } from '../physics';
 import { createRound } from '../rules';
 import { TABLE_NAMES, TABLES } from '../tables';
-import { ORIGIN, UNIT } from '../view2d';
+import { ORIGIN, UNIT } from '../place';
 import { statesOf } from './check';
 import { flatView, solidView } from './parts';
 import { apart, drawn, DRAWN, onFloor, openScene } from './space';
