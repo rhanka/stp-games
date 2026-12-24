@@ -1,0 +1,3 @@
+What changes: nothing is seen yet in the games of this version: the page is ready for games that have another look, such as real wood for grown-ups. A look comes in a file of its own, is proposed at the age it was made for, can be chosen by anybody, and a round never waits for it: without it, the round starts in the first look, says so, and asks for it again.
+To see in the browser: every game starts, stops and starts again as before, online and offline, and its page shows the same choices.
+Saved data: nothing changes. A round kept by the version before goes on, and a return to that version loses nothing.

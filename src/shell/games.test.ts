@@ -28,12 +28,15 @@ const expectBudget = ({ drawCalls, triangles, instances, still }: SceneStats & {
 };
 
 it('has a part for each choice of the option that names them, and no other', () => {
-  const named = Object.values(modules).flatMap(({ meta: { id, parts, options = [] } }) => {
-    if (!parts) return [];
+  const named = Object.values(modules).flatMap(({ meta: { id, parts, skins, options = [] } }) => {
+    const looks = skins?.only.map((value) => `${id}/${value}`) ?? [];
+    const look = options.find((candidate) => candidate.id === skins?.option);
+    if (skins) expect([look?.when, look?.choices.map(({ value }) => value)], `${id}: its looks`).toEqual([undefined, [look?.default, ...skins.only]]);
+    if (!parts) return looks;
     const option = options.find((candidate) => candidate.id === parts.option);
-    if (parts.only) return parts.only.map((value) => `${id}/${value}`);
+    if (parts.only) return [...parts.only.map((value) => `${id}/${value}`), ...looks];
     expect(option?.default ?? parts.first, `${id}: the first part is the default`).toBe(parts.first);
-    return (option?.choices ?? [{ value: parts.first }]).map(({ value }) => `${id}/${value}`);
+    return [...(option?.choices ?? [{ value: parts.first }]).map(({ value }) => `${id}/${value}`), ...looks];
   });
   expect(named.sort()).toEqual([...partNames].sort());
 });

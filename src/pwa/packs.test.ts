@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import { readShare, readShares } from './pack';
 import { shareOf } from '../core/shares';
+import { toCard } from '../shell/build/card';
 import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCards, findCities, findCode, findCore, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, type GameWeight, LIMITS, OWN_LIMITS, packsMeta, PAINTED, shareText, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, readSite, template } from './testSite';
@@ -101,6 +102,18 @@ it('stops the build for a part that its game carries, that no option names, or t
   expect(() => findPacks(withParts, [{ id: 'a', parts: { option: 'tale', only: ['four'] } }])).toThrow('The game a has no part four');
   const foreign = { ...withParts, 'assets/two-aaaaaaaa.js': { ...withParts['assets/two-aaaaaaaa.js'], imports: ['assets/b-aaaaaaaa.js'] } };
   expect(() => findPacks(foreign, told)).toThrow('The game a loads the code of the game b');
+});
+
+it('publishes a game that has looks and nothing else to load, as the catalogue tells of it, and stops when a look has no file', async () => {
+  const card = (only: string[], more: object = {}) => toCard({ meta: { id: 'a', title: 'A', summary: '', learning: '', rules: [], players: 1, view: { width: 1, height: 1 }, skins: { option: 'decor', only }, ...more }, create: () => { throw new Error('Not played here'); } }).meta;
+  const { site } = await publish('', withParts, [{ id: 'b', weight: 'large' }, card(['one', 'two', 'three'])]);
+  const { packs } = readSite(site);
+  const two = packs.find(({ id }) => id === 'a/two')!;
+  expect(two.files.map(([path]) => path)).toContain('./assets/two-aaaaaaaa.js');
+  expect(packs.find(({ id }) => id === 'a')!.files.map(([path]) => path)).not.toContain('./assets/two-aaaaaaaa.js');
+  await expect(publish('', withParts, [{ id: 'b', weight: 'large' }, card(['four'])])).rejects.toThrow('The game a has no part four');
+  // Beside parts too.
+  await expect(publish('', withParts, [{ id: 'b', weight: 'large' }, card(['four'], { parts: { option: 'tale', first: 'one' } })])).rejects.toThrow('The game a has no part four');
 });
 
 it('counts each part within a limit of its own, and not in its game', () => {
