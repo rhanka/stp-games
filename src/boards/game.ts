@@ -271,12 +271,14 @@ export class BoardRound implements GameInstance {
 
   private undo(): void {
     if (!this.canUndo) return;
-    const { position, shown } = this;
+    const { position } = this;
     const events: BoardEvent[] = [{ type: 'undone' }];
     const back = (steps: readonly Step[]) => {
       const way = steps.filter(({ does }) => does === 'lift' || does === 'land');
       if (way.length < 2) return;
       const [from, to] = [way.at(-1)!.cell, way[0].cell];
+      // Read each time: a turn of the computer is two moves, and the first one changes the pieces that are shown.
+      const { shown } = this;
       const piece = shown[from];
       shown[from] = 0;
       shown[to] = piece;
