@@ -635,13 +635,10 @@ function makeMeadow(random: () => number, { trail, blockCount, ice = false, keep
 export function parts(meadow: Meadow): number[] {
   const { blocks, spring, trail } = meadow;
   const found = [trail];
-  const seen = new Set(walk(meadow, trail));
   for (let column = 0; column < COLUMNS; column++) {
-    if (blocks[column] || column === spring || seen.has(column)) continue;
-    const ways = walk(meadow, column);
-    // On ice, a cell can lead to a part that does not lead back to it.
-    if (!ways.some((way) => seen.has(way))) found.push(column);
-    for (const way of ways) seen.add(way);
+    if (blocks[column] || column === spring) continue;
+    // On ice, a cell that one reaches from a part does not always lead back to it: what counts is where one can go from it.
+    if (!walk(meadow, column).some((way) => found.includes(way))) found.push(column);
   }
   return found;
 }
