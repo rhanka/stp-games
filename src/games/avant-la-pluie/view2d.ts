@@ -138,6 +138,8 @@ export function drawFlat(r: Renderer, layout: Layout, shown: Shown): void {
   for (const [place, thing] of shown.things.entries()) {
     const { x, y } = at(place % ROWS, LINE(place));
     if (thing !== NONE) {
+      // It got wet: a puddle, and it will dry.
+      if (shown.rain[place % ROWS] > 0) r.circle(x, y + cell * 0.1, cell * 0.44 * shown.rain[place % ROWS], withAlpha(DROP, 0.55));
       r.circle(x, y + cell * 0.06, cell * 0.35, [0, 0, 0, 0.12]);
       drawThing(r, thing, x, y, cell * 0.33);
     }

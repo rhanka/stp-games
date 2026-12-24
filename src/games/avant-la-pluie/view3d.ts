@@ -350,6 +350,11 @@ export function createView3D(first: Place, shownNow: () => Shown) {
       for (const [index, thing] of shown.things.entries()) {
         const [x, z] = [xOf(index % ROWS, spread), zOf(LINE(index))];
         if (thing !== NONE) at(r3, x, 0.005, z, () => drawThing(r3, thing), thing < 'g' ? ((index * 5) % 7) * 0.09 - 0.27 : 0, thing < 'g' ? 1.12 : 1);
+        // It got wet: a puddle, and it will dry.
+        if (thing !== NONE && shown.rain[index % ROWS] > 0) at(r3, x, 0, z, () => {
+          r3.material('water');
+          r3.cylinder(0, 0.006, 0, 0.45 * shown.rain[index % ROWS], 0.012, DROP);
+        });
         if (shown.aimed === index) at(r3, x, 0, z, () => {
           r3.glow(0.4);
           frame(r3, 0.96, 0.96, 0.1, 0.03, INK);
