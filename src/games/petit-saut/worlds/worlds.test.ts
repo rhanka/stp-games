@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CART_SIZES, type Kind, LOG_SIZES } from '../rules';
 import { WORLDS } from '.';
 import { WORLD_IDS } from './ids';
+import { NAMES } from './names';
 import { COMMON_PAINT, LANTERN } from './shared';
 
 describe('worlds as data', () => {
@@ -9,8 +10,8 @@ describe('worlds as data', () => {
     expect(WORLDS.map(({ id }) => id)).toEqual([...WORLD_IDS]);
   });
 
-  it.each(WORLDS.map((world) => [world.id, world] as const))('writes texts that fit, in both languages: %s', (_, { texts }) => {
-    for (const { name, record, ahead, splash, twist, chapters } of [texts.fr, texts.en]) {
+  it.each(WORLDS.map((world) => [world.id, world] as const))('writes texts that fit, in both languages: %s', (_, { id, texts }) => {
+    for (const { name, record, ahead, splash, twist, chapters } of [{ ...texts.fr, ...NAMES[id].fr }, { ...texts.en, ...NAMES[id].en }]) {
       for (const status of [...Object.values(ahead), splash]) expect(status.length, status).toBeLessThanOrEqual(38);
       for (const chapter of Object.values(chapters)) expect(chapter.length, chapter).toBeLessThanOrEqual(24);
       expect(name.length, name).toBeLessThanOrEqual(22);

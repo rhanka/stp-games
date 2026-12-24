@@ -4,12 +4,14 @@ import { h, render, type ComponentChild } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameContext, GameModule, Outcome } from '../../core/contract';
+import { withParts } from '../../core/parts';
 import { createTutorial } from '../../core/tutorial';
 import type { Session } from '../../core/session';
 import type { Pack } from '../../pwa/pack';
 import { FakeCaches } from '../../pwa/testSite';
 import type { GameCard } from '../catalogue/card';
 import { all, choose, click, installPage, one, page, submit } from '../testPage';
+import { LATE } from './connection';
 
 let shown: Session;
 vi.mock('../GameCanvas', () => ({ GameCanvas: ({ session }: { session: Session }) => { shown = session; return h('canvas', {}); } }));
@@ -279,6 +281,100 @@ it('loads a part when the player chooses it, and starts the round once it is the
   await act(() => { shown.input({ type: 'action', action: 'up', phase: 'down' }); });
   await press('Rejouer');
   expect(fetch).not.toHaveBeenCalled();
+});
+
+/** A round left in the second story. What each game was created with is in the list. */
+async function leaveRound() {
+  const played: [story: string, prepared: string | undefined][] = [];
+  const { saved } = await import('../saved');
+  saved.keepRound('petit', { position: 'au milieu', options: { conte: 'b' }, at: 1 });
+  loadGame.mockResolvedValue(withParts({ ...withStories, create: (ctx) => {
+    played.push([ctx.options.conte, ctx.prepared]);
+    return { ...module.create(ctx), saves: signal('au milieu') };
+  } }, (value) => (loaded.has(`petit/${value}`) ? {} : undefined)));
+  shown = undefined as unknown as Session;
+  return played;
+}
+const isOff = (label: string) => one('button', label).getAttribute('disabled') !== null;
+
+it('waits for the part of a saved round, not for the one of the form, then resumes', async () => {
+  const played = await leaveRound();
+  let fail = () => {};
+  fetch.mockImplementation(async (url) => (url.endsWith('conte.js') ? new Promise((_, reject) => { fail = () => reject(new TypeError('Failed to fetch')); }) : served(url)));
+  await open('petit');
+  // Asked for as soon as the page is there: nobody has touched the form.
+  await until(() => expect(fetch.mock.calls.map(([url]) => url)).toContain(`${base}assets/conte.js`));
+  expect(isOff('Reprendre')).toBe(true);
+  expect(isOff('Recommencer')).toBe(false);
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, LATE)));
+  await until(() => expect(text()).toContain(fr.loadingPart));
+  await act(() => { submit(); });
+  expect(shown).toBeUndefined();
+
+  fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+  await act(async () => fail());
+  await until(() => expect(text()).toContain(fr.partNotHere));
+  expect(isOff('Reprendre')).toBe(true);
+  // The end of the help has the same button: it comes back to the page, which says why.
+  await press('Comment jouer');
+  await press('Terminer');
+  played.length = 0;
+  await press('Reprendre');
+  expect(played).toEqual([]);
+  await until(() => expect(text()).toContain(fr.partNotHere));
+
+  fetch.mockImplementation(async (url) => served(url));
+  await press(fr.retry);
+  await until(() => expect(isOff('Reprendre')).toBe(false));
+  expect(text()).not.toContain(fr.partNotHere);
+  // The help explains the story of the round that waits.
+  await press('Comment jouer');
+  expect(played.length).toBeGreaterThan(0);
+  expect(new Set(played.map(([story]) => story))).toEqual(new Set(['b']));
+  await press('Fermer');
+  played.length = 0;
+  await act(() => { submit(); });
+  expect(shown.state.value.phase).toBe('playing');
+  expect(played).toEqual([['b', 'au milieu']]);
+});
+
+it('offers one level under that of the resumed round, whatever the form shows', async () => {
+  const { saved } = await import('../saved');
+  const { fr: words } = await import('../roundTexts');
+  const played: unknown[] = [];
+  const choices = [['facile', 'Facile'], ['moyen', 'Moyen'], ['difficile', 'Difficile']].map(([value, label]) => ({ value, label }));
+  loadGame.mockResolvedValue({
+    meta: { ...withStories.meta, options: [...withStories.meta.options!, { id: 'niveau', label: 'Niveau', default: 'facile', choices }] },
+    create(ctx) {
+      played.push({ ...ctx.options });
+      const outcome = signal<Outcome | null>(null);
+      return { ...module.create(ctx), outcome, input: (event) => { if (event.type === 'action') outcome.value = { result: 'lost', message: 'Fin' }; } };
+    },
+  } satisfies GameModule);
+  saved.keepRound('petit', { position: 'au milieu', options: { conte: 'b', niveau: 'difficile' }, at: 1 });
+  await open('petit');
+  await until(() => expect(isOff('Reprendre')).toBe(false));
+  await act(() => { submit(); });
+  await act(() => { shown.input({ type: 'action', action: 'up', phase: 'down' }); });
+  const box = all('input').find((input) => input.getAttribute('type') === 'checkbox')!;
+  expect(one('label', words.easier('Moyen'))).toBeDefined();
+  await act(() => { box.dispatchEvent(new Event('change')); });
+  await press(words.replayEasier('Moyen'));
+  expect(shown.state.value.phase).toBe('playing');
+  expect(played).toEqual([{ conte: 'b', niveau: 'difficile' }, { conte: 'b', niveau: 'moyen' }]);
+});
+
+it('starts again with the part of the form while that of the saved round is missing', async () => {
+  const played = await leaveRound();
+  fetch.mockImplementation(async (url) => {
+    if (url.endsWith('conte.js')) throw new TypeError('Failed to fetch');
+    return served(url);
+  });
+  await open('petit');
+  await until(() => expect(text()).toContain(fr.partNotHere));
+  await press('Recommencer');
+  expect(shown.state.value.phase).toBe('playing');
+  expect(played).toEqual([['a', undefined]]);
 });
 
 it('explains the part that is chosen, and the first one while that part is not there', async () => {

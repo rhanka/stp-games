@@ -249,7 +249,7 @@ const tuned = (low: number, high: number, release: number, make: (pitch: number)
 
 export const INSTRUMENTS = {
   piano: tuned(36, 91, 0.35, piano),
-  pluck: tuned(36, 91, 0.25, pluck),
+  pluck: tuned(36, 92, 0.25, pluck),
   marimba: tuned(45, 96, 0.3, marimba),
   bells: tuned(67, 103, 0.6, bells),
   bass: tuned(28, 65, 0.08, bass),
@@ -262,7 +262,7 @@ export const INSTRUMENTS = {
   twang: tuned(40, 91, 0.12, twang),
   drive: tuned(40, 88, 0.07, drive),
   brass: tuned(48, 92, 0.07, brass),
-  organ: tuned(48, 91, 0.06, organ),
+  organ: tuned(48, 93, 0.06, organ),
   steel: tuned(55, 96, 0.2, steel),
   pad: tuned(45, 79, 0.7, pad, 0.5),
   kick: drum(0.28, 0.05, (out) => {
