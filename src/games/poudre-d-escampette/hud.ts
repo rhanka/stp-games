@@ -53,8 +53,11 @@ export function say(r: Renderer, text: string, x: number, y: number, size: numbe
   r.text(text, x + size * 0.05, y + size * 0.07, size, withAlpha(INK, 0.7), { align, weight: 'title' });
   r.text(text, x, y, size, color, { align, weight: 'title' });
 }
+type Weight = 'label' | 'title';
+const write = (r: Renderer, text: string, x: number, y: number, size: number, color: Color, weight: Weight = 'title') => r.text(text, x, y, size, color, { weight });
+const widthOf = (r: Renderer, text: string, size: number, weight: Weight = 'title') => r.measureText(text, size, { weight });
 /** As large as it can be in so much room. */
-const fit = (r: Renderer, text: string, size: number, room: number, weight: 'label' | 'title' = 'label') => Math.min(size, (size * room) / Math.max(1, r.measureText(text, size, { weight })));
+const fit = (r: Renderer, text: string, size: number, room: number, weight: Weight = 'label') => Math.min(size, (size * room) / Math.max(1, widthOf(r, text, size, weight)));
 
 function arrow(r: Renderer, x: number, y: number, side: number, z: number) {
   r.line(x - side * 4 * z, y - 9 * z, x + side * 5 * z, y, 4 * z, WHITE);
@@ -100,10 +103,10 @@ export function drawStation(r: Renderer, layout: Layout, run: Run, runs: number,
   const line = missing ? texts.locked(missing) : note;
   const size = fit(r, line, 13 * z, 190 * z);
   // One panel for both: white on the snow could not be read.
-  const panel = Math.max(r.measureText(line, size, { weight: 'label' }) + 18 * z, r.measureText(name, 24 * z, { weight: 'title' }) + 28 * z);
+  const panel = Math.max(widthOf(r, line, size, 'label') + 18 * z, widthOf(r, name, 24 * z) + 28 * z);
   r.rect(middle - panel / 2, y - 24 * z, panel, 57 * z, PANEL, { radius: 16 * z });
-  r.text(name, middle, y - 7 * z, 24 * z, WHITE, { weight: 'title' });
-  r.text(line, middle, y + 19 * z, size, missing ? GOLD : WHITE, { weight: 'label' });
+  write(r, name, middle, y - 7 * z, 24 * z, WHITE);
+  write(r, line, middle, y + 19 * z, size, missing ? GOLD : WHITE, 'label');
 
   middle = cardX(layout);
   const top = bottom - CARD.up * z;
@@ -111,17 +114,17 @@ export function drawStation(r: Renderer, layout: Layout, run: Run, runs: number,
   if (runs > 1) for (const side of [-1, 1]) arrow(r, middle + side * (CARD.width / 2 - 18) * z, top + (CARD.height / 2) * z, side, z);
   const room = (CARD.width - (runs > 1 ? 68 : 28)) * z;
   const large = fit(r, run.name, 22 * z, room - (run.shade === null ? 0 : 24 * z), 'title');
-  if (run.shade !== null) sign(r, run.shade, middle - r.measureText(run.name, large, { weight: 'title' }) / 2 - 5 * z, top + 19 * z, z);
-  r.text(run.name, middle + (run.shade === null ? 0 : 9 * z), top + 19 * z, large, WHITE, { weight: 'title' });
+  if (run.shade !== null) sign(r, run.shade, middle - widthOf(r, run.name, large) / 2 - 5 * z, top + 19 * z, z);
+  write(r, run.name, middle + (run.shade === null ? 0 : 9 * z), top + 19 * z, large, WHITE);
   const notes = run.missing ? [texts.locked(run.missing)] : run.notes;
-  notes.forEach((text, i) => r.text(text, middle, top + (41 + i * 16) * z, fit(r, text, 12.5 * z, room), i || run.missing ? GOLD : WHITE, { weight: 'label' }));
+  notes.forEach((text, i) => write(r, text, middle, top + (41 + i * 16) * z, fit(r, text, 12.5 * z, room), i || run.missing ? GOLD : WHITE, 'label'));
   if (run.missing) lock(r, middle, top + 68 * z, z);
   else if (run.stars !== null) for (let i = 0; i < 3; i++) star(r, middle + (i - 1) * 22 * z, top + 77 * z, 9 * z, i < run.stars);
 
   const shut = missing + run.missing > 0;
   r.rect(middle - (GO.width / 2) * z, bottom - GO.up * z, GO.width * z, GO.height * z, shut ? withAlpha(INK, 0.6) : BUTTON, { radius: 27 * z });
   if (shut) lock(r, middle, bottom - (GO.up - 27) * z, z);
-  else r.text(texts.go, middle, bottom - (GO.up - 28) * z, 22 * z, WHITE, { weight: 'title' });
+  else write(r, texts.go, middle, bottom - (GO.up - 28) * z, 22 * z, WHITE);
 }
 
 export const nameOfTrick = ({ spins, flips, grab }: Trick): string => {
@@ -140,14 +143,14 @@ export interface Banner { text: string; more: string; age: number; gold: boolean
 const [GROWTH, STEP] = [0.25, 4];
 
 export function drawRun(r: Renderer, { wide: flat, width, middle, bottom, top, unit: z }: Layout, ride: Ride, play: Play, banner: Banner): void {
-  const room = Math.max(116 * z, r.measureText(play.small, 14 * z, { weight: 'label' }) + 26 * z);
+  const room = Math.max(116 * z, widthOf(r, play.small, 14 * z, 'label') + 26 * z);
   r.rect(middle - room / 2, top - 6 * z, room, 53 * z, PANEL, { radius: 16 * z });
-  r.text(play.large, middle, top + 13 * z, 26 * z, WHITE, { weight: 'title' });
-  r.text(play.small, middle, top + 35 * z, 14 * z, WHITE, { weight: 'label' });
+  write(r, play.large, middle, top + 13 * z, 26 * z, WHITE);
+  write(r, play.small, middle, top + 35 * z, 14 * z, WHITE, 'label');
   // On a flat screen the skier is at the foot of the picture: the speed goes beside it.
   const side = flat ? width - 64 * z : middle;
   r.rect(side - 50 * z, bottom - 34 * z, 100 * z, 28 * z, PANEL, { radius: 14 * z });
-  r.text(texts.speed(Math.round(speedOf(ride.rider) * 3.6)), side, bottom - 20 * z, 17 * z, WHITE, { weight: 'title' });
+  write(r, texts.speed(Math.round(speedOf(ride.rider) * 3.6)), side, bottom - 20 * z, 17 * z, WHITE);
   // The way that is left, along the side, with the best run of the player.
   const { slope: { length }, rider } = ride;
   if (length !== Infinity) {
@@ -166,8 +169,8 @@ export function drawRun(r: Renderer, { wide: flat, width, middle, bottom, top, u
   const most = fit(r, banner.text, 30, Math.min(width / z, 520) - 40, 'title');
   const size = (most === 30 ? 30 : Math.max(STEP, Math.floor(most / STEP) * STEP)) * grown * z;
   const y = top + bottom * 0.17 - (r.reducedMotion ? 0 : banner.age * 6 * z);
-  const more = banner.more ? r.measureText(banner.more, 21 * z, { weight: 'title' }) : 0;
-  const wide = Math.max(more, r.measureText(banner.text, size, { weight: 'title' })) + 30 * z;
+  const more = banner.more ? widthOf(r, banner.more, 21 * z) : 0;
+  const wide = Math.max(more, widthOf(r, banner.text, size)) + 30 * z;
   r.rect(middle - wide / 2, y - 23 * z, wide, (banner.more ? 66 : 46) * z, withAlpha(INK, 0.55), { radius: 20 * z });
   say(r, banner.text, middle, y, size, banner.gold ? GOLD : WHITE);
   if (banner.more) say(r, banner.more, middle, y + 27 * z, 21 * z, WHITE);

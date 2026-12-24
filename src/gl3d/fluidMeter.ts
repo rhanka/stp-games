@@ -212,6 +212,7 @@ export class FluidMeter implements Meter {
     this.count = this.sum = this.longest = this.second = this.worked = 0;
     if (this.due > 0) return !this.busy && this.lower(this.due);
     if (this.trying && this.frames >= PROOF) this.pass();
+    else if (this.looks < 2) this.save(); // no longer a guess
     return false;
   }
 

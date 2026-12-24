@@ -7,8 +7,8 @@ import { SceneRenderer } from './renderer';
 export const VIEW = { width: 100, height: 200 };
 
 /** `silent`: the call throws nothing. `error`: what `getError` says once after it. `pixels`: what is read after it, or 200 everywhere.
- * `late`: the graphics card has not finished yet. */
-interface Refused { call: string; when?: (args: unknown[]) => boolean; silent?: boolean; error?: string; pixels?: readonly number[]; late?: () => boolean }
+ * `late`: the graphics card has not finished yet. `nothing`: the call does nothing at all. */
+interface Refused { call: string; when?: (args: unknown[]) => boolean; silent?: boolean; nothing?: boolean; error?: string; pixels?: readonly number[]; late?: () => boolean }
 
 /**
  * Logs the calls of a WebGL context. Constants are their own name, and every created object is unique.
@@ -34,9 +34,11 @@ export function fakeContext(broken?: string, refused?: Refused) {
           if (!refused.silent) throw new RangeError('no memory left');
           error = refused.error ?? error;
           pixels = refused.pixels ?? pixels;
+          if (refused.nothing) return void calls.push({ name, args });
         }
         const call: (typeof calls)[number] = { name, args };
         calls.push(call);
+        if (name === 'bufferData' && args[0] === 'PIXEL_PACK_BUFFER') packed.fill(0);
         const waits = name === 'finish' || name === 'getError' || (name === 'readPixels' && typeof args[6] !== 'number')
           || (name === 'getBufferSubData' && refused?.late?.() === true) || (name === 'clientWaitSync' && args[2] !== 0);
         if (waits) stalls.push(name);
