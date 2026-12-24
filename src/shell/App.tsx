@@ -1,4 +1,4 @@
-import { useRef, useState } from 'preact/hooks';
+import { useRef } from 'preact/hooks';
 import { canInstall, install, needsManualInstall } from '../pwa/install';
 import { applyUpdate, updateReady } from '../pwa/update';
 import { versionLine } from '../pwa/version';
@@ -50,17 +50,14 @@ function toShelves() {
 
 /** The boxes of the shelves that are not filled stay so without a word otherwise. */
 function OthersMissed() {
-  const [again, setAgain] = useState(false);
   if (!cardsMissed.value) return null;
+  const again = cardsMissed.value > 1;
   return (
     <div class="loading">
       <Reload
         message={again ? loadingTexts.othersStillMissed : loadingTexts.othersMissed}
         reloadFirst={again}
-        onAgain={() => void loadCards().then(() => setTimeout(toShelves), (error: unknown) => {
-          console.error(error);
-          setAgain(true);
-        })}
+        onAgain={() => void loadCards().then(() => setTimeout(toShelves), console.error)}
       />
     </div>
   );
@@ -89,7 +86,8 @@ interface AppProps {
 
 /** What there is to say above the shelves, the most urgent first. */
 function Notes({ games, outline }: Pick<AppProps, 'games' | 'outline'>) {
-  const last = lastPlayed(games, preferences.state.value.played)?.meta;
+  // With the first cards only, it could name an older game.
+  const last = outline ? undefined : lastPlayed(games, preferences.state.value.played)?.meta;
   return (
     <div class="g-notes">
       <UpdateNotice />

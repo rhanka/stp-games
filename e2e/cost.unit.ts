@@ -9,37 +9,39 @@ import { split, WITNESS } from './selection';
 
 const read = (file: string) => readFileSync(join(import.meta.dirname, '..', file), 'utf8');
 const plain = (count: number): GameShape[] => Array.from({ length: count }, (_, i) => ({ id: `game-${i}`, views: 1, script: false }));
+/** The first words of a round, in both languages. */
+const words = 2 * COST.words;
 const solid: GameShape = { id: 'solid', views: 2, script: true };
 const all = (...games: GameShape[]) => games.flatMap((game) => [checkOf(game), ...reportsOf(game)]);
 
 test('the time of a step: tests shared between two workers, the longest one last', () => {
-  expect(stepSeconds(all(...plain(1)))).toEqual({ check: 31 + 19 / 2, ergonomics: 80, film: 60 + (50 + 25) / 2 });
+  expect(stepSeconds(all(...plain(1)))).toEqual({ check: 31 + (19 + words) / 2, ergonomics: 80, film: 60 + (50 + 25) / 2 });
   expect(stepSeconds(all(...plain(2))).ergonomics).toBe(120);
   expect(stepSeconds([])).toEqual({ check: 0, ergonomics: 0, film: 0 });
 });
 
 test('a game with two views and a script fits alone in a job, even with the longest round', () => {
   expect(fits(all(solid))).toBe(true);
-  expect(stepSeconds(all({ ...solid, long: LONG_ROUND })).check).toBe(LONG_ROUND + (31 + 19 + 50 + 28) / 2);
+  expect(stepSeconds(all({ ...solid, long: LONG_ROUND })).check).toBe(LONG_ROUND + (31 + 19 + 50 + 28 + words) / 2);
   expect(fits(all({ ...solid, long: LONG_ROUND }))).toBe(true);
 });
 
 test('the tests needed once count in the job that runs them', () => {
   const [plainGame] = plain(1);
-  expect(stepSeconds(all({ ...plainGame, once: [10, 6] }))).toEqual({ check: 31 + (19 + 16) / 2, ergonomics: 80, film: 97.5 });
+  expect(stepSeconds(all({ ...plainGame, once: [10, 6] }))).toEqual({ check: 31 + (19 + 16 + words) / 2, ergonomics: 80, film: 97.5 });
 });
 
 test('the short check takes some seconds for each view, and has no report', () => {
   const [plainGame] = plain(1);
-  expect(checkOf({ ...plainGame, once: [10, 6] }, true)).toEqual({ step: 'check', game: 'game-0', short: true, view: null, tests: [COST.short.flat] });
-  expect(playSeconds([checkOf(solid, true)])).toBe(COST.short.solid + COST.short.flat / 2);
+  expect(checkOf({ ...plainGame, once: [10, 6] }, true)).toEqual({ step: 'check', game: 'game-0', short: true, view: null, tests: [COST.short.flat, COST.words, COST.words] });
+  expect(playSeconds([checkOf(solid, true)])).toBe(COST.short.solid + (COST.short.flat + words) / 2);
   expect(playSeconds([checkOf(solid, true)])).toBeLessThan(playSeconds([checkOf(solid)]) / 2);
 });
 
 test.each([[['check'] as const], [undefined]])('the games of today fit in their jobs, all together or few: %j', (steps) => {
   const runs = [ids, ...ids.map((id) => [...new Set([id, WITNESS])])];
   for (const run of runs) {
-    const jobs = split(run.map((id) => shapeOf(id, ids.length)), { short: ids.filter((id) => !run.includes(id)).map((id) => shapeOf(id, ids.length)), steps });
+    const jobs = split(run.map(shapeOf), { short: ids.filter((id) => !run.includes(id)).map(shapeOf), steps });
     expect(jobs.length).toBeLessThanOrEqual(PARALLEL);
     for (const { name, seconds } of jobs) expect(seconds * SLOW, name).toBeLessThan((MINUTES.check + MINUTES.ergonomics + MINUTES.film) * 60);
     expect(jobs.filter(({ games }) => games.split(',').includes(WITNESS))).toHaveLength(1);
@@ -81,8 +83,8 @@ test('the docs show the sums of the present costs', () => {
   const { flat, solid: scene } = COST.short;
   const expected = [
     `| Short check, per view: flat, 3D | | ${flat}, ${scene}: an estimate, not timed in the CI yet |`,
-    row('Pull request, one game', [...plain(1), shapeOf(WITNESS, 2)], plain(1)),
-    row('Pull request, one game with a 3D view and a script', [solid, shapeOf(WITNESS, 2)], [solid]),
+    row('Pull request, one game', [...plain(1), shapeOf(WITNESS)], plain(1)),
+    row('Pull request, one game with a 3D view and a script', [solid, shapeOf(WITNESS)], [solid]),
     row('Every game, one view each', plain(20)),
     row('Every game, one view each', plain(200)),
     row('Every game, 40 of them with a 3D view, 67 with a script', mixed),

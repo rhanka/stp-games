@@ -2,7 +2,7 @@
 // has changed. No exception, up to the end of the round: a game that throws closes the round of the player. And no action of a touch that is
 // over: a second round, the twin, hears the same without the rest of that touch, and stays the same: its words, its drawing and its scene, while
 // the finger is still down and once it has left.
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { type Action, type GameModule, type InputEvent, showsScene } from '../src/core/contract';
 import { withParts } from '../src/core/parts';
 import { createRandom } from '../src/core/random';
@@ -25,7 +25,7 @@ const WAITS = [[0, 0, 0, 0, 0.1], [0, 0, 0, 0.05, 0.3, 1, 3]] as const;
  * Chance alone does not bring these rounds to their end. Their end was read in the code; À sa place !, Dix par boîte and Écris, et hop ! play it in
  * their own tests.
  */
-const NO_END_BY_CHANCE = ['a-sa-place', 'avis-de-beau-temps', 'bac-endormi', 'bond-par-bond', 'dames', 'dix-par-boite', 'echecs', 'ecris-et-hop', 'gare-en-retard', 'jardin-des-nombres', 'le-code-des-coquillages', 'les-bassins', 'les-toits-en-vue', 'mahjong', 'pyramide-de-treize', 'solitaire', 'sudoku', 'tableau-cache', 'un-chat-par-jardin'];
+const NO_END_BY_CHANCE = ['a-sa-place', 'avis-de-beau-temps', 'bac-endormi', 'bond-par-bond', 'dames', 'dix-par-boite', 'echecs', 'ecris-et-hop', 'gare-en-retard', 'jardin-des-nombres', 'le-code-des-coquillages', 'les-bassins', 'les-toits-en-vue', 'mahjong', 'moulin', 'pyramide-de-treize', 'solitaire', 'sudoku', 'tableau-cache', 'un-chat-par-jardin'];
 
 /** The rounds of the games in 3D are long to compute, and two workers share the processor. */
 const TIME = 60_000;
@@ -228,7 +228,16 @@ function listenToErrors() {
   vi.spyOn(console, 'error').mockImplementation((error) => void errors.push(String(error)));
   return errors;
 }
-afterEach(() => void vi.restoreAllMocks());
+/**
+ * The day of these rounds, whatever the calendar says: the board of the day is another one each day, and takes another time. In Les caisses au quai, the search
+ * for its answer, which goes on during the round, made the same test last 1 s on one day and 38 s on another.
+ */
+const DAY = new Date('2026-12-23T12:00:00Z');
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: DAY }));
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 test.each(tested)('%s goes on when a finger leaves after a key', (id) => {
   const module = modules.get(id)!;

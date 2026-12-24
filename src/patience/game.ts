@@ -181,8 +181,8 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   const outcome = signal<Outcome | null>(null);
   const saves = signal('');
   const keep = () => { saves.value = `${first}|${moves}.`; };
-  // The next opening finds a sound text.
-  if (repaired && history.length > 0) keep();
+  // The next opening finds a sound text, and says nothing.
+  if (repaired) keep();
 
   // The deal: the cards leave the pack one by one, row after row.
   if (!isSound) {

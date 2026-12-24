@@ -134,6 +134,20 @@ test('plays until the end, also when it comes just before a touch', async () => 
   await expect(playUntilEnd(async () => {}, { ...times, timeout: 0 })).rejects.toThrow('No end after 0 s of play, after 0 moves');
 });
 
+test('moves that are slow to give do not shorten the round: it has as many of them on any runner', async () => {
+  for (const slow of [0, 1000, 4000]) {
+    let clock = 0;
+    let given = 0;
+    const wait = async (milliseconds: number) => void (clock += milliseconds);
+    const round = (moves: number) => playUntilEnd(async () => { given++; await wait(slow); }, {
+      hasEnded: async () => given >= moves, wait, clock: { played: async () => clock / 1000, now: () => clock }, timeout: 15_000, interval: 300,
+    });
+    await round(49);
+    given = 0;
+    await expect(round(Infinity)).rejects.toThrow('No end after 15 s of play, after 50 moves');
+  }
+});
+
 test('gives nothing of a swipe whose start was stopped, even when it moves over the canvas', async () => {
   await expect(touchCanvas(page, async () => {
     send('pointerdown', link);

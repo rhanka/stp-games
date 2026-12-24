@@ -8,7 +8,7 @@ import { shareOf, sharesFor } from '../core/shares';
 import { firstPart } from '../shell/catalogue/firstPart';
 import cards from 'virtual:cards';
 import { texts as limitTexts } from '../shell/limits/texts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, findCode, findCore, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, findCode, findCore, findKept, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
 
 const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
 const games: GameWeight[] = modules.map(({ meta: { id, parts } }) => ({ id, parts }));
@@ -61,6 +61,13 @@ it('gives each game a file of its own, within the limits, and none to the page',
   expect(painted.length).toBeGreaterThan(20);
   expect(painted.filter((path) => core.has(path) || owners.has(path))).toEqual([]);
   expect(findLater(plan(files), packs)).toEqual(expect.arrayContaining(painted));
+
+  // Every world of Petit Saut is kept with the app, whole. The parts of the other games wait for the player.
+  const kept = findKept(plan(files), games);
+  const choices = [...findParts(plan(files), games)];
+  const whole = (id: string) => choices.filter(([name, list]) => name.startsWith(`${id}/`) && list.every((path) => kept.includes(path))).length;
+  expect(whole('petit-saut')).toBe(4);
+  for (const { id } of games) if (id !== 'petit-saut') expect(whole(id), id).toBe(0);
 
   // The 3D part is in the lists of the games in 3D, and of no other: a 2D game does not wait for it. The page never loads it by itself.
   const scene = findScene(plan(files));

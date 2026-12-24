@@ -124,6 +124,8 @@ The scene, and the snow in the view from above, have the whole screen. The snow 
 - **The camp** keeps its layout, larger, and its scenery goes to the edges.
 - **Fair play**: the rows ahead are those of the upright picture, and the mist lies on the same rows. Carts and logs come out of openings in the bank, 5.05 m from the
   middle of the path. An upright phone shows 4.68 m of the row of the hero, and up to 0.36 m more on the side where it stands.
+  The full screen of the lively pace is nearer, 3.34 m, but follows the hero from side to side: beside the last column it shows more than the calm pace, and the fastest cart is seen
+  0.6 s before it arrives, or more, from every column. `full.test.ts` holds it.
   In 2D the land begins right at the last column, where the upright picture ends. `wide.test.ts` in the game holds both, and plays the same round upright and flat, step by step.
 - **Slow devices**: the scenery at the sides follows the level of quality, and the path never does. All of it at `high`, one thing out of two at `medium`, only what stands
   along the path at `low` and `plain`: about 44,000, 34,000 and 29,000 triangles in the garden, for 26,000 before. A row that has been seen keeps its scenery when the level goes
@@ -205,3 +207,12 @@ Le code des coquillages, Les bassins, Les toits en vue, Tableau caché and Un ch
   go under the message. The flat view keeps the clock at the left, over the message.
 - **Phone on its side**: the same columns, with larger keys and letters. With the twelve turns, the button of the help is over them, and the letters of the longest help are small, 9 to 11 px.
 - **Fair play**: nothing moves by itself, and nothing comes. The small drawing shows the faces that a phone shows by turning the whole cube, which is not counted as a turn.
+
+## The family of board games
+
+Every game of `src/boards/` ([BOARD_FAMILY.md](BOARD_FAMILY.md)) has the wide box without a line of its own: `placeOf` in `view.ts` says where everything is.
+
+- **2D**: the board has the full height. **3D**: the eye is as high as on a phone, and the board goes from the top of the stage to the arc under it.
+- **At the left**, under the message of the page: the two plates, then "Annuler" and "Indice", one above the other. **At the right**, the buttons of the page.
+- **A phone held flat**: the buttons keep 44 px and the letters 12 px from 568 x 320 on; each plate then has one line, since the capsule of the page has the names.
+- What is measured is the board with its frame, from the first seat.

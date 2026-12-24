@@ -94,7 +94,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -126,7 +126,6 @@ jobs:
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
       films: ${{ steps.plan.outputs.films }}
-      played: ${{ steps.plan.outputs.played }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -163,7 +162,6 @@ jobs:
       E2E_SHORT: ${{ matrix.short }}
       E2E_ERGONOMICS: ${{ matrix.ergonomics }}
       E2E_FILMS: ${{ matrix.films }}
-      E2E_RUN: ${{ needs.plan.outputs.played }}
     steps:
       - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -119,10 +119,14 @@ interface UntilEnd {
   interval: number;
 }
 
-/** Plays `move` again and again until the round ends, even when it ends between a look and the touch that follows. */
+/**
+ * Plays `move` again and again until the round ends, even when it ends between a look and the touch that follows. The time that the moves take on
+ * a slow runner is not the one of the game: there are always at least as many of them as `timeout` holds intervals.
+ */
 export async function playUntilEnd(move: (turn: number) => Promise<void>, { hasEnded, wait, clock, timeout, interval }: UntilEnd) {
   let turn = 0;
-  const look = limitPlay(clock, timeout / 1000, { about: () => `, after ${turn} moves` });
+  const played = async () => Math.min(await clock.played(), (turn * interval) / 1000);
+  const look = limitPlay({ ...clock, played }, timeout / 1000, { about: () => `, after ${turn} moves` });
   for (; !(await look(hasEnded)); turn++) {
     await unlessEnded(move(turn));
     await wait(interval);

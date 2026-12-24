@@ -22,11 +22,11 @@ const steps = process.env.STEPS ? process.env.STEPS.split(',').map((name) => {
   if (!step) throw new Error(`Unknown step: ${name}`);
   return step;
 }) : STEPS;
-const shapes = (some: readonly string[]) => some.map((id) => shapeOf(id, games.length + short.length));
+const shapes = (some: readonly string[]) => some.map(shapeOf);
 const shards = split(shapes(games), { short: shapes(short), reports: shapes(reports), steps });
 const minutes = Math.ceil(runSeconds(shards) / 60);
 const text = `${games.length} of ${ids.length} games whole, ${short.length} by the short check, in ${shards.length} jobs, ${minutes} minutes at most on a usual runner (${reason}).`;
 console.log(text);
 for (const { name, ergonomics, films, seconds } of shards) console.log(`${name}: ${seconds} s${ergonomics || films ? `, with ergonomics of ${ergonomics || 'none'} and films of ${films || 'none'}` : ''}`);
-if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `shards=${JSON.stringify(shards)}\ngames=${games.join(',')}\nshort=${short.join(',')}\nplayed=${[...games, ...short].join(',')}\nfilms=${shards.map(({ films }) => films).filter(Boolean).join(',')}\n`);
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `shards=${JSON.stringify(shards)}\ngames=${games.join(',')}\nshort=${short.join(',')}\nfilms=${shards.map(({ films }) => films).filter(Boolean).join(',')}\n`);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);

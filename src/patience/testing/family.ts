@@ -236,14 +236,14 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
         const { state, said, next } = open(text);
         expect(said, text).toBe(texts.damaged);
         expect(state.piles.flat()).toHaveLength(52);
-        expect(next).toBe('');
+        expect(open(next)).toMatchObject({ state, said: patience.words.start });
       }
       // Cut anywhere in the moves: a position of the same round, one or more moves before.
       for (let end = deal; end < kept.length; end++) {
         const { state, said, next } = open(kept.slice(0, end));
         expect(said).toBe(texts.earlier);
         expect(states).toContainEqual(state);
-        if (next) expect(open(next)).toMatchObject({ state, said: patience.words.start });
+        expect(open(next)).toMatchObject({ state, said: patience.words.start });
       }
       // A move in the middle that is no move.
       const broken = open(kept.replace(/(\|(?: \S+){2} )\S+/, '$199.1.2'));

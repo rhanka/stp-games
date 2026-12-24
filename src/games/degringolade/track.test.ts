@@ -5,6 +5,7 @@ import { trackOf } from './circuits';
 import './testCircuit';
 import { pathOfPlace } from './world';
 import { BEACH_GAP, zoneAt } from '../../cities/places/beach';
+import { JUNGLE_GAP, jungleZoneAt } from '../../cities/places/jungle';
 import { between, groundAt, HALF, isWater, liftAt, placeAt, read, roadAt, sideAt } from './track';
 
 const place = () => ({ x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 });
@@ -94,8 +95,8 @@ describe('Paris', () => {
   });
 });
 
-describe('the beach', () => {
-  const track = trackOf('plage');
+describe.each([['plage', BEACH_GAP, zoneAt, 'raft'], ['jungle', JUNGLE_GAP, jungleZoneAt, 'bridge']] as const)('the track with a broken bridge: %s', (id, gap, zone, name) => {
+  const track = trackOf(id);
   const fork = track.fork!;
 
   it('never bends more than a slide can, and is as wide as the others', () => {
@@ -112,9 +113,9 @@ describe('the beach', () => {
 
   it('has its hole where the place draws none of its planks, and a road beside it', () => {
     for (let s = 0; s < track.length; s++) {
-      const hole = s >= BEACH_GAP.from && s < BEACH_GAP.to;
+      const hole = s >= gap.from && s < gap.to;
       expect(isWater(track, s, 4), `at ${s}`).toBe(hole);
-      if (hole) expect(zoneAt(s)).toBe('raft');
+      if (hole) expect(zone(s)).toBe(name);
       for (const d of [fork.back - 1.5, fork.back, fork.back + 1.5]) expect(isWater(track, s, d)).toBe(false);
     }
   });

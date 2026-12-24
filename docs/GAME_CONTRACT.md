@@ -10,6 +10,7 @@ No game engine, no other runtime dependency, no Python.
 | `src/core/` | foundation lane: contract types, loop, input, session, random generator |
 | `src/gl/` | foundation lane: shared WebGL2 renderer |
 | `src/gl3d/` | 3D lane: shared low-poly renderer, cameras and picking; `board/` is shared by the board games |
+| `src/boards/` | board family lane: the common engine of the games on squares, holes and points, [BOARD_FAMILY.md](BOARD_FAMILY.md) |
 | `src/voice/` | foundation lane: the voice of the games that speak, [VOICE.md](VOICE.md) |
 | `src/shell/` | foundation lane: catalogue, game page, pause, theme |
 | `src/pwa/`, `public/` | installable lane: installation, offline support, icons |
@@ -172,7 +173,7 @@ export interface GameModule {
 
 ### The look of a game
 
-`src/games/<id>/look.ts` says what the shell shows of the game around its own code. Only the build reads it: it weighs nothing in what the player downloads. Every field is optional, and so is the file; the build names, in a warning, a game without this file, without a band or without `since`.
+`src/games/<id>/look.ts` says what the shell shows of the game around its own code. Only the build reads it, and copies it on the card of the game: a few bytes in what the player downloads. Every field is optional, and so is the file; the build names, in a warning, a game without this file, without a band or without `since`.
 
 ```ts
 import type { GameLook } from '../../core/look';
@@ -258,7 +259,7 @@ export const texts = spoken({ fr, en });
 - Scores have no separator of thousands. Dates and sizes use `Intl` with `locale()`.
 - `src/shell/bothLanguages.test.ts` plays the first moments of every game in both languages: no text missing, none left in the other one as far as its lists of words can tell, a message of two lines at most.
   It limits the length of titles, options and choices, not that of rules and summaries. A title that is the same in both languages is in `src/shell/sameTitles.ts`.
-  `e2e/language.spec.ts` measures the words of the page and of the start of a round on a screen of 320 x 568, not those drawn in the scene, nor the help, the pause and the end.
+  `e2e/language.spec.ts` measures the words of the page, and `e2e/words.spec.ts` those of the start of a round, on a screen of 320 x 568, not those drawn in the scene, nor the help, the pause and the end.
 
 ## Help
 

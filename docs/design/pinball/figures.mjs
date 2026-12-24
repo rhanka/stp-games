@@ -1,5 +1,5 @@
 /**
- * The figures of the vase, for the table of the Odyssey: `node figures.mjs` prints them as src/games/flipper/scenes/odyssey.paint.ts keeps them, one
+ * The figures of the vase, for the table of the Odyssey, and those of the Nine Worlds: `node figures.mjs` prints them as src/games/flipper/scenes/*.paint.ts keeps them, one
  * letter for each number, 0.05 at a time. Here one can read them: x to the right, y up, the feet at 0. The first letter of a shape is its colour:
  * k black, r the red of wine, c clay, w white. Women and gods of the air are white on such vases, and men are black.
  */
@@ -37,5 +37,28 @@ export const FIGURES = {
     ['c', -0.7, -0.4, -0.3, -0.35, 0.25, -0.55, 0.1, -0.95, -0.3, -1.25, -0.4, -1, -0.9, -1.1],
   ],
 };
+/** Those of the Nine Worlds, for norse-myths.paint.ts: n night, s slate, w snow, g gold, r red, e the green of the serpent. Sleipnir has no legs here: eight of them gallop apart. */
+export const NORSE = {
+  horse: [
+    ['g', -1, 1.6, -1.3, 1.6, -1.7, 1.15, -1.8, 0.7, -1.4, 0.95, -1, 1.3],
+    ['w', -1.1, 1.5, -0.95, 0.95, -0.3, 0.85, 0.5, 0.9, 0.85, 1.1, 1.05, 1.55, 1.4, 1.45, 1.6, 1.55, 1.55, 1.8, 1.25, 2.1, 1.2, 2.3, 1.05, 2.15, 0.75, 1.85, 0.4, 1.5, -0.4, 1.55, -0.9, 1.65],
+    ['g', 1.15, 2.2, 0.85, 2.1, 0.5, 1.85, 0.25, 1.5, 0.5, 1.45, 0.8, 1.8],
+    ['r', -0.35, 1.6, 0.2, 1.55, 0.15, 1.05, -0.3, 1],
+    ['n', 1.2, 1.85, 1.3, 1.85, 1.3, 1.75, 1.2, 1.75],
+  ],
+  wolf: [
+    ['s', -1.6, 0.35, -1.25, 0.5, -1.05, 0.9, -1, 0.55, -1.05, 0, -0.8, 0, -0.7, 0.5, -0.45, 0.65, 0.25, 0.6, 0.3, 0, 0.55, 0, 0.6, 0.75, 0.75, 1, 0.95, 1.15, 1.5, 1.15, 1.55, 1.3, 1.15, 1.5, 1.1, 1.85, 0.95, 1.6, 0.8, 1.85, 0.7, 1.5, 0.4, 1.35, -0.9, 1.25, -1.2, 1.15, -1.45, 0.8],
+    ['w', 0.25, 0.65, 0.55, 0.75, 0.7, 1, 0.5, 1.2, 0.25, 0.95],
+    ['g', 1.05, 1.45, 1.2, 1.4, 1.2, 1.3, 1.05, 1.35],
+    ['n', 1.4, 1.35, 1.55, 1.3, 1.5, 1.15],
+  ],
+  serpent: [
+    ['e', -0.4, 0, 0.3, 0, 0.35, 0.7, 0.3, 1.1, 0.6, 1.2, 1.2, 1.15, 1.45, 1.3, 1.4, 1.5, 1, 1.75, 0.5, 1.9, 0.3, 2.2, 0.2, 1.9, -0.05, 2.1, -0.1, 1.75, -0.35, 1.3, -0.45, 0.7],
+    ['w', 0.1, 0, 0.3, 0, 0.35, 0.7, 0.3, 1.05, 0.1, 0.8],
+    ['g', 0.45, 1.6, 0.6, 1.75, 0.8, 1.6, 0.65, 1.5],
+    ['n', 0.58, 1.68, 0.68, 1.68, 0.68, 1.55, 0.58, 1.55],
+  ],
+  bolt: [['g', -0.1, 0, 0.5, 1, 0.15, 1, 0.55, 1.9, -0.15, 1.9, -0.4, 0.8, -0.05, 0.8]],
+};
 export const coded = (shape) => shape[0] + shape.slice(1).map((value) => String.fromCharCode(Math.round(value * 20) + 80)).join('');
-if (process.argv[1] === new URL(import.meta.url).pathname) for (const [name, shapes] of Object.entries(FIGURES)) console.log(`  ${name}: ${JSON.stringify(shapes.map(coded).join(' ')).replace(/^"|"$/g, "'")},`);
+if (process.argv[1] === new URL(import.meta.url).pathname) for (const [name, shapes] of Object.entries({ ...FIGURES, ...NORSE })) console.log(`  ${name}: ${JSON.stringify(shapes.map(coded).join(' ')).replace(/^"|"$/g, "'")},`);
