@@ -89,7 +89,7 @@ export function startMeter(source: MeteredSource): void {
 
   window.requestAnimationFrame = (call) => real((time) => {
     const begin = performance.now();
-    pace.turn(time);
+    pace.turn(time, begin);
     const from = performance.now();
     inside = true;
     try {
@@ -104,7 +104,7 @@ export function startMeter(source: MeteredSource): void {
   // A turn without the round, for a pause is not a gap.
   real(function idle(time) {
     const begin = performance.now();
-    pace.turn(time);
+    pace.turn(time, begin);
     own.ms += performance.now() - begin;
     real(idle);
   });

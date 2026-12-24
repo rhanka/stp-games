@@ -77,6 +77,7 @@ it('creates nothing, loads nothing and plays nothing before a round goes', async
   expect([createContext.mock.calls.length, load.mock.calls.length]).toEqual([0, 0]);
   expect(await start()).toEqual([VOLUMES, 'open jardin', 'go']);
   expect(await told(() => sound.effect('hop', 0.1))).toEqual(['effect hop 0.1']);
+  expect(await told(() => sound.effect('hop', 0, 3))).toEqual(['effect hop 0 3']);
 });
 
 it('tells the beat only while the music can be heard', async () => {

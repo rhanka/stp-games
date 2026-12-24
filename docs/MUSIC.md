@@ -33,7 +33,9 @@ A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game t
   stays far under the music (`held.test.ts`), and goes back when nothing changes: that of Gomme brûlée is loud only while the machine pulls.
 - `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`, `pop`, `warn`, `dive`, `splash`, `whistle`,
   `bell`, `gust`, `low`, `middle`, `high`, `thud`. A second argument
-  gives the seconds to wait, for a piece that is still on its way. Every effect doubles something visible: nothing is told by the sound alone.
+  gives the seconds to wait, for a piece that is still on its way. A third one, `note`, plays the effect higher, for something that goes up step by step:
+  from 0, its usual note, to 10, two octaves over it, on a scale of five notes in the key of the music. A number outside is brought back to the nearest end. Without
+  it nothing changes. Every effect doubles something visible: nothing is told by the sound alone.
   In the first half second of the engine, an effect that is not made yet is left out: making it would hold the frame that asks for it.
 
 Keep these calls together, away from the rules: `sounds.ts` in the pinball and in Petit Saut reads what a step has brought and plays one sound at most, the

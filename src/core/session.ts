@@ -254,8 +254,8 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       prepared,
       later: module.later,
       progress: progress?.() ?? '',
-      sound: sound && ((effect, after) => {
-        if (!unseen) sound(effect, after);
+      sound: sound && ((...heard) => {
+        if (!unseen) sound(...heard);
       }),
       beat: beat && (() => (unseen ? null : beat())),
       hold: hold && ((name, level, rate) => {

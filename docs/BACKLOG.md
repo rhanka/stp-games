@@ -145,7 +145,7 @@ Engine: one board for two: legal moves, take back, a shared search at three leve
 | building | **Le renard et les oies** / The Fox and the Geese | One hunter against a crowd that cannot take | 6+ | 1-2 | 2D 3D | 8 | two sides with their own rules | S |
 | building | **Awalé** / Awale | Seeds are sown one by one; nobody owns a piece | 7+ | 1-2 | 2D 3D | 8 | holes and seeds instead of squares | M |
 | 34 | **La percée** / Breakthrough | The first pawn across wins: a race with captures | 7+ | 1-2 | 2D 3D | 6 | nothing | S |
-| building | **La mare aux nénuphars** / The Lily Pond | Hop, then sink a pad: who cannot hop loses | 7+ | 1-2 | 2D 3D | 5 | pads that go away | S |
+| building | **Les nénuphars** / The Lily Pond | Hop, then sink a pad: who cannot hop loses | 7+ | 1-2 | 2D 3D | 5 | pads that go away | S |
 | 45 | **Pris en sandwich** / Sandwiched | Stand on both sides of a piece to take it | 7+ | 1-2 | 2D 3D | 8 | nothing | S |
 | 48 | **Le roi s’échappe** / The King Escapes | A king runs for the edge, a larger side closes in | 9+ | 1-2 | 2D 3D | 10 | two sides with their own rules | S |
 | 51 | **L’étoile sautante** / The Hopping Star | Long chains of jumps, no capture: a race across a star | 7+ | 1-2 | 2D 3D | 12 | a star of holes, moves in chains | M |

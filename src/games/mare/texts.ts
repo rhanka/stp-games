@@ -2,7 +2,7 @@ import type { FamilyTexts } from '../../boards/types';
 import { spoken } from '../../core/i18n';
 
 export const fr = {
-  title: 'La mare aux nénuphars',
+  title: 'Les nénuphars',
   summary: 'Saute de feuille en feuille, et coule celles de l’autre grenouille.',
   learning: 'Garder de la place pour soi, et deviner où l’autre veut aller.',
   rules: [

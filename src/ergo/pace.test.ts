@@ -195,6 +195,39 @@ describe('the pace of a round', () => {
     expect(lost.seconds).toBeCloseTo(2);
   });
 
+  it('does not count the time when the page was hidden as a time without a context', () => {
+    const { pace, now } = page();
+    const lose = (from: number) => {
+      for (let i = 0; i <= 60; i++) {
+        pace.turn(from + i * TURN);
+        pace.lost();
+      }
+    };
+    lose(now());
+    pace.away();
+    lose(now() + 90_000);
+    expect(pace.read().lost.times).toBe(1);
+    expect(pace.read().lost.seconds).toBeCloseTo(2);
+  });
+
+  it('measures a gap by the time when the page goes on, not by the turn of the screen that it has missed', () => {
+    const { pace, picture, now } = page();
+    for (let i = 0; i < 10; i++) picture();
+    const from = now();
+    const late = (time: number, begun: number) => {
+      pace.turn(time, begun);
+      pace.live();
+      pace.drew(3);
+    };
+    late(from + TURN, from + 122);
+    late(from + 8 * TURN, from + 8 * TURN + 1);
+    late(from + 9 * TURN, from + 9 * TURN);
+    expect(pace.read().over).toEqual([1, 1, 0]);
+    expect(pace.read().gaps).toHaveLength(1);
+    expect(pace.read().gaps[0].ms).toBeCloseTo(122);
+    expect(pace.now().longest).toBeCloseTo(122);
+  });
+
   it('stays right in a round of hours, and keeps a few changes of level', () => {
     const { pace, picture } = page();
     picture();

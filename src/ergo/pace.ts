@@ -20,12 +20,16 @@ const LOOK_BACK = 10_000;
 const TENTHS = 10_000;
 /** The changes of level that are kept, beside their number and the first level. */
 const CHANGES = 4;
+/** Instead of a time: the page is hidden. */
+const HIDDEN = -1;
 /** Of the rules, and the longest time that one turn of the loop gives them: src/core/loop.ts. */
 const STEP = 1000 / 60;
 const BACKLOG = 100;
 
 interface Turn {
   time: number;
+  /** When the page really began it: later than `time` after a gap, for the browser gives the turn of the screen that it has missed. */
+  begun: number;
   /** The round is played: its loop has asked for a picture, or whether the card can take one. */
   live: boolean;
   drew: boolean;
@@ -40,7 +44,7 @@ interface Turn {
 export function createPace() {
   let turn: Turn | null = null;
   /** The last turn with a picture, and what has run since its beginning. */
-  let last: number | null = null;
+  let last: { time: number; begun: number } | null = null;
   let page = 0;
   let causes = new Set<Cause>();
   let before: number | null = null;
@@ -69,11 +73,14 @@ export function createPace() {
     gaps = gaps.sort((a, b) => b.ms - a.ms).slice(0, KEPT);
   };
 
+  const stopLost = () => {
+    if (turn && lost.since !== null && lost.since !== HIDDEN) lost.ms += turn.time - lost.since;
+  };
   const join = (more: Iterable<Cause>) => {
     for (const cause of more) causes.add(cause);
   };
   /** Reads a turn that is over. */
-  const close = ({ time, live, drew, first, ...rest }: Turn) => {
+  const close = ({ time, begun, live, drew, first, ...rest }: Turn) => {
     if (!live) {
       last = null;
       // While a round is on its way, all that runs is for its first picture. In a pause, only the last turn is.
@@ -83,29 +90,32 @@ export function createPace() {
       }
       page += rest.work;
       join(rest.causes);
-      before = time;
+      before = begun;
       return;
     }
     if (drew) {
       if (last !== null) {
-        const ms = time - last;
-        push(last, ms, false);
+        // A gap is what the player has seen. Without one, the turns of the screen are more regular than the page.
+        // The turn that follows a gap comes at once, and its time makes up for all that was missed: it is not a second gap.
+        const [shown, planned] = [begun - last.begun, time - last.time];
+        const ms = shown > GAPS[0] || planned > GAPS[0] ? shown : planned;
+        push(last.begun, ms, false);
         intervals[Math.min(TENTHS, Math.round(ms * 10))]++;
         count++;
         work.steps += Math.min(ms, BACKLOG) / STEP;
       } else {
         const from = first ? asked ?? before : before;
-        if (from !== null && time - from > GAPS[0]) push(from, time - from, first);
+        if (from !== null && begun - from > GAPS[0]) push(from, begun - from, first);
       }
       asked = null;
       work.sum += rest.work;
       work.most = Math.max(work.most, rest.work);
       work.draw += rest.draw;
-      last = time;
+      last = { time, begun };
       page = 0;
       causes = new Set();
     } else if (!rest.causes.has('lost')) causes.add('card'); // the loop has left this picture out
-    before = time;
+    before = begun;
     page += rest.work;
     join(rest.causes);
   };
@@ -118,10 +128,10 @@ export function createPace() {
 
   const pace = {
     /** A turn of the screen. Several callbacks can have the same one. */
-    turn(time: number) {
+    turn(time: number, begun = time) {
       if (turn?.time === time) return;
       if (turn) close(turn);
-      turn = { time, live: false, drew: false, first: false, work: 0, draw: 0, causes: new Set() };
+      turn = { time, begun, live: false, drew: false, first: false, work: 0, draw: 0, causes: new Set() };
       while (recent.length > 0 && time - recent[0][0] > LOOK_BACK) recent.shift();
     },
     live() {
@@ -131,7 +141,7 @@ export function createPace() {
       if (!turn) return;
       turn.live = turn.drew = true;
       turn.draw += ms;
-      if (lost.since !== null) lost.ms += turn.time - lost.since;
+      stopLost();
       lost.since = null;
     },
     /** No picture: the context of the canvas is lost. */
@@ -139,9 +149,8 @@ export function createPace() {
       if (!turn) return;
       turn.live = true;
       turn.causes.add('lost');
-      if (lost.since !== null) return;
-      lost.since = turn.time;
-      lost.times++;
+      if (lost.since === null) lost.times++;
+      if (lost.since === null || lost.since === HIDDEN) lost.since = turn.time;
     },
     /** The player has pressed a button. The last time before the first picture is when the round was asked for. */
     ask(time: number) {
@@ -172,10 +181,15 @@ export function createPace() {
     },
     /** The page was hidden: no gap goes over it. */
     away() {
+      // Still lost, but nobody looks at it.
+      if (lost.since !== null) {
+        stopLost();
+        lost.since = HIDDEN;
+      }
       turn = last = before = asked = null;
     },
     round() {
-      start = asked ?? turn?.time ?? start;
+      start = asked ?? turn?.begun ?? start;
       if (turn) turn.first = true;
       last = before = null;
       if (asked === null) {
@@ -196,7 +210,7 @@ export function createPace() {
       return {
         perSecond: recent.filter(([end]) => time - end < 1000).length,
         // The one that goes on counts as well.
-        longest: recent.reduce((most, [, ms]) => Math.max(most, ms), last !== null && turn?.live ? time - last : 0),
+        longest: recent.reduce((most, [, ms]) => Math.max(most, ms), last !== null && turn?.live ? turn.begun - last.begun : 0),
       };
     },
     read() {
@@ -216,7 +230,7 @@ export function createPace() {
         step: work.steps > 0 ? Math.max(0, work.sum - work.draw) / work.steps : 0,
         levels,
         changes,
-        lost: { times: lost.times, seconds: (lost.ms + (lost.since === null ? 0 : (turn?.time ?? lost.since) - lost.since)) / 1000 },
+        lost: { times: lost.times, seconds: (lost.ms + (lost.since === null || lost.since === HIDDEN ? 0 : (turn?.time ?? lost.since) - lost.since)) / 1000 },
       };
     },
   };

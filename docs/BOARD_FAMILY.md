@@ -52,7 +52,7 @@ Share won by the first of the two, a draw for one half. Each starts half of the 
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Le moulin | 62 | 26 | 89 | 100 | 53 | 65 |
 | Le renard et les oies | 68 | 41 | 78 | 88 | 94 | 24 |
-| La mare aux nénuphars | 66 | 28 | 86 | 100 | 17 | 52 |
+| Les nénuphars | 66 | 28 | 86 | 100 | 17 | 52 |
 
 "Middle round" and "Side that starts", the share of the side that starts, are those of the hard level against itself, over 40 rounds. The others come from 40, 100, 200 and 10 rounds.
 In Le moulin the easy level overlooks half of what it sees and nothing of the answer; the medium one sees the answer, so it closes the lines of the other side, and overlooks
@@ -67,5 +67,5 @@ who has the geese would nearly never win. With diagonals, the fox won nearly alw
 At the easy level only, `start(rival)` gives the player two more geese, or fewer geese to catch. Over 300 rounds: with the geese the child won 59 in a hundred with seventeen
 of them and 65 with nineteen, in 48 turns instead of 57; as the fox, 69 with ten geese to catch and 70 with seven, in 29 turns instead of 89.
 
-La mare aux nénuphars: 200 rounds for each pair. The search looks only at the pads next to the other frog; `moves()` still allows them all. Neither side gains by starting, and a round has 47 turns at the most.
+Les nénuphars: 200 rounds for each pair. The search looks only at the pads next to the other frog; `moves()` still allows them all. Neither side gains by starting, and a round has 47 turns at the most.
 Against the easy level, a player who plays half of the time at random, any pad of the pond included, won 25 rounds in a hundred: so its ages start at 7. These players are guesses, not children who were observed.

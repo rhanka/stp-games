@@ -181,6 +181,29 @@ it('makes an effect that comes again and again softer, and lets it rest', async 
   expect(peak()).toBeCloseTo(first, 2);
 });
 
+it('plays a note higher than the one before, as loud, and stays on its scale', async () => {
+  const { context, engine } = await ready();
+  const rates: number[] = [];
+  const create = context.createBufferSource.bind(context);
+  vi.spyOn(context, 'createBufferSource').mockImplementation(() => {
+    const source = create();
+    queueMicrotask(() => rates.push(source.playbackRate.value));
+    return source;
+  });
+  const peaks: number[] = [];
+  for (const note of [undefined, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 99, -3, NaN]) {
+    engine.effect('low', 0, note);
+    await Promise.resolve();
+    peaks.push(measure(context.run(0.3)[0]).peak);
+  }
+  const [plain, ...notes] = rates;
+  expect(notes[0]).toBe(plain);
+  for (let i = 1; i <= 10; i++) expect(notes[i]).toBeGreaterThan(notes[i - 1]);
+  expect(notes[10] / plain).toBeCloseTo(4);
+  expect(notes.slice(11)).toEqual([notes[10], plain, plain]);
+  expect(peaks[8]).toBeGreaterThan(peaks[1] * 0.7);
+});
+
 it('is silent when both volumes are at zero', async () => {
   const { context, engine } = await ready();
   engine.setVolumes(0, 0);
