@@ -620,9 +620,9 @@ export function treasureIsland(world: World): Scenery {
       sea(w);
       beach(w);
       pier(w, 120, 178);
-      pier(w, 21, 58);
+      pier(w, 32, 58);
       rocks(w, [[-3.72, 5.95], [-3.72, 6.8], [-3.72, 7.5], [-3.6, 8.25]], STONE, 0.55, 0.8, 8);
-      rocks(w, [[0.62, 5.3], [3.2, 4.65]], STONE, 0.35, 0.45, 5);
+      rocks(w, [[0.62, 5.3], [3, 4.88]], STONE, 0.35, 0.45, 5);
       plainWalls(w, { ...world, table: { ...world.table, arcs: [] } }, { colors });
       plankRamp(w, flat, 1.12, PLANK, ROPE, 5, 1.5);
       curve(byId.plank.def.path!, 0.9).forEach(([x, y, z], i, all) => {

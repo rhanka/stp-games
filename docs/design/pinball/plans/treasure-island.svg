@@ -4,11 +4,14 @@
 <path d="M-5 6.4L-4 6.4" fill="none" stroke="#1f9a8c" stroke-width="0.1" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M3.2 6.4L4.2 6.4" fill="none" stroke="#5c9a4a" stroke-width="0.1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray=".18 .16"/>
 <path d="M-4 5L-4 8L-3.4 8.9" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M-2.95 2.3L-2.3 4.3" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-4 5.2L-2.25 5.8" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M0.72 4.85L0.3 6.1" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M3.02 4.95L3.2 5.4L3.2 7.25" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-1.85 1.45L-1.9 1.48" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2.03 1.55L1.97 1.52" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M3.48 3.03L3.45 2.97" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M-1.88 1.47L-2.22 1.67L-2.53 1.9L-2.82 2.17L-3.09 2.46L-3.32 2.77L-3.53 3.11L-3.69 3.47L-3.83 3.84L-3.92 4.22L-3.98 4.61L-4 5" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M3.8 3.76L3.65 3.37L3.46 3L3.24 2.65L2.97 2.32L2.68 2.03L2.35 1.76L2 1.54" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M3.46 3L3.24 2.65L2.97 2.32L2.68 2.03L2.35 1.76L2 1.54" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M3.15 4.4L3.14 4.27L3.12 4.14L3.09 4.01L3.04 3.89L2.98 3.77L2.91 3.67L2.83 3.56L2.74 3.47L2.63 3.39L2.53 3.32L2.41 3.26L2.29 3.21L2.16 3.18L2.03 3.16L1.9 3.15L1.77 3.16L1.64 3.18L1.51 3.21L1.39 3.26L1.27 3.32L1.17 3.39L1.06 3.47L0.97 3.56L0.89 3.67L0.82 3.77L0.76 3.89L0.71 4.01L0.68 4.14L0.66 4.27L0.65 4.4L0.66 4.53L0.68 4.66L0.71 4.79L0.76 4.91L0.82 5.03L0.89 5.13L0.97 5.24L1.06 5.33L1.17 5.41L1.27 5.48L1.39 5.54L1.51 5.59L1.64 5.62L1.77 5.64L1.9 5.65L2.03 5.64L2.16 5.62L2.29 5.59L2.41 5.54L2.53 5.48L2.63 5.41L2.74 5.33L2.83 5.24L2.91 5.13L2.98 5.03L3.04 4.91L3.09 4.79L3.12 4.66L3.14 4.53L3.15 4.4" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M4.2 20.55L5 20.55" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M-4.25 13.2L-4.25 16.65" fill="none" stroke="#7a5638" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round"/>
@@ -41,9 +44,9 @@
 <circle cx="-0.4" cy="10.9" r="0.31" fill="#0c131c"/>
 <path d="M-3.8 11.98L-4.95 12.95" fill="none" stroke="#e29a2b" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M3 11.98L4.15 12.95" fill="none" stroke="#e29a2b" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M-3.43 9.04L-3.44 8.67L-3.45 8.23L-3.42 7.78L-3.43 7.42L-3.44 7.03L-3.45 6.62L-3.46 6.22L-3.47 5.84L-3.48 5.45L-3.49 5.04L-3.5 4.63L-3.51 4.21L-2.29 4.19L-2.28 4.61L-2.27 5.01L-2.26 5.41L-2.25 5.8L-2.24 6.18L-2.23 6.6L-2.22 7L-2.22 7.38L-2.2 7.71L-2.1 8.06L-1.98 8.39L-1.85 8.76Z" fill="#3f86bd" opacity=".28"/>
-<path d="M-3.43 9.04L-3.44 8.67L-3.45 8.23L-3.42 7.78L-3.43 7.42L-3.44 7.03L-3.45 6.62L-3.46 6.22L-3.47 5.84L-3.48 5.45L-3.49 5.04L-3.5 4.63L-3.51 4.21" fill="none" stroke="#7a5638" stroke-width="0.1" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M-1.85 8.76L-1.98 8.39L-2.1 8.06L-2.2 7.71L-2.22 7.38L-2.22 7L-2.23 6.6L-2.24 6.18L-2.25 5.8L-2.26 5.41L-2.27 5.01L-2.28 4.61L-2.29 4.19" fill="none" stroke="#7a5638" stroke-width="0.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-3.43 9.04L-3.44 8.67L-3.45 8.23L-3.42 7.78L-3.43 7.42L-3.44 7.03L-3.45 6.62L-3.46 6.22L-3.47 5.84L-2.25 5.8L-2.24 6.18L-2.23 6.6L-2.22 7L-2.22 7.38L-2.2 7.71L-2.1 8.06L-1.98 8.39L-1.85 8.76Z" fill="#3f86bd" opacity=".28"/>
+<path d="M-3.43 9.04L-3.44 8.67L-3.45 8.23L-3.42 7.78L-3.43 7.42L-3.44 7.03L-3.45 6.62L-3.46 6.22L-3.47 5.84" fill="none" stroke="#7a5638" stroke-width="0.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-1.85 8.76L-1.98 8.39L-2.1 8.06L-2.2 7.71L-2.22 7.38L-2.22 7L-2.23 6.6L-2.24 6.18L-2.25 5.8" fill="none" stroke="#7a5638" stroke-width="0.1" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M-2.64 8.9L-2.71 8.53L-2.78 8.14L-2.81 7.74L-2.82 7.4L-2.83 7.01L-2.84 6.61L-2.85 6.2L-2.86 5.82L-2.87 5.43L-2.88 5.03L-2.89 4.62L-2.9 4.2L-2.9 3.81L-2.91 3.41L-2.91 3L-2.91 2.59L-2.9 2.19L-2.89 1.79L-2.88 1.37L-2.86 0.96L-2.84 0.56L-2.81 0.18L-2.78 -0.21L-2.73 -0.6L-2.68 -0.96L-2.63 -1.32L-2.6 -1.5" fill="none" stroke="#3f86bd" stroke-width="0.13" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
 <path d="M-2.94 9.15L-2.64 8.75L-2.34 9.15" fill="none" stroke="#3f86bd" stroke-width=".14"/>
 <path d="M-2.6 -1.5L-2.2 -1.52L-1.8 -1.54L-1.39 -1.57L-0.99 -1.59L-0.6 -1.6L-0.21 -1.6L0.18 -1.59L0.56 -1.57L0.94 -1.54L1.32 -1.52L1.7 -1.5" fill="none" stroke="#c46a9e" stroke-width="0.13" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray=".02 .28"/>

@@ -869,7 +869,7 @@ export function scene({
     }
   };
   pier(118, 180);
-  pier(18, 60);
+  pier(30, 60);
   // rock between the pier and the ramp
   rocks(
     w,

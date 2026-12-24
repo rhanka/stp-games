@@ -9,9 +9,12 @@ export default {
     { p: [[-4, 5.2], [-2.25, 5.8]] }, //                      rock where the gangplank gets too low: a ball under it rolls back to the right
     { p: [[0.72, 4.85], [0.3, 6.1]] }, //                     porch of the cave
     { p: [[3.02, 4.95], [3.2, 5.4], [3.2, 7.25]] },
+    { p: [[-1.851, 1.454], [-1.904, 1.482]] }, // the ends of the pier
+    { p: [[2.026, 1.551], [1.974, 1.521]] },
+    { p: [[3.479, 3.026], [3.449, 2.974]] },
   ],
   arcs: [
-    { c: [0, 5], r: 4, a: [118, 180] }, { c: [0, 5], r: 4, a: [18, 60] }, // inner side of the pier
+    { c: [0, 5], r: 4, a: [118, 180] }, { c: [0, 5], r: 4, a: [30, 60] }, // inner side of the pier
     { c: [1.9, 4.4], r: 1.25, a: [0, 360], of: 'wood' }, //                  Spy-glass Hill
   ],
   parts: {
