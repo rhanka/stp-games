@@ -159,19 +159,35 @@ describe('the first page', () => {
     expect(shelves(many(ROW_LIMIT, 'adresse'), DEFAULTS)[0].more).toBeNull();
   });
 
-  it('shows every game of the site on each of its shelves, without looking further', () => {
-    const listed = cards.filter(({ meta }) => !meta.draft);
+  /** Each name of a shelf has a game there, and each game that belongs there is shown. The names of small shelves are read whole: one of them has commas. */
+  const checkShelves = (listed: readonly GameCard[]) => {
     const shown = shelves(listed, DEFAULTS).filter(({ id }) => id !== 'new');
-    for (const { title, games, total } of shown) {
-      // A name here is hidden behind "Tout voir": this shelf is too long, and needs a new part in src/core/categories.ts.
-      const hidden = listed.filter((one) => title.toLowerCase().split(', ').some((name) => shelfLabels(one.meta).some((label) => label.toLowerCase() === name)) && !games.includes(one));
-      expect(hidden.map(({ meta }) => meta.id), title).toEqual([]);
+    const labels = labelsOf(listed);
+    for (const { id, title, games, total } of shown) {
+      const names = id === 'category-together' ? labels.filter((label) => title.toLowerCase().includes(label.toLowerCase())) : [title];
+      expect(names.join(', ').toLowerCase(), title).toBe(title.toLowerCase());
+      for (const name of names) {
+        const members = listed.filter(({ meta }) => shelfLabels(meta).includes(name)).map(({ meta }) => meta.id);
+        expect(members.length, `${title}: ${name} has no game`).toBeGreaterThan(0);
+        // A name here is hidden behind "Tout voir": this shelf is too long, and needs a new part in src/core/categories.ts.
+        expect(members.filter((member) => !games.some(({ meta }) => meta.id === member)), title).toEqual([]);
+      }
       expect(games.length, title).toBe(total);
     }
     for (const { meta } of listed) expect(shown.some(({ games }) => games.some((one) => one.meta.id === meta.id)), meta.id).toBe(true);
-    const row = (title: string) => shown.find((one) => one.title === title)?.games.map(({ meta }) => meta.id);
-    expect(row('Grilles et mots')).toContain('sudoku');
-    expect(shown.map(({ title }) => title).filter((title) => title.includes('Réflexion'))).toEqual([]);
+    return shown.map(({ title }) => title);
+  };
+
+  it('shows every game of the site on each of its shelves, without looking further, and names no shelf without a game', () => {
+    const titles = checkShelves(cards.filter(({ meta }) => !meta.draft));
+    expect(titles).toEqual(expect.arrayContaining(['Grilles et mots', 'Jeux de plateau', 'Pousser, glisser, tourner']));
+    expect(titles.filter((title) => title.includes('Réflexion'))).toEqual([]);
+  });
+
+  it('puts several small categories on one shelf under all their names, and only theirs', () => {
+    const small = (id: string, ...categories: Category[]) => game(id, id, { categories });
+    const some = [...many(3, 'adresse'), small('s', 'adresse', 'reflexion'), small('p', 'pousser'), small('q', 'pousser'), small('m', 'memoire', 'cartes')];
+    expect(checkShelves(some)).toEqual(['Pousser, glisser, tourner, mémoire, cartes', 'Adresse']);
   });
 
   it('leaves no game out of every shelf with 200 of them, whatever they say: on it, or behind its "Tout voir"', () => {
