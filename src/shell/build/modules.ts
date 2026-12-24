@@ -3,6 +3,9 @@ import type { GameModule } from '../../core/contract';
 import { withParts } from '../../core/parts';
 import { lookOf } from './looks';
 
+// What a game loads later is in memory too: no round of a test waits for it.
+import.meta.glob('../../games/*/later.ts', { eager: true });
+
 const parts = import.meta.glob('../../games/*/parts/*.ts', { import: 'default', eager: true });
 const games = import.meta.glob<GameModule>('../../games/*/index.ts', { import: 'default', eager: true });
 

@@ -45,6 +45,10 @@ it('writes the message in the room that the board leaves to it: two lines, and t
   expect(16 * (Number(tall) + Number(edge))).toBeLessThanOrEqual(TOAST);
 });
 
+it('keeps the news of the view in the band, whatever their length', () => {
+  expect(block('.stage-message > .view-news')).toContain('max-width: 100%;');
+});
+
 it('shows who plays by a ring that stands out, not only by a colour', () => {
   const now = block('.g-token.g-now');
   const ground = parseColor(HEX.exec(now)![0]);

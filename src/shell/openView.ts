@@ -6,7 +6,7 @@ import { texts } from './pageTexts';
 /** True once a 3D view has failed on this device, until the player chooses 3D again or the page is loaded again. */
 export const failed3D = signal(false);
 
-/** Why the game has just left 3D or lost its lights, in simple words, or null. The next round on screen shows it once. */
+/** Why the game has just left 3D or lost its lights, or cannot go to 2D yet, in simple words, or null. The next round on screen shows it once. */
 export const viewNews = signal<string | null>(null);
 /** Time to read it, in milliseconds. */
 export const NEWS_TIME = 10_000;
