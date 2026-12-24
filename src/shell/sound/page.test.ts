@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Engine } from '../../audio/door';
 import type { Session } from '../../core/session';
 import { modules } from '../build/modules';
-import { worldOf } from '../look';
+import { isHeardIn } from '../look';
 import { all, click, installPage, one, page, submit } from '../testPage';
 
 let shown: Session;
@@ -73,7 +73,7 @@ const LEAVING = {
 
 it.each(Object.keys(modules))('%s waits in silence, until "Reprendre"', async (id) => {
   const module = modules[id];
-  const world = worldOf(module.meta);
+  const world = isHeardIn(module.meta);
   await act(() => render(h(GamePage, { module, games: [] }), page.root as unknown as Element));
   await act(() => { submit(); });
   await later(100);

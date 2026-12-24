@@ -34,7 +34,8 @@ export interface Engine<Name extends string = string, Id extends string = string
    * `after`: seconds to wait, for a sound that must fall together with what is seen. In the first moments of the engine, an effect that is not
    * made yet is left out: rounds call this inside a frame, which must not wait for its making.
    */
-  effect(name: Name | Ending, after?: number): void;
+  /** `note`: how many steps higher, on a scale of five notes that agrees with any music; from 0 to 10, two octaves. */
+  effect(name: Name | Ending, after?: number, note?: number): void;
   /** From 0 to 1 each. */
   setVolumes(music: number, effects: number): void;
   /** Sounds that play or wait to play. */
@@ -46,11 +47,13 @@ const APART = 0.05;
 /** An effect that comes back again and again gets softer, down to this part of its level, and is itself again after some seconds. */
 const TIRED = 0.35;
 const REST = 1.2;
+/** Semitones of the notes that a game asks for. */
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 
 export function createEngine<Name extends string, Id extends string>(context: BaseAudioContext, { effects, worlds }: Sounds<Name, Id>): Engine<Name, Id> {
   const mixer = createMixer(context);
   const samples = createSamples(context, effects);
-  const latest = new Map<Name | Ending, { at: number; heat: number; count: number }>();
+  const latest = new Map<string, { at: number; heat: number; count: number }>();
   let player: Player | null = null;
   let opening: object | null = null; // the last call of `open`, while its sounds are being made
   let going = false;
@@ -67,17 +70,20 @@ export function createEngine<Name extends string, Id extends string>(context: Ba
     player?.close();
     player = null;
   };
-  const effect = (name: Name | Ending, after = 0) => {
+  const effect = (name: Name | Ending, after = 0, note?: number) => {
     const buffer = samples.effect(name);
     if (!buffer) return;
     const at = context.currentTime + after;
-    const last = latest.get(name) ?? { at: -Infinity, heat: 0, count: 0 };
+    // Another note is news: a scale that goes up does not get softer.
+    const step = note === undefined ? undefined : Math.min(SCALE.length - 1, Math.max(0, Math.round(note) || 0));
+    const heard = `${name} ${step}`;
+    const last = latest.get(heard) ?? { at: -Infinity, heat: 0, count: 0 };
     if (Math.abs(at - last.at) < APART) return;
     const heat = last.heat * Math.exp(-Math.max(0, at - last.at) / REST) + 1;
-    latest.set(name, { at, heat, count: last.count + 1 });
+    latest.set(heard, { at, heat, count: last.count + 1 });
     const { level, tuned, steps = [0], duck }: Effect = effects[name];
     const key = tonic + (player?.transpose ?? 0);
-    const shift = (tuned ? ((((key + 6) % 12) + 12) % 12) - 6 : 0) + steps[last.count % steps.length];
+    const shift = (tuned ? ((((key + 6) % 12) + 12) % 12) - 6 : 0) + (step === undefined ? steps[last.count % steps.length] : SCALE[step]);
     // One that is tired is no news: it lowers the music less and less.
     if (duck !== undefined) mixer.duck(at, 1 - (1 - duck) / heat);
     mixer.effects.play({ buffer, at, level: level * Math.max(TIRED, heat ** -0.5), rate: 2 ** (shift / 12) });

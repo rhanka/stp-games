@@ -22,14 +22,16 @@ the engine is loaded apart when a round starts with some sound on, then the one 
 ## What a game has
 
 The music of a game is `music` in its `look.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). A game without it is silent, and shows no button for the
-sound. The code of the game declares nothing.
+sound, unless `look.ts` says `effects: true`: the game then has only the sounds that it asks for, for instance when they are a tune by themselves. The code of the game declares nothing.
 A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game then says where its round takes place, in `place`. Two more optional members make the sound follow it more closely:
 
 - `tension`, in the `GameInstance`, is a signal from 0 to 1. The music adds instruments as it rises, and the lively worlds go a little
   faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut and, for some seconds, its giant. It can also come down again. Without it, the music varies by itself.
 - `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`, `pop`, `warn`, `dive`, `splash`, `whistle`,
   `bell`, `gust`. A second argument
-  gives the seconds to wait, for a piece that is still on its way. Every effect doubles something visible: nothing is told by the sound alone.
+  gives the seconds to wait, for a piece that is still on its way. A third one, `note`, plays the effect higher, for something that goes up step by step:
+  from 0, its usual note, to 10, two octaves over it, on a scale of five notes in the key of the music. A number outside is brought back to the nearest end. Without
+  it nothing changes. Every effect doubles something visible: nothing is told by the sound alone.
   In the first half second of the engine, an effect that is not made yet is left out: making it would hold the frame that asks for it.
 
 Keep these calls together, away from the rules: `sounds.ts` in the pinball and in Petit Saut reads what a step has brought and plays one sound at most, the

@@ -4,7 +4,7 @@ import type { Session } from '../core/session';
 import { rulesFor } from '../core/words';
 import { ImageSetting } from './ImageSetting';
 import { MinutesLeft } from './learning/MinutesText';
-import { worldOf } from './look';
+import { isHeardIn, worldOf } from './look';
 import type { RoundRules } from './roundPolicy';
 import { texts } from './roundTexts';
 import { saved } from './saved';
@@ -44,7 +44,7 @@ export function PausePanel({ meta, session, minutes, voice = false, onHelp }: Pa
             ? <button ref={first} type="button" class="g-play" onClick={session.resume}><Icon name="play" />{texts.resume}</button>
             : <p class="notice" role="alert">{blocked}</p>}
           {minutes.limited.value && <MinutesLeft />}
-          {worldOf(meta) && <SoundChoice hideLegend voice={voice} />}
+          {isHeardIn(meta) && <SoundChoice hideLegend music={worldOf(meta) !== undefined} voice={voice} />}
           {session.scene && <ImageSetting game={meta.id} />}
           <button type="button" class="g-slab" onClick={restart}><Icon name="again" />{texts.restart}</button>
           <button type="button" class="g-slab" onClick={onHelp}><Icon name="help" />{texts.rules}</button>
