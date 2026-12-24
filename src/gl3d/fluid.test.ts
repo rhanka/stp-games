@@ -317,6 +317,14 @@ describe('the picture on the screen', () => {
     }
     expect(slide(out, from, matrix({ lens: 0.03 }))).toBe(false);
   });
+
+  it('is refused for a matrix with 0 in [15], even when nothing has moved: its place would not be a number', () => {
+    const ordinary = new Float32Array([1.5, 0, 0, 0, 0, 2, 0, 0, 0, 0, -1.02, -1, 0, 0, -0.2, 0]);
+    const out = new Float32Array(4);
+    expect(slide(out, ordinary, ordinary)).toBe(false);
+    expect(slide(out, matrix({}), ordinary)).toBe(false);
+    expect([...out].every(Number.isFinite)).toBe(true);
+  });
 });
 
 describe('the canvas', () => {

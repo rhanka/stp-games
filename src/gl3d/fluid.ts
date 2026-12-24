@@ -83,14 +83,15 @@ export class FluidScene extends Scene {
 
 /**
  * How a picture made with the matrix `from` is moved to be the one of `to`: writes the scale and the shift of the place in the picture, both from 0 to
- * 1, for a place on the screen. False when no move of a flat picture can do it.
+ * 1, for a place on the screen. False when no move of a flat picture can do it, and for a matrix with 0 in [15].
  */
 export function slide(out: Float32Array, from: Mat4, to: Mat4): boolean {
   for (let axis = 0; axis < 2; axis++) {
     const scale = to[axis * 5] / from[axis * 5];
     const shift = (to[12 + axis] - scale * from[12 + axis]) / from[15];
     for (let column = 0; column < 16; column += 4) {
-      if (Math.abs(to[column + axis] - scale * from[column + axis] - shift * from[column + 3]) > 1e-4) return false;
+      // Written so that what is not a number is refused: `shift` is none for a camera with 0 in [15], such as an ordinary perspective.
+      if (!(Math.abs(to[column + axis] - scale * from[column + axis] - shift * from[column + 3]) <= 1e-4)) return false;
     }
     out[axis] = 1 / scale;
     out[axis + 2] = (1 - shift / scale - 1 / scale) / 2;
@@ -348,7 +349,7 @@ export class FluidRenderer extends SteppedRenderer {
       if (!this.proved[0]) this.look(0, sheets.shown, width, height);
       this.band = BANDS;
       this.faded = FADE;
-      slide(slides[1], sheets.shown.projection, now);
+      if (!slide(slides[1], sheets.shown.projection, now)) throw new Error('A camera that no picture follows');
     } else if (this.band < BANDS || (this.faded >= FADE && !this.proof && this.isStale(this.made))) {
       if (this.band >= BANDS) {
         this.make();
