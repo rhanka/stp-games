@@ -1,12 +1,11 @@
 import { signal } from '@preact/signals';
-import type { Action, GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome, Renderer3D } from '../../core/contract';
+import type { Action, GameContext, GameInstance, GameMeta, GameModule, GameShape, InputEvent, Outcome, Renderer3D } from '../../core/contract';
 import { isSettled } from '../../gl3d/board/seat';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { type Analysis, createAnalysis, placedBefore } from './analysis';
 import { createDeal } from './deals';
 import {
-  buttonAt, type ButtonId, CARD, columnX, createLayout, flat, foundationX, type Placement, placementsOf, SOLID, STOCK, stepsOf, TABLEAU_Y, TOP_Y, VIEW,
-  WASTE,
+  buttonAt, type ButtonId, CARD, columnX, type Placement, planOf, TABLEAU_Y, TOP_Y, UPRIGHT, VIEW, WIDE,
 } from './layout';
 import { capitalise, cardName, SUIT_NAMES } from './names';
 import {
@@ -29,6 +28,7 @@ const meta: GameMeta = {
   // Nothing moves by itself: there is all the time needed.
   energy: 'calm',
   view: VIEW,
+  wide: WIDE,
   // A pastime: there is some planning, but the deal decides much of the round.
   educational: false,
   options: [
@@ -52,9 +52,6 @@ const meta: GameMeta = {
     },
   ],
 };
-
-/** The table of the 3D view is longer: each one has its layout. */
-const solidLayout = createLayout(SOLID);
 
 /** A shorter drag counts as a tap. */
 const TAP_SLOP = 10;
@@ -98,7 +95,11 @@ const same = <T extends Source | Target>(a: T, b: T) => JSON.stringify(a) === JS
 export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
   let state = createDeal(ctx.random, ctx.options.donne === 'gagnable' ? 'gagnable' : 'hasard', ctx.options.tirage === 'trois' ? 3 : 1);
   const history: State[] = [];
-  let placements: Placement[] = placementsOf(state);
+  /** Where the 2D table and the buttons are, in the box of the moment. */
+  let plan = UPRIGHT;
+  let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
+  let pixels = 1;
+  let placements: Placement[] = plan.layout.placementsOf(state);
   const flights = new Map<Card, Flight>();
   let analysis: Analysis | null = createAnalysis(state);
   let stuck = false;
@@ -130,7 +131,7 @@ export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
   });
   if (ctx.options.vue === '2d') solid.camera.show('2d', true);
   const inFlat = () => solid.camera.shown.peek() === '2d';
-  const layout = () => (inFlat() ? flat : solidLayout);
+  const layout = () => (inFlat() ? plan.layout : solid.inside.room.layout);
   /** The point of the layout under a finger. */
   const placeOf = (x: number, y: number) => (inFlat() ? { x, y } : solid.touch(x, y));
 
@@ -144,7 +145,7 @@ export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
     const cards = state.columns.map(({ down, up }) => [...down, ...up]);
     for (let row = 0; row < COLUMNS; row++) {
       for (let index = row; index < COLUMNS; index++) {
-        flights.set(cards[index][row], { ...STOCK, faceUp: false, time: -0.022 * order++, duration: FLIGHT });
+        flights.set(cards[index][row], { ...plan.layout.STOCK, faceUp: false, time: -0.022 * order++, duration: FLIGHT });
       }
     }
   }
@@ -162,7 +163,7 @@ export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
 
   function describeCursor(): string {
     const { row, index } = cursor;
-    if (row === 2) return texts.button(buttons().find(({ id }) => id === BUTTON_IDS[index])?.label ?? '');
+    if (row === 2) return texts.button(buttons().find(({ id }) => id === buttonOf(index))?.label ?? '');
     if (row === 1) {
       const source = cursorSource();
       const cards = source ? cardsAt(state, source) : [];
@@ -195,13 +196,13 @@ export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
 
   /** Sends every card from where it was seen to its place in the current state. */
   function fly(before: ReturnType<typeof seen>, previous: State): void {
-    placements = placementsOf(state);
+    placements = plan.layout.placementsOf(state);
     flights.clear();
     const drawn = state.waste.slice(-state.drawCount);
     for (const { card, x, y, faceUp } of placements) {
       let from = before.get(card);
       // A card that was not visible comes out of the pile that held it.
-      if (!from && previous.stock.includes(card)) from = { ...STOCK, faceUp: false };
+      if (!from && previous.stock.includes(card)) from = { ...plan.layout.STOCK, faceUp: false };
       if (!from || (from.x === x && from.y === y && from.faceUp === faceUp)) continue;
       const wait = previous.stock.includes(card) ? drawn.indexOf(card) * 0.05 : 0;
       flights.set(card, { ...from, time: -Math.max(0, wait), duration: FLIGHT });
@@ -351,13 +352,16 @@ export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
   }
 
   function buttons(): Button[] {
-    const pressed = (id: ButtonId) => gesture?.button === id && buttonAt(gesture.x, gesture.y, true) === id;
+    const pressed = (id: ButtonId) => gesture?.button === id && buttonAt(plan, gesture.x, gesture.y, true) === id;
     const kind = middle();
     const result: Button[] = [{ id: 'undo', label: texts.buttons.undo, icon: 'undo', enabled: history.length > 0, strong: false, pressed: pressed('undo') }];
     if (kind) result.push({ id: 'middle', label: texts.buttons[kind], icon: kind, enabled: true, strong: true, pressed: pressed('middle') });
-    result.push({ id: 'hint', label: texts.buttons.hint, icon: 'hint', enabled: true, strong: false, pressed: pressed('hint') });
+    if (!kind || !plan.wide) result.push({ id: 'hint', label: texts.buttons.hint, icon: 'hint', enabled: true, strong: false, pressed: pressed('hint') });
     return result;
   }
+
+  /** Held flat, the button in the middle takes the place of the hint. */
+  const buttonOf = (index: number): ButtonId => (index === 2 && plan.wide && middle() ? 'middle' : BUTTON_IDS[index]);
 
   // Touch and mouse
 
@@ -378,7 +382,7 @@ export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
   function pointerDown(x: number, y: number): void {
     keyboard = false;
     held = null;
-    const button = buttonAt(x, y, middle() !== null);
+    const button = buttonAt(plan, x, y, middle() !== null);
     const place = placeOf(x, y);
     const source = button ? null : layout().sourceAt(state, place.x, place.y);
     const targets = source ? targetsOf(state, source) : [];
@@ -423,7 +427,7 @@ export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
     else if (current.stock) {
       const place = placeOf(x, y);
       if (layout().isStock(place.x, place.y)) useStock();
-    } else if (button && buttonAt(x, y, middle() !== null) === button) pressButton(button);
+    } else if (button && buttonAt(plan, x, y, middle() !== null) === button) pressButton(button);
   }
 
   // Keyboard
@@ -451,7 +455,7 @@ export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
       const step = direction === 'left' ? -1 : 1;
       const size = [6, COLUMNS, BUTTON_IDS.length][row];
       cursor.index = (index + step + size) % size;
-      if (row === 2 && cursor.index === 1 && !middle()) cursor.index += step;
+      if (row === 2 && cursor.index === 1 && (plan.wide || !middle())) cursor.index += step;
       cursor.depth = 1;
       return;
     }
@@ -460,7 +464,7 @@ export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
       const height = state.columns[index].up.length;
       if (up ? cursor.depth < height : cursor.depth > 1) cursor.depth += up ? 1 : -1;
       else if (up) Object.assign(cursor, { row: 0, index: index === 0 ? 0 : Math.max(1, index - 1), depth: 1 });
-      else Object.assign(cursor, { row: 2, index: index < 3 ? 0 : index > 3 || !middle() ? 2 : 1, depth: 1 });
+      else Object.assign(cursor, { row: 2, index: index < 3 ? 0 : index > 3 || plan.wide || !middle() ? 2 : 1, depth: 1 });
       return;
     }
     if (up === (row === 0)) {
@@ -500,7 +504,7 @@ export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
       return;
     }
     if (cursor.row === 2) {
-      pressButton(BUTTON_IDS[cursor.index]);
+      pressButton(buttonOf(cursor.index));
       return;
     }
     if (cursor.row === 0 && cursor.index === 0) {
@@ -524,7 +528,7 @@ export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
 
   /** A drag from here turns the table: nothing there answers a finger. */
   function isFree(x: number, y: number): boolean {
-    if (buttonAt(x, y, middle() !== null)) return false;
+    if (buttonAt(plan, x, y, middle() !== null)) return false;
     const place = solid.touch(x, y);
     return !layout().isStock(place.x, place.y) && layout().sourceAt(state, place.x, place.y) === null;
   }
@@ -606,16 +610,17 @@ export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
   function liftedRun(): Scene['lifted'] {
     if (!gesture?.source || !gesture.dragging) return null;
     const { source, home, x, y, startX, startY } = gesture;
-    const step = source.pile === 'column' ? stepsOf(state.columns[source.index]).up : 0;
+    const step = source.pile === 'column' ? plan.layout.stepsOf(state.columns[source.index], source.index).up : 0;
     return { cards: cardsAt(state, source), x: home.x + x - startX, y: home.y + y - startY, step };
   }
 
   function sceneCursor(): Scene['cursor'] {
     if (!keyboard || ending || running) return null;
     const { row, index } = cursor;
-    if (row === 2) return { cards: [], place: null, button: BUTTON_IDS[index] };
+    if (row === 2) return { cards: [], place: null, button: buttonOf(index) };
     const source = cursorSource();
     if (source) return { cards: cardsAt(state, source), place: null, button: null };
+    const { columnX, foundationX, STOCK, WASTE } = plan.layout;
     const place = row === 1 ? { x: columnX(index), y: TABLEAU_Y } : index === 0 ? STOCK : index === 1 ? WASTE : { x: foundationX((index - 2) as Suit), y: TOP_Y };
     return { cards: [], place, button: null };
   }
@@ -644,22 +649,37 @@ export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
     };
   }
 
+  /** The places of the moment, for another shape or another size of the screen. */
+  function replan(): void {
+    plan = planOf(shape, pixels);
+    letGo();
+    // The deal goes on, from the new place of the stock.
+    if (history.length > 0) flights.clear();
+    else for (const flight of flights.values()) Object.assign(flight, plan.layout.STOCK);
+    placements = plan.layout.placementsOf(state);
+    solid.fit(shape, plan, pixels);
+  }
+
   function render(r: Parameters<GameInstance['render']>[0]): void {
     reducedMotion = r.reducedMotion;
+    if (r.pixels && r.pixels !== pixels) {
+      pixels = r.pixels;
+      if (shape.wide) replan();
+    }
     const { ink } = solid.camera;
     const scene = shownScene();
     solid.drawOver(r);
     if (ink === 1) {
-      drawScene(r, scene);
+      drawScene(r, scene, plan);
       return;
     }
     // While the view changes, the 2D cards appear over the scene.
     if (ink > 0) {
       r.opacity(ink);
-      drawScene(r, scene);
+      drawScene(r, scene, plan);
       r.opacity(1);
     }
-    drawButtons(r, scene);
+    drawButtons(r, scene, plan);
   }
 
   return {
@@ -685,6 +705,15 @@ export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
     render3d(r3: Renderer3D) {
       reducedMotion = r3.reducedMotion;
       solid.draw(r3);
+    },
+    fit(next) {
+      shape = next;
+      replan();
+    },
+    field() {
+      if (!inFlat()) return solid.field();
+      const half = 3.5 * plan.layout.pitch;
+      return [plan.middle - half, 2, plan.middle + half, 2, plan.middle + half, shape.height - 3, plan.middle - half, shape.height - 3];
     },
     dispose() {
       gesture = null;

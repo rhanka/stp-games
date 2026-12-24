@@ -1,14 +1,15 @@
 /** Where a point of the layout is seen in 3D, once the cards are there. For the tests only: no player downloads it. */
-import type { GameContext, GameInstance } from '../../../core/contract';
+import type { GameContext } from '../../../core/contract';
 import { project } from '../../../gl3d/picking';
 import { UNITS } from '../cards3d';
 import { createGame as createPlainGame } from '../index';
 import { CARD } from '../layout';
-import { createView3D as createPlainView, type Table, type View3D, worldX, worldZ } from '../view3d';
+import { createView3D as createPlainView, type Table, type View3D, worldX } from '../view3d';
 
 type Seen = (x: number, y: number) => { x: number; y: number };
 
-const seenIn = ({ camera, inside: { cards, order, placed, project3d, slots } }: Pick<View3D, 'camera' | 'inside'>): Seen => (x, y) => {
+const seenIn = ({ camera, inside }: Pick<View3D, 'camera' | 'inside'>): Seen => (x, y) => {
+  const { cards, order, placed, project3d, room: { slots, worldZ } } = inside;
   const all = order();
   for (let i = all.length - 1; i >= 0; i--) {
     const { x: left, y: top } = cards[all[i]];
@@ -27,7 +28,7 @@ export function createView3D(table: Table): View3D & { seen: Seen } {
   return Object.assign(view, { seen: seenIn(view) });
 }
 
-export type SolitaireGame = GameInstance & { seen: Seen };
+export type SolitaireGame = ReturnType<typeof createPlainGame> & { seen: Seen };
 export function createGame(ctx: GameContext): SolitaireGame {
   const game = createPlainGame(ctx);
   const seen = seenIn(game.solid);

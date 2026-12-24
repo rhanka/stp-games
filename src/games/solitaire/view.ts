@@ -1,11 +1,12 @@
 /** Draws the table: slots, cards at rest, moving cards, the dragged run and the buttons. */
 import { mix, withAlpha } from '../../gl/color';
 import { drawButton, drawUndo, inkOf } from '../../gl/ivory';
+import { readable } from '../../gl/readable';
 import type { Color, Renderer } from '../../gl/types';
 import { drawInset, woodsOf } from '../../gl/wood';
 import { drawAgain, drawSuit } from '../../patience/figures';
 import { drawBack, drawFace, drawTurning, type FaceOptions, type Frame, RADIUS } from './cards';
-import { BUTTON, type ButtonId, buttonX, CARD, columnX, foundationX, landingOf, PITCH, type Placement, STOCK, TABLEAU_Y, TOP_Y, VIEW, WASTE } from './layout';
+import { type ButtonId, CARD, type Layout, type Placement, type Plan, TABLEAU_Y, TOP_Y, UPRIGHT, VIEW } from './layout';
 import { type Card, cardOf, type State, type Suit, SUITS, suitOf, type Target } from './rules';
 
 /** A card on its way to its place. */
@@ -71,7 +72,7 @@ const ivorySign = (dark: boolean) => {
 };
 const SIGNS = { day: ivorySign(false), evening: ivorySign(true) };
 
-function drawSlots(r: Renderer, { state, cursor }: Scene): void {
+function drawSlots(r: Renderer, { state, cursor }: Scene, { STOCK, WASTE, foundationX, columnX }: Layout): void {
   const { shades, ink } = woodsOf(r.theme);
   const sign = r.theme.dark ? SIGNS.evening : SIGNS.day;
   const slot = (x: number, y: number) => {
@@ -96,7 +97,7 @@ function drawSlots(r: Renderer, { state, cursor }: Scene): void {
   });
 }
 
-function drawStock(r: Renderer, { state, cursor, stockAimed }: Scene): void {
+function drawStock(r: Renderer, { state, cursor, stockAimed }: Scene, { STOCK }: Layout): void {
   if (state.stock.length === 0) return;
   const { ivory, brass } = woodsOf(r.theme);
   const chosen = cursor?.place?.x === STOCK.x && cursor.place.y === STOCK.y;
@@ -105,18 +106,18 @@ function drawStock(r: Renderer, { state, cursor, stockAimed }: Scene): void {
   const cy = STOCK.y + CARD.height / 2;
   r.circle(cx, cy, 16, ivory.face);
   if (stockAimed) r.rect(STOCK.x + 4, STOCK.y + 4, CARD.width - 8, CARD.height - 8, ivory.light, { radius: 4, stroke: 3 });
-  r.text(String(state.stock.length), cx, cy, 15, ivory.mark, { weight: 'bold' });
+  r.text(String(state.stock.length), cx, cy, readable(r, 15), ivory.mark, { weight: 'bold' });
 }
 
 /** Marks the empty places that can take the cards, and the whole pile under consideration: a dragged card hides part of it. */
-function drawLandings(r: Renderer, { state, picked, targets, aimed }: Scene): void {
+function drawLandings(r: Renderer, { state, picked, targets, aimed }: Scene, { landingOf, pitch }: Layout): void {
   if (picked.length === 0) return;
   for (const target of targets) {
     const { x, y } = landingOf(state, target, picked[0]);
     const frame = targetFrame(r, sameTarget(aimed, target));
     if (sameTarget(aimed, target)) {
       const top = target.pile === 'foundation' ? TOP_Y : TABLEAU_Y;
-      r.rect(x - 1.5, top - 4, PITCH, y - top + CARD.height + 8, withAlpha(woodsOf(r.theme).mark, 0.3), { radius: RADIUS + 1 });
+      r.rect(x - 1.5, top - 4, pitch, y - top + CARD.height + 8, withAlpha(woodsOf(r.theme).mark, 0.3), { radius: RADIUS + 1 });
     }
     if (lastOf(state, target, suitOf(picked[0])) === undefined) r.rect(x, y, CARD.width, CARD.height, frame.color, { radius: RADIUS, stroke: frame.width });
   }
@@ -152,41 +153,40 @@ function drawIcon(r: Renderer, icon: Exclude<Button['icon'], 'undo'>, cx: number
 
 export const ICON = { width: 18, gap: 7, margin: 8 };
 
-function drawAction(r: Renderer, button: Button, focused: boolean): void {
-  const { width } = BUTTON;
-  const x = buttonX(button.id);
-  const box = { x, ...BUTTON };
+function drawAction(r: Renderer, button: Button, focused: boolean, box: Plan['buttons'][ButtonId]): void {
+  const { x, width } = box;
   const look = button.strong ? 'strong' : button.enabled ? 'ready' : 'flat';
+  const room = width - 2 * ICON.margin - ICON.width - ICON.gap;
+  const size = Math.max(readable(r, 10), Math.min(16, (16 * room) / r.measureText(button.label, 16, { weight: 'bold' })));
   if (button.icon === 'undo') {
-    drawUndo(r, box, look, button.pressed, focused, 16, undefined, button.label);
+    drawUndo(r, box, look, button.pressed, focused, size, undefined, button.label);
     return;
   }
   const middle = drawButton(r, box, look, button.pressed, focused);
   const color = inkOf(r.theme, look);
-  const room = width - 2 * ICON.margin - ICON.width - ICON.gap;
-  const wide = r.measureText(button.label, 16, { weight: 'bold' });
-  const size = Math.max(13, Math.min(16, (16 * room) / wide));
   const total = ICON.width + ICON.gap + r.measureText(button.label, size, { weight: 'bold' });
   const left = x + (width - total) / 2;
   drawIcon(r, button.icon, left + ICON.width / 2, middle, color);
   r.text(button.label, left + ICON.width + ICON.gap, middle, size, color, { align: 'left', weight: 'bold' });
 }
 
-export function drawButtons(r: Renderer, { buttons, cursor }: Pick<Scene, 'buttons' | 'cursor'>): void {
-  for (const button of buttons) drawAction(r, button, cursor?.button === button.id);
+export function drawButtons(r: Renderer, { buttons, cursor }: Pick<Scene, 'buttons' | 'cursor'>, plan: Plan = UPRIGHT): void {
+  for (const button of buttons) drawAction(r, button, cursor?.button === button.id, plan.buttons[button.id]);
 }
 
-export function drawScene(r: Renderer, scene: Scene): void {
+export function drawScene(r: Renderer, scene: Scene, plan: Plan = UPRIGHT): void {
   const { theme } = r;
+  const { layout } = plan;
+  const { STOCK } = layout;
   const { placements, lifted, shake, won } = scene;
   const flights = r.reducedMotion ? new Map<Card, Flight>() : scene.flights;
   const frames = framesOf(r, scene);
   const away = new Set([...flights.keys(), ...(lifted?.cards ?? [])]);
 
   r.clear(woodsOf(theme).feltDark);
-  drawSlots(r, scene);
-  drawStock(r, scene);
-  drawLandings(r, scene);
+  drawSlots(r, scene, layout);
+  drawStock(r, scene, layout);
+  drawLandings(r, scene, layout);
 
   const swing = shake && !r.reducedMotion ? Math.sin(shake.time * Math.PI * 4) * 3 * (1 - shake.time) : 0;
   const face = (card: Card, x: number, y: number, part: FaceOptions['part']) => {
@@ -222,7 +222,7 @@ export function drawScene(r: Renderer, scene: Scene): void {
     else drawBack(r, cx, cy, null);
   }
 
-  drawButtons(r, scene);
+  drawButtons(r, scene, plan);
 
   if (lifted) {
     const height = CARD.height + (lifted.cards.length - 1) * lifted.step;

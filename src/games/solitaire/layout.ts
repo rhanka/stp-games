@@ -2,6 +2,7 @@
  * Where everything lies, in logical units, and what a position touches. The game, the drawing and the tests share it. The table of the 3D view is
  * longer: it has the same places, with its own numbers.
  */
+import type { GameShape, Rect } from '../../core/contract';
 import { type Card, cardOf, cardsAt, type Column, COLUMNS, type Source, type State, type Suit, SUITS, type Target, usefulTargets } from './rules';
 
 /** No higher than what leaves its line to the message, over the buttons of the view, at 360 x 640. There the width is the limit: one unit is 336 / 360 CSS px, so 13 units are the smallest text. */
@@ -23,6 +24,8 @@ export interface Spacing {
   readonly hidden: { readonly most: number; readonly least: number };
   /** The same for the cards that are drawn by three. */
   readonly beside: number;
+  /** On a small phone held flat, where the button of the view begins, its upper left corner: a column stops above it. */
+  readonly corner?: { readonly x: number; readonly y: number } | null;
 }
 /** From one column to the next: 47.6 CSS px at 360 x 640. */
 export const FLAT: Spacing = { left: 3, pitch: 51, tableau: TABLEAU_Y, bottom: 431, open: 30, hidden: { most: 12, least: 5.6 }, beside: 25 };
@@ -50,27 +53,20 @@ export interface Placement {
   below?: Card;
 }
 
-interface Box { x: number; y: number; width: number; height: number }
-
 /** 0 inside the box. */
-function distance(box: Box, x: number, y: number): number {
+function distance(box: Rect, x: number, y: number): number {
   return Math.hypot(Math.max(box.x - x, 0, x - box.x - box.width), Math.max(box.y - y, 0, y - box.y - box.height));
 }
 
-/** The button under a position. The one in the middle is not always there. */
-export function buttonAt(x: number, y: number, middle: boolean): ButtonId | null {
-  return BUTTONS.find((id) => (id !== 'middle' || middle) && distance({ x: buttonX(id), ...BUTTON }, x, y) === 0) ?? null;
-}
-
-export function createLayout({ left, pitch, tableau, bottom, open, hidden, beside }: Spacing) {
+export function createLayout({ left, pitch, tableau, bottom, open, hidden, beside, corner }: Spacing) {
   const columnX = (index: number) => left + index * pitch;
   const STOCK = { x: columnX(0), y: TOP_Y };
   const WASTE = { x: columnX(1), y: TOP_Y };
   const foundationX = (suit: Suit) => columnX(3 + suit);
 
   /** Vertical steps of a column. The longest one, six hidden cards and a run of twelve, still shows 23 units per card. */
-  function stepsOf({ down, up }: Column): { down: number; up: number } {
-    const room = bottom - tableau - CARD.height;
+  function stepsOf({ down, up }: Column, index = 0): { down: number; up: number } {
+    const room = (corner && columnX(index) + CARD.width > corner.x ? corner.y : bottom) - tableau - CARD.height;
     const gaps = Math.max(0, up.length - 1);
     let downStep = hidden.most;
     if (down.length > 0) downStep = Math.max(hidden.least, Math.min(downStep, (room - gaps * open) / down.length));
@@ -79,8 +75,8 @@ export function createLayout({ left, pitch, tableau, bottom, open, hidden, besid
   }
 
   /** Top edge of the face-up card `i` of a column; one past the last is the place of the next card. */
-  function upY(column: Column, i: number): number {
-    const steps = stepsOf(column);
+  function upY(column: Column, i: number, index = 0): number {
+    const steps = stepsOf(column, index);
     return tableau + column.down.length * steps.down + i * steps.up;
   }
 
@@ -100,9 +96,9 @@ export function createLayout({ left, pitch, tableau, bottom, open, hidden, besid
     }
     state.columns.forEach((column, index) => {
       const x = columnX(index);
-      const { down } = stepsOf(column);
+      const { down } = stepsOf(column, index);
       column.down.forEach((card, i) => result.push({ card, x, y: tableau + i * down, faceUp: false }));
-      column.up.forEach((card, i) => result.push({ card, x, y: upY(column, i), faceUp: true, below: column.up[i + 1] }));
+      column.up.forEach((card, i) => result.push({ card, x, y: upY(column, i, index), faceUp: true, below: column.up[i + 1] }));
     });
     return result;
   }
@@ -111,11 +107,11 @@ export function createLayout({ left, pitch, tableau, bottom, open, hidden, besid
   function landingOf(state: State, target: Target, card: Card): { x: number; y: number } {
     if (target.pile === 'foundation') return { x: foundationX(Math.floor(card / 13) as Suit), y: TOP_Y };
     const column = state.columns[target.index];
-    return { x: columnX(target.index), y: upY(column, column.up.length) };
+    return { x: columnX(target.index), y: upY(column, column.up.length, target.index) };
   }
 
-  const slot = (index: number, count = 1): Box => ({ x: columnX(index) - 1.5, y: 0, width: count * pitch, height: TOP_Y + CARD.height + 1 });
-  const columnBox = (index: number): Box => ({ x: columnX(index) - 1.5, y: tableau - 6, width: pitch, height: bottom - tableau + 6 });
+  const slot = (index: number, count = 1): Rect => ({ x: columnX(index) - 1.5, y: 0, width: count * pitch, height: TOP_Y + CARD.height + 1 });
+  const columnBox = (index: number): Rect => ({ x: columnX(index) - 1.5, y: tableau - 6, width: pitch, height: bottom - tableau + 6 });
 
   const isStock = (x: number, y: number) => distance(slot(0), x, y) === 0;
 
@@ -133,8 +129,8 @@ export function createLayout({ left, pitch, tableau, bottom, open, hidden, besid
       const column = state.columns[index];
       const near = column.up
         .map((_, i) => {
-          const top = upY(column, i);
-          const height = i === column.up.length - 1 ? CARD.height : upY(column, i + 1) - top;
+          const top = upY(column, i, index);
+          const height = i === column.up.length - 1 ? CARD.height : upY(column, i + 1, index) - top;
           const from: Source = { pile: 'column', index, count: column.up.length - i };
           return { from, away: distance({ x, y: top, width: 0, height }, x, y) };
         })
@@ -169,7 +165,7 @@ export function createLayout({ left, pitch, tableau, bottom, open, hidden, besid
     return { x, y };
   }
 
-  return { columnX, foundationX, STOCK, WASTE, stepsOf, upY, placementsOf, landingOf, isStock, sourceAt, aimedTarget, positionOf };
+  return { pitch, columnX, foundationX, STOCK, WASTE, stepsOf, upY, placementsOf, landingOf, isStock, sourceAt, aimedTarget, positionOf };
 }
 export type Layout = ReturnType<typeof createLayout>;
 
@@ -177,3 +173,49 @@ export type Layout = ReturnType<typeof createLayout>;
 export const flat = createLayout(FLAT);
 export const PITCH = FLAT.pitch;
 export const { columnX, foundationX, STOCK, WASTE, stepsOf, upY, placementsOf, landingOf, positionOf } = flat;
+
+/** The 2D table in the box of the moment, and the buttons of both views. */
+export interface Plan {
+  readonly wide: boolean;
+  readonly layout: Layout;
+  readonly buttons: Readonly<Record<ButtonId, Rect>>;
+  readonly middle: number;
+  readonly corner?: Spacing['corner'];
+}
+const upright = (id: ButtonId) => ({ x: buttonX(id), ...BUTTON });
+export const UPRIGHT: Plan = { wide: false, layout: flat, buttons: { undo: upright('undo'), middle: upright('middle'), hint: upright('hint') }, middle: VIEW.width / 2 };
+
+/** The box on a screen held flat: as high as the table, which takes all of it, with a message no wider than the name of the game. docs/WIDE_SCREENS.md */
+export const WIDE = { height: 396, paper: 162 };
+/** CSS pixels: under the name of the game at the left, under the round buttons at the right, and the button of the view, over the foot of them all. */
+const PAGE = { left: 173, right: 71, view: 108, low: 64 };
+const TABLE = 7 * FLAT.pitch;
+
+/** Of a button at the side of the table, with what is around it: a column goes no further apart for less. */
+const SIDE = 110;
+
+/** `pixels`: CSS pixels of a unit. Each column has 44 of them; on a small phone the table goes to the right, beside the name of the game. */
+export function planOf({ width, height, wide, over }: GameShape, pixels: number): Plan {
+  if (!wide) return UPRIGHT;
+  const least = 44 / pixels;
+  const stretch = Math.max(1, least / FLAT.pitch, Math.min(1.25, (width - Math.max(2 * SIDE, (PAGE.left + PAGE.view) / pixels)) / TABLE));
+  const side = (width - TABLE * stretch) / 2;
+  const middle = width / 2 + Math.max(0, Math.min(PAGE.left / pixels - side, side - PAGE.right / pixels));
+  const pitch = FLAT.pitch * stretch;
+  const corner = { x: width - PAGE.view / pixels, y: Math.min(height - 5, over.right - PAGE.low / pixels) };
+  const layout = createLayout({
+    ...FLAT, left: middle - 3 * pitch - CARD.width / 2, pitch, bottom: height - 5, hidden: { most: 12, least: 4 }, corner,
+  });
+  const tall = Math.max(BUTTON.height, least);
+  const y = height - 5 - tall;
+  // On a small phone the buttons of the view take all the height at the right: ours are then one over the other, at the left.
+  const isLow = y < over.right - 8 / pixels;
+  const size = { width: Math.min(BUTTON.width, side + (isLow ? middle - width / 2 : width / 2 - middle) - 10), height: tall };
+  // The one in the middle takes the place of the hint, which has nothing to say then.
+  const hint = isLow ? { x: 5, y: y - tall - 8, ...size } : { x: width - 5 - size.width, y, ...size };
+  return { wide, layout, buttons: { undo: { x: 5, y, ...size }, middle: hint, hint }, middle, corner };
+}
+
+/** The button under a position. The one in the middle is not always there. */
+export const buttonAt = ({ buttons }: Plan, x: number, y: number, middle: boolean): ButtonId | null =>
+  BUTTONS.find((id) => (id !== 'middle' || middle) && distance(buttons[id], x, y) === 0) ?? null;

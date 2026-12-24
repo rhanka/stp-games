@@ -64,7 +64,7 @@ as wide as the stage makes it: 540 high, it is 874 wide at 1280 x 800, 974 at 12
 3. `field()` gives the outline of what is played, which the test of the floor measures. It is not the scenery, nor the buttons.
 4. `meta.wide.paper` asks for a message narrower than 240 px, for a table that needs the room beside it: it is then that wide on a phone, 16.5 % of the stage on a
    tablet, with letters of 13 px and up to three lines. Measure the longest sentences of both languages. `meta.wide.lesson` says how much of the height a lesson uses: on a phone its
-   box is no higher, so that all is larger, and its sentence is beside the name of the game. Without them, nothing changes. The two patiences of `src/patience` ask for both.
+   box is no higher, so that all is larger, and its sentence is beside the name of the game. Without them, nothing changes. The two patiences of `src/patience` ask for both, and Solitaire, which has no lesson, for the first.
 5. A drawing made for the upright box, such as a page of choices, can stay as it is in the middle of the wide one: `Framed` in
    `src/gl/framed.ts` draws it larger, in its own units, and carries its bands on to both edges.
 
@@ -183,6 +183,17 @@ La pyramide de treize, by `src/patience/table.ts`. The table has all the height,
 - **Phone on its side**: buttons have 44 px and words 12 px from 568 x 320 on, whatever the scale. Where the buttons of the view take the whole height at the right, the hint stands over the
   undo button, at the left. The button that ends a round takes the place of the hint. `src/patience/testing/family.ts` holds it for each game, in a round and in a lesson.
 - **Fair play**: nothing moves by itself but the cat, and nothing comes.
+
+### Solitaire
+
+`planOf` in `src/games/solitaire/layout.ts`: the table has all the height, 396 units, with the buttons at the lower corners. It has its own engine, and asks for the narrow message of the patiences.
+
+- **3D**: the scene fills the screen, without the arc under the tray, which has no room there. The tray is longer than in 2D, and a long column is pressed a little more.
+- **Phone on its side**: each column has 44 px, the hint stands over the undo button, and the last column stops above the button of the view. The longest one, six hidden cards and a
+  run of twelve, then shows less than 12 px of each card.
+- The button that ends a round takes the place of the hint, for the keys too. Upright, it stays between the two others.
+- `wide.test.ts` in the game holds the places at seven sizes, and wins a round in each view while the screen turns.
+- **Fair play**: nothing moves by itself, and nothing comes.
 
 ### Logic grids
 
