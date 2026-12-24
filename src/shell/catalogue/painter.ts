@@ -1,7 +1,7 @@
 // Draws every picture with one WebGL context, away from the page, then copies the result: phones keep few contexts alive.
 import { GLRenderer } from '../../gl/renderer';
 import { readTheme } from '../../gl/theme';
-import { lightOf } from '../ageLook';
+import { dressed, lightOf } from '../ageLook';
 import { dark } from '../colorMode';
 import { drawPicture, type Picture } from './picture';
 import { contextRestored } from './queue';
@@ -14,6 +14,13 @@ let shared: GLRenderer | null | undefined;
 /** The look and the light of the colours that `shared` has. */
 let light = '';
 
+/** Every drawing has the colours of now, also after a change of the light or of the age. */
+function refreshLight(renderer: GLRenderer) {
+  if (light === lightOf()) return;
+  light = lightOf();
+  renderer.theme = dressed(readTheme(dark.peek()));
+}
+
 /** Null when WebGL2 is missing: the placeholders stay. */
 function sharedRenderer(view: { width: number; height: number }): GLRenderer | null {
   if (shared === undefined) {
@@ -21,7 +28,7 @@ function sharedRenderer(view: { width: number; height: number }): GLRenderer | n
       light = lightOf();
       shared = new GLRenderer(source, {
         view,
-        theme: readTheme(dark.peek()),
+        theme: dressed(readTheme(dark.peek())),
         reducedMotion: false, // a still picture: it may show a piece in the middle of its move
         onLost: () => {},
         onRestore: () => contextRestored.value++,
@@ -38,6 +45,7 @@ export function drawPrint(picture: Picture, width: number): HTMLCanvasElement | 
   const { view } = picture;
   const renderer = sharedRenderer(view);
   if (!renderer) return null;
+  refreshLight(renderer);
   renderer.setView(view);
   renderer.resize(width, (view.height * width) / view.width, 1);
   return renderer.frame((r) => drawPicture(r, picture, true)) ? source : null;
@@ -51,10 +59,7 @@ export function paint(picture: Picture, target: HTMLCanvasElement, evening = dar
   if (!renderer) return false;
   try {
     const scale = size / area.size;
-    if (light !== lightOf()) {
-      light = lightOf();
-      renderer.theme = readTheme(dark.peek());
-    }
+    refreshLight(renderer);
     renderer.setView(view);
     renderer.resize(view.width * scale, view.height * scale, 1);
     if (!renderer.frame((r) => drawPicture(r, picture, evening))) return false;

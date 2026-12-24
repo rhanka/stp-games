@@ -61,6 +61,7 @@ export class FakeElement extends FakeNode {
   });
   readonly classes = new Set<string>();
   readonly classList = {
+    remove: (name: string) => void this.classes.delete(name),
     add: (name: string) => void this.classes.add(name),
     toggle: (name: string, on: boolean) => void (on ? this.classes.add(name) : this.classes.delete(name)),
   };
