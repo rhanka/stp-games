@@ -37,8 +37,13 @@ export const createBoardGame = <P extends Position>(game: BoardGame<P>): GameMod
       },
       {
         id: 'debut',
-        label: texts.first.label,
-        choices: [{ value: 'tour', label: texts.first.turns }, { value: 'toi', label: texts.first.you }, { value: 'ordinateur', label: texts.first.computer }],
+        // Side 0 starts: who has it is who starts.
+        label: game.texts.sides?.choose ?? texts.first.label,
+        choices: [
+          { value: 'tour', label: texts.first.turns },
+          { value: 'toi', label: game.texts.sides?.names[0] ?? texts.first.you },
+          { value: 'ordinateur', label: game.texts.sides?.names[1] ?? texts.first.computer },
+        ],
         default: 'tour',
         when: { option: 'mode', value: 'ordinateur' },
       },

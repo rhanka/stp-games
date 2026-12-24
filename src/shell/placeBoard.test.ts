@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { flatRatio, LARGE, MESSAGE, placeBoard, placeForHands, placeWide, ROOM, TOAST } from './placeBoard';
+import { flatRatio, LARGE, lessonHeight, MESSAGE, placeBoard, placeForHands, placeWide, ROOM, TOAST } from './placeBoard';
 
 // The boards of chess and of draughts, and the buttons of their view as round.css draws them.
 const VIEWS = [{ width: 328, height: 428 }, { width: 360, height: 480 }];
@@ -140,6 +140,25 @@ it('gives the whole stage to a wide box, and says how far the pieces of the page
   expect(shape.over.right * scale).toBeCloseTo(140, 9);
   // In a lesson the bar stays above the stage: nothing lies over it.
   expect(placeWide(stage, 540, null, false).shape.over).toEqual({ left: 0, right: 0 });
+});
+
+it('narrows the message of a wide box for a game that asks for it, and changes nothing else', () => {
+  const column = { width: 100, height: 228 };
+  const usual = { 568: 240, 640: 240, 667: 240, 740: 240, 1280: 296 };
+  const narrow = { 568: 162, 640: 162, 667: 162, 740: 162, 1280: 1256 * 0.165 };
+  for (const [across, tall] of [[568, 320], [640, 360], [667, 375], [740, 360], [1280, 800]] as const) {
+    const stage = { width: across - 24, height: tall - 24 };
+    const placed = placeWide(stage, 436, column);
+    expect(placed.message, String(across)).toEqual({ top: 116, height: TOAST, width: usual[across] });
+    const asked = placeWide(stage, 436, column, true, 162);
+    expect(asked.message.width, String(across)).toBeCloseTo(narrow[across], 9);
+    expect({ ...asked, message: { ...asked.message, width: usual[across] } }, String(across)).toEqual(placed);
+  }
+});
+
+it('gives a lesson a lower box on a phone held flat, when the game says how much of it the lesson uses', () => {
+  for (const room of [150, 210, 600]) expect(lessonHeight({ height: 436 }, room)).toBe(436);
+  expect([150, 210, 400, 600].map((room) => lessonHeight({ height: 436, lesson: 236 }, room))).toEqual([236, 236, 320, 436]);
 });
 
 it('draws a flat picture of the whole screen with as many pixels as a slow tablet can fill, and never fewer than a plain screen has', () => {

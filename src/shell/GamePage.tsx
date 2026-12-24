@@ -50,7 +50,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const form = useMemo(() => createStartForm(meta, chosenAge.peek()), [meta]);
   const rules = useMemo(() => createRoundRules(meta, form.options), [meta, form]);
   const spoken = useRef<Voice | null>(null);
-  const session = useMemo(() => createSession(module, { policy: rules.policy, sound: sound.effect, progress: () => saved.of(meta.id).progress ?? '', acted: () => spoken.current?.acted() }), [module, rules]);
+  const session = useMemo(() => createSession(module, { policy: rules.policy, sound: sound.effect, hold: sound.hold, progress: () => saved.of(meta.id).progress ?? '', acted: () => spoken.current?.acted() }), [module, rules]);
   const options = form.options.value;
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);

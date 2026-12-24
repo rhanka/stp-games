@@ -43,6 +43,7 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | Le dernier pion | 7 and up | The first levels | One gesture, then thinking backwards | |
 | Le moulin | 7 and up | Facile, Moyen, Difficile | Three in a row, then a plan for two threats; six rules to read, no time limit | |
 | Le mot mystère | 7 and up | Words of 8-10 ans, 11 ans et plus, Adultes | Spelling, with a clue to read. From 11 years the flower has no face, and the words are neutral | A look without a flower |
+| Le renard et les oies | 7 and up | Facile, Moyen, Difficile | One gesture for each side, then a plan: closing ranks, or finding the gap. Seven rules to read, no time limit. An easy round lasts 30 to 50 turns | |
 | Le remorqueur des comètes | 7-14 | Facile, Moyen | Thrust and drift to control, a sober look of space | 15: another tone in the texts |
 | Les bassins | 7 and up | Facile, Moyen, Difficile | Counting and deduction, on 5 × 5 to 7 × 7 | |
 | Les bulles du lagon | 7-10 | Facile | Angles, many rules, no time limit | 11-14: "Difficile" is hard enough. Other characters |

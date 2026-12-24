@@ -32,7 +32,19 @@ export type InputEvent =
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
 /** Every sound doubles something visible: nothing is told by the sound alone. */
-export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step' | 'pop' | 'warn' | 'dive' | 'splash' | 'whistle' | 'bell' | 'gust' | 'low' | 'middle' | 'high';
+export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step' | 'pop' | 'warn' | 'dive' | 'splash' | 'whistle' | 'bell' | 'gust' | 'low' | 'middle' | 'high' | 'thud';
+/** Sounds that last as long as what makes them: a motor, tyres that slide, the wind of a dash. */
+export type HeldSound = 'motor' | 'tyres' | 'wind';
+
+/** What a game asks for on a screen held flat. docs/WIDE_SCREENS.md */
+export interface WideBox {
+  /** Logical units. */
+  readonly height: number;
+  /** CSS pixels: the least width of the message, for a table that needs the room beside it. The usual one is 240. */
+  readonly paper?: number;
+  /** Logical units: what a lesson uses of that height. On a phone its box is then no higher, so that all is larger, and its sentence is beside the name of the game. */
+  readonly lesson?: number;
+}
 
 export interface GameMeta {
   id: string;                       // equals the directory name
@@ -42,7 +54,7 @@ export interface GameMeta {
   rules: Words[];                   // short French rules; a pair says it for a finger, then for the keyboard: src/core/words.ts
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
-  wide?: { height: number };        // on a screen held flat the box is the whole stage, this high in logical units; needs `fit` and `field`: docs/WIDE_SCREENS.md
+  wide?: WideBox;                   // on a screen held flat the box is the whole stage; needs `fit` and `field`: docs/WIDE_SCREENS.md
   around?: true;                    // in 2D too, an upright screen shows the place around the box: the canvas covers it, as with a scene
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
@@ -95,6 +107,7 @@ export interface GameContext {
   progress?: string;                // what the game kept from earlier rounds; '' the first time
   did?(action: string): void;       // tutorial only: names what the player has just achieved
   sound?(effect: SoundEffect, after?: number): void; // plays a sound with what has just become visible, or `after` seconds later
+  hold?(sound: HeldSound, level: number, rate?: number): void; // to call in each `update`: how loud it is now, from 0 to 1, and its pitch, 1 as made. It dies away by itself once the calls stop
 }
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };

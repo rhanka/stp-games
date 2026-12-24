@@ -1,7 +1,8 @@
 /** An afternoon of today, in sandstone and zinc. */
 import { folk } from './bricksDay';
 import { flags } from './bricksFlags';
-import { boards, kiosks, lantern } from './bricksTown';
+import { boards, kiosks } from './bricksToday';
+import { lantern } from './bricksTown';
 import { hex, paints } from '../mason';
 import type { Theme } from '../theme';
 
