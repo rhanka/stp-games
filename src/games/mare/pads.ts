@@ -34,7 +34,7 @@ const leaf = (radius: number): Point2[] => [[0, 0], ...Array.from({ length: 19 }
   return [radius * Math.cos(angle), radius * Math.sin(angle)];
 })];
 let meshes: { rim: Mesh; heart: Mesh; ring: Mesh } | null = null;
-const make = () => ({ rim: plate(leaf(RADIUS), 0.05, 0.01), heart: plate(leaf(0.35), 0.05, 0.005), ring: lathe([[0.93, 0], [1, 0.012], [1, 0]], 28) });
+const make = () => ({ rim: plate(leaf(RADIUS), 0.05, 0.01), heart: plate(leaf(0.35), 0.05, 0.005), ring: lathe([[0.86, 0], [1, 0], [1, 0.015], [0.86, 0.015]], 28) });
 
 function drawLeaf(r: Renderer, x: number, y: number, radius: number, turn: number, fade: number): void {
   const [rim, heart, vein] = [PAD, HEART, VEIN].map((color): Color => mix(color, WATER, fade));
@@ -61,12 +61,13 @@ export const tiles: TileLook = {
     const { rim, heart, ring: circle } = (meshes ??= make());
     if (down < 1) {
       r3.push();
-      r3.translate(0, -0.025 - 0.34 * down * down, 0);
+      // It turns on the water first, one side under, then goes down.
+      r3.translate(0, -0.025 - 0.04 * down - 0.4 * down ** 4, 0);
       r3.rotateY(turnOf(cell) + turn);
-      r3.rotateX(-Math.PI / 2 + (r3.reducedMotion ? 0 : 0.5 * Math.sin(Math.min(1, down * 1.4) * Math.PI * 0.5)));
+      r3.rotateX(-Math.PI / 2 + (r3.reducedMotion ? 0 : 0.24 * Math.min(1, down * 2)));
       r3.material('leaf');
-      r3.mesh(rim, 0, 0, 0, mix(PAD, WATER, down));
-      r3.mesh(heart, 0, 0, 0.006, mix(HEART, WATER, down));
+      r3.mesh(rim, 0, 0, 0, mix(PAD, WATER, down * down));
+      r3.mesh(heart, 0, 0, 0.006, mix(HEART, WATER, down * down));
       r3.pop();
     }
     if (ring === 0) return;
