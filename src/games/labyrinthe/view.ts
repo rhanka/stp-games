@@ -44,8 +44,7 @@ export function createPalette(theme: Theme): Palette {
   const glow = light(yellow, theme.dark ? 0.35 : 0.12);
   // Dusk lies on the paths: dark enough for the lights to shine on them, pale enough for the hedges to stand out.
   const ground = mix(mix(theme.background, green, theme.dark ? 0.3 : 0.4), blue, 0.18);
-  const grass = mix(green, yellow, 0.42);
-  const meadow = theme.dark ? shade(grass, 0.76) : light(grass, 0.34);
+  const meadow = theme.dark ? mix(green, [0.03, 0.1, 0.09, 1], 0.8) : light(mix(green, yellow, 0.42), 0.34);
   return {
     ...CAST.colors(theme),
     shade,
@@ -164,8 +163,9 @@ function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: Maz
   ellipse(r, c.x + cell * 0.02, c.y + cell * 0.07, cell * 0.13, cell * 0.08, 0, p.shadow);
   CAST.moths[moth.kind].flat(new Pen(r, c.x, c.y, cell, HEADING[moth.heading]), p, mothPose(world, moth, r.reducedMotion));
   if (sleepsOn(world, moth)) {
-    r.text('z', c.x + cell * 0.2, c.y - cell * 0.2, readable(r, 15), r.theme.text, { weight: 'bold' });
-    r.text('z', c.x + cell * 0.2 + 7, c.y - cell * 0.2 - 10, readable(r, 14), r.theme.text);
+    const size = readable(r, 14);
+    r.text('z', c.x + cell * 0.2, c.y - cell * 0.2, size + 1, r.theme.text, { weight: 'bold' });
+    r.text('z', c.x + cell * 0.2 + size * 0.5, c.y - cell * 0.2 - size * 0.72, size, r.theme.text);
   }
 }
 

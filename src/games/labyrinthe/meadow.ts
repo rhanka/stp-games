@@ -28,17 +28,22 @@ const [A, B, C] = [0.6180339, 0.7548777, 0.5698403];
 const kept = ({ wide, hud, width, buttons }: Layout): Rect[] => (wide ? [{ ...hud, ...LIVES }, ...buttons] : [{ x: 0, y: 0, width, height: HUD_HEIGHT }]);
 const isIn = (x: number, y: number, by: number) => (box: Rect) => x > box.x - by && x < box.x + box.width + by && y > box.y - by && y < box.y + box.height + by;
 
+const tallOf = (size: number): number => 0.75 + 0.45 * size;
+
 interface Plant { x: number; z: number; size: number }
 export interface Meadow { tufts: Plant[]; daisies: Plant[]; trees: Plant[] }
 
-/** What grows around a garden of so many cells, clear of the words that this camera shows over it. */
+/** One object for a garden and a screen: the model is made again for another one. What grows around a garden of so many cells, clear of the words that this camera shows over it. */
 export function growMeadow(camera: CameraRig, layout: Layout, cols: number, rows: number): Meadow {
   const [halfX, halfZ] = [(cols + HEDGE) / 2, (rows + HEDGE) / 2];
   const words = kept(layout);
   const at: MutableVec3 = [0, 0, 0];
   const plants = (count: number, room: number): Plant[] => Array.from({ length: count }, (_, i) => ({ x: (spread(i, A) - 0.5) * (cols + 15), z: (spread(i, B) - 0.5) * (rows + 7) - 1, size: spread(i, C) }))
     .filter(({ x, z }) => Math.max(Math.abs(x) - halfX, Math.abs(z) - halfZ) > room && project(camera, x, GROUND, z, at) && !words.some(isIn(at[0], at[1], 12)));
-  const trees = Array.from({ length: cols }, (_, i): Plant => ({ x: ((i + 0.5) / cols - 0.5) * (cols + 9), z: -halfZ - 0.9 - 1.5 * spread(i, B), size: spread(i, C) }));
+  const trees = Array.from({ length: cols }, (_, i): Plant => ({ x: ((i + 0.5) / cols - 0.5) * (cols + 9), z: -halfZ - 0.75 - 1.1 * spread(i, B), size: spread(i, C) }))
+    // Its top and both sides of its foot.
+    .filter(({ x, z, size }) => ([[0, 0.3 + 1.1 * tallOf(size)], [-0.5, 0.15], [0.5, 0.15]] as const)
+      .every(([aside, up]) => project(camera, x + aside, GROUND + up, z, at) && !words.some(isIn(at[0], at[1], 6))));
   return { tufts: plants(210, 0.3), daisies: plants(97, 0.45).filter((_, i) => i % 2 === 0), trees };
 }
 
@@ -48,8 +53,7 @@ export function drawMeadow3d(r3: Renderer3D, c: MeadowColors, { tufts, daisies, 
   r3.box(0, GROUND - 0.2, -6, 90, 0.4, 80, c.meadow);
   r3.pop();
   for (const { x, z, size } of trees) {
-    const tall = 1 + 0.6 * size;
-    r3.shadow(x + 0.12, GROUND + 0.01, z + 0.1, 1, 0.8);
+    const tall = tallOf(size);
     r3.cylinder(x, GROUND + 0.1, z, 0.07, 0.2, c.trunk);
     r3.cone(x, GROUND + 0.15 + tall * 0.4, z, 0.45, tall * 0.8, c.hedgeDark);
     r3.cone(x, GROUND + 0.15 + tall * 0.75, z, 0.34, tall * 0.65, c.hedge[Math.floor(size * 3)]);

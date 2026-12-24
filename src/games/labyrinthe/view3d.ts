@@ -6,7 +6,9 @@
 import { withAlpha } from '../../gl/color';
 import { readable } from '../../gl/readable';
 import type { Color, Renderer, Theme } from '../../gl/types';
-import { createPerspectiveCamera, type CameraRig } from '../../gl3d/camera';
+import { bake } from '../../gl3d/bake';
+import { createRig, type CameraRig } from '../../gl3d/camera';
+import { perspective } from '../../gl3d/matrix';
 import { project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { CAST, HALO } from './cast';
@@ -105,8 +107,17 @@ function cameraAt(cols: number, rows: number, layout: Layout, pitch: number): Ca
     const places = corners.map(place);
     aim -= ((Math.max(...places) + Math.min(...places)) / 2) * tan * distance * 0.5;
   }
-  return createPerspectiveCamera(layout, {
-    area, distance, fov: FOV, pitch, target: [0, 0, aim], near: distance * 0.4, far: distance * 2.5,
+  // The garden is framed in its room, but the meadow goes on under the words and the arrows: the eye of the room is stretched over the whole box.
+  const { width, height } = layout;
+  const [wide, tall] = [area.width / width, area.height / height];
+  const [right, up] = [(2 * area.x + area.width) / width - 1, 1 - (2 * area.y + area.height) / height];
+  return createRig({ target: [0, 0, aim] }, { x: 0, y: 0, width, height }, 0, pitch, (projection) => {
+    perspective(projection, FOV, area.width / area.height, distance * 0.3, distance * 3);
+    for (let column = 0; column < 16; column += 4) {
+      projection[column] = projection[column] * wide + projection[column + 3] * right;
+      projection[column + 1] = projection[column + 1] * tall + projection[column + 3] * up;
+    }
+    return distance;
   });
 }
 
@@ -132,6 +143,7 @@ export function createView3D(world: World): View3D {
       if (r3.theme !== theme) {
         theme = r3.theme;
         colors = createColors(theme);
+        meadow = { ...meadow };
       }
       const maze = world.maze;
       if (maze.cols !== shownCols || maze.rows !== shownRows) {
@@ -146,8 +158,9 @@ export function createView3D(world: World): View3D {
       const reduced = r3.reducedMotion;
       look.background = colors.meadow;
       r3.begin(camera, look);
-      drawMeadow3d(r3, colors, meadow);
-      drawGarden3d(r3, colors, maze);
+      // Both are models, made once for a maze, a screen and a theme: a frame draws what moves.
+      r3.still('meadow', bake, (model) => drawMeadow3d(model, colors, meadow), meadow);
+      r3.still('garden', bake, (model) => drawGarden3d(model, colors, maze), meadow);
       for (let row = 0; row < maze.rows; row++) {
         for (let col = 0; col < maze.cols; col++) {
           const cell = cellIndex(maze.cols, col, row);
