@@ -375,7 +375,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const shows = (x: number, z: number, wide = 1, tall = 0): boolean => {
     if (!filled()) return true;
     projectWith(toScreen, camera.views[0].area, x, 0, z, point);
-    const reach = (wide / 2 + 0.6) * UNIT;
+    // Metres drawn beyond the sides of the screen. A slow device draws less of them: that is its budget.
+    const reach = (wide / 2 + (scenery === 'edge' ? 0.3 : 0.6)) * UNIT;
     return point[0] > edges.left - reach && point[0] < edges.right + reach && point[1] > edges.top - reach && point[1] < edges.bottom + reach + tall * UNIT * 0.55;
   };
 
