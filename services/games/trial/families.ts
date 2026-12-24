@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createConnect } from '../../../src/core/net/connection';
 import { createService } from '../../../src/core/net/service';
 import { createSimulator, RULES } from '../../../src/core/net/simulator';
-import { BROKEN, type Data, type Guest, type OpenWire } from '../../../src/core/net/wire';
+import { BROKEN, type Data, type Guest, type Link, type OpenWire } from '../../../src/core/net/wire';
 import { room } from '../../../src/games/aligne-4/online/room';
 import { createSeat, type Seat } from '../../../src/games/aligne-4/online/seat';
 import type { Accounts } from '../accounts';
@@ -19,8 +19,8 @@ export const requestOf = (cookie: string) => ({ headers: { cookie } }) as Incomi
 /** What a device hears: the state of its connection, and the bytes of the room. */
 export type Heard = (string | readonly number[])[];
 
-/** `told`: the accounts tell the service of each write. Without it, the check alone finds them. */
-export function createFamilies({ told = false } = {}) {
+/** `told`: the accounts tell the service of each write. Without it, the check alone finds them. `late`: the rooms answer after this time, not in the same turn. */
+export function createFamilies({ told = false, late = 0 } = {}) {
   const { clock, run: turn, random } = createSimulator({ codes: {} });
   const bytes = (length: number) => Uint8Array.from({ length }, () => Math.floor(random() * 256));
   let tell = () => {};
@@ -45,8 +45,10 @@ export function createFamilies({ told = false } = {}) {
   const signer = createSigner();
   const tickets: string[] = [];
   const service = createService({ codes: { [GAME]: room }, rules: RULES, read: signer.read, clock, bytes });
+  const { attach, ...others } = simulatedRooms(service);
+  const slow = (link: Link): Guest => attach({ send: (data) => void clock.after(late, () => link.send(data)), close: (code, reason) => void clock.after(late, () => link.close(code, reason)) });
   const rounds = createRounds({
-    accounts, rooms: simulatedRooms(service), games: [GAME], clock, bytes,
+    accounts, rooms: { ...others, attach: late > 0 ? slow : attach }, games: [GAME], clock, bytes,
     sign: (ticket) => {
       tickets.push(signer.sign(ticket));
       return tickets.at(-1)!;

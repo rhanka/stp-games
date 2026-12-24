@@ -137,6 +137,49 @@ describe('the seat of another player', () => {
     expect([back.heard, there.seat.state.value]).toEqual([[REFUSED], 'open']);
   });
 
+  it('closes each device in its turn when an adult detaches them, and neither comes back', async () => {
+    const { start, page, run, ask, people, rounds, lea, noe } = createFamilies({ told: true });
+    const { pages, cookies, room } = await start();
+    const tablet = people.open(lea);
+    const second = page(tablet, ask(tablet, noe)!);
+    await run(500);
+    expect([lasts(pages)[0], second.seat.state.value]).toEqual([REPLACED, 'open']);
+    const comesBack = async (cookie: string) => {
+      const back = page(cookie, room);
+      await run(500);
+      expect([back.heard, ask(cookie, noe), rounds.renew(requestOf(cookie), room)]).toEqual([[REFUSED], null, null]);
+    };
+    people.detach(cookies[0]);
+    await run(100);
+    await comesBack(cookies[0]);
+    expect(states([second, pages[1]])).toEqual(['open', 'open']); // the round is on the other device
+    people.detach(tablet);
+    await run(100);
+    expect(lasts([second, pages[1]])).toEqual([OVER, OVER]);
+    await comesBack(cookies[0]);
+    await comesBack(tablet);
+  });
+
+  it.each([0, 100])('leaves nothing to a device that was coming in when another one took the seat (rooms that answer after %s ms)', async (late) => {
+    for (let ms = 0; ms <= 200; ms += 10) {
+      const { start, page, run, ask, people, lea, noe } = createFamilies({ told: true, late });
+      const { pages, cookies, room } = await start();
+      pages[0].seat.close();
+      await run(1000);
+      const coming = page(cookies[0], room);
+      await run(ms);
+      const tablet = people.open(lea);
+      ask(tablet, noe); // and it does not connect yet
+      await run(500);
+      expect(['closed 4002 replaced', 'closed 4003 '], `${ms} ms`).toContain(coming.heard.at(-1));
+      people.detach(cookies[0]);
+      const { length } = coming.heard;
+      await run(TIMES.check);
+      expect(coming.heard.length, `${ms} ms`).toBe(length);
+      expect(pages[1].seat.state.value).toBe('open');
+    }
+  });
+
   it('does not go with a device that an adult has given to another child', async () => {
     const { start, page, run, now, people, rounds, ann } = createFamilies();
     const { cookies, room } = await start();

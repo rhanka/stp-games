@@ -17,6 +17,7 @@ export const TIMES = {
   hello: 5000,
 };
 const HELLO = 4096;
+const APP = 'games';
 
 export interface RoundsInit {
   accounts: Accounts;
@@ -37,6 +38,8 @@ interface Round {
   /** The people in the order of their seats. */
   readonly pair: readonly [string, string];
   readonly holds: [Hold | null, Hold | null];
+  /** Every connection that has asked for a seat and is not closed, with its session: the rooms can still hold one that has lost its seat here. */
+  readonly inside: Map<Link, string>;
   serial: number;
   /** The last good check. */
   good: number;
@@ -60,12 +63,16 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
   const end = (round: Round) => {
     if (!rounds.delete(round.room)) return;
     round.cancel();
-    rooms.end(round.room); // first: a connection that closes before it would tell the other player that this one is gone
+    rooms.endRoom(APP, round.room); // first: a connection that closes before it would tell the other player that this one is gone
     for (const hold of round.holds) {
       if (!hold) continue;
       seats.delete(hold.session);
-      hold.link?.close(ends.done, 'done');
     }
+    for (const link of [...round.inside.keys()]) link.close(ends.done, 'done');
+  };
+  /** The connections of this session close, and the round goes on. */
+  const putOut = (round: Round, session: string, code: number, reason: string) => {
+    for (const [link, own] of [...round.inside]) if (own === session) link.close(code, reason);
   };
 
   /** Asks the accounts now. A no ends the round at once, an error is asked again a second later. */
@@ -76,6 +83,9 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
     if (round.holds.some((hold) => hold?.link)) round.empty = now;
     let good: boolean | null = null;
     try {
+      // A device without its seat first: it goes alone.
+      const held = round.holds.map((hold) => hold?.session);
+      for (const session of new Set(round.inside.values())) if (!held.includes(session) && !accounts.isLive(session)) putOut(round, session, ends.refused, '');
       good = now - round.empty <= TIMES.empty && accounts.agreement(...round.pair) === round.agreement && round.holds.every((hold) => !hold || accounts.isLive(hold.session));
     } catch { /* null: nobody knows */ }
     if (good === false || (good === null && round.failed)) {
@@ -97,7 +107,23 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
     return { ...seat, hold: seat.round.holds[seat.at]! };
   };
 
+  /** The ticket of one connection. The page sends the name of a room, which gives no right. Undefined is a no, for good; an error is not: nobody knows, and the page asks
+      again by itself. The rooms of cluster-mesh ask with these same words. */
+  const ticketOf = (request: IncomingMessage, asked: string): string | undefined => {
+    const seat = seatOf(request, asked);
+    if (!seat) return undefined;
+    const { round, hold, at } = seat;
+    if (!check(round)) {
+      if (rounds.has(round.room)) throw new Error('The accounts do not answer');
+      return undefined;
+    }
+    const from = clock.now();
+    return sign({ v: 1, app: APP, game: round.game, room: round.room, seats: 2, seat: at + 1, serial: hold.serial, from, until: from + TIMES.ticket });
+  };
+
   return {
+    ticketOf,
+
     /** The player of this request wants to play with this friend. Null: no, whatever the reason. */
     open(request: IncomingMessage, game: string, friend: string): { room: string; lasts: number } | null {
       const who = accounts.who(request);
@@ -114,7 +140,7 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
       if (before && before.round !== round) end(before.round); // one seat for a session: its player has left the other one
       if (!round) {
         const now = clock.now();
-        round = { game, room: base64url(bytes(16)), agreement, pair, holds: [null, null], serial: 0, good: now, failed: false, empty: now, cancel() {} };
+        round = { game, room: base64url(bytes(16)), agreement, pair, holds: [null, null], inside: new Map(), serial: 0, good: now, failed: false, empty: now, cancel() {} };
         rounds.set(round.room, round);
       }
       const at = pair[0] === who.person ? 0 : 1;
@@ -124,7 +150,7 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
         if (old) seats.delete(old.session);
         round.holds[at] = { session: who.session, serial: ++round.serial, link: null };
         seats.set(who.session, { round, at });
-        old?.link?.close(ends.replaced, 'replaced');
+        if (old) putOut(round, old.session, ends.replaced, 'replaced');
       }
       return check(round) ? { room: round.room, lasts: TIMES.lasts } : null;
     },
@@ -160,6 +186,7 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
       const release = () => {
         closed = true;
         cancelSlow();
+        place?.round.inside.delete(outer);
         if (place?.hold.link === outer) {
           place.hold.link = null;
           place.round.empty = clock.now();
@@ -177,14 +204,15 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
       const cancelSlow = clock.after(TIMES.hello, () => outer.close(ends.slow, 'slow'));
 
       const enter = (hello: Hello) => {
-        const seat = seatOf(request, hello.ticket);
-        if (!seat || !check(seat.round)) return outer.close(seat?.round.failed ? 1011 : ends.refused, ''); // 1011: nobody knows, the page comes back by itself
-        const { round, hold, at } = seat;
+        const ticket = ticketOf(request, hello.ticket);
+        if (ticket === undefined) return outer.close(ends.refused, '');
+        const { round, hold } = seatOf(request, hello.ticket)!;
         place = { round, hold };
+        round.inside.set(outer, hold.session);
         inner = rooms.attach({
           send(data) {
             // The first text: the room has given the seat. A return that it has refused has taken nothing.
-            if (hold.link !== outer && typeof data === 'string') hold.link = outer;
+            if (!closed && hold.link !== outer && typeof data === 'string') hold.link = outer;
             outer.send(data);
           },
           close(code, reason) {
@@ -192,8 +220,6 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
             else outer.close(OVER.includes(code) ? ends.refused : code, OVER.includes(code) ? '' : reason);
           },
         });
-        const from = clock.now();
-        const ticket = sign({ v: 1, app: 'games', game: round.game, room: round.room, seats: 2, seat: at + 1, serial: hold.serial, from, until: from + TIMES.ticket });
         inner.message(JSON.stringify({ ...hello, ticket } satisfies Hello));
       };
 
