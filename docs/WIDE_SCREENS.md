@@ -215,4 +215,5 @@ Every game of `src/boards/` ([BOARD_FAMILY.md](BOARD_FAMILY.md)) has the wide bo
 - **2D**: the board has the full height. **3D**: the eye is as high as on a phone, and the board goes from the top of the stage to the arc under it.
 - **At the left**, under the message of the page: the two plates, then "Annuler" and "Indice", one above the other. **At the right**, the buttons of the page.
 - **A phone held flat**: the buttons keep 44 px and the letters 12 px from 568 x 320 on; each plate then has one line, since the capsule of the page has the names.
+  The capsule, the message and the paper are no wider than what the board leaves at its left, `--g-aside` in theme/round.css: `src/boards/flat.test.ts`.
 - What is measured is the board with its frame, from the first seat.
