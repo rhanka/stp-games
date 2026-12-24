@@ -41,7 +41,7 @@ describe('the thumb', () => {
     wheel.input(at('down', 80));
     wheel.input(at('move', 50));
     wheel.input(at('down', slide.x, slide.y, 1));
-    expect(after(wheel, 40)).toMatchObject({ slide: true });
+    expect(after(wheel, 12)).toMatchObject({ slide: true });
     expect(after(wheel, 1).pull).toBeLessThan(-20);
     wheel.input(at('up', slide.x, slide.y, 1));
     expect(after(wheel, 1).slide).toBe(false);
@@ -152,7 +152,7 @@ it('drives with two buttons: a thumb glides from one to the other, and nothing e
   wheel.input(at('move', right!.x, right!.y));
   expect(after(wheel, 12).pull).toBe(100);
   wheel.input(at('down', slide.x, slide.y, 1));
-  expect(after(wheel, 40)).toMatchObject({ pull: 100, slide: true });
+  expect(after(wheel, 12)).toMatchObject({ pull: 100, slide: true });
   wheel.input(at('up', right!.x, right!.y));
   wheel.input(at('up', slide.x, slide.y, 1));
   expect(after(wheel, 12)).toMatchObject({ pull: 0, slide: false, held: false });

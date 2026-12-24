@@ -106,7 +106,10 @@ export function createWheel(): Wheel {
         }
         return;
       }
-      if (finger === slider && phase !== 'move') slider = -1;
+      if (finger === slider && phase !== 'move') {
+        slider = -1;
+        if (short < BRIEF.slide - TAP.most) short = 0; // who held it lets go at once
+      }
       if (finger !== thumb) return;
       if (phase === 'move') {
         [x, y] = [event.x, event.y];
