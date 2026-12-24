@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { bestOf, createTrace, KEY, readTrace, saveBest } from './memory';
+import { bestOf, choiceOf, CHOICES, createTrace, keepChoices, KEY, saveBest } from './memory';
+import { readTrace } from './ghost';
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -64,4 +65,47 @@ it('keeps the form of 0.2.14: a version without the beach reads its Paris, and g
   // Then a record in Paris, by the lines that have not changed since 0.2.14.
   saveBest('paris', 'normal', { ...paris, time: 80 });
   expect([bestOf('paris', 'normal')?.time, bestOf('plage', 'normal')]).toEqual([80, beach]);
+});
+
+it('keeps the times with the help apart from those without it', () => {
+  store.clear();
+  const [alone, helped] = [{ time: 80, kart: 'lame', pilot: 'nox', trace: '' }, { time: 70, kart: 'lame', pilot: 'nox', trace: '' }] as const;
+  saveBest('paris', 'normal', alone);
+  saveBest('paris', 'normal', helped, 3, 'helped');
+  expect([bestOf('paris', 'normal'), bestOf('paris', 'normal', 3, 'helped')]).toEqual([alone, helped]);
+  // The lists of before are those without help: their names have not changed.
+  expect(Object.keys((JSON.parse(store.get(KEY)!) as { best: object }).best)).toEqual(['paris/normal', 'paris/normal+aide']);
+  saveBest('paris', 'normal', { ...alone, time: 75 });
+  expect(bestOf('paris', 'normal', 3, 'helped')).toEqual(helped);
+});
+
+it('keeps how the player drives beside the times, and takes the first way for one that is missing, unknown or damaged', () => {
+  const [ways, helps] = [['pouce', 'boutons', 'expert'], ['oui', 'non']];
+  const read = () => [choiceOf('conduite', ways), choiceOf('aide', helps)];
+  store.clear();
+  expect(read()).toEqual(['pouce', 'oui']);
+  saveBest('paris', 'normal', { time: 80, kart: 'lame', pilot: 'nox', trace: '' });
+  const times = store.get(KEY);
+  keepChoices({ conduite: 'boutons', aide: 'non' });
+  expect(read()).toEqual(['boutons', 'non']);
+  for (const [text, both] of [
+    ['{"version":1,"conduite":"expert"}', ['expert', 'oui']], ['{"version":1,"conduite":"volant","aide":"non"}', ['pouce', 'non']], ['{"version":1,"conduite":7,"aide":null}', ['pouce', 'oui']],
+    ['{"version":2,"conduite":"expert","aide":"non"}', ['pouce', 'oui']], ['{', ['pouce', 'oui']], ['null', ['pouce', 'oui']], ['[]', ['pouce', 'oui']], ['7', ['pouce', 'oui']], ['', ['pouce', 'oui']],
+  ] as const) {
+    store.set(CHOICES, text);
+    expect(read(), text).toEqual(both);
+  }
+  store.set(CHOICES, '{"version":1,"conduite":"pouce","aide":"oui","later":[1]}');
+  keepChoices({ conduite: 'expert', aide: 'oui' });
+  expect(JSON.parse(store.get(CHOICES)!)).toEqual({ version: 1, conduite: 'expert', aide: 'oui', later: [1] });
+  expect(store.get(KEY)).toBe(times);
+});
+
+it('plays without a storage, or with one that is full or refused', () => {
+  const refuse = () => { throw new Error('refused'); };
+  for (const storage of [undefined, { getItem: refuse, setItem: refuse }, { getItem: () => null, setItem: refuse }]) {
+    vi.stubGlobal('localStorage', storage);
+    expect(() => keepChoices({ conduite: 'expert', aide: 'non' })).not.toThrow();
+    expect(choiceOf('conduite', ['pouce', 'expert'])).toBe('pouce');
+  }
 });
