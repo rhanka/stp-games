@@ -253,6 +253,8 @@ asked for while the round goes, kept offline with the app, and has the limit of 
   waits for it, with the clock stopped. When they cannot come, a question has the plain control, and a gesture is told in words.
 - With `play.page`, the build cuts the story at the step that leads to the first page (`cutStory` in `src/shell/build/stories.ts`). The texts that nobody can read
   before that step are in a second file. If it is not there in time, the round and its clock wait, and the page says so.
+- `play.after` names steps of the same use, without a page: some way into the story, so that the file has come long before. The hints and the question of a named
+  step stay in the first file, with the notebook and the help. `src/narrative/cut.test.ts` plays every story, and refuses a text that could be met before its file.
 
 ## The clock
 

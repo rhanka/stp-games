@@ -2,10 +2,9 @@
 import { expect, it } from 'vitest';
 import { tell } from '../../core/i18n';
 import type { Scenario } from '../../narrative/format';
-import { createRound, fill, type Title } from '../../narrative/game';
+import { createRound, type Title } from '../../narrative/game';
 import type { Throwing } from '../../narrative/gestures/throw';
-import { act, begin, offers, places, type Play, sceneOf, truths } from '../../narrative/rules';
-import { cutStory, storyInOneLanguage } from '../../shell/build/stories';
+import { offers, places, sceneOf, truths } from '../../narrative/rules';
 import { gestures } from './gestures';
 import later from './later';
 import more from './laterGestures';
@@ -13,7 +12,6 @@ import { icons, pictures } from './pictures';
 import data from './scenario.json';
 
 const scenario = data as unknown as Scenario;
-const code = JSON.stringify(data);
 
 it('goes from the waiting room to the last door, with what the hand does', async () => {
   tell('gare-en-retard/gestures', more);
@@ -67,47 +65,4 @@ it('goes from the waiting room to the last door, with what the hand does', async
   table.finish();
   expect(round.outcome!.value?.result).toBe('won');
   expect(table.play.value.faults).toEqual([]);
-});
-
-it('starts with the texts of the first part alone, and never shows a hole', () => {
-  for (const language of ['fr', 'en']) {
-    const { story, texts } = cutStory(storyInOneLanguage(code, language), language);
-    const first = JSON.parse(story) as Scenario;
-    expect(first.play!.cut).toEqual(['volets']);
-    expect(texts!.length).toBeGreaterThan(150);
-    const isWhole = (value: unknown, where: string) => expect(JSON.stringify(value) ?? '', where).not.toMatch(new RegExp(`"${language}":\\d`));
-    const look = (play: Play) => {
-      const seen = truths(play);
-      const scene = sceneOf(play);
-      isWhole([scene.name, scene.text.filter(({ when }) => !when || when.every((id) => seen.has(id as string)))], scene.id);
-      for (const { step } of offers(play)) isWhole([step.label, step.locked], step.id);
-      for (const id of seen) isWhole(first.facts[id], id);
-      isWhole([first.quests, first.goal, first.chapters, places(play).map(({ name }) => name)], 'around');
-    };
-    let play = begin(first, true);
-    const run = (action: Parameters<typeof act>[1]) => {
-      const { play: next, reply } = act(play, action);
-      play = next;
-      isWhole(reply.paragraphs, JSON.stringify(action));
-      look(play);
-    };
-    look(play);
-    run({ type: 'touch', step: 'courir' });
-    for (let turns = 0; turns < 20; turns++) {
-      for (const { id, uses } of first.bag!) if (!truths(play).has(id) && uses!.every((one) => truths(play).has(one))) run({ type: 'join', things: uses! });
-      for (const { id } of places(play)) {
-        if (play.at !== id) run({ type: 'go', scene: id });
-        for (const { step, state } of offers(play)) {
-          if (state !== 'open' || step.id === 'volets' || (step.uses && !step.uses.every((one) => truths(play).has(one)))) continue;
-          isWhole([first.play!.moves![step.id], step.hints, step.ask, step.wrong], step.id);
-          if (step.ask) run({ type: 'answer', step: step.id, answer: { ...step.ask.answer, [step.ask.slots[0].id]: 'x' } });
-          run(step.ask ? { type: 'answer', step: step.id, answer: step.ask.answer } : step.uses ? { type: 'bring', step: step.id, things: step.uses } : { type: 'touch', step: step.id });
-        }
-      }
-    }
-    expect(truths(play).has('noms')).toBe(true);
-    // The rest puts back every text.
-    fill(first, language === 'fr' ? texts! : []);
-    if (language === 'fr') expect({ ...first, play: { ...first.play, cut: undefined } }).toEqual({ ...JSON.parse(storyInOneLanguage(code, 'fr')), play: { ...JSON.parse(storyInOneLanguage(code, 'fr')).play, cut: undefined } });
-  }
 });

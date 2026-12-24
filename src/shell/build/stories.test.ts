@@ -38,4 +38,7 @@ it('leaves to a second file the texts that come after the first page', () => {
   expect([cut.scenes[0].text[0].fr, cut.scenes[0].steps[1].label.fr, cut.facts.early.name.fr]).toEqual(['Ici.', 'Tourner', 'tôt']);
   expect(texts![cut.scenes[1].text[0].fr]).toBe('Là-bas.');
   expect(cutStory(JSON.stringify({ ...paged, play: {} }), 'fr').texts).toBeNull();
+  // The same, for a step that is named and leads nowhere else.
+  const named = cutStory(JSON.stringify({ ...paged, scenes: [paged.scenes[0], { ...paged.scenes[1], needs: ['turn'] }], play: { after: ['turn'], moves: {} } }), 'fr');
+  expect([JSON.parse(named.story).play.cut, named.texts]).toEqual([['turn'], texts]);
 });

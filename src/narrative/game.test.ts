@@ -296,6 +296,43 @@ it('waits for the second part of a story, says when it cannot come, and asks aga
   expect(shown()).toContain('La caisse est revenue.');
 });
 
+it('keeps the help and the notebook before the second part has come, and takes up a round again past it', async () => {
+  let end = () => {};
+  const coming = new Promise<void>((resolve) => { end = resolve; });
+  const cutAt = () => changed({}, { cut: ['assembler'] }, (one) => { (one.bag![0].reply![0] as unknown as Record<string, unknown>).fr = 0; });
+  const later = async () => {
+    await coming;
+    tell('essai/rest', ['Cela tient bien.']);
+    return {};
+  };
+  const madeOf = () => ({ ...narrativeGame({ meta: { id: 'essai', learning: '' }, scenario: cutAt(), gestures, pictures: {} }), later });
+  const { game } = await open({}, undefined, madeOf());
+  for (const button of [name('sortir'), name('bois'), 'Le grenier', name('caisse')]) await press(button);
+  await press('Carnet');
+  expect(shown()).toContain('Le réveilAucun indice pour le moment');
+  await press('Fermer');
+  await press('Aide');
+  await press('Faire un levier');
+  await press('Ce qu’il faut');
+  expect(shown()).toContain('Il faut deux choses.');
+  await press('Fermer');
+  expect(shown()).not.toContain('La suite arrive');
+  await press('Un manche');
+  await press('Un fer');
+  expect(shown()).toBe('La suite arrive…');
+  const position = game.saves!.value;
+  render(null, root);
+  await open({}, position, madeOf());
+  expect(shown()).toBe('La suite arrive…');
+  end();
+  await settle();
+  await settle();
+  expect(shown()).toContain('Le grenier');
+  expect(shown()).toContain('Un levier');
+  await press('Aide');
+  expect(shown()).toContain('Aide');
+});
+
 it('moves a thing to its place, and throws another, by the keys alone', async () => {
   const spot = { picture: 'cour', alt: { fr: 'Un mur.', en: 'A wall.' }, text: { fr: 'Vas-y.', en: 'Go.' } };
   const made = narrativeGame({

@@ -668,6 +668,7 @@
   "play": {
     "format": 1,
     "clock": { "start": "countdown", "minutes": 25, "penalty": { "answer": 1, "object": 1, "pair": 1 }, "hint": [ 0, 1, 2 ], "most": 4 },
+    "after": [ "cadenas" ],
     "moves": {
       "canards": {
         "kind": "look",

@@ -3042,6 +3042,9 @@
     "page": [
       "aveu"
     ],
+    "after": [
+      "bocaux"
+    ],
     "rest": {
       "scene": "chambre-froide",
       "text": {

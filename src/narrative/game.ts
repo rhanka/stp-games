@@ -140,7 +140,8 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     later.value = 'coming';
     try {
       Object.assign(pictures, await ctx.later!());
-      if (cut) fill(whole, toldOf(`${title.meta.id}/rest`));
+      // The easy level has copies of some paragraphs.
+      if (cut) for (const story of [whole, scenario]) fill(story, toldOf(`${title.meta.id}/rest`));
       later.value = false;
     } catch {
       hasFailed = true;
