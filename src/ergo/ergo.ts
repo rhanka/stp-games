@@ -11,6 +11,7 @@ import { type FrameSource, type Recording, recordFrames } from './record';
 import type { MeasureText, TextBox } from './shapes';
 
 export { startCount } from './count';
+export { startMeter } from './meter';
 
 export interface FrameReport {
   game: string;

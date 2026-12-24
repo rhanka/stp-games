@@ -62,6 +62,6 @@ it('waits for nothing before the first display, except for the debugger when the
   const [before, after] = sources['../main.tsx'].split('render(<Site ');
   expect(before.match(/\bimport\(.*?\)/g)).toEqual(["import('./ergo/ergo')", "import('./gl/renderer')"]);
   expect(before.match(/\bawait\b/g)).toHaveLength(1);
-  expect(before).toMatch(/if \(debug === 'ergo' \|\| debug === 'ergo-data' \|\| debug === 'images'\) \{\s+try \{\s+const \[tools, \{ GLRenderer \}\] = await Promise\.all\(\[import\('\.\/ergo\/ergo'\), import\('\.\/gl\/renderer'\)\]\);/);
+  expect(before).toMatch(/if \(debug === 'ergo' \|\| debug === 'ergo-data' \|\| debug === 'images' \|\| debug === 'mesure'\) \{\s+try \{\s+const \[tools, \{ GLRenderer \}\] = await Promise\.all\(\[import\('\.\/ergo\/ergo'\), import\('\.\/gl\/renderer'\)\]\);/);
   expect(after).not.toMatch(/\bimport\(|\bawait\b/);
 });
