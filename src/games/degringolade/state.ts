@@ -24,7 +24,7 @@ export const KARTS: Readonly<Record<KartId, { mass: number; top: number; push: n
 /** Top speed in m/s, the share of a bend that the wheels take by themselves, how well the others drive, from 0 to 1, their pace, and the seconds that a fall in the water costs. */
 export const LEVELS: Readonly<Record<Level, { top: number; hold: number; skill: number; pace: number; wet: number }>> = {
   nuit: { top: 35, hold: 0.62, skill: 0.25, pace: 0.965, wet: 1.2 },
-  normal: { top: 40.2, hold: 0.32, skill: 0.55, pace: 0.96, wet: 2 },
+  normal: { top: 40.2, hold: 0.32, skill: 0.55, pace: 0.957, wet: 2 },
   fou: { top: 49.4, hold: 0.18, skill: 0.85, pace: 0.978, wet: 2.6 },
 };
 
