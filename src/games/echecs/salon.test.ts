@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import { AGES } from '../../core/ages';
+import { resolveOptions } from '../../core/options';
 import { advance, createTestContext, press } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { Renderer3D } from '../../gl3d/types';
@@ -14,6 +16,12 @@ const start = (decor: string) => {
   return game;
 };
 const record = (game: ChessGame) => createRecordingRenderer3D(meta.view).record(game);
+
+it('is proposed from 11 years, and never against what the player has chosen', () => {
+  expect(AGES.map((age) => resolveOptions(meta, {}, age).decor)).toEqual(['classique', 'classique', 'salon', 'salon']);
+  expect(resolveOptions(meta, {}).decor).toBe('classique');
+  for (const age of AGES) expect(resolveOptions(meta, { decor: 'classique' }, age).decor).toBe('classique');
+});
 
 it('plays the same round in both looks, on the same squares', () => {
   const played = ['classique', 'salon'].map((decor) => {
