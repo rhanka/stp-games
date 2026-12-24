@@ -57,6 +57,8 @@ export function createView2D(round: Round, look = PLAIN): View2D {
   const { table, parts, solids, byId } = world;
   /** For each part: 1 when it is hit, then down to 0. */
   const flash = parts.map(() => 0);
+  /** For each part: seconds since something came to it, as in the view in 3D. */
+  const ages = parts.map(() => ENDED);
   const rings: { x: number; z: number; age: number }[] = [];
   const trail: { x: number; z: number }[] = [];
   /** Places of the trail that wait to be used again. */
@@ -65,13 +67,17 @@ export function createView2D(round: Round, look = PLAIN): View2D {
   let time = 0;
   /** Seconds since the story was told, or -1. */
   let told = -1;
+  /** Seconds since the step began. */
+  let since = ENDED;
+  let calm = false;
   /** How far the lamps have gone down once the last ball is lost. */
   let dim = 0;
 
   const view: FlatView = {
     hit: (id) => flash[byId[id].index],
     on: (id) => sim.on[byId[id].index],
-    carrier: 0, time: 0, step: 0, told: -1,
+    carrier: 0, time: 0, step: 0, since: ENDED, told: -1,
+    age: (id) => (calm ? ENDED : ages[byId[id].index]),
     left: (goal) => leftOf(round, goal),
     riding: (rail) => riding(sim, rail),
   };
@@ -117,6 +123,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
   const corners: number[] = [];
   const turned: [number, number] = [0, 0];
   const b: Brush = {
+    mix, withAlpha,
     disc: (x, z, radius, color, stroke) => r.circle(ox + UNIT * x, oy + UNIT * z, UNIT * radius, seen(color), stroke ? { stroke: UNIT * stroke } : undefined),
     line: (x1, z1, x2, z2, width, color) => r.line(ox + UNIT * x1, oy + UNIT * z1, ox + UNIT * x2, oy + UNIT * z2, UNIT * width, seen(color)),
     poly(points, color) {
@@ -367,10 +374,13 @@ export function createView2D(round: Round, look = PLAIN): View2D {
     see() {
       for (const e of sim.events) {
         const part = byId[e.id];
-        if (part && (e.type === 'hit' || e.type === 'pass' || e.type === 'catch')) flash[part.index] = 1;
+        if (!part || (e.type !== 'hit' && e.type !== 'pass' && e.type !== 'catch' && e.type !== 'arrive')) continue;
+        ages[part.index] = 0;
+        if (e.type !== 'arrive') flash[part.index] = 1;
       }
       for (const e of round.events) {
         if (e.type === 'told') told = 0;
+        if (e.type === 'step' && !round.told) since = 0;
         if (e.type !== 'goal') continue;
         const [x, z] = centre(e.id);
         rings.push({ x, z, age: 0 });
@@ -383,6 +393,8 @@ export function createView2D(round: Round, look = PLAIN): View2D {
     },
     update(dt) {
       time += dt;
+      since += dt;
+      for (let i = 0; i < ages.length; i++) ages[i] += dt;
       if (told >= 0) told += dt;
       for (let i = 0; i < flash.length; i++) if (flash[i] > 0) flash[i] = Math.max(0, flash[i] - dt / (parts[i].kind === 'lane' ? LAMP : HIT));
       for (let i = rings.length - 1; i >= 0; i--) if ((rings[i].age += dt) > REACHED) rings.splice(i, 1);
@@ -404,9 +416,10 @@ export function createView2D(round: Round, look = PLAIN): View2D {
     render(renderer, pull) {
       r = renderer;
       used = 0;
-      const still = r.reducedMotion;
+      const still = (calm = r.reducedMotion);
       view.time = still ? 0 : time;
       view.step = round.step;
+      view.since = still ? ENDED : since;
       view.told = still && told >= 0 ? ENDED : told;
       const push = still ? 0 : 4 * wave(1 - shake.left / PUSH);
       ox = ORIGIN.x + (shake.left > 0 ? push * shake.dx : 0);

@@ -9,7 +9,7 @@ import { soup } from '../../../gl3d/surfaces';
 import type { Mesh } from '../../../gl3d/shapes';
 import type { Vec3 } from '../../../gl3d/types';
 import { model, plainWalls } from '../cabinet';
-import { across, arcOf, between, BEADS, blend, cutOf, dice, dim, field, hex, lerp, mixed, Painter, type Pen, RAD, rays, rocks, sideAt, times, TURN } from '../kit';
+import { across, arcOf, between, BEADS, blend, cutOf, dice, dim, field, hex, lerp, moodsOf, Painter, type Pen, RAD, rocks, sideAt, skyOf, times, TURN } from '../kit';
 import { arch, left, since, smooth, squash, tilt, tremble } from '../motion';
 import { curve, type World } from '../physics';
 import type { Place } from '../tables/types';
@@ -39,7 +39,7 @@ const DEEP: Mood = {
 };
 const DEPTHS = 60;
 /** From the lagoon to the deep, made once: a frame only chooses. */
-const MOODS = times(DEPTHS + 1, (i) => mixed(LAGOON, DEEP, i / DEPTHS));
+const MOODS = moodsOf([LAGOON, DEEP], DEPTHS);
 
 const STEEL = hex('6d93a0');
 const IRON = hex('12303c');
@@ -418,7 +418,7 @@ function jelly(color: string) {
     w.use('matte', blend(base, hex('ffffff'), 0.6), 1, 0.5);
     if (w.cut < 2) for (let i = 0; i < 5; i++) w.at(cos(i * TURN / 5) * 0.27, 1.13, sin(i * TURN / 5) * 0.27, () => w.scaled(1, 0.4, 1, () => w.lump(0, 0, 0, 0.1, 1, 6, 0)));
     w.use('ceramic', pale, 2, 0.3);
-    w.tube(times(w.cut > 1 ? 14 : 28, (i): Vec3 => [cos((i * TURN) / (w.cut > 1 ? 14 : 28)) * 0.62, 0.55 + 0.05 * cos(i * 1.57), sin((i * TURN) / (w.cut > 1 ? 14 : 28)) * 0.62]), 0.055, 4, true);
+    w.tube(times(w.cut ? 14 : 28, (i): Vec3 => [cos((i * TURN) / (w.cut ? 14 : 28)) * 0.62, 0.55 + 0.05 * cos(i * 1.57), sin((i * TURN) / (w.cut ? 14 : 28)) * 0.62]), 0.055, 4, true);
     for (let i = 0; i < 9; i++) {
       const a = (i * TURN) / 9;
       w.tube(w.thin(times(5, (k): Vec3 => [cos(a + 0.1 * sin(k * 2 + i)) * (0.5 - 0.02 * k), 0.56 - k * 0.12, sin(a + 0.1 * sin(k * 2 + i)) * (0.5 - 0.02 * k)]), 1), (t) => 0.055 - 0.03 * t, 4);
@@ -429,7 +429,7 @@ function jelly(color: string) {
 function anemone(w: Pen) {
   w.use('ceramic', 'd9527a', 2);
   w.lathe(0, 0, 0, [[0.5, 0], [0.4, 0.16], [0.46, 0.36], [0.34, 0.42], [0, 0.36]], 18);
-  const fingers = w.few(28, 14);
+  const fingers = w.cut ? 14 : 28;
   for (let i = 0; i < fingers; i++) {
     const [a, d] = [i * 2.399, Math.sqrt((i + 0.5) / fingers)];
     const [c, s, high] = [cos(a) * d, sin(a) * d, 0.62 - 0.22 * d * d];
@@ -441,13 +441,13 @@ function anemone(w: Pen) {
 }
 /** An arm of the squid along a line, its suckers turned to the player. */
 function limb(w: Pen, places: readonly Vec3[], thick: number, thin: number, step: number) {
-  const line = curve(places, step);
+  const line = w.cut === 1 ? w.thin(curve(places, step)) : curve(places, step);
   const last = line.length - 1;
   const wide = (t: number) => lerp(thick, thin, t ** 0.85);
   w.use('ceramic', SKIN, 2);
   w.tube(line, wide, 8);
   w.use('ceramic', LIPS, 3);
-  if (w.cut < 2) for (let i = 1; i < last; i++) {
+  if (w.cut < 2) for (let i = 1; i < last; i += 1 + w.cut) {
     const [r, [nx, nz]] = [wide(i / last), sideAt(line, i)];
     const [x, y, z] = line[i];
     for (const s of [-0.4, 0.4]) w.at(x + s * r * Math.abs(nz) * 0.9, y + s * r * Math.abs(nx) * 0.5, z + r * 0.86, () => w.lathe(0, 0, 0, [[r * 0.36, 0], [r * 0.3, r * 0.12], [0, r * 0.03]], 7), 0, Math.PI / 2);
@@ -471,12 +471,22 @@ function fishOf(w: Pen) {
   w.sheet((u, v) => [0.15 + u * 0.14, (v - 0.5) * (0.05 + 0.2 * u), 0], 1, 1);
 }
 
-/** Without the lights there is no backdrop either: the water behind the ship, from the surface down. */
-const water = (from: string, to: string) => (w: Pen) => times(12, (i) => {
-  const [top, low] = [15 - i * 1.6, 15 - (i + 1) * 1.6];
-  w.use('matte', blend(hex(from), hex(to), i / 11), 1);
-  w.mesh(soup([-60, top, -14, 60, top, -14, 60, low, -14, -60, low, -14], times(12, (k) => (k % 3 === 1 ? 1 : 0)), [0, 3, 2, 0, 2, 1]));
-});
+/** Shafts of light that fall from the surface, on an upright sheet: some thin veils on each other. */
+function rays(veils: number): Mesh {
+  const chance = dice(77);
+  const points: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i < 17; i++) {
+    const [x, wide, low] = [-22 + i * 2.7 + chance(-1, 1), chance(0.35, 1.1), -6];
+    for (let k = 1; k <= veils; k++) {
+      const first = points.length / 3;
+      const [top, foot] = [wide * 0.45 * (k / veils), wide * (0.4 + k / veils)];
+      points.push(x - top, 13, 0, x + top, 13, 0, x + 7 + foot, low, 0, x + 7 - foot, low, 0);
+      indices.push(first, first + 3, first + 2, first, first + 2, first + 1);
+    }
+  }
+  return soup(points, points.map((_, i) => (i % 3 === 2 ? 1 : 0)), indices);
+}
 
 // ---------------------------------------------------------------------------------------------------------------- the scene
 
@@ -538,7 +548,7 @@ export function twentyThousandLeagues(world: World): Scenery {
     squid: model('squid', squid),
     fish: model('fish', fishOf),
     kelp: model('kelp', kelp),
-    clear: model('clear water', water('d9f5e6', '2f97a2')), dark: model('dark water', water('3f9fae', '0b3a56')),
+    clear: model('clear water', skyOf(['d9f5e6', '2f97a2'])), dark: model('dark water', skyOf(['3f9fae', '0b3a56'])),
     // Without the lights of the scene, the sand itself has the blue of the deep.
     shallow: model('clear sand', (w) => bed(w)), sunk: model('dark sand', (w) => bed(w, 0.62)),
     needle: model('needle', (w) => {

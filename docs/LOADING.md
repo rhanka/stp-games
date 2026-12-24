@@ -39,7 +39,8 @@ settings loads the page again.
 
 - The texts of the shell and the cards of the catalogue are in one file for each language (`src/shell/build/languages.ts`), written by the build from the `texts.ts` files. The page loads one
   of the two; the worker keeps both, so the choice works without a connection. The build counts the page in each language and holds the heavier one to the limit.
-- A game keeps both languages in its own script, within its own limit.
+- A game keeps both languages in its own script, within its own limit. One made of parts does not: its texts, and those of each part, are in a file for each language, loaded before its code
+  (`src/shell/games.ts`). The device keeps both, and the heavier one counts in the limit. Write them in files that end with `export const X = spoken({ fr, en });`.
 - `manifest.en.webmanifest` is the same app under its English name. `src/shell/language.ts` adds the link once the language is known: `index.html` has none, so the browser never reads
   the French name on an English page.
 - **One app, whatever its language**: both manifests have the same `"id": "/"`. A browser recognises an installed app by this identity. Without an `id` it is `start_url`, and an `id` is resolved
@@ -52,8 +53,9 @@ settings loads the page again.
 ## The parts of a game
 
 A game whose options offer several stories or worlds does not download them all: `meta.parts` names the option, and each choice has a file of its own,
-`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). The pinball has two: its tables. Chess has one: `only: ['apprendre']` says that a single choice of the option needs a file, the school. The other
+`src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). The pinball has three: its tables. Chess has one: `only: ['apprendre']` says that a single choice of the option needs a file, the school. The other
 choices come with the game, and that part is asked for when the player chooses it: the first time, it needs a connection.
+`vite.config.ts` keeps the game itself in one file: cut in two by the bundler, because the parts use its kit, it weighed 0.6 kB more.
 Écris, et hop ! has one, its stories: no option names it, so the page shows no choice, and it comes with the game.
 
 | | First part, the default choice | The others |
@@ -63,7 +65,8 @@ choices come with the game, and that part is asked for when the player chooses i
 | In the list of the build | Among the files of the game | An entry of its own, `flipper/<value>` |
 | Removed | With the game | With the app, or with its game when that one is removed. The page only offers to remove a large game |
 
-The page before a round shows the parts over the levels (`src/shell/PartChoice.tsx`): for each one a picture, `part-<game>-<value>.webp`, its name, and what the player has done
+The page before a round shows the parts over the levels (`src/shell/PartChoice.tsx`), in a row that slides under the finger, ready for ten: the edge of the next one is always seen, and the
+one that is chosen, by touch or with the arrow keys, comes to the middle. For each one a picture, `part-<game>-<value>.webp`, its name, and what the player has done
 there: stars for the hardest level won, and the best score at the level chosen now (`src/shell/results/store.ts`, entry `stp-games.results` of this device). A part that is not on the
 device while there is no connection has its picture in grey and says "Connexion nécessaire"; it can still be chosen.
 
