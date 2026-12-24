@@ -4,10 +4,11 @@ import type { GameInstance } from '../../../core/contract';
 import { createRandom } from '../../../core/random';
 import { createRecordingRenderer } from '../../../core/testing';
 import { createRecordingRenderer3D } from '../../../gl3d/testing';
-import { createWorld, ensureRows, inShade, type Item, type Lane } from '../rules';
+import { createWorld, ensureRows, inShade, type Item, itemX, type Lane } from '../rules';
 import { createStage } from '../stage';
 import { module } from '../testing';
 import { fr } from '../texts';
+import { makeTrap } from '../traps';
 import { createFlatView, createPortraits } from '../view';
 import { createView3D } from '../view3d';
 import { WORLDS } from '../worlds';
@@ -95,5 +96,95 @@ it.each(CASES)('draws its obstacles, all that floats on them and what they do un
     });
     if (!WATCHES.includes(kind)) continue;
     more(pictures(data, lane, undefined, true), pictures(data, lane, changed(real!, alone), true), 'the hero who stands on it');
+  }
+});
+
+it.each([['calme', false, 3], ['calme', true, 2], ['vif', false, 2]] as const)('draws one paper dragon over all of its rows, with the same arrows in 2D and in 3D: %s, first time %s, %i rows', (pace, gentle, rows) => {
+  const data = WORLDS.find(({ id }) => id === 'marche')!;
+  for (let seed = 1; seed <= 6; seed++) {
+    const lanes = makeTrap(createRandom(seed), 'parades', { pace, haste: 1, level: 0, gentle });
+    expect(lanes).toHaveLength(rows);
+    const world = createWorld(createRandom(3), pace, data.course);
+    ensureRows(world, 60);
+    for (let i = HERE - 2; i < HERE + 12; i++) world.rows[i] = { ...world.rows[1], kind: 'meadow', blocks: Array(9).fill(0), trail: 4, ice: false, spring: -1, lantern: -1, gift: undefined } as (typeof world.rows)[number];
+    lanes.forEach((lane, i) => (world.rows[HERE + 1 + i] = lane));
+    world.hog.row = HERE;
+    const { solid, flat } = FIRST.parades!;
+    type Arrow = { index: number; x: number; way: number; color: string };
+    const arrows: Record<(typeof VIEWS)[number], Arrow[]> = { solid: [], flat: [] };
+    /** From the near side of its first row to the far side of its last one. In metres, then in pixels. */
+    const deep: number[] = [];
+    const paper: { left: number; right: number; near: number; far: number }[] = [];
+    const down: number[] = [];
+    let [near, far] = [0, 0];
+    const shown = {
+      ...data,
+      obstacles: {
+        ...FIRST,
+        parades: {
+          solid: (row: Solid) => {
+            const box: Solid['r3']['box'] = (...values) => {
+              const [x, , z, wide, high, long, color] = values;
+              if (high === 0.01) {
+                const last = arrows.solid.at(-1);
+                if (last?.index === row.index) last.way = Math.sign(x - last.x);
+                else arrows.solid.push({ index: row.index, x, way: 0, color: JSON.stringify(color) });
+              } else if (high > 0.1) {
+                deep.push(z - long / 2, z + long / 2);
+                if (high === 1) paper.push({ left: x - wide / 2, right: x + wide / 2, near: z + long / 2, far: z - long / 2 });
+              }
+              return row.r3.box(...values);
+            };
+            solid({ ...row, r3: Object.assign(Object.create(row.r3), { box }) });
+          },
+          flat: (row: Flat) => {
+            if (row.index === HERE + 1) near = row.y;
+            if (row.index === HERE + rows) far = row.y - row.tools.ROW_DEPTH;
+            const rect: Flat['r']['rect'] = (...values) => {
+              down.push(values[1], values[1] + values[3]);
+              return row.r.rect(...values);
+            };
+            const drawArrow: Flat['tools']['drawArrow'] = (r, x, y, way, color) => {
+              arrows.flat.push({ index: row.index, x: x / row.tools.CELL - row.tools.screenX(0) / row.tools.CELL, way: way === 'right' ? 1 : -1, color: JSON.stringify(color) });
+              row.tools.drawArrow(r, x, y, way, color);
+            };
+            flat({ ...row, r: Object.assign(Object.create(row.r), { rect }), tools: { ...row.tools, drawArrow } });
+          },
+        },
+      },
+    };
+    const stage = createStage(world, () => 'herisson');
+    const inSpace = createView3D(world, { data: shown, look: 'pixels', hero: 'herisson', hat: null, trail: () => null, stage, texts: fr, record: 0 });
+    const onPaper = createFlatView(world, { data: shown, hero: () => 'herisson', hat: () => null, trail: () => null, stage, texts: fr, record: 0, portraits: createPortraits() });
+    for (let i = 0; i < 60; i++) inSpace.follow(0.1);
+    /** Each view has colours of its own. */
+    const colors = new Set<string>();
+    for (let step = 0; step < 24; step++) {
+      world.time = 100 + (step * lanes[0].trap!.period) / 24;
+      for (const list of [arrows.solid, arrows.flat, deep, paper, down]) list.length = 0;
+      createRecordingRenderer3D(module.meta.view).record({ render3d: inSpace.draw } as unknown as GameInstance);
+      onPaper.draw(createRecordingRenderer(module.meta.view), HERE, null);
+      const order = (list: Arrow[]) => [...list].sort((a, b) => a.index - b.index).map(({ index, x, way }) => [index, x.toFixed(3), way]);
+      expect(arrows.solid.map(({ index }) => index).sort()).toEqual(lanes.map((_, i) => HERE + 1 + i));
+      expect(order(arrows.solid)).toEqual(order(arrows.flat));
+      for (const { way } of arrows.solid) expect(way).toBe(lanes[0].trap!.way);
+      colors.add(new Set([arrows.solid, arrows.flat].map((list) => new Set(list.map(({ color }) => color)).size).concat(1)).size === 1 ? `${arrows.solid[0].color} ${arrows.flat[0].color}` : 'not alike');
+      if (!paper.length) continue;
+      // Every body closes all of its rows, and no paper hangs over the ground before them or behind them.
+      for (const body of paper) {
+        expect(body.near).toBeCloseTo(-(HERE + 1) + 0.5, 1);
+        expect(body.far).toBeCloseTo(-(HERE + rows) - 0.5, 1);
+        const item = lanes[0].items.find((one) => [-1, 0, 1].some((turn) => Math.abs(itemX(lanes[0], one, world.time) + turn * lanes[0].loop - (body.left + body.right) / 2) < 0.01));
+        expect(item?.size).toBeCloseTo(body.right - body.left, 3);
+      }
+      expect(Math.max(...deep)).toBeLessThan(-(HERE + 1) + 0.6);
+      expect(Math.min(...deep)).toBeGreaterThan(-(HERE + rows) - 0.6);
+      expect(Math.max(...down)).toBeLessThan(near + 4);
+      expect(Math.min(...down)).toBeGreaterThan(far - 80);
+      expect(Math.min(...down)).toBeLessThan(far);
+    }
+    // They light up together before it comes.
+    expect(colors.size).toBe(2);
+    expect(colors).not.toContain('not alike');
   }
 });
