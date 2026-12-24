@@ -9,7 +9,7 @@ import { bake } from '../../gl3d/bake';
 import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage';
 import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { STEP } from '../../core/loop';
-import { createMachine, porthole } from './cabinet';
+import { createMachine, keepOut, porthole } from './cabinet';
 import { BALLS, BEADS, type Cut, cutOf, dim, hex, Pen, RAD, VEILS } from './kit';
 import { createLamps } from './lamps';
 import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
@@ -140,6 +140,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     at.x = q.x - back * (q.x - (last?.x ?? 0));
     at.y = q.y - back * (q.y - (last?.y ?? 0));
     at.z = q.z - back * (q.z - (last?.z ?? 0));
+    if (!q.rail && !q.hole) keepOut(sim.flippers, q, at, lead);
     return at;
   };
 

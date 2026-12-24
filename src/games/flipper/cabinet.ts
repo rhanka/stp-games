@@ -4,7 +4,7 @@ import { bake } from '../../gl3d/bake';
 import type { Renderer3D } from '../../gl3d/types';
 import { apron, arcOf, flipper, frame, hex, lantern, Painter, Pen, plankRamp, PORTHOLE, shoulders, sling, slingPosts, RAD, times, TURN, wall, wireRail } from './kit';
 import { bend, squash, tilt, tremble } from './motion';
-import { curve, FLIPPER, type Flipper, LANE, LANE_TOP, SIDES, type World } from './physics';
+import { type Ball, curve, FLIPPER, type Flipper, LANE, LANE_TOP, SIDES, type World } from './physics';
 import type { Scenery, TableView } from './scenes/types';
 
 /** A thing that is drawn once with a pen, then shown by one call. Make it once, not in a frame. */
@@ -123,6 +123,38 @@ function plainParts({ parts }: World, { parts: drawn, colors }: Scenery): ((r: R
 export function soon({ a, w, held }: Pick<Flipper, 'a' | 'w' | 'held'>, seconds: number): number {
   const next = held ? Math.min(FLIPPER.pushSpeed, w + FLIPPER.push * seconds) : Math.max(-FLIPPER.fallSpeed, w - FLIPPER.fall * seconds);
   return Math.min((FLIPPER.rest + FLIPPER.up) * RAD, Math.max(0, a + ((w + next) / 2) * seconds)) - a;
+}
+
+/**
+ * The picture shows a ball a little late and a flipper a little early, up to 1.1 apart at its tip: the ball would be drawn inside a flipper that rises, or
+ * on its other side. It is drawn on the surface instead, on the side where the rules have it. Only the flippers that `draw` shows count: those of the
+ * lowest floor. Called for each ball in each picture: it makes no object.
+ */
+export function keepOut(flippers: readonly Flipper[], { x, z, r, floor }: Ball, at: { x: number; z: number }, lead: number): void {
+  if (floor) return;
+  for (let i = 0; i < flippers.length; i++) {
+    const f = flippers[i];
+    const reach = f.len + Math.max(f.base, f.tip) + r;
+    const px = at.x - f.x;
+    const pz = at.z - f.z;
+    if (f.floor || px * px + pz * pz > reach * reach) continue;
+    const angle = f.rest * RAD - f.a - soon(f, lead);
+    const sin = Math.sin(angle);
+    const cos = -f.side * Math.cos(angle);
+    const along = px * cos + pz * sin;
+    const across = pz * cos - px * sin;
+    const on = Math.min(f.len, Math.max(0, along));
+    const past = along - on;
+    const thick = f.base + ((f.tip - f.base) * on) / f.len + r;
+    if (Math.abs(past) >= thick) continue;
+    // Beyond an end, the ball goes round it by the nearest way.
+    const real = (x - f.x) * f.ux + (z - f.z) * f.uz;
+    const side = (real < 0 || real > f.len ? across : (z - f.z) * f.ux - (x - f.x) * f.uz) < 0 ? -1 : 1;
+    const more = Math.sqrt(thick * thick - past * past) - side * across;
+    if (more <= 0 || more > reach) continue;
+    at.x -= side * more * sin;
+    at.z += side * more * cos;
+  }
 }
 
 /** The machine of a table with its scene. */
