@@ -17,5 +17,12 @@ function rangeOf({ look }: Pick<CardMeta, 'look'>, write: (from: string, to?: st
 export const agesOf = (meta: Pick<CardMeta, 'look'>) => rangeOf(meta, texts.ages);
 export const agesShort = (meta: Pick<CardMeta, 'look'>) => rangeOf(meta, (from, to) => (to ? `${from}-${to}` : `${from}+`));
 
-/** What a band is called, in the choice of an age and over its shelf. */
+/** The same after what the eye reads on the button: whoever says "3-6" to the device finds it. */
+export function choiceOf(band: Age | undefined): { short: string; name: string } {
+  const short = !band ? texts.allShort : band === '11-14' ? texts.teens : agesShort({ look: { ages: [band] } })!;
+  const words = band ? texts.ages(band.split('-')[0], band.split('-')[1]) : texts.allAges;
+  return { short, name: `${short}, ${words[0].toLowerCase()}${words.slice(1)}` };
+}
+
+/** What a band is called over its shelf. */
 export const ageName = (age: Age) => (age === '11-14' ? texts.teens : texts.ages(age.split('-')[0], age.split('-')[1]));

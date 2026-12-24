@@ -34,12 +34,14 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | Jardin des nombres | 7-10 | Addition jusqu’à 20 | Mental sums, short tables | 11-14: larger numbers, a look without flowers |
 | La cueillette | 7-10 | Niveau 1 | Orders to read, few moves left | 11-14: the levels are hard enough, the orchard is not for them |
 | La gare a du retard | 13 and up | | Stated by its scenario: about 90 minutes, false leads, elimination | |
-| La nuit des lampions | 7-10 | Courte, Facile | Signs to read, quick moves | 11-14: "Difficile" and "Sans fin" are hard enough. Another hero, other enemies |
+| La nuit des lampions | 7-14 | Courte and Facile, Difficile | Signs to read, quick moves; "Difficile" and "Sans fin" are hard | 15: another hero, other enemies |
 | Labyrinthe de lucioles | 7-10 | Facile | Four moths with their own habits, three lives | 11-14: "Difficile" is hard enough. Other characters than insects and flowers |
+| La pyramide de treize | 7 and up | Facile, Moyen, Difficile | Sums up to 13, with the jack for 11 and the queen for 12; then the choice of the right pair | |
 | Le bac endormi | 7-10 | | Its scenario states 7: about 25 minutes, one or two players. The tone of a story for children | 11-14: Avis de beau temps |
 | Le bloc qui roule | 7 and up | The first levels | One rule, then a plan. The path goes from easy to hard | |
 | Le code des coquillages | 7 and up | Facile, Moyen, Difficile | Deduction from answers; the rules are long to read | |
 | Le dernier pion | 7 and up | The first levels | One gesture, then thinking backwards | |
+| Le moulin | 7 and up | Facile, Moyen, Difficile | Three in a row, then a plan for two threats; six rules to read, no time limit | |
 | Le mot mystère | 7 and up | Words of 8-10 ans, 11 ans et plus, Adultes | Spelling, with a clue to read. From 11 years the flower has no face, and the words are neutral | A look without a flower |
 | Le remorqueur des comètes | 7-14 | Facile, Moyen | Thrust and drift to control, a sober look of space | 15: another tone in the texts |
 | Les bassins | 7 and up | Facile, Moyen, Difficile | Counting and deduction, on 5 × 5 to 7 × 7 | |
@@ -51,7 +53,7 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | Poudre d’escampette | 7 and up | Facile, Moyen, Difficile | Speed, turns and jumps to time, little to read | |
 | Quart de tour | 7 and up | Facile (4 turns), Moyen (9), Difficile (25) | A help that says what comes next, and lessons | |
 | Reversi | 7 and up | Facile, Moyen, Difficile | One rule, a long plan, neutral look | |
-| Serpent | 3-14 | Lente and open edges, Moyenne, Rapide | No reading, speed makes the level, sober grid | 15: records to beat |
+| Serpent | 3 and up | Lente and open edges, Moyenne, Rapide | No reading, speed makes the level, sober grid | Records to beat |
 | Solitaire | 7 and up | One card and always won, one card, three cards | Numbers in order, patience | |
 | Sudoku | 3 and up | 4 × 4 with shapes, 6 × 6, 9 × 9 Facile, 9 × 9 Moyen | The size makes the level | |
 | Sur la glace | 7-14 | The first levels | A path to follow with the eyes, short rules | 15: another tone than a penguin going home |
@@ -69,7 +71,8 @@ ages: ['7-10', '11-14', '15'],   // side by side, from the youngest: the box sho
 from: 13,                        // only when the game starts at another age than its first band, as a story written for thirteen and over
 ```
 
-`src/shell/build/looks.test.ts` refuses a game without `ages`, and names all of them at once. The age of a story has to be the one of its scenario.
+`src/shell/build/looks.test.ts` refuses a game without `ages`, and names all of them at once. `from` lies inside the first band, so that whoever has this age finds the game there: a story from 10 is
+in `7-10`, and its box says "10+". The age of a story has to be the one of its scenario.
 
 ## In the catalogue
 

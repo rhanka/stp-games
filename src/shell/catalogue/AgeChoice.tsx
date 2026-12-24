@@ -1,25 +1,45 @@
+import { useState } from 'preact/hooks';
 import { AGES, type Age } from '../../core/ages';
 import { Icon } from '../theme/Icon';
-import { ageName, agesShort, chosenAge, suits } from './age';
+import { ageName, chosenAge, choiceOf, suits } from './age';
 import type { GameCard } from './card';
 import { texts } from './texts';
 
-/** Whose games come first: one touch for an age, one touch for all of them again. `games`: those that are here, or null while some are still to come. */
+const CHOICES: readonly (Age | undefined)[] = [undefined, ...AGES];
+
+/**
+ * Whose games come first: one touch for an age, one touch for all of them again. `games`: null while some are still to come. The row then keeps its place
+ * without being there: it could do nothing yet, and nothing moves when it comes.
+ */
 export function AgeChoice({ games }: { games: readonly GameCard[] | null }) {
   const age = chosenAge.value;
-  const choices: readonly (Age | undefined)[] = [undefined, ...AGES];
+  const [touched, setTouched] = useState(false); // then the way back to all of them is said too
   return (
     <>
-      <fieldset class="g-chips g-age">
+      <fieldset class={`g-chips g-age${games ? '' : ' g-to-come'}`}>
         <legend class="visually-hidden">{texts.age}</legend>
-        {choices.map((band) => (
-          <label key={band} class="g-choice">
-            <input type="radio" name="age" aria-label={band ? ageName(band) : texts.allAges} checked={band === age} onChange={() => void (chosenAge.value = band)} />
-            <span class="g-chip" aria-hidden="true">{!band ? texts.allShort : band === '11-14' ? texts.teens : agesShort({ look: { ages: [band] } })}<span class="g-tick"><Icon name="check" /></span></span>
-          </label>
-        ))}
+        {CHOICES.map((band) => {
+          const { short, name } = choiceOf(band);
+          return (
+            <label key={band} class="g-choice">
+              <input
+                type="radio"
+                name="age"
+                aria-label={name}
+                checked={band === age}
+                onChange={() => {
+                  chosenAge.value = band;
+                  setTouched(true);
+                }}
+              />
+              <span class="g-chip" aria-hidden="true">{short}<span class="g-tick"><Icon name="check" /></span></span>
+            </label>
+          );
+        })}
       </fieldset>
-      <p class="visually-hidden" role="status">{age && games && texts.ageShown(ageName(age), texts.count(games.filter(({ meta }) => suits(meta, age)).length))}</p>
+      <p class="visually-hidden" role="status">
+        {(age || touched) && games && texts.ageShown(age ? ageName(age) : texts.allAges, texts.count(games.filter(({ meta }) => suits(meta, age)).length))}
+      </p>
     </>
   );
 }

@@ -130,7 +130,7 @@ export function createMachine(world: World, flippers: readonly Flipper[], scene:
   const { colors } = scene;
   const { brass } = colors;
   const parts = plainParts(world, scene);
-  const paddles = flippers.map(({ len }) => model(`flipper ${len}`, (w) => flipper(w, len, colors.flipper, colors.band, brass)));
+  const paddles = flippers.map(({ len }, i) => model(`flipper ${len}`, i > 1 && scene.paddle ? scene.paddle : (w) => flipper(w, len, colors.flipper, colors.band, brass)));
   const slings = [0, 1].map((side) => model(`sling ${side}`, (w) => sling(w, side, colors.rope, colors.sling, brass)));
   const knob = model('knob', (w) => w.at(0, 0, 0, () => {
     w.use('brass', brass, 2);

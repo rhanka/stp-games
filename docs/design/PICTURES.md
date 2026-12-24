@@ -28,6 +28,7 @@ Sizes in CSS pixels on a phone of 360. Weights in kB (1 kB = 1,000 bytes), real 
 | `level-men-1` to `3` (pawn, knight, king), `level-pawns-1` to `3` (the family) | 120 x 153 to 254 | 4.5 to 7.9 | 34.4, 36.0 |
 | `star-full`, `star-empty` | 108 x 108 | 2.8, 3.6 | 6.4 |
 | `part-<game>-<part>`: a table of the pinball, on the choice before a round, the same in both lights | 120 x 80 | 3.5, 4.3, 4.7 | 12.5 |
+| `part-degringolade-<track>`: a track of the kart, seen from behind the machine, the same in both lights. Kept at 192 x 128 so that all the pictures together stay under their limit | 120 x 80 | 2.6, 2.6, 2.7 | 7.9 |
 | `nap`: the family asleep in the garden, when the minutes are used up | 360 x 420 | 17.7, 17.8 | 17.7, 17.8 |
 
 The build prints what one light weighs, and [LOADING.md](../LOADING.md) gives the limits. The start of a game loads one place, one shade and three characters: 28 to 42 kB.
@@ -78,7 +79,7 @@ Quality 48 for a box, 50 for a featured game, a place or a character, 60 for a s
 unit of the page: 22% less than quality 62 to 76 without the filter, and no difference to be seen. The next step, if a light comes near its limit again, is AVIF: 31% less at the same likeness, measured on eight of them.
 
 Plain Node, no graphics card; the whole set takes about three minutes on eight threads. `sharp` writes the files and is not a dependency of the app. Caprasimo and Gabarito (`fonts/`) must be installed for the
-letters and the numbers on the pieces. Without Gabarito, the letters are empty squares, and `sharp` does not read the WOFF2 files of `fonts/`: `box-solitaire-en`, the cards K, Q and A, was painted with the outlines of `src/games/solitaire/letters.ts` in place of the text. `box-flipper` is not from the studio: it is the game itself, the ball aboard the ship, cut and made smaller. So are the `part-flipper-*`: each table in its busiest picture. The three `part-poudre-d-escampette-*` are the scene of the game too, drawn by the formulas of the shaders in plain numbers, quality 48.
+letters and the numbers on the pieces. Without Gabarito, the letters are empty squares, and `sharp` does not read the WOFF2 files of `fonts/`: `box-solitaire-en`, the cards K, Q and A, was painted with the outlines of `src/patience/letters.ts` in place of the text. `box-flipper` is not from the studio: it is the game itself, the ball aboard the ship, cut and made smaller. So are the `part-flipper-*`: each table in its busiest picture. The three `part-poudre-d-escampette-*` are the scene of the game too, drawn by the formulas of the shaders in plain numbers, quality 48.
 They are written with the settings of the studio: quality 48 for the parts, and 24 for the box, full of small things, which looks the same as before and weighs 7% less.
 A new game: one entry in `covers-more.mjs`: a shape for each thing, a colour for each material, a camera. The subject stays in the upper two thirds, away from the band.
 

@@ -10,6 +10,8 @@ import { BEACH_KNOTS } from './beachLine';
 import { banner, boat, hut, lighthouse, palm, parasol, pavilion, pile, pine, rock, watchTower } from './seaBricks';
 
 const path: Path = pathOf(BEACH_KNOTS);
+/** Metres of the lap. */
+export const BEACH_LAP = path.length;
 /** Where each part of the lap begins, in metres. */
 export const BEACH_ZONES = { front: 0, pier: 384, raft: 590, mole: 648, port: 925, dunes: 1080, tunnel: 1738, wet: 1896, dry: 2052 } as const;
 /** In the raft: metres of the lap where nothing floats, beyond so many metres to the right of the line. */

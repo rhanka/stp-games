@@ -64,8 +64,8 @@ it('says for which ages every game is: side by side, because its box shows one r
     const at = AGES.indexOf(ages[0]);
     if (ages.join() !== AGES.slice(at, at + ages.length).join()) return `${id}: ${ages.join()} are not side by side, from the youngest`;
     const [least, most] = ages[0].split('-').map(Number);
-    // Written for ten and over, a story is in the shelf of the teenagers: never two bands higher than its age.
-    return from === undefined || (from !== least && from >= (at > 0 ? Number(AGES[at - 1].split('-')[0]) : 0) && from <= (most ?? 99)) ? [] : `${id}: from ${from} does not go with ${ages.join()}`;
+    // The first band holds this age: whoever has it finds the game, and the badge tells the same.
+    return from === undefined || (from > least && from <= (most ?? 99)) ? [] : `${id}: from ${from} does not go with ${ages.join()}`;
   });
   expect(wrong).toEqual([]);
 });

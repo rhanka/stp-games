@@ -282,7 +282,7 @@ function swim(race: Race, track: Track, seat: number): void {
   const { water } = track.fork!;
   const left = track.fork!.s + water[0] + water[1] - 4 - wrap(track, kart.s);
   kart.s += clamp(left, 0, kart.vs * DT);
-  kart.y = Math.max(-2.4, kart.y - 8 * DT);
+  kart.y = Math.max(-(track.fork!.deep ?? 2.4), kart.y - (track.fork!.deep ? 13 : 8) * DT);
   kart.d += (track.fork!.from + 4.4 - kart.d) * 4 * DT;
   if (kart.wet > 0) return;
   kart.wet = kart.y = 0;

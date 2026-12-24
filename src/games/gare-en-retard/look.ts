@@ -6,4 +6,5 @@ export const look: GameLook = {
   ages: ['11-14', '15'],
   from: 13,
   band: '#1b4a3c',
+  figure: true,
 };

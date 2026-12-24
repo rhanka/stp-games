@@ -1,7 +1,7 @@
 // The ages of the games in the catalogue: what is said, and what comes first.
 import { describe, expect, it } from 'vitest';
 import { AGES, type Age } from '../../core/ages';
-import { ageName, agesOf, agesShort } from './age';
+import { ageName, agesOf, agesShort, choiceOf } from './age';
 import type { GameCard } from './card';
 import { ROW_LIMIT, shelves } from './organise';
 import { DEFAULTS, type Preferences } from './preferences';
@@ -28,6 +28,7 @@ describe('with an age', () => {
   it('says the ages in a few sober words, that a teenager can pick up', () => {
     expect(cards.map(({ meta }) => agesOf(meta))).toEqual(['De 3 à 10 ans', 'À partir de 13 ans', 'De 11 à 14 ans', null]);
     expect(cards.map(({ meta }) => agesShort(meta))).toEqual(['3-10', '13+', '11-14', null]);
+    expect([undefined, ...AGES].map((band) => choiceOf(band).name)).toEqual(['Tous, tous les âges', '3-6, de 3 à 6 ans', '7-10, de 7 à 10 ans', 'Ados, de 11 à 14 ans', '15+, à partir de 15 ans']);
     expect(AGES.map(ageName)).toEqual(['De 3 à 6 ans', 'De 7 à 10 ans', 'Ados', 'À partir de 15 ans']);
   });
 });

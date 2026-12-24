@@ -1,4 +1,5 @@
 // The catalogue itself: pictures, pins, order, search, sort and what stays on the device.
+import { existsSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { GameLook } from '../src/core/look';
 import { placeOf } from '../src/shell/look';
@@ -112,6 +113,8 @@ test.describe('catalogue on a phone', () => {
   });
 
   test('puts the games of an age first in one touch, hides none, and comes back to all of them in one touch', async ({ page }) => {
+    // By its source, not by what the page shows: a row that is lost must fail here.
+    test.skip(!existsSync('src/shell/catalogue/AgeChoice.tsx'), 'this version has no ages');
     await page.goto('./');
     const age = (name: string) => page.getByRole('radio', { name, exact: true });
     const cards = page.locator('a.card');
@@ -119,7 +122,7 @@ test.describe('catalogue on a phone', () => {
     await expect(page.locator('[aria-busy]')).toHaveCount(0); // every card is here
     const all = await cards.count();
     for (const box of await page.locator('.g-age .g-choice').all()) expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await age('De 3 à 6 ans').tap();
+    await age('3-6, de 3 à 6 ans').tap();
     const fit = await shelf.locator('a.card').count();
     expect(fit).toBeGreaterThan(5);
     await expect(page.getByRole('region').first()).toHaveAccessibleName('De 3 à 6 ans');
@@ -133,7 +136,7 @@ test.describe('catalogue on a phone', () => {
     await expect(page.locator('.g-about-game .tag').first()).toHaveText(/^De 3 à |^À partir de 3 ans/);
     await settled(page);
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
-    await expect(age('De 3 à 6 ans')).toBeChecked();
+    await expect(age('3-6, de 3 à 6 ans')).toBeChecked();
     await settled(page);
     // The search finds every game, whatever the age.
     await page.getByRole('link', { name: 'Rechercher' }).tap();
@@ -142,7 +145,7 @@ test.describe('catalogue on a phone', () => {
     await settled(page);
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
     await settled(page);
-    await age('Tous les âges').tap();
+    await age('Tous, tous les âges').tap();
     await expect(shelf).toHaveCount(0);
     await expect(cards).toHaveCount(all);
   });

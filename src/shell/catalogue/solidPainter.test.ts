@@ -8,11 +8,12 @@ import type { Solid } from './solid';
 const drawPrint = vi.hoisted(() => vi.fn((): unknown => null));
 vi.mock('./painter', async (original) => ({ ...await original<object>(), drawPrint }));
 
-const card = { lost: false, alive: 0 };
+const card = { lost: false, alive: 0, drawn: 0 };
 const gl = new Proxy({} as Record<string, unknown>, {
   get: (_, name) => {
     if (name === 'isContextLost') return () => card.lost;
     if (name === 'getProgramParameter') return () => true;
+    if (name === 'drawElements') return () => { card.drawn++; };
     if (/^create(Buffer|VertexArray|Texture)$/.test(String(name))) return () => ({ number: ++card.alive });
     if (/^delete(Buffer|VertexArray|Texture)$/.test(String(name))) return () => { card.alive--; };
     return /^[A-Z]/.test(String(name)) ? 1 : () => {};
@@ -79,6 +80,16 @@ it('gives back the memory of a box, also when a shape or a print is faulty, and 
   expect(card.alive).toBe(kept);
   expect(errors).toHaveBeenCalledTimes(2);
   expect(errors).toHaveBeenLastCalledWith(fault);
+});
+
+it('draws a figure without the things that only the box has', () => {
+  const count = (alone: boolean) => {
+    card.drawn = 0;
+    expect(paintSolid({ ...good, parts: [...good.parts, ...good.parts], behind: [0] }, target(), 100, alone)).toBe(true);
+    return card.drawn;
+  };
+  // Each part in the two maps of the shadows, then in the picture, with the ground.
+  expect([count(false), count(true)]).toEqual([7, 4]);
 });
 
 it('draws the boxes that wait behind a faulty one', async () => {

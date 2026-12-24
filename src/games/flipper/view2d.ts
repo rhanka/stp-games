@@ -72,7 +72,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
     hit: (id) => flash[byId[id].index],
     on: (id) => sim.on[byId[id].index],
     pace: world.level.pace, ball: () => sim.balls[0],
-    carrier: 0, time: 0, step: 0, since: ENDED, told: -1,
+    wide: false, carrier: 0, time: 0, step: 0, since: ENDED, told: -1,
     age: (id) => (calm ? ENDED : ages[byId[id].index]),
     left: (goal) => leftOf(round, goal),
     riding: (rail) => riding(sim, rail),
@@ -345,6 +345,16 @@ export function createView2D(round: Round, look = PLAIN): View2D {
     b.disc(x - radius * 0.24, z - radius * 0.28, radius * 0.42, WHITE);
   }
 
+  const { colors: strips, share: shown } = look.stripes ?? { colors: [look.ramp], share: () => 1 };
+  /** One piece of a ramp: strips side by side, or a single colour. */
+  function piece(a: Place, c: Place, d: Place, e: Place, full: boolean) {
+    const wide = 1 / strips.length;
+    for (let k = 0; k < strips.length; k++) {
+      const [s, t] = [k * wide, (k + 1) * wide];
+      const color = mix(look.ink, strips[k], shown(view, k) * (full ? 0.7 : 1));
+      quad(a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * s, d[0] + (e[0] - d[0]) * s, d[1] + (e[1] - d[1]) * s, d[0] + (e[0] - d[0]) * t, d[1] + (e[1] - d[1]) * t, a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, withAlpha(color, full ? 0.9 : 0.5));
+    }
+  }
   /** Ramps and wires pass over the ball that is on the floor. */
   function rails() {
     for (const rail of world.rails) {
@@ -352,9 +362,8 @@ export function createView2D(round: Round, look = PLAIN): View2D {
       const { left, right } = ribbons.get(rail)!;
       const ramp = rail.sides.length > 0;
       // A ball rolls under the glass; where it has no room, the ramp is full.
-      const [full, glass] = [withAlpha(mix(look.ramp, look.ink, 0.3), 0.9), withAlpha(look.ramp, 0.5)];
       for (let i = 0; ramp && i + 1 < left.length; i++) {
-        quad(left[i][0], left[i][1], left[i + 1][0], left[i + 1][1], right[i + 1][0], right[i + 1][1], right[i][0], right[i][1], i + 1 < rail.sides[0].length ? full : glass);
+        piece(left[i], right[i], left[i + 1], right[i + 1], i + 1 < rail.sides[0].length);
       }
       const end = rail.sides[2];
       for (let i = 1; ramp && i < end.length; i++) b.line(end[i - 1][0], end[i - 1][1], end[i][0], end[i][1], 2 * THICK, look.ink);
@@ -413,6 +422,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
       r = renderer;
       used = 0;
       const still = (calm = r.reducedMotion);
+      view.wide = !!r.wide;
       view.time = still ? 0 : time;
       view.step = round.step;
       view.since = still ? ENDED : since;
@@ -436,12 +446,13 @@ export function createView2D(round: Round, look = PLAIN): View2D {
         b.disc(x, z, 0.25, DONE);
         tick(x, z, 0.14, WHITE);
       }
-      for (const f of sim.flippers) if (f.floor === 0) flipper(f);
+      sim.flippers.forEach((f, i) => f.floor === 0 && (i > 1 && look.paddle ? look.paddle(b, f) : flipper(f)));
       if (!still) for (let i = 0; i < trail.length; i++) b.disc(trail[i].x, trail[i].z, 0.34 * ((i + 1) / trail.length), withAlpha(look.trail, 0.12 + (0.4 * i) / trail.length));
       for (const q of sim.balls) if (!q.rail && q.floor === 0) ball(q.x, q.z, q.hole ? q.r * 0.86 : q.r);
       rails();
       if (sim.balls.some((q) => q.floor === 1 && !q.rail)) upperFloor();
       for (const q of sim.balls) if (q.rail) ball(q.x, q.z, q.r * (1 + 0.06 * q.y));
+      look.roofs?.(b, view);
       if (!still) for (const { x, z, age } of rings) b.disc(x, z, 0.4 + 2 * (age / REACHED), withAlpha(DONE, 0.9 * (1 - age / REACHED)), 0.14);
     },
   };

@@ -5,4 +5,5 @@ export const look: GameLook = {
   on: '2026-12-23',
   ages: ['7-10'],
   band: '#173f2c',
+  figure: true,
 };

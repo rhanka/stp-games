@@ -1,12 +1,10 @@
 /** A sea front, a broken pier, a port, a tunnel, and the wet sand: in full sun. */
-import { BEACH, BEACH_GAP, BEACH_ZONES } from '../../../cities/places/beach';
+import { BEACH, BEACH_GAP, BEACH_LAP as LAP, BEACH_ZONES } from '../../../cities/places/beach';
 import { hex, paint } from '../solid';
 import { SUNNY } from '../../../cities/themes/seaside';
 import { wrap } from '../track';
 import type { Part } from '../world';
 
-/** Metres of the lap, for the shares of the circuit. */
-const LAP = 2149;
 const RAMP = { long: 14, up: 2.2 };
 
 const SPRAY = hex(0xe8fbff);

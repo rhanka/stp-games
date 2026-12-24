@@ -89,6 +89,11 @@ body:has(.page) {
   display: none;
 }
 
+/* Neither seen, touched nor read: only its place is kept. */
+.g-to-come {
+  visibility: hidden;
+}
+
 /* Five ages side by side, on the narrowest phone too. */
 .g-notes .g-age {
   gap: .375rem;
