@@ -3,6 +3,7 @@ import type { GameInstance, GameMeta, GameModule, Rect } from '../core/contract'
 import { createTutorial, type Tutorial } from '../core/tutorial';
 import { inputKind, rulesFor } from '../core/words';
 import { Button, Message } from './components';
+import { lessonHeight } from './placeBoard';
 import { GameCanvas } from './GameCanvas';
 import { placeOf } from './look';
 import { texts } from './pageTexts';
@@ -138,10 +139,14 @@ function Target({ target, meta, game }: { target: Rect; meta: GameMeta; game: Ga
     const put = (side: 'left' | 'top' | 'width' | 'height', value: number, total: number) => {
       style[side] = `${(value / total) * 100}%`;
     };
+    const wideBox = (across: number, room: number) => {
+      const height = lessonHeight(wide!, room);
+      return { width: (height * across) / room, height };
+    };
     let next = 0;
     const follow = () => {
       const { x, y, width, height } = game.target3d?.(target) ?? target;
-      const box = wide && parentElement?.closest('.stage-wide') ? { width: (wide.height * parentElement.clientWidth) / parentElement.clientHeight, height: wide.height } : view;
+      const box = wide && parentElement?.closest('.stage-wide') ? wideBox(parentElement.clientWidth, parentElement.clientHeight) : view;
       put('left', x, box.width);
       put('top', y, box.height);
       put('width', width, box.width);

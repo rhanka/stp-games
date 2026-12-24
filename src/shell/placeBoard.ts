@@ -1,5 +1,5 @@
 /** Where the box of a game, the buttons of its view and the message of the moment lie on the stage, in CSS pixels. */
-import type { GameShape } from '../core/contract';
+import type { GameShape, WideBox } from '../core/contract';
 
 export interface Size { readonly width: number; readonly height: number }
 
@@ -150,8 +150,19 @@ export function placeForHands(stage: Size, view: Size, column: Size | null = nul
 /** A screen held flat. A game with `meta.wide` then has the whole stage, and the bar of a round lies over its two upper corners. */
 export const WIDE = LARGE.wide;
 
-/** The box is the stage itself, `height` logical units high. `bar`: that of a round lies over it; that of a lesson stays above, with its sentence. */
-export function placeWide(stage: Size, height: number, column: Size | null = null, bar = true): Placed & { shape: GameShape } {
+/** CSS pixels of a unit: a lesson is not drawn larger. */
+const LARGE_ENOUGH = 1.25;
+/** Logical height of a wide box in a lesson, on a stage of `room` CSS pixels. */
+export const lessonHeight = ({ height, lesson = height }: WideBox, room: number): number => Math.min(height, Math.max(lesson, room / LARGE_ENOUGH));
+
+/** Of a stage, what the paper of a game that asks for a narrow one takes on a tablet. */
+const SLIM = 0.165;
+
+/**
+ * The box is the stage itself, `height` logical units high. `bar`: that of a round lies over it; that of a lesson stays above, with its sentence.
+ * `paper`: the width that the message has at the least, when the game asks for less than the usual one: its table then lies beside it.
+ */
+export function placeWide(stage: Size, height: number, column: Size | null = null, bar = true, paper?: number): Placed & { shape: GameShape } {
   const scale = stage.height / height;
   const top = bar ? BUTTON + GAP : 0;
   const said = bar ? top + CAPSULE.height + GAP : 0;
@@ -160,7 +171,7 @@ export function placeWide(stage: Size, height: number, column: Size | null = nul
     left: 0,
     top: 0,
     controls: column && { at: 'corner', left: stage.width - column.width, top },
-    message: { top: said, height: TOAST, width: Math.min(ASIDE_WHOLE, Math.max(ASIDE, stage.width * 0.24)) },
+    message: { top: said, height: TOAST, width: paper ? Math.max(paper, stage.width * SLIM) : Math.min(ASIDE_WHOLE, Math.max(ASIDE, stage.width * 0.24)) },
     shape: {
       width: stage.width / scale,
       height,
