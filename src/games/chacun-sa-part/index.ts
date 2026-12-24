@@ -59,7 +59,7 @@ const meta: GameMeta = {
   hands: 'one',
   view: VIEW,
   wide: WIDE,
-  categories: ['reflexion'],
+  categories: ['calcul'],
   // Only equal shares are served, and only a fraction of that length is accepted: neither a count of the pieces nor the numbers of the order are.
   educational: true,
   energy: 'calm',
