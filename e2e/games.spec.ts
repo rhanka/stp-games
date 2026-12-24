@@ -5,7 +5,7 @@ import { keyOf as imageKey } from '../src/shell/image';
 import { ids, KEPT, played as lists } from './catalogue';
 import { DRAWN_LIMIT, Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
-import { drafts, fullRounds, otherViews, phone, roundOf } from './games';
+import { drafts, fullRounds, keyRounds, otherViews, phone, roundOf } from './games';
 import { TEST_LIMIT } from './pace';
 import { drawnShare } from './pixels';
 import { runsOnce, WITNESS } from './selection';
@@ -115,13 +115,17 @@ test.describe('a still picture reaches the screen', () => {
   }
 });
 
-// « Belle » draws everything at each frame. A quarter of the pixels of the phone: a runner has no graphics card.
-test.describe('the most beautiful picture reaches the screen', () => {
+// « Belle » draws everything at each frame: all the others have to show nearly as much on the same screen. A quarter of the pixels of the phone: a
+// runner has no graphics card, and could not finish step 0 with all of them.
+test.describe('every step shows as much as the most beautiful one', () => {
   test.use({ ...devices.phone, deviceScaleFactor: 1 });
   for (const id of played.filter((id) => KEPT[id])) {
     test(id, async ({ page }) => {
       test.setTimeout(2 * TEST_LIMIT);
-      expect(await shareAt(page, id, 0)).toBeGreaterThan(DRAWN);
+      const shares: number[] = [];
+      for (const step of STEPS.keys()) shares.push(await shareAt(page, id, step));
+      expect(shares[0]).toBeGreaterThan(DRAWN);
+      for (const [step, share] of shares.entries()) expect(share, `step ${step}: ${shares.map((one) => one.toFixed(2)).join(', ')}`).toBeGreaterThan(Math.max(DRAWN, 0.6 * shares[0]));
     });
   }
 });
@@ -137,6 +141,21 @@ test.describe('full round', () => {
       await play(roundOf(page, driver));
       await driver.expectEnded();
       await driver.screenshot('end');
+    });
+  }
+});
+
+// A round of its own: the finger proves the arrows on the screen, and this one the keys.
+test.describe('full round by keys', () => {
+  test.use(devices.phone);
+  for (const [id, play] of keyRounds) {
+    if (!played.includes(id)) continue;
+    test(id, async ({ page }) => {
+      test.setTimeout(TEST_LIMIT);
+      const driver = new Driver(page, 'phone', id);
+      await driver.open(drafts);
+      await play(roundOf(page, driver));
+      await driver.expectEnded();
     });
   }
 });

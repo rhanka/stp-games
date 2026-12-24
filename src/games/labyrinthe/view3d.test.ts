@@ -125,6 +125,8 @@ describe('3D view', () => {
     for (const seed of [1, 2, 3, 4]) {
       const rounds = ['2d', '3d'].map((vue) => {
         const game = create(seed, vue);
+        // The first picture, on a device that is known: nobody has to wait.
+        if (vue === '3d') createRecordingRenderer3D(VIEW).record(game);
         const story: unknown[] = [];
         play(game, 120, () => story.push(game.status.value, game.score.value));
         return { story, outcome: game.outcome.value };

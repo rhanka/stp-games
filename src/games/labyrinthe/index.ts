@@ -8,6 +8,7 @@ import type { Skin } from './skin';
 import { texts, type Texts } from './texts';
 import { drawScene } from './view';
 import { createView3D } from './view3d';
+import { LOOK } from './wait';
 
 const meta: GameMeta = {
   id: 'labyrinthe',
@@ -65,8 +66,6 @@ const END_TIME = 1.2;
 /** Seconds a flower message stays up, long enough for a child to read it. */
 const NOTICE_TIME = 1.4;
 
-/** Seconds that the start of a round waits at the most, while the 3D view finds the pictures that the device can draw. */
-const LOOK = 2;
 /** Seconds before the end of a rest: more than a late frame can add to the clock of the round. */
 const NEARLY = 0.25;
 /** Seconds after which it is said: a firefly that leaves almost at once needs no word. */
@@ -108,7 +107,7 @@ function create(ctx: GameContext): GameInstance {
   let noticeUntil = -1;
 
   /** The 3D view still looks at the device, which can stop the pictures for a moment: nobody flies meanwhile. */
-  let looking = false;
+  let looking = solid !== null;
   let looked = 0;
   const waits = () => looking && looked < LOOK && world.phase === 'ready';
   /** The last way that was asked too early: the firefly takes it as soon as it can. */
@@ -258,7 +257,10 @@ function create(ctx: GameContext): GameInstance {
       else drawScene(r, world, pressed, layout, skin);
     },
     render3d: solid ? (r3) => {
-      looking = r3.settled === false;
+      const looks = r3.settled === false;
+      // It looks again after a lost WebGL context: with all its time. Known: not when the first look had run out of time without an answer.
+      if (looks && !looking) looked = 0;
+      looking = looks;
       steps = 0;
       solid.draw(r3);
       // The pictures become lighter while everybody is still: before the start, and in a rest until it is nearly over.
