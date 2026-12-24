@@ -194,6 +194,19 @@ it.each([[320, 568], [360, 640], [412, 915], [568, 320], [740, 360], [1280, 800]
   }
 });
 
+it('shows in the shelter what has really come in, after the page was loaded again', () => {
+  const game = start(undefined, { niveau: 'moyen' });
+  for (const place of [0, 5, 6, 1]) {
+    touch(game, place);
+    advance(game, 3);
+  }
+  const { home, things } = game.shown();
+  const back = start(game.saves.value, { niveau: 'moyen' }).shown();
+  expect(home.length).toBeGreaterThan(1);
+  expect(back.things).toEqual(things);
+  expect([...back.home].sort()).toEqual([...home].sort());
+});
+
 it('says that a kept round cannot be read, and starts another', () => {
   const game = start('abc|0');
   expect(game.status.value).toContain('abîmée');

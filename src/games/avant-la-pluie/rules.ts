@@ -160,7 +160,7 @@ export const written = ({ things, clouds, wind, swap, turns, seed }: Sky): strin
 
 /** What has come in, for a round that goes on: none is known in a prepared one. */
 export const broughtIn = ({ things, seed }: Sky, level: Level): string[] =>
-  (seed === 0 ? [] : skyOf(seed, level).things.filter((_, place) => things[place] === NONE));
+  (seed === 0 ? [] : skyOf(seed, level).things.filter((_, place) => things[place] === NONE).map((thing) => (thing === BLANKET ? FOLDED : thing)));
 
 /** The round of such a line; null when it cannot be one of this level. */
 export function read(line: string, { full }: Level): Sky | null {
