@@ -1,6 +1,7 @@
 /** The machines and those who drive them. Bodies are cut like folded metal: flat faces, sharp edges. Forward is -z, the ground is y = 0. */
 import { bake } from '../../gl3d/bake';
-import { lathe } from '../../gl3d/shapes';
+import { latheFaces, type Point2 } from '../../gl3d/faces';
+import { soup } from '../../gl3d/surfaces';
 import type { Color } from '../../gl/types';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import type { KartId, PilotId } from './state';
@@ -218,17 +219,23 @@ export const CHAINS: Readonly<Record<PilotId, { count: number; wide: number; tal
   croc: { count: 6, wide: 0.24, tall: 0.18, long: 0.18, colors: [hex(0x5a8f2c), hex(0x4a7a22)], y: 0.62, z: 0.42, drop: -0.12 },
 };
 
+/** The mesh of `lathe`, without what a finger needs: nobody touches a wheel, and the game does not download the rest of `shapes.ts`. */
+function turned(profile: readonly Point2[], sides: number) {
+  const { points, indices } = latheFaces(profile, sides);
+  return soup(points.flatMap((point) => point.slice(0, 3)), points.flatMap((point) => point.slice(3)), indices);
+}
+
 /** A tyre of radius 1 and width 1, along x. `light`: a quarter of the triangles, for a machine that is far away and for a slow device. */
 export function drawWheel(r3: Renderer3D, light = false): void {
   const sides = light ? 9 : 18;
   r3.still(light ? 'wheel-light' : 'wheel', bake, (into) => {
     into.rotateZ(Math.PI / 2);
     into.material('rubber');
-    into.mesh(lathe(light ? [[0.62, -0.5], [1, -0.42], [1, 0.42], [0.62, 0.5]] : [[0.62, -0.5], [0.88, -0.5], [1, -0.34], [1, 0.34], [0.88, 0.5], [0.62, 0.5]], sides), 0, 0, 0, hex(0x262a38));
+    into.mesh(turned(light ? [[0.62, -0.5], [1, -0.42], [1, 0.42], [0.62, 0.5]] : [[0.62, -0.5], [0.88, -0.5], [1, -0.34], [1, 0.34], [0.88, 0.5], [0.62, 0.5]], sides), 0, 0, 0, hex(0x262a38));
     // A pale line on the side of the tyre: the wheel reads on a dark road.
-    if (!light) for (const side of [-1, 1]) into.mesh(lathe([[0.7, -0.012], [0.8, -0.012], [0.8, 0.012], [0.7, 0.012], [0.7, -0.012]], sides), 0, side * 0.505, 0, hex(0xc9d2ea));
+    if (!light) for (const side of [-1, 1]) into.mesh(turned([[0.7, -0.012], [0.8, -0.012], [0.8, 0.012], [0.7, 0.012], [0.7, -0.012]], sides), 0, side * 0.505, 0, hex(0xc9d2ea));
     into.material('steel');
-    into.mesh(lathe([[0, -0.36], [0.62, -0.42], [0.62, 0.42], [0, 0.36]], light ? 5 : 9), 0, 0, 0, hex(0x8a93ab));
+    into.mesh(turned([[0, -0.36], [0.62, -0.42], [0.62, 0.42], [0, 0.36]], light ? 5 : 9), 0, 0, 0, hex(0x8a93ab));
     // Five spokes: one sees that it turns.
     for (let i = 0; i < (light ? 3 : 5); i++) {
       into.push();
