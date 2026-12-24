@@ -30,7 +30,7 @@ describe('degringolade', () => {
       advance(game, 0.1);
       game.input({ type: 'action', action: (turn % 2 ? 'left' : 'right'), phase: 'up' });
     }
-    expect(game.outcome.value?.message).toMatch(/^Tu finis .*Vesper, ton rival, est (derrière|devant) toi\.$/);
+    expect(game.outcome.value?.message).toMatch(/^Tu finis .*Vesper, ton rival, est (derrière|devant) toi\. Ce temps ne peut pas être gardé ici\.$/);
   }, 60_000);
 
   it.each(['paris', 'paris1900', 'cartoon', 'today', 'plage', 'jungle', 'col'])('draws within the budget all along a lap of %s, and nothing that is not a number', (circuit) => {
@@ -50,6 +50,12 @@ describe('degringolade', () => {
     expect(most.triangles).toBeLessThanOrEqual(60_000);
   });
 
+  it('offers the same choices in the same order as before the lists came from the texts', () => {
+    const values = Object.fromEntries(module.meta.options!.map(({ id, choices }) => [id, choices.map(({ value }) => value).join(' ')]));
+    expect(values).toEqual({ circuit: 'paris plage jungle paris1900 cartoon today col', vitesse: 'nuit normal fou', tours: '1 3', pilote: 'nox vesper bison moka suie remi croc', bolide: 'lame frelon bulldog comete', boutons: 'droite gauche' });
+    for (const key of ['circuits', 'levels', 'laps', 'pilots', 'karts', 'sides'] as const) expect(Object.keys(en[key])).toEqual(Object.keys(fr[key]));
+  });
+
   it('says the rival and the time of the race before, in both languages, not only on the picture', () => {
     const store = new Map([['stp-games.degringolade', '{"version":1,"best":{"paris/fou/1":{"time":61.5,"kart":"lame","pilot":"nox","trace":"000"}}}']]);
     vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) });
@@ -59,7 +65,18 @@ describe('degringolade', () => {
     for (let i = 0; i < 600 && !game.outcome.value; i++) advance(game, 0.5);
     expect(game.written?.value).toBe(false);
     expect(game.outcome.value?.message).toMatch(/Rémi, ton rival, .* Ancienne course : 1:01,5\.$/);
+    // Where nothing can be written, it is said.
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => { throw new Error('full'); } });
+    const lost = start({ vitesse: 'fou', tours: '1' });
+    for (let i = 0; i < 600 && !lost.outcome.value; i++) advance(lost, 0.5);
+    expect(lost.outcome.value?.message).toContain(fr.unkept);
     vi.unstubAllGlobals();
+    // A lesson has no rival.
+    const lesson = module.create(createTestContext({ meta: module.meta, prepared: 'route', options: { vitesse: 'fou', tours: '1' } }));
+    expect(lesson.status.value).toBe(fr.ready);
+    for (let i = 0; i < 600 && !lesson.outcome.value; i++) advance(lesson, 0.5);
+    expect(lesson.outcome.value?.message).toMatch(/^Tu finis /);
+    expect(lesson.outcome.value?.message).not.toContain('rival');
     expect(en.duel('Vesper', true)).toBe('Vesper, your rival, is behind you.');
     expect(en.duel('Vesper', false)).toBe('Vesper, your rival, is ahead of you.');
   }, 60_000);

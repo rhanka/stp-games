@@ -7,7 +7,7 @@ import type { Renderer3D } from '../../gl3d/types';
 import { CHAINS, drawMachine, drawMachineAlive, drawWheel, LOOKS, PIPE, PIPES, WHEELS } from './karts3d';
 import { rivalOf } from './rivals';
 import { clamp, createDice, type Dice, roll } from './maths';
-import { type Kart, LEVELS, type Race, type RaceEvent } from './state';
+import { type Kart, LEVELS, type Race, type RaceEvent, stageOf } from './state';
 import { hex, paint, Solid } from './solid';
 import { armOf, FOAM, LANES } from './things';
 import type { Part } from './world';
@@ -137,7 +137,7 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
       spark(show, track, kart, pose.nose, chance() < 0.5 ? -0.8 : 0.8, 0.15, 1.1, (chance() - 0.5) * 4, 1 + chance() * 2, speed * 0.75, 0.3 + chance() * 0.25, 0.2 + chance() * 0.25, dust, 0);
     }
     if (kart.slide !== 0 && !kart.air) {
-      const stage = kart.charge < 0.55 ? 0 : kart.charge < 1.35 ? 1 : kart.charge < 2.35 ? 2 : 3;
+      const stage = stageOf(kart.charge);
       const count = stage === 0 ? (chance() < 0.4 ? 1 : 0) : i === seat ? stage + 1 : 1;
       for (let n = 0; n < count; n++) {
         const outer = chance() < 0.72 ? -kart.slide : kart.slide;

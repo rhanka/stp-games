@@ -112,6 +112,24 @@ describe('race', () => {
     for (const [level, speed] of [['normal', 16], ['normal', 28], ['nuit', 34], ['fou', 60]] as const) expect(perMetre(level, speed) / right, `${level} ${speed}`).toBeCloseTo(1, 2);
   });
 
+  it('charges twice as fast under the power of Vesper, for a computer as for a person', () => {
+    const charged = (special: number, person: boolean) => {
+      const race = raceOf(1);
+      race.time = 5;
+      const [kart, mind] = [race.karts[5], race.minds[5]];
+      Object.assign(kart, { s: 20, vs: 35, slide: 1, spent: true, special });
+      Object.assign(mind, { slide: true, goal: 9 });
+      const command = person ? { ...none(), pull: 100, slide: true } : null;
+      step(race, race.karts.map((_, i) => (i === 5 ? command : null)));
+      return kart.charge;
+    };
+    expect(raceOf(1).karts[5].pilot).toBe('vesper');
+    for (const person of [false, true]) {
+      expect(charged(0, person)).toBeGreaterThan(0);
+      expect(charged(3, person) / charged(0, person)).toBeCloseTo(2, 6);
+    }
+  });
+
   it('starts one slide for each pull: a button held down is not a second one', () => {
     const race = alone(1.5, none);
     let slides = 0;

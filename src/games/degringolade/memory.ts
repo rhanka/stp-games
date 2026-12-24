@@ -2,6 +2,8 @@
 import { type KartId, KARTS, LAPS, type Level, type PilotId, PILOTS } from './state';
 
 export const KEY = 'stp-games.degringolade';
+/** Where a text that nobody can read is put aside, once and as it was, before a new list begins. */
+export const ASIDE = `${KEY}.unread`;
 const VERSION = 1;
 /** Seconds between two marks of a trace. */
 export const MARK = 0.2;
@@ -22,30 +24,40 @@ function isBest(value: unknown): value is Best {
     && typeof trace === 'string' && trace.length % 3 === 0 && trace.length < 60_000 && !/[^\u0030-\u01c0]/.test(trace);
 }
 
-/** All that is kept, with what is not understood. Throws when nothing of it can be read. */
-function readAll(): { version: number; best: Record<string, unknown> } {
-  const data = JSON.parse(localStorage.getItem(KEY) ?? `{"version":${VERSION},"best":{}}`);
-  if (data?.version !== VERSION || !data.best || typeof data.best !== 'object' || Array.isArray(data.best)) throw new Error('unknown');
-  return data;
+/** All that is kept, with what is not understood in it. `broken` is a text that nobody can read. That of a later version is not ours: it throws. */
+function readAll(): { data: { version: number; best: Record<string, unknown> }; broken?: string } {
+  const text = localStorage.getItem(KEY);
+  let data;
+  try {
+    data = JSON.parse(text ?? '');
+  } catch {
+    // Broken, or nothing yet.
+  }
+  if (data?.version > VERSION) throw data;
+  if (data?.version === VERSION && data.best && typeof data.best === 'object' && !Array.isArray(data.best)) return { data };
+  return { data: { version: VERSION, best: {} }, broken: text ?? undefined };
 }
 
 export function bestOf(circuit: string, level: Level, laps = LAPS, before = false): Best | null {
   try {
-    const best = readAll().best[keyOf(circuit, level, laps, before)];
+    const best = readAll().data.best[keyOf(circuit, level, laps, before)];
     return isBest(best) ? best : null;
   } catch {
     return null;
   }
 }
 
-/** Writes its own key and nothing else: an entry that is not understood stays as it is, and a text that cannot be read is never written over. */
-export function saveBest(circuit: string, level: Level, best: Best, laps = LAPS): void {
+/** Writes its own key and nothing else: an entry that is not understood stays as it is. False when nothing can be written here. */
+export function saveBest(circuit: string, level: Level, best: Best, laps = LAPS): boolean {
   try {
-    const data = readAll();
+    const { data, broken } = readAll();
+    if (broken !== undefined && localStorage.getItem(ASIDE) === null) localStorage.setItem(ASIDE, broken);
     data.best[keyOf(circuit, level, laps)] = best;
     localStorage.setItem(KEY, JSON.stringify(data));
+    return true;
   } catch {
-    // No room, no storage, or a text that is not ours: the race was run all the same.
+    // No room, no storage, or the text of a later version: the race was run all the same.
+    return false;
   }
 }
 
