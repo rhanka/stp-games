@@ -95,9 +95,11 @@ export interface Layout {
   readonly path: PathPage;
 }
 
+/** Seven of them are 44 px wide on a phone of 360 px, with less between them. */
 const across = (count: number, y: number): Rect[] => {
-  const width = (ROW.width - (count - 1) * GAP) / count;
-  return Array.from({ length: count }, (_, i) => ({ x: ROW.x + i * (width + GAP), y, width, height: ROW.height }));
+  const gap = count > 6 ? GAP / 2 : GAP;
+  const width = (ROW.width - (count - 1) * gap) / count;
+  return Array.from({ length: count }, (_, i) => ({ x: ROW.x + i * (width + gap), y, width, height: ROW.height }));
 };
 const kept = (make: (count: number) => readonly Rect[]) => {
   const known: (readonly Rect[])[] = [];
@@ -125,13 +127,25 @@ const TALL = 52;
 const LOW = { round: { key: 70, letter: 19, most: 260, strip: 164 }, lesson: { key: 87, letter: 24, most: 300, strip: 204 } } as const;
 /** Two words fit beside each other in it. */
 const LOW_SIDE = 214;
+/** Of a button in a round, when four rows of them share the room under the capsule: 44 px on 568 x 320. */
+const LEAST = 68.5;
 const LOW_PAGE = { columns: 6, pitch: 70, note: 108 };
 
-function lowLayout({ width, height, wide, over }: GameShape, size: number, side: number, { key, letter, strip }: (typeof LOW)[keyof typeof LOW], words: readonly string[]): Layout {
+/** The first of three in a row, and one button as wide as the two others. */
+const beside = ([one, two, three]: readonly Rect[]): Rect[] => [one, { ...two, width: three.x + three.width - two.x }];
+
+function lowLayout({ width, height, wide, over }: GameShape, size: number, side: number, { key, letter, strip }: (typeof LOW)[keyof typeof LOW], words: readonly string[], count: number): Layout {
+  // The foot of the capsule, where the message is not while a hint is shown.
+  const under = over.left * (2 / 3);
+  // Two brushes: a row, then two rows of buttons. More of them: three in a row, and four rows in all.
+  const many = count > 2;
+  const gap = many ? Math.min(GAP, (height - under - 4 * LEAST) / 4) : GAP;
+  const tall = many ? Math.min(key, (height - under - 4 * gap) / 4) : key;
+  const foot = height - (many ? gap : EDGE);
   const row = (up: number, ...shares: number[]): Rect[] => {
     let x = EDGE;
     return shares.map((share) => {
-      const box = { x, y: height - EDGE - up * (key + GAP) + GAP, width: (side - (shares.length - 1) * GAP) * share, height: key };
+      const box = { x, y: foot - up * (tall + gap) + gap, width: (side - (shares.length - 1) * GAP) * share, height: tall };
       x += box.width + GAP;
       return box;
     });
@@ -142,16 +156,20 @@ function lowLayout({ width, height, wide, over }: GameShape, size: number, side:
   const middle = (EDGE + side + EDGE + width - strip) / 2;
   const across = width - strip - side - 2 * EDGE;
   const [close] = row(1, 1);
-  // Under the capsule, where the message is not while a hint is shown.
-  const top = over.left * (2 / 3) + GAP;
+  const top = under + GAP;
+  const thirds = [1 / 3, 1 / 3, 1 / 3];
+  const three = many ? [...row(4, ...thirds), ...row(3, ...thirds)] : [];
+  // A seventh brush, the cross, is beside the hint. The arrow that takes a move back is then without its word.
+  const seven = count > 6;
+  const [cross, hint, undo, path] = seven ? [2, 1].flatMap((up) => beside(row(up, ...thirds))) : [];
+  const brushes = many ? [...three, ...(seven ? [cross] : [])].slice(0, count) : row(3, ...(words.length === 2 ? rooms.map((room) => room / all) : [0.5, 0.5]));
   const sheetWidth = LOW_PAGE.columns * LOW_PAGE.pitch + 8;
   const sheet = { x: middle - sheetWidth / 2, y: 2, width: sheetWidth, height: height - 4 };
   return {
     ...placedAt({ width, height, wide }, size, middle, across), letter,
-    // One row: more than two brushes would need another place.
-    brushes: kept((count) => row(3, ...(count === words.length ? rooms.map((room) => room / all) : Array.from({ length: count }, () => 1 / count)))),
-    buttons: [...row(2, 0.53, 0.47), close],
-    panel: { x: EDGE, y: top, width: side, height: height - EDGE - top - key - GAP },
+    brushes: () => brushes,
+    buttons: seven ? [undo, hint, path] : [...row(2, 0.53, 0.47), close],
+    panel: { x: EDGE, y: top, width: side, height: close.y - GAP - top },
     panelButtons: row(1, 0.5, 0.5),
     hintSize: letter,
     path: {
@@ -171,8 +189,8 @@ function placedAt({ width, height, wide }: Pick<GameShape, 'width' | 'height' | 
   };
 }
 
-/** `words`: of the brushes, in the order of the screen. */
-export function layoutFor(shape: GameShape, words: readonly string[] = []): Layout {
+/** `words`: of the brushes, in the order of the screen, when there are two. `count`: how many brushes. */
+export function layoutFor(shape: GameShape, words: readonly string[] = [], count = 2): Layout {
   const { width, height, wide, over } = shape;
   if (!wide) return UPRIGHT;
   const size = Math.min(height - 2 * EDGE, width - 2 * SIDE);
@@ -181,7 +199,7 @@ export function layoutFor(shape: GameShape, words: readonly string[] = []): Layo
     const own = over.left > 0 ? LOW.round : LOW.lesson;
     const whole = height - 2 * EDGE;
     const room = Math.min(own.most, width - own.strip - whole - 2 * EDGE);
-    if (room >= LOW_SIDE) return lowLayout(shape, whole, room, own, words);
+    if (room >= LOW_SIDE) return lowLayout(shape, whole, room, own, words, count);
   }
   const side = Math.min(MOST, (width - size) / 2 - 2 * EDGE);
   const [left, right] = [EDGE, width - EDGE - side];
