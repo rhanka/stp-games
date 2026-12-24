@@ -6,7 +6,7 @@ import { BALLS } from '../kit';
 import { compile, createSim, distance, GATE, type Rail, type World } from '../physics';
 import { createRound } from '../rules';
 import { TABLE_NAMES, TABLES } from '../tables';
-import { ORIGIN, UNIT } from '../view2d';
+import { ORIGIN, UNIT } from '../place';
 import { statesOf } from './check';
 import { flatView, solidView } from './parts';
 import { apart, drawn, DRAWN, onFloor, openScene } from './space';
@@ -88,8 +88,10 @@ describe.each(TABLE_NAMES)('%s', (name) => {
       const { x, z, nx, nz, half } = ways[2 * rail.sides[0].length - 3];
       const up = r - 0.3;
       for (const across of [-half, -half / 2, 0, half / 2, half]) expect(room(x - nz * up + nx * across, z + nx * up + nz * across, r), 'at the end').toBeLessThanOrEqual(r + 0.08);
-      // The walls of the table under the boards that climb: a little more room than at the end, for the slope that they need.
+      // The walls of the table under the boards that climb: a little more room than at the end, for the slope that they need. The boards that come down have no walls of their
+      // own, and may pass over those between two lanes, which are drawn from the floor.
       const climb = climbOf(rail);
+      for (const side of rail.sides.slice(0, 2)) expect(2 * side.length - 2, 'walls under the boards that climb only').toBeLessThanOrEqual(climb.length);
       const wrong = (TABLES[name].walls ?? []).filter(({ floor }) => !floor).flatMap(({ p }) => along(p)).filter(([px, pz]) => room(px, pz, r) > r + 0.16 && climb.some((way) => {
         const [across, down] = [(px - way.x) * way.nx + (pz - way.z) * way.nz, (px - way.x) * way.nz - (pz - way.z) * way.nx];
         return Math.abs(down) < 0.12 && Math.abs(across) < way.half;
@@ -102,8 +104,7 @@ describe.each(TABLE_NAMES)('%s', (name) => {
     if (!ramps.length) return;
     const near = onFloor(drawn(solidView(createRound(world, 1)), openScene(level)), 0, 0.8, 0.4);
     for (const rail of ramps) {
-      const under = boards(rail);
-      const chains = [...rail.sides, ...(TABLES[name].walls ?? []).filter(({ p, id, floor }) => !id && !floor && along(p).some(([x, z]) => under(x, z, 0.36) < 0.9)).map(({ p }) => p)];
+      const chains = [...rail.sides, ...(TABLES[name].walls ?? []).filter(({ id, floor }) => !id && !floor).map(({ p }) => p)];
       const missing: string[] = [];
       // At a third of the height of the ball; the first boards lie lower than that, with their rail.
       for (const chain of chains) for (const [x, z] of along(chain)) if (Math.min(...near(x, z).map((t) => apart(t, x, 0.24, z)), 9) > 0.2) missing.push(`${x.toFixed(1)} ${z.toFixed(1)}`);
@@ -135,33 +136,41 @@ describe.each(TABLE_NAMES)('%s', (name) => {
         if (i === last) continue; // the edge itself
         const hidden = hides(pts[i][0], pts[i][2]);
         if (i < last) expect(hidden, `${i} of ${last}`).toBeGreaterThan(0.8);
-        else expect(hidden, `${i} of ${last}`).toBeLessThan(0.6);
+        else if (i % 2) expect(hidden, `${i} of ${last}`).toBeCloseTo(0.5, 5); // the others are on the seam of two pieces
       }
     }
   });
 
-  it('shows a ball under its ramp soft, through the planks, and one on it or beside it whole', () => {
+  it.each(DRAWN)('shows a ball under its ramp dark and soft, through the planks, and one on it, beside it or at its mouth whole: %s', (level) => {
     for (const rail of ramps) {
       const round = createRound(world, 1);
       const view = solidView(round);
-      const scene = openScene();
-      /** How strong the strongest picture of the ball is, that nearest to the eye: the last one drawn. */
-      const strength = (put: () => void) => {
+      const scene = openScene(level);
+      /** Red, green, blue and strength of the picture of the ball that lies nearer to the eye. */
+      const nearer = (put: () => void) => {
         round.sim.balls.length = 0;
         put();
         view.before();
         scene.reset();
         view.render(scene, null);
         return scene.batches.flatMap(({ mesh, data, count, translucent }) => (translucent && BALLS.some((one) => one === mesh)
-          ? Array.from({ length: count }, (_, i) => data[i * INSTANCE_FLOATS + 19]) : []));
+          ? Array.from({ length: count }, (_, i) => [...data.subarray(i * INSTANCE_FLOATS + 16, i * INSTANCE_FLOATS + 20)]) : []));
       };
       const climb = climbOf(rail);
-      const { x, z } = climb.find(({ y }) => y > 0.95)!;
-      const under = strength(() => round.sim.add({ x, z }));
-      const over = strength(() => Object.assign(round.sim.add({ x, z }), { rail, i: 20, s: rail.s[20], y: rail.pts[20][1], x: rail.pts[20][0], z: rail.pts[20][2] }));
+      const { x, z, nx, nz } = climb.find(({ y }) => y > 0.95)!;
+      const under = nearer(() => round.sim.add({ x, z }));
+      const over = nearer(() => Object.assign(round.sim.add({ x, z }), { rail, i: 20, s: rail.s[20], y: rail.pts[20][1], x: rail.pts[20][0], z: rail.pts[20][2] }));
       expect(under).toHaveLength(1);
-      expect(under[0]).toBeLessThanOrEqual(0.5);
-      expect(over).toEqual([0.75]);
+      expect(under[0][3]).toBeCloseTo(0.5, 5);
+      expect(Math.max(...under[0].slice(0, 3))).toBeLessThan(0.3);
+      expect(over).toHaveLength(1);
+      expect(over[0][3]).toBe(0.75);
+      expect(Math.min(...over[0].slice(0, 3))).toBeGreaterThan(0.5);
+      // Its middle well outside the planks, then where it gets on: nothing changes when it leaves the floor. Far from the eye only: nearer, it has no second picture.
+      const { x: footX, z: footZ } = climb[0];
+      for (const [px, pz] of [[x + nx * 0.75, z + nz * 0.75], [x - nx * 0.75, z - nz * 0.75], [footX, footZ]]) {
+        for (const one of nearer(() => round.sim.add({ x: px, z: pz }))) expect(one).toEqual(over[0]);
+      }
     }
   });
 

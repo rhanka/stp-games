@@ -7,9 +7,9 @@ import type { Round, RoundEvent } from './rules';
 const STORY: Readonly<Partial<Record<RoundEvent['type'], SoundEffect>>> = { told: 'step', step: 'step', goal: 'pickup', lost: 'error' };
 const HITS: Readonly<Partial<Record<PartKind, SoundEffect>>> = { bumper: 'bump', sling: 'bump', target: 'tap', drop: 'tap', door: 'tap' };
 /** The strongest first: a goal that is hit says that it is a goal. */
-const ORDER: readonly SoundEffect[] = ['step', 'dive', 'splash', 'pickup', 'error', 'bump', 'tap'];
+const ORDER: readonly SoundEffect[] = ['step', 'dive', 'splash', 'whistle', 'bell', 'pickup', 'error', 'bump', 'tap'];
 
-/** Call the result after each update of the round. `own`: the parts that have a sound of their table, when they are hit or at the end of the rail. */
+/** Call the result after each update of the round. `own`: the parts that have a sound of their table, when they are hit, when a hole takes the ball, or at the end of the rail. */
 export function createSounds(play: GameContext['sound'], round: Round, kindOf: (id: string) => PartKind | undefined, own: TablePart['sounds'] = {}): () => void {
   const { sim, events } = round;
   const risen = [false, false];
@@ -23,7 +23,7 @@ export function createSounds(play: GameContext['sound'], round: Round, kindOf: (
     if (events.length === 0 && sim.events.length === 0) return;
     const heard = new Set(events.map(({ type }) => STORY[type]));
     for (const { type, id } of sim.events) {
-      if (type === 'hit' || type === 'arrive') heard.add(own[id]);
+      if (type === 'hit' || type === 'catch' || type === 'arrive') heard.add(own[id]);
       const kind = type === 'hit' ? kindOf(id) : undefined;
       if (kind) heard.add(HITS[kind]);
     }

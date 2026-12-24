@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InputEvent } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press, STEP, testTheme } from '../../core/testing';
+import { createSession } from '../../core/session';
 import { createTutorial } from '../../core/tutorial';
 import { rulesFor } from '../../core/words';
 import { luminance } from '../../gl/color';
@@ -9,6 +10,7 @@ import { project } from '../../gl3d/picking';
 import { RecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3, Vec3 } from '../../gl3d/types';
 import { prepareCover } from '../../shell/catalogue/cover';
+import { FLAT } from './part';
 import { compile } from './physics';
 import { createRound } from './rules';
 import { TABLE_NAMES, TABLES } from './tables';
@@ -98,7 +100,7 @@ describe('the options', () => {
   it('names three levels, and offers only stories that are ready', () => {
     const labels = (id: string) => meta.options!.find((option) => option.id === id)?.choices.map(({ label }) => label);
     expect(labels('niveau')).toEqual(['Facile', 'Moyen', 'Difficile']);
-    expect(labels('table')).toEqual(['L’Île au trésor', 'Vingt mille lieues sous les mers']);
+    expect(labels('table')).toEqual(['L’Île au trésor', 'Vingt mille lieues sous les mers', 'Le Tour du monde en 80 jours']);
     expect(meta).toMatchObject({ fingers: 2 });
     expect(meta.rules.at(-2)).toMatch(/^Facile et Moyen : un bon tir se courbe/);
     expect(rulesFor(meta.rules, 'keys').at(-1)).toMatch(/^Au clavier, la touche V/);
@@ -239,11 +241,12 @@ describe('the tutorial', () => {
   });
   /** What each step points at, on the table: launcher, flippers, the ball on the flipper, the middle. */
   const THINGS: readonly Vec3[] = [[4.6, 0.3, 20.6], [-2.3, 0.3, 18.8], [1.6, 0.3, 18.8], [-4.2, 0.4, 12.4], [0, 0, 10]];
-  /** Where the first goal of the second table is: the dome of iron. */
-  const DOME: Vec3 = [-0.25, 0.5, 4.6];
+  /** Where the first goal of the other tables is: the dome of iron, the stamp in the middle. */
+  const GOALS: Readonly<Record<string, Vec3>> = { 'vingt-mille-lieues': [-0.25, 0.5, 4.6], 'tour-du-monde': [-0.53, 0.4, 5.41] };
   it.each(everyTable([[0, 'down'], [1, 'none'], [2, 'none'], [3, 'none'], [4, 'up']] as const))('points at the thing of the step %i where it is seen in 3D, and a finger on it (%s) completes the step: %s', (index, slide, table) => {
     const isOwn = index === 3 && table !== READY[0].value;
-    const thing = isOwn ? DOME : THINGS[index];
+    const goal = GOALS[table];
+    const thing = isOwn ? goal : THINGS[index];
     const { target } = meta.tutorial![index];
     for (const free of [undefined, { x: -20, y: -60, width: 400, height: 760 }]) {
       const { tutorial, run, send } = at(index, table);
@@ -276,7 +279,7 @@ describe('the tutorial', () => {
       const flat = game.target3d!(target!);
       expect(flat === null).toBe(!isOwn);
       if (flat) {
-        const [px, py] = [180 + 26 * DOME[0], 18 + 26 * DOME[2]];
+        const [px, py] = [180 + 26 * goal[0], 18 + 26 * goal[2]];
         expect(px > flat.x && px < flat.x + flat.width && py > flat.y && py < flat.y + flat.height).toBe(true);
       }
       tutorial.stop();
@@ -314,6 +317,108 @@ describe('the two views', () => {
     if (game.view!.shown.value !== '2d') new RecordingRenderer3D(meta.view).record(game);
     return flat.calls.length;
   };
+
+  describe('while the file of the flat view is on its way', () => {
+    const make = FLAT.make;
+    beforeEach(() => { FLAT.make = undefined; });
+    beforeEach(() => { vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+    afterEach(() => { FLAT.make = make; vi.restoreAllMocks(); });
+    /** A round whose file comes, or is refused, when the test says it. */
+    const onItsWay = () => {
+      const asked: { resolve(): void; reject(): void }[] = [];
+      const later = () => new Promise<void>((resolve, reject) => asked.push({ resolve: () => { FLAT.make = make; resolve(); }, reject: () => reject(new Error('no connection')) }));
+      const settle = () => new Promise((resolve) => setTimeout(resolve));
+      return { later, asked, settle };
+    };
+    const waiting = (vue: string) => {
+      const way = onItsWay();
+      return { ...way, game: module.create({ ...createTestContext({ meta, options: { vue }, seed: 4 }), later: way.later }) };
+    };
+
+    it('holds a round that starts in 2D until it is there, its ball and its clock, and asks again only when told to', async () => {
+      const { later, asked, settle } = onItsWay();
+      const spent: number[] = [];
+      const policy = { refusal: () => null, record() {}, spend: (_: string, seconds: number) => { spent.push(seconds); return null; } };
+      const session = createSession({ ...module, later }, { policy, seed: () => 4 });
+      session.start({ vue: '2d' });
+      const { game } = session.state.peek() as { game: Game };
+      const launch = () => { for (const phase of ['down', 'up'] as const) session.input({ type: 'action', action: 'primary', phase }); };
+      const play = (seconds: number) => { for (let n = 0; n < seconds * 60; n++) session.tick(STEP); };
+      const before = game.status.value;
+      const { late } = game.view!;
+      expect(late!.value).toEqual({ phase: 'coming', held: true });
+      launch();
+      play(3);
+      expect(both(game)).toBe(0);
+      asked[0].reject();
+      await settle();
+      expect(late!.value).toEqual({ phase: 'failed', held: true });
+      expect(game.view!.shown.value).toBe('2d'); // perhaps the only view of this device
+      launch();
+      play(3);
+      expect([game.status.value, asked.length, spent]).toEqual([before, 1, []]);
+      game.view!.ask!();
+      expect(late!.value).toEqual({ phase: 'coming', held: true });
+      expect(asked).toHaveLength(2);
+      asked[1].resolve();
+      await settle();
+      expect(late!.value).toBeNull();
+      play(0.1);
+      expect(both(game)).toBeGreaterThan(0);
+      expect(game.status.value).toBe(before); // no launch was kept
+      launch();
+      play(2);
+      expect(game.status.value).not.toBe(before);
+      expect(spent.length).toBeGreaterThan(0);
+    });
+
+    it('lets the player leave the wait for 3D', async () => {
+      const { game, asked, settle } = waiting('2d');
+      game.view!.turn({ key: 'switch', phase: 'down' });
+      expect([game.view!.shown.value, game.view!.late!.value]).toEqual(['3d', null]);
+      asked[0].reject();
+      await settle();
+      expect(game.view!.late!.value).toBeNull(); // nobody waits for it
+      const before = game.status.value;
+      press(game, 'primary');
+      advance(game, 2);
+      expect(game.status.value).not.toBe(before);
+    });
+
+    it('goes on in 3D when the player asks for 2D too early, then crosses', async () => {
+      const { game, asked, settle } = waiting('3d');
+      const twin = open({}, 4);
+      for (const one of [game, twin]) press(one, 'primary');
+      game.view!.turn({ key: 'switch', phase: 'down' });
+      for (const one of [game, twin]) advance(one, 2);
+      expect([game.status.value, game.score.value]).toEqual([twin.status.value, twin.score.value]);
+      expect(game.view!.late!.value).toEqual({ phase: 'coming', held: false });
+      asked[0].resolve();
+      await settle();
+      advance(game, 0.5);
+      expect(game.view!.shown.value).toBe('2d');
+      expect(both(game)).toBeGreaterThan(0);
+    });
+
+    it('stays in 3D when it is refused', async () => {
+      const { game, asked, settle } = waiting('3d');
+      game.view!.turn({ key: 'switch', phase: 'down' });
+      asked[0].reject();
+      await settle();
+      advance(game, 1);
+      expect(game.view!.shown.value).toBe('3d');
+      expect(game.view!.late!.value).toEqual({ phase: 'failed', held: false });
+      game.view!.turn({ key: 'switch', phase: 'down' });
+      expect(asked).toHaveLength(2);
+    });
+
+    it('says nothing to a round in 3D that has asked for nothing', async () => {
+      const { game, asked, settle } = waiting('3d');
+      asked[0].reject();
+      await settle();
+      expect(game.view!.late!.value).toBeNull();
+    });
+  });
 
   it('opens in 3D, and goes to 2D and back without a change in the round', () => {
     const [still, moving] = [open({}, 4), open({}, 4)];

@@ -31,7 +31,7 @@ export type InputEvent =
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
 /** Every sound doubles something visible: nothing is told by the sound alone. */
-export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step' | 'pop' | 'warn' | 'dive' | 'splash' | 'low' | 'middle' | 'high';
+export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step' | 'pop' | 'warn' | 'dive' | 'splash' | 'whistle' | 'bell' | 'low' | 'middle' | 'high';
 
 export interface GameMeta {
   id: string;                       // equals the directory name
@@ -107,6 +107,13 @@ export interface GameShape {
   readonly over: { readonly left: number; readonly right: number };
 }
 
+/** A flat view whose file, later.ts, is not there yet. */
+export interface LateView {
+  readonly phase: 'coming' | 'failed';
+  /** Nothing else can be shown: the round waits, with its clock. Else it goes on in 3D. */
+  readonly held: boolean;
+}
+
 /** A game that goes from 3D to 2D and back inside the round. It always has a `render3d`, called only while 3D is shown. */
 export interface GameView {
   readonly shown: ReadonlySignal<ShownView>;
@@ -115,6 +122,10 @@ export interface GameView {
   turn(event: ViewEvent): void;
   /** Shows a view at once, for instance when 3D cannot start. */
   show(view: '2d' | '3d'): void;
+  /** For a flat view in later.ts: what is said while the player waits for it, or once it has not come. Null: nothing to say. */
+  readonly late?: ReadonlySignal<LateView | null>;
+  /** Asks for the flat view again. */
+  ask?(): void;
 }
 
 /** The step of a round, all the time on screen: "Le fortin", 26 characters at most, and "2/4". A new object only when one of them changes. */

@@ -1,6 +1,7 @@
+import { spoken } from '../../../core/i18n';
 import type { Story } from '../texts';
 
-export const FR: Story = {
+export const fr: Story = {
   title: 'Vingt mille lieues sous les mers', from: 'D’après Jules Verne, 1870',
   steps: {
     monster: { name: 'Le monstre des mers', goal: ['Frappe ses écailles : est-ce un animal ?', 'C’est du fer ! Entre par l’écoutille.'], done: 'Le Nautilus plonge. Regarde par la vitre !' },
@@ -11,7 +12,7 @@ export const FR: Story = {
   told: 'Te revoilà à l’air libre : à toi de tout raconter !',
 };
 
-export const EN: Story = {
+export const en: Story = {
   title: 'Twenty Thousand Leagues Under the Seas', from: 'After Jules Verne, 1870',
   steps: {
     monster: { name: 'The sea monster', goal: ['Knock on its scales: is it an animal?', 'It is iron! Go in through the hatch.'], done: 'The Nautilus dives. Look through the window!' },
@@ -21,3 +22,5 @@ export const EN: Story = {
   },
   told: 'Back in the open air, only you can tell it all.',
 };
+
+export const story = spoken({ fr, en });
