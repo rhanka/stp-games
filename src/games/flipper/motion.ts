@@ -43,3 +43,16 @@ export const standing = (on: boolean, age: number) => {
 export const breath = (time: number) => 0.85 + 0.15 * Math.cos((2 * Math.PI * time) / 1.2);
 /** Place of the table that is pushed, in logical units. */
 export const pushed = (age: number) => 4 * arch(age / TIME.push);
+
+/** Seconds: from one step to the next, then to the end. */
+const PASSES = 2.4;
+/** What the end of the story waits for, before the end comes: a step that has just begun is over by then, five times faster. */
+const REST = 0.5;
+
+/** Where a story is, from 0 to 4: a whole number for each step, then 4 once it is told and the last one has been seen. A scenery changes with it. */
+export function hour({ step, since, told }: Pick<TableView, 'step' | 'since' | 'told'>): number {
+  const gone = step === 0 ? 0 : step - 1 + smooth((since + 4 * Math.max(0, told)) / PASSES);
+  return told < 0 ? gone : gone + smooth((told - REST) / PASSES);
+}
+/** How much of the scenery of a step stands over the sea: one goes down before the next one comes up. The last one stays. */
+export const stands = (now: number, step: number) => smooth(1.15 - 2.3 * Math.abs(Math.min(3, now) - step));

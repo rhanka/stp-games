@@ -6,6 +6,7 @@ export default {
   walls: [
     { p: [[-4, 5], [-4, 7.9], [-3.8, 8.4]] },
     { p: [[-4, 6.1], [-2.85, 6.8], [-2.75, 7.3]] }, //         the gate of the rainbow: a ball rolls under the bridge, then off its roof
+    { p: [[-3.5, 3.06], [-3.44, 2.96]] }, { p: [[-4.79, 10.08], [-4.81, 10]] }, //  the ends of the arc and of the soft wall are round
   ],
   arcs: [
     { c: [0, 5], r: 4, a: [150, 180] },
