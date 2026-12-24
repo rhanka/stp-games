@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import { readShare, readShares } from './pack';
 import { shareOf } from '../core/shares';
-import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCards, findCities, findCode, findCore, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, LIMITS, OWN_LIMITS, packsMeta, PAINTED, shareText, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCards, findCities, findCode, findCore, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, type GameWeight, LIMITS, OWN_LIMITS, packsMeta, PAINTED, shareText, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, readSite, template } from './testSite';
 
@@ -294,14 +294,14 @@ it('counts the boxes that the games draw apart from the painted pictures, file b
 });
 
 /** Runs the end of a build, with the large game b and the small game a. */
-const publish = async (body = '', output = bundle) => {
+const publish = async (body = '', output = bundle, games: GameWeight[] = [{ id: 'b', weight: 'large' }, { id: 'a' }]) => {
   const site: Record<string, string> = { 'icons/icon.svg': '<svg/>', 'index.html': `<head>\n  </head>${body}` };
   for (const name of Object.keys(output)) site[name] ??= name;
   const fs = memory(site);
   const read = fs.readFile;
   fs.readFile = async (path) => (path.endsWith('src/pwa/sw.js') ? new TextEncoder().encode(template) : read(path));
   const info = vi.fn();
-  const plugin = serviceWorker(async () => [{ meta: { id: 'b', weight: 'large' } }, { meta: { id: 'a' } }]);
+  const plugin = serviceWorker(async () => games.map((meta) => ({ meta })));
   (plugin.configResolved as (config: ResolvedConfig) => void)({ root: '/root', env: {}, logger: { info } } as unknown as ResolvedConfig);
   const { handler } = plugin.writeBundle as unknown as { handler(this: object, options: object, files: Bundle): Promise<void> };
   await handler.call({ fs }, { dir: 'dist' }, output);
@@ -427,7 +427,7 @@ it('keeps the audio engine apart: neither in the page nor among its pictures, wi
   expect(() => played(LIMITS.music + 1)).toThrow('music, tune');
 });
 
-it('keeps from the start the parts of a small game that are made of what it shows later, with the file that leads to them', () => {
+it('keeps from the start the parts of a small game that are made of what it shows later, with the file that leads to them', async () => {
   const at = (path: string) => `/home/me/stp-games/src/games/${path}.ts`;
   const lead = (value: string, imports: string[]) => chunk({ facadeModuleId: at(`c/parts/${value}`), moduleIds: [at(`c/parts/${value}`)], imports });
   const made: Bundle = {
@@ -442,4 +442,17 @@ it('keeps from the start the parts of a small game that are made of what it show
   const parts = { option: 'monde', only: ['port', 'seul'] };
   expect(findKept(made, [{ id: 'c', parts }]).sort()).toEqual(['assets/later-aaaaaaaa.js', 'assets/lead-aaaaaaaa.js', 'assets/port-aaaaaaaa.js']);
   expect(findKept(made, [{ id: 'c', parts, weight: 'large' }])).toEqual([]);
+
+  // The worker that is published has them in the list of the version, and leaves only the other part for later.
+  const { site } = await publish('', made, [{ id: 'c', parts }]);
+  const [, files, large] = /const FILES = (\[.*?\n\]);.*?const GAMES = (\{.*?\n\});/s.exec(site['sw.js'])!;
+  expect(JSON.parse(files).map(([path]: [string]) => path)).toEqual(expect.arrayContaining(['./assets/later-aaaaaaaa.js', './assets/lead-aaaaaaaa.js', './assets/port-aaaaaaaa.js']));
+  expect(files).not.toContain('alone-');
+  const left = JSON.parse(large) as Record<string, [string][]>;
+  expect([left['c/port'], left['c/seul'].map(([path]) => path)]).toEqual([[], ['./assets/alone-aaaaaaaa.js']]);
+
+  // What one game shows later keeps no part of another one.
+  const other = { facadeModuleId: at('d/parts/loin'), moduleIds: [at('d/parts/loin')], imports: ['assets/port-aaaaaaaa.js'] };
+  const both: Bundle = { ...made, 'assets/d-aaaaaaaa.js': game('d'), 'assets/loin-aaaaaaaa.js': chunk(other) };
+  expect(findKept(both, [{ id: 'c', parts }, { id: 'd', parts: { option: 'lieu', only: ['loin'] } }])).not.toContain('assets/loin-aaaaaaaa.js');
 });

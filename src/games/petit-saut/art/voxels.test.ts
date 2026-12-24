@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Part } from './model';
-import { CUBE, mergeVoxels, readVoxels, spriteOf, stretch, type View, type Voxels } from './voxels';
+import { CUBE, meltSpots, mergeVoxels, readVoxels, type Seen, spriteOf, stretch, type View, type Voxels } from './voxels';
 import { HERO_ART } from './heroes';
 import { WORLDS } from '../worlds';
 import { CART_SIZES, LOG_SIZES } from '../rules';
@@ -25,15 +25,18 @@ function fill({ nx, ny, nz, letters }: Voxels, parts: readonly Part[]) {
   return { colors, letters };
 }
 
-/** Each cube that can be seen has its colour, once, and no box goes where there is no cube. */
-function check(voxels: Voxels): number {
-  const parts = mergeVoxels(voxels);
+const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]] as const;
+const SHOWN: Record<Seen, readonly (readonly [number, number, number])[]> = { all: SIDES, above: SIDES.slice(0, 5), front: SIDES.slice(0, 4) };
+
+/** Each cube that can be seen from there has its colour, once, and no box goes where there is no cube. */
+function check(voxels: Voxels, from: Seen = 'all'): number {
+  const parts = mergeVoxels(voxels, undefined, from);
   const { nx, ny, nz, cells, letters } = voxels;
   const at = (x: number, y: number, z: number) => (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz ? 0 : cells[x + nx * (y + ny * z)]);
   const { colors } = fill(voxels, parts);
   for (let i = 0; i < cells.length; i++) {
     const [x, y, z] = [i % nx, Math.floor(i / nx) % ny, Math.floor(i / (nx * ny))];
-    const seen = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(([dx, dy, dz]) => !at(x + dx, y + dy, z + dz));
+    const seen = SHOWN[from].some(([dx, dy, dz]) => !at(x + dx, y + dy, z + dz));
     if (!cells[i]) expect(colors[i].size).toBe(0);
     else if (seen) expect([...colors[i]]).toEqual([letters[cells[i] - 1]]);
   }
@@ -69,7 +72,17 @@ describe('cubes from text', () => {
       ...LOG_SIZES.flatMap((size) => [false, true].map((dives) => world.float(size, dives))),
     ]);
     for (const { cubes, soft } of twins) {
-      expect(check(readVoxels(cubes))).toBeLessThan(75);
+      const voxels = readVoxels(cubes);
+      const whole = check(voxels);
+      expect(whole).toBeLessThan(75);
+      // Never more boxes for a thing that is seen from fewer sides.
+      for (const from of ['above', 'front'] as const) expect(check(voxels, from)).toBeLessThanOrEqual(whole);
+      // Plain, it has the same outline, and both of its sides stay alike.
+      const plain = meltSpots(voxels);
+      expect([...plain.cells].map((cell) => cell > 0)).toEqual([...voxels.cells].map((cell) => cell > 0));
+      const { nx, ny, nz } = voxels;
+      const layer = (z: number) => [...plain.cells.subarray(nx * ny * z, nx * ny * (z + 1))];
+      for (let z = 0; z < nz / 2; z++) expect(layer(z)).toEqual(layer(nz - 1 - z));
       expect(soft.length).toBeGreaterThan(0);
     }
     for (const { rig } of Object.values(HERO_ART)) check(readVoxels(rig.body.cubes));
