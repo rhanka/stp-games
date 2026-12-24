@@ -21,8 +21,8 @@ export interface Solid<P extends Puzzle> {
   readonly converge?: number;
   look(theme: Theme, board: Board): SceneLook;
   draw(r3: Renderer3D, sheet: Sheet<P>): void;
-  /** Numbers over the scene. */
-  over?(r: Renderer, sheet: Sheet<P>, see: See): void;
+  /** Numbers over the scene. `least`: the size of the smallest letter that can be read on this screen, 12 px. */
+  over?(r: Renderer, sheet: Sheet<P>, see: See, least: number): void;
 }
 
 export interface SolidView<P extends Puzzle> {
@@ -41,6 +41,8 @@ export interface SolidView<P extends Puzzle> {
 
 const PITCH = (62 * Math.PI) / 180;
 const CONVERGE = 0.86;
+/** 12 px on a phone 360 px wide, whose box is 336 px wide. */
+const LEAST = 13;
 
 export function createSolidView<P extends Puzzle>(solid: Solid<P>, board: Board): SolidView<P> {
   const { halfWidth, halfDepth, pitch: unit, tray } = board;
@@ -105,6 +107,6 @@ export function createSolidView<P extends Puzzle>(solid: Solid<P>, board: Board)
       r3.begin(camera.camera, look);
       solid.draw(r3, sheet);
     },
-    drawOver: (r, sheet) => solid.over?.(r, sheet, see),
+    drawOver: (r, sheet) => solid.over?.(r, sheet, see, layout.letter || LEAST),
   };
 }

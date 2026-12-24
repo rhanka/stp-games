@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { contrast } from '../../gl/color';
+import { press } from '../../core/testing';
 import { testFamily } from '../../grids/family';
 import { LEVELS, masksOf } from '../../grids/logic';
+import { openGrid } from '../../grids/testing';
 import { COATS, GARDENS } from './gardens';
 import module, { game } from './index';
 import { faultIn, isRight, readVillage, RULES } from './rules';
@@ -62,6 +64,20 @@ describe('the deductions', () => {
     expect(step).toMatchObject({ why: [4, 9, 14, 19, 24], parts: [9], text: fr.why.inGarden.column });
     expect(step.cells.every(({ at }) => village.garden[at] === 2 && at % 5 !== 4)).toBe(true);
   });
+});
+
+it('tells the keys what is on a cell, its garden, and what a cat rules out', () => {
+  const round = openGrid(module, {}, { prepared: 'abBbcAddccaddEcdDdccdddcC' });
+  const said = (...actions: Parameters<typeof press>[1][]) => {
+    for (const action of actions) press(round, action);
+    return round.status.value;
+  };
+  expect(said('right')).toBe('Case libre. Rangée 1, colonne 2. Jardin de lavande.');
+  expect(said('primary')).toBe(fr.right);
+  expect(said('left', 'right')).toBe('Chat. Rangée 1, colonne 2. Jardin de lavande, qui a son chat.');
+  expect(said('right')).toBe('Case libre, un chat l’interdit. Rangée 1, colonne 3. Jardin de lavande, qui a son chat.');
+  expect(said('right', 'right', 'secondary')).toBe('Case notée sans chat, un chat l’interdit. Rangée 1, colonne 5. Jardin de galets.');
+  for (const { gardens } of [fr, en]) expect(new Set(gardens).size).toBe(GARDENS.length);
 });
 
 it('tells each garden and each cat apart without its colour alone', () => {
