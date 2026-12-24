@@ -158,9 +158,15 @@ export function heightOf({ time, jump }: State): number {
   return at >= 0 && at < 1 ? 4 * at * (1 - at) : 0;
 }
 
-/** A round that is kept: the level, then the stars of the tunes that were played, "1|323.". An unfinished tune begins again. */
-export const savedOf = ({ level, stars }: State): string => (stars.length === 0 || stars.length === TUNES.length ? '' : `${LEVELS.indexOf(level)}|${stars.join('')}.`);
+/** A round that is kept: the level, the stars of the tunes that were played, then in the tune that goes on the notes and the ropes at the feet, "1|323.12.1". */
+export const savedOf = ({ level, stars, step, note, trips }: State): string => {
+  const [notes, ropes] = step === 'sung' ? [0, 0] : [note, Math.min(trips, 9)];
+  return stars.length === TUNES.length || stars.length + notes + ropes === 0 ? '' : `${LEVELS.indexOf(level)}|${stars.join('')}.${notes}.${ropes}`;
+};
 export function resume(text: string): State | null {
-  const found = /^([012])\|([123]+)\.$/.exec(text);
-  return found && found[2].length <= TUNES.length ? start(LEVELS[Number(found[1])], [...found[2]].map(Number)) : null;
+  const found = /^([012])\|([123]*)\.(\d|[1-9]\d)\.(\d)$/.exec(text);
+  if (!found) return null;
+  const [level, note] = [LEVELS[Number(found[1])], Number(found[3])];
+  const state = start(level, [...found[2]].map(Number));
+  return state.step === 'wait' && note < notesOf(level, state.tune).length ? { ...state, note, trips: Number(found[4]) } : null;
 }

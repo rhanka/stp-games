@@ -256,12 +256,19 @@ describe('the rope', () => {
 describe('a round that was left', () => {
   it('is kept after each tune, and goes on with the next one', () => {
     const { state } = play('moyen', [3, 1], (pass) => pass);
-    expect(savedOf(state)).toBe('1|313.');
-    expect(resume('1|313.')).toEqual(touch(state).state);
+    expect(savedOf(state)).toBe('1|313.0.0');
+    expect(resume('1|313.0.0')).toEqual(touch(state).state);
     expect(savedOf(start('facile'))).toBe('');
     expect(savedOf(start('facile', [1, 2, 3, 1, 2, 3]))).toBe('');
   });
+  it('is kept at each note, and goes on at the same one: who leaves in the middle of a tune loses nothing', () => {
+    const state = resume('0|.12.1')!;
+    expect(state).toMatchObject({ level: 'facile', tune: 0, note: 12, trips: 1, step: 'wait' });
+    const turns = touch(state).state;
+    const next = touch(advance(turns, turns.pass - turns.time).state).state;
+    expect(savedOf(next)).toBe('0|.13.1');
+  });
   it('is refused when it is damaged', () => {
-    for (const text of ['', '1|', '3|1.', '1|313', '1|303.', '1|1231231.', '1|3 1.', 'x']) expect(resume(text), text).toBeNull();
+    for (const text of ['', '1|', '3|1.0.0', '1|313.', '1|303.0.0', '1|123123.0.0', '1|1231231.0.0', '1|3 1.0.0', '1|3.99.0', '1|3.01.0', '1|3.4', 'x']) expect(resume(text), text).toBeNull();
   });
 });

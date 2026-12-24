@@ -43,7 +43,7 @@ describe('a round', () => {
       expect(game.score.value).toBe(3 * (tune + 1));
       if (tune === TUNES.length - 1) break;
       expect(game.status.value).toBe(fr.sung(3));
-      expect(game.saves!.value).toBe(`${LEVELS.indexOf(niveau)}|${'3'.repeat(tune + 1)}.`);
+      expect(game.saves!.value).toBe(`${LEVELS.indexOf(niveau)}|${'3'.repeat(tune + 1)}.0.0`);
       advance(game, 1.1);
       touch(game);
       expect(game.status.value).toBe(fr.start);
@@ -100,14 +100,14 @@ describe('a round', () => {
 
 describe('a round that was left', () => {
   it('goes on with the next tune, at its own level', () => {
-    const { game } = open({ niveau: 'facile' }, '1|32.');
+    const { game } = open({ niveau: 'facile' }, '1|32.0.0');
     expect(game.status.value).toBe(fr.resumed(fr.tunes[2]));
-    expect([game.score.value, game.chapter!.value.count, game.saves!.value]).toEqual([5, '3/6', '1|32.']);
+    expect([game.score.value, game.chapter!.value.count, game.saves!.value]).toEqual([5, '3/6', '1|32.0.0']);
     playTune(game, 'moyen', 2);
-    expect(game.saves!.value).toBe('1|323.');
+    expect(game.saves!.value).toBe('1|323.0.0');
   });
   it('says so when it is damaged, and is still one that can be played', () => {
-    for (const text of ['#%!', '1|', '9|3.', '1|9.']) {
+    for (const text of ['#%!', '1|', '9|3.0.0', '1|9.0.0']) {
       const { game } = open({}, text);
       expect(game.status.value).toContain(fr.damaged);
       playTune(game, 'facile', 0);
