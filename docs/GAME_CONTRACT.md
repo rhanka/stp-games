@@ -93,7 +93,7 @@ export interface GameContext {
   prepared?: string;                // position to start from: a tutorial, a round to resume, the picture of the catalogue
   progress?: string;                // what the game kept from earlier rounds; '' the first time
   did?(action: string): void;       // tutorial only: names what the player has just achieved
-  sound?(effect: SoundEffect, after?: number): void; // plays a sound with what has just become visible, or `after` seconds later: MUSIC.md
+  sound?(effect: SoundEffect, after?: number, note?: number): void; // plays a sound with what has just become visible, or `after` seconds later; `note`: a step of a scale, from 0 to 10: MUSIC.md
 }
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
@@ -185,7 +185,7 @@ export const look: GameLook = {
   band: '#255a30',                 // the band of its box, on which white reads at 7:1 or more; without it, a colour of the house, always the same
   place: 'garden',                 // without it, the table of the living room
   figure: true,                    // the things of its box stand on its start page: for a game without three levels, whose characters stand there
-  music: 'ruisseau',               // docs/MUSIC.md; without it, the game is silent and shows no button for the sound
+  music: 'ruisseau',               // docs/MUSIC.md; without it, the game is silent and shows no button for the sound; `effects: true` in its place for a game that has only sounds
   musicAt: { marche: 'fanfare' },  // only for places of the game with a music of their own
 };
 ```

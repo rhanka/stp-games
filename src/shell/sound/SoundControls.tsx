@@ -15,12 +15,12 @@ export function SoundButton({ voice }: { voice: boolean }) {
 const PARTS = [['music', hearsMusic], ['effects', hearsEffects], ['voice', hearsVoice]] as const;
 
 /** Music and effects, and the voice of a game that speaks, each on or off. A tick says which ones are on. */
-export function SoundChoice({ hideLegend = false, voice }: { hideLegend?: boolean; voice: boolean }) {
+export function SoundChoice({ hideLegend = false, music = true, voice }: { hideLegend?: boolean; music?: boolean; voice: boolean }) {
   const chosen = settings.state.value;
   return (
     <fieldset class="g-chips">
       <legend class={hideLegend ? 'visually-hidden' : undefined}>{texts.title}</legend>
-      {PARTS.filter(([name]) => voice || name !== 'voice').map(([name, hears]) => (
+      {PARTS.filter(([name]) => (voice || name !== 'voice') && (music || name !== 'music')).map(([name, hears]) => (
         <label key={name} class="g-choice">
           <input type="checkbox" checked={hears(chosen)} onChange={() => settings.toggle(name)} />
           <span class="g-chip"><Icon name={name} />{texts[name]}<span class="g-tick" aria-hidden="true"><Icon name="check" /></span></span>

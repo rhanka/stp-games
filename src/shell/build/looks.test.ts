@@ -3,7 +3,7 @@ import type { GameLook } from '../../core/look';
 import { version } from '../../../package.json';
 import { AGES } from '../../core/ages';
 import { WORLDS } from '../../audio/worlds/testing';
-import { charactersOf, placeOf, worldOf } from '../look';
+import { charactersOf, placeOf, isHeardIn, worldOf } from '../look';
 import { lookOf, unsaid } from './looks';
 import { modules } from './modules';
 
@@ -101,6 +101,11 @@ it('keeps the look and the music of the games that have one', () => {
     'village calme': 'poudreuse-calme', 'port calme': 'abordage-calme', 'vallee calme': 'canyon-calme', 'marche calme': 'fanfare', 'midi calme': 'rivage',
   });
   expect(looks.course.musicAt).toEqual({ plage: 'rivage', montagne: 'canyon' });
+});
+
+it('shows the button for the sound where something is heard: a music, or only the sounds of the game', () => {
+  expect([{ music: 'ruisseau' } as const, { effects: true } as const, {}, undefined].map((look) => isHeardIn({ look }))).toEqual([true, true, false, false]);
+  for (const [id, { music, effects }] of written) expect(effects && music, `${id}: effects is for a game without music`).toBeFalsy();
 });
 
 it('gives a place its own music when it has one, and the music of the game when it has none', () => {
