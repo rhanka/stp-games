@@ -4,12 +4,12 @@ import { expect, test } from 'vitest';
 import type { GameModule } from '../src/core/contract';
 import { partOf, withParts } from '../src/core/parts';
 import { createTestContext } from '../src/core/testing';
-import { checkSpecs, directory, ids, KNOWN, LONG_ROUNDS, scriptOf, shapeOf, viewsOf } from './catalogue';
+import { checkSpecs, directory, ids, KNOWN, LONG_ROUNDS, scriptOf, shapeOf, specsOf, viewsOf } from './catalogue';
 import { readChecks } from './checks';
 import { PLAYERS } from './graph';
 import { FILM, ONCE } from './cost';
 import { kindOf } from './kinds';
-import { REPRESENTATIVES, WITNESS } from './selection';
+import { REPRESENTATIVES, split, toPlay, WITNESS } from './selection';
 import base from '../playwright.config';
 
 // The browser checks need the names of their tests before any page is open: they look for view3d.ts, not for the option.
@@ -38,7 +38,7 @@ test.each(ids)('the tables hold what %s says of itself', (id) => {
   const { round, known } = readChecks(join(directory, id, 'checks.json'));
   expect(LONG_ROUNDS[id]).toBe(round?.seconds);
   expect(KNOWN[id]).toEqual(known);
-  if (round) expect(shapeOf(id, ids.length)).toMatchObject({ script: true, long: round.seconds });
+  if (round) expect(shapeOf(id)).toMatchObject({ script: true, long: round.seconds });
 });
 
 // If it is renamed, it must be replaced there: it carries the tests that run once, which would be skipped in silence.
@@ -46,8 +46,8 @@ test('the witness exists, with the script that the ratings need, and is light: e
   expect(ids).toEqual(expect.arrayContaining([WITNESS]));
   expect(existsSync(scriptOf(WITNESS))).toBe(true);
   // With a second view, the check of each pull request lasts three minutes more: then take another game.
-  expect(shapeOf(WITNESS, ids.length)).toMatchObject({ views: 1 });
-  expect(shapeOf(WITNESS, ids.length).long).toBeUndefined();
+  expect(shapeOf(WITNESS)).toMatchObject({ views: 1 });
+  expect(shapeOf(WITNESS).long).toBeUndefined();
 });
 
 test('the games played whole for all the others have a flat board, a scene, two players, an educational game and one in movement', async () => {
@@ -67,15 +67,32 @@ test('the costs name real files', () => {
 });
 
 test('the job of the witness runs every file of the game check, and is the only one that counts the shared tests', () => {
-  if (!process.env.E2E_GAMES && !process.env.E2E_SHORT) expect(base.projects?.[0].testMatch).toEqual(checkSpecs);
-  expect(checkSpecs).not.toContain('short.spec.ts');
+  expect(base.projects?.[0].testMatch).toEqual(specsOf());
+  // The first words of a round go with each game, whole or not: no job is without them.
+  expect(specsOf({ games: [WITNESS], short: [] })).toEqual([...checkSpecs, 'words.spec.ts']);
+  expect(specsOf({ games: ['serpent'], short: [] })).toEqual(['games.spec.ts', 'words.spec.ts']);
+  expect(specsOf({ games: [], short: ['serpent'] })).toEqual(['short.spec.ts', 'words.spec.ts']);
+  for (const file of ['short.spec.ts', 'words.spec.ts']) expect(checkSpecs).not.toContain(file);
   for (const file of PLAYERS) expect(existsSync(join(import.meta.dirname, '..', file)), file).toBe(true);
   expect(checkSpecs).toEqual(expect.arrayContaining(['catalogue.spec.ts', 'games.spec.ts', 'learning.spec.ts', 'ratings.spec.ts', 'view.spec.ts']));
-  expect(ids.filter((id) => shapeOf(id, ids.length).once)).toEqual([WITNESS]);
+  expect(ids.filter((id) => shapeOf(id).once)).toEqual([WITNESS]);
+});
+
+test('the jobs of a run have together the first words of every game, each one once', () => {
+  for (const whole of [ids, REPRESENTATIVES, [WITNESS]]) {
+    const shapes = (some: readonly string[]) => some.map((id) => shapeOf(id));
+    // As the workflow does: a job without a game of its own has only pictures, and does not run the check.
+    const jobs = split(shapes(whole), { short: shapes(ids.filter((id) => !whole.includes(id))) }).filter(({ games, short }) => games || short);
+    const words = jobs.flatMap(({ games, short }) => {
+      const job = toPlay({ E2E_GAMES: games, E2E_SHORT: short }, ids, viewsOf);
+      return specsOf(job).includes('words.spec.ts') ? [...job.games, ...job.short] : [];
+    });
+    expect(words.sort()).toEqual(ids.toSorted());
+  }
 });
 
 // A round longer than the film allows is cut there, which says so: see LONG_ROUNDS.
-test.each(ids.filter((id) => existsSync(scriptOf(id)) && (shapeOf(id, ids.length).long ?? 0) < FILM.scriptMs / 1000))('the script of %s gives itself less time than the film gives it', (id) => {
+test.each(ids.filter((id) => existsSync(scriptOf(id)) && (shapeOf(id).long ?? 0) < FILM.scriptMs / 1000))('the script of %s gives itself less time than the film gives it', (id) => {
   const limits = [...readFileSync(scriptOf(id), 'utf8').matchAll(/timeout: ([\d_]+)/g)].map(([, value]) => Number(value.replaceAll('_', '')));
   expect(Math.max(0, ...limits)).toBeLessThan(FILM.scriptMs);
 });

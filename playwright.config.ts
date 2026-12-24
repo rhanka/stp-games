@@ -1,13 +1,9 @@
 import { defineConfig } from '@playwright/test';
-import { checkSpecs, played } from './e2e/catalogue';
+import { specsOf } from './e2e/catalogue';
 import { MINUTES, WORKERS } from './e2e/cost';
-import { runsOnce } from './e2e/selection';
 
 // The build only uses relative paths. Serving it under a sub-path, as a host may do, proves it.
 const site = 'http://127.0.0.1:4173/stp-games/';
-
-/** Every file of shared tests runs in one job only: the one that plays the witness of e2e/selection.ts. */
-const specs = [...(runsOnce(played.games) ? checkSpecs : played.games.length > 0 ? ['games.spec.ts'] : []), ...(played.short.length > 0 ? ['short.spec.ts'] : [])];
 
 export default defineConfig({
   testDir: 'e2e',
@@ -34,7 +30,7 @@ export default defineConfig({
   // Two projects, run by two commands: the time spent on the ergonomics report never shortens the game checks.
   // Each has its own output directory, because a run empties the one of its project.
   projects: [
-    { name: 'games', testMatch: specs, outputDir: 'e2e-output/results' },
+    { name: 'games', testMatch: specsOf(), outputDir: 'e2e-output/results' },
     { name: 'ergonomics', testMatch: 'ergonomics.spec.ts', outputDir: 'e2e-output/ergonomics-results' },
   ],
   webServer: {
