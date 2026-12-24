@@ -9,11 +9,13 @@ import { latest, type Sheet, type Table } from './game';
 import { controlOf, type Gesture, gestureOf } from './moves';
 import './narrative.css';
 import { type AskProps, Drawing, leftOf, type Playing, type Props, say, type SheetProps, STEP } from './parts';
-import { VIEW } from './picture';
+import { LITTLE, VIEW } from './picture';
 import { joins, known, offers, type Offer, optionsOf, places, type Play, priceOf, quests, ready, sceneOf, shownOf, truths, isPuzzle } from './rules';
 import { texts } from './texts';
 
 export const panelOf = (table: Table): ComponentType<PanelProps> => ({ act }) => <Panel table={table} act={act} />;
+
+const isLittle = () => globalThis.matchMedia?.(LITTLE).matches;
 
 const BACK = ['ArrowUp', 'ArrowLeft'];
 const ON = ['ArrowDown', 'ArrowRight'];
@@ -44,6 +46,27 @@ function Panel({ table, act }: Props) {
     opener.current = null;
     if (id) [...(root.current?.querySelectorAll<HTMLElement>('button') ?? [])].find((button) => button.dataset?.id === id)?.focus();
   }, [opened]);
+  // The picture ends above the foot, whatever the foot holds and however large its words are.
+  const waits = table.waits.value;
+  useLayoutEffect(() => {
+    const foot = root.current?.querySelector('.n-foot');
+    const bar = root.current?.closest('.play-body')?.querySelector('.play-bar');
+    if (!foot || !bar) return;
+    const measure = () => {
+      if (!isLittle()) return;
+      const { top, height } = root.current!.getBoundingClientRect();
+      // The buttons go lower than the bar that holds them.
+      table.measured((Math.max(...[...bar.children].map((one) => one.getBoundingClientRect().bottom)) - top) / height, (foot.getBoundingClientRect().top - top) / height);
+    };
+    measure(); // before the first picture is seen
+    const watch = new ResizeObserver(measure);
+    for (const one of [root.current!, foot, bar]) watch.observe(one);
+    return () => watch.disconnect();
+  }, [ended.value, waits]);
+  // The row of the places may be longer than the screen.
+  useLayoutEffect(() => {
+    root.current?.querySelector('.n-places [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [play.at, waits, table.frame.value]);
   // A new text is read from its first line, whatever button was pressed under it.
   const read = useRef(-1);
   const { turn } = table.said.value;
@@ -87,7 +110,6 @@ function Panel({ table, act }: Props) {
     controls[(at + step + controls.length) % controls.length]?.focus();
   };
 
-  const waits = table.waits.value;
   if (waits) {
     return (
       <div class="n-panel n-coming" style={table.colours} data-own-keys>
@@ -194,7 +216,8 @@ function Steps({ table, act, open }: Props & { open: Open }) {
     const gap = y - spot.y - spot.height;
     return y + height > LOW && gap > -4 && gap < 14 && x < spot.x + spot.width && spot.x < x + width;
   });
-  const part = (value: number, whole: number) => `${(value / whole) * 100}%`;
+  /** A share of the width of the picture. */
+  const part = (value: number) => `${(value / VIEW.width) * 100}cqw`;
   return (
     <>
       {placed.length > 0 && (
@@ -202,7 +225,7 @@ function Steps({ table, act, open }: Props & { open: Open }) {
           {placed.map((offer) => {
             const { x, y, width, height } = spots[offer.step.id];
             return (
-              <li key={offer.step.id} class={y + height > LOW || crowded(spots[offer.step.id]) ? 'n-low' : undefined} style={{ '--x': part(x, VIEW.width), '--y': part(y, VIEW.height), '--w': part(width, VIEW.width), '--h': part(height, VIEW.height) }}>{button(offer)}</li>
+              <li key={offer.step.id} class={y + height > LOW || crowded(spots[offer.step.id]) ? 'n-low' : undefined} style={{ '--x': part(x), '--y': part(y), '--w': part(width), '--h': part(height) }}>{button(offer)}</li>
             );
           })}
         </ul>

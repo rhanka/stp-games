@@ -26,6 +26,13 @@ export const BESIDE = 0.36;
 /** A small phone on its side: the texts of the place are beside the picture too. The same words as in narrative.css. */
 export const LITTLE = '(max-height: 27em) and (min-aspect-ratio: 6/5)';
 
+/** On such a phone, all that is touched lies beside the texts, between the bar of the page and the foot: `from` and `to` are shares of the height. */
+export function frameAbove({ width, height }: { width: number; height: number }, [from, to]: readonly [number, number]): Frame {
+  const wide = width * (1 - BESIDE);
+  const zoom = Math.max(0.01, Math.min(wide / SAFE.width, ((to - from) * height) / SAFE.height)); // never over the bar nor the foot, however little is left
+  return { zoom, left: (wide - VIEW.width * zoom) / 2, top: ((from + to) * height) / 2 - (SAFE.y + SAFE.height / 2) * zoom };
+}
+
 /** The outline of what is touched, in the same box. */
 export function fieldIn({ zoom, left, top }: Frame): readonly number[] {
   const [x, y, right, bottom] = [left + SAFE.x * zoom, top + SAFE.y * zoom, left + (SAFE.x + SAFE.width) * zoom, top + (SAFE.y + SAFE.height) * zoom];

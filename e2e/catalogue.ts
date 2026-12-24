@@ -30,8 +30,11 @@ export const KEPT: Readonly<Record<string, number>> = Object.fromEntries(checks.
 /** A defect listed by its game stays in every report, marked as known; any other is reported as new. */
 export const KNOWN: KnownDefects = Object.fromEntries(checks.flatMap(({ id, known }) => (known ? [[id, known]] : [])));
 
+/** The games with places: the stories. */
+export const stories = ids.filter((id) => placesOf(id).length > 0);
+
 /** What this job plays: see `toPlay`. */
-export const played = toPlay(process.env, ids, viewsOf);
+export const played = toPlay(process.env, ids, viewsOf, stories);
 
 /** The games whose unit tests run: see units.ts. */
 export const tested = requested(process.env.TEST_GAMES, ids) ?? ids;
@@ -46,8 +49,17 @@ export const specsOf = ({ games, short }: Pick<typeof played, 'games' | 'short'>
   ...(runsOnce(games) ? checkSpecs : games.length > 0 ? ['games.spec.ts'] : []), ...(short.length > 0 ? ['short.spec.ts'] : []), 'words.spec.ts',
 ];
 
+/** The places of a story where something is done: words.spec.ts has one test for each, per language. None for the other games. */
+export function placesOf(id: string): string[] {
+  const path = join(directory, id, 'scenario.json');
+  if (!existsSync(path)) return [];
+  const { scenes } = JSON.parse(readFileSync(path, 'utf8')) as { scenes: { id: string; steps?: unknown[] }[] };
+  return scenes.filter(({ steps }) => steps?.length).map((scene) => scene.id);
+}
+
 export function shapeOf(id: string): GameShape {
   const script = existsSync(scriptOf(id));
+  const places = placesOf(id).length;
   const long = script ? LONG_ROUNDS[id] ?? (/\bsetTimeout\(/.test(readFileSync(scriptOf(id), 'utf8')) ? LONG_ROUND : undefined) : undefined;
-  return { id, views: viewsOf(id).length, script, ...(long && { long }), ...(KEPT[id] && { kept: KEPT[id] }), ...(runsOnce([id]) && { once }) };
+  return { id, views: viewsOf(id).length, script, ...(long && { long }), ...(KEPT[id] && { kept: KEPT[id] }), ...(places && { places }), ...(runsOnce([id]) && { once }) };
 }

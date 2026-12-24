@@ -17,7 +17,7 @@ const [{ Beats }, { Dials }, { Discs }, { light }, { Listen }, { Order }, { reac
   import('./gestures/reach'), import('./gestures/throw'), import('./gestures/Turn'),
 ]);
 const gestures: Gestures = { turn: Turn, listen: Listen, light, reach, throw: throwing, dials: Dials, discs: Discs, order: Order, beats: Beats };
-const { BESIDE, fieldIn, frameIn, LITTLE, SAFE, VIEW } = await import('./picture');
+const { BESIDE, fieldIn, frameAbove, frameIn, LITTLE, SAFE, VIEW } = await import('./picture');
 const root = page.root as unknown as Element;
 afterEach(() => render(null, root));
 
@@ -180,7 +180,6 @@ it('keeps the picture of a search whole beside its sheet on a screen held flat',
 it('stands beside the texts of the place on a small phone on its side, and nowhere else', async () => {
   const { game } = await open();
   const shape = { width: 493, height: 240 };
-  const beside = frameIn({ ...shape, width: shape.width * (1 - BESIDE) });
   const fit = () => {
     game.fit!({ ...shape, wide: true, over: { left: 0, right: 0 } });
     return game.field!();
@@ -188,9 +187,34 @@ it('stands beside the texts of the place on a small phone on its side, and nowhe
   expect(fit()).toEqual(fieldIn(frameIn(shape)));
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === LITTLE }));
   try {
-    expect(fit()).toEqual(fieldIn(beside));
+    (game as typeof game & { table: Table }).table.measured(0.2, 0.6);
+    expect(fit()).toEqual(fieldIn(frameAbove(shape, [0.2, 0.6])));
   } finally {
     vi.stubGlobal('matchMedia', undefined);
+  }
+});
+
+const FLAT = [[568, 320], [640, 320], [640, 360], [667, 375], [740, 360], [844, 390], [932, 430]] as const;
+
+it.each(FLAT)('keeps all that is touched between the bar and the foot at %i x %i', (width, height) => {
+  const { left, top, zoom } = frameAbove({ width, height }, [62 / height, 1 - 118 / height]);
+  expect(top + SAFE.y * zoom).toBeGreaterThanOrEqual(61.99);
+  expect(top + (SAFE.y + SAFE.height) * zoom).toBeLessThanOrEqual(height - 117.99);
+  expect(left + SAFE.x * zoom).toBeGreaterThanOrEqual(-0.01);
+  expect(left + (SAFE.x + SAFE.width) * zoom).toBeLessThanOrEqual(width * (1 - BESIDE) + 0.01);
+  expect(44 * zoom).toBeGreaterThanOrEqual(44); // the least side of a spot, in CSS px
+});
+
+it.each([...FLAT, [370, 180], [320, 256]] as const)('never lays the picture over the bar nor the foot at %i x %i, however large the words are', (width, height) => {
+  for (const scale of [0.875, 1, 1.25, 1.5, 2, 4]) {
+    const [from, to] = [(62 * scale) / height, 1 - (118 * scale) / height];
+    const field = fieldIn(frameAbove({ width, height }, [from, to]));
+    const [xs, ys] = [0, 1].map((side) => field.filter((_, at) => at % 2 === side));
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(-0.01);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(width * (1 - BESIDE) + 0.01);
+    const middle = ((from + to) * height) / 2; // with no room at all, a point between the two
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(Math.min(from * height, middle - 1) - 0.01);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(Math.max(to * height, middle + 1) + 0.01);
   }
 });
 

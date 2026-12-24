@@ -8,7 +8,7 @@ import type { Answer, Paragraph, Scenario, Step } from './format';
 import { controlOf, type Gesture, gestureOf } from './moves';
 import { panelOf } from './Panel';
 import type { Gestures, Playing } from './parts';
-import { BESIDE, fieldIn, type Frame, frameIn, LITTLE, type Picture, type Seen, VIEW, WHOLE } from './picture';
+import { BESIDE, fieldIn, type Frame, frameAbove, frameIn, LITTLE, type Picture, type Seen, VIEW, WHOLE } from './picture';
 import { act, begin, easier, faultOf, fromPosition, type Offer, offers, PATIENCE, type Play, type PlayAction, ready, type Reply, resultOf, sceneOf, timeLeft, toPosition, truths, wait } from './rules';
 import { spokenText, texts } from './texts';
 
@@ -81,6 +81,8 @@ export interface Table {
   readonly colours: Title['colours'];
   /** Where the picture lies on a screen held flat, in shares of the width of the box: left, top, width. Null elsewhere: it is the box. */
   readonly frame: Signal<readonly [number, number, number] | null>;
+  /** What the bar and the foot leave free, in shares of the height. */
+  measured(from: number, to: number): void;
   /** The step whose button has the focus. */
   readonly focus: Signal<string | null>;
   /** The keyboard comes from the scene: one more at each time. */
@@ -143,13 +145,12 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     } catch {
       hasFailed = true;
       later.value = 'failed';
-      return;
     }
     if (!title.hasMoreGestures) return;
     try {
       Object.assign(gestures, toldOf(`${title.meta.id}/gestures`));
     } catch (error) {
-      console.error(error); // the story goes on: the plain controls, and the words of the others
+      if (later.peek() === false) console.error(error); // the story goes on: the plain controls, and the words of the others
       return;
     }
     const open = sheet.peek();
@@ -176,7 +177,15 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   const shares: Table['frame'] = signal(null);
   let frame: Frame = WHOLE;
   let beside: Frame = WHOLE; // while a search is open
+  let box: GameShape | undefined;
+  let room: readonly [number, number] = [0.17, 0.67]; // until the page has measured its bar and its foot
   const framed = new Framed();
+  const fit = (shape: GameShape) => {
+    box = shape;
+    beside = shape.wide ? frameIn({ width: shape.width * (1 - BESIDE), height: shape.height }) : WHOLE;
+    frame = !shape.wide ? WHOLE : globalThis.matchMedia?.(LITTLE).matches ? frameAbove(shape, room) : frameIn(shape);
+    shares.value = shape.wide ? [frame.left / shape.width, frame.top / shape.width, (VIEW.width * frame.zoom) / shape.width] : null;
+  };
   const called = signal(0);
   const ended = signal(sceneOf(play.peek()).ending !== undefined);
   const outcome = signal<Outcome | null>(null);
@@ -242,7 +251,11 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   };
 
   const table: Table = {
-    scenario, pictures, lacks, waits, bring: () => void bring(), pause, icons: title.icons ?? {}, colours: title.colours, gestures, arrived, playing: () => playing, play, said, sheet, hand, drafts: new Map(), light, found, frame: shares, focus, called, ended, sound,
+    scenario, pictures, lacks, waits, bring: () => void bring(), pause, icons: title.icons ?? {}, colours: title.colours, gestures, arrived, playing: () => playing, play, said, sheet, hand, drafts: new Map(), light, found, frame: shares, measured: (...free) => {
+      if (`${free}` === `${room}`) return;
+      room = free;
+      if (box) fit(box);
+    }, focus, called, ended, sound,
     picture: () => pictures[pictureKey() ?? ''],
     touch({ step, state }) {
       const thing = hand.peek();
@@ -359,11 +372,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     progress,
     tension: computed(() => (play.value.timed && !ended.value ? Math.min(1, Math.max(0, 1 - timeLeft(play.value) / (clockOf(scenario).minutes * 60))) : 0)),
     panel: panelOf(table),
-    fit(shape: GameShape) {
-      beside = shape.wide ? frameIn({ width: shape.width * (1 - BESIDE), height: shape.height }) : WHOLE;
-      frame = !shape.wide ? WHOLE : globalThis.matchMedia?.(LITTLE).matches ? beside : frameIn(shape);
-      shares.value = shape.wide ? [frame.left / shape.width, frame.top / shape.width, (VIEW.width * frame.zoom) / shape.width] : null;
-    },
+    fit,
     field: () => fieldIn(frame),
     input(event: InputEvent) {
       if (event.type === 'action' && event.phase === 'down') called.value++;
