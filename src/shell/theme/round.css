@@ -250,6 +250,25 @@ button.g-capsule {
   justify-items: start;
 }
 
+/* A phone held flat, two sides on a square board: what is over its left stays beside it. The name takes two lines, or three. src/boards/flat.test.ts has the same width. */
+@media (max-height: 430px) {
+  .play-body:not(.play-lesson):has(.stage-wide):has(.g-duel) {
+    --g-aside: calc(50vw - 50vh + 54px - (max(12px, env(safe-area-inset-left)) + max(12px, env(safe-area-inset-right))) / 2);
+  }
+
+  .play-body:not(.play-lesson):has(.stage-wide) :is(.g-duel, .stage-message) {
+    max-width: var(--g-aside);
+  }
+
+  .play-body:not(.play-lesson):has(.stage-wide) .g-duel {
+    gap: .375rem;
+  }
+
+  .play-body:not(.play-lesson):has(.stage-wide) .g-duel .g-capsule-name {
+    font-size: .75rem;
+  }
+}
+
 /* The button of the view is beside it on a phone: two lines still hold the longest message. */
 :is(.stage-hands, .stage-wide) .stage-message .g-long,
 :is(.stage-hands, .stage-wide) .stage-message .g-more {
@@ -508,13 +527,13 @@ button.g-capsule {
   }
 
   .play-lesson:has(.stage-brief) .g-capsule {
-    width: 10.375rem;
+    width: 11.5rem; /* the longest name, on one line */
   }
 
   .play-lesson:has(.stage-brief) .message {
     z-index: 1;
     height: 3.25rem;
-    margin: -3.75rem 0 0 14.375rem;
+    margin: -3.75rem 0 0 15.5rem;
     padding: 0 .75rem;
   }
 

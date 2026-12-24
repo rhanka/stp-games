@@ -56,8 +56,9 @@ const uprightPlace = (size: BoardSize): Place => ({
 export const WIDE_HEIGHT = 460;
 /** At the right of the box, over the board: the buttons of the page for the view. */
 const VIEW_BUTTONS = 66;
-/** 44 px and 12 px on a phone of 568 x 320 held flat. In a lesson the bar is above the stage, which is then lower still. A plate has one line there. */
-const LOW = { round: { key: 69, plate: 31, letter: 18.8, left: 200 }, lesson: { key: 87, plate: 40, letter: 23.6, left: 236 } } as const;
+/** 44 px and 12 px on a phone of 568 x 320 held flat. In a lesson the bar is above the stage, which is then lower still. A plate has one line there.
+ * `aside`: the seated board goes that much to the right, away from the name of the game. */
+const LOW = { round: { key: 69, plate: 31, letter: 18.8, left: 200, aside: 20 }, lesson: { key: 87, plate: 40, letter: 23.6, left: 236, aside: 0 } } as const;
 
 /**
  * The board has the height of the screen. At its left, the message of the page, then the plates and the buttons, one above the other under the thumb;
@@ -80,7 +81,7 @@ function widePlace(size: BoardSize, { width, height, over }: GameShape): Place {
     height,
     layout: layoutIn(size, free, 120),
     // From a chair, the far side is narrower than the near one: only that one is beside the buttons of the page, which are larger on a phone.
-    seated: { x: left + 8, y: 10, width: width - left - (low ? 108 : 36), height: height - 56 },
+    seated: { x: left + 8 + (low ? low.aside : 0), y: 10, width: width - left - (low ? 108 : 36), height: height - 56 },
     helpY: height - letter * 1.2,
     letter,
     plates: [{ x: 6, y: top - 2 * plate - 9, width: column, height: plate }, { x: 6, y: top - plate - 5, width: column, height: plate }],
