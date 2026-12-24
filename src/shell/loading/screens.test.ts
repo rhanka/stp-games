@@ -202,6 +202,24 @@ it.each([
   }
 });
 
+it('does not offer the same reload again when the file is still absent after it: it says so, asks again in place, and takes a new version that is ready', async () => {
+  vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type: 'reload' } as unknown as PerformanceEntry]);
+  fetch.mockImplementation(async () => new Response('', { status: 404 }));
+  await open('petit');
+  await until(() => expect(one('p', fr.stillAbsent).getAttribute('role')).toBe('alert'));
+  const buttons = () => all('button').map((button) => button.textContent);
+  expect(buttons()).toContain(fr.retry);
+  expect(buttons()).not.toContain(fr.reload);
+  await act(() => { screens.update.updateReady.value = true; });
+  expect(text()).toContain(plain(fr.replaced));
+  expect(buttons()).toContain(fr.update);
+  await act(() => { screens.update.updateReady.value = false; });
+  fetch.mockImplementation(async (url) => served(url));
+  await press(fr.retry);
+  await until(() => expect(one('button', 'Jouer')).toBeDefined());
+  expect(location.reload).not.toHaveBeenCalled();
+});
+
 /** A small game whose file is no longer on the server, and a new version that takes over only when the test says so. */
 async function askForReload() {
   const worker = Object.assign(new EventTarget(), { state: 'installed', postMessage: vi.fn() });
