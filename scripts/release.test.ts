@@ -47,6 +47,17 @@ it('lists every file, sorted, with its size and hash', () => {
   });
 });
 
+it('says that a version is alone only when it is asked', () => {
+  const dist = write('dist', Object.keys(files), 1, 0o644);
+  const plain = JSON.stringify(describeFiles(dist, '1.2.3', commit));
+  for (const no of ['', 'false']) expect(JSON.stringify(describeFiles(dist, '1.2.3', commit, no))).toBe(plain);
+  expect(Object.keys(JSON.parse(plain))).toEqual(['version', 'commit', 'files']);
+  const { alone, ...rest } = describeFiles(dist, '1.2.3', commit, 'true');
+  expect(alone).toBe(true);
+  expect(JSON.stringify(rest)).toBe(plain);
+  for (const other of ['yes', 'True', '1']) expect(() => describeFiles(dist, '1.2.3', commit, other), other).toThrow('Not a yes or a no');
+});
+
 it('refuses an incomplete build and anything but regular files', () => {
   expect(() => describeFiles(write('partial', ['index.html', 'sw.js'], 1, 0o644), '1.2.3', commit)).toThrow('manifest.webmanifest');
   const linked = write('linked', Object.keys(files), 1, 0o644);

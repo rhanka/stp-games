@@ -16,7 +16,7 @@ A small delivery is one game, one pull request, one release. The merge into `mai
 2. On the same branch, run `npm version 0.2.9 --no-git-tag-version`, with a new unused number, and write the three lines of `docs/releases/0.2.9.md`, below.
 3. Run `npm run check`, then open the pull request. The browser plays this game and the witness only. Merge it when `check` and `browser` are green: `browser` waits for the unit tests too.
 4. Merge with a merge commit, never a squash or a rebase: the release finds the run of the pull request through the second parent of the merge.
-5. At once, in Actions, run **Release** on `main`: it creates the tag. `gh workflow run release.yml --ref main`, or pushing the tag `v0.2.9` on that commit, does the same.
+5. At once, in Actions, run **Release** on `main`: it creates the tag. `gh workflow run release.yml --ref main` does the same. Never push the tag: the site only accepts a signature made from `main`, and would refuse that version.
 6. The host verifies the release and serves it, at <https://games.sent-tech.ca>, then looks at what the second line asks to see.
 
 Numbers are 0.2.z from 0.2.1 on, after a series that went up to 0.24.5: the newest version is the one with the latest date, never the highest number. The second number changes only for a true evolution of the site.
@@ -47,6 +47,11 @@ The notes of the release name the games that were played. Each release is marked
 No proof is an answer, and the release then plays everything. A job `proof` that fails, or reaches its limit of 5 minutes, is none: the release stops, and must be started again. In the run of `main`, the same failure only means that everything is played.
 
 A part that fails, is cancelled or is missing stops the release before the signature. An existing release is never changed.
+
+### A correction of security
+
+`gh workflow run release.yml --ref main -f alone=true` writes `"alone": true` in the signed list, the manifest. The site then never goes back to a version from before this one, and none of them can be signed again. Only for a fault that must not come back online:
+the quick return to the version before is lost too. Any other version does not have this field at all.
 
 ### What a release does not check any more, and what catches it
 
@@ -140,7 +145,9 @@ gh workflow run release.yml --ref main -f sign_again=0.2.9
 
 The job takes the three files of that release, checks their sums and their first signature, for the commit of the tag, then signs the same bytes: same digests, same workflow, new date. It cannot change the release.
 GitHub keeps both signatures, so a program that looks at the date must take the newest valid one. The new one names the commit of `main` at that time, not the one of the version: the first one still proves it, and the check above passes with it.
-It works for every version signed by this workflow, old ones too: never use it to bring back a version withdrawn for security.
+
+A new date would let the site take an old version with a known fault again. So the job also reads the signed list of every version published after this one, by date, and refuses when one of them has `"alone": true`. A list that is missing, cannot be
+read or is not signed refuses too. It cannot see a release that someone has deleted: never delete one.
 
 ## Which version is on a device
 

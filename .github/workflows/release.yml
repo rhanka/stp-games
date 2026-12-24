@@ -11,6 +11,10 @@ on:
       sign_again:
         description: 'Empty: release main. A published version, such as 0.2.9: only sign its files again, with a new date'
         default: ''
+      alone:
+        description: 'Only for a correction of security: the site then never goes back to a version from before this one'
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -81,6 +85,8 @@ jobs:
       - run: npm run build
       - run: npm run test:archive
       - run: node scripts/release.mjs
+        env:
+          ALONE: ${{ inputs.alone }}
       - id: site
         run: node scripts/site.mjs
       - id: upload
@@ -353,7 +359,8 @@ jobs:
     # By hand and on main only. It builds nothing, runs no code of the repository, and cannot change the release: `contents` is only read.
     if: github.repository == 'rhanka/stp-games' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.sign_again
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Some seconds for each later version.
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
@@ -364,20 +371,43 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.sign_again }}
+          ALONE: ${{ inputs.alone }}
         run: |
           fail() { echo "::error::$1"; exit 1; }
+          # Of a version, a file that this workflow signed for the commit of its tag.
+          signed() {
+            local commit
+            commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/v$1" --jq .sha)
+            [[ $commit =~ ^[0-9a-f]{40}$ ]] || fail "No commit for the tag v$1"
+            gh attestation verify "$2" --repo "$GITHUB_REPOSITORY" --source-digest "$commit" --deny-self-hosted-runners \
+              --cert-identity-regex "^https://github\.com/$GITHUB_REPOSITORY/\.github/workflows/release\.yml@refs/(heads/main|tags/v$1)$"
+          }
           [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'The version is not of the form 1.2.3'
-          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/v$VERSION" --jq .sha)
-          [[ $commit =~ ^[0-9a-f]{40}$ ]] || fail "No commit for the tag v$VERSION"
+          [[ $ALONE != true ]] || fail 'A signature changes no file: only a new version can be alone'
           gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir release
           cd release
           files=("stp-games-$VERSION.manifest.json" "stp-games-$VERSION.tar.gz")
           [[ $(LC_ALL=C ls -A) == "$(printf '%s\n' SHA256SUMS "${files[@]}")" ]] || fail 'The release does not hold its three files, and only them'
           [[ $(cut -c67- SHA256SUMS) == "$(printf '%s\n' "${files[@]}")" ]] || fail 'SHA256SUMS does not name the two files, and only them'
           sha256sum --check --strict SHA256SUMS
-          for file in "${files[@]}"; do
-            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --source-digest "$commit" --deny-self-hosted-runners \
-              --cert-identity-regex "^https://github\.com/$GITHUB_REPOSITORY/\.github/workflows/release\.yml@refs/(heads/main|tags/v$VERSION)$"
+          for file in "${files[@]}"; do signed "$VERSION" "$file"; done
+          cd ..
+          # A new date would let the site take it again: never when a version published since then corrects a fault of security. What cannot be read or proved refuses.
+          list=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | "\(.published_at) \(.tag_name)"')
+          mapfile -t releases <<< "$list"
+          published=''
+          for release in "${releases[@]}"; do
+            [[ $release =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\ v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "A release without a date or a version: $release"
+            if [[ ${release#* v} == "$VERSION" ]]; then published=${release% *}; fi
+          done
+          [[ $published ]] || fail "v$VERSION is not in the list of the releases"
+          for release in "${releases[@]}"; do
+            later=${release#* v}
+            if [[ $later == "$VERSION" || ${release% *} < $published ]]; then continue; fi
+            manifest="stp-games-$later.manifest.json"
+            gh release download "v$later" --repo "$GITHUB_REPOSITORY" --pattern "$manifest" --dir later
+            signed "$later" "later/$manifest"
+            jq --exit-status 'type == "object" and (has("alone") | not)' "later/$manifest" > /dev/null || fail "v$later came after v$VERSION and corrects a fault of security: v$VERSION is not signed again"
           done
       # As in `attest`.
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2

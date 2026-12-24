@@ -9,7 +9,8 @@ import { join, relative } from 'node:path';
 /**
  * `immutable`: the name holds a hash of the content. `no-cache`: the browser asks the server before each use.
  * @typedef {'immutable' | 'no-cache'} CacheClass
- * @typedef {{ version: string, commit: string, files: { path: string, size: number, sha256: string, cache: CacheClass }[] }} Manifest
+ * `alone`: this version corrects a fault of security, so the site never goes back to one from before it. Absent otherwise, never false.
+ * @typedef {{ version: string, commit: string, alone?: true, files: { path: string, size: number, sha256: string, cache: CacheClass }[] }} Manifest
  */
 
 /** @param {Uint8Array} data */
@@ -30,9 +31,11 @@ export function cacheClass(path) {
  * @param {string} directory
  * @param {string} version
  * @param {string} commit
+ * @param {string} [alone] The input of the workflow, as text: empty when a tag starts it.
  * @returns {Manifest}
  */
-export function describe(directory, version, commit) {
+export function describe(directory, version, commit, alone = '') {
+  if (!['', 'false', 'true'].includes(alone)) throw new Error(`Not a yes or a no: ${alone}`);
   const paths = readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((entry) => !entry.isDirectory())
     .map((entry) => {
@@ -48,7 +51,7 @@ export function describe(directory, version, commit) {
     const data = readFileSync(join(directory, path));
     return { path, size: data.length, sha256: sha256(data), cache: cacheClass(path) };
   });
-  return { version, commit, files };
+  return { version, commit, ...(alone === 'true' && { alone: true }), files };
 }
 
 /**
@@ -83,6 +86,6 @@ if (process.argv[1] === import.meta.filename) {
   // These files are copied as they are: one that looks hashed would be cached for a year.
   if (existsSync(join(root, 'public/assets'))) throw new Error('public/assets would mix with the hashed files of the build');
   const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  const manifest = describe(join(root, 'dist'), version, git('rev-parse', 'HEAD'));
+  const manifest = describe(join(root, 'dist'), version, git('rev-parse', 'HEAD'), process.env.ALONE);
   pack(join(root, 'dist'), join(root, 'release'), manifest, Number(git('show', '--no-patch', '--format=%ct', 'HEAD')));
 }

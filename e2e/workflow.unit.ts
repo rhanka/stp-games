@@ -208,6 +208,8 @@ test('a version is signed again only from its own files, already signed for the 
   expect(signature.exec(job)![1]).toBe(signature.exec(jobsOf(release).get('attest')!)![1]);
   expect(job.match(/^ {6}- /gm)).toHaveLength(2);
   // What tells it from a release: see e2e/published.ts.
+  expect(jobsOf(release).get('build')).toContain('      - run: node scripts/release.mjs\n        env:\n          ALONE: ${{ inputs.alone }}\n');
+  expect(release).toMatch(/ {6}alone:\n {8}description: .*\n {8}type: boolean\n {8}default: false\n/);
   expect(release).toContain("\nrun-name: ${{ inputs.sign_again && format('Sign {0} again', inputs.sign_again) || 'Release' }}\n");
 
   const [, script] = /run: \|\n([\s\S]*?)\n {6}#/.exec(job)!;
@@ -215,6 +217,8 @@ test('a version is signed again only from its own files, already signed for the 
   const commit = 'c'.repeat(40);
   const manifest = 'stp-games-1.2.3.manifest.json';
   const archive = 'stp-games-1.2.3.tar.gz';
+  // By date, never by number: 1.0.9 came last, at the same second as 1.2.4, and 9.9.9 before 1.2.3.
+  const LIST = '2026-12-24T10:00:00Z v1.0.9\n2026-12-24T10:00:00Z v1.2.4\n2026-12-24T09:00:00Z v1.2.3\n2026-12-23T09:00:00Z v9.9.9\n';
   try {
     const bin = join(directory, 'bin');
     mkdirSync(bin);
@@ -222,31 +226,42 @@ test('a version is signed again only from its own files, already signed for the 
     writeFileSync(join(bin, 'gh'), `#!/bin/bash
 printf '%s\\n' "$*" >> "$HERE/called"
 case "$1 $2" in
+  'api --paginate') cat "$HERE/releases" ;;
   api*) [[ -z $NO_TAG ]] && echo "$TAGGED" ;;
-  'release download') cp -r "$HERE/published" release ;;
+  'release download') if [[ $* == *--pattern* ]]; then mkdir -p later && cp "$HERE/lists/$7" later/; else cp -r "$HERE/published" release; fi ;;
   'attestation verify') [[ $3 != "$REFUSED" ]] ;;
   *) exit 1 ;;
 esac
 `);
     chmodSync(join(bin, 'gh'), 0o755);
-    const again = (more: Record<string, string> = {}, change: (published: string) => void = () => {}) => {
-      for (const old of ['called', 'published', 'release']) rmSync(join(directory, old), { recursive: true, force: true });
+    const again = (more: Record<string, string> = {}, change: (published: string) => void = () => {}, others: Record<string, string> = {}, releases = LIST) => {
+      for (const old of ['called', 'published', 'release', 'later', 'lists']) rmSync(join(directory, old), { recursive: true, force: true });
       const published = join(directory, 'published');
       mkdirSync(published);
       writeFileSync(join(published, manifest), 'the list');
       writeFileSync(join(published, archive), 'the archive');
       writeFileSync(join(published, 'SHA256SUMS'), execFileSync('sha256sum', [manifest, archive], { cwd: published }));
       change(published);
+      const lists = join(directory, 'lists');
+      mkdirSync(lists);
+      for (const [version, text] of Object.entries({ '1.2.4': '{"version":"1.2.4"}', '1.0.9': '{"version":"1.0.9"}', ...others })) {
+        if (text) writeFileSync(join(lists, `stp-games-${version}.manifest.json`), text);
+      }
+      writeFileSync(join(directory, 'releases'), releases);
       execFileSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
         cwd: directory, stdio: 'pipe',
-        env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, HERE: directory, VERSION: '1.2.3', TAGGED: commit, NO_TAG: '', REFUSED: '', GITHUB_REPOSITORY: 'owner/name', ...more },
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, HERE: directory, VERSION: '1.2.3', ALONE: 'false', TAGGED: commit, NO_TAG: '', REFUSED: '', GITHUB_REPOSITORY: 'owner/name', ...more },
       });
     };
     expect(again).not.toThrow();
     const calls = readFileSync(join(directory, 'called'), 'utf8').trim().split('\n');
-    expect(calls.slice(0, 2)).toEqual(['api repos/owner/name/commits/tags/v1.2.3 --jq .sha', 'release download v1.2.3 --repo owner/name --dir release']);
-    expect(calls.slice(2)).toEqual([manifest, archive].map((file) => `attestation verify ${file} --repo owner/name --source-digest ${commit} --deny-self-hosted-runners `
-      + '--cert-identity-regex ^https://github\\.com/owner/name/\\.github/workflows/release\\.yml@refs/(heads/main|tags/v1.2.3)$'));
+    const proves = (version: string, file: string) => [`api repos/owner/name/commits/tags/v${version} --jq .sha`, `attestation verify ${file} --repo owner/name --source-digest ${commit} --deny-self-hosted-runners `
+      + `--cert-identity-regex ^https://github\\.com/owner/name/\\.github/workflows/release\\.yml@refs/(heads/main|tags/v${version})$`];
+    const reads = (version: string) => [`release download v${version} --repo owner/name --pattern stp-games-${version}.manifest.json --dir later`, ...proves(version, `later/stp-games-${version}.manifest.json`)];
+    expect(calls).toEqual([
+      'release download v1.2.3 --repo owner/name --dir release', ...proves('1.2.3', manifest), ...proves('1.2.3', archive),
+      'api --paginate repos/owner/name/releases?per_page=100 --jq .[] | "\\(.published_at) \\(.tag_name)"', ...reads('1.0.9'), ...reads('1.2.4'),
+    ]);
 
     for (const VERSION of ['', ' ', 'v1.2.3', '1.2', '1.2.3\n4.5.6', '1.2.3 --clobber', '../1.2.3', '$(touch hacked)']) expect(() => again({ VERSION }), VERSION).toThrow();
     expect(existsSync(join(directory, 'called'))).toBe(false);
@@ -262,6 +277,20 @@ esac
       'no sums': (published) => writeFileSync(join(published, 'SHA256SUMS'), ''),
     };
     for (const [name, change] of Object.entries(changes)) expect(() => again({}, change), name).toThrow();
+
+    // A later version that corrects a fault of security, or that cannot be read or proved.
+    const none = () => {};
+    for (const text of ['{"version":"1.2.4","alone":true}', '{"alone":false}', '{"alone":null}', '["alone"]', 'null', '', 'not JSON']) expect(() => again({}, none, { '1.2.4': text }), text).toThrow();
+    expect(() => again({}, none, { '1.0.9': '{"alone":true}' }), 'the last one, with a lower number').toThrow();
+    expect(() => again({ REFUSED: 'later/stp-games-1.2.4.manifest.json' }), 'a list that is not signed').toThrow();
+    expect(() => again({ ALONE: 'true' }), 'both inputs').toThrow();
+    for (const list of ['', LIST.replace('v1.2.3', 'v1.2.5'), LIST.replace('v1.2.4', 'nightly'), `null v1.3.0\n${LIST}`]) expect(() => again({}, none, {}, list), list).toThrow();
+    // The version that corrects can be signed again itself, and one from before it does not count.
+    expect(() => again({}, none, { '9.9.9': '{"alone":true}' })).not.toThrow();
+    expect(() => again({}, (published) => {
+      writeFileSync(join(published, manifest), '{"alone":true}');
+      writeFileSync(join(published, 'SHA256SUMS'), execFileSync('sha256sum', [manifest, archive], { cwd: published }));
+    })).not.toThrow();
   } finally {
     rmSync(directory, { recursive: true });
   }
