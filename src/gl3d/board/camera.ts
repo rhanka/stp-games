@@ -32,8 +32,11 @@ export interface BoardCamera extends Orbit, Camera {
   readonly base: StageCamera;
   /** The one of the scene, before it becomes flat. */
   readonly lens: number;
-  /** Fills another part of the view, from now on: what the page leaves free can be wider than the view. Make `seatColors` again after it. */
-  fitTo(area: Area): void;
+  /**
+   * Fills another part of the view, from now on: what the page leaves free can be wider than the view. `view`: when the view itself has another size,
+   * on a screen held flat. Make `seatColors` again after it.
+   */
+  fitTo(area: Area, view?: ViewSize): void;
 }
 
 type ViewSize = { width: number; height: number };
@@ -50,7 +53,8 @@ export interface BoardCameraInit extends Pick<OrbitInit, 'back' | 'arrives' | 'f
 /** Of a frame seen by its corner: the corners stick out, so less of them stays in view and the squares keep their size. */
 const CORNER = 0.6;
 
-function createCamera(view: ViewSize, size: BoardSize, init: BoardCameraInit, rim: number, pitch: number, converge: number): BoardCamera {
+function createCamera(first: ViewSize, size: BoardSize, init: BoardCameraInit, rim: number, pitch: number, converge: number): BoardCamera {
+  const view = { width: first.width, height: first.height };
   const { fit, tallest = TALLEST, behind = size.rows / 2, ...rest } = init;
   const free = { ...fit };
   // The corners of the frame, on top and at the foot, then the heads of four pieces. Reused at each turn.
@@ -76,8 +80,9 @@ function createCamera(view: ViewSize, size: BoardSize, init: BoardCameraInit, ri
   const base = createOrbit({ view, free, points: () => points, pitch, converge, depth: size.rows + 2 * rim });
   const camera = Object.assign(orbit, {
     views: orbit.camera.views, rim, behind, base: base.camera, lens: base.camera.pose.lens,
-    fitTo(area: Area) {
+    fitTo(area: Area, next?: ViewSize) {
       Object.assign(free, area);
+      if (next) for (const box of [view, orbit.camera.views[0].area, base.camera.views[0].area]) Object.assign(box, { width: next.width, height: next.height });
       orbit.update(0, false);
       base.update(0, true);
     },

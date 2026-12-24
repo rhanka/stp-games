@@ -149,10 +149,8 @@ interface Shown {
 export function createView3D(table: Table): View3D {
   const { places, look, setting } = table;
 
-  /** The camera reads both at each turn. */
-  const box: { width: number; height: number } = { ...VIEW };
   const flat = { scale: UNITS / WIDER, x: MIDDLE_X, y: flatY(0) };
-  const camera = createSeatedCamera(box, SIZE, { fit: { ...AREA }, pitch: VIEW_PITCH, converge: CONVERGE, tallest: 0.5, flat, arrives: true });
+  const camera = createSeatedCamera(VIEW, SIZE, { fit: AREA, pitch: VIEW_PITCH, converge: CONVERGE, tallest: 0.5, flat, arrives: true });
   const point: MutableVec3 = [0, 0, 0];
   const at = { u: 0, v: 0 };
   const cards = Array.from({ length: 52 }, (): Shown => ({
@@ -356,11 +354,9 @@ export function createView3D(table: Table): View3D {
     get busy() { return camera.shown.peek() !== '2d' && isBusy(); },
     step: (across, down) => seenStep(SIZE, camera.camera.pose.yaw, across, down),
     fit({ width, height, wide }, stretch) {
-      Object.assign(box, { width, height });
-      for (const { views } of [camera, camera.base]) Object.assign(views[0].area, box);
       flat.x = width / 2;
       [whole, apart] = [wide, stretch];
-      camera.fitTo(wide ? { x: 0, y: 3, width, height: height - 6 } : { ...AREA });
+      camera.fitTo(wide ? { x: 0, y: 3, width, height: height - 6 } : AREA, { width, height });
       // As before the first picture.
       [freeX, freeY, freeWidth, theme] = [0, 0, VIEW.width, null];
     },
