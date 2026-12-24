@@ -66,7 +66,9 @@ const near = (a: Pick<Lamp, 'x' | 'radius'>, b: Pick<Lamp, 'x' | 'radius'>) => M
 
 it.each(WORLDS.map((data) => [data.id, data] as const))('gives a lamp to all that comes in a veiled chapter, carts and floats alike, in both views: %s', (_, data) => {
   const seen = { path: 0, stream: 0, dive: 0 };
-  for (let seed = 1; seed <= 6; seed++) {
+  // On the roofs, many of the streams are signs or gutters: more rounds to meet the others.
+  const seeds = data.id === 'toits' ? 18 : 6;
+  for (let seed = 1; seed <= seeds; seed++) {
     const world = createWorld(createRandom(seed), 'calme', data.course);
     ensureRows(world, 260);
     const stage = createStage(world, () => 'herisson');
@@ -78,7 +80,8 @@ it.each(WORLDS.map((data) => [data.id, data] as const))('gives a lamp to all tha
       if (!veiled && stage.veil > 0.01) continue;
       for (const index of [row + 1, row + 2]) {
         const lane = world.rows[index];
-        if (lane.kind === 'meadow') continue;
+        // A sign is a light, and a gutter is fixed between two walls.
+        if (lane.kind === 'meadow' || lane.trap?.kind === 'signs' || lane.trap?.kind === 'gutters') continue;
         const lamps = drawn(world, stage, data, index);
         const lit = wanted(world, index);
         const all = partsOf(lit, data);

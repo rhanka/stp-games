@@ -55,6 +55,8 @@ export interface Air {
 export interface WorldData {
   id: WorldId;
   course: Course;
+  /** Beats per minute of its music, when things act on them: that of its line in ../look.ts. `course.steady` then makes them last whole steps. */
+  tempo?: number;
   texts: { fr: WorldTexts; en: WorldTexts };
   light: {
     /** Direction to the light: always from the top left, behind the scene, so that fronts are darker than tops. */

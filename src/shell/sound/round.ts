@@ -12,6 +12,7 @@ export function followRound(session: Pick<Session, 'state' | 'pause'>, worldIn: 
 
   const stopRounds = effect(() => {
     const state = session.state.value;
+    if (state.phase === 'playing' || state.phase === 'paused') sound.setPulse(state.game.pulse ?? null);
     if (state.phase === 'playing') {
       // A round that starts again comes from its pause or from its end. A game made again in the middle of a round, because its 3D view has
       // failed, is still the same round: its music goes on.
