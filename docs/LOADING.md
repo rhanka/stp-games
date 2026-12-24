@@ -77,7 +77,8 @@ device while there is no connection has its picture in grey and says "Connexion 
 
 The page asks for a part as soon as it is chosen. "Jouer" waits for it: a round never loads anything. If that takes more than 0.6 s, the page says
 "Ce choix se charge…"; without a connection, that this choice is not on the device yet, with "Réessayer", and the other choices still play. A part comes by itself
-when the connection is back. When its files are there but it does not start, the page offers "Réessayer", which tries again in place, and "Recharger la page".
+when the connection is back, like a game, a page and the other cards: 0.3 to 1.5 s after its return, at random, so that all the players do not ask at the same second. A connection that comes
+and goes brings one try, then another one 5 s later at the earliest; without another return, nothing asks again but "Réessayer" (`src/shell/loading/connection.ts`). When its files are there but it does not start, the page offers "Réessayer", which tries again in place, and "Recharger la page".
 When the device is full, or refuses a file for another reason, the round is played and the part is not kept: it has no mark, so the next version does not look for it.
 
 What the parts and the game share stays in the script of the game. What several parts share, and the game does not, is in a file that is in the list of each of

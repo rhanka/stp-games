@@ -69,6 +69,7 @@ beforeEach(async () => {
   await (await import('../loadRest')).loadRest(); // the page has asked for it early
   screens = { library, GameEntry: (await import('./GameEntry')).GameEntry, KeptGames: (await import('./KeptGames')).KeptGames, update: await import('../../pwa/update') };
   ({ fr } = await import('./texts'));
+  Object.assign((await import('./connection')).AGAIN, { least: 0, most: 0, apart: 0 }); // connection.test.ts holds the waits
 });
 afterEach(async () => {
   await show(null);
@@ -175,6 +176,35 @@ it('asks again for a page whose attempt began without the connection and fails o
   await act(async () => fails[1]());
   await until(() => expect(one('p', fr.brokenPage).getAttribute('role')).toBe('alert'));
   expect(fails).toHaveLength(2);
+});
+
+it('asks nothing more for a page that has come, or that the player has left, and asks again when the worker takes the page', async () => {
+  const { Awaited } = await import('./Awaited');
+  const answers: { come(): void; fail(): void }[] = [];
+  const load = vi.fn(() => new Promise<void>((resolve, reject) => answers.push({ come: resolve, fail: () => reject(new TypeError('Failed to fetch')) })));
+  const back = () => act(async () => {
+    window.dispatchEvent(new Event('online'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  const workers = new EventTarget();
+  Object.assign(connection, { serviceWorker: workers });
+  await show(h(Awaited, { load }));
+  await back();
+  await act(async () => answers[0].come());
+  expect(load).toHaveBeenCalledOnce();
+  await show(null);
+
+  await show(h(Awaited, { load }));
+  await act(async () => answers[1].fail());
+  await until(() => expect(one('p', fr.brokenPage)).toBeDefined());
+  await act(async () => { workers.dispatchEvent(new Event('controllerchange')); });
+  expect(load).toHaveBeenCalledTimes(3);
+  await back();
+  await show(null);
+  await act(async () => answers[2].fail());
+  await act(async () => { workers.dispatchEvent(new Event('controllerchange')); });
+  expect(load).toHaveBeenCalledTimes(3);
+  delete (connection as { serviceWorker?: object }).serviceWorker;
 });
 
 it('shows the size of a large game before anything is downloaded, then its progress, a stop and the rest', async () => {
@@ -487,7 +517,7 @@ it('shows what the player has done with each part, level by level, and which one
   expect(cardOf('Une')).toContain(plain(start.wonAt('Moyen')));
   connection.onLine = true;
   await act(() => { window.dispatchEvent(new Event('online')); });
-  expect(cardOf('Deux')).toContain(start.untold);
+  await until(() => expect(cardOf('Deux')).toContain(start.untold));
   page.storage = () => { throw new Error('No storage'); };
 });
 
