@@ -30,6 +30,7 @@ export const LIGHT_HEIGHT = 0.235;
 const FLIGHT = { firefly: 0.23, moth: 0.34 };
 /** A moth asleep has its wings folded: it is drawn that much larger, to be found on a small screen. It is back to its size as they open. */
 const ASLEEP = 0.5;
+export const mothSize = (open: number): number => 1 + ASLEEP * (1 - open);
 /** Those who fly lean towards the eye: their whole outline shows, and it needs no more width for it. */
 const LEAN = 0.45;
 /** How far the shadow of a hedge falls, to the right and towards the player: the light comes from the far left. */
@@ -129,6 +130,8 @@ export function createView3D(world: World): View3D {
   let layout = UPRIGHT;
   let camera = gardenCamera(world.maze.cols, world.maze.rows);
   let meadow = growMeadow(camera, layout, world.maze.cols, world.maze.rows);
+  // One object for a maze, a theme and a frame: the model of the garden is made again for another one. Every wave deals a new maze, often of the same size.
+  let garden = { maze: world.maze };
   let look = lookOf(world.maze);
   let theme: Theme | null = null;
   let colors: Colors;
@@ -141,6 +144,7 @@ export function createView3D(world: World): View3D {
       layout = next;
       camera = gardenCamera(shownCols, shownRows, layout);
       meadow = growMeadow(camera, layout, shownCols, shownRows);
+      garden = { ...garden };
     },
     field: () => fieldOf(camera, shownCols, shownRows),
     draw(r3) {
@@ -148,8 +152,10 @@ export function createView3D(world: World): View3D {
         theme = r3.theme;
         colors = createColors(theme);
         meadow = { ...meadow };
+        garden = { ...garden };
       }
       const maze = world.maze;
+      if (garden.maze !== maze) garden = { maze };
       if (maze.cols !== shownCols || maze.rows !== shownRows) {
         shownCols = maze.cols;
         shownRows = maze.rows;
@@ -164,7 +170,7 @@ export function createView3D(world: World): View3D {
       r3.begin(camera, look);
       // Both are models, made once for a maze, a screen and a theme: a frame draws what moves.
       r3.still('meadow', bake, (model) => drawMeadow3d(model, colors, meadow), meadow);
-      r3.still('garden', bake, (model) => drawGarden3d(model, colors, maze), meadow);
+      r3.still('garden', bake, (model) => drawGarden3d(model, colors, maze), garden);
       for (let row = 0; row < maze.rows; row++) {
         for (let col = 0; col < maze.cols; col++) {
           const cell = cellIndex(maze.cols, col, row);
@@ -198,7 +204,7 @@ export function createView3D(world: World): View3D {
         r3.translate(x, FLIGHT.moth + (pose.awake ? 0.012 * pose.beat : 0), z);
         r3.rotateX(LEAN);
         r3.rotateY(TURN[moth.heading]);
-        r3.scale(1 + ASLEEP * (1 - pose.open));
+        r3.scale(mothSize(pose.open));
         CAST.moths[moth.kind].solid(r3, colors, pose);
         r3.pop();
       }

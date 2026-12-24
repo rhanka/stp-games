@@ -78,7 +78,8 @@ export function drawMeadow2d(r: Renderer, c: MeadowColors, layout: Layout, garde
   const { width, height, wide } = layout;
   r.clear(c.meadow);
   const [soft, light] = [withAlpha(c.blade, 0.1), withAlpha(mix(c.meadow, c.daisy, 0.4), 0.14)];
-  for (let i = 0; i < 16; i++) for (const share of [1, 0.75, 0.5]) r.circle(spread(i, A) * width, spread(i, B) * height, (40 + 50 * spread(i, C)) * share, i % 2 ? soft : light);
+  // Large and seen through: on a phone upright they would lie under the garden, and cost more than all the rest to a device without a graphics card.
+  if (wide) for (let i = 0; i < 16; i++) for (const share of [1, 0.75, 0.5]) r.circle(spread(i, A) * width, spread(i, B) * height, (40 + 50 * spread(i, C)) * share, i % 2 ? soft : light);
   const taken = [{ x: garden.x - 8, y: garden.y - 8, width: garden.width + 16, height: garden.height + 16 }, ...kept(layout),
     ...(wide ? [] : [{ x: 0, y: FIELD_HEIGHT, width, height: height - FIELD_HEIGHT }])];
   for (let i = 0; i < (width * height) / 2600; i++) {
