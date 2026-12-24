@@ -4,10 +4,12 @@ import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import { createRecordingRenderer } from '../../core/testing';
 import { project } from '../../gl3d/picking';
-import { createRecordingRenderer3D } from '../../gl3d/testing';
-import type { MutableVec3 } from '../../gl3d/types';
-import { FIELD_HEIGHT, layoutFor, VIEW } from './layout';
-import { COLUMNS, createWorld, ensureRows, type Meadow } from './rules';
+import { createRecordingRenderer3D, type RecordedShape, type RecordingRenderer3D } from '../../gl3d/testing';
+import type { Area, MutableVec3 } from '../../gl3d/types';
+import type { Level } from '../../gl3d/quality';
+import { placeWide } from '../../shell/placeBoard';
+import { FIELD_HEIGHT, type Layout, layoutFor, UPRIGHT, VIEW } from './layout';
+import { COLUMNS, createWorld, type Direction, ensureRows, type Meadow, requestHop, stepWorld } from './rules';
 import { createStage } from './stage';
 import { module } from './testing';
 import { fr } from './texts';
@@ -20,21 +22,47 @@ const PHONES = [
   { left: -12, right: 372, top: -133, bottom: 549, free: { x: 0, y: 0, width: 360, height: 540 } },
 ] as const;
 
-function open(slant: number, data: (typeof WORLDS)[number], seed: number, row: number, column?: number) {
+const LEVELS: readonly Level[] = ['high', 'medium', 'low', 'plain'];
+
+function open(slant: number, data: (typeof WORLDS)[number], seed: number, row: number, column?: number, layout: Layout = UPRIGHT) {
   const world = createWorld(createRandom(seed), 'vif', data.course);
   ensureRows(world, row + 30);
-  const stage = createStage(world, () => 'herisson');
+  const stage = createStage(world, () => 'herisson', () => 'bulles');
   const view = createView3D(world, { data, look: 'pixels', hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0, slant });
   world.hog.row = row;
   world.hog.x = column ?? (world.rows[row].kind === 'meadow' ? (world.rows[row] as Meadow).trail : 4);
   world.time = row * 1.7;
+  if (layout.wide) view.fit(layout);
   for (let i = 0; i < 60; i++) view.follow(0.1);
-  const draw = (free: (typeof PHONES)[number]['free'], level: 'high' | 'low' = 'high') => {
-    const r3 = createRecordingRenderer3D({ ...module.meta.view, level });
+  const draw = (free: Area, level: Level = 'high') => {
+    const r3 = createRecordingRenderer3D({ width: layout.width, height: layout.height, level });
     Object.assign(r3, { free });
     return r3.record({ render3d: view.draw } as unknown as GameInstance);
   };
-  return { world, view, draw };
+  return { world, view, stage, draw };
+}
+
+/** As if the screen were ten times larger: nothing is left out. */
+const EVERYTHING: Area = { x: -1800, y: -3000, width: 3960, height: 7000 };
+const nameOf = ({ shape, position, size, color }: RecordedShape) => [shape, ...[...position, ...size, ...color].map((value) => value.toFixed(3))].join(' ');
+
+/** The shapes of `all` that are on the screen of the phone, but not in `some`. */
+function missing(some: RecordingRenderer3D, all: RecordingRenderer3D, phone: (typeof PHONES)[number]): string[] {
+  const drawn = new Map<string, number>();
+  for (const shape of some.shapes()) drawn.set(nameOf(shape), (drawn.get(nameOf(shape)) ?? 0) + 1);
+  const at: MutableVec3 = [0, 0, 0];
+  return all.shapes().filter((shape) => {
+    const count = drawn.get(nameOf(shape)) ?? 0;
+    drawn.set(nameOf(shape), count - 1);
+    if (count > 0) return false;
+    const { position: [x, y, z], size: [width, height, depth] } = shape;
+    let [from, to, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let corner = 0; corner < 8; corner++) {
+      project(all.camera!, x + (corner & 1 ? width : -width) / 2, y + (corner & 2 ? height : -height) / 2, z + (corner & 4 ? depth : -depth) / 2, at);
+      [from, to, top, bottom] = [Math.min(from, at[0]), Math.max(to, at[0]), Math.min(top, at[1]), Math.max(bottom, at[1])];
+    }
+    return Math.min(to - phone.left, phone.right - from, bottom - phone.top, phone.bottom - top) > 0.5;
+  }).map(nameOf);
 }
 
 describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
@@ -142,6 +170,48 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
       }
     }
     expect(most, where).toBeLessThan(33_000);
+  });
+
+  /** A real hop, by the rules, up to its middle: the hero is in the air, between two rows, and all that moves has moved. */
+  const hopHalfway = ({ world, stage, view }: ReturnType<typeof open>) => {
+    const way = (['up', 'left', 'right', 'down'] as Direction[]).find((direction) => requestHop(world, direction) === 'started');
+    expect(way).toBeDefined();
+    while (world.hog.hop!.elapsed < world.hog.hop!.time / 2) {
+      stepWorld(world, 1 / 60);
+      stage.update(1 / 60);
+      view.follow(1 / 60);
+    }
+  };
+
+  // A row keeps the scenery that it had when it was first drawn: each level has a view of its own.
+  describe.each(PHONES.flatMap((phone) => LEVELS.map((level) => [phone.right - phone.left, level, phone] as const)))('on a phone %i wide, drawn at the level %s', (_, level, phone) => {
+    it.each(WORLDS.map((data) => [data.id, data] as const))('leaves out only what is off the screen, also in the middle of a hop: %s', (_, data) => {
+      for (const row of [23, 50, 68, 131]) {
+        const round = open(slant, data, row === 68 ? 2 : 3, row);
+        const nothingLost = (when: string, at = level) => expect(missing(round.draw(phone.free, at), round.draw(EVERYTHING, at), phone), `row ${row}, ${when}`).toEqual([]);
+        nothingLost('standing');
+        hopHalfway(round);
+        nothingLost('in a hop');
+        expect(round.stage.place.lift, `row ${row}`).toBeGreaterThan(0.2);
+        // The device gets slower during the round.
+        if (level === 'high') for (const slower of LEVELS.slice(1)) nothingLost(`then ${slower}`, slower);
+      }
+    });
+  });
+
+  it.each(WORLDS.map((data) => [data.id, data] as const))('flat: everything is drawn, on the screen or not: %s', (_, data) => {
+    const { shape } = placeWide({ width: 616, height: 336 }, module.meta.wide!.height);
+    for (const level of LEVELS) {
+      const { draw } = open(slant, data, 3, 50, undefined, layoutFor(shape));
+      const [some, all] = [{ x: 0, y: 0, width: shape.width, height: shape.height }, EVERYTHING].map((free) => draw(free, level).shapes().map(nameOf));
+      expect(some, level).toEqual(all);
+    }
+  });
+
+  it('draws little around the screen on a good device', () => {
+    let [sum, pictures] = [0, 0];
+    for (const data of WORLDS) for (const seed of [1, 2]) for (let row = 5; row < 150; row += 18) for (const phone of PHONES) [sum, pictures] = [sum + open(slant, data, seed, row).draw(phone.free).stats().triangles, pictures + 1];
+    expect(sum / pictures).toBeLessThan(19_500);
   });
 
   it.each(WORLDS.map((data) => [data.id, data] as const))('is lighter for a slow device: %s', (_, data) => {
