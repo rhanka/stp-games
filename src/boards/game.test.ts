@@ -185,6 +185,22 @@ describe.each(boardGames.map((board) => [board.id, board] as const))('%s', (_, b
     }
   });
 
+  it('shows each piece once after a whole turn is taken back, wherever the round is', () => {
+    const game = start({ vue: '2d', niveau: 'facile' });
+    const inside = game as unknown as { choices: readonly { steps: readonly { cell: number }[] }[]; choose(cell: number): boolean; shown: number[]; playback: { pieces: readonly { square: number }[] } };
+    for (let i = 0; i < 24 && !game.outcome.value; i++) {
+      wait(game, () => game.turn.value === 0 || game.outcome.value !== null);
+      if (inside.choices.length === 0) break;
+      for (const { cell } of inside.choices[(i * 5) % inside.choices.length].steps) inside.choose(cell);
+      wait(game, () => game.turn.value === 0 || game.outcome.value !== null);
+      if (i % 3 > 0 || game.outcome.value) continue;
+      push(game, 'undo');
+      advance(game, 3);
+      const cells = inside.shown.flatMap((piece, cell) => (piece ? [cell] : []));
+      expect(inside.playback.pieces.map(({ square }) => square).sort((a, b) => a - b), `turn ${i}`).toEqual(cells);
+    }
+  });
+
   it('plays the hints of the computer to the end of a round, for two', () => {
     const game = start({ mode: 'duo', vue: '2d' });
     const pick = vi.fn();
