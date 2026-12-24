@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { answers, roundClock } from '../../../e2e/pace';
 import type { FullRound, PlayFullRound } from '../../../e2e/play';
 import { columnX, createSeatedCamera, rowZ } from '../../gl3d/board/board';
 import { project } from '../../gl3d/picking';
@@ -10,6 +11,8 @@ import { ROOK, WHITE, squareFrom } from './rules';
 /** The first lesson, whose four answers are known: a game against the computer has no end that a script can promise. */
 const ANSWERS = ['d4g4', 'c4e4', 'a1e1', 'a4g4'] as const;
 const SHOWN = 2;
+/** What the status says first at each step, from the second one on. */
+const STEPS = ['Ton pion l’arrête', 'Une des deux pièces', 'Prends une pièce', 'Donne échec', 'En pleine partie'] as const;
 const BOARD_SIZE = { columns: 8, rows: 8 };
 
 type Point = readonly [number, number];
@@ -37,26 +40,28 @@ const COUNT = '.g-capsule-name';
 
 /** Plays the first lesson by touch, until its end panel. */
 const play: PlayFullRound = async (round) => {
-  const { page, status, tap } = round;
+  const { page, tap } = round;
   await begin(round);
   const solid = (await page.locator('.stage-controls button[aria-pressed="true"]').count()) > 0;
-  const at = ([x, y]: Point) => tap(x / VIEW.width, y / VIEW.height);
-  /** Again when nothing answered: a slow browser may have missed it. */
-  const until = (act: () => Promise<void>, done: () => Promise<void>) => expect(async () => {
-    await act();
-    await done();
-  }).toPass({ timeout: 15_000 });
-  const step = (number: number) => () => expect(page.locator(COUNT)).toHaveText(`La tour ${number}/6`, { timeout: 2000 });
-  for (let number = 2; number <= SHOWN + 1; number++) await until(() => at(button(1)), step(number));
+  // The page notes each touch and each answer: every touch is given once. Given again to a page that is only late, it would skip a step.
+  const until = answers(await roundClock(page), (milliseconds) => page.waitForTimeout(milliseconds));
+  const at = ([x, y]: Point) => until.touch(() => tap(x / VIEW.width, y / VIEW.height));
+  const step = async (number: number) => {
+    await at(button(1));
+    await until.says((text) => text.startsWith(STEPS[number - 2]));
+    await expect(page.locator(COUNT)).toHaveText(`La tour ${number}/6`);
+  };
+  for (let number = 2; number <= SHOWN + 1; number++) await step(number);
   for (const [index, move] of ANSWERS.entries()) {
-    await until(async () => {
-      await at(seen(move.slice(0, 2), solid, HEIGHTS[ROOK] * 0.75));
-      await at(seen(move.slice(2), solid, 0.1));
-    }, () => expect(status).toContainText('aucune prise ne rapporte', { timeout: 2000 }));
-    if (index + 1 < ANSWERS.length) await until(() => at(button(1)), step(SHOWN + 2 + index));
+    await at(seen(move.slice(0, 2), solid, HEIGHTS[ROOK] * 0.75));
+    await at(seen(move.slice(2), solid, 0.1));
+    await until.says((text) => text.includes('aucune prise ne rapporte'));
+    if (index + 1 < ANSWERS.length) await step(SHOWN + 2 + index);
   }
-  await until(() => at(button(1)), () => expect(status).toContainText('Leçon terminée', { timeout: 2000 }));
+  await at(button(1));
+  await until.says((text) => text.includes('Leçon terminée'));
   await at(button(0));
+  await until.ends();
   await expect(page.getByText('La suite t’attend dans Apprendre.').first()).toBeVisible();
 };
 export default play;

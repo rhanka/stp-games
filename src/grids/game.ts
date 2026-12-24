@@ -10,7 +10,7 @@ import type { Renderer } from '../gl/types';
 import { SceneRenderer } from '../gl3d/renderer';
 import type { Renderer3D } from '../gl3d/types';
 import { bit, hintFor, type Hint, isOne, type Level, LEVELS, masksOf, type Puzzle, type Rule, valueOf } from './logic';
-import { type Board, cellAt, holds, type Layout, layoutFor, stoneOf, UPRIGHT, VIEW } from './layout';
+import { type Board, cellAt, clearOf, holds, type Layout, layoutFor, stoneOf, UPRIGHT, VIEW } from './layout';
 import { drawBrushes, drawButtons, drawHint, drawPath, drawShade, hintWidth, type Stone } from './panel';
 import { createProgress, dateOf, dayNumber, GIFT, gridOfDay, type Progress } from './progress';
 import { createSolidView, type Solid, type SolidView } from './solid';
@@ -92,6 +92,8 @@ export interface GridGame<P extends Puzzle> {
   /** The sign of a value on its brush. */
   brush(r: Renderer, value: number, x: number, y: number, size: number, sheet: Sheet<P>): void;
   readonly solid: Solid<P>;
+  /** Numbers stand at the left of the first row: on a screen held flat, the message of the page stays clear of them. */
+  readonly leads?: boolean;
   /** What a finished grid leaves on its stone. */
   picture?(r: Renderer, puzzle: P, x: number, y: number, size: number): void;
   /** What is in a cell and what its lines ask, in words: said when the keys go there, for a player who does not see the grid. `without`: what was ruled out there, a bit for each value. */
@@ -111,8 +113,8 @@ const CALM_ENDING = 1;
 const DAYS = 7;
 
 export type Zone = 'board' | 'brush' | 'button' | 'hint' | 'path';
-interface Stroke { from: number; last: number; line: 'row' | 'column' | null; time: number; done: boolean }
-interface Moment { values: Int8Array; without: Uint16Array }
+export interface Stroke { from: number; last: number; line: 'row' | 'column' | null; time: number; done: boolean }
+export interface Moment { values: Int8Array; without: Uint16Array }
 interface Place { party: string; level: Level; grid: number; day: number; text: string; way: number }
 
 const today = { now: () => new Date() };
@@ -145,10 +147,10 @@ export class GridRound<P extends Puzzle> implements GameInstance {
   private readonly framed = new Framed();
   protected sheet!: { -readonly [K in keyof Sheet<P>]: Sheet<P>[K] };
   protected history: Moment[] = [];
-  private before: Moment | null = null;
+  protected before: Moment | null = null;
   protected helped = false;
   private stroke: Stroke | null = null;
-  private brush = 0;
+  protected brush = 0;
   /** With more than two values: a touch rules the value of the brush out, instead of writing it. */
   protected excludes = false;
   protected zone: Zone = 'board';
@@ -448,7 +450,6 @@ export class GridRound<P extends Puzzle> implements GameInstance {
   private askHint(): void {
     const { game, puzzle, sheet, count } = this;
     const { solution } = puzzle;
-    this.helped = true;
     const whole = (1 << count) - 1;
     const mistakes: { at: number; mask: number }[] = [];
     solution.forEach((value, at) => {
@@ -457,11 +458,14 @@ export class GridRound<P extends Puzzle> implements GameInstance {
     });
     // The player has ruled out everything but one.
     const only = game.marks || count === 2 ? -1 : sheet.values.findIndex((value, at) => value < 0 && isOne(whole & ~sheet.without[at]));
-    const found: Hint | null = mistakes.length > 0
+    // Every other deduction is worth a word: once none is left, what is still to be written is seen at a glance.
+    const left = solution.flatMap((value, at) => (sheet.values[at] !== value && this.inHand(at) ? [{ at, mask: bit(value) }] : []));
+    const found: Hint = mistakes.length > 0
       ? { rule: 'mistake', cells: mistakes, why: mistakes.map(({ at }) => at), text: texts.mistake }
       : only >= 0 ? { rule: 'only', cells: [{ at: only, mask: whole & ~sheet.without[only] }], text: texts.only }
-      : hintFor(puzzle, game.rules, masksOf(puzzle, count, sheet.values, sheet.without));
-    if (!found) return;
+      : hintFor(puzzle, game.rules, masksOf(puzzle, count, sheet.values, sheet.without)) ?? { rule: 'left', cells: left, text: texts.left };
+    if (!found.cells.length) return;
+    this.helped = true;
     this.showHint(this.shorter(found));
     this.zone = 'hint';
     this.focus = 0;
@@ -904,7 +908,8 @@ export class GridRound<P extends Puzzle> implements GameInstance {
     this.giveUp();
     const { marks, texts: { brushes } } = this.game;
     const words = marks ? [...brushes].reverse() : brushes;
-    this.layout = layoutFor(shape, this.brushCount === 2 ? words : [], this.brushCount);
+    const layout = layoutFor(shape, this.brushCount === 2 ? words : [], this.brushCount);
+    this.layout = this.game.leads ? clearOf(layout, shape, this.board) : layout;
     this.solid.fit(this.layout);
   }
 

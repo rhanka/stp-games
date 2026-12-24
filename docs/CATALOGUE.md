@@ -43,8 +43,9 @@ Nothing to declare: `startPlan.ts` reads `meta.options`.
   one level only shows none: there is nothing to choose.
 - While a game loads, the same scene is on screen, with the progress in place of the choices.
 - The place hangs from the foot of the level, whatever else is on the screen: the characters always meet their shadows.
-- Every choice is a native radio button. They all stay above "Jouer" from 536 CSS px of height: the characters get smaller below 640. On a lower
-  screen, the page scrolls.
+- Every choice is a native radio button. Those of the scene (part, level, row) stay above "Jouer" from 536 CSS px of height: the characters get smaller below 640. On a lower
+  and wide one, a phone held flat, the levels are on the right, the parts and the row on the left, and "Réglages" stays
+  under them; on a low and narrow one, the page scrolls. So it does on a phone held flat with a large text in the browser: these limits are in rem.
 - The texts of this screen are in `startTexts.ts`, in French and in English.
 
 ## Languages

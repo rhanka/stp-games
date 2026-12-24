@@ -2,7 +2,8 @@
 import { spoken } from '../core/i18n';
 
 export interface TileTexts {
-  level: (number: number) => string;
+  /** Before "3/60", at the top of the page: the only place that says the level. */
+  level: string;
   day: string;
   modes: { label: string; path: string; day: string };
   view: string;
@@ -32,7 +33,7 @@ export interface TileTexts {
 }
 
 export const fr: TileTexts = {
-  level: (number) => `Niveau ${number}`,
+  level: 'Niveau',
   day: 'Niveau du jour',
   modes: { label: 'Partie', path: 'Le chemin', day: 'Du jour' },
   view: 'Vue',
@@ -57,7 +58,7 @@ export const fr: TileTexts = {
 };
 
 export const en: TileTexts = {
-  level: (number) => `Level ${number}`,
+  level: 'Level',
   day: 'Level of the day',
   modes: { label: 'Round', path: 'The path', day: 'Today' },
   view: 'View',

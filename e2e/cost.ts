@@ -27,6 +27,8 @@ export const COST = {
   check: { phone: 31, desktop: 19, script: 20 },
   /** The short check, for each view, which it opens twice: an estimate, two thirds of the phone test, until a run of the CI gives its times. */
   short: { flat: 22, solid: 30 },
+  /** The first words of a round, in each language: 3.3 s on a page that is open (runs 51398758220 and 51401242198), and the opening. */
+  words: 5,
   /** What the 3D view of a game adds to its checks. */
   solid: { phone: 19, desktop: 9, ergonomics: 5 },
   /** For each view. */
@@ -49,7 +51,7 @@ export const ONCE: Record<string, number[]> = {
   'catalogue.spec.ts': [13, 7, 4, 3, 2, 1],
   'debugger.spec.ts': [5, 3],
   'games.spec.ts': [7, 1],
-  'language.spec.ts': [3, 3, 2], // and WORDS
+  'language.spec.ts': [4, 4, 3],
   'learning.spec.ts': [16, 1],
   'loading.spec.ts': [20, 12, 6, 3, 3, 2],
   'ratings.spec.ts': [23, 5, 2, 2, 2],
@@ -57,10 +59,6 @@ export const ONCE: Record<string, number[]> = {
   'view.spec.ts': [17],
   'voice.spec.ts': [5],
 };
-/** Seconds of language.spec.ts for the first words of each game of the run, in one language: runs 51398758220 and 51401242198. */
-const WORDS = 3.3;
-/** Its four tests: two languages, half of the games each. */
-export const wordsOf = (games: number): number[] => Array.from({ length: 4 }, () => Math.ceil(Math.ceil(games / 2) * WORDS));
 /** For a new file of shared tests, until its times are written above. */
 export const NEW_SPEC = 30;
 /** Before the first test: installation, build, browser. */
@@ -111,9 +109,10 @@ export const sum = (values: readonly number[]) => values.reduce((total, value) =
 /** The whole check of a game, or only the short one. */
 export function checkOf({ id: game, views, script, long, once = [] }: GameShape, short = false): Unit {
   const { check, solid } = COST;
-  if (short) return { step: 'check', game, short, view: null, tests: [COST.short.flat, ...(views > 1 ? [COST.short.solid] : [])] };
+  const words = [COST.words, COST.words];
+  if (short) return { step: 'check', game, short, view: null, tests: [COST.short.flat, ...(views > 1 ? [COST.short.solid] : []), ...words] };
   return { step: 'check', game, view: null, tests: [
-    check.phone, check.desktop, ...(views > 1 ? [check.phone + solid.phone, check.desktop + solid.desktop] : []), ...(script ? [long ?? check.script] : []), ...once,
+    check.phone, check.desktop, ...(views > 1 ? [check.phone + solid.phone, check.desktop + solid.desktop] : []), ...(script ? [long ?? check.script] : []), ...words, ...once,
   ] };
 }
 

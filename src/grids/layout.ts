@@ -222,4 +222,21 @@ export function layoutFor(shape: GameShape, words: readonly string[] = [], count
   };
 }
 
+/** CSS pixels: where the message of a round ends at the right, on a stage `wide` pixels wide, and the foot of its band: `placeWide` in src/shell/placeBoard.ts. */
+const saidTo = (wide: number) => Math.min(296, Math.max(240, wide * 0.24));
+const SAID = 174;
+const APART = 10;
+/** The same places, with the grid moved to the right by what the message of the page would cover of it, as far as there is room. */
+export function clearOf(layout: Layout, { width, wide, over }: GameShape, { tray }: Board): Layout {
+  if (!wide || over.left === 0) return layout;
+  const { sheet, scene } = layout;
+  const pixel = over.left / SAID;
+  const said = (saidTo(width / pixel) + APART) * pixel;
+  const [left, right] = [tray.x, tray.x + tray.width].map((x) => sheet.left + x * sheet.zoom);
+  const move = Math.max(0, Math.min(said - left, scene.x + scene.width - right));
+  // A scene stands in the middle of its room, and its far rows are narrower.
+  const less = Math.max(move, APART * pixel);
+  return { ...layout, sheet: { ...sheet, left: sheet.left + move }, scene: { ...scene, x: scene.x + less, width: scene.width - less } };
+}
+
 export const holds = ({ x, y, width, height }: Rect, px: number, py: number): boolean => px >= x && px < x + width && py >= y && py < y + height;

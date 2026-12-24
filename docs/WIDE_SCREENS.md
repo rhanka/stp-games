@@ -124,6 +124,8 @@ The scene, and the snow in the view from above, have the whole screen. The snow 
 - **The camp** keeps its layout, larger, and its scenery goes to the edges.
 - **Fair play**: the rows ahead are those of the upright picture, and the mist lies on the same rows. Carts and logs come out of openings in the bank, 5.05 m from the
   middle of the path. An upright phone shows 4.68 m of the row of the hero, and up to 0.36 m more on the side where it stands.
+  The full screen of the lively pace is nearer, 3.34 m, but follows the hero from side to side: beside the last column it shows more than the calm pace, and the fastest cart is seen
+  0.6 s before it arrives, or more, from every column. `full.test.ts` holds it.
   In 2D the land begins right at the last column, where the upright picture ends. `wide.test.ts` in the game holds both, and plays the same round upright and flat, step by step.
 - **Slow devices**: the scenery at the sides follows the level of quality, and the path never does. All of it at `high`, one thing out of two at `medium`, only what stands
   along the path at `low` and `plain`: about 44,000, 34,000 and 29,000 triangles in the garden, for 26,000 before. A row that has been seen keeps its scenery when the level goes
@@ -173,7 +175,7 @@ the camera is. In 3D it already had the whole screen, and there it has a camera 
 
 ### Logic grids
 
-Les toits en vue, Tableau caché and Un chat par jardin, by `src/grids/layout.ts`. The grid has all the height, in the middle, with the brushes at its left and the buttons at its right.
+Le code des coquillages, Les bassins, Les toits en vue, Tableau caché and Un chat par jardin, by `src/grids/layout.ts`. The grid has all the height, in the middle, with the brushes at its left and the buttons at its right.
 
 - **Phone on its side**: the buttons of the view take the whole height at the right, 100 px wide. So all that is touched is at the left, in three or four rows under the capsule, and the grid
   stands between the two. Buttons have 44 px and letters 12 px from 568 x 320 on; `src/grids/family.ts` holds it for each game, in a round and in a lesson, with each number of brushes that it has.

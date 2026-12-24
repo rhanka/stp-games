@@ -22,10 +22,12 @@ A game is played **whole**, or by the **short check**.
 - Whole (`e2e/games.spec.ts`): phone and desktop, each view, and a full round when the game has a script, `play.e2e.ts`. Eight games have none today: briques, cascade, dames, demineur, jardin-des-nombres, reversi, serpent and
   solitaire. No browser test wins or loses a round of those; their rules have unit tests.
 - Short check (`e2e/short.spec.ts`): each view opens, is drawn, answers to a gesture and writes no error. The same round is played twice on the phone, from the same seed and with the same frames (`e2e/twins.ts`): the canvas must show something else
-  with gestures than without, so neither a movement of the game alone nor a change of the status passes for an answer, and it must still be drawn. It is looked at after one tap, or after one tap and one swipe, never after two taps: a second tap can let go what the first one has chosen, and a gesture can undo its opposite. Then the board has its place and its proportions on a phone and on a tablet, and on the tablet
+  with gestures than without, so neither a movement of the game alone nor a change of the status passes for an answer, and it must still be drawn. It is looked at after one tap, or after one tap and one swipe, never after two taps, and no further than the first picture that differs: a second tap can let go what the first one has chosen, and a gesture can undo its opposite. Then the board has its place and its proportions on a phone and on a tablet, and on the tablet
   some small parts of the canvas are looked at: one of them must be drawn. The pictures in 3D have the level *Fluide*, and in the games
   that follow steps (`src/gl3d/fluidMeter.ts`) the last step, without lights: the clock that would find a slow device is held. Their lights are seen when they are played whole.
   A story of `src/narrative/` (`e2e/kinds.ts`) has its own check: its first scene is drawn, with its picture and its texts in their places on a phone and on a tablet, then a touch on the first thing to do brings other words or a sheet.
+
+Both also start a round of the game in each language on the smallest screen, and measure its words (`e2e/words.spec.ts`).
 
 In a pull request:
 
@@ -143,13 +145,13 @@ A unit test computes the sums below from them, and fails when this page does not
 | Ergonomics checker, per view | 55 | 80, and 5 more in 3D |
 | Film, per view: phone, desktop, smallest | 41 + 25 + 18 | 60 + 50 + 25 |
 | Longer film on the two touch screens, for a game with a script | | 30 |
-| Tests needed once: catalogue, first tap, loading, sound, voice, ratings, educational mode, debugger, languages of the pages, a board that turns | 175 | 217 |
-| Also once: the first words of each game of the run in both languages, on the smallest screen | 5 | 7 |
+| Tests needed once: catalogue, first tap, loading, sound, voice, ratings, educational mode, debugger, languages of the pages, a board that turns | 175 | 220 |
+| Also for each game, whole or by the short check: the first words of a round, per language, on the smallest screen | | 5 |
 | Installation, build, browser | 25 | 50 |
 | First and last job | 25 | 60, estimated for a large sheet |
 
 Measured in the CI runs 51196232278 (every step, 16 games), 51198079241, 51199920886, 51203003122 and 51203292249 (game check of 16 games in one job).
-The tests needed once: runs 51396150289 and 51362771675; the first words of the games: runs 51398758220 and 51401242198.
+The tests needed once: runs 51396150289 and 51362771675; the first words of the games: runs 51398758220 and 51401242198, where one job had them all.
 A slow runner takes 1.6 times as long (36 s against 23, runs 51181087084 and 51179885993).
 
 A game whose full round is longer than usual says so in its own directory, in `checks.json`: `{ "round": { "seconds": 35, "from": "estimate: the rules" } }`. `from` says where the
@@ -158,17 +160,17 @@ covered. A script that raises its time limit without saying how long it is count
 The tests needed once run in the job of the witness, Sudoku: one view and a short round, since every pull request plays it. A new `e2e/*.spec.ts` joins them without any edit, and counts for 30 s until its times are in `ONCE`.
 
 A step lasts at most half of the sum of its tests, plus half of the longest one. For five games with one view, the largest job of a full run,
-check, ergonomics and film take 140.5 + 240 + 367.5 = 748 s.
+check, ergonomics and film take 165.5 + 240 + 367.5 = 773 s.
 
 The times below are computed from the costs above, not measured:
 
 | Run | Games | Jobs | Tests of the longest job | On a slow runner | Whole run |
 | --- | --- | --- | --- | --- | --- |
-| Pull request, one game | 2 | 3 | 167 s | 267 s | 4.6 min |
-| Pull request, one game with a 3D view and a script | 2 | 5 | 167 s | 267 s | 4.6 min |
+| Pull request, one game | 2 | 3 | 166 s | 266 s | 4.6 min |
+| Pull request, one game with a 3D view and a script | 2 | 5 | 166 s | 266 s | 4.6 min |
 | Every game, one view each | 20 | 24 | 178 s | 285 s | 4.8 min |
-| Every game, one view each | 200 | 40 | 748 s | 1197 s | 14.3 min |
-| Every game, 40 of them with a 3D view, 67 with a script | 200 | 80 | 572 s | 915 s | 21.4 min |
+| Every game, one view each | 200 | 40 | 773 s | 1237 s | 14.7 min |
+| Every game, 40 of them with a 3D view, 67 with a script | 200 | 80 | 581 s | 930 s | 21.7 min |
 
 This page has no figure that changes with each game. These commands print the present ones, jobs, games and seconds; they need Node 22.18 or later, and no installation (the Node of some Linux distributions is built without the reading of TypeScript):
 
@@ -179,7 +181,7 @@ STEPS=check node e2e/plan.ts            # a release without a proof
 BASE=v0.24.5 node e2e/plan.ts           # what changed since that version
 ```
 
-**A change of one game** needs 8 to 10 jobs, two or three of them for the short check of the others, and about 5 minutes: the longest one is the job of the witness, with the tests run once. This is computed from the times of runs 51409688493 and 51406961855, not measured yet. The merge puts nothing online: a [release](RELEASE.md) does.
+**A change of one game** needs 8 to 10 jobs, two or three of them for the short check of the others, and about 5 minutes: the longest ones are the films of the game and the job of the witness, with the tests run once. This is computed from the times of runs 51409688493 and 51406961855, not measured yet. The merge puts nothing online: a [release](RELEASE.md) does.
 The jobs wait longer when other runs use the places of the account: a run of every game can take all of them.
 
 Not worth a cache or a shared build, from the logs of runs 51208258655 and 51366549659: the build takes 2 s, `npm ci` 3 s with the cache of npm, the download of the browser 3 s. The rest was apt: 10 to 30 s in
