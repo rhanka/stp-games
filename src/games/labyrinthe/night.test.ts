@@ -73,6 +73,19 @@ describe('the night forest', () => {
     }
   });
 
+  it('never shows the top of a trunk, on the largest garden either', () => {
+    for (const niveau of ['facile', 'difficile']) {
+      const r3 = createRecordingRenderer3D(meta.view).record(open('foret', '3d', 3, niveau));
+      const trunks = r3.shapes('cylinder').filter(({ size }) => size[1] > 3);
+      expect(trunks.length).toBeGreaterThan(8);
+      const { view: m, projection } = r3.camera!.views[0];
+      // The distance of the eye is in the projection: see `cameraAt` of view3d.ts.
+      const eye = -(m[4] * m[12] + m[5] * m[13] + m[6] * (m[14] - projection[15]));
+      expect(eye).toBeGreaterThan(3);
+      for (const { position, size } of trunks) expect(position[1] + size[1] / 2 - 1).toBeGreaterThan(eye);
+    }
+  });
+
   it('keeps the words, the paths and those who fly apart in the light of the moon', () => {
     const { colors: c, cast } = night;
     const flying = cast.colors(testTheme);

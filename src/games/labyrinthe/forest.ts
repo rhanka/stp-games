@@ -107,6 +107,9 @@ function ringsOf(camera: CameraRig, room: Layout, { cols, rows }: Maze): Ring[] 
   return found;
 }
 
+/** Higher than the eye over the largest garden: the top of a trunk is never seen. */
+const TRUNK = 24;
+
 /** Old trunks, whose crowns are far above the picture: dark, so that words and arrows stay clear in front of them. They rise out of the mist behind the garden and beside it. */
 function drawTrunks(model: Renderer3D, c: ForestColors, { cols, rows }: Maze): void {
   const [halfX, halfZ] = [(cols + HEDGE) / 2, (rows + HEDGE) / 2];
@@ -121,7 +124,7 @@ function drawTrunks(model: Renderer3D, c: ForestColors, { cols, rows }: Maze): v
     model.push();
     model.translate(x, GROUND, z);
     model.rotateZ(0.06 * Math.sin(i * 1.9));
-    model.cylinder(0, 3.5, 0, wide, 7, c.trunk);
+    model.cylinder(0, TRUNK / 2, 0, wide, TRUNK, c.trunk);
     for (let k = 0; k < 3; k++) {
       model.push();
       model.rotateY(k * 2.1 + i);
