@@ -45,6 +45,16 @@ export type LevelName = 'facile' | 'moyen' | 'difficile';
 /** The place of the cells in the 2D view: the middle of the first one, and from one to the next. */
 export interface Layout { readonly x: number; readonly y: number; readonly cell: number }
 
+/** When the two sides are not alike: their names, instead of those of the colours. */
+export interface SideTexts {
+  names: readonly [string, string];
+  /** The option that says which side the player has. */
+  choose: string;
+  /** What a side has to do in the whole round, said until the first gesture: at most 38 letters. */
+  goals: readonly [string, string];
+  wins: readonly [string, string];
+}
+
 export interface FamilyTexts {
   title: string;
   summary: string;
@@ -53,7 +63,11 @@ export interface FamilyTexts {
   rules: Words[];
   /** What decided, after "Tu gagnes : ". */
   reasons: Readonly<Record<string, string>>;
+  sides?: SideTexts;
 }
+
+/** Against the computer: its level and its side. A game can be easier then, for one side or for both. */
+export interface Rival { readonly level: LevelName; readonly side: Side }
 
 export interface BoardGame<P extends Position = Position> {
   id: string;
@@ -61,8 +75,10 @@ export interface BoardGame<P extends Position = Position> {
   size: BoardSize;
   /** False for a place of the grid that is not on the board. */
   isCell?(cell: number): boolean;
-  start(): P;
-  levels: Readonly<Record<LevelName, Strength>>;
+  /** Without a rival, the usual rules. */
+  start(rival?: Rival): P;
+  /** Two strengths for two sides that are not alike: that of side 0, then that of side 1. */
+  levels: Readonly<Record<LevelName, Strength | readonly [Strength, Strength]>>;
   /** What the side to play has to do now, after "À toi : ". `done` are the gestures already made. At most 24 letters. */
   ask(position: P, done: readonly Step[]): string;
   /** Under the name of a side. */

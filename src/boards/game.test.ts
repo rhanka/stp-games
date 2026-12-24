@@ -5,7 +5,7 @@ import { advance, checkTutorial, createRecordingRenderer, createTestContext, dar
 import { createRecordingRenderer3D } from '../gl3d/testing';
 import { BoardRound } from './game';
 import { createBoardGame } from './module';
-import { boardGames } from './testing';
+import { boardGames, playRound } from './testing';
 import * as common from './texts';
 import { VIEW, WIDE_HEIGHT, placeOf } from './view';
 import { placeWide } from '../shell/placeBoard';
@@ -61,6 +61,8 @@ describe.each(boardGames.map((board) => [board.id, board] as const))('%s', (_, b
     expect(game.robot).toBe(0);
     wait(game, () => game.turn.value === 1);
     advance(game, 1);
+    // Any press, for what is said at the start.
+    tap(game, 1, 459);
     const before = game.status.value;
     push(game, 'undo');
     expect(game.status.value).toBe(before);
@@ -75,6 +77,30 @@ describe.each(boardGames.map((board) => [board.id, board] as const))('%s', (_, b
     push(game, 'hint');
     expect(game.status.value).toBe(common.texts.searching);
     wait(game, () => game.status.value !== common.texts.searching, 1);
+  });
+
+  it('says what a side of its own has to do, until the first press', () => {
+    const { sides } = board.texts;
+    if (!sides) return;
+    for (const [debut, goal] of [['toi', sides.goals[0]], ['ordinateur', sides.goals[1]]]) {
+      const game = start({ debut, vue: '2d' });
+      expect(game.status.value).toBe(goal);
+      wait(game, () => game.turn.value !== game.robot);
+      expect(game.status.value).toBe(goal);
+      expect([...goal].length).toBeLessThanOrEqual(38);
+      tap(game, 1, 459);
+      expect(game.status.value).not.toBe(goal);
+    }
+  });
+
+  it('takes a touch where the only piece goes', () => {
+    const position = board.start();
+    const moves = position.moves().map((move) => position.steps(move));
+    if (moves[0][0].does !== 'lift' || new Set(moves.map(([{ cell }]) => cell)).size > 1) return;
+    const game = start({ mode: 'duo', vue: '2d' });
+    const { x, y } = game.centre(moves[0][1].cell);
+    tap(game, x, y);
+    expect(game.saves.value).toBe(moves[0].map(({ cell }) => cell).join('-'));
   });
 
   it('lets each one start in turn, once a round is over', () => {
@@ -128,14 +154,36 @@ describe.each(boardGames.map((board) => [board.id, board] as const))('%s', (_, b
         expect(said).toEqual([common.texts.damaged]);
         expect(game.turn.value).toBe(0);
         playFirst(game);
-        expect(said).toHaveLength(2);
-        expect(said[1]).not.toBe(common.texts.damaged);
+        expect(said.lastIndexOf(common.texts.damaged)).toBe(0);
+        expect(said.length).toBeGreaterThan(1);
       }
       // The computer that starts does not hide it.
       const game = open('#%!', { mode: 'ordinateur', debut: 'ordinateur' });
       const said = heard(game);
-      wait(game, () => game.turn.value === 1);
+      advance(game, 2);
       expect(said).toEqual([common.texts.damaged]);
+      // There is time to read it; once the computer has answered, it is the player's turn.
+      wait(game, () => game.turn.value === 1);
+      expect(said).toHaveLength(2);
+      expect(said[1]).not.toBe(common.texts.damaged);
+    });
+
+    it('any first press takes the message away', () => {
+      const presses: ((game: BoardRound) => void)[] = [(game) => tap(game, 1, 459), (game) => press(game, 'left'), (game) => push(game, 'undo')];
+      for (const first of presses) {
+        const game = open('#%!');
+        first(game);
+        expect(game.status.value).not.toBe(common.texts.damaged);
+      }
+    });
+
+    it('that is over, with more text behind it, shows its end', () => {
+      const { text, end } = playRound(board, ['facile', 'facile'], 3);
+      const game = open(`${text} 0 1`);
+      expect(end).not.toBeNull();
+      expect(game.saves.value).toBe(text);
+      wait(game, () => game.outcome.value !== null);
+      expect(game.outcome.value!.message).toContain(board.texts.reasons[end!.reason]);
     });
 
     it('that is cut short goes on from its last move that can be read, and says so', () => {
@@ -145,8 +193,8 @@ describe.each(boardGames.map((board) => [board.id, board] as const))('%s', (_, b
       expect(game.saves.value).toBe(some(4).join(' '));
       expect(said).toEqual([common.texts.earlier]);
       push(game, 'undo');
-      expect(said).toHaveLength(2);
-      expect(said[1]).not.toBe(common.texts.earlier);
+      expect(said.lastIndexOf(common.texts.earlier)).toBe(0);
+      expect(said.length).toBeGreaterThan(1);
     });
 
     it('that is sound says nothing of it', () => {

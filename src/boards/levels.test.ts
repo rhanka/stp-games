@@ -5,12 +5,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { createRandom, randomInt } from '../core/random';
-import { NODES_PER_STEP } from './game';
+import { NODES_PER_STEP, strengthOf } from './game';
 import { Thinker } from './search';
 import { type Player, boardGames, faultsOf, measure } from './testing';
 
 const { MATCH, ROUNDS = '60', SEED = '1' } = process.env;
-const PAIRS: readonly (readonly [Player, Player])[] = [['enfant', 'facile'], ['moyen', 'facile'], ['difficile', 'moyen'], ['difficile', 'difficile']];
+const PAIRS: readonly (readonly [Player, Player])[] = [['enfant', 'facile'], ['enfant', 'moyen'], ['moyen', 'facile'], ['difficile', 'moyen'], ['difficile', 'difficile']];
 
 describe.each(boardGames.map((game) => [game.id, game] as const))('%s', (id, game) => {
   it('takes every move back, and tells its moves apart', () => {
@@ -25,7 +25,7 @@ describe.each(boardGames.map((game) => [game.id, game] as const))('%s', (id, gam
         const moves = position.moves();
         position.play(moves[randomInt(random, moves.length)]);
         if (i % 6 !== 5 || position.end()) continue;
-        const search = new Thinker(position, { ...game.levels.difficile, nodes: 6000 }, random);
+        const search = new Thinker(position, { ...strengthOf(game, 'difficile', position.turn), nodes: 6000 }, random);
         for (let ends = false, before = 0; !ends; before = search.count) {
           ends = search.run(NODES_PER_STEP);
           expect(search.count - before).toBeLessThan(1.25 * NODES_PER_STEP);
