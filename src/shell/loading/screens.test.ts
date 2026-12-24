@@ -207,6 +207,25 @@ it('asks nothing more for a page that has come, or that the player has left, and
   delete (connection as { serviceWorker?: object }).serviceWorker;
 });
 
+it('opens a game whose files are kept, but whose scripts failed because the worker did not have the page yet, once it takes it', async () => {
+  const workers = new EventTarget();
+  Object.assign(connection, { onLine: false, serviceWorker: workers });
+  loadGame.mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'));
+  await open('petit');
+  await until(() => expect(one('p', fr.broken).getAttribute('role')).toBe('alert'));
+  await act(async () => { workers.dispatchEvent(new Event('controllerchange')); });
+  await until(() => expect(one('button', 'Jouer')).toBeDefined());
+  await act(async () => { workers.dispatchEvent(new Event('controllerchange')); });
+  expect(loadGame).toHaveBeenCalledTimes(2);
+  // A large game that is not here still waits for the player.
+  await open('grand');
+  await until(() => expect(all('button').length).toBeGreaterThan(0));
+  fetch.mockClear();
+  await act(async () => { workers.dispatchEvent(new Event('controllerchange')); });
+  expect(fetch).not.toHaveBeenCalled();
+  delete (connection as { serviceWorker?: object }).serviceWorker;
+});
+
 it('shows the size of a large game before anything is downloaded, then its progress, a stop and the rest', async () => {
   await open('grand');
   const button = plain(fr.download(2_000_005));

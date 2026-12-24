@@ -51,6 +51,21 @@ export function whenBack(call: AskAgain): { asked(): void; stop(): void } {
 }
 
 /**
+ * Calls this when the worker takes the page. At a first visit it can hold the files and not the page yet: a script asked for without a connection at that
+ * moment fails, and is there once it does.
+ */
+export function useWorkerTaking(call: () => void): void {
+  const latest = useRef(call);
+  latest.current = call;
+  useEffect(() => {
+    const taken = () => latest.current();
+    const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+    workers?.addEventListener('controllerchange', taken);
+    return () => workers?.removeEventListener('controllerchange', taken);
+  }, []);
+}
+
+/**
  * Whether the browser believes that it has a connection. `onBack` is called when it is back, and only then does this say so: the words and the try go
  * together. `asked`: to call when the player asks first.
  */

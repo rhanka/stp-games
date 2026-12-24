@@ -7,7 +7,7 @@ import { rest } from '../loadRest';
 import { useSettle } from '../settle';
 import { StartScene } from '../StartScene';
 import { texts as startTexts } from '../startTexts';
-import { useConnection } from './connection';
+import { useConnection, useWorkerTaking } from './connection';
 import { useKeptFocus } from './keepFocus';
 import { openings } from './opening';
 import { Progress, Reload } from './Progress';
@@ -21,6 +21,7 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
   useEffect(() => void openings.enter(card), [card]);
   // A small game that was missing comes by itself. A large one still waits for the player.
   const connection = useConnection((begun) => void openings.enterAgain(card, begun));
+  useWorkerTaking(() => void openings.enterAgain(card));
   const { box, had } = useKeptFocus();
   asked.current ||= had && opening.phase === 'open';
 
