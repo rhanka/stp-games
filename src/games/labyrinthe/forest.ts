@@ -267,31 +267,52 @@ function drawLamps(r3: Renderer3D, c: ForestColors, { cols, rows }: Maze, time: 
   }
 }
 
-/** The same forest from above. `garden`: the box that it leaves free. */
-export function drawForest2d(r: Renderer, c: ForestColors, layout: Layout, garden: MazeLayout, time: number): void {
+interface Disc { x: number; y: number; radius: number; color: Color }
+interface Above { x: number; y: number; width: number; height: number; colors: ForestColors; discs: Disc[]; isFree(x: number, y: number, radius: number): boolean }
+/** For each room: worked out once for a garden, as in 3D. A picture only draws it. */
+const above = new WeakMap<Layout, Above>();
+function treesFromAbove(c: ForestColors, layout: Layout, garden: MazeLayout): Above {
+  const known = above.get(layout);
+  if (known && known.colors === c && known.x === garden.x && known.y === garden.y && known.width === garden.width && known.height === garden.height) return known;
   const { width, height } = layout;
   const words = column(layout);
   const [left, top, right, foot] = [garden.x - 7, garden.y - 7, garden.x + garden.width + 7, garden.y + garden.height + 7];
-  r.clear(c.dusk);
-  const trees = Math.min(110, Math.round((width * height) / 3800));
-  const room = (x: number, y: number, radius: number) =>
+  const isFree = (x: number, y: number, radius: number) =>
     (x + radius < left || x - radius > right || y + radius < top || y - radius > foot) && !words.some(isIn(x, y, radius));
+  const trees = Math.min(110, Math.round((width * height) / 3800));
+  const shade = withAlpha(c.trunk, 0.4);
+  const discs: Disc[] = [];
   // The far trees first, dark; then the crowns of the near ones, each with its lobes.
   for (const layer of [2, 1, 0]) {
     const [dark, clear] = [mix(c.leaves[1], c.dusk, 0.25 + 0.27 * layer), mix(c.leaves[0], c.dusk, 0.12 + 0.3 * layer)];
     for (let i = layer; i < trees; i += 3) {
       const [x, y, radius] = [spread(i, A) * (width + 40) - 20, spread(i, B) * (height + 40) - 20, 20 + 14 * spread(i, C) + layer * 3];
-      if (!room(x, y, radius)) continue;
-      r.circle(x + 3, y + 4, radius * 0.92, withAlpha(c.trunk, 0.4));
-      for (let k = 0; k < 7; k++) r.circle(x + radius * 0.56 * Math.cos(k * 0.9 + i), y + radius * 0.56 * Math.sin(k * 0.9 + i), radius * (0.4 + 0.04 * ((k + i) % 2)), dark);
-      for (let k = 0; k < 4; k++) r.circle(x - 2 + radius * 0.34 * Math.cos(k * 1.57 + i), y - 3 + radius * 0.34 * Math.sin(k * 1.57 + i), radius * 0.3, clear);
+      if (!isFree(x, y, radius)) continue;
+      discs.push({ x: x + 3, y: y + 4, radius: radius * 0.92, color: shade });
+      for (let k = 0; k < 7; k++) discs.push({ x: x + radius * 0.56 * Math.cos(k * 0.9 + i), y: y + radius * 0.56 * Math.sin(k * 0.9 + i), radius: radius * (0.4 + 0.04 * ((k + i) % 2)), color: dark });
+      for (let k = 0; k < 4; k++) discs.push({ x: x - 2 + radius * 0.34 * Math.cos(k * 1.57 + i), y: y - 3 + radius * 0.34 * Math.sin(k * 1.57 + i), radius: radius * 0.3, color: clear });
     }
   }
+  const made = { x: garden.x, y: garden.y, width: garden.width, height: garden.height, colors: c, discs, isFree };
+  above.set(layout, made);
+  return made;
+}
+
+const glows = new WeakMap<ForestColors, [Color, Color]>();
+/** The same forest from above. `garden`: the box that it leaves free. */
+export function drawForest2d(r: Renderer, c: ForestColors, layout: Layout, garden: MazeLayout, time: number): void {
+  const { width, height } = layout;
+  const { discs, isFree } = treesFromAbove(c, layout, garden);
+  r.clear(c.dusk);
+  for (const { x, y, radius, color } of discs) r.circle(x, y, radius, color);
+  let glow = glows.get(c);
+  if (!glow) glows.set(c, (glow = [withAlpha(c.lamp, 0.1), withAlpha(c.lamp, 0.2)]));
   for (let i = 0; i < 16; i++) {
-    const [x, y] = [spread(i, B) * width + 5 * Math.sin(time * 0.5 + i), spread(i, A) * height + 4 * Math.cos(time * 0.4 + i * 2)];
-    if (!room(x, y, 9)) continue;
-    r.circle(x, y, 9, withAlpha(c.lamp, 0.1));
-    r.circle(x, y, 5, withAlpha(c.lamp, 0.2));
+    const x = spread(i, B) * width + 5 * Math.sin(time * 0.5 + i);
+    const y = spread(i, A) * height + 4 * Math.cos(time * 0.4 + i * 2);
+    if (!isFree(x, y, 9)) continue;
+    r.circle(x, y, 9, glow[0]);
+    r.circle(x, y, 5, glow[1]);
     r.circle(x, y, 1.8, c.lamp);
   }
 }

@@ -6,6 +6,9 @@ export function optionApplies({ when }: GameOption, values: Readonly<Record<stri
   return !when || values[when.option] === when.value;
 }
 
+/** Another look of the same round, made for some ages: the rules and the position are the same in each one. */
+export const isLook = ({ choices }: GameOption): boolean => choices.some(({ ages }) => ages !== undefined);
+
 /** The first choice made for this `age`, or else the default of the game: overridden by the known and valid values of `chosen`, or by what an earlier value is today. */
 export function resolveOptions(meta: GameMeta, chosen: Readonly<Record<string, string>> = {}, age?: Age): Record<string, string> {
   const result: Record<string, string> = {};

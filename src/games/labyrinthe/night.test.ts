@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AGES } from '../../core/ages';
 import type { GameContext } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, darkTestTheme, press, STEP, testTheme } from '../../core/testing';
-import { contrast } from '../../gl/color';
+import { contrast, withAlpha } from '../../gl/color';
 import type { Color } from '../../gl/types';
 import { moodOf, shade } from '../../gl3d/moods';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
@@ -15,6 +15,7 @@ import { isIn } from './meadow';
 import { colors } from './night';
 import night from './parts/foret';
 import { resolveOptions } from '../../core/options';
+import { placeWide } from '../../shell/placeBoard';
 import { planStart } from '../../shell/startPlan';
 import { en, fr, MAX_STATUS } from './texts';
 import { paletteFor } from './view';
@@ -46,6 +47,28 @@ describe('the night forest', () => {
       const flat = Object.assign(createRecordingRenderer(meta.view), { theme });
       open('foret', '2d').render(flat);
       expect(flat.calls.length).toBeGreaterThan(300);
+      // On a tablet held flat, what only the forest draws: its trees, its lights, its drone and its hunters.
+      const { shape } = placeWide({ width: 1256, height: 776 }, meta.view.height);
+      const above = (decor: string) => {
+        const r = Object.assign(createRecordingRenderer(shape), { theme });
+        const game = open(decor, '2d');
+        game.fit!(shape);
+        game.render(r);
+        return { r, game };
+      };
+      const { r: wide, game: held } = above('foret');
+      const painted = (color: Color) => wide.calls.filter(({ args }) => args.some((arg) => Array.isArray(arg) && arg.length === 4 && arg.every((value, i) => value === color[i]))).length;
+      expect(painted(withAlpha(colors.trunk, 0.4))).toBeGreaterThan(5);
+      expect(painted(colors.lamp)).toBeGreaterThan(3);
+      const flying = night.cast.colors(theme);
+      expect(painted(flying.fireflyBody)).toBeGreaterThan(0);
+      const used = new Set(above('jardin').r.calls.map(({ args }) => JSON.stringify(args.at(-1))));
+      expect(wide.calls.filter(({ args }) => !used.has(JSON.stringify(args.at(-1)))).length).toBeGreaterThan(200);
+      // A second picture works out nothing again: the trees keep their very colours.
+      const again = Object.assign(createRecordingRenderer(shape), { theme });
+      held.render(again);
+      const shades = (r: typeof wide) => r.calls.flatMap(({ method, args }) => (method === 'circle' && args[3] ? [args[3]] : []));
+      expect(shades(again)[0]).toBe(shades(wide)[0]);
       const game = open('foret', '3d', 3, 'difficile');
       press(game, 'right');
       advance(game, 3);

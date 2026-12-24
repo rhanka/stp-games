@@ -4,7 +4,7 @@ import { AGES } from '../core/ages';
 import { CATEGORIES } from '../core/categories';
 import { showsScene } from '../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, HELP_LIMIT, press } from '../core/testing';
-import { resolveOptions } from '../core/options';
+import { isLook, resolveOptions } from '../core/options';
 import { rulesFor } from '../core/words';
 import { FluidRenderer } from '../gl3d/fluid';
 import { ScaledRenderer } from '../gl3d/scaled';
@@ -62,8 +62,12 @@ for (const [directory, module] of Object.entries(modules)) {
     });
 
     it('says the ages of a look, never of a level', () => {
-      const { level, ranked } = planStart(meta, resolveOptions(meta));
-      if (level && (ranked || level.rungs)) expect(level.choices.filter(({ ages }) => ages)).toEqual([]);
+      // Whatever is chosen: a level can depend on another option.
+      const plans = [{}, ...(meta.options ?? []).flatMap(({ id, choices }) => choices.map(({ value }) => ({ [id]: value })))].map((chosen) => planStart(meta, resolveOptions(meta, chosen)));
+      const levels = [...plans.map(({ level }) => level), ...(meta.options ?? []).filter(({ id, rungs }) => rungs || id === 'niveau')];
+      for (const level of levels) expect(level?.choices.filter(({ ages }) => ages) ?? [], level?.id).toEqual([]);
+      // The first look is the one of the game: it is for everybody.
+      for (const { choices, default: usual } of (meta.options ?? []).filter(isLook)) expect(choices[0]).toEqual({ value: usual, label: choices[0].label });
       for (const age of AGES) expect(resolveOptions(meta, resolveOptions(meta), age), 'what is chosen wins').toEqual(resolveOptions(meta));
     });
 

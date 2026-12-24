@@ -41,6 +41,14 @@ export const blade = (length: number, width: number, full = 1.7): Point2[] => [1
 
 const EDGE = 0.011;
 const THICK = 0.012;
+/** Worked out once: the edge of each fin in 2D, and the place of its points in the picture being drawn. `Pen` keeps none of them. */
+const edges = new Map<readonly Point2[], Point2[]>();
+const placed = new Map<readonly Point2[], [number, number][]>();
+const once = <T>(known: Map<readonly Point2[], T>, points: readonly Point2[], make: () => T): T => {
+  let made = known.get(points);
+  if (made === undefined) known.set(points, (made = make()));
+  return made;
+};
 const meshes = new Map<readonly Point2[], [Mesh, Mesh]>();
 /** The same outline, wider all around. */
 function wider(points: readonly Point2[], by: number): Point2[] {
@@ -70,9 +78,16 @@ export function figureOf<P extends Pose>(parts: readonly Part[], colorsOf: (colo
           }
           const [turn, narrow] = [turned(part, pose), side * Math.cos(lifted(part, pose))];
           const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-          const put = (points: readonly Point2[], color: Color) => pen.poly(points.map(([u, v]): Point2 =>
-            [side * part.at[0] + (u * cos - v * sin) * narrow, part.at[1] + u * sin + v * cos]), color);
-          if (part.edge) put(wider(part.fin, EDGE), paints[part.edge]);
+          const put = (points: readonly Point2[], color: Color) => {
+            const at = once(placed, points, () => points.map((): [number, number] => [0, 0]));
+            for (let i = 0; i < points.length; i++) {
+              const [u, v] = points[i];
+              at[i][0] = side * part.at[0] + (u * cos - v * sin) * narrow;
+              at[i][1] = part.at[1] + u * sin + v * cos;
+            }
+            pen.poly(at, color);
+          };
+          if (part.edge) put(once(edges, part.fin, () => wider(part.fin, EDGE)), paints[part.edge]);
           put(part.fin, paints[part.paint]);
         }
       }
