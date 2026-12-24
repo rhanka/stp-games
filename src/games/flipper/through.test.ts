@@ -136,10 +136,36 @@ describe.each(tables)('%s', (_name, table) => {
     }
     expect(wrong).toEqual([]);
   });
+
+  it('has a body at both ends of every arc: a ball that is shot at them never comes on them', () => {
+    const world = compile(table, 'classic');
+    const wrong: string[] = [];
+    for (const arc of world.solids) {
+      if (arc.k !== ARC || arc.floor) continue;
+      if (Math.hypot(arc.sx - arc.ex, arc.sz - arc.ez) < 1e-6) continue; // a whole circle
+      for (const [ax, az] of [[arc.sx, arc.sz], [arc.ex, arc.ez]]) {
+        const [x, z] = [arc.cx + ax * arc.r, arc.cz + az * arc.r];
+        for (let turn = 0; turn < 24; turn++) for (const speed of [4, 14, 30]) {
+          const { sim } = createRound(world, 1);
+          const [dx, dz] = [Math.cos((turn * Math.PI) / 12), Math.sin((turn * Math.PI) / 12)];
+          const [bx, bz] = [x + dx * 0.8, z + dz * 0.8];
+          if (world.solids.some((s) => !s.floor && s.k !== GATE && distance(s, bx, bz) < 0.36)) continue;
+          const ball = sim.add({ x: bx, z: bz, vx: -dx * speed, vz: -dz * speed });
+          for (let i = 0; i < 30; i++) {
+            sim.step();
+            if (!sim.balls.includes(ball) || ball.rail || ball.hole) break;
+            const gap = Math.hypot(ball.x - x, ball.z - z);
+            if (gap < ball.r * 0.8) wrong.push(`${x.toFixed(2)} ${z.toFixed(2)} from ${turn * 15}°, ${speed}: ${gap.toFixed(2)}`);
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
 });
 
-/** In front of an arc, up to its ends. */
+/** In front of an arc, and not at its very end. */
 function facing({ cx, cz, r, sx, sz, ex, ez }: { cx: number; cz: number; r: number; sx: number; sz: number; ex: number; ez: number }, { x, z }: Ball) {
   const [nx, nz] = [x - cx, z - cz];
-  return sx * nz - sz * nx <= 0 && ex * nz - ez * nx >= 0;
+  return sx * nz - sz * nx <= -0.4 * r && ex * nz - ez * nx >= 0.4 * r;
 }
