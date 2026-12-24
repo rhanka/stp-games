@@ -13,6 +13,8 @@ export const SOFT = { dead: 0.08, follow: 0.45 };
 const PUSH = 0.6;
 /** Steps: how long a tap is at most, and how soon the second one comes. And how far it goes, in full pulls: a thumb that steered was not a tap, and a nervous one lifts often. */
 export const TAP = { most: 10, again: 12, still: 0.2 };
+/** Steps of what a gesture gives when it is over at once: a swipe turns a little, a tap on the button slides for a moment. */
+const BRIEF = { swipe: 26, slide: 36 };
 export interface Button { x: number; y: number; r: number }
 const KEYS_RAMP = 9;
 
@@ -45,6 +47,8 @@ export function createWheel(): Wheel {
   let thumb = -1;
   let [anchor, x, y] = [0, 0, 0];
   let slider = -1;
+  /** Steps left of a swipe, by its side, and of the slide of a tap. */
+  let [swipe, short] = [0, 0];
   /** The height where the thumb rests: it follows slowly, so that only a quick push counts. */
   let rest = 0;
   let pushed = 0;
@@ -91,14 +95,14 @@ export function createWheel(): Wheel {
       if (phase === 'down') {
         touched = true;
         if (shown.use && onButton(event, buttons.use)) used = true;
-        else if (shown.slide && onButton(event, buttons.slide)) slider = finger;
+        else if (shown.slide && onButton(event, buttons.slide)) [slider, short] = [finger, BRIEF.slide];
         else if (thumb < 0) {
           thumb = finger;
           twice = tapped && since < TAP.again && Math.hypot(event.x - tapX, event.y - tapY) < travel * 0.6;
           [anchor, x, y] = [event.x, event.x, event.y];
           [tapX, tapY] = [x, y];
           rest = y;
-          aim = pushed = since = far = 0;
+          aim = pushed = since = far = swipe = 0;
         }
         return;
       }
@@ -110,6 +114,7 @@ export function createWheel(): Wheel {
         far = Math.max(far, Math.abs(x - anchor) / travel);
         return;
       }
+      if (phase === 'up' && since < TAP.most && Math.abs(x - anchor) > travel * 0.6) swipe = Math.sign(x - anchor) * BRIEF.swipe;
       tapped = phase === 'up' && since < TAP.most && far < TAP.still;
       since = 0;
       thumb = -1;
@@ -132,8 +137,13 @@ export function createWheel(): Wheel {
         const deep = Math.max(0, Math.abs(aim) - SOFT.dead) / (1 - SOFT.dead);
         pull = Math.sign(aim) * deep * (0.6 + 0.4 * deep);
       }
+      if (swipe !== 0) {
+        if (arrow === 0) pull = Math.sign(swipe) * 0.6;
+        swipe -= Math.sign(swipe);
+      }
+      if (short > 0) short--;
       command.pull = Math.round(pull * 100);
-      command.slide = twice || slider >= 0 || held.primary > 0;
+      command.slide = twice || slider >= 0 || short > 0 || held.primary > 0;
       command.use = used;
       command.held = thumb >= 0 || slider >= 0 || held.primary > 0 || arrow !== 0;
       used = false;

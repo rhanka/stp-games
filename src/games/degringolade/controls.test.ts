@@ -41,7 +41,7 @@ describe('the thumb', () => {
     wheel.input(at('down', 80));
     wheel.input(at('move', 50));
     wheel.input(at('down', slide.x, slide.y, 1));
-    expect(after(wheel, 9)).toMatchObject({ slide: true });
+    expect(after(wheel, 40)).toMatchObject({ slide: true });
     expect(after(wheel, 1).pull).toBeLessThan(-20);
     wheel.input(at('up', slide.x, slide.y, 1));
     expect(after(wheel, 1).slide).toBe(false);
@@ -84,6 +84,20 @@ describe('the thumb', () => {
     after(wheel, 4);
     wheel.input(at('down', 80));
     expect(after(wheel, 5).slide).toBe(false);
+  });
+
+  it('turns a little for a quick swipe, and slides for a moment for a tap on the button', () => {
+    const wheel = createWheel();
+    wheel.input(at('down', 168));
+    wheel.input(at('move', 90));
+    wheel.input(at('up', 90));
+    expect(after(wheel, 24)).toMatchObject({ pull: -60, slide: false });
+    expect(after(wheel, 10).pull).toBe(0);
+    const { slide } = wheel.buttons;
+    wheel.input(at('down', slide.x, slide.y));
+    wheel.input(at('up', slide.x, slide.y));
+    expect(after(wheel, 30).slide).toBe(true);
+    expect(after(wheel, 10).slide).toBe(false);
   });
 
   it('uses what one holds with a quick push up, once, and nothing when it only drifts', () => {
@@ -138,7 +152,7 @@ it('drives with two buttons: a thumb glides from one to the other, and nothing e
   wheel.input(at('move', right!.x, right!.y));
   expect(after(wheel, 12).pull).toBe(100);
   wheel.input(at('down', slide.x, slide.y, 1));
-  expect(after(wheel, 1)).toMatchObject({ pull: 100, slide: true });
+  expect(after(wheel, 40)).toMatchObject({ pull: 100, slide: true });
   wheel.input(at('up', right!.x, right!.y));
   wheel.input(at('up', slide.x, slide.y, 1));
   expect(after(wheel, 12)).toMatchObject({ pull: 0, slide: false, held: false });

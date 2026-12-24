@@ -114,6 +114,7 @@ function create(ctx: GameContext): GameInstance {
   // The other ways to drive have been on their way since the page of the game. Until they come, or if they never do, the thumb steers.
   const take = () => void (wheel = LATER.drives?.[conduite]?.() ?? wheel);
   take();
+  wheel.shown.slide = lesson !== undefined;
   if (!LATER.drives) ctx.later?.().then(take, () => {});
   const camera = createEyeCamera(VIEW);
   const eye = createEye();
@@ -262,7 +263,7 @@ function create(ctx: GameContext): GameInstance {
       if (race.time >= 0 && mine.finish === null) trace.step(race.time, mine);
       tell();
       const racing = mine.finish === null && race.time > CREDITED;
-      wheel.shown.slide = racing && wheel.touched;
+      wheel.shown.slide = racing && (wheel.touched || lesson !== undefined);
       wheel.shown.use = racing && (mine.gadget !== null || mine.opening > 0 || isReady(mine));
       tellShow(show, race, track, race.events);
       stepShow(show, race, track, command.pull, seat, dt);
@@ -308,9 +309,9 @@ function create(ctx: GameContext): GameInstance {
       else if (part.place.credit && race.time <= CREDITED) drawCredit(r, free, texts.credit);
       if (bannered > 0) drawBanner(r, free, banner);
     },
-    /** The only thing that a lesson points at is the button of the gadget. */
-    target3d() {
-      const { x, y, r } = wheel.buttons.use;
+    /** A lesson points at the button of the slide, the lowest one, or at that of the gadget. */
+    target3d(target) {
+      const { x, y, r } = wheel.buttons[target.y > VIEW.height - 110 ? 'slide' : 'use'];
       return { x: x - r, y: y - r, width: 2 * r, height: 2 * r };
     },
     render3d: flat ? undefined : (r3) => {

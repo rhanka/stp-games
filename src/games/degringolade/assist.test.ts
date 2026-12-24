@@ -30,6 +30,14 @@ it('keeps a hand that does nothing off the barrier, and does not win for it', ()
   }
 });
 
+it('takes the side of the bend for one thumb on the button alone, and does not win for it', () => {
+  for (const seed of [1, 2, 3]) {
+    const { mine } = run(seed, 'normal', true, (time) => ({ slide: time % 3 < 2.5 }));
+    expect(mine.finish).not.toBeNull();
+    expect(mine.rank).toBeGreaterThan(1);
+  }
+});
+
 it('leaves the thumb alone in the middle of a straight road, takes the wheel back before the barrier, and never asks for a slide', () => {
   const race = createRace({ circuit: 'ville', level: 'normal', seed: 1, karts: [{ kart: 'lame', pilot: 'nox' }] });
   const [kart] = race.karts;

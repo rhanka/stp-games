@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { advance, createRecordingRenderer, createTestContext, frenchFaults, HELP_LIMIT } from '../../core/testing';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, HELP_LIMIT } from '../../core/testing';
 import { WORLD_IDS } from '../../audio/worlds';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { withParts } from '../../core/parts';
@@ -193,6 +193,8 @@ describe('degringolade', () => {
   }, 60_000);
 
   it('teaches with the thumb, step by step', () => {
+    // One swipe or one tap completes each step.
+    expect(checkTutorial(module)).toEqual([]);
     for (const { text, keys } of module.meta.tutorial!) for (const words of [text, keys!]) expect(words.length).toBeLessThanOrEqual(HELP_LIMIT);
     const told: string[] = [];
     const lesson = (prepared: string) => module.create(createTestContext({ meta: module.meta, prepared, did: (action) => told.push(action) }));

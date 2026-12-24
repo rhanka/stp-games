@@ -105,7 +105,7 @@ function drawIcon(r: Renderer, id: GadgetId, x: number, y: number, k: number): v
   }
 }
 
-export function drawButtons(r: Renderer, texts: Texts, { buttons, touched }: Wheel, kart: Kart): void {
+export function drawButtons(r: Renderer, texts: Texts, { buttons, shown }: Wheel, kart: Kart): void {
   const { use, slide, left, right } = buttons;
   const round = ({ x, y, r: radius }: Button, color: Color) => {
     r.circle(x, y, radius, DISC);
@@ -132,7 +132,7 @@ export function drawButtons(r: Renderer, texts: Texts, { buttons, touched }: Whe
     round(use, withAlpha(WHITE, 0.4));
     for (let i = 0; i < 3; i++) r.circle(use.x + (i - 1) * 13, use.y, Math.floor(kart.opening * 6) % 3 === i ? 5 : 3, WHITE);
   }
-  if (!touched) return; // the button of the slide is for thumbs
+  if (!shown.slide) return; // the button of the slide is for thumbs
   const stage = kart.slide !== 0 ? stageOf(kart.charge) : 0;
   round(slide, withAlpha(stage ? STAGES[stage] : WHITE, stage ? 0.9 : 0.28));
   edged(r, texts.slide, slide.x, slide.y, readable(r, 13), WHITE, { weight: 'label' });

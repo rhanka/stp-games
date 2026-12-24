@@ -1,6 +1,6 @@
-/** The help to drive: it holds the wheel a little when the machine is about to rub the barrier, and does nothing else. No line, no slide, no speed: who does not steer does not win. */
+/** The help to drive: it holds the wheel a little when the machine is about to rub the barrier, and does nothing else. No line and no speed: who does not steer does not win. A slide that is asked for without a side takes that of the bend, and follows it: one thumb on the button is enough. */
 import { clamp, sign } from './maths';
-import type { Command, Kart } from './state';
+import { type Command, type Kart, TURN } from './state';
 import { read, type Track, wrap } from './track';
 
 /** Seconds that it looks ahead, share of the half road where it leaves the thumb alone, and the most that it takes of the wheel: less of a slide, which was asked for. */
@@ -8,6 +8,11 @@ const HELP = { ahead: 0.6, free: 0.55, most: 0.85, slide: 0.4 };
 
 export function assist(command: Command, kart: Kart, track: Track): void {
   if (kart.air || kart.stun > 0 || kart.wet > 0) return;
+  const bend = read(track.bend, wrap(track, kart.s + kart.vs * 0.25));
+  if (command.slide && Math.abs(command.pull) < 10) {
+    const side = kart.slide || (Math.abs(bend) > 1 / 90 ? sign(bend) : 0);
+    command.pull = kart.slide ? Math.round(side * clamp((200 * (bend * side - TURN.slideFrom)) / (TURN.slideTo - TURN.slideFrom) - 100, -100, 100)) : side * 40;
+  }
   const at = wrap(track, kart.s + kart.vs * HELP.ahead * 0.6);
   const half = read(track.half, at) - 1;
   // Where it will be across the road if nothing changes.
