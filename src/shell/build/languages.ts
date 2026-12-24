@@ -113,10 +113,12 @@ export function shellLanguages(): Plugin {
         if (!bundle) return [];
         const page = Object.values(bundle).find((file) => file.type === 'chunk' && file.facadeModuleId?.replaceAll('\\', '/').endsWith('/src/main.tsx'));
         if (page?.type !== 'chunk') throw new Error('The script of the page is not in the build');
+        const files = [page.fileName, ...page.imports];
+        const styles = files.flatMap((name) => { const file = bundle[name]; return file?.type === 'chunk' ? [...(file.viteMetadata?.importedCss ?? [])] : []; });
         const link = (rel: string) => (name: string) => ({ tag: 'link', attrs: { rel, crossorigin: true, href: `./${name}` }, injectTo: 'head' as const });
         return [
-          ...[page.fileName, ...page.imports].filter((name) => !html.includes(name)).map(link('modulepreload')),
-          ...[...(page.viteMetadata?.importedCss ?? [])].map(link('stylesheet')),
+          ...files.filter((name) => !html.includes(name)).map(link('modulepreload')),
+          ...styles.filter((name) => !html.includes(name)).map(link('stylesheet')),
         ];
       },
     },

@@ -8,7 +8,8 @@ import { all, click, field, installPage, one, page, submit, type } from '../test
 
 installPage();
 const { learning } = await import('./store');
-const { ParentsPage, openSettings } = await import('./ParentsPage');
+const { ParentsPage } = await import('./ParentsPage');
+const { openSettings } = await import('./openSettings');
 const { GamePage } = await import('../GamePage');
 const { failed3D } = await import('../openView');
 const { RoundNotice, RoundReward } = await import('./MinutesText');

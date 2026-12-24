@@ -28,7 +28,8 @@ The build writes the list of the files of each game, with their SHA-256, in shar
 beginning of its own SHA-256, which the page checks: a page always knows the files of its own version. A file that several games share is described once in a share, and comes in the list of a game before the files that need it. The code of a game runs
 once all of them are there.
 
-Each game has its own script. The bundler puts what the page and the games share in the main script, which the games import. That script also
+Each game has its own script. All that `src/main.tsx` needs, with what the games share of it, is in one file, which the games import: `src/shell/build/pageCode.ts`. Left to itself, the bundler
+cuts it by ways of sharing, in files that compress less well and that the first page has to load all the same. That file also
 leads to every game, so the list of a game stops at the files of the page. The build stops if a file holds the code of two games, if a game needs the
 code of another one, or if the page loads the code of a game or the 3D renderer. `src/pwa/build.test.ts` checks it on a real build.
 
@@ -108,15 +109,18 @@ if the page grows by 1.5 kB between the two. A table that names every game must 
 
 ## The rest of the shell
 
-The first page holds the shelves, the search, and the place of a game while it loads. The page of a game, with its round and its tutorial, the pages of the parents and the 2D renderer are
+The first page holds the shelves, the search, and the place of a game while it loads. The page of a game, with its round and its tutorial, what guards the time of a child and the 2D renderer are
 one more script, `src/shell/rest.ts`. It follows the rules of the files of a game, because every game has it in its list, first: checked, kept offline with the app, whole in memory before "Jouer",
 with the same message and the same "Réessayer" when it does not come. So a round and a tutorial still need no file.
 
-The page asks for it early, with the 3D part. The pages of the parents need no game: opened before that script is there, they say "La page se charge…" after 0.6 s, and offer "Réessayer" when it
+The page asks for it early, with the 3D part.
+
+The page of the settings for the parents (`src/shell/learning/ParentsPage.tsx`, with the time limits) is a script apart, asked for when it is opened: few need it, and no game does. The worker
+keeps it with the app, so it opens without a connection. Opened before its script is there, it says "La page se charge…" after 0.6 s, and offers "Réessayer" when it
 does not come, then "Recharger la page" first once that try is refused (`src/shell/loading/Awaited.tsx`).
 
-It has a limit of its own and counts in no game, even for what a game shares with it. The build stops if it holds the code of a game, the 3D renderer or the audio engine.
-What is added to the first page has to be needed by the first page: an import that brings the round or the pages of the parents back into it stops `src/pwa/build.test.ts`.
+The rest of the shell has a limit of its own and counts in no game, even for what a game shares with it. The build stops if it holds the code of a game, the 3D renderer or the audio engine.
+What is added to the first page has to be needed by the first page: an import that brings the round or the page of the settings back into it stops `src/pwa/build.test.ts`.
 
 ## The 3D part
 
@@ -228,6 +232,7 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | All the lists of files | 40 kB |
 | One share of the addresses of the code | 5 kB |
 | The rest of the shell, which every game has in its list, counted once | 30 kB |
+| The page of the settings for the parents, with what it needs beside the rest of the shell | 5 kB |
 | The 3D part, which the games in 3D share | 20 kB |
 | The builder of the cities (`src/cities`, without its places and themes, which are parts of a game), counted once | 12 kB |
 | The sound: engine and music | 14 kB |
