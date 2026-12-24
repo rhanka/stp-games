@@ -63,7 +63,7 @@ export function drawHint(r: Renderer, { panel, panelButtons, hintSize, wide, let
 /** Undo, hint, path. */
 export function drawButtons(r: Renderer, { buttons: boxes, letter }: Layout, canUndo: boolean, days: boolean, focus: number, pressed: number): void {
   const size = letter || (boxes[0].width < 100 ? 13 : 15);
-  drawUndo(r, boxes[0], canUndo ? 'ready' : 'flat', pressed === 0, focus === 0, size);
+  drawUndo(r, boxes[0], canUndo ? 'ready' : 'flat', pressed === 0, focus === 0, size, undefined, boxes[0].width < 5 * size ? '' : undefined);
   for (let i = 1; i < 3; i++) {
     const y = drawButton(r, boxes[i], 'ready', pressed === i, focus === i);
     const { ink } = faceOf(r.theme, 'ready');
@@ -175,7 +175,7 @@ export function drawBrushes(r: Renderer, boxes: readonly Rect[], letter: number,
       if (cross) {
         r.line(x - 7, y - 7, x + 7, y + 7, 3, ink);
         r.line(x + 7, y - 7, x - 7, y + 7, 3, ink);
-      } else sign(i, x, y, 34);
+      } else sign(i, x, y, letter ? 1.9 * letter : 34);
       return;
     }
     const value = valueAt(i);

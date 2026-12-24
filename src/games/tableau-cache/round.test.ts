@@ -118,6 +118,18 @@ describe('the keys', () => {
   });
 });
 
+it('tells the keys which brush is chosen, and the buttons', () => {
+  const round = openGrid(module, {}, { prepared: 's1' });
+  for (let i = 0; i < 5; i++) press(round, 'down');
+  expect(round.status.value).toBe('Choisi : Carreau.');
+  press(round, 'right');
+  expect(round.status.value).toBe('Vide.');
+  press(round, 'primary');
+  expect(round.status.value).toBe('Choisi : Vide.');
+  press(round, 'up');
+  expect(round.status.value).toContain('Rangée 5');
+});
+
 describe('the hint', () => {
   it('shows a mistake before anything else, and takes it off', () => {
     const round = openGrid(module);
