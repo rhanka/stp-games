@@ -9,8 +9,8 @@ import { SILENCE } from '../../pwa/library';
 import { all, click, installPage, one, page } from '../testPage';
 
 const SAID = {
-  fr: { loading: 'La vue 2D se charge…', failed: 'La vue 2D n’a pas pu se charger. La partie t’attend.', again: 'Réessayer', stays: 'La vue 2D n’a pas pu se charger : le jeu reste en 3D.' },
-  en: { loading: 'Loading the 2D view…', failed: 'The 2D view could not be loaded. Your round is waiting for you.', again: 'Try again', stays: 'The 2D view could not be loaded: the game stays in 3D.' },
+  fr: { loading: 'La vue 2D se charge…', long: ' C’est long, mais on attend encore.', trying: 'On essaie encore…', failed: 'La vue 2D n’a pas pu se charger. La partie t’attend.', again: 'Réessayer', stays: 'La vue 2D n’a pas pu se charger : le jeu reste en 3D.' },
+  en: { loading: 'Loading the 2D view…', long: ' It is taking a while, but we are still waiting.', trying: 'Trying again…', failed: 'The 2D view could not be loaded. Your round is waiting for you.', again: 'Try again', stays: 'The 2D view could not be loaded: the game stays in 3D.' },
 };
 
 beforeEach(() => {
@@ -56,17 +56,19 @@ describe.each(['fr', 'en'] as const)('in the language %s', (language) => {
     return { ask, onFreed, viewNews, shown, wait, tell, go, change, text: () => page.root.textContent };
   }
 
-  it('keeps the focus in the notice when the connection comes back and the view is asked for again by itself, once if the player was first', async () => {
+  it('keeps the notice and the focus when the connection comes back and the view is asked for again by itself, once if the player was first', async () => {
     Object.assign((await import('./connection')).AGAIN, { least: 1000, most: 1000 });
-    const { ask, wait, tell } = await setup({ phase: 'failed', held: true });
+    const { ask, wait, tell, text } = await setup({ phase: 'failed', held: true });
     ask.mockImplementation(() => void tell({ phase: 'coming', held: true }));
     const back = () => act(() => { window.dispatchEvent(new Event('online')); });
     one('button', said.again).focus();
     await back();
     await wait(1000);
     expect(ask).toHaveBeenCalledTimes(1);
-    expect(page.focused?.textContent).toBe(said.loading);
+    expect(page.focused).toBe(one('button', said.again)); // the words and the button stay meanwhile
+    expect([text().includes(said.failed), text().includes(said.trying)]).toEqual([true, true]);
     await tell({ phase: 'failed', held: true });
+    expect([text().includes(said.failed), text().includes(said.trying)]).toEqual([true, false]);
     await wait(10_000);
     await back();
     await act(() => { click(one('button', said.again)); });
@@ -98,8 +100,10 @@ describe.each(['fr', 'en'] as const)('in the language %s', (language) => {
 
   it('gives a request that hangs its time, then the button; an answer that still comes is taken', async () => {
     const { ask, onFreed, wait, tell, text } = await setup({ phase: 'coming', held: true });
-    await wait(SILENCE - 1);
+    await wait(4000);
     expect(text()).toBe(said.loading);
+    await wait(SILENCE - 4001);
+    expect(text()).toBe(said.loading + said.long);
     await wait(1);
     expect(text()).toContain(said.failed);
     await act(() => { click(one('button', said.again)); });
@@ -119,7 +123,7 @@ describe.each(['fr', 'en'] as const)('in the language %s', (language) => {
       if (time % 5000 === 0) await act(() => { window.dispatchEvent(new Event('online')); });
       await wait(1000);
     }
-    expect(text()).toBe(said.loading);
+    expect(text()).toBe(said.loading + said.long);
     await wait(1000);
     expect(text()).toContain(said.failed);
   });

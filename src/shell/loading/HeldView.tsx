@@ -8,6 +8,7 @@ import { LATE, useConnection } from './connection';
 import { useKeptFocus } from './keepFocus';
 import { Reload } from './Progress';
 import { texts } from './texts';
+import { Waiting } from './Waiting';
 
 /**
  * Over the empty board of a round that opens in 2D before its flat view is there: the session holds it meanwhile. `onFreed`: this very round goes on,
@@ -33,12 +34,18 @@ function Held({ isFailed, hadFocus, onAsk }: { isFailed: boolean; hadFocus: { cu
   /** The request on its way, by number: each one has its time. Without an answer, it counts as failed; an answer that still comes is taken. */
   const [request, setRequest] = useState(0);
   const [silent, setSilent] = useState(-1);
+  /** The one that the page has asked for by itself: the words of the failure and their buttons stay meanwhile. */
+  const [own, setOwn] = useState(-1);
   const ask = () => {
     setRequest((number) => number + 1);
     onAsk();
   };
   // A request that hangs goes on when the connection blinks, and so does its time.
-  const { asked } = useConnection(() => (isFailed ? ask() : onAsk()));
+  const { asked } = useConnection(() => {
+    if (!isFailed) return onAsk();
+    setOwn(request + 1);
+    ask();
+  });
   useEffect(() => {
     if (isFailed) return;
     const timer = setTimeout(() => setSilent(request), SILENCE);
@@ -52,7 +59,8 @@ function Held({ isFailed, hadFocus, onAsk }: { isFailed: boolean; hadFocus: { cu
   }, []);
   useLayoutEffect(() => () => void (hadFocus.current = !!slab.current?.contains(document.activeElement)), []);
 
-  const failed = isFailed || silent === request;
+  const trying = own === request && !isFailed && silent !== request;
+  const failed = isFailed || silent === request || trying;
   const wasSeen = useRef(false); // then the notice stays, whatever it says
   wasSeen.current ||= failed || isLate;
   if (!wasSeen.current) return null;
@@ -64,7 +72,8 @@ function Held({ isFailed, hadFocus, onAsk }: { isFailed: boolean; hadFocus: { cu
   return (
     <div class="held">
       <div class="loading" ref={slab} tabIndex={-1}>
-        {failed ? <Reload message={texts.viewNotCome} onAgain={again} /> : <p role="status">{texts.loadingView}</p>}
+        {failed ? <Reload message={texts.viewNotCome} onAgain={again} /> : <Waiting message={texts.loadingView} />}
+        {trying && <Waiting message={texts.trying} />}
       </div>
     </div>
   );

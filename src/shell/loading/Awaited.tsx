@@ -6,6 +6,7 @@ import { LATE, useConnection, useWorkerTaking } from './connection';
 import { useKeptFocus } from './keepFocus';
 import { Reload } from './Progress';
 import { texts } from './texts';
+import { Waiting } from './Waiting';
 
 /**
  * In place of a page whose script is on its way: a quiet screen, a word when it takes its time, a button when it does not come. A second try that is refused
@@ -15,6 +16,8 @@ import { texts } from './texts';
 export function Awaited({ load, children }: { load(): Promise<unknown>; children?: ComponentChildren }) {
   const [state, setState] = useState<'soon' | 'late' | 'silent' | 'failed'>('soon');
   const [again, setAgain] = useState(false);
+  /** The page tries again by itself, behind the words of the failure and their buttons, which stay. */
+  const [trying, setTrying] = useState(false);
   /** The attempt under way: whether the page has come. */
   const work = useRef<Promise<boolean> | null>(null);
   const left = useRef(false);
@@ -29,14 +32,19 @@ export function Awaited({ load, children }: { load(): Promise<unknown>; children
     byPlayer.current = pressed;
     if (!follows) since.current = performance.now();
     const time = SILENCE - (performance.now() - since.current);
-    setState((now) => (time <= 0 ? 'silent' : now === 'soon' ? now : 'late'));
+    setTrying(!pressed);
+    setState((now) => (time <= 0 ? 'silent' : now === 'soon' || (!pressed && now !== 'late') ? now : 'late'));
     clearTimeout(silence.current);
     // An answer that still comes is taken.
-    if (time > 0) silence.current = setTimeout(() => setState('silent'), time);
+    if (time > 0) silence.current = setTimeout(() => {
+      setTrying(false);
+      setState('silent');
+    }, time);
     const ended = (came: boolean) => {
       if (work.current !== own || left.current) return came; // another attempt says how it goes
       work.current = null;
       clearTimeout(silence.current);
+      setTrying(false);
       if (!came) setState('failed');
       return came;
     };
@@ -83,7 +91,8 @@ export function Awaited({ load, children }: { load(): Promise<unknown>; children
               ask({ pressed: true });
             }}
           />
-        ) : <p role="status">{state === 'late' && texts.loadingPage}</p>}
+        ) : <Waiting message={state === 'late' ? texts.loadingPage : ''} />}
+        {failed && trying && <Waiting message={texts.trying} />}
       </div>
     </main>
   );

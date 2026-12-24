@@ -677,14 +677,40 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
     expect(tries()).toBe(2);
   });
 
-  it.each(['page', 'game', 'part'] as const)('gives the focus of its button to the words when a %s is asked for by itself', async (place) => {
-    const { hold, said } = await places[place]();
+  it.each(['page', 'game', 'part'] as const)('keeps the words of a failure, the button and its focus while a %s is asked for by itself', async (place) => {
+    const { hold, said, tries } = await places[place]();
+    await until(() => expect(one('button', fr.retry)).toBeDefined());
+    const words = one('p', all('p').find((line) => line.getAttribute('role') === 'alert')!.textContent!);
+    const told = words.textContent;
+    const button = one('button', fr.retry);
+    button.focus();
+    await back(); // refused
+    await until(() => expect(tries()).toBe(2));
+    await pause(20);
+    expect([words.textContent, text().includes(fr.trying)]).toEqual([told, false]);
+    hold();
+    await back();
+    await until(() => expect(text()).toContain(fr.trying));
+    expect([words.parentNode !== null, words.textContent]).toEqual([true, told]); // the very same line: no screen reader says it again
+    expect(page.focused).toBe(button);
+    expect(text()).not.toContain(plain(said));
+    // Whoever presses is answered at once, and the focus goes on from the words.
+    await press(fr.retry);
+    expect(text()).toContain(plain(said));
+    expect(text()).not.toContain(fr.trying);
+    expect(page.focused?.textContent).toContain(said);
+  });
+
+  it('says nothing of the part before when another one is chosen during an automatic try', async () => {
+    const { hold } = await places.part();
     await until(() => expect(one('button', fr.retry)).toBeDefined());
     hold();
-    one('button', fr.retry).focus();
     await back();
-    await until(() => expect(all('button').map(({ textContent }) => textContent)).not.toContain(fr.retry));
-    expect(page.focused?.textContent).toContain(said);
+    await until(() => expect(text()).toContain(fr.trying));
+    await pick('Une');
+    expect(text()).not.toContain(fr.trying);
+    expect(text()).not.toContain(fr.partNoAnswer);
+    expect(canPlay()).toBe(true);
   });
 
   it.each([['by itself', false], ['after the button', true]])('gives the focus of the notice of a part to the round when the part comes %s', async (_, pressed) => {
@@ -748,6 +774,25 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
   });
 });
 
+it('says after some seconds without news that it takes long, and no more once something comes', async () => {
+  const { LONG, Waiting } = await import('./Waiting');
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    const pass = (time: number) => act(async () => { vi.advanceTimersByTime(time); });
+    await show(h(Waiting, { message: fr.loading, news: 0 }));
+    await pass(LONG - 1);
+    expect(text()).toBe(plain(fr.loading));
+    await pass(1);
+    expect(text()).toBe(plain(`${fr.loading} ${fr.stillWaiting}`));
+    expect(all('p')[0].getAttribute('role')).toBe('status');
+    await show(h(Waiting, { message: fr.loading, news: 1000 }));
+    await pass(LONG - 1);
+    expect(text()).toBe(plain(fr.loading));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('says after 20 s without an answer that a page takes long, with the ways out, and still takes an answer that comes', async () => {
   const { Awaited } = await import('./Awaited');
   const { SILENCE } = await import('../../pwa/library');
@@ -769,9 +814,10 @@ it('says after 20 s without an answer that a page takes long, with the ways out,
       await new Promise((resolve) => setImmediate(resolve));
     });
     const labels = () => all('button').map(({ textContent }) => textContent);
+    const waits = plain(`${fr.loadingPage} ${fr.stillWaiting}`);
     await show(h(Page, {}));
     await pass(SILENCE - 1);
-    expect(text()).toBe(plain(fr.loadingPage));
+    expect(text()).toBe(waits);
     await pass(1);
     expect(one('p', fr.slowPage).getAttribute('role')).toBe('alert');
     expect(labels()).toEqual([fr.reload, fr.retry]); // only a new page asks again for a script that the browser still waits for
@@ -798,8 +844,10 @@ it('says after 20 s without an answer that a page takes long, with the ways out,
     await pass(1500);
     await settle(3, 'fail');
     expect(load).toHaveBeenCalledTimes(5);
+    expect(text()).toContain(plain(fr.stillBroken)); // that failure is said, and stays during the try that follows
+    expect(text()).toContain(fr.trying);
     await pass(SILENCE - 9501);
-    expect(text()).toBe(plain(fr.loadingPage));
+    expect(text()).toContain(plain(fr.stillBroken));
     await pass(1);
     expect(text()).toContain(plain(fr.slowPage));
     await settle(4, 'come');
