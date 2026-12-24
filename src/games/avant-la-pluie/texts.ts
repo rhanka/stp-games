@@ -2,7 +2,7 @@ import { spoken } from '../../core/i18n';
 
 export const fr = {
   title: 'Avant la pluie',
-  summary: 'Tous ensemble, rentrez les jouets avant que les nuages soient pleins.',
+  summary: 'Tous ensemble, on rentre les jouets avant que les nuages soient pleins.',
   learning: 'Décider ensemble, et voir ce qui presse le plus.',
   rules: [
     'Tout le monde gagne ou perd ensemble. Chacun son tour, on rentre une chose, celle qu’on veut.',

@@ -8,26 +8,29 @@ export const WIDE_HEIGHT = 460;
 export const SIZE = { columns: ROWS, rows: 5 };
 
 /** The middle of the first cell, and the side of a cell. */
-export interface Layout { readonly x: number; readonly y: number; readonly cell: number }
+export interface Layout { readonly x: number; readonly y: number; readonly cell: number; /** From one row to the next: more than a cell where there is room. */ readonly across: number }
 export interface Place { readonly width: number; readonly height: number; readonly layout: Layout; readonly seated: Area }
 
 function layoutIn({ x, y, width, height }: Area): Layout {
   const cell = Math.min(width / SIZE.columns, height / SIZE.rows);
-  return { cell, x: x + width / 2 - 1.5 * cell, y: y + height / 2 - 2 * cell };
+  const across = Math.min(width / SIZE.columns, cell * 1.3);
+  return { cell, across, x: x + width / 2 - 1.5 * across, y: y + height / 2 - 2 * cell };
 }
 
 /** On a screen held flat, the name and the message have the left, and the buttons of the page the right. */
 export function placeOf(shape?: GameShape): Place {
-  if (!shape?.wide) return { ...VIEW, layout: layoutIn({ x: 4, y: 6, width: 352, height: 448 }), seated: { x: 2, y: 4, width: 356, height: 408 } };
+  if (!shape?.wide) return { ...VIEW, layout: layoutIn({ x: 4, y: 6, width: 352, height: 448 }), seated: { x: 2, y: 4, width: 356, height: 440 } };
   const { width, height } = shape;
   const low = shape.over.left > 0.35 * height;
   const left = low ? 214 : Math.min(200, Math.max(172, width * 0.24));
   const free = { x: left, y: 6, width: width - left - (low ? 92 : 70), height: height - 12 };
-  return { width, height, layout: layoutIn(free), seated: { ...free, height: height - 58 } };
+  // From a chair the far side is narrower: only that one is beside the name of the game and the buttons of the page.
+  const near = left - (low ? 28 : 40);
+  return { width, height, layout: layoutIn(free), seated: { x: near, y: 6, width: width - near - (low ? 62 : 26), height: height - 20 } };
 }
 
 export const LINE = (place: number) => 1 + Math.floor(place / ROWS);
-export const centreOf = ({ x, y, cell }: Layout, column: number, line: number) => ({ x: x + column * cell, y: y + line * cell });
+export const centreOf = ({ x, y, cell, across }: Layout, column: number, line: number) => ({ x: x + column * across, y: y + line * cell });
 /** Around a thing in the box of a phone: a target of the tutorial. */
 export function areaOf(place: number): Area {
   const { layout } = placeOf();

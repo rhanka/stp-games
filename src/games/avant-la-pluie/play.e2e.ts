@@ -16,6 +16,6 @@ const playRound: PlayFullRound = async ({ page, status, choose, start, tap, unti
     const place = turn % 12;
     const { x, y } = centreOf(layout, place % 4, 1 + Math.floor(place / 4));
     await tap(x / shape.width, y / shape.height);
-  }, { timeout: 90_000, interval: 700 });
+  }, { timeout: 60_000, interval: 700 });
 };
 export default playRound;

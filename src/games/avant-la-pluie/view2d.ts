@@ -99,7 +99,8 @@ function drawCloud(r: Renderer, x: number, y: number, cell: number, drops: numbe
 
 export function drawFlat(r: Renderer, layout: Layout, shown: Shown): void {
   const tone = toneOf(r.theme.dark);
-  const { cell } = layout;
+  const { cell, across } = layout;
+  const wide = across - 0.06 * cell;
   const at = (column: number, line: number) => centreOf(layout, column, line);
   r.clear(tone(GRASS));
   for (let i = 0; i < 60; i++) {
@@ -112,10 +113,10 @@ export function drawFlat(r: Renderer, layout: Layout, shown: Shown): void {
   }
   for (let row = 0; row < ROWS; row++) {
     const { x, y } = at(row, 1);
-    if (!shown.won) r.rect(x - cell * 0.47, y - cell * 0.5, cell * 0.94, cell * 3, tone(rowColor(row, shown.clouds[row], shown.full)), roundOf(cell * 0.14));
+    if (!shown.won) r.rect(x - wide / 2, y - cell * 0.5, wide, cell * 3, tone(rowColor(row, shown.clouds[row], shown.full)), roundOf(cell * 0.14));
     if (shown.helped === row) {
-      r.rect(x - cell * 0.47, y - cell * 0.5, cell * 0.94, cell * 3, INK, roundOf(cell * 0.14, 6));
-      r.rect(x - cell * 0.47, y - cell * 0.5, cell * 0.94, cell * 3, GOLD, roundOf(cell * 0.14, 4));
+      r.rect(x - wide / 2, y - cell * 0.5, wide, cell * 3, INK, roundOf(cell * 0.14, 6));
+      r.rect(x - wide / 2, y - cell * 0.5, wide, cell * 3, GOLD, roundOf(cell * 0.14, 4));
     }
     // It has rained on an empty row: flowers.
     if (shown.rain[row] > 0 && shown.clouds[row] >= shown.full) for (let i = 0; i < 6; i++) {

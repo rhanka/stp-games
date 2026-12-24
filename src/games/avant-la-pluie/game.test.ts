@@ -41,6 +41,21 @@ it('takes one touch for one turn: nothing more while a helper walks', () => {
   expect(game.saves.value.split('|')[0].split('').filter((thing) => thing === NONE)).toHaveLength(1);
 });
 
+it('forgets a finger that was down before the turn of the next child', () => {
+  for (const seconds of [0, 0.5]) {
+    const game = start(FULL);
+    touch(game, 5);
+    advance(game, seconds);
+    const at = game.centre(6);
+    game.input({ type: 'pointer', phase: 'down', ...at });
+    advance(game, 2);
+    const before = game.saves.value;
+    game.input({ type: 'pointer', phase: 'up', ...at });
+    advance(game, 2);
+    expect(game.saves.value).toBe(before);
+  }
+});
+
 it('forgives a finger that slips to the next thing, and ignores one that only pokes a cloud', () => {
   const game = start(FULL);
   const [from, to] = [game.centre(5), game.centre(6)];

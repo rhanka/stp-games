@@ -1,0 +1,3 @@
+What changes: a new game, Avant la pluie (Before the Rain), from 4 years, for one to four children on one device, who win or lose together. Each one in turn brings in a toy; then the cloud that shakes gets a drop, and when it is full it rains on its row. The voice says whose turn it is. The number of players of a game can now be "1 à 4 joueurs".
+To see in the browser: open Avant la pluie, choose the number of children, touch a toy under the cloud that shakes: a rabbit runs, brings it to the shelter, and the cloud gets its drop. With an empty row, the rain makes flowers grow.
+Saved data: a round that is left goes on by the same entry as the other games, under the name avant-la-pluie. No other entry changes.

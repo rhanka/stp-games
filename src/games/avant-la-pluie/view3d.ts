@@ -19,7 +19,8 @@ const CONVERGE = 0.8;
 const ALOFT = 0.75;
 const THING = 0.2;
 
-const xOf = (column: number) => column - (SIZE.columns - 1) / 2;
+/** `spread`: from one row to the next, more than 1 on a screen held flat. */
+const xOf = (column: number, spread: number) => (column - (SIZE.columns - 1) / 2) * spread;
 const zOf = (line: number) => line - (SIZE.rows - 1) / 2;
 
 const at = (r3: Renderer3D, x: number, y: number, z: number, draw: () => void, turn = 0, size = 1) => {
@@ -196,21 +197,21 @@ function drawTree(r3: Renderer3D, tone: Tone, high: number): void {
 /** What stands around, the far things first: across, away, and how high. */
 const TREES = [[-3.4, -4.6, 1.7], [3.2, -4.9, 2], [-4.6, -2.2, 1.6], [4.7, -1.8, 1.8], [-5.6, 0.8, 1.9], [5.8, 1.2, 1.7]];
 
-function drawGarden(r3: Renderer3D, tone: Tone, { clouds, full, rain, things, home, won, helped }: Shown): void {
+function drawGarden(r3: Renderer3D, tone: Tone, spread: number, { clouds, full, rain, things, home, won, helped }: Shown): void {
   r3.material('grass');
   r3.box(0, -0.29, 0, 90, 0.5, 90, tone(GRASS), 0);
   for (let row = 0; row < ROWS; row++) {
     r3.material('grass');
-    r3.box(xOf(row), -0.03, zOf(2), 0.94, 0.06, 3, tone(rowColor(row, clouds[row], full)), 0.02);
-    if (helped === row) at(r3, xOf(row), 0, zOf(2), () => {
+    r3.box(xOf(row, spread), -0.03, zOf(2), spread - 0.06, 0.06, 3, tone(rowColor(row, clouds[row], full)), 0.02);
+    if (helped === row) at(r3, xOf(row, spread), 0, zOf(2), () => {
       r3.glow(0.4);
-      frame(r3, 0.98, 3.04, 0.09, 0.03, INK);
-      frame(r3, 0.96, 3.02, 0.055, 0.05, GOLD);
+      frame(r3, spread - 0.02, 3.04, 0.09, 0.03, INK);
+      frame(r3, spread - 0.04, 3.02, 0.055, 0.05, GOLD);
     });
     // It has rained on an empty row: flowers.
     if (rain[row] > 0 && clouds[row] >= full) for (let i = 0; i < 6; i++) {
       if (things[row + ROWS * (i % 3)] !== NONE) continue;
-      at(r3, xOf(row) + (i < 3 ? -0.22 : 0.2), 0, zOf(1 + (i % 3)) + (i < 3 ? 0.12 : -0.14), () => {
+      at(r3, xOf(row, spread) + (i < 3 ? -0.22 : 0.2), 0, zOf(1 + (i % 3)) + (i < 3 ? 0.12 : -0.14), () => {
         r3.material('leaf');
         r3.cylinder(0, 0.1, 0, 0.015, 0.2, tone(LEAF));
         r3.material('matte');
@@ -221,17 +222,17 @@ function drawGarden(r3: Renderer3D, tone: Tone, { clouds, full, rain, things, ho
   }
   // The shelter: a floor of boards, and what is already safe along its near side.
   r3.material('wood', 5);
-  for (let i = 0; i < 4; i++) r3.box(0, -0.01, zOf(3.65 + i * 0.25), 4.1, 0.07, 0.235, tone(i % 2 ? PLANK : WOOD), 0.012);
-  for (const [i, thing] of home.slice(-12).entries()) at(r3, xOf(((i + 0.5) * ROWS) / 12 - 0.5), 0.03, zOf(4.4), () => drawThing(r3, thing), 0, 0.36);
+  for (let i = 0; i < 4; i++) r3.box(0, -0.01, zOf(3.65 + i * 0.25), 4 * spread + 0.1, 0.07, 0.235, tone(i % 2 ? PLANK : WOOD), 0.012);
+  for (const [i, thing] of home.slice(-12).entries()) at(r3, xOf(((i + 0.5) * ROWS) / 12 - 0.5, spread), 0.03, zOf(4.4), () => drawThing(r3, thing), 0, 0.36);
   r3.material('wood', 9);
   for (let i = -8; i <= 8; i++) r3.box(i * 0.5, 0.2, -3.45, 0.2, 0.5, 0.06, tone(CREAM), 0.03);
   for (const y of [0.1, 0.32]) r3.box(0, y, -3.5, 8.4, 0.08, 0.05, tone(CREAM), 0.01);
-  for (const [x, z, high] of TREES) at(r3, x, 0, z, () => drawTree(r3, tone, high), x);
+  for (const [x, z, high] of TREES) at(r3, x * (z > -4 ? spread : 1), 0, z, () => drawTree(r3, tone, high), x);
   r3.material('matte');
   for (let i = 0; i < 34; i++) {
     const [angle, far] = [i * 2.4, 3.4 + ((i * 7) % 11) * 0.3];
     const [x, z] = [Math.cos(angle) * far, Math.sin(angle) * far];
-    if (Math.abs(x) < 2.3 && Math.abs(z) < 2.8) continue;
+    if (Math.abs(x) < 2 * spread + 0.3 && Math.abs(z) < 2.8) continue;
     if (i % 3) r3.cone(x, 0.06, z, 0.1, 0.2, tone(TUFT));
     else drawDot(r3, x, 0.04, z, 0.07, tone(PETALS[(i / 3) % 3]));
   }
@@ -250,12 +251,12 @@ function drawGarden(r3: Renderer3D, tone: Tone, { clouds, full, rain, things, ho
   r3.pop();
 }
 
-function drawRain(r3: Renderer3D, row: number, strength: number, time: number): void {
+function drawRain(r3: Renderer3D, spread: number, row: number, strength: number, time: number): void {
   r3.material('satin');
   const count = r3.level === 'plain' || r3.level === 'low' ? 14 : 26;
   for (let i = 0; i < count * strength; i++) {
     const fall = (i * 0.377 + time * 1.5) % 1;
-    egg(r3, xOf(row) + (((i * 7) % count) / count - 0.47) * 0.85, (1 - fall) * 1.05, zOf(0.6 + ((i * 11) % count) / count * 2.8), 0.014, 0.075, 0.014, DROP);
+    egg(r3, xOf(row, spread) + (((i * 7) % count) / count - 0.47) * 0.85 * spread, (1 - fall) * 1.05, zOf(0.6 + ((i * 11) % count) / count * 2.8), 0.014, 0.075, 0.014, DROP);
   }
 }
 
@@ -269,9 +270,17 @@ const lookOf = ({ dark }: Theme): SceneLook => ({
 
 export function createView3D(first: Place, shownNow: () => Shown) {
   let place = first;
-  const flatOf = ({ layout: { x, y, cell } }: Place) => ({ scale: cell, x: x + 1.5 * cell, y: y + 2 * cell });
+  const flatOf = ({ layout: { x, y, cell, across } }: Place) => ({ scale: cell, x: x + 1.5 * across, y: y + 2 * cell });
   const flat = flatOf(place);
-  const camera = createSeatedCamera(place, SIZE, { fit: place.seated, pitch: PITCH, converge: CONVERGE, tallest: 1.05, arrives: true, flat });
+  /** The camera reads it again at each fit. */
+  const size = { columns: SIZE.columns, rows: SIZE.rows };
+  let spread = 1;
+  const widen = () => {
+    spread = place.layout.across / place.layout.cell;
+    size.columns = SIZE.columns * spread;
+  };
+  widen();
+  const camera = createSeatedCamera(place, size, { fit: place.seated, pitch: PITCH, converge: CONVERGE, tallest: 1.05, arrives: true, flat });
   const point: MutableVec3 = [0, 0, 0];
   let theme: Theme | null = null;
   let look: SceneLook;
@@ -280,7 +289,7 @@ export function createView3D(first: Place, shownNow: () => Shown) {
     camera,
     /** The outline of the garden, clouds included, as it is seen in the base view. */
     outline(): number[] {
-      return [[-2, 0.4, -2.5], [2, 0.4, -2.5], [2, 0, 2.5], [-2, 0, 2.5]].flatMap(([x, y, z]) => {
+      return [[-2, 0.92, -2.5], [2, 0.92, -2.5], [2, 0, 2.5], [-2, 0, 2.5]].map(([x, y, z]) => [x * spread, y, z]).flatMap(([x, y, z]) => {
         project(camera.base, x, y, z, point);
         return [point[0], point[1]];
       });
@@ -288,6 +297,7 @@ export function createView3D(first: Place, shownNow: () => Shown) {
     fit(next: Place): void {
       place = next;
       Object.assign(flat, flatOf(place));
+      widen();
       camera.fitTo(place.seated, place);
       theme = null;
     },
@@ -295,29 +305,29 @@ export function createView3D(first: Place, shownNow: () => Shown) {
     flatten(x: number, y: number, out: { x: number; y: number }): boolean {
       if (!pickGround(camera, x, y, point, THING)) return false;
       const { layout } = place;
-      out.x = layout.x + (point[0] + (SIZE.columns - 1) / 2) * layout.cell;
+      out.x = layout.x + (point[0] / spread + (SIZE.columns - 1) / 2) * layout.across;
       out.y = layout.y + (point[2] + (SIZE.rows - 1) / 2) * layout.cell;
       return true;
     },
     /** The cloud under a touch, or -1. */
     cloudAt(x: number, y: number): number {
       for (let row = 0; row < ROWS; row++) {
-        project(camera, xOf(row), ALOFT, zOf(0), point);
+        project(camera, xOf(row, spread), ALOFT, zOf(0), point);
         const [cx, cy] = point;
-        project(camera, xOf(row) + 0.45, ALOFT, zOf(0), point);
+        project(camera, xOf(row, spread) + 0.45, ALOFT, zOf(0), point);
         if (Math.hypot(x - cx, y - cy) < Math.hypot(point[0] - cx, point[1] - cy)) return row;
       }
       return -1;
     },
     step: (across: number, down: number) => seenStep(SIZE, camera.camera.pose.yaw, across, down),
     centre(at: number): { x: number; y: number } {
-      project(camera, xOf(at % ROWS), THING, zOf(LINE(at)), point);
+      project(camera, xOf(at % ROWS, spread), THING, zOf(LINE(at)), point);
       return { x: point[0], y: point[1] };
     },
     seen({ x, y, width, height }: Rect): Rect {
       const { layout } = place;
       const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([left, top]) => {
-        project(camera, xOf((left - layout.x) / layout.cell), 0.1, zOf((top - layout.y) / layout.cell), point);
+        project(camera, xOf((left - layout.x) / layout.across, spread), 0.1, zOf((top - layout.y) / layout.cell), point);
         return [point[0], point[1]];
       });
       const [left, top] = [0, 1].map((axis) => Math.min(...corners.map((corner) => corner[axis])));
@@ -336,9 +346,9 @@ export function createView3D(first: Place, shownNow: () => Shown) {
       const tone = toneOf(r3.theme.dark);
       const still = isAtRest(r3);
       r3.begin(camera, look);
-      drawGarden(r3, tone, shown);
+      drawGarden(r3, tone, spread, shown);
       for (const [index, thing] of shown.things.entries()) {
-        const [x, z] = [xOf(index % ROWS), zOf(LINE(index))];
+        const [x, z] = [xOf(index % ROWS, spread), zOf(LINE(index))];
         if (thing !== NONE) at(r3, x, 0.005, z, () => drawThing(r3, thing), thing < 'g' ? ((index * 5) % 7) * 0.09 - 0.27 : 0, thing < 'g' ? 1.12 : 1);
         if (shown.aimed === index) at(r3, x, 0, z, () => {
           r3.glow(0.4);
@@ -346,7 +356,7 @@ export function createView3D(first: Place, shownNow: () => Shown) {
           frame(r3, 0.93, 0.93, 0.055, 0.055, SIGNAL);
         });
       }
-      for (const helper of shown.helpers) at(r3, xOf(helper.column), 0.03, zOf(helper.line - 0.08), () => {
+      for (const helper of shown.helpers) at(r3, xOf(helper.column, spread), 0.03, zOf(helper.line - 0.08), () => {
         if (helper.plays) {
           r3.push();
           r3.glow(0.4);
@@ -363,8 +373,8 @@ export function createView3D(first: Place, shownNow: () => Shown) {
       });
       for (let row = 0; row < ROWS; row++) {
         const bob = still ? 0 : 0.03 * Math.sin(shown.time * 1.1 + row * 1.7);
-        at(r3, xOf(row) + shown.sway[row], ALOFT + bob, zOf(0), () => drawCloud(r3, shown.clouds[row], shown.full, shown.wind.includes(row)));
-        if (shown.rain[row] > 0) drawRain(r3, row, shown.rain[row], still ? 0 : shown.time);
+        at(r3, xOf(row, spread) + shown.sway[row], ALOFT + bob, zOf(0), () => drawCloud(r3, shown.clouds[row], shown.full, shown.wind.includes(row)));
+        if (shown.rain[row] > 0) drawRain(r3, spread, row, shown.rain[row], still ? 0 : shown.time);
       }
     },
   };

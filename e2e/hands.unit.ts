@@ -251,7 +251,8 @@ test.each(tested)('%s goes on when a finger leaves after a key', (id) => {
   if (!NO_END_BY_CHANCE.includes(id)) expect(ends, 'no round came to its end').toContain('ended');
 }, TIME);
 
-test.each(tested.filter((id) => modules.get(id)!.meta.players !== 1))('%s forgets a finger that was down before the turn has changed', (id) => {
+// Those who play all together have no side: the test of their game says that a late finger plays nothing.
+test.each(tested.filter((id) => ![1, '1-4'].includes(modules.get(id)!.meta.players)))('%s forgets a finger that was down before the turn has changed', (id) => {
   const module = modules.get(id)!;
   const errors = listenToErrors();
   const ways = waysOf(module).flatMap((way) => ('vue' in way ? [] : [{ ...way, vue: '2d' }, { ...way, vue: '3d' }]));

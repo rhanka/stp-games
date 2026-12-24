@@ -126,6 +126,8 @@ export class Rain implements GameInstance {
 
   private arrive(): void {
     const { from, place, turn } = this.walk!;
+    // A finger that is still down was there for the child before.
+    this.letGo();
     this.walk = null;
     const thing = from.things[place];
     if (thing !== BLANKET) this.home.push(thing);
@@ -160,7 +162,7 @@ export class Rain implements GameInstance {
       if (!this.solid.flatten(x, y, touch)) return -1;
     } else [touch.x, touch.y] = [x, y];
     const { layout } = this.spot;
-    const [column, line] = [Math.round((touch.x - layout.x) / layout.cell), Math.round((touch.y - layout.y) / layout.cell)];
+    const [column, line] = [Math.round((touch.x - layout.x) / layout.across), Math.round((touch.y - layout.y) / layout.cell)];
     return column < 0 || column >= ROWS || line < 0 || line > 3 ? -1 : line * ROWS + column;
   }
 
@@ -183,7 +185,7 @@ export class Rain implements GameInstance {
     }
     const at = this.under(x, y);
     if (phase === 'down') {
-      this.pressed = at;
+      this.pressed = this.ready || at < ROWS ? at : null;
       if (at >= 0 && at < ROWS) {
         this.poked = { row: at, left: POKED };
         this.ctx.sound?.('pop');

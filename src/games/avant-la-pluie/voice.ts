@@ -4,7 +4,7 @@ import { createVoice } from '../../voice/voice';
 import { BLANKET, FOLDED, type Sky, rowOf } from './rules';
 
 const START: Spoken = {
-  fr: ['Tous ensemble, rentrez les jouets avant la pluie !', 'Choisis un jouet. Le nuage qui tremble va grossir.'],
+  fr: ['Tous ensemble, on rentre les jouets avant la pluie !', 'Choisis un jouet. Le nuage qui tremble va grossir.'],
   en: ['All together, bring the toys in before the rain!', 'Choose a toy. The cloud that shakes will grow.'],
 };
 const NAMES = {

@@ -7,8 +7,8 @@ The list of the games to build, by families that share one engine. How they are 
 | Online on 23 December 2026 | 26 |
 | Ready, not online yet | 2 |
 | Started on a branch, to finish first | 4 |
-| Being built now by other builders: eight games on the branch boards-family, one on ski | 9 |
-| To write, numbered below in their order | 159 (101 S, 50 M, 8 L) |
+| Being built now by other builders: eight games on the branch boards-family, one on ski, one on before-rain | 10 |
+| To write, numbered below in their order | 158 (100 S, 50 M, 8 L) |
 | **All** | **200** |
 
 ## What counts as a game
@@ -37,7 +37,7 @@ The list of the games to build, by families that share one engine. How they are 
 | [Hands of cards and tricks](#hands-of-cards-and-tricks) | 12 | 0 | 0 | 12 | 5 S, 5 M, 2 L |
 | [Boards with squares, pieces that move](#boards-with-squares-pieces-that-move) | 12 | 3 | 2 | 7 | 4 S, 2 M, 1 L |
 | [Boards with stones, lines and links](#boards-with-stones-lines-and-links) | 9 | 1 | 5 | 3 | 2 S, 1 M, 0 L |
-| [Dice and races](#dice-and-races) | 6 | 0 | 1 | 5 | 4 S, 1 M, 0 L |
+| [Dice and races](#dice-and-races) | 6 | 0 | 2 | 4 | 3 S, 1 M, 0 L |
 | [Matching and falling pieces](#matching-and-falling-pieces) | 10 | 4 | 0 | 6 | 4 S, 2 M, 0 L |
 | [Logic grids](#logic-grids) | 14 | 2 | 0 | 12 | 9 S, 3 M, 0 L |
 | [Lines and networks](#lines-and-networks) | 9 | 0 | 0 | 9 | 8 S, 1 M, 0 L |
@@ -178,7 +178,7 @@ Engine: dice that roll while the seed decides, tracks, score sheets.
 | 76 | **Cinq dés, treize cases** / Five Dice, Thirteen Boxes | Three throws, then one box to fill for good | 8+ | 1-2 | 2D 3D | 10 | a score sheet | S |
 | building | **Petits chevaux** / Little Horses | Four stables, one die, and rivals sent home | 5+ | 1-4 | 2D 3D | 15 | a track, four seats | M |
 | 81 | **Dix mille** / Ten Thousand | Stop, or risk the points of the turn; no stake of any kind | 8+ | 1-2 | 2D 3D | 8 | nothing | S |
-| 86 | **Avant la pluie** / Before the Rain | Everyone wins or loses together against the clouds | 4+ | 1-4 | 2D 3D | 8 | a shared goal | S |
+| building | **Avant la pluie** / Before the Rain | Everyone wins or loses together against the clouds | 4+ | 1-4 | 2D 3D | 3 | no dice: four clouds, each over its row | S |
 | 91 | **Backgammon** / Backgammon | Two dice, fifteen pieces, walls to build | 9+ | 1-2 | 2D 3D | 15 | a search that counts with chance | M |
 
 ## Matching and falling pieces
