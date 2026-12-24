@@ -28,7 +28,7 @@ const share = (name: LevelName, who: string, rounds = 1500, part = 0, again = 0)
 
 /** Looks at every play: whether one of them wins this shower. The things of a row are worth the same. */
 function canWin(sky: Sky, level: Level, known = new Map<string, boolean>()): boolean {
-  const key = `${sky.turns}:${[0, 1, 2, 3].map((row) => workOf(sky, row)).join('')}`;
+  const key = [sky.turns, [0, 1, 2, 3].map((row) => workOf(sky, row)).join(''), sky.clouds.join(''), sky.wind.join(''), sky.swap].join(':');
   const found = known.get(key);
   if (found !== undefined) return found;
   const wins = [0, 1, 2, 3].some((row) => {
@@ -52,6 +52,22 @@ it('can always be won, at each level and in each shower of the day, by who helps
   // The solver does find the showers that nobody can win: startSky leaves them out.
   const hard = levelOf('difficile', 2, 0);
   expect(Array.from({ length: 100 }, (_, seed) => skyOf(seed + 1, hard)).some((sky) => !canWin(sky, hard))).toBe(true);
+});
+
+it('always finds a shower: after enough tries, one that can be won at every level, however often it is played again', () => {
+  for (const name of ['facile', 'moyen', 'difficile'] as const) for (let part = 0; part < PARTS; part++) for (let again = 0; again <= 9; again++) {
+    const level = levelOf(name, part, again);
+    const sure = startSky(createRandom(1), level, 0);
+    expect(canWin(sure, level), `${name} ${part} ${again}`).toBe(true);
+    let sky = sure;
+    for (let end: string | null = null; end !== 'won';) {
+      const turn = play(sky, WHO.careful(sky, level, Math.random), level);
+      expect(turn.end, `${name} ${part} ${again}`).not.toBe('lost');
+      ({ sky, end } = turn);
+    }
+    // The last numbers go round to the first ones.
+    for (const random of [() => 0, () => 0.999_999]) expect(canWin(startSky(random, level), level)).toBe(true);
+  }
 });
 
 it('is won two times in three by who takes anything, at the easy level, and always by who looks at the wind', () => {

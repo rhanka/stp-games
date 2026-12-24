@@ -3,7 +3,7 @@ import cards from 'virtual:cards';
 import { CATEGORIES, type Category } from '../../core/categories';
 import type { GameMeta, GameModule } from '../../core/contract';
 import {
-  arrange, categoryLabels, energyOf, inCategory, isEducational, labelsOf, lastArrived, lastPlayed, matches, newest, normalise, pickFeatured, ROW_LIMIT, shelfLabels, shelves, suggest, unseen,
+  arrange, categoryLabels, energyOf, inCategory, isEducational, isForTwo, labelsOf, lastArrived, lastPlayed, matches, newest, normalise, pickFeatured, ROW_LIMIT, shelfLabels, shelves, suggest, unseen,
 } from './organise';
 import type { GameCard } from './card';
 import { DEFAULTS, type Preferences } from './preferences';
@@ -50,6 +50,7 @@ it('keeps a game for one to four out of "À deux"', () => {
   const { meta } = games.find(({ meta }) => meta.id === 'e')!;
   expect(categoryLabels(meta)).toContain('À deux');
   expect(categoryLabels({ ...meta, players: '1-4' })).toEqual(['Mémoire']);
+  expect(([1, 2, '1-2', '1-4'] as const).filter((players) => isForTwo({ players }))).toEqual([2, '1-2']); // the two pawns of the box
 });
 
 it('puts the pinned games first and once, in the order of the player, whatever the sort', () => {

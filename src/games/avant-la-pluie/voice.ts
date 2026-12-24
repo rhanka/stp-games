@@ -13,6 +13,7 @@ const NAMES = {
 } as const;
 const UNDER = { fr: 'Un nuage tremble. Regarde ce qui est dessous.', en: 'A cloud shakes. Look at what is under it.' };
 const CALM = { fr: 'Le vent se repose. Choisis ce que tu veux.', en: 'The wind is resting. Choose what you like.' };
+const EMPTY = { fr: 'Le vent souffle là où tout est rentré.', en: 'The wind blows where everything is already in.' };
 const BIG = { fr: 'La couverture demande deux tours : plie, puis rentre.', en: 'The blanket takes two turns: fold it, then bring it in.' };
 const FOLD = { fr: 'La couverture est pliée. Rentre ce qui est sous le nuage.', en: 'The blanket is folded. Bring in what is under the cloud.' };
 const SWAP = { fr: 'Deux nuages vont changer de place.', en: 'Two clouds will change places.' };
@@ -25,7 +26,7 @@ export function taskOf(sky: Sky, helper: number, end: 'won' | 'lost' | null): Sp
   if (end) return end === 'won' ? WON : LOST;
   const shaken = sky.things.filter((thing, place) => thing !== '.' && sky.wind.includes(rowOf(place)));
   // Two sentences at most: what changes comes before what is always so.
-  const then = sky.swap >= 0 ? (shaken.length > 0 ? BOTH : SWAP) : shaken.includes(BLANKET) ? BIG : shaken.includes(FOLDED) ? FOLD : shaken.length > 0 ? UNDER : CALM;
+  const then = sky.swap >= 0 ? (shaken.length > 0 ? BOTH : SWAP) : shaken.includes(BLANKET) ? BIG : shaken.includes(FOLDED) ? FOLD : shaken.length > 0 ? UNDER : sky.wind.length > 0 ? EMPTY : CALM;
   return { fr: [`C’est ${NAMES.fr[helper]} de jouer.`, then.fr], en: [`It is the turn of ${NAMES.en[helper]}.`, then.en] };
 }
 

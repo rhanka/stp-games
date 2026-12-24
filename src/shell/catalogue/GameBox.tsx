@@ -11,7 +11,7 @@ import type { CardMeta } from './card';
 import { Cover } from './Cover';
 import { GameTags } from './GameTags';
 import { agesShort } from './age';
-import { isEducational } from './organise';
+import { isEducational, isForTwo } from './organise';
 import { PinButton } from './PinButton';
 import { texts } from './texts';
 
@@ -33,9 +33,9 @@ export function GameBox({ meta, isNew = false, onToggle }: { meta: CardMeta; isN
       <a class="card g-box" href={gameHref(meta.id)} aria-labelledby={`${id}-title`} aria-describedby={described} style={{ '--g-band': meta.look?.band }}>
         <Cover id={meta.id} print />
         {wait !== null && <WaitSign id={`${id}-wait`} wait={wait} />}
-        <h3 id={`${id}-title`} class={meta.players !== 1 && meta.title.length > LONG_TITLE ? 'g-long-title' : undefined}>
+        <h3 id={`${id}-title`} class={isForTwo(meta) && meta.title.length > LONG_TITLE ? 'g-long-title' : undefined}>
           {meta.title}
-          {meta.players !== 1 && <span class="g-two" aria-hidden="true"><Pawn size="l" /><Pawn size="m" /></span>}
+          {isForTwo(meta) && <span class="g-two" aria-hidden="true"><Pawn size="l" /><Pawn size="m" /></span>}
         </h3>
         <span class="g-badges" aria-hidden="true">
           {isNew && <span class="g-badge g-new">{texts.isNew}</span>}

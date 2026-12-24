@@ -108,12 +108,19 @@ function isFair(first: Sky, level: Level): boolean {
   }
 }
 
+/** At most this many showers are looked at. More than half of them can be won, whatever the level. */
+export const TRIES = 100;
+/** The number of a shower that can be won at every level, in each part of the day, however often it is played again. */
+const SURE = 2;
+
 /** A shower that can be won, with what is seen on the screen and no luck: the others are left out. */
-export function startSky(random: Random, level: Level): Sky {
-  for (let seed = randomInt(random, 999_999); ; seed = (seed + 1) % 999_999) {
-    const sky = skyOf(seed + 1, level);
+export function startSky(random: Random, level: Level, tries = TRIES): Sky {
+  const first = randomInt(random, 999_999);
+  for (let i = 0; i < tries; i++) {
+    const sky = skyOf((first + i) % 999_999 + 1, level);
     if (isFair(sky, level)) return sky;
   }
+  return skyOf(SURE, level);
 }
 
 export interface Turn {

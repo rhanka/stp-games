@@ -170,7 +170,7 @@ it('is played with a finger in 3D, on every place', () => {
   }
 });
 
-it.each([[320, 568], [360, 640], [412, 915], [568, 320], [740, 360], [1280, 800]])('has 44 px for a finger on every place, in both views: %d x %d', (across, tall) => {
+it.each([[320, 568], [360, 640], [412, 915], [568, 320], [740, 360], [1280, 800]])('has 44 px for a finger on every place and every cloud, in both views: %d x %d', (across, tall) => {
   for (const vue of ['3d', '2d']) {
     const game = start(FULL, { vue });
     // Upright, the box of 360 is as wide as the page allows; held flat, it is that of src/shell/wide.test.ts.
@@ -190,6 +190,14 @@ it.each([[320, 568], [360, 640], [412, 915], [568, 320], [740, 360], [1280, 800]
       };
       const [wide, high] = [reach(1, 0) + reach(-1, 0), reach(0, 1) + reach(0, -1)].map((size) => size * css);
       expect(Math.min(wide, high), `${vue}, place ${place}: ${wide} x ${high}`).toBeGreaterThanOrEqual(44);
+    }
+    // A cloud only answers with a sound, but a child pokes it: all that is there for it, looked for point by point.
+    const seen: number[][][] = [[], [], [], []];
+    const box = across > tall ? { width: across / css, height: tall / css } : meta.view;
+    for (let y = 0; y < box.height; y += 2) for (let x = 0; x < box.width; x += 2) seen[game.under(x, y)]?.push([x, y]);
+    for (const [row, points] of seen.entries()) for (const axis of [0, 1]) {
+      const far = points.map((point) => point[axis]);
+      expect((Math.max(...far) - Math.min(...far)) * css, `${vue}, cloud ${row}`).toBeGreaterThanOrEqual(44);
     }
   }
 });
@@ -223,9 +231,23 @@ it('marks the wind without motion, and waits for nothing', () => {
   expect(game.status.value).toContain('L’ours');
 });
 
-it('draws its place within the budget, by day and in the evening, for four helpers and under the rain', () => {
-  for (const theme of [testTheme, darkTestTheme]) for (const prepared of [FULL, 'gbcdeghbcdgf|4320|13|6']) {
-    const { drawCalls, triangles } = new RecordingRenderer3D({ ...meta.view, theme }).record(start(prepared, { vue: '3d', enfants: '4', niveau: 'moyen' })).stats();
+it('draws its place within the budget, by day and in the evening, for four helpers, under the rain and under the rainbow', () => {
+  const LAST = '2.0/.....b......|2323|1|11';
+  const shownIn = (vue: string, prepared: string) => {
+    const game = start(prepared, { vue, enfants: '4', niveau: 'moyen', duree: prepared === LAST ? 'journee' : 'averse' });
+    if (prepared === LAST) {
+      advance(game, 3);
+      touch(game, 5);
+      advance(game, 2.5);
+      expect(game.shown()).toMatchObject({ won: true, flowers: 3 });
+    }
+    return game;
+  };
+  for (const theme of [testTheme, darkTestTheme]) for (const prepared of [FULL, 'gbcdeghbcdgf|4320|13|6', LAST]) {
+    const flat = Object.assign(createRecordingRenderer(meta.view), { theme });
+    shownIn('2d', prepared).render(flat);
+    expect(flat.calls.length, prepared).toBeLessThan(700);
+    const { drawCalls, triangles } = new RecordingRenderer3D({ ...meta.view, theme }).record(shownIn('3d', prepared)).stats();
     expect(drawCalls).toBeLessThanOrEqual(60);
     expect(triangles).toBeLessThan(120_000);
   }
@@ -235,9 +257,20 @@ it('draws its place within the budget, by day and in the evening, for four helpe
 
 it('says what to do in words that a device can say', () => {
   expect(spokenFaults(voice.start)).toEqual([]);
-  for (const line of [FULL, 'abcdefabcdef|0000||0', 'g...........|0000|0|3', 'h...........|0000|0|3|1', 'abcdefabcdef|0000||0|1']) for (let helper = 0; helper < 4; helper++) for (const end of [null, 'won', 'lost'] as const) {
+  for (const line of [FULL, 'abcdefabcdef|0000||0', 'g...........|0000|0|3', 'h...........|0000|0|3|1', 'abcdefabcdef|0000||0|1', '.bc..bc..bc.|1000|0|3', '.b...b...b..|1010|02|3']) for (let helper = 0; helper < 4; helper++) for (const end of [null, 'won', 'lost'] as const) {
     expect(spokenFaults(taskOf(read(line, LEVELS.moyen)!, helper, end))).toEqual([]);
   }
+});
+
+it('says of the wind what is seen: it rests, it blows over things, or where nothing is left', () => {
+  const told = (line: string) => { const { fr, en } = taskOf(read(line, LEVELS.moyen)!, 0, null); return [fr[1], en[1]]; };
+  const EMPTY = ['Le vent souffle là où tout est rentré.', 'The wind blows where everything is already in.'];
+  expect(told('.bc..bc..bc.|1000||3')).toEqual(['Le vent se repose. Choisis ce que tu veux.', 'The wind is resting. Choose what you like.']);
+  expect(told('.bc..bc..bc.|1000|0|3')).toEqual(EMPTY);
+  expect(told('.b...b...b..|1010|02|3')).toEqual(EMPTY);
+  for (const wind of ['1', '01', '12']) expect(told(`.bc..bc..bc.|1000|${wind}|3`)).toEqual(['Un nuage tremble. Regarde ce qui est dessous.', 'A cloud shakes. Look at what is under it.']);
+  // Two clouds that change places are told first.
+  expect(told('.bc..bc..bc.|1000|0|3|1')).toEqual(['Deux nuages vont changer de place.', 'Two clouds will change places.']);
 });
 
 it('tells of the clouds that change places, and of a blanket only what is left to do', () => {
