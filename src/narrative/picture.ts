@@ -41,6 +41,8 @@ export function fieldIn({ zoom, left, top }: Frame): readonly number[] {
 
 export interface Seen {
   has(id: string): boolean;
+  /** The easy level of the story: a picture may have fewer things to count there. */
+  readonly easy?: boolean;
   /** Seconds since the scene opened. Reduced motion: a time when all that moves has settled. */
   readonly time: number;
   /** The open weather: src/narrative/format.ts, `airs`. */

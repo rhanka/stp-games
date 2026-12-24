@@ -221,7 +221,7 @@ export function resultOf(play: Play): Result {
 
 // 5. To play
 
-/** The scenario at its easy level: the same places and the same steps, so that a saved round reads both. Null when it has one level only. */
+/** The scenario at its easy level: the same places and the same steps, so that a saved round reads both. Null when it has one level only. A story with `hard` steps goes through shorter.ts first. */
 export function easier(scenario: Scenario): Scenario | null {
   const [steps, facts] = [scenario.scenes.flatMap((scene) => scene.steps ?? []), Object.values(scenario.facts)];
   if (![...steps, ...facts].some(({ easy }) => easy)) return null;

@@ -10,6 +10,7 @@ import type { Scenario, Step } from './format';
 import { all as every, click, installPage, page } from '../shell/testPage';
 import type { Title } from './game';
 import { act, airsOf, begin, easier, fromPosition, joins, known, offers, type PlayAction, places, type Play, quests, sceneOf, shownOf, toPosition, truths } from './rules';
+import { shorter } from './shorter';
 
 installPage();
 const { createRound, narrativeGame } = await import('./game');
@@ -23,7 +24,8 @@ function read(id: string, language: string): string {
   const text = storyInOneLanguage(sources[`../games/${id}/scenario.json`], language);
   return JSON.stringify(JSON.parse(text, (_, value) => (value && typeof value === 'object' && Object.keys(value).includes(language) && language !== 'fr' ? (({ [language]: fr, ...others }) => ({ ...others, fr }))(value) : value)));
 }
-const atLevel = (scenario: Scenario, level: string) => (level === 'facile' && easier(scenario)) || scenario;
+const hasHard = (scenario: Scenario) => scenario.scenes.some(({ steps }) => steps?.some(({ hard }) => hard));
+const atLevel = (scenario: Scenario, level: string) => (level === 'facile' && easier(hasHard(scenario) ? shorter(scenario) : scenario)) || scenario;
 
 /** All that the page can show of this moment: the place, its steps, what opens with them, the bag, the notebook and the help. */
 function seen(play: Play): unknown {
@@ -98,7 +100,7 @@ it.each(cases)('%s in %s: no text of the second file can be met before the steps
 /** All that the buttons of the page show of this moment, while the second file is held back: the place, the notebook, each puzzle of the help to its last hint, and what each step opens. */
 function pageOf(scenario: Scenario, id: string, niveau: string, position: string, cut: readonly string[]): string[] {
   const root = page.root as unknown as Element;
-  const session = createSession({ ...narrativeGame({ meta: { id, learning: '' }, scenario, pictures: {}, gestures: {} }), later: () => new Promise(() => {}) });
+  const session = createSession({ ...narrativeGame({ meta: { id, learning: '' }, scenario, pictures: {}, gestures: {}, ...(hasHard(scenario) && { shorter }) }), later: () => new Promise(() => {}) });
   session.start({ niveau, chrono: 'oui' }, position);
   const state = session.state.value;
   if (state.phase !== 'playing') throw new Error(state.phase);
@@ -183,7 +185,7 @@ it.each(cases)('%s in %s: a round taken up again past those steps waits, then sh
       const scenario = JSON.parse(story) as Scenario;
       let end = () => {};
       const coming = new Promise<void>((resolve) => { end = resolve; });
-      const title: Title = { meta: { id, learning: '' }, scenario, pictures: {}, gestures: {} };
+      const title: Title = { meta: { id, learning: '' }, scenario, pictures: {}, gestures: {}, ...(hasHard(scenario) && { shorter }) };
       const { table, chapter } = createRound(title, { random: Math.random, prepared: position, options: { chrono: 'oui', niveau: level }, later: async () => {
         await coming;
         tell(`${id}/rest`, texts);

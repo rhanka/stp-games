@@ -21,6 +21,8 @@ export interface Title {
   gestures: Gestures;
   /** Others come with later.ts, from laterGestures.ts. */
   hasMoreGestures?: true;
+  /** Its easy level leaves out the `hard` steps: `shorter` of shorter.ts. */
+  shorter?: (scenario: Scenario) => Scenario;
   /** Drawings of the things and of the options, by id: the paths of a 24 x 24 icon. */
   icons?: Readonly<Record<string, string>>;
   /** The colours of its glass and of its lamp, over those of narrative.css: `--n-solid`, `--n-lamp`. */
@@ -120,7 +122,7 @@ export function fill(value: unknown, told: readonly string[]) {
 
 export function createRound(title: Title, ctx: GameContext): GameInstance & { table: Table } {
   const whole = title.scenario as Scenario;
-  const scenario = (ctx.options.niveau === 'facile' && easier(whole)) || whole;
+  const scenario = (ctx.options.niveau === 'facile' && easier(title.shorter?.(whole) ?? whole)) || whole;
   const play = signal(ctx.prepared ? fromPosition(scenario, ctx.prepared, ctx.options.chrono !== 'non') : begin(scenario, ctx.options.chrono !== 'non'));
   // A position is kept from the first step on: without one, it could not be read.
   const isAnew = Boolean(ctx.prepared) && play.peek().log.length < 2;
@@ -376,7 +378,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     if (near && near.distance < 16) table.touch(near.offer);
   };
 
-  const see = (still: boolean): Seen => ({ has: (id) => truths(play.peek()).has(id), time: still ? 60 : time, air: play.peek().air, move: inPicture()?.seen?.() });
+  const see = (still: boolean): Seen => ({ has: (id) => truths(play.peek()).has(id), easy: scenario !== whole, time: still ? 60 : time, air: play.peek().air, move: inPicture()?.seen?.() });
   if (ctx.later) void bring();
   return {
     table,
