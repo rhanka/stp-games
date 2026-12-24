@@ -1,0 +1,3 @@
+What changes: on a slow line, Avis de beau temps, La gare a du retard and Le bac endormi begin a little sooner: the texts of their later places now come while you play. When a picture or a gesture could not come, the game says so, with a button to ask for it again, and such a gesture no longer counts as done. In English, the cake of The Station Is Late has English words on it.
+To see in the browser: in the tools of the browser, block the files named later-*.js, open Le bac endormi and go through the first places: where a picture is missing, the text says that it could not come, with the button Essayer. Unblock the files and touch it: the picture comes.
+Saved data: nothing changes; a round kept by the version before goes on in this one, and the other way round.
