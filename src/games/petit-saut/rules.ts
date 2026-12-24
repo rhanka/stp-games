@@ -386,10 +386,10 @@ export function carry(lane: Lane, from: number, to: number): number {
   let way = 0;
   if (carries(lane)) way = beat ? wayOf(lane, to) - wayOf(lane, from) : velocity * (to - from);
   if (trap?.kind === 'gutters') return lane.kind === 'stream' ? flowOf(trap) * (to - from) : 0;
-  return trap?.kind === 'gusts' ? way + (pushOf(trap, to) - pushOf(trap, from)) * trap.way : way;
+  return trap?.kind === 'gusts' || trap?.kind === 'cogs' ? way + (pushOf(trap, to) - pushOf(trap, from)) * trap.way : way;
 }
 
-/** Columns pushed since the first gust. */
+/** Columns pushed since the first gust, or the first tick. */
 function pushOf(trap: Trap, time: number): number {
   const [{ at }] = trap.cells;
   const t = Math.min(1, sinceStart(trap, at, time) / trap.hot);
