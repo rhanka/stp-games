@@ -82,16 +82,15 @@ export class FluidScene extends Scene {
  * any width or height. The tests are written so that what is not a number is refused.
  */
 export function slide(out: Float32Array, from: Mat4, to: Mat4): boolean {
-  const place = [0, 0, 0, 0];
+  const place: number[] = [];
   for (let axis = 0; axis < 2; axis++) {
     const scale = to[axis * 5] / from[axis * 5];
     const shift = (to[12 + axis] - scale * from[12 + axis]) / from[15];
-    if (!(scale > 0 && scale < Infinity)) return false;
-    for (let i = axis; i < 16; i += 4) if (!(Math.abs(to[i] - scale * from[i] - shift * from[i - axis + 3]) <= 1e-4)) return false;
+    for (let i = axis; i < 16; i += 4) if (!(scale > 0 && Math.abs(to[i] - scale * from[i] - shift * from[i | 3]) <= 1e-4)) return false;
     place[axis] = 1 / scale;
     place[axis + 2] = (1 - shift / scale - 1 / scale) / 2;
   }
-  for (let i = 0; i < 16; i++) if (i % 4 > 1 && !(Math.abs(from[i] - to[i]) <= 1e-5)) return false;
+  for (let i = 0; i < 16; i++) if (i & 2 && !(Math.abs(from[i] - to[i]) <= 1e-5)) return false;
   out.set(place);
   return true;
 }
@@ -275,8 +274,10 @@ export class FluidRenderer extends SteppedRenderer {
     this.drop();
     if (this.lay) this.gl.deleteProgram(this.lay.program);
     this.lay = null;
-    this.rich?.maps.dispose();
-    if (this.rich) this.gl.deleteProgram(this.rich.solid.program);
+    if (this.rich) {
+      this.rich.maps.dispose();
+      this.gl.deleteProgram(this.rich.solid.program);
+    }
     this.rich = null;
   }
 
@@ -365,10 +366,8 @@ export class FluidRenderer extends SteppedRenderer {
   }
 
   /** Puts the picture where the eye is now. One that cannot go there keeps its last place for this frame, and the next one draws another. */
-  private follow(sheet: Sheet): boolean {
-    const does = slide(this.slides[1], sheet.projection, this.now);
-    if (!does) this.made = null;
-    return does;
+  private follow(sheet: Sheet) {
+    return slide(this.slides[1], sheet.projection, this.now) || (this.made = null);
   }
 
   /** The new picture takes the place of the other one. */
