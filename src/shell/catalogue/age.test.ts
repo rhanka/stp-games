@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { AGES, type Age } from '../../core/ages';
 import { ageName, agesOf, agesShort, choiceOf } from './age';
 import type { GameCard } from './card';
-import { arrange, ROW_LIMIT, shelves } from './organise';
-import { DEFAULTS, type Preferences } from './preferences';
+import { arrange, orderedAge, ROW_LIMIT, shelves } from './organise';
+import { DEFAULTS, type Preferences, SORTS } from './preferences';
 
 describe('with an age', () => {
   const aged = (id: string, title: string, ages?: readonly Age[], from?: number): GameCard => ({ meta: { id, title, summary: 'Un résumé.', learning: 'Un savoir.', players: 1, categories: ['reflexion'], look: { ages, from } } });
@@ -28,7 +28,7 @@ describe('with an age', () => {
     const placed = (id: string, title: string, at?: number): GameCard => ({ meta: { ...aged(id, title, ['11-14']).meta, look: { ages: ['11-14'], ...(at !== undefined && { places: { '11-14': at } }) } } });
     const teens = [placed('a', 'Abeille', 2), placed('n', 'Bambou'), placed('b', 'Cigale', 0), placed('m', 'Alouette'), placed('c', 'Zinc', 1), aged('x', 'Dune', ['7-10'])];
     const ids = (list: readonly GameCard[]) => list.map(({ meta }) => meta.id);
-    const shelf = (part: Partial<Preferences> = {}, ours?: boolean, age: Age = '11-14') => ids(shelves(teens, { ...DEFAULTS, ...part }, undefined, age, ours)[0].games);
+    const shelf = (part: Partial<Preferences> = {}, asked?: boolean, age: Age = '11-14') => ids(shelves(teens, { ...DEFAULTS, ...part }, undefined, age, asked)[0].games);
 
     it('follows it, with a game that has no place in it after the others, never lost', () => {
       expect(shelf()).toEqual(['b', 'c', 'a', 'm', 'n']);
@@ -38,14 +38,19 @@ describe('with an age', () => {
     it('leaves the last word to the player', () => {
       expect(shelf({}, false)).toEqual(['a', 'm', 'n', 'b', 'c'].sort((a, b) => { const name = (id: string) => teens.find(({ meta }) => meta.id === id)!.meta.title; return name(a).localeCompare(name(b), 'fr'); }));
       expect(shelf({ sort: 'recent', played: { n: 5 } })[0]).toBe('n');
+      expect(shelf({ sort: 'category' })).toEqual(shelf({}, false)); // a sort kept before this visit stays
+      for (const sort of SORTS) expect(shelf({ sort, played: { n: 5 } }, true), sort).toEqual(['b', 'c', 'a', 'm', 'n']);
     });
 
     it('goes on in the search, from the first game behind the shelf', () => {
       const many = Array.from({ length: 40 }, (_, index) => placed(`g${index}`, `Jeu ${String(99 - index)}`, index < 35 ? index : undefined));
-      const [row] = shelves(many, { ...DEFAULTS, pinned: ['g30'], played: { g31: 5 } }, undefined, '11-14');
-      const all = ids(arrange(many, '', DEFAULTS, false, undefined, '11-14').groups[0].games);
+      const kept = { ...DEFAULTS, played: { g31: 5 } };
+      const [row] = shelves(many, kept, undefined, '11-14');
+      const list = (part: Partial<Preferences> = {}) => arrange(many, '', { ...kept, ...part }, false, undefined, orderedAge(many, '11-14', 'name', null)).groups.map(({ games }) => ids(games));
+      const [all] = list();
       expect(ids(row.games)).toEqual(all.slice(0, ROW_LIMIT));
       expect([all.length, all.slice(0, 35), all.slice(35)]).toEqual([40, ids(many).slice(0, 35), ['g39', 'g38', 'g37', 'g36', 'g35']]);
+      expect(list({ pinned: ['g30', 'g2'] })).toEqual([['g30', 'g2'], all.filter((id) => id !== 'g30' && id !== 'g2')]); // as with any sort
       expect(ids(arrange(many, '', DEFAULTS).groups[0].games)[0]).toBe('g39'); // by name
     });
   });

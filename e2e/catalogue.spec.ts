@@ -255,7 +255,7 @@ test.describe('the shelf of an age with an order of ours', () => {
     await page.goto('./');
     await allBoxes(page);
     const shelf = page.getByRole('region', { name: 'Ados', exact: true });
-    await page.locator('.g-age .g-chip', { hasText: 'Ados' }).tap();
+    await page.getByRole('radio', { name: 'Ados, de 11 à 14 ans', exact: true }).check();
     const order = await shelf.locator('a.card h3').allTextContents();
     expect(order[0]).toBe('Gomme brûlée');
     await settled(page);
@@ -268,7 +268,7 @@ test.describe('the shelf of an age with an order of ours', () => {
     await new Driver(page, 'phone', 'catalogue').expectNoOverflow('search of an age, in our order');
     await page.screenshot({ path: 'e2e-output/screenshots/search-ados-phone.png' });
     await settled(page);
-    await page.locator('.g-choice', { has: sort('Nom') }).tap();
+    await sort('Nom').check();
     const byName = [...all].sort((a, b) => a.localeCompare(b, 'fr'));
     await expect(titles(page)).toHaveText(byName);
     await expect(sort('Notre choix')).not.toBeChecked();

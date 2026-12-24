@@ -73,8 +73,10 @@ The bands are wide: 3 and up on Sudoku and Tuiles jumelles means from about 4 or
 `src/core/ageOrder.ts` holds the order of the games on the shelf of an age, once: only "Ados" has one. It comes from the subject, the pace and the tone of each game, and is not measured with players.
 A new game that is not in it comes after those that are, by name: it never disappears. An age without an order has its games by name, those whose box looks right first.
 
-The search opened by "Tout voir" goes on in the same order, under a word of its own among the sorts, "Notre choix": "Nom" stays alphabetical. Another sort chosen there wins, on the shelf too, until
-the end of the visit. Nothing new is written on the device: a sort by name that was kept, chosen or not, begins the next visit in our order for that shelf.
+The search opened by "Tout voir" goes on in the same order, under a word of its own among the sorts, "Notre choix": "Nom" stays alphabetical. The pinned games stand before the others there, as with any sort.
+
+One rule decides for both, `orderedAge` in `src/shell/catalogue/organise.ts`. A visit begins in our order when the sort kept on the device is by name, chosen or not; any other kept sort stays, on the shelf
+and in the search. Then the last word is the player's, until the end of the visit: "Notre choix" writes nothing and leaves the kept sort as it is, any other sort is kept as before.
 
 ## In a game
 

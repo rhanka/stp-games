@@ -10,8 +10,8 @@ export const category = signal<string | null>(null);
 /** Only the games of this age, or undefined: from the end of its shelf on the first page. Kept like the search. */
 export const onlyAge = signal<Age | undefined>(undefined);
 
-/** The games of an age that has an order of ours come in it, until the player chooses another sort. It lasts for the visit: nothing of it is written on the device. */
-export const ourOrder = signal(true);
+/** Whether the player has asked for our order of an age, or for another sort, during this visit; null before. Never written on the device: organise.ts, `orderedAge`. */
+export const ourOrder = signal<boolean | null>(null);
 
 export function resetSearch() {
   query.value = '';
