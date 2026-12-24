@@ -64,23 +64,13 @@ export class FluidScene extends Scene {
       draw(this);
       return;
     }
-    const known = this.asked[this.count];
-    if (known) {
-      known.state = state;
-      known.draw = draw;
-    } else this.asked[this.count] = { state, draw };
-    this.count++;
+    Object.assign((this.asked[this.count++] ??= { state, draw }), { state, draw });
   }
 
   /** Draws in `behind` all that `under` was given. */
   compose() {
-    const { behind, camera, look } = this;
-    behind.width = this.width;
-    behind.height = this.height;
-    behind.free = this.free;
-    behind.theme = this.theme;
-    behind.reducedMotion = this.reducedMotion;
-    behind.level = this.level;
+    const { behind, camera, look, width, height, free, theme, reducedMotion, level } = this;
+    Object.assign(behind, { width, height, free, theme, reducedMotion, level });
     behind.begin(camera!, look);
     for (let i = 0; i < this.count; i++) this.asked[i].draw(behind);
   }
@@ -88,19 +78,20 @@ export class FluidScene extends Scene {
 
 /**
  * How a picture made with the matrix `from` is moved to be the one of `to`: writes the scale and the shift of the place in the picture, both from 0 to
- * 1, for a place on the screen. False when no move of a flat picture can do it.
+ * 1, for a place on the screen. False, and nothing written, when no move of a flat picture can do it: for a matrix with 0 in [15] as well, or without
+ * any width or height. The tests are written so that what is not a number is refused.
  */
 export function slide(out: Float32Array, from: Mat4, to: Mat4): boolean {
+  const place: number[] = [];
   for (let axis = 0; axis < 2; axis++) {
     const scale = to[axis * 5] / from[axis * 5];
     const shift = (to[12 + axis] - scale * from[12 + axis]) / from[15];
-    for (let column = 0; column < 16; column += 4) {
-      if (Math.abs(to[column + axis] - scale * from[column + axis] - shift * from[column + 3]) > 1e-4) return false;
-    }
-    out[axis] = 1 / scale;
-    out[axis + 2] = (1 - shift / scale - 1 / scale) / 2;
+    for (let i = axis; i < 16; i += 4) if (!(scale > 0 && Math.abs(to[i] - scale * from[i] - shift * from[i | 3]) <= 1e-4)) return false;
+    place[axis] = 1 / scale;
+    place[axis + 2] = (1 - shift / scale - 1 / scale) / 2;
   }
-  for (let i = 0; i < 16; i++) if (i % 4 > 1 && Math.abs(from[i] - to[i]) > 1e-5) return false;
+  for (let i = 0; i < 16; i++) if (i & 2 && !(Math.abs(from[i] - to[i]) <= 1e-5)) return false;
+  out.set(place);
   return true;
 }
 
@@ -167,7 +158,7 @@ class Sheets {
     gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.frame);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sheet.color, 0);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, sheet.depth, 0);
-    // Marked as empty, for `prove`: a new depth can be 0 or 1.
+    // Marked as empty, for `look`: a new depth can be 0 or 1.
     gl.clearColor(0, 0, 0, 0);
     gl.clearDepth(0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -185,9 +176,7 @@ class Sheets {
 
   /** Gives back what only serves to draw a picture. */
   rest() {
-    const { gl, store } = this;
-    if (!store) return;
-    freeStore(gl, store);
+    if (this.store) freeStore(this.gl, this.store);
     this.store = null;
   }
 
@@ -241,8 +230,8 @@ export class FluidRenderer extends SteppedRenderer {
   private refused = false;
   /** A picture drawn at once, then one drawn in bands, have been seen to hold something on this device. */
   private readonly proved = [false, false];
-  /** Frames before the picture is proved again, once: it has another size since the last proof. 0: nothing to prove. */
-  private unproved = 0;
+  /** A look at a picture that the graphics card has not answered yet. A round makes a few: the browser frees them. */
+  private proof: { way: number; end: WebGLSync; pixels: WebGLBuffer } | null = null;
   override readonly coarse = true;
   private sheets: Sheets | null = null;
   private lay: Program | null = null;
@@ -271,7 +260,7 @@ export class FluidRenderer extends SteppedRenderer {
 
   override setup() {
     // Those of a lost context are gone with it.
-    this.sheets = this.lay = this.rich = this.made = null;
+    this.sheets = this.lay = this.rich = this.made = this.proof = null;
     this.proved?.fill(false);
     super.setup();
   }
@@ -281,12 +270,15 @@ export class FluidRenderer extends SteppedRenderer {
     this.drop();
     if (this.lay) this.gl.deleteProgram(this.lay.program);
     this.lay = null;
-    this.rich?.maps.dispose();
-    if (this.rich) this.gl.deleteProgram(this.rich.solid.program);
+    if (this.rich) {
+      this.rich.maps.dispose();
+      this.gl.deleteProgram(this.rich.solid.program);
+    }
     this.rich = null;
   }
 
   private drop() {
+    this.forget();
     this.sheets?.dispose();
     this.sheets = this.made = null;
   }
@@ -296,7 +288,7 @@ export class FluidRenderer extends SteppedRenderer {
     scene.allowed = !this.refused && this.level !== 'high';
     const changed = super.record(draw, theme, reducedMotion);
     // A picture that is on its way must arrive, even when nothing else moves.
-    return changed || (scene.keeps && (this.band < BANDS || this.faded < FADE || this.unproved > 0 || this.otherStates()));
+    return changed || (scene.keeps && (this.band < BANDS || this.faded < FADE || this.proof !== null || this.otherStates()));
   }
 
   protected override paint(width: number, height: number, place: Placement) {
@@ -336,21 +328,20 @@ export class FluidRenderer extends SteppedRenderer {
     if (this.sheets?.forWidth !== width || this.sheets.forHeight !== height) {
       this.drop();
       this.sheets = new Sheets(this.gl, width, height);
-      // The first one is proved at once. The others wait for a size that lasts: a window that is pulled makes one for each frame.
-      this.unproved = this.proved[0] ? SETTLED : 0;
+      this.proved.fill(false);
     }
     const sheets = this.sheets!;
+    this.hear(sheets);
     const follows = () => slide(slides[1], sheets.shown.projection, now) && eye.view.every((value, i) => Math.abs(value - sheets.shown.view[i]) < 1e-5);
     if (!this.made || !this.sameThings(this.made) || !follows()) {
+      this.forget(); // it was for a picture that nobody will see
       this.make();
-      // Errors of before are not those of the picture.
-      if (!this.proved[0]) for (let i = 0; i < 8 && this.gl.getError() !== this.gl.NO_ERROR; i++);
       this.drawStill(true, 0, sheets.height, place);
-      this.prove(0, sheets.shown, width, height);
       this.band = BANDS;
       this.faded = FADE;
-      slide(slides[1], sheets.shown.projection, now);
-    } else if (this.band < BANDS || (this.faded >= FADE && this.isStale(this.made))) {
+      if (!this.follow(sheets.shown)) throw new Error('still picture: camera');
+      if (!this.proved[0]) this.look(0, sheets.shown, width, height);
+    } else if (this.band < BANDS || (this.faded >= FADE && !this.proof && this.isStale(this.made))) {
       if (this.band >= BANDS) {
         this.make();
         this.band = 0;
@@ -358,10 +349,9 @@ export class FluidRenderer extends SteppedRenderer {
       const at = (band: number) => Math.round((band * sheets.height) / BANDS);
       this.drawStill(false, at(this.band), at(++this.band), place);
       if (this.band === BANDS) {
-        this.prove(1, sheets.other!, width, height);
-        sheets.turn();
-        this.faded = scene.reducedMotion ? FADE : 0;
-        slide(slides[1], sheets.shown.projection, now);
+        if (this.proved[1]) this.turn(sheets);
+        else this.look(1, sheets.other!, width, height);
+        this.follow(sheets.shown);
       }
     } else if (++this.idle === IDLE) sheets.rest();
     if (this.faded < FADE) {
@@ -369,39 +359,68 @@ export class FluidRenderer extends SteppedRenderer {
       // Seen from elsewhere, the last picture has nothing more to say.
       if (!slide(slides[0], sheets.other!.projection, now)) this.faded = FADE;
     }
-    // Without the errors: they can come from anything that was drawn since. A picture that was not copied is empty anyway.
-    if (this.unproved > 0 && --this.unproved === 0) this.look(sheets.shown, width, height, this.gl.NO_ERROR);
+  }
+
+  /** Puts the picture where the eye is now. One that cannot go there keeps its last place for this frame, and the next one draws another. */
+  private follow(sheet: Sheet) {
+    return slide(this.slides[1], sheet.projection, this.now) || (this.made = null);
+  }
+
+  /** The new picture takes the place of the other one. */
+  private turn(sheets: Sheets) {
+    sheets.turn();
+    this.faded = this.scene.reducedMotion ? FADE : 0;
   }
 
   /**
-   * Throws when the device has refused to copy the picture or its depth, which it says by an error, or not at all: the screen would be black. It
-   * makes the page wait for the graphics card, so it is done once for each way of drawing the picture, and once for each new size.
+   * Asks for two pixels: one of the picture, and one of a violet canvas after the depth of the picture was laid on it. A device can refuse to copy either of
+   * them, with an error or without a word: what was not copied is empty. The answer comes in a later frame, for the page must not wait for the
+   * graphics card, whose work of many frames would stop the game. Asked once for each way of drawing the picture, and once for each new size: the
+   * first picture is shown meanwhile, the first one in bands waits for its answer.
    */
-  private prove(way: 0 | 1, sheet: Sheet, width: number, height: number) {
-    if (this.proved[way]) return;
-    this.look(sheet, width, height, this.gl.getError());
-    if (!this.gl.isContextLost()) this.proved[way] = true;
-  }
-
-  private look(sheet: Sheet, width: number, height: number, error: GLenum) {
-    const { gl, slides } = this;
-    const pixel = new Uint8Array(4);
-    const read = (x: number, y: number) => gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+  private look(way: number, sheet: Sheet, width: number, height: number) {
+    const { gl } = this;
+    if (!this.follow(sheet)) return;
+    // Nothing else reads pixels, so it stays bound until it is gone. A new one is full of 0: what could not be read is empty as well.
+    const pixels = gl.createBuffer();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pixels);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, 8, gl.STREAM_READ);
+    const read = (at: number) => gl.readPixels(width >> 1, height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, at);
     gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.frame);
-    read(width >> 1, height >> 1);
-    const color = pixel[3] > 0; // the background of a scene is opaque
+    read(0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     // An empty depth is 0 everywhere, and nothing is behind that: the violet stays.
-    slide(slides[1], sheet.projection, this.now);
     gl.clearColor(1, 0, 1, 1);
     gl.clearDepth(0);
     this.layDown(width, height, sheet, gl.GREATER);
     gl.clearDepth(1);
     gl.disable(gl.DEPTH_TEST); // as a picture finds it
-    read(width >> 1, height >> 1);
-    const depth = pixel[0] < 255 || pixel[1] > 0 || pixel[2] < 255;
+    read(4);
+    const end = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (end) this.proof = { way, pixels, end };
+    else gl.deleteBuffer(pixels); // the context has just been lost: all is made again when it is back
+  }
+
+  /** Whatever the answer is. */
+  private forget() {
+    if (!this.proof) return;
+    this.gl.deleteSync(this.proof.end);
+    this.gl.deleteBuffer(this.proof.pixels);
+    this.proof = null;
+  }
+
+  /** The answer to `look`, once it is there. Throws when the picture is empty: the screen would be black. */
+  private hear(sheets: Sheets) {
+    const { gl, proof } = this;
+    if (!proof || gl.clientWaitSync(proof.end, gl.SYNC_FLUSH_COMMANDS_BIT, 0) === gl.TIMEOUT_EXPIRED) return;
+    const pixels = new Uint32Array(2);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, pixels);
+    this.forget();
     if (gl.isContextLost()) return;
-    if (error !== gl.NO_ERROR || !color || !depth) throw new Error(`Still picture: error ${error}, colour ${color}, depth ${depth}`);
+    // The background of a scene is opaque, so never 0. Then the violet, whose bytes are the same from both ends.
+    if (!pixels[0] || pixels[1] === 0xffff00ff) throw new Error('still picture: empty');
+    this.proved[proof.way] = true;
+    if (proof.way === 1) this.turn(sheets);
   }
 
   /** The scenery and the eye are those of the picture. */
@@ -413,10 +432,9 @@ export class FluidRenderer extends SteppedRenderer {
 
   /** What `under` was given is not what the picture shows. */
   private otherStates(): boolean {
-    const { made, scene: { asked, count } } = this;
-    if (!made || count !== made.states.length) return true;
-    for (let i = 0; i < count; i++) if (asked[i].state !== made.states[i]) return true;
-    return false;
+    const { asked, count } = this.scene;
+    const states = this.made?.states;
+    return count !== states?.length || states.some((state, i) => asked[i].state !== state);
   }
 
   /** The light, or something that stays, is no longer the one of the picture. */
@@ -430,9 +448,8 @@ export class FluidRenderer extends SteppedRenderer {
     }
     // The table has come to rest somewhere else.
     if (settled < SETTLED) return false;
-    const { forWidth, forHeight, left, top } = sheets!;
-    const off = Math.abs(width - forWidth / sheets!.width) + Math.abs(height - forHeight / sheets!.height) + Math.abs(x - left / sheets!.width) + Math.abs(y - top / sheets!.height);
-    return off > 1e-3;
+    const { forWidth, forHeight, left, top, width: wide, height: high } = sheets!;
+    return Math.abs(width - forWidth / wide) + Math.abs(height - forHeight / high) + Math.abs(x - left / wide) + Math.abs(y - top / high) > 1e-3;
   }
 
   /** Takes all that the picture will show: it is drawn in several frames, and the round goes on. */

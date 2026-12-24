@@ -31,7 +31,7 @@ export function read(text: string | null): Saved {
   try {
     const data = record(JSON.parse(text ?? 'null'));
     if (data.version !== VERSION) return saved;
-    if (['noisette', 'nox', 'louis', 'fondue'].includes(data.hero as string)) saved.hero = data.hero as HeroId;
+    saved.hero = HEROES.find(({ id }) => id === data.hero)?.id ?? saved.hero;
     if (typeof data.run === 'string') saved.run = data.run;
     saved.stars = numbers(data.stars, 3);
     saved.times = numbers(data.times);
