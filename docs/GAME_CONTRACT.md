@@ -171,12 +171,13 @@ export interface GameModule {
 
 ### The look of a game
 
-`src/games/<id>/look.ts` says what the shell shows of the game around its own code. Only the build reads it: it weighs nothing in what the player downloads. Every field is optional, and so is the file; the build names, in a warning, a game without this file or without a band.
+`src/games/<id>/look.ts` says what the shell shows of the game around its own code. Only the build reads it: it weighs nothing in what the player downloads. Every field is optional, and so is the file; the build names, in a warning, a game without this file, without a band or without `since`.
 
 ```ts
 import type { GameLook } from '../../core/look';
 
 export const look: GameLook = {
+  since: '0.2.17',                 // the version it arrives in: the latest games are on the shelf "Nouveautés"
   band: '#255a30',                 // the band of its box, on which white reads at 7:1 or more; without it, a colour of the house, always the same
   place: 'garden',                 // without it, the table of the living room
   music: 'ruisseau',               // docs/MUSIC.md; without it, the game is silent and shows no button for the sound

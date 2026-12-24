@@ -21,8 +21,8 @@ export function drawBrush(r: Renderer, value: number, x: number, y: number, size
   r.text(String(value + 1), x + size * 0.34, y + size * 0.2, size * 0.52, INK, BOLD);
 }
 
-/** Of each height, in shares of the cell from its middle. */
-const NOTES = Array.from({ length: 6 }, (_, i) => [((i % 3) - 1) * 0.29, i < 3 ? -0.18 : 0.2] as const);
+/** From one height to the next in a row of three, in shares of the cell. */
+export const NOTE_STEP = 0.29;
 
 /** What the sign of a bird says of its street. */
 export function signOf({ puzzle: { columns }, right, wrong, hint }: Sheet<Town>, bird: number): 'right' | 'wrong' | 'shown' | null {
@@ -87,7 +87,7 @@ export function drawFlat(r: Renderer, sheet: Sheet<Town>): void {
       r.circle(x + pitch * 0.8, y + pitch * 0.76, pitch * 0.185, WALLS[value]);
       r.circle(x + pitch * 0.8, y + pitch * 0.76, pitch * 0.16, WHITE);
       r.text(String(value + 1), x + pitch * 0.8, y + pitch * 0.77, pitch * 0.33, INK, BOLD);
-    } else if (without[at]) drawNotes(r, without[at], columns, x + pitch / 2, y + pitch / 2, pitch, tone.note);
+    } else if (without[at]) drawNotes(r, without[at], columns, x + pitch / 2, y + pitch * 0.13, y + pitch * 0.89, pitch * NOTE_STEP, pitch * 0.34, tone.note);
   }
   for (let bird = 0; bird < birds.length; bird++) {
     if (!birds[bird]) continue;
@@ -102,10 +102,10 @@ export function drawFlat(r: Renderer, sheet: Sheet<Town>): void {
   drawFlatMarks(r, sheet);
 }
 
-export function drawNotes(r: Renderer, without: number, count: number, x: number, y: number, size: number, color: Color): void {
+/** The heights that are left, each always in the same place: two rows of three, between `top` and `bottom`. */
+export function drawNotes(r: Renderer, without: number, count: number, x: number, top: number, bottom: number, step: number, size: number, color: Color): void {
   for (let height = 0; height < count; height++) {
     if (without & bit(height)) continue;
-    const [across, down] = NOTES[height];
-    r.text(String(height + 1), x + across * size, y + down * size, size * 0.31, color, BOLD);
+    r.text(String(height + 1), x + ((height % 3) - 1) * step, top + (bottom - top) * (height < 3 ? 0.25 : 0.75), size, color, BOLD);
   }
 }

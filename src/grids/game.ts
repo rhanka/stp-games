@@ -517,7 +517,9 @@ class GridRound<P extends Puzzle> implements GameInstance {
     this.zone = 'path';
     this.focus = Math.max(0, this.stones.findIndex(({ here }) => here));
     this.sound('card');
-    this.say(this.days ? texts.daysName : texts.pathName[level]);
+    const title = this.days ? texts.daysName : texts.pathName[level];
+    if (this.keys) this.sayNamed(`${title}. ${this.pathLine()} ${this.stoneName(this.focus)}`);
+    else this.say(title);
     this.ctx.did?.('path');
   }
 
@@ -572,11 +574,16 @@ class GridRound<P extends Puzzle> implements GameInstance {
     if (!hint) this.hint.value = wrong?.text ?? '';
     this.named.value = true;
   }
-  /** The brush or the button under the keys, and what is chosen. */
+  private stoneName(index: number): string {
+    const stone = this.stones[index];
+    return stone ? texts.stone(stone.name, stone.open, stone.mark, stone.here) : texts.close;
+  }
+  /** The brush, the button or the stone under the keys, and what is chosen. */
   private sayControl(): void {
     const { zone, focus, keys, game, excludes } = this;
     if (!keys) return;
-    if (zone === 'button') this.sayNamed([texts.undo, texts.hint, this.days ? texts.days : texts.path][focus]);
+    if (zone === 'path') this.sayNamed(this.stoneName(focus));
+    else if (zone === 'button') this.sayNamed([texts.undo, texts.hint, this.days ? texts.days : texts.path][focus]);
     else if (zone === 'hint') this.sayNamed([texts.doIt, texts.close][focus]);
     else if (zone === 'brush') {
       const cross = this.brushCount > 2 ? texts.cross(excludes) : '';
@@ -777,6 +784,7 @@ class GridRound<P extends Puzzle> implements GameInstance {
       const last = this.stones.length;
       const next = this.focus === last ? last - 1 - (down < 0 ? 0 : 1) : this.focus + across + down * this.layout.path.columns;
       this.focus = next < 0 ? this.focus : Math.min(last, next);
+      this.sayControl();
       return;
     }
     const count = this.zone === 'brush' ? this.brushCount : this.zone === 'button' ? 3 : 2;

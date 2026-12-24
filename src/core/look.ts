@@ -3,6 +3,11 @@ import type { WorldId } from '../audio/worlds';
 
 /** Every field is optional, and so is the file. */
 export interface GameLook {
+  /**
+   * The version of the site it arrived in, as package.json writes it: '0.2.17'. The latest ones are on the shelf of the new games. Those of the first numbering, 0.3.0 to
+   * 0.24.5, say '0.2.1', the version that came after it.
+   */
+  since?: string;
   /** The colour of the band under the picture of its box, `#rrggbb`. White has to read on it at 7:1 or more. Without it, one of the colours of the house, always the same. */
   band?: string;
   /** Where the game is played: in the garden, or without it at the table of the living room. */
