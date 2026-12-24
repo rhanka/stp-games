@@ -13,7 +13,7 @@ import { MESSAGE_ID } from './components';
 import { HeldView } from './loading/HeldView';
 import { NO_VIEW, openView, type OpenedView } from './openView';
 import {
-  flatRatio, type Placed, type Size, LARGE, type Large, paperBeside, placeBoard, placeForHands, placeForPanel, placeWide, TOAST, WIDE,
+  flatRatio, type Placed, type Size, LARGE, type Large, lessonHeight, paperBeside, placeBoard, placeForHands, placeForPanel, placeWide, TOAST, WIDE,
 } from './placeBoard';
 
 interface GameCanvasProps {
@@ -137,7 +137,8 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
       };
       const row = measure(false);
       const shown = row.width > 0 && row.height > 0;
-      const wide = isWide() ? placeWide(stage, meta.wide!.height, shown ? measure(true) : null, !container.closest('.play-lesson')) : null;
+      const lesson = container.closest('.play-lesson') !== null;
+      const wide = isWide() ? placeWide(stage, lesson ? lessonHeight(meta.wide!, stage.height) : meta.wide!.height, shown ? measure(true) : null, !lesson, meta.wide!.paper) : null;
       if (meta.wide) tell(wide?.shape ?? { ...meta.view, wide: false, over: { left: 0, right: 0 } });
       const placed = wide ?? (filled ? placeForPanel(stage, view) : hands ? placeForHands(stage, view, shown ? measure(true) : null, (window.innerWidth - stage.width) / 2, largeAs())
         : shown ? placeBoard(stage, view, row, measure(true), says) : placeBoard(stage, view, null, null, says));
@@ -156,6 +157,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
       said.classList.toggle('stage-beside', beside !== null);
       said.style.setProperty('--g-beside', beside === null ? '' : `${beside}px`);
       said.classList.toggle('stage-low', message.height < TOAST);
+      said.classList.toggle('stage-slim', wide !== null && meta.wide!.paper !== undefined);
       said.classList.toggle('stage-aside', !hands && !wide && message.width !== undefined);
       return placed;
     };
@@ -169,6 +171,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
 
     const fit = () => {
       container.classList.toggle('stage-wide', isWide()); // round.css then puts the bar over the stage, which grows
+      container.classList.toggle('stage-brief', isWide() && meta.wide!.lesson !== undefined); // the same for the sentence of a lesson
       const stage = { width: container.clientWidth, height: container.clientHeight };
       if (stage.width <= 0 || stage.height <= 0) return;
       const placed = place(stage);

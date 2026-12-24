@@ -25,6 +25,8 @@ export interface Common {
     readonly saved: string;
     /** After a ball is lost: how many are left, with the one that comes. */
     lost(left: number): string;
+    /** The launcher was let go, and the ball still waits for the pictures. */
+    readonly soon: string;
   };
   readonly won: string;
   /** `name`: step where the last ball was lost. */
@@ -72,6 +74,7 @@ export const fr: Common = {
     step: (name, done, of) => `${name} : ${done} sur ${of}`,
     saved: 'La balle revient !',
     lost: (left) => (left > 1 ? `Il reste ${left} balles.` : 'Dernière balle.'),
+    soon: 'La balle part dans un instant.',
   },
   won: 'L’histoire est racontée !',
   ended: (name) => `La dernière balle est partie, à l’étape « ${name} ».`,
@@ -109,6 +112,7 @@ export const en: Common = {
     step: (name, done, of) => `${name}: ${done} of ${of}`,
     saved: 'The ball comes back!',
     lost: (left) => (left > 1 ? `${left} balls left.` : 'Last ball.'),
+    soon: 'The ball leaves in a moment.',
   },
   won: 'The story is told!',
   ended: (name) => `The last ball has gone, at the step “${name}”.`,

@@ -1,6 +1,7 @@
 /** The streets around the opera, at midnight. */
 import { PARIS } from '../../../cities/places/paris';
 import { CYBERPUNK } from '../../../cities/themes/cyberpunk';
+import { PARIS_ROAD } from '../parisRoad';
 import { paint } from '../solid';
 import type { Part } from '../world';
 
@@ -15,21 +16,7 @@ const part: Part = {
     rim: { direction: [0.1, 0.45, -0.85], color: [0.95, 0.45, 1.05] },
   },
   lamps: true,
-  /** Real streets around an opera. Eleven bends, both ways; an avenue where one flies over a crossing. */
-  circuit: {
-    id: 'paris',
-    knots: PARIS.knots,
-    published: true,
-    line: 250,
-    ramps: [{ at: 0.248, long: 12, up: 1.9 }, { at: 0.87, long: 22, up: 3.6 }],
-    cuts: [],
-    pads: [[0.03, 0.5], [0.135, 0.6], [0.202, 0], [0.24, 0], [0.348, -0.5], [0.44, -0.6], [0.522, 0], [0.57, 0.6], [0.685, 0.2], [0.75, -0.6], [0.858, 0], [0.965, -0.5]],
-    boxes: [0.06, 0.36, 0.59, 0.835],
-    // Before each hard bend, from its outside to its inside: the line that a good slide takes.
-    nuts: [[0.095, -0.5, -0.5], [0.143, 0.7, -0.6], [0.3, 0.7, -0.6], [0.38, -0.7, 0.6], [0.443, -0.6, 0.6], [0.51, 0.5, -0.5], [0.642, 0.7, -0.6], [0.704, 0.7, -0.6], [0.785, 0.6, -0.5], [0.94, 0.5, 0.5]],
-    danger: 0.555,
-    lessons: { route: 0.93, virage: 0.14, cube: 0.555 },
-  },
+  circuit: PARIS_ROAD,
   ink: {
     road: paint(0x1b1d2e, 'satin'), rough: paint(0x4a4038, 'earth'), line: paint(0xdce8ff, 'matte', 1.1), dash: paint(0x8f9ad0, 'matte', 0.7),
     kerbs: [paint(0xe23a30, 'satin', 0.4), paint(0xe8edff, 'satin', 0.35)], wall: paint(0x2b2a4c), rail: paint(0x9fc3ff, 'matte', 1.2), under: paint(0x1b1a36, 'stone'),

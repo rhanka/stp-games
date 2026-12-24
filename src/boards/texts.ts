@@ -1,7 +1,7 @@
 /** What every game of the family says. The sentences of one game are in its own texts.ts. */
 import { spoken } from '../core/i18n';
 import type { Words } from '../core/words';
-import type { Side } from './types';
+import type { SideTexts } from './types';
 
 export const fr = {
   opponent: { label: 'Adversaire', computer: 'L’ordinateur', two: 'À deux sur cet appareil' },
@@ -17,19 +17,20 @@ export const fr = {
 
   you: 'Toi',
   computer: 'Ordinateur',
-  sides: ['Noirs', 'Blancs'] as readonly string[],
+  sides: { names: ['Noirs', 'Blancs'], wins: ['Les Noirs gagnent', 'Les Blancs gagnent'] } as Pick<SideTexts, 'names' | 'wins'>,
   yourTurn: (what: string) => `À toi : ${what}.`,
-  sideTurn: (side: Side, what: string) => `${side === 0 ? 'Noirs' : 'Blancs'} : ${what}.`,
+  sideTurn: (side: string, what: string) => `${side} : ${what}.`,
   thinking: 'L’ordinateur réfléchit…',
   searching: 'Je cherche un bon coup…',
   hint: 'Regarde les cases marquées.',
   notHere: 'Pas ici : essaie une autre case.',
+  /** For the screen readers: the eyes have the mark, and count otherwise on a board with places left out. */
+  notAt: (row: number, column: number) => `Pas ici (ligne ${row}, colonne ${column}) : essaie une autre case.`,
   damaged: 'Ta partie était abîmée. On en commence une neuve !',
   earlier: 'Ta partie reprend un peu plus tôt.',
 
   youWin: 'Tu gagnes',
   computerWins: 'L’ordinateur gagne',
-  sideWins: (side: Side) => `Les ${side === 0 ? 'Noirs' : 'Blancs'} gagnent`,
   draw: 'Partie nulle',
   because: (verdict: string, reason: string) => `${verdict} : ${reason}.`,
 
@@ -52,19 +53,19 @@ export const en: typeof fr = {
 
   you: 'You',
   computer: 'Computer',
-  sides: ['Black', 'White'],
+  sides: { names: ['Black', 'White'], wins: ['Black wins', 'White wins'] },
   yourTurn: (what) => `Your turn: ${what}.`,
-  sideTurn: (side, what) => `${side === 0 ? 'Black' : 'White'}: ${what}.`,
+  sideTurn: (side, what) => `${side}: ${what}.`,
   thinking: 'The computer is thinking…',
   searching: 'Looking for a good move…',
   hint: 'Look at the marked places.',
   notHere: 'Not here: try another place.',
+  notAt: (row, column) => `Not here (row ${row}, column ${column}): try another place.`,
   damaged: 'Your game was damaged. Let’s start a new one!',
   earlier: 'Your game picks up a little earlier.',
 
   youWin: 'You win',
   computerWins: 'The computer wins',
-  sideWins: (side) => `${side === 0 ? 'Black' : 'White'} wins`,
   draw: 'A draw',
   because: (verdict, reason) => `${verdict}: ${reason}.`,
 

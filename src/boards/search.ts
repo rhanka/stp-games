@@ -28,7 +28,8 @@ const ENTRIES = 1 << 16;
 /** What is known of the positions already seen: key, value, move, then depth and kind of value. One table for all the searches: each empties it. */
 const keys = new Int32Array(ENTRIES);
 const values = new Int32Array(ENTRIES);
-const best = new Int32Array(ENTRIES);
+/** A move can be a number beyond 32 bits, such as a long row of jumps. */
+const best = new Float64Array(ENTRIES);
 const kinds = new Int8Array(ENTRIES);
 const depths = new Int8Array(ENTRIES);
 let owner: Thinker | null = null;

@@ -949,7 +949,7 @@ for 120 ms.
 | 1 `hammer` | **Le marteau de Thor.** Le troisième flipper est un marteau : les runes ! *Les runes brillent. L’arc-en-ciel se lève.* | **Thor’s hammer.** The third flipper is a hammer: strike the runes! *The runes glow. The rainbow rises.* |
 | 2 `rainbow` | **Le pont arc-en-ciel.** Traverse le pont. Suis aussi Sleipnir, à huit pattes. *La mer se soulève : quelque chose s’y retourne…* | **The rainbow bridge.** Cross the bridge. Follow eight-legged Sleipnir too. *The sea heaves: something turns over in it…* |
 | 3 `serpent` | **Le serpent du monde.** Repousse ses anneaux dans la mer. *Il replonge. L’hiver vient, et un loup avec lui.* | **The world serpent.** Push its coils back into the sea. *It dives. Winter comes, and a wolf with it.* |
-| 4 `ash` | **Le puits sous le frêne.** Sème le loup, puis bois au puits. *Qui boit au puits connaît les neuf mondes.* | **The well under the ash.** Outrun the wolf, then drink at the well. *Who drinks at the well knows the nine worlds.* |
+| 4 `ash` | **Le puits sous le frêne.** Sème le loup. Bois aussi au puits. *Qui boit au puits connaît les neuf mondes.* | **The well under the ash.** Outrun the wolf. Drink at the well too. *Who drinks at the well knows the nine worlds.* |
 
 | When | What moves |
 | --- | --- |

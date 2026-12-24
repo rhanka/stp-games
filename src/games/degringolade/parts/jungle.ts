@@ -16,7 +16,6 @@ const part: Part = {
   circuit: {
     id: 'jungle',
     knots: JUNGLE.knots,
-    published: true,
     line: 0,
     ramps: [],
     fork: { at: (JUNGLE_GAP.from - 2 - RAMP.long) / LAP, ...RAMP, from: JUNGLE_GAP.right, water: [RAMP.long + 2, JUNGLE_GAP.to - JUNGLE_GAP.from], back: -4.2, deep: 6.4 },
