@@ -284,7 +284,10 @@
   display: flex;
   gap: .375rem;
   min-width: 0;
+  margin: -5px; /* room for the ring of the focus, which a row that scrolls would cut */
+  padding: 5px;
   overflow-x: auto;
+  scroll-padding: 5px;
 }
 
 .n-panel .n-empty {
