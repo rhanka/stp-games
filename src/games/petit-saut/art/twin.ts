@@ -2,7 +2,7 @@
 import type { Color } from '../../../gl/types';
 import type { Renderer3D } from '../../../gl3d/types';
 import { compile, drawModel, type Model, paint, type Part, weightOf } from './model';
-import { mergeVoxels, readVoxels, type View } from './voxels';
+import { meltSpots, mergeVoxels, readVoxels, type Seen, type View } from './voxels';
 
 export type Look = 'doux' | 'pixels';
 
@@ -30,8 +30,8 @@ const thrifty = (part: Part, small = SMALL): Part => {
   return ['can', color, x, y, z, radius, half * 1.8, axis];
 };
 
-export const build = (twin: Twin, look: Look): Model =>
-  compile(look === 'doux' ? twin.soft.map((part) => thrifty(part)) : mergeVoxels(readVoxels(twin.cubes)));
+export const build = (twin: Twin, look: Look, seen?: Seen): Model =>
+  compile(look === 'doux' ? twin.soft.map((part) => thrifty(part)) : mergeVoxels(readVoxels(twin.cubes), undefined, seen));
 
 const extent = (part: Part): number =>
   part[0] === 'box' ? Math.max(part[5], part[6], part[7]) : part[0] === 'ball' ? Math.max(part[5], part[6], part[7]) * 2 : Math.max(part[5] * 2, part[6]);
@@ -61,6 +61,9 @@ export const buildFar = (twin: Twin, look: Look, near: Model, high = false): Mod
   look === 'doux'
     ? compile(twin.soft.filter((part) => extent(part) > SPECK).map((part) => (high ? flat(square(thrifty(part, HIGH_SMALL), HIGH_CORNERS)) : square(thrifty(part, FAR_SMALL), FAR_CORNERS))))
     : near;
+
+/** The cubes of a thing without its small spots. */
+export const buildPlain = (twin: Twin, seen: Seen): Model => compile(mergeVoxels(meltSpots(readVoxels(twin.cubes)), undefined, seen));
 
 type Pivot = readonly [x: number, y: number, z: number];
 

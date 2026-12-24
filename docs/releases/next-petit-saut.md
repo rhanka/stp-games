@@ -1,0 +1,3 @@
+What changes: in Petit Saut, with the big pixels at the pace « Vif », the world goes on to the edges of the whole screen of a phone held upright, under the bar and the buttons too, and the camera is nearer and higher. The number of a row is a label along the edge. A slow device draws the crowded rows without the smallest spots of colour. The soft look, the pace « Calme » and a wide screen are as they were.
+To see in the browser: play the five universes on a phone held upright, at the pace « Vif », past row 20; go to both sides of the path, take a kite and a seed, then turn the phone and turn it back.
+Saved data: nothing changes; return to version 0.2.23 without loss.
