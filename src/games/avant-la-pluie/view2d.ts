@@ -2,7 +2,7 @@
 import { mix, withAlpha } from '../../gl/color';
 import { roundOf } from '../../gl/options';
 import type { Color, Renderer } from '../../gl/types';
-import { BLUE, BROWN, COATS, CREAM, DROP, EMPTY, GOLD, GRASS, HELPERS, INK, LEAF, PETALS, PINK, PLANK, RAINBOW, RED, SIGNAL, TUFT, WHITE, WOOD, cloudOf, rowColor, toneOf } from './paint';
+import { BLUE, BROWN, COATS, CREAM, DROP, EMPTY, GOLD, GRASS, HELPERS, INK, LEAF, PETALS, PINK, PLANK, RAINBOW, RED, SIGNAL, TUFT, WHITE, WOOD, cloudOf, filledOf, rowColor, toneOf } from './paint';
 import { NONE, ROWS } from './rules';
 import { type Helper, LINE, type Layout, BED, SIZE, type Shown, bedOf, centreOf } from './scene';
 
@@ -80,13 +80,13 @@ function drawCloud(r: Renderer, x: number, y: number, cell: number, drops: numbe
   const size = cell * (0.8 + 0.2 * Math.min(1, drops / full));
   const color = cloudOf(drops, full);
   for (const [dx, dy, radius] of [[-0.27, 0.06, 0.19], [0.27, 0.06, 0.19], [-0.1, -0.09, 0.25], [0.14, -0.06, 0.22], [0, 0.08, 0.2]]) r.circle(x + dx * size, y + dy * size - cell * 0.1, radius * size, color);
-  // One bead for each drop that it holds.
+  // One bead for each drop that it holds. The drop that comes is already there, smaller.
   const step = Math.min(0.2, 0.86 / full) * cell;
   for (let i = 0; i < full; i++) {
     const [bx, by, bead] = [x + (i - (full - 1) / 2) * step, y + cell * 0.3, step * 0.42];
     r.circle(bx, by, bead + 1.5, INK);
     r.circle(bx, by, bead, EMPTY);
-    const filled = Math.max(0, Math.min(1, drops - i));
+    const filled = filledOf(drops, i, windy);
     if (filled > 0) r.circle(bx, by, bead * filled, DROP);
   }
   if (!windy) return;

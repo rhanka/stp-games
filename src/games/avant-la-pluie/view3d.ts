@@ -8,7 +8,7 @@ import { pickGround, project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
 import { drawDot, isAtRest, lightOf } from '../../tiles/around';
 import {
-  BLUE, BROWN, COATS, CREAM, DROP, EMPTY, GOLD, GRASS, HELPERS, INK, LEAF, NIGHT, PETALS, PINK, PLANK, RAINBOW, RED, SIGNAL, TRUNK, TUFT, type Tone, WHITE, WOOD, cloudOf, rowColor, toneOf,
+  BLUE, BROWN, COATS, CREAM, DROP, EMPTY, GOLD, GRASS, HELPERS, INK, LEAF, NIGHT, PETALS, PINK, PLANK, RAINBOW, RED, SIGNAL, TRUNK, TUFT, type Tone, WHITE, WOOD, cloudOf, filledOf, rowColor, toneOf,
 } from './paint';
 import { NONE, ROWS } from './rules';
 import { type Helper, LINE, type Place, BED, SIZE, type Shown, bedOf } from './scene';
@@ -156,27 +156,31 @@ function drawHelper(r3: Renderer3D, { kind }: Helper): void {
 const PUFFS = [[-0.3, -0.02, 0, 0.18], [0.3, -0.02, 0, 0.18], [-0.12, 0.09, -0.02, 0.24], [0.13, 0.07, 0, 0.21], [0, -0.03, 0.09, 0.2]] as const;
 
 function drawCloud(r3: Renderer3D, drops: number, full: number, windy: boolean): void {
-  const size = 0.84 + 0.2 * Math.min(1, drops / full);
+  const size = (0.84 + 0.2 * Math.min(1, drops / full)) * (windy ? 1.08 : 1);
   const color = cloudOf(drops, full);
   r3.push();
   r3.scale(size);
   r3.material('matte');
   for (const [x, y, z, radius] of PUFFS) egg(r3, x, y, z, radius, radius * 0.88, radius, color);
   r3.pop();
-  // One bead for each drop that it holds, in front of it.
+  // One bead for each drop that it holds, in front of it and turned to who plays. The drop that comes is already there, smaller.
   const step = Math.min(0.2, 0.88 / full);
+  r3.push();
+  r3.translate(0, -0.26, 0.27);
+  r3.rotateX(-PITCH);
   r3.material('satin');
   for (let i = 0; i < full; i++) {
-    const [x, filled] = [(i - (full - 1) / 2) * step, Math.max(0, Math.min(1, drops - i))];
-    egg(r3, x, -0.26, 0.24, step * 0.47, step * 0.47, step * 0.2, INK);
-    egg(r3, x, -0.26, 0.27, step * 0.38, step * 0.38, step * 0.2, EMPTY);
-    if (filled > 0) egg(r3, x, -0.26, 0.3, step * 0.4 * filled, step * 0.4 * filled, step * 0.22, DROP);
+    const [x, filled] = [(i - (full - 1) / 2) * step, filledOf(drops, i, windy)];
+    egg(r3, x, 0, -0.03, step * 0.48, step * 0.48, step * 0.2, INK);
+    egg(r3, x, 0, 0, step * 0.39, step * 0.39, step * 0.2, EMPTY);
+    if (filled > 0) egg(r3, x, 0, 0.03, step * 0.4 * filled, step * 0.4 * filled, step * 0.22, DROP);
   }
+  r3.pop();
   if (!windy) return;
   r3.push();
   r3.glow(0.3);
   // Three strokes on each side: the wind is on this one.
-  for (const side of [-1, 1]) for (let i = 0; i < 3; i++) r3.box(side * (i === 1 ? 0.5 : 0.47), -0.08 + i * 0.13, 0.1, i === 1 ? 0.12 : 0.08, 0.035, 0.035, INK, 0.01);
+  for (const side of [-1, 1]) for (let i = 0; i < 3; i++) r3.box(side * (i === 1 ? 0.465 : 0.45), -0.08 + i * 0.13, 0.12, i === 1 ? 0.1 : 0.07, 0.04, 0.04, INK, 0.01);
   r3.pop();
 }
 

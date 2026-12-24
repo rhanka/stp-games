@@ -37,4 +37,6 @@ export const HELPERS = [[hex(0xefe6da), hex(0xf6b7c2)], [hex(0x8d5a36), hex(0xe2
 export const COATS = [RED, BLUE, hex(0x7a4fb0), hex(0x2f8f5b)] as const;
 
 export const cloudOf = (drops: number, full: number): Color => mix(WHITE, SLATE, Math.min(1, drops / full) * 0.95);
+/** How much of a bead of a cloud is blue: a drop that the wind brings shows half its size one turn before. */
+export const filledOf = (drops: number, bead: number, windy: boolean): number => Math.max(windy && Math.ceil(drops) === bead ? 0.5 : 0, Math.min(1, drops - bead));
 export const rowColor = (row: number, drops: number, full: number): Color => mix(row % 2 ? ROW : mix(ROW, GRASS, 0.55), SHADE, Math.min(1, drops / full) * 0.62);
