@@ -12,6 +12,8 @@ export const fr = {
   none: 'Aucun jeu n’est disponible pour le moment.',
 
   // Shelves
+  newGames: 'Nouveautés',
+  isNew: 'Nouveau',
   pinned: 'Épinglés',
   seeAll: (count: number) => `Tout voir (${count})`,
   pin: 'Épingler',
@@ -56,6 +58,8 @@ export const en: Texts = {
   parents: 'Parents',
   none: 'No game is available for now.',
 
+  newGames: 'New',
+  isNew: 'New',
   pinned: 'Pinned',
   seeAll: (count) => `See all (${count})`,
   pin: 'Pin',

@@ -88,8 +88,23 @@ export function lastPlayed(games: readonly GameCard[], played: Preferences['play
   return games.filter((game) => time(game) > 0).sort((a, b) => time(b) - time(a))[0];
 }
 
+/** A version as a number that grows with it, 0 for a game that names none. */
+const arrival = ({ meta }: GameCard) => (meta.look?.since ?? '0').split('.').reduce((sum, part) => sum * 1000 + Number(part), 0);
+
+/** The latest games first; those that came together, by name. */
+const latestFirst = (a: GameCard, b: GameCard) => arrival(b) - arrival(a) || a.meta.title.localeCompare(b.meta.title, locale());
+
+/** The games of the shelf of the new ones. */
+export const newest = (games: readonly GameCard[]) => games.filter((game) => arrival(game) > 0).sort(latestFirst).slice(0, NEW_LIMIT);
+
+/** Those that came last, of these games: all of them when none says when it came. */
+export const lastArrived = (games: readonly GameCard[]) => {
+  const last = Math.max(...games.map(arrival));
+  return games.filter((game) => arrival(game) === last);
+};
+
 export interface Group {
-  id: 'pinned' | 'all' | `category-${string}`;
+  id: 'new' | 'pinned' | 'all' | `category-${string}`;
   title: string;
   games: GameCard[];
 }
@@ -140,12 +155,14 @@ export interface ShelfRow extends Group {
 
 /** Beyond this, a row is too long to look through with the thumb: the rest is one touch away, in the search. */
 export const ROW_LIMIT = 24;
+/** The new games: a glance, and a row that ends. */
+const NEW_LIMIT = 8;
 /** A category with fewer games shares its row, unless it stands alone. */
 const ROW_LEAST = 3;
 const ALONE = CATEGORIES.filter((category) => 'alone' in category).map(({ id }) => labels[id]);
 
 /**
- * The rows of the first page: the pinned games, then the categories, in the order chosen by the player inside each one. A pinned game
+ * The rows of the first page: the new games, the pinned ones, then the categories, in the order chosen by the player inside each one. A new or a pinned game
  * also keeps its place in its categories, so that nothing moves under the finger that pins it.
  */
 export function shelves(games: readonly GameCard[], preferences: Preferences, starsOf?: (gameId: string) => number): ShelfRow[] {
@@ -164,9 +181,17 @@ export function shelves(games: readonly GameCard[], preferences: Preferences, st
       id: 'category-together', title: [first, ...others.map((title) => title.toLowerCase())].join(', '), games: together, total: together.length, more: null,
     });
   }
+  // A row too long keeps the games of the player, then the latest ones. Their order stays the one of the row.
+  const own = ({ meta }: GameCard) => Number(preferences.pinned.includes(meta.id) || preferences.played[meta.id] > 0);
+  const short = (members: GameCard[]) => {
+    const kept = new Set([...members].sort((a, b) => own(b) - own(a) || latestFirst(a, b)).slice(0, ROW_LIMIT));
+    return members.filter((game) => kept.has(game));
+  };
+  const latest = newest(games);
   return [
+    { id: 'new' as const, title: texts.newGames, games: latest, total: latest.length, more: null },
     { id: 'pinned' as const, title: texts.pinned, games: pinned, total: pinned.length, more: null },
     ...rows.filter((row) => small.length < 2 || !small.includes(row)),
   ].filter(({ total }) => total > 0).map((row) =>
-    row.id === 'pinned' || row.total <= ROW_LIMIT ? row : { ...row, games: row.games.slice(0, ROW_LIMIT), more: row.title });
+    row.id === 'pinned' || row.total <= ROW_LIMIT ? row : { ...row, games: short(row.games), more: row.title });
 }

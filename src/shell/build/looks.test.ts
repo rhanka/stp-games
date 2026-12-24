@@ -23,6 +23,10 @@ it('gives every game a colour that white reads on, its own or always the same on
   expect(new Set(bands.slice(-200).map(([, band]) => band)).size).toBeGreaterThan(4);
 });
 
+it('says since which version each game is there, as a version is written', () => {
+  for (const [id, { since }] of written) expect(since, id).toMatch(/^\d+\.\d+\.\d+$/);
+});
+
 it('names a music that exists, for the game and for places that it has', () => {
   expect(written.length).toBeGreaterThan(20);
   for (const [id, { music, musicAt = {} }] of written) {
@@ -64,6 +68,8 @@ it('plays at the table with the pawns of the house, unless the game says otherwi
 });
 
 it('names in the log of the build a game that says nothing of its look, or not its colour', () => {
-  const looks = { '../../games/whole/look.ts': { band: '#1c4a40' }, '../../games/pale/look.ts': { music: 'jardin' } } as const;
-  expect(unsaid(['whole', 'pale', 'silent'], looks)).toEqual([expect.stringMatching(/games\/pale\/look\.ts gives no band/), expect.stringMatching(/games\/silent\/look\.ts is missing/)]);
+  const looks = { '../../games/whole/look.ts': { band: '#1c4a40', since: '0.2.9' }, '../../games/pale/look.ts': { music: 'jardin' } } as const;
+  expect(unsaid(['whole', 'pale', 'silent'], looks)).toEqual([
+    expect.stringMatching(/games\/pale\/look\.ts gives no band/), expect.stringMatching(/games\/pale\/look\.ts does not say since/), expect.stringMatching(/games\/silent\/look\.ts is missing/),
+  ]);
 });
