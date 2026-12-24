@@ -9,11 +9,11 @@ import { box } from './box';
 import { headOf, type Move, resume, wordOf } from './kept';
 import { outlineOf, placesOf, rectOf, same, slotRect, type Target, targetAt, targetsOf, VIEW, WIDE } from './layout';
 import {
-  createRound, cut, type Fraction, give, giveAll, isDone, isWon, KNIVES, type Level, LEVELS, marksOf, type Page, pageOf, type Piece, samePiece, serve, start, type State, takeBack, undo, WHOLE, write,
+  createRound, cut, type Fraction, give, giveAll, helpOf, isDone, isWon, KNIVES, type Level, LEVELS, marksOf, type Page, pageOf, type Piece, samePiece, serve, start, type State, takeBack, undo, WHOLE, write,
 } from './rules';
 import { advanceBody, arrange, BLADE, CALL, chosenOf, GLAD, land, LOOK, type Shown, widthOf, writes } from './scene';
 import { said, type Texts, texts } from './texts';
-import { createOver, createView2D, enough } from './view';
+import { createOver, createView2D } from './view';
 import { createView3D } from './view3d';
 import { taskOf, voice } from './voice';
 
@@ -481,9 +481,7 @@ function create(ctx: GameContext): GameInstance {
 
   /** What could be done now, for who has stopped: never the answer. */
   const help = () => {
-    const { phase, state } = shown;
-    if (phase === 'write') note([texts.helps.write]);
-    else if (phase === 'share') note([texts.helps[state.board.table.length === 0 ? 'serve' : enough(shown) ? 'give' : 'cut']]);
+    if (shown.phase === 'write' || shown.phase === 'share') note([texts.helps[helpOf(shown.state, chosenOf(shown))]]);
   };
 
   openPage(kept ? (kept.earlier ? texts.earlier : '') : ctx.prepared && !lesson ? texts.damaged : '');

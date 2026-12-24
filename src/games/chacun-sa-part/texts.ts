@@ -1,7 +1,7 @@
 /** Every sentence of the game, in French and in English with the same keys. */
 import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
-import { type Food, type Fraction, fractionOf, type Guest, type Level, type Page, type Piece, shareOf, WHOLE } from './rules';
+import { type Food, type Fraction, fractionOf, type Guest, type Help, type Level, type Page, type Piece, shareOf, WHOLE } from './rules';
 
 export type Lang = 'fr' | 'en';
 const capital = (text: string): string => text[0].toUpperCase() + text.slice(1);
@@ -43,24 +43,25 @@ function orderOf({ food, goods, guests }: Page, lang: Lang): string {
   return lang === 'fr' ? `${parts.join(' et ')} pour ${guests.length} amis.` : `${parts.join(' and ')} for ${guests.length} friends.`;
 }
 
-/** What the eyes see of some pieces: how many, and how they were cut. Never their fraction: this is for the player to find. */
+/** What the eyes see of some pieces: how many, and how they were cut, "un tiers d’une moitié de tarte". What it makes in all is for the player to find. */
 function seenOf({ food, goods }: Page, pieces: readonly Piece[], lang: Lang): string {
   const groups = new Map<string, Piece[]>();
   for (const piece of pieces) {
     const key = `${goods[piece.good]} ${piece.path.join()}`;
     groups.set(key, [...(groups.get(key) ?? []), piece]);
   }
-  const { one, e, entire, entires } = FOOD_NAMES[lang][food];
+  const { name, one, entire, entires } = FOOD_NAMES[lang][food];
   const told = [...groups.values()].map((group) => {
     const [{ good, path }] = group;
     const count = group.length;
     const whole = goods[good] === WHOLE;
-    const from = whole ? one : begun(food, goods[good], lang);
-    if (path.length === 0) return !whole ? from : count > 1 ? `${count} ${entires}` : entire;
-    if (lang === 'en') return `${count} ${count > 1 ? 'pieces' : 'piece'} of ${from} cut in ${path.join(', then in ')}`;
-    return `${count} ${count > 1 ? 'morceaux' : 'morceau'} ${whole ? `d’${one}` : `de ${from}`} coupé${e} en ${path.join(', puis en ')}`;
+    if (path.length === 0) return !whole ? begun(food, goods[good], lang) : count > 1 ? `${count} ${entires}` : entire;
+    // The last cut first: a third of a half.
+    const cuts = [...path.map((parts) => partOf(food, WHOLE / parts, lang)).reverse(), ...(whole ? [] : [partOf(food, goods[good], lang)])];
+    if (lang === 'en') return `${count} ${count > 1 ? 'pieces, each' : 'piece,'} ${[...cuts, one].join(' of ')}`;
+    return `${count} ${count > 1 ? 'morceaux, chacun' : 'morceau,'} ${cuts.reduce((all, one) => `${all} ${one.startsWith('un') ? 'd’' : 'de '}${one}`)} de ${name}`;
   });
-  return told.join(lang === 'fr' ? ' et ' : ' and ');
+  return told.join(lang === 'fr' ? ', et aussi ' : ', and also ');
 }
 
 const NUMBERS = {
@@ -109,8 +110,8 @@ export interface Texts {
   first: string;
   /** On the first page, whose two touches are shown. */
   guide: string;
-  /** For who has not moved for a while: no knife is good yet, there is enough for all, nothing is left, the share is written. */
-  helps: { readonly cut: string; readonly give: string; readonly serve: string; readonly write: string };
+  /** For who has not moved for a while: what can be done now. */
+  helps: Readonly<Record<Help, string>>;
   /** Of a round that was kept: nothing of it can be read, or its last moves are lost. */
   damaged: string;
   earlier: string;
@@ -192,6 +193,9 @@ export const fr: Texts = {
   helps: {
     cut: 'Cherche un couteau qui fait assez de morceaux pour tous.',
     give: 'Il y en a assez pour tous : « Un à chacun ».',
+    one: 'Touche un ami : ce morceau est pour lui.',
+    smaller: 'Ce morceau est trop grand : coupe-le.',
+    undo: 'Un ami a trop ? « Annuler », puis essaie autrement.',
     serve: 'Tout est donné : tu peux servir.',
     write: 'En bas : les parts d’un entier. En haut : les siennes.',
   },
@@ -272,6 +276,9 @@ export const en: Texts = {
   helps: {
     cut: 'Look for a knife that makes enough pieces for all.',
     give: 'There is enough for all: “One each”.',
+    one: 'Tap a friend: this piece is for them.',
+    smaller: 'This piece is too big: cut it.',
+    undo: 'Too much for a friend? “Undo”, then try another way.',
     serve: 'All is given: you can serve.',
     write: 'Below: the parts of a whole one. Above: those it has.',
   },

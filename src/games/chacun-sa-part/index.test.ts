@@ -129,7 +129,7 @@ const go = (game: GameInstance, words: string) => {
 };
 
 /** A tablet, then a phone, both held flat: what the page gives to the box, and what lies over its corners. */
-const FLAT = [{ width: 1256, height: 776, over: 104 }, { width: 716, height: 336, over: 164 }, { width: 1000, height: 744, over: 104 }, { width: 616, height: 336, over: 164 }].map(({ width, height, over }) => {
+const FLAT = [{ width: 1256, height: 776, over: 104 }, { width: 716, height: 336, over: 164 }, { width: 1000, height: 744, over: 104 }, { width: 616, height: 336, over: 164 }, { width: 544, height: 296, over: 164 }].map(({ width, height, over }) => {
   const pixels = height / 400;
   return { width: width / pixels, height: 400, wide: true, over: { left: over / pixels, right: 56 / pixels }, pixels };
 });
@@ -260,7 +260,7 @@ describe('a mistake', () => {
     expect(written(game)).toContain(words);
     // Those who listen hear what both have.
     expect(game.status.value).toContain('3 morceaux');
-    expect(game.status.value).toContain('1 morceau d');
+    expect(game.status.value).toContain('1 morceau, ');
     expect(callsOf(game).filter(({ method }) => method === 'line').length).toBeGreaterThan(calm + 5);
     touch(game, BUTTONS.serve);
     expect(game.status.value).toContain(fr.equal);
@@ -605,7 +605,7 @@ describe('layout', () => {
       expect(lines.map(({ text }) => text).join(' ').replace(/\s/g, ' ')).toBe([...(order ? [order] : []), ...says].join(' '));
     };
     for (const t of [fr, en]) {
-      const short = [t.first, t.guide, t.helps.cut, t.helps.give, t.helps.serve, t.damaged, t.earlier, t.chosen, t.cut(8), t.gave, t.missing(1), t.missing(7), t.small, t.empty, t.undone, t.start, t.fair, ...GUESTS.flatMap((guest) => [t.gaveTo(guest), t.took(guest), t.full(guest)])];
+      const short = [t.first, t.guide, ...Object.values(t.helps), t.damaged, t.earlier, t.chosen, t.cut(8), t.gave, t.missing(1), t.missing(7), t.small, t.empty, t.undone, t.start, t.fair, ...GUESTS.flatMap((guest) => [t.gaveTo(guest), t.took(guest), t.full(guest)])];
       for (const page of pages) {
         const order = t.order(page);
         for (const text of short) fits(order, [text], PAPER);
@@ -888,6 +888,51 @@ describe('the help', () => {
     expect(game.status.value).toBe(fr.helps.write);
     for (const t of [fr, en]) for (const text of Object.values(t.helps)) expect(text.length, text).toBeLessThanOrEqual(60);
   });
+
+  it('does not say that there is enough for all when a plate is full', () => {
+    const { prepared, state: { pages: [, page] } } = left('facile', [WHOLE, WHOLE, WHOLE], 4);
+    const game = create({ niveau: 'facile' }, 1, { prepared });
+    touch(game, guestRect(4, 0));
+    touch(game, rowRect(page, 1));
+    for (const parts of [4, 2, 2, 2, 2]) touch(game, knife('facile', parts));
+    advance(game, 15);
+    expect(game.status.value).toBe(fr.helps.undo);
+    const inkOf = (label: string) => JSON.stringify(callsOf(game).find(({ method, args }) => method === 'text' && args[0] === label)!.args[4]);
+    expect(inkOf('Un à chacun')).toBe(inkOf('Servir'));
+    touch(game, BUTTONS.all);
+    expect(game.status.value).toBe(fr.full(page.guests[0]));
+  });
+
+  it.each(LEVELS)('names only what can be done, whatever was done before, at level %s', (level) => {
+    const random = createRandom(12);
+    const seen = new Set<string>();
+    const { whole, begun } = ORDERS[level];
+    for (const [goods, friends] of [...whole, ...begun]) for (let round = 0; round < 12; round++) {
+      const { prepared, state: { pages: [, page] } } = left(level, goods, friends);
+      const game = create({ niveau: level }, 1, { prepared });
+      const moves = Math.floor(random() * 9);
+      const any = (count: number) => Math.floor(random() * count);
+      for (let i = 0; i < moves; i++) {
+        const target = [guestRect(friends, any(friends)), rowRect(page, any(goods.length)), knife(level, KNIVES[level][any(KNIVES[level].length)]), BUTTONS.all][any(4)];
+        touch(game, target);
+      }
+      const before = game.saves!.value;
+      advance(game, 15);
+      const said = Object.entries(fr.helps).find(([, text]) => text === game.status.value)?.[0];
+      expect(said, game.status.value).toBeDefined();
+      seen.add(said!);
+      const works = {
+        serve: [BUTTONS.serve], give: [BUTTONS.all], undo: [BUTTONS.undo], write: [],
+        cut: KNIVES[level].map((parts) => knife(level, parts)), smaller: KNIVES[level].map((parts) => knife(level, parts)), one: page.guests.map((_, i) => guestRect(friends, i)),
+      }[said as keyof typeof fr.helps];
+      const count = () => resume(game.saves!.value)!.words.length;
+      const words = resume(before)!.words.length;
+      // One of these knives or friends; the button itself.
+      for (const rect of works) if (count() === words) touch(game, rect);
+      expect(count(), `${said} ${before}`).toBeGreaterThan(words);
+    }
+    expect([...seen]).toEqual(expect.arrayContaining(['give', 'one', 'cut', 'undo']));
+  });
 });
 
 describe('the voice', () => {
@@ -944,10 +989,16 @@ describe('the words', () => {
     const piece = (good: number, length: number, path: number[], from = 0) => ({ good, from, length, path });
     const loaves = page('pain', [WHOLE, WHOLE], 3);
     expect(fr.seen(loaves, [piece(0, WHOLE, []), piece(1, WHOLE, [])])).toBe('2 pains entiers');
-    expect(fr.seen(loaves, [piece(0, WHOLE / 3, [3]), piece(1, WHOLE / 3, [3])])).toBe('2 morceaux d’un pain coupé en 3');
-    expect(fr.seen(page('tarte', [half], 3), [piece(0, half / 3, [3])])).toBe('1 morceau de 1/2 tarte coupée en 3');
+    expect(fr.seen(loaves, [piece(0, WHOLE / 3, [3]), piece(1, WHOLE / 3, [3])])).toBe('2 morceaux, chacun un tiers de pain');
+    expect(fr.seen(page('tarte', [half], 3), [piece(0, half / 3, [3])])).toBe('1 morceau, un tiers d’une moitié de tarte');
     expect(fr.seen(page('tarte', [WHOLE], 3), [piece(0, WHOLE, [])])).toBe('une tarte entière');
-    expect(fr.seen(page('chocolat', [WHOLE], 3), [piece(0, WHOLE / 6, [2, 3])])).toBe('1 morceau d’une tablette coupée en 2, puis en 3');
+    expect(fr.seen(page('chocolat', [WHOLE], 3), [piece(0, WHOLE / 6, [2, 3])])).toBe('1 morceau, un tiers d’une moitié de tablette');
+    expect(en.seen(loaves, [piece(0, WHOLE / 3, [3]), piece(1, WHOLE / 3, [3])])).toBe('2 pieces, each one third of a loaf');
+    expect(en.seen(page('chocolat', [WHOLE], 3), [piece(0, WHOLE / 6, [2, 3])])).toBe('1 piece, one third of one half of a bar');
+    const threeQuarters = page('tarte', [(WHOLE * 3) / 4, WHOLE], 3);
+    const mixed = [piece(0, WHOLE / 4, [3]), piece(1, WHOLE, [])];
+    expect(fr.seen(threeQuarters, mixed)).toBe('1 morceau, un tiers de trois quarts de tarte, et aussi une tarte entière');
+    expect(en.seen(threeQuarters, mixed)).toBe('1 piece, one third of three quarters of a tart, and also a whole tart');
     expect(fr.counted({ top: 3, bottom: 4 }, 'pain')).toBe('Un pain entier : 4 cases. Sa part : 3.');
     expect(fr.atNumber(HIGHEST)).toBe('Nombre 12.');
   });

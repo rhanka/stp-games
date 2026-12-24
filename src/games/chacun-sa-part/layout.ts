@@ -56,31 +56,32 @@ const UPRIGHT: Places = {
   number: (index) => ({ x: 8 + (index % 6) * 54, y: 374 + Math.floor(index / 6) * 58, width: 50, height: 52 }),
 };
 
-const [EDGE, GAP] = [6, 6];
+/** `CLOSE`: between the numbers, which are many. */
+const [EDGE, GAP, CLOSE] = [6, 6, 4];
 /** Of what lies over the box at the left, the pause and the capsule. The rest is the message, which the game writes itself. */
 const CAPSULE = 2 / 3;
 function wide({ width, height, over }: GameShape): Places {
   // On a phone on its side a finger and a letter take more units, and there is more room at both sides.
   const low = over.left > 0.35 * height || width > 2.1 * height;
-  const least = low ? 190 : 104;
+  const least = low ? 191 : 104;
   const middle = Math.min(430, width - 2 * (least + EDGE + 8));
   const column = Math.min(low ? 230 : 180, (width - middle) / 2 - EDGE - 8);
   const scale = middle / PART.width;
-  const spread = Math.min((height - 6) / PART.height, scale * 1.36);
-  const [x, key] = [width - EDGE - column, low ? 60 : 46];
-  const cell = (columns: number, rowsBelow: number, at: number, tall = key): Rect => {
+  const spread = Math.min((height - 4) / PART.height, scale * (low ? 1.44 : 1.36));
+  const [x, key] = [width - EDGE - column, low ? 61 : 46];
+  const cell = (columns: number, rowsBelow: number, at: number, tall = key, gap = GAP): Rect => {
     const one = (column - (columns - 1) * GAP) / columns;
-    return { x: x + at * (one + GAP), y: height - EDGE - tall - rowsBelow * (tall + GAP), width: one, height: tall };
+    return { x: x + at * (one + GAP), y: height - gap - tall - rowsBelow * (tall + gap), width: one, height: tall };
   };
   // The numbers, three in a row, and the button under them: as high as the room under the help.
   const [across, down] = [3, HIGHEST / 3];
-  const pad = Math.min(key, (height - over.right - EDGE - 4) / (down + 1) - GAP);
+  const pad = Math.min(key, (height - over.right - 1) / (down + 1) - CLOSE);
   const above = low ? 2 : 3;
   const words: Rect = { x: EDGE, y: over.left * CAPSULE + EDGE, width: column, height: low ? 150 : 128 };
   return {
     width, height, wide: true, scale, spread, left: (width - middle) / 2, top: (height - PART.height * spread) / 2,
     paper: words, side: words, letters: low ? [18, 16.5] : [14, 9], small: low ? 16.5 : 12,
-    check: cell(1, 0, 0, pad),
+    check: cell(1, 0, 0, pad, CLOSE),
     buttons: low ? { all: cell(1, 1, 0), undo: cell(2, 0, 0), serve: cell(2, 0, 1) } : { all: cell(1, 2, 0), serve: cell(1, 1, 0), undo: cell(1, 0, 0) },
     star: { x: x + column / 2, y: height * 0.6 },
     knife(count, index) {
@@ -88,7 +89,7 @@ function wide({ width, height, over }: GameShape): Places {
       const rows = Math.ceil(count / columns);
       return cell(columns, above + rows - 1 - Math.floor(index / columns), index % columns);
     },
-    number: (index) => cell(across, down - Math.floor(index / across), index % across, pad),
+    number: (index) => cell(across, down - Math.floor(index / across), index % across, pad, CLOSE),
   };
 }
 export const placesOf = (shape?: GameShape): Places => (shape?.wide ? wide(shape) : UPRIGHT);
@@ -133,6 +134,8 @@ export function guestFoot(at: Places, count: number, index: number): { x: number
 
 const FOOD = { y: 178, height: 134 };
 function lying({ goods: { length } }: Page, index: number): Rect {
+  // Three rows take all that is free, for a finger on a small phone held flat.
+  if (length === 3) return { x: 4, y: 172 + index * 47, width: 328, height: 47 };
   const height = length === 1 ? 92 : FOOD.height / length;
   return { x: 4, y: FOOD.y + (FOOD.height - height * length) / 2 + index * height, width: 328, height };
 }
@@ -160,7 +163,7 @@ export const besideOf = (at: Places): number => at.left + 36 * at.scale;
 /** Longer than this, what was written goes on beyond the lane. */
 export const LONGEST = 1.05;
 export const laneEnd = (at: Places): number => at.left + 230 * at.scale;
-export const slotRect = (at: Places, kind: 'top' | 'bottom'): Rect => rectIn(at, { x: 246, y: kind === 'top' ? 180 : 234, width: 78, height: 46 });
+export const slotRect = (at: Places, kind: 'top' | 'bottom'): Rect => rectIn(at, { x: 246, y: kind === 'top' ? 179 : 233, width: 78, height: 48 });
 
 export function rectOf(at: Places, target: Target, page: Page): Rect {
   switch (target.kind) {

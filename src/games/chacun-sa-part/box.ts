@@ -3,7 +3,7 @@ import type { BoxKit } from '../../core/box';
 
 const [CRUST, CREAM, BERRY] = ['#c98a42', '#fbd767', '#c91f31'];
 export function box({ room, block, ball, group }: BoxKit): void {
-  room({ ground: '#2f7f8e', far: '#1c5562', eye: [0.5, 3.1, 4.7], at: [0, 0.55, 0] });
+  room({ ground: '#2f7f8e', far: '#1c5562', eye: [0.5, 3.9, 6.5], at: [0.08, 0.95, 0] });
   block([0, 0.1, 0], [2.9, 0.18, 1.9], '#8d5a2c', 0.09);
   const part = () => {
     block([0, 0.18, 0], [0.8, 0.36, 1.3], CRUST, 0.08);

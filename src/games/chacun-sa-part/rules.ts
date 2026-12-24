@@ -165,6 +165,37 @@ export function giveAll(state: State, piece: Piece): Gift {
   return { state: moved(state, { table: table.filter((one) => !given.includes(one)), plates: plates.map((plate, i) => [...plate, given[i]]) }) };
 }
 
+/** Whether every friend can be given a piece as long as this one, with `most` on each plate at the end. No list is made: a frame asks it. */
+function goesToAll({ board: { table, plates } }: State, length: number, more: number, most: number): boolean {
+  let count = more;
+  for (const piece of table) if (piece.length === length) count++;
+  if (count < plates.length) return false;
+  for (const plate of plates) {
+    let all = length;
+    for (const piece of plate) all += piece.length;
+    if (all > most) return false;
+  }
+  return true;
+}
+/** What `giveAll` accepts. */
+export const canGiveAll = (state: State, piece: Piece): boolean => state.step === 'share' && goesToAll(state, piece.length, 0, roomOf(pageOf(state)) * WHOLE);
+
+/** What helps to go on, with this piece. What is named can always be done, and never gives a friend too much. */
+export type Help = 'serve' | 'undo' | 'give' | 'one' | 'cut' | 'smaller' | 'write';
+export function helpOf(state: State, piece: Piece | null): Help {
+  if (state.step !== 'share') return 'write';
+  if (!piece) return 'serve';
+  const page = pageOf(state);
+  const share = shareOf(page);
+  const least = Math.min(...state.board.plates.map(sum));
+  if (state.board.plates.some((plate) => sum(plate) > share)) return 'undo';
+  if (goesToAll(state, piece.length, 0, share)) return 'give';
+  if (least + piece.length <= share) return 'one';
+  const parts = KNIVES[page.level].filter((one) => piece.length / one >= LEAST);
+  if (parts.some((one) => goesToAll(state, piece.length / one, one, share))) return 'cut';
+  return parts.length > 0 ? 'smaller' : 'undo';
+}
+
 /** The last piece that a friend received comes back to the table; null when there is none. */
 export function takeBack(state: State, friend: number): State | null {
   const { table, plates } = state.board;

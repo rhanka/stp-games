@@ -12,7 +12,7 @@ import { COATS, FOOD_TONES, FRIENDS, TONES } from './art';
 import {
   besideOf, drawnLength, guestFoot, type Lane, laneEnd, type Places, plateLane, rectOf, rowLane, shareLane, versusLane,
 } from './layout';
-import { type Food, HIGHEST, KNIVES, pageOf, roomOf, samePiece, shareOf, WHOLE } from './rules';
+import { canGiveAll, type Food, HIGHEST, KNIVES, pageOf, roomOf, samePiece, shareOf, WHOLE } from './rules';
 import { type Body, CALL, chosenOf, compares, firstLane, gazeOf, hopOf, isGlad, type Shown, widthOf, writes } from './scene';
 import { texts } from './texts';
 
@@ -107,21 +107,13 @@ function drawShareStep(r: Renderer, shown: Shown): void {
   LOOK.dim = state.past.length === 0;
   LOOK.called = false;
   drawBottom(r, shown, 'undo', texts.undo, focus?.kind === 'undo', pressed?.kind === 'undo', 'plain', 'back');
-  // Quiet until the food is cut in pieces enough for all.
-  LOOK.dim = !piece || !enough(shown);
+  // Quiet until there is a piece for each friend, and room for it on each plate.
+  LOOK.dim = !piece || !canGiveAll(state, piece);
   LOOK.called = shown.guided && !LOOK.dim && state.board.table.length === pageOf(state).guests.length;
   drawBottom(r, shown, 'all', texts.all, focus?.kind === 'all', pressed?.kind === 'all', 'plain', 'none');
   LOOK.dim = !empty;
   LOOK.called = false;
   drawBottom(r, shown, 'serve', texts.serve, focus?.kind === 'serve', pressed?.kind === 'serve', 'main', 'none');
-}
-/** Whether a piece as long as the chosen one can go to each friend. */
-export function enough(shown: Shown): boolean {
-  const piece = chosenOf(shown);
-  const { table } = shown.state.board;
-  let count = 0;
-  for (let i = 0; piece && i < table.length; i++) if (table[i].length === piece.length) count++;
-  return count >= pageOf(shown.state).guests.length;
 }
 const LOOK = { called: false, tone: 'plain' as 'plain' | 'main', icon: 'none' as 'none' | 'back', focused: false, pressed: false, dim: false, size: 17 };
 function drawBottom(r: Renderer, { places }: Shown, kind: 'undo' | 'all' | 'serve', label: string, focused: boolean, pressed: boolean, tone: 'plain' | 'main', icon: 'none' | 'back'): void {
