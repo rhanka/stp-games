@@ -3,7 +3,7 @@ import { advance, createRecordingRenderer, createTestContext, press, STEP, tap }
 import { createThinker, SLICES, type Level } from './computer';
 import type { GameInstance } from '../../core/contract';
 import module from './index';
-import { COLUMNS, drop, emptyBoard, isFull, landingRow, LINES, ROWS, winningCells, type Board, type Cell, type Player } from './rules';
+import { COLUMNS, drop, emptyBoard, isFull, landingRow, LINES, newRound, play, roundOf, ROWS, winningCells, type Board, type Cell, type Player } from './rules';
 import { toCard } from '../../shell/build/card';
 import { energyOf } from '../../shell/catalogue/organise';
 
@@ -250,4 +250,38 @@ describe.each(['2d', '3d'])('game in %s', (vue) => {
 
 it('is calm for the time limits', () => {
   expect(energyOf(toCard(module).meta)).toBe('calm');
+});
+
+describe('round', () => {
+  const WON = [0, 1, 0, 1, 0, 1, 0];
+
+  it('gives the turn to the other side, and keeps the moves', () => {
+    const round = play(newRound(2), 2, 3);
+    expect(round).toMatchObject({ moves: [3], turn: 1, end: null });
+  });
+
+  it.each([
+    ['the other side', newRound(), 2, 3, 'turn'],
+    ['a round that is over', roundOf(1, WON)!, 2, 3, 'over'],
+    ['a full column', roundOf(1, [0, 0, 0, 0, 0, 0])!, 1, 0, 'full'],
+    ...[-1, 7, 2.5, NaN, undefined as unknown as number].map((column) => [`column ${column}`, newRound(), 1, column, 'column'] as const),
+  ] as const)('refuses %s', (_, round, player, column, refusal) => {
+    expect(play(round, player, column)).toBe(refusal);
+  });
+
+  it('ends with the move that makes a line, not before', () => {
+    expect(roundOf(1, WON.slice(0, -1))!.end).toBeNull();
+    expect(roundOf(1, WON)!.end).toEqual({ kind: 'line', winner: 1, cells: expect.arrayContaining([14, 21, 28, 35]) });
+    expect(roundOf(2, WON)!.end).toMatchObject({ winner: 2 });
+  });
+
+  it('ends with the move that fills the grid', () => {
+    expect(roundOf(1, DRAWN_GAME.slice(0, -1))!.end).toBeNull();
+    expect(roundOf(1, DRAWN_GAME)!.end).toEqual({ kind: 'full' });
+  });
+
+  it('cannot be built from a move that does not count', () => {
+    expect(roundOf(1, [...WON, 2])).toBeNull();
+    expect(roundOf(1, [0, 9])).toBeNull();
+  });
 });

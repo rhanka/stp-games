@@ -165,6 +165,15 @@ r.calls;   // every drawing call
 
 A test speaks French. For English, load the modules again: `vi.resetModules()`, then `(await import('../../core/i18n')).speak('en')`, then `await import('./index')`.
 
+## Rooms, not open to players
+
+Two people, each on their own device. The site reaches none of this code: `src/duo/closed.test.ts`.
+
+- `src/core/net/contract.ts` is the contract with the service of the rooms, copied as it is: never edit it. A game gives its referee, a `RoomCode`, as
+  `room` in `src/games/<id>/online/room.ts`, with the language only: no clock, no chance, nothing later, 8,192 bytes at most.
+- `src/shell/build/rules.ts` puts these referees in one script of their own. `npm run build` does not make it.
+- `src/core/net/simulator.ts` is the service on a network with its own clock, for the unit tests: delay, losses, silence, cuts, rules that start again.
+
 ## 3D scene
 
 A game with a `render3d` is drawn in 3D. Its module gives the shared renderer: `scene: SceneRenderer`, from `../../gl3d/renderer`. The shell calls `render3d(r3)`, then `render(r)` over the scene, on the same canvas:
