@@ -181,4 +181,8 @@ export const VILLAGE: readonly Thing[] = [
   [1.7, -5.2, 0, mound(0.9)],
   [0.1, 3.5, 0, mound(0.7)],
   [1.9, 6.7, 0, mound(0.9)],
+  // Far on the left, where a phone held flat has room.
+  [-5.5, 1.9, 0.5, drawSledge],
+  [-5.6, -2.7, 0, drawLantern],
+  [-5.9, 0.6, 1, fir(0.9)],
 ];
