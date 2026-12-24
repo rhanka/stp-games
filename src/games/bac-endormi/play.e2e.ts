@@ -3,7 +3,7 @@ import { settled } from '../../../e2e/driver';
 import { ANSWER, TEST_LIMIT } from '../../../e2e/pace';
 import type { PlayFullRound } from '../../../e2e/play';
 
-/** The whole story: on the bank with the finger, with a stop in the middle, then on board with the keys. */
+/** The whole story: on the bank with the finger, with a stop at the oven, then on board with the keys, with a stop at the stern. */
 const play: PlayFullRound = async ({ page, start }) => {
   test.setTimeout(TEST_LIMIT);
   const panel = page.locator('.n-panel');
@@ -13,6 +13,18 @@ const play: PlayFullRound = async ({ page, start }) => {
   const look = async (name: string) => {
     await tap(name);
     await tap('Continuer');
+  };
+  /** Closes the page and opens the round again: what the next question needs has to come at once. */
+  const again = async (place: string) => {
+    await page.getByRole('button', { name: 'Pause', exact: true }).tap();
+    await page.reload();
+    const resume = page.getByRole('button', { name: 'Reprendre' });
+    await resume.waitFor({ timeout: ANSWER });
+    await settled(page);
+    await resume.tap({ timeout: ANSWER });
+    await expect(panel.locator('.n-place[aria-current]')).toHaveText(place, { timeout: ANSWER });
+    // The page gives the focus to the board one frame later: a key pressed before that would go to the board.
+    await expect(page.locator('.play-body canvas')).toBeFocused({ timeout: ANSWER });
   };
   await start();
   await tap('Courir au ponton');
@@ -31,13 +43,7 @@ const play: PlayFullRound = async ({ page, start }) => {
   await go('Le vieux four');
   await tap('Les gants du boulanger');
 
-  await page.getByRole('button', { name: 'Pause', exact: true }).tap();
-  await page.reload();
-  const resume = page.getByRole('button', { name: 'Reprendre' });
-  await resume.waitFor({ timeout: ANSWER });
-  await settled(page);
-  await resume.tap({ timeout: ANSWER });
-  await expect(panel.locator('.n-place[aria-current]')).toHaveText('Le vieux four', { timeout: ANSWER });
+  await again('Le vieux four');
 
   for (const thing of [/manivelle/i, /cheville/i]) await panel.locator('.n-thing', { hasText: thing }).tap();
   await tap('Le mât');
@@ -67,6 +73,7 @@ const play: PlayFullRound = async ({ page, start }) => {
   await press('Lili et sa flûte');
   await press('Essayer');
   await press('L’arrière du bac');
+  await again('L’arrière du bac');
   await press('La cloche');
   for (const stroke of ['DOOONG', 'ding', 'ding', 'DOOONG']) await press(stroke);
   await press('Essayer');

@@ -252,12 +252,12 @@
 .n-places {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 .375rem;
+  gap: 0 .25rem;
 }
 
 .n-panel .n-place {
   flex: 1 0 auto;
-  padding: .25rem .625rem;
+  padding: .25rem .5rem;
   border-color: transparent;
   background: none;
   color: var(--n-soft);
@@ -523,22 +523,6 @@
   color: var(--n-soft);
 }
 
-/* Dials: a drum with its light in the middle */
-
-.n-dials {
-  display: flex;
-  justify-content: center;
-  gap: .625rem;
-}
-
-.n-dial {
-  display: grid;
-  flex: 0 1 7rem;
-  gap: .375rem;
-  min-width: 0;
-  text-align: center;
-}
-
 .n-slot {
   display: grid;
   place-items: center;
@@ -548,239 +532,9 @@
   line-height: 1.2;
 }
 
-.n-wheel {
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  border: 1px solid #000;
-  border-radius: .5rem;
-  background: linear-gradient(#1a1712, #8a7350 30%, #d9c294 50%, #8a7350 70%, #1a1712);
-  color: #1c1406;
-  line-height: 1.2;
-  cursor: ns-resize;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.n-wheel strong {
-  font-size: 2.25rem;
-}
-
-.n-wheel span {
-  opacity: .55;
-}
-
-.n-order {
-  display: grid;
-  gap: .375rem;
-}
-
-.n-order li {
-  display: flex;
-  align-items: center;
-  gap: .625rem;
-  padding: .25rem .25rem .25rem .75rem;
-  border: 1px solid var(--n-line);
-  border-radius: .625rem;
-  background: var(--n-raised);
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.n-order li > span {
-  flex: 1;
-}
-
-.n-order button {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-}
-
 .n-beats,
 .n-sheet-gesture:not(.n-look, .n-search) {
   text-align: center;
-}
-
-.n-beats ol,
-.n-notes {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .875rem;
-  height: 4.5rem;
-}
-
-.n-beats li,
-.n-notes li {
-  width: 1.375rem;
-  height: 1.375rem;
-  border: 2px dashed var(--n-soft);
-  border-radius: 50%;
-}
-
-:is(.n-beats, .n-notes) .n-tone {
-  flex: none;
-  width: 1.375rem;
-  height: 1.375rem;
-  border: 0;
-  border-radius: 50%;
-  background: var(--n-lamp);
-}
-
-:is(.n-beats, .n-notes) .n-long {
-  width: 3.5rem;
-  height: 3.5rem;
-}
-
-:is(.n-beats, .n-notes) .n-rest {
-  background: none;
-}
-
-/* Three tubes: the longest one sings the lowest. */
-:is(.n-beats, .n-notes) :is(.n-low, .n-middle, .n-high) {
-  width: 1rem;
-  height: 4rem;
-  border-radius: .25rem;
-  background: linear-gradient(90deg, #ffe2a3, var(--n-lamp) 40%, #8a5f2a);
-}
-
-:is(.n-beats, .n-notes) .n-middle {
-  height: 2.625rem;
-}
-
-:is(.n-beats, .n-notes) .n-high {
-  height: 1.375rem;
-}
-
-.n-options .n-tone {
-  scale: .5;
-  margin: -1rem -.25rem;
-}
-
-/* What a light does, seen and not heard: nothing tells the order before it shines. */
-.n-watch .n-tone {
-  width: 1.375rem;
-  height: 1.375rem;
-}
-
-/* Discs and taps, turned by a finger */
-.n-discs {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: .75rem 1rem;
-}
-
-.n-disc {
-  display: grid;
-  flex: 0 1 9.5rem;
-  justify-items: center;
-  gap: .25rem;
-  min-width: 0;
-  text-align: center;
-  line-height: 1.25;
-}
-
-.n-taps .n-disc {
-  flex-basis: 7rem;
-}
-
-@media (max-aspect-ratio: 1/1) {
-  .n-taps .n-disc {
-    flex-basis: calc(50% - 1rem);
-  }
-
-  .n-taps .n-face {
-    max-width: 7.5rem;
-  }
-}
-
-.n-disc strong {
-  min-height: 2.5em;
-  font-size: 1rem;
-}
-
-/* What the open taps leave. */
-.n-level {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .75rem;
-  margin: 0;
-  font-weight: 700;
-}
-
-.n-level span {
-  display: flex;
-  gap: .1875rem;
-}
-
-.n-level i {
-  width: .75rem;
-  height: 1rem;
-  border: 1px solid #5da5dc;
-  border-radius: .1875rem;
-}
-
-.n-level .n-full {
-  background: #5da5dc;
-}
-
-.n-face {
-  width: 100%;
-  max-width: 9.5rem;
-  border-radius: 50%;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.n-face svg {
-  display: block;
-  overflow: visible;
-}
-
-.n-rim {
-  fill: #3a2b17;
-  stroke: #c99a4b;
-  stroke-width: 3;
-}
-
-.n-drum {
-  fill: #ddc596;
-}
-
-.n-mark,
-.n-handle {
-  fill: none;
-  stroke: #2a1c0c;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.n-taps .n-drum {
-  fill: var(--n-raised);
-}
-
-.n-handle {
-  stroke: #e08a5a;
-  stroke-width: 1.8;
-}
-
-.n-pin {
-  fill: #e0444c;
-}
-
-.n-notes li {
-  opacity: .4;
-}
-
-.n-notes .n-now {
-  opacity: 1;
 }
 
 .n-options {
@@ -788,12 +542,6 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: .625rem;
-}
-
-.n-panel .n-ring {
-  min-width: 7rem;
-  min-height: 4rem;
-  font-size: 1.25rem;
 }
 
 .n-panel .n-option {
@@ -828,56 +576,7 @@
   gap: .625rem;
 }
 
-/* Gestures */
-
-.n-crank {
-  align-self: center;
-  width: min(60vw, 34dvh, 17rem);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  cursor: grab;
-  touch-action: none;
-}
-
-.n-crank svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.n-rim {
-  fill: #0a0e16;
-  stroke: #3a4356;
-  stroke-width: 6;
-}
-
-.n-way {
-  fill: none;
-  stroke: var(--n-lamp);
-  stroke-width: 6;
-}
-
-.n-drum {
-  fill: #5c4730;
-  stroke: #2b2014;
-  stroke-width: 3;
-}
-
-.n-arm {
-  stroke: #aab4c4;
-  stroke-width: 7;
-  stroke-linecap: round;
-}
-
-.n-square {
-  fill: #d6dde8;
-}
-
-.n-knob {
-  fill: #c58a4c;
-  stroke: #ffe1ac;
-  stroke-width: 1.5;
-}
+/* Gestures: what they share. Each has its own file in gestures/. */
 
 .n-count {
   color: var(--n-lamp);
@@ -1111,10 +810,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .n-taps .n-settles {
-    transition: transform .18s ease-out;
-  }
-
   .n-words > * {
     animation: n-come .35s ease-out backwards;
   }
@@ -1172,6 +867,28 @@
   0%,
   100% {
     visibility: visible;
+  }
+}
+
+/* A page with a single way on: its button stays in sight at the foot of a long text, which scrolls behind it. On a screen held flat, a way on that
+   has its place in the picture is there already. Not with a very large text, which needs all the room. */
+@media (min-width: 18.01em) and (max-aspect-ratio: 1/1), (min-height: 16.01em) and (max-height: 27em) and (min-aspect-ratio: 6/5) {
+  .n-told + .n-steps:has(> :only-child) {
+    position: sticky;
+    bottom: -.75rem;
+    margin: -.5rem 0 -.75rem;
+    padding: 1rem 0 .75rem;
+    background: linear-gradient(transparent, var(--n-foot, var(--n-solid)) 1rem);
+  }
+}
+
+@media (min-width: 18.01em) and (max-aspect-ratio: 1/1) {
+  .n-told + .n-spots:last-child:has(> :only-child) {
+    position: sticky;
+    bottom: -.75rem;
+    margin: -.5rem 0 -.75rem;
+    padding: 1rem 0 .75rem;
+    background: linear-gradient(transparent, var(--n-solid) 1rem);
   }
 }
 
@@ -1243,18 +960,6 @@
     white-space: normal;
   }
 
-  .n-dials {
-    gap: .25rem;
-  }
-
-  .n-dial {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .n-dials .n-slot {
-    font-size: max(.5rem, 4.4vw);
-  }
-
   .n-panel .n-penalty {
     font-size: 1.125rem;
     white-space: nowrap;
@@ -1262,10 +967,6 @@
 
   .n-sheet footer {
     position: static;
-  }
-
-  .n-order li {
-    flex-wrap: wrap;
   }
 }
 
@@ -1312,6 +1013,7 @@
   }
 
   .n-body {
+    --n-foot: var(--n-glass);
     flex: 1;
     align-self: end;
     width: calc(36vw - .75rem);

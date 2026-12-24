@@ -11,7 +11,8 @@
 | `check.ts` | the proof that a scenario can be finished, and that its length is the one announced |
 | `texts.ts` | the sentences of the engine, in both languages |
 | `game.ts` | `narrativeGame`: a scenario and its pictures become a game |
-| `Panel.tsx`, `narrative.css` | the texts and the controls, over the picture or under it |
+| `Panel.tsx`, `narrative.css` | the texts and the plain controls, over the picture or under it |
+| `gestures/`, `parts.tsx` | one file for each gesture and each control of a question, and what they share with the panel |
 | `picture.ts`, `paint.ts` | what a title draws, and shared tools: skies, water, planks, lights |
 
 The kind `adventure` is in the format and in the proof of the scenario. Its rooms and the proof of its walk are not written yet.
@@ -86,13 +87,14 @@ interface Scene {
 }
 
 /** Negative conditions exist here only: they change what is told, never what can be done. */
-interface Paragraph extends Text { when?: Condition; unless?: Condition; by?: string }
+interface Paragraph extends Text { when?: Condition; unless?: Condition; by?: string; air?: string }
 
 interface Step {
   id: string;
   label: Text;                   // the name of the spot, or the words of the choice
   needs?: Condition;
   locked?: Text;                 // shown while `needs` does not hold; without it, the step is hidden
+  air?: string; still?: Text;    // done only under this weather, and what is said under the others: see "The weathers"
   with?: string;                 // said to this person, wherever this person stands
   choice?: string;               // the steps with this name are answers to one question: doing one hides the others
   uses?: string[];               // things to bring from the bag; two or more for a step of the bag. With `with`: a present, not a puzzle
@@ -179,6 +181,12 @@ A step of the first escape game, with its question (shortened):
 A lock takes several slots, options of its own for each slot, and other right answers in `also`. An option that is a fact is offered only once the player
 knows it, so the list of options never tells what remains to be found.
 
+### Two levels
+
+A step can have `easy`, with its own `ask`, `hints` or `wrong`, and a fact its own `text`: they take the place of the usual ones when the player chooses the easy level. The page of the
+game then offers « Niveau », « Moyen » by default. The places and the steps are the same at both levels, so that a saved round reads either. `check` proves the two stories, and starts what
+it says of the second one with `easy level:`.
+
 ### The part `play`
 
 What the screen adds to the texts. The proof of the way does not depend on it.
@@ -216,10 +224,24 @@ A `Move` has a `kind`, and members for the page. `gesture`, `parts`, `sees` and 
 | `move`, `how: 'throw'` | a thing pulled back like a sling, then let go; a miss is free and shows the whole way | the same |
 | `listen` | a sequence, heard and shown | `notes`: `long`, `short`, `low`, `middle`, `high`, `rest`; `watch` for a light, without a sound |
 
+A title names the gestures and the controls that its story needs in its own `gestures.ts`, one import for each: a game never loads those of another. `checkPictures` compares the list with the
+story. A new gesture is a file of `src/narrative/gestures/`: a component for a sheet, or a `Playing` (`parts.tsx`) for what is done in the picture itself.
+
 A move without these members is played with the plain control: one button. So a scenario can name a gesture that is not drawn yet. Each gesture works with a finger and with the
 keyboard, and has no price. After a thing is brought, only a mechanism to turn.
 
 Two steps can share one place of a picture, the same object in `spots`: the last one that is open is shown.
+
+### The weathers
+
+`play.airs` names facts of the type `memory` that the player can open in the whole house, one at a time, as often as wanted. A step with `air` is done only while that one is open, and says `still` under
+the others; a paragraph with `air` is told only then. The open one is in the saved position.
+
+Nothing is closed by it. A weather that the player has is never lost, and to change it is free, so **to own one is to reach all that it shows**: the proof reads `air` as one more thing in `needs`, and keeps
+its form. A step may wait for one weather only: two could never be open together.
+
+The page has a row of buttons for the weathers that the player has, and a picture reads the open one in `see.air`. The look `trace` joins
+the options of a question in one line, from point to point (`at`); `overlay` slides and turns a sheet over another, drawn by the title itself; `move` with `how: 'wipe'` rubs until each of `finds` is seen. A story whose pictures are not all here has `draft: true` in its metadata: it opens by its address only.
 
 ## What is loaded
 
@@ -227,6 +249,8 @@ The page loads a story in one language. The first file holds the engine, the fir
 asked for while the round goes, kept offline with the app, and has the limit of a part, 15 kB for each file.
 
 - `src/games/<id>/later.ts` exports by default pictures that the round can do without for a moment. The texts say all that they show.
+- `src/games/<id>/laterGestures.ts`, beside it and with `hasMoreGestures`, exports by default the gestures and the controls of the places further on. The first question that needs one
+  waits for it, with the clock stopped. When they cannot come, a question has the plain control, and a gesture is told in words.
 - With `play.page`, the build cuts the story at the step that leads to the first page (`cutStory` in `src/shell/build/stories.ts`). The texts that nobody can read
   before that step are in a second file. If it is not there in time, the round and its clock wait, and the page says so.
 
@@ -335,7 +359,7 @@ interface Picture {
 interface Seen { has(id: string): boolean; time: number } // seconds since the scene opened; 60 with reduced motion
 ```
 
-**A title** is a directory of `src/games/`: `scenario.json`, `pictures.ts`, and an `index.ts` that calls `narrativeGame`. The line `import scenario from './scenario.json' with { type: 'json' };`
+**A title** is a directory of `src/games/`: `scenario.json`, `pictures.ts`, `gestures.ts`, and an `index.ts` that calls `narrativeGame`. The line `import scenario from './scenario.json' with { type: 'json' };`
 is read by the build: the page then loads the story in one language, before the code of the game (`src/shell/build/stories.ts`, `src/shell/games.ts`). Both languages are kept offline and count in
 the weight of the game.
 

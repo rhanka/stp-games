@@ -1,0 +1,53 @@
+/* A drum with its light in the middle */
+
+.n-dials {
+  display: flex;
+  justify-content: center;
+  gap: .625rem;
+}
+
+.n-dial {
+  display: grid;
+  flex: 0 1 7rem;
+  gap: .375rem;
+  min-width: 0;
+  text-align: center;
+}
+
+.n-wheel {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid #000;
+  border-radius: .5rem;
+  background: linear-gradient(#1a1712, #8a7350 30%, #d9c294 50%, #8a7350 70%, #1a1712);
+  color: #1c1406;
+  line-height: 1.2;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.n-wheel strong {
+  font-size: 2.25rem;
+}
+
+.n-wheel span {
+  opacity: .55;
+}
+
+/* Very large text on a narrow screen: narrative.css. */
+@media (max-width: 18em) and (max-aspect-ratio: 1/1) {
+  .n-dials {
+    gap: .25rem;
+  }
+
+  .n-dial {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .n-dials .n-slot {
+    font-size: max(.5rem, 4.4vw);
+  }
+}

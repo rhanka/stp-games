@@ -7,15 +7,21 @@ import { createSession, type Session } from '../core/session';
 import { advance, createRecordingRenderer, createTestContext } from '../core/testing';
 import { all, click, installPage, page } from '../shell/testPage';
 import type { Table } from './game';
+import type { Gestures } from './parts';
 import { SAMPLE } from './testing';
 
 installPage();
 const { narrativeGame } = await import('./game');
+const [{ Beats }, { Dials }, { Discs }, { light }, { Listen }, { Order }, { reach }, { throwing }, { Turn }] = await Promise.all([
+  import('./gestures/Beats'), import('./gestures/Dials'), import('./gestures/Discs'), import('./gestures/light'), import('./gestures/Listen'), import('./gestures/Order'),
+  import('./gestures/reach'), import('./gestures/throw'), import('./gestures/Turn'),
+]);
+const gestures: Gestures = { turn: Turn, listen: Listen, light, reach, throw: throwing, dials: Dials, discs: Discs, order: Order, beats: Beats };
 const { BESIDE, fieldIn, frameIn, LITTLE, SAFE, VIEW } = await import('./picture');
 const root = page.root as unknown as Element;
 afterEach(() => render(null, root));
 
-const module = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario: SAMPLE, pictures: {} });
+const module = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario: SAMPLE, gestures, pictures: {} });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 const untied = (text: string) => text.replaceAll('\u00a0', ' ').replaceAll('\u202f', ' ');
 const shown = () => untied(page.root.textContent);
@@ -198,7 +204,7 @@ it('shows a new text from its first line', async () => {
 
 it.each(['reach', 'throw'] as const)('goes on in words when the picture of a gesture cannot come: %s', async (how) => {
   const mur = { kind: 'move', how, picture: 'cour', alt: { fr: 'Un mur.', en: 'A wall.' }, text: { fr: 'Vas-y.', en: 'Go.' }, from: { x: 20, y: 66 }, finds: [{ x: 75, y: 42, name: { fr: 'Pris', en: 'Held' } }] };
-  const made = { ...narrativeGame({ meta: { id: 'essai', learning: '' }, pictures: {}, scenario: changed({ mur }) }), later: async () => { throw new Error('offline'); } };
+  const made = { ...narrativeGame({ meta: { id: 'essai', learning: '' }, gestures, pictures: {}, scenario: changed({ mur }) }), later: async () => { throw new Error('offline'); } };
   await open({}, undefined, made as unknown as GameModule);
   await press(name('sortir'));
   await press('La cour');
@@ -224,7 +230,7 @@ it('shows the price of a hint before it, and each rung alone', async () => {
 });
 
 it('refuses a picture of the catalogue that no player can reach', () => {
-  expect(() => narrativeGame({ meta: { id: 'x', learning: '' }, scenario: SAMPLE, pictures: {}, cover: ['monter'] })).toThrow('monter');
+  expect(() => narrativeGame({ meta: { id: 'x', learning: '' }, scenario: SAMPLE, gestures, pictures: {}, cover: ['monter'] })).toThrow('monter');
 });
 
 it('draws without its pictures, and takes a finger anywhere', () => {
@@ -246,7 +252,7 @@ const changed = (moves: object, play: object = {}, change = (_story: typeof SAMP
 it('waits for the second part of a story, says when it cannot come, and asks again', async () => {
   let isThere = false;
   const story = changed({}, { cut: ['bois'] }, (one) => { (one.scenes[3].text[0] as unknown as Record<string, unknown>).fr = 0; });
-  const made = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario: story, pictures: {} });
+  const made = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario: story, gestures, pictures: {} });
   const later = async () => {
     if (!isThere) throw new Error('offline');
     tell('essai/rest', ['La caisse est revenue.']);
@@ -269,7 +275,7 @@ it('waits for the second part of a story, says when it cannot come, and asks aga
 it('moves a thing to its place, and throws another, by the keys alone', async () => {
   const spot = { picture: 'cour', alt: { fr: 'Un mur.', en: 'A wall.' }, text: { fr: 'Vas-y.', en: 'Go.' } };
   const made = narrativeGame({
-    meta: { id: 'essai', learning: '' }, pictures: {},
+    meta: { id: 'essai', learning: '' }, gestures, pictures: {},
     scenario: changed({
       bois: { kind: 'move', how: 'reach', ...spot, from: { x: 30, y: 24 }, finds: [{ x: 40, y: 24, name: { fr: 'Pris', en: 'Held' } }] },
       mur: { kind: 'move', how: 'throw', ...spot, from: { x: 20, y: 66 }, finds: [{ x: 75, y: 42, name: { fr: 'Attrapé', en: 'Caught' } }] },
@@ -315,7 +321,7 @@ it('finds under a finger the same thing in a wide box as in its own', async () =
   const pictures = { [SAMPLE.scenes[0].picture ?? '']: { draw: () => {}, spots: { [step.id]: spot } } };
   const scenario = { ...SAMPLE, scenes: SAMPLE.scenes.map((scene, i) => (i ? scene : { ...scene, picture: scene.picture ?? '' })) };
   const touchedAt = (shape: { width: number; height: number; wide: boolean }, x: number, y: number) => {
-    const { create } = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario, pictures });
+    const { create } = narrativeGame({ meta: { id: 'essai', learning: '' }, scenario, gestures, pictures });
     const game = create(createTestContext()) as ReturnType<typeof create> & { table: Table };
     game.fit!({ ...shape, over: { left: 0, right: 0 } });
     const before = game.table.said.peek().turn;
@@ -327,4 +333,114 @@ it('finds under a finger the same thing in a wide box as in its own', async () =
   // 1280 x 720: the picture is 1.203 times larger, and as wide as the box.
   expect(touchedAt({ width: 433, height: 240, wide: true }, 230 * 1.203, 120 + (95 - 120) * 1.203)).toBe(true);
   expect(touchedAt({ width: 433, height: 240, wide: true }, 60, 200)).toBe(false);
+});
+
+it.each(['mur', 'porte', 'ecouter'])('tells a gesture in words, with a way on, when no file of the title has it: %s', async (id) => {
+  const wall = { picture: 'cour', alt: { fr: 'Un mur.', en: 'A wall.' }, text: { fr: 'Vas-y.', en: 'Go.' } };
+  const moves = { mur: { kind: 'move', ...wall, finds: [{ x: 75, y: 42, name: { fr: 'Pris', en: 'Held' } }] }, porte: { kind: 'set', text: wall.text, right: { turns: 2 } }, ecouter: { kind: 'listen', text: wall.text, notes: ['long'] } };
+  const made = narrativeGame({ meta: { id: 'essai', learning: '' }, gestures: {}, pictures: {}, scenario: changed({ bois: moves[id as keyof typeof moves] }) });
+  const { game } = await open({}, undefined, made);
+  const { table } = game as typeof game & { table: Table };
+  await press(name('sortir'));
+  await press(name('bois'));
+  expect(shown()).toContain('Vas-y.');
+  if (id === 'mur') expect(shown()).toContain('Un mur.');
+  expect(table.play.value.log).not.toContain('bois');
+  await press('Continuer');
+  expect(table.play.value.log).toContain('bois');
+  expect(all('section').some((one) => one.getAttribute('role') === 'dialog')).toBe(false);
+});
+
+it('goes on without the gestures that a title promised and did not bring, and shows those that come under an open sheet', async () => {
+  let isThere = false;
+  const { turn, ...others } = gestures;
+  const bois = { kind: 'set', text: { fr: 'Vas-y.', en: 'Go.' }, right: { turns: 2 } };
+  const make = (id: string) => ({ ...narrativeGame({ meta: { id, learning: '' }, gestures: others, hasMoreGestures: true, pictures: {}, scenario: changed({ bois }) }), later: async () => {
+    if (!isThere) throw new Error('offline');
+    return {};
+  } });
+  const { game } = await open({}, undefined, make('avec'));
+  const { table } = game as typeof game & { table: Table };
+  await press(name('sortir'));
+  await press(name('bois'));
+  expect(shown()).toContain('Continuer');
+  isThere = true;
+  tell('avec/gestures', { turn });
+  table.bring();
+  await settle();
+  expect(shown()).toContain('Tourner');
+  render(null, root);
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { game: without } = await open({}, undefined, make('sans'));
+  await settle();
+  expect((without as typeof without & { table: Table }).table.lacks.value).toBe(false);
+  expect(quiet).toHaveBeenCalledOnce();
+  quiet.mockRestore();
+});
+
+it('tells what the taps leave with the plain control too', async () => {
+  const code = { kind: 'code', control: 'taps', weighs: { full: 9, of: { 'nb-lunes': 4, 'nb-coups': 3 } } };
+  const { game } = await open({}, undefined, narrativeGame({ meta: { id: 'essai', learning: '' }, gestures: {}, pictures: {}, scenario: changed({ code }) }));
+  const { table } = game as typeof game & { table: Table };
+  const step = SAMPLE.scenes.flatMap(({ steps = [] }) => steps).find((one) => one.id === 'code')!;
+  table.play.value = { ...table.play.value, log: [...table.play.value.log, 'cour', 'mur', 'cave', 'ecouter'], at: 'cave' };
+  table.sheet.value = { kind: 'ask', step };
+  await settle();
+  expect(shown()).toContain('9 t');
+});
+
+it.each([true, false])('holds a question until its control has come, with the clock stopped, and gives the plain one only when it cannot: %s', async (comes) => {
+  let end = (_comes: boolean) => {};
+  const coming = new Promise<boolean>((resolve) => { end = resolve; });
+  const { dials, ...others } = gestures;
+  const id = comes ? 'vient' : 'manque';
+  const made = { ...narrativeGame({ meta: { id, learning: '' }, gestures: others, hasMoreGestures: true, pictures: {}, scenario: SAMPLE }), later: async () => {
+    if (!await coming) throw new Error('offline');
+    tell(`${id}/gestures`, { dials });
+    return {};
+  } };
+  const { session, game } = await open({}, undefined, made);
+  const { table } = game as typeof game & { table: Table };
+  table.play.value = { ...table.play.value, log: [...table.play.value.log, 'cour', 'mur', 'cave', 'ecouter'], at: 'cave' };
+  table.sheet.value = { kind: 'ask', step: SAMPLE.scenes.flatMap(({ steps = [] }) => steps).find((one) => one.id === 'code')! };
+  await settle();
+  expect(shown()).toContain('La suite arrive');
+  const { count } = game.chapter!.value;
+  for (let i = 0; i < 60 * 3; i++) session.tick(1 / 60);
+  expect(game.chapter!.value.count).toBe(count);
+  end(comes);
+  await settle();
+  await settle();
+  expect(shown()).toContain('Des lunes, des coups.');
+  expect(all('div').some((one) => one.getAttribute('class') === 'n-dials')).toBe(comes);
+  expect(all('div').some((one) => one.getAttribute('class') === 'n-options')).toBe(!comes);
+});
+
+it('stops the clock too while a gesture made in the picture is on its way', async () => {
+  let end = () => {};
+  const coming = new Promise<void>((resolve) => { end = resolve; });
+  const { light, ...others } = gestures;
+  const made = { ...narrativeGame({ meta: { id: 'lueur', learning: '' }, gestures: others, hasMoreGestures: true, pictures: {}, scenario: SAMPLE }), later: async () => {
+    await coming;
+    tell('lueur/gestures', { light });
+    return {};
+  } };
+  const { session, game } = await open({}, undefined, made);
+  await press(name('sortir'));
+  await press(name('bois'));
+  await press('La cour');
+  await press(name('mur'));
+  expect(shown()).toContain('La suite arrive');
+  const { count } = game.chapter!.value;
+  for (let i = 0; i < 60 * 3; i++) session.tick(1 / 60);
+  expect(game.chapter!.value.count).toBe(count);
+  end();
+  await settle();
+  await settle();
+  expect(shown()).toContain('0 sur');
+});
+
+it('keeps an hour on one line', async () => {
+  const { say } = await import('./parts');
+  expect(say({ fr: 'À 11 h, puis à 23 h 05 : 11 heures.', en: '' })).toBe('À 11\u00a0h, puis à 23\u00a0h\u00a005\u00a0: 11 heures.');
 });

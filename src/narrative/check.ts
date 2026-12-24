@@ -6,11 +6,11 @@ import { LANGUAGES } from '../core/i18n';
 import { clockOf, isTimed } from './clock';
 import type { Answer, Condition, Paragraph, Question, Rule, Scenario, Scene, Step } from './format';
 import { gestureOf, turnsOf } from './moves';
-import { broken, holds, isPuzzle, shownOf as shown } from './rules';
+import { broken, easier, holds, isPuzzle, shownOf as shown } from './rules';
 import { textsOf } from './texts';
 
 const KINDS = ['escape', 'investigation', 'story', 'adventure'];
-const LOOKS = ['dials', 'pick', 'order', 'beats', 'sentence', 'plan'];
+const LOOKS = ['dials', 'pick', 'order', 'beats', 'sentence', 'plan', 'trace', 'overlay'];
 const FACT_TYPES = ['thing', 'clue', 'memory'];
 const SIGNS = ['leaf', 'star', 'boat', 'key', 'moon', 'fish', 'bell', 'cloud'];
 /** Limits by age, for the longer language: see "Size of a page" in ENGINE.md. The last line whose age is reached applies. */
@@ -70,7 +70,8 @@ function model(scenario: Scenario) {
   const chosen = (ask: Question | undefined) => (ask ? Object.values(ask.answer).filter((option) => option in facts) : []);
   /** What a step asks for. With `guess`, a lucky answer needs no clue. */
   const wants = (step: Step, guess: boolean): Condition => [
-    ...list(step.needs), ...list(step.uses), ...chosen(step.ask), ...(guess ? [] : list(step.ask?.from)),
+    // A weather is changed at will and lost never: to own it is to be able to open it, whatever is open now.
+    ...list(step.needs), ...list(step.uses), ...(step.air ? [step.air] : []), ...chosen(step.ask), ...(guess ? [] : list(step.ask?.from)),
   ];
   const brings = (step: Step) => [step.id, ...list(step.gives)];
   const arrives = (scene: Scene) => [scene.id, ...list(scene.gives)];
@@ -85,7 +86,7 @@ function model(scenario: Scenario) {
   const read = new Set([
     ...useful,
     ...[...scenario.scenes.flatMap((scene) => list(scene.text)), ...steps.flatMap(({ step }) => list(step.reply)), ...list(scenario.people).flatMap((one) => list(one.says))]
-      .flatMap((paragraph) => [...idsOf(paragraph.when), ...idsOf(paragraph.unless)]),
+      .flatMap((paragraph) => [...idsOf(paragraph.when), ...idsOf(paragraph.unless), ...(paragraph.air ? [paragraph.air] : [])]),
     ...list(scenario.quests).flatMap((quest) => [...idsOf(quest.start), ...idsOf(quest.done)]),
     ...Object.values(facts).flatMap((fact) => fact.until ?? []),
     ...steps.flatMap(({ step }) => list(step.ask?.slots).flatMap((slot) => slot.options ?? list(step.ask!.options))),
@@ -203,7 +204,8 @@ function views(m: Model, start: Start, scene: Scene) {
     const refused = read.filter((id) => !truths.has(id));
     const possible = () => answers(m, read).some((others) => explore(m, start, { guess: true, refused: new Set([...refused, ...others]) }).states
       .some(({ at, all }) => m.zoneOf(at) === m.zoneOf(scene.id) && [scene.id, ...truths].every((id) => all.has(id))));
-    if (!read.length || possible()) found.push(shown(scene.text, truths));
+    // Under each weather, and under none.
+    if (!read.length || possible()) for (const air of [null, ...new Set(list(scene.text).flatMap((paragraph) => paragraph.air ?? []))]) found.push(shown(scene.text, truths, air));
   }
   return found;
 }
@@ -289,7 +291,7 @@ function checkTexts(scenario: Scenario, errors: string[]) {
       if (value !== value.trim() || /\s{2}/.test(value)) errors.push(`${key}: spaces to remove in ${language}`);
       if (/['"]/.test(value)) errors.push(`${key}: straight quote in ${language}`);
       const length = words(value);
-      if (/\.(text|reply|says|hints|wrong|rule|ask|closed|gesture)(\.\w+)?$/.test(key) && length > limit.paragraph) errors.push(`${key}: ${length} words in ${language}, ${limit.paragraph} at most`);
+      if (/\.(text|reply|says|hints|wrong|locked|still|rule|ask|closed|gesture)(\.\w+)?$/.test(key) && length > limit.paragraph) errors.push(`${key}: ${length} words in ${language}, ${limit.paragraph} at most`);
     }
   }
   return limit;
@@ -316,6 +318,8 @@ function checkStructure(scenario: Scenario, errors: string[]) {
     if (!kinds.includes(seen.get(id) ?? '')) errors.push(`${where}: "${id}" is not a ${kinds.join(', a ')}`);
   };
   const truth = ['fact', 'scene', 'step'];
+  const airs = list(scenario.play?.airs);
+  for (const id of airs) if (scenario.facts?.[id]?.type !== 'memory' || !scenario.facts[id].name) errors.push(`play: the weather "${id}" is a memory with a name`);
   const condition = (value: Condition | undefined, where: string) => {
     for (const part of list(value)) {
       if (typeof part === 'string') expect(part, truth, where);
@@ -327,6 +331,7 @@ function checkStructure(scenario: Scenario, errors: string[]) {
     condition(paragraph.when, `${where}.${at}`);
     condition(paragraph.unless, `${where}.${at}`);
     if (paragraph.by) expect(paragraph.by, ['person'], `${where}.${at}`);
+    if (paragraph.air && !airs.includes(paragraph.air)) errors.push(`${where}.${at}: "${paragraph.air}" is not a weather`);
   });
 
   if (scenario.format !== 1) errors.push('format: 1 is the only one');
@@ -380,6 +385,8 @@ function checkStructure(scenario: Scenario, errors: string[]) {
     if (step.to) expect(step.to, ['scene'], step.id);
     if (step.with) expect(step.with, ['person'], step.id);
     if (step.locked && !step.needs) errors.push(`${step.id}: locked without needs`);
+    if (step.air && !airs.includes(step.air)) errors.push(`${step.id}: "${step.air}" is not a weather`);
+    if (Boolean(step.air) !== Boolean(step.still)) errors.push(`${step.id}: a step under a weather says something under the others`);
     if (step.sign && !SIGNS.includes(step.sign)) errors.push(`${step.id}: unknown sign`);
     for (const id of list(step.uses)) if (scenario.facts?.[id]?.type !== 'thing') errors.push(`${step.id}: "${id}" is not a thing to use`);
     if (isPuzzle(step)) {
@@ -390,6 +397,8 @@ function checkStructure(scenario: Scenario, errors: string[]) {
     if (step.ask) checkQuestion(step.id, step.ask, seen, errors);
   }
   for (const step of list(scenario.bag)) if (list(step.uses).length < 2) errors.push(`${step.id}: a step of the bag puts two things together`);
+  for (const step of list(scenario.bag)) if (step.air) errors.push(`${step.id}: a step of the bag waits for no weather`);
+  for (const step of list(scenario.bag)) if (gestureOf(scenario, step)) errors.push(`${step.id}: a step of the bag has no gesture, it is done as soon as the things are together`);
   checkStaging(scenario, steps, seen, errors);
   return steps;
 }
@@ -413,7 +422,7 @@ function checkStaging({ play, scenes, chapters }: Scenario, steps: readonly Step
     if (move.notes && !(move.notes.length >= 1 && move.notes.length <= 12)) errors.push(`${id}: one to twelve notes`);
     if (move.finds && (!move.finds.length || move.finds.some(({ x, y }) => !(x >= 5 && x <= 95 && y >= 5 && y <= 95)))) errors.push(`${id}: a thing to find is missing or out of the picture`);
     if (step?.uses && ((move.picture && !move.how) || move.notes)) errors.push(`${id}: after a thing is brought, only a mechanism to turn or a place to reach`);
-    if (move.how && (move.finds?.length !== 1 || (move.how === 'throw' && !move.from))) errors.push(`${id}: one place to reach, and where the throw starts`);
+    if (move.how && move.how !== 'wipe' && (move.finds?.length !== 1 || (move.how === 'throw' && !move.from))) errors.push(`${id}: one place to reach, and where the throw starts`);
     if (move.tones && move.tones.length !== step?.ask?.options?.length) errors.push(`${id}: a tone for each option`);
     if (move.control && step?.ask?.look !== 'dials') errors.push(`${id}: only dials have another control`);
   }
@@ -422,6 +431,7 @@ function checkStaging({ play, scenes, chapters }: Scenario, steps: readonly Step
 function checkQuestion(id: string, ask: Question, seen: ReadonlyMap<string, string>, errors: string[]): void {
   const say = (text: string): void => void errors.push(`${id}: ${text}`);
   if (!LOOKS.includes(ask.look)) say('unknown look');
+  if (ask.look === 'trace' && !(ask.once && ask.options?.length && ask.options.every((option) => ask.at?.[option]?.every((part) => part >= 10 && part <= 90)))) say('a line joins each point once, and `at` says where they are');
   if (!list(ask.slots).length) return say('a question needs slots');
   if (!list(ask.from).length) say('no clue leads to the answer');
   for (const clue of list(ask.from)) if (!['fact', 'scene', 'step'].includes(seen.get(clue) ?? '')) say(`"${clue}" is not a clue`);
@@ -549,7 +559,19 @@ export interface Facts {
   story?: Ways & { paths: number; loop: boolean; shared: string[] };
 }
 
-export function check(scenario: Scenario): { errors: string[]; warnings: string[]; facts: Partial<Facts> } {
+type Checked = { errors: string[]; warnings: string[]; facts: Partial<Facts> };
+
+/** Both levels, when the scenario has two: each is proven as a story of its own. */
+export function check(scenario: Scenario): Checked {
+  const checked = checkOne(scenario);
+  const easy = scenario.facts && scenario.scenes ? easier(scenario) : null;
+  if (!easy) return checked;
+  const { errors, warnings } = checkOne(easy);
+  const added = (all: string[], known: string[]) => all.filter((text) => !known.includes(text)).map((text) => `easy level: ${text}`);
+  return { ...checked, errors: [...checked.errors, ...added(errors, checked.errors)], warnings: [...checked.warnings, ...added(warnings, checked.warnings)] };
+}
+
+function checkOne(scenario: Scenario): Checked {
   const errors: string[] = [];
   const warnings: string[] = [];
   const limit = checkTexts(scenario, errors);
