@@ -4,6 +4,8 @@ import { centreOf, layoutOf } from '../../boards/view';
 import { Morris, SIZE, isPoint, partsOf } from './rules';
 import { texts } from './texts';
 import { drawFlat } from './view';
+import { drawBox } from './box';
+import { ground } from './place';
 import { drawSolid } from './view3d';
 
 const options = { mode: 'duo' }; // no move of the computer between two steps
@@ -30,7 +32,7 @@ export const board: BoardGame<Morris> = {
   start: () => new Morris(),
   levels: {
     facile: { depth: 1, nodes: 2000, spread: 30, slip: 0.5 },
-    moyen: { depth: 5, nodes: 25_000, spread: 3, slip: 0 },
+    moyen: { depth: 2, nodes: 4000, spread: 40, slip: 0.3 },
     difficile: { depth: 14, nodes: 80_000, spread: 0, slip: 0 },
   },
   ask: ({ hands, counts, turn }, done: readonly Step[]) => {
@@ -56,8 +58,10 @@ export const board: BoardGame<Morris> = {
   shows: ({ counts }) => counts[0] + counts[1] < 2,
   drawFlat,
   drawSolid,
+  ground,
   tutorial,
   cover: {
+    box: drawBox,
     options: { mode: 'duo' },
     area: { x: 10, y: 58, size: 340 },
     play({ tap, wait }) {

@@ -7,7 +7,7 @@ import { LINES, POINTS, SIZE } from './rules';
 import { CUT, STONE } from './view';
 
 export function drawSolid(r3: Renderer3D, rim: number): void {
-  drawSlab(r3, SIZE, rim, STONE, 'stone');
+  drawSlab(r3, SIZE, rim, STONE, 'matte');
   const xOf = (cell: number) => columnX(SIZE, cell % SIZE.columns);
   const zOf = (cell: number) => rowZ(SIZE, Math.floor(cell / SIZE.columns));
   r3.push();

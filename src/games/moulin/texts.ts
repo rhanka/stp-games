@@ -61,7 +61,7 @@ export const en: typeof fr = {
   fly: 'jump anywhere',
   take: 'take a piece',
   inHand: (count) => `To place: ${count}`,
-  onBoard: (count) => `On the board: ${count}`,
+  onBoard: (count) => `In play: ${count}`,
   closes: 'This move closes a mill.',
   blocks: 'This move blocks a mill.',
   tutorial: {
