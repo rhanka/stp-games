@@ -1,4 +1,4 @@
-/** An escape game for ten and over, whose key is the weather: a scenario and its pictures. The rules are those of src/narrative/. A draft: it opens by its address only, until all its pictures are here. */
+/** An escape game for ten and over, whose key is the weather: a scenario and its pictures. The rules are those of src/narrative/. */
 import { language } from '../../core/i18n';
 import { narrativeGame } from '../../narrative/game';
 import { box } from './box';
@@ -11,4 +11,4 @@ const learning = {
   en: 'Linking a temper to a clue, turning a picture over in your head, listening for an order and choosing the right moment.',
 };
 
-export default narrativeGame({ meta: { id: 'avis-de-beau-temps', learning: learning[language], draft: true }, scenario, pictures, gestures, hasMoreGestures: true, icons, box });
+export default narrativeGame({ meta: { id: 'avis-de-beau-temps', learning: learning[language] }, scenario, pictures, gestures, hasMoreGestures: true, icons, box });

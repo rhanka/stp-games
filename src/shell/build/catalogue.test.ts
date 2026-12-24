@@ -139,8 +139,8 @@ it.each(listed.map((game) => [game.meta.id, game] as const))('shows for %s what 
   }
 });
 
-it('opens the halos of the two stories into the circles of their pictures', () => {
-  for (const id of ['bac-endormi', 'gare-en-retard']) {
+it('opens the halos of the stories into the circles of their pictures', () => {
+  for (const id of ['avis-de-beau-temps', 'bac-endormi', 'gare-en-retard']) {
     const { game: round } = prepareCover(modules[id]);
     const recorder = createRecordingRenderer(modules[id].meta.view);
     round.render(Object.assign(recorder, { theme: light }));
