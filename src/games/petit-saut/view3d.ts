@@ -211,7 +211,7 @@ function thingsOf(data: WorldData, look: Look, full: boolean): Things {
   return one.things;
 }
 
-/** All of them before the round: none is made while it goes on, when a picture would be late. */
+/** Before the round, so that no picture is late while it goes on. The giant alone waits until it is met. */
 function buildBodies(data: WorldData, look: Look, hero: HeroId, hat: HatId | null): Omit<Models, keyof Things> {
   return {
     flyer: buildRig(data.flyer.rig, look),
