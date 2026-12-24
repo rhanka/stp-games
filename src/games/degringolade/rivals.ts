@@ -21,24 +21,25 @@ export const paceOf = ({ skill }: Mind, kart: Kart, person: Kart | null, pace: n
 /** The rival of a person: who starts just before, and the same one in every race. */
 export const rivalOf = (person: number): number => (person < 0 ? -1 : person > 0 ? person - 1 : 1);
 
-/** It stays near, a little before: at most 12 % slower and 9 % faster. In the last 300 metres it has only what it is worth: the end is won, not given. */
+/** It stays near: at most 9 % faster behind the person, and up to 15 % slower before, where it soon waits. In the last 300 metres it has only what it is worth: the end is won, not given. */
 export function rivalPace({ skill, answer }: Mind, kart: Kart, person: Kart, pace: number, end: number): number {
   const most = end - person.s < 300 ? 0.03 : 1;
-  return pace + 0.035 * skill + (answer > 0 ? 0.02 : 0) + clamp((person.s + 5 - kart.s) * 0.003, -Math.min(most, 0.12), Math.min(most, 0.09));
+  return pace + 0.035 * skill + (answer > 0 ? 0.02 : 0) + clamp((person.s - kart.s) * (kart.s > person.s ? 0.005 : 0.003), -Math.min(most, 0.15), Math.min(most, 0.09));
 }
 
-/** It closes the door once to who comes behind, then leaves it open for a while: the other side is free. Who has passed it is followed, and it dives out of the draft. */
+/** It closes the door once to who comes behind, then leaves it open for a while, all the longer as nobody has passed it: the other side is free. Who has passed it is followed, and it dives out of the draft. */
 function duel(race: Race, mind: Mind, kart: Kart, person: Kart, goal: number): number {
   const gap = kart.s - person.s;
   mind.door = Math.max(0, mind.door - DT);
   mind.answer = Math.max(0, mind.answer - DT);
   if (gap > 3 && gap < 20 && person.vs > kart.vs - 2 && race.time > mind.next) {
     mind.door = 1.1;
-    mind.next = race.time + 3.5 + 2 * roll(mind.dice);
+    mind.next = race.time + 8 + 2 * roll(mind.dice);
   }
   // Just passed.
   if (gap < 0 && gap > -4 && mind.answer === 0 && person.finish === null) {
     mind.answer = 5;
+    mind.next = Math.min(mind.next, race.time + 3.5);
     mind.wait = Math.min(mind.wait, 0.4);
   }
   if (mind.door > 0) return person.d;

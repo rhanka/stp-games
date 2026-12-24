@@ -253,7 +253,7 @@ describe('the rival', () => {
       return rivalPace(mind, kart, person, 1, 3000) - 1 - 0.035 * mind.skill;
     };
     expect(more(1000, -200)).toBeCloseTo(0.09, 6);
-    expect(more(1000, 200)).toBeCloseTo(-0.12, 6);
+    expect(more(1000, 200)).toBeCloseTo(-0.15, 6);
     expect(more(2800, -200)).toBeCloseTo(0.03, 6);
     expect(more(2800, 200)).toBeCloseTo(-0.03, 6);
   });
