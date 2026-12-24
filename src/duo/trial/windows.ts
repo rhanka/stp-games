@@ -57,6 +57,6 @@ export function playersIn(channel: string, me: string, rules: string): Players {
       line.postMessage({ to: 'world', me, page, kind: 'follow' } satisfies Up);
       return () => void tells.delete(tell);
     },
-    connect: (ticket, life) => connect(ticket, { rules, take: true, ...(life !== undefined && { life }) }),
+    connect: (room, life) => connect(`${me}@${room}`, { rules, take: true, ...(life !== undefined && { life }) }),
   });
 }

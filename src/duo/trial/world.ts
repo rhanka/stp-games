@@ -35,7 +35,17 @@ export function createWorld({ people, tickets, service, clock, lasts = 60_000, l
   const links: Link[] = [];
   const listeners = new Map<string, Set<(friends: readonly Contact[]) => void>>();
   const seats = new Map<string, readonly string[]>(); // by pair and game: one ticket for each
-  const until = new Map<string, number>(); // by ticket
+  const until = new Map<string, number>(); // by name of a seat
+  /** As the cookie does for the real service, `me` says whose seat it is. The ticket itself stays in this world. */
+  const nameOf = (me: string, room: string) => `${me}@${room}`;
+  const ticketOf = (name: string) => {
+    const [me, room] = name.split('@');
+    for (const [key, drawn] of seats) {
+      const ticket = drawn[key.split('|').slice(0, 2).indexOf(me)];
+      if (ticket !== undefined && tickets.read(ticket)?.room === room) return ticket;
+    }
+    return null;
+  };
   const calls = new Set<string>(); // `<from>|<to>|<game>`
   let mood: Mood = 'yes';
 
@@ -77,17 +87,17 @@ export function createWorld({ people, tickets, service, clock, lasts = 60_000, l
       const key = `${pair.join('|')}|${game}`;
       const drawn = seats.get(key) ?? tickets.draw(game, 2);
       seats.set(key, drawn);
-      const ticket = drawn[pair.indexOf(me)];
-      until.set(ticket, clock.now() + lasts);
+      const { room } = tickets.read(drawn[0])!;
+      until.set(nameOf(me, room), clock.now() + lasts);
       calls.add(`${me}|${friend}|${game}`);
       tellAll();
-      return { ticket, lasts };
+      return { room, lasts };
     },
-    renew: (me, friend, ticket) => {
+    renew: (me, friend, room) => {
       const asked = clock.now();
       return answer(() => {
-        if (!isAllowed(me, friend) || (until.get(ticket) ?? 0) <= clock.now()) return null;
-        until.set(ticket, asked + lasts);
+        if (!isAllowed(me, friend) || (until.get(nameOf(me, room)) ?? 0) <= clock.now()) return null;
+        until.set(nameOf(me, room), asked + lasts);
         return lasts;
       }, null);
     },
@@ -98,8 +108,12 @@ export function createWorld({ people, tickets, service, clock, lasts = 60_000, l
 
   return {
     people,
-    /** For the service: until when this ticket keeps its seat. */
-    right: (ticket: string) => until.get(ticket) ?? 0,
+    /** For the service: whose seat this name is, and until when they keep it. */
+    read: (name: string) => {
+      const ticket = ticketOf(name);
+      return ticket === null ? null : tickets.read(ticket);
+    },
+    right: (name: string) => until.get(name) ?? 0,
     links: (): readonly Readonly<Link>[] => links,
     get mood() { return mood; },
     set mood(next) { mood = next; },
@@ -125,9 +139,9 @@ export function createWorld({ people, tickets, service, clock, lasts = 60_000, l
       const pair = [one, two].sort();
       for (const [key, drawn] of seats) {
         if (!key.startsWith(`${pair.join('|')}|`)) continue;
-        for (const ticket of drawn) until.delete(ticket);
-        const seat = pair.indexOf(one);
-        service().withdraw(tickets.read(drawn[seat])!.room, seat + 1);
+        const { room } = tickets.read(drawn[0])!;
+        for (const id of pair) until.delete(nameOf(id, room));
+        service().withdraw(room, pair.indexOf(one) + 1);
       }
     },
   };
@@ -137,7 +151,7 @@ export function createWorld({ people, tickets, service, clock, lasts = 60_000, l
 export interface Line {
   call(method: Method, ...rest: string[]): Promise<unknown>;
   follow(tell: (friends: readonly Contact[]) => void): () => void;
-  connect(ticket: string, life?: string): Connection;
+  connect(room: string, life?: string): Connection;
 }
 
 export const playersOver = ({ call, follow, connect }: Line): Players => ({
@@ -147,11 +161,11 @@ export const playersOver = ({ call, follow, connect }: Line): Players => ({
   cancel: async (friend) => void await call('cancel', friend),
   mayPlay: (friend) => call('mayPlay', friend),
   async open(game, friend): Promise<Place | null> {
-    const given = await call('open', friend, game) as { ticket: string; lasts: number } | null;
+    const given = await call('open', friend, game) as { room: string; lasts: number } | null;
     return given && {
       lasts: given.lasts,
-      connect: (life) => connect(given.ticket, life),
-      renew: () => call('renew', friend, given.ticket),
+      connect: (life) => connect(given.room, life),
+      renew: () => call('renew', friend, given.room),
       leave: () => void call('leave', friend, game),
     };
   },

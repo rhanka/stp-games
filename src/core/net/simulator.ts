@@ -17,7 +17,8 @@ export interface SimulatorInit {
   variation?: number;
   /** Share of the messages that are lost once, and sent again. */
   loss?: number;
-  /** As the service takes it. */
+  /** As the service takes them. Without `read`, the tickets that the simulator has drawn. */
+  read?: Tickets['read'];
   right?(ticket: string): number;
 }
 
@@ -46,7 +47,7 @@ export interface Simulator {
   run(ms: number, until?: () => boolean): boolean;
 }
 
-export function createSimulator({ seed = 1, codes, delay = 40, variation = 10, loss = 0, right }: SimulatorInit): Simulator {
+export function createSimulator({ seed = 1, codes, delay = 40, variation = 10, loss = 0, read, right }: SimulatorInit): Simulator {
   const random = createRandom(seed);
   const bytes = (length: number) => Uint8Array.from({ length }, () => Math.floor(random() * 256));
   let time = 0;
@@ -65,7 +66,7 @@ export function createSimulator({ seed = 1, codes, delay = 40, variation = 10, l
   };
 
   const tickets = createTickets('simulator', clock.now, bytes);
-  const service = createService({ codes, rules: RULES, read: tickets.read, right, clock, bytes });
+  const service = createService({ codes, rules: RULES, read: read ?? tickets.read, right, clock, bytes });
   const silentUntil = new Map<string, number>();
   const silence = (device: string) => Math.max(time, silentUntil.get(device) ?? 0);
   const travel = () => delay + random() * variation;

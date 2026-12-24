@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { room } from '../games/aligne-4/online/room';
 import { createSeat } from '../games/aligne-4/online/seat';
 import { readFriends } from './accounts';
@@ -119,11 +119,21 @@ describe('the right to play, during a round', () => {
     await run(MINUTE + 1000);
     expect(heard.at(-1)).toBe('closed 4003 ');
     expect(seat.closing.value).toBe('refused');
-    // The same ticket opens nothing any more.
+    // The same room opens nothing any more.
     createSeat({ connect: place.connect });
     await run(1000);
     expect(heard.at(-1)).toBe('closed 4003 ');
     expect(simulator.service.rooms()).toEqual([]);
+  });
+
+  it('names a room to the page, never a ticket', async () => {
+    const { simulator, world } = createDuo(room);
+    const drawn = vi.spyOn(simulator, 'draw');
+    const given = await world.call('open', 'p1', 'p2', 'aligne-4') as { room: string };
+    const tickets = drawn.mock.results[0].value as string[];
+    expect(given).toEqual({ room: simulator.read(tickets[0])!.room, lasts: MINUTE });
+    for (const name of [...tickets, given.room, `p3@${given.room}`, 'p1@another']) expect(world.read(name)).toBeNull();
+    expect(world.read(`p1@${given.room}`)).toEqual(simulator.read(tickets[0]));
   });
 
   it('ends at once when it is withdrawn, and the next question has a no', async () => {

@@ -8,7 +8,7 @@ export type Heard = (string | readonly number[])[];
 
 export function createDuo(room: RoomCode, times: { lasts?: number; late?: number } = {}) {
   let world: World | null = null;
-  const simulator = createSimulator({ codes: { 'aligne-4': room }, right: (ticket) => world!.right(ticket) });
+  const simulator = createSimulator({ codes: { 'aligne-4': room }, read: (name) => world!.read(name), right: (name) => world!.right(name) });
   world = createWorld({ people: PEOPLE, tickets: simulator, service: () => simulator.service, clock: simulator.clock, ...times });
   world.decide('p1', 'p2', 'yes');
   const own = world;
@@ -17,8 +17,8 @@ export function createDuo(room: RoomCode, times: { lasts?: number; late?: number
     return playersOver({
       call: (method, ...rest) => own.call(method, me, ...rest),
       follow: (tell) => own.follow(me, tell),
-      connect(ticket, life) {
-        const connection = page.connect(ticket, { rules: RULES, take: true, ...(life !== undefined && { life }) });
+      connect(room, life) {
+        const connection = page.connect(`${me}@${room}`, { rules: RULES, take: true, ...(life !== undefined && { life }) });
         connection.receive((message) => heard.push([...message]));
         connection.onState((state, end) => heard.push(end ? `${state} ${end.code} ${end.reason}` : state));
         return connection;

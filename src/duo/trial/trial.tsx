@@ -36,7 +36,7 @@ function start(codes: Record<string, RoomCode>) {
   let service: Service | null = null;
   const world = createWorld({ people: PEOPLE, tickets, service: () => service!, clock: pageClock, lasts: Number(query.get('lasts') ?? 60) * 1000, late: Number(query.get('late') ?? 20) * 1000 });
   world.decide('p1', 'p2', 'yes');
-  service = createService({ codes, rules, read: tickets.read, right: world.right, clock: pageClock, bytes });
+  service = createService({ codes, rules, read: world.read, right: world.right, clock: pageClock, bytes });
   serveWorld(channel, world);
   return { world, service, referee: serveWindows(new BroadcastChannel(channel), service), addressOf: ({ id }: Person) => `/?${new URLSearchParams({ channel, me: id })}#/jeu/aligne-4` };
 }
