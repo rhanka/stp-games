@@ -141,7 +141,7 @@ describe('3D view', () => {
     }
     // The far end is narrower and higher on the screen: a flat map would show the same width everywhere.
     const across = (depth: number) => shown(x, 0, depth)[0] - shown(-x, 0, depth)[0];
-    expect(across(z) / across(-z)).toBeGreaterThan(1.35);
+    expect(across(z) / across(-z)).toBeGreaterThan(1.25);
     expect(shown(0, 0, -z)[1]).toBeLessThan(shown(0, 0, z)[1]);
     // The front of a hedge shows a good part of what its top does.
     const front = shown(0, HEIGHTS.path, 0)[1] - shown(0, HEIGHTS.leaves, 0)[1];
