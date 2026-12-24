@@ -50,8 +50,8 @@ export interface HudColors {
   pale: Color;
 }
 
-export function hudColors({ dark }: Pick<Theme, 'dark'>): HudColors {
-  const [ivory, brass] = dark ? [IVORY.evening, BRASS.evening] : [IVORY.day, BRASS.day];
+export function hudColors({ dark, pageButtons }: Pick<Theme, 'dark' | 'pageButtons'>): HudColors {
+  const [ivory, brass] = pageButtons ? [pageButtons.ivory, pageButtons.brass] : dark ? [IVORY.evening, BRASS.evening] : [IVORY.day, BRASS.day];
   return {
     ivory: mix(ivory.light, ivory.dark, 0.3), ring: ivory.ring, ink: ivory.text, wood: ivory.edge, brass: mix(brass.light, brass.dark, 0.45), brassDeep: brass.edge,
     board: withAlpha(ivory.text, 0.92), boardInk: ivory.light, veil: withAlpha(ivory.light, 0.35),

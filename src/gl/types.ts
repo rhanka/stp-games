@@ -2,8 +2,18 @@
 export type Color = readonly [r: number, g: number, b: number, a: number];
 
 /** Colours resolved from the design system CSS variables. Light or dark, following the device. */
+/** The pieces that the page lays around the board, for a site dressed for an age: --st-semantic-game-ivory-*, -brass-* and -radius-piece. */
+export interface PieceColors {
+  readonly ivory: { readonly light: Color; readonly dark: Color; readonly edge: Color; readonly ring: Color; readonly text: Color };
+  readonly brass: { readonly light: Color; readonly dark: Color; readonly edge: Color; readonly text: Color };
+  /** Of the corners of a button, in logical units. */
+  readonly radius: number;
+}
+
 export interface Theme {
   readonly dark: boolean;
+  /** Only for an age that has its own look. Without it, the pieces are those of the house: src/gl/ivory.ts. */
+  readonly pageButtons?: PieceColors;
   /** Page background: --st-semantic-surface-default. */
   readonly background: Color;
   /** Quiet zone, such as a board: --st-semantic-surface-subtle. */

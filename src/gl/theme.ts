@@ -26,8 +26,18 @@ export function readTheme(dark: boolean): Theme {
     probe.style.fontFamily = `var(--st-${name})`;
     return getComputedStyle(probe).fontFamily;
   };
+  const part = (piece: string) => (name: string) => color(`game-${piece}-${name}`);
+  const [ivory, brass] = [part('ivory'), part('brass')];
   const theme: Theme = {
     dark,
+    // The house has its own in ivory.ts, and asks nothing here.
+    ...(document.documentElement.dataset.age && {
+      pageButtons: {
+        ivory: { light: ivory('light'), dark: ivory('dark'), edge: ivory('edge'), ring: ivory('ring'), text: ivory('text') },
+        brass: { light: brass('light'), dark: brass('dark'), edge: brass('edge'), text: brass('text') },
+        radius: 6,
+      },
+    }),
     background: color('surface-default'),
     surface: color('surface-subtle'),
     raised: color('surface-raised'),

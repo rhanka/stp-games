@@ -2,7 +2,7 @@
 import { spoken } from '../core/i18n';
 import { hex, mix, withAlpha } from './color';
 import { roundOf } from './options';
-import type { Color, Renderer, Theme } from './types';
+import type { Color, PieceColors, Renderer, Theme } from './types';
 
 /** The values of src/shell/theme/games.css, which a canvas does not read: ivory.test.ts compares them. */
 export const IVORY = {
@@ -20,22 +20,30 @@ export const EDGE = 3;
 export interface Face { readonly face: Color; readonly shine: Color; readonly edge: Color; readonly ring: Color; readonly ink: Color; /** Over the face while it is pressed. */ readonly wash: Color }
 type Faces = Record<'ready' | 'flat' | 'strong', Face>;
 
-function facesOf(light: 'day' | 'evening'): Faces {
-  const [ivory, brass] = [IVORY[light], BRASS[light]];
+/** `gloss`: how much the light shows on the upper edge of a button. */
+function facesOf({ ivory, brass }: Pick<PieceColors, 'ivory' | 'brass'>, gloss = 1): Faces {
   const flat = mix(ivory.light, ivory.dark, 0.6);
   const pressed = { ivory: withAlpha(ivory.edge, 0.25), brass: withAlpha(brass.edge, 0.25) };
   return {
-    ready: { face: mix(ivory.light, ivory.dark, 0.3), shine: withAlpha([1, 1, 1, 1], 0.7), edge: ivory.edge, ring: ivory.ring, ink: ivory.text, wash: pressed.ivory },
+    ready: { face: mix(ivory.light, ivory.dark, 0.3), shine: withAlpha([1, 1, 1, 1], 0.7 * gloss), edge: ivory.edge, ring: ivory.ring, ink: ivory.text, wash: pressed.ivory },
     flat: { face: flat, shine: withAlpha(flat, 0), edge: ivory.edge, ring: mix(ivory.ring, flat, 0.35), ink: mix(ivory.text, flat, 0.33), wash: pressed.ivory },
-    strong: { face: mix(brass.light, brass.dark, 0.55), shine: withAlpha([1, 1, 1, 1], 0.5), edge: brass.edge, ring: brass.edge, ink: brass.text, wash: pressed.brass },
+    strong: { face: mix(brass.light, brass.dark, 0.55), shine: withAlpha([1, 1, 1, 1], 0.5 * gloss), edge: brass.edge, ring: brass.edge, ink: brass.text, wash: pressed.brass },
   };
 }
-const FACES = { day: facesOf('day'), evening: facesOf('evening') };
+const FACES = { day: facesOf({ ivory: IVORY.day, brass: BRASS.day }), evening: facesOf({ ivory: IVORY.evening, brass: BRASS.evening }) };
+/** Those of a site dressed for an age, made once for each theme. */
+const dressed = new WeakMap<PieceColors, Faces>();
+function facesFor({ dark, pageButtons }: Theme): Faces {
+  if (!pageButtons) return FACES[dark ? 'evening' : 'day'];
+  let faces = dressed.get(pageButtons);
+  if (!faces) dressed.set(pageButtons, (faces = facesOf(pageButtons, 0.2)));
+  return faces;
+}
 
 /** `flat`: nothing to do with it now. `strong`: of brass, chosen or the best way on. */
 export type ButtonLook = keyof Faces;
 /** The colours of a look, for a button of another shape and for the holes of its sign. */
-export const faceOf = (theme: Theme, look: ButtonLook): Face => FACES[theme.dark ? 'evening' : 'day'][look];
+export const faceOf = (theme: Theme, look: ButtonLook): Face => facesFor(theme)[look];
 /** Of what is written on a button. */
 export const inkOf = (theme: Theme, look: ButtonLook): Color => faceOf(theme, look).ink;
 
@@ -53,7 +61,7 @@ export function drawButton(r: Renderer, { x, y, width, height }: ButtonBox, look
   const up = look !== 'flat' && !pressed;
   const tall = height - EDGE;
   const top = up ? y : y + EDGE;
-  const round = Math.min(radius, tall / 2);
+  const round = Math.min(radius, tall / 2, r.theme.pageButtons?.radius ?? FULL);
   if (up) r.rect(x, y + EDGE, width, tall, edge, roundOf(round));
   r.rect(x, top, width, tall, face, roundOf(round));
   if (up) r.rect(x + 2 + round / 2, top + 2.5, width - 4 - round, 1.5, shine, SHINE);

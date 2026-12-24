@@ -1,16 +1,29 @@
 import { expect, it } from 'vitest';
 import { createRecordingRenderer, darkTestTheme, testTheme } from '../core/testing';
 import sheet from '../shell/theme/games.css?raw';
-import { contrast } from './color';
+import { contrast, hex } from './color';
 import { BRASS, EDGE, IVORY, drawButton, drawUndo, inkOf } from './ivory';
-import type { Color } from './types';
+import type { Color, PieceColors } from './types';
 
 const written = (color: Color) => `#${color.slice(0, 3).map((part) => Math.round(part * 255).toString(16).padStart(2, '0')).join('')}`;
-const LIGHTS = [['day', testTheme], ['evening', darkTestTheme]] as const;
+/** The pieces of 11 to 14 years, from the sheet. */
+const teens = (selector: string): PieceColors => {
+  const blocks = [...sheet.matchAll(/^([^\n{}]*data-age[^\n{}]*) \{\n([^}]*)\}/gm)].filter(([, name]) => selector.startsWith(name)).map(([, , block]) => block);
+  const read = (name: string) => hex(parseInt(blocks.flatMap((block) => new RegExp(`--st-semantic-game-${name}: #([0-9a-f]{6});`).exec(block)?.[1] ?? []).at(-1)!, 16));
+  const [ivory, brass] = ['ivory', 'brass'].map((piece) => Object.fromEntries(['light', 'dark', 'edge', 'text', ...(piece === 'ivory' ? ['ring'] : [])].map((name) => [name, read(`${piece}-${name}`)])));
+  return { ivory, brass, radius: 6 } as unknown as PieceColors;
+};
+const TEENS = ':root[data-age="11-14"]';
+const LIGHTS = [
+  ['day', testTheme], ['evening', darkTestTheme],
+  ['day from 11 to 14 years', { ...testTheme, pageButtons: teens(TEENS) }], ['evening from 11 to 14 years', { ...darkTestTheme, pageButtons: teens(`${TEENS}[data-color-mode="dark"]`) }],
+] as const;
 const BOX = { x: 10, y: 20, width: 116, height: 48 };
 
 it('has the ivory and the brass of the theme of the page', () => {
-  const values = (name: string) => [...sheet.matchAll(new RegExp(`--st-semantic-game-${name}: (#[0-9a-f]{6});`, 'g'))].map((match) => match[1]);
+  // Without the values of an age, which come through the theme.
+  const house = sheet.replace(/\n:root\[data-age[^{]*\{[^}]*\}/g, '');
+  const values = (name: string) => [...house.matchAll(new RegExp(`--st-semantic-game-${name}: (#[0-9a-f]{6});`, 'g'))].map((match) => match[1]);
   for (const [piece, faces] of [['ivory', IVORY], ['brass', BRASS]] as const) {
     for (const [name, color] of Object.entries(faces.day)) {
       const evening = faces.evening[name as keyof typeof faces.evening];

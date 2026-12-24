@@ -9,7 +9,7 @@ const LIGHTS = [['day', testTheme], ['evening', darkTestTheme]] as const;
 const hex = (color: Color) => `#${color.slice(0, 3).map((channel) => Math.round(channel * 255).toString(16).padStart(2, '0')).join('')}`;
 /** The value of the page: the first one is that of the day, the last one that of the evening. */
 const value = (name: string, light: string) => {
-  const found = [...css.matchAll(new RegExp(`--st-semantic-game-${name}: ([^;]*);`, 'g'))].map((match) => match[1]);
+  const found = [...css.replace(/\n:root\[data-age[^{]*\{[^}]*\}/g, '').matchAll(new RegExp(`--st-semantic-game-${name}: ([^;]*);`, 'g'))].map((match) => match[1]);
   return light === 'day' ? found[0] : found.at(-1);
 };
 
