@@ -461,6 +461,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
    * path, without their shadows. The path itself is the same on all devices.
    */
   let scenery: Scenery = 'all';
+  /** The beat that is heard, read once for each picture: from 1 on it to 0 before the next one. */
+  let heard = 0;
   /** Of the rows already seen: nothing appears nor goes away before the eyes of the player when the device gets slower during a round. */
   const dressed = new Map<number, Scenery>();
   const sceneryOf = (index: number): Scenery => {
@@ -908,7 +910,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       if (soon > 0) r3.box(x, y + 0.15, z, wide * soon, 0.02, 0.12, tones.specks.star);
       return;
     }
-    const beat = still ? 0 : 0.06 * (init.pulse?.() ?? 0);
+    const beat = still ? 0 : 0.06 * heard;
     r3.box(x, y + 0.13, z, wide, 0.02, 0.62, tones.bank);
     r3.box(x, y + 0.15, z, (wide + beat) * lit, 0.03, 0.62 + beat, tones.specks.star);
     // A sun for each slab, no letter: the light itself is what one reads.
@@ -1365,6 +1367,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     draw(r3) {
       if (r3.theme !== theme || things.painted !== theme) useTheme(r3.theme);
       const still = r3.reducedMotion;
+      heard = init.pulse?.() ?? 0;
       if (still) camera.moveTo(goalX(), goalY(), goalZ(0));
       drawVeil();
       frame(r3);
