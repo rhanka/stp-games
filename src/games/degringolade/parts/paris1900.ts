@@ -9,7 +9,7 @@ const part: Part = {
   place: PARIS_BACK,
   theme: BELLE_EPOQUE,
   mood: BELLE_EPOQUE.mood,
-  /** The start looks at the opera; round it by the longest bend of all, then the avenue downhill, where one flies over a crossing. */
+  /** The opera comes into sight a few metres after the start; round it by the longest bend of all, then the avenue downhill, where one flies over a crossing. */
   circuit: {
     id: 'paris1900',
     knots: PARIS_BACK.knots,
@@ -29,11 +29,15 @@ const part: Part = {
     kerbs: [paint(0xc8302c, 'satin'), paint(0xf7f1e2, 'satin')], wall: paint(0x2c5a44, 'wood'), rail: paint(0xe0b03c, 'satin'), under: paint(0x4a3a2a, 'wood'),
     accent: paint(0xe2342a, 'satin', 0.35), board: paint(0x23352e, 'satin'),
   },
-  /** A wine cask that got away. */
+  /** A wine cask that got away. The white marks and the bars of its ends show that it turns. */
+  rolls: 1.05,
   danger(solid) {
     const ring = (x: number, wide: number): [number, number, number][] => Array.from({ length: 10 }, (_, i) => [x, 1.05 + Math.cos((i / 10) * Math.PI * 2) * wide, Math.sin((i / 10) * Math.PI * 2) * wide]);
     solid.loft(paint(0x8a3f24, 'wood'), [ring(-1.35, 0.78), ring(-0.6, 1), ring(0.6, 1), ring(1.35, 0.78)]);
     for (const x of [-1, -0.45, 0.45, 1]) solid.loft(paint(0xe9c25a, 'satin', 0.2), [ring(x - 0.08, Math.abs(x) > 0.9 ? 0.93 : 1.05), ring(x + 0.08, Math.abs(x) > 0.9 ? 0.93 : 1.05)]);
+    const white = paint(0xfff1d0, 'matte', 0.2);
+    for (const y of [0, 2.02]) solid.box(white, [-0.3, y, -0.24], [0.3, y + 0.08, 0.24]);
+    for (const x of [-1.38, 1.38]) solid.box(white, [x - 0.04, 0.4, -0.13], [x + 0.04, 1.7, 0.13]);
   },
 };
 export default part;

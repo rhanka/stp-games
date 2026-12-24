@@ -7,6 +7,7 @@ import { type City, createCity, drawCity, SHARE } from './city';
 import { canWrite } from './letters';
 import { markRoad } from './mark';
 import { type Path, pathOf } from './path';
+import type { Place } from './place';
 import { PARIS } from './places/paris';
 import { PARIS_BACK } from './places/parisBack';
 import { PARIS_POINTS } from './places/parisPoints';
@@ -16,6 +17,19 @@ import { CYBERPUNK } from './themes/cyberpunk';
 import { TODAY } from './themes/today';
 
 const path = pathOf(PARIS.knots);
+/** Metres between the edge of this road and the nearest wall that the city draws. */
+function nearestWall({ plots }: Place, line: Path): number {
+  let least = Infinity;
+  for (const { ring, sides } of plots) sides.forEach((kind, i) => {
+    if (kind === 0) return;
+    const [a, b] = [ring[i], ring[(i + 1) % ring.length]];
+    for (let k = 0; k <= 8; k++) {
+      const [x, z] = [a[0] + ((b[0] - a[0]) * k) / 8, a[1] + ((b[1] - a[1]) * k) / 8];
+      for (let s = 0; s < line.length; s += 2) least = Math.min(least, Math.hypot(line.x[s] - x, line.z[s] - z) - line.half[s]);
+    }
+  });
+  return least;
+}
 /** Metres of the radius at i, from the way `reach` metres before and after. */
 const radius = ({ length, wayX, wayZ }: Path, i: number, reach: number): number => {
   const [a, b] = [(i + length - reach) % length, (i + reach) % length];
@@ -60,18 +74,7 @@ describe('Paris', () => {
     });
   });
 
-  it('has no wall on its road', () => {
-    for (const { ring, sides } of PARIS.plots) sides.forEach((kind, i) => {
-      if (kind === 0) return;
-      const [a, b] = [ring[i], ring[(i + 1) % ring.length]];
-      for (let k = 0; k <= 8; k++) {
-        const [x, z] = [a[0] + ((b[0] - a[0]) * k) / 8, a[1] + ((b[1] - a[1]) * k) / 8];
-        let least = Infinity;
-        for (let s = 0; s < path.length; s += 2) least = Math.min(least, Math.hypot(path.x[s] - x, path.z[s] - z) - path.half[s]);
-        expect(least).toBeGreaterThan(2);
-      }
-    });
-  });
+  it('has no wall on its road', () => expect(nearestWall(PARIS, path)).toBeGreaterThan(2));
 
   it('shows the road under an eye that is behind the racer', () => {
     PARIS.sees.forEach((seen, i) => expect(seen).toEqual(expect.arrayContaining([i, (i + PARIS.sees.length - 1) % PARIS.sees.length])));
@@ -83,6 +86,8 @@ describe('Paris', () => {
 });
 
 describe('Paris the other way', () => {
+  it('has no wall on its road', () => expect(nearestWall(PARIS_BACK, pathOf(PARIS_BACK.knots))).toBeGreaterThan(2));
+
   it('shows the road under an eye that is behind the racer, and the opera to who drives towards it', () => {
     const [back, count] = [pathOf(PARIS_BACK.knots), PARIS_BACK.sees.length];
     expect(back.length).toBe(path.length);

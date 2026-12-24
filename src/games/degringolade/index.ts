@@ -7,7 +7,7 @@ import { box } from './box';
 import { addCircuit, trackOf } from './circuits';
 import { createWheel, VIEW } from './controls';
 import { createEye, createEyeCamera, followKart } from './eye';
-import { drawBanner, drawButtons, drawCount, drawCredit, drawEnd, drawFlat, drawRace, drawThumb, placeButtons } from './hud';
+import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawEnd, drawFlat, drawRace, drawThumb, placeButtons } from './hud';
 import { createRace, lapOf, step } from './rules';
 import { createShow, drawGhost, drawPodium, drawShow, stepPodium, stepShow, tellShow } from './show';
 import { bestOf, createTrace, type Mark, readTrace, saveBest } from './memory';
@@ -29,8 +29,8 @@ const meta: GameMeta = {
   title: texts.title,
   summary: texts.summary,
   learning: texts.learning,
-  // The duty of the licence of the map, which is that of one track only: its name says which.
-  rules: [...texts.rules, `${texts.circuits.paris}. ${texts.credit}`],
+  // The duty of the licence of the map, which is that of two tracks: their names say which.
+  rules: [...texts.rules, `${texts.circuits.paris}, ${texts.circuits.paris1900}. ${texts.credit}`],
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
@@ -55,7 +55,7 @@ const AFTER = 2.2;
 const PODIUM = { time: 6, least: 1.2, s: 12 };
 /** Before the start one sees who drives, from the front; then the eye goes round. */
 const GREET = { from: -3.6, to: -2.4 };
-/** Until this time the credit of the map has the bottom of the screen for itself: four seconds, then again on the podium. */
+/** Until this time the credit of the map has the bottom of the screen for itself: four seconds, then again on the podium. A lesson begins later, and keeps it beside the buttons. */
 const CREDITED = -1;
 /** Where the player starts, from the front. */
 const START = 5;
@@ -270,7 +270,8 @@ function create(ctx: GameContext): GameInstance {
       drawRace(r, texts, corner, mine, race.karts.length);
       if (wheel.shown.use || wheel.shown.slide) drawButtons(r, texts, wheel, mine);
       drawCount(r, texts, free, race.time);
-      if (part.place.credit && race.time <= CREDITED) drawCredit(r, free, texts.credit);
+      if (part.place.credit && lesson !== undefined) drawCredit(r, besideButtons(free, wheel.buttons, ctx.options.boutons === 'gauche'), texts.credit);
+      else if (part.place.credit && race.time <= CREDITED) drawCredit(r, free, texts.credit);
       if (bannered > 0) drawBanner(r, free, banner);
     },
     /** The only thing that a lesson points at is the button of the gadget. */

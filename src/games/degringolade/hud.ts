@@ -42,6 +42,12 @@ export function placeButtons(r: Renderer, free: Area, buttons: Wheel['buttons'],
   use.y = slide.y - Math.max(80, slide.r + use.r + 4);
 }
 
+/** What the buttons leave of this area, on their other side. */
+export function besideButtons({ x, y, width, height }: Area, { slide }: Wheel['buttons'], left: boolean): Area {
+  const edge = left ? slide.x + slide.r + 6 : slide.x - slide.r - 6;
+  return left ? { x: edge, y, width: x + width - edge, height } : { x, y, width: edge - x, height };
+}
+
 export function drawRace(r: Renderer, texts: Texts, { x: left, y: top }: { readonly x: number; readonly y: number }, kart: Kart, count: number): void {
   const rank = Math.min(count, kart.rank + 1);
   const size = 46;

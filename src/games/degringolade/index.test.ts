@@ -65,6 +65,17 @@ describe('degringolade', () => {
     expect(written('plage')).not.toContain('IGN');
   });
 
+  it('keeps the credit of the map in each lesson of both Paris, beside the buttons', () => {
+    for (const circuit of ['paris', 'paris1900']) for (const prepared of ['route', 'virage', 'cube']) for (const boutons of ['droite', 'gauche']) {
+      const r = createRecordingRenderer();
+      const game = module.create(createTestContext({ meta: module.meta, prepared, options: { circuit, boutons } }));
+      advance(game, 6);
+      game.render(r);
+      const written = r.calls.filter(({ method }) => method === 'text').map(({ args }) => String(args[0])).join(' ');
+      expect(written, `${circuit}, ${prepared}`).toContain('IGN, BD TOPO');
+    }
+  });
+
   it('teaches with the thumb, step by step', () => {
     for (const { text, keys } of module.meta.tutorial!) for (const words of [text, keys!]) expect(words.length).toBeLessThanOrEqual(HELP_LIMIT);
     const told: string[] = [];
