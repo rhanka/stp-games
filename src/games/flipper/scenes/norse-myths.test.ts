@@ -132,7 +132,7 @@ describe('the nine worlds', () => {
       for (let i = 0; i < 240; i++) view.update(STEP);
       view.render(scene, null);
     }
-    expect([...new Set(states)]).toEqual([0, 2, 4, 6, 9]);
+    expect([...new Set(states)]).toEqual(['0 0', '2 0', '4 0', '6 0', '9 0']);
   });
 });
 

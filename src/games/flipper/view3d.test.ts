@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { darkTestTheme, STEP, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
 import { moodOf, shade } from '../../gl3d/moods';
 import { RecordingRenderer3D } from '../../gl3d/testing';
+import { Renewal } from './cabinet';
 import { hex } from './kit';
 import { ARC, compile, DISC, GATE, SEG, type Solid } from './physics';
 import { createRound } from './rules';
@@ -34,6 +35,105 @@ const shownAt = (r: RecordingRenderer3D) => {
     return [(c[0] / c[3] + 1) * 180, (1 - c[1] / c[3]) * 296];
   };
 };
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('the models of another level', () => {
+  it.each(TABLE_NAMES)('come some at a time, the table first, and the picture is then the one of that level: %s', (name) => {
+    const { view } = open(name);
+    const r = new RecordingRenderer3D({ width: 360, height: 592 });
+    const still = r.still.bind(r);
+    let made: string[] = [];
+    r.still = (id, bake, draw, state) => still(id, bake, (inner) => {
+      made.push(id);
+      draw(inner);
+    }, state);
+    // The clock gives 5 ms to each model.
+    let now = 0;
+    vi.stubGlobal('performance', { now: () => (now += 5) });
+    record(view, r);
+    const known = new Set(made);
+    const { late } = Renewal.now;
+    expect(late.size).toBe(0);
+    r.level = 'plain';
+    const frames: string[][] = [];
+    do {
+      made = [];
+      record(view, r);
+      frames.push(made);
+    } while (late.size > 0 && frames.length < 60);
+    expect(frames[0][0]).toBe('table');
+    // Those that this level shows for the first time come at once.
+    for (const frame of frames) expect(frame.filter((id) => known.has(id)).length).toBeLessThanOrEqual(2);
+    expect(frames.flat().toSorted(), 'each of them once').toEqual([...new Set(frames.flat())].toSorted());
+    made = [];
+    const shown = record(view, r).stats().triangles;
+    expect(made).toEqual([]);
+    expect(shown).toBe(record(view, new RecordingRenderer3D({ width: 360, height: 592, level: 'plain' })).stats().triangles);
+  });
+});
+
+describe('a renewal', () => {
+  /** A table whose models take 5 ms each, seen once at the best level. */
+  const start = () => {
+    let now = 0;
+    vi.stubGlobal('performance', { now: () => (now += 5) });
+    const opened = open('alice');
+    const r = new RecordingRenderer3D({ width: 360, height: 592 });
+    const { still } = r;
+    const made: string[] = [];
+    const states: unknown[] = [];
+    r.still = (id, bake, draw, state) => {
+      states.push(state);
+      still.call(r, id, bake, (inner) => {
+        made.push(id);
+        draw(inner);
+      }, state);
+    };
+    record(opened.view, r);
+    return { ...opened, r, made, states };
+  };
+  const finish = ({ view, r }: ReturnType<typeof start>) => {
+    let frames = 0;
+    do record(view, r); while (view.renewing && ++frames < 60);
+    expect(view.renewing).toBe(false);
+  };
+
+  it('makes what is hidden as well, and shows none of it: nothing is left to make in the middle of a round', () => {
+    const all = start();
+    const { r, made, round, view, step } = all;
+    const { on, world: { parts } } = round.sim;
+    const target = parts.find(({ id, kind }) => ['target', 'drop', 'door'].includes(kind) && made.includes(id))!;
+    const down = parts.indexOf(target);
+    on[down] = false;
+    step(120);
+    r.level = 'plain';
+    made.length = 0;
+    finish(all);
+    expect(made).toContain(target.id);
+    const shapes = record(view, r).shapes().length;
+    on[down] = true;
+    step(120);
+    made.length = 0;
+    expect(record(view, r).shapes().length).toBeGreaterThan(shapes);
+    expect(made).toEqual([]);
+  });
+
+  it('is finished before another level is followed, and a device that hesitates makes no model without end', () => {
+    const { r, made, states, view } = start();
+    const all = made.length;
+    made.length = 0;
+    for (let i = 0; i < 12; i++) {
+      states.length = 0;
+      r.level = i % 2 ? 'high' : 'plain';
+      record(view, r);
+      expect(new Set(states.map((state) => String(state).at(-1))).has('2'), `frame ${i}`).toBe(true);
+      if (!view.renewing) break;
+    }
+    // Never the same one twice before each of them has been made.
+    expect(made.slice(0, all).toSorted()).toEqual([...new Set(made.slice(0, all))].toSorted());
+  });
+});
 
 describe('the camera', () => {
   it('gives the far end two thirds of the near one, and shows the whole table with the top of the ship', () => {
@@ -176,21 +276,36 @@ it('keeps the same batches and models in ten rounds of one table, and none of th
   expect(models().some((model) => second.includes(model))).toBe(false);
 });
 
-it('draws less from the frame where the device goes down, and all of it again once it comes back', () => {
+it('draws less when the device goes down, one model after the other so that no frame is long, and all of it again once it comes back', () => {
+  let now = 0;
+  vi.stubGlobal('performance', { now: () => (now += 10) });
   const { view, step } = open();
   const scene = openScene();
   const count = () => {
     drawn(view, scene);
     step(5);
-    return scene.batches.find(({ fixed }) => fixed)!.model!.indices.length / 3;
+    return scene.batches.filter(({ fixed, count }) => fixed && count > 0).reduce((sum, { model }) => sum + model!.indices.length / 3, 0);
+  };
+  /** How many models are new after one frame. */
+  const renewed = () => {
+    const before = new Set(scene.batches.map(({ model }) => model));
+    count();
+    return scene.batches.filter(({ model }) => model && !before.has(model)).length;
+  };
+  const settle = () => {
+    const seen = Array.from({ length: 40 }, renewed);
+    expect(Math.max(...seen)).toBe(1);
+    expect(seen.slice(-10)).toEqual(Array(10).fill(0));
   };
   const full = count();
   expect([count(), count()]).toEqual([full, full]);
   scene.level = 'plain';
+  settle();
   const light = count();
   expect(light).toBeLessThan(full / 4);
   expect([count(), count()]).toEqual([light, light]);
   scene.level = 'high';
+  settle();
   expect([count(), count()]).toEqual([full, full]);
 });
 
