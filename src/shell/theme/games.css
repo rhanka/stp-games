@@ -1320,7 +1320,7 @@ a.g-slab:active,
 /* A phone held flat: the levels stand on the right, from the top to the button, and the rest is on the left. Everything is in the screen. */
 @media (min-width: 40rem) and (max-height: 39.99rem) {
   /* No level to choose: one column is enough. */
-  .g-scene {
+  .g-scene:not(:has(.g-level, .g-slabs)) {
     min-height: max(20rem, 100vh);
     min-height: max(20rem, 100svh);
   }
