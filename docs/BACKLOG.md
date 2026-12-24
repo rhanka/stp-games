@@ -6,9 +6,9 @@ The list of the games to build, by families that share one engine. How they are 
 | --- | --- |
 | Online on 23 December 2026 | 26 |
 | Ready, not online yet | 2 |
-| Started on a branch, to finish first | 4 |
+| Started on a branch, to finish first | 5 |
 | Being built now by other builders: eight games on the branch boards-family, one on ski | 9 |
-| To write, numbered below in their order | 159 (101 S, 50 M, 8 L) |
+| To write, numbered below in their order | 158 (100 S, 50 M, 8 L) |
 | **All** | **200** |
 
 ## What counts as a game
@@ -44,7 +44,7 @@ The list of the games to build, by families that share one engine. How they are 
 | [Sliding, pushing and tipping](#sliding-pushing-and-tipping) | 12 | 1 | 0 | 11 | 9 S, 2 M, 0 L |
 | [Words](#words) | 7 | 1 | 0 | 6 | 5 S, 1 M, 0 L |
 | [Learning: reading and writing](#learning-reading-and-writing) | 9 | 2 | 0 | 7 | 3 S, 4 M, 0 L |
-| [Learning: numbers](#learning-numbers) | 16 | 3 | 2 | 11 | 10 S, 1 M, 0 L |
+| [Learning: numbers](#learning-numbers) | 16 | 3 | 3 | 10 | 9 S, 1 M, 0 L |
 | [Learning: the world](#learning-the-world) | 6 | 0 | 0 | 6 | 2 S, 4 M, 0 L |
 | [Balls, bricks and aim](#balls-bricks-and-aim) | 8 | 1 | 0 | 7 | 4 S, 3 M, 0 L |
 | [Pinball tables](#pinball-tables) | 2 | 1 | 0 | 1 | 1 S, 0 M, 0 L |
@@ -58,7 +58,7 @@ The list of the games to build, by families that share one engine. How they are 
 | [Shapes and construction](#shapes-and-construction) | 8 | 0 | 0 | 8 | 5 S, 2 M, 1 L |
 | [Escapes, inquiries and stories](#escapes-inquiries-and-stories) | 4 | 1 | 0 | 3 | 1 S, 2 M, 0 L |
 | [Small worlds](#small-worlds) | 3 | 0 | 0 | 3 | 0 S, 3 M, 0 L |
-| **All** | **200** | **28** | **13** | **159** | 101 S, 50 M, 8 L |
+| **All** | **200** | **28** | **14** | **158** | 100 S, 50 M, 8 L |
 
 ## The first thirty
 
@@ -301,7 +301,7 @@ Engine: the same toys, exercises made by level, a mistake that shows why.
 | 46 | **Mets la table** / Set the Table | Bring back exactly enough, in one trip (cycle 1) | 4-6 | 1 | 2D 3D | 4 | a kitchen and guests | S |
 | 49 | **La coupe futée** / The Clever Cut | Cut a bar into products that you know (cycle 3) | 8-11 | 1 | 2D 3D | 5 | nothing: the bars of Chacun sa part | S |
 | 52 | **Combien dans l’autobus ?** / How Many on the Bus? | Follow who gets on and off, curtains closed (cycle 2) | 5-8 | 1 | 2D 3D | 4 | a bus and its stops | S |
-| 55 | **La balance du marché** / The Market Scales | Weigh to find what each fruit is worth (cycles 2 to 4) | 7-13 | 1 | 2D 3D | 6 | scales that lean | S |
+| branch | **La balance du marché** / The Market Scales | Weigh to find what each fruit is worth (cycles 2 to 4) | 7-14 | 1 | 2D 3D | 6 | scales that lean | S |
 | 58 | **La monnaie juste** / The Right Change | The exact amount with the fewest coins (cycle 2) | 6-9 | 1 | 2D 3D | 5 | coins of our own | S |
 | 60 | **Quelle heure est-il ?** / What Time Is It? | Set the hands, or put the scene in its day (cycle 2) | 6-8 | 1 | 2D 3D | 5 | a clock to turn | S |
 | 62 | **Six nombres, un total** / Six Numbers, One Total | The four operations in the order you like (cycles 3 and 4) | 9+ | 1-2 | 2D 3D | 5 | a solver that shows the nearest answer | S |
