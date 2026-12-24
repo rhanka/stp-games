@@ -16,7 +16,8 @@ export interface Pulse {
   now(): number;
 }
 
-/** What is heard now. `place` is in beats from the start of the bar: 0 on its first beat, 1.5 between the second and the third. */
+/** What is heard now. `place` is in beats from the start of the bar: 0 on its first beat, 1.5 between the second and the third. It waits at the next
+ * whole number while a beat is late: at `beats` when that is the first of a bar. */
 export interface Beat {
   readonly tempo: number;
   /** Beats per bar. */
@@ -66,12 +67,20 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
   let timer: ReturnType<typeof setInterval> | undefined;
 
   const transpose = () => (step < 0 && !risen ? 0 : world.turns[turn % world.turns.length] + risen);
-  const seconds = () => 60 / (player.pulse?.tempo ?? world.tempo * (1 + (world.rush ?? 0) * player.tension));
+  /** What the clock of the game says, or null when it says nothing that a music can follow: that must not cost the round its music. */
+  const lead = () => {
+    const { pulse } = player;
+    if (!pulse) return null;
+    const { tempo } = pulse;
+    const now = pulse.now();
+    return Number.isFinite(now) && tempo >= world.tempo / 2 && tempo <= world.tempo * 2 ? { tempo, now } : null;
+  };
+  const seconds = () => 60 / (lead()?.tempo ?? world.tempo * (1 + (world.rush ?? 0) * player.tension));
   /** Seconds from the time of the context to the ear, as the device tells them. */
   const delay = () => (context as Partial<AudioContext>).outputLatency || (context as Partial<AudioContext>).baseLatency || 0;
   const inBar = (at: number) => ((at % world.beats) + world.beats) % world.beats;
   /** Where the clock of the game will be when a sound written for this time is heard. */
-  const clockAt = (pulse: Pulse, at: number) => pulse.now() + ((at + delay() - context.currentTime) * pulse.tempo) / 60;
+  const clockAt = ({ tempo, now }: { tempo: number; now: number }, at: number) => now + ((at + delay() - context.currentTime) * tempo) / 60;
 
   const start = (next: Step) => {
     beat = 0;
@@ -113,11 +122,12 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
     if (world.rise && !risen && step >= 0 && beat % world.beats === 0 && player.tension >= world.rise.from) climb(world.rise);
     else if (beat >= barsOf(world.sections[current.section]) * world.beats) enter();
     let pace = seconds();
-    if (player.pulse) {
-      const place = clockAt(player.pulse, next);
+    const led = lead();
+    if (led) {
+      const place = clockAt(led, next);
       const late = place - Math.round(place);
       // The game has lost whole beats: the next bar starts where the one of the game is.
-      if (beat % world.beats === 0) seek(beat + inBar(Math.round(place)));
+      if (beat % world.beats === 0) meet(Math.round(place));
       if (Math.abs(late) > SLIP) next = Math.max(context.currentTime + 0.02, next - late * pace);
       else pace *= 1 - Math.min(BEND, Math.max(-BEND, late * PULL));
     }
@@ -136,13 +146,12 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
   /** The next beat falls at this time, or with the next beat of the clock, at the same place in the bar. */
   const begin = (at: number) => {
     next = at;
-    const { pulse } = player;
-    if (!pulse) return;
-    const place = clockAt(pulse, at);
+    const led = lead();
+    if (!led) return;
+    const place = clockAt(led, at);
     const first = Math.ceil(place - 1e-6);
-    next += ((first - place) * 60) / pulse.tempo;
-    if (beat >= barsOf(world.sections[current.section]) * world.beats) enter();
-    seek(beat - (beat % world.beats) + inBar(first));
+    next += ((first - place) * 60) / led.tempo;
+    meet(first);
   };
 
   const write = () => {
@@ -163,6 +172,16 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
     cursor = notes.findIndex(({ start }) => start >= beat - 1e-6);
     if (cursor < 0) cursor = notes.length;
   };
+  /** Goes on to the next beat that has the same place in its bar as this one of the game: what has been heard is not played again. */
+  const meet = (place: number) => {
+    let to = beat + inBar(place - beat);
+    const length = barsOf(world.sections[current.section]) * world.beats;
+    if (to >= length) {
+      enter();
+      to -= length;
+    }
+    seek(to);
+  };
   /** Goes back from the last beat written to the one that is heard, then to the start of its bar. */
   const rewind = () => {
     const heard = Math.max(0, beat - Math.ceil((next - context.currentTime) / seconds()));
@@ -176,7 +195,7 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
     get heard() {
       const now = context.currentTime - delay();
       const last = written.filter(({ at }) => at <= now).at(-1);
-      return last ? { tempo: 60 / last.pace, beats: world.beats, place: last.place + Math.min(1, (now - last.at) / last.pace) % 1 } : null;
+      return last ? { tempo: 60 / last.pace, beats: world.beats, place: last.place + Math.min(1, (now - last.at) / last.pace) } : null;
     },
     get transpose() {
       return transpose();

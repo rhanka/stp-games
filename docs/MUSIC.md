@@ -147,6 +147,7 @@ Things of a game can act on the beat of its music. The game leads, and the music
   pause or on a slow device, the same seed gives the same round.
 - The music starts, and goes on after a pause, with the next beat of the game, at the same place in the bar. Then each beat is at most 3% longer or shorter, to
   stay with the game. A gap of more than 0.15 beat comes from a page that was stuck: the music jumps once. With a `pulse`, the tension no longer changes the tempo.
+- A clock that is not a number, or a tempo that is not between half and twice that of the music, is not followed: the music goes on at its own tempo.
 - The time that the device takes to be heard is counted, as the browser gives it (`outputLatency`, else `baseLatency`).
 - `ctx.beat?.()` says which beat is heard now, for a drawing only: a light that beats, a sign that sways. It is null when no music is heard, so the drawing
   has its own way without it.
