@@ -3,8 +3,7 @@ import { hex, mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import type { Mark } from '../../patience/figures';
 import { BOTTOM, CARD, PITCH, type Plan } from '../../patience/table';
-import type { State } from '../../patience/rules';
-import type { Look } from '../../patience/view';
+import type { Look, Scene } from '../../patience/view';
 
 export const C = {
   snow: hex(0xc3d3ea), snowNight: hex(0x4a5c8c), snowDeep: hex(0x7486b8), shade: hex(0x8ba3cc), night: hex(0x1b2447),
@@ -84,7 +83,7 @@ function drawCabin(r: Renderer, x: number, y: number, k: number, shade: number, 
   for (const side of [-1, 1]) r.poly([x, y - 62 * k, x + side * 66 * k, y - 13 * k, x + side * 50 * k, y - 15 * k, x, y - 44 * k], mix(snow, C.white, 0.45));
 }
 
-function ground2d(r: Renderer, { width, middle, stretch, places }: Plan, won: number | null, time: number, { piles }: State): void {
+function ground2d(r: Renderer, { width, middle, stretch, places }: Plan, won: number | null, time: number, { state: { piles } }: Scene): void {
   const { height, reducedMotion: calm } = r;
   const { dark } = r.theme;
   const shade = dark ? 0.55 : 0.12;

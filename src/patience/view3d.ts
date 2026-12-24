@@ -117,6 +117,8 @@ export interface Setting {
   still(r3: Renderer3D, size: BoardSize): void;
   /** What moves a little. `at`: from the plan to the ground, for the middle of a card. */
   moving?(r3: Renderer3D, at: (x: number, y: number) => readonly [x: number, z: number], scene: Scene): void;
+  /** What is written over the scene. `at`: where a point of the plan is seen, a little over the cloth. */
+  over?(r: Renderer, at: (x: number, y: number) => { x: number; y: number }, scene: Scene): void;
   /** What a place stands on, `rise` high. */
   stand?(r3: Renderer3D, x: number, z: number, rise: number): void;
 }
@@ -517,7 +519,13 @@ export function createView3D(table: Table): View3D {
       cast.end();
     },
     drawOver(r) {
-      const { piles, again } = table.scene().state;
+      const scene = table.scene();
+      if (setting.over && camera.ink < 1) {
+        r.opacity(1 - camera.ink);
+        setting.over(r, (x, y) => shownAt(createPose({ x: worldX(x - CARD.width / 2), y: 0.02, z: worldZ(y - CARD.height / 2) })), scene);
+        r.opacity(1);
+      }
+      const { piles, again } = scene.state;
       const count = look.stock === undefined ? 0 : piles[look.stock].length;
       if (camera.ink === 1 || camera.turned || look.stock === undefined || (count === 0 && again === 0)) return;
       // How many cards are left, as in 2D, or that the stock can be made again.
