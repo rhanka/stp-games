@@ -1,12 +1,12 @@
 /** The garden seen from above, and what both views share. */
-import { mix, withAlpha } from '../../gl/color';
+import { hex, mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import type { Shown } from '../../tiles/game';
-import type { Grid } from '../../tiles/layout';
+import type { Grid, Room } from '../../tiles/layout';
 import type { Board } from '../../tiles/rules';
+import { BEYOND, ease, hash } from '../../tiles/numbers';
 import { blockOf, type Garden } from './rules';
 
-const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
 export const C = {
   grass: hex(0x5d9a46), grassLight: hex(0x74b055), grassNight: hex(0x23492f), blade: hex(0x3d7434),
   slab: [hex(0xe4dccb), hex(0xd8cfbb), hex(0xece5d6)], slabEdge: hex(0x9c9482), stem: hex(0xa79f8e),
@@ -17,8 +17,6 @@ export const C = {
   planter: hex(0x9b6a3f), soil: hex(0x6b4630), petal: [hex(0xf6d04d), hex(0xf08bb0), hex(0xffffff), hex(0xb592e0)], heart: hex(0x8a4b17), leaf: hex(0x3f8f3f),
   bird: hex(0x7a5a45), breast: hex(0xe8643a), beak: hex(0xf0b030), eye: hex(0x1f1816), sky: hex(0xa9d8e8), night: hex(0x142a3a),
 };
-export const hash = (n: number) => ((n * 2654435761) >>> 0) / 4294967296;
-export const ease = (t: number) => t * t * (3 - 2 * t);
 /** The slab of a tile: a light one, chosen by its place. */
 export const slabOf = (cell: number): Color => C.slab[Math.floor(hash(cell + 7) * 3)];
 
@@ -27,11 +25,29 @@ export function drawFlower(r: Renderer, x: number, y: number, size: number, colo
   r.circle(x, y, size * 0.34, C.heart);
 }
 
-export function drawGround(r: Renderer) {
+/** A bed of flowers between its planks, `columns` by two. */
+function drawBed(r: Renderer, x: number, y: number, width: number, height: number, columns: number, first: number) {
+  r.rect(x, y, width, height, C.planter, { radius: 6 });
+  r.rect(x + 5, y + 5, width - 10, height - 10, C.soil, { radius: 4 });
+  for (let k = 0; k < 2 * columns; k++) {
+    drawFlower(r, x + ((k % columns) + 0.5) * ((width - 10) / columns) + 5, y + height * (k < columns ? 0.32 : 0.7), Math.min(9, height * 0.16), mix(C.petal[(k + first) % 4], C.night, r.theme.dark ? 0.35 : 0));
+  }
+}
+
+export function drawGround(r: Renderer, _: Shown, rooms: readonly Room[] | null) {
   const { dark } = r.theme;
   r.clear(dark ? C.grassNight : C.grass);
-  for (let i = 0; i < 26; i++) {
-    const [x, y] = [hash(i + 3) * r.width, hash(i + 90) * r.height];
+  if (rooms) rooms.forEach(({ x, y, size }, i) => {
+    for (const side of [-1, 1]) drawBed(r, x - size / 2, y + side * size * 0.27 - size * 0.21, size, size * 0.42, 3, i + side + 1);
+  });
+  // A path above, and beds of flowers above and below; two of them beside the head, where the smallest phone shows them whole.
+  else {
+    r.rect(-BEYOND, -38, r.width + 2 * BEYOND, 26, mix(C.slab[1], C.night, dark ? 0.6 : 0), { radius: 1 });
+    for (const [y, first] of [[-128, 0], [566, 1]]) for (let i = 0; i < 2; i++) drawBed(r, 14 + (i * r.width) / 2, y, r.width / 2 - 28, 62, 4, i + first);
+    for (const [i, x] of [6, 292].entries()) drawBed(r, x, -2, 62, 40, 3, i + 2);
+  }
+  for (let i = 0; i < 40; i++) {
+    const [x, y] = [hash(i + 3) * r.width, hash(i + 90) * (r.height + 60) - 30];
     if (i % 4 === 0) drawFlower(r, x, y, 7, mix(C.petal[i % 3], C.night, dark ? 0.45 : 0));
     else for (const lean of [-3, 0, 3]) r.line(x, y, x + lean, y - 7, 1.5, withAlpha(C.blade, 0.7));
   }

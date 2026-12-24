@@ -45,6 +45,7 @@ export interface GameMeta {
   players: 1 | 2 | '1-2';
   view: { width: number; height: number }; // logical size, portrait friendly
   wide?: { height: number };        // on a screen held flat the box is the whole stage, this high; needs `fit` and `field`: see Wide screens
+  around?: true;                    // in 2D too, an upright screen shows the place around the box: the canvas covers it, as with a scene
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing

@@ -37,6 +37,8 @@ const ROOMS = {
   pinball: ['flipper'],
   /** Logic grids, each in its own place: src/grids/family.ts measures what is written over them. */
   grids: ['le-code-des-coquillages', 'les-toits-en-vue', 'tableau-cache', 'un-chat-par-jardin'],
+  /** Boards of tiles, each in its own place: src/tiles/reading.test.ts measures their things and their words. */
+  tiles: ['bloc-qui-roule', 'caisses-au-quai', 'dernier-pion', 'sur-la-glace'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
   toys: ['a-sa-place', 'bond-par-bond', 'dix-par-boite', 'ecris-et-hop'],
   /** The race in its town, at night: what must be read on its road is measured in src/games/degringolade/index.test.ts. */

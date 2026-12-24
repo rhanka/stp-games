@@ -51,7 +51,7 @@ export function flatEye({ board }: Pick<Layout, 'board'>, columns: number, rows:
 /** 54 degrees above the horizon, always from the south; up to 64 where the box has height to spare. */
 const [PITCH, STEEP] = [0.94, 1.12];
 
-export function solidEye({ board, width, height, wide }: Pick<Layout, 'board' | 'width' | 'height' | 'wide'>, columns: number, rows: number, { rim, high, pitch = PITCH }: Tray): Eye {
+export function solidEye({ board, width, height }: Pick<Layout, 'board' | 'width' | 'height'>, columns: number, rows: number, { rim, high, pitch = PITCH }: Tray): Eye {
   const [halfX, halfZ] = [columns / 2 + rim, rows / 2 + rim];
 
   const corners: Vec3[] = [[-halfX, 0, -halfZ], [halfX, 0, -halfZ], [halfX, 0, halfZ], [-halfX, 0, halfZ]];
@@ -63,8 +63,8 @@ export function solidEye({ board, width, height, wide }: Pick<Layout, 'board' | 
     return pose;
   };
   let pose = poseAt(pitch);
-  // On a flat screen as wide as this one, a steeper look makes the board higher as long as it is not smaller.
-  for (let up = pitch + 0.02; wide && up <= STEEP; up += 0.02) {
+  // A steeper look makes the board higher as long as it is not smaller.
+  for (let up = pitch + 0.02; up <= STEEP; up += 0.02) {
     const next = poseAt(up);
     if (next.scale < pose.scale * 0.999) break;
     pose = next;
