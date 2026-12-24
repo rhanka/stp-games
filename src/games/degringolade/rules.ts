@@ -278,8 +278,11 @@ function swim(race: Race, track: Track, seat: number): void {
   const kart = race.karts[seat];
   kart.wet -= DT;
   kart.vs *= 0.9;
-  kart.s += kart.vs * DT;
-  kart.y = Math.max(-4, kart.y - 8 * DT);
+  // It floats in the hole, never under the planks that follow.
+  const { water } = track.fork!;
+  const left = track.fork!.s + water[0] + water[1] - 4 - wrap(track, kart.s);
+  kart.s += clamp(left, 0, kart.vs * DT);
+  kart.y = Math.max(-2.9, kart.y - 8 * DT);
   if (kart.wet > 0) return;
   kart.wet = kart.y = 0;
   kart.d = track.fork!.back;

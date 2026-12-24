@@ -558,7 +558,7 @@ export function drawGhost(r3: Renderer3D, track: Track, mark: { readonly s: numb
   r3.pop();
 }
 
-/** Lines of air, only when one goes faster than usual: all around by night; by day low and short, along both edges of the road, none on the sky. */
+/** Lines of air, only when one goes faster than usual: low and short, along both edges of the road, none on the sky. */
 function wind(r3: Renderer3D, track: Track, kart: Kart, clock: number, day: boolean): void {
   const force = kart.boost > 0 ? clamp(kart.boost * 3, 0, 1) : track.throws && kart.air && kart.vs > 60 ? 1 : 0;
   if (force === 0) return;
@@ -567,17 +567,10 @@ function wind(r3: Renderer3D, track: Track, kart: Kart, clock: number, day: bool
   r3.rotateX(Math.atan(read(track.slope, kart.s)));
   r3.material('matte');
   r3.glow(1);
-  if (day) for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 18; i++) {
     const [side, far, long] = [i % 2 ? 1 : -1, 3.4 + ((i * 7) % 5) * 0.8, 1.6 + (i % 3) * 0.7];
     const z = 4 - ((((i * 13.7 - clock * (70 + (i % 5) * 9)) % 40) + 40) % 40);
-    r3.box(side * far, 0.35 + ((i * 5) % 4) * 0.35, z, 0.05, 0.05, long, [1, 1, 1, 0.7 * force], 0);
-  } else for (let i = 0; i < 22; i++) {
-    const turn = (i * 2.399) % (Math.PI * 2);
-    const far = 3.6 + ((i * 7) % 5) * 0.7;
-    const up = 1.7 + Math.sin(turn) * far * 0.8;
-    if (up < 0.4) continue;
-    const z = 6 - ((clock * (70 + (i % 5) * 9) * -1 + i * 13.7) % 44 + 44) % 44;
-    r3.box(Math.cos(turn) * far * 1.25, up, z, 0.028, 0.028, 5 + (i % 3) * 2, [0.86, 0.92, 1, 0.42 * force], 0);
+    r3.box(side * far, 0.35 + ((i * 5) % 4) * 0.35, z, 0.05, 0.05, long, [1, 1, 1, (day ? 0.7 : 0.45) * force], 0);
   }
   r3.pop();
 }
