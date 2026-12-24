@@ -31,6 +31,8 @@ const REACH = { high: [44, 105, 230], medium: [0, 62, 190], low: [0, 0, 85], pla
 const SLOTS = 40;
 /** Milliseconds of a frame for the models that come next, in the race and before its start. */
 const WORK = { race: 2, warm: 12 };
+/** Pieces in one frame: with the monuments, the horizon and the wet road, 25 calls. */
+const PIECES = 21;
 const GLOWS_TO = 190;
 /** Triangles kept for the lights in the air and the wet road. */
 const LIGHTS = 1700;
@@ -145,7 +147,7 @@ export class City {
       draw();
       m.mirror = null;
     };
-    const tasks: (() => void)[] = [() => ground(site), shine(() => lamps(site)), () => crowd(site)];
+    const tasks: (() => void)[] = this.place.build?.(site) ?? [() => ground(site), shine(() => lamps(site)), () => crowd(site)];
     for (const extra of theme.extras) tasks.push(() => extra(site));
     const crowned = new Set<number>();
     for (const front of [...this.fronts[piece]].sort((a, b) => Math.hypot(b.a[0] - b.b[0], b.a[1] - b.b[1]) - Math.hypot(a.a[0] - a.b[0], a.a[1] - a.b[1]))) {
@@ -246,14 +248,14 @@ export class City {
     const others = landmarks.reduce((sum, { from }, i) => sum + (from.includes(piece) ? Math.max(sizeOf(this.monumentKey(i, 1, this.wet)), sizeOf(this.monumentKey(i, 2, this.wet))) : 0), sizeOf(this.farKey()));
     let total = LIGHTS + others + seen.reduce((sum, one) => sum + cost(one), 0);
     for (let round = 0; round < 3; round++) for (const one of seen) {
-      if (total <= SHARE[level]) return seen;
+      if (total <= SHARE[level]) break;
       if (one.detail < 1 || (round < 2 && one.detail < 2)) continue;
       total -= cost(one);
       one.detail--;
       total += cost(one);
     }
-    // Nothing left to lose: the furthest ones go.
-    while (total > SHARE[level] && seen.length > 1) total -= cost(seen.shift()!);
+    // Nothing left to lose, or too many calls in an open country: the furthest ones go.
+    while ((total > SHARE[level] || seen.length > (this.place.most ?? PIECES)) && seen.length > 1) total -= cost(seen.shift()!);
     return seen;
   }
 
@@ -339,6 +341,7 @@ export class City {
         const [far, high] = [1050, 190 + chance(i, 4) * 260 + (chance(i, k, 5) - 0.4) * 46];
         site.glows.push({ at: [x + Math.sin(angle) * far, high, z - Math.cos(angle) * far], size: 60 + chance(i, k, 6) * 90, paint: theme.clouds.paint, strength: theme.clouds.strength });
       }
+      if (this.place.far) return this.place.far(site);
       const COUNT = 64;
       for (let i = 0; i < COUNT; i++) {
         const angle = (i / COUNT) * Math.PI * 2;

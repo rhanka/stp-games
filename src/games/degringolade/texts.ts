@@ -10,8 +10,9 @@ export interface Texts {
   summary: string;
   learning: string;
   rules: Words[];
-  options: { level: string; laps: string; pilot: string; kart: string; side: string };
+  options: { circuit: string; level: string; laps: string; pilot: string; kart: string; side: string };
   sides: Record<'droite' | 'gauche', string>;
+  circuits: Record<'paris' | 'plage', string>;
   levels: Record<Level, string>;
   laps: Record<1 | 3, string>;
   pilots: Record<PilotId, string>;
@@ -20,6 +21,7 @@ export interface Texts {
   /** To who has just been hit, by a gadget or by the power of another driver. */
   struck: Record<'other' | 'bison' | 'moka' | 'remi' | 'croc', string>;
   saved: string;
+  splash: string;
   karts: Record<KartId, string>;
   gadgets: Record<GadgetId, string>;
   ready: string;
@@ -30,7 +32,7 @@ export interface Texts {
   rank(rank: number): string;
   /** What stands beside the large number of the place. */
   ordinal(rank: number): string;
-  hints: { start: Words; steer: Words; slide: Words; release: Words; gadget: Words; trick: Words; power: Words };
+  hints: { start: Words; steer: Words; slide: Words; release: Words; gadget: Words; trick: Words; power: Words; fork: Words };
   tutorial: { steer: Words; slide: Words; release: Words; gadget: Words };
   /** On the podium. */
   record: string;
@@ -45,7 +47,7 @@ const clock = (time: number, comma: string) => `${Math.floor(time / 60)}:${(time
 const fr: Texts = {
   title: 'Gomme brûlée',
   credit: 'Source : IGN, BD TOPO®, 15 septembre 2026, Licence Ouverte 2.0. Données modifiées, parcours adapté.',
-  summary: 'Une course de nuit dans les rues de Paris : glisse, lâche au bon moment et passe devant.',
+  summary: 'Des bolides dans Paris la nuit ou au bord de la mer : glisse, lâche au bon moment et passe devant.',
   learning: 'On apprend à regarder loin devant, à choisir sa ligne et à sentir le bon moment.',
   rules: [
     'Ton bolide accélère tout seul. Pose le pouce et tire du côté où tu veux aller.',
@@ -54,13 +56,15 @@ const fr: Texts = {
     ['Les cubes donnent un gadget : touche son bouton, ou pousse vite ton pouce vers le haut sans le lever.', 'Les cubes donnent un gadget : la touche X le lance.'],
     'En l’air, demande une glissade : une figure réussie te relance à l’arrivée.',
     'Les chevrons rouges au sol te lancent, et les écrous augmentent ta vitesse.',
+    'À la plage, le tremplin saute par-dessus l’eau si tu vas vite. À sa gauche, les planches passent toujours.',
     'Chaque glissade remplit le pouvoir de ton pilote. Quand il est prêt, son bouton s’allume.',
     'Un parapluie ouvert arrête un coup, même celui d’un pouvoir. Les autres t’attendent un peu, et la chance aide les derniers.',
     'Ton meilleur temps est gardé : la prochaine fois, tu cours contre ton fantôme.',
     'Au départ, pose le pouce juste avant le feu vert pour partir plus vite. La course fait trois tours, ou un seul.',
   ],
-  options: { level: 'Vitesse', laps: 'Course', pilot: 'Pilote', kart: 'Bolide', side: 'Boutons' },
+  options: { circuit: 'Circuit', level: 'Vitesse', laps: 'Course', pilot: 'Pilote', kart: 'Bolide', side: 'Boutons' },
   sides: { droite: 'À droite', gauche: 'À gauche' },
+  circuits: { paris: 'Paris', plage: 'La plage' },
   levels: { nuit: 'Rapide', normal: 'Très rapide', fou: 'Folle' },
   laps: { 1: 'Un tour', 3: 'Trois tours' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Rémi', croc: 'Croc' },
@@ -75,6 +79,7 @@ const fr: Texts = {
   },
   struck: { other: 'Touché !', bison: 'Bousculé !', moka: 'Gadget volé !', remi: 'Ça dérape !', croc: 'Mordu !' },
   saved: 'Paré !',
+  splash: 'Plouf !',
   karts: { lame: 'Lame', frelon: 'Frelon', bulldog: 'Bulldog', comete: 'Comète' },
   gadgets: { pneu: 'Pneu', matelas: 'Matelas', mousse: 'Mousse', parapluie: 'Parapluie', gant: 'Gant', canette: 'Canette', piano: 'Piano' },
   ready: 'Prépare-toi…',
@@ -91,6 +96,7 @@ const fr: Texts = {
     release: ['Reviens au milieu : tu es lancé !', 'Lâche Espace : tu es lancé !'],
     gadget: ['Touche le gadget, ou pousse ton pouce vers le haut.', 'La touche X lance le gadget.'],
     trick: ['En l’air, tire loin : une figure !', 'En l’air, appuie sur Espace : une figure !'],
+    fork: 'À gauche, les planches. À droite, le saut : fonce !',
     power: ['Pouvoir prêt : touche-le, ou pousse ton pouce vers le haut.', 'Ton pouvoir est prêt : touche X.'],
   },
   tutorial: {
@@ -109,7 +115,7 @@ const fr: Texts = {
 const en: Texts = {
   title: 'Burnt Rubber',
   credit: 'Source: IGN, BD TOPO®, 15 September 2026, Open Licence 2.0. Data changed, route adapted.',
-  summary: 'A night race through the streets of Paris: slide, let go at the right moment and get ahead.',
+  summary: 'Racers through Paris at night or along the sea: slide, let go at the right moment and get ahead.',
   learning: 'You learn to look far ahead, to choose your line and to feel the right moment.',
   rules: [
     'Your racer speeds up by itself. Put your thumb down and pull to the side you want to go.',
@@ -118,13 +124,15 @@ const en: Texts = {
     ['The cubes hold a gadget: touch its button, or push your thumb up quickly without lifting it.', 'The cubes hold a gadget: the X key uses it.'],
     'In the air, ask for a slide: a good trick gives you a boost when you land.',
     'The red chevrons on the ground give a boost, and the nuts raise your speed.',
+    'At the beach, the ramp jumps over the water if you are fast. On its left, the planks always get you across.',
     'Each slide fills the power of your driver. When it is ready, its button lights up.',
     'An open umbrella stops one blow, even from a power. The others wait for you a little, and luck helps the last ones.',
     'Your best time is kept: next time, you race against your ghost.',
     'At the start, put your thumb down just before the green light to leave faster. A race has three laps, or one.',
   ],
-  options: { level: 'Speed', laps: 'Race', pilot: 'Driver', kart: 'Racer', side: 'Buttons' },
+  options: { circuit: 'Track', level: 'Speed', laps: 'Race', pilot: 'Driver', kart: 'Racer', side: 'Buttons' },
   sides: { droite: 'On the right', gauche: 'On the left' },
+  circuits: { paris: 'Paris', plage: 'The beach' },
   levels: { nuit: 'Fast', normal: 'Very fast', fou: 'Crazy' },
   laps: { 1: 'One lap', 3: 'Three laps' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Remy', croc: 'Croc' },
@@ -139,6 +147,7 @@ const en: Texts = {
   },
   struck: { other: 'Hit!', bison: 'Knocked away!', moka: 'Gadget stolen!', remi: 'You skid!', croc: 'Bitten!' },
   saved: 'Blocked!',
+  splash: 'Splash!',
   karts: { lame: 'Blade', frelon: 'Hornet', bulldog: 'Bulldog', comete: 'Comet' },
   gadgets: { pneu: 'Tyre', matelas: 'Mattress', mousse: 'Foam', parapluie: 'Umbrella', gant: 'Glove', canette: 'Can', piano: 'Piano' },
   ready: 'Get ready…',
@@ -155,6 +164,7 @@ const en: Texts = {
     release: ['Come back to the middle: off you go!', 'Let go of Space: off you go!'],
     gadget: ['Touch the gadget, or push your thumb up.', 'The X key uses the gadget.'],
     trick: ['In the air, pull far: a trick!', 'In the air, press Space: a trick!'],
+    fork: 'On the left, the planks. On the right, the jump: go fast!',
     power: ['Power ready: touch it, or push your thumb up.', 'Your power is ready: press X.'],
   },
   tutorial: {

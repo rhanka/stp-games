@@ -1,5 +1,5 @@
 /** Noon, high colours, everything round and large. */
-import { ball, ballLamp, flags, folk, trees, tube } from './bricksDay';
+import { ballLamp, flags, folk, puffs, trees, tube } from './bricksDay';
 import { hex, paints } from '../mason';
 import type { Theme } from '../theme';
 
@@ -40,12 +40,8 @@ export const CARTOON: Theme = {
   person: folk(0.2, 0.1, 1.6),
   crowd: { density: 0.9, paints: paints(0xf2563f, 0x2f9fe0, 0xffc93c, 0x3fba7f, 0xa663cc, 0xff8fb0) },
   extras: [flags(BRIGHT, true), trees(paints(0x2fae45, 0x58c23a, 0x1f9a5e), 18)],
-  sky(m, [x, , z]) {
-    m.use('matte', 0.25);
-    for (let i = 0; i < 9; i++) for (let k = 0; k < 4; k++) {
-      const angle = (i / 9) * Math.PI * 2 + 0.1 + k * 0.045;
-      ball(m, hex(0xffffff), [x + Math.sin(angle) * 900, 175 + (i % 3) * 45 + Math.sin(k * 2) * 6, z - Math.cos(angle) * 900], 26 + 14 * Math.sin(((k + 0.5) / 4) * Math.PI), 7, 0.7);
-    }
+  sky(m, middle) {
+    puffs(m, middle, hex(0xffffff));
     // Balloons over the opera, the avenue and the gardens.
     for (const [bx, y, bz, i] of [[-26, 62, -330, 0], [34, 78, -400, 1], [-330, 70, 60, 2], [-250, 66, 520, 3], [60, 70, 330, 0]]) {
       m.use('satin');
