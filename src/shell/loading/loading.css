@@ -52,8 +52,13 @@
   pointer-events: auto;
 }
 
-.held p {
+/* One slab is enough: over `.g-theme .notice`, in theme/scenery.css. */
+.held > .loading p {
   margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
 
 .kept-games {
