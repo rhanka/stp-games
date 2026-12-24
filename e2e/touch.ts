@@ -39,9 +39,8 @@ export function raiseShield({ selector, place }: Wanted): Aim {
   shielded.stpShield?.();
   if (document.querySelector('.end')) return 'ended';
   // The bench of a story lies over the canvas of the round, which draws nothing then: the thing is turned where neither the page nor the words are.
-  // A touch there can open a sheet of the story, where the next one falls.
   const bench = selector === '.stage canvas' ? document.querySelector('.g-bench-view') : null;
-  const wanted = bench?.closest('.n-panel') ?? document.querySelector(selector);
+  const wanted = bench ?? document.querySelector(selector);
   const box = (bench ? bench.querySelector('.g-bench-free') : document.querySelector(place))?.getBoundingClientRect();
   if (!wanted || !box || box.width === 0 || box.height === 0) return 'missing';
 
@@ -81,12 +80,23 @@ export async function lowerShield(): Promise<{ stopped: string | null; ended: bo
 
 type Evaluating = Pick<Page, 'evaluate'>;
 
+/** Runs in the page. A touch on the thing of a bench can open a sheet of the story: it is closed by its cross before the next one, which must meet the thing again. */
+export async function closeSheet(): Promise<void> {
+  if (!document.querySelector('.g-bench-view')) return;
+  const cross = document.querySelector<HTMLElement>('.n-sheet .n-close');
+  if (!cross) return;
+  cross.click();
+  while (document.querySelector('.n-sheet')) await new Promise(requestAnimationFrame);
+}
+
 /**
  * Gives a touch to the canvas and to nothing else, never to the buttons of the view beside the board. `touch` gets the box of the
  * game. Throws `RoundEnded` when the round ended before it.
  */
-export const touchCanvas = (page: Evaluating, touch: (board: Box) => Promise<void>) =>
-  touchOnly(page, '.stage canvas', 'the canvas', touch, '.stage .board');
+export async function touchCanvas(page: Evaluating, touch: (board: Box) => Promise<void>) {
+  await page.evaluate(closeSheet);
+  await touchOnly(page, '.stage canvas', 'the canvas', touch, '.stage .board');
+}
 
 /** The same for any element of a round in progress, which gets the touch in its own box. `name` is for the messages. */
 export async function touchOnly(page: Evaluating, selector: string, name: string, touch: (place: Box) => Promise<void>, place = selector) {
