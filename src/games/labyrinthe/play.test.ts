@@ -38,6 +38,8 @@ const RHYTHMS = {
   shared: { query: 115, picture: 600, touch: 300, frame: 33 },
   /** The same for one that had no end after 100 s, on 2026-12-23. */
   late: { query: 84, picture: 260, touch: 330, frame: 55 },
+  /** The same for one that had no end after 60 s, on 2026-12-24: a touch was then four commands, 680 ms. */
+  crowded: { query: 150, picture: 400, touch: 260, frame: 59 },
   /** The 3D view on such a machine: nine frames a second. */
   solid: { query: 110, picture: 600, touch: 400, frame: 107 },
 } satisfies Record<string, Rhythm>;
@@ -45,7 +47,7 @@ const RHYTHMS = {
 const SEED = seedOf('full round › labyrinthe');
 /** Seconds of the whole script, opening included. */
 const MOST = 40;
-/** Rounds at each rhythm: 105 in all. */
+/** Rounds at each rhythm: 120 in all. */
 const ROUNDS = 15;
 
 const round = (init: Partial<Played> = {}, script = play) => {
@@ -71,6 +73,16 @@ describe('the browser script, against the real rules and without a browser', () 
     }
   }, 60_000);
 
+  it('wins on a tablet held flat, where the garden and the arrows have another place', async () => {
+    for (let i = 0; i < 8; i++) {
+      const { error, result } = await round({ seed: SEED + i * 7919, flat: true, view: i % 2 ? '3d' : '2d' }, i % 3 === 2 ? byKeyboard : play);
+      expect({ i, error, result }).toEqual({ i, error: '', result: 'won' });
+    }
+    for (const view of ['2d', '3d'] as const) {
+      for (const broken of ['garden', 'unlit', 'lit'] as const) expect((await round({ broken, view, flat: true })).error, `${view} ${broken}`).toMatch(/garden on screen|lights are/);
+    }
+  }, 60_000);
+
   it('wins although one touch in four is lost', async () => {
     expect(await round({ rhythm: RHYTHMS.workstation, broken: 'touches' })).toMatchObject({ error: '', result: 'won' });
   }, 60_000);
@@ -78,6 +90,20 @@ describe('the browser script, against the real rules and without a browser', () 
   it('leaves the judgement to the end panel when the round is won between a look and its touch', async () => {
     wrong.won = true;
     expect(await round({ broken: 'late' })).toMatchObject({ error: '', result: 'won', touches: 5 });
+  }, 60_000);
+
+  it('fails when a single touch falls on a button over the arrows, at any time of the round', async () => {
+    const { touches, error } = await round();
+    expect({ error, enough: touches > 10 }).toEqual({ error: '', enough: true });
+    for (const beside of [2, Math.round(touches / 2), touches]) {
+      const played = await round({ broken: 'beside', beside });
+      expect(played.touches, `touch ${beside}`).toBeGreaterThanOrEqual(beside);
+      expect(played.error, `touch ${beside}`).toMatch(/^No end after 60 s|^The round was lost|^A touch fell on button “Tourner”, not on the canvas/);
+    }
+    // Even when the round is won all the same.
+    wrong.won = true;
+    const { touches: last } = await round();
+    expect(await round({ broken: 'beside', beside: last })).toMatchObject({ result: 'won', error: 'A touch fell on button “Tourner”, not on the canvas' });
   }, 60_000);
 
   it.each<[Broken, RegExp]>([
@@ -100,7 +126,7 @@ describe('the browser script, against the real rules and without a browser', () 
   it('fails when the lights cannot be gathered', async () => {
     wrong.lights = true;
     const { error, seconds } = await round();
-    expect(error).toMatch(/^No end after 60 s of play, with 34 lights left|^The round was lost/);
+    expect(error).toMatch(/^No end after 60 s of play, with 34 lights left|^The round was lost|^The page shows a score/);
     expect(seconds).toBeLessThan(65);
   }, 60_000);
 

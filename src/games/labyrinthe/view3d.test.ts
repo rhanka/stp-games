@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, createRecordingRenderer, createTestContext, press, STEP, testTheme } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, darkTestTheme, press, STEP, testTheme } from '../../core/testing';
 import type { Color } from '../../gl/types';
 import type { MutableVec3 } from '../../gl3d/types';
 import { pickGround, project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { prepareCover } from '../../shell/catalogue/cover';
 import module from './index';
-import { cellCentre, FIELD_HEIGHT, HEDGE, HUD_HEIGHT, mazeLayout, padButton, VIEW } from './layout';
+import { cellCentre, FIELD_HEIGHT, HEDGE, HUD_HEIGHT, mazeLayout, padButton, UPRIGHT, VIEW } from './layout';
 import { cellIndex, createWorld, isOpen, LEVELS, queueDirection, stepWorld, type LevelId, type Maze, type World } from './rules';
 import { drawScene, paletteFor } from './view';
 import { createView3D, gardenCamera, HEIGHTS, LIGHT_HEIGHT } from './view3d';
@@ -61,12 +61,11 @@ function hedges2d(world: World): Box[] {
   });
 }
 
-/** The hedges of the 3D view. */
-function hedges3d(world: World): Box[] {
-  const r3 = createRecordingRenderer3D(meta.view);
-  createView3D(world).draw(r3);
+/** The hedges of the 3D view, by default of one that was just made. */
+function hedges3d(world: World, view = createView3D(world), r3 = createRecordingRenderer3D(meta.view)): Box[] {
+  view.draw(r3);
   return r3.shapes('box').flatMap(({ position, size, color }) => {
-    if (!same(color, paletteFor(testTheme).hedgeDark) || Math.abs(position[1] + size[1] / 2 - HEIGHTS.body) > 1e-5) return [];
+    if (!same(color, paletteFor(r3.theme).hedgeDark) || Math.abs(position[1] + size[1] / 2 - HEIGHTS.body) > 1e-5) return [];
     const [x, y] = [position[0] + (world.maze.cols - 1) / 2, position[2] + (world.maze.rows - 1) / 2];
     return [{ x: x - size[0] / 2, y: y - size[2] / 2, width: size[0], height: size[2] }];
   });
@@ -83,11 +82,48 @@ function play(game: GameInstance, seconds: number, each: () => void): void {
   }
 }
 
+/** Gathers the last light of a wave, then waits for the next garden to open. */
+function nextWave(world: World): void {
+  if (world.phase === 'ready') queueDirection(world, world.player.heading);
+  world.lights.fill(false);
+  world.lights[cellIndex(world.maze.cols, Math.round(world.player.x), Math.round(world.player.y))] = true;
+  world.lightsLeft = 1;
+  stepWorld(world, STEP);
+  for (let i = 0; i < 300 && world.phase === 'rest'; i++) stepWorld(world, STEP);
+  expect(world.phase).toBe('playing');
+}
+
 describe('3D view', () => {
+  it('shows the garden of each wave on the view and the screen that a round keeps, then after another theme and another frame', () => {
+    const r3 = createRecordingRenderer3D(meta.view);
+    const gardens = () => r3.batches.filter(({ shape, count }) => shape === 'still' && count > 0);
+    // The second round has the renderer of the first, as when a player starts again.
+    for (const seed of [1, 2]) {
+      const world = createWorld(createRandom(seed), 'moyen');
+      const view = createView3D(world);
+      for (let wave = 1; wave <= 3; wave++) {
+        expect(world.wave).toBe(wave);
+        expectHedges(world.maze, hedges3d(world, view, r3));
+        const kept = gardens();
+        expectHedges(world.maze, hedges3d(world, view, r3));
+        expect(gardens().every((batch, i) => batch === kept[i])).toBe(true);
+        if (wave < 3) nextWave(world);
+      }
+      for (const change of [() => { r3.theme = darkTestTheme; }, () => view.fit(UPRIGHT), () => { r3.theme = testTheme; }]) {
+        const before = gardens();
+        change();
+        expectHedges(world.maze, hedges3d(world, view, r3));
+        expect(gardens().some((batch) => before.includes(batch))).toBe(false);
+      }
+    }
+  });
+
   it('keeps the rules: the same requests give the same round in both views', () => {
     for (const seed of [1, 2, 3, 4]) {
       const rounds = ['2d', '3d'].map((vue) => {
         const game = create(seed, vue);
+        // The first picture, on a device that is known: nobody has to wait.
+        if (vue === '3d') createRecordingRenderer3D(VIEW).record(game);
         const story: unknown[] = [];
         play(game, 120, () => story.push(game.status.value, game.score.value));
         return { story, outcome: game.outcome.value };
@@ -104,13 +140,7 @@ describe('3D view', () => {
       expectHedges(world.maze, hedges2d(world));
       expectHedges(world.maze, hedges3d(world));
       if (wave === 3) break;
-      if (world.phase === 'ready') queueDirection(world, world.player.heading);
-      world.lights.fill(false);
-      world.lights[cellIndex(world.maze.cols, Math.round(world.player.x), Math.round(world.player.y))] = true;
-      world.lightsLeft = 1;
-      stepWorld(world, STEP);
-      for (let i = 0; i < 300 && world.phase === 'rest'; i++) stepWorld(world, STEP);
-      expect(world.phase).toBe('playing');
+      nextWave(world);
     }
     for (const level of ['facile', 'difficile'] as const) {
       const other = createWorld(createRandom(3), level);
@@ -139,14 +169,16 @@ describe('3D view', () => {
         }
       }
     }
-    // The far end is narrower and higher on the screen: a flat map would show the same width everywhere.
+    // The far end is narrower and higher on the screen: a flat map would show the same width everywhere. The eye went from 50 to 62 degrees for a
+    // larger garden on a phone, where a child has to find small insects: these two floors are what still looks like volumes there.
     const across = (depth: number) => shown(x, 0, depth)[0] - shown(-x, 0, depth)[0];
-    expect(across(z) / across(-z)).toBeGreaterThan(1.35);
+    expect(across(z) / across(-z)).toBeGreaterThan(1.25);
     expect(shown(0, 0, -z)[1]).toBeLessThan(shown(0, 0, z)[1]);
     // The front of a hedge shows a good part of what its top does.
     const front = shown(0, HEIGHTS.path, 0)[1] - shown(0, HEIGHTS.leaves, 0)[1];
     const top = shown(0, HEIGHTS.leaves, HEDGE)[1] - shown(0, HEIGHTS.leaves, 0)[1];
-    expect(front / top).toBeGreaterThan(0.9);
+    // At 62 degrees it is 0.68 of it: still a wall, and not a line on the ground.
+    expect(front / top).toBeGreaterThan(0.65);
   });
 
   it.each(LEVEL_IDS)('hides no light and no moth of %s behind a hedge, and keeps them large enough', (level) => {
