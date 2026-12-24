@@ -1,5 +1,7 @@
 /** A published site, its server, the caches and the workers of a browser, in memory: just enough for the unit tests. */
 import { vi } from 'vitest';
+import type { Language } from '../core/i18n';
+import { type PackFile, readShare, readShares, type Share } from './pack';
 import type { GameWeight } from './packs';
 import { writePacks, writeServiceWorker, type FileSystem } from './plugin';
 import template from './sw.js?raw';
@@ -28,9 +30,18 @@ export type Games = Record<string, { weight?: GameWeight['weight']; files: strin
 export async function publish(source: Files, code = template, games: Games = {}, later: readonly string[] = []): Promise<Files> {
   const files = { ...source };
   const list = Object.entries(games).map(([id, { weight }]) => ({ id, weight }));
-  const packs = list.length > 0 ? await writePacks(memory(files), 'dist', list, new Map(Object.entries(games).map(([id, game]) => [id, game.files]))) : [];
+  const { packs } = list.length > 0 ? await writePacks(memory(files), 'dist', list, new Map(Object.entries(games).map(([id, game]) => [id, game.files]))) : { packs: [] };
   await writeServiceWorker(memory(files), code, 'dist', packs, later);
   return files;
+}
+
+/** The shares of the lists of files that the page of this site names, as the library takes them. */
+export const sharesOf = (site: Files): PackFile[] => readShares(/<meta name="packs" content="([^"]*)">/.exec(site['index.html'])?.[1]) ?? [];
+/** What all these shares say. */
+export function readSite(site: Files, language?: Language): Share {
+  const shares = sharesOf(site).map(([path]) => readShare(site[path.replace('./', '')], language));
+  const all = <T>(of: (share: Share) => T[]) => shares.flatMap(of);
+  return { packs: all(({ packs }) => packs).sort((a, b) => (a.id < b.id ? -1 : 1)), early: all(({ early }) => early), scene: all(({ scene }) => scene), rest: all(({ rest }) => rest), own: all(({ own }) => own) };
 }
 
 export class FakeCaches {

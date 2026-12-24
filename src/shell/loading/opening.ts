@@ -46,7 +46,7 @@ export function createOpenings(
     const state = stateOf(id);
     if (state.peek().phase === 'open') return;
     // A large game waits for the player, unless this device already has it.
-    if (!asked && games.isLarge(id) && !(await games.isReady(id))) {
+    if (!asked && !(await games.isReady(id)) && games.isLarge(id)) {
       state.value = { phase: 'waiting' };
       return;
     }

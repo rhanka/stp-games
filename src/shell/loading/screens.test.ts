@@ -523,3 +523,24 @@ it('tries a part that does not start again, without loading the page', async () 
   expect(text()).not.toContain(plain(fr.brokenPart));
   expect(location.reload).not.toHaveBeenCalled();
 });
+
+it('offers to try a page again, then to load the site again first once that try is refused', async () => {
+  const { Awaited } = await import('./Awaited');
+  let isThere = false;
+  const load = vi.fn(async () => {
+    if (!isThere) throw new TypeError('Failed to fetch dynamically imported module');
+  });
+  await show(h(Awaited, { load }));
+  await act(async () => {});
+  const labels = () => all('button').map(({ textContent }) => textContent);
+  expect(labels()).toEqual([fr.retry, fr.reload]);
+  expect(page.root.textContent).toContain(fr.brokenPage);
+  await act(async () => { click(one('button', fr.retry)); });
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(labels()).toEqual([fr.reload, fr.retry]);
+  expect(page.root.textContent).toContain(fr.stillBroken);
+  // The other try stays: the connection may only have been slow to come back.
+  isThere = true;
+  await act(async () => { click(one('button', fr.retry)); });
+  expect(labels()).toEqual([]);
+});

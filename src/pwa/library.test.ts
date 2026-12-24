@@ -1,6 +1,7 @@
 import { effect } from '@preact/signals';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AT_ONCE, createLibrary, SILENCE, type Device, type PackState } from './library';
+import { shareOf } from '../core/shares';
 import { gamesCache, keptMark, type Pack, type PackFile } from './pack';
 import { FakeCaches } from './testSite';
 
@@ -431,4 +432,70 @@ it.each([['a part', { part: true as const }], ['a large game', { large: true as 
   caches.refuse = null; // the mark itself could be stored
   expect(await kept).toBe(true);
   expect(caches.paths(base).filter((path) => path.startsWith('kept/'))).toEqual([]);
+});
+
+/** The lists in two shares, as a published page has them, and a server that can be cut. */
+async function setupShares(ids = ['small', 'big', 'other']) {
+  const texts = [0, 1].map((share) => JSON.stringify(packs.filter(({ id }) => ids.includes(id) && shareOf(id, 2) === share)));
+  const files = await Promise.all(texts.map(async (text, share) => {
+    const [path, integrity] = await file(`assets/packs-${share}.json`, text);
+    return [path, integrity.slice(0, 'sha256-'.length + 8), 0] as const; // the page has the beginning only
+  }));
+  const served: Record<string, string> = { ...site, 'assets/packs-0.json': texts[0], 'assets/packs-1.json': texts[1] };
+  let online = true;
+  const fetch = vi.fn(async (url: string, _init: RequestInit) => {
+    if (!online) throw new TypeError('Failed to fetch');
+    const content = served[url.slice(base.length)];
+    return content === undefined ? new Response('', { status: 404 }) : new Response(content);
+  });
+  const library = createLibrary();
+  const caches = new FakeCaches();
+  library.openShares({ files, read: (text) => ({ packs: JSON.parse(text) as Pack[], early: [packs[0].files[0]], rest: [] }) }, { base, fetch, caches: caches as unknown as CacheStorage });
+  const lists = () => fetch.mock.calls.map(([url]) => url).filter((url) => url.endsWith('.json')).length;
+  return { library, fetch, served, lists, connect: (value: boolean) => { online = value; } };
+}
+
+it('asks for the share of a game when the game is opened, once, and for no other', async () => {
+  const { library, fetch, lists } = await setupShares();
+  expect(library.hasLists).toBe(true);
+  expect(library.state('small').value).toEqual({ phase: 'absent', missing: 0 });
+  expect(fetch).not.toHaveBeenCalled();
+  const seen: string[] = [];
+  const stop = effect(() => { seen.push(library.state('small').value.phase); });
+  expect(await Promise.all([library.ensure('small'), library.ensure('small'), library.isReady('small')])).toEqual([true, true, expect.any(Boolean)]);
+  stop();
+  expect(seen.at(-1)).toBe('ready'); // who followed the game before its list goes on
+  expect(lists()).toBe(1);
+  await library.look();
+  expect(lists()).toBe(2);
+  await library.look();
+  expect(lists()).toBe(2);
+  expect(library.ids(false)).toEqual(['small']);
+  expect(library.ids(true).sort()).toEqual(['big', 'other']);
+  // A part that no list names comes with its game: there is nothing to wait for.
+  expect(library.state('small/first').value).toEqual({ phase: 'ready' });
+  expect(await library.ensure('small/first')).toBe(true);
+  expect(await library.ensureEarly()).toEqual([`${base}assets/small.js`]);
+});
+
+it('says of a missing share what it says of a missing file, and tries again', async () => {
+  const { library, served, lists, connect } = await setupShares();
+  connect(false);
+  expect(await library.isReady('big')).toBe(false);
+  expect(await library.ensure('small')).toBe(false);
+  expect(library.state('small').value).toEqual({ phase: 'failed', reason: 'offline', missing: 0 });
+  await library.look(); // nothing breaks
+  connect(true);
+  expect(await library.ensure('small')).toBe(true);
+  expect(library.state('small').value).toEqual({ phase: 'ready' });
+
+  const other = await setupShares();
+  const name = `assets/packs-${shareOf('small', 2)}.json`;
+  other.served[name] = '<!doctype html>'; // a host that answers every address with a page
+  expect(await other.library.ensure('small')).toBe(false);
+  expect(other.library.state('small').value).toMatchObject({ phase: 'failed', reason: 'replaced' });
+  delete other.served[name];
+  expect(await other.library.ensure('small')).toBe(false);
+  expect(other.library.state('small').value).toMatchObject({ phase: 'failed', reason: 'replaced' });
+  expect([lists(), served[name]]).toEqual([expect.any(Number), expect.any(String)]);
 });
