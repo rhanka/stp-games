@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { replay } from '../../boards/game';
+import { createBoardGame } from '../../boards/module';
+import { texts as common } from '../../boards/texts';
+import { createTestContext } from '../../core/testing';
 import { board } from './family';
 import { LINES, Morris, NEXT, POINTS, QUIET_MOVES, isPoint, partsOf } from './rules';
 
@@ -11,6 +14,14 @@ const after = (text: string) => {
 const ways = (position: Morris) => position.moves().map((move) => position.steps(move).map(({ cell }) => cell).join('-'));
 /** Nine pieces each, no line closed, Black to play. */
 const PLACED = '31 32 22 48 40 27 26 45 30 0 3 18 38 12 17 10 21 23';
+
+it('a kept round cut in the middle of a mill goes on from before that move', () => {
+  const create = (prepared: string) => createBoardGame(board).create(createTestContext({ meta: createBoardGame(board).meta, options: { mode: 'duo' }, prepared }));
+  // 18 closes the line, and says no piece to take.
+  const game = create('17 0 16 48 18');
+  expect([game.saves!.value, game.status.value]).toEqual(['17 0 16 48', common.earlier]);
+  expect(create('17 0 16 48 18-0').saves!.value).toBe('17 0 16 48 18-0');
+});
 
 describe('the board', () => {
   it('has 24 points, 16 lines, and 32 ways from a point to the next', () => {

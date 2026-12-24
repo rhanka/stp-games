@@ -33,6 +33,8 @@ for (const language of ['fr', 'en'] as const satisfies readonly Language[]) {
       await expect(page.locator('a.card h3').first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       const wrong = (await cut(page)).map((what) => `catalogue: ${what}`);
+      // Beside two pawns, a title keeps to two lines, the place kept for the boxes to come. Two titles without pawns have always had three.
+      wrong.push(...await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.g-box h3')].filter((title) => title.querySelector('.g-two') && title.offsetHeight > 40).map((title) => `${title.textContent}: more than two lines on its box`)));
 
       await page.getByRole('link', { name: settings }).tap();
       await expect(page.getByRole('group', { name: 'Langue · Language' })).toBeVisible();
