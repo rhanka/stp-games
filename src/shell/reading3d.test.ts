@@ -32,7 +32,7 @@ const ROOMS = {
   /** One table and one set of pieces: measured below. */
   boards: ['aligne-4', 'dames', 'echecs', 'reversi'],
   /** Games of src/boards, each in its own place, with every word on ivory: the view3d.test.ts of each one measures it. */
-  yards: ['moulin'],
+  yards: ['moulin', 'renard'],
   /** Paper and ink of their own on the same table: the view3d.test.ts of each game measures them, and src/patience/testing those of a patience. */
   cards: ['paires', 'pyramide-de-treize', 'quatre-cases-libres', 'solitaire'],
   /** Its own hour, and no text: src/games/flipper/view3d.test.ts measures its ball. */

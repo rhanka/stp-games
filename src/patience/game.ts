@@ -782,10 +782,12 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
 }
 
 export function patienceGame(patience: Patience): GameModule {
-  const { id, words, tutorial, cover, categories } = patience;
+  const { id, places, words, tutorial, cover, categories } = patience;
+  // The lowest card of the lessons, and one more on it.
+  const lesson = Math.max(...tutorial.map(({ start }) => Math.max(...placementsOf(places, parseState(start!.prepared!)).map(({ y }) => y)))) + CARD.height + 34;
   const meta: GameMeta = {
     id, title: words.title, summary: words.summary, learning: words.learning, rules: [...words.rules, ...texts.rules], players: 1, hands: 'one',
-    categories, energy: 'calm', view: VIEW, wide: WIDE, around: true, educational: false,
+    categories, energy: 'calm', view: VIEW, wide: { ...WIDE, lesson }, around: true, educational: false,
     options: [
       { id: 'niveau', label: texts.level.label, choices: texts.level.names.map((label, i) => ({ value: LEVELS[i], label })), default: LEVELS[0] },
       { id: 'vue', label: texts.view, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },

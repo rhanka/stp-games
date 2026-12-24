@@ -7,6 +7,7 @@ import { clockOf, isTimed } from './clock';
 import type { Answer, Condition, Paragraph, Question, Rule, Scenario, Scene, Step } from './format';
 import { gestureOf, turnsOf } from './moves';
 import { broken, easier, holds, isPuzzle, shownOf as shown } from './rules';
+import { shorter } from './shorter';
 import { textsOf } from './texts';
 
 const KINDS = ['escape', 'investigation', 'story', 'adventure'];
@@ -403,20 +404,20 @@ function checkStructure(scenario: Scenario, errors: string[]) {
   return steps;
 }
 
-function checkStaging({ play, scenes, chapters }: Scenario, steps: readonly Step[], seen: ReadonlyMap<string, string>, errors: string[]) {
+function checkStaging({ play, scenes }: Scenario, steps: readonly Step[], seen: ReadonlyMap<string, string>, errors: string[]) {
   if (!play) return;
   if (play.format !== 1) errors.push('play: format 1 is the only one');
   for (const id of [...list(play.page), ...(play.rest ? [play.rest.scene] : [])]) if (seen.get(id) !== 'scene') errors.push(`play: "${id}" is not a scene`);
   for (const id of list(play.page)) {
     const scene = scenes.find((one) => one.id === id);
     if (!scene?.steps?.some(({ to, needs }) => to && !needs)) errors.push(`${id}: a place that fills the page needs a step that leaves it, always open`);
-    if (!chapters.some((chapter) => chapter.id === scene?.chapter && chapter.roam)) errors.push(`${id}: only a place of a roam chapter fills the page`);
   }
   for (const [id, move] of Object.entries(play.moves ?? {})) {
     const step = steps.find((one) => one.id === id);
     const turns = turnsOf(move);
     if (!step) errors.push(`play: "${id}" is not a step`);
-    if (!['combine', 'set', 'code', 'look', 'move', 'listen'].includes(move.kind)) errors.push(`${id}: unknown kind of move`);
+    if (!['combine', 'set', 'code', 'look', 'move', 'listen', 'shadow'].includes(move.kind)) errors.push(`${id}: unknown kind of move`);
+    if (move.kind === 'shadow' && (!move.stage || step?.ask || step?.uses)) errors.push(`${id}: a shadow has its stage, and nothing to answer or to bring`);
     if (move.picture && !move.alt) errors.push(`${id}: a picture needs its words`);
     if (turns !== null && !(turns >= 1 && turns <= 6)) errors.push(`${id}: one to six turns`);
     if (move.notes && !(move.notes.length >= 1 && move.notes.length <= 12)) errors.push(`${id}: one to twelve notes`);
@@ -564,7 +565,7 @@ type Checked = { errors: string[]; warnings: string[]; facts: Partial<Facts> };
 /** Both levels, when the scenario has two: each is proven as a story of its own. */
 export function check(scenario: Scenario): Checked {
   const checked = checkOne(scenario);
-  const easy = scenario.facts && scenario.scenes ? easier(scenario) : null;
+  const easy = scenario.facts && scenario.scenes ? easier(shorter(scenario)) : null;
   if (!easy) return checked;
   const { errors, warnings } = checkOne(easy);
   const added = (all: string[], known: string[]) => all.filter((text) => !known.includes(text)).map((text) => `easy level: ${text}`);

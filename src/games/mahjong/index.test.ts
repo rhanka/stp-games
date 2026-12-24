@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
-import { advance, createEar, createRecordingRenderer, createTestContext, type DrawCall, HELP_LIMIT, press, STEP, tap, testTheme } from '../../core/testing';
+import { advance, costsOf, createEar, createRecordingRenderer, createTestContext, type DrawCall, HELP_LIMIT, press, STEP, tap, testTheme } from '../../core/testing';
 import { BRASS } from '../../gl/ivory';
 import type { Color, Theme } from '../../gl/types';
 import { createRandom } from '../../core/random';
@@ -534,26 +534,23 @@ it('frames the free tiles only', () => {
 
 it('takes little time for each step, even when it looks for a new plan', () => {
   const options = { plateau: 'montagne', tuiles: 'familles', vue: '3d' };
-  const game = create(options, 4);
-  const { board, frame } = twin(options, 4);
-  while (board.plan) {
-    const free = freeTiles(board);
-    const pairs = free.flatMap((a) => free.filter((b) => b > a && board.kinds[a] === board.kinds[b]).map((b) => [a, b] as const));
-    const pair = pairs.find((other) => !board.plan!.some((known) => known.includes(other[0]) && known.includes(other[1]))) ?? pairs[0];
-    if (!pair) break;
-    for (const tile of pair) {
-      const { x, y } = pointOn(board, frame, tile);
-      tap(game, x, y);
+  const steps = costsOf((measure) => {
+    const game = create(options, 4);
+    const { board, frame } = twin(options, 4);
+    while (board.plan) {
+      const free = freeTiles(board);
+      const pairs = free.flatMap((a) => free.filter((b) => b > a && board.kinds[a] === board.kinds[b]).map((b) => [a, b] as const));
+      const pair = pairs.find((other) => !board.plan!.some((known) => known.includes(other[0]) && known.includes(other[1]))) ?? pairs[0];
+      if (!pair) break;
+      for (const tile of pair) {
+        const { x, y } = pointOn(board, frame, tile);
+        tap(game, x, y);
+      }
+      removePair(board, ...pair);
     }
-    removePair(board, ...pair);
-  }
-  const times = Array.from({ length: 300 }, () => {
-    const start = performance.now();
-    game.update(STEP);
-    return performance.now() - start;
-  }).sort((a, b) => a - b);
-  // Not the longest one: another program can take the processor at any time.
-  expect(times[285]).toBeLessThan(4);
+    for (let step = 0; step < 300; step++) measure(() => game.update(STEP));
+  });
+  expect(Math.max(...steps)).toBeLessThan(4);
 });
 
 it('is calm for the time limits', () => {

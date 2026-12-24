@@ -45,6 +45,8 @@ export interface Place {
   readonly lean?: { readonly level: number; readonly step: number };
   /** Of the stand under it, in metres of the 3D view. */
   readonly rise?: number;
+  /** Of a column, where its cards end while they can: a button of the page is under it. */
+  readonly foot?: number;
   /** Where cards may be let go for it, when this is larger than the place. */
   readonly zone?: Rect;
 }
@@ -61,11 +63,13 @@ export interface Plan {
   /** The columns go apart from the middle, by this much: where a screen held flat leaves room for it, and on a small phone for a finger. */
   readonly middle: number;
   readonly stretch: number;
+  /** On a small phone held flat, where the button of the view begins: its upper left corner. */
+  readonly corner: { readonly x: number; readonly y: number } | null;
   /** The button in the middle takes the place of the hint, which has nothing to say then: beside a table there is room for two. */
   readonly swaps: boolean;
 }
-/** Height of the box on a screen held flat: that of the table. docs/WIDE_SCREENS.md */
-export const WIDE = { height: 436 };
+/** The box on a screen held flat: as high as the table, with a message no wider than the name of the game, beside the first column. docs/WIDE_SCREENS.md */
+export const WIDE = { height: 436, paper: 162 };
 const TABLE = 7 * PITCH;
 /** What each button takes beside the table. */
 const ASIDE = 122;
@@ -73,23 +77,25 @@ const ASIDE = 122;
 /** CSS pixels: the smallest phone is 320 wide, and no card touches its edges. */
 const NARROWEST = 312;
 
-/** CSS pixels at the sides of a wide stage: under the name of the game at the left, and under the round buttons at the right. */
-const PAGE = { left: 174, right: 72 } as const;
+/** CSS pixels at the sides of a wide stage: under the name of the game at the left, under the round buttons at the right, and under the one that changes the view, `low` over the foot of them all. */
+const PAGE = { left: 174, right: 72, view: 108, low: 64 } as const;
 
 type Shape = Pick<GameShape, 'width' | 'height' | 'wide'> & Partial<Pick<GameShape, 'over'>>;
 /** `pixels`: CSS pixels of a unit on this screen. The buttons keep 44 of them, and so does each column: on a phone of 320 px, the outer ones go into the margin of the page. */
 export function planOf(places: readonly Place[], { width, height, wide, over }: Shape, pixels = 1): Plan {
   const tall = Math.max(BUTTON.height, 44 / pixels);
   const least = 44 / pixels / PITCH;
-  const stretch = Math.max(1, wide ? Math.min(Math.max(1.25, least), (width - 2 * ASIDE) / TABLE) : Math.min((NARROWEST / pixels - CARD.width) / (6 * PITCH), least));
-  // On a small phone held flat the table makes room for the name of the game, that would hide cards of the first column.
+  const stretch = Math.max(1, wide ? Math.min(Math.max(1.25, least), (width - 2 * ASIDE) / TABLE, Math.max(least, (width - (PAGE.left + PAGE.view) / pixels) / TABLE)) : Math.min((NARROWEST / pixels - CARD.width) / (6 * PITCH), least));
+  // On a small phone held flat the table makes room for the name of the game, that would hide cards of the first column. A column can stop
+  // above the button of the view; without columns, all the cards stay at the left of it.
   const beside = (width - TABLE * stretch) / 2;
-  const middle = width / 2 + (wide && over?.left ? Math.max(0, Math.min(PAGE.left / pixels - beside, beside - PAGE.right / pixels)) : 0);
+  const middle = width / 2 + (wide && over?.left ? Math.max(0, Math.min(PAGE.left / pixels - beside, beside - (places.some(({ column }) => column) ? PAGE.right : PAGE.view) / pixels)) : 0);
   const x = (left: number) => middle + (left - VIEW.width / 2) * stretch;
+  const corner = wide && over?.left && over.right ? { x: width - PAGE.view / pixels, y: over.right - PAGE.low / pixels } : null;
   const apart = stretch === 1 && middle === VIEW.width / 2 ? places : places.map((place) => ({ ...place, x: x(place.x + CARD.width / 2) - CARD.width / 2, zone: place.zone && { ...place.zone, x: x(place.zone.x), width: place.zone.width * stretch } }));
   if (!wide) {
     const box = (i: number) => ({ x: LEFT + i * (BUTTON.width + 6), y: Math.min(BUTTON.y, height - tall), width: BUTTON.width, height: tall });
-    return { width, places: apart, buttons: { undo: box(0), middle: box(1), hint: box(2) }, middle, stretch, swaps: false };
+    return { width, places: apart, buttons: { undo: box(0), middle: box(1), hint: box(2) }, middle, stretch, corner, swaps: false };
   }
   const y = height - 5 - tall;
   // On a small phone the buttons of the view take all the height at the right: ours are then one over the other, at the left.
@@ -97,7 +103,7 @@ export function planOf(places: readonly Place[], { width, height, wide, over }: 
   const size = { width: Math.min((BUTTON.width * tall) / BUTTON.height, beside + (left ? 0 : width / 2 - middle) - 10), height: tall };
   const hint = left ? { x: 5, y: y - tall - 8, ...size } : { x: width - 5 - size.width, y, ...size };
   return {
-    width, places: apart, middle, stretch, swaps: true, buttons: { undo: { x: 5, y, ...size }, middle: hint, hint },
+    width, places: apart.map((place) => (corner && place.column && place.x + CARD.width > corner.x ? { ...place, foot: corner.y } : place)), middle, stretch, corner, swaps: true, buttons: { undo: { x: 5, y, ...size }, middle: hint, hint },
   };
 }
 
@@ -118,13 +124,16 @@ export const SEEN = { flat: 18, solid: 24 } as const;
 export function stepsIn(place: Place, pile: readonly Card[], least: number = SEEN.flat): number[] {
   if (!place.column) return pile.map(() => 0);
   const { length } = pile;
-  const room = BOTTOM - place.y - CARD.height;
+  const { foot = BOTTOM } = place;
+  const room = foot - place.y - CARD.height;
   const even = Math.min(OPEN, room / Math.max(1, length - 1));
   const runs = place.column === true ? null : place.column;
   const inside = pile.map((card, i) => runs !== null && i > 0 && i < length - 1 && runs(card, pile[i - 1]) && runs(pile[i + 1], card));
   const many = inside.filter(Boolean).length;
   const tight = (room - (length - 1 - many) * least) / many;
-  return inside.map((isInside) => (even >= least || !many || tight < 4 ? even : isInside ? tight : least));
+  const open = even >= least;
+  if (!open && (!many || tight < 4)) return foot === BOTTOM ? pile.map(() => even) : stepsIn({ ...place, foot: BOTTOM }, pile, least);
+  return inside.map((isInside) => (open ? even : isInside ? tight : least));
 }
 /** Top edge of a card. */
 export const cardY = (place: Place, pile: readonly Card[], index: number, least?: number) =>

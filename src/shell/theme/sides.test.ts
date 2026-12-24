@@ -10,7 +10,7 @@ const hex = (text: string): Color => [...[1, 3, 5].map((at) => parseInt(text.sli
 
 const ground = hex(/\.g-token\.g-now \{[^}]*background: (#[\da-f]{6});/.exec(css)![1]);
 
-it.each(['echecs', 'dames', 'reversi', 'aligne-4', 'moulin', 'paires'])('shows both pawns of %s at 3:1 or more on the ground of who plays', (id) => {
+it.each(['echecs', 'dames', 'reversi', 'aligne-4', 'moulin', 'renard', 'paires'])('shows both pawns of %s at 3:1 or more on the ground of who plays', (id) => {
   for (const [side, pair] of sidesOf(id).entries()) {
     for (const color of pair) {
       expect(contrast(hex(color), ground), `side ${side}, ${color}`).toBeGreaterThanOrEqual(3);

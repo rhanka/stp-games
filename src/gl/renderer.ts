@@ -231,8 +231,13 @@ export class GLRenderer implements Renderer {
       this.flush();
       return true;
     }
-    if (scene.measure(performance.now())) this.followQuality();
-    const changed = scene.record(drawScene, this.theme, this.reducedMotion);
+    const now = performance.now();
+    let changed = scene.record(drawScene, this.theme, this.reducedMotion);
+    // Judged after `record`, where the game says whether something is on its way: the frame that sends it off already keeps its level.
+    if (scene.measure(now)) {
+      this.followQuality();
+      changed = scene.record(drawScene, this.theme, this.reducedMotion);
+    }
     this.waiting = true;
     draw(this);
     // Still waiting: every shape is in `vertices`.

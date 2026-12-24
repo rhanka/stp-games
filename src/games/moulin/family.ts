@@ -1,6 +1,6 @@
 import type { BoardGame, Step } from '../../boards/types';
 import type { TutorialStep } from '../../core/contract';
-import { centreOf, layoutOf } from '../../boards/view';
+import { areaOf, centreOf, layoutOf } from '../../boards/view';
 import { Morris, SIZE, isPoint, partsOf } from './rules';
 import { texts } from './texts';
 import { drawFlat } from './view';
@@ -9,12 +9,7 @@ import { ground } from './place';
 import { drawSolid } from './view3d';
 
 const options = { mode: 'duo' }; // no move of the computer between two steps
-/** Around a point of the 2D board. */
-const around = (cell: number) => {
-  const layout = layoutOf(SIZE);
-  const { x, y } = centreOf(SIZE, layout, cell);
-  return { x: x - layout.cell / 2, y: y - layout.cell / 2, width: layout.cell, height: layout.cell };
-};
+const around = (cell: number) => areaOf(SIZE, cell);
 const { tutorial: told } = texts;
 const tutorial: TutorialStep[] = [
   { text: told.place[0], keys: told.place[1], start: { options }, target: around(17), action: 'move' },

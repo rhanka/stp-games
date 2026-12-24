@@ -16,7 +16,10 @@ vi.mock('../GameCanvas', () => ({
   },
 }));
 /** The parts of the games are in the modules of this test. */
-vi.mock('../loading/opening', () => ({ openings: { part: () => ({ value: 'open' }), askPart: async () => {} } }));
+vi.mock('../loading/opening', async () => {
+  const open = (await import('@preact/signals')).signal('open');
+  return { openings: { part: () => open, askPart: async () => {} } };
+});
 
 class FakeContext extends EventTarget {
   state = 'suspended';

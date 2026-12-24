@@ -1,12 +1,13 @@
 /** For the tests of the family: whole rounds between two levels, and what every set of rules has to respect. */
 import { createRandom, randomInt } from '../core/random';
+import { strengthOf } from './game';
 import { type Strength, Thinker } from './search';
 import type { BoardGame, End, LevelName, Position, Side } from './types';
 
 /** A child of six, as a guess: sees what a move does at once, nothing of the answer, and overlooks one thing in four. */
 const CHILD: Strength = { depth: 1, nodes: 2000, spread: 30, slip: 0.25 };
 export type Player = LevelName | 'enfant';
-const strengthOf = (game: BoardGame, player: Player) => (player === 'enfant' ? CHILD : game.levels[player]);
+const playerOf = (game: BoardGame, player: Player, side: Side) => (player === 'enfant' ? CHILD : strengthOf(game, player, side));
 
 export interface Round { end: End | null; moves: number; thought: number; longest: number; /** As `replay` reads it. */ text: string }
 
@@ -18,17 +19,21 @@ const known = (game: BoardGame, position: Position, random: () => number) => {
 /** One round between two levels, without the screen. `limit`: moves before it is given up. */
 export function playRound(game: BoardGame, levels: readonly [Player, Player], seed: number, limit = 400): Round {
   const random = createRandom(seed);
-  const position = game.start();
+  // The child plays against a level, which can be easier.
+  const side = levels[0] === 'enfant' ? 1 : 0;
+  const level = levels[side];
+  const rival = levels.includes('enfant') && level !== 'enfant' ? ({ level, side } as const) : undefined;
+  const position = game.start(rival);
   const played: number[] = [];
   const said: string[] = [];
   let thought = 0;
   let longest = 0;
   for (let end = position.end(); ; end = position.end()) {
     if (end || played.length >= limit) return { end, moves: played.length, thought, longest, text: said.join(' ') };
-    const copy = game.start();
+    const copy = game.start(rival);
     for (const move of played) copy.play(move);
     const from = performance.now();
-    const search = new Thinker(copy, strengthOf(game, levels[position.turn]), random, known(game, position, random));
+    const search = new Thinker(copy, playerOf(game, levels[position.turn], position.turn), random, known(game, position, random));
     while (!search.run(1_000_000));
     const time = performance.now() - from;
     thought += time;
@@ -44,20 +49,24 @@ export function measure(game: BoardGame, strong: Player, weak: Player, rounds: n
   let points = 0;
   let draws = 0;
   let starts = 0;
+  /** What the first level wins on each side. */
+  const bySide = [0, 0];
   const lengths: number[] = [];
   let longest = 0;
   for (let i = 0; i < rounds; i++) {
     const side = (i % 2) as Side;
     const round = playRound(game, side === 0 ? [strong, weak] : [weak, strong], seed + i);
     const winner = round.end?.winner ?? null;
-    points += winner === null ? 0.5 : winner === side ? 1 : 0;
+    const won = winner === null ? 0.5 : winner === side ? 1 : 0;
+    points += won;
+    bySide[side] += (2 * won) / rounds;
     draws += winner === null ? 1 : 0;
     starts += winner === 0 ? 1 : winner === null ? 0.5 : 0;
     lengths.push(round.moves);
     longest = Math.max(longest, round.longest);
   }
   lengths.sort((a, b) => a - b);
-  return { share: points / rounds, draws, starts: starts / rounds, middle: lengths[rounds >> 1], shortest: lengths[0], longestRound: lengths[rounds - 1], slowest: Math.round(longest) };
+  return { share: points / rounds, bySide, draws, starts: starts / rounds, middle: lengths[rounds >> 1], shortest: lengths[0], longestRound: lengths[rounds - 1], slowest: Math.round(longest) };
 }
 
 const pictureOf = (position: Position) => JSON.stringify([Array.from(position.board), position.turn, position.key?.() ?? 0, position.end(), position.value(), position.moves()]);

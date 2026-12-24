@@ -81,7 +81,8 @@ The page asks for a part as soon as it is chosen. "Jouer" waits for it: a round 
 when the connection is back, like a game, a page and the other cards: 0.3 to 1.5 s after its return, at random, so that all the players do not ask at the same second. A connection that comes
 and goes brings one try, then another one 5 s later at the earliest; without another return, nothing asks again but "Réessayer" (`src/shell/loading/connection.ts`), and the worker when it takes the page at a first visit.
 When a button goes away with the focus, the focus goes to the notice (`src/shell/loading/keepFocus.ts`), then to the round. Unverified: whether a screen reader then says the words of the notice twice, as a live region and as the box that has the focus.
-A page without an answer for 20 s says that it takes long, and offers to load the page again; an answer that comes later is still taken. When its files are there but it does not start, the page offers "Réessayer", which tries again in place, and "Recharger la page".
+A page without an answer for 20 s says that it takes long, and offers to load the page again; an answer that comes later is still taken.
+The notice stays during a try that the page begins by itself, with "On réessaie à chaque retour de la connexion." under it from the first one on (`src/shell/loading/trying.ts`): one line, said once, whose points move during a try: on a network that blinks, the words and their buttons do not come and go. After 5 s without news, any wait says that it takes long and goes on, once, until it ends (`src/shell/loading/Waiting.tsx`): a request can stay 20 s without an answer, and a game asks twice, so its failure is told after 40 s.
 When the device is full, or refuses a file for another reason, the round is played and the part is not kept: it has no mark, so the next version does not look for it.
 
 What the parts and the game share stays in the script of the game. What several parts share, and the game does not, is in a file that is in the list of each of
@@ -155,7 +156,7 @@ list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>`
 | --- | --- |
 | After the first display | the picture of the week, the shelf, the boxes near the screen (`loading="lazy"`), in the light of the moment |
 | At the start of a game | its place, the shadows and the three characters: 24 to 35 kB |
-| At the install of the worker | all of them, for both lights, with the rest of the version: 338 kB. The device can change its light without a connection |
+| At the install of the worker | all of them, for both lights, with the rest of the version: 344 kB. The device can change its light without a connection |
 
 They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script

@@ -18,7 +18,7 @@ const ACCENT = hex(0xff4f45);
 /** Of the three stages of a slide: ice, acid, magenta. Each one also throws more, and further. */
 export const STAGES: readonly Color[] = [hex(0x9fb4e8), hex(0xbfe9ff), hex(0xb8ff2e), hex(0xff3df0)];
 const FLAMES: Readonly<Record<Kart['boosted'], Color>> = {
-  one: STAGES[1], two: STAGES[2], three: STAGES[3], start: hex(0xffffff), pad: ACCENT, trick: hex(0xffe14a), draft: hex(0x9fc3ff), can: hex(0xffe14a), throw: ACCENT,
+  one: STAGES[1], two: STAGES[2], three: STAGES[3], start: hex(0xffffff), pad: ACCENT, trick: hex(0xffe14a), draft: hex(0x9fc3ff), can: hex(0xffe14a),
 };
 const WHITE = hex(0xffffff);
 const PAPER = [0x37e0ff, 0xff4f45, 0xffe14a, 0xb8ff2e, 0xf4f4ff].map((code) => hex(code));
@@ -174,7 +174,7 @@ export function tellShow(show: Show, race: Race, track: Track, events: readonly 
     } else if (type === 'slide') {
       pose.leaning -= kart.slide * 2.4;
       for (let i = 0; i < 4; i++) pose.bouncing[i] += 1.4;
-    } else if (type === 'land' || type === 'thrown') {
+    } else if (type === 'land') {
       for (let i = 0; i < 4; i++) pose.bouncing[i] += 0.28 * Math.min(12, amount || 9);
       pose.diving -= 0.9;
       burst(8, show.part.trail?.(track, kart.s, kart.d) ?? DUST, 4, 0.1);
@@ -571,7 +571,7 @@ export function drawGhost(r3: Renderer3D, track: Track, mark: { readonly s: numb
 
 /** Lines of air, only when one goes faster than usual: low and short, along both edges of the road, none on the sky. */
 function wind(r3: Renderer3D, track: Track, kart: Kart, clock: number, day: boolean): void {
-  const force = kart.boost > 0 ? clamp(kart.boost * 3, 0, 1) : track.throws && kart.air && kart.vs > 60 ? 1 : 0;
+  const force = kart.boost > 0 ? clamp(kart.boost * 3, 0, 1) : 0;
   if (force === 0) return;
   r3.push();
   stand(r3, track, kart.s, kart.d * 0.8, kart.y);

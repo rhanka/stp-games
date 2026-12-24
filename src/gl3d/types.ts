@@ -193,4 +193,11 @@ export interface Renderer3D {
   under(state: unknown, draw: (renderer: Renderer3D) => void): void;
   /** From `begin` on: what `still` shows outside any group is drawn once for many frames, so it may have more triangles. */
   readonly keeps?: boolean;
+  /**
+   * False while the device is still looked at, at the start of a round: about two seconds at the most. The pictures can stop for a moment there, when
+   * they become lighter. A game of fast action lets nothing go before that. Always true where nothing is chosen by the first frames.
+   */
+  readonly settled?: boolean;
+  /** Written in each frame that has something on its way, such as a ball in play: a renderer of steps then keeps its level until a frame without it. */
+  busy?: boolean;
 }

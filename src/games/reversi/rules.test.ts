@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
+import { costsOf } from '../../core/testing';
 import { NODES_PER_SLICE, evaluate, planExpertMove, planMove } from './ai';
 import type { AiLevel } from './ai';
 import {
@@ -293,12 +294,12 @@ describe('computer opponent', () => {
     if (legalMoves(board, current).length === 0) current = opponent(current);
     expect(board.filter((cell) => cell === null)).toHaveLength(24);
     for (const level of ['moyen', 'difficile'] as const) {
-      const started = performance.now();
-      const move = drain(planMove(board, current, level, createRandom(5)));
-      const answerMs = performance.now() - started;
+      const think = () => drain(planMove(board, current, level, createRandom(5)));
+      const move = think();
+      const [answer] = costsOf((measure) => measure(() => void think()));
       expect(move).not.toBeNull();
       expect(legalMoves(board, current).map((candidate) => candidate.index)).toContain(move!.index);
-      expect(answerMs).toBeLessThan(300);
+      expect(answer).toBeLessThan(300);
     }
   });
 

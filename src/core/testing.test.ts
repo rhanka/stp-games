@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameMeta } from './contract';
 import { shuffled } from './random';
-import { createRecordingRenderer, createTestContext, frenchFaults, freshObjects, KEYS, sentencesOf, testTheme } from './testing';
+import { costsOf, createRecordingRenderer, createTestContext, frenchFaults, freshObjects, KEYS, sentencesOf, testTheme } from './testing';
 
 const meta: GameMeta = {
   id: 'x', title: 'X', summary: '', learning: '', rules: [], players: 1, view: { width: 100, height: 200 },
@@ -79,4 +79,39 @@ it('knows what is said to the keyboard: the second side of a pair, and what is c
   expect(sentencesOf([['Tap.', 'Press Enter.'], ['One', 'two']], KEYS.en)).toEqual([
     { text: 'Tap.', keys: false }, { text: 'Press Enter.', keys: true }, { text: 'One', keys: false }, { text: 'two', keys: false },
   ]);
+});
+
+describe('what a step costs', () => {
+  afterEach(() => void vi.unstubAllGlobals());
+  /** A clock on which each unit of work is slower at some moments: `slow` gives by how much, from the number of the reading. */
+  const measured = (slow: (reading: number) => number, steps: readonly number[], replays?: number) => {
+    let now = 0;
+    let readings = 0;
+    let inStep = false;
+    vi.stubGlobal('performance', { now: () => {
+      readings++;
+      if (readings % 2 === 0 && !inStep) now += slow(readings); // the reference work: one millisecond, or more
+      inStep = false;
+      return now;
+    } });
+    return costsOf((measure) => steps.forEach((step) => measure(() => {
+      now += step * slow(readings);
+      inStep = true;
+    })), replays).map((cost) => Math.round(cost * 100) / 100);
+  };
+
+  it('is the same on a machine that is five times slower', () => {
+    expect(measured(() => 1, [2, 6, 3])).toEqual([2, 6, 3]);
+    expect(measured(() => 5, [2, 6, 3])).toEqual([2, 6, 3]);
+  });
+
+  it('leaves out a pause of the machine, and keeps a step that is long each time', () => {
+    expect(measured((reading) => (reading === 5 ? 40 : 1), [2, 6, 3])).toEqual([2, 6, 3]);
+    expect(Math.max(...measured(() => 1, [2, 60, 3]))).toBe(60);
+  });
+
+  it('refuses replays that differ', () => {
+    let steps = 0;
+    expect(() => costsOf((measure) => { for (let step = 0; step <= steps; step++) measure(() => {}); steps++; })).toThrow('The replays differ');
+  });
 });
