@@ -15,7 +15,7 @@ function reached(entries: readonly string[]): Set<string> {
   const visit = (path: string) => {
     if (seen.has(path)) return;
     seen.add(path);
-    for (const [, from] of files.get(path)!.replace(/^import type .*$/gm, '').matchAll(/\b(?:from|import)\s*\(?\s*'(\.[^']+)'/g)) {
+    for (const [, from] of files.get(path)!.replace(/^import type .*$|^ ?\*.*$/gm, '').matchAll(/\b(?:from|import)\s*\(?\s*'(\.[^']+)'/g)) {
       const target = new URL(from, `file://${path}`).pathname;
       const found = [target, `${target}.ts`, `${target}.tsx`].find((name) => files.has(name));
       if (found) visit(found);

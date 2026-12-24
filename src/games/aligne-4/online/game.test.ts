@@ -6,7 +6,7 @@ import { VIEW } from '../view';
 import game from '../index';
 import { followRounds, gameOf } from './game';
 import { openPage, savedRound, simulate } from './testPlayers';
-import { LONGEST } from '../../../duo/players';
+import { WORDS } from '../../../duo/words';
 import { TWO_LINES } from '../../../shell/message';
 import { en, fr } from './texts';
 
@@ -208,7 +208,7 @@ it('has the same sentences in both languages, and a turn on two lines at most', 
   const keys = (value: object): string[] => Object.entries(value).flatMap(([key, inner]) => (typeof inner !== 'object' ? [key] : keys(inner).map((own) => `${key}.${own}`)));
   expect(keys(en)).toEqual(keys(fr));
   for (const { yourTurn, theirTurn, lostLine } of [fr, en]) {
-    const longest = 'M'.repeat(LONGEST);
+    const longest = Object.values(WORDS).flatMap(({ animals, traits, join }) => animals.flatMap((animal) => traits.map((trait) => join(animal, trait)))).reduce((one, two) => (two.length > one.length ? two : one));
     for (const text of [...Object.values(yourTurn), theirTurn(longest, 1), theirTurn(longest, 2), lostLine(longest)]) expect(text.length).toBeLessThanOrEqual(TWO_LINES);
   }
 });

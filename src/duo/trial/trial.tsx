@@ -8,13 +8,13 @@ import { createTickets } from '../../core/net/tickets';
 import { randomBytes, serveWindows } from '../../core/net/windows';
 import { pageClock } from '../../core/net/wire';
 import { createRandom } from '../../core/random';
-import type { Me } from '../players';
+import type { Person } from '../accounts';
+import { nicknameFrom } from '../words';
 import { serveWorld } from './windows';
-import { createWorld, type Mood } from './world';
+import { createWorld, type Mood, PEOPLE } from './world';
 
 const query = new URLSearchParams(location.search);
 const rules = document.querySelector<HTMLMetaElement>('meta[name="rules"]')!.content;
-const PEOPLE: readonly Me[] = [{ id: 'p1', nickname: 'Léa', kind: 'child' }, { id: 'p2', nickname: 'Noé', kind: 'child' }, { id: 'p3', nickname: 'Zoé', kind: 'adult' }];
 const MOODS: readonly Mood[] = ['yes', 'no', 'nothing', 'late'];
 
 /** The script of the rules defines `rooms`, as it does for the service. */
@@ -35,10 +35,10 @@ function start(codes: Record<string, RoomCode>) {
   const tickets = createTickets('trial', Date.now, bytes);
   let service: Service | null = null;
   const world = createWorld({ people: PEOPLE, tickets, service: () => service!, clock: pageClock, lasts: Number(query.get('lasts') ?? 60) * 1000, late: Number(query.get('late') ?? 20) * 1000 });
-  world.decide('p1', 'p2', 'friend');
+  world.decide('p1', 'p2', 'yes');
   service = createService({ codes, rules, read: tickets.read, right: world.right, clock: pageClock, bytes });
   serveWorld(channel, world);
-  return { world, service, referee: serveWindows(new BroadcastChannel(channel), service), addressOf: ({ id }: Me) => `/?${new URLSearchParams({ channel, me: id })}#/jeu/aligne-4` };
+  return { world, service, referee: serveWindows(new BroadcastChannel(channel), service), addressOf: ({ id }: Person) => `/?${new URLSearchParams({ channel, me: id })}#/jeu/aligne-4` };
 }
 
 function Referee({ world, service, referee, addressOf }: ReturnType<typeof start>) {
@@ -52,14 +52,14 @@ function Referee({ world, service, referee, addressOf }: ReturnType<typeof start
     <main>
       <h1>The referee</h1>
       <p>Keep this window open. Each link opens the site as one person: put the windows side by side.</p>
-      <p>{PEOPLE.map((one) => <a key={one.id} href={addressOf(one)} target="_blank" rel="noopener">{one.nickname} </a>)}</p>
+      <p>{PEOPLE.map((one) => <a key={one.id} href={addressOf(one)} target="_blank" rel="noopener">{nicknameFrom(one.nickname)} </a>)}</p>
       <p data-testid="room">{rooms.length === 0 ? 'No room.' : rooms.map(({ here }) => `A room: ${here.length} here.`).join(' ')}</p>
       <p>
         The adult answers <output data-testid="mood">{world.mood}</output>.
         {MOODS.map((mood) => <button key={mood} type="button" onClick={() => { world.mood = mood; }}>{`Answer ${mood}`}</button>)}
       </p>
       <p>
-        {[1, 2].map((seat) => <button key={seat} type="button" onClick={() => referee.cut(seat)}>{`Cut ${PEOPLE[seat - 1].nickname}`}</button>)}
+        {[1, 2].map((seat) => <button key={seat} type="button" onClick={() => referee.cut(seat)}>{`Cut ${PEOPLE[seat - 1].id}`}</button>)}
         <button type="button" onClick={() => referee.silence(12_000)}>Silence of 12 s</button>
         <button type="button" onClick={() => { service.stopRules(); setTimeout(service.startRules, 1000); }}>Restart the rules</button>
         <button type="button" onClick={service.forget}>Lose the rooms</button>
@@ -68,7 +68,7 @@ function Referee({ world, service, referee, addressOf }: ReturnType<typeof start
         {world.links().map(({ from, to, state, allowed }) => (
           <li key={`${from}-${to}`}>
             {`${from} - ${to}: ${state}${allowed ? '' : ', withdrawn'} `}
-            <button type="button" onClick={() => world.decide(from, to, 'friend')}>Say yes</button>
+            <button type="button" onClick={() => world.decide(from, to, 'yes')}>Say yes</button>
             <button type="button" onClick={() => world.decide(from, to, 'no')}>Say no</button>
             <button type="button" onClick={() => world.withdraw(from, to)}>Withdraw</button>
           </li>

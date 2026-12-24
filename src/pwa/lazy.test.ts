@@ -21,7 +21,7 @@ it('loads files from eleven places only, and from no game, no renderer and no se
     '../shell/sound/sound.ts', // the audio engine, once a round with some sound is there: a round goes on in silence without it
     '../audio/worlds/index.ts', // the music of the round: it goes on in silence without it
     '../shell/theme/pictures.ts', // the addresses of the painted pictures, all decoration: a missing one leaves a quiet ground
-    '../duo/entry.tsx', // the pages for two devices, before a round: a page that no account opens yet (src/duo/closed.test.ts)
+    '../duo/DuoPage.tsx', // the rounds of the games on two devices, which no account opens yet (src/duo/closed.test.ts)
   ].sort());
 });
 

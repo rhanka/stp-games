@@ -41,4 +41,4 @@ function trial(): Plugin {
   };
 }
 
-export default mergeConfig(site, { cacheDir: 'e2e-output/vite-rooms', plugins: [trial()], server: { host: '127.0.0.1', port: 4174, strictPort: true } });
+export default mergeConfig(site, { plugins: [trial()], server: { host: '127.0.0.1', port: 4174, strictPort: true } });

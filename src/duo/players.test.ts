@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { room } from '../games/aligne-4/online/room';
 import { createSeat } from '../games/aligne-4/online/seat';
-import { keepRight, LONGEST, mayPlay, nicknameOf, PATIENCE, type Players, readFriends, takePlace } from './players';
+import { readFriends } from './accounts';
+import { keepRight, mayPlay, PATIENCE, type Players, takePlace } from './players';
 import { createDuo, type Heard } from './trial/testDuo';
 import type { Mood } from './trial/world';
 
@@ -61,14 +62,14 @@ describe('a place', () => {
     let seen: unknown;
     playersOf('p2').follow((friends) => { seen = readFriends(friends); });
     const place = await takePlace(playersOf('p1'), 'aligne-4', 'p2', simulator.clock);
-    expect(seen).toEqual([{ id: 'p1', nickname: 'Léa', link: 'friend', calls: 'aligne-4' }]);
+    expect(seen).toEqual([{ id: 'p1', nickname: 'Renard bleu', link: 'friend', calls: 'aligne-4' }]);
     place!.leave();
-    expect(seen).toEqual([{ id: 'p1', nickname: 'Léa', link: 'friend' }]);
+    expect(seen).toEqual([{ id: 'p1', nickname: 'Renard bleu', link: 'friend' }]);
   });
 });
 
 describe('the right to play, during a round', () => {
-  /** Both play, each with the guard of their page. `one` is Léa. */
+  /** Both play, each with the guard of their page. `p1` comes first. */
   async function start(times: { lasts?: number; late?: number } = {}) {
     const duo = createDuo(room, times);
     const heard: [Heard, Heard] = [[], []];
@@ -141,7 +142,7 @@ describe('the right to play, during a round', () => {
     for (const how of ['leaves', 'withdrawn', 'withdrawn while away'] as const) {
       const { run, seats, world, playersOf, heard } = await start();
       const lists: unknown[] = [];
-      playersOf('p2').follow((friends) => lists.push(friends.map(({ calls: _, ...friend }) => friend)));
+      playersOf('p2').follow((friends) => lists.push(readFriends(friends).map(({ calls: _, ...friend }) => friend)));
       if (how === 'withdrawn while away') {
         seats[0].close();
         await run(1000);
@@ -152,21 +153,8 @@ describe('the right to play, during a round', () => {
       await run(1000);
       endings.push({ heard: heard[1].slice(length), closing: seats[1].closing.value, list: lists.at(-1) });
     }
-    expect(endings[0]).toEqual({ heard: ['closed 4000 done'], closing: 'over', list: [{ id: 'p1', nickname: 'Léa', link: 'friend' }] });
+    expect(endings[0]).toEqual({ heard: ['closed 4000 done'], closing: 'over', list: [{ id: 'p1', nickname: 'Renard bleu', link: 'friend' }] });
     expect(endings[1]).toEqual(endings[0]);
     expect(endings[2]).toEqual(endings[0]);
-  });
-});
-
-describe('what is shown of a person', () => {
-  it.each(['lea@example.org', '@lea', 'Léa 2017', 'https://x.y', 'x'.repeat(LONGEST + 1), '', '  ', 7, null])('is not %j', (value) => {
-    expect(nicknameOf(value)).toBeNull();
-    expect(readFriends([{ id: 'a', nickname: value, link: 'friend' }])).toEqual([]);
-  });
-
-  it('is a nickname, and a friend that can be read', () => {
-    expect(nicknameOf('  Léa 7 ')).toBe('Léa 7');
-    expect(readFriends(null)).toEqual([]);
-    expect(readFriends([null, { nickname: 'Léa' }, { id: 'a', nickname: 'Léa', link: 'perhaps' }, { id: 'a', nickname: 'Léa', link: 'waiting', age: 7, calls: 3 }])).toEqual([{ id: 'a', nickname: 'Léa', link: 'waiting' }]);
   });
 });

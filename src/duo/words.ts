@@ -12,6 +12,9 @@ const en: typeof fr = {
   join: (animal, trait) => `${trait} ${animal}`,
 };
 
+/** The place of the animal, then of the trait. */
+export type Nickname = readonly [number, number];
+
 export const words = spoken({ fr, en });
 export const WORDS = { fr, en };
 

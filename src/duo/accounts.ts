@@ -1,38 +1,28 @@
 /**
- * What the accounts answer about the person of this device, as the module of accounts writes it, and how the pages read it. A person is an id of our own, two
- * numbers in a closed list of words, and child or adult: a field that is not one of these is never read.
+ * What the accounts say of a person, as their module writes it, and how the pages read it. A person is an id of our own, two numbers in a closed list of
+ * words, and child or adult. One that is not whole is nobody, and a field that is not one of these is never read: no text that somebody wrote can be shown.
  */
 import type { Friend, Me } from './players';
-import { nicknameFrom } from './words';
+import { nicknameFrom, type Nickname } from './words';
 
-export interface Person { readonly id: string; readonly nickname: readonly [number, number]; readonly kind: 'adult' | 'child' }
-export interface Mine extends Person { readonly people: readonly (Person & { readonly state: 'yes' | 'waiting' })[] }
+export interface Person { readonly id: string; readonly nickname: Nickname; readonly kind: 'adult' | 'child' }
+/** `no`: the answer was no. `calls`: the game in which this friend waits for me now; the service of the games adds it. */
+export interface Contact extends Person { readonly state: 'yes' | 'waiting' | 'no'; readonly calls?: string }
 
-/** The three members of the module, in the service of the games. The router has the `fetch` of Hono, and nothing else of it is used. */
-export interface Accounts {
-  readonly router: { fetch(request: Request): Response | Promise<Response> };
-  /** The account of this device. */
-  who(request: Request): Promise<string | null>;
-  /** Both sides say yes, now. */
-  mayPlay(one: string, two: string): Promise<boolean>;
+export function readMe(value: unknown): Me | null {
+  const person = value as Partial<Person> | null | undefined;
+  const nickname = nicknameFrom(person?.nickname);
+  if (!person || nickname === null || typeof person.id !== 'string' || person.id === '' || (person.kind !== 'adult' && person.kind !== 'child')) return null;
+  return { id: person.id, nickname, kind: person.kind };
 }
 
-const readPerson = (value: Partial<Person> | null | undefined): Me | null => {
-  const nickname = nicknameFrom(value?.nickname);
-  return value && nickname !== null && typeof value.id === 'string' && value.id !== '' && (value.kind === 'adult' || value.kind === 'child')
-    ? { id: value.id, nickname, kind: value.kind } : null;
-};
+const LINKS: Readonly<Record<string, Friend['link']>> = { yes: 'friend', waiting: 'waiting', no: 'no' };
 
-/** `calls`: the friends who wait in a game now, by id. The service of the games knows it, not the accounts. */
-export function readMine(value: unknown, calls: Readonly<Record<string, string>> = {}): { me: Me; friends: Friend[] } | null {
-  const mine = value as Partial<Mine> | null;
-  const me = readPerson(mine);
-  if (!me) return null;
-  const friends = (Array.isArray(mine!.people) ? mine!.people : []).flatMap((one: Partial<Mine['people'][number]> | null): Friend[] => {
-    const person = readPerson(one);
-    if (!person || (one!.state !== 'yes' && one!.state !== 'waiting')) return [];
-    const { id, nickname } = person;
-    return [{ id, nickname, link: one!.state === 'yes' ? 'friend' : 'waiting', ...(one!.state === 'yes' && typeof calls[id] === 'string' && { calls: calls[id] }) }];
-  });
-  return { me, friends };
-}
+/** The friends that can be shown. One that is damaged is left out. */
+export const readFriends = (value: unknown): Friend[] => (Array.isArray(value) ? value : []).flatMap((contact: Partial<Contact> | null) => {
+  const person = readMe(contact);
+  const link = Object.hasOwn(LINKS, String(contact?.state)) ? LINKS[contact!.state!] : null;
+  if (!person || !link) return [];
+  const { calls } = contact!;
+  return [{ id: person.id, nickname: person.nickname, link, ...(link === 'friend' && typeof calls === 'string' && { calls }) }];
+});

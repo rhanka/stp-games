@@ -1,14 +1,7 @@
-/** Léa, a child, and Noé, her friend, on the simulated network, for the unit tests. */
+/** Two children who are friends, and an adult, on the simulated network, for the unit tests. */
 import type { RoomCode } from '../../core/net/contract';
 import { createSimulator, RULES } from '../../core/net/simulator';
-import type { Me } from '../players';
-import { createWorld, playersOver, type World } from './world';
-
-export const PEOPLE: readonly Me[] = [
-  { id: 'p1', nickname: 'Léa', kind: 'child' },
-  { id: 'p2', nickname: 'Noé', kind: 'child' },
-  { id: 'p3', nickname: 'Zoé', kind: 'adult' },
-];
+import { createWorld, PEOPLE, playersOver, type World } from './world';
 
 /** What a device receives, byte by byte, and how its connection ends. */
 export type Heard = (string | readonly number[])[];
@@ -17,7 +10,7 @@ export function createDuo(room: RoomCode, times: { lasts?: number; late?: number
   let world: World | null = null;
   const simulator = createSimulator({ codes: { 'aligne-4': room }, right: (ticket) => world!.right(ticket) });
   world = createWorld({ people: PEOPLE, tickets: simulator, service: () => simulator.service, clock: simulator.clock, ...times });
-  world.decide('p1', 'p2', 'friend');
+  world.decide('p1', 'p2', 'yes');
   const own = world;
   const playersOf = (me: string, heard: Heard = []) => {
     const page = simulator.page(me);

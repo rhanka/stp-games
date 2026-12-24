@@ -1,20 +1,8 @@
-/** What is read before the rest has come. */
+/** The button of the page of a game: before, while the rest comes, and when it has not come. */
 import { spoken } from '../core/i18n';
 
-export const fr = {
-  play: 'Jouer avec un ami',
-  loading: 'Un instant…',
-  failed: 'Le jeu à deux n’a pas pu se charger. Vérifie la connexion.',
-  again: 'Réessayer',
-  back: 'Retour',
-};
+export const fr = { play: 'Jouer avec un ami', loading: 'Un instant…', failed: 'Pas de connexion. Réessayer' };
 
-export const en: typeof fr = {
-  play: 'Play with a friend',
-  loading: 'One moment…',
-  failed: 'The game for two could not load. Check the connection.',
-  again: 'Try again',
-  back: 'Back',
-};
+export const en: typeof fr = { play: 'Play with a friend', loading: 'One moment…', failed: 'No connection. Try again' };
 
 export const texts = spoken({ fr, en });

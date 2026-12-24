@@ -4,11 +4,13 @@
  */
 import type { Connection } from '../core/net/contract';
 import type { Clock } from '../core/net/wire';
+import type { Nickname } from './words';
 
+/** As the pages show them: ./accounts reads them. */
 export interface Me {
   /** Opaque: never shown. */
   readonly id: string;
-  /** The only thing shown of a person: never a name, an address or an age. */
+  /** The only thing shown of a person: two words of ./words, in the language of this device. */
   readonly nickname: string;
   /** An adult answers for a child. */
   readonly kind: 'child' | 'adult';
@@ -36,12 +38,12 @@ export interface Place {
 }
 
 export interface Players {
-  /** Null: nobody has an account open on this device. */
-  me(): Promise<Me | null>;
-  /** Tells my friends now, then at each change. Returns what stops it. */
-  follow(tell: (friends: readonly Friend[]) => void): () => void;
+  /** A `Person` of ./accounts. Anything else: nobody has an account open on this device. */
+  me(): Promise<unknown>;
+  /** Tells my friends now, then at each change: a list of `Contact`. Returns what stops it. */
+  follow(tell: (friends: unknown) => void): () => void;
   /** Asks to connect with this nickname. It never says whether somebody has it. */
-  ask(nickname: string): Promise<void>;
+  ask(nickname: Nickname): Promise<void>;
   /** Takes back what I have asked, or removes an answer that was no. */
   cancel(friend: string): Promise<void>;
   /** 'yes' and nothing else is a yes. */
@@ -52,8 +54,6 @@ export interface Players {
 
 /** Milliseconds for an answer that a player waits for. */
 export const PATIENCE = 8000;
-/** Letters of a nickname. */
-export const LONGEST = 20;
 
 /** What this promise gives, or null when it fails or takes too long. */
 export function inTime<T>(clock: Clock, ask: () => Promise<T>, ms = PATIENCE, late?: (value: T) => void): Promise<T | null> {
@@ -122,16 +122,3 @@ export function keepRight(place: Pick<Place, 'lasts' | 'renew'>, clock: Clock, e
   plan(place.lasts);
   return stop;
 }
-
-/** A nickname that can be shown or sent: null for an address, or for anything too long or empty. */
-export function nicknameOf(value: unknown): string | null {
-  const text = typeof value === 'string' ? value.trim() : '';
-  return text.length > 0 && [...text].length <= LONGEST && !/[@/\\<>\p{Cc}]|\d{4}/u.test(text) ? text : null;
-}
-
-/** The friends that can be shown. One that is damaged is left out. */
-export const readFriends = (value: unknown): Friend[] => (Array.isArray(value) ? value : []).flatMap((friend: Partial<Friend> | null) => {
-  const nickname = nicknameOf(friend?.nickname);
-  if (!friend || nickname === null || typeof friend.id !== 'string' || !['waiting', 'friend', 'no'].includes(friend.link!)) return [];
-  return [{ id: friend.id, nickname, link: friend.link!, ...(typeof friend.calls === 'string' && { calls: friend.calls }) }];
-});

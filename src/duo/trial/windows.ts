@@ -1,11 +1,12 @@
 // The world of the trial in one window of a browser, its people in others. No server at all.
 import { connectWindows, type Channel, randomBytes } from '../../core/net/windows';
 import { base64url } from '../../core/net/wire';
-import type { Friend, Players } from '../players';
+import type { Contact } from '../accounts';
+import type { Players } from '../players';
 import { type Line, playersOver, type World } from './world';
 
 type Up = { readonly to: 'world'; readonly me: string; readonly page: string } & ({ readonly kind: 'follow' } | { readonly kind: 'call'; readonly call: number; readonly method: Parameters<Line['call']>[0]; readonly rest: readonly string[] });
-type Down = { readonly to: string } & ({ readonly kind: 'friends'; readonly friends: readonly Friend[] } | { readonly kind: 'answer'; readonly call: number; readonly value: unknown });
+type Down = { readonly to: string } & ({ readonly kind: 'friends'; readonly friends: readonly Contact[] } | { readonly kind: 'answer'; readonly call: number; readonly value: unknown });
 
 const nameOf = (channel: string) => `${channel}-world`;
 
@@ -32,8 +33,8 @@ export function playersIn(channel: string, me: string, rules: string): Players {
   const page = base64url(randomBytes(9));
   let calls = 0;
   const waiting = new Map<number, (value: unknown) => void>();
-  const tells = new Set<(friends: readonly Friend[]) => void>();
-  let friends: readonly Friend[] = [];
+  const tells = new Set<(friends: readonly Contact[]) => void>();
+  let friends: readonly Contact[] = [];
   line.addEventListener('message', ({ data }: MessageEvent<Down>) => {
     if (data.to !== page) return;
     if (data.kind === 'friends') {

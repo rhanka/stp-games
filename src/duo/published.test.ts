@@ -36,7 +36,7 @@ afterAll(() => vi.unstubAllEnvs());
 it('publishes neither the button, nor the accounts of the trial, nor anything behind them', () => {
   const all = Object.values(closed).map(codeOf).join('\n');
   expect(all).toContain('aligne-4');
-  for (const words of [fr.play, en.play, pages.sentChild, 'duo-nickname', 'g-duo', 'Noé', 'mayPlay', 'BroadcastChannel']) expect(all, words).not.toContain(words);
+  for (const words of [fr.play, en.play, pages.sentChild, 'Renard', 'g-duo', 'mayPlay', 'BroadcastChannel']) expect(all, words).not.toContain(words);
   expect(Object.values(closed).flatMap(modulesOf).filter((id) => OURS.test(id) && !id.endsWith('/duo/open.ts'))).toEqual([]);
 });
 

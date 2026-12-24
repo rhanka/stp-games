@@ -4,15 +4,23 @@ import type { Service } from '../../core/net/service';
 import type { Tickets } from '../../core/net/tickets';
 import type { Clock } from '../../core/net/wire';
 import type { Connection } from '../../core/net/contract';
-import type { Friend, Me, Place, Players } from '../players';
+import type { Contact, Person } from '../accounts';
+import type { Place, Players } from '../players';
+
+/** « Renard bleu », « Panda vert », « Lapin rouge ». */
+export const PEOPLE: readonly Person[] = [
+  { id: 'p1', nickname: [0, 0], kind: 'child' },
+  { id: 'p2', nickname: [1, 1], kind: 'child' },
+  { id: 'p3', nickname: [2, 2], kind: 'adult' },
+];
 
 export type Mood = 'yes' | 'no' | 'nothing' | 'late';
 type Method = 'me' | 'ask' | 'cancel' | 'mayPlay' | 'open' | 'renew' | 'leave';
 
-interface Link { readonly from: string; readonly to: string; state: Friend['link']; allowed: boolean }
+interface Link { readonly from: string; readonly to: string; state: Contact['state']; allowed: boolean }
 
 interface WorldInit {
-  people: readonly Me[];
+  people: readonly Person[];
   tickets: Pick<Tickets, 'draw' | 'read'>;
   service(): Pick<Service, 'withdraw'>;
   clock: Clock;
@@ -25,20 +33,19 @@ export type World = ReturnType<typeof createWorld>;
 
 export function createWorld({ people, tickets, service, clock, lasts = 60_000, late = 20_000 }: WorldInit) {
   const links: Link[] = [];
-  const listeners = new Map<string, Set<(friends: readonly Friend[]) => void>>();
+  const listeners = new Map<string, Set<(friends: readonly Contact[]) => void>>();
   const seats = new Map<string, readonly string[]>(); // by pair and game: one ticket for each
   const until = new Map<string, number>(); // by ticket
   const calls = new Set<string>(); // `<from>|<to>|<game>`
   let mood: Mood = 'yes';
 
-  const nameOf = (id: string) => people.find((one) => one.id === id)?.nickname ?? id;
   const between = (one: string, two: string) => links.find(({ from, to }) => (from === one && to === two) || (from === two && to === one));
-  const friendsOf = (id: string): Friend[] => links
-    .filter(({ from, to, state }) => from === id || (to === id && state === 'friend')) // a request that waits is seen by whoever sent it
+  const friendsOf = (id: string): Contact[] => links
+    .filter(({ from, to, state }) => from === id || (to === id && state === 'yes')) // a request that waits is seen by whoever sent it
     .map(({ from, to, state }) => {
       const other = from === id ? to : from;
       const call = [...calls].find((one) => one.startsWith(`${other}|${id}|`));
-      return { id: other, nickname: nameOf(other), link: state, ...(call && { calls: call.split('|')[2] }) };
+      return { ...people.find((one) => one.id === other)!, state, ...(call && { calls: call.split('|')[2] }) };
     });
   const tellAll = () => {
     for (const [id, tells] of listeners) for (const tell of tells) tell(friendsOf(id));
@@ -49,17 +56,17 @@ export function createWorld({ people, tickets, service, clock, lasts = 60_000, l
     if (mood === 'late') await new Promise<void>((done) => void clock.after(late, done));
     return mood === 'no' ? no : yes();
   };
-  const isAllowed = (one: string, two: string) => between(one, two)?.state === 'friend' && between(one, two)!.allowed;
+  const isAllowed = (one: string, two: string) => between(one, two)?.state === 'yes' && between(one, two)!.allowed;
 
   const run: Record<Method, (me: string, ...rest: string[]) => unknown> = {
     me: (me) => people.find(({ id }) => id === me) ?? null,
     ask(me, nickname) {
-      const to = people.find((one) => one.nickname.toLowerCase() === nickname.toLowerCase())?.id ?? nickname;
-      if (to !== me && !between(me, to)) links.push({ from: me, to, state: 'waiting', allowed: true });
+      const to = people.find((one) => one.nickname.join() === nickname)?.id;
+      if (to !== undefined && to !== me && !between(me, to)) links.push({ from: me, to, state: 'waiting', allowed: true });
       tellAll();
     },
     cancel(me, friend) {
-      const at = links.findIndex(({ from, to, state }) => from === me && to === friend && state !== 'friend');
+      const at = links.findIndex(({ from, to, state }) => from === me && to === friend && state !== 'yes');
       if (at >= 0) links.splice(at, 1);
       tellAll();
     },
@@ -97,14 +104,14 @@ export function createWorld({ people, tickets, service, clock, lasts = 60_000, l
     get mood() { return mood; },
     set mood(next) { mood = next; },
     call: async (method: Method, me: string, ...rest: string[]): Promise<unknown> => run[method](me, ...rest),
-    follow(me: string, tell: (friends: readonly Friend[]) => void) {
+    follow(me: string, tell: (friends: readonly Contact[]) => void) {
       const all = listeners.get(me) ?? new Set();
       listeners.set(me, all.add(tell));
       tell(friendsOf(me));
       return () => void all.delete(tell);
     },
     /** An answer to a request, or friends from the start. */
-    decide(one: string, two: string, state: Friend['link']) {
+    decide(one: string, two: string, state: Contact['state']) {
       const link = between(one, two);
       if (link) Object.assign(link, { state, allowed: true });
       else links.push({ from: one, to: two, state, allowed: true });
@@ -129,14 +136,14 @@ export function createWorld({ people, tickets, service, clock, lasts = 60_000, l
 /** How a page reaches this world: at once in a test, through another window in the trial. */
 export interface Line {
   call(method: Method, ...rest: string[]): Promise<unknown>;
-  follow(tell: (friends: readonly Friend[]) => void): () => void;
+  follow(tell: (friends: readonly Contact[]) => void): () => void;
   connect(ticket: string, life?: string): Connection;
 }
 
 export const playersOver = ({ call, follow, connect }: Line): Players => ({
-  me: () => call('me') as Promise<Me | null>,
+  me: () => call('me'),
   follow,
-  ask: async (nickname) => void await call('ask', nickname),
+  ask: async (nickname) => void await call('ask', nickname.join()),
   cancel: async (friend) => void await call('cancel', friend),
   mayPlay: (friend) => call('mayPlay', friend),
   async open(game, friend): Promise<Place | null> {
