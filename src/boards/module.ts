@@ -41,8 +41,8 @@ export const createBoardGame = <P extends Position>(game: BoardGame<P>): GameMod
         label: game.texts.sides?.choose ?? texts.first.label,
         choices: [
           { value: 'tour', label: texts.first.turns },
-          { value: 'toi', label: game.texts.sides?.names[0] ?? texts.first.you },
-          { value: 'ordinateur', label: game.texts.sides?.names[1] ?? texts.first.computer },
+          { value: 'toi', label: (game.texts.sides?.choose && game.texts.sides.names[0]) || texts.first.you },
+          { value: 'ordinateur', label: (game.texts.sides?.choose && game.texts.sides.names[1]) || texts.first.computer },
         ],
         default: 'tour',
         when: { option: 'mode', value: 'ordinateur' },

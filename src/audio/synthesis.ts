@@ -123,6 +123,19 @@ function level(out: Float32Array): Float32Array {
   return out;
 }
 
+/** Filtered noise without beginning or end: its last moments melt into its first ones. */
+export function noiseLoop(seconds: number, low: number, high: number): Float32Array {
+  const long = samplesFor(seconds + 0.1);
+  addNoise(long, { level: 1, decay: 1e9, low, high });
+  const out = long.slice(0, samplesFor(seconds).length);
+  const over = long.length - out.length;
+  for (let i = 0; i < over; i++) {
+    const share = i / over;
+    out[i] = out[i] * Math.sqrt(share) + long[out.length + i] * Math.sqrt(1 - share);
+  }
+  return level(out);
+}
+
 /** A sound without beginning or end: every partial turns a whole number of times in `seconds`. */
 export function loopOf(seconds: number, partials: readonly { frequency: number; level: number }[]): Float32Array {
   const out = samplesFor(seconds);
