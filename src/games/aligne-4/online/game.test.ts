@@ -3,8 +3,11 @@ import { STEP } from '../../../core/loop';
 import { createSession, type Session, type SessionState } from '../../../core/session';
 import { createRecordingRenderer, type RecordingRenderer } from '../../../core/testing';
 import { VIEW } from '../view';
+import game from '../index';
 import { followRounds, gameOf } from './game';
 import { openPage, savedRound, simulate } from './testPlayers';
+import { LONGEST } from '../../../duo/players';
+import { TWO_LINES } from '../../../shell/message';
 import { en, fr } from './texts';
 
 type Shown = Extract<SessionState, { game: unknown }>;
@@ -16,9 +19,9 @@ const discsOf = ({ calls }: RecordingRenderer) => calls.filter(({ method, args }
 }).length;
 
 /** A phone with the real session of the game, which advances with the clock of the network. */
-function phoneOf(simulator: ReturnType<typeof simulate>, device: string, record: { ticket: string | null; life?: string }, take = true) {
-  const { seat, page } = openPage(simulator, device, record, take);
-  const session: Session = createSession(gameOf(seat));
+function phoneOf(simulator: ReturnType<typeof simulate>, device: string, ticket: string) {
+  const { seat, page } = openPage(simulator, device, ticket);
+  const session: Session = createSession(gameOf(game, seat, 'Noé'));
   session.keep({ vue: '2d' });
   const stop = followRounds(seat, session);
   const frame = () => {
@@ -47,8 +50,8 @@ function phoneOf(simulator: ReturnType<typeof simulate>, device: string, record:
 
 function start() {
   const simulator = simulate({ seed: 6 });
-  const records = simulator.draw('aligne-4', 2).map((ticket): { ticket: string | null; life?: string } => ({ ticket }));
-  const phones = records.map((record, i) => phoneOf(simulator, `phone ${i + 1}`, record));
+  const tickets = simulator.draw('aligne-4', 2);
+  const phones = tickets.map((ticket, i) => phoneOf(simulator, `phone ${i + 1}`, ticket));
   simulator.run(1000);
   /** The one who begins, then the other one. */
   const order = () => (phones[0].seat.table.value!.first === 1 ? [phones[0], phones[1]] : [phones[1], phones[0]]);
@@ -59,7 +62,7 @@ function start() {
       simulator.run(1000);
     });
   };
-  return { simulator, records, phones, order, play };
+  return { simulator, tickets, phones, order, play };
 }
 
 const WON = [0, 1, 0, 1, 0, 1, 0];
@@ -69,7 +72,7 @@ describe('a round on two phones', () => {
     const { order, simulator } = start();
     const [first, second] = order();
     expect(first.status).toMatch(/^À toi de jouer/);
-    expect(second.status).toMatch(/^À l’autre joueur/);
+    expect(second.status).toMatch(/^À Noé/);
     second.tap(3); // not their turn
     simulator.run(1000);
     expect(savedRound(simulator)!.round.moves).toEqual([]);
@@ -88,7 +91,7 @@ describe('a round on two phones', () => {
     play(WON);
     simulator.run(500);
     expect(winner.state()).toMatchObject({ phase: 'ended', outcome: { result: 'won', message: 'Tu as aligné quatre jetons.' } });
-    expect(loser.state()).toMatchObject({ phase: 'ended', outcome: { result: 'lost', message: 'L’autre joueur a aligné quatre jetons.' } });
+    expect(loser.state()).toMatchObject({ phase: 'ended', outcome: { result: 'lost', message: 'Noé a aligné quatre jetons.' } });
     expect(phones.map((phone) => phone.pieces())).toEqual([7, 7]);
     winner.seat.again();
     simulator.run(1000);
@@ -125,20 +128,20 @@ describe('a round on two phones', () => {
 it('does not know its side before the first table: nothing is said, shown or played', () => {
   const simulator = simulate({ seed: 6 });
   const [, ticket] = simulator.draw('aligne-4', 2);
-  const { seat } = openPage(simulator, 'phone', { ticket }, true);
-  const game = gameOf(seat).create({ random: () => 0, options: { vue: '2d' } });
+  const { seat } = openPage(simulator, 'phone', ticket);
+  const own = gameOf(game, seat, 'Noé').create({ random: () => 0, options: { vue: '2d' } });
   const pieces = () => {
     const r = createRecordingRenderer({ ...VIEW, reducedMotion: true });
-    game.render(r);
+    own.render(r);
     return discsOf(r);
   };
-  const tap = () => { for (const phase of ['down', 'up'] as const) game.input({ type: 'pointer', phase, x: 24, y: 200 }); };
+  const tap = () => { for (const phase of ['down', 'up'] as const) own.input({ type: 'pointer', phase, x: 24, y: 200 }); };
   tap();
   simulator.run(2000); // the table comes, for the seat 2
   expect(seat.table.value!.seat).toBe(2);
   tap();
-  game.update(STEP);
-  expect([game.status.value, pieces(), seat.round.value!.moves]).toEqual(['', 0, []]);
+  own.update(STEP);
+  expect([own.status.value, pieces(), seat.round.value!.moves]).toEqual(['', 0, []]);
 });
 
 describe('a cut', () => {
@@ -159,22 +162,22 @@ describe('a cut', () => {
   });
 
   it('shows the board at once in a page loaded again', () => {
-    const { simulator, order, phones, records, play } = start();
+    const { simulator, order, phones, tickets, play } = start();
     play([3, 3, 4]);
     const [first] = order();
     first.unload();
-    const again = phoneOf(simulator, first.device, records[phones.indexOf(first)], false);
+    const again = phoneOf(simulator, first.device, tickets[phones.indexOf(first)]);
     expect(simulator.run(1000, () => again.seat.table.value !== null)).toBe(true);
     expect(again.pieces()).toBe(3);
     expect(again.seat.table.value!.seat).toBe(first.seat.table.value!.seat);
   });
 
   it('takes back a piece that did not count, and says so', () => {
-    const { simulator, order, phones, records } = start();
+    const { simulator, order, phones, tickets } = start();
     const [first] = order();
     simulator.silence(first.device, 6000);
     first.tap(2);
-    const tablet = phoneOf(simulator, 'tablet', { ...records[phones.indexOf(first)], life: undefined });
+    const tablet = phoneOf(simulator, 'tablet', tickets[phones.indexOf(first)]);
     simulator.run(1000);
     tablet.tap(5);
     simulator.run(1000);
@@ -201,24 +204,11 @@ it('waits behind a panel, then shows what came meanwhile', () => {
   expect(first.pieces()).toBe(1);
 });
 
-it('starts another round in another room with the same tickets, once the first one has gone', () => {
-  const { simulator, phones, order, play } = start();
-  play(WON);
-  for (const phone of phones) simulator.cut(phone.device);
-  simulator.run(5000);
-  expect(phones.map((phone) => phone.seat.closing.value)).toEqual(['over', 'over']);
-  expect(phones.map((phone) => phone.state().phase)).toEqual(['ended', 'ended']);
-  for (const phone of phones) phone.seat.again();
-  simulator.run(1000);
-  expect(phones.map((phone) => phone.state().phase)).toEqual(['playing', 'playing']);
-  play(WON);
-  expect(order()[0].seat.round.value!.end).toMatchObject({ kind: 'line' });
-});
-
-it('has the same sentences in both languages, and a turn of 38 letters at most', () => {
-  const keys = (value: object): string[] => Object.entries(value).flatMap(([key, inner]) => (typeof inner === 'string' ? [key] : keys(inner).map((own) => `${key}.${own}`)));
+it('has the same sentences in both languages, and a turn on two lines at most', () => {
+  const keys = (value: object): string[] => Object.entries(value).flatMap(([key, inner]) => (typeof inner !== 'object' ? [key] : keys(inner).map((own) => `${key}.${own}`)));
   expect(keys(en)).toEqual(keys(fr));
-  for (const { yourTurn, theirTurn } of [fr, en]) {
-    for (const text of [...Object.values(yourTurn), ...Object.values(theirTurn)]) expect(text.length).toBeLessThanOrEqual(38);
+  for (const { yourTurn, theirTurn, lostLine } of [fr, en]) {
+    const longest = 'M'.repeat(LONGEST);
+    for (const text of [...Object.values(yourTurn), theirTurn(longest, 1), theirTurn(longest, 2), lostLine(longest)]) expect(text.length).toBeLessThanOrEqual(TWO_LINES);
   }
 });

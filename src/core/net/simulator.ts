@@ -3,7 +3,7 @@ import { createRandom } from '../random';
 import { createConnect } from './connection';
 import type { Connect, RoomCode } from './contract';
 import { createService, type Service } from './service';
-import { createTickets } from './tickets';
+import { createTickets, type Tickets } from './tickets';
 import { BROKEN, type Clock, type Guest, type OpenWire } from './wire';
 
 export const RULES = '5'.repeat(64);
@@ -17,6 +17,8 @@ export interface SimulatorInit {
   variation?: number;
   /** Share of the messages that are lost once, and sent again. */
   loss?: number;
+  /** As the service takes it. */
+  right?(ticket: string): number;
 }
 
 /** A page open on a device. */
@@ -32,6 +34,7 @@ export interface Simulator {
   readonly service: Service;
   random(): number;
   draw(game: string, seats: number): string[];
+  readonly read: Tickets['read'];
   page(device: string): Page;
   /** The connections of this device break, and both sides know it. */
   cut(device: string): void;
@@ -43,7 +46,7 @@ export interface Simulator {
   run(ms: number, until?: () => boolean): boolean;
 }
 
-export function createSimulator({ seed = 1, codes, delay = 40, variation = 10, loss = 0 }: SimulatorInit): Simulator {
+export function createSimulator({ seed = 1, codes, delay = 40, variation = 10, loss = 0, right }: SimulatorInit): Simulator {
   const random = createRandom(seed);
   const bytes = (length: number) => Uint8Array.from({ length }, () => Math.floor(random() * 256));
   let time = 0;
@@ -62,7 +65,7 @@ export function createSimulator({ seed = 1, codes, delay = 40, variation = 10, l
   };
 
   const tickets = createTickets('simulator', clock.now, bytes);
-  const service = createService({ codes, rules: RULES, read: tickets.read, clock, bytes });
+  const service = createService({ codes, rules: RULES, read: tickets.read, right, clock, bytes });
   const silentUntil = new Map<string, number>();
   const silence = (device: string) => Math.max(time, silentUntil.get(device) ?? 0);
   const travel = () => delay + random() * variation;
@@ -131,6 +134,7 @@ export function createSimulator({ seed = 1, codes, delay = 40, variation = 10, l
   return {
     clock, service, random,
     draw: tickets.draw,
+    read: tickets.read,
     page(device) {
       let there = true;
       const own: Clock = { now: clock.now, after: (ms, run) => clock.after(ms, () => { if (there) run(); }) };

@@ -2,7 +2,6 @@
 import { effect, signal, untracked } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, Outcome } from '../../../core/contract';
 import type { Session } from '../../../core/session';
-import game from '../index';
 import { COLUMNS, landingRow, play, type Player, type Round } from '../rules';
 import { CELEBRATION, createTable } from '../table';
 import type { Seat } from './seat';
@@ -11,9 +10,8 @@ import { texts } from './texts';
 /** More new moves than this are shown at once: this device was away. */
 const FALLS = 2;
 
-const { tutorial: _, options = [], ...meta } = game.meta;
-
-export function gameOf(seat: Seat): GameModule {
+/** `game` is the usual one, `other` the nickname of the other player. */
+export function gameOf({ meta: { tutorial: _, options = [], ...meta }, scene }: GameModule, seat: Seat, other: string): GameModule {
   const create = (ctx: GameContext): GameInstance => {
     const own = seat.rounds.peek(); // the next round is for the next game
     const me = seat.table.peek()?.seat ?? null; // null before the first table: that table starts another game
@@ -25,8 +23,8 @@ export function gameOf(seat: Seat): GameModule {
     const text = () => {
       if (notice) return notice;
       if (!board) return '';
-      if (board.end) return board.end.kind === 'full' ? texts.drawLine : board.end.winner === me ? texts.wonLine : texts.lostLine;
-      return (board.turn === me ? texts.yourTurn : texts.theirTurn)[board.turn];
+      if (board.end) return board.end.kind === 'full' ? texts.drawLine : board.end.winner === me ? texts.wonLine : texts.lostLine(other);
+      return board.turn === me ? texts.yourTurn[board.turn] : texts.theirTurn(other, board.turn);
     };
     const side = (player: Player) => (player === 1 ? 0 : 1);
     const status = signal(text());
@@ -118,7 +116,7 @@ export function gameOf(seat: Seat): GameModule {
     };
   };
 
-  return { meta: { ...meta, options: options.filter(({ id }) => id === 'vue') }, create, scene: game.scene };
+  return { meta: { ...meta, options: options.filter(({ id }) => id === 'vue') }, create, scene };
 }
 
 /** Starts the game at each new round of the room. Returns what to call when the page goes. */

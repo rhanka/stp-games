@@ -8,14 +8,13 @@ export type Command =
   | { readonly type: 'again'; readonly round: number }
   | { readonly type: 'leave'; readonly round: number };
 
-/** From the room, the only message: everything, each time. `here`, `left` and `again` have one bit for each seat. */
+/** From the room, the only message: everything, each time. `here` and `again` have one bit for each seat. */
 export interface Table {
   /** The seat of the device that receives. */
   readonly seat: Player;
   readonly number: number;
   readonly first: Player;
   readonly here: number;
-  readonly left: number;
   readonly again: number;
   /** Why the last command of this device does not count. */
   readonly refusal: Refusal | null;
@@ -48,13 +47,13 @@ export function readCommand(message: Uint8Array): Command | null {
   return null;
 }
 
-export const writeTable = ({ seat, number, first, here, left, again, refusal, round }: Table): Uint8Array =>
-  Uint8Array.of(1, seat, number, first, here, left, again, REFUSALS.indexOf(refusal), ...round.moves);
+export const writeTable = ({ seat, number, first, here, again, refusal, round }: Table): Uint8Array =>
+  Uint8Array.of(1, seat, number, first, here, again, REFUSALS.indexOf(refusal), ...round.moves);
 
 /** Null for anything that is not a table, such as one of a later version. */
 export function readTable(message: Uint8Array): Table | null {
-  const [type, seat, number, first, here, left, again, refusal] = message;
-  if (type !== 1 || message.length < 8 || !isPlayer(seat) || !isPlayer(first) || (here | left | again) > 3 || refusal >= REFUSALS.length) return null;
-  const round = roundOf(first, message.subarray(8));
-  return round && { seat, number, first, here, left, again, refusal: REFUSALS[refusal], round };
+  const [type, seat, number, first, here, again, refusal] = message;
+  if (type !== 1 || message.length < 7 || !isPlayer(seat) || !isPlayer(first) || (here | again) > 3 || refusal >= REFUSALS.length) return null;
+  const round = roundOf(first, message.subarray(7));
+  return round && { seat, number, first, here, again, refusal: REFUSALS[refusal], round };
 }

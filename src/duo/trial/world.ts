@@ -1,0 +1,151 @@
+// Accounts that do not exist, for the tests and the trial page: a few people, and an adult who can say yes, no, nothing or late, and change their mind
+// in the middle of a round. It runs beside the simulated service of the rooms. The site never reaches it: src/duo/closed.test.ts.
+import type { Service } from '../../core/net/service';
+import type { Tickets } from '../../core/net/tickets';
+import type { Clock } from '../../core/net/wire';
+import type { Connection } from '../../core/net/contract';
+import type { Friend, Me, Place, Players } from '../players';
+
+export type Mood = 'yes' | 'no' | 'nothing' | 'late';
+type Method = 'me' | 'ask' | 'cancel' | 'mayPlay' | 'open' | 'renew' | 'leave';
+
+interface Link { readonly from: string; readonly to: string; state: Friend['link']; allowed: boolean }
+
+interface WorldInit {
+  people: readonly Me[];
+  tickets: Pick<Tickets, 'draw' | 'read'>;
+  service(): Pick<Service, 'withdraw'>;
+  clock: Clock;
+  /** How long a right lasts, and how long a late answer takes. */
+  lasts?: number;
+  late?: number;
+}
+
+export type World = ReturnType<typeof createWorld>;
+
+export function createWorld({ people, tickets, service, clock, lasts = 60_000, late = 20_000 }: WorldInit) {
+  const links: Link[] = [];
+  const listeners = new Map<string, Set<(friends: readonly Friend[]) => void>>();
+  const seats = new Map<string, readonly string[]>(); // by pair and game: one ticket for each
+  const until = new Map<string, number>(); // by ticket
+  const calls = new Set<string>(); // `<from>|<to>|<game>`
+  let mood: Mood = 'yes';
+
+  const nameOf = (id: string) => people.find((one) => one.id === id)?.nickname ?? id;
+  const between = (one: string, two: string) => links.find(({ from, to }) => (from === one && to === two) || (from === two && to === one));
+  const friendsOf = (id: string): Friend[] => links
+    .filter(({ from, to, state }) => from === id || (to === id && state === 'friend')) // a request that waits is seen by whoever sent it
+    .map(({ from, to, state }) => {
+      const other = from === id ? to : from;
+      const call = [...calls].find((one) => one.startsWith(`${other}|${id}|`));
+      return { id: other, nickname: nameOf(other), link: state, ...(call && { calls: call.split('|')[2] }) };
+    });
+  const tellAll = () => {
+    for (const [id, tells] of listeners) for (const tell of tells) tell(friendsOf(id));
+  };
+  /** What the adult answers now to a question that is right by itself. */
+  const answer = async <T>(yes: () => T, no: T): Promise<T> => {
+    if (mood === 'nothing') await new Promise(() => {});
+    if (mood === 'late') await new Promise<void>((done) => void clock.after(late, done));
+    return mood === 'no' ? no : yes();
+  };
+  const isAllowed = (one: string, two: string) => between(one, two)?.state === 'friend' && between(one, two)!.allowed;
+
+  const run: Record<Method, (me: string, ...rest: string[]) => unknown> = {
+    me: (me) => people.find(({ id }) => id === me) ?? null,
+    ask(me, nickname) {
+      const to = people.find((one) => one.nickname.toLowerCase() === nickname.toLowerCase())?.id ?? nickname;
+      if (to !== me && !between(me, to)) links.push({ from: me, to, state: 'waiting', allowed: true });
+      tellAll();
+    },
+    cancel(me, friend) {
+      const at = links.findIndex(({ from, to, state }) => from === me && to === friend && state !== 'friend');
+      if (at >= 0) links.splice(at, 1);
+      tellAll();
+    },
+    mayPlay: (me, friend) => answer(() => (isAllowed(me, friend) ? 'yes' : 'no'), 'no'),
+    open(me, friend, game) {
+      if (!isAllowed(me, friend)) return null;
+      const pair = [me, friend].sort();
+      const key = `${pair.join('|')}|${game}`;
+      const drawn = seats.get(key) ?? tickets.draw(game, 2);
+      seats.set(key, drawn);
+      const ticket = drawn[pair.indexOf(me)];
+      until.set(ticket, clock.now() + lasts);
+      calls.add(`${me}|${friend}|${game}`);
+      tellAll();
+      return { ticket, lasts };
+    },
+    renew: (me, friend, ticket) => {
+      const asked = clock.now();
+      return answer(() => {
+        if (!isAllowed(me, friend) || (until.get(ticket) ?? 0) <= clock.now()) return null;
+        until.set(ticket, asked + lasts);
+        return lasts;
+      }, null);
+    },
+    leave(me, friend, game) {
+      if (calls.delete(`${me}|${friend}|${game}`)) tellAll();
+    },
+  };
+
+  return {
+    people,
+    /** For the service: until when this ticket keeps its seat. */
+    right: (ticket: string) => until.get(ticket) ?? 0,
+    links: (): readonly Readonly<Link>[] => links,
+    get mood() { return mood; },
+    set mood(next) { mood = next; },
+    call: async (method: Method, me: string, ...rest: string[]): Promise<unknown> => run[method](me, ...rest),
+    follow(me: string, tell: (friends: readonly Friend[]) => void) {
+      const all = listeners.get(me) ?? new Set();
+      listeners.set(me, all.add(tell));
+      tell(friendsOf(me));
+      return () => void all.delete(tell);
+    },
+    /** An answer to a request, or friends from the start. */
+    decide(one: string, two: string, state: Friend['link']) {
+      const link = between(one, two);
+      if (link) Object.assign(link, { state, allowed: true });
+      else links.push({ from: one, to: two, state, allowed: true });
+      tellAll();
+    },
+    /** The adult of `one` changes their mind. The round of the two ends at once. Neither list changes. */
+    withdraw(one: string, two: string) {
+      const link = between(one, two);
+      if (!link) return;
+      link.allowed = false;
+      const pair = [one, two].sort();
+      for (const [key, drawn] of seats) {
+        if (!key.startsWith(`${pair.join('|')}|`)) continue;
+        for (const ticket of drawn) until.delete(ticket);
+        const seat = pair.indexOf(one);
+        service().withdraw(tickets.read(drawn[seat])!.room, seat + 1);
+      }
+    },
+  };
+}
+
+/** How a page reaches this world: at once in a test, through another window in the trial. */
+export interface Line {
+  call(method: Method, ...rest: string[]): Promise<unknown>;
+  follow(tell: (friends: readonly Friend[]) => void): () => void;
+  connect(ticket: string, life?: string): Connection;
+}
+
+export const playersOver = ({ call, follow, connect }: Line): Players => ({
+  me: () => call('me') as Promise<Me | null>,
+  follow,
+  ask: async (nickname) => void await call('ask', nickname),
+  cancel: async (friend) => void await call('cancel', friend),
+  mayPlay: (friend) => call('mayPlay', friend),
+  async open(game, friend): Promise<Place | null> {
+    const given = await call('open', friend, game) as { ticket: string; lasts: number } | null;
+    return given && {
+      lasts: given.lasts,
+      connect: (life) => connect(given.ticket, life),
+      renew: () => call('renew', friend, given.ticket),
+      leave: () => void call('leave', friend, game),
+    };
+  },
+});

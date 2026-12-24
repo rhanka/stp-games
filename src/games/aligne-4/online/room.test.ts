@@ -133,20 +133,19 @@ describe('another round', () => {
 });
 
 describe('closing', () => {
-  const states = ['here', 'left', 'knows the end and is cut', 'cut before the end'] as const;
+  const states = ['here', 'knows the end and is cut', 'cut before the end'] as const;
   type State = (typeof states)[number];
   const pairs = states.flatMap((one) => states.map((two): [State, State] => [one, two]));
-  const gone: readonly State[] = ['left', 'knows the end and is cut'];
+  const gone: State = 'knows the end and is cut';
 
   it.each(pairs)('seat 1: %s; seat 2: %s', (one, two) => {
     const table = start(WON);
     [one, two].forEach((state, i) => {
       const seat = i + 1;
-      if (state === 'left') table.say(seat, { type: 'leave', round: 0 });
       if (state === 'knows the end and is cut') table.say(seat, { type: 'here', round: 0, count: WON.length });
       if (state !== 'here') table.room.present(seat, false);
     });
-    expect(table.closed()).toBe(gone.includes(one) && gone.includes(two));
+    expect(table.closed()).toBe(one === gone && two === gone);
   });
 
   it('waits for a player who was cut at the last move, and stays while they look', () => {
@@ -172,16 +171,15 @@ describe('closing', () => {
     expect(table.closed()).toBe(false);
   });
 
-  it('lets a player who has left come back', () => {
-    const table = start([3]);
-    expect(table.say(1, { type: 'leave', round: 0 })).toMatchObject([{ to: 1, left: 1 }, { to: 2, left: 1 }]);
-    table.room.present(1, false);
-    expect(table.look(1)).toMatchObject({ left: 0, here: 3 });
+  it.each([[[3]], [WON]])('closes for both as soon as one leaves, and says nothing of who or why', (columns) => {
+    const table = start(columns);
+    expect(table.say(1, { type: 'leave', round: 0 })).toEqual([]);
+    expect(table.closed()).toBe(true);
   });
 });
 
 describe('save', () => {
-  it.each([['a line', WON, 13], ['a full grid', DRAWN, 48]] as const)('goes on from each move to %s', (_, columns, size) => {
+  it.each([['a line', WON, 12], ['a full grid', DRAWN, 47]] as const)('goes on from each move to %s', (_, columns, size) => {
     const whole = start(columns).look(2);
     for (let count = 0; count <= columns.length; count++) {
       const saved = start(columns.slice(0, count)).room.save();
@@ -194,19 +192,19 @@ describe('save', () => {
     }
   });
 
-  it('keeps who has left, asked again and knows the end', () => {
+  it('keeps who has asked again and knows the end', () => {
     const table = start(WON);
     table.say(1, { type: 'again', round: 0 });
     table.say(2, { type: 'here', round: 0, count: 7 });
-    table.say(1, { type: 'leave', round: 0 });
+    table.say(1, { type: 'here', round: 0, count: 7 });
     const next = open({ saved: table.room.save() });
     next.room.present(2, true);
-    expect(next.take()).toMatchObject([{ again: 1, left: 1 }]);
+    expect(next.take()).toMatchObject([{ again: 1 }]);
     next.room.present(2, false);
     expect(next.closed()).toBe(true);
   });
 
-  it.each([[[]], [[2, 0, 1, 0, 0, 0]], [[1, 0, 3, 0, 0, 0]], [[1, 0, 1, 0, 0, 0, 9]]])('refuses the bytes %j', (bytes) => {
+  it.each([[[]], [[2, 0, 1, 0, 0]], [[1, 0, 3, 0, 0]], [[1, 0, 1, 0, 0, 9]]])('refuses the bytes %j', (bytes) => {
     expect(() => open({ saved: Uint8Array.from(bytes) })).toThrow('Unknown save');
   });
 });
@@ -219,13 +217,13 @@ it('survives 100,000 messages at random: a move or another round is the only thi
     const seat = Math.floor(random() * 4);
     const before = room.save();
     const bytes = Uint8Array.from({ length: Math.floor(random() * 7) }, () => Math.floor(random() * (random() < 0.7 ? 8 : 256)));
-    if (bytes.length > 2 && random() < 0.3) bytes.set([before[1], before.length - 6], 1); // often in time
+    if (bytes.length > 2 && random() < 0.3) bytes.set([before[1], before.length - 5], 1); // often in time
     room.receive(seat, bytes);
     const after = room.save();
-    expect(after.length).toBeLessThanOrEqual(48);
+    expect(after.length).toBeLessThanOrEqual(47);
     if (after.length !== before.length) {
       const played = after.length === before.length + 1 && bytes[0] === 2 && before.every((value, at) => value === after[at]);
-      expect(played || (bytes[0] === 3 && after.length === 6)).toBe(true);
+      expect(played || (bytes[0] === 3 && after.length === 5)).toBe(true);
     }
     if (seat === 0 || seat === 3) expect(after).toEqual(before);
     if (i % 1000 === 0) table.take();

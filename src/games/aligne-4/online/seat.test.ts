@@ -37,7 +37,6 @@ it('ends 200 rounds and their second ones with the same board everywhere, on bad
     const name = `seed ${seed}`;
     const end = bothSee(simulator, players);
     expect(simulator.run(HOUR / 4, end), `${name}: first round`).toBe(true);
-    const { life } = simulator.service.rooms()[0];
     const before = savedRound(simulator)!;
     const results = players.map(({ seat }) => seat.table.value!.round.end);
     expect(results[0]).toEqual(results[1]);
@@ -50,11 +49,8 @@ it('ends 200 rounds and their second ones with the same board everywhere, on bad
 
     players[0].seat.leave();
     simulator.run(8000);
-    expect(simulator.service.rooms().map((room) => room.life), `${name}: the same room, until both have left`).toEqual([life]);
-    players[1].seat.leave();
-    simulator.run(8000);
-    expect(simulator.service.rooms(), name).toEqual([]);
-    expect(players.map(({ record }) => record.ticket)).toEqual([null, null]);
+    expect(simulator.service.rooms(), `${name}: the room ends with the first who leaves`).toEqual([]);
+    expect(players[1].seat.closing.value).toBe('over');
     for (const player of players) {
       count.takenBack += player.takenBack;
       player.unload();
@@ -86,7 +82,7 @@ describe('a cut', () => {
   it('says nothing before the state', () => {
     const simulator = simulate();
     const [ticket] = simulator.draw('aligne-4', 2);
-    const { seat } = openPage(simulator, 'phone', { ticket }, true);
+    const { seat } = openPage(simulator, 'phone', ticket);
     expect(seat.play(0)).toBe('turn');
     seat.shown(0);
     seat.again();
@@ -111,13 +107,13 @@ describe('a cut', () => {
   it('takes back a move that did not count, because the seat has played elsewhere', () => {
     const simulator = simulate({ seed: 2 });
     const tickets = simulator.draw('aligne-4', 2);
-    const phones = tickets.map((ticket, i) => openPage(simulator, `phone ${i}`, { ticket }, true));
+    const phones = tickets.map((ticket, i) => openPage(simulator, `phone ${i}`, ticket));
     simulator.run(2000);
     const mine = phones.findIndex(({ seat }) => seat.table.value!.round.turn === seat.table.value!.seat);
     const { seat } = phones[mine];
     simulator.silence(`phone ${mine}`, 6000);
     expect(seat.play(2)).toBeNull();
-    const tablet = openPage(simulator, 'tablet', { ticket: tickets[mine] }, true);
+    const tablet = openPage(simulator, 'tablet', tickets[mine]);
     simulator.run(1000);
     expect(tablet.seat.play(5)).toBeNull();
     simulator.run(15_000);
@@ -130,26 +126,24 @@ describe('a cut', () => {
 });
 
 describe('the end of a room', () => {
-  it('closes when both phones sleep on the result; no other opens by itself, and both can play again', () => {
+  it('closes when both phones sleep on the result; no other opens by itself', () => {
     const { simulator, players, end } = start(11);
     simulator.run(HOUR, end);
     const results = players.map(({ seat }) => seat.table.value!.round);
     for (const { device } of players) simulator.cut(device);
     expect(simulator.service.rooms()).toEqual([]);
     simulator.run(60_000);
-    for (const [i, { seat, record }] of players.entries()) {
+    for (const [i, { seat }] of players.entries()) {
       expect(seat.closing.value).toBe('over');
       expect(seat.table.value!.round).toEqual(results[i]);
-      expect(record).toMatchObject({ life: undefined, ticket: expect.any(String) });
     }
-    expect(simulator.service.rooms()).toEqual([]);
     for (const { seat } of players) seat.again();
-    expect(simulator.run(HOUR, end)).toBe(true);
-    expect(players.map(({ seat }) => seat.rounds.value)).toEqual([2, 2]);
+    simulator.run(5000);
+    expect(simulator.service.rooms()).toEqual([]);
   });
 
-  it('tells both players when the room is lost in the middle of a round, and lets them start another one', () => {
-    const { simulator, players, end } = start(9);
+  it('tells both players when the room is lost in the middle of a round', () => {
+    const { simulator, players } = start(9);
     simulator.run(8000);
     expect(players[0].seat.table.value!.round.moves.length).toBeGreaterThan(1);
     simulator.service.forget();
@@ -159,137 +153,98 @@ describe('the end of a room', () => {
       expect(seat.table.value!.round.end).toBeNull();
     }
     expect(simulator.service.rooms()).toEqual([]);
-    for (const { seat } of players) seat.fresh();
-    expect(simulator.run(HOUR, end)).toBe(true);
   });
 });
 
-describe('one link on two devices', () => {
+describe('one seat on two devices', () => {
   it('stops the first one, which takes the seat back when its player asks', () => {
     const { simulator, tickets, players: [phone, other] } = start(13);
     simulator.run(5000);
     const tablet = createPlayer(simulator, 'tablet', tickets[0], { plays: false });
     simulator.run(20_000);
     expect(phone.seat.closing.value).toBe('replaced');
-    expect(phone.record.ticket).toBe(tickets[0]);
     expect(tablet.seat.state.value).toBe('open');
     expect(tablet.seat.table.value!.round.end).toBeNull();
     phone.seat.here();
     simulator.run(2000);
     expect(tablet.seat.closing.value).toBe('replaced');
-    expect(phone.asked).toEqual([true, true]);
     expect(simulator.run(HOUR, bothSee(simulator, [phone, other]))).toBe(true);
   });
 
-  it('never gives the seat back to a page that comes back by itself: only a new link or its player asks for it', () => {
-    const { simulator, tickets, players: [phone] } = start(17);
-    simulator.run(4000);
-    simulator.silence('phone 1', 10_000); // told nothing
-    const tablet = createPlayer(simulator, 'tablet', tickets[0], { plays: false });
-    simulator.run(3000);
-    phone.reload();
-    simulator.run(30_000);
-    expect(phone.asked).toEqual([false]);
-    expect(phone.seat.closing.value).toBe('replaced');
-    expect(tablet.seat.state.value).toBe('open');
-  });
-
-  it('gives the seat again to the page loaded again of the device that has it, without asking', () => {
-    const { simulator, players: [phone] } = start(19);
-    simulator.run(4000);
-    const { life } = phone.record;
+  it('gives the seat to a page loaded again, once its player joins', () => {
+    const { simulator, players: [phone, other] } = start(19);
+    simulator.run(6000);
+    const { number } = phone.seat.table.value!;
     phone.reload();
     simulator.run(2000);
-    expect(phone.asked).toEqual([false]);
     expect(phone.seat.state.value).toBe('open');
-    expect(phone.record.life).toBe(life);
+    expect(phone.seat.table.value).toMatchObject({ number, here: 3 });
+    expect(simulator.run(HOUR, bothSee(simulator, [phone, other]))).toBe(true);
   });
 });
 
-it('keeps the ticket and the round when an update is needed, and comes back after it', () => {
+it('is told that it needs an update', () => {
   const simulator = simulate();
   const [ticket] = simulator.draw('aligne-4', 2);
-  const record = { ticket };
-  const old = openPage(simulator, 'phone', record, true, '0'.repeat(64));
+  const { seat } = openPage(simulator, 'phone', ticket, '0'.repeat(64));
   simulator.run(2000);
-  expect(old.seat.closing.value).toBe('version');
-  expect(record.ticket).toBe(ticket);
-  old.seat.update();
-  expect(old.asked).toEqual([true, false]);
+  expect(seat.closing.value).toBe('version');
+});
+
+it('is told that its ticket is refused', () => {
+  const simulator = simulate();
+  const [ticket] = simulator.draw('aligne-4', 2);
+  const { seat } = openPage(simulator, 'phone', `${ticket}A`);
+  simulator.run(2000);
+  expect(seat.closing.value).toBe('refused');
 });
 
 describe('a player who leaves', () => {
   function pair() {
     const simulator = simulate({ seed: 8 });
-    const records = simulator.draw('aligne-4', 2).map((ticket): { ticket: string | null } => ({ ticket }));
-    const phones = records.map((record, i) => openPage(simulator, `phone ${i + 1}`, record, true));
+    const phones = simulator.draw('aligne-4', 2).map((ticket, i) => openPage(simulator, `phone ${i + 1}`, ticket));
     simulator.run(1000);
-    const left = () => savedRound(simulator)?.left;
-    return { simulator, records, phones, left, here: () => simulator.service.rooms()[0]?.here };
+    return { simulator, phones, here: () => simulator.service.rooms()[0]?.here };
   }
 
-  it('has left at once on the screen, and the connection ends once the room knows', () => {
+  it('has left at once on the screen, and the round is over for the other one', () => {
     const { simulator, phones: [one, two], here } = pair();
     one.seat.leave();
-    expect(one.seat.state.value).toBe('closed');
+    expect([one.seat.state.value, one.seat.closing.value]).toEqual(['closed', null]);
     expect(here()).toEqual([1, 2]);
     simulator.run(1000);
-    expect(here()).toEqual([2]);
-    expect(two.seat.table.value).toMatchObject({ left: 1, here: 2 });
+    expect(here()).toBeUndefined();
+    expect([two.seat.state.value, two.seat.closing.value]).toEqual(['closed', 'over']);
   });
 
   it('is known to have left although the rules were starting again', () => {
-    const { simulator, records, phones: [one, two], left, here } = pair();
+    const { simulator, phones: [one, two], here } = pair();
     simulator.restart(3000);
     one.seat.leave(); // arrives while the rules are stopped: lost
     simulator.run(2000);
-    expect(left()).toBe(0);
+    expect(here()).toEqual([1, 2]);
     simulator.run(3000);
-    expect(two.seat.table.value).toMatchObject({ left: 1, here: 2 });
-    expect(here()).toEqual([2]);
-    expect(records[0].ticket).toBeNull();
+    expect(two.seat.closing.value).toBe('over');
   });
 
-  it('is known to have left once the network is back, and keeps nothing', () => {
-    const { simulator, records, phones: [one, two] } = pair();
+  it('is known to have left once the network is back', () => {
+    const { simulator, phones: [one, two] } = pair();
     simulator.cut('phone 1');
     one.seat.leave();
     expect(one.seat.state.value).toBe('closed');
     simulator.run(5000);
-    expect(two.seat.table.value).toMatchObject({ left: 1, here: 2 });
-    expect(one.seat.state.value).toBe('closed');
-    expect(records[0]).toMatchObject({ ticket: null, life: undefined });
-  });
-
-  it('closes the room with the other one, also when the rules were starting again', () => {
-    const { simulator, phones } = pair();
-    simulator.restart(1000);
-    for (const { seat } of phones) seat.leave();
-    simulator.run(5000);
-    expect(simulator.service.rooms()).toEqual([]);
+    expect(two.seat.closing.value).toBe('over');
+    expect(one.seat.closing.value).toBeNull();
   });
 
   it('says nothing more once the page has gone', () => {
-    const { simulator, phones: [one, two], left } = pair();
+    const { simulator, phones: [one, two], here } = pair();
     simulator.cut('phone 1');
     one.seat.leave();
     one.seat.close();
     one.seat.retry();
     simulator.run(60_000);
-    expect(left()).toBe(0);
+    expect(here()).toEqual([2]);
     expect(two.seat.table.value).toMatchObject({ here: 2 });
   });
-});
-
-it('erases a ticket that is refused, and one whose player leaves', () => {
-  const simulator = simulate();
-  const [ticket] = simulator.draw('aligne-4', 2);
-  const records = [{ ticket: `${ticket}A` }, { ticket }];
-  const [wrong, right] = records.map((record, i) => openPage(simulator, `phone ${i}`, record, true));
-  simulator.run(2000);
-  expect(wrong.seat.closing.value).toBe('refused');
-  right.seat.leave();
-  expect(right.seat.state.value).toBe('closed');
-  expect(right.seat.closing.value).toBeNull();
-  expect(records.map((record) => record.ticket)).toEqual([null, null]);
 });

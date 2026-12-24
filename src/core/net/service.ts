@@ -14,6 +14,8 @@ export interface ServiceInit {
   /** SHA-256 of their script. */
   rules: string;
   read(ticket: string): Ticket | null;
+  /** Until when this ticket keeps its seat, in milliseconds of the clock. It is read again at that moment: it can have been put off. Without it: to the end of the room. */
+  right?(ticket: string): number;
   clock: Clock;
   bytes(length: number): Uint8Array;
 }
@@ -40,6 +42,8 @@ export interface Service {
   rooms(): RoomView[];
   /** Ends the connection of a seat for this reason, as the service would do. */
   endSeat(room: string, seat: number, code: number): void;
+  /** The right of this seat is over. Its device is refused; the other ones see the end of the room, as when a player leaves: nothing tells them apart. */
+  withdraw(room: string, seat: number): void;
   /** The process of the rules stops: what it had not saved is lost, and commands too until `startRules`. The connections stay. */
   stopRules(): void;
   startRules(): void;
@@ -47,7 +51,7 @@ export interface Service {
   forget(): void;
 }
 
-export function createService({ codes, rules, read, clock, bytes }: ServiceInit): Service {
+export function createService({ codes, rules, read, right = () => Infinity, clock, bytes }: ServiceInit): Service {
   const rooms = new Map<string, OpenRoom>();
   let running = true;
   let arrivals = 0;
@@ -128,6 +132,18 @@ export function createService({ codes, rules, read, clock, bytes }: ServiceInit)
     return room;
   };
 
+  const withdraw = (room: OpenRoom, number: number) => {
+    if (rooms.get(room.ticket.room) !== room) return;
+    room.seats.get(number)?.link?.close(ends.refused, '');
+    end(room, ends.done, 'done');
+  };
+  /** Also while the seat has no device. */
+  const watchRight = (room: OpenRoom, number: number, ticket: string) => {
+    const left = right(ticket) - clock.now();
+    if (left <= 0) withdraw(room, number);
+    else if (left < Infinity) clock.after(left, () => { if (rooms.get(room.ticket.room) === room) watchRight(room, number, ticket); });
+  };
+
   const readHello = (text: string): Hello | null => {
     try {
       const hello = JSON.parse(text) as Hello;
@@ -178,6 +194,7 @@ export function createService({ codes, rules, read, clock, bytes }: ServiceInit)
         const hello = readHello(text);
         const ticket = hello && read(hello.ticket);
         if (!hello || !ticket || !(ticket.game in codes)) return refuse(ends.refused, 'ticket');
+        if (right(hello.ticket) <= clock.now()) return refuse(ends.refused, '');
         if (hello.rules !== rules) return refuse(ends.version, rules);
         const known = rooms.get(ticket.room);
         // Nobody opens a room by coming back to one that has ended.
@@ -194,6 +211,7 @@ export function createService({ codes, rules, read, clock, bytes }: ServiceInit)
         const before = seat.link;
         Object.assign(seat, { serial: ticket.serial, connection: seat.connection + 1, newest: arrived, device: hello.device, link: held });
         room.seats.set(ticket.seat, seat);
+        if (seat.connection === 1) watchRight(room, ticket.seat, hello.ticket);
         room.cancel.empty();
         place = { room, number: ticket.seat, seat };
         before?.close(ends.replaced, 'replaced');
@@ -236,6 +254,10 @@ export function createService({ codes, rules, read, clock, bytes }: ServiceInit)
       const link = rooms.get(name)?.seats.get(number)?.link;
       link?.close(code, 'asked for');
       link?.release();
+    },
+    withdraw(name, number) {
+      const room = rooms.get(name);
+      if (room) withdraw(room, number);
     },
     stopRules() {
       running = false;

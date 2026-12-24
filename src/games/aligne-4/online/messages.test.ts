@@ -13,23 +13,23 @@ it.each<Command>([
 
 const FULL = [2, 3].flatMap((c) => Array<number>(6).fill(c)).concat(6, [0, 1, 4, 5].flatMap((c) => Array<number>(6).fill(c)), Array<number>(5).fill(6));
 
-it('reads back a table, in 50 bytes at most', () => {
+it('reads back a table, in 49 bytes at most', () => {
   for (const refusal of [null, 'over', 'turn', 'column', 'full'] as const) {
-    const table: Table = { seat: 2, number: 200, first: 2, here: 3, left: 1, again: 2, refusal, round: roundOf(2, FULL)! };
+    const table: Table = { seat: 2, number: 200, first: 2, here: 3, again: 2, refusal, round: roundOf(2, FULL)! };
     const message = writeTable(table);
-    expect(message).toHaveLength(50);
+    expect(message).toHaveLength(49);
     expect(readTable(message)).toEqual(table);
   }
 });
 
 it.each([
   ['nothing', []],
-  ['another version', [2, 1, 0, 1, 3, 0, 0, 0]],
-  ['a third seat', [1, 3, 0, 1, 3, 0, 0, 0]],
-  ['a short table', [1, 1, 0, 1, 3, 0, 0]],
-  ['an unknown refusal', [1, 1, 0, 1, 3, 0, 0, 5]],
-  ['a column that does not exist', [1, 1, 0, 1, 3, 0, 0, 0, 7]],
-  ['a move after the end', [1, 1, 0, 1, 3, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1]],
+  ['another version', [2, 1, 0, 1, 3, 0, 0]],
+  ['a third seat', [1, 3, 0, 1, 3, 0, 0]],
+  ['a short table', [1, 1, 0, 1, 3, 0]],
+  ['an unknown refusal', [1, 1, 0, 1, 3, 0, 5]],
+  ['a column that does not exist', [1, 1, 0, 1, 3, 0, 0, 7]],
+  ['a move after the end', [1, 1, 0, 1, 3, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1]],
 ])('does not take %s for a table', (_, bytes) => {
   expect(readTable(Uint8Array.from(bytes))).toBeNull();
 });

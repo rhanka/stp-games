@@ -62,7 +62,7 @@ it('plays two rounds to their end with the only names that the service keeps', (
     simulator.restart();
     simulator.run(1000);
     for (const seat of [0, 1]) {
-      expect(seats[seat].table().slice(8)).toEqual([0, 1, 0, 1, 0, 1, 0]);
+      expect(seats[seat].table().slice(7)).toEqual([0, 1, 0, 1, 0, 1, 0]);
       send(seat, 1, round, 7);
     }
     if (round === 0) for (const seat of [0, 1]) send(seat, 3, round);

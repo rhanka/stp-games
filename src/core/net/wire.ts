@@ -7,6 +7,15 @@ export interface Clock {
   after(ms: number, run: () => void): () => void;
 }
 
+/** The one of this page. */
+export const pageClock: Clock = {
+  now: Date.now,
+  after(ms, run) {
+    const timer = setTimeout(run, ms);
+    return () => clearTimeout(timer);
+  },
+};
+
 export type Data = string | Uint8Array;
 
 /** One attempt, on the side of the device. Nothing is told before `open` has returned. */

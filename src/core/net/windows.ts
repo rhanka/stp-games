@@ -2,7 +2,7 @@
 import { createConnect } from './connection';
 import type { Connect } from './contract';
 import type { Service } from './service';
-import { base64url, BROKEN, type Clock, type Data, type Guest } from './wire';
+import { base64url, BROKEN, pageClock, type Clock, type Data, type Guest } from './wire';
 
 /** Milliseconds. A window that closes tells nobody. */
 const BEAT = 1000;
@@ -13,13 +13,6 @@ export type Channel = Pick<BroadcastChannel, 'postMessage' | 'addEventListener' 
 type Up = { readonly to: 'service'; readonly link: string; readonly kind: 'open' | 'beat' | 'close' } | { readonly to: 'service'; readonly link: string; readonly kind: 'data'; readonly data: Data };
 type Down = { readonly to: string } & ({ readonly kind: 'opened' } | { readonly kind: 'data'; readonly data: Data } | { readonly kind: 'ended'; readonly code: number; readonly reason: string });
 
-export const pageClock: Clock = {
-  now: Date.now,
-  after(ms, run) {
-    const timer = setTimeout(run, ms);
-    return () => clearTimeout(timer);
-  },
-};
 export const randomBytes = (length: number): Uint8Array => crypto.getRandomValues(new Uint8Array(length));
 
 export interface Referee {

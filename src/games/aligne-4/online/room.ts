@@ -14,43 +14,35 @@ export const room: RoomCode = {
     let round = newRound(first);
     // One bit for each seat.
     let here = 0;
-    let left = 0;
     let again = 0;
     let known = 0; // this seat has said that its screen shows the end
 
     if (saved) {
-      const [version, savedNumber, savedFirst, savedLeft, savedAgain, savedKnown] = saved;
-      const savedRound = isPlayer(savedFirst) && roundOf(savedFirst, saved.subarray(6));
+      const [version, savedNumber, savedFirst, savedAgain, savedKnown] = saved;
+      const savedRound = isPlayer(savedFirst) && roundOf(savedFirst, saved.subarray(5));
       if (version !== 1 || !savedRound) throw new Error('Unknown save');
-      [number, first, left, again, known, round] = [savedNumber, savedFirst, savedLeft, savedAgain, savedKnown, savedRound];
+      [number, first, again, known, round] = [savedNumber, savedFirst, savedAgain, savedKnown, savedRound];
     }
 
     const tell = (seat: Player, refusal: Refusal | null = null) => {
-      const table: Table = { seat, number, first, here, left, again, refusal, round };
+      const table: Table = { seat, number, first, here, again, refusal, round };
       port.send(seat, writeTable(table));
     };
     const tellAll = () => {
       for (const seat of SEATS) if (here & bit(seat)) tell(seat);
     };
-    /**
-     * Nobody needs the room any more: each seat has left, or knows the end and is cut. A seat that nobody has taken yet still counts: its player
-     * then learns that the other one has left. The service ends a room where nobody is.
-     */
+    /** Nobody needs the room any more: each seat knows the end and is cut. The service ends a room where nobody is. */
     const closeIfDone = () => {
-      if (SEATS.every((seat) => left & bit(seat) || (round.end && known & bit(seat) && !(here & bit(seat))))) port.close();
+      if (round.end && known === BOTH && here === 0) port.close();
     };
 
     return {
       present(seat, isHere) {
         if (!isPlayer(seat)) return;
-        const before = here + 4 * left;
-        if (isHere) {
-          here |= bit(seat);
-          left &= ~bit(seat);
-        } else {
-          here &= ~bit(seat);
-        }
-        if (here + 4 * left !== before) tellAll();
+        const before = here;
+        if (isHere) here |= bit(seat);
+        else here &= ~bit(seat);
+        if (here !== before) tellAll();
         else if (isHere) tell(seat);
         closeIfDone();
       },
@@ -96,13 +88,12 @@ export const room: RoomCode = {
             tellAll();
             return;
           case 'leave':
-            left |= bit(seat);
-            tellAll();
-            closeIfDone();
+            // The round is over for both, in the same way as when the service ends it: nobody can tell why.
+            port.close();
         }
       },
 
-      save: () => Uint8Array.of(1, number, first, left, again, known, ...round.moves),
+      save: () => Uint8Array.of(1, number, first, again, known, ...round.moves),
     };
   },
 };
