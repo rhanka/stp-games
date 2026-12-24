@@ -227,11 +227,12 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   const machine = createMachine(world, sim.flippers, scene);
   const lamps = createLamps(world, round, scene.colors);
   const icon = porthole(scene, view);
-  /** What never moves, in pieces that a slow device can make in different frames. The scenery on both sides is only for the devices that can draw it, or that draw it once: then apart. */
-  const fixed = [model('cabinet', machine.still), model('table', (w) => {
-    scene.still(w);
+  /** What never moves. The scenery on both sides is only for the devices that can draw it, or that draw it once: then apart. In one piece, though a slow device needs a whole frame to make it: two more pieces would be two more calls in every frame of a round. */
+  const fixed = model('table', (w) => {
+    machine.still(w);
     if (!w.cut) scene.around?.(w);
-  }), model('lamps', lamps.still)];
+    lamps.still(w);
+  });
   const sides = scene.around && model('around', scene.around, 1);
   const renewal = new Renewal();
   let cut: Cut = 0;
@@ -396,7 +397,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       }
       look.shadows = scene.settled(view);
       r.begin(place(r), look);
-      for (const piece of fixed) piece(r);
+      fixed(r);
       if (cut === 1 && r.keeps) sides?.(r);
       if (scene.far) r.under(scene.far.state(view), far);
       machine.draw(r, view, pull ?? 0, lead);

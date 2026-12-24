@@ -250,7 +250,7 @@ function create(ctx: GameContext): GameInstance {
       // Each renewal has its own two seconds.
       if (solid.renewing && !renewing) looked = 0;
       renewing = solid.renewing;
-      looking = r3.settled === false || renewing;
+      looking = r3.settled === false || (renewing && waits(sim)); // a ball that rolls is not stopped for models
       r3.busy = !held() && !waits(sim) && outcome.peek() === null;
     },
     target3d: (target) => (shown.peek() === '2d' ? aims?.target ?? null : solid.seen(aims?.target ?? target)),

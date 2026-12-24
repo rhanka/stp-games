@@ -182,6 +182,28 @@ describe('the pictures that the device can draw', () => {
     expect(waits(round.sim)).toBe(false);
   });
 
+  it('do not stop a ball that rolls while the models of another level are made', () => {
+    vi.stubGlobal('localStorage', undefined);
+    const game = module.create(createTestContext({ meta: module.meta, seed: 4 }));
+    const { sim } = rounds.at(-1)!;
+    let now = 0;
+    vi.stubGlobal('performance', { now: () => (now += 5) });
+    const picture = new RecordingRenderer3D({ width: VIEW.width, height: VIEW.height });
+    Object.assign(picture, { settled: true });
+    picture.record(game);
+    game.input({ type: 'action', action: 'primary', phase: 'down' });
+    for (let i = 0; i < 30; i++) game.update(STEP);
+    game.input({ type: 'action', action: 'primary', phase: 'up' });
+    for (let i = 0; i < 10; i++) game.update(STEP);
+    expect(waits(sim)).toBe(false);
+    Object.assign(picture, { level: 'plain' });
+    picture.record(game);
+    expect(Renewal.now.late.size).toBeGreaterThan(0);
+    const { z } = sim.balls[0];
+    game.update(STEP);
+    expect(sim.balls[0].z).not.toBe(z);
+  });
+
   it('are known at once on a device that has played: the ball leaves when it is let go', () => {
     const { frame, press, launched } = page(() => 150, { step: 5, wait: 3, next: 4, room: false });
     frame();

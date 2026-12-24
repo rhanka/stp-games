@@ -62,7 +62,7 @@ describe('the models of another level', () => {
       record(view, r);
       frames.push(made);
     } while (late.size > 0 && frames.length < 60);
-    expect(frames[0].slice(0, 2)).toEqual(['cabinet', 'table']);
+    expect(frames[0][0]).toBe('table');
     // Those that this level shows for the first time come at once.
     for (const frame of frames) expect(frame.filter((id) => known.has(id)).length).toBeLessThanOrEqual(2);
     expect(frames.flat().toSorted(), 'each of them once').toEqual([...new Set(frames.flat())].toSorted());
