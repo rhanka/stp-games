@@ -10,7 +10,7 @@ import type { Renderer } from '../gl/types';
 import { SceneRenderer } from '../gl3d/renderer';
 import type { Renderer3D } from '../gl3d/types';
 import { bit, hintFor, type Hint, isOne, type Level, LEVELS, masksOf, type Puzzle, type Rule, valueOf } from './logic';
-import { type Board, cellAt, holds, type Layout, layoutFor, stoneOf, UPRIGHT, VIEW } from './layout';
+import { type Board, cellAt, clearOf, holds, type Layout, layoutFor, stoneOf, UPRIGHT, VIEW } from './layout';
 import { drawBrushes, drawButtons, drawHint, drawPath, drawShade, hintWidth, type Stone } from './panel';
 import { createProgress, dateOf, dayNumber, GIFT, gridOfDay, type Progress } from './progress';
 import { createSolidView, type Solid, type SolidView } from './solid';
@@ -92,6 +92,8 @@ export interface GridGame<P extends Puzzle> {
   /** The sign of a value on its brush. */
   brush(r: Renderer, value: number, x: number, y: number, size: number, sheet: Sheet<P>): void;
   readonly solid: Solid<P>;
+  /** Numbers stand at the left of the first row: on a screen held flat, the message of the page stays clear of them. */
+  readonly leads?: boolean;
   /** What a finished grid leaves on its stone. */
   picture?(r: Renderer, puzzle: P, x: number, y: number, size: number): void;
   /** What is in a cell and what its lines ask, in words: said when the keys go there, for a player who does not see the grid. `without`: what was ruled out there, a bit for each value. */
@@ -904,7 +906,8 @@ export class GridRound<P extends Puzzle> implements GameInstance {
     this.giveUp();
     const { marks, texts: { brushes } } = this.game;
     const words = marks ? [...brushes].reverse() : brushes;
-    this.layout = layoutFor(shape, this.brushCount === 2 ? words : [], this.brushCount);
+    const layout = layoutFor(shape, this.brushCount === 2 ? words : [], this.brushCount);
+    this.layout = this.game.leads ? clearOf(layout, shape, this.board) : layout;
     this.solid.fit(this.layout);
   }
 

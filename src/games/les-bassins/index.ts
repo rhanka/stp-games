@@ -18,15 +18,16 @@ export function read(text: string, way: number): Ponds {
   return ponds;
 }
 
-/** The basin on the left is full. */
-const LESSON = 'abbbcabbccadddceeddceeeee:42121';
+/** The basins of the lesson, empty. Then all of them have their water, except the one on the left, whose last layer is missing. */
+const LESSON = 'abbbcabbccadddceeddceeeee:32121';
+const ALMOST = `${LESSON}|.111.111..1111...11111111`;
 const board = boardFor({ columns: 5, rows: 5 });
 const [first, last] = [cellRect(board, 10), cellRect(board, 0)];
 const steps: Omit<TutorialStep, 'text' | 'keys'>[] = [
   { start: { options: { niveau: 'facile' }, prepared: LESSON }, target: { ...last, height: first.y + first.height - last.y }, action: 'paint' },
-  { target: cellRect(board, 15), action: 'place' },
+  { target: cellRect(board, 1), action: 'place' },
   { target: UPRIGHT.buttons[1], action: 'hint' },
-  { start: { options: { niveau: 'facile' }, prepared: LESSON }, target: cellRect(board, 0), action: 'won' },
+  { start: { options: { niveau: 'facile' }, prepared: ALMOST }, target: cellRect(board, 0), action: 'won' },
 ];
 
 export const game: GridGame<Ponds> = {
@@ -64,6 +65,7 @@ export const game: GridGame<Ponds> = {
   flat: drawFlat,
   brush: drawBrush,
   solid,
+  leads: true,
   picture: drawPlan,
   // A small garden takes a minute.
   series: { facile: 3, moyen: 2 },

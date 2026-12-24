@@ -4,6 +4,8 @@ import type { Words } from '../../core/words';
 
 type Line = 'row' | 'column';
 const cells = (count: number) => `${count} case${count > 1 ? 's' : ''}`;
+/** After "ne veut plus": "qu’une seule", "que 3". */
+const only = (count: number) => (count > 1 ? `que ${count}` : 'qu’une seule');
 
 export const fr = {
   title: 'Les bassins',
@@ -36,12 +38,13 @@ export const fr = {
     { text: 'Il manque un étage : amène l’eau jusqu’ici.', keys: 'Il manque un étage : Entrée y amène l’eau.' },
   ],
   why: {
+    none: { row: 'Zéro : aucune case de cette rangée n’a d’eau.', column: 'Zéro : aucune case de cette colonne n’a d’eau.' } as Record<Line, string>,
     full: { row: 'Cette rangée a déjà toute son eau : le reste est à sec.', column: 'Cette colonne a déjà toute son eau : le reste est à sec.' } as Record<Line, string>,
     rest: { row: 'Cette rangée a besoin de toutes les cases qui restent.', column: 'Cette colonne a besoin de toutes les cases qui restent.' } as Record<Line, string>,
-    big: (size: number, left: number): string => `Cet étage prend ${cells(size)}, et la rangée n’en veut plus que ${left} : il est à sec.`,
+    big: (size: number, left: number): string => `Cet étage prend ${cells(size)}, et la rangée n’en veut plus ${only(left)} : il est à sec.`,
     needed: 'Sans cet étage, la rangée n’arriverait pas à son nombre : il a de l’eau.',
-    least: 'Les autres bassins ne suffisent pas à cette colonne : l’eau monte au moins jusqu’ici.',
-    most: (left: number): string => `Cette colonne ne veut plus que ${cells(left)} : ce bassin ne monte pas plus haut.`,
+    least: 'Les autres bassins ne suffisent pas à la colonne : il faut de l’eau jusqu’ici.',
+    most: (left: number): string => `Cette colonne ne veut plus ${only(left)} case${left > 1 ? 's' : ''} : ce bassin ne monte pas plus haut.`,
     sums: (left: number): string => `La rangée veut encore ${cells(left)}. Essaie les étages entiers : voici ce qui est sûr.`,
     flood: { row: 'Avec de l’eau ici, cette rangée n’aurait plus son nombre : c’est à sec.', column: 'Avec de l’eau ici, cette colonne n’aurait plus son nombre : c’est à sec.' } as Record<Line, string>,
     drought: { row: 'Sans eau ici, cette rangée n’aurait plus son nombre : il en faut.', column: 'Sans eau ici, cette colonne n’aurait plus son nombre : il en faut.' } as Record<Line, string>,
@@ -83,12 +86,13 @@ export const en: typeof fr = {
     { text: 'One layer is missing: bring the water up to here.', keys: 'One layer is missing: Enter brings the water.' },
   ],
   why: {
+    none: { row: 'Zero: no cell of this row has water.', column: 'Zero: no cell of this column has water.' },
     full: { row: 'This row has all its water already: the rest is dry.', column: 'This column has all its water already: the rest is dry.' },
     rest: { row: 'This row needs every cell that is left.', column: 'This column needs every cell that is left.' },
     big: (size, left) => `This layer takes ${units(size)}, and the row wants only ${left} more: it is dry.`,
     needed: 'Without this layer, the row could not reach its number: it has water.',
-    least: 'The other ponds are not enough for this column: the water comes at least up to here.',
-    most: (left) => `This column wants only ${units(left)} more: this pond goes no higher.`,
+    least: 'The other ponds are not enough for this column: it needs water up to here.',
+    most: (left) => `This column wants only ${left} more cell${left > 1 ? 's' : ''}: this pond goes no higher.`,
     sums: (left) => `The row still wants ${units(left)}. Try the whole layers: this much is certain.`,
     flood: { row: 'With water here, this row could not have its number: it is dry.', column: 'With water here, this column could not have its number: it is dry.' },
     drought: { row: 'Without water here, this row could not have its number: it needs some.', column: 'Without water here, this column could not have its number: it needs some.' },

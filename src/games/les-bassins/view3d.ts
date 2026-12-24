@@ -9,7 +9,7 @@ import { drawSolidMarks } from '../../grids/marks';
 import { DAYLIGHT, NIGHT } from '../../grids/outdoors';
 import type { Solid } from '../../grids/solid';
 import { DRY, type Ponds, WATER } from './rules';
-import { drawNumber, LIGHT, MIDDLE, numberAt, shineOf, toldOf, wallsOf } from './view';
+import { drawNumber, LIGHT, MIDDLE, numberAt, PETALS, shineOf, toldOf, wallsOf } from './view';
 
 /** Metres from one terrace to the next. */
 const STEP = 0.2;
@@ -20,6 +20,8 @@ const LAWN = hex(0x7fa04f);
 const BEDS = [hex(0xe0d2b2), hex(0xd8c8a4)];
 const STONES = [hex(0x9d968a), hex(0x8c867c), hex(0xaaa296)];
 const CAP = hex(0xc4bcae);
+/** Of the walls: darker than the beds, so that each basin is seen at once. */
+const [FACES, TOP] = [[hex(0x66615c), hex(0x5e5a56), hex(0x6f6a64)], hex(0x827c75)];
 const PEBBLES = [hex(0xb5a88c), hex(0x9c917a), hex(0xc9bea4)];
 const FALL = mix(MIDDLE, LIGHT, 0.55);
 const FOAM = hex(0xf2fbfa);
@@ -27,7 +29,7 @@ const TWIG = hex(0x6b4a30);
 const TRUNK = hex(0x6d4f38);
 const LEAVES = [hex(0x5d8f45), hex(0x79a84c), hex(0x4a7a4a), hex(0x93b657)];
 const REED = hex(0x7c4a2c);
-const PETALS = [hex(0xf39ab5), hex(0xfff3f0), hex(0xf6c445)];
+const SOIL = hex(0x7a5a3e);
 const RED = hex(0xc8412f);
 const WOOD = hex(0x9a6b42);
 const WHITE = hex(0xf7f3ea);
@@ -121,8 +123,8 @@ const above = ({ above: over, columns }: Ponds, values: ArrayLike<number>, at: n
 
 function wallAt(r3: Renderer3D, x: number, z: number, wide: number, deep: number, foot: number, top: number, kind: number): void {
   r3.material('stone', kind % 9);
-  r3.box(x, (foot + top) / 2, z, wide, top - foot, deep, STONES[kind % 3], 0);
-  r3.box(x, top + 0.012, z, wide + 0.03, 0.04, deep + 0.03, CAP, 0.012);
+  r3.box(x, (foot + top) / 2, z, wide, top - foot, deep, FACES[kind % 3], 0);
+  r3.box(x, top + 0.012, z, wide + 0.03, 0.04, deep + 0.03, TOP, 0.012);
 }
 
 /** A leaf on the water and its flower. */
@@ -193,6 +195,34 @@ function drawAround(r3: Renderer3D, { board, gifts, time }: Sheet<Ponds>): void 
   r3.box(0, -0.01, back, 60, 0.06, 1.02 * size, MIDDLE, 0);
   r3.material('matte');
   for (let i = -9; i < 9; i++) r3.box(((i * 1.1 + now * 0.5 + 60) % 19.8) - 9.9, 0.028, back + ((i & 3) - 1.5) * 0.2 * size, 0.42, 0.008, 0.035, LIGHT, 0);
+  // Daisies in the grass, all around.
+  for (let i = 0; i < 150; i++) {
+    const [x, z] = [(((i * 0.618) % 1) - 0.5) * (2 * w + (wide ? 11 : 1)), 2.4 - ((i * 0.3541) % 1) * (2 * d + (wide ? 3.4 : 9))];
+    if ((Math.abs(x) < w && z < 0.1 && z > -2 * d - 0.3) || Math.abs(z - back) < 0.9 * size) continue;
+    r3.box(x, 0.03, z, 0.13, 0.05, 0.05, PETALS[i % 3], 0);
+    r3.box(x, 0.03, z, 0.05, 0.05, 0.13, PETALS[i % 3], 0);
+    r3.box(x, 0.05, z, 0.05, 0.05, 0.05, PETALS[(i + 2) % 3], 0);
+  }
+  if (wide) {
+    // A bed of flowers on each side of the garden, and a way that goes up to the bridge.
+    for (const side of [-1, 1]) {
+      const x = side * (w + 0.5);
+      r3.material('earth');
+      r3.box(x, 0.02, -d, 0.56, 0.12, 2 * d - 0.8, SOIL, 0.04);
+      r3.material('leaf', 2);
+      for (let i = 0; i < 4 * d; i++) {
+        const [px, pz] = [x + ((i % 2) - 0.5) * 0.26, -0.7 - (i * (2 * d - 1.4)) / (4 * d - 1)];
+        r3.box(px, 0.16, pz, 0.16, 0.2, 0.05, LEAVES[i % 3], 0);
+        r3.push();
+        r3.translate(px, 0.22, pz);
+        r3.scale(0.11, 0.17, 0.11);
+        r3.mesh(cup(), 0, 0, 0, PETALS[(i >> 1) % 3]);
+        r3.pop();
+      }
+    }
+    r3.material('stone', 6);
+    for (let i = 0; 1.4 - i * 0.74 > back + 0.6; i++) r3.cylinder(w + 1.6 + Math.sin(i * 0.9) * 0.16, 0.02, 1.4 - i * 0.74, 0.29 - (i & 1) * 0.04, 0.05, STONES[i % 3]);
+  }
   r3.pop();
   for (const [across, down, scale, kind] of wide ? WIDE : UPRIGHT) {
     const x = wide ? across + Math.sign(across) * w : across * w;
@@ -253,10 +283,11 @@ const THINGS = [drawTree, drawBush, drawReeds, drawRocks, drawPath] as const;
 type Thing = readonly [across: number, down: number, scale: number, kind: number];
 /** Held flat: from the side of the garden and from its near edge. Upright: across, in halves of the garden, and from its far or its near edge. */
 const WIDE: readonly Thing[] = [
-  [-1.2, -6.4, 0.9, 2], [-3.4, -5.4, 1, 0], [-1.7, -4.4, 0.8, 1], [-4.4, -3, 1.1, 0], [1.3, -5.9, 0.85, 1], [2.6, -4.6, 1.05, 0], [4.2, -5.6, 1.1, 0], [1.4, -3.2, 0.9, 3], [3.4, -2.6, 0.9, 1], [4.6, -1, 1.1, 0], [-1.4, -1.4, 0.8, 3], [-3, 0.4, 1, 1], [2, 0.2, 0.9, 2], [0.1, 0.9, 1, 4], [-5.4, 0.8, 1, 0],
+  [-3.6, -4.4, 1, 0], [-2.2, -3.4, 0.85, 1], [-4.9, -2.6, 1.1, 0], [-1.9, -1.8, 0.8, 3], [-3.4, -0.9, 0.9, 1], [-5.4, -5.4, 0.9, 2], [-1.7, 0.6, 0.8, 1], [-5.6, 0.6, 1, 0],
+  [3.4, -4.2, 1.05, 0], [4.6, -5.5, 0.9, 1], [5.5, -4, 1, 0], [2.7, -2.9, 0.9, 3], [4, -2.1, 0.9, 1], [4.9, -0.7, 1.1, 0], [2.6, -0.9, 0.75, 1], [3.6, 0.6, 0.9, 2], [-0.2, 0.9, 1, 4],
 ];
 const UPRIGHT: readonly Thing[] = [
-  [-0.95, -2.5, 0.95, 0], [-0.5, -2.9, 0.8, 0], [0.05, -2.45, 0.75, 1], [0.55, -2.8, 0.9, 0], [1, -2.4, 0.85, 0], [-0.28, -3.7, 0.9, 0], [0.3, -3.9, 1, 0], [0.8, -3.9, 0.9, 0], [-0.8, -3.9, 1, 0], [0.92, -0.55, 0.7, 2], [-0.92, -0.5, 0.65, 2],
+  [-0.95, -2.5, 0.95, 0], [-0.5, -2.9, 0.8, 0], [0.05, -2.45, 0.75, 1], [0.55, -2.8, 0.9, 0], [1, -2.4, 0.85, 0], [-0.28, -3.7, 0.9, 0], [0.3, -3.9, 1, 0], [0.8, -3.9, 0.9, 0], [-0.8, -3.9, 1, 0], [-1, -5, 1, 0], [-0.5, -5.2, 0.9, 1], [0.05, -4.9, 1, 0], [0.55, -5.1, 0.9, 0], [1.05, -4.9, 1, 0], [0.92, -0.55, 0.7, 2], [-0.92, -0.5, 0.65, 2],
   [0, 3.5, 0.9, 4], [-0.85, 4.1, 0.8, 1], [0.85, 4.2, 0.85, 1], [0.2, 4.6, 0.8, 3], [-0.4, 5.4, 1, 0], [0.7, 5.8, 1, 0],
 ];
 
@@ -365,7 +396,7 @@ function drawHeron(r3: Renderer3D, time: number): void {
 const HERON = hex(0x8fa3b5);
 /** Upright: across in halves of the garden, from its far edge, size. Held flat: from its side, from its far edge, size. */
 const GIFTS: readonly { upright: readonly [number, number, number]; flat: readonly [number, number, number]; draw: (r3: Renderer3D, time: number) => void }[] = [
-  { upright: [-0.5, -1.1, 1], flat: [-1.4, -1.1, 1], draw: drawPads }, { upright: [0.62, -0.52, 0.85], flat: [1.2, 0.5, 0.9], draw: drawFrog }, { upright: [0.12, -1.15, 1.05], flat: [1.6, -1.1, 1.1], draw: drawBridge },
+  { upright: [-0.5, -1.1, 1], flat: [-1.4, -1.1, 1], draw: drawPads }, { upright: [0.62, -0.52, 0.85], flat: [2.7, 0.55, 0.9], draw: drawFrog }, { upright: [0.12, -1.15, 1.05], flat: [1.6, -1.1, 1.1], draw: drawBridge },
   { upright: [0.75, -1.15, 1], flat: [3.6, -1.15, 1], draw: drawDucks }, { upright: [-0.95, -1.75, 0.95], flat: [-3.2, 0.4, 1.1], draw: drawMill }, { upright: [-0.42, -0.5, 0.95], flat: [-1.2, 1.3, 1], draw: drawHeron },
 ];
 

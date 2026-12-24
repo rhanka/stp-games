@@ -134,7 +134,7 @@ export const RULES: readonly Rule<Ponds>[] = [
       return null;
     },
   },
-  onLines('full', 0, ({ left, groups }, isRow) => (left === 0 ? { dry: groups.flat(), text: why.full[side(isRow)] } : null)),
+  onLines('full', 0, ({ part, left, groups }, isRow, { clues }) => (left === 0 ? { dry: groups.flat(), text: (clues[part] ? why.full : why.none)[side(isRow)] } : null)),
   onLines('rest', 0, ({ left, open, groups }, isRow) => (left === open ? { wet: groups.flat(), text: why.rest[side(isRow)] } : null)),
   onLines('big', 0, ({ left, groups }, isRow) => {
     const group = isRow && groups.find(({ length }) => length > left);

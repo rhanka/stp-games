@@ -20,13 +20,18 @@ class PondsRound extends GridRound<Ponds> {
     let changed = false;
     for (const one of again ? fromCell : toCell) if (!again || values[one] === kind) changed = this.set(one, again ? -1 : kind, 0) || changed;
     this.commit(changed);
-    if (changed) this.ctx.did?.(again ? 'clear' : kind === WATER ? 'place' : 'mark');
+    if (!changed) return;
+    // The keys have no slide: they bring the water up in one press.
+    if (this.keys && !again && kind === WATER) this.ctx.did?.('paint');
+    this.ctx.did?.(again ? 'clear' : kind === WATER ? 'place' : 'mark');
   }
 
   /** The level is at the row of the finger. Under the basin, it is empty. */
   protected override slide(stroke: Stroke, x: number, y: number): void {
-    const { puzzle: { columns, basin } } = this;
-    const at = this.cellUnder(x, y);
+    const { puzzle: { columns, rows, basin }, board: { top, pitch } } = this;
+    let at = this.cellUnder(x, y);
+    // Below the last row, the finger has pulled all the water out.
+    if (at < 0 && this.seen.y >= top + rows * pitch) at = columns * rows;
     if (at < 0) return;
     if (!stroke.line) {
       if (at === stroke.from) return;

@@ -9,8 +9,8 @@ import { type Border, bordersOf, keptFor } from '../../grids/zones';
 import { DRY, type Ponds, WATER } from './rules';
 
 /** In front of the rows and above the columns: the numbers. */
-export const EDGE = 1;
-export const boardFor = ({ columns, rows }: Pick<Ponds, 'columns' | 'rows'>): Board => boardOf(columns, rows, EDGE, 0.3);
+export const EDGE = 1.25;
+export const boardFor = ({ columns, rows }: Pick<Ponds, 'columns' | 'rows'>): Board => boardOf(columns, rows, EDGE, 0.3, undefined, 0.14);
 /** The walls, around the grid too. */
 export const wallsOf = keptFor<Ponds, Border[]>(({ columns, rows, basin }) => bordersOf(columns, rows, (a, b) => (a < 0 ? -1 : basin[a]) !== (b < 0 ? -1 : basin[b])));
 
@@ -22,10 +22,19 @@ export const RED = hex(0xb3261c);
 const WHITE = hex(0xffffff);
 export const [DEEP, MIDDLE, LIGHT] = [hex(0x1b6f92), hex(0x2f97b8), hex(0x9fe0e8)];
 
-const DAY = { lawn: hex(0x86ad58), blade: hex(0x74994b), bed: hex(0xe4d8bc), joint: hex(0xd3c4a2), wall: hex(0x6d665c), cap: hex(0x958c7e), dry: hex(0xa08c68), shade: withAlpha(INK, 0.22) };
-const EVENING: typeof DAY = { lawn: hex(0x2c4340), blade: hex(0x355049), bed: hex(0x6a6a68), joint: hex(0x5c5c5c), wall: hex(0x23262d), cap: hex(0x3c414a), dry: hex(0xb7ab8e), shade: withAlpha(hex(0x050a10), 0.4) };
+const DAY = { lawn: hex(0x86ad58), blade: hex(0x74994b), bed: hex(0xe4d8bc), joint: hex(0xd3c4a2), wall: hex(0x6d665c), cap: hex(0x958c7e), dry: hex(0xa08c68), soil: hex(0x7a5a3e), shade: withAlpha(INK, 0.22) };
+const EVENING: typeof DAY = { lawn: hex(0x2c4340), blade: hex(0x355049), bed: hex(0x6a6a68), joint: hex(0x5c5c5c), wall: hex(0x23262d), cap: hex(0x3c414a), dry: hex(0xb7ab8e), soil: hex(0x3a322e), shade: withAlpha(hex(0x050a10), 0.4) };
 
 export type Told = 'right' | 'wrong' | 'shown' | null;
+/** Four petals and a heart. */
+function drawDaisy(r: Renderer, x: number, y: number, size: number, kind: number, leaf: Color): void {
+  r.circle(x, y + size * 0.7, size * 1.3, leaf);
+  for (const [across, down] of PETALS_AT) r.circle(x + across * size, y + down * size, size * 0.72, PETALS[kind % 3]);
+  r.circle(x, y, size * 0.5, kind % 3 === 2 ? WHITE : LIT);
+}
+const PETALS_AT = [[-0.7, 0], [0.7, 0], [0, -0.7], [0, 0.7]] as const;
+export const PETALS = [hex(0xf39ab5), hex(0xfff3f0), hex(0xf6c445)];
+
 /** What the number of a line says besides its value. */
 export function toldOf({ right, wrong, hint }: Sheet<Ponds>, part: number): Told {
   if (wrong?.parts?.includes(part)) return 'wrong';
@@ -49,7 +58,7 @@ export function drawNumber(r: Renderer, told: Told, value: number, x: number, y:
 }
 
 /** The place of a number: before its row, or above its column. In cells. */
-export const numberAt = ({ rows }: Ponds, part: number): readonly [column: number, row: number] => (part < rows ? [-1.04, part] : [part - rows, -1.04]);
+export const numberAt = ({ rows }: Ponds, part: number): readonly [column: number, row: number] => (part < rows ? [-1.18, part] : [part - rows, -1.18]);
 
 export function drawBrush(r: Renderer, value: number, x: number, y: number, size: number): void {
   const reach = size * 0.42;
@@ -96,6 +105,16 @@ export function drawFlat(r: Renderer, sheet: Sheet<Ponds>): void {
   for (let i = 0; i < 150; i++) {
     const [x, y] = [((i * 397) % 1500) - 560, ((i * 211) % 1000) - 260];
     for (let k = -1; k <= 1; k++) r.line(x + k * 3, y, x + k * 6, y - 9, 1.8, tone.blade);
+    if (i % 3 === 0) drawDaisy(r, x + 14, y - 4, 2.4, i, tone.blade);
+  }
+  // Beside the grid, seen on a screen held flat: a bed of flowers on each side, then a way of flat stones.
+  for (const x of [-34, 374]) {
+    r.rect(x, 44, 26, 276, tone.soil, roundOf(12));
+    for (let i = 0; i < 12; i++) drawDaisy(r, x + 8 + (i % 2) * 10, 57 + i * 22.6, 4.6, i, tone.blade);
+  }
+  for (let i = 0; i < 12; i++) {
+    r.circle(432 + Math.sin(i) * 9, -48 + i * 46, 17, tone.wall);
+    r.circle(432 + Math.sin(i) * 9, -50 + i * 46, 16, tone.cap);
   }
   r.rect(left - 6, top - 3, columns * pitch + 12, rows * pitch + 12, tone.shade, roundOf(10));
   r.rect(left - 6, top - 6, columns * pitch + 12, rows * pitch + 12, tone.cap, roundOf(10));
