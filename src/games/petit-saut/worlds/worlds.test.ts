@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CART_SIZES, type Kind, LOG_SIZES } from '../rules';
+import { FIRST } from '../obstacles/first';
 import { WORLDS } from '.';
 import { WORLD_IDS } from './ids';
 import { NAMES } from './names';
@@ -47,4 +48,17 @@ describe('worlds as data', () => {
       expect(light.sun[2]).toBeLessThan(0);
     }
   });
+});
+
+it('draws every obstacle: those of the first worlds from the game, those of a newer world from its own part', async () => {
+  const later = (await import('../later')).default;
+  // Leaves that are only made of what floats.
+  const plain = ['pads'];
+  for (const world of WORLDS) {
+    const { traps = [] } = world.course;
+    for (const kind of traps) if (!plain.includes(kind)) expect((world.obstacles ?? FIRST)[kind], `${world.id}, ${kind}`).toBeDefined();
+    const first = world === WORLDS[0] || later.includes(world);
+    expect(world.obstacles === undefined, world.id).toBe(first);
+    if (!first) for (const kind of traps) expect(FIRST[kind], `${kind} would weigh in the game too`).toBeUndefined();
+  }
 });

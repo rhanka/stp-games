@@ -7,6 +7,7 @@ import {
   SPRING_TIME, stepWorld, type World,
 } from './rules';
 import { WORLDS } from './worlds';
+import { beffroi } from './worlds/beffroi';
 
 const run = (world: World, seconds: number) => {
   for (let i = Math.round(seconds / STEP); i > 0; i--) stepWorld(world, STEP);
@@ -25,7 +26,7 @@ function sections(rows: readonly Row[]): { from: number; lanes: Lane[]; before: 
   return result;
 }
 
-describe.each(WORLDS.map((data) => [data.id, data.course] as const))('generated course: %s', (_, course) => {
+describe.each([...WORLDS.map((data) => [data.id, data.course] as const), ['beffroi', beffroi.course] as const])('generated course: %s', (_, course) => {
   const PACES: Pace[] = ['calme', 'vif'];
 
   it('depends only on the seed and the pace', () => {
