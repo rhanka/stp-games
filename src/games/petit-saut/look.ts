@@ -3,6 +3,10 @@ import type { GameLook } from '../../core/look';
 export const look: GameLook = {
   band: '#255a30',
   place: 'garden',
-  music: 'ruisseau',
-  musicAt: { marche: 'fanfare' },
+  music: 'sautille',
+  // Each world but the garden has its own. The fastest ones are slower in a calm round.
+  musicAt: {
+    village: 'poudreuse', port: 'abordage', vallee: 'canyon', marche: 'fanfare',
+    'village calme': 'poudreuse-calme', 'port calme': 'abordage-calme', 'vallee calme': 'canyon-calme', 'marche calme': 'fanfare',
+  },
 };

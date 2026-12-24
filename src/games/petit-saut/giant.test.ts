@@ -8,7 +8,6 @@ import { GIANTS } from './art/giants';
 import { buildRig } from './art/twin';
 import { weightOf } from './art/model';
 import { createCounter } from './feats';
-import module from './index';
 import { flyAway, type Toss, TOSS_TIME } from './motion';
 import { HAT_IDS } from './path';
 import { progress } from './progress';
@@ -17,7 +16,7 @@ import {
 } from './rules';
 import { createStage } from './stage';
 import { fr } from './texts';
-import { openWorlds } from './testing';
+import { module, openWorlds } from './testing';
 import { worldOf, WORLDS } from './worlds';
 
 const { meta } = module;

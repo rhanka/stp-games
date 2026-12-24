@@ -372,8 +372,6 @@ export const port: WorldData = {
   course: { belts: 0.45, traps: ['waves', 'cranes'] },
   texts: {
     fr: {
-      name: 'Port du matin',
-      record: 'au port',
       ahead: {
         meadow: 'Quai devant : un endroit sûr.',
         path: 'Voie devant : évite les chariots.',
@@ -384,11 +382,8 @@ export const port: WorldData = {
       chapters: { twist: 'Tapis roulants', veil: 'Brume du matin' },
       giant: 'Crabe géant',
       splash: 'Plouf ! Une mouette te salue.',
-      twist: 'Au port, le tapis roulant t’emporte avec les caisses, dans le sens des flèches.',
     },
     en: {
-      name: 'Morning harbour',
-      record: 'in the harbour',
       ahead: {
         meadow: 'Quay ahead: a safe place.',
         path: 'Track ahead: keep clear of the carts.',
@@ -399,7 +394,6 @@ export const port: WorldData = {
       chapters: { twist: 'Moving belts', veil: 'Morning mist' },
       giant: 'Giant crab',
       splash: 'Splash! A gull says hello.',
-      twist: 'In the harbour, the moving belt carries you with the crates, the way the arrows point.',
     },
   },
   light: {
