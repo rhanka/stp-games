@@ -6,7 +6,7 @@ import type { Color } from '../../gl/types';
 import type { Mood } from '../../gl3d/moods';
 import { soup } from '../../gl3d/surfaces';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
-import { blend, dice, hex, lerp, type Pen, times, TURN } from './kit';
+import { blend, dice, hex, lerp, Painter, type Pen, times, TURN } from './kit';
 import { curve } from './physics';
 import type { Point } from './tables/types';
 
@@ -174,4 +174,20 @@ export function along({ points, at }: Track, distance: number, into: [number, nu
   for (let k = 0; k < 3; k++) into[k] = lerp(a[k], b[k], t);
   into[3] = Math.atan2(a[2] - b[2], b[0] - a[0]);
   return into;
+}
+
+/** A flat picture that stands up, drawn as one of the floor: x to the right, z down. */
+export const upright = (w: Pen, draw: (p: Painter) => void, step = 0.004, glow = 0) => {
+  const p = new Painter(w.cut);
+  draw(p);
+  w.at(0, 0, 0, () => p.draw(w, 'satin', step, glow, true), 0, Math.PI / 2);
+};
+/** The two eyes of a face that looks towards +z. */
+export function eyes(w: Pen, across: number, y: number, z: number, size: number, white: Color, black: Color) {
+  for (const s of [-1, 1]) {
+    w.use('ceramic', white, 1);
+    w.lump(s * across, y, z, size, 1, 8, 0);
+    w.use('ceramic', black, 1);
+    w.lump(s * across, y + 0.01, z + size * 0.8, size * 0.55, 1, 6, 0);
+  }
 }

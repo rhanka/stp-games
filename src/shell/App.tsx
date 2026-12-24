@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { canInstall, install, needsManualInstall } from '../pwa/install';
 import { applyUpdate, updateReady } from '../pwa/update';
 import { versionLine } from '../pwa/version';
+import { AgeChoice } from './catalogue/AgeChoice';
 import type { GameCard } from './catalogue/card';
 import { Cover } from './catalogue/Cover';
 import { cardsAsked, cardsMissed, loadCards } from './catalogue/cards';
@@ -104,6 +105,7 @@ function Notes({ games, outline }: Pick<AppProps, 'games' | 'outline'>) {
       <QuietNow />
       <Install />
       {last && <LastGame key={last.id} meta={last} />}
+      {games.length > 0 && <AgeChoice games={outline ? null : games} />}
       {games.length > 0 && (
         <div class="g-quick">
           <a class="g-chip" href={searchHref} onClick={showEducational}><Icon name="rules" />{t().filter}</a>

@@ -7,7 +7,7 @@ painted pictures in `pictures/`): see [the design](design/GAME_THEME.md) and [it
 | --- | --- | --- |
 | First page, `#/` | `Hero.tsx`, `Shelf.tsx` | The search, the featured game, the last game played, the shelves |
 | Search, `#/recherche` | `SearchView.tsx` | Every game, with the search, the categories, the educational games and the order |
-| Box of a game | `GameBox.tsx` | Picture, name, two pawns when two can play, my stars, educational, to download, and the pin |
+| Box of a game | `GameBox.tsx` | Picture, name, [ages](AGES.md), two pawns when two can play, my stars, educational, to download, and the pin |
 | Start of a game, `#/jeu/<id>` | `StartScene.tsx`, `startPlan.ts` | The place of the game, the level, one more choice, "Jouer"; below, the settings, the rules, what the game teaches and my stars |
 
 ## Shelves
@@ -15,6 +15,7 @@ painted pictures in `pictures/`): see [the design](design/GAME_THEME.md) and [it
 - "Nouveautés": the eight latest games, by `since` in their `look.ts`, a version and never a date. Each one also stays on its own shelf. The mark "Nouveau" is on its
   box on every shelf and in the search until its first round on the device: `played`, below, says so, and nothing more is kept. It goes a month after
   the day that `on` gives, too.
+- With [an age](AGES.md) chosen above the shelves, its games have the first shelf, and come first on the others. Every game keeps its shelves.
 - Then the pinned games, then one shelf for each category. Categories with fewer than three games share one.
 - A shelf shows 24 games at most, those played or pinned, then the latest ones, in the order of the shelf. Then "Tout voir (48)" opens the search on that category: the first page stays short with hundreds of games.
 - The page comes with the cards of the first screen only; the others follow, in boxes that already have their place ([LOADING.md](LOADING.md)).
@@ -82,7 +83,7 @@ a drawn box, and what a painted box leaves behind when it cannot be loaded. The 
 
 ```ts
 const module: GameModule = {
-  meta: { /* ... */ categories: ['reflexion'] },
+  meta: { /* ... */ categories: ['grilles'] },
   create,
   cover: {
     seed: 3,
@@ -124,6 +125,9 @@ The recorded calls need no painter, are smaller than an image, and are sharp on 
 
 `src/core/categories.ts` holds the list. A game declares `meta.categories`; "À deux" comes from `meta.players` and is never declared.
 A category with fewer than three games shares its shelf with the other small ones, unless it says `alone`: the escape games come first, on a shelf of their own.
+The thinking games are in three parts: `grilles` (grids to fill, words to find), `plateaux` (boards and their pieces) and `pousser` (things to push, slide or turn).
+A game says its part. The search keeps "Réflexion" too, with the three parts and the games that say `reflexion` beside another category: on the first page, these are
+on the shelf of that other one. A test fails when a game is behind "Tout voir" on one of its shelves: it is time for a new part.
 A game without any category is labelled "Autres", on its card, in the search and when the list is sorted by category. Otherwise it
 appears under each of its categories.
 

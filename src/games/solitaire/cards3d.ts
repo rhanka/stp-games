@@ -7,8 +7,8 @@ import type { Color } from '../../gl/types';
 import { type CardShape, drawBody, pushSide } from '../../gl3d/cards/card';
 import { LAYER, type Printed, print, prints } from '../../gl3d/cards/print';
 import type { Renderer3D } from '../../gl3d/types';
-import { drawAgain, drawEyes, drawHat, drawSuit } from './cards';
-import { LETTERS } from './letters';
+import { drawAgain, drawEyes, drawHat, drawSuit } from '../../patience/figures';
+import { LETTERS } from '../../patience/letters';
 import { rankLabel } from './names';
 import { type Card, isRed, rankOf, type Suit, suitOf } from './rules';
 

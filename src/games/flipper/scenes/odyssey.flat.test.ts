@@ -13,7 +13,7 @@ import { ORIGIN, UNIT } from '../place';
 import type { View2D } from '../view2d';
 import { odysseyFlat } from './odyssey.flat';
 import { faceOf, flip, SKIES } from './odyssey.journey';
-import { AXES, BLUES, CREAM, FACES, WINE } from './odyssey.paint';
+import { AXES, BLACK, BLUES, CREAM, FACES, WINE } from './odyssey.paint';
 
 const size = { width: 360, height: 592 };
 const same = (a: ArrayLike<number>, b: Color) => [0, 1, 2].every((i) => Math.abs(a[i] - b[i]) < 1e-5);
@@ -98,7 +98,7 @@ it('ends inside the last turn with a short movement, never a jump', () => {
 });
 
 /** A moment of the journey, with nothing on its way. */
-const moment = (more: Partial<FlatView> = {}): FlatView => ({ time: 1.7, pace: 1, ball: () => undefined, step: 0, since: 1e9, told: -1, carrier: 0, on: () => true, age: () => 1e9, left: () => 0, riding: () => undefined, hit: () => 0, ...more });
+const moment = (more: Partial<FlatView> = {}): FlatView => ({ time: 1.7, pace: 1, ball: () => undefined, step: 0, since: 1e9, told: -1, carrier: 0, on: () => true, age: () => 1e9, left: () => 0, riding: () => undefined, wide: false, hit: () => 0, ...more });
 const brushTo = (polys: { points: number[]; color: Color }[]): Brush => {
   const none = () => {};
   return { disc: none, line: none, poly: (points, color) => void polys.push({ points: [...points], color }), mix: (from) => from, withAlpha: (color) => color };
@@ -134,25 +134,25 @@ it('shows on its cup the face of the same hour as in 3D, as narrow when it turns
   }
 });
 
-it('has a cup that is seen on a high screen and on a wide one, never both, and that the sea does not cover', () => {
+it('has one cup, that is seen: over the arch, or beside the table on a wide screen', () => {
   const look = odysseyFlat();
-  for (const [width, height, cup] of [[390, 844, 0], [360, 640, 0], [320, 568, 0], [1280, 800, 1], [1024, 768, 1], [740, 360, 1]] as const) {
-    const { left, top, scale } = screenOf(width, height);
+  for (const [width, height, side] of [[390, 844, 0], [360, 640, 0], [320, 568, 0], [600, 700, 0], [800, 1280, 0], [700, 600, 0], [720, 600, 1], [1280, 800, 1], [1024, 768, 1], [740, 360, 1]] as const) {
+    const { left, top, scale, free } = screenOf(width, height);
+    const wide = !!free.clear && free.width > free.height; // as setFree of the renderer
+    expect(wide, `${width}x${height}`).toBe(side === 1);
     const edges = { left: (-left / scale - ORIGIN.x) / UNIT, right: ((width - left) / scale - ORIGIN.x) / UNIT, top: (-top / scale - ORIGIN.y) / UNIT };
+    const [x, z, r] = side ? [11.4, 4.5, 1.6] : [0, -1.9, 2.7];
     for (const step of [0, 1, 2, 3]) {
       const polys: { points: number[]; color: Color }[] = [];
-      look.behind!(brushTo(polys), moment({ step }));
-      [[0, -1.9, 2.7], [11.4, 4.5, 1.6]].forEach(([x, z, r], i) => {
-        // From the top of its rim to its middle: what is on the screen, and what is painted last there.
-        const line = Array.from({ length: 50 }, (_, k) => z - r * 1.3 * (1 - k / 50)).filter((at) => at > Math.max(edges.top, -9) && x + 1.85 * r > edges.left && x - 1.85 * r < edges.right);
-        const own = line.filter((at) => {
-          const last = polys.filter((poly) => inside(poly, x + 0.01, at)).at(-1)!;
-          return !BLUES.slice(0, 1).some((color) => same(last.color, color)) || step === 2;
-        });
-        if (i === cup) expect(own.length, `${width}x${height} ${step}`).toBeGreaterThan(i ? 49 : 10);
-        else if (i) expect(line).toEqual([]);
-        else expect(own.length, `${width}x${height} ${step}, over the arch`).toBeLessThan(5);
-      });
+      look.behind!(brushTo(polys), moment({ step, wide }));
+      const face = polys.flatMap((poly, i) => (poly.points.length > 60 && same(poly.color, BLACK) && Math.max(...poly.points) - Math.min(...poly.points) > 3 ? [i] : [])); // the rim, its largest black disc
+      expect(face).toHaveLength(1);
+      const middle = polys[face[0]].points.reduce((sum, at, i) => sum + (i % 2 ? 0 : (2 * at) / polys[face[0]].points.length), 0);
+      expect(middle).toBeCloseTo(x, 5);
+      // From the top of its rim to its foot: the part that is on the screen, and not under what is painted after the cup.
+      const sea = polys.findIndex(({ points, color }) => points.length === 8 && points[0] === -40 && points[1] === -1 && same(color, BLUES[0]));
+      const seen = Array.from({ length: 100 }, (_, k) => z + r * 1.3 * (k / 50 - 1)).filter((at) => at > edges.top && x - 1.85 * r > edges.left && x + r * 1.33 < edges.right && (face[0] > sea || at < -1));
+      expect(seen.length, `${width}x${height} ${step}`).toBeGreaterThan(side ? 99 : width === 800 ? 12 : 25);
     }
   }
 });

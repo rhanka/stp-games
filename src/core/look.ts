@@ -1,5 +1,6 @@
 // What the shell shows of a game around its own code. Each game says it in src/games/<id>/look.ts: only the build reads that file.
 import type { WorldId } from '../audio/worlds';
+import type { Age } from './ages';
 
 /** Every field is optional, and so is the file. */
 export interface GameLook {
@@ -10,10 +11,16 @@ export interface GameLook {
   since?: string;
   /** The day it arrived, '2026-12-23', about: its box no longer says that it is new a month later. Without it, that lasts until its first round, or until eight games have come after it. */
   on?: string;
+  /** The bands of age that it suits, side by side, from the youngest. Every game says them: docs/AGES.md. */
+  ages?: readonly Age[];
+  /** The age it starts from, when that is not the one of its first band: 13 for a story that is written for thirteen and over. */
+  from?: number;
   /** The colour of the band under the picture of its box, `#rrggbb`. White has to read on it at 7:1 or more. Without it, one of the colours of the house, always the same. */
   band?: string;
   /** Where the game is played: in the garden, or without it at the table of the living room. */
   place?: 'garden';
+  /** The thing drawn on its box stands before its place on the start page, for a game without three characters there. Its `cover.box` can leave out what is `behind`. */
+  figure?: true;
   /** Who stands for the three levels: a pawn, a knight and a king, or without it the three pawns of the house. */
   characters?: 'men';
   /** Its music. Without it, the game is silent, and shows no button for the sound. */

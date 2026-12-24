@@ -62,6 +62,8 @@ export interface Scenery {
   readonly colors: Colors;
   /** The picture of the floor. */
   floor(p: Painter): void;
+  /** A flipper of the table's own, its pivot at the origin and its tip along x: in the place of the plain one. */
+  paddle?(w: Pen): void;
   /** What stands on both shoulders, in the place of the lanterns. */
   shoulders?(w: Pen): void;
   /** What never moves, on the table and around it. It draws the walls and the arcs of the table, and the parts named in `parts`. */

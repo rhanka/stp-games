@@ -10,6 +10,7 @@ import { Icon, Pawn, StarIcon } from '../theme/Icon';
 import type { CardMeta } from './card';
 import { Cover } from './Cover';
 import { GameTags } from './GameTags';
+import { agesShort } from './age';
 import { isEducational } from './organise';
 import { PinButton } from './PinButton';
 import { texts } from './texts';
@@ -21,6 +22,7 @@ import { texts } from './texts';
 export function GameBox({ meta, isNew = false, onToggle }: { meta: CardMeta; isNew?: boolean; onToggle(pinned: boolean, button: HTMLElement): void }) {
   const rating = ratings.get(meta.id);
   const id = useId();
+  const ages = agesShort(meta);
   const wait = waitOf(meta); // read here: with the same properties, a component is not drawn again when its list is
   const described = wait === null ? `${id}-more` : `${id}-wait ${id}-more`; // that it is closed comes first
   return (
@@ -34,6 +36,7 @@ export function GameBox({ meta, isNew = false, onToggle }: { meta: CardMeta; isN
         </h3>
         <span class="g-badges" aria-hidden="true">
           {isNew && <span class="g-badge g-new">{texts.isNew}</span>}
+          {ages && <span class="g-badge">{ages}</span>}
           {rating && <span class="g-badge"><StarIcon />{rating.stars}</span>}
           {isEducational(meta) && <span class="g-badge" title={t().tag}><Icon name="rules" /></span>}
           {library.isLarge(meta.id) && library.state(meta.id).value.phase !== 'ready' && <span class="g-badge"><Icon name="install" /></span>}

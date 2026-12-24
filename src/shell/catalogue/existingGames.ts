@@ -33,7 +33,7 @@ const CASCADE_SHIFTS = [-4, 3, 0, -2, 4, -4, 2];
 
 export const existingGames: Readonly<Record<string, ExistingGame>> = {
   'aligne-4': {
-    categories: ['reflexion'],
+    categories: ['plateaux'],
     // Seeing the threats of the other player and planning a double one is reasoning, and nothing depends on speed.
     educational: true,
     energy: 'calm',
@@ -62,7 +62,7 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     },
   },
   cascade: {
-    categories: ['reflexion', 'adresse'],
+    categories: ['pousser', 'adresse'],
     // Turning pieces trains the eye, but the falling pace decides the game more than thinking does.
     educational: false,
     cover: {
@@ -78,7 +78,7 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     },
   },
   dames: {
-    categories: ['reflexion'],
+    categories: ['plateaux'],
     // Every capture has to be calculated several moves ahead, with all the time needed.
     educational: true,
     energy: 'calm',
@@ -101,7 +101,7 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     },
   },
   echecs: {
-    categories: ['reflexion'],
+    categories: ['plateaux'],
     // Comparing moves and guessing the plan of the other player is reasoning, with all the time needed.
     educational: true,
     energy: 'calm',
@@ -120,7 +120,7 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     },
   },
   'jardin-des-nombres': {
-    categories: ['calcul', 'reflexion'],
+    categories: ['calcul', 'grilles'],
     // Every move is an addition or a multiplication.
     educational: true,
     energy: 'calm',
@@ -167,7 +167,7 @@ export const existingGames: Readonly<Record<string, ExistingGame>> = {
     },
   },
   reversi: {
-    categories: ['reflexion'],
+    categories: ['plateaux'],
     // Corners and mobility reward planning, with all the time needed.
     educational: true,
     energy: 'calm',

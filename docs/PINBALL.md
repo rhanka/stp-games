@@ -17,7 +17,7 @@ The game ports it to TypeScript and does not invent it again.
 | `rules.mjs` | steps, goals, points, balls |
 | `tables/*.mjs` | the ten tables as data; `plans/*.svg` shows them, drawn from this data by `plan.mjs` |
 | `texts.mjs` | every text of the game in French and in English, with a check of the lengths |
-| `coasts.mjs`, `figures.mjs` | the drawings made by hand that the game keeps as letters: the coasts of Eighty Days, the figures of the Odyssey |
+| `coasts.mjs`, `figures.mjs` | the drawings made by hand that the game keeps as letters: the coasts of Eighty Days, the figures of the Odyssey and of the Nine Worlds |
 | `lights.mjs` | the hour of each table: light, sky, lamps, colour of the trail |
 | `check.mjs`, `robot.mjs` | the validator and its three players |
 | `pictures/*.mjs` | the two pictures: shapes, colours and lights of the two complete tables, and the shapes that all tables share (`kit.mjs`) |
@@ -300,7 +300,7 @@ stopped; median scores from 448 to 826.
 | The Odyssey, as built, 300 rounds | 100 %, 92 s | 100 %, 67 s | 69 %, 108 s | 92 %, 81 s | 42 %, 87 s | 73 %, 73 s | 183, 67 ms |
 | The Thousand and One Nights | 100 %, 118 s | 100 %, 85 s | 88 %, 145 s | 92 %, 114 s | 63 %, 173 s | 88 %, 122 s | 183, 67 ms |
 | The Book of Tales | 100 %, 84 s | 100 %, 65 s | 67 %, 121 s | 92 %, 90 s | 42 %, 85 s | 79 %, 84 s | 183, 67 ms |
-| The Nine Worlds | 100 %, 91 s | 100 %, 82 s | 75 %, 135 s | 96 %, 94 s | 67 %, 106 s | 96 %, 99 s | 167, 67 ms |
+| The Nine Worlds, as built, 300 rounds | 100 %, 89 s | 100 %, 69 s | 81 %, 110 s | 96 %, 88 s | 53 %, 107 s | 83 %, 96 s | 167, 67 ms |
 | From the Earth to the Moon | 100 %, 90 s | 100 %, 65 s | 79 %, 99 s | 92 %, 83 s | 50 %, 100 s | 88 %, 80 s | 183, 50 ms |
 | Alice | 100 %, 118 s | 100 %, 77 s | 83 %, 118 s | 88 %, 106 s | 63 %, 102 s | 83 %, 82 s | 133, 33 ms |
 | The Jungle Book | 100 %, 114 s | 100 %, 88 s | 83 %, 125 s | 100 %, 104 s | 79 %, 126 s | 96 %, 89 s | 117, 33 ms |
@@ -827,10 +827,9 @@ sirens are three round rocks that sing with their eyes closed. The bag is asked 
 Both views ask `odyssey.journey.ts` for the hour, the face of the cup, the wind, the ship, the ram, the rock and the rows of the cloth; `odyssey.paint.ts` holds what both paint. The
 readable outlines of the figures are in `docs/design/pinball/figures.mjs`; the game keeps them as letters, and a test compares the two. The wind that is drawn is computed from the clock of
 the physics, in its own updates (`TableView.pace`). A test follows a whole story: ship, ram and rock are at the same place in both views, the wind has the same force, the same axes are up.
-Seen from above, the cup is over the arch on a high screen, before the bands of the sky, and beside the table on the right on a wide one, where the picture stops at the arch and shows no sky.
+Seen from above, the cup is over the arch, before the bands of the sky. On a wide screen (`wide` of the renderer, the rule of the 3D view), where the picture stops at the arch, it is beside the table on the right.
 The sail starts 0.2 above the ball and never comes nearer than its skin: a test measures it during the whole crossing.
-One sound of its own, `gust`, when the bag is hit. 15.0 kB of the 15 of a table; a flat picture that stands up, eyes, a curl and the brush that puts a picture somewhere
-are in the files of this table, that alone uses them. Under high, the bands of the sea, the scenery, the cup and its face are in the still picture: the cup leaves it while it
+One sound of its own, `gust`, when the bag is hit. 15.0 kB of the 15 of a table. Under high, the bands of the sea, the scenery, the cup and its face are in the still picture: the cup leaves it while it
 turns over and for two seconds after, and during the third step, where its face is a whirl. The sea rests there, and twelve strokes of foam go by on it.
 
 **Traps.** The Cyclops loses his sheep, never his eye: nothing here wounds. The wind changes its *drawing* first, its force 400 ms later. The row of axes hides the
@@ -937,7 +936,8 @@ hops; it never tears.
 
 <img src="design/pinball/plans/norse-myths.svg" width="270" align="right" alt="Plan of the table The Nine Worlds">
 
-Winter night under the northern lights, a great ash that carries nine small worlds, and a third flipper that is a hammer.
+Winter night under the northern lights, a great ash that carries nine small worlds, and a third flipper that is a hammer. **Built**: "As built"
+at the end of this section. Shapes: `src/games/flipper/scenes/norse-myths.ts`. The tables below are the plan that came before.
 
 **The toy: the hammer.** A short-handled hammer turns on the left wall at (-3.6, 8.75). It answers to the left flipper: same finger, same instant. The rainbow bridge
 ends just above it, at 2.5 units/s: the ball arrives slowly, in front of the hammer, always at the same place. One strike and it crosses the table to the runes or to
@@ -947,7 +947,7 @@ for 120 ms.
 | Step | Français | English |
 | --- | --- | --- |
 | 1 `hammer` | **Le marteau de Thor.** Le troisième flipper est un marteau : les runes ! *Les runes brillent. L’arc-en-ciel se lève.* | **Thor’s hammer.** The third flipper is a hammer: strike the runes! *The runes glow. The rainbow rises.* |
-| 2 `rainbow` | **Le pont arc-en-ciel.** Passe le pont et suis Sleipnir, à huit pattes. *La mer se soulève : quelque chose s’y retourne…* | **The rainbow bridge.** Cross the bridge, then follow eight-legged Sleipnir. *The sea heaves: something turns over in it…* |
+| 2 `rainbow` | **Le pont arc-en-ciel.** Traverse le pont. Suis aussi Sleipnir, à huit pattes. *La mer se soulève : quelque chose s’y retourne…* | **The rainbow bridge.** Cross the bridge. Follow eight-legged Sleipnir too. *The sea heaves: something turns over in it…* |
 | 3 `serpent` | **Le serpent du monde.** Repousse ses anneaux dans la mer. *Il replonge. L’hiver vient, et un loup avec lui.* | **The world serpent.** Push its coils back into the sea. *It dives. Winter comes, and a wolf with it.* |
 | 4 `ash` | **Le puits sous le frêne.** Sème le loup, puis bois au puits. *Qui boit au puits connaît les neuf mondes.* | **The well under the ash.** Outrun the wolf, then drink at the well. *Who drinks at the well knows the nine worlds.* |
 
@@ -980,6 +980,26 @@ for 120 ms.
 
 **Light.** Cold and green from above, one warm point at the anvil, one blue at the well. **Sounds, for later.** `hammer` a clear strike, `ice` a crack that travels,
 `bridge` seven notes, `horn`, wind behind.
+
+**As built**, against the lines above. A toy of carved and painted wood on the ice of a fjord. The floor is the ice itself, with thin places, cracks, a band of gold interlace under the arch
+and in the lane of the launcher, and the ash carved in it: four worlds in its roots, five in its crown. Behind the arch stands the ash in wood and leaves with nine globes. A globe and its
+picture on the floor light up together: none at first, then two, four and six, one step after the other, and all nine when the story is told. The light changes with each step, in 2.4 s:
+green lights of the north, a pink morning for the bridge, a storm for the serpent, a blue winter, then the lights of the sky open wide.
+
+| Step | What carries the story |
+| --- | --- |
+| 1 | Three rune stones with a hammer, a horse and a wave. A stone that is struck lies down, its picture stays on the ice, and lightning falls behind the table |
+| 2 | The bridge of frosted glass gets its seven colours one after the other. Its gate goes up before the ball that comes down. Sleipnir gallops behind the hills on eight legs, nearer when the ball has followed him |
+| 3 | Six coils rise around the table and two through the ice, the head of the serpent watches from the far end. A coil that is hit bends back and sinks |
+| 4 | Snow falls, a wolf stands on the left with two amber eyes and throws his head back when the ball passes. The well glows more, and more again when the ball drinks |
+
+The hammer takes the place of the plain paddle in both views (`paddle` of the scenery and of the flat picture), at the angle of the physics. The three giants of frost frown when they are hit, the goat butts,
+the embers of the anvil flare. The bridge used to come down in the way of a ball that rolls on the floor. It now stays high, then comes down steeply behind a small gate, between two walls:
+a ball rolls under it or slides off that gate, and a test finds none in its boards. Two short walls round the ends of the arc and of the soft wall, as on the Odyssey.
+
+Both views ask `norse-myths.journey.ts` for the worlds, the horse, the coils, the wolf and the colours of the bridge; `norse-myths.paint.ts` holds what both paint. What the Odyssey had
+for itself alone, figures kept as letters, a flat picture that stands up, the hour of a story, is now in the game for all tables. On a wide screen the ash is beside the table, on the right.
+Sounds of the game, no new one: the bell for the anvil, the water for the coils.
 
 **Traps.** No runic letters: several of them have been taken over by hate groups; pictures say more to a child anyway. The hammer is the one of the texts, short in
 the handle: not the square block and the leather strap of comics and films. The ice is light: lamps need their dark ring here more than anywhere.
