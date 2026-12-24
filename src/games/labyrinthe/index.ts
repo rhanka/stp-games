@@ -1,7 +1,7 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import { worded } from '../../core/words';
-import { SceneRenderer } from '../../gl3d/renderer';
+import { FluidRenderer } from '../../gl3d/fluid';
 import { FIELD_HEIGHT, HEDGE, layoutFor, mazeLayout, padAt, UPRIGHT, VIEW } from './layout';
 import { createWorld, queueDirection, stepWorld, STIR_TIME, type Dir, type LevelId, type World } from './rules';
 import { texts } from './texts';
@@ -230,7 +230,7 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta,
   create,
-  scene: SceneRenderer,
+  scene: FluidRenderer,
   // The catalogue picture, in 2D like every one: the firefly takes a turn, and the first moth to wake flies across the garden.
   cover: {
     seed: 9,

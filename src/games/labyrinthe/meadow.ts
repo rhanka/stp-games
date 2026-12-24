@@ -44,14 +44,12 @@ export function growMeadow(camera: CameraRig, layout: Layout, cols: number, rows
     // Its top and both sides of its foot.
     .filter(({ x, z, size }) => ([[0, 0.3 + 1.1 * tallOf(size)], [-0.5, 0.15], [0.5, 0.15]] as const)
       .every(([aside, up]) => project(camera, x + aside, GROUND + up, z, at) && !words.some(isIn(at[0], at[1], 6))));
-  return { tufts: plants(210, 0.3), daisies: plants(97, 0.45).filter((_, i) => i % 2 === 0), trees };
+  // A flat screen shows more grass, with fewer things in it: a large picture costs enough by itself.
+  return { tufts: plants(layout.wide ? 90 : 130, 0.3), daisies: plants(layout.wide ? 40 : 60, 0.45).filter((_, i) => i % 2 === 0), trees };
 }
 
+/** The grass itself is the background of the scene: a ground of the size of the screen would be lit point by point, for one colour. The rest is made of flat boxes. */
 export function drawMeadow3d(r3: Renderer3D, c: MeadowColors, { tufts, daisies, trees }: Meadow): void {
-  r3.push();
-  r3.material('grass');
-  r3.box(0, GROUND - 0.2, -6, 90, 0.4, 80, c.meadow);
-  r3.pop();
   for (const { x, z, size } of trees) {
     const tall = tallOf(size);
     r3.cylinder(x, GROUND + 0.1, z, 0.07, 0.2, c.trunk);
@@ -59,11 +57,19 @@ export function drawMeadow3d(r3: Renderer3D, c: MeadowColors, { tufts, daisies, 
     r3.cone(x, GROUND + 0.15 + tall * 0.75, z, 0.34, tall * 0.65, c.hedge[Math.floor(size * 3)]);
   }
   for (const { x, z, size } of tufts) {
-    for (const side of [-1, 1]) r3.cone(x + side * 0.035, GROUND + 0.05 + 0.03 * size, z + side * 0.02, 0.025, 0.1 + 0.08 * size, c.blade);
+    const tall = 0.1 + 0.08 * size;
+    for (const side of [-1, 1]) {
+      r3.push();
+      r3.translate(x + side * 0.03, GROUND, z);
+      r3.rotateZ(-side * 0.35);
+      r3.box(0, tall / 2, 0, 0.022, tall, 0.012, c.blade, 0);
+      r3.pop();
+    }
   }
   for (const { x, z } of daisies) {
-    r3.cylinder(x, GROUND + 0.05, z, 0.065, 0.012, c.daisy);
-    r3.cylinder(x, GROUND + 0.06, z, 0.026, 0.014, c.glow);
+    r3.box(x, GROUND + 0.05, z, 0.14, 0.01, 0.045, c.daisy, 0);
+    r3.box(x, GROUND + 0.052, z, 0.045, 0.01, 0.14, c.daisy, 0);
+    r3.box(x, GROUND + 0.06, z, 0.045, 0.014, 0.045, c.glow, 0);
   }
 }
 

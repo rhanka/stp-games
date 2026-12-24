@@ -117,7 +117,9 @@ function cameraAt(cols: number, rows: number, layout: Layout, pitch: number): Ca
       projection[column] = projection[column] * wide + projection[column + 3] * right;
       projection[column + 1] = projection[column + 1] * tall + projection[column + 3] * up;
     }
-    return distance;
+    // The distance of the eye goes into the projection, as in stage.ts: the still picture of fluid.ts is lost with an ordinary perspective, whose last number is 0.
+    for (let row = 0; row < 4; row++) projection[12 + row] -= distance * projection[8 + row];
+    return 0;
   });
 }
 
