@@ -141,7 +141,7 @@ function lay(r3: Renderer3D, parts: readonly Printed[], x: number, y: number, la
 }
 
 /** `strip`: a card of the column covers all but the top. `side`: a card of the fan covers all but the left, so the suit goes under the rank. */
-export type Part = 'full' | 'strip' | 'side';
+export type Part = 'full' | 'strip' | 'side' | 'none';
 
 /** Of a card that is open to all. The group is that of the card. */
 export function drawInk(r3: Renderer3D, card: Card, part: Part): void {
@@ -169,7 +169,7 @@ export function drawInk(r3: Renderer3D, card: Card, part: Part): void {
 
 /** Around a place or a card: an outline just outside it, `size` times as large. */
 const ringPrint = kept((_: null) => prints(null, LETTERS, 48, 1, (pen) => pen.rect(-24, -33, 48, 66, PAPER, { radius: 6, stroke: 2.6 })));
-export const drawRing = (r3: Renderer3D, color: Color, size: number): void => lay(r3, ringPrint(null), 0, 0, 1, color, size, 1 + (size - 1) / SHAPE.length);
+export const drawRing = (r3: Renderer3D, color: Color, size: number, length = SHAPE.length): void => lay(r3, ringPrint(null), 0, 0, 1, color, size, (length + size - 1) / SHAPE.length);
 
 const arrowPrint = kept((_: null) => prints(null, LETTERS, 48, 1, (pen) => drawAgain(pen, 0, 0, PAPER)));
 export const drawArrowPrint = (r3: Renderer3D, color: Color): void => lay(r3, arrowPrint(null), 0, 0, 2, color);
