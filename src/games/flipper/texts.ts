@@ -74,7 +74,7 @@ export const fr: Common = {
     step: (name, done, of) => `${name} : ${done} sur ${of}`,
     saved: 'La balle revient !',
     lost: (left) => (left > 1 ? `Il reste ${left} balles.` : 'Dernière balle.'),
-    soon: 'La bille part dans un instant.',
+    soon: 'La balle part dans un instant.',
   },
   won: 'L’histoire est racontée !',
   ended: (name) => `La dernière balle est partie, à l’étape « ${name} ».`,

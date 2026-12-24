@@ -3,6 +3,7 @@ import type { GameInstance } from '../../core/contract';
 import { createTestContext, STEP } from '../../core/testing';
 import { FluidRenderer } from '../../gl3d/fluid';
 import { keyOf, STEPS } from '../../gl3d/fluidMeter';
+import { RecordingRenderer3D } from '../../gl3d/testing';
 import { setup } from '../../gl3d/testContext';
 import { game as module } from './testing/parts';
 import { waits } from './hands';
@@ -98,6 +99,36 @@ describe('the pictures that the device can draw', () => {
     for (const slow of [150, 300, 700]) expect(told(slow), `${slow} ms`).toBe(1);
     for (const quick of [8, 12, 16]) expect(told(quick), `${quick} ms`).toBe(0);
     expect(told(150, { step: 5, wait: 3, next: 4, room: false })).toBe(0);
+  });
+
+  it('are waited for again without the wait of a pull that a tap has launched since', () => {
+    vi.stubGlobal('localStorage', undefined);
+    const game = module.create(createTestContext({ meta: module.meta, seed: 4 }));
+    const round = rounds.at(-1)!;
+    const picture = new RecordingRenderer3D({ width: VIEW.width, height: VIEW.height });
+    const look = (settled: boolean) => {
+      Object.assign(picture, { settled });
+      picture.record(game);
+    };
+    const pull = (phase: 'down' | 'up') => game.input({ type: 'action', action: 'primary', phase });
+    look(false);
+    pull('down');
+    pull('up');
+    for (let i = 0; i < 40; i++) game.update(STEP);
+    expect(game.status.value).toBe(TEXTS.status.soon);
+    // The device is known, and a tap comes before the next step.
+    look(true);
+    pull('down');
+    pull('up');
+    expect(waits(round.sim)).toBe(false);
+    // Another ball, in a view that looks at the device again.
+    for (let i = 0; i < 60 * 200 && !waits(round.sim); i++) game.update(STEP);
+    expect(waits(round.sim)).toBe(true);
+    look(false);
+    pull('down');
+    pull('up');
+    game.update(STEP);
+    expect(game.status.value).not.toBe(TEXTS.status.soon);
   });
 
   it('are known at once on a device that has played: the ball leaves when it is let go', () => {
