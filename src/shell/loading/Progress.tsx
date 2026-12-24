@@ -5,7 +5,7 @@ import { library } from '../library';
 import { texts } from './texts';
 
 /** What is said of a game, or of one of its parts. */
-type Words = Pick<typeof texts, 'loading' | 'notHere'>;
+type Words = Pick<typeof texts, 'loading' | 'notHere' | 'noAnswer'>;
 
 /** How far the files of a game, or of one of its parts, have come. `id` is that of the library. */
 export function Progress({ id, waiting, online, onAsk, words = texts }: { id: string; waiting: boolean; online: boolean; onAsk(): void; words?: Words }) {
@@ -36,7 +36,7 @@ export function Progress({ id, waiting, online, onAsk, words = texts }: { id: st
     <>
       {!online && <p class="notice" role="alert">{words.notHere}</p>}
       {online && state.phase === 'failed' && (
-        <p class="notice" role="alert">{state.reason === 'full' ? texts.full(state.missing) : large ? texts.offline : words.notHere}</p>
+        <p class="notice" role="alert">{state.reason === 'full' ? texts.full(state.missing) : large ? texts.offline : words.noAnswer}</p>
       )}
       {large && state.phase !== 'failed' && <p>{texts.largeGame}</p>}
       {/* The browser can be wrong about the connection: the player can always try. */}

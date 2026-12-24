@@ -146,7 +146,7 @@ it('asks again for a small game whose attempt began without the connection, once
   await act(async () => fails[0]());
   await until(() => expect(fails).toHaveLength(2));
   await act(async () => fails[1]());
-  await until(() => expect(one('p', fr.notHere).getAttribute('role')).toBe('alert'));
+  await until(() => expect(one('p', fr.noAnswer).getAttribute('role')).toBe('alert'));
   expect(fails).toHaveLength(2); // no loop on a server that is away
   let answer = () => {};
   fetch.mockClear().mockImplementation((url) => new Promise((resolve) => { answer = () => resolve(served(url)); }));
@@ -261,14 +261,14 @@ it('loads a part when the player chooses it, and starts the round once it is the
 
   fetch.mockRejectedValue(new TypeError('Failed to fetch'));
   await pick('Deux');
-  await until(() => expect(text()).toContain(fr.partNotHere));
+  await until(() => expect(text()).toContain(fr.partNoAnswer));
   expect(canPlay()).toBe(false);
   shown = undefined as unknown as Session;
   await act(() => { submit(); });
   expect(shown).toBeUndefined();
   await pick('Une'); // the first one is always there
   await until(() => expect(canPlay()).toBe(true));
-  expect(text()).not.toContain(fr.partNotHere);
+  expect(text()).not.toContain(fr.partNoAnswer);
 
   fetch.mockImplementation(async (url) => served(url));
   await pick('Deux');
@@ -313,7 +313,7 @@ it('waits for the part of a saved round, not for the one of the form, then resum
 
   fetch.mockRejectedValue(new TypeError('Failed to fetch'));
   await act(async () => fail());
-  await until(() => expect(text()).toContain(fr.partNotHere));
+  await until(() => expect(text()).toContain(fr.partNoAnswer));
   expect(isOff('Reprendre')).toBe(true);
   // The end of the help has the same button: it comes back to the page, which says why.
   await press('Comment jouer');
@@ -321,12 +321,12 @@ it('waits for the part of a saved round, not for the one of the form, then resum
   played.length = 0;
   await press('Reprendre');
   expect(played).toEqual([]);
-  await until(() => expect(text()).toContain(fr.partNotHere));
+  await until(() => expect(text()).toContain(fr.partNoAnswer));
 
   fetch.mockImplementation(async (url) => served(url));
   await press(fr.retry);
   await until(() => expect(isOff('Reprendre')).toBe(false));
-  expect(text()).not.toContain(fr.partNotHere);
+  expect(text()).not.toContain(fr.partNoAnswer);
   // The help explains the story of the round that waits.
   await press('Comment jouer');
   expect(played.length).toBeGreaterThan(0);
@@ -371,7 +371,7 @@ it('starts again with the part of the form while that of the saved round is miss
     return served(url);
   });
   await open('petit');
-  await until(() => expect(text()).toContain(fr.partNotHere));
+  await until(() => expect(text()).toContain(fr.partNoAnswer));
   await press('Recommencer');
   expect(shown.state.value.phase).toBe('playing');
   expect(played).toEqual([['a', undefined]]);
@@ -389,7 +389,7 @@ it('explains the part that is chosen, and the first one while that part is not t
   await press('Fermer');
   fetch.mockRejectedValue(new TypeError('Failed to fetch'));
   await pick('Deux');
-  await until(() => expect(text()).toContain(fr.partNotHere));
+  await until(() => expect(text()).toContain(fr.partNoAnswer));
   await press('Comment jouer');
   await press('Fermer');
   fetch.mockImplementation(async (url) => served(url));
@@ -406,8 +406,13 @@ it('tries a part again when the connection is back', async () => {
   await until(() => expect(canPlay()).toBe(true));
   fetch.mockRejectedValue(new TypeError('Failed to fetch'));
   await pick('Deux');
-  await until(() => expect(text()).toContain(fr.partNotHere));
+  await until(() => expect(text()).toContain(fr.partNoAnswer));
   expect(one('button', fr.retry)).toBeDefined();
+  connection.onLine = false;
+  await act(() => { window.dispatchEvent(new Event('offline')); });
+  expect(text()).toContain(fr.partNotHere);
+  expect(text()).not.toContain(fr.partNoAnswer);
+  connection.onLine = true;
   fetch.mockImplementation(async (url) => served(url));
   await act(() => { window.dispatchEvent(new Event('online')); });
   await until(() => expect(canPlay()).toBe(true));
