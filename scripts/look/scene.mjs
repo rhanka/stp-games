@@ -61,6 +61,8 @@ export function paintScene(scene, out, wide, high, place) {
   const { look, theme } = scene, mood = moodOf(look), [eye] = scene.camera.views, light = unitOf(mood.key.direction);
   const m = new Float32Array(16);
   widen(m, eye.projection, [0, 0, wide, high], [place.left, high - place.top - scene.height * place.unit, place.left + scene.width * place.unit, high - place.top]);
+  // As in drawView: a scene stops sharply where its area ends inside the box.
+  const end = eye.area.y + eye.area.height, foot = end < scene.height ? Math.min(high, Math.round(place.top + end * place.unit)) : high;
   const solids = scene.batches.filter(({ shape, translucent }) => !translucent && shape !== 'shadow');
   // The eye, from the two matrices: a point sent far behind the near plane.
   const V = eye.view, seenBy = (w) => [0, 1, 2].map((r) => V[r] * w[0] + V[4 + r] * w[1] + V[8 + r] * w[2] + V[12 + r]);
@@ -182,7 +184,7 @@ export function paintScene(scene, out, wide, high, place) {
     const p = corners.map(({ world }) => project(world));
     if (p.some((q) => q[3] <= 0.01)) return;
     if ((p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]) >= 0) return;
-    raster(p, wide, high, (at, u, v, w) => {
+    raster(p, wide, foot, (at, u, v, w) => {
       const z = u * p[0][2] + v * p[1][2] + w * p[2][2];
       if (z < -1 || z >= depth[at]) return;
       // Straight lines on the screen are not straight in depth.
@@ -218,7 +220,7 @@ export function paintScene(scene, out, wide, high, place) {
       walk([{ ...batch, data: d.subarray(n, n + INSTANCE_FLOATS), count: 1 }], (_, corners, own) => {
         const p = corners.map(({ world }) => project(world));
         if (p.some((q) => q[3] <= 0.01)) return;
-        raster(p, wide, high, (at, u, v, w) => {
+        raster(p, wide, foot, (at, u, v, w) => {
           if (u * p[0][2] + v * p[1][2] + w * p[2][2] > depth[at] + 1e-3) return;
           const [rx, , rz] = at2(corners.map((k) => k.raw), u, v, w), k = (1 - smooth(0, 1, Math.hypot(rx, rz) * 2)) * own.color[3];
           for (let q = 0; q < 3; q++) out[at * 3 + q] = Math.min(1, out[at * 3 + q] + own.color[q] * k);
