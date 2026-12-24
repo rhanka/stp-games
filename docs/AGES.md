@@ -22,6 +22,7 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | Aligne 4 | 7 and up | Facile, Moyen, Difficile | One rule, a plan of two or three moves, neutral look | |
 | Avis de beau temps | 10 and up | | Stated by its scenario: an escape game of about 60 minutes, much to read | |
 | Bond par bond | 3-10 | Jusqu’à 10, Jusqu’à 20 | Counting on from a number, little to read | Nothing: its subject ends at 10 years |
+| Avant la pluie | 4-10 | Petits nuages, Gros nuages, Grand vent | One gesture, no reading: the voice and the pictures say it. An easy round is won 2 times in 3 by taking any toy, always by looking at the cloud that shakes (computed, no child seen) | 11-14: "Grand vent" is hard enough, the look is for small children |
 | Briques du jardin | 3-10 | Raquette: Large, then Classique | One gesture, no reading, six patterns of flowers | 11-14: a faster ball, more levels, a look without a garden |
 | Cascade | 7 and up | Calme, Progressif, Progressif | Turning pieces under time, neutral look | |
 | Démineur | 7 and up | Facile, Moyen, Difficile | Pure deduction. The hedgehogs are hardly seen | |
