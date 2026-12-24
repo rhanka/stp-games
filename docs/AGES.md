@@ -35,7 +35,7 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | La cueillette | 7-10 | Niveau 1 | Orders to read, few moves left | 11-14: the levels are hard enough, the orchard is not for them |
 | La gare a du retard | 13 and up | | Stated by its scenario: about 90 minutes, false leads, elimination | |
 | La nuit des lampions | 7-14 | Courte and Facile, Difficile | Signs to read, quick moves; "Difficile" and "Sans fin" are hard | 15: another hero, other enemies |
-| Labyrinthe de lucioles | 7-10 | Facile | Four moths with their own habits, three lives | 11-14: "Difficile" is hard enough. Other characters than insects and flowers |
+| Labyrinthe de lucioles | 7 and up | Facile | Four hunters with their own habits, three lives. From 11 years on, the look « Forêt de nuit » is proposed: a drone, an owl, a stag beetle, a bat and a snake | |
 | La pyramide de treize | 7 and up | Facile, Moyen, Difficile | Sums up to 13, with the jack for 11 and the queen for 12; then the choice of the right pair | |
 | Le bac endormi | 7-10 | | Its scenario states 7: about 25 minutes, one or two players. The tone of a story for children | 11-14: Avis de beau temps |
 | Le bloc qui roule | 7 and up | The first levels | One rule, then a plan. The path goes from easy to hard | |

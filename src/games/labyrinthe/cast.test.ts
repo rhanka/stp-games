@@ -10,7 +10,7 @@ import { HEDGE, UPRIGHT } from './layout';
 import { CAPTURE_RADIUS, CAUGHT_TIME, createWorld, queueDirection, stepWorld, STIR_TIME, type MothKind } from './rules';
 import night from './parts/foret';
 import { drawScene, mothPose, paletteFor, playerPose } from './view';
-import { createView3D, mothSize } from './view3d';
+import { createView3D, HUNTER, mothSize } from './view3d';
 
 const CORRIDOR = 1 - HEDGE;
 type AnyPose = PlayerPose & MothPose;
@@ -104,6 +104,12 @@ describe('those who fly in the garden', () => {
       for (const open of [0, 0.4, 0.5, 0.6]) {
         const { reach } = solid(figure, { open, beat: 0, light: 1, curled: false, awake: false });
         expect(reach * mothSize(open), `${name}, open ${open}`).toBeLessThan(CORRIDOR / 2);
+      }
+    }
+    for (const [name, figure] of NIGHT.slice(1)) {
+      for (const open of [0.5, 0.8, 1]) {
+        const { reach } = solid(figure, { open, beat: 0, light: 1, curled: false, awake: true });
+        expect(reach * Math.max(mothSize(open), HUNTER), `${name}, awake, open ${open}`).toBeLessThan(CORRIDOR / 2);
       }
     }
     // Its body in the scene of a round, asleep then awake.
