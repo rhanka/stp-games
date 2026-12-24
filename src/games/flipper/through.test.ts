@@ -2,11 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { STEP } from '../../core/testing';
+import { keepOut } from './cabinet';
 import { BALLS } from './kit';
-import { ARC, type Ball, compile, DISC, distance, GATE, type Sim } from './physics';
+import { ARC, type Ball, compile, createSim, DISC, distance, GATE, type Sim } from './physics';
 import { createRound } from './rules';
 import { READY } from './tables/ready';
 import { TABLES } from './tables';
+import norseMyths from './tables/norse-myths';
 import { solidView } from './testing/parts';
 import { openScene, placed } from './testing/space';
 
@@ -32,6 +34,30 @@ function player(sim: Sim, seed: number) {
 }
 
 it('knows the tables that can be played', () => expect(tables.length).toBe(READY.length));
+
+it('meets a ball head-on just beyond the tip of the hammer, whose tip is wider than its axle', () => {
+  const sim = createSim(compile(norseMyths, 'classic'));
+  const f = sim.flippers[2];
+  expect(f.tip).toBeGreaterThan(f.base);
+  const ball = sim.add();
+  const far = f.len + f.tip + ball.r - 0.02;
+  Object.assign(ball, { x: f.x + f.ux * far, z: f.z + f.uz * far });
+  const at = { x: ball.x, z: ball.z };
+  keepOut([f], ball, at, 0);
+  expect(Math.hypot(at.x - f.x - f.ux * f.len, at.z - f.z - f.uz * f.len)).toBeCloseTo(f.tip + ball.r, 6);
+});
+
+it('leaves a ball alone beside a flipper of an upper floor, which is not drawn', () => {
+  const sim = createSim(compile(norseMyths, 'classic'));
+  const [low] = sim.flippers;
+  const ball = sim.add({ x: low.x + low.ux, z: low.z + low.uz });
+  for (const [floor, of] of [[0, 0], [1, 1], [0, 1], [1, 0]]) {
+    const at = { x: ball.x, z: ball.z };
+    keepOut([{ ...low, floor: of }], { ...ball, floor }, at, 0);
+    // Only the two of the lowest floor meet.
+    expect(at.x !== ball.x || at.z !== ball.z, `ball on ${floor}, flipper on ${of}`).toBe(floor === 0 && of === 0);
+  }
+});
 
 describe.each(tables)('%s', (_name, table) => {
   const drawn = compile(table, 'classic').flippers.flatMap(({ floor }, n) => (floor ? [] : [n]));
@@ -81,7 +107,7 @@ describe.each(tables)('%s', (_name, table) => {
       }
     }
     expect(Math.min(met.axle, met.middle, met.tip), JSON.stringify(met)).toBeGreaterThan(5);
-    expect(most).toBeLessThan(0.05);
+    expect(most).toBeLessThan(0.01);
   });
 
   it('lets no ball cross a wall, an arc, a post or a flap in the rules', () => {
