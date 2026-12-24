@@ -70,7 +70,7 @@ export const fr: Texts = {
   tutorial: [
     { text: 'Touche la pomme pour la prendre.', keys: 'Au clavier : flèches jusqu’à la pomme, puis Entrée.' },
     { text: 'Pose-la sur le plateau gauche.', keys: 'Au clavier : flèches jusqu’au plateau, puis Entrée.' },
-    { text: 'C’est égal à 5 et 2 ! Touche son étiquette.', keys: 'Au clavier : flèches jusqu’à l’étiquette, puis Entrée.' },
+    { text: 'Elle pèse autant que 5 et 2 : touche son étiquette.', keys: 'Au clavier : flèches jusqu’à l’étiquette, puis Entrée.' },
     { text: '5 et 2 font 7 : écris 7.', keys: 'Au clavier : flèches jusqu’à 7, puis Entrée.' },
   ],
 };
@@ -123,7 +123,7 @@ export const en: Texts = {
   tutorial: [
     { text: 'Tap the apple to pick it up.', keys: 'Keyboard: arrows to the apple, then Enter.' },
     { text: 'Put it on the left pan.', keys: 'Keyboard: arrows to the pan, then Enter.' },
-    { text: 'It is level with 5 and 2! Tap its tag.', keys: 'Keyboard: arrows to the tag, then Enter.' },
+    { text: 'It weighs the same as 5 and 2: tap its tag.', keys: 'Keyboard: arrows to the tag, then Enter.' },
     { text: '5 and 2 make 7: write 7.', keys: 'Keyboard: arrows to 7, then Enter.' },
   ],
 };
