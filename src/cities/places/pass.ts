@@ -43,7 +43,10 @@ function land(x: number, z: number): number {
   const wave = 7 * Math.sin(x / 31 + z / 47) + 5 * Math.sin(x / 17 - z / 23);
   const [along, across] = [(x - GX) * WX + (z - GZ) * WZ, Math.hypot(x - GX, z - GZ)];
   const ravine = 17 * smooth(1.25 - Math.abs(along) / 24) * smooth((170 - across) / 60);
-  return sum / all + away * (north > 0 ? north * 120 : north * 62) + wave * smooth((Math.sqrt(near) - 14) / 50) - ravine;
+  // On the side of the valley the ground falls at once, down to the lake: from the pass, nothing stands before the view.
+  const base = sum / all;
+  const fall = smooth((Math.sqrt(near) - 10) / 62) * smooth(-north * 1.9);
+  return base + (north > 0 ? away * north * 135 : fall * (-52 - base)) + wave * smooth((Math.sqrt(near) - 14) / 50) - ravine;
 }
 /** Snow above, golden grass below, rock where it is steep. */
 const soil = (site: Site, x: number, z: number, high: number, steep = 0): Paint => {
@@ -80,7 +83,7 @@ function ground(site: Site): void {
     m.use('matte');
     m.face(dim(road.coat[0], 0.95 + chance(i) * 0.08), UP, at(s, -edge(s, -1), 0), at(s, edge(s, 1), 0), at(end, edge(end, 1), 0), at(end, -edge(end, -1), 0));
     // Snow blown over the asphalt, up there.
-    if (detail > 0 && at(s, 0, 0)[1] > 30 && zone !== 'tunnel') for (const side of [-1, 1]) if (chance(i, side, 3) < 0.6) m.face(nature(site, 'snow'), UP, at(s, side * edge(s, side), 0.03), at(s + 3, side * (edge(s, side) - 0.7 - chance(i, side, 4) * 1.7), 0.03), at(end, side * edge(end, side), 0.03));
+    if (detail > 0 && at(s, 0, 0)[1] > 30 && zone !== 'tunnel') for (const side of [-1, 1]) if (chance(i, side, 3) < 0.6) m.face(nature(site, 'snow'), UP, at(s, side * edge(s, side), 0.03), at(s + 3, side * (edge(s, side) - 0.4 - chance(i, side, 4) * 0.8), 0.03), at(end, side * edge(end, side), 0.03));
     marks(site, s, end);
     if (zone === 'tunnel') continue;
     if (zone === 'bridge') parapet(site, s, end);
@@ -172,7 +175,7 @@ function things(site: Site): (() => void)[] {
     () => on('climb top', 23, (s, i) => { const side = i % 2 ? 1 : -1; rock(m, beside(s, side, 3 + chance(i) * 5), 1 + chance(i, 2) * 1.8, detail, i, nature(site, 'rock')); }),
     () => on('village', 12, (s, i) => banner(m, at(s, (i % 2 ? 1 : -1) * (edge(s, 1) + 1), 0), heading(s) + (i % 2 ? 0 : Math.PI), detail, site.theme.crowd.paints[i % 3]), 5),
     () => lamps(site, (s) => 'village top'.includes(passZoneAt(s))),
-    () => crowd(site, (s) => passZoneAt(s) === 'village' || (passZoneAt(s) === 'top' && s < PASS_ZONES.top + 190)),
+    () => crowd(site, (s, side) => passZoneAt(s) === 'village' || (passZoneAt(s) === 'top' && side < 0 && s < PASS_ZONES.top + 190)),
     () => every(site, path.length, (s) => chapel(site, beside(s, -1, 12), heading(s) - Math.PI / 2, snow), PASS_ZONES.top + 118),
   ];
 }
@@ -198,9 +201,11 @@ function far(site: Site): void {
     const paint = soil(site, x, z, y, steep);
     m.face(paint, UP, a, b, c);
     m.face(dim(paint, 0.95), UP, a, c, d);
-    if (y < 70 && steep < 1 && chance(i, j) < 0.34 && !ROAD.some(([px, , pz]) => (px - x) ** 2 + (pz - z) ** 2 < 46 ** 2)) for (let k = 0; k < 2; k++) {
+    if (y > -30 && y < 70 && steep < 1 && chance(i, j) < 0.34 && !ROAD.some(([px, , pz]) => (px - x) ** 2 + (pz - z) ** 2 < 46 ** 2)) for (let k = 0; k < 2; k++) {
       const [fx, fz] = [x + (chance(i, j, k) - 0.5) * 16, z + (chance(i, j, k, 2) - 0.5) * 16];
-      fir(m, [fx, land(fx, fz) - 1, fz], 0, i * 60 + j * 2 + k, nature(site, 'fir'), nature(site, 'snow'));
+      m.use('leaf');
+      const [tall, tone] = [8 + chance(i, j, k, 3) * 7, dim(nature(site, 'fir'), 0.75 + chance(i, j, k, 4) * 0.5)];
+      m.turn((ring, side) => (ring && (side + k) % 5 < 3 ? nature(site, 'snow') : tone), [fx, land(fx, fz) - 1, fz], [[tall * 0.3, 0], [tall * 0.17, tall * 0.42], [0, tall]], 5);
     }
   }
   // Gold on the water: the sky of the evening.
@@ -214,8 +219,13 @@ function far(site: Site): void {
     const angle = (k / 17) * Math.PI * 2;
     const sun = Math.max(0, Math.cos(angle)); // the highest ones stand before the sun
     const reach = 880 + chance(k, 1) * 190;
-    peak(m, [Math.sin(angle) * reach, -70, -Math.cos(angle) * reach], 250 + chance(k, 2) * 130, 250 + sun * 130 + chance(k, 3) * 130, k * 7 + 3, nature(site, 'rock'), nature(site, 'snow'));
+    peak(m, [Math.sin(angle) * reach, -70, -Math.cos(angle) * reach], 250 + chance(k, 2) * 130, 230 + sun * 210 + (k % 3 ? 0 : 130) + chance(k, 3) * 90, k * 7 + 3, nature(site, 'rock'), nature(site, 'snow'));
   }
+  // The sun itself, on the ridge: a wide glow, then a small one full of light. The shadows come from there.
+  const [sx, sy, sz] = site.theme.mood.key.direction;
+  const flat = 1150 / Math.hypot(sx, sz);
+  const sun: V = [sx * flat, Math.min(sy * flat, 420), sz * flat];
+  site.glows.push({ at: sun, size: 620, paint: hex(0xff8a3c), strength: 0.5 }, { at: sun, size: 190, paint: hex(0xffd890), strength: 0.95 });
   const up = (x: number, z: number, y: number): V => [x, land(x, z) + y, z];
   cableCar(site, [up(-20, 300, 20), up(-20, 110, 26), up(-10, -90, 24), up(-20, -215, 20)], 2, hex(0xe0413a));
 }
