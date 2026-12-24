@@ -7,31 +7,16 @@ import type { Color } from '../../../gl/types';
 import { plate } from '../../../gl3d/shapes';
 import type { Renderer3D, Vec3 } from '../../../gl3d/types';
 import { models, plainWalls } from '../cabinet';
-import { along, arcOf, blend, cutOf, dice, hex, hourOf, hull, lerp, moodsOf, Painter, type Pen, plankRamp, RAD, sideAt, skyOf, stand, stars, times, TURN, wireRail } from '../kit';
-import { arch, left, smooth, squash, tilt, tremble } from '../motion';
+import { along, blend, cutOf, dice, eyes, hex, hourOf, hull, lerp, moodsOf, Painter, type Pen, plankRamp, RAD, sideAt, skyOf, stand, stars, times, TURN, upright, wireRail } from '../kit';
+import { arch, hour, left, smooth, squash, stands, tilt, tremble } from '../motion';
 import { curve, LANE, type World } from '../physics';
-import { BAG, CROSSING, DOG, faceOf, flip, hour, looks, rolled, sailed, sings, SKIES, stands, WALK, walked, wind, woven } from './odyssey.journey';
-import { AXES, BLACK, BLUES, CLAY, CREAM, curls, FACES, figure, type FigureName, key, paint, pupil, vase, weft, WINE } from './odyssey.paint';
+import { BAG, CROSSING, DOG, faceOf, flip, looks, rolled, sailed, sings, SKIES, WALK, walked, wind, woven } from './odyssey.journey';
+import { AXES, BLACK, BLUES, CLAY, CREAM, curls, FACES, figure, type FigureName, key, paint, pupil, SIDES, vase, weft, WINE } from './odyssey.paint';
 import type { Scenery, TableView } from './types';
 
-/** A flat picture that stands up, drawn as one of the floor: x to the right, z down. */
-const upright = (w: Pen, draw: (p: Painter) => void, step = 0.004, glow = 0) => {
-  const p = new Painter(w.cut);
-  draw(p);
-  w.at(0, 0, 0, () => p.draw(w, 'satin', step, glow, true), 0, Math.PI / 2);
-};
 /** A line that turns in on itself: wool, a cheek, a wind. */
 const snail = (p: Painter, x: number, z: number, size: number, wide: number, color: Color) =>
   p.path(times(10, (i) => [x + Math.cos(i * 0.7) * size * (1 - i * 0.08), z + Math.sin(i * 0.7) * size * (1 - i * 0.08)] as const), wide, color);
-/** The two eyes of a face that looks towards +z. */
-function eyes(w: Pen, across: number, y: number, z: number, size: number, white: Color, black: Color) {
-  for (const s of [-1, 1]) {
-    w.use('ceramic', white, 1);
-    w.lump(s * across, y, z, size, 1, 8, 0);
-    w.use('ceramic', black, 1);
-    w.lump(s * across, y + 0.01, z + size * 0.8, size * 0.55, 1, 6, 0);
-  }
-}
 
 // ---------------------------------------------------------------------------------------------------------------- light
 
@@ -298,14 +283,11 @@ function cave(w: Pen) {
   w.use('matte', BLACK, 1);
   w.slab([[-0.86, 5.75], [-0.82, 4.4], [0.05, 3.7], [0.92, 4.4], [0.96, 5.75]], 0.012, 0.02, 0);
 }
-/** Round, with a key around it and a star. */
+/** Round, one side of it darker, with a crack. */
 function boulder(w: Pen) {
-  w.use('stone', 'c9a06a', 4);
+  w.use('stone', 'cfc2a6', 4);
   w.at(0, 0, -0.17, () => w.lathe(0, 0, 0, [[0.74, 0], [0.8, 0.08], [0.8, 0.26], [0.72, 0.34], [0, 0.36]], 24), 0, Math.PI / 2);
-  w.at(0, 0, 0.2, () => upright(w, (p) => {
-    p.path(arcOf([0, 0], 0.62, 0, 340, 17), 0.05, BLACK, true);
-    for (let i = 0; i < 8; i++) p.fill([[0, 0], [Math.cos((i * TURN) / 8 - 0.2) * 0.2, Math.sin((i * TURN) / 8 - 0.2) * 0.2], [Math.cos((i * TURN) / 8) * 0.5, Math.sin((i * TURN) / 8) * 0.5], [Math.cos((i * TURN) / 8 + 0.2) * 0.2, Math.sin((i * TURN) / 8 + 0.2) * 0.2]], i % 2 ? WINE : BLACK, [0, 0]);
-  }));
+  w.at(0, 0, 0.2, () => upright(w, (p) => SIDES.forEach((side, k) => p.fill(times(side.length / 2, (i) => [side[2 * i], side[2 * i + 1]] as const), k ? BLACK : hex('978a7c')))));
 }
 /** A rock that sings: two wings, a black foot. Its mouth opens apart. */
 function siren(w: Pen) {

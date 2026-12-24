@@ -11,21 +11,12 @@ import type { TableView } from './types';
 
 export type Trip = Pick<TableView, 'time' | 'pace' | 'step' | 'since' | 'told' | 'age' | 'left' | 'riding' | 'on' | 'ball'>;
 
-/** Seconds: from one step to the next, the ship and the ram that come back, the dawn. */
-const [TURN, BACK, HOME, DAWN] = [2.4, 2.6, 1.8, 2.4];
-/** What the end of the story waits for, before the dawn comes: a step that has just begun is over by then, five times faster. */
-const REST = 0.5;
+/** Seconds: the ship and the ram that come back. */
+const [BACK, HOME] = [2.6, 1.8];
 
-/** From 0 to 4: the day, the cave, the strait, the evening of Ithaca, then the dawn once the story is told. */
-export function hour({ step, since, told }: Trip): number {
-  const gone = step === 0 ? 0 : step - 1 + smooth((since + 4 * Math.max(0, told)) / TURN);
-  return told < 0 ? gone : gone + smooth((told - REST) / DAWN);
-}
 /** The great cup turns over as a coin, half a turn for each step: which face is seen, and its angle, 0 when it looks at the player. */
 export const faceOf = (now: number) => Math.min(4, Math.round(now));
 export const flip = (now: number) => (now - Math.round(now)) * Math.PI;
-/** How much of the scenery of a step stands over the sea: one goes down before the next one comes up. That of Ithaca stays. */
-export const stands = (now: number, step: number) => smooth(1.15 - 2.3 * Math.abs(Math.min(3, now) - step));
 
 const GUST = table.story[1].gust!.every;
 /** From -1, to the left, to 1. It lies down 0.4 s before it turns, and what it pushes stands straight: a player learns to wait for it. */

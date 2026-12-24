@@ -4,6 +4,7 @@
  */
 import type { Color } from '../../gl/types';
 import { hex, Painter } from './kit';
+import type { Flipper } from './physics';
 import type { TableView } from './scenes/types';
 import type { Place } from './tables/types';
 
@@ -44,10 +45,39 @@ export function shape(b: Brush, x: number, z: number, angle: number, corners: re
   }
   b.poly(corner, color);
 }
+/** A brush that puts what it draws somewhere, wider and taller, turned: `placing()(b, x, z, wide, tall, turn).poly(…)`. One for all, so that a frame makes nothing. */
+export function placing() {
+  const corners: number[] = [];
+  let [b, x, z, wide, tall, s, c] = [undefined as unknown as Brush, 0, 0, 1, 1, 0, 1];
+  const placed = {
+    poly(points: readonly number[], color: Color) {
+      corners.length = points.length;
+      for (let i = 0; i < points.length; i += 2) {
+        const across = points[i] * wide;
+        const down = points[i + 1] * tall;
+        corners[i] = x + across * c - down * s;
+        corners[i + 1] = z + across * s + down * c;
+      }
+      b.poly(corners, color);
+    },
+  } as Brush;
+  return (brush: Brush, atX: number, atZ: number, w = 1, t = w, turn = 0): Brush => {
+    b = brush;
+    x = atX;
+    z = atZ;
+    wide = w;
+    tall = t;
+    s = Math.sin(turn);
+    c = Math.cos(turn);
+    return placed;
+  };
+}
 /** What moves in the picture of a table, with the moments of the view in 3D: `told` is in seconds, and -1 before. */
 export interface FlatView extends Pick<TableView, 'time' | 'pace' | 'ball' | 'step' | 'since' | 'told' | 'on' | 'age' | 'left' | 'riding'> {
   /** 1 when the part has just been hit, then down to 0. */
   hit(id: string): number;
+  /** The room is beside the table, and not over the arch. */
+  wide: boolean;
   /** Place of the thing that carries the ball, from 0 at the start of its rail to 1 at its end. */
   carrier: number;
 }
@@ -78,12 +108,18 @@ export interface FlatTable {
   trail: Color;
   /** A ride whose place `carrier` follows, and the seconds that the thing needs to come back empty. */
   carries?: { readonly rail: string; readonly back: number };
+  /** Strips along a ramp, in the place of its colour, and the light of each one: 1 for all of it. */
+  stripes?: { readonly colors: readonly Color[]; share(view: FlatView, strip: number): number };
+  /** A flipper of the table's own, in the place of the plain one. */
+  paddle?(b: Brush, f: Flipper): void;
   /** Beyond the arch: never over the floor. */
   behind?(b: Brush, view: FlatView): void;
   /** Painted on the floor. */
   ground?(b: Brush): void;
   /** Over the parts, under the ball. */
   things?(b: Brush, view: FlatView): void;
+  /** Over the ball that comes down a ramp. */
+  roofs?(b: Brush, view: FlatView): void;
 }
 
 /** For a table that nobody has drawn yet; the others change what they need. */
