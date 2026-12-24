@@ -66,6 +66,8 @@ export interface Clock {
   most?: number;
   /** One sentence for the end, instead of a rank. */
   end?: { readonly inTime: Text; readonly over: Text };
+  /** What takes the place of these members at the easy level. */
+  easy?: Partial<Pick<Clock, 'penalty' | 'hint'>>;
 }
 
 /**
@@ -73,7 +75,7 @@ export interface Clock {
  * members below them. A move without any of these is played with the plain control: the slots of the question, or one button.
  */
 export interface Move {
-  kind: 'combine' | 'set' | 'code' | 'look' | 'move' | 'listen';
+  kind: 'combine' | 'set' | 'code' | 'look' | 'move' | 'listen' | 'shadow';
   gesture?: string;
   parts?: string[];
   /** For `set`: `{ turns }`, one to six turns of a wheel, a crank or a key. */
@@ -100,6 +102,12 @@ export interface Move {
   weighs?: { full: number; of: Record<string, number> };
   /** For a question in `dials`: discs or handles that a finger turns, in the place of the drums. The icons are those of the options, or of the slots. */
   control?: 'discs' | 'taps';
+  /** For `shadow`: which shadow of the title has to be made. */
+  stage?: string;
+  /** Its stage comes with laterGestures.ts, under the name `walls`, and not with the game under the name `shadow`. */
+  waits?: true;
+  /** What takes the place of these members at the easy level. */
+  easy?: Partial<Pick<Move, 'stage'>>;
 }
 
 export type Tone = 'long' | 'short' | 'low' | 'middle' | 'high';
@@ -158,7 +166,9 @@ export interface Step {
   hints?: [Text, Text, Text];
   sign?: Sign;
   /** What takes the place of these members at the easy level: a shorter way to the same end. */
-  easy?: Partial<Pick<Step, 'ask' | 'hints' | 'wrong'>>;
+  easy?: Partial<Pick<Step, 'ask' | 'hints' | 'wrong' | 'reply' | 'gives'>>;
+  /** Not there at the easy level, nor what it alone gives: nothing asks for them there. */
+  hard?: true;
 }
 
 export type Sign = 'leaf' | 'star' | 'boat' | 'key' | 'moon' | 'fish' | 'bell' | 'cloud';

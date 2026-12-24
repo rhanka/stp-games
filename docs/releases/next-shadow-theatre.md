@@ -1,0 +1,3 @@
+What changes: a new escape game, Le théâtre des ombres (The Shadow Theatre), for 7 to 14: five walls of shadows to fill, and Filoche, the great shadow of the theatre, to find. The easy level is shorter, and nothing there costs a minute; the other one has more steps and a wall with two lamps.
+To see in the browser: open Le théâtre des ombres from the escape games, press Jouer, touch La lampe, then La toile: turn the two things and slide the lamp until the outline is filled. The words under the wall say the same without the picture.
+Saved data: the round of the new game is kept on the device like those of the other escape games; nothing else changes.

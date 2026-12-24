@@ -1,0 +1,2717 @@
+{
+  "format": 1,
+  "id": "theatre-des-ombres",
+  "version": 1,
+  "kind": "escape",
+  "title": {
+    "fr": "Le théâtre des ombres",
+    "en": "The Shadow Theatre"
+  },
+  "goal": {
+    "fr": "Fais des ombres sur le mur, et retrouve Filoche.",
+    "en": "Make shadows on the wall, and find Filoche."
+  },
+  "age": 7,
+  "minutes": 45,
+  "players": 1,
+  "people": [
+    {
+      "id": "ombeline",
+      "name": {
+        "fr": "Ombeline",
+        "en": "Ombeline"
+      },
+      "text": {
+        "fr": "Elle dirige le théâtre. Elle parle par le tuyau.",
+        "en": "She runs the theatre. She speaks through the pipe."
+      }
+    },
+    {
+      "id": "filoche-ombre",
+      "name": {
+        "fr": "Filoche",
+        "en": "Filoche"
+      },
+      "text": {
+        "fr": "La grande ombre du théâtre.",
+        "en": "The great shadow of the theatre."
+      }
+    }
+  ],
+  "quests": [
+    {
+      "id": "q-cle",
+      "name": {
+        "fr": "Fais une ombre, puis ouvre l’armoire.",
+        "en": "Make a shadow, then open the cupboard."
+      },
+      "text": {
+        "fr": "Ombeline a la clé.",
+        "en": "Ombeline has the key."
+      },
+      "done": [
+        "armoire"
+      ]
+    },
+    {
+      "id": "q-derriere",
+      "name": {
+        "fr": "Passe derrière l’écran.",
+        "en": "Go behind the screen."
+      },
+      "text": {
+        "fr": "Une ombre peut le tirer.",
+        "en": "A shadow can pull it."
+      },
+      "start": [
+        "armoire"
+      ],
+      "done": [
+        "ombre-bateau"
+      ]
+    },
+    {
+      "id": "q-mot",
+      "name": {
+        "fr": "Trouve qui cache Filoche.",
+        "en": "Find who is hiding Filoche."
+      },
+      "text": {
+        "fr": "Le cygne sait écrire.",
+        "en": "The swan can write."
+      },
+      "start": [
+        "ombre-bateau"
+      ],
+      "done": [
+        "mot"
+      ]
+    },
+    {
+      "id": "q-lumiere",
+      "name": {
+        "fr": "Fais une grande lumière.",
+        "en": "Make a great light."
+      },
+      "text": {
+        "fr": "Il faut un décor et une lampe.",
+        "en": "It takes scenery and a lamp."
+      },
+      "start": [
+        "mot"
+      ],
+      "done": [
+        "ombre-soleil"
+      ]
+    }
+  ],
+  "chapters": [
+    {
+      "id": "nuit",
+      "title": {
+        "fr": "La nuit tombe",
+        "en": "Night Falls"
+      }
+    },
+    {
+      "id": "theatre",
+      "title": {
+        "fr": "Le théâtre vide",
+        "en": "The Empty Theatre"
+      },
+      "roam": true
+    },
+    {
+      "id": "retour",
+      "title": {
+        "fr": "Un autre rôle",
+        "en": "Another Part"
+      }
+    }
+  ],
+  "start": "place",
+  "facts": {
+    "cle": {
+      "type": "thing",
+      "name": {
+        "fr": "La clé",
+        "en": "The key"
+      },
+      "text": {
+        "fr": "Une petite clé dorée, avec un masque au bout.",
+        "en": "A small golden key, with a mask at its end."
+      }
+    },
+    "pancarte": {
+      "type": "thing",
+      "name": {
+        "fr": "La pancarte",
+        "en": "The sign"
+      },
+      "text": {
+        "fr": "Un bâton droit, avec un carré en haut.",
+        "en": "A straight stick, with a square at the top."
+      }
+    },
+    "parapluie": {
+      "type": "thing",
+      "name": {
+        "fr": "Le parapluie",
+        "en": "The umbrella"
+      },
+      "text": {
+        "fr": "Il est fermé. Il est pointu en haut.",
+        "en": "It is closed. It is pointed at the top."
+      }
+    },
+    "canne": {
+      "type": "thing",
+      "name": {
+        "fr": "La canne",
+        "en": "The cane"
+      },
+      "text": {
+        "fr": "Son bout est rond et courbe.",
+        "en": "Its end is round and curved."
+      }
+    },
+    "manivelle": {
+      "type": "thing",
+      "name": {
+        "fr": "La manivelle",
+        "en": "The crank"
+      },
+      "text": {
+        "fr": "Une manivelle de fer. Son bout est carré.",
+        "en": "An iron crank. Its end is square."
+      }
+    },
+    "verre-rouge": {
+      "type": "thing",
+      "name": {
+        "fr": "Le verre rouge",
+        "en": "The red glass"
+      },
+      "text": {
+        "fr": "Un verre rond, pour une lampe.",
+        "en": "A round glass, for a lamp."
+      }
+    },
+    "verre-bleu": {
+      "type": "thing",
+      "name": {
+        "fr": "Le verre bleu",
+        "en": "The blue glass"
+      },
+      "text": {
+        "fr": "Un verre rond, pour une lampe.",
+        "en": "A round glass, for a lamp."
+      }
+    },
+    "ampoule": {
+      "type": "thing",
+      "name": {
+        "fr": "L’ampoule dorée",
+        "en": "The golden bulb"
+      },
+      "text": {
+        "fr": "Elle est grosse. Elle attend une lampe.",
+        "en": "It is big. It is waiting for a lamp."
+      }
+    },
+    "vu-ronds": {
+      "type": "clue",
+      "name": {
+        "fr": "Les coups du tuyau",
+        "en": "The knocks in the pipe"
+      },
+      "text": {
+        "fr": "Les ronds, de gauche à droite : grand, petit, petit, grand, petit. Ombeline dit : « Fais la même suite, du dernier rond au premier. »",
+        "en": "The circles, from left to right: large, small, small, large, small. Ombeline says: “Make the same row, from the last circle to the first.”"
+      },
+      "easy": {
+        "text": {
+          "fr": "Les ronds, de gauche à droite : grand, petit, petit, grand. Ombeline dit : « Fais pareil. »",
+          "en": "The circles, from left to right: large, small, small, large. Ombeline says: “Do the same.”"
+        }
+      }
+    },
+    "regle-rideau": {
+      "type": "clue",
+      "name": {
+        "fr": "La règle du rideau",
+        "en": "The rule of the curtain"
+      },
+      "text": {
+        "fr": "« Nous avons toujours le même rideau. À chaque trou, je couds une pièce. Je n’en enlève jamais. »",
+        "en": "“We always have the same curtain. For each hole, I sew on a patch. I never take one off.”"
+      },
+      "by": "ombeline"
+    },
+    "regle-roue": {
+      "type": "clue",
+      "name": {
+        "fr": "La règle de la roue",
+        "en": "The rule of the wheel"
+      },
+      "text": {
+        "fr": "« Nos roues étaient rondes. Une seule a cassé. Je l’ai remplacée par une roue carrée, et je l’ai gardée. »",
+        "en": "“Our wheels were round. Only one broke. I put a square wheel in its place, and I kept it.”"
+      },
+      "by": "ombeline",
+      "easy": {
+        "decor": true
+      }
+    },
+    "vaubrume": {
+      "type": "clue",
+      "name": {
+        "fr": "Vaubrume",
+        "en": "Vaubrume"
+      },
+      "text": {
+        "fr": "Le rideau est neuf. La roue avant est ronde. Au premier rang, les enfants rient.",
+        "en": "The curtain is new. The front wheel is round. In the front row, the children are laughing."
+      }
+    },
+    "montcaillou": {
+      "type": "clue",
+      "name": {
+        "fr": "Montcaillou",
+        "en": "Montcaillou"
+      },
+      "text": {
+        "fr": "Le rideau a une pièce. La roue avant est ronde. Au premier rang, un enfant recule sur sa chaise.",
+        "en": "The curtain has one patch. The front wheel is round. In the front row, a child leans back in his chair."
+      }
+    },
+    "sablefin": {
+      "type": "clue",
+      "name": {
+        "fr": "Sablefin",
+        "en": "Sablefin"
+      },
+      "text": {
+        "fr": "Le rideau a deux pièces. La roue avant, toute ronde, vient de casser. Au premier rang, un enfant se cache les yeux.",
+        "en": "The curtain has two patches. The front wheel, a round one, has just broken. In the front row, a child hides her eyes."
+      }
+    },
+    "pre-long": {
+      "type": "clue",
+      "name": {
+        "fr": "Pré-Long",
+        "en": "Pré-Long"
+      },
+      "text": {
+        "fr": "Le rideau a deux pièces. La roue avant est carrée. Au premier rang, une petite fille pleure.",
+        "en": "The curtain has two patches. The front wheel is square. In the front row, a little girl is crying."
+      }
+    },
+    "toits-bleus": {
+      "type": "clue",
+      "name": {
+        "fr": "Toits-Bleus",
+        "en": "Toits-Bleus"
+      },
+      "text": {
+        "fr": "Le rideau a trois pièces. La roue avant est carrée. Le premier rang est vide.",
+        "en": "The curtain has three patches. The front wheel is square. The front row is empty."
+      }
+    },
+    "vu-panneau": {
+      "type": "clue",
+      "name": {
+        "fr": "Le panneau des cordes",
+        "en": "The notice about the ropes"
+      },
+      "text": {
+        "fr": "« Le décor descend quand il reste 5 sacs. Corde 1 : le rideau. Ne pas lâcher. »",
+        "en": "“The scenery comes down when 5 bags are left. Rope 1: the curtain. Do not let go.”"
+      },
+      "easy": {
+        "text": {
+          "fr": "« Le décor descend quand il reste 1 sac. Corde 1 : le rideau. Ne pas lâcher. »",
+          "en": "“The scenery comes down when 1 bag is left. Rope 1: the curtain. Do not let go.”"
+        }
+      }
+    },
+    "vu-sacs": {
+      "type": "clue",
+      "name": {
+        "fr": "Les sacs de sable",
+        "en": "The sandbags"
+      },
+      "text": {
+        "fr": "La corde 1 tient un sac. La corde 2 en tient deux. La corde 3 en tient trois. La corde 4 en tient quatre.",
+        "en": "Rope 1 holds one bag. Rope 2 holds two. Rope 3 holds three. Rope 4 holds four."
+      },
+      "easy": {
+        "text": {
+          "fr": "La corde 1 tient un sac. La corde 2 en tient deux. La corde 3 en tient trois.",
+          "en": "Rope 1 holds one bag. Rope 2 holds two. Rope 3 holds three."
+        }
+      }
+    },
+    "vu-phrases": {
+      "type": "clue",
+      "name": {
+        "fr": "Les phrases de la loge",
+        "en": "The words in the dressing room"
+      },
+      "text": {
+        "fr": "« Le loup est juste à gauche de la lune. Le roi est au bord, et pas à côté du loup. Le pirate est à droite de la lune. »",
+        "en": "“The wolf is just left of the moon. The king is at one end, and not beside the wolf. The pirate is to the right of the moon.”"
+      },
+      "easy": {
+        "text": {
+          "fr": "« Le loup n’est pas au bord. La lune est à droite du loup. »",
+          "en": "“The wolf is not at either end. The moon is to the right of the wolf.”"
+        }
+      }
+    },
+    "vu-crochet": {
+      "type": "clue",
+      "name": {
+        "fr": "Le crochet de Filoche",
+        "en": "Filoche’s hook"
+      },
+      "text": {
+        "fr": "Filoche n’a qu’un seul costume : un monstre.",
+        "en": "Filoche has only one costume: a monster."
+      },
+      "decor": true
+    },
+    "mot-scene": {
+      "type": "clue",
+      "name": {
+        "fr": "Le mot sur l’écran",
+        "en": "The word on the screen"
+      },
+      "text": {
+        "fr": "Depuis la scène, on lit : IOT. L’écran est fin. On voit les lettres des deux côtés.",
+        "en": "From the stage, it reads: UOY. The screen is thin. The letters show on both sides."
+      }
+    },
+    "mot-derriere": {
+      "type": "clue",
+      "name": {
+        "fr": "Le mot, vu de derrière",
+        "en": "The word from behind"
+      },
+      "text": {
+        "fr": "Depuis derrière, les mêmes lettres se lisent dans l’autre sens.",
+        "en": "From behind, the same letters read the other way round."
+      }
+    },
+    "carnet": {
+      "type": "clue",
+      "name": {
+        "fr": "Le carnet de Filoche",
+        "en": "Filoche’s notebook"
+      },
+      "text": {
+        "fr": "« La roue venait de casser. Dans la ville suivante, j’ai caché quelque chose derrière l’affiche. »",
+        "en": "“The wheel had just broken. In the next town, I hid something behind the poster.”"
+      }
+    },
+    "vu-cadran": {
+      "type": "clue",
+      "name": {
+        "fr": "Le cadran solaire",
+        "en": "The sundial"
+      },
+      "text": {
+        "fr": "L’ombre est sur le 6. Dessous : « Je ne connais pas l’heure d’été. En été, ajoute une heure. »",
+        "en": "The shadow is on the 6. Below: “I do not know summer time. In summer, add one hour.”"
+      }
+    },
+    "vu-fete": {
+      "type": "clue",
+      "name": {
+        "fr": "L’affiche neuve",
+        "en": "The new poster"
+      },
+      "text": {
+        "fr": "« Ce soir, fête de l’été ! »",
+        "en": "“Tonight, summer party!”"
+      }
+    }
+  },
+  "bag": [],
+  "scenes": [
+    {
+      "id": "place",
+      "chapter": "nuit",
+      "picture": "charrette",
+      "alt": {
+        "fr": "La nuit, sur une place. Un petit théâtre est déplié sur sa charrette. Une seule lampe brille.",
+        "en": "Night, on a square. A small theatre is unfolded on its cart. A single lamp is shining."
+      },
+      "text": [
+        {
+          "fr": "La nuit tombe. Un petit théâtre est déplié sur sa charrette. Ombeline, la directrice, te parle par un tuyau.",
+          "en": "Night is falling. A small theatre is unfolded on its cart. Ombeline, who runs it, speaks to you through a pipe."
+        },
+        {
+          "by": "ombeline",
+          "fr": "« Filoche a disparu ! C’est ma grande ombre. Aide-moi : touche la lampe. Rien ne presse. »",
+          "en": "“Filoche is gone! She is my great shadow. Help me: touch the lamp. There is no hurry.”"
+        }
+      ],
+      "steps": [
+        {
+          "id": "lampe",
+          "label": {
+            "fr": "La lampe",
+            "en": "The lamp"
+          },
+          "to": "scene"
+        }
+      ]
+    },
+    {
+      "id": "scene",
+      "chapter": "theatre",
+      "name": {
+        "fr": "La scène",
+        "en": "The stage"
+      },
+      "picture": "scene",
+      "alt": {
+        "fr": "Un mur blanc, une toile avec un contour, un tuyau de cuivre et une ardoise.",
+        "en": "A white wall, a cloth with an outline, a copper pipe and a slate."
+      },
+      "text": [
+        {
+          "unless": [
+            "ombre-elephant"
+          ],
+          "fr": "La lampe s’allume. Ton ombre te suit. Elle bouge un peu après toi.",
+          "en": "The lamp lights up. Your shadow follows you. It moves a little after you."
+        },
+        {
+          "unless": [
+            "ombre-elephant"
+          ],
+          "fr": "Sur le mur, il y a un mot : « Je ne joue plus. » Une toile descend, avec un contour.",
+          "en": "There is a note on the wall: “I am not playing any more.” A cloth comes down, with an outline."
+        },
+        {
+          "when": [
+            "ombre-elephant"
+          ],
+          "unless": [
+            "ombre-bateau"
+          ],
+          "fr": "Une nouvelle toile est descendue. Il manque quelque chose devant la lampe.",
+          "en": "A new cloth has come down. Something is missing in front of the lamp."
+        },
+        {
+          "when": [
+            "ombre-bateau"
+          ],
+          "unless": [
+            "ombre-cygne"
+          ],
+          "fr": "L’écran s’est écarté. On peut passer derrière.",
+          "en": "The screen has moved aside. You can go behind it."
+        },
+        {
+          "when": [
+            "ombre-cygne"
+          ],
+          "fr": "Trois lettres d’ombre restent sur l’écran.",
+          "en": "Three letters of shadow stay on the screen."
+        }
+      ],
+      "steps": [
+        {
+          "id": "ombre-elephant",
+          "label": {
+            "fr": "La toile",
+            "en": "The cloth"
+          },
+          "reply": [
+            {
+              "fr": "L’éléphant bouge ! Avec sa trompe, il lève la barre de la cabine. Puis il montre le tuyau.",
+              "en": "The elephant moves! With its trunk, it lifts the bar of the lamp room. Then it points at the pipe."
+            }
+          ],
+          "hints": [
+            {
+              "fr": "Regarde le contour. Quelle partie ressemble à un bec ?",
+              "en": "Look at the outline. Which part looks like a spout?"
+            },
+            {
+              "fr": "Mets le bec de la théière à gauche.",
+              "en": "Put the spout of the teapot on the left."
+            },
+            {
+              "fr": "Bec à gauche, ficelle à droite, lampe près. La théière fait la tête, le tabouret fait le corps.",
+              "en": "Spout on the left, string on the right, lamp near. The teapot makes the head, the stool makes the body."
+            }
+          ]
+        },
+        {
+          "id": "ombre-bateau",
+          "label": {
+            "fr": "La deuxième toile",
+            "en": "The second cloth"
+          },
+          "needs": [
+            "ombre-elephant",
+            "pancarte",
+            "parapluie",
+            "canne"
+          ],
+          "reply": [
+            {
+              "fr": "Le bateau traverse le mur. Il tire l’écran avec lui. Le passage est ouvert !",
+              "en": "The boat crosses the wall. It pulls the screen along. The way is open!"
+            }
+          ],
+          "hints": [
+            {
+              "fr": "Regarde le vide à côté de la voile.",
+              "en": "Look at the gap beside the sail."
+            },
+            {
+              "fr": "Il faut un bâton droit, avec un carré en haut.",
+              "en": "It takes a straight stick, with a square at the top."
+            },
+            {
+              "fr": "Pose la pancarte. C’est le mât et son drapeau.",
+              "en": "Put the sign there. It is the mast and its flag."
+            }
+          ]
+        },
+        {
+          "id": "ombre-cygne",
+          "label": {
+            "fr": "La troisième toile",
+            "en": "The third cloth"
+          },
+          "needs": [
+            "ombre-bateau",
+            "loge"
+          ],
+          "gives": [
+            "mot-scene"
+          ],
+          "reply": [
+            {
+              "fr": "Le cygne trempe son bec dans l’encre. Il trace trois lettres sur l’écran. On lit : IOT.",
+              "en": "The swan dips its beak in the ink. It draws three letters on the screen. They read: UOY."
+            }
+          ],
+          "hints": [
+            {
+              "fr": "Fais glisser la lampe. Quelle ombre bouge le plus ?",
+              "en": "Slide the lamp. Which shadow moves the most?"
+            },
+            {
+              "fr": "Le long cou doit aller à gauche. Continue vers la droite.",
+              "en": "The long neck must go left. Keep going right."
+            },
+            {
+              "fr": "Mets la lampe à droite, mais pas tout au bout. C’est un cygne.",
+              "en": "Put the lamp on the right, but not at the very end. It is a swan."
+            }
+          ]
+        },
+        {
+          "id": "ecouter",
+          "label": {
+            "fr": "Le tuyau",
+            "en": "The pipe"
+          },
+          "needs": [
+            "ombre-elephant"
+          ],
+          "locked": {
+            "fr": "Le tuyau est silencieux. Regarde d’abord la toile.",
+            "en": "The pipe is silent. Look at the cloth first."
+          },
+          "gives": [
+            "vu-ronds"
+          ],
+          "reply": [
+            {
+              "by": "ombeline",
+              "fr": "« J’ai la clé de l’armoire. Je te l’envoie si tu connais notre signal. » Elle frappe. Chaque coup laisse un rond sur le tuyau.",
+              "en": "“I have the key of the cupboard. I will send it if you know our signal.” She knocks. Each knock leaves a circle on the pipe."
+            }
+          ]
+        },
+        {
+          "id": "coups",
+          "label": {
+            "fr": "Répondre dans le tuyau",
+            "en": "Answer in the pipe"
+          },
+          "needs": [
+            "vu-ronds"
+          ],
+          "gives": [
+            "cle"
+          ],
+          "ask": {
+            "rules": [
+              {
+                "clues": [
+                  "vu-ronds"
+                ],
+                "is": {
+                  "coup-1": "petit-rond",
+                  "coup-2": "grand-rond",
+                  "coup-3": "petit-rond",
+                  "coup-4": "petit-rond",
+                  "coup-5": "grand-rond"
+                },
+                "text": {
+                  "fr": "Ce n’est pas ça. Pars du dernier rond du tuyau.",
+                  "en": "That is not it. Start from the last circle on the pipe."
+                }
+              }
+            ],
+            "look": "beats",
+            "text": {
+              "fr": "Pose tes ronds, un par un. Rien ne presse.",
+              "en": "Place your circles, one by one. There is no hurry."
+            },
+            "slots": [
+              {
+                "id": "coup-1"
+              },
+              {
+                "id": "coup-2"
+              },
+              {
+                "id": "coup-3"
+              },
+              {
+                "id": "coup-4"
+              },
+              {
+                "id": "coup-5"
+              }
+            ],
+            "options": [
+              "grand-rond",
+              "petit-rond"
+            ],
+            "words": {
+              "grand-rond": {
+                "fr": "Grand rond",
+                "en": "Large circle"
+              },
+              "petit-rond": {
+                "fr": "Petit rond",
+                "en": "Small circle"
+              }
+            },
+            "answer": {
+              "coup-1": "petit-rond",
+              "coup-2": "grand-rond",
+              "coup-3": "petit-rond",
+              "coup-4": "petit-rond",
+              "coup-5": "grand-rond"
+            },
+            "from": [
+              "vu-ronds"
+            ]
+          },
+          "reply": [
+            {
+              "by": "ombeline",
+              "fr": "« C’est toi ! » Une petite clé descend dans le tuyau.",
+              "en": "“It is you!” A small key comes down the pipe."
+            }
+          ],
+          "wrong": {
+            "fr": "Ce n’est pas ça. Les ronds sont encore sur le tuyau.",
+            "en": "That is not it. The circles are still on the pipe."
+          },
+          "hints": [
+            {
+              "fr": "Regarde les ronds sur le tuyau.",
+              "en": "Look at the circles on the pipe."
+            },
+            {
+              "fr": "Pars du dernier rond.",
+              "en": "Start from the last circle."
+            },
+            {
+              "fr": "Petit, grand, petit, petit, grand : c’est la suite, du dernier rond au premier.",
+              "en": "Small, large, small, small, large: it is the row, from the last circle to the first."
+            }
+          ],
+          "easy": {
+            "ask": {
+              "rules": [
+                {
+                  "clues": [
+                    "vu-ronds"
+                  ],
+                  "is": {
+                    "coup-1": "grand-rond",
+                    "coup-2": "petit-rond",
+                    "coup-3": "petit-rond",
+                    "coup-4": "grand-rond"
+                  },
+                  "text": {
+                    "fr": "Ce n’est pas ça. Regarde les ronds du tuyau.",
+                    "en": "That is not it. Look at the circles on the pipe."
+                  }
+                }
+              ],
+              "look": "beats",
+              "text": {
+                "fr": "Pose tes ronds, un par un. Rien ne presse.",
+                "en": "Place your circles, one by one. There is no hurry."
+              },
+              "slots": [
+                {
+                  "id": "coup-1"
+                },
+                {
+                  "id": "coup-2"
+                },
+                {
+                  "id": "coup-3"
+                },
+                {
+                  "id": "coup-4"
+                }
+              ],
+              "options": [
+                "grand-rond",
+                "petit-rond"
+              ],
+              "words": {
+                "grand-rond": {
+                  "fr": "Grand rond",
+                  "en": "Large circle"
+                },
+                "petit-rond": {
+                  "fr": "Petit rond",
+                  "en": "Small circle"
+                }
+              },
+              "answer": {
+                "coup-1": "grand-rond",
+                "coup-2": "petit-rond",
+                "coup-3": "petit-rond",
+                "coup-4": "grand-rond"
+              },
+              "from": [
+                "vu-ronds"
+              ]
+            },
+            "hints": [
+              {
+                "fr": "Regarde les ronds sur le tuyau.",
+                "en": "Look at the circles on the pipe."
+              },
+              {
+                "fr": "Pose les mêmes ronds, dans le même ordre.",
+                "en": "Place the same circles, in the same order."
+              },
+              {
+                "fr": "Grand, petit, petit, grand : c’est la même suite.",
+                "en": "Large, small, small, large: it is the same row."
+              }
+            ]
+          }
+        },
+        {
+          "id": "mot",
+          "label": {
+            "fr": "L’ardoise",
+            "en": "The slate"
+          },
+          "needs": [
+            "ombre-cygne"
+          ],
+          "locked": {
+            "fr": "L’ardoise est vide. Trois cases attendent.",
+            "en": "The slate is empty. Three boxes are waiting."
+          },
+          "ask": {
+            "look": "dials",
+            "text": {
+              "fr": "Qui cache Filoche ? Écris le mot.",
+              "en": "Who is hiding Filoche? Write the word."
+            },
+            "slots": [
+              {
+                "id": "lettre-1",
+                "label": {
+                  "fr": "1",
+                  "en": "1"
+                }
+              },
+              {
+                "id": "lettre-2",
+                "label": {
+                  "fr": "2",
+                  "en": "2"
+                }
+              },
+              {
+                "id": "lettre-3",
+                "label": {
+                  "fr": "3",
+                  "en": "3"
+                }
+              }
+            ],
+            "options": [
+              "i",
+              "o",
+              "t"
+            ],
+            "words": {
+              "i": {
+                "fr": "I",
+                "en": "U"
+              },
+              "o": {
+                "fr": "O",
+                "en": "O"
+              },
+              "t": {
+                "fr": "T",
+                "en": "Y"
+              }
+            },
+            "answer": {
+              "lettre-1": "t",
+              "lettre-2": "o",
+              "lettre-3": "i"
+            },
+            "from": [
+              "mot-scene",
+              "mot-derriere"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "mot-scene",
+                  "mot-derriere"
+                ],
+                "is": {
+                  "lettre-1": "t",
+                  "lettre-2": "o",
+                  "lettre-3": "i"
+                },
+                "text": {
+                  "fr": "Ce mot ne veut rien dire. Lis comme derrière l’écran.",
+                  "en": "That word means nothing. Read as if you were behind the screen."
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "« Toi… » Filoche est donc tout près de toi ! Il fait trop sombre pour la voir. Il faut une grande lumière.",
+              "en": "“You…” So Filoche is very near you! It is too dark to see her. It takes a great light."
+            }
+          ],
+          "wrong": {
+            "fr": "Ce mot ne veut rien dire, de ce côté.",
+            "en": "That word means nothing, on this side."
+          },
+          "hints": [
+            {
+              "fr": "Les lettres sont à l’envers.",
+              "en": "The letters are the wrong way round."
+            },
+            {
+              "fr": "Passe derrière l’écran, et lis encore.",
+              "en": "Go behind the screen, and read again."
+            },
+            {
+              "fr": "Le mot est TOI : derrière l’écran, IOT se lit dans l’autre sens.",
+              "en": "The word is YOU: behind the screen, UOY reads the other way."
+            }
+          ]
+        },
+        {
+          "id": "ramasser-carnet",
+          "hard": true,
+          "label": {
+            "fr": "Le carnet tombé",
+            "en": "The fallen notebook"
+          },
+          "needs": [
+            "ombre-cygne"
+          ],
+          "gives": [
+            "carnet"
+          ],
+          "reply": [
+            {
+              "fr": "C’est le carnet de Filoche. Une seule page se lit.",
+              "en": "It is Filoche’s notebook. Only one page can be read."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reserve",
+      "chapter": "theatre",
+      "name": {
+        "fr": "La réserve",
+        "en": "The store"
+      },
+      "picture": "reserve",
+      "alt": {
+        "fr": "Une armoire à masques, un mur vide avec une étiquette, et des affiches par terre.",
+        "en": "A cupboard with masks, an empty wall with a label, and posters on the floor."
+      },
+      "text": [
+        {
+          "unless": [
+            "affiches"
+          ],
+          "fr": "Des objets partout. Des affiches sont tombées par terre.",
+          "en": "Things everywhere. Posters have fallen on the floor."
+        },
+        {
+          "when": [
+            "affiches"
+          ],
+          "fr": "Les affiches sont au mur, dans l’ordre du voyage.",
+          "en": "The posters are on the wall, in the order of the journey."
+        }
+      ],
+      "steps": [
+        {
+          "id": "armoire",
+          "label": {
+            "fr": "L’armoire",
+            "en": "The cupboard"
+          },
+          "uses": [
+            "cle"
+          ],
+          "gives": [
+            "pancarte",
+            "parapluie",
+            "canne"
+          ],
+          "reply": [
+            {
+              "fr": "L’armoire s’ouvre. Tu prends une pancarte, un parapluie et une canne.",
+              "en": "The cupboard opens. You take a sign, an umbrella and a cane."
+            }
+          ],
+          "wrong": {
+            "fr": "L’armoire est fermée à clé.",
+            "en": "The cupboard is locked."
+          },
+          "hints": [
+            {
+              "fr": "Il faut une clé.",
+              "en": "It takes a key."
+            },
+            {
+              "fr": "Ombeline a la clé. Écoute le tuyau, sur la scène.",
+              "en": "Ombeline has the key. Listen to the pipe, on the stage."
+            },
+            {
+              "fr": "Réponds dans le tuyau, puis mets la clé dans l’armoire : c’est la seule serrure.",
+              "en": "Answer in the pipe, then put the key in the cupboard: it is the only lock."
+            }
+          ]
+        },
+        {
+          "id": "tas",
+          "label": {
+            "fr": "Les affiches par terre",
+            "en": "The posters on the floor"
+          },
+          "gives": [
+            "vaubrume",
+            "montcaillou",
+            "sablefin",
+            "toits-bleus"
+          ],
+          "reply": [
+            {
+              "fr": "Une affiche pour chaque ville. Filoche est sur chacune. Elle porte un chapeau à plume.",
+              "en": "One poster for each town. Filoche is on each of them. She wears a hat with a feather."
+            }
+          ]
+        },
+        {
+          "id": "sous-armoire",
+          "hard": true,
+          "label": {
+            "fr": "Un coin de papier",
+            "en": "A corner of paper"
+          },
+          "gives": [
+            "pre-long"
+          ],
+          "reply": [
+            {
+              "fr": "Une affiche a glissé sous l’armoire. Tu la tires.",
+              "en": "A poster has slipped under the cupboard. You pull it out."
+            }
+          ]
+        },
+        {
+          "id": "etiquette",
+          "label": {
+            "fr": "L’étiquette du mur",
+            "en": "The label on the wall"
+          },
+          "gives": [
+            "regle-rideau",
+            "regle-roue"
+          ],
+          "reply": [
+            {
+              "fr": "« De la plus ancienne à la plus récente. » Dessous, Ombeline a écrit deux règles.",
+              "en": "“From the oldest to the latest.” Below, Ombeline has written two rules."
+            }
+          ]
+        },
+        {
+          "id": "affiches",
+          "label": {
+            "fr": "Accrocher les affiches",
+            "en": "Hang the posters"
+          },
+          "needs": [
+            "tas",
+            "pre-long",
+            "etiquette"
+          ],
+          "locked": {
+            "fr": "Il faut d’abord toutes les affiches, et l’étiquette. Cherche bien par terre.",
+            "en": "You need all the posters first, and the label. Look well on the floor."
+          },
+          "gives": [
+            "manivelle"
+          ],
+          "ask": {
+            "look": "order",
+            "text": {
+              "fr": "Dans quel ordre ? De la plus ancienne à la plus récente.",
+              "en": "In which order? From the oldest to the latest."
+            },
+            "slots": [
+              {
+                "id": "premiere",
+                "label": {
+                  "fr": "1 : la plus ancienne",
+                  "en": "1: the oldest"
+                }
+              },
+              {
+                "id": "deuxieme",
+                "label": {
+                  "fr": "2",
+                  "en": "2"
+                }
+              },
+              {
+                "id": "troisieme",
+                "label": {
+                  "fr": "3",
+                  "en": "3"
+                }
+              },
+              {
+                "id": "quatrieme",
+                "label": {
+                  "fr": "4",
+                  "en": "4"
+                }
+              },
+              {
+                "id": "cinquieme",
+                "label": {
+                  "fr": "5 : la plus récente",
+                  "en": "5: the latest"
+                }
+              }
+            ],
+            "options": [
+              "toits-bleus",
+              "montcaillou",
+              "pre-long",
+              "vaubrume",
+              "sablefin"
+            ],
+            "once": true,
+            "answer": {
+              "premiere": "vaubrume",
+              "deuxieme": "montcaillou",
+              "troisieme": "sablefin",
+              "quatrieme": "pre-long",
+              "cinquieme": "toits-bleus"
+            },
+            "from": [
+              "regle-rideau",
+              "regle-roue",
+              "vaubrume",
+              "montcaillou",
+              "sablefin",
+              "pre-long",
+              "toits-bleus"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "regle-rideau",
+                  "vaubrume",
+                  "montcaillou"
+                ],
+                "text": {
+                  "fr": "Un rideau ne se découd pas tout seul. Compte les pièces.",
+                  "en": "A curtain does not mend itself. Count the patches."
+                },
+                "before": [
+                  "vaubrume",
+                  "montcaillou"
+                ]
+              },
+              {
+                "clues": [
+                  "regle-rideau",
+                  "montcaillou",
+                  "sablefin"
+                ],
+                "text": {
+                  "fr": "Un rideau ne se découd pas tout seul. Compte les pièces.",
+                  "en": "A curtain does not mend itself. Count the patches."
+                },
+                "before": [
+                  "montcaillou",
+                  "sablefin"
+                ]
+              },
+              {
+                "clues": [
+                  "regle-roue",
+                  "sablefin",
+                  "pre-long"
+                ],
+                "text": {
+                  "fr": "Regarde la roue. Celle qui casse est encore ronde.",
+                  "en": "Look at the wheel. The one that breaks is still round."
+                },
+                "before": [
+                  "sablefin",
+                  "pre-long"
+                ]
+              },
+              {
+                "clues": [
+                  "regle-rideau",
+                  "pre-long",
+                  "toits-bleus"
+                ],
+                "text": {
+                  "fr": "Un rideau ne se découd pas tout seul. Compte les pièces.",
+                  "en": "A curtain does not mend itself. Count the patches."
+                },
+                "before": [
+                  "pre-long",
+                  "toits-bleus"
+                ]
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Clac ! Une fente s’ouvre dans le mur. Une manivelle tombe. Plus Filoche fait peur, plus le premier rang se vide.",
+              "en": "Click! A slot opens in the wall. A crank falls out. The more Filoche frightens, the emptier the front row."
+            }
+          ],
+          "wrong": {
+            "fr": "Le mur ne bouge pas. Relis les règles d’Ombeline.",
+            "en": "The wall does not move. Read Ombeline’s rules again."
+          },
+          "hints": [
+            {
+              "fr": "Regarde le rideau de chaque affiche.",
+              "en": "Look at the curtain on each poster."
+            },
+            {
+              "fr": "Il a de plus en plus de pièces. Quand deux rideaux sont pareils, regarde la roue.",
+              "en": "It has more and more patches. When two curtains are alike, look at the wheel."
+            },
+            {
+              "fr": "Vaubrume, Montcaillou, Sablefin, Pré-Long, Toits-Bleus : le rideau s’use, et la roue carrée vient après la ronde.",
+              "en": "Vaubrume, Montcaillou, Sablefin, Pré-Long, Toits-Bleus: the curtain wears out, and the square wheel comes after the round one."
+            }
+          ],
+          "easy": {
+            "ask": {
+              "look": "order",
+              "text": {
+                "fr": "Dans quel ordre ? De la plus ancienne à la plus récente.",
+                "en": "In which order? From the oldest to the latest."
+              },
+              "slots": [
+                {
+                  "id": "premiere",
+                  "label": {
+                    "fr": "1 : la plus ancienne",
+                    "en": "1: the oldest"
+                  }
+                },
+                {
+                  "id": "deuxieme",
+                  "label": {
+                    "fr": "2",
+                    "en": "2"
+                  }
+                },
+                {
+                  "id": "troisieme",
+                  "label": {
+                    "fr": "3",
+                    "en": "3"
+                  }
+                },
+                {
+                  "id": "quatrieme",
+                  "label": {
+                    "fr": "4 : la plus récente",
+                    "en": "4: the latest"
+                  }
+                }
+              ],
+              "options": [
+                "toits-bleus",
+                "montcaillou",
+                "vaubrume",
+                "sablefin"
+              ],
+              "once": true,
+              "answer": {
+                "premiere": "vaubrume",
+                "deuxieme": "montcaillou",
+                "troisieme": "sablefin",
+                "quatrieme": "toits-bleus"
+              },
+              "from": [
+                "regle-rideau",
+                "vaubrume",
+                "montcaillou",
+                "sablefin",
+                "toits-bleus"
+              ],
+              "rules": [
+                {
+                  "clues": [
+                    "regle-rideau",
+                    "vaubrume",
+                    "montcaillou"
+                  ],
+                  "text": {
+                    "fr": "Un rideau ne se découd pas tout seul. Compte les pièces.",
+                    "en": "A curtain does not mend itself. Count the patches."
+                  },
+                  "before": [
+                    "vaubrume",
+                    "montcaillou"
+                  ]
+                },
+                {
+                  "clues": [
+                    "regle-rideau",
+                    "montcaillou",
+                    "sablefin"
+                  ],
+                  "text": {
+                    "fr": "Un rideau ne se découd pas tout seul. Compte les pièces.",
+                    "en": "A curtain does not mend itself. Count the patches."
+                  },
+                  "before": [
+                    "montcaillou",
+                    "sablefin"
+                  ]
+                },
+                {
+                  "clues": [
+                    "regle-rideau",
+                    "sablefin",
+                    "toits-bleus"
+                  ],
+                  "text": {
+                    "fr": "Un rideau ne se découd pas tout seul. Compte les pièces.",
+                    "en": "A curtain does not mend itself. Count the patches."
+                  },
+                  "before": [
+                    "sablefin",
+                    "toits-bleus"
+                  ]
+                }
+              ]
+            },
+            "hints": [
+              {
+                "fr": "Regarde le rideau de chaque affiche.",
+                "en": "Look at the curtain on each poster."
+              },
+              {
+                "fr": "Il a une pièce de plus après chaque accident.",
+                "en": "It has one more patch after each accident."
+              },
+              {
+                "fr": "Vaubrume, Montcaillou, Sablefin, Toits-Bleus : le rideau a zéro, une, deux, puis trois pièces.",
+                "en": "Vaubrume, Montcaillou, Sablefin, Toits-Bleus: the curtain has no patch, then one, two and three."
+              }
+            ]
+          }
+        },
+        {
+          "id": "derriere-affiche",
+          "hard": true,
+          "label": {
+            "fr": "Soulever une affiche",
+            "en": "Lift a poster"
+          },
+          "needs": [
+            "affiches",
+            "carnet"
+          ],
+          "gives": [
+            "verre-bleu"
+          ],
+          "ask": {
+            "look": "pick",
+            "text": {
+              "fr": "Derrière quelle affiche Filoche a-t-elle caché quelque chose ?",
+              "en": "Behind which poster did Filoche hide something?"
+            },
+            "slots": [
+              {
+                "id": "cachette"
+              }
+            ],
+            "options": [
+              "vaubrume",
+              "montcaillou",
+              "sablefin",
+              "pre-long",
+              "toits-bleus"
+            ],
+            "answer": {
+              "cachette": "pre-long"
+            },
+            "from": [
+              "carnet",
+              "sablefin",
+              "pre-long"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "carnet",
+                  "sablefin",
+                  "pre-long"
+                ],
+                "is": {
+                  "cachette": "pre-long"
+                },
+                "text": {
+                  "fr": "Rien derrière celle-ci. Où la roue a-t-elle cassé ? Et après ?",
+                  "en": "Nothing behind this one. Where did the wheel break? And then?"
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Un verre bleu est collé derrière. Tu le décolles doucement.",
+              "en": "A blue glass is stuck behind it. You peel it off gently."
+            }
+          ],
+          "wrong": {
+            "fr": "Rien derrière celle-ci. Relis le carnet.",
+            "en": "Nothing behind this one. Read the notebook again."
+          },
+          "hints": [
+            {
+              "fr": "Dans quelle ville la roue a-t-elle cassé ?",
+              "en": "In which town did the wheel break?"
+            },
+            {
+              "fr": "C’est à Sablefin. Quelle affiche vient juste après ?",
+              "en": "It is Sablefin. Which poster comes just after?"
+            },
+            {
+              "fr": "Pré-Long : c’est la ville qui suit Sablefin.",
+              "en": "Pré-Long: it is the town that follows Sablefin."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cabine",
+      "chapter": "theatre",
+      "name": {
+        "fr": "La cabine des lampes",
+        "en": "The lamp room"
+      },
+      "needs": [
+        "ombre-elephant"
+      ],
+      "picture": "cabine",
+      "alt": {
+        "fr": "Une petite pièce. Des cordes tiennent des sacs de sable. Une grande roue, deux lampes et une fenêtre.",
+        "en": "A small room. Ropes hold sandbags. A large wheel, two lamps and a window."
+      },
+      "text": [
+        {
+          "unless": [
+            "poulies"
+          ],
+          "fr": "Des cordes tiennent des sacs de sable. Une grande roue attend sa manivelle.",
+          "en": "Ropes hold sandbags. A large wheel is waiting for its crank."
+        },
+        {
+          "when": [
+            "poulies"
+          ],
+          "fr": "Le décor est descendu. La grande roue ne bouge plus.",
+          "en": "The scenery is down. The large wheel is still."
+        }
+      ],
+      "steps": [
+        {
+          "id": "panneau",
+          "label": {
+            "fr": "Le panneau",
+            "en": "The notice"
+          },
+          "gives": [
+            "vu-panneau"
+          ]
+        },
+        {
+          "id": "sacs",
+          "label": {
+            "fr": "Les sacs",
+            "en": "The bags"
+          },
+          "gives": [
+            "vu-sacs"
+          ]
+        },
+        {
+          "id": "roue",
+          "label": {
+            "fr": "La grande roue",
+            "en": "The large wheel"
+          },
+          "uses": [
+            "manivelle"
+          ],
+          "reply": [
+            {
+              "fr": "La manivelle entre dans la roue. Tu peux choisir les cordes.",
+              "en": "The crank fits the wheel. You can choose the ropes."
+            }
+          ],
+          "wrong": {
+            "fr": "La roue a un trou carré. Il faut une manivelle.",
+            "en": "The wheel has a square hole. It takes a crank."
+          },
+          "hints": [
+            {
+              "fr": "La roue a un trou carré.",
+              "en": "The wheel has a square hole."
+            },
+            {
+              "fr": "Il faut une manivelle. Cherche dans la réserve.",
+              "en": "It takes a crank. Look in the store."
+            },
+            {
+              "fr": "Accroche les affiches : la manivelle tombe du mur. Puis apporte-la à la roue.",
+              "en": "Hang the posters: the crank falls from the wall. Then bring it to the wheel."
+            }
+          ]
+        },
+        {
+          "id": "poulies",
+          "label": {
+            "fr": "Lâcher des cordes",
+            "en": "Let ropes go"
+          },
+          "needs": [
+            "roue"
+          ],
+          "ask": {
+            "look": "dials",
+            "text": {
+              "fr": "Quelles cordes lâches-tu ? Il doit rester 5 sacs.",
+              "en": "Which ropes do you let go? 5 bags must be left."
+            },
+            "slots": [
+              {
+                "id": "corde-1",
+                "label": {
+                  "fr": "Corde 1",
+                  "en": "Rope 1"
+                }
+              },
+              {
+                "id": "corde-2",
+                "label": {
+                  "fr": "Corde 2",
+                  "en": "Rope 2"
+                }
+              },
+              {
+                "id": "corde-3",
+                "label": {
+                  "fr": "Corde 3",
+                  "en": "Rope 3"
+                }
+              },
+              {
+                "id": "corde-4",
+                "label": {
+                  "fr": "Corde 4",
+                  "en": "Rope 4"
+                }
+              }
+            ],
+            "options": [
+              "tenue",
+              "lachee"
+            ],
+            "words": {
+              "tenue": {
+                "fr": "tenue",
+                "en": "held"
+              },
+              "lachee": {
+                "fr": "lâchée",
+                "en": "let go"
+              }
+            },
+            "answer": {
+              "corde-1": "tenue",
+              "corde-2": "lachee",
+              "corde-3": "lachee",
+              "corde-4": "tenue"
+            },
+            "from": [
+              "vu-panneau",
+              "vu-sacs"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "vu-panneau"
+                ],
+                "is": {
+                  "corde-1": "tenue"
+                },
+                "text": {
+                  "fr": "Le rideau tombe ! Tu le remontes. La corde 1 ne se lâche pas.",
+                  "en": "The curtain falls! You pull it up again. Rope 1 must be held."
+                }
+              },
+              {
+                "clues": [
+                  "vu-panneau",
+                  "vu-sacs"
+                ],
+                "is": {
+                  "corde-2": "lachee"
+                },
+                "text": {
+                  "fr": "Il doit rester 5 sacs. Compte encore.",
+                  "en": "5 bags must be left. Count again."
+                }
+              },
+              {
+                "clues": [
+                  "vu-panneau",
+                  "vu-sacs"
+                ],
+                "is": {
+                  "corde-3": "lachee"
+                },
+                "text": {
+                  "fr": "Il doit rester 5 sacs. Compte encore.",
+                  "en": "5 bags must be left. Count again."
+                }
+              },
+              {
+                "clues": [
+                  "vu-panneau",
+                  "vu-sacs"
+                ],
+                "is": {
+                  "corde-4": "tenue"
+                },
+                "text": {
+                  "fr": "Il doit rester 5 sacs. Compte encore.",
+                  "en": "5 bags must be left. Count again."
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Le décor descend sur le mur : une moitié de rond, avec des traits tout autour. L’autre moitié manque.",
+              "en": "The scenery comes down on the wall: half a circle, with lines all around. The other half is missing."
+            }
+          ],
+          "wrong": {
+            "fr": "Rien ne descend. Compte les sacs qui restent.",
+            "en": "Nothing comes down. Count the bags that are left."
+          },
+          "hints": [
+            {
+              "fr": "Une corde ne doit pas bouger. Laquelle ?",
+              "en": "One rope must not move. Which one?"
+            },
+            {
+              "fr": "Compte les sacs qui doivent rester.",
+              "en": "Count the bags that must be left."
+            },
+            {
+              "fr": "Lâche les cordes 2 et 3 : il reste un sac et quatre sacs.",
+              "en": "Let go of ropes 2 and 3: one bag and four bags are left."
+            }
+          ],
+          "easy": {
+            "ask": {
+              "look": "dials",
+              "text": {
+                "fr": "Quelles cordes lâches-tu ? Il doit rester 1 sac.",
+                "en": "Which ropes do you let go? 1 bag must be left."
+              },
+              "slots": [
+                {
+                  "id": "corde-1",
+                  "label": {
+                    "fr": "Corde 1",
+                    "en": "Rope 1"
+                  }
+                },
+                {
+                  "id": "corde-2",
+                  "label": {
+                    "fr": "Corde 2",
+                    "en": "Rope 2"
+                  }
+                },
+                {
+                  "id": "corde-3",
+                  "label": {
+                    "fr": "Corde 3",
+                    "en": "Rope 3"
+                  }
+                }
+              ],
+              "options": [
+                "tenue",
+                "lachee"
+              ],
+              "words": {
+                "tenue": {
+                  "fr": "tenue",
+                  "en": "held"
+                },
+                "lachee": {
+                  "fr": "lâchée",
+                  "en": "let go"
+                }
+              },
+              "answer": {
+                "corde-1": "tenue",
+                "corde-2": "lachee",
+                "corde-3": "lachee"
+              },
+              "from": [
+                "vu-panneau",
+                "vu-sacs"
+              ],
+              "rules": [
+                {
+                  "clues": [
+                    "vu-panneau"
+                  ],
+                  "is": {
+                    "corde-1": "tenue"
+                  },
+                  "text": {
+                    "fr": "Le rideau tombe ! Tu le remontes. La corde 1 ne se lâche pas.",
+                    "en": "The curtain falls! You pull it up again. Rope 1 must be held."
+                  }
+                },
+                {
+                  "clues": [
+                    "vu-panneau",
+                    "vu-sacs"
+                  ],
+                  "is": {
+                    "corde-2": "lachee"
+                  },
+                  "text": {
+                    "fr": "Il doit rester 1 sac. Compte encore.",
+                    "en": "1 bag must be left. Count again."
+                  }
+                },
+                {
+                  "clues": [
+                    "vu-panneau",
+                    "vu-sacs"
+                  ],
+                  "is": {
+                    "corde-3": "lachee"
+                  },
+                  "text": {
+                    "fr": "Il doit rester 1 sac. Compte encore.",
+                    "en": "1 bag must be left. Count again."
+                  }
+                }
+              ]
+            },
+            "hints": [
+              {
+                "fr": "Une corde ne doit pas bouger. Laquelle ?",
+                "en": "One rope must not move. Which one?"
+              },
+              {
+                "fr": "Il doit rester un seul sac.",
+                "en": "Only one bag must be left."
+              },
+              {
+                "fr": "Lâche les cordes 2 et 3 : il reste le sac de la corde 1.",
+                "en": "Let go of ropes 2 and 3: the bag of rope 1 is left."
+              }
+            ]
+          }
+        },
+        {
+          "id": "ombre-poisson",
+          "hard": true,
+          "label": {
+            "fr": "Les deux lampes",
+            "en": "The two lamps"
+          },
+          "needs": [
+            "loge",
+            "verre-rouge",
+            "verre-bleu"
+          ],
+          "locked": {
+            "fr": "Deux lampes, et deux trous ronds devant. Il faut deux verres.",
+            "en": "Two lamps, with two round holes in front. It takes two glasses."
+          },
+          "reply": [
+            {
+              "fr": "Le poisson nage vers la fenêtre. D’un coup de queue, il pousse le volet.",
+              "en": "The fish swims to the window. With a flick of its tail, it pushes the shutter."
+            }
+          ],
+          "hints": [
+            {
+              "fr": "Ne regarde que le noir.",
+              "en": "Look at the black only."
+            },
+            {
+              "fr": "L’éventail va contre le mur. L’assiette s’approche, mais pas jusqu’au bout.",
+              "en": "The fan goes against the wall. The plate comes nearer, but not all the way."
+            },
+            {
+              "fr": "L’éventail contre le mur, l’assiette au milieu. C’est un poisson.",
+              "en": "The fan against the wall, the plate half way. It is a fish."
+            }
+          ]
+        },
+        {
+          "id": "cadran",
+          "hard": true,
+          "label": {
+            "fr": "Le cadran, dehors",
+            "en": "The dial, outside"
+          },
+          "needs": [
+            "ombre-poisson"
+          ],
+          "gives": [
+            "vu-cadran"
+          ],
+          "reply": [
+            {
+              "fr": "Le soleil du soir éclaire encore un cadran, sur le mur d’en face.",
+              "en": "The evening sun still lights a dial, on the wall across the street."
+            }
+          ]
+        },
+        {
+          "id": "affiche-neuve",
+          "hard": true,
+          "label": {
+            "fr": "L’affiche neuve",
+            "en": "The new poster"
+          },
+          "gives": [
+            "vu-fete"
+          ]
+        },
+        {
+          "id": "boite",
+          "hard": true,
+          "label": {
+            "fr": "La boîte à aiguille",
+            "en": "The box with a hand"
+          },
+          "needs": [
+            "ombre-poisson"
+          ],
+          "locked": {
+            "fr": "Sur le couvercle : « Quelle heure du soir est-il à ta montre ? » Il faudrait voir dehors.",
+            "en": "On the lid: “What time in the evening is it on your watch?” You would have to see outside."
+          },
+          "gives": [
+            "ampoule"
+          ],
+          "ask": {
+            "look": "dials",
+            "text": {
+              "fr": "Quelle heure du soir est-il à ta montre ?",
+              "en": "What time in the evening is it on your watch?"
+            },
+            "slots": [
+              {
+                "id": "heure",
+                "label": {
+                  "fr": "Heure",
+                  "en": "Hour"
+                }
+              }
+            ],
+            "options": [
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6",
+              "7",
+              "8",
+              "9",
+              "10",
+              "11",
+              "12"
+            ],
+            "answer": {
+              "heure": "7"
+            },
+            "from": [
+              "vu-cadran",
+              "vu-fete"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "vu-cadran",
+                  "vu-fete"
+                ],
+                "is": {
+                  "heure": "7"
+                },
+                "text": {
+                  "fr": "La boîte reste fermée. Relis ce qui est écrit sous le cadran.",
+                  "en": "The box stays shut. Read what is written under the dial again."
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Clic ! Dans la boîte, il y a une grosse ampoule dorée.",
+              "en": "Click! In the box, there is a big golden bulb."
+            }
+          ],
+          "wrong": {
+            "fr": "La boîte reste fermée. Relis ce qui est écrit sous le cadran.",
+            "en": "The box stays shut. Read what is written under the dial again."
+          },
+          "hints": [
+            {
+              "fr": "Où est l’ombre, sur le cadran ?",
+              "en": "Where is the shadow, on the dial?"
+            },
+            {
+              "fr": "Le cadran a une règle pour l’été.",
+              "en": "The dial has a rule for summer."
+            },
+            {
+              "fr": "Mets l’aiguille sur 7 : six, plus une heure d’été.",
+              "en": "Put the hand on 7: six, plus one hour for summer."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "derriere",
+      "chapter": "theatre",
+      "name": {
+        "fr": "Derrière l’écran",
+        "en": "Behind the screen"
+      },
+      "needs": [
+        "ombre-bateau"
+      ],
+      "picture": "derriere",
+      "alt": {
+        "fr": "L’écran vu de derrière, des crochets vides, un tas de costumes et une grosse lampe.",
+        "en": "The screen from behind, empty hooks, a heap of costumes and a big lamp."
+      },
+      "text": [
+        {
+          "unless": [
+            "loge"
+          ],
+          "fr": "Ici, c’est la loge. Les costumes sont en tas. Un crochet porte le nom de Filoche.",
+          "en": "This is the dressing room. The costumes lie in a heap. One hook has Filoche’s name."
+        },
+        {
+          "when": [
+            "loge"
+          ],
+          "unless": [
+            "ombre-soleil"
+          ],
+          "fr": "Les costumes sont rangés. La grosse lampe attend, tournée vers l’écran.",
+          "en": "The costumes are in order. The big lamp waits, turned to the screen."
+        },
+        {
+          "when": [
+            "ombre-soleil"
+          ],
+          "fr": "La forme est remplie. Une voix douce dit : « Coucou. C’est moi, Filoche. Merci. Je peux me montrer, si tu veux. »",
+          "en": "The shape is filled. A soft voice says: “Hello. It is me, Filoche. Thank you. I can show myself, if you like.”"
+        }
+      ],
+      "steps": [
+        {
+          "id": "phrases",
+          "label": {
+            "fr": "Les phrases au mur",
+            "en": "The words on the wall"
+          },
+          "gives": [
+            "vu-phrases"
+          ]
+        },
+        {
+          "id": "crochet-filoche",
+          "label": {
+            "fr": "Le crochet de Filoche",
+            "en": "Filoche’s hook"
+          },
+          "gives": [
+            "vu-crochet"
+          ]
+        },
+        {
+          "id": "loge",
+          "label": {
+            "fr": "Ranger les costumes",
+            "en": "Hang the costumes"
+          },
+          "needs": [
+            "phrases"
+          ],
+          "locked": {
+            "fr": "Dans quel ordre ? Le mur le dit peut-être.",
+            "en": "In which order? Perhaps the wall says."
+          },
+          "gives": [
+            "verre-rouge"
+          ],
+          "ask": {
+            "look": "order",
+            "text": {
+              "fr": "Quel costume va sur chaque crochet ? De gauche à droite.",
+              "en": "Which costume goes on each hook? From left to right."
+            },
+            "slots": [
+              {
+                "id": "crochet-1",
+                "label": {
+                  "fr": "1 : à gauche",
+                  "en": "1: left"
+                }
+              },
+              {
+                "id": "crochet-2",
+                "label": {
+                  "fr": "2",
+                  "en": "2"
+                }
+              },
+              {
+                "id": "crochet-3",
+                "label": {
+                  "fr": "3",
+                  "en": "3"
+                }
+              },
+              {
+                "id": "crochet-4",
+                "label": {
+                  "fr": "4 : à droite",
+                  "en": "4: right"
+                }
+              }
+            ],
+            "options": [
+              "roi",
+              "lune",
+              "pirate",
+              "loup"
+            ],
+            "once": true,
+            "words": {
+              "roi": {
+                "fr": "Le roi",
+                "en": "The king"
+              },
+              "loup": {
+                "fr": "Le loup",
+                "en": "The wolf"
+              },
+              "lune": {
+                "fr": "La lune",
+                "en": "The moon"
+              },
+              "pirate": {
+                "fr": "Le pirate",
+                "en": "The pirate"
+              }
+            },
+            "answer": {
+              "crochet-1": "loup",
+              "crochet-2": "lune",
+              "crochet-3": "pirate",
+              "crochet-4": "roi"
+            },
+            "from": [
+              "vu-phrases"
+            ],
+            "rules": [
+              {
+                "clues": [
+                  "vu-phrases"
+                ],
+                "next": [
+                  "loup",
+                  "lune"
+                ],
+                "text": {
+                  "fr": "Le loup est juste à gauche de la lune.",
+                  "en": "The wolf is just left of the moon."
+                }
+              },
+              {
+                "clues": [
+                  "vu-phrases"
+                ],
+                "not": {
+                  "crochet-2": [
+                    "roi"
+                  ],
+                  "crochet-3": [
+                    "roi"
+                  ]
+                },
+                "text": {
+                  "fr": "Le roi est au bord.",
+                  "en": "The king is at one end."
+                }
+              },
+              {
+                "clues": [
+                  "vu-phrases"
+                ],
+                "before": [
+                  "lune",
+                  "pirate"
+                ],
+                "text": {
+                  "fr": "Le pirate est à droite de la lune.",
+                  "en": "The pirate is to the right of the moon."
+                }
+              },
+              {
+                "clues": [
+                  "vu-phrases"
+                ],
+                "not": {
+                  "crochet-1": [
+                    "roi"
+                  ]
+                },
+                "text": {
+                  "fr": "Le roi n’est pas à côté du loup.",
+                  "en": "The king is not beside the wolf."
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Sous les costumes, il y avait des roulettes pour la lampe de la scène, et un verre rouge.",
+              "en": "Under the costumes were wheels for the lamp on the stage, and a red glass."
+            }
+          ],
+          "wrong": {
+            "fr": "Un costume retombe. Relis le mur.",
+            "en": "A costume falls down. Read the wall again."
+          },
+          "hints": [
+            {
+              "fr": "Commence par le loup.",
+              "en": "Start with the wolf."
+            },
+            {
+              "fr": "Le loup et la lune vont ensemble.",
+              "en": "The wolf and the moon go together."
+            },
+            {
+              "fr": "Loup, lune, pirate, roi : le roi est au bord, loin du loup.",
+              "en": "Wolf, moon, pirate, king: the king is at one end, away from the wolf."
+            }
+          ],
+          "easy": {
+            "gives": [],
+            "ask": {
+              "look": "order",
+              "text": {
+                "fr": "Quel costume va sur chaque crochet ? De gauche à droite.",
+                "en": "Which costume goes on each hook? From left to right."
+              },
+              "slots": [
+                {
+                  "id": "crochet-1",
+                  "label": {
+                    "fr": "1 : à gauche",
+                    "en": "1: left"
+                  }
+                },
+                {
+                  "id": "crochet-2",
+                  "label": {
+                    "fr": "2",
+                    "en": "2"
+                  }
+                },
+                {
+                  "id": "crochet-3",
+                  "label": {
+                    "fr": "3 : à droite",
+                    "en": "3: right"
+                  }
+                }
+              ],
+              "options": [
+                "lune",
+                "roi",
+                "loup"
+              ],
+              "once": true,
+              "words": {
+                "roi": {
+                  "fr": "Le roi",
+                  "en": "The king"
+                },
+                "loup": {
+                  "fr": "Le loup",
+                  "en": "The wolf"
+                },
+                "lune": {
+                  "fr": "La lune",
+                  "en": "The moon"
+                },
+                "pirate": {
+                  "fr": "Le pirate",
+                  "en": "The pirate"
+                }
+              },
+              "answer": {
+                "crochet-1": "roi",
+                "crochet-2": "loup",
+                "crochet-3": "lune"
+              },
+              "from": [
+                "vu-phrases"
+              ],
+              "rules": [
+                {
+                  "clues": [
+                    "vu-phrases"
+                  ],
+                  "is": {
+                    "crochet-2": "loup"
+                  },
+                  "text": {
+                    "fr": "Le loup n’est pas au bord.",
+                    "en": "The wolf is not at either end."
+                  }
+                },
+                {
+                  "clues": [
+                    "vu-phrases"
+                  ],
+                  "before": [
+                    "loup",
+                    "lune"
+                  ],
+                  "text": {
+                    "fr": "La lune est à droite du loup.",
+                    "en": "The moon is to the right of the wolf."
+                  }
+                }
+              ]
+            },
+            "reply": [
+              {
+                "fr": "Sous les costumes, il y avait des roulettes. Elles vont sur la lampe de la scène.",
+                "en": "Under the costumes were some wheels. They go on the lamp on the stage."
+              }
+            ],
+            "hints": [
+              {
+                "fr": "Commence par le loup.",
+                "en": "Start with the wolf."
+              },
+              {
+                "fr": "Il n’est pas au bord : il est au milieu.",
+                "en": "It is not at either end: it is in the middle."
+              },
+              {
+                "fr": "Roi, loup, lune : la lune est à droite du loup.",
+                "en": "King, wolf, moon: the moon is to the right of the wolf."
+              }
+            ]
+          }
+        },
+        {
+          "id": "ecran",
+          "label": {
+            "fr": "L’écran, de ce côté",
+            "en": "The screen, from this side"
+          },
+          "needs": [
+            "ombre-cygne"
+          ],
+          "locked": {
+            "fr": "L’écran est blanc, pour l’instant.",
+            "en": "The screen is white, for now."
+          },
+          "gives": [
+            "mot-derriere"
+          ]
+        },
+        {
+          "id": "ombre-soleil",
+          "label": {
+            "fr": "La grosse lampe",
+            "en": "The big lamp"
+          },
+          "needs": [
+            "poulies",
+            "mot",
+            "parapluie",
+            "ampoule"
+          ],
+          "locked": {
+            "fr": "La lampe éclaire l’écran. Il manque encore un décor, et la raison d’allumer.",
+            "en": "The lamp lights the screen. Some scenery is still missing, and the reason to switch it on."
+          },
+          "reply": [
+            {
+              "fr": "La forme est remplie. Tout est calme.",
+              "en": "The shape is filled. All is quiet."
+            }
+          ],
+          "hints": [
+            {
+              "fr": "Quelle moitié manque, de ce côté ?",
+              "en": "Which half is missing, on this side?"
+            },
+            {
+              "fr": "Il faut un demi-rond, à droite.",
+              "en": "It takes half a circle, on the right."
+            },
+            {
+              "fr": "Ouvre le parapluie, puis retourne-le. C’est un soleil.",
+              "en": "Open the umbrella, then turn it over. It is a sun."
+            }
+          ]
+        },
+        {
+          "id": "dire-oui",
+          "label": {
+            "fr": "Dire oui à Filoche",
+            "en": "Say yes to Filoche"
+          },
+          "needs": [
+            "ombre-soleil"
+          ],
+          "to": "filoche"
+        }
+      ]
+    },
+    {
+      "id": "filoche",
+      "chapter": "retour",
+      "picture": "deux-ombres",
+      "alt": {
+        "fr": "Une lumière dorée. Sur le mur, deux ombres : la tienne, et une autre avec un chapeau à plume.",
+        "en": "A golden light. On the wall, two shadows: yours, and another one with a feathered hat."
+      },
+      "text": [
+        {
+          "fr": "La lumière monte, tout doucement. Ton ombre te fait signe. Une autre ombre sort de derrière elle. Elle a un chapeau à plume.",
+          "en": "The light rises, very slowly. Your shadow waves. Another shadow comes out from behind it. It has a feathered hat."
+        },
+        {
+          "by": "filoche-ombre",
+          "fr": "« Je me cachais dans ton ombre. Je ne veux plus faire peur. Je veux un autre rôle. »",
+          "en": "“I was hiding in your shadow. I do not want to frighten any more. I want another part.”"
+        }
+      ],
+      "steps": [
+        {
+          "id": "role-rire",
+          "label": {
+            "fr": "Celle qui fait rire",
+            "en": "The one who makes people laugh"
+          },
+          "to": "premiere-ombre"
+        },
+        {
+          "id": "role-briller",
+          "label": {
+            "fr": "Celle qui brille",
+            "en": "The one who shines"
+          },
+          "to": "premiere-ombre"
+        },
+        {
+          "id": "role-raconter",
+          "label": {
+            "fr": "Celle qui raconte",
+            "en": "The one who tells the story"
+          },
+          "to": "premiere-ombre"
+        }
+      ]
+    },
+    {
+      "id": "premiere-ombre",
+      "chapter": "retour",
+      "picture": "coulisses",
+      "alt": {
+        "fr": "Les ombres attendent derrière le rideau : l’éléphant, le bateau, le cygne et le soleil.",
+        "en": "The shadows wait behind the curtain: the elephant, the boat, the swan and the sun."
+      },
+      "text": [
+        {
+          "fr": "Tes ombres attendent derrière le rideau. Laquelle entre la première ? Il n’y a pas de mauvais choix.",
+          "en": "Your shadows wait behind the curtain. Which one goes first? There is no wrong choice."
+        }
+      ],
+      "steps": [
+        {
+          "id": "debut-elephant",
+          "label": {
+            "fr": "L’éléphant",
+            "en": "The elephant"
+          },
+          "to": "mot-pancarte"
+        },
+        {
+          "id": "debut-bateau",
+          "label": {
+            "fr": "Le bateau",
+            "en": "The boat"
+          },
+          "to": "mot-pancarte"
+        },
+        {
+          "id": "debut-cygne",
+          "label": {
+            "fr": "Le cygne",
+            "en": "The swan"
+          },
+          "to": "mot-pancarte"
+        },
+        {
+          "id": "debut-soleil",
+          "label": {
+            "fr": "Le soleil",
+            "en": "The sun"
+          },
+          "to": "mot-pancarte"
+        }
+      ]
+    },
+    {
+      "id": "mot-pancarte",
+      "chapter": "retour",
+      "picture": "pancarte-vide",
+      "alt": {
+        "fr": "Une pancarte vide et un pinceau.",
+        "en": "An empty sign and a brush."
+      },
+      "text": [
+        {
+          "fr": "La pancarte est vide. Qu’écris-tu dessus, pour le public ?",
+          "en": "The sign is empty. What do you write on it, for the audience?"
+        }
+      ],
+      "steps": [
+        {
+          "id": "ecrit-bravo",
+          "label": {
+            "fr": "BRAVO",
+            "en": "BRAVO"
+          },
+          "to": "spectacle"
+        },
+        {
+          "id": "ecrit-coucou",
+          "label": {
+            "fr": "COUCOU",
+            "en": "HELLO"
+          },
+          "to": "spectacle"
+        },
+        {
+          "id": "ecrit-chut",
+          "label": {
+            "fr": "CHUT",
+            "en": "HUSH"
+          },
+          "to": "spectacle"
+        }
+      ]
+    },
+    {
+      "id": "spectacle",
+      "chapter": "retour",
+      "name": {
+        "fr": "Le spectacle",
+        "en": "The show"
+      },
+      "ending": "success",
+      "picture": "spectacle",
+      "alt": {
+        "fr": "Le rideau est ouvert. Les ombres jouent sur le mur. Le premier rang est plein.",
+        "en": "The curtain is open. The shadows play on the wall. The front row is full."
+      },
+      "text": [
+        {
+          "when": [
+            "debut-elephant"
+          ],
+          "fr": "Le rideau s’ouvre. L’éléphant entre et salue avec sa trompe.",
+          "en": "The curtain opens. The elephant comes in and bows with its trunk."
+        },
+        {
+          "when": [
+            "debut-bateau"
+          ],
+          "fr": "Le rideau s’ouvre. Le bateau glisse sur le mur.",
+          "en": "The curtain opens. The boat glides across the wall."
+        },
+        {
+          "when": [
+            "debut-cygne"
+          ],
+          "fr": "Le rideau s’ouvre. Le cygne arrive, sans un bruit.",
+          "en": "The curtain opens. The swan arrives, without a sound."
+        },
+        {
+          "when": [
+            "debut-soleil"
+          ],
+          "fr": "Le rideau s’ouvre. Le soleil se lève sur le mur.",
+          "en": "The curtain opens. The sun rises on the wall."
+        },
+        {
+          "when": [
+            "role-rire"
+          ],
+          "fr": "Filoche entre la dernière. Elle trébuche exprès. Toute la salle rit !",
+          "en": "Filoche comes in last. She trips on purpose. The whole room laughs!"
+        },
+        {
+          "when": [
+            "role-briller"
+          ],
+          "fr": "Filoche entre la dernière. Elle danse dans la lumière. Tout le monde retient son souffle.",
+          "en": "Filoche comes in last. She dances in the light. Everybody holds their breath."
+        },
+        {
+          "when": [
+            "role-raconter"
+          ],
+          "fr": "Filoche entre la dernière. Elle raconte votre soirée. On écoute jusqu’au bout.",
+          "en": "Filoche comes in last. She tells the story of your evening. Everyone listens to the end."
+        },
+        {
+          "when": [
+            "ecrit-bravo"
+          ],
+          "fr": "Tu lèves la pancarte : BRAVO. Le premier rang est plein !",
+          "en": "You lift the sign: BRAVO. The front row is full!"
+        },
+        {
+          "when": [
+            "ecrit-coucou"
+          ],
+          "fr": "Tu lèves la pancarte : COUCOU. Le premier rang est plein !",
+          "en": "You lift the sign: HELLO. The front row is full!"
+        },
+        {
+          "when": [
+            "ecrit-chut"
+          ],
+          "fr": "Tu lèves la pancarte : CHUT. Le premier rang est plein !",
+          "en": "You lift the sign: HUSH. The front row is full!"
+        }
+      ]
+    }
+  ],
+  "play": {
+    "format": 1,
+    "clock": {
+      "start": "none",
+      "minutes": 45,
+      "penalty": {
+        "answer": 1,
+        "object": 0,
+        "pair": 0
+      },
+      "hint": [
+        0,
+        1,
+        2
+      ],
+      "most": 4,
+      "easy": {
+        "penalty": {
+          "answer": 0,
+          "object": 0,
+          "pair": 0
+        },
+        "hint": [
+          0,
+          0,
+          0
+        ]
+      },
+      "end": {
+        "inTime": {
+          "fr": "Le public arrive, et tout est prêt.",
+          "en": "The audience arrives, and all is ready."
+        },
+        "over": {
+          "fr": "Le public a chanté en attendant. Tout est prêt.",
+          "en": "The audience sang while waiting. All is ready."
+        }
+      }
+    },
+    "page": [
+      "filoche"
+    ],
+    "after": [
+      "armoire"
+    ],
+    "rest": {
+      "scene": "derriere",
+      "text": {
+        "fr": "Un bon moment pour une pause : la partie est gardée.",
+        "en": "A good moment for a break: your game is kept."
+      }
+    },
+    "moves": {
+      "ombre-elephant": {
+        "kind": "shadow",
+        "stage": "elephant",
+        "text": {
+          "fr": "Tourne les objets. Approche ou éloigne la lampe. Remplis le contour.",
+          "en": "Turn the things. Bring the lamp nearer or farther. Fill the outline."
+        }
+      },
+      "ombre-bateau": {
+        "kind": "shadow",
+        "stage": "boat",
+        "waits": true,
+        "text": {
+          "fr": "La bassine et l’équerre sont déjà là. Choisis ce qui manque.",
+          "en": "The basin and the set square are already there. Choose what is missing."
+        }
+      },
+      "ombre-cygne": {
+        "kind": "shadow",
+        "stage": "swan",
+        "waits": true,
+        "text": {
+          "fr": "Les objets ne bougent plus. Fais glisser la lampe.",
+          "en": "The things do not move any more. Slide the lamp."
+        },
+        "easy": {
+          "stage": "cygnet"
+        }
+      },
+      "ombre-poisson": {
+        "kind": "shadow",
+        "stage": "fish",
+        "waits": true,
+        "text": {
+          "fr": "Deux lampes, donc deux ombres : la rouge est rayée, la bleue est à pois. Seul le noir compte. Avance ou recule les objets.",
+          "en": "Two lamps, so two shadows: the red one is striped, the blue one is dotted. Only the black counts. Move the things nearer or farther."
+        }
+      },
+      "ombre-soleil": {
+        "kind": "shadow",
+        "stage": "sun",
+        "waits": true,
+        "text": {
+          "fr": "Une moitié est déjà peinte. Le parapluie fait l’autre.",
+          "en": "One half is already painted. The umbrella makes the other one."
+        }
+      },
+      "coups": {
+        "kind": "code",
+        "right": "answer",
+        "tones": [
+          "long",
+          "short"
+        ]
+      },
+      "poulies": {
+        "kind": "set",
+        "right": "answer",
+        "control": "taps"
+      }
+    }
+  }
+}
