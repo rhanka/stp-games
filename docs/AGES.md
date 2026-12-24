@@ -73,6 +73,8 @@ ages: ['7-10', '11-14', '15'],   // side by side, from the youngest: the box sho
 from: 13,                        // only when the game starts at another age than its first band, as a story written for thirteen and over
 ```
 
+`looksFor: ['11-14']` says that its box also looks right for that age: it then stands among the first ones on every shelf when the age is chosen. It has to be one of its `ages`.
+
 `src/shell/build/looks.test.ts` refuses a game without `ages`, and names all of them at once. `from` lies inside the first band, so that whoever has this age finds the game there: a story from 10 is
 in `7-10`, and its box says "10+". The age of a story has to be the one of its scenario.
 

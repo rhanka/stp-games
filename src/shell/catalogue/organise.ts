@@ -195,7 +195,8 @@ const ALONE = CATEGORIES.filter((category) => 'alone' in category).map(({ id }) 
 export function shelves(games: readonly GameCard[], preferences: Preferences, starsOf?: (gameId: string) => number, age?: Age): ShelfRow[] {
   const sort = preferences.sort === 'category' ? 'name' : preferences.sort;
   const sorted = arrange(games, '', { ...preferences, pinned: [], sort }, false, starsOf).groups.flatMap((group) => group.games);
-  const fits = ({ meta }: GameCard) => Number(suits(meta, age));
+  // Those whose box looks its age before the others.
+  const fits = ({ meta }: GameCard) => (suits(meta, age) ? 1 + Number(!!age && !!meta.look?.looksFor?.includes(age)) : 0);
   if (age) sorted.sort((a, b) => fits(b) - fits(a));
   const fit = age ? sorted.filter(fits) : [];
   const pinned = preferences.pinned.flatMap((id) => sorted.find(({ meta }) => meta.id === id) ?? []);
