@@ -3,7 +3,7 @@ import { darkTestTheme, STEP, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
 import { moodOf, shade } from '../../gl3d/moods';
 import { RecordingRenderer3D } from '../../gl3d/testing';
-import { again } from './cabinet';
+import { Renewal } from './cabinet';
 import { hex } from './kit';
 import { ARC, compile, DISC, GATE, SEG, type Solid } from './physics';
 import { createRound } from './rules';
@@ -53,15 +53,16 @@ describe('the models of another level', () => {
     vi.stubGlobal('performance', { now: () => (now += 5) });
     record(view, r);
     const known = new Set(made);
-    expect(again.more).toBe(false);
+    const { late } = Renewal.now;
+    expect(late.size).toBe(0);
     r.level = 'plain';
     const frames: string[][] = [];
     do {
       made = [];
       record(view, r);
       frames.push(made);
-    } while (again.more && frames.length < 60);
-    expect(frames[0][0]).toBe('table');
+    } while (late.size > 0 && frames.length < 60);
+    expect(frames[0].slice(0, 2)).toEqual(['cabinet', 'table']);
     // Those that this level shows for the first time come at once.
     for (const frame of frames) expect(frame.filter((id) => known.has(id)).length).toBeLessThanOrEqual(2);
     expect(frames.flat().toSorted(), 'each of them once').toEqual([...new Set(frames.flat())].toSorted());
@@ -69,6 +70,68 @@ describe('the models of another level', () => {
     const shown = record(view, r).stats().triangles;
     expect(made).toEqual([]);
     expect(shown).toBe(record(view, new RecordingRenderer3D({ width: 360, height: 592, level: 'plain' })).stats().triangles);
+  });
+});
+
+describe('a renewal', () => {
+  /** A table whose models take 5 ms each, seen once at the best level. */
+  const start = () => {
+    let now = 0;
+    vi.stubGlobal('performance', { now: () => (now += 5) });
+    const opened = open('alice');
+    const r = new RecordingRenderer3D({ width: 360, height: 592 });
+    const { still } = r;
+    const made: string[] = [];
+    const states: unknown[] = [];
+    r.still = (id, bake, draw, state) => {
+      states.push(state);
+      still.call(r, id, bake, (inner) => {
+        made.push(id);
+        draw(inner);
+      }, state);
+    };
+    record(opened.view, r);
+    return { ...opened, r, made, states };
+  };
+  const finish = ({ view, r }: ReturnType<typeof start>) => {
+    let frames = 0;
+    do record(view, r); while (view.renewing && ++frames < 60);
+    expect(view.renewing).toBe(false);
+  };
+
+  it('makes what is hidden as well, and shows none of it: nothing is left to make in the middle of a round', () => {
+    const all = start();
+    const { r, made, round, view, step } = all;
+    const { on, world: { parts } } = round.sim;
+    const target = parts.find(({ id, kind }) => ['target', 'drop', 'door'].includes(kind) && made.includes(id))!;
+    const down = parts.indexOf(target);
+    on[down] = false;
+    step(120);
+    r.level = 'plain';
+    made.length = 0;
+    finish(all);
+    expect(made).toContain(target.id);
+    const shapes = record(view, r).shapes().length;
+    on[down] = true;
+    step(120);
+    made.length = 0;
+    expect(record(view, r).shapes().length).toBeGreaterThan(shapes);
+    expect(made).toEqual([]);
+  });
+
+  it('is finished before another level is followed, and a device that hesitates makes no model without end', () => {
+    const { r, made, states, view } = start();
+    const all = made.length;
+    made.length = 0;
+    for (let i = 0; i < 12; i++) {
+      states.length = 0;
+      r.level = i % 2 ? 'high' : 'plain';
+      record(view, r);
+      expect(new Set(states.map((state) => String(state).at(-1))).has('2'), `frame ${i}`).toBe(true);
+      if (!view.renewing) break;
+    }
+    // Never the same one twice before each of them has been made.
+    expect(made.slice(0, all).toSorted()).toEqual([...new Set(made.slice(0, all))].toSorted());
   });
 });
 

@@ -8,8 +8,8 @@ import type { Mesh } from '../../gl3d/shapes';
 import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage';
 import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { STEP } from '../../core/loop';
-import { again, createMachine, model, porthole } from './cabinet';
-import { BALLS, BEADS, type Cut, cutOf, dim, hex, RAD, VEILS } from './kit';
+import { createMachine, model, porthole, Renewal } from './cabinet';
+import { BALLS, BEADS, type Cut, dim, hex, RAD, VEILS } from './kit';
 import { createLamps } from './lamps';
 import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
 import type { Ball, World } from './physics';
@@ -45,8 +45,6 @@ const STAGE = { min: [-6.2, -0.6, -4], max: [6.2, 5, 22.5] } as const;
 /** The trail: speed that asks for it, places kept. */
 const FAST = 22;
 const TRAIL = 8;
-/** Milliseconds of a frame for the models that take the drawing of another level: half a frame. The one that passes them is the last. */
-const RENEWAL = 8;
 /** Bubbles come at a lower speed than a trail of light. */
 const BUBBLES = 9;
 const SPARKS = 40;
@@ -79,6 +77,8 @@ export interface View3D {
   update(dt: number): void;
   /** The table has been pushed. */
   push(dx: number, dz: number): void;
+  /** Models still wait for the drawing of the level that the device has gone to. */
+  readonly renewing: boolean;
   /** `pull`: 0 to 1 while the launcher is pulled. */
   render(r: Renderer3D, pull: number | null): void;
   /** Where a rectangle of the flat view is seen, from the floor to the top of the frame. Null before the first frame. */
@@ -223,17 +223,17 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   }
 
   // Models: made at the first frame in 3D. The device can go down one level or two in its first seconds: the picture loses its lights in that very
-  // frame, then each model takes its lighter drawing, one in a frame. They come back before the first frame of a later round, which makes its own models.
+  // frame, then the models take their lighter drawing, some in each frame. They come back before the first frame of a later round, which makes its own models.
   const machine = createMachine(world, sim.flippers, scene);
   const lamps = createLamps(world, round, scene.colors);
   const icon = porthole(scene, view);
-  /** What never moves. The scenery on both sides is only for the devices that can draw it, or that draw it once: then apart. */
-  const fixed = model('table', (w) => {
-    machine.still(w);
+  /** What never moves, in pieces that a slow device can make in different frames. The scenery on both sides is only for the devices that can draw it, or that draw it once: then apart. */
+  const fixed = [model('cabinet', machine.still), model('table', (w) => {
+    scene.still(w);
     if (!w.cut) scene.around?.(w);
-    lamps.still(w);
-  });
-  const sides = scene.around && model('around', scene.around);
+  }), model('lamps', lamps.still)];
+  const sides = scene.around && model('around', scene.around, 1);
+  const renewal = new Renewal();
   let cut: Cut = 0;
 
   const glint: [number, number, number, number] = [0, 0, 0, 0];
@@ -374,11 +374,10 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
         trailed = Math.min(TRAIL, trailed + 1);
       } else trailed = Math.max(0, trailed - 1);
     },
+    get renewing() { return renewal.late.size > 0; },
     render(r, pull) {
       calm = r.reducedMotion;
-      cut = cutOf(r.level);
-      again.left = RENEWAL;
-      again.more = false;
+      cut = renewal.begin(r);
       view.time = calm ? 0 : time;
       view.step = round.step;
       view.since = calm ? ENDED : since;
@@ -397,7 +396,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       }
       look.shadows = scene.settled(view);
       r.begin(place(r), look);
-      fixed(r);
+      for (const piece of fixed) piece(r);
       if (cut === 1 && r.keeps) sides?.(r);
       if (scene.far) r.under(scene.far.state(view), far);
       machine.draw(r, view, pull ?? 0, lead);
@@ -408,6 +407,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       r.pop();
       for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 0.93, 20.66 + 0.115 * i, 0.27, STEEL, BEADS[cut]);
       for (const q of sim.balls) if (q.live) drawBall(r, q);
+      renewal.end(r);
       if (calm) return;
       for (let i = 1; i <= trailed; i++) {
         const at = trail[(trailEnd + TRAIL - i) % TRAIL];

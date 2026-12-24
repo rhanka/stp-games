@@ -7,21 +7,60 @@ import { bend, squash, tilt, tremble } from './motion';
 import { curve, FLIPPER, type Flipper, LANE, LANE_TOP, SIDES, type World } from './physics';
 import type { Scenery, TableView } from './scenes/types';
 
-/** A device that goes to another level makes its models again, but all of them in one frame would stop the picture. `left`: the milliseconds that this frame still has for it. `more`: some wait for the next frame. */
-export const again = { left: 0, more: false };
-/** A thing that is drawn once with a pen, then shown by one call. Make it once, not in a frame. */
-export const model = (name: string, draw: (w: Pen) => void) => {
-  const paint = (inner: Renderer3D) => draw(new Pen(inner));
-  let cut: Cut | undefined;
-  return (r: Renderer3D, state: unknown = '') => {
-    const now = cutOf(r.level);
-    const other = cut !== undefined && cut !== now;
-    if (other && again.left <= 0) again.more = true;
-    else cut = now;
-    const start = other ? performance.now() : 0;
-    r.still(name, bake, paint, `${state} ${cut}`);
-    if (other && cut === now) again.left -= performance.now() - start;
+type Shown = (r: Renderer3D, state?: unknown) => void;
+/** Milliseconds of a frame for the models that take the drawing of another level: half a frame. The one that passes them is the last. */
+const HALF = 8;
+/**
+ * A device that goes to another level makes the models of its view again, those that are hidden at this moment as well: none of them is left for the
+ * middle of a round. All of them in one frame would stop the picture, so each frame makes some. Another level is not followed before they are all made.
+ */
+export class Renewal {
+  /** The one whose view is being drawn. A model belongs to the view that draws it first. */
+  static now: Renewal;
+  cut?: Cut;
+  /** Milliseconds that this frame still has for it. */
+  left = 0;
+  readonly known: { readonly show: Shown; readonly only?: Cut }[] = [];
+  readonly late = new Set<Shown>();
+
+  begin(r: Renderer3D): Cut {
+    Renewal.now = this;
+    this.left = HALF;
+    const cut = cutOf(r.level);
+    if (this.late.size === 0 && cut !== this.cut) {
+      for (const { show, only = cut } of this.known) if (only === cut) this.late.add(show);
+      this.cut = cut;
+    }
+    return this.cut!;
+  }
+
+  /** After all that is seen: those that are hidden, too small to be seen. */
+  end(r: Renderer3D) {
+    r.push();
+    r.scale(0);
+    for (const show of this.late) if (this.left > 0) show(r);
+    r.pop();
+  }
+}
+/** A thing that is drawn once with a pen, then shown by one call. Make it once, not in a frame. `only`: the one cut that shows it. */
+export const model = (name: string, draw: (w: Pen) => void, only?: Cut): Shown => {
+  let mine: Cut | undefined;
+  let last: unknown = '';
+  const paint = (inner: Renderer3D) => draw(new Pen(inner, mine));
+  const show: Shown = (r, state = last) => {
+    const { now } = Renewal;
+    if (mine === undefined) now.known.push({ show, only });
+    const late = now.late.has(show);
+    const start = late ? performance.now() : 0;
+    const renewed = late && now.left > 0;
+    if (!late || renewed) mine = now.cut;
+    last = state;
+    r.still(name, bake, paint, `${state} ${mine}`);
+    if (!renewed) return;
+    now.late.delete(show);
+    now.left -= performance.now() - start;
   };
+  return show;
 };
 /** Many of them, each under its own name. */
 export const models = <Name extends string>(draws: Readonly<Record<Name, (w: Pen) => void>>) =>
@@ -158,10 +197,7 @@ export function createMachine(world: World, flippers: readonly Flipper[], scene:
   });
 
   return {
-    still(w: Pen) {
-      cabinet(w, world, scene);
-      scene.still(w);
-    },
+    still: (w: Pen) => cabinet(w, world, scene),
     /** `pull`: 0 to 1 while the launcher is pulled. `lead`: seconds since the last update. */
     draw(r: Renderer3D, view: TableView, pull: number, lead = 0) {
       for (let i = 0; i < parts.length; i++) {

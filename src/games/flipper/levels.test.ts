@@ -3,6 +3,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { STEP, testTheme } from '../../core/testing';
 import { type Level, QUALITY_KEY } from '../../gl3d/quality';
+import type { Scene } from '../../gl3d/scene';
 import { setup } from '../../gl3d/testContext';
 import { compile } from './physics';
 import { createRound } from './rules';
@@ -88,11 +89,17 @@ const VIEW = { width: 360, height: 592 };
 function open(name: TableName, level: Level = 'high') {
   let now = 1000;
   vi.stubGlobal('performance', { now: () => now });
-  const kept = new Map([[QUALITY_KEY, JSON.stringify({ level, since: Date.now(), last: null, best: null, falls: 0, wait: 0, held: 0 })]]);
-  vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value) });
+  const stored = new Map([[QUALITY_KEY, JSON.stringify({ level, since: Date.now(), last: null, best: null, falls: 0, wait: 0, held: 0 })]]);
+  vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) });
   const page = setup(true, undefined, undefined, VIEW);
   const { renderer } = page;
   const card = cardOf(page);
+  let scene: Scene | null = null;
+  /** The models and the shapes that the renderer keeps, by name. */
+  const kept = () => {
+    const { stills, meshes, batches } = scene as unknown as { stills: Map<string, unknown>; meshes: Map<unknown, unknown>[]; batches: unknown[] };
+    return { names: [...stills.keys()], meshes: meshes.reduce((sum, { size }) => sum + size, 0), batches: batches.length };
+  };
   const begin = () => {
     now += 20_000; // the end panel
     vi.stubGlobal('performance', { now: () => now });
@@ -106,27 +113,28 @@ function open(name: TableName, level: Level = 'high') {
       round.update();
       view.see();
       view.update(STEP);
-      renderer.frame((r) => r.rect(0, 0, 10, 10, testTheme.accent), (r3) => view.render(r3, null));
+      renderer.frame((r) => r.rect(0, 0, 10, 10, testTheme.accent), (r3) => {
+        scene = r3 as Scene;
+        view.render(r3, null);
+      });
       return card.look();
     };
     return frame;
   };
-  return { begin, card, renderer };
+  return { begin, card, renderer, kept };
 }
 
 /** Every frame of a round on a device that stays at one level. */
 function steady(name: TableName, level: Level, frames: number) {
-  const { begin, card, renderer } = open(name, level);
+  const { begin, card, renderer, kept: keptNow } = open(name, level);
   const frame = begin();
   const pictures = Array.from({ length: frames }, () => frame());
   expect(renderer.level).toBe(level);
-  return { pictures, held: card.alive.size };
+  return { pictures, held: card.alive.size, kept: keptNow() };
 }
 
 /** Enough for a level that is only tried to be kept. */
 const FRAMES = 140;
-/** More frames than a table has models to make again, one in a frame. */
-const RENEWAL = 40;
 const LEVELS = ['high', 'medium', 'low', 'plain'] as const;
 const FLUID = () => 16;
 const SLOW = () => 30;
@@ -135,13 +143,15 @@ const STUCK = (n: number) => (n > 20 && n < 30 ? 400 : 16);
 it.each(['treasure-island', 'alice'] as const)('draws what a fresh renderer of the same level draws, in rounds that drop and climb: %s', (name) => {
   const fresh = Object.fromEntries(LEVELS.map((level) => [level, steady(name, level, FRAMES)])) as Record<Level, ReturnType<typeof steady>>;
   /** Plays a round where each frame takes the time that `cost` gives, and returns the levels that it went through. */
-  const play = ({ begin, card, renderer }: ReturnType<typeof open>, cost: (n: number) => number) => {
+  const play = ({ begin, card, renderer, kept }: ReturnType<typeof open>, cost: (n: number) => number) => {
     const levels: Level[] = [];
     const frame = begin();
-    /** After another cut: frames that may still have models of the last one. Each of them must bring a new model, those that are seen for the first time as well. */
-    let coming = 0;
-    /** Models that were made again are drawn after the others, for the rounds that follow too: the same things in another order, which the depth of the picture does not show. */
-    const things = (screen: readonly string[]) => [...screen].sort();
+    /** `Scene.still` puts a model that was made again after the others, where a fresh renderer has it in its first place. All of them are opaque, and the depth sorts them. From the shadows on, where things are seen through each other, the order must be the same. */
+    const things = (screen: readonly string[]) => {
+      const veils = screen.findIndex((line) => line.split(' ')[1] === '6');
+      expect(veils).toBeGreaterThan(0);
+      return [...screen.slice(0, veils).sort(), ...screen.slice(veils)];
+    };
     for (let n = 0; n < FRAMES; n++) {
       const picture = frame(cost(n));
       const level = renderer.level!;
@@ -152,11 +162,8 @@ it.each(['treasure-island', 'alice'] as const)('draws what a fresh renderer of t
         // The same table is made again for another cut only: high and medium share theirs.
         const other = !(before === 'high' && level === 'medium');
         if (before) expect(card.sent > 0, `${before} to ${level}`).toBe(other);
-        if (before && other) coming = RENEWAL;
-      }
-      if (coming > 0 && card.sent > 0) {
-        coming--;
-        continue;
+        // The clock stands still in a frame, so all the models are made again in this one, the hidden ones too small to be seen.
+        if (before && other) continue;
       }
       const right = fresh[level].pictures[n];
       expect(things(picture.screen), `${level}, frame ${n}`).toEqual(things(right.screen));
@@ -164,9 +171,15 @@ it.each(['treasure-island', 'alice'] as const)('draws what a fresh renderer of t
       expect(picture.maps.length > 0).toBe(level === 'high' || level === 'medium');
     }
     expect(card.wrong).toEqual([]);
-    // The first frames of the round, at another level, may have had things that do not come back: they stay until the next table, beside the few
-    // that only a lighter level shows. A round that left its models behind would leave many more.
-    expect(card.alive.size, 'what stays on the card').toBeLessThanOrEqual(Math.max(...LEVELS.map((level) => fresh[level].held)) + 20);
+    // By name: no model is left over, and none is missing. Only the shapes of the balls and of their trail stay, one for each cut that was seen,
+    // each with four things on the card at the most.
+    const right = fresh[renderer.level!];
+    const now = kept();
+    const left = now.meshes - right.kept.meshes;
+    expect(now.names.toSorted()).toEqual(right.kept.names.toSorted());
+    expect(left).toBeLessThanOrEqual(5);
+    expect(now.batches - right.kept.batches).toBe(left);
+    expect(card.alive.size, 'what stays on the card').toBeLessThanOrEqual(right.held + 4 * left);
     return levels;
   };
 
