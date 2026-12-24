@@ -108,7 +108,7 @@ const follows = (late = 0, rate = 1, tempo = 120, latency = 0) => {
     const place = pulse.now() + ((at + latency - made.context.currentTime) * rate * tempo) / 60;
     return ((place - Math.round(place)) * 60) / tempo;
   });
-  return { ...made, pulse, gaps, first };
+  return { ...made, pulse, gaps, first, clock };
 };
 
 it.each([0, 0.13, 0.31, 0.47])('starts with a beat of the game, whatever its clock says: %s s', (late) => {
@@ -137,6 +137,18 @@ it('comes back to the beat of a game that has slowed down, little by little, and
   expect(Math.max(...gaps(from).map(Math.abs))).toBeLessThan(0.03);
   const times = voices.slice(first).filter(({ level }) => level > 0.5).map(({ at }) => at);
   times.slice(1).forEach((at, i) => expect(Math.abs(at - times[i] - 60 / 132)).toBeLessThan((60 / 132) * 0.031));
+});
+
+it('jumps once with a game that was stuck', () => {
+  const { voices, wait, gaps, clock, player, pulse } = follows();
+  wait(4);
+  clock.base += 0.65; // a beat and a part of one
+  wait(3);
+  const from = voices.length;
+  wait(3);
+  expect(Math.max(...gaps(from).map(Math.abs))).toBeLessThan(0.002);
+  // The first beat of its bar is again that of the game.
+  expect(player.heard!.place).toBeCloseTo(pulse.now() % 4, 1);
 });
 
 it('says what is heard only while it is', () => {

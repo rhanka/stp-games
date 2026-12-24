@@ -27,6 +27,8 @@ export interface Beat {
 /** Share of a gap with the clock that one beat takes back, and the most that a beat can be longer or shorter for it: too little to be heard. */
 const PULL = 0.2;
 const BEND = 0.03;
+/** A larger gap, in beats, comes from a page that was stuck: the music jumps with the game, once. */
+const SLIP = 0.15;
 
 export interface Player {
   readonly world: World;
@@ -67,6 +69,7 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
   const seconds = () => 60 / (player.pulse?.tempo ?? world.tempo * (1 + (world.rush ?? 0) * player.tension));
   /** Seconds from the time of the context to the ear, as the device tells them. */
   const delay = () => (context as Partial<AudioContext>).outputLatency || (context as Partial<AudioContext>).baseLatency || 0;
+  const inBar = (at: number) => ((at % world.beats) + world.beats) % world.beats;
   /** Where the clock of the game will be when a sound written for this time is heard. */
   const clockAt = (pulse: Pulse, at: number) => pulse.now() + ((at + delay() - context.currentTime) * pulse.tempo) / 60;
 
@@ -112,7 +115,11 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
     let pace = seconds();
     if (player.pulse) {
       const place = clockAt(player.pulse, next);
-      pace *= 1 - Math.min(BEND, Math.max(-BEND, (place - Math.round(place)) * PULL));
+      const late = place - Math.round(place);
+      // The game has lost whole beats: the next bar starts where the one of the game is.
+      if (beat % world.beats === 0) seek(beat + inBar(Math.round(place)));
+      if (Math.abs(late) > SLIP) next = Math.max(context.currentTime + 0.02, next - late * pace);
+      else pace *= 1 - Math.min(BEND, Math.max(-BEND, late * PULL));
     }
     written = [...written.slice(-7), { at: next, place: beat % world.beats, pace }];
     const high = player.tension >= 1;
@@ -135,7 +142,7 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
     const first = Math.ceil(place - 1e-6);
     next += ((first - place) * 60) / pulse.tempo;
     if (beat >= barsOf(world.sections[current.section]) * world.beats) enter();
-    seek(beat - (beat % world.beats) + (((first % world.beats) + world.beats) % world.beats));
+    seek(beat - (beat % world.beats) + inBar(first));
   };
 
   const write = () => {
