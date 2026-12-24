@@ -14,6 +14,8 @@ export interface GameShape {
   kept?: number;
   /** Seconds of the tests that are needed once, which its job also runs: see ONCE. */
   once?: number[];
+  /** The places of a story where something is done. */
+  places?: number;
 }
 
 /** The parts of a browser job. The release workflow only runs the first one, and the two others only report. */
@@ -31,6 +33,10 @@ export const COST = {
   short: { flat: 22, solid: 30 },
   /** The first words of a round, in each language: 3.3 s on a page that is open (runs 51398758220 and 51401242198), and the opening. */
   words: 5,
+  /** The spots of one place of a story, in one language: the mean of the story that takes the longest (run 51640364046, 12 to 33 s). */
+  place: 34,
+  /** A full bag on an upright phone, in one language. */
+  bag: 12,
   /** What the 3D view of a game adds to its checks. */
   solid: { phone: 19, desktop: 9, ergonomics: 5 },
   /** For each view. */
@@ -109,9 +115,9 @@ export interface Unit {
 export const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 
 /** The whole check of a game, or only the short one. */
-export function checkOf({ id: game, views, script, long, kept, once = [] }: GameShape, short = false): Unit {
+export function checkOf({ id: game, views, script, long, kept, once = [], places = 0 }: GameShape, short = false): Unit {
   const { check, solid } = COST;
-  const words = [COST.words, COST.words];
+  const words = [COST.words, COST.words, ...(places ? [COST.bag, COST.bag] : []), ...Array<number>(places * 2).fill(COST.place)];
   if (short) return { step: 'check', game, short, view: null, tests: [COST.short.flat, ...(views > 1 ? [COST.short.solid] : []), ...words] };
   return { step: 'check', game, view: null, tests: [
     check.phone, check.desktop, ...(views > 1 ? [check.phone + solid.phone, check.desktop + solid.desktop] : []), ...(script ? [long ?? check.script] : []), ...(kept ? [kept] : []), ...words, ...once,
