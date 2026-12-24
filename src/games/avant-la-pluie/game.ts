@@ -201,7 +201,7 @@ export class Rain implements GameInstance {
   }
 
   /** What is under a finger: 0 to 3 for a cloud, 4 to 15 for the place of a thing, -1 for nothing. */
-  private under(x: number, y: number): number {
+  under(x: number, y: number): number {
     const { touch } = this;
     if (this.in3D) {
       const cloud = this.solid.cloudAt(x, y);

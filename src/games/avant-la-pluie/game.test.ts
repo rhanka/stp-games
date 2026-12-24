@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, darkTestTheme, press, tap, testTheme } from '../../core/testing';
 import { RecordingRenderer3D } from '../../gl3d/testing';
 import { contrast } from '../../gl/color';
+import { placeWide } from '../../shell/placeBoard';
 import { spokenFaults } from '../../voice/check';
 import module from '.';
 import type { Rain } from './game';
@@ -148,6 +149,30 @@ it('is played with a finger in 3D, on every place', () => {
     touch(game, place);
     advance(game, 2);
     expect(game.saves.value[place], String(place)).toBe(NONE);
+  }
+});
+
+it.each([[320, 568], [360, 640], [412, 915], [568, 320], [740, 360], [1280, 800]])('has 44 px for a finger on every place and every cloud, in both views: %d x %d', (across, tall) => {
+  for (const vue of ['3d', '2d']) {
+    const game = start(FULL, { vue });
+    // Upright, the box of 360 is as wide as the page allows; held flat, it is that of src/shell/wide.test.ts.
+    let css = Math.min((across - 8) / meta.view.width, 1);
+    if (across > tall) {
+      const { shape, scale } = placeWide({ width: across - 24, height: tall - 24 }, meta.wide!.height, { width: 100, height: 220 });
+      game.fit(shape);
+      css = scale;
+    }
+    advance(game, 3);
+    for (let place = 0; place < 12; place++) {
+      const { x, y } = game.centre(place);
+      const reach = (right: number, down: number) => {
+        let far = 0;
+        while (far < 200 && game.under(x + right * far, y + down * far) === place + 4) far++;
+        return far;
+      };
+      const [wide, high] = [reach(1, 0) + reach(-1, 0), reach(0, 1) + reach(0, -1)].map((size) => size * css);
+      expect(Math.min(wide, high), `${vue}, place ${place}: ${wide} x ${high}`).toBeGreaterThanOrEqual(44);
+    }
   }
 });
 
