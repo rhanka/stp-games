@@ -1,4 +1,5 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -85,6 +86,15 @@ it('takes the copy before a damaged one, and a new base without any', async () =
   expect((await begin()).from).toBe('nothing');
 });
 
+it('takes the copy before one of 0 byte, which is a whole base for SQLite', async () => {
+  const first = await begin();
+  const { ann } = agree(first.people);
+  await first.run(QUIET);
+  first.store.held.set('copies/9999999999999.sqlite', new Uint8Array(0));
+  const second = await begin(first.store);
+  expect([second.from, second.people.has(ann)]).toEqual(['copy', true]);
+});
+
 it('goes on from its own file after an ordinary stop, and does not put a half-written copy in its place', async () => {
   const { file, people, store, copies } = await begin();
   const { ann, bob } = agree(people);
@@ -135,6 +145,53 @@ it('withdraws every yes after a hard stop between the two writings of a mark, or
   await first.run(0);
   first.opened.close();
   first.store.state.fails = false;
+  const again = await next(first, ids);
+  expect(again).toMatchObject({ from: 'old file', ...WITHDRAWN });
+  again.close();
+});
+
+/** Another process writes in this base, and dies in the middle: its journal stays. */
+function dieWriting(file: string): void {
+  const { signal, stderr } = spawnSync(process.execPath, ['-e', `
+    const base = new (require('node:sqlite').DatabaseSync)(process.argv[1]);
+    base.exec("PRAGMA journal_mode = DELETE; PRAGMA synchronous = EXTRA; PRAGMA cache_size = 5; BEGIN; UPDATE living SET mark = 'half'; CREATE TABLE junk (bytes BLOB)");
+    for (let i = 0; i < 100; i++) base.exec('INSERT INTO junk VALUES (randomblob(4000))');
+    process.kill(process.pid, 'SIGKILL');`, file], { encoding: 'utf8' });
+  expect(signal, stderr).toBe('SIGKILL');
+  expect(existsSync(`${file}-journal`)).toBe(true);
+}
+
+it('withdraws every yes of an older file that is put back alone beside the journal of a write that was cut: the journal gives it the mark of the store', async () => {
+  for (const isKilledAgain of [false, true]) {
+    const first = await begin();
+    const ids = agree(first.people);
+    await first.run(0);
+    const older = readFileSync(first.file);
+    sayNo(first, ids);
+    await first.run(0);
+    first.opened.close();
+    dieWriting(first.file);
+    writeFileSync(first.file, older);
+    // What makes it dangerous: SQLite gives the yes of the older file and the mark of the store.
+    const trap = join(first.folder, 'trap.sqlite');
+    for (const end of ['', '-journal']) writeFileSync(`${trap}${end}`, readFileSync(`${first.file}${end}`));
+    const read = new DatabaseSync(trap);
+    expect([String(read.prepare('SELECT mark FROM living').get()!.mark), createPeople(read).agreement(ids.ann, ids.bob) !== undefined]).toEqual([Buffer.from(first.store.held.get('marks/living')!).toString(), true]);
+    read.close();
+    if (isKilledAgain) await expect(openBase(first.file, first.store, () => { throw new Error('dead before the withdrawal'); }, first.clock)).rejects.toThrow('dead');
+    const again = await next(first, ids);
+    expect(again).toMatchObject({ from: 'old file', ...WITHDRAWN });
+    again.close();
+    expect(readdirSync(first.folder).filter((name) => /games\.sqlite(-|\.doubt)/.test(name))).toEqual([]);
+  }
+});
+
+it('asks every agreement again after a death in the middle of a writing', async () => {
+  const first = await begin();
+  const ids = agree(first.people);
+  await first.run(0);
+  first.opened.close();
+  dieWriting(first.file);
   const again = await next(first, ids);
   expect(again).toMatchObject({ from: 'old file', ...WITHDRAWN });
   again.close();

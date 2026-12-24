@@ -57,7 +57,7 @@ After **any** return of this volume to an older state: see « The volume comes b
   copy: leave 120 s to the first `200`.
 - Stop: `SIGTERM`. Rounds end, then the last mark, the last copy and its token leave, and only then the journal says `stopped`. Less than a second as a rule, **50 s at most**, everything
   added up, when each answer of the bucket takes all its time: `terminationGracePeriodSeconds: 60`. After a hard stop nothing that was answered is lost.
-  A hard stop on the living base withdraws nothing, unless it falls between the two writings of a mark, or while the store is away: then every agreement is asked again.
+  A hard stop on the living base withdraws nothing, unless it falls in the middle of a writing, between the two writings of a mark, or while the store is away: then every agreement is asked again.
 - `/rooms/ws` is a WebSocket that stays open for hours. The server sends a ping every 20 s, and ends a connection that has not answered the next time: any proxy that waits 60 s
   is right. After a cut the page comes back by itself, and finds its
   round again within ten minutes. The rounds are in memory: a start of the program ends those of before.
@@ -79,8 +79,9 @@ The others are ordinary: `401` nobody holds this device, `403` another address o
 
 The program deletes nothing in the bucket. It needs no copy to start while its base is there. Without a base it takes the last copy; without either, it starts empty.
 While the service runs and the bucket does not answer, a no always applies at once. Nine seconds after the first change that the bucket has not had, whatever this change is, no
-agreement is in force: the rounds end with « La partie est terminée. », a friend who is asked cannot play for the moment, and no yes and no new request is taken (`503`). It tries again
-every five seconds. Once the bucket has the changes, the agreements are in force again by themselves; a round that ended stays ended, and the players begin another one.
+agreement is in force: the rounds end with « La partie est terminée. », a friend who is asked cannot play for the moment, and
+what would write waits (`503`: a yes, a new request, a sign-in, a new device or player). Only a no and what closes are taken: refuse, cancel, erase, detach, sign out. To look goes on.
+It tries again every five seconds. Once the bucket has the changes, the agreements are in force again by themselves; a round that ended stays ended, and the players begin another one.
 If the bucket does not answer at the start: with a base, the service starts, and every yes and every device is withdrawn; without one, it refuses to start.
 
 ## The volume comes back from an older state
@@ -98,6 +99,9 @@ kubectl set env deployment/games GAMES_WAY_BACK=<a word that was never used>
 kubectl scale deployment/games --replicas=1
 kubectl logs deployment/games
 ```
+
+Never put a file of the base back alone, and never take away what stands beside it (`-journal`, `.doubt`): the service sees them, and asks everything again.
+The volume is lost: if the last line of the journal is not `stopped`, start with a new word.
 
 The list must show no `families.sqlite`. The journal must say `every yes withdrawn`, then `started`. The word is needed: without it, the last copy of an ordinary stop comes back whole.
 If a program has already started on the older volume, do the same at once: its rounds and its yes are not safe until then.

@@ -306,7 +306,7 @@ it.each(['the call of the accounts', 'the page of the trial'])('takes no yes by 
     const response = way === 'the page of the trial'
       ? await post(cookie, '/trial', new URLSearchParams({ request, child, yes: yes ? 'yes' : 'no' }))
       : await post(cookie, '/api/games/v1/connections/answer', JSON.stringify({ request, child, yes }));
-    return [response.status < 400, response.status === 503 && (await response.text()).includes('Please try again in a minute')];
+    return [response.status < 400, response.status === 503 && (await response.text()).includes('Please try again in a few minutes')];
   };
   people.ask(lea, noe);
   isLate = true;
@@ -326,30 +326,41 @@ it.each(['the call of the accounts', 'the page of the trial'])('takes no yes by 
   expect(readMe(await players.me())).toMatchObject({ id: ann });
   expect((await post(people.open(ann), '/api/games/v1/connections', JSON.stringify({ nickname: [11, 1] }))).status).toBe(503);
   expect(people.asked(ann)).toEqual([]);
+  // The page of the trial opens no device then, whatever else the form says; the secret alone writes nothing.
+  const form = async (said: Record<string, string>) => (await (await post(door, '/trial', new URLSearchParams(said))).text()).includes('Please try again in a few minutes'); // its words: an error is a 503 too
+  expect([await form({ as: 'ann' }), await form({ as: 'ann', yes: 'no' }), await form({ secret: 'a secret', yes: 'yes' }), await form({})]).toEqual([true, true, true, true]);
+  expect((await post('', '/trial', new URLSearchParams({ secret: 'a secret' }))).status).toBe(303);
 });
 
-it('lets the accounts of cluster-mesh hear a no and nothing that can be a yes while the store is late, however it is written', async () => {
+it('lets the accounts of cluster-mesh hear a no and what closes while the store is late, and answers 503 to every other write', async () => {
   let isLate = true;
   const heard: string[] = [];
   const people = createPeople(new DatabaseSync(':memory:'));
   const { call } = await start({ isLate: () => isLate, accounts: { ...people, router: { fetch(request) {
-    heard.push(new URL(request.url).pathname.slice('/api/games/v1/'.length));
+    heard.push(new URL(request.url).pathname.slice('/api/games/'.length));
     return new Response(null, { status: 204 });
   } } } });
-  const all = async (paths: string[], body = '{"yes":false}') => {
-    for (const path of paths) await call('', `/api/games/v1/${path}`, { method: 'POST', body });
-    return heard.splice(0);
+  const all = async (paths: string[], init: RequestInit = { method: 'POST', body: '{"yes":false}' }) => {
+    const statuses: number[] = [];
+    for (const path of paths) statuses.push((await call('', `/api/games/${path}`, init)).status);
+    return { statuses, heard: heard.splice(0) };
   };
-  const yes = ['connections', 'connections/accept', 'connections/confirm', 'connections/accept/', '%63onnections/confirm', 'people/%2e%2e%2fconnections/accept', 'connections/one-of-later', 'people/one-of-later', 'one-of-later'];
-  const others = ['connections/refuse', 'connections/cancel', 'connections/digits', 'session', 'session/end', 'devices', 'devices/attach', 'devices/detach', 'people/me', 'people/child', 'people/erase', 'people/forgot'];
-  expect(await all(yes)).toEqual([]);
-  expect(await all(others)).toEqual(others);
-  expect(await all(['connections/answer'], 'not json')).toEqual([]);
-  const looks = ['me', 'friends', 'family', 'connections'];
-  for (const path of looks) await call('', `/api/games/v1/${path}`);
-  expect(heard.splice(0)).toEqual(looks); // to look writes nothing
+  const waits = [
+    'connections', 'connections/accept', 'connections/confirm', 'connections/accept/', '%63onnections/confirm', 'people/%2e%2e%2fconnections/accept', 'connections/one-of-later', 'people/one-of-later', 'one-of-later',
+    'session', 'devices', 'devices/attach', 'people/me', 'people/child', 'people/forgot',
+  ].map((name) => `v1/${name}`);
+  const passes = ['connections/refuse', 'connections/cancel', 'connections/digits', 'people/erase', 'devices/detach', 'session/end'].map((name) => `v1/${name}`);
+  const refused = (paths: string[]) => ({ statuses: paths.map(() => 503), heard: [] });
+  const heardAll = (paths: string[]) => ({ statuses: paths.map(() => 204), heard: paths });
+  expect(await all([...waits, 'one-of-later', 'play/one-of-later'])).toEqual(refused([...waits, 'one-of-later', 'play/one-of-later']));
+  expect(await all(['v1/connections/answer'], { method: 'POST', body: 'not json' })).toEqual(refused(['']));
+  for (const method of ['PUT', 'PATCH', 'DELETE']) expect(await all(passes, { method }), method).toEqual(refused(passes));
+  expect(await all(passes)).toEqual(heardAll(passes));
+  expect((await all(['play', 'play/renew', 'play/leave'])).statuses).toEqual([401, 401, 401]); // nobody holds this device: they are asked as ever
+  const looks = ['me', 'friends', 'family', 'connections'].map((name) => `v1/${name}`);
+  expect(await all(looks, {})).toEqual(heardAll(looks)); // to look writes nothing
   isLate = false;
-  expect(await all(yes)).toHaveLength(yes.length);
+  expect((await all(waits)).statuses).toEqual(waits.map(() => 204));
 });
 
 it('lets one device write at a pace, and another one all the same', async () => {

@@ -4,7 +4,7 @@
 //   the store names it by its digest, and any start uses the token up.
 // - Nothing is ever deleted here: the store lets the copies expire after seven days by itself, whoever was erased with them, and keeps the marks.
 // - Each change draws a mark, kept in the base, then in the store. At the start, a base whose mark is not the one of the store withdraws everything: a volume was set back.
-//   So a hard stop on the living base withdraws nothing, unless it falls between the two writings of a mark, or while the store is away: then every agreement is asked again.
+//   So a hard stop on the living base withdraws nothing, unless it falls in the middle of a writing, between the two writings of a mark, or while the store is away: then every agreement is asked again.
 //   What this cannot see: a volume set back to a moment whose mark the store still has. Only « delete the base first », in docs/SERVICE_GAMES.md, covers it.
 // One program alone holds a base: the start is refused while another one has it.
 import { createHash, randomUUID } from 'node:crypto';
@@ -70,16 +70,18 @@ function wordOf(base: DatabaseSync): string | undefined {
   return base.prepare('SELECT word FROM way_back').get()?.word as string | undefined;
 }
 
-/** What a base that is gone has left would be read into the next one. */
-const clear = (file: string) => { for (const left of ['-journal', '-wal', '-shm']) rmSync(`${file}${left}`, { force: true }); };
+/** What a base that is gone has left would be read into the next one. `.doubt` is ours. */
+const BESIDE = ['-journal', '-wal', '-shm', '.doubt'];
+const clear = (file: string) => { for (const left of BESIDE) rmSync(`${file}${left}`, { force: true }); };
+
+function sync(path: string): void {
+  const opened = openSync(path, 'r');
+  fsyncSync(opened);
+  closeSync(opened);
+}
 
 /** The file beside the base takes its place, with all that was done in it, in one go: a stop before or after leaves the one or the other. */
 function takePlace(part: string, file: string): void {
-  const sync = (path: string) => {
-    const opened = openSync(path, 'r');
-    fsyncSync(opened);
-    closeSync(opened);
-  };
   sync(part);
   clear(file);
   renameSync(part, file);
@@ -124,11 +126,12 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
       },
     };
   };
+  /** An empty file is a whole base for SQLite: a copy has to say that it is one. */
   const isWhole = () => {
     try {
       const base = openFile(part);
       try {
-        return (base.prepare('PRAGMA integrity_check').get() as { integrity_check: string }).integrity_check === 'ok';
+        return isCopy(base) && (base.prepare('PRAGMA integrity_check').get() as { integrity_check: string }).integrity_check === 'ok';
       } finally {
         base.close();
       }
@@ -154,6 +157,12 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
     if (!existsSync(file)) clear(file);
     const token = await takeToken(store, clock);
     if (existsSync(file)) {
+      // A write that was cut has left it, or another base: SQLite reads it into this one, its mark included, and nothing is proved.
+      const isAlone = !BESIDE.some((left) => existsSync(`${file}${left}`));
+      if (!isAlone) { // to open the base takes the journal away: a start that dies before the withdrawal leaves this to the next one
+        writeFileSync(`${file}.doubt`, '');
+        sync(dirname(file));
+      }
       const base = openFile(file);
       if (isCopy(base)) { // somebody has put it there
         base.prepare('VACUUM INTO ?').run(part);
@@ -161,9 +170,10 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
         bringBack(true);
         return opened('copy', token.isLeft);
       }
-      const mark = token.isLeft ? null : await inTime(clock, store.get(LIVING)).then((bytes) => Buffer.from(bytes).toString(), () => null); // missing, or silent
+      const mark = token.isLeft || !isAlone ? null : await inTime(clock, store.get(LIVING)).then((bytes) => Buffer.from(bytes).toString(), () => null); // missing, or silent
       if (mark !== null && markOf(base) === mark) return opened('file', false, base);
       withdrawAll(base);
+      rmSync(`${file}.doubt`, { force: true });
       return opened('old file', token.isLeft, base);
     }
     let isLast = true;

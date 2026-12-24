@@ -13,22 +13,32 @@ import { accept } from './webSocket';
 const BODY = 4096;
 const HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 
-/** The calls that write no yes, each by its whole name. While the store is late every other one waits, a route that is added later too: it passes once somebody has read it and named it here. */
-const NO_YES = /^\/api\/games\/v1\/(connections\/(refuse|cancel|digits)|session(\/end)?|devices(\/(attach|detach))?|people\/(me|child|erase|forgot))$/;
+/**
+ * All that is taken while the store is late, each by its method and its whole name. Every other write waits, a route that is added later too: it passes once somebody has read it and
+ * named it here.
+ */
+const ALWAYS = new Set([
+  // A no, what closes, and six digits to read aloud: none of them writes a yes.
+  ...['connections/refuse', 'connections/cancel', 'connections/digits', 'people/erase', 'devices/detach', 'session/end'].map((name) => `POST /api/games/v1/${name}`),
+  'POST /api/games/play/leave', // a player can always leave
+  'POST /api/games/play', 'POST /api/games/play/renew', // they write nothing, and give nothing without an agreement in force
+]);
 
-/** Whether this request can give a yes, on the page of the trial as well. */
-async function canBeYes(request: Request, pathname: string): Promise<boolean> {
-  if (request.method === 'GET' || request.method === 'HEAD' || NO_YES.test(pathname)) return false;
+/** Whether this request has to wait while the store is late. */
+async function hasToWait(request: Request, pathname: string): Promise<boolean> {
+  if (request.method === 'GET' || request.method === 'HEAD' || ALWAYS.has(`${request.method} ${pathname}`)) return false;
   const text = await request.clone().text();
-  if (!pathname.startsWith('/api/games/')) return new URLSearchParams(text).get('yes') === 'yes';
-  if (!pathname.startsWith('/api/games/v1/')) return false;
+  if (pathname === '/trial') { // passes: a no, or the secret alone. To open a device writes too
+    const said = new URLSearchParams(text);
+    return said.has('as') || (said.has('yes') ? said.get('yes') !== 'no' : !said.has('secret'));
+  }
   try {
-    return pathname !== '/api/games/v1/connections/answer' || JSON.parse(text).yes !== false;
+    return pathname !== '/api/games/v1/connections/answer' || JSON.parse(text).yes !== false; // of the trial alone
   } catch {
     return true;
   }
 }
-const LATER = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Not now</title><body><p>Your yes was not taken: the service cannot keep it at the moment. Please try again in a minute.</p><p><a href="/trial">Back</a></p>';
+const LATER = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Not now</title><body><p>This was not taken: the service cannot keep it at the moment. Please try again in a few minutes.</p><p lang="fr">Ce n’est pas enregistré. Réessaie dans quelques minutes.</p><p><a href="/trial">Back</a></p>';
 
 /** All that a journal can hold: these words, and nothing of a person, an address, a room or a ticket. */
 export type Event = 'started' | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn';
@@ -45,7 +55,7 @@ export interface AppInit {
   tell(event: Event): void;
   clock?: Clock;
   limits?: Partial<typeof LIMITS>;
-  /** The store of the copies has not had the last changes for a while: no agreement is in force and no yes is taken, until it has them. A no is always taken. */
+  /** The store of the copies has not had the last changes for a while: no agreement is in force and nothing is written but a no and what closes, until it has them. */
   isLate?(): boolean;
   /** Asked by the health address: an exception says no. */
   isWell?(): unknown;
@@ -75,7 +85,8 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
       return new Response('ok');
     }
     const isOurs = incoming.headers.origin === origin;
-    if (isOurs && isLate() && await canBeYes(request, pathname)) return new Response(LATER, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    // The store is asked last, right before the request goes on. A yes that is written while it becomes late is in force for nobody: there is no agreement until the store has it.
+    if (isOurs && await hasToWait(request, pathname) && isLate()) return new Response(LATER, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
     if (!pathname.startsWith('/api/games/')) return await rest?.(request) ?? new Response(null, { status: 404 });
     if (request.method !== 'GET' && !isOurs) return new Response(null, { status: 403 });
     const who = accounts.who(incoming);
