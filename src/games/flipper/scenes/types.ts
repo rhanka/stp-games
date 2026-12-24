@@ -10,6 +10,10 @@ import type { Ball } from '../physics';
 export interface TableView {
   /** Seconds of play. They stop with a pause, and stay at 0 with reduced motion. */
   time: number;
+  /** Seconds of the physics in one of play: a level plays the same film slower. */
+  pace: number;
+  /** The first ball, to look at. */
+  ball(): Ball | undefined;
   /** Step of the story, seconds since it began, and seconds since the story was told: `ENDED` once nothing moves any more, -1 before. */
   step: number;
   since: number;

@@ -99,6 +99,25 @@ it('whistles as soon as the station of the third table takes the ball, and rings
   }
 });
 
+it('lets the winds of the fourth table out of their bag at each hit, over the sound of a goal', () => {
+  const { table, sounds } = PARTS.odyssee;
+  const world = compile(table, 'classic');
+  const round = createRound(world, 3);
+  const { sim } = round;
+  const heard: SoundEffect[] = [];
+  const listen = createSounds((effect) => heard.push(effect), round, (id) => world.byId[id]?.kind, sounds);
+  for (const last of ['gust', 'step']) {
+    sim.balls.length = 0;
+    heard.length = 0;
+    sim.add({ x: -3.4, z: 13, vx: -9, vz: -5 });
+    for (let i = 0; i < 40; i++) {
+      round.update();
+      listen();
+    }
+    expect(heard).toContain(last); // the second hit opens it
+  }
+});
+
 it('gives sounds of their own only to parts that a table has', () => {
   // The targets at both sides are named by the table, and made with the machine.
   for (const { table, sounds = {} } of Object.values(PARTS)) expect(Object.keys(compile(table, 'classic').byId)).toEqual(expect.arrayContaining(Object.keys(sounds)));
