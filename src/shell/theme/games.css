@@ -178,7 +178,7 @@
   --st-semantic-game-room-text: #f3f6fc;
   --st-semantic-game-room-veil: rgb(10 13 22 / .84);
   --st-semantic-game-room-foot: rgb(10 13 22 / .95);
-  --st-semantic-game-room-scene: radial-gradient(60% 22% at 50% 58%, rgb(75 216 255 / .3), transparent), linear-gradient(#0f1320 30%, #2a3350 58%, #171c2b 58.2%, #0d111b);
+  --st-semantic-game-room-scene: linear-gradient(transparent 58%, rgb(75 216 255 / .55) 58% 58.2%, transparent 58.2% 66%, #0d111b 88%), repeating-conic-gradient(from 90deg at 50% 0, rgb(75 216 255 / .34) 0 .35deg, transparent .5deg 9.65deg, rgb(75 216 255 / .34) 10deg) 0 100% / 100% 42% no-repeat, radial-gradient(70% 20% at 50% 58%, rgb(75 216 255 / .32), transparent), linear-gradient(#0f1320 30%, #232b45 58%, #131827 58%, #0d111b);
   --st-semantic-game-picture-blend: luminosity;
   --st-semantic-game-picture-ground: #2b3347;
   --st-semantic-game-ivory-glint: #394359;
@@ -295,7 +295,8 @@
 }
 
 /* The face of a pawn is its second drawing. */
-.g-pawn > use + use {
+.g-pawn > use + use,
+.g-token use + use {
   display: var(--st-semantic-game-face-display, inline);
 }
 
@@ -1019,10 +1020,10 @@ input.g-field {
 .g-level .g-choice::before {
   --g-rank: 1;
 
-  width: 46%;
-  height: calc(var(--g-rank) * var(--g-w) * .15);
+  width: 38%;
+  height: calc(var(--g-rank) * var(--g-w) * .15 - var(--g-w) * .025);
   margin-bottom: 1.5rem;
-  background: repeating-linear-gradient(0deg, var(--g-bars, var(--st-semantic-game-ivory-ring)) 0 calc(var(--g-w) * .11), transparent 0 calc(var(--g-w) * .15));
+  background: repeating-linear-gradient(0deg, var(--g-bars, var(--st-semantic-game-ivory-ring)) 0 calc(var(--g-w) * .05), transparent 0 calc(var(--g-w) * .075));
   content: var(--st-semantic-game-figure-content, none);
   transform: skewY(-14deg);
 }
