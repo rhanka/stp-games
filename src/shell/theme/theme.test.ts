@@ -14,6 +14,23 @@ it('has a drawing for every icon that the shell names', () => {
   expect(icons).not.toMatch(/ style=|<style|<script|href="(?!#)/); // the policy of the site refuses them
 });
 
+it('ends the arc of an arrow that turns at the point of its head, whose arms open backwards, and mirrors the left one for the right', () => {
+  const [left, right] = ['left', 'right'].map((side) => {
+    const drawing = new RegExp(`<symbol id="i-turn-${side}".*</symbol>`).exec(icons)![0];
+    return [...drawing.matchAll(/ d="([^"]+)"/g)].map(([, path]) => [...path.matchAll(/([\d.]+) ([\d.]+)/g)].map(([, x, y]) => [Number(x), Number(y)]));
+  });
+  for (const [arc, [one, point, other]] of [left, right]) {
+    expect(arc.at(-1)).toEqual(point);
+    const [x, y] = arc.at(-2)!; // the arc comes from there: straight up
+    expect([x, y > point[1]]).toEqual([point[0], true]);
+    expect([one[1] > point[1], other[1]]).toEqual([true, one[1]]);
+    expect(point[0] - one[0]).toBeCloseTo(other[0] - point[0]);
+    // Half of the stroke is 1.3: nothing is cut.
+    for (const [x, y] of [...arc, one, point, other]) expect(Math.min(x, y, 24 - x, 24 - y)).toBeGreaterThan(1.3);
+  }
+  expect(right).toEqual(left.map((path) => path.map(([x, y]) => [Math.round((24 - x) * 10) / 10, y])));
+});
+
 it('never changes a text already on screen when a font arrives', () => {
   const faces = css.match(/@font-face \{[^}]*\}/g)!;
   expect(faces).toHaveLength(2);
