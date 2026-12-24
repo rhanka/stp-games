@@ -25,6 +25,8 @@ export const scriptOf = (id: string) => join(directory, id, 'play.e2e.ts');
 const checks = ids.map((id) => ({ id, ...readChecks(join(directory, id, 'checks.json')) }));
 /** Seconds of the full rounds that last longer than COST.check.script, for the games that say it. */
 export const LONG_ROUNDS: Readonly<Record<string, number>> = Object.fromEntries(checks.flatMap(({ id, round }) => (round ? [[id, round.seconds]] : [])));
+/** Seconds of the look at every step of a still picture, for the games that keep one. */
+export const KEPT: Readonly<Record<string, number>> = Object.fromEntries(checks.flatMap(({ id, kept }) => (kept ? [[id, kept.seconds]] : [])));
 /** A defect listed by its game stays in every report, marked as known; any other is reported as new. */
 export const KNOWN: KnownDefects = Object.fromEntries(checks.flatMap(({ id, known }) => (known ? [[id, known]] : [])));
 
@@ -47,5 +49,5 @@ export const specsOf = ({ games, short }: Pick<typeof played, 'games' | 'short'>
 export function shapeOf(id: string): GameShape {
   const script = existsSync(scriptOf(id));
   const long = script ? LONG_ROUNDS[id] ?? (/\bsetTimeout\(/.test(readFileSync(scriptOf(id), 'utf8')) ? LONG_ROUND : undefined) : undefined;
-  return { id, views: viewsOf(id).length, script, ...(long && { long }), ...(runsOnce([id]) && { once }) };
+  return { id, views: viewsOf(id).length, script, ...(long && { long }), ...(KEPT[id] && { kept: KEPT[id] }), ...(runsOnce([id]) && { once }) };
 }
