@@ -39,7 +39,7 @@ const flatY = (z: number) => TOP + (z * UNITS + MIDDLE_Y - CARD.height / 2 - TOP
 /** CSS pixels of a unit of the plan, down the table, for one of the 2D view: at the far end, on the narrowest screens. */
 const FLATTER = 0.8;
 /** How large the signs of a covered card are: whole on what is seen of it, and none where that has less than 12 CSS px. */
-export const signsOn = (strip: number, pixels: number): number => (strip * pixels * FLATTER < 12 ? 0 : Math.min(1, strip / SEEN.solid));
+const signsOn = (strip: number, pixels: number): number => (strip * pixels * FLATTER < 12 ? 0 : Math.min(1, strip / SEEN.solid));
 
 const AREA = { x: 0, y: 2, width: VIEW.width, height: BUTTON.y - 44 };
 const BESIDE = 3;
@@ -321,21 +321,23 @@ export function createView3D(table: Table): View3D {
   /** Fills this part of the view, then gives each column its 44 CSS px: an upright phone lends the margins of the page, then the columns go apart. */
   const fill = (area: Area, view?: { width: number; height: number }) => {
     const before = spread;
-    const measure = () => { size.columns = SIZE.columns + (6 * 54 * (spread - 1)) / UNITS; };
+    const frame = () => {
+      size.columns = SIZE.columns + (6 * 54 * (spread - 1)) / UNITS;
+      camera.fitTo({ ...area, x: area.x - (area.width * (wide - 1)) / 2, width: area.width * wide }, view);
+    };
     const at = (x: number) => (project(camera.base, x, 0, worldZ(TOP), point), point[0]);
     let wide = 1;
     spread = 1;
     for (let turn = 0; turn < 12; turn++) {
-      measure();
-      camera.fitTo({ ...area, x: area.x - (area.width * (wide - 1)) / 2, width: area.width * wide }, view);
+      frame();
       const more = FINGER / pixels / (at((54 / UNITS) * spread) - at(0));
       if (more <= 1) break;
-      const frame = size.columns + 2 * SEATED_RIM;
-      if (!whole && turn === 0) wide = Math.min(more, ((1 + (2 * MARGIN) / pixels / area.width) * frame) / (frame - 2 * SEATED_RIM - 10 / UNITS));
+      const cloth = size.columns + 2 * SEATED_RIM;
+      if (!whole && turn === 0) wide = Math.min(more, ((1 + (2 * MARGIN) / pixels / area.width) * cloth) / (cloth - 2 * SEATED_RIM - 10 / UNITS));
       else spread = Math.min(1.6, spread * more * 1.005);
     }
-    // When the turns run out, the columns have moved once more: the cloth goes with them.
-    measure();
+    // When the turns run out, the columns have moved once more: the cloth and the camera go with them. The tests of the family hold the 44 px.
+    frame();
     if (spread === before) return;
     slots = slotsOf();
     if (!state) return;

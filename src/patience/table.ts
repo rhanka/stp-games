@@ -135,8 +135,11 @@ export interface Spot { readonly pile: number; readonly index: number }
 
 const areaOf = (place: Place): Rect => (place.column
   ? { x: place.x - 1.5, y: place.y - 6, width: PITCH, height: BOTTOM - place.y + 6 }
-  : { x: place.x - 1.5, y: place.y - 1.5, width: PITCH, height: CARD.height + 3 });
+  : { x: place.x - (place.home ? 0 : 1.5), y: place.y - 1.5, width: place.home ? CARD.width : PITCH, height: CARD.height + 3 });
 
+/** A card that is home lies over the empty place beside it: what is seen there is the card. */
+const isUnder = (places: readonly Place[], { piles }: State, pile: number, x: number, y: number) =>
+  places[pile].home && piles[pile].length === 0 && places[pile - 1]?.home && piles[pile - 1].length > 0 && distance(areaOf(places[pile - 1]), x, y) === 0;
 const isThere = (places: readonly Place[], { piles }: State, pile: number) => piles[pile].length > 0 || !places[pile].bare;
 
 /** The pile under a point, the last one first since it lies on the others; else the nearest one within reach. */
@@ -144,7 +147,7 @@ export function spotAt(places: readonly Place[], state: State, x: number, y: num
   let pile = -1;
   let nearest = AIM;
   for (let i = places.length - 1; i >= 0; i--) {
-    if (!isThere(places, state, i)) continue;
+    if (!isThere(places, state, i) || isUnder(places, state, i, x, y)) continue;
     const away = distance(areaOf(places[i]), x, y);
     if (away >= nearest) continue;
     pile = i;

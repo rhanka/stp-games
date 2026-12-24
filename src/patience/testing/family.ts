@@ -142,7 +142,7 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
     });
   });
 
-  it.each([[320, 568], [360, 640], [412, 915], [568, 320], [740, 360]])('gives each card a width of 44 px on a screen of %i x %i, in 2D and in 3D, and keeps all of them on it', (across, tall) => {
+  it.each([[320, 568], [340, 600], [360, 640], [390, 844], [412, 915], [568, 320], [640, 360], [740, 360], [844, 390]])('gives each card a width of 44 px on a screen of %i x %i, in 2D and in 3D, and keeps all of them on it', (across, tall) => {
     const wide = across > tall;
     const flat = placeWide({ width: across - 24, height: tall - 24 }, module.meta.wide!.height, { width: 100, height: 228 });
     const shape = wide ? flat.shape : { ...VIEW, wide, over: { left: 0, right: 0 } };
@@ -159,7 +159,7 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
       for (const a of taken) {
         const half = vue === '2d' ? CARD.width / 2 : game.solid.frame(a).width / 2 - RING;
         expect((Math.abs(x(a) - shape.width / 2) + half) * pixels).toBeLessThanOrEqual(across / 2);
-        for (const b of taken) if (places[a].y === places[b].y && places[b].x > places[a].x) expect((x(b) - x(a)) * pixels, `${vue} ${a} ${b}`).toBeGreaterThanOrEqual(43.9);
+        for (const b of taken) if (places[a].y === places[b].y && places[b].x > places[a].x) expect((x(b) - x(a)) * pixels, `${vue} ${a} ${b}`).toBeGreaterThanOrEqual(43.99);
       }
     }
   });

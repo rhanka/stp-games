@@ -5,7 +5,12 @@ import { createPatience } from '../../patience/game';
 import { type State, writeState } from '../../patience/rules';
 import { CARD, cardY, planOf, SEEN, spotAt, stepsIn, VIEW } from '../../patience/table';
 import { checkPatience } from '../../patience/testing/family';
-import { signsOn } from '../../patience/view3d';
+import { INKS } from '../../patience/face3d';
+import { project } from '../../gl3d/picking';
+import { type Batch, INSTANCE_FLOATS } from '../../gl3d/scene';
+import { RecordingRenderer3D } from '../../gl3d/testing';
+import type { Color } from '../../gl/types';
+import type { MutableVec3 } from '../../gl3d/types';
 import { placeWide } from '../../shell/placeBoard';
 import module, { patience } from './index';
 import { COLUMNS, FIRST_COLUMN, FIRST_FAMILY, follows } from './rules';
@@ -21,6 +26,20 @@ const opened = (piles: Card[][], vue = '2d') => {
   return game;
 };
 const emptyPiles = () => Array.from({ length: PILES }, (): Card[] => []);
+
+/** Where the inks of the cards are drawn, in the world: the middle of each, and from there to its far edge. */
+class Inks extends RecordingRenderer3D {
+  readonly inks: { middle: number[]; half: number[] }[] = [];
+  protected override write(batch: Batch, ...values: [x: number, y: number, z: number, width: number, height: number, depth: number, radius: number, color: Color]) {
+    super.write(batch, ...values);
+    if (!Object.values(INKS).some((ink) => ink.every((part, i) => part === values[7][i]))) return;
+    const m = batch.data.subarray((batch.count - 1) * INSTANCE_FLOATS, batch.count * INSTANCE_FLOATS);
+    const along = Math.hypot(m[2], m[6], m[10]);
+    // A suit is one metre high before it is scaled, and a capital of the ranks 0.72 of 26 units of 48.
+    const high = along < 0.45 ? 0.5 : (0.72 * 26) / 48 / 2;
+    this.inks.push({ middle: [m[3], m[7], m[11]], half: [m[2] * high, m[6] * high, m[10] * high] });
+  }
+}
 
 /** Seven cards of a deal that nobody has moved, then a whole run on the eighth, from its king to its ace: no column gets longer. */
 function longest(pile: number): Card[][] {
@@ -53,6 +72,14 @@ describe('the longest column, of twenty cards', () => {
       expect(cards.filter((_, i) => isInside(i))).toHaveLength(11);
       const steps = stepsIn(place, cards, vue === '2d' ? SEEN.flat : SEEN.solid);
       const words = r.calls.filter(({ method, args }) => method === 'text' && Math.abs((args[1] as number) - plan.places[pile].x - 5.5) < 0.01);
+      const inks = new Inks({ width: shape.width, height: shape.height });
+      if (vue === '3d') inks.record(game);
+      const seen: MutableVec3 = [0, 0, 0];
+      const signs = inks.inks.map(({ middle: [x, y, z], half: [a, b, c] }) => {
+        const [far, near] = [-1, 1].map((k) => (project(game.solid.camera, x + k * a, y + k * b, z + k * c, seen), seen[1]));
+        project(game.solid.camera, x, y, z, seen);
+        return { x: seen[0], y: seen[1], far, near };
+      });
       for (let i = 0; i < last; i++) {
         const name = `${vue} ${pile} ${i}`;
         if (vue === '2d') {
@@ -69,16 +96,26 @@ describe('the longest column, of twenty cards', () => {
           expect(spotAt(plan.places, game.state, plan.places[pile].x + CARD.width / 2, top + steps[i] / 2), name).toEqual({ pile, index: i });
         } else {
           const at = game.solid.seenAt({ pile, index: i });
-          const size = signsOn(steps[i], pixels);
           // What a finger finds of it, which is what is seen.
           let strip = 0;
+          let [top, bottom] = [Infinity, -Infinity];
           for (let y = at.y - 30; y < at.y + 30; y += 0.25) {
             const found = game.solid.touch(at.x, y);
-            if ('pile' in found && found.pile === pile && found.index === i) strip += 0.25 * pixels;
+            if ('pile' in found && found.pile === pile && found.index === i) {
+              strip += 0.25 * pixels;
+              [top, bottom] = [Math.min(top, y), Math.max(bottom, y)];
+            }
           }
           expect(strip, name).toBeGreaterThan(2);
-          if (!isInside(i)) expect(size, name).toBe(1);
-          if (size > 0) expect(strip, name).toBeGreaterThanOrEqual(12);
+          // Its rank and its suit as they are drawn: whole on its strip, or not at all.
+          const own = signs.filter(({ x, y }) => Math.abs(x - at.x) < CARD.width / 2 && y > top && y < bottom);
+          expect(own.length, name).toBe(isInside(i) && strip < 12 ? 0 : 2);
+          if (!isInside(i)) expect(strip, name).toBeGreaterThanOrEqual(12);
+          for (const { far, near } of own) {
+            expect((near - far) * pixels, name).toBeGreaterThanOrEqual(6);
+            expect((top - far) * pixels, name).toBeLessThanOrEqual(0.5);
+            expect((near - bottom) * pixels, name).toBeLessThanOrEqual(0.5);
+          }
         }
       }
     }
@@ -127,6 +164,18 @@ describe('the four families', () => {
         expect(game.solid.touch(x - width * 0.2, y)).toMatchObject({ pile });
       });
     }
+  });
+
+  it('answer on all that is seen of a card, over the empty place beside it too', () => {
+    const at = (counts: readonly number[], x: number) => spotAt(places, opened(filled(counts)).state, places[FIRST_FAMILY].x + x, 40);
+    expect(at([3, 0, 0, 0], 45)).toEqual({ pile: FIRST_FAMILY, index: 2 });
+    expect(at([3, 0, 0, 0], 55)).toEqual({ pile: FIRST_FAMILY + 1, index: -1 });
+    // The card of the next family covers that edge.
+    expect(at([3, 2, 0, 0], 45)).toEqual({ pile: FIRST_FAMILY + 1, index: 1 });
+    const game = opened(filled([3, 0, 0, 0]));
+    advance(game, 3);
+    tap(game, places[FIRST_FAMILY].x + 45, 40);
+    expect(game.status.value).toContain('3 de pique');
   });
 
   it('only say which card is there when they are touched', () => {
