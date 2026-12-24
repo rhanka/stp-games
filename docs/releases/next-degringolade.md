@@ -1,0 +1,3 @@
+What changes: Gomme brûlée has a third track, La jungle (The jungle): a camp, giant trees, a rope bridge that sways towards a great waterfall with a ramp over its hole, a ruined temple, then a ford, fast water on the left and stones that hold on the right. It plays the music « rivage » for now. Over water, nobody leaves a round shadow in the air any more, at the beach either.
+To see in the browser: the box, Circuit, « La jungle », one lap on a phone held upright and on a tablet held flat: the waterfall before the bridge, the jump, the temple, the ford, the podium; then one lap at the beach and one in Paris.
+Saved data: `stp-games.degringolade` keeps its form and its times; the times of the jungle are added beside them. The version before leaves them where they are.

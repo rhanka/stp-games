@@ -19,6 +19,8 @@ export const CANOPY: Theme = {
     vignette: 0.24,
     backdrop: { top: [0.12, 0.44, 0.56], middle: [0.52, 0.78, 0.66], bottom: [0.93, 0.93, 0.68], horizon: 0.55 },
   },
+  // Its clouds are pushed aside: none stands behind the top of the waterfall, white on white, for who comes to the bridge.
+  sky: (m, [x, y, z]) => SUNNY.sky?.(m, [x - 200, y, z - 200]),
   road: { coat: [hex(0xb8683c), 'matte'], pavement: [hex(0x8a5a34), 'matte'], line: null, glow: 0, wet: null, kerbs: [hex(0xf6b722), hex(0x33261c)] },
   nature: {
     earth: hex(0x94664a), rut: hex(0x654030), floor: hex(0x46682f), moss: hex(0x5f8a3a), rock: hex(0x7c7a5e), stone: hex(0xb9ad85), water: hex(0x35a894), deep: hex(0x1c6f6a), foam: hex(0xf4fff4),

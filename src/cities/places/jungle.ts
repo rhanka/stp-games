@@ -170,7 +170,7 @@ function track(site: Site, zone: Zone, s: number, end: number, strip: (paint: Pa
   for (const side of [-1, 1]) if (chance(i, side, 3) < 0.7) m.face(dim(nature(site, 'moss'), 0.9 + chance(i, side) * 0.2), UP, at(s, side * edge(s, side), 0.03), at(s + 3, side * (edge(s, side) - 0.8 - chance(i, side, 4) * 1.6), 0.03), at(end, side * edge(end, side), 0.03));
   for (let k = 0; k < 3; k++) if (chance(i, k, 6) < 0.6) {
     const [t, x] = [s + chance(i, k, 7) * 3, (chance(i, k, 8) - 0.5) * 11];
-    m.face(mix(earth, nature(site, 'gold'), 0.5), UP, at(t, x, 0.025), at(t + 1.3, x + 0.6, 0.025), at(t + 3, x + 0.1, 0.025), at(t + 1.6, x - 0.5, 0.025));
+    m.face(mix(earth, nature(site, 'gold'), 0.22), UP, at(t, x, 0.025), at(t + 1.3, x + 0.6, 0.025), at(t + 3, x + 0.1, 0.025), at(t + 1.6, x - 0.5, 0.025));
   }
 }
 /** Planks on ropes, high over the river. On its right, in the middle, they are gone. */
