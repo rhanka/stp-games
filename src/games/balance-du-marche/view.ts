@@ -51,15 +51,22 @@ export function signOf(shown: Shown, still: boolean): '>' | '<' | '=' | '' {
 export const panAt = (shown: Shown, side: Side, still: boolean) => shown.layout.pan + shown.layout.sway * tiltOf(shown, still) * (side === 'left' ? 1 : -1);
 export const panX = ({ beam }: Layout, side: Side) => beam.x + (side === 'left' ? -beam.half : beam.half);
 
+/** The foot of a thing on a pan now, as both views draw it: the last one put there still falls. */
+function footAt(shown: Shown, side: Side, i: number, count: number, still: boolean): { x: number; y: number } {
+  const at = placeOn(i, count, shown.layout.thing);
+  const fall = !still && i === count - 1 && side === shown.side && shown.dropped < 0.18 ? (1 - shown.dropped / 0.18) * 26 : 0;
+  return { x: panX(shown.layout, side) + at.x, y: panAt(shown, side, still) - at.y - fall };
+}
+
 /** The place of the thing on a pan that is touched there, or the last one. */
-export function touched(shown: Shown, side: Side, x: number, y: number): number {
+export function touched(shown: Shown, side: Side, x: number, y: number, still: boolean): number {
   const { state: { pans }, layout } = shown;
   const pan = pans[side];
   let best = pan.length - 1;
   let least = layout.thing * 0.75;
   for (let i = 0; i < pan.length; i++) {
-    const at = placeOn(i, pan.length, layout.thing);
-    const far = Math.hypot(panX(layout, side) + at.x - x, panAt(shown, side, false) - at.y - layout.thing / 2 - y);
+    const foot = footAt(shown, side, i, pan.length, still);
+    const far = Math.hypot(foot.x - x, foot.y - layout.thing / 2 - y);
     if (far < least) [best, least] = [i, far];
   }
   return best;
@@ -93,9 +100,8 @@ export function eachThing(shown: Shown, still: boolean, visit: Visit): void {
       else visit(null, x, y, thing * 1.35, trial.value, false);
     }
     for (let i = 0; i < pan.length; i++) {
-      const at = placeOn(i, pan.length, thing);
-      const fall = !still && i === pan.length - 1 && side === shown.side && shown.dropped < 0.18 ? (1 - shown.dropped / 0.18) * 26 : 0;
-      visit(toyOf(stall, pan[i]), x + at.x, y - at.y - fall, thing, valueOf(pan[i]), false);
+      const foot = footAt(shown, side, i, pan.length, still);
+      visit(toyOf(stall, pan[i]), foot.x, foot.y, thing, valueOf(pan[i]), false);
     }
   }
   if (selected && drag) visit(toyOf(stall, selected), drag.x, drag.y + thing * 0.2, thing * 1.25, valueOf(selected), true);

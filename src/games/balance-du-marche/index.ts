@@ -218,7 +218,7 @@ function create(ctx: GameContext): GameInstance {
 
   const act = (target: Target, at?: { x: number; y: number }) => {
     const index = Number(target.slice(1));
-    if (target === 'left' || target === 'right') drop(target, at && touched(shown, target, at.x, at.y));
+    if (target === 'left' || target === 'right') drop(target, at && touched(shown, target, at.x, at.y, still));
     else if (target === 'close') {
       shown.focus &&= `t${shown.pad!}`;
       shown.pad = null;

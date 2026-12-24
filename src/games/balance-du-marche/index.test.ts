@@ -10,7 +10,7 @@ import { createRandom } from '../../core/random';
 import { type Level, load, makeRound, MOST, proofOf, save, STALLS, startRound } from './rules';
 import { placeWide } from '../../shell/placeBoard';
 import { en, fr } from './texts';
-import { fruitOf } from './view';
+import { eachThing, fruitOf, type Shown, touched } from './view';
 
 const { meta } = module;
 const LEVELS = ['facile', 'moyen', 'difficile'] as const;
@@ -219,10 +219,11 @@ describe('what is kept', () => {
 describe('the scenes of the lesson and of the box', () => {
   it('open the very pans that they are written for', () => {
     const starts = [...meta.tutorial!.map(({ start }) => start!.prepared!), module.cover!.prepared!];
-    const pans = ['=w2.w1', '=w2.w1', 'f0=w2.w1', 'f0=w2.w1', 'f0=w2.w1'];
-    expect(starts).toHaveLength(pans.length);
-    starts.forEach((prepared, i) => {
-      expect(save(load(prepared.replace(/[*?]$/, ''))!)).toContain(`|0|0|${pans[i]}|`);
+    const [first, level] = ['7.3:1.2.5.10|0|0.0|0|0|=w2.w1|', '7.3:1.2.5.10|0|0.0|0|0|f0=w2.w1|f0=w2.w1'];
+    expect(starts).toEqual([first, `${first}*`, level, `${level}?`, level]);
+    starts.forEach((prepared) => {
+      const written = prepared.replace(/[*?]$/, '');
+      expect(save(load(written)!)).toBe(written);
       // Whatever the seed, never a new round.
       for (const seed of [1, 2, 3]) expect(create({}, seed, prepared).status.value).not.toBe(fr.damaged);
     });
@@ -260,6 +261,30 @@ it('takes the very thing that is touched on a pan', () => {
   const { beam, pan, sway, thing } = lesson;
   tap(game, beam.x - beam.half - thing * 1.06, pan + sway - thing / 2);
   expect(game.saves!.value).toContain('|w0.w1=|');
+  // Without motion the pan is drawn down at once, while the beam behind has not moved yet: the touch follows the picture.
+  const calm = create({ vue: '2d' }, 1, STALL);
+  calm.render(createRecordingRenderer({ ...VIEW, reducedMotion: true }));
+  touch(calm, 'f0', 'left', 'w0', 'left', 'w1', 'left');
+  // Near its foot, where only the drawn place is close enough.
+  tap(calm, beam.x - beam.half - thing * 1.06, pan + sway - thing * 0.15);
+  expect(calm.saves!.value).toContain('|w0.w1=|');
+});
+
+it('takes on a pan what is drawn there, while the beam swings, while a thing falls, and without motion', () => {
+  const state = load(STALL.replace('|=|', '|f0.w0.w1.w2.f1=|'))!;
+  for (const still of [false, true]) {
+    for (const tilt of [-1, 0, 0.4, 1]) {
+      for (const dropped of [0, 0.06, 9]) {
+        const shown: Shown = {
+          state, layout: lesson, pad: 0, trial: null, selected: null, drag: null, leans: 'left', tilt, dropped, side: 'left', joy: -1, star: false, focus: null, pressed: null,
+        };
+        const drawn: [number, number][] = [];
+        eachThing(shown, still, (_, x, y, size) => drawn.push([x, y - size / 2]));
+        expect(drawn).toHaveLength(5);
+        expect(drawn.map(([x, y]) => touched(shown, 'left', x, y, still))).toEqual([0, 1, 2, 3, 4]);
+      }
+    }
+  }
 });
 
 it('keeps a number that was wrong, says the scales to who does not see them, and waits for who wants no motion', () => {
