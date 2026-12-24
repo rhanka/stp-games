@@ -41,8 +41,8 @@ export interface SolidView<P extends Puzzle> {
 
 const PITCH = (62 * Math.PI) / 180;
 const CONVERGE = 0.86;
-/** 12 px on a phone 360 px wide, whose box is 336 px wide. */
-const LEAST = 13;
+/** 12 px on a phone 320 px wide, the narrowest one: its box is 296 px wide. */
+const LEAST = 14.6;
 
 export function createSolidView<P extends Puzzle>(solid: Solid<P>, board: Board): SolidView<P> {
   const { halfWidth, halfDepth, pitch: unit, tray } = board;
