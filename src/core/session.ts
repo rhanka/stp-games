@@ -146,7 +146,8 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   let unspent = 0; // active seconds that the policy does not know yet
   let actedSeconds = 0;
   let lastActed = -1; // latest active second with an input
-  let open = false; // a round-start waits for its round-end
+  let open = false; // a round is under way
+  let told = false; // its round-start waits for its round-end
   let interrupt = () => {};
   let restMessage: string | null = null; // the round stops at the next moment of rest
   let unseen = false; // steps that nobody sees make no sound
@@ -162,9 +163,22 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     return seconds > 0 ? policy.spend?.(module.meta.id, seconds, now()) ?? null : null;
   };
 
+  /** The view of the game is not there yet: nothing moves. */
+  const held = () => current?.view?.late?.peek()?.held === true;
+  /** Tells the policy that the round starts, once, as soon as nothing holds it: one that was held to its end is no round. */
+  const begin = (at = now()) => {
+    if (!open || told || held()) return;
+    told = true;
+    startedAt = at;
+    policy.record({ type: 'round-start', gameId: module.meta.id, startedAt });
+  };
+
   const closeRound = (outcome: Outcome | null) => {
     if (!open) return;
+    begin();
     open = false;
+    if (!told) return;
+    told = false;
     spend();
     policy.record({ type: 'round-end', gameId: module.meta.id, startedAt, endedAt: now(), activeSeconds, actedSeconds, outcome });
   };
@@ -264,8 +278,6 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     }
     current?.input(event);
   };
-  /** The view of the game is not there yet: nothing moves. */
-  const held = () => current?.view?.late?.peek()?.held === true;
   const show = (game: GameInstance) => {
     state.value = { phase: blocked.peek() === null ? 'playing' : 'paused', game };
   };
@@ -292,7 +304,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       roundSeed = seed();
       const game = createGame(prepared);
       open = true;
-      policy.record({ type: 'round-start', gameId: module.meta.id, startedAt });
+      begin(startedAt);
       show(game);
     });
   };
@@ -354,7 +366,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       });
     },
     act(run) {
-      if (state.peek().phase !== 'playing') return;
+      if (state.peek().phase !== 'playing' || held()) return;
       noteActed();
       guard(() => {
         run();
@@ -363,7 +375,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     },
     turn(event) {
       if (state.peek().phase !== 'playing' || !current?.view) return;
-      if (event.phase === 'down') noteActed();
+      if (event.phase === 'down' && !held()) noteActed();
       guard(() => current?.view?.turn(event));
     },
     onInterrupt(release) {
@@ -374,6 +386,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     },
     tick(elapsed) {
       if (state.peek().phase !== 'playing' || held()) return;
+      guard(begin);
       const played = Math.min(Math.max(elapsed, 0), 1);
       activeSeconds += played;
       unspent += played;
