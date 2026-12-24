@@ -9,11 +9,13 @@ import { latest, type Sheet, type Table } from './game';
 import { controlOf, type Gesture, gestureOf } from './moves';
 import './narrative.css';
 import { type AskProps, Drawing, leftOf, type Playing, type Props, say, type SheetProps, STEP } from './parts';
-import { VIEW } from './picture';
+import { LITTLE, VIEW } from './picture';
 import { joins, known, offers, type Offer, optionsOf, places, type Play, priceOf, quests, ready, sceneOf, shownOf, truths, isPuzzle } from './rules';
 import { texts } from './texts';
 
 export const panelOf = (table: Table): ComponentType<PanelProps> => ({ act }) => <Panel table={table} act={act} />;
+
+const isLittle = () => globalThis.matchMedia?.(LITTLE).matches;
 
 const BACK = ['ArrowUp', 'ArrowLeft'];
 const ON = ['ArrowDown', 'ArrowRight'];
@@ -47,20 +49,23 @@ function Panel({ table, act }: Props) {
   // The picture ends above the foot, whatever the foot holds and however large its words are.
   const waits = table.waits.value;
   useLayoutEffect(() => {
-    if (!globalThis.ResizeObserver) return;
     const foot = root.current?.querySelector('.n-foot');
     const bar = root.current?.closest('.play-body')?.querySelector('.play-bar');
     if (!foot || !bar) return;
-    const watch = new ResizeObserver(() => {
+    const measure = () => {
+      if (!isLittle()) return;
       const { top, height } = root.current!.getBoundingClientRect();
       table.measured((bar.getBoundingClientRect().bottom - top) / height, (foot.getBoundingClientRect().top - top) / height);
-      // The row of the places may be longer than the screen.
-      foot.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-    });
-    watch.observe(foot);
-    watch.observe(bar);
+    };
+    measure(); // before the first picture is seen
+    const watch = new ResizeObserver(measure);
+    for (const one of [root.current!, foot, bar]) watch.observe(one);
     return () => watch.disconnect();
   }, [ended.value, waits]);
+  // The row of the places may be longer than such a screen.
+  useLayoutEffect(() => {
+    if (isLittle()) root.current?.querySelector('.n-places [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [play.at, waits, table.frame.value]);
   // A new text is read from its first line, whatever button was pressed under it.
   const read = useRef(-1);
   const { turn } = table.said.value;

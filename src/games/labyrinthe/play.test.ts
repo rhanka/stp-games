@@ -73,6 +73,16 @@ describe('the browser script, against the real rules and without a browser', () 
     }
   }, 60_000);
 
+  it('wins on a tablet held flat, where the garden and the arrows have another place', async () => {
+    for (let i = 0; i < 8; i++) {
+      const { error, result } = await round({ seed: SEED + i * 7919, flat: true, view: i % 2 ? '3d' : '2d' }, i % 3 === 2 ? byKeyboard : play);
+      expect({ i, error, result }).toEqual({ i, error: '', result: 'won' });
+    }
+    for (const view of ['2d', '3d'] as const) {
+      for (const broken of ['garden', 'unlit', 'lit'] as const) expect((await round({ broken, view, flat: true })).error, `${view} ${broken}`).toMatch(/garden on screen|lights are/);
+    }
+  }, 60_000);
+
   it('wins although one touch in four is lost', async () => {
     expect(await round({ rhythm: RHYTHMS.workstation, broken: 'touches' })).toMatchObject({ error: '', result: 'won' });
   }, 60_000);

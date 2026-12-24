@@ -147,13 +147,12 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     } catch {
       hasFailed = true;
       later.value = 'failed';
-      return;
     }
     if (!title.hasMoreGestures) return;
     try {
       Object.assign(gestures, toldOf(`${title.meta.id}/gestures`));
     } catch (error) {
-      console.error(error); // the story goes on: the plain controls, and the words of the others
+      if (later.peek() === false) console.error(error); // the story goes on: the plain controls, and the words of the others
       return;
     }
     const open = sheet.peek();
@@ -254,7 +253,11 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   };
 
   const table: Table = {
-    scenario, pictures, lacks, waits, bring: () => void bring(), pause, icons: title.icons ?? {}, colours: title.colours, gestures, arrived, playing: () => playing, play, said, sheet, hand, drafts: new Map(), light, found, frame: shares, measured: (...free) => { room = free; if (box) fit(box); }, focus, called, ended, sound,
+    scenario, pictures, lacks, waits, bring: () => void bring(), pause, icons: title.icons ?? {}, colours: title.colours, gestures, arrived, playing: () => playing, play, said, sheet, hand, drafts: new Map(), light, found, frame: shares, measured: (...free) => {
+      if (free.every((share, at) => Math.abs(share - room[at]) < 0.001)) return;
+      room = free;
+      if (box) fit(box);
+    }, focus, called, ended, sound,
     picture: () => pictures[pictureKey() ?? ''],
     touch({ step, state }) {
       const thing = hand.peek();

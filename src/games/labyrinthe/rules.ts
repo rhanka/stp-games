@@ -86,7 +86,7 @@ export const CAUGHT_TIME = 1.1;
 export const STIR_TIME = 1.5;
 /** How far past a crossing, in cells, a turn asked too late is still taken there. */
 export const LATE_TURN = 0.35;
-const CAPTURE_RADIUS = 0.45;
+export const CAPTURE_RADIUS = 0.45;
 const PICKUP_RADIUS = 0.46;
 /** One light, one point. */
 export const LIGHT_POINTS = 1;

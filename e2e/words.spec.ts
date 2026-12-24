@@ -1,12 +1,13 @@
 // The first words of a round of each game, in both languages, on the smallest screen. Every job runs it for the games that it plays, whole or by the short
 // check: together they are all those of the run. Then, for a story, what its foot leaves free on a small phone on its side.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import type { Scenario } from '../src/narrative/format';
 import { directory, played } from './catalogue';
 import { settled } from './driver';
 import { expect, test } from './fixtures';
 import { fullBags } from './fullBag';
-import { TEST_LIMIT } from './pace';
 import { cut, smallest } from './places';
 
 test.use(smallest);
@@ -27,49 +28,72 @@ for (const [language, locale, play] of [['fr', 'fr-CA', 'Jouer'], ['en', 'en-CA'
   });
 }
 
-/** A story keeps its places and its bag at the foot of its picture. On a small phone on its side, they once lay over what has to be touched. */
-for (const { width, height, locale, chrono } of [
-  { width: 740, height: 360, locale: 'en-CA', chrono: 'non' }, { width: 568, height: 320, locale: 'fr-CA', chrono: 'oui' },
-]) {
-  test.describe(`${width} x ${height}, ${locale}`, () => {
-    test.use({ viewport: { width, height }, locale, contextOptions: { reducedMotion: 'reduce' } });
-    for (const id of [...played.games, ...played.short].filter((one) => existsSync(join(directory, one, 'scenario.json')))) test(`leaves every spot of ${id} free with a full bag`, async ({ page }) => {
-      test.setTimeout(2 * TEST_LIMIT);
-      // Keeps every touch for itself, and says what it has met: the story stays where it is.
-      await page.addInitScript(() => document.addEventListener('click', (event) => {
-        if (!document.querySelector('.n-panel')) return;
-        event.stopImmediatePropagation();
-        event.preventDefault();
-        const met = event.target as Element;
-        document.documentElement.dataset.met = met.closest<HTMLElement>('.n-step')?.dataset.id ?? `nothing but ${met.closest('[class]')?.className}`;
-      }, true));
-      // The saved round is there before the page reads it.
-      await page.addInitScript(([game, clock]) => {
-        const position = new URLSearchParams(location.search).get('saved');
-        if (position) localStorage.setItem('stp-games.saved', JSON.stringify({ version: 1, games: { [game]: { round: { position, options: { chrono: clock, niveau: 'moyen' }, at: Date.now() } } } }));
-      }, [id, chrono]);
-      const wrong = new Set<string>();
-      for (const { position, steps } of await fullBags(id, chrono === 'oui')) {
-        await page.goto(`./?saved=${encodeURIComponent(position)}#/jeu/${id}`); // another address each time: the page starts again
-        const resume = page.locator('.g-play').last();
-        await expect(resume).toBeEnabled();
-        await settled(page);
-        await resume.tap();
-        await expect(page.locator('.n-panel .n-step').first()).toBeAttached();
-        await settled(page);
-        for (const step of steps.map((name) => name.split('/')[1])) {
-          const button = page.locator(`.n-panel [data-id="${step}"]`);
-          await expect(button, `${id}: ${step} is on the page`).toHaveCount(1);
-          // The others are lines of text, which scroll.
-          if (!await button.evaluate((one) => one.closest('.n-spots') !== null)) continue;
-          const { x, y, width: wide, height: high } = (await button.boundingBox())!;
-          await page.evaluate(() => { delete document.documentElement.dataset.met; });
-          await page.touchscreen.tap(x + wide / 2, y + high / 2);
-          const met = await page.waitForFunction(() => document.documentElement.dataset.met, undefined, { timeout: 5000 }).then((found) => found.jsonValue(), () => 'no touch');
-          if (met !== step) wrong.add(`${step} (${position.length}): ${met}`);
+/** The first change is one of height alone, as when the bar of the browser comes back. */
+const SIDES = [{ width: 740, height: 412 }, { width: 740, height: 360 }, { width: 568, height: 320 }];
+const placesOf = (id: string) => (JSON.parse(readFileSync(join(directory, id, 'scenario.json'), 'utf8')) as Scenario).scenes.filter(({ steps }) => steps?.length).map((scene) => scene.id);
+
+/** What a finger would not meet, of all the controls of the page: in the middle of each, near its sides, and between: a place can be round. A row or a text that slides is moved to it first. */
+const covered = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.n-body button, .n-foot button')].flatMap((button) => {
+  button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+  const { left, top, right, bottom } = button.getBoundingClientRect();
+  const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+  const [wide, high] = [right - left, bottom - top];
+  const aside = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [x + a * wide * 0.34, y + b * high * 0.34]);
+  return [[x, y], [left + 4, y], [right - 4, y], [x, top + 4], [x, bottom - 4], ...aside].flatMap(([px, py]) => {
+    const met = document.elementFromPoint(px, py);
+    return met && button.contains(met) ? [] : [`${button.dataset.id ?? button.textContent} at ${Math.round(px)}, ${Math.round(py)}: ${met?.closest('button')?.textContent ?? met?.className ?? 'outside the screen'}`];
+  });
+}));
+
+/** A story keeps its places and its bag at the foot of its picture. On a small phone on its side, they once lay over what has to be touched. One test for each place, so that those of a story share the job. */
+for (const locale of ['fr-CA', 'en-CA']) {
+  test.describe(`on its side, ${locale}`, () => {
+    test.use({ viewport: SIDES[0], deviceScaleFactor: 1, locale, contextOptions: { reducedMotion: 'reduce' } });
+    for (const id of [...played.games, ...played.short].filter((one) => existsSync(join(directory, one, 'scenario.json')))) {
+      for (const place of placesOf(id)) test(`leaves every spot of ${id} free with a full bag: ${place}`, async ({ page }) => {
+        // Keeps every touch for itself, and says what it has met: the story stays where it is.
+        await page.addInitScript(() => document.addEventListener('click', (event) => {
+          if (!document.querySelector('.n-panel')) return;
+          event.stopImmediatePropagation();
+          event.preventDefault();
+          const met = event.target as Element;
+          document.documentElement.dataset.met = met.closest<HTMLElement>('.n-step')?.dataset.id ?? `nothing but ${met.closest('[class]')?.className}`;
+        }, true));
+        // The saved round is there before the page reads it, with its clock: the bar is at its fullest too.
+        await page.addInitScript((game) => {
+          const position = new URLSearchParams(location.search).get('saved');
+          if (position) localStorage.setItem('stp-games.saved', JSON.stringify({ version: 1, games: { [game]: { round: { position, options: { chrono: 'oui', niveau: 'moyen' }, at: Date.now() } } } }));
+        }, id);
+        const wrong = new Set<string>();
+        for (const { position, steps } of (await fullBags(id)).filter((round) => round.place === place)) {
+          await page.setViewportSize(SIDES[0]);
+          await page.goto(`./?saved=${encodeURIComponent(position)}#/jeu/${id}`); // another address each time: the page starts again
+          const resume = page.locator('.g-play').last();
+          await expect(resume).toBeEnabled();
+          await settled(page);
+          await resume.tap();
+          await expect(page.locator('.n-panel .n-step').first()).toBeAttached();
+          for (const size of SIDES) {
+            await page.setViewportSize(size);
+            await settled(page);
+            for (const fault of await covered(page)) wrong.add(`${size.width} x ${size.height}, ${fault}`);
+          }
+          // True touches at the smallest size.
+          for (const step of steps) {
+            const button = page.locator(`.n-panel [data-id="${step}"]`);
+            await expect(button, `${id}: ${step} is on the page`).toHaveCount(1);
+            await button.evaluate((one) => {
+              delete document.documentElement.dataset.met;
+              one.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+            });
+            const { x, y, width, height } = (await button.boundingBox())!;
+            await page.touchscreen.tap(x + width / 2, y + height / 2);
+            const met = await page.waitForFunction(() => document.documentElement.dataset.met, undefined, { timeout: 5000 }).then((found) => found.jsonValue(), () => 'no touch');
+            if (met !== step) wrong.add(`a touch on ${step} meets ${met}`);
+          }
         }
-      }
-      expect([...wrong]).toEqual([]);
-    });
+        expect([...wrong]).toEqual([]);
+      });
+    }
   });
 }
