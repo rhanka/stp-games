@@ -243,7 +243,8 @@ export function createView3D(table: Table): View3D {
           flatY += i > column.down.length ? flatSteps.up : flatSteps.down;
           // Its near edge is on the cloth, and it leans on the card before it: on the near edge of that one, or on its far part.
           const near = step / UNITS;
-          tilt = Math.max(THICK / near, (THICK + (LONG - near) * tilt) / LONG);
+          // Those that are a mere edge lean no more than others.
+          tilt = Math.min((THICK * UNITS) / 5, Math.max(THICK / near, (THICK + (LONG - near) * tilt) / LONG));
         }
         const rest = flatAt(x, y, 0, isUp ? 0 : Math.PI);
         rest.tilt = tilt;

@@ -34,23 +34,29 @@ const start = (vue: string, state: State) => {
   return { game, draw: () => { const shown = r(); game.render(shown); return shown.calls; } };
 };
 
-describe.each([[6, 6, 12], [6, 0, 13], [0, 6, 12], [0, 0, 13]])('column %i, %i hidden and %i shown', (index, down, up) => {
+describe.each([[6, 6, 13], [6, 6, 12], [6, 0, 13], [0, 6, 13], [0, 6, 12], [0, 0, 13]])('column %i, %i hidden and %i shown', (index, down, up) => {
   const state = longest(index, down, up);
   const column = state.columns[index];
 
   it.each(['2d', '3d'])('leaves the rank and the suit of each card in %s, clear of the button of the view', (vue) => {
-    const { game } = start(vue, state);
+    const { game, draw } = start(vue, state);
     const layout = vue === '2d' ? plan.layout : game.solid.inside.room.layout;
     const x = layout.columnX(index) + 3;
     const tops = column.up.map((_, i) => layout.upY(column, i, index));
     // Of the top of a card, what its rank and its suit take, less the edge of the next one: cards.ts, cards3d.ts.
-    const [ink, least] = vue === '2d' ? [18, 13] : [22.3, 12];
+    const [ink, least] = vue === '2d' ? [17.8, 12.9] : [22.3, 12];
     tops.forEach((y, i) => {
       if (i > 0) expect(y - tops[i - 1], String(i)).toBeGreaterThanOrEqual(ink);
       const [from, to] = [game.seen(x, y + 0.5), game.seen(x, y + ink)];
       expect((to.y - from.y) * scale, String(i)).toBeGreaterThanOrEqual(least);
       if (from.x + CARD.width * 0.8 > SWITCH.x) expect(to.y, String(i)).toBeLessThanOrEqual(SWITCH.y + 0.5);
     });
+    if (vue === '2d') {
+      // The rank and the suit have the same middle, and the suit is 14.6 high. The next card throws a shade 1.5 over its edge.
+      const words = draw().filter(({ method, args }) => method === 'text' && Math.abs((args[1] as number) - x - 2.5) < 0.5).map(({ args }) => args[2] as number).filter((y) => y > tops[0]);
+      expect(words).toHaveLength(up);
+      words.slice(0, -1).forEach((y, i) => expect(y + 7.3, String(i)).toBeLessThanOrEqual(tops[i + 1] - 1.5 + 0.35));
+    }
     expect(game.seen(x, tops[up - 1] + CARD.height - 1).y).toBeLessThanOrEqual(shape.height);
     // A card let go on what is seen of the last one is for this column.
     const seen = game.seen(x + 21, tops[up - 1] + 9);

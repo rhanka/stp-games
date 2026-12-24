@@ -190,8 +190,8 @@ export function drawScene(r: Renderer, scene: Scene, plan: Plan = UPRIGHT): void
   drawLandings(r, scene, layout);
 
   const swing = shake && !r.reducedMotion ? Math.sin(shake.time * Math.PI * 4) * 3 * (1 - shake.time) : 0;
-  const face = (card: Card, x: number, y: number, part: FaceOptions['part']) => {
-    drawFace(r, card, x + (shake?.cards.includes(card) ? swing : 0), y, { frame: frames.get(card) ?? null, part, high: plan.wide });
+  const face = (card: Card, x: number, y: number, part: FaceOptions['part'], high = 10.2) => {
+    drawFace(r, card, x + (shake?.cards.includes(card) ? swing : 0), y, { frame: frames.get(card) ?? null, part, high: plan.wide && high });
   };
   const partOf = ({ beside, below }: Placement) =>
     beside !== undefined && !away.has(beside) ? 'side' : below !== undefined && !away.has(below) ? 'strip' : 'full';
@@ -206,7 +206,7 @@ export function drawScene(r: Renderer, scene: Scene, plan: Plan = UPRIGHT): void
     // The foundations ripple once after a win.
     const beat = won === null || y !== TOP_Y ? 0 : won * 2.2 - suitOf(card) * 0.35;
     const lift = r.reducedMotion || beat <= 0 || beat >= 1 ? 0 : Math.sin(beat * Math.PI) * -4;
-    face(card, x, y + lift, partOf(placement));
+    face(card, x, y + lift, partOf(placement), placement.isTight ? 9 : undefined);
   }
 
   for (const { card, x, y, faceUp, beside } of placements) {

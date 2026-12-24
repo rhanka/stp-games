@@ -189,8 +189,8 @@ La pyramide de treize, by `src/patience/table.ts`. The table has all the height,
 `planOf` in `src/games/solitaire/layout.ts`: the table has all the height, 396 units, with the buttons at the lower corners. It has its own engine, and asks for the narrow message of the patiences.
 
 - **3D**: the scene fills the screen, without the arc under the tray, which has no room there. The tray is longer than in 2D, and a long column is pressed a little more.
-- **Phone on its side**: each column has 44 px. On the smallest phones the hint stands over the undo button, and the last column stops above the button of the view. The hidden cards are
-  pressed first, and each shown card keeps its rank and its suit whole: of the longest column, six hidden cards and a run of twelve, only the foot of the last card goes under that button.
+- **Phone on its side**: each column has 44 px. Where the screen is 360 px high or less (568x320, 640x360, 740x360), the hint stands over the undo button; from 375 px it has its own corner. The rule keeps 7 px of margin on each side. There, the last column stops above the button of the view. The hidden cards are
+  pressed first, and each shown card keeps its rank and its suit whole: of the longest columns, six hidden cards and a run of twelve or of thirteen, only the foot of the last card goes under that button.
   A run in hand opens again.
 - The button that ends a round takes the place of the hint, for the keys too. Upright, it stays between the two others.
 - `wide.test.ts` in the game holds the places at seven sizes, and wins a round in each view while the screen turns.

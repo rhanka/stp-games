@@ -56,6 +56,8 @@ export interface Placement {
   beside?: Card;
   /** The next card of the column, which leaves only the top strip of this one visible. */
   below?: Card;
+  /** That strip is narrow: the rank and the suit go up a little. */
+  isTight?: boolean;
 }
 
 /** 0 inside the box. */
@@ -77,7 +79,11 @@ export function createLayout({ left, pitch, tableau, bottom, open, hidden, besid
     let downStep = hidden.most;
     if (down.length > 0) downStep = Math.max(hidden.least, Math.min(downStep, (room - gaps * open) / down.length));
     let upStep = gaps > 0 ? Math.min(open, (room - down.length * downStep) / gaps) : open;
-    if (upStep < read) upStep = Math.min(read, (end - read - tableau - down.length * downStep) / gaps);
+    if (upStep < read) {
+      // A whole suit on hidden cards: these are then a mere edge.
+      if (gaps > 11) downStep = hidden.least / 4;
+      upStep = Math.min(read, (end - read - tableau - down.length * downStep) / gaps);
+    }
     return { down: downStep, up: upStep };
   }
 
@@ -103,9 +109,9 @@ export function createLayout({ left, pitch, tableau, bottom, open, hidden, besid
     }
     state.columns.forEach((column, index) => {
       const x = columnX(index);
-      const { down } = stepsOf(column, index);
+      const { down, up } = stepsOf(column, index);
       column.down.forEach((card, i) => result.push({ card, x, y: tableau + i * down, faceUp: false }));
-      column.up.forEach((card, i) => result.push({ card, x, y: upY(column, i, index), faceUp: true, below: column.up[i + 1] }));
+      column.up.forEach((card, i) => result.push({ card, x, y: upY(column, i, index), faceUp: true, below: column.up[i + 1], isTight: up < 18.5 }));
     });
     return result;
   }
@@ -217,8 +223,8 @@ export function planOf({ width, height, wide, over }: GameShape, pixels: number)
   });
   const tall = Math.max(BUTTON.height, least);
   const y = height - 5 - tall;
-  // On a small phone the buttons of the view take all the height at the right: ours are then one over the other, at the left.
-  const isLow = y < over.right - 8 / pixels;
+  // Where the buttons of the view leave less than 7 px over ours at the right, ours are one over the other, at the left.
+  const isLow = y < over.right - 1 / pixels;
   const size = { width: Math.min(BUTTON.width, side + (isLow ? middle - width / 2 : width / 2 - middle) - 10), height: tall };
   // The one in the middle takes the place of the hint, which has nothing to say then.
   const hint = isLow ? { x: 5, y: y - tall - 8, ...size } : { x: width - 5 - size.width, y, ...size };

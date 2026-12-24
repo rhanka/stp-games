@@ -43,12 +43,12 @@ export interface FaceOptions {
    * so the suit goes under the rank.
    */
   part: 'full' | 'strip' | 'side';
-  /** Held flat, a long column leaves less of a card: its rank and its suit are nearer to the edge. */
-  high?: boolean;
+  /** Held flat, a long column leaves less of a card: its rank and its suit are nearer to the edge, their middle at this height. */
+  high?: number | false;
 }
 
 export function drawFace(r: Renderer, card: Card, x: number, y: number, { frame, part, high }: FaceOptions): void {
-  const strip = high ? 10.2 : STRIP;
+  const strip = high || STRIP;
   const { theme } = r;
   const ink = inkOf(theme, card);
   const label = rankLabel(rankOf(card));

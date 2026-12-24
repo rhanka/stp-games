@@ -68,9 +68,17 @@ describe.each(SCREENS)('a screen of %i x %i', (across, tall) => {
       expect(measured.measureText(word, Math.max(12 / scale, 10), { weight: 'bold' }) + 25, word).toBeLessThan(plan.buttons.hint.width);
   });
 
+  it('keeps its buttons where they are when the column of the page is a few pixels higher or lower', () => {
+    for (const more of [-6, 6]) {
+      const { buttons } = planOf({ ...shape, over: { ...shape.over, right: shape.over.right + more / scale } }, scale);
+      expect(buttons, String(more)).toEqual(plan.buttons);
+    }
+    expect(plan.buttons.hint.x === plan.buttons.undo.x).toBe(tall <= 360);
+  });
+
   it('gives 44 px to each column, out of the message, of the buttons, and of the button of the view', () => {
     const run = (count: number) => Array.from({ length: count }, (_, i) => 51 - i);
-    for (const vue of ['2d', '3d']) for (const [down, up] of [[6, 1], [6, 7], [6, 12], [0, 13]]) for (const index of [0, 5, 6]) {
+    for (const vue of ['2d', '3d']) for (const [down, up] of [[6, 1], [6, 7], [6, 12], [6, 13], [0, 13]]) for (const index of [0, 5, 6]) {
       const rest = DECK.filter((card) => card <= 51 - up);
       const columns = Array.from({ length: 7 }, (_, i) => (i === index ? { down: rest.slice(0, down), up: run(up) } : { down: [], up: [rest[down + i]] }));
       const state: State = { ...deal(DECK, 1), columns, stock: [], waste: [] };
