@@ -120,10 +120,12 @@ test('a release is signed only after every part of its browser check, or a proof
     ['units', '[build, proof]', "${{ needs.proof.outputs.run == '' }}"],
     ['archive', 'build', undefined],
     ['browser', '[build, proof]', "${{ needs.proof.outputs.run == '' }}"],
-    ['played', '[build, proof, check, units, archive, browser]', '${{ always() }}'],
+    ['played', '[build, proof, check, units, archive, browser]', '${{ always() && !inputs.sign_again }}'],
     ['attest', '[build, played]', "${{ !cancelled() && needs.build.result == 'success' && needs.played.result == 'success' }}"],
     ['publish', '[build, proof, attest]', "${{ !cancelled() && needs.build.result == 'success' && needs.attest.result == 'success' }}"],
+    ['sign-again', undefined, "github.repository == 'rhanka/stp-games' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.sign_again"],
   ]);
+  expect(conditions[0][2]).toMatch(/ && !inputs\.sign_again$/); // either a release or a signature, never both
   expect(release).not.toContain('continue-on-error');
 });
 
@@ -192,6 +194,74 @@ test('the lines for the host come first in the notes, as data; without them, no 
     expect(readFileSync(join(directory, 'notes.md'), 'utf8')).toContain('by the-run: briques, serpent.\n');
     publish('"a"', { PROOF: '', SINCE: '' });
     expect(readFileSync(join(directory, 'called'), 'utf8')).toMatch(/--latest\n--generate-notes\n$/);
+  } finally {
+    rmSync(directory, { recursive: true });
+  }
+});
+
+test('a version is signed again only from its own files, already signed for the commit of its tag, and nothing else changes', () => {
+  const job = jobsOf(release).get('sign-again')!;
+  expect(job).toContain('    permissions:\n      contents: read\n      id-token: write\n      attestations: write\n');
+  expect(job).not.toMatch(/checkout|npm|node /); // no build, no code of the repository
+  // The same signature as at the release, and the last step.
+  const signature = /uses: (actions\/attest@.*\n {8}with:\n {10}subject-path: \|\n(?: {12}.*\n)+)/;
+  expect(signature.exec(job)![1]).toBe(signature.exec(jobsOf(release).get('attest')!)![1]);
+  expect(job.match(/^ {6}- /gm)).toHaveLength(2);
+  // What tells it from a release: see e2e/published.ts.
+  expect(release).toContain("\nrun-name: ${{ inputs.sign_again && format('Sign {0} again', inputs.sign_again) || 'Release' }}\n");
+
+  const [, script] = /run: \|\n([\s\S]*?)\n {6}#/.exec(job)!;
+  const directory = mkdtempSync(join(tmpdir(), 'stp-games-again-'));
+  const commit = 'c'.repeat(40);
+  const manifest = 'stp-games-1.2.3.manifest.json';
+  const archive = 'stp-games-1.2.3.tar.gz';
+  try {
+    const bin = join(directory, 'bin');
+    mkdirSync(bin);
+    // It writes each call down, gives the files of `published`, and refuses the signature of the file named by REFUSED.
+    writeFileSync(join(bin, 'gh'), `#!/bin/bash
+printf '%s\\n' "$*" >> "$HERE/called"
+case "$1 $2" in
+  api*) [[ -z $NO_TAG ]] && echo "$TAGGED" ;;
+  'release download') cp -r "$HERE/published" release ;;
+  'attestation verify') [[ $3 != "$REFUSED" ]] ;;
+  *) exit 1 ;;
+esac
+`);
+    chmodSync(join(bin, 'gh'), 0o755);
+    const again = (more: Record<string, string> = {}, change: (published: string) => void = () => {}) => {
+      for (const old of ['called', 'published', 'release']) rmSync(join(directory, old), { recursive: true, force: true });
+      const published = join(directory, 'published');
+      mkdirSync(published);
+      writeFileSync(join(published, manifest), 'the list');
+      writeFileSync(join(published, archive), 'the archive');
+      writeFileSync(join(published, 'SHA256SUMS'), execFileSync('sha256sum', [manifest, archive], { cwd: published }));
+      change(published);
+      execFileSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
+        cwd: directory, stdio: 'pipe',
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, HERE: directory, VERSION: '1.2.3', TAGGED: commit, NO_TAG: '', REFUSED: '', GITHUB_REPOSITORY: 'owner/name', ...more },
+      });
+    };
+    expect(again).not.toThrow();
+    const calls = readFileSync(join(directory, 'called'), 'utf8').trim().split('\n');
+    expect(calls.slice(0, 2)).toEqual(['api repos/owner/name/commits/tags/v1.2.3 --jq .sha', 'release download v1.2.3 --repo owner/name --dir release']);
+    expect(calls.slice(2)).toEqual([manifest, archive].map((file) => `attestation verify ${file} --repo owner/name --source-digest ${commit} --deny-self-hosted-runners `
+      + '--cert-identity-regex ^https://github\\.com/owner/name/\\.github/workflows/release\\.yml@refs/(heads/main|tags/v1.2.3)$'));
+
+    for (const VERSION of ['', ' ', 'v1.2.3', '1.2', '1.2.3\n4.5.6', '1.2.3 --clobber', '../1.2.3', '$(touch hacked)']) expect(() => again({ VERSION }), VERSION).toThrow();
+    expect(existsSync(join(directory, 'called'))).toBe(false);
+    expect(existsSync(join(directory, 'hacked'))).toBe(false);
+    const refused: Record<string, string>[] = [{ NO_TAG: 'yes' }, { TAGGED: '' }, { TAGGED: 'null' }, { REFUSED: manifest }, { REFUSED: archive }];
+    for (const more of refused) expect(() => again(more), JSON.stringify(more)).toThrow();
+    const changes: Record<string, (published: string) => void> = {
+      'a changed archive': (published) => writeFileSync(join(published, archive), 'another'),
+      'a changed list': (published) => writeFileSync(join(published, manifest), 'another'),
+      'a missing file': (published) => rmSync(join(published, manifest)),
+      'one more file': (published) => writeFileSync(join(published, 'other.tar.gz'), 'another'),
+      'sums without the archive': (published) => writeFileSync(join(published, 'SHA256SUMS'), execFileSync('sha256sum', [manifest], { cwd: published })),
+      'no sums': (published) => writeFileSync(join(published, 'SHA256SUMS'), ''),
+    };
+    for (const [name, change] of Object.entries(changes)) expect(() => again({}, change), name).toThrow();
   } finally {
     rmSync(directory, { recursive: true });
   }

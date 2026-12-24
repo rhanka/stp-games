@@ -130,6 +130,18 @@ Use a recent GitHub CLI, signed in or with `GH_TOKEN`. Some Linux packages, such
 The snippet stops at the first failure: use the files only if it ends with `Verified:`. It needs a new directory, so delete the
 one of a failed attempt before you try again. The sums only detect a damaged download; the attestation proves the origin: this workflow, this commit.
 
+## Sign a version again
+
+The host can refuse a version that was signed before the one that it served last: after a return to an older version, one that was built ahead has a date that is too old. Its signature can be made again, without a build:
+
+```sh
+gh workflow run release.yml --ref main -f sign_again=0.2.9
+```
+
+The job takes the three files of that release, checks their sums and their first signature, for the commit of the tag, then signs the same bytes: same digests, same workflow, new date. It cannot change the release.
+GitHub keeps both signatures, so a program that looks at the date must take the newest valid one. The new one names the commit of `main` at that time, not the one of the version: the first one still proves it, and the check above passes with it.
+It works for every version signed by this workflow, old ones too: never use it to bring back a version withdrawn for security.
+
 ## Which version is on a device
 
 The last line of the catalogue shows the short commit and the time of that commit, never the time of the build: the same commit

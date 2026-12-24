@@ -19,6 +19,8 @@ export interface Run {
   head_branch: string | null;
   head_sha: string;
   run_attempt: number;
+  /** What `run-name` gives in the workflow. */
+  display_title?: string;
   conclusion: string | null;
   repository: { full_name: string };
   head_repository: { full_name: string } | null;

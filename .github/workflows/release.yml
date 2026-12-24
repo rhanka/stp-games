@@ -1,10 +1,16 @@
 name: Release
+# The title tells the two apart: only the first one checks a version (e2e/published.ts).
+run-name: ${{ inputs.sign_again && format('Sign {0} again', inputs.sign_again) || 'Release' }}
 
-# Publishes one GitHub release per version. How to use and verify it: docs/RELEASE.md.
+# Publishes one GitHub release per version, or signs a published one again. How to use and verify it: docs/RELEASE.md.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
+    inputs:
+      sign_again:
+        description: 'Empty: release main. A published version, such as 0.2.9: only sign its files again, with a new date'
+        default: ''
 
 permissions: {}
 
@@ -20,7 +26,7 @@ defaults:
 jobs:
   build:
     # Never from a fork. A manual run can be started from any branch, but only main is released.
-    if: github.repository == 'rhanka/stp-games' && (github.event_name == 'push' || github.ref == 'refs/heads/main')
+    if: github.repository == 'rhanka/stp-games' && (github.event_name == 'push' || github.ref == 'refs/heads/main') && !inputs.sign_again
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -266,7 +272,7 @@ jobs:
   # stops the release.
   played:
     needs: [build, proof, check, units, archive, browser]
-    if: ${{ always() }}
+    if: ${{ always() && !inputs.sign_again }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -342,3 +348,40 @@ jobs:
             --notes-file notes.md \
             --latest \
             --generate-notes ${SINCE:+--notes-start-tag "$SINCE"}
+
+  sign-again:
+    # By hand and on main only. It builds nothing, runs no code of the repository, and cannot change the release: `contents` is only read.
+    if: github.repository == 'rhanka/stp-games' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.sign_again
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      # The sums are a file of the release, like the others: they do not prove its origin. So the first signature must be there and right, for the commit of the tag.
+      - name: Take the files of the release, as they were signed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.sign_again }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'The version is not of the form 1.2.3'
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/v$VERSION" --jq .sha)
+          [[ $commit =~ ^[0-9a-f]{40}$ ]] || fail "No commit for the tag v$VERSION"
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir release
+          cd release
+          files=("stp-games-$VERSION.manifest.json" "stp-games-$VERSION.tar.gz")
+          [[ $(LC_ALL=C ls -A) == "$(printf '%s\n' SHA256SUMS "${files[@]}")" ]] || fail 'The release does not hold its three files, and only them'
+          [[ $(cut -c67- SHA256SUMS) == "$(printf '%s\n' "${files[@]}")" ]] || fail 'SHA256SUMS does not name the two files, and only them'
+          sha256sum --check --strict SHA256SUMS
+          for file in "${files[@]}"; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --source-digest "$commit" --deny-self-hosted-runners \
+              --cert-identity-regex "^https://github\.com/$GITHUB_REPOSITORY/\.github/workflows/release\.yml@refs/(heads/main|tags/v$VERSION)$"
+          done
+      # As in `attest`.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            release/*.tar.gz
+            release/*.manifest.json

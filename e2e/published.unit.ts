@@ -16,6 +16,7 @@ test('the newest version that its own release checked', () => {
   expect(find(releases, [run('v1.2.0'), run('v1.1.0')])).toBe('v1.2.0');
   expect(find(releases, [run('v1.1.0')])).toBe('v1.1.0'); // the other one was made by hand
   expect(find(releases, [run('v1.2.0', { event: 'push', head_branch: 'v1.2.0' })])).toBe('v1.2.0');
+  expect(find(releases, [run('v1.2.0', { display_title: 'Release' })])).toBe('v1.2.0');
   expect(find([], [run('v1.2.0')])).toBeNull();
 });
 
@@ -49,6 +50,7 @@ test.each<[string, Partial<Release>, Partial<Run>, Partial<Repository>]>([
   ['a run of another tag', {}, { event: 'push', head_branch: 'v1.0.0' }, {}],
   ['a run of a pull request', {}, { event: 'pull_request' }, {}],
   ['a run of another repository', {}, { repository: { full_name: 'other/stp-games' } }, {}],
+  ['a run that only signs a version again', {}, { display_title: 'Sign 1.1.0 again' }, {}],
   ['a run of a fork', {}, { head_repository: { full_name: 'other/stp-games' } }, {}],
 ])('%s is no base', (_, change, ofRun, repository) => {
   expect(find([release('v1.2.0', change)], [run('v1.2.0', ofRun)], repository)).toBeNull();
