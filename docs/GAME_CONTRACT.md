@@ -16,7 +16,7 @@ No game engine, no other runtime dependency, no Python.
 | `src/games/<id>/` | exactly one game lane |
 
 A game lane writes only in its own directory. If the core lacks something, it reports the gap; it does not patch the core.
-Games are discovered with `import.meta.glob('../games/*/index.ts')`, so adding one never edits a shared file: what its checks have to know goes in its own
+The build finds the games by their folders (`src/shell/build/code.ts`), so adding one never edits a shared file: what its checks have to know goes in its own
 `look.ts`, `play.e2e.ts` and `checks.json` ([duration](VISUAL_QA.md#duration), [known defects](ERGONOMICS.md#known-defects)), and what is true of this game only in its own tests.
 The build also runs each game, in Node, to make its card and its picture: importing a game must not need a browser.
 A game must not import another game.
@@ -178,6 +178,7 @@ import type { GameLook } from '../../core/look';
 
 export const look: GameLook = {
   since: '0.2.17',                 // the version it arrives in: the latest games are on the shelf "Nouveautés"
+  on: '2026-12-23',                // the day, about: its box says "Nouveau" for a month at most
   band: '#255a30',                 // the band of its box, on which white reads at 7:1 or more; without it, a colour of the house, always the same
   place: 'garden',                 // without it, the table of the living room
   music: 'ruisseau',               // docs/MUSIC.md; without it, the game is silent and shows no button for the sound

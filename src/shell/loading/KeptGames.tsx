@@ -11,7 +11,7 @@ export function KeptGames({ games }: { games: readonly GameCard[] }) {
   const small = library.ids(false);
   const ready = small.filter((id) => library.state(id).value.phase === 'ready').length;
   const large = library.ids(true);
-  if (small.length + large.length === 0) return null; // npm run dev
+  if (!library.hasLists) return null; // npm run dev
   const stored = large.flatMap((id) => {
     const state = library.state(id).value;
     const total = library.total(id);

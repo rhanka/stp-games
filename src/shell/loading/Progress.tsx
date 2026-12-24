@@ -45,19 +45,22 @@ export function Progress({ id, waiting, online, onAsk, words = texts }: { id: st
   );
 }
 
-/** Another version is needed, or a new start. The browser is asked for the new version at once. `onAgain`: a new try in place comes first. */
-export function Reload({ message, onAgain }: { message: string; onAgain?(): void }) {
+/** Another version is needed, or a new start. The browser is asked for the new version at once. `onAgain`: a new try in place comes first, or second with `reloadFirst`. */
+export function Reload({ message, onAgain, reloadFirst = !onAgain }: { message: string; onAgain?(): void; reloadFirst?: boolean }) {
   useEffect(lookNow, []);
   // The new version can take over long after the press: the player may be in a round by then.
   const onScreen = useRef(true);
   useLayoutEffect(() => () => {
     onScreen.current = false;
   }, []);
+  const buttons = [
+    onAgain && <Button key="again" tone={reloadFirst ? 'secondary' : 'primary'} onClick={onAgain}>{texts.retry}</Button>,
+    <Button key="reload" tone={reloadFirst ? 'primary' : 'secondary'} onClick={() => applyUpdate(() => onScreen.current)}>{updateReady.value ? texts.update : texts.reload}</Button>,
+  ];
   return (
     <>
       <p class="notice" role="alert">{message}</p>
-      {onAgain && <Button tone="primary" onClick={onAgain}>{texts.retry}</Button>}
-      <Button tone={onAgain ? 'secondary' : 'primary'} onClick={() => applyUpdate(() => onScreen.current)}>{updateReady.value ? texts.update : texts.reload}</Button>
+      {reloadFirst ? buttons.reverse() : buttons}
     </>
   );
 }

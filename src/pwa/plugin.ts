@@ -1,7 +1,8 @@
 import type { Logger, Plugin } from 'vite';
 import { type Language, LANGUAGES } from '../core/i18n.ts';
+import { shareOf, sharesFor } from '../core/shares.ts';
 import type { Pack } from './pack.ts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, DRAWN, findCities, findLanguages, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, findWords, type GameWeight, packsMeta, SPARE, transferSize } from './packs.ts';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, DRAWN, findCards, findCities, findCode, findLanguages, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, findWords, type GameWeight, packsMeta, shareText, SPARE, transferSize } from './packs.ts';
 
 /** The part of the bundler file API used here. */
 export interface FileSystem {
@@ -33,11 +34,11 @@ async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promis
 
 const inPage = (path: string) => `./${encodeURI(path)}`;
 
-/** Reads the files of each game and of each part in `directory`, and writes their list in the page. `scene` names those of the 3D part, `rest` those of the rest of the shell, and `later` those that the page asks for by itself. */
+/** Reads the files of each game and of each part in `directory`, writes their lists in shares, and the names of the shares in the page. `scene` names those of the 3D part, `rest` those of the rest of the shell, and `later` those that the page asks for by itself. */
 export async function writePacks(
   fs: FileSystem, directory: string, games: readonly GameWeight[], files: ReadonlyMap<string, readonly string[]>, scene: readonly string[] = [],
   languages: ReadonlyMap<string, Language> = new Map(), later: readonly string[] = [], rest: readonly string[] = [],
-): Promise<Pack[]> {
+): Promise<{ packs: Pack[]; shares: string[] }> {
   const packs = await Promise.all([...files].map(async ([id, list]): Promise<Pack> => ({
     id,
     ...(games.some((game) => game.id === id && game.weight === 'large') && { large: true }),
@@ -51,8 +52,18 @@ export async function writePacks(
   packs.sort((a, b) => (a.id < b.id ? -1 : 1));
   const page = new TextDecoder().decode(await fs.readFile(`${directory}/index.html`));
   if (page.split('</head>').length !== 2) throw new Error('index.html must contain </head> exactly once');
-  await fs.writeFile(`${directory}/index.html`, page.replace('</head>', () => `${packsMeta(packs, scene.map(inPage), later.map(inPage), rest.map(inPage))}\n  </head>`));
-  return packs;
+  // A game and its parts are in the same share. The page names the shares, and asks for them once it is displayed.
+  const count = sharesFor(new Set(packs.map(({ id }) => id.split('/')[0])).size);
+  const shares = await Promise.all(Array.from({ length: count }, async (_, share) => {
+    const own = packs.filter(({ id }) => shareOf(id.split('/')[0], count) === share);
+    const text = shareText(own, scene.map(inPage), later.map(inPage), rest.map(inPage));
+    const name = btoa(String.fromCharCode(...(await sha256(new TextEncoder().encode(text))))).slice(0, 8).replaceAll('+', '-').replaceAll('/', '_');
+    const path = `assets/packs-${name}.json`;
+    await fs.writeFile(`${directory}/${path}`, text);
+    return path;
+  }));
+  await fs.writeFile(`${directory}/index.html`, page.replace('</head>', () => `${packsMeta(shares.map(inPage))}\n  </head>`));
+  return { packs, shares };
 }
 
 /**
@@ -104,11 +115,12 @@ export function serviceWorker(cards: () => Promise<{ meta: GameWeight }[]> = asy
         const scene = findScene(bundle as unknown as Bundle);
         const later = findLater(bundle as unknown as Bundle, files);
         const rest = findRest(bundle as unknown as Bundle);
-        const packs = await writePacks(this.fs, dir, games, files, scene, findStories(bundle as unknown as Bundle), later, rest);
-        const sizes = new Map(await Promise.all([...new Set([...Object.keys(bundle), 'index.html'])].map(async (path) =>
+        const { packs, shares } = await writePacks(this.fs, dir, games, files, scene, findStories(bundle as unknown as Bundle), later, rest);
+        const sizes = new Map(await Promise.all([...new Set([...Object.keys(bundle), ...shares, 'index.html'])].map(async (path) =>
           [path, isPublished(path) ? transferSize(path, await this.fs.readFile(`${dir}/${path}`)) : 0] as const)));
         const inLanguage = [...findLanguages(bundle as unknown as Bundle).keys()].map((language) => `page in ${language}: ${(coreSize(bundle as unknown as Bundle, sizes, language) / 1000).toFixed(1)} kB`).join(', ');
-        logger.info(`Sizes as transferred; ${inLanguage}\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, later, scene, findParts(bundle as unknown as Bundle, games), findSound(bundle as unknown as Bundle), findMusic(bundle as unknown as Bundle), findCities(bundle as unknown as Bundle), findLaters(bundle as unknown as Bundle, files.keys()), new Map([...findStories(bundle as unknown as Bundle), ...findWords(bundle as unknown as Bundle, files.keys())]), findPainter(bundle as unknown as Bundle), rest)}`);
+        logger.info(`Sizes as transferred; ${inLanguage}\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, later, scene, findParts(bundle as unknown as Bundle, games), findSound(bundle as unknown as Bundle), findMusic(bundle as unknown as Bundle), findCities(bundle as unknown as Bundle), findLaters(bundle as unknown as Bundle, files.keys()), new Map([...findStories(bundle as unknown as Bundle), ...findWords(bundle as unknown as Bundle, files.keys())]), findPainter(bundle as unknown as Bundle), rest,
+          { cards: [...findCards(bundle as unknown as Bundle).values()], shares, code: findCode(bundle as unknown as Bundle) })}`);
         const template = new TextDecoder().decode(await this.fs.readFile(`${root}/src/pwa/sw.js`));
         await writeServiceWorker(this.fs, template, dir, packs, [...later, ...findKept(bundle as unknown as Bundle, games)]);
       },

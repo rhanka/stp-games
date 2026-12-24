@@ -30,6 +30,9 @@ export const fr = {
   broken: 'Ce jeu n’a pas pu démarrer. Recharge la page pour réessayer.',
   loadingPage: 'La page se charge…',
   brokenPage: 'Cette page n’a pas pu s’ouvrir. Réessaie, ou recharge la page.',
+  stillBroken: 'Cette page ne s’ouvre toujours pas. Recharge la page.',
+  othersMissed: 'Les autres jeux ne sont pas encore arrivés. Réessaie, ou recharge la page.',
+  othersStillMissed: 'Les autres jeux n’arrivent toujours pas. Recharge la page.',
   brokenPart: 'Ce choix n’a pas pu s’ouvrir. Réessaie, ou recharge la page.',
 
   // The flat view of a round, in a file of its own
@@ -75,6 +78,9 @@ export const en: Texts = {
   broken: 'This game could not start. Reload the page to try again.',
   loadingPage: 'Loading the page…',
   brokenPage: 'This page could not be opened. Try again, or reload the page.',
+  stillBroken: 'This page still does not open. Reload the page.',
+  othersMissed: 'The other games have not come yet. Try again, or reload the page.',
+  othersStillMissed: 'The other games still do not come. Reload the page.',
   brokenPart: 'This choice could not be opened. Try again, or reload the page.',
   loadingView: 'Loading the 2D view…',
   viewNotCome: 'The 2D view could not be loaded. Your round is waiting for you.',

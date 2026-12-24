@@ -8,6 +8,18 @@
   margin-top: var(--st-foundation-spacing-6);
 }
 
+/* On the first page: between the other notices. */
+.g-notes > .loading {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 0;
+  margin-top: 0;
+}
+
+.g-notes > .loading > .notice {
+  flex: 1 0 100%;
+}
+
 /* A part of a game: one line under the title. */
 .g-name .loading {
   justify-items: center;

@@ -2,6 +2,7 @@
 import { gzipSync } from 'node:zlib';
 import { type Language, LANGUAGES } from '../../core/i18n';
 import type { GameCard } from '../catalogue/card';
+import { firstPart, type FirstPart } from '../catalogue/firstPart';
 import type { Picture } from '../catalogue/picture';
 import { toCard } from './card';
 import { unsaid } from './looks';
@@ -16,6 +17,8 @@ const boxes = new Set(Object.keys(import.meta.glob('../theme/pictures/box-*.webp
 
 export interface CatalogueData {
   cards: GameCard[];
+  /** Those that the page comes with, in the language of these cards. */
+  first: FirstPart;
   /** The 2D view of each game, behind a painted box that cannot be loaded; a draft has no box, so no picture. */
   pictures: Record<string, Picture>;
   /** The boxes that nobody has painted: each game has made its own. */
@@ -62,8 +65,10 @@ export function describeGames(themeCss: string, painted: ReadonlySet<string> = b
     if (module.meta.id !== id) throw new Error(`The game in src/games/${id} calls itself ${module.meta.id}`);
     return module;
   });
+  const cards = games.map(toCard);
   return {
-    cards: games.map(toCard),
+    cards,
+    first: firstPart(cards),
     solids: Object.fromEntries(games.filter(({ meta }) => !meta.draft && !painted.has(meta.id)).map((game) => [game.meta.id, recordSolid(game, dark)])),
     pictures: Object.fromEntries(games.filter(({ meta }) => !meta.draft).map((game) => [game.meta.id, recordPicture(game, light, dark)])),
   };

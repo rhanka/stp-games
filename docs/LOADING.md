@@ -18,13 +18,14 @@ No game is large today. Sizes shown to the player are those of the files once de
 | `src/shell/build/` | Runs with the build: cards and pictures of the games, from the games themselves ([CATALOGUE.md](CATALOGUE.md)) |
 | `src/pwa/packs.ts` | Runs with the build: the files of each game, and the limits below |
 | `src/core/parts.ts`, `src/shell/games.ts` | Give a round the part that its options name; load the code of a game and of its parts |
-| `src/pwa/library.ts` | What is stored, downloads, removal |
+| `src/pwa/library.ts` | What is stored, downloads, removal; asks for the lists of files |
+| `src/shell/build/code.ts` | Runs with the build: where the code of each game is, in the same shares |
 | `src/shell/rest.ts`, `src/shell/loadRest.ts` | The rest of the shell: what the first page does without |
 | `src/shell/loading/` | Opens a game, says what happens, lists what is kept, asks early for the rest of the shell and the 3D part |
 | `src/pwa/sw.js` | Stores the versions, answers from the caches, updates the kept games |
 
-The build writes in `index.html` the list of the files of each game, with their SHA-256: a page always knows the files of its own
-version. A file that several games share is described once, and comes in the list of a game before the files that need it. The code of a game runs
+The build writes the list of the files of each game, with their SHA-256, in shares of about 32 games (`src/core/shares.ts`), and `index.html` names the shares. The name of a share holds the
+beginning of its own SHA-256, which the page checks: a page always knows the files of its own version. A file that several games share is described once in a share, and comes in the list of a game before the files that need it. The code of a game runs
 once all of them are there.
 
 Each game has its own script. The bundler puts what the page and the games share in the main script, which the games import. That script also
@@ -33,11 +34,11 @@ code of another one, or if the page loads the code of a game or the 3D renderer.
 
 ## The two languages
 
-`src/start.ts` is the first script. It finds the language, then loads the texts of that one and the page together. The language is the choice kept on the device
+`src/start.ts` is the first script. It finds the language, then loads the texts of that one and the page together, with all the cards when the first screen needs them. The language is the choice kept on the device
 (`stp-games.language`), or else the first language of the browser that is French or English, or else English. It never changes while the page lives: a choice in the
 settings loads the page again.
 
-- The texts of the shell and the cards of the catalogue are in one file for each language (`src/shell/build/languages.ts`), written by the build from the `texts.ts` files. The page loads one
+- The texts of the shell and the cards of the first screen are in one file for each language (`src/shell/build/languages.ts`), written by the build from the `texts.ts` files. The page loads one
   of the two; the worker keeps both, so the choice works without a connection. The build counts the page in each language and holds the heavier one to the limit.
 - A game keeps both languages in its own script, within its own limit. One made of parts does not: its texts, and those of each part, are in a file for each language, loaded before its code
   (`src/shell/games.ts`). The device keeps both, and the heavier one counts in the limit. Write them in files that end with `export const X = spoken({ fr, en });`.
@@ -83,6 +84,23 @@ What the parts and the game share stays in the script of the game. What several 
 them. The build stops if the game carries the code of a part, or if no option names it. `src/pwa/build.test.ts` checks both on real builds, one of
 them with two made-up parts, and `versions.test.ts` follows a part from one version to the next.
 
+## A page that does not grow with the games
+
+The first page weighs about the same with 30 games and with 200. What says something of every game is beside it, in files that the worker keeps with the app:
+
+| What | When the page asks for it |
+| --- | --- |
+| All the cards, one file for each language (`src/shell/catalogue/cards.ts`) | Right after the first display; with the page when the address is not the first page, or when the player has kept something on this device: pins, an order, a round |
+| The lists of files, in shares (`src/pwa/library.ts`) | Once the first page is quiet; the share of a game at once when the player opens it |
+| Where the code of the games is, in shares (`src/shell/build/code.ts`) | When a game of that share opens. It is in the list of files of each of its games |
+
+The page itself has the outline of the shelves, and the cards of the first screen: the first 8 boxes of the first 3 shelves, and the games with a large picture (`src/shell/catalogue/firstPart.ts`).
+The other boxes have their place at its size, so nothing moves when their cards come. The search, and a game whose card is not there yet, wait with "La page se charge…" and "Réessayer".
+When those cards do not come, a notice above the shelves says so, with "Réessayer" and "Recharger la page"; when they do, a line for the screen readers says how many games there are.
+
+A share that does not come is a file of the game that does not come: same message, same "Réessayer". `src/pwa/growth.test.ts` builds the site with 30 then 200 games that it makes up, and stops
+if the page grows by 1.5 kB between the two. A table that names every game must not come back in the first page: `src/pwa/build.test.ts` looks for them.
+
 ## The rest of the shell
 
 The first page holds the shelves, the search, and the place of a game while it loads. The page of a game, with its round and its tutorial, the pages of the parents and the 2D renderer are
@@ -90,7 +108,7 @@ one more script, `src/shell/rest.ts`. It follows the rules of the files of a gam
 with the same message and the same "Réessayer" when it does not come. So a round and a tutorial still need no file.
 
 The page asks for it early, with the 3D part. The pages of the parents need no game: opened before that script is there, they say "La page se charge…" after 0.6 s, and offer "Réessayer" when it
-does not come (`src/shell/loading/Awaited.tsx`).
+does not come, then "Recharger la page" first once that try is refused (`src/shell/loading/Awaited.tsx`).
 
 It has a limit of its own and counts in no game, even for what a game shares with it. The build stops if it holds the code of a game, the 3D renderer or the audio engine.
 What is added to the first page has to be needed by the first page: an import that brings the round or the pages of the parents back into it stops `src/pwa/build.test.ts`.
@@ -174,6 +192,19 @@ The same holds for a small game when the first visit is cut short by a deploymen
 
 An update also downloads the changed files of the large games kept on the device. If one is missing, the previous version stays in use.
 
+## A box without its picture, seen once
+
+On 23 December 2026, one opening of version 0.2.13 on a slowed phone profile showed no drawn box after 60 seconds. The cause is unknown: 30 more openings, half of them of older versions, did not show it again, and that
+first test had not noted the state of the page. If it comes back, these are what would tell the causes apart:
+
+- the number of cards, and of the places of pictures that are empty: with none filled, the list of the painted pictures (`loadPictures`) has neither come nor failed;
+- for the first boxes, whether each is an image or a canvas, whether the image is complete and its width, and whether the canvas was reported near the screen;
+- the requests that are still open, those that failed, and the tries that `insist` began again after the page had cut its own downloads (`stops`);
+- whether the 3D context of the boxes was made or lost, and the errors of the console;
+- whether a scroll, which reports the places again, brings the pictures.
+
+Nothing records this in the page today.
+
 ## Without a worker
 
 A browser can have no service worker, refuse it, block it (`register` then gives no registration), or never finish its install. The games then load
@@ -187,7 +218,10 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 
 | | Limit |
 | --- | --- |
-| Page (`index.html` with the list of the files), its scripts and styles, without icons and pictures | 130 kB |
+| Page (`index.html`, with the cards of the first screen), its scripts and styles, without icons and pictures | 130 kB |
+| All the cards, in one language | 30 kB |
+| All the lists of files | 40 kB |
+| One share of the addresses of the code | 5 kB |
 | The rest of the shell, which every game has in its list, counted once | 30 kB |
 | The 3D part, which the games in 3D share | 20 kB |
 | The builder of the cities (`src/cities`, without its places and themes, which are parts of a game), counted once | 12 kB |

@@ -61,6 +61,22 @@ it('opens a draft by its address, and names it nowhere else', async () => {
   expect(own.props).toEqual({ card: draft, games: [ready] }); // the page of the play limits suggests from this one
 });
 
+it('waits for all the cards on the pages that need them, not on the first one nor for a game whose card is here', async () => {
+  const { App, GameEntry, route } = await open();
+  const { Awaited } = await import('./loading/Awaited');
+  const games = [{ meta: { id: 'a-game' } }] as GameCard[];
+  const typeOf = () => (App({ games, outline: [] }) as VNode).type;
+  route.value = { page: 'catalogue' };
+  expect(typeOf()).not.toBe(Awaited);
+  route.value = { page: 'game', id: 'a-game' };
+  expect(typeOf()).toBe(GameEntry);
+  for (const place of [{ page: 'search' }, { page: 'parents' }, { page: 'game', id: 'another' }] as const) {
+    route.value = place;
+    expect(typeOf(), place.page).toBe(Awaited);
+  }
+  expect((App({ games }) as VNode).type).toBe('main'); // all the cards are here: this game does not exist
+});
+
 it('shows the page of a game alone', async () => {
   const { App, GameEntry, route } = await open();
   const card = { meta: { id: 'a-game' } } as GameCard;

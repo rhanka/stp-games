@@ -1,9 +1,11 @@
-import { useRef } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { canInstall, install, needsManualInstall } from '../pwa/install';
 import { applyUpdate, updateReady } from '../pwa/update';
 import { versionLine } from '../pwa/version';
 import type { GameCard } from './catalogue/card';
 import { Cover } from './catalogue/Cover';
+import { cardsMissed, loadCards } from './catalogue/cards';
+import type { FirstRow } from './catalogue/firstPart';
 import { Hero } from './catalogue/Hero';
 import { lastPlayed } from './catalogue/organise';
 import { preferences } from './catalogue/preferences';
@@ -19,6 +21,8 @@ import { useOpenings, waitOf } from './limits/Wait';
 import { Awaited } from './loading/Awaited';
 import { GameEntry } from './loading/GameEntry';
 import { KeptGames } from './loading/KeptGames';
+import { Reload } from './loading/Progress';
+import { texts as loadingTexts } from './loading/texts';
 import { loadRest, rest } from './loadRest';
 import { texts as pageTexts } from './pageTexts';
 import { catalogueHref, gameHref, parentsHref, route, searchHref } from './router';
@@ -32,6 +36,32 @@ function UpdateNotice() {
     <div class="notice update" role="status">
       <p>{pageTexts.newVersion}</p>
       <Button onClick={() => applyUpdate(() => route.peek().page === 'catalogue')}>{pageTexts.update}</Button>
+    </div>
+  );
+}
+
+/** The button that was pressed goes with the answer: whoever had its focus goes on from the first shelf. */
+function toShelves() {
+  if (document.activeElement !== document.body) return;
+  const heading = document.querySelector<HTMLElement>('.shelf h2');
+  heading?.setAttribute('tabindex', '-1');
+  heading?.focus({ preventScroll: true });
+}
+
+/** The boxes of the shelves that are not filled stay so without a word otherwise. */
+function OthersMissed() {
+  const [again, setAgain] = useState(false);
+  if (!cardsMissed.value) return null;
+  return (
+    <div class="loading">
+      <Reload
+        message={again ? loadingTexts.othersStillMissed : loadingTexts.othersMissed}
+        reloadFirst={again}
+        onAgain={() => void loadCards().then(() => setTimeout(toShelves), (error: unknown) => {
+          console.error(error);
+          setAgain(true);
+        })}
+      />
     </div>
   );
 }
@@ -51,16 +81,19 @@ function Install() {
 
 interface AppProps {
   games: readonly GameCard[];
+  /** The shelves to come, while only the first cards are here: src/shell/catalogue/firstPart.ts. */
+  outline?: readonly FirstRow[] | null;
   /** Commit and time of the build, as src/pwa/version.ts writes them in the page. */
   version?: string;
 }
 
 /** What there is to say above the shelves, the most urgent first. */
-function Notes({ games }: Pick<AppProps, 'games'>) {
+function Notes({ games, outline }: Pick<AppProps, 'games' | 'outline'>) {
   const last = lastPlayed(games, preferences.state.value.played)?.meta;
   return (
     <div class="g-notes">
       <UpdateNotice />
+      {outline && <OthersMissed />}
       <MinutesLeft />
       <QuietNow />
       <Install />
@@ -91,12 +124,12 @@ function showEducational() {
   educationalOnly.value = true;
 }
 
-function Catalogue({ games, version }: AppProps) {
+function Catalogue({ games, outline, version }: AppProps) {
   return (
     <main class="g-theme g-home">
       <Hero games={games} />
-      <Notes games={games} />
-      {games.length > 0 && <Shelf games={games} />}
+      <Notes games={games} outline={outline} />
+      {games.length > 0 && <Shelf games={games} outline={outline} />}
       <div class="g-panel g-end">
         {games.length === 0 ? <p>{texts.none}</p> : <KeptGames games={games} />}
         <p class="parents-link"><a href={parentsHref}>{t().parents}</a></p>
@@ -111,17 +144,21 @@ function Catalogue({ games, version }: AppProps) {
 function Parents({ games }: Pick<AppProps, 'games'>) {
   const waited = useRef(rest.peek() === null);
   if (rest.value) return <rest.value.ParentsPage games={games} waited={waited.current} />;
-  return <Awaited load={loadRest}><p><a class="back" href={catalogueHref}>{startTexts.back}</a></p></Awaited>;
+  return <Awaited load={loadRest}><Back /></Awaited>;
 }
 
-export function App({ games, version }: AppProps) {
+const Back = () => <p><a class="back" href={catalogueHref}>{startTexts.back}</a></p>;
+
+export function App({ games, outline = null, version }: AppProps) {
   const current = route.value;
   /** A draft opens by its address only. */
   const listed = games.filter(({ meta }) => !meta.draft);
-  if (current.page === 'catalogue') return <Catalogue games={listed} version={version} />;
+  if (current.page === 'catalogue') return <Catalogue games={listed} outline={outline} version={version} />;
+  const card = current.page === 'game' ? games.find((game) => game.meta.id === current.id) : undefined;
+  // Every other page needs all the cards, except that of a game whose card is here.
+  if (outline && !card) return <Awaited load={loadCards}><Back /></Awaited>;
   if (current.page === 'search') return <SearchView games={listed} />;
   if (current.page === 'parents') return <Parents games={listed} />;
-  const card = games.find((game) => game.meta.id === current.id);
   if (card) return <GameEntry key={card.meta.id} card={card} games={listed} />;
   return (
     <main class="page">
