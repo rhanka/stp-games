@@ -6,8 +6,10 @@ import { createRecordingRenderer } from '../../core/testing';
 import { project } from '../../gl3d/picking';
 import { createRecordingRenderer3D, type RecordedShape, type RecordingRenderer3D } from '../../gl3d/testing';
 import type { Area, MutableVec3 } from '../../gl3d/types';
-import { FIELD_HEIGHT, layoutFor, VIEW } from './layout';
-import { COLUMNS, createWorld, ensureRows, type Meadow } from './rules';
+import type { Level } from '../../gl3d/quality';
+import { placeWide } from '../../shell/placeBoard';
+import { FIELD_HEIGHT, type Layout, layoutFor, UPRIGHT, VIEW } from './layout';
+import { COLUMNS, createWorld, type Direction, ensureRows, type Meadow, requestHop, stepWorld } from './rules';
 import { createStage } from './stage';
 import { module } from './testing';
 import { fr } from './texts';
@@ -20,21 +22,32 @@ const PHONES = [
   { left: -12, right: 372, top: -133, bottom: 549, free: { x: 0, y: 0, width: 360, height: 540 } },
 ] as const;
 
-function open(slant: number, data: (typeof WORLDS)[number], seed: number, row: number, column?: number) {
+/** The same two, then a phone and a tablet held flat, whose box is the whole canvas. */
+const SCREENS = [
+  ...PHONES.map((phone) => ({ ...phone, name: `${phone.right - phone.left} wide, upright`, layout: UPRIGHT })),
+  ...([[616, 336], [1256, 776]] as const).map(([width, height]) => {
+    const { shape } = placeWide({ width, height }, module.meta.wide!.height);
+    return { left: 0, right: shape.width, top: 0, bottom: shape.height, free: { x: 0, y: 0, width: shape.width, height: shape.height }, name: `${width} x ${height}, flat`, layout: layoutFor(shape) };
+  }),
+];
+const LEVELS: readonly Level[] = ['high', 'medium', 'low', 'plain'];
+
+function open(slant: number, data: (typeof WORLDS)[number], seed: number, row: number, column?: number, layout: Layout = UPRIGHT) {
   const world = createWorld(createRandom(seed), 'vif', data.course);
   ensureRows(world, row + 30);
-  const stage = createStage(world, () => 'herisson');
+  const stage = createStage(world, () => 'herisson', () => 'bulles');
   const view = createView3D(world, { data, look: 'pixels', hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0, slant });
   world.hog.row = row;
   world.hog.x = column ?? (world.rows[row].kind === 'meadow' ? (world.rows[row] as Meadow).trail : 4);
   world.time = row * 1.7;
+  if (layout.wide) view.fit(layout);
   for (let i = 0; i < 60; i++) view.follow(0.1);
-  const draw = (free: Area, level: 'high' | 'low' = 'high') => {
-    const r3 = createRecordingRenderer3D({ ...module.meta.view, level });
+  const draw = (free: Area, level: Level = 'high') => {
+    const r3 = createRecordingRenderer3D({ width: layout.width, height: layout.height, level });
     Object.assign(r3, { free });
     return r3.record({ render3d: view.draw } as unknown as GameInstance);
   };
-  return { world, view, draw };
+  return { world, view, stage, draw };
 }
 
 /** As if the screen were ten times larger: nothing is left out. */
@@ -42,7 +55,7 @@ const EVERYTHING: Area = { x: -1800, y: -3000, width: 3960, height: 7000 };
 const nameOf = ({ shape, position, size, color }: RecordedShape) => [shape, ...[...position, ...size, ...color].map((value) => value.toFixed(3))].join(' ');
 
 /** The shapes of `all` that are on the screen of the phone, but not in `some`. */
-function missing(some: RecordingRenderer3D, all: RecordingRenderer3D, phone: (typeof PHONES)[number]): string[] {
+function missing(some: RecordingRenderer3D, all: RecordingRenderer3D, phone: Pick<(typeof SCREENS)[number], 'left' | 'right' | 'top' | 'bottom'>): string[] {
   const drawn = new Map<string, number>();
   for (const shape of some.shapes()) drawn.set(nameOf(shape), (drawn.get(nameOf(shape)) ?? 0) + 1);
   const at: MutableVec3 = [0, 0, 0];
@@ -167,22 +180,29 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
     expect(most, where).toBeLessThan(33_000);
   });
 
-  it.each(WORLDS.map((data) => [data.id, data] as const))('leaves out only what is off the screen, also when the device gets slower during a round: %s', (_, data) => {
-    for (const row of [23, 50, 68, 131]) {
-      for (const phone of PHONES) {
-        const { world, view, draw } = open(slant, data, row === 68 ? 2 : 3, row);
-        const lost = (level: 'high' | 'low') => missing(draw(phone.free, level), draw(EVERYTHING, level), phone);
-        expect(lost('high'), `row ${row}`).toEqual([]);
-        expect(lost('low'), `row ${row}, slower`).toEqual([]);
-        // One hop later, rows of before and new ones are on the screen together.
-        world.hog.row++;
-        for (let i = 0; i < 20; i++) view.follow(0.1);
-        expect(lost('low'), `row ${row}, slower, after a hop`).toEqual([]);
+  describe.each(SCREENS.map((screen) => [screen.name, screen] as const))('on a screen %s', (_, screen) => {
+    it.each(WORLDS.map((data) => [data.id, data] as const))('leaves out only what is off the screen, at every level of drawing and in the middle of a hop: %s', (_, data) => {
+      for (const row of [23, 50, 68, 131]) {
+        const { world, view, stage, draw } = open(slant, data, row === 68 ? 2 : 3, row, undefined, screen.layout);
+        const nothingLost = (when: string) => {
+          for (const level of LEVELS) expect(missing(draw(screen.free, level), draw(EVERYTHING, level), screen), `row ${row}, ${level}, ${when}`).toEqual([]);
+        };
+        nothingLost('standing');
+        // A real hop, by the rules: the hero is in the air, between two rows, and all that moves has moved.
+        const way = (['up', 'left', 'right', 'down'] as Direction[]).find((direction) => requestHop(world, direction) === 'started');
+        expect(way, `row ${row}`).toBeDefined();
+        while (world.hog.hop!.elapsed < world.hog.hop!.time / 2) {
+          stepWorld(world, 1 / 60);
+          stage.update(1 / 60);
+          view.follow(1 / 60);
+        }
+        nothingLost(`in a hop ${way}`);
+        expect(stage.place.lift, `row ${row}`).toBeGreaterThan(0.2);
         // A device that is slow from the start.
-        const slow = open(slant, data, row === 68 ? 2 : 3, row);
-        expect(missing(slow.draw(phone.free, 'low'), slow.draw(EVERYTHING, 'low'), phone), `row ${row}, always slow`).toEqual([]);
+        const slow = open(slant, data, row === 68 ? 2 : 3, row, undefined, screen.layout);
+        expect(missing(slow.draw(screen.free, 'low'), slow.draw(EVERYTHING, 'low'), screen), `row ${row}, always slow`).toEqual([]);
       }
-    }
+    });
   });
 
   it('draws little around the screen on a good device', () => {

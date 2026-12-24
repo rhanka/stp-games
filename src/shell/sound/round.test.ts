@@ -54,16 +54,16 @@ it('follows a round from its start to its end', () => {
   expect(told(session.stop)).toEqual(['close']);
 });
 
-it('gives the music the beat of each round before it opens, and none to the next one', () => {
+it('gives the music the beat of each round once it is open, before it goes, and none to the next one', () => {
   const { session, at, log } = setup();
   at.pulse = { tempo: 150, now: () => 0 };
   session.start({});
-  expect(log.filter((line) => !line.startsWith('tension'))).toEqual(['pulse 150', 'open jardin', 'go']);
+  expect(log.filter((line) => !line.startsWith('tension'))).toEqual(['open jardin', 'pulse 150', 'go']);
   session.stop();
   delete at.pulse;
   log.length = 0;
   session.start({});
-  expect(log[0]).toBe('pulse none');
+  expect(log.filter((line) => !line.startsWith('tension'))).toEqual(['open jardin', 'pulse none', 'go']);
 });
 
 it('plays the music of the place of each round', () => {

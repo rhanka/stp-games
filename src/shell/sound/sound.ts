@@ -224,6 +224,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
       if (round?.opened) engine?.close();
       round = { world, onCut, opened: false };
       tension = 0;
+      pulse = null;
     },
     setTension(next) {
       tension = next;

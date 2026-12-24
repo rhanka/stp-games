@@ -30,10 +30,11 @@ function setup({ muted = false, load: loads = async () => {} } = {}) {
   const settings = createSettings(() => { throw new Error('No storage'); });
   if (isHeard(settings.state.peek()) === muted) settings.toggleAll(); // whatever the first visit is
   const log: string[] = [];
+  const beats: (number | null)[] = [];
   const note = (name: string) => (...values: unknown[]) => { log.push([name, ...values.filter((value) => value !== undefined)].join(' ')); };
   const engine: Engine = {
     open: note('open'), setTension: () => {}, go: note('go'), rest: (cut) => note('rest')(cut ? 'cut' : 'fade'), finish: note('finish'), close: note('close'),
-    effect: note('effect'), hold: note('hold'), setVolumes: note('volumes'), setPulse: () => {}, beat: { tempo: 150, beats: 4, place: 1.5 }, voices: 0,
+    effect: note('effect'), hold: note('hold'), setVolumes: note('volumes'), setPulse: (pulse) => { beats.push(pulse?.tempo ?? null); }, beat: { tempo: 150, beats: 4, place: 1.5 }, voices: 0,
   };
   const context = new FakeContext();
   let cut = () => {};
@@ -59,7 +60,7 @@ function setup({ muted = false, load: loads = async () => {} } = {}) {
     sound.open('jardin', onCut);
     sound.go();
   });
-  return { settings, sound, context, createContext, load, onCut, told, start, log, held, systemCut: () => cut() };
+  return { settings, sound, context, createContext, load, onCut, told, start, log, beats, held, systemCut: () => cut() };
 }
 const VOLUMES = `volumes ${LEVELS.music} ${LEVELS.effects}`;
 
@@ -77,6 +78,17 @@ it('creates nothing, loads nothing and plays nothing before a round goes', async
   expect([createContext.mock.calls.length, load.mock.calls.length]).toEqual([0, 0]);
   expect(await start()).toEqual([VOLUMES, 'open jardin', 'go']);
   expect(await told(() => sound.effect('hop', 0.1))).toEqual(['effect hop 0.1']);
+});
+
+it('forgets the beat of a round when the next one opens', async () => {
+  const { sound, told, start, beats } = setup();
+  sound.open('jardin', () => {});
+  sound.setPulse({ tempo: 150, now: () => 0 });
+  await told(sound.go);
+  expect(beats.at(-1)).toBe(150);
+  await told(() => sound.finish('won'));
+  await start();
+  expect(beats.at(-1)).toBeNull();
 });
 
 it('tells the beat only while the music can be heard', async () => {
