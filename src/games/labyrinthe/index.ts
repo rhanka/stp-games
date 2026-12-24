@@ -1,12 +1,13 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
 import { worded } from '../../core/words';
-import { SceneRenderer } from '../../gl3d/renderer';
-import { padAt, VIEW } from './layout';
+import { FluidRenderer } from '../../gl3d/fluid';
+import { FIELD_HEIGHT, HEDGE, layoutFor, mazeLayout, padAt, UPRIGHT, VIEW } from './layout';
 import { createWorld, queueDirection, stepWorld, STIR_TIME, type Dir, type LevelId, type World } from './rules';
 import { texts } from './texts';
 import { drawScene } from './view';
 import { createView3D } from './view3d';
+import { LOOK } from './wait';
 
 const meta: GameMeta = {
   id: 'labyrinthe',
@@ -21,6 +22,7 @@ const meta: GameMeta = {
   // The firefly and the moths fly by themselves, but two or three waves end the round.
   energy: 'lively',
   view: VIEW,
+  wide: { height: VIEW.height },
   options: [
     {
       id: 'niveau',
@@ -53,6 +55,11 @@ const END_TIME = 1.2;
 /** Seconds a flower message stays up, long enough for a child to read it. */
 const NOTICE_TIME = 1.4;
 
+/** Seconds before the end of a rest: more than a late frame can add to the clock of the round. */
+const NEARLY = 0.25;
+/** Seconds after which it is said: a firefly that leaves almost at once needs no word. */
+const SOON = 0.4;
+
 const isDir = (value: string): value is Dir =>
   value === 'up' || value === 'down' || value === 'left' || value === 'right';
 
@@ -67,6 +74,7 @@ function create(ctx: GameContext): GameInstance {
   const level: LevelId = ctx.options.niveau === 'moyen' || ctx.options.niveau === 'difficile' ? ctx.options.niveau : 'facile';
   const world = createWorld(ctx.random, level);
   const solid = ctx.options.vue === '3d' ? createView3D(world) : null;
+  let layout = UPRIGHT;
   const status = signal(worded(texts.ready));
   const score = signal(world.score);
   const outcome = signal<Outcome | null>(null);
@@ -85,8 +93,21 @@ function create(ctx: GameContext): GameInstance {
   let notice = '';
   let noticeUntil = -1;
 
+  /** The 3D view still looks at the device, which can stop the pictures for a moment: nobody flies meanwhile. */
+  let looking = solid !== null;
+  let looked = 0;
+  const waits = () => looking && looked < LOOK && world.phase === 'ready';
+  /** The last way that was asked too early: the firefly takes it as soon as it can. */
+  let asked: Dir | null = null;
+  let askedFor = 0;
+  /** Steps since the last picture. */
+  let steps = 0;
+
   function turn(dir: Dir): void {
-    queueDirection(world, dir);
+    asked = waits() ? dir : null;
+    // Its arrow is lit at once, even when the firefly has to wait.
+    if (asked) world.player.desired = asked;
+    else queueDirection(world, dir);
   }
 
   function refreshStatus(): void {
@@ -97,7 +118,7 @@ function create(ctx: GameContext): GameInstance {
       notice = texts.bonusEnd;
       noticeUntil = clock + NOTICE_TIME;
     }
-    if (world.phase === 'ready') status.value = worded(texts.ready);
+    if (world.phase === 'ready') status.value = asked && askedFor > SOON ? texts.soon : worded(texts.ready);
     else if (world.phase === 'caught' && world.caughtBy) status.value = texts.caught(texts.mothNames[world.caughtBy]);
     else if (world.phase === 'rest') {
       status.value = world.pending === 'nextWave' ? texts.waveClear : texts.respawn;
@@ -141,7 +162,7 @@ function create(ctx: GameContext): GameInstance {
     }
     if (event.phase === 'down') {
       swipeStale = false;
-      const pad = padAt(event.x, event.y);
+      const pad = padAt(event.x, event.y, layout);
       // A held pad press turns at once, like a held arrow key: the wish is
       // remembered until the next opening. A slide starting on the pad can
       // still take over with its own direction once it stretches out.
@@ -179,6 +200,11 @@ function create(ctx: GameContext): GameInstance {
 
   function update(dt: number): void {
     if (outcome.value) return;
+    if (waits()) {
+      looked += dt;
+      // After a very long frame, the clock of the round is late: its last steps count for more.
+      if (asked) askedFor += ++steps > 4 ? 4 * dt : dt;
+    } else if (asked) turn(asked);
     clock += dt;
     const asleep = world.bonusTimeLeft;
     stepWorld(world, dt);
@@ -197,14 +223,36 @@ function create(ctx: GameContext): GameInstance {
     status,
     score: computed(() => score.value),
     outcome,
+    fit(shape) {
+      layout = layoutFor(shape);
+      solid?.fit(layout);
+      // The arrow under a finger is no longer there.
+      gesture = null;
+    },
+    field() {
+      if (solid) return solid.field();
+      if (!layout.wide) return [0, 0, VIEW.width, 0, VIEW.width, FIELD_HEIGHT, 0, FIELD_HEIGHT];
+      const { x, y, width, height, cellX, cellY } = mazeLayout(world.maze.cols, world.maze.rows, layout);
+      const [left, top, right, foot] = [x - (cellX * HEDGE) / 2, y - (cellY * HEDGE) / 2, x + width + (cellX * HEDGE) / 2, y + height + (cellY * HEDGE) / 2];
+      return [left, top, right, top, right, foot, left, foot];
+    },
     input,
     update,
     render(r) {
       const pressed = gesture?.pad ?? [...held].at(-1) ?? null;
       if (solid) solid.drawOver(r, pressed);
-      else drawScene(r, world, pressed);
+      else drawScene(r, world, pressed, layout);
     },
-    render3d: solid ? (r3) => solid.draw(r3) : undefined,
+    render3d: solid ? (r3) => {
+      const looks = r3.settled === false;
+      // It looks again after a lost WebGL context: with all its time. Known: not when the first look had run out of time without an answer.
+      if (looks && !looking) looked = 0;
+      looking = looks;
+      steps = 0;
+      solid.draw(r3);
+      // The pictures become lighter while everybody is still: before the start, and in a rest until it is nearly over.
+      r3.busy = outcome.peek() === null && !waits() && (world.phase !== 'rest' || world.restDuration - world.phaseTime < NEARLY);
+    } : undefined,
     dispose() {
       gesture = null;
       held.clear();
@@ -215,7 +263,7 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta,
   create,
-  scene: SceneRenderer,
+  scene: FluidRenderer,
   // The catalogue picture, in 2D like every one: the firefly takes a turn, and the first moth to wake flies across the garden.
   cover: {
     seed: 9,
