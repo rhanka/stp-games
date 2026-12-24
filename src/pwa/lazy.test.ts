@@ -16,7 +16,7 @@ it('loads files from ten places only, and from no game, no renderer and no sessi
     '../main.tsx', // gives `fetch` to the library, and loads the ergonomics debugger when the address asks for it
     '../shell/loadRest.ts', // the page of a game with its round and its tutorial, whole before a game opens, and the pages of the parents
     '../shell/catalogue/pictures.ts', // asked for before the first display; nothing depends on it
-    '../shell/games.ts', // imports the code of a game
+    '../shell/catalogue/allCards.ts', // the cards beyond the first screen, right after it, or with the page when its first screen needs them
     '../shell/loading/early.ts', // the 3D part before the first 3D game, which has it in its own list: nothing depends on it
     '../shell/sound/sound.ts', // the audio engine, once a round with some sound is there: a round goes on in silence without it
     '../audio/worlds/index.ts', // the music of the round: it goes on in silence without it
@@ -27,7 +27,9 @@ it('loads files from ten places only, and from no game, no renderer and no sessi
 it('imports the code of a game in one place, once its files are there', () => {
   const users = page.filter(([, code]) => /\bloadGame\b/.test(code)).map(([path]) => path).sort();
   expect(users).toEqual(['../shell/games.ts', '../shell/loading/opening.ts']);
-  expect(sources['../shell/games.ts']).not.toContain('eager');
+  // The page knows no game by its file: src/shell/build/code.ts gives a share of the list, once a game is asked for.
+  expect(sources['../shell/games.ts']).not.toContain('import.meta.glob');
+  expect(sources['../shell/games.ts']).toContain('insist(shares[shareOf(id, shares.length)])');
   const opening = sources['../shell/loading/opening.ts'];
   expect(opening.indexOf('await games.ensure(id)')).toBeGreaterThan(0);
   expect(opening.indexOf('await load(card)')).toBeGreaterThan(opening.indexOf('await games.ensure(id)'));
@@ -57,7 +59,7 @@ it('opens a game only once its page, its round and its tutorial are in memory', 
 
 // The ergonomics debugger is asked for by the address alone, and awaited before the first page is shown: nobody else waits.
 it('waits for nothing before the first display, except for the debugger when the address asks for it', () => {
-  const [before, after] = sources['../main.tsx'].split('render(<App ');
+  const [before, after] = sources['../main.tsx'].split('render(<Site ');
   expect(before.match(/\bimport\(.*?\)/g)).toEqual(["import('./ergo/ergo')", "import('./gl/renderer')"]);
   expect(before.match(/\bawait\b/g)).toHaveLength(1);
   expect(before).toMatch(/if \(debug === 'ergo' \|\| debug === 'ergo-data' \|\| debug === 'images'\) \{\s+try \{\s+const \[tools, \{ GLRenderer \}\] = await Promise\.all\(\[import\('\.\/ergo\/ergo'\), import\('\.\/gl\/renderer'\)\]\);/);

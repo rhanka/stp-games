@@ -15,8 +15,8 @@ declare global {
  * Every test fails on a console error, on a request to another origin and on a page that loads itself again. It records its longest
  * main-thread task.
  */
-export const test = base.extend<{ seed: void; watch: void; networkErrors: boolean }>({
-  /** For a test that cuts the connection: the browser then writes its failed requests in the console. */
+export const test = base.extend<{ seed: void; watch: void; networkErrors: boolean | RegExp }>({
+  /** For a test that cuts the connection: the browser then writes its failed requests in the console. With an expression, only those for an address that it matches. */
   networkErrors: [false, { option: true }],
 
   /** The rounds of a test always get the same seeds: `seed`, then `seed + 1` after a restart, and so on. */
@@ -50,7 +50,8 @@ export const test = base.extend<{ seed: void; watch: void; networkErrors: boolea
       };
       context.on('console', (message) => {
         if (message.type() !== 'error') return;
-        if (networkErrors && /net::ERR_|Failed to fetch|fetching the script/.test(message.text())) return;
+        const expected = networkErrors instanceof RegExp ? networkErrors.test(`${message.text()} ${message.location().url}`) : networkErrors;
+        if (expected && /net::ERR_|Failed to fetch|fetching the script/.test(message.text())) return;
         errors.push(message.text());
       });
       context.on('weberror', (failure) => errors.push(String(failure.error())));

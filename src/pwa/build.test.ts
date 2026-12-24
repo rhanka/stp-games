@@ -4,8 +4,11 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import { WORLD_IDS } from '../audio/worlds';
 import type { GameModule } from '../core/contract';
+import { shareOf, sharesFor } from '../core/shares';
+import { firstPart } from '../shell/catalogue/firstPart';
+import cards from 'virtual:cards';
 import { texts as limitTexts } from '../shell/limits/texts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCities, findCore, findKept, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, findCode, findCore, findKept, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
 
 const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
 const games: GameWeight[] = modules.map(({ meta: { id, parts } }) => ({ id, parts }));
@@ -34,6 +37,11 @@ it('gives each game a file of its own, within the limits, and none to the page',
   const rest = findRest(plan(files));
   expect(rest).not.toEqual([]);
   for (const [id, list] of packs) if (!id.includes('/')) expect(list.slice(0, rest.length), id).toEqual(rest);
+  // So is the table that says where the code of each game is: the page names none of them.
+  const code = findCode(plan(files));
+  expect(code).toHaveLength(sharesFor(games.length));
+  for (const { id } of games) expect(packs.get(id), id).toContain(code[shareOf(id, code.length)]);
+  for (const path of core) for (const { id } of games) expect('code' in files[path] ? files[path].code : '', `${path} names ${id}`).not.toContain(`/src/games/${id}/`);
   const modulesOf = (paths: Iterable<string>) => [...paths].flatMap((path) => plan(files)[path].moduleIds ?? []);
   for (const name of ['/src/shell/GameCanvas.tsx', '/src/shell/HowToPlay.tsx', '/src/shell/learning/ParentsPage.tsx', '/src/gl/renderer.ts', '/src/core/session.ts']) {
     expect(modulesOf(core).filter((id) => id.endsWith(name)), name).toEqual([]);
@@ -91,7 +99,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
     return [file.fileName, transferSize(file.fileName, typeof content === 'string' ? new TextEncoder().encode(content) : content)] as const;
   }));
   const parts = findParts(plan(files), games);
-  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene, parts, sound, music, findCities(plan(files)), findLaters(plan(files), packs.keys()), new Map([...findStories(plan(files)), ...findWords(plan(files), [...games.map(({ id }) => id), ...parts.keys()])]), findPainter(plan(files)), rest);
+  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene, parts, sound, music, findCities(plan(files)), findLaters(plan(files), packs.keys()), new Map([...findStories(plan(files)), ...findWords(plan(files), [...games.map(({ id }) => id), ...parts.keys()])]), findPainter(plan(files)), rest, { code, cards: [...findCards(plan(files)).values()] });
   expect(rest.reduce((total, path) => total + sizes.get(path)!, 0)).toBeGreaterThan(LIMITS.rest * 0.8);
   // The limit of the 3D part stays near its weight: when it becomes lighter, the limit goes down too.
   expect(scene.reduce((total, path) => total + sizes.get(path)!, 0)).toBeGreaterThan(LIMITS.scene * 0.8);
@@ -118,7 +126,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
   expect(both).toHaveLength(2);
   for (const code of both) expect(code.includes('Les deux flippers ensemble') && code.includes('Both flippers together')).toBe(false);
 
-  // The page holds no text of the shell: it loads those of one language, with the cards of the games. No list of a game has them.
+  // The page holds no text of the shell: it loads those of one language, with the cards of the first screen. No list of a game has them.
   const contents = [...core].map((path) => ({ path, text: String('code' in files[path] ? files[path].code : files[path].source) }));
   const spoken = findLanguages(plan(files));
   expect([...spoken.keys()]).toEqual(['fr', 'en']);
@@ -128,7 +136,14 @@ it('gives each game a file of its own, within the limits, and none to the page',
     const path = spoken.get(language)!;
     const { code } = files[path] as Rolldown.OutputChunk;
     expect([code.includes(said), code.includes(limitTexts[language === 'fr' ? 'en' : 'fr'].last.break)]).toEqual([true, false]);
-    for (const { meta } of games.map(({ id }) => modules.find((module) => module.meta.id === id)!)) expect(code, meta.id).toContain(`"id":"${meta.id}"`);
+    // All the cards are in a file of their own; the page has the outline of the shelves, and the cards of the first screen.
+    const all = (files[findCards(plan(files)).get(language)!] as Rolldown.OutputChunk).code;
+    for (const { id } of games) expect(all, id).toContain(`"id":"${id}","title"`);
+    const named = games.filter(({ id }) => code.includes(`"id":"${id}","title"`)).map(({ id }) => id);
+    // The alphabetical order is that of the language: this test speaks French.
+    if (language === 'fr') expect(named.sort()).toEqual(firstPart(cards).cards.map(({ meta }) => meta.id).sort());
+    expect(named.length).toBeGreaterThan(5);
+    expect(named.length).toBeLessThan(games.length);
     expect(owners.has(path) || findLater(plan(files), packs).includes(path)).toBe(false);
     expect(coreSize(plan(files), sizes, language)).toBe([...core, path].reduce((total, name) => total + sizes.get(name)!, sizes.get('index.html')!));
   }

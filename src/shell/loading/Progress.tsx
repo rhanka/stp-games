@@ -5,7 +5,7 @@ import { library } from '../library';
 import { texts } from './texts';
 
 /** What is said of a game, or of one of its parts. */
-type Words = Pick<typeof texts, 'loading' | 'notHere'>;
+type Words = Pick<typeof texts, 'loading' | 'notHere' | 'noAnswer'>;
 
 /** How far the files of a game, or of one of its parts, have come. `id` is that of the library. */
 export function Progress({ id, waiting, online, onAsk, words = texts }: { id: string; waiting: boolean; online: boolean; onAsk(): void; words?: Words }) {
@@ -36,7 +36,7 @@ export function Progress({ id, waiting, online, onAsk, words = texts }: { id: st
     <>
       {!online && <p class="notice" role="alert">{words.notHere}</p>}
       {online && state.phase === 'failed' && (
-        <p class="notice" role="alert">{state.reason === 'full' ? texts.full(state.missing) : large ? texts.offline : words.notHere}</p>
+        <p class="notice" role="alert">{state.reason === 'full' ? texts.full(state.missing) : large ? texts.offline : words.noAnswer}</p>
       )}
       {large && state.phase !== 'failed' && <p>{texts.largeGame}</p>}
       {/* The browser can be wrong about the connection: the player can always try. */}
@@ -45,19 +45,22 @@ export function Progress({ id, waiting, online, onAsk, words = texts }: { id: st
   );
 }
 
-/** Another version is needed, or a new start. The browser is asked for the new version at once. `onAgain`: a new try in place comes first. */
-export function Reload({ message, onAgain }: { message: string; onAgain?(): void }) {
+/** Another version is needed, or a new start. The browser is asked for the new version at once. `onAgain`: a new try in place comes first, or second with `reloadFirst`. */
+export function Reload({ message, onAgain, reloadFirst = !onAgain }: { message: string; onAgain?(): void; reloadFirst?: boolean }) {
   useEffect(lookNow, []);
   // The new version can take over long after the press: the player may be in a round by then.
   const onScreen = useRef(true);
   useLayoutEffect(() => () => {
     onScreen.current = false;
   }, []);
+  const buttons = [
+    onAgain && <Button key="again" tone={reloadFirst ? 'secondary' : 'primary'} onClick={onAgain}>{texts.retry}</Button>,
+    <Button key="reload" tone={reloadFirst ? 'primary' : 'secondary'} onClick={() => applyUpdate(() => onScreen.current)}>{updateReady.value ? texts.update : texts.reload}</Button>,
+  ];
   return (
     <>
       <p class="notice" role="alert">{message}</p>
-      {onAgain && <Button tone="primary" onClick={onAgain}>{texts.retry}</Button>}
-      <Button tone={onAgain ? 'secondary' : 'primary'} onClick={() => applyUpdate(() => onScreen.current)}>{updateReady.value ? texts.update : texts.reload}</Button>
+      {reloadFirst ? buttons.reverse() : buttons}
     </>
   );
 }

@@ -1,0 +1,49 @@
+/* Screws in the frost, and the line that joins them */
+
+.n-trace {
+  display: grid;
+  justify-items: center;
+  gap: .5rem;
+}
+
+.n-points {
+  position: relative;
+  width: min(16rem, 44dvh);
+  aspect-ratio: 1;
+  border: .375rem solid #7f98a4;
+  border-radius: 50%;
+  background: radial-gradient(#eefaff, #a9ccd9);
+  touch-action: none;
+}
+
+.n-points svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.n-points polyline {
+  fill: none;
+  stroke: #1d5673;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.n-panel .n-points button {
+  position: absolute;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid #4b626e;
+  border-radius: 50%;
+  background: #8fa6b1;
+  color: #10222b;
+  font-weight: 700;
+  transform: translate(-50%, -50%);
+}
+
+.n-panel .n-points button[aria-pressed="true"] {
+  background: var(--n-lamp);
+}

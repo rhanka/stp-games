@@ -155,6 +155,15 @@ export const EFFECTS: Readonly<Record<EffectName, Effect>> = {
       addRoom(out, 0.2, 0.6);
     }),
   },
+  // A wind that comes out of a bag: it swells, goes by from low to high, and dies away. Air only, so it agrees with any music.
+  gust: {
+    level: 0.3,
+    make: sound(0.9, (out) => {
+      addNoise(out, { level: 1, decay: 0.45, low: 180, high: 700, attack: 0.12 });
+      addNoise(out, { level: 0.7, decay: 0.5, low: 600, high: 1700, attack: 0.2, from: 0.14 });
+      addRoom(out, 0.2, 0.5);
+    }),
+  },
   // Two notes that come home: the round is over, and that is all it says.
   end: {
     level: 0.34,

@@ -39,6 +39,13 @@ export function testFamily<P extends Puzzle>(game: GridGame<P>, module: GameModu
     });
   });
 
+  /** Something in the first cell. */
+  const write = (round: ReturnType<typeof openGrid>) => {
+    // Where a row is a try, the first key goes from the cell to the brushes.
+    if ('turns' in game) press(round, 'primary');
+    press(round, 'primary');
+  };
+
   describe('its round', () => {
     it.each(LEVELS)('ends when the hints are followed: %s', (niveau) => {
       const round = openGrid(module, { niveau });
@@ -111,7 +118,7 @@ export function testFamily<P extends Puzzle>(game: GridGame<P>, module: GameModu
       };
       const first = drawn();
       undo();
-      press(round, 'primary');
+      write(round);
       advance(round, 2);
       expect(drawn()).not.toBe(first);
       undo();
@@ -122,7 +129,7 @@ export function testFamily<P extends Puzzle>(game: GridGame<P>, module: GameModu
     it('draws a frame without making objects for the renderer, in both views', () => {
       for (const vue of ['2d', '3d']) {
         const round = openGrid(module, { vue });
-        press(round, 'primary');
+        write(round);
         advance(round, 3);
         expect(freshObjects(createRecordingRenderer(VIEW), (r) => round.render(r)).filter((made) => !made.startsWith('poly'))).toEqual([]);
         if (vue === '3d') expect(createRecordingRenderer3D(VIEW).record(round).stats().triangles).toBeGreaterThan(1000);

@@ -5,10 +5,11 @@ import { Framed } from '../gl/framed';
 import { better, clockText, isTimed, clockOf, parseResult, type Result } from './clock';
 import { language, toldOf } from '../core/i18n';
 import type { Answer, Paragraph, Scenario, Step } from './format';
-import { type Gesture, gestureOf } from './moves';
+import { controlOf, type Gesture, gestureOf } from './moves';
 import { panelOf } from './Panel';
-import { BESIDE, drawDark, fieldIn, type Frame, frameIn, LITTLE, type Picture, type Seen, VIEW, WHOLE } from './picture';
-import { act, begin, faultOf, fromPosition, type Offer, offers, PATIENCE, type Play, type PlayAction, ready, type Reply, resultOf, sceneOf, timeLeft, toPosition, truths, wait } from './rules';
+import type { Gestures, Playing } from './parts';
+import { BESIDE, fieldIn, type Frame, frameIn, LITTLE, type Picture, type Seen, VIEW, WHOLE } from './picture';
+import { act, begin, easier, faultOf, fromPosition, type Offer, offers, PATIENCE, type Play, type PlayAction, ready, type Reply, resultOf, sceneOf, timeLeft, toPosition, truths, wait } from './rules';
 import { spokenText, texts } from './texts';
 
 export interface Title {
@@ -16,6 +17,10 @@ export interface Title {
   /** As a JSON file gives it: src/narrative/check.test.ts answers for its form. */
   scenario: unknown;
   pictures: Readonly<Record<string, Picture>>;
+  /** Those that its story needs, one import for each: no title carries the others. src/narrative/testingPictures.ts answers for the list. */
+  gestures: Gestures;
+  /** Others come with later.ts, from laterGestures.ts. */
+  hasMoreGestures?: true;
   /** Drawings of the things and of the options, by id: the paths of a 24 x 24 icon. */
   icons?: Readonly<Record<string, string>>;
   /** The colours of its glass and of its lamp, over those of narrative.css: `--n-solid`, `--n-lamp`. */
@@ -51,6 +56,9 @@ export interface Table {
   readonly scenario: Scenario;
   readonly pictures: Title['pictures'];
   readonly icons: NonNullable<Title['icons']>;
+  readonly gestures: Gestures;
+  /** One more each time that `gestures` has received some. */
+  readonly arrived: ReadonlySignal<number>;
   readonly play: Signal<Play>;
   readonly said: Signal<Said>;
   readonly sheet: Signal<Sheet | null>;
@@ -61,14 +69,11 @@ export interface Table {
   /** The light of a search, or the thing that is moved or aimed, in the units of the picture, and what it has found. */
   readonly light: Signal<{ x: number; y: number }>;
   readonly found: Signal<readonly number[]>;
-  /** Throws without success. */
-  readonly misses: Signal<number>;
-  /** The last throw went over what it aims at. */
-  readonly over: Signal<boolean>;
-  readonly flying: Signal<boolean>;
+  /** The gesture of the open sheet, when it is made in the picture. */
+  readonly playing: () => Playing | undefined;
   /** The picture of the sheet or of the place is on its way, or could not come. The texts say all that it shows. */
   readonly lacks: ReadonlySignal<false | 'coming' | 'failed'>;
-  /** The same for the texts of the place: the round waits for them, and the clock with it. */
+  /** The same for the texts of the place, and for the first gesture that is still on its way: the round waits for them, and the clock with it. */
   readonly waits: ReadonlySignal<false | 'coming' | 'failed'>;
   bring(): void;
   /** Seconds before the next try: see `PATIENCE`. */
@@ -92,17 +97,12 @@ export interface Table {
   rung(step: Step): void;
   go(scene: string): void;
   back(): void;
-  moveLight(x: number, y: number): void;
-  throwIt(): void;
+  /** Opens a weather, or closes the one that is open. */
+  air(id: string): void;
   sound: NonNullable<GameContext['sound']>;
   finish(): void;
 }
 
-const LIGHT = 34;
-/** How near the hand has to bring a thing, and how far over the finger it is, so that the finger does not hide it. */
-const REACH = { near: 9, over: 16 };
-/** A throw: units per second for one unit pulled back, the weight, the longest pull, how near is there. */
-const THROW = { speed: 3.4, fall: 150, pull: 78, near: 13, first: { x: -26, y: 20 } };
 /** Seconds between two saved times, when nothing else is saved. */
 const SAVE_EVERY = 5;
 const NIGHT = [0.02, 0.03, 0.06, 1] as const;
@@ -117,7 +117,8 @@ export function fill(value: unknown, told: readonly string[]) {
 }
 
 export function createRound(title: Title, ctx: GameContext): GameInstance & { table: Table } {
-  const scenario = title.scenario as Scenario;
+  const whole = title.scenario as Scenario;
+  const scenario = (ctx.options.niveau === 'facile' && easier(whole)) || whole;
   const play = signal(ctx.prepared ? fromPosition(scenario, ctx.prepared, ctx.options.chrono !== 'non') : begin(scenario, ctx.options.chrono !== 'non'));
   // A position is kept from the first step on: without one, it could not be read.
   const isAnew = Boolean(ctx.prepared) && play.peek().log.length < 2;
@@ -125,30 +126,51 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   const sheet = signal<Sheet | null>(null);
   const hand = signal<string | null>(null);
   const light = signal({ x: 0, y: 0 });
-  const misses = signal(0);
-  const over = signal(false);
-  const flying = signal(false);
-  let flight = 0; // seconds since the throw
-  let gripped: { x: number; y: number } | null = null; // where the finger went down to aim
+  let playing: Playing | undefined;
   const found = signal<readonly number[]>([]);
   const pause = signal(play.peek().pause);
   const pictures = { ...title.pictures };
+  const gestures = { ...title.gestures };
+  const arrived = signal(0);
   const later = signal<false | 'coming' | 'failed'>(false);
+  let hasFailed = false;
   const bring = async () => {
     later.value = 'coming';
     try {
       Object.assign(pictures, await ctx.later!());
-      if (cut) fill(scenario, toldOf(`${title.meta.id}/rest`));
+      if (cut) fill(whole, toldOf(`${title.meta.id}/rest`));
       later.value = false;
     } catch {
+      hasFailed = true;
       later.value = 'failed';
+      return;
     }
+    if (!title.hasMoreGestures) return;
+    try {
+      Object.assign(gestures, toldOf(`${title.meta.id}/gestures`));
+    } catch (error) {
+      console.error(error); // the story goes on: the plain controls, and the words of the others
+      return;
+    }
+    const open = sheet.peek();
+    if (open?.kind === 'gesture') prepare(open.gesture);
+    arrived.value++;
   };
   const cut = scenario.play?.cut;
-  const waits = computed(() => (later.value !== false && cut?.some((id) => truths(play.value).has(id)) ? later.value : false));
+  /** What is open needs a gesture that is on its way for the first time. When it cannot come, the plain control and the words do without it. */
+  const awaits = computed(() => {
+    const open = sheet.value;
+    if (!title.hasMoreGestures || hasFailed || later.value !== 'coming') return false;
+    if (open?.kind === 'gesture') return open.gesture.kind !== 'look' && !gestures[open.gesture.kind === 'search' ? open.gesture.how ?? 'light' : open.gesture.kind];
+    const control = open?.kind === 'ask' && controlOf(open.step.ask!, scenario.play?.moves?.[open.step.id]);
+    return Boolean(control && !gestures[control]);
+  });
+  const waits = computed(() => (awaits.value || (later.value !== false && cut?.some((id) => truths(play.value).has(id))) ? later.value : false));
   const lacks = computed(() => {
     const key = pictureKey();
-    return later.value !== false && key !== undefined && !pictures[key] ? later.value : false;
+    const open = sheet.value;
+    const isMissing = open?.kind === 'gesture' && open.gesture.kind === 'search' && !playing;
+    return later.value !== false && (isMissing || (key !== undefined && !pictures[key])) ? later.value : false;
   });
   const focus = signal<string | null>(null);
   const shares: Table['frame'] = signal(null);
@@ -167,10 +189,12 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   const sound = ctx.sound ?? (() => {});
 
   const now = () => wait(play.peek(), unsaved);
-  const shown = () => {
+  const isSearch = () => {
     const open = sheet.peek();
-    return open?.kind === 'gesture' && open.gesture.kind === 'search' ? beside : frame;
+    return open?.kind === 'gesture' && open.gesture.kind === 'search';
   };
+  const inPicture = () => (isSearch() ? playing : undefined);
+  const shown = () => (isSearch() ? beside : frame);
   const save = (next: Play) => {
     unsaved = sinceSave = 0;
     if (next.log.length > 1) saves.value = toPosition(next);
@@ -201,12 +225,15 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   const say = (kind: Said['kind'], text?: string) => {
     said.value = { kind, paragraphs: text === undefined ? [] : [{ fr: text, en: text }], gained: [], penalty: 0, turn: said.peek().turn + 1 };
   };
+  /** The gesture of the picture, if its file is there. */
+  const prepare = (gesture: Gesture) => {
+    if (gesture.kind === 'search') playing ??= gestures[gesture.how ?? 'light']?.(table, gesture);
+  };
   const openGesture = (step: Step, things: readonly string[] | null) => {
     const gesture = gestureOf(scenario, step)!;
     found.value = [];
-    misses.value = 0;
-    flying.value = false;
-    if (gesture.kind === 'search') light.value = gesture.how === 'throw' ? THROW.first : { x: (gesture.from.x / 100) * VIEW.width, y: (gesture.from.y / 100) * VIEW.height };
+    playing = undefined;
+    prepare(gesture);
     sheet.value = { kind: 'gesture', step, gesture, things };
   };
   const pictureKey = () => {
@@ -215,7 +242,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   };
 
   const table: Table = {
-    scenario, pictures, lacks, waits, bring: () => void bring(), pause, icons: title.icons ?? {}, colours: title.colours, misses, over, flying, play, said, sheet, hand, drafts: new Map(), light, found, frame: shares, focus, called, ended, sound,
+    scenario, pictures, lacks, waits, bring: () => void bring(), pause, icons: title.icons ?? {}, colours: title.colours, gestures, arrived, playing: () => playing, play, said, sheet, hand, drafts: new Map(), light, found, frame: shares, focus, called, ended, sound,
     picture: () => pictures[pictureKey() ?? ''],
     touch({ step, state }) {
       const thing = hand.peek();
@@ -288,29 +315,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
       change({ type: 'go', scene });
     },
     back: () => void change({ type: 'back' }),
-    moveLight(x, y) {
-      const open = sheet.peek();
-      if (open?.kind !== 'gesture' || open.gesture.kind !== 'search') return;
-      const { how, finds } = open.gesture;
-      if (how && (found.peek().length || flying.peek())) return;
-      if (how === 'throw') {
-        const far = Math.max(1, Math.hypot(x, y) / THROW.pull);
-        light.value = { x: x / far, y: y / far };
-        return;
-      }
-      light.value = { x: Math.min(VIEW.width, Math.max(0, x)), y: Math.min(VIEW.height, Math.max(0, y)) };
-      const near = finds.flatMap((find, index) =>
-        (!found.peek().includes(index) && Math.hypot((find.x / 100) * VIEW.width - x, (find.y / 100) * VIEW.height - y) < (how ? REACH.near : LIGHT * 0.62) ? [index] : []));
-      if (!near.length) return;
-      found.value = [...found.peek(), ...near];
-      sound('pop');
-    },
-    throwIt() {
-      if (flying.peek() || found.peek().length) return;
-      flight = 0;
-      flying.value = true;
-      sound('hop');
-    },
+    air: (id) => void change({ type: 'air', air: play.peek().air === id ? null : id }),
     finish() {
       if (outcome.peek() || !ended.peek()) return;
       const result: Result = resultOf(play.peek());
@@ -321,36 +326,6 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
         message: story ? texts.finished : told(result, scenario),
       };
     },
-  };
-
-  /** Where the thing thrown is after so many seconds. */
-  const thrown = ({ from }: { from: { x: number; y: number } }, seconds: number): [number, number] => {
-    const { x, y } = light.peek();
-    return [(from.x / 100) * VIEW.width - x * THROW.speed * seconds, (from.y / 100) * VIEW.height - y * THROW.speed * seconds + (THROW.fall * seconds ** 2) / 2];
-  };
-  const throwing = () => {
-    const open = sheet.peek();
-    return open?.kind === 'gesture' && open.gesture.kind === 'search' && open.gesture.how === 'throw' ? open.gesture : null;
-  };
-  const fly = (dt: number) => {
-    const gesture = throwing();
-    if (!gesture || !flying.peek()) return;
-    flight += dt;
-    const [x, y] = thrown(gesture, flight);
-    const [{ x: toX, y: toY }] = gesture.finds;
-    if (Math.hypot((toX / 100) * VIEW.width - x, (toY / 100) * VIEW.height - y) < THROW.near) {
-      found.value = [0];
-      flying.value = false;
-      sound('pickup');
-    } else if (y > VIEW.height || x < 0 || x > VIEW.width) {
-      const [fromX] = thrown(gesture, 0);
-      const [oneX] = thrown(gesture, 1);
-      const when = ((toX / 100) * VIEW.width - fromX) / (oneX - fromX);
-      over.value = when > 0 && thrown(gesture, when)[1] < (toY / 100) * VIEW.height;
-      flying.value = false;
-      misses.value++;
-      sound('error');
-    }
   };
 
   const chapter = computed((): Chapter => {
@@ -372,17 +347,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     if (near && near.distance < 16) table.touch(near.offer);
   };
 
-  const see = (still: boolean): Seen => ({ has: (id) => truths(play.peek()).has(id), time: still ? 60 : time, move: moved() });
-  const moved = (): Seen['move'] => {
-    const open = sheet.peek();
-    if (open?.kind !== 'gesture' || open.gesture.kind !== 'search' || !open.gesture.how) return undefined;
-    const { gesture } = open;
-    const there = found.peek().length > 0;
-    if (gesture.how === 'reach') return { ...light.peek(), trail: [], there };
-    const seconds = flying.peek() || there ? flight : 0;
-    const trail = Array.from({ length: 25 }, (_, at) => thrown(gesture, (seconds * at) / 24));
-    return { x: trail[24][0], y: trail[24][1], trail, there };
-  };
+  const see = (still: boolean): Seen => ({ has: (id) => truths(play.peek()).has(id), time: still ? 60 : time, air: play.peek().air, move: inPicture()?.seen?.() });
   if (ctx.later) void bring();
   return {
     table,
@@ -406,22 +371,14 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
       const open = sheet.peek();
       const { left, top, zoom } = shown();
       const [x, y] = [(event.x - left) / zoom, (event.y - top) / zoom];
-      if (open?.kind === 'gesture' && open.gesture.kind === 'search') {
-        const { how } = open.gesture;
-        if (how === 'throw') {
-          // Pulled back like a sling, from anywhere.
-          if (event.phase === 'down') gripped = { x, y };
-          else if (gripped && event.phase === 'move') table.moveLight(x - gripped.x, y - gripped.y);
-          else if (gripped && event.phase === 'up' && Math.hypot(x - gripped.x, y - gripped.y) > 12) table.throwIt();
-          if (event.phase !== 'down' && event.phase !== 'move') gripped = null;
-        } else if (event.phase === 'down' || event.phase === 'move') table.moveLight(x, y - (how ? REACH.over : 0));
-      } else if (event.phase !== 'up') return;
+      if (isSearch()) playing?.finger(event, x, y);
+      else if (event.phase !== 'up') return;
       else if (open) table.close(); // a touch beside it
       else touchScene(x, y);
     },
     update(dt) {
       time += dt;
-      fly(dt);
+      inPicture()?.update?.(dt);
       if (ended.peek() || waits.peek()) return;
       unsaved += dt;
       sinceSave += dt;
@@ -437,29 +394,11 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
       const r = now === WHOLE ? under : framed.on(under, { ...VIEW, ...now });
       const seen = see(r.reducedMotion);
       const picture = table.picture();
-      if (picture) picture.draw(r, seen);
-      else r.clear(NIGHT);
-      const open = sheet.peek();
-      const gesture = throwing();
-      if (gesture && !found.peek().length) {
-        // The way it will go: its beginning, then all of it after a miss.
-        const many = misses.peek() ? 26 : 9;
-        for (let i = 2; i < many; i++) r.circle(...thrown(gesture, i * 0.06), 1.5, [1, 0.93, 0.75, 0.9 - (i / many) * 0.6]);
-        const [{ x, y }] = gesture.finds;
-        r.circle((x / 100) * VIEW.width, (y / 100) * VIEW.height, THROW.near + Math.sin(time * 3), [1, 0.86, 0.5, 0.75], { stroke: 1.6 });
-        return;
-      }
-      if (open?.kind === 'gesture' && open.gesture.kind === 'search' && !open.gesture.how) {
-        const { x, y } = light.peek();
-        drawDark(r, x, y, LIGHT, NIGHT);
-        for (const index of found.peek()) {
-          const find = open.gesture.finds[index];
-          r.circle((find.x / 100) * VIEW.width, (find.y / 100) * VIEW.height, 11, [1, 0.86, 0.5, 0.9], { stroke: 1.5 });
-        }
-        return;
-      }
+      if (!picture || now !== WHOLE) r.clear(NIGHT); // a picture can end before a stage that is nearly square
+      picture?.draw(r, seen);
+      inPicture()?.draw?.(r, time);
       const spot = picture?.spots?.[focus.peek() ?? ''];
-      if (spot && !open) r.rect(spot.x, spot.y, spot.width, spot.height, [1, 0.9, 0.62, 0.95], { radius: 9, stroke: 1.8 });
+      if (spot && !sheet.peek()) r.rect(spot.x, spot.y, spot.width, spot.height, [1, 0.9, 0.62, 0.95], { radius: 9, stroke: 1.8 });
     },
     dispose() {},
   };
@@ -497,12 +436,17 @@ export function narrativeGame(title: Title): GameModule {
       categories: [scenario.kind === 'escape' ? 'escape' : 'reflexion'],
       wide: { height: VIEW.height },
       energy: 'calm',
-      options: timed ? [{
+      options: timed || easier(scenario) ? [...(easier(scenario) ? [{
+        id: 'niveau',
+        label: texts.level,
+        choices: [{ value: 'facile', label: texts.easy }, { value: 'moyen', label: texts.medium }],
+        default: 'moyen',
+      }] : []), ...(timed ? [{
         id: 'chrono',
         label: texts.clock,
         choices: [{ value: 'oui', label: texts.timed(clockOf(scenario).minutes) }, { value: 'non', label: texts.calm }],
         default: clockOf(scenario).start === 'countdown' ? 'oui' : 'non',
-      }] : undefined,
+      }] : [])] : undefined,
       ...title.meta,
     },
     create: (ctx) => createRound(title, ctx),

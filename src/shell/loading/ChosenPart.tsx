@@ -5,7 +5,7 @@ import { openings } from './opening';
 import { Progress, Reload } from './Progress';
 import { texts } from './texts';
 
-const words = { loading: texts.loadingPart, notHere: texts.partNotHere };
+const words = { loading: texts.loadingPart, notHere: texts.partNotHere, noAnswer: texts.partNoAnswer };
 
 /** Asks for a part as soon as it is chosen; the round waits for it. Shown only when it takes its time, or does not come. */
 export function ChosenPart({ id, value }: { id: string; value: string }) {
