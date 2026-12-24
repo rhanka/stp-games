@@ -132,6 +132,8 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   let ahead = STEP;
   /** The same seconds for the flippers, which never wait for the next update. */
   let lead = 0;
+  /** Height of the floor where this ball plays. */
+  const footing = ({ floor, rail }: Ball) => (floor && !rail ? scene.upper?.(view) ?? 0 : 0);
   const at = { x: 0, y: 0, z: 0 };
   /** The place of a ball in this frame. A ball that was carried away in one step is at once where it is. */
   const glide = (q: Ball) => {
@@ -263,14 +265,15 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   function drawBall(r: Renderer3D, q: Ball) {
     const sunk = q.hole ? 0.3 * (calm ? 1 : smooth(((q.hole.part.def.hold ?? 1) - q.wait) / TIME.sink)) : 0;
     const { x, y: foot, z } = glide(q);
-    const y = foot + q.r - sunk;
+    const base = footing(q);
+    const y = base + foot + q.r - sunk;
     sphere(r, x, y, z, q.r);
     const [kx, ky, kz] = mood.key.direction;
     // Its shadow says how high it is; on planks, another one says where it touches them.
-    r.shadow(x - (kx / ky) * y, 0.045, z - (kz / ky) * y, q.r * 2.7, q.r * 2.7);
-    r.shadow(x, q.rail ? foot + 0.07 : 0.05, z, q.r * 1.9, q.r * 1.9);
+    r.shadow(x - (kx / ky) * (y - base), base + 0.045, z - (kz / ky) * (y - base), q.r * 2.7, q.r * 2.7);
+    r.shadow(x, q.rail ? foot + 0.07 : base + 0.05, z, q.r * 1.9, q.r * 1.9);
     if (shine) {
-      r.shadow(x, 0.04, z, 1.9, 1.9);
+      r.shadow(x, base + 0.04, z, 1.9, 1.9);
       halo(r, x, y, z, 2.4, SHEEN, 0.7 * shine);
     }
     if (q.rail || (q.z < (scene.covered ?? 7) + (low ? HIDES : 0) && !q.hole)) {
@@ -325,14 +328,14 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
         const part = byId[id];
         if (!part || (type !== 'hit' && type !== 'pass' && type !== 'catch' && type !== 'arrive')) continue;
         hit[part.index] = 0;
-        if (type === 'hit' && (part.kind === 'bumper' || part.kind === 'target')) burst(x, 0.5, z, 4, wake);
+        if (type === 'hit' && (part.kind === 'bumper' || part.kind === 'target')) burst(x, 0.5 + (part.def.floor ? scene.upper?.(view) ?? 0 : 0), z, 4, wake);
       }
       for (const e of round.events) {
         if (e.type === 'goal') {
           const { index } = wayTo.get(e.id)!;
           reached[index] = 0;
           const [ball] = sim.balls;
-          if (ball) burst(ball.x, 0.5 + ball.y, ball.z, 10, GREEN);
+          if (ball) burst(ball.x, 0.5 + ball.y + footing(ball), ball.z, 10, GREEN);
         } else if (e.type === 'step' && !round.told) since = 0; // the last step stays
         else if (e.type === 'told') {
           told = 0;
@@ -370,7 +373,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
         const at = trail[trailEnd];
         trailEnd = (trailEnd + 1) % TRAIL;
         at.x = first.x;
-        at.y = first.r;
+        at.y = first.r + footing(first);
         at.z = first.z;
         trailed = Math.min(TRAIL, trailed + 1);
       } else trailed = Math.max(0, trailed - 1);

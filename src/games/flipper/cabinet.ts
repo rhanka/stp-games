@@ -210,9 +210,10 @@ export function createMachine(world: World, flippers: readonly Flipper[], scene:
       }
       for (let i = 0; i < flippers.length; i++) {
         const { x, z, ux, uz, floor, side } = flippers[i];
-        if (floor) continue;
+        const high = floor ? scene.upper?.(view) ?? 0 : 0;
+        if (floor && !high) continue;
         r.push();
-        r.translate(x, 0, z);
+        r.translate(x, high, z);
         // The angle of the physics, never eased, and even a little ahead of it: the hand feels a delay of 30 ms.
         r.rotateY(Math.atan2(-uz, ux) - side * soon(flippers[i], lead));
         paddles[i](r);

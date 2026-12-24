@@ -460,7 +460,8 @@ export function createView2D(round: Round, look = PLAIN): View2D {
   /** A second floor hides the far end while a ball is on it. */
   function upperFloor() {
     const edge = table.arcs?.find((a) => a.floor === 1);
-    if (edge) b.disc(edge.c[0], edge.c[1], edge.r, withAlpha(look.floor, 0.92));
+    if (look.upper) look.upper(b, view);
+    else if (edge) b.disc(edge.c[0], edge.c[1], edge.r, withAlpha(look.floor, 0.92));
     partsOf(1);
     for (const f of sim.flippers) if (f.floor === 1) flipper(f);
     for (const q of sim.balls) if (!q.rail && q.floor === 1) ball(q.x, q.z, q.r);

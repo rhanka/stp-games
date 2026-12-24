@@ -12,6 +12,9 @@ const files = import.meta.glob<TablePart>('../parts/*.ts', { import: 'default', 
 /** By the value of the option. */
 export const PARTS: Readonly<Record<string, TablePart>> = Object.fromEntries(Object.entries(files).map(([path, part]) => [path.slice('../parts/'.length, -'.ts'.length), part]));
 export const game = withParts(module, (value) => PARTS[value]);
+/** Tables that are being drawn: nobody can choose them yet. They go to `parts/` with their picture and their title in `texts.ts`. */
+const drafts = import.meta.glob<TablePart>('../drafts/*.ts', { import: 'default', eager: true });
+const drawing = ({ sim }: Round): TablePart | undefined => PARTS[sim.world.table.id] ?? drafts[`../drafts/${sim.world.table.id}.ts`];
 
-export const flatView = (round: Round) => createView2D(round, PARTS[round.sim.world.table.id]?.flat());
-export const solidView = (round: Round) => createView3D(round, PARTS[round.sim.world.table.id]?.scene ?? plain);
+export const flatView = (round: Round) => createView2D(round, drawing(round)?.flat());
+export const solidView = (round: Round) => createView3D(round, drawing(round)?.scene ?? plain);
