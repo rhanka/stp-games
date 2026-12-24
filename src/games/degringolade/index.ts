@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameMeta, GameModule, GameShape, InputEvent, Outcome, SoundEffect } from '../../core/contract';
+import type { GameContext, GameInstance, GameMeta, GameModule, GameShape, InputEvent, Outcome } from '../../core/contract';
 import { type Words, worded } from '../../core/words';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import type { Area, SceneLook } from '../../gl3d/types';
@@ -13,8 +13,9 @@ import { createShow, drawGhost, drawPodium, drawShow, stepPodium, stepShow, tell
 import { bestOf, createTrace, type Mark, readTrace, saveBest } from './memory';
 import { createGhost } from './karts3d';
 import { isReady } from './powers';
+import { createHum, soundOf } from './sounds';
 import { createSteps } from './tutorial';
-import { type KartId, LAPS, type Level, LOST, type PilotId, PILOTS, type RaceEvent, stageOf } from './state';
+import { type KartId, LAPS, type Level, LOST, type PilotId, PILOTS, stageOf } from './state';
 import { texts } from './texts';
 import { roadAt, wrap } from './track';
 import { createWorld, type Part } from './world';
@@ -30,7 +31,7 @@ const meta: GameMeta = {
   summary: texts.summary,
   learning: texts.learning,
   // The duty of the licence of the map, which is that of each Paris: their names say which.
-  rules: [...texts.rules, `${(['paris', 'paris1900', 'cartoon'] as const).map((id) => texts.circuits[id]).join(', ')}. ${texts.credit}`],
+  rules: [...texts.rules, `${(['paris', 'today', 'paris1900', 'cartoon'] as const).map((id) => texts.circuits[id]).join(', ')}. ${texts.credit}`],
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
@@ -40,7 +41,7 @@ const meta: GameMeta = {
   parts: { option: 'circuit', first: 'paris' },
   tutorial: createSteps(texts),
   options: [
-    { id: 'circuit', label: texts.options.circuit, choices: (['paris', 'plage', 'jungle', 'paris1900', 'cartoon'] as const).map((value) => ({ value, label: texts.circuits[value] })), default: 'paris' },
+    { id: 'circuit', label: texts.options.circuit, choices: (['paris', 'plage', 'jungle', 'paris1900', 'cartoon', 'today'] as const).map((value) => ({ value, label: texts.circuits[value] })), default: 'paris' },
     { id: 'vitesse', label: texts.options.level, choices: (['nuit', 'normal', 'fou'] as const).map((value) => ({ value, label: texts.levels[value] })), default: 'normal' },
     { id: 'tours', label: texts.options.laps, choices: ([1, LAPS] as const).map((laps) => ({ value: String(laps), label: texts.laps[laps] })), default: String(LAPS) },
     { id: 'pilote', label: texts.options.pilot, choices: PILOTS.map((value) => ({ value, label: texts.pilots[value], says: texts.powers[value] })), default: 'nox' },
@@ -59,9 +60,6 @@ const GREET = { from: -3.6, to: -2.4 };
 const CREDITED = -1;
 /** Where the player starts, from the front. */
 const START = 5;
-const SOUNDS: Partial<Record<RaceEvent['type'], SoundEffect>> = {
-  slide: 'move', boost: 'hop', land: 'bump', wall: 'bump', bump: 'step', box: 'pickup', gadget: 'card', use: 'tap', back: 'warn', splash: 'splash', power: 'dive', nut: 'pop', hit: 'error', struck: 'error', parry: 'flip', spring: 'hop', foam: 'splash', trick: 'flip', pass: 'capture',
-};
 const smooth = (share: number): number => {
   const x = Math.max(0, Math.min(1, share));
   return x * x * (3 - 2 * x);
@@ -116,6 +114,9 @@ function create(ctx: GameContext): GameInstance {
   let stagedAt = Infinity;
   let banner = '';
   let bannered = 0;
+  const hum = ctx.hold && createHum(ctx.hold, race.level, mine);
+  /** The name of the game leaves its place to the lap: nothing else stays over the road. */
+  const chapter = signal({ name: texts.title, count: '' });
   const learnt = { slide: false, boost: false, used: false, power: false, trick: false };
 
   /** Seconds on the podium; below 0, the race. */
@@ -152,7 +153,7 @@ function create(ctx: GameContext): GameInstance {
   function tell(): void {
     for (const event of race.events) {
       if (event.kart === seat) {
-        const sound = SOUNDS[event.type];
+        const sound = soundOf(event);
         if (sound) ctx.sound?.(sound);
         if (event.type === 'slide') {
           learnt.slide = true;
@@ -192,6 +193,7 @@ function create(ctx: GameContext): GameInstance {
     score: signal(null),
     outcome,
     hint,
+    chapter,
     tension,
     // Its look too: two of them may have the same road.
     place: ctx.options.circuit,
@@ -233,6 +235,7 @@ function create(ctx: GameContext): GameInstance {
       tellShow(show, race, track, race.events);
       stepShow(show, race, track, command.pull, seat, dt);
       followKart(eye, track, mine, race.events, seat, dt);
+      hum?.(race.time < 0 && command.held, eye.rush, dt);
       bannered -= dt;
       hint.value = worded(advise());
       const lap = lapOf(race, mine);
@@ -240,7 +243,8 @@ function create(ctx: GameContext): GameInstance {
       if (mine.lost > LOST.said) {
         say(texts.turn, 0.2);
       }
-      if (race.time >= 0) status.value = mine.lost > LOST.said ? texts.turn : texts.state(lapOf(race, mine), race.laps);
+      if (race.time >= 0 && chapter.value.name !== texts.state(lap, race.laps)) chapter.value = { name: texts.state(lap, race.laps), count: '' };
+      if (race.time >= 0) status.value = mine.lost > LOST.said ? texts.turn : texts.state(lap, race.laps);
       if (mine.finish !== null && race.time > mine.finish + AFTER) {
         honour = 0;
         if (lesson === undefined) {

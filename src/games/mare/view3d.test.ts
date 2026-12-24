@@ -1,5 +1,5 @@
 /** What a player has to tell apart on the pond, measured on the colours of the screen; and the round with pads that go away. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { BoardRound } from '../../boards/game';
 import { centreOf, layoutOf } from '../../boards/view';
 import { advance, createRecordingRenderer, createTestContext, darkTestTheme, testTheme } from '../../core/testing';
@@ -21,6 +21,12 @@ const tap = (game: BoardRound, cell: number) => {
 const pictureOf = (game: BoardRound, more: object = {}) => {
   const r = Object.assign(createRecordingRenderer(meta.view), more);
   game.render(r);
+  return JSON.stringify(r.calls);
+};
+
+const padAt = (cell: number, gone: number) => {
+  const r = createRecordingRenderer(meta.view);
+  tiles.drawFlat(r, 100, 100, 40, cell, gone);
   return JSON.stringify(r.calls);
 };
 
@@ -103,7 +109,21 @@ it('waits for the frog of the computer to land before its pad sinks', () => {
   const game = start('2d', { mode: 'ordinateur', debut: 'ordinateur' });
   for (let i = 0; i < 600 && !game.saves.value.trim(); i++) game.update(1 / 60);
   expect(game.saves.value).not.toBe('');
-  const first = pictureOf(game);
-  advance(game, 3);
-  expect(pictureOf(game)).not.toBe(first);
+  const [, , sunk] = game.saves.value.trim().split('-').map(Number);
+  const draw = vi.spyOn(tiles, 'drawFlat');
+  /** The pad alone, as the game asks for it now. */
+  const pad = () => {
+    draw.mockClear();
+    pictureOf(game);
+    return padAt(sunk, draw.mock.calls.find((call) => call[4] === sunk)![5]);
+  };
+  const whole = padAt(sunk, 0);
+  expect(pad()).toBe(whole);
+  advance(game, 0.3);
+  expect(pad()).toBe(whole);
+  advance(game, 0.5);
+  expect(pad()).not.toBe(whole);
+  advance(game, 2);
+  expect(pad()).toBe(padAt(sunk, Infinity));
+  draw.mockRestore();
 });

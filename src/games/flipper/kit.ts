@@ -81,12 +81,9 @@ export const BEADS = [globe(18, 10), globe(14, 8), globe(10, 6)] as const;
 
 /** Draws with the paint that was chosen last, whatever the group: `use` then shapes. */
 export class Pen {
-  readonly cut: Cut;
   private paint: [Material, Color, number, number] = ['satin', [1, 1, 1, 1], 0, 0];
 
-  constructor(readonly r: Renderer3D) {
-    this.cut = cutOf(r.level);
-  }
+  constructor(readonly r: Renderer3D, readonly cut: Cut = cutOf(r.level)) {}
 
   /** Fewer sides, steps or things on a weak device, but never under `least`. */
   few(count: number, least = 3) {

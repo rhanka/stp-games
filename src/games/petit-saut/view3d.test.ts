@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
-import { advance, createRecordingRenderer, createTestContext, press, STEP } from '../../core/testing';
+import { advance, costsOf, createRecordingRenderer, createTestContext, press, STEP } from '../../core/testing';
 import type { Camera, MutableVec3 } from '../../gl3d/types';
 import { pickGround, project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
@@ -202,9 +202,9 @@ describe('3D view', () => {
 
   it('starts a new round far under a second, models included', () => {
     for (const aspect of ['pixels', 'doux']) {
-      const start = performance.now();
-      for (let round = 0; round < 3; round++) scene(create(round, '3d', { aspect }));
-      expect((performance.now() - start) / 3).toBeLessThan(700);
+      // Once only: the models that the first round makes are there for the others.
+      const rounds = costsOf((measure) => { for (let round = 0; round < 3; round++) measure(() => void scene(create(round, '3d', { aspect }))); }, 1);
+      expect(rounds.reduce((sum, cost) => sum + cost, 0) / 3).toBeLessThan(700);
     }
   });
 

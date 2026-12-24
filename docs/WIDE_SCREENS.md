@@ -62,7 +62,10 @@ as wide as the stage makes it: 540 high, it is 874 wide at 1280 x 800, 974 at 12
 2. The game is told with `fit(shape)`, before its first picture, at each change, and after each new round. `shape.over` says how far
    down the pieces of the page go in the two corners, in logical units: no button of the game goes there. A finger is given in the same box.
 3. `field()` gives the outline of what is played, which the test of the floor measures. It is not the scenery, nor the buttons.
-4. A drawing made for the upright box, such as a page of choices, can stay as it is in the middle of the wide one: `Framed` in
+4. `meta.wide.paper` asks for a message narrower than 240 px, for a table that needs the room beside it: it is then that wide on a phone, 16.5 % of the stage on a
+   tablet, with letters of 13 px and up to three lines. Measure the longest sentences of both languages. `meta.wide.lesson` says how much of the height a lesson uses: on a phone its
+   box is no higher, so that all is larger, and its sentence is beside the name of the game. Without them, nothing changes. The two patiences of `src/patience` ask for both.
+5. A drawing made for the upright box, such as a page of choices, can stay as it is in the middle of the wide one: `Framed` in
    `src/gl/framed.ts` draws it larger, in its own units, and carries its bands on to both edges.
 
 A flat picture that covers the whole screen has at most 1.1 million pixels (`flatRatio`), as a scene already had (`pixelRatioFor`):
@@ -207,6 +210,21 @@ Le code des coquillages, Les bassins, Les toits en vue, Tableau caché and Un ch
   go under the message. The flat view keeps the clock at the left, over the message.
 - **Phone on its side**: the same columns, with larger keys and letters. With the twelve turns, the button of the help is over them, and the letters of the longest help are small, 9 to 11 px.
 - **Fair play**: nothing moves by itself, and nothing comes. The small drawing shows the faces that a phone shows by turning the whole cube, which is not counted as a turn.
+
+### Labyrinthe de lucioles
+
+| Share of the stage, in percent | 1280 x 800 | 1280 x 720 | 1024 x 768 |
+| --- | ---: | ---: | ---: |
+| Before, the whole box with its buttons | 38.0 | 33.8 | 45.6 |
+| Now in 3D, the garden alone, at "Facile" | 53.9 | 51.8 | 51.3 |
+| Now in 2D, the garden alone, at "Facile" | 53.1 | 47.7 | 64.0 |
+
+- **One column at the left**: the pieces of the page, the wave and the lives, then the four arrows in a cross under one thumb. On a phone held flat the lives are at the right.
+  A swipe anywhere still turns.
+- **The garden** has all the height of the rest. In 3D, `gardenCamera` takes the height of the eye, from 42 to 62 degrees, that shows it the largest. In 2D a cell is up to 1.2 times
+  as wide as high, as it looks in 3D.
+- **Fair play**: the whole garden is seen on every screen, so nobody sees more. `wide.test.ts` in the game plays the same round upright and turned, step by step, and
+  keeps the garden clear of the page, of the arrows and of the lives, on three tablets and a phone.
 
 ## The family of board games
 
