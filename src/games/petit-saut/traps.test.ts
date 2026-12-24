@@ -247,8 +247,10 @@ describe('the thin ice of the village', () => {
       world.hog.x = x;
       expect(trapAhead(world)).toBe('gone');
     }
-    go(100);
-    expect(iceAt(world, thin)).toBeNull();
+    for (let second = 0; second < 100; second++) {
+      go(1);
+      expect(iceAt(world, thin)).toBeNull();
+    }
     requestHop(world, 'up');
     go(HOP_TIME + 0.05);
     expect(world.end?.cause).toBe('water');
