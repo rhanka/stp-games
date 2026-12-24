@@ -94,6 +94,8 @@ const play: PlayFullRound = async ({ page, start }) => {
   await go('La réserve');
   await tap('Soulever une affiche', 'Pré-Long', 'Essayer');
   await go('La cabine des lampes');
+  // The bag is at its fullest: it scrolls, and the help stays in sight.
+  await expect(panel.locator('.n-tool').last()).toBeInViewport({ ratio: 1, timeout: ANSWER });
   await tap('Le panneau', 'Les sacs');
   await panel.locator('.n-thing', { hasText: 'La manivelle' }).tap();
   await tap('La grande roue', 'Lâcher des cordes');
