@@ -11,11 +11,13 @@ import { createRig, type CameraRig } from '../../gl3d/camera';
 import { perspective } from '../../gl3d/matrix';
 import { project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
-import { CAST, HALO } from './cast';
+import { HALO } from './cast';
+import { mushroom } from './mushroom';
 import { HEDGE, UPRIGHT, type Layout } from './layout';
 import { drawMeadow3d, growMeadow } from './meadow';
-import { cellIndex, type Dir, type Maze, type World } from './rules';
-import { drawControls, mothPose, paletteFor, piecesOf, playerPose, scatter, sleepsOn, type Palette } from './view';
+import { cellIndex, DELTA, isOpen, type Dir, type Maze, type World } from './rules';
+import type { Skin } from './skin';
+import { drawControls, hunterSize, mothPose, mothSize, paletteFor, piecesOf, playerPose, scatter, sleepsOn, type Palette } from './view';
 
 const RADIANS = Math.PI / 180;
 /** Low enough to see the front of the hedges, high enough to see the ground of the paths behind them: the one that shows the garden the largest. */
@@ -28,9 +30,6 @@ export const HEIGHTS = { path: 0, chequer: 0.006, shade: 0.014, glow: 0.02, blob
 export const LIGHT_HEIGHT = 0.235;
 /** Height of those who fly: low enough for the ground to tell which cell they are in, high enough to show over the hedge in front. */
 const FLIGHT = { firefly: 0.23, moth: 0.34 };
-/** A moth asleep has its wings folded: it is drawn that much larger, to be found on a small screen. It is back to its size as they open. */
-const ASLEEP = 0.5;
-export const mothSize = (open: number): number => 1 + ASLEEP * (1 - open);
 /** Those who fly lean towards the eye: their whole outline shows, and it needs no more width for it. */
 const LEAN = 0.45;
 /** How far the shadow of a hedge falls, to the right and towards the player: the light comes from the far left. */
@@ -49,16 +48,16 @@ interface Colors extends Palette {
   spark: Color;
 }
 
-function createColors(theme: Theme): Colors {
-  const p = paletteFor(theme);
+function createColors(theme: Theme, skin: Skin | null): Colors {
+  const p = paletteFor(theme, skin);
   return {
     ...p,
     ground: p.path,
     chequer: p.pathAlt,
     shaded: p.shade(p.pathAlt, 0.3),
     glowBright: p.light(p.glow, 0.45),
-    pool: withAlpha(p.glow, theme.dark ? 0.9 : 1),
-    spark: withAlpha(p.glow, theme.dark ? 0.25 : 0.24),
+    pool: skin ? skin.beam : withAlpha(p.glow, theme.dark ? 0.9 : 1),
+    spark: withAlpha(p.glow, 0.25),
   };
 }
 
@@ -126,7 +125,7 @@ function cameraAt(cols: number, rows: number, layout: Layout, pitch: number): Ca
   });
 }
 
-export function createView3D(world: World): View3D {
+export function createView3D(world: World, skin: Skin | null = null): View3D {
   let layout = UPRIGHT;
   let camera = gardenCamera(world.maze.cols, world.maze.rows);
   let meadow = growMeadow(camera, layout, world.maze.cols, world.maze.rows);
@@ -150,7 +149,7 @@ export function createView3D(world: World): View3D {
     draw(r3) {
       if (r3.theme !== theme) {
         theme = r3.theme;
-        colors = createColors(theme);
+        colors = createColors(theme, skin);
         meadow = { ...meadow };
         garden = { ...garden };
       }
@@ -166,11 +165,14 @@ export function createView3D(world: World): View3D {
       const wx = (col: number): number => col - (maze.cols - 1) / 2;
       const wz = (row: number): number => row - (maze.rows - 1) / 2;
       const reduced = r3.reducedMotion;
-      look.background = colors.meadow;
-      r3.begin(camera, look);
-      // Both are models, made once for a maze, a screen and a theme: a frame draws what moves.
-      r3.still('meadow', bake, (model) => drawMeadow3d(model, colors, meadow), meadow);
-      r3.still('garden', bake, (model) => drawGarden3d(model, colors, maze), garden);
+      if (skin) skin.around(r3, camera, layout, maze, reduced ? 0 : world.time, (model) => drawGarden3d(model, colors, maze), garden);
+      else {
+        look.background = colors.meadow;
+        r3.begin(camera, look);
+        // Both are models, made once for a maze, a screen and a theme: a frame draws what moves.
+        r3.still('meadow', bake, (model) => drawMeadow3d(model, colors, meadow), meadow);
+        r3.still('garden', bake, (model) => drawGarden3d(model, colors, maze), garden);
+      }
       for (let row = 0; row < maze.rows; row++) {
         for (let col = 0; col < maze.cols; col++) {
           const cell = cellIndex(maze.cols, col, row);
@@ -200,12 +202,14 @@ export function createView3D(world: World): View3D {
         const pose = mothPose(world, moth, reduced);
         r3.shadow(x, HEIGHTS.blob, z, 0.32, 0.32);
         if (pose.awake) r3.halo(x, FLIGHT.moth, z, HALO.moth * 2, withAlpha(colors.mothWing[moth.kind], 0.6));
+        // A light rim, just under it: its shape is seen on a dark path, asleep too.
+        if (skin) r3.halo(x, FLIGHT.moth - 0.05, z, 0.78, withAlpha(colors.mothEdge[moth.kind], pose.awake ? 0.55 : 0.35), true);
         r3.push();
         r3.translate(x, FLIGHT.moth + (pose.awake ? 0.012 * pose.beat : 0), z);
         r3.rotateX(LEAN);
         r3.rotateY(TURN[moth.heading]);
-        r3.scale(mothSize(pose.open));
-        CAST.moths[moth.kind].solid(r3, colors, pose);
+        r3.scale(skin ? hunterSize(pose.open, layout.player) : mothSize(pose.open));
+        colors.cast.moths[moth.kind].solid(r3, colors, pose);
         r3.pop();
       }
       drawPlayer3d(r3, colors, world, wx(world.player.x), wz(world.player.y), layout.player);
@@ -217,10 +221,10 @@ export function createView3D(world: World): View3D {
       for (const moth of world.moths) {
         if (!sleepsOn(world, moth)) continue;
         if (project(camera, wx(moth.x) + 0.16, 0.6, wz(moth.y), point)) {
-          r.text('z', point[0], point[1], readable(r, 16), r.theme.text, { weight: 'bold' });
+          r.text('z', point[0], point[1], readable(r, 16), paletteFor(r.theme, skin).words, { weight: 'bold' });
         }
       }
-      drawControls(r, world, pressed, layout);
+      drawControls(r, world, pressed, layout, skin);
     },
   };
 }
@@ -247,7 +251,8 @@ function drawGarden3d(r3: Renderer3D, c: Colors, maze: Maze): void {
     const { x, y, width, height } = pieces[i];
     const cx = left + 0.5 + x + width / 2;
     const cz = back + 0.5 + y + height / 2;
-    slab(r3, cx + SHADE.x, cz + SHADE.z, width, height, HEIGHTS.shade, 0.05, c.shaded);
+    // Another look brings its own lights, and the shadows that go with them.
+    if (!c.skin) slab(r3, cx + SHADE.x, cz + SHADE.z, width, height, HEIGHTS.shade, 0.05, c.shaded);
     slab(r3, cx, cz, width, height, HEIGHTS.body, HEIGHTS.body, c.hedgeDark);
     slab(r3, cx, cz, width - 0.05, height - 0.05, HEIGHTS.leaves, 0.14, c.hedge[scatter(i, 1) % 3]);
     // Tufts and small flowers along the top.
@@ -257,6 +262,7 @@ function drawGarden3d(r3: Renderer3D, c: Colors, maze: Maze): void {
       const along = at - long / 2;
       const [tx, tz] = width >= height ? [cx + along, cz] : [cx, cz + along];
       if (seed % 3 === 0) r3.cone(tx, HEIGHTS.leaves + 0.07, tz, 0.1, 0.16, c.leafLight);
+      else if (seed % 7 === 1 && c.skin) mushroom(r3, c.skin.colors, tx, HEIGHTS.leaves, tz, 0.075);
       else if (seed % 7 === 1) r3.box(tx, HEIGHTS.leaves + 0.03, tz, 0.1, 0.09, 0.1, c.petal);
     }
   }
@@ -291,7 +297,7 @@ function drawPops3d(r3: Renderer3D, c: Colors, world: World): void {
     const alpha = (1 - t) * 0.9;
     const x = pop.x - (world.maze.cols - 1) / 2;
     const z = pop.y - (world.maze.rows - 1) / 2;
-    const color = pop.kind === 'bonus' ? c.petal : pop.kind === 'caught' ? c.ink : c.glow;
+    const color = pop.kind === 'bonus' ? c.petal : pop.kind === 'caught' ? c.words : c.glow;
     // Reduced motion: the ring is born at its final size, it only fades.
     const grow = r3.reducedMotion ? 1 : t;
     // A light that is gathered fades in a soft gleam: only a flower or a catch draws a ring.
@@ -314,6 +320,17 @@ function drawPlayer3d(r3: Renderer3D, c: Colors, world: World, x: number, z: num
   // Its light tells where it is, not its size. The hedges stop it.
   r3.halo(x, HEIGHTS.glow, z, HALO.player * 2.6 * grown, withAlpha(c.pool, c.pool[3] * pose.light), true);
   r3.halo(x, FLIGHT.firefly, z, HALO.player * 1.6 * grown, withAlpha(c.pool, 0.4 * pose.light));
+  if (c.skin && pose.open > 0) {
+    const { x: px, y: py, facing } = world.player;
+    const { x: right, y: near } = DELTA[facing];
+    const [col, row] = [Math.round(px), Math.round(py)];
+    for (const [ahead, size] of [[0.42, 0.6], [0.8, 0.95]]) {
+      // A hedge stops the beam too.
+      const further = Math.round(px + right * ahead) !== col || Math.round(py + near * ahead) !== row;
+      if (further && !isOpen(world.maze, col, row, facing)) break;
+      r3.halo(x + right * ahead, HEIGHTS.glow, z + near * ahead, size, withAlpha(c.pool, 0.7 * c.pool[3] * pose.light), true);
+    }
+  }
   r3.shadow(x, HEIGHTS.blob, z, 0.22, 0.22);
   if (world.bonusTimeLeft > 0) {
     const fraction = Math.max(0, Math.min(1, world.bonusTimeLeft / world.config.flowerTime));
@@ -324,6 +341,6 @@ function drawPlayer3d(r3: Renderer3D, c: Colors, world: World, x: number, z: num
   r3.rotateX(LEAN);
   r3.rotateY(TURN[world.player.facing] - pose.turned);
   r3.scale(grown);
-  CAST.player.solid(r3, c, pose);
+  c.cast.player.solid(r3, c, pose);
   r3.pop();
 }

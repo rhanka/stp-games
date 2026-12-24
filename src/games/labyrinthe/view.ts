@@ -3,12 +3,13 @@ import { mix, withAlpha } from '../../gl/color';
 import { drawButton, inkOf } from '../../gl/ivory';
 import { readable } from '../../gl/readable';
 import type { Color, Renderer, Theme } from '../../gl/types';
-import { CAST, HALO, Pen, type CastColors, type MothPose, type PlayerPose } from './cast';
-import { drawMeadow2d, type MeadowColors } from './meadow';
+import { CAST, HALO, Pen, type Cast, type CastColors, type MothPose, type PlayerPose } from './cast';
+import { drawMeadow2d } from './meadow';
 import { CAUGHT_TIME, cellIndex, mothMode, stirring, type Dir, type Maze, type Moth, type MothKind, type World } from './rules';
 import {
   cellCentre, HEDGE, hedgePieces, LIVES, mazeLayout, PAD, padButton, UPRIGHT, VIEW, type HedgePiece, type Layout, type MazeLayout,
 } from './layout';
+import type { GardenColors, Skin } from './skin';
 import { texts } from './texts';
 
 export const HEADING: Record<Dir, readonly [number, number]> = {
@@ -18,35 +19,29 @@ export const HEADING: Record<Dir, readonly [number, number]> = {
   right: [1, 0],
 };
 
-export interface Palette extends CastColors, MeadowColors {
+export interface Palette extends CastColors, GardenColors {
+  cast: Cast;
+  skin: Skin | null;
   shade(color: Color, amount: number): Color;
   light(color: Color, amount: number): Color;
-  shadow: Color;
-  hedge: readonly [Color, Color, Color];
-  hedgeDark: Color;
-  leafLight: Color;
-  path: Color;
-  pathAlt: Color;
-  glow: Color;
-  /** Glow lightened once, for the heart of a light or flower; never mixed per frame. */
-  glowLight: Color;
-  petal: Color;
-  petalDark: Color;
-  ink: Color;
 }
 
-export function createPalette(theme: Theme): Palette {
+function createPalette(theme: Theme, skin: Skin | null): Palette {
   const dark = theme.dark ? theme.background : theme.inverse;
   const bright = theme.dark ? theme.inverse : theme.background;
   const [blue, , , , green, yellow] = theme.vivid;
   const shade = (color: Color, amount: number) => mix(color, dark, amount);
   const light = (color: Color, amount: number) => mix(color, bright, amount);
+  if (skin) return { ...skin.cast.colors(theme), ...skin.colors, cast: skin.cast, skin, shade, light };
   const glow = light(yellow, theme.dark ? 0.35 : 0.12);
   // Dusk lies on the paths: dark enough for the lights to shine on them, pale enough for the hedges to stand out.
   const ground = mix(mix(theme.background, green, theme.dark ? 0.3 : 0.4), blue, 0.18);
   const meadow = theme.dark ? mix(green, [0.03, 0.1, 0.09, 1], 0.8) : light(mix(green, yellow, 0.42), 0.34);
   return {
     ...CAST.colors(theme),
+    cast: CAST,
+    skin,
+    words: theme.text,
     shade,
     light,
     // Fresher than the paths in the light, darker than the hedges at night: the garden stands out on it, and so do the words.
@@ -64,19 +59,19 @@ export function createPalette(theme: Theme): Palette {
     glowLight: light(glow, 0.5),
     petal: light(theme.vivid[7], 0.35),
     petalDark: shade(theme.vivid[7], 0.25),
+    cap: light(theme.vivid[7], 0.35),
     ink: dark,
   };
 }
 
-const paletteCache = new WeakMap<Theme, Palette>();
+const paletteCache = new WeakMap<Theme, Palette[]>();
 
-/** The palette of a theme, mixed once and kept: drawing a frame allocates no colour. */
-export function paletteFor(theme: Theme): Palette {
-  let palette = paletteCache.get(theme);
-  if (!palette) {
-    palette = createPalette(theme);
-    paletteCache.set(theme, palette);
-  }
+/** The palette of a theme and of a look, mixed once and kept: drawing a frame allocates no colour. */
+export function paletteFor(theme: Theme, skin: Skin | null = null): Palette {
+  let palettes = paletteCache.get(theme);
+  if (!palettes) paletteCache.set(theme, (palettes = []));
+  let palette = palettes.find((one) => one.skin === skin);
+  if (!palette) palettes.push((palette = createPalette(theme, skin)));
   return palette;
 }
 
@@ -157,15 +152,23 @@ export function mothPose(world: World, moth: Moth, reduced: boolean): MothPose {
 /** Whether a moth sleeps on, in its nest or by a flower: both views write it. One that is about to wake up is no longer safe. */
 export const sleepsOn = (world: World, moth: Moth): boolean => mothMode(world, moth) !== 'awake' && !stirring(world, moth);
 
-function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: MazeLayout): void {
+/** A moth asleep has its wings folded: it is drawn that much larger, to be found on a small screen. It is back to its size as they open. */
+const ASLEEP = 0.5;
+export const mothSize = (open: number): number => 1 + ASLEEP * (1 - open);
+/** In another look, those who hunt are never smaller than this on a phone: they decide the round. */
+export const HUNTER = 1.25;
+export const hunterSize = (open: number, grown: number): number => Math.max(mothSize(open), grown > 1 ? HUNTER : 1);
+
+function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: MazeLayout, grown: number): void {
   const { cell } = layout;
   const c = cellCentre(layout, moth.x, moth.y);
   ellipse(r, c.x + cell * 0.02, c.y + cell * 0.07, cell * 0.13, cell * 0.08, 0, p.shadow);
-  CAST.moths[moth.kind].flat(new Pen(r, c.x, c.y, cell, HEADING[moth.heading]), p, mothPose(world, moth, r.reducedMotion));
+  const pose = mothPose(world, moth, r.reducedMotion);
+  p.cast.moths[moth.kind].flat(new Pen(r, c.x, c.y, cell * (p.skin ? hunterSize(pose.open, grown) : 1), HEADING[moth.heading]), p, pose);
   if (sleepsOn(world, moth)) {
     const size = readable(r, 14);
-    r.text('z', c.x + cell * 0.2, c.y - cell * 0.2, size + 1, r.theme.text, { weight: 'bold' });
-    r.text('z', c.x + cell * 0.2 + size * 0.5, c.y - cell * 0.2 - size * 0.72, size, r.theme.text);
+    r.text('z', c.x + cell * 0.2, c.y - cell * 0.2, size + 1, p.words, { weight: 'bold' });
+    r.text('z', c.x + cell * 0.2 + size * 0.5, c.y - cell * 0.2 - size * 0.72, size, p.words);
   }
 }
 
@@ -178,9 +181,11 @@ function drawGlows(r: Renderer, p: Palette, world: World, layout: MazeLayout, gr
     for (let i = GLOW_STEPS; i > 0; i--) r.circle(c.x, c.y, layout.cell * reach * (i / GLOW_STEPS), color);
   };
   for (const moth of world.moths) {
+    // A light rim in another look: its shape is seen on a dark path, asleep too.
+    if (p.skin) soft(moth.x, moth.y, 0.36, withAlpha(p.mothEdge[moth.kind], 0.035));
     if (mothMode(world, moth) === 'awake') soft(moth.x, moth.y, HALO.moth, withAlpha(p.mothWing[moth.kind], 0.06));
   }
-  soft(world.player.x, world.player.y, HALO.player * grown, withAlpha(p.glow, (r.theme.dark ? 0.1 : 0.16) * playerPose(world, r.reducedMotion).light));
+  soft(world.player.x, world.player.y, HALO.player * grown, withAlpha(p.glow, (p.skin || r.theme.dark ? 0.1 : 0.16) * playerPose(world, r.reducedMotion).light));
 }
 
 function drawFirefly(r: Renderer, p: Palette, world: World, layout: MazeLayout, grown: number): void {
@@ -189,7 +194,7 @@ function drawFirefly(r: Renderer, p: Palette, world: World, layout: MazeLayout, 
   const pose = playerPose(world, r.reducedMotion);
   const [hx, hy] = HEADING[world.player.facing];
   const [cos, sin] = [Math.cos(pose.turned), Math.sin(pose.turned)];
-  CAST.player.flat(new Pen(r, c.x, c.y, cell, [hx * cos - hy * sin, hx * sin + hy * cos]), p, pose);
+  p.cast.player.flat(new Pen(r, c.x, c.y, cell, [hx * cos - hy * sin, hx * sin + hy * cos]), p, pose);
   if (world.bonusTimeLeft > 0) {
     // A dashed ring, shorter as the bonus fades: the timer without words, in the colour of the flower.
     const fraction = world.bonusTimeLeft / world.config.flowerTime;
@@ -220,7 +225,7 @@ function drawPops(r: Renderer, p: Palette, world: World, layout: MazeLayout): vo
         r.circle(c.x + Math.cos(a) * grow * layout.cell * 0.65, c.y + Math.sin(a) * grow * layout.cell * 0.65, 2, withAlpha(p.petal, alpha));
       }
     } else {
-      r.circle(c.x, c.y, 3 + grow * layout.cell * 0.55, withAlpha(p.ink, alpha * 0.7), { stroke: 2 });
+      r.circle(c.x, c.y, 3 + grow * layout.cell * 0.55, withAlpha(p.words, alpha * 0.7), { stroke: 2 });
     }
   }
 }
@@ -265,15 +270,15 @@ export function drawHud(r: Renderer, p: Palette, world: World, { wide, hud }: La
   /** Right end of the lives, their height, and the left end of the timer. */
   const [right, top, x, y] = wide ? [hud.x + LIVES.width - 2, hud.y + 40, hud.x + 16, hud.y + 64] : [VIEW.width, 14, 102, 23];
   const long = wide ? LIVES.width - 24 : 156;
-  if (wide) r.text(texts.waveLabel(world.wave, world.config.waves), hud.x + LIVES.width / 2, hud.y + 10, readable(r, 16), theme.text, { weight: 'bold' });
-  else r.text(texts.waveLabel(world.wave, world.config.waves), 10, 12, readable(r, 14), theme.text, { align: 'left', weight: 'bold' });
+  if (wide) r.text(texts.waveLabel(world.wave, world.config.waves), hud.x + LIVES.width / 2, hud.y + 10, readable(r, 16), p.words, { weight: 'bold' });
+  else r.text(texts.waveLabel(world.wave, world.config.waves), 10, 12, readable(r, 14), p.words, { align: 'left', weight: 'bold' });
   for (let i = 0; i < 3; i++) {
     const cx = right - 24 - i * 34;
     const alive = i < world.lives;
     // The player's own figure: with its light for a life that is left, pale and with its wings folded for one that is lost.
     if (alive) r.circle(cx, top, 9.5, withAlpha(p.glow, 0.45));
     else r.opacity(0.4);
-    CAST.player.flat(new Pen(r, cx, top, 66, HEADING.up), p, alive ? LIFE : LOST_LIFE);
+    p.cast.player.flat(new Pen(r, cx, top, 66, HEADING.up), p, alive ? LIFE : LOST_LIFE);
     if (!alive) r.opacity(1);
   }
   if (world.bonusTimeLeft > 0) {
@@ -290,18 +295,19 @@ export function drawHud(r: Renderer, p: Palette, world: World, { wide, hud }: La
 }
 
 /** Texts and buttons, the same over both views. */
-export function drawControls(r: Renderer, world: World, pressed: Dir | null, layout = UPRIGHT): void {
-  const p = paletteFor(r.theme);
+export function drawControls(r: Renderer, world: World, pressed: Dir | null, layout = UPRIGHT, skin: Skin | null = null): void {
+  const p = paletteFor(r.theme, skin);
   drawHud(r, p, world, layout);
   drawPad(r, world, pressed, layout);
 }
 
-export function drawScene(r: Renderer, world: World, pressed: Dir | null, room = UPRIGHT): void {
-  const p = paletteFor(r.theme);
+export function drawScene(r: Renderer, world: World, pressed: Dir | null, room = UPRIGHT, skin: Skin | null = null): void {
+  const p = paletteFor(r.theme, skin);
   const { maze } = world;
   const layout = mazeLayout(maze.cols, maze.rows, room);
   const { cell: size, cellX, cellY } = layout;
-  drawMeadow2d(r, p, room, layout);
+  if (skin) skin.aroundFlat(r, room, layout, r.reducedMotion ? 0 : world.time);
+  else drawMeadow2d(r, p, room, layout);
   r.rect(layout.x, layout.y, layout.width, layout.height, p.path);
   for (let row = 0; row < maze.rows; row++) {
     for (let col = 0; col < maze.cols; col++) {
@@ -325,7 +331,7 @@ export function drawScene(r: Renderer, world: World, pressed: Dir | null, room =
       const seed = scatter(i, k);
       const aside = thick * (0.3 + 0.02 * (seed % 10));
       const [cx, cy] = width >= height ? [x + at, y + aside] : [x + aside, y + at];
-      if (seed % 7 === 0) r.circle(cx, cy, thick * 0.17, p.petal);
+      if (seed % 7 === 0) r.circle(cx, cy, thick * 0.17, p.cap);
       else r.circle(cx, cy, thick * 0.13, p.leafLight);
     }
   }
@@ -343,7 +349,7 @@ export function drawScene(r: Renderer, world: World, pressed: Dir | null, room =
     }
   }
   drawPops(r, p, world, layout);
-  for (const moth of world.moths) drawMoth(r, p, world, moth, layout);
+  for (const moth of world.moths) drawMoth(r, p, world, moth, layout, room.player);
   drawFirefly(r, p, world, layout, room.player);
-  drawControls(r, world, pressed, room);
+  drawControls(r, world, pressed, room, skin);
 }
