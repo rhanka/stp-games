@@ -12,7 +12,7 @@ export interface Texts {
   rules: Words[];
   options: { circuit: string; level: string; laps: string; pilot: string; kart: string; side: string };
   sides: Record<'droite' | 'gauche', string>;
-  circuits: Record<'paris' | 'plage' | 'jungle' | 'paris1900', string>;
+  circuits: Record<'paris' | 'plage' | 'jungle' | 'paris1900' | 'cartoon', string>;
   levels: Record<Level, string>;
   laps: Record<1 | 3, string>;
   pilots: Record<PilotId, string>;
@@ -47,7 +47,7 @@ const clock = (time: number, comma: string) => `${Math.floor(time / 60)}:${(time
 const fr: Texts = {
   title: 'Gomme brûlée',
   credit: 'Source : IGN, BD TOPO®, 15 septembre 2026, Licence Ouverte 2.0. Données modifiées, parcours adapté.',
-  summary: 'Des bolides dans Paris la nuit ou en 1900, au bord de la mer ou dans la jungle : glisse, lâche au bon moment et passe devant.',
+  summary: 'Des bolides dans Paris la nuit, en 1900 ou en dessin animé, au bord de la mer ou dans la jungle : glisse, lâche au bon moment et passe devant.',
   learning: 'On apprend à regarder loin devant, à choisir sa ligne et à sentir le bon moment.',
   rules: [
     'Ton bolide accélère tout seul. Pose le pouce et tire du côté où tu veux aller.',
@@ -64,7 +64,7 @@ const fr: Texts = {
   ],
   options: { circuit: 'Circuit', level: 'Vitesse', laps: 'Course', pilot: 'Pilote', kart: 'Bolide', side: 'Boutons' },
   sides: { droite: 'À droite', gauche: 'À gauche' },
-  circuits: { paris: 'Paris', plage: 'La plage', jungle: 'La jungle', paris1900: 'Paris 1900' },
+  circuits: { paris: 'Paris', plage: 'La plage', jungle: 'La jungle', paris1900: 'Paris 1900', cartoon: 'Paris en dessin animé' },
   levels: { nuit: 'Rapide', normal: 'Très rapide', fou: 'Folle' },
   laps: { 1: 'Un tour', 3: 'Trois tours' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Rémi', croc: 'Croc' },
@@ -115,7 +115,7 @@ const fr: Texts = {
 const en: Texts = {
   title: 'Burnt Rubber',
   credit: 'Source: IGN, BD TOPO®, 15 September 2026, Open Licence 2.0. Data changed, route adapted.',
-  summary: 'Racers through Paris at night or in 1900, along the sea or through the jungle: slide, let go at the right moment and get ahead.',
+  summary: 'Racers through Paris at night, in 1900 or as a cartoon, along the sea or through the jungle: slide, let go at the right moment and get ahead.',
   learning: 'You learn to look far ahead, to choose your line and to feel the right moment.',
   rules: [
     'Your racer speeds up by itself. Put your thumb down and pull to the side you want to go.',
@@ -132,7 +132,7 @@ const en: Texts = {
   ],
   options: { circuit: 'Track', level: 'Speed', laps: 'Race', pilot: 'Driver', kart: 'Racer', side: 'Buttons' },
   sides: { droite: 'On the right', gauche: 'On the left' },
-  circuits: { paris: 'Paris', plage: 'The beach', jungle: 'The jungle', paris1900: 'Paris 1900' },
+  circuits: { paris: 'Paris', plage: 'The beach', jungle: 'The jungle', paris1900: 'Paris 1900', cartoon: 'Cartoon Paris' },
   levels: { nuit: 'Fast', normal: 'Very fast', fou: 'Crazy' },
   laps: { 1: 'One lap', 3: 'Three laps' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Remy', croc: 'Croc' },

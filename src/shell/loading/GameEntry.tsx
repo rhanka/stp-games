@@ -12,6 +12,8 @@ import { useKeptFocus } from './keepFocus';
 import { openings } from './opening';
 import { Progress, Reload } from './Progress';
 import { texts } from './texts';
+import { useTrying } from './trying';
+import { Trying } from './Waiting';
 
 /** The page of a game: what is known of it, how far its loading is, then the game itself. */
 export function GameEntry({ card, games }: { card: GameCard; games: readonly GameCard[] }) {
@@ -20,16 +22,17 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
   const asked = useRef(false);
   useEffect(() => void openings.enter(card), [card]);
   // A small game that was missing comes by itself. A large one still waits for the player.
-  const connection = useConnection((begun) => void openings.enterAgain(card, begun));
+  const { shown, trying, tried, ...tries } = useTrying(meta.id, openings.state(meta.id));
+  const connection = useConnection((begun) => tries.begin(() => openings.enterAgain(card, begun)));
   const pressed = useRef(false); // the attempt under way is one that the player has asked for: no other one follows it
   useWorkerTaking(() => {
-    if (!pressed.current) void openings.enterAgain(card);
+    if (!pressed.current) tries.begin(() => openings.enterAgain(card));
   });
   const { box, had } = useKeptFocus();
   asked.current ||= had && opening.phase === 'open';
 
   // What the button does changes under the finger: to download, then to stop. The start screen has its own guard.
-  useSettle(opening.phase === 'open' ? null : opening.phase);
+  useSettle(shown === 'open' ? null : shown);
 
   // The connection can come back, and the game open, after the player has asked for a reload.
   // Before the game is drawn, so that nothing it asks for is cut.
@@ -42,6 +45,7 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
   const ask = () => {
     asked.current = true;
     connection.asked();
+    tries.asked();
     pressed.current = true;
     void openings.ask(card).then(() => {
       pressed.current = false;
@@ -51,7 +55,8 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
     <main class="g-theme g-start">
       <StartScene meta={meta}>
         <div class="loading" ref={box} tabIndex={-1}>
-          {opening.phase === 'broken' ? <Reload message={texts.broken} onAgain={ask} /> : <Progress id={meta.id} waiting={opening.phase === 'waiting'} online={connection.online} onAsk={ask} />}
+          {shown === 'broken' ? <Reload message={texts.broken} onAgain={ask} /> : <Progress id={meta.id} waiting={shown === 'waiting'} trying={trying} online={connection.online} onAsk={ask} />}
+          {tried && (shown === 'waiting' || shown === 'broken') && <Trying trying={trying} />}
         </div>
       </StartScene>
       <div class="g-panel g-about-game">

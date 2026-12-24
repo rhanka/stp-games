@@ -6,7 +6,7 @@ import './testCircuit';
 import { pathOfPlace } from './world';
 import { BEACH_GAP, zoneAt } from '../../cities/places/beach';
 import { JUNGLE_GAP, jungleZoneAt } from '../../cities/places/jungle';
-import { between, groundAt, HALF, isWater, liftAt, placeAt, read, roadAt, sideAt } from './track';
+import { groundAt, HALF, isWater, liftAt, placeAt, read, roadAt, sideAt } from './track';
 
 const place = () => ({ x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 });
 
@@ -37,9 +37,8 @@ describe('circuit', () => {
     expect(right.x - middle.x).toBeCloseTo(3, 0);
   });
 
-  it('has slopes that a wheel can follow outside the catapult, and ramps that end on a step', () => {
-    const [from, to] = track.throws!;
-    for (let s = 0; s < track.length; s++) if (!between(s, from - 40, to + 20)) expect(Math.abs(track.slope[s]), `at ${s}`).toBeLessThan(0.4);
+  it('has slopes that a wheel can follow and ramps that end on a step', () => {
+    for (let s = 0; s < track.length; s++) expect(Math.abs(track.slope[s]), `at ${s}`).toBeLessThan(0.4);
     for (const { at, long } of track.circuit.ramps) {
       const end = Math.round(at * track.length) + long - 1;
       expect(roadAt(track, end) - roadAt(track, end + 1)).toBeGreaterThan(1.5);

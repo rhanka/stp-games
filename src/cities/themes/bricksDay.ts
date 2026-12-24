@@ -1,6 +1,6 @@
-/** Bricks of a place by day: people, cloth, trees. */
+/** Bricks of a place by day: people, lamps, barriers, clouds. */
 import { chance, dim, hex, type Mason, type Paint, pick, type V } from '../mason';
-import { type Barrier, every, type Extra, type Lamp, type Person } from '../street';
+import { type Barrier, type Lamp, type Person } from '../street';
 
 const [SKINS, HAIR] = [[hex(0xf0c8a0), hex(0xd8a078), hex(0xa06a48), hex(0x6e4630)], [hex(0x2a211c), hex(0x4a3222), hex(0x7a5a3a), hex(0xb8a080)]];
 
@@ -75,22 +75,4 @@ export const folk = (dresses: number, hats: number, head: number): Person => ({ 
   const crown = high + (hat ? 0.08 : 0);
   m.face(skin, back, at(-wide, low), at(wide, low), at(wide, middle), at(-wide, middle));
   m.face(hat ? felt : hair, back, at(-brim, middle), at(brim, middle), at(wide * 0.8, crown), at(-wide * 0.8, crown));
-};
-
-/** A round tree, in some lumps. */
-export const trees = (greens: readonly Paint[], gap: number): Extra => (site) => {
-  const { m, detail, at, edge } = site;
-  every(site, gap, (s, i) => {
-    for (const side of [-1, 1]) {
-      const [x, y, z] = at(s, side * (edge(s, side) + 2.3), 0);
-      m.base = [x, y, z];
-      m.use('wood');
-      m.turn(hex(0x9a5a34), [x, y, z], [[0.28, 0], [0.2, 3.4]], detail > 1 ? 6 : 3);
-      m.use('leaf');
-      for (let k = 0; k < (detail > 0 ? 4 : 2); k++) {
-        const angle = k * 2.4 + i;
-        ball(m, pick(greens, chance(i, k, side)), [x + Math.sin(angle) * 0.8, y + 4 + k * 0.85, z + Math.cos(angle) * 0.8], 1.5 - k * 0.14, detail > 1 ? 8 : 5, 0.88);
-      }
-    }
-  }, 9);
 };
