@@ -46,6 +46,35 @@ export function saveBest(circuit: string, level: Level, best: Best, laps = LAPS,
   }
 }
 
+/** How the player drives, in an entry of its own: a page of before, when it writes a time, drops all that it does not know beside the times. */
+export const CHOICES = `${KEY}.choices`;
+const CHOICES_VERSION = 1;
+export type Choice = 'conduite' | 'aide';
+
+function readChoices(): Record<string, unknown> {
+  try {
+    const data: unknown = JSON.parse(localStorage.getItem(CHOICES) ?? 'null');
+    return typeof data === 'object' && data !== null && !Array.isArray(data) ? { ...data } : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The choice of the last race when it is one of `known`, else the first of them. A damaged one takes neither the other choice nor a time with it. */
+export function choiceOf(id: Choice, known: readonly string[]): string {
+  const { version, [id]: kept } = readChoices();
+  return known.find((value) => version === CHOICES_VERSION && value === kept) ?? known[0];
+}
+
+/** Leaves the fields that it does not know as they are. */
+export function keepChoices(choices: Readonly<Record<Choice, string>>): void {
+  try {
+    localStorage.setItem(CHOICES, JSON.stringify({ ...readChoices(), version: CHOICES_VERSION, ...choices }));
+  } catch {
+    // No room, or no storage: they last for the visit.
+  }
+}
+
 /** Writes a race down as it goes. */
 export function createTrace() {
   let text = '';

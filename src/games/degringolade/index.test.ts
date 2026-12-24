@@ -122,8 +122,33 @@ describe('degringolade', () => {
     }
     LATER.podium = podium;
     vi.unstubAllGlobals();
-    expect(Object.keys(JSON.parse([...store.values()][0]).best)).toEqual(['paris/normal/1+aide', 'paris/normal/1', 'paris/fou/1']);
+    expect(Object.keys(JSON.parse(store.get('stp-games.degringolade')!).best)).toEqual(['paris/normal/1+aide', 'paris/normal/1', 'paris/fou/1']);
   }, 60_000);
+
+  it('opens again with the way to drive of the last race, not with that of a lesson, and writes nothing for who keeps what is offered', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) });
+    const shown = () => ['conduite', 'aide'].map((id) => module.meta.options!.find((option) => option.id === id)!.default);
+    expect(shown()).toEqual(['pouce', 'oui']);
+    start({});
+    expect(store.size).toBe(0);
+    start({ conduite: 'boutons', aide: 'non' });
+    expect(shown()).toEqual(['boutons', 'non']);
+    module.create(createTestContext({ meta: module.meta, prepared: 'virage', options: { conduite: 'expert', aide: 'oui' } }));
+    expect(shown()).toEqual(['boutons', 'non']);
+    start({ conduite: 'pouce', aide: 'oui' });
+    expect(shown()).toEqual(['pouce', 'oui']);
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the two arrows from the start, under the credit of the map', () => {
+    const game = start({ conduite: 'boutons' });
+    advance(game, 0.5);
+    const r = createRecordingRenderer();
+    game.render(r);
+    expect(r.calls.filter(({ method }) => method === 'poly').length).toBeGreaterThanOrEqual(2);
+    expect(r.texts().join(' ')).toContain('IGN');
+  });
 
   it('waits at the start for the way to drive that was chosen, and never takes the wheel from under a finger', () => {
     const { drives } = LATER;

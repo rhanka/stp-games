@@ -11,7 +11,7 @@ import { createEye, createEyeCamera, followKart } from './eye';
 import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawFlat, drawRace, drawThumb, placeButtons } from './hud';
 import { createRace, lapOf, step } from './rules';
 import { createShow, drawShow, stepShow, tellShow } from './show';
-import { bestOf, createTrace, type List, saveBest } from './memory';
+import { bestOf, choiceOf, createTrace, keepChoices, type List, saveBest } from './memory';
 import { isReady } from './powers';
 import { createSteps } from './tutorial';
 import { type KartId, LAPS, type Level, LOST, type PilotId, type RaceEvent, stageOf } from './state';
@@ -49,8 +49,8 @@ const meta: GameMeta = {
     { id: 'tours', label: texts.options.laps, choices: choicesOf(texts.laps), default: String(LAPS) },
     { id: 'pilote', label: texts.options.pilot, choices: choicesOf(texts.pilots, texts.powers), default: 'nox' },
     { id: 'bolide', label: texts.options.kart, choices: choicesOf(texts.karts), default: 'lame' },
-    { id: 'conduite', label: texts.options.drive, choices: choicesOf(texts.drives, texts.ways), default: 'pouce' },
-    { id: 'aide', label: texts.options.help, choices: choicesOf(texts.helps, texts.where), default: 'oui' },
+    { id: 'conduite', label: texts.options.drive, choices: choicesOf(texts.drives, texts.ways), get default() { return choiceOf('conduite', DRIVES); } },
+    { id: 'aide', label: texts.options.help, choices: choicesOf(texts.helps, texts.where), get default() { return choiceOf('aide', HELPS); } },
     { id: 'boutons', label: texts.options.side, choices: choicesOf(texts.sides), default: 'droite' },
   ],
 };
@@ -61,6 +61,9 @@ const AFTER = 2.2;
 const PODIUM = { time: 6, least: 1.2, s: 12 };
 /** Before the start one sees who drives, from the front; then the eye goes round. */
 const GREET = { from: -3.6, to: -2.4 };
+/** The first of each is that of who has never chosen. */
+const DRIVES = Object.keys(texts.drives);
+const HELPS = Object.keys(texts.helps);
 /** Until this time the credit of the map has the bottom of the screen for itself: four seconds, then again on the podium. A lesson begins later, and keeps it beside the buttons. */
 const CREDITED = -1;
 /** Seconds at most before a race begins without the file of the other ways to drive. */
@@ -92,7 +95,11 @@ function create(ctx: GameContext): GameInstance {
   // A lesson teaches the thumb, with its help, whatever was chosen.
   const conduite = lesson === undefined ? ctx.options.conduite : 'pouce';
   const helped = lesson !== undefined || (ctx.options.aide !== 'non' && vitesse !== 'fou');
+  /** For the whole race: nothing changes the help on its way. */
   const list: List = helped ? 'helped' : 'alone';
+  const { conduite: asked, aide } = ctx.options;
+  // Who keeps what is offered writes nothing. A lesson is not a choice.
+  if (ctx.prepared === undefined && (asked !== choiceOf('conduite', DRIVES) || aide !== choiceOf('aide', HELPS))) keepChoices({ conduite: asked, aide });
   const mine = race.karts[seat];
   const track = trackOf(race.circuit);
   if (lesson !== undefined) {
@@ -308,10 +315,11 @@ function create(ctx: GameContext): GameInstance {
       corner.x = free.x + 14;
       corner.y = free.y + (shape.wide ? shape.over.left + 4 : 70);
       drawRace(r, texts, corner, mine, race.karts.length);
-      if (wheel.shown.use || wheel.shown.slide) drawButtons(r, texts, wheel, mine);
+      const { left } = wheel.buttons;
+      if (wheel.shown.use || wheel.shown.slide || (left && mine.finish === null)) drawButtons(r, texts, wheel, mine);
       drawCount(r, texts, free, race.time);
       if (part.place.credit && lesson !== undefined) drawCredit(r, besideButtons(free, wheel.buttons, ctx.options.boutons === 'gauche'), texts.credit);
-      else if (part.place.credit && race.time <= CREDITED) drawCredit(r, free, texts.credit);
+      else if (part.place.credit && race.time <= CREDITED) drawCredit(r, left ? { ...free, height: left.y - left.r - 8 - free.y } : free, texts.credit);
       if (bannered > 0) drawBanner(r, free, banner);
     },
     /** A lesson points at the button of the slide, the lowest one, or at that of the gadget. */
