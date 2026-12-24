@@ -13,6 +13,7 @@ import { type Move, play, type State, targetsOf } from '../rules';
 import { createSearch } from '../search';
 import { AIM, BOTTOM, BUTTON, type ButtonId, CARD, cardY, planOf, spotAt, VIEW } from '../table';
 import { texts } from '../texts';
+import { RING } from '../view';
 import { luck, measure } from './measure';
 
 const LEVELS = [0, 1, 2];
@@ -156,8 +157,7 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
       // The cards of a family are not taken: all of them receive a card together.
       const taken = places.flatMap((place, pile) => (place.home || place.exit ? [] : [pile]));
       for (const a of taken) {
-        // Around a card, 4 units more: `frame`.
-        const half = vue === '2d' ? CARD.width / 2 : game.solid.frame(a).width / 2 - 4;
+        const half = vue === '2d' ? CARD.width / 2 : game.solid.frame(a).width / 2 - RING;
         expect((Math.abs(x(a) - shape.width / 2) + half) * pixels).toBeLessThanOrEqual(across / 2);
         for (const b of taken) if (places[a].y === places[b].y && places[b].x > places[a].x) expect((x(b) - x(a)) * pixels, `${vue} ${a} ${b}`).toBeGreaterThanOrEqual(43.9);
       }

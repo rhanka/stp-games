@@ -185,7 +185,7 @@ export const setting: Setting = {
     const [right] = place(LEFT + 6 * PITCH, TOP);
     const [, front] = place(0, BOTTOM - CARD.height);
     const wide = r3.width > r3.height;
-    const [x, z] = wide ? [right + 1.35, 0.3] : [0, front + 1.5];
+    const [x, z] = wide ? [right + 1.3, 1.6] : [0, front + 1.5];
     r3.shadow(x, FLOOR + 0.006, z, 1.4, 1.1);
     r3.push();
     r3.translate(x, FLOOR, z);

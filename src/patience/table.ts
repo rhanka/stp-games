@@ -73,23 +73,29 @@ const ASIDE = 122;
 /** CSS pixels: the smallest phone is 320 wide, and no card touches its edges. */
 const NARROWEST = 312;
 
+/** CSS pixels at the sides of a wide stage: under the name of the game at the left, and under the round buttons at the right. */
+const PAGE = { left: 168, right: 78 } as const;
+
 type Shape = Pick<GameShape, 'width' | 'height' | 'wide'> & Partial<Pick<GameShape, 'over'>>;
 /** `pixels`: CSS pixels of a unit on this screen. The buttons keep 44 of them, and so does each column: on a phone of 320 px, the outer ones go into the margin of the page. */
 export function planOf(places: readonly Place[], { width, height, wide, over }: Shape, pixels = 1): Plan {
-  const middle = width / 2;
   const tall = Math.max(BUTTON.height, 44 / pixels);
   const least = 44 / pixels / PITCH;
   const stretch = Math.max(1, wide ? Math.min(Math.max(1.25, least), (width - 2 * ASIDE) / TABLE) : Math.min((NARROWEST / pixels - CARD.width) / (6 * PITCH), least));
+  // On a small phone held flat the table makes room for the name of the game, that would hide cards of the first column.
+  const beside = (width - TABLE * stretch) / 2;
+  const middle = width / 2 + (wide && over?.left ? Math.max(0, Math.min(PAGE.left / pixels - beside, beside - PAGE.right / pixels)) : 0);
   const x = (left: number) => middle + (left - VIEW.width / 2) * stretch;
   const apart = stretch === 1 && middle === VIEW.width / 2 ? places : places.map((place) => ({ ...place, x: x(place.x + CARD.width / 2) - CARD.width / 2, zone: place.zone && { ...place.zone, x: x(place.zone.x), width: place.zone.width * stretch } }));
   if (!wide) {
     const box = (i: number) => ({ x: LEFT + i * (BUTTON.width + 6), y: Math.min(BUTTON.y, height - tall), width: BUTTON.width, height: tall });
     return { width, places: apart, buttons: { undo: box(0), middle: box(1), hint: box(2) }, middle, stretch, swaps: false };
   }
-  const size = { width: Math.min((BUTTON.width * tall) / BUTTON.height, (width - TABLE * stretch) / 2 - 8), height: tall };
   const y = height - 5 - tall;
   // On a small phone the buttons of the view take all the height at the right: ours are then one over the other, at the left.
-  const hint = y < (over?.right ?? 0) - 8 / pixels ? { x: 5, y: y - tall - 8, ...size } : { x: width - 5 - size.width, y, ...size };
+  const left = y < (over?.right ?? 0) - 8 / pixels;
+  const size = { width: Math.min((BUTTON.width * tall) / BUTTON.height, beside + (left ? 0 : width / 2 - middle) - 10), height: tall };
+  const hint = left ? { x: 5, y: y - tall - 8, ...size } : { x: width - 5 - size.width, y, ...size };
   return {
     width, places: apart, middle, stretch, swaps: true, buttons: { undo: { x: 5, y, ...size }, middle: hint, hint },
   };

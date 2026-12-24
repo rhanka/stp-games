@@ -13,7 +13,7 @@ import { cardsAt, isWhole, type Move, parseState, play, readMove, type Rules, ty
 import { createSearch, type Search } from './search';
 import { aimedAt, buttonAt, type ButtonId, BOTTOM, CARD, cardY, PITCH, type Place, planOf, SEEN, type Spot, spotAt, stepsIn, VIEW, WIDE } from './table';
 import { texts } from './texts';
-import { type Button, drawButtons, drawScene, type Flight, type Look, passing, type Placement, placementsOf, type Scene } from './view';
+import { type Button, drawButtons, drawScene, type Flight, type Look, passing, type Placement, placementsOf, RING, type Scene } from './view';
 import { createView3D, type Setting, type View3D } from './view3d';
 
 export interface PatienceWords {
@@ -714,7 +714,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     letGo();
     for (const flight of flights.values()) flight.x = plan.middle + ((flight.x + CARD.width / 2 - middle) / stretch) * plan.stretch - CARD.width / 2;
     placements = placementsOf(plan.places, state);
-    solid.fit(shape, plan.stretch, pixels);
+    solid.fit(shape, plan, pixels);
   }
   function render(r: Parameters<GameInstance['render']>[0]): void {
     reducedMotion = r.reducedMotion;
@@ -758,7 +758,10 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
       const pile = places.findLastIndex(({ x, y }) => x === target.x && y === target.y);
       if (pile < 0) return null;
       if (!inFlat()) return solid.frame(pile);
-      return { x: plan.places[pile].x, y: cardY(places[pile], state.piles[pile], state.piles[pile].length - 1), width: CARD.width, height: CARD.height };
+      return {
+        x: plan.places[pile].x - RING, y: cardY(places[pile], state.piles[pile], state.piles[pile].length - 1) - RING,
+        width: CARD.width + 2 * RING, height: CARD.height + 2 * RING,
+      };
     },
     fit(next) {
       shape = next;

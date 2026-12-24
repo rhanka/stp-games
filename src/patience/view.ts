@@ -10,6 +10,9 @@ import { type Back, drawBack, drawFace, type FaceOptions, type Frame, RADIUS } f
 import { type State, topOf } from './rules';
 import { type ButtonId, CARD, cardY, PITCH, type Place, type Plan, stepsIn, VIEW } from './table';
 
+/** From a card to the frame that a lesson puts around it: the rank stays in sight. */
+export const RING = 7;
+
 /** A card on its way to its place. */
 export interface Flight {
   x: number;

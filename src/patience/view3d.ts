@@ -20,8 +20,8 @@ import type { Card } from './cards';
 import { drawAgain } from './figures';
 import { SHAPE, UNITS, drawBlank, drawHidden, drawInk, drawOpen, drawRing, drawShaded, drawSign, drawTurning } from './face3d';
 import { type State, topOf } from './rules';
-import { BOTTOM, BUTTON, CARD, cardY, PITCH, type Place, SEEN, type Spot, TOP, VIEW } from './table';
-import type { Look, Scene } from './view';
+import { BOTTOM, BUTTON, CARD, cardY, PITCH, type Place, type Plan, SEEN, type Spot, TOP, VIEW } from './table';
+import { type Look, RING, type Scene } from './view';
 
 /** The plan of the 2D view, larger: the table is seen from its side, so that it needs more length for the same picture. */
 const WIDER = 54 / PITCH;
@@ -76,8 +76,8 @@ export interface View3D {
   /** Something is still seen moving. */
   readonly busy: boolean;
   step(across: number, down: number): BoardStep;
-  /** The box has another shape. `stretch`: how far apart the columns of the 2D view are, for the change of view. `pixels`: CSS pixels of a unit. */
-  fit(shape: Pick<GameShape, 'width' | 'height' | 'wide'>, stretch: number, pixels: number): void;
+  /** The box has another shape. `plan`: how far apart the columns of the 2D view are, for the change of view, and their middle. `pixels`: CSS pixels of a unit. */
+  fit(shape: Pick<GameShape, 'width' | 'height' | 'wide'>, plan: Pick<Plan, 'middle' | 'stretch'>, pixels: number): void;
   /** Outline of the cloth. */
   field(): number[];
   /** What a touch means: the card that is seen there, else a point of the upright 2D plan. */
@@ -392,11 +392,11 @@ export function createView3D(table: Table): View3D {
     camera,
     get busy() { return camera.shown.peek() !== '2d' && isBusy(); },
     step: (across, down) => seenStep(SIZE, camera.camera.pose.yaw, across, down),
-    fit({ width, height, wide }, stretch, scale) {
+    fit({ width, height, wide }, { middle, stretch }, scale) {
       pixels = scale;
-      flat.x = width / 2;
+      flat.x = middle;
       [whole, apart] = [wide, stretch];
-      fill(wide ? { x: 0, y: 3, width, height: height - 6 } : AREA, { width, height });
+      fill(wide ? { x: 2 * middle - width, y: 3, width: 2 * (width - middle), height: height - 6 } : AREA, { width, height });
       // As before the first picture.
       [freeX, freeY, freeWidth, theme] = [0, 0, VIEW.width, null];
     },
@@ -423,8 +423,8 @@ export function createView3D(table: Table): View3D {
       const pose = card === undefined ? slots[pile] : placed(card);
       const corners = [-0.5, 0.5].flatMap((side) => [shownAt(pose, side * LONG, -0.5), shownAt(pose, side * LONG, 0.5)]);
       const [xs, ys] = [corners.map(({ x }) => x), corners.map(({ y }) => y)];
-      const [left, top] = [Math.min(...xs) - 4, Math.min(...ys) - 4];
-      return { x: left, y: top, width: Math.max(...xs) + 4 - left, height: Math.max(...ys) + 4 - top };
+      const [left, top] = [Math.min(...xs) - RING, Math.min(...ys) - RING];
+      return { x: left, y: top, width: Math.max(...xs) + RING - left, height: Math.max(...ys) + RING - top };
     },
     seenAt({ pile, index }) {
       refresh();

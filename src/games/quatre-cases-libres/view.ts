@@ -104,8 +104,9 @@ function ground2d(r: Renderer, { width, middle, stretch, places }: Plan, won: nu
   if (aside) {
     const k = Math.min(beside / 150, 1.5);
     drawCabin(r, beside * 0.45, height * 0.6, k * 0.9, shade, snow);
-    drawFir(r, width - beside * 0.3, height * 0.68, k * 74, shade);
-    drawFox(r, width - beside * 0.5, height * 0.42, k, won, time, calm);
+    const right = width - middle - half;
+    drawFir(r, width - right * 0.3, height * 0.68, k * 74, shade);
+    drawFox(r, width - right * 0.5, height * 0.42, Math.min(k, right / 80), won, time, calm);
   } else {
     drawCabin(r, 84, -86, 0.8, shade, snow);
     for (const [x, y, size] of [[330, -98, 76], [190, 574, 62], [330, 556, 70]]) drawFir(r, x, y, size, shade);
