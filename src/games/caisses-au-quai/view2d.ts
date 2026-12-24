@@ -9,7 +9,7 @@ import { cratesOf, type Quay } from './rules';
 
 export const C = {
   plank: [hex(0xc9a074), hex(0xbf9366), hex(0xd2ab80)], beam: hex(0x7c5636), post: hex(0x8d6440),
-  crate: hex(0xd18a42), slat: hex(0xf2c27c), done: hex(0x3f9c6b), doneSlat: hex(0xbfe8b4), nail: hex(0x5b3a20),
+  crate: hex(0xd18a42), slat: hex(0xf2c27c), done: hex(0x3f9c6b), tick: hex(0x1c6440), doneSlat: hex(0xbfe8b4), nail: hex(0x5b3a20),
   barrel: hex(0x9a5a34), hoop: hex(0x4b5661), rope: hex(0xe0c48e), lid: hex(0xb9794b),
   mark: hex(0xfff1cf), markEdge: hex(0x1f5d7a),
   coat: hex(0xf2bf2b), coatDark: hex(0xb57f0e), jersey: hex(0xf7f1e3), stripe2: hex(0x2c4a63), fur: hex(0x7d5238), furLight: hex(0xe9d2b0), boot: hex(0x3f5a4a), nose: hex(0x2b1b18), eye: hex(0x231a18), funnel: hex(0xd8392f), stone: hex(0xb3ad9c), pale: hex(0xd8d2bf),

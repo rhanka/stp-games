@@ -10,9 +10,9 @@ import type { Ice } from './rules';
 export const C = {
   snow: hex(0xf1f6fa), snowShade: hex(0xcddde8), night: hex(0x33506b), nightSnow: hex(0x5f7f9c),
   ice: [hex(0x9fd3e8), hex(0x92c9e2), hex(0xabdaec)], shine: hex(0xe8f8fd), line: hex(0x6fa9c6),
-  thin: hex(0xcfeaf0), crack: hex(0x2f6d8e), water: hex(0x174a68), foam: hex(0xbfe6f0),
+  thin: hex(0xcfeaf0), crack: hex(0x235a78), water: hex(0x174a68), foam: hex(0xbfe6f0),
   fir: hex(0x2e7a55), firLight: hex(0x44976b), trunk: hex(0x6d4630),
-  fish: hex(0xff8b3d), fishDark: hex(0xa9470f), fin: hex(0xffc65c),
+  fish: hex(0xe25f16), fishDark: hex(0xa9470f), fin: hex(0xffc65c),
   back: hex(0x35414f), belly: hex(0xfbf6ea), beak: hex(0xf2a32c), eye: hex(0x14181e), scarf: hex(0x4fae5a), scarfDark: hex(0x2c7236),
   igloo: hex(0xffffff), block: hex(0x9fbfd3), door: hex(0x2a4157), glow: hex(0xffcf6b),
 };
