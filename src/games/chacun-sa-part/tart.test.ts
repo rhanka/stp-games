@@ -1,9 +1,10 @@
-// A tart has 24 strawberries, however it is cut: counted on the pictures of the game itself, after every sequence of cuts of the three levels.
+// A tart has 24 strawberries, however it is cut: counted on the pictures of the game itself, after thousands of sequences of cuts, the same ones at each run.
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, tap } from '../../core/testing';
+import { createRandom } from '../../core/random';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
-import { TONES } from './art';
+import { FOOD_TONES, TONES } from './art';
 import module from './index';
 import { headOf } from './kept';
 import { guestRect, placesOf, rowLane, VIEW } from './layout';
@@ -34,90 +35,103 @@ const cutting = ({ state, text }: Kept, piece: Piece, parts: number): Kept | nul
   return after && { state: after, text: `${text} c${word(piece)}-${parts}` };
 };
 
-interface Seen { readonly x: number; readonly y: number; readonly radius: number; readonly share: number }
-/** Every strawberry of the picture: whole, or the share of it that a knife left. */
-function berriesIn(game: GameInstance): Seen[] {
+interface Seen { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number; readonly area: number }
+/** A piece of the picture: its face, and the strawberries on it. */
+interface Slice { readonly left: number; readonly top: number; readonly width: number; readonly height: number; readonly berries: Seen[] }
+function slicesIn(game: GameInstance): Slice[] {
   const r = createRecordingRenderer(VIEW);
   game.render(r);
-  return r.calls.flatMap(({ method, args }): Seen[] => {
-    if (method === 'circle' && args[3] === TONES.berry) return [{ x: args[0] as number, y: args[1] as number, radius: args[2] as number, share: 1 }];
-    if (method !== 'poly' || args[1] !== TONES.berry) return [];
-    const points = args[0] as number[];
-    const [xs, ys] = [0, 1].map((side) => points.filter((_, i) => i % 2 === side));
+  const slices: Slice[] = [];
+  for (const { method, args } of r.calls) {
+    if (method === 'rect' && args[4] === FOOD_TONES.tarte.top) slices.push({ left: args[0], top: args[1], width: args[2], height: args[3], berries: [] });
+    if (method === 'circle' && args[3] === TONES.berry) {
+      const [x, y, radius] = args;
+      slices.at(-1)!.berries.push({ left: x - radius, right: x + radius, top: y - radius, bottom: y + radius, area: Math.PI * radius ** 2 });
+    }
+    if (method !== 'poly' || args[1] !== TONES.berry) continue;
+    const [xs, ys] = [0, 1].map((side) => args[0].filter((_, i) => i % 2 === side));
     const area = Math.abs(xs.reduce((sum, x, i) => sum + x * ys[(i + 1) % ys.length] - xs[(i + 1) % xs.length] * ys[i], 0)) / 2;
-    const radius = (Math.max(...ys) - Math.min(...ys)) / 2;
-    const left = Math.min(...xs);
-    // Less than half of one does not have its whole height: every one has the same, seen on the others.
-    return [{ x: left, y: (Math.max(...ys) + Math.min(...ys)) / 2, radius: NaN, share: area / (Math.PI * SIZE.now ** 2 || radius) }];
-  });
+    slices.at(-1)!.berries.push({ left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys), area });
+  }
+  return slices.filter(({ berries }) => berries.length > 0);
 }
-const SIZE = { now: 1 };
-const sum = (berries: readonly Seen[]) => berries.reduce((all, { share }) => all + share, 0);
+const berriesIn = (game: GameInstance) => slicesIn(game).flatMap(({ berries }) => berries);
+/** What is wrong with these pieces, for strawberries of this area. An empty list: each has its share of them, inside it, and none lies over another one. */
+function faultsOf(slices: readonly Slice[], pieces: readonly Piece[], one: number): string[] {
+  const faults: string[] = [];
+  if (slices.length !== pieces.length) return [`${slices.length} pieces drawn for ${pieces.length}`];
+  slices.forEach(({ left, top, width, height, berries }, i) => {
+    const count = berries.reduce((sum, { area }) => sum + area / one, 0);
+    if (Math.abs(count - pieces[i].length / LEAST) > 0.06) faults.push(`piece ${i} shows ${count.toFixed(2)} for ${(pieces[i].length / LEAST).toFixed(2)}`);
+    // A piece is drawn one unit away from its ends.
+    for (const berry of berries) if (berry.left < left - 1.01 || berry.right > left + width + 1.01 || berry.top < top || berry.bottom > top + height) faults.push(`a strawberry leaves piece ${i}`);
+  });
+  const all = slices.flatMap(({ berries }) => berries);
+  all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
+    if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1e-6 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1e-6) faults.push('two strawberries lie over one another');
+  }));
+  const sum = all.reduce((total, { area }) => total + area / one, 0);
+  const due = pieces.reduce((total, { length }) => total + length, 0) / LEAST;
+  if (Math.abs(sum - due) > 0.3) faults.push(`${sum.toFixed(2)} strawberries for ${due}`);
+  return faults;
+}
 const settled = (level: Level, { text }: Kept) => {
   const game = run(level, `${text}.`);
   advance(game, 0.5);
   return game;
 };
 
+/** Boards seen at each level: there are too many to see them all. */
+const BOARDS = 2500;
+
 describe('a tart', () => {
-  it.each(LEVELS)('has 24 strawberries of one size after every sequence of cuts, at level %s', (level) => {
+  it.each(LEVELS)('has 24 strawberries of one size after any sequence of cuts, at level %s', (level) => {
+    const random = createRandom(24);
+    const pick = <T>(all: readonly T[]): T => all[Math.floor(random() * all.length)];
+    const orders = [...ORDERS[level].whole, ...ORDERS[level].begun].map((order) => {
+      const kept = opened(level, order);
+      return { kept, one: Math.max(...berriesIn(settled(level, kept)).map(({ area }) => area)) };
+    });
     const seen = new Set<string>();
-    let boards = 0;
-    let cutOnes = 0;
-    for (const order of [...ORDERS[level].whole, ...ORDERS[level].begun]) {
-      const first = opened(level, order);
-      const total = (24 * order[0].reduce((all, length) => all + length, 0)) / WHOLE;
-      const visit = (kept: Kept, path: string, which: (made: readonly Piece[]) => Piece, piece: Piece) => {
-        const game = settled(level, kept);
-        const wholes = berriesIn(game).filter(({ radius }) => radius > 0);
-        SIZE.now = wholes[0].radius;
-        const berries = berriesIn(game);
-        boards++;
-        cutOnes += berries.length - wholes.length;
-        expect(sum(berries), `${order[0].join()} ${path}`).toBeCloseTo(total, 0);
-        expect(Math.abs(sum(berries) - total), `${order[0].join()} ${path}`).toBeLessThan(0.3);
-        expect(Math.max(...wholes.map(({ radius }) => radius)) - Math.min(...wholes.map(({ radius }) => radius)), path).toBeLessThan(1e-6);
-        // None lies over another one.
-        for (const a of wholes) for (const b of wholes) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y), `${order[0].join()} ${path}`).toBeGreaterThan(1.8 * a.radius);
-        for (const parts of KNIVES[level]) {
-          const after = cutting(kept, piece, parts);
-          if (!after) continue;
-          const made = after.state.board.table.filter(({ good, path: cuts }) => good === piece.good && cuts.length === piece.path.length + 1 && cuts.at(-1) === parts);
-          visit(after, `${path}${parts}`, which, which(made));
-        }
-      };
-      // The first piece each time, then the last one: what a piece shows depends on its place in the cut only.
-      for (const [name, which] of [['first', (made: readonly Piece[]) => made[0]], ['last', (made: readonly Piece[]) => made.at(-1)!]] as const) {
-        const key = `${order[0].join()} ${name}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const { table } = first.state.board;
-        visit(first, `${name} `, which, which(table));
+    while (seen.size < BOARDS) {
+      const order = pick(orders);
+      let { kept } = order;
+      for (let cuts = 0; cuts < 12; cuts++) {
+        const after = cutting(kept, pick(kept.state.board.table), pick(KNIVES[level]));
+        if (!after) continue;
+        kept = after;
+        if (seen.has(kept.text)) continue;
+        seen.add(kept.text);
+        expect(faultsOf(slicesIn(settled(level, kept)), kept.state.board.table, order.one), kept.text).toEqual([]);
       }
     }
-    expect(boards).toBeGreaterThan(50);
-    if (level !== 'facile') expect(cutOnes).toBeGreaterThan(0);
+  }, 120_000);
+
+  it('keeps them apart where two thin strips of different cuts touch', () => {
+    const level = 'difficile';
+    let kept = opened(level, [[WHOLE / 2], 4]);
+    const one = Math.max(...berriesIn(settled(level, kept)).map(({ area }) => area));
+    const at = (from: number) => kept.state.board.table.find((piece) => piece.from === from)!;
+    for (const [from, parts] of [[0, 2], [0, 2], [WHOLE / 8, 3], [WHOLE / 4, 5]]) kept = cutting(kept, at(from), parts)!;
+    expect(faultsOf(slicesIn(settled(level, kept)), kept.state.board.table, one)).toEqual([]);
   });
 
-  it('keeps them on the plates, when two shares are compared, and while the share is written', () => {
+  it('keeps them on the plates', () => {
     const level = 'difficile';
     let kept = opened(level, [[WHOLE], 5]);
     for (const parts of [4, 3, 2, 2]) kept = cutting(kept, kept.state.board.table[0], parts) ?? kept;
     kept = cutting(kept, kept.state.board.table.at(-1)!, 4)!;
-    const count = (now: Kept, more = '') => {
-      const game = settled(level, { ...now, text: now.text + more });
-      const whole = berriesIn(game).find(({ radius }) => radius > 0)!;
-      SIZE.now = whole.radius;
-      return berriesIn(game);
-    };
-    for (let i = 0; kept.state.board.table.length > 0; i++) {
+    const { length } = kept.state.board.table;
+    for (let i = 0; i < length; i++) {
       const [piece] = kept.state.board.table;
-      const state = give(kept.state, piece, i % 5);
-      if (!state) break;
-      kept = { state, text: `${kept.text} g${word(piece)}-${i % 5}` };
-      // A plate is smaller than the counter: a cut one counts here for what it is there.
-      const berries = count(kept);
-      expect(berries.filter(({ share }) => share > 0.99).length + berries.filter(({ radius }) => Number.isNaN(radius)).length, kept.text).toBeGreaterThanOrEqual(23);
+      kept = { state: give(kept.state, piece, i % 5)!, text: `${kept.text} g${word(piece)}-${i % 5}` };
+      const { table, plates } = kept.state.board;
+      const slices = slicesIn(settled(level, kept));
+      expect(slices).toHaveLength(length);
+      // Smaller on a plate than on the counter: one size on each.
+      for (const [some, pieces] of [[slices.slice(0, table.length), table], [slices.slice(table.length), plates.flat()]] as const) {
+        expect(faultsOf(some, pieces, Math.max(...some.flatMap(({ berries }) => berries.map(({ area }) => area)))), kept.text).toEqual([]);
+      }
     }
   });
 
@@ -142,13 +156,22 @@ describe('a piece of two strawberries', () => {
   };
 
   it('is cut in two halves of one strawberry each, one behind the other, that a finger tells apart', () => {
-    const before = berriesIn(settled(level, column()));
+    const uncut = slicesIn(settled(level, column()))[0];
+    const before = uncut.berries;
     const after = cutting(column(), column().state.board.table[0], 2)!;
     expect(after.state.board.table.slice(0, 2).map(({ length }) => length)).toEqual([LEAST, LEAST]);
-    const now = berriesIn(settled(level, after));
-    // Every strawberry is where it was, as large as it was.
-    const places = (all: readonly Seen[]) => all.map(({ x, y, radius }) => [x, y, radius].map((value) => value.toFixed(3)).join()).sort();
-    expect(places(now)).toEqual(places(before));
+    const [back, front] = slicesIn(settled(level, after));
+    // The same strawberries, as large as before, one on each half.
+    expect([back.berries.length, front.berries.length]).toEqual([1, 1]);
+    [back, front].forEach(({ berries: [now] }, i) => {
+      for (const side of ['left', 'right', 'area'] as const) expect(now[side]).toBeCloseTo(before[i][side], 6);
+      expect(now.bottom - now.top).toBeCloseTo(before[i].bottom - before[i].top, 6);
+      expect(Math.abs(now.top - before[i].top)).toBeLessThan(10);
+    });
+    // Two equal pieces look equal, there is not more tart than before, nor less, and they do not touch.
+    expect((back.height + front.height) / uncut.height).toBeCloseTo(1, 1);
+    expect([front.left, front.width, front.height]).toEqual([back.left, back.width, back.height]);
+    expect(front.top - back.top - back.height).toBeGreaterThan(rowLane(UPRIGHT, pageOf(after.state), 0).deep * 0.2);
 
     const { x, y, whole, deep } = rowLane(UPRIGHT, pageOf(after.state), 0);
     for (const [at, half] of [[y - deep * 0.3, 0], [y + deep * 0.3, 1]] as const) {
@@ -158,6 +181,17 @@ describe('a piece of two strawberries', () => {
       tap(game, left + width / 2, top + height / 2);
       expect(game.saves!.value).toContain(` g${word(after.state.board.table[half])}-2.`);
       expect(samePiece(after.state.board.table[0], after.state.board.table[1])).toBe(false);
+    }
+  });
+
+  it('stays where it is, as it is, when the other half is given', () => {
+    const after = cutting(column(), column().state.board.table[0], 2)!;
+    const both = slicesIn(settled(level, after));
+    for (const gone of [0, 1]) {
+      const left = settled(level, { ...after, text: `${after.text} g${word(after.state.board.table[gone])}-0` });
+      const { berries, ...face } = slicesIn(left)[0];
+      expect(berries).toHaveLength(1);
+      expect(both[1 - gone]).toMatchObject(face);
     }
   });
 

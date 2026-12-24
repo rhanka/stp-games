@@ -21,12 +21,9 @@ export const longOf = ({ length }: Piece, side: Side): number => (side === 'all'
 /** Its left end in the food that it comes from. */
 export const leftOf = (food: Food, piece: Piece): number => piece.from - (sideOf(food, piece) === 'front' ? piece.length : 0);
 
-/** `flip`: its first strawberry is in front, not beside that of a thin neighbour. `before`: units on its left. */
-export interface Laid { readonly piece: Piece; readonly side: Side; readonly flip: boolean; readonly before: number }
-export const laidOn = (food: Food, piece: Piece): Laid => {
-  const side = sideOf(food, piece);
-  return { piece, side, flip: side === 'all' && isThin(food, piece) && rankOf(piece) % 2 > 0, before: leftOf(food, piece) };
-};
+/** `before`: units on its left. */
+export interface Laid { readonly piece: Piece; readonly side: Side; readonly before: number }
+export const laidOn = (food: Food, piece: Piece): Laid => ({ piece, side: sideOf(food, piece), before: leftOf(food, piece) });
 /**
  * Side by side on a plate: a half goes in front of another one of its size. `exact`: the length is compared or measured, so that a half that is alone is
  * turned, to be as long as it says. It is also turned when there would be no room.
@@ -36,14 +33,14 @@ export function lay(food: Food, plate: readonly Piece[], room: number, exact: bo
   for (const piece of plate) if (sideOf(food, piece) !== 'all') counts.set(piece.length, (counts.get(piece.length) ?? 0) + 1);
   const met = new Map<number, { count: number; before: number }>();
   const laid: Laid[] = [];
-  let [end, thin] = [0, 0];
+  let end = 0;
   for (const piece of plate) {
     const { length } = piece;
     const half = sideOf(food, piece) !== 'all';
     const { count, before } = met.get(length) ?? { count: 0, before: 0 };
     const isFront = half && count % 2 > 0;
     const side: Side = !half || (exact && !isFront && count + 1 === counts.get(length)) ? 'all' : isFront ? 'front' : 'back';
-    laid.push({ piece, side, flip: side === 'all' && isThin(food, piece) && thin++ % 2 > 0, before: isFront ? before : end });
+    laid.push({ piece, side, before: isFront ? before : end });
     if (half) met.set(length, { count: count + 1, before: end });
     if (!isFront) end += longOf(piece, side);
   }
@@ -52,10 +49,10 @@ export function lay(food: Food, plate: readonly Piece[], room: number, exact: bo
 
 /** `x`: its middle, in columns from the left end of the piece. `line`: 0 behind, 1 in front. `part`: what a knife left of its width, 1 for a whole one. */
 export interface Berry { readonly x: number; readonly line: number; readonly part: number }
-/** Of a strawberry, in columns: the same for every piece, so that those of thin neighbours do not touch. */
-export const RADIUS = 0.31;
+/** Half the width of a strawberry, in columns. The thinnest piece is half a column wide: every strawberry has its place inside its own piece, whatever is cut beside it. */
+export const RADIUS = 0.24;
 const EDGE = 0.03;
-/** The width that leaves this share of a disc. */
+/** The part of its width that leaves this share of it. */
 const widthFor = (share: number): number => {
   const u = 1 - 2 * share;
   return (1 - 0.785 * u - 0.215 * u ** 3) / 2;
@@ -67,10 +64,11 @@ function row(count: number, width: number, line: number): Berry[] {
   const berries = Array.from({ length: whole }, (_, i): Berry => ({ x: ((i + 0.5) * free) / whole, line, part: 1 }));
   return part > 0 ? [...berries, { x: free - EDGE + RADIUS, line, part }] : berries;
 }
-/** As many as the piece is worth. The last one is cut by the knife when the count is not whole. */
-export function berriesOf({ length }: Piece, side: Side, flip: boolean): Berry[] {
+/** As many as the piece is worth. The last one is cut by the knife when the count is not whole. In a thin piece, its place in the tart says if the first one is behind or in front. */
+export function berriesOf({ from, length }: Piece, side: Side): Berry[] {
   const count = length / LEAST;
   if (side !== 'all') return row(count, count, side === 'back' ? 0 : 1);
+  const flip = length < COLUMN && Math.floor(from / LEAST) % 2 > 0;
   const first = Math.ceil(Math.floor(count) / 2);
   return [...row(first, count / 2, flip ? 1 : 0), ...row(count - first, count / 2, flip ? 0 : 1)];
 }

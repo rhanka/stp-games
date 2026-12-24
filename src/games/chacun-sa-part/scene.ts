@@ -68,7 +68,7 @@ const spotOf = (lane: Lane, before: number): Lane => ({ ...lane, x: lane.x + bef
 
 /** Where the share of the first friend is shown against one whole. */
 export const firstLane = (phase: Shown['phase'], places: Places, page: Page): Lane => (phase === 'told' ? toldLane : shareLane)(places, page);
-interface Goal { readonly piece: Piece; readonly side: Side; readonly flip: boolean; readonly at: Lane }
+interface Goal { readonly piece: Piece; readonly side: Side; readonly at: Lane }
 /** Where each piece of the board must be. */
 export function goalsOf({ state, versus, phase, places }: Pick<Shown, 'state' | 'versus' | 'phase' | 'places'>): Goal[] {
   const page = pageOf(state);
@@ -99,10 +99,10 @@ const apart = (a: Lane, b: Lane) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + 
 export function arrange(shown: Shown): void {
   let leaving = 0;
   const { food } = pageOf(shown.state);
-  shown.bodies = goalsOf(shown).map(({ piece, side, flip, at }): Body => {
+  shown.bodies = goalsOf(shown).map(({ piece, side, at }): Body => {
     const from = origin(food, shown.bodies, piece) ?? at;
     const goes = apart(from, at);
-    return { piece, side, berries: food === 'tarte' ? berriesOf(piece, side, flip) : [], ...from, lift: 0, from, to: at, wait: goes ? 0.04 * leaving++ : 0, t: goes ? 0 : 1 };
+    return { piece, side, berries: food === 'tarte' ? berriesOf(piece, side) : [], ...from, lift: 0, from, to: at, wait: goes ? 0.04 * leaving++ : 0, t: goes ? 0 : 1 };
   });
 }
 export const land = ({ bodies }: Shown): void => bodies.forEach((body) => Object.assign(body, body.to, { lift: 0, wait: 0, t: 1 }));
@@ -121,10 +121,14 @@ export function advanceBody(body: Body, dt: number): void {
   body.lift = Math.min(1, Math.hypot(to.x - from.x, to.y - from.y) / 60) * 4 * s * (1 - s);
 }
 export const widthOf = ({ piece, side, whole }: Body): number => (longOf(piece, side) / WHOLE) * whole;
-/** Of the depth, for the part behind: the front of the food is seen under the other one. */
-export const BEHIND = 0.4;
-export const topOf = ({ side, y, deep }: Body): number => y - deep / 2 + (side === 'front' ? BEHIND * deep : 0);
-export const tallOf = ({ side, deep }: Body): number => deep * (side === 'all' ? 1 : side === 'back' ? BEHIND : 1 - BEHIND);
+/**
+ * The two halves of a piece, for a depth of 1: as tall as each other, each a step away from the knife. Together they have the top of the uncut piece, within
+ * a few hundredths in both views: the rest is the front of the one behind, which the cut lets see.
+ */
+const [HALF, STEP] = [0.615, 0.01];
+/** What a piece takes of the screen: its drawing in both views, its frame, its shadow and its touch. */
+export const topOf = ({ side, y, deep }: Body): number => y + deep * (side === 'all' ? -0.5 : side === 'back' ? -STEP - HALF : STEP);
+export const tallOf = ({ side, deep }: Body): number => deep * (side === 'all' ? 1 : HALF);
 
 /** Seconds: everybody is glad, then writes; the last look at a page; the knife. */
 export const GLAD = 1.3;

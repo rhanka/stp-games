@@ -13,7 +13,7 @@ import {
   besideOf, drawnLength, guestFoot, type Lane, laneEnd, type Places, plateLane, rectOf, rowLane, shareLane, versusLane,
 } from './layout';
 import { canGiveAll, type Food, HIGHEST, KNIVES, pageOf, roomOf, samePiece, shareOf, WHOLE } from './rules';
-import { BEHIND, type Body, CALL, chosenOf, compares, firstLane, gazeOf, hopOf, isGlad, type Shown, tallOf, topOf, widthOf, writes } from './scene';
+import { type Body, CALL, chosenOf, compares, firstLane, gazeOf, hopOf, isGlad, type Shown, tallOf, topOf, widthOf, writes } from './scene';
 import { COLUMNS, RADIUS } from './tart';
 import { texts } from './texts';
 
@@ -259,7 +259,7 @@ function drawBlade(r: Renderer, { blade }: Shown, still: boolean): void {
   }
   if (!across) return;
   const x = lane.x - 4 + 26 * (1 - down);
-  const y = lane.y - lane.deep / 2 + BEHIND * lane.deep;
+  const { y } = lane;
   r.rect(x, y - 2.5, wide + 8, 5, INK, rounded(2.5));
   r.rect(x + 1, y - 1.5, wide + 6, 3, STEEL, rounded(1.5));
   r.rect(x + wide + 8, y - 4, 15, 8, INK, rounded(3));
@@ -305,7 +305,7 @@ function drawFlatPiece(r: Renderer, food: Food, body: Body, up: number): void {
   const [left, top] = [x + 1, y - deep / 2 - up];
   const flat = deep - tall;
   const round = rounded(food === 'pain' ? Math.min(deep * 0.24, wide / 3) : 2.5);
-  if (food === 'tarte') return drawFlatTart(r, body, left, top, wide, flat, tall);
+  if (food === 'tarte') return drawFlatTart(r, body, left, topOf(body) - up, wide, tallOf(body) - tall, tall);
   r.rect(left, top + tall, wide, flat, side, round);
   r.rect(left, top, wide, flat, face, round);
   const unit = whole / WHOLE;
@@ -333,37 +333,34 @@ function drawFlatPiece(r: Renderer, food: Food, body: Body, up: number): void {
   }
 }
 /** Half of the depth, or all of it. Its strawberries have one size on each lane, whatever the piece. */
-function drawFlatTart(r: Renderer, { x, whole, deep, side, berries }: Body, left: number, top: number, wide: number, flat: number, tall: number): void {
+function drawFlatTart(r: Renderer, { x, whole, deep, side, berries }: Body, left: number, top: number, wide: number, high: number, tall: number): void {
   const { top: face, side: front } = FOOD_TONES.tarte;
-  const from = side === 'front' ? top + flat / 2 + 0.6 : top;
-  const high = side === 'all' ? flat : flat / 2 - 0.6;
-  r.rect(left, from + tall, wide, high, front, CORNER);
-  r.rect(left, from, wide, high, face, CORNER);
-  r.rect(left, from, wide, high, TONES.biscuit, outline(2.5, Math.max(1.5, deep * 0.07)));
+  r.rect(left, top + tall, wide, high, front, CORNER);
+  r.rect(left, top, wide, high, face, CORNER);
+  r.rect(left, top, wide, high, TONES.biscuit, outline(2.5, Math.max(1.5, deep * 0.07)));
   const column = whole / COLUMNS;
-  const size = Math.min(flat * 0.2, column * RADIUS);
+  const [size, long] = [column * RADIUS, Math.min(deep * 0.144, column * 0.31)];
   for (let i = 0; i < berries.length; i++) {
     const berry = berries[i];
     const cx = x + berry.x * column;
-    const cy = top + flat * (berry.line ? 0.72 : 0.28);
-    if (berry.part === 1) {
-      r.circle(cx, cy, size, TONES.berry);
-      r.circle(cx - size * 0.28, cy - size * 0.3, size * 0.32, TONES.berryLight);
-      continue;
-    }
-    // What the knife left: a straight side, as pale as the heart.
+    const cy = top + high * (side !== 'all' ? 0.5 : berry.line ? 0.72 : 0.28);
+    // What a knife left has a straight side, as pale as the heart.
     const end = cx + size * (2 * berry.part - 1);
     for (let at = 0; at < SLICE.length; at += 2) {
       const angle = (at / SLICE.length) * 2 * Math.PI;
       SLICE[at] = Math.min(end, cx + size * Math.cos(angle));
-      SLICE[at + 1] = cy + size * Math.sin(angle);
+      SLICE[at + 1] = cy + long * Math.sin(angle);
     }
     r.poly(SLICE, TONES.berry);
-    const half = size * Math.sqrt(4 * berry.part * (1 - berry.part)) * 0.8;
+    if (berry.part === 1) {
+      r.circle(cx - size * 0.28, cy - long * 0.3, size * 0.36, TONES.berryLight);
+      continue;
+    }
+    const half = long * Math.sqrt(4 * berry.part * (1 - berry.part)) * 0.8;
     r.rect(end - 1.2, cy - half, 1.2, 2 * half, TONES.berryLight);
   }
 }
-const CORNER = rounded(2.5);
+const CORNER = { ...rounded(2.5) };
 /** Written again for each one: a frame makes no list. */
 const SLICE: number[] = Array.from({ length: 48 }, () => 0);
 const CRUST_LIGHT = mix(TONES.crust, TONES.crumb, 0.34);
