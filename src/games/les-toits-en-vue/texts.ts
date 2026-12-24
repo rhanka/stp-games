@@ -5,6 +5,11 @@ import type { Words } from '../../core/words';
 const roofs = (count: number) => `${count} toit${count > 1 ? 's' : ''} en vue`;
 const seen = (count: number) => `${count} roof${count > 1 ? 's' : ''} in view`;
 
+/** "1, 2 et 4 étages". */
+const floorsOf = (heights: readonly number[], and: string, floor: string) => {
+  const last = heights.at(-1)!;
+  return `${heights.length > 1 ? `${heights.slice(0, -1).join(', ')} ${and} ` : ''}${last} ${floor}${last > 1 ? 's' : ''}`;
+};
 /** What the two birds of a line see; 0 where there is none. */
 const ends = ([first, last]: readonly [number, number], names: readonly [string, string], none: string) =>
   [first && `${first} ${names[0]}`, last && `${last} ${names[1]}`].filter(Boolean).join(', ') || none;
@@ -29,7 +34,7 @@ export const fr = {
   start: ['Choisis une hauteur, puis touche un terrain.', 'Flèches et Entrée. Tout en bas : les hauteurs.'] as Words,
   right: 'Les fenêtres de cette rue s’allument.',
   cell: (floors: number, row: number, across: readonly [number, number], column: number, down: readonly [number, number], out: readonly number[] = []) =>
-    `${floors ? `Maison de ${floors} étage${floors > 1 ? 's' : ''}` : 'Terrain libre'}.${out.length ? ` Hauteurs écartées : ${out.join(', ')}.` : ''} Toits en vue, rangée ${row} : ${ends(across, ['à gauche', 'à droite'], 'aucun oiseau')}. Colonne ${column} : ${ends(down, ['en haut', 'en bas'], 'aucun oiseau')}.`,
+    `${floors ? `Maison de ${floors} étage${floors > 1 ? 's' : ''}` : 'Terrain libre'}.${out.length ? ` Hauteurs écartées : ${floorsOf(out, 'et', 'étage')}.` : ''} Toits en vue, rangée ${row} : ${ends(across, ['à gauche', 'à droite'], 'aucun oiseau')}. Colonne ${column} : ${ends(down, ['en haut', 'en bas'], 'aucun oiseau')}.`,
   won: () => 'Toute la ville s’allume !',
   gifts: ['Une fontaine coule sur la place.', 'Un tramway passe derrière la ville.', 'Une tour à horloge se dresse sur la place.', 'Un moulin tourne sur la colline.', 'Une grande roue s’installe derrière la ville.', 'Une montgolfière s’envole.'],
   tutorial: [
@@ -74,7 +79,7 @@ export const en: typeof fr = {
   start: ['Choose a height, then tap a plot.', 'Arrow keys and Enter. At the bottom: the heights.'],
   right: 'The windows of this street light up.',
   cell: (floors, row, across, column, down, out = []) =>
-    `${floors ? `House of ${floors} floor${floors > 1 ? 's' : ''}` : 'Free plot'}.${out.length ? ` Heights ruled out: ${out.join(', ')}.` : ''} Roofs in view, row ${row}: ${ends(across, ['on the left', 'on the right'], 'no bird')}. Column ${column}: ${ends(down, ['at the top', 'at the bottom'], 'no bird')}.`,
+    `${floors ? `House of ${floors} floor${floors > 1 ? 's' : ''}` : 'Free plot'}.${out.length ? ` Heights ruled out: ${floorsOf(out, 'and', 'floor')}.` : ''} Roofs in view, row ${row}: ${ends(across, ['on the left', 'on the right'], 'no bird')}. Column ${column}: ${ends(down, ['at the top', 'at the bottom'], 'no bird')}.`,
   won: () => 'The whole town lights up!',
   gifts: ['A fountain runs on the square.', 'A tram goes by behind the town.', 'A clock tower stands on the square.', 'A windmill turns on the hill.', 'A big wheel settles behind the town.', 'A hot-air balloon takes off.'],
   tutorial: [

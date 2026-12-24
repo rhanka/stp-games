@@ -251,6 +251,22 @@ describe('what stays on the device', () => {
     expect(written(round)[0]).toBe('1');
   });
 
+  it('tells the keys which stone they are on', () => {
+    const round = open();
+    followHints(round);
+    const said = (...actions: Parameters<typeof press>[1][]) => {
+      for (const action of actions) press(round, action);
+      return round.status.value;
+    };
+    for (let i = 0; i < 6; i++) press(round, 'down');
+    expect(said('right', 'right')).toBe('Chemin');
+    expect(said('primary')).toBe('Chemin facile. Encore 4 grilles avant la prochaine surprise. Grille 2, à faire, sur la table.');
+    expect(said('left')).toBe('Grille 1, finie.');
+    expect(said('right', 'right', 'right', 'right')).toBe('Grille 5, fermée.');
+    for (let i = 0; i < 9; i++) press(round, 'down');
+    expect(round.status.value).toBe('Fermer');
+  });
+
   it('opens three grids ahead on the path, and no more', () => {
     const round = open();
     const stone = (index: number) => {
