@@ -310,9 +310,10 @@ Twenty Thousand Leagues. Stories told in 100 rounds, before then after: Treasure
 49 % and quick fan 78 then 73 % (400 rounds); Twenty Thousand Leagues, 73 then 64 %, 93 then 95 %, 36 then 32 %, 71 then 79 %. Calm stays at 100 %. All the tables
 stay inside the limits, and no ball stops.
 
-**After the ends of the pier of Treasure Island got a body, 24 December 2026** (m): until then a ball could sink into them. The right part of the pier ends at 30° instead
-of 18°, so that no pocket holds a ball beside the new end. Stories told in 80 rounds, before then after: classic child 74 then 73 %, classic adult 99 then 94 %, quick
-adult 48 then 46 %, quick fan 74 then 76 %; calm stays at 100 %. The table stays inside the limits, and no ball stops. `through.test.ts` shoots at both ends of every arc of every table.
+**After the ends of the pier of Treasure Island got a body, 24 December 2026** (m): until then a plain launch at 40 to 50 % of the pull sent the ball straight to the
+right end of the pier, and at most of these strengths it sank into it. The right part of the pier ends at 30° instead of 18°, so that no pocket holds a ball beside the new
+end. Stories told with the same seeds, before then after: classic adult 92.3 then 91.9 % (800 rounds), classic child 69.8 then 69.0 % (400 rounds). The table stays inside
+the limits, and no ball stops. `through.test.ts` shoots at both ends of every arc of every table.
 
 **What it does not prove.** That a table is fun, that a real child plays like the robot, that a phone is fast enough. The numbers compare tables with each other: a
 table that a robot tells half as often as the others needs an easier step before anybody plays it.
