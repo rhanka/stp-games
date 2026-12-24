@@ -14,9 +14,12 @@ import type { Lane, Pace } from './rules';
  * - `shades`: carpets that fly along the row, over a ground that burns: their shadow goes on, and the hero follows it. `hot`: seconds that
  *   one can stay in the sun. Three rows: a wall with one passage, a row to walk along, a wall with its passage somewhere else. `cells`: the passages. `tumbles`: a light ball that bounces
  *   from one side to the other and strikes only where it lands. `mirrors`: a burning spot that goes over all the columns, one after the other.
+ * - `gutters`: a wall with one passage, a gutter that carries the hero sideways, open at its end, and a wall with a passage before that end; `cells`: the
+ *   passages, `hot`: seconds of one column. `signs`: four slabs that light one after the other, on the beat of the music: only a lit one carries. `warn`: how
+ *   long it pales. `sheets`: washing over three columns that swells, then falls.
  * - `jets`: holes that boil, then spout. `leaps`: a fish over four columns of a river. `bridges`: two drawbridges, one up when the other is down.
  */
-export type TrapKind = 'gates' | 'pads' | 'rollers' | 'slants' | 'gusts' | 'waves' | 'cranes' | 'jets' | 'leaps' | 'bridges' | 'shades' | 'tumbles' | 'mirrors';
+export type TrapKind = 'gates' | 'pads' | 'rollers' | 'slants' | 'gusts' | 'waves' | 'cranes' | 'jets' | 'leaps' | 'bridges' | 'shades' | 'tumbles' | 'mirrors' | 'gutters' | 'signs' | 'sheets';
 
 export interface TrapCell {
   /** -1 for the whole row. */
@@ -87,6 +90,13 @@ export function spotAt(trap: Trap, time: number): { column: number; size: number
   return since > last + hot ? null : { column: column + way * (cells.length - 1) * Math.min(1, Math.max(0, (since - hot / 2) / last)), size: 1 };
 }
 
+/** What one sees of a slab: `lit` from 0 to 1, less and less while it pales; `soon` from 0 to 1 before it lights. */
+export function slabAt(trap: Trap, { dive }: { dive: { period: number; at: number; under?: number } | null }, time: number): { lit: number; soon: number } {
+  const since = sinceStart(trap, dive!.at, time);
+  const left = trap.period - dive!.under! - since;
+  return { lit: Math.min(1, Math.max(0, left / trap.warn)), soon: Math.max(0, 1 - (trap.period - since) / trap.warn) };
+}
+
 export interface TrapInit {
   pace: Pace;
   haste: number;
@@ -94,14 +104,23 @@ export interface TrapInit {
   level: number;
   /** Met for the first time. */
   gentle: boolean;
+  /** Two ideas of the world at a time. */
+  far?: boolean;
 }
+
+/** Rows with a wall that has passages, and what is between them. */
+export const isWalled = (trap: Trap | undefined): trap is Trap => trap?.kind === 'shades' || trap?.kind === 'gutters';
+/** Columns per second of a gutter. */
+export const flowOf = ({ way, hot }: Trap): number => way / hot;
+/** One beat of `STEADY` music, before the haste of the town: 64 of them are the cycle. */
+const BEAT = 0.375;
 
 const COLUMNS = 9;
 /** What an item is moved by, so that its column is its place at the time 0. */
-const OFF = 3;
+export const OFF = 3;
 const COLUMN_LIST = Array.from({ length: COLUMNS }, (_, column) => column);
 
-export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, level, gentle }: TrapInit): Lane[] {
+export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, level, gentle, far = false }: TrapInit): Lane[] {
   const slow = gentle || pace === 'calme';
   const lively = pace === 'vif';
   const way = random() < 0.5 ? 1 : -1;
@@ -222,6 +241,35 @@ export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, le
       const step = period / 2 / (COLUMNS - 1) * 0.9;
       const at = moment(period);
       return [lane({ trap: trap({ period, hot: step + 0.1, warn: 1.4, strikes: true, way, cells: COLUMN_LIST.map((i) => ({ column: way > 0 ? i : COLUMNS - 1 - i, at: at + (i * step) / haste })) }) })];
+    }
+    case 'gutters': {
+      const flow = trap({ period: 6, hot: slow ? 0.8 : 0.45, way });
+      const away = gentle ? 3 : 4 + randomInt(random, 2);
+      const first = 1 + randomInt(random, COLUMNS - 2 - away);
+      const [from, to] = way > 0 ? [first, first + away] : [first + away, first];
+      const passage = (column: number, next: number) => lane({ trap: { ...flow, cells: [column, next].map((column) => ({ column, at: 0 })) } });
+      const gutter = lane({ kind: 'stream', items: [{ at: first + away / 2 + OFF, size: away + 1, cargo: 0, dive: null }], trap: flow });
+      // Further on, one leaves the gutter for a slab that is lit.
+      return [passage(from, from + way), gutter, far ? makeTrap(random, 'signs', { pace, haste, level: 0, gentle: false })[0] : passage(to, to - way)];
+    }
+    case 'signs': {
+      const step = (slow ? 4 : 2) * BEAT;
+      const start = randomInt(random, 4) * 4 * BEAT;
+      // Two of them are lit at any time. A second row goes one step after the first.
+      return Array.from({ length: gentle ? 1 : 1 + Math.round(level * random()) }, (_, row) => lane({
+        kind: 'stream', trap: trap({ period: 4 * step, warn: (slow ? 2 : 1) * BEAT, way }),
+        items: [0, 1, 2, 3].map((i) => ({
+          at: (way > 0 ? 1 + 2 * i : 7 - 2 * i) + OFF, size: 2, cargo: 0 as const, dive: { period: (4 * step) / haste, at: (start + (i + row) * step) / haste, under: (2 * step) / haste },
+        })),
+      }));
+    }
+    case 'sheets': {
+      const places = some(gentle ? 1 : slow ? 2 : 3, [1, 4, 7]);
+      const start = randomInt(random, 4);
+      return [lane({ trap: trap({
+        period: 16 * BEAT, hot: 2 * BEAT, warn: 4 * BEAT, strikes: true,
+        cells: places.flatMap((place, i) => [-1, 0, 1].map((side) => ({ column: place + side, at: ((start + i * (slow ? 2 : 1)) * 4 * BEAT) / haste }))),
+      }) })];
     }
     case 'bridges': {
       const period = slow ? 8 : 6;

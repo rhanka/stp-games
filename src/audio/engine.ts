@@ -1,10 +1,11 @@
 /** Plays music and effects that it is given: worlds, one at a time, and short sounds over them. */
 import { createMixer, CUT, type Held, PAUSE } from './mixer';
-import { createPlayer, notesOf, type Player } from './player';
+import { type Beat, createPlayer, notesOf, type Player, type Pulse } from './player';
 import { createSamples, type Effect, inSlices } from './samples';
 import { type Figure, tonicOf, type World } from './score';
 
 export type { Effect } from './samples';
+export type { Beat, Pulse } from './player';
 export type { Figure, World } from './score';
 
 /** The effects of the end of a round without any music: `win`, and `end` for the others. */
@@ -25,6 +26,10 @@ export interface Engine<Name extends string = string, Id extends string = string
   open(world: Id): void;
   /** From 0 to 1: how lively the music is. */
   setTension(tension: number): void;
+  /** The clock that the music follows, now and in the next worlds. Null: none. */
+  setPulse(pulse: Pulse | null): void;
+  /** The beat of the music that is heard now, or null. */
+  readonly beat: Beat | null;
   go(): void;
   /** A short fade, or a cut when the page itself is leaving, then silence. No timer is left running, and the music keeps its place for the next `go`. */
   rest(cut?: boolean): void;
@@ -63,11 +68,13 @@ export function createEngine<Name extends string, Id extends string, Long extend
   let opening: object | null = null; // the last call of `open`, while its sounds are being made
   let going = false;
   let tension = 0;
+  let pulse: Pulse | null = null;
   let tonic = 0;
 
   const apply = () => {
     if (!player) return;
     player.tension = tension;
+    player.pulse = pulse;
     if (going) player.go();
   };
   const letGo = () => {
@@ -128,6 +135,13 @@ export function createEngine<Name extends string, Id extends string, Long extend
     setTension(next) {
       tension = Math.min(1, Math.max(0, next || 0));
       apply();
+    },
+    setPulse(next) {
+      pulse = next;
+      if (player) player.pulse = next;
+    },
+    get beat() {
+      return player?.heard ?? null;
     },
     go() {
       going = true;

@@ -50,7 +50,7 @@ small tune, so that a long rally is not one note repeated.
 | --- | --- | --- |
 | Échecs, Dames | Jardin d’hiver | A piece set down, taken, promoted; a square where nothing can start |
 | Aligne 4 | Jardin d’hiver | A disc that lands in its cell |
-| Petit Saut | Saute-ruisseau, la danse; Poudreuse in the village, Le boogie du trésor at the harbour, Poussière rouge in the valley, La fanfare des lampions at the market, Sable et lianes in the desert | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
+| Petit Saut | Saute-ruisseau, la danse; Poudreuse in the village, Le boogie du trésor at the harbour, Poussière rouge in the valley, La fanfare des lampions at the market, Sable et lianes in the desert, Les néons on the roofs, set on the beat of the signs | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
 | Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back; in Le Tour du monde en 80 jours, the whistle of the train and the gong; in L’Odyssée, the winds that come out of their bag, and the water when the ship has put its ball down; in Les Neuf Mondes, the iron of the anvil and the water when a coil of the serpent is pushed back |
 | Reversi | Jardin d’hiver | A disc set down, with those that it turns |
 | Dix par boîte | La petite horloge | Marbles or a box put down, something taken back or a box opened, ten marbles packed, the right number, a wrong one or a touch refused |
@@ -143,6 +143,24 @@ a modern edition or a recording, and give its title, composer and dates in the t
   off and the effects on, two short effects take their place.
 - A round stopped by the educational mode, or left, fades out.
 - An update of the app waits for the catalogue: it never cuts a round, nor its music.
+
+## A game on the beat
+
+Things of a game can act on the beat of its music. The game leads, and the music follows: the rules never read the music.
+
+- The game counts beats on its own clock, at the tempo of its music, and gives them in `pulse` (`tempo`, and `now()` in beats). With the sound off, after a
+  pause or on a slow device, the same seed gives the same round.
+- The music starts, and goes on after a pause, with the next beat of the game, at the same place in the bar. Then each beat is at most 3% longer or shorter, to
+  stay with the game. A gap of more than 0.15 beat comes from a page that was stuck: the music jumps once. With a `pulse`, the tension no longer changes the tempo.
+- A clock that is not a number, or a tempo that is not between half and twice that of the music, is not followed: the music goes on at its own tempo.
+- The time that the device takes to be heard is counted, as the browser gives it (`outputLatency`, else `baseLatency`).
+- `ctx.beat?.()` says which beat is heard now, for a drawing only: a light that beats, a sign that sways. It is null when no music is heard, so the drawing
+  has its own way without it.
+
+Measured on 24 December 2026, Chromium without a screen on a computer, Les néons at 150: the median from the picture that shows a beat to
+the sound of that beat is 4 to 7 ms, also with the processor slowed 4 times and after pauses. When the page is blocked (250 ms each 2 s, 700 ms each 4 s), the music is on
+the nearest beat again at the next one, and on the beat of the bar at its next bar: until then it can be one beat away. Not measured: a real phone, a real loudspeaker, Bluetooth, which
+adds a delay that browsers do not always tell.
 
 ## When it is heard
 

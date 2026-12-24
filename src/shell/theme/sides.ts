@@ -12,7 +12,7 @@ const BLUE: Pair = ['#5aa7e0', '#4a90c6'];
 const ORANGE: Pair = ['#f7a64a', '#b8650f'];
 /** The dark side starts. */
 const DARK_FIRST: readonly [Pair, Pair] = [WOOD[1], WOOD[0]];
-const SIDES: Readonly<Record<string, readonly [Pair, Pair]>> = { echecs: WOOD, dames: WOOD, reversi: DARK_FIRST, 'aligne-4': [RED, YELLOW], moulin: DARK_FIRST, renard: [['#f59a5a', '#dc6420'], ['#fafcff', '#c9d6e4']] };
+const SIDES: Readonly<Record<string, readonly [Pair, Pair]>> = { echecs: WOOD, dames: WOOD, reversi: DARK_FIRST, 'aligne-4': [RED, YELLOW], moulin: DARK_FIRST, renard: [['#f59a5a', '#dc6420'], ['#fafcff', '#c9d6e4']], mare: [['#7ed07f', '#3f9a48'], ['#ff9a5e', '#e2622a']] };
 
 /** A game without pieces of two colours, such as `paires`, has the general ones. */
 export const sidesOf = (id: string) => (Object.hasOwn(SIDES, id) ? SIDES[id] : [BLUE, ORANGE] as const);
