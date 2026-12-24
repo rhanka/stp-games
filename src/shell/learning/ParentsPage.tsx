@@ -6,28 +6,21 @@ import { useHold } from '../hold';
 import { LanguageChoice } from '../LanguageChoice';
 import { LimitsPage } from '../limits/LimitsPage';
 import { LimitsPanel } from '../limits/LimitsPanel';
-import { catalogueHref, parentsHref } from '../router';
+import { catalogueHref } from '../router';
 import { texts as startTexts } from '../startTexts';
 import { CHOICES, inMinutes, isCode, onDay, REAL_ROUND, type Amount, type Settings } from './minutes';
+import { forgetAnswer, wasAnswered } from './openSettings';
 import { learning } from './store';
 import { t } from './texts';
 import { GiveMinutes, Unlock } from './Unlock';
 
-/** Set when an adult has just answered elsewhere, for the next opening of the page only. */
-let answered = false;
-
-export function openSettings() {
-  answered = true;
-  location.hash = parentsHref;
-}
-
 /** The settings, behind the question for adults. Leaving the page closes them. `waited`: this page replaces the one that waits for its script. */
 export function ParentsPage({ games, waited = false }: { games: readonly GameCard[]; waited?: boolean }) {
   useHold();
-  const [open, setOpen] = useState(() => answered);
+  const [open, setOpen] = useState(wasAnswered);
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    answered = false;
+    forgetAnswer();
     // The link that could have the focus is gone. The settings, once open, place their own.
     if (waited && !open) title.current?.focus();
   }, []);

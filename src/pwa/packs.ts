@@ -58,6 +58,9 @@ export function findCore(bundle: Bundle): Set<string> {
  */
 export const findRest = (bundle: Bundle): string[] => [...reach(bundle, startingWith(bundle, '/src/shell/rest.ts'), false, findCore(bundle))];
 
+/** The page of the settings for the parents, beside the rest of the shell: the page asks for it when it is opened. What guards a child is never in it. */
+export const findParents = (bundle: Bundle): string[] => [...reach(bundle, startingWith(bundle, '/src/shell/learning/ParentsPage.tsx'), false, findShell(bundle))];
+
 /** The shares of the list that says where the code of each game is, in order: src/shell/build/code.ts. A game needs its own only. */
 export const findCode = (bundle: Bundle): string[] => {
   const found: string[] = [];
@@ -269,7 +272,7 @@ const KB = 1000;
  * too, and `music` one piece, which only the rounds that play it ask for. `part` is what one choice of a game adds to it, or what it loads later. The texts of a game made of parts, and
  * those of its parts, count in one language.
  */
-export const LIMITS = { core: 130 * KB, cards: 30 * KB, lists: 40 * KB, code: 5 * KB, rest: 30 * KB, scene: 20 * KB, cities: 12 * KB, sound: 14 * KB, music: 2.5 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
+export const LIMITS = { core: 130 * KB, cards: 30 * KB, lists: 40 * KB, code: 5 * KB, rest: 30 * KB, parents: 5 * KB, scene: 20 * KB, cities: 12 * KB, sound: 14 * KB, music: 2.5 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
 
 /**
  * The small games with a limit of their own, in bytes: the only place to declare one, with its reason. They stay kept offline with the app.
@@ -305,6 +308,8 @@ export interface Parted {
   cards?: readonly string[];
   shares?: readonly string[];
   code?: readonly string[];
+  /** The page of the settings: findParents. */
+  parents?: readonly string[];
 }
 
 /**
@@ -315,7 +320,7 @@ export function checkBudgets(
   core: number, games: readonly GameWeight[], packs: ReadonlyMap<string, readonly string[]>, sizes: ReadonlyMap<string, number>, later: readonly string[] = [],
   scene: readonly string[] = [], parts: ReadonlyMap<string, readonly string[]> = new Map(), sound: readonly string[] = [],
   music: ReadonlyMap<string, readonly string[]> = new Map(), cities: readonly string[] = [], laters: ReadonlyMap<string, readonly string[]> = new Map(), stories: ReadonlyMap<string, Language> = new Map(),
-  painter: readonly string[] = [], rest: readonly string[] = [], { cards = [], shares = [], code = [] }: Parted = {},
+  painter: readonly string[] = [], rest: readonly string[] = [], { cards = [], shares = [], code = [], parents = [] }: Parted = {},
 ): string {
   const wrong: string[] = [];
   const sizeOf = (path: string) => sizeIn(sizes, path);
@@ -334,7 +339,7 @@ export function checkBudgets(
   }));
   const all = [...lists.values()].flat();
   const shared = new Set(all.filter((path, index) => all.indexOf(path) !== index));
-  const table = [line('core', core, LIMITS.core), ...(rest.length > 0 ? [line('rest of the shell', sum(rest), LIMITS.rest)] : []), line('3D part', sum(scene), LIMITS.scene), ...(cities.length > 0 ? [line('cities', sum(cities), LIMITS.cities)] : []), line('sound', sum(sound), LIMITS.sound), ...[...music].map(([name, files]) => line(`  music, ${name}`, sum(files), LIMITS.music)), line('pictures', sum(later))];
+  const table = [line('core', core, LIMITS.core), ...(rest.length > 0 ? [line('rest of the shell', sum(rest), LIMITS.rest)] : []), ...(parents.length > 0 ? [line('page of the parents', sum(parents), LIMITS.parents)] : []), line('3D part', sum(scene), LIMITS.scene), ...(cities.length > 0 ? [line('cities', sum(cities), LIMITS.cities)] : []), line('sound', sum(sound), LIMITS.sound), ...[...music].map(([name, files]) => line(`  music, ${name}`, sum(files), LIMITS.music)), line('pictures', sum(later.filter((path) => !parents.includes(path))))];
   // What grows with the number of games, and that no page waits for: the core must not.
   if (cards.length > 0) table.push(line('cards of all the games', Math.max(...cards.map(sizeOf)), LIMITS.cards));
   if (shares.length > 0) table.push(line(`lists of files, ${shares.length} in all`, sum(shares), LIMITS.lists));

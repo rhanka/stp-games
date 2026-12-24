@@ -18,7 +18,8 @@ vi.mock('../GameCanvas', () => ({
 
 installPage();
 const { learning } = await import('../learning/store');
-const { ParentsPage, openSettings } = await import('../learning/ParentsPage');
+const { ParentsPage } = await import('../learning/ParentsPage');
+const { openSettings } = await import('../learning/openSettings');
 const { GamePage } = await import('../GamePage');
 const { QuietNow } = await import('./TimeText');
 const { Shelf } = await import('../catalogue/Shelf');

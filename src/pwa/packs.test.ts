@@ -183,6 +183,10 @@ it('accepts a size at the limit and stops the build above it', () => {
   for (const line of ['pictures 7.0 kB', 'shared by several games 3.0 kB', 'a (light) 4.0 / 40 kB, 1.0 of its own', 'b (large) 5.0 / 8000 kB, 2.0 of its own', 'all the games, once 6.0 kB']) {
     expect(table.split('\n')).toContain(line);
   }
+  // The page of the settings has its own line: its files, which come as the pictures do, are not counted with them.
+  const page = checkBudgets(1, games, both, new Map([['s', 1], ['a', 1], ['b', 1], ['p', 7000], ['q', 2000]]), ['p', 'q'], [], new Map(), [], new Map(), [], new Map(), new Map(), [], [], { parents: ['q'] }).replace(/ +/g, ' ');
+  expect(page).toContain('\npage of the parents 2.0 / 5 kB\n');
+  expect(page).toContain('\npictures 7.0 kB\n');
   expect(() => checkBudgets(1, games, both, new Map([['s', 1], ['a', 1]]))).toThrow('The size of b');
   expect(() => checkBudgets(1, games, both, new Map([['s', LIMITS.light], ['a', 1], ['b', 1]]))).toThrow('a (light)');
   expect(() => checkBudgets(1, [{ id: 'b', weight: 'large' }], new Map([['b', ['1', '2', '3', '4', '5']]]), new Map(['1', '2', '3', '4', '5'].map((name) => [name, LIMITS.file])))).toThrow('b (large)');

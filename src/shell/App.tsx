@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { canInstall, install, needsManualInstall } from '../pwa/install';
 import { applyUpdate, updateReady } from '../pwa/update';
 import { versionLine } from '../pwa/version';
@@ -16,6 +16,7 @@ import { Shelf } from './catalogue/Shelf';
 import { texts } from './catalogue/texts';
 import { Button } from './components';
 import { MinutesLeft } from './learning/MinutesText';
+import { forgetAnswer } from './learning/openSettings';
 import { t } from './learning/texts';
 import { QuietNow } from './limits/TimeText';
 import { useOpenings, waitOf } from './limits/Wait';
@@ -24,7 +25,7 @@ import { GameEntry } from './loading/GameEntry';
 import { KeptGames } from './loading/KeptGames';
 import { Reload } from './loading/Progress';
 import { texts as loadingTexts } from './loading/texts';
-import { loadRest, rest } from './loadRest';
+import { loadParents, parents } from './loadRest';
 import { texts as pageTexts } from './pageTexts';
 import { catalogueHref, gameHref, parentsHref, route, searchHref } from './router';
 import { texts as startTexts } from './startTexts';
@@ -149,11 +150,13 @@ function Catalogue({ games, outline, version }: AppProps) {
   );
 }
 
-/** Its script comes after the first page. */
+/** Its script comes when it is opened. */
 function Parents({ games }: Pick<AppProps, 'games'>) {
-  const waited = useRef(rest.peek() === null);
-  if (rest.value) return <rest.value.ParentsPage games={games} waited={waited.current} />;
-  return <Awaited load={loadRest}><Back /></Awaited>;
+  const waited = useRef(parents.peek() === null);
+  // An answer opens the settings once, even when their script has not come.
+  useEffect(() => forgetAnswer, []);
+  if (parents.value) return <parents.value.ParentsPage games={games} waited={waited.current} />;
+  return <Awaited load={loadParents}><Back /></Awaited>;
 }
 
 const Back = () => <p><a class="back" href={catalogueHref}>{startTexts.back}</a></p>;

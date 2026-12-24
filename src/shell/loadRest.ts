@@ -1,15 +1,16 @@
-import { signal } from '@preact/signals';
+import { signal, type Signal } from '@preact/signals';
 import { insist } from '../pwa/update';
 
-/** What rest.ts holds, once it is there. It then stays, as long as the page. */
-export const rest = signal<typeof import('./rest') | null>(null);
-
-let coming: Promise<void> | undefined;
-
-/** Two callers share one request. A failure can be tried again. */
-export function loadRest(): Promise<void> {
-  return coming ??= insist(() => import('./rest')).then((module) => { rest.value = module; }, (error: unknown) => {
+/** What a script holds, once it is there: it then stays, as long as the page. Two callers share one request. A failure can be tried again. */
+function script<T>(ask: () => Promise<T>): [Signal<T | null>, () => Promise<void>] {
+  const here = signal<T | null>(null);
+  let coming: Promise<void> | undefined;
+  return [here, () => coming ??= insist(ask).then((module) => { here.value = module; }, (error: unknown) => {
     coming = undefined;
     throw error;
-  });
+  })];
 }
+
+export const [rest, loadRest] = script(() => import('./rest'));
+/** The page of the settings, once a parent opens it: the only one that needs its script. What guards a child is in the rest of the shell. */
+export const [parents, loadParents] = script(() => import('./learning/ParentsPage'));

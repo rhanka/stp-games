@@ -12,7 +12,7 @@ import { levelOf } from '../limits/limits';
 import { t as limitTexts } from '../limits/texts';
 import { catalogueHref, gameHref } from '../router';
 import { texts as startTexts } from '../startTexts';
-import { openSettings } from './ParentsPage';
+import { openSettings } from './openSettings';
 import { learning } from './store';
 import { t } from './texts';
 import { GiveMinutes, Unlock } from './Unlock';
