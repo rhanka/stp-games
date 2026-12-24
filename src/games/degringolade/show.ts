@@ -379,9 +379,9 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     if (i === seat && !kart.air) {
       // Our own: a light under it, that goes past its sides, so that the eye finds it at once in the pack.
       const [red, green, blue] = hex(LOOKS[kart.pilot].tail);
-      r3.halo(0, 0.06, 0.2, 5.4, [red, green, blue, wet ? 0.95 : 0.34], true);
+      if (kart.wet <= 0) r3.halo(0, 0.06, 0.2, 5.4, [red, green, blue, wet ? 0.95 : 0.34], true);
     }
-    markRoad(r3, 2.6, 3.7, NIGHT, kart.air ? 0.35 : 0.65);
+    if (kart.wet <= 0) markRoad(r3, 2.6, 3.7, NIGHT, kart.air ? 0.35 : 0.65);
     r3.translate(0, kart.y, 0);
     r3.rotateY(-pose.nose - Math.atan2(kart.vd, Math.max(8, kart.vs)) - (calm ? 0 : pose.whirl));
     r3.scale(SIZE);
