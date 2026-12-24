@@ -114,9 +114,11 @@ export const TURN: Record<Direction, number> = { up: Math.PI / 2, left: Math.PI,
 type Scenery = 'all' | 'half' | 'edge';
 
 interface Built {
-  prop: Prop;
-  seen: Seen;
   model: Model;
+  /** The big pixels, when it flies: it turns over, and shows the cubes that nobody sees on the ground. */
+  toy: Model | null;
+  /** For a crowded row of a full screen on a slow device: without its small spots. */
+  plain: Model | null;
   /** For the far rows, then for all of them under a flight. */
   lean: Model;
   high: Model;
@@ -151,26 +153,29 @@ const cartKey = (size: number, kind: Kind, belt: boolean) => size * 100 + kind *
 const floatKey = (size: number, dives: boolean) => size * 100 + (dives ? 1 : 0);
 const KIND_LIST: readonly Kind[] = [1, 2, 3];
 
-function buildModels(data: WorldData, look: Look, hero: HeroId, hat: HatId | null): Models {
+/** All of them before the round: none is made while it goes on, when a picture would be late. `full`: the round can fill the screen of a phone. */
+function buildModels(data: WorldData, look: Look, hero: HeroId, hat: HatId | null, full: boolean): Models {
   /** The camera stands in front of the things, and above them. Only what goes both ways is turned around. */
-  const make = (prop: Prop, seen: Seen = 'front'): Built => {
+  const make = (prop: Prop, seen: Seen = 'front', flies = false): Built => {
     const model = build(prop, look, seen);
     const lean = buildFar(prop, look, model);
     const high = buildFar(prop, look, model, true);
     // A pool of light is one more disc.
     const pool = prop.glow ? 60 : 0;
-    return { prop, seen, model, lean, high, weights: [weightOf(model) + pool, weightOf(lean) + pool, weightOf(high) + pool], shade: prop.shade, glow: prop.glow ?? 0 };
+    const toy = flies && look === 'pixels' ? build(prop, look) : null;
+    const plain = full ? buildPlain(prop, seen) : null;
+    return { model, toy, plain, lean, high, weights: [weightOf(model) + pool, weightOf(lean) + pool, weightOf(high) + pool], shade: prop.shade, glow: prop.glow ?? 0 };
   };
   const carts = new Map<number, Built>();
   const floats = new Map<number, Built>();
   for (const belt of data.course.belts ? [false, true] : [false]) {
-    for (const size of CART_SIZES) for (const kind of KIND_LIST) carts.set(cartKey(size, kind, belt), make(data.cart(size, kind, belt), 'above'));
+    for (const size of CART_SIZES) for (const kind of KIND_LIST) carts.set(cartKey(size, kind, belt), make(data.cart(size, kind, belt), 'above', true));
   }
   for (const dives of data.course.dives ? [false, true] : [false]) {
     for (const size of LOG_SIZES) floats.set(floatKey(size, dives), make(data.float(size, dives), 'above'));
   }
   return {
-    blocks: { 1: make(data.blocks[1]), 2: make(data.blocks[2]), 3: make(data.blocks[3]) },
+    blocks: { 1: make(data.blocks[1], 'front', true), 2: make(data.blocks[2], 'front', true), 3: make(data.blocks[3], 'front', true) },
     carts,
     floats,
     decor: data.decor.map((prop) => make(prop)),
@@ -259,7 +264,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   });
   let camera = cameraFor();
   lift();
-  const models = buildModels(data, look, hero, hat);
+  const models = buildModels(data, look, hero, hat, full);
   const pose = createPose();
   const wings = createPose();
   const { sun } = data.light;
@@ -307,21 +312,9 @@ export function createView3D(world: World, init: ViewInit): View3D {
     }
     return models.giant;
   };
-  /** The cubes that fly turn over: they need the ones that nobody sees on the ground. Made when the first one goes. */
-  const toys = new Map<Built, Model>();
-  const inTheAir = (built: Built, near: boolean): Model => {
-    if (!cubes) return near ? built.lean : built.high;
-    let toy = toys.get(built);
-    if (!toy) {
-      toys.set(built, (toy = build(built.prop, look)));
-      paint(toy, tones.colorOf);
-    }
-    return toy;
-  };
+  const inTheAir = ({ toy, lean, high }: Built, near: boolean): Model => toy ?? (near ? lean : high);
   const useTheme = (next: Theme) => {
     theme = next;
-    toys.clear();
-    plains.clear();
     tones = createTones(data, next, cubes);
     dark = mix(tones.bank, BLACK, 0.62);
     const { meadow, special } = tones.ground;
@@ -331,8 +324,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
     };
     const { blocks, carts, floats, decor, sides, behind, far, spring, lantern, flyer, traps, wall } = models;
     const all = [...Object.values(blocks), ...carts.values(), ...floats.values(), ...decor, ...sides, ...behind, ...far, lantern, spring, ...Object.values(traps), ...(wall ? [wall] : [])];
-    for (const { model, lean, high } of all) {
+    for (const { model, toy, plain, lean, high } of all) {
       paint(model, tones.colorOf);
+      if (toy) paint(toy, tones.colorOf);
+      if (plain) paint(plain, tones.colorOf);
       if (lean !== model) paint(lean, tones.colorOf);
       if (high !== model) paint(high, tones.colorOf);
     }
@@ -380,7 +375,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const shows = (x: number, z: number, wide = 1, tall = 0): boolean => {
     if (!filled()) return true;
     projectWith(toScreen, camera.views[0].area, x, 0, z, point);
-    const reach = (wide / 2 + 0.3) * UNIT;
+    const reach = (wide / 2 + 0.6) * UNIT;
     return point[0] > edges.left - reach && point[0] < edges.right + reach && point[1] > edges.top - reach && point[1] < edges.bottom + reach + tall * UNIT * 0.55;
   };
 
@@ -401,15 +396,6 @@ export function createView3D(world: World, init: ViewInit): View3D {
     }
   };
 
-  const plains = new Map<Built, Model>();
-  const plainOf = (built: Built): Model => {
-    let plain = plains.get(built);
-    if (!plain) {
-      plains.set(built, (plain = buildPlain(built.prop, built.seen)));
-      paint(plain, tones.colorOf);
-    }
-    return plain;
-  };
   /**
    * On a full screen, a slow device draws the crowded rows without the small spots of their things. A row is judged once, alone and before it is seen: it never
    * changes under the eyes of the player.
@@ -423,13 +409,13 @@ export function createView3D(world: World, init: ViewInit): View3D {
   };
 
   const put = (r3: Renderer3D, built: Built, x: number, y: number, z: number, turned = false, raised = 0) => {
-    const { model, lean, high, shade, glow } = built;
+    const { model, plain, lean, high, shade, glow } = built;
     if (!shows(x, z, Math.max(shade[0], 2 * glow), shade[2])) return;
     drawFoot(r3, shade, glow, x, y, z);
     r3.push();
     r3.translate(x, y + raised, z);
     if (turned) r3.rotateY(Math.PI);
-    drawModel(r3, isPlain(-z) ? plainOf(built) : above || -z > distant ? high : -z > detailed ? lean : model);
+    drawModel(r3, plain && isPlain(-z) ? plain : above || -z > distant ? high : -z > detailed ? lean : model);
     r3.pop();
   };
 
