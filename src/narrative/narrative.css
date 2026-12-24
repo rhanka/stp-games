@@ -1027,11 +1027,22 @@
     width: calc(36vw - .75rem);
   }
 
-  /* Two lines, whatever they hold: the picture ends above them (FOOT in picture.ts). The places and the bag scroll, each in its own line. */
+  /* Two lines: the places, then the weathers with the bag. The picture ends above them (Panel.tsx measures them). The places and the bag scroll, each in its own line. */
   .n-foot {
-    grid-template-columns: minmax(0, 1fr);
-    gap: .125rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .125rem .5rem;
     padding-block: .25rem max(.375rem, env(safe-area-inset-bottom));
+  }
+
+  .n-places {
+    flex: 0 0 100%;
+    order: -1;
+  }
+
+  .n-row {
+    flex: 1;
+    min-width: 0;
   }
 
   .n-places,
@@ -1050,5 +1061,17 @@
     width: calc(36vw - 1.5rem);
     max-height: calc(100dvh - 4.75rem);
     translate: none;
+  }
+}
+
+/* The same with words twice as large: one line that scrolls, or nothing would be left for the picture. */
+@media (max-height: 16em) and (min-aspect-ratio: 6/5) {
+  .n-foot {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .n-foot > * {
+    flex: none;
   }
 }

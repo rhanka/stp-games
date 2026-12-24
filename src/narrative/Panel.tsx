@@ -44,6 +44,20 @@ function Panel({ table, act }: Props) {
     opener.current = null;
     if (id) [...(root.current?.querySelectorAll<HTMLElement>('button') ?? [])].find((button) => button.dataset?.id === id)?.focus();
   }, [opened]);
+  // The picture ends above the foot, whatever the foot holds and however large its words are.
+  const waits = table.waits.value;
+  useLayoutEffect(() => {
+    const foot = root.current?.querySelector('.n-foot');
+    const bar = document.querySelector('.play-bar');
+    if (!foot || !bar || !globalThis.ResizeObserver) return;
+    const watch = new ResizeObserver(() => {
+      const { top, height } = root.current!.getBoundingClientRect();
+      table.measured((bar.getBoundingClientRect().bottom - top) / height, (foot.getBoundingClientRect().top - top) / height);
+    });
+    watch.observe(foot);
+    watch.observe(bar);
+    return () => watch.disconnect();
+  }, [ended.value, waits]);
   // A new text is read from its first line, whatever button was pressed under it.
   const read = useRef(-1);
   const { turn } = table.said.value;
@@ -87,7 +101,6 @@ function Panel({ table, act }: Props) {
     controls[(at + step + controls.length) % controls.length]?.focus();
   };
 
-  const waits = table.waits.value;
   if (waits) {
     return (
       <div class="n-panel n-coming" style={table.colours} data-own-keys>

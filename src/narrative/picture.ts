@@ -26,15 +26,11 @@ export const BESIDE = 0.36;
 /** A small phone on its side: the texts of the place are beside the picture too. The same words as in narrative.css. */
 export const LITTLE = '(max-height: 27em) and (min-aspect-ratio: 6/5)';
 
-/** CSS px on such a phone: under the bar of the page, and the foot of two lines, the places then the bag. The same foot as in narrative.css. */
-const [BAR, FOOT] = [62, 118];
-
-/** On such a phone, whose box has `unit` units for one CSS px: all that is touched lies between the bar and the foot, beside the texts. */
-export function frameAbove({ width, height }: { width: number; height: number }, unit: number): Frame {
+/** On such a phone, all that is touched lies beside the texts, between the bar of the page and the foot: `from` and `to` are shares of the height. */
+export function frameAbove({ width, height }: { width: number; height: number }, [from, to]: readonly [number, number]): Frame {
   const wide = width * (1 - BESIDE);
-  const zoom = Math.min(wide / SAFE.width, (height - (BAR + FOOT) * unit) / SAFE.height);
-  // What is touched is in the middle of its room.
-  return { zoom, left: (wide - VIEW.width * zoom) / 2, top: (height + (BAR - FOOT) * unit) / 2 - (SAFE.y + SAFE.height / 2) * zoom };
+  const zoom = Math.max(0.3, Math.min(wide / SAFE.width, ((to - from) * height) / SAFE.height));
+  return { zoom, left: (wide - VIEW.width * zoom) / 2, top: ((from + to) * height) / 2 - (SAFE.y + SAFE.height / 2) * zoom };
 }
 
 /** The outline of what is touched, in the same box. */

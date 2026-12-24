@@ -186,17 +186,16 @@ it('stands beside the texts of the place on a small phone on its side, and nowhe
   };
   expect(fit()).toEqual(fieldIn(frameIn(shape)));
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === LITTLE }));
-  vi.stubGlobal('innerHeight', 360);
   try {
-    expect(fit()).toEqual(fieldIn(frameAbove(shape, 240 / 360)));
+    (game as typeof game & { table: Table }).table.measured(0.2, 0.6);
+    expect(fit()).toEqual(fieldIn(frameAbove(shape, [0.2, 0.6])));
   } finally {
-    vi.stubGlobal('innerHeight', undefined);
     vi.stubGlobal('matchMedia', undefined);
   }
 });
 
 it.each([[568, 320], [640, 320], [640, 360], [667, 375], [740, 360], [844, 390], [932, 430]])('keeps all that is touched between the bar and the foot at %i x %i', (width, height) => {
-  const { left, top, zoom } = frameAbove({ width, height }, 1);
+  const { left, top, zoom } = frameAbove({ width, height }, [62 / height, 1 - 118 / height]);
   expect(top + SAFE.y * zoom).toBeGreaterThanOrEqual(61.99);
   expect(top + (SAFE.y + SAFE.height) * zoom).toBeLessThanOrEqual(height - 117.99);
   expect(left + SAFE.x * zoom).toBeGreaterThanOrEqual(-0.01);
