@@ -152,11 +152,19 @@ export function mothPose(world: World, moth: Moth, reduced: boolean): MothPose {
 /** Whether a moth sleeps on, in its nest or by a flower: both views write it. One that is about to wake up is no longer safe. */
 export const sleepsOn = (world: World, moth: Moth): boolean => mothMode(world, moth) !== 'awake' && !stirring(world, moth);
 
-function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: MazeLayout): void {
+/** A moth asleep has its wings folded: it is drawn that much larger, to be found on a small screen. It is back to its size as they open. */
+const ASLEEP = 0.5;
+export const mothSize = (open: number): number => 1 + ASLEEP * (1 - open);
+/** In another look, those who hunt are never smaller than this on a phone: they decide the round. */
+export const HUNTER = 1.25;
+export const hunterSize = (open: number, grown: number): number => Math.max(mothSize(open), grown > 1 ? HUNTER : 1);
+
+function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: MazeLayout, grown: number): void {
   const { cell } = layout;
   const c = cellCentre(layout, moth.x, moth.y);
   ellipse(r, c.x + cell * 0.02, c.y + cell * 0.07, cell * 0.13, cell * 0.08, 0, p.shadow);
-  p.cast.moths[moth.kind].flat(new Pen(r, c.x, c.y, cell, HEADING[moth.heading]), p, mothPose(world, moth, r.reducedMotion));
+  const pose = mothPose(world, moth, r.reducedMotion);
+  p.cast.moths[moth.kind].flat(new Pen(r, c.x, c.y, cell * (p.skin ? hunterSize(pose.open, grown) : 1), HEADING[moth.heading]), p, pose);
   if (sleepsOn(world, moth)) {
     const size = readable(r, 14);
     r.text('z', c.x + cell * 0.2, c.y - cell * 0.2, size + 1, p.words, { weight: 'bold' });
@@ -173,6 +181,8 @@ function drawGlows(r: Renderer, p: Palette, world: World, layout: MazeLayout, gr
     for (let i = GLOW_STEPS; i > 0; i--) r.circle(c.x, c.y, layout.cell * reach * (i / GLOW_STEPS), color);
   };
   for (const moth of world.moths) {
+    // A light rim in another look: its shape is seen on a dark path, asleep too.
+    if (p.skin) soft(moth.x, moth.y, 0.36, withAlpha(p.mothEdge[moth.kind], 0.035));
     if (mothMode(world, moth) === 'awake') soft(moth.x, moth.y, HALO.moth, withAlpha(p.mothWing[moth.kind], 0.06));
   }
   soft(world.player.x, world.player.y, HALO.player * grown, withAlpha(p.glow, (p.skin || r.theme.dark ? 0.1 : 0.16) * playerPose(world, r.reducedMotion).light));
@@ -339,7 +349,7 @@ export function drawScene(r: Renderer, world: World, pressed: Dir | null, room =
     }
   }
   drawPops(r, p, world, layout);
-  for (const moth of world.moths) drawMoth(r, p, world, moth, layout);
+  for (const moth of world.moths) drawMoth(r, p, world, moth, layout, room.player);
   drawFirefly(r, p, world, layout, room.player);
   drawControls(r, world, pressed, room, skin);
 }

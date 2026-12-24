@@ -87,7 +87,7 @@ const HUNTERS: Record<MothKind, readonly Part[]> = {
   ],
 };
 const COLORS: Record<MothKind, readonly [body: number, light: number, size: number]> = {
-  keeper: [0xb58a52, 0xffebc4, 0.76], tracker: [0x2456e0, 0x7db4ff, 0.72], roamer: [0x7b3fe4, 0xc9a6ff, 0.74], lurker: [0xe0234f, 0xff8fa6, 0.76],
+  keeper: [0xb58a52, 0xffebc4, 0.76], tracker: [0x2456e0, 0x7db4ff, 0.72], roamer: [0x7b3fe4, 0xc9a6ff, 0.74], lurker: [0xf2405f, 0xffc4cf, 0.76],
 };
 const KINDS = Object.keys(COLORS) as MothKind[];
 const each = <T>(make: (kind: MothKind) => T): Record<MothKind, T> => Object.fromEntries(KINDS.map((kind) => [kind, make(kind)])) as Record<MothKind, T>;
