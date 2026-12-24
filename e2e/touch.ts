@@ -21,9 +21,12 @@ export interface Box {
 /** What the page tells: the round is over, the element is not there, or its place. */
 type Aim = 'ended' | 'missing' | Box;
 
+/** What the shield tells. `during`: the touch was stopped before the end of the round, whatever came after. */
+export interface Lowered { stopped: string | null; during: boolean; ended: boolean }
+
 interface Shielded {
-  /** Removes the shield. Returns the element that was touched in place of the right one, or null. */
-  stpShield?: () => string | null;
+  /** Removes the shield. Returns the element that was touched in place of the right one, or null, and whether the round was still on. */
+  stpShield?: () => Pick<Lowered, 'stopped' | 'during'>;
 }
 
 interface Wanted {
@@ -46,7 +49,10 @@ export function raiseShield({ selector, place }: Wanted): Aim {
   const types = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click', ...moves];
   let given = false;
   let stopped: string | null = null;
+  let during = false;
   const stop = (event: Event) => {
+    // The shield can stay for a whole round: each touch is judged by itself.
+    if (event.type === 'pointerdown') given = false;
     // A browser also sends moves by itself, when the page changes under a pointer: they tell nothing about the touch.
     const move = moves.includes(event.type);
     // Once its start was stopped, nothing of the touch goes through, wherever it moves.
@@ -56,7 +62,10 @@ export function raiseShield({ selector, place }: Wanted): Aim {
     }
     const element = event.target as Element;
     // A touch that ends the round can have its click on the end panel: it was given all the same.
-    if (!given && !move) stopped ??= `${element.localName ?? 'page'} “${element.textContent?.trim().slice(0, 40) ?? ''}”`;
+    if (!given && !move && stopped === null) {
+      stopped = `${element.localName ?? 'page'} “${element.textContent?.trim().slice(0, 40) ?? ''}”`;
+      during = document.querySelector('.end') === null;
+    }
     if (event.cancelable) event.preventDefault();
     event.stopImmediatePropagation();
   };
@@ -64,16 +73,16 @@ export function raiseShield({ selector, place }: Wanted): Aim {
   shielded.stpShield = () => {
     for (const type of types) window.removeEventListener(type, stop, { capture: true });
     delete shielded.stpShield;
-    return stopped;
+    return { stopped, during };
   };
   return { x: box.x, y: box.y, width: box.width, height: box.height };
 }
 
 /** Runs in the page. The click of a tap can come after the end of the touch: the shield stays for one more frame. */
-export async function lowerShield(): Promise<{ stopped: string | null; ended: boolean }> {
+export async function lowerShield(): Promise<Lowered> {
   await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
-  const stopped = (window as Window & Shielded).stpShield?.() ?? null;
-  return { stopped, ended: document.querySelector('.end') !== null };
+  const told = (window as Window & Shielded).stpShield?.() ?? { stopped: null, during: false };
+  return { ...told, ended: document.querySelector('.end') !== null };
 }
 
 type Evaluating = Pick<Page, 'evaluate'>;
