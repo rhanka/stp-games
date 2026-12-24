@@ -147,8 +147,6 @@ A unit test computes the sums below from them, and fails when this page does not
 | Longer film on the two touch screens, for a game with a script | | 30 |
 | Tests needed once: catalogue, first tap, loading, sound, voice, ratings, educational mode, debugger, languages of the pages, a board that turns | 175 | 220 |
 | Also for each game, whole or by the short check: the first words of a round, per language, on the smallest screen | | 5 |
-| Also for each story: every spot of a place with a full bag, per place and language, on a phone on its side and upright | 12 to 33 | 34 |
-| Also for each story: the help beside a full bag, per language, on an upright phone | | 12, an estimate |
 | Installation, build, browser | 25 | 50 |
 | First and last job | 25 | 60, estimated for a large sheet |
 

@@ -57,6 +57,5 @@ export function placesOf(id: string): string[] {
 export function shapeOf(id: string): GameShape {
   const script = existsSync(scriptOf(id));
   const long = script ? LONG_ROUNDS[id] ?? (/\bsetTimeout\(/.test(readFileSync(scriptOf(id), 'utf8')) ? LONG_ROUND : undefined) : undefined;
-  const places = placesOf(id).length;
-  return { id, views: viewsOf(id).length, script, ...(places && { places }), ...(long && { long }), ...(KEPT[id] && { kept: KEPT[id] }), ...(runsOnce([id]) && { once }) };
+  return { id, views: viewsOf(id).length, script, ...(long && { long }), ...(KEPT[id] && { kept: KEPT[id] }), ...(runsOnce([id]) && { once }) };
 }
