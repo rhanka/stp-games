@@ -19,7 +19,7 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
   const asked = useRef(false);
   useEffect(() => void openings.enter(card), [card]);
   // A small game that was missing comes by itself. A large one still waits for the player.
-  const online = useConnection(() => void openings.enter(card));
+  const online = useConnection(() => void openings.enterAgain(card));
 
   // What the button does changes under the finger: to download, then to stop. The start screen has its own guard.
   useSettle(opening.phase === 'open' ? null : opening.phase);
