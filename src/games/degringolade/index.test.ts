@@ -49,6 +49,46 @@ describe('degringolade', () => {
     expect(most.triangles).toBeLessThanOrEqual(60_000);
   });
 
+  it('keeps the time on the line, not before it, not after, and nothing of a race that is left', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) });
+    const quick = { vitesse: 'fou', tours: '1' };
+    const left = start(quick);
+    advance(left, 20);
+    left.dispose();
+    expect(store.size).toBe(0);
+    const KEPT = 'stp-games.degringolade';
+    const race = () => {
+      const game = start(quick);
+      const before = store.get(KEPT);
+      for (let i = 0; i < 60 * 300 && store.get(KEPT) === before && !game.outcome.value; i++) advance(game, 1 / 60);
+      return game;
+    };
+    // Written at the step of the finish: the podium has not come yet, and the player may leave.
+    const first = race();
+    const { time, trace } = JSON.parse(store.get(KEPT)!).best['paris/fou/1+'];
+    expect(first.outcome.value).toBeNull();
+    // As long as the trace says, within two marks: five seconds before the start are not in it.
+    expect(Math.abs((trace.length / 3) * 0.2 - time)).toBeLessThan(0.41);
+    first.dispose();
+    // A better one of another tab stands, and the podium does not call this one a record.
+    const second = start(quick);
+    advance(second, 10);
+    const better = store.get(KEPT)!.replace(String(time), '20.5');
+    store.set(KEPT, better);
+    const said = new Set<string>();
+    for (let i = 0; i < 600 && !second.outcome.value; i++) {
+      advance(second, 0.5);
+      const r = createRecordingRenderer();
+      second.render(r);
+      for (const text of r.texts()) said.add(text);
+    }
+    vi.unstubAllGlobals();
+    expect(store.get(KEPT)).toBe(better);
+    expect(said).toContain(fr.best(fr.seconds(20.5)));
+    expect(said).not.toContain(fr.record);
+  }, 60_000);
+
   it('offers the same choices in the same order as before the lists came from the texts', () => {
     const values = Object.fromEntries(module.meta.options!.map(({ id, choices }) => [id, choices.map(({ value }) => value).join(' ')]));
     expect(values).toEqual({ circuit: 'paris plage jungle paris1900 cartoon today', vitesse: 'nuit normal fou', tours: '1 3', pilote: 'nox vesper bison moka suie remi croc', bolide: 'lame frelon bulldog comete', boutons: 'droite gauche' });

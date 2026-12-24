@@ -66,8 +66,19 @@ it('leaves what it does not understand where it is, and writes its own key alone
   // What a later version wrote is not ours to replace.
   const later = '{"version":2,"best":{}}';
   store.set(KEY, later);
-  expect(saveBest('plage', 'fou', good)).toBe(false);
+  expect(saveBest('plage', 'fou', good)).toBeNull();
   expect([...store]).toEqual([[KEY, later]]);
+});
+
+it('never replaces a better time that another tab has written since', () => {
+  const time = (seconds: number) => ({ time: seconds, kart: 'lame', pilot: 'nox', trace: '000' }) as const;
+  // Both races began with no time at all: the quick one ends first.
+  expect(saveBest('paris', 'fou', time(60))).toEqual(time(60));
+  const written = store.get(KEY);
+  expect(saveBest('paris', 'fou', time(75))).toEqual(time(60));
+  expect(store.get(KEY)).toBe(written);
+  expect(saveBest('paris', 'fou', time(59))).toEqual(time(59));
+  expect(bestOf('paris', 'fou')?.time).toBe(59);
 });
 
 it('puts aside a text that nobody can read, once, and begins a new list', () => {
@@ -77,18 +88,18 @@ it('puts aside a text that nobody can read, once, and begins a new list', () => 
     store.set(KEY, text);
     expect(bestOf('plage', 'fou')).toBeNull();
     expect([...store], 'reading writes nothing').toEqual([[KEY, text]]);
-    expect(saveBest('plage', 'fou', good)).toBe(true);
+    expect(saveBest('plage', 'fou', good)).toBe(good);
     expect([bestOf('plage', 'fou'), store.get(ASIDE)]).toEqual([good, text]);
     // Broken again: the first one stays aside, and the records work.
     store.set(KEY, '{{');
-    expect(saveBest('plage', 'fou', good)).toBe(true);
+    expect(saveBest('plage', 'fou', good)).toBe(good);
     expect([bestOf('plage', 'fou'), store.get(ASIDE)]).toEqual([good, text]);
   }
   // No room to put it aside: it is not replaced.
   store.clear();
   store.set(KEY, '{');
   vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: () => { throw new Error('full'); } });
-  expect(saveBest('plage', 'fou', good)).toBe(false);
+  expect(saveBest('plage', 'fou', good)).toBeNull();
   expect([...store]).toEqual([[KEY, '{']]);
 });
 

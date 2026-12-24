@@ -2,6 +2,7 @@
 import { markRoad } from '../../cities/mark';
 import { bake } from '../../gl3d/bake';
 import { approach } from '../../gl3d/camera';
+import { withAlpha } from '../../gl/color';
 import type { Color } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
 import { CHAINS, drawMachine, drawMachineAlive, drawWheel, LOOKS, PIPE, PIPES, WHEELS } from './karts3d';
@@ -193,7 +194,7 @@ function drawSparks(r3: Renderer3D, { sparks }: Show): void {
     if (life <= 0) continue;
     const share = life / full;
     if (long === 0) {
-      r3.halo(x, y, z, size * (3 - 2 * share), [color[0], color[1], color[2], 0.22 * share]);
+      r3.halo(x, y, z, size * (3 - 2 * share), withAlpha(color, 0.22 * share));
       continue;
     }
     r3.push();
@@ -229,7 +230,7 @@ function drawFlames(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm:
     r3.cone(0, long * 0.36, 0, 0.09 * pose.flame, long * 0.7, WHITE);
     r3.pop();
   }
-  r3.halo(0, PIPE.y, PIPE.z + 0.35, 2.6 * pose.flame, [color[0], color[1], color[2], 0.55]);
+  r3.halo(0, PIPE.y, PIPE.z + 0.35, 2.6 * pose.flame, withAlpha(color, 0.55));
 }
 
 /** Rises, turns and leans as the road does. The space that follows is that of the machine. */
@@ -283,6 +284,9 @@ function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: b
   r3.pop();
 }
 
+/** Points of a circle that stands, `z` metres back. */
+const circle = (count: number, r: number, z: number) => Array.from({ length: count }, (_, i): [number, number, number] => [Math.cos((i / count) * Math.PI * 2) * r, Math.sin((i / count) * Math.PI * 2) * r, z]);
+
 const MODELS = {
   /** Open, black and coral, with its stick: held at arm's length, it takes the next blow. */
   parapluie(solid: Solid): void {
@@ -317,8 +321,7 @@ const MODELS = {
   },
   nut(solid: Solid): void {
     const metal = paint(0xffd36a, 'brass', 0.35);
-    const six = (r: number, z: number): [number, number, number][] => Array.from({ length: 6 }, (_, i) => [Math.cos((i / 6) * Math.PI * 2) * r, Math.sin((i / 6) * Math.PI * 2) * r, z]);
-    const [a, b, c, d] = [six(0.42, -0.12), six(0.42, 0.12), six(0.21, -0.12), six(0.21, 0.12)];
+    const [a, b, c, d] = [[0.42, -0.12], [0.42, 0.12], [0.21, -0.12], [0.21, 0.12]].map(([r, z]) => circle(6, r, z));
     solid.loft(metal, [a, b], false);
     for (let i = 0; i < 6; i++) {
       const j = (i + 1) % 6;
@@ -341,9 +344,8 @@ const MODELS = {
   },
   gant(solid: Solid): void {
     const [red, steel] = [paint(0xff4f45, 'enamel', 0.25), paint(0xb9c0d4, 'steel')];
-    const at = (z: number, r: number): [number, number, number][] => Array.from({ length: 8 }, (_, i) => [Math.cos((i / 8) * Math.PI * 2) * r, Math.sin((i / 8) * Math.PI * 2) * r, z]);
-    solid.loft(red, [at(-0.75, 0.22), at(-0.6, 0.46), at(-0.15, 0.5), at(0.05, 0.3)]);
-    solid.loft(steel, [at(0.05, 0.31), at(0.2, 0.31)]);
+    solid.loft(red, [[-0.75, 0.22], [-0.6, 0.46], [-0.15, 0.5], [0.05, 0.3]].map(([z, r]) => circle(8, r, z)));
+    solid.loft(steel, [circle(8, 0.31, 0.05), circle(8, 0.31, 0.2)]);
   },
   piano(solid: Solid): void {
     const [black, white] = [paint(0x0b0c12, 'enamel'), paint(0xf2f4ff, 'matte', 0.3)];
@@ -362,7 +364,7 @@ const model = (r3: Renderer3D, name: keyof typeof MODELS): void => r3.still(name
 }, 0);
 
 const NIGHT = [0, 0, 0.02] as const;
-const HEADLIGHT = [0.75, 0.85, 1] as const;
+const HEADLIGHT = [0.75, 0.85, 1, 1] as const;
 
 /** Everything that moves, seen from the kart at `seat`. */
 export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, seat: number, eye: { readonly x: number; readonly z: number }): void {
@@ -379,14 +381,14 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     // One that would fill the lens is not drawn: the road ahead matters more.
     placeAt(place, track, kart.s, kart.d);
     if (i !== seat && Math.hypot(place.x - eye.x, place.z - eye.z) < (kart.s < mine.s - 1.6 ? 6.4 : 3.4)) continue;
+    const tail = hex(LOOKS[kart.pilot].tail);
     r3.push();
     stand(r3, track, kart.s, kart.d, 0);
     const slope = Math.atan(slopeAt(track, kart.s, kart.d));
     r3.rotateX(slope);
     if (i === seat && !kart.air) {
       // Our own: a light under it, that goes past its sides, so that the eye finds it at once in the pack.
-      const [red, green, blue] = hex(LOOKS[kart.pilot].tail);
-      if (kart.wet <= 0) r3.halo(0, 0.06, 0.2, 5.4, [red, green, blue, wet ? 0.95 : 0.34], true);
+      if (kart.wet <= 0) r3.halo(0, 0.06, 0.2, 5.4, withAlpha(tail, wet ? 0.95 : 0.34), true);
     }
     if (kart.wet <= 0 && !isWater(track, kart.s, kart.d)) markRoad(r3, 2.6, 3.7, NIGHT, kart.air ? 0.35 : 0.65);
     r3.translate(0, kart.y, 0);
@@ -407,11 +409,10 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       r3.translate(0, 0.8, 0);
     }
     drawKart(r3, kart, pose, clock, calm, i === seat, r3.level === 'low' || r3.level === 'plain' || (i !== seat && (!wet || r3.level === 'medium' || gap > 78 || gap < 42)));
-    const tail = hex(LOOKS[kart.pilot].tail);
-    if (kart.special > 0) r3.halo(0, 0.8, 0, 5 + (calm ? 0 : 0.5 * Math.sin(clock * 12)), [tail[0], tail[1], tail[2], 0.6]);
+    if (kart.special > 0) r3.halo(0, 0.8, 0, 5 + (calm ? 0 : 0.5 * Math.sin(clock * 12)), withAlpha(tail, 0.6));
     // The rival has a larger light behind it: one finds it at once.
     const foe = i === rivalOf(seat);
-    r3.halo(0, 1, 1.45, foe ? 3.4 : 1.9, [tail[0], tail[1], tail[2], foe ? 0.45 : 0.2]);
+    r3.halo(0, 1, 1.45, foe ? 3.4 : 1.9, withAlpha(tail, foe ? 0.45 : 0.2));
     if (kart.arm > 0) {
       const out = armOf(kart);
       r3.push();
@@ -442,7 +443,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       r3.push();
       stand(r3, track, ahead, kart.d + pose.nose * 4, 0);
       r3.rotateX(Math.atan(read(track.slope, ahead)));
-      r3.halo(0, 0.06, 0, 6.5, [HEADLIGHT[0], HEADLIGHT[1], HEADLIGHT[2], wet ? 0.45 : 0.16], true);
+      r3.halo(0, 0.06, 0, 6.5, withAlpha(HEADLIGHT, wet ? 0.45 : 0.16), true);
       r3.pop();
     }
   }
@@ -453,7 +454,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       if (boxes[row * LANES.length + i] > time) return;
       r3.push();
       stand(r3, track, s, lane * read(track.half, s), 1.05 + (calm ? 0 : 0.12 * Math.sin(clock * 3 + i)));
-      r3.halo(0, 0, 0, 3.2, [ACCENT[0], ACCENT[1], ACCENT[2], 0.34]);
+      r3.halo(0, 0, 0, 3.2, withAlpha(ACCENT, 0.34));
       r3.rotateY(calm ? 0.6 : clock * 1.6 + i);
       r3.rotateX(0.62);
       r3.rotateZ(0.78);

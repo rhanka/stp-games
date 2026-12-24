@@ -105,7 +105,6 @@ function create(ctx: GameContext): GameInstance {
   let ghost: ReturnType<typeof createGhost> | null = null;
   let steered = 0;
   let praise = '';
-  let kept = true;
   const wheel = createWheel();
   const camera = createEyeCamera(VIEW);
   const eye = createEye();
@@ -137,13 +136,20 @@ function create(ctx: GameContext): GameInstance {
   const written = signal(challenge !== '');
   /** The time of the race before the rival, drawn on the podium and said at the end. */
   let former = '';
+  /** On the line itself: who leaves just after it keeps the record. */
+  function keep(time: number): void {
+    const own = { time, kart: mine.kart, pilot: mine.pilot, trace: trace.text };
+    const stands = saveBest(race.circuit, race.level, own, race.laps);
+    praise = !stands ? texts.unkept : stands === own ? texts.record : texts.best(texts.seconds(stands.time));
+    if (before) former = texts.before(texts.seconds(before.time));
+  }
   const hint = signal(worded(texts.hints.start));
   const outcome = signal<Outcome | null>(null);
   followKart(eye, track, mine, [], seat, 0);
   if (challenge) say(challenge, 2);
 
   function conclude(): void {
-    outcome.value = { result: mine.rank === 0 ? 'won' : 'finished', message: [texts.outcome(texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), mine.passed), challenge && texts.duel(texts.pilots[foe.pilot], mine.rank < foe.rank), former && `${former}.`, kept ? '' : texts.unkept].filter(Boolean).join(' ') };
+    outcome.value = { result: mine.rank === 0 ? 'won' : 'finished', message: [texts.outcome(texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), mine.passed), challenge && texts.duel(texts.pilots[foe.pilot], mine.rank < foe.rank), former && `${former}.`, praise === texts.unkept && praise].filter(Boolean).join(' ') };
   }
 
   function advise(): Words {
@@ -194,6 +200,7 @@ function create(ctx: GameContext): GameInstance {
         }
         if (event.type === 'parry') say(texts.saved, 1);
         if (event.type === 'back') bannered = 0;
+        if (event.type === 'finish' && challenge) keep(mine.finish!);
         if (event.type === 'lap' && event.amount === race.laps && race.laps > 1 && mine.finish === null) {
           say(texts.last, 1.6);
         }
@@ -263,12 +270,6 @@ function create(ctx: GameContext): GameInstance {
       if (race.time >= 0) status.value = mine.lost > LOST.said ? texts.turn : texts.state(lap, race.laps);
       if (mine.finish !== null && race.time > mine.finish + AFTER) {
         honour = 0;
-        if (lesson === undefined) {
-          const record = !best || mine.finish < best.time;
-          if (before) former = texts.before(texts.seconds(before.time));
-          if (record) kept = saveBest(race.circuit, race.level, { time: mine.finish, kart: mine.kart, pilot: mine.pilot, trace: trace.text }, race.laps);
-          praise = !kept ? texts.unkept : record ? texts.record : texts.best(texts.seconds(best.time));
-        }
         order = race.karts.map((_, i) => i).sort((a, b) => race.karts[a].rank - race.karts[b].rank).slice(0, 3);
         for (const one of show.sparks) one.life = 0;
         Object.assign(eye, createEye());

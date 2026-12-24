@@ -47,17 +47,24 @@ export function bestOf(circuit: string, level: Level, laps = LAPS, before = fals
   }
 }
 
-/** Writes its own key and nothing else: an entry that is not understood stays as it is. False when nothing can be written here. */
-export function saveBest(circuit: string, level: Level, best: Best, laps = LAPS): boolean {
+/**
+ * Writes its own key and nothing else: an entry that is not understood stays as it is. A text that is broken as a whole is put aside, the first one only: a
+ * second one, later, is lost. Gives the time that stands now, which is another one when a better race has ended since this one began, in another tab for
+ * instance. Null when nothing can be written here.
+ */
+export function saveBest(circuit: string, level: Level, best: Best, laps = LAPS): Best | null {
   try {
     const { data, broken } = readAll();
     if (broken !== undefined && localStorage.getItem(ASIDE) === null) localStorage.setItem(ASIDE, broken);
-    data.best[keyOf(circuit, level, laps)] = best;
+    const key = keyOf(circuit, level, laps);
+    const old = data.best[key];
+    if (isBest(old) && old.time <= best.time) return old;
+    data.best[key] = best;
     localStorage.setItem(KEY, JSON.stringify(data));
-    return true;
+    return best;
   } catch {
     // No room, no storage, or the text of a later version: the race was run all the same.
-    return false;
+    return null;
   }
 }
 
