@@ -1,6 +1,7 @@
+import { spoken } from '../../../core/i18n';
 import type { Story } from '../texts';
 
-export const FR: Story = {
+export const fr: Story = {
   title: 'De la Terre à la Lune', from: 'D’après Jules Verne, 1865 et 1870',
   steps: {
     club: { name: 'Les quatre fourneaux', goal: 'Coule le canon : ouvre les quatre fourneaux.', done: 'Le canon refroidit. Il est long comme une rue.' },
@@ -11,7 +12,7 @@ export const FR: Story = {
   told: 'Tombés dans la mer, ils jouaient aux dominos.',
 };
 
-export const EN: Story = {
+export const en: Story = {
   title: 'From the Earth to the Moon', from: 'After Jules Verne, 1865 and 1870',
   steps: {
     club: { name: 'The four furnaces', goal: 'Cast the great gun: open the four furnaces.', done: 'The gun cools down. It is as long as a street.' },
@@ -21,3 +22,5 @@ export const EN: Story = {
   },
   told: 'Fallen into the sea, they were playing dominoes.',
 };
+
+export const story = spoken({ fr, en });

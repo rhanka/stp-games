@@ -1,6 +1,7 @@
+import { spoken } from '../../../core/i18n';
 import type { Story } from '../texts';
 
-export const FR: Story = {
+export const fr: Story = {
   title: 'L’Odyssée', from: 'D’après Homère',
   steps: {
     winds: { name: 'Le sac des vents', goal: 'Ouvre le sac où dorment les vents.', done: 'Les vents sont lâchés ! Ils poussent la balle.' },
@@ -11,7 +12,7 @@ export const FR: Story = {
   told: 'Ulysse est chez lui, et son chien l’a reconnu.',
 };
 
-export const EN: Story = {
+export const en: Story = {
   title: 'The Odyssey', from: 'After Homer',
   steps: {
     winds: { name: 'The bag of winds', goal: 'Open the bag where the winds sleep.', done: 'The winds are loose! They push the ball.' },
@@ -21,3 +22,5 @@ export const EN: Story = {
   },
   told: 'Odysseus is home, and his dog knew him.',
 };
+
+export const story = spoken({ fr, en });

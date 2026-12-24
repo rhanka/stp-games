@@ -16,7 +16,7 @@ it('tells the ten stories of the reference', () => {
 });
 
 it('says what the reference says, with any number', () => {
-  const { status, ended, rules, ...rest } = COMMON.en;
+  const { status, ended, rules, tables: _, ...rest } = COMMON.en;
   const { status: examples, ended: last, ...others } = reference.COMMON.en;
   // The reference has one side of each rule: the one of a finger, or the only one.
   const first = (rule: Words) => (typeof rule === 'string' ? rule : rule[0] || rule[1]);

@@ -96,6 +96,9 @@ export class FakeElement extends FakeNode {
     while (node && !isOne(node)) node = node.parentNode;
     return node;
   }
+  /** Nothing has a place here. */
+  getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
+  scrollBy() {}
   showModal() { this.setAttribute('open', ''); }
   /** Also what Escape does. A browser sends the event a little later. */
   close() {
@@ -200,7 +203,7 @@ export function installPage() {
   Object.defineProperty(window, 'localStorage', { get: () => page.storage() });
   vi.stubGlobal('window', window);
   vi.stubGlobal('location', { hash: '' });
-  vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
+  for (const name of ['IntersectionObserver', 'ResizeObserver']) vi.stubGlobal(name, class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, 0));
   vi.stubGlobal('cancelAnimationFrame', clearTimeout);
 }
