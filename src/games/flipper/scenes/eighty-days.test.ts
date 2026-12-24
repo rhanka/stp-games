@@ -381,13 +381,13 @@ it.each(DRAWN)('costs 38 calls at most in its worst pictures, those with all of 
   for (const last of [290, 330, 370]) tell(table, solidView, (view, { step, told, since, seconds }, { sim }) => {
     const { drawCalls } = r.record({ render3d: (r3) => view.render(r3, null) }).stats();
     most = Math.max(most, drawCalls);
-    const { sparks, discs, lamps, balls } = loose(r);
+    const { sparks, discs, lamps, balls, rings } = loose(r);
     if (since < 8 || sparks < 40 || discs < 8) return;
     if (step === 1 && seconds < 0.1) full.falls++; // the three stamps still fall, and their prints are there
     if (riding(sim, 'steamer') && riding(sim, 'train')) full.steamer++;
     if (!riding(sim, 'train') || !riding(sim, 'quay')) return;
-    // Three balls, each one twice: what covers them lets them be seen.
-    if (balls === 6 && lamps >= 4) full.train++;
+    // Three balls, each one with its rings: what covers them lets them be found.
+    if (balls === 3 && rings === 3 && lamps >= 4) full.train++;
     const halos = r.shapes('halo');
     // Six puffs over the engine; five behind the sledge, on the snow.
     const wake = halos.filter(({ position: [x, y], size: [size] }) => x > 6.5 && x < 7 && Math.abs(y - 0.5) < 1e-6 && Math.abs(size - 0.5) < 1e-6).length;

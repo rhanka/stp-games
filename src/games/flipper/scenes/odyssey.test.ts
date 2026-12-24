@@ -283,10 +283,10 @@ it.each(DRAWN)('costs 38 calls at most in its worst pictures, those with all of 
   for (const last of [290, 330, 370]) tell(table, solidView, (view, { step, told, since, seconds }, { sim }) => {
     const { drawCalls } = r.record({ render3d: (r3) => view.render(r3, null) }).stats();
     most = Math.max(most, drawCalls);
-    const { sparks, discs, lamps, balls } = loose(r);
+    const { sparks, discs, lamps, balls, rings } = loose(r);
     if (since < 8 || sparks < 40 || discs < 8) return;
-    // Three balls, each one twice: what covers them lets them be seen.
-    if (!riding(sim, 'ram') || balls < 6 || lamps < 4) return;
+    // Three balls, each one with its rings: what covers them lets them be found.
+    if (!riding(sim, 'ram') || balls < 3 || rings < 3 || lamps < 4) return;
     if (riding(sim, 'ship')) full.both++;
     if (step === 1 && seconds > 1.2 && seconds < 4) full.wind++;
     if (step === 3 && seconds > 1.5) full.axes++;
