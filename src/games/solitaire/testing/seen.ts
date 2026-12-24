@@ -4,7 +4,7 @@ import { project } from '../../../gl3d/picking';
 import { UNITS } from '../cards3d';
 import { createGame as createPlainGame } from '../index';
 import { CARD } from '../layout';
-import { createView3D as createPlainView, type Table, type View3D, worldX } from '../view3d';
+import { createView3D as createPlainView, type Skin, type Table, type View3D, worldX } from '../view3d';
 
 type Seen = (x: number, y: number) => { x: number; y: number };
 
@@ -23,8 +23,8 @@ const seenIn = ({ camera, inside }: Pick<View3D, 'camera' | 'inside'>): Seen => 
   return { x: point[0], y: point[1] };
 };
 
-export function createView3D(table: Table): View3D & { seen: Seen } {
-  const view = createPlainView(table);
+export function createView3D(table: Table, skin?: Skin): View3D & { seen: Seen } {
+  const view = createPlainView(table, skin);
   return Object.assign(view, { seen: seenIn(view) });
 }
 
