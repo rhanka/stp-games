@@ -23,7 +23,7 @@ export interface PatienceWords {
   rules: Words[];
   start: string;
   won: string;
-  wonIn(moves: number): string;
+  wonIn(moves: number, row: number): string;
   /** A card, or a number of cards, that goes to an empty place, by the name of the place. */
   to: Readonly<Record<string, (what: string) => string>>;
   /** What the cursor says of a place that waits, by its name. */
@@ -33,6 +33,10 @@ export interface PatienceWords {
   noPair?(a: Card, b: Card): string;
   /** What to do with the first card of a pair. */
   chosen?(card: Card): string;
+  /** What to look for now, after what has just been said. `row`: cards played one after the other. */
+  next?(state: State, level: number, row: number): string;
+  /** Why a card has no place, when the game knows better than the family. */
+  noPlace?(card: Card, state: State): string;
 }
 
 export interface Patience {
@@ -45,6 +49,8 @@ export interface Patience {
   readonly categories: readonly Category[];
   /** Cards leave two by two: a tap takes the first one, another tap its partner. Otherwise a tap sends a card to its best place. */
   readonly pairs?: true;
+  /** One card after another makes a row, that is heard as notes that go up. A card has one place only: one key is enough. */
+  readonly rows?: true;
   /** Where a tap sends a card: the place that is worth the most, the first one when they are equal. */
   worth?(state: State, step: Step): number;
   /** The deals of each level, proved in the tests: the way from each number to the next, in base 36. */
@@ -116,12 +122,18 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   const stock = look.stock ?? -1;
   /** A round that was left: its deal, then its moves, and a point at the end that says that none is missing. A lesson has a position only. */
   const [prepared, played = ctx.did ? '.' : ''] = ctx.prepared?.split('|') ?? [''];
+  const level = LEVELS.indexOf(ctx.options.niveau);
   const isSound = prepared !== '' && (ctx.did !== undefined || isWhole(prepared, places.length));
-  let state = isSound ? parseState(prepared) : dealOf(patience, ctx.random, LEVELS.indexOf(ctx.options.niveau));
+  let state = isSound ? parseState(prepared) : dealOf(patience, ctx.random, level);
   const history: { state: State; way: Search['answer'] }[] = [];
   const first = writeState(state);
   /** The moves of the round, one after the other: they give the position again, and all that can be taken back. */
   let moves = '';
+  /** The rows of cards between two touches of the stock. */
+  const row = () => {
+    const rows = moves.split('s').map((part) => part.split(' ').filter(Boolean).length);
+    return { now: rows.at(-1)!, best: Math.max(...rows) };
+  };
   /** What to say of a round that was damaged. */
   let repaired = ctx.prepared && !isSound ? texts.damaged : '';
   if (isSound) {
@@ -277,19 +289,23 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     settle(before, known);
     // The automatic finish keeps one sentence, and one sound, instead of announcing every card.
     if (!running) {
-      status.value = text ?? (recycles ? texts.recycled : texts.drawn(cardName(topOf(state, stock + 1)!)));
-      ctx.sound?.(finish && !could ? 'step' : pairs && move !== 'stock' ? 'pickup' : 'card');
+      const { now } = row();
+      const more = words.next?.(state, level, now);
+      status.value = (text ?? (recycles ? texts.recycled : texts.drawn(cardName(topOf(state, stock + 1)!)))) + (more ? `${text ? '' : '.'} ${more}` : '');
+      if (patience.rows && now) ctx.sound?.('low', 0, now - 1);
+      else ctx.sound?.(finish && !could ? 'step' : pairs && move !== 'stock' ? 'pickup' : 'card');
     }
     ctx.did?.(move === 'stock' ? 'stock' : `to-${places[move.to].name}`);
     if (rules.isWon(state)) {
       running = null;
       status.value = words.won;
-      ending = { outcome: { result: 'won', message: words.wonIn(history.length) }, delay: CELEBRATION };
+      ending = { outcome: { result: 'won', message: words.wonIn(history.length, row().best) }, delay: CELEBRATION };
     } else if (finish && !running) {
       status.value = texts.ready;
     }
   }
 
+  const noPlace = (card: Card) => words.noPlace?.(card, state) ?? texts.noPlace(cardName(card));
   function refuse(cards: readonly Card[], text: string): void {
     shake = { cards, time: 0 };
     ctx.sound?.('error');
@@ -482,7 +498,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
         return;
       }
       putBack();
-      if (targets.length === 0) refuse(cardsAt(state, source), texts.noPlace(cardName(cardsAt(state, source)[0])));
+      if (targets.length === 0) refuse(cardsAt(state, source), noPlace(cardsAt(state, source)[0]));
       return;
     }
     gesture = null;
@@ -496,7 +512,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     else if (source) {
       const to = preferred(source.from, source.count);
       if (to !== null) commit({ ...source, to });
-      else refuse(cardsAt(state, source), texts.noPlace(cardName(cardsAt(state, source)[0])));
+      else refuse(cardsAt(state, source), noPlace(cardsAt(state, source)[0]));
     } else if (index >= 0 && places[pile].home) status.value = texts.home(capitalise(cardName(topOf(state, pile)!)));
     else if (index >= 0) refuse([state.piles[pile][index]], texts.covered);
   }
@@ -587,7 +603,8 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     else if (pile === stock) useStock();
     else if (pairs) tapPair(pile);
     else if (state.piles[pile].length === 0 || places[pile].home) status.value = describeCursor();
-    else if (preferred(pile, count) === null) refuse(cardsAt(state, { from: pile, count }), texts.noPlace(cardName(cardsAt(state, { from: pile, count })[0])));
+    else if (preferred(pile, count) === null) refuse(cardsAt(state, { from: pile, count }), noPlace(cardsAt(state, { from: pile, count })[0]));
+    else if (patience.rows) commit({ from: pile, count, to: preferred(pile, count)! });
     else {
       hold(pile, count);
       status.value = texts.idea(describe({ from: pile, count, to: held!.targets[held!.at] }));
@@ -704,7 +721,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     }
     return {
       state, placements, flights, lifted: liftedCards(), picked, targets, aimed,
-      stockAimed: (gesture?.spot?.pile === stock && stock >= 0) || hint === 'stock', cursor: sceneCursor(), shake, buttons: buttons(), won, time,
+      stockAimed: (gesture?.spot?.pile === stock && stock >= 0) || hint === 'stock', cursor: sceneCursor(), shake, buttons: buttons(), won, time, row: row(), level,
     };
   }
 

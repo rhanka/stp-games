@@ -69,9 +69,9 @@ it('waits for no game that is gone, or that has its wide box', () => {
   }
 });
 
-it('has two games only that ask for a narrow message and a low lesson: all others keep the places that they had', () => {
+it('has three games only that ask for a narrow message and a low lesson: all others keep the places that they had', () => {
   const asking = Object.entries(modules).filter(([, { meta }]) => meta.wide?.paper !== undefined || meta.wide?.lesson !== undefined);
-  expect(asking.map(([id]) => id).sort()).toEqual(['pyramide-de-treize', 'quatre-cases-libres']);
+  expect(asking.map(([id]) => id).sort()).toEqual(['les-collines', 'pyramide-de-treize', 'quatre-cases-libres']);
 });
 
 describe.each(Object.entries(modules))('%s', (id, module) => {
