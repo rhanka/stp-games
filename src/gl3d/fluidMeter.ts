@@ -177,7 +177,8 @@ export class FluidMeter implements Meter {
       kept.next = Math.min(MOST_WAIT, kept.next * 2);
       kept.wait = kept.next;
     }
-    this.save();
+    // A guess is not kept: the next visit would take it for what this device has shown.
+    if (this.known || this.trying) this.save();
     this.restart();
     return this.step !== step;
   }
