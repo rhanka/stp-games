@@ -1,6 +1,5 @@
 // What the player chose in the catalogue. It stays on this device: one versioned entry, no score, no network.
 import { signal, type ReadonlySignal } from '@preact/signals';
-import { allowAll, type SessionPolicy } from '../../core/session';
 
 export const STORAGE_KEY = 'stp-games.catalogue';
 const VERSION = 1;
@@ -97,11 +96,3 @@ if (typeof window !== 'undefined') {
     if (event.key === STORAGE_KEY || event.key === null) preferences.receive(event.newValue);
   });
 }
-
-/** Session policy that notes when a game was last played, and nothing else about the round. */
-export const rememberRounds: SessionPolicy = {
-  ...allowAll,
-  record(event) {
-    if (event.type === 'round-start') preferences.markPlayed(event.gameId, event.startedAt);
-  },
-};

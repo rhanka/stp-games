@@ -20,6 +20,8 @@ export interface PackList {
   files: PackFile[];
   /** The places of the files of the 3D part, which every 3D game has among its own. */
   scene?: number[];
+  /** The places of the files of the rest of the shell, which every game has among its own: a round, a tutorial, the pages of the parents. */
+  rest?: number[];
   /** The places of the files that the page also asks for by itself, without any game: the painter of the boxes can share one with games. */
   own?: number[];
   games: (Omit<Pack, 'files' | 'only'> & { files: number[]; only?: Partial<Record<Language, number[]>> })[];
@@ -41,6 +43,16 @@ export function readScene(text: string | undefined): PackFile[] {
   const { files, scene = [] } = JSON.parse(text) as PackList;
   return scene.map((place) => files[place]);
 }
+
+/** The files of the rest of the shell, that the page asks for early and that every game has in its list. None outside a build. */
+export function readRest(text: string | undefined): PackFile[] {
+  if (!text) return [];
+  const { files, rest = [] } = JSON.parse(text) as PackList;
+  return rest.map((place) => files[place]);
+}
+
+/** What the page asks for early, before any game needs it: the rest of the shell and the 3D part. */
+export const readEarly = (text: string | undefined): PackFile[] => [...readRest(text), ...readScene(text)];
 
 /** The files of the games that the page also asks for by itself: they do not say that a game was opened. */
 export function readOwn(text: string | undefined): PackFile[] {

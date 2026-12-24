@@ -5,6 +5,7 @@ import type { GameCard } from '../catalogue/card';
 import { keepBoxes } from '../../pwa/update';
 import { hasPart, loadGame, loadPart } from '../games';
 import { library } from '../library';
+import { loadRest } from '../loadRest';
 
 export type Opening =
   /** The player has to ask for it. When a download has failed, the state in the library says why. */
@@ -85,22 +86,31 @@ export function createOpenings(
     running.set(name, work);
     return work;
   };
-  const start = (card: GameCard, asked: boolean) => once(card.meta.id, () => run(card, asked));
+  /**
+   * The connection is back. The attempt under way can have begun without it: it then fails after this, and nobody would ask again. So another one
+   * follows it, which does nothing for what is open.
+   */
+  const anew = (name: string, begin: () => Promise<void>) => running.get(name)?.then(() => once(name, begin)) ?? once(name, begin);
 
   return {
     state: (id: string): ReadonlySignal<Opening> => stateOf(id),
     /** The page of the game is shown: opens it, unless it is a large game to download first. */
-    enter: (card: GameCard) => start(card, false),
+    enter: (card: GameCard) => once(card.meta.id, () => run(card, false)),
+    /** The same, when the connection comes back. */
+    enterAgain: (card: GameCard) => anew(card.meta.id, () => run(card, false)),
     /** The player asks for the game. */
-    ask: (card: GameCard) => start(card, true),
+    ask: (card: GameCard) => once(card.meta.id, () => run(card, true)),
     part: (id: string, value: string): ReadonlySignal<PartOpening> => partOf(id, value),
     /** The player has chosen this part. */
     askPart: (id: string, value: string) => once(`${id}/${value}`, () => runPart(id, value)),
+    /** The same, when the connection comes back. */
+    askPartAgain: (id: string, value: string) => anew(`${id}/${value}`, () => runPart(id, value)),
   };
 }
 
 export const openings = createOpenings(library, async (card) => {
-  const module = await loadGame(card);
+  // The page of a game, its round and its tutorial are among the files that it has just been given.
+  const [module] = await Promise.all([loadGame(card), loadRest()]);
   keepBoxes();
   return module;
 }, { has: hasPart, load: loadPart });

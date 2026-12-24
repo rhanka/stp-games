@@ -1,15 +1,15 @@
 import { learning } from '../learning/store';
 import { closureOf } from '../limits/closure';
+import { placeOf } from '../look';
 import { gameHref, searchHref } from '../router';
 import { Icon, Pawn } from '../theme/Icon';
 import { groundOf } from '../theme/painted';
-import { FEATURED, placeOf } from '../theme/places';
 import type { GameCard } from './card';
 import { categoryLabels, FOR_TWO, isEducational, pickFeatured } from './organise';
 import { playersOf } from './GameTags';
 import { texts } from './texts';
 
-const isPainted = ({ meta }: GameCard) => FEATURED.includes(meta.id);
+const isPainted = ({ meta }: GameCard) => meta.featured ?? false;
 
 /** The name of the site, the search, and the game of the week over its picture. */
 export function Hero({ games }: { games: readonly GameCard[] }) {
@@ -19,7 +19,7 @@ export function Hero({ games }: { games: readonly GameCard[] }) {
   // Best with a picture of its own. When all of those wait, an open game comes over the picture of its place.
   const choice = [open.filter(isPainted), open, games.filter(isPainted), games].find((list) => list.length > 0) ?? [];
   const meta = pickFeatured(choice, Date.now())?.meta;
-  const ground = meta && groundOf(isPainted({ meta }) ? `hero-${meta.id}` : `place-${placeOf(meta.id)}`);
+  const ground = meta && groundOf(meta.featured ? `hero-${meta.id}` : `place-${placeOf(meta)}`);
   return (
     <header class="g-hero" style={{ '--g-picture': ground }}>
       <div class="g-bar">
