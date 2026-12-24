@@ -6,7 +6,7 @@
 import type { Color } from '../../gl/types';
 import { type Mesh, type Point2, lathe, plate } from '../../gl3d/shapes';
 import { type Solid, createSolid } from '../../gl3d/solid';
-import { STUFFS, type Stuff, made, toneOf } from '../../gl3d/stuffs';
+import { STUFFS, type Stuff, made } from '../../gl3d/stuffs';
 import { type Section, carved, profile } from '../../gl3d/turning';
 import type { Renderer3D } from '../../gl3d/types';
 import { BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK, kindOf, type Kind } from './rules';
@@ -180,6 +180,15 @@ const DETAILS: Record<Kind, (r3: Renderer3D, tones: Tones) => void> = {
 
 const WOODS_OF = (piece: number): Stuff => (piece > 0 ? STUFFS.boxwood : STUFFS.ebony);
 
+const woods = new Map<number, Tones>();
+/** Made once for each piece. */
+function tonesOf(piece: number, index: number, wood: Color): Tones {
+  const key = piece * 64 + index;
+  let tones = woods.get(key);
+  if (!tones) woods.set(key, (tones = { wood, deep: [wood[0] * 0.3, wood[1] * 0.25, wood[2] * 0.2, 1] }));
+  return tones;
+}
+
 /** Draws a signed piece in the current group. `index` tells two pieces of the same kind apart: their wood is not quite the same. */
 export function drawPiece3D(r3: Renderer3D, piece: number, index = 0): void {
   const kind = kindOf(piece);
@@ -188,12 +197,10 @@ export function drawPiece3D(r3: Renderer3D, piece: number, index = 0): void {
   r3.scale(FEET[kind], 1, FEET[kind]);
   r3.mesh(felts(), 0, 0, 0, made(r3, STUFFS.felt));
   r3.pop();
-  const stuff = WOODS_OF(piece);
-  const wood = made(r3, stuff, kind * 9 + index);
-  const deep = toneOf({ color: [wood[0] * 0.3, wood[1] * 0.25, wood[2] * 0.2, 1], material: stuff.material }, 0);
+  const tones = tonesOf(piece, index, made(r3, WOODS_OF(piece), kind * 9 + index));
   if (kind === KNIGHT) r3.rotateY((piece > 0 ? 0 : Math.PI) - KNIGHT_TURN);
-  r3.mesh(BODIES[kind](), 0, 0, 0, wood);
-  DETAILS[kind](r3, { wood, deep });
+  r3.mesh(BODIES[kind](), 0, 0, 0, tones.wood);
+  DETAILS[kind](r3, tones);
   r3.pop();
 }
 

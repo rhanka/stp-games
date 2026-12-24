@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { advance, createTestContext, press } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
+import type { Renderer3D } from '../../gl3d/types';
 import type { ChessGame } from './game';
 import module from '.';
 import { SEATED_AREA, VIEW } from './layout';
@@ -45,4 +46,22 @@ it('gives the board more room on a wide screen only, clear of the buttons at its
   expect(wide.width).toBeGreaterThan(1.2 * SEATED_AREA.width);
   // On a phone held flat, never beyond what is free.
   expect(salon.areaOf({ x: -40, y: 0, width: 520, height: 428 }).x).toBeGreaterThanOrEqual(-40);
+});
+
+it('mixes each tone once: a picture makes no colour', () => {
+  const colours: unknown[] = [];
+  const free = { x: 0, y: 0, ...VIEW };
+  // Every call of the drawing, and only the lists that it gives: they are its colours.
+  const r3 = new Proxy({}, { get: (_, name) => (name === 'free' ? free : (...given: unknown[]) => void colours.push(...given.filter(Array.isArray))) }) as Renderer3D;
+  const picture = () => {
+    colours.length = 0;
+    for (const kind of [1, 2, 3, 4, 5, 6]) for (const side of [1, -1]) salon.drawPiece(r3, kind * side);
+    salon.things(r3, 4);
+    return [...colours];
+  };
+  const first = picture();
+  const second = picture();
+  expect(first.length).toBeGreaterThan(40);
+  expect(second).toHaveLength(first.length);
+  expect(second.filter((colour, i) => colour !== first[i])).toEqual([]);
 });

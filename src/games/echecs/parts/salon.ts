@@ -26,14 +26,17 @@ const drawDesk = (r3: Renderer3D, back: number) => {
 
 const DIAL = hex(0xf4ecd8);
 const HAND = hex(0x1d1a18);
-/** The hours of its two dials, in turns: each player has some minutes left. */
-const DIALS = [[-0.56, 0.965, 0.58], [0.56, 0.985, 0.82]] as const;
+/** Its two dials: where each one is, then its hands, in turns, long and wide. Each player has some minutes left. */
+const DIALS = [
+  { x: -0.56, hands: [[0.965, 0.2, 0.045], [0.58, 0.3, 0.03]] },
+  { x: 0.56, hands: [[0.985, 0.2, 0.045], [0.82, 0.3, 0.03]] },
+] as const;
 /** The clock of the two players: a case of mahogany, two dials, and two buttons, the one of who waits pressed down. */
 const drawClock = (r3: Renderer3D) => {
   const wood = made(r3, STUFFS.mahogany, 2);
   r3.box(0, 0.07, 0, 2.5, 0.14, 0.96, wood, 0.05);
   r3.box(0, 0.68, 0, 2.3, 1.16, 0.78, wood, 0.08);
-  for (const [x, hour, minute] of DIALS) {
+  for (const { x, hands } of DIALS) {
     r3.push();
     r3.translate(x, 0.7, 0.39);
     r3.rotateX(Math.PI / 2);
@@ -46,7 +49,7 @@ const drawClock = (r3: Renderer3D) => {
       r3.box(0, 0.066, -0.35, 0.028, 0.01, i % 3 ? 0.05 : 0.1, HAND);
       r3.pop();
     }
-    for (const [turn, length, width] of [[hour, 0.2, 0.045], [minute, 0.3, 0.03]]) {
+    for (const [turn, length, width] of hands) {
       r3.push();
       r3.rotateY(-turn * 2 * Math.PI);
       r3.box(0, 0.075, -length / 2, width, 0.012, length + 0.04, HAND);

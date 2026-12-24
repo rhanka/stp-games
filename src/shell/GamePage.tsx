@@ -118,8 +118,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
 
   const state = session.state.value;
   const inRound = state.phase === 'playing' || state.phase === 'paused' || state.phase === 'ended';
-  /** A round on screen without its look says so, however it began, and asks for the look again: the next one may have it. */
-  const plain = 'game' in state && lacksLook(state.game) ? state.game : null;
+  /** A round on screen without its look says so, however it began, again after the help, and asks for the look again: the next one may have it. */
+  const plain = !help && (state.phase === 'playing' || state.phase === 'paused') && lacksLook(state.game) ? state.game : null;
   useEffect(() => {
     if (!plain) {
       if (viewNews.peek() === pageTexts.noLook) viewNews.value = null; // of the round before

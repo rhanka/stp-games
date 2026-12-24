@@ -438,6 +438,28 @@ it('never waits for a look: each round without it says so and asks for it again,
   expect(caches.paths(base)).toEqual(expect.arrayContaining(['kept/petit/b']));
 });
 
+it('says it again after the help, and never over the end of a round', async () => {
+  loadGame.mockResolvedValue(withLooks([]));
+  await open('petit');
+  await until(() => expect(canPlay()).toBe(true));
+  fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+  await pick('Salon');
+  await until(() => expect(openedAs()).toBe('waiting'));
+  await act(() => { submit(); });
+  expect((await news()).value).toBe(NO_LOOK);
+  await press('Comment jouer');
+  expect((await news()).value).toBeNull();
+  await press('Fermer');
+  expect((await news()).value).toBe(NO_LOOK);
+  await press('Reprendre');
+  // Behind another news, which leaves after the end.
+  await finish();
+  expect((await news()).value).toBeNull();
+  (await news()).value = 'Autre nouvelle';
+  await act(async () => { (await news()).value = null; });
+  expect((await news()).value).toBeNull();
+});
+
 it('asks again for a look whose code did not start', async () => {
   const looks: unknown[] = [];
   loadGame.mockResolvedValue(withLooks(looks));

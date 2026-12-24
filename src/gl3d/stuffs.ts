@@ -33,8 +33,11 @@ export function toneOf({ color, vary = 0 }: Stuff, index: number): Color {
   return [Math.min(1, color[0] * tone), Math.min(1, color[1] * tone), Math.min(1, color[2] * tone), color[3]];
 }
 
-/** What is drawn next in this group is made of it; `index` also moves the grain. */
+const tones = new Map<Stuff, Color[]>();
+/** What is drawn next in this group is made of it, one of `STUFFS`; `index` also moves the grain. Each tone is made once: a frame allocates nothing. */
 export function made(r3: Renderer3D, stuff: Stuff, index = 0): Color {
   r3.material(stuff.material, index);
-  return toneOf(stuff, index);
+  let own = tones.get(stuff);
+  if (!own) tones.set(stuff, (own = []));
+  return (own[index] ??= toneOf(stuff, index));
 }
