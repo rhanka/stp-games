@@ -10,6 +10,8 @@ export interface GameShape {
   script: boolean;
   /** Seconds of its full round, when it is a long one: `round` in its checks.json. */
   long?: number;
+  /** Seconds of the look at every step of its still picture: `kept` in its checks.json. */
+  kept?: number;
   /** Seconds of the tests that are needed once, which its job also runs: see ONCE. */
   once?: number[];
 }
@@ -107,12 +109,12 @@ export interface Unit {
 export const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 
 /** The whole check of a game, or only the short one. */
-export function checkOf({ id: game, views, script, long, once = [] }: GameShape, short = false): Unit {
+export function checkOf({ id: game, views, script, long, kept, once = [] }: GameShape, short = false): Unit {
   const { check, solid } = COST;
   const words = [COST.words, COST.words];
   if (short) return { step: 'check', game, short, view: null, tests: [COST.short.flat, ...(views > 1 ? [COST.short.solid] : []), ...words] };
   return { step: 'check', game, view: null, tests: [
-    check.phone, check.desktop, ...(views > 1 ? [check.phone + solid.phone, check.desktop + solid.desktop] : []), ...(script ? [long ?? check.script] : []), ...words, ...once,
+    check.phone, check.desktop, ...(views > 1 ? [check.phone + solid.phone, check.desktop + solid.desktop] : []), ...(script ? [long ?? check.script] : []), ...(kept ? [kept] : []), ...words, ...once,
   ] };
 }
 
