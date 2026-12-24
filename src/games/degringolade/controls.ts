@@ -11,8 +11,8 @@ export const VIEW = { width: 336, height: 494 };
 export const SOFT = { dead: 0.08, follow: 0.45 };
 /** Upwards, the quick push that uses what one holds, without lifting the thumb: a share of a full pull. */
 const PUSH = 0.6;
-/** Steps: how long a tap is at most, and how soon the second one comes. */
-export const TAP = { most: 14, again: 18 };
+/** Steps: how long a tap is at most, and how soon the second one comes. And how far it goes, in full pulls: a thumb that steered was not a tap, and a nervous one lifts often. */
+export const TAP = { most: 10, again: 12, still: 0.2 };
 export interface Button { x: number; y: number; r: number }
 const KEYS_RAMP = 9;
 
@@ -50,8 +50,9 @@ export function createWheel(): Wheel {
   let pushed = 0;
   /** Where the thumb was a moment ago, as a share of a full pull. */
   let aim = 0;
-  /** Steps since the thumb came or left, where it came, and whether it came back at once after a tap. */
+  /** Steps since the thumb came or left, where it came, how far it went, and whether it came back at once after a tap. */
   let since = 99;
+  let far = 0;
   let tapped = false;
   let [tapX, tapY] = [0, 0];
   let twice = false;
@@ -97,7 +98,7 @@ export function createWheel(): Wheel {
           [anchor, x, y] = [event.x, event.x, event.y];
           [tapX, tapY] = [x, y];
           rest = y;
-          aim = pushed = since = 0;
+          aim = pushed = since = far = 0;
         }
         return;
       }
@@ -106,9 +107,10 @@ export function createWheel(): Wheel {
       if (phase === 'move') {
         [x, y] = [event.x, event.y];
         anchor = clamp(anchor, x - travel, x + travel);
+        far = Math.max(far, Math.abs(x - anchor) / travel);
         return;
       }
-      tapped = phase === 'up' && since < TAP.most && Math.abs(x - anchor) < travel * 0.3;
+      tapped = phase === 'up' && since < TAP.most && far < TAP.still;
       since = 0;
       thumb = -1;
       twice = false;
@@ -127,8 +129,8 @@ export function createWheel(): Wheel {
           pushed = 30; // one push, one use
         }
         aim += (clamp((x - anchor) / travel, -1, 1) - aim) * SOFT.follow;
-        const far = Math.max(0, Math.abs(aim) - SOFT.dead) / (1 - SOFT.dead);
-        pull = Math.sign(aim) * far * (0.6 + 0.4 * far);
+        const deep = Math.max(0, Math.abs(aim) - SOFT.dead) / (1 - SOFT.dead);
+        pull = Math.sign(aim) * deep * (0.6 + 0.4 * deep);
       }
       command.pull = Math.round(pull * 100);
       command.slide = twice || slider >= 0 || held.primary > 0;

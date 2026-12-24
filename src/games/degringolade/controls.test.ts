@@ -64,6 +64,18 @@ describe('the thumb', () => {
     expect(after(wheel, 1).slide).toBe(false);
     expect(tap(60, 6), 'a long touch, then again').toBe(false);
     expect(tap(6, 40), 'much later').toBe(false);
+    // A thumb that steered, came back to the middle, left, and is there again at once.
+    wheel.input(at('down', 80));
+    wheel.input(at('move', 80 + wheel.travel * 0.5));
+    after(wheel, 3);
+    wheel.input(at('move', 80));
+    after(wheel, 3);
+    wheel.input(at('up', 80));
+    after(wheel, 4);
+    wheel.input(at('down', 80));
+    expect(after(wheel, 5).slide).toBe(false);
+    wheel.input(at('up', 80));
+    after(wheel, 60);
     // A thumb that steered, left, and comes back at once.
     wheel.input(at('down', 80));
     wheel.input(at('move', 120));
