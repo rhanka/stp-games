@@ -34,42 +34,53 @@ function player(sim: Sim, seed: number) {
 it('knows the tables that can be played', () => expect(tables.length).toBe(READY.length));
 
 describe.each(tables)('%s', (_name, table) => {
-  it('draws no flipper inside the ball, nor on its other side, at any moment between two steps', () => {
+  const drawn = compile(table, 'classic').flippers.flatMap(({ floor }, n) => (floor ? [] : [n]));
+  it.each(drawn.flatMap((n) => (['rising', 'held', 'falling'] as const).map((motion) => [n, motion] as const)))('draws flipper %i, %s, beside the ball and on its right side, from its axle to its tip, at any moment between two steps', (n, motion) => {
     const round = createRound(compile(table, 'classic'), 4);
     const { sim } = round;
     const view = solidView(round);
     const scene = openScene('plain');
-    const play = player(sim, 7);
-    let [shots, most] = [0, 0];
-    for (let i = 0; i < 9000 && shots < 250; i++) {
-      round.save = 9;
-      play(i);
-      view.before();
-      round.update();
-      view.see();
-      view.update(STEP);
-      const [ball] = sim.balls;
-      if (!ball || ball.rail || ball.hole) continue;
-      const f = sim.flippers.find(({ x, z, w, floor }) => w > 1 && floor === ball.floor && Math.hypot(ball.x - x, ball.z - z) < 3.2);
-      if (!f) continue;
-      shots++;
-      for (const share of [0, 0.5, 0.95]) {
-        view.between(share * STEP);
-        const paddles = placed(view, scene);
-        const batch = scene.batches.find(({ mesh, translucent, count }) => BALLS.some((one) => one === mesh) && !translucent && count > 0)!;
-        const [bx, bz] = [batch.data[3], batch.data[11]];
-        const m = paddles[`flipper ${f.len}`].find((one) => Math.hypot(one[3] - f.x, one[11] - f.z) < 0.01)!;
-        const [px, pz] = [bx - f.x, bz - f.z];
-        const along = px * m[0] + pz * m[8];
-        const across = pz * m[0] - px * m[8];
-        const t = Math.min(1, Math.max(0, along / f.len));
-        most = Math.max(most, ball.r + f.base + (f.tip - f.base) * t - Math.hypot(across, along - t * f.len));
-        const real = (ball.z - f.z) * f.ux - (ball.x - f.x) * f.uz;
-        const beyond = (ball.x - f.x) * f.ux + (ball.z - f.z) * f.uz;
-        if (along > 0 && along < f.len && beyond > 0 && beyond < f.len) expect(across * real, `side at ${i}`).toBeGreaterThan(0);
+    const f = sim.flippers[n];
+    /** Rests, or is held up. */
+    const settle = () => {
+      sim.balls.length = 0;
+      sim.hold(f.side, motion !== 'rising');
+      for (let i = 0; i < 40; i++) sim.step();
+    };
+    const met = { axle: 0, middle: 0, tip: 0 };
+    let most = -9;
+    for (const where of [0.08, 0.3, 0.6, 0.85, 0.97]) for (const over of [-1, 1]) for (const fast of [0, 14]) {
+      settle();
+      // On its surface, or a little before it: over it is towards the far end.
+      const gap = f.base + (f.tip - f.base) * where + 0.36 + (fast ? 0.15 : 0.01);
+      const up = f.ux > 0 ? -over : over;
+      const [nx, nz] = [-f.uz * up, f.ux * up];
+      const ball = sim.add({ x: f.x + f.ux * f.len * where + nx * gap, z: f.z + f.uz * f.len * where + nz * gap, vx: -nx * fast, vz: -nz * fast });
+      sim.hold(f.side, motion !== 'falling');
+      for (let i = 0; i < 9; i++) {
+        view.before();
+        sim.step();
+        if (!sim.balls.includes(ball) || ball.rail || ball.hole) break;
+        for (const share of [0, 0.5, 0.95]) {
+          view.between(share * STEP);
+          const paddles = placed(view, scene);
+          const batch = scene.batches.find(({ mesh, translucent, count }) => BALLS.some((one) => one === mesh) && !translucent && count > 0)!;
+          const m = paddles[`flipper ${f.len}`].find((one) => Math.hypot(one[3] - f.x, one[11] - f.z) < 0.01)!;
+          const [px, pz] = [batch.data[3] - f.x, batch.data[11] - f.z];
+          const along = px * m[0] + pz * m[8];
+          const across = pz * m[0] - px * m[8];
+          const t = Math.min(1, Math.max(0, along / f.len));
+          const inside = ball.r + f.base + (f.tip - f.base) * t - Math.hypot(across, along - t * f.len);
+          most = Math.max(most, inside);
+          const real = (ball.z - f.z) * f.ux - (ball.x - f.x) * f.uz;
+          const beyond = (ball.x - f.x) * f.ux + (ball.z - f.z) * f.uz;
+          if (along < 0 || along > f.len || beyond < 0 || beyond > f.len) continue;
+          if (inside > -0.3) met[t < 0.2 ? 'axle' : t > 0.8 ? 'tip' : 'middle']++;
+          expect(across * real, `side at ${where} ${over} ${fast}, step ${i}`).toBeGreaterThan(0);
+        }
       }
     }
-    expect(shots).toBeGreaterThan(30);
+    expect(Math.min(met.axle, met.middle, met.tip), JSON.stringify(met)).toBeGreaterThan(5);
     expect(most).toBeLessThan(0.05);
   });
 

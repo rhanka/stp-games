@@ -125,25 +125,31 @@ export function soon({ a, w, held }: Pick<Flipper, 'a' | 'w' | 'held'>, seconds:
   return Math.min((FLIPPER.rest + FLIPPER.up) * RAD, Math.max(0, a + ((w + next) / 2) * seconds)) - a;
 }
 
-/** Where a place is seen from a flipper turned by `a`: how far along it, and across it. */
-const beside = ({ side, rest }: Flipper, a: number, px: number, pz: number) => {
-  const [sin, cos] = [Math.sin(rest * RAD - a), -side * Math.cos(rest * RAD - a)];
-  return { sin, cos, along: px * cos + pz * sin, across: pz * cos - px * sin };
-};
 /**
  * The picture shows a ball a little late and a flipper a little early, up to 1.1 apart at its tip: the ball would be drawn inside a flipper that rises, or
- * on its other side. It is drawn on the surface instead, on the side where the rules have it.
+ * on its other side. It is drawn on the surface instead, on the side where the rules have it. Only the flippers that `draw` shows count: those of the
+ * lowest floor. Called for each ball in each picture: it makes no object.
  */
 export function keepOut(flippers: readonly Flipper[], { x, z, r, floor }: Ball, at: { x: number; z: number }, lead: number): void {
-  for (const f of flippers) {
-    const reach = f.len + f.base + r;
-    if (f.floor !== floor || Math.hypot(at.x - f.x, at.z - f.z) > reach) continue;
-    const { sin, cos, along, across } = beside(f, f.a + soon(f, lead), at.x - f.x, at.z - f.z);
-    const real = beside(f, f.a, x - f.x, z - f.z);
-    const past = along - Math.min(f.len, Math.max(0, along));
-    const thick = f.base + (f.tip - f.base) * Math.min(1, Math.max(0, along / f.len)) + r;
+  if (floor) return;
+  for (let i = 0; i < flippers.length; i++) {
+    const f = flippers[i];
+    const reach = f.len + Math.max(f.base, f.tip) + r;
+    const px = at.x - f.x;
+    const pz = at.z - f.z;
+    if (f.floor || px * px + pz * pz > reach * reach) continue;
+    const angle = f.rest * RAD - f.a - soon(f, lead);
+    const sin = Math.sin(angle);
+    const cos = -f.side * Math.cos(angle);
+    const along = px * cos + pz * sin;
+    const across = pz * cos - px * sin;
+    const on = Math.min(f.len, Math.max(0, along));
+    const past = along - on;
+    const thick = f.base + ((f.tip - f.base) * on) / f.len + r;
     if (Math.abs(past) >= thick) continue;
-    const side = Math.sign(real.along < 0 || real.along > f.len ? across : real.across) || 1;
+    // Beyond an end, the ball goes round it by the nearest way.
+    const real = (x - f.x) * f.ux + (z - f.z) * f.uz;
+    const side = (real < 0 || real > f.len ? across : (z - f.z) * f.ux - (x - f.x) * f.uz) < 0 ? -1 : 1;
     const more = Math.sqrt(thick * thick - past * past) - side * across;
     if (more <= 0 || more > reach) continue;
     at.x -= side * more * sin;
