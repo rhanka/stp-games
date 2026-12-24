@@ -87,7 +87,7 @@ export function drawFlat(r: Renderer, sheet: Sheet<Town>): void {
       r.circle(x + pitch * 0.8, y + pitch * 0.76, pitch * 0.185, WALLS[value]);
       r.circle(x + pitch * 0.8, y + pitch * 0.76, pitch * 0.16, WHITE);
       r.text(String(value + 1), x + pitch * 0.8, y + pitch * 0.77, pitch * 0.33, INK, BOLD);
-    } else if (without[at]) drawNotes(r, without[at], columns, x + pitch / 2, y + pitch * 0.13, y + pitch * 0.89, pitch * NOTE_STEP, pitch * 0.34, tone.note);
+    } else if (without[at]) drawNotes(r, without[at], columns, x + pitch / 2, y + pitch * 0.17, y + pitch * 0.85, pitch * NOTE_STEP, pitch * 0.34, tone.note);
   }
   for (let bird = 0; bird < birds.length; bird++) {
     if (!birds[bird]) continue;
@@ -106,6 +106,6 @@ export function drawFlat(r: Renderer, sheet: Sheet<Town>): void {
 export function drawNotes(r: Renderer, without: number, count: number, x: number, top: number, bottom: number, step: number, size: number, color: Color): void {
   for (let height = 0; height < count; height++) {
     if (without & bit(height)) continue;
-    r.text(String(height + 1), x + ((height % 3) - 1) * step, top + (bottom - top) * (height < 3 ? 0.25 : 0.75), size, color, BOLD);
+    r.text(String(height + 1), x + ((height % 3) - 1) * step, top + (bottom - top) * (height < 3 ? 0.21 : 0.79), size, color, BOLD);
   }
 }
