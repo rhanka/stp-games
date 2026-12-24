@@ -218,7 +218,9 @@ export class Rain implements GameInstance {
     } else [touch.x, touch.y] = [x, y];
     const { layout } = this.spot;
     const [column, line] = [Math.round((touch.x - layout.x) / layout.across), Math.round((touch.y - layout.y) / layout.cell)];
-    return column < 0 || column >= ROWS || line < 0 || line > 3 ? -1 : line * ROWS + column;
+    if (column < 0 || column >= ROWS || line < 0 || line > 3) return -1;
+    // From a chair the far things are the smallest: the grass behind them is theirs too, for a finger.
+    return (this.in3D ? Math.max(1, line) : line) * ROWS + column;
   }
 
   private isThing(at: number): boolean {

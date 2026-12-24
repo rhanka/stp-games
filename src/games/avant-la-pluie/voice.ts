@@ -16,6 +16,7 @@ const CALM = { fr: 'Le vent se repose. Choisis ce que tu veux.', en: 'The wind i
 const BIG = { fr: 'La couverture demande deux tours : plie, puis rentre.', en: 'The blanket takes two turns: fold it, then bring it in.' };
 const FOLD = { fr: 'La couverture est pliée. Rentre ce qui est sous le nuage.', en: 'The blanket is folded. Bring in what is under the cloud.' };
 const SWAP = { fr: 'Deux nuages vont changer de place.', en: 'Two clouds will change places.' };
+const BOTH = { fr: 'Un nuage tremble, et deux vont changer de place.', en: 'A cloud shakes, and two will change places.' };
 const WON: Spoken = { fr: ['Bravo ! Tout est rentré.'], en: ['Well done! Everything is in.'] };
 const LOST: Spoken = { fr: ['Voilà la pluie ! Tout va sécher, on recommence ?'], en: ['Here comes the rain! It will all dry. Try again?'] };
 
@@ -23,9 +24,9 @@ const LOST: Spoken = { fr: ['Voilà la pluie ! Tout va sécher, on recommence ?'
 export function taskOf(sky: Sky, helper: number, end: 'won' | 'lost' | null): Spoken {
   if (end) return end === 'won' ? WON : LOST;
   const shaken = sky.things.filter((thing, place) => thing !== '.' && sky.wind.includes(rowOf(place)));
-  const then = shaken.includes(BLANKET) ? BIG : shaken.includes(FOLDED) ? FOLD : shaken.length > 0 ? UNDER : CALM;
-  const said = sky.swap < 0 ? [then] : [then, SWAP];
-  return { fr: [`C’est ${NAMES.fr[helper]} de jouer.`, ...said.map(({ fr }) => fr)], en: [`It is the turn of ${NAMES.en[helper]}.`, ...said.map(({ en }) => en)] };
+  // Two sentences at most: what changes comes before what is always so.
+  const then = sky.swap >= 0 ? (shaken.length > 0 ? BOTH : SWAP) : shaken.includes(BLANKET) ? BIG : shaken.includes(FOLDED) ? FOLD : shaken.length > 0 ? UNDER : CALM;
+  return { fr: [`C’est ${NAMES.fr[helper]} de jouer.`, then.fr], en: [`It is the turn of ${NAMES.en[helper]}.`, then.en] };
 }
 
 export const voice = { create: createVoice, start: START };
