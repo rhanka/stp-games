@@ -5,9 +5,10 @@ import { withParts } from '../../core/parts';
 import game from './index';
 import { PARIS } from '../../cities/places/paris';
 import paris from './parts/paris';
+import plage from './parts/plage';
 import { en, fr } from './texts';
 
-const module = withParts(game, () => paris);
+const module = withParts(game, (value) => (value === 'plage' ? plage : paris));
 const start = (options = {}) => module.create(createTestContext({ seed: 2, meta: module.meta, options: { vitesse: 'normal', pilote: 'nox', bolide: 'lame', ...options } }));
 
 describe('degringolade', () => {
@@ -25,11 +26,11 @@ describe('degringolade', () => {
     expect(game.outcome.value?.message).toContain('Tu finis');
   }, 60_000);
 
-  it('draws within the budget all along a lap, and nothing that is not a number', () => {
-    const game = start();
+  it.each(['paris', 'plage'])('draws within the budget all along a lap of %s, and nothing that is not a number', (circuit) => {
+    const game = start({ circuit });
     const most = { drawCalls: 0, triangles: 0 };
     const r3 = createRecordingRenderer3D(module.meta.view);
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 28; i++) {
       advance(game, 2.1);
       const { drawCalls, triangles } = r3.record(game).stats();
       most.drawCalls = Math.max(most.drawCalls, drawCalls);
@@ -49,6 +50,16 @@ describe('degringolade', () => {
     const [red, green, blue] = r3.look!.background!;
     expect(Math.max(red, green, blue)).toBeLessThan(0.55);
     expect(blue).toBeGreaterThan(red);
+  });
+
+  it('shows the credit of the map where there is a map', () => {
+    const written = (circuit: string) => {
+      const r = createRecordingRenderer();
+      start({ circuit }).render(r);
+      return r.calls.filter(({ method }) => method === 'text').map(({ args }) => String(args[0])).join(' ');
+    };
+    expect(written('paris')).toContain('IGN');
+    expect(written('plage')).not.toContain('IGN');
   });
 
   it('teaches with the thumb, step by step', () => {

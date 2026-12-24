@@ -51,8 +51,9 @@ export function followKart(eye: Eye, track: Track, kart: Kart, events: readonly 
   eye.s = kart.s;
   eye.d = approach(eye.d, kart.d * 0.86, 9, dt);
   eye.heading += turned(heading - eye.heading) * (1 - Math.exp(-7.5 * dt));
-  eye.dip = approach(eye.dip, clamp(dip, -0.5, 0.75), flown ? 4 : 6, dt);
-  eye.rise = approach(eye.rise, kart.y * 0.62, 14, dt);
+  eye.dip = approach(eye.dip, clamp(kart.wet > 0 ? dip + 0.26 : dip, -0.5, 0.75), flown ? 4 : 6, dt);
+  // Who falls in the water is looked at from the pier.
+  eye.rise = approach(eye.rise, kart.wet > 0 ? 1.4 : kart.y * 0.62, kart.wet > 0 ? 6 : 14, dt);
   const rush = kart.boost > 0 ? clamp((kart.power - 1) * 2.9, 0, 1) : flown ? 0.8 : 0;
   eye.rush = approach(eye.rush, rush, rush > eye.rush ? 9 : 2.6, dt);
   eye.lag = approach(eye.lag, kart.boost > 0 ? 1 : 0, kart.boost > 0 ? 7 : 2.5, dt);

@@ -4,7 +4,7 @@ import {
   type Body, type BodyId, type GadgetId, giveBoost, type Kart, KARTS, LEVELS, MOST_NUTS, type Mover, note, type Race,
 } from './state';
 import { isCovered, under } from './powers';
-import { between, read, roadAt, sideAt, type Track, wrap } from './track';
+import { between, groundAt, read, sideAt, type Track, wrap } from './track';
 
 export const GRAVITY = 30;
 /** kg, radius, share of the speed given back by a side, seconds of life. */
@@ -235,7 +235,7 @@ function move(track: Track, body: Body): void {
   if (body.kind === 'matelas') body.vs -= body.vs * Math.min(1, 2.5 * DT);
   else if (body.kind === 'pneu') body.vd += (bend * body.vs * body.vs * 0.82) * DT; // it follows the road, not well
   else body.vd += (bend * body.vs * body.vs) * DT;
-  const before = roadAt(track, body.s);
+  const before = groundAt(track, body.s, body.d);
   const ahead = (body.vs / Math.max(0.3, 1 - bend * body.d)) * DT;
   const drift = bend * ahead;
   const { vs, vd } = body;
@@ -243,7 +243,7 @@ function move(track: Track, body: Body): void {
   body.vd = vd - vs * drift;
   body.s += ahead;
   body.d += body.vd * DT;
-  const road = roadAt(track, body.s);
+  const road = groundAt(track, body.s, body.d);
   body.vy -= GRAVITY * DT;
   body.y += before - road + body.vy * DT;
   if (body.y <= 0) {
