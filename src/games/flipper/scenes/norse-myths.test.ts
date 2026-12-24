@@ -259,3 +259,26 @@ it.each(DRAWN)('costs 38 calls at most in its worst pictures: a ball on the brid
 it('keeps the figures that were drawn by hand', () => {
   expect(Object.fromEntries(Object.entries(drawnByHand.NORSE).map(([name, shapes]) => [name, shapes.map(drawnByHand.coded).join(' ')]))).toEqual(FIGURES);
 });
+
+it('holds the gate of the bridge over the ball until it is through', () => {
+  const { sim, view, step } = open();
+  const scene = openScene();
+  const low: string[] = [];
+  let through = 0;
+  for (const v of [22, 26, 32, 40, 50]) {
+    sim.balls.length = 0;
+    const [ball] = [sim.add({ x: 2.17, z: 9.1, vx: 0, vz: -v })];
+    for (let i = 0; i < 400 && sim.balls.includes(ball); i++) {
+      step(1);
+      if (ball.x > -2.6 || Math.abs(ball.z - 7.32) > ball.r + 0.06) continue;
+      through++;
+      // The gate is 0.1 thick and its foot is 0.01 over its place. The top of the ball where the gate meets it.
+      const off = Math.max(0, Math.abs(ball.z - 7.32) - 0.05);
+      const top = ball.y + ball.r + Math.sqrt(Math.max(0, ball.r ** 2 - off ** 2));
+      const [gate] = placed(view, scene).gate;
+      if (gate[7] + 0.01 < top - 0.05) low.push(`${v}: ball at ${ball.z.toFixed(2)}, ${ball.rail ? 'on the bridge' : 'on the floor'}, gate at ${gate[7].toFixed(2)}`);
+    }
+  }
+  expect(through).toBeGreaterThan(10);
+  expect(low).toEqual([]);
+});

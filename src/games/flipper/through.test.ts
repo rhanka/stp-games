@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { STEP } from '../../core/testing';
-import { INSTANCE_FLOATS } from '../../gl3d/scene';
 import { BALLS } from './kit';
 import { ARC, type Ball, compile, DISC, distance, GATE, type Sim } from './physics';
 import { createRound } from './rules';
