@@ -1,0 +1,3 @@
+What changes: in the Flipper des histoires in 3D, a ball that is behind something, a giant, a hill or the planks of a ramp, is no more drawn a second time in front of it, which looked as if the ball went through. Two thin rings, one light and one dark, show where it is until it comes out. The rules, the physics and the view in 2D are the same.
+To see in the browser: open the pinball in 3D on the table The Nine Worlds and send the ball to the far end: behind the giants of ice and under the bridge, only the rings are seen, then the ball comes out of them.
+Saved data: no change; return to the previous version without loss.

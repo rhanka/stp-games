@@ -3,12 +3,13 @@ import { darkTestTheme, STEP, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
 import { moodOf, shade } from '../../gl3d/moods';
 import { RecordingRenderer3D } from '../../gl3d/testing';
-import { hex } from './kit';
+import { hex, RINGS } from './kit';
 import { ARC, compile, DISC, GATE, SEG, type Solid } from './physics';
 import { createRound } from './rules';
 import { TABLE_NAMES, TABLES, type TableName } from './tables';
 import { apart, drawn, DRAWN, loose, onFloor, openScene } from './testing/space';
 import { solidView } from './testing/parts';
+import { screenOf } from './testing/screen';
 import { tell } from './testing/story';
 
 const open = (name: TableName = 'treasure-island', seed = 3) => {
@@ -128,22 +129,53 @@ it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as 
     const r = record(view, screens[updates++ % screens.length]);
     const { triangles, still, drawCalls } = r.stats();
     // Every picture counts them, the worst one too: nothing is added by hand.
-    const { discs, bubbles, sparks, balls, lamps } = loose(r);
+    const { discs, bubbles, sparks, balls, rings, lamps } = loose(r);
     if (since >= 8) expect([sparks, bubbles || discs]).toEqual([40, bubbles ? 16 : 8]);
-    seen.balls = Math.max(seen.balls, balls);
+    seen.balls = Math.max(seen.balls, balls + rings);
     seen.lamps = Math.max(seen.lamps, lamps);
     worst.triangles = Math.max(worst.triangles, triangles);
     worst.outside = Math.max(worst.outside, triangles - still);
     worst.drawCalls = Math.max(worst.drawCalls, drawCalls);
     steps.add(told ? 'told' : String(step));
   }, 'calm', last);
-  // Each ball seen through what covers it: two of them, and a third one in the train or under the ram. Where no ramp leaves the floor, the second one rolls down there too.
+  // Each ball has its rings, or its picture under planks: two of them, and a third one in the train or under the ram. Where no ramp leaves the floor, the second one rolls down there too.
   expect(seen.balls).toBeGreaterThanOrEqual(name === 'eighty-days' || name === 'odyssey' ? 6 : name === 'earth-to-moon' ? 3 : 4);
   expect(seen.lamps).toBeGreaterThanOrEqual(8);
   expect([...steps]).toEqual(['0', '1', '2', '3', 'told']);
   expect(worst.drawCalls).toBeLessThanOrEqual(40);
   expect(worst.triangles).toBeLessThanOrEqual(most);
   expect(worst.outside).toBeLessThanOrEqual(moving);
+});
+
+it.each(TABLE_NAMES)('draws no ring around a ball on a flipper, at rest or held up, on a phone in both directions and on a large screen: %s', (name) => {
+  for (const level of ['calm', 'classic', 'quick'] as const) for (const [width, height] of [[360, 640], [740, 360], [1280, 800]]) {
+    const round = createRound(compile(TABLES[name], level), 3);
+    const { sim } = round;
+    const view = solidView(round);
+    const scene = openScene();
+    scene.free = screenOf(width, height).free;
+    const rings = () => {
+      view.before();
+      scene.reset();
+      view.render(scene, null);
+      return scene.batches.reduce((sum, { mesh, count }) => sum + (RINGS.some((one) => one === mesh) ? count : 0), 0);
+    };
+    for (const up of [false, true]) {
+      for (const side of [-1, 1] as const) sim.hold(side, up);
+      sim.balls.length = 0;
+      for (let i = 0; i < 40; i++) sim.step();
+      for (const f of sim.flippers.filter(({ floor, z }) => !floor && z > 17)) for (const where of [0.05, 0.5, 1]) {
+        const [away, over] = [f.base + (f.tip - f.base) * where + 0.36, f.ux > 0 ? 1 : -1];
+        sim.balls.length = 0;
+        sim.add({ x: f.x + f.ux * f.len * where + f.uz * over * away, z: f.z + f.uz * f.len * where - f.ux * over * away });
+        expect(rings(), `${level} ${width}x${height}, ${up ? 'up' : 'at rest'}, at ${where}`).toBe(0);
+      }
+    }
+    // The same count sees those of a ball that can be hidden.
+    sim.balls.length = 0;
+    sim.add({ x: 0, z: 4 });
+    expect(rings()).toBe(2);
+  }
 });
 
 it.each(TABLE_NAMES)('makes no model again from one frame to the next: %s', (name) => {

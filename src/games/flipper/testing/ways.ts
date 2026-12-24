@@ -89,7 +89,7 @@ export function hidden(table: Table, level: Level, covered: number, out = Infini
   for (const { x, y, z, rail } of places) {
     if (!behind(seen(x, y, z, 0.35))) continue; // 0.35: the front of the ball
     count++;
-    if (!(rail || z < covered + (low ? 5 : 0)) || behind(seen(x, y, z, 6))) lost.push(`${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}${rail ? ' rail' : ''}`);
+    if (!(rail || z < Math.min(covered + (low ? 5 : 0), 16.8)) || behind(seen(x, y, z, 6))) lost.push(`${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}${rail ? ' rail' : ''}`);
   }
   return { places: places.length, behind: count, lost };
 }
