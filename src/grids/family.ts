@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { GameModule } from '../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, freshObjects, press, tap } from '../core/testing';
 import { createRecordingRenderer3D } from '../gl3d/testing';
+import { placeWide } from '../shell/placeBoard';
 import type { GridGame } from './game';
-import { boardOf, cellRect, layoutFor, UPRIGHT, VIEW } from './layout';
+import { boardOf, cellRect, layoutFor, stoneOf, UPRIGHT, VIEW } from './layout';
 import { LEVELS, type Puzzle } from './logic';
 import { hintWidth, linesOfText } from './panel';
+import { texts } from './texts';
 import { choicesOf, followHints, measure, middleOf, openGrid } from './testing';
 
 /** A letter of a sentence, in shares of its size: a little more than the fonts of the page. */
@@ -59,6 +61,39 @@ export function testFamily<P extends Puzzle>(game: GridGame<P>, module: GameModu
           const lines = linesOfText(measured, text, layout.hintSize, hintWidth(layout)).length;
           expect(lines * layout.hintSize * 1.27 + 12, `${text} on ${width}`).toBeLessThan(layout.panelButtons[0].y - layout.panel.y);
         }
+      }
+    });
+
+    it('has buttons of 44 px and letters of 12 px on a phone held flat, clear of the pieces of the page', () => {
+      const measured = { measureText: (value: string, size: number) => [...value].length * size * LETTER };
+      const heightOf = (text: string, size: number, width: number) => linesOfText(measured, text, size, width).length * size * 1.27 + 6;
+      for (const [across, tall] of [[568, 320], [640, 360], [740, 360], [844, 390]]) for (const lesson of [false, true]) {
+        // The buttons of a view that turns, one under the other: src/shell/ViewControls.tsx.
+        const { shape, scale } = placeWide({ width: across - 24, height: tall - 24 - (lesson ? 60 : 0) }, VIEW.height, { width: 100, height: 228 }, !lesson);
+        const words = game.marks ? [...game.texts.brushes].reverse() : game.texts.brushes;
+        const layout = layoutFor(shape, words);
+        const { buttons, panel, panelButtons, path, letter } = layout;
+        const brushes = layout.brushes(2);
+        const name = `${across} x ${tall}${lesson ? ', lesson' : ''}`;
+        expect(letter * scale, name).toBeGreaterThanOrEqual(12);
+        expect(layout.hintSize * scale, name).toBeGreaterThanOrEqual(12);
+        // A lesson has no path.
+        const stones = lesson ? [] : Array.from({ length: Math.max(...LEVELS.map((level) => game.grids[level].length)) }, (_, k) => stoneOf(path, k));
+        const touched = [...buttons, ...panelButtons, ...brushes, ...stones, path.close];
+        for (const { width, height } of touched) expect(Math.min(width, height) * scale, name).toBeGreaterThanOrEqual(44);
+        const page = [{ width: Math.min(272, across / 2 - 0.29 * tall) / scale, height: shape.over.left * (2 / 3), left: true }, { width: 100 / scale, height: shape.over.right, left: false }];
+        for (const box of [...buttons, ...panelButtons, ...brushes, panel, path.close, path.note!]) {
+          expect(box.x >= 0 && box.y + box.height <= shape.height, name).toBe(true);
+          expect(box.y >= page[0].height || box.x >= page[0].width, name).toBe(true);
+        }
+        for (const box of [...touched, panel]) expect(box.x + box.width, name).toBeLessThanOrEqual(shape.width - page[1].width);
+        for (const { y, height } of stones) expect(y + height).toBeLessThanOrEqual(shape.height);
+        // The tray is between the two sides.
+        expect(layout.scene.x).toBeGreaterThan(Math.max(...[...buttons, ...brushes].map(({ x, width }) => x + width)));
+        expect(layout.scene.x + layout.scene.width).toBeLessThanOrEqual(shape.width - page[1].width);
+        brushes.forEach(({ width }, k) => expect(measured.measureText(words[k], letter) * 1.12 + 2.3 * letter, name).toBeLessThan(width));
+        for (const text of [texts.gift(1), texts.gift(4), texts.allGifts]) expect(heightOf(text, path.line[0], path.note!.width - 16)).toBeLessThan(path.note!.height);
+        for (const text of hints) expect(heightOf(text, layout.hintSize, hintWidth(layout)), `${name}: ${text}`).toBeLessThan(panel.height);
       }
     });
 

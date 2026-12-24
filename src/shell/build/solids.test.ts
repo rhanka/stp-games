@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import type { BoxKit } from '../../core/box';
 import type { GameModule } from '../../core/contract';
+import { lathe, type Mesh, plate, type Point2 } from '../../gl3d/shapes';
 import { DRAWINGS } from '../../pwa/packs';
 import { darkTestTheme } from '../../core/testing';
 import { meshOf, FLOATS, type SolidShape } from '../catalogue/solid';
@@ -56,6 +57,23 @@ it.each(SHAPES)('closes %s, with its faces turned outwards', (_, shape, volume) 
   }
   expect(sum / volume).toBeGreaterThan(0.93);
   expect(sum / volume).toBeLessThan(1.001);
+});
+
+it.each<[string, SolidShape, Mesh]>([
+  ['a turned shape', ['l', [0, 0, 0.5, 0, 0.6, 0.4, 0.2, 1, 0, 1]], lathe([[0, 0], [0.5, 0], [0.6, 0.4], [0.2, 1], [0, 1]], 36)],
+  ['a ring', ['l', [1, 0, 1.2, 0, 1.2, 0.2, 1, 0.2, 1, 0]], lathe([[1, 0], [1.2, 0], [1.2, 0.2], [1, 0.2], [1, 0]], 36)],
+  ['a cut shape given clockwise', ['p', [0, 0, 0, 2, 1, 2, 1, 1, 2, 1, 2, 0], 0.4, 0.05], plate([[0, 0], [0, 2], [1, 2], [1, 1], [2, 1], [2, 0]] satisfies Point2[], 0.4, 0.05)],
+])('gives %s the mesh that a game has, at its true size, with the place of a print', (_, shape, { vertices, indices, size, centre }) => {
+  const mesh = meshOf(shape);
+  expect(mesh.indices).toEqual(indices);
+  expect(mesh.vertices.length / FLOATS).toBe(vertices.length / 6);
+  for (let i = 0; i < vertices.length / 6; i++) {
+    const [at, normal] = [vertices.subarray(6 * i, 6 * i + 3), vertices.subarray(6 * i + 3, 6 * i + 6)];
+    const turned = [...normal].map((value, k) => value / size[k]);
+    const expected = [...[...at].map((value, k) => value * size[k] + centre[k]), ...turned.map((value) => value / Math.hypot(...turned)), ...[...at].map((value) => value + 0.5)];
+    // As close as the numbers of a mesh can be, less than a thousandth of a pixel on a box.
+    expected.forEach((value, k) => expect(Math.abs(mesh.vertices[i * FLOATS + k] - value)).toBeLessThan(1e-6));
+  }
 });
 
 it('lights a box from the left, and lays its shadow on the ground at the right', () => {
