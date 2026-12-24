@@ -11,9 +11,12 @@ import type { Lane, Pace } from './rules';
  * - `gates`: a wall with gates that open and shut. `pads`: leaves that do not move, some of which fold: the column matters.
  * - `rollers`: three rows of a slope, down which balls roll in their groove; `slants`: the same, across the columns. `gusts`: a push by one column.
  * - `waves`: a row that floods as a whole. `cranes`: platforms over the water that go and come back.
+ * - `shades`: carpets that fly along the row, over a ground that burns: their shadow goes on, and the hero follows it. `hot`: seconds that
+ *   one can stay in the sun. Three rows: a wall with one passage, a row to walk along, a wall with its passage somewhere else. `cells`: the passages. `tumbles`: a light ball that bounces
+ *   from one side to the other and strikes only where it lands. `mirrors`: a burning spot that goes over all the columns, one after the other.
  * - `jets`: holes that boil, then spout. `leaps`: a fish over four columns of a river. `bridges`: two drawbridges, one up when the other is down.
  */
-export type TrapKind = 'gates' | 'pads' | 'rollers' | 'slants' | 'gusts' | 'waves' | 'cranes' | 'jets' | 'leaps' | 'bridges';
+export type TrapKind = 'gates' | 'pads' | 'rollers' | 'slants' | 'gusts' | 'waves' | 'cranes' | 'jets' | 'leaps' | 'bridges' | 'shades' | 'tumbles' | 'mirrors';
 
 export interface TrapCell {
   /** -1 for the whole row. */
@@ -35,6 +38,8 @@ export interface Trap extends Rhythm {
 
 /** Columns of one leap, and seconds from one to the next. */
 export const LEAP = { columns: 4, step: 0.22 } as const;
+/** Seconds from one bounce of a ball to the next one, two columns further. */
+const TUMBLE = 0.55;
 /** Rows of a slope, and seconds by which a ball is felt before and after its own row. */
 const SLOPE = 3;
 export const BRIM = 0.1;
@@ -50,6 +55,36 @@ export function leapAt(trap: Trap, time: number): { column: number; done: number
   const step = next.at - at;
   const done = since / (hot + step * (cells.length - 1));
   return done < 1 ? { column: column + way * ((since - hot / 2) / step), done } : null;
+}
+
+/** Where the ball of `tumbles` is, and its height from 0 to 1; null while it is away. It comes down in the middle of the time when it strikes. */
+export function tumbleAt(trap: Trap, time: number): { column: number; lift: number } | null {
+  const { cells, way, hot, period } = trap;
+  const [{ column, at }, next] = cells;
+  const step = next.at - at;
+  let along = (sinceStart(trap, at, time) - hot / 2) / step;
+  // It comes from beyond the side of the row.
+  if (along > cells.length) along -= period / step;
+  return along < -1 ? null : { column: column + way * 2 * along, lift: Math.abs(Math.sin(Math.PI * along)) };
+}
+
+/** How near the landing in this cell is: from 0, when the ball leaves the ground for it, to 1 as long as it strikes. -1 before that and after. */
+export function landingAt(trap: Trap, { at }: TrapCell, time: number): number {
+  const step = trap.cells[1].at - trap.cells[0].at;
+  const since = sinceStart(trap, at, time);
+  if (since < trap.hot) return 1;
+  const left = trap.period - since;
+  return left < step ? 1 - left / step : -1;
+}
+
+/** Where the spot of `mirrors` is, and its size: it grows in the first column before it sets off. Null while there is none. */
+export function spotAt(trap: Trap, time: number): { column: number; size: number } | null {
+  const { cells, way, warn, hot, period } = trap;
+  const [{ column, at }] = cells;
+  const last = cells[cells.length - 1].at - at;
+  const since = sinceStart(trap, at, time);
+  if (period - since < warn) return { column, size: 0.3 + 0.5 * (1 - (period - since) / warn) };
+  return since > last + hot ? null : { column: column + way * (cells.length - 1) * Math.min(1, Math.max(0, (since - hot / 2) / last)), size: 1 };
 }
 
 export interface TrapInit {
@@ -156,6 +191,37 @@ export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, le
         items: [0, 1, 2].map((i) => ({ at: (from + (i * loop) / 3) % loop, size: 3, cargo: 0 as const, dive: null })),
         trap: trap({ period, hot: 0.4, warn: 1.4, strikes: true, way, cells }),
       })];
+    }
+    case 'shades': {
+      const loop = 16;
+      const round = slow ? 24 : 12;
+      // The way in and the way out, two columns wide: with the shadow, too far for one breath in the sun.
+      const away = gentle ? 3 : 3 + randomInt(random, 3);
+      const first = randomInt(random, COLUMNS - 1 - away);
+      const ways = [first, first + away];
+      if (way < 0) ways.reverse();
+      return [ways[0], -1, ways[1]].map((open) => {
+        const from = random() * loop;
+        return lane({
+          velocity: (way * loop * haste) / round, loop,
+          // Over the row between the walls only: nothing flies in front of who walks there.
+          items: open < 0 ? [0, 1, 2].map((i) => ({ at: (from + (i * loop) / 3) % loop, size: 3, cargo: 0 as const, dive: null })) : [], trap: trap({ period: round, hot: slow ? 2.4 : 1.4, cells: open < 0 ? [] : [open, open + 1].map((column) => ({ column, at: 0 })) }),
+        });
+      });
+    }
+    case 'tumbles': {
+      const period = slow ? 8 : 6;
+      const first = randomInt(random, 2);
+      const at = moment(period);
+      const columns = COLUMN_LIST.filter((column) => column % 2 === first);
+      if (way < 0) columns.reverse();
+      return [lane({ trap: trap({ period, hot: 0.24, warn: 1.4, strikes: true, way, cells: columns.map((column, i) => ({ column, at: at + (i * TUMBLE) / haste })) }) })];
+    }
+    case 'mirrors': {
+      const period = slow ? 12 : 8;
+      const step = period / 2 / (COLUMNS - 1) * 0.9;
+      const at = moment(period);
+      return [lane({ trap: trap({ period, hot: step + 0.1, warn: 1.4, strikes: true, way, cells: COLUMN_LIST.map((i) => ({ column: way > 0 ? i : COLUMNS - 1 - i, at: at + (i * step) / haste })) }) })];
     }
     case 'bridges': {
       const period = slow ? 8 : 6;
