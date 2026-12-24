@@ -24,15 +24,15 @@ export function dressed(theme: Theme): Theme {
   const read = (name: string) => style.getPropertyValue(ROLES + name).trim();
   const color = (name: string) => [1, 3, 5].map((at) => parseInt(read(name).slice(at, at + 2), 16) / 255).concat(1) as unknown as Color;
   const part = (piece: string, ...own: string[]) => Object.fromEntries([...own, 'light', 'dark', 'edge', 'text'].map((name) => [name, color(`${piece}-${name}`)]));
-  return {
-    ...theme,
-    pageButtons: {
-      ivory: part('ivory', 'glint', 'ring'),
-      brass: { ...part('brass'), shine: read('brass-shine') === 'transparent' ? [0, 0, 0, 0] : color('brass-shine') },
-      focus: { line: color('focus-line'), halo: color('focus-halo') },
-      radius: parseFloat(read('radius-piece')) * parseFloat(style.fontSize),
-    } as unknown as PieceColors,
-  };
+  const pageButtons = {
+    ivory: part('ivory', 'glint', 'ring'),
+    brass: { ...part('brass'), shine: read('brass-shine') === 'transparent' ? [0, 0, 0, 0] : color('brass-shine') },
+    focus: { line: color('focus-line'), halo: color('focus-halo') },
+    radius: parseFloat(read('radius-piece')) * parseFloat(style.fontSize),
+  } as unknown as PieceColors;
+  // A value that is missing or written in another way: better the buttons of the house than none.
+  const { ivory, brass, focus, radius } = pageButtons;
+  return [radius, ...[ivory, brass, focus].flatMap((colors) => Object.values(colors).flat())].every(Number.isFinite) ? { ...theme, pageButtons } : theme;
 }
 
 /** At once, before any other effect reads the colours: main.tsx calls it first. */

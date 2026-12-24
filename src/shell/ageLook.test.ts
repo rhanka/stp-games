@@ -45,3 +45,10 @@ it('gives a canvas the buttons, the focus and the corners of the sheet, for an a
   for (const color of colors) expect(color.every((part) => part >= 0 && part <= 1), `${color}`).toBe(true);
   expect(ivory.text).toEqual([0xf3 / 255, 0xf6 / 255, 0xfc / 255, 1]);
 });
+
+it.each([['ivory-light', ''], ['brass-shine', 'none'], ['focus-halo', 'rgb(1 2 3)'], ['radius-piece', '']])('keeps the buttons of the house when %s is “%s” in the sheet', (odd, written) => {
+  const value = (name: string) => (name.endsWith(`-${odd}`) ? written : name.endsWith('radius-piece') ? '.375rem' : '#10141f');
+  vi.stubGlobal('getComputedStyle', () => ({ fontSize: '16px', getPropertyValue: value }));
+  chosenAge.value = '11-14';
+  expect(dressed(testTheme)).toBe(testTheme);
+});

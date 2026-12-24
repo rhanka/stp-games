@@ -168,7 +168,7 @@
 
 /*
  * The site for an age: :root[data-age], set by src/shell/ageLook.ts. Only values, after those of the house. A role that the house does not define has its value
- * where it is read: --st-semantic-game-radius-piece, -turn-ground, -picture-blend, -picture-ground, -picture-tint, -room-scene, -figure-display, -figure-content, -face-display.
+ * where it is read: --st-semantic-game-radius-piece, -turn-ground, -picture-blend, -picture-ground, -picture-tint, -picture-size, -picture-clear, -picture-end, -room-scene, -figure-display, -figure-content, -face-display.
  */
 
 /* From 11 to 14 years: night and graphite, two sharp colours, tight corners. */
@@ -182,6 +182,9 @@
   --st-semantic-game-picture-blend: luminosity;
   --st-semantic-game-picture-ground: #2b3347;
   --st-semantic-game-picture-tint: #0f6f9c;
+  --st-semantic-game-picture-size: min(75vw, 62rem) auto;
+  --st-semantic-game-picture-clear: min(25vw, 20rem);
+  --st-semantic-game-picture-end: min(72vw, 60rem);
   --st-semantic-game-ivory-glint: #394359;
   --st-semantic-game-ivory-light: #303a50;
   --st-semantic-game-ivory-dark: #1f2636;
@@ -1195,8 +1198,8 @@ input.g-field {
     min-height: 25rem;
     padding-inline: max(1.25rem, 50vw - 30rem);
     background:
-      linear-gradient(270deg, transparent 6rem, var(--st-semantic-game-room-shade) 22.375rem),
-      var(--g-picture, none) 100% 50% / auto 100% no-repeat,
+      linear-gradient(270deg, transparent var(--st-semantic-game-picture-clear, 6rem), var(--st-semantic-game-room-shade) var(--st-semantic-game-picture-end, 22.375rem)),
+      var(--g-picture, none) 100% 50% / var(--st-semantic-game-picture-size, auto 100%) no-repeat,
       var(--st-semantic-game-picture-tint, var(--st-semantic-game-room-shade));
     background-blend-mode: var(--st-semantic-game-picture-blend, normal);
   }
