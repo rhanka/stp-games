@@ -19,7 +19,7 @@ export interface Texts {
   where: Record<'oui' | 'non', string>;
   alone: Record<'fou', string>;
   sides: Record<'droite' | 'gauche', string>;
-  circuits: Record<'paris' | 'plage' | 'jungle' | 'paris1900' | 'cartoon', string>;
+  circuits: Record<'paris' | 'plage' | 'jungle' | 'paris1900' | 'cartoon' | 'col', string>;
   levels: Record<Level, string>;
   laps: Record<1 | 3, string>;
   pilots: Record<PilotId, string>;
@@ -76,7 +76,7 @@ const fr: Texts = {
   where: { oui: 'Elle adoucit tes écarts près du bord, à Rapide et à Très rapide. Folle n’a pas d’aide.', non: 'Tes temps sans aide sont gardés à part.' },
   alone: { fou: 'Sans aide : tu tiens la route tout seul.' },
   sides: { droite: 'À droite', gauche: 'À gauche' },
-  circuits: { paris: 'Paris', plage: 'La plage', jungle: 'La jungle', paris1900: 'Paris 1900', cartoon: 'Paris en dessin animé' },
+  circuits: { paris: 'Paris', plage: 'La plage', jungle: 'La jungle', paris1900: 'Paris 1900', cartoon: 'Paris en dessin animé', col: 'Le col au couchant' },
   levels: { nuit: 'Rapide', normal: 'Très rapide', fou: 'Folle' },
   laps: { 1: 'Un tour', 3: 'Trois tours' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Rémi', croc: 'Croc' },
@@ -149,7 +149,7 @@ const en: Texts = {
   where: { oui: 'It softens your swerves near the edge, on Fast and Very fast. Crazy has no help.', non: 'Your times without help are kept apart.' },
   alone: { fou: 'No help here: you hold the road by yourself.' },
   sides: { droite: 'On the right', gauche: 'On the left' },
-  circuits: { paris: 'Paris', plage: 'The beach', jungle: 'The jungle', paris1900: 'Paris 1900', cartoon: 'Cartoon Paris' },
+  circuits: { paris: 'Paris', plage: 'The beach', jungle: 'The jungle', paris1900: 'Paris 1900', cartoon: 'Cartoon Paris', col: 'The pass at sunset' },
   levels: { nuit: 'Fast', normal: 'Very fast', fou: 'Crazy' },
   laps: { 1: 'One lap', 3: 'Three laps' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Remy', croc: 'Croc' },

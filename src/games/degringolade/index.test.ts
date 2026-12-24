@@ -9,11 +9,12 @@ import { PARIS } from '../../cities/places/paris';
 import paris from './parts/paris';
 import paris1900 from './parts/paris1900';
 import cartoon from './parts/cartoon';
+import col from './parts/col';
 import jungle from './parts/jungle';
 import plage from './parts/plage';
 import { en, fr } from './texts';
 
-const module = withParts(game, (value) => ({ paris, paris1900, cartoon, jungle, plage })[value]);
+const module = withParts(game, (value) => ({ paris, paris1900, cartoon, col, jungle, plage })[value]);
 const start = (options = {}) => module.create(createTestContext({ seed: 2, meta: module.meta, options: { vitesse: 'normal', pilote: 'nox', bolide: 'lame', ...options } }));
 
 describe('degringolade', () => {
@@ -31,7 +32,7 @@ describe('degringolade', () => {
     expect(game.outcome.value?.message).toContain('Tu finis');
   }, 60_000);
 
-  it.each(['paris', 'paris1900', 'cartoon', 'plage', 'jungle'])('draws within the budget all along a lap of %s, and nothing that is not a number', (circuit) => {
+  it.each(['paris', 'paris1900', 'cartoon', 'plage', 'jungle', 'col'])('draws within the budget all along a lap of %s, and nothing that is not a number', (circuit) => {
     const game = start({ circuit });
     const most = { drawCalls: 0, triangles: 0 };
     const r3 = createRecordingRenderer3D(module.meta.view);
@@ -50,7 +51,7 @@ describe('degringolade', () => {
 
   it('offers the same choices in the same order as before the lists came from the texts', () => {
     const values = Object.fromEntries(module.meta.options!.map(({ id, choices }) => [id, choices.map(({ value }) => value).join(' ')]));
-    expect(values).toEqual({ circuit: 'paris plage jungle paris1900 cartoon', vitesse: 'nuit normal fou', tours: '1 3', pilote: 'nox vesper bison moka suie remi croc', bolide: 'lame frelon bulldog comete', conduite: 'pouce boutons expert', aide: 'oui non', boutons: 'droite gauche' });
+    expect(values).toEqual({ circuit: 'paris plage jungle paris1900 cartoon col', vitesse: 'nuit normal fou', tours: '1 3', pilote: 'nox vesper bison moka suie remi croc', bolide: 'lame frelon bulldog comete', conduite: 'pouce boutons expert', aide: 'oui non', boutons: 'droite gauche' });
     for (const key of ['circuits', 'levels', 'laps', 'pilots', 'karts', 'sides', 'drives', 'helps'] as const) expect(Object.keys(en[key])).toEqual(Object.keys(fr[key]));
   });
 
