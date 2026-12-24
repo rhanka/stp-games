@@ -5,7 +5,7 @@ import { library } from '../library';
 import { texts } from './texts';
 
 /** The page has just been loaded again, or was earlier in this visit: another reload brings the same files, unless a new version is ready. */
-const isReloaded = () => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
+const isReloaded = () => (performance.getEntriesByType?.('navigation')?.[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
 
 /** What is said of a game, or of one of its parts. */
 type Words = Pick<typeof texts, 'loading' | 'notHere' | 'noAnswer'>;
