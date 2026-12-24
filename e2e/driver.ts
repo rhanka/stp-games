@@ -213,6 +213,8 @@ export class Driver {
     await this.page.goto(address);
     await expect(this.page.locator('a.card').first()).toBeVisible();
     this.list = 'Jeux en famille';
+    // The other cards come after the first display. Only then does a missing one mean that it is behind a link "Tout voir".
+    await expect(this.page.locator('.g-row[aria-busy]')).toHaveCount(0);
     if (await this.card.count() === 0) await this.openShelf();
     await expect(this.card).toBeVisible();
     await this.expectNoOverflow('catalogue');
