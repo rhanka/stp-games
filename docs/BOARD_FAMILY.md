@@ -34,10 +34,11 @@ In `src/games/<id>/`: `rules.ts`, `texts.ts`, `view.ts`, `view3d.ts`, `family.ts
   `MATCH=<id> ROUNDS=60 npx vitest run --reporter=verbose src/boards/levels.test.ts`.
 - **Starting and going on**: the player and the computer start in turn, by `progress`; a round that is left goes on by `saves`, the text that `replay` reads. Both are common. A text that cannot be read to its end
   starts the round anew, or at its last move that can be read, and says so until the first gesture.
-- **Two sides that are not alike**: `texts.sides` gives their names, what each has to do, and the label of the option that says which one the player has; `levels` can
+- **Two sides with names**: `texts.sides` without `choose`. **Two sides that are not alike**: it gives their names, what each has to do, and the label of the option that says which one the player has; `levels` can
   hold two strengths, that of side 0 and that of side 1. When a side has only one piece, where it goes can be touched at once.
 - **A piece that is jumped** leaves at once: the step that lands says which one, in `over`. The rules change only at the end of the move, so `plate` receives the gestures already made.
 - **Small cells**: `guides` draws a line through the place of the piece in hand, for a finger hides it.
+- **Places that go away**: a step that does `sink` takes one away for good, and `tiles` says which ones are there and draws them, with the seconds since each one left.
 - **A place of its own**: `ground` draws what is around the board in both views, and is told how long ago a piece was taken. Without it, the board is on the table of the living room.
 - **Tests**: `src/boards/*.test.ts` run on every game of the family. The game tests its own rules. `play.e2e.ts` gives `roundOfTwo` the moves of a short round;
   `SHORT=<id> npx vitest run --reporter=verbose src/boards/short.test.ts` finds one.
@@ -51,6 +52,7 @@ Share won by the first of the two, a draw for one half. Each starts half of the 
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Le moulin | 62 | 26 | 89 | 100 | 53 | 65 |
 | Le renard et les oies | 68 | 41 | 78 | 88 | 94 | 24 |
+| Les nénuphars | 66 | 28 | 86 | 100 | 17 | 52 |
 
 "Middle round" and "Side that starts", the share of the side that starts, are those of the hard level against itself, over 40 rounds. The others come from 40, 100, 200 and 10 rounds.
 In Le moulin the easy level overlooks half of what it sees and nothing of the answer; the medium one sees the answer, so it closes the lines of the other side, and overlooks
@@ -64,3 +66,6 @@ who has the geese would nearly never win. With diagonals, the fox won nearly alw
 
 At the easy level only, `start(rival)` gives the player two more geese, or fewer geese to catch. Over 300 rounds: with the geese the child won 59 in a hundred with seventeen
 of them and 65 with nineteen, in 48 turns instead of 57; as the fox, 69 with ten geese to catch and 70 with seven, in 29 turns instead of 89.
+
+Les nénuphars: 200 rounds for each pair. The search looks only at the pads next to the other frog; `moves()` still allows them all. Neither side gains by starting, and a round has 47 turns at the most.
+Against the easy level, a player who plays half of the time at random, any pad of the pond included, won 25 rounds in a hundred: so its ages start at 7. These players are guesses, not children who were observed.

@@ -12,9 +12,9 @@ import type { Strength } from './search';
 /** Side 0 starts and has the dark pieces, side 1 has the light ones. */
 export type Side = 0 | 1;
 
-/** One gesture of a move, on a cell of the board: a piece enters, a piece is chosen, it goes there, a piece of the other side leaves, or changes sides. `over`: the piece
+/** One gesture of a move, on a cell of the board: a piece enters, a piece is chosen, it goes there, a piece of the other side leaves, or changes sides, a place goes away. `over`: the piece
  * that is jumped on the way leaves at once, before the next jump. */
-export interface Step { readonly does: 'place' | 'lift' | 'land' | 'take' | 'swap'; readonly cell: number; readonly over?: number }
+export interface Step { readonly does: 'place' | 'lift' | 'land' | 'take' | 'swap' | 'sink'; readonly cell: number; readonly over?: number }
 
 /** `reason` is a key of `texts.reasons`. `cells`: what decided, to be shown. */
 export interface End { readonly winner: Side | null; readonly reason: string; readonly cells?: readonly number[] }
@@ -49,8 +49,8 @@ export interface Layout { readonly x: number; readonly y: number; readonly cell:
 /** When the two sides are not alike: their names, instead of those of the colours. */
 export interface SideTexts {
   names: readonly [string, string];
-  /** The option that says which side the player has. */
-  choose: string;
+  /** The option that says which side the player has. Without it, that of who starts: the sides have names, and are alike. */
+  choose?: string;
   /** What a side has to do in the whole round, said until the first gesture: at most 38 letters. */
   goals: readonly [string, string];
   wins: readonly [string, string];
@@ -99,6 +99,8 @@ export interface BoardGame<P extends Position = Position> {
   drawSolid(r3: Renderer3D, rim: number): void;
   /** Where it is played. Default: the table of the living room. */
   ground?: Ground;
+  /** Places that go away for good. */
+  tiles?: TileLook;
   /** Around its middle. Default: a disc of wood with its sign. */
   piece?: PieceLook;
   tutorial: TutorialStep[];
@@ -111,6 +113,15 @@ export interface Ground {
   /** Under the flat board, on the whole canvas: an upright screen shows it above and below the box. */
   drawFlat(r: Renderer, layout: Layout, glad: number): void;
   drawSolid(r3: Renderer3D, camera: BoardCamera, glad: number): void;
+}
+
+/** `gone`: 0 while the place is there, then the seconds since it left, `Infinity` once it is over. */
+export interface TileLook {
+  stands(position: Position, cell: number): boolean;
+  /** `size`: that of a cell. */
+  drawFlat(r: Renderer, x: number, y: number, size: number, cell: number, gone: number): void;
+  /** On the middle of its place. */
+  drawSolid(r3: Renderer3D, cell: number, gone: number): void;
 }
 
 export interface PieceLook {
