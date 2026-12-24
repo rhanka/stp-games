@@ -68,7 +68,7 @@ describe('what is said', () => {
   });
 
   it('says in the hint the room that is left to each one, in a short line', () => {
-    expect(board.why!(pond, move)).toBe('Il te reste 8 sauts, à l’autre 4.');
+    expect(board.why!(pond, move)).toBe('Il te restera 8 sauts, à l’autre 4.');
     expect(board.achieves!(pond, move)).toEqual(['near']);
     replay(pond, SHORT.split(' ').slice(0, 8).join(' '));
     const last = pond.moves().find((move) => pond.steps(move).map(({ cell }) => cell).join('-') === '18-11-5')!;

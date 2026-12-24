@@ -180,6 +180,8 @@ export const ground: Ground = {
     for (let i = 0; i < 40; i++) {
       const [angle, far] = [i * 2.4, 6.7 + ((i * 7) % 11) * 0.42];
       const [x, z] = [Math.cos(angle) * far, Math.sin(angle) * far];
+      // Nothing grows in the brook.
+      if (wide ? x > 5 && z > 1 : z < -5 && Math.abs(x + 0.8) < 1.5) continue;
       if (i % 3) r3.cone(x, TABLE_TOP + 0.1, z, 0.2, 0.2, tone(TUFT));
       else drawDot(r3, x, TABLE_TOP + 0.08, z, 0.13, tone([PETAL, GOLD, ROSE][(i / 3) % 3]));
     }

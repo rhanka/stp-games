@@ -19,7 +19,7 @@ export const fr = {
   hop: 'saute à côté',
   sink: 'coule une feuille',
   hops: (count: number) => `${count} saut${count > 1 ? 's' : ''}`,
-  why: (mine: number, theirs: number) => `Il te reste ${mine} saut${mine > 1 ? 's' : ''}, à l’autre ${theirs}.`,
+  why: (mine: number, theirs: number) => `Il te restera ${mine} saut${mine > 1 ? 's' : ''}, à l’autre ${theirs}.`,
   wins: 'L’autre ne peut plus sauter !',
   tutorial: {
     hop: ['Voici ta grenouille : touche une feuille à côté.', 'Voici ta grenouille : vise une feuille à côté, puis Entrée.'],
@@ -46,7 +46,7 @@ export const en: typeof fr = {
   hop: 'hop next to you',
   sink: 'sink a pad',
   hops: (count) => `${count} hop${count === 1 ? '' : 's'}`,
-  why: (mine, theirs) => `You keep ${mine} hop${mine === 1 ? '' : 's'}, the other ${theirs}.`,
+  why: (mine, theirs) => `You will have ${mine} hop${mine === 1 ? '' : 's'}, the other ${theirs}.`,
   wins: 'The other one has nowhere to hop!',
   tutorial: {
     hop: ['This is your frog: tap a pad next to it.', 'This is your frog: aim at a pad next to it, then Enter.'],
