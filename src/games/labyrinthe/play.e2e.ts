@@ -22,7 +22,7 @@ const EARLIER = 60;
 /** Milliseconds between two looks when nothing is near, and left before a press for a last look. */
 const REST = 150;
 const SPARE = 25;
-/** Lights that a moth, the firefly or a message can hide. */
+/** Lights that a moth, the firefly or a message can hide: at most 4 in 194 pictures of a browser, and one to spare. */
 const HIDDEN = 5;
 /** In cells: nearer to the firefly, its own glow looks like a light, and so does the ring around a light that it has just gathered. */
 const GLOW = 1.5;
