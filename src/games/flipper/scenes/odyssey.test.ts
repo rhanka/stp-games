@@ -286,7 +286,7 @@ it.each(DRAWN)('costs 38 calls at most in its worst pictures, those with all of 
     const { sparks, discs, lamps, balls, rings } = loose(r);
     if (since < 8 || sparks < 40 || discs < 8) return;
     // Three balls, each one with its rings: what covers them lets them be found.
-    if (!riding(sim, 'ram') || balls + rings < 6 || lamps < 4) return;
+    if (!riding(sim, 'ram') || balls < 3 || rings < 3 || lamps < 4) return;
     if (riding(sim, 'ship')) full.both++;
     if (step === 1 && seconds > 1.2 && seconds < 4) full.wind++;
     if (step === 3 && seconds > 1.5) full.axes++;

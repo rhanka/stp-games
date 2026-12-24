@@ -55,12 +55,12 @@ const AMBER = hex('ffb347');
 const SHEEN = hex('dfe8ff');
 /** The ball of a dark table. */
 const PEARL = hex('f6fafa');
-/** Two thin rings where a ball is behind something, one light and one dark around it: they show on every colour, and nobody takes them for a ball. */
-const AROUND = [[1, [1, 1, 1, 0.95]], [1.16, [0.05, 0.08, 0.16, 0.95]]] as const satisfies readonly (readonly [number, Color])[];
+/** Two thin rings where a ball is behind something, one light and one dark around it: they show on every colour, and nobody takes them for a ball. The inner one leaves the ball whole. */
+const AROUND = [[1.18, [1, 1, 1, 0.95]], [1.37, [0.05, 0.08, 0.16, 0.95]]] as const satisfies readonly (readonly [number, Color])[];
 /** Units over which they come. */
 const COMES = 1;
-/** Too weak to change a pixel. The rings are always there, so that their shape goes to the graphics card with the first picture, and not in the middle of a shot. */
-const UNSEEN = 0.001;
+/** From there on nothing hides a ball that is played: one on a flipper, even held up, has no rings. */
+const PLAYED = 16.8;
 /** Balls that glide, and the way of a ball in one step that no speed explains: it was put there. */
 const BALLS_AT_MOST = 4;
 const LEAP = 2;
@@ -269,13 +269,13 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       r.shadow(x, 0.04, z, 1.9, 1.9);
       halo(r, x, y, z, 2.4, SHEEN, 0.7 * shine);
     }
-    const covered = (scene.covered ?? 7) + (low ? HIDES : 0);
-    const seen = q.rail ? 1 : q.hole ? 0 : smooth((covered + COMES - z) / COMES);
+    const covered = Math.min((scene.covered ?? 7) + (low ? HIDES : 0), PLAYED);
+    const seen = q.rail ? 1 : q.hole ? 0 : smooth((covered - z) / COMES);
     // On the way to the eye, so at the same place of the screen, whatever is before the ball: leaves, a giant, the planks of a ramp.
     const share = NEARER * pose.lens;
-    for (const [size, color] of AROUND) {
+    if (seen > 0) for (const [size, color] of AROUND) {
       for (let i = 0; i < 3; i++) glint[i] = color[i];
-      glint[3] = Math.max(UNSEEN, color[3] * seen);
+      glint[3] = color[3] * seen;
       r.push();
       r.translate(x * (1 - share), y + NEARER * Math.sin(pose.pitch) - share * y, z + NEARER * Math.cos(pose.pitch) - share * (z - MIDDLE));
       r.rotateX(Math.PI / 2 - pose.pitch); // it faces the eye

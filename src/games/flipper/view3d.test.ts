@@ -3,12 +3,13 @@ import { darkTestTheme, STEP, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
 import { moodOf, shade } from '../../gl3d/moods';
 import { RecordingRenderer3D } from '../../gl3d/testing';
-import { hex } from './kit';
+import { hex, RINGS } from './kit';
 import { ARC, compile, DISC, GATE, SEG, type Solid } from './physics';
 import { createRound } from './rules';
 import { TABLE_NAMES, TABLES, type TableName } from './tables';
 import { apart, drawn, DRAWN, loose, onFloor, openScene } from './testing/space';
 import { solidView } from './testing/parts';
+import { screenOf } from './testing/screen';
 import { tell } from './testing/story';
 
 const open = (name: TableName = 'treasure-island', seed = 3) => {
@@ -144,6 +145,37 @@ it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as 
   expect(worst.drawCalls).toBeLessThanOrEqual(40);
   expect(worst.triangles).toBeLessThanOrEqual(most);
   expect(worst.outside).toBeLessThanOrEqual(moving);
+});
+
+it.each(TABLE_NAMES)('draws no ring around a ball on a flipper, at rest or held up, on a phone in both directions and on a large screen: %s', (name) => {
+  for (const level of ['calm', 'classic', 'quick'] as const) for (const [width, height] of [[360, 640], [740, 360], [1280, 800]]) {
+    const round = createRound(compile(TABLES[name], level), 3);
+    const { sim } = round;
+    const view = solidView(round);
+    const scene = openScene();
+    scene.free = screenOf(width, height).free;
+    const rings = () => {
+      view.before();
+      scene.reset();
+      view.render(scene, null);
+      return scene.batches.reduce((sum, { mesh, count }) => sum + (RINGS.some((one) => one === mesh) ? count : 0), 0);
+    };
+    for (const up of [false, true]) {
+      for (const side of [-1, 1] as const) sim.hold(side, up);
+      sim.balls.length = 0;
+      for (let i = 0; i < 40; i++) sim.step();
+      for (const f of sim.flippers.filter(({ floor, z }) => !floor && z > 17)) for (const where of [0.05, 0.5, 1]) {
+        const [away, over] = [f.base + (f.tip - f.base) * where + 0.36, f.ux > 0 ? 1 : -1];
+        sim.balls.length = 0;
+        sim.add({ x: f.x + f.ux * f.len * where + f.uz * over * away, z: f.z + f.uz * f.len * where - f.ux * over * away });
+        expect(rings(), `${level} ${width}x${height}, ${up ? 'up' : 'at rest'}, at ${where}`).toBe(0);
+      }
+    }
+    // The same count sees those of a ball that can be hidden.
+    sim.balls.length = 0;
+    sim.add({ x: 0, z: 4 });
+    expect(rings()).toBe(2);
+  }
 });
 
 it.each(TABLE_NAMES)('makes no model again from one frame to the next: %s', (name) => {

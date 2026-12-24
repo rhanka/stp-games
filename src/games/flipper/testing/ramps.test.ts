@@ -165,11 +165,9 @@ describe.each(TABLE_NAMES)('%s', (name) => {
       for (const [where, put] of Object.entries(puts)) {
         expect(shown(put, BALLS), where).toHaveLength(1);
         const rings = shown(put, RINGS);
-        expect(rings, where).toHaveLength(2);
-        for (const one of rings) {
-          if (where === 'near') expect(one[19], 'nothing hides it there').toBeLessThan(1 / 512);
-          else expect(one[19]).toBeGreaterThan(0.9);
-        }
+        expect(rings, where).toHaveLength(where === 'near' ? 0 : 2); // nothing hides it near the flippers
+        for (const one of rings) expect(one[19]).toBeGreaterThan(0.9);
+        if (!rings.length) continue;
         // A light one and a dark one: on snow as on night, one of the two shows.
         const [light, dark] = rings.map((one) => [...one.slice(16, 20)]);
         expect(Math.min(...light.slice(0, 3))).toBeGreaterThan(0.9);
@@ -187,6 +185,10 @@ describe.each(TABLE_NAMES)('%s', (name) => {
         for (const one of rings) {
           const [rx, ry] = seen(one);
           expect(Math.hypot(rx - bx, ry - by), `${where}: px between the ball and its rings`).toBeLessThan(1);
+          // Its inner edge, brought back to the distance of the ball, is outside the ball.
+          const depth = (m: Float32Array) => -(eye[2] * m[3] + eye[6] * m[7] + eye[10] * m[11] + eye[14]);
+          const width = (m: Float32Array) => Math.hypot(m[0], m[4], m[8]) / depth(m);
+          expect(0.86 * width(one), `${where}: a ring covers the edge of the ball`).toBeGreaterThanOrEqual(width(ball));
         }
       }
     }

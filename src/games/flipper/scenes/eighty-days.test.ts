@@ -387,7 +387,7 @@ it.each(DRAWN)('costs 38 calls at most in its worst pictures, those with all of 
     if (riding(sim, 'steamer') && riding(sim, 'train')) full.steamer++;
     if (!riding(sim, 'train') || !riding(sim, 'quay')) return;
     // Three balls, each one with its rings: what covers them lets them be found.
-    if (balls + rings === 6 && lamps >= 4) full.train++;
+    if (balls === 3 && rings === 3 && lamps >= 4) full.train++;
     const halos = r.shapes('halo');
     // Six puffs over the engine; five behind the sledge, on the snow.
     const wake = halos.filter(({ position: [x, y], size: [size] }) => x > 6.5 && x < 7 && Math.abs(y - 0.5) < 1e-6 && Math.abs(size - 0.5) < 1e-6).length;

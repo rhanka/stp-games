@@ -64,8 +64,8 @@ export function loose({ batches }: Pick<Scene, 'batches'>, wake = hex('8fe8f2'))
     const ball = BALLS.some((one) => one === mesh);
     for (let n = 0; n < count; n++) {
       const [width, , , , red, green, blue, , , , glow, halo] = data.subarray(n * INSTANCE_FLOATS + 12, (n + 1) * INSTANCE_FLOATS);
-      if (ball) seen.balls++; // a ball under planks is drawn twice
-      else if (RINGS.some((one) => one === mesh)) seen.rings += 0.5; // a light one and a dark one around each ball
+      if (ball) seen.balls++;
+      else if (RINGS.some((one) => one === mesh)) seen.rings += +(data[n * INSTANCE_FLOATS + 19] > 0.5) / 2; // a light one and a dark one around a ball: only those that are seen
       else if (veil && near(glow, 0.6)) seen.discs++;
       else if (veil && near(glow, 0.4)) seen.lamps++;
       else if ((shape === 'box' || shape === 'bevelBox') && near(glow, 0.6)) seen.sparks++;

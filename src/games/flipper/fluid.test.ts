@@ -163,7 +163,7 @@ describe.each(NAMES)('a frame of %s on a device that keeps the scenery in a pict
       for (const { name: call, args } of calls) {
         if (call === 'bufferData') {
           uploads++;
-          bytes += (args[4] as number) * 4;
+          bytes += args[4] === undefined ? (args[1] as Float32Array).byteLength : (args[4] as number) * 4; // the triangles of a new shape, or places
         } else if (call === 'drawElementsInstanced' || call === 'drawArrays') draws++;
         else if (call === 'enable' && args[0] === 'SCISSOR_TEST') bands++;
       }
