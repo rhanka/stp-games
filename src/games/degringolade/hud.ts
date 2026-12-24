@@ -17,11 +17,15 @@ const INK = hex(0x0b0a1e);
 const SHADE = withAlpha(INK, 0.42);
 export const CORAL = hex(0xff4f45);
 
-/** A sentence that reads on anything: white, with a dark edge all around and its shade under it. Never under 12 CSS pixels. */
+/** Letters with a dark edge all around and their shade under them: they read on anything. */
+function edged(r: Renderer, text: string, x: number, y: number, size: number, color: Color, how: { align?: 'left' | 'center' | 'right'; weight?: 'title' | 'label' }, dark = 0.75): void {
+  for (const [dx, dy] of [[0.045, 0.06], [-0.04, 0], [0.02, -0.04]]) r.text(text, x + size * dx, y + size * dy, size, withAlpha(INK, dark), how);
+  r.text(text, x, y, size, color, how);
+}
+/** Never under 12 CSS pixels. */
 function say(r: Renderer, text: string, x: number, y: number, wanted: number, color: Color, align: 'left' | 'center' | 'right' = 'center'): void {
   const size = readable(r, wanted);
-  for (const [dx, dy] of [[0.045, 0.06], [-0.04, 0], [0.02, -0.04]]) r.text(text, x + size * dx, y + size * dy, size, withAlpha(INK, 0.75), { align, weight: 'title' });
-  r.text(text, x, y, size, color, { align, weight: 'title' });
+  edged(r, text, x, y, size, color, { align, weight: 'title' });
 }
 
 /** Where the buttons are, on this screen: under the right thumb or under the left one, above what the page keeps. */
@@ -109,7 +113,7 @@ export function drawButtons(r: Renderer, texts: Texts, { buttons, touched }: Whe
   if (!touched) return; // the button of the slide is for thumbs
   const stage = kart.slide !== 0 ? stageOf(kart.charge) : 0;
   round(slide, withAlpha(stage ? STAGES[stage] : WHITE, stage ? 0.9 : 0.28));
-  r.text(texts.slide, slide.x, slide.y, readable(r, 13), withAlpha(WHITE, 0.72), { weight: 'label' });
+  edged(r, texts.slide, slide.x, slide.y, readable(r, 13), withAlpha(WHITE, 0.9), { weight: 'label' }, 0.45);
 }
 
 export function drawCount(r: Renderer, texts: Texts, free: Area, time: number): void {
@@ -132,8 +136,7 @@ export function drawCredit(r: Renderer, free: Area, text: string): void {
   const [x, bottom] = [free.x + free.width / 2, free.y + free.height - 14];
   lines.forEach((line, i) => {
     const y = bottom - (lines.length - 1 - i) * size * 1.33;
-    r.text(line, x + 0.6, y + 0.8, size, withAlpha(INK, 0.8), { align: 'center' });
-    r.text(line, x, y, size, WHITE, { align: 'center' });
+    edged(r, line, x, y, size, WHITE, { align: 'center' });
   });
 }
 

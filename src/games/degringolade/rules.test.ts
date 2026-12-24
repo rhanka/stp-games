@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { trackOf } from './circuits';
 import './testCircuit';
-import { createMind, think } from './rivals';
+import { createMind, paceOf, think } from './rivals';
 import { createRace, isOver, step } from './rules';
 import { CHARGE, type Command, COUNT, giveBoost, type Level, LEVELS, type Race, stageOf } from './state';
 import { drawGadget, hit } from './things';
@@ -204,6 +204,22 @@ describe('powers', () => {
 });
 
 it('counts the seconds before the start', () => expect(raceOf(1).time).toBe(-COUNT));
+
+describe('the leaders', () => {
+  it('wait more and more from 45 to 125 metres before the player, then no more, and never stop', () => {
+    const [mind, race] = [{ ...createMind(1, 0.5), skill: 0.5 }, raceOf(1)];
+    const [kart, person] = race.karts;
+    const lost = (gap: number) => {
+      [person.s, kart.s] = [1000, 1000 + gap];
+      // Without the 4 % of the small gaps.
+      return 1 + 0.035 * mind.skill - Math.min(0.04, gap * 0.0005) - paceOf(mind, kart, person, 1);
+    };
+    for (const gap of [0, 44, 45]) expect(lost(gap), `${gap} m`).toBeCloseTo(0, 6);
+    expect(lost(85)).toBeCloseTo(0.08, 6);
+    for (const gap of [125, 600, 9000]) expect(lost(gap), `${gap} m`).toBeCloseTo(0.16, 6);
+    expect(paceOf({ ...mind, skill: 0 }, kart, person, LEVELS.nuit.pace)).toBeGreaterThan(0.75);
+  });
+});
 
 describe('two ways', () => {
   const beach = trackOf('plage');

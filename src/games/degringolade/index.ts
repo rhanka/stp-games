@@ -29,8 +29,8 @@ const meta: GameMeta = {
   title: texts.title,
   summary: texts.summary,
   learning: texts.learning,
-  // The duty of the licence of the map.
-  rules: [...texts.rules, texts.credit],
+  // The duty of the licence of the map, which is that of one track only: its name says which.
+  rules: [...texts.rules, `${texts.circuits.paris}. ${texts.credit}`],
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
