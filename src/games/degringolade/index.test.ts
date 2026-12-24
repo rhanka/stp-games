@@ -202,7 +202,7 @@ describe('degringolade', () => {
     curve.input({ type: 'pointer', phase: 'move', x: 80, y: 300, finger: 0 });
     advance(curve, 0.05);
     curve.input({ type: 'pointer', phase: 'down', x: 284, y: 434, finger: 1 });
-    advance(curve, 1.4);
+    advance(curve, 0.7);
     curve.input({ type: 'pointer', phase: 'up', x: 284, y: 434, finger: 1 });
     advance(curve, 0.2);
     expect(told).toEqual(expect.arrayContaining(['steer', 'slide', 'release']));
