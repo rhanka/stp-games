@@ -403,11 +403,11 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const shows = (x: number, z: number, wide = 1, tall = 0): boolean => {
     if (!filled()) return true;
     projectWith(toScreen, camera.views[0].area, x, 0, z, point);
-    // Metres drawn beyond the sides of the screen. A slow device draws less of them: that is its budget.
-    const slow = scenery === 'edge';
-    const reach = (wide / 2 + (slow ? 0.3 : 0.4)) * UNIT;
+    // A thing can be a little larger than its foot.
+    const reach = (wide / 2 + 0.3) * UNIT;
     // Its shadow goes to the right, as far as `cast` says: on the left, it can be seen without its thing. Above the top, what stands goes on upwards.
-    const [left, over] = slow ? [reach, reach] : [reach + 0.48 * castX * tall * UNIT, (Math.max(1, wide) / 2 + 0.1) * UNIT];
+    // A slow device keeps one margin on all sides: that is its budget.
+    const [left, over] = scenery === 'edge' ? [reach, reach] : [reach + 0.48 * castX * tall * UNIT, (Math.max(1, wide) / 2 + 0.1) * UNIT];
     return point[0] > edges.left - left && point[0] < edges.right + reach && point[1] > edges.top - over && point[1] < edges.bottom + reach + tall * UNIT * 0.55;
   };
 
