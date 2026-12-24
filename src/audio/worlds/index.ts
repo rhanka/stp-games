@@ -1,4 +1,5 @@
 import type { World } from '../score';
+import { calmer } from './calm';
 
 /** Each music is a file of its own, asked for by the round that plays it. The names are those of the table in docs/MUSIC.md. */
 const SCORES = {
@@ -10,6 +11,12 @@ const SCORES = {
   neons: async () => (await import('./neon')).neon,
   rivage: async () => (await import('./shore')).shore,
   canyon: async () => (await import('./canyon')).canyon,
+  sautille: async () => (await import('./dance')).dance,
+  abordage: async () => (await import('./buccaneer')).buccaneer,
+  poudreuse: async () => (await import('./powder')).powder,
+  'canyon-calme': async () => calmer((await import('./canyon')).canyon, 112),
+  'abordage-calme': async () => calmer((await import('./buccaneer')).buccaneer, 126),
+  'poudreuse-calme': async () => calmer((await import('./powder')).powder, 126),
 } as const satisfies Record<string, () => Promise<World>>;
 
 export type WorldId = keyof typeof SCORES;

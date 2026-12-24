@@ -18,8 +18,8 @@ import { ANCHOR, CELL, FIELD_HEIGHT, type Layout, PAD, padButton, ROW_DEPTH, UPR
 import { CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, FLIGHT, GIANT, headingOf, isMarked, isOver, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, untilDive, type World } from './rules';
 import { BEAM, HEADING, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
-import { actionOf, omenOf, sinceStart } from '../../core/rhythm';
-import { BRIM, LEAP, type Trap, type TrapKind } from './traps';
+import { actionOf, burst, omenOf, sinceStart } from '../../core/rhythm';
+import { BRIM, leapAt, type Trap, type TrapKind } from './traps';
 import { createTones, type Tones } from './tones';
 import { LANTERN } from './worlds/shared';
 import { crowned } from './art/hats';
@@ -181,7 +181,7 @@ const TILTED = { rotation: Math.PI / 4 };
 
 const labelWidth = (r: Renderer, text: string) => r.measureText(text, LABEL_SIZE, LABEL) + 14;
 
-function label(r: Renderer, text: string, x: number, y: number): void {
+export function drawLabel(r: Renderer, text: string, x: number, y: number): void {
   const size = LABEL_SIZE;
   const width = labelWidth(r, text);
   const pieces = piecesOf(r.theme);
@@ -194,7 +194,7 @@ function label(r: Renderer, text: string, x: number, y: number): void {
 export function drawRecord(r: Renderer, texts: Texts, record: number, y: number, right = VIEW.width - 4): void {
   if (y <= 70 || y >= FIELD_HEIGHT - 10) return;
   const text = texts.record(record);
-  label(r, text, right - labelWidth(r, text) / 2, y);
+  drawLabel(r, text, right - labelWidth(r, text) / 2, y);
 }
 
 /** The last tip of each arrow: a button stays where it is. */
@@ -213,9 +213,10 @@ export function drawArrow(r: Renderer, x: number, y: number, direction: Directio
 }
 
 /** Upright, `ground` goes on under the buttons, down to the foot of the screen. The way ahead is of brass, unless the scene has another main button. */
-export function drawPad(r: Renderer, pressed: Direction | null, ground: Color, ahead = true, layout = UPRIGHT): void {
+export function drawPad(r: Renderer, pressed: Direction | null, ground: Color | null, ahead = true, layout = UPRIGHT): void {
   const { text } = piecesOf(r.theme);
-  if (!layout.wide) r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, ground);
+  // None over a world that fills the screen.
+  if (!layout.wide && ground) r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, ground);
   for (const direction of PAD) {
     const box = padButton(direction, layout);
     const y = drawPiece(r, box, ahead && direction === 'up' ? 'brass' : 'ivory', direction === pressed, 5, 16);
@@ -259,7 +260,7 @@ function drawTimer(r: Renderer, middle: number, left: number, all: number, warn:
 }
 
 /** Texts and buttons, the same over both views. */
-export function drawControls(r: Renderer, world: World, pressed: Direction | null, ground: Color, layout = UPRIGHT): void {
+export function drawControls(r: Renderer, world: World, pressed: Direction | null, ground: Color | null, layout = UPRIGHT): void {
   PILL.y = layout.counter;
   const { lanterns, tossed } = world.tally;
   if (world.giant) {
@@ -433,13 +434,13 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         }
         const shut = actionOf(trap, cell.at, time);
         const open = shut < 0 || (hog.row === index && Math.round(hog.x) === column);
-        const shiver = (open ? omenOf(trap, cell.at, time) > 0 : shut > 0.7) ? 1.5 * Math.sin(time * 22) : 0;
+        const shiver = (open ? omenOf(trap, cell.at, time) > 0 : shut > 0.7) && !r.reducedMotion ? 1.5 * Math.sin(time * 22) : 0;
         for (let side = -1; side <= 1; side += 2) r.rect(x + side * 18 - 2, feet - 34, 4, 36, tones.bank);
         if (open) r.rect(x - 16 + shiver, feet - 28, 5, 34, tones.bankSide);
         else drawSprite(r, picture!, x + shiver, feet, CUBE * 0.86);
       }
     } else if (kind === 'waves') {
-      const high = act < 0 ? 0 : 12 * Math.min(1, act * 6, (1 - act) * 3);
+      const high = act < 0 ? 0 : 12 * burst(act);
       for (let i = 0; i < 5 && omen > 0; i++) r.rect(((i + 0.5 - omen / 2) * VIEW.width) / 5, y - 12 - 24 * omen, (VIEW.width / 5) * omen, 24 * omen, ground.stream.base, SOFT);
       if (high > 0) {
         r.rect(0, y - ROW_DEPTH - high, VIEW.width, ROW_DEPTH + high, ground.stream.base);
@@ -465,9 +466,9 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         drawSprite(r, picture!, x, feet);
         for (let i = 0; i < 4 && boil > 0; i++) r.circle(x + ((i % 2) - 0.5) * 14, feet - 4 - ((time * 2.2 + i * 0.27) % 1) * 16 * (0.4 + boil), 2 + 4 * boil, specks.drop);
         if (spout < 0) continue;
-        const high = 50 * Math.min(1, spout * 6, (1 - spout) * 3);
+        const high = 50 * burst(spout);
         r.rect(x - 8, feet - high, 16, high, ground.stream.base);
-        r.rect(x - 16, feet - high - 5, 32, 11, specks.drop);
+        r.rect(x - 22, feet - high - 5, 44, 11, specks.drop);
       }
     } else if (kind === 'rollers' || kind === 'slants') {
       for (const { column, at } of cells) {
@@ -477,7 +478,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         const waits = trap.top ? omenOf(trap, at, time) : 0;
         if (!rolling && waits === 0) continue;
         const t = rolling ? past : 0;
-        const x = screenX(column + way * (t - 0.5)) + (rolling ? 0 : 1.5 * Math.sin(time * 24));
+        const x = screenX(column + way * (t - 0.5)) + (rolling || r.reducedMotion ? 0 : 1.5 * Math.sin(time * 24));
         const foot = feet + (t - 0.5) * ROW_DEPTH;
         shadow(x, foot + 4, 30, 16);
         drawSprite(r, picture!, x, foot, CUBE * (rolling ? 1 : 0.4 + 0.6 * Math.min(1, waits * 3)));
@@ -487,15 +488,13 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
 
   /** Over what floats. */
   const drawLeap = (trap: Trap, y: number) => {
-    const { cells, way, hot } = trap;
+    const { cells, way } = trap;
     const [{ at }] = cells;
     const feet = y - ROW_DEPTH / 2;
     const omen = omenOf(trap, at, world.time);
     for (let i = 0; i < cells.length && omen > 0; i++) r.circle(screenX(cells[i].column), feet - 4, (i === 0 ? 17 : 11) * omen, tones.specks.drop, WIDE);
-    const t = sinceStart(trap, at, world.time) / (hot + cells[LEAP.columns - 1].at - at);
-    if (t >= 1) return;
-    const x = screenX(cells[0].column - way * 0.6 + way * t * (LEAP.columns + 0.2));
-    drawSprite(r, pictures.traps.leaps!, x, feet - 34 * Math.sin(Math.PI * t), CUBE, -way * Math.cos(Math.PI * t) * 0.8);
+    const leap = leapAt(trap, world.time);
+    if (leap) drawSprite(r, pictures.traps.leaps!, screenX(leap.column), feet - 34 * Math.sin(Math.PI * leap.done), CUBE, -way * Math.cos(Math.PI * leap.done) * 0.8);
   };
 
   const drawLamp = (item: Item, lane: Lane, x: number, feet: number, size: number) => {
@@ -527,13 +526,11 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       shadow(x, feet + 5, item.size * CELL * scale, 26 * scale);
       if (own && lane.trap?.kind === 'bridges') {
         // Both leaves go back to their ends.
-        const shiver = left > 0 && left < DIVE.warn ? Math.sin(world.time * 26) : 0;
+        const shiver = left > 0 && left < DIVE.warn && !r.reducedMotion ? 2 * Math.sin(world.time * 26) : 0;
         for (let side = -1; side <= 1; side += 2) drawSprite(r, own, x + side * item.size * CELL * (0.25 + 0.2 * depth), feet + shiver, CUBE * (1 - 0.8 * depth));
-        return;
-      }
-      drawSprite(r, own ?? pictures.floats.get(itemKey(item, lane))!, x, feet, CUBE * scale);
+      } else drawSprite(r, own ?? pictures.floats.get(itemKey(item, lane))!, x, feet, CUBE * scale);
     }
-    if (left > DIVE.warn || lane.trap?.kind === 'bridges') return;
+    if (left > DIVE.warn) return;
     for (let bubble = 0; bubble < 6; bubble++) {
       const phase = (world.time * 2.4 + bubble * 0.37 + index) % 1;
       r.circle(x + ((bubble - 2.5) * item.size * CELL) / 6, feet + (bubble % 2 ? 14 : -20) - phase * 6, 2 + 3 * phase, tones.specks.drop, THIN);
@@ -735,7 +732,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         drawFlight();
       }
       for (let index = far - (far % 10); index >= Math.max(10, near); index -= 10) {
-        label(r, String(index), 4 + labelWidth(r, String(index)) / 2, frontY(index) - elevation(rowAt(world, index)) - 31);
+        drawLabel(r, String(index), 4 + labelWidth(r, String(index)) / 2, frontY(index) - elevation(rowAt(world, index)) - 31);
       }
       if (stage.veil > 0) {
         // As the fog of the scene: three rows ahead are clear, the ninth one is gone.

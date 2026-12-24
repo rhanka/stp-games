@@ -68,7 +68,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
   const sound = findSound(plan(files));
   expect(sound).toHaveLength(1);
   const music = findMusic(plan(files));
-  expect(music.size).toBe(WORLD_IDS.length);
+  expect(music.size).toBe(WORLD_IDS.filter((id) => !id.endsWith('-calme')).length); // a calm version is in the file of the lively one
   const heard = [...sound, ...[...music.values()].flat()];
   expect(new Set(heard).size).toBe(heard.length);
   expect(heard.filter((path) => core.has(path) || owners.has(path) || findLater(plan(files), packs).includes(path))).toEqual([]);
@@ -94,6 +94,11 @@ it('gives each game a file of its own, within the limits, and none to the page',
     for (const value of named!.only ?? [named!.first]) expect([...parts.keys()]).toContain(`${id}/${value}`);
     for (const [name, list] of parts) if (name.startsWith(`${id}/`)) expect(list.filter((path) => core.has(path) || scene.includes(path)), name).toEqual([]);
   }
+
+  // The flat view of the pinball comes after its code, and is kept offline with the app: a round can start in 2D without a connection.
+  const flatFiles = findLaters(plan(files), packs.keys()).get('flipper, later')!;
+  expect(flatFiles.length).toBeGreaterThan(0);
+  for (const [name, list] of packs) if (name.startsWith('flipper')) expect(list.filter((path) => flatFiles.includes(path)), name).toEqual([]);
 
   // The texts of a game made of parts are in one file for each language, and so are those of each part: both on the device, one of them read.
   for (const [name, list] of [['flipper', packs.get('flipper')!], ...parts] as const) {

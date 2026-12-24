@@ -186,7 +186,9 @@ describe.each(NAMES)('a frame of %s on a device that keeps the scenery in a pict
         view.render(scene, null);
       }
     };
-    run(600); // the compiler has done its work
+    // Until the compiler has done its work. Before that, each number that a function gives takes some bytes, up to 13,000 more for a frame, and the moment
+    // when this ends moves with the order of the files and with the shared code: between 600 and 1,800 frames. After it, no table takes more than 7,300.
+    run(2400);
     // A collection in the middle of a series makes it too small: the middle one of many is right.
     const series = Array.from({ length: 15 }, () => {
       const before = memoryUsage().heapUsed;

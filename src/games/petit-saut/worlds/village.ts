@@ -462,8 +462,6 @@ export const village: WorldData = {
   course: { ice: 0.35, traps: ['rollers', 'gusts'] },
   texts: {
     fr: {
-      name: 'Village sous la neige',
-      record: 'au village',
       ahead: {
         meadow: 'Neige devant : un endroit sûr.',
         path: 'Rue devant : évite les traîneaux.',
@@ -474,11 +472,8 @@ export const village: WorldData = {
       chapters: { twist: 'Tout en verglas', veil: 'Rafale de neige' },
       giant: 'Chouette géante',
       splash: 'Plouf ! Vite, une boisson chaude.',
-      twist: 'Au village, un pas de côté sur le verglas glisse de deux cases.',
     },
     en: {
-      name: 'Snowy village',
-      record: 'in the village',
       ahead: {
         meadow: 'Snow ahead: a safe place.',
         path: 'Street ahead: keep clear of the sleds.',
@@ -489,7 +484,6 @@ export const village: WorldData = {
       chapters: { twist: 'All ice', veil: 'Snow flurry' },
       giant: 'Giant owl',
       splash: 'Splash! Quick, a warm drink.',
-      twist: 'In the village, a side step on the ice slides two cells.',
     },
   },
   light: {

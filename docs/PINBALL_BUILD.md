@@ -39,7 +39,7 @@ changing a number.
 | `texts.ts`, `stories/<table>.ts` | A | both languages: what all the stories share, then one file for each story. The build puts each language in a file of its own, for the game and for each part (`src/shell/build/languages.ts`) |
 | `testing/robot.ts`, `testing/check.ts`, `testing/trace.json` | A | for tests only, never imported by the game |
 | `hands.ts` | B | fingers and keys to flippers, pull and push |
-| `index.ts`, `view2d.ts`, `play.e2e.ts` | B | the module, the flat view, the scripted round |
+| `index.ts`, `view2d.ts`, `play.e2e.ts` | B | the module, the flat view, the scripted round. The flat view is loaded by `later.ts`, after the game, and kept offline with the app: a round in 3D never waits for it, one in 2D is held, and the shell says so ([CORE_API.md](CORE_API.md)). `place.ts` says where the table lies |
 | `view3d.ts`, `cabinet.ts`, `lamps.ts`, `motion.ts`, `kit.ts` | D | the shared view |
 | `scenes/<table>.ts`, `scenes/<table>.flat.ts` | E to J | the scene of a table, in 3D and flat |
 | `parts/<value>.ts` | E to J | puts together the table, the story and the scenes of one choice: loaded by the shell when the table is chosen ([LOADING.md](LOADING.md)) |
