@@ -266,7 +266,7 @@ function create(ctx: GameContext): GameInstance {
       drawThumb(r, wheel, mine);
       // The page has its own pieces in the corner of a wide box: the place is under them.
       corner.x = free.x + 14;
-      corner.y = free.y + (shape.wide ? shape.over.left + 4 : 80);
+      corner.y = free.y + (shape.wide ? shape.over.left + 4 : 46);
       drawRace(r, texts, corner, mine, race.karts.length);
       if (wheel.shown.use || wheel.shown.slide) drawButtons(r, texts, wheel, mine);
       drawCount(r, texts, free, race.time);
