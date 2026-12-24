@@ -8,6 +8,8 @@ import { COST } from './cost.ts';
 export interface Checks {
   /** Its full round, when it lasts longer than COST.check.script: seconds, opening included, and where the number comes from. */
   round?: { seconds: number; from: string };
+  /** Its 3D view is kept in a still picture on a slow device (src/gl3d/fluid.ts): the seconds of the look at every step, and where the number comes from. */
+  kept?: { seconds: number; from: string };
   /** Its defects seen by the ergonomics checker and accepted for now, by check: docs/ERGONOMICS.md. */
   known?: KnownDefects[string];
 }
@@ -26,12 +28,17 @@ export function parseChecks(text: string, file: string): Checks {
   const isObject = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value);
   const checks: Checks = JSON.parse(text);
   need(isObject(checks), 'not an object');
-  const { round, known, ...others } = checks;
+  const { round, kept, known, ...others } = checks;
   need(Object.keys(others).length === 0, `unknown entry ${Object.keys(others)[0]}`);
   if (round !== undefined) {
     need(isObject(round) && Object.keys(round).sort().join() === 'from,seconds', 'round needs seconds and from, and nothing else');
     need(Number.isInteger(round.seconds) && round.seconds > COST.check.script, `a round of ${COST.check.script} s or less is the usual one: leave it out`);
     need(typeof round.from === 'string' && round.from.length > 10, 'say where the seconds of the round come from');
+  }
+  if (kept !== undefined) {
+    need(isObject(kept) && Object.keys(kept).sort().join() === 'from,seconds', 'kept needs seconds and from, and nothing else');
+    need(Number.isInteger(kept.seconds) && kept.seconds > 0, 'the seconds of kept are a whole number');
+    need(typeof kept.from === 'string' && kept.from.length > 10, 'say where the seconds of kept come from');
   }
   if (known !== undefined) {
     need(isObject(known), 'known is not an object');
