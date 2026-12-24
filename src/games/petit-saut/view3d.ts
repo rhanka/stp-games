@@ -425,10 +425,14 @@ export function createView3D(world: World, init: ViewInit): View3D {
   /** What lies under a thing: its shadow, and the light of a lamp. */
   const drawFoot = (r3: Renderer3D, shade: Built['shade'], glow: number, x: number, y: number, z: number) => {
     if (shade[0] > 0) cast(r3, x, y, z, shade[0], shade[1], shade[2]);
-    if (glow > 0) {
-      r3.cylinder(x, y + 0.01, z, glow, 0.012, tones.glow);
-      if (!isPlain(-z)) r3.cylinder(x, y + 0.02, z, glow * 0.55, 0.012, tones.glow);
+    if (glow <= 0) return;
+    // A slow device draws one square of light, in big pixels: a disc has five times more triangles.
+    if (isSpare(-z)) {
+      r3.box(x, y + 0.01, z, glow * 1.7, 0.012, glow * 1.7, tones.glow);
+      return;
     }
+    r3.cylinder(x, y + 0.01, z, glow, 0.012, tones.glow);
+    r3.cylinder(x, y + 0.02, z, glow * 0.55, 0.012, tones.glow);
   };
 
   /**
@@ -436,8 +440,9 @@ export function createView3D(world: World, init: ViewInit): View3D {
    * changes under the eyes of the player.
    */
   const crowded = new Map<number, boolean>();
+  const isSpare = (index: number) => filled() && sceneryOf(index) === 'edge';
   const isPlain = (index: number): boolean => {
-    if (!filled() || index < 0 || sceneryOf(index) !== 'edge') return false;
+    if (index < 0 || !isSpare(index)) return false;
     let plain = crowded.get(index);
     if (plain === undefined) crowded.set(index, (plain = weigh(index, 0) > CROWDED));
     return plain;
@@ -628,7 +633,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
       for (let column = -1; column <= COLUMNS; column++) {
         if (!shows(column, z)) continue;
         const seed = scatter(index, column);
-        r3.box(column - 0.22 + (seed % 5) * 0.05, y, z - 0.26, 0.34, 0.016, 0.22, seed % 3 === 0 ? mark : arrows ? tone.side : other);
+        // Nor stones under the arrows.
+        if (!arrows || !isSpare(index)) r3.box(column - 0.22 + (seed % 5) * 0.05, y, z - 0.26, 0.34, 0.016, 0.22, seed % 3 === 0 ? mark : arrows ? tone.side : other);
         if (arrows || cubes) continue;
         r3.box(column + 0.2 - (seed % 4) * 0.05, y, z + 0.24, 0.4, 0.016, 0.22, seed % 3 === 1 ? mark : other);
       }

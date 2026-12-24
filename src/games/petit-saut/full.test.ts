@@ -220,6 +220,16 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
     expect(most).toBeLessThan(26_000);
   });
 
+  // The heaviest places of the first 40 draws, over 12 seconds: what moves comes in and goes out. Only the lively pace fills the screen.
+  it.each([[4, 173], [1, 143], [18, 119], [2, 197], [12, 155]])('is lighter for a slow device at the worst places of the market: draw %i, row %i', (seed, row) => {
+    const { world, view, draw } = open(slant, WORLDS.find(({ id }) => id === 'marche')!, seed, row);
+    for (let step = 0; step < 24; step++) {
+      world.time = row * 1.7 + step / 2;
+      view.follow(0.1);
+      expect(draw(PHONES[0].free, 'low').stats().triangles, `${step / 2} s`).toBeLessThan(26_000);
+    }
+  });
+
   it('writes the number of a row whole', () => {
     let numbers = 0;
     for (const column of [0, 8]) {
