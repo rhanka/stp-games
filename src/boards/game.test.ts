@@ -8,6 +8,7 @@ import { createBoardGame } from './module';
 import { boardGames } from './testing';
 import * as common from './texts';
 import { VIEW, WIDE_HEIGHT, placeOf } from './view';
+import { toldBy } from '../shell/message';
 import { placeWide } from '../shell/placeBoard';
 
 const wait = (game: GameInstance, until: () => boolean, seconds = 20) => {
@@ -74,7 +75,7 @@ describe.each(boardGames.map((board) => [board.id, board] as const))('%s', (_, b
     game.fit({ width: VIEW.width, height: VIEW.height, wide: false, over: { left: 0, right: 0 } });
     return { game, places, touch };
   };
-  const placeName = (cell: number) => common.texts.notHere(Math.floor(cell / board.size.columns) + 1, (cell % board.size.columns) + 1);
+  const placeName = (cell: number) => common.texts.notAt(Math.floor(cell / board.size.columns) + 1, (cell % board.size.columns) + 1);
 
   it('marks each place that it refuses, and says each refusal, the same place included', () => {
     const { game, places: [one, two], touch } = refusing();
@@ -83,6 +84,10 @@ describe.each(boardGames.map((board) => [board.id, board] as const))('%s', (_, b
     said.length = 0;
     const seen = [touch(one), touch(two), touch(two)];
     stop();
+    // On the paper, the short sentence alone.
+    expect(toldBy(game)).toMatchObject({ status: '', hint: common.texts.notHere });
+    press(game, 'secondary');
+    expect(toldBy(game)).toMatchObject({ status: game.status.value, hint: '' });
     expect(said.filter((text) => text.startsWith(placeName(one)) || text.startsWith(placeName(two)))).toEqual([placeName(one), placeName(two), `${placeName(two)} `]);
     expect(seen[0]).not.toBe(seen[1]);
     expect(seen[1]).toBe(seen[2]);
