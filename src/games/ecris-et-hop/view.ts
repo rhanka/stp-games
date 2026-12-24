@@ -89,19 +89,31 @@ export const boundsOf = measured((toy): Rect => {
 });
 
 /**
- * The arrow that turns, around the middle of its disc: an arc, and a head whose point is the end of the arc and whose two arms are behind it, on each side of
- * the arc. Angles go clockwise from the right; the arrow goes the other way.
+ * The arrow that turns, around the middle of its disc. The point of its head is on the circle and goes the way of the circle there, `lean` apart from it. The
+ * line leaves the middle of the back straight on, then bends into the circle. Angles go clockwise from the right; the arrow goes the other way.
  */
-export const TURNING = (() => {
-  const [radius, end, length, half] = [6.6, -2, 6.2, 4.2];
+const TURNING = (() => {
+  const [radius, end, length, half, lean] = [6.3, -2, 5, 3.9, (14 * Math.PI) / 180];
   const on = (angle: number) => [radius * Math.cos(angle), radius * Math.sin(angle)] as const;
-  const start = end + 2 * Math.asin(length / 2 / radius); // the arc meets the back of the head there
-  const [[x, y], [backX, backY]] = [on(end), on(start)];
-  const [ux, uy] = [(backX - x) / length, (backY - y) / length];
-  // It begins well apart from the point: at this size, that is what tells one from the other.
-  const [from, steps] = [end + 2 * Math.PI - 1.5, 14];
+  const way = end + Math.PI / 2 + lean; // from the point to the back
+  const [ux, uy] = [Math.cos(way), Math.sin(way)];
+  const [x, y] = on(end);
+  const [backX, backY] = [x + ux * length, y + uy * length];
+  const joins = end + 2.1;
+  const [toX, toY] = on(joins);
+  const pull = 3.8; // how far each end of the bend goes straight on
+  const bend = Array.from({ length: 7 }, (_, i) => {
+    const t = i / 6;
+    const [a, b, c, d] = [(1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3];
+    return [
+      a * backX + b * (backX + ux * pull) + c * (toX + Math.sin(joins) * pull) + d * toX,
+      a * backY + b * (backY + uy * pull) + c * (toY - Math.cos(joins) * pull) + d * toY,
+    ] as const;
+  });
+  // The other end is well apart from the point: at this size, that is what tells one from the other.
+  const rest = Array.from({ length: 10 }, (_, i) => on(joins + ((i + 1) / 10) * (2 * Math.PI - 1.5 - 2.1)));
   return {
-    arc: Array.from({ length: steps + 1 }, (_, i) => on(start - 0.15 + (i / steps) * (from - start + 0.15))),
+    arc: [[backX - ux, backY - uy] as const, ...bend, ...rest], // from inside the head
     head: [x, y, backX - uy * half, backY + ux * half, backX + uy * half, backY - ux * half],
   };
 })();
