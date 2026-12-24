@@ -7,7 +7,7 @@ import { clamp, createDice, DT, roll, sign } from './maths';
 import { ENERGY, isReady, under, usePower } from './powers';
 import { createMind, paceOf, rivalOf, rivalPace, think } from './rivals';
 import {
-  BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, LOST, note, NUT, type PilotId, type Race, REV, stageOf, TURN,
+  CHARGED, BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, LOST, note, NUT, type PilotId, type Race, REV, stageOf, TURN,
 } from './state';
 import { GRAVITY, stepBodies, stepBoxes, stepContacts, useGadget } from './things';
 import { type CircuitId, groundAt, isWater, liftAt, PAD, sideAt, soilAt, type Track, VERGE, wrap } from './track';
@@ -142,10 +142,6 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   else if (kart.slide !== 0) {
     kart.deep = clamp((pull * kart.slide + 1) / 2, 0, 1);
     wanted = kart.slide * (TURN.slideFrom + (TURN.slideTo - TURN.slideFrom) * kart.deep) * make.turn;
-    const { charge } = kart;
-    // By the metre and not by the second: a bend gives the same stages at any speed.
-    if (!kart.air) kart.charge += DT * (level.top / 39) * make.charge * (under(kart, 'vesper') ? 2 : 1) * (0.55 + 0.75 * kart.deep);
-    if (stageOf(kart.charge) > stageOf(charge)) note(race, 'stage', seat, undefined, stageOf(kart.charge));
   } else {
     const far = Math.abs(pull);
     wanted = level.hold * bend + sign(pull) * far * (0.35 + 0.65 * far) * TURN.wheels * make.turn;
@@ -196,6 +192,12 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   const road = groundAt(track, kart.s, kart.d);
   kart.s += ahead;
   kart.d += kart.vd * DT;
+  if (kart.slide !== 0 && !kart.air) {
+    const { charge } = kart;
+    // By the metre that is really driven, and not by the second: a bend gives the same stages at any speed. Twice as much is the power of Vesper, whoever drives it.
+    kart.charge += (Math.hypot(kart.vs, kart.vd) * DT / CHARGED) * make.charge * (under(kart, 'vesper') ? 2 : 1) * (0.55 + 0.75 * kart.deep);
+    if (stageOf(kart.charge) > stageOf(charge)) note(race, 'stage', seat, undefined, stageOf(kart.charge));
+  }
   climb(race, track, seat, road);
   slipstream(race, seat);
   pads(race, track, seat, ahead);

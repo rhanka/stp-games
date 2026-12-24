@@ -126,14 +126,20 @@ function create(ctx: GameContext): GameInstance {
   let honour = -1;
   let order: number[] = [];
   const tension = signal(0);
-  const status = signal(texts.ready);
+  const foe = race.karts[rivalOf(seat)];
+  const challenge = lesson === undefined ? texts.rival(texts.pilots[foe.pilot]) : '';
+  const status = signal(challenge ? `${challenge} ${texts.ready}` : texts.ready);
+  /** The banner writes the rival, and the lights say the start. */
+  const written = signal(challenge !== '');
+  /** The time of the race before the rival, drawn on the podium and said at the end. */
+  const former = before ? texts.before(texts.seconds(before.time)) : '';
   const hint = signal(worded(texts.hints.start));
   const outcome = signal<Outcome | null>(null);
   followKart(eye, track, mine, [], seat, 0);
-  if (lesson === undefined) say(texts.rival(texts.pilots[race.karts[rivalOf(seat)].pilot]), 2);
+  if (challenge) say(challenge, 2);
 
   function conclude(): void {
-    outcome.value = { result: mine.rank === 0 ? 'won' : 'finished', message: texts.outcome(texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), mine.passed) };
+    outcome.value = { result: mine.rank === 0 ? 'won' : 'finished', message: [texts.outcome(texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), mine.passed), texts.duel(texts.pilots[foe.pilot], mine.rank < foe.rank), former && `${former}.`].filter(Boolean).join(' ') };
   }
 
   function advise(): Words {
@@ -194,6 +200,7 @@ function create(ctx: GameContext): GameInstance {
 
   return {
     status,
+    written,
     score: signal(null),
     outcome,
     hint,
@@ -248,6 +255,7 @@ function create(ctx: GameContext): GameInstance {
         say(texts.turn, 0.2);
       }
       if (race.time >= 0 && chapter.value.name !== texts.state(lap, race.laps)) chapter.value = { name: texts.state(lap, race.laps), count: '' };
+      if (race.time >= 0) written.value = false;
       if (race.time >= 0) status.value = mine.lost > LOST.said ? texts.turn : texts.state(lap, race.laps);
       if (mine.finish !== null && race.time > mine.finish + AFTER) {
         honour = 0;
@@ -267,7 +275,7 @@ function create(ctx: GameContext): GameInstance {
       if (flat) return drawFlat(r);
       if (honour >= 0) {
         if (outcome.value) return; // the panel of the page says it from now on
-        drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), praise, before ? texts.before(texts.seconds(before.time)) : '', mine.rank === 0);
+        drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), praise, former, mine.rank === 0);
         if (part.place.credit) drawCredit(r, free, texts.credit);
         return;
       }

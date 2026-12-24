@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext, frenchFaults, HELP_LIMIT } from '../../core/testing';
 import { WORLD_IDS } from '../../audio/worlds';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
@@ -21,7 +21,7 @@ const start = (options = {}) => module.create(createTestContext({ seed: 2, meta:
 describe('degringolade', () => {
   it('plays a whole race with a thumb that does nothing clever', () => {
     const game = start({ vitesse: 'nuit' });
-    expect(game.status.value).toBe(fr.ready);
+    expect(game.status.value).toBe(`Vesper te défie ! ${fr.ready}`);
     let turn = 0;
     for (let i = 0; i < 800 && !game.outcome.value; i++) {
       game.input({ type: 'action', action: (turn++ % 2 ? 'left' : 'right'), phase: 'down' });
@@ -30,7 +30,7 @@ describe('degringolade', () => {
       advance(game, 0.1);
       game.input({ type: 'action', action: (turn % 2 ? 'left' : 'right'), phase: 'up' });
     }
-    expect(game.outcome.value?.message).toContain('Tu finis');
+    expect(game.outcome.value?.message).toMatch(/^Tu finis .*Vesper, ton rival, est (derrière|devant) toi\.$/);
   }, 60_000);
 
   it.each(['paris', 'paris1900', 'cartoon', 'today', 'plage', 'jungle', 'col'])('draws within the budget all along a lap of %s, and nothing that is not a number', (circuit) => {
@@ -49,6 +49,20 @@ describe('degringolade', () => {
     expect(most.drawCalls).toBeLessThanOrEqual(40);
     expect(most.triangles).toBeLessThanOrEqual(60_000);
   });
+
+  it('says the rival and the time of the race before, in both languages, not only on the picture', () => {
+    const store = new Map([['stp-games.degringolade', '{"version":1,"best":{"paris/fou/1":{"time":61.5,"kart":"lame","pilot":"nox","trace":"000"}}}']]);
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) });
+    const game = start({ vitesse: 'fou', tours: '1', pilote: 'vesper' });
+    expect(game.status.value).toContain('Rémi te défie !');
+    expect(game.written?.value).toBe(true);
+    for (let i = 0; i < 600 && !game.outcome.value; i++) advance(game, 0.5);
+    expect(game.written?.value).toBe(false);
+    expect(game.outcome.value?.message).toMatch(/Rémi, ton rival, .* Ancienne course : 1:01,5\.$/);
+    vi.unstubAllGlobals();
+    expect(en.duel('Vesper', true)).toBe('Vesper, your rival, is behind you.');
+    expect(en.duel('Vesper', false)).toBe('Vesper, your rival, is ahead of you.');
+  }, 60_000);
 
   it('has a sky of night on a device without the lights, also when the page is light', () => {
     const r3 = createRecordingRenderer3D({ level: 'plain' });

@@ -15,31 +15,37 @@ export interface Mark { s: number; d: number; y: number }
 /** A race of another length has its own best time. So has the race before the rival, whose stages and chevrons were others: its times stay as they are, and are only read. */
 const keyOf = (circuit: string, level: Level, laps: number, before = false) => `${circuit}/${level}${laps === LAPS ? '' : `/${laps}`}${before ? '' : '+'}`;
 
-/** Only what a race can have written: anything else is dropped, for one wrong field would stop every race after it. */
+/** Only what a race can have written: anything else is not read, for one wrong field would stop every race after it. */
 function isBest(value: unknown): value is Best {
   const { time, kart, pilot, trace } = (value ?? {}) as Partial<Best>;
   return typeof time === 'number' && time > 0 && time < 3600 && typeof kart === 'string' && Object.hasOwn(KARTS, kart) && PILOTS.includes(pilot as PilotId)
     && typeof trace === 'string' && trace.length % 3 === 0 && trace.length < 60_000 && !/[^\u0030-\u01c0]/.test(trace);
 }
 
-function readAll(): Record<string, Best> {
-  try {
-    const data = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { version?: number; best?: Record<string, Best> } | null;
-    return data?.version === VERSION && typeof data.best === 'object' && data.best ? Object.fromEntries(Object.entries(data.best).filter(([, best]) => isBest(best))) : {};
-  } catch {
-    return {};
-  }
+/** All that is kept, with what is not understood. Throws when nothing of it can be read. */
+function readAll(): { version: number; best: Record<string, unknown> } {
+  const data = JSON.parse(localStorage.getItem(KEY) ?? `{"version":${VERSION},"best":{}}`);
+  if (data?.version !== VERSION || !data.best || typeof data.best !== 'object' || Array.isArray(data.best)) throw new Error('unknown');
+  return data;
 }
 
 export function bestOf(circuit: string, level: Level, laps = LAPS, before = false): Best | null {
-  return readAll()[keyOf(circuit, level, laps, before)] ?? null;
+  try {
+    const best = readAll().best[keyOf(circuit, level, laps, before)];
+    return isBest(best) ? best : null;
+  } catch {
+    return null;
+  }
 }
 
+/** Writes its own key and nothing else: an entry that is not understood stays as it is, and a text that cannot be read is never written over. */
 export function saveBest(circuit: string, level: Level, best: Best, laps = LAPS): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, best: { ...readAll(), [keyOf(circuit, level, laps)]: best } }));
+    const data = readAll();
+    data.best[keyOf(circuit, level, laps)] = best;
+    localStorage.setItem(KEY, JSON.stringify(data));
   } catch {
-    // No room, or no storage: the race was run all the same.
+    // No room, no storage, or a text that is not ours: the race was run all the same.
   }
 }
 

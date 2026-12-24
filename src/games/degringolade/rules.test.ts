@@ -94,6 +94,24 @@ describe('race', () => {
     expect([0, 0.4, 0.8, 1.3].map(stageOf)).toEqual([0, 1, 2, 3]);
   });
 
+  it('charges a slide by the metre: the same at three speeds, slower or faster than the level goes', () => {
+    const perMetre = (level: Level, speed: number) => {
+      const race = alone(1.5, none, level);
+      const [kart] = race.karts;
+      [kart.slide, kart.spent, kart.charge, kart.boost] = [1, true, 0, 0];
+      let metres = 0;
+      for (let i = 0; i < 30; i++) {
+        [kart.d, kart.vd, kart.vs, kart.curve] = [0, 0, speed, 0];
+        step(race, [{ ...none(), pull: 100, slide: true }]);
+        metres += Math.hypot(kart.vs, kart.vd) / 60;
+      }
+      return kart.charge / metres;
+    };
+    const right = perMetre('normal', 40);
+    expect(right).toBeGreaterThan(0.02);
+    for (const [level, speed] of [['normal', 16], ['normal', 28], ['nuit', 34], ['fou', 60]] as const) expect(perMetre(level, speed) / right, `${level} ${speed}`).toBeCloseTo(1, 2);
+  });
+
   it('starts one slide for each pull: a button held down is not a second one', () => {
     const race = alone(1.5, none);
     let slides = 0;
@@ -245,6 +263,25 @@ describe('the rival', () => {
     expect(sum('passes')).toBeGreaterThan(4);
   });
 
+  it('closes no door in the last 300 metres, and ends one that it had begun', () => {
+    const doors = (left: number) => {
+      const race = raceOf(1);
+      race.time = 30;
+      const [kart, person] = [race.karts[4], race.karts[5]];
+      person.s = race.laps * track.length - left;
+      kart.s = person.s + 8;
+      person.vs = kart.vs = 30;
+      const mind = race.minds[4];
+      const first = (think(race, track, 4, person), mind.door);
+      mind.door = 1;
+      mind.answer = 3;
+      think(race, track, 4, person);
+      return [first > 0, mind.door > 0, mind.answer > 0];
+    };
+    expect(doors(320)).toEqual([true, true, true]);
+    expect(doors(299)).toEqual([false, false, false]);
+  });
+
   it('has only what it is worth in the last 300 metres', () => {
     const [mind, race] = [{ ...createMind(1, 0.5), skill: 0.5 }, raceOf(1)];
     const [kart, person] = race.karts;
@@ -256,6 +293,11 @@ describe('the rival', () => {
     expect(more(1000, 200)).toBeCloseTo(-0.15, 6);
     expect(more(2800, -200)).toBeCloseTo(0.03, 6);
     expect(more(2800, 200)).toBeCloseTo(-0.03, 6);
+    // Nor for having been passed.
+    mind.answer = 5;
+    expect(more(1000, -200)).toBeCloseTo(0.11, 6);
+    expect([more(2800, -200), more(2800, -1)].every((one) => one <= 0.03 + 1e-9)).toBe(true);
+    expect(more(2800, -1)).toBeCloseTo(0.003, 6);
   });
 });
 
