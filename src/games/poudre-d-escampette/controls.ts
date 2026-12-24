@@ -40,6 +40,17 @@ export function createHand(): Hand {
   const stroke = { spin: 0, flip: 0, left: 0 };
   const down = { left: false, right: false, up: false, down: false, primary: false, secondary: false };
 
+  /** The anchor of the thumb is put down here. */
+  const anchor = (x: number, y: number) => void Object.assign(ring, { x, y, dx: 0, dy: 0 });
+  /** The trick that the pull asks for, one way only. */
+  const trick = (out: { spin: number; flip: number }) => {
+    const { dx, dy } = ring;
+    const across = Math.abs(dx) >= Math.abs(dy);
+    out.spin = across && Math.abs(dx) > TWIST ? Math.sign(dx) : 0;
+    out.flip = !across && Math.abs(dy) > TWIST ? -Math.sign(dy) : 0;
+    return out.spin !== 0 || out.flip !== 0;
+  };
+
   const hand: Hand = {
     pulled: false,
     get ring() {
@@ -63,21 +74,14 @@ export function createHand(): Hand {
       if (phase === 'down') {
         if (thumb) return;
         thumb = { finger, x, y };
-        ring.x = x;
-        ring.y = y;
-        ring.dx = ring.dy = 0;
+        anchor(x, y);
         flickFrom = y;
         flickAge = 0;
         return;
       }
       if (thumb?.finger !== finger) return;
       if (phase !== 'move') {
-        if (phase === 'up' && (Math.abs(ring.dx) > TWIST || Math.abs(ring.dy) > TWIST)) {
-          const across = Math.abs(ring.dx) >= Math.abs(ring.dy);
-          stroke.spin = across ? Math.sign(ring.dx) : 0;
-          stroke.flip = across ? 0 : -Math.sign(ring.dy);
-          stroke.left = 0.3;
-        }
+        if (phase === 'up' && trick(stroke)) stroke.left = 0.3;
         thumb = null;
         return;
       }
@@ -99,9 +103,7 @@ export function createHand(): Hand {
     step(out, air) {
       // In the air, the thumb starts again from where it is.
       if (air && !wasAir && thumb) {
-        ring.x = thumb.x;
-        ring.y = thumb.y;
-        ring.dx = ring.dy = 0;
+        anchor(thumb.x, thumb.y);
       }
       wasAir = air;
       flickAge += DT;
@@ -125,12 +127,8 @@ export function createHand(): Hand {
       out.tuck = thumb ? Math.abs(steer) < 0.3 : down.up;
       out.spin = out.flip = 0;
       if (!air) out.grab = false;
-      else if (thumb) {
-        const [across, up] = [Math.abs(ring.dx), Math.abs(ring.dy)];
-        if (across > TWIST && across >= up) out.spin = Math.sign(ring.dx);
-        else if (up > TWIST) out.flip = -Math.sign(ring.dy);
-        out.grab = out.spin === 0 && out.flip === 0;
-      } else {
+      else if (thumb) out.grab = !trick(out);
+      else {
         out.spin = keyX;
         out.flip = keyX === 0 ? keyY : 0;
         out.grab = down.primary;

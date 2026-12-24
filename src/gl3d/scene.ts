@@ -129,6 +129,9 @@ export class Scene implements Renderer3D {
     this.reset();
   }
 
+  declare settled?: boolean;
+  declare busy?: boolean;
+
   /** Forgets the last frame. */
   reset() {
     this.camera = null;

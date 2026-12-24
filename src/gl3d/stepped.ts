@@ -1,7 +1,9 @@
+import type { Theme } from '../gl/types';
 import { FluidMeter, type Step } from './fluidMeter';
 import type { Level } from './quality';
 import { SceneRenderer } from './renderer';
 import type { Scene, SceneInit } from './scene';
+import type { Renderer3D } from './types';
 
 /** What fluid.ts and scaled.ts share: the pixels and the lights follow a list of steps, and the step is kept for each game. */
 export class SteppedRenderer extends SceneRenderer {
@@ -16,6 +18,16 @@ export class SteppedRenderer extends SceneRenderer {
   override setImage(image: SceneInit['image']): boolean {
     this.meter.image = image;
     return this.changeSolid();
+  }
+
+  override record(draw: (r3: Renderer3D) => void, theme: Theme, reducedMotion: boolean): boolean {
+    const { scene, meter } = this;
+    scene.settled = meter.settled;
+    scene.busy = false;
+    const changed = super.record(draw, theme, reducedMotion);
+    meter.busy = scene.busy;
+    // A device is judged by the frames that it draws.
+    return changed || !scene.settled;
   }
 
   protected override setupSolid() {

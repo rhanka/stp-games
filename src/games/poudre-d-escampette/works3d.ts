@@ -87,12 +87,13 @@ function drawArch(o: Sculptor, slope: Slope, s: number, finish: boolean) {
 }
 
 function drawFan(o: Sculptor, x: number, y: number, z: number, i: number) {
+  const coat = [RED, TEAL, YELLOW, 0x7a4fe0, 0xff7fb0][i % 5];
   o.at(x, y, z, x, 0.85 + (i % 4) * 0.12);
-  o.paint([RED, TEAL, YELLOW, 0x7a4fe0, 0xff7fb0][i % 5], 'cloth').ring(0.42, 0, 0.3, 0.9, 7).ring(0.3, 0.9, 0, 1.05, 7);
+  o.paint(coat, 'cloth').ring(0.42, 0, 0.3, 0.9, 7).ring(0.3, 0.9, 0, 1.05, 7);
   o.paint([0x9a6a42, 0xf0d2b4, 0x6b6f86, 0xf08a3c][i % 4], 'fur').ball(0, 1.2, 0, 0.3);
   o.paint([YELLOW, WHITE, RED][i % 3], 'cloth').ring(0.31, 1.27, 0.12, 1.55, 7).ball(0, 1.6, 0, 0.12);
   // Arms in the air, all of them.
-  o.paint([RED, TEAL, YELLOW, 0x7a4fe0, 0xff7fb0][i % 5], 'cloth').box(-0.45, 1.1, 0, 0.16, 0.6, 0.16, 0, 0.5).box(0.45, 1.1, 0, 0.16, 0.6, 0.16, 0, -0.5);
+  o.paint(coat, 'cloth').box(-0.45, 1.1, 0, 0.16, 0.6, 0.16, 0, 0.5).box(0.45, 1.1, 0, 0.16, 0.6, 0.16, 0, -0.5);
 }
 
 /** A tube of ice, light at both ends. */

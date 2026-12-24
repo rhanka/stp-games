@@ -10,7 +10,8 @@ export const paint = (code: number): Color => [(code >> 16) / 255, ((code >> 8) 
 const [INK, WHITE, STEEL, PINK] = [0x23243f, 0xfafcff, 0xc9d2de, 0xf79aa8].map(paint);
 
 interface Outfit { coat: number; trim: number; legs: number; skin: number; belly: number; scarf: number; gear: number; stance: 'ski' | 'board' | 'sit'; size: number }
-const OUTFITS: Readonly<Record<HeroId, Outfit>> = {
+export const HAIR = 0xeef0f6;
+export const OUTFITS: Readonly<Record<HeroId, Outfit>> = {
   noisette: { coat: 0xffb21f, trim: 0xff5a3c, legs: 0x2f58b8, skin: 0xa8703f, belly: 0xe9c08b, scarf: 0x17b8a6, gear: 0xff3f6e, stance: 'ski', size: 1 },
   nox: { coat: 0x2b2d5b, trim: 0x21e0c8, legs: 0x4b3a8f, skin: 0xf07a2b, belly: 0xfff1dc, scarf: 0xff4fa0, gear: 0x7a3cff, stance: 'board', size: 1.04 },
   louis: { coat: 0xe23b34, trim: 0xfff4dc, legs: 0x27486b, skin: 0x7a5236, belly: 0xc89a6b, scarf: 0xfff4dc, gear: 0xc07a3a, stance: 'sit', size: 1.18 },
@@ -76,7 +77,7 @@ function stepScarf({ tail, turn, crouch, lean, breath, born }: Pose, rider: Ride
     tail[to] += flap * DT * 1.2;
     tail[to + 1] += (Math.cos(breath * 13 - i) * 1.5 + 0.8 - 1.6 / (1 + speedOf(rider) / 9)) * DT;
     const [dx, dy, dz] = [tail[to] - tail[from], tail[to + 1] - tail[from + 1], tail[to + 2] - tail[from + 2]];
-    const pull = reach / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1);
+    const pull = reach / long(dx, dy, dz);
     tail[to] = tail[from] + dx * pull;
     tail[to + 1] = tail[from + 1] + dy * pull;
     tail[to + 2] = tail[from + 2] + dz * pull;
@@ -87,7 +88,19 @@ export const bornNow = (pose: Pose) => void (pose.born = true);
 // The parts ---------------------------------------------------------------------------------------------------------
 
 type Part = (r3: Renderer3D) => void;
-interface Parts { body: Part; head: Part; thigh: Part; shin: Part; arm: Part; glove: Part; gear: Part; pole: Part }
+interface Figure { body: Part; head: Part; thigh: Part; shin: Part; arm: Part; glove: Part; gear: Part; pole: Part }
+
+/** How far a place is. Never 0. */
+const long = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z) || 1;
+
+/** Something drawn at another place, and turned. */
+function put(r3: Renderer3D, x: number, y: number, z: number, turn: 'rotateX' | 'rotateY' | 'rotateZ', angle: number, draw: Part) {
+  r3.push();
+  r3.translate(x, y, z);
+  r3[turn](angle);
+  draw(r3);
+  r3.pop();
+}
 
 /** A capsule that hangs from the origin. */
 const limb = (length: number, from: number, to: number, color: Color, end?: Color): Part => (r3) => {
@@ -109,23 +122,19 @@ function headOf(hero: HeroId, o: Outfit): Part {
   if (hero === 'nox') return (r3) => {
     r3.material('fur');
     r3.sphere(0, 0.2, 0, 0.27, skin);
-    r3.push();
-    r3.translate(0, 0.12, -0.26);
-    r3.rotateX(-Math.PI / 2);
-    r3.cone(0, 0.06, 0, 0.13, 0.3, belly);
-    r3.pop();
+    put(r3, 0, 0.12, -0.26, 'rotateX', -Math.PI / 2, () => {
+      r3.cone(0, 0.06, 0, 0.13, 0.3, belly);
+    });
     r3.sphere(0, 0.13, -0.42, 0.05, INK);
     // The hood, with its two pointed ears.
     r3.material('cloth');
     r3.sphere(0, 0.24, 0.05, 0.31, coat);
     r3.box(0, 0.02, 0.03, 0.5, 0.14, 0.46, coat, 0.07);
     for (const side of [-1, 1]) {
-      r3.push();
-      r3.translate(side * 0.2, 0.5, 0.03);
-      r3.rotateZ(-side * 0.28);
-      r3.cone(0, 0.06, 0, 0.12, 0.34, coat);
-      r3.cone(0, 0.05, -0.035, 0.075, 0.24, trim);
-      r3.pop();
+      put(r3, side * 0.2, 0.5, 0.03, 'rotateZ', -side * 0.28, () => {
+        r3.cone(0, 0.06, 0, 0.12, 0.34, coat);
+        r3.cone(0, 0.05, -0.035, 0.075, 0.24, trim);
+      });
     }
     r3.box(0, 0.38, 0.2, 0.07, 0.4, 0.3, trim, 0.03);
     r3.material('ceramic');
@@ -155,7 +164,7 @@ function headOf(hero: HeroId, o: Outfit): Part {
     r3.sphere(0, 0.17, -0.25, 0.055, paint(0xf0a58a));
     r3.material('cloth');
     // A bun of white hair with a fondue fork through it, and the hat of the canteen.
-    const hair = paint(0xeef0f6);
+    const hair = paint(HAIR);
     r3.sphere(0, 0.25, 0.06, 0.27, hair);
     r3.sphere(0, 0.52, 0.12, 0.16, hair);
     r3.material('ceramic');
@@ -164,14 +173,12 @@ function headOf(hero: HeroId, o: Outfit): Part {
       r3.sphere(side * 0.11, 0.24, -0.245, 0.07, paint(0x25304f));
       r3.sphere(side * 0.27, 0.12, 0, 0.045, paint(0xffd23c));
     }
-    r3.push();
-    r3.translate(0, 0.54, 0.12);
-    r3.rotateZ(1);
-    r3.material('steel');
-    r3.cylinder(0, 0.05, 0, 0.018, 0.75, STEEL);
-    r3.material('enamel');
-    r3.cylinder(0, 0.38, 0, 0.035, 0.18, paint(0xff4f3c));
-    r3.pop();
+    put(r3, 0, 0.54, 0.12, 'rotateZ', 1, () => {
+      r3.material('steel');
+      r3.cylinder(0, 0.05, 0, 0.018, 0.75, STEEL);
+      r3.material('enamel');
+      r3.cylinder(0, 0.38, 0, 0.035, 0.18, paint(0xff4f3c));
+    });
     r3.sphere(0, 0.1, -0.23, 0.05, paint(0xd8574f));
   };
   return (r3) => {
@@ -188,14 +195,12 @@ function headOf(hero: HeroId, o: Outfit): Part {
     eyes(r3, 0.12, 0.27, -0.24, 0.045);
     // The hat: a cuff, a cap in two colours, and a bobble that is much too large.
     r3.material('cloth');
-    const [cap, cuff] = [paint(0x17b8a6), WHITE];
+    const cap = paint(o.scarf);
     r3.sphere(0, 0.36, 0.04, 0.3, cap);
     for (let i = 0; i < 3; i++) r3.cylinder(0, 0.44 + i * 0.075, 0.04, 0.297 - i * 0.05 - i * i * 0.012, 0.03, trim);
-    r3.push();
-    r3.translate(0, 0.33, 0.03);
-    r3.rotateX(0.12);
-    r3.cylinder(0, 0, 0, 0.325, 0.12, cuff);
-    r3.pop();
+    put(r3, 0, 0.33, 0.03, 'rotateX', 0.12, () => {
+      r3.cylinder(0, 0, 0, 0.325, 0.12, WHITE);
+    });
     r3.material('fur');
     r3.sphere(0, 0.74, 0.07, 0.15, WHITE);
   };
@@ -225,22 +230,18 @@ function bodyOf(hero: HeroId, o: Outfit): Part {
       // A rucksack, with a rolled mat and a piece of cheese for the way.
       r3.box(0, 0.33, 0.29, 0.4, 0.4, 0.2, paint(0x3b6fd8), 0.08);
       r3.box(0, 0.24, 0.39, 0.27, 0.18, 0.08, paint(0x2b55b4), 0.035);
-      r3.push();
-      r3.translate(0, 0.57, 0.3);
-      r3.rotateZ(Math.PI / 2);
-      r3.cylinder(0, 0, 0, 0.085, 0.46, paint(0xff5a3c));
-      r3.cylinder(0, 0, 0, 0.09, 0.06, WHITE);
-      r3.pop();
+      put(r3, 0, 0.57, 0.3, 'rotateZ', Math.PI / 2, () => {
+        r3.cylinder(0, 0, 0, 0.085, 0.46, paint(0xff5a3c));
+        r3.cylinder(0, 0, 0, 0.09, 0.06, WHITE);
+      });
       r3.material('fur');
       r3.sphere(0, -0.02, 0.33, 0.13, skin);
       r3.sphere(0, 0, 0.46, 0.1, skin);
     } else if (hero === 'nox') {
       r3.box(0, 0.3, 0.17, 0.12, 0.44, 0.12, trim, 0.05);
-      r3.push();
-      r3.translate(0, 0.33, 0);
-      r3.rotateZ(0.7);
-      r3.box(0, 0, 0, 0.46, 0.07, 0.42, trim, 0.035);
-      r3.pop();
+      put(r3, 0, 0.33, 0, 'rotateZ', 0.7, () => {
+        r3.box(0, 0, 0, 0.46, 0.07, 0.42, trim, 0.035);
+      });
       r3.material('fur');
       for (let i = 0; i < 4; i++) r3.sphere(0, 0.02 + i * i * 0.03, 0.3 + i * 0.16, [0.1, 0.15, 0.16, 0.1][i], i === 3 ? belly : skin);
     } else if (hero === 'louis') {
@@ -264,11 +265,9 @@ function gearOf(o: Outfit, hero: HeroId): Part {
     r3.material('enamel');
     r3.box(0, 0.035, 0.02, 0.13, 0.035, 1.5, gear, 0.015);
     r3.box(0, 0.056, 0.3, 0.075, 0.012, 0.6, WHITE, 0);
-    r3.push();
-    r3.translate(0, 0.035, -0.72);
-    r3.rotateX(0.5);
-    r3.box(0, 0, -0.12, 0.125, 0.032, 0.26, WHITE, 0.014);
-    r3.pop();
+    put(r3, 0, 0.035, -0.72, 'rotateX', 0.5, () => {
+      r3.box(0, 0, -0.12, 0.125, 0.032, 0.26, WHITE, 0.014);
+    });
     r3.box(0, 0.075, 0.05, 0.15, 0.05, 0.42, INK, 0.02);
     r3.box(0, 0.16, 0.03, 0.19, 0.17, 0.36, paint(0xf4f7fb), 0.07);
     r3.box(0, 0.27, 0.07, 0.18, 0.16, 0.22, paint(o.trim), 0.06);
@@ -278,28 +277,22 @@ function gearOf(o: Outfit, hero: HeroId): Part {
     r3.box(0, 0.04, 0, 0.3, 0.035, 1.16, gear, 0.015);
     r3.box(0, 0.06, 0, 0.09, 0.012, 1.1, paint(o.trim), 0);
     for (const end of [-1, 1]) {
-      r3.push();
-      r3.translate(0, 0.04, end * 0.57);
-      r3.rotateX(-end * 0.42);
-      r3.box(0, 0, end * 0.1, 0.285, 0.033, 0.24, paint(o.trim), 0.014);
-      r3.pop();
-      r3.push();
-      r3.translate(0, 0, end * 0.27);
-      r3.rotateY(Math.PI / 2);
-      r3.box(0, 0.09, 0, 0.17, 0.05, 0.36, INK, 0.02);
-      r3.box(0, 0.17, 0, 0.18, 0.17, 0.34, paint(0xf4f7fb), 0.07);
-      r3.pop();
+      put(r3, 0, 0.04, end * 0.57, 'rotateX', -end * 0.42, () => {
+        r3.box(0, 0, end * 0.1, 0.285, 0.033, 0.24, paint(o.trim), 0.014);
+      });
+      put(r3, 0, 0, end * 0.27, 'rotateY', Math.PI / 2, () => {
+        r3.box(0, 0.09, 0, 0.17, 0.05, 0.36, INK, 0.02);
+        r3.box(0, 0.17, 0, 0.18, 0.17, 0.34, paint(0xf4f7fb), 0.07);
+      });
     }
   };
   if (hero === 'louis') return (r3) => {
     r3.material('varnish');
     for (const side of [-1, 1]) {
       r3.box(side * 0.29, 0.05, 0, 0.07, 0.06, 1.24, gear, 0.02);
-      r3.push();
-      r3.translate(side * 0.29, 0.06, -0.62);
-      r3.rotateX(0.75);
-      r3.box(0, 0, -0.16, 0.07, 0.06, 0.36, gear, 0.02);
-      r3.pop();
+      put(r3, side * 0.29, 0.06, -0.62, 'rotateX', 0.75, () => {
+        r3.box(0, 0, -0.16, 0.07, 0.06, 0.36, gear, 0.02);
+      });
       for (const z of [-0.36, 0.36]) r3.box(side * 0.27, 0.16, z, 0.06, 0.2, 0.06, gear, 0.02);
     }
     for (let i = 0; i < 4; i++) r3.box(-0.24 + i * 0.16, 0.27, 0.04, 0.13, 0.04, 1.1, i % 2 ? paint(0xd9924c) : gear, 0.015);
@@ -326,13 +319,15 @@ function gearOf(o: Outfit, hero: HeroId): Part {
   };
 }
 
-const partsOf = new Map<HeroId, Parts>();
-function partsFor(hero: HeroId): Parts {
-  const known = partsOf.get(hero);
+const figures = new Map<HeroId, Figure & { legs: readonly [Part, Part]; arms: readonly [Part, Part] }>();
+/** The parts of a hero, each one a model that is made once. */
+function figureOf(hero: HeroId) {
+  const known = figures.get(hero);
   if (known) return known;
   const o = OUTFITS[hero];
   const [legs, coat, trim] = [o.legs, o.coat, o.trim].map(paint);
-  const parts: Parts = {
+  const model = (name: string, draw: Part): Part => (r3) => r3.still(name, bake, draw);
+  const parts: Figure = {
     body: bodyOf(hero, o), head: headOf(hero, o), gear: gearOf(o, hero),
     thigh: limb(LEG[0], 0.145, 0.115, legs), shin: limb(LEG[1], 0.115, 0.1, legs),
     arm: limb(ARM[0], 0.115, 0.09, coat),
@@ -350,24 +345,25 @@ function partsFor(hero: HeroId): Parts {
       r3.cylinder(0, -0.84, 0, 0.07, 0.02, trim);
     },
   };
-  partsOf.set(hero, parts);
-  return parts;
+  for (const name of Object.keys(parts) as (keyof Figure)[]) parts[name] = model(`${hero} ${name}`, parts[name]);
+  const figure = { ...parts, legs: [parts.thigh, parts.shin] as const, arms: [parts.arm, parts.glove] as const };
+  figures.set(hero, figure);
+  return figure;
 }
 
 /** Points the -y of the group from one place to another. */
 function aim(r3: Renderer3D, x: number, y: number, z: number, tx: number, ty: number, tz: number) {
   const [dx, dy, dz] = [tx - x, ty - y, tz - z];
-  const length = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
   r3.translate(x, y, z);
   r3.rotateY(Math.atan2(-dx, -dz));
-  r3.rotateX(Math.acos(clamp(-dy / length, -1, 1)));
+  r3.rotateX(Math.acos(clamp(-dy / long(dx, dy, dz), -1, 1)));
 }
 
 /** Two bones from a joint to an end: the middle bends towards `bx, by, bz`. */
-function reach(r3: Renderer3D, names: readonly [string, string], parts: readonly [Part, Part], bones: readonly [number, number],
+function reach(r3: Renderer3D, parts: readonly [Part, Part], bones: readonly [number, number],
   x: number, y: number, z: number, ex: number, ey: number, ez: number, bx: number, by: number, bz: number) {
   let [dx, dy, dz] = [ex - x, ey - y, ez - z];
-  const far = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6;
+  const far = long(dx, dy, dz);
   const length = clamp(far, 0.05, bones[0] + bones[1] - 0.002);
   dx /= far;
   dy /= far;
@@ -376,48 +372,26 @@ function reach(r3: Renderer3D, names: readonly [string, string], parts: readonly
   const off = Math.sqrt(Math.max(0, bones[0] ** 2 - along ** 2));
   const dot = bx * dx + by * dy + bz * dz;
   let [ox, oy, oz] = [bx - dot * dx, by - dot * dy, bz - dot * dz];
-  const size = Math.sqrt(ox * ox + oy * oy + oz * oz) || 1;
-  ox *= off / size;
-  oy *= off / size;
-  oz *= off / size;
+  const size = off / long(ox, oy, oz);
+  ox *= size;
+  oy *= size;
+  oz *= size;
   const [mx, my, mz] = [x + dx * along + ox, y + dy * along + oy, z + dz * along + oz];
   r3.push();
   aim(r3, x, y, z, mx, my, mz);
-  r3.still(names[0], bake, parts[0]);
+  parts[0](r3);
   r3.pop();
   r3.push();
   aim(r3, mx, my, mz, x + dx * length, y + dy * length, z + dz * length);
-  r3.still(names[1], bake, parts[1]);
+  parts[1](r3);
   r3.pop();
 }
 
-/** The names of the models of each hero, made once. */
-const named = new Map<HeroId, Record<keyof Parts, string>>();
-const namesOf = (hero: HeroId) => {
-  let names = named.get(hero);
-  if (!names) named.set(hero, (names = Object.fromEntries(Object.keys(partsFor(hero)).map((part) => [part, `${hero} ${part}`])) as Record<keyof Parts, string>));
-  return names;
-};
-const legNames = new Map<HeroId, readonly [string, string]>();
-const armNames = new Map<HeroId, readonly [string, string]>();
-const legParts = new Map<HeroId, readonly [Part, Part]>();
-const armParts = new Map<HeroId, readonly [Part, Part]>();
-const kept = <T>(map: Map<HeroId, T>, hero: HeroId, make: () => T): T => {
-  let value = map.get(hero);
-  if (value === undefined) map.set(hero, (value = make()));
-  return value;
-};
-
 /** The figure in its own space: feet at 0, towards -z. */
 export function drawFigure(r3: Renderer3D, hero: HeroId, pose: Pose): void {
-  const parts = partsFor(hero);
-  const names = namesOf(hero);
+  const parts = figureOf(hero);
   const { stance } = OUTFITS[hero];
   const { crouch, arms, grab, breath, lean } = pose;
-  const limbs = kept(legNames, hero, () => [names.thigh, names.shin] as const);
-  const legs = kept(legParts, hero, () => [parts.thigh, parts.shin] as const);
-  const armsOf = kept(armNames, hero, () => [names.arm, names.glove] as const);
-  const armed = kept(armParts, hero, () => [parts.arm, parts.glove] as const);
   const sway = Math.sin(breath * 2.1) * 0.01;
 
   let [hip, hipZ, bow, side] = [0.8 - crouch * 0.3 - grab * 0.12, crouch * 0.13, 0.22 + crouch * 0.62 + grab * 0.3, 0];
@@ -432,29 +406,29 @@ export function drawFigure(r3: Renderer3D, hero: HeroId, pose: Pose): void {
       r3.rotateZ(foot * 0.02);
       r3.rotateX(grab * 0.35);
       if (grab > 0.02) r3.rotateY(foot * grab * 0.45);
-      r3.still(names.gear, bake, parts.gear);
+      parts.gear(r3);
       r3.pop();
-      reach(r3, limbs, legs, LEG, foot * 0.13, hip, hipZ, out, up + 0.27, ahead + 0.08, foot * 0.25, 0.1, -1);
+      reach(r3, parts.legs, LEG, foot * 0.13, hip, hipZ, out, up + 0.27, ahead + 0.08, foot * 0.25, 0.1, -1);
     }
   } else if (stance === 'board') {
     r3.push();
     r3.translate(0, grab * 0.12, 0);
-    r3.still(names.gear, bake, parts.gear);
+    parts.gear(r3);
     r3.pop();
     side = 1.05;
     bow = 0.14 + crouch * 0.42;
     hipZ = 0;
-    for (const foot of [-1, 1]) reach(r3, limbs, legs, LEG, 0, hip - 0.02, foot * 0.13, 0, 0.22 + grab * 0.12, foot * 0.27, -1, 0.1, foot * 0.5);
+    for (const foot of [-1, 1]) reach(r3, parts.legs, LEG, 0, hip - 0.02, foot * 0.13, 0, 0.22 + grab * 0.12, foot * 0.27, -1, 0.1, foot * 0.5);
   } else {
-    r3.still(names.gear, bake, parts.gear);
+    parts.gear(r3);
     const bear = hero === 'louis';
     hip = bear ? 0.44 : 0.24;
     hipZ = bear ? 0.2 : 0.12;
     bow = bear ? -0.16 + crouch * 0.6 : 0.1 + crouch * 0.4 - arms * 0.2;
     for (const foot of [-1, 1]) {
       const kick = arms * 0.18 + Math.max(0, foot * lean) * 0.1;
-      if (bear) reach(r3, limbs, legs, LEG, foot * 0.17, hip, hipZ - 0.05, foot * 0.24, 0.36 + kick, -0.55, foot * 0.4, 1, 0);
-      else reach(r3, limbs, legs, LEG, foot * 0.14, hip, hipZ, foot * 0.16, 0.22 + kick, -0.46, foot * 0.8, 0.7, 0);
+      if (bear) reach(r3, parts.legs, LEG, foot * 0.17, hip, hipZ - 0.05, foot * 0.24, 0.36 + kick, -0.55, foot * 0.4, 1, 0);
+      else reach(r3, parts.legs, LEG, foot * 0.14, hip, hipZ, foot * 0.16, 0.22 + kick, -0.46, foot * 0.8, 0.7, 0);
     }
   }
 
@@ -464,7 +438,7 @@ export function drawFigure(r3: Renderer3D, hero: HeroId, pose: Pose): void {
   // The trunk stays upright while the skis lean.
   r3.rotateZ(lean * 0.42);
   r3.rotateX(-bow);
-  r3.still(names.body, bake, parts.body);
+  parts.body(r3);
   for (const hand of [-1, 1]) {
     const [sx, sy, sz] = [hand * 0.27, 0.43, 0];
     let [hx, hy, hz] = [hand * (0.5 - crouch * 0.28), 0.12 + crouch * 0.12, -0.32 - crouch * 0.12];
@@ -480,18 +454,18 @@ export function drawFigure(r3: Renderer3D, hero: HeroId, pose: Pose): void {
       hy += (-0.28 - hy) * grab;
       hz += (-0.1 - hz) * grab;
     }
-    reach(r3, armsOf, armed, ARM, sx, sy, sz, hx, hy, hz, hand * 0.8, -0.5, 0.5);
+    reach(r3, parts.arms, ARM, sx, sy, sz, hx, hy, hz, hand * 0.8, -0.5, 0.5);
     if (stance === 'ski') {
       r3.push();
       const dx = hx - sx;
       const dy = hy - sy;
       const dz = hz - sz;
-      const fit = Math.min(1, (ARM[0] + ARM[1]) / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1));
+      const fit = Math.min(1, (ARM[0] + ARM[1]) / long(dx, dy, dz));
       r3.translate(sx + dx * fit, sy + dy * fit, sz + dz * fit);
       // The poles trail behind, level with the slope when it is a tuck.
       r3.rotateX(bow + 0.55 + crouch * 0.55 - arms * 0.3);
       r3.rotateZ(hand * (0.22 + arms * 0.5));
-      r3.still(names.pole, bake, parts.pole);
+      parts.pole(r3);
       r3.pop();
     }
   }
@@ -499,7 +473,7 @@ export function drawFigure(r3: Renderer3D, hero: HeroId, pose: Pose): void {
   r3.rotateX(bow * 0.82);
   r3.rotateZ(-lean * 0.2);
   if (side) r3.rotateY(side * 0.8);
-  r3.still(names.head, bake, parts.head);
+  parts.head(r3);
   r3.pop();
 }
 
@@ -528,23 +502,22 @@ export function drawRider(r3: Renderer3D, { hero, x, s, y, heading, fall, spin, 
     r3.scale(ball);
     r3.still('ball', bake, drawBall);
     r3.pop();
-    const names = namesOf(hero);
-    const parts = partsFor(hero);
+    const parts = figureOf(hero);
     r3.push();
     r3.translate(0, ball * 0.78, 0.1);
-    r3.still(names.head, bake, parts.head);
+    parts.head(r3);
     r3.pop();
     for (const side of [-1, 1]) {
       r3.push();
       r3.rotateZ(side * 1.35);
       r3.rotateX(side * 0.6);
       r3.translate(0, -ball * 0.82, 0);
-      r3.still(names.glove, bake, parts.glove);
+      parts.glove(r3);
       r3.pop();
       r3.push();
       r3.rotateX(Math.PI + side * 0.5);
       r3.translate(side * 0.2, ball * 0.9, 0);
-      if (stance === 'ski' || side > 0) r3.still(names.gear, bake, parts.gear);
+      if (stance === 'ski' || side > 0) parts.gear(r3);
       r3.pop();
     }
     r3.pop();
