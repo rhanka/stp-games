@@ -194,13 +194,28 @@ it('stands beside the texts of the place on a small phone on its side, and nowhe
   }
 });
 
-it.each([[568, 320], [640, 320], [640, 360], [667, 375], [740, 360], [844, 390], [932, 430]])('keeps all that is touched between the bar and the foot at %i x %i', (width, height) => {
+const FLAT = [[568, 320], [640, 320], [640, 360], [667, 375], [740, 360], [844, 390], [932, 430]] as const;
+
+it.each(FLAT)('keeps all that is touched between the bar and the foot at %i x %i', (width, height) => {
   const { left, top, zoom } = frameAbove({ width, height }, [62 / height, 1 - 118 / height]);
   expect(top + SAFE.y * zoom).toBeGreaterThanOrEqual(61.99);
   expect(top + (SAFE.y + SAFE.height) * zoom).toBeLessThanOrEqual(height - 117.99);
   expect(left + SAFE.x * zoom).toBeGreaterThanOrEqual(-0.01);
   expect(left + (SAFE.x + SAFE.width) * zoom).toBeLessThanOrEqual(width * (1 - BESIDE) + 0.01);
   expect(44 * zoom).toBeGreaterThanOrEqual(44); // the least side of a spot, in CSS px
+});
+
+it.each([...FLAT, [370, 180], [320, 256]] as const)('never lays the picture over the bar nor the foot at %i x %i, however large the words are', (width, height) => {
+  for (const scale of [0.875, 1, 1.25, 1.5, 2, 4]) {
+    const [from, to] = [(62 * scale) / height, 1 - (118 * scale) / height];
+    const field = fieldIn(frameAbove({ width, height }, [from, to]));
+    const [xs, ys] = [0, 1].map((side) => field.filter((_, at) => at % 2 === side));
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(-0.01);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(width * (1 - BESIDE) + 0.01);
+    const middle = ((from + to) * height) / 2; // with no room at all, a point between the two
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(Math.min(from * height, middle - 1) - 0.01);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(Math.max(to * height, middle + 1) + 0.01);
+  }
 });
 
 it('shows a new text from its first line', async () => {
