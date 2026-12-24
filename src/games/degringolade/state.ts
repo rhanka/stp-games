@@ -30,7 +30,9 @@ export const LEVELS: Readonly<Record<Level, { top: number; hold: number; skill: 
 
 /** Curves in 1 / metres. A thumb asks for a curve, not for a force: a bend is taken in the same way at any speed. */
 export const TURN = { wheels: 1 / 30, slideFrom: 1 / 75, slideTo: 1 / 17, most: 2.7 };
-/** Seconds of charge at which a slide gives one, two and three stages: a good bend, held to its end, gives two; the longest ones, taken tight, give three. A tight slide charges faster. */
+/** Metres of a slide for a charge of 1. */
+export const CHARGED = 39;
+/** Charge at which a slide gives one, two and three stages: a good bend, held to its end, gives two; the longest ones, taken tight, give three. A tight slide charges faster. */
 export const CHARGE = [0.35, 0.7, 1.2] as const;
 /** Seconds, share of the top speed, and how much of the way to it is made at once. */
 export const BOOSTS: Readonly<Record<BoostId, { time: number; top: number; kick: number }>> = {
@@ -63,7 +65,7 @@ export interface Kart extends Mover {
   air: boolean;
   /** Smoothed curve asked by the thumb. */
   curve: number;
-  /** Side of the slide or 0, its charge in seconds, its depth from 0 to 1. */
+  /** Side of the slide or 0, its charge, its depth from 0 to 1. */
   slide: number;
   charge: number;
   deep: number;

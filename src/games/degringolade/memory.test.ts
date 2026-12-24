@@ -55,6 +55,38 @@ it('forgets what it cannot read, and never stops a race', () => {
   expect(() => saveBest('paris', 'normal', { time: 1, kart: 'lame', pilot: 'nox', trace: '' })).not.toThrow();
 });
 
+it('leaves what it does not understand where it is, and writes its own key alone', () => {
+  const good = { time: 90, kart: 'lame', pilot: 'nox', trace: '000' } as const;
+  // Damaged in part, unknown, and empty: as they are in the entry, to the letter.
+  const kept = '"paris/normal":{"time":90,"kart":"avion","pilot":"nox","trace":"000"},"lune/fou":{"time":12,"more":[1,2]},"paris/nuit":null';
+  store.set(KEY, `{"version":1,"best":{${kept}},"later":7}`);
+  saveBest('plage', 'fou', good);
+  expect(store.get(KEY)).toBe(`{"version":1,"best":{${kept},"plage/fou+":${JSON.stringify(good)}},"later":7}`);
+  expect([bestOf('plage', 'fou'), bestOf('paris', 'normal', 3, true)]).toEqual([good, null]);
+  // A text that nobody can read, or that a later version wrote, is not ours to replace.
+  for (const text of ['{', '', '7', 'null', '{"version":2,"best":{}}', '{"version":1,"best":[]}', '{"version":1}']) {
+    store.set(KEY, text);
+    saveBest('plage', 'fou', good);
+    expect(store.get(KEY)).toBe(text);
+  }
+});
+
+it('goes to the page of 0.2.65 and back: the old times and the new ones are there, beside a damaged one', () => {
+  /** As 0.2.65 wrote a record, with all that it understood. */
+  const former = (key: string, best: object) => {
+    const all = Object.entries((JSON.parse(store.get(KEY)!) as { best: Record<string, { kart: string } | null> }).best).filter(([, one]) => one && ['lame', 'comete'].includes(one.kart));
+    store.set(KEY, JSON.stringify({ version: 1, best: { ...Object.fromEntries(all), [key]: best } }));
+  };
+  const time = (seconds: number) => ({ time: seconds, kart: 'lame', pilot: 'nox', trace: '000' }) as const;
+  store.set(KEY, `{"version":1,"best":{"paris/normal":${JSON.stringify(time(90))},"plage/normal":{"time":88,"kart":"avion"}}}`);
+  saveBest('paris', 'normal', time(95));
+  // The new page keeps the damaged one. The old page drops it with its first record, as it always did, and drops nothing else.
+  expect(store.get(KEY)).toContain('"plage/normal":{"time":88,"kart":"avion"}');
+  former('jungle/normal', time(70));
+  saveBest('paris', 'fou', time(60));
+  expect([bestOf('paris', 'normal', 3, true), bestOf('paris', 'normal'), bestOf('jungle', 'normal', 3, true), bestOf('paris', 'fou')]).toEqual([time(90), time(95), time(70), time(60)]);
+});
+
 it('starts a new list for the race with a rival, and never touches a time of the race before', () => {
   const [paris, short, beach] = [{ time: 90, kart: 'lame', pilot: 'nox', trace: '000' }, { time: 31, kart: 'lame', pilot: 'nox', trace: '222' }, { time: 88, kart: 'comete', pilot: 'remi', trace: '111' }] as const;
   // As every version until 0.2.65 wrote it, to the letter.

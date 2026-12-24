@@ -21,14 +21,21 @@ export const paceOf = ({ skill }: Mind, kart: Kart, person: Kart | null, pace: n
 /** The rival of a person: who starts just before, and the same one in every race. */
 export const rivalOf = (person: number): number => (person < 0 ? -1 : person > 0 ? person - 1 : 1);
 
-/** It stays near: at most 9 % faster behind the person, and up to 15 % slower before, where it soon waits. In the last 300 metres it has only what it is worth: the end is won, not given. */
+/** The last 300 metres of a person. */
+const isLast = (person: Kart, end: number): boolean => end - person.s < 300;
+
+/** It stays near: at most 9 % faster behind the person, and up to 15 % slower before, where it soon waits. In the last 300 metres it has only what it is worth, 3 % more or less in all: the end is won, not given. */
 export function rivalPace({ skill, answer }: Mind, kart: Kart, person: Kart, pace: number, end: number): number {
-  const most = end - person.s < 300 ? 0.03 : 1;
-  return pace + 0.035 * skill + (answer > 0 ? 0.02 : 0) + clamp((person.s - kart.s) * (kart.s > person.s ? 0.005 : 0.003), -Math.min(most, 0.15), Math.min(most, 0.09));
+  const near = clamp((person.s - kart.s) * (kart.s > person.s ? 0.005 : 0.003), -0.15, 0.09);
+  return pace + 0.035 * skill + (isLast(person, end) ? clamp(near, -0.03, 0.03) : near + (answer > 0 ? 0.02 : 0));
 }
 
-/** It closes the door once to who comes behind, then leaves it open for a while, all the longer as nobody has passed it: the other side is free. Who has passed it is followed, and it dives out of the draft. */
-function duel(race: Race, mind: Mind, kart: Kart, person: Kart, goal: number): number {
+/** It closes the door for a second to who comes behind, then leaves it open for 8 to 10 seconds, or 3.5 once it has been passed: the other side is free. Who has passed it is followed, and it dives out of the draft. In the last 300 metres it drives its own race. */
+function duel(race: Race, mind: Mind, kart: Kart, person: Kart, goal: number, end: number): number {
+  if (isLast(person, end)) {
+    mind.door = mind.answer = 0;
+    return goal;
+  }
   const gap = kart.s - person.s;
   mind.door = Math.max(0, mind.door - DT);
   mind.answer = Math.max(0, mind.answer - DT);
@@ -83,7 +90,7 @@ export function think(race: Race, track: Track, seat: number, person: Kart | nul
     }
   }
   for (const pad of track.pads) if (wrap(track, pad.s - at) < 60 * (0.4 + skill) && Math.abs(pad.d - kart.d) < 6) goal = pad.d;
-  if (person) goal = duel(race, mind, kart, person, goal);
+  if (person) goal = duel(race, mind, kart, person, goal, race.laps * track.length);
   // What is in the way: the ones who see it well go round it.
   for (const body of race.bodies) {
     const far = body.s - kart.s;
