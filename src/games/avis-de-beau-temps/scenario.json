@@ -376,8 +376,8 @@
         "en": "The photo behind the maps"
       },
       "text": {
-        "fr": "Des maisons sur des charrettes, une fanfare, un maire en bottes. « Le village déménage ! Le phare et le rocher, eux, sont restés. »",
-        "en": "Houses on carts, a band, a mayor in boots. “The village is moving! The lighthouse and the rock are staying.”"
+        "fr": "Des maisons sur des charrettes, un maire devant, très fier. « Le village déménage ! Le phare et le rocher, eux, sont restés. »",
+        "en": "Houses on carts, a mayor in front, very proud. “The village is moving! The lighthouse and the rock are staying.”"
       }
     },
     "village-a-l-est": {
@@ -387,8 +387,8 @@
         "en": "Where the village is"
       },
       "text": {
-        "fr": "Une fois le calque posé, le village tombe à l’est du cap. À l’ouest, il ne reste que de l’herbe, puis la mer.",
-        "en": "With the sheet in place, the village falls east of the cape. In the west there is only grass, then the sea."
+        "fr": "Une fois le calque posé, le village est passé de l’autre côté du cap.",
+        "en": "With the sheet in place, the village is on the other side of the cape."
       }
     },
     "bulletin": {
@@ -420,8 +420,8 @@
         "en": "The right word"
       },
       "text": {
-        "fr": "L’orage est bien venu hier soir. Puis il a disparu en cinq minutes, au-dessus de la conserverie.",
-        "en": "The storm did come last night. Then it vanished in five minutes, above the cannery."
+        "fr": "Tout le jour, c’était le calme avant l’orage. Il est bien venu, hier soir. Puis il a disparu en cinq minutes, au-dessus de la conserverie.",
+        "en": "All day long it was the calm before the storm. It did come, last night. Then it vanished in five minutes, above the cannery."
       }
     },
     "barnabe-coince": {
@@ -1790,8 +1790,8 @@
           "when": [
             "comprendre"
           ],
-          "fr": "Les cartes t’attendent. L’aiguille, elle, montre la verrière et ne bouge plus.",
-          "en": "The maps are waiting for you. The needle points to the glass room and will not move."
+          "fr": "Les cartes t’attendent. L’aiguille, elle, ne bouge plus.",
+          "en": "The maps are waiting for you. The needle no longer moves."
         },
         {
           "air": "vent",
@@ -2136,8 +2136,8 @@
           ],
           "reply": [
             {
-              "fr": "Le calque glisse sur la vieille carte. Pour l’instant, le phare est dans la mer et le village sur le rocher.",
-              "en": "The sheet slides over the old map. For now, the lighthouse is in the sea and the village is on the rock."
+              "fr": "Le calque glisse sur la vieille carte. Pour l’instant, rien ne tombe au bon endroit.",
+              "en": "The sheet slides over the old map. For now, nothing falls in the right place."
             }
           ],
           "wrong": {
@@ -2214,27 +2214,27 @@
                   "tour-3"
                 ],
                 "label": {
-                  "fr": "Tourné",
-                  "en": "Turned"
+                  "fr": "Le dessin",
+                  "en": "The drawing"
                 }
               }
             ],
             "words": {
               "tour-0": {
-                "fr": "droit",
-                "en": "upright"
+                "fr": "le phare couché à gauche",
+                "en": "the lighthouse lying to the left"
               },
               "tour-1": {
-                "fr": "un quart de tour",
-                "en": "a quarter turn"
+                "fr": "le phare debout",
+                "en": "the lighthouse standing"
               },
               "tour-2": {
-                "fr": "un demi-tour",
-                "en": "half a turn"
+                "fr": "le phare couché à droite",
+                "en": "the lighthouse lying to the right"
               },
               "tour-3": {
-                "fr": "trois quarts de tour",
-                "en": "three quarters of a turn"
+                "fr": "le phare la tête en bas",
+                "en": "the lighthouse upside down"
               }
             },
             "answer": {
@@ -2256,8 +2256,8 @@
                   "tourne": "tour-1"
                 },
                 "text": {
-                  "fr": "Le phare et le rocher ne sont pas dans ce sens-là. Tourne encore.",
-                  "en": "The lighthouse and the rock do not lie that way. Turn it again."
+                  "fr": "Sur la carte, le phare tient debout. Tourne encore la feuille.",
+                  "en": "On the map, the lighthouse stands up. Turn the sheet again."
                 }
               },
               {
@@ -2293,8 +2293,8 @@
               "en": "A photo behind the maps tells you. It takes wind to lift them."
             },
             {
-              "fr": "Tourne la feuille d’un quart de tour, puis mets le phare sur le phare : cinquième cran, deuxième ligne.",
-              "en": "Turn the sheet a quarter turn, then put the lighthouse on the lighthouse: fifth notch, second row."
+              "fr": "Tourne la feuille jusqu’à ce que le phare soit debout, puis mets-le sur celui de la carte : cinquième cran, deuxième ligne.",
+              "en": "Turn the sheet until the lighthouse stands up, then put it on the one of the map: fifth notch, second row."
             }
           ]
         }
@@ -2712,8 +2712,8 @@
           },
           "reply": [
             {
-              "fr": "Le cadran se cale : soleil, petite averse, brise. Quelque part, un photographe ne se doute de rien.",
-              "en": "The dial settles: sun, a small shower, a breeze. Somewhere, a photographer suspects nothing."
+              "fr": "Tu glisses trois bocaux dans le cadran : soleil, petite averse, brise. Quelque part, un photographe ne se doute de rien.",
+              "en": "You slip three jars into the dial: sun, a small shower, a breeze. Somewhere, a photographer suspects nothing."
             }
           ],
           "wrong": {
@@ -2766,8 +2766,8 @@
           "en": "Puff. Far out at sea, the storm rumbles to itself, delighted. At 10, bright sun. At 11, three drops and a rainbow. At noon, twenty kites."
         },
         {
-          "fr": "Isa se réveille : « Alors, cette garde ? Rien à signaler ? » Sur la photo de mariage, il y a un petit nuage avec un nœud papillon.",
-          "en": "Isa wakes up: “So, how was the watch? Anything to report?” In the wedding photo, there is a small cloud with a bow tie."
+          "fr": "Isa rentre du jardin en bottes : « Rien à signaler ? Si tu perds l’ordre des vis, je l’ai dessiné sur la vitre. » Sur la photo de mariage, il y a un petit nuage avec un nœud papillon.",
+          "en": "Isa comes in from the garden in her boots: “Anything to report? If you forget the order of the screws, I drew it on the glass.” In the wedding photo, there is a small cloud with a bow tie."
         }
       ],
       "ending": "success"
@@ -2936,6 +2936,22 @@
         },
         "right": {
           "turns": 3
+        }
+      },
+      "regarder-nord": {
+        "kind": "look",
+        "picture": "lunette-nord",
+        "alt": {
+          "fr": "Dans le rond de la longue-vue : une île, et des oiseaux blancs qui dorment, les yeux fermés.",
+          "en": "In the circle of the telescope: an island, and white birds asleep, their eyes shut."
+        }
+      },
+      "regarder-sud": {
+        "kind": "look",
+        "picture": "lunette-sud",
+        "alt": {
+          "fr": "Dans le rond de la longue-vue : douze petites lampes sur la mer, et des bateaux dessous.",
+          "en": "In the circle of the telescope: twelve small lamps on the sea, with boats under them."
         }
       }
     }

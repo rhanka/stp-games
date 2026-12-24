@@ -73,7 +73,7 @@ const atelier: Picture = {
 };
 
 /** Barnabé: a cloud with too much inside, or a small one that goes round. */
-export function cloud(r: Renderer, x: number, y: number, s: number, see: Seen, isFull: boolean, tone = ink(isFull ? '#76879a' : '#e6eef2')) {
+export function cloud(r: Renderer, x: number, y: number, s: number, see: Seen, isFull: boolean, tone = ink(isFull ? '#76879a' : '#e6eef2'), isSorry = isFull) {
   const { time } = see;
   const puff = 1 + 0.025 * Math.sin(time * 1.4);
   const parts = [[-34, 6, 18], [-19, -8, 22], [4, -14, 25], [25, -4, 20], [38, 8, 14], [-8, 12, 24], [16, 13, 21]] as const;
@@ -90,7 +90,7 @@ export function cloud(r: Renderer, x: number, y: number, s: number, see: Seen, i
     }
     r.circle(x + side * 18 * s, y + 7 * s, 3.2 * s, ink('#f0897e', 0.5));
   }
-  strand(r, bend([x - 5 * s, y + 10 * s], [x, y + (isFull ? 6 : 14) * s], [x + 5 * s, y + 10 * s], 6), 1.6 * s, NIGHT);
+  strand(r, bend([x - 5 * s, y + 10 * s], [x, y + (isSorry ? 6 : 14) * s], [x + 5 * s, y + 10 * s], 6), 1.6 * s, NIGHT);
 }
 
 const PETALS = { blue: '#4b86d6', yellow: '#f2c230', red: '#db4238' } as const;
@@ -365,6 +365,8 @@ function oldMap(r: Renderer, x: number, y: number, s: number) {
     r.poly([cx + Math.cos(a) * 11 * s, cy + Math.sin(a) * 11 * s, cx + Math.cos(a + 0.8) * 3 * s, cy + Math.sin(a + 0.8) * 3 * s, cx + Math.cos(a - 0.8) * 3 * s, cy + Math.sin(a - 0.8) * 3 * s], INK);
   }
   r.circle(cx, cy, 13 * s, INK, { stroke: 0.7 * s });
+  // North, by its letter: it is the same in both languages.
+  strand(r, [[cx - 2.4 * s, cy - 15 * s], [cx - 2.4 * s, cy - 21 * s], [cx + 2.4 * s, cy - 15 * s], [cx + 2.4 * s, cy - 21 * s]], 1.3 * s, INK);
 }
 
 const CHART = { x: 108, y: 56, width: 134, height: 70 };
@@ -498,10 +500,46 @@ const aveu: Picture = {
     [[92, 0], [262, 1.7], [142, 3.1]].forEach(([x, late]) => {
       if (Math.sin(time * 1.9 + late) > 0.2) strand(r, [[x, 128], [x - 12, 152], [x + 3, 152], [x - 9, 182]], 5, ink('#ffd84a'), 1);
     });
-    cloud(r, 180, 84, 2.7, see, false, ink('#7f90a4'));
+    cloud(r, 180, 84, 2.7, see, false, ink('#7f90a4'), true);
     vignette(r, NIGHT, 0.45);
   },
 };
+
+/** The round view of the spyglass, on the sea at night. */
+const lunette = (draw: (r: Renderer, time: number) => void): Picture => ({
+  draw(r, { time }) {
+    r.rect(WORLD.left, WORLD.top, WIDE, 380, ink('#0b1428'));
+    r.circle(180, 98, 92, BRASS);
+    r.circle(180, 98, 86, ink('#24466b'));
+    for (let i = 0; i < 26; i++) r.circle(180 + (grain(i, 3) - 0.5) * 120, 24 + grain(i, 4) * 48, 0.6 + 0.7 * grain(i, 5), [1, 1, 0.9, 0.8]);
+    for (let i = 0; i < 16; i++) r.rect(110 + grain(i, 6) * 110 + 4 * Math.sin(time + i), 100 + grain(i, 7) * 48, 12 + 16 * grain(i, 8), 1.2, [0.75, 0.9, 1, 0.3]);
+    draw(r, time);
+    r.circle(180, 98, 92, BRASS, { stroke: 7 });
+    r.circle(180, 98, 85.5, NIGHT, { stroke: 2 });
+    vignette(r, NIGHT, 0.4);
+  },
+});
+const oiseaux = lunette((r, time) => {
+  oval(r, 180, 128, 70, 15, ink('#53656a'));
+  oval(r, 180, 121, 64, 17, ink('#8a9a94'));
+  for (let i = 0; i < 13; i++) {
+    const [x, y, s] = [128 + (i % 7) * 16.6 + 8 * Math.floor(i / 7), 109 + Math.floor(i / 7) * 15 + 3 * grain(i, 3), 1 + 0.02 * Math.sin(time * 1.2 + i)];
+    oval(r, x, y, 7.4 * s, 5 * s, PAPER);
+    oval(r, x + 1.6, y - 1, 4.8, 3, ink('#c4d0d4'), -0.3);
+    r.circle(x - 5, y - 3.4, 3, PAPER);
+    r.line(x - 6, y - 3.2, x - 4, y - 3, 0.9, NIGHT); // an eye shut
+  }
+});
+const pecheurs = lunette((r, time) => {
+  for (let i = 0; i < 12; i++) {
+    const [x, y] = [122 + (i % 4) * 36 + 12 * (Math.floor(i / 4) % 2), 88 + Math.floor(i / 4) * 24 + Math.sin(time + i)];
+    glow(r, x, y - 8, 12, SHINE, 0.8);
+    r.line(x, y - 8, x, y, 1, NIGHT);
+    r.poly([x - 8, y, x + 8, y, x + 5, y + 5, x - 5, y + 5], ink('#0f2036'));
+    r.circle(x, y - 8, 2, SHINE);
+    r.rect(x - 1, y + 8, 2, 7, faded(SHINE, 0.35));
+  }
+});
 
 const HATCH = { x: 128, y: 112, width: 56, height: 68 };
 
@@ -575,8 +613,9 @@ const toit: Picture = {
     r.circle(212, 145, 20, ink('#5d3a22'));
     r.circle(212, 145, 17, PAPER);
     for (let i = 0; i < 12; i++) r.circle(212 + Math.cos(i * 0.5236) * 14, 145 + Math.sin(i * 0.5236) * 14, i % 3 ? 0.8 : 1.6, NIGHT);
-    r.line(212, 145, 212, 134, 1.8, NIGHT);
-    r.line(212, 145, 205, 151, 1.8, ink('#d8402f'));
+    // Nearly six, and the red mark of the launch.
+    r.line(212, 145, 212, 158, 1.8, ink('#d8402f'));
+    r.line(212, 145, 216.6, 153.4, 2.4, NIGHT);
     // The great lever, then the spyglass.
     r.rect(254, 160, 26, 18, ink('#5d3a22'), { radius: 3 });
     r.line(267, 164, see.has('programme') ? 262 : 280, 122, 4, ink('#8b9a92'));
@@ -644,4 +683,4 @@ Object.assign(icons, {
   'bocal-vide': 'M8 3h8v3H8zM8 6c-2 1-3 2-3 4v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9c0-2-1-3-3-4', 'bocal-orage': 'M8 3h8v3H8zM8 6c-2 1-3 2-3 4v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9c0-2-1-3-3-4M13 9l-3 5h4l-3 5',
 });
 
-export default { atelier, verriere, chambre, cartes, aveu, toit, matin, vitre, bottes, 'fleurs-ouvertes': fleurs, 'carte-des-vents': carte, photo, plaque } satisfies Later;
+export default { atelier, verriere, chambre, cartes, aveu, toit, matin, vitre, bottes, 'fleurs-ouvertes': fleurs, 'carte-des-vents': carte, photo, plaque, 'lunette-nord': oiseaux, 'lunette-sud': pecheurs } satisfies Later;

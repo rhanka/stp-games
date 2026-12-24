@@ -143,7 +143,7 @@ function Told({ table }: { table: Table }) {
       </div>
       {table.lacks.value === 'failed' && <p class="n-hint">{texts.notCome}</p>}
       {kind === 'scene' && scenario.play?.rest?.scene === scene.id && <p class="n-hint">{say(scenario.play.rest.text)}</p>}
-      <p class="n-goal">{goalOf(play)}</p>
+      {!scene.ending && <p class="n-goal">{goalOf(play)}</p>}
     </section>
   );
 }

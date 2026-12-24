@@ -23,6 +23,8 @@ const play: PlayFullRound = async ({ page, start }) => {
     await settled(page);
     await resume.tap({ timeout: ANSWER });
     await expect(panel.locator('.n-place[aria-current]')).toHaveText(place, { timeout: ANSWER });
+    // The page gives the focus to the board one frame later: a key pressed before that would go to the board.
+    await expect(page.locator('.play-body canvas')).toBeFocused({ timeout: ANSWER });
   };
   await start();
   await tap('Courir au ponton');
