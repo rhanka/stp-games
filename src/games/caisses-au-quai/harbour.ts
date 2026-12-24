@@ -211,5 +211,8 @@ export const HARBOUR: readonly Thing[] = [
   [-1.9, 5.6, 0, ashore(drawBollard)],
   [1.1, 5.6, 0, ashore(drawBollard)],
   [0.35, 5.8, 0, ashore(drawCoil)],
+  // Far on the left, where a phone held flat has room.
+  [-5.7, 2.2, 0.5, (r3, time) => drawSail(r3, GREEN, wave(time))],
+  [-5.3, -2.8, 0, (r3, time) => drawBuoy(r3, GREEN, wave(time))],
   flying(2.2, 2), flying(3, 2.4),
 ];

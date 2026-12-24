@@ -126,7 +126,7 @@ function drawFence(r3: Renderer3D) {
 }
 function drawPath(r3: Renderer3D) {
   r3.material('earth');
-  r3.box(0, 0.012, 0, 13, 0.03, 0.75, PATH, 0);
+  r3.box(0, 0.012, 0, 20, 0.03, 0.75, PATH, 0);
 }
 function drawCan(r3: Renderer3D) {
   r3.material('enamel');
@@ -206,4 +206,7 @@ export const ALLOTMENT: readonly Thing[] = [
   [3.6, 2.5, 0, flowers(3)],
   [-3.8, -2.7, 0, flowers(3)],
   [0.5, 3.35, 0, flowers(1)],
+  // Far on the left, where a phone held flat has room.
+  [-5.5, 2.1, 1.57, lettuces],
+  [-5.5, -2.6, 0, flowers(2)],
 ];

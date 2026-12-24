@@ -158,5 +158,8 @@ export const TEA_TIME: readonly Thing[] = [
   [3.9, 0.4, 0, drawBiscuits],
   [3.8, -1.7, 0, drawSugar],
   [-3.9, 1.4, 1.4, drawNapkin],
+  // Far on the left, where a phone held flat has room.
+  [-5.6, 1.9, 0, drawBiscuits],
+  [-5.5, -2.5, 0, drawSugar],
   [2, 3.6, 0, (r3) => { for (const [x, z] of [[-0.3, 0], [0.25, 0.1]]) { r3.material('earth'); r3.cylinder(x, 0.05, z, 0.24, 0.08, BISCUIT); r3.material('satin'); for (let k = 0; k < 4; k++) drawDot(r3, x + Math.sin(k * 1.6) * 0.12, 0.09, z + Math.cos(k * 1.6) * 0.12, 0.032, CHOCOLATE); } }],
 ];
