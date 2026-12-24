@@ -34,7 +34,8 @@ export default defineConfig({
     target: 'es2022',
     // The builder of the cities in a file of its own, as the 3D part: src/pwa/packs.ts counts it once. A place and its look are parts of a game.
     // The parts of the pinball need its kit: without a file of its own, the bundler cuts the game in two that compress less well, with the list of all they exchange.
-    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'cities', test: /\/src\/cities\/(?!places\/|themes\/)/ }, { name: 'flipper', test: /\/src\/(games\/flipper\/(?!look\.|later\.|view2d\.|parts\/|scenes\/|stories\/|tables\/(?!ready|index)))[^?]*$/ }] } } },
+    // The 3D renderer too: a look of a game models its things without drawing them, and the bundler cut it in two for that.
+    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'solid3d', test: /\/src\/gl3d\/(renderer|scene|geometry|materials|matrix|moods|quality|shadows|shaders)\.ts$/ }, { name: 'cities', test: /\/src\/cities\/(?!places\/|themes\/)/ }, { name: 'flipper', test: /\/src\/(games\/flipper\/(?!look\.|later\.|view2d\.|parts\/|scenes\/|stories\/|tables\/(?!ready|index)))[^?]*$/ }] } } },
     assetsInlineLimit: 0, // the security policy refuses data: addresses
     // @sentropic/design-system-themes 0.23.0 ships a malformed `prefers-color-scheme: dark` block that the
     // minifier rejects. Browsers skip that block; src/shell/colorMode.ts selects the valid explicit dark block.
