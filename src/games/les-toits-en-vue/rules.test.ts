@@ -104,16 +104,16 @@ it('tells a street that is right or wrong by a mark too, not by its colour alone
   expect(strokes('wrong')).not.toEqual(strokes('right'));
 });
 
-it('writes the notes of a plot at 12 px, clear of the plot above and of the tallest house in front', () => {
-  // The screen in CSS pixels, then the box of the game in it: upright, and on a phone held flat.
-  const upright = { layout: UPRIGHT, scale: 336 / VIEW.width };
+it('writes the notes of a plot at 12 px, clear of the plot above, and no digit on another one, also from behind', () => {
+  // The screen in CSS pixels, then the box of the game in it: upright, 360 and 320 px wide, and on a phone held flat.
+  const upright = [336, 296].map((across) => ({ layout: UPRIGHT, scale: across / VIEW.width }));
   for (const columns of [4, 5, 6]) {
     const flat = [[568, 320], [640, 360], [844, 390]].map(([width, height]) => {
       const { shape, scale } = placeWide({ width: width - 24, height: height - 24 }, VIEW.height, { width: 100, height: 228 }, true);
       return { layout: layoutFor(shape, [], columns + 1), scale };
     });
     const board = boardFor({ columns, rows: columns });
-    for (const { layout, scale } of [upright, ...flat]) for (const vue of ['3d', '2d'] as const) {
+    for (const { layout, scale } of [...upright, ...flat]) for (const side of ['front', 'behind', '2d']) {
       const cells = columns * columns;
       const values = new Int8Array(cells).fill(-1);
       // Every second row has the tallest houses: they hide what they can of the plots behind.
@@ -124,29 +124,36 @@ it('writes the notes of a plot at 12 px, clear of the plot above and of the tall
       } as unknown as Sheet<Town>;
       const view = createSolidView(solid, board);
       view.fit(layout);
-      if (vue === '2d') view.camera.show('2d', true);
+      if (side === '2d') view.camera.show('2d', true);
+      if (side === 'behind') view.camera.face(true);
+      for (let i = 0; i < 100; i++) view.camera.update(0.05, false);
       const r = createRecordingRenderer({ width: layout.width, height: layout.height });
-      if (vue === '3d') view.drawOver(r, sheet);
-      else drawFlat(r, sheet);
-      const zoom = vue === '3d' ? 1 : layout.sheet.zoom;
-      const place = (y: number) => (vue === '3d' ? y : y * zoom + layout.sheet.top);
+      if (side === '2d') drawFlat(r, sheet);
+      else view.drawOver(r, sheet);
+      const zoom = side === '2d' ? layout.sheet.zoom : 1;
+      const place = (y: number) => (side === '2d' ? y * zoom + layout.sheet.top : y);
       const texts = r.calls.flatMap(({ method, args }) => (method === 'text' ? [args.slice(0, 4) as [string, number, number, number]] : []));
-      const [notes, roofs] = [texts.filter(([value]) => value !== String(columns)), texts.filter(([value]) => value === String(columns))];
-      expect(notes.length).toBeGreaterThan(columns);
-      const name = `${columns} columns, ${layout.width} wide, ${vue}`;
+      const name = `${columns} columns, ${layout.width} wide, ${side}`;
+      const rects = Array.from({ length: columns }, (_, row) => view.seenRect(cellRect(board, row * columns)));
+      const rowAt = (y: number) => rects.findIndex((rect) => place(y) >= rect.y && place(y) < rect.y + rect.height);
+      // Each plot writes its notes in one go, and each house its number.
+      const houses = columns * Math.floor(columns / 2);
+      expect(texts, name).toHaveLength(houses + (cells - houses) * (columns - 1));
+      const notes: typeof texts = [];
+      for (let at = 0, next = 0; at < cells; at++) {
+        if (values[at] >= 0) next++;
+        else for (let i = 1; i < columns; i++) notes.push(texts[next++]);
+      }
       for (const [, , y, size] of notes) {
         expect(size * zoom * scale, name).toBeGreaterThanOrEqual(11.99);
-        // The row of the plot: the first one whose foot is under the note.
-        const rects = Array.from({ length: columns }, (_, row) => view.seenRect(cellRect(board, row * columns)));
-        const row = rects.findIndex((rect) => place(y) < rect.y + rect.height);
+        const row = rowAt(y);
         expect(row % 2, name).toBe(0);
         expect(place(y) - 0.36 * size * zoom, name).toBeGreaterThan(rects[row].y);
       }
-      if (vue === '2d') continue;
-      // The digits of the two rows do not touch, nor the roof of the house in front, whose number is in its middle.
-      const lines = [...new Set(notes.map(([, , y]) => Math.round(y * 10) / 10))].sort((a, b) => a - b);
-      for (let i = 1; i < lines.length; i++) expect(lines[i] - lines[i - 1], name).toBeGreaterThan(0.72 * notes[0][3]);
-      expect(roofs.length).toBeGreaterThan(0);
+      notes.forEach(([a, x, y, size], i) => notes.slice(i + 1).forEach(([b, otherX, otherY, other]) => {
+        const least = Math.max(size, other);
+        expect(Math.abs(x - otherX) >= 0.58 * least || Math.abs(y - otherY) >= 0.72 * least, `${name}: ${a} and ${b}, ${Math.abs(x - otherX).toFixed(1)} and ${Math.abs(y - otherY).toFixed(1)} apart, ${least.toFixed(1)} high`).toBe(true);
+      }));
     }
   }
 });
