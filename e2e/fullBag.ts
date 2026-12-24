@@ -9,7 +9,7 @@ import { directory } from './catalogue';
 const ROUNDS = 400;
 const LONGEST = 220;
 
-export interface FullBag { readonly place: string; readonly position: string; readonly steps: readonly string[] }
+export interface FullBag { readonly place: string; readonly position: string; readonly steps: readonly string[]; readonly things: number }
 
 const made = new Map<string, Promise<FullBag[]>>();
 /** Counted once for all the tests of a story that a worker runs. */
@@ -45,7 +45,7 @@ async function count(id: string): Promise<FullBag[]> {
   const chance = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   /** By step, the most that a round had there, and by round, what it had for its steps. */
   const best = new Map<string, number>();
-  const met = new Map<string, { weight: number; names: string[] }>();
+  const met = new Map<string, { weight: number; names: string[]; things: number }>();
   for (let round = 0; round < ROUNDS; round++) {
     let play: Play = begin(scenario, true);
     for (let turn = 0; turn < LONGEST; turn++) {
@@ -54,7 +54,7 @@ async function count(id: string): Promise<FullBag[]> {
       const names = shown(play).filter(({ state }) => state !== 'done').map(({ step }) => `${play.at}/${step.id}`);
       for (const { step } of offers(play)) offered.add(`${play.at}/${step.id}`);
       for (const name of names) best.set(name, Math.max(weight, best.get(name) ?? 0));
-      met.set(toPosition(play), { weight, names });
+      met.set(toPosition(play), { weight, names, things });
       // What can be done here goes before another place, more often than not: else few rounds reach the end.
       const rooms = places(play).map((scene) => scene.id);
       const here = [...offers(play).filter(({ state }) => state !== 'done').map(({ step }) => step), ...joins(play)]
@@ -86,7 +86,7 @@ async function count(id: string): Promise<FullBag[]> {
     // The page plays the list of a round again: a step that it refuses would be missing there.
     if (fromPosition(scenario, position, true).log.length !== (JSON.parse(position) as { log: string[] }).log.length) throw new Error(`${id} refuses the round ${position}`);
     for (const name of steps) left.delete(name);
-    found.push({ place: steps[0].split('/')[0], position, steps: steps.map((name) => name.split('/')[1]) });
+    found.push({ place: steps[0].split('/')[0], position, steps: steps.map((name) => name.split('/')[1]), things: one.things });
   }
   return found;
 }

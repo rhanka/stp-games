@@ -46,34 +46,67 @@ const covered = (page: Page) => page.evaluate(() => [...[...document.querySelect
   });
 })]);
 
+/** Before the page opens: it keeps every touch for itself and says what it has met, so that the story stays where it is, and finds the round of its address. */
+async function prepare(page: Page, id: string) {
+  await page.addInitScript(() => document.addEventListener('click', (event) => {
+    if (!document.querySelector('.n-panel')) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    const met = event.target as Element;
+    document.documentElement.dataset.met = met.closest<HTMLElement>('.n-step')?.dataset.id ?? `nothing but ${met.closest('[class]')?.className}`;
+  }, true));
+  // With its clock: the bar is at its fullest too.
+  await page.addInitScript((game) => {
+    const position = new URLSearchParams(location.search).get('saved');
+    if (position) localStorage.setItem('stp-games.saved', JSON.stringify({ version: 1, games: { [game]: { round: { position, options: { chrono: 'oui', niveau: 'moyen' }, at: Date.now() } } } }));
+  }, id);
+}
+async function resume(page: Page, id: string, position: string) {
+  await page.goto(`./?saved=${encodeURIComponent(position)}#/jeu/${id}`); // another address each time: the page starts again
+  const button = page.locator('.g-play').last();
+  await expect(button).toBeEnabled();
+  await settled(page);
+  await button.tap();
+  await expect(page.locator('.n-panel .n-step').first()).toBeAttached();
+}
+const stories = [...played.games, ...played.short].filter((id) => existsSync(join(directory, id, 'scenario.json')));
+
+/** The bag slides in its own row. It once pushed the button of the help, beside it, out of the screen. */
+for (const locale of ['fr-CA', 'en-CA']) {
+  test.describe(`upright, ${locale}`, () => {
+    test.use({ deviceScaleFactor: 1, locale, contextOptions: { reducedMotion: 'reduce' } });
+    for (const id of stories) test(`keeps the notebook and the help of ${id} in sight beside a full bag`, async ({ page }) => {
+      await prepare(page, id);
+      const { position, things } = (await fullBags(id)).reduce((most, next) => (next.things > most.things ? next : most));
+      expect(things).toBeGreaterThanOrEqual(3);
+      await resume(page, id, position);
+      for (const size of [{ width: 360, height: 640 }, { width: 320, height: 568 }]) {
+        await page.setViewportSize(size);
+        await settled(page);
+        await expect(page.locator('.n-bag button')).toHaveCount(things);
+        // As the page stands: nothing is moved first.
+        const tools = await page.locator('.n-tool').evaluateAll((all) => all.map((tool) => {
+          const { left, top, right, bottom } = tool.getBoundingClientRect();
+          return { name: tool.textContent, inside: left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight, touched: tool.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2)) };
+        }));
+        expect(tools, `${size.width} x ${size.height}`).toEqual(tools.map(({ name }) => ({ name, inside: true, touched: true })));
+        expect(tools).toHaveLength(2);
+      }
+    });
+  });
+}
+
 /** A story keeps its places and its bag at the foot of its picture. On a small phone on its side, they once lay over what has to be touched. One test for each place, so that those of a story share the job. */
 for (const locale of ['fr-CA', 'en-CA']) {
   test.describe(`on its side, ${locale}`, () => {
     test.use({ viewport: SIDES[0], deviceScaleFactor: 1, locale, contextOptions: { reducedMotion: 'reduce' } });
-    for (const id of [...played.games, ...played.short].filter((one) => existsSync(join(directory, one, 'scenario.json')))) {
+    for (const id of stories) {
       for (const place of placesOf(id)) test(`leaves every spot of ${id} free with a full bag: ${place}`, async ({ page }) => {
-        // Keeps every touch for itself, and says what it has met: the story stays where it is.
-        await page.addInitScript(() => document.addEventListener('click', (event) => {
-          if (!document.querySelector('.n-panel')) return;
-          event.stopImmediatePropagation();
-          event.preventDefault();
-          const met = event.target as Element;
-          document.documentElement.dataset.met = met.closest<HTMLElement>('.n-step')?.dataset.id ?? `nothing but ${met.closest('[class]')?.className}`;
-        }, true));
-        // The saved round is there before the page reads it, with its clock: the bar is at its fullest too.
-        await page.addInitScript((game) => {
-          const position = new URLSearchParams(location.search).get('saved');
-          if (position) localStorage.setItem('stp-games.saved', JSON.stringify({ version: 1, games: { [game]: { round: { position, options: { chrono: 'oui', niveau: 'moyen' }, at: Date.now() } } } }));
-        }, id);
+        await prepare(page, id);
         const wrong = new Set<string>();
         for (const { position, steps } of (await fullBags(id)).filter((round) => round.place === place)) {
           await page.setViewportSize(SIDES[0]);
-          await page.goto(`./?saved=${encodeURIComponent(position)}#/jeu/${id}`); // another address each time: the page starts again
-          const resume = page.locator('.g-play').last();
-          await expect(resume).toBeEnabled();
-          await settled(page);
-          await resume.tap();
-          await expect(page.locator('.n-panel .n-step').first()).toBeAttached();
+          await resume(page, id, position);
           for (const size of SIDES) {
             await page.setViewportSize(size);
             await settled(page);
