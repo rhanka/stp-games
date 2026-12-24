@@ -3,10 +3,13 @@ import type { Part } from '../art/model';
 import { cubed, lift, long, spread } from './shared';
 import type { Prop, WorldData } from './world';
 
-/** What crosses the tracks: a dromedary under a carpet, a barrow of melons, a donkey between two baskets. None of them has a driver. */
+/** What crosses the tracks: a dromedary under a carpet, a barrow of melons, a donkey between two baskets. None of them has a driver. Red cloth and dark feet are
+ * for them alone: what hits is red, what helps is purple, and what stands still is green, blue or grey. */
 const cart = (size: number, kind: 1 | 2 | 3): Prop => {
   const half = size / 2;
-  const legs = (color: string, high: number): Part[] => [-1, 1].flatMap((end) => [-1, 1].map((side): Part => ['box', color, end * (half - 0.5) - 0.1, high / 2, side * 0.18, 0.13, high, 0.13, 0.03]));
+  const legs = (color: string, high: number): Part[] => [-1, 1].flatMap((end) => [-1, 1].flatMap((side): Part[] => [
+    ['box', color, end * (half - 0.5) - 0.1, high / 2, side * 0.18, 0.13, high, 0.13, 0.03], ['box', 'k', end * (half - 0.5) - 0.1, 0.06, side * 0.18, 0.16, 0.12, 0.16, 0.03],
+  ]));
   if (kind === 1) {
     return {
       shade: [size, 0.6, 1],
@@ -24,8 +27,8 @@ const cart = (size: number, kind: 1 | 2 | 3): Prop => {
           ccrrrrcccc..
           .cc....cc...
           .c......c...
-          .c......c...
-          .b......b...`, 4, 5),
+          .k......k...
+          .k......k...`, 4, 5),
         long(2, 2, size, lift('...yyyy.....\n...rrrr.....', 4), 4, 5),
       ],
     };
@@ -34,7 +37,7 @@ const cart = (size: number, kind: 1 | 2 | 3): Prop => {
     return {
       shade: [size, 0.76, 0.8],
       soft: [
-        ['box', 'u', 0, 0.36, 0, size - 0.1, 0.24, 0.72, 0.05], ['box', 'w', 0, 0.42, 0, size - 0.08, 0.06, 0.74],
+        ['box', 'r', 0, 0.36, 0, size - 0.1, 0.24, 0.72, 0.05], ['box', 'w', 0, 0.42, 0, size - 0.08, 0.06, 0.74],
         ...[-1, 1].flatMap((end) => [-1, 1].map((side): Part => ['can', 'k', end * (half - 0.36), 0.17, side * 0.33, 0.17, 0.1, 'z'])),
         ...spread(Math.round(size / 0.46), size - 0.52, (x, i): Part[] => [['ball', i % 2 ? 'g' : 'j', x, 0.6, i % 2 ? 0.1 : -0.1, 0.23, 0.21, 0.22]]),
       ],
@@ -42,9 +45,9 @@ const cart = (size: number, kind: 1 | 2 | 3): Prop => {
         long(0, 2, size, `
           .ggjjggjjgg.
           .ggjjggjjgg.
-          uuuuuuuuuuuu
+          rrrrrrrrrrrr
           wwwwwwwwwwww
-          uuuuuuuuuuuu
+          rrrrrrrrrrrr
           ............`),
         long(2, 3, size, `
           .kk......kk.
@@ -56,7 +59,7 @@ const cart = (size: number, kind: 1 | 2 | 3): Prop => {
     shade: [size, 0.76, 0.8],
     soft: [
       ...legs('s', 0.36), ['ball', 'S', -0.1, 0.5, 0, half - 0.26, 0.2, 0.22], ['ball', 'S', half - 0.24, 0.74, 0, 0.22, 0.13, 0.13], ['box', 'S', half - 0.4, 0.62, 0, 0.18, 0.26, 0.18, 0.05],
-      ...[-1, 1].flatMap((side): Part[] => [['box', 'S', half - 0.36, 0.95, side * 0.08, 0.07, 0.24, 0.05, 0.02], ['box', 'e', -0.1, 0.5, side * 0.3, 0.56, 0.32, 0.18, 0.05], ['ball', 'o', -0.24, 0.7, side * 0.3, 0.1, 0.1, 0.09], ['ball', 'o', 0.02, 0.7, side * 0.3, 0.1, 0.1, 0.09]]),
+      ...[-1, 1].flatMap((side): Part[] => [['box', 'S', half - 0.36, 0.95, side * 0.08, 0.07, 0.24, 0.05, 0.02], ['box', 'r', -0.1, 0.5, side * 0.3, 0.56, 0.32, 0.18, 0.05], ['ball', 'o', -0.24, 0.7, side * 0.3, 0.1, 0.1, 0.09], ['ball', 'o', 0.02, 0.7, side * 0.3, 0.1, 0.1, 0.09]]),
     ],
     cubes: [
       long(0, 1, size, `
@@ -67,9 +70,9 @@ const cart = (size: number, kind: 1 | 2 | 3): Prop => {
         kSSSSSSSSS..
         .SSSSSSSSS..
         .S......S...
-        .S......S...
-        .s......s...`),
-      long(2, 3, size, lift('...o.oo.o...\n...eeeeee...\n...feffef...\n...eeeeee...', 2)),
+        .k......k...
+        .k......k...`),
+      long(2, 3, size, lift('...o.oo.o...\n...rrrrrr...\n...rwrrwr...\n...rrrrrr...', 2)),
     ],
   };
 };
@@ -77,11 +80,22 @@ const cart = (size: number, kind: 1 | 2 | 3): Prop => {
 /** A carpet that flies high over the row: its shadow on the ground is the only cool place. Its own shade is drawn by the view. */
 const carpet: Prop = {
   shade: [3, 0.9, 0],
-  soft: [['box', 'r', 0, 0.05, 0, 2.2, 0.08, 0.4, 0.03], ['box', 'y', 0, 0.06, 0, 1.8, 0.09, 0.2], ...[-1, 1].map((side): Part => ['box', 'w', side * 1.18, 0.05, 0, 0.14, 0.05, 0.36])],
+  soft: [['box', 'v', 0, 0.05, 0, 2.2, 0.08, 0.4, 0.03], ['box', 'y', 0, 0.06, 0, 1.8, 0.09, 0.2], ...[-1, 1].map((side): Part => ['box', 'w', side * 1.18, 0.05, 0, 0.14, 0.05, 0.36])],
   cubes: [
-    [0, 1, 'wrrrrrrrrrrrrrrrrrrw'],
-    [0, 0, 'wryyvvyyvvyyvvyyvvrw'],
+    [0, 1, 'wvvvvvvvvvvvvvvvvvvw'],
+    [0, 0, 'wvyyvvyyvvyyvvyyvvvw'],
   ],
+};
+
+/** A low wall across a burning row: under the carpets. */
+const fence: Prop = {
+  shade: [1, 0.5, 0.5],
+  soft: [['box', 'w', 0, 0.24, 0, 1, 0.48, 0.44, 0.05], ['box', 'u', 0, 0.5, 0, 1, 0.08, 0.5, 0.03]],
+  cubes: [[0, 1, `
+    uuuuuuuu
+    wwwwwwww
+    wwwxwwww
+    wwwwwwxw`]],
 };
 
 /** A ball of dry twigs, light: the wind makes it bounce. */
@@ -193,22 +207,22 @@ const jars: Prop = {
 const cairn: Prop = {
   shade: [0.78, 0.74, 0.6],
   soft: [
-    ['box', 's', 0, 0.12, 0, 0.74, 0.24, 0.7, 0.09], ['box', 't', 0.03, 0.31, 0.02, 0.58, 0.18, 0.54, 0.07], ['box', 's', -0.03, 0.47, 0, 0.44, 0.17, 0.42, 0.07], ['box', 't', 0.01, 0.62, 0.01, 0.3, 0.15, 0.3, 0.06],
+    ['box', 'm', 0, 0.12, 0, 0.74, 0.24, 0.7, 0.09], ['box', 'n', 0.03, 0.31, 0.02, 0.58, 0.18, 0.54, 0.07], ['box', 'm', -0.03, 0.47, 0, 0.44, 0.17, 0.42, 0.07], ['box', 'n', 0.01, 0.62, 0.01, 0.3, 0.15, 0.3, 0.06],
     ['box', 'u', 0.01, 0.72, 0.01, 0.18, 0.09, 0.18, 0.04],
   ],
   cubes: [
     [0, 2, `
-      .ttttt.
-      sssssss
-      sssssss`],
+      .nnnnn.
+      mmmmmmm
+      mmmmmmm`],
     [0, 1, `
       ..uu...
-      ..ttt..
-      .ssss..
+      ..nnn..
+      .mmmm..
       .......
       .......
       .......`],
-    [3, 3, '.sssss.'],
+    [3, 3, '.mmmmm.'],
   ],
 };
 
@@ -247,7 +261,7 @@ const terrace = (wall: 'w' | 'x', height: number, top: readonly Part[], pixels: 
 };
 // Bare roofs in between, so that the eye stays on the hero.
 const terraces: readonly Prop[] = [
-  terrace('w', 0.62, [['box', 'r', 0, 0.03, 0, 0.54, 0.05, 0.56], ['box', 'y', 0, 0.035, 0, 0.54, 0.05, 0.14]], '.rryyrr.'),
+  terrace('w', 0.62, [['box', 'u', 0, 0.03, 0, 0.54, 0.05, 0.56], ['box', 'y', 0, 0.035, 0, 0.54, 0.05, 0.14]], '.uuyyuu.'),
   terrace('x', 0.5, [], '.tttttt.'),
   terrace('w', 0.8, [['ball', 'u', 0, 0, 0, 0.3, 0.28, 0.3]], '..uuuu..\n..uuuu..'),
   terrace('x', 0.62, [], '.tttttt.'),
@@ -259,16 +273,16 @@ const terraces: readonly Prop[] = [
 const tent: Prop = {
   shade: [1, 0.9, 0.8],
   soft: [
-    ['tip', 'r', 0, 0.62, 0, 0.56, 0.56], ['can', 'w', 0, 0.2, 0, 0.46, 0.4], ['can', 'r', 0, 0.37, 0, 0.5, 0.1], ['box', 'd', 0, 0.18, 0.44, 0.24, 0.34, 0.08, 0.03], ['ball', 'y', 0, 0.92, 0, 0.06, 0.07, 0.06],
+    ['tip', 'u', 0, 0.62, 0, 0.56, 0.56], ['can', 'w', 0, 0.2, 0, 0.46, 0.4], ['can', 'u', 0, 0.37, 0, 0.5, 0.1], ['box', 'd', 0, 0.18, 0.44, 0.24, 0.34, 0.08, 0.03], ['ball', 'y', 0, 0.92, 0, 0.06, 0.07, 0.06],
   ],
   cubes: [
     [0, 3, `
-      rrrrrrrr
-      wrwwwwrw
-      wrwddwrw
-      wrwddwrw`],
-    [0, 2, lift('.rwrrwr.', 4)],
-    [0, 1, lift('...yy...\n..rrrr..', 5)],
+      uuuuuuuu
+      wuwwwwuw
+      wuwddwuw
+      wuwddwuw`],
+    [0, 2, lift('.uwuuwu.', 4)],
+    [0, 1, lift('...yy...\n..uuuu..', 5)],
   ],
 };
 
@@ -355,12 +369,12 @@ export const midi: WorldData = {
   },
   light: {
     sun: [-0.3, 1, -0.12], ambient: 0.66, sky: 0x9fe0ea, fog: { near: 21, far: 36 }, shadow: 0x4b3a78, shadowStrength: 0.34, glow: 0xffe27a,
-    beam: { rim: 0x8a3405, body: 0xffd868 },
+    beam: { rim: 0x5a2405, body: 0xffd868 },
   },
   veil: 0xf0d49a,
   ground: {
     meadow: { base: 0xf8e6b8, other: 0xf2dba4, side: 0xe6c98c, mark: 0xd9b878, pattern: 'patches' },
-    path: { base: 0xe39a5c, other: 0xd98a4c, side: 0xd48c50, mark: 0xc4753c, pattern: 'ruts' },
+    path: { base: 0xb08a96, other: 0xa58090, side: 0xa58090, mark: 0x8e6a7c, pattern: 'ruts' },
     stream: { base: 0x22b2ae, other: 0x34c0b8, side: 0x1c9f9e, mark: 0xc4f4e6, pattern: 'waves' },
   },
   dust: 0xfff0c8,
@@ -368,15 +382,16 @@ export const midi: WorldData = {
   drop: 0xd0fbf0,
   air: { color: 0xfff2c4, count: 16, size: 0.04, fall: 0.02, drift: 0.9 },
   paint: {
-    // Wood b, c, d; reeds e, f; walls w, their foot x; blue u; cloth r, v, y, o; metal S, wheels k; stones s, t; cactus g, G, j; flowers p.
-    b: 0x9a6346, c: 0xd29a64, d: 0x5e3b44, e: 0xe9cc7c, f: 0xd3b05e, w: 0xfffaf0, x: 0xe7c9a6, u: 0x2f6fd0, r: 0xe8574a, v: 0xb0489a, y: 0xffc93c, o: 0xf08a4a,
-    S: 0x5d6a8c, k: 0x33344f, s: 0xd8a67c, t: 0xecc49a, g: 0x4fae74, G: 0x37925f, j: 0x8fcf6c, p: 0xff6fa3,
+    // Wood b, c, d; reeds e, f; walls w, their foot x; blue u; cloth r, v, y, o; metal S, wheels and feet k; sand s, t; stones m, n; cactus g, G, j; flowers p.
+    b: 0x9a6346, c: 0xd29a64, d: 0x5e3b44, e: 0xe9cc7c, f: 0xd3b05e, w: 0xfffaf0, x: 0xe7c9a6, u: 0x2f6fd0, r: 0xe5303c, v: 0xb0489a, y: 0xffc93c, o: 0xf08a4a,
+    S: 0x5d6a8c, k: 0x33344f, s: 0xd8a67c, t: 0xecc49a, m: 0x8d93ab, n: 0xb4b9cc, g: 0x4fae74, G: 0x37925f, j: 0x8fcf6c, p: 0xff6fa3,
   },
   blocks: { 1: cactus, 2: jars, 3: cairn },
   cart,
   float: raft,
   gait: 0.06,
   traps: { shades: carpet, tumbles: weed, mirrors: mirror },
+  wall: fence,
   decor: [
     { shade: [0, 0, 0], soft: [['ball', 't', 0, 0.03, 0, 0.12, 0.06, 0.1], ['ball', 's', 0.14, 0.02, 0.08, 0.07, 0.05, 0.06]], cubes: [[0, 1, 'tts']] },
     { shade: [0, 0, 0], soft: [['tip', 'j', -0.06, 0.09, 0, 0.05, 0.18, -0.4], ['tip', 'g', 0.04, 0.1, 0.02, 0.05, 0.2, 0.2], ['ball', 'p', 0.06, 0.2, 0.03, 0.05, 0.04, 0.05]], cubes: [[0, 0, `
@@ -393,13 +408,13 @@ export const midi: WorldData = {
     shade: [0.8, 0.8, 0.4],
     soft: [
       ['box', 'b', 0, 0.05, 0, 0.8, 0.1, 0.8, 0.02], ['can', 'S', 0, 0.14, 0, 0.26, 0.05], ['can', 'S', 0, 0.22, 0, 0.26, 0.05], ['can', 'S', 0, 0.18, 0, 0.17, 0.2],
-      ['can', 'r', 0, 0.34, 0, 0.38, 0.12], ['can', 'w', 0, 0.405, 0, 0.26, 0.02], ['can', 'r', 0, 0.42, 0, 0.13, 0.02],
+      ['can', 'v', 0, 0.34, 0, 0.38, 0.12], ['can', 'w', 0, 0.405, 0, 0.26, 0.02], ['can', 'v', 0, 0.42, 0, 0.13, 0.02],
     ],
     cubes: [
       [0, 3, 'bbbbbbb'],
       [0, 1, '..SSS..\n.......'],
-      [0, 3, lift('.rrrrr.', 2)],
-      [0, 1, lift('..wrw..', 3)],
+      [0, 3, lift('.vvvvv.', 2)],
+      [0, 1, lift('..wvw..', 3)],
     ],
   },
   // A hoopoe with its crest.

@@ -25,13 +25,13 @@ import type { HatId, TrailId } from './path';
 import { drawTrail3D } from './trails';
 import { flyAway, poseGiant, poseHero, type Toss, TOSS_TIME } from './motion';
 import {
-  CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, type Gift, type Item, headingOf, isMarked, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, rowAt, type Thrown, untilDive, type World,
+  CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, type Gift, type Item, headingOf, isMarked, isWall, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, rowAt, type Thrown, untilDive, type World,
 } from './rules';
 import { aloftIn, BEAM, DIVE_DEPTH, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { actionOf, omenOf, sinceStart } from '../../core/rhythm';
-import { BRIM, leapAt, type Trap, type TrapKind } from './traps';
-import { createTones, type GroundTones, type Tones } from './tones';
+import { BRIM, landingAt, leapAt, spotAt, tumbleAt, type Trap, type TrapKind } from './traps';
+import { createTones, HEAT, type GroundTones, type Tones } from './tones';
 import { LABEL, piecesOf } from './pieces';
 import { drawControls, drawLabel, drawMark, drawRecord, LABEL_SIZE, scatter } from './view';
 import { LANTERN } from './worlds/shared';
@@ -505,7 +505,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (row.trap) {
       // What gl3d/hazards.ts draws is counted at its most.
       sum += 14 * 12 * Math.max(1, row.trap.cells.length / 2) + (own?.weights[level] ?? 0) * row.trap.cells.length;
-      if (row.trap.kind === 'gates') sum += (models.wall?.weights[level] ?? 0) * COLUMNS;
+      if (row.trap.kind === 'gates' || (row.trap.kind === 'shades' && row.trap.cells.length > 0)) sum += (models.wall?.weights[level] ?? 0) * COLUMNS;
     }
     for (let i = 0; i < row.items.length; i++) {
       const { size, cargo, dive } = row.items[i];
@@ -831,9 +831,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
             drawBubbles(r3, item, x, z);
             drawLamp(r3, item, x, HEIGHTS.stream, z, way, 1 - depthOf(item, world.time));
           } else if (trap?.kind === 'shades') {
-            // The shadow is what is played: dark, sharp, with a cool edge. The carpet is high above it.
-            r3.box(x, y + 0.014, z, item.size, 0.01, 0.96, tones.shadow);
-            r3.box(x, y + 0.02, z, item.size - 0.16, 0.01, 0.8, tones.shadow);
+            // The shadow is what is played, and the darkest thing of the row: exactly as long as the rules say. The carpet is high above it.
+            r3.box(x, y + 0.02, z, item.size, 0.012, 0.94, tones.shade);
             r3.push();
             r3.translate(x, y + 1.15 + (still ? 0 : 0.06 * Math.sin(stage.clock * 2 + i)), z);
             drawModel(r3, built.model);
@@ -914,37 +913,47 @@ export function createView3D(world: World, init: ViewInit): View3D {
       }
     } else if (kind === 'shades') {
       // The ground burns: it is pale, with waves of heat.
-      r3.box(MIDDLE, y + 0.004, z, COLUMNS + 2 * (filled() ? landSide : 0.5), 0.008, 0.98, tones.specks.dust);
-      for (let i = 0; i < COLUMNS; i++) r3.box(i + 0.25 * (still ? 0 : Math.sin(stage.clock * 3 + i)), y + 0.01, z + ((i % 3) - 1) * 0.28, 0.5, 0.01, 0.07, ground.path.base);
-    } else if (kind === 'tumbles') {
-      // A mark where it lands: sharper when it is about to.
-      for (const { column, at } of cells) {
-        const near = Math.max(omenOf(trap, at, time), actionOf(trap, at, time) < 0 ? 0 : 1);
-        r3.box(column, y + 0.012, z, 0.5 + 0.35 * near, 0.014, 0.5 + 0.35 * near, near > 0 ? ground.stream.mark : ground.path.mark);
+      r3.box(MIDDLE, y + 0.004, z, COLUMNS + 2 * (filled() ? landSide : 0.5), 0.008, 0.98, specks.dust);
+      for (let i = 0; i < COLUMNS; i++) r3.box(i + 0.25 * (still ? 0 : Math.sin(stage.clock * 3 + i)), y + 0.01, z + ((i % 3) - 1) * 0.28, 0.5, 0.01, 0.07, ground.path.mark);
+      const beyond = cells.length === 0 ? -1 : filled() ? landSide : 1;
+      for (let column = -beyond; column < COLUMNS + beyond; column++) if (isWall(trap, column)) put(r3, models.wall!, column, y, z);
+      if (hog.row === index && hog.sun > 0 && !world.end) {
+        // Under the feet, a burning plate grows as long as one stays in the sun; in front of them, a bar fills up.
+        const heat = Math.min(1, hog.sun / trap.hot);
+        r3.box(hog.x, y + 0.034, z, 0.9 + 0.5 * heat, 0.012, 0.6 + 0.3 * heat, HEAT);
+        r3.box(hog.x, y + 0.05, z + 0.34, 1, 0.03, 0.18, tones.shade);
+        r3.box(hog.x - 0.46 * (1 - heat), y + 0.07, z + 0.34, 0.92 * heat, 0.03, 0.1, HEAT);
       }
-      const step = cells[1].at - cells[0].at;
-      const along = (sinceStart(trap, first.at, time) - trap.hot / 2) / step;
-      if (along > cells.length) return;
-      const x = first.column + way * 2 * along;
-      cast(r3, x, y, z, 0.7, 0.7, 0.4);
+    } else if (kind === 'tumbles') {
+      // Where it can land, then one bounce before, where it will: a target whose middle fills up until it is there.
+      for (const cell of cells) {
+        const near = landingAt(trap, cell, time);
+        const size = near < 0 ? 0.36 : 0.92;
+        r3.box(cell.column, y + 0.014, z, size, 0.012, size, near < 0 ? ground.path.mark : HEAT);
+        if (near < 0) continue;
+        r3.box(cell.column, y + 0.024, z, 0.7, 0.012, 0.7, specks.dust);
+        r3.box(cell.column, y + 0.034, z, 0.7 * near, 0.012, 0.7 * near, HEAT);
+      }
+      const ball = tumbleAt(trap, time);
+      if (!ball) return;
+      const { column: x, lift } = ball;
       r3.push();
-      r3.translate(x, y + 0.45 + 1.1 * Math.abs(Math.sin(Math.PI * along)), z);
-      r3.rotateZ(-way * along * 2.4);
+      r3.translate(x, y + 0.45 + lift, z);
+      if (!still) r3.rotateZ(-x * 1.2);
       r3.translate(0, -0.44, 0);
       drawModel(r3, built!.model);
       r3.pop();
     } else if (kind === 'mirrors') {
       put(r3, built!, way > 0 ? -1 : COLUMNS, y, z);
-      const last = cells[cells.length - 1];
-      const along = sinceStart(trap, first.at, time) / (last.at - first.at);
-      const omen = omenOf(trap, first.at, time);
-      if (along > 1.05 && omen === 0) return;
-      const x = omen > 0 ? first.column : first.column + way * (COLUMNS - 1) * along;
-      const size = omen > 0 ? 0.3 + 0.4 * omen : 1;
-      // From the mirror to the ground, then the spot: pale in the middle, with a dark edge.
-      r3.box(x, y + 0.014, z, 1.12 * size, 0.012, 0.98 * size, tones.bank);
-      r3.box(x, y + 0.024, z, 0.94 * size, 0.012, 0.8 * size, tones.specks.star);
-      r3.box(x, y + 0.034, z, 0.5 * size, 0.012, 0.4 * size, CLOUD);
+      // Which way it goes, at rest too.
+      for (let x = 0; x < COLUMNS; x++) for (let step = 0; step < 2; step++) r3.box(x + way * step * 0.12, y + 0.012, z, 0.12, 0.012, 0.44 - step * 0.24, ground.path.mark);
+      const spot = spotAt(trap, time);
+      if (!spot) return;
+      const { column: x, size } = spot;
+      // The spot: white in the middle, burning on its edge.
+      r3.box(x, y + 0.024, z, 1.16 * size, 0.012, 0.98 * size, HEAT);
+      r3.box(x, y + 0.034, z, 0.94 * size, 0.012, 0.76 * size, specks.star);
+      r3.box(x, y + 0.044, z, 0.5 * size, 0.012, 0.4 * size, CLOUD);
     } else if (kind === 'leaps') {
       drawLeap(r3, trap, y, z);
     } else if (kind === 'rollers' || kind === 'slants') {
