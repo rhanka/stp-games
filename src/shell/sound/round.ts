@@ -18,11 +18,13 @@ export function followRound(session: Pick<Session, 'state' | 'pause'>, worldIn: 
       if (!current || (paused && state.game !== current)) sound.open(worldIn(state.game), session.pause);
       current = state.game;
       paused = false;
+      sound.setPulse(current.pulse ?? null);
       sound.go();
     } else if (state.phase === 'paused') {
       if (!current) sound.open(worldIn(state.game), session.pause);
       current = state.game;
       paused = true;
+      sound.setPulse(current.pulse ?? null);
       sound.rest();
     } else {
       if (current && state.phase === 'ended') sound.finish(state.outcome.result);

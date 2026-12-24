@@ -50,6 +50,24 @@ it('plays nothing before the round goes, is silent less than 0.3 s after a pause
   expect(await play(3)).toBeGreaterThan(-40);
 });
 
+it('tells no beat while its music is being made, nor once it fades', async () => {
+  const { engine, play } = await setup();
+  expect(engine.beat).toBeNull();
+  engine.go();
+  await play(1);
+  expect(engine.beat).toMatchObject({ beats: expect.any(Number) });
+  engine.open('fanfare');
+  expect(engine.beat).toBeNull();
+  await play(3);
+  expect(engine.beat).not.toBeNull();
+  engine.rest();
+  expect(engine.beat).toBeNull();
+  engine.go();
+  await play(1);
+  engine.close();
+  expect(engine.beat).toBeNull();
+});
+
 it('waits for the player when a pause comes while the sounds of the music are being made', async () => {
   const { engine, context } = await setup();
   engine.go();

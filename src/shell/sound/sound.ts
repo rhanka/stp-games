@@ -4,7 +4,7 @@
  */
 import { effect } from '@preact/signals';
 import type { Engine, WorldId } from '../../audio/door';
-import type { GameContext, Outcome } from '../../core/contract';
+import type { GameContext, GamePulse, MusicBeat, Outcome } from '../../core/contract';
 import { insist } from '../../pwa/update';
 import { hearsEffects, hearsMusic, settings, type SettingsStore, type SoundSettings } from './settings';
 
@@ -13,6 +13,10 @@ export interface Sound {
   open(world: WorldId, onCut: () => void): void;
   /** From 0 to 1: how lively the music is. */
   setTension(tension: number): void;
+  /** The clock of the game that the music follows, or null. */
+  setPulse(pulse: GamePulse | null): void;
+  /** The beat of the music, only while it can be heard. */
+  beat(): MusicBeat | null;
   /** The round goes, or goes on. To call from the gesture of the player: browsers let a page sound only from there. */
   go(): void;
   /** The round is paused: silence. */
@@ -65,6 +69,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
   let loading = false;
   let round: { readonly world: WorldId; readonly onCut: () => void; opened: boolean } | null = null;
   let tension = 0;
+  let pulse: GamePulse | null = null;
   let lowered = false; // a voice of the page speaks
   let excuse: ReturnType<typeof setTimeout> | undefined; // runs for a short time after that voice
   let going = false; // a round is being played
@@ -94,6 +99,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     if (wanted && !round.opened) engine.open(round.world);
     else if (!wanted && round.opened) engine.close();
     round.opened = wanted;
+    engine.setPulse(pulse);
     engine.setTension(tension);
     engine.go();
   };
@@ -216,11 +222,17 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
       if (round?.opened) engine?.close();
       round = { world, onCut, opened: false };
       tension = 0;
+      pulse = null;
     },
     setTension(next) {
       tension = next;
       if (running) engine?.setTension(next);
     },
+    setPulse(next) {
+      pulse = next;
+      if (running) engine?.setPulse(next);
+    },
+    beat: () => (going && running && round?.opened && engine ? engine.beat : null),
     go() {
       if (!round) return;
       going = true;

@@ -74,6 +74,8 @@ export interface SessionInit {
   seed?: () => number;
   /** Plays the effects of the game. Never called for the seconds that run unseen. */
   sound?: GameContext['sound'];
+  /** The beat of the music that is heard. */
+  beat?: GameContext['beat'];
   /** What the game kept from earlier rounds. */
   progress?: () => string;
   /** The player has acted on the scene: a finger is down, or a key. */
@@ -134,7 +136,7 @@ const LATE_END_STEPS = Math.round(5 / STEP);
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
-export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed, sound, progress, acted }: SessionInit = {}): Session {
+export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed, sound, beat, progress, acted }: SessionInit = {}): Session {
   const state = signal<SessionState>({ phase: 'idle' });
   const blocked = signal<string | null>(null);
   let options: Readonly<Record<string, string>> = {};
@@ -253,6 +255,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       sound: sound && ((effect, after) => {
         if (!unseen) sound(effect, after);
       }),
+      beat: beat && (() => (unseen ? null : beat())),
     });
     current = game;
     if (shape) game.fit?.(shape);
