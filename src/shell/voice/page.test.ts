@@ -94,6 +94,27 @@ it('goes on while the first touch on the bubble opens it, and stops at the secon
   expect([cancel.mock.calls.length, paper().length]).toEqual([1, 0]);
 });
 
+it.each([[568, 320], [740, 360], [360, 640]])('plays Avant la pluie with the first touch, which also closes the words that lie over the garden: %d x %d', async (width, height) => {
+  const { matchMedia } = window;
+  Object.assign(window, { matchMedia: (query: string) => ({
+    ...matchMedia(query), matches: query.includes('max-height') && height <= Number(/max-height: (\d+)px/.exec(query)![1]) && query.includes('landscape') === width > height,
+  }) });
+  await open('avant-la-pluie');
+  await play();
+  const paper = () => all('button').filter((button) => button.getAttribute('class') === 'g-paper').length;
+  const game = () => (shown.state.value as unknown as { game: GameInstance & { centre(place: number): { x: number; y: number } } }).game;
+  expect(paper()).toBe(1);
+  const before = game().saves!.value;
+  // The round of the case before goes on: a place that still has its toy.
+  const place = before === '' ? 0 : before.split('/')[1].search(/[a-g]/);
+  await act(() => {
+    for (const phase of ['down', 'up'] as const) shown.input({ type: 'pointer', phase, ...game().centre(place) });
+  });
+  expect(game().saves!.value).not.toBe(before);
+  expect(paper()).toBe(height === 320 ? 0 : 1);
+  Object.assign(window, { matchMedia });
+});
+
 it('is silent once the whole sound is off, and its button says so', async () => {
   settings.toggleAll();
   await open('ecris-et-hop');

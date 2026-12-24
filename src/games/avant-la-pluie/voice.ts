@@ -30,4 +30,18 @@ export function taskOf(sky: Sky, helper: number, end: 'won' | 'lost' | null): Sp
   return { fr: [`C’est ${NAMES.fr[helper]} de jouer.`, then.fr], en: [`It is the turn of ${NAMES.en[helper]}.`, then.en] };
 }
 
-export const voice = { create: createVoice, start: START };
+/** A phone held flat, so low that the words of the voice lie over the first row. */
+const LOW = '(max-height: 339px) and (orientation: landscape)';
+/** There, the first touch on the garden closes them, and plays: elsewhere they stay for one more. */
+const create: typeof createVoice = (init) => {
+  const told = createVoice(init);
+  return {
+    ...told,
+    acted() {
+      told.acted();
+      if (window.matchMedia(LOW).matches) told.close();
+    },
+  };
+};
+
+export const voice = { create, start: START };
