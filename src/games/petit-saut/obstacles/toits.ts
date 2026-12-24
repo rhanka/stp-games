@@ -4,11 +4,14 @@ import type { Obstacle, Obstacles, SolidItem } from './obstacle';
 
 const SOFT = { radius: 3 };
 
-/** What one sees of a slab: `lit` from 0 to 1, less and less while it pales; `soon` from 0 to 1 before it lights. */
+const LIGHT = { lit: 0, soon: 0 };
+/** What one sees of a slab: `lit` from 0 to 1, less and less while it pales; `soon` from 0 to 1 before it lights. The same object at each call. */
 export function slabAt(trap: Trap, { dive }: { dive: { period: number; at: number; under?: number } | null }, time: number): { lit: number; soon: number } {
   const since = sinceStart(trap, dive!.at, time);
   const left = trap.period - dive!.under! - since;
-  return { lit: Math.min(1, Math.max(0, left / trap.warn)), soon: Math.max(0, 1 - (trap.period - since) / trap.warn) };
+  LIGHT.lit = Math.min(1, Math.max(0, left / trap.warn));
+  LIGHT.soon = Math.max(0, 1 - (trap.period - since) / trap.warn);
+  return LIGHT;
 }
 
 /** How far the rain has run in a gutter, from 0 to 1 column. */

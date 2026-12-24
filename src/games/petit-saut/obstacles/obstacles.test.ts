@@ -4,7 +4,7 @@ import type { GameInstance } from '../../../core/contract';
 import { createRandom } from '../../../core/random';
 import { createRecordingRenderer } from '../../../core/testing';
 import { createRecordingRenderer3D } from '../../../gl3d/testing';
-import { createWorld, ensureRows, type Item, type Lane } from '../rules';
+import { createWorld, ensureRows, inShade, type Item, type Lane } from '../rules';
 import { createStage } from '../stage';
 import { module } from '../testing';
 import { fr } from '../texts';
@@ -40,15 +40,22 @@ const without = (item: Item) => <T extends Solid | Flat>(row: T): T => ({
 /** The hero is somewhere else. */
 const alone = <T extends Solid | Flat>(row: T): T => ({ ...row, index: row.index + 100 });
 
-/** What both views ask for, as text, over one period. `obstacle`: in the place of the real one; `on`: the column of the hero on the lane, or it waits in front of it. */
-function pictures(data: WorldData, lane: Lane, obstacle?: Obstacle, on?: number): Record<(typeof VIEWS)[number], Set<string>> {
+/** Where the hero of `gates` or `shades` can stand at that moment: in a passage, or in the sun, away from every shadow. */
+const spotOn = (lane: Lane, time: number): number => {
+  if (lane.trap!.kind === 'gates') return lane.trap!.cells[0].column;
+  const x = Array.from({ length: 81 }, (_, i) => i / 10).find((at) => !inShade(lane, at, time, -0.5));
+  if (x === undefined) throw new Error(`no sun at ${time}`);
+  return x;
+};
+
+/** What both views ask for, as text, over one period. `obstacle`: in the place of the real one; `on`: the hero stands on the lane, or it waits in front of it. */
+function pictures(data: WorldData, lane: Lane, obstacle?: Obstacle, on = false): Record<(typeof VIEWS)[number], Set<string>> {
   const world = createWorld(createRandom(3), 'vif', data.course);
   ensureRows(world, 60);
   for (let i = HERE - 2; i < HERE + 12; i++) world.rows[i] = { ...world.rows[1], kind: 'meadow', blocks: Array(9).fill(0), trail: 4, ice: false, spring: -1, lantern: -1, gift: undefined } as (typeof world.rows)[number];
   world.rows[HERE + 1] = lane;
-  world.hog.row = on === undefined ? HERE : HERE + 1;
-  world.hog.x = on ?? 4;
-  if (on !== undefined) world.hog.sun = 0.5;
+  world.hog.row = on ? HERE + 1 : HERE;
+  if (on) world.hog.sun = 0.5;
   const shown = obstacle ? { ...data, obstacles: { ...(data.obstacles ?? FIRST), [lane.trap!.kind]: obstacle } } : data;
   const stage = createStage(world, () => 'herisson');
   const solid = createView3D(world, { data: shown, look: 'pixels', hero: 'herisson', hat: null, trail: () => null, stage, texts: fr, record: 0 });
@@ -57,6 +64,7 @@ function pictures(data: WorldData, lane: Lane, obstacle?: Obstacle, on?: number)
   const seen = { solid: new Set<string>(), flat: new Set<string>() };
   for (let step = 0; step < 24; step++) {
     world.time = 100 + (step * lane.trap!.period) / 24;
+    world.hog.x = on ? spotOn(lane, world.time) : 4;
     const r3 = createRecordingRenderer3D(module.meta.view);
     for (const shape of r3.record({ render3d: solid.draw } as unknown as GameInstance).shapes()) seen.solid.add(`${step} ${JSON.stringify(shape)}`);
     const r = createRecordingRenderer(module.meta.view);
@@ -86,7 +94,6 @@ it.each(CASES)('draws its obstacles, all that floats on them and what they do un
       if (OWN_FLOATS.includes(kind)) more(all, pictures(data, lane, changed(real!, without(item))), `its own drawing of what floats, ${i}`);
     });
     if (!WATCHES.includes(kind)) continue;
-    const column = lane.trap!.cells[0]?.column ?? 4;
-    more(pictures(data, lane, undefined, column), pictures(data, lane, changed(real!, alone), column), 'the hero who stands on it');
+    more(pictures(data, lane, undefined, true), pictures(data, lane, changed(real!, alone), true), 'the hero who stands on it');
   }
 });
