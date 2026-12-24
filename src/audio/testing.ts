@@ -24,6 +24,8 @@ class Param {
   linearRampToValueAtTime(value: number, time: number) { this.add('line', value, time); }
   setTargetAtTime(value: number, time: number, constant: number) { this.add('target', value, time, constant); }
   cancelScheduledValues(time: number) { this.events = this.events.filter((event) => event.time < time); }
+  /** True once something was planned: its value is then not that of the start. */
+  get moves() { return this.events.length > 0; }
   /** True when the value may turn or jump between these two times. */
   changes(from: number, to: number) { return this.events.some(({ time }) => time >= from && time <= to); }
   at(time: number): number {
@@ -164,6 +166,8 @@ class Source extends Node {
   readonly playbackRate = new Param(1);
   startsAt = Infinity;
   stopsAt = Infinity;
+  /** Where it is in its samples, for a speed that changes. */
+  private along = 0;
   start(at = 0) {
     if (this.startsAt !== Infinity) throw new Error('Started twice');
     this.startsAt = at;
@@ -181,11 +185,12 @@ class Source extends Node {
     const rate = this.context.sampleRate;
     if ((frame + BLOCK) / rate <= this.startsAt || frame / rate >= this.endsAt) return NOTHING;
     const { data, sampleRate } = this.buffer!;
-    const speed = (sampleRate * this.playbackRate.value) / this.context.sampleRate;
+    const moves = this.playbackRate.moves;
+    const speed = (sampleRate * this.playbackRate.at(frame / this.context.sampleRate)) / this.context.sampleRate;
     for (let i = 0; i < BLOCK; i++) {
       const time = (frame + i) / this.context.sampleRate;
       if (time < this.startsAt || time >= this.stopsAt) continue;
-      let place = (time - this.startsAt) * this.context.sampleRate * speed;
+      let place = moves ? (this.along += speed) : (time - this.startsAt) * this.context.sampleRate * speed;
       if (this.loop) place %= data.length;
       const low = Math.floor(place);
       if (low >= data.length) continue;

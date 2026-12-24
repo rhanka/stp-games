@@ -27,9 +27,21 @@ export interface Voice {
   readonly yields?: boolean;
 }
 
+/** Seconds that a held sound waits for news before it dies away, and those before it stops for good. */
+const NEWS = { wait: 0.3, end: 1.2 };
+
+/** A sound that goes round for as long as somebody says how it is. */
+export interface Held {
+  /** From now on, and for a short time: say it again before that. */
+  set(level: number, rate: number): void;
+  /** It has stopped, or its group has. */
+  readonly over: boolean;
+}
+
 /** A group of voices that stops as one. */
 export interface Take {
   play(voice: Voice): void;
+  hold(buffer: AudioBuffer): Held;
   /** Lowers the voices that yield to this share of their level, at once, then lets them come back in a fifth of a second. */
   push(at: number, share: number): void;
   /** Fades from `at`, and is silent `seconds` later: what was planned after that is never heard. Nothing more can be played in it. */
@@ -141,6 +153,16 @@ export function createMixer(context: BaseAudioContext): Mixer {
       close();
     };
 
+    const keep = (source: AudioBufferSourceNode, gain: GainNode) => {
+      sources.set(source, gain);
+      source.onended = () => {
+        sources.delete(source);
+        source.disconnect();
+        gain.disconnect();
+        close();
+      };
+    };
+
     const take: Take = {
       play({ buffer, at, level, rate, pan = 0, length, release = 0.05, held, yields }) {
         if (closing || count() >= MAX_VOICES) return;
@@ -165,12 +187,33 @@ export function createMixer(context: BaseAudioContext): Mixer {
           gain.gain.linearRampToValueAtTime(0, end + release);
           source.stop(end + release + 0.01);
         }
-        sources.set(source, gain);
-        source.onended = () => {
-          sources.delete(source);
-          source.disconnect();
-          gain.disconnect();
-          close();
+        keep(source, gain);
+      },
+      hold(buffer) {
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        const gain = context.createGain();
+        gain.gain.value = 0;
+        source.connect(gain);
+        gain.connect(gate);
+        source.start(context.currentTime);
+        keep(source, gain);
+        return {
+          set(level, rate) {
+            if (closing) return;
+            const now = context.currentTime;
+            for (const [param, value] of [[gain.gain, level], [source.playbackRate, rate]] as const) {
+              param.cancelScheduledValues(now);
+              param.setTargetAtTime(value, now, 0.05);
+            }
+            // The page may be frozen, or the round over: it ends without being told.
+            gain.gain.setTargetAtTime(0, now + NEWS.wait, 0.08);
+            source.stop(now + NEWS.end);
+          },
+          get over() {
+            return closing || !sources.has(source);
+          },
         };
       },
       push(at, share) {

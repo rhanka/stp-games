@@ -1,5 +1,5 @@
 /** Plays music and effects that it is given: worlds, one at a time, and short sounds over them. */
-import { createMixer, CUT, PAUSE } from './mixer';
+import { createMixer, CUT, type Held, PAUSE } from './mixer';
 import { createPlayer, notesOf, type Player } from './player';
 import { createSamples, type Effect, inSlices } from './samples';
 import { type Figure, tonicOf, type World } from './score';
@@ -11,14 +11,16 @@ export type { Figure, World } from './score';
 export type Ending = 'win' | 'end';
 
 /** What an engine can play. The effects are made in the order of their table. */
-export interface Sounds<Name extends string, Id extends string> {
+export interface Sounds<Name extends string, Id extends string, Long extends string = never> {
   readonly effects: Readonly<Record<Name | Ending, Effect>>;
+  /** Those that last: samples that go round, without beginning or end. They are made when a game first asks for one. */
+  readonly held?: Readonly<Record<Long, Effect>>;
   /** Gives a world when a round opens it: at hand, or in a file of its own that is still to be loaded. */
   readonly worlds: (id: Id) => World | Promise<World>;
 }
 
-/** `Name` is one of its effects, `Id` one of its worlds. */
-export interface Engine<Name extends string = string, Id extends string = string> {
+/** `Name` is one of its effects, `Id` one of its worlds, `Long` one of the sounds that last. */
+export interface Engine<Name extends string = string, Id extends string = string, Long extends string = string> {
   /** Prepares the music of a world, from its beginning. It is heard once `go` is called. A world that cannot be loaded leaves the round without music, with a warning. */
   open(world: Id): void;
   /** From 0 to 1: how lively the music is. */
@@ -35,6 +37,8 @@ export interface Engine<Name extends string = string, Id extends string = string
    * made yet is left out: rounds call this inside a frame, which must not wait for its making.
    */
   effect(name: Name | Ending, after?: number): void;
+  /** How loud a sound that lasts is now, from 0 to 1, and its pitch, 1 as made. To say again and again: without news it dies away. The first calls are left out, while it is made. */
+  hold(name: Long, level: number, rate?: number): void;
   /** From 0 to 1 each. */
   setVolumes(music: number, effects: number): void;
   /** Sounds that play or wait to play. */
@@ -43,13 +47,17 @@ export interface Engine<Name extends string = string, Id extends string = string
 
 /** Seconds between two identical effects: closer ones would add up to a loud one. */
 const APART = 0.05;
+/** Seconds between two orders to a sound that lasts: the ear hears no steps. */
+const NEWS = 0.04;
 /** An effect that comes back again and again gets softer, down to this part of its level, and is itself again after some seconds. */
 const TIRED = 0.35;
 const REST = 1.2;
 
-export function createEngine<Name extends string, Id extends string>(context: BaseAudioContext, { effects, worlds }: Sounds<Name, Id>): Engine<Name, Id> {
+export function createEngine<Name extends string, Id extends string, Long extends string = never>(context: BaseAudioContext, { effects, held, worlds }: Sounds<Name, Id, Long>): Engine<Name, Id, Long> {
   const mixer = createMixer(context);
-  const samples = createSamples(context, effects);
+  const samples = createSamples<Name | Ending | Long>(context, { ...effects, ...held! });
+  const holding = new Map<Long, { voice: Held; at: number }>();
+  let asked = false; // for the sounds that last
   const latest = new Map<Name | Ending, { at: number; heat: number; count: number }>();
   let player: Player | null = null;
   let opening: object | null = null; // the last call of `open`, while its sounds are being made
@@ -137,6 +145,24 @@ export function createEngine<Name extends string, Id extends string>(context: Ba
     },
     close: leave,
     effect,
+    hold(name, level, rate = 1) {
+      if (!asked) {
+        asked = true;
+        void inSlices((function* () {
+          for (const one of Object.keys(held!) as Long[]) yield samples.makeEffect(one);
+        })(), () => true);
+      }
+      const buffer = samples.effect(name);
+      const now = context.currentTime;
+      let one = holding.get(name);
+      if (!one || one.voice.over) {
+        if (!buffer || level <= 0) return;
+        holding.set(name, (one = { voice: mixer.effects.hold(buffer), at: -Infinity }));
+      }
+      if (now - one.at < NEWS) return;
+      one.at = now;
+      one.voice.set(Math.min(1, Math.max(0, level)) * held![name].level, rate);
+    },
     setVolumes: mixer.setVolumes,
     get voices() {
       return mixer.voices;

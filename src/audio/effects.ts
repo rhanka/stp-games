@@ -124,6 +124,14 @@ export const EFFECTS: Readonly<Record<EffectName, Effect>> = {
       addRoom(out, 0.2, 0.6);
     }),
   },
+  // Something heavy comes down on its springs.
+  thud: {
+    level: 0.4,
+    make: sound(0.3, (out) => {
+      addGlide(out, 210, 74, 0.04, 1, 0.22);
+      addNoise(out, { level: 0.7, decay: 0.12, low: 150, high: 1100 });
+    }),
+  },
   // Something large and soft is pushed back into the water.
   splash: {
     level: 0.34,

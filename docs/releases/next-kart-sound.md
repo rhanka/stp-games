@@ -1,0 +1,3 @@
+What changes: Gomme brûlée can be heard. The motor rises with the speed, with a voice for each machine, and goes back behind the music when the speed is steady; the tyres are heard in a slide, a higher note says each of its three stages, a boost has its wind, and a jump and a landing have a sound. Once the race has started, the lap takes the place of the name of the game at the top, and its own message goes.
+To hear in the browser: one lap with Music and Effects on, a long slide let go at the second note, the jump in Paris; then a pause, which is silent at once; then with Effects off, where only the music stays.
+Saved data: nothing changes. The races, the times and the ghosts are the same to the last digit.
