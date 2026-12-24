@@ -1,11 +1,12 @@
 /**
  * The four screens, as tables of characters: 16 columns, 20 rows, one metre each. One stands on the top of a row.
  *
- *   =  ledge                  \ /  a run of them goes down, or up, by one row from its first column to its last
+ *   =  ledge                  /  goes up by one row, to the right
  *   t  gangway that an arm can hold tilted
- *   H  ladder                 S  start, beside a lamp that is already lit      *  lamp of a storey, to be lit
- *   w  where a wave rises     ^ v  lift that goes up, or down, all the time    < - >  way of the lift that swings
- *   r  top of a rope that swings          M  mirror       L  the great lamp    o  flask of oil
+ *   H  ladder, whose first row is in the ledge that it leads to
+ *   S  start                    F  lamp that burns already       *  lamp of a storey, to be lit      M  the same, a mirror
+ *   w  where a wave rises     ^ v  lift that goes up, or down, all the time   < - >  way of the lift that swings
+ *   r  top of a rope that swings            L  the great lamp                 o  flask of oil
  */
 export interface Arm {
   /** `sweep` crosses a ledge, `wind` closes a ladder, `tilt` holds a gangway. */
@@ -15,10 +16,13 @@ export interface Arm {
   /** Row of its ledge, or of the ledge under its ladder. */
   readonly row: number;
   readonly columns: readonly [number, number];
+  /** Of the lamp that sends it away once lit, from the lowest. */
+  readonly lamp: number;
 }
 export interface Screen {
   readonly id: 'scaffold' | 'stair' | 'crane' | 'lantern';
   readonly rows: readonly string[];
+  /** Eight of them, always. */
   readonly arms: readonly Arm[];
   /** Leaving by one side comes back by the other: the way goes behind the tower. */
   readonly round?: true;
@@ -27,12 +31,16 @@ export interface Screen {
   /** Row that the crest of a wave reaches. */
   readonly crest: number;
 }
+export interface Spot { readonly column: number; readonly row: number }
 
 export const COLUMNS = 16;
 export const ROWS = 20;
 
+const arm = (kind: Arm['kind'], from: Arm['from'], row: number, first: number, last: number, lamp: number): Arm => ({ kind, from, row, columns: [first, last], lamp });
+
 export const SCREENS: readonly Screen[] = [
   {
+    // It teaches: a jump and a ladder, then the flame, then the first arm.
     id: 'scaffold',
     gust: 2,
     crest: 11,
@@ -40,33 +48,33 @@ export const SCREENS: readonly Screen[] = [
       '................',
       '................',
       '..o..........*..',
-      '..====..======..',
+      '..=H==..===H==..',
       '...H.......H....',
       '...H.......H....',
       '...H.......H..*.',
-      '======tttt======',
+      '=H====tttt===H==',
       '.H...........H..',
       '.H...........H..',
       '.H......*....H.o',
-      '======..========',
+      '====H=..==H=====',
       '....H.....H.....',
       '....H.....H.....',
-      '....H..*..H.....',
-      '.........*......',
-      '...H........H...',
-      '...H........H...',
-      '...H...S....H...',
-      '.........*......',
+      '....H..F..H.....',
+      '..==========H=..',
+      '............H...',
+      '............H...',
+      '.S..........H...',
+      '======..======ww',
     ],
     arms: [
-      { kind: 'sweep', from: 'left', row: 15, columns: [2, 6] },
-      { kind: 'wind', from: 'right', row: 19, columns: [12, 12] },
-      { kind: 'wind', from: 'left', row: 15, columns: [4, 4] },
-      { kind: 'sweep', from: 'right', row: 11, columns: [10, 15] },
-      { kind: 'wind', from: 'left', row: 11, columns: [1, 1] },
-      { kind: 'wind', from: 'right', row: 11, columns: [13, 13] },
-      { kind: 'tilt', from: 'window', row: 7, columns: [6, 9] },
-      { kind: 'wind', from: 'right', row: 7, columns: [11, 11] },
+      arm('sweep', 'right', 11, 10, 15, 0),
+      arm('wind', 'left', 15, 4, 4, 0),
+      arm('wind', 'left', 11, 1, 1, 1),
+      arm('wind', 'right', 11, 13, 13, 1),
+      arm('sweep', 'left', 7, 0, 5, 1),
+      arm('tilt', 'window', 7, 6, 9, 1),
+      arm('wind', 'right', 7, 11, 11, 2),
+      arm('sweep', 'right', 3, 8, 13, 2),
     ],
   },
   {
@@ -79,31 +87,32 @@ export const SCREENS: readonly Screen[] = [
       '................',
       '................',
       '.........*......',
-      '////========....',
-      '............////',
-      '.o..*...////...H',
-      '....////.......H',
-      '////..H........H',
-      '......H.....////',
-      '......H.////....',
-      '....////.....*..',
-      '////............',
-      '..H.........////',
-      '..H..*..////....',
-      '..H.////........',
-      '////.........o..',
-      '............////',
-      '.S......////....',
-      '========......ww',
+      '.o./========....',
+      '===............/',
+      '.........../=H=.',
+      '....*../===..H..',
+      '.../=H=......H..',
+      '===..H.......H./',
+      '.....H...../===.',
+      '.....H./===.....',
+      '..*/===.......o.',
+      '=H=............/',
+      '.H........./===.',
+      '.H..*../===.....',
+      '.H./===.........',
+      '===......o...../',
+      '.SF......../===.',
+      '===========..www',
     ],
     arms: [
-      { kind: 'sweep', from: 'window', row: 17, columns: [10, 14] },
-      { kind: 'wind', from: 'window', row: 16, columns: [2, 2] },
-      { kind: 'sweep', from: 'window', row: 13, columns: [9, 13] },
-      { kind: 'wind', from: 'window', row: 11, columns: [6, 6] },
-      { kind: 'sweep', from: 'window', row: 7, columns: [2, 6] },
-      { kind: 'wind', from: 'window', row: 9, columns: [15, 15] },
-      { kind: 'sweep', from: 'window', row: 5, columns: [10, 14] },
+      arm('sweep', 'window', 18, 12, 14, 0),
+      arm('wind', 'window', 17, 1, 1, 1),
+      arm('sweep', 'window', 15, 8, 10, 1),
+      arm('wind', 'window', 12, 5, 5, 2),
+      arm('sweep', 'window', 11, 8, 10, 2),
+      arm('wind', 'window', 10, 13, 13, 3),
+      arm('sweep', 'window', 6, 12, 14, 3),
+      arm('sweep', 'window', 5, 0, 2, 3),
     ],
   },
   {
@@ -114,30 +123,33 @@ export const SCREENS: readonly Screen[] = [
       '................',
       '................',
       '.*.........vv...',
-      '=====.r.........',
+      '=H===.r.........',
       '.H............o.',
       '.H..............',
       '.H..<------>..*.',
-      '===..........===',
+      '===..........==H',
       '...............H',
-      '.o.....*.......H',
-      '====...........H',
+      '.o.............H',
+      '====...*.......H',
       '.......===.....H',
       '..............==',
       '................',
       '.......===......',
       '................',
       '................',
-      '.S..............',
+      '.SF.............',
       '====..........==',
       '....^^.www......',
     ],
     arms: [
-      { kind: 'sweep', from: 'left', row: 10, columns: [0, 3] },
-      { kind: 'sweep', from: 'window', row: 11, columns: [7, 9] },
-      { kind: 'wind', from: 'right', row: 12, columns: [15, 15] },
-      { kind: 'sweep', from: 'right', row: 7, columns: [13, 15] },
-      { kind: 'wind', from: 'left', row: 7, columns: [1, 1] },
+      arm('sweep', 'left', 10, 0, 3, 0),
+      arm('sweep', 'window', 14, 7, 9, 0),
+      arm('sweep', 'window', 11, 7, 9, 0),
+      arm('sweep', 'right', 12, 14, 15, 1),
+      arm('sweep', 'right', 7, 13, 15, 1),
+      arm('sweep', 'left', 7, 0, 2, 2),
+      arm('wind', 'left', 7, 1, 1, 2),
+      arm('sweep', 'left', 3, 0, 4, 2),
     ],
   },
   {
@@ -149,32 +161,39 @@ export const SCREENS: readonly Screen[] = [
       '................',
       '................',
       '.M............o.',
-      '=====......=====',
+      '==H==......==H==',
       '..H..........H..',
       '..H..........H..',
       '..H.........MH..',
-      '..====tttt====..',
+      '..==H=tttt=H==..',
       '....H......H....',
       '....H......H....',
       'M...H......H..o.',
-      '=====......=====',
+      '===H=......=H===',
       '...H........H...',
       '...H........H...',
       '...H...o....HM..',
-      '.........*......',
+      '..==H======H==..',
       '....H......H....',
-      '....H.S....H....',
-      '.........*......',
+      '....H.SF...H....',
+      'ww============ww',
     ],
     arms: [
-      { kind: 'sweep', from: 'left', row: 16, columns: [2, 7] },
-      { kind: 'sweep', from: 'right', row: 16, columns: [8, 13] },
-      { kind: 'wind', from: 'left', row: 16, columns: [3, 3] },
-      { kind: 'wind', from: 'right', row: 16, columns: [12, 12] },
-      { kind: 'sweep', from: 'left', row: 12, columns: [0, 4] },
-      { kind: 'wind', from: 'right', row: 12, columns: [11, 11] },
-      { kind: 'tilt', from: 'window', row: 8, columns: [6, 9] },
-      { kind: 'wind', from: 'left', row: 8, columns: [2, 2] },
+      arm('sweep', 'left', 16, 2, 7, 0),
+      arm('sweep', 'right', 16, 8, 13, 0),
+      arm('wind', 'left', 16, 3, 3, 1),
+      arm('wind', 'right', 16, 12, 12, 1),
+      arm('sweep', 'left', 12, 0, 4, 1),
+      arm('wind', 'right', 12, 11, 11, 2),
+      arm('tilt', 'window', 8, 6, 9, 2),
+      arm('wind', 'left', 8, 2, 2, 3),
     ],
   },
 ];
+
+/** Every place of one of these signs, from the lowest row, from the left. */
+export function spots({ rows }: Screen, signs: string): Spot[] {
+  const found: Spot[] = [];
+  for (let row = ROWS - 1; row >= 0; row--) for (let column = 0; column < COLUMNS; column++) if (signs.includes(rows[row][column])) found.push({ column, row });
+  return found;
+}

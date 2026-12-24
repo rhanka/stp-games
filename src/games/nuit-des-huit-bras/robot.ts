@@ -1,0 +1,137 @@
+/** Plays the game as a hand does: it looks at what is seen, some time ago, and asks for what a thumb can ask. For the tests alone. */
+import { type Input, placeMover } from '../../platform';
+import { floorUnder, sweepAt } from './reach';
+import { COLUMNS, ROWS } from './screens';
+import type { World } from './world';
+
+/** `go`: runs to x. `jump`: runs from `at` to `x` and jumps at `at`. `climb`: the ladder of a column. `ride`: waits for a mover, gets on it, and off at a height. `wait`: until the wave takes it up. */
+export type Task =
+  | { readonly go: number }
+  | { readonly jump: number; readonly to: number }
+  | { readonly climb: number }
+  | { readonly board: number; readonly from: number; readonly low: number; readonly high: number }
+  | { readonly leave: number; readonly low: number; readonly high: number };
+/** Seconds before it sees something, and how much too late it jumps, in metres. */
+export interface Hand { readonly late: number; readonly miss: number }
+export const GOOD: Hand = { late: 0.12, miss: 0 };
+/** Somebody of seven, the first time. */
+export const SLOW: Hand = { late: 0.4, miss: 0.12 };
+
+const go = (x: number): Task => ({ go: x });
+const jump = (at: number, to: number): Task => ({ jump: at, to });
+const climb = (column: number): Task => ({ climb: column });
+/** The way of each screen, by lamp: what to do to reach it from the last one. */
+export const WAYS: readonly (readonly (readonly Task[])[])[] = [
+  [
+    [jump(5.6, 8.4), climb(12), go(7.5), climb(4), jump(5.6, 6.4), go(8.5)],
+    [climb(13), go(14.5)],
+    [climb(11), go(13.5)],
+  ],
+  [
+    [go(17), go(4.5)],
+    [go(1.5), climb(1), go(2.5)],
+    [go(5.5), climb(5), go(4.5)],
+    [go(17), go(9.5)],
+  ],
+  [
+    [{ board: 0, from: 3.4, low: 17.2, high: 19 }, { leave: 7.6, low: 9.4, high: 10.95 }, go(7.5)],
+    [{ board: 1, from: 9.5, low: 10.2, high: 12 }, { leave: 14.4, low: 9, high: 12 }, climb(15), go(14.5)],
+    [{ board: 2, from: 13.4, low: 0, high: 20 }, { leave: 2.4, low: 0, high: 20 }, climb(1), go(1.5)],
+  ],
+  [
+    [climb(11), go(13.5)],
+    [climb(3), go(0.5)],
+    [climb(4), go(12.5)],
+    [climb(2), go(1.5)],
+  ],
+];
+
+export interface Robot { ask(world: World): Input; readonly task: Task | undefined }
+
+export function createRobot(hand: Hand): Robot {
+  /** What it saw, so many steps ago. */
+  const seen: { dodge: boolean; shut: boolean }[] = [];
+  let [goal, at, lives, held, stuck] = [-1, 0, -1, 0, 0];
+  let task: Task | undefined;
+  return {
+    get task() { return task; },
+    ask(world) {
+      const { keeper, place, lit, arms, state, index } = world;
+      const { hero } = state;
+      const next = lit.indexOf(false);
+      if (next < 0) return { x: 0 };
+      if (next !== goal || lives !== world.lives) [goal, at, lives, stuck] = [next, 0, world.lives, 0];
+      // Without a flame, or thrown to another storey: it looks for its way again.
+      const way = WAYS[index][next];
+      task = way[at];
+      const feet = keeper.y;
+
+      let dodge = false;
+      for (const one of arms.states) if (one.phase === 'act' && one.arm.kind === 'sweep' && Math.abs(floorUnder(place, one.arm.row, hero.x) - feet) < 0.7) {
+        const [now, dt] = [sweepAt(one), 0.24];
+        const speed = ((one.arm.columns[1] - one.arm.columns[0] + 1.8) / one.lasts) * (one.arm.from === 'right' ? -1 : 1);
+        if (Math.abs(now + speed * dt - hero.x - hero.vx * dt) < 0.7 + hand.miss) dodge = true;
+      }
+      for (const { x, y, vx } of state.things) if (Math.abs(y - hero.y) < 1.4 && Math.abs(x + vx * 0.24 - hero.x - hero.vx * 0.24) < 0.75 + hand.miss) dodge = true;
+      const column = task && 'climb' in task ? task.climb : -1;
+      const ladder = place.ladders.find((one) => one.column === column && Math.abs(one.bottom - feet) < 5);
+      const shut = arms.states.some(({ arm, phase }) => arm.kind === 'wind' && arm.columns[0] === column && arm.row === ladder?.row && (phase === 'act' || phase === 'sign'));
+      seen.push({ dodge, shut });
+      const known = seen.length > hand.late * 60 ? seen.shift()! : { dodge: false, shut: false };
+      if (held > 0) held--;
+      if (known.dodge && hero.ground) held = 12;
+      if (!task) return { x: 0, jump: held > 0 };
+
+      let [x, up, press] = [0, false, held > 0];
+      const towards = (to: number, near = 0.12) => (Math.abs(to - hero.x) < near ? 0 : Math.sign(to - hero.x) * Math.min(1, Math.abs(to - hero.x) * 2.5));
+      const done = () => { at++; stuck = 0; };
+      stuck++;
+      if ('go' in task) {
+        x = towards(task.go);
+        if (x === 0) done();
+        // Past the edge, it goes on behind the tower.
+        if (task.go > COLUMNS - 0.6 && hero.x < 2) done();
+      } else if ('jump' in task) {
+        const side = Math.sign(task.to - task.jump);
+        x = side;
+        if ((hero.x - task.jump - hand.miss * side) * side > 0 && (hero.x - task.to) * side < 0 && (hero.ground || !hero.held || hero.vy > 0)) press = true;
+        if ((hero.x - task.to) * side >= 0 && hero.ground) done();
+      } else if ('climb' in task) {
+        if (!ladder) x = towards(task.climb + 0.5);
+        else if (hero.mode === 'ladder') up = true;
+        else if (feet < ladder.top + 0.1) done();
+        else if (known.shut) x = towards(ladder.x + (ladder.x < 8 ? 1.1 : -1.1), 0.3);
+        else {
+          x = towards(ladder.x, 0.3);
+          up = x === 0;
+        }
+      } else if ('board' in task) {
+        const one = place.level.movers![task.board];
+        x = towards(task.from);
+        const lift = boxOf(world, task.board);
+        const side = Math.sign(lift.x + one.w / 2 - task.from);
+        const ready = lift.y > task.low && lift.y < task.high && Math.abs(lift.x + one.w / 2 - task.from) < 2.6;
+        if (hero.rider === task.board) done();
+        else if (ready || !hero.ground) [x, press] = [side, hero.ground ? ready : hero.vy > 0];
+      } else {
+        const { leave, low, high } = task;
+        const side = Math.sign(leave - hero.x);
+        const lift = hero.rider >= 0 ? boxOf(world, hero.rider) : null;
+        const reach = lift ? Math.abs(leave - lift.x - 1) : 0;
+        if (lift && feet > low && feet < high && reach < 3.6) [x, press] = [side, Math.abs(hero.x - lift.x - 1) > 0.5];
+        else if (!hero.ground) [x, press] = [side, hero.vy > 0];
+        else if (!lift) done();
+      }
+      // Thrown to another storey, or put back: the way from there begins again.
+      if (stuck > 60 * 14) [at, stuck] = [0, 0];
+      return { x, up, jump: press };
+    },
+  };
+}
+
+function boxOf({ place, state }: World, i: number): { x: number; y: number } {
+  const mover = place.level.movers![i];
+  const out = [0, 0, 0, 0, 0];
+  placeMover(mover, state.steps, out);
+  return { x: out[0], y: ROWS - out[1] - out[3] };
+}

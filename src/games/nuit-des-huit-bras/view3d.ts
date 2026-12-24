@@ -1,0 +1,550 @@
+/** The scene: played from the side, with the depth, the light and the rain. x to the right, y up, z to the player; row 20 of the table is at y = 0. */
+import { withAlpha } from '../../gl/color';
+import type { Color } from '../../gl/types';
+import { bake } from '../../gl3d/bake';
+import { createPerspectiveCamera, type CameraRig } from '../../gl3d/camera';
+import type { Mood } from '../../gl3d/moods';
+import { lathe, type Mesh } from '../../gl3d/shapes';
+import { lump, tube } from '../../gl3d/surfaces';
+import type { Lamp, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
+import type { ArmState } from './arms';
+import { AFAR, beamOf, isAfar } from './beam';
+import { INK } from './flat';
+import type { Frame } from './frame';
+import type { Ledge, Place } from './place';
+import { createReach, floorUnder, JOINTS, reachOf } from './reach';
+import { leanOf } from './rules';
+import { COLUMNS, ROWS } from './screens';
+import { placeMover, wayOf } from '../../platform';
+import { FLOAT_RADIUS, SEA, type World } from './world';
+
+const X = (x: number) => x - COLUMNS / 2;
+const Y = (y: number) => ROWS - y;
+const FOV = (34 * Math.PI) / 180;
+const PITCH = 0.07;
+const [RED_STONE, WINDOW, DARK, WET]: Color[] = [[0.42, 0.2, 0.2, 1], [0.05, 0.08, 0.13, 1], [0.03, 0.05, 0.08, 1], [0.1, 0.15, 0.2, 1]];
+const PLANKS: Color[] = [0.94, 1, 1.06].map((k) => [INK.ledge[0] * k, INK.ledge[1] * k, INK.ledge[2] * k, 1]);
+const WALL: Color = [0.3, 0.42, 0.52, 1];
+
+/** Night of storm: a cold moon through the clouds, and the lamps do the rest. */
+const NIGHT: Mood = {
+  key: { direction: [-0.45, 0.62, 0.62], color: [0.92, 1.12, 1.42], soft: 0.12 },
+  shadow: 0.8,
+  sky: [0.34, 0.45, 0.62],
+  bounce: [0.12, 0.2, 0.26],
+  rim: { direction: [0.6, 0.45, -0.66], color: [0.9, 1.3, 1.9] },
+  window: { direction: [-0.3, 0.6, 0.72], outer: 0.93, inner: 0.985, color: [0.8, 1.1, 1.6] },
+  occlusion: { radius: 0.6, strength: 0.8 },
+  haze: { color: [0.05, 0.1, 0.16], density: 0.02, start: 44, most: 0.85, sun: [0, 0, 0] },
+  exposure: 1.06, saturation: 1.08, vignette: 0.32, shine: 0,
+  backdrop: { top: [0.008, 0.016, 0.034], middle: [0.03, 0.065, 0.105], bottom: [0.012, 0.045, 0.065], horizon: 0.5, glow: { x: 0.2, y: 0.16, radius: 0.2, color: [0.12, 0.2, 0.3] } },
+};
+
+/** The lighthouse from the sea: a scene of its own, for the last picture. */
+const AWAY: SceneLook = { mood: NIGHT, whole: true, set: 'afar', stage: { min: [-8, -1, -8], max: [8, 20, 8] }, lamps: [{ at: [0, 13.4, 1.5], color: [3, 1.9, 0.9], reach: 6 }, { at: [0, 5, 4], color: [1.6, 0.95, 0.4], reach: 5 }] };
+
+export interface Scene {
+  fit(frame: Frame): void;
+  draw(r3: Renderer3D, world: World, frame: Frame): void;
+}
+
+let meshes: { rock: Mesh; coat: Mesh; hat: Mesh; drop: Mesh; glass: Mesh } | null = null;
+const meshOf = () => (meshes ??= {
+  rock: lump(7, 12, 0.22),
+  coat: lathe([[0, 0], [0.34, 0], [0.35, 0.05], [0.27, 0.42], [0.17, 0.62], [0, 0.66]], 14),
+  hat: lathe([[0, 0], [0.46, -0.05], [0.47, 0], [0.29, 0.07], [0.27, 0.2], [0.17, 0.32], [0, 0.35]], 16),
+  drop: lathe([[0, 0], [0.09, 0.09], [0.07, 0.19], [0, 0.36]], 8),
+  glass: lathe([[0, -0.2], [0.16, -0.18], [0.19, 0], [0.16, 0.18], [0, 0.2]], 10),
+});
+
+/** A limb between two points. */
+function bone(r3: Renderer3D, ax: number, ay: number, az: number, bx: number, by: number, bz: number, radius: number, color: Color) {
+  const [dx, dy, dz] = [bx - ax, by - ay, bz - az];
+  const long = Math.hypot(dx, dy, dz);
+  if (long < 1e-3) return;
+  r3.push();
+  r3.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+  r3.rotateY(Math.atan2(dx, dz));
+  r3.rotateX(Math.acos(Math.max(-1, Math.min(1, dy / long))));
+  r3.cylinder(0, 0, 0, radius, long, color);
+  r3.pop();
+}
+
+function plankway(r3: Renderer3D, { left, right, from, to }: Ledge, lean = 0) {
+  const [y0, y1] = [Y(from - lean), Y(to + lean)];
+  const wide = right - left;
+  r3.push();
+  r3.translate(X((left + right) / 2), (y0 + y1) / 2, 0);
+  r3.rotateZ(Math.atan2(y1 - y0, wide));
+  const long = Math.hypot(wide, y1 - y0);
+  r3.material('wood', left * 7 + from);
+  // Boards side by side, then a beam in front with a pale edge: the line where one stands.
+  for (let i = 0; i < 3; i++) r3.box(0, -0.07 - (i % 2) * 0.012, -0.85 + i * 0.56, long - (i % 2) * 0.1, 0.12, 0.53, PLANKS[(i + left) % 3]);
+  r3.box(0, -0.17, 0.58, long, 0.24, 0.14, PLANKS[0]);
+  r3.glow(0.1);
+  r3.box(0, -0.018, 0.6, long, 0.05, 0.16, INK.ledgeEdge, 0);
+  r3.glow(0);
+  r3.material('rubber');
+  for (let x = -long / 2 + 0.35; x < long / 2; x += 1.9) r3.box(x, -0.16, 0.66, 0.1, 0.3, 0.06, INK.rope);
+  r3.pop();
+}
+
+function ladderway(r3: Renderer3D, x: number, top: number, bottom: number) {
+  r3.material('wood', x);
+  for (const side of [-0.32, 0.32]) r3.box(X(x) + side, (Y(top) + Y(bottom)) / 2 + 0.2, 0.82, 0.09, bottom - top + 0.4, 0.1, INK.ladder);
+  for (let y = top + 0.25; y < bottom; y += 0.45) r3.box(X(x), Y(y), 0.82, 0.62, 0.075, 0.075, INK.ladder);
+}
+
+function tower(r3: Renderer3D, place: Place) {
+  const { id } = place.screen;
+  const [centre, radius] = id === 'crane' ? [-2.6, 4] : id === 'scaffold' ? [0, 5] : [0, 8.4];
+  const back = -radius - 1.15;
+  const wall = lathe([[radius + 0.5, -6], [radius + 0.12, 0], [radius - 0.18, ROWS + 7]], 40);
+  r3.material('stone', 3);
+  r3.mesh(wall, centre, 0, back, WALL);
+  for (const [y, high] of [[3, 2.6], [11, 2.6], [19, 2.6]]) r3.mesh(lathe([[radius + 0.1 - y * 0.012, 0], [radius + 0.1 - (y + high) * 0.012, high]], 40), centre, y, back, RED_STONE);
+  // Windows, deep in the wall: the arms come through some of them.
+  for (let y = 2.4; y < ROWS; y += 4) for (const turn of [-0.5, 0, 0.5]) {
+    r3.push();
+    r3.translate(centre, y + (turn === 0 ? 0.3 : 0), back);
+    r3.rotateY(turn);
+    r3.material('stone', y);
+    r3.box(0, 0.1, radius + 0.06, 1.3, 2, 0.3, WET, 0.08);
+    r3.material('ceramic');
+    r3.box(0, 0.1, radius + 0.16, 0.9, 1.6, 0.2, WINDOW, 0.05);
+    r3.box(0, 0.1, radius + 0.27, 0.07, 1.6, 0.04, WET);
+    r3.box(0, 0.1, radius + 0.27, 0.9, 0.07, 0.04, WET);
+    r3.pop();
+  }
+  // The rocks at its foot.
+  const { rock } = meshOf();
+  r3.material('stone', 9);
+  for (const [x, z, size] of [[-8, -6, 3], [8.5, -7, 3.6], [-11, -9, 2.4], [12, -4, 2], [-5, -3, 1.4], [6, -2.4, 1.2]]) {
+    r3.push();
+    r3.translate(x, -1.6, z);
+    r3.scale(size, size * 0.7, size);
+    r3.mesh(rock, 0, 0, 0, WET);
+    r3.pop();
+  }
+}
+
+/** The arms at rest, round the tower: from the first picture, it is held. */
+function sleepers(r3: Renderer3D, place: Place) {
+  const { id } = place.screen;
+  const [centre, radius] = id === 'crane' ? [-2.6, 4] : id === 'scaffold' ? [0, 5] : [0, 8.4];
+  r3.material('skin');
+  for (const [low, high, side, thick] of [[-1, 7, 1, 0.62], [5, 14, -1, 0.55], [11, 21, 1, 0.48]]) {
+    const line: Vec3[] = [];
+    const sizes: number[] = [];
+    for (let i = 0; i <= 26; i++) {
+      const t = i / 26;
+      const turn = side * (-1.7 + 3.1 * t);
+      line.push([centre + Math.sin(turn) * (radius + 0.35), low + (high - low) * t, -radius - 1.15 + Math.cos(turn) * (radius + 0.35) - 0.1]);
+      sizes.push(thick * (1 - 0.8 * t));
+    }
+    r3.mesh(tube(line, sizes, 10), 0, 0, 0, [INK.arm[0] * 0.55, INK.arm[1] * 0.5, INK.arm[2] * 0.62, 1]);
+  }
+}
+
+function crane(r3: Renderer3D) {
+  r3.material('wood', 5);
+  for (const x of [5.3, 7.2]) r3.box(x, 9, -1.7, 0.28, 24, 0.28, INK.iron);
+  for (let y = -1; y < 20; y += 2) for (const side of [-1, 1]) bone(r3, 6.25 - side * 0.95, y, -1.7, 6.25 + side * 0.95, y + 2, -1.7, 0.06, INK.iron);
+  r3.box(1.2, 20.6, -1.7, 13.4, 0.34, 0.34, INK.iron);
+  r3.box(1.2, 21.6, -1.7, 13.4, 0.2, 0.2, INK.iron);
+}
+
+function drawArm(r3: Renderer3D, reach: Float32Array) {
+  r3.push();
+  r3.material('skin');
+  for (let i = 0; i < JOINTS; i++) {
+    const k = i * 4;
+    const [x, y, z, radius] = [X(reach[k]), Y(reach[k + 1]), reach[k + 2], reach[k + 3]];
+    r3.sphere(x, y, z, radius, INK.arm);
+    if (i > 0) bone(r3, X(reach[k - 4]), Y(reach[k - 3]), reach[k - 2], x, y, z, (radius + reach[k - 1]) / 2, INK.arm);
+    if (i > 5 && i % 2 === 0) r3.sphere(x, y - radius * 0.45, z + radius * 0.72, radius * 0.4, INK.armPale);
+  }
+  r3.pop();
+}
+
+function drawKeeper(r3: Renderer3D, { keeper }: World, time: number) {
+  const { x, y, face, stance, way, safe, stun } = keeper;
+  if (safe > 0 && !r3.reducedMotion && Math.sin(time * 26) > 0.4) return;
+  const { coat, hat } = meshOf();
+  const climbs = stance === 'ladder' || stance === 'rope';
+  const swing = stance === 'ground' ? Math.sin(way * 4.2) : stance === 'air' ? 0.9 : 0;
+  const pull = climbs ? Math.sin(way * 5) * 0.16 : 0;
+  r3.shadow(X(x), Y(y) + 0.02, 0.2, 0.8, 0.6);
+  r3.push();
+  r3.translate(X(x), Y(y), climbs ? 1.15 : 0.15);
+  r3.rotateY(climbs ? Math.PI : face * 1.05);
+  if (stun > 0) r3.scale(1.1, 0.78, 1.1);
+  r3.rotateX(stance === 'ground' ? Math.min(0.14, Math.abs(keeper.vx) * 0.03) : 0);
+  r3.material('rubber');
+  for (const side of [-1, 1]) {
+    r3.push();
+    r3.translate(side * 0.14, 0.5 + side * pull, 0);
+    r3.rotateX(-side * swing * 0.75);
+    r3.cylinder(0, -0.2, 0, 0.1, 0.36, INK.boots);
+    r3.box(0, -0.42, 0.06, 0.22, 0.17, 0.36, INK.boots, 0.06);
+    r3.pop();
+  }
+  r3.material('enamel');
+  r3.mesh(coat, 0, 0.36, 0, INK.oilskin);
+  for (const side of [-1, 1]) {
+    const lift = climbs ? 2.5 + side * pull * 2 : side < 0 ? 1.15 : swing * side * 0.7;
+    r3.push();
+    r3.translate(side * 0.22, 0.9, 0);
+    r3.rotateX(-lift);
+    r3.rotateZ(side * 0.18);
+    r3.cylinder(0, -0.18, 0, 0.085, 0.38, INK.oilskin);
+    r3.sphere(0, -0.4, 0, 0.09, INK.skin);
+    r3.pop();
+  }
+  r3.material('skin');
+  r3.sphere(0, 1.16, 0.02, 0.235, INK.skin);
+  r3.sphere(0, 1.13, 0.25, 0.05, INK.skin);
+  for (const side of [-1, 1]) r3.sphere(side * 0.09, 1.2, 0.215, 0.035, DARK);
+  r3.material('enamel');
+  r3.push();
+  r3.translate(0, 1.27, 0);
+  r3.rotateX(-0.12);
+  r3.mesh(hat, 0, 0, 0, INK.oilskin);
+  r3.pop();
+  // The lantern, held out in front.
+  r3.push();
+  r3.translate(-0.2, 0.62, 0.5);
+  r3.material('brass');
+  r3.cylinder(0, 0.2, 0, 0.13, 0.05, INK.ledge);
+  r3.cylinder(0, -0.17, 0, 0.14, 0.06, INK.ledge);
+  r3.cone(0, 0.27, 0, 0.12, 0.12, INK.ledge);
+  for (const side of [-1, 1]) r3.box(side * 0.11, 0, 0, 0.025, 0.34, 0.025, INK.ledge);
+  if (keeper.flame) flame(r3, 0, -0.13, 0, 0.8, time);
+  r3.pop();
+  r3.pop();
+}
+
+function flame(r3: Renderer3D, x: number, y: number, z: number, size: number, time: number) {
+  const { drop } = meshOf();
+  const beat = r3.reducedMotion ? 1 : 1 + 0.12 * Math.sin(time * 13) + 0.06 * Math.sin(time * 29);
+  r3.push();
+  r3.translate(x, y, z);
+  r3.scale(size, size * beat, size);
+  r3.glow(1.6);
+  r3.mesh(drop, 0, 0, 0, INK.flame);
+  r3.glow(0);
+  r3.pop();
+}
+const HALO = withAlpha(INK.flame, 0.42);
+const WARM = withAlpha(INK.flame, 0.2);
+const FLOAT_LIGHT = withAlpha(INK.float, 0.3);
+const RAIN = withAlpha(INK.rain, 0.42);
+const SIGN_LIGHT = withAlpha(INK.sign, 0.5);
+
+export function createScene(): Scene {
+  let camera!: CameraRig;
+  const reach = createReach();
+  const [near, far]: [Lamp, Lamp] = [{ at: [0, 0, 3], color: [2.6, 1.5, 0.6], reach: 2.4 }, { at: [0, 0, 2], color: [2.4, 1.4, 0.6], reach: 3 }];
+  const look: SceneLook = { mood: NIGHT, whole: true, lamps: [near, far], stage: { min: [-10, -2, -4], max: [10, 24, 3] }, shadows: 0 };
+  const lightAt = (lamp: Lamp, x: number, y: number, z: number, strength: number) => {
+    const [at, color] = [lamp.at as [number, number, number], lamp.color as [number, number, number]];
+    at[0] = x; at[1] = y; at[2] = z;
+    color[0] = 2.6 * strength; color[1] = 1.45 * strength; color[2] = 0.55 * strength;
+  };
+
+  return {
+    fit({ width, height, unit }) {
+      camera = createPerspectiveCamera({ width, height }, { distance: height / unit / 2 / Math.tan(FOV / 2), fov: FOV, near: 4, far: 300, pitch: PITCH });
+    },
+    draw(r3, world, { height, unit, from }) {
+      if (isAfar(world)) return drawAfar(r3, camera, world.done - AFAR);
+      const { place, keeper, arms, lit, oil, clock } = world;
+      const time = r3.reducedMotion ? 0 : clock;
+      const { id } = place.screen;
+      camera.moveTo(0, Y(from + height / unit / 2), 0);
+      look.set = `${id}-${r3.level}`;
+      lightAt(near, X(keeper.x) + keeper.face * 0.5, Y(keeper.y) + 0.9, 1.6, keeper.flame ? 1 : 0.02);
+      // The other light is that of the lamp nearest to the keeper.
+      let best = place.first;
+      place.lamps.forEach((lamp, i) => { if (lit[i] && Math.abs(lamp.row + 1 - keeper.y) < Math.abs(best.row + 1 - keeper.y)) best = lamp; });
+      lightAt(far, X(best.column + 0.5), Y(best.row), 1.3, 1);
+      r3.begin(camera, look);
+
+      r3.still('tower', bake, (r) => { tower(r, place); sleepers(r, place); if (id === 'crane') crane(r); });
+      r3.still('ways', bake, (r) => {
+        for (const ledge of place.ledges) if (!ledge.tilts) plankway(r, ledge);
+        for (const { x, top, bottom } of place.ladders) ladderway(r, x, top, bottom);
+        if (id === 'scaffold') for (const x of [0.35, 5.6, 10.4, 15.65]) {
+          r.material('wood', x);
+          r.cylinder(X(x), 9.5, -1.02, 0.11, 23, INK.ladder);
+        }
+      });
+      for (const ledge of place.ledges) if (ledge.tilts) plankway(r3, ledge, leanOf(arms.states, ledge.row));
+
+      const lantern = (column: number, row: number, burns: boolean) => {
+        const [x, y] = [X(column + 0.5), Y(row + 1)];
+        r3.push();
+        r3.translate(x, y, -0.45);
+        r3.material('steel');
+        r3.cylinder(0, 0.32, 0, 0.06, 0.64, INK.iron);
+        r3.cylinder(0, 0.68, 0, 0.32, 0.09, INK.iron);
+        for (const turn of [0.6, 2.2, 3.8, 5.4]) r3.box(Math.cos(turn) * 0.27, 1.02, Math.sin(turn) * 0.27, 0.05, 0.64, 0.05, INK.iron);
+        r3.cylinder(0, 1.36, 0, 0.36, 0.07, INK.iron);
+        r3.cone(0, 1.53, 0, 0.33, 0.3, INK.iron);
+        if (burns) flame(r3, 0, 0.74, 0, 1.7, time + column);
+        r3.pop();
+        if (!burns) return;
+        r3.halo(x, y + 1, 0, 3.4, HALO);
+        r3.halo(x, y + 1.2, -1, 11, WARM);
+      };
+      lantern(place.first.column, place.first.row, true);
+      place.lamps.forEach(({ column, row }, i) => lantern(column, row, lit[i]));
+
+      const { glass } = meshOf();
+      place.oil.forEach(({ column, row }, i) => {
+        if (!oil[i]) return;
+        const y = Y(row + 0.55) + 0.06 * Math.sin(time * 2 + i);
+        r3.push();
+        r3.translate(X(column + 0.5), y, 0.15);
+        r3.rotateY(time);
+        r3.material('ceramic');
+        r3.glow(0.4);
+        r3.mesh(glass, 0, 0, 0, INK.lampLight);
+        r3.cylinder(0, 0.24, 0, 0.06, 0.14, INK.ledge);
+        r3.pop();
+      });
+
+      for (const float of world.state.things) {
+        const high = float.y + FLOAT_RADIUS;
+        r3.halo(X(float.x), high, 0.2, 2, FLOAT_LIGHT);
+        r3.push();
+        r3.translate(X(float.x), high, 0.15);
+        r3.rotateZ(-float.x / FLOAT_RADIUS);
+        r3.material('ceramic');
+        r3.glow(0.35);
+        r3.sphere(0, 0, 0, FLOAT_RADIUS, INK.float);
+        r3.glow(0);
+        r3.material('cloth');
+        for (const turn of [0, Math.PI / 2]) {
+          r3.push();
+          r3.rotateZ(turn);
+          r3.box(0, 0, FLOAT_RADIUS * 0.7, FLOAT_RADIUS * 1.7, 0.05, FLOAT_RADIUS * 0.7, DARK, 0.02);
+          r3.pop();
+        }
+        r3.pop();
+      }
+
+      drawMoving(r3, world, time);
+      for (const state of arms.states) {
+        if (reachOf(reach, place, state, time)) drawArm(r3, reach);
+        if (state.phase === 'sign') omen(r3, place, state, clock);
+      }
+      if (id === 'lantern') {
+        r3.still('lens', bake, great);
+        beamOf(world, (ax, ay, bx, by) => {
+          bone(r3, X(ax), Y(ay), -0.3, X(bx), Y(by), -0.3, 0.3, BEAM);
+          bone(r3, X(ax), Y(ay), -0.3, X(bx), Y(by), -0.3, 0.1, BEAM);
+        });
+        for (const { column, row } of place.lamps) {
+          r3.push();
+          r3.translate(X(column + 0.5), Y(row), -0.2);
+          r3.rotateZ(column < 8 ? -0.6 : 0.6);
+          r3.material('steel');
+          r3.box(0, 0, 0, 1.1, 0.1, 0.8, INK.foam);
+          r3.pop();
+        }
+        if (world.done >= 0) r3.halo(0, 19.6, 0, 26 * Math.min(1, world.done * 1.5), HALO);
+        creature(r3, X(keeper.x), Y(keeper.y), time);
+      }
+      drawKeeper(r3, world, time);
+      if (keeper.flame) r3.halo(X(keeper.x) + keeper.face * 0.55, Y(keeper.y) + 0.65, 1, 2.6, HALO);
+
+      // The sea goes on to the horizon.
+      r3.push();
+      r3.material('water', 1);
+      r3.box(0, Y(SEA) - 1.5, -58, 260, 3, 124, INK.sea, 0);
+      for (let i = 0; i < 26; i++) {
+        const [x, z] = [((i * 37) % 46) - 23, 1.6 - (i % 5) * 2.1];
+        r3.box(x + Math.sin(time * 0.9 + i) * 0.5, Y(SEA) + 0.02 + 0.09 * Math.sin(time * 2 + i * 1.7), z, 2.4 + (i % 3), 0.07, 0.16, i % 3 ? INK.sea : INK.foam, 0.03);
+      }
+      r3.pop();
+      if (!r3.reducedMotion) for (let i = 0, count = r3.level === 'plain' ? 24 : 70; i < count; i++) {
+        const [x, z] = [((i * 7.31) % 34) - 17, (i % 4) * 1.4 - 1];
+        r3.box(x, Y(-3) - ((i * 5.17 + clock * (17 + (i % 3) * 3)) % 26), z + 1.4, 0.02, 0.75, 0.02, RAIN, 0);
+      }
+    },
+  };
+}
+
+const BEAM = withAlpha(INK.lampLight, 0.26);
+/** The great lamp, at the very top of the last screen. */
+function great(r3: Renderer3D) {
+  r3.material('brass');
+  r3.cylinder(0, 18.9, -0.6, 1.5, 0.24, INK.ledge);
+  r3.cylinder(0, 20.6, -0.6, 1.5, 0.2, INK.ledge);
+  for (let i = 0; i < 7; i++) r3.box(Math.cos(i * 0.9) * 1.35, 19.75, -0.6 + Math.sin(i * 0.9) * 1.35, 0.09, 1.6, 0.09, INK.ledge);
+  r3.material('ceramic');
+  for (let i = 0; i < 5; i++) r3.cylinder(0, 19.15 + i * 0.3, -0.6, 0.95 - Math.abs(i - 2) * 0.12, 0.2, INK.foam);
+}
+
+/** The octopus behind the glass: its eyes follow the keeper. */
+function creature(r3: Renderer3D, x: number, y: number, time: number) {
+  const breath = 1 + 0.02 * Math.sin(time * 1.3);
+  r3.push();
+  r3.translate(0, 13.6, -4.6);
+  r3.scale(breath, 1 / breath, 1);
+  r3.material('skin');
+  r3.sphere(0, 2.2, -1, 3.1, SKIN);
+  r3.sphere(0, -0.2, -0.4, 2.5, SKIN);
+  for (const side of [-1, 1]) {
+    r3.sphere(side * 1.35, 0.2, 1.6, 0.74, SKIN);
+    r3.material('ceramic');
+    r3.glow(0.25);
+    r3.sphere(side * 1.4, 0.2, 1.98, 0.52, INK.sign);
+    r3.glow(0);
+    const look = Math.atan2(y - 13.6, x - side * 1.4);
+    r3.box(side * 1.4 + Math.cos(look) * 0.14, 0.2 + Math.sin(look) * 0.14, 2.46, 0.6, 0.17, 0.12, DARK, 0.06);
+    r3.material('skin');
+  }
+  r3.pop();
+}
+const SKIN: Color = [INK.arm[0] * 0.62, INK.arm[1] * 0.55, INK.arm[2] * 0.68, 1];
+
+let shore: { tower: Mesh; hull: Mesh } | null = null;
+function drawAfar(r3: Renderer3D, camera: CameraRig, t: number) {
+  const time = r3.reducedMotion ? 3 : t;
+  shore ??= { tower: lathe([[0, 0], [2, 0], [1.75, 0.5], [1.15, 12], [1.7, 12.3], [1.7, 12.6], [0, 12.6]], 32), hull: lathe([[0, 0], [0.5, 0.1], [0.9, 0.7], [0, 0.7]], 12) };
+  const { tower, hull } = shore;
+  camera.moveTo(0, 8.2, 0);
+  r3.begin(camera, AWAY);
+  r3.still('lighthouse', bake, (r) => {
+    r.material('stone', 2);
+    r.mesh(tower, 0, 0, 0, INK.foam);
+    r.material('stone', 5);
+    for (const [x, z, size] of [[-2, 1, 2.2], [2.4, 0.4, 2.6], [0, 2.4, 1.7], [-3.6, -1, 1.6], [4.4, 1, 1.3]]) {
+      r.push();
+      r.translate(x, -0.4, z);
+      r.scale(size, size * 0.6, size);
+      r.mesh(meshOf().rock, 0, 0, 0, WET);
+      r.pop();
+    }
+    r.material('brass');
+    r.cone(0, 15.2, 0, 1.7, 1.5, INK.boots);
+    for (let i = 0; i < 8; i++) r.box(Math.cos(i * 0.785) * 1.2, 13.5, Math.sin(i * 0.785) * 1.2, 0.1, 1.9, 0.1, INK.iron);
+  });
+  r3.glow(1.5);
+  r3.cylinder(0, 13.5, 0, 0.75, 1.5, INK.lampLight);
+  for (let i = 0; i < 4; i++) r3.box(0, 2.2 + i * 2.6, 1.84 - i * 0.13, 0.7, 1.1, 0.2, INK.flame);
+  r3.glow(0);
+  r3.halo(0, 13.5, 1, 16, HALO);
+  for (let i = 0; i < 4; i++) r3.halo(0, 2.2 + i * 2.6, 2.2, 4.5, HALO);
+  r3.push();
+  r3.translate(0, 13.5, 0);
+  r3.rotateY(0.35 + time * 0.35);
+  for (const side of [-1, 1]) for (const wide of [0.5, 1.1]) bone(r3, 0, 0, 0, side * 34, -0.6, 0, wide, BEAM);
+  r3.pop();
+  r3.material('water', 1);
+  r3.box(0, -1.5, -58, 260, 3, 136, INK.sea, 0);
+  for (const [x, z, side] of [[-5.4, 3, -1], [6, 1.4, 1], [-7, -7, -1]]) {
+    r3.push();
+    r3.translate(x + side * time * 0.35, 0.1 + 0.08 * Math.sin(time * 2 + x), z);
+    r3.rotateZ(0.05 * Math.sin(time * 1.7 + x));
+    r3.material('varnish');
+    r3.scale(1.3, 0.8, 0.7);
+    r3.mesh(hull, 0, 0, 0, INK.boots);
+    r3.box(0, 1.7, 0, 0.09, 2.4, 0.09, INK.ledge);
+    r3.material('sail');
+    r3.box(side * 0.42, 1.7, 0, 0.8, 1.6, 0.05, INK.foam);
+    r3.glow(1.2);
+    r3.sphere(0, 2.95, 0, 0.13, INK.flame);
+    r3.pop();
+  }
+  // It swims away, its arms behind it.
+  const x = 1.5 + time * 0.45;
+  r3.push();
+  r3.translate(x, 0, 6);
+  r3.material('skin');
+  r3.sphere(0, 0.35, 0, 0.95, INK.arm);
+  for (const side of [-0.35, 0.35]) r3.sphere(side + 0.2, 0.55, 0.82, 0.16, DARK);
+  for (let i = 0; i < 9; i++) r3.sphere(-1 - i * 0.36, 0.02 + 0.16 * Math.sin(time * 3 - i), (i % 3) * 0.5 - 0.5, 0.3 - i * 0.02, INK.arm);
+  r3.pop();
+}
+
+const box = new Float64Array(5);
+const SPRAY = withAlpha(INK.foam, 0.34);
+/** The lifts, the rope, the waves and the pennant of the wind. */
+function drawMoving(r3: Renderer3D, { place: { level, waves, screen }, state: { steps }, crest, swell, wind, blowing }: World, time: number) {
+  for (const mover of level.movers ?? []) {
+    placeMover(mover, steps, box);
+    const [x, y, w] = [X(box[0] + box[2] / 2), box[1] + box[3], box[2]];
+    r3.push();
+    r3.material('wood', w);
+    for (const z of [-0.6, 0, 0.6]) r3.box(x, y - 0.08, z - 0.1, w, 0.14, 0.52, INK.ledge);
+    r3.material('steel');
+    r3.box(x, y - 0.2, 0.5, w, 0.12, 0.1, INK.iron);
+    r3.glow(0.1);
+    r3.box(x, y - 0.03, 0.52, w, 0.06, 0.1, INK.ledgeEdge, 0);
+    r3.glow(0);
+    r3.material('rubber');
+    const top = mover.path![0][0] ? 20.4 : 24;
+    for (const side of [-1, 1]) for (const z of [-0.7, 0.4]) bone(r3, x + side * (w / 2 - 0.12), y, z, x, y + 2, -0.2, 0.03, INK.rope);
+    bone(r3, x, y + 2, -0.2, x, top, -0.2, 0.045, INK.rope);
+    r3.pop();
+  }
+  for (const rope of level.ropes ?? []) {
+    const [sin, cos] = wayOf(rope, steps);
+    const at = (long: number) => [X(rope.x + sin * long), rope.y - cos * long] as const;
+    const [a, b] = [at(0), at(rope.length)];
+    r3.push();
+    r3.material('rubber');
+    bone(r3, a[0], a[1], 0.2, b[0], b[1], 0.2, 0.07, INK.rope);
+    for (let long = 1; long <= rope.length; long += 1) { const [x, y] = at(long); r3.sphere(x, y, 0.2, 0.13, INK.ledgeEdge); }
+    r3.pop();
+  }
+  for (const [first, last] of waves) {
+    const [x, w] = [X((first + last + 1) / 2), last - first + 0.8];
+    r3.push();
+    r3.material('water', first);
+    if (swell > 0 && crest > SEA - 0.1) {
+      r3.glow(0.5);
+      for (let i = 0; i < 3; i++) for (const side of [-1, 1]) bone(r3, x + side * 0.42, Y(SEA - 0.7 - i * 1.4), 0.6, x, Y(SEA - 1.15 - i * 1.4), 0.6, 0.07, INK.foam);
+      r3.glow(0);
+    } else if (crest < SEA - 0.1) {
+      const high = SEA - crest;
+      r3.box(x, Y(SEA) + high / 2, 0, w, high, 1.2, SPRAY, 0.3);
+      for (let i = 0; i < 9; i++) r3.sphere(x + (i / 8 - 0.5) * w, Y(crest) + 0.12 * Math.sin(time * 9 + i * 2), 0.5 - (i % 3) * 0.5, 0.3 + (i % 2) * 0.1, INK.foam);
+      for (let i = 0; i < 6; i++) r3.box(x + ((i * 0.37) % 1 - 0.5) * w * 0.9, Y(SEA) + ((time * 5 + i * 0.7) % 1) * high, 0.66, 0.09, 0.9, 0.05, INK.foam, 0.02);
+    }
+    r3.pop();
+  }
+  if (screen.gust > 0) {
+    const out = blowing < 0 ? 0.15 : 1;
+    const side = wind || 1;
+    r3.push();
+    r3.material('steel');
+    r3.cylinder(0, 20.6, 0.2, 0.05, 2, INK.iron);
+    r3.translate(0, 21.4, 0.2);
+    r3.rotateZ(-side * (1 - out) * 1.4);
+    r3.material('cloth');
+    for (let i = 0; i < 5; i++) r3.box(side * (0.2 + i * 0.34), wind ? 0.07 * Math.sin(time * 14 - i) : 0, 0, 0.36, 0.62 - i * 0.11, 0.04, INK.boots, 0);
+    r3.pop();
+  }
+}
+
+/** The sign of an arm in the scene: what it is about to take is lined with light, and drops fall from it. */
+function omen(r3: Renderer3D, place: Place, { arm: { kind, row, columns: [first, last] } }: ArmState, clock: number) {
+  const beat = r3.reducedMotion ? 0.8 : 0.6 + 0.4 * Math.sin(clock * 14);
+  const ladder = kind === 'wind' ? place.ladders.find((one) => one.column === first && one.row === row) : undefined;
+  r3.push();
+  r3.glow(0.4 + beat);
+  if (ladder) for (const side of [-0.5, 0.5]) r3.box(X(ladder.x) + side, (Y(ladder.top) + Y(ladder.bottom)) / 2, 0.9, 0.08, ladder.bottom - ladder.top - 0.3, 0.08, INK.sign, 0);
+  else for (let column = first; column <= last; column++) r3.box(X(column + 0.5), Y(floorUnder(place, row, column + 0.5)) + 0.06, 0.66, 0.6, 0.1, 0.12, INK.sign, 0);
+  r3.glow(0);
+  r3.pop();
+  const [x, y] = ladder ? [ladder.x, (ladder.top + ladder.bottom) / 2] : [(first + last + 1) / 2, floorUnder(place, row, (first + last + 1) / 2) - 1.6];
+  r3.halo(X(x), Y(y), 1, 2.4, SIGN_LIGHT);
+  if (!r3.reducedMotion) for (let i = 0; i < 6; i++) {
+    const fall = (clock * 1.7 + i * 0.37) % 1;
+    r3.sphere(X(first + ((i * 0.618) % 1) * (last - first + 1)), Y(row - 3 + fall * 2.8), 0.7, 0.06, INK.foam);
+  }
+}

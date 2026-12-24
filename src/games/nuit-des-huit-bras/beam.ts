@@ -1,0 +1,17 @@
+/** The beam of the last screen: from the lamp of the start, from mirror to mirror, to the great lamp. In metres of the table. */
+import type { World } from './world';
+
+/** Calls `leg` for each part of it that shines now. */
+export function beamOf({ place, lit }: World, leg: (ax: number, ay: number, bx: number, by: number) => void): void {
+  if (place.screen.id !== 'lantern') return;
+  let { column, row } = place.first;
+  for (let i = 0; i < place.lamps.length && lit[i]; i++) {
+    const next = place.lamps[i];
+    leg(column + 0.5, row, next.column + 0.5, next.row);
+    ({ column, row } = next);
+    if (i === place.lamps.length - 1) leg(column + 0.5, row, 8, 0.5);
+  }
+}
+/** Seconds after the last lamp, when the whole lighthouse is seen from the sea. */
+export const AFAR = 1.4;
+export const isAfar = ({ place, done }: World): boolean => place.screen.id === 'lantern' && done > AFAR;
