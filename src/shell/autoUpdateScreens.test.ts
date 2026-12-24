@@ -17,7 +17,8 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   reload.mockClear();
   installPage();
-  Object.assign(document, { activeElement: null, querySelector: () => null });
+  Object.assign(document, { querySelector: () => null });
+  Object.defineProperty(document, 'activeElement', { value: null }); // the field being written in is in autoUpdate.test.ts
   vi.stubGlobal('location', { hash: '#/', reload });
   const values = new Map<string, string>();
   vi.stubGlobal('sessionStorage', { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => void values.set(key, value) });
