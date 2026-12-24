@@ -50,7 +50,7 @@ export function layoutOf({ width, height, wide, over }: Pick<GameShape, 'width' 
     const y = height - KEY - 2;
     return {
       wide, low: false, size: 16, width, height, card,
-      head: { x: 8, y: 2, width: width - 16, height: 40 },
+      head: { x: width / 2 - 108, y: 2, width: 216, height: 40 },
       board: { x: 4, y: 46, width: width - 8, height: y - 8 - 46 },
       buttons: Object.fromEntries(BUTTONS.map((id) => [id, next(id)])) as Record<ButtonId, Box>,
     };
@@ -66,7 +66,7 @@ export function layoutOf({ width, height, wide, over }: Pick<GameShape, 'width' 
     return {
       wide, low, size, width, height,
       card: cardIn(width, height, 400, key),
-      head: { x: far, y: Math.min(over.right + 8, at(far, 1).y - 8 - 130), width: across, height: 130 },
+      head: { x: far, y: Math.min(over.right + 8, at(far, 1).y - 8 - 100), width: across, height: 100 },
       board: { x: left, y: 4, width: width - side - left, height: height - 8 },
       buttons: { map: at(near, 0), again: at(near, 1), undo: at(far, 0), hint: at(far, 1) },
     };
@@ -75,7 +75,7 @@ export function layoutOf({ width, height, wide, over }: Pick<GameShape, 'width' 
   const at = (x: number, row: number): Box => ({ x, y: height - 8 - (row + 1) * 62 - row * 8, width: key, height: 62 });
   return {
     wide, low, size: 18, width, height, card,
-    head: { x: 8, y: Math.min(over.left + 8, height - 250), width: SIDE - 8, height: 84 },
+    head: { x: 8, y: Math.min(over.left + 8, height - 250), width: SIDE - 8, height: 62 },
     board: { x: SIDE, y: 4, width: width - 2 * SIDE, height: height - 8 },
     buttons: { map: at(8, 0), again: at(8, 1), undo: at(width - key - 8, 0), hint: at(width - key - 8, 1) },
   };

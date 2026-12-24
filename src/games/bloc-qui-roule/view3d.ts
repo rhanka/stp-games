@@ -1,13 +1,18 @@
 /** Slabs above a flower bed, a wooden block that tips over, and a robin that watches. */
-import { mix } from '../../gl/color';
+import { hex, mix } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
+import { lightOf, putAround } from '../../tiles/around';
 import type { Shown, View } from '../../tiles/game';
+import { ease, hash } from '../../tiles/numbers';
 import { type Board, DX, DY } from '../../tiles/rules';
+import { ALLOTMENT, drawFlower } from './allotment';
 import { type Block, blockOf, type Garden } from './rules';
-import { C, drawFlat, drawGround, ease, hash, slabOf } from './view2d';
+import { C, drawFlat, drawGround, slabOf } from './view2d';
 
 const QUARTER = Math.PI / 2;
+/** Under a warm light, the grass of the flat view would be too bright. */
+const GRASS = hex(0x6a8f45);
 /** Height of the earth under the slabs. */
 const EARTH = -0.42;
 
@@ -19,10 +24,9 @@ function lookFor(theme: Theme) {
     theme,
     look: {
       background: dark ? C.grassNight : C.grassLight,
-      light: dark ? [0.5, 0.85, 0.3] : [-0.55, 0.8, 0.4],
-      stage: { min: [-6, -1, -6.5], max: [6, 2.4, 6.5] },
+      mood: lightOf(dark, [2.2, 1.85, 1.3]),
+      stage: { min: [-7, -1, -10], max: [7, 2.4, 8] },
       ...(dark && { lamp: { at: [-3.2, 1.8, -3.4], color: [2.2, 1.6, 0.7], reach: 4.5 } as const }),
-      fog: { near: 10, far: 32 },
       whole: true,
     },
   };
@@ -34,13 +38,7 @@ function drawFlower3d(r3: Renderer3D, x: number, y: number, z: number, size: num
   r3.translate(x, y, z);
   r3.rotateY(turn);
   r3.scale(size);
-  r3.material('leaf');
-  r3.cylinder(0, 0.22, 0, 0.035, 0.44, C.leaf);
-  r3.translate(0, 0.46, 0);
-  r3.rotateX(0.35);
-  r3.material('cloth');
-  for (let i = 0; i < 5; i++) r3.sphere(Math.sin(i * 1.257) * 0.15, 0, Math.cos(i * 1.257) * 0.15, 0.105, color);
-  r3.sphere(0, 0.05, 0, 0.09, C.heart);
+  drawFlower(r3, color);
   r3.pop();
 }
 
@@ -122,12 +120,9 @@ export function gardenView(board: Board, rules: Garden): View {
       const { dark } = r3.theme;
       const t = still ? 1 : ease(s.t);
       const [from, to] = [blockOf(s.from), blockOf(s.to)];
-      r3.material('leaf');
-      r3.box(0, -1, 0, 70, 0.2, 70, dark ? C.grassNight : C.grassLight, 0);
-      for (let i = 0; i < 10; i++) {
-        const [side, far] = [i % 2 ? 1 : -1, 0.7 + hash(i) * 1.6];
-        drawFlower3d(r3, side * (halfX + far), -0.9, (hash(i + 30) - 0.5) * (height + 3), 1, C.petal[i % 4], i);
-      }
+      r3.material('grass');
+      r3.box(0, -1, 0, 70, 0.2, 70, dark ? C.grassNight : GRASS, 0);
+      putAround(r3, board, -0.9, ALLOTMENT, s.time, 11);
       // The planter, with its earth and its leaves.
       r3.material('wood', 2);
       for (const side of [-1, 1]) {

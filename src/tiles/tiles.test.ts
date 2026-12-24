@@ -269,7 +269,7 @@ describe.each(GAMES)('%s', async (id) => {
     press(mapOf(upright).levels[9]);
     expect(createTexts(game)).toContain('10');
     press(mapOf(upright).levels[2]);
-    expect(createTexts(game)).toContain('Niveau 3');
+    expect(game.chapter!.value).toEqual({ name: 'Niveau', count: '3/60' });
   });
 
   it('plays the level of the day', () => {

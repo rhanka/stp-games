@@ -242,7 +242,7 @@ export function createTileGame(game: TileGame): GameModule {
       level = index;
       const { board, best: par } = readLevel(levels[index]);
       open(board, par);
-      chapter.value = { name: shared.level(index + 1), count: `${index + 1}/${levels.length}` };
+      chapter.value = { name: shared.level, count: `${index + 1}/${levels.length}` };
       say(game.aim, game.advice[index] ?? shared.best(par));
     };
     const keep = () => {
@@ -657,7 +657,7 @@ export function createTileGame(game: TileGame): GameModule {
         }
         if (pointed && queue.length === 0) drawPointer(r, eye, arrow, s.time);
         if (isAimed && aim >= 0) eye.outline(r, aim);
-        drawHead(r, layout, { title: isDay ? shared.day : isTutorial ? '' : shared.level(level + 1), counted: game.counted, count, best, stars: starsNow() });
+        drawHead(r, layout, { counted: game.counted, count, best, stars: starsNow() });
         if (card) drawCard(r, layout.card, layout.size, cardBoxes(layout), shared.solved[gained - 1], gained, focus, pressed);
         else if (!isWon) {
           drawKeys(r, layout, shownButtons(), {

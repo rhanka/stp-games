@@ -1,12 +1,12 @@
 /** The frozen lake seen from above, and what both views share. */
-import { mix, withAlpha } from '../../gl/color';
+import { hex, mix, withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import type { Shown } from '../../tiles/game';
 import type { Grid } from '../../tiles/layout';
 import { type Board, cellAt, DX, DY } from '../../tiles/rules';
+import { BEYOND, hash } from '../../tiles/numbers';
 import type { Ice } from './rules';
 
-const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
 export const C = {
   snow: hex(0xf1f6fa), snowShade: hex(0xcddde8), night: hex(0x33506b), nightSnow: hex(0x5f7f9c),
   ice: [hex(0x9fd3e8), hex(0x92c9e2), hex(0xabdaec)], shine: hex(0xe8f8fd), line: hex(0x6fa9c6),
@@ -16,7 +16,6 @@ export const C = {
   back: hex(0x35414f), belly: hex(0xfbf6ea), beak: hex(0xf2a32c), eye: hex(0x14181e), scarf: hex(0x4fae5a), scarfDark: hex(0x2c7236),
   igloo: hex(0xffffff), block: hex(0x9fbfd3), door: hex(0x2a4157), glow: hex(0xffcf6b),
 };
-export const hash = (n: number) => ((n * 2654435761) >>> 0) / 4294967296;
 
 /** Where the penguin is on its way, in tiles; a slide starts at once and slows down at the end. */
 export function placeOf(s: Shown, width: number, isStill: boolean): { x: number; y: number; t: number } {
@@ -36,12 +35,33 @@ export function isGoneNow(s: Shown, rules: Ice, cell: number, at: { x: number; y
 export function drawSnow(r: Renderer, s: Shown) {
   const { dark } = r.theme;
   r.clear(dark ? C.night : C.snow);
-  for (let i = 0; i < 12; i++) r.circle(hash(i + 3) * r.width, hash(i + 60) * r.height, 14 + 20 * hash(i), withAlpha(dark ? C.nightSnow : C.snowShade, 0.35));
+  for (let i = 0; i < 16; i++) r.circle(hash(i + 3) * r.width, hash(i + 60) * (r.height + BEYOND) - BEYOND / 2, 14 + 20 * hash(i), withAlpha(dark ? C.nightSnow : C.snowShade, 0.35));
+  // Two cabins under their snow, and firs, above and below the lake.
+  for (const [x, y] of [[112, -106], [262, -118]]) {
+    r.rect(x - 38, y - 24, 76, 56, [0.05, 0.15, 0.25, 0.25], { radius: 8 });
+    r.rect(x - 34, y + 14, 68, 14, C.trunk, { radius: 3 });
+    r.rect(x - 6, y + 14, 12, 14, C.glow);
+    r.rect(x - 38, y - 28, 76, 46, dark ? C.nightSnow : C.igloo, { radius: 8 });
+    r.line(x - 34, y - 5, x + 34, y - 5, 2, C.block);
+    r.rect(x + 14, y - 22, 12, 12, C.block, { radius: 2 });
+  }
+  for (const [x, y, size] of [[30, -70, 62], [334, -60, 56], [186, -92, 44], [40, 592, 66], [318, 604, 60], [96, 622, 42]]) drawFir2d(r, x, y, size);
   if (r.reducedMotion) return;
   for (let i = 0; i < 22; i++) {
     const y = (hash(i + 200) * r.height + s.time * (14 + 12 * hash(i))) % r.height;
     r.circle(hash(i + 100) * r.width + 8 * Math.sin(s.time + i), y, 1.5 + 1.5 * hash(i + 9), dark ? withAlpha(C.snow, 0.7) : C.snowShade);
   }
+}
+
+function drawFir2d(r: Renderer, cx: number, cy: number, size: number) {
+  r.circle(cx + size * 0.04, cy + size * 0.08, size * 0.44, [0.05, 0.15, 0.25, 0.3]);
+  for (const [radius, color] of [[0.44, C.fir], [0.31, C.firLight], [0.18, C.fir]] as const) {
+    for (let i = 0; i < 6; i++) {
+      const [a, b, c] = [(i * Math.PI) / 3, (i * Math.PI) / 3 + 0.62, (i * Math.PI) / 3 - 0.62];
+      r.poly([cx, cy, cx + Math.sin(c) * radius * size * 0.72, cy - Math.cos(c) * radius * size * 0.72, cx + Math.sin(a) * radius * size, cy - Math.cos(a) * radius * size, cx + Math.sin(b) * radius * size * 0.72, cy - Math.cos(b) * radius * size * 0.72], color);
+    }
+  }
+  r.circle(cx, cy, size * 0.08, C.igloo);
 }
 
 export function drawFish(r: Renderer, x: number, y: number, size: number, won = true) {
@@ -80,14 +100,7 @@ export function drawFlat(r: Renderer, s: Shown, { x: left, y: top, size }: Grid,
       r.rect(x + size * 0.05, y + size * 0.05, size * 0.9, size * 0.9, C.snowShade, { radius: size * 0.3 });
       for (const [dx, dy, radius] of [[-0.14, -0.1, 0.26], [0.16, -0.06, 0.24], [0, 0.15, 0.25]]) r.circle(cx + dx * size, cy + dy * size, radius * size, C.igloo);
     } else if (tile === '#') {
-      r.circle(cx + size * 0.04, cy + size * 0.08, size * 0.44, [0.05, 0.15, 0.25, 0.3]);
-      for (const [radius, color] of [[0.44, C.fir], [0.31, C.firLight], [0.18, C.fir]] as const) {
-        for (let i = 0; i < 6; i++) {
-          const [a, b, c] = [(i * Math.PI) / 3, (i * Math.PI) / 3 + 0.62, (i * Math.PI) / 3 - 0.62];
-          r.poly([cx, cy, cx + Math.sin(c) * radius * size * 0.72, cy - Math.cos(c) * radius * size * 0.72, cx + Math.sin(a) * radius * size, cy - Math.cos(a) * radius * size, cx + Math.sin(b) * radius * size * 0.72, cy - Math.cos(b) * radius * size * 0.72], color);
-        }
-      }
-      r.circle(cx, cy, size * 0.08, C.igloo);
+      drawFir2d(r, cx, cy, size);
     } else if (tile === 'f' && !isGoneNow(s, rules, cell, at, r.reducedMotion)) drawFish(r, cx + size * 0.06, cy, size * 0.36);
     else if (tile === 'x') {
       r.circle(cx, cy + size * 0.05, size * 0.46, [0.05, 0.15, 0.25, 0.3]);

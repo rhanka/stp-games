@@ -2,10 +2,13 @@
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
+import { lightOf, putAround } from '../../tiles/around';
 import type { Shown, View } from '../../tiles/game';
+import { ease, hash } from '../../tiles/numbers';
 import type { Board } from '../../tiles/rules';
 import type { Quay } from './rules';
-import { between, C, drawFlat, drawGround, ease, hash } from './view2d';
+import { drawGull, HARBOUR } from './harbour';
+import { between, C, drawFlat, drawGround } from './view2d';
 
 const HALF_TURN = Math.PI;
 /** Angle of a figure that looks to the south at 0, for each way. */
@@ -19,11 +22,10 @@ function lookFor(theme: Theme) {
     theme, sea,
     look: {
       background: mix(sea, dark ? [0.02, 0.05, 0.12, 1] : [0.85, 0.95, 0.95, 1], 0.3),
-      light: dark ? [0.55, 0.8, 0.35] : [-0.6, 0.75, 0.45],
-      stage: { min: [-6.5, -0.8, -7], max: [6.5, 1.8, 6.5] },
+      mood: lightOf(dark, [2.3, 1.95, 1.45]),
+      stage: { min: [-7, -0.8, -10], max: [7, 2, 8] },
       // The lantern of the quay, in the evening.
       ...(dark && { lamp: { at: [-3.4, 1.9, -3.6], color: [2.4, 1.5, 0.6], reach: 4.5 } as const }),
-      fog: { near: 9, far: 30 },
       whole: true,
     },
   };
@@ -171,6 +173,23 @@ export function quayView(board: Board, rules: Quay): View {
         r3.box(x, -0.612, z, 0.5 + swell * 0.5, 0.012, 0.05, withAlpha(C.foam, 0.3 + 0.4 * swell), 0);
       }
       drawBoat(r3, s);
+      putAround(r3, board, -0.62, HARBOUR, s.time, 11);
+      // One of the gulls watches from a post, and a rope hangs along the quay.
+      r3.push();
+      r3.translate(-halfX - 0.2, 0.39, -halfZ - 0.2);
+      r3.rotateY(0.7 + (still ? 0 : 0.5 * Math.sin(s.time * 0.5)));
+      drawGull(r3, null);
+      r3.pop();
+      r3.material('straw');
+      for (let i = 0; i < 24; i++) {
+        const at = (i + 0.5) / 12 - 1;
+        const slope = 0.5 * at * Math.abs(at);
+        r3.push();
+        r3.translate(at * (halfX + 0.1), -0.02 - 0.32 * (1 - at * at), halfZ + 0.36);
+        r3.rotateZ(slope);
+        r3.box(0, 0, 0, (width + 0.4) / 23, 0.055, 0.055, C.rope, 0.02);
+        r3.pop();
+      }
 
       // The quay: planks from side to side, on posts.
       r3.material('wood', 2);

@@ -2,10 +2,13 @@
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
+import { lightOf, putAround } from '../../tiles/around';
 import type { Shown, View } from '../../tiles/game';
+import { hash } from '../../tiles/numbers';
 import { type Board, cellAt } from '../../tiles/rules';
 import type { Ice } from './rules';
-import { C, drawFlat, drawSnow, hash, isGoneNow, placeOf } from './view2d';
+import { drawFir, VILLAGE } from './village';
+import { C, drawFlat, drawSnow, isGoneNow, placeOf } from './view2d';
 
 const HALF_TURN = Math.PI;
 const FACING = [HALF_TURN, HALF_TURN / 2, 0, -HALF_TURN / 2] as const;
@@ -17,9 +20,8 @@ function lookFor(theme: Theme) {
     theme,
     look: {
       background: dark ? C.night : mix(C.snow, C.snowShade, 0.35),
-      light: dark ? [0.5, 0.85, 0.3] : [-0.6, 0.7, 0.45],
-      stage: { min: [-6.5, -0.6, -7], max: [6.5, 2, 6.5] },
-      fog: { near: 9, far: 28 },
+      mood: lightOf(dark, [1.75, 1.62, 1.45], [0.44, 0.54, 0.74]),
+      stage: { min: [-7, -0.6, -10], max: [7, 2, 8] },
       whole: true,
     },
   };
@@ -32,22 +34,6 @@ export function iceView(board: Board, rules: Ice): View {
   const x3 = (cell: number) => (cell % width) + 0.5 - halfX;
   const z3 = (cell: number) => Math.floor(cell / width) + 0.5 - halfZ;
   const home = tiles.indexOf('x');
-
-  function drawFir(r3: Renderer3D, x: number, y: number, z: number, size: number, turn: number) {
-    r3.push();
-    r3.translate(x, y, z);
-    r3.rotateY(turn);
-    r3.scale(size);
-    r3.material('wood');
-    r3.cylinder(0, 0.08, 0, 0.09, 0.18, C.trunk);
-    r3.material('leaf');
-    for (const [at, radius, high] of [[0.33, 0.42, 0.42], [0.58, 0.33, 0.38], [0.81, 0.23, 0.34]]) r3.cone(0, at, 0, radius, high, at === 0.58 ? C.firLight : C.fir);
-    // Snow on the branches.
-    r3.material('matte');
-    r3.cone(0, 0.93, 0, 0.12, 0.17, C.igloo);
-    for (let i = 0; i < 4; i++) r3.sphere(Math.sin(i * 1.7) * 0.27, 0.27, Math.cos(i * 1.7) * 0.27, 0.075, C.igloo);
-    r3.pop();
-  }
 
   function drawFish3d(r3: Renderer3D, x: number, z: number, s: Shown, cell: number) {
     const time = r3.reducedMotion ? 0 : s.time;
@@ -165,16 +151,12 @@ export function iceView(board: Board, rules: Ice): View {
       const snow: Color = dark ? C.nightSnow : C.snow;
       r3.material('matte');
       r3.box(0, -0.3, 0, 70, 0.2, 70, dark ? C.night : mix(C.snow, C.snowShade, 0.35), 0);
-      // The bank around the lake, and firs further away.
+      // The bank around the lake, and the village further away.
       for (const side of [-1, 1]) {
         r3.box(0, -0.06, side * (halfZ + 0.19), width + 0.68, 0.36, 0.34, snow, 0.12);
         r3.box(side * (halfX + 0.19), -0.06, 0, 0.34, 0.36, height + 0.68, snow, 0.12);
       }
-      for (let i = 0; i < 9; i++) {
-        const side = i % 2 ? 1 : -1;
-        if (i < 6) drawFir(r3, side * (halfX + 1.1 + hash(i) * 1.8), -0.2, -halfZ - 1.6 + (i * (height + 2)) / 6, 1.15 + 0.5 * hash(i + 4), i);
-        else drawFir(r3, (i - 7) * 2.1 + 0.4, -0.2, -halfZ - 1.3 - hash(i), 1.2 + 0.4 * hash(i), i);
-      }
+      putAround(r3, board, -0.2, VILLAGE, s.time, 12);
       const at = placeOf(s, width, still);
       for (let cell = 0; cell < tiles.length; cell++) {
         const [x, z, tile] = [x3(cell), z3(cell), tiles[cell]];
@@ -206,8 +188,13 @@ export function iceView(board: Board, rules: Ice): View {
         }
         r3.material('ceramic');
         r3.box(x, -0.06, z, 0.985, 0.12, 0.985, C.ice[Math.floor(hash(cell + 7) * 3)], 0.01);
-        if (tile === '#') drawFir(r3, x, 0, z, 0.98, hash(cell) * 3);
-        else if (tile === 's') {
+        if (tile === '#') {
+          r3.push();
+          r3.translate(x, 0, z);
+          r3.rotateY(hash(cell) * 3);
+          drawFir(r3);
+          r3.pop();
+        } else if (tile === 's') {
           r3.material('matte');
           for (const [dx, dz, radius] of [[-0.16, -0.12, 0.28], [0.18, -0.08, 0.26], [0, 0.17, 0.29], [0.02, 0, 0.3]]) {
             r3.push();

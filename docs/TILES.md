@@ -12,6 +12,8 @@ games that use it are `caisses-au-quai`, `sur-la-glace`, `bloc-qui-roule` and `d
 | Making and choosing the levels, never in the page | `make.ts`, `scripts/levels.mjs` |
 | Round, undo, hint, stars, map, level of the day, keyboard, saved game | `game.ts`, `store.ts` |
 | Boxes held upright and flat, tiles on the screen in 2D and 3D | `layout.ts`, `eye.ts` |
+| The place around the board in 3D: light of the day and of the night, things that move away from a larger board, fewer of them on a slow phone | `around.ts` |
+| Small numbers for the views: `hash`, `ease`, how far a flat view goes beyond its box | `numbers.ts` |
 | Head, buttons, arrow of the hint, end of a level, map | `ui.ts`, `texts.ts` |
 | Tests played on every game of the list `GAMES` | `tiles.test.ts` |
 | The scripted round of a game: its first three levels, by the hints | `fullRound.ts` |
@@ -45,6 +47,9 @@ shape as well as by a colour.
 
 Where one thing is chosen among others, as a peg, the game sets `cursor`: the arrow keys go from tile to tile, `swipe` receives the tile where the finger began,
 and `follow` says which thing stays chosen after a move. A move may have several steps; only the first one is counted then.
+
+The place is a list of things in a file of the game (`harbour.ts`, `village.ts`, `allotment.ts`, `tea.ts`), the nearest or most telling first: a slow phone draws only the
+first ones. An upright phone shows about 260 units above and below the box: no flat colour there, in 3D or in 2D. `drawDot` is a ball of few triangles, for what is small.
 
 ## Shape of a board
 
