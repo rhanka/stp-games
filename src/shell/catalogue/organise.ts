@@ -38,13 +38,13 @@ const ALL_LABELS = [...CATEGORIES.map(({ id }) => labels[id]), FOR_TWO, UNSORTED
 
 /**
  * Labels, in display order, never empty: a game without any goes under "Autres".
- * "À deux" comes from the number of players, so it is never declared.
+ * "À deux" comes from the number of players, so it is never declared. A game for one to four children is not there: its box says so.
  */
 export function categoryLabels(meta: CardMeta): string[] {
   const declared = meta.categories ?? [];
   const own = [
     ...CATEGORIES.filter(({ id }) => declared.includes(id)).map(({ id }) => labels[id]),
-    ...(meta.players === 1 ? [] : [FOR_TWO]),
+    ...(meta.players === 2 || meta.players === '1-2' ? [FOR_TWO] : []),
   ];
   return own.length > 0 ? own : [UNSORTED];
 }

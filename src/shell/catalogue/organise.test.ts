@@ -46,6 +46,12 @@ it('puts a game in each of its categories, and in "À deux" from its number of p
   expect(arrange(games, '', { ...DEFAULTS, sort: 'category' }).count).toBe(3);
 });
 
+it('keeps a game for one to four out of "À deux"', () => {
+  const { meta } = games.find(({ meta }) => meta.id === 'e')!;
+  expect(categoryLabels(meta)).toContain('À deux');
+  expect(categoryLabels({ ...meta, players: '1-4' })).toEqual(['Mémoire']);
+});
+
 it('puts the pinned games first and once, in the order of the player, whatever the sort', () => {
   const pinned = ['z', 'gone', 'a'];
   expect(look('', { pinned })).toEqual([['Épinglés', 'z', 'a'], ['Autres jeux', 'e']]);

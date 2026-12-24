@@ -42,7 +42,7 @@ export const fr = {
   otherGames: 'Autres jeux',
   /** In display order. The last two come from the number of players, and from a game without a category. */
   categories: { escape: 'Escape games', reflexion: 'Réflexion', grilles: 'Grilles et mots', plateaux: 'Jeux de plateau', pousser: 'Pousser, glisser, tourner', adresse: 'Adresse', memoire: 'Mémoire', calcul: 'Calcul', cartes: 'Cartes', two: 'À deux', others: 'Autres' },
-  players: { 1: '1 joueur', 2: '2 joueurs', '1-2': '1 ou 2 joueurs' },
+  players: { 1: '1 joueur', 2: '2 joueurs', '1-2': '1 ou 2 joueurs', '1-4': '1 à 4 joueurs' },
   filters: 'Montrer seulement',
   count: (count: number) => (count === 0 ? 'Aucun jeu trouvé' : `${count} ${count > 1 ? 'jeux' : 'jeu'}`),
   nothing: (query: string) => `Aucun jeu ne correspond à « ${query} ». Essaie un mot plus court, ou une catégorie comme « mémoire ».`,
@@ -94,7 +94,7 @@ export const en: Texts = {
   sorts: { name: 'Name', recent: 'Recently played', category: 'Category' },
   otherGames: 'Other games',
   categories: { escape: 'Escape rooms', reflexion: 'Thinking', grilles: 'Grids and words', plateaux: 'Board games', pousser: 'Push, slide, turn', adresse: 'Skill', memoire: 'Memory', calcul: 'Numbers', cartes: 'Cards', two: 'For two players', others: 'Others' },
-  players: { 1: '1 player', 2: '2 players', '1-2': '1 or 2 players' },
+  players: { 1: '1 player', 2: '2 players', '1-2': '1 or 2 players', '1-4': '1 to 4 players' },
   filters: 'Show only',
   count: (count) => (count === 0 ? 'No game found' : `${count} ${count > 1 ? 'games' : 'game'}`),
   nothing: (query) => `No game matches “${query}”. Try a shorter word, or a category such as “memory”.`,
