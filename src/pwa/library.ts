@@ -1,6 +1,7 @@
 // The games of this device: what is stored, downloads and removals. No component and no DOM here.
 import { computed, signal, type ReadonlySignal, type Signal } from '@preact/signals';
-import { gamesCache, keptMark, type Pack, type PackFile } from './pack';
+import { shareOf } from '../core/shares';
+import { gamesCache, keptMark, type Pack, type PackFile, type Share } from './pack';
 
 /** Sizes are in bytes, once decompressed. */
 export type PackState =
@@ -51,6 +52,12 @@ interface Entry {
   work: { stop: AbortController; result: Promise<boolean> } | null;
 }
 
+/** The lists of files, in shares that the library asks for when it needs them. */
+export interface Shares {
+  files: readonly PackFile[];
+  read(text: string): Pick<Share, 'packs' | 'early' | 'rest'>;
+}
+
 export type Library = ReturnType<typeof createLibrary>;
 
 /** One file on its way, for all those that need it. */
@@ -68,6 +75,13 @@ export function createLibrary() {
   let device: Device;
   const entries = signal<ReadonlyMap<string, Entry>>(new Map());
   let early: readonly PackFile[] = [];
+  let shares: Shares | null = null;
+  /** The shares on their way or here, by their place. */
+  const asked = new Map<number, Promise<void>>();
+  /** Those that are here. */
+  const listed = signal<ReadonlySet<number>>(new Set());
+  /** What is said of a game before its share is here. */
+  const unlisted = new Map<string, Signal<PackState>>();
   /** Paths of the rest of the shell. */
   let shell: ReadonlySet<string> = new Set();
   /** By path. Two games, or a game and the page, can need the same file at the same time: it is asked for once. */
@@ -75,6 +89,38 @@ export function createLibrary() {
 
   const sum = (files: readonly PackFile[]) => files.reduce((total, [, , size]) => total + size, 0);
   const address = (path: string) => new URL(path, device.base).href;
+
+  function add(packs: readonly Pack[], more: readonly PackFile[], shellFiles: readonly PackFile[]) {
+    shell = new Set([...shell, ...shellFiles.map(([path]) => path)]);
+    const known = new Set(early.map(([path]) => path));
+    early = [...early, ...more.filter(([path]) => !known.has(path))];
+    entries.value = new Map([...entries.peek(), ...packs.map((pack) => {
+      const total = sum(pack.files);
+      return [pack.id, { pack, total, state: signal<PackState>({ phase: 'absent', missing: total }), work: null }] as const;
+    })]);
+  }
+
+  const placeOf = (id: string) => shareOf(id.split('/')[0], shares!.files.length);
+  const isListed = (id: string) => !shares || listed.value.has(placeOf(id));
+  /** Asks for one share, once. A failure can be tried again. */
+  function list(place: number): Promise<void> {
+    const { files, read: readShare } = shares!;
+    const run = async () => {
+      const response = await insistOn(files[place], new AbortController().signal, () => {});
+      const { packs, early: more, rest } = readShare(await response.text());
+      add(packs, more, rest);
+      listed.value = new Set([...listed.peek(), place]);
+    };
+    const work = asked.get(place) ?? run();
+    asked.set(place, work);
+    work.catch(() => asked.delete(place));
+    return work;
+  }
+  const listOf = async (id: string) => {
+    if (!isListed(id)) await list(placeOf(id));
+  };
+  /** Every share that comes. Those that do not are asked for again by the next look, or by the game that needs them. */
+  const listAll = async () => void await Promise.allSettled((shares?.files ?? []).map((_, place) => list(place)));
 
   async function isStored([path]: PackFile): Promise<boolean> {
     try {
@@ -117,7 +163,7 @@ export function createLibrary() {
       }
       const content = await new Blob(parts).arrayBuffer();
       const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', content));
-      if (integrity !== `sha256-${btoa(String.fromCharCode(...digest))}`) throw new Failure('replaced');
+      if (!`sha256-${btoa(String.fromCharCode(...digest))}`.startsWith(integrity)) throw new Failure('replaced');
       return new Response(content, { headers: { 'Content-Type': response.headers.get('Content-Type') ?? 'application/octet-stream' } });
     } catch (error) {
       onBytes(-received);
@@ -250,21 +296,43 @@ export function createLibrary() {
     });
   }
 
+  /** The same with the share of the game first, which can be missing like any file of the game. */
+  async function ensureUnlisted(id: string): Promise<boolean> {
+    const state = library.state(id) as Signal<PackState>;
+    state.value = { phase: 'loading', done: 0 };
+    try {
+      await listOf(id);
+    } catch (error) {
+      if (!(error instanceof Failure || error instanceof Silence)) console.error(error);
+      state.value = { phase: 'failed', reason: error instanceof Failure ? error.reason : 'offline', missing: 0 };
+      return false;
+    }
+    return library.ensure(id);
+  }
+
   const library = {
-    /** Takes the list of the files that the page holds, with those that it wants early and those of the rest of the shell, and looks at what is stored. */
+    /** Takes the lists of files themselves, with those that the page wants early and those of the rest of the shell, and looks at what is stored. */
     async open(packs: readonly Pack[], given: Device, earlyFiles: readonly PackFile[] = [], shellFiles: readonly PackFile[] = []) {
       device = given;
-      early = earlyFiles;
-      shell = new Set(shellFiles.map(([path]) => path));
-      entries.value = new Map(packs.map((pack) => {
-        const total = sum(pack.files);
-        return [pack.id, { pack, total, state: signal<PackState>({ phase: 'absent', missing: total }), work: null }];
-      }));
+      early = [];
+      shell = new Set();
+      entries.value = new Map();
+      add(packs, earlyFiles, shellFiles);
       await library.look();
+    },
+    /** Takes the names of the shares of the lists. Nothing is asked for before a game needs its own, or before the first look. */
+    openShares(given: Shares, on: Device) {
+      device = on;
+      shares = given;
+    },
+    /** There are lists, here or to come: this is a published site. */
+    get hasLists() {
+      return shares !== null || entries.value.size > 0;
     },
 
     /** Looks again at what is stored: the worker, another tab or the browser can have changed it. */
     async look() {
+      await listAll();
       await Promise.all([...entries.peek().values()].map(async (entry) => {
         if (entry.work) return;
         const missing = sum(await missingOf(entry));
@@ -274,7 +342,12 @@ export function createLibrary() {
       }));
     },
 
-    state: (id: string): ReadonlySignal<PackState> => entries.value.get(id)?.state ?? ALWAYS_READY,
+    state: (id: string): ReadonlySignal<PackState> => {
+      const entry = entries.value.get(id);
+      if (entry || isListed(id)) return entry?.state ?? ALWAYS_READY;
+      if (!unlisted.has(id)) unlisted.set(id, signal<PackState>({ phase: 'absent', missing: 0 }));
+      return unlisted.get(id)!;
+    },
     /** Every file of the game, in bytes. */
     total: (id: string): number => entries.value.get(id)?.total ?? 0,
     isLarge: (id: string): boolean => entries.value.get(id)?.pack.large ?? false,
@@ -288,7 +361,13 @@ export function createLibrary() {
     /** A download is under way: loading the page again would cut it. */
     busy: computed(() => [...entries.value.values()].some(({ state }) => state.value.phase === 'loading')),
 
+    /** False too when nothing can be said of the game yet, for want of its share of the lists. */
     async isReady(id: string): Promise<boolean> {
+      try {
+        await listOf(id);
+      } catch {
+        return false;
+      }
       const entry = entries.peek().get(id);
       return !entry || (await missingOf(entry)).length === 0;
     },
@@ -296,7 +375,7 @@ export function createLibrary() {
     /** Downloads what is missing. Two callers share one download. Never rejects: false when it failed or was stopped. */
     ensure(id: string): Promise<boolean> {
       const entry = entries.peek().get(id);
-      if (!entry) return Promise.resolve(true);
+      if (!entry) return isListed(id) ? Promise.resolve(true) : ensureUnlisted(id);
       if (entry.work) return entry.work.result;
       const stop = new AbortController();
       const run = async () => {
@@ -330,6 +409,7 @@ export function createLibrary() {
      * wrong. It does not count as `busy`: a new version does not wait for it.
      */
     async ensureEarly(): Promise<string[]> {
+      await listAll();
       const { signal: never } = new AbortController();
       await Promise.allSettled(early.map(async (file) => {
         if (!(await isStored(file))) await obtain(file, never, () => {});

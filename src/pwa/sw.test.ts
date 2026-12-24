@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { readPacks } from './pack';
-import { FakeCaches, publish, start, template, type FakeWindow, type Files, type Games } from './testSite';
+import { FakeCaches, publish, readSite, sharesOf, start, template, type FakeWindow, type Files, type Games } from './testSite';
 
 const build: Files = {
   'index.html': '<script src="./assets/index-1.js">',
@@ -173,6 +172,9 @@ describe('deployments', () => {
   });
 });
 
+/** The lists of files of a site, as the worker names them. */
+const listsOf = (site: Parameters<typeof sharesOf>[0]) => sharesOf(site).map(([path]) => path.replace('./', ''));
+
 describe('games', () => {
   const base = 'https://family.example/stp-games/';
   const kept = (id: string) => `${base}kept/${id}`;
@@ -209,7 +211,7 @@ describe('games', () => {
     const site = await publish(one, template, games('aaaaaaa1'));
     const worker = start(site, base);
     await worker.run('install');
-    expect(worker.caches.paths(base)).toEqual(['', 'assets/index-aaaaaaa1.js', 'assets/shared-aaaaaaaa.js', 'assets/small-aaaaaaa1.js', 'icons/icon.svg']);
+    expect(worker.caches.paths(base)).toEqual(['', 'assets/index-aaaaaaa1.js', ...listsOf(site), 'assets/shared-aaaaaaaa.js', 'assets/small-aaaaaaa1.js', 'icons/icon.svg']);
     // A large game comes from the network, through the worker.
     expect(await worker.request(`${base}assets/huge-aaaaaaa1.js`)).toBe('huge');
   });
@@ -261,9 +263,11 @@ describe('games', () => {
     await expect(start(after, base, new FakeCaches(), [], cut).run('install')).rejects.toThrow();
   });
 
-  it('writes in the page the files of every game, with their size, the same for the same build', async () => {
+  it('writes the files of every game in lists that the page names and that the worker keeps, with their size, the same for the same build', async () => {
     const site = await publish(one, template, games('aaaaaaa1'));
-    const packs = readPacks(/<meta name="packs" content='([^']*)'>/.exec(site['index.html'])![1])!;
+    const { packs } = readSite(site);
+    const [list] = /<meta name="packs" content="\.\/(assets\/packs-[\w-]{8}\.json)">/.exec(site['index.html'])!.slice(1);
+    expect(/const FILES = (\[.*?\n\]);/s.exec(site['sw.js'])![1]).toContain(list);
     expect(packs.map(({ id, large }) => [id, large])).toEqual([['big', true], ['huge', true], ['small', undefined]]);
     expect(packs[2].files[0]).toEqual(['./assets/small-aaaaaaa1.js', expect.stringMatching(/^sha256-.{44}$/), 7]);
     expect(await publish(one, template, games('aaaaaaa1'))).toEqual(site);
@@ -273,8 +277,9 @@ describe('games', () => {
     const first = await playing();
     const next = await deploy(first);
     await next.run('install');
+    const lists = listsOf(await publish(two, template, games('bbbbbbb2')));
     expect(next.fetch.mock.calls.map(([url]) => (url as string).slice(base.length)).sort()).toEqual([
-      '', 'assets/big-bbbbbbb2.js', 'assets/index-bbbbbbb2.js', 'assets/small-bbbbbbb2.js',
+      '', 'assets/big-bbbbbbb2.js', 'assets/index-bbbbbbb2.js', ...lists, 'assets/small-bbbbbbb2.js',
     ]);
     next.fetch.mockClear();
     for (const path of games('bbbbbbb2').big.files) expect(await next.request(base + path)).toBe(two[path]);

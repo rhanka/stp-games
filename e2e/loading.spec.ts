@@ -1,13 +1,20 @@
 // Loading: the catalogue without the games, one game at a time, no connection, a large game to download and to remove.
+import { createHash } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { readEarly, readOwn, readPacks, readScene } from '../src/pwa/pack';
+import { type PackFile, readShare, readShares, type Share } from '../src/pwa/pack';
 import { gamesAsked } from './asked';
 import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 
-const packsOf = async (page: Page) => readPacks(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content))!;
-const earlyOf = async (page: Page) => readEarly(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content)).map(([path]) => new URL(path, page.url()).href);
-const ownOf = async (page: Page) => readOwn(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="packs"]')!.content)).map(([path]) => new URL(path, page.url()).href);
+/** What the lists of files say, that the page names: read from the site, not through the page. */
+async function readLists(page: Page) {
+  const site = test.info().project.use.baseURL!;
+  const html = await (await page.request.get(site)).text();
+  const names = readShares(/<meta name="packs" content="([^"]*)">/.exec(html)![1])!;
+  const shares = await Promise.all(names.map(async ([path]) => readShare(await (await page.request.get(new URL(path, site).href)).text())));
+  const urls = (of: (share: Share) => PackFile[]) => [...new Set(shares.flatMap(of).map(([path]) => new URL(path, site).href))];
+  return { packs: shares.flatMap(({ packs }) => packs), early: urls(({ early }) => early), scene: urls(({ scene }) => scene), own: urls(({ own }) => own) };
+}
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
 
 test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
@@ -21,11 +28,10 @@ test.describe('without a worker', () => {
     await page.goto('./');
     await expect(page.locator('a.card').first()).toBeVisible();
     await expect(page.locator('.cover .cover-drawn').first()).toBeVisible();
-    const packs = await packsOf(page);
+    // `early` is asked for by the page itself: the 3D part, and the rest of the shell. The painter of the boxes, in `own`, can share a file with games.
+    const { packs, early, own } = await readLists(page);
     const files = (list: typeof packs) => new Set(list.flatMap((pack) => pack.files.map(([path]) => new URL(path, page.url()).href)));
     const ofGames = files(packs);
-    const early = await earlyOf(page); // asked for by the page itself: the 3D part, and the rest of the shell
-    const own = await ownOf(page); // the painter of the boxes can share a file with games: the page needs it without them
     const ofGamesAlone = (urls: Iterable<string>) => [...new Set(urls)].filter((url) => ofGames.has(url) && !early.includes(url) && !own.includes(url)).sort();
     const loaded = () => ofGamesAlone(asked);
     expect(packs.length).toBeGreaterThan(10);
@@ -85,8 +91,7 @@ test.describe('without a worker', () => {
     const arrived = new Promise<void>((resolve) => (arrive = resolve));
     const asked: string[] = [];
     // The name of the bundler is that of the 2D renderer too, which draws the boxes of the shelves.
-    const html = await (await page.request.get('./')).text();
-    const scene = readScene(/<meta name="packs" content='([^']*)'/.exec(html)![1]).map(([path]) => new URL(path, test.info().project.use.baseURL).href);
+    const { scene } = await readLists(page);
     expect(scene).toHaveLength(1);
     await page.route(scene[0], async (route) => {
       asked.push(route.request().url());
@@ -108,11 +113,19 @@ test.describe('without a worker', () => {
   });
 
   test('a large game shows its size, is downloaded once asked, and can be removed', async ({ page }) => {
-    // No game is large yet: the page is told that this one is.
+    // No game is large yet: its list says that this one is, and the page has the name of that list.
     await page.route((url) => url.pathname.endsWith('/stp-games/'), async (route) => {
       const response = await route.fetch();
-      const body = (await response.text()).replace('"id":"serpent",', '"id":"serpent","large":true,');
-      expect(body).toContain('"large":true');
+      let body = await response.text();
+      for (const [path] of readShares(/<meta name="packs" content="([^"]*)">/.exec(body)![1])!) {
+        const list = await (await page.request.get(new URL(path, response.url()).href)).text();
+        if (!list.includes('"id":"serpent",')) continue;
+        const large = list.replace('"id":"serpent",', '"id":"serpent","large":true,');
+        const name = `assets/packs-${createHash('sha256').update(large).digest('base64url').slice(0, 8)}.json`;
+        body = body.replace(path, `./${name}`);
+        await page.route(`**/${name}`, (asked) => asked.fulfill({ contentType: 'application/json', body: large }));
+      }
+      expect(body).not.toBe(await response.text());
       await route.fulfill({ response, body });
     });
     const driver = new Driver(page, 'phone', 'serpent');
@@ -135,6 +148,30 @@ test.describe('without a worker', () => {
     await expect(page.getByText('Serpent est retiré de cet appareil.')).toBeVisible();
     await page.reload();
     await expect(page.locator('a.card[href="#/jeu/serpent"]').first()).toContainText('À télécharger');
+  });
+});
+
+test.describe('with files that are refused', () => {
+  test.use({ serviceWorkers: 'block', networkErrors: /_virtual_cards-fr-/ });
+
+  test('the first page says that the other games do not come, and fills its shelves when they do', async ({ page }) => {
+    let refused = true;
+    await page.route(/_virtual_cards-fr-/, (route) => (refused ? route.abort() : route.continue()));
+    await page.goto('./');
+    await expect(page.getByText('Les autres jeux ne sont pas encore arrivés.')).toBeVisible();
+    await expect(page.locator('a.card').first()).toBeVisible();
+    await new Driver(page, 'phone', 'catalogue').expectNoOverflow('catalogue without the other games');
+    await page.screenshot({ path: 'e2e-output/screenshots/catalogue-others-missed-phone.png' });
+    await settled(page);
+    await button(page, 'Réessayer').tap();
+    await expect(page.getByText('Les autres jeux n’arrivent toujours pas.')).toBeVisible();
+    refused = false;
+    await settled(page);
+    await button(page, 'Réessayer').tap();
+    await expect(page.getByRole('status').filter({ hasText: 'Tous les jeux sont là' })).toBeAttached();
+    await expect(button(page, 'Réessayer')).toHaveCount(0);
+    await expect(page.locator('.g-row[aria-busy]')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Nouveautés', exact: true })).toBeFocused();
   });
 });
 

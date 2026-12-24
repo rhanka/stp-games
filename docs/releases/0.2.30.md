@@ -1,0 +1,3 @@
+What changes: the first page is lighter again, and no longer grows with the number of games: it comes with the boxes of the first screen, and the others follow into the places kept for them, without moving anything. When they do not come, the page says so, with "Réessayer". Once a second try is refused, there and on the pages of the parents, "Recharger la page" comes first. The mark "Nouveau" goes a month after the game arrived, even if nobody has played it.
+To see in the browser: open the first page on a slow connection: the shelves are there at once, and the last boxes of each one fill up. Then Parents and the search, just after the first display; then everything again without a connection.
+Saved data: nothing changes form; return to the previous version without loss.

@@ -1,10 +1,11 @@
 import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
-import { readEarly, readOwn, readPacks, readRest, readScene } from './pack';
-import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCities, findCore, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
+import { readShare, readShares } from './pack';
+import { shareOf } from '../core/shares';
+import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCards, findCities, findCode, findCore, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, LIMITS, OWN_LIMITS, packsMeta, PAINTED, shareText, transferSize } from './packs';
 import { serviceWorker } from './plugin';
-import { memory, template } from './testSite';
+import { memory, readSite, template } from './testSite';
 
 const chunk = (part: Partial<Bundle[string]> = {}) => ({ type: 'chunk' as const, ...part });
 const code = (...ids: string[]) => ids.map((id) => `/home/me/stp-games/src/games/${id}/index.ts`);
@@ -149,8 +150,8 @@ it('counts a story in one language, and tells a page the files of its own', () =
   const languages = new Map([['fr', 'fr'], ['en', 'en']] as const);
   expect(checkBudgets(1, [{ id: 'a' }], new Map([['a', files]]), sizes, [], [], undefined, [], undefined, [], undefined, languages)).toContain('4.0 / 40 kB');
   const packs = [{ id: 'a', files: files.map((path) => [path, path, 1] as const), only: { fr: ['fr'], en: ['en'] } }];
-  const content = /content='([^']*)'/.exec(packsMeta(packs))![1];
-  const namesIn = (language: 'fr' | 'en') => readPacks(content, language)![0].files.map(([path]) => path);
+  const content = shareText(packs);
+  const namesIn = (language: 'fr' | 'en') => readShare(content, language).packs[0].files.map(([path]) => path);
   expect([namesIn('fr'), namesIn('en')]).toEqual([['a', 'fr'], ['a', 'en']]);
 });
 
@@ -220,11 +221,8 @@ it('gives every game the rest of the shell first, and counts it once within a li
   expect(() => check(LIMITS.rest + 1)).toThrow('rest of the shell');
   // The page asks for it early, with the 3D part, and knows it from its list.
   const files = [['./rest.js', 'sha256-r', 2], ['./solid.js', 'sha256-s', 3], ['./a.js', 'sha256-a', 4]] as const;
-  const content = /content='([^']*)'/.exec(packsMeta([{ id: 'a', files: [...files] }], ['./solid.js'], [], ['./rest.js']))![1];
-  expect(readEarly(content)).toEqual(files.slice(0, 2));
-  expect(readScene(content)).toEqual([files[1]]);
-  expect(readRest(content)).toEqual([files[0]]);
-  expect([readEarly(undefined), readRest(undefined)]).toEqual([[], []]);
+  const { early, scene, rest: own } = readShare(shareText([{ id: 'a', files: [...files] }], ['./solid.js'], [], ['./rest.js']));
+  expect([early, scene, own]).toEqual([files.slice(0, 2), [files[1]], [files[0]]]);
 });
 
 it('counts the builder of the cities once, within a limit of its own', () => {
@@ -329,10 +327,9 @@ it('keeps with the site all that the painter of the boxes imports, in its limit,
   const size = [shapes, 'assets/drawer-aaaaaaaa.js'].reduce((sum, path) => sum + transferSize(path, new TextEncoder().encode(path)), 0);
   expect(table.replace(/ +/g, ' ')).toContain(`\n their painter ${(size / 1000).toFixed(1)} / 6 kB\n`);
   // The game still has it in its list, and the page says that it can be asked for without the game.
-  const content = /content='([^']*)'/.exec(site['index.html'])![1];
-  expect(readPacks(content)!.find(({ id }) => id === 'b')!.files.map(([path]) => path)).toContain(`./${shapes}`);
-  expect(readOwn(content).map(([path]) => path)).toEqual([`./${shapes}`]);
-  expect(readOwn(undefined)).toEqual([]);
+  const { packs, own } = readSite(site);
+  expect(packs.find(({ id }) => id === 'b')!.files.map(([path]) => path)).toContain(`./${shapes}`);
+  expect(own.map(([path]) => path)).toEqual([`./${shapes}`]);
 });
 
 it('counts text once compressed, and the rest as it is', () => {
@@ -341,27 +338,54 @@ it('counts text once compressed, and the rest as it is', () => {
   expect(transferSize('assets/a.bin', data)).toBe(1000);
 });
 
-it('writes the list in the page so that it can be read again', () => {
+it('writes the lists so that they can be read again, and names them in the page', () => {
   const shared = ["./assets/it's&<b>-aaaaaaaa.js", 'sha256-+/=', 12] as const;
   const packs = [{ id: 'a', large: true as const, files: [shared, ['./assets/a-aaaaaaaa.js', 'sha256-a', 1] as const] }, { id: 'b', files: [shared] }];
-  const content = /^<meta name="packs" content='([^']*)'>$/.exec(packsMeta(packs))![1];
-  expect(content).not.toContain('<');
-  expect(content.split('sha256-+/=')).toHaveLength(2); // described once for both games
-  expect(readPacks(content.replaceAll('&lt;', '<').replaceAll('&#39;', "'").replaceAll('&amp;', '&'))).toEqual(packs);
-  expect(readPacks(undefined)).toBeNull();
-  // The 3D part is named by the places of its files in the same list.
-  expect(readScene(content)).toEqual([]);
-  expect(readScene(undefined)).toEqual([]);
+  const text = shareText(packs);
+  expect(text.split('sha256-+/=')).toHaveLength(2); // described once for both games
+  expect(readShare(text)).toEqual({ packs, early: [], scene: [], rest: [], own: [] });
+  // The 3D part is named by the places of its files in the same list, and left out of the list of games that do not have it.
   const [first, second] = [['./b.js', 'sha256-b', 2], ['./c.js', 'sha256-c', 3]] as const;
-  const named = /content='([^']*)'/.exec(packsMeta([{ id: 'a', files: [first, second] }], ['./c.js']))![1];
-  expect(readScene(named)).toEqual([second]);
+  const named = shareText([{ id: 'a', files: [first, second] }], ['./c.js', './d.js']);
+  expect(readShare(named).scene).toEqual([second]);
   expect(named.split('sha256-c')).toHaveLength(2);
+
+  const content = /^<meta name="packs" content="([^"]*)">$/.exec(packsMeta(['./assets/packs-aB_-1234.json', './assets/packs-aaaaaaaa.json']))![1];
+  expect(readShares(content)).toEqual([['./assets/packs-aB_-1234.json', 'sha256-aB/+1234', 0], ['./assets/packs-aaaaaaaa.json', 'sha256-aaaaaaaa', 0]]);
+  expect(readShares(undefined)).toBeNull();
+});
+
+it('gives each game the share that says where its code is, and counts apart what grows with the number of games', () => {
+  const page = bundle['assets/index-aaaaaaaa.js'];
+  const share = (at: number) => `assets/_virtual_game-code-${at}-aaaaaaaa.js`;
+  const cards = { fr: 'assets/_virtual_cards-fr-aaaaaaaa.js', en: 'assets/_virtual_cards-en-aaaaaaaa.js' };
+  const parted: Bundle = {
+    ...bundle,
+    'assets/index-aaaaaaaa.js': { ...page, dynamicImports: ['assets/pictures-aaaaaaaa.js', share(0), share(1), cards.fr, cards.en] },
+    [share(0)]: chunk({ facadeModuleId: '\0virtual:game-code-0', dynamicImports: ['assets/a-aaaaaaaa.js'] }),
+    [share(1)]: chunk({ facadeModuleId: '\0virtual:game-code-1', dynamicImports: ['assets/b-aaaaaaaa.js'] }),
+    [cards.fr]: chunk({ facadeModuleId: '\0virtual:cards-fr' }), [cards.en]: chunk({ facadeModuleId: '\0virtual:cards-en' }),
+  };
+  expect([findCode(bundle), [...findCards(bundle)]]).toEqual([[], []]);
+  expect(findCode(parted)).toEqual([share(0), share(1)]);
+  expect(Object.fromEntries(findCards(parted))).toEqual(cards);
+  const games = [{ id: 'a' }, { id: 'b' }];
+  const packs = findPacks(parted, games);
+  for (const { id } of games) expect(packs.get(id)).toEqual([share(shareOf(id, 2)), ...findPacks(bundle, games).get(id)!]);
+  expect(findCore(parted)).toEqual(findCore(bundle));
+  expect(findLater(parted, packs)).toEqual(['assets/pictures-aaaaaaaa.js']);
+
+  const check = (cards: number, lists: number, code: number) => () => checkBudgets(1, [{ id: 'a' }], new Map([['a', ['code', 'a']]]), new Map([['fr', cards], ['en', 1], ['l1', lists], ['l2', 1000], ['code', code], ['a', LIMITS.light]]), [], [], new Map(), [], new Map(), [], new Map(), new Map(), [], [], { cards: ['fr', 'en'], shares: ['l1', 'l2'], code: ['code'] }).replace(/ +/g, ' ').split('\n');
+  expect(check(LIMITS.cards, LIMITS.lists - 1000, LIMITS.code)()).toEqual(expect.arrayContaining(['a (light) 40.0 / 40 kB, 40.0 of its own']));
+  expect(check(LIMITS.cards + 1, 1, 1)).toThrow('cards of all the games');
+  expect(check(1, LIMITS.lists, 1)).toThrow('lists of files, 2 in all');
+  expect(check(1, 1, LIMITS.code + 1)).toThrow('share 1');
 });
 
 it('publishes the page, the worker and the table of the sizes at the end of a build, the same for the same files', async () => {
   const { site, table } = await publish();
   expect(table).toMatch(/\ncore .*\n[^]*\nb \(large\).*\na \(light\)/);
-  const [a, b] = readPacks(/content='([^']*)'/.exec(site['index.html'])![1])!;
+  const [a, b] = readSite(site).packs;
   expect([a.id, a.large, b.id, b.large]).toEqual(['a', undefined, 'b', true]);
   const [, files, large] = /const FILES = (\[.*?\n\]);.*?const GAMES = (\{.*?\n\});/s.exec(site['sw.js'])!;
   // What the two games share comes with the small one.
