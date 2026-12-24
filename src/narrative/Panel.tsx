@@ -15,7 +15,7 @@ import { texts } from './texts';
 
 export const panelOf = (table: Table): ComponentType<PanelProps> => ({ act }) => <Panel table={table} act={act} />;
 
-const isLittle = () => Boolean(globalThis.matchMedia?.(LITTLE).matches);
+const isLittle = () => globalThis.matchMedia?.(LITTLE).matches;
 
 const BACK = ['ArrowUp', 'ArrowLeft'];
 const ON = ['ArrowDown', 'ArrowRight'];
@@ -58,7 +58,6 @@ function Panel({ table, act }: Props) {
       table.measured((bar.getBoundingClientRect().bottom - top) / height, (foot.getBoundingClientRect().top - top) / height);
     };
     measure(); // before the first picture is seen
-    if (!globalThis.ResizeObserver) return;
     const watch = new ResizeObserver(measure);
     for (const one of [root.current!, foot, bar]) watch.observe(one);
     return () => watch.disconnect();
