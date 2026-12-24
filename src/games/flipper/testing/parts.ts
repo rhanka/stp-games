@@ -1,6 +1,7 @@
 /** The game with all its parts, and the drawing of each table, for the tests: the plain one where nobody has drawn it yet. */
 import { withParts } from '../../../core/parts';
 import module from '../index';
+import '../later'; // no test waits for the flat view, but those of its coming
 import type { TablePart } from '../part';
 import type { Round } from '../rules';
 import { plain } from '../scenes/plain';
