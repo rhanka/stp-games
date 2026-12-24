@@ -489,6 +489,9 @@ it('says when the device is full, and when a game does not start', async () => {
   await act(async () => { click(all('button').at(-1)!); });
   await until(() => expect(text()).toContain(fr.broken));
   expect(one('button', fr.reload)).toBeDefined();
+  loadGame.mockResolvedValue(module);
+  await press(fr.retry);
+  await until(() => expect(one('button', 'Jouer')).toBeDefined());
 });
 
 it('lists what is on this device, and removes a large game', async () => {

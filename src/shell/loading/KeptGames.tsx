@@ -20,12 +20,15 @@ export function KeptGames({ games }: { games: readonly GameCard[] }) {
     return card && (bytes > 0 || state.phase === 'loading') ? [{ id, title: card.meta.title, phase: state.phase, bytes, total }] : [];
   });
 
+  // A card that has not come yet: its game may be stored, and has no name to show.
+  const isKnown = large.every((id) => games.some(({ meta }) => meta.id === id));
+
   return (
     <details class="kept">
       <summary ref={title}>{texts.title}</summary>
       {small.length > 0 && <p>{ready === small.length ? texts.small(ready, library.smallTotal.value) : texts.smallMissing(ready, small.length)}</p>}
       <p role="status">{news}</p>
-      {large.length > 0 && stored.length === 0 && <p>{texts.noLarge}</p>}
+      {large.length > 0 && isKnown && stored.length === 0 && <p>{texts.noLarge}</p>}
       {stored.length > 0 && (
         <ul class="kept-games">
           {stored.map((game) => (
