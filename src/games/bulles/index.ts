@@ -29,7 +29,7 @@ const meta: GameMeta = {
   // The finger aims and the key shoots: lifted afterwards, the finger would shoot a second time.
   hands: 'one',
   view: VIEW,
-  categories: ['adresse', 'reflexion'],
+  categories: ['adresse'],
   // The reef and the tide only move after a shot: there is all the time needed to aim.
   energy: 'calm',
   options: [

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import cards from 'virtual:cards';
+import { CATEGORIES } from '../../core/categories';
 import type { GameMeta, GameModule } from '../../core/contract';
 import {
   arrange, categoryLabels, energyOf, isEducational, labelsOf, lastArrived, lastPlayed, matches, newest, normalise, pickFeatured, ROW_LIMIT, shelves, suggest, unseen,
@@ -56,6 +58,9 @@ it('searches without accents or case in title, summary, learning and categories'
   for (const query of ['ecureuil', 'ÉCUR', 'coeur foret', 'forêt écureuil', 'MEMOIRE', 'a deux memoire']) {
     expect(look(query), query).toEqual([['Tous les jeux', 'e']]);
   }
+  const part = game('p', 'Puzzle', { categories: ['plateaux'] });
+  expect([matches(part.meta, 'plateau'), matches(part.meta, 'réflexion'), matches(part.meta, 'déplacer')]).toEqual([true, true, false]);
+  expect(categoryLabels(part.meta)).toEqual(['Jeux de plateau']);
   expect(look('dix')).toEqual([['Tous les jeux', 'a']]);
   expect(look('autres')).toEqual([['Tous les jeux', 'a']]);
   expect(look('  ')).toEqual(look());
@@ -152,6 +157,25 @@ describe('the first page', () => {
     expect([first.games.length, first.total, first.more]).toEqual([ROW_LIMIT, 150, 'Réflexion']);
     expect([second.games.length, second.total, second.more]).toEqual([ROW_LIMIT, 50, 'Adresse']);
     expect(shelves(many(ROW_LIMIT, 'adresse'), DEFAULTS)[0].more).toBeNull();
+  });
+
+  it('shows every game of the site on a shelf, without looking further', () => {
+    const shown = shelves(cards, DEFAULTS).filter(({ id }) => id !== 'new');
+    const seen = new Set(shown.flatMap(({ games }) => games.map(({ meta }) => meta.id)));
+    // A game missing here is behind "Tout voir": its shelf is too long, and needs a new part in src/core/categories.ts.
+    expect(cards.map(({ meta }) => meta.id).filter((id) => !seen.has(id))).toEqual([]);
+    expect(shown.find(({ title }) => title === 'Grilles et mots')!.games.map(({ meta }) => meta.id)).toContain('sudoku');
+  });
+
+  it('leaves no game out of every shelf with 200 of them, whatever they say: on it, or behind its "Tout voir"', () => {
+    const said = [...CATEGORIES.map(({ id }) => [id]), ['calcul', 'grilles'], []];
+    const some = Array.from({ length: 200 }, (_, index) => game(`g${index}`, `Jeu ${index}`, { categories: said[index % said.length] }));
+    const all = shelves(some, DEFAULTS);
+    for (const one of some) {
+      const own = all.filter(({ title }) => categoryLabels(one.meta).includes(title));
+      expect(own.length, one.meta.id).toBeGreaterThan(0);
+      for (const { games, more, title } of own) expect(games.includes(one) || (more === title && labelsOf([one]).includes(more)), one.meta.id).toBe(true);
+    }
   });
 
   it('features another game each week, the same on every device', () => {

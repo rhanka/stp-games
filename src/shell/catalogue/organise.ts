@@ -45,6 +45,9 @@ export function categoryLabels(meta: CardMeta): string[] {
   return own.length > 0 ? own : [UNSORTED];
 }
 
+/** The larger categories of a game: only the search knows them. */
+const largerLabels = ({ categories = [] }: CardMeta) => CATEGORIES.flatMap((one) => ('of' in one && categories.includes(one.id) ? labels[one.of] : []));
+
 /** Lower case, without accents or punctuation. */
 export function normalise(text: string): string {
   return text
@@ -57,9 +60,9 @@ export function normalise(text: string): string {
     .trim();
 }
 
-/** True when every word of the query is in the title, the summary, the learning, the categories or the educational tag. */
+/** True when every word of the query is in the title, the summary, the learning, the categories, larger ones too, or the educational tag. */
 export function matches(meta: CardMeta, query: string): boolean {
-  const text = normalise([meta.title, meta.summary, meta.learning, ...categoryLabels(meta), isEducational(meta) ? t().tag : ''].join(' '));
+  const text = normalise([meta.title, meta.summary, meta.learning, ...categoryLabels(meta), ...largerLabels(meta), isEducational(meta) ? t().tag : ''].join(' '));
   return normalise(query).split(' ').every((word) => text.includes(word));
 }
 
