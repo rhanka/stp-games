@@ -21,6 +21,7 @@ export interface GameWeight {
   weight?: 'light' | 'large';
   /** src/core/contract.ts */
   parts?: { option: string; first?: string; only?: readonly string[] };
+  skins?: { option: string; only: readonly string[] };
 }
 
 /**
@@ -103,14 +104,14 @@ const startOf = (bundle: Bundle, name: string) => Object.keys(bundle).find((path
 export function findParts(bundle: Bundle, games: readonly GameWeight[]): Map<string, string[]> {
   const core = findShell(bundle);
   const found = new Map<string, string[]>();
-  for (const { id, parts } of games) {
+  for (const { id, parts, skins } of games) {
     const inside = new RegExp(`/src/games/${id}/parts/([^/]+)\\.ts$`);
     const values = Object.values(bundle).flatMap(({ moduleIds = [] }) => moduleIds.flatMap((path) => inside.exec(path.replaceAll('\\', '/'))?.[1] ?? [])).sort();
-    if (!parts) {
+    if (!parts && !skins) {
       if (values.length > 0) throw new Error(`The game ${id} has parts, but does not say which option names them`);
       continue;
     }
-    for (const value of [parts.first, ...(parts.only ?? [])]) if (value !== undefined && !values.includes(value)) throw new Error(`The game ${id} has no part ${value}`);
+    for (const value of [parts?.first, ...(parts?.only ?? []), ...(skins?.only ?? [])]) if (value !== undefined && !values.includes(value)) throw new Error(`The game ${id} has no part ${value}`);
     const own = reach(bundle, [startOf(bundle, `${id}/index`) ?? ''], true, core);
     for (const value of values) {
       const start = startOf(bundle, `${id}/parts/${value}`);
