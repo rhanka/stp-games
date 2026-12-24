@@ -184,8 +184,9 @@ yet: the site has neither the button nor any of this code (`src/duo/closed.test.
   cookie, the name of the agreement between two people, is this device still open) and `rooms.ts`. A page names the room and nothing more: the service finds the person
   from the cookie, looks at the agreement, and signs the ticket of that person's own seat, which the page never sees. A seat belongs to a person and the device where they asked.
 - It looks again after each write of the accounts and every 4 seconds. A no, another agreement, a closed device or two errors in a row end the round for both with
-  4000, as when a player leaves; a return gets 4003. After a lost base, a copy put back, or a stop
-  that was not an ordinary one, no agreement is in force: only an ordinary stop leaves in the file and in the store the mark that proves the base to be the living one.
+  4000, as when a player leaves; a return gets 4003. After a lost base, a copy or an older file put back,
+  no agreement is in force. Each change draws a mark, kept in the base, then beside the copies: a file that has the mark of that place is the living one, however the service
+  stopped. In doubt, every yes is withdrawn.
 - To try the service: `npm run families`, then `http://127.0.0.1:4175/trial`, one browser profile for each person. Its people are made up, in `trial/` alone: the service refuses
   them without `--trial`, and the folder goes away once cluster-mesh has the accounts (27 December 2026).
 

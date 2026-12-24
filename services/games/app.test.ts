@@ -124,6 +124,14 @@ it('asks that no answer to the opening of a connection is kept, a yes or a no', 
   }
 });
 
+it('gives every cookie of an answer: a sign-in has two of them', async () => {
+  const { people, base } = await start();
+  const cookies = ['one=1; Path=/; Secure', 'two=2; Path=/; Secure'];
+  vi.spyOn(people.router, 'fetch').mockImplementation(async () => new Response(null, { status: 204, headers: cookies.map((cookie) => ['set-cookie', cookie] as [string, string]) }));
+  const response = await fetch(`http://${base}/api/games/v1/session`, { method: 'POST', headers: { origin: ORIGIN } });
+  expect([response.status, response.headers.getSetCookie(), response.headers.get('cache-control')]).toEqual([204, cookies, 'no-store']);
+});
+
 it('is cut in the middle: both screens close, and a page that comes back to the next service has no seat', async () => {
   const { people, playersOf, answer, stop, ann, bob, lea, noe } = await start();
   people.ask(lea, noe);

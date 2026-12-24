@@ -27,7 +27,7 @@ export async function start({ file, store, accountsOn, withdrawAll, script, port
   // `Uint8Array` is ours, since the rooms accept no bytes of another context.
   const codes = new Script(`${script};rooms`).runInContext(createContext(Object.assign(Object.create(null), { Uint8Array }))) as Record<string, RoomCode>;
   const { base, from } = await openBase(file, store, withdrawAll);
-  const copies = createCopies({ base, file, store, clock: pageClock, failed: () => tell('copy failed') });
+  const copies = createCopies({ base, from, file, store, clock: pageClock, failed: () => tell('copy failed') });
   if (from === 'old file' || from === 'copy') tell('every yes withdrawn');
   let looks = () => {};
   const accounts = accountsOn(base, () => {

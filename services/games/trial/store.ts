@@ -15,15 +15,17 @@ export function folderStore(folder: string): Store {
 
 export function memoryStore() {
   const held = new Map<string, Uint8Array>();
-  const state = { fails: false };
+  /** `silent`: it answers nothing at all. */
+  const state = { fails: false, silent: false };
   const run = async <T>(give: () => T): Promise<T> => {
+    if (state.silent) await new Promise(() => {});
     if (state.fails) throw new Error('The store does not answer');
     return give();
   };
   return {
     held, state,
     put: (name, bytes) => run(() => void held.set(name, bytes.slice())),
-    get: (name) => run(() => held.get(name)!),
+    get: (name) => run(() => held.get(name) ?? (() => { throw new Error('No such file'); })()),
     list: () => run(() => [...held.keys()]),
     remove: (name) => run(() => void held.delete(name)),
   } satisfies Store & Record<string, unknown>;

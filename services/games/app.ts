@@ -67,7 +67,8 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
         chunks.push(chunk);
       }
       const response = await answer(incoming, Buffer.concat(chunks));
-      outgoing.writeHead(response.status, { ...Object.fromEntries(response.headers), ...HEADERS });
+      const cookies = response.headers.getSetCookie(); // a sign-in gives two of them: the entries of the headers would keep the last one alone
+      outgoing.writeHead(response.status, { ...Object.fromEntries(response.headers), ...(cookies.length > 0 && { 'set-cookie': cookies }), ...HEADERS });
       outgoing.end(Buffer.from(await response.arrayBuffer()));
     })().catch(() => {
       tell('request failed');
@@ -98,6 +99,6 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
 function requestOf(incoming: IncomingMessage, origin: string, body: Buffer): Request {
   const method = incoming.method ?? 'GET';
   const headers = new Headers();
-  for (const name of ['cookie', 'content-type']) if (typeof incoming.headers[name] === 'string') headers.set(name, incoming.headers[name]);
+  for (const name of ['cookie', 'content-type', 'origin']) if (typeof incoming.headers[name] === 'string') headers.set(name, incoming.headers[name]);
   return new Request(new URL(incoming.url ?? '/', origin), { method, headers, ...(body.length > 0 && method !== 'GET' && method !== 'HEAD' && { body: new Uint8Array(body) }) });
 }
