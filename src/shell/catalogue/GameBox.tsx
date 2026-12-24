@@ -12,12 +12,13 @@ import { Cover } from './Cover';
 import { GameTags } from './GameTags';
 import { isEducational } from './organise';
 import { PinButton } from './PinButton';
+import { texts } from './texts';
 
 /**
  * The box of a game, on a shelf or in the search. The pin sits in a corner of its own, wider than its button: a finger that misses the
  * button there does nothing, rather than opening the game.
  */
-export function GameBox({ meta, onToggle }: { meta: CardMeta; onToggle(pinned: boolean, button: HTMLElement): void }) {
+export function GameBox({ meta, isNew = false, onToggle }: { meta: CardMeta; isNew?: boolean; onToggle(pinned: boolean, button: HTMLElement): void }) {
   const rating = ratings.get(meta.id);
   const id = useId();
   const wait = waitOf(meta); // read here: with the same properties, a component is not drawn again when its list is
@@ -32,11 +33,13 @@ export function GameBox({ meta, onToggle }: { meta: CardMeta; onToggle(pinned: b
           {meta.players !== 1 && <span class="g-two" aria-hidden="true"><Pawn size="l" /><Pawn size="m" /></span>}
         </h3>
         <span class="g-badges" aria-hidden="true">
+          {isNew && <span class="g-badge g-new">{texts.isNew}</span>}
           {rating && <span class="g-badge"><StarIcon />{rating.stars}</span>}
           {isEducational(meta) && <span class="g-badge" title={t().tag}><Icon name="rules" /></span>}
           {library.isLarge(meta.id) && library.state(meta.id).value.phase !== 'ready' && <span class="g-badge"><Icon name="install" /></span>}
         </span>
         <span class="visually-hidden" id={`${id}-more`}>
+          {isNew && <span>{texts.isNew}. </span>}
           {rating && <StarsShown stars={rating.stars} label={ratingTexts.mine} />}
           <span>{meta.summary}</span>
           <GameTags meta={meta} />

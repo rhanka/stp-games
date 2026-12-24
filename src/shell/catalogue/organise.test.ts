@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { GameMeta, GameModule } from '../../core/contract';
 import {
-  arrange, categoryLabels, energyOf, isEducational, labelsOf, lastPlayed, matches, normalise, pickFeatured, ROW_LIMIT, shelves, suggest,
+  arrange, categoryLabels, energyOf, isEducational, labelsOf, lastArrived, lastPlayed, matches, newest, normalise, pickFeatured, ROW_LIMIT, shelves, suggest, unseen,
 } from './organise';
+import type { GameCard } from './card';
 import { DEFAULTS, type Preferences } from './preferences';
 
 function game(id: string, title: string, part: Partial<GameMeta> = {}): GameModule {
@@ -114,6 +115,26 @@ describe('the first page', () => {
 
   it('puts the pinned games first, in the order of the player, and leaves them in their category', () => {
     expect(rows(many(3, 'reflexion'), { pinned: ['r2', 'gone', 'r0'] })).toEqual([['Épinglés', 'r2', 'r0'], ['Réflexion', 'r0', 'r1', 'r2']]);
+  });
+
+  it('starts with the eight latest games, the newest first, which stay in their category', () => {
+    const versions = ['0.2.9', '0.2.10', '0.1.0', '0.10.0', '0.2.10', undefined, '0.2.1', '0.2.2', '0.2.3', '0.2.4'];
+    const some = many(versions.length, 'adresse').map((game, index): GameCard => ({ meta: { ...game.meta, look: { since: versions[index] } } }));
+    const [first, second] = shelves(some, { ...DEFAULTS, sort: 'recent', pinned: ['a0'], played: { a2: 5 } });
+    expect([first.id, first.title, first.more, ...first.games.map(({ meta }) => meta.id)]).toEqual(['new', 'Nouveautés', null, 'a3', 'a1', 'a4', 'a0', 'a9', 'a8', 'a7', 'a6']);
+    expect(second.id).toBe('pinned');
+    expect(shelves(some, DEFAULTS)[1].games).toHaveLength(versions.length);
+    expect(newest(many(3, 'adresse'))).toEqual([]); // no shelf when no game says when it came
+    expect([...unseen(some, { played: { a2: 5, a3: 5 } })]).toEqual(['a1', 'a4', 'a0', 'a9', 'a8', 'a7', 'a6']); // the ninth does not take the place of the one played
+    expect(lastArrived([some[0], some[1], some[4]]).map(({ meta }) => meta.id)).toEqual(['a1', 'a4']);
+    expect(lastArrived([some[5]])).toHaveLength(1);
+  });
+
+  it('keeps the games of the player on a shelf too long, then the latest ones, in the order of the shelf', () => {
+    const some = many(40, 'adresse').map((game, index): GameCard => ({ meta: { ...game.meta, look: { since: index > 15 ? `0.2.${index}` : '0.1.0' } } }));
+    const row = shelves(some, { ...DEFAULTS, pinned: ['a3'], played: { a7: 5 } }).at(-1)!;
+    expect(row.games.map(({ meta }) => meta.id)).toEqual(['a3', 'a7', ...Array.from({ length: ROW_LIMIT - 2 }, (_, index) => `a${index + 18}`)]);
+    expect([row.total, row.more]).toEqual([40, 'Adresse']);
   });
 
   it('follows the order chosen by the player inside each shelf', () => {
