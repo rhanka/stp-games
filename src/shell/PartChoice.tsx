@@ -21,7 +21,7 @@ interface PartChoiceProps {
 
 /** The parts of a game, each with its picture, its name and what the player has done there. */
 export function PartChoice({ id, option, value, onChange, level, chosen }: PartChoiceProps) {
-  const online = useConnection(() => {});
+  const { online } = useConnection(() => {});
   // The chosen one comes to the middle of the row, with its neighbours seen on both sides: at once when the page opens or changes its size, as a
   // phone that turns does, and as the row slides when the player chooses.
   const row = useRef<HTMLFieldSetElement>(null);
