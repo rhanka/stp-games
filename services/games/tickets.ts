@@ -5,6 +5,8 @@ import type { Ticket } from '../../src/core/net/contract';
 export function createSigner() {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
   return {
+    /** For the rooms, which check each ticket with it. */
+    publicKey,
     sign(ticket: Ticket): string {
       const text = Buffer.from(JSON.stringify(ticket)).toString('base64url');
       return `${text}.${sign(null, Buffer.from(text), privateKey).toString('base64url')}`;

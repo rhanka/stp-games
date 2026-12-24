@@ -265,7 +265,7 @@ jobs:
 
   # The status that the protection of main requires, under this exact name. The jobs above change with the games; this one does not.
   browser:
-    needs: [proof, units, plan, play, contact-sheet]
+    needs: [proof, units, service, plan, play, contact-sheet]
     # Always: a job that is skipped counts as a success for the protection of a branch.
     if: ${{ always() }}
     runs-on: ubuntu-latest
@@ -275,9 +275,9 @@ jobs:
       # Every job above succeeded, and those of `units` and `play` only do when each of their parallel jobs did; or all are skipped, after a merge, for a run that is named.
       - run: |
           jq --exit-status --raw-output '
-            ([.units, .plan, .play, ."contact-sheet"] | map(.result)) as $here | (.proof.outputs.run // "") as $run |
-            if $run == "" then $here == ["success", "success", "success", "success"]
-            elif .proof.result == "success" and $here == ["skipped", "skipped", "skipped", "skipped"] then "Already played, green, on the same tree: \($run)"
+            ([.units, .service, .plan, .play, ."contact-sheet"] | map(.result)) as $here | (.proof.outputs.run // "") as $run |
+            if $run == "" then $here == ["success", "success", "success", "success", "success"]
+            elif .proof.result == "success" and $here == ["skipped", "skipped", "skipped", "skipped", "skipped"] then "Already played, green, on the same tree: \($run)"
             else false end' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
         env:
           NEEDS: ${{ toJSON(needs) }}

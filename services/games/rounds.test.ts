@@ -162,7 +162,7 @@ describe('the seat of another player', () => {
     await comesBack(tablet);
   });
 
-  it.each([0, 100])('leaves nothing to a device that was coming in when another one took the seat (rooms that answer after %s ms)', async (late) => {
+  it.each([0, 100])('stays with a device until the next one has come in, and is lost at once when an adult detaches it before (rooms that answer after %s ms)', async (late) => {
     for (let ms = 0; ms <= 200; ms += 10) {
       const { start, page, run, ask, people, lea, noe } = createFamilies({ told: true, late });
       const { pages, cookies, room } = await start();
@@ -173,13 +173,45 @@ describe('the seat of another player', () => {
       const tablet = people.open(lea);
       ask(tablet, noe); // and it does not connect yet
       await run(500);
-      expect(['closed 4002 replaced', 'closed 4003 '], `${ms} ms`).toContain(coming.heard.at(-1));
+      const isIn = coming.seat.state.value === 'open';
+      expect(isIn || coming.heard.at(-1) === REFUSED, `${ms} ms`).toBe(true); // refused: its first word came after the tablet had asked
       people.detach(cookies[0]);
       const { length } = coming.heard;
-      await run(TIMES.check);
-      expect(coming.heard.length, `${ms} ms`).toBe(length);
+      await run(3000);
+      expect(coming.heard.slice(length), `${ms} ms`).toEqual(isIn ? ['lost 4012 serial', REFUSED] : []);
       expect(pages[1].seat.state.value).toBe('open');
+      const there = page(tablet, room);
+      await run(500);
+      expect(states([there, pages[1]])).toEqual(['open', 'open']);
     }
+  });
+
+  it('comes back at once to the phone that asks again, when the tablet that had asked in between is detached', async () => {
+    const { start, page, run, ask, people, lea, noe } = createFamilies({ told: true });
+    const { pages, cookies } = await start();
+    const tablet = people.open(lea);
+    const cut = page(tablet, ask(tablet, noe)!);
+    await run(500);
+    const phone = page(cookies[0], ask(cookies[0], noe)!); // asked, and not there yet
+    people.detach(tablet);
+    await run(3000);
+    expect(lasts([cut])).toEqual([REFUSED]);
+    expect(states([phone, pages[1]])).toEqual(['open', 'open']);
+  });
+
+  it('stays with the next device once it is there, for a phone that was cut by mistake as well', async () => {
+    const { start, page, run, ask, now, people, rounds, lea, noe } = createFamilies();
+    const { pages, cookies } = await start();
+    const tablet = people.open(lea);
+    const name = ask(tablet, noe)!;
+    const { session } = people.who(requestOf(cookies[0]))!;
+    now.people = { ...people, isLive: (one) => one !== session && people.isLive(one) };
+    rounds.changed();
+    now.people = people;
+    const there = page(tablet, name);
+    await run(5000);
+    expect(lasts(pages)[0]).toBe(REFUSED);
+    expect(states([there, pages[1]])).toEqual(['open', 'open']);
   });
 
   it('does not go with a device that an adult has given to another child', async () => {
@@ -329,7 +361,7 @@ it('says that nobody waits while the first word of the rooms has not passed: a p
   const accounts = { who: () => ({ person: 'lea', session: 's' }), isLive: () => true, agreement: () => { if (fails) throw new Error('No answer'); return 'one'; } } as unknown as Accounts;
   const rounds = createRounds({
     accounts, games: [GAME], sign: () => 'ticket', bytes: (length) => new Uint8Array(length), clock: { now: () => time, after: () => () => {} },
-    rooms: { attach: (link) => { given = link; return { message() {}, ended() {} }; }, endRoom() {} },
+    rooms: { attach: (link) => { given = link; return { message() {}, ended() {} }; }, endRoom() {}, endSeat() {} },
   });
   const { room } = rounds.open(requestOf(''), GAME, 'noe')!;
   const heard: unknown[] = [];

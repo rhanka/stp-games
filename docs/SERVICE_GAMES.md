@@ -6,7 +6,8 @@ One program in Node: the accounts of the families, the requests to play, and the
 ## What to install
 
 The job `service` of the CI builds and tests the files with Node 26. Its artifact `games-service` holds `games-service.tgz`, and its summary the SHA-256 of this archive.
-No image to build: the Node 26 image already in use, by its digest, with the archive unpacked in a folder that is read only, `/app` below.
+The rest of the repository uses Node 22 (`.nvmrc`); this service needs 24 at least, and is tested with 26.
+No image to build: the Node 26 image that the cluster already has, by its digest, with the archive unpacked in a folder that is read only, `/app` below.
 
 | In the archive | What it is |
 | --- | --- |
@@ -20,38 +21,42 @@ node /app/service/main.js --trial /app
 
 The trial takes a whole address of its own, `/` included. Later, on the address of the site, the service has only `/auth`, `/api/games` and `/rooms`.
 
+**The rooms are simulated ones**, in this program (`src/core/net/service.ts`), until those of cluster-mesh are published, expected on 27 December. They keep the same contract,
+and the trial of Saturday 26 runs with them. The rules of the games then run in this program, and not in a process of their own.
+
 ## Settings
 
-An error at the start names the variable, never its value.
+Everything is asked: when one is missing, the program does not start, and names the variable, never its value.
 
 | Variable | Secret | What it is |
 | --- | --- | --- |
-| `GAMES_ORIGIN` | | the public address, exactly: `https://` and the name, no `/` at the end. A page of any other address can neither write nor open a room |
-| `GAMES_HOST` | | `0.0.0.0`. Without it, the machine itself alone |
-| `GAMES_PORT` | | `8080` |
+| `GAMES_ORIGIN` | | the public address, exactly: `https://` and the name, no `/` at the end; `http` is refused. A page of any other address can neither write nor open a room |
+| `GAMES_HOST` | | can be left out: `0.0.0.0` |
+| `GAMES_PORT` | | can be left out: `8080` |
 | `GAMES_FOLDER` | | the folder of the volume, `/data` for instance |
 | `GAMES_S3_ENDPOINT`, `GAMES_S3_REGION`, `GAMES_S3_BUCKET` | | the bucket of the copies. The endpoint is without the bucket |
 | `GAMES_S3_KEY_ID`, `GAMES_S3_KEY` | yes | a key that writes, reads and lists in this bucket. It needs no right to delete |
-| `GAMES_TRIAL_SECRET` | yes | 32 characters at least: it opens `/trial`, where one becomes a made-up person. Change it after each trial |
+| `GAMES_TRIAL_SECRET` | yes | 32 characters at least. One types it on `/trial`, then becomes a made-up person. It is never in an address, a page or the journal |
 | `GAMES_WAY_BACK` | | nothing, or a word: see « To go back » |
 
-`--trial <folder> [port]` also gives the port of a workstation, 4175; set `GAMES_PORT` on line.
+`--here` after the folder is for a workstation alone: it listens to that machine, keeps its copies in a folder, and reads none of these variables but the last one. Never on line.
 
 ## One instance
 
 **Two instances must never hold the same base.** One replica, the old one stopped before the new one starts (`Recreate`), a volume for one program. A second program on the
 same machine does not start; nothing can see one on another machine.
 
-The volume holds `families.sqlite`, its journal, `families.sqlite.lock`, and for a moment `.copy` or `.part`. 1 GB is far more than it needs.
-Never put back a snapshot of the volume, whatever made it: see « To go back ».
+The volume holds `families.sqlite`, its journal, `families.sqlite.lock`, and for a moment `.copy` or `.part`. 1 GB is far more than it needs. Its files are for the user of the program alone (`0600`).
+After **any** return of this volume to an older state: see « The volume comes back from an older state », before the start.
 
 ## Health, start and stop
 
 - `GET /healthz`: `200` and `ok` when the program answers and its base can be read, `503` otherwise. It does not look at the bucket: when the bucket is away, the service goes on.
-  It answers in a few milliseconds; a copy of the base can hold it for less than a second. Take 5 s for the delay, every 10 s, three failures.
-- The port opens only once the base is ready. Each answer of the bucket can take up to 10 s before the start: leave 120 s to the first `200`.
-- Stop: `SIGTERM`. Rounds end, then the last copy and its token leave. Less than a second as a rule, 40 s at most when the bucket is silent: leave 60 s. After a hard stop nothing
-  that was answered is lost.
+  It answers in a few milliseconds; a copy of the base can hold it for less than a second. Limit 10 s, every 10 s, three failures.
+- The port opens only once the base is ready. Each answer of the bucket can take up to 9 s before the start, less than a minute in all, plus 9 s for each damaged
+  copy: leave 120 s to the first `200`.
+- Stop: `SIGTERM`. Rounds end, then the last mark, the last copy and its token leave, and only then the journal says `stopped`. Less than a second as a rule, **50 s at most**, everything
+  added up, when each answer of the bucket takes all its time: `terminationGracePeriodSeconds: 60`. After a hard stop nothing that was answered is lost.
 - `/rooms/ws` is a WebSocket that stays open for hours. The server sends a ping every 20 s, and ends a connection that has not answered the next time: any proxy that waits 60 s
   is right. After a cut the page comes back by itself, and finds its
   round again within ten minutes. The rounds are in memory: a start of the program ends those of before.
@@ -74,6 +79,23 @@ The others are ordinary: `401` nobody holds this device, `403` another address o
 The program deletes nothing in the bucket. It needs no copy to start while its base is there. Without a base it takes the last copy; without either, it starts empty.
 If the bucket does not answer: with a base, the service starts, and every yes and every device is withdrawn; without one, it refuses to start.
 
+## The volume comes back from an older state
+
+A snapshot, a restore, a volume copied from another one: the base can then be older than a no, and nothing in it says so. **Never start on it.** Delete the base first; the service then
+starts on its last copy. The names below, `games`, `<claim>` and `<image>`, are those of the installation. These commands were not tried yet: Monday 28 December.
+
+```
+kubectl scale deployment/games --replicas=0
+kubectl wait --for=delete pod -l app=games --timeout=90s
+kubectl run games-base --rm -i --restart=Never --image=<image> --overrides='{"spec":{"volumes":[{"name":"data","persistentVolumeClaim":{"claimName":"<claim>"}}],"containers":[{"name":"games-base","image":"<image>","command":["sh","-c","rm -v /data/families.sqlite*; ls -la /data"],"volumeMounts":[{"name":"data","mountPath":"/data"}]}]}}'
+kubectl set env deployment/games GAMES_WAY_BACK=<a word that was never used>
+kubectl scale deployment/games --replicas=1
+kubectl logs deployment/games
+```
+
+The list must show no `families.sqlite`. The journal must say `every yes withdrawn`, then `started`. The word is needed: without it, the last copy of an ordinary stop comes back whole.
+If a program has already started on the older volume, do the same at once: its rounds and its yes are not safe until then.
+
 ## To go back
 
 Rule: a way back withdraws every yes and every device. The people stay; the adults sign in and agree again.
@@ -82,12 +104,12 @@ Rule: a way back withdraws every yes and every device. The people stay; the adul
 2. Put the archive of the older version in the place of the new one, after a look at its SHA-256.
 3. Give `GAMES_WAY_BACK` a word that was never used, the date for instance. It can stay: a word serves once.
 4. Start. The journal says `every yes withdrawn`, then `started`, and `/healthz` answers `200`.
-5. Open `/trial?secret=…` as `ann`: the list of friends is empty.
+5. Open `/trial`, give the secret, open the device as `ann`: the list of friends is empty.
 
 The older version must be one that knows `GAMES_WAY_BACK`: every archive of the CI does. If it does not start because a later version has written the base, delete
 `families.sqlite` with the service stopped, and put there, under this name, a copy from before the change. Only the base changes hands, never `marks/`.
 The same steps serve for damaged data. A copy withdraws everything by itself, but do step 3 all the same: the last copy of an ordinary stop comes back whole.
 
 What proves it here, on each push and with Node 26: `services/games/trial/main.test.ts` starts the program as it is built, says a no, kills it right after the answer, starts it again,
-then does steps 1, 3 and 4. `services/games/copies.test.ts` has every other case of a copy, an older file and a bucket that is away. An older archive on the real volume is not
+then does steps 1, 3 and 4. `services/games/copies.test.ts` has every other case of a copy, an older file and a bucket that is away; `copies.disk.test.ts` the order of what reaches the disk. An older archive on the real volume is not
 tried yet: Monday 28 December.

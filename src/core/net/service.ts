@@ -42,6 +42,8 @@ export interface Service {
   rooms(): RoomView[];
   /** Ends the connection of a seat for this reason, as the service would do. */
   endSeat(room: string, seat: number, code: number): void;
+  /** The tickets of this seat up to this serial are over: the device that has it by one of them is cut and comes back by itself, with a later one or not at all. */
+  endTickets(room: string, seat: number, serial: number): void;
   /** The right of this seat is over. Its device is refused; the other ones see the end of the room, as when a player leaves: nothing tells them apart. */
   withdraw(room: string, seat: number): void;
   /** The process of the rules stops: what it had not saved is lost, and commands too until `startRules`. The connections stay. */
@@ -253,6 +255,14 @@ export function createService({ codes, rules, read, right = () => Infinity, cloc
     endSeat(name, number, code) {
       const link = rooms.get(name)?.seats.get(number)?.link;
       link?.close(code, 'asked for');
+      link?.release();
+    },
+    endTickets(name, number, serial) {
+      const seat = rooms.get(name)?.seats.get(number);
+      if (!seat || seat.serial > serial) return; // nobody has had it yet, or a later ticket has it
+      seat.serial = serial + 1;
+      const { link } = seat;
+      link?.close(ends.slow, 'serial');
       link?.release();
     },
     withdraw(name, number) {

@@ -24,6 +24,6 @@ await build({ root, configFile: false, publicDir: false, logLevel: 'warn', build
 writeFileSync(join(out, 'rooms.js'), source);
 writeFileSync(join(out, 'service/package.json'), '{"type":"module"}\n'); // it starts from any folder
 if (!process.argv.includes('--build')) {
-  const service = spawn(process.execPath, [join(out, 'service/main.js'), '--trial', out], { stdio: 'inherit' });
+  const service = spawn(process.execPath, [join(out, 'service/main.js'), '--trial', out, '--here'], { stdio: 'inherit' });
   service.once('exit', (code) => process.exit(code ?? 1));
 }

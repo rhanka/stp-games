@@ -47,3 +47,18 @@ it('holds a round with the rules as they are built', async () => {
   }
   expect([...store.held.keys()].map((name) => name.replace(/\d+/, 'time')).sort()).toEqual(['copies/time.sqlite', 'marks/last-copy', 'marks/living']);
 });
+
+it('says that it has stopped only once the last copy and its token are in the store: another program may then start', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'games-'));
+  const store = memoryStore();
+  const seen: string[][] = [];
+  const service = await start({
+    trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', store, withdrawAll,
+    file: join(folder, 'games.sqlite'), accountsOn: createPeople,
+    tell: (event) => seen.push([event, ...store.held.keys()].map((name) => name.replace(/\d+/, 'time'))),
+  });
+  await service.stop();
+  rmSync(folder, { recursive: true });
+  expect(seen.map(([event]) => event)).toEqual(['started', 'stopped']);
+  expect(seen[1].slice(1).sort()).toEqual(['copies/time.sqlite', 'marks/last-copy', 'marks/living']);
+});

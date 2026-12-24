@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSimulator } from '../../src/core/net/simulator';
 import { AGAIN, createCopies, openBase, PACE, QUIET, SILENT } from './copies';
+import { LATE } from './s3';
 import { createPeople, withdrawAll } from './trial/people';
 import { memoryStore } from './trial/store';
 
@@ -477,4 +478,34 @@ it('copies what is not copied yet before the service stops', async () => {
   agree(people);
   await copies.stop();
   expect(copiesIn(store).length).toBe(1);
+});
+
+it('starts within a minute and stops within fifty seconds when each answer of the store takes all its time', async () => {
+  for (const isLost of [false, true]) {
+    const first = await begin();
+    const ids = agree(first.people);
+    await first.run(QUIET);
+    const { put, get, list } = first.store;
+    // As ./s3.ts: nothing takes longer than LATE.
+    const slow = <T>(work: () => Promise<T>) => new Promise<T>((done, failed) => { first.clock.after(LATE, () => void work().then(done, failed)); });
+    Object.assign(first.store, { put: (...of: Parameters<typeof put>) => slow(() => put(...of)), get: (name: string) => slow(() => get(name)), list: () => slow(list) });
+    const time = async (work: Promise<unknown>) => {
+      const from = first.clock.now();
+      let isDone = false;
+      void work.then(() => { isDone = true; });
+      while (!isDone) await first.run(500);
+      return first.clock.now() - from;
+    };
+    // The worst moment: a copy is on its way, and a change that nothing has yet.
+    first.people.open(ids.ann);
+    await first.run(PACE);
+    first.people.open(ids.bob);
+    expect(await time(first.copies.stop())).toBeLessThanOrEqual(50_000);
+    expect(Buffer.from(first.store.held.get('marks/last-copy')!).toString()).toMatch(/^[0-9a-f]{64}$/); // slow is not away
+    if (isLost) rmSync(first.file);
+    const again = next(first, ids);
+    expect(await time(again)).toBeLessThanOrEqual(60_000);
+    expect(await again).toMatchObject({ agreed: true, device: true });
+    (await again).close();
+  }
 });

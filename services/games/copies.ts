@@ -39,7 +39,7 @@ const digestOf = (bytes: Uint8Array) => createHash('sha256').update(bytes).diges
 /** A write is on the disk when it answers, the end of its journal included. */
 function openFile(file: string): DatabaseSync {
   const base = new DatabaseSync(file);
-  base.exec('PRAGMA synchronous = EXTRA');
+  base.exec('PRAGMA journal_mode = DELETE; PRAGMA synchronous = EXTRA'); // never a -wal, whatever the file says
   return base;
 }
 
@@ -67,6 +67,9 @@ function wordOf(base: DatabaseSync): string | undefined {
   return base.prepare('SELECT word FROM way_back').get()?.word as string | undefined;
 }
 
+/** What a base that is gone has left would be read into the next one. */
+const clear = (file: string) => { for (const left of ['-journal', '-wal', '-shm']) rmSync(`${file}${left}`, { force: true }); };
+
 /** The file beside the base takes its place, with all that was done in it, in one go: a stop before or after leaves the one or the other. */
 function takePlace(part: string, file: string): void {
   const sync = (path: string) => {
@@ -75,7 +78,7 @@ function takePlace(part: string, file: string): void {
     closeSync(opened);
   };
   sync(part);
-  for (const left of ['-journal', '-wal', '-shm']) rmSync(`${file}${left}`, { force: true });
+  clear(file);
   renameSync(part, file);
   sync(dirname(file));
 }
@@ -143,7 +146,9 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
   };
 
   try {
-    for (const left of ['', '-journal']) rmSync(`${part}${left}`, { force: true }); // of a start that did not come to its end
+    rmSync(part, { force: true }); // of a start that did not come to its end
+    clear(part);
+    if (!existsSync(file)) clear(file);
     const token = await takeToken(store, clock);
     if (existsSync(file)) {
       const base = openFile(file);
@@ -241,9 +246,10 @@ export function createCopies({ opened, file, store, clock, failed }: CopiesInit)
     last = clock.now();
     const part = `${file}.copy`;
     rmSync(part, { force: true });
+    clear(part);
     try {
       base.prepare('VACUUM INTO ?').run(part);
-      const own = new DatabaseSync(part);
+      const own = openFile(part);
       own.exec('CREATE TABLE i_am_a_copy (yes INTEGER)'); // in its own file, before it leaves
       own.close();
       const bytes = readFileSync(part);
@@ -252,6 +258,7 @@ export function createCopies({ opened, file, store, clock, failed }: CopiesInit)
       daily(last);
     } finally {
       rmSync(part, { force: true });
+      clear(part);
     }
   };
   const run = () => (running ??= copy().catch(() => {

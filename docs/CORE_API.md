@@ -182,7 +182,8 @@ yet: the site has neither the button nor any of this code (`src/duo/closed.test.
   by side. Its buttons answer yes, no, nothing or late, withdraw a friend, cut a player. `?seed=1` always gives the same first player, `?lasts=8` a right of 8 s.
 - `services/games/` is the service of the games, on line nowhere, with no dependency of its own. What it asks of others is in two small files: `accounts.ts` (who holds this
   cookie, the name of the agreement between two people, is this device still open) and `rooms.ts`. A page names the room and nothing more: the service finds the person
-  from the cookie, looks at the agreement, and signs the ticket of that person's own seat, which the page never sees. A seat belongs to a person and the device where they asked.
+  from the cookie, looks at the agreement, and signs the ticket of that person's own seat, which the page never sees. A seat belongs to a person and the device where they
+  asked; the device of before keeps it until the new one has come in, unless an adult detaches it.
 - It looks again after each write of the accounts and every 4 seconds. A no, another agreement, a closed device or two errors in a row end the round for both with
   4000, as when a player leaves; a return gets 4003.
 - Nothing that can be older than a no brings a yes or a device back. Each copy says in its own file that it is one, and a start on a copy withdraws everything. The one
@@ -191,7 +192,7 @@ yet: the site has neither the button nor any of this code (`src/duo/closed.test.
 - The store has two folders: `copies/`, which expires after seven days by a rule of the store, and `marks/`, which must never expire. The key of the service writes, reads and
   lists; it never deletes. A copy leaves two seconds after a change, one minute apart at least, and once in less than a day when nothing changes.
 - **Two instances must never hold the same base**: a volume for one program, and the old one stopped before the new one starts. The start is refused while another program
-  of the same machine holds the base. Never put a snapshot of the volume back: delete the base, and the service starts from the last copy, without any yes.
+  of the same machine holds the base. After any return of the volume to an older state, delete the base before the start: docs/SERVICE_GAMES.md has the commands.
 - Each device has a pace of writes and a few connections, and a request has little time to arrive: `LIMITS` in `limits.ts`. Outside of a trial, no cookie leaves without
   `Secure`, `HttpOnly` and `SameSite`.
 - For its operator: docs/SERVICE_GAMES.md.

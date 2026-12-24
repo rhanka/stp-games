@@ -3,12 +3,12 @@ import { expect, it } from 'vitest';
 import { isKept } from './app';
 import { accountsOn } from './real';
 
-it('gives a device a cookie that no script and no other site has, or does not start', async () => {
-  if (!accountsOn) {
-    await expect(import('./main')).rejects.toThrow('No accounts');
-    return;
-  }
-  const accounts = accountsOn(new DatabaseSync(':memory:'), () => {});
+it.skipIf(accountsOn)('STUB: there are no real accounts yet, so the service on line does not start. Their cookies are not tested', async () => {
+  await expect(import('./main')).rejects.toThrow('No accounts');
+});
+
+it.runIf(accountsOn)('gives a device a cookie that no script and no other site has', async () => {
+  const accounts = accountsOn!(new DatabaseSync(':memory:'), () => {});
   expect(accounts.madeUp).toBeUndefined();
   const response = await accounts.router.fetch(new Request('https://games.test/api/games/v1/devices', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } }));
   const cookies = response.headers.getSetCookie();

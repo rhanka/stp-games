@@ -81,6 +81,74 @@ it('goes from the request of a child to a round, then to the no of an adult, and
   vi.restoreAllMocks();
 });
 
+it.each(['before the tablet has come in', 'after it', 'after the seat has moved back'])('ends one device alone when an adult detaches it, %s, and the round goes on', async (when) => {
+  const { people, playersOf, answer, ann, bob, lea, noe } = await start();
+  people.ask(lea, noe);
+  for (const adult of [ann, bob]) answer(adult, true);
+  const cookies = { phone: people.open(lea), tablet: people.open(lea) };
+  const enter = async (cookie: string, friend: string) => {
+    const place = (await takePlace(playersOf(cookie), 'aligne-4', friend, pageClock))!;
+    return () => createSeat({ connect: place.connect });
+  };
+  const other = (await enter(people.open(noe), lea))();
+  const phone = (await enter(cookies.phone, noe))();
+  await until(() => [phone, other].every((seat) => seat.table.value?.here === 3));
+  const come = await enter(cookies.tablet, noe);
+  let goes: 'phone' | 'tablet' = 'phone';
+  if (when.startsWith('before')) {
+    people.detach(cookies.phone);
+    await until(() => phone.state.value === 'closed');
+    const tablet = come();
+    await until(() => tablet.state.value === 'open' && other.table.value?.here === 3);
+  } else {
+    const tablet = come();
+    await until(() => tablet.state.value === 'open' && phone.closing.value === 'replaced');
+    let stays = tablet;
+    if (when !== 'after it') {
+      phone.here();
+      await until(() => phone.state.value === 'open' && tablet.closing.value === 'replaced');
+      [stays, goes] = [phone, 'tablet'];
+    }
+    people.detach(cookies[goes]);
+    await new Promise((done) => setTimeout(done, 300));
+    expect(stays.state.value).toBe('open');
+  }
+  expect(other.state.value).toBe('open');
+  expect(await takePlace(playersOf(cookies[goes]), 'aligne-4', noe, pageClock)).toBeNull();
+  answer(bob, false);
+  await until(() => other.state.value === 'closed');
+});
+
+it('gives its place back to a device that was cut by mistake, cuts it once its session is really over, and then takes the next one', async () => {
+  const { people, playersOf, answer, rounds, ann, bob, lea, noe } = await start();
+  people.ask(lea, noe);
+  for (const adult of [ann, bob]) answer(adult, true);
+  const cookies = { phone: people.open(lea), tablet: people.open(lea) };
+  const enter = async (cookie: string, friend: string) => createSeat({ connect: (await takePlace(playersOf(cookie), 'aligne-4', friend, pageClock))!.connect });
+  const other = await enter(people.open(noe), lea);
+  const phone = await enter(cookies.phone, noe);
+  await until(() => [phone, other].every((seat) => seat.table.value?.here === 3));
+  const tablet = await takePlace(playersOf(cookies.tablet), 'aligne-4', noe, pageClock); // asked, and not there yet
+  const { session } = people.who({ headers: { cookie: cookies.phone } } as IncomingMessage)!;
+  const { isLive } = people;
+  for (let times = 0; times < 2; times++) { // wrong once, then once more
+    let wrong = 1;
+    people.isLive = (one) => (one === session && wrong-- > 0 ? false : isLive(one));
+    rounds.changed();
+    await until(() => phone.state.value === 'lost');
+    await until(() => phone.state.value === 'open' && other.table.value?.here === 3);
+  }
+  const [mover, watcher] = phone.table.value!.round.turn === phone.table.value!.seat ? [phone, other] : [other, phone];
+  mover.play(3);
+  await until(() => watcher.table.value!.round.moves.length === 1); // it plays
+  people.detach(cookies.phone);
+  await until(() => phone.state.value === 'closed');
+  expect([phone.closing.value, other.state.value]).toEqual(['refused', 'open']);
+  const last = createSeat({ connect: tablet!.connect });
+  await until(() => last.state.value === 'open' && last.table.value?.round.moves.length === 1);
+  expect(other.state.value).toBe('open');
+}, 30_000);
+
 it('takes a connection from the site alone, and closes with 4003 for whoever has no seat', async () => {
   const { people, socket, call, base, lea, noe } = await start();
   const cookie = people.open(lea);
@@ -144,6 +212,9 @@ it('sends no cookie that a script or another site could have, outside of a trial
     expect([response.status, response.headers.getSetCookie()], cookie).toEqual([503, []]);
   }
   expect(told).toHaveBeenLastCalledWith('request failed');
+  // A trial with an address in https is on line too.
+  const trial = await start({ origin: 'https://games.test', accounts: { ...people, router: { fetch: () => new Response(null, { status: 204, headers: { 'set-cookie': 'b=1; HttpOnly; SameSite=Lax' } }) } } });
+  expect((await fetch(`http://${trial.base}/api/games/v1/session`, { method: 'POST', headers: { origin: 'https://games.test' } })).status).toBe(503);
 });
 
 it('says at once whether it is well, to anyone and without a word more', async () => {

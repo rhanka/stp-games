@@ -46,6 +46,7 @@ export async function start({ file, wayBack, store, accountsOn, withdrawAll, scr
     async stop() {
       await stop();
       await copies.stop();
+      tell('stopped'); // last: another program may start now
     },
   };
 }

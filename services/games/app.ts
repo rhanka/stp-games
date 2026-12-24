@@ -114,10 +114,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
     server, rounds,
     stop: () => new Promise((done) => {
       rounds.stop();
-      server.close(() => {
-        tell('stopped');
-        done();
-      });
+      server.close(() => done());
       setTimeout(() => server.closeAllConnections(), 200).unref(); // the ends leave first
     }),
   };

@@ -11,8 +11,11 @@ export interface BucketInit {
   key: string;
 }
 
-/** Milliseconds for one answer. A write that has not left by then never does. */
-const LATE = 9000;
+/** Milliseconds for one answer: less than `SILENT` of ./copies.ts, so that a write which was given up does not arrive later. */
+export const LATE = 9000;
+
+/** As the signature asks: all is written %XX but letters, digits and -._~ */
+const written = (text: string) => encodeURIComponent(text).replace(/[!'()*]/g, (one) => `%${one.charCodeAt(0).toString(16).toUpperCase()}`);
 
 const sha256 = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
 const hmac = (key: string | Uint8Array, text: string) => createHmac('sha256', key).update(text).digest();
@@ -32,7 +35,7 @@ export function signatureOf({ region, keyId, key }: Pick<BucketInit, 'region' | 
 export function bucketStore(init: BucketInit): Store {
   const call = async (method: string, path: string, query: Record<string, string> = {}, body = new Uint8Array()): Promise<Response> => {
     const url = new URL(`/${init.bucket}${path}`, init.endpoint);
-    url.search = Object.keys(query).sort().map((name) => `${name}=${encodeURIComponent(query[name])}`).join('&');
+    url.search = Object.keys(query).sort().map((name) => `${name}=${written(query[name])}`).join('&');
     const response = await fetch(url, { method, headers: signatureOf(init, method, url, body, new Date()), redirect: 'error', signal: AbortSignal.timeout(LATE), ...(method === 'PUT' && { body }) });
     if (response.ok) return response;
     await response.body?.cancel();
