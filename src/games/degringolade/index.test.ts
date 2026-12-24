@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext, frenchFaults, HELP_LIMIT } from '../../core/testing';
+import { WORLD_IDS } from '../../audio/worlds';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { withParts } from '../../core/parts';
 import game from './index';
+import { look } from './look';
 import { PARIS } from '../../cities/places/paris';
 import paris from './parts/paris';
 import paris1900 from './parts/paris1900';
@@ -81,7 +83,7 @@ describe('degringolade', () => {
   });
 
   it('has one road for the three looks of Paris, so one best time, and a set of models and a music for each', () => {
-    for (const look of [cartoon, today]) expect(look.circuit).toBe(paris.circuit);
+    for (const part of [cartoon, today]) expect(part.circuit).toBe(paris.circuit);
     const looks = ['paris', 'cartoon', 'today'].map((circuit) => {
       const r3 = createRecordingRenderer3D(module.meta.view);
       const game = start({ circuit });
@@ -89,6 +91,11 @@ describe('degringolade', () => {
       return [r3.look!.set, game.place];
     });
     expect(looks).toEqual([['paris', 'paris'], ['cartoon', 'cartoon'], ['today', 'today']]);
+    // The night has the music of the game.
+    expect(look.musicAt).not.toHaveProperty('paris');
+    const played = [look.music, look.musicAt?.cartoon, look.musicAt?.today];
+    expect(new Set(played).size).toBe(3);
+    expect(WORLD_IDS).toEqual(expect.arrayContaining(played));
   });
 
   it('teaches with the thumb, step by step', () => {

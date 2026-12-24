@@ -47,7 +47,7 @@ const clock = (time: number, comma: string) => `${Math.floor(time / 60)}:${(time
 const fr: Texts = {
   title: 'Gomme brûlée',
   credit: 'Source : IGN, BD TOPO®, 15 septembre 2026, Licence Ouverte 2.0. Données modifiées, parcours adapté.',
-  summary: 'Des bolides dans Paris la nuit, le jour, en 1900 ou en dessin animé, au bord de la mer ou dans la jungle : glisse, lâche au bon moment et passe devant.',
+  summary: 'Des bolides dans Paris la nuit, aujourd’hui, en 1900 ou en dessin animé, au bord de la mer ou dans la jungle : glisse, lâche au bon moment et passe devant.',
   learning: 'On apprend à regarder loin devant, à choisir sa ligne et à sentir le bon moment.',
   rules: [
     'Ton bolide accélère tout seul. Pose le pouce et tire du côté où tu veux aller.',
@@ -115,7 +115,7 @@ const fr: Texts = {
 const en: Texts = {
   title: 'Burnt Rubber',
   credit: 'Source: IGN, BD TOPO®, 15 September 2026, Open Licence 2.0. Data changed, route adapted.',
-  summary: 'Racers through Paris by night, by day, in 1900 or as a cartoon, along the sea or through the jungle: slide, let go at the right moment and get ahead.',
+  summary: 'Racers through Paris at night, today, in 1900 or as a cartoon, along the sea or through the jungle: slide, let go at the right moment and get ahead.',
   learning: 'You learn to look far ahead, to choose your line and to feel the right moment.',
   rules: [
     'Your racer speeds up by itself. Put your thumb down and pull to the side you want to go.',

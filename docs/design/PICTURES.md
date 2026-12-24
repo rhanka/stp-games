@@ -41,7 +41,7 @@ size of each picture is known, so nothing jumps.
 | When | What | kB |
 | --- | --- | --- |
 | Right after the first display | the featured game, the shelf, the boxes in sight (`loading="lazy"`) | about 42 |
-| Then, by the service worker | the other files of the light in use | 242 by day, 249 in the evening, in all |
+| Then, by the service worker | the other files of the light in use | 249 by day, 256 in the evening, in all |
 | When the light changes, or with a connection and nothing else to load | the files of the other light | about 90 |
 | When an adult turns the educational mode on | `nap`, both lights: it must be there offline | 35 |
 
