@@ -416,7 +416,8 @@ function checkStaging({ play, scenes, chapters }: Scenario, steps: readonly Step
     const step = steps.find((one) => one.id === id);
     const turns = turnsOf(move);
     if (!step) errors.push(`play: "${id}" is not a step`);
-    if (!['combine', 'set', 'code', 'look', 'move', 'listen'].includes(move.kind)) errors.push(`${id}: unknown kind of move`);
+    if (!['combine', 'set', 'code', 'look', 'move', 'listen', 'shadow'].includes(move.kind)) errors.push(`${id}: unknown kind of move`);
+    if (move.kind === 'shadow' && (!move.stage || step?.ask || step?.uses)) errors.push(`${id}: a shadow has its stage, and nothing to answer or to bring`);
     if (move.picture && !move.alt) errors.push(`${id}: a picture needs its words`);
     if (turns !== null && !(turns >= 1 && turns <= 6)) errors.push(`${id}: one to six turns`);
     if (move.notes && !(move.notes.length >= 1 && move.notes.length <= 12)) errors.push(`${id}: one to twelve notes`);

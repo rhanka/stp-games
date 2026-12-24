@@ -347,7 +347,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     if (near && near.distance < 16) table.touch(near.offer);
   };
 
-  const see = (still: boolean): Seen => ({ has: (id) => truths(play.peek()).has(id), time: still ? 60 : time, air: play.peek().air, move: inPicture()?.seen?.() });
+  const see = (still: boolean): Seen => ({ has: (id) => truths(play.peek()).has(id), easy: scenario !== whole, time: still ? 60 : time, air: play.peek().air, move: inPicture()?.seen?.() });
   if (ctx.later) void bring();
   return {
     table,
