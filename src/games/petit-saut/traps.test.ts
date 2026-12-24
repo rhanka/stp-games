@@ -3,9 +3,9 @@ import { createRandom } from '../../core/random';
 import { isActing, omenOf } from '../../core/rhythm';
 import { STEP } from '../../core/testing';
 import {
-  carry, COLUMNS, createWorld, cycleOf, ensureRows, HOP_TIME, hopTarget, isStruck, type Lane, logAt, type Meadow, requestHop, type Row, stepWorld, type World,
+  carry, COLUMNS, createWorld, cycleOf, ensureRows, HOP_TIME, hopTarget, isStruck, type Lane, logAt, type Meadow, requestHop, type Row, stepWorld, trapAhead, type World,
 } from './rules';
-import { makeTrap, type TrapKind } from './traps';
+import { leapAt, makeTrap, type TrapKind } from './traps';
 import { en, fr } from './texts';
 import { WORLDS } from './worlds';
 
@@ -160,4 +160,33 @@ describe('what they do', () => {
   it('has one line of the rules in both languages', () => {
     for (const texts of [fr, en]) expect(texts.rules.some((rule) => /deux obstacles à lui|two obstacles of its own/.test(String(rule)))).toBe(true);
   });
+});
+
+it('shows the fish over each column while it strikes there, on both sides and at both paces', () => {
+  for (const pace of PACES) {
+    for (let seed = 1; seed <= 20; seed++) {
+      const [{ trap }] = makeTrap(createRandom(seed), 'leaps', { pace, haste: 1.1, level: 1, gentle: false });
+      for (const { column, at } of trap!.cells) expect(leapAt(trap!, at + trap!.hot / 2)!.column).toBeCloseTo(column, 6);
+      const [{ at }] = trap!.cells;
+      expect(leapAt(trap!, at - 0.01)).toBeNull();
+    }
+  }
+});
+
+it('says when the way in front of the hero closes, and when a gate is open', () => {
+  const [gates] = lanesOf('gates');
+  const { cells: [{ column, at }], hot } = gates.trap!;
+  const world = worldWith(gates);
+  world.hog.x = column;
+  world.time = at + 0.1;
+  expect(trapAhead(world)).toBe('busy');
+  world.time = at + hot + 0.1;
+  expect(trapAhead(world)).toBe('open');
+  const [bridges] = lanesOf('bridges');
+  const crossing = worldWith(bridges);
+  const [{ at: place, dive }] = bridges.items;
+  crossing.hog.x = place - 3;
+  crossing.time = dive!.at + dive!.period - dive!.under! - 0.5;
+  expect(trapAhead(crossing)).toBe('busy');
+  for (const { trapNow } of [fr, en]) for (const text of Object.values(trapNow)) expect(text.length).toBeLessThanOrEqual(38);
 });

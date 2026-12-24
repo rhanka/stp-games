@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { INSTRUMENTS } from '../instruments';
 import { type Chord, chordClasses, MODES, parseClass, pitchClass } from '../notes';
-import { turnsOf } from '../player';
 import { arrange, arrangeFigure, barsOf, FIGURES, type Note, parseChords, type Section, tonicOf, type World } from '../score';
+import { turnsOf } from '../testing';
 import { WORLDS } from './testing';
 
 const scaleOf = (world: World) => MODES[world.mode].map((step) => pitchClass(step + parseClass(world.key)));

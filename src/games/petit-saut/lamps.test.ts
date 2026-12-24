@@ -5,10 +5,10 @@ import { createRecordingRenderer, darkTestTheme, testTheme } from '../../core/te
 import { contrast } from '../../gl/color';
 import type { Color } from '../../gl/types';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
-import module from './index';
 import { CELL, ROW_DEPTH } from './layout';
 import { COLUMNS, createWorld, depthOf, ensureRows, headingOf, itemX, type World } from './rules';
 import { BEAM, createStage, LAMP, RIM, type Stage } from './stage';
+import { module } from './testing';
 import { fr } from './texts';
 import { createTones } from './tones';
 import { createFlatView, createPortraits } from './view';

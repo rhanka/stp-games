@@ -38,7 +38,7 @@ games that use it are `caisses-au-quai`, `sur-la-glace`, `bloc-qui-roule` and `d
    here and nowhere else: none is copied from a known set.
 4. `texts.ts`, `view3d.ts` and `view2d.ts` (`draw3d`, `ground2d`, `draw2d`; `e2e/` finds the 3D view by the name of its file), `box.ts` (its function goes in `cover.box`; the build leaves the file out of the page), then `index.ts` with `createTileGame` and an exported `rulesOf`.
 5. `play.e2e.ts` with `playByHints`, `checks.json`, and the name of the game in `GAMES` of `tiles.test.ts`.
-6. One line in each shared list: music (`src/shell/sound/worlds.ts`), band (`src/shell/catalogue/bands.ts`), size (`docs/LOADING.md`).
+6. One line in each shared list: music and band (`look.ts` of the game), size (`docs/LOADING.md`).
 
 A view must draw a position between two others (`from`, `to`, `t`) without any memory of its own, stay still under reduced motion, and show what is done by a
 shape as well as by a colour.

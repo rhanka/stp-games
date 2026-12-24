@@ -56,6 +56,8 @@ A game whose options offer several stories or worlds does not download them all:
 `src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). The pinball has three: its tables. Chess has one: `only: ['apprendre']` says that a single choice of the option needs a file, the school. The other
 choices come with the game, and that part is asked for when the player chooses it: the first time, it needs a connection.
 `vite.config.ts` keeps the game itself in one file: cut in two by the bundler, because the parts use its kit, it weighed 0.6 kB more.
+Petit Saut has four, its worlds beside the garden, which is in the game. Its `later.ts` holds the same four: they all come by themselves just after
+the game and are kept offline from the start, and a round never waits for more than its own.
 Écris, et hop ! has one, its stories: no option names it, so the page shows no choice, and it comes with the game.
 
 | | First part, the default choice | The others |

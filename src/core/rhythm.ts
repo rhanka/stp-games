@@ -25,6 +25,9 @@ export function actionOf(rhythm: Rhythm, at: number, time: number): number {
   return since < rhythm.hot ? since / rhythm.hot : -1;
 }
 
+/** Size of what bursts out during an action, `act` from 0 to 1: nearly whole at once, since it acts at once, and as long as it acts. */
+export const burst = (act: number): number => Math.min(1, 0.5 + act * 8, (1 - act) * 6);
+
 /** From 0 to 1 during the warning, 0 the rest of the time. */
 export const omenOf = (rhythm: Rhythm, at: number, time: number): number =>
   rhythm.warn > 0 ? Math.max(0, 1 - (rhythm.period - sinceStart(rhythm, at, time)) / rhythm.warn) : 0;

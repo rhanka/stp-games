@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { Engine } from '../../audio/engine';
+import type { Engine } from '../../audio/door';
 import { createSettings, isHeard } from './settings';
 import { AFTER_VOICE, createSound, LEVELS, UNDER } from './sound';
 

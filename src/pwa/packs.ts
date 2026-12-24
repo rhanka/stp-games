@@ -173,7 +173,7 @@ export function findPainter(bundle: Bundle): string[] {
   return start ? [...reach(bundle, [start], true, findShell(bundle))] : [];
 }
 
-const startOfSound = (bundle: Bundle) => Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/audio/engine.ts')));
+const startOfSound = (bundle: Bundle) => Object.keys(bundle).find((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/audio/door.ts')));
 
 /** The audio engine, without its music, loaded once a round with some sound is there (src/shell/sound/sound.ts). The build stops when the page itself loads it. */
 export function findSound(bundle: Bundle): string[] {
@@ -227,6 +227,17 @@ export function findLaters(bundle: Bundle, ids: Iterable<string>): Map<string, s
     found.set(`${id}, later`, files);
   }
   return found;
+}
+
+/**
+ * What the device keeps from the start for the small games, beside the games themselves: what they show later, and each part that is made of it. The
+ * bundler gives such a part a file of its own that only leads to the shared one: without it, the part cannot be opened offline.
+ */
+export function findKept(bundle: Bundle, games: readonly GameWeight[]): string[] {
+  const small = games.filter(({ weight }) => weight !== 'large');
+  const shown = new Set([...findLaters(bundle, small.map(({ id }) => id)).values()].flat());
+  const made = [...findParts(bundle, small).values()].filter((files) => files.some((name) => shown.has(name)));
+  return [...new Set([...shown, ...made.flat()])];
 }
 
 const KB = 1000;
