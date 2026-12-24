@@ -32,6 +32,11 @@ export const fr = {
   brokenPage: 'Cette page n’a pas pu s’ouvrir. Réessaie, ou recharge la page.',
   brokenPart: 'Ce choix n’a pas pu s’ouvrir. Réessaie, ou recharge la page.',
 
+  // The flat view of a round, in a file of its own
+  loadingView: 'La vue 2D se charge…',
+  viewNotCome: 'La vue 2D n’a pas pu se charger. La partie t’attend.',
+  stays3D: 'La vue 2D n’a pas pu se charger : le jeu reste en 3D.',
+
   // Catalogue
   toDownload: (total: number) => `À télécharger : ${taille(total)}`,
   coming: 'Téléchargement en cours',
@@ -71,6 +76,9 @@ export const en: Texts = {
   loadingPage: 'Loading the page…',
   brokenPage: 'This page could not be opened. Try again, or reload the page.',
   brokenPart: 'This choice could not be opened. Try again, or reload the page.',
+  loadingView: 'Loading the 2D view…',
+  viewNotCome: 'The 2D view could not be loaded. Your round is waiting for you.',
+  stays3D: 'The 2D view could not be loaded: the game stays in 3D.',
 
   toDownload: (total) => `To download: ${size(total)}`,
   coming: 'Downloading',

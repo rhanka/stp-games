@@ -11,7 +11,7 @@ import { TABLES } from './tables';
 import { READY } from './tables/ready';
 import { solidView } from './testing/parts';
 import { screenOf } from './testing/screen';
-import { VIEW } from './view2d';
+import { VIEW } from './place';
 
 const NAMES = Object.entries(TABLES).filter(([, table]) => READY.some(({ value }) => value === table.id)).map(([name]) => name as keyof typeof TABLES);
 /** Half the width of the frame, and its height. */
