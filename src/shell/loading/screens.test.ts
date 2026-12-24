@@ -2,7 +2,7 @@
 import { signal } from '@preact/signals';
 import { h, render, type ComponentChild } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameContext, GameModule, Outcome } from '../../core/contract';
 import { withParts } from '../../core/parts';
 import { createTutorial } from '../../core/tutorial';
@@ -204,6 +204,25 @@ it('asks nothing more for a page that has come, or that the player has left, and
   await act(async () => answers[2].fail());
   await act(async () => { workers.dispatchEvent(new Event('controllerchange')); });
   expect(load).toHaveBeenCalledTimes(3);
+  delete (connection as { serviceWorker?: object }).serviceWorker;
+});
+
+it('opens a game whose files are kept, but whose scripts failed because the worker did not have the page yet, once it takes it', async () => {
+  const workers = new EventTarget();
+  Object.assign(connection, { onLine: false, serviceWorker: workers });
+  loadGame.mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'));
+  await open('petit');
+  await until(() => expect(one('p', fr.broken).getAttribute('role')).toBe('alert'));
+  await act(async () => { workers.dispatchEvent(new Event('controllerchange')); });
+  await until(() => expect(one('button', 'Jouer')).toBeDefined());
+  await act(async () => { workers.dispatchEvent(new Event('controllerchange')); });
+  expect(loadGame).toHaveBeenCalledTimes(2);
+  // A large game that is not here still waits for the player.
+  await open('grand');
+  await until(() => expect(all('button').length).toBeGreaterThan(0));
+  fetch.mockClear();
+  await act(async () => { workers.dispatchEvent(new Event('controllerchange')); });
+  expect(fetch).not.toHaveBeenCalled();
   delete (connection as { serviceWorker?: object }).serviceWorker;
 });
 
@@ -617,4 +636,177 @@ it('offers to try a page again, then to load the site again first once that try 
   isThere = true;
   await act(async () => { click(one('button', fr.retry)); });
   expect(labels()).toEqual([]);
+});
+
+describe('« Réessayer », when the page is about to ask by itself', () => {
+  const back = () => act(async () => { window.dispatchEvent(new Event('online')); });
+  const pause = (time: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, time)));
+  const refused = () => Promise.reject(new TypeError('Failed to fetch'));
+  const wait = async (time: number) => Object.assign((await import('./connection')).AGAIN, { least: time, most: time, apart: 0 });
+  /** Each screen, once its button is there; `tries` counts what it asks for. */
+  const places = {
+    async page() {
+      const load = vi.fn(refused);
+      await show(h((await import('./Awaited')).Awaited, { load }));
+      return { tries: () => load.mock.calls.length, hold: () => load.mockImplementation(() => new Promise(() => {})), said: fr.loadingPage };
+    },
+    async game() {
+      fetch.mockImplementation(refused);
+      await open('petit');
+      return { tries: () => fetch.mock.calls.length, hold: () => fetch.mockImplementation(() => new Promise(() => {})), said: fr.loading };
+    },
+    async part() {
+      loadGame.mockResolvedValue(withStories);
+      await open('petit');
+      await until(() => expect(canPlay()).toBe(true));
+      fetch.mockClear().mockImplementation(refused);
+      await pick('Deux');
+      await pause(LATE + 20);
+      return { tries: () => fetch.mock.calls.length, hold: () => fetch.mockImplementation(() => new Promise(() => {})), said: fr.loadingPart };
+    },
+  };
+
+  it.each(['page', 'game', 'part'] as const)('asks once for a %s when the player is first', async (place) => {
+    await wait(60);
+    const { tries } = await places[place]();
+    await until(() => expect(one('button', fr.retry)).toBeDefined());
+    expect(tries()).toBe(1);
+    await back();
+    await press(fr.retry);
+    await pause(120);
+    expect(tries()).toBe(2);
+  });
+
+  it.each(['page', 'game', 'part'] as const)('gives the focus of its button to the words when a %s is asked for by itself', async (place) => {
+    const { hold, said } = await places[place]();
+    await until(() => expect(one('button', fr.retry)).toBeDefined());
+    hold();
+    one('button', fr.retry).focus();
+    await back();
+    await until(() => expect(all('button').map(({ textContent }) => textContent)).not.toContain(fr.retry));
+    expect(page.focused?.textContent).toContain(said);
+  });
+
+  it.each([['by itself', false], ['after the button', true]])('gives the focus of the notice of a part to the round when the part comes %s', async (_, pressed) => {
+    await places.part();
+    await until(() => expect(one('button', fr.retry)).toBeDefined());
+    fetch.mockImplementation(async (url) => served(url));
+    if (pressed) await press(fr.retry);
+    else {
+      one('button', fr.retry).focus();
+      await back();
+    }
+    await until(() => expect(canPlay()).toBe(true));
+    await until(() => expect(page.focused).toBe(one('button', 'Jouer')));
+  });
+
+  it('leaves the focus on the choice when a part comes and the notice did not have it', async () => {
+    await places.part();
+    await until(() => expect(one('button', fr.retry)).toBeDefined());
+    fetch.mockImplementation(async (url) => served(url));
+    await back();
+    await until(() => expect(canPlay()).toBe(true));
+    await pause(20);
+    expect(page.focused).toBeNull();
+  });
+
+  it.each(['page', 'game'] as const)('asks no more for a %s when the worker takes the page during the try of the player', async (place) => {
+    const workers = new EventTarget();
+    Object.assign(connection, { serviceWorker: workers });
+    const fails: (() => void)[] = [];
+    const slow = () => new Promise<never>((_, reject) => fails.push(() => reject(new TypeError('Failed to fetch'))));
+    const load = vi.fn(refused);
+    fetch.mockImplementation(refused);
+    if (place === 'page') await show(h((await import('./Awaited')).Awaited, { load }));
+    else await open('petit');
+    await until(() => expect(one('button', fr.retry)).toBeDefined());
+    load.mockImplementation(slow);
+    fetch.mockImplementation(slow);
+    await press(fr.retry);
+    await until(() => expect(fails).toHaveLength(1));
+    await act(async () => { workers.dispatchEvent(new Event('controllerchange')); });
+    await act(async () => fails[0]());
+    await until(() => expect(one('button', fr.retry)).toBeDefined());
+    await pause(20);
+    expect(fails).toHaveLength(1);
+    await act(async () => { workers.dispatchEvent(new Event('controllerchange')); }); // nothing is under way any more
+    await until(() => expect(fails).toHaveLength(2));
+    delete (connection as { serviceWorker?: object }).serviceWorker;
+  });
+
+  it('leaves the focus elsewhere alone, and on the button of a large game, which still waits', async () => {
+    await places.page();
+    await back();
+    expect(page.focused).toBeNull();
+    await open('grand');
+    await until(() => expect(all('button').length).toBeGreaterThan(0));
+    const button = all('button').at(-1)!;
+    button.focus();
+    await back();
+    await pause(20);
+    expect(page.focused).toBe(button);
+  });
+});
+
+it('says after 20 s without an answer that a page takes long, with the ways out, and still takes an answer that comes', async () => {
+  const { Awaited } = await import('./Awaited');
+  const { SILENCE } = await import('../../pwa/library');
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  try {
+    const here = signal(false);
+    const answers: { come(): void; fail(): void }[] = [];
+    const load = vi.fn(() => new Promise<void>((resolve, reject) => answers.push({
+      come: () => {
+        here.value = true; // as loadRest does
+        resolve();
+      },
+      fail: () => reject(new TypeError('Failed to fetch')),
+    })));
+    const Page = () => (here.value ? h('p', {}, 'La page est là.') : h(Awaited, { load }));
+    const pass = (time: number) => act(async () => { vi.advanceTimersByTime(time); });
+    const settle = (index: number, how: 'come' | 'fail') => act(async () => {
+      answers[index][how]();
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+    const labels = () => all('button').map(({ textContent }) => textContent);
+    await show(h(Page, {}));
+    await pass(SILENCE - 1);
+    expect(text()).toBe(plain(fr.loadingPage));
+    await pass(1);
+    expect(one('p', fr.slowPage).getAttribute('role')).toBe('alert');
+    expect(labels()).toEqual([fr.reload, fr.retry]); // only a new page asks again for a script that the browser still waits for
+    await press(fr.retry);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(text()).toBe(plain(fr.loadingPage));
+    await settle(0, 'fail'); // the attempt before: the player is told of the one under way
+    expect(text()).toBe(plain(fr.loadingPage));
+    await pass(SILENCE);
+    expect(text()).toContain(plain(fr.slowPage));
+    // The connection blinks while the last request still hangs, which then fails: another one follows it. The player already knows that it takes long.
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    await pass(1500);
+    expect(load).toHaveBeenCalledTimes(2);
+    await settle(1, 'fail');
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(text()).toContain(plain(fr.slowPage));
+    // The player asks, and the connection blinks after 8 s: the 20 s go on.
+    await settle(2, 'fail');
+    await press(fr.retry);
+    expect(load).toHaveBeenCalledTimes(4);
+    await pass(8000);
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    await pass(1500);
+    await settle(3, 'fail');
+    expect(load).toHaveBeenCalledTimes(5);
+    await pass(SILENCE - 9501);
+    expect(text()).toBe(plain(fr.loadingPage));
+    await pass(1);
+    expect(text()).toContain(plain(fr.slowPage));
+    await settle(4, 'come');
+    expect(text()).toBe('La page est là.');
+    await pass(SILENCE);
+    expect(load).toHaveBeenCalledTimes(5);
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -199,6 +199,7 @@ export function installPage() {
     createTextNode: (text: string) => new FakeText(text),
   });
   vi.stubGlobal('document', document);
+  Object.defineProperty(document, 'activeElement', { configurable: true, get: () => page.focused });
   const window = Object.assign(new EventTarget(), { matchMedia: () => media });
   Object.defineProperty(window, 'localStorage', { get: () => page.storage() });
   vi.stubGlobal('window', window);

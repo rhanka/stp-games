@@ -10,6 +10,9 @@ export const catalogue = signal<FirstPart>(allCards ? { cards: allCards, rows: n
 /** How many requests in a row have not brought them. */
 export const cardsMissed = signal(0);
 
+/** The player asks for them, before the page does it by itself. */
+export const cardsAsked = signal(0);
+
 /** They came after the first display, and nobody has said it yet. */
 let toSay = false;
 export const takeArrival = (): boolean => {

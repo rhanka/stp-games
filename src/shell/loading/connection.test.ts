@@ -5,6 +5,7 @@ import { AGAIN, whenBack } from './connection';
 const connection = { onLine: true };
 const call = vi.fn();
 let stop: () => void;
+let asked: () => void;
 const cut = () => {
   connection.onLine = false;
   window.dispatchEvent(new Event('offline'));
@@ -20,7 +21,7 @@ beforeEach(() => {
   vi.stubGlobal('navigator', connection);
   vi.stubGlobal('window', new EventTarget());
   call.mockReset();
-  stop = whenBack(call);
+  ({ stop, asked } = whenBack(call));
 });
 afterEach(() => {
   stop();
@@ -81,4 +82,38 @@ it('asks nothing without the connection, nor once it is stopped', () => {
   stop();
   vi.advanceTimersByTime(60_000);
   expect(call).not.toHaveBeenCalled();
+});
+
+it('does not ask when the player has asked first, and asks again after another return', () => {
+  back();
+  vi.advanceTimersByTime(AGAIN.least - 1);
+  asked();
+  vi.advanceTimersByTime(60_000);
+  expect(call).not.toHaveBeenCalled();
+  cut();
+  back();
+  vi.advanceTimersByTime(AGAIN.most);
+  expect(call).toHaveBeenCalledOnce();
+});
+
+it('spaces the next try from the moment when a try that had to wait has really begun', () => {
+  chance(0);
+  const times: number[] = [];
+  let begin = () => {};
+  call.mockImplementation((begun: () => void) => {
+    times.push(performance.now());
+    begin = begun;
+  });
+  back();
+  vi.advanceTimersByTime(AGAIN.least);
+  cut();
+  back(); // its wait is already running when the first try really begins
+  vi.advanceTimersByTime(4000);
+  begin();
+  const began = performance.now();
+  vi.advanceTimersByTime(AGAIN.apart - 1);
+  expect(times).toHaveLength(1);
+  vi.advanceTimersByTime(AGAIN.most);
+  expect(times).toHaveLength(2);
+  expect(times[1] - began).toBeGreaterThanOrEqual(AGAIN.apart);
 });

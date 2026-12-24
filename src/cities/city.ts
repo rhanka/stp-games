@@ -74,7 +74,13 @@ export class City {
       const [x, z] = [(a[0] + b[0]) / 2 + (b[1] - a[1]) / long, (a[1] + b[1]) / 2 - (b[0] - a[0]) / long];
       const { s, far } = this.nearest(x, z);
       const along = Math.sign((b[0] - a[0]) * path.wayX[s] + (b[1] - a[1]) * path.wayZ[s]) || 1;
-      this.fronts[this.pieceAt(s)].push({ id, high, a, b, low: path.high[s], near: kind === 2 && far < path.half[s] + 15, along, plain: kind === 1, old: year > theme.year });
+      // The side round the corner that who comes sees first: how far it goes in behind this one, and along it.
+      const [corner, next] = (along > 0 ? [i, i + ring.length - 1] : [i + 1, i + 2]).map((k) => k % ring.length);
+      const [p, q] = [ring[corner], ring[next]];
+      const [dx, dz] = [((b[0] - a[0]) / long) * along, ((b[1] - a[1]) / long) * along];
+      const [deep, slip] = [((p[0] - q[0]) * dz - (p[1] - q[1]) * dx) * along, (q[0] - p[0]) * dx + (q[1] - p[1]) * dz];
+      const end = sides[along > 0 ? next : corner] === 2 || slip > deep * 0.3 ? 0 : Math.max(0, Math.min(7, deep - 1.5));
+      this.fronts[this.pieceAt(s)].push({ id, high, a, b, low: path.high[s], near: kind === 2 && far < path.half[s] + 15, along, plain: kind === 1, old: year > theme.year, end });
     }));
   }
 
@@ -345,7 +351,7 @@ export class City {
       const COUNT = 64;
       for (let i = 0; i < COUNT; i++) {
         const angle = (i / COUNT) * Math.PI * 2;
-        const [far, wide, high] = [640 + chance(i, 1) * 120, 50 + chance(i, 2) * 30, (theme.house.added ? 60 : 26) + chance(i, 3) ** 2 * (theme.house.added ? 130 : 10)];
+        const [far, wide, high] = [640 + chance(i, 1) * 120, (theme.house.added ? 50 : 80) + chance(i, 2) * 30, (theme.house.added ? 60 : 26) + chance(i, 3) ** 2 * (theme.house.added ? 130 : 10)];
         const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
         const at = (u: number, y: number, near = 0): V => [x + sin * (far - near) + cos * u * wide, y, z - cos * (far - near) + sin * u * wide];
         const back: V = [-sin, 0, cos];

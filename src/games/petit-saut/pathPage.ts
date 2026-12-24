@@ -15,7 +15,7 @@ import { drawBar, drawFocus, drawPiece, drawTable, LABEL_LEFT, LABEL_RIGHT, piec
 import type { Progress } from './progress';
 import { nameOf, type Texts } from './texts';
 import { createTones, type Tones } from './tones';
-import { WORLD_IDS } from './worlds/ids';
+import { PATH_WORLD_IDS } from './worlds/ids';
 import { knownWorld, knownWorlds } from './worlds/known';
 
 /** Metres between two stones. */
@@ -26,7 +26,7 @@ const PEBBLES = 4;
 const placeX = (step: number) => step * STEP;
 const placeZ = (step: number) => Math.sin(step * 0.95) * 0.42;
 /** World of a stone. */
-const worldAt = (step: number) => Math.min(WORLD_IDS.length - 1, Math.max(0, Math.floor((step / PATH.length) * WORLD_IDS.length)));
+const worldAt = (step: number) => Math.min(PATH_WORLD_IDS.length - 1, Math.max(0, Math.floor((step / PATH.length) * PATH_WORLD_IDS.length)));
 
 const RING = { stroke: 2.5 };
 const THIN = { stroke: 1.5 };
@@ -91,7 +91,7 @@ export function createPathPage(look: Look, texts: Texts, progress: () => Progres
   const useTheme = (now: Theme) => {
     theme = now;
     painted = knownWorlds();
-    const worlds = WORLD_IDS.map(knownWorld);
+    const worlds = PATH_WORLD_IDS.map(knownWorld);
     gifts.forget();
     tones = worlds.map((data) => createTones(data, now, look === 'pixels'));
     decor = worlds.map((data, i) => [data.blocks[1], data.blocks[2], data.blocks[3]].map((prop) => {
