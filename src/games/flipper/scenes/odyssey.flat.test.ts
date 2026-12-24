@@ -6,6 +6,7 @@ import type { Brush, FlatView } from '../flat';
 import { hex, Painter } from '../kit';
 import table from '../tables/odyssey';
 import { flatView, solidView } from '../testing/parts';
+import { screenOf } from '../testing/screen';
 import { placed } from '../testing/space';
 import { tell } from '../testing/story';
 import { ORIGIN, UNIT } from '../place';
@@ -103,6 +104,11 @@ const brushTo = (polys: { points: number[]; color: Color }[]): Brush => {
   return { disc: none, line: none, poly: (points, color) => void polys.push({ points: [...points], color }), mix: (from) => from, withAlpha: (color) => color };
 };
 
+const inside = ({ points }: { points: number[] }, x: number, z: number) => {
+  const sides = points.flatMap((_, i) => (i % 2 ? [] : [(points[(i + 2) % points.length] - points[i]) * (z - points[i + 1]) - (points[(i + 3) % points.length] - points[i + 1]) * (x - points[i])]));
+  return sides.every((side) => side >= 0) || sides.every((side) => side <= 0);
+};
+
 it('shows on its cup the face of the same hour as in 3D, as narrow when it turns', () => {
   const look = odysseyFlat();
   /** The colours of each face, in the order they are painted, and how wide it is. */
@@ -128,15 +134,34 @@ it('shows on its cup the face of the same hour as in 3D, as narrow when it turns
   }
 });
 
+it('has a cup that is seen on a high screen and on a wide one, never both, and that the sea does not cover', () => {
+  const look = odysseyFlat();
+  for (const [width, height, cup] of [[390, 844, 0], [360, 640, 0], [320, 568, 0], [1280, 800, 1], [1024, 768, 1], [740, 360, 1]] as const) {
+    const { left, top, scale } = screenOf(width, height);
+    const edges = { left: (-left / scale - ORIGIN.x) / UNIT, right: ((width - left) / scale - ORIGIN.x) / UNIT, top: (-top / scale - ORIGIN.y) / UNIT };
+    for (const step of [0, 1, 2, 3]) {
+      const polys: { points: number[]; color: Color }[] = [];
+      look.behind!(brushTo(polys), moment({ step }));
+      [[0, -1.9, 2.7], [11.4, 4.5, 1.6]].forEach(([x, z, r], i) => {
+        // From the top of its rim to its middle: what is on the screen, and what is painted last there.
+        const line = Array.from({ length: 50 }, (_, k) => z - r * 1.3 * (1 - k / 50)).filter((at) => at > Math.max(edges.top, -9) && x + 1.85 * r > edges.left && x - 1.85 * r < edges.right);
+        const own = line.filter((at) => {
+          const last = polys.filter((poly) => inside(poly, x + 0.01, at)).at(-1)!;
+          return !BLUES.slice(0, 1).some((color) => same(last.color, color)) || step === 2;
+        });
+        if (i === cup) expect(own.length, `${width}x${height} ${step}`).toBeGreaterThan(i ? 49 : 10);
+        else if (i) expect(line).toEqual([]);
+        else expect(own.length, `${width}x${height} ${step}, over the arch`).toBeLessThan(5);
+      });
+    }
+  }
+});
+
 it('shows the three bands of the sky beside the cup', () => {
   const look = odysseyFlat();
   SKIES.slice(0, 4).forEach((tones, step) => {
     const polys: { points: number[]; color: Color }[] = [];
     look.behind!(brushTo(polys), moment({ step, since: step === 3 ? 0 : 1e9 }));
-    const inside = ({ points }: { points: number[] }, x: number, z: number) => {
-      const sides = points.flatMap((_, i) => (i % 2 ? [] : [(points[(i + 2) % points.length] - points[i]) * (z - points[i + 1]) - (points[(i + 3) % points.length] - points[i + 1]) * (x - points[i])]));
-      return sides.every((side) => side >= 0) || sides.every((side) => side <= 0);
-    };
     // From the top of a tall screen down to the sea.
     const seen = Array.from({ length: 80 }, (_, i) => polys.filter((poly) => inside(poly, 9.03, -9 + i * 0.1)).at(-1)!.color);
     const mine = step === 3 ? SKIES[2] : tones;
