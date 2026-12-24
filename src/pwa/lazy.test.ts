@@ -14,7 +14,7 @@ it('loads files from ten places only, and from no game, no renderer and no sessi
     './library.ts', // downloads the files of a game, before it opens
     '../start.ts', // the texts of the language, then the page: nothing is shown before
     '../main.tsx', // gives `fetch` to the library, and loads the ergonomics debugger when the address asks for it
-    '../shell/loadRest.ts', // the page of a game with its round and its tutorial, whole before a game opens, and the pages of the parents
+    '../shell/loadRest.ts', // the page of a game with its round and its tutorial, whole before a game opens, and the page of the settings when it is opened
     '../shell/catalogue/pictures.ts', // asked for before the first display; nothing depends on it
     '../shell/catalogue/allCards.ts', // the cards beyond the first screen, right after it, or with the page when its first screen needs them
     '../shell/loading/early.ts', // the 3D part before the first 3D game, which has it in its own list: nothing depends on it

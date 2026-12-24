@@ -106,7 +106,8 @@ it('never reloads while the undo of a rating is offered', async () => {
 });
 
 it('never reloads while the settings are open', async () => {
-  const { ParentsPage, openSettings } = await import('./learning/ParentsPage');
+  const { ParentsPage } = await import('./learning/ParentsPage');
+  const { openSettings } = await import('./learning/openSettings');
   const { texts: { fr } } = await import('./learning/texts');
   openSettings();
   location.hash = '#/';

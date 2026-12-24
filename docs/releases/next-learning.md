@@ -1,0 +1,3 @@
+What changes: "Réglages des parents" is a file of its own, which the page asks for when an adult opens it. What every game needs before its first round is lighter by about 2 kB, and the first page by about 3 kB: its code is in one file. The question for adults, the end of the minutes, the breaks and the time limits do not wait for that file. An adult who answers and then leaves before the settings are there is asked again the next time.
+To see in the browser: "Réglages des parents" opens, answers and saves as before, also without a connection once the app is kept. When its file does not come, the page says so, with "Réessayer".
+Saved data: none.

@@ -8,7 +8,7 @@ import { shareOf, sharesFor } from '../core/shares';
 import { firstPart } from '../shell/catalogue/firstPart';
 import cards from 'virtual:cards';
 import { texts as limitTexts } from '../shell/limits/texts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, findCode, findCore, findKept, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, findCode, findCore, findKept, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRest, findScene, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
 
 const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
 const games: GameWeight[] = modules.map(({ meta: { id, parts, skins } }) => ({ id, parts, skins }));
@@ -33,7 +33,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
   const core = findCore(plan(files));
   expect([...owners.keys()].filter((path) => core.has(path))).toEqual([]);
 
-  // The page of a game, its round, its tutorial, the pages of the parents and the 2D renderer are not in the page: each game has them in its list.
+  // The page of a game, its round, its tutorial, what guards a child and the 2D renderer are not in the page: each game has them in its list.
   const rest = findRest(plan(files));
   expect(rest).not.toEqual([]);
   for (const [id, list] of packs) if (!id.includes('/')) expect(list.slice(0, rest.length), id).toEqual(rest);
@@ -43,10 +43,25 @@ it('gives each game a file of its own, within the limits, and none to the page',
   for (const { id } of games) expect(packs.get(id), id).toContain(code[shareOf(id, code.length)]);
   for (const path of core) for (const { id } of games) expect('code' in files[path] ? files[path].code : '', `${path} names ${id}`).not.toContain(`/src/games/${id}/`);
   const modulesOf = (paths: Iterable<string>) => [...paths].flatMap((path) => plan(files)[path].moduleIds ?? []);
-  for (const name of ['/src/shell/GameCanvas.tsx', '/src/shell/HowToPlay.tsx', '/src/shell/learning/ParentsPage.tsx', '/src/gl/renderer.ts', '/src/core/session.ts']) {
+  for (const name of ['/src/shell/GameCanvas.tsx', '/src/shell/HowToPlay.tsx', '/src/shell/learning/TimeUp.tsx', '/src/shell/learning/Unlock.tsx', '/src/shell/roundPolicy.ts', '/src/gl/renderer.ts', '/src/core/session.ts']) {
     expect(modulesOf(core).filter((id) => id.endsWith(name)), name).toEqual([]);
     expect(modulesOf(rest).filter((id) => id.endsWith(name)), name).toHaveLength(1);
   }
+
+  // What the first page needs is in one file, beside the first scripts: src/shell/build/pageCode.ts.
+  expect([...core].filter((path) => modulesOf([path]).some((id) => id.includes('/src/shell/') && id.endsWith('.tsx')))).toHaveLength(1);
+  // Its styles come with index.html, not once the first script runs.
+  const html = 'source' in files['index.html'] ? String(files['index.html'].source) : '';
+  const styles = [...core].filter((path) => path.endsWith('.css'));
+  expect(styles).not.toEqual([]);
+  expect(styles.filter((path) => !html.includes(path))).toEqual([]);
+
+  // The page of the settings is apart: in no game, and kept with the app, as all that the page asks for by itself. It holds its own screens, and nothing that a game or a limit needs.
+  const parents = findParents(plan(files));
+  expect(parents).not.toEqual([]);
+  expect(modulesOf(parents).flatMap((id) => /.*\/src\/(.+\.tsx?)$/.exec(id)?.[1] ?? []).sort()).toEqual(['shell/LanguageChoice.tsx', 'shell/learning/ParentsPage.tsx', 'shell/limits/LimitsPage.tsx', 'shell/limits/LimitsPanel.tsx', 'shell/limits/fields.tsx']);
+  expect(parents.filter((path) => core.has(path) || rest.includes(path) || owners.has(path))).toEqual([]);
+  expect(findLater(plan(files), packs)).toEqual(expect.arrayContaining(parents));
 
   // The ergonomics debugger is one file, in no list and no size.
   expect(Object.keys(files).filter((path) => DEBUGGER.test(path))).toHaveLength(1);
