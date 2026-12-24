@@ -101,8 +101,7 @@ export function createScene(ride: Ride, hour: Hour): Scene {
       const size = 1 / Math.hypot(direction[0], direction[1], direction[2]);
       if (sky.sun.color[3] > 0) {
         const away = 2300 * size;
-        r3.halo(eye.x + direction[0] * away, eye.y + direction[1] * away, eye.z + direction[2] * away, sky.sun.size, sky.sun.color);
-        r3.halo(eye.x + direction[0] * away, eye.y + direction[1] * away, eye.z + direction[2] * away, sky.sun.size * 0.3, sky.sun.color);
+        for (const part of [1, 0.3]) r3.halo(eye.x + direction[0] * away, eye.y + direction[1] * away, eye.z + direction[2] * away, sky.sun.size * part, sky.sun.color);
       }
       if (hour === 'night') for (let i = 0; i < 46; i++) {
         const [turn, high] = [(chance(i, 1, 3) - 0.5) * 2.4, 0.1 + chance(i, 2, 3) * 0.75];

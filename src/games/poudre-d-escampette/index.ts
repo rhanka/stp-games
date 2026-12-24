@@ -178,12 +178,11 @@ function create(ctx: GameContext): GameInstance {
       if (event.type === 'action' && event.phase === 'down') {
         const { action } = event;
         if (action === 'primary') start();
-        else if (action === 'left' || action === 'right') choose(chosen + (action === 'left' ? -1 : 1), hero);
-        else if (action === 'up' || action === 'down') choose(chosen, hero + (action === 'up' ? -1 : 1));
+        else if (action !== 'secondary') choose(chosen + Number(action === 'right') - Number(action === 'left'), hero + Number(action === 'down') - Number(action === 'up'));
       } else if (event.type === 'pointer' && event.phase === 'down') {
         const touched = touchedAt(layout, event.x, event.y);
         if (touched === 'go') start();
-        else if (touched) choose(chosen + (touched === 'run-' ? -1 : touched === 'run+' ? 1 : 0), hero + (touched === 'hero-' ? -1 : touched === 'hero+' ? 1 : 0));
+        else if (touched) choose(chosen + Number(touched === 'run+') - Number(touched === 'run-'), hero + Number(touched === 'hero+') - Number(touched === 'hero-'));
       }
     },
     update(dt) {

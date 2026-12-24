@@ -2,7 +2,7 @@
 import { withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import { VIEW } from './controls';
-import { paint } from './hero3d';
+import { HAIR, OUTFITS, paint } from './hero3d';
 import { clamp } from './maths';
 import type { Mode, Play } from './mode';
 import type { HeroId, Ride } from './rules';
@@ -18,13 +18,10 @@ const BLEED = 130;
 
 const [INK, WHITE, PINE, PINE2, TRUNK, ROCK, ICE, ROAD_GREY, RED, BLUE, PINK, GOLD, ORANGE, BROWN, TEAL] =
   [0x1d2748, 0xffffff, 0x1c6655, 0x2f8a6b, 0x5b3d2f, 0x8b94a8, 0xa9dcf3, 0x676e7d, 0xff3b4e, 0x2468f2, 0xff4f7b, 0xffcf3a, 0xff8a1f, 0x9b6238, 0x1fb6c4].map(paint);
-const COATS: Readonly<Record<HeroId, readonly Color[]>> = {
-  noisette: [0xffb21f, 0x17b8a6, 0xff3f6e].map(paint), nox: [0x2b2d5b, 0xf07a2b, 0x7a3cff].map(paint),
-  louis: [0xe23b34, 0x7a5236, 0xc07a3a].map(paint), fondue: [0xb04fc4, 0xeef0f6, 0xff7a2e].map(paint),
-};
-const HOURS: Readonly<Record<Hour, readonly [land: Color, run: Color, lane: Color]>> = {
-  morning: [paint(0xdce9f8), paint(0xf6faff), paint(0xe9f2fc)], evening: [paint(0xf0cfd9), paint(0xffebe6), paint(0xfaddde)],
-  night: [paint(0x2c3f78), paint(0x4c66ab), paint(0x4259a0)], storm: [paint(0xc4d1e2), paint(0xe2eaf4), paint(0xd5e0ee)],
+/** Of the land, the run and its lanes. */
+const HOURS: Readonly<Record<Hour, readonly Color[]>> = {
+  morning: [0xdce9f8, 0xf6faff, 0xe9f2fc].map(paint), evening: [0xf0cfd9, 0xffebe6, 0xfaddde].map(paint),
+  night: [0x2c3f78, 0x4c66ab, 0x4259a0].map(paint), storm: [0xc4d1e2, 0xe2eaf4, 0xd5e0ee].map(paint),
 };
 
 const [GORGE, RAMP, GHOST] = [paint(0x5b7fb8), withAlpha(paint(0xb7cdee), 0.9), withAlpha(paint(0x5dbdee), 0.65)];
@@ -116,28 +113,29 @@ export function createFlat(): Flat {
         }
         for (let i = 0; i < things.length; i++) {
           const thing = things[i];
-          const { kind, x, s, size } = thing;
+          const { kind, x, s } = thing;
+          const size = thing.size * u;
           const [px, py] = [X(x), Y(s)];
           if (px < -40 || px > width + 40 || gone.has(thing)) continue;
           if (kind === 'pine') {
-            r.circle(px + 5, py + 6, 1.9 * size * u, withAlpha(INK, 0.14));
-            r.circle(px, py, 1.75 * size * u, PINE);
-            r.circle(px, py, 1.2 * size * u, WHITE);
-            r.circle(px, py, 0.95 * size * u, PINE2);
-            r.circle(px, py, 0.4 * size * u, WHITE);
+            r.circle(px + 5, py + 6, 1.9 * size, withAlpha(INK, 0.14));
+            r.circle(px, py, 1.75 * size, PINE);
+            r.circle(px, py, 1.2 * size, WHITE);
+            r.circle(px, py, 0.95 * size, PINE2);
+            r.circle(px, py, 0.4 * size, WHITE);
           } else if (kind === 'rock') {
-            r.circle(px, py, 1.2 * size * u, ROCK);
-            r.circle(px - 2, py - 2, 0.8 * size * u, WHITE);
+            r.circle(px, py, 1.2 * size, ROCK);
+            r.circle(px - 2, py - 2, 0.8 * size, WHITE);
           } else if (kind === 'snowman') {
-            r.circle(px + 3, py + 4, 0.9 * size * u, withAlpha(INK, 0.18));
-            r.circle(px, py, 0.85 * size * u, WHITE);
-            r.circle(px, py, 0.85 * size * u, withAlpha(INK, 0.3), { stroke: 1.5 });
-            r.circle(px, py, 0.42 * size * u, INK);
+            r.circle(px + 3, py + 4, 0.9 * size, withAlpha(INK, 0.18));
+            r.circle(px, py, 0.85 * size, WHITE);
+            r.circle(px, py, 0.85 * size, withAlpha(INK, 0.3), { stroke: 1.5 });
+            r.circle(px, py, 0.42 * size, INK);
             r.line(px, py + 3, px, py + 0.9 * u, 3, ORANGE);
           } else if (kind === 'chalet') {
-            r.rect(px - 2.6 * size * u, py - 2.3 * size * u, 5.2 * size * u, 4.6 * size * u, TRUNK, { radius: 3 });
-            r.rect(px - 2.5 * size * u, py - 2.2 * size * u, 2.4 * size * u, 4.4 * size * u, WHITE, { radius: 3 });
-            r.rect(px + 0.1 * size * u, py - 2.2 * size * u, 2.4 * size * u, 4.4 * size * u, lane, { radius: 3 });
+            r.rect(px - 2.6 * size, py - 2.3 * size, 5.2 * size, 4.6 * size, TRUNK, { radius: 3 });
+            r.rect(px - 2.5 * size, py - 2.2 * size, 2.4 * size, 4.4 * size, WHITE, { radius: 3 });
+            r.rect(px + 0.1 * size, py - 2.2 * size, 2.4 * size, 4.4 * size, lane, { radius: 3 });
           } else {
             if (kind === 'torch') r.circle(px, py, (15 + 2 * (r.reducedMotion ? 0 : Math.sin(clock * 11 + s))) * z, withAlpha(ORANGE, 0.3));
             r.circle(px, py, 3.6 * z, kind === 'torch' ? GOLD : x > slope.centre(s) ? RED : TEAL);
@@ -182,16 +180,18 @@ export function createFlat(): Flat {
 
 /** From above: skis, coat, hat. `up`: how far its shadow is. */
 export function drawSkier(r: Renderer, hero: HeroId, x: number, y: number, u: number, heading: number, turn: number, fall: number, up: number, edge: number): void {
-  const [coat, hat, gear] = COATS[hero];
+  const outfit = OUTFITS[hero];
+  const [coat, hat, gear] = [outfit.coat, hero === 'noisette' ? outfit.scarf : hero === 'fondue' ? HAIR : outfit.skin, outfit.gear].map(paint);
   // Larger than life, with a dark edge: it is found at once on the snow.
   u *= 1.5;
   r.circle(x + up + 2, y + up + 3, 0.7 * u, withAlpha(INK, 0.22));
   if (fall > 0) {
     const size = (0.6 + 0.5 * Math.min(1, fall * 2)) * u;
+    const [across, along] = [Math.sin(fall * 14) * size * 0.8, Math.cos(fall * 14) * size * 0.8];
     r.circle(x, y, size, WHITE);
     r.circle(x, y, size, withAlpha(INK, 0.3), { stroke: 2 });
-    r.circle(x + Math.sin(fall * 14) * size * 0.8, y + Math.cos(fall * 14) * size * 0.8, 0.3 * u, hat);
-    r.circle(x - Math.sin(fall * 14) * size * 0.8, y - Math.cos(fall * 14) * size * 0.8, 0.22 * u, gear);
+    r.circle(x + across, y + along, 0.3 * u, hat);
+    r.circle(x - across, y - along, 0.22 * u, gear);
     return;
   }
   const way = heading + turn;
