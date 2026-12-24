@@ -23,8 +23,10 @@ export interface GameLook {
   figure?: true;
   /** Who stands for the three levels: a pawn, a knight and a king, or without it the three pawns of the house. */
   characters?: 'men';
-  /** Its music. Without it, the game is silent, and shows no button for the sound. */
+  /** Its music. Without it, and without `effects`, the game is silent, and shows no button for the sound. */
   music?: WorldId;
+  /** It has no music and makes sounds of its own with `ctx.sound`: they are heard, and the button for the sound is there. */
+  effects?: true;
   /** The places of the game that have a music of their own, by the name that a round gives to its place. */
   musicAt?: Readonly<Record<string, WorldId>>;
 }

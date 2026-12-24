@@ -17,7 +17,7 @@ import { closureOf } from './limits/closure';
 import { TimeLeft } from './limits/TimeText';
 import { ChosenPart } from './loading/ChosenPart';
 import { openings } from './loading/opening';
-import { charactersOf, worldOf } from './look';
+import { charactersOf, isHeardIn, worldOf } from './look';
 import { PartChoice } from './PartChoice';
 import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
@@ -54,8 +54,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const options = form.options.value;
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
-  const world = worldOf(meta);
-  useEffect(() => world && followRound(session, (game) => worldOf(meta, game.place) ?? world, sound), [session, world, meta]);
+  useEffect(() => (isHeardIn(meta) ? followRound(session, (game) => worldOf(meta, game.place), sound) : undefined), [session, meta]);
   useEffect(() => followPage(sound), []);
   useEffect(() => followSaved(session, meta.id, saved), [session, meta]);
   const { round, progress = '' } = saved.of(meta.id);
@@ -176,7 +175,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   }
 
   const plan = planStart(meta, options);
-  const hasSettings = plan.settings.length > 0 || world !== undefined || module.scene !== undefined;
+  const hasSettings = plan.settings.length > 0 || isHeardIn(meta) || module.scene !== undefined;
   const choose = (option: GameOption | null) => ({ value: option ? options[option.id] : '', onChange: (value: string) => option && form.choose(option.id, value) });
   return (
     <main class="g-theme g-start">
@@ -215,7 +214,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               <Chips key={option.id} option={option} note={option.id === 'vue' ? form.viewNote.value : null} {...choose(option)} />
             ))}
             {module.scene && <ImageSetting game={meta.id} />}
-            {world && <SoundChoice voice={module.voice !== undefined} />}
+            {isHeardIn(meta) && <SoundChoice music={worldOf(meta) !== undefined} voice={module.voice !== undefined} />}
           </section>
         )}
         <div class="g-dock">

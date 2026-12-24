@@ -4,7 +4,7 @@ import type { GameOption } from '../core/contract';
 import type { CardMeta } from './catalogue/card';
 import { Figure } from './catalogue/Cover';
 import { PinButton } from './catalogue/PinButton';
-import { charactersOf, placeOf, worldOf } from './look';
+import { charactersOf, isHeardIn, placeOf } from './look';
 import { listHref } from './router';
 import { SoundButton } from './sound/SoundControls';
 import { needsLines, type StartPlan } from './startPlan';
@@ -38,7 +38,7 @@ export function StartScene({ meta, onHelp, helpButton, notes, characters = false
       />
       <div class="g-bar">
         <a class="g-round" href={listHref.value}><Icon name="back" /><span class="visually-hidden">{texts.back}</span></a>
-        {worldOf(meta) && <SoundButton voice={voice} />}
+        {isHeardIn(meta) && <SoundButton voice={voice} />}
         <PinButton meta={meta} wide />
         {onHelp && (
           <button ref={helpButton} type="button" class="g-round" onClick={onHelp}><Icon name="help" /><span class="visually-hidden">{texts.help}</span></button>
