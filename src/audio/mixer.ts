@@ -34,6 +34,8 @@ const NEWS = { wait: 0.3, end: 1.2 };
 export interface Held {
   /** From now on, and for a short time: say it again before that. */
   set(level: number, rate: number): void;
+  /** Dies away at once, in a quarter of a second. */
+  leave(): void;
   /** It has stopped, or its group has. */
   readonly over: boolean;
 }
@@ -210,6 +212,13 @@ export function createMixer(context: BaseAudioContext): Mixer {
             // The page may be frozen, or the round over: it ends without being told.
             gain.gain.setTargetAtTime(0, now + NEWS.wait, 0.08);
             source.stop(now + NEWS.end);
+          },
+          leave() {
+            if (closing) return;
+            const now = context.currentTime;
+            gain.gain.cancelScheduledValues(now);
+            gain.gain.setTargetAtTime(0, now, 0.04);
+            source.stop(now + PAUSE);
           },
           get over() {
             return closing || !sources.has(source);

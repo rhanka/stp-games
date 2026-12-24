@@ -56,7 +56,7 @@ const REST = 1.2;
 export function createEngine<Name extends string, Id extends string, Long extends string = never>(context: BaseAudioContext, { effects, held, worlds }: Sounds<Name, Id, Long>): Engine<Name, Id, Long> {
   const mixer = createMixer(context);
   const samples = createSamples<Name | Ending | Long>(context, { ...effects, ...held! });
-  const holding = new Map<Long, { voice: Held; at: number }>();
+  const holding = new Map<Long, { voice: Held; at: number; silent: boolean }>();
   let asked = false; // for the sounds that last
   const latest = new Map<Name | Ending, { at: number; heat: number; count: number }>();
   let player: Player | null = null;
@@ -70,7 +70,12 @@ export function createEngine<Name extends string, Id extends string, Long extend
     player.tension = tension;
     if (going) player.go();
   };
+  const letGo = () => {
+    for (const { voice } of holding.values()) voice.leave();
+    holding.clear();
+  };
   const leave = () => {
+    letGo();
     opening = null;
     player?.close();
     player = null;
@@ -134,6 +139,7 @@ export function createEngine<Name extends string, Id extends string, Long extend
       mixer.hush(cut ? CUT : PAUSE);
     },
     finish(figure) {
+      letGo();
       if (player) {
         player.finish(figure);
         player = null;
@@ -146,22 +152,25 @@ export function createEngine<Name extends string, Id extends string, Long extend
     close: leave,
     effect,
     hold(name, level, rate = 1) {
+      if (!held) return;
       if (!asked) {
         asked = true;
         void inSlices((function* () {
-          for (const one of Object.keys(held!) as Long[]) yield samples.makeEffect(one);
+          for (const one of Object.keys(held) as Long[]) yield samples.makeEffect(one);
         })(), () => true);
       }
       const buffer = samples.effect(name);
       const now = context.currentTime;
+      const silent = !(level > 0);
       let one = holding.get(name);
       if (!one || one.voice.over) {
-        if (!buffer || level <= 0) return;
-        holding.set(name, (one = { voice: mixer.effects.hold(buffer), at: -Infinity }));
+        if (!buffer || silent) return;
+        holding.set(name, (one = { voice: mixer.effects.hold(buffer), at: -Infinity, silent }));
       }
-      if (now - one.at < NEWS) return;
-      one.at = now;
-      one.voice.set(Math.min(1, Math.max(0, level)) * held![name].level, rate);
+      // Silence is said once: then there is no more news, and the source ends.
+      if (now - one.at < NEWS || (silent && one.silent)) return;
+      Object.assign(one, { at: now, silent });
+      one.voice.set(silent ? 0 : Math.min(1, level) * held[name].level, rate > 0 && rate < Infinity ? rate : 1);
     },
     setVolumes: mixer.setVolumes,
     get voices() {

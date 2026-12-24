@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { HeldSound } from '../core/contract';
 import { createEngine } from './door';
+import { EFFECTS } from './effects';
+import { createEngine as createBare } from './engine';
 import { HELD } from './held';
 import { RATE } from './synthesis';
 import { createTestAudio, measure } from './testing';
@@ -69,6 +71,39 @@ it('dies away without news, and leaves nothing behind', async () => {
   expect((await play(0.5)).level).toBeLessThan(-90);
   // And comes back.
   expect((await play(1, () => engine.hold('motor', 1))).level).toBeGreaterThan(-50);
+});
+
+it('frees the wind after a boost, though the game goes on telling that there is none', async () => {
+  const { context, engine, play } = await setup();
+  const race = (wind: number) => () => { engine.hold('motor', 0.4); engine.hold('wind', wind); };
+  await play(1, race(1));
+  expect(context.sources.size).toBe(2);
+  await play(3, race(0));
+  expect(context.sources.size).toBe(1);
+  // And the next boost has its wind.
+  await play(0.5, race(1));
+  expect(context.sources.size).toBe(2);
+});
+
+it('fades at the end of a round and when it is left, before the page stops the sound', async () => {
+  const { context, engine, play } = await setup();
+  for (const end of [() => engine.finish('finished'), () => engine.close()]) {
+    await play(1, () => NAMES.forEach((name) => engine.hold(name, 1)));
+    const others = engine.voices - NAMES.length;
+    end();
+    context.run(0.26);
+    expect(engine.voices - others).toBeLessThanOrEqual(1); // the two notes of the end
+    await play(3);
+    expect(context.sources.size).toBe(0);
+  }
+});
+
+it('takes no rate that is not a speed, and nothing at all without sounds that last', async () => {
+  const { engine, play } = await setup();
+  for (const rate of [Number.NaN, Infinity, 0, -1]) expect((await play(0.5, () => engine.hold('motor', 1, rate))).level, String(rate)).toBeGreaterThan(-60);
+  const bare = createBare(createTestAudio().audio, { effects: EFFECTS, worlds: scoreOf });
+  expect(() => (bare.hold as (name: string, level: number) => void)('motor', 1)).not.toThrow();
+  bare.close();
 });
 
 it('stops with a pause and with a page that leaves, whatever is still told', async () => {
