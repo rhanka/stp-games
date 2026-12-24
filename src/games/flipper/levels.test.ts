@@ -140,6 +140,9 @@ it.each(['treasure-island', 'alice'] as const)('draws what a fresh renderer of t
     const frame = begin();
     /** After another cut: frames that may still have models of the last one. Each of them must bring a new model, those that are seen for the first time as well. */
     let coming = 0;
+    /** Models that were made again are drawn after the others: the same things in another order, which the depth of the picture does not show. */
+    let moved = false;
+    const things = (screen: readonly string[]) => (moved ? [...screen].sort() : screen);
     for (let n = 0; n < FRAMES; n++) {
       const picture = frame(cost(n));
       const level = renderer.level!;
@@ -150,14 +153,14 @@ it.each(['treasure-island', 'alice'] as const)('draws what a fresh renderer of t
         // The same table is made again for another cut only: high and medium share theirs.
         const other = !(before === 'high' && level === 'medium');
         if (before) expect(card.sent > 0, `${before} to ${level}`).toBe(other);
-        if (before && other) coming = RENEWAL;
+        if (before && other) [coming, moved] = [RENEWAL, true];
       }
       if (coming > 0 && card.sent > 0) {
         coming--;
         continue;
       }
       const right = fresh[level].pictures[n];
-      expect(picture.screen, `${level}, frame ${n}`).toEqual(right.screen);
+      expect(things(picture.screen), `${level}, frame ${n}`).toEqual(things(right.screen));
       expect(picture.maps, `maps of ${level}, frame ${n}`).toEqual(right.maps);
       expect(picture.maps.length > 0).toBe(level === 'high' || level === 'medium');
     }

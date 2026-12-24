@@ -2,6 +2,7 @@ import { computed, signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameModule, LateView, Outcome, ShownView, TutorialStep } from '../../core/contract';
 import { worded } from '../../core/words';
 import { FluidRenderer } from '../../gl3d/fluid';
+import { again } from './cabinet';
 import { createHands, waits } from './hands';
 import { FLAT, type TablePart } from './part';
 import { type Ball, compile, type LevelName } from './physics';
@@ -84,7 +85,7 @@ function create(ctx: GameContext): GameInstance {
   const moved = signal(false);
   bring();
 
-  /** The 3D view still looks at the device, which can stop the pictures for a moment: no ball rolls meanwhile. */
+  /** The 3D view still looks at the device, or makes its models for it, which can stop the pictures for a moment: no ball rolls meanwhile. */
   let looking = false;
   let looked = 0;
   const held = () => looking && ink < 1 && looked < LOOK;
@@ -244,9 +245,9 @@ function create(ctx: GameContext): GameInstance {
     },
     render3d(r3) {
       calm = r3.reducedMotion;
-      looking = r3.settled === false;
       steps = 0;
       solid.render(r3, hands.pull ?? asked);
+      looking = r3.settled === false || again.more;
       r3.busy = !held() && !waits(sim) && outcome.peek() === null;
     },
     target3d: (target) => (shown.peek() === '2d' ? aims?.target ?? null : solid.seen(aims?.target ?? target)),

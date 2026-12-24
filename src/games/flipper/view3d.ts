@@ -45,6 +45,8 @@ const STAGE = { min: [-6.2, -0.6, -4], max: [6.2, 5, 22.5] } as const;
 /** The trail: speed that asks for it, places kept. */
 const FAST = 22;
 const TRAIL = 8;
+/** Milliseconds of a frame for the models that take the drawing of another level: half a frame. The one that passes them is the last. */
+const RENEWAL = 8;
 /** Bubbles come at a lower speed than a trail of light. */
 const BUBBLES = 9;
 const SPARKS = 40;
@@ -375,7 +377,8 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     render(r, pull) {
       calm = r.reducedMotion;
       cut = cutOf(r.level);
-      again.left = 1;
+      again.left = RENEWAL;
+      again.more = false;
       view.time = calm ? 0 : time;
       view.step = round.step;
       view.since = calm ? ENDED : since;

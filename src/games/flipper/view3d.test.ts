@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { darkTestTheme, STEP, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
 import { moodOf, shade } from '../../gl3d/moods';
 import { RecordingRenderer3D } from '../../gl3d/testing';
+import { again } from './cabinet';
 import { hex } from './kit';
 import { ARC, compile, DISC, GATE, SEG, type Solid } from './physics';
 import { createRound } from './rules';
@@ -34,6 +35,41 @@ const shownAt = (r: RecordingRenderer3D) => {
     return [(c[0] / c[3] + 1) * 180, (1 - c[1] / c[3]) * 296];
   };
 };
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('the models of another level', () => {
+  it.each(TABLE_NAMES)('come some at a time, the table first, and the picture is then the one of that level: %s', (name) => {
+    const { view } = open(name);
+    const r = new RecordingRenderer3D({ width: 360, height: 592 });
+    const still = r.still.bind(r);
+    let made: string[] = [];
+    r.still = (id, bake, draw, state) => still(id, bake, (inner) => {
+      made.push(id);
+      draw(inner);
+    }, state);
+    // The clock gives 5 ms to each model.
+    let now = 0;
+    vi.stubGlobal('performance', { now: () => (now += 5) });
+    record(view, r);
+    const all = made.length;
+    expect(again.more).toBe(false);
+    r.level = 'plain';
+    const frames: string[][] = [];
+    do {
+      made = [];
+      record(view, r);
+      frames.push(made);
+    } while (again.more && frames.length < 60);
+    expect(frames[0][0]).toBe('table');
+    for (const frame of frames) expect(frame.length).toBeLessThanOrEqual(2);
+    expect(frames.flat().length).toBe(all);
+    made = [];
+    const shown = record(view, r).stats().triangles;
+    expect(made).toEqual([]);
+    expect(shown).toBe(record(view, new RecordingRenderer3D({ width: 360, height: 592, level: 'plain' })).stats().triangles);
+  });
+});
 
 describe('the camera', () => {
   it('gives the far end two thirds of the near one, and shows the whole table with the top of the ship', () => {

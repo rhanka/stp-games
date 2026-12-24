@@ -7,16 +7,20 @@ import { bend, squash, tilt, tremble } from './motion';
 import { curve, FLIPPER, type Flipper, LANE, LANE_TOP, SIDES, type World } from './physics';
 import type { Scenery, TableView } from './scenes/types';
 
-/** Models that may still be made again in this frame, for a device that goes to another level: all of them at once would stop the picture. */
-export const again = { left: 0 };
+/** A device that goes to another level makes its models again, but all of them in one frame would stop the picture. `left`: the milliseconds that this frame still has for it. `more`: some wait for the next frame. */
+export const again = { left: 0, more: false };
 /** A thing that is drawn once with a pen, then shown by one call. Make it once, not in a frame. */
 export const model = (name: string, draw: (w: Pen) => void) => {
   const paint = (inner: Renderer3D) => draw(new Pen(inner));
   let cut: Cut | undefined;
   return (r: Renderer3D, state: unknown = '') => {
     const now = cutOf(r.level);
-    if (cut === undefined || (cut !== now && again.left-- > 0)) cut = now;
+    const other = cut !== undefined && cut !== now;
+    if (other && again.left <= 0) again.more = true;
+    else cut = now;
+    const start = other ? performance.now() : 0;
     r.still(name, bake, paint, `${state} ${cut}`);
+    if (other && cut === now) again.left -= performance.now() - start;
   };
 };
 /** Many of them, each under its own name. */
