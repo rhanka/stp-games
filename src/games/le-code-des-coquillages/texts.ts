@@ -35,7 +35,7 @@ export const fr = {
   told: (pearls: number, pebbles: number) => (pearls + pebbles === 0 ? 'Ni perle ni galet : aucun de ces coquillages.' : `${both(pearls, 'perle', pebbles, 'galet')}. Essaie encore.`),
   /** The first answer of an easy round says what its stones mean. */
   explained: (pearls: number, pebbles: number): string =>
-    pearls + pebbles === 0 ? fr.told(0, 0) : [...(pearls ? [`${many(pearls, 'perle')} : bien placé${pearls > 1 ? 's' : ''}.`] : []), ...(pebbles ? [`${many(pebbles, 'galet')} : ailleurs dans la rangée.`] : [])].join(' '),
+    pearls + pebbles === 0 ? fr.told(0, 0) : [...(pearls ? [`${many(pearls, 'perle')} : bien placée${pearls > 1 ? 's' : ''}.`] : []), ...(pebbles ? [`${many(pebbles, 'galet')} : ailleurs dans la rangée.`] : [])].join(' '),
   washed: 'La mer a effacé ton premier essai.',
   gifts: ['Un cerf-volant danse au-dessus de la plage.', 'Un château de sable se dresse sur la plage.', 'Une tortue se promène sur la plage.', 'Un crabe s’installe sur la plage.', 'Un voilier passe au large.', 'Un phare s’allume au loin.'],
   tutorial: [

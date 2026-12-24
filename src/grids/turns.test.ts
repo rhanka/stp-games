@@ -28,7 +28,8 @@ const game: TurnGame<Safe> = {
     const at = masks.findIndex((mask) => !isOne(mask));
     return at < 0 ? null : { cells: SECRET.slice(at % 3).map((value, i) => ({ at: at + i, mask: 1 << value })), text: 'The safe says so.' };
   } }],
-  parts: () => 0, isRight: () => false, fault: () => null, flat: nothing, brush: nothing,
+  // A part is right while its row is full.
+  parts: () => 4, isRight: (_, values, row) => [0, 1, 2].every((i) => values[row * 3 + i] >= 0), fault: () => null, flat: nothing, brush: nothing,
   solid: { tallest: 0.1, look: base.solid.look, draw: nothing },
   cell: (_, values, at, without) => `Cell ${at}: ${values[at]}, out ${without}.`,
   turns: { row: (_, values) => rowOf(values), told, washed: 'Washed.' },
@@ -37,7 +38,7 @@ const module = turnGame(game);
 
 const open = (prepared = 'x') => {
   const round = module.create({ ...createTestContext({ meta: module.meta, options: { vue: '2d' } }), prepared });
-  const { sheet } = round as unknown as { sheet: { values: Int8Array; without: Uint16Array; cursor: number; finish: number } };
+  const { sheet } = round as unknown as { sheet: { values: Int8Array; without: Uint16Array; right: Float32Array; cursor: number; finish: number } };
   const brush = (index: number) => tap(round, ...middleOf(UPRIGHT.brushes(5)[index]));
   return {
     round, sheet, write: (...values: number[]) => values.forEach(brush), cross: () => brush(4),
@@ -99,6 +100,12 @@ describe('a grid that is filled one try after the other', () => {
     expect(round.status.value).toBe('0 right. Washed.');
     expect([0, 1, 2, 3].map(row)).toEqual([[0, 1, 2], [2, 3, 1], [3, 1, 0], [-1, -1, -1]]);
     expect(sheet.cursor).toBe(9);
+  });
+
+  it('reads its parts again once the oldest try is gone', () => {
+    const { sheet, write } = open();
+    write(1, 2, 3, 2, 3, 1, 3, 1, 0);
+    expect([...sheet.right].map((time) => time >= 0)).toEqual([true, true, true, false]);
   });
 
   it('ends on the row that is right, whichever it is', () => {

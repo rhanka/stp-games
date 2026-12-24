@@ -145,6 +145,8 @@ class TurnRound<P extends Puzzle> extends GridRound<P> {
     if (turns.row(puzzle, values) < 0) {
       for (let at = puzzle.given!.indexOf(0); at < values.length; at++) this.set(at, at + columns < values.length ? values[at + columns] : -1, 0);
       text = `${text} ${turns.washed}`;
+      // The rows have moved: what is right now is read again.
+      super.readParts(false);
     }
     without.set(kept, turns.row(puzzle, values) * columns);
     this.sound('card');
