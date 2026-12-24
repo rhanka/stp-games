@@ -66,10 +66,10 @@ let again: () => Promise<void>;
 const shapes: GameShape[] = [];
 const inputs: InputEvent[] = [];
 
-async function open(vue: '2d' | '3d', controls?: string, fingers?: 2, wide?: GameModule['meta']['wide']) {
+async function open(vue: '2d' | '3d', controls?: string, fingers?: 2, wide?: GameModule['meta']['wide'], around?: true) {
   const module: GameModule = {
     meta: {
-      id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: { width: 190, height: 200 }, fingers, wide,
+      id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: { width: 190, height: 200 }, fingers, wide, around,
       options: [{ id: 'vue', label: 'Vue', choices: ['2d', '3d'].map((value) => ({ value, label: value })), default: vue }],
     },
     create: (ctx) => ({
@@ -159,6 +159,16 @@ it('shows a flat board as a card on the table, and a scene without edge', async 
   const { stage, canvas } = await open('3d');
   expect(stage.classes.has('stage-flat')).toBe(false);
   expect(canvas.style.clipPath).toBe('inset(0)');
+});
+
+it('spreads the canvas of a game that draws its place around the box, in 2D too, and the box stays where it was', async () => {
+  const { stage, board, canvas } = await open('2d', undefined, undefined, undefined, true);
+  expect(stage.classes.has('stage-solid')).toBe(true);
+  expect(stage.classes.has('stage-flat')).toBe(false);
+  expect(canvas.style.clipPath).toBeFalsy();
+  expect(board.style).toMatchObject({ width: '380px', height: '400px' });
+  expect(last('resize')).toEqual([400, 800, 2, { x: 10, y: 245, width: 380 }]);
+  expect(last('frame')![1]).toBeUndefined();
 });
 
 it('gives the stage to a game with a wide box, only on a screen held flat, and a touch falls on the right place', async () => {
