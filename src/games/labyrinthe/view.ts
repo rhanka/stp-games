@@ -59,6 +59,7 @@ function createPalette(theme: Theme, skin: Skin | null): Palette {
     glowLight: light(glow, 0.5),
     petal: light(theme.vivid[7], 0.35),
     petalDark: shade(theme.vivid[7], 0.25),
+    cap: light(theme.vivid[7], 0.35),
     ink: dark,
   };
 }
@@ -320,7 +321,7 @@ export function drawScene(r: Renderer, world: World, pressed: Dir | null, room =
       const seed = scatter(i, k);
       const aside = thick * (0.3 + 0.02 * (seed % 10));
       const [cx, cy] = width >= height ? [x + at, y + aside] : [x + aside, y + at];
-      if (seed % 7 === 0) r.circle(cx, cy, thick * 0.17, p.petal);
+      if (seed % 7 === 0) r.circle(cx, cy, thick * 0.17, p.cap);
       else r.circle(cx, cy, thick * 0.13, p.leafLight);
     }
   }

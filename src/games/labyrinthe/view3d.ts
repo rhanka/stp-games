@@ -12,9 +12,10 @@ import { perspective } from '../../gl3d/matrix';
 import { project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { HALO } from './cast';
+import { mushroom } from './mushroom';
 import { HEDGE, UPRIGHT, type Layout } from './layout';
 import { drawMeadow3d, growMeadow } from './meadow';
-import { cellIndex, type Dir, type Maze, type World } from './rules';
+import { cellIndex, DELTA, isOpen, type Dir, type Maze, type World } from './rules';
 import type { Skin } from './skin';
 import { drawControls, mothPose, paletteFor, piecesOf, playerPose, scatter, sleepsOn, type Palette } from './view';
 
@@ -58,7 +59,7 @@ function createColors(theme: Theme, skin: Skin | null): Colors {
     chequer: p.pathAlt,
     shaded: p.shade(p.pathAlt, 0.3),
     glowBright: p.light(p.glow, 0.45),
-    pool: withAlpha(p.glow, skin ? 0.5 : theme.dark ? 0.9 : 1),
+    pool: skin ? skin.beam : withAlpha(p.glow, theme.dark ? 0.9 : 1),
     spark: withAlpha(p.glow, 0.25),
   };
 }
@@ -262,6 +263,7 @@ function drawGarden3d(r3: Renderer3D, c: Colors, maze: Maze): void {
       const along = at - long / 2;
       const [tx, tz] = width >= height ? [cx + along, cz] : [cx, cz + along];
       if (seed % 3 === 0) r3.cone(tx, HEIGHTS.leaves + 0.07, tz, 0.1, 0.16, c.leafLight);
+      else if (seed % 7 === 1 && c.skin) mushroom(r3, c.skin.colors, tx, HEIGHTS.leaves, tz, 0.075);
       else if (seed % 7 === 1) r3.box(tx, HEIGHTS.leaves + 0.03, tz, 0.1, 0.09, 0.1, c.petal);
     }
   }
@@ -319,6 +321,17 @@ function drawPlayer3d(r3: Renderer3D, c: Colors, world: World, x: number, z: num
   // Its light tells where it is, not its size. The hedges stop it.
   r3.halo(x, HEIGHTS.glow, z, HALO.player * 2.6 * grown, withAlpha(c.pool, c.pool[3] * pose.light), true);
   r3.halo(x, FLIGHT.firefly, z, HALO.player * 1.6 * grown, withAlpha(c.pool, 0.4 * pose.light));
+  if (c.skin && pose.open > 0) {
+    const { x: px, y: py, facing } = world.player;
+    const { x: right, y: near } = DELTA[facing];
+    const [col, row] = [Math.round(px), Math.round(py)];
+    for (const [ahead, size] of [[0.42, 0.6], [0.8, 0.95]]) {
+      // A hedge stops the beam too.
+      const further = Math.round(px + right * ahead) !== col || Math.round(py + near * ahead) !== row;
+      if (further && !isOpen(world.maze, col, row, facing)) break;
+      r3.halo(x + right * ahead, HEIGHTS.glow, z + near * ahead, size, withAlpha(c.pool, 0.7 * c.pool[3] * pose.light), true);
+    }
+  }
   r3.shadow(x, HEIGHTS.blob, z, 0.22, 0.22);
   if (world.bonusTimeLeft > 0) {
     const fraction = Math.max(0, Math.min(1, world.bonusTimeLeft / world.config.flowerTime));

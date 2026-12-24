@@ -81,7 +81,7 @@ describe('the night forest', () => {
     for (const ground of [c.path, c.pathAlt]) {
       for (const at of [(color: Color) => color, seen]) {
         for (const hedge of c.hedge) expect(contrast(at(ground), at(hedge))).toBeGreaterThan(1.6);
-        for (const color of [flying.fireflyFace, flying.fireflyDark, ...Object.values(flying.mothEdge)]) expect(contrast(at(color), at(ground))).toBeGreaterThan(3);
+        for (const color of [flying.fireflyFace, flying.fireflyBody, ...Object.values(flying.mothEdge)]) expect(contrast(at(color), at(ground))).toBeGreaterThan(3);
       }
       expect(contrast(c.words, ground)).toBeGreaterThan(4.5);
     }

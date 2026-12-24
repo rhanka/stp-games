@@ -5,10 +5,13 @@ import type { Color, Renderer } from '../../gl/types';
 import { bake } from '../../gl3d/bake';
 import type { CameraRig } from '../../gl3d/camera';
 import type { Light, Mood } from '../../gl3d/moods';
-import { project } from '../../gl3d/picking';
+import { pickGround, project } from '../../gl3d/picking';
+import { plate } from '../../gl3d/shapes';
 import type { MutableVec3, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
+import { blade } from './figures';
 import { HEDGE, type Layout, type MazeLayout } from './layout';
 import { isIn, kept } from './meadow';
+import { mushroom } from './mushroom';
 import type { Maze } from './rules';
 
 export interface ForestColors {
@@ -20,6 +23,9 @@ export interface ForestColors {
   leaves: readonly [Color, Color, Color, Color];
   /** The distant lights. */
   lamp: Color;
+  /** Mushrooms with their own light: their feet, then their caps. */
+  words: Color;
+  cap: Color;
 }
 
 /** The moon. A level face near the eye keeps its colour: a player and a test read the same garden as in 2D. The mist and the ground are those of night.ts, in linear light. */
@@ -62,7 +68,7 @@ function treesOf(camera: CameraRig, room: Layout, { cols, rows }: Maze): Tree[] 
   const words = column(room);
   const at: MutableVec3 = [0, 0, 0];
   const trees: Tree[] = [];
-  for (let i = 0; trees.length < 80 && i < 4000; i++) {
+  for (let i = 0; trees.length < 48 && i < 4000; i++) {
     const [x, z] = [(spread(i, A) - 0.5) * (cols + 19), -halfZ - 9 + spread(i, B) * (rows + 9.6)];
     const wide = 0.45 + 0.4 * spread(i, C);
     const tall = 1.5 + 1.5 * spread(i * 3, C);
@@ -82,7 +88,79 @@ function treesOf(camera: CameraRig, room: Layout, { cols, rows }: Maze): Tree[] 
   return trees;
 }
 
-/** Trees, grass and stones: one model for a garden. */
+interface Ring { x: number; z: number; size: number }
+const rings = new WeakMap<CameraRig, Ring[]>();
+/** Groups of mushrooms on the grass, away from the words and the arrows. They are low: they can stand in the column of a flat screen, where no tree does. */
+function ringsOf(camera: CameraRig, room: Layout, { cols, rows }: Maze): Ring[] {
+  const known = rings.get(camera);
+  if (known) return known;
+  const at: MutableVec3 = [0, 0, 0];
+  const taken = [...kept(room), ...room.buttons, ...(room.wide ? [{ x: 0, y: 0, width: column(room).at(-1)!.width, height: room.height * 0.3 }] : [])];
+  const found: Ring[] = [];
+  for (let i = 0; found.length < 16 && i < 400; i++) {
+    const [x, z] = [(spread(i, B) - 0.5) * (cols + 13), (spread(i, A) - 0.5) * (rows + 8) - 0.6];
+    const away = Math.max(Math.abs(x) - (cols + HEDGE) / 2, Math.abs(z) - (rows + HEDGE) / 2);
+    if (away < 0.65 || !project(camera, x, 0.1, z, at) || taken.some(isIn(at[0], at[1], 14)) || found.some((one) => Math.hypot(one.x - x, one.z - z) < 1.9)) continue;
+    found.push({ x, z, size: 0.15 + 0.13 * spread(i, C) });
+  }
+  rings.set(camera, found);
+  return found;
+}
+
+/** Old trunks, whose crowns are far above the picture: dark, so that words and arrows stay clear in front of them. They rise out of the mist behind the garden and beside it. */
+function drawTrunks(model: Renderer3D, c: ForestColors, { cols, rows }: Maze): void {
+  const [halfX, halfZ] = [(cols + HEDGE) / 2, (rows + HEDGE) / 2];
+  const found: { x: number; z: number }[] = [];
+  for (let i = 0; found.length < 18 && i < 300; i++) {
+    const [x, z] = [(spread(i, C) - 0.5) * (cols + 12), -halfZ - 5 + spread(i, A) * (rows + 3)];
+    const away = Math.max(Math.abs(x) - halfX, -halfZ - z);
+    if (away < 1 || found.some((one) => Math.hypot(one.x - x, one.z - z) < 1.7)) continue;
+    found.push({ x, z });
+    const wide = 0.22 + 0.2 * spread(i, B);
+    model.material('wood', i);
+    model.push();
+    model.translate(x, GROUND, z);
+    model.rotateZ(0.06 * Math.sin(i * 1.9));
+    model.cylinder(0, 3.5, 0, wide, 7, c.trunk);
+    for (let k = 0; k < 3; k++) {
+      model.push();
+      model.rotateY(k * 2.1 + i);
+      model.rotateX(1.05);
+      model.cone(0, wide * 0.9, 0, wide * 0.4, 0.48, c.trunk);
+      model.pop();
+    }
+    model.pop();
+  }
+}
+
+const LEAF = plate(blade(1, 0.34, 1.2), 0.03, 0.008);
+/** Large dark leaves that come in from the edges of the screen, low on the ground: the player looks into the clearing from between them. */
+function drawLeaves(model: Renderer3D, c: ForestColors, camera: CameraRig, room: Layout, { cols, rows }: Maze): void {
+  const at: MutableVec3 = [0, 0, 0];
+  const { width, height } = room;
+  const edges = [[0, 1], [1, 1], [0, 0.52], [1, 0.45], [0, 0.04], [1, 0.02]] as const;
+  model.material('leaf', 3);
+  for (const [i, [right, down]] of edges.entries()) {
+    if (!pickGround(camera, right * (width - 2) + 1, down * (height - 2) + 1, at)) continue;
+    const [x, , z] = at;
+    // The room that is left between the edge and the garden.
+    const free = Math.max(Math.abs(x) - (cols + HEDGE) / 2, Math.abs(z) - (rows + HEDGE) / 2) - 0.25;
+    const long = Math.min(2.1, free);
+    if (long < 0.5) continue;
+    for (let k = 0; k < 5; k++) {
+      model.push();
+      model.translate(x, 0.05 + 0.03 * k, z);
+      model.rotateY((k / 5) * Math.PI * 2 + i);
+      model.rotateZ(0.12);
+      model.rotateX(-Math.PI / 2);
+      model.scale(long * (0.8 + 0.2 * spread(k, C)));
+      model.mesh(LEAF, 0, 0, 0, k % 3 ? c.dusk : mix(c.dusk, c.leaves[0], 0.3));
+      model.pop();
+    }
+  }
+}
+
+/** Trees, grass, mushrooms and stones: one model for a garden. */
 function drawTrees(r3: Renderer3D, c: ForestColors, camera: CameraRig, room: Layout, maze: Maze): void {
   const { cols, rows } = maze;
   r3.still('forest', bake, (model) => {
@@ -117,8 +195,13 @@ function drawTrees(r3: Renderer3D, c: ForestColors, camera: CameraRig, room: Lay
       }
       model.pop();
     }
+    drawTrunks(model, c, maze);
+    drawLeaves(model, c, camera, room, maze);
+    for (const [i, { x, z, size }] of ringsOf(camera, room, maze).entries()) {
+      for (const [dx, dz, share] of [[0, 0, 1], [1.7, 0.7, 0.62], [-1.3, 1.1, 0.48]]) mushroom(model, c, x + dx * size * (i % 2 ? 1 : -1), GROUND, z + dz * size, size * share);
+    }
     // The edge of the clearing: tufts, ferns and a few stones, low everywhere, also in front of the garden.
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 120; i++) {
       const [x, z] = [(spread(i, A) - 0.5) * (cols + 11), (spread(i, B) - 0.5) * (rows + 8)];
       const away = Math.max(Math.abs(x) - halfX, Math.abs(z) - halfZ);
       if (away < 0.42) continue;
@@ -146,10 +229,20 @@ function drawTrees(r3: Renderer3D, c: ForestColors, camera: CameraRig, room: Lay
 }
 
 /** Mist between the trees. It does not move: a device that keeps the forest in a picture keeps it there. */
-function drawMist(r3: Renderer3D, c: ForestColors, { cols, rows }: Maze): void {
+function drawMist(r3: Renderer3D, c: ForestColors, camera: CameraRig, room: Layout, maze: Maze): void {
+  const { cols, rows } = maze;
+  for (const { x, z, size } of ringsOf(camera, room, maze)) {
+    r3.halo(x, GROUND + 0.02, z, size * 11, withAlpha(c.cap, 0.26), true);
+    r3.halo(x, GROUND + size, z, size * 5, withAlpha(c.cap, 0.18));
+  }
   const [halfX, halfZ] = [(cols + HEDGE) / 2, (rows + HEDGE) / 2];
-  const mist = withAlpha(c.mist, 0.5);
-  for (let i = 0; i < 12; i++) {
+  // Lights out of focus, at the edges.
+  for (let i = 0; i < 10; i++) {
+    const side = i % 2 ? 1 : -1;
+    r3.halo(side * (halfX + 1.8 + 3 * spread(i, A)), 0.9 + spread(i, C), -halfZ - 2 + spread(i, B) * (rows + 3), 0.9 + 0.9 * spread(i, C), withAlpha(i % 3 ? c.cap : c.leaves[0], 0.16));
+  }
+  const mist = withAlpha(mix(c.mist, c.leaves[0], 0.45), 1);
+  for (let i = 0; i < 16; i++) {
     const side = i % 2 ? 1 : -1;
     // Behind the garden, then beside it.
     if (i < 5) r3.halo((i - 2) * (cols / 3), 0.25, -halfZ - 2.4 - (i % 2) * 1.6, 4.4, mist, true);
@@ -225,6 +318,6 @@ export function drawForest(r3: Renderer3D, c: ForestColors, camera: CameraRig, r
   r3.begin(camera, lookOf(camera, c, maze));
   r3.still('garden', bake, garden, state);
   drawTrees(r3, c, camera, room, maze);
-  r3.under(camera, (behind) => drawMist(behind, c, maze));
+  r3.under(camera, (behind) => drawMist(behind, c, camera, room, maze));
   drawLamps(r3, c, maze, time);
 }

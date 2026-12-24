@@ -23,6 +23,8 @@ export interface GardenColors extends MeadowColors {
   glowLight: Color;
   petal: Color;
   petalDark: Color;
+  /** What grows on the hedges: small flowers, or mushrooms with their own light. */
+  cap: Color;
   ink: Color;
 }
 
@@ -31,6 +33,8 @@ export interface Skin {
   readonly colors: GardenColors;
   /** What changes in the sentences of a round. */
   readonly words: Partial<Texts>;
+  /** The light around the player and ahead of it, in 3D: the brightest place of the picture, for an eye that tells no colours too. */
+  readonly beam: Color;
   /** Begins the scene, then draws the place with the garden in it. `garden` draws the ground and the hedges, which never move: a model, made again for another `state`. */
   around(r3: Renderer3D, camera: CameraRig, room: Layout, maze: Maze, time: number, garden: (r3: Renderer3D) => void, state: object): void;
   /** The place from above, and nothing over the garden. */

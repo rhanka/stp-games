@@ -87,7 +87,7 @@ const HUNTERS: Record<MothKind, readonly Part[]> = {
   ],
 };
 const COLORS: Record<MothKind, readonly [body: number, light: number, size: number]> = {
-  keeper: [0xcdbb98, 0xfff3dc, 0.72], tracker: [0x22a0ae, 0x9af2ff, 0.72], roamer: [0x8f62e6, 0xf0e6ff, 0.7], lurker: [0xe0406a, 0xffb0c2, 0.74],
+  keeper: [0xb58a52, 0xffebc4, 0.76], tracker: [0x2456e0, 0x7db4ff, 0.72], roamer: [0x7b3fe4, 0xc9a6ff, 0.74], lurker: [0xe0234f, 0xff8fa6, 0.76],
 };
 const KINDS = Object.keys(COLORS) as MothKind[];
 const each = <T>(make: (kind: MothKind) => T): Record<MothKind, T> => Object.fromEntries(KINDS.map((kind) => [kind, make(kind)])) as Record<MothKind, T>;
@@ -104,7 +104,8 @@ const droneOff = { ...drone, hull: mix(drone.hull, NIGHT, 0.35), trim: mix(WHITE
 const cast: Cast = {
   colors: () => ({
     fireflyBody: drone.hull, fireflyFace: drone.trim, fireflyDark: drone.dark, wing: drone.rotor, rib: drone.trim,
-    mothWing: each((kind) => rgb(COLORS[kind][1])),
+    // The light around each of them has its own deep colour: a pale one would wash it out.
+    mothWing: each((kind) => rgb(COLORS[kind][0])),
     mothBody: each((kind) => rgb(COLORS[kind][0])),
     mothWingLight: each((kind) => mix(rgb(COLORS[kind][1]), WHITE, 0.4)),
     mothWingDark: each((kind) => mix(rgb(COLORS[kind][0]), NIGHT, 0.6)),
@@ -116,19 +117,20 @@ const cast: Cast = {
   moths: each(hunter),
 };
 
-/** The moon lies on the paths: dark enough for the lights to shine on them, pale enough for the hedges to stand out. */
+/** Dark paths, for the lights to shine on them, between hedges in the moonlight. */
 export const colors = ((): GardenColors & ForestColors => {
-  const [deep, mist, leaf, glow] = [rgb(0x0a1a17), rgb(0x1a3347), rgb(0x27684a), rgb(0xffd55e)];
-  const path = rgb(0x53708b);
+  const [deep, mist, leaf, glow] = [rgb(0x07121c), rgb(0x1d2f5c), rgb(0x1f7a68), rgb(0xd2ff4f)];
+  const path = rgb(0x2d3c6e);
+  const cap = rgb(0x35c3e6);
   return {
-    meadow: deep, blade: leaf, daisy: WHITE, dusk: deep, mist, trunk: rgb(0x2a1f1a), leaves: [leaf, mix(leaf, deep, 0.35), mix(leaf, NIGHT, 0.5), mix(leaf, mist, 0.65)] as const, lamp: glow,
-    words: WHITE, shadow: withAlpha(NIGHT, 0.4), hedge: [rgb(0x1c4a3a), rgb(0x184234), rgb(0x143a2d)] as const, hedgeDark: rgb(0x0c2620), leafLight: rgb(0x3f8a68),
-    path, pathAlt: rgb(0x57748f), glow, glowLight: rgb(0xfff0b8), petal: rgb(0xff9ad5), petalDark: rgb(0xc4569a), ink: NIGHT,
+    meadow: deep, blade: leaf, daisy: WHITE, dusk: deep, mist, trunk: rgb(0x2a1f1a), leaves: [leaf, mix(leaf, deep, 0.35), mix(leaf, NIGHT, 0.5), mix(leaf, mist, 0.65)] as const, lamp: cap, cap,
+    words: WHITE, shadow: withAlpha(NIGHT, 0.4), hedge: [rgb(0x1f8c7c), rgb(0x1b8173), rgb(0x18766a)] as const, hedgeDark: rgb(0x0b3a3c), leafLight: rgb(0x4fc9a8),
+    path, pathAlt: rgb(0x324276), glow, glowLight: rgb(0xf4ffd0), petal: rgb(0xff9ad5), petalDark: rgb(0xc4569a), ink: NIGHT,
   };
 })();
 
 export const night: Skin = {
-  cast, colors, words,
+  cast, colors, words, beam: withAlpha(rgb(0xe4f6ff), 1),
   around: (r3, camera, room, maze, time, garden, state) => drawForest(r3, colors, camera, room, maze, time, garden, state),
   aroundFlat: (r, room, garden, time) => drawForest2d(r, colors, room, garden, time),
 };
