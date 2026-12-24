@@ -32,6 +32,7 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | Gomme brûlée | 7 and up | Rapide, Très rapide, Folle | Slides to time against rivals. The words are short, the tone is not one for small children | |
 | Grand damier | 7 and up | Facile, Moyen, Difficile | Captures to calculate, neutral look | |
 | Jardin des nombres | 7-10 | Addition jusqu’à 20 | Mental sums, short tables | 11-14: larger numbers, a look without flowers |
+| La balance du marché | 7-14 | Facile, Moyen | Sums up to 18, then a difference, then fruits weighed against other fruits: a first step to equations | 15: larger numbers, a look without fruits |
 | La cueillette | 7-10 | Niveau 1 | Orders to read, few moves left | 11-14: the levels are hard enough, the orchard is not for them |
 | La gare a du retard | 13 and up | | Stated by its scenario: about 90 minutes, false leads, elimination | |
 | La nuit des lampions | 7-14 | Courte and Facile, Difficile | Signs to read, quick moves; "Difficile" and "Sans fin" are hard | 15: another hero, other enemies |
