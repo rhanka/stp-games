@@ -930,7 +930,7 @@ export function gridGame<P extends Puzzle>(game: GridGame<P>, create = (ctx: Gam
   return {
     meta: {
       id: game.id, title: own.title, summary: own.summary, learning: own.learning, rules: [...own.rules],
-      players: 1, hands: 'one', view: VIEW, wide: { height: VIEW.height }, categories: ['reflexion'], energy: 'calm', ...game.meta,
+      players: 1, hands: 'one', view: VIEW, wide: { height: VIEW.height }, categories: ['grilles'], energy: 'calm', ...game.meta,
       options: [
         { id: 'partie', label: texts.party.label, choices: [{ value: 'chemin', label: texts.party.path }, { value: 'jour', label: texts.party.day }], default: 'chemin' },
         { id: 'niveau', label: texts.level.label, choices: LEVELS.map((level) => ({ value: level, label: texts.level[level] })), default: 'facile' },
