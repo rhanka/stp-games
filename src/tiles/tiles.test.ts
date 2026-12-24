@@ -130,7 +130,7 @@ describe('store', () => {
 });
 
 // The games of the family, with their levels and their rules.
-const GAMES = ['caisses-au-quai', 'sur-la-glace'] as const;
+const GAMES = ['caisses-au-quai', 'sur-la-glace', 'bloc-qui-roule'] as const;
 const parts = async (id: string) => {
   const [levels, game] = await Promise.all([import(`../games/${id}/levels.ts`), import(`../games/${id}/index.ts`)]);
   return { levels: levels as { LEVELS: readonly string[]; DAYS: readonly string[] }, module: game.default as GameModule, rulesOf: game.rulesOf as (board: ReturnType<typeof readBoard>) => import('./game').PlayRules };
