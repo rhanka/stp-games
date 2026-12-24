@@ -13,13 +13,15 @@ const pathOf = (id: string, file: string) => `/src/games/${id}/${file}`;
 /** What games show only once a round has begun, on its way or in memory, by game. */
 const laters = new Map<string, Promise<unknown>>();
 function loadLater(id: string): Promise<unknown> {
-  // The end of the story comes with it, for a game that leaves it out: src/shell/build/stories.ts.
+  // With the end of the story, for a game that leaves it out (src/shell/build/stories.ts), and the gestures of that end: src/narrative/game.ts.
   const load = async () => {
     const code = await codeOf(id);
     const readRest = code.rests[language][pathOf(id, 'scenario.json')] as (() => Promise<unknown>) | undefined;
     const isCut = readRest && toldOf<{ play?: { cut?: string[] } }>(`${id}/scenario`).play?.cut;
-    const [later, rest] = await Promise.all([insist(code.laters[pathOf(id, 'later.ts')]), isCut && insist(readRest)]);
+    const gestures = code.gestures[pathOf(id, 'laterGestures.ts')];
+    const [later, more, rest] = await Promise.all([insist(code.laters[pathOf(id, 'later.ts')]), gestures && insist(gestures), isCut && insist(readRest)]);
     if (rest) tell(`${id}/rest`, rest);
+    if (more) tell(`${id}/gestures`, more);
     return later;
   };
   const coming = laters.get(id) ?? load();

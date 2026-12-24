@@ -7,11 +7,11 @@ import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 
 /** What the lists of files say, that the page names: read from the site, not through the page. */
-async function readLists(page: Page) {
+async function readLists(page: Page, language: 'fr' | 'en' = 'fr') {
   const site = test.info().project.use.baseURL!;
   const html = await (await page.request.get(site)).text();
   const names = readShares(/<meta name="packs" content="([^"]*)">/.exec(html)![1])!;
-  const shares = await Promise.all(names.map(async ([path]) => readShare(await (await page.request.get(new URL(path, site).href)).text())));
+  const shares = await Promise.all(names.map(async ([path]) => readShare(await (await page.request.get(new URL(path, site).href)).text(), language)));
   const urls = (of: (share: Share) => PackFile[]) => [...new Set(shares.flatMap(of).map(([path]) => new URL(path, site).href))];
   return { packs: shares.flatMap(({ packs }) => packs), early: urls(({ early }) => early), scene: urls(({ scene }) => scene), own: urls(({ own }) => own) };
 }
@@ -213,6 +213,59 @@ test.describe('without a connection', () => {
     }
     await page.goto('./#/jeu/reversi');
     await driver.start();
+  });
+
+  // The page tells its own language only the files of its story, and the worker keeps those of both.
+  test('the escape games open in the other language, chosen without a connection after a visit in the first one', async ({ context }) => {
+    // Its own page: the choice of a language loads it again, once, and the page of the test must never do that by itself.
+    const page = await context.newPage();
+    await page.goto('./#/jeu/bac-endormi');
+    await expect(button(page, 'Jouer')).toBeEnabled();
+    const lists = { fr: (await readLists(page)).packs, en: (await readLists(page, 'en')).packs };
+    await page.goto('./');
+    await page.getByText('Jeux sur cet appareil').tap();
+    await expect(page.getByText(/petits jeux se jouent sans connexion/)).toBeVisible({ timeout: 30_000 });
+    await context.setOffline(true);
+    await page.goto('./#/parents');
+    await settled(page);
+    await page.getByRole('radio', { name: 'English', exact: true }).tap();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    const rounds = { 'bac-endormi': 'Run to the landing stage', 'gare-en-retard': 'Run to the platform' };
+    for (const [id, first] of Object.entries(rounds)) {
+      await page.goto(`./#/jeu/${id}`);
+      await expect(button(page, 'Play')).toBeEnabled();
+      await settled(page);
+      await button(page, 'Play').tap();
+      await page.locator('.n-panel').getByRole('button', { name: first }).tap();
+      await expect(page.locator('.n-place').first()).toBeVisible();
+      await page.goto('./#/');
+      await expect(page.locator('a.card').first()).toBeVisible();
+    }
+
+    // This device has lost the story in English: the page says so in English, and leaves a way to try again and a way back.
+    const filesOf = (packs: Share['packs']) => packs.find(({ id }) => id === 'gare-en-retard')!.files.map(([path]) => path);
+    const french = filesOf(lists.fr);
+    const story = filesOf(lists.en).filter((path) => !french.includes(path)).map((path) => new URL(path, page.url()).href);
+    expect(story.length).toBeGreaterThan(0);
+    await page.evaluate(async (urls) => {
+      for (const name of await caches.keys()) for (const url of urls) await (await caches.open(name)).delete(url, { ignoreVary: true });
+    }, story);
+    await page.goto('./#/jeu/gare-en-retard');
+    await page.reload();
+    await expect(page.getByRole('alert')).toHaveText('No connection, and this game is not on this device yet. Connect again, or choose another game.');
+    await settled(page);
+    await button(page, 'Try again').tap();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await page.screenshot({ path: 'e2e-output/screenshots/loading-other-language-phone.png', fullPage: true });
+    await expect(page.getByRole('link', { name: 'All games', exact: true })).toHaveAttribute('href', '#/');
+    // It comes by itself with the connection, and the round begun before is still there.
+    await context.setOffline(false);
+    await expect(button(page, 'Resume')).toBeEnabled();
+    // Once is enough.
+    await context.setOffline(true);
+    await page.reload();
+    await expect(button(page, 'Resume')).toBeEnabled();
+    await page.close();
   });
 
   test('a part of a game, once chosen, stays on the device, and one never chosen says that it needs a connection', async ({ page, context }) => {

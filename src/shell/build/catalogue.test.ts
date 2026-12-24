@@ -139,14 +139,15 @@ it.each(listed.map((game) => [game.meta.id, game] as const))('shows for %s what 
   }
 });
 
-it('opens the halos of the two stories into the circles of their pictures', () => {
-  for (const id of ['bac-endormi', 'gare-en-retard']) {
-    const { game: round } = prepareCover(modules[id]);
+it('opens the halos of the stories into the circles of their pictures', () => {
+  for (const id of ['avis-de-beau-temps', 'bac-endormi', 'gare-en-retard']) {
+    const { game: round, area } = prepareCover(modules[id]);
     const recorder = createRecordingRenderer(modules[id].meta.view);
     round.render(Object.assign(recorder, { theme: light }));
     const halos = recorder.calls.filter(({ method, args }) => method === 'circle' && (args[4] as { halo?: true } | undefined)?.halo);
     expect(halos.length, id).toBeGreaterThan(0);
-    const [x, y, radius] = halos[0].args as number[];
+    // One whose middle is shown: of the others, the picture keeps only the circles that reach its edge.
+    const [x, y, radius] = halos.map(({ args }) => args as number[]).find(([left, top]) => left > area.x && left < area.x + area.size && top > area.y && top < area.y + area.size)!;
     const circles = drawings[id].marks.filter((mark) => mark[0] === 'o' && Math.abs(mark[1] - x) < 0.01 && Math.abs(mark[2] - y) < 0.01 && mark[3] <= radius + 0.01);
     expect(circles.length, id).toBeGreaterThanOrEqual(26);
   }

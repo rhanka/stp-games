@@ -1,7 +1,7 @@
 /** The sentences of the engine itself, in both languages, and the list of those of a scenario. */
 import type { Words } from '../core/words';
 import { language, type Translated } from '../core/i18n';
-import type { Paragraph, Scenario, Step, Text, Tone } from './format';
+import type { Paragraph, Scenario, Step, Text } from './format';
 import type { RankId } from './clock';
 
 const minutes = (count: number) => `${count} min`;
@@ -12,6 +12,9 @@ const fr = {
   help: 'Aide',
   close: 'Fermer',
   goOn: 'Continuer',
+  level: 'Niveau',
+  easy: 'Facile',
+  medium: 'Moyen',
   clock: 'Chrono',
   timed: (count: number) => `Avec chrono, ${minutes(count)}`,
   calm: 'Sans chrono',
@@ -34,30 +37,10 @@ const fr = {
   ready: 'Tu as tous les indices.',
   notReady: 'Il te manque un indice.',
   tryIt: 'Essayer',
-  up: 'Monter',
-  down: 'Descendre',
-  more: 'Suivant',
-  less: 'Précédent',
   costs: (count: number) => `Une erreur coûte ${minutes(count)}.`,
   limit: 'Plus de pénalité ici, mais une erreur fait attendre un peu.',
   waits: (seconds: number) => `Encore ${seconds} s`,
   freeTry: 'Un essai est gratuit pour l’instant.',
-  erase: 'Effacer',
-  // Gestures
-  turnText: 'Tourne le mécanisme avec le doigt.',
-  turnMore: 'Tourner',
-  turned: (count: number, all: number) => `${count} sur ${all}`,
-  found: (count: number, all: number) => `Trouvé : ${count} sur ${all}`,
-  searchKeys: 'Déplace la lumière avec le doigt ou avec les flèches.',
-  listen: 'Écouter',
-  watch: 'Regarder',
-  tones: { long: 'long', short: 'court', low: 'grave', middle: 'moyen', high: 'aigu' } as Record<Tone, string>,
-  reachKeys: 'Glisse avec le doigt, ou avec les flèches.',
-  throwKeys: 'Tire en arrière avec le doigt, puis lâche. Au clavier : les flèches règlent ce recul.',
-  throwIt: 'Lancer',
-  missed: 'Raté, et sans conséquence. Le trajet entier s’affiche maintenant.',
-  aim: (right: number, down: number) => `Crans de flèche : ${[right && `${Math.abs(right)} à ${right > 0 ? 'droite' : 'gauche'}`, down && `${Math.abs(down)} en ${down < 0 ? 'haut' : 'bas'}`].filter(Boolean).join(', ') || 0}.`,
-  tooFar: (over: boolean): string => (over ? 'Trop haut.' : 'Trop bas.'),
   twice: 'Chaque réponse ne sert qu’une fois.',
   // The second part of a story
   nextComing: 'La suite arrive…',
@@ -102,6 +85,9 @@ const en: EngineTexts = {
   help: 'Hints',
   close: 'Close',
   goOn: 'Continue',
+  level: 'Level',
+  easy: 'Easy',
+  medium: 'Medium',
   clock: 'Clock',
   timed: (count) => `With the clock, ${minutes(count)}`,
   calm: 'No clock',
@@ -121,29 +107,10 @@ const en: EngineTexts = {
   ready: 'You have all the clues.',
   notReady: 'You are missing a clue.',
   tryIt: 'Try',
-  up: 'Move up',
-  down: 'Move down',
-  more: 'Next',
-  less: 'Previous',
   costs: (count) => `A mistake costs ${minutes(count)}.`,
   limit: 'No more penalties here, but a mistake makes you wait a little.',
   waits: (seconds) => `${seconds} s to wait`,
   freeTry: 'A try is free for now.',
-  erase: 'Erase',
-  turnText: 'Turn the mechanism with your finger.',
-  turnMore: 'Turn',
-  turned: (count, all) => `${count} of ${all}`,
-  found: (count, all) => `Found: ${count} of ${all}`,
-  searchKeys: 'Move the light with your finger or with the arrow keys.',
-  listen: 'Listen',
-  watch: 'Watch',
-  tones: { long: 'long', short: 'short', low: 'low', middle: 'middle', high: 'high' },
-  reachKeys: 'Slide with your finger, or with the arrow keys.',
-  throwKeys: 'Pull back with your finger, then let go. With the keyboard: the arrows set the pull.',
-  throwIt: 'Throw',
-  missed: 'Missed, at no cost. The whole path is shown now.',
-  aim: (right, down) => `Arrow steps: ${[right && `${Math.abs(right)} ${right > 0 ? 'right' : 'left'}`, down && `${Math.abs(down)} ${down < 0 ? 'up' : 'down'}`].filter(Boolean).join(', ') || 0}.`,
-  tooFar: (over) => (over ? 'Too high.' : 'Too low.'),
   twice: 'Each answer serves once only.',
   nextComing: 'The next part is on its way…',
   nextNotCome: 'The next part could not come. Your game is kept. Check the connection.',
@@ -191,6 +158,7 @@ export function textsOf(scenario: Scenario): { key: string; text: Text }[] {
   const step = (one: Step) => {
     add(`${one.id}.label`, one.label);
     add(`${one.id}.locked`, one.locked);
+    add(`${one.id}.still`, one.still);
     all(`${one.id}.reply`, one.reply);
     add(`${one.id}.wrong`, one.wrong);
     all(`${one.id}.hints`, one.hints);

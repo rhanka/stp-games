@@ -1,0 +1,33 @@
+.n-order {
+  display: grid;
+  gap: .375rem;
+}
+
+.n-order li {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  padding: .25rem .25rem .25rem .75rem;
+  border: 1px solid var(--n-line);
+  border-radius: .625rem;
+  background: var(--n-raised);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.n-order li > span {
+  flex: 1;
+}
+
+.n-order button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+}
+
+/* Very large text on a narrow screen: narrative.css. */
+@media (max-width: 18em) and (max-aspect-ratio: 1/1) {
+  .n-order li {
+    flex-wrap: wrap;
+  }
+}

@@ -18,5 +18,5 @@ export function rulesFor(rules: readonly Words[], kind: InputKind = inputKind.va
   return rules.flatMap((rule) => (typeof rule === 'string' ? [rule] : kind === 'touch' ? [rule[0]] : kind === 'keys' ? [rule[1]] : rule)).filter(Boolean);
 }
 
-/** French has a space before these signs: it must not break, or a line could start with one of them. */
-export const tied = (text: string): string => text.replace(/ (?=[:;!?»])|(?<=«) /g, '\u00a0');
+/** French has a space before these signs: it must not break, or a line could start with one of them. Nor does that of an hour: « 11 h » and « 23 h 12 ». */
+export const tied = (text: string): string => text.replace(/ (?=[:;!?»])|(?<=«) |(?<=\d) (?=h(?!\p{L}))|(?<=\d h) (?=\d)/gu, '\u00a0');

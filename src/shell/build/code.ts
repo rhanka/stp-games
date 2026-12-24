@@ -10,9 +10,9 @@ import { WORDS, wordsOf } from './languages.ts';
 const ASKED = /^virtual:game-code(?:-(\d+))?$/;
 
 /** Whole paths: e2e/graph.ts reads them here. */
-const FILES = { script: '/src/games/*/index.ts', parts: '/src/games/*/parts/*.ts', story: '/src/games/*/scenario.json', later: '/src/games/*/later.ts' } as const;
+const FILES = { script: '/src/games/*/index.ts', parts: '/src/games/*/parts/*.ts', story: '/src/games/*/scenario.json', later: '/src/games/*/later.ts', gestures: '/src/games/*/laterGestures.ts' } as const;
 
-/** What a share holds of these games: their script, their parts, their story in each language, what they show later, and the files of texts with these names. */
+/** What a share holds of these games: their script, their parts, their story in each language, what they show later with its gestures, and the files of texts with these names. */
 const shareWith = (ids: readonly string[], words: readonly string[]) => {
   // The first star of a path is the game.
   const files = (name: keyof typeof FILES, options = '') => `import.meta.glob(${JSON.stringify(ids.map((id) => FILES[name].replace('*', id)))}, { import: 'default'${options} })`;
@@ -23,6 +23,7 @@ const shareWith = (ids: readonly string[], words: readonly string[]) => {
     `export const stories = { fr: ${story('fr')}, en: ${story('en')} };`,
     `export const rests = { fr: ${story('fr&rest')}, en: ${story('en&rest')} };`,
     `export const laters = ${files('later')};`,
+    `export const gestures = ${files('gestures')};`,
     `export const words = { ${words.map((name) => `'${name}': { ${LANGUAGES.map((language) => `${language}: () => import('${WORDS}${language}/${name}')`).join(', ')} }`).join(', ')} };`,
   ].join('\n');
 };
