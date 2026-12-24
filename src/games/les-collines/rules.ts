@@ -32,6 +32,7 @@ export const rules: Rules = {
     const piles = [...SPOTS.map((_, i) => (i < hills ? [cards[i]] : [])), cards.slice(hills, end), [...cards.slice(end + 1), cards[end]]];
     return { piles, down: piles.map(({ length }, i) => (i === STOCK ? length : i === OPEN ? length - 1 : 0)), again: 0 };
   },
+  begins: ({ piles }) => piles[OPEN].length > 0 && piles.every(({ length }, pile) => pile >= HILLS || length < 2),
   takes: (state, pile, count) => count === 1 && isFree(state, pile),
   accepts: (state, step) => step.to === OPEN && neighboursOf(state).includes(rankOf(cardsAt(state, step)[0])),
   stock(state) {

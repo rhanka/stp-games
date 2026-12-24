@@ -61,7 +61,7 @@ export interface View3D {
   drawOver(r: Renderer, fresh: boolean): void;
 }
 
-export function createView3D({ size, drawSolid, guides, ground }: BoardGame, look: PieceLook, first: Place, sceneNow: () => Scene): View3D {
+export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGame, look: PieceLook, first: Place, sceneNow: () => Scene): View3D {
   let place = first;
   let { layout } = place;
   /** Where the 2D view has the middle of the board: the camera reads it. */
@@ -153,6 +153,12 @@ export function createView3D({ size, drawSolid, guides, ground }: BoardGame, loo
       else drawTable(r3, camera, size);
       arc.draw(r3, colors);
       drawSolid(r3, camera.rim);
+      for (const [cell, gone] of scene.gone.entries()) {
+        r3.push();
+        r3.translate(xOf(cell), 0, zOf(cell));
+        tiles!.drawSolid(r3, cell, gone);
+        r3.pop();
+      }
       r3.push();
       r3.glow(MARK_GLOW);
       drawMarks(r3, scene);

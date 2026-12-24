@@ -94,6 +94,7 @@ export interface GameContext {
   progress?: string;                // what the game kept from earlier rounds; '' the first time
   did?(action: string): void;       // tutorial only: names what the player has just achieved
   sound?(effect: SoundEffect, after?: number, note?: number): void; // plays a sound with what has just become visible, or `after` seconds later; `note`: a step of a scale, from 0 to 10: MUSIC.md
+  hold?(sound: HeldSound, level: number, rate?: number): void; // to call in each `update`: a sound that lasts, how loud it is now, from 0 to 1, and its pitch. It dies away once the calls stop
 }
 
 export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };

@@ -20,6 +20,8 @@ export interface Sound {
   finish(result: Outcome['result']): void;
   close(): void;
   effect: NonNullable<GameContext['sound']>;
+  /** A sound that lasts, told again and again. */
+  hold: NonNullable<GameContext['hold']>;
   /** While a voice speaks, music and effects are under it. */
   lower(on: boolean): void;
   /** Any gesture. Tries again when the sound of a round that goes has not started. */
@@ -249,6 +251,9 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     },
     effect(name, after, note) {
       if (going && running && hearsEffects(settings.state.peek())) engine?.effect(name, after, note);
+    },
+    hold(name, level, rate) {
+      if (going && running && hearsEffects(settings.state.peek())) engine?.hold(name, level, rate);
     },
     lower(on) {
       if (lowered === on) return;

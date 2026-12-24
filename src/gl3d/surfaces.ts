@@ -23,7 +23,7 @@ export function soup(points: readonly number[], normals: readonly number[], indi
   for (let i = 0, to = 0; i < points.length; i += 3, to += VERTEX_FLOATS) {
     // The shader divides the normal by the size, as it must for a shape that is stretched.
     const [x, y, z] = [normals[i] * size[0], normals[i + 1] * size[1], normals[i + 2] * size[2]];
-    const length = Math.hypot(x, y, z) || 1;
+    const length = Math.sqrt(x * x + y * y + z * z) || 1;
     for (let axis = 0; axis < 3; axis++) vertices[to + axis] = (points[i + axis] - centre[axis]) / size[axis];
     vertices[to + 3] = x / length;
     vertices[to + 4] = y / length;
@@ -35,7 +35,7 @@ export function soup(points: readonly number[], normals: readonly number[], indi
 const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (v: Vec3): Vec3 => {
-  const length = Math.hypot(...v) || 1;
+  const length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1;
   return [v[0] / length, v[1] / length, v[2] / length];
 };
 

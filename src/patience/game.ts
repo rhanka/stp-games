@@ -123,7 +123,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   /** A round that was left: its deal, then its moves, and a point at the end that says that none is missing. A lesson has a position only. */
   const [prepared, played = ctx.did ? '.' : ''] = ctx.prepared?.split('|') ?? [''];
   const level = LEVELS.indexOf(ctx.options.niveau);
-  const isSound = prepared !== '' && (ctx.did !== undefined || isWhole(prepared, places.length));
+  const isSound = prepared !== '' && (ctx.did !== undefined || (isWhole(prepared, places.length) && (rules.begins?.(parseState(prepared)) ?? true)));
   let state = isSound ? parseState(prepared) : dealOf(patience, ctx.random, level);
   const history: { state: State; way: Search['answer'] }[] = [];
   const first = writeState(state);

@@ -9,6 +9,7 @@ the engine is loaded apart when a round starts with some sound on, then the one 
 | `score.ts`, `notes.ts` | The score format: texts to notes |
 | `player.ts` | Plays a world beat by beat, and follows the game |
 | `synthesis.ts`, `instruments.ts`, `effects.ts` | The samples of the notes and of the effects |
+| `held.ts` | The samples of the sounds that last: a motor, tyres that slide, wind |
 | `engine.ts`, `samples.ts` | The whole of it, for the effects and the worlds that it is given: a world, its tension, pause, end, effects |
 | `door.ts` | The engine with the effects and the worlds of this site, for the shell. It says which files are to leave for the design system |
 | `mixer.ts` | Volumes, compressor, ceiling, fades that leave nothing behind |
@@ -27,8 +28,11 @@ A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game t
 
 - `tension`, in the `GameInstance`, is a signal from 0 to 1. The music adds instruments as it rises, and the lively worlds go a little
   faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut and, for some seconds, its giant. It can also come down again. Without it, the music varies by itself.
+- `ctx.hold?.('motor', level, rate)` keeps up a sound that lasts, `motor`, `tyres` or `wind`: say in each `update` how loud it is, from 0 to 1, and its pitch, 1 as made. There is nothing to stop:
+  without news for a third of a second it dies away, and a pause or a hidden page ends it. It has the volume of the effects. The samples are made when a game first asks. A sound that is heard for minutes
+  stays far under the music (`held.test.ts`), and goes back when nothing changes: that of Gomme brûlée is loud only while the machine pulls.
 - `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`, `pop`, `warn`, `dive`, `splash`, `whistle`,
-  `bell`, `gust`. A second argument
+  `bell`, `gust`, `low`, `middle`, `high`, `thud`. A second argument
   gives the seconds to wait, for a piece that is still on its way. A third one, `note`, plays the effect higher, for something that goes up step by step:
   from 0, its usual note, to 10, two octaves over it, on a scale of five notes in the key of the music. A number outside is brought back to the nearest end. Without
   it nothing changes. Every effect doubles something visible: nothing is told by the sound alone.
@@ -73,6 +77,7 @@ small tune, so that a long rally is not one note repeated.
 | Verger | Saute-ruisseau | A fruit chosen, fruits gathered, one chain or power for each swap, a swap refused, fruits mixed |
 | Poudre d’escampette | La fanfare des lampions | A jump, a trick landed, a fall, a push out of a bend, a gate passed or missed, the ball that comes close, the finish |
 | Course | Les néons; Sable et lianes on the beach, Poussière rouge in the mountains | The countdown, a touch of another kart or of the edge, a lantern, a bonus or a dash, a trick or an empty hand, a lap |
+| Gomme brûlée | Les néons; Sable et lianes on the beach and in the jungle, La fanfare des lampions in 1900, Le boogie du trésor in the cartoon Paris, Poussière rouge in the Paris of today | The motor of the machine, with a voice for each one; its tyres in a slide, and a higher note at each stage; the wind of a boost, a jump, a landing, a touch, a gadget |
 
 What each effect says. A game takes two to five of them, for what the player does or has to notice, never for each step of a long movement: an automatic
 finish or an opened meadow is one sound. In the games that teach (`meta.educational`, and all those of letters and numbers), a mistake is a

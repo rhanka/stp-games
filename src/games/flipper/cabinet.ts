@@ -2,15 +2,65 @@
 import type { Color } from '../../gl/types';
 import { bake } from '../../gl3d/bake';
 import type { Renderer3D } from '../../gl3d/types';
-import { apron, arcOf, flipper, frame, hex, lantern, Painter, Pen, plankRamp, PORTHOLE, shoulders, sling, slingPosts, RAD, times, TURN, wall, wireRail } from './kit';
+import { apron, arcOf, type Cut, cutOf, flipper, frame, hex, lantern, Painter, Pen, plankRamp, PORTHOLE, shoulders, sling, slingPosts, RAD, times, TURN, wall, wireRail } from './kit';
 import { bend, squash, tilt, tremble } from './motion';
 import { curve, FLIPPER, type Flipper, LANE, LANE_TOP, SIDES, type World } from './physics';
 import type { Scenery, TableView } from './scenes/types';
 
-/** A thing that is drawn once with a pen, then shown by one call. Make it once, not in a frame. */
-export const model = (name: string, draw: (w: Pen) => void) => {
-  const paint = (inner: Renderer3D) => draw(new Pen(inner));
-  return (r: Renderer3D, state?: unknown) => r.still(name, bake, paint, state);
+type Shown = (r: Renderer3D, state?: unknown) => void;
+/** Milliseconds of a frame for the models that take the drawing of another level: half a frame. The one that passes them is the last. */
+const HALF = 8;
+/**
+ * A device that goes to another level makes the models of its view again, those that are hidden at this moment as well: none of them is left for the
+ * middle of a round. All of them in one frame would stop the picture, so each frame makes some. Another level is not followed before they are all made.
+ */
+export class Renewal {
+  /** The one whose view is being drawn. A model belongs to the view that draws it first. */
+  static now: Renewal;
+  cut?: Cut;
+  /** Milliseconds that this frame still has for it. */
+  left = 0;
+  readonly known: { readonly show: Shown; readonly only?: Cut }[] = [];
+  readonly late = new Set<Shown>();
+
+  begin(r: Renderer3D): Cut {
+    Renewal.now = this;
+    this.left = HALF;
+    const cut = cutOf(r.level);
+    if (this.late.size === 0 && cut !== this.cut) {
+      for (const { show, only = cut } of this.known) if (only === cut) this.late.add(show);
+      this.cut = cut;
+    }
+    return this.cut!;
+  }
+
+  /** After all that is seen: those that are hidden, too small to be seen. */
+  end(r: Renderer3D) {
+    r.push();
+    r.scale(0);
+    for (const show of this.late) if (this.left > 0) show(r);
+    r.pop();
+  }
+}
+/** A thing that is drawn once with a pen, then shown by one call. Make it once, not in a frame. `only`: the one cut that shows it. */
+export const model = (name: string, draw: (w: Pen) => void, only?: Cut): Shown => {
+  let mine: Cut | undefined;
+  let last: unknown = '';
+  const paint = (inner: Renderer3D) => draw(new Pen(inner, mine));
+  const show: Shown = (r, state = last) => {
+    const { now } = Renewal;
+    if (mine === undefined) now.known.push({ show, only });
+    const late = now.late.has(show);
+    const start = late ? performance.now() : 0;
+    const renewed = late && now.left > 0;
+    if (!late || renewed) mine = now.cut;
+    last = state;
+    r.still(name, bake, paint, `${state} ${mine}`);
+    if (!renewed) return;
+    now.late.delete(show);
+    now.left -= performance.now() - start;
+  };
+  return show;
 };
 /** Many of them, each under its own name. */
 export const models = <Name extends string>(draws: Readonly<Record<Name, (w: Pen) => void>>) =>
@@ -130,7 +180,9 @@ export function createMachine(world: World, flippers: readonly Flipper[], scene:
   const { colors } = scene;
   const { brass } = colors;
   const parts = plainParts(world, scene);
-  const paddles = flippers.map(({ len }, i) => model(`flipper ${len}`, i > 1 && scene.paddle ? scene.paddle : (w) => flipper(w, len, colors.flipper, colors.band, brass)));
+  // One model for all those of one length: they take the drawing of a level together.
+  const lengths: Record<number, ReturnType<typeof model>> = {};
+  const paddles = flippers.map(({ len }, i) => lengths[len] ??= model(`flipper ${len}`, i > 1 && scene.paddle ? scene.paddle : (w) => flipper(w, len, colors.flipper, colors.band, brass)));
   const slings = [0, 1].map((side) => model(`sling ${side}`, (w) => sling(w, side, colors.rope, colors.sling, brass)));
   const knob = model('knob', (w) => w.at(0, 0, 0, () => {
     w.use('brass', brass, 2);

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { GameContext } from '../../core/contract';
-import { advance, createTestContext, press } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, press } from '../../core/testing';
 import { rankOf } from '../../patience/cards';
 import { createPatience, packOf, seedsOf } from '../../patience/game';
-import { parseState, play, type State, stepsOf, targetsOf } from '../../patience/rules';
+import { isWhole, parseState, play, type State, stepsOf, targetsOf, writeState } from '../../patience/rules';
 import { measure } from '../../patience/testing/measure';
+import { VIEW } from '../../patience/table';
+import { RING } from '../../patience/view';
+import { texts as shared } from '../../patience/texts';
 import { patience } from './index';
 import { coveredBy, HILLS, neighboursOf, OPEN, rules, SIZES, SPOTS, STOCK } from './rules';
 import { texts } from './texts';
@@ -92,6 +95,56 @@ describe('a round', () => {
     for (let i = 0; i < 3; i++) press(game, 'down');
     press(game, 'primary');
     expect(heard.map(([name]) => name)).not.toContain('error');
+  });
+
+  it('does not go on from a kept deal without an open card, or with two cards on one place, and says so', () => {
+    const open = (prepared: string) => createPatience(patience, { ...createTestContext({ seed: 1, options: { vue: '2d', niveau: 'facile' } }), prepared });
+    const kept = open('').saves;
+    expect(kept!.value).toBe('');
+    const whole = writeState(rules.deal(packOf(seedsOf(patience.deals[0])[0]), 0));
+    expect(open(`${whole}|.`).status.value).toBe(texts.start);
+    const [piles, again] = whole.split('@');
+    const parts = piles.split('/');
+    const [stock, under] = [parts[STOCK], parts[OPEN]];
+    const noOpen = [...parts.slice(0, STOCK), `${under.replace('*', ' ').trim()} ${stock}`, '-'].join('/');
+    const twice = [`${parts[0]} ${parts[1]}`, '-', ...parts.slice(2)].join('/');
+    for (const text of [noOpen, twice]) {
+      expect(isWhole(`${text}@${again}`, HILLS + 2), text).toBe(true);
+      const game = open(`${text}@${again}|.`);
+      expect(game.status.value).toBe(shared.damaged);
+      expect(game.state.piles[OPEN].length).toBeGreaterThan(0);
+      advance(game, 4);
+      press(game, 'up');
+      expect(game.status.value).not.toContain('NaN');
+      // What is kept now is sound: nothing is said the next time.
+      expect(open(game.saves!.value).status.value).toBe(texts.start);
+    }
+  });
+
+  it('keeps the sign out of the open card, however the table is turned', () => {
+    const game = createPatience(patience, { ...createTestContext({ seed: 1, options: { vue: '3d', niveau: 'facile' } }), prepared: HILL, did: () => {} });
+    advance(game, 3);
+    const seen = new Set<string>();
+    for (let turn = 0; turn < 24; turn++) {
+      const r = createRecordingRenderer(VIEW);
+      game.render(r);
+      const sign = r.calls.find(({ method, args }) => method === 'text' && args[0] === '5 ou 7')!;
+      const [, x, y] = sign.args as unknown as [string, number, number];
+      seen.add(`${Math.round(x)} ${Math.round(y)}`);
+      // The board around the words, then the card without the frame of a lesson.
+      const boards = r.calls.flatMap(({ method, args }) => (method === 'rect' ? [args as unknown as number[]] : [])).filter(([left, top, width, height]) => left < x && x < left + width && top < y && y < top + height);
+      const [left, top, width, height] = boards.sort((a, b) => b[2] - a[2])[0];
+      const frame = game.solid.frame(OPEN);
+      const card = { x: frame.x + RING, y: frame.y + RING, width: frame.width - 2 * RING, height: frame.height - 2 * RING };
+      const isOver = left < card.x + card.width && card.x < left + width && top < card.y + card.height && card.y < top + height;
+      expect(isOver, `turn ${turn}: ${[left, top, width, height]} over ${JSON.stringify(card)}`).toBe(false);
+      game.view!.turn({ key: 'right', phase: 'down' });
+      advance(game, 0.15);
+      game.view!.turn({ key: 'right', phase: 'up' });
+      advance(game, 1);
+    }
+    // The table did turn.
+    expect(seen.size).toBeGreaterThan(6);
   });
 
   it('says what a card needs, and shows the two values on the easy level only', () => {

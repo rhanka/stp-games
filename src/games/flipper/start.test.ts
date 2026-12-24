@@ -5,6 +5,7 @@ import { FluidRenderer } from '../../gl3d/fluid';
 import { keyOf, STEPS } from '../../gl3d/fluidMeter';
 import { RecordingRenderer3D } from '../../gl3d/testing';
 import { setup } from '../../gl3d/testContext';
+import { Renewal } from './cabinet';
 import { game as module } from './testing/parts';
 import { waits } from './hands';
 import { VIEW } from './place';
@@ -129,6 +130,78 @@ describe('the pictures that the device can draw', () => {
     pull('up');
     game.update(STEP);
     expect(game.status.value).not.toBe(TEXTS.status.soon);
+  });
+
+  it('are waited for until the models of that level are made', () => {
+    vi.stubGlobal('localStorage', undefined);
+    const game = module.create(createTestContext({ meta: module.meta, seed: 4 }));
+    const round = rounds.at(-1)!;
+    let now = 0;
+    vi.stubGlobal('performance', { now: () => (now += 5) });
+    const picture = new RecordingRenderer3D({ width: VIEW.width, height: VIEW.height });
+    Object.assign(picture, { settled: false });
+    picture.record(game);
+    // The device is known in the frame where the level goes down.
+    Object.assign(picture, { settled: true, level: 'plain' });
+    picture.record(game);
+    const { late } = Renewal.now;
+    expect(late.size).toBeGreaterThan(9);
+    game.input({ type: 'action', action: 'primary', phase: 'down' });
+    game.input({ type: 'action', action: 'primary', phase: 'up' });
+    let frames = 0;
+    for (; late.size > 0 && frames < 60; frames++) {
+      game.update(STEP);
+      expect(waits(round.sim)).toBe(true);
+      picture.record(game);
+    }
+    expect(frames).toBeGreaterThan(2);
+    game.update(STEP);
+    expect(waits(round.sim)).toBe(false);
+  });
+
+  it('are waited for at each change of level, however long the first one took', () => {
+    vi.stubGlobal('localStorage', undefined);
+    const game = module.create(createTestContext({ meta: module.meta, seed: 4 }));
+    const round = rounds.at(-1)!;
+    let now = 0;
+    vi.stubGlobal('performance', { now: () => (now += 5) });
+    const picture = new RecordingRenderer3D({ width: VIEW.width, height: VIEW.height });
+    // The first look takes all its time.
+    Object.assign(picture, { settled: false });
+    picture.record(game);
+    for (let i = 0; i < 130; i++) game.update(STEP);
+    Object.assign(picture, { settled: true, level: 'plain' });
+    picture.record(game);
+    game.input({ type: 'action', action: 'primary', phase: 'down' });
+    game.input({ type: 'action', action: 'primary', phase: 'up' });
+    game.update(STEP);
+    expect(Renewal.now.late.size).toBeGreaterThan(0);
+    expect(waits(round.sim)).toBe(true);
+    while (Renewal.now.late.size > 0) picture.record(game);
+    game.update(STEP);
+    expect(waits(round.sim)).toBe(false);
+  });
+
+  it('do not stop a ball that rolls while the models of another level are made', () => {
+    vi.stubGlobal('localStorage', undefined);
+    const game = module.create(createTestContext({ meta: module.meta, seed: 4 }));
+    const { sim } = rounds.at(-1)!;
+    let now = 0;
+    vi.stubGlobal('performance', { now: () => (now += 5) });
+    const picture = new RecordingRenderer3D({ width: VIEW.width, height: VIEW.height });
+    Object.assign(picture, { settled: true });
+    picture.record(game);
+    game.input({ type: 'action', action: 'primary', phase: 'down' });
+    for (let i = 0; i < 30; i++) game.update(STEP);
+    game.input({ type: 'action', action: 'primary', phase: 'up' });
+    for (let i = 0; i < 10; i++) game.update(STEP);
+    expect(waits(sim)).toBe(false);
+    Object.assign(picture, { level: 'plain' });
+    picture.record(game);
+    expect(Renewal.now.late.size).toBeGreaterThan(0);
+    const { z } = sim.balls[0];
+    game.update(STEP);
+    expect(sim.balls[0].z).not.toBe(z);
   });
 
   it('are known at once on a device that has played: the ball leaves when it is let go', () => {
