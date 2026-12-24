@@ -39,7 +39,7 @@ export interface FaceOptions {
   frame: Frame | null;
   /** 'strip': a card of the column covers all but the top. */
   part: 'full' | 'strip';
-  /** What is seen of a strip, in units: the signs get smaller under 23. */
+  /** What is seen of a strip, in units: the signs get smaller under 23, down to 12 CSS px. */
   strip?: number;
   /** Under another card: it cannot be taken, and it is not as bright. */
   dim?: boolean;
@@ -59,7 +59,7 @@ export function drawFace(r: Renderer, card: Card, x: number, y: number, { frame,
   r.rect(x, y, CARD.width, CARD.height, dim ? mix(ivory.face, ivory.edge, 0.4) : ivory.face, CORNER);
   outline(r, x, y, CARD.width, frame, ivory.edge);
   r.text(label, x + INSET, y + middleOfStrip, size, ink, { align: 'left', weight: 'bold' });
-  drawSuit(r, suitOf(card), x + CARD.width - 11.5, y + middleOfStrip, 14 * small, ink);
+  drawSuit(r, suitOf(card), x + CARD.width - 11.5, y + middleOfStrip, Math.max(14 * small, Math.min(readable(r, 12), strip)), ink);
   if (part === 'strip') return;
   const [suit, rank, middle] = [suitOf(card), rankOf(card), x + CARD.width / 2];
   if (rank > 10) {

@@ -8,7 +8,7 @@ import type { Card } from './cards';
 import { drawAgain } from './figures';
 import { type Back, drawBack, drawFace, type FaceOptions, type Frame, RADIUS } from './face';
 import { type State, topOf } from './rules';
-import { type ButtonId, CARD, cardY, PITCH, type Place, type Plan, stepIn, VIEW } from './table';
+import { type ButtonId, CARD, cardY, PITCH, type Place, type Plan, stepsIn, VIEW } from './table';
 
 /** A card on its way to its place. */
 export interface Flight {
@@ -73,7 +73,7 @@ export interface Look {
   readonly line: Color;
   readonly back: Back;
   /** The whole picture under the cards in 2D, cloth included: up to the edges of the screen. */
-  ground2d(r: Renderer, plan: Plan, won: number | null, time: number): void;
+  ground2d(r: Renderer, plan: Plan, won: number | null, time: number, state: State): void;
   /** The pile that is touched for a new card, with the number of cards left on it. */
   readonly stock?: number;
 }
@@ -84,15 +84,16 @@ export function placementsOf(places: readonly Place[], state: State): Placement[
   return piles.flatMap((pile, i) => {
     const place = places[i];
     const covers = (place.under ?? []).flatMap((other) => topOf(state, other) ?? []);
+    const steps = stepsIn(place, pile);
     const first = place.column ? 0 : Math.max(0, pile.length - 3);
     return pile.slice(first).map((card, k): Placement => {
       const index = first + k;
       const next = pile[index + 1];
       const isTop = next === undefined;
       return {
-        card, pile: i, x: place.x, y: cardY(place, pile.length, index), faceUp: index >= down[i],
+        card, pile: i, x: place.x, y: cardY(place, pile, index), faceUp: index >= down[i],
         hiddenBy: place.column ? undefined : next, above: isTop ? covers : place.column ? [next] : [],
-        strip: place.column ? stepIn(place, pile.length) : 30, dim: isTop && place.under !== undefined,
+        strip: place.column ? steps[index] : 30, dim: isTop && place.under !== undefined,
       };
     });
   });
@@ -135,7 +136,7 @@ function drawLandings(r: Renderer, places: readonly Place[], { state, targets, a
   for (const target of targets) {
     const place = places[target];
     const count = state.piles[target].length;
-    const y = cardY(place, count + 1, place.column ? count : 0);
+    const y = cardY(place, state.piles[target], count - 1) + (place.column && count > 0 ? 12 : 0);
     if (target === aimed) r.rect(place.x - 1.5, place.y - 4, PITCH, y - place.y + CARD.height + 8, withAlpha(woodsOf(r.theme).mark, 0.3), { radius: RADIUS + 1 });
     if (count > 0) continue;
     r.rect(place.x, place.y, CARD.width, CARD.height, woodsOf(r.theme).mark, { radius: RADIUS, stroke: target === aimed ? 4 : 2.5 });
@@ -190,7 +191,7 @@ export function drawScene(r: Renderer, plan: Plan, look: Look, scene: Scene): vo
   const frames = framesOf(r, scene);
   const away = new Set([...flights.keys(), ...(lifted?.cards ?? [])]);
 
-  look.ground2d(r, plan, won, scene.time);
+  look.ground2d(r, plan, won, scene.time, scene.state);
   drawPlaces(r, places, look, scene);
   drawLandings(r, places, scene);
 

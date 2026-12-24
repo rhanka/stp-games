@@ -1,6 +1,6 @@
 # Card patiences
 
-The engine of the family is in `src/patience/`. The first game that uses it is `pyramide-de-treize`. Solitaire came before it and keeps its own rules and its own table, with the suits, the figures and the letters of `figures.ts` and `letters.ts`.
+The engine of the family is in `src/patience/`. Two games use it: `pyramide-de-treize`, by pairs, and `quatre-cases-libres`, with columns, cells and families. Solitaire came before it and keeps its own rules and its own table, with the suits, the figures and the letters of `figures.ts` and `letters.ts`.
 
 ## What the engine does
 
@@ -26,6 +26,9 @@ The engine of the family is in `src/patience/`. The first game that uses it is `
 
 ## Rules of the family
 
+- Seven columns at the most. On every phone each one is 44 CSS px wide in both views: `planOf` and `fill` move the columns apart for it. Eight columns would have 40 px at 320 px.
+- A covered card shows its rank and its suit, 12 CSS px at the least. `column` can say which cards follow each other: past that limit, only the inside of a run is pressed together.
+- A pile of a family is `home`: its cards stay, and the next pile may cover a part of it.
 - Every deal has a proof of its end. Somebody who plays without a thought wins one round in three at the most.
 - When no way is left, the game says so and shows how to stop. Undo goes back to the start.
 - A round that is left can be resumed: it is kept as its deal and its moves, so undo still goes back to the start.

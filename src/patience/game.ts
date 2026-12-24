@@ -11,7 +11,7 @@ import { type Card, cardOf, PACK, rankOf, type Suit, SUITS, suitOf } from './car
 import { capitalise, cardName } from './names';
 import { cardsAt, isWhole, type Move, parseState, play, readMove, type Rules, type State, type Step, targetsOf, topOf, usefulTargets, writeMove, writeState } from './rules';
 import { createSearch, type Search } from './search';
-import { aimedAt, buttonAt, type ButtonId, BOTTOM, CARD, cardY, PITCH, type Place, planOf, type Spot, spotAt, stepIn, VIEW, WIDE } from './table';
+import { aimedAt, buttonAt, type ButtonId, BOTTOM, CARD, cardY, PITCH, type Place, planOf, SEEN, type Spot, spotAt, stepsIn, VIEW, WIDE } from './table';
 import { texts } from './texts';
 import { type Button, drawButtons, drawScene, type Flight, type Look, passing, type Placement, placementsOf, type Scene } from './view';
 import { createView3D, type Setting, type View3D } from './view3d';
@@ -26,6 +26,8 @@ export interface PatienceWords {
   wonIn(moves: number): string;
   /** A card, or a number of cards, that goes to an empty place, by the name of the place. */
   to: Readonly<Record<string, (what: string) => string>>;
+  /** What the cursor says of a place that waits, by its name. */
+  readonly empty?: Readonly<Record<string, string>>;
   /** Two cards that leave together, or that cannot: for a game of pairs. */
   pair?(a: string, b: string): string;
   noPair?(a: Card, b: Card): string;
@@ -207,7 +209,10 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     if (button) return texts.button(buttons().find(({ id }) => id === button)?.label ?? '');
     if (pile === stock) return texts.stock(state.piles[stock].length, state.again > 0 && state.piles[stock + 1].length > 0);
     const cards = cardsAt(state, { from: pile, count });
-    return cards.length === 0 ? words.to[places[pile].name]('…') : cards.length === 1 ? (isCovered(pile) ? texts.under : (name: string) => name)(capitalise(cardName(cards[0]))) : texts.cards(cards.length);
+    const { name, home } = places[pile];
+    if (cards.length !== 1) return cards.length ? texts.cards(cards.length) : words.empty?.[name] ?? words.to[name]('…');
+    const card = capitalise(cardName(cards[0]));
+    return home ? texts.home(card) : isCovered(pile) ? texts.under(card) : card;
   }
 
   // Animation
@@ -433,8 +438,8 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     return free.find(({ from, count }) => usefulTargets(rules, state, from, count).length > 0) ?? free[0] ?? null;
   }
   const homeOf = ({ from, count }: { from: number; count: number }) => {
-    const { length } = state.piles[from];
-    return { x: layout()[from].x, y: cardY(places[from], length, length - count) };
+    const pile = state.piles[from];
+    return { x: layout()[from].x, y: cardY(places[from], pile, pile.length - count, inFlat() ? SEEN.flat : SEEN.solid) };
   };
 
   function movePointer(current: Gesture, x: number, y: number): void {
@@ -492,7 +497,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
       const to = preferred(source.from, source.count);
       if (to !== null) commit({ ...source, to });
       else refuse(cardsAt(state, source), texts.noPlace(cardName(cardsAt(state, source)[0])));
-    } else if (index >= 0) refuse([state.piles[pile][index]], texts.covered);
+    } else if (index >= 0) refuse([state.piles[pile][index]], places[pile].home ? texts.home(capitalise(cardName(topOf(state, pile)!))) : texts.covered);
   }
 
   // Keyboard
@@ -505,7 +510,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   /** The middle of the last card of a pile, or of its place. */
   function middleOf(pile: number): { pile: number; x: number; y: number } {
     const { length } = state.piles[pile];
-    return { pile, x: places[pile].x + CARD.width / 2, y: cardY(places[pile], length, Math.max(0, length - 1)) + CARD.height / 2 };
+    return { pile, x: places[pile].x + CARD.width / 2, y: cardY(places[pile], state.piles[pile], length - 1) + CARD.height / 2 };
   }
   /** A card that another one covers: it is seen and heard, and cannot be taken. */
   const isCovered = (pile: number) => state.piles[pile].length > 0 && pile !== stock && !rules.takes(state, pile, 1);
@@ -580,7 +585,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     if (button) pressButton(button);
     else if (pile === stock) useStock();
     else if (pairs) tapPair(pile);
-    else if (state.piles[pile].length === 0) status.value = describeCursor();
+    else if (state.piles[pile].length === 0 || places[pile].home) status.value = describeCursor();
     else if (preferred(pile, count) === null) refuse(cardsAt(state, { from: pile, count }), texts.noPlace(cardName(cardsAt(state, { from: pile, count })[0])));
     else {
       hold(pile, count);
@@ -668,7 +673,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   function liftedCards(): Scene['lifted'] {
     if (!gesture?.source || !gesture.dragging) return null;
     const { source, home, x, y, startX, startY } = gesture;
-    return { cards: cardsAt(state, source), x: home.x + x - startX, y: home.y + y - startY, step: stepIn(places[source.from], state.piles[source.from].length) };
+    return { cards: cardsAt(state, source), x: home.x + x - startX, y: home.y + y - startY, step: stepsIn(places[source.from], state.piles[source.from]).at(-source.count)! };
   }
   function sceneCursor(): Scene['cursor'] {
     if (!keyboard || ending || running) return null;
@@ -702,11 +707,20 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     };
   }
 
+  /** The places of the moment, for another shape or another size of the screen. */
+  function replan(): void {
+    const { middle, stretch } = plan;
+    plan = planOf(places, shape, pixels);
+    letGo();
+    for (const flight of flights.values()) flight.x = plan.middle + ((flight.x + CARD.width / 2 - middle) / stretch) * plan.stretch - CARD.width / 2;
+    placements = placementsOf(plan.places, state);
+    solid.fit(shape, plan.stretch, pixels);
+  }
   function render(r: Parameters<GameInstance['render']>[0]): void {
     reducedMotion = r.reducedMotion;
     if (r.pixels && r.pixels !== pixels) {
       pixels = r.pixels;
-      plan = { ...plan, buttons: planOf(places, shape, pixels).buttons };
+      replan();
     }
     const { ink } = solid.camera;
     const scene = shownScene();
@@ -744,17 +758,11 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
       const pile = places.findLastIndex(({ x, y }) => x === target.x && y === target.y);
       if (pile < 0) return null;
       if (!inFlat()) return solid.frame(pile);
-      const { x, y } = plan.places[pile];
-      return { ...target, x, y };
+      return { x: plan.places[pile].x, y: cardY(places[pile], state.piles[pile], state.piles[pile].length - 1), width: CARD.width, height: CARD.height };
     },
     fit(next) {
-      letGo();
       shape = next;
-      const { middle, stretch } = plan;
-      plan = planOf(places, shape, pixels);
-      for (const flight of flights.values()) flight.x = plan.middle + ((flight.x + CARD.width / 2 - middle) / stretch) * plan.stretch - CARD.width / 2;
-      placements = placementsOf(plan.places, state);
-      solid.fit(next, plan.stretch);
+      replan();
     },
     field() {
       if (!inFlat()) return solid.field();
