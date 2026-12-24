@@ -142,6 +142,9 @@ export function offers(play: Play): readonly Offer[] {
       return step.locked ? [{ step, state: 'locked' }] : [];
     });
 }
+/** Those of the other places where the player has been: the help has them too. */
+export const offersElsewhere = (play: Play): readonly Offer[] =>
+  places(play).filter(({ id }) => id !== play.at && truths(play).has(id)).flatMap(({ id }) => offers({ ...play, at: id }));
 /** The steps of the bag that are still to be done: the page never lists them, they are for the player to find. */
 export const joins = (play: Play): readonly Step[] =>
   (play.scenario.bag ?? []).filter((step) => !truths(play).has(step.id) && holds(step.needs, truths(play)));
@@ -283,7 +286,7 @@ export function act(play: Play, action: PlayAction): { play: Play; reply: Reply 
     return wrong(`bag:pair:${[...things].sort().join('+')}`, joins(play).find(({ uses }) => uses!.some((id) => things.includes(id)))?.wrong);
   }
 
-  const offer = offers(play).find(({ step }) => step.id === action.step) ?? joins(play).filter(({ id }) => id === action.step).map((step): Offer => ({ step, state: 'open' }))[0];
+  const offer = [...offers(play), ...(action.type === 'rung' ? offersElsewhere(play) : [])].find(({ step }) => step.id === action.step) ?? joins(play).filter(({ id }) => id === action.step).map((step): Offer => ({ step, state: 'open' }))[0];
   if (!offer) return nothing();
   const { step, state } = offer;
   if (action.type === 'rung') {

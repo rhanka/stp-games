@@ -1,11 +1,15 @@
 // The first words of a round of each game, in both languages, on the smallest screen. Every job runs it for the games that it plays, whole or by the short
 // check: together they are all those of the run. Then, for a story, what its foot leaves free on a small phone on its side.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { placesOf, played } from './catalogue';
+import type { Scenario } from '../src/narrative/format';
+import { directory, placesOf, played } from './catalogue';
 import { type Language, LANGUAGES } from './cost';
 import { settled } from './driver';
 import { expect, test } from './fixtures';
 import { fullBags } from './fullBag';
+import { keepSmallGames, takenByWorker } from './kept';
 import { cut, smallest } from './places';
 
 test.use(smallest);
@@ -66,6 +70,8 @@ async function resume(page: Page, id: string, position: string) {
   await button.tap();
   await expect(page.locator('.n-panel .n-step').first()).toBeAttached();
 }
+/** The steps after which a story needs its second file. */
+const afterOf = (id: string) => (JSON.parse(readFileSync(join(directory, id, 'scenario.json'), 'utf8')) as Scenario).play?.after ?? [];
 /** The stories whose places this job touches in this language: a story has a job for each. */
 const storiesIn = (language: Language) => played.told.filter((one) => one.language === language).map(({ id }) => id);
 const LOCALES = { fr: 'fr-CA', en: 'en-CA' };
@@ -128,6 +134,54 @@ for (const language of LANGUAGES) {
           }
         }
         expect([...wrong]).toEqual([]);
+      });
+    }
+  });
+}
+
+/** The later texts of a story are in a second file: a round taken up again past the step that needs them waits for it, and finds it on the device without a connection. */
+for (const language of LANGUAGES) {
+  test.describe(`its second file, ${language}`, () => {
+    test.use({ locale: LOCALES[language], contextOptions: { reducedMotion: 'reduce' } });
+    const further = async (id: string) => (await fullBags(id)).map(({ position }) => position).filter((position) => afterOf(id).some((step) => (JSON.parse(position) as { log: string[] }).log.includes(step))).sort((a, b) => b.length - a.length)[0];
+    /** The page of the round: its place has a name, and no text is the number of one that has not come. */
+    const isWhole = async (page: Page) => {
+      await expect(page.locator('.n-told h2')).toHaveText(/\p{L}/u, { timeout: 15_000 });
+      expect(await page.locator('.n-panel :is(p, h2, .n-label, .n-place, .n-thing span)').evaluateAll((all) => all.map((one) => one.textContent!.trim()).filter((text) => /^\d*$/.test(text)))).toEqual([]);
+    };
+    for (const id of storiesIn(language).filter((one) => afterOf(one).length > 0)) {
+      test(`says that it is on its way: ${id}`, async ({ page }) => {
+        await prepare(page, id);
+        let end = () => {};
+        const coming = new Promise<void>((resolve) => { end = resolve; });
+        await page.route(/\/later-[^/]+\.js$/, async (route) => {
+          await coming;
+          await route.continue();
+        });
+        await page.goto(`./?saved=${encodeURIComponent(await further(id))}#/jeu/${id}`);
+        const button = page.locator('.g-play').last();
+        await expect(button).toBeEnabled();
+        await settled(page);
+        await button.tap();
+        await expect(page.locator('.n-coming [role="status"]')).toHaveText(language === 'fr' ? 'La suite arrive…' : 'The next part is on its way…');
+        await expect(page.locator('.n-told')).toHaveCount(0);
+        end();
+        await isWhole(page);
+      });
+      test(`is on the device without a connection: ${id}`, async ({ context, page }) => {
+        await prepare(page, id);
+        await page.goto(`./#/jeu/${id}`);
+        await expect(page.locator('.g-play').last()).toBeEnabled();
+        await takenByWorker(page);
+        await page.goto('./#/');
+        await keepSmallGames(page, language);
+        await context.setOffline(true);
+        await page.goto(`./?saved=${encodeURIComponent(await further(id))}#/jeu/${id}`);
+        const button = page.locator('.g-play').last();
+        await expect(button).toBeEnabled();
+        await settled(page);
+        await button.tap();
+        await isWhole(page);
       });
     }
   });

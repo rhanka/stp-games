@@ -36,6 +36,8 @@ export const COST = {
   /** In a story, for each language: the touches of one place, and the notebook beside a full bag. The slowest job of run 51646226483 took 43 s for each place, and 15 s. */
   place: 45,
   bag: 15,
+  /** Its second file, slow and then without a connection: an estimate, until a run gives its times. */
+  second: 25,
   /** What the 3D view of a game adds to its checks. */
   solid: { phone: 19, desktop: 9, ergonomics: 5 },
   /** For each view. */
@@ -130,7 +132,7 @@ export function checkOf({ id: game, views, script, long, kept, once = [] }: Game
 
 /** The places of a story, in each language: beside its check, whole or short. None for the other games. */
 export const placesUnits = ({ id: game, places = 0 }: GameShape): Unit[] =>
-  (places > 0 ? LANGUAGES.map((language): Unit => ({ step: 'check', game, language, view: null, tests: [...Array.from({ length: places }, () => COST.place), COST.bag] })) : []);
+  (places > 0 ? LANGUAGES.map((language): Unit => ({ step: 'check', game, language, view: null, tests: [...Array.from({ length: places }, () => COST.place), COST.bag, COST.second] })) : []);
 
 /** What only reports, for each view of a game: the ergonomics checker, then the films. */
 export function reportsOf({ id: game, views, script, long }: GameShape): Unit[] {

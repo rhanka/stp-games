@@ -114,6 +114,15 @@ describe('the clock', () => {
     expect(act(play, { type: 'bring', step: 'porte', things: ['fer'] }).reply).toMatchObject({ kind: 'wrong', penalty: 1 });
   });
 
+  it('gives the hints of a puzzle of another place', () => {
+    const away = run(outside(), { type: 'go', scene: 'coffre-vide' });
+    expect(away.at).toBe('coffre-vide');
+    const { play, reply } = act(away, { type: 'rung', step: 'porte' });
+    expect(reply.paragraphs).toHaveLength(1);
+    expect(play.rungs).toEqual({ porte: 1 });
+    expect(play.at).toBe('coffre-vide');
+  });
+
   it('charges the hints, rung by rung', () => {
     const rung: PlayAction = { type: 'rung', step: 'porte' };
     const costs = [1, 2, 3].map((count) => penalties(run(outside(), ...Array<PlayAction>(count).fill(rung))));

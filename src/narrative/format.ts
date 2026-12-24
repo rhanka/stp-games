@@ -39,6 +39,8 @@ export interface Staging {
   clock?: Clock;
   /** Places that fill the page: the player leaves them by their own step only, and does not come back. */
   page?: string[];
+  /** Steps some way into the story: the texts that can only be read once one of them is done come in a second file, which keeps the first one small. */
+  after?: string[];
   /** A good moment for a break, and what is said there. */
   rest?: { scene: string; text: Text };
   /** Weathers that the player opens in the whole house, one at a time, as often as wanted: facts of the type `memory`, with a name. To own one is to reach all that it shows. */

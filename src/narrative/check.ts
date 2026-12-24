@@ -407,6 +407,7 @@ function checkStaging({ play, scenes, chapters }: Scenario, steps: readonly Step
   if (!play) return;
   if (play.format !== 1) errors.push('play: format 1 is the only one');
   for (const id of [...list(play.page), ...(play.rest ? [play.rest.scene] : [])]) if (seen.get(id) !== 'scene') errors.push(`play: "${id}" is not a scene`);
+  for (const id of list(play.after)) if (!scenes.some((scene) => scene.steps?.some((step) => step.id === id))) errors.push(`play: "${id}" is not a step of a place`);
   for (const id of list(play.page)) {
     const scene = scenes.find((one) => one.id === id);
     if (!scene?.steps?.some(({ to, needs }) => to && !needs)) errors.push(`${id}: a place that fills the page needs a step that leaves it, always open`);
