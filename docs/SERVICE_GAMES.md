@@ -101,10 +101,31 @@ kubectl logs deployment/games
 ```
 
 Never put a file of the base back alone, and never take away what stands beside it (`-journal`, `.doubt`): the service sees them, and asks everything again.
-The volume is lost: if the last line of the journal is not `stopped`, start with a new word.
-
 The list must show no `families.sqlite`. The journal must say `every yes withdrawn`, then `started`. The word is needed: without it, the last copy of an ordinary stop comes back whole.
 If a program has already started on the older volume, do the same at once: its rounds and its yes are not safe until then.
+
+## The volume is lost
+
+The base is gone, and the service will start on its last copy. If the last line of the journal is not `stopped`, start with a new word.
+Read this line **before** the pod is deleted, since its journal goes with it:
+
+```
+kubectl logs deployment/games --tail=1              # the pod is there, and its program has not started again
+kubectl logs deployment/games --previous --tail=1   # its program has started again in the same pod: the journal of before
+```
+
+The pod is already gone: read the last line of the program in the place where the cluster keeps the journals. This line cannot be found: do as if it were not `stopped`.
+
+```
+kubectl scale deployment/games --replicas=0
+kubectl wait --for=delete pod -l app=games --timeout=90s
+kubectl set env deployment/games GAMES_WAY_BACK=<a word that was never used>
+kubectl scale deployment/games --replicas=1         # once an empty volume has taken the place of the lost one, under the same claim
+kubectl logs deployment/games
+```
+
+The journal must say `every yes withdrawn`, then `started`. The people are those of the last copy. A new word never harms: at worst the adults agree again once more.
+These commands were not tried yet: Monday 28 December.
 
 ## To go back
 

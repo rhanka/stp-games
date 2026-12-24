@@ -356,7 +356,7 @@ it('lets the accounts of cluster-mesh hear a no and what closes while the store 
   expect(await all(['v1/connections/answer'], { method: 'POST', body: 'not json' })).toEqual(refused(['']));
   for (const method of ['PUT', 'PATCH', 'DELETE']) expect(await all(passes, { method }), method).toEqual(refused(passes));
   expect(await all(passes)).toEqual(heardAll(passes));
-  expect((await all(['play', 'play/renew', 'play/leave'])).statuses).toEqual([401, 401, 401]); // nobody holds this device: they are asked as ever
+  expect(await all(['play', 'play/renew', 'play/leave'])).toEqual({ statuses: [401, 401, 401], heard: [] }); // ours answers, as ever: nobody holds this device
   const looks = ['me', 'friends', 'family', 'connections'].map((name) => `v1/${name}`);
   expect(await all(looks, {})).toEqual(heardAll(looks)); // to look writes nothing
   isLate = false;

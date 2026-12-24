@@ -68,4 +68,11 @@ it('is whole on the disk before it takes the place, beside the base, the folder 
   const put = await openBase(file, store, withdrawAll);
   expect([put.from, ...left.map(existsSync)]).toEqual(['copy', false, false, false]);
   put.close();
+
+  // The doubt is on the disk before the base is opened, and so is its end.
+  writeFileSync(`${file}-journal`, 'of the old base');
+  done.length = 0;
+  const doubted = await openBase(file, store, withdrawAll);
+  expect([doubted.from, existsSync(`${file}.doubt`), done]).toEqual(['old file', false, [['on the disk', folder], ['on the disk', folder]]]);
+  doubted.close();
 });

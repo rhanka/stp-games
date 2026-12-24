@@ -173,7 +173,10 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
       const mark = token.isLeft || !isAlone ? null : await inTime(clock, store.get(LIVING)).then((bytes) => Buffer.from(bytes).toString(), () => null); // missing, or silent
       if (mark !== null && markOf(base) === mark) return opened('file', false, base);
       withdrawAll(base);
-      rmSync(`${file}.doubt`, { force: true });
+      if (!isAlone) {
+        rmSync(`${file}.doubt`);
+        sync(dirname(file));
+      }
       return opened('old file', token.isLeft, base);
     }
     let isLast = true;
