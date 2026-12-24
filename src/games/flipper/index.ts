@@ -94,6 +94,7 @@ function create(ctx: GameContext): GameInstance {
   /** Steps since the last picture. */
   let steps = 0;
   const launch = (pull: number) => {
+    if (asked === null) askedFor = 0; // the wait of another pull
     asked = held() && waits(sim) ? pull : null;
     return asked === null && sim.launch(pull);
   };
@@ -207,7 +208,6 @@ function create(ctx: GameContext): GameInstance {
         if (!waits(sim)) return;
       } else if (asked !== null && launch(asked)) {
         asked = null;
-        askedFor = 0;
         did?.('launched');
       }
       if (frozen && !sim.flippers.some(({ held }) => held)) return;
