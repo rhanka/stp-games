@@ -648,12 +648,12 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
     async page() {
       const load = vi.fn(refused);
       await show(h((await import('./Awaited')).Awaited, { load }));
-      return { tries: () => load.mock.calls.length, hold: () => load.mockImplementation(() => new Promise(() => {})), said: fr.loadingPage };
+      return { tries: () => load.mock.calls.length, hold: () => load.mockImplementation(() => new Promise(() => {})), answer: (how: () => Promise<never>) => load.mockImplementation(how), said: fr.loadingPage };
     },
     async game() {
       fetch.mockImplementation(refused);
       await open('petit');
-      return { tries: () => fetch.mock.calls.length, hold: () => fetch.mockImplementation(() => new Promise(() => {})), said: fr.loading };
+      return { tries: () => fetch.mock.calls.length, hold: () => fetch.mockImplementation(() => new Promise(() => {})), answer: (how: () => Promise<never>) => fetch.mockImplementation(how), said: fr.loading };
     },
     async part() {
       loadGame.mockResolvedValue(withStories);
@@ -662,7 +662,7 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
       fetch.mockClear().mockImplementation(refused);
       await pick('Deux');
       await pause(LATE + 20);
-      return { tries: () => fetch.mock.calls.length, hold: () => fetch.mockImplementation(() => new Promise(() => {})), said: fr.loadingPart };
+      return { tries: () => fetch.mock.calls.length, hold: () => fetch.mockImplementation(() => new Promise(() => {})), answer: (how: () => Promise<never>) => fetch.mockImplementation(how), said: fr.loadingPart };
     },
   };
 
@@ -678,7 +678,7 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
   });
 
   it.each(['page', 'game', 'part'] as const)('keeps the words of a failure, the button and its focus while a %s is asked for by itself', async (place) => {
-    const { hold, said, tries } = await places[place]();
+    const { answer, said, tries } = await places[place]();
     await until(() => expect(one('button', fr.retry)).toBeDefined());
     const words = one('p', all('p').find((line) => line.getAttribute('role') === 'alert')!.textContent!);
     const told = words.textContent;
@@ -687,9 +687,15 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
     await back(); // refused
     await until(() => expect(tries()).toBe(2));
     await pause(20);
+    expect([words.textContent, text().includes(fr.trying)]).toEqual([told, false]); // refused at once: nothing to say
+    let fail = () => {};
+    answer(() => new Promise((_, reject) => { fail = () => reject(new TypeError('Failed to fetch')); }));
+    await back();
+    await until(() => expect(text()).toContain(fr.trying));
     const line = one('p', fr.trying);
-    expect([words.textContent, line.getAttribute('class')]).toEqual([told, null]); // no points between two tries
-    hold();
+    expect(line.getAttribute('class')).toBe('waiting');
+    await act(async () => fail());
+    await until(() => expect(line.getAttribute('class')).toBeNull()); // no points between two tries
     await back();
     await until(() => expect(line.getAttribute('class')).toBe('waiting'));
     expect(all('p').filter((other) => other.textContent === fr.trying)).toEqual([line]);
@@ -704,8 +710,9 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
   });
 
   it.each(['page', 'game', 'part'] as const)('says its line once in a minute of tries that fail, for a %s', async (place) => {
-    const { tries } = await places[place]();
+    const { tries, answer } = await places[place]();
     await until(() => expect(one('button', fr.retry)).toBeDefined());
+    answer(() => new Promise((_, reject) => { setTimeout(() => reject(new TypeError('Failed to fetch')), 1500); }));
     Object.assign((await import('./connection')).AGAIN, { least: 300, most: 300, apart: 5000 });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     try {

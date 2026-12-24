@@ -129,7 +129,7 @@ describe.each(['fr', 'en'] as const)('in the language %s', (language) => {
   });
 
   it('says its line once in a minute of tries that fail', async () => {
-    Object.assign((await import('./connection')).AGAIN, { least: 300, most: 300 });
+    Object.assign((await import('./connection')).AGAIN, { least: 300, most: 300, apart: 0 }); // the tries are 6 s apart here
     const { ask, wait, tell } = await setup({ phase: 'failed', held: true });
     ask.mockImplementation(() => void tell({ phase: 'coming', held: true }));
     const lines = new Set<unknown>();
