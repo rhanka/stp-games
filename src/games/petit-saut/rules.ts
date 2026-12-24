@@ -351,6 +351,7 @@ const dives = (item: Item) => item.dive !== null;
 export const isSpecial = (lane: Lane): boolean => isMarked(lane) || lane.items.some(dives);
 
 export function cartAt(lane: Lane, x: number, time: number, margin = 0): Item | null {
+  if (lane.trap?.kind === 'shades') return null; // they fly over
   const { items } = lane;
   for (let i = 0; i < items.length; i++) {
     if (Math.abs(itemX(lane, items[i], time) - x) < items[i].size / 2 + REACH + margin) return items[i];
@@ -703,8 +704,8 @@ const blocksIn = (random: () => number, chapter: Chapter, level: number) =>
 const levelIn = ({ mode, pace }: World, index: number) => (mode === 'geant' ? clamp(levelAt(index, pace), 0.6, 0.75) : levelAt(index, pace));
 const isGentle = ({ mode }: World, chapter: Chapter, index: number) => mode === 'balade' && chapter.first && index - chapter.from < 2;
 
-/** From these rows on, the next obstacle of the world is met: alone, slow, and both of them before row 25. */
-const DEBUTS = [8, 15] as const;
+/** From these rows on, the next obstacle of the world is met: alone and slowly. The first two before row 25. */
+const DEBUTS = [8, 15, 22] as const;
 /** Springs wait until then: one of them throws the hero over a single lane, and so over what it has to learn. */
 const isLearning = ({ mode, course, met }: World, index: number) => mode === 'balade' && met < (course.traps?.length ?? 0) && index + 7 >= DEBUTS[met];
 /** Chance that a group is about an obstacle of the world, once it has been met. */

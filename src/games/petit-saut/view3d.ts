@@ -829,6 +829,14 @@ export function createView3D(world: World, init: ViewInit): View3D {
             drawBridge(r3, built, item, x, z, still);
             drawBubbles(r3, item, x, z);
             drawLamp(r3, item, x, HEIGHTS.stream, z, way, 1 - depthOf(item, world.time));
+          } else if (trap?.kind === 'shades') {
+            // The shadow is what is played: dark, sharp, with a cool edge. The carpet is high above it.
+            r3.box(x, y + 0.014, z, item.size, 0.01, 0.96, tones.shadow);
+            r3.box(x, y + 0.02, z, item.size - 0.16, 0.01, 0.8, tones.shadow);
+            r3.push();
+            r3.translate(x, y + 1.15 + (still ? 0 : 0.06 * Math.sin(stage.clock * 2 + i)), z);
+            drawModel(r3, built.model);
+            r3.pop();
           } else drawFloat(r3, built, item, x, z, way, still, i);
           drawCue(r3, item, x, y, z, cue);
           // It hangs from a crane, far above the picture.
@@ -903,6 +911,39 @@ export function createView3D(world: World, init: ViewInit): View3D {
         put(r3, built!, column, y, z);
         drawJet(r3, column, y + 0.1, z, omenOf(trap, at, time), actionOf(trap, at, time), still ? 0 : stage.clock, ground.stream.base, specks.drop);
       }
+    } else if (kind === 'shades') {
+      // The ground burns: it is pale, with waves of heat.
+      r3.box(MIDDLE, y + 0.004, z, COLUMNS + 2 * (filled() ? landSide : 0.5), 0.008, 0.98, tones.specks.dust);
+      for (let i = 0; i < COLUMNS; i++) r3.box(i + 0.25 * (still ? 0 : Math.sin(stage.clock * 3 + i)), y + 0.01, z + ((i % 3) - 1) * 0.28, 0.5, 0.01, 0.07, ground.path.base);
+    } else if (kind === 'tumbles') {
+      // A mark where it lands: sharper when it is about to.
+      for (const { column, at } of cells) {
+        const near = Math.max(omenOf(trap, at, time), actionOf(trap, at, time) < 0 ? 0 : 1);
+        r3.box(column, y + 0.012, z, 0.5 + 0.35 * near, 0.014, 0.5 + 0.35 * near, near > 0 ? ground.stream.mark : ground.path.mark);
+      }
+      const step = cells[1].at - cells[0].at;
+      const along = (sinceStart(trap, first.at, time) - trap.hot / 2) / step;
+      if (along > cells.length) return;
+      const x = first.column + way * 2 * along;
+      cast(r3, x, y, z, 0.7, 0.7, 0.4);
+      r3.push();
+      r3.translate(x, y + 0.45 + 1.1 * Math.abs(Math.sin(Math.PI * along)), z);
+      r3.rotateZ(-way * along * 2.4);
+      r3.translate(0, -0.44, 0);
+      drawModel(r3, built!.model);
+      r3.pop();
+    } else if (kind === 'mirrors') {
+      put(r3, built!, way > 0 ? -1 : COLUMNS, y, z);
+      const last = cells[cells.length - 1];
+      const along = sinceStart(trap, first.at, time) / (last.at - first.at);
+      const omen = omenOf(trap, first.at, time);
+      if (along > 1.05 && omen === 0) return;
+      const x = omen > 0 ? first.column : first.column + way * (COLUMNS - 1) * along;
+      const size = omen > 0 ? 0.3 + 0.4 * omen : 1;
+      // From the mirror to the ground, then the spot: pale in the middle, with a dark edge.
+      r3.box(x, y + 0.014, z, 1.12 * size, 0.012, 0.98 * size, tones.bank);
+      r3.box(x, y + 0.024, z, 0.94 * size, 0.012, 0.8 * size, tones.specks.star);
+      r3.box(x, y + 0.034, z, 0.5 * size, 0.012, 0.4 * size, CLOUD);
     } else if (kind === 'leaps') {
       drawLeap(r3, trap, y, z);
     } else if (kind === 'rollers' || kind === 'slants') {

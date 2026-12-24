@@ -11,9 +11,11 @@ import type { Lane, Pace } from './rules';
  * - `gates`: a wall with gates that open and shut. `pads`: leaves that do not move, some of which fold: the column matters.
  * - `rollers`: three rows of a slope, down which balls roll in their groove; `slants`: the same, across the columns. `gusts`: a push by one column.
  * - `waves`: a row that floods as a whole. `cranes`: platforms over the water that go and come back.
+ * - `shades`: carpets that fly along the row, over a ground that burns: their shadow goes on, and the hero follows it. `tumbles`: a light ball that bounces
+ *   from one side to the other and strikes only where it lands. `mirrors`: a burning spot that goes over all the columns, one after the other.
  * - `jets`: holes that boil, then spout. `leaps`: a fish over four columns of a river. `bridges`: two drawbridges, one up when the other is down.
  */
-export type TrapKind = 'gates' | 'pads' | 'rollers' | 'slants' | 'gusts' | 'waves' | 'cranes' | 'jets' | 'leaps' | 'bridges';
+export type TrapKind = 'gates' | 'pads' | 'rollers' | 'slants' | 'gusts' | 'waves' | 'cranes' | 'jets' | 'leaps' | 'bridges' | 'shades' | 'tumbles' | 'mirrors';
 
 export interface TrapCell {
   /** -1 for the whole row. */
@@ -35,6 +37,8 @@ export interface Trap extends Rhythm {
 
 /** Columns of one leap, and seconds from one to the next. */
 export const LEAP = { columns: 4, step: 0.22 } as const;
+/** Seconds from one bounce of a ball to the next one, two columns further. */
+export const TUMBLE = 0.55;
 /** Rows of a slope, and seconds by which a ball is felt before and after its own row. */
 const SLOPE = 3;
 export const BRIM = 0.1;
@@ -156,6 +160,28 @@ export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, le
         items: [0, 1, 2].map((i) => ({ at: (from + (i * loop) / 3) % loop, size: 3, cargo: 0 as const, dive: null })),
         trap: trap({ period, hot: 0.4, warn: 1.4, strikes: true, way, cells }),
       })];
+    }
+    case 'shades': {
+      const loop = 16;
+      const from = random() * loop;
+      return [lane({
+        velocity: (way * loop * haste) / (slow ? 24 : 12), loop,
+        items: [0, 1, 2].map((i) => ({ at: (from + (i * loop) / 3) % loop, size: 3, cargo: 0 as const, dive: null })), trap: trap({ period: slow ? 24 : 12, way }),
+      })];
+    }
+    case 'tumbles': {
+      const period = slow ? 8 : 6;
+      const first = randomInt(random, 2);
+      const at = moment(period);
+      const columns = COLUMN_LIST.filter((column) => column % 2 === first);
+      if (way < 0) columns.reverse();
+      return [lane({ trap: trap({ period, hot: 0.3, warn: 1.4, strikes: true, way, cells: columns.map((column, i) => ({ column, at: at + (i * TUMBLE) / haste })) }) })];
+    }
+    case 'mirrors': {
+      const period = slow ? 12 : 8;
+      const step = period / 2 / (COLUMNS - 1) * 0.9;
+      const at = moment(period);
+      return [lane({ trap: trap({ period, hot: step + 0.1, warn: 1.4, strikes: true, way, cells: COLUMN_LIST.map((i) => ({ column: way > 0 ? i : COLUMNS - 1 - i, at: at + (i * step) / haste })) }) })];
     }
     case 'bridges': {
       const period = slow ? 8 : 6;
