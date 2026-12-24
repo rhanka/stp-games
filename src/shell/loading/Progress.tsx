@@ -3,6 +3,7 @@ import { applyUpdate, lookNow, updateReady } from '../../pwa/update';
 import { Button } from '../components';
 import { library } from '../library';
 import { texts } from './texts';
+import { Waiting } from './Waiting';
 
 /** The page has just been loaded again, or was earlier in this visit: another reload brings the same files, unless a new version is ready. */
 const isReloaded = () => (performance.getEntriesByType?.('navigation')?.[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
@@ -10,9 +11,12 @@ const isReloaded = () => (performance.getEntriesByType?.('navigation')?.[0] as P
 /** What is said of a game, or of one of its parts. */
 type Words = Pick<typeof texts, 'loading' | 'notHere' | 'noAnswer'>;
 
-/** How far the files of a game, or of one of its parts, have come. `id` is that of the library. */
-export function Progress({ id, waiting, online, onAsk, words = texts }: { id: string; waiting: boolean; online: boolean; onAsk(): void; words?: Words }) {
-  const state = library.state(id).value;
+/** How far the files of a game, or of one of its parts, have come. `id` is that of the library. `trying`: the page tries again by itself, and what was said stays meanwhile. */
+export function Progress({ id, waiting, trying, online, onAsk, words = texts }: { id: string; waiting: boolean; trying: boolean; online: boolean; onAsk(): void; words?: Words }) {
+  const now = library.state(id).value;
+  const told = useRef({ state: now, online });
+  if (!trying) told.current = { state: now, online };
+  const { state } = told.current;
   const total = library.total(id);
   const large = library.isLarge(id);
 
@@ -20,7 +24,7 @@ export function Progress({ id, waiting, online, onAsk, words = texts }: { id: st
     const done = state.phase === 'loading' ? state.done : 0;
     return (
       <>
-        <p role="status">{words.loading}</p>
+        <Waiting message={words.loading} news={done} />
         {total > 0 && <progress aria-label={words.loading} max={total} value={done} />}
         {large && state.phase === 'loading' && (
           <>
@@ -37,8 +41,8 @@ export function Progress({ id, waiting, online, onAsk, words = texts }: { id: st
   const label = !large ? texts.retry : missing < total ? texts.resume(missing) : texts.download(total);
   return (
     <>
-      {!online && <p class="notice" role="alert">{words.notHere}</p>}
-      {online && state.phase === 'failed' && (
+      {!told.current.online && <p class="notice" role="alert">{words.notHere}</p>}
+      {told.current.online && state.phase === 'failed' && (
         <p class="notice" role="alert">{state.reason === 'full' ? texts.full(state.missing) : large ? texts.offline : words.noAnswer}</p>
       )}
       {large && state.phase !== 'failed' && <p>{texts.largeGame}</p>}
