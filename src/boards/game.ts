@@ -68,6 +68,8 @@ export class BoardRound implements GameInstance {
   private thinker: { search: Thinker; time: number; hint: boolean } | null = null;
   private hinted: readonly number[] = NONE;
   private notice = '';
+  /** What is said of a kept round that could not be read to its end, until the first gesture. */
+  private repaired = '';
   private last: readonly number[] = NONE;
 
   private aimed: number | null = null;
@@ -90,7 +92,8 @@ export class BoardRound implements GameInstance {
     this.position = game.start();
     // For the tutorial: moves, then after `|` the first gestures of the next one.
     const [moves = '', begun = ''] = ctx.prepared?.split('|') ?? [];
-    for (const text of moves.split(' ').filter(Boolean)) {
+    const kept = moves.split(' ').filter(Boolean);
+    for (const text of kept) {
       // A round kept by an earlier release goes on from the last move that is still allowed.
       const move = moveOf(this.position, text);
       if (move === undefined || this.position.end()) break;
@@ -98,6 +101,7 @@ export class BoardRound implements GameInstance {
       this.history.push(move);
       this.said.push(text);
     }
+    if (this.said.length < kept.length) this.repaired = this.said.length > 0 ? texts.earlier : texts.damaged;
     this.saves.value = this.said.join(' ');
     this.shown = [...Array.from(this.position.board)];
     this.look = game.piece ?? DISC;
@@ -170,6 +174,7 @@ export class BoardRound implements GameInstance {
   private choose(cell: number): boolean {
     if (!this.ready) return false;
     this.notice = '';
+    this.repaired = '';
     this.hinted = NONE;
     this.thinker = null;
     let step = this.next().get(cell);
@@ -292,6 +297,7 @@ export class BoardRound implements GameInstance {
     // Nothing is left: a space, for an empty text would leave the former moves on the device.
     this.saves.value = this.said.join(' ') || ' ';
     this.notice = '';
+    this.repaired = '';
     this.glad = Infinity;
     this.send(events);
     this.startTurn();
@@ -311,6 +317,7 @@ export class BoardRound implements GameInstance {
   private message(): string {
     const { end, position } = this;
     if (end) return `${this.verdict(end)}.`;
+    if (this.repaired) return this.repaired;
     if (this.thinker) return this.thinker.hint ? texts.searching : texts.thinking;
     if (this.notice) return this.notice;
     const what = this.game.ask(position, this.done);
@@ -429,6 +436,7 @@ export class BoardRound implements GameInstance {
     if (button === 'undo') this.undo();
     else if (this.ready && !this.thinker) {
       this.notice = '';
+      this.repaired = '';
       this.think(true);
       this.tell();
     }

@@ -32,7 +32,8 @@ In `src/games/<id>/`: `rules.ts`, `texts.ts`, `view.ts`, `view3d.ts`, `family.ts
 - **Levels**: `depth` and `nodes` give the strength, `slip` is the chance of a move at random and `spread` lets moves of nearly the same value be played. Easy must lose to
   `enfant`, a guess of a child of six: it sees what its move does at once, and overlooks one thing in four. Then measure:
   `MATCH=<id> ROUNDS=60 npx vitest run --reporter=verbose src/boards/levels.test.ts`.
-- **Starting and going on**: the player and the computer start in turn, by `progress`; a round that is left goes on by `saves`, the text that `replay` reads. Both are common.
+- **Starting and going on**: the player and the computer start in turn, by `progress`; a round that is left goes on by `saves`, the text that `replay` reads. Both are common. A text that cannot be read to its end
+  starts the round anew, or at its last move that can be read, and says so until the first gesture.
 - **Small cells**: `guides` draws a line through the place of the piece in hand, for a finger hides it.
 - **A place of its own**: `ground` draws what is around the board in both views, and is told how long ago a piece was taken. Without it, the board is on the table of the living room.
 - **Tests**: `src/boards/*.test.ts` run on every game of the family. The game tests its own rules. `play.e2e.ts` gives `roundOfTwo` the moves of a short round;

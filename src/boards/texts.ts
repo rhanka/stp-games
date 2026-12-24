@@ -24,6 +24,8 @@ export const fr = {
   searching: 'Je cherche un bon coup…',
   hint: 'Regarde les cases marquées.',
   notHere: 'Pas ici : essaie une autre case.',
+  damaged: 'Ta partie était abîmée. On en commence une neuve !',
+  earlier: 'Ta partie reprend un peu plus tôt.',
 
   youWin: 'Tu gagnes',
   computerWins: 'L’ordinateur gagne',
@@ -57,6 +59,8 @@ export const en: typeof fr = {
   searching: 'Looking for a good move…',
   hint: 'Look at the marked places.',
   notHere: 'Not here: try another place.',
+  damaged: 'Your game was damaged. Let’s start a new one!',
+  earlier: 'Your game picks up a little earlier.',
 
   youWin: 'You win',
   computerWins: 'The computer wins',

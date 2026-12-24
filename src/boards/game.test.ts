@@ -101,6 +101,61 @@ describe.each(boardGames.map((board) => [board.id, board] as const))('%s', (_, b
     expect(pieces(resumed(' '))).toEqual(pieces(start()));
   });
 
+  describe('a kept round', () => {
+    /** The first moves of a round, as they are kept. */
+    const some = (count: number) => {
+      const position = board.start();
+      return Array.from({ length: count }, () => {
+        const [move] = position.moves();
+        const cells = position.steps(move).map(({ cell }) => cell).join('-');
+        position.play(move);
+        return cells;
+      });
+    };
+    const open = (prepared: string, options = {}) => new BoardRound(board, createTestContext({ meta: module.meta, options: { mode: 'duo', vue: '2d', ...options }, prepared }));
+    /** What is said, each time it changes: that is what a screen reader reads. */
+    const heard = (game: BoardRound) => {
+      const said: string[] = [];
+      game.status.subscribe((text) => said.push(text));
+      return said;
+    };
+
+    it('that cannot be read starts anew, and says so once, until the first gesture', () => {
+      for (const text of ['#%!', '999 0', 'NaN-3']) {
+        const game = open(text);
+        const said = heard(game);
+        advance(game, 3);
+        expect(said).toEqual([common.texts.damaged]);
+        expect(game.turn.value).toBe(0);
+        playFirst(game);
+        expect(said).toHaveLength(2);
+        expect(said[1]).not.toBe(common.texts.damaged);
+      }
+      // The computer that starts does not hide it.
+      const game = open('#%!', { mode: 'ordinateur', debut: 'ordinateur' });
+      const said = heard(game);
+      wait(game, () => game.turn.value === 1);
+      expect(said).toEqual([common.texts.damaged]);
+    });
+
+    it('that is cut short goes on from its last move that can be read, and says so', () => {
+      const game = open([...some(4), '99'].join(' '));
+      const said = heard(game);
+      advance(game, 3);
+      expect(game.saves.value).toBe(some(4).join(' '));
+      expect(said).toEqual([common.texts.earlier]);
+      push(game, 'undo');
+      expect(said).toHaveLength(2);
+      expect(said[1]).not.toBe(common.texts.earlier);
+    });
+
+    it('that is sound says nothing of it', () => {
+      for (const text of ['', ' ', some(1).join(' '), some(5).join(' ')]) {
+        expect([common.texts.damaged, common.texts.earlier]).not.toContain(open(text).status.value);
+      }
+    });
+  });
+
   it('takes a touch just outside the outer cells', () => {
     const game = start({ mode: 'duo', vue: '2d' });
     const cells = board.start().moves().map((move) => board.start().steps(move)[0].cell);
