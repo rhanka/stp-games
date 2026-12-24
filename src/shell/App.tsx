@@ -1,10 +1,11 @@
-import { useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { canInstall, install, needsManualInstall } from '../pwa/install';
 import { applyUpdate, updateReady } from '../pwa/update';
 import { versionLine } from '../pwa/version';
+import { AgeChoice } from './catalogue/AgeChoice';
 import type { GameCard } from './catalogue/card';
 import { Cover } from './catalogue/Cover';
-import { cardsMissed, loadCards } from './catalogue/cards';
+import { cardsAsked, cardsMissed, loadCards } from './catalogue/cards';
 import type { FirstRow } from './catalogue/firstPart';
 import { Hero } from './catalogue/Hero';
 import { lastPlayed } from './catalogue/organise';
@@ -40,24 +41,33 @@ function UpdateNotice() {
   );
 }
 
-/** The button that was pressed goes with the answer: whoever had its focus goes on from the first shelf. */
+/** The button goes with the answer, whoever has asked, the player or the page: whoever had its focus goes on from the first shelf. */
 function toShelves() {
-  if (document.activeElement !== document.body) return;
+  // A little later: the player can have left the first page.
+  if (route.peek().page !== 'catalogue' || document.activeElement !== document.body) return;
   const heading = document.querySelector<HTMLElement>('.shelf h2');
   heading?.setAttribute('tabindex', '-1');
   heading?.focus({ preventScroll: true });
 }
 
 /** The boxes of the shelves that are not filled stay so without a word otherwise. */
-function OthersMissed() {
-  if (!cardsMissed.value) return null;
+const OthersMissed = () => (cardsMissed.value ? <MissedNotice /> : null);
+
+function MissedNotice() {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => () => {
+    if (box.current?.contains(document.activeElement)) setTimeout(toShelves);
+  }, []);
   const again = cardsMissed.value > 1;
   return (
-    <div class="loading">
+    <div class="loading" ref={box}>
       <Reload
         message={again ? loadingTexts.othersStillMissed : loadingTexts.othersMissed}
         reloadFirst={again}
-        onAgain={() => void loadCards().then(() => setTimeout(toShelves), console.error)}
+        onAgain={() => {
+          cardsAsked.value++;
+          void loadCards().then(() => setTimeout(toShelves), console.error); // Safari gives no focus to a button that is touched
+        }}
       />
     </div>
   );
@@ -96,6 +106,7 @@ function Notes({ games, outline }: Pick<AppProps, 'games' | 'outline'>) {
       <QuietNow />
       <Install />
       {last && <LastGame key={last.id} meta={last} />}
+      {games.length > 0 && <AgeChoice games={outline ? null : games} />}
       {games.length > 0 && (
         <div class="g-quick">
           <a class="g-chip" href={searchHref} onClick={showEducational}><Icon name="rules" />{t().filter}</a>

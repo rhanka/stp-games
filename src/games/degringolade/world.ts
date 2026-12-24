@@ -25,6 +25,8 @@ export interface Part {
   readonly trail?: (track: Track, s: number, d: number) => Color | null;
   /** What rolls down the road once in each lap. */
   readonly danger: (solid: Solid) => void;
+  /** Metres from the road to its axis, when it is round and turns as it goes. */
+  readonly rolls?: number;
 }
 
 export interface World {

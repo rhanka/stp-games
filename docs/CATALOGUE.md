@@ -7,7 +7,7 @@ painted pictures in `pictures/`): see [the design](design/GAME_THEME.md) and [it
 | --- | --- | --- |
 | First page, `#/` | `Hero.tsx`, `Shelf.tsx` | The search, the featured game, the last game played, the shelves |
 | Search, `#/recherche` | `SearchView.tsx` | Every game, with the search, the categories, the educational games and the order |
-| Box of a game | `GameBox.tsx` | Picture, name, two pawns when two can play, my stars, educational, to download, and the pin |
+| Box of a game | `GameBox.tsx` | Picture, name, [ages](AGES.md), two pawns when two can play, my stars, educational, to download, and the pin |
 | Start of a game, `#/jeu/<id>` | `StartScene.tsx`, `startPlan.ts` | The place of the game, the level, one more choice, "Jouer"; below, the settings, the rules, what the game teaches and my stars |
 
 ## Shelves
@@ -15,10 +15,12 @@ painted pictures in `pictures/`): see [the design](design/GAME_THEME.md) and [it
 - "Nouveautés": the eight latest games, by `since` in their `look.ts`, a version and never a date. Each one also stays on its own shelf. The mark "Nouveau" is on its
   box on every shelf and in the search until its first round on the device: `played`, below, says so, and nothing more is kept. It goes a month after
   the day that `on` gives, too.
+- With [an age](AGES.md) chosen above the shelves, its games have the first shelf, and come first on the others. Every game keeps its shelves.
 - Then the pinned games, then one shelf for each category. Categories with fewer than three games share one.
 - A shelf shows 24 games at most, those played or pinned, then the latest ones, in the order of the shelf. Then "Tout voir (48)" opens the search on that category: the first page stays short with hundreds of games.
 - The page comes with the cards of the first screen only; the others follow, in boxes that already have their place ([LOADING.md](LOADING.md)).
 - The order chosen in the search is also the one inside each shelf.
+- By keyboard, the box that has the focus is whole on the screen: a browser leaves it cut as soon as 32 px of it are in sight, so `Shelf.tsx` brings it to the start of its shelf.
 - A pinned game also stays on the shelf of its category, and the page follows when the shelf of the pins appears above: nothing moves under
   the finger. The button of the pin measures 44 px, in a corner of 60 px where a touch beside it does nothing.
 - Coming back from a game finds the page and each shelf where they were. A game opened from the search leads back to the search.

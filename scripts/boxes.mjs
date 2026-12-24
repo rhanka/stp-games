@@ -24,7 +24,7 @@ async function boxOf(id) {
   const painting = `${root}src/shell/theme/pictures/box-${id.replace('=', '')}.webp`;
   if (id.startsWith('=')) {
     if (!existsSync(painting)) throw new Error(`Nobody has painted ${id.slice(1)}`);
-    return sharp(painting).resize(WIDTH, HEIGHT).png().toBuffer();
+    return sharp(painting).resize(WIDTH, HEIGHT, { fit: 'contain', position: 'top' }).png().toBuffer();
   }
   const { width, height, data, solid } = await module.drawBox(id, WIDTH, pixels);
   console.log(`${id}: ${solid.parts.length} things, ${solid.prints.length} prints, ${gzipSync(JSON.stringify(solid)).length} bytes`);

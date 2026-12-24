@@ -7,7 +7,9 @@ import { type City, createCity, drawCity, SHARE } from './city';
 import { canWrite } from './letters';
 import { markRoad } from './mark';
 import { type Path, pathOf } from './path';
+import type { Place } from './place';
 import { PARIS } from './places/paris';
+import { PARIS_BACK } from './places/parisBack';
 import { PARIS_POINTS } from './places/parisPoints';
 import { BELLE_EPOQUE } from './themes/belleEpoque';
 import { CARTOON } from './themes/cartoon';
@@ -15,6 +17,19 @@ import { CYBERPUNK } from './themes/cyberpunk';
 import { TODAY } from './themes/today';
 
 const path = pathOf(PARIS.knots);
+/** Metres between the edge of this road and the nearest wall that the city draws. */
+function nearestWall({ plots }: Place, line: Path): number {
+  let least = Infinity;
+  for (const { ring, sides } of plots) sides.forEach((kind, i) => {
+    if (kind === 0) return;
+    const [a, b] = [ring[i], ring[(i + 1) % ring.length]];
+    for (let k = 0; k <= 8; k++) {
+      const [x, z] = [a[0] + ((b[0] - a[0]) * k) / 8, a[1] + ((b[1] - a[1]) * k) / 8];
+      for (let s = 0; s < line.length; s += 2) least = Math.min(least, Math.hypot(line.x[s] - x, line.z[s] - z) - line.half[s]);
+    }
+  });
+  return least;
+}
 /** Metres of the radius at i, from the way `reach` metres before and after. */
 const radius = ({ length, wayX, wayZ }: Path, i: number, reach: number): number => {
   const [a, b] = [(i + length - reach) % length, (i + reach) % length];
@@ -22,15 +37,15 @@ const radius = ({ length, wayX, wayZ }: Path, i: number, reach: number): number 
 };
 const THEMES = [CYBERPUNK, TODAY, BELLE_EPOQUE, CARTOON];
 const camera = createPerspectiveCamera({ width: 1280, height: 720 }, { distance: 10 });
-const sightAt = (s: number) => ({ x: path.x[s] - path.wayX[s] * 6, z: path.z[s] - path.wayZ[s] * 6, lookX: path.wayX[s], lookZ: path.wayZ[s], wide: 1.1 });
+const sightAt = (s: number, on = path) => ({ x: on.x[s] - on.wayX[s] * 6, z: on.z[s] - on.wayZ[s] * 6, lookX: on.wayX[s], lookZ: on.wayZ[s], wide: 1.1 });
 
 /** One frame at each place, once everything that it asks for is made. */
-function* drive(city: City, level: Level, step: number) {
+function* drive(city: City, level: Level, step: number, on = path) {
   const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level });
-  for (let s = 0; s < path.length; s += step) {
+  for (let s = 0; s < on.length; s += step) {
     for (let i = 0; i < 300 && (i < 4 || !city.ready); i++) {
       scene.begin(camera);
-      drawCity(scene, city, sightAt(s), s, true);
+      drawCity(scene, city, sightAt(s, on), s, true);
     }
     yield { s, ...scene.stats() };
   }
@@ -59,18 +74,7 @@ describe('Paris', () => {
     });
   });
 
-  it('has no wall on its road', () => {
-    for (const { ring, sides } of PARIS.plots) sides.forEach((kind, i) => {
-      if (kind === 0) return;
-      const [a, b] = [ring[i], ring[(i + 1) % ring.length]];
-      for (let k = 0; k <= 8; k++) {
-        const [x, z] = [a[0] + ((b[0] - a[0]) * k) / 8, a[1] + ((b[1] - a[1]) * k) / 8];
-        let least = Infinity;
-        for (let s = 0; s < path.length; s += 2) least = Math.min(least, Math.hypot(path.x[s] - x, path.z[s] - z) - path.half[s]);
-        expect(least).toBeGreaterThan(2);
-      }
-    });
-  });
+  it('has no wall on its road', () => expect(nearestWall(PARIS, path)).toBeGreaterThan(2));
 
   it('shows the road under an eye that is behind the racer', () => {
     PARIS.sees.forEach((seen, i) => expect(seen).toEqual(expect.arrayContaining([i, (i + PARIS.sees.length - 1) % PARIS.sees.length])));
@@ -79,6 +83,36 @@ describe('Paris', () => {
   it('says where its data come from, and that they were changed', () => {
     expect(PARIS.credit).toMatch(/IGN.*BD TOPO.*2026.*Licence Ouverte 2\.0.*modifiées/);
   });
+});
+
+describe('Paris the other way', () => {
+  it('has no wall on its road', () => expect(nearestWall(PARIS_BACK, pathOf(PARIS_BACK.knots))).toBeGreaterThan(2));
+
+  it('shows the road under an eye that is behind the racer, and the opera to who drives towards it', () => {
+    const [back, count] = [pathOf(PARIS_BACK.knots), PARIS_BACK.sees.length];
+    expect(back.length).toBe(path.length);
+    PARIS_BACK.sees.forEach((seen, i) => expect(seen).toEqual(expect.arrayContaining([i, (i + count - 1) % count])));
+    PARIS_BACK.plots.forEach(({ sides }, i) => {
+      expect(sides.length).toBe(PARIS.plots[i].sides.length);
+      for (const kind of sides) expect([0, 1, 2]).toContain(kind);
+    });
+    const [{ x, z, from }] = PARIS_BACK.landmarks;
+    expect(from.some((piece) => {
+      const s = Math.floor(((piece + 0.5) * back.length) / count);
+      return (x - back.x[s]) * back.wayX[s] + (z - back.z[s]) * back.wayZ[s] > 100;
+    })).toBe(true);
+  });
+
+  it.each(['high', 'medium', 'low'] as const)('holds its share of a frame in 1900: %s', (level) => {
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    const back = pathOf(PARIS_BACK.knots);
+    const city = createCity(PARIS_BACK, BELLE_EPOQUE, back);
+    vi.unstubAllGlobals();
+    for (const { triangles, drawCalls } of drive(city, level, 48, back)) {
+      expect(triangles).toBeLessThanOrEqual(SHARE[level]);
+      expect(drawCalls).toBeLessThanOrEqual(25);
+    }
+  }, 60_000);
 });
 
 describe('a city', () => {
