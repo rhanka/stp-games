@@ -416,6 +416,30 @@ it.each([true, false])('holds a question until its control has come, with the cl
   expect(all('div').some((one) => one.getAttribute('class') === 'n-options')).toBe(!comes);
 });
 
+it('stops the clock too while a gesture made in the picture is on its way', async () => {
+  let end = () => {};
+  const coming = new Promise<void>((resolve) => { end = resolve; });
+  const { light, ...others } = gestures;
+  const made = { ...narrativeGame({ meta: { id: 'lueur', learning: '' }, gestures: others, hasMoreGestures: true, pictures: {}, scenario: SAMPLE }), later: async () => {
+    await coming;
+    tell('lueur/gestures', { light });
+    return {};
+  } };
+  const { session, game } = await open({}, undefined, made);
+  await press(name('sortir'));
+  await press(name('bois'));
+  await press('La cour');
+  await press(name('mur'));
+  expect(shown()).toContain('La suite arrive');
+  const { count } = game.chapter!.value;
+  for (let i = 0; i < 60 * 3; i++) session.tick(1 / 60);
+  expect(game.chapter!.value.count).toBe(count);
+  end();
+  await settle();
+  await settle();
+  expect(shown()).toContain('0 sur');
+});
+
 it('keeps an hour on one line', async () => {
   const { say } = await import('./parts');
   expect(say({ fr: 'À 11 h, puis à 23 h 05 : 11 heures.', en: '' })).toBe('À 11\u00a0h, puis à 23\u00a0h\u00a005\u00a0: 11 heures.');

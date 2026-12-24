@@ -4,8 +4,8 @@ import { spoken } from '../../core/i18n';
 import type { AskProps } from '../parts';
 import './trace.css';
 
-const fr = { erase: 'Effacer', drawn: (names: string) => `Ton trait : ${names}.`, none: 'Pose le doigt sur un point, puis glisse.' };
-const en: typeof fr = { erase: 'Erase', drawn: (names) => `Your line: ${names}.`, none: 'Put your finger on a point, then slide.' };
+const fr = { erase: 'Effacer', drawn: (names: string) => `Ton trait : ${names}.`, none: 'Glisse le doigt d’un point à l’autre, ou choisis-les un par un avec Entrée.' };
+const en: typeof fr = { erase: 'Erase', drawn: (names) => `Your line: ${names}.`, none: 'Slide your finger from point to point, or choose them one by one with Enter.' };
 const texts = spoken({ fr, en });
 
 /** How near a point the finger passes, in hundredths of the side. */

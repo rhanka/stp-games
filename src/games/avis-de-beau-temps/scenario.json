@@ -210,8 +210,8 @@
         "en": "The night rules"
       },
       "text": {
-        "fr": "« Un seul temps ouvert à la fois. On rebouche, on change, on ne casse rien. La porte du toit s’ouvre au chant des girouettes joué à l’envers. Sinon, le vent l’ouvrirait tout seul. »",
-        "en": "“One weather open at a time. Close it, change it, break nothing. The door to the roof opens to the song of the weathercocks played backwards. Otherwise the wind would open it by itself.”"
+        "fr": "« Un seul temps ouvert à la fois. On rebouche, on change, on ne casse rien. La porte du toit s’ouvre au chant des girouettes joué à l’envers. À l’endroit, le moindre vent l’ouvrirait. »",
+        "en": "“One weather open at a time. Close it, change it, break nothing. The door to the roof opens to the song of the weathercocks played backwards. Played forwards, any wind would open it.”"
       },
       "easy": {
         "text": {
@@ -415,8 +415,8 @@
         "en": "Yesterday’s record"
       },
       "text": {
-        "fr": "« L’aiguille écoute le ciel. Matin : rien ne ronfle. Midi : rien ne se balance. Soir : rien ne colle. À 23 h, un bond si fort qu’elle troue le papier. À 23 h 05, plus rien : ciel vide. »",
-        "en": "“The needle listens to the sky. Morning: nothing snores. Noon: nothing rocks. Evening: nothing sticks. At 11 p.m., a jump so strong that it goes through the paper. At 11:05, nothing more: empty sky.”"
+        "fr": "« L’aiguille écoute le ciel. De toute la journée, rien ne ronfle, rien ne se balance, rien ne colle. Une seule fois, un bond si fort qu’elle troue le papier. Cinq minutes après, plus rien : ciel vide. »",
+        "en": "“The needle listens to the sky. All day long, nothing snores, nothing rocks, nothing sticks. Only once, a jump so strong that it goes through the paper. Five minutes later, nothing more: empty sky.”"
       },
       "easy": {
         "text": {
@@ -2035,8 +2035,8 @@
                   ]
                 },
                 "text": {
-                  "fr": "Le vent, ça se balance. À midi, rien ne bougeait.",
-                  "en": "Wind rocks. At noon, nothing was moving."
+                  "fr": "Le vent, ça se balance. De toute la journée, rien n’a bougé.",
+                  "en": "Wind rocks. All day long, nothing moved."
                 }
               },
               {
@@ -2052,8 +2052,8 @@
                   ]
                 },
                 "text": {
-                  "fr": "Le gel, ça colle. Le soir, rien ne collait.",
-                  "en": "Frost sticks. In the evening, nothing was sticking."
+                  "fr": "Le gel, ça colle. De toute la journée, rien n’a collé.",
+                  "en": "Frost sticks. All day long, nothing stuck."
                 }
               }
             ]
@@ -2199,7 +2199,7 @@
           "ask": {
             "look": "sentence",
             "text": {
-              "fr": "Cette nuit, {qui} a {quoi} l’orage {pourquoi}.",
+              "fr": "Hier soir, {qui} a {quoi} l’orage {pourquoi}.",
               "en": "Last night, {qui} {quoi} the storm {pourquoi}."
             },
             "slots": [
@@ -2312,8 +2312,8 @@
                   "pourquoi": "pour-le-mariage"
                 },
                 "text": {
-                  "fr": "Relis le bulletin : un orage sur le village, la veille d’une fête dehors…",
-                  "en": "Read the bulletin again: a storm over the village, the night before an outdoor party…"
+                  "fr": "Relis le faire-part : une fête dehors, et un orage qui arrivait la veille…",
+                  "en": "Read the invitation again: an outdoor party, and a storm coming the night before…"
                 }
               }
             ]

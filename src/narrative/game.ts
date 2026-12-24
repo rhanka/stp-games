@@ -161,7 +161,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   const awaits = computed(() => {
     const open = sheet.value;
     if (!title.hasMoreGestures || hasFailed || later.value !== 'coming') return false;
-    if (open?.kind === 'gesture') return (open.gesture.kind === 'turn' || open.gesture.kind === 'listen') && !gestures[open.gesture.kind];
+    if (open?.kind === 'gesture') return open.gesture.kind !== 'look' && !gestures[open.gesture.kind === 'search' ? open.gesture.how ?? 'light' : open.gesture.kind];
     const control = open?.kind === 'ask' && controlOf(open.step.ask!, scenario.play?.moves?.[open.step.id]);
     return Boolean(control && !gestures[control]);
   });

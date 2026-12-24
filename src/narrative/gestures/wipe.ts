@@ -4,8 +4,8 @@ import type { Table } from '../game';
 import { type Playing, say, type Search } from '../parts';
 import { lead, startOf } from './lead';
 
-const fr = { keys: 'Frotte avec le doigt, ou avec les flèches.', found: (names: string) => `Sous le givre : ${names}` };
-const en: typeof fr = { keys: 'Rub with your finger, or with the arrow keys.', found: (names) => `Under the frost: ${names}` };
+const fr = { keys: 'Frotte avec le doigt, ou avec les flèches.', found: (count: number, all: number) => `Sous le givre : ${count} sur ${all}` };
+const en: typeof fr = { keys: 'Rub with your finger, or with the arrow keys.', found: (count, all) => `Under the frost: ${count} of ${all}` };
 const texts = spoken({ fr, en });
 
 /** How near the sleeve passes to a thing that is seen, and the size of a square that is rubbed once. */
@@ -33,6 +33,6 @@ export function wipe(table: Table, gesture: Search): Playing {
     },
     seen: () => ({ ...light.peek(), trail: [...rubbed.values()], there: found.peek().length === gesture.finds.length }),
     hint: () => texts.keys,
-    told: () => (found.value.length ? texts.found(found.value.map((index) => say(gesture.finds[index].name)).join(', ')) : ''),
+    told: () => `${texts.found(found.value.length, gesture.finds.length)}${found.value.length ? `, ${found.value.map((index) => say(gesture.finds[index].name)).join(', ')}` : ''}`,
   };
 }
