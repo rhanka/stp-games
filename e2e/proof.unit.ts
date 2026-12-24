@@ -192,6 +192,14 @@ test('a run that did not play every game, or with a job that is not green, prove
   expect(proof({}, { games: ['serpent'] })).toBe(1); // more games than needed
 });
 
+test('a story is played with its places in both languages, or it is not played', () => {
+  const played = (...names: string[]) => proof({ jobs: [...full, ...names.map((name, i): Job => ({ id: 20 + i, name, conclusion: 'success' }))] }, { games: ['bac-endormi'] });
+  expect(played('play (3, bac-endormi)', 'play (4, bac-endormi:fr,serpent)', 'play (5, bac-endormi:en)')).toBe(1);
+  expect(played('play (3, bac-endormi)')).toContain('did not play bac-endormi:fr, bac-endormi:en');
+  expect(played('play (3, bac-endormi)', 'play (4, bac-endormi:fr)')).toContain('did not play bac-endormi:en');
+  expect(played('play (4, bac-endormi:fr,bac-endormi:en)')).toContain('did not play bac-endormi');
+});
+
 test('the short check is enough only for the games that need no more', () => {
   const jobs = [...full, { id: 9, name: 'short (3, briques,echecs)', conclusion: 'success' }];
   expect(proof({ jobs }, { short: ['briques', 'echecs'] })).toBe(1);

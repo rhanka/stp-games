@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { type GameShape, PARALLEL } from './cost';
+import { type GameShape, MINUTES, PARALLEL, SLOW } from './cost';
 import { graphOf, readUsers, together, type Users, usersOf } from './graph';
 import { seedOf } from './seed';
 import { type Change, playedBy, QUICK_SECONDS, REPRESENTATIVES, requested, select, split, toPlay, WITNESS } from './selection';
@@ -202,11 +202,28 @@ test('a job knows its part from its variables; without any, every game', () => {
   const of = (env: Record<string, string>) => toPlay(env, ids, views);
   expect(of({})).toMatchObject({ games: ids, short: [] });
   expect(of({}).films).toHaveLength(ids.length + 1);
-  expect(of({ E2E_GAMES: 'paires' })).toEqual({ games: ['paires'], short: [], ergonomics: [{ id: 'paires', view: '2D' }, { id: 'paires', view: '3D' }], films: [{ id: 'paires', view: '2D' }, { id: 'paires', view: '3D' }] });
+  expect(of({ E2E_GAMES: 'paires' })).toEqual({ games: ['paires'], short: [], told: [], ergonomics: [{ id: 'paires', view: '2D' }, { id: 'paires', view: '3D' }], films: [{ id: 'paires', view: '2D' }, { id: 'paires', view: '3D' }] });
   // A job of the workflow, where every variable is there, most of them empty.
-  expect(of({ E2E_GAMES: '', E2E_SHORT: 'paires,serpent', E2E_ERGONOMICS: '', E2E_FILMS: '' })).toEqual({ games: [], short: ['paires', 'serpent'], ergonomics: [], films: [] });
+  expect(of({ E2E_GAMES: '', E2E_SHORT: 'paires,serpent', E2E_ERGONOMICS: '', E2E_FILMS: '' })).toEqual({ games: [], short: ['paires', 'serpent'], told: [], ergonomics: [], films: [] });
   expect(of({ E2E_GAMES: 'serpent', E2E_SHORT: '', E2E_ERGONOMICS: '', E2E_FILMS: 'paires:3D,sudoku' })).toMatchObject({ games: ['serpent'], ergonomics: [], films: [{ id: 'paires', view: '3D' }, { id: 'sudoku', view: null }] });
   expect(() => of({ E2E_FILMS: 'serpent:3D' })).toThrow('Unknown view: serpent:3D');
+});
+
+test('the places of a story are in units of their own, one for each language, whole or short', () => {
+  const story: GameShape = { id: 'story', views: 1, script: true, places: 9 };
+  const parts = ['story:en', 'story:fr'];
+  for (const jobs of [split([story], { reports: [] }), split(catalogue(3), { short: [story] })]) {
+    expect(jobs.flatMap(({ games }) => games.split(',')).filter((name) => name.includes(':')).sort()).toEqual(parts);
+    for (const { games, name } of jobs) if (games) expect(playedBy(name)).toEqual({ games: games.split(','), short: false });
+    for (const { seconds } of jobs) expect(seconds * SLOW).toBeLessThan(MINUTES.check * 60);
+  }
+  // Its check and its places are never in one job: together they once went past the limit.
+  expect(split([story], { reports: [] }).map(({ games }) => games).sort()).toEqual(['story', ...parts]);
+  const of = (env: Record<string, string>) => toPlay(env, ids, () => [null], ['paires']);
+  expect(of({}).told).toEqual([{ id: 'paires', language: 'fr' }, { id: 'paires', language: 'en' }]);
+  expect(of({ E2E_GAMES: 'serpent,paires:en', E2E_SHORT: '' })).toMatchObject({ games: ['serpent'], short: [], told: [{ id: 'paires', language: 'en' }] });
+  expect(of({ E2E_GAMES: 'paires' }).told).toEqual([]);
+  expect(() => of({ E2E_GAMES: 'serpent:fr' })).toThrow('Unknown game: serpent:fr');
 });
 
 test('the split stops where GitHub does, with a clear message', () => {

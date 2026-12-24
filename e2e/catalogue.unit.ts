@@ -4,12 +4,12 @@ import { expect, test } from 'vitest';
 import type { GameModule } from '../src/core/contract';
 import { partOf, withParts } from '../src/core/parts';
 import { createTestContext } from '../src/core/testing';
-import { checkSpecs, directory, ids, KEPT, KNOWN, LONG_ROUNDS, scriptOf, shapeOf, specsOf, viewsOf } from './catalogue';
+import { checkSpecs, directory, ids, KEPT, KNOWN, LONG_ROUNDS, scriptOf, shapeOf, specsOf, stories, viewsOf } from './catalogue';
 import { readChecks } from './checks';
 import { PLAYERS } from './graph';
 import { FILM, ONCE } from './cost';
 import { kindOf } from './kinds';
-import { REPRESENTATIVES, split, toPlay, WITNESS } from './selection';
+import { partsOf, REPRESENTATIVES, split, toPlay, WITNESS } from './selection';
 import base from '../playwright.config';
 
 // The browser checks need the names of their tests before any page is open: they look for view3d.ts, not for the option.
@@ -86,10 +86,13 @@ test('the jobs of a run have together the first words of every game, each one on
     // As the workflow does: a job without a game of its own has only pictures, and does not run the check.
     const jobs = split(shapes(whole), { short: shapes(ids.filter((id) => !whole.includes(id))) }).filter(({ games, short }) => games || short);
     const words = jobs.flatMap(({ games, short }) => {
-      const job = toPlay({ E2E_GAMES: games, E2E_SHORT: short }, ids, viewsOf);
+      const job = toPlay({ E2E_GAMES: games, E2E_SHORT: short }, ids, viewsOf, stories);
       return specsOf(job).includes('words.spec.ts') ? [...job.games, ...job.short] : [];
     });
     expect(words.sort()).toEqual(ids.toSorted());
+    // And the places of every story, in each language.
+    const told = jobs.flatMap(({ games, short }) => toPlay({ E2E_GAMES: games, E2E_SHORT: short }, ids, viewsOf, stories).told.map(({ id, language }) => `${id}:${language}`));
+    expect(told.sort()).toEqual(stories.flatMap(partsOf).sort());
   }
 });
 

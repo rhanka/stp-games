@@ -1,5 +1,5 @@
 // Chooses the games that a browser run plays, and splits them between parallel jobs. Run by plan.ts without any dependency.
-import { checkOf, fits, type GameShape, PARALLEL, playSeconds, reportsOf, type Step, STEP_LIMITS, STEPS, sum, type Unit, type View, wallOf } from './cost.ts';
+import { checkOf, fits, type GameShape, type Language, LANGUAGES, PARALLEL, placesUnits, playSeconds, reportsOf, type Step, STEP_LIMITS, STEPS, sum, type Unit, type View, wallOf } from './cost.ts';
 import { gameOf, UNSEEN, type Users } from './graph.ts';
 
 /**
@@ -32,7 +32,7 @@ export interface Shard {
   shard: number;
   /** Of the job: e2e/proof.ts reads it with `playedBy`. */
   name: string;
-  /** Comma-separated ids played whole: the value of E2E_GAMES in the job. */
+  /** Comma-separated ids played whole, and stories whose places are touched in one language, such as `bac-endormi:fr`: the value of E2E_GAMES in the job. */
   games: string;
   /** The same for the short check, E2E_SHORT. */
   short: string;
@@ -66,10 +66,23 @@ export function requested(value: string | undefined, ids: readonly string[]): st
 
 /** A game, with the view to play, null for a game with a single one. */
 export interface Look { id: string; view: View | null }
-/** What a job plays, from its variables. Without any of them, on a computer: every game, whole. */
-export function toPlay(env: Readonly<Record<string, string | undefined>>, ids: readonly string[], viewsOf: (id: string) => readonly (View | null)[]) {
+/** The places of a story, in one language. */
+export interface Told { id: string; language: Language }
+/** The parts of a story in E2E_GAMES, beside its check: a job, or a proof, that has not both has not played its places. */
+export const partsOf = (id: string): string[] => LANGUAGES.map((language) => `${id}:${language}`);
+/**
+ * What a job plays, from its variables. Without any of them, on a computer: every game, whole. `stories` are the games with places. E2E_GAMES names their
+ * places apart: `bac-endormi,bac-endormi:fr,bac-endormi:en` is all of it.
+ */
+export function toPlay(env: Readonly<Record<string, string | undefined>>, ids: readonly string[], viewsOf: (id: string) => readonly (View | null)[], stories: readonly string[] = []) {
   const short = requested(env.E2E_SHORT, ids) ?? [];
-  const games = requested(env.E2E_GAMES, ids) ?? (short.length > 0 ? [] : [...ids]);
+  const parts = stories.flatMap(partsOf);
+  const asked = requested(env.E2E_GAMES, [...ids, ...parts]) ?? (short.length > 0 ? [] : [...ids, ...parts]);
+  const games = asked.filter((name) => !name.includes(':'));
+  const told = asked.filter((name) => name.includes(':')).map((name): Told => {
+    const [id, language] = name.split(':');
+    return { id, language: language as Language };
+  });
   const looks = (value: string | undefined): Look[] => {
     const all = (value === undefined ? games : ids).flatMap((id) => viewsOf(id).map((view) => ({ id, view })));
     if (value === undefined) return all;
@@ -79,7 +92,7 @@ export function toPlay(env: Readonly<Record<string, string | undefined>>, ids: r
     if (unknown.length > 0) throw new Error(`Unknown view: ${unknown.join(', ')}`);
     return all.filter((look) => names.includes(nameOfLook(look)));
   };
-  return { games, short, ergonomics: looks(env.E2E_ERGONOMICS), films: looks(env.E2E_FILMS) };
+  return { games, short, told, ergonomics: looks(env.E2E_ERGONOMICS), films: looks(env.E2E_FILMS) };
 }
 
 export interface Change {
@@ -167,15 +180,15 @@ export function select(ids: readonly string[], changes: readonly Change[] | null
 }
 
 /** The value of E2E_GAMES, or of another list of games or views, in a job. */
-const listOf = (units: readonly Unit[]) => units.map(({ game, view }) => (view ? `${game}:${view}` : game)).join(',');
+const listOf = (units: readonly Unit[]) => units.map(({ game, view, language }) => [game, view ?? language].filter(Boolean).join(':')).join(',');
 
 /** GitHub cuts the longer names. e2e/proof.ts reads the games in them. */
 const MAX_NAME = 100;
 const nameOf = (shard: number, { games, short, ergonomics, films }: Pick<Shard, 'games' | 'short' | 'ergonomics' | 'films'>) =>
   (games ? `play (${shard}, ${games})` : short ? `short (${shard}, ${short})` : `look (${shard}, ${[...new Set([...films.split(','), ...ergonomics.split(',')])].filter(Boolean).join(', ')})`.slice(0, MAX_NAME));
-/** The games that a job plays, from its name. Null for the other jobs. */
+/** The games that a job plays, and the parts of stories, from its name. Null for the other jobs. */
 export function playedBy(name: string): { games: string[]; short: boolean } | null {
-  const [, kind, games] = /^(play|short) \(\d+, ([a-z0-9,-]+)\)$/.exec(name) ?? [];
+  const [, kind, games] = /^(play|short) \(\d+, ([a-z0-9,:-]+)\)$/.exec(name) ?? [];
   return games ? { games: games.split(','), short: kind === 'short' } : null;
 }
 
@@ -225,7 +238,7 @@ function listsOf(units: readonly Unit[]) {
  */
 export function split(games: readonly GameShape[], { short = [], reports = games, steps = STEPS }: { short?: readonly GameShape[]; reports?: readonly GameShape[]; steps?: readonly Step[] } = {}): Shard[] {
   const quick = deal(short.map((game) => checkOf(game, true)), PARALLEL);
-  const units = [...games.map((game) => checkOf(game)), ...reports.flatMap(reportsOf)].filter(({ step }) => steps.includes(step));
+  const units = [...games.map((game) => checkOf(game)), ...[...games, ...short].flatMap(placesUnits), ...reports.flatMap(reportsOf)].filter(({ step }) => steps.includes(step));
   const whole = deal(units, Math.max(1, PARALLEL - quick.length));
   const jobs = [...whole, ...quick];
   if (jobs.length > MAX_JOBS) throw new Error(`${games.length + short.length} games need ${jobs.length} jobs, and GitHub accepts ${MAX_JOBS}: see "Duration" in docs/VISUAL_QA.md`);

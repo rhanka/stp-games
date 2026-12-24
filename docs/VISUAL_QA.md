@@ -147,11 +147,13 @@ A unit test computes the sums below from them, and fails when this page does not
 | Longer film on the two touch screens, for a game with a script | | 30 |
 | Tests needed once: catalogue, first tap, loading, sound, voice, ratings, educational mode, debugger, languages of the pages, a board that turns | 175 | 220 |
 | Also for each game, whole or by the short check: the first words of a round, per language, on the smallest screen | | 5 |
+| Places of a story, per language, in a job apart from its check: each place, the full bag | 26 | 45, 15 |
 | Installation, build, browser | 25 | 50 |
 | First and last job | 25 | 60, estimated for a large sheet |
 
 Measured in the CI runs 51196232278 (every step, 16 games), 51198079241, 51199920886, 51203003122 and 51203292249 (game check of 16 games in one job).
 The tests needed once: runs 51396150289 and 51362771675; the first words of the games: runs 51398758220 and 51401242198, where one job had them all.
+The places of the stories: run 51646226483. `E2E_GAMES=bac-endormi` leaves them out, and `E2E_GAMES=bac-endormi,bac-endormi:fr,bac-endormi:en` has them.
 A slow runner takes 1.6 times as long (36 s against 23, runs 51181087084 and 51179885993).
 
 A game whose full round is longer than usual says so in its own directory, in `checks.json`: `{ "round": { "seconds": 35, "from": "estimate: the rules" } }`. `from` says where the

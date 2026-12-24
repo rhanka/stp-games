@@ -5,9 +5,9 @@
 // release checks everything itself, with the whole catalogue. docs/RELEASE.md says what is trusted.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
-import { ids } from './catalogue.ts';
+import { ids, stories } from './catalogue.ts';
 import { compare } from './changes.ts';
-import { type Change, playedBy, requested, trusted } from './selection.ts';
+import { type Change, partsOf, playedBy, requested, trusted } from './selection.ts';
 import { testedBy } from './units.ts';
 
 /** What is read from the API of GitHub. */
@@ -247,6 +247,8 @@ function tested(run: Run, pull: Pull, wanted: Wanted, github: GitHub): Proof | s
   const missing = [
     ...wanted.games.filter((id) => !plays.some(({ games, short }) => !short && games.includes(id))),
     ...wanted.short.filter((id) => !plays.some(({ games }) => games.includes(id))),
+    // The places of a story are in jobs of their own, for each language.
+    ...[...wanted.games, ...wanted.short].filter((id) => stories.includes(id)).flatMap(partsOf).filter((part) => !plays.some(({ games }) => games.includes(part))),
   ];
   if (wanted.games.length === 0 || missing.length > 0) return `did not play ${missing.join(', ') || 'any game'}`;
 

@@ -2,6 +2,7 @@
 // check: together they are all those of the run. Then, for a story, what its foot leaves free on a small phone on its side.
 import type { Page } from '@playwright/test';
 import { placesOf, played } from './catalogue';
+import { type Language, LANGUAGES } from './cost';
 import { settled } from './driver';
 import { expect, test } from './fixtures';
 import { fullBags } from './fullBag';
@@ -65,13 +66,16 @@ async function resume(page: Page, id: string, position: string) {
   await button.tap();
   await expect(page.locator('.n-panel .n-step').first()).toBeAttached();
 }
-const stories = [...played.games, ...played.short].filter((id) => placesOf(id).length > 0);
+/** The stories whose places this job touches in this language: a story has a job for each. */
+const storiesIn = (language: Language) => played.told.filter((one) => one.language === language).map(({ id }) => id);
+const LOCALES = { fr: 'fr-CA', en: 'en-CA' };
 
 /** The bag slides in its own row. It once pushed the button of the help, beside it, out of the screen. */
-for (const locale of ['fr-CA', 'en-CA']) {
+for (const language of LANGUAGES) {
+  const locale = LOCALES[language];
   test.describe(`upright, ${locale}`, () => {
     test.use({ deviceScaleFactor: 1, serviceWorkers: 'block', locale, contextOptions: { reducedMotion: 'reduce' } });
-    for (const id of stories) test(`keeps the notebook and the help of ${id} in sight beside a full bag`, async ({ page }) => {
+    for (const id of storiesIn(language)) test(`keeps the notebook and the help of ${id} in sight beside a full bag`, async ({ page }) => {
       await prepare(page, id);
       const { position, things } = (await fullBags(id)).reduce((most, next) => (next.things > most.things ? next : most));
       expect(things).toBeGreaterThan(1); // Le bac endormi never has more than two
@@ -93,10 +97,11 @@ for (const locale of ['fr-CA', 'en-CA']) {
 }
 
 /** A story keeps its places and its bag at the foot of its picture. On a small phone on its side, they once lay over what has to be touched. One test for each place, so that those of a story share the job. */
-for (const locale of ['fr-CA', 'en-CA']) {
+for (const language of LANGUAGES) {
+  const locale = LOCALES[language];
   test.describe(`on its side and upright, ${locale}`, () => {
     test.use({ viewport: SIZES[0], deviceScaleFactor: 1, serviceWorkers: 'block', locale, contextOptions: { reducedMotion: 'reduce' } });
-    for (const id of stories) {
+    for (const id of storiesIn(language)) {
       for (const place of placesOf(id)) test(`leaves every spot of ${id} free with a full bag: ${place}`, async ({ page }) => {
         await prepare(page, id);
         const wrong = new Set<string>();

@@ -12,6 +12,8 @@ export interface GameShape {
   long?: number;
   /** Seconds of the look at every step of its still picture: `kept` in its checks.json. */
   kept?: number;
+  /** Places of a story where something is done: words.spec.ts has one test for each, per language. */
+  places?: number;
   /** Seconds of the tests that are needed once, which its job also runs: see ONCE. */
   once?: number[];
 }
@@ -31,6 +33,9 @@ export const COST = {
   short: { flat: 22, solid: 30 },
   /** The first words of a round, in each language: 3.3 s on a page that is open (runs 51398758220 and 51401242198), and the opening. */
   words: 5,
+  /** In a story, for each language: the touches of one place, and the notebook beside a full bag. The slowest job of run 51646226483 took 43 s for each place, and 15 s. */
+  place: 45,
+  bag: 15,
   /** What the 3D view of a game adds to its checks. */
   solid: { phone: 19, desktop: 9, ergonomics: 5 },
   /** For each view. */
@@ -94,12 +99,17 @@ export const LAST_FILM_MS = MINUTES.film * 60_000 - FILM.testMs - 30_000;
 
 /** The label of a choice of the option `vue`. */
 export type View = '2D' | '3D';
+/** The languages of the site. The places of a story have one unit for each: with its whole check, they do not fit in one job. */
+export const LANGUAGES = ['fr', 'en'] as const;
+export type Language = (typeof LANGUAGES)[number];
 /** What a job runs in one piece: the tests of one step for a game, or for one of its views. */
 export interface Unit {
   step: Step;
   game: string;
   /** The short check, in place of the whole one. */
   short?: true;
+  /** The places of a story, in this language, and nothing else of the game. */
+  language?: Language;
   /** Null: every view of the game. */
   view: View | null;
   /** Seconds of each test. */
@@ -117,6 +127,10 @@ export function checkOf({ id: game, views, script, long, kept, once = [] }: Game
     check.phone, check.desktop, ...(views > 1 ? [check.phone + solid.phone, check.desktop + solid.desktop] : []), ...(script ? [long ?? check.script] : []), ...(kept ? [kept] : []), ...words, ...once,
   ] };
 }
+
+/** The places of a story, in each language: beside its check, whole or short. None for the other games. */
+export const placesUnits = ({ id: game, places = 0 }: GameShape): Unit[] =>
+  (places > 0 ? LANGUAGES.map((language): Unit => ({ step: 'check', game, language, view: null, tests: [...Array.from({ length: places }, () => COST.place), COST.bag] })) : []);
 
 /** What only reports, for each view of a game: the ergonomics checker, then the films. */
 export function reportsOf({ id: game, views, script, long }: GameShape): Unit[] {
