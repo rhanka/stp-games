@@ -22,7 +22,7 @@ games that use it are `caisses-au-quai`, `sur-la-glace`, `bloc-qui-roule` and `d
 - A move is what costs the player something: a push, a roll, a slide. Walking is free.
 - Three stars for the shortest answer, two for 1.4 times as much and one move more, one for any answer. Two at the most after a hint.
 - Undo goes back as far as the start. No level is ever lost for good: when the search proves that the position has no answer, the game says so and shows Undo.
-- The first tap on Hint shows the move, the second one plays it. The answer is worked out from the position as it is, 260 positions at each step of the clock.
+- The first tap on Hint shows the move, the second one plays it. The answer is worked out from the position as it is, 60 positions at each step of the clock, so that the picture of a slow tablet does not stop.
 - After each move, the status says how many there are; a hint says its way and where it begins; where the keys choose a tile, the status says what is on it
   (`nameOf`). The scene shows all but the hint already: `written` keeps them for the screen readers.
 - The level of the day is the same for everybody. Its list turns after sixty days, with the boards turned another way.
@@ -31,7 +31,7 @@ games that use it are `caisses-au-quai`, `sur-la-glace`, `bloc-qui-roule` and `d
 ## A new game
 
 1. `rules.ts`: a function from a board to `Rules`. A position is a text of a few letters. Give `key` when two positions are worth the same, and `isLost` when a
-   quick test is sure. A position count above 12,000 is too much for the hint of an old phone.
+   quick test is sure. A position count above 7,000 is too much: the hint would take more than two seconds.
 2. `make.ts`: `makers`, from the easiest to the hardest, and `taught`, the first ten boards, made by hand, one idea each.
    `parts`, when a chapter is about one kind of tile: how many levels, from which share of the hardness to which one, and which boards.
 3. `npm run levels -- <id> 300 8` makes a pool in `.h2a/levels/` (300 seconds, 8 workers); `npm run levels -- <id> write` chooses the levels in it. Boards are made
