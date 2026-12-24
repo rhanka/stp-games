@@ -4,7 +4,7 @@ import type { World } from './rules';
 
 /** Call the result after each step of the world. */
 export function createSounds(play: GameContext['sound'], world: World): () => void {
-  let { hops, landings, lanterns, springs, flights, giants, tossed } = world.tally;
+  let { hops, landings, lanterns, cracks, springs, flights, giants, tossed } = world.tally;
   let big = world.giant !== null;
   let ended = false;
   return () => {
@@ -16,6 +16,8 @@ export function createSounds(play: GameContext['sound'], world: World): () => vo
     // Small again: something heavy is set down.
     else if (big && !giant) play?.('capture');
     else if (tally.lanterns > lanterns) play?.('pickup');
+    // The ice cracks under the feet: the round goes on, but not here for long.
+    else if (tally.cracks > cracks) play?.('warn');
     // A giant is heard when it comes down, less than twice in a second: one soft step, or one note of a tune for all the toys that fly. What comes
     // against its feet scores nothing, and makes no sound.
     else if (tally.tossed > tossed) play?.('bump');
@@ -24,7 +26,7 @@ export function createSounds(play: GameContext['sound'], world: World): () => vo
     }
     // A kite takes off as a spring throws, and lands in silence, as a hop does: an arrow has shown the cell long before.
     else if (tally.hops > hops || tally.springs > springs || tally.flights > flights) play?.('hop');
-    ({ hops, landings, lanterns, springs, flights, giants, tossed } = tally);
+    ({ hops, landings, lanterns, cracks, springs, flights, giants, tossed } = tally);
     big = giant !== null;
     ended = !!end;
   };

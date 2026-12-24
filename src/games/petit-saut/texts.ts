@@ -26,7 +26,9 @@ export interface Texts {
   /** "Record au jardin". */
   places: Record<WorldId, string>;
   /** The obstacle in front of the hero: it acts or is about to, or its gate is open. 38 characters at most. */
-  trapNow: { busy: string; open: string; shade: string; lit: string };
+  trapNow: { busy: string; open: string; shade: string; lit: string; thick: string; gone: string };
+  /** On ice that is about to break. */
+  cracking: string;
   /** On a burning row, out of the shade. */
   sun: string;
   /** Label of a world that the path opens, then the help of a round when it is still closed. */
@@ -134,7 +136,8 @@ export const fr: Texts = {
   paces: { calme: 'Calme', vif: 'Vif' },
   worlds: all('fr', 'name'),
   places: all('fr', 'record'),
-  trapNow: { busy: 'Attends : ça bouge devant toi.', open: 'Le portillon devant toi est ouvert.', shade: 'L’ombre est devant toi : saute !', lit: 'L’enseigne est allumée : saute !' },
+  trapNow: { busy: 'Attends : ça bouge devant toi.', open: 'Le portillon devant toi est ouvert.', shade: 'L’ombre est devant toi : saute !', lit: 'L’enseigne est allumée : saute !', thick: 'Glace épaisse devant toi : elle tient.', gone: 'Plus de glace ici : va sur le côté.' },
+  cracking: 'La glace craque : pars vite !',
   sun: 'Ça chauffe : marche dans l’ombre !',
   worldAt: (name, step) => `${name} (étape ${step})`,
   closedWorld: (step) => `Ce monde s’ouvre à l’étape ${step} du chemin. Voici le jardin.`,
@@ -251,7 +254,8 @@ export const en: Texts = {
   paces: { calme: 'Calm', vif: 'Lively' },
   worlds: all('en', 'name'),
   places: all('en', 'record'),
-  trapNow: { busy: 'Wait: it moves in front of you.', open: 'The gate in front of you is open.', shade: 'The shade is in front of you: hop!', lit: 'The sign is lit: hop!' },
+  trapNow: { busy: 'Wait: it moves in front of you.', open: 'The gate in front of you is open.', shade: 'The shade is in front of you: hop!', lit: 'The sign is lit: hop!', thick: 'Thick ice in front of you: it holds.', gone: 'No ice left here: step aside.' },
+  cracking: 'The ice is cracking: leave quickly!',
   sun: 'It is hot: walk in the shade!',
   worldAt: (name, step) => `${name} (step ${step})`,
   closedWorld: (step) => `This world opens at step ${step}. Here is the garden.`,

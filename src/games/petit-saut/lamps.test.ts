@@ -80,8 +80,8 @@ it.each(WORLDS.map((data) => [data.id, data] as const))('gives a lamp to all tha
       if (!veiled && stage.veil > 0.01) continue;
       for (const index of [row + 1, row + 2]) {
         const lane = world.rows[index];
-        // A sign is a light, and a gutter is fixed between two walls.
-        if (lane.kind === 'meadow' || lane.trap?.kind === 'signs' || lane.trap?.kind === 'gutters') continue;
+        // A sign is a light, and a gutter is fixed between two walls. The blocks of ice do not move.
+        if (lane.kind === 'meadow' || lane.trap?.kind === 'signs' || lane.trap?.kind === 'gutters' || lane.trap?.kind === 'cracks') continue;
         const lamps = drawn(world, stage, data, index);
         const lit = wanted(world, index);
         const all = partsOf(lit, data);

@@ -19,7 +19,7 @@
 import { randomInt } from '../../core/random';
 import { isActing, omenOf, sinceStart } from '../../core/rhythm';
 import { type Chapter, climbAt, createOutline, hasteAt, type Idea, isAbout, levelAt, nextChapter, type Outline } from './chapters';
-import { flowOf, isWalled, makeTrap, type Trap, type TrapKind } from './traps';
+import { flowOf, isThick, isWalled, makeTrap, type Trap, type TrapKind } from './traps';
 
 export const COLUMNS = 9;
 const LAST = COLUMNS - 1;
@@ -45,6 +45,8 @@ export const DIVE = { warn: 1.1, sink: 0.45, under: 1.4, rise: 0.3 } as const;
 
 /** Half width of the hedgehog against a cart. */
 const REACH = 0.25;
+/** Seconds before a broken block of ice comes back: never in a round. */
+const FOREVER = 1e6;
 /** How far past the end of a log the hedgehog still stands, at rest and when it lands. */
 const LOG_GRIP = 0.1;
 const LOG_CATCH = 0.3;
@@ -213,6 +215,8 @@ export interface Tally {
   hops: number;
   landings: number;
   lanterns: number;
+  /** Blocks of ice that began to crack. */
+  cracks: number;
   nears: number;
   springs: number;
   flights: number;
@@ -408,14 +412,24 @@ export function isStruck({ trap }: Lane, x: number, time: number, margin = 0): b
   return false;
 }
 
-/** What the obstacle of the next row does right in front of the hero: it acts or is about to, a gate is open, a shadow goes by, or nothing to say. */
-export function trapAhead(world: World): 'busy' | 'open' | 'shade' | 'lit' | null {
+/** The hero stands on ice that is about to break. */
+export function isCracking({ hog, rows, time }: World): boolean {
+  const row = rows[hog.row];
+  return !hog.hop && row.kind === 'stream' && row.trap?.kind === 'cracks' && Boolean(logAt(row, hog.x, time)?.dive);
+}
+
+/** What the obstacle of the next row does right in front of the hero: it acts or is about to, a gate is open, a shadow goes by, the ice is thick or gone, or nothing to say. */
+export function trapAhead(world: World): 'busy' | 'open' | 'shade' | 'lit' | 'thick' | 'gone' | null {
   const { hog, time } = world;
   const row = rowAt(world, hog.row + 1);
   if (row.kind === 'meadow' || !row.trap) return null;
   const { trap } = row;
   const x = Math.round(hog.x);
   if (trap.kind === 'shades') return inShade(row, x, time) ? 'shade' : null;
+  if (trap.kind === 'cracks') {
+    const block = logAt(row, x, time);
+    return !block ? 'gone' : isThick(trap, block) ? 'thick' : null;
+  }
   const busy = trap.cells.some(({ column, at }) => (column < 0 || column === x) && (isActing(trap, at, time) || omenOf(trap, at, time) > 0));
   if (busy) return 'busy';
   if (trap.kind === 'gates' && trap.cells.some(({ column }) => column === x)) return 'open';
@@ -438,7 +452,8 @@ const isClosed = (row: Row, column: number, time: number) =>
 /** Where a hop that starts at `time` lands on the row `to`, or null when the way is closed. */
 export function hopTarget(to: Row, x: number, direction: Direction, time = 0): number | null {
   const side = direction === 'left' ? -1 : direction === 'right' ? 1 : 0;
-  if (carries(to)) {
+  // One stands in the middle of a block of ice, as on the ground.
+  if (carries(to) && to.trap?.kind !== 'cracks') {
     const target = clamp(x + side, 0, LAST);
     if (side === 0) return target;
     if (Math.abs(target - x) < 0.5) return null;
@@ -508,6 +523,8 @@ function stand(lane: Lane, x: number, from: number, to: number): number | null {
       if (cartAt(lane, x, time, PLAN_MARGIN)) return null;
     } else {
       const log = logAt(lane, x, time, LOG_GRIP - PLAN_MARGIN);
+      // A course can be finished when all the thin ice is gone.
+      if (log && lane.trap?.kind === 'cracks' && !isThick(lane.trap, log)) return null;
       if (!log || isUnder(log, time - PLAN_DIVE) || isUnder(log, time + PLAN_DIVE)) return null;
     }
   }
@@ -768,7 +785,7 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
   for (let attempt = 0; attempt < (debut === 'shades' || debut === 'gutters' || debut === 'signs' ? 90 : debut ? 30 : 8); attempt++) {
     const trap: TrapKind | null = debut ?? held ?? (spring < 0 && !gentle && world.met > 0 && random() < trapsIn(chapter) ? pick(random, traps.slice(0, world.met)) : null);
     const alone = trap === 'shades' || trap === 'gutters';
-    if (alone) held = trap;
+    if (alone || trap === 'cracks') held = trap;
     const lanes: Lane[] = trap ? makeTrap(random, trap, { pace, haste, level, gentle, far: pace === 'vif' && index > 60 }) : [];
     // An obstacle comes with one lane less, and three burning rows alone.
     const count = trap ? (gentle || alone ? 0 : randomInt(random, 1 + Math.min(2, longest))) : spring < 0 ? Math.max(shortest, 1 + randomInt(random, longest + 1)) : 1;
@@ -777,7 +794,8 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
     for (let i = 0; i < count; i++) {
       const lane = makeLane(random, local, { kind, pace, haste, direction, level, climb, gentle, crowded });
       // Before the obstacle or after it.
-      if (trap && random() < 0.5) lanes.unshift(lane);
+      // One waits on the ice for what comes behind it.
+      if (trap && trap !== 'cracks' && random() < 0.5) lanes.unshift(lane);
       else lanes.push(lane);
       if (random() < 0.4) kind = random() < paths ? 'path' : 'stream';
       if (random() < 0.75) direction = direction === 1 ? -1 : 1;
@@ -787,9 +805,11 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
     const after = makeMeadow(random, {
       trail, keep: spring, blockCount: gentle ? randomInt(random, 2) : blocksIn(random, chapter, level), gap: gapIn(random, chapter, gentle, level, true),
     });
+    // From a thick block one can always go back: nothing stands before it, nor behind it.
+    if (trap === 'cracks' && lanes[0].trap!.cells.some(({ column }) => before.blocks[column])) continue;
     // Nothing stands behind a gate or a passage: there is no way aside in it.
     const { trap: last } = lanes[lanes.length - 1];
-    if (last && (last.kind === 'gates' || isWalled(last))) for (const { column } of last.cells) (after.blocks as (Kind | 0)[])[column] = 0;
+    if (last && (last.kind === 'gates' || last.kind === 'cracks' || isWalled(last))) for (const { column } of last.cells) (after.blocks as (Kind | 0)[])[column] = 0;
     // Dressed before the check: a spring closes the way along its row.
     dress(random, after, springs, lanternsIn(chapter), spring);
     // Whoever flies in has to reach the trail of the row, or the next spring.
@@ -876,7 +896,7 @@ export function createWorld(random: () => number, pace: Pace, course: Course = {
     rare: { kite: KITES.first, seed: SEEDS.first },
     met: 0,
     best: 0,
-    tally: { hops: 0, landings: 0, lanterns: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0, flown: 0 },
+    tally: { hops: 0, landings: 0, lanterns: 0, cracks: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0, flown: 0 },
     gathered: new Set(),
     end: null,
   };
@@ -1067,7 +1087,15 @@ function settle(world: World, landing: boolean): void {
     const log = logAt(row, hog.x, world.time, landing ? LOG_CATCH : LOG_GRIP);
     if (!log) {
       world.end = { cause: 'water', elapsed: 0 };
-    } else if (landing) {
+      return;
+    }
+    const { trap } = row;
+    if (trap?.kind === 'cracks' && !log.dive && !isThick(trap, log)) {
+      // It carries for `hot` seconds more, whether the hero stays or not.
+      row.items = row.items.map((item) => (item === log ? { ...item, dive: { period: FOREVER, at: world.time, under: FOREVER - trap.hot } } : item));
+      world.tally.cracks++;
+    }
+    if (landing) {
       // A landing just past the end of the log is pulled onto it.
       const centre = itemX(row, log, world.time);
       hog.x = clamp(clamp(hog.x, centre - log.size / 2, centre + log.size / 2), 0, LAST);
