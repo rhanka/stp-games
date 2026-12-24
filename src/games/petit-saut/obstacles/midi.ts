@@ -1,7 +1,7 @@
 import { sinceStart } from '../../../core/rhythm';
 import type { Color } from '../../../gl/types';
 import type { Trap, TrapCell } from '../traps';
-import type { Obstacle, Obstacles, SolidItem } from './obstacle';
+import type { Flat, Obstacle, Obstacles, SolidItem } from './obstacle';
 
 /** The middle of the spot in the scene, whiter than on the flat view: as it always was. */
 const PURE: Color = [1, 1, 1, 1];
@@ -44,6 +44,19 @@ const carpet: SolidItem = ({ r3, stage, tones: { shade }, y, z, still, tools: { 
   drawModel(r3, model);
   r3.pop();
 };
+/** All of them on the flat view, also those that come back on the other side. */
+const eachCarpet = (row: Flat, draw: (row: Flat, x: number, wide: number) => void) => {
+  const { world, lane, tools: { screenX, itemX, CELL, WIDTH } } = row;
+  for (const item of lane.items) {
+    const wide = item.size * CELL;
+    for (let turn = -1; turn <= 1; turn++) {
+      const x = screenX(itemX(lane, item, world.time) + turn * lane.loop);
+      if (x > -wide && x < WIDTH + wide) draw(row, x, wide);
+    }
+  }
+};
+const flatShade = ({ r, y, tones, tools: { ROW_DEPTH } }: Flat, x: number, wide: number) => r.rect(x - wide / 2, y - ROW_DEPTH + 1, wide, ROW_DEPTH - 2, tones.shade);
+const flatCarpet = ({ r, feet, picture, tools: { drawSprite } }: Flat, x: number) => drawSprite(r, picture, x, feet - 28);
 const shades: Obstacle = {
   solid({ r3, world, stage, tones: { specks, ground, shade }, trap, index, y, z, still, wall, filled, beyond, put, items, tools: { isWall, COLUMNS, MIDDLE, HEAT } }) {
     const { hog } = world;
@@ -61,14 +74,14 @@ const shades: Obstacle = {
     items(carpet);
   },
   /** A row that burns, the shadows to walk in, and the carpets over them. */
-  flat({ r, world, stage, tones: { specks, ground, shade }, lane, trap, index, y, feet, still, picture, wall, tools: { drawSprite, screenX, isWall, itemX, COLUMNS, CELL, ROW_DEPTH, WIDTH, HEAT } }) {
-    const { hog, time } = world;
+  flat(row) {
+    const { r, world, stage, tones: { specks, ground, shade }, trap, index, y, feet, still, wall, tools: { drawSprite, screenX, isWall, COLUMNS, ROW_DEPTH, WIDTH, HEAT } } = row;
+    const { hog } = world;
     r.rect(0, y - ROW_DEPTH, WIDTH, ROW_DEPTH + 0.5, specks.dust);
     for (let i = 0; i < COLUMNS; i++) r.rect(screenX(i) - 10 + (still ? 0 : 8 * Math.sin(stage.clock * 3 + i)), feet + ((i % 3) - 1) * 13, 20, 3, ground.path.mark);
-    const seen = lane.items.flatMap((item) => [-1, 0, 1].map((turn) => ({ x: screenX(itemX(lane, item, time) + turn * lane.loop), wide: item.size * CELL }))).filter(({ x, wide }) => x > -wide && x < WIDTH + wide);
-    for (const { x, wide } of seen) r.rect(x - wide / 2, y - ROW_DEPTH + 1, wide, ROW_DEPTH - 2, shade);
+    eachCarpet(row, flatShade);
     for (let column = 0; column < COLUMNS; column++) if (isWall(trap, column)) drawSprite(r, wall, screenX(column), feet + 6);
-    for (const { x } of seen) drawSprite(r, picture, x, feet - 28);
+    eachCarpet(row, flatCarpet);
     if (hog.row !== index || hog.sun === 0 || world.end) return;
     const heat = Math.min(1, hog.sun / trap.hot);
     const x = screenX(hog.x);
