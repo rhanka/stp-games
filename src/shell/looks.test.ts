@@ -105,6 +105,35 @@ it('gives the first look to a round kept before there were any, at every age', a
   }
 });
 
+it('gives the first look to such a round even after another one was chosen in the visit, until the player chooses on its page', async () => {
+  const module = game();
+  await open(module);
+  await pick('Nuit');
+  keep(module, {});
+  await open(module);
+  expect(looked()).toBe('jour');
+  await go();
+  expect(begun.at(-1)?.options.decor).toBe('jour');
+  keep(module, {});
+  await open(module);
+  await pick('Nuit');
+  await go();
+  expect(begun.at(-1)).toMatchObject({ prepared: 'step 7', options: { decor: 'nuit' } });
+});
+
+it('shows a look by its name of today, and goes on in the same one', async () => {
+  for (const [name, today] of [['soir', 'nuit'], ['unknown', 'jour']]) {
+    const module = game();
+    module.meta.options![0].was = { soir: 'nuit' };
+    keep(module, { decor: name });
+    begun = [];
+    await open(module);
+    expect(looked(), name).toBe(today);
+    await go();
+    expect(begun.map(({ prepared, options }) => [prepared, options.decor]), name).toEqual([['step 7', today]]);
+  }
+});
+
 it('keeps the look that was chosen for the whole visit, on the page only', async () => {
   const module = game();
   chosenAge.value = '15';

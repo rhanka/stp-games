@@ -254,7 +254,7 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 The same round can have another look: other characters, another place and other words, for instance for players of 11 to 15 years. It is a choice of the player, never a guess about their age.
 A choice may say the ages it was made for, `ages: ['11-14', '15']`: when the player has chosen one of them on the first page, the page of the game proposes the first such look instead of `default`.
 The player can still choose the other one: that choice lasts for the visit, in memory only. A level never says ages.
-A kept round goes on in its own look, or in the one that the player has chosen since: a position is the same in every look. A round kept before the game had looks goes on in the first one, whatever the age.
+A kept round goes on in its own look, or in the one that the player has chosen since: a position is the same in every look. A round kept before the game had looks goes on in the first one, whatever the age and whatever was chosen earlier in the visit, until the player chooses another one on its page.
 
 - An option `decor`, "Décor", with one choice for each look; the first one is the look of the game, and its default. `meta.parts = { option: 'decor', only: [...] }` names the others.
 - Each other look is a part, `parts/<value>.ts`: nobody pays for a look that they did not choose. It is data and drawings: the rules, the sizes that count for a touch or a catch, and the

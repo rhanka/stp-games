@@ -14,7 +14,7 @@ import { createRecordingRenderer3D } from '../gl3d/testing';
 import { prepareCover } from './catalogue/cover';
 import { toCard } from './build/card';
 import { modules, partNames } from './build/modules';
-import { planStart } from './startPlan';
+import { isLevel } from './startPlan';
 
 it('finds games by directory', () => {
   expect(Object.keys(modules).every((id) => /^[a-z0-9-]+$/.test(id))).toBe(true);
@@ -62,10 +62,8 @@ for (const [directory, module] of Object.entries(modules)) {
     });
 
     it('says the ages of a look, never of a level', () => {
-      // Whatever is chosen: a level can depend on another option.
-      const plans = [{}, ...(meta.options ?? []).flatMap(({ id, choices }) => choices.map(({ value }) => ({ [id]: value })))].map((chosen) => planStart(meta, resolveOptions(meta, chosen)));
-      const levels = [...plans.map(({ level }) => level), ...(meta.options ?? []).filter(({ id, rungs }) => rungs || id === 'niveau')];
-      for (const level of levels) expect(level?.choices.filter(({ ages }) => ages) ?? [], level?.id).toEqual([]);
+      // Every option with a scale or rungs, whatever its name and even when it does not apply.
+      for (const option of (meta.options ?? []).filter(isLevel)) expect(isLook(option), option.id).toBe(false);
       // The first look is the one of the game: it is for everybody.
       for (const { choices, default: usual } of (meta.options ?? []).filter(isLook)) expect(choices[0]).toEqual({ value: usual, label: choices[0].label });
       for (const age of AGES) expect(resolveOptions(meta, resolveOptions(meta), age), 'what is chosen wins').toEqual(resolveOptions(meta));
