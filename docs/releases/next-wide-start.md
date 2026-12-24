@@ -1,0 +1,3 @@
+What changes: before a round of any game, such as Flipper des histoires, a wide screen is used up to its edges: the place of the game fills it, in place of a narrow band between two green ones. On a tablet the parts of a game are larger. On a phone held flat, the levels stand on the right and the rest is on the left, so that every choice is above "Jouer" without scrolling.
+To see in the browser: hold a phone flat and open Flipper des histoires, then Échecs and Serpent: all the choices are in the screen. Then the same on a tablet held flat.
+Saved data: nothing changes; return to the previous version without loss.
