@@ -21,3 +21,15 @@ export const bar = ([ax, ay, az]: Point, [bx, by, bz]: Point, from: number, to =
 
 /** Bars from point to point: a handle, a rope. */
 export const bars = (points: readonly Point[], width: number, tone = 0.5): Solid[] => points.slice(1).map((point, i) => bar(points[i], point, width, width, tone));
+
+/** Points of a part of a circle, from one angle to another. */
+export const arc = (x: number, y: number, radius: number, from: number, to: number, parts: number): Point[] =>
+  Array.from({ length: parts + 1 }, (_, i) => {
+    const angle = from + ((to - from) * i) / parts;
+    return [x + radius * Math.cos(angle), y + radius * Math.sin(angle), 0];
+  });
+
+/** A board: a convex drawing with a thickness. */
+export const board = (points: readonly (readonly number[])[], tone = 0.55, thick = 3): Solid => ({
+  tone, points: points.flatMap(([x, y]): Point[] => [[x, y, -thick / 2], [x, y, thick / 2]]),
+});

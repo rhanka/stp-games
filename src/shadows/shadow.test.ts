@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { foundFrom, match, type Pose, seenFrom, shadowsOf, TURNS } from './shadow';
+import { between, foundFrom, match, moved, type Point, type Scene, seenFrom, type Stage } from './shadow';
 import { box } from './solids';
-import { elephant } from './testing';
 
-const poses = elephant.lamp.far.flatMap((_, lamp) => Array.from({ length: TURNS * TURNS }, (_, i): Pose => ({ lamp, turns: [Math.floor(i / TURNS), i % TURNS] })));
-const nameOf = ({ lamp, turns }: Pose) => [lamp, ...turns].join('');
+const block = [box(0, 0, 0, 20, 10, 10)];
+const plank = [box(0, 0, 0, 50, 30, 6)];
+const word = { fr: '', en: '' };
+const stageOf = (scene: (pose: readonly number[]) => Scene, more: Partial<Stage> = {}): Stage => ({
+  controls: [{ kind: 'slide', name: word, says: [word, word, word], loose: true }, { kind: 'turn', name: word, says: Array(8).fill(word) }],
+  scene, wall: { left: -80, bottom: -10, width: 160, height: 100 }, start: [2, 2], goal: [0, 0], shape: word, outline: word, shade: () => word, ...more,
+});
 
 describe('a shadow', () => {
-  const block = { solids: [box(0, 0, 0, 20, 10, 10)], at: [0, 0, 100] } as const;
   const widthOf = (far: number, turn = 0) => {
-    const xs = seenFrom([0, 0, far], block, turn)[0].outline.map(([x]) => x);
+    const xs = seenFrom([0, 0, far], { solids: block, at: [0, 0, 100], turn })[0].outline.map(([x]) => x);
     return Math.max(...xs) - Math.min(...xs);
   };
 
@@ -26,53 +29,41 @@ describe('a shadow', () => {
 });
 
 describe('the shape to find', () => {
-  const found = poses.filter((pose) => foundFrom(elephant, pose));
+  const one = stageOf(([lamp, turn]) => ({ lamps: [[between([0, 30, 60], lamp), 0, 200]], things: [{ solids: plank, at: [0, 20, 100], turn }] }));
 
-  it('is drawn by its own pose, and by the stool the other way round: the trunk is never on the wrong side', () => {
-    expect(poses.filter((pose) => match(elephant, pose).exact).map(nameOf)).toEqual(['100', '104']);
+  it('is found one step away from a loose control, and never from another one', () => {
+    expect(match(one, one.goal)).toMatchObject({ exact: true, share: 1 });
+    expect(foundFrom(one, [1, 0])).toEqual([0, 0]);
+    expect(foundFrom(one, [2, 0])).toBeNull();
+    expect(foundFrom(one, [0, 1])).toBeNull();
   });
 
-  it('is found from one step away, by the lamp or by one thing, and then goes to its place', () => {
-    expect(found.map(nameOf)).toEqual(['000', '004', '100', '101', '103', '104', '105', '107', '110', '114', '170', '174', '200', '204']);
-    for (const pose of found) expect(match(elephant, foundFrom(elephant, pose)!).exact).toBe(true);
+  it('says on which side some shadow is missing, and where there is too much', () => {
+    // The lamp goes to the right, the shadow to the left.
+    expect(match(one, [2, 0])).toMatchObject({ exact: false, empty: 'right', beyond: 'left' });
+    const away = stageOf(([there]) => ({ lamps: [[0, 0, 1e6]], things: [{ solids: block, at: [there * 30, 20, 1] }] }));
+    expect(match(away, [1, 0])).toMatchObject({ exact: false, share: 0, empty: 'all', beyond: 'right' });
   });
 
-  it('is not there at the start, but any first gesture brings it nearer, except the lamp farther away', () => {
-    const { start } = elephant;
-    const filled = (pose: Pose) => Math.round(match(elephant, pose).share * 100);
-    expect(foundFrom(elephant, start)).toBeNull();
-    const first = [{ ...start, lamp: start.lamp - 1 }, ...[1, -1].flatMap((by) => start.turns.map((_, index) => ({ ...start, turns: start.turns.map((old, i) => (i === index ? old + by : old)) })))];
-    for (const pose of first) expect(filled(pose), nameOf(pose)).toBeGreaterThan(filled(start));
+  it('has a turn without an end, and a slide with two', () => {
+    expect(moved(one, [0, 0], 1, -1)).toEqual([0, 7]);
+    expect(moved(one, [0, 7], 1, 3)).toEqual([0, 2]);
+    expect(moved(one, [0, 0], 0, -1)).toBeNull();
+    expect(moved(one, [2, 0], 0, 1)).toBeNull();
   });
 
-  it('is on the wall, all of it', () => {
-    const { left, bottom, width, height } = elephant.wall;
-    const points = shadowsOf(elephant, elephant.goal).flat();
-    const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
-    expect(Math.min(...xs)).toBeGreaterThan(left);
-    expect(Math.max(...xs)).toBeLessThan(left + width);
-    expect(Math.min(...ys)).toBeGreaterThan(bottom);
-    expect(Math.max(...ys)).toBeLessThan(bottom + height);
+  it('with two lamps, is only what both shadows cover', () => {
+    const lamps: Point[] = [[-60, 20, 200], [60, 20, 200]];
+    const two = stageOf(([away]) => ({ lamps, things: [{ solids: [box(0, -20, 0, 40, 40, 2)], at: [0, 40, between([10, 50, 120], away)] }] }), { goal: [0, 0] });
+    expect(match(two, [1, 0]).share).toBeLessThan(0.7);
+    // The two shadows are apart: nothing is dark, however large they are.
+    expect(match(two, [2, 0])).toMatchObject({ exact: false, share: 0, beyond: null });
   });
 
-  it('is found without seeing it: each thing in turn, where the most is said to be filled', () => {
-    const matches = new Map(poses.map((pose) => [nameOf(pose), match(elephant, pose)]));
-    const of = (pose: Pose) => matches.get(nameOf(pose))!;
-    const best = (list: Pose[]) => list.reduce((a, b) => (Math.round(of(b).share * 100) > Math.round(of(a).share * 100) ? b : a));
-    const lost = poses.filter((start) => {
-      let pose = start;
-      for (let round = 0; round < 3 && !of(pose).exact; round++) {
-        pose = best(elephant.lamp.far.map((_, lamp) => ({ ...pose, lamp })));
-        for (const index of [0, 1]) pose = best(Array.from({ length: TURNS }, (_, turn) => ({ ...pose, turns: pose.turns.map((old, i) => (i === index ? turn : old)) })));
-      }
-      return !of(pose).exact;
-    });
-    expect(lost.map(nameOf)).toEqual([]);
-  });
-
-  it('says what is wrong, and where', () => {
-    expect(match(elephant, elephant.goal)).toMatchObject({ exact: true, share: 1, empty: null, beyond: null });
-    expect(match(elephant, { lamp: 1, turns: [2, 0] })).toMatchObject({ exact: false, empty: 'left' }); // no trunk
-    expect(match(elephant, { lamp: 0, turns: [0, 0] })).toMatchObject({ exact: false, beyond: 'left' }); // the lamp too near
+  it('counts what is painted on the wall', () => {
+    const half = [[-40, 0], [0, 0], [0, 40], [-40, 40]] as const;
+    const wall = stageOf(([away]) => ({ lamps: [[0, 0, 1e6]], things: [{ solids: [box(20, 0, 0, 40, 40, 1)], at: [away * 60, 0, 1] }], painted: [half] }));
+    expect(match(wall, [1, 0])).toMatchObject({ exact: false, empty: 'right' });
+    expect(match(wall, [1, 0]).share).toBeGreaterThan(0.3);
   });
 });
