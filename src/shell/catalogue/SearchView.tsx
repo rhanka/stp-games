@@ -11,7 +11,7 @@ import { groundOf } from '../theme/painted';
 import type { GameCard } from './card';
 import { GameBox } from './GameBox';
 import { EducationalIcon } from './GameTags';
-import { arrange, inCategory, labelsOf } from './organise';
+import { arrange, inCategory, labelsOf, unseen } from './organise';
 import { preferences, type Sort, SORTS } from './preferences';
 import { category, educationalOnly, query, resetSearch } from './query';
 import { texts } from './texts';
@@ -24,6 +24,7 @@ export function SearchView({ games }: { games: readonly GameCard[] }) {
   const label = category.value;
   const starsOf = (gameId: string) => ratings.get(gameId)?.stars ?? 0;
   const { groups, count } = arrange(games.filter(({ meta }) => inCategory(meta, label)), query.value, state.value, educationalOnly.value, starsOf);
+  const marked = unseen(games, state.value); // of all the games, whatever is found
   const [news, setNews] = useState('');
   const page = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -128,6 +129,7 @@ export function SearchView({ games }: { games: readonly GameCard[] }) {
                 <GameBox
                   key={meta.id}
                   meta={meta}
+                  isNew={marked.has(meta.id)}
                   onToggle={(pinned) => {
                     toggled.current = meta.id;
                     setNews((pinned ? texts.isPinned : texts.isUnpinned)(meta.title));

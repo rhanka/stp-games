@@ -10,7 +10,7 @@ import { searchHref } from '../router';
 import { groundOf } from '../theme/painted';
 import type { GameCard } from './card';
 import { GameBox } from './GameBox';
-import { shelves, type ShelfRow } from './organise';
+import { shelves, type ShelfRow, unseen } from './organise';
 import { PinOrder } from './PinOrder';
 import { rowPlace, useFirstPagePlace } from './place';
 import { preferences } from './preferences';
@@ -20,6 +20,7 @@ import { texts } from './texts';
 /** The shelves of the first page, and what is kept on the device. */
 export function Shelf({ games }: { games: readonly GameCard[] }) {
   const rows = shelves(games, preferences.state.value, (id) => ratings.get(id)?.stars ?? 0);
+  const marked = unseen(games, preferences.state.value);
   const [ordering, setOrdering] = useState(false);
   const [news, setNews] = useState('');
   const shelf = useRef<HTMLDivElement>(null);
@@ -66,7 +67,7 @@ export function Shelf({ games }: { games: readonly GameCard[] }) {
                 </a>
               )}
             </div>
-            {canOrder && ordering ? <PinOrder games={row.games} announce={setNews} /> : <Row row={row} onToggle={onToggle} />}
+            {canOrder && ordering ? <PinOrder games={row.games} announce={setNews} /> : <Row row={row} marked={marked} onToggle={onToggle} />}
           </section>
         );
       })}
@@ -93,7 +94,7 @@ export function Shelf({ games }: { games: readonly GameCard[] }) {
 }
 
 /** A shelf, which scrolls sideways and keeps its place. */
-function Row({ row, onToggle }: { row: ShelfRow; onToggle(game: GameCard): (pinned: boolean, button: HTMLElement) => void }) {
+function Row({ row, marked, onToggle }: { row: ShelfRow; marked: ReadonlySet<string>; onToggle(game: GameCard): (pinned: boolean, button: HTMLElement) => void }) {
   const list = useRef<HTMLUListElement>(null);
   const place = rowPlace(row.id);
   useLayoutEffect(() => {
@@ -101,7 +102,7 @@ function Row({ row, onToggle }: { row: ShelfRow; onToggle(game: GameCard): (pinn
   }, []);
   return (
     <ul class="g-row" ref={list} onScroll={(event) => place.note(event.currentTarget)}>
-      {row.games.map((game) => <GameBox key={game.meta.id} meta={game.meta} onToggle={onToggle(game)} />)}
+      {row.games.map((game) => <GameBox key={game.meta.id} meta={game.meta} isNew={marked.has(game.meta.id)} onToggle={onToggle(game)} />)}
     </ul>
   );
 }
