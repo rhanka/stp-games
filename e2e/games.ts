@@ -9,9 +9,15 @@ import type { Driver } from './driver';
 import type { FullRound, PlayFullRound } from './play';
 
 export const fullRounds = new Map<string, PlayFullRound>();
+/** The games whose round is also finished with the keys: the ones that cannot be finished without every press. */
+const KEYED = ['labyrinthe'];
+export const keyRounds = new Map<string, PlayFullRound>();
 for (const id of ids) {
   const script = scriptOf(id);
-  if (existsSync(script)) fullRounds.set(id, (await import(pathToFileURL(script).href)).default);
+  if (!existsSync(script)) continue;
+  const { default: play, byKeyboard } = await import(pathToFileURL(script).href);
+  fullRounds.set(id, play);
+  if (KEYED.includes(id)) keyRounds.set(id, byKeyboard);
 }
 
 /** Games that no list shows: they open by their address only. */

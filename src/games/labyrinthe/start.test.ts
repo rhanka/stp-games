@@ -131,6 +131,36 @@ describe('the pictures that the device can draw', () => {
     expect([world.phase, world.player.desired]).toEqual(['playing', 'left']);
   });
 
+  it('are waited for from the first moment: an arrow before the first picture lets nobody fly', () => {
+    const { frame, game, press, renderer, world } = page(() => 150);
+    press('left');
+    game.update(STEP);
+    game.update(STEP);
+    expect(world.phase).toBe('ready');
+    for (let i = 0; i < 60 && world.phase === 'ready'; i++) frame();
+    expect([world.phase, world.player.desired, renderer.level]).toEqual(['playing', 'left', 'plain']);
+  });
+
+  it('are waited for again, with all the time, when the device is looked at a second time', () => {
+    const game = module.create(createTestContext({ meta: module.meta, seed: 4 }));
+    const world = worlds.at(-1)!;
+    const r3 = createRecordingRenderer3D(VIEW);
+    const see = (settled: boolean, seconds: number) => {
+      r3.settled = settled;
+      r3.record(game);
+      for (let i = 0; i < seconds / STEP; i++) game.update(STEP);
+    };
+    see(false, 1.9);
+    see(true, 1);
+    // A WebGL context that was lost and comes back: nothing is known any more.
+    see(false, 1.5);
+    game.input({ type: 'action', action: 'left', phase: 'down' });
+    see(false, 0.4);
+    expect(world.phase).toBe('ready');
+    see(false, 0.2);
+    expect(world.phase).toBe('playing');
+  });
+
   it('are waited for with one sentence, and only when the firefly really waits', () => {
     const told = (slowest: number, kept?: object) => {
       const { frame, game, press, world } = page(() => slowest, kept);

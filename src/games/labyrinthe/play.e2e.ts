@@ -2,7 +2,7 @@ import { test } from '@playwright/test';
 import { gameClock, limitPlay, TEST_LIMIT } from '../../../e2e/pace';
 import { decodePng } from '../../../e2e/pixels';
 import type { FullRound, PlayFullRound } from '../../../e2e/play';
-import { unlessEnded } from '../../../e2e/touch';
+import { type Box, lowerShield, raiseShield } from '../../../e2e/touch';
 import { createRandom } from '../../core/random';
 import { testTheme } from '../../core/testing';
 import { tied } from '../../core/words';
@@ -11,6 +11,7 @@ import { Follower, type Happening } from './follow';
 import { placeWide } from '../../shell/placeBoard';
 import { layoutFor, padAt, padButton, UPRIGHT, VIEW, type Layout } from './layout';
 import { placeOn, planRoute, type Route } from './route';
+import { LOOK } from './wait';
 import { createWorld, LEVELS, playerSpeed, walk, type Dir, type World } from './rules';
 import { fr } from './texts';
 
@@ -27,8 +28,6 @@ const HIDDEN = 7;
 const GLOW = 1.5;
 /** Share of a new measure in the smoothed ones. */
 const SMOOTH = 0.3;
-/** Milliseconds of a whole press from which a finger misses turns: the firefly passes a crossing meanwhile. */
-const HEAVY = 400;
 
 /** What the page tells since the last look: its frames in seconds, and the presses that it received, with their time on the clock. */
 interface Told {
@@ -85,7 +84,7 @@ function keepsTo(route: Route, { maze, player }: World, place: number, until: nu
  * that the page counts every light and flower as the rules do, and that the round is won with the right end panel.
  * `play.test.ts` runs this very file against the real game at several rhythms.
  */
-const playWith = (press: (round: FullRound, way: Dir, room: Layout, slow: boolean) => Promise<void>): PlayFullRound => async (round) => {
+const playWith = (press: (round: FullRound, way: Dir, room: Layout, box: Box) => Promise<void>): PlayFullRound => async (round) => {
   const { page, choose, start } = round;
   test.setTimeout(TEST_LIMIT);
   // Written by e2e/fixtures.ts, which gives this seed to the first round of a page.
@@ -101,6 +100,10 @@ const playWith = (press: (round: FullRound, way: Dir, room: Layout, slow: boolea
   const room = box.width > box.height ? layoutFor(placeWide(box, VIEW.height).shape) : UPRIGHT;
   // CSS pixels are enough, and four times fewer to read.
   const picture = async () => decodePng(await board.screenshot({ scale: 'css' }));
+
+  // In 3D, a first press can be kept until the device is known, and the rules beside the page would go first: the longest wait goes by here.
+  const opened = await gameClock(page);
+  while ((await opened.played()) < LOOK + 0.2) await page.waitForTimeout(REST);
 
   // The round waits for a first press: there is time to look at the garden.
   const { cols, rows } = LEVELS.facile;
@@ -135,8 +138,6 @@ const playWith = (press: (round: FullRound, way: Dir, room: Layout, slow: boolea
   let asleep = true;
   /** Milliseconds, all smoothed: from a command to its press in the game, how far it strays from that, a whole press, a look, a plan. */
   let [lag, stray, handling, glance, thinking] = [100, 30, 200, 50, 50];
-  /** A machine that was too slow for a finger once stays so. */
-  let slow = false;
   /** Seconds of the game in a second of the clock. */
   let pace = 1;
   /** The last command: when it was given, and where the firefly was expected from. */
@@ -249,9 +250,8 @@ const playWith = (press: (round: FullRound, way: Dir, room: Layout, slow: boolea
       const began = Date.now();
       if (next === given) asked = { at: began, from: place, frame };
       sent.push(way);
-      await press(round, way, room, slow);
+      await press(round, way, room, box);
       handling += (Date.now() - began - handling) * SMOOTH;
-      slow ||= handling > HEAVY;
       if (back || world.phase === 'ready') {
         next++;
         break;
@@ -266,15 +266,28 @@ const playWith = (press: (round: FullRound, way: Dir, room: Layout, slow: boolea
   if (tied(panel) !== tied(`${fr.wonOutcome} Score : ${follower.world.score}.`)) throw new Error(`The end panel of a round won with ${follower.world.score} points says: “${panel}”`);
 };
 
-/**
- * On the arrows of the game, with a finger. The round can end between a look and the touch: the loop then stops at its next look.
- * A touch of the driver is four commands, 700 ms on a busy runner: one press of a key then takes its place, which is a single one.
- */
-const play = playWith(({ page, tap }, way, room, slow) => {
-  if (slow) return page.keyboard.press(KEYS[way]);
-  const { x, y, width, height } = padButton(way, room);
-  return unlessEnded(tap((x + width / 2) / room.width, (y + height / 2) / room.height));
+const byFinger = playWith(({ page }, way, room, { x, y, width, height }) => {
+  const button = padButton(way, room);
+  return page.touchscreen.tap(x + ((button.x + button.width / 2) / room.width) * width, y + ((button.y + button.height / 2) / room.height) * height);
 });
+
+/**
+ * On the arrows of the game, with a finger. The usual `tap` is four commands, 700 ms on a busy runner, and the firefly passes three crossings meanwhile:
+ * here only the canvas can be touched during the whole round, so that a touch is a single command. One that comes after the end does nothing.
+ */
+const play: PlayFullRound = async (round) => {
+  const { page } = round;
+  await byFinger({
+    ...round,
+    start: async () => {
+      await round.start();
+      const place = await page.evaluate(raiseShield, { selector: '.stage canvas', place: '.stage .board' });
+      if (typeof place === 'string') throw new Error(`The game cannot be touched: ${place}`);
+    },
+  });
+  const { stopped } = await page.evaluate(lowerShield);
+  if (stopped !== null) throw new Error(`A touch fell on ${stopped}, not on the canvas`);
+};
 
 /** With the arrows of the keyboard. */
 export const byKeyboard = playWith(({ page }, way) => page.keyboard.press(KEYS[way]));
