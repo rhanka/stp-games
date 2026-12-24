@@ -16,8 +16,11 @@ const FRAME = 100;
 const PACE = 80;
 /** Frames before the first gesture, for each gesture, then after the last one: the answer can be a movement. */
 const FRAMES = { before: 5, gesture: 3, after: 5 };
-/** Gestures before each comparison: a few are enough for nearly every game, and the last ones are for a game that answers in some places only. */
-const TURNS = [4, 8];
+/**
+ * Gestures before each comparison: a few are enough for nearly every game, and the last ones are for a game that answers in some places only. A gesture and
+ * its opposite are never between the same two looks: the second one can undo the first, as two arrows do on both sides of a choice. twins.unit.ts checks it.
+ */
+export const TURNS = [3, 3, 3, 3];
 /** Fewer changed pixels than this is noise. */
 const NOISE = 50;
 /** A share of the pixels: a few small shapes. */
@@ -25,10 +28,13 @@ const DRAWN = 0.005;
 
 /**
  * Runs in the page, before its own scripts. From the moment when a round draws its seed, its time stops: the frames still come and are still drawn, but they
- * all tell the same time, until `pass` lets some of them go on. The first round of the page finds no trace of another one, and the quality of its
- * picture does not depend on the speed of the runner.
+ * all tell the same time, until `pass` lets some of them go on. The first round of the page finds no trace of another one.
+ *
+ * The clock that a game measures the device with stands still too: a few microseconds go by at each reading, so that a wait on it always ends. If not, the
+ * speed of the runner is in the picture: a slow one loses quality after a dozen frames (src/gl3d/fluidMeter.ts), and a town is built in as many frames as its
+ * share of each one asks for (src/cities/city.ts). Two rounds then differ without a gesture, or a gesture seems to have done what only the runner did.
  */
-function holdTime({ frame, image }: { frame: number; image: string }) {
+export function holdTime({ frame, image }: { frame: number; image: string }) {
   try {
     localStorage.clear();
     localStorage.setItem(image, 'fluide');
@@ -37,7 +43,10 @@ function holdTime({ frame, image }: { frame: number; image: string }) {
   }
   const ask = window.requestAnimationFrame.bind(window);
   const draw = crypto.getRandomValues.bind(crypto);
+  const clock = performance.now.bind(performance);
   let time: number | null = null;
+  let device = 0;
+  performance.now = () => (time === null ? clock() : (device += 0.001));
   let rounds = 0;
   let left = 0;
   let pace = 0;
@@ -56,7 +65,7 @@ function holdTime({ frame, image }: { frame: number; image: string }) {
     if (array instanceof Uint32Array && array.length === 1) {
       rounds++;
       if (time === null) {
-        time = performance.now();
+        time = device = clock();
         ask(tick);
       }
     }
