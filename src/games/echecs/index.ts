@@ -61,7 +61,7 @@ const module: GameModule = {
       {
         id: 'decor',
         label: texts.set.label,
-        choices: [{ value: 'classique', label: texts.set.classic }, { value: 'salon', label: texts.set.real, ages: ['15'] }],
+        choices: [{ value: 'classique', label: texts.set.classic }, { value: 'salon', label: texts.set.real, ages: ['11-14', '15'] }],
         default: 'classique',
       },
       {
