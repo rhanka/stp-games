@@ -879,7 +879,7 @@ input.g-field {
 }
 
 /* The box of the game in its place, for an age whose horizon says nothing of it. */
-.g-boxed .cover {
+.g-scene .g-boxed .cover {
   position: absolute;
   bottom: 1rem;
   left: 50%;
@@ -892,7 +892,7 @@ input.g-field {
   transform: translateX(-50%);
 }
 
-.g-boxed .cover canvas {
+.g-scene .g-boxed canvas {
   position: static;
   height: 100%;
   transform: none;
