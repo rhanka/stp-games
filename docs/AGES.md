@@ -38,7 +38,7 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | Labyrinthe de lucioles | 7-10 | Facile | Four moths with their own habits, three lives | 11-14: "Difficile" is hard enough. Other characters than insects and flowers |
 | La pyramide de treize | 7 and up | Facile, Moyen, Difficile | Sums up to 13, with the jack for 11 and the queen for 12; then the choice of the right pair | |
 | Le bac endormi | 7-10 | | Its scenario states 7: about 25 minutes, one or two players. The tone of a story for children | 11-14: Avis de beau temps |
-| La mare aux nénuphars | 7 and up | Facile, Moyen, Difficile | One rule: hop, then sink a pad. Then a plan: keeping room, and guessing where the other one goes. Three rules to read, no time limit; a round lasts about 20 turns | 3-6: a player who often sinks a pad at random wins 1 easy round in 4 |
+| Les nénuphars | 7 and up | Facile, Moyen, Difficile | One rule: hop, then sink a pad. Then a plan: keeping room, and guessing where the other one goes. Three rules to read, no time limit; a round lasts about 20 turns | 3-6: a player who often sinks a pad at random wins 1 easy round in 4 |
 | Le bloc qui roule | 7 and up | The first levels | One rule, then a plan. The path goes from easy to hard | |
 | Le code des coquillages | 7 and up | Facile, Moyen, Difficile | Deduction from answers; the rules are long to read | |
 | Le dernier pion | 7 and up | The first levels | One gesture, then thinking backwards | |

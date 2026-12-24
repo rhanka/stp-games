@@ -14,7 +14,7 @@ const { MATCH, ROUNDS = '60', SEED = '1' } = process.env;
 const PAIRS: readonly (readonly [Player, Player])[] = [['enfant', 'facile'], ['enfant', 'moyen'], ['moyen', 'facile'], ['difficile', 'moyen'], ['difficile', 'difficile']];
 
 /** The document is in English, and names the games in French. */
-const titles: Readonly<Record<string, string>> = { moulin: 'Le moulin', renard: 'Le renard et les oies', mare: 'La mare aux nénuphars' };
+const titles: Readonly<Record<string, string>> = { moulin: 'Le moulin', renard: 'Le renard et les oies', mare: 'Les nénuphars' };
 
 describe.each(boardGames.map((game) => [game.id, game] as const))('%s', (id, game) => {
   it('takes every move back, and tells its moves apart', () => {
