@@ -1,0 +1,3 @@
+What changes: a new board game, Les nénuphars (The Lily Pond), for one player against the computer at three levels, or for two on one device. A frog hops to a pad next to it, then makes a pad of its choice sink for good; the frog that has nowhere to hop has lost.
+To see in the browser: open Les nénuphars, touch a pad next to the green frog, then one near the red frog: it tips, turns and goes down, and a ring spreads on the water. Annuler gives both back at once, and Indice says how many hops are left to each one.
+Saved data: a round that is left goes on by the same entry as the other board games, under the name mare. No other entry changes.

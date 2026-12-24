@@ -25,7 +25,7 @@ const WAITS = [[0, 0, 0, 0, 0.1], [0, 0, 0, 0.05, 0.3, 1, 3]] as const;
  * Chance alone does not bring these rounds to their end. Their end was read in the code; À sa place !, Dix par boîte and Écris, et hop ! play it in
  * their own tests.
  */
-const NO_END_BY_CHANCE = ['a-sa-place', 'avis-de-beau-temps', 'bac-endormi', 'bond-par-bond', 'dames', 'dix-par-boite', 'echecs', 'ecris-et-hop', 'gare-en-retard', 'jardin-des-nombres', 'le-code-des-coquillages', 'les-bassins', 'les-toits-en-vue', 'mahjong', 'moulin', 'pyramide-de-treize', 'quatre-cases-libres', 'renard', 'solitaire', 'sudoku', 'tableau-cache', 'theatre-des-ombres', 'un-chat-par-jardin'];
+const NO_END_BY_CHANCE = ['a-sa-place', 'avis-de-beau-temps', 'bac-endormi', 'bond-par-bond', 'dames', 'dix-par-boite', 'echecs', 'ecris-et-hop', 'gare-en-retard', 'jardin-des-nombres', 'le-code-des-coquillages', 'les-bassins', 'les-collines', 'les-toits-en-vue', 'mahjong', 'mare', 'moulin', 'pyramide-de-treize', 'quatre-cases-libres', 'renard', 'solitaire', 'sudoku', 'tableau-cache', 'theatre-des-ombres', 'un-chat-par-jardin'];
 
 /** The rounds of the games in 3D are long to compute, and two workers share the processor. */
 const TIME = 60_000;

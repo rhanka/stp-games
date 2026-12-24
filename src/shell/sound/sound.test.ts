@@ -33,7 +33,7 @@ function setup({ muted = false, load: loads = async () => {} } = {}) {
   const note = (name: string) => (...values: unknown[]) => { log.push([name, ...values.filter((value) => value !== undefined)].join(' ')); };
   const engine: Engine = {
     open: note('open'), setTension: () => {}, go: note('go'), rest: (cut) => note('rest')(cut ? 'cut' : 'fade'), finish: note('finish'), close: note('close'),
-    effect: note('effect'), hold: note('hold'), setVolumes: note('volumes'), voices: 0,
+    effect: note('effect'), hold: note('hold'), setVolumes: note('volumes'), setPulse: () => {}, beat: { tempo: 150, beats: 4, place: 1.5 }, voices: 0,
   };
   const context = new FakeContext();
   let cut = () => {};
@@ -77,6 +77,31 @@ it('creates nothing, loads nothing and plays nothing before a round goes', async
   expect([createContext.mock.calls.length, load.mock.calls.length]).toEqual([0, 0]);
   expect(await start()).toEqual([VOLUMES, 'open jardin', 'go']);
   expect(await told(() => sound.effect('hop', 0.1))).toEqual(['effect hop 0.1']);
+  expect(await told(() => sound.effect('hop', 0, 3))).toEqual(['effect hop 0 3']);
+});
+
+it('tells the beat only while the music can be heard', async () => {
+  const { settings, sound, context, told, start } = setup();
+  expect(sound.beat()).toBeNull();
+  await start();
+  expect(sound.beat()).toEqual({ tempo: 150, beats: 4, place: 1.5 });
+  await told(sound.rest);
+  expect(sound.beat()).toBeNull();
+  await told(sound.go);
+  expect(sound.beat()).not.toBeNull();
+  await told(() => settings.toggle('music'));
+  expect(sound.beat()).toBeNull();
+  await told(() => settings.toggle('music'));
+  expect(sound.beat()).not.toBeNull();
+  await told(sound.hide);
+  expect(sound.beat()).toBeNull();
+  sound.close();
+
+  const refused = setup();
+  refused.context.refuses = true;
+  await refused.start();
+  expect(refused.sound.beat()).toBeNull();
+  expect(context.state).toBeDefined();
 });
 
 it('creates nothing while the sound is off, and stops when another tab turns it off', async () => {

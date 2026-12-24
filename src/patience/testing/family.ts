@@ -22,7 +22,7 @@ const press2D = (game: PatienceInstance, id: ButtonId) => {
   tap(game, x + BUTTON.width / 2, y + BUTTON.height / 2);
 };
 
-export function checkPatience(patience: Patience, floor: { shortest: number; longest: number }): void {
+export function checkPatience(patience: Patience, floor: { shortest: number; longest: number; choices?: number }): void {
   const { rules, places, deals } = patience;
   const module = patienceGame(patience);
   const seeds = deals.map(seedsOf);
@@ -79,7 +79,7 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
       const mean = (list: number[]) => list.reduce((sum, value) => sum + value, 0) / list.length;
       expect(mean(lengths)).toBeGreaterThan(floor.shortest);
       expect(mean(lengths)).toBeLessThan(floor.longest);
-      expect(mean(choices)).toBeGreaterThanOrEqual(2);
+      expect(mean(choices)).toBeGreaterThanOrEqual(floor.choices ?? 2);
     });
 
     it('resist somebody who plays without a thought', () => {

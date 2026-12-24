@@ -24,6 +24,20 @@ after a deployment, close every tab of the site, or accept the update on the cat
 `?debug=images`, before the `#` too, shows a small counter at the foot of the screen, made to be photographed: pictures per second, the longest frame of the last five
 seconds, the level, then the size of the canvas and its pixels for one of the page, and that of the scene when it has fewer pixels. It counts the frames that the game draws: a round that waits draws none.
 
+## Measure the pace on a device
+
+`?mesure`, before the `#`: `https://games.sent-tech.ca/?mesure#/jeu/flipper`. It works for every game, in 3D and in 2D, and no page links to it.
+
+A small line at the foot of the screen shows the pictures of the last second, the step of the drawing and the longest gap of the last ten seconds. At the end of a round, or when the line is
+touched, one card tells the round, to be photographed or copied: the graphics card, the screen, the choices, the step and its changes, the pace, the gaps and what was running during the three
+longest ones, the work of the page, and what the measure itself costs. Nothing is kept and nothing is sent.
+
+- A gap goes from one picture to the next. A pause and a hidden page are not gaps. The wait between the last button that was pressed and the first picture of a round is one, called the opening.
+- A picture that is the same as the one before counts as well: the browser keeps it on the screen. When the context of the canvas is lost nothing is drawn, and the card says so.
+- `page` is the time when the page was at work in a gap. The rest is the graphics card, or the device. A cause that is named was running then: it is not proved to be the reason.
+- "Rules and the rest" is what a turn of the loop does beside the drawing, for each step of the rules.
+- The code is `src/ergo/meter.ts` (the page) and `src/ergo/pace.ts` (the numbers), in the file of the debugger: nobody downloads it without the word.
+
 ## Rules
 
 Lengths are judged at 360 x 640, whatever the screen, so one frame always gets one verdict.

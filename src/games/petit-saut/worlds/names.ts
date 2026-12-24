@@ -61,6 +61,16 @@ export const NAMES: Readonly<Record<WorldId, { fr: WorldNames; en: WorldNames }>
       twist: 'At the market, some stalls turn back: a ring of light shows which way they will go next.',
     },
   },
+  toits: {
+    fr: {
+      name: 'Toits et gouttières', record: 'sur les toits',
+      twist: 'Sur les toits, les enseignes s’allument au rythme de la musique : saute sur celle qui brille.',
+    },
+    en: {
+      name: 'Rooftops and gutters', record: 'on the roofs',
+      twist: 'On the roofs, the signs light on the beat of the music: hop onto the one that shines.',
+    },
+  },
   midi: {
     fr: {
       name: 'Midi pile', record: 'au désert',

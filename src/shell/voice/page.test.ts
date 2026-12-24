@@ -17,7 +17,7 @@ vi.mock('../GameCanvas', () => ({
 }));
 vi.mock('../sound/sound', () => {
   const none = () => {};
-  return { sound: { open: none, setTension: none, go: none, rest: none, finish: none, close: none, effect: none, touch: none, hide: none, lower: none } };
+  return { sound: { open: none, setTension: none, go: none, rest: none, finish: none, close: none, effect: none, touch: none, hide: none, lower: none, setPulse: none, beat: () => null } };
 });
 
 installPage();

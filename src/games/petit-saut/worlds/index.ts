@@ -6,8 +6,9 @@ import { jardin } from './jardin';
 import others from '../later';
 import type { WorldId } from './ids';
 import { midi } from './midi';
+import { toits } from './toits';
 import type { WorldData } from './world';
 
-export const WORLDS: readonly WorldData[] = [jardin, ...others, midi];
+export const WORLDS: readonly WorldData[] = [jardin, ...others, midi, toits];
 
 export const worldOf = (id: string | undefined): WorldData => WORLDS.find((world) => world.id === (id as WorldId)) ?? WORLDS[0];

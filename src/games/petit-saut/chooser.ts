@@ -471,11 +471,11 @@ export function createChooser({ data, look, texts, store, portraits, layout = UP
 const ROOF = [(TABS.width * 4.5) / 5 - 10.5, TABS.y + 16.5, (TABS.width * 4.5) / 5, TABS.y + 7, (TABS.width * 4.5) / 5 + 10.5, TABS.y + 16.5];
 
 /** The button that opens the camp, over the scene of a round that has not begun. */
-export function drawChooseButton(r: Renderer, texts: Texts, { choose }: Layout): void {
+export function drawChooseButton(r: Renderer, texts: Texts, { choose, wide }: Layout): void {
   const { text } = piecesOf(r.theme);
   const y = drawPiece(r, choose, 'ivory', false, 4, 23);
   const x = choose.x + 30;
   r.circle(x, y - 6, 6, text);
   r.rect(x - 9, y + 2, 18, 11, text, SHOULDERS);
-  r.text(texts.choose, choose.x + 50, y, 19, text, LABEL_LEFT);
+  r.text(texts.choose, choose.x + 50, y, wide ? 20 : 19, text, LABEL_LEFT); // 12 px on a phone held flat
 }

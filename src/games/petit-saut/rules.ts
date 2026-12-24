@@ -19,7 +19,7 @@
 import { randomInt } from '../../core/random';
 import { isActing, omenOf, sinceStart } from '../../core/rhythm';
 import { type Chapter, climbAt, createOutline, hasteAt, type Idea, isAbout, levelAt, nextChapter, type Outline } from './chapters';
-import { makeTrap, type Trap, type TrapKind } from './traps';
+import { flowOf, isWalled, makeTrap, type Trap, type TrapKind } from './traps';
 
 export const COLUMNS = 9;
 const LAST = COLUMNS - 1;
@@ -87,6 +87,8 @@ export interface Course {
   dives?: number;
   /** All the carts of some paths go back the way they came, at a steady rhythm. */
   turns?: number;
+  /** The traffic always goes at this speed, instead of a little faster further on: things act on the beat of the music. */
+  steady?: number;
   /** The obstacles that only this world has, in the order in which they are met. */
   traps?: readonly TrapKind[];
 }
@@ -383,6 +385,7 @@ export function carry(lane: Lane, from: number, to: number): number {
   const { trap, beat, velocity } = lane;
   let way = 0;
   if (carries(lane)) way = beat ? wayOf(lane, to) - wayOf(lane, from) : velocity * (to - from);
+  if (trap?.kind === 'gutters') return lane.kind === 'stream' ? flowOf(trap) * (to - from) : 0;
   return trap?.kind === 'gusts' ? way + (pushOf(trap, to) - pushOf(trap, from)) * trap.way : way;
 }
 
@@ -406,7 +409,7 @@ export function isStruck({ trap }: Lane, x: number, time: number, margin = 0): b
 }
 
 /** What the obstacle of the next row does right in front of the hero: it acts or is about to, a gate is open, a shadow goes by, or nothing to say. */
-export function trapAhead(world: World): 'busy' | 'open' | 'shade' | null {
+export function trapAhead(world: World): 'busy' | 'open' | 'shade' | 'lit' | null {
   const { hog, time } = world;
   const row = rowAt(world, hog.row + 1);
   if (row.kind === 'meadow' || !row.trap) return null;
@@ -417,6 +420,7 @@ export function trapAhead(world: World): 'busy' | 'open' | 'shade' | null {
   if (busy) return 'busy';
   if (trap.kind === 'gates' && trap.cells.some(({ column }) => column === x)) return 'open';
   const { items } = row;
+  if (trap.kind === 'signs') return items.some((item) => Math.abs(itemX(row, item, time) - x) <= item.size / 2 && untilDive(item, time) > trap.warn) ? 'lit' : 'busy';
   return items.some((item) => item.dive && Math.abs(itemX(row, item, time) - x) < item.size / 2 && untilDive(item, time) < DIVE.warn) ? 'busy' : null;
 }
 
@@ -425,7 +429,7 @@ export const isWall = ({ cells }: Trap, column: number) => cells.length > 0 && !
 
 /** A row of gates is a wall, but for the gates that are open. Nobody is ever caught in one: it waits for whoever stands in it. */
 const isShut = ({ trap }: Lane, column: number, time: number) =>
-  trap?.kind === 'gates' ? !trap.cells.some((cell) => cell.column === column && !isActing(trap, cell.at, time)) : trap?.kind === 'shades' && isWall(trap, column);
+  trap?.kind === 'gates' ? !trap.cells.some((cell) => cell.column === column && !isActing(trap, cell.at, time)) : isWalled(trap) && isWall(trap, column);
 
 const isClosed = (row: Row, column: number, time: number) =>
   column < 0 || column > LAST || (row.kind === 'meadow' ? row.blocks[column] !== 0 : isShut(row, column, time));
@@ -744,7 +748,7 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
   const before = rows[index - 1] as Meadow;
   const level = levelIn(world, index);
   const climb = world.mode === 'geant' ? 0 : climbAt(index, pace);
-  const haste = hasteAt(index, pace);
+  const haste = course.steady ?? hasteAt(index, pace);
   // A spring flies over one lane and lands on the meadow behind it.
   const spring = before.spring;
   const { traps = [] } = course;
@@ -763,12 +767,13 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
   const ways = starts.map((trail) => walk(before, trail));
   /** Its passages rarely fit the row before at once: it is tried again rather than another one. */
   let held: TrapKind | null = null;
-  for (let attempt = 0; attempt < (debut === 'shades' ? 90 : debut ? 30 : 8); attempt++) {
+  for (let attempt = 0; attempt < (debut === 'shades' || debut === 'gutters' || debut === 'signs' ? 90 : debut ? 30 : 8); attempt++) {
     const trap: TrapKind | null = debut ?? held ?? (spring < 0 && !gentle && world.met > 0 && random() < trapsIn(chapter) ? pick(random, traps.slice(0, world.met)) : null);
-    if (trap === 'shades') held = trap;
-    const lanes: Lane[] = trap ? makeTrap(random, trap, { pace, haste, level, gentle }) : [];
+    const alone = trap === 'shades' || trap === 'gutters';
+    if (alone) held = trap;
+    const lanes: Lane[] = trap ? makeTrap(random, trap, { pace, haste, level, gentle, far: pace === 'vif' && index > 60 }) : [];
     // An obstacle comes with one lane less, and three burning rows alone.
-    const count = trap ? (gentle || trap === 'shades' ? 0 : randomInt(random, 1 + Math.min(2, longest))) : spring < 0 ? Math.max(shortest, 1 + randomInt(random, longest + 1)) : 1;
+    const count = trap ? (gentle || alone ? 0 : randomInt(random, 1 + Math.min(2, longest))) : spring < 0 ? Math.max(shortest, 1 + randomInt(random, longest + 1)) : 1;
     let direction: 1 | -1 = random() < 0.5 ? 1 : -1;
     let kind: Lane['kind'] = random() < paths ? 'path' : 'stream';
     for (let i = 0; i < count; i++) {
@@ -786,13 +791,13 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
     });
     // Nothing stands behind a gate or a passage: there is no way aside in it.
     const { trap: last } = lanes[lanes.length - 1];
-    if (last?.kind === 'gates' || last?.kind === 'shades') for (const { column } of last.cells) (after.blocks as (Kind | 0)[])[column] = 0;
+    if (last && (last.kind === 'gates' || isWalled(last))) for (const { column } of last.cells) (after.blocks as (Kind | 0)[])[column] = 0;
     // Dressed before the check: a spring closes the way along its row.
     dress(random, after, springs, lanternsIn(chapter), spring);
     // Whoever flies in has to reach the trail of the row, or the next spring.
     if (spring >= 0 && spring !== after.spring && !entryColumns(after).includes(spring)) continue;
     // A passage that nobody can reach, or that leads nowhere: known at once, without a search that takes time on a phone.
-    const passes = (columns: readonly number[], lane: Lane) => lane.trap?.kind !== 'shades' || columns.some((column) => !isWall(lane.trap!, column));
+    const passes = (columns: readonly number[], lane: Lane) => !isWalled(lane.trap) || columns.some((column) => !isWall(lane.trap!, column));
     if (!passes(entryColumns(after), lanes[lanes.length - 1]) || !ways.every((columns) => passes(columns, lanes[0]))) continue;
     // From every part of the row before: whoever lands anywhere can go on.
     if (starts.every((trail) => findCrossing({ ...before, trail }, lanes, after))) {
@@ -974,7 +979,7 @@ function clear(world: World, reach: number, whole: boolean): number {
         blocks[column] = 0;
         toss(world, 'block', index, column, block, null);
       }
-    } else if (row.trap?.kind === 'shades') {
+    } else if (isWalled(row.trap)) {
       // Where it lands, a wall under its feet or beside them flies, whole. The carpets go on, over everybody.
       const { trap } = row;
       if (!whole || trap.cells.length === 0) continue;

@@ -122,6 +122,8 @@ export interface Scene {
   hinted: readonly number[];
   /** As for `Ground`. */
   glad: number;
+  /** As for `TileLook`, by cell; empty when no place goes away. */
+  gone: readonly number[];
   button: { focused: ButtonName | null; pressed: ButtonName | null; undo: boolean; hint: boolean };
 }
 
@@ -183,13 +185,14 @@ export function drawAround(r: Renderer, place: Place, { names, plates, lit, won,
 }
 
 /** `opacity`: that of the whole 2D view, for the piece in hand is lighter. */
-export function drawFlat(r: Renderer, { size, drawFlat: drawGround, guides, ground }: BoardGame, look: PieceLook, layout: Layout, scene: Scene, opacity: number): void {
+export function drawFlat(r: Renderer, { size, drawFlat: drawGround, guides, ground, tiles }: BoardGame, look: PieceLook, layout: Layout, scene: Scene, opacity: number): void {
   const { cell } = layout;
   const radius = look.radius * cell;
   const at = (index: number) => centreOf(size, layout, index);
   if (ground) ground.drawFlat(r, layout, scene.glad);
   else drawTable(r);
   drawGround(r, layout);
+  for (const [index, gone] of scene.gone.entries()) tiles!.drawFlat(r, at(index).x, at(index).y, cell, index, gone);
   for (const index of scene.last) {
     const { x, y } = at(index);
     r.circle(x, y, radius + 4, woodsOf(r.theme).brass, roundOf(0, 2.5));
