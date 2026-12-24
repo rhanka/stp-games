@@ -125,6 +125,8 @@ function steady(name: TableName, level: Level, frames: number) {
 
 /** Enough for a level that is only tried to be kept. */
 const FRAMES = 140;
+/** More frames than a table has models to make again, one in a frame. */
+const RENEWAL = 40;
 const LEVELS = ['high', 'medium', 'low', 'plain'] as const;
 const FLUID = () => 16;
 const SLOW = () => 30;
@@ -136,6 +138,8 @@ it.each(['treasure-island', 'alice'] as const)('draws what a fresh renderer of t
   const play = ({ begin, card, renderer }: ReturnType<typeof open>, cost: (n: number) => number) => {
     const levels: Level[] = [];
     const frame = begin();
+    /** After another cut: frames that may still have models of the last one. Each of them must bring a new model, those that are seen for the first time as well. */
+    let coming = 0;
     for (let n = 0; n < FRAMES; n++) {
       const picture = frame(cost(n));
       const level = renderer.level!;
@@ -144,7 +148,13 @@ it.each(['treasure-island', 'alice'] as const)('draws what a fresh renderer of t
         const before = levels.at(-1);
         levels.push(level);
         // The same table is made again for another cut only: high and medium share theirs.
-        if (before) expect(card.sent > 0, `${before} to ${level}`).toBe(!(before === 'high' && level === 'medium'));
+        const other = !(before === 'high' && level === 'medium');
+        if (before) expect(card.sent > 0, `${before} to ${level}`).toBe(other);
+        if (before && other) coming = RENEWAL;
+      }
+      if (coming > 0 && card.sent > 0) {
+        coming--;
+        continue;
       }
       const right = fresh[level].pictures[n];
       expect(picture.screen, `${level}, frame ${n}`).toEqual(right.screen);

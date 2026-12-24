@@ -2,15 +2,22 @@
 import type { Color } from '../../gl/types';
 import { bake } from '../../gl3d/bake';
 import type { Renderer3D } from '../../gl3d/types';
-import { apron, arcOf, flipper, frame, hex, lantern, Painter, Pen, plankRamp, PORTHOLE, shoulders, sling, slingPosts, RAD, times, TURN, wall, wireRail } from './kit';
+import { apron, arcOf, type Cut, cutOf, flipper, frame, hex, lantern, Painter, Pen, plankRamp, PORTHOLE, shoulders, sling, slingPosts, RAD, times, TURN, wall, wireRail } from './kit';
 import { bend, squash, tilt, tremble } from './motion';
 import { curve, FLIPPER, type Flipper, LANE, LANE_TOP, SIDES, type World } from './physics';
 import type { Scenery, TableView } from './scenes/types';
 
+/** Models that may still be made again in this frame, for a device that goes to another level: all of them at once would stop the picture. */
+export const again = { left: 0 };
 /** A thing that is drawn once with a pen, then shown by one call. Make it once, not in a frame. */
 export const model = (name: string, draw: (w: Pen) => void) => {
   const paint = (inner: Renderer3D) => draw(new Pen(inner));
-  return (r: Renderer3D, state?: unknown) => r.still(name, bake, paint, state);
+  let cut: Cut | undefined;
+  return (r: Renderer3D, state: unknown = '') => {
+    const now = cutOf(r.level);
+    if (cut === undefined || (cut !== now && again.left-- > 0)) cut = now;
+    r.still(name, bake, paint, `${state} ${cut}`);
+  };
 };
 /** Many of them, each under its own name. */
 export const models = <Name extends string>(draws: Readonly<Record<Name, (w: Pen) => void>>) =>
