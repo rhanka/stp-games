@@ -12,7 +12,7 @@ const WIDE = { width: 740, height: 360 };
 const spot = { x: 0, y: 0, z: 0, wayX: 0, wayZ: -1 };
 
 /** One lap seen from behind. The thumb pulls hard from one side to the other, or drives well, or drives well up to the hole and falls in it. */
-function lap(circuit: CircuitId, size: typeof TALL, calm = false, thumb: 'sways' | 'drives' | 'falls' = 'sways') {
+function lap(circuit: CircuitId, size: typeof TALL, calm = false, thumb: 'sways' | 'drives' | 'falls' = 'sways', turned?: typeof TALL) {
   const track = trackOf(circuit);
   const camera = createEyeCamera(size);
   const race = createRace({ circuit, level: 'normal', seed: 2, laps: 1, karts: [{ kart: 'lame', pilot: 'nox' }] });
@@ -24,7 +24,7 @@ function lap(circuit: CircuitId, size: typeof TALL, calm = false, thumb: 'sways'
     const [across, deep] = [0, 2].map((axis) => view[axis] * spot.x + view[axis + 4] * (spot.y + y) + view[axis + 8] * spot.z + view[axis + 12]);
     return { middle: (projection[0] * across) / -deep - projection[8], half: (projection[0] * half) / -deep };
   };
-  const told = { images: 0, out: 0, lens: 0, wet: 0, late: 0, blind: 0 };
+  const told = { images: 0, out: 0, lens: 0, wet: 0, late: 0, blind: 0, turnedOut: 0, turnedLens: 0 };
   let back = Infinity;
   while (kart.finish === null && race.time < 120) {
     const turn = Math.floor(Math.max(0, race.time) / 0.75);
@@ -38,12 +38,15 @@ function lap(circuit: CircuitId, size: typeof TALL, calm = false, thumb: 'sways'
     if (kart.wet > 0) told.wet++;
     back = wet && kart.wet <= 0 ? 0 : back + 1 / 60;
     followKart(eye, track, kart, race.events, 0, 1 / 60);
-    camera.look(eye, track, size.width / size.height, calm);
+    const shown = turned && told.images >= 900 ? turned : size;
+    if (turned && told.images === 900) camera.fit(shown);
+    camera.look(eye, track, shown.width / shown.height, calm);
     const { middle, half } = seen(kart);
     const out = Math.abs(middle) + half > 1;
     told.images++;
     told.lens = Math.max(told.lens, Math.abs(camera.views[0].projection[8]));
     if (out) told.out++;
+    if (told.images > 900) [told.turnedOut, told.turnedLens] = [told.turnedOut + (out ? 1 : 0), Math.max(told.turnedLens, Math.abs(camera.views[0].projection[8]))];
     if (out && back > 0.25 && back < 1) told.late++;
     // The road ahead.
     if (Math.abs(seen({ s: kart.s + 30, d: 0, y: 0 }).middle) > 1) told.blind++;
@@ -51,7 +54,7 @@ function lap(circuit: CircuitId, size: typeof TALL, calm = false, thumb: 'sways'
   return { ...told, camera, eye, track, kart };
 }
 
-describe.each(['paris', 'plage', 'jungle', 'ville'] as const)('the lens: %s', (circuit) => {
+describe.each(['paris', 'paris1900', 'plage', 'jungle', 'ville'] as const)('the lens: %s', (circuit) => {
   it('keeps the machine on a tall screen, whatever the thumb does', () => {
     const { images, out, lens } = lap(circuit, TALL);
     expect(images).toBeGreaterThan(1000);
@@ -73,7 +76,15 @@ describe.each(['paris', 'plage', 'jungle', 'ville'] as const)('the lens: %s', (c
   });
 
   it('is in the middle again for the podium, as soon as the eye is another one', () => {
-    const { camera, eye, track, kart } = lap(circuit, TALL);
+    const { camera, eye, track, kart, lens } = lap(circuit, TALL);
+    expect(lens).toBeGreaterThan(0.1);
+    // The race ends with the machine at the edge: the lens is on its side.
+    for (let image = 0; image < 60; image++) {
+      followKart(eye, track, { ...kart, d: 6, slide: 1 }, [], 0, 1 / 60);
+      Object.assign(eye, { d: 0, heading: 0 });
+      camera.look(eye, track, TALL.width / TALL.height, false);
+    }
+    expect(Math.abs(camera.views[0].projection[8])).toBeGreaterThan(0.1);
     Object.assign(eye, createEye(), { own: 6 });
     followKart(eye, track, { ...kart, d: 0, y: 0, vs: 0, vd: 0, slide: 0, boost: 0, air: false }, [], 0, 0);
     for (let image = 0; image < 3; image++) {
@@ -94,5 +105,23 @@ describe.each(['plage', 'jungle'] as const)('back from the water: %s', (circuit)
     const { wet, lens } = lap(circuit, WIDE, false, 'falls');
     expect(wet).toBeGreaterThan(20);
     expect(lens).toBe(0);
+  });
+});
+
+describe('the lens of a screen of any shape', () => {
+  // From a tall phone to a wide one, by the shapes of tablets and of a window.
+  it.each([[360, 750], [360, 640], [412, 620], [600, 800], [800, 800], [900, 760], [1000, 780], [1024, 768], [1280, 800], [738, 360]])('keeps the machine, and leaves the lens still where it is wide: %i x %i', (width, height) => {
+    const { images, out, lens } = lap('paris', { width, height });
+    expect(out / images).toBeLessThan(0.02);
+    if (width / height >= 1.3) expect(lens).toBe(0);
+  });
+
+  it('follows a tablet that one turns in the middle of a race, both ways', () => {
+    const [TABLET, FLAT] = [{ width: 800, height: 1232 }, { width: 1280, height: 752 }];
+    const flat = lap('paris', TABLET, false, 'sways', FLAT);
+    expect(flat.turnedLens).toBeLessThan(0.001); // it comes back to the middle, smoothly
+    expect(flat.turnedOut).toBe(0);
+    const tall = lap('paris', FLAT, false, 'sways', TABLET);
+    expect(tall.turnedOut / tall.images).toBeLessThan(0.02);
   });
 });

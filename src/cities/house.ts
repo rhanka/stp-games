@@ -21,6 +21,8 @@ export interface Front {
   readonly plain: boolean;
   /** Built after the year of the theme: a house of the time takes its place. */
   readonly old: boolean;
+  /** Metres of roof that its end shows to who comes: none where the next side has a roof of its own, or it hangs in the sky behind a narrow house. */
+  readonly end: number;
 }
 
 const WHITE = hex(0xffffff);
@@ -91,6 +93,11 @@ export function facade(site: Site, front: Front): void {
       if (cut) {
         stone();
         jamb(dim(wall, 0.93), along > 0 ? u1 : u0, w0, w1, deep, 0);
+        // By day one would see the sky between the wall and the glass, when the eye looks back: before the start and on the podium.
+        if (!theme.night && detail > 2) {
+          const u = along > 0 ? u0 : u1;
+          m.face(dim(wall, 0.93), [-back[0], 0, -back[2]], at(u, w0, deep), at(u, w1, deep), at(u, w1, 0), at(u, w0, 0));
+        }
         under(dim(wall, 0.9), u0, u1, w1, deep, 0);
       } else if (!theme.night && detail > 0) {
         stone();
@@ -223,13 +230,13 @@ export function facade(site: Site, front: Front): void {
 export function roof({ m, theme, detail }: Site, front: Front): void {
   const { roof: { high: rise, inset, material, paints }, house, lit, trim } = theme;
   const { long, out, back, at } = frameOf(front);
-  const { id, along, high } = front;
+  const { id, along, high, end: deep } = front;
   const paint = pick(paints, chance(id, 7));
   m.base = at(long / 2, high);
   m.use(material, 0, id % 5);
   m.face(paint, [out[0], 0.4, out[2]], at(0, high), at(long, high), at(long, high + rise, -inset), at(0, high + rise, -inset));
   const end = along > 0 ? 0 : long;
-  m.face(paint, back, at(end, high), at(end, high + rise, -inset), at(end, high + rise, -inset - 7), at(end, high, -7));
+  if (deep > 0) m.face(paint, back, at(end, high), at(end, high + rise, -inset), at(end, high + rise, -inset - deep), at(end, high, -deep));
   const bays = Math.max(1, Math.round(long / house.bay));
   const wide = Math.min(house.window[0], (long / bays) * 0.6);
   const tall = rise * 0.62;

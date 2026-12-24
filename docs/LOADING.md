@@ -151,8 +151,8 @@ list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>`
 | When | What |
 | --- | --- |
 | After the first display | the picture of the week, the shelf, the boxes near the screen (`loading="lazy"`), in the light of the moment |
-| At the start of a game | its place, the shadows and the three characters: 28 to 42 kB |
-| At the install of the worker | all of them, for both lights, with the rest of the version: 387 kB. The device can change its light without a connection |
+| At the start of a game | its place, the shadows and the three characters: 24 to 35 kB |
+| At the install of the worker | all of them, for both lights, with the rest of the version: 338 kB. The device can change its light without a connection |
 
 They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script
