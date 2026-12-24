@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { isActing, omenOf } from '../../core/rhythm';
-import { STEP } from '../../core/testing';
+import type { GameContext, GameInstance } from '../../core/contract';
+import { advance, createTestContext, press, STEP } from '../../core/testing';
+import { createRecordingRenderer3D } from '../../gl3d/testing';
 import {
   carry, COLUMNS, createWorld, cycleOf, ensureRows, HOP_TIME, hopTarget, isStruck, itemX, type Lane, logAt, type Meadow, requestHop, type Row, stepWorld, trapAhead, type World,
 } from './rules';
-import { landingAt, leapAt, makeTrap, spotAt, tumbleAt, type TrapKind } from './traps';
+import { createStage } from './stage';
+import { createView3D } from './view3d';
+import { landingAt, leapAt, makeTrap, slabAt, spotAt, tumbleAt, type TrapKind } from './traps';
 import { en, fr } from './texts';
-import { WORLDS } from './worlds';
+import game from './index';
+import { progress } from './progress';
+import { module } from './testing';
+import { worldOf as dataOf, WORLDS } from './worlds';
 
+const { meta } = game;
 const PACES = ['calme', 'vif'] as const;
 const KINDS = WORLDS.flatMap(({ course }) => course.traps ?? []);
 const free: Meadow = { kind: 'meadow', trail: 4, blocks: Array<0>(COLUMNS).fill(0), ice: false, spring: -1, lantern: -1 };
@@ -28,7 +36,7 @@ describe('the obstacles of each world', () => {
   it.each(WORLDS.map((data) => [data.id, data] as const))('come alone and slowly before row 25, then often, and are named in both languages: %s', (_, { course, texts, traps }) => {
     expect([2, 3]).toContain(course.traps!.length);
     for (const kind of course.traps!) for (const words of [texts.fr, texts.en]) expect(words.traps[kind]!.length, words.traps[kind]).toBeLessThanOrEqual(38);
-    for (const kind of course.traps!) expect(Boolean(traps[kind]), kind).toBe(kind !== 'waves' && kind !== 'gusts');
+    for (const kind of course.traps!) expect(Boolean(traps[kind]), kind).toBe(!['waves', 'gusts', 'gutters'].includes(kind));
     const times = new Map<string, number>();
     for (const pace of PACES) {
       for (let seed = 1; seed <= 60; seed++) {
@@ -38,7 +46,7 @@ describe('the obstacles of each world', () => {
         for (const kind of course.traps!) {
           const at = kinds.indexOf(kind);
           expect(at, `${kind}, ${pace}, seed ${seed}`).toBeGreaterThan(0);
-          expect(at, `${kind}, ${pace}, seed ${seed}`).toBeLessThan(course.traps!.indexOf(kind) < 2 ? 25 : 32);
+          expect(at, `${kind}, ${pace}, seed ${seed}`).toBeLessThan(course.traps!.indexOf(kind) < 2 ? (course.steady ? 27 : 25) : 32);
           expect(world.rows[at - 1].kind).toBe('meadow');
           const end = world.rows.findIndex((row, i) => i > at && row.kind === 'meadow');
           expect(kinds.slice(at, end).every((other) => other === kind)).toBe(true);
@@ -46,12 +54,13 @@ describe('the obstacles of each world', () => {
         }
       }
     }
+    // On the roofs, the gutter takes three rows and the signs come after it: two rows later.
     // Again and again after that: each of them about every forty rows.
     for (const [kind, all] of times) expect(all / 120, kind).toBeGreaterThan(5);
   });
 
-  it('are thirteen, all different, and never in the minute of a giant', () => {
-    expect(new Set(KINDS).size).toBe(13);
+  it('are sixteen, all different, and never in the minute of a giant', () => {
+    expect(new Set(KINDS).size).toBe(16);
     const world = createWorld(createRandom(3), 'vif', WORLDS[0].course, 'geant');
     ensureRows(world, 200);
     expect(world.rows.some((row) => row.kind !== 'meadow' && row.trap)).toBe(false);
@@ -189,6 +198,112 @@ it('says when the way in front of the hero closes, and when a gate is open', () 
   crossing.time = dive!.at + dive!.period - dive!.under! - 0.5;
   expect(trapAhead(crossing)).toBe('busy');
   for (const { trapNow } of [fr, en]) for (const text of Object.values(trapNow)) expect(text.length).toBeLessThanOrEqual(38);
+});
+
+describe('on the roofs', () => {
+  const on = (lane: Lane, x: number, time: number) => {
+    const world = worldWith(lane);
+    Object.assign(world, { time });
+    Object.assign(world.hog, { row: 1, x });
+    return world;
+  };
+  const { course, tempo } = WORLDS.find(({ id }) => id === 'toits')!;
+  const signs = (pace: (typeof PACES)[number], seed = 1) => makeTrap(createRandom(seed), 'signs', { pace, haste: course.steady!, level: 1, gentle: false });
+
+  it('lights its signs on the beats of the music, two at a time, and only those carry', () => {
+    for (const pace of PACES) {
+      for (let seed = 1; seed <= 10; seed++) {
+        for (const lane of signs(pace, seed)) {
+          const beats = (seconds: number) => (seconds * tempo!) / 60;
+          expect(beats(cycleOf(lane))).toBeCloseTo(64, 9);
+          for (const { dive } of lane.items) {
+            for (const seconds of [dive!.at, dive!.period, dive!.under!, lane.trap!.warn]) expect(beats(seconds)).toBeCloseTo(Math.round(beats(seconds)), 9);
+            expect(slabAt(lane.trap!, { dive }, dive!.at + 0.01)).toEqual({ lit: 1, soon: 0 });
+            expect(slabAt(lane.trap!, { dive }, dive!.at - 0.01).lit).toBe(0);
+            expect(slabAt(lane.trap!, { dive }, dive!.at - 0.01).soon).toBeGreaterThan(0.9);
+          }
+          for (let time = 0.05; time < 12; time += 0.1) {
+            const lit = lane.items.filter((item) => slabAt(lane.trap!, item, time).lit > 0);
+            expect(lit).toHaveLength(2);
+            for (const item of lane.items) expect(logAt(lane, item.at - 3, time) === item).toBe(lit.includes(item));
+          }
+        }
+      }
+    }
+  });
+
+  it('says when the sign in front is lit, and lets the hero fall when it goes out', () => {
+    const [lane] = signs('calme');
+    const [{ at, dive }] = lane.items;
+    const world = worldWith(lane);
+    world.hog.x = at - 3;
+    world.time = dive!.at + 0.1;
+    expect(trapAhead(world)).toBe('lit');
+    world.time = dive!.at - 0.3;
+    expect(trapAhead(world)).toBe('busy');
+    const stays = on(lane, at - 3, dive!.at + 0.1);
+    run(stays, dive!.period - dive!.under! - 0.3);
+    expect(stays.end).toBeNull();
+    run(stays, 0.4);
+    expect(stays.end?.cause).toBe('water');
+  });
+
+  it('carries the hero along the gutter, and lets it go by the passage before the end', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const lanes = lanesOf('gutters', seed);
+      const [first, gutter, last] = lanes;
+      const { way, hot } = gutter.trap!;
+      const [{ column }] = first.trap!.cells;
+      const world = worldWith(...lanes);
+      Object.assign(world.hog, { row: 2, x: column });
+      run(world, hot * 2);
+      expect(world.hog.x).toBeCloseTo(column + 2 * way, 1);
+      expect(hopTarget(last, column, 'up', 0)).toBeNull();
+      expect(requestHop(world, 'up')).toBe('started');
+      run(world, 0.4);
+      expect([world.end, world.hog.row]).toEqual([null, 3]);
+      const falls = worldWith(...lanes);
+      Object.assign(falls.hog, { row: 2, x: column });
+      run(falls, hot * 5);
+      expect(falls.end?.cause).toBe('water');
+      // The walls carry nobody.
+      expect(carry(first, 0, 5)).toBe(0);
+    }
+  });
+
+  it('plays the same round with the music, without it, and whatever beat is heard', () => {
+    const play = (beat?: GameContext['beat']) => {
+      progress.erase();
+      progress.introduced = true;
+      const game = module.create({ ...createTestContext({ seed: 5, meta, options: { monde: 'toits', rythme: 'vif' } }), part: dataOf('toits'), beat });
+      const r3 = createRecordingRenderer3D(meta.view);
+      const told = [];
+      for (let i = 0; i < 60; i++) {
+        press(game, (['up', 'up', 'right', 'up', 'left'] as const)[i % 5]);
+        advance(game, 0.37);
+        r3.record(game);
+        told.push([game.status.value, game.score!.value, game.outcome.value, game.pulse?.now()]);
+      }
+      return told;
+    };
+    const silent = play();
+    expect(play(() => null)).toEqual(silent);
+    let place = 0;
+    expect(play(() => ({ tempo: 90, beats: 4, place: (place += 0.7) % 4 }))).toEqual(silent);
+  });
+});
+
+it('grows its lit signs with the beat that is heard, and never with reduced motion', () => {
+  const data = dataOf('toits');
+  const drawn = (reducedMotion: boolean, pulse: number) => {
+    const world = createWorld(createRandom(1), 'calme', data.course);
+    const [lane] = makeTrap(createRandom(1), 'signs', { pace: 'calme', haste: data.course.steady!, level: 0, gentle: true });
+    world.rows[1] = lane;
+    const view = createView3D(world, { data, look: 'doux', hero: 'herisson', hat: null, trail: () => null, stage: createStage(world, () => 'herisson'), texts: fr, record: 0, pulse: () => pulse });
+    return createRecordingRenderer3D({ ...meta.view, reducedMotion }).record({ render3d: view.draw } as unknown as GameInstance).shapes('box');
+  };
+  expect(drawn(true, 1)).toEqual(drawn(true, 0));
+  expect(drawn(false, 1)).not.toEqual(drawn(false, 0));
 });
 
 describe('at high noon', () => {

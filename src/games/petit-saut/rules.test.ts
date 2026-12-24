@@ -448,8 +448,8 @@ describe('game instance', () => {
         seen.add(special);
         expect(game.status.value, `${id}, seed ${seed}`).toBe(special ? ahead.special : ahead[first.kind]);
       }
-      // The garden throws, and high noon has a third obstacle instead.
-      expect(seen.has(true)).toBe(id !== 'jardin' && id !== 'midi');
+      // The garden throws, and the last two have a third obstacle instead.
+      expect(seen.has(true)).toBe(!['jardin', 'midi', 'toits'].includes(id));
     }
   });
 
