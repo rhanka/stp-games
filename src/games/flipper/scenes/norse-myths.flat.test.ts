@@ -5,6 +5,7 @@ import { RecordingRenderer3D } from '../../../gl3d/testing';
 import type { Brush, FlatView } from '../flat';
 import { hex } from '../kit';
 import { ORIGIN, UNIT } from '../place';
+import { riding } from '../rules';
 import table from '../tables/norse-myths';
 import { flatView, solidView } from '../testing/parts';
 import { placed } from '../testing/space';
@@ -87,6 +88,30 @@ it('carves its bridge in seven colours, brighter once the runes are struck', () 
   expect(same(GOLD, hex('d3a94a'))).toBe(true);
 });
 
+it('draws the gate of the bridge over the ball that comes down, and up before it is there', () => {
+  let flat!: View2D;
+  const r = createRecordingRenderer({ ...size, reducedMotion: false });
+  let seen = 0;
+  tell(table, (round) => (flat = flatView(round), { ...solidView(round), see: () => flat.see(), update: (dt) => flat.update(dt) }), (_view, _at, { sim }) => {
+    const q = riding(sim, 'bifrost');
+    if (!q || q.z < 5 || q.z + q.r < 7.24) return;
+    seen++;
+    r.reset();
+    flat.render(r, null);
+    const at = (x: number, z: number) => [ORIGIN.x + x * UNIT, ORIGIN.y + z * UNIT];
+    const boards = r.calls.flatMap(({ method, args }, i) => (method === 'line' && same(args[5] as Color, hex('7a3a24')) && Math.abs(args[1] - at(0, 7.32)[1]) < 1e-3 ? [{ i, long: Math.abs(args[3] - args[1]) / UNIT }] : []));
+    const [bx, bz] = at(q.x, q.z);
+    const ball = r.calls.findLastIndex(({ method, args }) => method === 'circle' && Math.hypot(args[0] - bx, args[1] - bz) < 0.2 * UNIT);
+    expect(ball).toBeGreaterThan(0);
+    expect(boards).toHaveLength(3);
+    for (const { i, long } of boards) {
+      expect(i).toBeGreaterThan(ball);
+      expect(long).toBeLessThan(0.05);
+    }
+  });
+  expect(seen).toBeGreaterThan(5);
+});
+
 it('makes no colour and no shape in a frame', () => {
   const look = norseMythsFlat();
   const ink = hex('000000');
@@ -98,6 +123,7 @@ it('makes no colour and no shape in a frame', () => {
       look.behind!(b, view);
       look.ground!(b);
       look.things!(b, view);
+      look.roofs!(b, view);
     }), `step ${step}`).toEqual([]);
   }
 });

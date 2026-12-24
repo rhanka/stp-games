@@ -12,7 +12,7 @@ import { arcOf, clamp, cutOf, dice, eyes, hex, hourOf, lerp, moodsOf, Painter, t
 import { arch, hour, left, smooth, squash, stands, tilt } from '../motion';
 import { curve, type World } from '../physics';
 import type { Place } from '../tables/types';
-import { colored, COILS, flash, gallops, GLOBES, heaves, howls, lit, RAINBOW, RUNES, shines, SKIES, stride, WORLDS } from './norse-myths.journey';
+import { colored, COILS, flash, gallops, GLOBES, heaves, howls, lifts, lit, RAINBOW, RUNES, shines, SKIES, stride, WORLDS } from './norse-myths.journey';
 import { BARK, DEEP, figure, type FigureName, GOLD, GREEN, ice, ICE, interlace, IRON, LIGHTS, limb, NIGHT, RED, sign, SNOW, STONE, world as globe } from './norse-myths.paint';
 import type { Scenery } from './types';
 
@@ -463,9 +463,8 @@ export function norseMyths(world: World): Scenery {
       r.glow(shines(view) * (view.riding('bifrost') ? 1.5 : 1));
       show.bridge(r, bright);
       r.pop();
-      // Its gate goes up, then down.
-      const passed = view.age('bifrost');
-      stand(r, show.gate, -3.38, 0.03 + 0.78 * smooth(4 * left(passed, 1) * Math.min(1, 6 * passed)), 7.32);
+      // Its gate goes up before the ball, then down.
+      stand(r, show.gate, -3.38, 0.03 + 0.78 * lifts(view), 7.32);
 
       const rung = view.age('anvil');
       stand(r, show.anvil, ANVIL[0], -0.08 * arch(rung / 0.2), ANVIL[1], 0.7, 0, 0, 0.92, 0.7 * left(rung, 0.35));

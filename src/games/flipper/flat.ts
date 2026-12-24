@@ -118,6 +118,8 @@ export interface FlatTable {
   ground?(b: Brush): void;
   /** Over the parts, under the ball. */
   things?(b: Brush, view: FlatView): void;
+  /** Over the ball that comes down a ramp. */
+  roofs?(b: Brush, view: FlatView): void;
 }
 
 /** For a table that nobody has drawn yet; the others change what they need. */

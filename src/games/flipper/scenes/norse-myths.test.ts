@@ -203,8 +203,30 @@ it('never lets a ball that rolls on the floor go through the bridge where it com
   expect(through).toBe(0);
 });
 
+it('has its gate up whenever the ball of the bridge goes through it, and down the rest of the time', () => {
+  const { sim, view, step } = open();
+  const scene = openScene();
+  let [below, down] = [0, 0];
+  for (let i = 0; i < 9000; i++) {
+    if (i % 120 === 0) sim.launch(1);
+    for (const side of [-1, 1] as const) sim.hold(side, (i + 13 * side + 900) % 50 < 12);
+    step();
+    const near = sim.balls.find(({ live, x, z, r }) => live && x < -2.8 && Math.abs(z - 7.32) < r + 0.06);
+    if (!near && i % 60) continue;
+    const foot = placed(view, scene).gate[0][7] + 0.01;
+    // A ball that comes from the bridge: the others stop at the target before the gate.
+    if (near && (near.rail || near.z < 7.32 + near.r)) {
+      if (!near.rail && foot < 0.5) continue;
+      below++;
+      expect(foot, `${near.z}`).toBeGreaterThan(near.y + near.r);
+    } else if (foot < 0.1) down++;
+  }
+  expect(below).toBeGreaterThan(10);
+  expect(down).toBeGreaterThan(50);
+});
+
 it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {
-  const { over, places, wrong } = crossed(table, level, (x, z) => (x < -2.6 && z > 6.9 && z < 7.8) || (x < -1.3 && z > 9.2 && z < 10.4)); // the gate goes up before the ball, the hammer comes to it
+  const { over, places, wrong } = crossed(table, level, (x, z, since) => (since < 0.8 && x < -2.6 && z > 6.9 && z < 7.8) || (x < -1.3 && z > 9.2 && z < 10.4)); // the gate goes up before the ball, the hammer comes to it
   expect(over).toBe(false);
   expect(places).toBeGreaterThan(400);
   expect(wrong).toEqual([]);

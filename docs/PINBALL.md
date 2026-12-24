@@ -947,7 +947,7 @@ for 120 ms.
 | Step | Français | English |
 | --- | --- | --- |
 | 1 `hammer` | **Le marteau de Thor.** Le troisième flipper est un marteau : les runes ! *Les runes brillent. L’arc-en-ciel se lève.* | **Thor’s hammer.** The third flipper is a hammer: strike the runes! *The runes glow. The rainbow rises.* |
-| 2 `rainbow` | **Le pont arc-en-ciel.** Passe le pont et suis Sleipnir, à huit pattes. *La mer se soulève : quelque chose s’y retourne…* | **The rainbow bridge.** Cross the bridge, then follow eight-legged Sleipnir. *The sea heaves: something turns over in it…* |
+| 2 `rainbow` | **Le pont arc-en-ciel.** Traverse le pont. Suis aussi Sleipnir, à huit pattes. *La mer se soulève : quelque chose s’y retourne…* | **The rainbow bridge.** Cross the bridge. Follow eight-legged Sleipnir too. *The sea heaves: something turns over in it…* |
 | 3 `serpent` | **Le serpent du monde.** Repousse ses anneaux dans la mer. *Il replonge. L’hiver vient, et un loup avec lui.* | **The world serpent.** Push its coils back into the sea. *It dives. Winter comes, and a wolf with it.* |
 | 4 `ash` | **Le puits sous le frêne.** Sème le loup, puis bois au puits. *Qui boit au puits connaît les neuf mondes.* | **The well under the ash.** Outrun the wolf, then drink at the well. *Who drinks at the well knows the nine worlds.* |
 
@@ -989,7 +989,7 @@ green lights of the north, a pink morning for the bridge, a storm for the serpen
 | Step | What carries the story |
 | --- | --- |
 | 1 | Three rune stones with a hammer, a horse and a wave. A stone that is struck lies down, its picture stays on the ice, and lightning falls behind the table |
-| 2 | The bridge of frosted glass gets its seven colours one after the other. Its gate goes up when a ball comes down. Sleipnir gallops behind the hills on eight legs, nearer when the ball has followed him |
+| 2 | The bridge of frosted glass gets its seven colours one after the other. Its gate goes up before the ball that comes down. Sleipnir gallops behind the hills on eight legs, nearer when the ball has followed him |
 | 3 | Six coils rise around the table and two through the ice, the head of the serpent watches from the far end. A coil that is hit bends back and sinks |
 | 4 | Snow falls, a wolf stands on the left with two amber eyes and throws his head back when the ball passes. The well glows more, and more again when the ball drinks |
 

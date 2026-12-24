@@ -8,7 +8,7 @@ import { hex, times } from '../kit';
 import { arch, hour, left, smooth, stands } from '../motion';
 import table from '../tables/norse-myths';
 import type { Place } from '../tables/types';
-import { colored, COILS, flash, gallops, GLOBES, heaves, howls, lit, RAINBOW, RUNES, shines, SKIES, stride, WORLDS } from './norse-myths.journey';
+import { colored, COILS, flash, gallops, GLOBES, heaves, howls, lifts, lit, RAINBOW, RUNES, shines, SKIES, stride, WORLDS } from './norse-myths.journey';
 import { BARK, DEEP, type FigureName, GOLD, GREEN, ice, ICE, IRON, limb, NIGHT, paint, RED, sign, SNOW, STONE, taper, world } from './norse-myths.paint';
 
 const [FROST, GLASS, BLUE, FUR, EMBER, WATER, LEATHER, SIGNS] = ['bfe0ea', '6fa3ba', '4fa8ff', 'd9d2c6', 'ff8a2a', '163245', '7a3a24', '0f6f96'].map(hex);
@@ -167,9 +167,7 @@ export function norseMythsFlat(): FlatTable {
         b.line(ax - push, az - push, bx - push, bz - push, 0.34, GREEN);
         for (let k = 1; k < 5; k++) b.disc(ax + (bx - ax) * k * 0.2 - push, az + (bz - az) * k * 0.2 - push, 0.09, GOLD);
       }
-      // The gate of the bridge, the anvil and its embers, the goat that lowers its horns.
-      const lift = smooth(4 * left(view.age('bifrost'), 1));
-      for (let i = 0; i < 5; i++) b.line(-3.8 + i * 0.21, 7.32, -3.8 + i * 0.21, 7.58 - 0.24 * lift, 0.17, i % 2 ? BARK : LEATHER);
+      // The anvil and its embers, the goat that lowers its horns.
       b.disc(-4.55, 11.95, 0.4, BARK);
       b.line(-4.85, 12.1, -4.3, 11.7, 0.36, IRON);
       for (let i = 0; i < 4; i++) b.disc(-4.75 + i * 0.12, 11.35 + 0.07 * (i % 2), 0.09 + 0.04 * left(view.age('anvil'), 0.4), EMBER);
@@ -181,6 +179,13 @@ export function norseMythsFlat(): FlatTable {
         b.line(gx + s * 0.12, gz - 0.12, gx + s * 0.34, gz - 0.3, 0.1, GOLD);
         b.disc(gx + s * 0.1, gz, 0.045, NIGHT);
       }
+    },
+    // The gate of the bridge, under its beam: once up, only their edge is seen from above, and the ball goes under them.
+    roofs(b, view) {
+      b.line(-3.95, 7.3, -2.81, 7.3, 0.34, NIGHT);
+      b.line(-3.95, 7.3, -2.81, 7.3, 0.22, IRON);
+      const foot = 7.58 - 0.24 * lifts(view);
+      for (let i = 0; i < 5; i++) b.line(-3.8 + i * 0.21, 7.32, -3.8 + i * 0.21, foot, 0.17, i % 2 ? BARK : LEATHER);
     },
   };
 }

@@ -4,7 +4,7 @@ import { hour, left, smooth } from '../motion';
 import type { Place } from '../tables/types';
 import type { TableView } from './types';
 
-export type Saga = Pick<TableView, 'time' | 'step' | 'since' | 'told' | 'age'>;
+export type Saga = Pick<TableView, 'time' | 'step' | 'since' | 'told' | 'age' | 'riding'>;
 
 /** The nine worlds, in the branches and the roots of the ash that is carved in the ice: x and z. */
 export const WORLDS: readonly Place[] = [[-1.7, 17], [0.9, 17], [-1.5, 15.2], [0.7, 15.2], [-2.7, 12.1], [1.9, 12.4], [-2, 10], [1.1, 10.1], [-0.4, 8.3]];
@@ -36,6 +36,11 @@ export const howls = (view: Saga) => left(view.age('wolf'), 1.6);
 /** The colours of the rainbow light up after the first step, one after the other: how many of the seven. All of them shine once more when a ball has crossed. */
 export const colored = (view: Saga) => Math.floor(7 * smooth(hour(view) * 1.2) + 1e-6);
 export const shines = (view: Saga) => 0.12 + 0.5 * left(view.age('bifrost'), 1.2);
+/** How far the gate at the foot of the bridge is up, from 0 to 1: before the ball comes, until it has gone. */
+export function lifts(view: Saga) {
+  const ball = view.riding('bifrost');
+  return Math.max(ball ? smooth((ball.s - ball.rail!.len + 2.4) / 1.2) : 0, smooth(4 * left(view.age('bifrost'), 1)));
+}
 
 /** The seven colours, from the outside. */
 export const RAINBOW = ['d9534f', 'e8894a', 'f2cf5b', '62b36b', '4aa3b8', '4a6fc0', '8a5bb0'] as const;

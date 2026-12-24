@@ -452,6 +452,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
       rails();
       if (sim.balls.some((q) => q.floor === 1 && !q.rail)) upperFloor();
       for (const q of sim.balls) if (q.rail) ball(q.x, q.z, q.r * (1 + 0.06 * q.y));
+      look.roofs?.(b, view);
       if (!still) for (const { x, z, age } of rings) b.disc(x, z, 0.4 + 2 * (age / REACHED), withAlpha(DONE, 0.9 * (1 - age / REACHED)), 0.14);
     },
   };
