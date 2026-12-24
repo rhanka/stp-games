@@ -133,6 +133,30 @@ it('says that a small game needs a connection, and opens it when the connection 
   await until(() => expect(one('button', 'Jouer')).toBeDefined());
 });
 
+it('asks again for a small game whose attempt began without the connection, once for each return, and not for one that has come', async () => {
+  const fails: (() => void)[] = [];
+  fetch.mockImplementation(() => new Promise((_, reject) => fails.push(() => reject(new TypeError('Failed to fetch')))));
+  const back = () => act(() => { window.dispatchEvent(new Event('online')); });
+  await open('petit');
+  await until(() => expect(fails).toHaveLength(1));
+  await back();
+  await back(); // the connection comes and goes
+  await act(async () => fails[0]());
+  await until(() => expect(fails).toHaveLength(2));
+  await act(async () => fails[1]());
+  await until(() => expect(one('p', fr.notHere).getAttribute('role')).toBe('alert'));
+  expect(fails).toHaveLength(2); // no loop on a server that is away
+  let answer = () => {};
+  fetch.mockClear().mockImplementation((url) => new Promise((resolve) => { answer = () => resolve(served(url)); }));
+  await press(fr.retry);
+  await until(() => expect(fetch).toHaveBeenCalledOnce());
+  await back();
+  await act(async () => answer());
+  await until(() => expect(one('button', 'Jouer')).toBeDefined());
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(loadGame).toHaveBeenCalledOnce();
+});
+
 it('shows the size of a large game before anything is downloaded, then its progress, a stop and the rest', async () => {
   await open('grand');
   const button = plain(fr.download(2_000_005));
@@ -291,6 +315,21 @@ it('tries a part again when the connection is back', async () => {
   fetch.mockImplementation(async (url) => served(url));
   await act(() => { window.dispatchEvent(new Event('online')); });
   await until(() => expect(canPlay()).toBe(true));
+});
+
+it('asks again for a part whose attempt began without the connection and fails once it is back', async () => {
+  loadGame.mockResolvedValue(withStories);
+  await open('petit');
+  await until(() => expect(canPlay()).toBe(true));
+  let fail = () => {};
+  fetch.mockImplementationOnce(() => new Promise((_, reject) => { fail = () => reject(new TypeError('Failed to fetch')); }));
+  fetch.mockClear();
+  await pick('Deux');
+  await until(() => expect(fetch).toHaveBeenCalledOnce());
+  await act(() => { window.dispatchEvent(new Event('online')); });
+  await act(async () => fail());
+  await until(() => expect(canPlay()).toBe(true));
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 it('shows what the player has done with each part, level by level, and which one needs a connection', async () => {
