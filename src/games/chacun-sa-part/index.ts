@@ -11,7 +11,8 @@ import { outlineOf, placesOf, rectOf, same, slotRect, type Target, targetAt, tar
 import {
   createRound, cut, type Fraction, give, giveAll, helpOf, isDone, isWon, KNIVES, type Level, LEVELS, marksOf, type Page, pageOf, type Piece, samePiece, serve, start, type State, takeBack, undo, WHOLE, write,
 } from './rules';
-import { advanceBody, arrange, BLADE, CALL, chosenOf, GLAD, land, LOOK, type Shown, widthOf, writes } from './scene';
+import { advanceBody, arrange, BLADE, CALL, chosenOf, GLAD, land, LOOK, type Shown, tallOf, topOf, widthOf, writes } from './scene';
+import { sideOf } from './tart';
 import { said, type Texts, texts } from './texts';
 import { createOver, createView2D } from './view';
 import { createView3D } from './view3d';
@@ -165,7 +166,7 @@ function create(ctx: GameContext): GameInstance {
     const { x, y, whole, deep } = shown.bodies.find((body) => samePiece(body.piece, piece))!;
     keep({ kind: 'cut', piece, to: parts });
     moved(after, 'card', texts.cut(parts));
-    shown.blade = { lane: { x, y, whole, deep }, length: piece.length / WHOLE, parts, age: 0 };
+    shown.blade = { lane: { x, y, whole, deep }, length: piece.length / WHOLE, parts, across: sideOf(page().food, { ...piece, length: piece.length / parts, path: [parts] }) !== 'all', age: 0 };
     if (parts === 2) ctx.did?.('cut');
   };
   /** The same size again, to go on giving. */
@@ -249,12 +250,14 @@ function create(ctx: GameContext): GameInstance {
     ctx.did?.(phase === 'told' ? 'serve' : 'check');
   };
   /** The piece of this row that is nearest to the finger. */
-  const nearest = (good: number, x: number): Piece | null => {
-    let [found, near]: [Piece | null, number] = [null, Infinity];
+  const nearest = (good: number, x: number, y: number): Piece | null => {
+    let [found, near, nearUp]: [Piece | null, number, number] = [null, Infinity, Infinity];
     for (const body of shown.bodies) {
       if (body.piece.good !== good || !shown.state.board.table.some((piece) => samePiece(piece, body.piece))) continue;
       const away = Math.max(body.x - x, x - body.x - widthOf(body));
-      if (away < near) [found, near] = [body.piece, away];
+      // Of two halves at the same place, the one behind or the one in front.
+      const up = Math.max(0, topOf(body) - y, y - topOf(body) - tallOf(body));
+      if (away < near - 0.01 || (away < near + 0.01 && up < nearUp)) [found, near, nearUp] = [body.piece, away, up];
     }
     return found;
   };
@@ -319,7 +322,7 @@ function create(ctx: GameContext): GameInstance {
 
   // Touch and keys -----------------------------------------------------------------------------------------------------
 
-  const act = (target: Target, x: number | null) => {
+  const act = (target: Target, at: { readonly x: number; readonly y: number } | null) => {
     const { table } = shown.state.board;
     switch (target.kind) {
       case 'guest': return table.length === 0 ? takeFrom(target.index) : giveTo(target.index, chosenOf(shown)!);
@@ -327,7 +330,7 @@ function create(ctx: GameContext): GameInstance {
         const row = rowOf(target.index);
         if (row.length === 0) return refuse(table.length === 0 ? texts.empty : texts.atRow(page().food, target.index + 1, ''));
         // A finger points at a piece; a key takes the next one.
-        return choose(x !== null ? nearest(target.index, x)! : row[(row.findIndex((piece) => samePiece(piece, shown.chosen)) + 1) % row.length]);
+        return choose(at ? nearest(target.index, at.x, at.y)! : row[(row.findIndex((piece) => samePiece(piece, shown.chosen)) + 1) % row.length]);
       }
       case 'knife': return cutWith(KNIVES[page().level][target.index]);
       case 'all': return giveToAll();
@@ -365,12 +368,12 @@ function create(ctx: GameContext): GameInstance {
   /** The piece goes with the finger, a little above it. */
   const carry = (x: number, y: number) => {
     const body = shown.bodies.find(({ piece }) => samePiece(piece, shown.chosen));
-    if (body) Object.assign(body, { x: x - widthOf(body) / 2, y: y - 16, lift: 0.3, t: 1, wait: 0 });
+    if (body) Object.assign(body, { x: x - widthOf(body) / 2, y: y - 16 + body.y - topOf(body) - tallOf(body) / 2, lift: 0.3, t: 1, wait: 0 });
   };
   const slide = (x: number, y: number) => {
     if (!shown.held) {
       if (shown.pressed?.kind !== 'row' || Math.hypot(x - from.x, y - from.y) <= SLIDE) return;
-      const piece = nearest(shown.pressed.index, from.x);
+      const piece = nearest(shown.pressed.index, from.x, from.y);
       if (!piece) return;
       choose(piece);
       shown.held = true;
@@ -391,7 +394,7 @@ function create(ctx: GameContext): GameInstance {
       release();
       if (held) {
         if (there?.kind === 'guest') giveTo(there.index, chosen!);
-      } else if (same(there, pressed)) act(pressed, x);
+      } else if (same(there, pressed)) act(pressed, { x, y });
       // From a tray down to the counter: the friend gives a piece back.
       else if (pressed.kind === 'guest' && there?.kind === 'row') takeFrom(pressed.index);
     }

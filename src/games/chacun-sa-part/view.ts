@@ -13,7 +13,8 @@ import {
   besideOf, drawnLength, guestFoot, type Lane, laneEnd, type Places, plateLane, rectOf, rowLane, shareLane, versusLane,
 } from './layout';
 import { canGiveAll, type Food, HIGHEST, KNIVES, pageOf, roomOf, samePiece, shareOf, WHOLE } from './rules';
-import { type Body, CALL, chosenOf, compares, firstLane, gazeOf, hopOf, isGlad, type Shown, widthOf, writes } from './scene';
+import { BEHIND, type Body, CALL, chosenOf, compares, firstLane, gazeOf, hopOf, isGlad, type Shown, tallOf, topOf, widthOf, writes } from './scene';
+import { COLUMNS, RADIUS } from './tart';
 import { texts } from './texts';
 
 const roomOf2D = createRoomOf();
@@ -229,8 +230,9 @@ function drawChosen(r: Renderer, shown: Shown, still: boolean): void {
   if (!body || shown.held) return;
   const up = liftOf(shown, body, still) * RISE;
   const wide = widthOf(body);
-  r.rect(body.x - 2, body.y - body.deep / 2 - 4 - up, wide + 4, body.deep + 8, MARK.rim, outline(8, 5));
-  r.rect(body.x - 1, body.y - body.deep / 2 - 3 - up, wide + 2, body.deep + 6, MARK.fill, outline(7, 3));
+  const [top, tall] = [topOf(body) - up, tallOf(body)];
+  r.rect(body.x - 2, top - 4, wide + 4, tall + 8, MARK.rim, outline(8, 5));
+  r.rect(body.x - 1, top - 3, wide + 2, tall + 6, MARK.fill, outline(7, 3));
 }
 /** Units of the screen for a lift of 1. */
 export const RISE = 34;
@@ -243,7 +245,8 @@ export function liftOf({ phase, calling, callers, time, state }: Shown, { piece,
 /** A knife that comes down between the parts. */
 function drawBlade(r: Renderer, { blade }: Shown, still: boolean): void {
   if (!blade || still) return;
-  const { lane, parts, age, length } = blade;
+  const { lane, age, length, across } = blade;
+  const parts = across ? blade.parts / 2 : blade.parts;
   const down = Math.min(1, age / 0.14);
   const wide = length * lane.whole;
   for (let i = 1; i < parts; i++) {
@@ -254,6 +257,13 @@ function drawBlade(r: Renderer, { blade }: Shown, still: boolean): void {
     r.rect(x - 4, y - 15, 8, 15, INK, rounded(3));
     r.rect(x - 2.8, y - 14, 5.6, 13, TONES.cloth, rounded(2.4));
   }
+  if (!across) return;
+  const x = lane.x - 4 + 26 * (1 - down);
+  const y = lane.y - lane.deep / 2 + BEHIND * lane.deep;
+  r.rect(x, y - 2.5, wide + 8, 5, INK, rounded(2.5));
+  r.rect(x + 1, y - 1.5, wide + 6, 3, STEEL, rounded(1.5));
+  r.rect(x + wide + 8, y - 4, 15, 8, INK, rounded(3));
+  r.rect(x + wide + 9, y - 2.8, 13, 5.6, TONES.cloth, rounded(2.4));
 }
 const STEEL = mix(PAINTED.grey.face, RIM, 0.6);
 
@@ -287,13 +297,15 @@ export function createOver(shown: Shown): DrawOver {
 // The flat view ------------------------------------------------------------------------------------------------------
 
 /** A piece seen from above, and a little of its front. `from` is where it was in its whole, so that its scores and its squares stay there. */
-function drawFlatPiece(r: Renderer, food: Food, { x, y, whole, deep, piece }: Body, up: number): void {
+function drawFlatPiece(r: Renderer, food: Food, body: Body, up: number): void {
+  const { x, y, whole, deep, piece } = body;
   const { top: face, side } = FOOD_TONES[food];
-  const wide = widthOf({ piece, whole } as Body) - 2;
+  const wide = widthOf(body) - 2;
   const tall = deep * 0.2;
   const [left, top] = [x + 1, y - deep / 2 - up];
   const flat = deep - tall;
   const round = rounded(food === 'pain' ? Math.min(deep * 0.24, wide / 3) : 2.5);
+  if (food === 'tarte') return drawFlatTart(r, body, left, top, wide, flat, tall);
   r.rect(left, top + tall, wide, flat, side, round);
   r.rect(left, top, wide, flat, face, round);
   const unit = whole / WHOLE;
@@ -306,7 +318,7 @@ function drawFlatPiece(r: Renderer, food: Food, { x, y, whole, deep, piece }: Bo
       const lean = Math.min(5, deep * 0.14, at - left - 3, left + wide - 3 - at);
       r.line(at - lean, top + flat * 0.76, at + lean, top + flat * 0.24, Math.max(1.6, deep * 0.08), TONES.crumb);
     }
-  } else if (food === 'chocolat') {
+  } else {
     const step = WHOLE / 12;
     for (let i = Math.floor(piece.from / step); i * step < piece.from + piece.length; i++) {
       const a = Math.max(left + 1, x + (i * step - piece.from) * unit + 0.8);
@@ -318,22 +330,44 @@ function drawFlatPiece(r: Renderer, food: Food, { x, y, whole, deep, piece }: Bo
         r.rect(a, top + 0.7 + (row * flat) / 3, b - a, tallest * 0.32, COCOA_LIGHT, rounded(1.2));
       }
     }
-  } else {
-    r.rect(left, top, wide, flat, TONES.biscuit, outline(2.5, Math.max(1.5, deep * 0.07)));
-    const count = berriesOf(piece.length);
-    const size = Math.min(flat * 0.2, (wide / count) * 0.44);
-    for (let i = 0; i < 2 * count; i++) {
-      const cx = left + ((Math.floor(i / 2) + 0.5) * wide) / count;
-      const cy = top + flat * (i % 2 ? 0.7 : 0.31);
-      r.circle(cx, cy, size, TONES.berry);
-      r.circle(cx - size * 0.28, cy - size * 0.3, size * 0.32, TONES.berryLight);
-    }
   }
 }
+/** Half of the depth, or all of it. Its strawberries have one size on each lane, whatever the piece. */
+function drawFlatTart(r: Renderer, { x, whole, deep, side, berries }: Body, left: number, top: number, wide: number, flat: number, tall: number): void {
+  const { top: face, side: front } = FOOD_TONES.tarte;
+  const from = side === 'front' ? top + flat / 2 + 0.6 : top;
+  const high = side === 'all' ? flat : flat / 2 - 0.6;
+  r.rect(left, from + tall, wide, high, front, CORNER);
+  r.rect(left, from, wide, high, face, CORNER);
+  r.rect(left, from, wide, high, TONES.biscuit, outline(2.5, Math.max(1.5, deep * 0.07)));
+  const column = whole / COLUMNS;
+  const size = Math.min(flat * 0.2, column * RADIUS);
+  for (let i = 0; i < berries.length; i++) {
+    const berry = berries[i];
+    const cx = x + berry.x * column;
+    const cy = top + flat * (berry.line ? 0.72 : 0.28);
+    if (berry.part === 1) {
+      r.circle(cx, cy, size, TONES.berry);
+      r.circle(cx - size * 0.28, cy - size * 0.3, size * 0.32, TONES.berryLight);
+      continue;
+    }
+    // What the knife left: a straight side, as pale as the heart.
+    const end = cx + size * (2 * berry.part - 1);
+    for (let at = 0; at < SLICE.length; at += 2) {
+      const angle = (at / SLICE.length) * 2 * Math.PI;
+      SLICE[at] = Math.min(end, cx + size * Math.cos(angle));
+      SLICE[at + 1] = cy + size * Math.sin(angle);
+    }
+    r.poly(SLICE, TONES.berry);
+    const half = size * Math.sqrt(4 * berry.part * (1 - berry.part)) * 0.8;
+    r.rect(end - 1.2, cy - half, 1.2, 2 * half, TONES.berryLight);
+  }
+}
+const CORNER = rounded(2.5);
+/** Written again for each one: a frame makes no list. */
+const SLICE: number[] = Array.from({ length: 48 }, () => 0);
 const CRUST_LIGHT = mix(TONES.crust, TONES.crumb, 0.34);
 const COCOA_LIGHT = mix(TONES.cocoaTop, RIM, 0.16);
-/** They are spread over each piece: a knife never cuts one. */
-export const berriesOf = (length: number): number => Math.max(1, Math.round((12 * length) / WHOLE));
 
 const pose = { scale: 1, wide: 1, tall: 1, mirror: false };
 function drawFriend(r: Renderer, shown: Shown, friend: number, x: number, y: number, size: number): void {
@@ -398,7 +432,7 @@ export function createView2D(shown: Shown): DrawOver {
     for (let i = 0; i < bodies.length; i++) {
       const body = bodies[i];
       const up = liftOf(shown, body, r.reducedMotion) * RISE;
-      r.rect(body.x + 2, body.y - body.deep / 2 + 4, widthOf(body), body.deep, SHADE, rounded(4));
+      r.rect(body.x + 2, topOf(body) + 4, widthOf(body), tallOf(body), SHADE, rounded(4));
       drawFlatPiece(r, page.food, body, up);
     }
     over(r);

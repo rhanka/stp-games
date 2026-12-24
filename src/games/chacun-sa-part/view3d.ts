@@ -8,9 +8,10 @@ import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
 import { COATS, FRIENDS, TONES } from './art';
 import { drawBakery, drawEmbers, lookOf } from './bakery';
 import { besideOf, guestFoot, type Lane, type Places, plateLane, rowLane, versusLane, VIEW } from './layout';
-import { type Food, pageOf, type Piece, roomOf, WHOLE } from './rules';
-import { compares, firstLane, gazeOf, hopOf, isGlad, type Shown } from './scene';
-import { berriesOf, liftOf } from './view';
+import { type Food, pageOf, roomOf, WHOLE } from './rules';
+import { type Body, compares, firstLane, gazeOf, hopOf, isGlad, type Shown, widthOf } from './scene';
+import { COLUMN, longOf, RADIUS } from './tart';
+import { liftOf } from './view';
 
 const PITCH = 44;
 /** Of a friend who looks up at the player. */
@@ -131,11 +132,12 @@ export function createView3D(shown: Shown): View3D {
         const body = bodies[i];
         const lift = liftOf(shown, body, r3.reducedMotion) * LIFT;
         const height = (body.deep * THICK) / places.scale;
-        const { x, z, width, depth } = layBox(camera, places, body, body.piece.length / WHOLE, 0, height);
-        r3.shadow(x + width / 2, 0.02, z, width * 1.1 + lift * 0.2, depth * 1.2);
+        const { x, z, width, depth } = layBox(camera, places, body, widthOf(body) / body.whole, 0, height);
+        const half = body.side === 'all' ? 0 : body.side === 'back' ? -0.25 : 0.25;
+        r3.shadow(x + width / 2, 0.02, z + half * depth, width * 1.1 + lift * 0.2, depth * (half ? 0.6 : 1.2));
         r3.push();
         r3.translate(x, lift + 0.016, z);
-        FILLERS[page.food](r3, body.piece, width, height, depth);
+        FILLERS[page.food](r3, body, width, height, depth);
         r3.pop();
       }
     },
@@ -145,6 +147,23 @@ export function createView3D(shown: Shown): View3D {
 /** Few faces: a tart has a hundred of them. */
 const FOLD = lathe([[1, 0], [0.76, 0.66], [0, 1]], 8);
 const BERRY = lathe([[0.86, 0], [1, 0.34], [0.72, 0.84], [0, 1]], 10);
+/** From the middle of the depth to each half of a piece, in metres. */
+const CUT = 0.034;
+const slices = new Map<number, Mesh>();
+/** What a knife left of a strawberry: all that was beyond it is on its straight side. */
+function sliceOf(part: number): Mesh {
+  let mesh = slices.get(part);
+  if (!mesh) {
+    const vertices = BERRY.vertices.slice();
+    for (let i = 0; i < vertices.length; i += 6) {
+      if (vertices[i] <= part - 0.5) continue;
+      vertices[i] = part - 0.5;
+      vertices.set([1, 0, 0], i + 3);
+    }
+    slices.set(part, (mesh = { ...BERRY, vertices }));
+  }
+  return mesh;
+}
 /** One of them, that stands on `y`; `long` is its depth for a width of 1. */
 function dome(r3: Renderer3D, mesh: Mesh, x: number, y: number, z: number, radius: number, tall: number, long: number, color: Color): void {
   r3.push();
@@ -168,10 +187,10 @@ function drawLog(r3: Renderer3D, height: number, depth: number, radius: number, 
 
 /** Between two pieces that lie side by side, in metres on each side: less for a crumb. */
 const gapOf = (width: number): number => Math.min(0.022, width * 0.12);
-type Fill = (r3: Renderer3D, piece: Piece, width: number, height: number, depth: number) => void;
+type Fill = (r3: Renderer3D, body: Body, width: number, height: number, depth: number) => void;
 /** Each food in a box that begins at x = 0 and stands on y = 0. */
 const FILLERS: Readonly<Record<Food, Fill>> = {
-  pain(r3, { from, length }, width, height, depth) {
+  pain(r3, { piece: { from, length } }, width, height, depth) {
     // A long loaf: a log a little flat, round at its own ends, with a white face where a knife went.
     const [low, high] = [height * LOW, height * HIGH];
     const cap = Math.min(depth * 0.42, width * 0.4);
@@ -205,28 +224,32 @@ const FILLERS: Readonly<Record<Food, Fill>> = {
       r3.pop();
     }
   },
-  tarte(r3, { length }, width, height, depth) {
+  tarte(r3, { piece, side, berries }, width, height, depth) {
     const gap = gapOf(width);
     const wide = width - 2 * gap;
     r3.material('satin');
-    r3.box(width / 2, height * 0.34, 0, wide, height * 0.68, depth, TONES.biscuit, 0.03);
+    // Where a knife went across, there is no edge of pastry.
+    const [back, front] = [side === 'front' ? CUT : -depth / 2, side === 'back' ? -CUT : depth / 2];
+    r3.box(width / 2, height * 0.34, (back + front) / 2, wide, height * 0.68, front - back, TONES.biscuit, 0.03);
     // The edge of the pastry, in front and behind, in small folds.
     const folds = Math.max(1, Math.round((wide / depth) * 7));
     for (let i = 0; i < folds; i++) {
-      for (let side = -1; side <= 1; side += 2) dome(r3, FOLD, gap + ((i + 0.5) * wide) / folds, height * 0.58, side * (depth / 2 - height * 0.17), Math.min(height * 0.24, (wide / folds) * 0.62), height * 0.28, 1, TONES.biscuit);
+      for (let edge = -1; edge <= 1; edge += 2) if (side === 'all' || (side === 'back') === edge < 0) dome(r3, FOLD, gap + ((i + 0.5) * wide) / folds, height * 0.58, edge * (depth / 2 - height * 0.17), Math.min(height * 0.24, (wide / folds) * 0.62), height * 0.28, 1, TONES.biscuit);
     }
     r3.material('ceramic');
-    r3.box(width / 2, height * 0.42, 0, wide - 0.01, height * 0.62, depth - height * 0.5, TONES.custard, 0.01);
-    const count = berriesOf(length);
-    // Strawberries cut in two, their pale heart up.
-    const size = Math.min(depth * 0.14, (wide / count) * 0.45);
-    for (let i = 0; i < 2 * count; i++) {
-      const [x, z] = [gap + ((Math.floor(i / 2) + 0.5) * wide) / count, (i % 2 ? 0.2 : -0.2) * depth];
-      dome(r3, BERRY, x, height * 0.7, z, size, size * 1.05, 1.3, TONES.berry);
-      dome(r3, FOLD, x, height * 0.7 + size * 0.86, z, size * 0.42, size * 0.26, 1.5, TONES.berryLight);
+    const [inner, outer] = [side === 'front' ? CUT + 0.004 : back + height * 0.25, side === 'back' ? -CUT - 0.004 : front - height * 0.25];
+    r3.box(width / 2, height * 0.42, (inner + outer) / 2, wide - 0.01, height * 0.62, outer - inner, TONES.custard, 0.01);
+    // Strawberries cut in two, their pale heart up: one size on each lane, whatever the piece.
+    const column = (width * COLUMN) / longOf(piece, side);
+    const size = Math.min(depth * 0.14, column * RADIUS);
+    for (let i = 0; i < berries.length; i++) {
+      const { x: at, line, part } = berries[i];
+      const [x, z] = [at * column, (line ? 0.2 : -0.2) * depth];
+      dome(r3, part === 1 ? BERRY : sliceOf(part), x, height * 0.7, z, size, size * 1.05, 1.3, TONES.berry);
+      if (part > 0.7) dome(r3, FOLD, x, height * 0.7 + size * 0.86, z, size * 0.42, size * 0.26, 1.5, TONES.berryLight);
     }
   },
-  chocolat(r3, { from, length }, width, height, depth) {
+  chocolat(r3, { piece: { from, length } }, width, height, depth) {
     const gap = gapOf(width);
     const wide = width - 2 * gap;
     r3.material('enamel');

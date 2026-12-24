@@ -1,0 +1,3 @@
+What changes: in Chacun sa part, a tart always shows its 24 strawberries, all of one size, however it is cut. A piece of two strawberries cut in two gives two pieces of one strawberry, one behind the other, each to be chosen and carried alone; before, each half showed two smaller ones. When the parts are not whole strawberries, the knife is seen through the last one.
+To see in the browser: at the easy level, on the first tart, press 4, then 3, then touch the first piece and press 2; at the middle level, press 3 twice to see cut strawberries, in 3D and in 2D.
+Saved data: nothing new and nothing changed; a round that was left opens as before, with its pieces drawn in the new way.
