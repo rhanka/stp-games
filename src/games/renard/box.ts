@@ -15,7 +15,8 @@ export function drawBox({ room, block, ball, turned, cut, rod, group }: BoxKit) 
     }
     block([0, 0.42, 0.46], [0.62, 0.84, 0.05], '#6b2a24', 0.01);
   });
-  const egg = (x: number, y: number, z: number, wide: number, high: number, deep: number, look: Look) => ball([x, y, z], [wide, high, deep], look);
+  // Half sizes: `ball` wants whole ones.
+  const egg = (x: number, y: number, z: number, wide: number, high: number, deep: number, look: Look) => ball([x, y, z], [2 * wide, 2 * high, 2 * deep], look);
   group({ at: [-0.68, 0, 0.35], turn: [0, 22, 0], scale: 1.55 }, () => {
     egg(0, 0.27, -0.05, 0.21, 0.28, 0.2, RUST);
     egg(0, 0.32, 0.07, 0.13, 0.21, 0.11, CREAM);

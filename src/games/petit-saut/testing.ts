@@ -5,12 +5,13 @@ import game from './index';
 import later from './later';
 import { PATH } from './path';
 import { progress } from './progress';
+import { WORLDS } from './worlds';
 import { addWorlds } from './worlds/known';
 
 addWorlds(later);
 
 /** The game with the worlds that the shell gives it. */
-export const module: GameModule = withParts(game, (value) => later.find(({ id }) => id === value));
+export const module: GameModule = withParts(game, (value) => WORLDS.find(({ id }) => id === value));
 
 /** The device of someone who has walked the whole path: every world is open. */
 export function openWorlds(): void {

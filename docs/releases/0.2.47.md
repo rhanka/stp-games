@@ -1,0 +1,3 @@
+What changes: every game says for which ages it is, on its box in a few signs, such as 7-10 or 7+, and in words on its page. Above the shelves, one touch on 3-6, 7-10, Ados or 15+ puts the games of this age first; one touch on Tous puts everything back. No game is hidden or closed, and the search still finds them all.
+To see in the browser: on the first page, touch 3-6: a shelf with the games of this age comes first. Open one of them, come back: the age is still chosen. Touch Tous. The ages of three stories are stated by their scenario; the others are judged on rules, texts and levels, not measured with players.
+Saved data: nothing changes. The age chosen lasts for the visit, and a page that is loaded again shows all the ages.

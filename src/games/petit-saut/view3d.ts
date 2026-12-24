@@ -25,13 +25,13 @@ import type { HatId, TrailId } from './path';
 import { drawTrail3D } from './trails';
 import { flyAway, poseGiant, poseHero, type Toss, TOSS_TIME } from './motion';
 import {
-  CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, type Gift, type Item, headingOf, isMarked, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, rowAt, type Thrown, untilDive, type World,
+  CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, type Gift, type Item, headingOf, isMarked, isWall, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, rowAt, type Thrown, untilDive, type World,
 } from './rules';
 import { aloftIn, BEAM, DIVE_DEPTH, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { actionOf, omenOf, sinceStart } from '../../core/rhythm';
-import { BRIM, leapAt, type Trap, type TrapKind } from './traps';
-import { createTones, type GroundTones, type Tones } from './tones';
+import { BRIM, landingAt, leapAt, spotAt, tumbleAt, type Trap, type TrapKind } from './traps';
+import { createTones, HEAT, type GroundTones, type Tones } from './tones';
 import { LABEL, piecesOf } from './pieces';
 import { drawControls, drawLabel, drawMark, drawRecord, LABEL_SIZE, scatter } from './view';
 import { LANTERN } from './worlds/shared';
@@ -114,9 +114,11 @@ export const TURN: Record<Direction, number> = { up: Math.PI / 2, left: Math.PI,
 type Scenery = 'all' | 'half' | 'edge';
 
 interface Built {
-  prop: Prop;
-  seen: Seen;
   model: Model;
+  /** The big pixels, when it flies: it turns over, and shows the cubes that nobody sees on the ground. */
+  toy: Model | null;
+  /** For a crowded row of a full screen on a slow device: without its small spots. */
+  plain: Model | null;
   /** For the far rows, then for all of them under a flight. */
   lean: Model;
   high: Model;
@@ -126,8 +128,8 @@ interface Built {
   glow: number;
 }
 
-/** The models of one world, built once for the round. */
-interface Models {
+/** The things of one world. Only their colours change, with the theme. */
+interface Things {
   blocks: Record<Kind, Built>;
   carts: Map<number, Built>;
   floats: Map<number, Built>;
@@ -139,6 +141,14 @@ interface Models {
   traps: Partial<Record<TrapKind, Built>>;
   wall: Built | null;
   lantern: Built;
+  /** All of the above. */
+  all: Built[];
+  /** The theme whose colours they have. */
+  painted: Theme | null;
+}
+
+/** With the bodies of the round. */
+interface Models extends Things {
   flyer: BuiltRig;
   hero: BuiltRig;
   kite: Model;
@@ -151,26 +161,29 @@ const cartKey = (size: number, kind: Kind, belt: boolean) => size * 100 + kind *
 const floatKey = (size: number, dives: boolean) => size * 100 + (dives ? 1 : 0);
 const KIND_LIST: readonly Kind[] = [1, 2, 3];
 
-function buildModels(data: WorldData, look: Look, hero: HeroId, hat: HatId | null): Models {
+/** `full`: the round can fill the screen of a phone. */
+function buildThings(data: WorldData, look: Look, full: boolean): Things {
   /** The camera stands in front of the things, and above them. Only what goes both ways is turned around. */
-  const make = (prop: Prop, seen: Seen = 'front'): Built => {
+  const make = (prop: Prop, seen: Seen = 'front', flies = false): Built => {
     const model = build(prop, look, seen);
     const lean = buildFar(prop, look, model);
     const high = buildFar(prop, look, model, true);
     // A pool of light is one more disc.
     const pool = prop.glow ? 60 : 0;
-    return { prop, seen, model, lean, high, weights: [weightOf(model) + pool, weightOf(lean) + pool, weightOf(high) + pool], shade: prop.shade, glow: prop.glow ?? 0 };
+    const toy = flies && look === 'pixels' ? build(prop, look) : null;
+    const plain = full ? buildPlain(prop, seen) : null;
+    return { model, toy, plain, lean, high, weights: [weightOf(model) + pool, weightOf(lean) + pool, weightOf(high) + pool], shade: prop.shade, glow: prop.glow ?? 0 };
   };
   const carts = new Map<number, Built>();
   const floats = new Map<number, Built>();
   for (const belt of data.course.belts ? [false, true] : [false]) {
-    for (const size of CART_SIZES) for (const kind of KIND_LIST) carts.set(cartKey(size, kind, belt), make(data.cart(size, kind, belt), 'above'));
+    for (const size of CART_SIZES) for (const kind of KIND_LIST) carts.set(cartKey(size, kind, belt), make(data.cart(size, kind, belt), 'above', true));
   }
   for (const dives of data.course.dives ? [false, true] : [false]) {
     for (const size of LOG_SIZES) floats.set(floatKey(size, dives), make(data.float(size, dives), 'above'));
   }
-  return {
-    blocks: { 1: make(data.blocks[1]), 2: make(data.blocks[2]), 3: make(data.blocks[3]) },
+  const things = {
+    blocks: { 1: make(data.blocks[1], 'front', true), 2: make(data.blocks[2], 'front', true), 3: make(data.blocks[3], 'front', true) },
     carts,
     floats,
     decor: data.decor.map((prop) => make(prop)),
@@ -181,6 +194,26 @@ function buildModels(data: WorldData, look: Look, hero: HeroId, hat: HatId | nul
     traps: Object.fromEntries(Object.entries(data.traps).map(([kind, prop]) => [kind, make(prop, 'all')])),
     wall: data.wall ? make(data.wall) : null,
     lantern: make(LANTERN),
+  };
+  const { blocks, decor, sides, behind, far, spring, traps, wall, lantern } = things;
+  const all = [...Object.values(blocks), ...carts.values(), ...floats.values(), ...decor, ...sides, ...behind, ...far, lantern, spring, ...Object.values(traps), ...(wall ? [wall] : [])];
+  return { ...things, all, painted: null };
+}
+
+/** The things of the last two rounds that were not alike: to play again does not make them again. */
+const kept: { data: WorldData; look: Look; full: boolean; things: Things }[] = [];
+
+function thingsOf(data: WorldData, look: Look, full: boolean): Things {
+  const at = kept.findIndex((one) => one.data === data && one.look === look && one.full === full);
+  const one = at < 0 ? { data, look, full, things: buildThings(data, look, full) } : kept.splice(at, 1)[0];
+  kept.unshift(one);
+  kept.length = Math.min(kept.length, 2);
+  return one.things;
+}
+
+/** Before the round, so that no picture is late while it goes on. The giant alone waits until it is met. */
+function buildBodies(data: WorldData, look: Look, hero: HeroId, hat: HatId | null): Omit<Models, keyof Things> {
+  return {
     flyer: buildRig(data.flyer.rig, look),
     hero: buildRig(wearing(hero, hat).rig, look),
     kite: buildKite(look),
@@ -259,7 +292,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
   });
   let camera = cameraFor();
   lift();
-  const models = buildModels(data, look, hero, hat);
+  const things = thingsOf(data, look, full);
+  const models: Models = { ...things, ...buildBodies(data, look, hero, hat) };
   const pose = createPose();
   const wings = createPose();
   const { sun } = data.light;
@@ -307,21 +341,9 @@ export function createView3D(world: World, init: ViewInit): View3D {
     }
     return models.giant;
   };
-  /** The cubes that fly turn over: they need the ones that nobody sees on the ground. Made when the first one goes. */
-  const toys = new Map<Built, Model>();
-  const inTheAir = (built: Built, near: boolean): Model => {
-    if (!cubes) return near ? built.lean : built.high;
-    let toy = toys.get(built);
-    if (!toy) {
-      toys.set(built, (toy = build(built.prop, look)));
-      paint(toy, tones.colorOf);
-    }
-    return toy;
-  };
+  const inTheAir = ({ toy, lean, high }: Built, near: boolean): Model => toy ?? (near ? lean : high);
   const useTheme = (next: Theme) => {
     theme = next;
-    toys.clear();
-    plains.clear();
     tones = createTones(data, next, cubes);
     dark = mix(tones.bank, BLACK, 0.62);
     const { meadow, special } = tones.ground;
@@ -329,14 +351,15 @@ export function createView3D(world: World, init: ViewInit): View3D {
     scene = {
       background: sky, light: sun, ambient: data.light.ambient - (cubes ? DEEPER : 0), shadow: tones.shadow, fog, sharp: cubes, whole: layout.wide || full,
     };
-    const { blocks, carts, floats, decor, sides, behind, far, spring, lantern, flyer, traps, wall } = models;
-    const all = [...Object.values(blocks), ...carts.values(), ...floats.values(), ...decor, ...sides, ...behind, ...far, lantern, spring, ...Object.values(traps), ...(wall ? [wall] : [])];
-    for (const { model, lean, high } of all) {
+    things.painted = next;
+    for (const { model, toy, plain, lean, high } of things.all) {
       paint(model, tones.colorOf);
+      if (toy) paint(toy, tones.colorOf);
+      if (plain) paint(plain, tones.colorOf);
       if (lean !== model) paint(lean, tones.colorOf);
       if (high !== model) paint(high, tones.colorOf);
     }
-    paintRig(flyer, tones.colorOf);
+    paintRig(models.flyer, tones.colorOf);
     paint(models.kite, tones.heroColor(RARE_PAINT));
     paint(models.seed, tones.heroColor(RARE_PAINT));
     if (models.giant) paintRig(models.giant, tones.heroColor(giantArt().paint));
@@ -380,7 +403,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const shows = (x: number, z: number, wide = 1, tall = 0): boolean => {
     if (!filled()) return true;
     projectWith(toScreen, camera.views[0].area, x, 0, z, point);
-    const reach = (wide / 2 + 0.3) * UNIT;
+    // Metres drawn beyond the sides of the screen. A slow device draws less of them: that is its budget.
+    const reach = (wide / 2 + (scenery === 'edge' ? 0.3 : 0.6)) * UNIT;
     return point[0] > edges.left - reach && point[0] < edges.right + reach && point[1] > edges.top - reach && point[1] < edges.bottom + reach + tall * UNIT * 0.55;
   };
 
@@ -401,15 +425,6 @@ export function createView3D(world: World, init: ViewInit): View3D {
     }
   };
 
-  const plains = new Map<Built, Model>();
-  const plainOf = (built: Built): Model => {
-    let plain = plains.get(built);
-    if (!plain) {
-      plains.set(built, (plain = buildPlain(built.prop, built.seen)));
-      paint(plain, tones.colorOf);
-    }
-    return plain;
-  };
   /**
    * On a full screen, a slow device draws the crowded rows without the small spots of their things. A row is judged once, alone and before it is seen: it never
    * changes under the eyes of the player.
@@ -423,13 +438,13 @@ export function createView3D(world: World, init: ViewInit): View3D {
   };
 
   const put = (r3: Renderer3D, built: Built, x: number, y: number, z: number, turned = false, raised = 0) => {
-    const { model, lean, high, shade, glow } = built;
+    const { model, plain, lean, high, shade, glow } = built;
     if (!shows(x, z, Math.max(shade[0], 2 * glow), shade[2])) return;
     drawFoot(r3, shade, glow, x, y, z);
     r3.push();
     r3.translate(x, y + raised, z);
     if (turned) r3.rotateY(Math.PI);
-    drawModel(r3, isPlain(-z) ? plainOf(built) : above || -z > distant ? high : -z > detailed ? lean : model);
+    drawModel(r3, plain && isPlain(-z) ? plain : above || -z > distant ? high : -z > detailed ? lean : model);
     r3.pop();
   };
 
@@ -518,7 +533,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (row.trap) {
       // What gl3d/hazards.ts draws is counted at its most.
       sum += 14 * 12 * Math.max(1, row.trap.cells.length / 2) + (own?.weights[level] ?? 0) * row.trap.cells.length;
-      if (row.trap.kind === 'gates') sum += (models.wall?.weights[level] ?? 0) * COLUMNS;
+      if (row.trap.kind === 'gates' || (row.trap.kind === 'shades' && row.trap.cells.length > 0)) sum += (models.wall?.weights[level] ?? 0) * COLUMNS;
     }
     for (let i = 0; i < row.items.length; i++) {
       const { size, cargo, dive } = row.items[i];
@@ -843,6 +858,13 @@ export function createView3D(world: World, init: ViewInit): View3D {
             drawBridge(r3, built, item, x, z, still);
             drawBubbles(r3, item, x, z);
             drawLamp(r3, item, x, HEIGHTS.stream, z, way, 1 - depthOf(item, world.time));
+          } else if (trap?.kind === 'shades') {
+            // The shadow is what is played, and the darkest thing of the row: exactly as long as the rules say. The carpet is high above it.
+            r3.box(x, y + 0.02, z, item.size, 0.012, 0.94, tones.shade);
+            r3.push();
+            r3.translate(x, y + 1.15 + (still ? 0 : 0.06 * Math.sin(stage.clock * 2 + i)), z);
+            drawModel(r3, built.model);
+            r3.pop();
           } else drawFloat(r3, built, item, x, z, way, still, i);
           drawCue(r3, item, x, y, z, cue);
           // It hangs from a crane, far above the picture.
@@ -917,6 +939,49 @@ export function createView3D(world: World, init: ViewInit): View3D {
         put(r3, built!, column, y, z);
         drawJet(r3, column, y + 0.1, z, omenOf(trap, at, time), actionOf(trap, at, time), still ? 0 : stage.clock, ground.stream.base, specks.drop);
       }
+    } else if (kind === 'shades') {
+      // The ground burns: it is pale, with waves of heat.
+      r3.box(MIDDLE, y + 0.004, z, COLUMNS + 2 * (filled() ? landSide : 0.5), 0.008, 0.98, specks.dust);
+      for (let i = 0; i < COLUMNS; i++) r3.box(i + 0.25 * (still ? 0 : Math.sin(stage.clock * 3 + i)), y + 0.01, z + ((i % 3) - 1) * 0.28, 0.5, 0.01, 0.07, ground.path.mark);
+      const beyond = cells.length === 0 ? -1 : filled() ? landSide : 1;
+      for (let column = -beyond; column < COLUMNS + beyond; column++) if (isWall(trap, column)) put(r3, models.wall!, column, y, z);
+      if (hog.row === index && hog.sun > 0 && !world.end) {
+        // Under the feet, a burning plate grows as long as one stays in the sun; in front of them, a bar fills up.
+        const heat = Math.min(1, hog.sun / trap.hot);
+        r3.box(hog.x, y + 0.034, z, 0.9 + 0.5 * heat, 0.012, 0.6 + 0.3 * heat, HEAT);
+        r3.box(hog.x, y + 0.05, z + 0.34, 1, 0.03, 0.18, tones.shade);
+        r3.box(hog.x - 0.46 * (1 - heat), y + 0.07, z + 0.34, 0.92 * heat, 0.03, 0.1, HEAT);
+      }
+    } else if (kind === 'tumbles') {
+      // Where it can land, then one bounce before, where it will: a target whose middle fills up until it is there.
+      for (const cell of cells) {
+        const near = landingAt(trap, cell, time);
+        const size = near < 0 ? 0.36 : 0.92;
+        r3.box(cell.column, y + 0.014, z, size, 0.012, size, near < 0 ? ground.path.mark : HEAT);
+        if (near < 0) continue;
+        r3.box(cell.column, y + 0.024, z, 0.7, 0.012, 0.7, specks.dust);
+        r3.box(cell.column, y + 0.034, z, 0.7 * near, 0.012, 0.7 * near, HEAT);
+      }
+      const ball = tumbleAt(trap, time);
+      if (!ball) return;
+      const { column: x, lift } = ball;
+      r3.push();
+      r3.translate(x, y + 0.45 + lift, z);
+      if (!still) r3.rotateZ(-x * 1.2);
+      r3.translate(0, -0.44, 0);
+      drawModel(r3, built!.model);
+      r3.pop();
+    } else if (kind === 'mirrors') {
+      put(r3, built!, way > 0 ? -1 : COLUMNS, y, z);
+      // Which way it goes, at rest too.
+      for (let x = 0; x < COLUMNS; x++) for (let step = 0; step < 2; step++) r3.box(x + way * step * 0.12, y + 0.012, z, 0.12, 0.012, 0.44 - step * 0.24, ground.path.mark);
+      const spot = spotAt(trap, time);
+      if (!spot) return;
+      const { column: x, size } = spot;
+      // The spot: white in the middle, burning on its edge.
+      r3.box(x, y + 0.024, z, 1.16 * size, 0.012, 0.98 * size, HEAT);
+      r3.box(x, y + 0.034, z, 0.94 * size, 0.012, 0.76 * size, specks.star);
+      r3.box(x, y + 0.044, z, 0.5 * size, 0.012, 0.4 * size, CLOUD);
     } else if (kind === 'leaps') {
       drawLeap(r3, trap, y, z);
     } else if (kind === 'rollers' || kind === 'slants') {
@@ -1227,7 +1292,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       if (theme) paintHero();
     },
     draw(r3) {
-      if (r3.theme !== theme) useTheme(r3.theme);
+      if (r3.theme !== theme || things.painted !== theme) useTheme(r3.theme);
       const still = r3.reducedMotion;
       if (still) camera.moveTo(goalX(), goalY(), goalZ(0));
       drawVeil();

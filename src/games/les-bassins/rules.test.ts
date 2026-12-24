@@ -12,7 +12,7 @@ import module, { game } from './index';
 import { DAYS, PATH } from './ponds';
 import { DRY, faultIn, isRight, type Ponds, readPonds, RULES, WATER } from './rules';
 import { en, fr } from './texts';
-import { boardFor, drawFlat, drawNumber, type Told } from './view';
+import { boardFor, drawFlat, drawNumber, type Told, toldOf } from './view';
 import { solid } from './view3d';
 
 /** On the left a basin of three layers, then one of two, and so on: see the lesson in index.ts. */
@@ -60,6 +60,24 @@ describe('a garden', () => {
     expect(faultIn(lesson, written(`00...${'.'.repeat(20)}`))).toEqual({ parts: [0], cells: [0, 1], text: fr.bad.dryRow });
     expect(faultIn(lesson, written('....0....0....0..........'))).toBeNull();
     expect(faultIn(lesson, written('....0....0....0....0.....'))).toEqual({ parts: [9], cells: [4, 9, 14, 19], text: fr.bad.dryColumn });
+  });
+
+  it('marks every line that is over its number, with the words of the first one, and no line that is only not full yet', () => {
+    // The first garden of the easy path, with its first three rows full: 3, 3 and 3 are asked there, then 0 and 1 in the first two columns.
+    const first = readPonds(PATH.facile[0]);
+    expect(first.clues).toEqual([3, 3, 3, 3, 2, 0, 1, 5, 4, 4]);
+    const three = written('1'.repeat(15) + '.'.repeat(10));
+    expect(faultIn(first, three)).toEqual({ parts: [0, 1, 2, 5, 6], text: fr.bad.row });
+    const sheet = { right: new Float32Array(10).fill(-1), wrong: faultIn(first, three), hint: null } as unknown as Sheet<Ponds>;
+    expect(first.clues.map((_, part) => toldOf(sheet, part) === 'wrong')).toEqual([true, true, true, false, false, true, true, false, false, false]);
+    // Water in a row, then dry cells in another one, that a full column crosses: the marks of all three.
+    expect(faultIn(lesson, written(`11111${'.'.repeat(5)}0${'0'.repeat(4)}${'.'.repeat(10)}`))).toMatchObject({ parts: [0, 2, 7], cells: [10, 11, 12, 13, 14], text: fr.bad.row });
+    for (const level of LEVELS) for (const text of [...PATH[level], ...DAYS[level]]) {
+      const ponds = readPonds(text);
+      expect(faultIn(ponds, ponds.solution), text).toBeNull();
+      // On the way there: some cells are known, the others are empty.
+      for (const step of [2, 3, 5]) expect(faultIn(ponds, ponds.solution.map((value, at) => (at % step === 0 ? value : -1))), text).toBeNull();
+    }
   });
 });
 

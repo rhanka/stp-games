@@ -7,7 +7,7 @@ import type { Color } from '../gl/types';
 import { type CardShape, drawBody, pushSide } from '../gl3d/cards/card';
 import { LAYER, type Printed, print, prints } from '../gl3d/cards/print';
 import type { Renderer3D } from '../gl3d/types';
-import { type Back, drawSun } from './face';
+import { type Back, drawSun, SIDE } from './face';
 import { drawEyes, drawHat, drawSuit, type Mark } from './figures';
 import { type Card, isRed, rankOf, type Suit, suitOf } from './cards';
 import { LETTERS } from './letters';
@@ -124,24 +124,25 @@ function lay(r3: Renderer3D, parts: readonly Printed[], x: number, y: number, la
   r3.pop();
 }
 
-/** `strip`: a card of the column covers all but the top. */
-export type Part = 'full' | 'strip';
+/** `strip`: a card of the column covers all but the top. `side`: the family beside it covers its right edge. */
+export type Part = 'full' | 'strip' | 'side';
 
-/** Of a card that is open to all. The group is that of the card. */
-export function drawInk(r3: Renderer3D, card: Card, part: Part): void {
+/** Of a card that is open to all. The group is that of the card. `size`: of the signs, less than 1 on a narrow strip. */
+export function drawInk(r3: Renderer3D, card: Card, part: Part, size = 1): void {
   const [rank, suit, ink] = [rankOf(card), suitOf(card), inkOf(card)];
   const suits = (x: number, y: number, size: number, layer = 2) => lay(r3, suitPrint(suit), x, y, layer, ink, size / UNITS);
   pushSide(r3, SHAPE, 'face');
   r3.material('matte');
   const { parts, squeeze } = rankPrint(rank);
-  lay(r3, parts, RANK_LEFT - 24, INDEX_Y, 2, ink, squeeze, 1);
-  suits(12.2, INDEX_Y, 18);
-  if (part === 'full') {
-    if (rank < 11) suits(0, 13, rank === 1 ? 33 : 27);
+  const [y, middle] = [(33 + INDEX_Y) * size - 33, part === 'side' ? SIDE - 24 : 0];
+  lay(r3, parts, RANK_LEFT - 24, y, 2, ink, squeeze * size, size);
+  if (part !== 'side') suits(12.2, y, 18 * size);
+  if (part !== 'strip') {
+    if (rank < 11) suits(middle, 13, rank === 1 ? 33 : 27);
     else {
-      suits(0, 18, 25);
-      lay(r3, facePrint(suit), 0, 18, 5, null);
-      lay(r3, hatPrint(rank), 0, suit === 1 ? 10 : 7, 6, null);
+      suits(middle, 18, 25);
+      lay(r3, facePrint(suit), middle, 18, 5, null);
+      lay(r3, hatPrint(rank), middle, suit === 1 ? 10 : 7, 6, null);
     }
   }
   r3.pop();
