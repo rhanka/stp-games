@@ -179,9 +179,18 @@ it('draws its place within the budget, by day and in the evening, for four helpe
 
 it('says what to do in words that a device can say', () => {
   expect(spokenFaults(voice.start)).toEqual([]);
-  for (const line of [FULL, 'abcdefabcdef|0000||0', 'g...........|0000|0|3']) for (let helper = 0; helper < 4; helper++) for (const end of [null, 'won', 'lost'] as const) {
+  for (const line of [FULL, 'abcdefabcdef|0000||0', 'g...........|0000|0|3', 'h...........|0000|0|3|1']) for (let helper = 0; helper < 4; helper++) for (const end of [null, 'won', 'lost'] as const) {
     expect(spokenFaults(taskOf(read(line, LEVELS.moyen)!, helper, end))).toEqual([]);
   }
+});
+
+it('tells of the clouds that change places, and of a blanket only what is left to do', () => {
+  const told = (line: string) => taskOf(read(line, LEVELS.moyen)!, 0, null);
+  expect(told('abcdefabcdef|0210|3|0|1').fr).toContain('Deux nuages vont changer de place.');
+  expect(told('abcdefabcdef|0210|3|0|1').en).toContain('Two clouds will change places.');
+  expect(told('abcdefabcdef|0210|3|0').fr).toHaveLength(2);
+  expect(told('h...........|0000|0|3').fr[1]).toBe('La couverture est pliée. Rentre ce qui est sous le nuage.');
+  expect(told('g...........|0000|0|3').fr[1]).toContain('deux tours');
 });
 
 it('teaches with three gestures that work', () => {
