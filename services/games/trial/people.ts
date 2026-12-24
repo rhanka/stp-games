@@ -61,12 +61,14 @@ export function createPeople(base: DatabaseSync, changed: () => void = () => {},
     addPerson(kind: 'adult' | 'child', [animal, trait]: Nickname, guardian?: string, id: string = randomUUID()): string {
       if (nicknameFrom([animal, trait]) === null || (kind === 'child' && personOf(guardian ?? '')?.kind !== 'adult')) throw new RangeError('Nobody');
       base.prepare('INSERT INTO person VALUES (?, ?, ?, ?, ?)').run(id, animal, trait, kind, guardian ?? id);
+      changed();
       return id;
     },
     /** Opens a device as this person. Gives the value of its cookie, which is stored nowhere. */
     open(account: string): string {
       const secret = randomBytes(32).toString('base64url');
       base.prepare('INSERT INTO session VALUES (?, ?)').run(hash(secret), account);
+      changed();
       return `${COOKIE}=${secret}`;
     },
     detach(cookie: string): void {

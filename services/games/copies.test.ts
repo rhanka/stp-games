@@ -34,6 +34,15 @@ function agree(people: Awaited<ReturnType<typeof begin>>['people']) {
   return { ann, bob, cookie: people.open(ann) };
 }
 
+it('copies too when somebody comes, or opens a device', async () => {
+  const { people, store, run } = await begin();
+  const ann = people.addPerson('adult', [10, 0]);
+  await run(QUIET);
+  people.open(ann);
+  await run(QUIET);
+  expect(store.held.size).toBe(2);
+});
+
 it('copies a little after the last of several writes, and leaves nothing beside the base', async () => {
   const { people, store, run, folder } = await begin();
   agree(people);

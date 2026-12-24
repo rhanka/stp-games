@@ -37,6 +37,7 @@ export const openTogether = (pages: Pages): Together => ({
       setState('loading');
       insist(pages).then(({ pageOf }) => pageOf(id)).then((page) => { if (here.current) onOpen(page); }, () => { if (here.current) setState('failed'); });
     };
-    return <button type="button" class="g-chip" aria-live="polite" onClick={open}><Icon name="share" />{texts[state]}</button>;
+    // In the row of the parts of a game: the characters leave it its place on every screen, and every choice stays above the dock.
+    return <div class="g-parts"><button type="button" class="g-chip" aria-live="polite" onClick={open}><Icon name="share" />{texts[state]}</button></div>;
   },
 });
