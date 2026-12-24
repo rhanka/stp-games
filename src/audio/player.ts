@@ -35,9 +35,9 @@ export interface Player {
   readonly world: World;
   /** From 0 to 1, taken at the next beat. */
   tension: number;
-  /** The clock to follow, with its tempo. Null: the tempo of the world. */
+  /** The clock to follow, with its tempo. Null: the tempo of the world. A clock that is behind the one before it, as in a game made again during its round, is met at the next beat. */
   pulse: Pulse | null;
-  /** Null before the first beat is heard, at rest and once the music has ended. */
+  /** Null before the first beat is heard, at rest and once the music has ended. The same object at each call: a game asks for it at each picture. */
   readonly heard: Beat | null;
   /** Stops writing: no timer runs any more. The mixer stops what is already written. */
   rest(): void;
@@ -65,11 +65,12 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
   let risen = 0; // semitones, once the last lap has begun
   let written: { at: number; place: number; pace: number }[] = []; // the last beats
   let timer: ReturnType<typeof setInterval> | undefined;
+  let pulse: Pulse | null = null;
+  const sounding = { tempo: world.tempo, beats: world.beats, place: 0 };
 
   const transpose = () => (step < 0 && !risen ? 0 : world.turns[turn % world.turns.length] + risen);
   /** What the clock of the game says, or null when it says nothing that a music can follow: that must not cost the round its music. */
   const lead = () => {
-    const { pulse } = player;
     if (!pulse) return null;
     const { tempo } = pulse;
     const now = pulse.now();
@@ -191,11 +192,24 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
   const player: Player = {
     world,
     tension: 0,
-    pulse: null,
+    get pulse() {
+      return pulse;
+    },
+    set pulse(clock) {
+      const before = lead();
+      pulse = clock;
+      const led = lead();
+      if (take && before && led && led.now < before.now) begin(next);
+    },
     get heard() {
       const now = context.currentTime - delay();
-      const last = written.filter(({ at }) => at <= now).at(-1);
-      return last ? { tempo: 60 / last.pace, beats: world.beats, place: last.place + Math.min(1, (now - last.at) / last.pace) } : null;
+      let i = written.length - 1;
+      while (i >= 0 && written[i].at > now) i--;
+      if (i < 0) return null;
+      const { at, place, pace } = written[i];
+      sounding.tempo = 60 / pace;
+      sounding.place = place + Math.min(1, (now - at) / pace);
+      return sounding;
     },
     get transpose() {
       return transpose();
@@ -216,7 +230,7 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
       if (over) return;
       over = true;
       const at = Math.max(next, context.currentTime + 0.02);
-      const pace = 60 / world.tempo;
+      const pace = 60 / (lead()?.tempo ?? world.tempo);
       const last = arrangeFigure(world, figure, transpose());
       take?.fade(at, 0.4);
       stop();

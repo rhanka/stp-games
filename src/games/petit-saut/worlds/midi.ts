@@ -2,6 +2,7 @@
 import type { Part } from '../art/model';
 import { cubed, lift, long, spread } from './shared';
 import type { Prop, WorldData } from './world';
+import { obstacles } from '../obstacles/midi';
 
 /** What crosses the tracks: a dromedary under a carpet, a barrow of melons, a donkey between two baskets. None of them has a driver. Red cloth and dark feet are
  * for them alone: what hits is red, what helps is purple, and what stands still is green, blue or grey. */
@@ -390,6 +391,7 @@ export const midi: WorldData = {
   cart,
   float: raft,
   gait: 0.06,
+  obstacles,
   traps: { shades: carpet, tumbles: weed, mirrors: mirror },
   wall: fence,
   decor: [

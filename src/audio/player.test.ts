@@ -196,6 +196,22 @@ it('waits at the next beat while it is late, and never goes back inside a bar', 
   expect(Number.isInteger(player.heard!.place)).toBe(true);
 });
 
+it('meets at the next beat a clock that has gone back, that of a game made again during its round', () => {
+  const { voices, wait, context, player } = follows();
+  wait(5.3);
+  const [from, at] = [voices.length, context.currentTime];
+  const again = { tempo: 120, now: () => ((context.currentTime - at) * 120) / 60 };
+  player.pulse = again;
+  wait(0.6);
+  // Before the bar that was heard is over: its place is already the new one.
+  expect(player.heard!.place).toBeCloseTo(again.now() % 4, 1);
+  wait(0.9);
+  const late = voices.slice(from).filter(({ level }) => level > 0.5).map((voice) => (voice.at - at) * 2);
+  expect(late.length).toBeGreaterThan(1);
+  for (const place of late) expect(Math.abs(place - Math.round(place))).toBeLessThan(0.005);
+  expect(player.heard!.place).toBeCloseTo(again.now() % 4, 1);
+});
+
 it('says what is heard only while it is', () => {
   const { wait, player, pause } = setup();
   expect(player.heard).toBeNull();
@@ -280,6 +296,18 @@ describe('at the end', () => {
     expect(voices.length).toBe(before + 1);
     expect(mixer.voices).toBe(0);
     expect(context.sources.size).toBe(0);
+  });
+
+  it('plays its figure at the pace of the clock that it follows', () => {
+    const lengths = [120, 90].map((tempo) => {
+      const { voices, wait, context, player } = setup(wide);
+      player.pulse = { tempo, now: () => (context.currentTime * tempo) / 60 };
+      wait(3);
+      const before = voices.length;
+      player.finish('won');
+      return voices[before].length!;
+    });
+    expect(lengths[1] / lengths[0]).toBeCloseTo(120 / 90, 6);
   });
 
   it('fades when the round is left', () => {
