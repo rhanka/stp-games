@@ -59,6 +59,7 @@ export interface GameMeta {
   educational?: boolean;            // teaches while playing; false when missing
   weight?: 'light' | 'large';       // light when missing: kept offline with the app; large: downloaded when the player asks
   parts?: { option: string; first?: string; only?: readonly string[] }; // each choice of this option, or those of `only`, has a file parts/<value>.ts, loaded when it is chosen; `first`, the default, comes with the game
+  skins?: { option: string; only: readonly string[] }; // looks beside the first one: each choice of `only` has a file parts/<value>.ts too, never waited for. The option has no `when`
   energy?: Energy;                  // src/core/energy.ts; by category when missing
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
   fingers?: 2;                      // a second finger plays too; one is always enough. Not for a view that two fingers turn
@@ -100,6 +101,7 @@ export interface GameContext {
   random(): number;                 // seeded; never use Math.random
   options: Readonly<Record<string, string>>;
   part?: unknown;                   // a game with `parts`: the default export of the file of the chosen one
+  skin?: unknown;                   // a game with `skins`: the default export of the file of the chosen look. Missing: the first look, which `options` then names too
   later?(): Promise<unknown>;       // a game with a file later.ts: its default export, already on its way. Refused when it cannot come now; ask again
   prepared?: string;                // position to start from: a tutorial, a round to resume, the picture of the catalogue
   progress?: string;                // what the game kept from earlier rounds; '' the first time

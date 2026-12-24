@@ -21,10 +21,10 @@ export interface Tutorial {
   stop(): void;
 }
 
-/** Starts the tutorial of a game, in the given view if it has several, and with this part, which must be loaded. Null when it has none: its rules are shown instead. */
-export function createTutorial(module: GameModule, view?: string, part?: string): Tutorial | null {
-  const { tutorial: steps, parts } = module.meta;
-  const chosen = parts && part !== undefined ? { [parts.option]: part } : {};
+/** Starts the tutorial of a game, in the given view if it has several, with this part and in this look, which must be loaded. Null when it has none: its rules are shown instead. */
+export function createTutorial(module: GameModule, view?: string, part?: string, skin?: string): Tutorial | null {
+  const { tutorial: steps, parts, skins } = module.meta;
+  const chosen = { ...(parts && part !== undefined && { [parts.option]: part }), ...(skins && skin !== undefined && { [skins.option]: skin }) };
   if (!steps?.length) return null;
 
   const index = signal(0);
