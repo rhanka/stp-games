@@ -142,6 +142,15 @@ it('throws when no view can start', () => {
   expect(() => openView(setup(['2d', '3d']).session, nothing)).toThrow('no WebGL2');
 });
 
+it('opens the form with the look of the age, and keeps the choice of the player', () => {
+  const { module } = setup(['2d', '3d']);
+  const look = { id: 'decor', label: 'Décor', choices: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B', ages: ['15' as const] }], default: 'a' };
+  const form = createStartForm({ ...module.meta, options: [...module.meta.options!, look] }, '15');
+  expect(form.options.value.decor).toBe('b');
+  form.choose('decor', 'a');
+  expect(form.options.value.decor).toBe('a');
+});
+
 it('shows 2D in the form after a failure, and tries 3D again only when the player chooses it', () => {
   const { module, session, in3D } = setup(['2d', '3d']);
   const form = createStartForm(module.meta);
