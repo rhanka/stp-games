@@ -508,13 +508,13 @@ button.g-capsule {
   }
 
   .play-lesson:has(.stage-brief) .g-capsule {
-    width: 10.375rem;
+    width: 11.5rem; /* the longest name, on one line */
   }
 
   .play-lesson:has(.stage-brief) .message {
     z-index: 1;
     height: 3.25rem;
-    margin: -3.75rem 0 0 14.375rem;
+    margin: -3.75rem 0 0 15.5rem;
     padding: 0 .75rem;
   }
 
