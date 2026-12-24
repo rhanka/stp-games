@@ -54,6 +54,8 @@ export interface Layout {
   readonly height: number;
   /** On a screen held flat: the garden has all the height, a cross of arrows is under the left thumb, and the lives are at the right. */
   readonly wide: boolean;
+  /** On a phone the paths are narrow: the firefly and its light are drawn that much larger, to be found in one look. */
+  readonly player: number;
   /** What the garden can take, seen from above, then in 3D. */
   readonly flat: Rect;
   readonly solid: Rect;
@@ -66,8 +68,9 @@ export interface Layout {
 /** Left to right. Each touch zone is 90 x 66 units, so it stays above 44 CSS px at 360 x 640. */
 export const PAD: readonly Dir[] = ['left', 'down', 'up', 'right'];
 const ZONE = VIEW.width / PAD.length;
+const PHONE = 1.3;
 export const UPRIGHT: Layout = {
-  ...VIEW, wide: false,
+  ...VIEW, wide: false, player: PHONE,
   flat: { x: 6, y: HUD_HEIGHT, width: VIEW.width - 12, height: FIELD_HEIGHT - HUD_HEIGHT - 8 },
   solid: { x: 0, y: HUD_HEIGHT, width: VIEW.width, height: FIELD_HEIGHT - HUD_HEIGHT },
   buttons: PAD.map((_, i) => ({ x: i * ZONE + 4, y: FIELD_HEIGHT + 6, width: ZONE - 8, height: VIEW.height - FIELD_HEIGHT - 12 })),
@@ -97,7 +100,7 @@ export function layoutFor({ width, height, wide, over }: GameShape): Layout {
   const aside = spare >= LIVES.height + EDGE;
   const right = width - left - (aside ? 0 : LIVES.width + GAP);
   return {
-    width, height, wide,
+    width, height, wide, player: aside ? 1 : PHONE,
     flat: { x: left, y: 2, width: right - (aside ? HELP : 0), height: height - 4 },
     solid: { x: left, y: 0, width: right, height },
     buttons: [arrow(0, 1), arrow(1, 2), arrow(1, 0), arrow(2, 1)],

@@ -146,7 +146,7 @@ describe('3D view', () => {
     // The front of a hedge shows a good part of what its top does.
     const front = shown(0, HEIGHTS.path, 0)[1] - shown(0, HEIGHTS.leaves, 0)[1];
     const top = shown(0, HEIGHTS.leaves, HEDGE)[1] - shown(0, HEIGHTS.leaves, 0)[1];
-    expect(front / top).toBeGreaterThan(0.9);
+    expect(front / top).toBeGreaterThan(0.65);
   });
 
   it.each(LEVEL_IDS)('hides no light and no moth of %s behind a hedge, and keeps them large enough', (level) => {

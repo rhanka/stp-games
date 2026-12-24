@@ -1,12 +1,13 @@
 /** The 2D view: the whole hedge maze from above, plus the controls shared with the 3D view. */
 import { mix, withAlpha } from '../../gl/color';
 import { drawButton, inkOf } from '../../gl/ivory';
+import { readable } from '../../gl/readable';
 import type { Color, Renderer, Theme } from '../../gl/types';
-import { skyOf } from '../../gl/vivid';
 import { CAST, HALO, Pen, type CastColors, type MothPose, type PlayerPose } from './cast';
+import { drawMeadow2d, type MeadowColors } from './meadow';
 import { CAUGHT_TIME, cellIndex, mothMode, stirring, type Dir, type Maze, type Moth, type MothKind, type World } from './rules';
 import {
-  cellCentre, FIELD_HEIGHT, HEDGE, hedgePieces, LIVES, mazeLayout, PAD, padButton, UPRIGHT, VIEW, type HedgePiece, type Layout, type MazeLayout,
+  cellCentre, HEDGE, hedgePieces, LIVES, mazeLayout, PAD, padButton, UPRIGHT, VIEW, type HedgePiece, type Layout, type MazeLayout,
 } from './layout';
 import { texts } from './texts';
 
@@ -17,10 +18,9 @@ export const HEADING: Record<Dir, readonly [number, number]> = {
   right: [1, 0],
 };
 
-export interface Palette extends CastColors {
+export interface Palette extends CastColors, MeadowColors {
   shade(color: Color, amount: number): Color;
   light(color: Color, amount: number): Color;
-  dusk: Color;
   shadow: Color;
   hedge: readonly [Color, Color, Color];
   hedgeDark: Color;
@@ -44,11 +44,17 @@ export function createPalette(theme: Theme): Palette {
   const glow = light(yellow, theme.dark ? 0.35 : 0.12);
   // Dusk lies on the paths: dark enough for the lights to shine on them, pale enough for the hedges to stand out.
   const ground = mix(mix(theme.background, green, theme.dark ? 0.3 : 0.4), blue, 0.18);
+  const grass = mix(green, yellow, 0.42);
+  const meadow = theme.dark ? shade(grass, 0.76) : light(grass, 0.34);
   return {
     ...CAST.colors(theme),
     shade,
     light,
-    dusk: mix(skyOf(theme.dark), theme.dark ? dark : theme.vivid[6], theme.dark ? 0.3 : 0.16),
+    // Fresher than the paths in the light, darker than the hedges at night: the garden stands out on it, and so do the words.
+    meadow,
+    blade: theme.dark ? light(meadow, 0.14) : shade(meadow, 0.2),
+    daisy: theme.dark ? shade(theme.inverse, 0.3) : theme.background,
+    trunk: shade(theme.vivid[1], 0.5),
     shadow: withAlpha(dark, 0.28),
     hedge: [shade(green, 0.24), shade(green, 0.32), shade(green, 0.4)] as const,
     hedgeDark: shade(green, 0.58),
@@ -158,16 +164,15 @@ function drawMoth(r: Renderer, p: Palette, world: World, moth: Moth, layout: Maz
   ellipse(r, c.x + cell * 0.02, c.y + cell * 0.07, cell * 0.13, cell * 0.08, 0, p.shadow);
   CAST.moths[moth.kind].flat(new Pen(r, c.x, c.y, cell, HEADING[moth.heading]), p, mothPose(world, moth, r.reducedMotion));
   if (sleepsOn(world, moth)) {
-    // Both letters stay at least 12 CSS px at the real 360 x 640 scale.
-    r.text('z', c.x + cell * 0.2, c.y - cell * 0.2, 15, r.theme.text, { weight: 'bold' });
-    r.text('z', c.x + cell * 0.2 + 7, c.y - cell * 0.2 - 10, 14, r.theme.text);
+    r.text('z', c.x + cell * 0.2, c.y - cell * 0.2, readable(r, 15), r.theme.text, { weight: 'bold' });
+    r.text('z', c.x + cell * 0.2 + 7, c.y - cell * 0.2 - 10, readable(r, 14), r.theme.text);
   }
 }
 
 const GLOW_STEPS = 14;
 
 /** The lights on the ground, under the hedges: they say where everyone is, better than their size would. A moth that sleeps has none. */
-function drawGlows(r: Renderer, p: Palette, world: World, layout: MazeLayout): void {
+function drawGlows(r: Renderer, p: Palette, world: World, layout: MazeLayout, grown: number): void {
   const soft = (x: number, y: number, reach: number, color: Color) => {
     const c = cellCentre(layout, x, y);
     for (let i = GLOW_STEPS; i > 0; i--) r.circle(c.x, c.y, layout.cell * reach * (i / GLOW_STEPS), color);
@@ -175,11 +180,11 @@ function drawGlows(r: Renderer, p: Palette, world: World, layout: MazeLayout): v
   for (const moth of world.moths) {
     if (mothMode(world, moth) === 'awake') soft(moth.x, moth.y, HALO.moth, withAlpha(p.mothWing[moth.kind], 0.06));
   }
-  soft(world.player.x, world.player.y, HALO.player, withAlpha(p.glow, (r.theme.dark ? 0.1 : 0.16) * playerPose(world, r.reducedMotion).light));
+  soft(world.player.x, world.player.y, HALO.player * grown, withAlpha(p.glow, (r.theme.dark ? 0.1 : 0.16) * playerPose(world, r.reducedMotion).light));
 }
 
-function drawFirefly(r: Renderer, p: Palette, world: World, layout: MazeLayout): void {
-  const { cell } = layout;
+function drawFirefly(r: Renderer, p: Palette, world: World, layout: MazeLayout, grown: number): void {
+  const cell = layout.cell * grown;
   const c = cellCentre(layout, world.player.x, world.player.y);
   const pose = playerPose(world, r.reducedMotion);
   const [hx, hy] = HEADING[world.player.facing];
@@ -234,10 +239,8 @@ function drawFlower(r: Renderer, p: Palette, world: World, layout: MazeLayout, c
   r.circle(c.x, c.y, cell * 0.03, p.glowLight);
 }
 
-/** The dusk around the maze goes on under the buttons, down to the foot of the screen. */
-function drawPad(r: Renderer, p: Palette, world: World, pressed: Dir | null, layout: Layout): void {
+function drawPad(r: Renderer, world: World, pressed: Dir | null, layout: Layout): void {
   const { theme } = r;
-  if (!layout.wide) r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, p.dusk);
   for (const direction of PAD) {
     const box = padButton(direction, layout);
     const kept = direction === world.player.desired;
@@ -262,8 +265,8 @@ export function drawHud(r: Renderer, p: Palette, world: World, { wide, hud }: La
   /** Right end of the lives, their height, and the left end of the timer. */
   const [right, top, x, y] = wide ? [hud.x + LIVES.width - 2, hud.y + 40, hud.x + 16, hud.y + 64] : [VIEW.width, 14, 102, 23];
   const long = wide ? LIVES.width - 24 : 156;
-  if (wide) r.text(texts.waveLabel(world.wave, world.config.waves), hud.x + LIVES.width / 2, hud.y + 10, 16, theme.text, { weight: 'bold' });
-  else r.text(texts.waveLabel(world.wave, world.config.waves), 10, 12, 14, theme.text, { align: 'left', weight: 'bold' });
+  if (wide) r.text(texts.waveLabel(world.wave, world.config.waves), hud.x + LIVES.width / 2, hud.y + 10, readable(r, 16), theme.text, { weight: 'bold' });
+  else r.text(texts.waveLabel(world.wave, world.config.waves), 10, 12, readable(r, 14), theme.text, { align: 'left', weight: 'bold' });
   for (let i = 0; i < 3; i++) {
     const cx = right - 24 - i * 34;
     const alive = i < world.lives;
@@ -290,7 +293,7 @@ export function drawHud(r: Renderer, p: Palette, world: World, { wide, hud }: La
 export function drawControls(r: Renderer, world: World, pressed: Dir | null, layout = UPRIGHT): void {
   const p = paletteFor(r.theme);
   drawHud(r, p, world, layout);
-  drawPad(r, p, world, pressed, layout);
+  drawPad(r, world, pressed, layout);
 }
 
 export function drawScene(r: Renderer, world: World, pressed: Dir | null, room = UPRIGHT): void {
@@ -298,7 +301,7 @@ export function drawScene(r: Renderer, world: World, pressed: Dir | null, room =
   const { maze } = world;
   const layout = mazeLayout(maze.cols, maze.rows, room);
   const { cell: size, cellX, cellY } = layout;
-  r.clear(p.dusk);
+  drawMeadow2d(r, p, room, layout);
   r.rect(layout.x, layout.y, layout.width, layout.height, p.path);
   for (let row = 0; row < maze.rows; row++) {
     for (let col = 0; col < maze.cols; col++) {
@@ -307,7 +310,7 @@ export function drawScene(r: Renderer, world: World, pressed: Dir | null, room =
       }
     }
   }
-  drawGlows(r, p, world, layout);
+  drawGlows(r, p, world, layout, room.player);
   const thick = size * HEDGE;
   for (const [i, piece] of piecesOf(maze).entries()) {
     const x = layout.x + (piece.x + 0.5) * cellX;
@@ -341,6 +344,6 @@ export function drawScene(r: Renderer, world: World, pressed: Dir | null, room =
   }
   drawPops(r, p, world, layout);
   for (const moth of world.moths) drawMoth(r, p, world, moth, layout);
-  drawFirefly(r, p, world, layout);
+  drawFirefly(r, p, world, layout, room.player);
   drawControls(r, world, pressed, room);
 }

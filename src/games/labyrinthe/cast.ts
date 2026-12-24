@@ -413,7 +413,7 @@ export const FIREFLIES: Cast = {
   },
   // Half a corridor for the firefly and for each moth: small insects in a large garden. Their lights show where they are, see `HALO`.
   player: sized(firefly, 1),
-  moths: { keeper: sized(moth('keeper'), 0.74), tracker: sized(moth('tracker'), 0.7), roamer: sized(moth('roamer'), 0.72), lurker: sized(moth('lurker'), 0.75) },
+  moths: { keeper: sized(moth('keeper'), 0.72), tracker: sized(moth('tracker'), 0.68), roamer: sized(moth('roamer'), 0.7), lurker: sized(moth('lurker'), 0.72) },
 };
 
 /** Those who play now. */

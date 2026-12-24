@@ -6,7 +6,7 @@ import { createPerspectiveCamera } from '../../gl3d/camera';
 import { INSTANCE_FLOATS, trianglesOf } from '../../gl3d/scene';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { CAST, HALO, Pen, REACH, type Figure, type MothPose, type PlayerPose } from './cast';
-import { HEDGE } from './layout';
+import { HEDGE, UPRIGHT } from './layout';
 import { CAPTURE_RADIUS, CAUGHT_TIME, createWorld, STIR_TIME, type MothKind } from './rules';
 import { drawScene, paletteFor, playerPose } from './view';
 import { createView3D } from './view3d';
@@ -76,7 +76,7 @@ const FLYING: AnyPose = { open: 1, beat: 0, light: 1, curled: false, awake: true
 
 describe('those who fly in the garden', () => {
   it.each(FIGURES)('%s stays in the middle of a corridor, wings included, in both views and whichever way it turns', (_, figure) => {
-    expect(REACH).toBeLessThan(CORRIDOR / 2);
+    expect(REACH * UPRIGHT.player).toBeLessThan(CORRIDOR / 2);
     for (const pose of POSES) {
       for (const measure of [flat, solid]) expect(measure(figure, pose).reach).toBeLessThan(REACH);
     }

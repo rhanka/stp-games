@@ -3,27 +3,25 @@
  * furthest. The camera looks at the whole garden in perspective and never moves, so no light and no moth is ever out of sight.
  * The renderer has one light and no shadow map: each hedge lays its shadow itself, on the side away from the light.
  */
-import { mix, withAlpha } from '../../gl/color';
+import { withAlpha } from '../../gl/color';
+import { readable } from '../../gl/readable';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { createPerspectiveCamera, type CameraRig } from '../../gl3d/camera';
 import { project } from '../../gl3d/picking';
 import type { MutableVec3, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { CAST, HALO } from './cast';
 import { HEDGE, UPRIGHT, type Layout } from './layout';
+import { drawMeadow3d, growMeadow } from './meadow';
 import { cellIndex, type Dir, type Maze, type World } from './rules';
 import { drawControls, mothPose, paletteFor, piecesOf, playerPose, scatter, sleepsOn, type Palette } from './view';
 
 const RADIANS = Math.PI / 180;
-/** Low enough to see the front of the hedges, high enough to see the ground of the paths behind them. */
-const PITCH = 50 * RADIANS;
-/** On a wide box, the one of these that shows the garden the largest. */
+/** Low enough to see the front of the hedges, high enough to see the ground of the paths behind them: the one that shows the garden the largest. */
 const PITCHES = [42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62].map((degrees) => degrees * RADIANS);
 const FOV = 38 * RADIANS;
 
 /** Every horizontal surface has its own height, or two of them would flicker. In metres, from the bottom to the top. */
-export const HEIGHTS = { slab: -0.12, path: 0, chequer: 0.006, shade: 0.014, glow: 0.02, blob: 0.024, body: 0.36, leaves: 0.44 } as const;
-/** Depth of the strip of lawn behind the garden. */
-const LAWN = 1.1;
+export const HEIGHTS = { path: 0, chequer: 0.006, shade: 0.014, glow: 0.02, blob: 0.024, body: 0.36, leaves: 0.44 } as const;
 /** Height of the heart of a light to gather: a moth flies over it. */
 export const LIGHT_HEIGHT = 0.235;
 /** Height of those who fly: low enough for the ground to tell which cell they are in, high enough to show over the hedge in front. */
@@ -36,13 +34,10 @@ const LIGHT: Vec3 = [-0.5, 0.8, -0.42];
 const TURN: Record<Dir, number> = { up: 0, left: Math.PI / 2, down: Math.PI, right: -Math.PI / 2 };
 
 interface Colors extends Palette {
-  look: SceneLook;
   ground: Color;
   chequer: Color;
   /** Ground in the shadow of a hedge. */
   shaded: Color;
-  slab: Color;
-  trunk: Color;
   glowBright: Color;
   /** The light on the ground, and the one around a small star. */
   pool: Color;
@@ -53,12 +48,9 @@ function createColors(theme: Theme): Colors {
   const p = paletteFor(theme);
   return {
     ...p,
-    look: { background: p.dusk, light: LIGHT, ambient: 0.42 },
     ground: p.path,
     chequer: p.pathAlt,
     shaded: p.shade(p.pathAlt, 0.3),
-    slab: p.shade(mix(theme.vivid[1], theme.vivid[4], 0.35), 0.35),
-    trunk: p.shade(theme.vivid[1], 0.5),
     glowBright: p.light(p.glow, 0.45),
     pool: withAlpha(p.glow, theme.dark ? 0.9 : 1),
     spark: withAlpha(p.glow, theme.dark ? 0.25 : 0.24),
@@ -78,7 +70,6 @@ export interface View3D {
  * shared equally.
  */
 export function gardenCamera(cols: number, rows: number, layout = UPRIGHT): CameraRig {
-  if (!layout.wide) return cameraAt(cols, rows, layout, PITCH);
   const cameras = PITCHES.map((pitch) => cameraAt(cols, rows, layout, pitch));
   const shares = cameras.map((camera) => areaOf(fieldOf(camera, cols, rows)));
   return cameras[shares.indexOf(Math.max(...shares))];
@@ -122,6 +113,8 @@ function cameraAt(cols: number, rows: number, layout: Layout, pitch: number): Ca
 export function createView3D(world: World): View3D {
   let layout = UPRIGHT;
   let camera = gardenCamera(world.maze.cols, world.maze.rows);
+  let meadow = growMeadow(camera, layout, world.maze.cols, world.maze.rows);
+  let look = lookOf(world.maze);
   let theme: Theme | null = null;
   let colors: Colors;
   const point: MutableVec3 = [0, 0, 0];
@@ -132,6 +125,7 @@ export function createView3D(world: World): View3D {
     fit(next) {
       layout = next;
       camera = gardenCamera(shownCols, shownRows, layout);
+      meadow = growMeadow(camera, layout, shownCols, shownRows);
     },
     field: () => fieldOf(camera, shownCols, shownRows),
     draw(r3) {
@@ -144,11 +138,15 @@ export function createView3D(world: World): View3D {
         shownCols = maze.cols;
         shownRows = maze.rows;
         camera = gardenCamera(maze.cols, maze.rows, layout);
+        meadow = growMeadow(camera, layout, maze.cols, maze.rows);
+        look = lookOf(maze);
       }
       const wx = (col: number): number => col - (maze.cols - 1) / 2;
       const wz = (row: number): number => row - (maze.rows - 1) / 2;
       const reduced = r3.reducedMotion;
-      r3.begin(camera, colors.look);
+      look.background = colors.meadow;
+      r3.begin(camera, look);
+      drawMeadow3d(r3, colors, meadow);
       drawGarden3d(r3, colors, maze);
       for (let row = 0; row < maze.rows; row++) {
         for (let col = 0; col < maze.cols; col++) {
@@ -186,7 +184,7 @@ export function createView3D(world: World): View3D {
         CAST.moths[moth.kind].solid(r3, colors, pose);
         r3.pop();
       }
-      drawPlayer3d(r3, colors, world, wx(world.player.x), wz(world.player.y));
+      drawPlayer3d(r3, colors, world, wx(world.player.x), wz(world.player.y), layout.player);
     },
     drawOver(r, pressed) {
       const maze = world.maze;
@@ -195,13 +193,18 @@ export function createView3D(world: World): View3D {
       for (const moth of world.moths) {
         if (!sleepsOn(world, moth)) continue;
         if (project(camera, wx(moth.x) + 0.16, 0.6, wz(moth.y), point)) {
-          r.text('z', point[0], point[1], 16, r.theme.text, { weight: 'bold' });
+          r.text('z', point[0], point[1], readable(r, 16), r.theme.text, { weight: 'bold' });
         }
       }
       drawControls(r, world, pressed, layout);
     },
   };
 }
+
+/** The meadow goes on to the sides of the screen. Shadows are drawn finely, for the garden and its first trees only. */
+const lookOf = ({ cols, rows }: Maze): SceneLook => ({
+  light: LIGHT, ambient: 0.42, whole: true, stage: { min: [-cols / 2 - 2, -0.3, -rows / 2 - 2.5], max: [cols / 2 + 2, 1.6, rows / 2 + 1] },
+});
 
 /** A slab that lies with its top at `top`. */
 const slab = (r3: Renderer3D, x: number, z: number, width: number, depth: number, top: number, thickness: number, color: Color): void =>
@@ -211,19 +214,6 @@ const slab = (r3: Renderer3D, x: number, z: number, width: number, depth: number
 function drawGarden3d(r3: Renderer3D, c: Colors, maze: Maze): void {
   const left = -maze.cols / 2;
   const back = -maze.rows / 2;
-  slab(r3, 0, -LAWN / 2, maze.cols + 1.1, maze.rows + 1.1 + LAWN, HEIGHTS.slab, 0.5, c.slab);
-  // A row of trees behind the last hedge: they hide nothing, and tell at once how far the garden goes.
-  const trees = Math.round(maze.cols / 1.5);
-  for (let i = 0; i < trees; i++) {
-    const seed = scatter(i, maze.cols);
-    const x = ((i + 0.5) / trees - 0.5) * (maze.cols + 0.6);
-    const z = back - 0.55 - LAWN * (0.4 + 0.004 * (seed % 40));
-    const tall = 0.95 + 0.012 * (seed % 50);
-    r3.shadow(x + 0.12, HEIGHTS.slab + 0.02, z + 0.1, 0.9, 0.7);
-    r3.cylinder(x, HEIGHTS.slab + 0.1, z, 0.07, 0.2, c.trunk);
-    r3.cone(x, HEIGHTS.slab + 0.15 + tall * 0.4, z, 0.42, tall * 0.8, c.hedgeDark);
-    r3.cone(x, HEIGHTS.slab + 0.15 + tall * 0.75, z, 0.32, tall * 0.65, c.hedge[seed % 3]);
-  }
   slab(r3, 0, 0, maze.cols + HEDGE + 0.3, maze.rows + HEDGE + 0.3, HEIGHTS.path, 0.3, c.ground);
   for (let row = 0; row < maze.rows; row++) {
     for (let col = row % 2; col < maze.cols; col += 2) slab(r3, left + col + 0.5, back + row + 0.5, 1, 1, HEIGHTS.chequer, 0.05, c.chequer);
@@ -295,11 +285,11 @@ function drawPops3d(r3: Renderer3D, c: Colors, world: World): void {
   }
 }
 
-function drawPlayer3d(r3: Renderer3D, c: Colors, world: World, x: number, z: number): void {
+function drawPlayer3d(r3: Renderer3D, c: Colors, world: World, x: number, z: number, grown: number): void {
   const pose = playerPose(world, r3.reducedMotion);
   // Its light tells where it is, not its size. The hedges stop it.
-  r3.halo(x, HEIGHTS.glow, z, HALO.player * 2.6, withAlpha(c.pool, c.pool[3] * pose.light), true);
-  r3.halo(x, FLIGHT.firefly, z, HALO.player * 1.6, withAlpha(c.pool, 0.4 * pose.light));
+  r3.halo(x, HEIGHTS.glow, z, HALO.player * 2.6 * grown, withAlpha(c.pool, c.pool[3] * pose.light), true);
+  r3.halo(x, FLIGHT.firefly, z, HALO.player * 1.6 * grown, withAlpha(c.pool, 0.4 * pose.light));
   r3.shadow(x, HEIGHTS.blob, z, 0.22, 0.22);
   if (world.bonusTimeLeft > 0) {
     const fraction = Math.max(0, Math.min(1, world.bonusTimeLeft / world.config.flowerTime));
@@ -309,6 +299,7 @@ function drawPlayer3d(r3: Renderer3D, c: Colors, world: World, x: number, z: num
   r3.translate(x, FLIGHT.firefly + (r3.reducedMotion || pose.open === 0 ? 0 : 0.015 * Math.sin(world.time * 6)), z);
   r3.rotateX(LEAN);
   r3.rotateY(TURN[world.player.facing] - pose.turned);
+  r3.scale(grown);
   CAST.player.solid(r3, c, pose);
   r3.pop();
 }

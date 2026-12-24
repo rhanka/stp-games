@@ -39,6 +39,20 @@ describe.each(STAGES)('on a stage of %i x %i', (width, height) => {
     expect(touches(open(vue).field!(), { x: 100, y: 200, width: 10, height: 10 })).toBe(true);
   });
 
+  it.each(['2d', '3d'])('writes the wave and the sleep of the moths at 12 CSS px or more, clear of the arrows, in %s', (vue) => {
+    const game = open(vue);
+    game.fit!(shape);
+    const r = Object.assign(createRecordingRenderer(shape), { pixels: scale });
+    game.render(r);
+    expect(r.texts()).toEqual(expect.arrayContaining(['Vague 1/2', 'z']));
+    for (const call of r.calls) {
+      if (call.method !== 'text') continue;
+      const [text, x, , size, , options] = call.args;
+      expect(size * scale, text).toBeGreaterThanOrEqual(12 - 1e-9);
+      if (text.startsWith('Vague')) expect(Math.abs(x - layout.hud.x - LIVES.width / 2) + r.measureText(text, size, options) / 2).toBeLessThanOrEqual(LIVES.width / 2);
+    }
+  });
+
   it('has four arrows for one thumb, each large enough, clear of the page and found where it is drawn', () => {
     for (const way of PAD) {
       const { x, y, width: wide, height: tall } = padButton(way, layout);
