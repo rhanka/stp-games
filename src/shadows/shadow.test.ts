@@ -37,9 +37,12 @@ describe('the shape to find', () => {
     for (const pose of found) expect(match(elephant, foundFrom(elephant, pose)!).exact).toBe(true);
   });
 
-  it('is not there at the start, whatever is turned without the lamp or the lamp without a turn', () => {
-    const { lamp, turns } = elephant.start;
-    expect(found.some((pose) => pose.lamp === lamp || String(pose.turns) === String(turns))).toBe(false);
+  it('is not there at the start, but any first gesture brings it nearer, except the lamp farther away', () => {
+    const { start } = elephant;
+    const filled = (pose: Pose) => Math.round(match(elephant, pose).share * 100);
+    expect(foundFrom(elephant, start)).toBeNull();
+    const first = [{ ...start, lamp: start.lamp - 1 }, ...[1, -1].flatMap((by) => start.turns.map((_, index) => ({ ...start, turns: start.turns.map((old, i) => (i === index ? old + by : old)) })))];
+    for (const pose of first) expect(filled(pose), nameOf(pose)).toBeGreaterThan(filled(start));
   });
 
   it('is on the wall, all of it', () => {

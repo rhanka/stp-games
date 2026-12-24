@@ -24,7 +24,7 @@ const EYE = [0, 150, 420] as const;
 /** All of a thing, whatever its turn. */
 function boxOf({ solids }: Thing) {
   const points = solids.flatMap((solid) => solid.points);
-  const [wide, high] = [Math.max(...points.map(([x, , z]) => Math.hypot(x, z))) * 1.15 + 3, Math.max(...points.map(([, y]) => y)) + 4];
+  const [wide, high] = [Math.max(...points.map(([x, , z]) => Math.hypot(x, z))) * 1.15 + 3, Math.max(...points.map(([, y]) => y)) * 1.1 + 8];
   return { wide, view: `${-wide} ${-high} ${wide * 2} ${high + wide * 0.42 + 2}` };
 }
 const shade = (tone: number) => `hsl(28 34% ${Math.round(24 + tone * 46)}%)`;

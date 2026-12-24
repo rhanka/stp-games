@@ -24,9 +24,9 @@ const teapot: Thing = {
     round(0, 0, [[2.4, 24], [2.4, 27]], 0.4),
     bar([-10, 7, 0], [-22, 10, 0], 4.4, 3.2, 0.7),
     bar([-22, 10, 0], [-31, 23, 0], 3.2, 2.6, 0.75),
-    ...bars(arc(12, 11, 6, 1.9, -1.9, 5), 1.6, 0.45),
+    ...bars(arc(10, 12, 5, 1.9, -1.9, 5), 1.6, 0.45),
   ],
-  faces: looks('bec', 'spout'),
+  faces: looks('Bec', 'Spout'),
 };
 
 const stool: Thing = {
@@ -40,7 +40,7 @@ const stool: Thing = {
     box(0, 32, 0, 34, 24, 26, 0.66),
     ...bars([[31, 50, 0], [38, 46, 0], [40, 34, 0], [39, 24, 0]], 1.4, 0.8),
   ],
-  faces: looks('ficelle', 'string'),
+  faces: looks('Ficelle', 'String'),
 };
 // The string of the stool is at the right as it is built.
 const turned = <T>(list: readonly T[], by: number) => list.map((_, i) => list[(i + by) % list.length]);
@@ -49,7 +49,7 @@ export const elephant: Stage = {
   things: [teapot, { ...stool, faces: turned(stool.faces, 4) }],
   lamp: { x: 0, y: 40, far: [150, 175, 210, 260, 340] },
   wall: { left: -130, bottom: -19, width: 260, height: 152 },
-  start: { lamp: 4, turns: [3, 2] },
+  start: { lamp: 2, turns: [2, 2] },
   goal: { lamp: 1, turns: [0, 0] },
   shape: { fr: 'un éléphant', en: 'an elephant' },
 };
