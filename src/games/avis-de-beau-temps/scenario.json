@@ -1201,8 +1201,8 @@
             }
           ],
           "wrong": {
-            "fr": "Aïe ! Il colle aux doigts. Il faut quelque chose de très chaud entre lui et toi.",
-            "en": "Ouch! It sticks to your fingers. You need something very warm between it and you."
+            "fr": "Aïe ! Il colle aux doigts. Il faut quelque chose de bien épais entre lui et toi.",
+            "en": "Ouch! It sticks to your fingers. You need something good and thick between it and you."
           },
           "hints": [
             {
