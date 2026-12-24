@@ -250,7 +250,7 @@ button.g-capsule {
   justify-items: start;
 }
 
-/* A phone held flat, two sides on a square board: what is over its left stays beside it. The name takes two lines. src/boards/flat.test.ts has the same width. */
+/* A phone held flat, two sides on a square board: what is over its left stays beside it. The name takes two lines, or three. src/boards/flat.test.ts has the same width. */
 @media (max-height: 430px) {
   .play-body:not(.play-lesson):has(.stage-wide):has(.g-duel) {
     --g-aside: calc(50vw - 50vh + 54px - (max(12px, env(safe-area-inset-left)) + max(12px, env(safe-area-inset-right))) / 2);
