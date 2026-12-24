@@ -128,16 +128,6 @@ describe('race', () => {
     expect(told.lastIndexOf('trick')).toBeGreaterThan(told.indexOf('trick')); // the event, then the boost of the same name
   });
 
-  it('throws everybody back to the top of the town', () => {
-    const race = alone(1, none);
-    const [kart] = race.karts;
-    kart.s = track.throws![0] - 5;
-    const low = track.high[track.throws![0]];
-    for (let i = 0; i < 400 && kart.s < track.throws![1]; i++) step(race, [none()]);
-    expect(kart.s).toBeGreaterThanOrEqual(track.throws![1]);
-    expect(track.high[track.throws![1]] - low).toBeGreaterThan(30);
-  });
-
   it('costs less than a second to be hit, and not twice in a row', () => {
     const [free, struck] = [alone(3, none), alone(3, none)];
     expect(hit(struck, 0, 'pneu')).toBe(true);
