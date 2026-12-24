@@ -134,11 +134,14 @@ test.describe('catalogue on a phone', () => {
     await settled(page);
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
     await expect(age('De 3 à 6 ans')).toBeChecked();
+    await settled(page);
     // The search finds every game, whatever the age.
     await page.getByRole('link', { name: 'Rechercher' }).tap();
     await page.getByRole('searchbox').fill('échecs');
     await expect(page.locator('.g-grid a.card[href="#/jeu/echecs"]')).toBeVisible();
+    await settled(page);
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
+    await settled(page);
     await age('Tous les âges').tap();
     await expect(shelf).toHaveCount(0);
     await expect(cards).toHaveCount(all);
