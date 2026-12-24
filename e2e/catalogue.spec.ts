@@ -6,6 +6,7 @@ import { placeOf } from '../src/shell/look';
 import { ids } from './catalogue';
 import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
+import { BOXES } from './games';
 import { decodePng, drawnShare } from './pixels';
 import { titlesOf } from './titles';
 
@@ -13,6 +14,12 @@ import { titlesOf } from './titles';
 const expectPainted = (page: Page, variable: '--g-picture' | '--g-shade', name: string) =>
   expect.poll(() => page.locator('.g-place').evaluate((element, key) => getComputedStyle(element).getPropertyValue(key), variable))
     .toMatch(new RegExp(`/${name}-[^/]*dark-[\\w-]{8}\\.webp"\\)$`));
+
+/**
+ * Waits for every box of the shelves. The page comes with a part of them, and nothing says that it is busy before the shelves are drawn:
+ * only the true number tells that all are here. To call before counting boxes.
+ */
+const allBoxes = (page: Page) => expect(page.locator('.g-row a.card')).toHaveCount(BOXES);
 
 const titles = (page: Page) => page.locator('a.card h3');
 const pinned = (page: Page) => page.getByRole('region', { name: 'Épinglés', exact: true }).locator('a.card h3');
@@ -77,6 +84,7 @@ test.describe('catalogue on a phone', () => {
     const before = await first.boundingBox();
     const covers = page.locator('.cover :is(img, canvas)');
     await expect(covers.first()).toBeVisible();
+    await allBoxes(page);
     for (const cover of await covers.all()) {
       await cover.scrollIntoViewIfNeeded();
       await expect(cover).toHaveClass(/cover-drawn/);
@@ -119,7 +127,7 @@ test.describe('catalogue on a phone', () => {
     const age = (name: string) => page.getByRole('radio', { name, exact: true });
     const cards = page.locator('a.card');
     const shelf = page.getByRole('region', { name: 'De 3 à 6 ans', exact: true });
-    await expect(page.locator('[aria-busy]')).toHaveCount(0); // every card is here
+    await allBoxes(page);
     const all = await cards.count();
     for (const box of await page.locator('.g-age .g-choice').all()) expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await age('3-6, de 3 à 6 ans').tap();
@@ -155,6 +163,7 @@ test.describe('catalogue on a phone', () => {
     const row = page.getByRole('region').first();
     await expect(row.getByRole('heading', { level: 2 })).toHaveText('Nouveautés');
     const cards = row.locator('a.card');
+    await allBoxes(page);
     expect(await cards.count()).toBeGreaterThan(5);
     const [marks, count] = [row.locator('.g-new'), await cards.count()];
     await expect(marks).toHaveCount(count);
@@ -281,7 +290,7 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 412, height: 915 }
       test.skip(!readFileSync('src/shell/catalogue/Shelf.tsx', 'utf8').includes('showWhole'), 'this version leaves boxes cut');
       test.slow();
       await page.goto('./');
-      await expect(page.locator('[aria-busy]')).toHaveCount(0);
+      await allBoxes(page);
       const boxes = await page.locator('.g-row a.card').count();
       expect(boxes).toBeGreaterThan(40);
       /** The box with the focus once its shelf is still, and whether it goes past the sides of the shelf. Null outside the shelves. */

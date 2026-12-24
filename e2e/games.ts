@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
 import type { GameModule } from '../src/core/contract';
+import type { GameCard } from '../src/shell/catalogue/card';
+import { firstPart } from '../src/shell/catalogue/firstPart';
 import { directory, ids, scriptOf, type View } from './catalogue';
 import type { Driver } from './driver';
 import type { FullRound, PlayFullRound } from './play';
@@ -26,13 +28,19 @@ export const drafts = new Set<string>();
 export const otherViews = new Map<string, string[]>();
 /** The logical size of each game. */
 export const sizes = new Map<string, GameModule['meta']['view']>();
+const cards: GameCard[] = [];
 for (const id of ids) {
   const { meta }: GameModule = (await import(pathToFileURL(join(directory, id, 'index.ts')).href)).default;
   if (meta.draft) drafts.add(id);
+  const { look } = await import(pathToFileURL(join(directory, id, 'look.ts')).href);
+  cards.push({ meta: { ...meta, look } });
   sizes.set(id, meta.view);
   const views = meta.options?.find((option) => option.id === 'vue');
   if (views) otherViews.set(id, views.choices.filter(({ value }) => value !== views.default).map(({ label }) => label));
 }
+
+/** How many boxes the shelves of the first page show to a visitor who has chosen nothing, by the games themselves. */
+export const BOXES = firstPart(cards).rows.reduce((sum, { length }) => sum + length, 0);
 
 /** The smallest supported screen. */
 export const phone = { viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
