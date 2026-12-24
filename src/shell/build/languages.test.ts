@@ -1,6 +1,6 @@
 // The texts leave the sources of the shell in a build only: here, what the sources become.
 import { expect, it } from 'vitest';
-import { inOneLanguage, withoutTexts } from './languages';
+import { drawnAfterStart, inOneLanguage, withoutTexts } from './languages';
 
 const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.ts', '!./*'], { query: '?raw', import: 'default', eager: true });
 const holds = Object.entries(sources).filter(([, code]) => /\bspoken\(\{ fr, en \}\)/.test(code));
@@ -18,4 +18,9 @@ it('leaves no text in the page, and one language in each file', () => {
   expect(withoutTexts(code, 'demo.ts')).toBe("import { toldOf } from '/src/core/i18n.ts';\nexport const t = (): typeof fr => toldOf(\"demo.ts\");\n");
   expect(inOneLanguage(code, 'en')).toContain('export default en;');
   expect(inOneLanguage(code, 'en')).not.toContain('spoken(');
+});
+
+it('has the first drawing wait for the first script, and says so when the page has changed its form', () => {
+  expect(drawnAfterStart('<head><script type="module" crossorigin src="./a.js"></script></head>')).toBe('<head><script type="module" blocking="render" crossorigin src="./a.js"></script></head>');
+  for (const page of ['', '<script src="./a.js"></script>', '<script type="module" src="a"></script><script type="module" src="b"></script>']) expect(() => drawnAfterStart(page), page).toThrow('one script');
 });

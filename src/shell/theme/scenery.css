@@ -101,6 +101,13 @@ body:has(.page) {
   padding: 0;
 }
 
+.g-age legend {
+  float: left; /* a line of its own, in the order of the others */
+  flex: 0 0 100%;
+  padding: 0;
+  font: 700 1rem/1.5rem var(--st-semantic-game-font-label);
+}
+
 .g-age .g-chip {
   padding-inline: 0;
   white-space: nowrap;

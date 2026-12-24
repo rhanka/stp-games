@@ -248,6 +248,45 @@ test.describe('without a worker', () => {
   });
 });
 
+test.describe('the band of games last touched', () => {
+  test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+
+  test('is there when the site opens again, is never sent, and goes with "Tous"', async ({ page }) => {
+    const sent: string[] = [];
+    page.on('request', (request) => sent.push(JSON.stringify([request.url(), request.headers(), request.postData()])));
+    const band = (name: string) => page.getByRole('group', { name: 'Jeux pour…', exact: true }).getByRole('radio', { name, exact: true });
+    const look = () => page.evaluate(() => document.documentElement.dataset.age ?? null);
+    const kept = () => page.evaluate(() => localStorage.getItem('stp-games.age'));
+    await page.goto('./');
+    await allBoxes(page);
+    await expect(page.locator('.g-age legend')).toBeVisible();
+    expect(await kept()).toBeNull();
+    await band('Ados, de 11 à 14 ans').check();
+    expect(await look()).toBe('11-14');
+    expect(JSON.parse((await kept())!)).toEqual({ version: 1, band: '11-14' });
+
+    await page.reload();
+    await allBoxes(page);
+    await expect(band('Ados, de 11 à 14 ans')).toBeChecked();
+    await expect(page.locator('.g-niche').first().getByRole('heading', { name: 'Ados', exact: true })).toBeVisible();
+    await new Driver(page, 'phone', 'catalogue').expectNoOverflow('first page of a band');
+    await page.screenshot({ path: 'e2e-output/screenshots/band-again-phone.png' });
+    await page.goto('./#/jeu/reversi');
+    await expect(page.getByRole('button', { name: 'Jouer', exact: true })).toBeVisible();
+    expect(await look()).toBe('11-14');
+    expect(sent.length).toBeGreaterThan(10);
+    expect(sent.filter((request) => /11-14|stp-games\.age|\bband\b/.test(request))).toEqual([]);
+
+    await page.goto('./#/');
+    await band('Tous, tous les âges').check();
+    expect([await look(), await kept()]).toEqual([null, null]);
+    await page.reload();
+    await allBoxes(page);
+    await expect(band('Tous, tous les âges')).toBeChecked();
+    expect(await look()).toBeNull();
+  });
+});
+
 test.describe('the shelf of an age with an order of ours', () => {
   test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 

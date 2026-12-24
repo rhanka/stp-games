@@ -9,7 +9,7 @@ import { ratings } from '../ratings/store';
 import { texts as ratingTexts } from '../ratings/texts';
 import { searchHref } from '../router';
 import { groundOf } from '../theme/painted';
-import { chosenAge } from './age';
+import { chooseAge, chosenAge } from './age';
 import type { GameCard } from './card';
 import { takeArrival } from './cards';
 import { type FirstRow, firstShelves } from './firstPart';
@@ -91,6 +91,7 @@ export function Shelf({ games, outline = null }: { games: readonly GameCard[]; o
           <Button
             onClick={() => {
               preferences.erase();
+              chooseAge(undefined);
               setOrdering(false);
               setNews(texts.erased);
             }}
