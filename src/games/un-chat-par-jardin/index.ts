@@ -3,7 +3,7 @@ import type { TutorialStep } from '../../core/contract';
 import { gridGame, type GridGame } from '../../grids/game';
 import { cellRect, UPRIGHT } from '../../grids/layout';
 import { drawPlan } from './gardens';
-import { faultIn, isRight, readVillage, RULES, type Village } from './rules';
+import { CAT, faultIn, isRight, readVillage, RULES, type Village } from './rules';
 import { texts } from './texts';
 import { boardFor, drawBrush, drawFlat } from './view';
 import { solid } from './view3d';
@@ -68,6 +68,10 @@ export const game: GridGame<Village> = {
   brush: drawBrush,
   solid,
   picture: drawPlan,
+  cell: (village, values, at) => {
+    const { columns, garden, seen } = village;
+    return texts.cell(values[at], seen[at].some((other) => values[other] === CAT), Math.floor(at / columns) + 1, (at % columns) + 1, garden[at], isRight(village, values, 2 * columns + garden[at]));
+  },
   ending: 2.4,
 };
 

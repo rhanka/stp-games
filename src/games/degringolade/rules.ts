@@ -2,7 +2,7 @@
  * The race: pure, seeded, in steps of 1/60 s. Every seat obeys the same lines, and a server could run them. How a kart drives is here;
  * what lies on the road and flies over it is in things.ts, and the thumbs of the computer in rivals.ts.
  */
-import { type CircuitId, trackOf } from './circuits';
+import { trackOf } from './circuits';
 import { clamp, createDice, DT, roll, sign } from './maths';
 import { ENERGY, isReady, under, usePower } from './powers';
 import { createMind, paceOf, think } from './rivals';
@@ -10,7 +10,7 @@ import {
   BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, LOST, note, NUT, type PilotId, type Race, REV, stageOf, THROWN, TURN,
 } from './state';
 import { GRAVITY, stepBodies, stepBoxes, stepContacts, useGadget } from './things';
-import { between, PAD, read, roadAt, sideAt, type Track, VERGE, wrap } from './track';
+import { between, type CircuitId, groundAt, isWater, liftAt, PAD, sideAt, soilAt, type Track, VERGE, wrap } from './track';
 
 export interface RaceInit {
   circuit: CircuitId;
@@ -36,7 +36,7 @@ export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceIni
     circuit, level, laps, time: -COUNT, dice,
     karts: karts.map((who, i): Kart => ({
       ...who, s: -5 - i * GRID, d: i % 2 ? 2.6 : -2.6, vs: 0, vd: 0, y: 0, vy: 0, air: false, curve: 0, slide: 0, charge: 0, deep: 0, spent: true, boost: 0, power: 1,
-      boosted: 'one', trick: 0, turned: 0, stun: 0, safe: 0, slip: 0, shield: 0, arm: 0, ride: 0, wall: 0, lost: 0, helped: 0, draft: 0, nuts: 0, energy: 0, special: 0, gadget: null, count: 0, opening: 0, held: 0,
+      boosted: 'one', trick: 0, turned: 0, stun: 0, safe: 0, slip: 0, shield: 0, arm: 0, ride: 0, wall: 0, lost: 0, helped: 0, wet: 0, draft: 0, nuts: 0, energy: 0, special: 0, gadget: null, count: 0, opening: 0, held: 0,
       rank: i, finish: null, fast: 0, hits: 0, passed: 0,
     })),
     minds: karts.map((_, i) => createMind(seed * 131 + i * 17 + 3, LEVELS[level].skill)),
@@ -107,6 +107,10 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   const level = LEVELS[race.level];
   for (const timer of TIMERS) if (kart[timer] > 0) kart[timer] = Math.max(0, kart[timer] - DT);
   if (starts && kart.held >= REV.from && kart.held <= REV.to) giveBoost(race, seat, 'start');
+  if (kart.wet > 0) {
+    swim(race, track, seat);
+    return;
+  }
   const at = wrap(track, kart.s);
   if (track.throws && between(at, track.throws[0], track.throws[1])) {
     fly(race, track, seat, command);
@@ -149,6 +153,8 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
     wanted = level.hold * bend + sign(pull) * far * (0.35 + 0.65 * far) * TURN.wheels * make.turn;
     if (kart.ride > 0) wanted += 0.7 * (bend - level.hold * bend) - (kart.vd / Math.max(speed, 5)) * 0.03;
   }
+  const soil = soilAt(track, at, kart.d);
+  if (!kart.air) wanted *= soil.grip;
   if (kart.slip > 0) wanted *= 0.25;
   if (kart.air) wanted = level.hold * bend + (wanted - level.hold * bend) * 0.35;
   kart.curve += (wanted - kart.curve) * Math.min(1, (kart.slide !== 0 ? 11 : 15) * DT);
@@ -168,6 +174,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
     push *= 2.6;
   } else if (rough && !kart.air) goal *= 0.52;
   if (kart.ride > 0) goal = Math.max(goal, level.top * 1.34);
+  goal *= soil.pace;
   if (loose) goal *= 0.4;
   if (kart.slide !== 0) goal *= 0.985;
   else goal *= 1 - 0.07 * Math.min(1, Math.abs(kart.curve - level.hold * bend) / TURN.wheels);
@@ -188,7 +195,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   ({ vs, vd } = kart);
   kart.vs = vs + vd * drift;
   kart.vd = vd - vs * drift;
-  const road = roadAt(track, kart.s);
+  const road = groundAt(track, kart.s, kart.d);
   kart.s += ahead;
   kart.d += kart.vd * DT;
   climb(race, track, seat, road);
@@ -227,12 +234,13 @@ function findWay(race: Race, seat: number): void {
 /** Up and down: a kart stays on the road unless the road falls away faster than it can follow. */
 function climb(race: Race, track: Track, seat: number, before: number): void {
   const kart = race.karts[seat];
-  const road = roadAt(track, kart.s);
+  const road = groundAt(track, kart.s, kart.d);
   const height = before + kart.y;
   if (kart.air) {
     kart.vy -= GRAVITY * DT;
     kart.y = height + kart.vy * DT - road;
     if (kart.y > 0) return;
+    if (isWater(track, kart.s, kart.d)) return sink(race, seat);
     const fall = (road - before) / DT - kart.vy;
     kart.y = 0;
     kart.air = false;
@@ -251,8 +259,37 @@ function climb(race: Race, track: Track, seat: number, before: number): void {
     if (kart.vy > 5) note(race, 'jump', seat, undefined, kart.vy);
     return;
   }
-  kart.vy = rise;
+  // Who comes on a ramp from its side is not thrown to the sky.
+  kart.vy = liftAt(track, kart.s, kart.d) > 0 ? Math.min(rise, 0.3 * kart.vs) : rise;
   kart.y = 0;
+  if (isWater(track, kart.s, kart.d)) sink(race, seat);
+}
+
+/** Beside the road, in the water: nothing is lost but time. */
+function sink(race: Race, seat: number): void {
+  const kart = race.karts[seat];
+  kart.air = false;
+  kart.slide = kart.charge = kart.boost = kart.trick = kart.turned = kart.stun = kart.ride = kart.y = kart.vy = kart.vd = kart.curve = 0;
+  kart.wet = LEVELS[race.level].wet;
+  kart.safe = kart.wet + LOST.help;
+  note(race, 'splash', seat);
+}
+function swim(race: Race, track: Track, seat: number): void {
+  const kart = race.karts[seat];
+  kart.wet -= DT;
+  kart.vs *= 0.9;
+  // It floats in the hole, never under the planks that follow.
+  const { water } = track.fork!;
+  const left = track.fork!.s + water[0] + water[1] - 4 - wrap(track, kart.s);
+  kart.s += clamp(left, 0, kart.vs * DT);
+  kart.y = Math.max(-2.4, kart.y - 8 * DT);
+  kart.d += (track.fork!.from + 4.4 - kart.d) * 4 * DT;
+  if (kart.wet > 0) return;
+  kart.wet = kart.y = 0;
+  kart.d = track.fork!.back;
+  kart.vs = LEVELS[race.level].top * 0.5;
+  kart.helped = LOST.help;
+  note(race, 'back', seat);
 }
 
 /** Between the two ends of the catapult, nobody has weight: the line is the way. */
@@ -351,4 +388,3 @@ export { BOOSTS, CHARGE, LAPS, LEVELS, stageOf } from './state';
 export type { Command, Kart, KartId, Level, PilotId, Race, RaceEvent } from './state';
 /** For a race that starts among many: one seed for each one. */
 export const nextSeed = (dice: { state: number }): number => Math.floor(roll(dice) * 1e6);
-export const heightOf = (race: Race, kart: Kart): number => read(trackOf(race.circuit).high, kart.s) + kart.y;

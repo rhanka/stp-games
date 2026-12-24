@@ -1,11 +1,13 @@
 /** A drawn road that has everything a circuit can have: catapults, a tunnel, a shortcut. For the tests only. */
 import { addCircuit } from './circuits';
+import paris from './parts/paris';
+import plage from './parts/plage';
 import type { Circuit, Knot } from './track';
 
 const scaled = (size: number, tall: number, knots: readonly (readonly [number, number, number, number?])[]): Knot[] =>
   knots.map(([x, y, z, half]) => [x * size, y * tall, z * size, half]);
 
-const VILLE: Circuit & { id: 'ville' } = {
+const VILLE: Circuit = {
   id: 'ville',
   knots: scaled(0.62, 0.9, [
     [0, 72, 60, 9], [0, 71, -20, 9], [0, 69, -130], [28, 63, -215], [100, 57, -262], [180, 51, -285], [212, 45, -362], [140, 39, -422], [40, 34, -412], [-52, 30, -440],
@@ -22,4 +24,4 @@ const VILLE: Circuit & { id: 'ville' } = {
   nuts: [[0.02, -0.5, -0.5], [0.105, 0.7, -0.2], [0.23, 0.5, 0.8], [0.3, 0.6, 0.8], [0.37, 0.3, -0.6], [0.46, -0.7, 0], [0.53, 0.6, -0.6], [0.61, -0.8, -0.8], [0.9, -0.5, -0.8]],
   danger: 0.23,
 };
-addCircuit(VILLE);
+for (const circuit of [VILLE, paris.circuit, plage.circuit]) addCircuit(circuit);

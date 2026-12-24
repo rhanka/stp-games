@@ -1,0 +1,3 @@
+What changes: in Les toits en vue, the notes of a plot are at least 12 px high and stay on their plot, also behind a tall house: the town is seen from a little higher. With the keyboard and a screen reader, the grid games say more: the stones of the path (done, to do, closed), the cells and the gardens of Un chat par jardin, and the unit of the heights that are ruled out.
+To see in the browser: Les toits en vue at the hard level on a phone held flat, with a six-floor house in front of a plot with notes; then the path of Un chat par jardin with the arrow keys and a screen reader.
+Saved data: nothing changes; return to the version before without loss.
