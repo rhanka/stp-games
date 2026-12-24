@@ -12,7 +12,7 @@ export function ChosenPart({ id, value }: { id: string; value: string }) {
   const phase = openings.part(id, value).value;
   const ask = () => void openings.askPart(id, value);
   useEffect(ask, [id, value]);
-  const online = useConnection(ask);
+  const online = useConnection(() => void openings.askPartAgain(id, value));
   const [isLate, setLate] = useState(false);
   useEffect(() => {
     setLate(false);
