@@ -5,11 +5,11 @@ import { pickGround, project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
 import { placeWide } from '../../shell/placeBoard';
-import module from './index';
 import { FIELD_HEIGHT, layoutFor, PAD, padAt, padButton, UPRIGHT, VIEW } from './layout';
 import { progress } from './progress';
 import { COLUMNS } from './rules';
 import { BANK, FOV, halfWidth, LONG_FOV, MIDDLE, rowsIn, uprightSight, wideSight } from './sight';
+import { module } from './testing';
 import { WORLDS } from './worlds';
 
 /** The stage of a tablet of 1280 x 800, 1280 x 720 and 1024 x 768, then of a phone, held flat. */

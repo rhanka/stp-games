@@ -6,11 +6,11 @@ import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { PAGES } from './chooser';
 import { createGifts } from './gifts';
 import { HERO_IDS, UNLOCKS } from './heroes';
-import module from './index';
 import { CHOOSE, MISSION_ROWS, TABS, TAKE, VIEW } from './layout';
 import { MISSIONS } from './missions';
 import { HAT_IDS, PATH, THING_IDS, TRAIL_IDS } from './path';
 import { progress } from './progress';
+import { module } from './testing';
 import { en, fr, nameOf } from './texts';
 import { piecesOf } from './pieces';
 import { createTones } from './tones';
@@ -367,7 +367,7 @@ describe('the camp', () => {
       for (const page of PAGES) expect(measureText(texts.pages[page], 13.5, { weight: 'bold' }), page).toBeLessThan(VIEW.width / PAGES.length - 6);
       for (const text of [texts.take, texts.locked]) expect(measureText(text, 25, { weight: 'title' })).toBeLessThan(TAKE.width - 28);
       expect(measureText(texts.choose, 19, { weight: 'label' })).toBeLessThan(CHOOSE.width - 56);
-      for (const hint of [texts.hint, texts.chooseHint, texts.pathHint].flat()) expect(hint.length).toBeLessThanOrEqual(HELP_LIMIT);
+      for (const hint of [texts.hint, texts.chooseHint, texts.pathHint, texts.worldsMissing].flat()) expect(hint.length).toBeLessThanOrEqual(HELP_LIMIT);
     }
   });
 });

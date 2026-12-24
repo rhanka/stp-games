@@ -3,11 +3,9 @@
  * the warning is (`omen`) and how far the action is (`act`, from 0 to 1, or -1) come from the game; so do the colours. Each one is known by its
  * shape before it acts. Boxes only: at most 14 of them for each call.
  */
+import { burst } from '../core/rhythm';
 import type { Color } from '../gl/types';
 import type { Renderer3D } from './types';
-
-/** Goes up at once, stays, then falls. */
-const burst = (act: number) => Math.min(1, act * 6, (1 - act) * 3);
 
 /** Bubbles that get bigger over a hole, then a column with a crown. */
 export function drawJet(r3: Renderer3D, x: number, y: number, z: number, omen: number, act: number, clock: number, body: Color, foam: Color): void {
@@ -21,11 +19,11 @@ export function drawJet(r3: Renderer3D, x: number, y: number, z: number, omen: n
   if (act < 0) return;
   const high = 1.5 * burst(act);
   r3.box(x, y + high / 2, z, 0.375, high, 0.375, body, 0);
-  r3.box(x, y + high, z, 0.75, 0.25, 0.75, foam, 0);
+  r3.box(x, y + high, z, 1.1, 0.25, 0.75, foam, 0);
   r3.box(x, y + high + 0.2, z, 0.375, 0.2, 0.375, foam, 0);
   for (let i = 0; i < 4; i++) {
     const fall = (clock * 1.6 + i * 0.25) % 1;
-    r3.box(x + (i % 2 ? 0.45 : -0.45), y + high * (1 - fall), z + (i < 2 ? 0.2 : -0.2), 0.125, 0.125, 0.125, foam, 0);
+    r3.box(x + (i % 2 ? 0.52 : -0.52), y + high * (1 - fall), z + (i < 2 ? 0.2 : -0.2), 0.125, 0.125, 0.125, foam, 0);
   }
 }
 

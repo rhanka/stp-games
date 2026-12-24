@@ -1,10 +1,11 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { SoundEffect } from '../../core/contract';
 import { advance, createTestContext, press, STEP } from '../../core/testing';
-import module from './index';
+import { chapterAt } from './chapters';
 import { progress } from './progress';
 import { ensureRows, FLIGHT, GIANT, type Meadow, type World } from './rules';
 import { createSounds } from './sounds';
+import { module } from './testing';
 import { fr } from './texts';
 
 /** The world of the last round: a seed waits too far away for a hero that hops without looking. */
@@ -72,13 +73,13 @@ it('tells the time of a giant without tiring the ear, and the music rises for th
     world.rows[at] = { ...row, ice: false, blocks: row.blocks.map(() => 0), spring: -1, lantern: -1 };
     Object.assign(world.hog, { row: at, x: column === 0 ? 1 : column - 1 });
     world.best = at;
+    for (const each of world.rows) if (each.kind !== 'meadow' && each.trap) Object.assign(each.trap, { strikes: false }); // no danger moves the music
     advance(game, STEP);
-    const before = game.tension!.value;
     heard = [];
     press(game, column === 0 ? 'left' : 'right');
     advance(game, 0.3);
     expect(heard).toEqual(['hop', 'step']);
-    expect(game.tension!.value).toBeCloseTo(Math.min(1, before + 0.35));
+    expect(game.tension!.value).toBeCloseTo(Math.min(1, game.score.value! / 80 + 0.35)); // no series, no breath: the giant only
     heard = [];
     let time = 0;
     for (; !heard.includes('capture'); time += STEP) {
@@ -90,7 +91,10 @@ it('tells the time of a giant without tiring the ear, and the music rises for th
     expect(heard.length).toBeLessThanOrEqual(time / GIANT.hop + 1);
     expect(heard).toContain('bump');
     expect(['step', 'hop', 'error', 'tap'].filter((effect) => heard.includes(effect as SoundEffect))).toEqual([]);
-    expect(game.tension!.value).toBeCloseTo(Math.min(1, game.score.value! / 80));
+    // Back to what the rows give, less the breath of a quiet chapter.
+    const now = chapterAt(world.outline, world.hog.row);
+    const breath = now > 0 && world.outline.chapters[now].idea === 'calm' && !world.end ? 0.2 : 0;
+    expect(game.tension!.value).toBeCloseTo(Math.min(1, game.score.value! / 80 - breath));
   }
 });
 

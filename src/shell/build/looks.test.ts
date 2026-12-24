@@ -32,7 +32,7 @@ it('names a music that exists, for the game and for places that it has', () => {
   for (const [id, { music, musicAt = {} }] of written) {
     for (const one of [...(music ? [music] : []), ...Object.values(musicAt)]) expect(WORLDS, id).toHaveProperty(one);
     const options = Object.values(modules[id].meta.options ?? {}).flatMap(({ choices }) => choices.map(({ value }) => value));
-    expect(options, id).toEqual(expect.arrayContaining(Object.keys(musicAt)));
+    expect(options, id).toEqual(expect.arrayContaining(Object.keys(musicAt).map((place) => place.replace(/ calme$/, ''))));
   }
 });
 
@@ -51,7 +51,12 @@ it('keeps the look and the music of the games that have one', () => {
   expect(Object.keys(looks)).toEqual(expect.arrayContaining([...SOUNDING, ...SILENT]));
   expect(SOUNDING.filter((id) => !looks[id].music)).toEqual([]);
   expect(SILENT.filter((id) => looks[id].music)).toEqual([]);
-  expect(looks['petit-saut'].musicAt).toEqual({ marche: 'fanfare' });
+  // One for each world, the garden having that of the game, and a slower one at the calm pace for the three fastest.
+  expect(looks['petit-saut'].music).toBe('sautille');
+  expect(looks['petit-saut'].musicAt).toEqual({
+    village: 'poudreuse', port: 'abordage', vallee: 'canyon', marche: 'fanfare',
+    'village calme': 'poudreuse-calme', 'port calme': 'abordage-calme', 'vallee calme': 'canyon-calme', 'marche calme': 'fanfare',
+  });
   expect(looks.course.musicAt).toEqual({ plage: 'rivage', montagne: 'canyon' });
 });
 

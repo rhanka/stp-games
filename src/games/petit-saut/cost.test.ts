@@ -6,8 +6,8 @@ import { SCALED_STEPS } from '../../gl3d/scaled';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { fillOf } from '../../gl3d/testFill';
 import { placeWide } from '../../shell/placeBoard';
-import module from './index';
 import { progress } from './progress';
+import { module } from './testing';
 import { WORLDS } from './worlds';
 
 /** The page leaves 12 px around the stage. */
