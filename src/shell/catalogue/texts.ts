@@ -15,6 +15,8 @@ export const fr = {
   newGames: 'Nouveautés',
   isNew: 'Nouveau',
   pinned: 'Épinglés',
+  /** Said to a screen reader when the other boxes have come. */
+  allHere: (count: number) => `Tous les jeux sont là : ${count}.`,
   seeAll: (count: number) => `Tout voir (${count})`,
   pin: 'Épingler',
   pinGame: (game: string) => `Épingler ${game}`,
@@ -61,6 +63,7 @@ export const en: Texts = {
   newGames: 'New',
   isNew: 'New',
   pinned: 'Pinned',
+  allHere: (count) => `All the games are here: ${count}.`,
   seeAll: (count) => `See all (${count})`,
   pin: 'Pin',
   pinGame: (game) => `Pin ${game}`,

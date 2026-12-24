@@ -2,6 +2,7 @@ import type { GameLook } from '../../core/look';
 
 export const look: GameLook = {
   since: '0.2.14',
+  on: '2026-12-23',
   band: '#5c1450',
   music: 'neons',
   musicAt: { plage: 'rivage', jungle: 'rivage' },

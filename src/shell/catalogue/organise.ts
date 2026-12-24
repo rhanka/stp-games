@@ -97,9 +97,12 @@ const latestFirst = (a: GameCard, b: GameCard) => arrival(b) - arrival(a) || a.m
 /** The games of the shelf of the new ones. */
 export const newest = (games: readonly GameCard[]) => games.filter((game) => arrival(game) > 0).sort(latestFirst).slice(0, NEW_LIMIT);
 
-/** Those of them that nobody has played on this device: their boxes say so, on every shelf and in the search. */
-export const unseen = (games: readonly GameCard[], { played }: Pick<Preferences, 'played'>): ReadonlySet<string> =>
-  new Set(newest(games).map(({ meta }) => meta.id).filter((id) => !played[id]));
+/** How long a game is new, in milliseconds. */
+const NEW_TIME = 30 * 86_400_000;
+
+/** Those of them that came less than a month ago and that nobody has played on this device: their boxes say so, on every shelf and in the search. */
+export const unseen = (games: readonly GameCard[], { played }: Pick<Preferences, 'played'>, now: number): ReadonlySet<string> =>
+  new Set(newest(games).filter(({ meta: { id, look } }) => !played[id] && (look?.on === undefined || now - Date.parse(look.on) <= NEW_TIME)).map(({ meta }) => meta.id));
 
 /** Those that came last, of these games: all of them when none says when it came. */
 export const lastArrived = (games: readonly GameCard[]) => {
@@ -155,6 +158,8 @@ export interface ShelfRow extends Group {
   more: string | null;
   /** Number of games of the category, shown or not. */
   total: number;
+  /** Boxes whose cards are still to come, after the games: firstPart.ts. */
+  waiting?: number;
 }
 
 /** Beyond this, a row is too long to look through with the thumb: the rest is one touch away, in the search. */

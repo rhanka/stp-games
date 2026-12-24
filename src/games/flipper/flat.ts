@@ -45,7 +45,7 @@ export function shape(b: Brush, x: number, z: number, angle: number, corners: re
   b.poly(corner, color);
 }
 /** What moves in the picture of a table, with the moments of the view in 3D: `told` is in seconds, and -1 before. */
-export interface FlatView extends Pick<TableView, 'time' | 'step' | 'since' | 'told' | 'on' | 'age' | 'left' | 'riding'> {
+export interface FlatView extends Pick<TableView, 'time' | 'pace' | 'ball' | 'step' | 'since' | 'told' | 'on' | 'age' | 'left' | 'riding'> {
   /** 1 when the part has just been hit, then down to 0. */
   hit(id: string): number;
   /** Place of the thing that carries the ball, from 0 at the start of its rail to 1 at its end. */

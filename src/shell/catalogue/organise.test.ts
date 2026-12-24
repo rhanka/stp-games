@@ -125,7 +125,10 @@ describe('the first page', () => {
     expect(second.id).toBe('pinned');
     expect(shelves(some, DEFAULTS)[1].games).toHaveLength(versions.length);
     expect(newest(many(3, 'adresse'))).toEqual([]); // no shelf when no game says when it came
-    expect([...unseen(some, { played: { a2: 5, a3: 5 } })]).toEqual(['a1', 'a4', 'a0', 'a9', 'a8', 'a7', 'a6']); // the ninth does not take the place of the one played
+    expect([...unseen(some, { played: { a2: 5, a3: 5 } }, 0)]).toEqual(['a1', 'a4', 'a0', 'a9', 'a8', 'a7', 'a6']); // the ninth does not take the place of the one played
+    const dated = (on?: string): GameCard => ({ meta: { ...some[0].meta, look: { since: '0.2.9', on } } });
+    const isNew = (on: string | undefined, day: string) => unseen([dated(on)], { played: {} }, Date.parse(day)).size === 1;
+    expect([isNew('2026-12-23', '2026-12-20'), isNew('2026-12-23', '2027-01-20'), isNew('2026-12-23', '2027-01-24'), isNew(undefined, '2030-01-01'), isNew('hier', '2026-12-24')]).toEqual([true, true, false, true, false]);
     expect(lastArrived([some[0], some[1], some[4]]).map(({ meta }) => meta.id)).toEqual(['a1', 'a4']);
     expect(lastArrived([some[5]])).toHaveLength(1);
   });

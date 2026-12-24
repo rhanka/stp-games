@@ -24,9 +24,9 @@ export interface Board {
   readonly halfDepth: number;
 }
 
-/** The largest grid that fits, with `before` and `after` cells of margin on the left and above, then on the right and below. */
-export function boardOf(columns: number, rows: number, before = 0.3, after = 0.3, room: Rect = ROOM): Board {
-  const [wide, tall] = [columns + before + after, rows + before + after];
+/** The largest grid that fits, with `before` and `after` cells of margin on the left and above, then on the right and below. `aside`: when there is more on the right. */
+export function boardOf(columns: number, rows: number, before = 0.3, after = 0.3, room: Rect = ROOM, aside = after): Board {
+  const [wide, tall] = [columns + before + aside, rows + before + after];
   const pitch = Math.min(room.width / wide, room.height / tall);
   const tray = { x: room.x + (room.width - wide * pitch) / 2, y: room.y + (room.height - tall * pitch) / 2, width: wide * pitch, height: tall * pitch };
   return {

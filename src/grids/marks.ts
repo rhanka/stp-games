@@ -20,8 +20,8 @@ export function solidFrame(r3: Renderer3D, x: number, y: number, z: number, widt
   }
 }
 
-/** `heightOf`: of what stands on a cell. */
-export function drawSolidMarks<P extends Puzzle>(r3: Renderer3D, { board, cursor, hint, wrong, finish, puzzle: { columns } }: Sheet<P>, heightOf: (at: number) => number): void {
+/** `heightOf`: of what stands on a cell. `cursor`: -1 for a game that shows it in its own way. */
+export function drawSolidMarks<P extends Puzzle>(r3: Renderer3D, { board, cursor: at, hint, wrong, finish, puzzle: { columns } }: Sheet<P>, heightOf: (at: number) => number, cursor = at): void {
   if (finish >= 0) return;
   const place = (at: number, draw: (x: number, y: number, z: number) => void) => draw(board.x(at % columns), heightOf(at), board.z(Math.floor(at / columns)));
   r3.push();
@@ -49,7 +49,7 @@ export function drawSolidMarks<P extends Puzzle>(r3: Renderer3D, { board, cursor
   r3.pop();
 }
 
-export function drawFlatMarks<P extends Puzzle>(r: Renderer, { board, cursor, hint, wrong, finish }: Sheet<P>): void {
+export function drawFlatMarks<P extends Puzzle>(r: Renderer, { board, cursor: at, hint, wrong, finish }: Sheet<P>, cursor = at): void {
   if (finish >= 0) return;
   const { mark, markRim } = woodsOf(r.theme);
   hint?.why?.forEach((at) => {

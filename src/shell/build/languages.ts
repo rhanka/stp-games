@@ -1,13 +1,12 @@
-// Runs when the site is built: the texts of the shell go in a file for each language, with the cards of the games, and the page loads one. So do
+// Runs when the site is built: the texts of the shell go in a file for each language, with the cards of the first screen, and the page loads one. So do
 // those of a game made of parts: one file for the game and one for each part, by language.
 import { readdir, readFile } from 'node:fs/promises';
 import type { Plugin } from 'vite';
 import { LANGUAGES } from '../../core/i18n.ts';
 
 const VIRTUAL = 'virtual:language-';
-/** The texts of a game, or of one of its parts, then the list of those files: `virtual:words-fr/<game>`, `virtual:words-fr/<game>/<part>`. */
-const WORDS = 'virtual:words-';
-const ALL_WORDS = 'virtual:words';
+/** The texts of a game, or of one of its parts: `virtual:words-fr/<game>`, `virtual:words-fr/<game>/<part>`. Their list goes with the addresses of the code: code.ts. */
+export const WORDS = 'virtual:words-';
 /** The line that src/core/i18n.ts asks for at the end of a file of texts. */
 const SPOKEN = /^export const (\w+) = (.*)spoken\(\{ fr, en \}\);$/m;
 /** The other games keep both languages in their own script: a round then needs no other file. */
@@ -18,7 +17,7 @@ const MORE = /^export (?!type\b|interface\b|const (?:fr|en)\b|const \w+ = .*spok
 const OTHERS = /^import (?!type\b).*from '([^']+)';$/gm;
 const othersOf = (code: string) => [...code.matchAll(OTHERS)].map(([, from]) => from).filter((from) => !from.endsWith('/core/i18n'));
 const ASKED = /\?language=(fr|en)$/;
-const CARDS = 'virtual:cards';
+const CARDS = 'virtual:first-cards';
 
 /** The source without its texts: it reads them from what the file of the language has told. */
 export const withoutTexts = (code: string, name: string): string => {
@@ -72,12 +71,8 @@ export function shellLanguages(): Plugin {
     async buildStart() {
       if (isBuild) words = await wordsOf(`${root}/src`);
     },
-    resolveId: (id) => (id === ALL_WORDS || id.startsWith(WORDS) || LANGUAGES.some((language) => id === VIRTUAL + language) ? `\0${id}` : null),
+    resolveId: (id) => (id.startsWith(WORDS) || LANGUAGES.some((language) => id === VIRTUAL + language) ? `\0${id}` : null),
     async load(id) {
-      if (id === `\0${ALL_WORDS}`) {
-        const files = (name: string) => LANGUAGES.map((language) => `${language}: () => import('${WORDS}${language}/${name}')`).join(', ');
-        return `export default { ${[...words.keys()].map((name) => `'${name}': { ${files(name)} }`).join(', ')} };`;
-      }
       if (id.startsWith(`\0${WORDS}`)) {
         const [, language, name] = /-(\w+)\/(.*)$/.exec(id)!;
         const files = words.get(name)!;
