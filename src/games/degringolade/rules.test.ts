@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { assist } from './assist';
 import { trackOf } from './circuits';
 import './testCircuit';
 import { createMind, paceOf, think } from './rivals';
@@ -284,12 +285,24 @@ describe.each(['plage', 'jungle'] as const)('two ways: %s', (circuit) => {
   });
 });
 
-it('is raced to its end by the computer in Paris 1900, at the three speeds', () => {
-  const { length } = trackOf('paris1900');
+it.each(['paris1900', 'col'] as const)('is raced to its end on %s, by the computer and by a hand with the help, at the three speeds, each lap counted once', (circuit) => {
+  const track = trackOf(circuit);
+  const { length } = track;
   for (const level of ['nuit', 'normal', 'fou'] as const) {
-    const race = createRace({ circuit: 'paris1900', level, seed: 4, karts: FIELD.map(([kart, pilot]) => ({ kart, pilot })) });
-    while (!isOver(race) && race.time < 400) step(race, race.karts.map(() => null));
+    const race = createRace({ circuit, level, seed: 4, karts: FIELD.map(([kart, pilot]) => ({ kart, pilot })) });
+    const laps = race.karts.map((): number[] => []);
+    const hand = (): Command => {
+      const command = none();
+      assist(command, race.karts[5], track);
+      return command;
+    };
+    while (!isOver(race) && race.time < 400) {
+      step(race, race.karts.map((_, i) => (i === 5 ? hand() : null)));
+      for (const { type, kart, amount } of race.events) if (type === 'lap') laps[kart].push(amount!);
+    }
     expect(isOver(race), level).toBe(true);
+    // The last one is the finish.
+    expect(laps, level).toEqual(race.karts.map(() => [2, 3, 3]));
     expect(new Set(race.karts.map(({ rank }) => rank)).size, level).toBe(7);
     for (const { finish, s } of race.karts) {
       expect(s, level).toBeGreaterThan(race.laps * length);

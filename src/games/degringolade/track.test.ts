@@ -6,7 +6,9 @@ import './testCircuit';
 import { pathOfPlace } from './world';
 import { BEACH_GAP, zoneAt } from '../../cities/places/beach';
 import { JUNGLE_GAP, jungleZoneAt } from '../../cities/places/jungle';
-import { groundAt, HALF, isWater, liftAt, placeAt, read, roadAt, sideAt } from './track';
+import { groundAt, HALF, isWater, liftAt, placeAt, read, roadAt, sideAt, wrap } from './track';
+import { createRace } from './rules';
+import { LANES } from './things';
 
 const place = () => ({ x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 });
 
@@ -52,8 +54,19 @@ describe('circuit', () => {
     expect(sideAt(track, cut.from - 5, cut.side)).toBeCloseTo(read(track.half, cut.from - 5) + 0.6);
   });
 
-  it('keeps what one takes on the road', () => {
+  it.each(['ville', 'paris', 'paris1900', 'plage', 'jungle', 'col'] as const)('keeps on the road what one takes, and the start: %s', (id) => {
+    const track = trackOf(id);
     for (const { s, d } of [...track.pads, ...track.nuts]) expect(Math.abs(d), `at ${s}`).toBeLessThan(read(track.half, s));
+    for (const s of track.boxes) for (const lane of LANES) {
+      const d = lane * (read(track.half, s) - 1.2);
+      expect(Math.abs(d), `box at ${s}`).toBeLessThan(sideAt(track, s, Math.sign(d)) - 1);
+      if (isWater(track, s, d)) throw new Error(`box in the water at ${s}`);
+    }
+    const { karts } = createRace({ circuit: id, level: 'normal', seed: 1, karts: Array.from({ length: 7 }, () => ({ kart: 'lame', pilot: 'nox' })) });
+    for (const { s, d } of karts) {
+      const at = wrap(track, s);
+      expect(Math.abs(d), `start at ${s}`).toBeLessThan(read(track.half, at) - 1.35);
+    }
   });
 });
 
