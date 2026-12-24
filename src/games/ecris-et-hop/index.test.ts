@@ -8,13 +8,27 @@ import { placeBoard, TOAST } from '../../shell/placeBoard';
 import { TOYS } from './art';
 import { fullRound } from './fullRound';
 import module, { tutorialOf } from './index';
-import { againRect, boxRects, BUTTONS, FRAME, HINT, LETTERS, RAIL, rowsOf, same, screenY, type Target, targetAt, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
+import { AGAIN, againRect, boxRects, BUTTONS, FRAME, HINT, LETTERS, RAIL, rowsOf, same, screenY, type Target, targetAt, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
 import { ask, boxesOf, clear, createRound, HINT_AFTER, helpful, hop, isDone, isWon, type Level, pick, piecesOf, rethink, start, type State, type Thought, thoughtOf, wanted, wordsOf, write } from './rules';
 import { asked, en, fr, questionOf } from './texts';
-import { ASKS, boundsOf } from './view';
+import { ASKS, boundsOf, TURNING } from './view';
 import { joined, type Lang, OBSTACLES, partsOf, type Thing, THINGS, thingOf, TRAYS, trayOf } from './words';
 
 const { meta } = module;
+
+it('ends the arc of the arrow beside the bubble at the point of its head, whose arms are behind it', () => {
+  const { arc, head: [x, y, ...arms] } = TURNING;
+  const [first, second] = [arms.slice(0, 2), arms.slice(2)];
+  const to = (point: readonly number[], other: readonly number[]) => Math.hypot(point[0] - other[0], point[1] - other[1]);
+  const back = [(first[0] + second[0]) / 2, (first[1] + second[1]) / 2];
+  expect(to([x, y], [0, 0])).toBeCloseTo(6.2); // the point and the middle of the back are on the circle of the arc
+  expect(to(back, [0, 0])).toBeCloseTo(6.2);
+  expect(to(back, arc[0])).toBeLessThan(1); // the arc comes into the back of the head
+  expect(to([x, y], first)).toBeCloseTo(to([x, y], second));
+  expect(to([x, y], back)).toBeGreaterThan(to(first, back)); // longer than half as wide: only one corner looks like the point
+  expect(to([x, y], arc.at(-1)!)).toBeGreaterThan(3); // the other end is apart
+  for (const point of [[x, y], first, second, ...arc]) expect(to(point, [0, 0]) + 1.2).toBeLessThan(AGAIN - 1.5); // on the paper
+});
 const LEVELS = ['images', 'libre', 'deux'] as const;
 const LANGS = ['fr', 'en'] as const;
 const create = (options: Record<string, string>, seed = 1, prepared?: string) => module.create(createTestContext({ seed, meta, options, prepared }));

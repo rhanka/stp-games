@@ -88,17 +88,31 @@ export const boundsOf = measured((toy): Rect => {
   return { x: left, y: top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
 });
 
-/** Beside the bubble, when something else would help too: an arrow that turns. */
+/**
+ * The arrow that turns, around the middle of its disc: an arc, and a head whose point is the end of the arc and whose two arms are behind it, on each side of
+ * the arc. Angles go clockwise from the right; the arrow goes the other way.
+ */
+export const TURNING = (() => {
+  const [radius, end, length, half] = [6.2, -1.4, 7.2, 3.7];
+  const on = (angle: number) => [radius * Math.cos(angle), radius * Math.sin(angle)] as const;
+  const start = end + 2 * Math.asin(length / 2 / radius); // the arc meets the back of the head there
+  const [[x, y], [backX, backY]] = [on(end), on(start)];
+  const [ux, uy] = [(backX - x) / length, (backY - y) / length];
+  return {
+    arc: Array.from({ length: 12 }, (_, i) => on(start - 0.15 + i * 0.4)),
+    head: [x, y, backX - uy * half, backY + ux * half, backX + uy * half, backY - ux * half],
+  };
+})();
+
+/** Beside the bubble, when something else would help too. */
 function drawAgain(r: Renderer, { ink, paper, paperEdge }: Room, bubble: Rect): void {
   const place = againRect(bubble);
   const [x, y] = [place.x + AGAIN, place.y + AGAIN];
   r.circle(x, y, AGAIN, paperEdge);
   r.circle(x, y, AGAIN - 1.5, paper);
-  for (let i = 0; i < 7; i++) {
-    const [from, to] = [-0.5 + i * 0.68, -0.5 + (i + 1) * 0.68];
-    r.line(x + 6.2 * Math.cos(from), y + 6.2 * Math.sin(from), x + 6.2 * Math.cos(to), y + 6.2 * Math.sin(to), 2.4, ink);
-  }
-  tip[0] = x + 1.8; tip[1] = y - 3.4; tip[2] = x + 9.2; tip[3] = y - 7.6; tip[4] = x + 9; tip[5] = y + 0.6;
+  const { arc, head } = TURNING;
+  for (let i = 1; i < arc.length; i++) r.line(x + arc[i - 1][0], y + arc[i - 1][1], x + arc[i][0], y + arc[i][1], 2.4, ink);
+  for (let i = 0; i < 6; i++) tip[i] = head[i] + (i % 2 ? y : x);
   r.poly(tip, ink);
 }
 
