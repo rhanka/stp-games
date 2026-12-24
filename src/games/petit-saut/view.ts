@@ -19,7 +19,7 @@ import { CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, FLIGHT, GIAN
 import { BEAM, HEADING, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { actionOf, burst, omenOf, sinceStart } from '../../core/rhythm';
-import { BRIM, landingAt, leapAt, spotAt, tumbleAt, type Trap, type TrapKind } from './traps';
+import { BRIM, flowOf, landingAt, leapAt, OFF, slabAt, spotAt, tumbleAt, type Trap, type TrapKind } from './traps';
 import { CLOUD, createTones, HEAT, type Tones } from './tones';
 import { LANTERN } from './worlds/shared';
 import { crowned } from './art/hats';
@@ -392,6 +392,10 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       drawShades(lane, lane.trap, index, y);
       return;
     }
+    if (lane.trap?.kind === 'signs' || (lane.trap?.kind === 'gutters' && lane.kind === 'stream')) {
+      for (const item of lane.items) (lane.trap.kind === 'signs' ? drawSlab : drawGutter)(lane.trap, item, y - ROW_DEPTH / 2);
+      return;
+    }
     for (const item of lane.items) {
       // What goes out on one side comes back on the other: its lamp is there before it.
       for (let turn = -1; turn <= 1; turn++) {
@@ -412,6 +416,32 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       }
     }
     if (lane.trap?.kind === 'leaps') drawLeap(lane.trap, y);
+  };
+
+  /** A sign over the street: large and bright while it is lit, a dark frame the rest of the time. Its light gets shorter while it pales. */
+  const drawSlab = (trap: Trap, item: Item, feet: number) => {
+    const { lit, soon } = slabAt(trap, item, world.time);
+    const x = screenX(item.at - OFF);
+    const wide = item.size * CELL - 12;
+    r.rect(x - wide / 2 - 3, feet - 18, wide + 6, 36, tones.shade, SOFT);
+    if (lit === 0) {
+      r.rect(x - (wide * soon) / 2, feet - 2, wide * soon, 4, tones.specks.star);
+      return;
+    }
+    r.rect(x - wide / 2, feet - 15, wide, 30, tones.bank);
+    r.rect(x - (wide * lit) / 2, feet - 15, wide * lit, 30, tones.specks.star);
+    r.circle(x, feet, 9 * lit, CLOUD);
+  };
+
+  const drawGutter = (trap: Trap, { at, size }: Item, feet: number) => {
+    const { ground, specks } = tones;
+    const x = screenX(at - OFF);
+    const wide = size * CELL;
+    r.rect(x - wide / 2, feet - 20, wide, 40, ground.path.mark);
+    r.rect(x - wide / 2, feet - 15, wide, 30, ground.path.base);
+    const run = (((world.time * flowOf(trap)) % 1) + 1) % 1;
+    for (let i = 0; i < size; i++) drawArrow(r, x - wide / 2 + ((i + run) % size) * CELL, feet, trap.way > 0 ? 'right' : 'left', specks.drop);
+    r.rect(x + (trap.way * wide) / 2 - 3, feet - 22, 6, 44, HEAT);
   };
 
   /** A row that burns, the shadows to walk in, and the carpets over them. */
@@ -460,6 +490,20 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         for (let side = -1; side <= 1; side += 2) r.rect(x + side * 18 - 2, feet - 34, 4, 36, tones.bank);
         if (open) r.rect(x - 16 + shiver, feet - 28, 5, 34, tones.bankSide);
         else drawSprite(r, picture!, x + shiver, feet, CUBE * 0.86);
+      }
+    } else if (kind === 'gutters') {
+      for (let column = 0; column < COLUMNS && cells.length > 0; column++) {
+        if (isWall(trap, column)) drawSprite(r, pictures.wall!, screenX(column), feet + 6);
+        else r.rect(screenX(column) - 17, feet - 17, 34, 34, specks.star, SOFT);
+      }
+    } else if (kind === 'sheets') {
+      r.rect(0, feet - 44, VIEW.width, 2, tones.bank);
+      for (let i = 1; i < cells.length; i += 3) {
+        const x = screenX(cells[i].column);
+        const swell = omenOf(trap, cells[i].at, time);
+        const fall = actionOf(trap, cells[i].at, time);
+        if (swell > 0) r.rect(x - 1.46 * CELL * swell, feet - 17, 2.92 * CELL * swell, 34, tones.shade);
+        drawSprite(r, picture!, x, feet + (fall < 0 ? -22 + 8 * swell : 12), CUBE * (fall < 0 ? 0.94 : 1));
       }
     } else if (kind === 'waves') {
       const high = act < 0 ? 0 : 12 * burst(act);
