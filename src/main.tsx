@@ -70,7 +70,9 @@ function Site() {
   return <App games={cards} outline={rows} version={version} />;
 }
 const scrollBack = takePlace();
-render(<Site />, document.getElementById('app')!);
+const place = document.getElementById('app')!;
+place.replaceChildren(); // the notice of index.html, which Preact would leave there: src/shell/firstLoad.ts takes its absence for a drawn page
+render(<Site />, place);
 scrollBack();
 // The other cards, right after the first display. Whatever cut them, they are asked for again at the next occasion.
 let asked = Promise.resolve();

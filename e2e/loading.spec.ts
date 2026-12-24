@@ -1,6 +1,6 @@
 // Loading: the catalogue without the games, one game at a time, no connection, a large game to download and to remove.
 import { createHash } from 'node:crypto';
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { type PackFile, readShare, readShares, type Share } from '../src/pwa/pack';
 import { gamesAsked } from './asked';
 import { Driver, settled } from './driver';
@@ -176,29 +176,81 @@ test.describe('with files that are refused', () => {
   });
 });
 
-test.describe('with a page whose own files are refused', () => {
-  test.use({ serviceWorkers: 'block', networkErrors: /\/(main|_virtual_language-fr)-/ });
+test.describe('with a first page whose own files are cut', () => {
+  test.use({ serviceWorkers: 'block', networkErrors: /\/assets\// });
 
-  for (const file of ['main', '_virtual_language-fr']) {
-    test(`the first page says that it did not open, without ${file}, and opens once the file is back`, async ({ context }) => {
-      // A page of its own: the button loads it again, which the page of the fixtures never lets pass. The documents are counted here instead.
-      const page = await context.newPage();
-      let documents = 0;
-      page.on('domcontentloaded', () => documents++);
-      let refused = true;
-      await page.route(new RegExp(`/${file}-[^/]*\\.js`), (route) => (refused ? route.abort() : route.continue()));
-      await page.goto('./');
-      await expect(page.getByRole('alert')).toHaveText('La page n’a pas pu s’ouvrir.');
-      const again = button(page, 'Recharger la page');
-      expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      await page.screenshot({ path: `e2e-output/screenshots/no-page-${file}-phone.png` });
-      expect(documents).toBe(1);
-      refused = false;
-      await again.tap();
-      await expect(page.locator('a.card').first()).toBeVisible();
-      expect(documents, 'one touch, one document').toBe(2);
+  // A page of its own: it loads itself again, which the page of the fixtures never lets pass. The documents are counted here instead.
+  const open = async (context: BrowserContext, cut: RegExp, state: { isCut: boolean }) => {
+    const page = await context.newPage();
+    const seen = { page, documents: 0 };
+    page.on('domcontentloaded', () => seen.documents++);
+    await page.route(cut, (route) => (state.isCut ? route.abort() : route.continue()));
+    await page.goto('./');
+    return seen;
+  };
+
+  for (const file of ['index-[^/]*\\.css', 'page-[^/]*\\.css', 'index-[^/]*\\.js', 'i18n', 'main', '_virtual_language-fr']) {
+    test(`the page comes by itself once ${file} is back`, async ({ context }) => {
+      const state = { isCut: true };
+      const seen = await open(context, new RegExp(`/assets/${file}`), state);
+      state.isCut = false;
+      await expect(seen.page.locator('a.card').first()).toBeVisible();
+      await expect(seen.page.locator('body')).toHaveCSS('margin', '0px'); // with its style
+      await expect.poll(() => seen.page.evaluate(() => [...document.styleSheets].map((sheet) => {
+        try {
+          return sheet.cssRules.length > 0;
+        } catch {
+          return false; // the one that has not come
+        }
+      }))).toEqual([true, true]);
+      await expect(seen.page.locator('#notice')).toHaveCount(0);
+      expect(seen.documents, 'one more document, or none when a style alone was missing').toBeLessThanOrEqual(2);
     });
   }
+
+  test('the page says that it does not come, after a few tries, and one touch opens it once the network is back', async ({ context }) => {
+    const state = { isCut: true };
+    const seen = await open(context, /\/assets\/(?!first-load)/, state);
+    const again = seen.page.getByRole('link', { name: 'Réessayer' });
+    await expect(again).toBeVisible({ timeout: 20_000 });
+    await expect(seen.page.getByText('La page a du mal à s’ouvrir.')).toBeVisible();
+    await expect(seen.page.getByText('Try again')).toHaveCount(0);
+    await expect(seen.page.getByText('The page has trouble opening.')).toHaveCount(0);
+    expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await seen.page.screenshot({ path: 'e2e-output/screenshots/no-page-phone.png' });
+    expect(seen.documents, 'never loaded again while its files do not come').toBe(1);
+    state.isCut = false;
+    await again.tap();
+    await expect(seen.page.locator('a.card').first()).toBeVisible();
+    expect(seen.documents).toBe(2);
+  });
+
+  test('a style that never answers gives the notice after 20 s, never a page without its style', async ({ context }) => {
+    const page = await context.newPage();
+    await page.clock.install();
+    await page.route(/\/assets\/[^/]*\.css/, () => {}); // no answer and no end
+    await page.goto('./', { waitUntil: 'commit' });
+    await expect(page.locator('#notice set')).toHaveCount(0); // the small script is at work
+    await page.clock.fastForward(20_000);
+    await expect(page.getByRole('link', { name: 'Réessayer' })).toBeVisible();
+    await expect(page.locator('a.card')).toHaveCount(0);
+    await page.close();
+  });
+
+  test('without any script nor style, the notice of index.html comes by itself, and its link opens the page', async ({ context }) => {
+    const state = { isCut: true };
+    const { page } = await open(context, /\/assets\//, state);
+    const again = page.getByRole('link', { name: /^(Réessayer|Try again)$/ }); // the language of the browser itself, which a test cannot choose
+    const at = (seconds: number) => page.locator('#notice').evaluate((notice: SVGSVGElement, time) => notice.setCurrentTime(time), seconds);
+    await at(9);
+    await expect(again).toBeHidden();
+    await at(10.5);
+    await expect(again).toBeVisible();
+    await page.screenshot({ path: 'e2e-output/screenshots/no-page-no-script-phone.png' });
+    state.isCut = false;
+    await again.tap();
+    await expect(page.locator('a.card').first()).toBeVisible();
+  });
 });
 
 test.describe('without a connection', () => {

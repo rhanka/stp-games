@@ -121,10 +121,24 @@ does not come, then "Recharger la page" first once that try is refused (`src/she
 
 When the site has another version than the page, a script that is gone will not come back: those pages then have no "Réessayer" (`src/pwa/outdated.ts` asks the site for its version). Their one
 button is "Recharger la page", or "Mettre à jour maintenant" once the new version is ready on the device.
-When the script of the first page itself, or its texts, do not come, the first script says so with the same button (`src/shell/noPage.ts`), without any other file.
 
 The rest of the shell has a limit of its own and counts in no game, even for what a game shares with it. The build stops if it holds the code of a game, the 3D renderer or the audio engine.
 What is added to the first page has to be needed by the first page: an import that brings the round or the page of the settings back into it stops `src/pwa/build.test.ts`.
+
+## When the first page does not come
+
+At a first visit nothing is on the device yet, and a network that changes cuts several files at once. Three things then stand between the player and an empty screen:
+
+- `src/shell/firstLoad.ts`, a script that needs no other file. Once the browser has an answer for each file of `index.html`, it looks for a style sheet or a script that has not come. It then asks for all these files
+  after 0.5 s, 2 s and 5 s, and loads the page again once they all answer: a script that failed stays failed in its page. The tries are counted in `history.state`, which
+  a reload keeps: three reloads is the most, and nothing is kept on the device. A browser that refuses to count gets no reload, only the notice. A page that is drawn is never loaded again, a round can be under way: its style sheet alone is asked for anew.
+- The notice in `index.html`, "La page a du mal à s'ouvrir." with "Réessayer", in the language of the browser. That script shows it after the last try, or after 20 s when nothing was refused and the page is still awaited.
+- Without that script either, the notice comes by itself after 10 s: it is an SVG, hidden by its attribute `visibility`, that the element `<set>` shows (SMIL, the animation of SVG); `<switch>` with
+  `systemLanguage` picks the language, and its link has the address of the page. The security policy refuses a script or a style inline, and none of these.
+
+The page takes the place of the notice when it is drawn. Nothing helps when `index.html` itself does not come at a first visit: the browser shows its own page. Neither do the tries begin again by themselves when the
+connection comes back after the notice: the button does it. The choice of language kept on the device is not read: the browser gives its own.
+`systemLanguage` lists "fr-FR" and the others beside "fr": SVG matches the beginning of what the page writes with what the browser says, not the other way.
 
 ## The 3D part
 

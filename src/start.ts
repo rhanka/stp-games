@@ -7,8 +7,10 @@ import './shell/theme/round.css';
 import { fetchCards, needsAllCards } from './shell/catalogue/allCards';
 import { dressPage } from './shell/keptAge';
 import { takeLanguage } from './shell/language';
-import { noPage } from './shell/noPage';
 
+/** For src/shell/firstLoad.ts, which asks for the page again. */
+const { dataset } = document.documentElement;
+dataset.start = 'run';
 dressPage();
 const words = { fr: () => import('virtual:language-fr'), en: () => import('virtual:language-en') };
 const language = takeLanguage();
@@ -16,4 +18,8 @@ const told = words[language]();
 // At the same time, never one after the other. Without them, the page still has its first cards, and asks again.
 const cards = needsAllCards() ? fetchCards().catch(console.error) : undefined;
 // The page reads its texts as soon as it runs. index.html already asks for its script: src/shell/build/languages.ts.
-Promise.all([told, cards]).then(() => import('./main')).catch((error: unknown) => noPage(language, error));
+Promise.all([told, cards]).then(() => import('./main')).catch((error: unknown) => {
+  console.error(error);
+  dataset.start = 'missed';
+  dispatchEvent(new Event('startmissed'));
+});
