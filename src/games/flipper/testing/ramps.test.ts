@@ -178,7 +178,7 @@ describe.each(TABLE_NAMES)('%s', (name) => {
           const at = [m[3], m[7], m[11], 1];
           const e = [0, 1, 2, 3].map((row) => at.reduce((sum, n, k) => sum + eye[k * 4 + row] * n, 0));
           const c = [0, 1, 2, 3].map((row) => e.reduce((sum, n, k) => sum + projection[k * 4 + row] * n, 0));
-          return [(c[0] / c[3]) * 180, (c[1] / c[3]) * 296];
+          return [(c[0] / c[3]) * 180, (c[1] / c[3]) * 296, c[3]]; // the last one: its distance, as the projection divides by it
         };
         const [ball] = shown(put, BALLS);
         const [bx, by] = seen(ball);
@@ -186,8 +186,8 @@ describe.each(TABLE_NAMES)('%s', (name) => {
           const [rx, ry] = seen(one);
           expect(Math.hypot(rx - bx, ry - by), `${where}: px between the ball and its rings`).toBeLessThan(1);
           // Its inner edge, brought back to the distance of the ball, is outside the ball.
-          const depth = (m: Float32Array) => -(eye[2] * m[3] + eye[6] * m[7] + eye[10] * m[11] + eye[14]);
-          const width = (m: Float32Array) => Math.hypot(m[0], m[4], m[8]) / depth(m);
+          const width = (m: Float32Array) => Math.hypot(m[0], m[4], m[8]) / seen(m)[2];
+          expect(width(ball)).toBeGreaterThan(0);
           expect(0.86 * width(one), `${where}: a ring covers the edge of the ball`).toBeGreaterThanOrEqual(width(ball));
         }
       }
