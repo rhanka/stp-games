@@ -3,6 +3,7 @@
  * a game writes it once.
  */
 import type { GameShape, Rect } from '../core/contract';
+import type { Card } from './cards';
 import type { Mark } from './figures';
 import type { State } from './rules';
 
@@ -25,12 +26,17 @@ export interface Place {
   readonly name: string;
   readonly x: number;
   readonly y: number;
-  /** The cards go down the table, one over another. Otherwise they lie in a pile, and the last one hides the others. */
-  readonly column?: true;
+  /**
+   * The cards go down the table, one over another. Otherwise they lie in a pile, and the last one hides the others. A function: whether `card` follows `under`
+   * in a run, for columns that may get long.
+   */
+  readonly column?: true | ((card: Card, under: Card) => boolean);
   /** Nothing is drawn there once it is empty. */
   readonly bare?: true;
   /** Cards that leave the round go there: a tap sends them at once, and nobody takes them back. */
   readonly exit?: true;
+  /** The cards of a family are home: they stay, and lie as one, so that the next pile may cover a part of them. */
+  readonly home?: true;
   /** Says what the place is for, while it is empty: drawn around `cx`, `cy` on both tables, some 26 units large. */
   readonly mark?: Mark;
   /** The piles whose cards lie on this one. */
@@ -52,7 +58,7 @@ export interface Plan {
   readonly width: number;
   readonly places: readonly Place[];
   readonly buttons: Readonly<Record<ButtonId, Rect>>;
-  /** The columns go apart from the middle, by this much, where a screen held flat leaves room for it. */
+  /** The columns go apart from the middle, by this much: where a screen held flat leaves room for it, and on a small phone for a finger. */
   readonly middle: number;
   readonly stretch: number;
   /** The button in the middle takes the place of the hint, which has nothing to say then: beside a table there is room for two. */
@@ -64,24 +70,34 @@ const TABLE = 7 * PITCH;
 /** What each button takes beside the table. */
 const ASIDE = 122;
 
+/** CSS pixels: the smallest phone is 320 wide, and no card touches its edges. */
+const NARROWEST = 312;
+
+/** CSS pixels at the sides of a wide stage: under the name of the game at the left, and under the round buttons at the right. */
+const PAGE = { left: 174, right: 72 } as const;
+
 type Shape = Pick<GameShape, 'width' | 'height' | 'wide'> & Partial<Pick<GameShape, 'over'>>;
-/** `pixels`: CSS pixels of a unit on this screen. The buttons keep 44 of them. */
+/** `pixels`: CSS pixels of a unit on this screen. The buttons keep 44 of them, and so does each column: on a phone of 320 px, the outer ones go into the margin of the page. */
 export function planOf(places: readonly Place[], { width, height, wide, over }: Shape, pixels = 1): Plan {
-  const middle = width / 2;
   const tall = Math.max(BUTTON.height, 44 / pixels);
+  const least = 44 / pixels / PITCH;
+  const stretch = Math.max(1, wide ? Math.min(Math.max(1.25, least), (width - 2 * ASIDE) / TABLE) : Math.min((NARROWEST / pixels - CARD.width) / (6 * PITCH), least));
+  // On a small phone held flat the table makes room for the name of the game, that would hide cards of the first column.
+  const beside = (width - TABLE * stretch) / 2;
+  const middle = width / 2 + (wide && over?.left ? Math.max(0, Math.min(PAGE.left / pixels - beside, beside - PAGE.right / pixels)) : 0);
+  const x = (left: number) => middle + (left - VIEW.width / 2) * stretch;
+  const apart = stretch === 1 && middle === VIEW.width / 2 ? places : places.map((place) => ({ ...place, x: x(place.x + CARD.width / 2) - CARD.width / 2, zone: place.zone && { ...place.zone, x: x(place.zone.x), width: place.zone.width * stretch } }));
   if (!wide) {
     const box = (i: number) => ({ x: LEFT + i * (BUTTON.width + 6), y: Math.min(BUTTON.y, height - tall), width: BUTTON.width, height: tall });
-    return { width, places, buttons: { undo: box(0), middle: box(1), hint: box(2) }, middle, stretch: 1, swaps: false };
+    return { width, places: apart, buttons: { undo: box(0), middle: box(1), hint: box(2) }, middle, stretch, swaps: false };
   }
-  const stretch = Math.max(1, Math.min(1.25, (width - 2 * ASIDE) / TABLE));
-  const size = { width: Math.min((BUTTON.width * tall) / BUTTON.height, (width - TABLE * stretch) / 2 - 8), height: tall };
-  const x = (left: number) => middle + (left - VIEW.width / 2) * stretch;
   const y = height - 5 - tall;
   // On a small phone the buttons of the view take all the height at the right: ours are then one over the other, at the left.
-  const hint = y < (over?.right ?? 0) - 8 / pixels ? { x: 5, y: y - tall - 8, ...size } : { x: width - 5 - size.width, y, ...size };
+  const left = y < (over?.right ?? 0) - 8 / pixels;
+  const size = { width: Math.min((BUTTON.width * tall) / BUTTON.height, beside + (left ? 0 : width / 2 - middle) - 10), height: tall };
+  const hint = left ? { x: 5, y: y - tall - 8, ...size } : { x: width - 5 - size.width, y, ...size };
   return {
-    width, middle, stretch, swaps: true, buttons: { undo: { x: 5, y, ...size }, middle: hint, hint },
-    places: places.map((place) => ({ ...place, x: x(place.x + CARD.width / 2) - CARD.width / 2, zone: place.zone && { ...place.zone, x: x(place.zone.x), width: place.zone.width * stretch } })),
+    width, places: apart, middle, stretch, swaps: true, buttons: { undo: { x: 5, y, ...size }, middle: hint, hint },
   };
 }
 
@@ -93,18 +109,37 @@ const distance = ({ x: left, y: top, width, height }: Rect, x: number, y: number
 export const buttonAt = ({ buttons }: Plan, x: number, y: number, middle: boolean): ButtonId | null =>
   BUTTONS.find((id) => (id !== 'middle' || middle) && distance(buttons[id], x, y) === 0) ?? null;
 
-/** From one card of a column to the next: the longest ones are pressed together. */
-export const stepIn = (place: Place, count: number) => (place.column ? Math.min(OPEN, (BOTTOM - place.y - CARD.height) / Math.max(1, count - 1)) : 0);
-/** Top edge of a card; one past the last is the place of the next one. */
-export const cardY = (place: Place, count: number, index: number) => place.y + index * stepIn(place, Math.max(count, index + 1));
+/** What a covered card shows at the least, so that its rank and its suit have 12 CSS px on every phone: seen from above, then by a seated player. */
+export const SEEN = { flat: 18, solid: 24 } as const;
+/**
+ * What is seen of each card of a pile, under the next one. A long column is pressed together; past `least`, only the cards inside a run give way, for the
+ * first and the last one tell them.
+ */
+export function stepsIn(place: Place, pile: readonly Card[], least: number = SEEN.flat): number[] {
+  if (!place.column) return pile.map(() => 0);
+  const { length } = pile;
+  const room = BOTTOM - place.y - CARD.height;
+  const even = Math.min(OPEN, room / Math.max(1, length - 1));
+  const runs = place.column === true ? null : place.column;
+  const inside = pile.map((card, i) => runs !== null && i > 0 && i < length - 1 && runs(card, pile[i - 1]) && runs(pile[i + 1], card));
+  const many = inside.filter(Boolean).length;
+  const tight = (room - (length - 1 - many) * least) / many;
+  return inside.map((isInside) => (even >= least || !many || tight < 4 ? even : isInside ? tight : least));
+}
+/** Top edge of a card. */
+export const cardY = (place: Place, pile: readonly Card[], index: number, least?: number) =>
+  place.y + stepsIn(place, pile, least).slice(0, Math.max(0, index)).reduce((sum, step) => sum + step, 0);
 
 /** Which part of a table is meant: a pile, and the card that is seen there; -1 when the pile is empty. */
 export interface Spot { readonly pile: number; readonly index: number }
 
 const areaOf = (place: Place): Rect => (place.column
   ? { x: place.x - 1.5, y: place.y - 6, width: PITCH, height: BOTTOM - place.y + 6 }
-  : { x: place.x - 1.5, y: place.y - 1.5, width: PITCH, height: CARD.height + 3 });
+  : { x: place.x - (place.home ? 0 : 1.5), y: place.y - 1.5, width: place.home ? CARD.width : PITCH, height: CARD.height + 3 });
 
+/** A card that is home lies over the empty place beside it: what is seen there is the card. */
+const isUnder = (places: readonly Place[], { piles }: State, pile: number, x: number, y: number) =>
+  places[pile].home && piles[pile].length === 0 && places[pile - 1]?.home && piles[pile - 1].length > 0 && distance(areaOf(places[pile - 1]), x, y) === 0;
 const isThere = (places: readonly Place[], { piles }: State, pile: number) => piles[pile].length > 0 || !places[pile].bare;
 
 /** The pile under a point, the last one first since it lies on the others; else the nearest one within reach. */
@@ -112,7 +147,7 @@ export function spotAt(places: readonly Place[], state: State, x: number, y: num
   let pile = -1;
   let nearest = AIM;
   for (let i = places.length - 1; i >= 0; i--) {
-    if (!isThere(places, state, i)) continue;
+    if (!isThere(places, state, i) || isUnder(places, state, i, x, y)) continue;
     const away = distance(areaOf(places[i]), x, y);
     if (away >= nearest) continue;
     pile = i;
@@ -120,11 +155,12 @@ export function spotAt(places: readonly Place[], state: State, x: number, y: num
     if (away === 0) break;
   }
   if (pile < 0) return null;
-  const { length } = state.piles[pile];
+  const cards = state.piles[pile];
+  const { length } = cards;
   if (!places[pile].column) return { pile, index: length - 1 };
   // Far under the last card, a column does not answer: the cloth turns the table there.
-  if (y > cardY(places[pile], length, Math.max(0, length - 1)) + CARD.height + AIM) return null;
-  return { pile, index: length === 0 ? -1 : Math.max(0, Math.min(length - 1, Math.floor((y - places[pile].y) / stepIn(places[pile], length)))) };
+  if (y > cardY(places[pile], cards, length - 1) + CARD.height + AIM) return null;
+  return { pile, index: length === 0 ? -1 : Math.max(0, cards.findLastIndex((_, i) => cardY(places[pile], cards, i) <= y)) };
 }
 
 /** The pile, among those that are allowed, nearest to the middle of a card in hand. */
