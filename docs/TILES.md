@@ -51,6 +51,9 @@ and `follow` says which thing stays chosen after a move. A move may have several
 The place is a list of things in a file of the game (`harbour.ts`, `village.ts`, `allotment.ts`, `tea.ts`), the nearest or most telling first: a slow phone draws only the
 first ones. An upright phone shows about 260 units above and below the box: no flat colour there, in 3D or in 2D. `drawDot` is a ball of few triangles, for what is small.
 
+`reading.test.ts` measures what a player must tell apart in the light of the place, by day and in the evening; a new game gives its pairs there, and its name in
+`ROOMS` of `src/shell/reading3d.test.ts`.
+
 ## Shape of a board
 
 A phone held flat has few pixels for the 540 units of a wide box: `layoutOf` is then `low`, with larger buttons and letters (44 and 12 CSS px), and the board beside

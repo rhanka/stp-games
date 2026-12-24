@@ -64,9 +64,9 @@ export function quayView(board: Board, rules: Quay): View {
       r3.push();
       r3.translate(0, 0.79, 0);
       r3.rotateY(0.6);
-      r3.box(-0.07, 0, 0.03, 0.06, 0.03, 0.12, C.done, 0.01);
+      r3.box(-0.07, 0, 0.03, 0.06, 0.03, 0.12, C.tick, 0.01);
       r3.rotateY(-1.5);
-      r3.box(0.05, 0, 0.05, 0.06, 0.03, 0.22, C.done, 0.01);
+      r3.box(0.05, 0, 0.05, 0.06, 0.03, 0.22, C.tick, 0.01);
       r3.pop();
     }
     r3.pop();
