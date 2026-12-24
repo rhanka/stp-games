@@ -64,12 +64,7 @@ export class FluidScene extends Scene {
       draw(this);
       return;
     }
-    const known = this.asked[this.count];
-    if (known) {
-      known.state = state;
-      known.draw = draw;
-    } else this.asked[this.count] = { state, draw };
-    this.count++;
+    Object.assign((this.asked[this.count++] ??= { state, draw }), { state, draw });
   }
 
   /** Draws in `behind` all that `under` was given. */
@@ -181,9 +176,7 @@ class Sheets {
 
   /** Gives back what only serves to draw a picture. */
   rest() {
-    const { gl, store } = this;
-    if (!store) return;
-    freeStore(gl, store);
+    if (this.store) freeStore(this.gl, this.store);
     this.store = null;
   }
 
@@ -349,7 +342,7 @@ export class FluidRenderer extends SteppedRenderer {
       if (!this.proved[0]) this.look(0, sheets.shown, width, height);
       this.band = BANDS;
       this.faded = FADE;
-      if (!slide(slides[1], sheets.shown.projection, now)) throw new Error('A camera that no picture follows');
+      if (!slide(slides[1], sheets.shown.projection, now)) throw new Error('still picture: camera');
     } else if (this.band < BANDS || (this.faded >= FADE && !this.proof && this.isStale(this.made))) {
       if (this.band >= BANDS) {
         this.make();
@@ -409,7 +402,7 @@ export class FluidRenderer extends SteppedRenderer {
     this.proof = null;
     if (gl.isContextLost()) return;
     // The background of a scene is opaque, so never 0. Then the violet, whose bytes are the same from both ends.
-    if (!pixels[0] || pixels[1] === 0xffff00ff) throw new Error('Empty picture');
+    if (!pixels[0] || pixels[1] === 0xffff00ff) throw new Error('still picture: empty');
     this.proved[proof.way] = true;
     if (proof.way === 1) this.turn(sheets);
   }
@@ -423,8 +416,9 @@ export class FluidRenderer extends SteppedRenderer {
 
   /** What `under` was given is not what the picture shows. */
   private otherStates(): boolean {
-    const { made, scene: { asked, count } } = this;
-    return !made || count !== made.states.length || made.states.some((state, i) => asked[i].state !== state);
+    const { asked, count } = this.scene;
+    const states = this.made?.states;
+    return count !== states?.length || states.some((state, i) => asked[i].state !== state);
   }
 
   /** The light, or something that stays, is no longer the one of the picture. */
