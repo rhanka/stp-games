@@ -47,9 +47,10 @@ function Panel({ table, act }: Props) {
   // The picture ends above the foot, whatever the foot holds and however large its words are.
   const waits = table.waits.value;
   useLayoutEffect(() => {
+    if (!globalThis.ResizeObserver) return;
     const foot = root.current?.querySelector('.n-foot');
-    const bar = document.querySelector('.play-bar');
-    if (!foot || !bar || !globalThis.ResizeObserver) return;
+    const bar = root.current?.closest('.play-body')?.querySelector('.play-bar');
+    if (!foot || !bar) return;
     const watch = new ResizeObserver(() => {
       const { top, height } = root.current!.getBoundingClientRect();
       table.measured((bar.getBoundingClientRect().bottom - top) / height, (foot.getBoundingClientRect().top - top) / height);
