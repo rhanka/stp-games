@@ -982,11 +982,9 @@
     flex: 1 0 auto;
   }
 
-  /* A long name may lie over the middle of the next spot: the finger goes through it. */
   .n-spots .n-label {
     top: 0;
     font-size: .8125rem;
-    pointer-events: none;
   }
 
   /* Under the bar, whose buttons would hide the cross. */
