@@ -13,10 +13,14 @@ export const EYE = { wide: { back: 5.7, up: 2.75 }, tall: { back: 6.5, up: 3.15 
 /** Vertical angles of view, and what a boost adds. */
 export const FIELD = { wide: 62 * DEGREES, tall: 72 * DEGREES, boost: 15 * DEGREES };
 const [NEAR, FAR] = [0.35, 2600];
+/** Half of a machine, in metres, and the share of the screen where all of it stays: a tall one is narrow, and a long slide would take it out. */
+const KEPT = { half: 1.35, share: 0.88 };
 
 export interface Eye {
   s: number;
   d: number;
+  /** Where the machine is across the road: the eye comes after it. */
+  own: number;
   heading: number;
   dip: number;
   rise: number;
@@ -37,7 +41,7 @@ function headingAt(track: Track, s: number): number {
 }
 const turned = (angle: number) => angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI));
 
-export const createEye = (): Eye => ({ s: 0, d: 0, heading: 0, dip: 0, rise: 0, rush: 0, lag: 0, lean: 0, shake: 0, clock: 0, fresh: true });
+export const createEye = (): Eye => ({ s: 0, d: 0, own: 0, heading: 0, dip: 0, rise: 0, rush: 0, lag: 0, lean: 0, shake: 0, clock: 0, fresh: true });
 
 export function followKart(eye: Eye, track: Track, kart: Kart, events: readonly RaceEvent[], seat: number, dt: number): void {
   const { back, up } = EYE.tall;
@@ -49,6 +53,7 @@ export function followKart(eye: Eye, track: Track, kart: Kart, events: readonly 
     eye.fresh = false;
   }
   eye.s = kart.s;
+  eye.own = kart.d;
   eye.d = approach(eye.d, kart.d * 0.86, 9, dt);
   eye.heading += turned(heading - eye.heading) * (1 - Math.exp(-7.5 * dt));
   eye.dip = approach(eye.dip, clamp(kart.wet > 0 ? dip + (track.fork?.deep ? 0.6 : 0.26) : dip, -0.5, 0.75), flown ? 4 : 6, dt);
@@ -88,6 +93,8 @@ export function createEyeCamera(size: { width: number; height: number }): EyeCam
   const lean = new Float64Array(16);
   lean[10] = lean[15] = 1;
   const sight = { x: 0, z: 0, lookX: 0, lookZ: -1, wide: 1 };
+  /** How far the lens is to the side, and when it was last looked through. */
+  let [aside, looked] = [0, 0];
   const tallness = (aspect: number) => clamp((1.3 - aspect) / 0.7, 0, 1);
   return {
     views: [own],
@@ -133,7 +140,15 @@ export function createEyeCamera(size: { width: number; height: number }): EyeCam
       sight.z = z;
       sight.lookX = away;
       sight.lookZ = -right;
-      sight.wide = Math.tan(field / 2) * Math.max(aspect, view.width / view.height) * 1.1;
+      // The lens goes to the side when the machine comes to the edge.
+      placeAt(place, track, eye.s, eye.own);
+      const deep = -(own.view[2] * place.x + own.view[6] * place.y + own.view[10] * place.z + own.view[14]);
+      const across = (own.projection[0] * (own.view[0] * place.x + own.view[4] * place.y + own.view[8] * place.z + own.view[12])) / deep;
+      const most = Math.max(0, KEPT.share - (own.projection[0] * KEPT.half) / deep);
+      aside = approach(aside, (across - clamp(across, -most, most)) * (1 - front), 20, Math.max(0, eye.clock - looked));
+      looked = eye.clock;
+      own.projection[8] = aside;
+      sight.wide = Math.tan(field / 2) * Math.max(aspect, view.width / view.height) * (1.1 + Math.abs(aside));
     },
   };
 }
