@@ -18,7 +18,7 @@ import type { Flat, Obstacle, Solid } from './obstacle';
 /** Leaves that are only made of what floats. */
 const PLAIN = ['pads'];
 /** Those that draw themselves what floats on them, or add something to it, and the two that look at the hero who stands on them. */
-const OWN_FLOATS = ['cranes', 'bridges', 'shades', 'gutters', 'signs'];
+const OWN_FLOATS = ['cranes', 'bridges', 'parades', 'shades', 'gutters', 'signs'];
 const WATCHES = ['gates', 'shades'];
 const VIEWS = ['solid', 'flat'] as const;
 const HERE = 20;

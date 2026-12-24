@@ -420,6 +420,7 @@ export function trapAhead(world: World): 'busy' | 'open' | 'shade' | 'lit' | nul
   if (busy) return 'busy';
   if (trap.kind === 'gates' && trap.cells.some(({ column }) => column === x)) return 'open';
   const { items } = row;
+  if (trap.kind === 'parades') return cartAt(row, x, time, REACH) ? 'busy' : null;
   if (trap.kind === 'signs') return items.some((item) => Math.abs(itemX(row, item, time) - x) <= item.size / 2 && untilDive(item, time) > trap.warn) ? 'lit' : 'busy';
   return items.some((item) => item.dive && Math.abs(itemX(row, item, time) - x) < item.size / 2 && untilDive(item, time) < DIVE.warn) ? 'busy' : null;
 }

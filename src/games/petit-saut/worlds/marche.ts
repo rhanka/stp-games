@@ -283,7 +283,7 @@ const garland: Prop = {
 
 export const marche: WorldData = {
   id: 'marche',
-  course: { turns: 0.4, traps: ['bridges', 'slants'] },
+  course: { turns: 0.4, traps: ['bridges', 'slants', 'parades'] },
   texts: {
     fr: {
       ahead: {
@@ -292,7 +292,7 @@ export const marche: WorldData = {
         stream: 'Canal devant : saute sur une barque.',
         special: 'Étals qui font demi-tour devant !',
       },
-      traps: { bridges: 'Pont-levis : attends qu’il descende.', slants: 'Rue en pente : les pastèques roulent.' },
+      traps: { bridges: 'Pont-levis : attends qu’il descende.', slants: 'Rue en pente : les pastèques roulent.', parades: 'Dragon de papier : passe sous l’arche.' },
       chapters: { twist: 'Demi-tours', veil: 'Grosse averse' },
       giant: 'Escargot géant',
       splash: 'Plouf ! De toute façon, il pleuvait.',
@@ -304,7 +304,7 @@ export const marche: WorldData = {
         stream: 'Canal ahead: hop onto a boat.',
         special: 'Stalls that turn back ahead!',
       },
-      traps: { bridges: 'Drawbridge: wait until it comes down.', slants: 'Sloping street: melons roll down.' },
+      traps: { bridges: 'Drawbridge: wait until it comes down.', slants: 'Sloping street: melons roll down.', parades: 'Paper dragon: go through an arch.' },
       chapters: { twist: 'There and back', veil: 'Heavy shower' },
       giant: 'Giant snail',
       splash: 'Splash! It was raining anyway.',
