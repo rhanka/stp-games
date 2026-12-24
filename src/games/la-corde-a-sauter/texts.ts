@@ -84,7 +84,7 @@ export const en: Texts = {
   quicker: 'Look out, quicker!',
   slower: 'Look out, slower!',
   trip: 'Oops, the rope! Go on when you like.',
-  kinder: 'The rope will wait for you a little. Shall we go on?',
+  kinder: 'The rope will now wait for you. Ready?',
   sung: (stars) => `${stars === 3 ? 'Wonderful' : stars === 2 ? 'Very nice' : 'All played'}! A friend is coming for the next tune.`,
   damaged: 'Your game was damaged. Here is a new one!',
   resumed: (tune) => `“${tune}”: start the rope!`,
