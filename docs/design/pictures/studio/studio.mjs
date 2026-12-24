@@ -29,7 +29,7 @@ async function saveShade(name, A, B, w, h) {
   const dark = (o) => { for (let k = 0; k < o.length; k += 4) { o[k] = 18; o[k + 1] = 9; o[k + 2] = 6; } }; dark(data);
   const small = await image(data, w / 2, h / 2).resize(w / 3, h / 3, { fit: 'fill', kernel: 'cubic' }).raw().toBuffer(); dark(small); for (let k = 3; k < small.length; k += 4) small[k] = Math.min(255, Math.round(small[k] / 6) * 6);
   const b = await image(small, w / 3, h / 3).webp({ quality: 20, alphaQuality: 100, effort: 6 }).toBuffer(); writeFileSync(OUT + name + '.webp', b); await image(data, w / 2, h / 2).png().toFile(OUT + name + '.png');
-  meta[name] = { w: w / 2, h: h / 2, bytes: b.length }; say(name.padEnd(28), ''.padEnd(10), `${w / 2}x${h / 2}`.padEnd(10), (b.length / 1000).toFixed(1) + ' kB');
+  meta[name] = { w: w / 3, h: h / 3, bytes: b.length }; say(name.padEnd(28), ''.padEnd(10), `${w / 3}x${h / 3}`.padEnd(10), (b.length / 1000).toFixed(1) + ' kB');
 }
 for (const [scheme, mood] of [['light', 'day'], ['dark', 'night']]) {
   const n = (s) => `${s}-${scheme}`;
