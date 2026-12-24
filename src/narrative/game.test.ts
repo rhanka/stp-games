@@ -538,6 +538,52 @@ it.each([true, false])('holds a question until its control has come, with the cl
   expect(all('div').some((one) => one.getAttribute('class') === 'n-options')).toBe(!comes);
 });
 
+it('stops the clock whenever nothing can be done without a file, at each new try too', async () => {
+  let end = (_comes: boolean) => {};
+  const next = () => new Promise<boolean>((resolve) => { end = resolve; });
+  const { turn, light, ...others } = gestures;
+  const bois = { kind: 'set', text: { fr: 'Vas-y.', en: 'Go.' }, right: { turns: 2 } };
+  const made = { ...narrativeGame({ meta: { id: 'horloge', learning: '' }, gestures: others, hasMoreGestures: true, pictures: {}, scenario: changed({ bois }) }), later: async () => {
+    if (!await next()) throw new Error('offline');
+    tell('horloge/gestures', { turn, light });
+    return {};
+  } };
+  const { session, game } = await open({}, undefined, made);
+  const passes = () => {
+    const { count } = game.chapter!.value;
+    for (let i = 0; i < 60 * 3; i++) session.tick(1 / 60);
+    return game.chapter!.value.count !== count;
+  };
+  await press(name('sortir'));
+  expect(passes()).toBe(true);
+  await press(name('bois'));
+  expect(passes()).toBe(false);
+  for (let tries = 0; tries < 2; tries++) {
+    end(false);
+    await settle();
+    expect(shown()).toContain('La suite n’a pas pu arriver.');
+    expect(passes(), 'the player cannot go on').toBe(false);
+    await press('Essayer');
+    expect(shown()).toContain('La suite arrive…');
+    expect(passes(), 'a new try').toBe(false);
+  }
+  end(false);
+  await settle();
+  // Away from it, the round goes on, and its clock too. A search is told in words: the player can go on.
+  await press('Fermer');
+  expect(passes()).toBe(true);
+  await press(name('mur'));
+  expect(shown()).toContain('Continuer');
+  expect(passes()).toBe(true);
+  await press('Fermer');
+  await press(name('bois'));
+  await press('Essayer');
+  end(true);
+  await settle();
+  expect(shown()).toContain('Tourner');
+  expect(passes()).toBe(true);
+});
+
 it('stops the clock too while a gesture made in the picture is on its way', async () => {
   let end = () => {};
   const coming = new Promise<void>((resolve) => { end = resolve; });

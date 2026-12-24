@@ -22,7 +22,7 @@ export function storyInOneLanguage(code: string, language: string): string {
 
 type Condition = readonly (string | { readonly count: number; readonly of: readonly string[] })[];
 interface Placed { id: string; needs?: Condition; gives?: string[]; to?: string }
-interface Told { id: string; chapter?: string; needs?: Condition; gives?: string[]; steps?: (Placed & { label?: object; locked?: object; reply?: { when?: Condition }[] })[]; text: { when?: Condition }[]; name?: object; closed?: object }
+interface Told { id: string; chapter?: string; needs?: Condition; gives?: string[]; steps?: (Placed & { label?: object; locked?: object; hints?: object[]; easy?: { hints?: object[] }; reply?: { when?: Condition }[] })[]; text: { when?: Condition }[]; name?: object; closed?: object }
 interface Story {
   start: string; facts: Record<string, object>; bag?: Placed[]; people?: { says?: { when?: Condition }[] }[]; scenes: Told[];
   play?: { page?: string[]; after?: string[]; moves?: Record<string, object>; end?: object; rest?: object; cut?: string[] };
@@ -75,9 +75,13 @@ export function cutStory(code: string, language: string): { story: string; texts
     if (!reached.has(scene.id)) leave(others);
     for (const paragraph of text) if (!reached.has(scene.id) || !holds(paragraph.when)) leave(paragraph);
     for (const step of steps) {
-      const { label, locked, reply = [], ...inside } = step;
+      const { label, locked, hints, easy, reply = [], ...inside } = step;
       if (!reached.has(scene.id)) leave([label, locked]);
-      if (!isKnown(step.id)) leave(inside);
+      if (!isKnown(step.id)) {
+        // A step that is shown locked is in the help already, with its hints.
+        const isOffered = locked !== undefined && reached.has(scene.id);
+        leave([inside, isOffered ? { ...easy, hints: undefined } : { hints, easy }]);
+      }
       for (const paragraph of reply) if (!isKnown(step.id) || cut.includes(step.id) || !holds(paragraph.when)) leave(paragraph);
     }
   }

@@ -38,6 +38,11 @@ it('leaves to a second file the texts that come after the first page', () => {
   expect([cut.scenes[0].text[0].fr, cut.scenes[0].steps[1].label.fr, cut.facts.early.name.fr]).toEqual(['Ici.', 'Tourner', 'tôt']);
   expect(texts![cut.scenes[1].text[0].fr]).toBe('Là-bas.');
   expect(cutStory(JSON.stringify({ ...paged, play: {} }), 'fr').texts).toBeNull();
+  // A step that is shown locked has its hints in the help from the start; what it asks waits.
+  const door = { id: 'door', label: text('Porte'), needs: ['turn'], locked: text('Fermée.'), wrong: text('Non.'), hints: [text('Tourne.')], easy: { wrong: text('Presque.'), hints: [text('Tourne encore.')] } };
+  const locked = cutStory(JSON.stringify({ ...paged, scenes: [{ ...paged.scenes[0], steps: [...paged.scenes[0].steps!, door] }, paged.scenes[1]] }), 'fr');
+  expect(JSON.parse(locked.story).scenes[0].steps[2]).toMatchObject({ locked: text('Fermée.'), hints: [text('Tourne.')], easy: { hints: [text('Tourne encore.')] } });
+  expect(locked.texts!.filter((one) => !texts!.includes(one)).sort()).toEqual(['Non.', 'Presque.']);
   // The same, for a step that is named and leads nowhere else.
   const named = cutStory(JSON.stringify({ ...paged, scenes: [paged.scenes[0], { ...paged.scenes[1], needs: ['turn'] }], play: { after: ['turn'], moves: {} } }), 'fr');
   expect([JSON.parse(named.story).play.cut, named.texts]).toEqual([['turn'], texts]);

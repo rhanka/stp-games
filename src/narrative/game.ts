@@ -135,7 +135,6 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
   const gestures = { ...title.gestures };
   const arrived = signal(0);
   const later = signal<false | 'coming' | 'failed'>(false);
-  let hasFailed = false;
   /** Every file of gestures has come: what is still missing, none of them has. */
   let hasGestures = !title.hasMoreGestures;
   const bring = async () => {
@@ -147,7 +146,6 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
       cut = undefined; // they stay, whatever is asked again
       later.value = false;
     } catch {
-      hasFailed = true;
       later.value = 'failed';
     }
     if (!title.hasMoreGestures) return;
@@ -167,10 +165,10 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     const open = sheet.value;
     return open?.kind === 'gesture' && open.gesture.kind !== 'look' && !gestures[nameOf(open.gesture)];
   };
-  /** What is open needs a gesture that is on its way for the first time. When it cannot come, a question has the plain control, and a gesture says so. */
+  /** What is open needs a gesture that is on its way, each time that it is asked for. When it cannot come, a question has the plain control, and a gesture says so. */
   const awaits = computed(() => {
     const open = sheet.value;
-    if (!title.hasMoreGestures || hasFailed || later.value !== 'coming') return false;
+    if (hasGestures || later.value !== 'coming') return false;
     if (isGestureMissing()) return true;
     const control = open?.kind === 'ask' && controlOf(open.step.ask!, scenario.play?.moves?.[open.step.id]);
     return Boolean(control && !gestures[control]);
@@ -181,6 +179,12 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     void arrived.value;
     if (!hasGestures && isGestureMissing()) return later.value || 'failed';
     return later.value !== false && key !== undefined && !pictures[key] ? later.value : false;
+  });
+  /** Nothing can be done with what is open until a file has come: the clock does not count that time, whether the file is on its way or has to be asked for again. */
+  const isHeld = computed(() => {
+    const open = sheet.value;
+    if (waits.value) return true;
+    return open?.kind === 'gesture' && (open.gesture.kind === 'search' ? lacks.value === 'coming' : open.gesture.kind !== 'look' && lacks.value !== false);
   });
   const focus = signal<string | null>(null);
   const shares: Table['frame'] = signal(null);
@@ -397,7 +401,7 @@ export function createRound(title: Title, ctx: GameContext): GameInstance & { ta
     update(dt) {
       time += dt;
       inPicture()?.update?.(dt);
-      if (ended.peek() || waits.peek()) return;
+      if (ended.peek() || isHeld.peek()) return;
       unsaved += dt;
       sinceSave += dt;
       const next = now();

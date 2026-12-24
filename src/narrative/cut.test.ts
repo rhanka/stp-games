@@ -1,11 +1,18 @@
 // The stories whose later texts are in a second file (src/shell/build/stories.ts): nobody ever sees the place of a text that has not come. Every story is played
 // here, in both languages and at both levels, so that one written tomorrow is held to it too.
+import { h, render } from 'preact';
+import { act as flush } from 'preact/test-utils';
 import { expect, it } from 'vitest';
 import { tell } from '../core/i18n';
+import { createSession } from '../core/session';
 import { cutStory, storyInOneLanguage } from '../shell/build/stories';
 import type { Scenario, Step } from './format';
-import { createRound, type Title } from './game';
+import { all as every, click, installPage, page } from '../shell/testPage';
+import type { Title } from './game';
 import { act, airsOf, begin, easier, fromPosition, joins, known, offers, type PlayAction, places, type Play, quests, sceneOf, shownOf, toPosition, truths } from './rules';
+
+installPage();
+const { createRound, narrativeGame } = await import('./game');
 
 const sources = import.meta.glob<string>('../games/*/scenario.json', { query: '?raw', import: 'default', eager: true });
 const ids = Object.keys(sources).map((path) => path.split('/').at(-2)!);
@@ -28,6 +35,8 @@ function seen(play: Play): unknown {
   return [
     name, shownOf(text, all, play.air), own.map(({ step, state }) => [step.label, state === 'locked' && step.locked]),
     own.filter(({ state }) => state === 'open').map(({ step }) => inside(step)),
+    // The help has the locked ones too, of each place where the player has been.
+    places(play).filter((scene) => all.has(scene.id)).flatMap((scene) => offers({ ...play, at: scene.id })).map(({ step }) => [step.label, step.hints]),
     joins(play).filter(({ uses }) => uses!.every((one) => all.has(one))).map(inside), [...known(play, 'thing'), ...known(play, 'clue')].map((one) => scenario.facts[one]),
     airsOf(play).map((one) => scenario.facts[one]), scenario.title, scenario.goal, scenario.chapters, quests(play).map(({ quest }) => quest), places(play).map((scene) => scene.name),
     scenario.play?.rest?.scene === id && scenario.play.rest.text,
@@ -85,6 +94,65 @@ it.each(cases)('%s in %s: no text of the second file can be met before the steps
     expect(cut.filter((step) => met.has(step)), `${id}, ${level}`).not.toEqual([]);
   }
 });
+
+/** All that the buttons of the page show of this moment, while the second file is held back: the place, the notebook, each puzzle of the help to its last hint, and what each step opens. */
+function pageOf(scenario: Scenario, id: string, niveau: string, position: string, cut: readonly string[]): string[] {
+  const root = page.root as unknown as Element;
+  const session = createSession({ ...narrativeGame({ meta: { id, learning: '' }, scenario, pictures: {}, gestures: {} }), later: () => new Promise(() => {}) });
+  session.start({ niveau, chrono: 'oui' }, position);
+  const state = session.state.value;
+  if (state.phase !== 'playing') throw new Error(state.phase);
+  flush(() => render(h(state.game.panel!, { act: session.act }), root));
+  const seen: string[] = [];
+  const buttons = (kind: string) => every('button').filter((one) => (one.getAttribute('class') ?? '').split(' ').includes(kind));
+  const press = (button: ReturnType<typeof every>[number]) => {
+    flush(() => { click(button); });
+    seen.push(page.root.textContent);
+  };
+  const close = () => { for (const button of buttons('n-close')) press(button); };
+  const listed = () => every('ul').filter((one) => one.getAttribute('class') === 'n-list').flatMap((one) => [...one.querySelectorAll('button')]);
+  const [notebook, help] = buttons('n-tool');
+  press(notebook);
+  close();
+  press(help);
+  const { length } = listed();
+  for (let i = 0; i < length; i++) {
+    if (i > 0) press(buttons('n-tool')[1]);
+    press(listed()[i]);
+    // Two touches for the last one.
+    for (let hint = 0; hint < 4 && buttons('n-main').length; hint++) press(buttons('n-main')[0]);
+    close();
+  }
+  close();
+  const steps = buttons('n-step').map((one) => one.getAttribute('data-id')!);
+  for (const step of steps) {
+    const button = buttons('n-step').find((one) => one.getAttribute('data-id') === step);
+    if (!button || cut.includes(step)) continue;
+    press(button);
+    close();
+  }
+  flush(() => render(null, root));
+  return seen;
+}
+
+it.each(cases)('%s in %s: the page, its notebook, its help and its sheets are whole before the second file has come', (id, language) => {
+  const whole = read(id, language);
+  const { story, texts } = cutStory(whole, 'fr');
+  if (!texts) return;
+  for (const level of ['moyen', 'facile']) {
+    const { cut } = (JSON.parse(story) as Scenario).play!;
+    const moments = new Set<string>();
+    explore(begin(atLevel(JSON.parse(whole) as Scenario, level), true), cut!, false, (play) => { moments.add(toPosition({ ...play, faults: [], tried: [], pause: 0, seconds: 0 })); });
+    expect(moments.size, `${id}, ${level}`).toBeGreaterThan(5);
+    let hints = 0;
+    for (const position of moments) {
+      const now = pageOf(JSON.parse(story) as Scenario, id, level, position, cut!);
+      expect(now, `${id}, ${level}, ${position}`).toEqual(pageOf(JSON.parse(whole) as Scenario, id, level, position, cut!));
+      hints += now.length;
+    }
+    expect(hints).toBeGreaterThan(moments.size * 3);
+  }
+}, 60_000);
 
 it('sees a text that is met too early', () => {
   const { story, texts } = cutStory(read('bac-endormi', 'fr'), 'fr');
