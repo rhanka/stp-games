@@ -73,6 +73,8 @@ export class BoardRound implements GameInstance {
   private last: readonly number[] = NONE;
 
   private aimed: number | null = null;
+  /** The place that was refused, marked until the next gesture. It is not where the keyboard is. */
+  private refused: number | null = null;
   private focused: ButtonName | null = null;
   private pressed: { button: ButtonName | null; x: number; y: number; chose: boolean } | null = null;
   private reducedMotion = false;
@@ -173,7 +175,9 @@ export class BoardRound implements GameInstance {
   /** A tap on a cell, or the main key. True when it did something. */
   private choose(cell: number): boolean {
     if (!this.ready) return false;
+    const before = this.notice;
     this.notice = '';
+    this.refused = null;
     this.repaired = '';
     this.hinted = NONE;
     this.thinker = null;
@@ -190,7 +194,11 @@ export class BoardRound implements GameInstance {
       if (!step) this.done = [first];
     }
     if (!step) {
-      this.notice = texts.notHere;
+      const { columns } = this.game.size;
+      this.notice = texts.notHere(Math.floor(cell / columns) + 1, (cell % columns) + 1);
+      // A screen reader says only what changes: the same place refused again has one more space.
+      if (this.notice === before) this.notice += ' ';
+      this.refused = cell;
       this.send([{ type: 'refused', at: cell }]);
       this.tell();
       return false;
@@ -342,6 +350,7 @@ export class BoardRound implements GameInstance {
 
   private letGo(): void {
     if (this.pressed) this.aimed = null;
+    this.refused = null;
     this.pressed = null;
   }
 
@@ -403,6 +412,7 @@ export class BoardRound implements GameInstance {
     if (phase === 'down') {
       this.focused = null;
       this.aimed = null;
+      this.refused = null;
       const button = this.buttonAt(x, y);
       this.pressed = { button, x, y, chose: false };
       const under = button ? null : this.cellAt(x, y);
@@ -431,8 +441,7 @@ export class BoardRound implements GameInstance {
     if (!under || (pressed.chose && under.cell === this.done[0]?.cell)) return;
     // A drag that ends where nothing can be done leaves the piece chosen.
     if (pressed.chose && !under.useful) return;
-    // The place that is refused stays marked until the next press: a second wrong touch is seen too, though the words are the same.
-    if (!this.choose(under.cell) && this.ready) this.aimed = under.cell;
+    this.choose(under.cell);
   }
 
   private push(button: ButtonName): void {
@@ -446,6 +455,7 @@ export class BoardRound implements GameInstance {
   }
 
   private act(action: Action): void {
+    this.refused = null;
     if (action === 'secondary') this.undo();
     else if (action === 'primary') {
       if (this.focused) this.push(this.focused);
@@ -550,7 +560,7 @@ export class BoardRound implements GameInstance {
       targets: lands.length > 0 ? lands : this.game.shows?.(position) ? cells('place') : NONE,
       victims: cells('take'),
       chosen: done.length === 1 && done[0].does === 'lift' ? done[0].cell : null,
-      aimed: this.ready ? this.aimed : null,
+      aimed: this.ready ? this.aimed ?? this.refused : null,
       held: aimedStep?.does === 'place' ? position.turn + 1 : 0,
       hinted: this.hinted.length > 0 ? this.hinted : cells('swap'),
       glad: this.glad,

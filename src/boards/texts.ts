@@ -23,7 +23,7 @@ export const fr = {
   thinking: 'L’ordinateur réfléchit…',
   searching: 'Je cherche un bon coup…',
   hint: 'Regarde les cases marquées.',
-  notHere: 'Pas ici : essaie une autre case.',
+  notHere: (row: number, column: number) => `Pas ici (ligne ${row}, colonne ${column}).`,
   damaged: 'Ta partie était abîmée. On en commence une neuve !',
   earlier: 'Ta partie reprend un peu plus tôt.',
 
@@ -58,7 +58,7 @@ export const en: typeof fr = {
   thinking: 'The computer is thinking…',
   searching: 'Looking for a good move…',
   hint: 'Look at the marked places.',
-  notHere: 'Not here: try another place.',
+  notHere: (row, column) => `Not here (row ${row}, column ${column}).`,
   damaged: 'Your game was damaged. Let’s start a new one!',
   earlier: 'Your game picks up a little earlier.',
 
