@@ -30,7 +30,7 @@ export interface RoundsInit {
 }
 
 /** `serial`: that of its last ticket. No two sessions of a round ever have the same one. */
-interface Hold { readonly session: string; serial: number; link: Link | null }
+interface Hold { readonly session: string; serial: number; link: Link | null; hasCome?: true }
 interface Round {
   readonly game: string;
   readonly room: string;
@@ -109,19 +109,19 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
     return { ...seat, hold: seat.round.holds[seat.at]! };
   };
 
-  /** A device that was cut, whose session is good all the same: the accounts were wrong once. It has its place again as long as the next one has not come in. */
-  const cutOf = (request: IncomingMessage, room: string) => {
+  /** A device whose seat another one has asked for. It keeps the place, also after a cut, as long as the other one has never come in. */
+  const waitingOf = (request: IncomingMessage, room: string) => {
     const who = accounts.who(request);
     const round = rounds.get(room);
     const lost = who && round?.lost.get(who.session);
-    if (!lost?.isCut || round!.pair[lost.at] !== who!.person || round!.holds[lost.at]?.link || !accounts.isLive(who!.session)) return null;
+    if (!lost || round!.pair[lost.at] !== who!.person || round!.holds[lost.at]?.hasCome || !accounts.isLive(who!.session)) return null;
     return { round: round!, at: lost.at, hold: lost.hold };
   };
 
   /** The ticket of one connection. The page sends the name of a room, which gives no right. Undefined is a no, for good; an error is not: nobody knows, and the page asks
       again by itself. The rooms of cluster-mesh ask with these same words. */
   const ticketOf = (request: IncomingMessage, asked: string): string | undefined => {
-    const seat = seatOf(request, asked) ?? cutOf(request, asked);
+    const seat = seatOf(request, asked) ?? waitingOf(request, asked);
     if (!seat) return undefined;
     const { round, hold, at } = seat;
     if (!check(round)) {
@@ -175,7 +175,7 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
 
     /** How long the page may go on without asking again. Null: it is over. */
     renew(request: IncomingMessage, room: string): number | null {
-      const seat = seatOf(request, room);
+      const seat = seatOf(request, room) ?? waitingOf(request, room);
       return seat && check(seat.round) ? TIMES.lasts : null;
     },
 
@@ -228,7 +228,7 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
       const cancelSlow = clock.after(TIMES.hello, () => outer.close(ends.slow, 'slow'));
 
       const enter = (hello: Hello) => {
-        const seat = seatOf(request, hello.ticket) ?? cutOf(request, hello.ticket);
+        const seat = seatOf(request, hello.ticket) ?? waitingOf(request, hello.ticket);
         const ticket = ticketOf(request, hello.ticket);
         if (!seat || ticket === undefined) return outer.close(ends.refused, '');
         const { round, hold } = seat;
@@ -239,8 +239,10 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
             // The first text: the room has given the seat. A return that it has refused has taken nothing.
             const passed = pass(data);
             if (hold.link === outer || typeof data !== 'string') return;
-            if (passed && !closed) hold.link = outer;
-            else outer.close(1011, ''); // its place is not told: it comes back by itself
+            if (passed && !closed) {
+              hold.link = outer;
+              hold.hasCome = true;
+            } else outer.close(1011, ''); // its place is not told: it comes back by itself
           },
           close(code, reason) {
             if (hold.link === outer && OVER.includes(code)) end(round);

@@ -13,14 +13,14 @@ const HOUR = 3_600_000;
 const folders: string[] = [];
 afterEach(() => folders.splice(0).forEach((folder) => rmSync(folder, { recursive: true })));
 
-async function begin(store = memoryStore()) {
+async function begin(store = memoryStore(), late = () => {}) {
   folders.push(mkdtempSync(join(tmpdir(), 'games-')));
   const file = join(folders.at(-1)!, 'games.sqlite');
   const { clock, run: turn } = createSimulator({ codes: {} });
   const failed = vi.fn();
   const opened = await openBase(file, store, withdrawAll, clock);
   const { base, from } = opened;
-  const copies = createCopies({ opened, file, store, clock, failed });
+  const copies = createCopies({ opened, file, store, clock, failed, late });
   const people = createPeople(base, copies.changed);
   const run = async (ms: number) => {
     turn(ms);
@@ -126,7 +126,7 @@ it('withdraws nothing after a hard stop of the living base, once the change has 
   }
 });
 
-it('withdraws every yes after a stop between the two writings', async () => {
+it('withdraws every yes after a hard stop between the two writings of a mark, or while the store is away: every agreement is asked again', async () => {
   const first = await begin();
   const ids = agree(first.people);
   await first.run(0);
@@ -138,6 +138,70 @@ it('withdraws every yes after a stop between the two writings', async () => {
   const again = await next(first, ids);
   expect(again).toMatchObject({ from: 'old file', ...WITHDRAWN });
   again.close();
+});
+
+it('brings back no yes when the volume returns to a moment when the store was away, before a no', async () => {
+  for (const isBack of [true, false]) { // the store, at the start
+    const first = await begin();
+    const ids = agree(first.people);
+    await first.run(0);
+    first.store.state.fails = true;
+    first.people.open(ids.ann); // a change that the store never has
+    await first.run(0);
+    const snapshot = readFileSync(first.file);
+    sayNo(first, ids);
+    await first.run(0);
+    first.opened.close();
+    writeFileSync(first.file, snapshot);
+    first.store.state.fails = !isBack;
+    const again = await next(first, ids);
+    expect(again).toMatchObject({ from: 'old file', ...WITHDRAWN });
+    again.close();
+  }
+});
+
+it('CANNOT SEE a volume that returns to a moment whose mark the store still has: there the operator deletes the base first', async () => {
+  for (const isDeleted of [false, true]) {
+    const first = await begin();
+    const ids = agree(first.people);
+    await first.run(QUIET);
+    const snapshot = readFileSync(first.file);
+    first.store.state.fails = true;
+    sayNo(first, ids);
+    await first.run(0);
+    first.opened.close();
+    writeFileSync(first.file, snapshot);
+    first.store.state.fails = false;
+    if (isDeleted) rmSync(first.file); // docs/SERVICE_GAMES.md
+    const again = await next(first, ids);
+    expect(again.agreed).toBe(!isDeleted);
+    again.close();
+  }
+});
+
+it('is late nine seconds after the first change that the store has not had, and no longer once it has the last one', async () => {
+  const late = vi.fn();
+  const first = await begin(memoryStore(), late);
+  const { ann } = agree(first.people);
+  await first.run(0);
+  await first.run(PACE);
+  expect([late.mock.calls.length, first.copies.isLate()]).toEqual([0, false]);
+  first.store.state.silent = true;
+  first.people.open(ann);
+  await first.run(LATE / 2);
+  first.people.open(ann); // it does not begin again
+  await first.run(LATE / 2 - 1);
+  expect(first.copies.isLate()).toBe(false);
+  await first.run(1);
+  expect([late.mock.calls.length, first.copies.isLate()]).toEqual([1, true]);
+  await first.run(PACE);
+  expect([late.mock.calls.length, first.copies.isLate()]).toEqual([1, true]);
+  first.store.state.silent = false;
+  await first.run(SILENT);
+  await first.run(AGAIN);
+  expect(first.copies.isLate()).toBe(false);
+  await first.run(PACE); // nothing is left of it
+  expect([late.mock.calls.length, first.copies.isLate()]).toEqual([1, false]);
 });
 
 it.each(['a hard stop', 'an ordinary stop'])('withdraws every yes of an older file that is put back after %s', async (how) => {

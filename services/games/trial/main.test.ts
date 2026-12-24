@@ -114,15 +114,16 @@ it('keeps a no whose answer has just left, and the other yes too, when it is kil
       const program = (env: Record<string, string>) => {
         const child = spawn(process.execPath, [join(folder, 'service/main.js'), '--trial', folder], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
         begun.push(child);
-        let said = '';
-        for (const from of [child.stdout, child.stderr]) from.on('data', (chunk) => { said += chunk; });
-        return { child, said: () => said };
+        const heard = { out: '', error: '' }; // apart: Node 22 says there that its SQLite is new
+        child.stdout.on('data', (chunk) => { heard.out += chunk; });
+        child.stderr.on('data', (chunk) => { heard.error += chunk; });
+        return { child, heard };
       };
       for (const name of ['GAMES_S3_BUCKET', 'GAMES_TRIAL_SECRET']) {
         const refused = program({ ...all, [name]: '' });
         expect((await once(refused.child, 'close'))[0], name).not.toBe(0);
-        expect(refused.said()).toContain(`Missing: ${name}`);
-        expect(refused.said()).not.toContain(name === 'GAMES_TRIAL_SECRET' ? EXAMPLE.key : secret);
+        expect(refused.heard.error).toContain(`Missing: ${name}`);
+        expect(refused.heard.out + refused.heard.error).not.toContain(name === 'GAMES_TRIAL_SECRET' ? EXAMPLE.key : secret);
       }
       const onLine = program(all);
       await vi.waitFor(async () => expect((await fetch(`${origin}/healthz`)).status).toBe(200), 10_000);
@@ -130,7 +131,8 @@ it('keeps a no whose answer has just left, and the other yes too, when it is kil
       expect([opened.status, opened.headers.get('location')]).toEqual([303, '/trial']);
       onLine.child.kill('SIGTERM');
       expect((await once(onLine.child, 'close'))[0]).toBe(0);
-      expect(onLine.said()).toBe('started\nstopped\n');
+      expect(onLine.heard.out).toBe('started\nstopped\n');
+      for (const hidden of [secret, EXAMPLE.key]) expect(onLine.heard.error).not.toContain(hidden);
       expect(readdirSync(volume).sort()).toEqual(['families.sqlite', 'families.sqlite.lock']);
       expect(beside()).toEqual(before); // the folder of the program can be read only
       expect([...bucket.held.keys()].map((name) => name.replace(/\d+/, 'time')).sort()).toEqual(['copies/time.sqlite', 'marks/last-copy', 'marks/living']);

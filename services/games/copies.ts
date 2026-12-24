@@ -3,13 +3,16 @@
 // - Each copy says in its own file that it is one, and the living base never does. A start on a copy withdraws everything, except on the last copy of an ordinary stop: a token in
 //   the store names it by its digest, and any start uses the token up.
 // - Nothing is ever deleted here: the store lets the copies expire after seven days by itself, whoever was erased with them, and keeps the marks.
-// - Each change draws a mark, kept in the base, then in the store. A base whose mark is not the one of the store withdraws everything: a volume was set back.
+// - Each change draws a mark, kept in the base, then in the store. At the start, a base whose mark is not the one of the store withdraws everything: a volume was set back.
+//   So a hard stop on the living base withdraws nothing, unless it falls between the two writings of a mark, or while the store is away: then every agreement is asked again.
+//   What this cannot see: a volume set back to a moment whose mark the store still has. Only « delete the base first », in docs/SERVICE_GAMES.md, covers it.
 // One program alone holds a base: the start is refused while another one has it.
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { type Clock, pageClock } from '../../src/core/net/wire';
+import { LATE } from './s3';
 
 /** S3 takes this place on line. The names say a time, and nothing of anyone. Only `copies/` expires; the key of the service cannot delete. */
 export interface Store {
@@ -171,6 +174,7 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
       writeFileSync(part, bytes, { mode: 0o600 });
       if (!isWhole()) {
         rmSync(part, { force: true });
+        clear(part);
         continue; // the one before
       }
       bringBack(!isStopped);
@@ -183,10 +187,18 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
   }
 }
 
-interface CopiesInit { opened: Opened; file: string; store: Store; clock: Clock; failed(): void }
+interface CopiesInit {
+  opened: Opened;
+  file: string;
+  store: Store;
+  clock: Clock;
+  failed(): void;
+  /** The store has not had a change for `LATE`: `isLate` is true from now on, until it has them all. */
+  late?(): void;
+}
 
 /** Marks each change, and copies the base a little after. What fails stops nobody, and is tried again. */
-export function createCopies({ opened, file, store, clock, failed }: CopiesInit) {
+export function createCopies({ opened, file, store, clock, failed, late = () => {} }: CopiesInit) {
   const { base, from } = opened;
   let { isTokenLeft } = opened;
   let mark = markOf(base);
@@ -194,6 +206,19 @@ export function createCopies({ opened, file, store, clock, failed }: CopiesInit)
   let sending = false;
   let sends = Promise.resolve();
   let cancelSend = () => {};
+  let cancelLate: (() => void) | null = null;
+  let isLate = false;
+  const wait = () => {
+    cancelLate ??= clock.after(LATE, () => {
+      isLate = true;
+      late();
+    });
+  };
+  const noWait = () => {
+    cancelLate?.();
+    cancelLate = null;
+    isLate = false;
+  };
   /** One at a time, and the last one only: many changes at once cost two writes in the store. */
   const send = (): Promise<void> => {
     cancelSend();
@@ -207,6 +232,8 @@ export function createCopies({ opened, file, store, clock, failed }: CopiesInit)
           const own = mark!;
           await inTime(clock, store.put(LIVING, Buffer.from(own)));
           sent = own;
+          noWait();
+          if (mark !== own) wait();
         }
       } catch {
         failed();
@@ -223,6 +250,7 @@ export function createCopies({ opened, file, store, clock, failed }: CopiesInit)
     try {
       keep.run(mark);
     } finally {
+      wait();
       void send(); // also when the base has not taken it: the two differ, and nothing is proved
     }
   };
@@ -285,10 +313,12 @@ export function createCopies({ opened, file, store, clock, failed }: CopiesInit)
       renew();
       plan();
     },
+    isLate: () => isLate,
     /** An ordinary stop, once nothing is written any more: the last mark, the last copy, then the token that names this copy. */
     async stop() {
       isStopped = true;
       cancelDaily();
+      cancelLate?.();
       await running;
       await send();
       cancelSend();

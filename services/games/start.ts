@@ -30,19 +30,19 @@ export async function start({ file, wayBack, store, accountsOn, withdrawAll, scr
   const codes = new Script(`${script};rooms`).runInContext(createContext(Object.assign(Object.create(null), { Uint8Array }))) as Record<string, RoomCode>;
   const opened = await openBase(file, store, withdrawAll, pageClock, wayBack);
   const { base, from } = opened;
-  const copies = createCopies({ opened, file, store, clock: pageClock, failed: () => tell('copy failed') });
-  if (from === 'old file' || from === 'copy') tell('every yes withdrawn');
   let looks = () => {};
+  const copies = createCopies({ opened, file, store, clock: pageClock, failed: () => tell('copy failed'), late: () => looks() });
+  if (from === 'old file' || from === 'copy') tell('every yes withdrawn');
   const accounts = accountsOn(base, () => {
     looks();
     copies.changed();
   });
-  const { server, rounds, stop } = createApp({ ...app, accounts, isWell: () => base.prepare('SELECT mark FROM living').get(), codes, rules: createHash('sha256').update(script).digest('hex'), tell });
+  const { server, rounds, stop } = createApp({ ...app, accounts, isLate: copies.isLate, isWell: () => base.prepare('SELECT mark FROM living').get(), codes, rules: createHash('sha256').update(script).digest('hex'), tell });
   looks = rounds.changed;
   server.listen(port, host);
   await once(server, 'listening');
   return {
-    server, rounds, accounts, from,
+    server, rounds, accounts, base, from,
     async stop() {
       await stop();
       await copies.stop();

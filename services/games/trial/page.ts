@@ -18,10 +18,12 @@ const COOKIE = 'games-trial';
 export function trialPage({ people, secret, origin }: { people: () => People; secret: string; origin: string }) {
   const door = randomBytes(24).toString('base64url');
   const ends = `; Path=/; HttpOnly; SameSite=Strict${origin.startsWith('https:') ? '; Secure' : ''}`;
-  const page = (body: string, status = 200) => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The families</title><body><h1>The families</h1>${body}`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'referrer-policy': 'no-referrer' } });
+  // `same-origin`: with `no-referrer`, a browser sends the form with `Origin: null`, and the service refuses it.
+  const page = (body: string, status = 200) => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The families</title><body><h1>The families</h1>${body}`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'referrer-policy': 'same-origin' } });
   const form = (inside: string, label: string) => `<form method="post" action="/trial">${inside}<button>${label}</button></form>`;
   const button = (values: Record<string, string>, label: string) => form(Object.entries(values).map(([name, value]) => `<input type="hidden" name="${name}" value="${value}">`).join(''), label);
   const goTo = (location: string, cookie?: string) => new Response(null, { status: 303, headers: { location, ...(cookie !== undefined && { 'set-cookie': cookie + ends }) } });
+  const ask = (status = 200) => page(`${status === 200 ? '' : '<p>This is not the secret of the trial.</p>'}${form('<label>The secret of the trial <input type="password" name="secret" autocomplete="off" required></label> ', 'Open')}`, status);
   return async (request: Request): Promise<Response> => {
     const cookie = request.headers.get('cookie') ?? '';
     const isIn = cookie.split(/;\s*/).includes(`${COOKIE}=${door}`);
@@ -30,12 +32,12 @@ export function trialPage({ people, secret, origin }: { people: () => People; se
     if (request.method === 'POST') {
       if (request.headers.get('origin') !== origin) return NO();
       const said = new URLSearchParams(await request.text());
-      if (!isIn) return timingSafeEqual(digest(said.get('secret') ?? ''), digest(secret)) ? goTo('/trial', `${COOKIE}=${door}`) : NO();
+      if (!isIn) return timingSafeEqual(digest(said.get('secret') ?? ''), digest(secret)) ? goTo('/trial', `${COOKIE}=${door}`) : ask(403);
       const as = PEOPLE.find(([id]) => id === said.get('as'));
       if (as) return goTo(as[2] ? '/#/jeu/aligne-4' : '/trial', people().open(as[0]));
       return me && people().say(me, said.get('request') ?? '', said.get('child') ?? '', said.get('yes') === 'yes') ? goTo('/trial') : NO();
     }
-    if (!isIn) return page(form('<label>The secret of the trial <input type="password" name="secret" autocomplete="off" required></label> ', 'Open'));
+    if (!isIn) return ask();
     const asked = (me ? people().asked(me) : []).map((one) => `<p>${nicknameFrom(one.child.nickname)} with ${nicknameFrom(one.other.nickname)}${one.said ? ': yes' : ''}</p>${['yes', 'no'].map((yes) => button({ request: one.request, child: one.child.id, yes }, `Say ${yes}`)).join('')}`);
     return page(`<p>One browser profile for each person. This one is ${me ?? 'nobody'}.</p>${asked.join('')}${PEOPLE.map(([id, nickname]) => `<h2>${id}: ${nicknameFrom(nickname)}</h2>${button({ as: id }, `Open this device as ${id}`)}`).join('')}`);
   };

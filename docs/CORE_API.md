@@ -188,7 +188,9 @@ yet: the site has neither the button nor any of this code (`src/duo/closed.test.
   4000, as when a player leaves; a return gets 4003.
 - Nothing that can be older than a no brings a yes or a device back. Each copy says in its own file that it is one, and a start on a copy withdraws everything. The one
   exception is the last copy of an ordinary stop: a token in the store names it by its digest, and every start uses the token up. Each change also draws a mark, kept in the
-  base, then in the store: a base with another mark withdraws everything. In doubt, or when the store does not answer, everything is withdrawn.
+  base, then in the store: a base with another mark withdraws everything. So a hard stop on the living base withdraws
+  nothing, unless it falls between the two writings of a mark, or while the store is away: then every agreement is asked again. Nine seconds after a change that the store has not
+  had, no agreement is in force until it answers; a no always applies at once.
 - The store has two folders: `copies/`, which expires after seven days by a rule of the store, and `marks/`, which must never expire. The key of the service writes, reads and
   lists; it never deletes. A copy leaves two seconds after a change, one minute apart at least, and once in less than a day when nothing changes.
 - **Two instances must never hold the same base**: a volume for one program, and the old one stopped before the new one starts. The start is refused while another program

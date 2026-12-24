@@ -42,6 +42,7 @@ export const fr = {
   leaveAsk: 'Quitter la partie ?',
   leaveBoth: 'Elle se termine pour vous deux.',
   stay: 'Rester',
+  // One end for every cause, a failure too: with words of its own for any of them, these would tell the other player that an adult has withdrawn.
   over: 'La partie est terminée.',
   toFriends: 'Mes amis',
   again: 'Rejouer',

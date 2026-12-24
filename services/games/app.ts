@@ -13,6 +13,9 @@ import { accept } from './webSocket';
 const BODY = 4096;
 const HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 
+/** The calls of the accounts that give a yes. */
+const YES = ['/api/games/v1/connections/accept', '/api/games/v1/connections/confirm'];
+
 /** All that a journal can hold: these words, and nothing of a person, an address, a room or a ticket. */
 export type Event = 'started' | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn';
 
@@ -28,6 +31,8 @@ export interface AppInit {
   tell(event: Event): void;
   clock?: Clock;
   limits?: Partial<typeof LIMITS>;
+  /** The store of the copies has not had the last changes for a while: no agreement is in force and no yes is taken, until it has them. A no is always taken. */
+  isLate?(): boolean;
   /** Asked by the health address: an exception says no. */
   isWell?(): unknown;
   /** In the trial: the files of the site, which another server gives on line. */
@@ -37,7 +42,7 @@ export interface AppInit {
 /** A cookie that no script reads, that leaves on a safe connection alone, and that a page of another site does not send. */
 export const isKept = (cookie: string): boolean => [/;\s*secure\s*(;|$)/i, /;\s*httponly\s*(;|$)/i, /;\s*samesite=(lax|strict)\s*(;|$)/i].every((one) => one.test(cookie));
 
-export function createApp({ accounts, trial = false, codes, rules, origin, tell, clock = pageClock, limits: own, isWell, rest }: AppInit): { server: Server; rounds: Rounds; stop(): Promise<void> } {
+export function createApp({ accounts, trial = false, codes, rules, origin, tell, clock = pageClock, limits: own, isLate = () => false, isWell, rest }: AppInit): { server: Server; rounds: Rounds; stop(): Promise<void> } {
   if (accounts.madeUp && !trial) throw new Error('These people are made up: only a trial starts with them');
   const isOnLine = !trial || origin.startsWith('https:');
   const limits = { ...LIMITS, ...own };
@@ -46,7 +51,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
   const signer = createSigner();
   const bytes = (length: number) => crypto.getRandomValues(new Uint8Array(length));
   const rooms = simulatedRooms(createService({ codes, rules, read: signer.read, clock, bytes }));
-  const rounds = createRounds({ accounts, rooms, games: Object.keys(codes), sign: signer.sign, clock, bytes });
+  const rounds = createRounds({ accounts: { ...accounts, isLive: (session) => accounts.isLive(session), agreement: (one, two) => (isLate() ? undefined : accounts.agreement(one, two)) }, rooms, games: Object.keys(codes), sign: signer.sign, clock, bytes });
 
   const answer = async (incoming: IncomingMessage, sent: Buffer): Promise<Response> => {
     const request = requestOf(incoming, origin, sent);
@@ -59,6 +64,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
     if (request.method !== 'GET' && incoming.headers.origin !== origin) return new Response(null, { status: 403 });
     const who = accounts.who(incoming);
     if (request.method !== 'GET' && who && !mayWrite(who.session)) return new Response(null, { status: 429 });
+    if (YES.includes(pathname) && isLate()) return new Response(null, { status: 503 });
     if (pathname.startsWith('/api/games/v1/')) return accounts.router.fetch(request);
     if (!who) return new Response(null, { status: 401 });
     if (`${request.method} ${pathname}` === 'GET /api/games/play') return Response.json(rounds.calls(who.person));

@@ -57,6 +57,7 @@ After **any** return of this volume to an older state: see « The volume comes b
   copy: leave 120 s to the first `200`.
 - Stop: `SIGTERM`. Rounds end, then the last mark, the last copy and its token leave, and only then the journal says `stopped`. Less than a second as a rule, **50 s at most**, everything
   added up, when each answer of the bucket takes all its time: `terminationGracePeriodSeconds: 60`. After a hard stop nothing that was answered is lost.
+  A hard stop on the living base withdraws nothing, unless it falls between the two writings of a mark, or while the store is away: then every agreement is asked again.
 - `/rooms/ws` is a WebSocket that stays open for hours. The server sends a ping every 20 s, and ends a connection that has not answered the next time: any proxy that waits 60 s
   is right. After a cut the page comes back by itself, and finds its
   round again within ten minutes. The rounds are in memory: a start of the program ends those of before.
@@ -77,11 +78,16 @@ The others are ordinary: `401` nobody holds this device, `403` another address o
 | `marks/` | `marks/living`, the mark of the last change, and `marks/last-copy`, which says once that a stop was an ordinary one. No person in them | **never** |
 
 The program deletes nothing in the bucket. It needs no copy to start while its base is there. Without a base it takes the last copy; without either, it starts empty.
-If the bucket does not answer: with a base, the service starts, and every yes and every device is withdrawn; without one, it refuses to start.
+While the service runs and the bucket does not answer, a no always applies at once. Nine seconds after a change that the bucket has not had, whatever the change, no agreement is
+in force: the rounds end with « La partie est terminée. », a friend who is asked cannot play for the moment, and no yes is taken (`503`). It asks again every five seconds, and
+all opens again by itself.
+If the bucket does not answer at the start: with a base, the service starts, and every yes and every device is withdrawn; without one, it refuses to start.
 
 ## The volume comes back from an older state
 
-A snapshot, a restore, a volume copied from another one: the base can then be older than a no, and nothing in it says so. **Never start on it.** Delete the base first; the service then
+A snapshot, a restore, a volume copied from another one: the base can then be older than a no, and nothing in it says so. **Never start on it.** The service
+sees most of these returns by the mark, and withdraws everything. One it **cannot** see: a volume that returns to a moment whose mark the bucket still has, when a no was said since while
+the bucket was away. **Only deleting the base first covers it.** So delete the base first, always; the service then
 starts on its last copy. The names below, `games`, `<claim>` and `<image>`, are those of the installation. These commands were not tried yet: Monday 28 December.
 
 ```

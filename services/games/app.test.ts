@@ -6,14 +6,15 @@ import { DatabaseSync } from 'node:sqlite';
 import { build, type Rolldown } from 'vite';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ends } from '../../src/core/net/contract';
-import { RULES } from '../../src/core/net/simulator';
+import { createSimulator, RULES } from '../../src/core/net/simulator';
 import { pageClock } from '../../src/core/net/wire';
 import { readFriends, readMe } from '../../src/duo/accounts';
-import { inTime, takePlace } from '../../src/duo/players';
+import { inTime, keepRight, takePlace } from '../../src/duo/players';
 import { playersOn } from '../../src/duo/service';
 import { room } from '../../src/games/aligne-4/online/room';
 import { createSeat } from '../../src/games/aligne-4/online/seat';
 import { createApp } from './app';
+import { TIMES } from './rounds';
 import { createPeople } from './trial/people';
 
 const ORIGIN = 'http://games.test';
@@ -109,9 +110,10 @@ it.each(['before the tablet has come in', 'after it', 'after the seat has moved 
       await until(() => phone.state.value === 'open' && tablet.closing.value === 'replaced');
       [stays, goes] = [phone, 'tablet'];
     }
-    people.detach(cookies[goes]);
-    await new Promise((done) => setTimeout(done, 300));
-    expect(stays.state.value).toBe('open');
+    people.detach(cookies[goes]); // the service has looked at the round when this comes back
+    const [mover, watcher] = stays.table.value!.round.turn === stays.table.value!.seat ? [stays, other] : [other, stays];
+    mover.play(3);
+    await until(() => watcher.table.value!.round.moves.length === 1); // a move goes through after it
   }
   expect(other.state.value).toBe('open');
   expect(await takePlace(playersOf(cookies[goes]), 'aligne-4', noe, pageClock)).toBeNull();
@@ -149,10 +151,47 @@ it('gives its place back to a device that was cut by mistake, cuts it once its s
   expect(other.state.value).toBe('open');
 }, 30_000);
 
+it('keeps the right of a device that was cut by mistake as long as it plays, and through a second cut', async () => {
+  const { people, playersOf, answer, rounds, ann, bob, lea, noe } = await start();
+  people.ask(lea, noe);
+  for (const adult of [ann, bob]) answer(adult, true);
+  const cookies = { phone: people.open(lea), tablet: people.open(lea) };
+  const enter = async (cookie: string, friend: string) => (await takePlace(playersOf(cookie), 'aligne-4', friend, pageClock))!;
+  const other = createSeat({ connect: (await enter(people.open(noe), lea)).connect });
+  const place = await enter(cookies.phone, noe);
+  const phone = createSeat({ connect: place.connect });
+  await until(() => [phone, other].every((seat) => seat.table.value?.here === 3));
+  await enter(cookies.tablet, noe); // asked, and it does not come
+  // The page asks for its right on a clock of its own; the service and the network are the real ones.
+  const { clock, run } = createSimulator({ codes: {} });
+  let answers = 0;
+  const over = vi.fn();
+  stops.push(keepRight({ lasts: place.lasts, renew: async () => { const right = await place.renew(); answers++; return right; } }, clock, over));
+  const { session } = people.who({ headers: { cookie: cookies.phone } } as IncomingMessage)!;
+  const { isLive } = people;
+  for (let times = 0; times < 2; times++) {
+    let wrong = 1;
+    people.isLive = (one) => (one === session && wrong-- > 0 ? false : isLive(one));
+    rounds.changed();
+    await until(() => phone.state.value === 'lost');
+    await until(() => phone.state.value === 'open');
+    for (let ms = 0; ms < 2 * TIMES.lasts; ms += TIMES.lasts / 2) {
+      const before = answers;
+      run(TIMES.lasts / 2);
+      await until(() => answers > before);
+      await Promise.resolve();
+    }
+    expect(over).not.toHaveBeenCalled();
+    const [mover, watcher] = phone.table.value!.round.turn === phone.table.value!.seat ? [phone, other] : [other, phone];
+    mover.play(3);
+    await until(() => watcher.table.value!.round.moves.length === times + 1);
+  }
+}, 40_000);
+
 it('takes a connection from the site alone, and closes with 4003 for whoever has no seat', async () => {
   const { people, socket, call, base, lea, noe } = await start();
   const cookie = people.open(lea);
-  for (const headers of [{ cookie }, { cookie, origin: 'http://other.test' }, { cookie, origin: `${ORIGIN}.other.test` }] as Record<string, string>[]) {
+  for (const headers of [{ cookie }, { cookie, origin: 'null' }, { cookie, origin: 'http://other.test' }, { cookie, origin: `${ORIGIN}.other.test` }] as Record<string, string>[]) {
     const [{ code }] = await once(socket(headers), 'close') as [CloseEvent];
     expect(code).toBe(1006);
   }
@@ -165,7 +204,7 @@ it('takes a connection from the site alone, and closes with 4003 for whoever has
   }
   const body = JSON.stringify({ game: 'aligne-4', friend: noe });
   for (const path of ['/api/games/play', '/api/games/v1/connections']) {
-    for (const headers of [{ cookie }, { cookie, origin: 'http://other.test' }] as Record<string, string>[]) expect((await fetch(`http://${base}${path}`, { method: 'POST', body, headers })).status).toBe(403);
+    for (const headers of [{ cookie }, { cookie, origin: 'null' }, { cookie, origin: 'http://other.test' }] as Record<string, string>[]) expect((await fetch(`http://${base}${path}`, { method: 'POST', body, headers })).status).toBe(403);
     expect((await call('', path, { method: 'POST', body })).status).toBe(401);
   }
   const refused = await call(cookie, '/api/games/play', { method: 'POST', body });
@@ -237,6 +276,30 @@ it('keeps a room open long after the time that a request has', async () => {
   link.close();
 });
 
+it('has no agreement in force and takes no yes while the store is late, and always takes a no', async () => {
+  let isLate = false;
+  const { people, call, rounds, playersOf, answer, ann, bob, lea, noe } = await start({ isLate: () => isLate });
+  people.ask(lea, noe);
+  for (const adult of [ann, bob]) answer(adult, true);
+  const places = await Promise.all([takePlace(playersOf(people.open(lea)), 'aligne-4', noe, pageClock), takePlace(playersOf(people.open(noe)), 'aligne-4', lea, pageClock)]);
+  const seats = places.map((place) => createSeat({ connect: place!.connect }));
+  await until(() => seats.every((seat) => seat.table.value?.here === 3));
+  isLate = true;
+  rounds.changed();
+  await until(() => seats.every((seat) => seat.closing.value === 'over')); // the same end as ever
+  const cookie = people.open(lea);
+  const friend = playersOf(cookie);
+  expect(await takePlace(friend, 'aligne-4', noe, pageClock)).toBeNull();
+  const status = async (path: string, body: object) => (await call(cookie, `/api/games/v1/connections/${path}`, { method: 'POST', body: JSON.stringify(body) })).status;
+  expect([await status('accept', {}), await status('confirm', {}), await status('cancel', { id: noe })]).toEqual([503, 503, 204]);
+  answer(bob, false);
+  isLate = false;
+  expect(await takePlace(friend, 'aligne-4', noe, pageClock)).toBeNull(); // that no counts
+  people.ask(lea, noe);
+  for (const adult of [ann, bob]) answer(adult, true);
+  expect(await takePlace(friend, 'aligne-4', noe, pageClock)).not.toBeNull();
+});
+
 it('lets one device write at a pace, and another one all the same', async () => {
   const { people, call, lea, noe } = await start({ limits: { writes: 3, writeMs: 60_000 } });
   const [first, second] = [people.open(lea), people.open(noe)];
@@ -259,9 +322,9 @@ it('opens a few connections for one device, and gives the place back', async () 
   const [one, two, three, other, nobody, nobodyToo] = [await open(first), await open(first), await open(first), await open(second), await open(''), await open('games=x')];
   expect([one, two, three, other, nobody, nobodyToo].map(({ got }) => got)).toEqual(['open', 'open', 'refused', 'open', 'open', 'refused']);
   one.link.close();
-  await until(() => one.link.readyState === WebSocket.CLOSED);
-  await new Promise((done) => setTimeout(done, 50));
-  expect((await open(first)).got).toBe('open');
+  let last = 'refused';
+  while (last === 'refused') last = (await open(first)).got; // once the service has seen it go
+  expect(last).toBe('open');
   two.link.close();
 });
 

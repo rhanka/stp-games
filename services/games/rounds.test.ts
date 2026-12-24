@@ -173,17 +173,36 @@ describe('the seat of another player', () => {
       const tablet = people.open(lea);
       ask(tablet, noe); // and it does not connect yet
       await run(500);
-      const isIn = coming.seat.state.value === 'open';
-      expect(isIn || coming.heard.at(-1) === REFUSED, `${ms} ms`).toBe(true); // refused: its first word came after the tablet had asked
+      expect(coming.seat.state.value, `${ms} ms`).toBe('open'); // also when its first word comes after the tablet has asked
       people.detach(cookies[0]);
       const { length } = coming.heard;
       await run(3000);
-      expect(coming.heard.slice(length), `${ms} ms`).toEqual(isIn ? ['lost 4012 serial', REFUSED] : []);
+      expect(coming.heard.slice(length), `${ms} ms`).toEqual(['lost 4012 serial', REFUSED]);
       expect(pages[1].seat.state.value).toBe('open');
       const there = page(tablet, room);
       await run(500);
       expect(states([there, pages[1]])).toEqual(['open', 'open']);
     }
+  });
+
+  it('stays with the phone through a cut of its network, until the tablet that has asked is there', async () => {
+    const { start, page, run, ask, people, rounds, lea, noe } = createFamilies();
+    const { pages, cookies, room } = await start();
+    const tablet = people.open(lea);
+    ask(tablet, noe);
+    for (let times = 0; times < 2; times++) {
+      pages[0].cut();
+      await run(3000);
+      expect([...states(pages), rounds.renew(requestOf(cookies[0]), room)]).toEqual(['open', 'open', TIMES.lasts]);
+    }
+    const there = page(tablet, room);
+    await run(500);
+    expect([lasts(pages)[0], ...states([there, pages[1]])]).toEqual([REPLACED, 'open', 'open']);
+    // From now on the phone has no right, not even while the tablet is cut.
+    there.cut();
+    const back = page(cookies[0], room);
+    await run(3000);
+    expect([back.heard, rounds.renew(requestOf(cookies[0]), room), there.seat.state.value]).toEqual([[REFUSED], null, 'open']);
   });
 
   it('comes back at once to the phone that asks again, when the tablet that had asked in between is detached', async () => {
