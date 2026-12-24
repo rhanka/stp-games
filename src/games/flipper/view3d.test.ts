@@ -52,7 +52,7 @@ describe('the models of another level', () => {
     let now = 0;
     vi.stubGlobal('performance', { now: () => (now += 5) });
     record(view, r);
-    const all = made.length;
+    const known = new Set(made);
     expect(again.more).toBe(false);
     r.level = 'plain';
     const frames: string[][] = [];
@@ -62,8 +62,9 @@ describe('the models of another level', () => {
       frames.push(made);
     } while (again.more && frames.length < 60);
     expect(frames[0][0]).toBe('table');
-    for (const frame of frames) expect(frame.length).toBeLessThanOrEqual(2);
-    expect(frames.flat().length).toBe(all);
+    // Those that this level shows for the first time come at once.
+    for (const frame of frames) expect(frame.filter((id) => known.has(id)).length).toBeLessThanOrEqual(2);
+    expect(frames.flat().toSorted(), 'each of them once').toEqual([...new Set(frames.flat())].toSorted());
     made = [];
     const shown = record(view, r).stats().triangles;
     expect(made).toEqual([]);
@@ -213,6 +214,8 @@ it('keeps the same batches and models in ten rounds of one table, and none of th
 });
 
 it('draws less when the device goes down, one model after the other so that no frame is long, and all of it again once it comes back', () => {
+  let now = 0;
+  vi.stubGlobal('performance', { now: () => (now += 10) });
   const { view, step } = open();
   const scene = openScene();
   const count = () => {

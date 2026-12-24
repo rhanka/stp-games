@@ -141,7 +141,9 @@ export function createMachine(world: World, flippers: readonly Flipper[], scene:
   const { colors } = scene;
   const { brass } = colors;
   const parts = plainParts(world, scene);
-  const paddles = flippers.map(({ len }, i) => model(`flipper ${len}`, i > 1 && scene.paddle ? scene.paddle : (w) => flipper(w, len, colors.flipper, colors.band, brass)));
+  // One model for all those of one length: they take the drawing of a level together.
+  const lengths: Record<number, ReturnType<typeof model>> = {};
+  const paddles = flippers.map(({ len }, i) => lengths[len] ??= model(`flipper ${len}`, i > 1 && scene.paddle ? scene.paddle : (w) => flipper(w, len, colors.flipper, colors.band, brass)));
   const slings = [0, 1].map((side) => model(`sling ${side}`, (w) => sling(w, side, colors.rope, colors.sling, brass)));
   const knob = model('knob', (w) => w.at(0, 0, 0, () => {
     w.use('brass', brass, 2);
