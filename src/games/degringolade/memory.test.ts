@@ -54,3 +54,14 @@ it('forgets what it cannot read, and never stops a race', () => {
   expect(bestOf('paris', 'normal')).toBeNull();
   expect(() => saveBest('paris', 'normal', { time: 1, kart: 'lame', pilot: 'nox', trace: '' })).not.toThrow();
 });
+
+it('keeps the form of 0.2.14: a version without the beach reads its Paris, and gives the beach back untouched', () => {
+  const [paris, beach] = [{ time: 90, kart: 'lame', pilot: 'nox', trace: '000' }, { time: 88, kart: 'comete', pilot: 'remi', trace: '111' }] as const;
+  // As 0.2.14 wrote it, to the letter.
+  store.set(KEY, `{"version":1,"best":{"paris/normal":${JSON.stringify(paris)}}}`);
+  saveBest('plage', 'normal', beach);
+  expect(store.get(KEY)).toBe(`{"version":1,"best":{"paris/normal":${JSON.stringify(paris)},"plage/normal":${JSON.stringify(beach)}}}`);
+  // Then a record in Paris, by the lines that have not changed since 0.2.14.
+  saveBest('paris', 'normal', { ...paris, time: 80 });
+  expect([bestOf('paris', 'normal')?.time, bestOf('plage', 'normal')]).toEqual([80, beach]);
+});
