@@ -35,13 +35,19 @@ const bridges: Obstacle = {
 /** A box of the paper animal: along its way, up and deep from its middle, its three sides, and its colour. */
 type Paper = readonly [along: number, up: number, deep: number, long: number, high: number, wide: number, letter: string];
 const pair = ([along, up, deep, ...rest]: Paper): Paper[] => [[along, up, -deep, ...rest], [along, up, deep, ...rest]];
-/** What is on its head and at the end of its tail, once for all of its rows. */
+/** Its head, above all of its rows: a mane behind it, two horns, round eyes that look ahead, a nose. */
 const HEAD: Paper[] = [
-  ...pair([-0.8, 1.4, 0.5, 0.22, 0.9, 0.22, 'y']),
-  ...pair([0, 1.42, 0.45, 0.56, 0.5, 0.56, 'w']), ...pair([0.14, 1.5, 0.45, 0.34, 0.5, 0.34, 'k']),
-  [1.02, 1, 0, 0.16, 0.12, 0.8, 'k'],
+  [-0.3, 1.2, 0, 1.3, 0.5, 1.1, 'r'], [0.98, 1.1, 0, 0.5, 0.3, 0.9, 'r'],
+  ...pair([-0.62, 1.8, 0.36, 0.22, 0.8, 0.2, 'w']),
+  ...pair([0.1, 1.5, 0.42, 0.62, 0.42, 0.42, 'w']), ...pair([0.1, 1.5, 0.42, 0.42, 0.42, 0.62, 'w']), ...pair([0.2, 1.6, 0.42, 0.28, 0.42, 0.3, 'k']),
 ];
-const TAIL: Paper[] = [[-0.62, 1.45, 0, 0.24, 0.8, 1.3, 't'], [-0.4, 1.2, 0, 0.24, 0.5, 0.8, 'y'], [-0.18, 1.1, 0, 0.24, 0.4, 0.4, 't']];
+/** It goes up behind the last body, in a flame. */
+const TAIL: Paper[] = [[-0.5, 1.4, 0, 0.5, 0.5, 0.4, 'r'], [-0.72, 1.85, 0, 0.4, 0.6, 0.7, 'o'], [-0.8, 2.25, 0, 0.24, 0.4, 0.36, 'y']];
+/** The crest on its back: its height, and how far it goes on over the arch beside. */
+const CREST = 1.36;
+const OVER = 0.62;
+/** Its height in the middle of an arch. */
+const ARCH = 1.56;
 /** How many rows of the same paper animal are on that side of this one: `step` -1 towards the eye. A row that a giant has cleared is not one of them. */
 const more = ({ rows }: World, index: number, step: 1 | -1) => {
   const { items } = rows[index] as Lane;
@@ -49,22 +55,30 @@ const more = ({ rows }: World, index: number, step: 1 | -1) => {
   while ((rows[index + step * (count + 1)] as Lane | undefined)?.items === items) count++;
   return count;
 };
-/** One body, closed from the ground to its back: each row draws its own. The nearest one draws the rest for all of them. */
+/** One body, closed from the ground to its back: its nearest row draws it for all of them. */
 const eachPaper = (world: World, index: number, { items }: Lane, item: Item, draw: (paper: Paper, deep: number) => void) => {
   const { size } = item;
   const head = item === items[0];
-  draw([0, 0.5, -0.006, size, 1, 1, 'r'], 0);
+  const last = item === items[items.length - 1];
   if (more(world, index, -1)) return;
   const behind = more(world, index, 1);
   const middle = -behind / 2;
-  // The two hoops that hold the paper, its lining, and a crest; on its head, white teeth on the side that one sees.
-  for (let end = head ? 1 : -1; end <= 1; end += 2) draw([-end * (size / 2 - 0.08), 0.66, 0, 0.18, 1.32, behind + 1.01, 'y'], middle);
-  if (head) draw([0.75, 0.4, 0.5, 0.7, 0.16, 0.06, 'w'], 0);
-  else {
-    draw([0, 0.98, 0, 0.7, 0.1, behind + 0.7, 'o'], middle);
-    draw([0, 1.14, 0, size - 0.7, 0.3, 0.2, 't'], middle);
+  draw([0, 0.5, -0.006, size, 1, behind + 1, 'r'], middle);
+  // The hoops that hold the paper: that of the neck is a mane, higher than all the rest.
+  for (let end = head ? 1 : -1; end <= (last ? -1 : 1); end += 2) draw([-end * (size / 2 - 0.08), head ? 0.9 : 0.66, 0, head ? 0.3 : 0.18, head ? 1.8 : 1.32, behind + (head ? 1.1 : 1.01), head ? 'o' : 'y'], middle);
+  if (head) {
+    // An open muzzle on the side that one sees, with its teeth.
+    draw([0.55, 0.42, 0.5, 1.4, 0.44, 0.04, 'k'], 0);
+    for (let tooth = 0; tooth < 3; tooth++) draw([0.1 + tooth * 0.45, 0.54, 0.53, 0.18, 0.2, 0.04, 'w'], 0);
+  } else {
+    // Two scales on its back, and a point of the crest.
+    for (const side of [-0.21, 0.21]) draw([side * size, 1.08, 0, size * 0.32, 0.2, behind + 0.6, 'o'], middle);
+    draw([0, CREST + 0.26, -0.4, 0.5, 0.28, 0.2, 'o'], -behind);
   }
-  if (head || item === items[items.length - 1]) for (const paper of head ? HEAD : TAIL) draw(paper, middle);
+  // The crest goes on from arch to arch, from the mane to the tail.
+  const [from, to] = [-size / 2 - (last ? 0 : OVER), head ? 0.3 - size / 2 : size / 2 + OVER];
+  draw([(from + to) / 2, CREST, -0.4, to - from, 0.24, 0.2, 'y'], -behind);
+  if (head || last) for (const paper of head ? HEAD : TAIL) draw(paper, middle);
 };
 /** What is open between two of its bodies, from `left` to `right` in columns, cut at the edges of what one sees. */
 const eachArch = <T extends Solid | Flat>(row: T, beyond: number, draw: (row: T, left: number, right: number) => void) => {
@@ -84,18 +98,11 @@ const eachArch = <T extends Solid | Flat>(row: T, beyond: number, draw: (row: T,
     }
   }
 };
-/** The ribbon from one body to the next: `draw` one piece of it, higher in the middle. */
-const eachRibbon = (left: number, right: number, draw: (x: number, up: number, wide: number) => void) => {
-  const wide = right - left;
-  for (let piece = -1; piece <= 1; piece++) draw(left + (0.5 + piece * 0.39) * wide, piece ? 1.36 : 1.6, (piece ? 0.22 : 0.58) * wide);
-};
-/** A carpet where one can stand; the ribbon is high, and only behind the last row: nothing hides who walks there. */
+/** A carpet where one can stand; the crest goes over it, and only behind the last row: nothing hides who walks there. */
 const arch = ({ r3, world, index, y, z, trap, tones: { colorOf } }: Solid, left: number, right: number) => {
   const behind = more(world, index, 1);
   if (!more(world, index, -1)) r3.box((left + right) / 2, y + 0.006, z - behind / 2, right - left, 0.012, behind + 1, colorOf('h'));
-  if (trap.top) eachRibbon(left, right, (x, up, wide) => {
-    r3.box(x, y + up, z - 0.4, wide, 0.24, 0.2, colorOf('y'));
-  });
+  if (trap.top) r3.box((left + right) / 2, y + ARCH, z - 0.4, right - left - 2 * OVER + 0.1, 0.24, 0.2, colorOf('y'));
 };
 const body: SolidItem = ({ r3, world, lane, stage, tones: { colorOf }, trap: { way }, index, y, z, still, cast, lamp }, _, item, x, i) => {
   const lift = still ? 0 : 0.03 + 0.03 * Math.sin(stage.clock * 5 + i * 1.7);
@@ -106,12 +113,12 @@ const body: SolidItem = ({ r3, world, lane, stage, tones: { colorOf }, trap: { w
 };
 /** The same boxes, seen from above and a little from the front. */
 const UP = 26;
-const flatArch = ({ r, y, trap, tones: { colorOf }, tools: { ROW_DEPTH, CELL, screenX } }: Flat, left: number, right: number) => {
+const flatArch = ({ r, y, trap, tones: { colorOf, shadow }, tools: { ROW_DEPTH, CELL, screenX } }: Flat, left: number, right: number) => {
   r.rect(screenX(left), y - ROW_DEPTH, (right - left) * CELL, ROW_DEPTH, colorOf('h'));
-  if (trap.top) eachRibbon(left, right, (x, up, wide) => {
-    r.rect(screenX(x - wide / 2), y - ROW_DEPTH - (up - 0.8) * UP, wide * CELL, 8, colorOf('y'));
-    r.rect(screenX(x - wide / 2), y - ROW_DEPTH - (up - 0.8) * UP - 4, wide * CELL, 4, colorOf('r'));
-  });
+  if (!trap.top) return;
+  const [from, long, top] = [screenX(left + OVER - 0.05), (right - left - 2 * OVER + 0.1) * CELL, y - ROW_DEPTH - (ARCH + 0.12) * UP];
+  r.rect(from, top, long, 0.2 * ROW_DEPTH + 0.24 * UP, colorOf('y'));
+  r.rect(from, top + 0.2 * ROW_DEPTH, long, 0.24 * UP, shadow);
 };
 const flatBody: FlatItem = ({ r, world, lane, trap: { way }, index, y, tones: { colorOf, shadow }, tools: { ROW_DEPTH, CELL } }, item, x) =>
   eachPaper(world, index, lane, item, ([along, up, deep, long, high, wide, letter], middle) => {
@@ -121,21 +128,23 @@ const flatBody: FlatItem = ({ r, world, lane, trap: { way }, index, y, tones: { 
     // Its front is darker than its top.
     if (high > 0.2) r.rect(left, top + wide * ROW_DEPTH, long * CELL, high * UP, shadow);
   });
+/** One arrow on each row, the next one further along. */
+const arrowAt = (index: number) => (index % 3) * 2.5 + 1.5;
 /** Arrows on the ground say which way it goes, and light up before its head comes in. */
 const parades: Obstacle = {
   solid(row) {
-    const { r3, world: { time }, tones: { specks, ground }, trap, y, z, filled, beyond, items, tools: { COLUMNS } } = row;
+    const { r3, world: { time }, tones: { specks, ground }, trap, index, y, z, filled, beyond, items } = row;
     const omen = omenOf(trap, trap.cells[0].at, time);
     const color = omen > 0 ? specks.star : ground.path.mark;
     eachArch(row, filled ? beyond : 0, arch);
-    if (trap.top) for (let x = 2; x < COLUMNS; x += 4) for (let step = 0; step < 3; step++) r3.box(x + trap.way * step * 0.18, y + 0.015, z, 0.18, 0.01, 0.75 - step * 0.28, color);
+    for (let step = 0; step < 2; step++) r3.box(arrowAt(index) + trap.way * step * 0.26, y + 0.015, z, 0.26, 0.01, 0.75 - step * 0.42, color);
     items(body);
   },
   flat(row) {
-    const { r, world: { time }, tones: { specks, ground }, trap, feet, items, tools: { COLUMNS, screenX, drawArrow } } = row;
+    const { r, world: { time }, tones: { specks, ground }, trap, index, feet, items, tools: { screenX, drawArrow } } = row;
     const omen = omenOf(trap, trap.cells[0].at, time);
     eachArch(row, 0, flatArch);
-    for (let x = 1; x < COLUMNS; x += 3) drawArrow(r, screenX(x), feet, trap.way < 0 ? 'left' : 'right', omen > 0 ? specks.star : ground.path.mark);
+    drawArrow(r, screenX(arrowAt(index)), feet, trap.way < 0 ? 'left' : 'right', omen > 0 ? specks.star : ground.path.mark);
     items(flatBody);
   },
 };
