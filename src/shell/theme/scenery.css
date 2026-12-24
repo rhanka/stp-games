@@ -587,6 +587,12 @@ body:has(.page) {
   min-width: min-content;
 }
 
+.g-made {
+  flex: 1 0 100%;
+  font-size: .8125rem;
+  text-align: center;
+}
+
 .g-many > .g-choice {
   flex-basis: auto;
 }

@@ -26,6 +26,7 @@ const cancel = vi.fn();
 Object.assign(window, { speechSynthesis: { getVoices: () => [{ lang: 'fr-FR', localService: true }], speak: ({ text }: { text: string }) => said.push(text), cancel } });
 vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; constructor(text: string) { this.text = text; } });
 const { GamePage } = await import('../GamePage');
+const { speechOf } = await import('./speech');
 const { settings } = await import('../sound/settings');
 const { loadPart } = await import('../games');
 
@@ -33,7 +34,7 @@ const { loadPart } = await import('../games');
 const open = async (id: string) => {
   const { parts } = modules[id].meta;
   if (parts?.first) await loadPart(id, parts.first);
-  await act(() => render(h(GamePage, { module: modules[id], games: [] }), page.root as unknown as Element));
+  await act(() => render(h(GamePage, { module: modules[id], games: [], speech: speechOf }), page.root as unknown as Element));
 };
 beforeEach(() => {
   vi.useFakeTimers();

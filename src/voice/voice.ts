@@ -1,10 +1,11 @@
 /**
- * Says aloud what is to be done, with the speech of the device, and gives the same words to a paper on the page. A game that speaks brings this
+ * Says aloud what is to be done, with the speech that the page gives it (speech.ts), and gives the same words to a paper on the page. A game that speaks brings this
  * file, as a game in 3D brings its renderer: `voice` in src/core/contract.ts. docs/VOICE.md has the rules, and the traps of the browsers.
  */
 import { batch, computed, effect, type ReadonlySignal, signal, untracked } from '@preact/signals';
 import { language } from '../core/i18n';
 import type { Session } from '../core/session';
+import type { Sentence, Speech } from './speech';
 import { type Lang, type Spoken, texts, type VoiceTexts } from './texts';
 
 export type { Lang, Spoken } from './texts';
@@ -28,6 +29,8 @@ export interface VoiceInit {
   session: Pick<Session, 'state' | 'round'>;
   /** What the settings of the sound allow. */
   allowed: ReadonlySignal<boolean>;
+  /** What speaks, or undefined when nothing here can. */
+  speech: Speech | undefined;
   /** Lowers the music, or gives it back. */
   lower(on: boolean): void;
 }
@@ -82,10 +85,9 @@ function readHeard(): Record<string, number> {
   }
 }
 
-export function createVoice({ id, start, session, allowed, lower }: VoiceInit): Voice {
+export function createVoice({ id, start, session, allowed, speech: synth, lower }: VoiceInit): Voice {
   const lang = language;
   const words = texts[lang];
-  const synth: SpeechSynthesis | undefined = attempt(() => window.speechSynthesis);
   const listeners = new AbortController();
   const { signal: listening } = listeners;
 
@@ -99,8 +101,8 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
 
   // The speech -----------------------------------------------------------------------------------------------------
 
-  /** What speaks now. Kept: a browser can forget an utterance that nobody holds, and then never tells its end. */
-  let now: SpeechSynthesisUtterance | null = null;
+  /** What speaks now. */
+  let now: Sentence | null = null;
   /** From the first sentence to the end of the last one: the music is lowered. */
   let speaking = false;
   /** Asked for before the browser has given its voices: what to say then, if the player has not acted. */
@@ -113,7 +115,7 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
     if (!speaking) return;
     speaking = false;
     now = null;
-    attempt(() => synth?.cancel()); // never `pause`: Android ends the sentence, and other browsers keep it for later
+    attempt(() => synth?.cancel());
     lower(false);
   };
   /** One sentence after the other, each one short: Chrome cuts what lasts about fifteen seconds. `heard`: the device has really begun. */
@@ -126,7 +128,7 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
       return;
     }
     // What another page of the site has left.
-    attempt(() => { if (synth.speaking || synth.pending) synth.cancel(); });
+    attempt(() => { if (synth.speaking) synth.cancel(); });
     speaking = true;
     lower(true);
     let begun = false;
@@ -139,16 +141,16 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
       clearTimeout(watch);
       watch = setTimeout(stop, longest(sentences[index]));
       const given = attempt(() => {
-        const mine = (now = new SpeechSynthesisUtterance(sentences[index]));
-        Object.assign(mine, { voice, lang: voice.lang, rate: RATE });
-        // A sentence that was cut also tells its end, later: it is not the one of now any more.
-        mine.onstart = () => { if (now === mine) begins(); };
-        mine.onend = () => {
-          if (now !== mine) return;
-          begins(); // a browser can forget to say that it has begun
-          say(index + 1);
-        };
-        mine.onerror = () => { if (now === mine) stop(); };
+        const mine: Sentence = (now = {
+          text: sentences[index], voice, rate: RATE,
+          onstart: () => { if (now === mine) begins(); },
+          onend: () => {
+            if (now !== mine) return;
+            begins(); // a browser can forget to say that it has begun
+            say(index + 1);
+          },
+          onerror: () => { if (now === mine) stop(); },
+        });
         synth.speak(mine);
         return true;
       });
@@ -167,7 +169,7 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
     waiting?.();
   };
   readList(); // it also asks for them: Chrome gives nothing the first time
-  attempt(() => synth?.addEventListener?.('voiceschanged', readList, { signal: listening }));
+  attempt(() => synth?.addEventListener('voiceschanged', readList, { signal: listening }));
   const lastLook = setTimeout(() => {
     readList();
     known.value = true;

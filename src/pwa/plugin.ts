@@ -2,7 +2,7 @@ import type { Logger, Plugin } from 'vite';
 import { type Language, LANGUAGES } from '../core/i18n.ts';
 import { shareOf, sharesFor } from '../core/shares.ts';
 import type { Pack } from './pack.ts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, DRAWN, findCards, findCities, findCode, findLanguages, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, findWords, type GameWeight, packsMeta, shareText, SPARE, transferSize } from './packs.ts';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, DRAWN, findCards, findCities, findCode, findLanguages, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, findWords, type GameWeight, packsMeta, shareText, SPARE, transferSize, VOICES } from './packs.ts';
 
 /** The part of the bundler file API used here. */
 export interface FileSystem {
@@ -20,8 +20,8 @@ const integrityOf = async (data: Uint8Array) => `sha256-${btoa(String.fromCharCo
 /** Hidden files are left out: a host may skip them, and one missing file would fail the whole install. */
 const isPublished = (path: string) => path !== 'sw.js' && !path.endsWith('.map') && !/(^|\/)\./.test(path);
 
-/** The ergonomics debugger and the drawings behind the painted boxes are published but not stored: every player would download them. */
-const isStored = (path: string) => isPublished(path) && !DEBUGGER.test(path) && !SPARE.test(path);
+/** The ergonomics debugger, the drawings behind the painted boxes and the recorded voices are published but not stored: every player would download them. */
+const isStored = (path: string) => isPublished(path) && !DEBUGGER.test(path) && !SPARE.test(path) && !VOICES.test(path);
 
 async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promise<string[]> {
   const entries = await fs.readdir(`${directory}/${prefix}`, { withFileTypes: true });

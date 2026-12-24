@@ -5,6 +5,7 @@ import type { GameModule, InputEvent, Outcome } from '../core/contract';
 import { speak as speakLanguage } from '../core/i18n';
 import { createSession } from '../core/session';
 import { spokenFaults } from './check';
+import { createSpeech } from './speech';
 import { type Lang, texts } from './texts';
 import { createVoice, NO_LIST, pickVoice, ROUNDS, type Spoken, STORAGE_KEY, type Voice } from './voice';
 
@@ -73,7 +74,7 @@ afterEach(() => {
 
 function open({ lang = 'fr' as Lang, api = true, storage = true, task = true, tasks = TASK } = {}) {
   const localStorage = { getItem: (key: string) => entries.get(key) ?? null, setItem: (key: string, value: string) => void entries.set(key, value) };
-  const window = Object.assign(new EventTarget(), { speechSynthesis: api ? speech : undefined });
+  const window = new EventTarget();
   Object.defineProperty(window, 'localStorage', { get: () => { if (!storage) throw new Error('No storage'); return localStorage; } });
   vi.stubGlobal('window', window);
   speakLanguage(lang);
@@ -87,7 +88,7 @@ function open({ lang = 'fr' as Lang, api = true, storage = true, task = true, ta
   const session = createSession(module, { acted: () => voice?.acted() });
   const allowed = signal(true);
   const lowered: boolean[] = [];
-  voice = createVoice({ id: 'demo', start: START, session, allowed, lower: (on) => void lowered.push(on) });
+  voice = createVoice({ id: 'demo', start: START, session, allowed, speech: createSpeech({ lang, device: api ? speech as unknown as SpeechSynthesis : undefined }), lower: (on) => void lowered.push(on) });
   opened.push(voice);
   /** What the browser does for a finger (`detail` 1), or for a key and a screen reader (0). */
   const start = (detail = 1) => {
@@ -180,16 +181,14 @@ it('counts a round only once the device has really spoken', () => {
 it.each(['getVoices', 'cancel', 'speak', 'second speak', 'utterance', 'speaking', 'addEventListener', 'all of it'])('goes on without the sound when the device throws: %s', (what) => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const fail = () => { throw new Error(what); };
+  if (what === 'all of it') Object.assign(speech, { getVoices: fail, cancel: vi.fn(fail), speak: fail, addEventListener: fail });
   if (what === 'getVoices') speech.getVoices = fail;
   if (what === 'cancel') speech.cancel = vi.fn(fail);
   if (what === 'speak') speech.speak = fail;
   if (what === 'speaking') Object.defineProperty(speech, 'speaking', { get: fail });
   if (what === 'addEventListener') speech.addEventListener = fail;
-  const { voice, session, start, lowered } = open();
+  const { voice: mine, session, start, lowered } = open();
   if (what === 'utterance') vi.stubGlobal('SpeechSynthesisUtterance', fail);
-  if (what === 'all of it') Object.defineProperty(window, 'speechSynthesis', { get: fail });
-  const mine = what === 'all of it' ? createVoice({ id: 'demo', start: START, session, allowed: signal(true), lower: (on) => void lowered.push(on) }) : voice;
-  opened.push(mine);
   start();
   if (what === 'second speak') {
     speech.speak = fail;

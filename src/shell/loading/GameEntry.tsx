@@ -7,6 +7,7 @@ import { rest } from '../loadRest';
 import { useSettle } from '../settle';
 import { StartScene } from '../StartScene';
 import { texts as startTexts } from '../startTexts';
+import { speechOf } from '../voice/speech';
 import { useConnection, useWorkerTaking } from './connection';
 import { useKeptFocus } from './keepFocus';
 import { openings } from './opening';
@@ -41,7 +42,7 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
   }), [meta.id]);
 
   // A game opens once the rest of the shell is there: opening.ts.
-  if (opening.phase === 'open' && rest.value) return <rest.value.GamePage module={opening.module} games={games} takeFocus={asked.current} />;
+  if (opening.phase === 'open' && rest.value) return <rest.value.GamePage module={opening.module} games={games} takeFocus={asked.current} speech={speechOf} />;
   const ask = () => {
     asked.current = true;
     connection.asked();

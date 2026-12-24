@@ -26,6 +26,7 @@ export function SoundChoice({ hideLegend = false, music = true, voice }: { hideL
           <span class="g-chip"><Icon name={name} />{texts[name]}<span class="g-tick" aria-hidden="true"><Icon name="check" /></span></span>
         </label>
       ))}
+      {voice && <small class="g-made">{texts.made}</small>}
     </fieldset>
   );
 }

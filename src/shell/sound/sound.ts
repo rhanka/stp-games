@@ -24,6 +24,10 @@ export interface Sound {
   finish(result: Outcome['result']): void;
   close(): void;
   effect: NonNullable<GameContext['sound']>;
+  /** The context for a recorded voice, asked to run also when music and effects are off, or null. To call from the gesture of the player. */
+  hold(): AudioContext | null;
+  /** That voice has ended. */
+  release(): void;
   /** While a voice speaks, music and effects are under it. */
   lower(on: boolean): void;
   /** Any gesture. Tries again when the sound of a round that goes has not started. */
@@ -72,6 +76,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
   let pulse: GamePulse | null = null;
   let lowered = false; // a voice of the page speaks
   let excuse: ReturnType<typeof setTimeout> | undefined; // runs for a short time after that voice
+  let held = false; // a recorded voice needs the context
   let going = false; // a round is being played
   let awake = false; // the player has asked for the sound, and nothing has stopped it since
   let running = false; // the context has started since then
@@ -88,7 +93,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     timer = setTimeout(() => {
       awake = running = false;
       stopWatch();
-      void context?.suspend().catch(() => {});
+      if (!held) void context?.suspend().catch(() => {});
     }, delay);
   };
 
@@ -154,18 +159,22 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     }
   };
 
+  const ready = () => {
+    if (!context) {
+      context = createContext(lose);
+      context?.addEventListener('statechange', changed);
+    }
+    return context;
+  };
+
   const wake = () => {
     if (!needsEngine(settings.state.peek())) return;
     try {
-      if (!context) {
-        context = createContext(lose);
-        if (!context) return;
-        context.addEventListener('statechange', changed);
-      }
+      if (!ready()) return;
       clearTimeout(timer);
       awake = true;
       // Also when it seems to run: it may be on its way to rest.
-      context.resume().then(look, () => {}); // refused without a gesture or during a call: the next gesture tries again
+      context!.resume().then(look, () => {}); // refused without a gesture or during a call: the next gesture tries again
       looks = LOOK.times;
       if (!running) watch ??= setTimeout(lookAgain, LOOK.every);
     } catch (error) {
@@ -174,7 +183,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     }
     if (engine || loading) return;
     loading = true;
-    const target = context;
+    const target = context!;
     load().then((create) => {
       engine = create(target);
       applySettings();
@@ -261,6 +270,22 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     },
     effect(name, after, note) {
       if (going && running && hearsEffects(settings.state.peek())) engine?.effect(name, after, note);
+    },
+    hold() {
+      try {
+        if (!ready()) return null;
+        held = true;
+        if (!awake) clearTimeout(timer); // a rest that was planned would cut the voice
+        context!.resume().catch(() => {}); // the voice looks at the state itself
+        return context;
+      } catch (error) {
+        console.warn('No sound on this device.', error);
+        return null;
+      }
+    },
+    release() {
+      held = false;
+      if (!awake) sleep(0);
     },
     lower(on) {
       if (lowered === on) return;

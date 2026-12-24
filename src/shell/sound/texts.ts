@@ -8,6 +8,7 @@ export const fr = {
   music: 'Musique',
   effects: 'Bruitages',
   voice: 'Voix',
+  made: 'Voix de synthèse',
 };
 
 export const en: typeof fr = {
@@ -17,6 +18,7 @@ export const en: typeof fr = {
   music: 'Music',
   effects: 'Effects',
   voice: 'Voice',
+  made: 'Synthetic voice',
 };
 
 export const texts = spoken({ fr, en });

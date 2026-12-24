@@ -17,7 +17,7 @@ function setup() {
       note('open')(world);
     },
     setTension: note('tension'), go: note('go'), rest: note('rest'), finish: note('finish'), close: note('close'), effect: note('effect'), lower: note('lower'),
-    setPulse: (pulse) => note('pulse')(pulse?.tempo ?? 'none'), beat: () => null, touch: () => note('touch')(), hide: () => note('hide')(),
+    setPulse: (pulse) => note('pulse')(pulse?.tempo ?? 'none'), beat: () => null, touch: () => note('touch')(), hide: () => note('hide')(), hold: () => null, release: () => {},
   };
   const outcome = signal<Outcome | null>(null);
   const tension = signal(0);

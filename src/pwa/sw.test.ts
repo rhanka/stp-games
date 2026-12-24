@@ -34,6 +34,14 @@ describe('file list', () => {
     expect(worker.caches.paths(base).filter((path) => path.includes('ergo'))).toEqual([]);
   });
 
+  it('leaves the recorded voices to the browser: no install brings them', async () => {
+    const site = await publish({ ...build, 'voice/lists/a.fr.json': '{}', 'voice/0123456789abcdef.mp3': 'sound' });
+    expect(listOf(site)).toEqual(listOf(await publish(build)));
+    const worker = start(site, 'https://family.example/');
+    await worker.run('install');
+    expect(await worker.request('https://family.example/voice/0123456789abcdef.mp3')).toBeNull();
+  });
+
   it('refuses a directory without a page and a worker without its placeholders', async () => {
     await expect(publish({ 'a.js': '' })).rejects.toThrow('index.html');
     await expect(publish(build, '')).rejects.toThrow('__VERSION__');

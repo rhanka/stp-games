@@ -28,6 +28,23 @@ An educational game can say aloud what is to be done, for a child who does not r
    in a game whose view has buttons: nothing to touch there. `src/shell/voice/paper.test.ts` computes the boxes for Écris, et hop ! from the real rules, and `e2e/voice.spec.ts` looks at
    them on a tablet. With a text at 200 % on a phone of 360 px, the paper is whole but covers the thought and the rail until it is touched.
 
+## Recorded sentences
+
+A sentence can be recorded ahead of time, by a machine, and served by the site. The voice of the device says all the others. The page never asks another service for a sound.
+
+- `RECORDED`, in `src/shell/voice/speech.ts`, names the games and languages that have a list: today `ecris-et-hop` in French, and its list is still empty.
+- The list is `public/voice/lists/<game>.<language>.json`: `{ "version": 1, "voices": { "<voice>": { "<sentence, letter for letter>": "<name>" } } }`. The page of the game asks for it once. A second
+  voice is a second key. The first one speaks until the settings offer a choice (`wanted` in `src/voice/speech.ts`).
+- The file is `public/voice/<name>.mp3`. Its name is the first 16 figures of the SHA-256 of its content. `src/shell/voice/lists.test.ts` checks the lists and the names.
+- A file is asked for when its sentence is said, and plays in the Web Audio context of the game: the security policy refuses an `<audio>` element. Music goes down, a new sentence stops the one before, and a
+  pause, a hidden page or the way out silences it, as for the device.
+- Missing, damaged, or not there after 1.2 s (`LATE`): the device says the sentence. On an iPhone, this comes after the gesture, so a first sentence that is late can stay silent; the paper shows it.
+- No install brings these files (`VOICES` in `src/pwa/packs.ts`), and the worker keeps none. Without a connection, the device speaks.
+- The settings say "Voix de synthèse" under the choice of the sound, in every game that speaks.
+- The sound of the page is `ambient`: an iPhone put on silent also silences a recorded sentence. Not verified on a real device.
+
+`src/voice/speech.ts` chooses between the two and comes with the first script, which has room for it, while the rest of the shell has none; `src/voice/voice.ts` comes with each game.
+
 ## When the speech fails
 
 Every call to the speech of the device can throw. The page then goes on as without a voice: the paper stays, the music comes back, and the round is not stopped (`attempt` in `src/voice/voice.ts`).

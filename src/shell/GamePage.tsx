@@ -31,6 +31,7 @@ import { followPage, followRound } from './sound/round';
 import { hearsVoice, settings as soundSettings } from './sound/settings';
 import { sound } from './sound/sound';
 import { SoundChoice } from './sound/SoundControls';
+import type { speechOf } from './voice/speech';
 import type { Voice } from '../voice/voice';
 import { createStartForm } from './startForm';
 import { levelRank, planStart } from './startPlan';
@@ -45,10 +46,12 @@ interface GamePageProps {
   games: readonly GameCard[];
   /** The player has waited for this page: the focus goes to its first button. */
   takeFocus?: boolean;
+  /** What speaks in a game with a voice. Without it, the words are on the paper alone. */
+  speech?: typeof speechOf;
 }
 
 /** Presentation and options of a game, then the round itself. */
-export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
+export function GamePage({ module, games, takeFocus = false, speech }: GamePageProps) {
   const { meta } = module;
   const form = useMemo(() => createStartForm(meta, chosenAge.peek(), saved.of(meta.id).round?.options), [meta]);
   const rules = useMemo(() => createRoundRules(meta, form.options), [meta, form]);
@@ -63,9 +66,9 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const { round, progress = '' } = saved.of(meta.id);
   // Before the round: the browser needs time to give its voices.
   useEffect(() => {
-    const voice = (spoken.current = module.voice?.create({ id: meta.id, start: module.voice.start, session, allowed: speaks, lower: sound.lower }) ?? null);
+    const voice = (spoken.current = module.voice?.create({ id: meta.id, start: module.voice.start, session, allowed: speaks, speech: speech?.(meta.id, sound), lower: sound.lower }) ?? null);
     return () => voice?.dispose();
-  }, [module, session, meta]);
+  }, [module, session, meta, speech]);
   /** The part that these options need. The round starts once it is there. */
   const part = partOf(module, options);
   const isHere = (value: string | undefined) => value === undefined || openings.part(meta.id, value).value === 'open';

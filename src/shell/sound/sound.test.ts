@@ -490,3 +490,34 @@ it('leaves no timer behind once the round of the voice is over', async () => {
   await vi.advanceTimersByTimeAsync(500);
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it('holds the context for a recorded voice, also with music and effects off, and lets it rest after', async () => {
+  const { sound, settings, context, load } = setup();
+  settings.toggle('music');
+  settings.toggle('effects');
+  sound.open('jardin', () => {});
+  sound.go();
+  expect(sound.hold()).toBe(context);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect([context.state, load.mock.calls.length]).toEqual(['running', 0]);
+  sound.release();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(context.state).toBe('suspended');
+});
+
+it('keeps the music after a recorded voice, and does not cut the voice when music and effects go off', async () => {
+  const { sound, settings, context, start } = setup();
+  await start();
+  sound.hold();
+  sound.release();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(context.state).toBe('running');
+  sound.hold();
+  settings.toggle('music');
+  settings.toggle('effects');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(context.state).toBe('running');
+  sound.release();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(context.state).toBe('suspended');
+});

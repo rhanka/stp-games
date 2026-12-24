@@ -182,6 +182,9 @@ export const DEBUGGER = /^assets\/ergo-[^/]*\.js$/;
 /** The drawings behind the painted boxes, loaded only when a box cannot be (src/shell/catalogue/pictures.ts). */
 export const SPARE = /^assets\/_virtual_spare-pictures[^/]*\.js$/;
 
+/** The recorded sentences and their lists (docs/VOICE.md), asked for one by one: no install brings them. */
+export const VOICES = /^voice\//;
+
 /** The boxes that the games have drawn, one file for each shelf, loaded when a box of the shelf comes near the screen. */
 export const DRAWN = /^assets\/_virtual_shelf-[^/]*\.js$/;
 /** What draws them, with all that it imports beside the shell, which has the 2D renderer: the bundler can put a part of it in a file that games share. */
