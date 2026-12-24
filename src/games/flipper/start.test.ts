@@ -8,6 +8,7 @@ import { game as module } from './testing/parts';
 import { waits } from './hands';
 import { VIEW } from './place';
 import type { Round } from './rules';
+import { texts as TEXTS } from './texts';
 
 /** The round of the last game: where its ball really is. */
 const rounds: Round[] = [];
@@ -43,7 +44,7 @@ function page(slowest: (time: number) => number, kept?: Record<string, unknown>,
   };
   const stepNow = () => (JSON.parse(stored.get(keyOf('game')) ?? '{"step":0}') as { step: number }).step;
   const press = (phase: 'down' | 'up') => game.input({ type: 'action', action: 'primary', phase });
-  return { waiting: () => waits(rounds.at(-1)!.sim), did, frame, press, renderer, launched: () => did.mock.calls.filter(([what]) => what === 'launched').length };
+  return { status: () => game.status.value, waiting: () => waits(rounds.at(-1)!.sim), did, frame, press, renderer, launched: () => did.mock.calls.filter(([what]) => what === 'launched').length };
 }
 
 describe('the pictures that the device can draw', () => {
@@ -76,6 +77,27 @@ describe('the pictures that the device can draw', () => {
     expect(changes.length).toBeGreaterThan(0);
     expect(changes).not.toContain(false);
     expect(renderer.level).toBe('plain');
+  });
+
+  it('are waited for with one sentence, and only when the ball that was let go really waits', () => {
+    const told = (slowest: number, kept?: Record<string, unknown>) => {
+      const { frame, press, launched, status } = page(() => slowest, kept);
+      const said: string[] = [];
+      frame();
+      press('down');
+      press('up');
+      for (let i = 0; i < 400 && launched() === 0; i++) {
+        frame();
+        if (said.at(-1) !== status()) said.push(status());
+      }
+      frame();
+      expect(launched()).toBe(1);
+      expect(status()).not.toBe(TEXTS.status.soon);
+      return said.filter((text) => text === TEXTS.status.soon).length;
+    };
+    for (const slow of [150, 300, 700]) expect(told(slow), `${slow} ms`).toBe(1);
+    for (const quick of [8, 12, 16]) expect(told(quick), `${quick} ms`).toBe(0);
+    expect(told(150, { step: 5, wait: 3, next: 4, room: false })).toBe(0);
   });
 
   it('are known at once on a device that has played: the ball leaves when it is let go', () => {

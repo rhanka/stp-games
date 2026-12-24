@@ -24,6 +24,8 @@ const OVER = 0.6;
 const CROSSING = 0.25;
 /** Seconds that the balls of one round wait at the most, all together, while the 3D view finds the pictures that the device can draw. */
 const LOOK = 2;
+/** Seconds after which it is said: a ball that leaves almost at once needs no word. */
+const SOON = 0.4;
 
 /**
  * Tutorial scenes with a ball that plays. The ball that rolls down a lane, or falls in the middle, comes back to the same place when it is
@@ -88,6 +90,9 @@ function create(ctx: GameContext): GameInstance {
   const held = () => looking && ink < 1 && looked < LOOK;
   /** A pull that was let go too early: the ball leaves as soon as it can. */
   let asked: number | null = null;
+  let askedFor = 0;
+  /** Steps since the last picture. */
+  let steps = 0;
   const launch = (pull: number) => {
     asked = held() && waits(sim) ? pull : null;
     return asked === null && sim.launch(pull);
@@ -128,6 +133,7 @@ function create(ctx: GameContext): GameInstance {
 
   const stepText = () => story.steps[table.story[round.step].id];
   const statusNow = () => {
+    if (asked !== null && askedFor > SOON) return TEXTS.status.soon;
     if (news.left > 0) return news.text;
     if (!round.told && waits(sim)) return worded(TEXTS.status.ready(total - round.balls + 1, total));
     return TEXTS.status.step(stepText().name, doneNow(), round.total);
@@ -196,9 +202,12 @@ function create(ctx: GameContext): GameInstance {
       hands.update(dt);
       if (held()) {
         looked += dt;
+        // After a very long frame, the clock of the round is late: its last steps count for more.
+        if (asked !== null) askedFor += ++steps > 4 ? 4 * dt : dt;
         if (!waits(sim)) return;
       } else if (asked !== null && launch(asked)) {
         asked = null;
+        askedFor = 0;
         did?.('launched');
       }
       if (frozen && !sim.flippers.some(({ held }) => held)) return;
@@ -236,6 +245,7 @@ function create(ctx: GameContext): GameInstance {
     render3d(r3) {
       calm = r3.reducedMotion;
       looking = r3.settled === false;
+      steps = 0;
       solid.render(r3, hands.pull ?? asked);
       r3.busy = !held() && !waits(sim) && outcome.peek() === null;
     },

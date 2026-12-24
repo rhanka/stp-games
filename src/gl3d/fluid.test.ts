@@ -277,6 +277,15 @@ describe('a still picture under the best level', () => {
     expect(count('deleteBuffer')).toBeGreaterThanOrEqual(count('createBuffer'));
   });
 
+  it('keeps no question that has no answer, when the context is lost at that very moment', () => {
+    const { frame } = open(3, { call: 'fenceSync', silent: true, nothing: true });
+    const { calls, laid } = frame();
+    expect(laid).toBe(true);
+    expect(calls).toContain('deleteBuffer');
+    expect(frame()).toMatchObject({ laid: true });
+    expect(frame().calls).not.toContain('getBufferSubData');
+  });
+
   it('never leaves the canvas cut when a band cannot be drawn', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     let cut = false;

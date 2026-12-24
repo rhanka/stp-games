@@ -396,7 +396,9 @@ export class FluidRenderer extends SteppedRenderer {
     gl.clearDepth(1);
     gl.disable(gl.DEPTH_TEST); // as a picture finds it
     read(4);
-    this.proof = { way, pixels, end: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)! };
+    const end = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (end) this.proof = { way, pixels, end };
+    else gl.deleteBuffer(pixels); // the context has just been lost: all is made again when it is back
   }
 
   /** Whatever the answer is. */
