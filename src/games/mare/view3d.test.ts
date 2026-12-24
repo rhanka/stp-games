@@ -85,6 +85,20 @@ it('sinks a pad in less than two seconds, and at once for who wants no motion', 
   expect(at(0.3, true)).toBe(at(Infinity, true));
 });
 
+it('ends once the last pad is under water', () => {
+  const context = createTestContext({ meta, options: { vue: '2d', mode: 'duo' } });
+  const game = module.create({ ...context, prepared: '45-38-10 3-11-44 38-31-17 11-18-32 31-24-19 18-11-23 24-18-3 11-4-12 18-11-5' }) as BoardRound;
+  advance(game, 1.5);
+  expect(game.outcome.value).toMatchObject({ result: 'finished' });
+  const played = module.create({ ...context, prepared: '45-38-10 3-11-44 38-31-17 11-18-32 31-24-19 18-11-23 24-18-3 11-4-12' }) as BoardRound;
+  tap(played, 11);
+  tap(played, 5);
+  advance(played, 1.5);
+  expect(played.outcome.value).toBeNull();
+  advance(played, 0.7);
+  expect(played.outcome.value).toMatchObject({ result: 'finished' });
+});
+
 it('waits for the frog of the computer to land before its pad sinks', () => {
   const game = start('2d', { mode: 'ordinateur', debut: 'ordinateur' });
   for (let i = 0; i < 600 && !game.saves.value.trim(); i++) game.update(1 / 60);

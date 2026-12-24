@@ -7,6 +7,7 @@ import { piece } from './pieces';
 import { ground } from './place';
 import { AROUND, Pond, SIZE, partsOf } from './rules';
 import { texts } from './texts';
+import { drawSolid } from './view3d';
 
 const options = { mode: 'duo' }; // no move of the computer between two steps
 const around = (cell: number) => areaOf(SIZE, cell);
@@ -53,9 +54,9 @@ export const board: BoardGame<Pond> = {
     const { sunk } = partsOf(move);
     return [...(AROUND[position.frogs[position.turn === 0 ? 1 : 0]].includes(sunk) ? ['near'] : []), ...(after(position, move)[1] === 0 ? ['win'] : [])];
   },
-  // The pond is the board: the water is with the garden, and the pads leave one by one.
+  // In 2D the water is with the garden. The pads leave one by one.
   drawFlat: () => {},
-  drawSolid: () => {},
+  drawSolid,
   tiles,
   ground,
   piece,

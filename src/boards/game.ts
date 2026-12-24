@@ -21,6 +21,8 @@ export const NODES_PER_STEP = 600;
 /** Positions examined for a hint, at most: less than a second at 60 steps a second, about two on a tablet that is slower. */
 const HINT_NODES = 30_000;
 const END_HOLD = 1;
+/** Seconds until a place that goes away has left: a round does not end before. */
+const LEAVING = 2;
 /** The place that the computer sinks waits for its piece to land. */
 const SINKS_AFTER = 0.5;
 /** Half of the smallest comfortable touch target, in logical units. */
@@ -597,7 +599,8 @@ export class BoardRound implements GameInstance {
     for (let cell = 0; cell < this.gone.length; cell++) if (this.gone[cell] !== 0) this.gone[cell] = this.gone[cell] + dt || Number.MIN_VALUE;
     if (this.end) {
       this.waited += dt;
-      if (this.waited >= END_HOLD && !this.playback.busy && isSettled(this.solid.camera, this.waited - END_HOLD)) {
+      const leaving = !this.reducedMotion && this.gone.some((gone) => gone !== 0 && gone < LEAVING);
+      if (this.waited >= END_HOLD && !leaving && !this.playback.busy && isSettled(this.solid.camera, this.waited - END_HOLD)) {
         // A round that is left does not count.
         if (this.robot !== undefined) this.progress.value = this.robot === 0 ? 'ordinateur' : 'toi';
         this.outcome.value = this.finish(this.end);

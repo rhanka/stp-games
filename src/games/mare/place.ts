@@ -4,7 +4,6 @@ import { hex, mix } from '../../gl/color';
 import { roundOf } from '../../gl/options';
 import type { Color, Renderer } from '../../gl/types';
 import { TABLE_TOP } from '../../gl3d/board/board';
-import { type Mesh, lathe } from '../../gl3d/shapes';
 import type { Renderer3D } from '../../gl3d/types';
 import { drawDot, isAtRest, lightOf } from '../../tiles/around';
 import { WATER } from './pads';
@@ -13,7 +12,7 @@ import { PETAL } from './pieces';
 const GRASS = hex(0x9bbf5a);
 const TUFT = hex(0x7ea645);
 const NIGHT = hex(0x1d2f4a);
-const STONE = [hex(0xb9b2a4), hex(0xa69f92)];
+export const STONE = [hex(0xb9b2a4), hex(0xa69f92)];
 const REED = [hex(0x4f8a3c), hex(0x6aa34a)];
 const BROWN = hex(0x6b4228);
 const WOOD = hex(0xb07b4a);
@@ -24,19 +23,14 @@ const WING = hex(0xdff3f8);
 const FIREFLY = hex(0xffe27a);
 
 /** Of the water, and of the stone around it, in cells. */
-const [POND, EDGE] = [5.05, 5.6];
+export const [POND, EDGE] = [5.05, 5.6];
 /** Seconds that the dragonfly takes to go around, and to its reed again. */
 const FLIGHT = 2.6;
 /** Where it is, from 0 to 1 around its way. At rest, always the same picture. */
 const flightOf = (glad: number): number => (glad < FLIGHT ? (glad / FLIGHT) ** 2 * (3 - (2 * glad) / FLIGHT) : 0);
 
-let basin: Mesh | null = null;
-let bowl: Mesh | null = null;
-const bowlMesh = () => (bowl ??= lathe([[0, TABLE_TOP], [EDGE + 0.12, TABLE_TOP], [EDGE, 0], [EDGE - 0.1, 0.05], [POND, 0.05], [POND, -0.06]], 48));
-const surface = () => (basin ??= lathe([[0, -0.09], [POND + 0.05, -0.09], [POND + 0.05, -0.06], [0, -0.06]], 48));
-
 /** Of the evening: everything is bluer. */
-const toneOf = (dark: boolean) => (color: Color) => (dark ? mix(color, NIGHT, 0.5) : color);
+export const toneOf = (dark: boolean) => (color: Color) => (dark ? mix(color, NIGHT, 0.5) : color);
 type Tone = ReturnType<typeof toneOf>;
 
 const at = (r3: Renderer3D, x: number, y: number, z: number, draw: () => void, turn = 0, size = 1) => {
@@ -167,10 +161,6 @@ export const ground: Ground = {
     r3.rotateY(Math.atan2(-views[0].view[8], views[0].view[0]));
     r3.material('grass');
     r3.box(0, TABLE_TOP - 0.25, 0, 90, 0.5, 90, tone(GRASS), 0);
-    r3.material('stone', 3);
-    r3.mesh(bowlMesh(), 0, 0, 0, tone(STONE[0]));
-    r3.material('water');
-    r3.mesh(surface(), 0, 0, 0, WATER);
     const wide = r3.width > r3.height;
     for (const [i, [angle, far]] of REEDS.entries()) {
       // Beside the pond on a flat screen, behind it on an upright one.
@@ -178,11 +168,25 @@ export const ground: Ground = {
       at(r3, Math.cos(way) * far, TABLE_TOP, Math.sin(way) * far, () => drawReeds(r3, tone, i), 0, 0.85);
     }
     for (const [i, angle] of [-2, -1.2, 1.1, 2.1].entries()) at(r3, Math.cos(angle) * 4.72, -0.04, Math.sin(angle) * 4.72, () => drawLily(r3, tone, i < 2 ? PETAL : ROSE), i, 0.9);
-    at(r3, wide ? -7.2 : -1.2, TABLE_TOP, wide ? -4.6 : -8.6, () => drawBridge(r3, tone), wide ? 0.7 : 0.12, wide ? 0.9 : 1.1);
+    // The brook that feeds the pond goes under the bridge.
+    at(r3, wide ? 7.3 : -1.2, TABLE_TOP, wide ? 3.1 : -8.6, () => {
+      r3.material('water');
+      r3.box(0, 0.012, 0, 1.9, 0.024, 6.6, WATER, 0);
+      drawBridge(r3, tone);
+    }, wide ? 1.15 : 0.12, wide ? 0.8 : 1.1);
+    r3.material('stone', 5);
+    for (const [i, angle] of STONES.entries()) at(r3, Math.cos(angle) * (EDGE - 0.24), 0.05, Math.sin(angle) * (EDGE - 0.24), () => r3.box(0, 0, 0, 0.62, 0.1, 1.08, tone(STONE[i % 2]), 0.04), -angle);
+    r3.material('matte');
+    for (let i = 0; i < 40; i++) {
+      const [angle, far] = [i * 2.4, 6.7 + ((i * 7) % 11) * 0.42];
+      const [x, z] = [Math.cos(angle) * far, Math.sin(angle) * far];
+      if (i % 3) r3.cone(x, TABLE_TOP + 0.1, z, 0.2, 0.2, tone(TUFT));
+      else drawDot(r3, x, TABLE_TOP + 0.08, z, 0.13, tone([PETAL, GOLD, ROSE][(i / 3) % 3]));
+    }
     const flight = flightOf(still ? Infinity : glad);
-    const way = -1.05 - flight * 2 * Math.PI;
+    const way = -0.95 - flight * 2 * Math.PI;
     const high = 1.35 + 0.5 * Math.sin(flight * Math.PI);
-    at(r3, Math.cos(way) * 5.2, high, Math.sin(way) * 5.2, () => drawDragonfly(r3, still || flight === 0 ? 0.15 : 0.5 * Math.sin(glad * 40)), Math.PI - way, 1.1);
+    at(r3, Math.cos(way) * 6.3, high, Math.sin(way) * 6.3, () => drawDragonfly(r3, still || flight === 0 ? 0.15 : 0.5 * Math.sin(glad * 40)), Math.PI - way, 1.1);
     if (r3.theme.dark) {
       r3.push();
       r3.glow(0.9);
