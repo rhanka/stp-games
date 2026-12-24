@@ -4,7 +4,7 @@ import { type Words, worded } from '../../core/words';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import type { Area, SceneLook } from '../../gl3d/types';
 import { box } from './box';
-import { trackOf } from './circuits';
+import { addCircuit, trackOf } from './circuits';
 import { createWheel, VIEW } from './controls';
 import { createEye, createEyeCamera, followKart } from './eye';
 import { drawBanner, drawButtons, drawCount, drawCredit, drawEnd, drawFlat, drawRace, drawThumb, placeButtons } from './hud';
@@ -13,10 +13,10 @@ import { createShow, drawGhost, drawPodium, drawShow, stepPodium, stepShow, tell
 import { bestOf, createTrace, type Mark, readTrace, saveBest } from './memory';
 import { createGhost } from './karts3d';
 import { isReady } from './powers';
-import { createSteps, SCENES } from './tutorial';
+import { createSteps } from './tutorial';
 import { type KartId, LAPS, type Level, LOST, type PilotId, PILOTS, type RaceEvent, stageOf } from './state';
 import { texts } from './texts';
-import { roadAt } from './track';
+import { roadAt, wrap } from './track';
 import { createWorld, type Part } from './world';
 
 const GRID: readonly { kart: KartId; pilot: PilotId }[] = [
@@ -40,6 +40,7 @@ const meta: GameMeta = {
   parts: { option: 'circuit', first: 'paris' },
   tutorial: createSteps(texts),
   options: [
+    { id: 'circuit', label: texts.options.circuit, choices: (['paris', 'plage'] as const).map((value) => ({ value, label: texts.circuits[value] })), default: 'paris' },
     { id: 'vitesse', label: texts.options.level, choices: (['nuit', 'normal', 'fou'] as const).map((value) => ({ value, label: texts.levels[value] })), default: 'normal' },
     { id: 'tours', label: texts.options.laps, choices: ([1, LAPS] as const).map((laps) => ({ value: String(laps), label: texts.laps[laps] })), default: String(LAPS) },
     { id: 'pilote', label: texts.options.pilot, choices: PILOTS.map((value) => ({ value, label: texts.pilots[value], says: texts.powers[value] })), default: 'nox' },
@@ -59,7 +60,7 @@ const CREDITED = -1;
 /** Where the player starts, from the front. */
 const START = 5;
 const SOUNDS: Partial<Record<RaceEvent['type'], SoundEffect>> = {
-  slide: 'move', boost: 'hop', land: 'bump', wall: 'bump', bump: 'step', box: 'pickup', gadget: 'card', use: 'tap', back: 'warn', power: 'dive', nut: 'pop', hit: 'error', struck: 'error', parry: 'flip', spring: 'hop', throw: 'dive', foam: 'splash', trick: 'flip', pass: 'capture',
+  slide: 'move', boost: 'hop', land: 'bump', wall: 'bump', bump: 'step', box: 'pickup', gadget: 'card', use: 'tap', back: 'warn', splash: 'splash', power: 'dive', nut: 'pop', hit: 'error', struck: 'error', parry: 'flip', spring: 'hop', throw: 'dive', foam: 'splash', trick: 'flip', pass: 'capture',
 };
 const smooth = (share: number): number => {
   const x = Math.max(0, Math.min(1, share));
@@ -72,12 +73,14 @@ const FLAT = 'dessin';
 
 function create(ctx: GameContext): GameInstance {
   const { vitesse, tours, pilote, bolide } = ctx.options;
+  const part = ctx.part as Part;
+  addCircuit(part.circuit);
   const others = GRID.filter(({ pilot }) => pilot !== pilote);
   others.splice(START, 0, { kart: bolide as KartId, pilot: pilote as PilotId });
-  const race = createRace({ circuit: 'paris', level: vitesse as Level, laps: Number(tours) || LAPS, seed: Math.floor(ctx.random() * 1e6), karts: others });
+  const race = createRace({ circuit: part.circuit.id, level: vitesse as Level, laps: Number(tours) || LAPS, seed: Math.floor(ctx.random() * 1e6), karts: others });
   const seat = START;
   const flat = ctx.prepared === FLAT;
-  const lesson = ctx.prepared === undefined ? undefined : SCENES[ctx.prepared];
+  const lesson = ctx.prepared === undefined ? undefined : part.circuit.lessons?.[ctx.prepared];
   const mine = race.karts[seat];
   const track = trackOf(race.circuit);
   if (lesson !== undefined) {
@@ -101,8 +104,8 @@ function create(ctx: GameContext): GameInstance {
   const wheel = createWheel();
   const camera = createEyeCamera(VIEW);
   const eye = createEye();
-  const show = createShow(race);
-  const world = createWorld(ctx.part as Part, track);
+  const show = createShow(race, part);
+  const world = createWorld(part, track);
   const commands = race.karts.map((): ReturnType<typeof wheel.step> | null => null);
   // The simplest rendering has no backdrop: its sky is one colour, that of the horizon, and never the paper of the page.
   const [red, green, blue] = world.mood.backdrop!.middle.map((light) => light ** 0.45);
@@ -132,6 +135,7 @@ function create(ctx: GameContext): GameInstance {
     const { hints } = texts;
     if (race.time < 0) return hints.start;
     if (mine.finish !== null) return '';
+    if (track.fork && mine.s < track.length && wrap(track, track.fork.s - mine.s) < 190) return hints.fork;
     if (mine.air && mine.vy > 2 && !learnt.trick) return hints.trick;
     if (mine.slide !== 0 && stageOf(mine.charge) > 0 && !learnt.boost) return hints.release;
     if (mine.gadget && !learnt.used) return hints.gadget;
@@ -168,6 +172,10 @@ function create(ctx: GameContext): GameInstance {
         if (event.type === 'hit' || event.type === 'struck') {
           knock(40);
           say(event.what === 'bison' || event.type === 'struck' ? texts.struck[event.what as keyof typeof texts.struck] : texts.struck.other, 1);
+        }
+        if (event.type === 'splash') {
+          knock(40);
+          say(texts.splash, 1);
         }
         if (event.type === 'parry') say(texts.saved, 1);
         if (event.type === 'back') bannered = 0;
@@ -251,18 +259,18 @@ function create(ctx: GameContext): GameInstance {
       if (honour >= 0) {
         if (outcome.value) return; // the panel of the page says it from now on
         drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), praise, mine.rank === 0);
-        drawCredit(r, free, texts.credit);
+        if (part.place.credit) drawCredit(r, free, texts.credit);
         return;
       }
       placeButtons(r, free, wheel.buttons, ctx.options.boutons === 'gauche');
       drawThumb(r, wheel, mine);
       // The page has its own pieces in the corner of a wide box: the place is under them.
       corner.x = free.x + 14;
-      corner.y = free.y + (shape.wide ? shape.over.left + 4 : 10);
+      corner.y = free.y + (shape.wide ? shape.over.left + 4 : 70);
       drawRace(r, texts, corner, mine, race.karts.length);
       if (wheel.shown.use || wheel.shown.slide) drawButtons(r, texts, wheel, mine);
       drawCount(r, texts, free, race.time);
-      if (race.time <= CREDITED) drawCredit(r, free, texts.credit);
+      if (part.place.credit && race.time <= CREDITED) drawCredit(r, free, texts.credit);
       if (bannered > 0) drawBanner(r, free, banner);
     },
     /** The only thing that a lesson points at is the button of the gadget. */

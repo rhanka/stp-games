@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { BACKDROP_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment } from '../../gl3d/shaders';
 import { FRAGMENT } from '../catalogue/solidShaders';
-import { withoutNotes } from './shaders';
+import { shortened, withoutNotes } from './shaders';
 
 const sources = Object.values(import.meta.glob<string>(['../../gl3d/shaders.ts', '../catalogue/solidShaders.ts'], { query: '?raw', import: 'default', eager: true }));
 
@@ -25,4 +25,29 @@ it('leaves every word and every sign of the shaders, on the same lines, and ever
   }
   // A `//` between quotes would be cut: the shaders have none.
   for (const shader of [LIT_VERTEX, DISC_VERTEX, BACKDROP_FRAGMENT, litFragment({ taps: 8, reads: 2, fine: true, window: true }), FRAGMENT]) expect(shader).not.toMatch(/https?:/);
+});
+
+it('shortens the shaders of the boxes without changing a number, a sign or a uniform, with one letter for each name in the whole file', () => {
+  const source = sources.find((code) => code.includes('LIGHT_VERTEX'))!;
+  const TOKEN = /\d+\.\d*|\.\d+|\w+|[^\s\w]/g;
+  const shaders = (code: string) => [...code.matchAll(/`#version 300 es\n([^`]*)`/g)].map(([, text]) => text);
+  const [long, short] = [withoutNotes(source), shortened(withoutNotes(source))];
+  expect(shaders(short)).toHaveLength(4);
+  for (const shader of shaders(short)) expect(shader).not.toContain('\n');
+  const [before, after] = [long, short].map((code) => shaders(code).flatMap((text) => text.match(TOKEN)!));
+  expect(after).toHaveLength(before.length);
+  const letters = new Map<string, string>();
+  before.forEach((word, i) => {
+    if (/^\d*\.?\d+$/.test(word)) expect(Number(after[i])).toBe(Number(word));
+    else if (after[i] !== word) {
+      expect(after[i]).toMatch(/^[A-Z]$/);
+      expect(letters.get(word) ?? after[i]).toBe(after[i]);
+      letters.set(word, after[i]);
+    }
+  });
+  expect(letters.size).toBeGreaterThan(15);
+  expect(new Set(letters.values()).size).toBe(letters.size);
+  const uniforms = (code: string) => [...code.matchAll(/uniform \w+ \w+/g)].map(([text]) => text);
+  expect(uniforms(short)).toEqual(uniforms(long));
+  expect(shortened('const A = `#version 300 es\nvec3 off = 0.0 + 10.50 + 1.0;`; // 1.0 off')).toBe('const A = `#version 300 es\nvec3 A = 0. + 10.50 + 1.;`; // 1.0 off');
 });

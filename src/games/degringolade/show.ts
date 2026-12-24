@@ -9,7 +9,8 @@ import { clamp, createDice, type Dice, roll } from './maths';
 import type { Kart, Race, RaceEvent } from './state';
 import { hex, paint, Solid } from './solid';
 import { armOf, FOAM, LANES } from './things';
-import { type Place, placeAt, read, type Track, wrap } from './track';
+import type { Part } from './world';
+import { type Place, placeAt, read, slopeAt, type Track, wrap } from './track';
 
 /** A little larger than in the rules: a machine must be seen. */
 const SIZE = 1.14;
@@ -58,10 +59,11 @@ export interface Show {
   readonly dice: Dice;
   /** Changes whenever the shadows must be drawn again. */
   shadows: number;
+  readonly part: Part;
 }
 
-
-export const createShow = (race: Race): Show => ({
+export const createShow = (race: Race, part: Part): Show => ({
+  part,
   poses: race.karts.map(() => ({ spin: 0, steer: 0, lean: 0, leaning: 0, dive: 0, diving: 0, nose: 0, whirl: 0, flame: 0, sway: 0, swaying: 0, look: 0, bounce: new Float64Array(4), bouncing: new Float64Array(4) })),
   sparks: Array.from({ length: MOST }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, full: 1, size: 0.1, color: WHITE, long: 1 })), next: 0, clock: 0, shadows: 0, dice: createDice(1),
 });
@@ -123,6 +125,11 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
       pose.bouncing[wheel] += ((rest - pose.bounce[wheel]) * 700 - pose.bouncing[wheel] * 26) * dt;
       pose.bounce[wheel] = clamp(pose.bounce[wheel] + pose.bouncing[wheel] * dt, -0.14, 0.14);
     }
+    const dust = show.part.trail?.(track, kart.s, kart.d);
+    // Sand or spray behind the wheels, more of it at full speed.
+    if (dust && !kart.air && chance() < (speed / 60) * (i === seat ? 0.75 : 0.4)) {
+      spark(show, track, kart, pose.nose, chance() < 0.5 ? -0.8 : 0.8, 0.15, 1.1, (chance() - 0.5) * 4, 1 + chance() * 2, speed * 0.75, 0.3 + chance() * 0.25, 0.2 + chance() * 0.25, dust, 0);
+    }
     if (kart.slide !== 0 && !kart.air) {
       const stage = kart.charge < 0.55 ? 0 : kart.charge < 1.35 ? 1 : kart.charge < 2.35 ? 2 : 3;
       const count = stage === 0 ? (chance() < 0.4 ? 1 : 0) : i === seat ? stage + 1 : 1;
@@ -130,7 +137,7 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
         const outer = chance() < 0.72 ? -kart.slide : kart.slide;
         spark(show, track, kart, pose.nose, outer * 0.85, 0.08, 1.05, -kart.slide * (2 + 5 * chance()), 1 + chance() * (1.8 + stage), 7 + 9 * chance(), 0.2 + 0.16 * stage * chance(), 0.035 + 0.012 * stage, STAGES[stage], 1 + stage * 0.6);
       }
-      if (chance() < 0.35) spark(show, track, kart, pose.nose, kart.slide * 0.8, 0.15, 1, (chance() - 0.5) * 2, 0.8, 9, 0.45, 0.5, DUST, 0);
+      if (chance() < 0.35) spark(show, track, kart, pose.nose, kart.slide * 0.8, 0.15, 1, (chance() - 0.5) * 2, 0.8, 9, 0.45, 0.5, dust ?? DUST, 0);
     }
   }
   fall(show, dt);
@@ -164,8 +171,9 @@ export function tellShow(show: Show, race: Race, track: Track, events: readonly 
     } else if (type === 'land' || type === 'thrown') {
       for (let i = 0; i < 4; i++) pose.bouncing[i] += 0.28 * Math.min(12, amount || 9);
       pose.diving -= 0.9;
-      burst(8, DUST, 4, 0.1);
-    } else if (type === 'wall' || type === 'bump') burst(8, hex(0xffd9a0), 4, 0.06);
+      burst(8, show.part.trail?.(track, kart.s, kart.d) ?? DUST, 4, 0.1);
+    } else if (type === 'splash') burst(40, hex(0xe8fbff), 9, 0.16);
+    else if (type === 'wall' || type === 'bump') burst(8, hex(0xffd9a0), 4, 0.06);
     else if (type === 'power') burst(30, hex(LOOKS[kart.pilot].tail), 8, 0.12);
     else if (type === 'struck') burst(14, hex(LOOKS[what as Kart['pilot']].tail), 5, 0.1);
     else if (type === 'hit') burst(14, WHITE, 5, 0.09);
@@ -324,15 +332,6 @@ const MODELS = {
       solid.loft(foam, [disc(0.01, r * 1.2), disc(0.2, r * 0.8)]);
     }
   },
-  /** The danger of the upper town: a rubbish container that got away. */
-  danger(solid: Solid): void {
-    const [steel, light] = [paint(0x2f6d5a, 'enamel'), paint(0xff4f45, 'matte', 1.8)];
-    solid.loft(steel, [0.35, 1.9].map((y, i) => [[-1.2 - i * 0.25, y, -0.8 - i * 0.2], [1.2 + i * 0.25, y, -0.8 - i * 0.2], [1.2 + i * 0.25, y, 0.8 + i * 0.2], [-1.2 - i * 0.25, y, 0.8 + i * 0.2]]));
-    solid.box(paint(0x1c2028), [-1.5, 1.9, -1.05], [1.5, 2.06, 1.05]);
-    for (const x of [-1, 1]) for (const z of [-0.6, 0.6]) solid.box(paint(0x101119, 'rubber'), [x - 0.1, 0, z - 0.18], [x + 0.1, 0.36, z + 0.18]);
-    for (const x of [-1, 1]) solid.box(light, [x - 0.22, 2.06, -0.2], [x + 0.22, 2.3, 0.2]);
-    for (let i = 0; i < 5; i++) solid.face(light, [0, 1, 0], [-1.2 + i * 0.5, 0.8, 0.95], [-1 + i * 0.5, 0.8, 0.95], [-0.8 + i * 0.5, 1.4, 1], [-1 + i * 0.5, 1.4, 1]);
-  },
   gant(solid: Solid): void {
     const [red, steel] = [paint(0xff4f45, 'enamel', 0.25), paint(0xb9c0d4, 'steel')];
     const at = (z: number, r: number): [number, number, number][] => Array.from({ length: 8 }, (_, i) => [Math.cos((i / 8) * Math.PI * 2) * r, Math.sin((i / 8) * Math.PI * 2) * r, z]);
@@ -375,14 +374,14 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     if (i !== seat && Math.hypot(place.x - eye.x, place.z - eye.z) < (kart.s < mine.s - 1.6 ? 6.4 : 3.4)) continue;
     r3.push();
     stand(r3, track, kart.s, kart.d, 0);
-    const slope = Math.atan(read(track.slope, kart.s));
+    const slope = Math.atan(slopeAt(track, kart.s, kart.d));
     r3.rotateX(slope);
     if (i === seat && !kart.air) {
       // Our own: a light under it, that goes past its sides, so that the eye finds it at once in the pack.
       const [red, green, blue] = hex(LOOKS[kart.pilot].tail);
-      r3.halo(0, 0.06, 0.2, 5.4, [red, green, blue, wet ? 0.95 : 0.34], true);
+      if (kart.wet <= 0) r3.halo(0, 0.06, 0.2, 5.4, [red, green, blue, wet ? 0.95 : 0.34], true);
     }
-    markRoad(r3, 2.6, 3.7, NIGHT, kart.air ? 0.35 : 0.65);
+    if (kart.wet <= 0) markRoad(r3, 2.6, 3.7, NIGHT, kart.air ? 0.35 : 0.65);
     r3.translate(0, kart.y, 0);
     r3.rotateY(-pose.nose - Math.atan2(kart.vd, Math.max(8, kart.vs)) - (calm ? 0 : pose.whirl));
     r3.scale(SIZE);
@@ -429,7 +428,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     }
     r3.pop();
     // Headlights, on the road ahead.
-    if (gap < 200 && !kart.air) {
+    if (show.part.lamps && gap < 200 && !kart.air) {
       const ahead = wrap(track, kart.s + 6.5);
       r3.push();
       stand(r3, track, ahead, kart.d + pose.nose * 4, 0);
@@ -475,7 +474,12 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       drawWheel(r3);
     } else {
       if (body.kind === 'danger' && !calm) r3.rotateZ(Math.sin(clock * 6) * 0.07);
-      model(r3, body.kind);
+      if (body.kind === 'danger') r3.still('danger', bake, (into) => {
+        const solid = new Solid();
+        show.part.danger(solid);
+        solid.draw(into);
+      }, 0);
+      else model(r3, body.kind);
     }
     r3.pop();
   }
@@ -489,7 +493,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
   }
   if (calm) return;
   drawSparks(r3, show);
-  wind(r3, track, mine, clock);
+  wind(r3, track, mine, clock, !show.part.lamps);
 }
 
 /** The three first ones, where the race began, facing who looks. `order` is the seat of each, from the first. */
@@ -554,8 +558,8 @@ export function drawGhost(r3: Renderer3D, track: Track, mark: { readonly s: numb
   r3.pop();
 }
 
-/** Lines of air beside the road and over it: only when one goes faster than usual. */
-function wind(r3: Renderer3D, track: Track, kart: Kart, clock: number): void {
+/** Lines of air, only when one goes faster than usual: low and short, along both edges of the road, none on the sky. */
+function wind(r3: Renderer3D, track: Track, kart: Kart, clock: number, day: boolean): void {
   const force = kart.boost > 0 ? clamp(kart.boost * 3, 0, 1) : track.throws && kart.air && kart.vs > 60 ? 1 : 0;
   if (force === 0) return;
   r3.push();
@@ -563,13 +567,10 @@ function wind(r3: Renderer3D, track: Track, kart: Kart, clock: number): void {
   r3.rotateX(Math.atan(read(track.slope, kart.s)));
   r3.material('matte');
   r3.glow(1);
-  for (let i = 0; i < 22; i++) {
-    const turn = (i * 2.399) % (Math.PI * 2);
-    const far = 3.6 + ((i * 7) % 5) * 0.7;
-    const up = 1.7 + Math.sin(turn) * far * 0.8;
-    if (up < 0.4) continue;
-    const z = 6 - ((clock * (70 + (i % 5) * 9) * -1 + i * 13.7) % 44 + 44) % 44;
-    r3.box(Math.cos(turn) * far * 1.25, up, z, 0.028, 0.028, 5 + (i % 3) * 2, [0.86, 0.92, 1, 0.42 * force], 0);
+  for (let i = 0; i < 18; i++) {
+    const [side, far, long] = [i % 2 ? 1 : -1, 3.4 + ((i * 7) % 5) * 0.8, 1.6 + (i % 3) * 0.7];
+    const z = 4 - ((((i * 13.7 - clock * (70 + (i % 5) * 9)) % 40) + 40) % 40);
+    r3.box(side * far, 0.35 + ((i * 5) % 4) * 0.35, z, 0.05, 0.05, long, [1, 1, 1, (day ? 0.7 : 0.45) * force], 0);
   }
   r3.pop();
 }

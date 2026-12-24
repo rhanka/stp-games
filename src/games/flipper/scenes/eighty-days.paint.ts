@@ -2,7 +2,7 @@
  * What is painted flat on the third table: the lining of the trunk with the map of the world, the passport, what the stamps print, the digits of the
  * calendar. Both views draw it from here, one with the painter of the floor in 3D, the other with that of src/games/flipper/flat.ts.
  */
-import { type Point2, triangulate } from '../../../gl3d/shapes';
+import { type Point2, triangulate } from '../../../gl3d/faces';
 import type { Color } from '../../../gl/types';
 import { arcOf, blend, hex, lerp, type Painter, times, TURN } from '../kit';
 import { smooth } from '../motion';

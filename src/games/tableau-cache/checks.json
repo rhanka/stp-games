@@ -1,0 +1,9 @@
+{
+  "round": {
+    "seconds": 45,
+    "from": "estimate: three pictures of 5 x 5 by the hints, each with an end of 3.3 s; the opening of the page and a slower runner are added"
+  },
+  "known": {
+    "canvas-target": "squares of 25 px in 10 x 10, less than the 36 px that ten of them could have at most on a screen 360 px wide: their numbers stand beside them. A slide lays a line and goes back, a second tap changes the mark; the small pictures have squares of 47 px"
+  }
+}

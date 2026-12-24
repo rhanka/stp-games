@@ -102,6 +102,11 @@ it('gives each game a file of its own, within the limits, and none to the page',
     for (const [name, list] of parts) if (name.startsWith(`${id}/`)) expect(list.filter((path) => core.has(path) || scene.includes(path)), name).toEqual([]);
   }
 
+  // The flat view of the pinball comes after its code, and is kept offline with the app: a round can start in 2D without a connection.
+  const flatFiles = findLaters(plan(files), packs.keys()).get('flipper, later')!;
+  expect(flatFiles.length).toBeGreaterThan(0);
+  for (const [name, list] of packs) if (name.startsWith('flipper')) expect(list.filter((path) => flatFiles.includes(path)), name).toEqual([]);
+
   // The texts of a game made of parts are in one file for each language, and so are those of each part: both on the device, one of them read.
   for (const [name, list] of [['flipper', packs.get('flipper')!], ...parts] as const) {
     const words = list.filter((path) => files[path].type === 'chunk' && ((files[path] as Rolldown.OutputChunk).facadeModuleId ?? '').includes(`words-`));
