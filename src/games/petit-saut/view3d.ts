@@ -864,7 +864,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
             drawBridge(r3, built, item, x, z, still);
             drawBubbles(r3, item, x, z);
             drawLamp(r3, item, x, HEIGHTS.stream, z, way, 1 - depthOf(item, world.time));
-          } else if (trap?.kind === 'signs') drawSlab(r3, built, trap, item, x, z);
+          } else if (trap?.kind === 'signs') drawSlab(r3, built, trap, item, x, z, still);
           else if (trap?.kind === 'shades') {
             // The shadow is what is played, and the darkest thing of the row: exactly as long as the rules say. The carpet is high above it.
             r3.box(x, y + 0.02, z, item.size, 0.012, 0.94, tones.shade);
@@ -890,7 +890,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   };
 
   /** A sign that lies over the street: high and bright while it is lit, low and dark the rest of the time. Its light gets shorter while it pales. */
-  const drawSlab = (r3: Renderer3D, { model }: Built, trap: Trap, item: Item, x: number, z: number) => {
+  const drawSlab = (r3: Renderer3D, { model }: Built, trap: Trap, item: Item, x: number, z: number, still: boolean) => {
     const { lit, soon } = slabAt(trap, item, world.time);
     const y = lit > 0 ? 0.12 : -0.06;
     r3.push();
@@ -904,7 +904,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       if (soon > 0) r3.box(x, y + 0.15, z, wide * soon, 0.02, 0.12, tones.specks.star);
       return;
     }
-    const beat = 0.06 * (init.pulse?.() ?? 0);
+    const beat = still ? 0 : 0.06 * (init.pulse?.() ?? 0);
     r3.box(x, y + 0.13, z, wide, 0.02, 0.62, tones.bank);
     r3.box(x, y + 0.15, z, (wide + beat) * lit, 0.03, 0.62 + beat, tones.specks.star);
     // A sun for each slab, no letter: the light itself is what one reads.

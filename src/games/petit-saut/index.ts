@@ -7,7 +7,7 @@ import type { Look } from './art/twin';
 import { chapterAt, type Idea } from './chapters';
 import { createChooser, drawChooseButton } from './chooser';
 import { createCounter, type Feats } from './feats';
-import { CELL, FIELD_HEIGHT, inside, layoutFor, padAt, UPRIGHT, VIEW, within } from './layout';
+import { CELL, FIELD_HEIGHT, isOnChoose, layoutFor, padAt, UPRIGHT, VIEW, within } from './layout';
 import { createMood } from './mood';
 import { PATH, PRINTS, printsOf, stepOf, stepsDone } from './path';
 import { isWorldOpen, progress, TRACE_TIME } from './progress';
@@ -300,7 +300,7 @@ function create(ctx: GameContext): GameInstance {
       const [dx, dy] = solid && !chooser ? solid.unslant(...straight) : straight;
       if (Math.hypot(dx, dy) < TAP_SLOP) {
         if (chooser) answer(chooser.tap(x, y));
-        else if (canChoose() && inside(layout.choose, x, y)) choose(true);
+        else if (canChoose() && isOnChoose(layout, x, y)) choose(true);
         else if (world.flight) hop(columnAt(x) < world.flight.aim ? 'left' : 'right');
         else hop('up');
       } else if (chooser) {

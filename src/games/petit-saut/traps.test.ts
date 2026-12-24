@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { isActing, omenOf } from '../../core/rhythm';
-import type { GameContext } from '../../core/contract';
+import type { GameContext, GameInstance } from '../../core/contract';
 import { advance, createTestContext, press, STEP } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import {
   carry, COLUMNS, createWorld, cycleOf, ensureRows, HOP_TIME, hopTarget, isStruck, itemX, type Lane, logAt, type Meadow, requestHop, type Row, stepWorld, trapAhead, type World,
 } from './rules';
+import { createStage } from './stage';
+import { createView3D } from './view3d';
 import { landingAt, leapAt, makeTrap, slabAt, spotAt, tumbleAt, type TrapKind } from './traps';
 import { en, fr } from './texts';
 import game from './index';
@@ -31,7 +33,7 @@ const run = (world: World, seconds: number) => {
 };
 
 describe('the obstacles of each world', () => {
-  it.each(WORLDS.map((data) => [data.id, data] as const))('come alone and slowly before row 27, then often, and are named in both languages: %s', (_, { course, texts, traps }) => {
+  it.each(WORLDS.map((data) => [data.id, data] as const))('come alone and slowly before row 25, then often, and are named in both languages: %s', (_, { course, texts, traps }) => {
     expect([2, 3]).toContain(course.traps!.length);
     for (const kind of course.traps!) for (const words of [texts.fr, texts.en]) expect(words.traps[kind]!.length, words.traps[kind]).toBeLessThanOrEqual(38);
     for (const kind of course.traps!) expect(Boolean(traps[kind]), kind).toBe(!['waves', 'gusts', 'gutters'].includes(kind));
@@ -44,7 +46,7 @@ describe('the obstacles of each world', () => {
         for (const kind of course.traps!) {
           const at = kinds.indexOf(kind);
           expect(at, `${kind}, ${pace}, seed ${seed}`).toBeGreaterThan(0);
-          expect(at, `${kind}, ${pace}, seed ${seed}`).toBeLessThan(course.traps!.indexOf(kind) < 2 ? 27 : 32);
+          expect(at, `${kind}, ${pace}, seed ${seed}`).toBeLessThan(course.traps!.indexOf(kind) < 2 ? (course.steady ? 27 : 25) : 32);
           expect(world.rows[at - 1].kind).toBe('meadow');
           const end = world.rows.findIndex((row, i) => i > at && row.kind === 'meadow');
           expect(kinds.slice(at, end).every((other) => other === kind)).toBe(true);
@@ -52,6 +54,7 @@ describe('the obstacles of each world', () => {
         }
       }
     }
+    // On the roofs, the gutter takes three rows and the signs come after it: two rows later.
     // Again and again after that: each of them about every forty rows.
     for (const [kind, all] of times) expect(all / 120, kind).toBeGreaterThan(5);
   });
@@ -288,6 +291,19 @@ describe('on the roofs', () => {
     let place = 0;
     expect(play(() => ({ tempo: 90, beats: 4, place: (place += 0.7) % 4 }))).toEqual(silent);
   });
+});
+
+it('grows its lit signs with the beat that is heard, and never with reduced motion', () => {
+  const data = dataOf('toits');
+  const drawn = (reducedMotion: boolean, pulse: number) => {
+    const world = createWorld(createRandom(1), 'calme', data.course);
+    const [lane] = makeTrap(createRandom(1), 'signs', { pace: 'calme', haste: data.course.steady!, level: 0, gentle: true });
+    world.rows[1] = lane;
+    const view = createView3D(world, { data, look: 'doux', hero: 'herisson', hat: null, trail: () => null, stage: createStage(world, () => 'herisson'), texts: fr, record: 0, pulse: () => pulse });
+    return createRecordingRenderer3D({ ...meta.view, reducedMotion }).record({ render3d: view.draw } as unknown as GameInstance).shapes('box');
+  };
+  expect(drawn(true, 1)).toEqual(drawn(true, 0));
+  expect(drawn(false, 1)).not.toEqual(drawn(false, 0));
 });
 
 describe('at high noon', () => {
