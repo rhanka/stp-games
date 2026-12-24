@@ -12,6 +12,9 @@ export const middleOf = (id: ButtonId) => ({ x: buttons[id].x + buttons[id].widt
 /** What the status says after a hint, then once its cards have moved. */
 export interface Hinted { readonly idea: string; readonly done: string }
 
+/** More hints than that are a way that goes round in circles. */
+const MOST = 200;
+
 /** For a patience where a card is always taken, then let go. From the deal to the hint after which the game can finish by itself. */
 export function rehearse(game: PatienceInstance): Hinted[] {
   const hints: Hinted[] = [];
@@ -20,7 +23,7 @@ export function rehearse(game: PatienceInstance): Hinted[] {
     // The first one can ask for some thought. It finds the whole way.
     for (let wait = 0; hints.length === 0 && game.status.value === texts.searching && wait < 100; wait++) advance(game, 0.1);
     const idea = game.status.value;
-    if (!idea.endsWith('?')) throw new Error(`Hint ${hints.length + 1} gives no move: “${idea}”`);
+    if (!idea.endsWith('?') || hints.length === MOST) throw new Error(`Hint ${hints.length + 1} gives no way to the end: “${idea}”`);
     press(game, 'primary');
     press(game, 'primary');
     hints.push({ idea, done: game.status.value });

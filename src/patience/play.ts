@@ -23,8 +23,11 @@ export const hintedRound = (): PlayFullRound => async ({ page, status, start, ta
   await expect(page.getByRole('heading', { name: 'Gagné !', exact: true })).toBeVisible();
 };
 
-/** Seconds of play for a whole round by the hints. */
-const ROUND = 60;
+/**
+ * Seconds of play for one hint, then for the cards that sort themselves. The game waits for the robot, so a fast runner counts most: there each of the ten
+ * pictures or so that a hint takes counts whole, one second in all in the CI. On a slow one, each picture counts for 0.1 s only.
+ */
+const [HINT, END] = [2, 15];
 /** The page is asked what it says at one hint out of so many. */
 const ASKED = 10;
 
@@ -42,7 +45,7 @@ export const knownRound = (patience: Patience, meta: GameMeta): PlayFullRound =>
   const touch = (id: ButtonId) => tap(middleOf(id).x / VIEW.width, middleOf(id).y / VIEW.height);
   await start();
   let at = 0;
-  const look = limitPlay(await gameClock(page), ROUND, { about: () => `, hint ${at} of ${hints.length}, seed ${seed}` });
+  const look = limitPlay(await gameClock(page), hints.length * HINT + END, { about: () => `, hint ${at} of ${hints.length}, seed ${seed}` });
   for (const { idea, done } of hints) {
     const last = ++at === hints.length;
     const asked = at === 1 || at % ASKED === 0 || last;
