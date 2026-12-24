@@ -93,13 +93,15 @@ export const boundsOf = measured((toy): Rect => {
  * the arc. Angles go clockwise from the right; the arrow goes the other way.
  */
 export const TURNING = (() => {
-  const [radius, end, length, half] = [6.2, -1.4, 7.2, 3.7];
+  const [radius, end, length, half] = [6.6, -2, 6.2, 4.2];
   const on = (angle: number) => [radius * Math.cos(angle), radius * Math.sin(angle)] as const;
   const start = end + 2 * Math.asin(length / 2 / radius); // the arc meets the back of the head there
   const [[x, y], [backX, backY]] = [on(end), on(start)];
   const [ux, uy] = [(backX - x) / length, (backY - y) / length];
+  // It begins well apart from the point: at this size, that is what tells one from the other.
+  const [from, steps] = [end + 2 * Math.PI - 1.5, 14];
   return {
-    arc: Array.from({ length: 12 }, (_, i) => on(start - 0.15 + i * 0.4)),
+    arc: Array.from({ length: steps + 1 }, (_, i) => on(start - 0.15 + (i / steps) * (from - start + 0.15))),
     head: [x, y, backX - uy * half, backY + ux * half, backX + uy * half, backY - ux * half],
   };
 })();
@@ -111,7 +113,7 @@ function drawAgain(r: Renderer, { ink, paper, paperEdge }: Room, bubble: Rect): 
   r.circle(x, y, AGAIN, paperEdge);
   r.circle(x, y, AGAIN - 1.5, paper);
   const { arc, head } = TURNING;
-  for (let i = 1; i < arc.length; i++) r.line(x + arc[i - 1][0], y + arc[i - 1][1], x + arc[i][0], y + arc[i][1], 2.4, ink);
+  for (let i = 1; i < arc.length; i++) r.line(x + arc[i - 1][0], y + arc[i - 1][1], x + arc[i][0], y + arc[i][1], 2, ink);
   for (let i = 0; i < 6; i++) tip[i] = head[i] + (i % 2 ? y : x);
   r.poly(tip, ink);
 }

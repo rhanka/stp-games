@@ -21,13 +21,15 @@ it('ends the arc of the arrow beside the bubble at the point of its head, whose 
   const [first, second] = [arms.slice(0, 2), arms.slice(2)];
   const to = (point: readonly number[], other: readonly number[]) => Math.hypot(point[0] - other[0], point[1] - other[1]);
   const back = [(first[0] + second[0]) / 2, (first[1] + second[1]) / 2];
-  expect(to([x, y], [0, 0])).toBeCloseTo(6.2); // the point and the middle of the back are on the circle of the arc
-  expect(to(back, [0, 0])).toBeCloseTo(6.2);
+  expect(to([x, y], [0, 0])).toBeCloseTo(6.6); // the point and the middle of the back are on the circle of the arc
+  expect(to(back, [0, 0])).toBeCloseTo(6.6);
   expect(to(back, arc[0])).toBeLessThan(1); // the arc comes into the back of the head
   expect(to([x, y], first)).toBeCloseTo(to([x, y], second));
-  expect(to([x, y], back)).toBeGreaterThan(to(first, back)); // longer than half as wide: only one corner looks like the point
-  expect(to([x, y], arc.at(-1)!)).toBeGreaterThan(3); // the other end is apart
-  for (const point of [[x, y], first, second, ...arc]) expect(to(point, [0, 0]) + 1.2).toBeLessThan(AGAIN - 1.5); // on the paper
+  expect(to([x, y], back)).toBeGreaterThan(to(first, back));
+  expect(to([x, y], arc.at(-1)!)).toBeGreaterThan(8); // the other end is well apart
+  // All of it is on the paper; the line is 2 wide.
+  for (const point of [[x, y], first, second]) expect(to(point, [0, 0])).toBeLessThan(AGAIN - 1.5);
+  for (const point of arc) expect(to(point, [0, 0]) + 1).toBeLessThan(AGAIN - 1.5);
 });
 const LEVELS = ['images', 'libre', 'deux'] as const;
 const LANGS = ['fr', 'en'] as const;
