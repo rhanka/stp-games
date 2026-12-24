@@ -18,12 +18,12 @@ import { shelves, type ShelfRow, unseen } from './organise';
 import { PinOrder } from './PinOrder';
 import { rowPlace, useFirstPagePlace } from './place';
 import { preferences } from './preferences';
-import { category, onlyAge, resetSearch } from './query';
+import { category, onlyAge, ourOrder, resetSearch } from './query';
 import { texts } from './texts';
 
 /** The shelves of the first page, and what is kept on the device. */
 export function Shelf({ games, outline = null }: { games: readonly GameCard[]; outline?: readonly FirstRow[] | null }) {
-  const rows = outline ? firstShelves(outline, games, preferences.state.value, texts.pinned) : shelves(games, preferences.state.value, (id) => ratings.get(id)?.stars ?? 0, chosenAge.value);
+  const rows = outline ? firstShelves(outline, games, preferences.state.value, texts.pinned) : shelves(games, preferences.state.value, (id) => ratings.get(id)?.stars ?? 0, chosenAge.value, ourOrder.value);
   const marked = unseen(games, preferences.state.value, Date.now());
   const [ordering, setOrdering] = useState(false);
   const [news, setNews] = useState('');
