@@ -44,7 +44,7 @@ uniform vec3 near;
 uniform vec3 far;
 uniform float night;
 uniform vec3 color;
-uniform vec4 look; // gloss, metal, glow, kind: 0 plain, 1 print on the top, 2 print on the front, 3 the ground
+uniform vec4 look; // gloss, metal, glow, kind: 0 plain, 1 print on the top, 2 print on the front, 3 the ground, 4 its shadow alone
 uniform sampler2D print;
 uniform sampler2DShadow sunMap;
 uniform sampler2DShadow skyMap;
@@ -76,6 +76,12 @@ vec3 around(vec3 d) {
 }
 void main() {
   vec3 n = normalize(vNormal);
+  if (look.w > 3.5) {
+    // Soft before the sides of the picture, where nothing may be cut.
+    float dim = 1.0 - mix(0.5, 1.0, open(sunMap, sun, vAt + n * 0.02, 0.02, 0.0012)) * open(skyMap, sky, vAt + n * 0.02, 0.05, 0.0012);
+    result = vec4(0.0, 0.0, 0.0, dim * 0.85 * step(0.99, n.y) * smoothstep(1.3, 0.8, abs(vAt.x)) * smoothstep(1.5, 1.0, vAt.z));
+    return;
+  }
   vec3 toEye = normalize(eye - vAt);
   vec3 c = color;
   if (look.w > 2.5) c = mix(near, far, smoothstep(-0.5, 2.5, vAt.y));

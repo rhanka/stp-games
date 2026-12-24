@@ -3,11 +3,13 @@ import type { BoxKit } from '../../core/box';
 
 const [HULL, DECK, WOOD, BRASS] = ['#7a4326', '#d9a25f', '#9a6238', '#e9b64c'];
 
-export function box({ room, block, ball, turned, cut, rod, group }: BoxKit): void {
+export function box({ room, block, ball, turned, cut, rod, group, behind }: BoxKit): void {
   room({ ground: '#33507a', far: '#e2854f', eye: [0.5, 1.75, 5.1], at: [0, 0.78, 0] });
   // The sun, half in the water, and its light on it.
-  ball([-0.75, 0.62, -3.4], 1.35, { color: '#ffd27a', glow: 1 });
-  for (const [x, z, long] of [[-0.95, 1.05, 0.7], [0.5, 1.25, 0.5], [-0.35, 1.5, 0.36]] as const) block([x, 0.01, z], [long, 0.02, 0.04], { color: '#ffc27a', glow: 0.7 });
+  behind(() => {
+    ball([-0.75, 0.62, -3.4], 1.35, { color: '#ffd27a', glow: 1 });
+    for (const [x, z, long] of [[-0.95, 1.05, 0.7], [0.5, 1.25, 0.5], [-0.35, 1.5, 0.36]] as const) block([x, 0.01, z], [long, 0.02, 0.04], { color: '#ffc27a', glow: 0.7 });
+  });
   group({ at: [0, 0.02, 0], turn: [0, 14, 2], scale: 0.9 }, () => {
     cut([0, 0.22, 0], [[-0.98, -0.2], [0.98, -0.2], [1.24, 0.2], [-1.24, 0.2]], 0.92, HULL, 0.05);
     block([0, 0.45, 0], [2.56, 0.08, 1.02], DECK);
