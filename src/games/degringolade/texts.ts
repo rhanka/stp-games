@@ -12,7 +12,7 @@ export interface Texts {
   rules: Words[];
   options: { circuit: string; level: string; laps: string; pilot: string; kart: string; side: string };
   sides: Record<'droite' | 'gauche', string>;
-  circuits: Record<'paris' | 'plage' | 'jungle' | 'paris1900' | 'cartoon' | 'today', string>;
+  circuits: Record<'paris' | 'plage' | 'jungle' | 'paris1900' | 'cartoon' | 'today' | 'col', string>;
   levels: Record<Level, string>;
   laps: Record<1 | 3, string>;
   pilots: Record<PilotId, string>;
@@ -67,7 +67,7 @@ const fr: Texts = {
   ],
   options: { circuit: 'Circuit', level: 'Vitesse', laps: 'Course', pilot: 'Pilote', kart: 'Bolide', side: 'Boutons' },
   sides: { droite: 'À droite', gauche: 'À gauche' },
-  circuits: { paris: 'Paris', plage: 'La plage', jungle: 'La jungle', paris1900: 'Paris 1900', cartoon: 'Paris en dessin animé', today: 'Paris aujourd’hui' },
+  circuits: { paris: 'Paris', plage: 'La plage', jungle: 'La jungle', paris1900: 'Paris 1900', cartoon: 'Paris en dessin animé', today: 'Paris aujourd’hui', col: 'Le col au couchant' },
   levels: { nuit: 'Rapide', normal: 'Très rapide', fou: 'Folle' },
   laps: { 1: 'Un tour', 3: 'Trois tours' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Rémi', croc: 'Croc' },
@@ -138,7 +138,7 @@ const en: Texts = {
   ],
   options: { circuit: 'Track', level: 'Speed', laps: 'Race', pilot: 'Driver', kart: 'Racer', side: 'Buttons' },
   sides: { droite: 'On the right', gauche: 'On the left' },
-  circuits: { paris: 'Paris', plage: 'The beach', jungle: 'The jungle', paris1900: 'Paris 1900', cartoon: 'Cartoon Paris', today: 'Paris today' },
+  circuits: { paris: 'Paris', plage: 'The beach', jungle: 'The jungle', paris1900: 'Paris 1900', cartoon: 'Cartoon Paris', today: 'Paris today', col: 'The pass at sunset' },
   levels: { nuit: 'Fast', normal: 'Very fast', fou: 'Crazy' },
   laps: { 1: 'One lap', 3: 'Three laps' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Remy', croc: 'Croc' },

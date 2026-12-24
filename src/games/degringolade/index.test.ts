@@ -9,12 +9,13 @@ import { PARIS } from '../../cities/places/paris';
 import paris from './parts/paris';
 import paris1900 from './parts/paris1900';
 import cartoon from './parts/cartoon';
+import col from './parts/col';
 import today from './parts/today';
 import jungle from './parts/jungle';
 import plage from './parts/plage';
 import { en, fr } from './texts';
 
-const module = withParts(game, (value) => ({ paris, paris1900, cartoon, today, jungle, plage })[value]);
+const module = withParts(game, (value) => ({ paris, paris1900, cartoon, col, today, jungle, plage })[value]);
 const start = (options = {}) => module.create(createTestContext({ seed: 2, meta: module.meta, options: { vitesse: 'normal', pilote: 'nox', bolide: 'lame', ...options } }));
 
 describe('degringolade', () => {
@@ -32,7 +33,7 @@ describe('degringolade', () => {
     expect(game.outcome.value?.message).toContain('Tu finis');
   }, 60_000);
 
-  it.each(['paris', 'paris1900', 'cartoon', 'today', 'plage', 'jungle'])('draws within the budget all along a lap of %s, and nothing that is not a number', (circuit) => {
+  it.each(['paris', 'paris1900', 'cartoon', 'today', 'plage', 'jungle', 'col'])('draws within the budget all along a lap of %s, and nothing that is not a number', (circuit) => {
     const game = start({ circuit });
     const most = { drawCalls: 0, triangles: 0 };
     const r3 = createRecordingRenderer3D(module.meta.view);
