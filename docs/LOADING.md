@@ -119,6 +119,9 @@ The page of the settings for the parents (`src/shell/learning/ParentsPage.tsx`, 
 keeps it with the app, so it opens without a connection. Opened before its script is there, it says "La page se charge…" after 0.6 s, and offers "Réessayer" when it
 does not come, then "Recharger la page" first once that try is refused (`src/shell/loading/Awaited.tsx`).
 
+When the site has another version than the page, a script that is gone will not come back: those pages then offer "Recharger la page" alone (`src/pwa/outdated.ts` asks the site for its version).
+When the script of the first page itself, or its texts, do not come, the first script says so with the same button (`src/shell/noPage.ts`), without any other file.
+
 The rest of the shell has a limit of its own and counts in no game, even for what a game shares with it. The build stops if it holds the code of a game, the 3D renderer or the audio engine.
 What is added to the first page has to be needed by the first page: an import that brings the round or the page of the settings back into it stops `src/pwa/build.test.ts`.
 

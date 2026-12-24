@@ -176,6 +176,31 @@ test.describe('with files that are refused', () => {
   });
 });
 
+test.describe('with a page whose own files are refused', () => {
+  test.use({ serviceWorkers: 'block', networkErrors: /\/(main|_virtual_language-fr)-/ });
+
+  for (const file of ['main', '_virtual_language-fr']) {
+    test(`the first page says that it did not open, without ${file}, and opens once the file is back`, async ({ context }) => {
+      // A page of its own: the button loads it again, which the page of the fixtures never lets pass. The documents are counted here instead.
+      const page = await context.newPage();
+      let documents = 0;
+      page.on('domcontentloaded', () => documents++);
+      let refused = true;
+      await page.route(new RegExp(`/${file}-[^/]*\\.js`), (route) => (refused ? route.abort() : route.continue()));
+      await page.goto('./');
+      await expect(page.getByRole('alert')).toHaveText('La page n’a pas pu s’ouvrir.');
+      const again = button(page, 'Recharger la page');
+      expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await page.screenshot({ path: `e2e-output/screenshots/no-page-${file}-phone.png` });
+      expect(documents).toBe(1);
+      refused = false;
+      await again.tap();
+      await expect(page.locator('a.card').first()).toBeVisible();
+      expect(documents, 'one touch, one document').toBe(2);
+    });
+  }
+});
+
 test.describe('without a connection', () => {
   test.use({ networkErrors: true });
 

@@ -2,6 +2,7 @@ import './loading.css';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { SILENCE } from '../../pwa/library';
+import { isOutdated } from '../../pwa/outdated';
 import { LATE, useConnection, useWorkerTaking } from './connection';
 import { useKeptFocus } from './keepFocus';
 import { Reload } from './Progress';
@@ -11,11 +12,13 @@ import { Trying, Waiting } from './Waiting';
 /**
  * In place of a page whose script is on its way: a quiet screen, a word when it takes its time, a button when it does not come. A second try that is refused
  * offers to load the page again first: its script can be gone from the site. So does a silence: a browser does not ask twice for a script that it still waits
- * for, only a new page does. `load` is asked for at once, and again when the connection is back. `children`: the way out of the page.
+ * for, only a new page does. When the site has another version than this page, no try can help: only the reload is offered. `load` is asked for at once, and again when the connection is back. `children`: the way out of the page.
  */
 export function Awaited({ load, children }: { load(): Promise<unknown>; children?: ComponentChildren }) {
   const [state, setState] = useState<'soon' | 'late' | 'silent' | 'failed'>('soon');
   const [again, setAgain] = useState(false);
+  /** The site has another version: its file is not there for this page any more. */
+  const [outdated, setOutdated] = useState(false);
   /** The page tries again by itself, behind the words of the failure and their buttons, which stay. */
   const [trying, setTrying] = useState(false);
   /** It has done so since the player asked. */
@@ -50,8 +53,10 @@ export function Awaited({ load, children }: { load(): Promise<unknown>; children
       if (!came) setState('failed');
       return came;
     };
-    const own: Promise<boolean> = load().then(() => ended(true), (error: unknown) => {
+    const own: Promise<boolean> = load().then(() => ended(true), async (error: unknown) => {
       console.error(error);
+      const isOld = await isOutdated(); // before the words, whose buttons depend on it
+      if (work.current === own && !left.current) setOutdated(isOld); // another attempt says how it goes
       return ended(false);
     });
     work.current = own;
@@ -89,9 +94,9 @@ export function Awaited({ load, children }: { load(): Promise<unknown>; children
       <div class="loading" ref={box} tabIndex={-1}>
         {failed ? (
           <Reload
-            message={state === 'silent' ? texts.slowPage : again ? texts.stillBroken : texts.brokenPage}
-            reloadFirst={again || state === 'silent'}
-            onAgain={() => {
+            message={outdated ? texts.oldPage : state === 'silent' ? texts.slowPage : again ? texts.stillBroken : texts.brokenPage}
+            reloadFirst={outdated || again || state === 'silent'}
+            onAgain={outdated ? undefined : () => {
               asked();
               setAgain(true);
               setTried(false);
@@ -99,7 +104,7 @@ export function Awaited({ load, children }: { load(): Promise<unknown>; children
             }}
           />
         ) : <Waiting message={state === 'late' ? texts.loadingPage : ''} />}
-        {failed && tried && <Trying trying={trying} />}
+        {failed && tried && !outdated && <Trying trying={trying} />}
       </div>
     </main>
   );
