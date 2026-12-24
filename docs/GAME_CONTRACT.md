@@ -257,7 +257,7 @@ export const texts = spoken({ fr, en });
 - Scores have no separator of thousands. Dates and sizes use `Intl` with `locale()`.
 - `src/shell/bothLanguages.test.ts` plays the first moments of every game in both languages: no text missing, none left in the other one as far as its lists of words can tell, a message of two lines at most.
   It limits the length of titles, options and choices, not that of rules and summaries. A title that is the same in both languages is in `src/shell/sameTitles.ts`.
-  `e2e/language.spec.ts` measures the words of the page and of the start of a round on a screen of 320 x 568, not those drawn in the scene, nor the help, the pause and the end.
+  `e2e/language.spec.ts` measures the words of the page, and `e2e/words.spec.ts` those of the start of a round, on a screen of 320 x 568, not those drawn in the scene, nor the help, the pause and the end.
 
 ## Help
 

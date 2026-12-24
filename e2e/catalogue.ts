@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import type { KnownDefects } from '../src/ergo/summary';
 import { readChecks } from './checks.ts';
-import { type GameShape, LONG_ROUND, NEW_SPEC, ONCE, type View, wordsOf } from './cost.ts';
+import { type GameShape, LONG_ROUND, NEW_SPEC, ONCE, type View } from './cost.ts';
 import { PLAYERS } from './graph.ts';
 import { requested, runsOnce, toPlay } from './selection.ts';
 
@@ -31,9 +31,6 @@ export const KNOWN: KnownDefects = Object.fromEntries(checks.flatMap(({ id, know
 /** What this job plays: see `toPlay`. */
 export const played = toPlay(process.env, ids, viewsOf);
 
-/** What all the jobs of this run play together, whole or by the short check: a test run once that goes through the games follows it. Without E2E_RUN, every game. */
-export const inRun = requested(process.env.E2E_RUN, ids) ?? ids;
-
 /** The games whose unit tests run: see units.ts. */
 export const tested = requested(process.env.TEST_GAMES, ids) ?? ids;
 
@@ -42,9 +39,13 @@ export const checkSpecs = readdirSync(import.meta.dirname).filter((file) => file
 
 const once = checkSpecs.flatMap((file) => ONCE[file] ?? [NEW_SPEC]);
 
-/** `run`: how many games the whole run plays. */
-export function shapeOf(id: string, run: number): GameShape {
+/** What this job runs. Every file of shared tests is in one job only: the one that plays the witness of selection.ts. */
+export const specsOf = ({ games, short }: Pick<typeof played, 'games' | 'short'> = played): string[] => [
+  ...(runsOnce(games) ? checkSpecs : games.length > 0 ? ['games.spec.ts'] : []), ...(short.length > 0 ? ['short.spec.ts'] : []), 'words.spec.ts',
+];
+
+export function shapeOf(id: string): GameShape {
   const script = existsSync(scriptOf(id));
   const long = script ? LONG_ROUNDS[id] ?? (/\bsetTimeout\(/.test(readFileSync(scriptOf(id), 'utf8')) ? LONG_ROUND : undefined) : undefined;
-  return { id, views: viewsOf(id).length, script, ...(long && { long }), ...(runsOnce([id]) && { once: [...once, ...wordsOf(run)] }) };
+  return { id, views: viewsOf(id).length, script, ...(long && { long }), ...(runsOnce([id]) && { once }) };
 }

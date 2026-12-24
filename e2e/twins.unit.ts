@@ -104,6 +104,14 @@ test('a canvas that is frozen fails, although the status changes', async () => {
   expect(said).toHaveLength(12);
 });
 
+test('a game that answers to the first gesture is not played any further', async () => {
+  const { twin } = game({}, true);
+  const [start, look, pass] = [vi.fn(twin.start), vi.fn(twin.look), vi.fn(twin.pass)];
+  await expectAnswer({ ...twin, start, look, pass });
+  expect([start, look].map(({ mock }) => mock.calls.length)).toEqual([2, 4]);
+  expect(pass.mock.calls.reduce((sum, [count]) => sum + count, 0)).toBeLessThan(30);
+});
+
 test('a canvas that a gesture clears fails, although all its pixels changed', async () => {
   for (const moving of [true, false]) expect(await answer({ clears: true }, moving)).toBe('The canvas is blank after gesture 1');
 });
