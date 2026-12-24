@@ -6,7 +6,7 @@ import { clamp, createDice, DT, roll, sign } from './maths';
 import { CHARGE, type Command, type Kart, LEVELS, type Mind, type Race, TURN } from './state';
 import { isReady, nextOf } from './powers';
 import { LANES } from './things';
-import { between, read, type Track, wrap } from './track';
+import { read, type Track, wrap } from './track';
 
 export function createMind(seed: number, skill: number): Mind {
   const dice = createDice(seed);
@@ -103,7 +103,7 @@ export function think(race: Race, track: Track, seat: number): Command {
   }
   if (kart.air && kart.vy > 3 && !kart.spent && roll(dice) < 0.03 + 0.1 * skill) command.slide = true;
   command.pull = Math.round(100 * clamp(mind.pull + (roll(dice) - 0.5) * 0.16 * (1 - skill), -1, 1));
-  command.slide ||= mind.slide || (track.throws !== null && between(at, track.throws[0], track.throws[1]) && roll(dice) < 0.01 + 0.05 * skill);
+  command.slide ||= mind.slide;
   if (kart.gadget) {
     mind.wait -= DT;
     if (mind.wait <= 0 && ready(race, seat)) {

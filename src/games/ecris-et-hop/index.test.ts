@@ -8,13 +8,14 @@ import { placeBoard, TOAST } from '../../shell/placeBoard';
 import { TOYS } from './art';
 import { fullRound } from './fullRound';
 import module, { tutorialOf } from './index';
-import { againRect, boxRects, BUTTONS, FRAME, HINT, LETTERS, RAIL, rowsOf, same, screenY, type Target, targetAt, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
+import { AGAIN, againRect, boxRects, BUTTONS, FRAME, HINT, LETTERS, RAIL, rowsOf, same, screenY, type Target, targetAt, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
 import { ask, boxesOf, clear, createRound, HINT_AFTER, helpful, hop, isDone, isWon, type Level, pick, piecesOf, rethink, start, type State, type Thought, thoughtOf, wanted, wordsOf, write } from './rules';
 import { asked, en, fr, questionOf } from './texts';
 import { ASKS, boundsOf } from './view';
 import { joined, type Lang, OBSTACLES, partsOf, type Thing, THINGS, thingOf, TRAYS, trayOf } from './words';
 
 const { meta } = module;
+
 const LEVELS = ['images', 'libre', 'deux'] as const;
 const LANGS = ['fr', 'en'] as const;
 const create = (options: Record<string, string>, seed = 1, prepared?: string) => module.create(createTestContext({ seed, meta, options, prepared }));
@@ -611,6 +612,41 @@ describe('the hint', () => {
     const r3 = createRecordingRenderer3D({ ...VIEW, reducedMotion: true }).record(game);
     return r3.shapes().filter(({ size, position }) => Math.abs(size[1] - 0.03) < 1e-4 && Math.abs(position[1] + 0.2) < 0.01 && size[0] > 1).length / 2;
   };
+
+  it.each(['2d', '3d'])('draws beside the bubble an arrow whose head goes the way of its arc, in %s', (vue) => {
+    const { game } = Array.from({ length: 20 }, (_, seed) => pair({ vue }, seed)).find(({ state }) => thoughtOf(state).others)!;
+    open(game);
+    const drawn = picture(game, true);
+    const disc = drawn.flatMap(({ method, args }) => (method === 'circle' && args[2] === AGAIN ? [args] : []))[0];
+    // From here on, around the middle of the disc.
+    const inside = (points: readonly number[]) => Array.from({ length: points.length / 2 }, (_, i) => [points[2 * i] - disc[0], points[2 * i + 1] - disc[1]]);
+    const far = ([x, y]: readonly number[]) => Math.hypot(x, y);
+    const apart = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const lines = drawn.flatMap(({ method, args }) => (method === 'line' ? [inside(args.slice(0, 4) as number[])] : [])).filter((points) => points.every((point) => far(point) < AGAIN));
+    const heads = drawn.flatMap(({ method, args }) => (method === 'poly' ? [inside(args[0])] : [])).filter((points) => points.length === 3 && points.every((point) => far(point) < AGAIN));
+    expect(lines.length).toBeGreaterThan(5);
+    expect(heads).toHaveLength(1);
+    for (let i = 1; i < lines.length; i++) expect(apart(lines[i - 1][1], lines[i][0])).toBeLessThan(1e-6); // one arc
+    const arc = [lines[0][0], ...lines.map(([, to]) => to)];
+    const radius = far(arc[arc.length >> 1]);
+    // The arc comes into the middle of one side of the head, its back: the point is the corner in front of it.
+    const sides = heads[0].map((point, i) => {
+      const [one, other] = [heads[0][(i + 1) % 3], heads[0][(i + 2) % 3]];
+      const back = [(one[0] + other[0]) / 2, (one[1] + other[1]) / 2];
+      return { point, one, other, back, at: arc.findIndex((place) => apart(place, back) < 1e-6) };
+    }).filter(({ at }) => at >= 0);
+    expect(sides).toHaveLength(1);
+    const [{ point, one, other, back, at }] = sides;
+    expect(far(point)).toBeCloseTo(radius);
+    expect(apart(point, one)).toBeCloseTo(apart(point, other));
+    // It goes on to the point: 15 degrees apart at the most, there and at the back.
+    const angle = (a: readonly number[], b: readonly number[]) => (Math.acos((a[0] * b[0] + a[1] * b[1]) / far(a) / far(b)) * 180) / Math.PI;
+    const way = [point[0] - back[0], point[1] - back[1]];
+    expect(angle(way, [point[1], -point[0]])).toBeLessThan(15); // against the clock
+    expect(angle(way, [back[0] - arc[at + 1][0], back[1] - arc[at + 1][1]])).toBeLessThan(15);
+    expect(apart(point, arc.at(-1)!)).toBeGreaterThan(8); // its other end is well apart
+    for (const corner of heads[0]) expect(far(corner)).toBeLessThan(AGAIN - 1.5); // on the paper
+  });
 
   it('is a button of 44 px on every screen, under the message, that says Indice under a large question mark', () => {
     for (const [width, height] of [[320, 568], [360, 640], [740, 360], [1024, 768], [1280, 800]]) {

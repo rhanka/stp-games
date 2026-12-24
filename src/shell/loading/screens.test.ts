@@ -1,4 +1,5 @@
 // The page of a game while it loads, and the list of what is kept, run in a minimal page. The library is the real one.
+import { readFileSync } from 'node:fs';
 import { signal } from '@preact/signals';
 import { h, render, type ComponentChild } from 'preact';
 import { act } from 'preact/test-utils';
@@ -648,12 +649,12 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
     async page() {
       const load = vi.fn(refused);
       await show(h((await import('./Awaited')).Awaited, { load }));
-      return { tries: () => load.mock.calls.length, hold: () => load.mockImplementation(() => new Promise(() => {})), said: fr.loadingPage };
+      return { tries: () => load.mock.calls.length, hold: () => load.mockImplementation(() => new Promise(() => {})), answer: (how: () => Promise<never>) => load.mockImplementation(how), said: fr.loadingPage };
     },
     async game() {
       fetch.mockImplementation(refused);
       await open('petit');
-      return { tries: () => fetch.mock.calls.length, hold: () => fetch.mockImplementation(() => new Promise(() => {})), said: fr.loading };
+      return { tries: () => fetch.mock.calls.length, hold: () => fetch.mockImplementation(() => new Promise(() => {})), answer: (how: () => Promise<never>) => fetch.mockImplementation(how), said: fr.loading };
     },
     async part() {
       loadGame.mockResolvedValue(withStories);
@@ -662,7 +663,7 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
       fetch.mockClear().mockImplementation(refused);
       await pick('Deux');
       await pause(LATE + 20);
-      return { tries: () => fetch.mock.calls.length, hold: () => fetch.mockImplementation(() => new Promise(() => {})), said: fr.loadingPart };
+      return { tries: () => fetch.mock.calls.length, hold: () => fetch.mockImplementation(() => new Promise(() => {})), answer: (how: () => Promise<never>) => fetch.mockImplementation(how), said: fr.loadingPart };
     },
   };
 
@@ -677,14 +678,89 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
     expect(tries()).toBe(2);
   });
 
-  it.each(['page', 'game', 'part'] as const)('gives the focus of its button to the words when a %s is asked for by itself', async (place) => {
-    const { hold, said } = await places[place]();
+  it.each(['page', 'game', 'part'] as const)('keeps the words of a failure, the button and its focus while a %s is asked for by itself', async (place) => {
+    const { answer, said, tries } = await places[place]();
+    await until(() => expect(one('button', fr.retry)).toBeDefined());
+    const words = one('p', all('p').find((line) => line.getAttribute('role') === 'alert')!.textContent!);
+    const told = words.textContent;
+    const button = one('button', fr.retry);
+    button.focus();
+    await back(); // refused
+    await until(() => expect(tries()).toBe(2));
+    await pause(20);
+    // Refused at once: the line is there all the same, without its points.
+    const line = one('p', fr.trying);
+    expect([words.textContent, line.getAttribute('class')]).toEqual([told, null]);
+    let fail = () => {};
+    answer(() => new Promise((_, reject) => { fail = () => reject(new TypeError('Failed to fetch')); }));
+    await back();
+    await until(() => expect(line.getAttribute('class')).toBe('waiting'));
+    await act(async () => fail());
+    await until(() => expect(line.getAttribute('class')).toBeNull()); // no points between two tries
+    await back();
+    await until(() => expect(line.getAttribute('class')).toBe('waiting'));
+    expect(all('p').filter((other) => other.textContent === fr.trying)).toEqual([line]);
+    expect([words.parentNode !== null, words.textContent]).toEqual([true, told]); // the very same line: no screen reader says it again
+    expect(page.focused).toBe(button);
+    expect(text()).not.toContain(plain(said));
+    // Whoever presses is answered at once, and the focus goes on from the words.
+    await press(fr.retry);
+    expect(text()).toContain(plain(said));
+    expect(text()).not.toContain(fr.trying);
+    expect(page.focused?.textContent).toContain(said);
+  });
+
+  it.each(['page', 'game', 'part'] as const)('says its line once in a minute of tries that fail, for a %s', async (place) => {
+    const { tries, answer } = await places[place]();
+    await until(() => expect(one('button', fr.retry)).toBeDefined());
+    answer(() => new Promise((_, reject) => { setTimeout(() => reject(new TypeError('Failed to fetch')), 1500); }));
+    Object.assign((await import('./connection')).AGAIN, { least: 300, most: 300, apart: 5000 });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      const lines = new Set<unknown>();
+      const before = tries();
+      for (let time = 0; time < 60_000; time += 1000) {
+        if (time % 6000 === 0) await back();
+        await act(async () => {
+          vi.advanceTimersByTime(1000);
+          for (let turn = 0; turn < 20; turn++) await new Promise((resolve) => setImmediate(resolve));
+        });
+        for (const line of all('p')) if (line.getAttribute('role') === 'status' && line.textContent !== '') lines.add(line);
+      }
+      expect(tries() - before).toBeGreaterThan(8);
+      expect([...lines].map((line) => (line as { textContent: string }).textContent)).toEqual([fr.trying]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not say that it tries again for a large game, which waits for the player', async () => {
+    await wait(0);
+    await open('grand');
+    await until(() => expect(all('button').length).toBeGreaterThan(1));
+    const asked = fetch.mock.calls.length;
+    await back();
+    await pause(40);
+    expect(fetch.mock.calls.length).toBe(asked);
+    expect(text()).toContain(plain(fr.largeGame));
+    expect(text()).not.toContain(fr.trying);
+  });
+
+  it('draws the points of a wait in the colours that a system forces', () => {
+    const css = readFileSync(new URL('./loading.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/@media \(forced-colors: active\) \{\s*\.waiting:not\(:empty\)::after \{[^}]*border-bottom: [^;]+ dotted CanvasText;/);
+  });
+
+  it('says nothing of the part before when another one is chosen during an automatic try', async () => {
+    const { hold } = await places.part();
     await until(() => expect(one('button', fr.retry)).toBeDefined());
     hold();
-    one('button', fr.retry).focus();
     await back();
-    await until(() => expect(all('button').map(({ textContent }) => textContent)).not.toContain(fr.retry));
-    expect(page.focused?.textContent).toContain(said);
+    await until(() => expect(text()).toContain(fr.trying));
+    await pick('Une');
+    expect(text()).not.toContain(fr.trying);
+    expect(text()).not.toContain(fr.partNoAnswer);
+    expect(canPlay()).toBe(true);
   });
 
   it.each([['by itself', false], ['after the button', true]])('gives the focus of the notice of a part to the round when the part comes %s', async (_, pressed) => {
@@ -748,6 +824,33 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
   });
 });
 
+it('says after some seconds without news that it takes long, once, however slowly the files come', async () => {
+  const { LONG, Waiting } = await import('./Waiting');
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    const pass = (time: number) => act(async () => { vi.advanceTimersByTime(time); });
+    await show(h(Waiting, { message: fr.loading, news: 0 }));
+    const line = all('p')[0];
+    expect(line.getAttribute('role')).toBe('status');
+    await pass(LONG - 1);
+    await show(h(Waiting, { message: fr.loading, news: 1000 })); // the first seconds again
+    await pass(LONG - 1);
+    expect(text()).toBe(plain(fr.loading));
+    const said = [text()];
+    const listen = () => { if (text() !== said.at(-1)) said.push(text()); };
+    for (let file = 2; file < 6; file++) {
+      await pass(LONG + 1000);
+      listen();
+      await show(h(Waiting, { message: fr.loading, news: file * 1000 }));
+      listen();
+    }
+    expect(said).toEqual([plain(fr.loading), plain(`${fr.loading} ${fr.stillWaiting}`)]);
+    expect(all('p')).toEqual([line]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('says after 20 s without an answer that a page takes long, with the ways out, and still takes an answer that comes', async () => {
   const { Awaited } = await import('./Awaited');
   const { SILENCE } = await import('../../pwa/library');
@@ -769,9 +872,10 @@ it('says after 20 s without an answer that a page takes long, with the ways out,
       await new Promise((resolve) => setImmediate(resolve));
     });
     const labels = () => all('button').map(({ textContent }) => textContent);
+    const waits = plain(`${fr.loadingPage} ${fr.stillWaiting}`);
     await show(h(Page, {}));
     await pass(SILENCE - 1);
-    expect(text()).toBe(plain(fr.loadingPage));
+    expect(text()).toBe(waits);
     await pass(1);
     expect(one('p', fr.slowPage).getAttribute('role')).toBe('alert');
     expect(labels()).toEqual([fr.reload, fr.retry]); // only a new page asks again for a script that the browser still waits for
@@ -798,8 +902,10 @@ it('says after 20 s without an answer that a page takes long, with the ways out,
     await pass(1500);
     await settle(3, 'fail');
     expect(load).toHaveBeenCalledTimes(5);
+    expect(text()).toContain(plain(fr.stillBroken)); // that failure is said, and stays during the try that follows
+    expect(text()).toContain(fr.trying);
     await pass(SILENCE - 9501);
-    expect(text()).toBe(plain(fr.loadingPage));
+    expect(text()).toContain(plain(fr.stillBroken));
     await pass(1);
     expect(text()).toContain(plain(fr.slowPage));
     await settle(4, 'come');

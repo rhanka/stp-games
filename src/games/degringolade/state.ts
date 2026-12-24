@@ -8,7 +8,7 @@ export type PilotId = (typeof PILOTS)[number];
 export type Level = 'nuit' | 'normal' | 'fou';
 export type GadgetId = 'pneu' | 'matelas' | 'mousse' | 'parapluie' | 'gant' | 'canette' | 'piano';
 export type BodyId = 'pneu' | 'matelas' | 'danger';
-export type BoostId = 'one' | 'two' | 'three' | 'start' | 'pad' | 'trick' | 'draft' | 'can' | 'throw';
+export type BoostId = 'one' | 'two' | 'three' | 'start' | 'pad' | 'trick' | 'draft' | 'can';
 
 /** What a thumb asks for: -100 to 100 to the right, whether it slides, uses its gadget, and whether anything is held at all. */
 export interface Command { pull: number; slide: boolean; use: boolean; held: boolean }
@@ -42,7 +42,6 @@ export const BOOSTS: Readonly<Record<BoostId, { time: number; top: number; kick:
   trick: { time: 0.8, top: 1.27, kick: 0.6 },
   draft: { time: 0.9, top: 1.2, kick: 0.3 },
   can: { time: 1.5, top: 1.38, kick: 0.8 },
-  throw: { time: 1, top: 1.3, kick: 0 },
 };
 export const LAPS = 3;
 /** Seconds before the start, and how long before it a thumb must come down for the boost. */
@@ -52,8 +51,6 @@ export const REV = { from: 0.12, to: 0.75 };
 export const LOST = { speed: 7, said: 0.8, back: 2.6, help: 1.6 };
 export const MOST_NUTS = 10;
 export const NUT = 0.007;
-/** m/s in the catapult. */
-export const THROWN = 88;
 
 export interface Mover { s: number; d: number; vs: number; vd: number }
 
@@ -140,7 +137,7 @@ export interface Mind {
 }
 
 export type EventType =
-  | 'go' | 'slide' | 'stage' | 'boost' | 'jump' | 'trick' | 'land' | 'wall' | 'bump' | 'throw' | 'thrown' | 'lap' | 'finish' | 'pass'
+  | 'go' | 'slide' | 'stage' | 'boost' | 'jump' | 'trick' | 'land' | 'wall' | 'bump' | 'lap' | 'finish' | 'pass'
   | 'box' | 'gadget' | 'use' | 'nut' | 'hit' | 'parry' | 'spring' | 'foam' | 'danger' | 'power' | 'struck' | 'back' | 'splash';
 export interface RaceEvent {
   readonly type: EventType;

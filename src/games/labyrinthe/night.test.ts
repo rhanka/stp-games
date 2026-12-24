@@ -105,9 +105,11 @@ describe('the night forest', () => {
 
   it('has short sentences, and names of its own', () => {
     const { lightsLeft, mothNames, caught, ...others } = night.words;
-    for (const text of [lightsLeft!(1), lightsLeft!(88), ...Object.values(mothNames!).map((name) => caught!(name)), others.bonusStart, others.bonusEnd, others.respawn, others.waveClear, others.wonStatus, others.lostStatus]) {
+    for (const text of [lightsLeft!(1), lightsLeft!(88), ...Object.values(mothNames!).map((name) => caught!(name)), others.bonusStart, others.bonusEnd, others.soon, others.respawn, others.waveClear, others.wonStatus, others.lostStatus]) {
       expect(text!.length, text).toBeLessThanOrEqual(MAX_STATUS);
     }
+    // Nobody waits for a firefly in the forest.
+    expect(night.words.soon).toMatch(/drone/);
     for (const texts of [fr, en]) for (const name of Object.values(mothNames!)) expect(Object.values(texts.mothNames)).not.toContain(name);
   });
 });
