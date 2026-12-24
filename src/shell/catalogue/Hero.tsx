@@ -4,6 +4,7 @@ import { placeOf } from '../look';
 import { gameHref, searchHref } from '../router';
 import { Icon, Pawn } from '../theme/Icon';
 import { groundOf } from '../theme/painted';
+import { chosenAge, suits } from './age';
 import type { GameCard } from './card';
 import { categoryLabels, FOR_TWO, isEducational, lastArrived, pickFeatured } from './organise';
 import { playersOf } from './GameTags';
@@ -16,8 +17,9 @@ export function Hero({ games }: { games: readonly GameCard[] }) {
   // The first game offered is an open one, and while the minutes are counted, one that never needs any.
   const state = learning.state.value;
   const open = games.filter(({ meta }) => (isEducational(meta) || !state.settings.on) && closureOf(state, meta, Date.now()) === null);
-  // Best with a picture of its own. When all of those wait, an open game comes over the picture of its place.
-  const choice = [open.filter(isPainted), open, games.filter(isPainted), games].find((list) => list.length > 0) ?? [];
+  // Best of the age chosen, and with a picture of its own. When all of those wait, an open game comes over the picture of its place.
+  const fit = open.filter(({ meta }) => suits(meta, chosenAge.value));
+  const choice = [fit.filter(isPainted), fit, open.filter(isPainted), open, games.filter(isPainted), games].find((list) => list.length > 0) ?? [];
   const meta = pickFeatured(lastArrived(choice), Date.now())?.meta;
   const ground = meta && groundOf(meta.featured ? `hero-${meta.id}` : `place-${placeOf(meta)}`);
   return (

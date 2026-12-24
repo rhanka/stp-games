@@ -89,6 +89,18 @@ body:has(.page) {
   display: none;
 }
 
+/* Five ages side by side, on the narrowest phone too. */
+.g-notes .g-age {
+  gap: .375rem;
+  max-width: 40rem;
+  padding: 0;
+}
+
+.g-age .g-chip {
+  padding-inline: 0;
+  white-space: nowrap;
+}
+
 .g-quick {
   display: flex;
   flex-wrap: wrap;

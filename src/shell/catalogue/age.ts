@@ -1,0 +1,21 @@
+import { signal } from '@preact/signals';
+import type { Age } from '../../core/ages';
+import type { CardMeta } from './card';
+import { texts } from './texts';
+
+/** The band of age whose games come first, or undefined for all of them. It lasts for the visit: nothing of it is written on the device. */
+export const chosenAge = signal<Age | undefined>(undefined);
+
+/** True for a game of this band of age, and for every game when none is chosen. */
+export const suits = ({ look }: Pick<CardMeta, 'look'>, age: Age | undefined) => !age || !!look?.ages?.includes(age);
+
+/** From its first age to its last one, with or without words: "De 7 à 10 ans", "7-10". Null for a game that does not say it. */
+function rangeOf({ look }: Pick<CardMeta, 'look'>, write: (from: string, to?: string) => string): string | null {
+  const [first, last] = [look?.ages?.[0], look?.ages?.at(-1)];
+  return first && last ? write(String(look?.from ?? first.split('-')[0]), last.split('-')[1]) : null;
+}
+export const agesOf = (meta: Pick<CardMeta, 'look'>) => rangeOf(meta, texts.ages);
+export const agesShort = (meta: Pick<CardMeta, 'look'>) => rangeOf(meta, (from, to) => (to ? `${from}-${to}` : `${from}+`));
+
+/** What a band is called, in the choice of an age and over its shelf. */
+export const ageName = (age: Age) => (age === '11-14' ? texts.teens : texts.ages(age.split('-')[0], age.split('-')[1]));

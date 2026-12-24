@@ -111,6 +111,39 @@ test.describe('catalogue on a phone', () => {
     await page.screenshot({ path: 'e2e-output/screenshots/game-page-phone-dark.png' });
   });
 
+  test('puts the games of an age first in one touch, hides none, and comes back to all of them in one touch', async ({ page }) => {
+    await page.goto('./');
+    const age = (name: string) => page.getByRole('radio', { name, exact: true });
+    const cards = page.locator('a.card');
+    const shelf = page.getByRole('region', { name: 'De 3 à 6 ans', exact: true });
+    await expect(page.locator('[aria-busy]')).toHaveCount(0); // every card is here
+    const all = await cards.count();
+    for (const box of await page.locator('.g-age .g-choice').all()) expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await age('De 3 à 6 ans').tap();
+    const fit = await shelf.locator('a.card').count();
+    expect(fit).toBeGreaterThan(5);
+    await expect(page.getByRole('region').first()).toHaveAccessibleName('De 3 à 6 ans');
+    await expect(cards).toHaveCount(all + fit);
+    await expect(page.getByRole('status').filter({ hasText: `De 3 à 6 ans : ${fit} jeux.` })).toHaveCount(1);
+    await expect(shelf.locator('.g-badges').first()).toContainText(/^3-|^Nouveau3-/);
+    await new Driver(page, 'phone', 'catalogue').expectNoOverflow('catalogue with an age');
+    // Nothing of it is written, and it is still there after a game.
+    expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toMatch(/"age|3-6/);
+    await shelf.locator('a.card').first().tap();
+    await expect(page.locator('.g-about-game .tag').first()).toHaveText(/^De 3 à |^À partir de 3 ans/);
+    await settled(page);
+    await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
+    await expect(age('De 3 à 6 ans')).toBeChecked();
+    // The search finds every game, whatever the age.
+    await page.getByRole('link', { name: 'Rechercher' }).tap();
+    await page.getByRole('searchbox').fill('échecs');
+    await expect(page.locator('.g-grid a.card[href="#/jeu/echecs"]')).toBeVisible();
+    await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
+    await age('Tous les âges').tap();
+    await expect(shelf).toHaveCount(0);
+    await expect(cards).toHaveCount(all);
+  });
+
   test('shows the latest games first, with a mark until their first round', async ({ page }) => {
     await page.goto('./');
     const row = page.getByRole('region').first();

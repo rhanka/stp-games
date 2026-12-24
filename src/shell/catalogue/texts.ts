@@ -26,6 +26,14 @@ export const fr = {
   isPinned: (game: string) => `${game} : épinglé.`,
   isUnpinned: (game: string) => `${game} : épingle retirée.`,
 
+  // Ages. A shelf, never a verdict: no word says that a game is for the small ones
+  age: 'Âge',
+  allAges: 'Tous les âges',
+  allShort: 'Tous',
+  teens: 'Ados',
+  ages: (from: string, to?: string) => (to ? `De ${from} à ${to} ans` : `À partir de ${from} ans`),
+  ageShown: (age: string, count: string) => `${age} : ${count}.`,
+
   // Search
   search: 'Rechercher',
   allGames: 'Tous les jeux',
@@ -72,6 +80,13 @@ export const en: Texts = {
   orderDone: 'Done',
   isPinned: (game) => `${game}: pinned.`,
   isUnpinned: (game) => `${game}: no longer pinned.`,
+
+  age: 'Age',
+  allAges: 'All ages',
+  allShort: 'All',
+  teens: 'Teens',
+  ages: (from, to) => (to ? `Ages ${from} to ${to}` : `Ages ${from} and up`),
+  ageShown: (age, count) => `${age}: ${count}.`,
 
   search: 'Search',
   allGames: 'All games',
