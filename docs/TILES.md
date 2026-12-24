@@ -52,8 +52,8 @@ The place is a list of things in a file of the game (`harbour.ts`, `village.ts`,
 first ones, and nothing that only decorates moves there. `drawDot` is a ball of few triangles, for what is small.
 
 In 2D, `ground2d` draws the same place seen from above. `meta.around` gives it the whole screen of an upright phone, where a 2D canvas is otherwise as large as
-the box: a phone of 360 x 640 shows 139 units above the box, behind the pieces of the page, and 18 under it; one of 412 x 915 shows 188 and 133. What must be seen on every phone stands beside the head, in the two upper corners of the box. On a flat screen `roomsOf` gives the free places at the sides of
-the board. A thing that looks like a piece of the game, a crate, a barrel or a peg, stays more than one square away from the board: `tiles.test.ts`.
+the box. The smaller the phone, the less it shows above and below the box, and the pieces of the page lie over it. What must be seen on every phone stands beside the head, in the two upper corners of the box. On a flat screen `roomsOf` gives the free places at the sides of
+the board. A crate or a barrel of the place stays more than one square away from the board: `tiles.test.ts` holds it in 2D.
 
 `reading.test.ts` measures what a player must tell apart in the light of the place, by day and in the evening; a new game gives its pairs there, and its name in
 `ROOMS` of `src/shell/reading3d.test.ts`.
