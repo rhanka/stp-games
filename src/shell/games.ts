@@ -19,10 +19,14 @@ function loadLater(id: string): Promise<unknown> {
     const readRest = code.rests[language][pathOf(id, 'scenario.json')] as (() => Promise<unknown>) | undefined;
     const isCut = readRest && toldOf<{ play?: { cut?: string[] } }>(`${id}/scenario`).play?.cut;
     const gestures = code.gestures[pathOf(id, 'laterGestures.ts')];
-    const [later, more, rest] = await Promise.all([insist(code.laters[pathOf(id, 'later.ts')]), gestures && insist(gestures), isCut && insist(readRest)]);
-    if (rest) tell(`${id}/rest`, rest);
-    if (more) tell(`${id}/gestures`, more);
-    return later;
+    const [later, more, rest] = await Promise.allSettled([insist(code.laters[pathOf(id, 'later.ts')]), gestures && insist(gestures), isCut && insist(readRest)]);
+    // One that cannot come does not hold back the others.
+    if (more.status === 'rejected') laters.delete(id); // the next round asks again
+    else if (more.value) tell(`${id}/gestures`, more.value);
+    if (rest.status === 'rejected') throw rest.reason;
+    if (rest.value) tell(`${id}/rest`, rest.value);
+    if (later.status === 'rejected') throw later.reason;
+    return later.value;
   };
   const coming = laters.get(id) ?? load();
   laters.set(id, coming);
