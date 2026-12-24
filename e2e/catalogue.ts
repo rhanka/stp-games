@@ -46,8 +46,17 @@ export const specsOf = ({ games, short }: Pick<typeof played, 'games' | 'short'>
   ...(runsOnce(games) ? checkSpecs : games.length > 0 ? ['games.spec.ts'] : []), ...(short.length > 0 ? ['short.spec.ts'] : []), 'words.spec.ts',
 ];
 
+/** The places of a story where something is done: words.spec.ts has one test for each, per language. None for the other games. */
+export function placesOf(id: string): string[] {
+  const path = join(directory, id, 'scenario.json');
+  if (!existsSync(path)) return [];
+  const { scenes } = JSON.parse(readFileSync(path, 'utf8')) as { scenes: { id: string; steps?: unknown[] }[] };
+  return scenes.filter(({ steps }) => steps?.length).map((scene) => scene.id);
+}
+
 export function shapeOf(id: string): GameShape {
   const script = existsSync(scriptOf(id));
   const long = script ? LONG_ROUNDS[id] ?? (/\bsetTimeout\(/.test(readFileSync(scriptOf(id), 'utf8')) ? LONG_ROUND : undefined) : undefined;
-  return { id, views: viewsOf(id).length, script, ...(long && { long }), ...(KEPT[id] && { kept: KEPT[id] }), ...(runsOnce([id]) && { once }) };
+  const places = placesOf(id).length;
+  return { id, views: viewsOf(id).length, script, ...(places && { places }), ...(long && { long }), ...(KEPT[id] && { kept: KEPT[id] }), ...(runsOnce([id]) && { once }) };
 }

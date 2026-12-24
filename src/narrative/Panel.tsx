@@ -55,7 +55,8 @@ function Panel({ table, act }: Props) {
     const measure = () => {
       if (!isLittle()) return;
       const { top, height } = root.current!.getBoundingClientRect();
-      table.measured((bar.getBoundingClientRect().bottom - top) / height, (foot.getBoundingClientRect().top - top) / height);
+      // The buttons go lower than the bar that holds them.
+      table.measured((Math.max(...[...bar.children].map((one) => one.getBoundingClientRect().bottom)) - top) / height, (foot.getBoundingClientRect().top - top) / height);
     };
     measure(); // before the first picture is seen
     const watch = new ResizeObserver(measure);
