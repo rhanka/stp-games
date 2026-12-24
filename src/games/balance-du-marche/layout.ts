@@ -64,7 +64,7 @@ export function layoutOf(shape: GameShape, fruits: number, weights: number): Lay
   const targets = new Map<Target, Rect>([
     ['left', { x: x - half, y: 6, width: half - 3, height: foot - 6 }], ['right', { x: x + 3, y: 6, width: half - 3, height: foot - 6 }],
     ...row('f', fruits, fruitsAt, top, cell, tall), ...row('t', fruits, fruitsAt, top + tall + 4, cell, tall - 4),
-    ...row('w', weights, middle + (fruits * cell) / 2 + 6, top + tall * 0.5, cell, tall),
+    ...row('w', weights, middle + (fruits * cell) / 2 + 6, top, cell, tall),
     ['clear', { x: 8, y: height - tall - 8, width: sides - 8, height: tall }], ['hint', { x: width - sides, y: height - tall - 8, width: sides - 8, height: tall }],
   ]);
   const key = Math.min(88, (width - 16) / 11);
