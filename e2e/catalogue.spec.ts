@@ -232,3 +232,42 @@ test.describe('catalogue on a desktop', () => {
     await page.screenshot({ path: 'e2e-output/screenshots/catalogue-desktop-order.png' });
   });
 });
+
+for (const viewport of [{ width: 360, height: 640 }, { width: 412, height: 915 }, { width: 1280, height: 800 }]) {
+  test.describe(`the shelves by keyboard, ${viewport.width} px wide`, () => {
+    test.use({ viewport, hasTouch: true, isMobile: true });
+
+    test('show each box whole when it has the focus, forwards and backwards', async ({ page }) => {
+      test.slow();
+      await page.goto('./');
+      await expect(page.locator('[aria-busy]')).toHaveCount(0);
+      const boxes = await page.locator('.g-row a.card').count();
+      expect(boxes).toBeGreaterThan(40);
+      /** The box with the focus once its shelf is still, and whether it goes past the screen. Null outside the shelves. */
+      const focused = () => page.evaluate(async () => {
+        const element = document.activeElement!;
+        const row = element.closest<HTMLElement>('.g-row');
+        if (!row) return null;
+        for (let still = 0, last = row.scrollLeft; still < 3; last = row.scrollLeft) {
+          await new Promise(requestAnimationFrame);
+          still = row.scrollLeft === last ? still + 1 : 0;
+        }
+        const { left, right } = element.closest('li')!.getBoundingClientRect();
+        return { game: element.matches('a.card') ? element.getAttribute('href') : null, cut: left < -1 || right > window.innerWidth + 1 };
+      });
+      for (const key of ['Tab', 'Shift+Tab']) {
+        const seen: (string | null)[] = [];
+        const cut: string[] = [];
+        // Two stops for each box, and what is around the shelves.
+        for (let i = 0; i < boxes * 2 + 40 && seen.length < boxes; i++) {
+          await page.keyboard.press(key);
+          const now = await focused();
+          if (now?.game) seen.push(now.game);
+          if (now?.cut) cut.push(`${key} ${i}: ${now.game ?? 'its pin'}`);
+        }
+        expect(cut).toEqual([]);
+        expect(seen, key).toHaveLength(boxes);
+      }
+    });
+  });
+}

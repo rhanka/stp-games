@@ -1,5 +1,6 @@
 import './catalogue.css';
 import '../ratings/ratings.css';
+import type { TargetedFocusEvent } from 'preact';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../components';
 import { t } from '../learning/texts';
@@ -100,6 +101,17 @@ export function Shelf({ games, outline = null }: { games: readonly GameCard[]; o
   );
 }
 
+/**
+ * The box that a key has just reached comes whole on the screen, at the start of the shelf, where a push of the finger leaves one too. Browsers leave
+ * it cut as soon as 32 px of it are in sight. Not for a finger or a mouse: nothing moves under them.
+ */
+function showWhole({ target, currentTarget: list }: TargetedFocusEvent<HTMLUListElement>) {
+  const box = (target as HTMLElement).closest('li');
+  if (!box || !(target as HTMLElement).matches(':focus-visible')) return;
+  const [{ left, right }, sight] = [box.getBoundingClientRect(), list.getBoundingClientRect()];
+  if (left < sight.left || right > sight.right) list.scrollLeft = box.offsetLeft - (list.firstElementChild as HTMLElement).offsetLeft;
+}
+
 /** A shelf, which scrolls sideways and keeps its place. */
 function Row({ row, marked, onToggle }: { row: ShelfRow; marked: ReadonlySet<string>; onToggle(game: GameCard): (pinned: boolean, button: HTMLElement) => void }) {
   const list = useRef<HTMLUListElement>(null);
@@ -108,7 +120,7 @@ function Row({ row, marked, onToggle }: { row: ShelfRow; marked: ReadonlySet<str
     if (place.get() > 0) list.current!.scrollLeft = place.get();
   }, []);
   return (
-    <ul class="g-row" ref={list} aria-busy={row.waiting ? true : undefined} onScroll={(event) => place.note(event.currentTarget)}>
+    <ul class="g-row" ref={list} aria-busy={row.waiting ? true : undefined} onScroll={(event) => place.note(event.currentTarget)} onFocusIn={showWhole}>
       {row.games.map((game) => <GameBox key={game.meta.id} meta={game.meta} isNew={marked.has(game.meta.id)} onToggle={onToggle(game)} />)}
       {/* The place of the others, at its size: nothing moves when they come. */}
       {Array.from({ length: row.waiting ?? 0 }, (_, index) => <li key={`waiting-${index}`} aria-hidden="true"><span class="g-box" /></li>)}
