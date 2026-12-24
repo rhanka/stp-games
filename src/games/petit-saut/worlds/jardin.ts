@@ -1,6 +1,6 @@
 /** The garden at golden hour: low warm sun, long violet shadows, carts of the harvest, logs on the stream. */
 import type { Part } from '../art/model';
-import { long, spread, wheels } from './shared';
+import { cubed, long, spread, wheels } from './shared';
 import type { Prop, WorldData } from './world';
 
 const cart = (size: number, kind: 1 | 2 | 3): Prop => {
@@ -285,35 +285,26 @@ const hedge: Prop = {
   ],
 };
 
-const fence: Prop = {
-  shade: [0.95, 0.3, 0.6],
-  soft: [
-    ...[-0.36, -0.12, 0.12, 0.36].flatMap((x): Part[] => [['box', 'w', x, 0.31, 0.2, 0.14, 0.62, 0.06]]),
-    ['box', 'w', 0, 0.2, 0.15, 1, 0.07, 0.05], ['box', 'w', 0, 0.44, 0.15, 1, 0.07, 0.05],
-    ['box', 'g', -0.2, 0.18, -0.16, 0.5, 0.44, 0.42, 0.18], ['box', 'j', 0.25, 0.22, -0.18, 0.46, 0.52, 0.42, 0.18],
-    ['ball', 'a', 0.2, 0.5, -0.12, 0.09, 0.09, 0.09], ['ball', 'a', -0.24, 0.44, -0.12, 0.09, 0.09, 0.09],
-  ],
-  cubes: [
-    [0, 1, `
-      .a...a..
-      .gg.jjj.
-      ggg.jjjj
-      gggGGjjj
-      gggGGjjj`],
-    [2, 2, `
-      ........
-      wwwwwwww
-      ........
-      wwwwwwww
-      ........`],
-    [2, 2, `
-      w.w.w.w.
-      w.w.w.w.
-      w.w.w.w.
-      w.w.w.w.
-      w.w.w.w.`],
-  ],
-};
+const fence = cubed([0.95, 0.3, 0.6], [
+  [0, 1, `
+    .a...a..
+    .gg.jjj.
+    ggg.jjjj
+    gggGGjjj
+    gggGGjjj`],
+  [2, 2, `
+    ........
+    wwwwwwww
+    ........
+    wwwwwwww
+    ........`],
+  [2, 2, `
+    w.w.w.w.
+    w.w.w.w.
+    w.w.w.w.
+    w.w.w.w.
+    w.w.w.w.`],
+], 0);
 
 const tree: Prop = {
   shade: [1.5, 1.2, 1.8],
@@ -375,7 +366,7 @@ const tree: Prop = {
 
 export const jardin: WorldData = {
   id: 'jardin',
-  course: { springs: 0.4 },
+  course: { springs: 0.4, traps: ['gates', 'pads'] },
   texts: {
     fr: {
       name: 'Jardin doré',
@@ -386,6 +377,7 @@ export const jardin: WorldData = {
         stream: 'Ruisseau devant : saute sur un tronc.',
         special: 'Chemin devant : évite les charrettes.',
       },
+      traps: { gates: 'Portillon : attends qu’il s’ouvre.', pads: 'Nénuphars : choisis ta colonne.' },
       chapters: { twist: 'Champignons', veil: 'La nuit tombe' },
       giant: 'Hérisson géant',
       splash: 'Plouf ! Tout va bien, ça flotte.',
@@ -400,6 +392,7 @@ export const jardin: WorldData = {
         stream: 'Stream ahead: hop onto a log.',
         special: 'Path ahead: keep clear of the carts.',
       },
+      traps: { gates: 'Garden gate: wait until it opens.', pads: 'Lily pads: choose your column.' },
       chapters: { twist: 'Mushrooms', veil: 'Night is falling' },
       giant: 'Giant hedgehog',
       splash: 'Splash! All is well, it floats.',
@@ -430,6 +423,36 @@ export const jardin: WorldData = {
   blocks: { 1: bush('z'), 2: stone, 3: stump },
   cart,
   float: log,
+  traps: {
+    gates: cubed([0.9, 0.2, 0.6], [[0, 0, `
+      .cccccc.
+      bbbbbbbb
+      cccccccc
+      ccccccac
+      bbbbbbbb
+      cccccccc`]]),
+    pads: cubed([1, 0.9, 0.1], [
+      [0, 2, `
+        .ggggggg.
+        ...GGG...`],
+      [3, 3, `
+        ..ggggg..
+        .........`],
+      [0, 0, `
+        .jjjj....
+        .........`],
+      [2, 2, `
+        .z.......
+        .........
+        .........`],
+    ]),
+  },
+  wall: cubed([0.95, 0.4, 0.6], [[0, 1, `
+    jjjjjjjj
+    gggggggg
+    gggggggg
+    gggggggg
+    GGGGGGGG`]]),
   decor: [
     {
       shade: [0, 0, 0],
