@@ -9,7 +9,7 @@ import { brushed, engraved, groove } from './engraving';
 const rgb = (hex: string, alpha = 1): Color => [...[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255), alpha] as unknown as Color;
 export const PAINT = {
   walnut: rgb('#5a3420'), dark: rgb('#4a2916'), brass: rgb('#c89c52'), cut: rgb('#7d5a22'), black: rgb('#1d1c1f'), ivory: rgb('#efe3c4'), ink: rgb('#2a2320'), red: rgb('#a3271f'),
-  felt: rgb('#2b3b36'), wine: rgb('#4c2529'), oak: rgb('#3a281c'), steel: rgb('#b8bcc2'), glass: rgb('#cfe6ea', 0.28), jewel: rgb('#7d1a0e'), lit: rgb('#ff8a1f'), leather: rgb('#3a2018'), bakelite: rgb('#3b1712'),
+  felt: rgb('#2b3b36'), wine: rgb('#4c2529'), oak: rgb('#3a281c'), steel: rgb('#b8bcc2'), washer: rgb('#7d7f84'), glass: rgb('#cfe6ea', 0.28), jewel: rgb('#7d1a0e'), lit: rgb('#ff8a1f'), leather: rgb('#3a2018'), bakelite: rgb('#3b1712'),
 };
 /** One lamp over the shoulder, the rest of the room in the dark. For a look that `follows`: it stays with the eye, and it is the thing that turns under it. */
 export const LAMPLIGHT: Mood = {
@@ -242,7 +242,7 @@ export function drawTester(r3: Renderer3D, { screws, cover, fuse }: TesterState)
     onWall(r3, i ? 1.18 : -1.18, 0, z + 0.012, () => {
       r3.translate(0, out * 0.5, 0);
       r3.material('steel');
-      r3.mesh(its.washer, 0, 0, 0, PAINT.steel);
+      r3.mesh(its.washer, 0, 0, 0, PAINT.washer);
       r3.mesh(its.screw, 0, 0.012, 0, PAINT.steel);
       if (out) r3.mesh(its.shank, 0, 0, 0, PAINT.steel);
       r3.push();

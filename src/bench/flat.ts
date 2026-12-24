@@ -40,7 +40,7 @@ export function drawFlat(scene: Scene, out: CanvasRenderingContext2D, ratio: num
         const normal = unit([0, 1, 2].map((m) => d[m * 4] * own[0] + d[m * 4 + 1] * own[1] + d[m * 4 + 2] * own[2]) as unknown as Vec3);
         project(scene.camera!, world[0], world[1], world[2], at);
         const light = 0.34 + 0.16 * normal[1] + 0.62 * Math.max(0, dot(normal, lamp));
-        made = [at[0] * ratio, at[1] * ratio, dot(world as unknown as Vec3, back), light + d[22], (0.12 + gloss * 0.5 + metal * 0.2) * Math.max(0, dot(normal, half)) ** (metal ? 10 : 40)];
+        made = [at[0] * ratio, at[1] * ratio, -at[2], light + d[22], (0.12 + gloss * 0.5 + metal * 0.2) * Math.max(0, dot(normal, half)) ** (metal ? 10 : 40)];
         corners.set(index, made);
         return made;
       };
