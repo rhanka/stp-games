@@ -5,7 +5,7 @@ import type { GameContext, GameInstance } from '../../core/contract';
 import { advance, createTestContext, press, STEP } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import {
-  carry, COLUMNS, createWorld, cycleOf, ensureRows, HOP_TIME, hopTarget, isStruck, itemX, type Lane, logAt, type Meadow, requestHop, type Row, stepWorld, trapAhead, type World,
+  carry, COLUMNS, createWorld, cycleOf, ensureRows, findCrossing, HOP_TIME, hopTarget, isStruck, itemX, type Lane, logAt, type Meadow, requestHop, type Row, stepWorld, trapAhead, type World,
 } from './rules';
 import { createStage } from './stage';
 import { createView3D } from './view3d';
@@ -39,7 +39,7 @@ describe('the obstacles of each world', () => {
   it.each(WORLDS.map((data) => [data.id, data] as const))('come alone and slowly before row 25, then often, and are named in both languages: %s', (_, { course, texts, traps }) => {
     expect([2, 3]).toContain(course.traps!.length);
     for (const kind of course.traps!) for (const words of [texts.fr, texts.en]) expect(words.traps[kind]!.length, words.traps[kind]).toBeLessThanOrEqual(38);
-    for (const kind of course.traps!) expect(Boolean(traps[kind]), kind).toBe(!['waves', 'gusts', 'gutters'].includes(kind));
+    for (const kind of course.traps!) expect(Boolean(traps[kind]), kind).toBe(!['waves', 'gusts', 'gutters', 'parades'].includes(kind));
     const times = new Map<string, number>();
     for (const pace of PACES) {
       for (let seed = 1; seed <= 60; seed++) {
@@ -62,8 +62,8 @@ describe('the obstacles of each world', () => {
     for (const [kind, all] of times) expect(all / 120, kind).toBeGreaterThan(5);
   });
 
-  it('are sixteen, all different, and never in the minute of a giant', () => {
-    expect(new Set(KINDS).size).toBe(16);
+  it('are seventeen, all different, and never in the minute of a giant', () => {
+    expect(new Set(KINDS).size).toBe(17);
     const world = createWorld(createRandom(3), 'vif', WORLDS[0].course, 'geant');
     ensureRows(world, 200);
     expect(world.rows.some((row) => row.kind !== 'meadow' && row.trap)).toBe(false);
@@ -201,6 +201,71 @@ it('says when the way in front of the hero closes, and when a gate is open', () 
   crossing.time = dive!.at + dive!.period - dive!.under! - 0.5;
   expect(trapAhead(crossing)).toBe('busy');
   for (const { trapNow } of [fr, en]) for (const text of Object.values(trapNow)) expect(text.length).toBeLessThanOrEqual(38);
+});
+
+describe('the paper animal of the market', () => {
+  const LEVELS = [['calme', true], ['calme', false], ['vif', false]] as const;
+  const inside = (pace: (typeof PACES)[number], gentle: boolean, seed: number) => {
+    const lanes = lanesOf('parades', seed, pace, gentle);
+    const [{ items, velocity }] = lanes;
+    const way = Math.sign(velocity);
+    const from = way > 0 ? 1 : 7;
+    // The moment when the middle of the arch behind its head is over the second column of its way.
+    const time = Array.from({ length: 4800 }, (_, i) => i * 0.01).find((at) => {
+      const [head, next] = [itemX(lanes[0], items[0], at), itemX(lanes[0], items[1], at)];
+      return Math.abs(head - next) < 7 && Math.abs((head + next) / 2 - from) < 0.02;
+    })!;
+    const world = worldWith(...lanes);
+    Object.assign(world, { time });
+    Object.assign(world.hog, { row: 1, x: from });
+    return { world, lanes, way, from };
+  };
+
+  it.each(LEVELS)('lets one walk along under an arch from side to side, and strikes whoever stays: %s, first time %s', (pace, gentle) => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const { world, lanes: [{ velocity }], way } = inside(pace, gentle, seed);
+      for (let step = 1; step <= 6; step++) {
+        run(world, 1 / Math.abs(velocity) - HOP_TIME);
+        requestHop(world, way > 0 ? 'right' : 'left');
+        run(world, HOP_TIME);
+      }
+      expect([world.end, world.hog.x]).toEqual([null, way > 0 ? 7 : 1]);
+      const stays = inside(pace, gentle, seed).world;
+      run(stays, 4);
+      expect(stays.end?.cause).toBe('cart');
+    }
+  });
+
+  it.each(LEVELS)('can be crossed from every column, and is as deep as its rows: %s, first time %s', (pace, gentle) => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const lanes = lanesOf('parades', seed, pace, gentle);
+      expect(lanes.length).toBeGreaterThan(1);
+      for (const lane of lanes) expect([lane.items, lane.velocity, lane.loop]).toEqual([lanes[0].items, lanes[0].velocity, lanes[0].loop]);
+      // One free column and nothing else: no step aside on the ground before it, nor behind it.
+      for (let column = 1; column < COLUMNS - 1; column++) {
+        const alone: Meadow = { ...free, trail: column, blocks: free.blocks.map((_, x) => (x === column ? 0 : 1)) };
+        expect(findCrossing(alone, lanes, alone), `seed ${seed}, column ${column}`).not.toBeNull();
+      }
+    }
+  });
+
+  it('shows its way before its head comes in, and says when it is in front of the hero', () => {
+    for (const [pace, gentle] of LEVELS) {
+      const [lane] = lanesOf('parades', 2, pace, gentle);
+      const { cells: [{ at }], way } = lane.trap!;
+      const [head] = lane.items;
+      const nose = (time: number) => itemX(lane, head, time) + (way * head.size) / 2;
+      expect(nose(at)).toBeCloseTo(way > 0 ? -0.5 : 8.5, 6);
+      expect(omenOf(lane.trap!, at, at - 1)).toBeGreaterThan(0);
+      const world = worldWith(lane);
+      world.time = at + 5 / Math.abs(lane.velocity);
+      world.hog.x = Math.round(itemX(lane, head, world.time));
+      expect(trapAhead(world)).toBe('busy');
+      // Under the arch behind it.
+      world.hog.x -= Math.round(way * (head.size / 2 + 1.4));
+      expect(trapAhead(world)).toBeNull();
+    }
+  });
 });
 
 describe('on the roofs', () => {
