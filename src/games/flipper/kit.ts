@@ -79,6 +79,9 @@ export const BALLS = [globe(28, 18), globe(17, 12), globe(16, 8)] as const;
 /** Those that wait their turn, up to four, and other small round things: one mesh, so one call for all of them. */
 export const BEADS = [globe(18, 10), globe(14, 8), globe(10, 6)] as const;
 
+/** A thin ring of radius 1, that looks up: where a ball is, behind something. Not quite flat: a mesh without height is not drawn. */
+export const RINGS = [36, 28, 20].map((sides) => lathe([[1, 0], [0.93, 0.02], [0.86, 0]], sides));
+
 /** Draws with the paint that was chosen last, whatever the group: `use` then shapes. */
 export class Pen {
   readonly cut: Cut;

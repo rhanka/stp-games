@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRecordingRenderer } from '../../../core/testing';
 import { INSTANCE_FLOATS } from '../../../gl3d/scene';
-import { BALLS } from '../kit';
+import { BALLS, RINGS } from '../kit';
 import { compile, createSim, distance, GATE, type Rail, type World } from '../physics';
 import { createRound } from '../rules';
 import { TABLE_NAMES, TABLES } from '../tables';
@@ -141,35 +141,53 @@ describe.each(TABLE_NAMES)('%s', (name) => {
     }
   });
 
-  it.each(DRAWN)('shows a ball under its ramp dark and soft, through the planks, and one on it, beside it or at its mouth whole: %s', (level) => {
+  it.each(DRAWN)('shows where a ball is under its ramp with two thin rings, never with a second ball: %s', (level) => {
     for (const rail of ramps) {
       const round = createRound(world, 1);
       const view = solidView(round);
       const scene = openScene(level);
-      /** Red, green, blue and strength of the picture of the ball that lies nearer to the eye. */
-      const nearer = (put: () => void) => {
+      /** Where the shapes of this kind are, with their colour and strength. */
+      const shown = (put: () => void, of: typeof BALLS | typeof RINGS) => {
         round.sim.balls.length = 0;
         put();
         view.before();
         scene.reset();
         view.render(scene, null);
-        return scene.batches.flatMap(({ mesh, data, count, translucent }) => (translucent && BALLS.some((one) => one === mesh)
-          ? Array.from({ length: count }, (_, i) => [...data.subarray(i * INSTANCE_FLOATS + 16, i * INSTANCE_FLOATS + 20)]) : []));
+        return scene.batches.flatMap(({ mesh, data, count }) => (of.some((one) => one === mesh)
+          ? Array.from({ length: count }, (_, i) => data.slice(i * INSTANCE_FLOATS, (i + 1) * INSTANCE_FLOATS)) : []));
       };
-      const climb = climbOf(rail);
-      const { x, z, nx, nz } = climb.find(({ y }) => y > 0.95)!;
-      const under = nearer(() => round.sim.add({ x, z }));
-      const over = nearer(() => Object.assign(round.sim.add({ x, z }), { rail, i: 20, s: rail.s[20], y: rail.pts[20][1], x: rail.pts[20][0], z: rail.pts[20][2] }));
-      expect(under).toHaveLength(1);
-      expect(under[0][3]).toBeCloseTo(0.5, 5);
-      expect(Math.max(...under[0].slice(0, 3))).toBeLessThan(0.3);
-      expect(over).toHaveLength(1);
-      expect(over[0][3]).toBe(0.75);
-      expect(Math.min(...over[0].slice(0, 3))).toBeGreaterThan(0.5);
-      // Its middle well outside the planks, then where it gets on: nothing changes when it leaves the floor. Far from the eye only: nearer, it has no second picture.
-      const { x: footX, z: footZ } = climb[0];
-      for (const [px, pz] of [[x + nx * 0.75, z + nz * 0.75], [x - nx * 0.75, z - nz * 0.75], [footX, footZ]]) {
-        for (const one of nearer(() => round.sim.add({ x: px, z: pz }))) expect(one).toEqual(over[0]);
+      const { x, z } = climbOf(rail).find(({ y }) => y > 0.95)!;
+      const puts = {
+        under: () => void round.sim.add({ x, z }),
+        on: () => void Object.assign(round.sim.add({ x, z }), { rail, i: 20, s: rail.s[20], y: rail.pts[20][1], x: rail.pts[20][0], z: rail.pts[20][2] }),
+        near: () => void round.sim.add({ x: 0, z: 17.5 }),
+      };
+      for (const [where, put] of Object.entries(puts)) {
+        expect(shown(put, BALLS), where).toHaveLength(1);
+        const rings = shown(put, RINGS);
+        expect(rings, where).toHaveLength(2);
+        for (const one of rings) {
+          if (where === 'near') expect(one[19], 'nothing hides it there').toBeLessThan(1 / 512);
+          else expect(one[19]).toBeGreaterThan(0.9);
+        }
+        // A light one and a dark one: on snow as on night, one of the two shows.
+        const [light, dark] = rings.map((one) => [...one.slice(16, 20)]);
+        expect(Math.min(...light.slice(0, 3))).toBeGreaterThan(0.9);
+        expect(Math.max(...dark.slice(0, 3))).toBeLessThan(0.2);
+        // Around the ball on the screen, as the camera sees it.
+        const { view: eye, projection } = scene.camera!.views[0];
+        const seen = (m: Float32Array) => {
+          const at = [m[3], m[7], m[11], 1];
+          const e = [0, 1, 2, 3].map((row) => at.reduce((sum, n, k) => sum + eye[k * 4 + row] * n, 0));
+          const c = [0, 1, 2, 3].map((row) => e.reduce((sum, n, k) => sum + projection[k * 4 + row] * n, 0));
+          return [(c[0] / c[3]) * 180, (c[1] / c[3]) * 296];
+        };
+        const [ball] = shown(put, BALLS);
+        const [bx, by] = seen(ball);
+        for (const one of rings) {
+          const [rx, ry] = seen(one);
+          expect(Math.hypot(rx - bx, ry - by), `${where}: px between the ball and its rings`).toBeLessThan(1);
+        }
       }
     }
   });

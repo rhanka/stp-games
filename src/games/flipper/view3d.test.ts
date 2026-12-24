@@ -128,16 +128,16 @@ it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as 
     const r = record(view, screens[updates++ % screens.length]);
     const { triangles, still, drawCalls } = r.stats();
     // Every picture counts them, the worst one too: nothing is added by hand.
-    const { discs, bubbles, sparks, balls, lamps } = loose(r);
+    const { discs, bubbles, sparks, balls, rings, lamps } = loose(r);
     if (since >= 8) expect([sparks, bubbles || discs]).toEqual([40, bubbles ? 16 : 8]);
-    seen.balls = Math.max(seen.balls, balls);
+    seen.balls = Math.max(seen.balls, balls + rings);
     seen.lamps = Math.max(seen.lamps, lamps);
     worst.triangles = Math.max(worst.triangles, triangles);
     worst.outside = Math.max(worst.outside, triangles - still);
     worst.drawCalls = Math.max(worst.drawCalls, drawCalls);
     steps.add(told ? 'told' : String(step));
   }, 'calm', last);
-  // Each ball seen through what covers it: two of them, and a third one in the train or under the ram. Where no ramp leaves the floor, the second one rolls down there too.
+  // Each ball has its rings, or its picture under planks: two of them, and a third one in the train or under the ram. Where no ramp leaves the floor, the second one rolls down there too.
   expect(seen.balls).toBeGreaterThanOrEqual(name === 'eighty-days' || name === 'odyssey' ? 6 : name === 'earth-to-moon' ? 3 : 4);
   expect(seen.lamps).toBeGreaterThanOrEqual(8);
   expect([...steps]).toEqual(['0', '1', '2', '3', 'told']);
