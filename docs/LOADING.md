@@ -57,8 +57,9 @@ A game whose options offer several stories or worlds does not download them all:
 `src/games/<id>/parts/<value>.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). The pinball has five: its tables. Chess has one: `only: ['apprendre']` says that a single choice of the option needs a file, the school. The other
 choices come with the game, and that part is asked for when the player chooses it: the first time, it needs a connection.
 `vite.config.ts` keeps the game itself in one file: cut in two by the bundler, because the parts use its kit, it weighed 0.6 kB more.
-Petit Saut has four, its worlds beside the garden, which is in the game. Its `later.ts` holds the same four: they all come by themselves just after
-the game and are kept offline from the start, and a round never waits for more than its own.
+Petit Saut has five, its worlds beside the garden, which is in the game. Its `later.ts` holds the first four: they all come by themselves just after
+the game and are kept offline from the start, and a round never waits for more than its own. That file is nearly full, so `midi` is a part alone, and so will
+be each world after it: asked for when the player chooses it, the first time with a connection, and kept from then on.
 Écris, et hop ! has one, its stories: no option names it, so the page shows no choice, and it comes with the game.
 
 | | First part, the default choice | The others |
@@ -154,8 +155,8 @@ list of their addresses (`theme/pictures.ts`, a script apart), then each `<img>`
 | When | What |
 | --- | --- |
 | After the first display | the picture of the week, the shelf, the boxes near the screen (`loading="lazy"`), in the light of the moment |
-| At the start of a game | its place, the shadows and the three characters: 28 to 42 kB |
-| At the install of the worker | all of them, for both lights, with the rest of the version: 387 kB. The device can change its light without a connection |
+| At the start of a game | its place, the shadows and the three characters: 24 to 35 kB |
+| At the install of the worker | all of them, for both lights, with the rest of the version: 338 kB. The device can change its light without a connection |
 
 They are decoration: `alt=""`, the words are in the page, and a quiet ground stays when a file is missing. They come from the site itself, as files and
 never as `data:` addresses, so the security policy needs no exception (`img-src 'self'`). Their names are given by CSS variables that the script

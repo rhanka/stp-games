@@ -23,7 +23,8 @@ interface Lamp { x: number; radius: number; way: 1 | -1 }
 /** The lamps that a row should have, from its rules: in front of what comes, smaller on a back that goes down. An item also shows one loop further. */
 const wanted = (world: World, index: number): Lamp[] => {
   const row = world.rows[index];
-  if (row.kind === 'meadow') return [];
+  // The shadow of a carpet is seen by itself: it is the darkest thing of a pale row.
+  if (row.kind === 'meadow' || row.trap?.kind === 'shades') return [];
   return row.items.flatMap((item) => [-row.loop, 0, row.loop].map((further) => ({
     x: itemX(row, item, world.time) + further + headingOf(row, world.time) * (item.size / 2 + LAMP.ahead), radius: LAMP.radius * (1 - depthOf(item, world.time)), way: headingOf(row, world.time),
   })));

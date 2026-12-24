@@ -97,8 +97,8 @@ it('keeps the look and the music of the games that have one', () => {
   // One for each world, the garden having that of the game, and a slower one at the calm pace for the three fastest.
   expect(looks['petit-saut'].music).toBe('sautille');
   expect(looks['petit-saut'].musicAt).toEqual({
-    village: 'poudreuse', port: 'abordage', vallee: 'canyon', marche: 'fanfare',
-    'village calme': 'poudreuse-calme', 'port calme': 'abordage-calme', 'vallee calme': 'canyon-calme', 'marche calme': 'fanfare',
+    village: 'poudreuse', port: 'abordage', vallee: 'canyon', marche: 'fanfare', midi: 'rivage',
+    'village calme': 'poudreuse-calme', 'port calme': 'abordage-calme', 'vallee calme': 'canyon-calme', 'marche calme': 'fanfare', 'midi calme': 'rivage',
   });
   expect(looks.course.musicAt).toEqual({ plage: 'rivage', montagne: 'canyon' });
 });

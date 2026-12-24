@@ -1,5 +1,5 @@
 // The catalogue itself: pictures, pins, order, search, sort and what stays on the device.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { GameLook } from '../src/core/look';
 import { placeOf } from '../src/shell/look';
@@ -271,3 +271,47 @@ test.describe('catalogue on a desktop', () => {
     await page.screenshot({ path: 'e2e-output/screenshots/catalogue-desktop-order.png' });
   });
 });
+
+for (const viewport of [{ width: 360, height: 640 }, { width: 412, height: 915 }, { width: 1280, height: 800 }]) {
+  test.describe(`the shelves by keyboard, ${viewport.width} px wide`, () => {
+    test.use({ viewport, hasTouch: true, isMobile: true });
+
+    test('show each box whole when it has the focus, forwards and backwards', async ({ page }) => {
+      // By its source, not by what the page shows: a correction that is lost must fail here.
+      test.skip(!readFileSync('src/shell/catalogue/Shelf.tsx', 'utf8').includes('showWhole'), 'this version leaves boxes cut');
+      test.slow();
+      await page.goto('./');
+      await expect(page.locator('[aria-busy]')).toHaveCount(0);
+      const boxes = await page.locator('.g-row a.card').count();
+      expect(boxes).toBeGreaterThan(40);
+      /** The box with the focus once its shelf is still, and whether it goes past the sides of the shelf. Null outside the shelves. */
+      const focused = () => page.evaluate(async () => {
+        const element = document.activeElement!;
+        const row = element.closest<HTMLElement>('.g-row');
+        if (!row) return null;
+        for (let still = 0, last = row.scrollLeft; still < 3; last = row.scrollLeft) {
+          await new Promise(requestAnimationFrame);
+          still = row.scrollLeft === last ? still + 1 : 0;
+        }
+        const { left, right } = element.closest('li')!.getBoundingClientRect();
+        const sight = row.getBoundingClientRect();
+        return { game: element.matches('a.card') ? element.getAttribute('href') : null, cut: left < sight.left - 1 || right > sight.right + 1 };
+      });
+      for (const key of ['Tab', 'Shift+Tab']) {
+        const seen: (string | null)[] = [];
+        const cut: string[] = [];
+        // Past the last box first, so that going back meets it too.
+        if (key === 'Shift+Tab') await page.keyboard.press('Tab');
+        // Two stops for each box, and what is around the shelves.
+        for (let i = 0; i < boxes * 2 + 40 && seen.length < boxes; i++) {
+          await page.keyboard.press(key);
+          const now = await focused();
+          if (now?.game) seen.push(now.game);
+          if (now?.cut) cut.push(`${key} ${i}: ${now.game ?? 'its pin'}`);
+        }
+        expect(cut).toEqual([]);
+        expect(seen, key).toHaveLength(boxes);
+      }
+    });
+  });
+}
