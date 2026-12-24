@@ -112,6 +112,18 @@ describe.each(['fr', 'en'] as const)('in the language %s', (language) => {
     expect(onFreed).toHaveBeenCalledTimes(1);
   });
 
+  it('counts the time of a request that hangs once, however often the connection blinks', async () => {
+    Object.assign((await import('./connection')).AGAIN, { least: 1000, most: 1000 });
+    const { wait, text } = await setup({ phase: 'coming', held: true });
+    for (let time = 0; time < SILENCE - 1000; time += 1000) {
+      if (time % 5000 === 0) await act(() => { window.dispatchEvent(new Event('online')); });
+      await wait(1000);
+    }
+    expect(text()).toBe(said.loading);
+    await wait(1000);
+    expect(text()).toContain(said.failed);
+  });
+
   it('leaves the focus alone when the player was elsewhere, goes to another round or leaves', async () => {
     const { onFreed, tell, change } = await setup({ phase: 'failed', held: true });
     await tell(null);

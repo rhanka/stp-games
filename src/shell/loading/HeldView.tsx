@@ -37,7 +37,8 @@ function Held({ isFailed, hadFocus, onAsk }: { isFailed: boolean; hadFocus: { cu
     setRequest((number) => number + 1);
     onAsk();
   };
-  const { asked } = useConnection(ask);
+  // A request that hangs goes on when the connection blinks, and so does its time.
+  const { asked } = useConnection(() => (isFailed ? ask() : onAsk()));
   useEffect(() => {
     if (isFailed) return;
     const timer = setTimeout(() => setSilent(request), SILENCE);

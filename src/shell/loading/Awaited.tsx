@@ -22,21 +22,27 @@ export function Awaited({ load, children }: { load(): Promise<unknown>; children
   const { box } = useKeptFocus();
   /** The attempt under way is one that the player has asked for. */
   const byPlayer = useRef(false);
-  const ask = (pressed = false) => {
+  /** Since when the player waits without a word. */
+  const since = useRef(0);
+  /** `follows`: right after an attempt that has failed under a connection that comes and goes. The player has waited since the first one. */
+  const ask = ({ pressed = false, follows = false } = {}) => {
     byPlayer.current = pressed;
-    setState((now) => (now === 'soon' ? now : 'late'));
+    if (!follows) since.current = performance.now();
+    const time = SILENCE - (performance.now() - since.current);
+    setState((now) => (time <= 0 ? 'silent' : now === 'soon' ? now : 'late'));
     clearTimeout(silence.current);
     // An answer that still comes is taken.
-    silence.current = setTimeout(() => setState('silent'), SILENCE);
-    const own = load().then(() => true, (error: unknown) => {
-      console.error(error);
-      return false;
-    }).then((came) => {
+    if (time > 0) silence.current = setTimeout(() => setState('silent'), time);
+    const ended = (came: boolean) => {
       if (work.current !== own || left.current) return came; // another attempt says how it goes
       work.current = null;
       clearTimeout(silence.current);
       if (!came) setState('failed');
       return came;
+    };
+    const own: Promise<boolean> = load().then(() => ended(true), (error: unknown) => {
+      console.error(error);
+      return ended(false);
     });
     work.current = own;
   };
@@ -55,7 +61,7 @@ export function Awaited({ load, children }: { load(): Promise<unknown>; children
     void work.current.then((came) => {
       if (came || left.current || work.current) return;
       begun?.();
-      ask();
+      ask({ follows: true });
     });
   };
   const { asked } = useConnection(follow);
@@ -74,7 +80,7 @@ export function Awaited({ load, children }: { load(): Promise<unknown>; children
             onAgain={() => {
               asked();
               setAgain(true);
-              ask(true);
+              ask({ pressed: true });
             }}
           />
         ) : <p role="status">{state === 'late' && texts.loadingPage}</p>}

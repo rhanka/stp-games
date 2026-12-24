@@ -751,7 +751,7 @@ describe('« Réessayer », when the page is about to ask by itself', () => {
 it('says after 20 s without an answer that a page takes long, with the ways out, and still takes an answer that comes', async () => {
   const { Awaited } = await import('./Awaited');
   const { SILENCE } = await import('../../pwa/library');
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
   try {
     const here = signal(false);
     const answers: { come(): void; fail(): void }[] = [];
@@ -782,18 +782,30 @@ it('says after 20 s without an answer that a page takes long, with the ways out,
     expect(text()).toBe(plain(fr.loadingPage));
     await pass(SILENCE);
     expect(text()).toContain(plain(fr.slowPage));
-    // The connection is back while the last request still hangs: it is followed, then asked for again.
+    // The connection blinks while the last request still hangs, which then fails: another one follows it. The player already knows that it takes long.
     await act(async () => { window.dispatchEvent(new Event('online')); });
-    await pass(1);
+    await pass(1500);
     expect(load).toHaveBeenCalledTimes(2);
     await settle(1, 'fail');
     expect(load).toHaveBeenCalledTimes(3);
-    await pass(SILENCE);
     expect(text()).toContain(plain(fr.slowPage));
-    await settle(2, 'come');
+    // The player asks, and the connection blinks after 8 s: the 20 s go on.
+    await settle(2, 'fail');
+    await press(fr.retry);
+    expect(load).toHaveBeenCalledTimes(4);
+    await pass(8000);
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    await pass(1500);
+    await settle(3, 'fail');
+    expect(load).toHaveBeenCalledTimes(5);
+    await pass(SILENCE - 9501);
+    expect(text()).toBe(plain(fr.loadingPage));
+    await pass(1);
+    expect(text()).toContain(plain(fr.slowPage));
+    await settle(4, 'come');
     expect(text()).toBe('La page est là.');
     await pass(SILENCE);
-    expect(load).toHaveBeenCalledTimes(3);
+    expect(load).toHaveBeenCalledTimes(5);
   } finally {
     vi.useRealTimers();
   }
