@@ -2,7 +2,7 @@ import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
 import { readEarly, readOwn, readPacks, readRest, readScene } from './pack';
-import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCities, findCore, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCities, findCore, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, LIMITS, OWN_LIMITS, packsMeta, PAINTED, transferSize } from './packs';
 import { serviceWorker } from './plugin';
 import { memory, template } from './testSite';
 
@@ -379,22 +379,39 @@ it('keeps the audio engine apart: neither in the page nor among its pictures, wi
   const page = bundle['assets/index-aaaaaaaa.js'];
   const heard: Bundle = {
     ...bundle,
-    'assets/index-aaaaaaaa.js': { ...page, dynamicImports: [...page.dynamicImports!, 'assets/engine-aaaaaaaa.js'] },
-    'assets/engine-aaaaaaaa.js': chunk({ moduleIds: ['C:\\stp-games\\src\\audio\\engine.ts'], imports: ['assets/core-aaaaaaaa.js', 'assets/notes-aaaaaaaa.js'], dynamicImports: ['assets/tune-aaaaaaaa.js'] }),
+    'assets/index-aaaaaaaa.js': { ...page, dynamicImports: [...page.dynamicImports!, 'assets/door-aaaaaaaa.js'] },
+    'assets/door-aaaaaaaa.js': chunk({ moduleIds: ['C:\\stp-games\\src\\audio\\door.ts'], imports: ['assets/core-aaaaaaaa.js', 'assets/notes-aaaaaaaa.js'], dynamicImports: ['assets/tune-aaaaaaaa.js'] }),
     'assets/notes-aaaaaaaa.js': chunk(),
     'assets/tune-aaaaaaaa.js': chunk({ facadeModuleId: '/stp-games/src/audio/worlds/tune.ts', imports: ['assets/notes-aaaaaaaa.js'] }),
   };
-  expect(findSound(heard)).toEqual(['assets/notes-aaaaaaaa.js', 'assets/engine-aaaaaaaa.js']);
+  expect(findSound(heard)).toEqual(['assets/notes-aaaaaaaa.js', 'assets/door-aaaaaaaa.js']);
   expect([...findMusic(heard)]).toEqual([['tune', ['assets/tune-aaaaaaaa.js']]]);
   expect(findMusic(bundle).size).toBe(0);
   for (const name of ['engine', 'tune']) expect(findLater(heard, new Map())).not.toContain(`assets/${name}-aaaaaaaa.js`);
   // A music that the engine already holds would be loaded by every game.
   expect(() => findMusic({ ...heard, 'assets/tune-aaaaaaaa.js': chunk() })).toThrow('is not a music with a file of its own');
-  expect(() => findSound({ ...heard, 'assets/index-aaaaaaaa.js': { ...page, imports: ['assets/engine-aaaaaaaa.js'] } })).toThrow('The page loads the audio engine');
+  expect(() => findSound({ ...heard, 'assets/index-aaaaaaaa.js': { ...page, imports: ['assets/door-aaaaaaaa.js'] } })).toThrow('The page loads the audio engine');
   const check = (size: number) => checkBudgets(1, [], new Map(), new Map([['engine', size]]), [], [], new Map(), ['engine']).replace(/ +/g, ' ');
   expect(check(9000)).toContain('sound 9.0 / 14 kB');
   expect(() => check(LIMITS.sound + 1)).toThrow('sound');
   const played = (size: number) => checkBudgets(1, [], new Map(), new Map([['tune', size]]), [], [], new Map(), [], new Map([['tune', ['tune']]])).replace(/ +/g, ' ');
   expect(played(2000)).toContain('music, tune 2.0 / 2.5 kB');
   expect(() => played(LIMITS.music + 1)).toThrow('music, tune');
+});
+
+it('keeps from the start the parts of a small game that are made of what it shows later, with the file that leads to them', () => {
+  const at = (path: string) => `/home/me/stp-games/src/games/${path}.ts`;
+  const lead = (value: string, imports: string[]) => chunk({ facadeModuleId: at(`c/parts/${value}`), moduleIds: [at(`c/parts/${value}`)], imports });
+  const made: Bundle = {
+    'index.html': { type: 'asset' },
+    'assets/index-aaaaaaaa.js': chunk({ isEntry: true, dynamicImports: ['assets/c-aaaaaaaa.js', 'assets/lead-aaaaaaaa.js', 'assets/alone-aaaaaaaa.js', 'assets/later-aaaaaaaa.js'] }),
+    'assets/c-aaaaaaaa.js': game('c'),
+    'assets/later-aaaaaaaa.js': chunk({ facadeModuleId: at('c/later'), moduleIds: [at('c/later')], imports: ['assets/port-aaaaaaaa.js'] }),
+    'assets/port-aaaaaaaa.js': chunk({ moduleIds: [at('c/worlds/port')] }),
+    'assets/lead-aaaaaaaa.js': lead('port', ['assets/port-aaaaaaaa.js']),
+    'assets/alone-aaaaaaaa.js': lead('seul', []),
+  };
+  const parts = { option: 'monde', only: ['port', 'seul'] };
+  expect(findKept(made, [{ id: 'c', parts }]).sort()).toEqual(['assets/later-aaaaaaaa.js', 'assets/lead-aaaaaaaa.js', 'assets/port-aaaaaaaa.js']);
+  expect(findKept(made, [{ id: 'c', parts, weight: 'large' }])).toEqual([]);
 });

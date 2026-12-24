@@ -26,6 +26,7 @@ import { nameOf, type Texts } from './texts';
 import { createTones, type Tones } from './tones';
 import { drawBar, drawPiece, LABEL, LABEL_LEFT, piecesOf, TITLE } from './pieces';
 import { type createPortraits, drawPad, drawSprite } from './view';
+import { areWorldsMissing } from './worlds/known';
 import type { WorldData } from './worlds/world';
 
 /** Radians per second. */
@@ -312,7 +313,7 @@ export function createChooser({ data, look, texts, store, portraits, layout = UP
       return PAGES[page] === 'hero' ? texts.showing(name, open) : texts.wearing(name, open);
     },
     get hint() {
-      return PAGES[page] === 'path' ? texts.pathHint : texts.chooseHint;
+      return PAGES[page] !== 'path' ? texts.chooseHint : areWorldsMissing() ? texts.worldsMissing : texts.pathHint;
     },
     press(direction) {
       if (direction === 'left' || direction === 'right') move(direction === 'left' ? -1 : 1);

@@ -2,9 +2,9 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Action } from '../../core/contract';
 import { advance, createTestContext, press } from '../../core/testing';
-import module from './index';
 import { progress } from './progress';
 import type { World } from './rules';
+import { module } from './testing';
 import * as rules from './rules';
 
 const STEP = 1 / 60;
