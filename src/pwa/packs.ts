@@ -233,6 +233,17 @@ export function findLaters(bundle: Bundle, ids: Iterable<string>): Map<string, s
   return found;
 }
 
+/**
+ * What the device keeps from the start for the small games, beside the games themselves: what they show later, and each part that is made of it. The
+ * bundler gives such a part a file of its own that only leads to the shared one: without it, the part cannot be opened offline.
+ */
+export function findKept(bundle: Bundle, games: readonly GameWeight[]): string[] {
+  const small = games.filter(({ weight }) => weight !== 'large');
+  const shown = new Set([...findLaters(bundle, small.map(({ id }) => id)).values()].flat());
+  const made = [...findParts(bundle, small).values()].filter((files) => files.some((name) => shown.has(name)));
+  return [...new Set([...shown, ...made.flat()])];
+}
+
 const KB = 1000;
 /**
  * Limits in bytes, as transferred. A game above `light` says that it is `large`, a visible line of its code, or has its limit in OWN_LIMITS.

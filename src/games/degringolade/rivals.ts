@@ -14,9 +14,9 @@ export function createMind(seed: number, skill: number): Mind {
   return { dice, skill: clamp(skill + (roll(dice) - 0.5) * 0.3, 0, 1), lane: (roll(dice) - 0.5) * 1.4, until: 0, pull: 0, slide: false, goal: 1, wait: 1, rev: roll(dice) };
 }
 
-/** 4 % at most, by the gap with the first person: nobody is waited for in plain sight. */
+/** 4 % at most, by the gap with the first person: nobody is waited for in plain sight. Out of sight, those ahead wait a little more: nobody races alone. */
 export const paceOf = ({ skill }: Mind, kart: Kart, person: Kart | null, pace: number): number =>
-  pace + 0.035 * skill + (person ? clamp((person.s - kart.s) * 0.0005, -0.04, 0.04) : 0);
+  pace + 0.035 * skill + (person ? clamp((person.s - kart.s) * 0.0005, -0.04, 0.04) - clamp((kart.s - person.s - 45) * 0.002, 0, 0.16) : 0);
 
 const command: Command = { pull: 0, slide: false, use: false, held: false };
 
@@ -65,7 +65,18 @@ export function think(race: Race, track: Track, seat: number): Command {
     const far = other.s - kart.s;
     if (other !== kart && far > 1 && far < 9 && Math.abs(other.d - goal) < 2 && other.vs < kart.vs + 1) goal = other.d + (other.d > goal ? -2.4 : 2.4);
   }
-  goal = clamp(goal, -half, half);
+  // Where the road is in two: the good ones jump when they are fast enough, and nobody changes his mind at the last moment.
+  let [low, high] = [-half, half];
+  const { fork } = track;
+  if (fork) {
+    const far = wrap(track, fork.s + fork.water[0] + fork.water[1] - at);
+    if (far < 120) {
+      const jumps = far < 58 ? kart.d > fork.from : kart.vs > LEVELS[race.level].top * 0.8 && skill > 0.32 + 0.14 * ((seat + Math.floor(kart.s / track.length)) % 3);
+      if (jumps) low = fork.from + 2.4;
+      else high = fork.from - 1.4;
+    }
+  }
+  goal = clamp(goal, low, high);
 
   // The curve that brings it there, then the thumb that asks for it.
   const way = kart.vd / speed;
