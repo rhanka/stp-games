@@ -125,7 +125,14 @@ test('a release is signed only after every part of its browser check, or a proof
     ['publish', '[build, proof, attest]', "${{ !cancelled() && needs.build.result == 'success' && needs.attest.result == 'success' }}"],
     ['sign-again', undefined, "github.repository == 'rhanka/stp-games' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.sign_again"],
   ]);
-  expect(conditions[0][2]).toMatch(/ && !inputs\.sign_again$/); // either a release or a signature, never both
+  // Either a release or a signature, never both. Always by hand and on main, as docs/RELEASE.md says: no tag starts it, and none is accepted.
+  expect(conditions[0][2]).toBe("github.repository == 'rhanka/stp-games' && github.ref == 'refs/heads/main' && !inputs.sign_again");
+  expect(/^on:\n((?: .*\n)+)/m.exec(release)![1]).toMatch(/^ {2}workflow_dispatch:\n(?: {4}.*\n)+$/);
+  const verified = readFileSync(join(directory, '../../docs/RELEASE.md'), 'utf8');
+  for (const text of [release, verified]) {
+    expect(text.match(/release\\\.yml@\S*/g)!.map((end) => end.slice(13, -2))).toEqual(['refs/heads/main']);
+    expect(text).not.toContain('tags/v[');
+  }
   expect(release).not.toContain('continue-on-error');
 });
 
@@ -256,7 +263,7 @@ esac
     expect(again).not.toThrow();
     const calls = readFileSync(join(directory, 'called'), 'utf8').trim().split('\n');
     const proves = (version: string, file: string) => [`api repos/owner/name/commits/tags/v${version} --jq .sha`, `attestation verify ${file} --repo owner/name --source-digest ${commit} --deny-self-hosted-runners `
-      + `--cert-identity-regex ^https://github\\.com/owner/name/\\.github/workflows/release\\.yml@refs/(heads/main|tags/v${version})$`];
+      + `--cert-identity-regex ^https://github\\.com/owner/name/\\.github/workflows/release\\.yml@refs/heads/main$`];
     const reads = (version: string) => [`release download v${version} --repo owner/name --pattern stp-games-${version}.manifest.json --dir later`, ...proves(version, `later/stp-games-${version}.manifest.json`)];
     expect(calls).toEqual([
       'release download v1.2.3 --repo owner/name --dir release', ...proves('1.2.3', manifest), ...proves('1.2.3', archive),
@@ -285,6 +292,9 @@ esac
     expect(() => again({ REFUSED: 'later/stp-games-1.2.4.manifest.json' }), 'a list that is not signed').toThrow();
     expect(() => again({ ALONE: 'true' }), 'both inputs').toThrow();
     for (const list of ['', LIST.replace('v1.2.3', 'v1.2.5'), LIST.replace('v1.2.4', 'nightly'), `null v1.3.0\n${LIST}`]) expect(() => again({}, none, {}, list), list).toThrow();
+    // Nobody knows which one came first in the same second: it refuses too.
+    expect(() => again({}, none, { '1.3.0': '{"alone":true}' }, `2026-12-24T09:00:00Z v1.3.0\n${LIST}`), 'the same second').toThrow();
+    expect(() => again({}, none, { '1.3.0': '{}' }, `2026-12-24T09:00:00Z v1.3.0\n${LIST}`)).not.toThrow();
     // The version that corrects can be signed again itself, and one from before it does not count.
     expect(() => again({}, none, { '9.9.9': '{"alone":true}' })).not.toThrow();
     expect(() => again({}, (published) => {

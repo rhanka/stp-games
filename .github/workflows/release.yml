@@ -3,9 +3,8 @@ name: Release
 run-name: ${{ inputs.sign_again && format('Sign {0} again', inputs.sign_again) || 'Release' }}
 
 # Publishes one GitHub release per version, or signs a published one again. How to use and verify it: docs/RELEASE.md.
+# By hand, on main: the site accepts no signature made from anywhere else.
 on:
-  push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
     inputs:
       sign_again:
@@ -30,7 +29,7 @@ defaults:
 jobs:
   build:
     # Never from a fork. A manual run can be started from any branch, but only main is released.
-    if: github.repository == 'rhanka/stp-games' && (github.event_name == 'push' || github.ref == 'refs/heads/main') && !inputs.sign_again
+    if: github.repository == 'rhanka/stp-games' && github.ref == 'refs/heads/main' && !inputs.sign_again
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -57,9 +56,6 @@ jobs:
           [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'The version of package.json is not of the form 1.2.3'
           tag="v$version"
           commit=$(git rev-parse HEAD)
-          if [[ $GITHUB_REF == refs/tags/* && $GITHUB_REF != "refs/tags/$tag" ]]; then
-            fail "The tag does not match the version of package.json, $version"
-          fi
           git merge-base --is-ancestor "$commit" origin/main || fail 'This commit is not on main'
           if git rev-parse --quiet --verify "refs/tags/$tag" && [[ $(git rev-parse "refs/tags/$tag^{commit}") != "$commit" ]]; then
             fail "The tag $tag already exists on another commit: give package.json a new unused number"
@@ -380,7 +376,7 @@ jobs:
             commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/v$1" --jq .sha)
             [[ $commit =~ ^[0-9a-f]{40}$ ]] || fail "No commit for the tag v$1"
             gh attestation verify "$2" --repo "$GITHUB_REPOSITORY" --source-digest "$commit" --deny-self-hosted-runners \
-              --cert-identity-regex "^https://github\.com/$GITHUB_REPOSITORY/\.github/workflows/release\.yml@refs/(heads/main|tags/v$1)$"
+              --cert-identity-regex "^https://github\.com/$GITHUB_REPOSITORY/\.github/workflows/release\.yml@refs/heads/main$"
           }
           [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'The version is not of the form 1.2.3'
           [[ $ALONE != true ]] || fail 'A signature changes no file: only a new version can be alone'

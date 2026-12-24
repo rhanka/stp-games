@@ -24,7 +24,7 @@ export interface Repository {
 /**
  * The last published version whose own release checked it, by its date: the numbers went back from 0.24.5 to 0.2.1. The games that have
  * not changed since then were played for it, or for a version before it, in the same way.
- * A release made by hand proves nothing, so it is passed over. Neither does a run that only signs a version again.
+ * A release made by hand proves nothing, so it is passed over. Neither does a run that only signs a version again, or that has no title.
  */
 export function lastPublished(releases: readonly Release[], repository: Repository): { tag: string; commit: string } | null {
   const dated = releases.filter(({ published_at: date }) => date !== null && !Number.isNaN(Date.parse(date)));
@@ -34,8 +34,8 @@ export function lastPublished(releases: readonly Release[], repository: Reposito
     const commit = repository.commitOf(tag);
     if (!commit || !repository.isBefore(commit)) continue;
     const checked = repository.runs(commit).some((run) => run.head_sha === commit && run.path === '.github/workflows/release.yml' && run.conclusion === 'success'
-      && !run.display_title?.startsWith('Sign ') && run.repository.full_name === repository.name && run.head_repository?.full_name === repository.name
-      && ((run.event === 'workflow_dispatch' && run.head_branch === 'main') || (run.event === 'push' && run.head_branch === tag)));
+      && run.display_title === 'Release' && run.repository.full_name === repository.name && run.head_repository?.full_name === repository.name
+      && run.event === 'workflow_dispatch' && run.head_branch === 'main');
     if (checked) return { tag, commit };
   }
   return null;

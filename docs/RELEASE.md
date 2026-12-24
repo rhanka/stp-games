@@ -16,7 +16,7 @@ A small delivery is one game, one pull request, one release. The merge into `mai
 2. On the same branch, run `npm version 0.2.9 --no-git-tag-version`, with a new unused number, and write the three lines of `docs/releases/0.2.9.md`, below.
 3. Run `npm run check`, then open the pull request. The browser plays this game and the witness only. Merge it when `check` and `browser` are green: `browser` waits for the unit tests too.
 4. Merge with a merge commit, never a squash or a rebase: the release finds the run of the pull request through the second parent of the merge.
-5. At once, in Actions, run **Release** on `main`: it creates the tag. `gh workflow run release.yml --ref main` does the same. Never push the tag: the site only accepts a signature made from `main`, and would refuse that version.
+5. At once, in Actions, run **Release** on `main`: it creates the tag. `gh workflow run release.yml --ref main` does the same. Never push the tag: it starts nothing, and only a signature made from `main` is accepted.
 6. The host verifies the release and serves it, at <https://games.sent-tech.ca>, then looks at what the second line asks to see.
 
 Numbers are 0.2.z from 0.2.1 on, after a series that went up to 0.24.5: the newest version is the one with the latest date, never the highest number. The second number changes only for a true evolution of the site.
@@ -125,7 +125,7 @@ Use a recent GitHub CLI, signed in or with `GH_TOKEN`. Some Linux packages, such
   COMMIT=$(gh api "repos/rhanka/stp-games/commits/v$VERSION" --jq .sha)
   for FILE in "stp-games-$VERSION.tar.gz" "stp-games-$VERSION.manifest.json"; do
     gh attestation verify "$FILE" --repo rhanka/stp-games \
-      --cert-identity-regex '^https://github\.com/rhanka/stp-games/\.github/workflows/release\.yml@refs/(heads/main|tags/v[0-9]+\.[0-9]+\.[0-9]+)$' \
+      --cert-identity-regex '^https://github\.com/rhanka/stp-games/\.github/workflows/release\.yml@refs/heads/main$' \
       --source-digest "$COMMIT" --deny-self-hosted-runners
   done
   echo "Verified: $PWD"
@@ -133,7 +133,7 @@ Use a recent GitHub CLI, signed in or with `GH_TOKEN`. Some Linux packages, such
 ```
 
 The snippet stops at the first failure: use the files only if it ends with `Verified:`. It needs a new directory, so delete the
-one of a failed attempt before you try again. The sums only detect a damaged download; the attestation proves the origin: this workflow, this commit.
+one of a failed attempt before you try again. The sums only detect a damaged download; the attestation proves the origin: this workflow, on `main`, this commit.
 
 ## Sign a version again
 
@@ -148,6 +148,8 @@ GitHub keeps both signatures, so a program that looks at the date must take the 
 
 A new date would let the site take an old version with a known fault again. So the job also reads the signed list of every version published after this one, by date, and refuses when one of them has `"alone": true`. A list that is missing, cannot be
 read or is not signed refuses too. It cannot see a release that someone has deleted: never delete one.
+A draft, or a release whose tag is not of the form `v1.2.3`, refuses every signature: publish that draft, or remove the draft or the odd release, then start again.
+`sign_again` with `alone=true` is refused as well: a signature changes no file, so only a new version can be a correction of security.
 
 ## Which version is on a device
 
@@ -185,7 +187,7 @@ your domain allows. Installed players get a changed header with the next version
 
 ## Roll back
 
-- **Host**: verify and serve the previous version again. Browsers install it as an ordinary update. A version from before the separate loading of the
+- **Host**: verify and serve the previous version again, but never one from before a [correction of security](#a-correction-of-security) (`"alone": true` in its manifest): publish a new version then. Browsers install it as an ordinary update. A version from before the separate loading of the
   games deletes the large games of the device, never the results.
 - **Repository**: revert on `main` and publish a new version. Never move a tag or replace a file of a release.
 - If the service worker itself is the problem, see `RETIRED` in [`src/pwa/sw.js`](../src/pwa/sw.js). Never remove `sw.js`.
