@@ -223,6 +223,7 @@ export function drawSignal(r3: Renderer3D, { globe, bulb }: { globe: number; bul
   if (globe && bulb < 1) {
     r3.push();
     r3.translate(0, bulb * 1.2, 0);
+    r3.scale(1.6);
     r3.mesh(its.thread, 0, 0.06, 0, PAINT.brass);
     r3.material('steel');
     r3.mesh(its.wire, 0, 0.3, 0, PAINT.steel);
@@ -242,7 +243,7 @@ export function drawSignal(r3: Renderer3D, { globe, bulb }: { globe: number; bul
   // The year, on a small plate that leans at the back.
   r3.push();
   r3.rotateY(Math.PI);
-  r3.translate(0, 0.5, 0.86);
+  r3.translate(0, 0.45, 0.92);
   r3.rotateX(-0.95);
   r3.material('brass');
   r3.mesh(its.small, 0, 0, 0, PAINT.brass);

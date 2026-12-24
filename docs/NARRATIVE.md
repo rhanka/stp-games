@@ -210,6 +210,7 @@ interface Staging {
   page?: string[];                // places left by their own step only, and not entered again; or the first page of the end, whose texts then come later
   rest?: { scene: string; text: Text }; // a good moment for a break
   moves?: Record<string, Move>;   // what the hand does, by step
+  benches?: Record<string, BenchThing[]>; // things under a lamp, by place: see "The bench"
 }
 ```
 
@@ -236,6 +237,18 @@ A move without these members is played with the plain control: one button. So a 
 keyboard, and has no price. After a thing is brought, only a mechanism to turn.
 
 Two steps can share one place of a picture, the same object in `spots`: the last one that is open is shown.
+
+### The bench
+
+`play.benches` turns a place into a bench: a few things lie under a lamp, and the player turns them, opens them and puts a part of one on another. What the hand does there is **not a new
+mechanism: each part is a step of the place**, with its `needs`, its `uses` and its hints. So the proof, the clock, the bag, the help and the saved rounds know nothing of 3D.
+
+A thing says what is seen on its five faces (front, right side, back, left side, top) in words that follow the facts, and `on` says on which face each step is. A step with `until` leaves
+the face once it is done and that other step too: a screw, a cover. Without it, it stays to be read again. A step never leaves before it is done, so nothing can be missed.
+
+A title gives the shapes: `bench: benchOf({ place: () => import('./benches/chapter') })` in its gestures, one file for each chapter, loaded when its bench opens. `BenchLook` (src/bench/bench.ts) has the size of
+each thing, the point where each step is touched, and `places`, the state of the parts read from the facts. When 3D does not start, src/bench/flat.ts draws the same things as still pictures;
+when their file does not come, the words and the buttons are enough to play. Arrows turn the thing when it has the keyboard.
 
 ### The weathers
 
