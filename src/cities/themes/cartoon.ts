@@ -1,6 +1,6 @@
 /** Noon, high colours, everything round and large. */
-import { ballLamp, folk, puffs, trees, tube } from './bricksDay';
-import { flags } from './bricksTown';
+import { ballLamp, folk, puffs, tube } from './bricksDay';
+import { flags, trees } from './bricksFlags';
 import { hex, paints } from '../mason';
 import type { Theme } from '../theme';
 

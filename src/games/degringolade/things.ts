@@ -4,7 +4,7 @@ import {
   type Body, type BodyId, type GadgetId, giveBoost, type Kart, KARTS, LEVELS, MOST_NUTS, type Mover, note, type Race,
 } from './state';
 import { isCovered, under } from './powers';
-import { between, groundAt, read, sideAt, type Track, wrap } from './track';
+import { groundAt, read, sideAt, type Track, wrap } from './track';
 
 export const GRAVITY = 30;
 /** kg, radius, share of the speed given back by a side, seconds of life. */
@@ -227,10 +227,6 @@ export function stepBodies(race: Race, track: Track): void {
 function move(track: Track, body: Body): void {
   body.age += DT;
   const at = wrap(track, body.s);
-  if (track.throws && between(at, track.throws[0], track.throws[1])) {
-    body.age = 1e9;
-    return;
-  }
   const bend = read(track.bend, at);
   if (body.kind === 'matelas') body.vs -= body.vs * Math.min(1, 2.5 * DT);
   else if (body.kind === 'pneu') body.vd += (bend * body.vs * body.vs * 0.82) * DT; // it follows the road, not well

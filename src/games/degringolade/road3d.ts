@@ -23,7 +23,6 @@ export interface RoadPaints {
 /** Metres of a step of the road. */
 const STEP = 3;
 const WHITE = paint(0xdfe4ff, 'matte', 0.55);
-const RAIL = 40;
 
 /** Whether there is a ramp from `s` to `long` metres after it: the race draws the road there. */
 export const rampAt = (track: Track, s: number, long: number): boolean =>
@@ -36,14 +35,11 @@ const point = (track: Track): Point => (s, d, y) => {
   placeAt(place, track, s, d, y);
   return [place.x, place.y, place.z];
 };
-/** The hole of the road, where something has thrown everybody in the sky. */
-const flies = (track: Track, s: number) => track.throws !== null && between(wrap(track, s), wrap(track, track.throws[0] + RAIL), track.throws[1] - 6);
 
 /** `over`: only what lies on a road that somebody else has drawn. */
 function road(over: boolean, solid: Solid, INK: RoadPaints, track: Track, at: Point, from: number, to: number): void {
   const under = (s: number): Vec3 => at(s, 0, -500);
   for (let s = from; s < to; s += STEP) {
-    if (flies(track, s) && flies(track, s + STEP)) continue;
     // A ramp ends on a step: the face before it stops just under it.
     let end = Math.min(s + STEP, to);
     if (roadAt(track, end - 0.01) - roadAt(track, end) > 0.9) end -= 0.01;
@@ -54,7 +50,7 @@ function road(over: boolean, solid: Solid, INK: RoadPaints, track: Track, at: Po
     if (track.pads.length && s < STEP) for (let i = 0; i < 12; i++) { // the finish line
       const w = halfA / 6;
       strip(i % 2 ? WHITE : INK.board, -halfA + i * w, -halfA + (i + 1) * w);
-    } else if (steep && !flies(track, s)) {
+    } else if (steep) {
       strip(Math.floor(s / STEP) % 2 ? INK.accent : INK.board, -halfA, halfA, -halfB, halfB);
     } else if (!over) {
       const dash = Math.floor(s / STEP) % 3 === 0;

@@ -17,7 +17,6 @@ const part: Part = {
   circuit: {
     id: 'plage',
     knots: BEACH.knots,
-    published: true,
     line: 0,
     ramps: [],
     fork: { at: (BEACH_GAP.from - 2 - RAMP.long) / LAP, ...RAMP, from: BEACH_GAP.right, water: [RAMP.long + 2, BEACH_GAP.to - BEACH_GAP.from], back: -4.4 },

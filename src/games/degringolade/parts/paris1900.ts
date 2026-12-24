@@ -13,7 +13,6 @@ const part: Part = {
   circuit: {
     id: 'paris1900',
     knots: PARIS_BACK.knots,
-    published: true,
     line: 1180,
     ramps: [{ at: 570 / LAP, long: 22, up: 3.6 }, { at: 1330 / LAP, long: 12, up: 1.9 }],
     cuts: [],

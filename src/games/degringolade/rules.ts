@@ -7,10 +7,10 @@ import { clamp, createDice, DT, roll, sign } from './maths';
 import { ENERGY, isReady, under, usePower } from './powers';
 import { createMind, paceOf, think } from './rivals';
 import {
-  BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, LOST, note, NUT, type PilotId, type Race, REV, stageOf, THROWN, TURN,
+  BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, LOST, note, NUT, type PilotId, type Race, REV, stageOf, TURN,
 } from './state';
 import { GRAVITY, stepBodies, stepBoxes, stepContacts, useGadget } from './things';
-import { between, type CircuitId, groundAt, isWater, liftAt, PAD, sideAt, soilAt, type Track, VERGE, wrap } from './track';
+import { type CircuitId, groundAt, isWater, liftAt, PAD, sideAt, soilAt, type Track, VERGE, wrap } from './track';
 
 export interface RaceInit {
   circuit: CircuitId;
@@ -112,10 +112,6 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
     return;
   }
   const at = wrap(track, kart.s);
-  if (track.throws && between(at, track.throws[0], track.throws[1])) {
-    fly(race, track, seat, command);
-    return;
-  }
   const i = Math.floor(at);
   const bend = track.bend[i];
   const loose = kart.stun > 0;
@@ -290,40 +286,6 @@ function swim(race: Race, track: Track, seat: number): void {
   kart.vs = LEVELS[race.level].top * 0.5;
   kart.helped = LOST.help;
   note(race, 'back', seat);
-}
-
-/** Between the two ends of the catapult, nobody has weight: the line is the way. */
-function fly(race: Race, track: Track, seat: number, command: Command): void {
-  const kart = race.karts[seat];
-  const [from, to] = track.throws!;
-  if (kart.trick === 0 && !kart.air) {
-    kart.air = true;
-    kart.slide = kart.charge = kart.boost = kart.stun = 0;
-    kart.turned = 0;
-    note(race, 'throw', seat);
-  }
-  const pull = clamp(command.pull / 100, -1, 1);
-  kart.vs += (THROWN - kart.vs) * Math.min(1, 5 * DT);
-  kart.vd += (clamp(pull * 11 - kart.d * 0.8, -12, 12) - kart.vd) * Math.min(1, 6 * DT);
-  kart.s += kart.vs * DT;
-  kart.d = clamp(kart.d + kart.vd * DT, -6, 6);
-  kart.y = 0;
-  kart.vy = 0;
-  if (!command.slide) kart.spent = false;
-  else if (!kart.spent && kart.trick === 0) {
-    kart.trick = sign(pull) || 1;
-    kart.spent = true;
-    note(race, 'trick', seat);
-  }
-  if (kart.trick !== 0) kart.turned = Math.min(1, kart.turned + DT / FIGURE);
-  const at = wrap(track, kart.s);
-  if (between(at, from, to)) return;
-  kart.air = false;
-  const top = LEVELS[race.level].top;
-  kart.vs = top * 1.25;
-  giveBoost(race, seat, kart.turned > 0.75 ? 'can' : 'throw');
-  kart.trick = kart.turned = 0;
-  note(race, 'thrown', seat);
 }
 
 function letGo(race: Race, seat: number): void {

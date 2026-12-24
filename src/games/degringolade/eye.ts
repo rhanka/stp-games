@@ -73,7 +73,6 @@ export function followKart(eye: Eye, track: Track, kart: Kart, events: readonly 
     if (who !== seat) continue;
     if (type === 'hit') eye.shake = 1;
     else if (type === 'land' || type === 'wall') eye.shake = Math.max(eye.shake, Math.min(0.8, amount / 14));
-    else if (type === 'thrown') eye.shake = 0.7;
   }
   eye.clock += dt;
 }
