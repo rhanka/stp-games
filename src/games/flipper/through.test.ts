@@ -138,8 +138,8 @@ describe.each(tables)('%s', (_name, table) => {
   });
 });
 
-/** In front of an arc, and not at its very end. */
+/** In front of an arc, up to its ends. */
 function facing({ cx, cz, r, sx, sz, ex, ez }: { cx: number; cz: number; r: number; sx: number; sz: number; ex: number; ez: number }, { x, z }: Ball) {
   const [nx, nz] = [x - cx, z - cz];
-  return sx * nz - sz * nx <= -0.4 * r && ex * nz - ez * nx >= 0.4 * r;
+  return sx * nz - sz * nx <= 0 && ex * nz - ez * nx >= 0;
 }
