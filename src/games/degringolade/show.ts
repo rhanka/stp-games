@@ -500,18 +500,6 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
   wind(r3, track, mine, clock, !show.part.lamps);
 }
 
-/** Whom one raced last time. */
-export function drawGhost(r3: Renderer3D, track: Track, mark: { readonly s: number; readonly d: number; readonly y: number }, own: Kart, ghost: (r3: Renderer3D) => void): void {
-  const gap = mark.s - own.s;
-  if (gap < 1.5 || gap > 160) return;
-  r3.push();
-  stand(r3, track, mark.s, mark.d, mark.y);
-  r3.rotateX(Math.atan(read(track.slope, mark.s)));
-  r3.scale(SIZE);
-  ghost(r3);
-  r3.pop();
-}
-
 /** Lines of air, only when one goes faster than usual: low and short, along both edges of the road, none on the sky. */
 function wind(r3: Renderer3D, track: Track, kart: Kart, clock: number, day: boolean): void {
   const force = kart.boost > 0 ? clamp(kart.boost * 3, 0, 1) : 0;

@@ -111,10 +111,14 @@ export function drawButtons(r: Renderer, texts: Texts, { buttons, shown }: Wheel
     r.circle(x, y, radius, DISC);
     r.circle(x, y, radius, color, { stroke: 2 });
   };
-  for (const [button, side] of [[left, -1], [right, 1]] as const) if (button) {
+  const arrow = (button: Button, side: number) => {
     const { x, y } = button;
     round(button, WHITE);
     r.poly([x + side * 14, y, x - side * 9, y - 15, x - side * 9, y + 15], WHITE);
+  };
+  if (left && right) {
+    arrow(left, -1);
+    arrow(right, 1);
   }
   if (kart.gadget) {
     round(use, CORAL);

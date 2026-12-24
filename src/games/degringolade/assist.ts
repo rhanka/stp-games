@@ -18,5 +18,7 @@ export function assist(command: Command, kart: Kart, track: Track): void {
   // Where it will be across the road if nothing changes.
   const there = kart.d + kart.vd * HELP.ahead + 0.5 * (kart.curve - read(track.bend, at)) * (kart.vs * HELP.ahead) ** 2;
   const share = clamp((Math.abs(there) / half - HELP.free) / (1.15 - HELP.free), 0, 1) * (kart.slide === 0 ? HELP.most : HELP.slide);
-  command.pull = Math.round(command.pull * (1 - share) - sign(there) * 100 * share);
+  const held = Math.round(command.pull * (1 - share) - sign(there) * 100 * share);
+  // It softens what the thumb asks, down to nothing, and never turns it round. A wheel that nobody holds is brought back.
+  command.pull = Math.abs(command.pull) >= 10 && held * command.pull < 0 ? 0 : held;
 }

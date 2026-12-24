@@ -12,9 +12,12 @@ export interface Texts {
   rules: Words[];
   options: { circuit: string; level: string; laps: string; pilot: string; kart: string; side: string; drive: string; help: string };
   drives: Record<'pouce' | 'boutons' | 'expert', string>;
-  /** What the last one asks for: the help of the race is that of the first one. */
-  expert: string;
+  /** What each one asks for. */
+  ways: Record<'pouce' | 'boutons' | 'expert', string>;
   helps: Record<'oui' | 'non', string>;
+  /** Where the help is, and where it is not. */
+  where: Record<'oui' | 'non', string>;
+  alone: Record<'fou', string>;
   sides: Record<'droite' | 'gauche', string>;
   circuits: Record<'paris' | 'plage' | 'jungle' | 'paris1900' | 'cartoon' | 'today', string>;
   levels: Record<Level, string>;
@@ -39,8 +42,8 @@ export interface Texts {
   hints: { start: Words; steer: Words; slide: Words; release: Words; gadget: Words; trick: Words; power: Words; fork: Words };
   tutorial: { steer: Words; slide: Words; release: Words; gadget: Words };
   /** On the podium. */
-  record: string;
-  best(time: string): string;
+  record(helped: boolean): string;
+  best(time: string, helped: boolean): string;
   before(time: string): string;
   /** When the device lets nothing be written. */
   unkept: string;
@@ -60,8 +63,8 @@ const fr: Texts = {
   summary: 'Des bolides dans Paris la nuit, aujourd’hui, en 1900 ou en dessin animé, au bord de la mer ou dans la jungle : glisse, lâche au bon moment et passe devant.',
   learning: 'On apprend à regarder loin devant, à choisir sa ligne et à sentir le bon moment.',
   rules: [
-    'Ton bolide accélère tout seul. Pose le pouce et tire du côté où tu veux aller.',
-    ['Dans un virage, tiens Glisse avec l’autre pouce, puis lâche : tu es lancé. D’un seul pouce : tape deux fois et garde-le posé, puis lève-le.', 'Au clavier : les flèches tournent, Espace tenu fait glisser. Lâche Espace : tu es lancé.'],
+    'Ton bolide accélère tout seul. Pose le pouce et tire du côté où tu veux aller. Un geste vif et court tourne un peu.',
+    ['Dans un virage, tiens Glisse avec l’autre pouce, puis lâche : tu es lancé. D’un seul pouce : tape deux fois et garde-le posé, puis lève-le. Toucher Glisse un instant fait une petite glissade.', 'Au clavier : les flèches tournent, Espace tenu fait glisser. Lâche Espace : tu es lancé.'],
     'Plus la glissade est longue, plus elle lance : les étincelles passent du bleu au vert, puis au rose.',
     ['Les cubes donnent un gadget : touche son bouton, ou pousse vite ton pouce vers le haut sans le lever.', 'Les cubes donnent un gadget : la touche X le lance.'],
     'En l’air, demande une glissade : une figure réussie te relance à l’arrivée.',
@@ -70,13 +73,15 @@ const fr: Texts = {
     'Chaque glissade remplit le pouvoir de ton pilote. Quand il est prêt, son bouton s’allume.',
     'Un parapluie ouvert arrête un coup, même celui d’un pouvoir. Les autres t’attendent un peu, et la chance aide les derniers.',
     'Celui qui part juste devant toi est ton rival. De temps en temps, il te ferme la porte une seconde : passe de l’autre côté.',
-    'Ton meilleur temps est gardé : la prochaine fois, tu cours contre ton fantôme.',
+    'Ton meilleur temps est gardé, avec aide et sans aide à part : la prochaine fois, tu cours contre ton fantôme.',
     'Au départ, pose le pouce juste avant le feu vert pour partir plus vite. La course fait trois tours, ou un seul.',
   ],
   options: { circuit: 'Circuit', level: 'Vitesse', laps: 'Course', pilot: 'Pilote', kart: 'Bolide', side: 'Boutons', drive: 'Conduite', help: 'Aide' },
   drives: { pouce: 'Pouce', boutons: 'Deux boutons', expert: 'Expert' },
-  expert: 'Un seul pouce fait tout : tire loin pour glisser, reviens au milieu pour lâcher.',
-  helps: { oui: 'Tient la route', non: 'Sans aide' },
+  ways: { pouce: 'Un pouce tourne, l’autre tient Glisse.', boutons: 'Deux boutons sous un pouce, Glisse sous l’autre.', expert: 'Un seul pouce fait tout : tire loin pour glisser, reviens au milieu pour lâcher.' },
+  helps: { oui: 'Avec aide', non: 'Sans aide' },
+  where: { oui: 'Elle adoucit tes écarts près du bord, à Rapide et à Très rapide. Folle n’a pas d’aide.', non: 'Tes temps sans aide sont gardés à part.' },
+  alone: { fou: 'Sans aide : tu tiens la route tout seul.' },
   sides: { droite: 'À droite', gauche: 'À gauche' },
   circuits: { paris: 'Paris', plage: 'La plage', jungle: 'La jungle', paris1900: 'Paris 1900', cartoon: 'Paris en dessin animé', today: 'Paris aujourd’hui' },
   levels: { nuit: 'Rapide', normal: 'Très rapide', fou: 'Folle' },
@@ -116,11 +121,11 @@ const fr: Texts = {
   tutorial: {
     steer: ['Pose le pouce et tire à gauche ou à droite.', 'Tourne avec les flèches gauche et droite.'],
     slide: ['Dans un virage, tiens le bouton Glisse.', 'Dans un virage, tiens Espace avec une flèche : ça glisse.'],
-    release: ['Lâche Glisse : tu es lancé !', 'Glisse, puis lâche Espace : tu es lancé !'],
+    release: ['Tiens Glisse, puis lâche : tu es lancé !', 'Glisse, puis lâche Espace : tu es lancé !'],
     gadget: ['Tu as un gadget : touche son bouton.', 'Tu as un gadget : lance-le avec la touche X.'],
   },
-  record: 'Nouveau record !',
-  best: (time) => `Ton record : ${time}`,
+  record: (helped) => `Record ${helped ? 'avec' : 'sans'} aide !`,
+  best: (time, helped) => `Record ${helped ? 'avec' : 'sans'} aide : ${time}`,
   before: (time) => `Ancienne course : ${time}`,
   unkept: 'Ce temps ne peut pas être gardé ici.',
   rival: (name) => `${name} te défie !`,
@@ -136,8 +141,8 @@ const en: Texts = {
   summary: 'Racers through Paris at night, today, in 1900 or as a cartoon, along the sea or through the jungle: slide, let go at the right moment and get ahead.',
   learning: 'You learn to look far ahead, to choose your line and to feel the right moment.',
   rules: [
-    'Your racer speeds up by itself. Put your thumb down and pull to the side you want to go.',
-    ['In a bend, hold Slide with the other thumb, then let go: off you go. With one thumb: tap twice and keep it down, then lift it.', 'On a keyboard: the arrows steer, hold Space to slide. Let go of Space: off you go.'],
+    'Your racer speeds up by itself. Put your thumb down and pull to the side you want to go. A quick short swipe turns a little.',
+    ['In a bend, hold Slide with the other thumb, then let go: off you go. With one thumb: tap twice and keep it down, then lift it. A short touch on Slide gives a small slide.', 'On a keyboard: the arrows steer, hold Space to slide. Let go of Space: off you go.'],
     'The longer the slide, the stronger the boost: the sparks turn from blue to green, then to pink.',
     ['The cubes hold a gadget: touch its button, or push your thumb up quickly without lifting it.', 'The cubes hold a gadget: the X key uses it.'],
     'In the air, ask for a slide: a good trick gives you a boost when you land.',
@@ -146,13 +151,15 @@ const en: Texts = {
     'Each slide fills the power of your driver. When it is ready, its button lights up.',
     'An open umbrella stops one blow, even from a power. The others wait for you a little, and luck helps the last ones.',
     'The one who starts just before you is your rival. Now and then they close the door for a second: pass on the other side.',
-    'Your best time is kept: next time, you race against your ghost.',
+    'Your best time is kept, with help and without it apart: next time, you race against your ghost.',
     'At the start, put your thumb down just before the green light to leave faster. A race has three laps, or one.',
   ],
   options: { circuit: 'Track', level: 'Speed', laps: 'Race', pilot: 'Driver', kart: 'Racer', side: 'Buttons', drive: 'Driving', help: 'Help' },
   drives: { pouce: 'Thumb', boutons: 'Two buttons', expert: 'Expert' },
-  expert: 'One thumb does it all: pull far to slide, come back to the middle to let go.',
-  helps: { oui: 'Holds the road', non: 'No help' },
+  ways: { pouce: 'One thumb steers, the other one holds Slide.', boutons: 'Two buttons under one thumb, Slide under the other.', expert: 'One thumb does it all: pull far to slide, come back to the middle to let go.' },
+  helps: { oui: 'With help', non: 'No help' },
+  where: { oui: 'It softens your swerves near the edge, on Fast and Very fast. Crazy has no help.', non: 'Your times without help are kept apart.' },
+  alone: { fou: 'No help here: you hold the road by yourself.' },
   sides: { droite: 'On the right', gauche: 'On the left' },
   circuits: { paris: 'Paris', plage: 'The beach', jungle: 'The jungle', paris1900: 'Paris 1900', cartoon: 'Cartoon Paris', today: 'Paris today' },
   levels: { nuit: 'Fast', normal: 'Very fast', fou: 'Crazy' },
@@ -192,11 +199,11 @@ const en: Texts = {
   tutorial: {
     steer: ['Put your thumb down and pull left or right.', 'Steer with the left and right arrows.'],
     slide: ['In a bend, hold the Slide button.', 'In a bend, hold Space with an arrow: you slide.'],
-    release: ['Let go of Slide: off you go!', 'Slide, then let go of Space: off you go!'],
+    release: ['Hold Slide, then let go: off you go!', 'Slide, then let go of Space: off you go!'],
     gadget: ['You have a gadget: touch its button.', 'You have a gadget: use it with the X key.'],
   },
-  record: 'New record!',
-  best: (time) => `Your best: ${time}`,
+  record: (helped) => `Record with${helped ? '' : 'out'} help!`,
+  best: (time, helped) => `Best with${helped ? '' : 'out'} help: ${time}`,
   before: (time) => `Race before: ${time}`,
   unkept: 'This time cannot be kept here.',
   rival: (name) => `${name} dares you!`,

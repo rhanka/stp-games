@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { ASIDE, bestOf, createTrace, KEY, readTrace, saveBest } from './memory';
+import { ASIDE, bestOf, createTrace, KEY, saveBest } from './memory';
+import { readTrace } from './ghost';
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -62,7 +63,7 @@ it('leaves what it does not understand where it is, and writes its own key alone
   store.set(KEY, `{"version":1,"best":{${kept}},"later":7}`);
   saveBest('plage', 'fou', good);
   expect(store.get(KEY)).toBe(`{"version":1,"best":{${kept},"plage/fou+":${JSON.stringify(good)}},"later":7}`);
-  expect([bestOf('plage', 'fou'), bestOf('paris', 'normal', 3, true)]).toEqual([good, null]);
+  expect([bestOf('plage', 'fou'), bestOf('paris', 'normal', 3, 'before')]).toEqual([good, null]);
   // What a later version wrote is not ours to replace.
   const later = '{"version":2,"best":{}}';
   store.set(KEY, later);
@@ -116,7 +117,7 @@ it('goes to the page of 0.2.65 and back: the old times and the new ones are ther
   expect(store.get(KEY)).toContain('"plage/normal":{"time":88,"kart":"avion"}');
   former('jungle/normal', time(70));
   saveBest('paris', 'fou', time(60));
-  expect([bestOf('paris', 'normal', 3, true), bestOf('paris', 'normal'), bestOf('jungle', 'normal', 3, true), bestOf('paris', 'fou')]).toEqual([time(90), time(95), time(70), time(60)]);
+  expect([bestOf('paris', 'normal', 3, 'before'), bestOf('paris', 'normal'), bestOf('jungle', 'normal', 3, 'before'), bestOf('paris', 'fou')]).toEqual([time(90), time(95), time(70), time(60)]);
 });
 
 it('starts a new list for the race with a rival, and never touches a time of the race before', () => {
@@ -129,6 +130,16 @@ it('starts a new list for the race with a rival, and never touches a time of the
   saveBest('paris', 'normal', { ...paris, time: 95 });
   saveBest('plage', 'normal', beach);
   expect(store.get(KEY)).toBe(`${old},"paris/normal+":${JSON.stringify({ ...paris, time: 95 })},"plage/normal+":${JSON.stringify(beach)}}}`);
-  expect([bestOf('paris', 'normal')?.time, bestOf('paris', 'normal', 3, true), bestOf('paris', 'normal', 1, true)]).toEqual([95, paris, short]);
-  expect(bestOf('plage', 'normal', 3, true)).toBeNull();
+  expect([bestOf('paris', 'normal')?.time, bestOf('paris', 'normal', 3, 'before'), bestOf('paris', 'normal', 1, 'before')]).toEqual([95, paris, short]);
+  expect(bestOf('plage', 'normal', 3, 'before')).toBeNull();
+});
+
+it('keeps the times with the help apart from those without it', () => {
+  store.clear();
+  const [alone, helped] = [{ time: 80, kart: 'lame', pilot: 'nox', trace: '' }, { time: 70, kart: 'lame', pilot: 'nox', trace: '' }] as const;
+  saveBest('paris', 'normal', alone);
+  saveBest('paris', 'normal', helped, 3, 'helped');
+  expect([bestOf('paris', 'normal'), bestOf('paris', 'normal', 3, 'helped'), bestOf('paris', 'normal', 3, 'before')]).toEqual([alone, helped, null]);
+  expect(saveBest('paris', 'normal', { ...alone, time: 75 })?.time).toBe(75);
+  expect(bestOf('paris', 'normal', 3, 'helped')).toEqual(helped);
 });

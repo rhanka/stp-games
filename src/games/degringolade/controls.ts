@@ -11,8 +11,8 @@ export const VIEW = { width: 336, height: 494 };
 export const SOFT = { dead: 0.08, follow: 0.45 };
 /** Upwards, the quick push that uses what one holds, without lifting the thumb: a share of a full pull. */
 const PUSH = 0.6;
-/** Steps: how long a tap is at most, and how soon the second one comes. And how far it goes, in full pulls: a thumb that steered was not a tap, and a nervous one lifts often. */
-export const TAP = { most: 10, again: 12, still: 0.2 };
+/** Steps: how long a tap is at most, how soon the second one comes, and how long that one rests before it slides. And how far it goes, in full pulls: a thumb that steered was not a tap, and a nervous one lifts often. */
+export const TAP = { most: 10, again: 12, still: 0.2, sure: 4 };
 /** Steps of what a gesture gives when it is over at once: a swipe turns a little, a tap on the button slides for a moment. */
 const BRIEF = { swipe: 26, slide: 36 };
 export interface Button { x: number; y: number; r: number }
@@ -59,6 +59,8 @@ export function createWheel(): Wheel {
   let far = 0;
   let tapped = false;
   let [tapX, tapY] = [0, 0];
+  /** The second touch: not yet sure, then a slide as long as it is held. */
+  let again = false;
   let twice = false;
   let used = false;
   let keys = 0;
@@ -98,7 +100,7 @@ export function createWheel(): Wheel {
         else if (shown.slide && onButton(event, buttons.slide)) [slider, short] = [finger, BRIEF.slide];
         else if (thumb < 0) {
           thumb = finger;
-          twice = tapped && since < TAP.again && Math.hypot(event.x - tapX, event.y - tapY) < travel * 0.6;
+          again = tapped && since < TAP.again && Math.hypot(event.x - tapX, event.y - tapY) < travel * 0.6;
           [anchor, x, y] = [event.x, event.x, event.y];
           [tapX, tapY] = [x, y];
           rest = y;
@@ -110,6 +112,7 @@ export function createWheel(): Wheel {
         slider = -1;
         if (short < BRIEF.slide - TAP.most) short = 0; // who held it lets go at once
       }
+      if (phase === 'cancel') short = swipe = 0;
       if (finger !== thumb) return;
       if (phase === 'move') {
         [x, y] = [event.x, event.y];
@@ -121,7 +124,7 @@ export function createWheel(): Wheel {
       tapped = phase === 'up' && since < TAP.most && far < TAP.still;
       since = 0;
       thumb = -1;
-      twice = false;
+      again = twice = false;
     },
     step() {
       const arrow = held.left && held.right ? latest : held.left ? -1 : held.right ? 1 : 0;
@@ -130,6 +133,7 @@ export function createWheel(): Wheel {
       let pull = keys;
       since++;
       if (thumb >= 0) {
+        if (again && since >= TAP.sure) [again, twice] = [false, far < TAP.still];
         rest += (y - rest) * 0.08;
         if (pushed > 0) pushed--;
         else if (rest - y > travel * PUSH) {

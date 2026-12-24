@@ -11,9 +11,8 @@ import { createEye, createEyeCamera, followKart } from './eye';
 import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawFlat, drawRace, drawThumb, placeButtons } from './hud';
 import { rivalOf } from './rivals';
 import { createRace, lapOf, step } from './rules';
-import { createShow, drawGhost, drawShow, stepShow, tellShow } from './show';
-import { bestOf, createTrace, type Mark, readTrace, saveBest } from './memory';
-import { createGhost } from './karts3d';
+import { createShow, drawShow, stepShow, tellShow } from './show';
+import { bestOf, createTrace, type List, saveBest } from './memory';
 import { isReady } from './powers';
 import { createHum, soundOf } from './sounds';
 import { createSteps } from './tutorial';
@@ -48,12 +47,12 @@ const meta: GameMeta = {
   tutorial: createSteps(texts),
   options: [
     { id: 'circuit', label: texts.options.circuit, choices: choicesOf(texts.circuits), default: 'paris' },
-    { id: 'vitesse', label: texts.options.level, choices: choicesOf(texts.levels), default: 'normal' },
+    { id: 'vitesse', label: texts.options.level, choices: choicesOf(texts.levels, texts.alone), default: 'normal' },
     { id: 'tours', label: texts.options.laps, choices: choicesOf(texts.laps), default: String(LAPS) },
     { id: 'pilote', label: texts.options.pilot, choices: choicesOf(texts.pilots, texts.powers), default: 'nox' },
     { id: 'bolide', label: texts.options.kart, choices: choicesOf(texts.karts), default: 'lame' },
-    { id: 'conduite', label: texts.options.drive, choices: choicesOf(texts.drives, { expert: texts.expert }), default: 'pouce' },
-    { id: 'aide', label: texts.options.help, choices: choicesOf(texts.helps), default: 'oui' },
+    { id: 'conduite', label: texts.options.drive, choices: choicesOf(texts.drives, texts.ways), default: 'pouce' },
+    { id: 'aide', label: texts.options.help, choices: choicesOf(texts.helps, texts.where), default: 'oui' },
     { id: 'boutons', label: texts.options.side, choices: choicesOf(texts.sides), default: 'droite' },
   ],
 };
@@ -66,6 +65,8 @@ const PODIUM = { time: 6, least: 1.2, s: 12 };
 const GREET = { from: -3.6, to: -2.4 };
 /** Until this time the credit of the map has the bottom of the screen for itself: four seconds, then again on the podium. A lesson begins later, and keeps it beside the buttons. */
 const CREDITED = -1;
+/** Seconds at most before a race begins without the file of the other ways to drive. */
+const COMING = 8;
 /** Where the player starts, from the front. */
 const START = 5;
 const smooth = (share: number): number => {
@@ -78,8 +79,7 @@ const knock = (milliseconds: number) => void globalThis.navigator?.vibrate?.(mil
 const FLAT = 'dessin';
 
 function create(ctx: GameContext): GameInstance {
-  const { vitesse, tours, pilote, bolide, conduite } = ctx.options;
-  const helped = ctx.options.aide !== 'non' && vitesse !== 'fou';
+  const { vitesse, tours, pilote, bolide } = ctx.options;
   const part = ctx.part as Part;
   addCircuit(part.circuit);
   const others = GRID.filter(({ pilot }) => pilot !== pilote);
@@ -88,6 +88,10 @@ function create(ctx: GameContext): GameInstance {
   const seat = START;
   const flat = ctx.prepared === FLAT;
   const lesson = ctx.prepared === undefined ? undefined : part.circuit.lessons?.[ctx.prepared];
+  // A lesson teaches the thumb, with its help, whatever was chosen.
+  const conduite = lesson === undefined ? ctx.options.conduite : 'pouce';
+  const helped = lesson !== undefined || (ctx.options.aide !== 'non' && vitesse !== 'fou');
+  const list: List = helped ? 'helped' : 'alone';
   const mine = race.karts[seat];
   const track = trackOf(race.circuit);
   if (lesson !== undefined) {
@@ -101,21 +105,23 @@ function create(ctx: GameContext): GameInstance {
     if (ctx.prepared === 'cube') [mine.gadget, mine.count] = ['canette', 1];
   }
   // The race of the best time, seen again beside this one.
-  const best = lesson === undefined ? bestOf(race.circuit, race.level, race.laps) : null;
+  const best = lesson === undefined ? bestOf(race.circuit, race.level, race.laps, list) : null;
   /** Of the race before the rival: still read, never raced against. */
-  const before = lesson === undefined ? bestOf(race.circuit, race.level, race.laps, true) : null;
-  const replay = best && readTrace(best.trace);
+  const before = lesson === undefined ? bestOf(race.circuit, race.level, race.laps, 'before') : null;
   const trace = createTrace();
-  const mark: Mark = { s: 0, d: 0, y: 0 };
-  let ghost: ReturnType<typeof createGhost> | null = null;
+  let ghost: ReturnType<NonNullable<typeof LATER.ghost>> | undefined;
   let steered = 0;
   let praise = '';
   let wheel = createWheel();
-  // The other ways to drive have been on their way since the page of the game. Until they come, or if they never do, the thumb steers.
-  const take = () => void (wheel = LATER.drives?.[conduite]?.() ?? wheel);
-  take();
+  /** Fingers on the glass, by their number. */
+  const down = [false, false];
+  /** Seconds that the start still waits for the way to drive that was chosen, on its way since the page of the game. Then the thumb steers, and the banner says so. */
+  let coming = conduite === 'pouce' ? 0 : COMING;
+  if (!LATER.drives) ctx.later?.().catch(() => (coming = Math.min(coming, 0.01)));
   wheel.shown.slide = lesson !== undefined;
-  if (!LATER.drives) ctx.later?.().then(take, () => {});
+  wheel.shown.use = mine.gadget !== null;
+  /** What a lesson waits for, with the road at rest: who takes the time to read misses nothing. */
+  let waits = lesson !== undefined;
   const camera = createEyeCamera(VIEW);
   const eye = createEye();
   const show = createShow(race, part);
@@ -149,8 +155,8 @@ function create(ctx: GameContext): GameInstance {
   /** On the line itself: who leaves just after it keeps the record. */
   function keep(time: number): void {
     const own = { time, kart: mine.kart, pilot: mine.pilot, trace: trace.text };
-    const stands = saveBest(race.circuit, race.level, own, race.laps);
-    praise = !stands ? texts.unkept : stands === own ? texts.record : texts.best(texts.seconds(stands.time));
+    const stands = saveBest(race.circuit, race.level, own, race.laps, list);
+    praise = !stands ? texts.unkept : stands === own ? texts.record(helped) : texts.best(texts.seconds(stands.time), helped);
     if (before) former = texts.before(texts.seconds(before.time));
   }
   const hint = signal(worded(texts.hints.start));
@@ -230,6 +236,8 @@ function create(ctx: GameContext): GameInstance {
     // Its look too: two of them may have the same road.
     place: ctx.options.circuit,
     fit(next) {
+      // The screen was turned: the fingers are no longer where they were.
+      if (next.wide !== shape.wide) for (const finger of [0, 1] as const) wheel.input({ type: 'pointer', phase: 'cancel', x: 0, y: 0, finger });
       shape = next;
       camera.fit(next);
       free = { x: 0, y: 0, width: next.width, height: next.height };
@@ -242,6 +250,7 @@ function create(ctx: GameContext): GameInstance {
     },
     input(event: InputEvent) {
       if (outcome.value) return;
+      if (event.type === 'pointer' && event.phase !== 'move') down[event.finger ?? 0] = event.phase === 'down';
       wheel.input(event);
       if (honour > PODIUM.least && 'phase' in event && event.phase === 'down') conclude();
     },
@@ -253,7 +262,21 @@ function create(ctx: GameContext): GameInstance {
         if (honour > PODIUM.time) conclude();
         return;
       }
+      if (coming > 0) {
+        // Never under a finger: it would no longer be felt.
+        const drive = LATER.drives?.[conduite];
+        if (drive && (down[0] || down[1])) return;
+        coming = drive ? 0 : coming - dt;
+        if (drive) wheel = drive();
+        else if (coming > 0) return;
+        else say(texts.drives.pouce, 3);
+      }
       const command = wheel.step(mine.slide);
+      if (lesson !== undefined) {
+        waits &&= !(ctx.prepared === 'route' ? Math.abs(command.pull) > 20 : ctx.prepared === 'cube' ? command.use : command.slide);
+        // The first stage is there: it waits for the thumb that lets go.
+        if (waits || (mine.slide !== 0 && command.slide && stageOf(mine.charge) > 0)) return;
+      }
       const long = steered;
       steered = Math.abs(command.pull) > 45 ? steered + dt : 0;
       if (helped) assist(command, mine, track);
@@ -334,7 +357,7 @@ function create(ctx: GameContext): GameInstance {
       if (honour >= 0) LATER.podium!.drawPodium(r3, show, race, track, PODIUM.s, order, seat);
       else {
         drawShow(r3, show, race, track, seat, camera.sight);
-        if (best && replay?.(mark, race.time)) drawGhost(r3, track, mark, mine, (ghost ??= createGhost(best.kart, best.pilot)));
+        if (best) (ghost ??= LATER.ghost?.(best, track))?.(r3, race.time, mine);
       }
     },
     dispose() {},
