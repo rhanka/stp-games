@@ -82,6 +82,7 @@ export class BoardRound implements GameInstance {
   private notice = '';
   /** The last refusal, with the name of the place. */
   private refusal = '';
+  private refusals = 0;
   /** What is said of a kept round that could not be read to its end, until the first gesture. */
   private repaired = '';
   /** What the side of the player has to do, until the first gesture. */
@@ -229,6 +230,7 @@ export class BoardRound implements GameInstance {
       // A screen reader says only what changes: the same place refused again has one more space.
       if (this.notice === before) this.notice += ' ';
       this.refusal = this.notice;
+      this.refusals++;
       this.refused = cell;
       this.send([{ type: 'refused', at: cell }]);
       this.tell();
@@ -368,9 +370,9 @@ export class BoardRound implements GameInstance {
 
   private tell(): void {
     const message = this.message();
-    // The page shows the short sentence alone.
+    // The page shows the short sentence alone. A touch closes the paper, and only a sentence that is not the same opens it again: one refusal in two has one more space.
     this.written.value = message === this.refusal;
-    this.hint.value = this.written.value ? texts.notHere : '';
+    this.hint.value = this.written.value ? texts.notHere + ' '.repeat(this.refusals % 2) : '';
     this.status.value = message;
   }
 

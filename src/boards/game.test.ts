@@ -1,4 +1,5 @@
 /** The common round, on every game of the family. */
+import { computed } from '@preact/signals';
 import { describe, expect, it, vi } from 'vitest';
 import type { GameInstance } from '../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, darkTestTheme, frenchFaults, press, tap, testTheme } from '../core/testing';
@@ -8,7 +9,7 @@ import { createBoardGame } from './module';
 import { boardGames, playRound } from './testing';
 import * as common from './texts';
 import { VIEW, WIDE_HEIGHT, placeOf } from './view';
-import { toldBy } from '../shell/message';
+import { createRoundMessage, toldBy } from '../shell/message';
 import { placeWide } from '../shell/placeBoard';
 
 const wait = (game: GameInstance, until: () => boolean, seconds = 20) => {
@@ -85,12 +86,32 @@ describe.each(boardGames.map((board) => [board.id, board] as const))('%s', (_, b
     const seen = [touch(one), touch(two), touch(two)];
     stop();
     // On the paper, the short sentence alone.
-    expect(toldBy(game)).toMatchObject({ status: '', hint: common.texts.notHere });
-    press(game, 'secondary');
+    expect(toldBy(game)).toMatchObject({ status: '', hint: expect.stringContaining(common.texts.notHere) });
+    push(game, 'hint');
     expect(toldBy(game)).toMatchObject({ status: game.status.value, hint: '' });
     expect(said.filter((text) => text.startsWith(placeName(one)) || text.startsWith(placeName(two)))).toEqual([placeName(one), placeName(two), `${placeName(two)} `]);
     expect(seen[0]).not.toBe(seen[1]);
     expect(seen[1]).toBe(seen[2]);
+  });
+
+  it('opens the paper again at each refusal, once a touch has closed it', () => {
+    const { game, places: [one, two], touch } = refusing();
+    const paper = createRoundMessage();
+    // As the page does: it tells only what has changed.
+    const told = computed(() => toldBy(game));
+    let before = '';
+    const stop = told.subscribe((now) => {
+      if (JSON.stringify(now) !== before) paper.tell(now);
+      before = JSON.stringify(now);
+    });
+    for (const cell of [one, two, two, one]) {
+      paper.close();
+      expect(paper.shown.value).toBeNull();
+      touch(cell);
+      expect(paper.shown.value?.hint).toContain(common.texts.notHere);
+    }
+    stop();
+    paper.stop();
   });
 
   it.each<[string, (game: BoardRound) => void]>([
