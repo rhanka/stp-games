@@ -133,3 +133,15 @@
     max-height: calc(100% - 6rem);
   }
 }
+
+/* The smallest phones: the words come first. */
+@media (max-aspect-ratio: 1/1) and (max-height: 40rem) {
+  .g-bench-view,
+  .play-told:has(.g-bench) .stage {
+    height: 32dvh;
+  }
+
+  .g-bench {
+    gap: .375rem;
+  }
+}

@@ -21,7 +21,7 @@ export function sea(r: Renderer, top: number, time: number, moon: number) {
 }
 
 const nuit: Picture = {
-  spots: { entrer: { x: 146, y: 106, width: 60, height: 66 } },
+  spots: { entrer: { x: 146, y: 106, width: 60, height: 46 } },
   draw(r, { time }) {
     sky(r, 150, time);
     glow(r, 300, 34, 70, ink('#cfe0ee'), 0.35);
