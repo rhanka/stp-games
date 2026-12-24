@@ -30,12 +30,16 @@ const smooth = (value: number) => { const t = Math.max(0, Math.min(1, value)); r
 const ROAD = Array.from({ length: Math.floor(path.length / 9) }, (_, i) => [path.x[i * 9], path.high[i * 9], path.z[i * 9]] as const);
 const MIDDLE = (PASS_ZONES.bridge + PASS_ZONES.home) / 2;
 const [GX, GZ, WX, WZ] = [path.x[MIDDLE], path.z[MIDDLE], path.wayX[MIDDLE], path.wayZ[MIDDLE]];
+/** Where the sun goes down, as an angle from -z, and how much the ridge gives way there: from 0 to 1. */
+const SUNSET = Math.atan2(-0.52, 0.78);
+const notch = (x: number, z: number) => Math.exp(-(((Math.atan2(x, -z) - SUNSET) / 0.55) ** 2));
 /** Height of the ground: that of the roads around, then the mountain on the side of the sun, and the valley on the other one. */
 function land(x: number, z: number): number {
   let [sum, all, near] = [0, 0, 1e9];
   for (const [px, py, pz] of ROAD) {
     const d = (px - x) ** 2 + (pz - z) ** 2;
-    const weight = 1 / (d + 30) ** 2;
+    // The lower roads count more: from the pass one looks down on the hairpins.
+    const weight = Math.exp(-py / 17) / (d + 30) ** 2;
     [sum, all, near] = [sum + py * weight, all + weight, Math.min(near, d)];
   }
   const away = smooth((Math.sqrt(near) - 26) / 170);
@@ -46,7 +50,7 @@ function land(x: number, z: number): number {
   // On the side of the valley the ground falls at once, down to the lake: from the pass, nothing stands before the view.
   const base = sum / all;
   const fall = smooth((Math.sqrt(near) - 10) / 62) * smooth(-north * 1.9);
-  return base + (north > 0 ? away * north * 135 : fall * (-52 - base)) + wave * smooth((Math.sqrt(near) - 14) / 50) - ravine;
+  return base + (north > 0 ? away * north * 135 * (1 - 0.95 * notch(x, z)) : fall * (-52 - base)) + wave * smooth((Math.sqrt(near) - 14) / 50) - ravine;
 }
 /** Snow above, golden grass below, rock where it is steep. */
 const soil = (site: Site, x: number, z: number, high: number, steep = 0): Paint => {
@@ -217,14 +221,15 @@ function far(site: Site): void {
   }
   for (let k = 0; k < 17; k++) {
     const angle = (k / 17) * Math.PI * 2;
-    const sun = Math.max(0, Math.cos(angle)); // the highest ones stand before the sun
+    const open = notch(Math.sin(angle), -Math.cos(angle));
+    const sun = Math.max(0, Math.cos(angle)); // the highest ones stand on the side of the sun, but for the gap where it goes down
     const reach = 880 + chance(k, 1) * 190;
-    peak(m, [Math.sin(angle) * reach, -70, -Math.cos(angle) * reach], 250 + chance(k, 2) * 130, 230 + sun * 210 + (k % 3 ? 0 : 130) + chance(k, 3) * 90, k * 7 + 3, nature(site, 'rock'), nature(site, 'snow'));
+    peak(m, [Math.sin(angle) * reach, -70, -Math.cos(angle) * reach], 250 + chance(k, 2) * 130, (230 + sun * 210 + (k % 3 ? 0 : 130) + chance(k, 3) * 90) * (1 - 0.5 * open), k * 7 + 3, nature(site, 'rock'), nature(site, 'snow'));
   }
   // The sun itself, on the ridge: a wide glow, then a small one full of light. The shadows come from there.
   const [sx, sy, sz] = site.theme.mood.key.direction;
   const flat = 1150 / Math.hypot(sx, sz);
-  const sun: V = [sx * flat, Math.min(sy * flat, 420), sz * flat];
+  const sun: V = [sx * flat, Math.min(sy * flat, 330), sz * flat];
   site.glows.push({ at: sun, size: 620, paint: hex(0xff8a3c), strength: 0.5 }, { at: sun, size: 190, paint: hex(0xffd890), strength: 0.95 });
   const up = (x: number, z: number, y: number): V => [x, land(x, z) + y, z];
   cableCar(site, [up(-20, 300, 20), up(-20, 110, 26), up(-10, -90, 24), up(-20, -215, 20)], 2, hex(0xe0413a));
