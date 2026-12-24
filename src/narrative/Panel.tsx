@@ -54,6 +54,8 @@ function Panel({ table, act }: Props) {
     const watch = new ResizeObserver(() => {
       const { top, height } = root.current!.getBoundingClientRect();
       table.measured((bar.getBoundingClientRect().bottom - top) / height, (foot.getBoundingClientRect().top - top) / height);
+      // The row of the places may be longer than the screen.
+      foot.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
     });
     watch.observe(foot);
     watch.observe(bar);
