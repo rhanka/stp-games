@@ -1,4 +1,4 @@
-/** What a world is made of. A new world is one file of this shape, one line in index.ts and one name in ids.ts. */
+/** What a world is made of. A new world is one file of this shape, one line in index.ts and in names.ts, one name in ids.ts and one file in ../parts. */
 import type { Vec3 } from '../../../gl3d/types';
 import type { Paint } from '../art/model';
 import type { Rig, Twin } from '../art/twin';
@@ -7,10 +7,6 @@ import type { TrapKind } from '../traps';
 import type { WorldId } from './ids';
 
 export interface WorldTexts {
-  /** Label of the option. */
-  name: string;
-  /** "Record au jardin". */
-  record: string;
   /** Status for the row ahead: 38 characters at most. */
   ahead: { meadow: string; path: string; stream: string; special: string };
   /** The same for the obstacles that only this world has. */
@@ -21,8 +17,6 @@ export interface WorldTexts {
   giant: string;
   /** Status when the hero falls in the water: 38 characters at most. */
   splash: string;
-  /** The small rule of this world, in one sentence for the game page. */
-  twist: string;
 }
 
 /** Something that stands on the ground, with its shadow. */

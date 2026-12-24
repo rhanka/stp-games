@@ -15,7 +15,8 @@ import { drawBar, drawFocus, drawPiece, drawTable, LABEL_LEFT, LABEL_RIGHT, piec
 import type { Progress } from './progress';
 import { nameOf, type Texts } from './texts';
 import { createTones, type Tones } from './tones';
-import { WORLDS } from './worlds';
+import { WORLD_IDS } from './worlds/ids';
+import { knownWorld, knownWorlds } from './worlds/known';
 
 /** Metres between two stones. */
 const STEP = 1.25;
@@ -25,7 +26,7 @@ const PEBBLES = 4;
 const placeX = (step: number) => step * STEP;
 const placeZ = (step: number) => Math.sin(step * 0.95) * 0.42;
 /** World of a stone. */
-const worldAt = (step: number) => Math.min(WORLDS.length - 1, Math.max(0, Math.floor((step / PATH.length) * WORLDS.length)));
+const worldAt = (step: number) => Math.min(WORLD_IDS.length - 1, Math.max(0, Math.floor((step / PATH.length) * WORLD_IDS.length)));
 
 const RING = { stroke: 2.5 };
 const THIN = { stroke: 1.5 };
@@ -69,6 +70,8 @@ export function createPathPage(look: Look, texts: Texts, progress: () => Progres
   /** More of them on each side, in a wide box: the way goes on to its edges. */
   let more = 0;
   let theme: Theme | null = null;
+  /** Those that the page was painted with: the others can come while it is shown. */
+  let painted = knownWorlds();
   let tones: Tones[] = [];
   let scene: SceneLook = {};
   /** Three things of each world, along the way. */
@@ -87,13 +90,16 @@ export function createPathPage(look: Look, texts: Texts, progress: () => Progres
 
   const useTheme = (now: Theme) => {
     theme = now;
-    tones = WORLDS.map((data) => createTones(data, now, look === 'pixels'));
-    decor = WORLDS.map((data, i) => [data.blocks[1], data.blocks[2], data.blocks[3]].map((prop) => {
+    painted = knownWorlds();
+    const worlds = WORLD_IDS.map(knownWorld);
+    gifts.forget();
+    tones = worlds.map((data) => createTones(data, now, look === 'pixels'));
+    decor = worlds.map((data, i) => [data.blocks[1], data.blocks[2], data.blocks[3]].map((prop) => {
       const model = build(prop, look);
       paint(model, tones[i].colorOf);
       return model;
     }));
-    const { light } = WORLDS[worldAt(done)];
+    const { light } = worlds[worldAt(done)];
     scene = { background: tones[worldAt(done)].sky, light: light.sun, ambient: light.ambient, shadow: tones[worldAt(done)].shadow, sharp: look === 'pixels', whole: more > 0 };
   };
 
@@ -110,7 +116,7 @@ export function createPathPage(look: Look, texts: Texts, progress: () => Progres
       at = approach(at, middle, 3, dt);
     },
     draw3d(r3, drawHero) {
-      if (theme !== r3.theme) useTheme(r3.theme);
+      if (theme !== r3.theme || painted !== knownWorlds()) useTheme(r3.theme);
       const still = r3.reducedMotion;
       const eye = still ? middle : at;
       camera.moveTo(placeX(eye), 0.32, 0);
@@ -159,7 +165,7 @@ export function createPathPage(look: Look, texts: Texts, progress: () => Progres
       }
     },
     drawFlat(r, now, drawHero) {
-      if (theme !== r.theme) useTheme(r.theme);
+      if (theme !== r.theme || painted !== knownWorlds()) useTheme(r.theme);
       const eye = r.reducedMotion ? middle : at;
       const first = Math.floor(eye) - 3 - more;
       const last = first + 7 + 2 * more;

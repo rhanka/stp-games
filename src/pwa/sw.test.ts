@@ -242,6 +242,25 @@ describe('games', () => {
     expect(next.caches.paths(base).filter((path) => path === shelf('cartes'))).toHaveLength(2); // in the cache of each version
   });
 
+  it('keeps the worlds of a small game through the version that makes parts of them, without a connection', async () => {
+    const page = { 'index.html': '<head></head>', 'assets/index-00000000.js': 'page' };
+    const before = await publish({ ...page, 'assets/hop-00000001.js': 'game with all its worlds' }, template, { hop: { files: ['assets/hop-00000001.js'] } });
+    const worlds = ['assets/port-00000002.js', 'assets/marche-00000002.js'];
+    const split = { ...page, 'assets/hop-00000002.js': 'game', [worlds[0]]: 'port', [worlds[1]]: 'marche', 'assets/later-00000002.js': 'all of them' };
+    const games = { hop: { files: ['assets/hop-00000002.js'] }, 'hop/port': { files: [worlds[0]] }, 'hop/marche': { files: [worlds[1]] } };
+    const after = await publish(split, template, games, ['assets/later-00000002.js', ...worlds]);
+    const caches = new FakeCaches();
+    await start(before, base, caches).run('install');
+    // The worlds come with the version: nobody has asked for one, and none has a mark.
+    await start(after, base, caches).run('install');
+    const offline = start(after, base, caches, [], {});
+    for (const path of worlds) expect(await offline.request(base + path)).toBe(split[path as keyof typeof split]);
+    expect(offline.fetch).not.toHaveBeenCalled();
+    // One that does not come stops the whole version, and the former one stays.
+    const { [worlds[1]]: _, ...cut } = after;
+    await expect(start(after, base, new FakeCaches(), [], cut).run('install')).rejects.toThrow();
+  });
+
   it('writes in the page the files of every game, with their size, the same for the same build', async () => {
     const site = await publish(one, template, games('aaaaaaa1'));
     const packs = readPacks(/<meta name="packs" content='([^']*)'>/.exec(site['index.html'])![1])!;

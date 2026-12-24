@@ -51,7 +51,7 @@ test('a round has its music, which stops with the pause and goes on after a chan
   test.setTimeout(120_000); // a 3D scene drawn without a graphics card
   const engines: string[] = [];
   page.on('request', (request) => {
-    if (/\/assets\/engine-/.test(request.url()) && !request.serviceWorker()) engines.push(request.url());
+    if (/\/assets\/door-/.test(request.url()) && !request.serviceWorker()) engines.push(request.url());
   });
   await listen(page);
   const contexts = () => page.evaluate(() => window.ear.contexts.length);
@@ -60,7 +60,7 @@ test('a round has its music, which stops with the pause and goes on after a chan
   // The whole site is kept at the first visit: the engine must be part of it.
   await expect.poll(() => page.evaluate(async () => {
     const names = (await Promise.all((await caches.keys()).map(async (key) => (await caches.open(key)).keys()))).flat().map(({ url }) => url);
-    return names.some((url) => /\/assets\/engine-/.test(url));
+    return names.some((url) => /\/assets\/door-/.test(url));
   }), { timeout: 30_000 }).toBe(true);
   await context.setOffline(true);
 

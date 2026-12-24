@@ -4,7 +4,6 @@ import { AHEAD, createPlayer, type Player } from './player';
 import { createSamples } from './samples';
 import type { World } from './score';
 import { createTestAudio, measure } from './testing';
-import { WORLDS } from './worlds/testing';
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
@@ -21,13 +20,25 @@ const demo: World = {
   sections: { a: section }, opening: { section: 'a', melody: 'lead' }, form: [{ section: 'a', melody: 'lead' }], turns: [2],
   figures: { won: { chords: 'C', lines: { lead: 'C6w' } }, lost: { chords: 'C', lines: { lead: 'C5w' } }, done: { chords: 'C', lines: { lead: 'E5w' } } },
 };
+/** Notes that are held, others that ring, on both sides: every kind of node. */
+const wide: World = {
+  ...demo, id: 'wide', title: 'Large', tempo: 80, beats: 3, gain: 0.7,
+  tracks: {
+    lead: { instrument: 'piano', gain: 0.5, pan: 0.2 },
+    high: { instrument: 'bells', gain: 0.2, pan: -0.3, low: 'C5', pattern: 'rq a c' },
+    pad: { instrument: 'pad', gain: 0.12, pan: -0.2, low: 'G3', pattern: '[a b c]h.' },
+    low: { instrument: 'bass', gain: 0.35, low: 'F2', pattern: '1h 5q' },
+  },
+  sections: { a: { chords: 'C | F | G | C', lines: { melody: 'G5q E5 C5 | A4q C5 F5 | D5q B4 G4 | C5h rq' } } },
+  figures: { won: { chords: 'C', lines: { lead: 'C6h.' } }, lost: { chords: 'C', lines: { lead: 'C5h.' } }, done: { chords: 'C', lines: { lead: 'E5h.' } } },
+};
 const BEAT = 0.5;
 const START = 0.05;
 
 function setup(world = demo, pushes: number[] = []) {
   const { context, audio } = createTestAudio();
   const mixer = createMixer(audio);
-  const samples = createSamples(audio);
+  const samples = createSamples(audio, {});
   const voices: Voice[] = [];
   const watched = {
     ...mixer,
@@ -108,8 +119,8 @@ it('is silent in a pause, runs no timer there, and goes on from the start of the
 });
 
 it('leaves no node behind after many pauses, cuts and rounds, also when the context has stopped first', () => {
-  const { context, mixer, wait, player, pause } = setup(WORLDS['coin-du-feu']);
-  const effect = () => mixer.effects.play({ buffer: createSamples(context as never).note('bells', 72).buffer, at: context.currentTime, level: 0.1, rate: 1, pan: 0.3 });
+  const { context, mixer, wait, player, pause } = setup(wide);
+  const effect = () => mixer.effects.play({ buffer: createSamples(context as never, {}).note('bells', 72).buffer, at: context.currentTime, level: 0.1, rate: 1, pan: 0.3 });
   pause();
   wait(1);
   const before = context.nodes;
@@ -126,7 +137,7 @@ it('leaves no node behind after many pauses, cuts and rounds, also when the cont
   expect(context.nodes).toBe(before);
   // A round that ends leaves nothing either.
   for (let i = 0; i < 5; i++) {
-    const next = createPlayer(context as never, mixer, createSamples(context as never), demo);
+    const next = createPlayer(context as never, mixer, createSamples(context as never, {}), demo);
     next.go();
     wait(1);
     next.finish('won');
@@ -178,7 +189,7 @@ it('goes on from now after the page was busy, instead of playing the late notes 
 it('never plays more sounds together than a phone can bear', () => {
   const { context, audio } = createTestAudio();
   const mixer = createMixer(audio);
-  const buffer = createSamples(audio).note('bells', 72).buffer;
+  const buffer = createSamples(audio, {}).note('bells', 72).buffer;
   for (let i = 0; i < MAX_VOICES + 20; i++) mixer.effects.play({ buffer, at: 0, level: 0.1, rate: 1 });
   expect(mixer.voices).toBe(MAX_VOICES);
   context.run(3, true);
@@ -186,7 +197,7 @@ it('never plays more sounds together than a phone can bear', () => {
 });
 
 it('stops everything in a few hundredths of a second, without a click', () => {
-  const { context, mixer, wait, voices, pause } = setup(WORLDS.jardin);
+  const { context, mixer, wait, voices, pause } = setup(wide);
   wait(3);
   expect(voices.length).toBeGreaterThan(0);
   const [before] = context.run(0.1);
