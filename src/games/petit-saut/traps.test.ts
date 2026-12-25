@@ -1406,16 +1406,16 @@ describe('the beetle of the desert', () => {
     for (const past of [0, 1, 2, 3]) for (const lanes of walls(past)) for (const start of [0, 1]) for (const first of [-1, 1]) {
       const { column } = lanes[1].trap!.mime!;
       const world = inYard(lanes, column + start);
-      // It hops against the beetle after each step in front of the passage; refused, it takes the other side.
-      let [side, refused] = [first, 0];
-      for (let i = 0; i < 40 && world.hog.row === 1; i++) {
+      // It hops against the beetle whenever it is in front of the passage. Refused, it leaves by the other side than the last time.
+      let [side, refused] = [-first, 0];
+      for (let i = 0; i < 40; i++) {
         const { x } = world.hog;
         if (x === column || x === column + 1) {
           if (hop(world, 'up') === 'started') break;
           refused++;
-        } else side = x < column ? 1 : -1;
-        hop(world, side > 0 ? 'right' : 'left');
-        if (world.hog.x === column || world.hog.x === column + 1) side = -side;
+          side = -side;
+          hop(world, side > 0 ? 'right' : 'left');
+        } else hop(world, x < column ? 'right' : 'left');
       }
       expect(world.hog.row, `passage ${column}, from ${start}, first ${first}`).toBe(2);
       most = Math.max(most, refused);
