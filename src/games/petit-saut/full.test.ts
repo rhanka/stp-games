@@ -13,6 +13,7 @@ import { COLUMNS, createWorld, type Direction, ensureRows, type Meadow, requestH
 import { createStage } from './stage';
 import { module } from './testing';
 import { fr } from './texts';
+import { isThick, OFF } from './traps';
 import { createView3D } from './view3d';
 import { WORLDS } from './worlds';
 
@@ -228,6 +229,42 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
       view.follow(0.1);
       expect(draw(PHONES[0].free, 'low').stats().triangles, `${step / 2} s`).toBeLessThan(26_000);
     }
+  });
+
+  // The heaviest state of a river of ice: a child who runs along it has stepped on every thin block before the first one goes.
+  it('is lighter for a slow device while all the thin ice of a river cracks', () => {
+    let rivers = 0;
+    for (const seed of [2, 3, 5, 8]) {
+      const { world, view, draw } = open(slant, WORLDS.find(({ id }) => id === 'village')!, seed, 30);
+      world.rows.forEach((row, index) => {
+        if (row.kind === 'meadow' || row.trap?.kind !== 'cracks' || index > 50) return;
+        const { trap } = row;
+        const thin = row.items.filter((item) => !isThick(trap, item));
+        world.hog.row = index;
+        world.hog.x = thin[0].at - OFF;
+        for (let i = 0; i < 60; i++) view.follow(0.1);
+        // The real rules: one step on each, one after the other.
+        for (const { at } of thin) {
+          world.hog.x = at - OFF;
+          stepWorld(world, 1 / 60);
+        }
+        expect([world.end, world.tally.cracks]).toEqual([null, thin.length]);
+        world.tally.cracks = 0;
+        world.time += trap.hot * 0.9;
+        const all = draw(PHONES[0].free, 'low').stats();
+        // The same moment with whole ice.
+        const { items } = row;
+        row.items = items.map((item) => ({ ...item, dive: null }));
+        const whole = draw(PHONES[0].free, 'low').stats();
+        row.items = items;
+        expect(all.triangles - whole.triangles, 'the cracks are drawn').toBeGreaterThan(500);
+        expect(all.triangles, `draw ${seed}, row ${index}`).toBeLessThan(26_000);
+        // Boxes go together: no call for each line.
+        expect(all.drawCalls).toBeLessThanOrEqual(whole.drawCalls + 1);
+        rivers++;
+      });
+    }
+    expect(rivers).toBeGreaterThan(3);
   });
 
   it('writes the number of a row whole', () => {

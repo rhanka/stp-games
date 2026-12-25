@@ -236,6 +236,7 @@ describe('the thin ice of the village', () => {
     expect([isCracking(world), world.tally.cracks]).toEqual([true, 1]);
     go(hot - 0.3);
     expect([world.end, heard.filter((name) => name === 'warn').length]).toEqual([null, 1]);
+    expect(heard).not.toContain('splash');
     // To the next one, which cracks in its turn.
     requestHop(world, 'right');
     go(HOP_TIME + 0.05);
@@ -243,6 +244,8 @@ describe('the thin ice of the village', () => {
     requestHop(world, 'down');
     go(hot + 0.2);
     expect([world.end, world.hog.row]).toEqual([null, 0]);
+    // Each of the two is heard when it goes.
+    expect(heard.filter((name) => name === 'splash').length).toBe(2);
     // The way back has changed, for ever.
     for (const x of [thin, thin + 1]) {
       expect(iceAt(world, x)).toBeNull();

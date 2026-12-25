@@ -8,7 +8,7 @@ import { createWorld, ensureRows, inShade, type Item, itemX, type Lane } from '.
 import { createStage } from '../stage';
 import { module } from '../testing';
 import { fr } from '../texts';
-import { makeTrap } from '../traps';
+import { isThick, makeTrap } from '../traps';
 import { createFlatView, createPortraits } from '../view';
 import { createView3D } from '../view3d';
 import { WORLDS } from '../worlds';
@@ -193,4 +193,39 @@ it.each([['calme', false, 3], ['calme', true, 2], ['vif', false, 2]] as const)('
     expect(colors.size).toBe(2);
     expect(colors).not.toContain('not alike');
   }
+});
+
+it('draws a thin block that cracks from the very step on, more and more, then only what is left of it, in 2D and in 3D', () => {
+  const data = WORLDS.find(({ id }) => id === 'village')!;
+  const world = createWorld(createRandom(5), 'vif', data.course);
+  ensureRows(world, 400);
+  // A copy: the river itself can be on the picture too.
+  const lane = { ...world.rows.find((row): row is Lane => row.kind !== 'meadow' && row.trap?.kind === 'cracks')! };
+  const trap = lane.trap!;
+  const one = lane.items.find((item) => !isThick(trap, item))!;
+  world.rows[HERE + 1] = lane;
+  world.hog.row = HERE;
+  world.time = 100;
+  const stage = createStage(world, () => 'herisson');
+  const solid = createView3D(world, { data, look: 'pixels', hero: 'herisson', hat: null, trail: () => null, stage, texts: fr, record: 0 });
+  const flat = createFlatView(world, { data, hero: () => 'herisson', hat: () => null, trail: () => null, stage, texts: fr, record: 0, portraits: createPortraits() });
+  for (let i = 0; i < 60; i++) solid.follow(0.1);
+  /** How many shapes there are, and how many whole sheets of ice. The hero does not move, so only the ice changes. */
+  const look = (broken: number | null) => {
+    lane.items = lane.items.map((item) => (item.at === one.at ? { ...item, dive: broken === null ? null : { period: 1e6, at: world.time - broken * trap.hot, under: 1e6 - trap.hot } } : item));
+    const boxes = createRecordingRenderer3D(module.meta.view).record({ render3d: solid.draw } as unknown as GameInstance).shapes('box');
+    const r = createRecordingRenderer(module.meta.view);
+    flat.draw(r, HERE, null);
+    return [boxes.length, boxes.filter(({ size }) => Math.abs(size[0] - 0.92) + Math.abs(size[1] - 0.08) < 1e-4).length, r.calls.length];
+  };
+  const whole = look(null);
+  expect(whole[1]).toBeGreaterThan(0);
+  const change = (broken: number) => look(broken).map((count, i) => count - whole[i]);
+  // Three splinters and the first line, in the place of the glint: on the picture of the step itself.
+  expect(change(0)).toEqual([3, 0, 3]);
+  expect(change(0.5)).toEqual([7, 0, 7]);
+  expect(change(0.95)).toEqual([11, 0, 11]);
+  // Three bits on the water: no sheet, no shadow, no glint.
+  expect(change(1)).toEqual([1, -1, 0]);
+  expect(change(9)).toEqual([1, -1, 0]);
 });
