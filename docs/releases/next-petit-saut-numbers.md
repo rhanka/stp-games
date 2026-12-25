@@ -1,3 +1,3 @@
-What changes: small details stand elsewhere in Petit Saut (prints, stones, what stands far beside the rows) and in the hedges of Labyrinthe de lucioles. The numbers that place them now have a known origin. The rules, the levels and the mazes do not change.
-To see in the browser: a round of Petit Saut in 3D, and a maze: the same look as before.
+What changes: small details stand elsewhere in Petit Saut (prints, stones, what stands far beside the rows), and so do some plants and hedges of Labyrinthe de lucioles. In the flight of Petit Saut the line of lanterns begins at another place, with the same number of lanterns and the same way between two of them. In Bloc qui roule, Caisses au quai and Sur la glace the details move by far less than a point of the screen. The numbers that place all this now have a known origin. The rows, the levels and the mazes do not change.
+To see in the browser: a round of Petit Saut in 3D with a flight, and a maze: the same look as before.
 Saved data: nothing new and nothing changed.

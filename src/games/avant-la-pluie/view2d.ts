@@ -124,6 +124,7 @@ export function drawFlat(r: Renderer, layout: Layout, shown: Shown): void {
       if (place !== NONE) continue;
       const [fx, fy] = [x + (i < 3 ? -0.22 : 0.2) * cell, y + ((i % 3) + (i < 3 ? 0.12 : -0.14)) * cell];
       r.line(fx, fy, fx, fy + cell * 0.16, 2, tone(LEAF));
+      // 1.257: a fifth of a turn.
       for (let k = 0; k < 5; k++) r.circle(fx + Math.cos(k * 1.257) * cell * 0.06, fy + Math.sin(k * 1.257) * cell * 0.06, cell * 0.05, PETALS[i % 3]);
       r.circle(fx, fy, cell * 0.04, i % 3 === 1 ? RED : GOLD);
     }
@@ -167,6 +168,7 @@ export function drawFlat(r: Renderer, layout: Layout, shown: Shown): void {
     const color: Color = withAlpha(DROP, 0.75);
     if (shown.rain[row] > 0) for (let i = 0; i < 16; i++) {
       if (i / 16 > shown.rain[row]) break;
+      // 0.37: no simple part of 1, so that neighbours are never together.
       const fall = (((i * 0.37 + shown.time * 1.3) % 1) + 1) % 1;
       const [dx, dy] = [(((i * 7) % 16) / 16 - 0.47) * cell * 0.9, (0.5 + fall * 2.9) * cell];
       r.line(x + dx, y + dy, x + dx - cell * 0.02, y + dy + cell * 0.13, 2, color);

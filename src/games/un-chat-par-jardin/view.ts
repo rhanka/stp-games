@@ -82,6 +82,7 @@ function drawPlant(r: Renderer, own: number, at: number, x: number, y: number, s
   for (let i = 0; i < 2; i++) {
     const px = x + s * (i === 0 ? 0.17 : 0.83), py = y + s * ((i === 0) === flip ? 0.2 : 0.8);
     if (plant === 'daisies') {
+      // 1.257: a fifth of a turn.
       for (let petal = 0; petal < 5; petal++) r.circle(px + Math.cos(petal * 1.257) * s * 0.055, py + Math.sin(petal * 1.257) * s * 0.055, s * 0.038, tint);
       r.circle(px, py, s * 0.036, heart);
     } else if (plant === 'lavender') {

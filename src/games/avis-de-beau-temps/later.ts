@@ -34,6 +34,7 @@ const atelier: Picture = {
     r.rect(118, 118, 96, 10, ink('#5e7478'), { radius: 2 });
     const roll = time * 0.5;
     r.circle(204, 80, 15, BRASS, { stroke: 3.4 });
+    // 1.257: a fifth of a turn.
     for (let i = 0; i < 5; i++) r.line(204, 80, 204 + Math.cos(roll + i * 1.257) * 14, 80 + Math.sin(roll + i * 1.257) * 14, 2, BRASS);
     r.circle(204, 80, 3.6, SHINE);
     for (let i = 0; i < 4; i++) label(r, 135 + i * 17, 114, 0.05 * (i % 2 ? 1 : -1), i);

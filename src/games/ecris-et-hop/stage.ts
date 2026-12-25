@@ -318,6 +318,7 @@ export function compose(shown: Shown, still: boolean): Stage {
   } else if (obstacle === 'pluie') {
     for (let i = 0; i < 3; i++) add(RAIN_CLOUD, -2.4 + i * 2.35, -2.1, 2.7 + (i % 2) * 0.25, 1.05 * grown, 0, 1 + (still ? 0 : Math.sin(time + i) * 0.02));
     for (let i = 0; i < 22; i++) {
+      // 0.37: no simple part of 1, so that neighbours are never together.
       const fall = still ? (i * 0.37) % 1 : (time * 1.5 + i * 0.37) % 1;
       add(DROP, -3.7 + ((i * 2.93) % 7.4), -1.9 + ((i * 1.31) % 2.7), 2.7 * (1 - fall) + 0.1, 1);
     }

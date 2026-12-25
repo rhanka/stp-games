@@ -20,7 +20,7 @@ export interface MeadowColors {
 
 /** Height of the grass, under the paths. */
 const GROUND = -0.12;
-/** The same numbers each time, spread evenly, from 0 to 1. */
+/** The same numbers each time, spread evenly, from 0 to 1. They begin at 0.37 and not at 0, where the first thing would stand on the edge. */
 export const spread = (i: number, by: number): number => (i * by + 0.37) % 1;
 /** By what: the golden ratio less one for one line of things, and for a plane 1 / p and 1 / p², where p³ = p + 1. */
 const PLANE = 1 / (Math.cbrt((9 + Math.sqrt(69)) / 18) + Math.cbrt((9 - Math.sqrt(69)) / 18));
@@ -88,6 +88,7 @@ export function drawMeadow2d(r: Renderer, c: MeadowColors, layout: Layout, garde
     const [x, y] = [spread(i, A) * width, spread(i, B) * height];
     if (taken.some(isIn(x, y, 7))) continue;
     if (i % 5 === 0) {
+      // 1.257: a fifth of a turn.
       for (let k = 0; k < 5; k++) r.circle(x + 3 * Math.cos(k * 1.257 + i), y + 3 * Math.sin(k * 1.257 + i), 2, c.daisy);
       r.circle(x, y, 1.7, c.glow);
     } else for (const lean of [-3, 0, 3]) r.line(x, y + 3, x + lean, y - 4 + Math.abs(lean) * 0.5, 1.3, c.blade);

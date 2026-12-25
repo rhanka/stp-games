@@ -18,6 +18,7 @@ export const DAY = hex(0xfff3cf);
 export const DUSK = hex(0x23304f);
 
 function drawFlower(r: Renderer, x: number, y: number, size: number): void {
+  // 1.257: a fifth of a turn.
   for (let i = 0; i < 5; i++) r.circle(x + Math.cos(i * 1.257 - 1.57) * size, y + Math.sin(i * 1.257 - 1.57) * size, size * 0.72, PETAL);
   r.circle(x, y, size * 0.62, GOLD);
 }

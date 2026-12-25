@@ -276,6 +276,7 @@ const deuxOmbres: Picture = {
     r.circle(63, 144 + lift, 5, [1, 1, 1, 0.5]);
     glow(r, 180, 150, 46, [1, 1, 0.8, 1], 0.8);
     for (let i = 0; i < 5; i++) {
+      // 1.257: a fifth of a turn.
       const a = -Math.PI / 2 + i * 1.2566;
       r.poly([180 + Math.cos(a) * 22, 150 - lift + Math.sin(a) * 22, 180 + Math.cos(a + 0.8) * 10, 150 - lift + Math.sin(a + 0.8) * 10, 180, 150 - lift, 180 + Math.cos(a - 0.8) * 10, 150 - lift + Math.sin(a - 0.8) * 10], ink('#e58a2c'));
     }

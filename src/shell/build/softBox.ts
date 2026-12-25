@@ -55,6 +55,7 @@ function open(map: Float32Array, light: Float32Array, at: Vector, reach: number,
   const p = transform(light, at[0], at[1], at[2]).map((value) => value * 0.5 + 0.5);
   let sum = 0;
   for (let i = 0; i < 24; i++) {
+    // 2.39996: the golden angle, pi (3 - sqrt 5), which spreads points evenly over a disc.
     const a = i * 2.39996 + turn;
     const r = Math.sqrt((i + 0.5) / 24) * reach;
     const [x, y] = [Math.floor((p[0] + Math.cos(a) * r) * MAP), Math.floor((1 - p[1] - Math.sin(a) * r) * MAP)];

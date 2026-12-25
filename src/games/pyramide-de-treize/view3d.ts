@@ -87,6 +87,7 @@ function still(r3: Renderer3D, { columns, rows }: BoardSize): void {
   }
   // The wind has drawn the sand.
   for (let i = 0; i < 34; i++) {
+    // Whole steps over two primes: no place comes twice before all have come.
     const [x, z] = [(((i * 137) % 101) / 101 - 0.5) * 30, (((i * 61) % 97) / 97 - 0.5) * 26];
     if (Math.abs(x) > columns / 2 + 0.8 || Math.abs(z) > rows / 2 + 0.6) r3.box(x, SAND + 0.012, z, 1.2 + (i % 3) * 0.4, 0.03, 0.07, C.sandDark, 0.01);
   }

@@ -39,7 +39,7 @@ export interface View3D {
   cartAt(x: number): number;
 }
 
-/** Fixed places of the sky, spread by a rule and not by chance. */
+/** Fixed places of the sky, spread by a rule and not by chance: whole steps over a prime, so that no place comes twice before all have come. */
 const STARS = Array.from({ length: 46 }, (_, i) => ({ x: ((i * 37) % 97) - 48, y: 24 + ((i * 53) % 41), size: 0.24 + ((i * 7) % 5) * 0.07 }));
 const HILLS = [[-34, 20, 7], [-13, 15, 4.6], [9, 17, 5.2], [33, 22, 8], [0, 30, 3.4]] as const;
 const HOUSES = [[-10.9, 9, 2.2], [-12.6, 14.5, 2.8], [10.9, 10.5, 2.4], [13.2, 16.5, 3]] as const;

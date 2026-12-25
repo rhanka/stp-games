@@ -121,6 +121,7 @@ export function norseMythsFlat(): FlatTable {
       const cold = stands(now, 3);
       if (cold > 0) wolf(move(b, -6.75, 7 + 2.6 * (1 - cold), 0.85, 0.95 * cold, -0.35 * smooth(howls(view) * 2)));
       if (cold > 0) for (let i = 0; i < 46; i++) {
+        // The golden ratio less one: its multiples, without their whole part, are spread evenly.
         const fall = (i * 0.618 + time * (0.1 + 0.02 * (i % 4))) % 1;
         const across = ((i * 37) % 53) / 2.9 - 9;
         b.disc(across + 0.3 * Math.sin(time + i), -7 + 22 * fall, 0.07 + 0.02 * (i % 3), b.withAlpha(SNOW, 0.9 * cold));

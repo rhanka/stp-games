@@ -41,7 +41,7 @@ export const LABEL_SIZE = 14;
 /** Part of its size that a back loses when it goes down, seen from above. */
 const SHRINK = 0.4;
 
-/** Stable variety for the scenery, without touching the seeded generator, from 0 to 96. Both steps were found by trying them all: 59 never gives two neighbours the same rest by 3, 4, 5, 7 or 9, nor more than eight prints in a row of the ground; 23 does the same from row to row, and the same number comes back 9 cells away at the nearest. */
+/** Stable variety for the scenery, without touching the seeded generator, from 0 to 96. Both steps were found by trying them all: 59 never gives two neighbours the same rest by 3, 4, 5, 7 or 9, nor more than eight prints in a row of the ground; 23 does the same from row to row, and the same number comes back 9 cells away at the nearest, counted along the rows or along the columns, whichever is more. */
 export const scatter = (row: number, column: number) => (((row * 23 + column * 59) % 97) + 97) % 97;
 
 export interface Painted {
@@ -473,6 +473,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     }
     if (left > DIVE.warn) return;
     for (let bubble = 0; bubble < 6; bubble++) {
+      // 0.37: no simple part of 1, so that neighbours are never together.
       const phase = (world.time * 2.4 + bubble * 0.37 + index) % 1;
       r.circle(x + ((bubble - 2.5) * item.size * CELL) / 6, feet + (bubble % 2 ? 14 : -20) - phase * 6, 2 + 3 * phase, tones.specks.drop, THIN);
     }

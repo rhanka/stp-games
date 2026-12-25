@@ -90,6 +90,7 @@ function ground2d(r: Renderer, { width, middle, stretch, places }: Plan, won: nu
   const snow = dark ? C.snowNight : C.snow;
   r.clear(snow);
   for (let i = 0; i < 26; i++) {
+    // Whole steps over two primes: no place comes twice before all have come.
     const [x, y] = [((i * 137) % 101) / 101, ((i * 61) % 97) / 97];
     r.circle(x * (width + 40) - 20, y * (height + 280) - 140, 10 + (i % 4) * 5, withAlpha(C.shade, dark ? 0.12 : 0.3));
   }

@@ -21,6 +21,7 @@ export const C = {
 export const slabOf = (cell: number): Color => C.slab[Math.floor(hash(cell + 7) * 3)];
 
 export function drawFlower(r: Renderer, x: number, y: number, size: number, color: Color) {
+  // 1.257: a fifth of a turn.
   for (let i = 0; i < 5; i++) r.circle(x + Math.sin(i * 1.257) * size * 0.55, y - Math.cos(i * 1.257) * size * 0.55, size * 0.42, color);
   r.circle(x, y, size * 0.34, C.heart);
 }

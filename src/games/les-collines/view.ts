@@ -94,6 +94,7 @@ function ground2d(r: Renderer, { width, middle, stretch }: Plan, won: number | n
   const lit = (color: Color, less = 1) => mix(color, C.night, shade * less);
   r.clear(lit(C.meadow));
   for (let i = 0; i < 60; i++) {
+    // Whole steps over two primes: no place comes twice before all have come.
     const [x, y] = [(((i * 137) % 101) / 101) * width, (((i * 61) % 97) / 97) * (height + 280) - 140];
     if (i % 4) r.poly([x - 5, y, x - 2, y - 9, x, y, x + 2, y - 11, x + 5, y], lit(C.meadowDark));
     else drawFlower(r, x, y, 5, lit(i % 8 ? C.white : C.petals[(i / 4) % 5]));

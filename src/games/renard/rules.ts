@@ -46,6 +46,7 @@ const BASE = WAYS.length + 1;
 
 /** Numbers that make the key of a position: one for each piece on each place, one for the side to play. */
 const noise = Array.from({ length: 80 }, (_, i) => {
+  // 0x9e3779b1 is the first prime of xxHash (Yann Collet), the two others end MurmurHash3 (Austin Appleby).
   let t = Math.imul(i + 1, 0x9e3779b1);
   t = Math.imul(t ^ (t >>> 15), 0x85ebca6b);
   return Math.imul(t ^ (t >>> 13), 0xc2b2ae35) ^ (t >>> 16);

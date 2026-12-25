@@ -88,6 +88,7 @@ export interface Report { won: boolean; score: number; waves: number; lanterns: 
 
 export function playRobot({ seed, level, night, reaction, error = 0.3, speed = 9, bouquet = true, limit = 1500, each }: RobotInit): Report {
   const game = createGame({ random: createRandom(seed), level, night });
+  // Any other seed than the one of the game; this number is the multiplier of MurmurHash2.
   const hand = createRandom(seed ^ 0x5bd1e995);
   const memory: Glimpse[] = [];
   const delay = Math.round(reaction / STEP);

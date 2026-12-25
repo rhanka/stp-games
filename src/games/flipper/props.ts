@@ -144,6 +144,7 @@ const FLAKE: Glint = [1, 1, 1, 0];
 export function snow(r: Renderer3D, cold: number, time: number) {
   FLAKE[3] = 0.85 * cold;
   if (cold > 0) for (let i = 0; i < 46; i++) {
+    // The golden ratio less one: its multiples, without their whole part, are spread evenly.
     const fall = (i * 0.618 + time * (0.13 + 0.02 * (i % 4))) % 1;
     r.halo(((i * 37) % 53) / 2.9 - 9 + 0.3 * Math.sin(time + i), 7 - 7 * fall, ((i * 23) % 47) / 4.6 - 5, 0.13 + 0.05 * (i % 3), FLAKE);
   }

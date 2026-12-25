@@ -278,6 +278,7 @@ const int WATER = 8;
 float grainAt(int kind, float s, inout vec3 n, inout float gloss) {
   vec3 side = abs(vShape);
   vec2 at = side.y >= max(side.x, side.z) ? vLocal.xz : side.z >= side.x ? vLocal.xy : vLocal.zy;
+  // The golden ratio less one: pieces that stand side by side read the grain at places far from each other.
   float h = vOwn.y * 0.6180339;
 #if FINE_GRAIN == 0
   return (texture(grain, (kind == WOOD || kind == TURNED ? at.xy * vec2(0.2, 1.2) : at) * s + h).r - 0.5) * 1.3;

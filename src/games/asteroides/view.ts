@@ -213,6 +213,7 @@ function drawRock(r: Renderer, { faces, deep }: CometColors, p: Palette, kind: C
   const turn = own(id, 2) * 6 + time * (1.5 - size * 0.32) * (own(id, 1) < 0.5 ? -1 : 1);
   hold(sx, sy, turn, radius);
   if (kind === 'clay') {
+    // 1.257: a fifth of a turn.
     for (let i = 0; i < 5; i++) r.circle(aroundX(i * 1.257, 0.42), aroundY(i * 1.257, 0.42), radius * (0.5 + own(id, i) * 0.08), faces[i % 2 === 0 ? 0 : 2]);
     r.circle(sx - radius * 0.12, sy - radius * 0.14, radius * 0.62, faces[1]);
     for (let i = 0; i < 4; i++) {

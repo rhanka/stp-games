@@ -947,6 +947,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const left = untilDive(item, world.time);
     if (left > DIVE.warn || left < -DIVE.under + DIVE.rise) return;
     for (let bubble = 0; bubble < 6; bubble++) {
+      // 0.37: no simple part of 1, so that neighbours are never together.
       const phase = (world.time * 2.4 + bubble * 0.37) % 1;
       const side = bubble % 2 === 0 ? 1 : -1;
       const size = 0.05 + 0.1 * phase;

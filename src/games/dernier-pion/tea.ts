@@ -53,6 +53,7 @@ function drawBiscuits(r3: Renderer3D) {
   r3.cylinder(0, 0.06, 0, 0.72, 0.02, BLUE);
   r3.cylinder(0, 0.07, 0, 0.66, 0.02, CREAM);
   for (let i = 0; i < 6; i++) {
+    // 1.257: a fifth of a turn.
     const [x, z] = i === 5 ? [0.05, 0] : [Math.sin(i * 1.257) * 0.4, Math.cos(i * 1.257) * 0.4];
     const y = i === 5 ? 0.24 : 0.13;
     r3.material('earth');

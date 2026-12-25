@@ -219,6 +219,7 @@ function drawGarden(r3: Renderer3D, tone: Tone, spread: number, { clouds, full, 
         r3.material('leaf');
         r3.cylinder(0, 0.1, 0, 0.015, 0.2, tone(LEAF));
         r3.material('matte');
+        // 1.257: a fifth of a turn.
         for (let k = 0; k < 5; k++) drawDot(r3, Math.cos(k * 1.257) * 0.07, 0.21, Math.sin(k * 1.257) * 0.07, 0.05, PETALS[i % 3]);
         drawDot(r3, 0, 0.23, 0, 0.04, i % 3 === 1 ? RED : GOLD);
       });

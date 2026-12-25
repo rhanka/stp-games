@@ -31,7 +31,7 @@ export function createEffects(): Effects {
   const kinds = new Uint8Array(COUNT);
   let next = 0;
   let turn = 0;
-  /** Well spread numbers in [0, 1), always the same. */
+  /** Well spread numbers in [0, 1), always the same: the multiples of the golden ratio less one, without their whole part. */
   const spread = () => (turn = (turn + 0.6180339887) % 1);
 
   const add = (kind: Speck, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number) => {

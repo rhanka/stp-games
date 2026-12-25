@@ -1128,6 +1128,9 @@ function settle(world: World, landing: boolean): void {
 
 const nearest = (columns: readonly number[], x: number) => columns.reduce((best, column) => (Math.abs(column - x) < Math.abs(best - x) ? column : best));
 
+/** The golden ratio less one: its multiples, without their whole part, are spread evenly and never come back to the same place. */
+const GOLDEN = (Math.sqrt(5) - 1) / 2;
+
 /** Free columns of a meadow row where the hero can come down. From each of them, a way goes on: see `makeSection`. */
 const landings = (row: Row): number[] =>
   row.kind === 'meadow' ? Array.from({ length: COLUMNS }, (_, column) => column).filter((column) => !row.blocks[column] && column !== row.spring && column !== row.gift?.column) : [];
@@ -1145,8 +1148,9 @@ function takeOff(world: World): void {
   // The last one is left behind before the cell is shown.
   const first = fromRow + 2.4;
   const last = fromRow + ((toRow - fromRow) * (time - FLIGHT.warn - 0.3)) / time;
-  // It depends on the row alone: no draw here, since the course must not depend on how one plays.
-  const phase = ((fromRow * 73) % 97) / 15;
+  // It depends on the row alone: no draw here, since the course must not depend on how one plays. The line of lanterns waves from side to side: each flight
+  // begins it at another part of the wave.
+  const phase = 2 * Math.PI * ((fromRow * GOLDEN) % 1);
   world.flight = {
     fromRow, toRow, elapsed: 0, time, row: fromRow, x: hog.x, aim: hog.x, landing: false,
     lanterns: Array.from({ length: FLIGHT.lanterns }, (_, i) => ({

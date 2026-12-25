@@ -119,6 +119,7 @@ export function odysseyFlat(): FlatTable {
       const share = smooth(1.3 - 1.8 * Math.abs(now - 1));
       if (now > 0.3 && share > 0) for (const s of BOTH) gale(move(b, s * 6.1, 5, -s * 0.52 * share * (1 + 0.2 * Math.max(0, -s * blows)), 0.56 * share));
       if (now < 1.6 || now > 2.6) for (let i = 0; i < 2; i++) {
+        // 0.37: no simple part of 1, so that neighbours are never together.
         const k = Math.min(1, ((time * 0.32 + i * 0.37) % 1) / 0.6);
         const s = i ? -1 : 1;
         if (k < 1) dolphin(move(b, s * -6.4 + s * (k - 0.5), 10 + i * 4 - 0.8 * arch(k), 0.5 * s, 0.5, s * (k - 0.5) * 1.6));
@@ -174,6 +175,7 @@ export function odysseyFlat(): FlatTable {
       const blows = wind(view);
       const force = Math.abs(blows);
       if (force > 0.02) for (let i = 0; i < 24; i++) {
+        // The golden ratio less one: its multiples, without their whole part, are spread evenly.
         const u = (((i * 0.618 + Math.sign(blows) * time * 0.6) % 1) + 1) % 1;
         const half = 0.5 * force * Math.min(1, 6 * u, 6 - 6 * u);
         const x = -4.6 + 8.4 * u;

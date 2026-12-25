@@ -20,6 +20,7 @@ export function drawFlower(r3: Renderer3D, color: Color) {
   r3.translate(0, 0.46, 0);
   r3.rotateX(0.35);
   r3.material('cloth');
+  // 1.257: a fifth of a turn.
   for (let i = 0; i < 5; i++) drawDot(r3, Math.sin(i * 1.257) * 0.15, 0, Math.cos(i * 1.257) * 0.15, 0.105, color);
   drawDot(r3, 0, 0.05, 0, 0.09, C.heart);
 }

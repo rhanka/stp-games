@@ -53,6 +53,7 @@ function still(r3: Renderer3D, { columns, rows }: BoardSize): void {
   }
   const [side, back] = [columns / 2, rows / 2];
   for (let i = 0; i < 70; i++) {
+    // Whole steps over two primes: no place comes twice before all have come.
     const [x, z] = [(((i * 137) % 101) / 101 - 0.5) * 26, (((i * 61) % 97) / 97 - 0.5) * 22];
     if (Math.abs(x) < side + 0.6 && Math.abs(z) < back + 0.5) continue;
     if (i % 3) r3.cone(x, LOW + 0.13, z, 0.09, 0.28, C.meadowDark);

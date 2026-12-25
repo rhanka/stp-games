@@ -11,6 +11,7 @@ export function drawBox({ room, block, ball, group, rod }: BoxKit) {
   });
   const flower = (x: number, z: number, high: number, color: string) => {
     rod([x, 0, z], [x, high, z], 0.03, '#3f8f3f');
+    // 1.257: a fifth of a turn.
     for (let i = 0; i < 5; i++) ball([x + Math.sin(i * 1.257) * 0.13, high + Math.cos(i * 1.257) * 0.13, z], [0.17, 0.17, 0.1], color);
     ball([x, high, z + 0.04], 0.14, '#8a4b17');
   };

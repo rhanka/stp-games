@@ -540,6 +540,7 @@ export function odyssey(world: World): Scenery {
         stand(r, show.gale, s * 6.2, 1.5 - 3.6 * (1 - smooth(1.3 - 1.8 * Math.abs(now - 1))) + 0.12 * Math.sin(time * 1.4 + s), 0.7, s > 0 ? Math.PI : 0, s * 0.3, 0, 0.72 + 0.16 * mine, 0.15 * mine);
       }
       for (let i = 0; i < LEAPS.length; i++) {
+        // 0.37: no simple part of 1, so that neighbours are never together.
         const t = (time * 0.32 + i * 0.37) % 1;
         if (t > 0.6 || now > (i > 1 ? 0.3 : 1.6) && now < 2.6) continue; // not before the cheeks of a wind, nor among the rocks
         const k = t / 0.6;
@@ -625,6 +626,7 @@ export function odyssey(world: World): Scenery {
           stand(r, show.gust, -2.4 + Math.cos(a) * far, 0.6 + 2 * freed, 9.5 - 3 * freed + Math.sin(a) * far * 0.6, -a - Math.PI / 2, 0, 0, arch(freed));
         } else if (force > 0.02) {
           const way = Math.sign(blows);
+          // The golden ratio less one: its multiples, without their whole part, are spread evenly.
           const u = (((i * 0.618 + way * time * 0.6) % 1) + 1) % 1;
           stand(r, show.gust, -4.6 + 8.4 * u, 0.1, 5.4 + ((i * 7) % 24) * 0.42, 0, 0, 0, force * Math.min(1, 6 * u, 6 - 6 * u));
         }

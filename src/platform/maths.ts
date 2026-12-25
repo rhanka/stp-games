@@ -16,5 +16,5 @@ export function wave(turns: number): number {
 /** From 0 to 1, slow at both ends. */
 export const ease = (part: number): number => part * part * (3 - 2 * part);
 
-/** The next state of a dice, one whole number from 1 to 2147483646. */
+/** The next state of a dice, one whole number from 1 to 2147483646: the generator « minstd » of Park and Miller, with its multiplier of 1993. */
 export const nextDice = (dice: number): number => (dice * 48271) % 2147483647 || 1;

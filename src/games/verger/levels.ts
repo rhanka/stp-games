@@ -146,7 +146,9 @@ function playableCells(grid: Grid): [number, number][] {
   return cells;
 }
 
-/** The basket order of a level: `count` fruit kinds to serve in sequence, from a small seeded stream. */
+/** The basket order of a level: `count` fruit kinds to serve in sequence, from a small seeded stream.
+ * Known numbers: 2654435761 is the prime nearest to 2^32 times the golden ratio less one; 1664525 and 1013904223 are the quick generator « ranqd1 » of Numerical Recipes, 7.1.
+ * They make the levels, and never change. */
 function makeOrder(id: number, fruitTypes: readonly number[], count: number): readonly number[] {
   let seed = (id * 2654435761) >>> 0;
   const next = () => {

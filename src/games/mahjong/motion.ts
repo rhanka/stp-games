@@ -92,6 +92,7 @@ export class Motion {
       this.board.slotOf.forEach((slot, tile) => {
         const from = event.from[tile];
         // Each tile flies at its own height, so that two faces never cross in the same plane.
+        // The golden ratio less one: its multiples, without their whole part, are spread evenly.
         if (slot >= 0 && from >= 0 && slot !== from) this.glide(tile, slots[from], GLIDE_TIME, 1 + ((tile * 0.618) % 1) * 3);
       });
     } else if (event.type === 'refused' && at) this.ring = { ...at, start: time };

@@ -88,6 +88,7 @@ function ground2d(r: Renderer, { width, middle, stretch, places }: Plan, won: nu
   // The wind has drawn the sand, up to the edges of an upright phone too.
   const line = withAlpha(mix(C.sandDark, C.night, shade), 0.5);
   for (let i = 0; i < 40; i++) {
+    // Whole steps over two primes: no place comes twice before all have come.
     const [x, y] = [((i * 137) % 101) / 101, ((i * 61) % 97) / 97];
     r.line(x * width - 14, y * (height + 280) - 140, x * width + 16, y * (height + 280) - 138, 2, line);
   }

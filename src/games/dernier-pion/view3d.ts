@@ -55,6 +55,7 @@ export function pegsView(board: Board, rules: Pegs): View {
     r3.material(isKing ? 'brass' : 'felt');
     if (isKing) {
       r3.cylinder(0, 0.78, 0, 0.17, 0.09, C.gold);
+      // 1.257: a fifth of a turn.
       for (let i = 0; i < 5; i++) r3.cone(Math.sin(i * 1.257) * 0.13, 0.88, Math.cos(i * 1.257) * 0.13, 0.05, 0.14, C.gold);
       r3.sphere(0, 0.8, 0.165, 0.035, C.pegs[0]);
     } else if (kind === 0) {

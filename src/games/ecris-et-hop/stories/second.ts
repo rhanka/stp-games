@@ -21,6 +21,7 @@ export const second = ([add, arc, ball, bar, bird, block, bounce, cone, createTo
     plank: createToy(bar('wood', -0.8, 0.25, 0.8, 0.8, 0, 0.35), bar('pine', -0.7, 0.3, 0.5, 0.7, 0.15, 0.05), bar('pine', -0.4, 0.3, 0.7, 0.6, 0.15, 0.05), ball('grey', -0.7, 0.3, 0.15, 0.1), ball('grey', 0.7, 0.7, 0.15, 0.1)),
     lemon: lemon('yellow'),
     lime: lemon('green'),
+    // 1.257: a fifth of a turn.
     tomato: createToy(ball('red', 0, 0.5, 0, 1.1, 0.9, 1), range(5, (i) => ball('leaf', Math.cos(i * 1.257) * 0.2, 0.9, Math.sin(i * 1.257) * 0.2, 0.35, 0.1, 0.15, i % 2 ? 0.3 : -0.3)), rod('green', 0, 1, 0, 0.1, 0.25)),
     pepper: shaker('red', range(5, (i) => ball('ink', -0.2 + i * 0.1, 0.35 + (i % 2) * 0.2, 0.35, 0.09))),
     salt: shaker('grey', [block('blue', 0, 0.5, 0.35, 0.35, 0.35, 0.06, 0.03)]),

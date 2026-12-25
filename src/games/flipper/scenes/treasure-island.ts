@@ -362,6 +362,7 @@ function hull(w: Pen) {
   w.use('varnish', '3b2418', 9);
   w.sheet((u, v) => side(-1, v, 1 - 2 * u), 2, 3);
   for (let i = 0; i < 18; i++) {
+    // 0.37: no simple part of 1, so that neighbours are never together.
     w.use('wood', dim(hex('c79a63'), 0.92 + 0.1 * (i % 2)), i * 0.37);
     w.sheet((u, v) => {
       const s = -1 + (i + u) / 9;

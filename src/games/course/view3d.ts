@@ -424,6 +424,7 @@ function drawDecor(r3: Renderer3D, p: Palette, race: Race, kind: Decor['kind']):
       for (let i = 0; i < 5; i++) {
         r3.push();
         r3.translate(0, 1.6, 0);
+        // 1.257: a fifth of a turn.
         r3.rotateY(i * 1.257);
         r3.rotateZ(0.35);
         r3.cone(0, 0.9, 0, 0.24, 1.9, i % 2 ? p.leaf : p.leafLight);

@@ -59,6 +59,7 @@ float open(sampler2DShadow map, mat4 seen, vec3 at, float reach, float bias) {
   float turn = fract(dot(gl_FragCoord.xy, sqrt(vec2(2.0, 3.0)))) * 6.2832;
   float sum = 0.0;
   for (int i = 0; i < 24; i++) {
+    // The golden angle, pi (3 - sqrt 5).
     float a = float(i) * 2.39996 + turn;
     sum += texture(map, vec3(p.xy + vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 24.0) * reach, p.z - bias));
   }

@@ -198,6 +198,7 @@ export const DROP = createToy(ball('blue', 0, 0, 0, 0.09, 0.3, 0.09));
 export const BUSH = createToy(ball('leaf', -0.3, 0.26, 0, 0.7, 0.6, 0.5), ball('leaf', 0.3, 0.3, 0, 0.8, 0.7, 0.56), ball('leaf', 0, 0.46, 0, 0.7, 0.66, 0.5));
 /** Someone in the dark. */
 export const EYES = createToy(eye(-0.13, 0.42, 0.3, 0.17), eye(0.17, 0.42, 0.3, 0.17));
+// 1.257: a fifth of a turn.
 export const FLOWER = createToy(rod('leaf', 0, 0.2, 0, 0.05, 0.4), range(5, (i) => ball('pink', Math.sin(i * 1.257) * 0.13, 0.46 + Math.cos(i * 1.257) * 0.13, 0, 0.17, 0.17, 0.1)), ball('yellow', 0, 0.46, 0.05, 0.14));
 export const SIGN = createToy(rod('walnut', 0, 0.45, 0, 0.11, 0.9), block('yellow', 0.08, 0.92, 0.04, 0.74, 0.34, 0.09, 0.04), cone('ink', 0.24, 0.92, 0.09, 0.22, 0.24, -HALF), block('ink', -0.06, 0.92, 0.09, 0.36, 0.08, 0.04, 0.01));
 /** A shelf of the garden, with its feet: its top is at 0. It is narrow, to hide nothing of the shelf under it. */

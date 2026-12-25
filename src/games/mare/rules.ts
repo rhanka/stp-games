@@ -12,6 +12,7 @@ export const AROUND: readonly (readonly number[])[] = Array.from({ length: CELLS
   [-8, -7, -6, -1, 1, 6, 7, 8].map((way) => cell + way).filter((next) => next >= 0 && next < CELLS && Math.abs((next % SIDE) - (cell % SIDE)) <= 1));
 
 const noise = Array.from({ length: 3 * CELLS + 1 }, (_, i) => {
+  // 0x9e3779b1 is the first prime of xxHash (Yann Collet), the two others end MurmurHash3 (Austin Appleby).
   let t = Math.imul(i + 1, 0x9e3779b1);
   t = Math.imul(t ^ (t >>> 15), 0x85ebca6b);
   return Math.imul(t ^ (t >>> 13), 0xc2b2ae35) ^ (t >>> 16);
