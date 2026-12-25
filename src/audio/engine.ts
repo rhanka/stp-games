@@ -1,46 +1,50 @@
-/** Plays music and effects that it is given: worlds, one at a time, and short sounds over them. */
-import { createMixer, CUT, PAUSE } from './mixer';
-import { type Beat, createPlayer, notesOf, type Player, type Pulse } from './player';
-import { createSamples, type Effect, inSlices } from './samples';
-import { type Figure, tonicOf, type World } from './score';
+/** Plays music and effects that it is given: pieces, one at a time, and short sounds over them. */
+import { createMixer, CUT, type Held, PAUSE } from './mixer.js';
+import { type Beat, createPlayer, notesOf, type Player, type Pulse } from './player.js';
+import { createSamples, type Effect, inSlices } from './samples.js';
+import { type Figure, tonicOf, type Piece } from './score.js';
 
-export type { Effect } from './samples';
-export type { Beat, Pulse } from './player';
-export type { Figure, World } from './score';
+export type { Effect } from './samples.js';
+export type { Beat, Pulse } from './player.js';
+export type { Figure, Piece } from './score.js';
 
 /** The effects of the end of a round without any music: `win`, and `end` for the others. */
 export type Ending = 'win' | 'end';
 
 /** What an engine can play. The effects are made in the order of their table. */
-export interface Sounds<Name extends string, Id extends string> {
+export interface Sounds<Name extends string, Id extends string, Long extends string = never> {
   readonly effects: Readonly<Record<Name | Ending, Effect>>;
-  /** Gives a world when a round opens it: at hand, or in a file of its own that is still to be loaded. */
-  readonly worlds: (id: Id) => World | Promise<World>;
+  /** Those that last: samples that go round, without beginning or end. They are made when a game first asks for one. */
+  readonly held?: Readonly<Record<Long, Effect>>;
+  /** Gives a piece when a round opens it: at hand, or in a file of its own that is still to be loaded. */
+  readonly pieces: (id: Id) => Piece | Promise<Piece>;
 }
 
-/** `Name` is one of its effects, `Id` one of its worlds. */
-export interface Engine<Name extends string = string, Id extends string = string> {
-  /** Prepares the music of a world, from its beginning. It is heard once `go` is called. A world that cannot be loaded leaves the round without music, with a warning. */
-  open(world: Id): void;
+/** `Name` is one of its effects, `Id` one of its pieces, `Long` one of the sounds that last. */
+export interface Engine<Name extends string = string, Id extends string = string, Long extends string = string> {
+  /** Prepares the music of a piece, from its beginning. It is heard once `play` is called. A piece that cannot be loaded leaves the round without music, with a warning. */
+  open(piece: Id): void;
   /** From 0 to 1: how lively the music is. */
   setTension(tension: number): void;
-  /** The clock that the music follows, now and in the next worlds. Null: none. */
+  /** The clock that the music follows, now and in the next pieces. Null: none. */
   setPulse(pulse: Pulse | null): void;
   /** The beat of the music that is heard now, or null. */
   readonly beat: Beat | null;
-  go(): void;
-  /** A short fade, or a cut when the page itself is leaving, then silence. No timer is left running, and the music keeps its place for the next `go`. */
-  rest(cut?: boolean): void;
+  play(): void;
+  /** A short fade, or a cut when the page itself is leaving, then silence. No timer is left running, and the music keeps its place for the next `play`. */
+  pause(cut?: boolean): void;
   /** Ends the music with a short phrase. Without any music, an effect takes its place. */
-  finish(figure: Figure): void;
+  end(figure: Figure): void;
   /** Leaves the music with a short fade. */
   close(): void;
   /**
    * `after`: seconds to wait, for a sound that must fall together with what is seen. In the first moments of the engine, an effect that is not
    * made yet is left out: rounds call this inside a frame, which must not wait for its making.
+   * `note`: how many steps higher, on a scale of five notes that agrees with any music; from 0 to 10, two octaves.
    */
-  /** `note`: how many steps higher, on a scale of five notes that agrees with any music; from 0 to 10, two octaves. */
   effect(name: Name | Ending, after?: number, note?: number): void;
+  /** How loud a sound that lasts is now, from 0 to 1, and its pitch, 1 as made. To say again and again: without news it dies away. The first calls are left out, while it is made. */
+  hold(name: Long, level: number, rate?: number): void;
   /** From 0 to 1 each. */
   setVolumes(music: number, effects: number): void;
   /** Sounds that play or wait to play. */
@@ -49,15 +53,19 @@ export interface Engine<Name extends string = string, Id extends string = string
 
 /** Seconds between two identical effects: closer ones would add up to a loud one. */
 const APART = 0.05;
+/** Seconds between two orders to a sound that lasts: the ear hears no steps. */
+const NEWS = 0.04;
 /** An effect that comes back again and again gets softer, down to this part of its level, and is itself again after some seconds. */
 const TIRED = 0.35;
 const REST = 1.2;
 /** Semitones of the notes that a game asks for. */
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 
-export function createEngine<Name extends string, Id extends string>(context: BaseAudioContext, { effects, worlds }: Sounds<Name, Id>): Engine<Name, Id> {
+export function createEngine<Name extends string, Id extends string, Long extends string = never>(context: BaseAudioContext, { effects, held, pieces }: Sounds<Name, Id, Long>): Engine<Name, Id, Long> {
   const mixer = createMixer(context);
-  const samples = createSamples(context, effects);
+  const samples = createSamples<Name | Ending | Long>(context, { ...effects, ...held! });
+  const holding = new Map<Long, { voice: Held; at: number; silent: boolean }>();
+  let asked = false; // for the sounds that last
   const latest = new Map<string, { at: number; heat: number; count: number }>();
   let player: Player | null = null;
   let opening: object | null = null; // the last call of `open`, while its sounds are being made
@@ -72,7 +80,12 @@ export function createEngine<Name extends string, Id extends string>(context: Ba
     player.pulse = pulse;
     if (going) player.go();
   };
+  const letGo = () => {
+    for (const { voice } of holding.values()) voice.leave();
+    holding.clear();
+  };
   const leave = () => {
+    letGo();
     opening = null;
     player?.close();
     player = null;
@@ -106,20 +119,20 @@ export function createEngine<Name extends string, Id extends string>(context: Ba
       mixer.hush(0.4); // the last phrase of the round before
       const mine = (opening = {});
       const wanted = () => opening === mine;
-      const make = function* (world: World, turns?: readonly number[]) {
-        for (const [instrument, pitch] of notesOf(world, turns)) yield samples.note(instrument, pitch);
+      const make = function* (piece: Piece, turns?: readonly number[]) {
+        for (const [instrument, pitch] of notesOf(piece, turns)) yield samples.note(instrument, pitch);
       };
       tension = 0;
       void (async () => {
-        const [world] = await Promise.all([worlds(id), effectsMade]);
+        const [piece] = await Promise.all([pieces(id), effectsMade]);
         if (!wanted()) return;
-        samples.keep(new Set(Object.values(world.tracks).map(({ instrument }) => instrument)));
-        await inSlices(make(world, [0]), wanted);
+        samples.keep(new Set(Object.values(piece.tracks).map(({ instrument }) => instrument)));
+        await inSlices(make(piece, [0]), wanted);
         if (!wanted()) return;
-        tonic = tonicOf(world);
-        player = createPlayer(context, mixer, samples, world);
+        tonic = tonicOf(piece);
+        player = createPlayer(context, mixer, samples, piece);
         apply();
-        await inSlices(make(world), wanted);
+        await inSlices(make(piece), wanted);
       })().catch((error: unknown) => {
         // The round goes on without its music. The next one tries again.
         console.warn('The music cannot be loaded.', error);
@@ -136,16 +149,17 @@ export function createEngine<Name extends string, Id extends string>(context: Ba
     get beat() {
       return player?.heard ?? null;
     },
-    go() {
+    play() {
       going = true;
       apply();
     },
-    rest(cut = false) {
+    pause(cut = false) {
       going = false;
       player?.rest();
       mixer.hush(cut ? CUT : PAUSE);
     },
-    finish(figure) {
+    end(figure) {
+      letGo();
       if (player) {
         player.finish(figure);
         player = null;
@@ -157,6 +171,27 @@ export function createEngine<Name extends string, Id extends string>(context: Ba
     },
     close: leave,
     effect,
+    hold(name, level, rate = 1) {
+      if (!held) return;
+      if (!asked) {
+        asked = true;
+        void inSlices((function* () {
+          for (const one of Object.keys(held) as Long[]) yield samples.makeEffect(one);
+        })(), () => true);
+      }
+      const buffer = samples.effect(name);
+      const now = context.currentTime;
+      const silent = !(level > 0);
+      let one = holding.get(name);
+      if (!one || one.voice.over) {
+        if (!buffer || silent) return;
+        holding.set(name, (one = { voice: mixer.effects.hold(buffer), at: -Infinity, silent }));
+      }
+      // Silence is said once: then there is no more news, and the source ends.
+      if (now - one.at < NEWS || (silent && one.silent)) return;
+      Object.assign(one, { at: now, silent });
+      one.voice.set(silent ? 0 : Math.min(1, level) * held[name].level, rate > 0 && rate < Infinity ? rate : 1);
+    },
     setVolumes: mixer.setVolumes,
     get voices() {
       return mixer.voices;

@@ -8,9 +8,10 @@ the engine is loaded apart when a round starts with some sound on, then the one 
 | `worlds/*.ts` | The music, as data: a file for each piece, 2.5 kB at most as transferred (`LIMITS.music` in `src/pwa/packs.ts`) |
 | `score.ts`, `notes.ts` | The score format: texts to notes |
 | `player.ts` | Plays a world beat by beat, and follows the game |
-| `synthesis.ts`, `instruments.ts`, `effects.ts` | The samples of the notes and of the effects |
+| `synthesis.ts`, `random.ts`, `instruments.ts`, `effects.ts` | The samples of the notes and of the effects |
+| `held.ts` | The samples of the sounds that last: a motor, tyres that slide, wind, rain, waves |
 | `engine.ts`, `samples.ts` | The whole of it, for the effects and the worlds that it is given: a world, its tension, pause, end, effects |
-| `door.ts` | The engine with the effects and the worlds of this site, for the shell. It says which files are to leave for the design system |
+| `door.ts` | The engine with the effects and the worlds of this site, for the shell. It says which files are those of the package of the design system: to change one, change the package first |
 | `mixer.ts` | Volumes, compressor, ceiling, fades that leave nothing behind |
 | `testing.ts` | An audio context in plain numbers, for the tests |
 | `games/<id>/look.ts` | The world of each game |
@@ -33,6 +34,9 @@ A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game t
   from 0, its usual note, to 10, two octaves over it, on a scale of five notes in the key of the music. A number outside is brought back to the nearest end. Without
   it nothing changes. Every effect doubles something visible: nothing is told by the sound alone.
   In the first half second of the engine, an effect that is not made yet is left out: making it would hold the frame that asks for it.
+- `ctx.hold?.('motor', level, rate)` keeps up a sound that lasts, `motor`, `tyres`, `wind`, `rain` or `waves`: say in each `update` how loud it is, from 0 to 1, and its pitch, 1 as made. There is nothing
+  to stop: without news for a third of a second it dies away, and a pause, a hidden page or the end of the round ends it. It has the volume of the effects. The samples are made when a game first asks.
+  A sound that is heard for minutes stays far under the music (`held.test.ts`), moves with what is seen, and goes back when nothing changes: the motor of Gomme brûlée is loud only while the machine pulls.
 
 Keep these calls together, away from the rules: `sounds.ts` in the pinball and in Petit Saut reads what a step has brought and plays one sound at most, the
 strongest. A board plays its `BoardEvent`s with `soundsOf` (`src/gl3d/board/sounds.ts`), one line in the game, when the piece touches the board.
@@ -190,7 +194,7 @@ adds a delay that browsers do not always tell.
 
 ## Add a world
 
-1. Create `src/audio/worlds/<name>.ts`, which exports a `World`. The smallest existing one, `hearth.ts`, is a good start; `canyon.ts` for a lively one.
+1. Create `src/audio/worlds/<name>.ts`, which exports a `Piece`, the type of a music in `score.ts`. The smallest existing one, `hearth.ts`, is a good start; `canyon.ts` for a lively one.
 2. Add its line to `src/audio/worlds/index.ts`, then name it in the `look.ts` of the games that play it.
 3. Copy one `*.render.test.ts` with the new id. `worlds.test.ts` finds the world by itself.
 4. Adjust `gain` until the level test passes: `AUDIO_REPORT=levels.txt npx vitest run src/audio/worlds` writes the measures.

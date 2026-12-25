@@ -24,6 +24,8 @@ export interface Sound {
   finish(result: Outcome['result']): void;
   close(): void;
   effect: NonNullable<GameContext['sound']>;
+  /** A sound that lasts, told again and again. */
+  hold: NonNullable<GameContext['hold']>;
   /** While a voice speaks, music and effects are under it. */
   lower(on: boolean): void;
   /** Any gesture. Tries again when the sound of a round that goes has not started. */
@@ -101,12 +103,12 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     round.opened = wanted;
     engine.setPulse(pulse);
     engine.setTension(tension);
-    engine.go();
+    engine.play();
   };
 
   const silence = (cut: boolean) => {
     if (!awake) return;
-    engine?.rest(cut);
+    engine?.pause(cut);
     awake = running = false;
     stopWatch();
     sleep(cut ? AFTER.cut : AFTER.pause);
@@ -118,7 +120,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     if (going && (lowered || excuse !== undefined)) {
       // Most likely our own voice. The round goes on, and so does the wish for its music.
       if (running && context!.state !== 'running') {
-        engine?.rest(true);
+        engine?.pause(true);
         running = false;
       }
       return;
@@ -249,7 +251,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
       forgive();
       round = null;
       if (!awake) return;
-      if (running) engine?.finish(result);
+      if (running) engine?.end(result);
       sleep(AFTER.end);
     },
     close() {
@@ -261,6 +263,9 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     },
     effect(name, after, note) {
       if (going && running && hearsEffects(settings.state.peek())) engine?.effect(name, after, note);
+    },
+    hold(name, level, rate) {
+      if (going && running && hearsEffects(settings.state.peek())) engine?.hold(name, level, rate);
     },
     lower(on) {
       if (lowered === on) return;

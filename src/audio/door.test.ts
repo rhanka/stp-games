@@ -1,22 +1,31 @@
+import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
 
 /** What leaves for the design system, as `door.ts` says it. */
-const LEAVES = ['engine', 'samples', 'mixer', 'player', 'score', 'notes', 'synthesis', 'instruments', 'testing', 'apart.test', 'player.test', 'score.test'];
+const LEAVES = ['engine', 'samples', 'mixer', 'player', 'score', 'notes', 'synthesis', 'instruments', 'testing', 'random', 'apart.test', 'player.test', 'score.test'];
 /** What the package will give to the files that stay. */
 const GIVEN = ['engine', 'synthesis', 'notes', 'score', 'instruments', 'testing'];
 
-const sources = import.meta.glob<string>(['./**/*.ts', '../core/random.ts'], { query: '?raw', import: 'default', eager: true });
+const sources = import.meta.glob<string>('./**/*.ts', { query: '?raw', import: 'default', eager: true });
 /** The files that a source names, from the directory of the audio. */
 const importsOf = (path: string) => [...sources[path].matchAll(/\b(?:from |import ?\(?)'([^']+)'/g)]
-  .map(([, name]) => (path.startsWith('./worlds/') ? name.replace(/^\.\.\//, './') : name));
+  .map(([, name]) => (path.startsWith('./worlds/') ? name.replace(/^\.\.\//, './') : name).replace(/\.js$/, ''));
 const ours = LEAVES.map((name) => `./${name}.ts`);
 
 it('keeps the engine apart from the effects, the worlds and the rest of the site', () => {
   for (const path of ours) {
-    const known = [...LEAVES.map((name) => `./${name}`), '../core/random', ...(path.endsWith('.test.ts') ? ['vitest'] : [])];
+    const known = [...LEAVES.map((name) => `./${name}`), ...(path.endsWith('.test.ts') ? ['vitest'] : [])];
     for (const name of importsOf(path)) expect(known, path).toContain(name);
   }
-  expect(importsOf('../core/random.ts')).toEqual([]);
+});
+
+/** The files of `@sentropic/sound` 0.1.0, in the order of their names, as one. */
+const PACKAGE = 'c07d970f9c656d930e2030005498d18edc9167f6bbb85d18c8f25c12075ed471';
+
+it('has the very files of the package', () => {
+  const hash = createHash('sha256');
+  for (const path of ours.filter((path) => !path.endsWith('.test.ts')).sort()) hash.update(sources[path]);
+  expect(hash.digest('hex'), 'change the package first, then copy its files here').toBe(PACKAGE);
 });
 
 it('takes from the engine only what its package gives', () => {

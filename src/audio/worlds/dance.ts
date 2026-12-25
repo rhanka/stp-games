@@ -1,10 +1,10 @@
-import type { World } from '../score';
+import type { Piece } from '../score';
 
 /**
  * Petit Saut, dressed for a dance: the tunes of Saute-ruisseau, with a bass that walks, claps, a break on the stones and a climb for the giant steps.
  * Original, written for stp-games directly in this format, as the first one.
  */
-export const dance: World = {
+export const dance: Piece = {
   id: 'sautille',
   title: 'Saute-ruisseau, la danse',
   tempo: 124,

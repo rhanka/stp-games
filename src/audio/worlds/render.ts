@@ -24,7 +24,7 @@ export async function renderWorld(id: WorldId, tension: number, seconds: number)
     engine.setVolumes(1, 1);
     engine.open(id);
     engine.setTension(tension);
-    engine.go();
+    engine.play();
     await vi.advanceTimersByTimeAsync(3000); // the samples are made
     const powers: number[] = [];
     let peak = 0;
@@ -42,7 +42,7 @@ export async function renderWorld(id: WorldId, tension: number, seconds: number)
     }
     const { beforeCeiling, busiest } = context;
     const toLevel = (power: number) => decibels(Math.sqrt(power));
-    engine.rest(true);
+    engine.pause(true);
     context.run(0.05);
     expect(engine.voices).toBe(0);
     expect(context.sources.size).toBe(0);
@@ -66,11 +66,11 @@ export async function record(id: WorldId, seconds: number, tensionAt: (second: n
     engine.open(id);
     await vi.advanceTimersByTimeAsync(6000);
     engine.setTension(tensionAt(0));
-    engine.go();
+    engine.play();
     const parts: Float32Array[][] = [];
     for (let i = 0; i < seconds * 20; i++) {
       engine.setTension(tensionAt(i / 20));
-      if (i === Math.round(end * 20)) engine.finish('won');
+      if (i === Math.round(end * 20)) engine.end('won');
       parts.push(context.run(0.05));
       vi.advanceTimersByTime(50);
     }

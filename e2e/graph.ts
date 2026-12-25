@@ -61,7 +61,7 @@ export function graphOf(files: readonly string[], read: (file: string) => string
         const matches = asPattern(path);
         for (const other of files) if (matches.test(other) && !own.has(other)) own.set(other, 'pattern');
       } else {
-        for (const other of [path, `${path}.ts`, `${path}.tsx`, `${path}.js`, `${path}/index.ts`]) if (known.has(other)) own.set(other, 'name');
+        for (const other of [path, path.replace(/\.js$/, '.ts'), `${path}.ts`, `${path}.tsx`, `${path}.js`, `${path}/index.ts`]) if (known.has(other)) own.set(other, 'name');
       }
     }
     own.delete(file);
