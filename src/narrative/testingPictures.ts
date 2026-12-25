@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { createRecordingRenderer } from '../core/testing';
 import type { Scenario } from './format';
-import { controlOf, gestureOf } from './moves';
+import { controlOf, gestureOf, nameOf } from './moves';
 import type { Gestures } from './parts';
 import { LEAST, type Picture, SAFE, type Seen, VIEW } from './picture';
 
@@ -14,7 +14,7 @@ export function checkPictures(scenario: Scenario, pictures: Readonly<Record<stri
   it('brings the gestures of its story, and no other', () => {
     const needed: string[] = scenario.scenes.flatMap(({ steps = [] }) => steps.flatMap((step) => {
       const gesture = gestureOf(scenario, step);
-      if (gesture) return gesture.kind === 'look' ? [] : [gesture.kind === 'search' ? gesture.how ?? 'light' : gesture.kind];
+      if (gesture) return gesture.kind === 'look' ? [] : [nameOf(gesture)];
       return (step.ask && controlOf(step.ask, scenario.play?.moves?.[step.id])) ?? [];
     }));
     if (scenario.play?.airs) needed.push('airs');
