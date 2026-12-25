@@ -88,7 +88,7 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
   let ended = false;
   let landed = 9;
   let waited = 0;
-  /** The last bump has turned a turnstile. */
+  /** The last bump has turned a turnstile. Behind a crate, one leans on it. */
   let recoils = false;
   let clock = 0;
   let rush = 0;
@@ -196,7 +196,7 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
     update(dt) {
       const { hog, tally, end } = world;
       clock += dt;
-      if (tally.pushes !== seen.pushes) recoils = true;
+      if (tally.pushes !== seen.pushes) recoils = tally.turns !== seen.turns;
       else if (hog.bump === null) recoils = false;
       landed += dt;
       waited = hog.hop || world.flight || end || hog.bump !== null ? 0 : waited + dt;

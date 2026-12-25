@@ -6,7 +6,7 @@ import { advance, createRecordingRenderer, createTestContext, press, STEP } from
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { createFlatView, createPortraits } from './view';
 import {
-  carry, COLUMNS, createWorld, cycleOf, ensureRows, findCrossing, HOP_TIME, hopTarget, isCracking, isStruck, itemX, type Lane, logAt, type Meadow, parts, requestHop, type Row, stepWorld, toldRow, trapAhead, type World,
+  carry, COLUMNS, createWorld, cycleOf, ensureRows, entryColumns, findCrossing, HOP_TIME, hopTarget, isCracking, isStruck, itemX, type Lane, logAt, type Meadow, parts, requestHop, type Row, stepWorld, toldRow, trapAhead, type World,
 } from './rules';
 import { createSounds } from './sounds';
 import { createStage } from './stage';
@@ -14,7 +14,7 @@ import { createView3D } from './view3d';
 import { landingAt, spotAt, tumbleAt } from './obstacles/midi';
 import { slabAt } from './obstacles/toits';
 import { leapAt } from './obstacles/vallee';
-import { isFlat, isThick, makeTrap, type TrapKind } from './traps';
+import { isFlat, isThick, makeTrap, SHOVE, type TrapKind } from './traps';
 import { en, fr } from './texts';
 import game from './index';
 import { progress } from './progress';
@@ -41,7 +41,7 @@ describe('the obstacles of each world', () => {
   it.each(WORLDS.map((data) => [data.id, data] as const))('come alone and slowly before row 25, then often, and are named in both languages: %s', (_, { course, texts, traps }) => {
     expect([2, 3]).toContain(course.traps!.length);
     for (const kind of course.traps!) for (const words of [texts.fr, texts.en]) expect(words.traps[kind]!.length, words.traps[kind]).toBeLessThanOrEqual(38);
-    for (const kind of course.traps!) expect(Boolean(traps[kind]), kind).toBe(!['waves', 'gusts', 'gutters', 'parades', 'cracks', 'stiles'].includes(kind));
+    for (const kind of course.traps!) expect(Boolean(traps[kind]), kind).toBe(!['waves', 'gusts', 'gutters', 'parades', 'cracks', 'stiles', 'crates'].includes(kind));
     const times = new Map<string, number>();
     for (const pace of PACES) {
       for (let seed = 1; seed <= 60; seed++) {
@@ -64,8 +64,8 @@ describe('the obstacles of each world', () => {
     for (const [kind, all] of times) expect(all / 120, kind).toBeGreaterThan(5);
   });
 
-  it('are nineteen, all different, and never in the minute of a giant', () => {
-    expect(new Set(KINDS).size).toBe(19);
+  it('are twenty, all different, and never in the minute of a giant', () => {
+    expect(new Set(KINDS).size).toBe(20);
     const world = createWorld(createRandom(3), 'vif', WORLDS[0].course, 'geant');
     ensureRows(world, 200);
     expect(world.rows.some((row) => row.kind !== 'meadow' && row.trap)).toBe(false);
@@ -815,5 +815,208 @@ describe('the turnstiles of the garden', () => {
     expect([isFlat((world.rows[2] as Lane).trap!), isFlat(hedge().trap!)]).toEqual([true, false]);
     Object.assign(world.hog, { row: 3, facing: 'down' });
     expect([toldRow(world), trapAhead(world)]).toEqual([world.rows[4], null]);
+  });
+});
+
+describe('the crates of the harbour', () => {
+  /** Two crates on the quay, in columns 2 and 6. */
+  const dock = (): Lane[] => {
+    const [quay, water] = lanesOf('crates');
+    return [{ ...quay, trap: { ...quay.trap!, cells: [2, 6].map((column) => ({ column, at: 0, across: true })) } }, water];
+  };
+  const standing = (x: number) => {
+    const world = worldWith(...dock(), { ...free } as unknown as Lane);
+    world.hog.x = x;
+    return world;
+  };
+  const afloat = (world: World) => (world.rows[2] as Lane).items.map(({ at }) => at - 3);
+
+  it('leave the quay when one hops against them, then float in front and carry for ever', () => {
+    const world = standing(2);
+    expect(trapAhead(world)).toBe('crate');
+    expect(requestHop(world, 'up')).toBe('pushed');
+    expect([world.hog.hop, afloat(world), world.tally.pushes, world.tally.turns]).toEqual([null, [2], 1, 0]);
+    run(world, 1);
+    expect([trapAhead(world), world.tally.broken]).toEqual(['raft', 1]);
+    for (const row of [1, 2]) {
+      expect(requestHop(world, 'up')).toBe('started');
+      run(world, 1);
+      expect([world.hog.row, world.end]).toEqual([row, null]);
+    }
+    run(world, 200);
+    expect([world.hog.row, world.hog.x, world.end]).toEqual([2, 2, null]);
+    for (const [way, row] of [['up', 3], ['down', 2], ['down', 1], ['down', 0]] as const) {
+      requestHop(world, way);
+      run(world, 1);
+      expect([world.hog.row, world.end]).toEqual([row, null]);
+    }
+  });
+
+  it('are pushed from behind only: the quay is free between them, and the water carries nobody without one', () => {
+    const world = standing(3);
+    expect([trapAhead(world), requestHop(world, 'up')]).toEqual([null, 'started']);
+    run(world, 1);
+    expect([requestHop(world, 'left'), afloat(world), world.hog.row]).toEqual(['blocked', [], 1]);
+    run(world, 1);
+    requestHop(world, 'up');
+    run(world, 0.3);
+    expect(world.end?.cause).toBe('water');
+  });
+
+  it('keep the hop that is asked while they slide, and forget it for another one', () => {
+    for (const wait of [0, 0.1, 0.3]) {
+      const world = standing(2);
+      requestHop(world, 'up');
+      run(world, wait);
+      expect([requestHop(world, 'up'), world.hog.row]).toEqual(['queued', 0]);
+      run(world, SHOVE.slide - wait - 0.05);
+      expect(world.hog.hop).toBeNull();
+      run(world, 0.4);
+      expect([world.hog.row, world.end]).toEqual([1, null]);
+    }
+    const world = standing(2);
+    requestHop(world, 'up');
+    requestHop(world, 'up');
+    expect(requestHop(world, 'right')).toBe('started');
+    run(world, 1);
+    expect([world.hog.row, world.hog.x]).toEqual([0, 3]);
+    // As fast as one can: nobody is ever on the water before the crate.
+    const fast = standing(2);
+    for (let i = 0; i < 90 && fast.hog.row < 3; i++) {
+      requestHop(fast, 'up');
+      run(fast, STEP);
+      if (fast.hog.row === 2) expect(fast.time).toBeGreaterThan(SHOVE.slide + SHOVE.fall);
+    }
+    expect([fast.hog.row, fast.end]).toEqual([3, null]);
+  });
+
+  it.each(PACES)('leave a way on from every place that one can reach, whatever has been pushed and in whatever order: %s', (pace) => {
+    const { course } = dataOf('port');
+    let [met, useless] = [0, 0];
+    for (let seed = 1; seed <= 25; seed++) {
+      const world = createWorld(createRandom(seed), pace, course);
+      ensureRows(world, 260);
+      const { rows } = world;
+      rows.forEach((row, at) => {
+        if (row.kind !== 'path' || row.trap?.kind !== 'crates') return;
+        met++;
+        const { trap } = row;
+        const water = rows[at + 1] as Lane;
+        const before = rows[at - 1];
+        const after = rows[at + 2];
+        expect([trap.cells.every(({ across }) => across), water.trap?.top, water.items]).toEqual([true, true, []]);
+        const where = `seed ${seed}, row ${at}`;
+        const columns = Array.from({ length: COLUMNS }, (_, column) => column);
+        // What comes just before or behind can be a lane of traffic: one gets on it and off it in any column, and the planner knows when.
+        const goals = after.kind === 'meadow' ? entryColumns(after) : columns;
+        const on = (pushed: number): [Lane, Lane] => {
+          const floats = trap.cells.filter((_, i) => (pushed >> i) & 1).map(({ column }) => column);
+          return [
+            { ...row, trap: { ...trap, cells: trap.cells.map((cell) => (floats.includes(cell.column) ? { ...cell, across: false, turned: -9 } : cell)) } },
+            { ...water, items: floats.map((column) => ({ at: column + 3, size: 1, cargo: 0, dive: null })) },
+          ];
+        };
+        /** Every place that one hop, or one push, leads to. [0] before, 1 the quay, 2 the water, 3 behind it. */
+        const next = ([place, x, pushed]: readonly [number, number, number]): [number, number, number][] => {
+          const [quay, sea] = on(pushed);
+          const found: [number, number, number][] = [];
+          const add = (to: number, column: number | null) => { if (column !== null) found.push([to, column, pushed]); };
+          const carried = (column: number) => (logAt(sea, column, 50) ? column : null);
+          const here = place === 0 ? before : quay;
+          if (place < 2 && here.kind !== 'stream') for (const side of ['left', 'right'] as const) add(place, hopTarget(here, x, side, 50));
+          if (place === 0) {
+            const crate = trap.cells.findIndex(({ column }, i) => column === x && !((pushed >> i) & 1));
+            if (crate >= 0) found.push([0, x, pushed | (1 << crate)]);
+            else add(1, hopTarget(quay, x, 'up', 50));
+          } else if (place === 1) {
+            add(2, carried(x));
+            add(0, before.kind === 'meadow' ? hopTarget(before, x, 'down', 50) : null);
+          } else {
+            for (const side of [-1, 1]) if (x + side >= 0 && x + side < COLUMNS) add(2, carried(x + side));
+            add(1, hopTarget(quay, x, 'down', 50));
+            if (goals.includes(x)) found.push([3, x, pushed]);
+          }
+          return found;
+        };
+        const starts = before.kind === 'meadow' ? parts(before) : columns;
+        const from = new Map<string, Set<string>>();
+        const waiting: [number, number, number][] = starts.map((x) => [0, x, 0]);
+        const seen = new Set(waiting.map(String));
+        for (const place of waiting) {
+          for (const to of place[0] === 3 ? [] : next(place)) {
+            if (!from.has(String(to))) from.set(String(to), new Set());
+            from.get(String(to))!.add(String(place));
+            if (!seen.has(String(to))) { seen.add(String(to)); waiting.push(to); }
+          }
+        }
+        // Back from the other side: every place seen is on a way.
+        const good = [...seen].filter((place) => place.startsWith('3'));
+        const back = new Set(good);
+        for (const place of good) for (const one of from.get(place) ?? []) if (!back.has(one)) { back.add(one); good.push(one); }
+        if (before.kind === 'meadow') expect([...seen].filter((place) => !back.has(place)), where).toEqual([]);
+        if (trap.cells.some(({ column }) => !goals.includes(column))) useless++;
+        // The planner agrees, with what comes before and behind, for each set of crates already in the water.
+        let [first, last] = [at, at];
+        while (rows[first].kind !== 'meadow') first--;
+        while (rows[last].kind !== 'meadow') last++;
+        const start = rows[first] as Meadow;
+        for (let pushed = 0; pushed < 2 ** trap.cells.length; pushed++) {
+          const [quay, sea] = on(pushed);
+          const lanes = rows.slice(first + 1, last).map((lane) => (lane === row ? quay : lane === water ? sea : lane)) as Lane[];
+          for (const trail of parts(start)) expect(findCrossing({ ...start, trail }, lanes, rows[last] as Meadow), `${where}, pushed ${pushed}, from ${trail}`).not.toBeNull();
+        }
+      });
+    }
+    expect(met).toBeGreaterThan(20);
+    // Some crates lead in front of something: there is a choice.
+    expect(useless).toBeGreaterThan(5);
+  });
+
+  it('show their run-up, their fall and their way, in both views, and no motion when it is reduced', () => {
+    const data = dataOf('port');
+    const world = standing(2);
+    world.rows.push(...Array.from({ length: 20 }, () => ({ ...free })));
+    const stage = createStage(world, () => 'herisson');
+    const init = { data, trail: () => null, stage, texts: fr, record: 0 };
+    const solid = createView3D(world, { ...init, look: 'pixels', hero: 'herisson', hat: null });
+    const flat = createFlatView(world, { ...init, hero: () => 'herisson', hat: () => null, portraits: createPortraits() });
+    for (let i = 0; i < 60; i++) solid.follow(0.1);
+    /** The body of the crate of column 2: how far up the way, and how high; then the near edge of its top in 2D. */
+    const crate = (still = false) => {
+      stage.look(still);
+      const r3 = createRecordingRenderer3D({ ...meta.view, reducedMotion: still });
+      const r = createRecordingRenderer({ ...meta.view, reducedMotion: still });
+      flat.draw(r, 0, null);
+      const [body] = r3.record({ render3d: solid.draw } as unknown as GameInstance).shapes('box').filter(({ position, size }) => Math.abs(size[0] - 0.78) < 0.001 && Math.abs(size[2] - 0.74) < 0.001 && Math.abs(position[0] - 2) < 0.05);
+      const tops = r.calls.filter(({ method, args }) => method === 'rect' && args[2] === 26 && args[3] === 24 && Math.abs(Number(args[0]) + 13 - 100) < 2);
+      expect(tops.length).toBe(1);
+      return { up: -body.position[2], high: body.position[1], flat: Number(tops[0].args[1]) };
+    };
+    world.time = 10;
+    const first = crate();
+    expect(first.up).toBeCloseTo(1, 3);
+    requestHop(world, 'up');
+    const way: ReturnType<typeof crate>[] = [];
+    for (let i = 0; i < 60; i++) { run(world, STEP); stage.update(STEP); way.push(crate()); }
+    // It comes back a little before it goes, slides on the quay, and only then falls.
+    expect(Math.min(...way.map(({ up }) => up))).toBeLessThan(0.96);
+    const slide = Math.floor(SHOVE.slide / STEP) - 1;
+    for (const { high } of way.slice(0, slide)) expect(high).toBeCloseTo(first.high, 3);
+    expect(way[slide].up).toBeGreaterThan(1.7);
+    expect(way.at(-1)!.up).toBeCloseTo(2, 3);
+    expect(way.at(-1)!.high).toBeLessThan(first.high - 0.3);
+    expect(way.at(-1)!.flat).toBeLessThan(first.flat - 20);
+    // Without motion, it is on the quay, then on the water, and nowhere else.
+    expect(new Set([0.02, 0.2, 0.4, 0.5, 1].map((time) => { world.time = 10 + time; return JSON.stringify(crate(true)); })).size).toBe(2);
+  });
+
+  it('go into the water under the foot of a giant, and carry whoever comes back', () => {
+    const world = standing(4);
+    world.rows.push({ ...free }, { ...free });
+    world.giant = { left: 5, time: 10, leaving: false };
+    requestHop(world, 'up');
+    run(world, 1);
+    expect([world.hog.row, afloat(world), world.end]).toEqual([2, [2, 6], null]);
+    expect((world.rows[1] as Lane).trap!.cells.some(({ across }) => across)).toBe(false);
   });
 });

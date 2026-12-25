@@ -1,0 +1,3 @@
+What changes: from row 22 on, the harbour of Petit Saut has a third obstacle, a quay with crates in front of open water. A hop against a crate slides it off the quay, it falls into the water, floats and carries for ever; some crates lead to a free cell, others face something. Whatever one pushes, there is always a way on. The rows of a given draw in the harbour can differ from before from there on.
+To see in the browser: choose the harbour and play past row 22, in 3D with both looks, then in 2D, at both paces; push a crate and cross on it, press up several times very fast, push the others, walk along the quay between them, come back down; then, with reduced motion, push one.
+Saved data: nothing new and nothing changed.
