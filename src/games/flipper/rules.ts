@@ -177,8 +177,10 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     return true;
   }
   const aim = () => {
+    const t = round.treasure;
+    if (round.loose && !t && ways.some(isOpen)) return move();
     const goals = round.told ? [] : round.left.filter((_, n) => isLit(n)).map((g) => middle(world, g.by ?? g.id));
-    if (round.treasure) goals.push(middle(world, round.treasure));
+    if (t) goals.push(middle(world, t));
     sim.goals = goals;
   };
   function begin(n: number) {
@@ -210,19 +212,20 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     if (round.events.length) round.events.length = 0;
     const wasFree = !plain && round.window > 0 && hasFreeBall();
     sim.step();
+    if (round.told) return;
     if (wasFree && hasFreeBall()) round.window = Math.max(0, round.window - dt);
     if (!isOnLauncher()) round.save = Math.max(0, round.save - dt); // it waits with the ball on the launcher
     if (!plain) climb();
     blow();
     standUp();
-    for (let i = 0; i < sim.events.length; i++) {
+    for (let i = 0; i < sim.events.length && !round.told; i++) {
       const e = sim.events[i];
       const part = byId[e.id];
       if (e.type === 'lost') lose();
       else if (e.type === 'spin') round.score += (plain ? PLAIN_POINTS.spinner : POINTS.turn) * mult;
       else if (part && COUNTS[part.kind] === e.type && (!plain || part.kind !== 'sling')) count(part, e);
     }
-    if (plain) return;
+    if (plain || round.told) return;
     if (apart > 0) apart -= dt;
     if (round.loose && (stay -= dt) <= 0) move();
     if (due > 0 && apart <= 0 && !isOnLauncher()) {
@@ -307,7 +310,6 @@ export function createRound(world: World, seed = 1, plain = false): Round {
   const keeps = (group: GroupDef) => (table.story[round.step].keep ?? []).includes(group.id);
 
   function lose() {
-    if (round.told) return;
     const live = due + countLive();
     if (live && !round.loose) return;
     if (round.save > 0) {
@@ -360,19 +362,18 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     let goal: Goal | null = null;
     for (let i = 0; i < round.left.length && !goal; i++) if (round.left[i].id === id && isLit(i)) goal = round.left[i];
     if (!plain && kind === 'target' && e.speed < 3 && !goal) return;
-    const hitGoal = !!goal && !round.told;
     if (plain) round.score += PLAIN_POINTS[kind];
     else {
       const isPaid = paid && part === ramp?.part;
       if (isPaid) paid = false;
       else if (part === ramp?.part && !round.loose) trips++;
-      if (kind === 'rail' && (isPaid || !isWay(part))) {
-        if (hitGoal) pay(id, POINTS.goal, 1);
+      if (kind === 'rail' && (isPaid || !isWay(part))) { // a trip paid in advance began before the treasure: it does not win it
+        if (goal) pay(id, POINTS.goal, 1);
       } else {
         const thing = kind === 'target'
           ? (id === table.sides.left ? POINTS.target : id === table.sides.right ? POINTS.right : POINTS.other)
           : POINTS[kind as keyof typeof POINTS];
-        if (isWay(part) || hitGoal) shoot(part, thing + (hitGoal ? POINTS.goal : 0));
+        if (isWay(part) || goal) shoot(part, thing + (goal ? POINTS.goal : 0));
         else round.score += thing * mult;
       }
     }
@@ -380,13 +381,14 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     if (def.swap) {
       sim.set(id, false);
       sim.set(def.swap, true);
+      aim();
     }
     if (kind === 'drop') {
       sim.set(id, false);
       const group = table.groups?.find((g) => g.ids.includes(id));
       if (group && !keeps(group) && group.ids.every((q) => !sim.on[byId[q].index])) waiting.push({ ids: group.ids, wait: group.back, group });
     }
-    if (!goal || round.told) return;
+    if (!goal) return;
     goal.count--;
     if (plain) round.score += PLAIN_POINTS.goal;
     round.events.push({ type: 'goal', id, left: goal.count });
@@ -399,6 +401,9 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     round.events.push({ type: 'step', step: round.step });
     if (round.step + 1 < table.story.length) return begin(round.step + 1);
     round.told = true;
+    due = 0;
+    round.loose = false;
+    round.window = 0;
     sim.goals = [];
     round.score += (plain ? PLAIN_POINTS.story + PLAIN_POINTS.spare * (round.balls - 1) : POINTS.story + POINTS.spare * (round.balls - 1)) * mult;
     round.events.push({ type: 'told' });

@@ -988,7 +988,7 @@ export function createSim(world: World, seed = 1): Sim {
       for (let j = i + 1; j < balls.length; j++) {
         const a = balls[i];
         const b = balls[j];
-        if (!a.live || !b.live || a.rail || b.rail || a.hole || b.hole || a.floor !== b.floor || a.still > 2 || b.still > 2) continue;
+        if (!a.live || !b.live || a.rail || b.rail || a.hole || b.hole || a.floor !== b.floor || a.still < 0 || b.still < 0) continue; // a ball just pushed free passes the other
         const dx = b.x - a.x;
         const dz = b.z - a.z;
         const d = length(dx, dz);
@@ -1034,7 +1034,7 @@ export function createSim(world: World, seed = 1): Sim {
     }
     b.still += dt;
     if (b.still > 3) {
-      b.still = 0;
+      b.still = -1;
       sim.stuck++;
       say('stuck', 'table', b);
       b.vx += (random() - 0.5) * 10;

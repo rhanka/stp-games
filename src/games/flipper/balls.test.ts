@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
-import { type Ball, compile, type LevelName } from './physics';
+import { type Ball, compile, createSim, type LevelName } from './physics';
 import { createRound, FILM, POINTS, type Round, type RoundEvent } from './rules';
 import { TABLES } from './tables';
+import type { PartDef, Table } from './tables/types';
 import { createRobot, PLAYERS, type Player } from './testing/robot';
 
 const TWO = ['treasure-island', 'norse-myths'] as const;
@@ -356,6 +357,113 @@ it('frees two balls left at rest at the foot of the hammer on norse-myths within
   for (const [ball, x, z] of [[a, -3.47, 8.1], [b, -3.14, 7.46]] as const) {
     expect(!ball.live || Math.hypot(ball.x - x, ball.z - z) > 1).toBe(true);
   }
+});
+
+it('cancels queued serves and stops scoring once the story is finished', () => {
+  const release: PartDef = { kind: 'rail', mouth: [[-0.8, 9], [0.8, 9]], path: [[0, 0, 9], [0, 1, 8], [0, 0, 7]] };
+  const round = createRound(compile({
+    id: 'end',
+    sides: { left: 'left', right: 'right' },
+    parts: {
+      release,
+      spin: { kind: 'spinner', p: [[-1, 6], [1, 6]] },
+      goal: { kind: 'target', p: [[-0.5, 7], [0.5, 7]] },
+    },
+    story: [{ id: 'one', goals: [{ id: 'goal' }] }],
+  }, 'classic'), 1);
+  round.sim.balls.length = 0;
+  knock(round);
+  round.sim.balls.length = 0;
+  round.sim.add(); // keep the launcher busy so the saved ball stays queued
+  round.sim.add({ x: -0.4, z: 20.5, vz: 12 });
+  expect(run(round, 10, true)).toEqual([{ type: 'saved' }]);
+
+  round.sim.balls.length = 0;
+  round.sim.add({ x: 0, z: 7.45, vz: -20 });
+  run(round, 1);
+  expect([round.told, round.loose, round.treasure, round.sim.balls.length]).toEqual([true, false, null, 1]);
+  const finalScore = round.score;
+  round.sim.add({ x: 0, z: 6.4, vz: -20 });
+  expect(run(round, 60)).toEqual([]);
+  expect(round.score).toBe(finalScore);
+});
+
+it('collides a moving ball with a resting ball past two seconds of stillness', () => {
+  const sim = createSim(compile({
+    id: 'flat',
+    sides: { left: 'left', right: 'right' },
+    floors: [{ pull: 0 }],
+    parts: {},
+    story: [{ id: 'one', goals: [{ id: 'left' }] }],
+  }, 'classic'), 1);
+  const rest = sim.add({ x: 0, z: 10, mx: 0, mz: 10 });
+  for (let t = 0; t < 150; t++) sim.step();
+  expect(sim.stuck).toBe(0);
+  expect(rest.still).toBeGreaterThan(2);
+  expect(rest.still).toBeLessThan(3);
+
+  const shot = sim.add({ x: 0, z: 12, vz: -25 });
+  for (let t = 0; t < 20; t++) sim.step();
+  expect(rest.z).toBeLessThan(8);
+  expect(shot.vz).toBeGreaterThan(-5);
+});
+
+it('moves the treasure immediately when a step change or mouth swap closes its way', () => {
+  const swapRamp = (swap: string, off?: boolean): PartDef => ({
+    kind: 'rail',
+    mouth: [[-0.8, 9], [0.8, 9]],
+    ride: 0.2,
+    path: [[0, 0, 9], [0, 1, 8], [0, 0, 7]],
+    swap,
+    off,
+  });
+  const release: PartDef = { kind: 'rail', mouth: [[-3.3, 9], [-1.7, 9]], path: [[-2.5, 0, 9], [-2.5, 1, 8], [-2.5, 0, 7]] };
+  const table: Table = {
+    id: 'close',
+    sides: { left: 'left', right: 'right' },
+    parts: {
+      release,
+      holeA: { kind: 'hole', at: [0, 5], r: 0.5, out: [0, 1], speed: 8 },
+      holeB: { kind: 'hole', at: [2, 5], r: 0.5, out: [0, 1], speed: 8 },
+      west: swapRamp('east', true),
+      east: swapRamp('west', true),
+      t1: { kind: 'target', p: [[-0.5, 7], [0.5, 7]] },
+      t2: { kind: 'target', p: [[-0.5, 11], [0.5, 11]] },
+      t3: { kind: 'target', p: [[2.5, 11], [3.5, 11]] },
+    },
+    story: [
+      { id: 'one', goals: [{ id: 't1' }] },
+      { id: 'two', goals: [{ id: 't2' }], off: ['holeA'] },
+      { id: 'three', goals: [{ id: 't3' }], off: ['release', 'holeB'], on: ['west'] },
+    ],
+  };
+  const round = createRound(compile(table, 'classic'), 1);
+  round.save = 99;
+  round.sim.balls.length = 0;
+  knock(round);
+  expect(round.treasure).toBe('holeA');
+
+  const hit = (x: number, z: number) => {
+    round.sim.balls.length = 0;
+    round.sim.add({ x, z: z + 0.45, vz: -20 });
+    run(round, 1);
+  };
+  hit(0, 7);
+  expect(round.step).toBe(1);
+  expect(round.treasure).toBe('holeB');
+  expect(round.sim.goals).toContainEqual({ x: 2, z: 5 });
+
+  hit(0, 11);
+  expect(round.step).toBe(2);
+  expect(round.treasure).toBe('west');
+  expect(round.sim.goals).toContainEqual({ x: 0, z: 9 });
+
+  round.sim.balls.length = 0;
+  const rail = round.sim.world.byId.west.rail!;
+  round.sim.add({ rail, wait: rail.ride, i: 0, s: rail.len });
+  run(round, 1);
+  expect(round.treasure).toBe('east');
+  expect(round.sim.goals).toContainEqual({ x: 0, z: 9 });
 });
 
 it.each(LEVELS)('ends all 40 robot rounds at %s on two tables without sharing a carrier or hole', (level, who) => {
