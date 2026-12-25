@@ -172,11 +172,18 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
       const lefts = new Map<Node, number>();
       const lost: string[] = [];
       let [played, count] = [0, 0];
+      // A place where others begin is proved in the part of one of them, and is played itself only when one of them is lost.
+      const inner = new Set([...nodes.values()].map(({ parent }) => parent));
+      const need = new Set<Node>();
       // The last ones first: what a place has led to comes after it.
       for (const [key, node] of [...nodes].reverse()) {
         let left = node.state.won ? 0 : lefts.get(node);
-        if (left === undefined && count++ % of !== mine) left = 0;
-        if (left === undefined) { played++; left = play(node.state); if (left === Infinity) { lost.push(key); continue; } }
+        if (left === undefined) {
+          if (inner.has(node) ? !need.has(node) : count++ % of !== mine) continue;
+          played++;
+          left = play(node.state);
+          if (left === Infinity) { lost.push(key); if (node.parent) need.add(node.parent); continue; }
+        }
         lefts.set(node, left);
         const { parent } = node;
         if (parent) lefts.set(parent, Math.min(lefts.get(parent) ?? Infinity, left + node.state.steps - parent.state.steps));

@@ -1,3 +1,3 @@
 import { proveLift } from '../paces';
 
-proveLift('puits', 'calme', 4, 4);
+proveLift('puits', 'calme', 4, 8);

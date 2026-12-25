@@ -1,3 +1,3 @@
 import { proveClock } from '../paces';
 
-proveClock('dalles', 'normal');
+proveClock('dalles', 'normal', 2, 3);
