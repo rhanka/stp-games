@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { gameOf, graphOf, isTest, readText } from './graph';
 import { readGraph } from './units';
-import { dealt, faultsOf, LIMIT, partsOf, type Report, RUNNERS, timesOf, wholeFiles } from './whole';
+import { dealt, faultsOf, partsOf, type Report, RUNNERS, timesOf, wholeFiles } from './whole';
 
 const texts: Record<string, string> = {
   'src/games/train/whole.test.ts': 'describe.runIf(process.env.WHOLE)(() => {});',
