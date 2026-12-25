@@ -55,7 +55,7 @@ function goOnIn2D(session: ViewSession, error: unknown, reason: string) {
     view.show('2d');
     if (wasSeen) viewNews.value = reason;
   } else {
-    if (session.change({ vue: '2d' }).vue !== '2d') throw error;
+    if (session.change({ vue: '2d' }, true).vue !== '2d') throw error;
     viewNews.value = reason;
   }
   console.warn('The 3D view cannot be shown, the game goes on in 2D.', error);

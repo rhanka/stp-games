@@ -100,10 +100,10 @@ export interface Session {
   restart(): void;
   /**
    * Creates the game of the round again with other options and the same seed. It is still the same round for the policy:
-   * the time already played stays counted, once.
+   * the time already played stays counted, once. With `resume`, goes on from `saves` if the game has one.
    * After the end of a round, the options wait for the next one. Returns all the options.
    */
-  change(options: Readonly<Record<string, string>>): Readonly<Record<string, string>>;
+  change(options: Readonly<Record<string, string>>, resume?: boolean): Readonly<Record<string, string>>;
   /** Changes the options of the next rounds, and leaves the current game alone. */
   keep(options: Readonly<Record<string, string>>): Readonly<Record<string, string>>;
   pause(): void;
@@ -286,8 +286,8 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     }
     current?.input(event);
   };
-  const show = (game: GameInstance) => {
-    state.value = { phase: blocked.peek() === null ? 'playing' : 'paused', game };
+  const show = (game: GameInstance, paused = false) => {
+    state.value = { phase: paused || blocked.peek() !== null ? 'paused' : 'playing', game };
   };
 
   const start = (chosen: Readonly<Record<string, string>>, prepared?: string) => {
@@ -338,13 +338,17 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     options: () => options,
     start,
     restart: () => start(options),
-    change(changes) {
+    change(changes, resume = false) {
       interrupt();
       options = resolveOptions(module.meta, { ...options, ...changes });
       if (open) { // the release itself can end the round
+        const paused = resume && state.peek().phase === 'paused';
         steps.reset();
-        disposeGame();
-        guard(() => show(createGame()));
+        guard(() => {
+          const prepared = resume ? current?.saves?.peek() || undefined : undefined;
+          disposeGame();
+          show(createGame(prepared), paused);
+        });
       }
       return options;
     },
