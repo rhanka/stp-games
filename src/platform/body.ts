@@ -115,7 +115,26 @@ export function riseTo(boxes: Boxes, body: Body, to: number, corner = 0): boolea
   return false;
 }
 
-/** What stands on a mover or on a belt goes with it. Returns the speed that it gives, and whether it crushed the body against a ceiling. */
+/**
+ * The highest floor under the feet between two heights, or `to`. A ledge is none: a lift goes through it with who stands on it, from one storey to the next. The body is
+ * moved aside until its middle is over that floor: held by its edge alone, it would stand over a hole.
+ */
+function landOn(boxes: Boxes, body: Body, from: number, to: number): number {
+  const { level } = boxes;
+  const half = body.w / 2 - EPS;
+  const middle = Math.floor(body.x);
+  for (let row = Math.floor(from + EPS) - 1; row + 1 > to + EPS; row--) {
+    if (isWall(tileAt(level, middle, row))) return row + 1;
+    for (const [column, edge] of [[Math.floor(body.x + half), Math.ceil(body.x) + 0.05], [Math.floor(body.x - half), middle - 0.05]]) if (column !== middle && isWall(tileAt(level, column, row))) {
+      body.y = row + 1;
+      moveX(boxes, body, edge - body.x);
+      return row + 1;
+    }
+  }
+  return to;
+}
+
+/** What stands on a mover or on a belt goes with it, but not into the ground: a floor where the mover goes down keeps it. Returns the speed that it gives, and whether it crushed the body against a ceiling. */
 export function carry(boxes: Boxes, body: Body): { readonly vx: number; readonly vy: number; readonly crushed: boolean } {
   const { level, was, now } = boxes;
   if (!body.ground) return { vx: 0, vy: 0, crushed: false };
@@ -130,6 +149,12 @@ export function carry(boxes: Boxes, body: Body): { readonly vx: number; readonly
   const rider = body.rider;
   moveX(boxes, body, dx);
   const top = floorOf(now, i, body.x);
+  const floor = landOn(boxes, body, before, top);
+  if (floor > top) {
+    body.y = floor;
+    body.rider = -1;
+    return { vx: 0, vy: 0, crushed: false };
+  }
   const crushed = top > before && riseTo(boxes, body, top) && top - body.y > 0.02;
   body.y = top;
   [body.ground, body.rider] = [true, rider];

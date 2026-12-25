@@ -13,6 +13,7 @@ import { createSounds } from './sounds';
 import { texts } from './texts';
 import { INK } from './theme';
 import { createThumbs } from './thumbs';
+import { isFlying, nearness, placed } from './train';
 import { createToy, feelOf, type Pace, stepToy, woundOf } from './toy';
 
 const VIEW = { width: 360, height: 540 };
@@ -108,6 +109,7 @@ function create(ctx: GameContext): GameInstance {
   got += stage.got;
   const best = readBest(ctx.progress);
   let news = '';
+  let flew = false;
   let said: 'none' | 'low' | 'empty' = 'none';
   settle();
   const count = (): Chapter => ({ name: texts.gears, count: `${stage.got}/${stage.pieces}` });
@@ -192,6 +194,13 @@ function create(ctx: GameContext): GameInstance {
         if (now !== 'none') { status.value = texts[now]; ctx.sound?.('creak'); }
       }
       sounds.play();
+      const under = level.movers?.[state.hero.rider];
+      const flies = under !== undefined && isFlying(under, placed(under, state.steps));
+      // Its wheels find the rails again.
+      if (flew && !flies && under) ctx.sound?.('thud');
+      flew = flies;
+      const near = flies ? 0 : nearness(level, state.steps, state.hero.x, state.hero.y);
+      if (near > 0) ctx.hold?.('motor', near * 0.35, 0.55);
       // Nothing to read for who plays: a help comes only to who has found nothing by then.
       tell(!ran && steps > HELP.run ? texts.lesson.run : ran && !jumped && steps > HELP.jump ? texts.lesson.jump : '');
       const share = Math.floor(clamp((state.hero.x / level.width) * 1.04, 0, 1) * 20) / 20;

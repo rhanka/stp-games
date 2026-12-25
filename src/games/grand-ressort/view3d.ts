@@ -9,11 +9,63 @@ import type { Window } from './flat';
 import { drawHero, type Pose } from './hero3d';
 import { INK, NIGHT } from './theme';
 import { woundOf } from './toy';
+import { CAR, isFlying, isWagon, type Wagon } from './train';
 import { DEEP, drawWorkshop, gear } from './workshop';
 
 const FOV = 0.52;
 const box = [0, 0, 0, 0, 0];
+const last = [0, 0, 0, 0, 0];
 const flat = (color: Color, alpha: number): Color => [color[0], color[1], color[2], alpha];
+
+/** A wagon of tin, its floor at `top`: lit from inside, on six wheels. The first one is the engine, with its lamp, its dome and its smoke behind the way of the toy. */
+function drawWagon(r: Renderer3D, one: Wagon, x: number, top: number, steps: number): void {
+  const { wagon: place, w } = one;
+  const middle = x + w / 2;
+  // It leans a little along its way, less than its floor: the feet stay on it.
+  placeMover(one, steps - 1, last);
+  const slope = clamp((top - last[1] - one.h) / Math.max(0.02, x - last[0]), -1, 1);
+  const flies = isFlying(one, x);
+  r.push(); r.translate(middle, top, 0); r.rotateZ(slope * (flies ? 0.14 : 0.3) * (Math.abs(x - last[0]) > 1 ? 0 : 1)); r.translate(-middle, -top, 0);
+  const rail = top - CAR.rail;
+  r.push(); r.glow(0.25); r.box(middle, top - 0.05, 0, w, 0.12, DEEP * 1.6, INK.stripe, 0.03); r.pop();
+  r.push(); r.material('brass'); r.box(middle, top - 0.17, 0, w + 0.06, 0.14, DEEP * 1.66, INK.brass, 0.04); r.box(middle, rail + 0.5, 0, w + 0.4, 0.12, 0.3, INK.brass, 0.04); r.pop();
+  r.push(); r.material('enamel');
+  if (place === 0) {
+    r.push(); r.translate(middle + 0.25, top - 0.68, 0.1); r.rotateZ(Math.PI / 2); r.cylinder(0, 0, 0, 0.52, w - 0.6, INK.train); r.material('brass'); r.cylinder(0, -w / 2 + 0.28, 0, 0.56, 0.1, INK.brass); r.cylinder(0, 0.3, 0, 0.545, 0.1, INK.brass); r.pop();
+    r.box(x + 0.5, top - 0.62, 0, 1, 0.86, DEEP * 1.5, INK.train, 0.08);
+    r.push(); r.material('brass'); r.cylinder(middle + 0.9, top + 0.25, -1.15, 0.2, 1, INK.iron); r.cylinder(middle + 0.9, top + 0.78, -1.15, 0.3, 0.16, INK.brass); r.pop();
+  } else r.box(middle, top - 0.62, 0, w - 0.1, 0.84, DEEP * 1.5, INK.train, 0.1);
+  r.pop();
+  // Worn by many games: brass where the paint has gone, a few scratches.
+  const seed = place + (one.ahead ?? 0) * 3;
+  r.push(); r.material('brass');
+  for (const side of [0.12, w - 0.12]) r.box(x + side, top - 0.62, DEEP * 0.75, 0.1, 0.86, 0.05, INK.brass, 0.02);
+  r.box(middle, top - 0.98, DEEP * 0.755, w - 0.2, 0.07, 0.04, INK.brass, 0.01);
+  for (let i = 0; i < 4; i++) { r.push(); r.translate(x + 0.4 + chance(seed, i) * (w - 0.8), top - 0.86 + chance(i, seed) * 0.1, DEEP * 0.76); r.rotateZ(0.5 - chance(seed, i + 9)); r.box(0, 0, 0, 0.14 + 0.2 * chance(i, seed + 4), 0.025, 0.02, i & 1 ? INK.steel : INK.brass, 0); r.pop(); }
+  r.pop();
+  // By night some of its travellers sleep.
+  r.push();
+  for (let i = 0; i < (place ? 4 : 1); i++) { const wakes = !place || chance(seed, i + 20) > 0.4; r.glow(wakes ? 0.75 : 0); r.box(x + (place ? 0.48 + i * 0.68 : 0.5), top - 0.55, DEEP * 0.75, 0.42, 0.4, 0.05, wakes ? INK.lamp : INK.eye, 0.05); }
+  r.glow(0.75);
+  if (place === 0) r.sphere(x + w + 0.02, top - 0.68, 0.1, 0.17, INK.lamp);
+  r.pop();
+  r.push(); r.material('steel');
+  for (const at of [0.55, w / 2, w - 0.55]) for (const side of [-0.8, 0.95]) {
+    r.push(); r.translate(x + at, rail + 0.33, side); r.rotateZ(-x / 0.33); r.rotateX(Math.PI / 2); r.cylinder(0, 0, 0, 0.33, 0.14, INK.iron); r.box(0, 0.09, 0, 0.5, 0.05, 0.09, INK.steel, 0); r.pop();
+  }
+  r.pop();
+  r.pop();
+  if (one.flight) {
+    // Sparks where the rail breaks off and where it is found again, smoke behind each wagon in the air.
+    const since = Math.min(...one.flight.map((edge) => (x > edge ? x - edge : 9)));
+    if (since < 3 && !r.reducedMotion) for (let i = 0; i < 6; i++) { const far = since * (0.3 + 0.5 * chance(i, place)); r.halo(x + 0.3 - far, rail + 0.2 + far * (1.4 * chance(place, i + 3)) - far * far * 0.35, 1.1, 0.34, flat(i & 1 ? INK.lamp : INK.piece, 0.9 * (1 - since / 3))); }
+    if (flies) for (let i = 0; i < 3; i++) { const age = r.reducedMotion ? i / 3 : (steps / 40 + i / 3) % 1; r.halo(x - age * 2.4, rail + 0.4 - age * 0.5, 0.6, 0.7 + age * 1.6, flat(INK.off, 0.5 * (1 - age))); }
+  }
+  if (place === 0) {
+    r.halo(x + w + 0.2, top - 0.68, 0.3, 3.2, flat(INK.lamp, 0.45));
+    for (let i = 0; i < 4; i++) { const age = r.reducedMotion ? i / 4 : ((steps / 50 + i / 4) % 1); r.halo(middle + 0.9 - age * 3.2, top + 1 + age * 1.7, -1.4, 0.8 + age * 2, flat(INK.off, 0.34 * (1 - age))); }
+  }
+}
 
 function mover(r: Renderer3D, one: Mover, steps: number, i: number): void {
   placeMover(one, steps, box);
@@ -27,6 +79,8 @@ function mover(r: Renderer3D, one: Mover, steps: number, i: number): void {
     r.push(); r.material('steel'); r.cylinder(middle, y + h + 3, 0, w * 0.2, 6, INK.iron); r.box(middle, y + h / 2 + 0.3, 0, w * 0.76, h - 0.6, 1.9, INK.steel, 0.14); r.pop();
     r.push(); r.material('enamel'); r.glow(0.22); r.box(middle, y + 0.45, 0, w, 0.9, 2.5, INK.danger, 0.12); r.pop();
     r.push(); r.glow(0.15); for (let k = 0; k < 3; k++) { r.push(); r.translate(middle + (k - 1) * w * 0.3, y + 0.45, 1.26); r.rotateZ(-0.5); r.box(0, 0, 0, 0.2, 0.86, 0.03, INK.stripe, 0); r.pop(); } r.pop();
+  } else if (isWagon(one)) {
+    drawWagon(r, one, x, y + h, steps);
   } else { // a floor that carries
     r.push(); r.material('brass'); r.box(middle, y + h / 2, 0, w, h, DEEP * 1.7, INK.brass, 0.12); r.pop();
     r.push(); r.glow(0.25); r.box(middle, y + h - 0.02, 0, w - 0.2, 0.06, DEEP * 1.6, INK.stripe, 0.02); r.pop();
@@ -97,7 +151,10 @@ export function createScene3D(level: Level, state: State): Scene3D {
         for (let spoke = 0; spoke < 3; spoke++) { r.push(); r.rotateZ((spoke * Math.PI) / 3); r.box(0, 0, 0.18, 1.36, 0.1, 0.04, INK.wheel, 0); r.pop(); }
         r.pop();
       }
-      (level.movers ?? []).forEach((one, i) => { const far = Math.abs(one.turn ?? 0) + Math.hypot(...(one.path?.[0] ?? [0, 0])) + one.w + one.h; if (shown(one.x, one.y, far)) mover(r, one, steps, i); });
+      (level.movers ?? []).forEach((one, i) => {
+        if (isWagon(one)) { placeMover(one, steps, box); if (shown(box[0], box[1], one.w + 2)) mover(r, one, steps, i); return; }
+        const far = Math.abs(one.turn ?? 0) + Math.hypot(...(one.path?.[0] ?? [0, 0])) + one.w + one.h; if (shown(one.x, one.y, far)) mover(r, one, steps, i);
+      });
       const from = Math.max(0, Math.floor(camera.x - half));
       for (let y = 0; y < level.height; y++) for (let x = from; x < Math.min(level.width, camera.x + half); x++) {
         const tile = tileAt(level, x, y);
