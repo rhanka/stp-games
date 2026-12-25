@@ -46,6 +46,8 @@ export function createWheel(): Wheel {
   let latest = 0;
   let thumb = -1;
   let [anchor, x, y] = [0, 0, 0];
+  /** Where the last step has seen the thumb. */
+  let seen = 0;
   let slider = -1;
   /** Steps left of a swipe, by its side, and of the slide of a tap. */
   let [swipe, short] = [0, 0];
@@ -102,7 +104,7 @@ export function createWheel(): Wheel {
           thumb = finger;
           again = tapped && since < TAP.again && Math.hypot(event.x - tapX, event.y - tapY) < travel * 0.6;
           [anchor, x, y] = [event.x, event.x, event.y];
-          [tapX, tapY] = [x, y];
+          [tapX, tapY, seen] = [x, y, x];
           rest = y;
           aim = pushed = since = far = swipe = 0;
         }
@@ -120,7 +122,11 @@ export function createWheel(): Wheel {
         far = Math.max(far, Math.abs(x - anchor) / travel);
         return;
       }
-      if (phase === 'up' && since < TAP.most && Math.abs(x - anchor) > travel * 0.6) swipe = Math.sign(x - anchor) * BRIEF.swipe;
+      // A quick touch is a swipe from where it came. On a slow device a thumb that had rested or steered can also pull and leave between two steps: that way is
+      // measured from the place that a step has seen, since the anchor follows a thumb that goes out and back. It counts only on the side of the anchor where
+      // the thumb ends, and not for one that comes home to rest.
+      const way = x - (since < TAP.most ? tapX : seen);
+      if (phase === 'up' && Math.abs(way) > travel * 0.6 && (x - anchor) * Math.sign(way) > travel * SOFT.dead && Math.abs(x - tapX) > travel * TAP.still) swipe = Math.sign(way) * BRIEF.swipe;
       tapped = phase === 'up' && since < TAP.most && far < TAP.still;
       since = 0;
       thumb = -1;
@@ -133,6 +139,7 @@ export function createWheel(): Wheel {
       let pull = keys;
       since++;
       if (thumb >= 0) {
+        seen = x;
         if (again && since >= TAP.sure) [again, twice] = [false, far < TAP.still];
         rest += (y - rest) * 0.08;
         if (pushed > 0) pushed--;
