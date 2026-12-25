@@ -20,6 +20,7 @@ const part: Part = {
     boxes: [70, 480, 800, 1070, 1285, 1860].map((s) => s / LAP),
     // Before each hard bend, from its outside to its inside: the line that a good slide takes.
     nuts: ([[158, -0.6, 0.6], [365, 0.5, 0.5], [690, -0.5, 0.5], [900, -0.6, 0.5], [1080, -0.7, 0.6], [1190, -0.7, 0.6], [1435, 0.6, -0.6], [1528, -0.6, 0.6], [1670, -0.6, 0.6], [1868, -0.6, 0.6]] as const).map(([s, a, b]) => [s / LAP, a, b] as const),
+    rivals: -0.011,
     danger: 640 / LAP,
     lessons: { route: 315 / LAP, virage: 1040 / LAP, cube: 440 / LAP },
   },

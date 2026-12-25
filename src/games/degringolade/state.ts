@@ -21,11 +21,11 @@ export const KARTS: Readonly<Record<KartId, { mass: number; top: number; push: n
   comete: { mass: 190, top: 1, push: 1, turn: 1, charge: 1.12 },
 };
 
-/** Top speed in m/s, the share of a bend that the wheels take by themselves, how well the others drive, from 0 to 1, their pace, and the seconds that a fall in the water costs. */
-export const LEVELS: Readonly<Record<Level, { top: number; hold: number; skill: number; pace: number; wet: number }>> = {
-  nuit: { top: 34, hold: 0.62, skill: 0.25, pace: 0.965, wet: 1.2 },
-  normal: { top: 39, hold: 0.32, skill: 0.55, pace: 0.965, wet: 2 },
-  fou: { top: 48, hold: 0.18, skill: 0.85, pace: 0.978, wet: 2.6 },
+/** Top speed in m/s, the share of a bend that the wheels take by themselves, how well the others drive, from 0 to 1, their pace, whether they form a tight pack around the player, and the seconds that a fall in the water costs. */
+export const LEVELS: Readonly<Record<Level, { top: number; hold: number; skill: number; pace: number; tight: boolean; wet: number }>> = {
+  nuit: { top: 34, hold: 0.62, skill: 0.25, pace: 0.953, tight: false, wet: 1.2 },
+  normal: { top: 39, hold: 0.32, skill: 0.55, pace: 0.921, tight: false, wet: 2 },
+  fou: { top: 48, hold: 0.18, skill: 0.85, pace: 0.978, tight: true, wet: 2.6 },
 };
 
 /** Curves in 1 / metres. A thumb asks for a curve, not for a force: a bend is taken in the same way at any speed. */
