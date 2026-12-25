@@ -36,7 +36,8 @@ const NIGHT: Mood = {
   bounce: [0.12, 0.16, 0.18],
   rim: { direction: [0.6, 0.45, -0.66], color: [1.1, 1.3, 1.5] },
   window: { direction: [-0.3, 0.6, 0.72], outer: 0.93, inner: 0.985, color: [0.8, 1.1, 1.6] },
-  occlusion: { radius: 0.6, strength: 0.8 },
+  // It reads the heights from above: with ledges one over the other, it only draws their outline on the sea.
+  occlusion: { radius: 0.6, strength: 0 },
   haze: { color: [0.055, 0.08, 0.1], density: 0.02, start: 44, most: 0.85, sun: [0, 0, 0] },
   exposure: 1.06, saturation: 1.08, vignette: 0.32, shine: 0,
   backdrop: { top: [0.01, 0.015, 0.024], middle: [0.05, 0.07, 0.085], bottom: [0.02, 0.04, 0.046], horizon: 0.5, glow: { x: 0.2, y: 0.16, radius: 0.13, color: [0.13, 0.165, 0.19] } },
@@ -240,6 +241,7 @@ function drawArm(r3: Renderer3D, reach: Float32Array) {
   r3.material('enamel');
   // Awake, it shines by itself, most at its tip: what can strike is never dark.
   r3.glow(0.16);
+  let [wasX, wasY, wasZ] = [0, 0, 0];
   for (let n = 0; n <= (JOINTS - 1) * fine; n++) {
     const i = n / fine;
     const [x, y, z, radius] = [X(at(0, i)), Y(at(1, i)), at(2, i), at(3, i)];
@@ -249,10 +251,14 @@ function drawArm(r3: Renderer3D, reach: Float32Array) {
     [tx, ty, tz] = [tx / long, ty / long, tz / long];
     // The inside of the bend; where it is straight, below and to the eye.
     let [nx, ny, nz] = [(X(at(0, a)) + X(at(0, b)) - 2 * x) * 5, (Y(at(1, a)) + Y(at(1, b)) - 2 * y) * 5 - 0.6, 0.75];
+    // Little by little along the arm: the belly does not jump from side to side.
+    const bend = Math.hypot(nx, ny, nz) || 1;
+    if (n) [nx, ny, nz] = [wasX + (nx / bend - wasX) * 0.2, wasY + (ny / bend - wasY) * 0.2, wasZ + (nz / bend - wasZ) * 0.2];
     const along = nx * tx + ny * ty + nz * tz;
     [nx, ny, nz] = [nx - along * tx, ny - along * ty, nz - along * tz];
     const size = Math.hypot(nx, ny, nz) || 1;
     [nx, ny, nz] = [nx / size, ny / size, nz / size];
+    [wasX, wasY, wasZ] = [nx, ny, nz];
     r3.push();
     r3.translate(x, y, z);
     const last = n === (JOINTS - 1) * fine;
@@ -629,11 +635,14 @@ function eye(r3: Renderer3D, x: number, y: number, time: number, done: number) {
   r3.pop();
 }
 
-let shore: { tower: Mesh; hull: Mesh } | null = null;
+let shore: { tower: Mesh; hull: Mesh; sail: Mesh; head: Mesh; arm: Mesh } | null = null;
 function drawAfar(r3: Renderer3D, camera: CameraRig, t: number) {
   const time = r3.reducedMotion ? 3 : t;
-  shore ??= { tower: lathe([[0, 0], [2, 0], [1.75, 0.5], [1.15, 12], [1.7, 12.3], [1.7, 12.6], [0, 12.6]], 32), hull: lathe([[0, 0], [0.5, 0.1], [0.9, 0.7], [0, 0.7]], 12) };
-  const { tower, hull } = shore;
+  shore ??= { tower: lathe([[0, 0], [2, 0], [1.75, 0.5], [1.15, 12], [1.7, 12.3], [1.7, 12.6], [0, 12.6]], 32), hull: lathe([[0, 0], [0.5, 0.1], [0.9, 0.7], [0, 0.7]], 12),
+    sail: sheet((u, v) => [u * 1.05 * (1 - v), v * 2.2, Math.sin(u * 3) * (1 - v) * 0.3], 8, 8),
+    head: lathe([[0, -0.5], [0.62, -0.4], [0.86, 0], [0.95, 0.5], [0.8, 1], [0.45, 1.35], [0, 1.45]], 24),
+    arm: tube(Array.from({ length: 24 }, (_, i): Vec3 => [-i * 0.16, 0.16 * Math.sin(i * 0.45), 0.12 * Math.sin(i * 0.3)]), Array.from({ length: 24 }, (_, i) => 0.24 * (1 - i / 25)), 10) };
+  const { tower, hull, sail, head, arm } = shore;
   camera.moveTo(0, 7.4, 0);
   r3.begin(camera, AWAY);
   r3.still('lighthouse', bake, (r) => {
@@ -679,7 +688,16 @@ function drawAfar(r3: Renderer3D, camera: CameraRig, t: number) {
     r3.mesh(hull, 0, 0, 0, INK.boots);
     r3.box(0, 1.7, 0, 0.09, 2.4, 0.09, INK.ledge);
     r3.material('sail');
-    r3.box(side * 0.42, 1.7, 0, 0.8, 1.6, 0.05, INK.foam);
+    r3.push();
+    r3.translate(-side * 0.06, 0.85, 0);
+    r3.scale(-side, 0.9, 1);
+    r3.mesh(sail, 0, 0, 0, INK.foam);
+    r3.pop();
+    r3.push();
+    r3.translate(side * 0.1, 0.85, 0);
+    r3.scale(side * 0.7, 0.75, 1);
+    r3.mesh(sail, 0, 0, 0, INK.foam);
+    r3.pop();
     r3.glow(1.2);
     r3.sphere(0, 2.95, 0, 0.13, INK.flame);
     r3.pop();
@@ -688,10 +706,24 @@ function drawAfar(r3: Renderer3D, camera: CameraRig, t: number) {
   const x = 1.5 + time * 0.45;
   r3.push();
   r3.translate(x, 0, 6);
-  r3.material('skin');
-  r3.sphere(0, 0.35, 0, 0.95, INK.arm);
-  for (const side of [-0.35, 0.35]) r3.sphere(side + 0.2, 0.55, 0.82, 0.16, DARK);
-  for (let i = 0; i < 9; i++) ball(r3, -1 - i * 0.36, 0.02 + 0.16 * Math.sin(time * 3 - i), (i % 3) * 0.5 - 0.5, 0.3 - i * 0.02, INK.arm);
+  r3.material('enamel');
+  r3.push();
+  r3.rotateZ(-0.5);
+  r3.mesh(head, 0, 0, 0, SKIN);
+  r3.pop();
+  for (const side of [0.05, 0.75]) {
+    r3.sphere(side, 0.5, 0.72, 0.17, INK.sign);
+    r3.box(side, 0.5, 0.88, 0.2, 0.06, 0.05, DARK, 0.02);
+  }
+  for (let i = 0; i < 6; i++) {
+    r3.push();
+    r3.translate(-0.4, -0.12, i * 0.3 - 0.7);
+    r3.rotateY((i - 2.5) * 0.2);
+    r3.rotateZ(0.1 * Math.sin(time * 2.4 + i * 1.7));
+    r3.scale(0.8 + (i % 3) * 0.16, 1, 1);
+    r3.mesh(arm, 0, 0, 0, SKIN);
+    r3.pop();
+  }
   r3.pop();
 }
 
