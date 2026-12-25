@@ -40,9 +40,9 @@ const ROOMS = {
   /** Toys on the grass, and no text: its game.test.ts measures the beads of its clouds. */
   garden: ['avant-la-pluie'],
   /** Logic grids, each in its own place: src/grids/family.ts measures what is written over them. */
-  /** Open channels with no lettering on the bed. Picking and both lights are covered in view3d.test.ts. */
-  pipes: ['l-arrosage'],
   grids: ['le-code-des-coquillages', 'les-bassins', 'les-toits-en-vue', 'tableau-cache', 'un-chat-par-jardin'],
+  /** Open channels with no lettering on the bed. view3d.test.ts checks picking and scene cost in both themes. */
+  pipes: ['l-arrosage'],
   /** Boards of tiles, each in its own place: src/tiles/reading.test.ts measures their things and their words. */
   tiles: ['bloc-qui-roule', 'caisses-au-quai', 'dernier-pion', 'sur-la-glace'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */

@@ -169,3 +169,13 @@ it('answers the last turn at once in landscape and waits for the bloom', () => {
   advance(g, 1);
   expect(g.outcome.value?.result).toBe('won');
 });
+
+it('explains the live edge even when the proof used the spring', () => {
+  const g = open('2d');
+  touch(g, UPRIGHT.buttons[1]);
+  expect(g.status.value).toContain(texts.why.edge);
+  tap(g, 280, 60);
+  expect(state(g).count).toBe(0);
+  tile(g, 0);
+  expect(state(g).count).toBe(1);
+});
