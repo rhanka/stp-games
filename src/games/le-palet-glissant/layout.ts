@@ -4,9 +4,28 @@ import { HL, HW, TABLE_L, TABLE_W } from './rules';
 
 export const VIEW = { width: 360, height: 640 };
 export const WIDE = { height: 360 };
-export const PITCH = 1.28;
+// 56 deg pitch matches the tactile tabletop feel while letting the upright table fill 94 % of width inside free height.
+export const PITCH = 0.98;
 export const SIN_P = Math.sin(PITCH);
 export const COS_P = Math.cos(PITCH);
+
+// Shared outer table dimensions (metres) so camera framing and 2D/3D rails match exactly.
+export const RAIL_W = 0.068;
+export const PLINTH_PAD = 0.008;
+export const RAIL_TOP_Y = 0.074;
+export const PLINTH_BOT_Y = 0.096;
+
+const OUTER_BOX_W = TABLE_W + 2 * (RAIL_W + PLINTH_PAD);
+const OUTER_BOX_L = TABLE_L + 2 * (RAIL_W + PLINTH_PAD);
+
+// Vertical visual extents from y = 0 along screen Y (back rail top up, front plinth bottom down).
+const TOP_EXT_U = (HL + RAIL_W) * SIN_P + RAIL_TOP_Y * COS_P;
+const BOT_EXT_U = (HL + RAIL_W + PLINTH_PAD) * SIN_P + PLINTH_BOT_Y * COS_P;
+const PROJ_L_U = TOP_EXT_U + BOT_EXT_U;
+
+const TOP_EXT_W = (HW + RAIL_W) * SIN_P + RAIL_TOP_Y * COS_P;
+const BOT_EXT_W = (HW + RAIL_W + PLINTH_PAD) * SIN_P + PLINTH_BOT_Y * COS_P;
+const PROJ_W_W = TOP_EXT_W + BOT_EXT_W;
 
 export interface Layout {
   readonly width: number;
@@ -19,34 +38,62 @@ export interface Layout {
   readonly scale3d: number;
 }
 
-export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'over'>): Layout {
-  const { width: W, height: H, wide } = shape;
+function fitInBox(
+  W: number, H: number, wide: boolean,
+  left: number, top: number, right: number, bottom: number,
+): Layout {
+  const availW = Math.max(120, right - left);
+  const availH = Math.max(120, bottom - top);
+  const cx = (left + right) / 2;
+  const midY = (top + bottom) / 2;
   if (!wide) {
-    const bh = Math.round((H - 122) * 0.919);
-    const bw = Math.round(bh * (TABLE_W / TABLE_L));
-    const bx = Math.round((W - bw) / 2);
-    const by = 132;
+    const scale2d = Math.min(availW / OUTER_BOX_W, availH / OUTER_BOX_L);
+    const scale3d = Math.min(availW / OUTER_BOX_W, availH / PROJ_L_U);
+    const bw = TABLE_W * scale2d;
+    const bh = TABLE_L * scale2d;
+    // Shift cy slightly so the visual top rail and bottom plinth share equal top/bottom margins.
+    const cy = midY + ((TOP_EXT_U - BOT_EXT_U) * scale3d) / 2;
     return {
       width: W, height: H, wide: false,
-      board: { x: bx, y: by, width: bw, height: bh },
-      cx: bx + bw / 2, cy: by + bh / 2,
-      scale2d: bw / TABLE_W,
-      scale3d: Math.min(bw / TABLE_W, bh / (TABLE_L * SIN_P)),
+      board: { x: cx - bw / 2, y: midY - bh / 2, width: bw, height: bh },
+      cx, cy, scale2d, scale3d,
     };
   }
-  const leftMin = W >= 620 ? 225 : W >= 540 ? 102 : 20;
-  const maxLen = W - leftMin - 16;
-  const len = Math.min(maxLen, (H - 44) * (TABLE_L / TABLE_W));
-  const wid = len * (TABLE_W / TABLE_L);
-  const bx = leftMin + Math.max(0, (maxLen - len) / 2);
-  const by = W < 540 ? Math.max(12, H - wid - 14) : (H - wid) / 2;
+  const scale2d = Math.min(availW / OUTER_BOX_L, availH / OUTER_BOX_W);
+  const scale3d = Math.min(availW / OUTER_BOX_L, availH / PROJ_W_W);
+  const bw = TABLE_L * scale2d;
+  const bh = TABLE_W * scale2d;
+  const cy = midY + ((TOP_EXT_W - BOT_EXT_W) * scale3d) / 2;
   return {
     width: W, height: H, wide: true,
-    board: { x: bx, y: by, width: len, height: wid },
-    cx: bx + len / 2, cy: by + wid / 2,
-    scale2d: len / TABLE_L,
-    scale3d: Math.min(len / TABLE_L, wid / (TABLE_W * SIN_P)),
+    board: { x: cx - bw / 2, y: midY - bh / 2, width: bw, height: bh },
+    cx, cy, scale2d, scale3d,
   };
+}
+
+export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'over'>): Layout {
+  const { width: W, height: H, wide } = shape;
+  const overL = shape.over?.left ?? 0;
+  const overR = shape.over?.right ?? 0;
+  if (!wide) {
+    // Status banner occupies y = 72..122 on upright phone; keep 8 px clean margin on left, right and bottom.
+    return fitInBox(W, H, false, Math.max(8, overL + 8), 122, W - Math.max(8, overR + 8), H - 8);
+  }
+  if (W >= 620) {
+    // Phone landscape (740 x 360 and 568 x 320): stay right of the left status block and below the top-right ? button.
+    const left = Math.max(225, overL + 8);
+    const right = W - Math.max(10, overR + 8);
+    const top = W >= 660 ? 60 : 68;
+    return fitInBox(W, H, true, left, top, right, H - 10);
+  }
+  // Tablet landscape (1280 x 800 scaled to height 360 -> W = 576): pick the free box yielding the largest whole table.
+  const aLeft = Math.max(12, overL + 8);
+  const aRight = W - Math.max(12, overR + 8);
+  const boxA = fitInBox(W, H, true, aLeft, 88, aRight, H - 10);
+  const bLeft = Math.max(108, overL + 8);
+  const bRight = W - Math.max(10, overR + 8);
+  const boxB = fitInBox(W, H, true, bLeft, 36, bRight, H - 10);
+  return boxA.scale3d >= boxB.scale3d ? boxA : boxB;
 }
 
 export const upright = layoutOf({ width: VIEW.width, height: VIEW.height, wide: false, over: { left: 0, right: 0 } });
@@ -79,7 +126,9 @@ export function boardOutline(l: Layout, is3D: boolean): readonly number[] {
 
 export function tableCamera(l: Layout): Camera {
   const { width: W, height: H, cx, cy, scale3d: scale } = l;
-  const near = 0.5, far = 30, dist = 10;
+  const near = 0.5;
+  const far = 30;
+  const dist = 10;
   const view = l.wide
     ? new Float32Array([0, -SIN_P, COS_P, 0, 0, COS_P, SIN_P, 0, -1, 0, 0, 0, 0, 0, -dist, 1])
     : new Float32Array([1, 0, 0, 0, 0, COS_P, SIN_P, 0, 0, -SIN_P, COS_P, 0, 0, 0, -dist, 1]);
