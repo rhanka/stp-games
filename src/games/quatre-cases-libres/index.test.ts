@@ -4,7 +4,7 @@ import { type Card, cardOf, PACK } from '../../patience/cards';
 import { createPatience } from '../../patience/game';
 import { type State, writeState } from '../../patience/rules';
 import { CARD, cardY, planOf, SEEN, spotAt, stepsIn, VIEW } from '../../patience/table';
-import { checkPatience } from '../../patience/testing/family';
+import { checkPatience, seenAt } from '../../patience/testing/family';
 import { RING } from '../../patience/view';
 import { INKS } from '../../patience/face3d';
 import { project } from '../../gl3d/picking';
@@ -14,9 +14,10 @@ import type { Color } from '../../gl/types';
 import type { MutableVec3 } from '../../gl3d/types';
 import { placeWide } from '../../shell/placeBoard';
 import module, { patience } from './index';
+import lampe from './parts/lampe';
 import { COLUMNS, FIRST_COLUMN, FIRST_FAMILY, follows } from './rules';
 
-checkPatience(patience, { shortest: 70, longest: 140 });
+checkPatience(patience, { shortest: 70, longest: 140 }, lampe);
 
 const { places } = patience;
 const PILES = places.length;
@@ -96,7 +97,7 @@ describe('the longest column, of twenty cards', () => {
           }
           expect(spotAt(plan.places, game.state, plan.places[pile].x + CARD.width / 2, top + steps[i] / 2), name).toEqual({ pile, index: i });
         } else {
-          const at = game.solid.seenAt({ pile, index: i });
+          const at = seenAt(game, { pile, index: i });
           // What a finger finds of it, which is what is seen.
           let strip = 0;
           let [top, bottom] = [Infinity, -Infinity];
@@ -158,7 +159,7 @@ describe('the four families', () => {
       counts.forEach((count, suit) => {
         if (!count) return;
         const pile = FIRST_FAMILY + suit;
-        const { x, y } = game.solid.seenAt({ pile, index: count - 1 });
+        const { x, y } = seenAt(game, { pile, index: count - 1 });
         const { width } = game.solid.frame(pile);
         const next = counts[suit + 1] ? pile + 1 : pile;
         expect(game.solid.touch(x + width * 0.36, y)).toMatchObject({ pile: next });

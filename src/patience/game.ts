@@ -14,7 +14,7 @@ import { createSearch, type Search } from './search';
 import { aimedAt, buttonAt, type ButtonId, BOTTOM, CARD, cardY, PITCH, type Place, planOf, SEEN, type Spot, spotAt, stepsIn, VIEW, WIDE } from './table';
 import { texts } from './texts';
 import { type Button, drawButtons, drawScene, type Flight, type Look, passing, type Placement, placementsOf, RING, type Scene } from './view';
-import { createView3D, type Setting, type View3D } from './view3d';
+import { createView3D, type Setting, type Skin, type View3D } from './view3d';
 
 export interface PatienceWords {
   title: string;
@@ -26,6 +26,8 @@ export interface PatienceWords {
   wonIn(moves: number, row: number): string;
   /** A card, or a number of cards, that goes to an empty place, by the name of the place. */
   to: Readonly<Record<string, (what: string) => string>>;
+  /** What is said otherwise in the look of `decor`: its table has not the same things on it. */
+  readonly real?: { readonly won: string };
   /** What the cursor says of a place that waits, by its name. */
   readonly empty?: Readonly<Record<string, string>>;
   /** Two cards that leave together, or that cannot: for a game of pairs. */
@@ -46,6 +48,8 @@ export interface Patience {
   readonly places: readonly Place[];
   readonly look: Look;
   readonly setting: Setting;
+  /** The name of its first look, for a game with `parts/lampe.ts`: linen cards under a lamp, for grown-ups. */
+  readonly decor?: string;
   readonly categories: readonly Category[];
   /** Cards leave two by two: a tap takes the first one, another tap its partner. Otherwise a tap sends a card to its best place. */
   readonly pairs?: true;
@@ -114,7 +118,8 @@ type Seen = Map<Card, { x: number; y: number; faceUp: boolean }>;
 export type PatienceInstance = GameInstance & { readonly solid: View3D; readonly state: State };
 
 export function createPatience(patience: Patience, ctx: GameContext): PatienceInstance {
-  const { rules, places, words, look, pairs = false } = patience;
+  const { rules, places, look, pairs = false } = patience;
+  const words = ctx.skin ? { ...patience.words, ...patience.words.real } : patience.words;
   let shape: Parameters<typeof planOf>[1] = { ...VIEW, wide: false };
   /** CSS pixels of a unit, told by the last frame. */
   let pixels = 1;
@@ -184,7 +189,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     id: patience.id, places, look, setting: patience.setting,
     scene: () => shownScene(),
     held: () => (gesture?.source && gesture.dragging ? { cards: cardsAt(state, gesture.source), finger: gesture } : null),
-  });
+  }, ctx.skin as Skin | undefined);
   if (ctx.options.vue === '2d') solid.camera.show('2d', true);
   const inFlat = () => solid.camera.shown.peek() === '2d';
   /** The 3D view keeps the plan of the upright box, and turns a finger into a point of it. */
@@ -305,11 +310,15 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     }
   }
 
-  const noPlace = (card: Card) => words.noPlace?.(card, state) ?? texts.noPlace(cardName(card));
   function refuse(cards: readonly Card[], text: string): void {
     shake = { cards, time: 0 };
     ctx.sound?.('error');
     status.value = text;
+  }
+  /** These cards have nowhere to go. */
+  function refuseMove(source: { from: number; count: number }): void {
+    const cards = cardsAt(state, source);
+    refuse(cards, words.noPlace?.(cards[0], state) ?? texts.noPlace(cardName(cards[0])));
   }
   function undo(): void {
     const previous = history.pop();
@@ -429,11 +438,12 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     }
   }
   function buttons(): Button[] {
-    const pressed = (id: ButtonId) => gesture?.button === id && buttonAt(plan, gesture.x, gesture.y, true) === id;
+    const button = (id: ButtonId, label: string, enabled = true): Button =>
+      ({ id, label, enabled, strong: id === 'middle', pressed: gesture?.button === id && buttonAt(plan, gesture.x, gesture.y, true) === id });
     const kind = middle();
-    const result: Button[] = [{ id: 'undo', label: texts.buttons.undo, enabled: history.length > 0, strong: false, pressed: pressed('undo') }];
-    if (kind) result.push({ id: 'middle', label: texts.buttons[kind], enabled: true, strong: true, pressed: pressed('middle') });
-    if (!kind || !plan.swaps) result.push({ id: 'hint', label: texts.buttons.hint, enabled: true, strong: false, pressed: pressed('hint') });
+    const result = [button('undo', texts.buttons.undo, history.length > 0)];
+    if (kind) result.push(button('middle', texts.buttons[kind]));
+    if (!kind || !plan.swaps) result.push(button('hint', texts.buttons.hint));
     return result;
   }
 
@@ -498,7 +508,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
         return;
       }
       putBack();
-      if (targets.length === 0) refuse(cardsAt(state, source), noPlace(cardsAt(state, source)[0]));
+      if (targets.length === 0) refuseMove(source);
       return;
     }
     gesture = null;
@@ -511,8 +521,8 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     else if (pairs) tapPair(pile);
     else if (source) {
       const to = preferred(source.from, source.count);
-      if (to !== null) commit({ ...source, to });
-      else refuse(cardsAt(state, source), noPlace(cardsAt(state, source)[0]));
+      if (to === null) refuseMove(source);
+      else commit({ ...source, to });
     } else if (index >= 0 && places[pile].home) status.value = texts.home(capitalise(cardName(topOf(state, pile)!)));
     else if (index >= 0) refuse([state.piles[pile][index]], texts.covered);
   }
@@ -572,6 +582,8 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     else if (direction === 'down') cursor.button = here.x < VIEW.width / 2 ? 'undo' : middle() && plan.swaps ? 'middle' : 'hint';
   }
 
+  /** Where the cards in hand would go. */
+  const sayHeld = () => { status.value = texts.idea(describe({ ...held!, to: held!.targets[held!.at] })); };
   function pressKey(action: Action): void {
     keyboard = true;
     if (held && !pairs) {
@@ -583,7 +595,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
         commit({ from, count, to: targets[held.at] });
       } else {
         held.at = (held.at + (action === 'left' || action === 'up' ? -1 : 1) + targets.length) % targets.length;
-        status.value = texts.idea(describe({ from, count, to: targets[held.at] }));
+        sayHeld();
       }
       return;
     }
@@ -603,11 +615,14 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     else if (pile === stock) useStock();
     else if (pairs) tapPair(pile);
     else if (state.piles[pile].length === 0 || places[pile].home) status.value = describeCursor();
-    else if (preferred(pile, count) === null) refuse(cardsAt(state, { from: pile, count }), noPlace(cardsAt(state, { from: pile, count })[0]));
-    else if (patience.rows) commit({ from: pile, count, to: preferred(pile, count)! });
     else {
-      hold(pile, count);
-      status.value = texts.idea(describe({ from: pile, count, to: held!.targets[held!.at] }));
+      const to = preferred(pile, count);
+      if (to === null) refuseMove({ from: pile, count });
+      else if (patience.rows) commit({ from: pile, count, to });
+      else {
+        hold(pile, count);
+        sayHeld();
+      }
     }
   }
 
@@ -799,14 +814,16 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
 }
 
 export function patienceGame(patience: Patience): GameModule {
-  const { id, places, words, tutorial, cover, categories } = patience;
+  const { id, places, words, tutorial, cover, categories, decor } = patience;
   // The lowest card of the lessons, and one more on it.
   const lesson = Math.max(...tutorial.map(({ start }) => Math.max(...placementsOf(places, parseState(start!.prepared!)).map(({ y }) => y)))) + CARD.height + 34;
   const meta: GameMeta = {
     id, title: words.title, summary: words.summary, learning: words.learning, rules: [...words.rules, ...texts.rules], players: 1, hands: 'one',
     categories, energy: 'calm', view: VIEW, wide: { ...WIDE, lesson }, around: true, educational: false,
+    ...(decor && { skins: { option: 'decor', only: ['lampe'] } }),
     options: [
       { id: 'niveau', label: texts.level.label, choices: texts.level.names.map((label, i) => ({ value: LEVELS[i], label })), default: LEVELS[0] },
+      ...(decor ? [{ id: 'decor', label: texts.set, choices: [{ value: 'classique', label: decor }, { value: 'lampe', label: texts.lamp, ages: ['15'] as const }], default: 'classique' }] : []),
       { id: 'vue', label: texts.view, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
     ],
     tutorial,

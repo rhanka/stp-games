@@ -7,10 +7,11 @@ import { type Print, type Printed, prints } from '../gl3d/cards/print';
 import type { Mood } from '../gl3d/moods';
 import type { Renderer3D } from '../gl3d/types';
 import type { Suit } from './cards';
+import { drawAgain } from './figures';
 import { drawBackPrint, drawBelt, drawFigure, drawFrame, drawLinen, drawPaper, drawPip, drawRank, FRAME, INDEX, indexPip, inkOf, PICTURE, type Pip, pipsOf, RANKS } from './realFaces';
 import { type LIGHTS, SALON } from './salon';
 
-const { back: NAVY, card: { paper: PAPER, side: EDGE }, ink: { red: RED, red3d: DEEP }, table: { felt: CLOTH, line: SEAM, edge: WOOD, night: NIGHT } } = SALON;
+const { back: NAVY, card: { paper: PAPER, side: EDGE, shaded: SHADED }, ink: { red: RED, red3d: DEEP }, mark: BRASS, table: { felt: CLOTH, line: SEAM, edge: WOOD, night: NIGHT } } = SALON;
 
 /** In metres, for a card of 48 units by 70. */
 export const REAL_SHAPE: CardShape = { width: 1, length: 70 / 48, thickness: 0.022, radius: 3.6 / 48, steps: 5 };
@@ -40,7 +41,7 @@ const letter = kept((_, __, label) => {
 });
 const figure = kept((rank, suit) => printed((pen) => drawFigure(pen, rank, suit as Suit)));
 const sign = kept((_, suit) => printed((pen) => drawPip(pen, suit as Suit, 0, 0, 24, PAPER)));
-const slot = kept(() => printed((pen) => pen.rect(-24, -35, 48, 70, PAPER, { radius: 3.6, stroke: 0.7 })));
+const slot = kept((wide) => printed((pen) => pen.rect(-24, -35, wide, 70, PAPER, { radius: 3.6, stroke: 0.7 })));
 
 function lay(r3: Renderer3D, parts: readonly Printed[], height: number, press = PRESS, color?: Color, turned = false): void {
   r3.push();
@@ -67,6 +68,14 @@ export function drawHidden(r3: Renderer3D): void {
   drawBlank(r3);
   drawSide(r3, 'back');
 }
+/** Of a card that another one covers, where it cannot be taken: in the shade. */
+export function drawShaded(r3: Renderer3D): void {
+  drawBlank(r3);
+  pushSide(r3, REAL_SHAPE, 'face');
+  r3.material('matte');
+  lay(r3, paper(), 0, PRESS, SHADED);
+  r3.pop();
+}
 export function drawOpen(r3: Renderer3D): void {
   drawBlank(r3);
   drawSide(r3, 'face');
@@ -85,7 +94,7 @@ function stamp(r3: Renderer3D, parts: readonly Printed[], x: number, y: number, 
   r3.pop();
 }
 /** All that is printed on an open card, without a shine: the ink stays dark under the lamp. The group is that of the card. `strip`: the units that another card leaves of it; `isSide`: that card leaves its left side. */
-export function drawInk(r3: Renderer3D, rank: number, suit: Suit, label: string, strip = 99, isSide = false): void {
+export function drawInk(r3: Renderer3D, rank: number, suit: Suit, label: string, strip = 99, isSide = false, size = 1): void {
   const own = inkOf(suit);
   const ink = own === RED ? DEEP : own;
   const pip = ({ x, y, size, turned, paper: isPaper }: Pip, height = 0.002) => {
@@ -94,8 +103,10 @@ export function drawInk(r3: Renderer3D, rank: number, suit: Suit, label: string,
   pushSide(r3, REAL_SHAPE, 'face');
   r3.material('matte');
   const { parts, squeeze } = letter(0, 0, label);
-  stamp(r3, parts, INDEX.left, INDEX.y, 0.002, 1, ink, false, squeeze);
-  pip(indexPip(isSide));
+  const index = indexPip(isSide);
+  const from = (y: number) => (y + 35) * size - 35;
+  stamp(r3, parts, INDEX.left, from(INDEX.y), 0.002, size, ink, false, squeeze * size);
+  pip({ ...index, y: from(index.y), size: index.size * size });
   if (!isSide) {
     if (rank < 11) pipsOf(rank, suit).forEach((one, i) => pip(one, 0.002 + 0.0012 * (rank === 1 ? i : 0)));
     else if (strip > PICTURE.person.foot - FRAME.y * PICTURE.person.size + 35) r3.still(`figure ${rank} ${suit}`, bake, (model) => drawPerson(model, rank, suit));
@@ -151,11 +162,37 @@ export function drawPack(r3: Renderer3D): void {
   lay(r3, back(), 0, 0.3);
 }
 
-/** The place of a pile, sewn in the cloth, with the sign of its family. */
-export function drawPlace(r3: Renderer3D, suit: Suit | null): void {
+/** The place of a pile, sewn in the cloth from its left edge, with the sign of its family in the middle. `wide`: less than a card when the next one covers a part of it. */
+export function drawPlace(r3: Renderer3D, suit: Suit | null, wide = 48): void {
   r3.material('felt', 3);
-  lay(r3, slot(), 0, 1, SEAM);
-  if (suit !== null) lay(r3, sign(0, suit), 0, 1, SEAM);
+  lay(r3, slot(wide), 0, 1, SEAM);
+  if (suit === null) return;
+  r3.translate((wide / 2 - 24) / 48, 0, 0);
+  lay(r3, sign(0, suit), 0, 1, SEAM);
+}
+
+const again = kept(() => printed((pen) => drawAgain(pen, 0, 0, PAPER)));
+/** On the place of the stock once it is empty: it can begin again. The group is that of the place. */
+export function drawAgainSign(r3: Renderer3D): void {
+  r3.material('matte');
+  lay(r3, again(), 0.004);
+}
+
+const ring = (pen: Print<null>, out: number, stroke: number, color: Color) => pen.rect(-24 - out, -35 - out, 48 + 2 * out, 70 + 2 * out, color, { radius: 3.6 + out, stroke });
+/** Around a card, over a dark band: one line of brass for the cards that are meant; two white ones for a place that can take them, and the outer one larger for the best. */
+const marks = kept((target, strong) => [
+  printed((pen) => ring(pen, target ? 4.6 : 3.4, target ? 4.6 : 3.4, NIGHT)),
+  printed((pen) => {
+    ring(pen, target ? 4.2 : 2.9, target ? (strong ? 2 : 1) : 1.8, target ? PAPER : BRASS);
+    if (target) ring(pen, 1.6, 0.9, PAPER);
+  }),
+]);
+export function drawMark(r3: Renderer3D, target: boolean, strong: boolean): void {
+  const [band, lines] = marks(+target, +strong);
+  r3.material('matte');
+  lay(r3, band, 0.002);
+  r3.glow(strong ? 0.7 : 0.4);
+  lay(r3, lines, 0.005);
 }
 
 /** One large warm lamp over the table, a room in the dark around it. */

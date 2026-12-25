@@ -1,0 +1,3 @@
+What changes: Four Free Cells has a second look, "Baize and lamp", the linen cards of Solitaire on green baize under a lamp, shown first to players of 15 and over; everyone can choose it. In both games this look has marks of its own: a line of brass around the cards that you take, two white lines around the places where they can go.
+To see in the browser: choose the age 15+ on the first page, then open Four Free Cells; or choose the look before a round. The rules, the deals and the touches are the same in both. The help no longer speaks of the lantern of a cell, which only the first look has.
+Saved data: nothing changes.

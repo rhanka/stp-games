@@ -104,7 +104,7 @@ it('says what a place is for, and that a card in its family is home', () => {
     press(game, key);
     seen.add(game.status.value);
   }
-  expect([...seen]).toEqual(expect.arrayContaining(['Case libre, lanterne éteinte', '3 de pique, à sa place', 'Famille vide : elle attend un as']));
+  expect([...seen]).toEqual(expect.arrayContaining(['Case libre', '3 de pique, à sa place', 'Famille vide : elle attend un as']));
   const [family] = patience.places.slice(FIRST_FAMILY);
   tap(game, family.x + 10, family.y + 30);
   expect(game.status.value).toBe('3 de pique, à sa place');
