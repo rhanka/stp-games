@@ -233,11 +233,16 @@ const mimes: Obstacle = {
     }
   },
   flat(row) {
-    const { r, trap, feet, wall, shadow, tones: { colorOf }, tools: { drawSprite, screenX, isWall, COLUMNS, RISE } } = row;
+    const { r, trap, feet, wall, shadow, tones: { colorOf }, tools: { drawSprite, screenX, isWall, COLUMNS, CELL, RISE } } = row;
     if (!trap.top) return;
     for (let column = 0; column < COLUMNS; column++) if (isWall(trap, column)) drawSprite(r, wall, screenX(column), feet + 6);
     const at = mimeAt(row);
     if (!at) return;
+    if (at.sunk > 0) for (let column = 0; column < COLUMNS; column++) if (Math.abs(column - trap.mime!.column - 0.5) > 1) {
+      const high = 20 * (1 - at.sunk);
+      r.rect(screenX(column) - CELL / 2, feet + 6 - high, CELL, high, colorOf('w'));
+      r.rect(screenX(column) - CELL / 2, feet + 6 - high, CELL, high / 2, colorOf('u'));
+    }
     const { stone } = trap.mime!;
     if (stone >= 0 && at.sunk === 0) {
       for (let i = 0; i < 4; i++) r.rect(screenX(stone) - 17 + i * 4, feet - 22 - i * 9, 34 - i * 8, 10, colorOf(i % 2 ? 'p' : 'v'));
