@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { search, STRETCHES } from './testWays';
 
-export const provePieces = (odd: 0 | 1): void => describe.runIf(process.env.WHOLE)('the night train, everywhere', () => {
+export const provePieces = (odd: 0 | 1): void => void describe.runIf(process.env.WHOLE)('the night train, everywhere', () => {
   it.each(STRETCHES.filter(({ id, part }) => id === 'train' && part % 2 === odd))('piece $part gives all its gears to a wound toy, and locks nobody', (one) => {
     const { far, report, wins } = search(one, 1);
     const { marks, start } = one.level;
