@@ -2,9 +2,10 @@ import type { GameShape, Rect } from '../../core/contract';
 import type { Camera } from '../../gl3d/types';
 import { HL, HW, TABLE_L, TABLE_W } from './rules';
 
-export const VIEW = { width: 360, height: 640 };
+/** The box of an upright phone: the page has already kept the place of its bar and of its message above it. */
+export const VIEW = { width: 336, height: 494 };
 export const WIDE = { height: 360 };
-// Upright 54 deg pitch keeps the full 344 px width inside the free height at 360 x 640; wide 66 deg pitch fills phone landscape height.
+// Upright 54 deg pitch keeps the full width inside the free height; wide 66 deg pitch fills phone landscape height.
 export const PITCH = 0.94;
 export const SIN_P = Math.sin(PITCH);
 export const COS_P = Math.cos(PITCH);
@@ -76,29 +77,26 @@ function fitInBox(
   };
 }
 
-export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'over'>): Layout {
+export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide'>): Layout {
   const { width: W, height: H, wide } = shape;
-  const overL = shape.over?.left ?? 0;
-  const overR = shape.over?.right ?? 0;
   if (!wide) {
-    // Message under the title ends around y = 126 on upright phones; keep 8 px on the sides and 10 px at the bottom.
-    return fitInBox(W, H, false, Math.max(8, overL + 8), 126, W - Math.max(8, overR + 8), H - 10);
+    return fitInBox(W, H, false, 1, 2, W - 1, H - 2);
   }
   if (W >= 620) {
     // Flat phones (740 x 360 and 568 x 320 scaled to height 360 -> W = 639):
     // fill the height between the left column (about 135 px at 740 x 360) and the right ? button.
-    const left = Math.max(135, overL + 8);
-    const right = W - Math.max(10, overR + 8);
+    const left = 135;
+    const right = W - 52;
     return fitInBox(W, H, true, left, 10, right, H - 10);
   }
   // Tablet landscape (1280 x 800 scaled to height 360 -> W = 576):
   // sit below the transient message pill so the table stays centred and over 1,000 px wide.
-  const left = Math.max(12, overL + 8);
-  const right = W - Math.max(12, overR + 8);
+  const left = 12;
+  const right = W - 12;
   return fitInBox(W, H, true, left, 84, right, H - 10);
 }
 
-export const upright = layoutOf({ width: VIEW.width, height: VIEW.height, wide: false, over: { left: 0, right: 0 } });
+export const upright = layoutOf({ width: VIEW.width, height: VIEW.height, wide: false });
 
 export function tableToScreen(l: Layout, wx: number, wz: number, is3D: boolean): [number, number] {
   const s = is3D ? l.scale3d : l.scale2d;

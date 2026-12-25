@@ -174,7 +174,7 @@ const malletTarget = rectAtWorld(upright, 0, 0.70, MALLET_R * 1.4, false);
 const game: GameModule = {
   scene: SceneRenderer, create,
   kept: (p) => { const st = decodeProgress(p); return texts.kept(st.wins, st.losses, st.bestRally); },
-  cover: { box: drawBox, area: { x: 0, y: 120, size: 360 }, play: ({ wait }) => wait(0.1) },
+  cover: { box: drawBox, area: { x: 0, y: 79, size: 336 }, play: ({ wait }) => wait(0.1) },
   meta: {
     id, title: texts.title, summary: texts.summary, learning: texts.learning, rules: texts.rules,
     players: '1-2', fingers: 2, categories: ['adresse'],
