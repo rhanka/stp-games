@@ -1,13 +1,15 @@
 /** What is heard. Nothing is told by a sound alone: each of them goes with something that is seen or said. */
 import type { GameContext, SoundEffect } from '../../core/contract';
 import type { State } from '../../platform';
-import { type Dive, diverOf, isLifted, momentOf } from './dive';
+import { type Dive, diverOf, isLifted, momentOf, seaOf } from './dive';
+import { breath } from './breath';
 
 const MARKS: Readonly<Record<string, SoundEffect>> = { piece: 'pickup', lamp: 'bell', splash: 'splash', crack: 'creak', break: 'thud', turned: 'crank' };
 /** Metres between two feet, walking then running, and the speed of a landing that is heavy. */
 const [WALK, RUN, HEAVY] = [0.55, 1.15, 8];
 
 export function createSounds({ sound, hold }: Pick<GameContext, 'sound' | 'hold'>) {
+  let last = '';
   let [way, open, weight] = [0, false, 0];
   return {
     /** Once after each step of the rules. */
@@ -21,6 +23,12 @@ export function createSounds({ sound, hold }: Pick<GameContext, 'sound' | 'hold'
         else if (type === 'down') sound?.('error');
         else if (type === 'mark' && MARKS[name]) sound?.(MARKS[name]);
       }
+      const nearby = dive.room.jets?.find((jet) => Math.abs(jet.y - diver.y - 1) < 2.6 && Math.abs(jet.mouth - diver.x) < 6);
+      if (nearby) {
+        const phase = breath(state.steps, seaOf(dive, state.steps), nearby);
+        if (phase === 'bubbles' && last !== phase) sound?.('splash');
+        last = phase;
+      } else last = '';
       const speed = Math.abs(diver.vx);
       if (diver.act === 'stand' && speed > 0.8) {
         way += speed / 60;

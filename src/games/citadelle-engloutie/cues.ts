@@ -18,7 +18,7 @@ export interface Cues {
   /** From 1 to 0 after she has pushed a shut door. */
   knock: number;
 }
-export type Answer = 'fell' | 'stung' | 'shut' | 'vault';
+export type Answer = 'fell' | 'blown' | 'stung' | 'shut' | 'vault';
 export interface Watcher {
   readonly now: Cues;
   /** Where the eye goes for a moment, or null. */
@@ -90,9 +90,9 @@ export function createWatcher(dive: Dive): Watcher {
         if (type === 'down') {
           reason = REASON;
           const sting = name === 'urchin';
-          answer = sting ? 'stung' : 'fell';
+          answer = name === 'jet' ? 'blown' : sting ? 'stung' : 'fell';
           now.stung = sting ? { x: diver.x, y: diver.y } : null;
-          fall = sting ? null : { x: diver.x, top: diver.fromY, floor: diver.y, hard: true };
+          fall = sting || name === 'jet' ? null : { x: diver.x, top: diver.fromY, floor: diver.y, hard: true };
         }
         if (name === 'turned') {
           [turned, runs] = [wheelNear(dive, state), RUNS];

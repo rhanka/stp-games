@@ -5,6 +5,7 @@ import { edgeAhead, feelOf, giveWeight, HEAVY, hurt, PROMPT, type Weight, type W
 import { RATE } from '../../platform/maths';
 import { boxesOf } from '../../platform/movers';
 import type { Room } from './rooms';
+import { breath, touches } from './breath';
 
 /** Two bodies to compare: the same jumps, but the second one starts them sooner. */
 export const BODIES = { lourd: HEAVY, vif: PROMPT } as const;
@@ -81,6 +82,14 @@ export function stepDive(dive: Dive, state: State, input: Input, use = false): v
   // A blow brings her back to the last place where she can stay without doing anything, or to the way in: never on a slab, which the engine sees to, nor where the sea that goes out has laid
   // her down on urchins, for she would be stung there again for ever.
   if (stings(level, diver.safeX, diver.safeY)) Object.assign(diver, { safeX, safeY });
+  if (room.jets) {
+    const sea = seaOf(dive, state.steps);
+    for (const jet of room.jets) {
+      // Even in the calm or under water, never return her where a later blow reaches her standing up.
+      if (touches(jet, diver.safeX, diver.safeY, diver.w, dive.weight.tall)) Object.assign(diver, { safeX, safeY });
+      if (diver.act !== 'hurt' && breath(state.steps, sea, jet) === 'blow' && touches(jet, diver.x, diver.y, diver.w, diver.h)) hurt(state, diver, 'jet');
+    }
+  }
   stepPools(room.waters, state.own);
   const wheel = use ? wheelNear(dive, state) : -1;
   if (wheel >= 0) { turnWheel(room.waters, state.own, wheel); state.events.push({ type: 'mark', x: diver.x, y: diver.y, name: 'turned' }); }

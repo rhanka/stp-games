@@ -1,3 +1,4 @@
+import type { Jet } from './breath';
 /** The rooms, as they are drawn: 1 character for 1 metre. `#` stone, `c` a slab that cracks, `~` water, `o` urchins, `W` a wheel, `D` a door that a basin opens, `T` a tablet, `L` a bell, `A` the way in, `Z` the way out. */
 import type { LevelData, Mover, Sign } from '../../platform';
 import type { Waters } from '../../platform/pools';
@@ -6,6 +7,7 @@ export type RoomId = 'seuil' | 'bassins' | 'dalles' | 'puits';
 /** Shut until the basin `pool` is `deep`: a float in it lifts the door. The sea does not: it stands on both sides. */
 export interface Door { readonly mover: number; readonly pool: number; readonly deep: number }
 export interface Room extends LevelData { readonly id: RoomId; readonly waters: Waters; readonly door?: Door;
+  readonly jets?: readonly Jet[];
   /** The sea never comes here: she learns to move. */
   readonly dry?: true;
   /** The sea is low when she comes in; it comes and goes for ever, and it is what carries her up. */
