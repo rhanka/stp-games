@@ -666,7 +666,7 @@ it('shows what the player has done with each part, level by level, and which one
   await act(() => { submit(); });
   await act(() => { shown.input({ type: 'action', action: 'up', phase: 'down' }); });
   expect(results.of('petit', 'a', 'moyen')).toEqual({ best: 120, won: true });
-  expect(JSON.parse(kept['stp-games.results'])).toEqual({ version: 1, results: { petit: { 'a/moyen': { best: 120, won: true } } } });
+  expect(JSON.parse(kept['stp-games.results'])).toEqual({ version: 2, results: { petit: { 'a/moyen': { best: 120, won: true } } } });
 
   await show(null);
   connection.onLine = false;

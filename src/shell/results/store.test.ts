@@ -37,7 +37,8 @@ it('adds to what another tab has written, and follows it', () => {
 it('never loses what it knows to another tab: not to one that knows less, that cleared the storage, or that is of a later release', () => {
   const store = createResults(() => ({ ...createStorage().storage, setItem: () => { throw new Error('full'); } }) as Storage);
   store.put('flipper', 'a', 'calme', { best: 300, won: true });
-  for (const text of ['{"version":1,"results":{"flipper":{"a/calme":{"best":200,"won":false},"b/vif":{"best":9,"won":false}}}}', null, '{"version":2,"results":"something else"}', '{']) {
+  const other = '{"version":2,"results":{"flipper":{"a/calme":{"best":200,"won":false},"b/vif":{"best":9,"won":false}}}}';
+  for (const text of [other, null, '{"version":3,"results":"something else"}', '{']) {
     store.receive(text);
     expect(store.of('flipper', 'a', 'calme'), String(text)).toEqual({ best: 300, won: true });
     expect(store.of('flipper', 'b', 'vif'), String(text)).toEqual({ best: 9, won: false });
@@ -49,7 +50,7 @@ it('writes a result that could not be written with the next one, whatever that o
   let full = true;
   const store = createResults(() => ({ ...storage, setItem: (key: string, value: string) => { if (full) throw new Error('full'); storage.setItem(key, value); } }) as Storage);
   store.put('flipper', 'a', 'calme', { best: 300, won: true });
-  store.receive('{"version":1,"results":{"flipper":{"c/calme":{"best":5,"won":false}}}}');
+  store.receive('{"version":2,"results":{"flipper":{"c/calme":{"best":5,"won":false}}}}');
   store.put('flipper', 'a', 'vif', { best: 40, won: false });
   expect(entries.size).toBe(0);
   full = false;
@@ -62,7 +63,7 @@ it('writes a result that could not be written with the next one, whatever that o
 });
 
 it('writes all it knows once the entry of a later release is gone', () => {
-  const { entries, storage } = createStorage('{"version":2,"results":"something else"}');
+  const { entries, storage } = createStorage('{"version":3,"results":"something else"}');
   const store = createResults(() => storage);
   store.put('flipper', 'a', 'calme', { best: 300, won: true });
   entries.clear();
@@ -76,7 +77,7 @@ it('leaves out what is damaged, one result at a time', () => {
 });
 
 it('never writes over the entry of a later release', () => {
-  const text = '{"version":2,"results":"something else"}';
+  const text = '{"version":3,"results":"something else"}';
   const { entries, storage } = createStorage(text);
   const store = createResults(() => storage);
   store.put('flipper', 'a', 'calme', { best: 300, won: true });
@@ -109,4 +110,89 @@ it('remembers the rounds played to their end, and only for a game made of parts'
   place = null;
   end({ result: 'won', message: '', score: 900 });
   expect(store.of('flipper', 'a', 'calme')).toEqual({ best: 50, won: true });
+});
+
+it('reads version 1 flipper scores once as version 2 and leaves other games as they are', () => {
+  const v1 = {
+    version: 1,
+    results: {
+      flipper: {
+        'a/facile': { best: 782, won: true },
+        'a/moyen': { best: 700, won: false },
+        'a/difficile': { best: 500, won: true },
+        'a/calme': { best: 12, won: false },
+      },
+      serpent: { 'a/difficile': { best: 42, won: true } },
+    },
+  };
+  const { entries, storage } = createStorage(JSON.stringify(v1));
+  const first = createResults(() => storage);
+  expect(first.of('flipper', 'a', 'facile')).toEqual({ best: 78200, won: true });
+  expect(first.of('flipper', 'a', 'moyen')).toEqual({ best: 140000, won: false });
+  expect(first.of('flipper', 'a', 'difficile')).toEqual({ best: 150000, won: true });
+  expect(first.of('flipper', 'a', 'calme')).toEqual({ best: 1200, won: false });
+  expect(first.of('serpent', 'a', 'difficile')).toEqual({ best: 42, won: true });
+  first.put('flipper', 'b', 'difficile', { best: 3720, won: false });
+  expect(JSON.parse(entries.get(STORAGE_KEY)!).version).toBe(2);
+  const next = createResults(() => storage);
+  expect(next.of('flipper', 'a', 'facile')).toEqual({ best: 78200, won: true });
+  expect(next.of('flipper', 'a', 'moyen')).toEqual({ best: 140000, won: false });
+  expect(next.of('flipper', 'a', 'difficile')).toEqual({ best: 150000, won: true });
+  expect(next.of('flipper', 'a', 'calme')).toEqual({ best: 1200, won: false });
+  expect(next.of('flipper', 'b', 'difficile')).toEqual({ best: 3720, won: false });
+  expect(next.of('serpent', 'a', 'difficile')).toEqual({ best: 42, won: true });
+});
+
+it('keeps version 2 flipper scores as they are and leaves out damaged entries', () => {
+  const v2 = '{"version":2,"results":{"flipper":{"a/difficile":{"best":3720,"won":false},"a/facile":{"best":"bad"},"a/moyen":{"best":null},"b/facile":4}}}';
+  expect(parseResults(v2)).toEqual({ flipper: { 'a/difficile': { best: 3720, won: false } } });
+  const { entries, storage } = createStorage();
+  const store = createResults(() => storage);
+  store.put('flipper', 'a', 'difficile', { best: 3720, won: false });
+  expect(JSON.parse(entries.get(STORAGE_KEY)!).version).toBe(2);
+  expect(createResults(() => storage).of('flipper', 'a', 'difficile')).toEqual({ best: 3720, won: false });
+  const v1Damaged = '{"version":1,"results":{"flipper":{"a/facile":{"best":782,"won":"yes"},"a/moyen":{"best":1e308},"a/difficile":{"best":"5"}}}}';
+  expect(parseResults(v1Damaged)).toEqual({ flipper: { 'a/facile': { best: 78200, won: false } } });
+});
+
+it('merges writes from an older version 1 tab into version 2 without converting twice or losing results', () => {
+  const initial = '{"version":1,"results":{"flipper":{"a/facile":{"best":782,"won":true}}}}';
+  const { entries, storage } = createStorage(initial);
+  const current = createResults(() => storage);
+  current.put('flipper', 'a', 'difficile', { best: 3720, won: false });
+  const older = JSON.stringify({
+    version: 1,
+    results: {
+      flipper: {
+        'a/facile': { best: 782, won: true },
+        'a/difficile': { best: 10, won: false },
+        'b/moyen': { best: 500, won: false },
+      },
+      serpent: { 'a/facile': { best: 9, won: false } },
+    },
+  });
+  entries.set(STORAGE_KEY, older);
+  current.receive(older);
+  expect(current.of('flipper', 'a', 'facile')).toEqual({ best: 78200, won: true });
+  expect(current.of('flipper', 'a', 'difficile')).toEqual({ best: 3720, won: false });
+  expect(current.of('flipper', 'b', 'moyen')).toEqual({ best: 100000, won: false });
+  expect(current.of('serpent', 'a', 'facile')).toEqual({ best: 9, won: false });
+  current.put('flipper', 'c', 'facile', { best: 4100, won: false });
+  expect(JSON.parse(entries.get(STORAGE_KEY)!).version).toBe(2);
+  const reloaded = createResults(() => storage);
+  expect(reloaded.of('flipper', 'a', 'facile')).toEqual({ best: 78200, won: true });
+  expect(reloaded.of('flipper', 'a', 'difficile')).toEqual({ best: 3720, won: false });
+  expect(reloaded.of('flipper', 'b', 'moyen')).toEqual({ best: 100000, won: false });
+  expect(reloaded.of('flipper', 'c', 'facile')).toEqual({ best: 4100, won: false });
+  expect(reloaded.of('serpent', 'a', 'facile')).toEqual({ best: 9, won: false });
+});
+
+it('converts version 1 flipper scores for the visit when writing is refused', () => {
+  const { storage } = createStorage('{"version":1,"results":{"flipper":{"a/facile":{"best":782,"won":true}}}}');
+  const readOnly = { ...storage, setItem: () => { throw new Error('full'); } } as Storage;
+  const store = createResults(() => readOnly);
+  expect(store.of('flipper', 'a', 'facile')).toEqual({ best: 78200, won: true });
+  store.put('flipper', 'a', 'difficile', { best: 3720, won: false });
+  expect(store.of('flipper', 'a', 'facile')).toEqual({ best: 78200, won: true });
+  expect(store.of('flipper', 'a', 'difficile')).toEqual({ best: 3720, won: false });
 });
