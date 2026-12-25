@@ -118,7 +118,10 @@ type Seen = Map<Card, { x: number; y: number; faceUp: boolean }>;
 export type PatienceInstance = GameInstance & { readonly solid: View3D; readonly state: State };
 
 export function createPatience(patience: Patience, ctx: GameContext): PatienceInstance {
-  const { rules, places, words, look, pairs = false } = patience;
+  const { rules, words, pairs = false } = patience;
+  const skin = ctx.skin as Skin | undefined;
+  const look = { ...patience.look, ...skin?.flat };
+  const places = skin ? patience.places.map(skin.placeOf) : patience.places;
   let shape: Parameters<typeof planOf>[1] = { ...VIEW, wide: false };
   /** CSS pixels of a unit, told by the last frame. */
   let pixels = 1;
@@ -188,7 +191,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     id: patience.id, places, look, setting: patience.setting,
     scene: () => shownScene(),
     held: () => (gesture?.source && gesture.dragging ? { cards: cardsAt(state, gesture.source), finger: gesture } : null),
-  }, ctx.skin as Skin | undefined);
+  }, skin);
   if (ctx.options.vue === '2d') solid.camera.show('2d', true);
   const inFlat = () => solid.camera.shown.peek() === '2d';
   /** The 3D view keeps the plan of the upright box, and turns a finger into a point of it. */
@@ -302,7 +305,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     ctx.did?.(move === 'stock' ? 'stock' : `to-${places[move.to].name}`);
     if (rules.isWon(state)) {
       running = null;
-      status.value = ctx.skin && words.real ? words.real.won : words.won;
+      status.value = skin && words.real ? words.real.won : words.won;
       ending = { outcome: { result: 'won', message: words.wonIn(history.length, row().best) }, delay: CELEBRATION };
     } else if (finish && !running) {
       status.value = texts.ready;

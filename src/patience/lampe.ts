@@ -1,4 +1,5 @@
 /** The look for grown-ups of every patience: thin linen cards on green baize, under one lamp, with their box beside them. A game has it in its own `parts/lampe.ts`. */
+import { mix } from '../gl/color';
 import { type CardPose, pushCard } from '../gl3d/cards/card';
 import type { Renderer3D } from '../gl3d/types';
 import type { Suit } from './cards';
@@ -6,9 +7,10 @@ import type { Mark } from './figures';
 import {
   drawAgainSign, drawBlank, drawCloth, drawHidden, drawInk, drawMark, drawOpen, drawPack, drawPlace, drawPlaceMark, drawShade, drawShaded, drawSlate, drawTurning, REAL_SHAPE, underLamp,
 } from './realCards3d';
-import { LIGHTS } from './salon';
+import { LIGHTS, SALON } from './salon';
 import type { Skin } from './view3d';
 
+const { back, card: { paper }, table: { felt, line, night } } = SALON;
 const [DAY, EVENING] = [underLamp(LIGHTS.day), underLamp(LIGHTS.evening)];
 
 /** What is the same in Solitaire, which has a view of its own. */
@@ -64,6 +66,15 @@ export function drawTable(r3: Renderer3D, slots: readonly Readonly<CardPose>[], 
 export const lampeOf = (id: string, slate?: string): Skin => ({
   ...LAMP,
   needs: 18,
+  // The same table in 2D: the baize alone.
+  flat: {
+    cloth: felt, line, back: { ground: back, line: paper },
+    ground2d(r) {
+      r.clear(r.theme.dark ? mix(felt, night, 0.4) : felt);
+    },
+  },
+  // Nothing rises from the cloth, and a place says what it is for in the games that ask for it.
+  placeOf: (place) => ({ ...place, rise: 0, mark: slate || place.home ? place.mark : undefined }),
   ink: (r3, _, part, size, strip, read) => drawInk(r3, ...read, part === 'strip' ? strip : 99, part === 'side', size),
   look: ({ dark }, { columns, rows }) => ({ ...lampLook(id, dark), stage: { min: [-columns / 2 - 3, -0.1, -rows / 2 - 2], max: [columns / 2 + 2, 2.6, rows / 2 + 2] } }),
   still: (r3, _, slots, places, spread) => drawTable(r3, slots, (i) => {
