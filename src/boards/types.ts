@@ -4,8 +4,9 @@
  */
 import type { GameCover, TutorialStep } from '../core/contract';
 import type { Words } from '../core/words';
-import type { Renderer, Theme } from '../gl/types';
+import type { Color, Renderer, Theme } from '../gl/types';
 import type { BoardCamera, BoardSize } from '../gl3d/board/board';
+import type { Stuff } from '../gl3d/stuffs';
 import type { Renderer3D, SceneLook } from '../gl3d/types';
 import type { Strength } from './search';
 
@@ -96,15 +97,34 @@ export interface BoardGame<P extends Position = Position> {
   guides?: boolean;
   /** The board alone, without its pieces. */
   drawFlat(r: Renderer, layout: Layout): void;
-  drawSolid(r3: Renderer3D, rim: number): void;
+  drawSolid(r3: Renderer3D, rim: number, tones?: BoardTones): void;
   /** Where it is played. Default: the table of the living room. */
   ground?: Ground;
   /** Places that go away for good. */
   tiles?: TileLook;
   /** Around its middle. Default: a disc of wood with its sign. */
   piece?: PieceLook;
+  /** Its other look, for grown-ups: the name of the first one, then its own. The file is `parts/salon.ts`. */
+  decor?: { label: string; classic: string; real: string };
   tutorial: TutorialStep[];
   cover: GameCover;
+}
+
+/** What a board without squares is made of: its slab, then what is let into it. */
+export interface BoardTones { readonly slab: Stuff; readonly line: Stuff }
+
+/** `line`: let into the top of a dark piece, near its rim, where the board is too dark to show its edge. */
+export interface DiscTones { readonly dark: Color; readonly light: Color; readonly line?: Color }
+
+/** The look of a file of `parts/`. The rules, the marks and the shape of the pieces are those of the game. */
+export interface Skin {
+  readonly discs: DiscTones;
+  readonly board: BoardTones;
+  /** Around the flat board, in place of the ground of the game. */
+  readonly cloth: Color;
+  /** On the table, `back` behind the middle of the board. `disc` draws one, lying on the origin. */
+  things(r3: Renderer3D, back: number, disc: (piece: number) => void): void;
+  lookOf(look: SceneLook): SceneLook;
 }
 
 /** A place of its own around the board, in both views. `glad`: seconds since a piece was last taken, `Infinity` before. */

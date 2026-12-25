@@ -13,7 +13,7 @@ import type { Material } from '../gl3d/materials';
 import type { Color } from '../gl/types';
 import type { MutableVec3, Renderer3D } from '../gl3d/types';
 import { texts } from './texts';
-import type { BoardGame, Layout, PieceLook } from './types';
+import type { BoardGame, Layout, PieceLook, Skin } from './types';
 import type { Place, Scene } from './view';
 
 /** Pieces are low, and every cell can be a place to touch: the eye is high, so that the far ones stay tall. */
@@ -61,7 +61,8 @@ export interface View3D {
   drawOver(r: Renderer, fresh: boolean): void;
 }
 
-export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGame, look: PieceLook, first: Place, sceneNow: () => Scene): View3D {
+export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGame, look: PieceLook, first: Place, sceneNow: () => Scene, skin?: Skin): View3D {
+  const things = skin && ((r3: Renderer3D, back: number) => skin.things(r3, back, (piece) => look.drawSolid(r3, piece)));
   let place = first;
   let { layout } = place;
   /** Where the 2D view has the middle of the board: the camera reads it. */
@@ -143,16 +144,17 @@ export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGa
       if (r3.theme !== theme) {
         theme = r3.theme;
         colors = seatColors(theme, camera, size, place.width);
-        if (ground) colors.look = ground.look(theme);
+        if (skin) colors.look = skin.lookOf(colors.look);
+        else if (ground) colors.look = ground.look(theme);
       }
       // Told by the renderer only: not even the first frame shows a view on its way.
       if (r3.reducedMotion) camera.update(0, true);
       const scene = sceneNow();
       r3.begin(camera, colors.look);
-      if (ground) ground.drawSolid(r3, camera, scene.glad);
-      else drawTable(r3, camera, size);
+      if (ground && !skin) ground.drawSolid(r3, camera, scene.glad);
+      else drawTable(r3, camera, size, things);
       arc.draw(r3, colors);
-      drawSolid(r3, camera.rim);
+      drawSolid(r3, camera.rim, skin?.board);
       for (const [cell, gone] of scene.gone.entries()) {
         r3.push();
         r3.translate(xOf(cell), 0, zOf(cell));

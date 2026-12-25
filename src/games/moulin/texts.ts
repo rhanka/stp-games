@@ -13,6 +13,7 @@ export const fr = {
     'Tu gagnes quand l’adversaire n’a plus que deux pions, ou ne peut plus bouger.',
     'La partie est nulle si la même position revient trois fois, ou après trente coups chacun sans prise.',
   ],
+  set: { label: 'Décor', classic: 'La cour du moulin', real: 'Ardoise et laiton' },
   reasons: {
     two: 'il ne reste que deux pions en face',
     blocked: 'plus aucun pion ne peut bouger en face',
@@ -49,6 +50,7 @@ export const en: typeof fr = {
     'You win when the other player has only two pieces left, or cannot move.',
     'The game is a draw if the same position comes three times, or after thirty moves each without a capture.',
   ],
+  set: { label: 'Look', classic: 'The yard of the mill', real: 'Slate and brass' },
   reasons: {
     two: 'only two pieces are left on the other side',
     blocked: 'no piece of the other side can move',

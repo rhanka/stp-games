@@ -5,10 +5,10 @@ import type { BoardEvent } from '../gl3d/board/events';
 import { createPlayback, travelTime } from '../gl3d/board/playback';
 import { isSettled } from '../gl3d/board/seat';
 import { soundsOf } from '../gl3d/board/sounds';
-import { DISC } from './pieces';
+import { DISC, discOf } from './pieces';
 import { type Strength, Thinker } from './search';
 import { texts } from './texts';
-import type { BoardGame, End, LevelName, Position, Rival, Side, SideTexts, Step } from './types';
+import type { BoardGame, End, LevelName, Position, Rival, Side, SideTexts, Skin, Step } from './types';
 import { type ButtonName, type Place, type Scene, buttonAt, centreOf, drawAround, drawFlat, outlineOf, placeOf } from './view';
 import { createView3D } from './view3d';
 
@@ -109,7 +109,13 @@ export class BoardRound implements GameInstance {
   private readonly hear;
   private readonly touch = { x: 0, y: 0 };
 
-  constructor(private readonly game: BoardGame, private readonly ctx: GameContext) {
+  private readonly game: BoardGame;
+
+  constructor(first: BoardGame, private readonly ctx: GameContext) {
+    const skin = ctx.skin as Skin | undefined;
+    // The place of the first look is not around the board of another one, in 2D either.
+    const game = skin && first.ground ? { ...first, ground: { ...first.ground, drawFlat: (r: Renderer) => r.clear(skin.cloth) } } : first;
+    this.game = game;
     const { mode, debut, vue } = ctx.options;
     this.progress = signal(ctx.progress ?? '');
     const starts = debut === 'tour' ? (ctx.progress === 'toi' ? 'ordinateur' : 'toi') : debut;
@@ -132,11 +138,11 @@ export class BoardRound implements GameInstance {
     this.saves.value = this.said.join(' ');
     this.shown = [...Array.from(this.position.board)];
     this.settleTiles(Infinity);
-    this.look = game.piece ?? DISC;
+    this.look = game.piece ?? (skin ? discOf(skin.discs) : DISC);
     this.shaped = placeOf(game.size);
     this.playback = createPlayback(this.shown, game.size.columns, { jump: 0.9 });
     this.hear = ctx.sound && soundsOf(ctx.sound, game.size.columns, (distance) => (this.reducedMotion ? 0 : travelTime(distance)));
-    this.solid = createView3D(game, this.look, this.shaped, () => this.scene());
+    this.solid = createView3D(game, this.look, this.shaped, () => this.scene(), skin);
     const { camera } = this.solid;
     if (vue === '2d') camera.show('2d', true);
     this.view = {
