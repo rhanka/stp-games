@@ -33,6 +33,10 @@ export type Style = 'blocked' | 'free' | 'marked' | 'pressed' | 'hinted' | 'sele
 
 export interface Palette {
   table: Color;
+  wood: Color;
+  woodPlank: Color;
+  trayRail: Color;
+  brassLine: Color;
   shadow: Color;
   face: Color;
   faceBlocked: Color;
@@ -123,6 +127,10 @@ function createPalette(theme: Theme, lit3d: boolean): Palette {
   const back = lit3d ? mix(BRASS.day.edge, IVORY.day.dark, 0.42) : mix(brass.edge, ivory.edge, 0.45);
   return {
     table: theme.dark ? mix(STUFFS.felt.color, IVORY.evening.text, 0.28) : STUFFS.felt.color,
+    wood: theme.dark ? mix(STUFFS.mahogany.color, IVORY.evening.text, 0.34) : mix(STUFFS.mahogany.color, IVORY.day.text, 0.12),
+    woodPlank: theme.dark ? mix(STUFFS.mahogany.color, IVORY.evening.text, 0.22) : mix(STUFFS.mahogany.color, IVORY.day.text, 0.02),
+    trayRail: theme.dark ? mix(STUFFS.walnut.color, IVORY.evening.text, 0.25) : STUFFS.walnut.color,
+    brassLine: theme.dark ? hex(0xc79942) : hex(0xd4a448),
     shadow: withAlpha(theme.dark ? IVORY.evening.text : theme.inverse, theme.dark ? 0.4 : 0.18),
     face,
     faceBlocked,
@@ -167,6 +175,9 @@ const cursorOuterOpts: RectOptions = { radius: 10, stroke: 6 };
 const cursorInnerOpts: RectOptions = { radius: 9, stroke: 3.5 };
 const labelTextOpts = { align: 'left', weight: 'bold' } as const;
 const measureBoldOpts = { weight: 'bold' } as const;
+const trayOuterOpts: RectOptions = { radius: 8 };
+const trayLineOpts: RectOptions = { radius: 5, stroke: 1.5 };
+const trayFeltOpts: RectOptions = { radius: 4 };
 
 const sortedCache = new Map<Kind, readonly Mark[]>();
 const outlineCache = new WeakMap<Mark, readonly (readonly Point2[])[]>();
@@ -319,7 +330,7 @@ export function drawScene2D(r: Renderer, scene: Scene): void {
   const { slots } = board.layout;
   const still = r.reducedMotion;
   const pose = (tile: number) => motion.pose(tile, tile === selected, hint?.includes(tile) ?? false, still, spot);
-  r.clear(c.table);
+  drawTable2D(r, c, frame);
   const tiles = paintingOrder(board);
   // Layer by layer, the shadows before the tiles: a shadow falls on what is lower, never on a neighbour of the same height.
   const flying: number[] = [];
@@ -387,10 +398,30 @@ export function drawOver(r: Renderer, scene: Scene): void {
     const at = motion.pose(cursor.tile, cursor.tile === round.selected, round.hint?.includes(cursor.tile) ?? false, r.reducedMotion, spot);
     drawCursor(r, faceAt(frame, at.x, at.y, at.z));
   }
+  const { plan } = frame;
+  const size = plan.wide ? Math.max(14, 12.2 / (r.pixels ?? plan.pixels)) : 14;
   for (const button of BUTTONS) {
     const target: Target = { type: 'button', button };
-    drawAction(r, button, round, sameTarget(pressed, target), sameTarget(cursor, target));
+    drawAction(r, button, round, sameTarget(pressed, target), sameTarget(cursor, target), buttonRect(button, plan), size);
   }
+}
+
+/** Full-bleed dark wood table with quiet planks, walnut tray, brass line and green felt. */
+function drawTable2D(r: Renderer, c: Palette, frame: Frame): void {
+  r.clear(c.wood);
+  const plankW = r.width / 5;
+  for (let i = 0; i < 5; i += 2) r.rect(i * plankW, 0, plankW - 1, r.height, c.woodPlank);
+  const { plan } = frame;
+  const { tray } = plan;
+  const rail = plan.wide ? Math.max(2, 4 / plan.pixels) : 4;
+  const x0 = Math.max(0, tray.x - rail);
+  const y0 = Math.max(0, tray.y - rail);
+  const x1 = Math.min(r.width, tray.x + tray.width + rail);
+  const y1 = Math.min(plan.wide ? r.height : buttonRect('undo', plan).y - 2, tray.y + tray.height + rail);
+  const inner = Math.max(1, rail * 0.75);
+  r.rect(x0, y0, x1 - x0, y1 - y0, c.trayRail, trayOuterOpts);
+  r.rect(x0 + inner, y0 + inner, x1 - x0 - 2 * inner, y1 - y0 - 2 * inner, c.table, trayFeltOpts);
+  r.rect(x0 + inner, y0 + inner, x1 - x0 - 2 * inner, y1 - y0 - 2 * inner, c.brassLine, trayLineOpts);
 }
 
 /** Outside of the tile, so that it hides neither its drawing nor its frame. */
@@ -401,15 +432,13 @@ function drawCursor(r: Renderer, { x, y, width, height }: Rect): void {
 
 const isUseful = (button: Button, { history }: Board) => button !== 'undo' || history.length > 0;
 
-function drawAction(r: Renderer, button: Button, round: Round, pressed: boolean, focused: boolean): void {
+function drawAction(r: Renderer, button: Button, round: Round, pressed: boolean, focused: boolean, box: Rect, size: number): void {
   const { theme } = r;
-  const box = buttonRect(button);
   const { x, width } = box;
   // When no pair is left, the two ways out stand out.
   const wayOut = round.stuck && button !== 'hint' && isUseful(button, round.board);
   const look = wayOut ? 'strong' : isUseful(button, round.board) ? 'ready' : 'flat';
   const label = texts.buttons[button];
-  const size = 14;
   if (button === 'undo') {
     drawUndo(r, box, look, pressed, focused, size, undefined, label);
     return;
