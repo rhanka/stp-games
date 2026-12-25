@@ -46,6 +46,7 @@ export function createHands(): Hands {
       }
       if (event.type !== 'pointer') return;
       const { phase, x, y, finger = 0 } = event;
+      if (phase === 'cancel') flick.left = 0;
       if (phase === 'down') {
         const left = x < width * 0.55;
         if (!pad && (left || jump !== null)) {

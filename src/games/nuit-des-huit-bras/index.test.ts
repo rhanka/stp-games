@@ -255,7 +255,7 @@ function playing(prepared: string | undefined, seed: number, { later, allure = '
   const game = module.create({ ...createTestContext({ seed, meta, options: { vue: '2d', allure }, prepared }), ...(later && { later }) });
   const flat = createRecordingRenderer(meta.view);
   /** Sees the world of the round. */
-  const look = () => { LATER.flat = (_, seen) => { world = seen; }; game.render(flat); LATER.flat = own ?? drawFlat; };
+  const look = () => { LATER.flat = (_, seen) => { world = seen; }; game.render(flat); LATER.flat = own; };
   look();
   let [robot, on, pressed] = [createRobot(GOOD), world, false];
   finger(game, 'down', 80, 440);
@@ -355,7 +355,7 @@ describe('the flat view and the last picture, which come beside the game', () =>
   const { afar, flat } = LATER;
   afterEach(() => { Object.assign(LATER, { afar, flat }); failed3D.value = false; viewNews.value = null; });
   it('is asked for again at the next screen when it has failed', async () => {
-    Object.assign(LATER, { afar: undefined, flat: undefined });
+    LATER.afar = undefined;
     let asked = 0;
     const round = playing('2.0.3.500.0.12.110.11', 3, { later: () => (asked++ ? Promise.resolve(Object.assign(LATER, { afar, flat })) : Promise.reject(new Error('offline'))) });
     await calm();
@@ -401,6 +401,20 @@ describe('the flat view and the last picture, which come beside the game', () =>
     const r = createRecordingRenderer(meta.view);
     game().render(r);
     expect(r.calls.length).toBeGreaterThan(100);
+  });
+  it('forgets a swipe that began and ended while the round was held', () => {
+    LATER.flat = undefined;
+    let world!: World;
+    const game = module.create({ ...createTestContext({ seed: 3, meta, options: { vue: '2d' } }), later: () => new Promise(() => {}) });
+    const hold = () => { for (let i = 0; i < 9; i++) game.update(1 / 60); };
+    hold();
+    for (const [phase, x] of [['down', 80], ['move', 120], ['move', 150], ['up', 150]] as const) game.input({ type: 'pointer', phase, x, y: 440, finger: 0 });
+    hold();
+    LATER.flat = (_, seen) => { world = seen; };
+    game.render(createRecordingRenderer(meta.view));
+    const { x } = world.keeper;
+    for (let i = 0; i < 20; i++) game.update(1 / 60);
+    expect(world.keeper.x).toBe(x);
   });
   it('is awaited in 3D when the player asks for 2D, who stays there if it fails', async () => {
     Object.assign(LATER, { afar: undefined, flat: undefined });

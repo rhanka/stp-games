@@ -183,7 +183,10 @@ function create({ options, random, sound, prepared, later }: GameContext): GameI
     },
     update(dt) {
       if (outcome.peek()) return;
-      if (shown.peek() === '2d' && !LATER.flat) return;
+      if (shown.peek() === '2d' && !LATER.flat) {
+        hands.settle();
+        return;
+      }
       if (looking && held < 2 && shown.peek() === '3d') {
         held += dt;
         hands.settle();
