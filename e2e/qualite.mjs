@@ -1,0 +1,11 @@
+// node qualite.mjs <old site> <new site>: the level of quality that a device keeps after the opening of a round, as a new device each time, both versions in turn.
+import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {chromium} from '@playwright/test';
+const T={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2'};
+const sites=process.argv.slice(2,4).map((s,i)=>{const root=path.resolve(s);http.createServer((q,r)=>{let p=decodeURIComponent(new URL(q.url,'http://x').pathname);if(p.endsWith('/'))p+='index.html';const f=path.join(root,p);if(!f.startsWith(root)||!fs.existsSync(f)){r.writeHead(404);r.end();return}r.writeHead(200,{'content-type':T[path.extname(f)]??'application/octet-stream'});r.end(fs.readFileSync(f))}).listen(4401+i);return `http://127.0.0.1:${4401+i}/`});
+const b=await chromium.launch();const games=['flipper','echecs','envahisseurs','degringolade','poudre-d-escampette','reversi','course'];const all={};
+for(let k=0;k<4;k++)for(const g of games)for(const i of k%2?[1,0]:[0,1]){const c=await b.newContext({viewport:{width:360,height:640},deviceScaleFactor:1,hasTouch:true,isMobile:true,locale:'fr-FR',serviceWorkers:'block'});
+ await c.addInitScript(()=>{const t0={};window.F=t0;const s=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='stp-games.3d-quality'){const l=JSON.parse(v).level;if(l!==t0.level){t0.level=l;(t0.falls??=[]).push([l,Math.round(performance.now()-(t0.go??0))])}}return s.call(this,k,v)}});
+ const p=await c.newPage();await p.goto(sites[i]+'#/jeu/'+g);const go=p.getByRole('button',{name:'Jouer',exact:true}).first();await go.waitFor();await p.waitForTimeout(700);await p.evaluate(()=>addEventListener('click',()=>F.go=performance.now(),{capture:true,once:true}));await go.click();await p.locator('.stage canvas').waitFor();await p.waitForTimeout(6000);
+ const f=await p.evaluate(()=>F.falls??[]);((all[g]??=[[],[]])[i]).push(f.map(([l,t])=>l+'@'+t).join('>')||'high');await c.close()}
+for(const g of games)console.log('LEVEL',g,'\nLEVEL   old',all[g][0].join(' | '),'\nLEVEL   new',all[g][1].join(' | '));
+process.exit(0);

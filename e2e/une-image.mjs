@@ -92,7 +92,7 @@ if(WHAT==='tour'){
  const half=+WHAT.split('-')[1];await open();await p.goto(site+'#/recherche');await p.locator('a.card').first().waitFor();await wait(900);
  const games=(await p.locator('a.card').evaluateAll(l=>[...new Set(l.map(a=>a.getAttribute('href').split('/').pop()))])).sort();say(games.length,'games in the catalogue');check('the catalogue is whole',games.length>=50,games.length);
  const mine=games.filter((_,i)=>i%2===half-1);const flat2=[];
- for(const game of mine){try{await p.goto('about:blank');await p.goto(site+'#/jeu/'+game);const go=p.getByRole('button',{name:'Jouer',exact:true}).first();await go.waitFor();await p.waitForTimeout(700);/* the page lets no finger through at first */await go.click();await p.locator('.stage canvas').waitFor();await p.waitForFunction(()=>T.first,null,{timeout:15000});await wait(350);
+ for(const game of mine){try{await p.evaluate(()=>localStorage.removeItem('stp-games.3d-quality'));/* a slow device keeps a lower quality for the next game */await p.goto('about:blank');await p.goto(site+'#/jeu/'+game);const go=p.getByRole('button',{name:'Jouer',exact:true}).first();await go.waitFor();await p.waitForTimeout(700);/* the page lets no finger through at first */await go.click();await p.locator('.stage canvas').waitFor();await p.waitForFunction(()=>T.first,null,{timeout:15000});await wait(350);
    const t=await page(),s=await look(await shoot('tous-'+game,full()));if(!(await p.locator('.view-switch').count()))flat2.push(game);
    check(game,t.first!=='300x150'&&t.empty===0&&s.flat<.97&&s.colours>5&&s.black<.8,`first ${t.first}, empty ${t.empty} of ${t.seen}, flat ${s.flat}, black ${s.black}`)}catch(e){check(game,false,String(e.message).split('\n')[0])}}
  say('without another view:',flat2.join(' '));
