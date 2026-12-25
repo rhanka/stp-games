@@ -111,7 +111,7 @@ it.each([[1280, 800], [1280, 720], [1024, 768]])('shows the top of the small pla
     step(400);
     view.render(scene, null);
     const { view: eye, projection } = scene.camera!.views[0];
-    const shown = quarters(scene, -1.58);
+    const shown = quarters(scene, -1.72);
     expect(shown.length).toBe(2);
     for (const { data } of shown) expect(data[11], 'before the waves, that would hide it').toBeGreaterThan(-0.98);
     let top = -9;
@@ -123,7 +123,7 @@ it.each([[1280, 800], [1280, 720], [1024, 768]])('shows the top of the small pla
       top = Math.max(top, up / w);
     }
     expect(top, `step ${n}: ${top}`).toBeLessThan(1);
-    expect(top, `step ${n}, still a large part of the sky`).toBeGreaterThan(0.9);
+    expect(top, `step ${n}, still a large part of the sky`).toBeGreaterThan(0.8);
   }
 });
 

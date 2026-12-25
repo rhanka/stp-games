@@ -493,7 +493,7 @@ const hand = (r: Renderer3D) => r.box(0, 0.4, 0, 0.12, 1, 0.05, INK, 0);
 /** Seconds that a slow device may need to draw its still picture again. */
 const SETTLES = 2;
 /** The planet for the low camera of a wide screen: its place, its size. */
-const SMALL = [9.5, -1.58, 0.6, 0.45] as const;
+const SMALL = [9.8, -1.72, 0.9, 0.64] as const;
 
 export function eightyDays(world: World): Scenery {
   const { byId } = world;
