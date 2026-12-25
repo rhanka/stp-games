@@ -646,7 +646,7 @@ export function createSim(world: World, seed = 1): Sim {
     if (b.rail) return ride(b, b.rail);
     if (b.hole) {
       b.wait -= h;
-      if (b.wait <= 0) leave(b, b.hole);
+      if (b.wait <= 0 && !isTaken(b.hole.part.def.to)) leave(b, b.hole);
       return;
     }
     const floor = floors[b.floor];
@@ -786,7 +786,7 @@ export function createSim(world: World, seed = 1): Sim {
     b.over = over;
     for (let i = 0; i < holes.length; i++) {
       const q = holes[i];
-      if (q.floor === b.floor && on[q.part.index] && length(b.x - q.x, b.z - q.z) < q.r) return fall(b, q);
+      if (q.floor === b.floor && on[q.part.index] && length(b.x - q.x, b.z - q.z) < q.r && !balls.some((o) => o.hole === q)) return fall(b, q);
     }
   }
 
@@ -914,6 +914,7 @@ export function createSim(world: World, seed = 1): Sim {
     b.v -= (slope + 0.25 * b.v) * h;
     if (b.s > r.crest && b.v > r.max) b.v += (r.max - b.v) * 6 * h; // held back on the way down
     b.s += b.v * h;
+    if (balls.length > 1) meet(b, r);
     if (b.s <= 0) {
       const v = Math.min(12, -b.v);
       b.rail = null;
@@ -928,6 +929,22 @@ export function createSim(world: World, seed = 1): Sim {
     }
     if (b.s >= r.len) return arrive(b, r);
     follow(b, r);
+  }
+  /** A carrier takes one ball at a time. */
+  function isTaken(id?: string | null): boolean {
+    return !!id && balls.some((a) => a.rail?.ride && a.rail.part.id === id);
+  }
+  /** Two balls on one rail: the one behind gives its speed to the one ahead, as on the floor. Before a carrier that is taken, a ball stops: it rolls back to the player. */
+  function meet(b: Ball, r: Rail) {
+    if (b.s > r.len - 0.6 && isTaken(r.to)) {
+      b.s = r.len - 0.6;
+      b.v = 0;
+    }
+    for (const a of balls) {
+      if (a === b || a.rail !== r || a.s < b.s || a.s - b.s >= 0.8) continue;
+      b.s = a.s - 0.8;
+      if (b.v > a.v) [a.v, b.v] = [b.v, a.v];
+    }
   }
   function follow(b: Ball, r: Rail) {
     let i = b.i;
@@ -971,7 +988,7 @@ export function createSim(world: World, seed = 1): Sim {
       for (let j = i + 1; j < balls.length; j++) {
         const a = balls[i];
         const b = balls[j];
-        if (!a.live || !b.live || a.rail || b.rail || a.hole || b.hole || a.floor !== b.floor) continue;
+        if (!a.live || !b.live || a.rail || b.rail || a.hole || b.hole || a.floor !== b.floor || a.still > 2 || b.still > 2) continue;
         const dx = b.x - a.x;
         const dz = b.z - a.z;
         const d = length(dx, dz);
@@ -1013,7 +1030,7 @@ export function createSim(world: World, seed = 1): Sim {
     for (let i = 0; i < flippers.length; i++) { // a flipper can reach it
       const f = flippers[i];
       const along = (f.x - b.x) * f.side;
-      if (f.floor === b.floor && along > -0.7 && along < f.len + 0.6 && Math.abs(b.z - f.z) < 2) return;
+      if (f.floor === b.floor && along > -0.7 && along < f.len + 0.6 && Math.abs(b.z - f.z) < 2 && ((f.held && !f.w) || balls.length < 2)) return;
     }
     b.still += dt;
     if (b.still > 3) {
