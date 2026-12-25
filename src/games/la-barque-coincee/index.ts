@@ -3,6 +3,7 @@ import { flatEye } from '../../tiles/eye';
 import { createTileGame, type TileGame } from '../../tiles/game';
 import { upright } from '../../tiles/layout';
 import type { Board } from '../../tiles/rules';
+import { drawBox } from './box';
 import { controls } from './controls';
 import { LEVELS } from './path';
 import { texts } from './texts';
@@ -33,6 +34,7 @@ const game: TileGame = {
   chapters: texts.chapters, counted: texts.counted, aim: texts.aim, advice: texts.advice,
   rulesOf, viewOf: (_, rules) => harbourView(rules as ReturnType<typeof rulesOf>),
   reward: buoy,
+  cover: { box: drawBox, prepared: LEVELS[10], area: { x: 0, y: 75, size: 360 }, play: ({ wait }) => wait(0.1) },
 };
 
 const path = createTileGame(game);

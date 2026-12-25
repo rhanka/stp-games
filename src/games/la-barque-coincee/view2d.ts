@@ -22,6 +22,9 @@ export function hull(length: number): Point2[] {
 export function poses(h: Harbour, s: Shown, still: boolean) {
   const held = h.at(s.to, s.pull?.cell ?? s.chosen);
   const bump = s.bump && !still ? Math.max(0, 1 - (s.time - s.bump.time) / 0.28) : 0;
+  // A fast release may have carried the entire hull past the picked square.
+  let bumped = bump && s.bump ? h.at(s.to, s.bump.cell) : -1;
+  if (bumped < 0 && bump && s.bump) bumped = h.at(s.from, s.bump.cell);
   return h.boats.map(({ length, vertical, lane }, i) => {
     const hero = i === 0;
     const sail = hero && s.joy >= 0 ? 3.4 * ease(still ? 1 : Math.min(1, s.joy * 1.35)) : 0;
@@ -29,7 +32,7 @@ export function poses(h: Harbour, s: Shown, still: boolean) {
     const pull = held === i && s.pull ? s.pull.offset : 0;
     const at = +s.to[i] + length / 2 + pull + sail - (still ? 0 : delta * (1 - s.t) ** 2);
     const wake = still ? 0 : Math.sign(pull || (sail && sail < 3.4 ? 1 : s.t < 1 ? delta : 0));
-    const ring = s.bump && h.at(s.to, s.bump.cell) === i ? bump : 0;
+    const ring = bumped === i ? bump : 0;
     return {
       x: vertical ? lane + 0.5 : at, y: vertical ? at : lane + 0.5,
       length, vertical, hero, wake, ring, selected: i === held && s.joy < 0,
@@ -42,6 +45,7 @@ export type Pose = ReturnType<typeof poses>[number];
 export function buoy(r: Renderer, x: number, y: number, size: number, won: boolean) {
   r.circle(x, y, size * 0.88, C.ink);
   r.circle(x, y, size * 0.76, won ? C.red : C.rock);
+  if (!won) return;
   for (const side of [-1, 1]) {
     r.line(x, y, x + side * size * 0.66, y, size * 0.32, C.sail);
     r.line(x, y, x, y + side * size * 0.66, size * 0.32, C.sail);
@@ -107,6 +111,7 @@ export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour) {
   }
   for (const side of [-1,1]) {
     const a=x+(w+0.16)*k, b=y+(gate+0.5)*k;
+    if (r.theme.dark) r.circle(a,b+side*0.68*k,0.49*k,withAlpha(C.gold,0.65),{halo:true});
     r.circle(a,b+side*0.68*k,0.15*k,C.ink);
     r.circle(a,b+side*0.68*k,0.105*k,C.gold);
     r.line(a-0.1*k,b+side*0.18*k,a+0.1*k,b,0.065*k,C.sail);
