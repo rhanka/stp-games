@@ -22,19 +22,8 @@ jobs:
       max-parallel: 4
       matrix:
         commit:
-          - d7bc1c5a5884c4276e7d6e149d4e85735374f9b6
-          - e5286e00d260398fead00ed99829f24256690dc9
-          - 03ad24c92ea26c825a87caafc3ba52f607a14c39
-          - 129c93f725778d1f43bc18fc1bc7ff5255a50cb4
-          - 77d688e82ce13db5b40e354954bfc572302a7aab
-          - 349082bcdc39b6d17177fadf81dbf111f3beb8a7
-          - 5086c0f528a87be9c422251fcefb7c933c3ca173
-          - 0bdb1335acebf8269bb2da028657f1159a040bcd
-          - dd7d1efce065af1358eb3b0d04e66f6f106a68a7
-          - 824492017014ee65c3c698d168a91580f38d54d5
-          - ec976ca157486fb5c7e78a1437e89428697027f1
-          - 74995b1cda6451feb48fe3b4d672de6c71a243c5
-          - 8b5b2b98898fad0289eba3a875cccc7a7c13457a
+          - 3f116a9bee97bf796fff6a52b44d098df5b1e6c6
+          - 471bc78d1246a93b95bb5b00acf1acdd6533e1a7
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
