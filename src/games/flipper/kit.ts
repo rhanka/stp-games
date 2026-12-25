@@ -502,13 +502,16 @@ export function plankRamp(w: Pen, points: readonly Vec3[], wide: number, wood: C
   }
 }
 
+/** A way that comes back to the floor is lower than this only after its wires or its glass, which end here, over a ball on the floor: there it has the shape of a fall. */
+export const LIP = 0.88;
+
 /**
- * Two wires with ties, and legs at these shares of its length. It stops where a ball on the floor could touch it. `wall`: the legs that stand near
+ * Two wires with ties, and legs at these shares of its length. It ends at the height `lip`, where the ball falls: a ball on the floor passes under it. `wall`: the legs that stand near
  * this wall lean on it, so that the lane under the wire stays free.
  */
-export function wireRail(w: Pen, path: readonly Point[], color: Color, legs: readonly number[], wall?: { x: number; height: number }) {
+export function wireRail(w: Pen, path: readonly Point[], color: Color, legs: readonly number[], wall?: { x: number; height: number }, lip = LIP) {
   const gauge = 0.3;
-  const points = curve(path, 0.24).filter(([, y]) => y > 0.6);
+  const points = curve(path, 0.24).filter(([, y]) => y > lip);
   const under = (i: number): Vec3 => [points[i][0], points[i][1] - 0.06, points[i][2]];
   const wires = [1, -1].map((side) => points.map(([x, y, z], i): Vec3 => {
     const [nx, nz] = sideAt(points, i);

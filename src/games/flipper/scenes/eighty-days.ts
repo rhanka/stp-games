@@ -605,7 +605,7 @@ export function eightyDays(world: World): Scenery {
       w.lathe(MAP[0], 0.04, MAP[1], [[0.2, 0], [0.16, 0.05], [0, 0.07]], 18); // low: a ball rolls over it
       trestle(w);
       plankRamp(w, ramp.slice(0, hinge + 1), 1.1, WAY, IVORY, 1, 1.75);
-      wireRail(w, byId.coast.def.path!, hex('e0b86a'), [0.4, 0.62, 0.8], { x: LANE, height: 0.55 });
+      wireRail(w, byId.coast.def.path!, hex('e0b86a'), [0.4, 0.593, 0.778], { x: LANE, height: 0.55 });
       slope(w);
       w.at(-6.6, 0, 5.05, () => {
         w.use('earth', 'c08a5a');
