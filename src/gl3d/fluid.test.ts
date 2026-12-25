@@ -378,6 +378,25 @@ describe('the picture on the screen', () => {
   });
 });
 
+it('makes the still picture again when the sky of the simple rendering changes, and only then', () => {
+  const { frame, state } = open(5);
+  const middle: [number, number, number] = [0.03, 0.05, 0.06];
+  const backdrop = { top: middle, middle, bottom: middle, horizon: 0.5 };
+  state.look = { ...state.look, backdrop };
+  expect(frame().still).toBeGreaterThan(0);
+  for (let i = 0; i < 5; i++) expect(frame().still).toBe(0);
+  // The same mood and the same background: another horizon.
+  state.look = { ...state.look, backdrop: { ...backdrop, middle: [0.4, 0.6, 0.9] } };
+  /** Frames until a new picture is begun. */
+  const again = () => { for (let i = 0; i < 40; i++) if (frame().still > 0) return true; return false; };
+  expect(again()).toBe(true);
+  for (let i = 0; i < 40; i++) frame();
+  for (let i = 0; i < 5; i++) expect(frame().still).toBe(0);
+  // Then other numbers in the same look.
+  (state.look.backdrop as unknown as { middle: number[] }).middle[2] = 0.2;
+  expect(again()).toBe(true);
+});
+
 describe('the canvas', () => {
   beforeEach(() => vi.stubGlobal('localStorage', undefined));
   it('loses pixels before the scene loses its lights', () => {

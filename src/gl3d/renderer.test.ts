@@ -4,7 +4,7 @@ import type { Renderer } from '../gl/types';
 import { bake } from './bake';
 import { createPerspectiveCamera } from './camera';
 import { multiply, orthographic, orbit, perspective, transformPoint } from './matrix';
-import { EVENING, GOLDEN } from './moods';
+import { develop, EVENING, GOLDEN } from './moods';
 import { QUALITY_KEY } from './quality';
 import { eyeOf, headingOf, widen } from './renderer';
 import { lathe } from './shapes';
@@ -528,6 +528,37 @@ it('leaves the lights and the materials on a device far too slow, without a word
   expect(named('createProgram')).toEqual([]);
   expect(canvas.width).toBe(125);
   expect(onSimple).not.toHaveBeenCalled();
+});
+
+describe('the sky of a device too slow for the lights', () => {
+  const night: SceneLook = { mood: { ...EVENING, backdrop: { top: [0.01, 0.015, 0.024], middle: [0.034, 0.049, 0.062], bottom: [0.016, 0.032, 0.038], horizon: 0.5 } } };
+  /** What the canvas is cleared with, on a device that has refused the lights, then on one that has them. */
+  const cleared = (look: SceneLook | undefined, lights: boolean) => {
+    const { named, renderer } = lights ? setup(true) : setup(true, LIGHTS);
+    renderer.frame(flat, draw(look));
+    const last = (name: string) => named('uniform3f').findLast(({ args }) => (args[0] as { uniform?: string }).uniform === name)?.args.slice(1);
+    return { color: named('clearColor').at(-1)!.args as number[], behind: last('behind'), fog: last('fogColor') };
+  };
+
+  it('is that of the backdrop of the scene, never the paper of the page', () => {
+    const { color, behind } = cleared(night, false);
+    const real = develop(night.mood!, night.mood!.backdrop!.middle);
+    for (let i = 0; i < 3; i++) expect(Math.abs(color[i] - real[i])).toBeLessThan(0.06);
+    expect(Math.max(...color.slice(0, 3))).toBeLessThan(0.3);
+    expect(color).not.toEqual([...testTheme.background]);
+    // The sides of the scene melt into the same colour, and so does its mist.
+    expect(behind).toEqual(color.slice(0, 3));
+    expect(cleared({ ...night, fog: { near: 5, far: 20 } }, false).fog).toEqual(color.slice(0, 3));
+  });
+
+  it('is the background of a game that says one, and that of the page for a scene that says nothing', () => {
+    expect(cleared({ ...night, background: [0.2, 0.4, 0.6, 1] }, false).color).toEqual([0.2, 0.4, 0.6, 1]);
+    expect(cleared(undefined, false).color).toEqual([...testTheme.background.slice(0, 3), 1]);
+  });
+
+  it('changes nothing where the lights are', () => {
+    expect(cleared(night, true).color).toEqual([...testTheme.background.slice(0, 3), 1]);
+  });
 });
 
 it('frees everything at the end of the round', () => {
