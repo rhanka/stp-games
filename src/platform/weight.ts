@@ -280,6 +280,8 @@ function air(level: Level, boxes: Boxes, state: State, hero: Weighted, way: -1 |
   if (fallTo(boxes, hero, to) === 0) return grasp(level, state, hero, way, weight);
   const fell = hero.peak - hero.y;
   const speed = -hero.vy;
+  // It can land with its middle already over an edge: a late jump counts from here, not from the floor before.
+  hero.lip = hero.x;
   [hero.vy, hero.peak] = [0, hero.y];
   tell(state, 'land', undefined, speed);
   if (fell > weight.hard) { hero.fromY = hero.y + fell; return hurt(state, hero); }
