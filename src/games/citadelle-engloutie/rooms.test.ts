@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Input, type State } from '../../platform';
 import { type BodyName, createDive, diverOf, enterRoom, isDrowned, landingOf, momentOf, PACES, type Pace, seaOf, stepDive, surfaceOf } from './dive';
-import { explore, follow, readWay, written } from './robot';
+import { explore, readWay, written } from './robot';
 import ways from './ways.json';
 import { ROOMS } from './deeper';
 import type { RoomId } from './rooms';
@@ -126,7 +126,18 @@ const against = (dive: ReturnType<typeof createDive>, input: (state: State, blow
 };
 // The ways that the long proofs find (paces.ts): to play them again takes no time. A change of a room or of a movement can close one: then the long proofs give another.
 it.each(Object.entries(ways).flatMap(([id, paces]) => Object.entries(paces).map(([pace, way]) => ({ id: id as RoomId, pace: pace as Pace, way }))))('$id has a way out that is known, at the pace "$pace"', ({ id, pace, way }) => {
-  expect(follow(enterRoom(roomOf(id), pace), way)).toBeLessThan(Infinity);
+  const dive = enterRoom(roomOf(id), pace);
+  const told: string[] = [];
+  let widest = 0;
+  for (const [input, count] of readWay(way)) for (let i = 0; i < count && !dive.state.won; i++) {
+    const { x, act } = diverOf(dive.state);
+    stepDive(dive, dive.state, input, input.use);
+    // Never through the stone: a step is a step, but for the return after a blow.
+    if (act !== 'hurt') widest = Math.max(widest, Math.abs(dive.state.hero.x - x));
+    if (dive.state.steps % 15 === 0 || dive.state.won) told.push(`${dive.state.steps}:${diverOf(dive.state).act} ${dive.state.hero.x.toFixed(1)},${dive.state.hero.y.toFixed(1)}`);
+  }
+  if (pace !== 'normal') console.log(`WALK ${id} ${pace} ${told.join(' ')}`);
+  expect([dive.state.won, widest < 0.5]).toEqual([true, true]);
 });
 it('knows a way for each room with a sea, at each pace', () => {
   expect(Object.entries(ways).map(([id, paces]) => [id, Object.keys(paces)])).toEqual(ROOMS.filter(({ dry }) => !dry).map(({ id }) => [id, Object.keys(PACES)]));
