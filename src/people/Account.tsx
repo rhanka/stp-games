@@ -17,7 +17,7 @@ const noteLeaving = () => {
     // Without storage, the page asks the service at each visit whether somebody has just signed in.
   }
 };
-/** Null: nothing can be kept, so nobody knows. */
+/** Null: nothing can be kept, so nobody knows. A refusal then has the words of a return: they hold for a first visit too, and the others do not for a return. */
 function isReturning(): boolean | null {
   try {
     const isBack = sessionStorage.getItem(LEFT_KEY) !== null;
@@ -84,7 +84,7 @@ export function Account({ screen, hasPasskey }: { screen: 'join' | 'family'; has
     isComing.current = false;
     if (!here.current) return;
     if (answer.ok) setState({ at: 'family', family: answer.value, isClosed: answer.isClosed, why: null });
-    else if (answer.why === 'nobody') setState({ at: 'nobody', sentence: screen === 'join' && !isBack ? texts.first : texts.why.nobody });
+    else if (answer.why === 'nobody') setState({ at: 'nobody', sentence: screen === 'join' && isBack === false ? texts.first : texts.why.nobody });
     else if (answer.why === 'no') setState({ at: 'child' });
     else setState({ at: 'failed', why: answer.why === 'closed' ? 'closed' : 'away' });
   };
