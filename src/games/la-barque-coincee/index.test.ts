@@ -36,6 +36,16 @@ function round(vue: string, prepared = LEVELS[0]) {
 
 it('can complete the lesson by its targets', () => expect(checkTutorial(game)).toEqual([]));
 
+it.each(['2d', '3d'])('answers a touch on the water with the advice of the level, in %s', (vue) => {
+  const g = game.create(createTestContext({ meta: game.meta, options: { partie: 'chemin', vue } }));
+  const before = g.status.value;
+  const [x, y] = [game.meta.view.width / 2, game.meta.view.height / 2];
+  g.input({ type: 'pointer', phase: 'down', x, y });
+  g.input({ type: 'pointer', phase: 'up', x, y });
+  advance(g, 0.4);
+  expect(g.status.value).not.toBe(before);
+});
+
 it('deals the first daily harbour on day zero and can finish it by hints', () => {
   expect(days).toBe(DAYS);
   const date = vi.spyOn(Date.prototype, 'toLocaleDateString').mockReturnValue('1970-01-01');
