@@ -304,7 +304,25 @@ function wireRamp(w: Pen, path: readonly Vec3[], posts: readonly number[]) {
     return [points[i][0] + nx * out, points[i][1] + up, points[i][2] + nz * out];
   };
   w.use('steel', BALL, steelSeed('ile-au-tresor') & WIRE);
-  for (const [out, up] of RODS) for (const side of [-1, 1]) w.tube(w.thin(points.map((_, i) => at(i, side * out, up))), ROD, 8);
+  // At every level a rod keeps the places of the hoops, and those of the bends: a long chord there would cross the ball.
+  let last = 0;
+  const kept = points.map((_, i) => i).filter((i) => {
+    const [[ax, az], [bx, bz]] = [sideAt(points, last), sideAt(points, i + 1 < points.length ? i + 1 : i)];
+    const keep = !w.cut || i % 4 === 1 || i === 0 || i === points.length - 1 || ax * bx + az * bz < 0.97;
+    if (keep) last = i;
+    return keep;
+  });
+  for (const [out, up] of RODS) for (const side of [-1, 1]) {
+    // Inside a bend tighter than the ramp is wide a rod would fold over itself: the places too near to the ball go, and the corner that is left is made round.
+    const clear = Math.hypot(out, up - 0.36) - 0.004;
+    let line = kept.map((i) => at(i, side * out, up)).filter((a) => points.every((b) => Math.hypot(a[0] - b[0], a[1] - b[1] - 0.36, a[2] - b[2]) > clear));
+    for (let round = 0; round < 3; round++) line = line.map((b, i) => {
+      const [a, c] = [line[i - 1] ?? b, line[i + 1] ?? b];
+      const [p, q] = [[b[0] - a[0], b[2] - a[2]], [c[0] - b[0], c[2] - b[2]]];
+      return p[0] * q[0] + p[1] * q[1] < 0.8 * Math.hypot(...p) * Math.hypot(...q) ? [0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3) as unknown as Vec3 : b;
+    });
+    w.tube(line, ROD, 8);
+  }
   const hoop = [...HOOP, ...HOOP.slice(0, -1).reverse().map(([out, up]) => [-out, up] as const)];
   for (let i = 1; i < points.length; i += w.cut > 1 || (i > HILL_TURN[0] && i < HILL_TURN[1]) ? 8 : 4) w.tube(hoop.map(([out, up]) => at(i, out, up)), 0.038, 6);
   for (const share of posts) {
@@ -670,7 +688,7 @@ export function treasureIsland(world: World): Scenery {
       hill(w);
       wireRamp(w, byId.wire.def.path!, [0.045, 0.68, 0.8, 0.92]);
       w.use('stone', '9c8a74', 3);
-      w.at(3.78, 0, 12.2, () => w.scaled(1.3, 0.7, 0.85, () => w.lump(0, 0.1, 0, 0.55, 4, 12, 0.18)), 0.86);
+      w.at(3.95, 0, 12.25, () => w.scaled(1.1, 0.7, 0.85, () => w.lump(0, 0.1, 0, 0.55, 4, 12, 0.18)), 0.86);
       w.use('brass', BRASS, 1);
       w.rod([-4.97, HELM, 6.4], [-4.03, HELM, 6.4], 0.026);
       w.use('varnish', '6b3f28', 1);
@@ -847,13 +865,13 @@ export function treasureIsland(world: World): Scenery {
       show.helm(r);
       r.pop();
 
-      // Ben Gunn's goat butts the ball, and jumps at the end.
+      // Ben Gunn's goat butts, and jumps at the end. It looks at the player, beside the end of the rods: its head is clear of them and of the ball.
       const butt = tilt(view.age('goat'));
       r.push();
-      r.translate(3.82, 0.35 + (told > 0 ? 0.5 * (arch(told / 0.5) + arch((told - 0.6) / 0.5)) : 0), 12.26);
-      r.rotateY(0.86);
+      r.translate(4.05, 0.35 + (told > 0 ? 0.5 * (arch(told / 0.5) + arch((told - 0.6) / 0.5)) : 0), 12.26);
+      r.rotateY(1.57);
       r.rotateZ(butt * 1.5);
-      r.scale(1.75);
+      r.scale(1.6);
       show.goat(r);
       r.pop();
       r.push();

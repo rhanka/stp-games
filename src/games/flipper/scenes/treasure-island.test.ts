@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { STEP } from '../../../core/testing';
 import { RecordingRenderer3D } from '../../../gl3d/testing';
+import type { Vec3 } from '../../../gl3d/types';
 import { curve, compile } from '../physics';
 import { createRound } from '../rules';
 import { drawn, DRAWN, openScene, type Triangle } from '../testing/space';
 import table from '../tables/treasure-island';
 import { moodOf } from '../../../gl3d/moods';
 import { solidView } from '../testing/parts';
+import { rampOf, toLine } from '../testing/rods';
 import { lostOn, seats } from '../testing/steel';
 import { crossed, hidden } from '../testing/ways';
 
@@ -112,10 +114,29 @@ it('ends the rods where the ball falls, over a ball on the floor', () => {
   expect(lip).toBeGreaterThan(20);
   // It drops at least half as much as it goes: a fall, and not a slide on nothing.
   expect(from[1] - to[1]).toBeGreaterThan(0.5 * Math.hypot(to[0] - from[0], to[2] - from[2]));
-  // The lowest of the rods and of the hoops: not the stone beside them, which is lower.
-  const low = near.flatMap((t) => [0, 3, 6].filter((k) => pts.slice(0, lip + 1).some(([x, y, z]) => z > 11.5 && Math.hypot(t[k] - x, t[k + 2] - z) < 0.3 && Math.abs(t[k + 1] - y) < 0.22)).map((k) => t[k + 1]));
-  expect(low.length).toBeGreaterThan(60);
+  // The lowest of the rods and of the hoops, however low they hang.
+  const { rods, hoops } = rampOf(view, openScene('high'), pts);
+  const low = [...rods, ...hoops].flatMap(({ line, radius }) => line.filter((p) => p[2] > 11.5).map((p) => p[1] - radius));
+  expect(low.length).toBeGreaterThan(20);
   expect(Math.min(...low)).toBeGreaterThan(0.72);
+});
+
+it.each(DRAWN)('keeps the goat clear of the rods, at rest and when it butts: %s', (level) => {
+  const { view, sim, step } = open();
+  const { pts } = sim.world.rails.find(({ part }) => part.id === 'wire')!;
+  const { rods } = rampOf(view, openScene(level), pts);
+  const scene = openScene(level);
+  const { still } = scene;
+  scene.still = (name, ...rest) => name === 'goat' && still.call(scene, name, ...rest);
+  for (let i = 0; i < 6; i++) {
+    const goat = drawn(view, scene).flatMap((t) => [t.slice(0, 3), t.slice(3, 6), t.slice(6)] as unknown as Vec3[]).filter(([x, y, z]) => x > 3.2 && y > 0.7 && y < 2.2 && z > 11.3 && z < 13.6);
+    expect(goat.length).toBeGreaterThan(100);
+    for (const rod of rods) expect(Math.min(...goat.map((p) => toLine(p, rod))) - rod.radius).toBeGreaterThan(0.05);
+    if (i === 0) sim.events.push({ type: 'hit', id: 'goat', x: 0, z: 0, speed: 9, ball: null });
+    view.see();
+    sim.events.length = 0;
+    step(2);
+  }
 });
 
 it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {
