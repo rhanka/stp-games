@@ -2,14 +2,14 @@ import { signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, Outcome, SoundEffect } from '../../core/contract';
 import { inputKind } from '../../core/words';
 import { ScaledRenderer } from '../../gl3d/scaled';
-import type { EventType } from '../../platform';
+import { type EventType, readLevel } from '../../platform';
 import { type BodyName, createDive, type Dive, diverOf, isDrowned, type Landing, landingOf, stepDive, type TideName, wheelNear } from './dive';
 import { drawFlat, drawGauge, drawThumbs, gaugeOf } from './flat';
 import { createFramer } from './framing';
 import { ROOMS } from './rooms';
 import { texts } from './texts';
 import { createThumbs } from './thumbs';
-import { createScene3D } from './view3d';
+import { createScene3D, type Neighbours } from './view3d';
 
 const VIEW = { width: 360, height: 540 };
 /** A round of all the rooms, one after the other. */
@@ -56,10 +56,13 @@ function create(ctx: GameContext): GameInstance {
   const tell = (words: readonly [touch: string, keys: string] | null) => { hint.value = words ? words[inputKind.value === 'touch' ? 0 : 1] : ''; };
 
   const framer = createFramer(dive.level.width, dive.level.height);
-  const solid = () => (ctx.options.vue === '3d' ? createScene3D(dive) : null);
+  // The citadel in section: the room before is above, the next one is below.
+  const around = (): Neighbours => { const here = ROOMS.indexOf(road[at]); const [above, below] = [-1, 1].map((by) => ROOMS[here + by] && readLevel(ROOMS[here + by])); return { above, below }; };
+  const solid = () => (ctx.options.vue === '3d' ? createScene3D(dive, around()) : null);
+  let asleep = around();
   let scene = solid();
   let still = false;
-  const change = (to: number) => { [at, dive, landing] = [to, enter(to), null]; scene = solid(); framer.enter(); };
+  const change = (to: number) => { [at, dive, landing] = [to, enter(to), null]; asleep = around(); scene = solid(); framer.enter(); };
 
   return {
     status, hint, chapter, outcome,
@@ -111,7 +114,7 @@ function create(ctx: GameContext): GameInstance {
       still = r.reducedMotion;
       const gauge = gaugeOf(framer.now, shape, shape.wide, pixels, dive.level);
       thumbs.fit(pixels, shape.width, shape.height, uses, shape.wide || !dive.tide ? null : { right: 44 / pixels, top: gauge.top, bottom: gauge.bottom });
-      if (!scene) drawFlat(r, dive, dive.state, framer.now, shape, landing, r.reducedMotion);
+      if (!scene) drawFlat(r, dive, dive.state, framer.now, shape, landing, r.reducedMotion, asleep);
       drawGauge(r, dive, dive.state, gauge);
       drawThumbs(r, thumbs, uses, inputKind.peek() === 'touch');
     },

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { RecordingRenderer3D } from '../../gl3d/testing';
+import { readLevel } from '../../platform';
 import { createDive, stepDive } from './dive';
 import { createFramer } from './framing';
 import { ROOMS } from './rooms';
@@ -7,7 +8,7 @@ import { createScene3D } from './view3d';
 
 it.each(ROOMS.flatMap((room) => (['high', 'low'] as const).map((level) => ({ id: room.id, room, level }))))('$id in volumes stays light ($level)', ({ id, room, level }) => {
   const dive = createDive(room, 'vif', 'baisse');
-  const scene = createScene3D(dive);
+  const scene = createScene3D(dive, { above: readLevel(ROOMS[0]), below: readLevel(ROOMS[2]) });
   const framer = createFramer(16, 12);
   const size = { width: 360, height: 540 };
   framer.fit({ ...size, wide: false, over: { left: 0, right: 0 } });

@@ -11,10 +11,12 @@ export interface Pose {
   readonly spin: number;
   /** From 0 to 1: how much the coat and the scarf fly behind. */
   readonly wind: number;
+  /** From 0 to 1: how much she rests on one leg. */
+  readonly sink: number;
 }
 
 /** Metres of her bones: an adult of 1.75 m. */
-export const BONES = { thigh: 0.43, shin: 0.42, back: 0.47, neck: 0.23, arm: 0.3, forearm: 0.3 } as const;
+export const BONES = { thigh: 0.43, shin: 0.42, back: 0.51, neck: 0.215, arm: 0.3, forearm: 0.29 } as const;
 const mix = (a: number, b: number, part: number) => a + (b - a) * part;
 const blend = (a: Point, b: Point, part: number): Point => [mix(a[0], b[0], part), mix(a[1], b[1], part)];
 const soft = (part: number) => { const t = Math.min(1, Math.max(0, part)); return t * t * (3 - 2 * t); };
@@ -48,7 +50,7 @@ export function poseOf(her: Weighted, still = false): Pose {
   const gait = fast > 0.5 ? GAITS.run : GAITS.walk;
   const time = still ? 0 : since / 60;
   let hip: Point = [0, 0.915];
-  let [lean, spin] = [0.03 + 0.17 * fast, 0];
+  let [lean, spin, sink] = [0.03 + 0.17 * fast, 0, 0];
   let feet: [Point, Point] = [[0.08, 0], [-0.09, 0]];
   let hands: [Point, Point] = [[0.12, 0.72], [-0.04, 0.72]];
   const strides = () => {
@@ -64,7 +66,14 @@ export function poseOf(her: Weighted, still = false): Pose {
   switch (act) {
     case 'stand':
       if (speed > 0.15) strides();
-      else hip = [0, 0.915 + 0.004 * Math.sin(time * 2)];
+      else {
+        // At rest: the weight on the leg behind, the other knee loose, a hand on the strap of the lantern.
+        const breath = 0.004 * Math.sin(time * 2);
+        sink = 1; lean = 0.012;
+        hip = [-0.035, 0.908 + breath];
+        feet = [[0.115, 0.03], [-0.06, 0]];
+        hands = [[0.075, 1.0 + breath], [-0.03, 0.8 + breath]];
+      }
       break;
     case 'bend': {
       const down = soft(since / 5);
@@ -116,6 +125,6 @@ export function poseOf(her: Weighted, still = false): Pose {
     hip, chest, head, spin,
     feet: ends, knees: [joint(hip, ends[0], BONES.thigh, BONES.shin, 1), joint(hip, ends[1], BONES.thigh, BONES.shin, 1)],
     hands: grips, elbows: [joint(shoulder, grips[0], BONES.arm, BONES.forearm, -1), joint(shoulder, grips[1], BONES.arm, BONES.forearm, -1)],
-    wind: Math.min(1, speed / 5.2 + (act === 'air' ? 0.3 : 0)),
+    wind: Math.min(1, speed / 5.2 + (act === 'air' ? 0.3 : 0)), sink,
   };
 }

@@ -1,11 +1,13 @@
 /** A room in plain blocks, seen from the side, all of it at once. */
 import type { Color, Renderer } from '../../gl/types';
-import { type State, TILE, tileAt } from '../../platform';
+import { type Level, type State, TILE, tileAt } from '../../platform';
 import { type Dive, diverOf, type Landing, seaOf } from './dive';
 import type { Framing } from './framing';
 import { type Point, type Pose, poseOf } from './pose';
+import { chance } from './ruin3d';
 import { faint, INK, tone } from './theme';
 import { PULL, type Thumbs } from './thumbs';
+import type { Neighbours } from './view3d';
 
 /** Logical units of what is seen. */
 export interface Size { readonly width: number; readonly height: number }
@@ -13,7 +15,7 @@ export interface Size { readonly width: number; readonly height: number }
 export const across = ({ x, tile }: Framing, { width }: Size, at: number): number => width / 2 + (at - x) * tile;
 export const down = ({ y, tile }: Framing, { height }: Size, at: number): number => height / 2 - (at - y) * tile;
 
-export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing, size: Size, landing: Landing | null, still: boolean): void {
+export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing, size: Size, landing: Landing | null, still: boolean, { above, below }: Neighbours = {}): void {
   const { level, room } = dive;
   const { tile } = framing;
   const px = (x: number) => across(framing, size, x);
@@ -25,6 +27,13 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing
   r.clear(INK.deep);
   // The rock of the citadel goes on around the room.
   for (let y = -8; y < level.height + 6; y++) for (let x = -10; x < level.width + 10; x += 2) if (x < 0 || x >= level.width || y < 0 || y >= level.height) rect(x + (y & 1), y, 1.94, 0.94, tone(INK.wallShade, 0.8 + 0.35 * ((((x * 7 + y * 13) % 5) + 5) % 5) / 5), 0.12);
+  // The rooms over and under this one, put out.
+  const asleep = (other: Level | undefined, from: number) => {
+    if (!other) return;
+    rect(0, from, other.width, other.height, INK.deep);
+    for (let y = 0; y < other.height; y++) for (let x = 0; x < other.width; x++) if (tileAt(other, x, y) & TILE.solid) rect(x, from + y, 1.01, 1.01, tone(INK.stone, tileAt(other, x, y + 1) & TILE.solid ? 0.26 : 0.34));
+  };
+  asleep(above, level.height); asleep(below, -(below?.height ?? 0));
   rect(0, 0, level.width, level.height, INK.wall);
   r.circle(px(diver.x), py(diver.y + 1), 3.4 * tile, faint(INK.lit, 0.85), { halo: true });
   room.waters.pools.forEach(({ x, y, w }, i) => {
@@ -71,7 +80,7 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing
   let wheels = 0;
   level.marks.forEach(({ name, x, y }, i) => {
     if (name === 'urchin') {
-      for (let j = 0; j < 9; j++) { const [across, up] = [Math.cos((j * Math.PI) / 8), Math.sin((j * Math.PI) / 8)]; line(x, y + 0.2, x + 0.5 * across, y + 0.2 + 0.5 * up, 0.13, INK.outline); line(x, y + 0.2, x + 0.46 * across, y + 0.2 + 0.46 * up, 0.06, INK.urchin); }
+      for (let j = 0; j < 9; j++) { const [turn, long] = [((j + 0.7 * (chance(j, x) - 0.5)) * Math.PI) / 8, 0.7 + 0.4 * chance(x, j)]; const [across, up] = [Math.cos(turn) * long, Math.sin(turn) * long]; line(x, y + 0.2, x + 0.5 * across, y + 0.2 + 0.5 * up, 0.13, INK.outline); line(x, y + 0.2, x + 0.46 * across, y + 0.2 + 0.46 * up, 0.06, INK.urchin); }
       r.circle(px(x), py(y + 0.24), 0.28 * tile, INK.outline); r.circle(px(x), py(y + 0.24), 0.22 * tile, INK.urchin);
     }
     if (name === 'wheel') {
@@ -110,16 +119,17 @@ function drawDiver({ hip, chest, head, knees, feet, elbows, hands, wind }: Pose,
   for (const [more, dark] of [[0.1, true], [0, false]] as const) {
     const ink = (color: Color) => (dark ? INK.outline : color);
     for (const i of [1, 0] as const) {
-      bone(hip, knees[i], 0.18 + more, ink(tone(INK.bronze, 0.75)));
-      bone(knees[i], feet[i], 0.15 + more, ink(tone(INK.bronze, 0.6)));
-      bone(feet[i], [feet[i][0] + 0.14, feet[i][1] - 0.02], 0.11 + more, ink(tone(INK.bronze, 0.6)));
+      bone(hip, knees[i], 0.17 + more, ink(tone(INK.coat, 0.72)));
+      bone(knees[i], feet[i], 0.13 + more, ink(tone(INK.scarf, 0.6)));
+      bone(feet[i], [feet[i][0] + 0.14, feet[i][1] - 0.02], 0.1 + more, ink(tone(INK.scarf, 0.6)));
     }
-    bone([hip[0], hip[1] - 0.16], chest, 0.32 + more, ink(INK.coat));
-    bone([chest[0], chest[1] + 0.06], [chest[0] - 0.24 - 0.2 * wind, chest[1] - 0.12 + 0.16 * wind], 0.08 + more, ink(INK.scarf));
-    bone(head, head, 0.28 + more, ink(INK.coat));
-    bone([head[0] + 0.05, head[1] - 0.01], [head[0] + 0.05, head[1] - 0.01], 0.19 + more, ink(INK.skin));
-    bone(chest, elbows[0], 0.13 + more, ink(tone(INK.coat, 0.85)));
-    bone(elbows[0], hands[0], 0.11 + more, ink(tone(INK.coat, 0.85)));
+    bone([hip[0], hip[1] - 0.16], chest, 0.25 + more, ink(INK.coat));
+    bone([hip[0], hip[1]], [hip[0] - 0.04 - 0.14 * wind, hip[1] - 0.2 + 0.06 * wind], 0.25 + more, ink(INK.coat));
+    bone([head[0] + 0.01, head[1] - 0.06], [head[0] + 0.01, head[1]], 0.16 + more, ink(INK.skin));
+    bone([head[0] - 0.02, head[1] + 0.05], [head[0], head[1] + 0.06], 0.19 + more, ink(INK.scarf));
+    bone(chest, elbows[0], 0.11 + more, ink(tone(INK.coat, 0.85)));
+    bone(elbows[0], hands[0], 0.09 + more, ink(tone(INK.coat, 0.85)));
+    bone(hands[0], hands[0], 0.1 + more, ink(INK.skin));
   }
   bone([hip[0] - 0.18, hip[1] - 0.04], [hip[0] - 0.18, hip[1] - 0.12], 0.1, INK.lantern);
 }
@@ -129,7 +139,7 @@ export const gaugeOf = (framing: Framing, size: Size, wide: boolean, pixels: num
   const width = 20 / pixels;
   // On a wide screen, on the rock beside the room; else always at the left edge, over the wall where the eye may be.
   const edge = across(framing, size, level.width);
-  return { x: wide ? Math.min(size.width - width - 6 / pixels, edge + 12 / pixels) : 4 / pixels, width, top: down(framing, size, level.height - 1.2), bottom: down(framing, size, 1) };
+  return { x: wide ? Math.min(size.width - width - 6 / pixels, edge + 34 / pixels) : 4 / pixels, width, top: down(framing, size, level.height - 1.2), bottom: down(framing, size, 1) };
 };
 export function drawGauge(r: Renderer, dive: Dive, state: State, { x, width, top, bottom }: ReturnType<typeof gaugeOf>): void {
   if (!dive.tide) return;
