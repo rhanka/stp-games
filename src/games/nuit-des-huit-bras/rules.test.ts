@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
-import { createState, placeHero } from '../../platform';
+import { createState, placeHero, thingAt } from '../../platform';
 import { explore } from '../../platform/robot';
 import { PACES, type Pace } from './arms';
 import { readPlace } from './place';
 import { createRobot, GOOD, type Hand, SLOW } from './robot';
 import { blow, stepWorld, WAVE } from './rules';
-import { SCREENS, spots } from './screens';
+import { ROWS, SCREENS, spots } from './screens';
 import { createWorld, KEEPER, type News, type World } from './world';
 
 /** Plays one screen until it is lit, or for so many seconds. */
@@ -148,6 +148,28 @@ describe('the flame', () => {
     Object.assign(world.keeper, { safe: 0, hurled: false });
     blow(world);
     expect([world.keeper.flame, world.lives]).toEqual([true, 2]);
+  });
+  it('takes one life at the most in one step: the sea, an arm and two floats at once', () => {
+    for (const lives of [1, 2, 3]) for (const flame of [false, true]) {
+      const world = createWorld(0, 'tempete', 0, lives);
+      const { state, keeper, place } = world;
+      [world.taught, keeper.flame] = [true, flame];
+      placeHero(state, 6.5, -1);
+      const sweep = world.arms.states.find(({ arm }) => arm.kind === 'sweep')!;
+      Object.assign(sweep, { phase: 'act', lasts: 1.5, time: 0.75 });
+      // Two floats on the keeper, where the sea leaves him and where it takes him.
+      for (const [x, y] of [[6.5, -1], [6.5, -1], [place.first.column + 0.5, ROWS - place.first.row - 1]]) state.things.push(thingAt(place.level, 'float', x, y, 1));
+      stepWorld(world, { x: 0 }, () => 0.5);
+      expect(world.news).toContain('splash');
+      expect(world.lives, `${lives} lives, flame ${flame}`).toBe(lives - 1);
+      expect(world.news.filter((one) => one === 'life')).toHaveLength(1);
+      // Nor do several blows, without the sea.
+      const other = createWorld(0, 'tempete', 0, lives);
+      other.taught = true;
+      other.keeper.flame = false;
+      for (let i = 0; i < 3; i++) blow(other, 1);
+      expect(other.lives).toBe(lives - 1);
+    }
   });
   it('comes back at a lamp that burns', () => {
     const world = createWorld(1, 'brise');

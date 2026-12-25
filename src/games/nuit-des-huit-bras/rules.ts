@@ -57,7 +57,8 @@ export function comeBack(world: World): void {
  */
 export function blow(world: World, from = 0, sea = false): void {
   const { keeper, state: { hero } } = world;
-  if (world.done >= 0 || ((keeper.safe > 0 || keeper.hurled) && !sea)) return;
+  // The last life goes once, whatever else comes in the same step.
+  if (world.done >= 0 || world.lives <= 0 || ((keeper.safe > 0 || keeper.hurled) && !sea)) return;
   if (sea && keeper.hurled) return comeBack(world);
   if (!world.taught || (keeper.flame && !sea)) {
     if (keeper.flame) world.news.push('out');
