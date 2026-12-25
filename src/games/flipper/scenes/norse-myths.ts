@@ -4,6 +4,7 @@
  * docs/PINBALL.md. No runic letters, and the hammer of the old texts, short in the handle.
  */
 import type { Color } from '../../../gl/types';
+import type { Mood } from '../../../gl3d/moods';
 import { plate } from '../../../gl3d/shapes';
 import { sheet } from '../../../gl3d/surfaces';
 import type { Renderer3D, Vec3 } from '../../../gl3d/types';
@@ -26,6 +27,11 @@ const MOODS = moodsOf([
   hourOf(SKIES[3], [0.4, 0.8, -0.4], [1.45, 1.7, 2.3], [0.34, 0.38, 0.54], [0.3, 0.32], [0.3, 0.34, 0.5], 1.04, 0.24),
   hourOf(SKIES[4], [-0.3, 0.86, -0.36], [2, 2.25, 2], [0.4, 0.5, 0.5], [0, 0.25], [0.2, 0.62, 0.42], 1, 0.12),
 ], STEPS);
+/** The dark theme: a night of northern lights at every step, and the embers of the forge. */
+const EVENING: Mood = {
+  ...hourOf(SKIES[0], [-0.35, 0.84, -0.4], [0.62, 0.95, 1], [0.2, 0.32, 0.38], [-0.1, 0.25], [0.2, 0.9, 0.55], 0.85, 0.4),
+  rim: { direction: [-0.8, 0.35, -0.3], color: [2.3, 1.15, 0.4] },
+};
 
 const LEATHER = hex('7a3a24');
 const colors = {
@@ -287,7 +293,7 @@ export function norseMyths(world: World): Scenery {
 
   return {
     mood: MOODS[0], lamps: [near, fire], trail: hex('9fe8ff'), colors,
-    moodAt: (view) => MOODS[Math.round(STEPS * hour(view))],
+    moodAt: (view) => view.dark ? EVENING : MOODS[Math.round(STEPS * hour(view))],
     parts: Object.keys(world.table.parts).concat('anvil', 'goat'),
     paddle: hammer,
     floor: ice,
@@ -365,11 +371,11 @@ export function norseMyths(world: World): Scenery {
       draw(r, view) {
         const now = hour(view);
         const time = r.keeps ? 0 : view.time;
-        if (r.level === 'plain') stand(r, skies[Math.round(now)], 0, -5, 0);
-        stars(r, 1 - smooth(1.4 - 1.4 * Math.abs(now - 1.4)), time);
+        if (r.level === 'plain') stand(r, skies[view.dark ? 0 : Math.round(now)], 0, -5, 0);
+        stars(r, view.dark ? 1 : 1 - smooth(1.4 - 1.4 * Math.abs(now - 1.4)), time);
         stand(r, show.high, 0, 0.6, -8.6, 0, -0.2);
         // Three curtains of light, each one drawn three times, lower and lower: strongest at the foot.
-        const open = Math.max(0.16, 1 - now, now - 3);
+        const open = view.dark ? 1.3 : Math.max(0.16, 1 - now, now - 3);
         for (let i = 0; i < 9; i++) {
           const k = i % 3;
           for (let c = 0; c < 3; c++) VEIL[c] = TINTS[k][c];
@@ -478,7 +484,7 @@ export function norseMyths(world: World): Scenery {
       r.halo(wx, 0.35, wz, 1.7 + drunk, GLOW);
       for (let i = 0; i < 3; i++) {
         near.color[i] = WELL[i] * calls;
-        fire.color[i] = EMBERS[i] * (0.95 + 0.05 * Math.sin(time * 8)) + 1.5 * left(rung, 0.3);
+        fire.color[i] = EMBERS[i] * (view.dark && !cutOf(r.level) ? 2.5 : 1) * (0.95 + 0.05 * Math.sin(time * 8)) + 1.5 * left(rung, 0.3);
       }
     },
     icon(w, step) {

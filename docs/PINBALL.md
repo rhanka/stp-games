@@ -174,7 +174,7 @@ its material, which steel does not use, says that a shape is a ball and what col
 `testing/steel.ts` computes the colour of the ball with the numbers of `STEEL`; the formulas are written twice. It has the lights, the haze and the real camera of three screens, with
 the ball near the flippers, in the middle and at the far end, on the left, in the middle and on the right. It leaves out the vignette, the grit, the sun in the haze, the pool of light, and what the map of the heights
 really holds: a roof is there one share, the worst. With it each table proves that a third of the ball in the open, a tenth under a roof, and a third at `plain`, is 1.8 times brighter or darker than
-each of its floors. The narrowest case is a hair over its limit: 0.104 for a tenth, under a roof at the last step of the tour of the world, at the far end of a wide screen.
+each of its floors. The narrowest case is a hair over its limit: 0.101 for a tenth, under a roof, on the slope of the Nautilus after the dive, in the evening of a dark theme, at the far end of a phone.
 
 A thing of wire carries the seed of the ball without its last five bits (`WIRE`). A rod is a few pixels wide: there the horizon is wider, by the size of a pixel
 beside the radius of a rod (`soft`), so that the rod keeps a light side and a dark side and does not become a dotted line that shimmers when the camera moves. Its lamp goes away. The ball
@@ -459,8 +459,13 @@ flippers.
 ### 7.5 Light
 
 Each table has its own hour, which belongs to its story: sunset, deep sea, night of lamps. So the pinball is an exception to the rule "light theme by day, dark theme
-in the evening": the theme only changes the exposure, 1.12 in light and 1 in dark, and the texts. One key light with shadows, one sky, one rim, and two small lamps
-at most, both in the upper half.
+in the evening" for the exposure of a story, 1.12 in light and 1 in dark. In a dark theme it is evening on the table (`view.dark`), and each scene lights its own lamps, in its own file:
+the storm lantern beside the chest of Treasure Island, under the last light of the sun; the night of London on the quay, with its street lamps and its windows; the small windows of the
+Nautilus, lit in a dark lagoon that the dive makes darker still; a low sun and two bowls of fire on the Odyssey, whose cave stays a night; northern lights and a warmer forge in the Nine Worlds.
+The light of a lamp lies on what it lights: no halo lies over the table, and those that stay in their place belong to `far`, so to the still picture. Each evening but that of the Nautilus
+has a warm light on the edge of the ball. At `low` and `plain` the evening adds no lamp, only what shines by itself, and at `plain`, which has no lights, the dark of the page lies over the picture, more of it far away. `testing/evening.test.ts`
+holds the ball as easy to see as by day. One key light with shadows, one sky, one rim, and two small lamps
+at most. `testing/evening.test.ts` also holds the floor under them no brighter than by day.
 
 ### 7.6 Budget
 
@@ -510,15 +515,15 @@ most balls wait (Easy has five). Two balls roll all the time. One goes up the ra
 always whole (the view draws the trail of the first ball only). A ride that the ramp does not lead to has a ball of its own: on Eighty Days, a third one is in the train while the second
 goes up the quay. The view gets enough hits for its 40 sparks to fly in every picture, the lamps of the lanes are lit, and the targets and the lanes move what is beside them. The last goals
 of a step are reached together: four arms still fall, with four green lamps, when the whirlpool begins. This is more than a round can show. `view3d.test.ts` draws every update of three
-such stories at each level, checks that the trail, the sparks, the balls and the lamps are really in the pictures, and compares the worst one with the limits. The size of the screen
-and the theme change nothing in these counts. The worst pictures:
+such stories at each level, checks that the trail, the sparks, the balls and the lamps are really in the pictures, and compares the worst one with the limits. The screens take
+turns, by day and in the evening of a dark theme. The worst pictures:
 
 | | All triangles | Outside the models | Draw calls |
 | --- | --- | --- | --- |
-| Treasure Island: high, low, plain | 95,889, 35,883, 24,220 | 10,524, 5,190, 3,422 | 35 |
-| Twenty Thousand Leagues: high, low, plain | 99,388, 43,918, 24,190 | 8,986, 5,418, 3,510 | 38, 36, 38 |
-| Eighty Days: high, low, plain | 75,977, 33,823, 21,795 | 9,930, 5,158, 3,586 | 38 |
-| The Odyssey: high, low, plain | 76,239, 37,718, 22,603 | 9,804, 5,032, 3,460 | 37, 37, 38 |
+| Treasure Island: high, low, plain | 97,217, 36,543, 24,734 | 8,618, 4,440, 2,972 | 34 |
+| Twenty Thousand Leagues: high, low, plain | 96,448, 40,236, 23,906 | 7,112, 4,700, 3,064 | 37, 35, 37 |
+| Eighty Days: high, low, plain | 73,193, 32,838, 21,259 | 7,176, 4,114, 2,992 | 37 |
+| The Odyssey: high, low, plain | 73,540, 36,641, 21,976 | 6,954, 3,916, 2,794 | 36, 36, 37 |
 
 Treasure Island in one still picture, before two balls were counted and before the lamps and the trail were made lighter, 360 x 640, software rendering on two cores:
 
@@ -653,7 +658,7 @@ the right flipper. Then she sails back empty in 4 s.
 | Lower third | | slings `1f5560`, flippers `b52f24` with a band `f3e6cc`, a storm lantern on each shoulder at (-4.6, 14.1) and (3.82, 14.1) | shoulders `6b3f28` | 9,100 |
 
 **Light.** The sun is low on the left, behind the sails: long shadows fall to the right and towards the player, the edges of the wood are orange, the shade is blue.
-The cave is the only lamp. The lanterns glow and have a halo, but light nothing.
+By day the cave is the only lamp, and the lanterns only glow. In the evening of a dark theme the left one lights the chest and the sand beside it, and both have a halo.
 
 **Sounds, for later.** `lock` iron that springs; `gangplank` planks that rattle faster with the ball; `sail` canvas that fills; `stake` wood on sand; `gold` five or
 six coins, not a shower; behind, small waves and one gull from time to time.
