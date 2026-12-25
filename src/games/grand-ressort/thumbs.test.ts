@@ -60,18 +60,28 @@ it('loses no tap, however short, and stops when a touch is taken away', () => {
   expect(thumbs.step().x).toBe(0);
 });
 
-it('loses no flick of a thumb that had rested on a slow device, and runs for no thumb that only rolls', () => {
-  // The game plays up to six steps in one frame, whatever the length of the frame, and the touches come between two frames.
-  for (const frame of [80, 100, 160, 250]) for (const [far, way] of [[90, 1], [-90, -1], [12, 0], [-12, 0]] as const) {
+it('loses no flick on a slow device, and runs for no thumb that goes out and back, stops or only rolls', () => {
+  // Where the thumb is at each step, then its places between the last step and the moment when it leaves, in pixels to the right; and where the toy runs.
+  const cases = [
+    { name: 'a swipe after a rest', read: [0], unread: [22, 45, 68, 90], way: 1 },
+    { name: 'a roll after a rest', read: [0], unread: [12], way: 0 },
+    { name: 'far out and back after a rest', read: [0], unread: [60, 110, 60, 4], way: 0 },
+    { name: 'far out and back at once', read: [], unread: [60, 110, 60, 4], way: 0 },
+    { name: 'a pull to one side, then a swipe to the other', read: [-22], unread: [0, 45, 90], way: 1 },
+    { name: 'a whole pull that comes back to rest', read: [44], unread: [20, 0], way: 0 },
+    { name: 'a slow pull up to the end', read: [10, 20, 30, 40, 50], unread: [54], way: 0 },
+  ];
+  // The game plays up to six steps in one frame, whatever its length, and the touches come between two frames.
+  for (const frame of [17, 80, 100, 160, 250]) for (const side of [1, -1]) for (const { name, read, unread, way } of cases) {
     const thumbs = fresh();
     const play = () => { let x = 0; for (let i = 0; i < Math.min(6, Math.round(frame * 0.06)); i++) x = thumbs.step().x; return x; };
-    thumbs.input(touch('down', 100, 400));
-    play();
-    play();
-    for (const part of [0.25, 0.5, 0.75, 1]) thumbs.input(touch('move', 100 + far * part, 400));
-    thumbs.input(touch('up', 100 + far, 400));
-    expect(play(), `${far} px in a frame of ${frame} ms`).toBe(way);
-    for (let i = 0; i < 6; i++) play();
+    const go = (far: number) => thumbs.input(touch('move', 110 + side * far, 400));
+    thumbs.input(touch('down', 110, 400));
+    for (const far of read) { go(far); for (let time = 0; time < 160; time += frame) play(); }
+    for (const far of unread) go(far);
+    thumbs.input(touch('up', 110 + side * unread[unread.length - 1], 400));
+    expect(play() * side + 0, `${name}, frames of ${frame} ms, side ${side}`).toBe(way);
+    for (let i = 0; i < 30; i++) play();
     expect(play()).toBe(0);
   }
 });
