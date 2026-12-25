@@ -1,5 +1,5 @@
 import { computed, signal } from '@preact/signals';
-import type { Action, GameContext, GameInstance, Outcome } from '../../core/contract';
+import type { Action, GameContext, GameInstance, GameShape, Outcome } from '../../core/contract';
 import { Framed } from '../../gl/framed';
 import { drawButton, faceOf } from '../../gl/ivory';
 import { cellAt, holds, layoutFor, stoneOf, UPRIGHT, VIEW } from '../../grids/layout';
@@ -10,7 +10,7 @@ import { texts as shared } from '../../grids/texts';
 import { neighbour, opposite, rotate, sides } from '../../lines/flow';
 import { period, turn, won } from './rules';
 import { texts } from './texts';
-import { drawFlat, hollow, pollen } from './view';
+import { drawFlat, pollen } from './view';
 import { solid } from './view3d';
 import { flower, Water } from './water';
 
@@ -19,6 +19,9 @@ const upright = {
   ...UPRIGHT,
   panelButtons: UPRIGHT.panelButtons.map((box, i) => i ? box : { ...box, width: UPRIGHT.buttons[0].width }),
 };
+export const gardenLayout = (shape: GameShape) => shape.wide ? layoutFor(shape, [texts.restart, '11/11'], 2) : upright;
+const bold = { weight: 'bold' } as const;
+
 export const groups = ['jet', 'bords', 'pierres', 'potager'];
 const encode = (ports: ArrayLike<number>) => Array.from(ports, (m) => m.toString(16)).join('');
 const decode = (text: string) => [...text].map((c) => parseInt(c, 16));
@@ -91,6 +94,7 @@ export function create(ctx: GameContext): GameInstance {
   const written = signal(false);
   const framed = new Framed();
   let layout: typeof UPRIGHT = upright;
+  let [restart, tally] = layout.brushes(2);
   const scene = signal(createSolidView(solid, water.board));
   const eye = () => scene.peek().camera;
   if (ctx.options.vue === '2d') eye().show('2d', true);
@@ -281,7 +285,6 @@ export function create(ctx: GameContext): GameInstance {
   }
 
   const spot = { x: 0, y: 0 };
-  const restart = () => layout.brushes(2)[0];
   function hit(x: number, y: number) {
     if (path) {
       x -= layout.path.left;
@@ -291,7 +294,7 @@ export function create(ctx: GameContext): GameInstance {
       const index = layout.panelButtons.findIndex((box) => holds(box, x, y));
       if (index >= 0 || holds(layout.panel, x, y)) return index;
     }
-    if (!water.hint && holds(restart(), x, y)) return 3;
+    if (!water.hint && holds(restart, x, y)) return 3;
     const control = layout.buttons.findIndex((box) => holds(box, x, y));
     if (!water.hint && control >= 0) return control;
     if (eye().shown.peek() === '2d') {
@@ -314,7 +317,8 @@ export function create(ctx: GameContext): GameInstance {
     },
     fit(shape) {
       cancel();
-      layout = shape.wide ? layoutFor(shape) : upright;
+      layout = gardenLayout(shape);
+      [restart, tally] = layout.brushes(2);
       scene.peek().fit(layout);
       written.value = layout.wide || keys || !!path || !!water.hint;
     },
@@ -390,21 +394,22 @@ export function create(ctx: GameContext): GameInstance {
       } else if (water.hint) drawHint(r, layout, water.hint.text, hintWidth(layout), keys ? focus : -1, pressed);
       else if (water.finish < 0) {
         drawButtons(r, layout, history.length > 0, false, buttons, pressed);
-        const box = restart();
-        const y = drawButton(r, box, 'ready', pressed === 3, buttons === 3);
-        r.text(texts.restart, box.x + box.width / 2, y, layout.letter || 15, faceOf(r.theme, 'ready').ink, { weight: 'bold' });
-        const tally = layout.brushes(2)[1];
+        const color = faceOf(r.theme, 'ready').ink;
+        const y = drawButton(r, restart, 'ready', pressed === 3, buttons === 3);
+        r.text(texts.restart, restart.x + restart.width / 2, y, layout.letter || 15, color, bold);
         drawSheet(r, tally);
         const size = layout.letter || 17;
-        const x = tally.x + tally.width / 2, mid = tally.y + tally.height / 2 - 1;
-        const buds = water.puzzle.initial.flatMap((m, i) => flower(m) && i !== water.puzzle.source ? [i] : []);
-        const full = buds.filter((at) => water.pose(at, calm).open > 0).length;
-        r.text(`${full}/${buds.length}`, x + size * 0.65, mid, size, faceOf(r.theme, 'ready').ink, { weight: 'bold' });
+        const mid = tally.y + tally.height / 2 - 1;
+        const label = water.tally(calm);
+        const width = r.measureText(label, size, bold);
+        const x = tally.x + (tally.width - width - 1.5 * size) / 2;
+        r.text(label, x + size * 1.5 + width / 2, mid, size, color, bold);
+        const centre = x + size * 0.62;
         for (let i = 0; i < 5; i++) {
           const a = i * Math.PI * 0.4;
-          r.circle(x - size * 1.25 + 7 * Math.cos(a), mid + 7 * Math.sin(a), 4.4, hollow);
+          r.circle(centre + size * 0.38 * Math.cos(a), mid + size * 0.38 * Math.sin(a), size * 0.24, color);
         }
-        r.circle(x - size * 1.25, mid, 4.5, pollen);
+        r.circle(centre, mid, size * 0.25, pollen);
       }
     },
     dispose() { disposed = true; },

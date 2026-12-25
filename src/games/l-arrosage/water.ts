@@ -15,6 +15,7 @@ export const flower = (mask: number) => mask !== 0 && !(mask & (mask - 1));
 export class Water implements Sheet<Patch> {
   readonly puzzle: Patch;
   readonly board;
+  private readonly buds: number[];
   readonly values: Int8Array;
   readonly before: Int8Array;
   readonly without: Uint16Array;
@@ -36,6 +37,7 @@ export class Water implements Sheet<Patch> {
   constructor(text: string) {
     const garden = read(text);
     this.puzzle = { ...garden, ...solve(garden)! };
+    this.buds = garden.initial.flatMap((m, i) => flower(m) && i !== garden.source ? [i] : []);
     this.board = boardFor(garden);
     this.values = Int8Array.from(garden.initial);
     this.before = this.values.slice();
@@ -77,6 +79,12 @@ export class Water implements Sheet<Patch> {
       this.since[i] = calm ? 10 : Math.min(10, age + dt);
       if (age < span / 2 && this.since[i] >= span / 2) sound(i);
     }
+  }
+
+  tally(calm: boolean) {
+    let full = 0;
+    for (const at of this.buds) if (this.network.distance[at] >= 0 && (calm || this.since[at] > span / 2)) full++;
+    return `${full}/${this.buds.length}`;
   }
 
   pose(i: number, calm: boolean) {
