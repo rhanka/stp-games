@@ -342,7 +342,7 @@ const dome: Prop = {
 
 export const midi: PlayWorld = {
   id: 'midi',
-  course: { traps: ['shades', 'tumbles', 'mirrors'] },
+  course: { traps: ['shades', 'tumbles', 'mirrors', 'mimes'] },
   texts: {
     fr: {
       ahead: {
@@ -351,7 +351,7 @@ export const midi: PlayWorld = {
         stream: 'Canal devant : saute sur un radeau.',
         special: 'Piste devant : évite la caravane.',
       },
-      traps: { shades: 'Soleil devant : reste à l’ombre.', tumbles: 'Vent devant : la boule rebondit.', mirrors: 'Miroir devant : suis le rayon.' },
+      traps: { shades: 'Soleil devant : reste à l’ombre.', tumbles: 'Vent devant : la boule rebondit.', mirrors: 'Miroir devant : suis le rayon.', mimes: 'Scarabée : va de côté, il t’imite.' },
       chapters: { twist: 'Midi pile', veil: 'Vent de sable' },
       giant: 'Tatou géant',
       splash: 'Plouf ! Ah, un peu de fraîcheur.',
@@ -363,7 +363,7 @@ export const midi: PlayWorld = {
         stream: 'Canal ahead: hop onto a raft.',
         special: 'Track ahead: let the caravan pass.',
       },
-      traps: { shades: 'Sun ahead: stay in the shade.', tumbles: 'Wind ahead: the ball bounces.', mirrors: 'Mirror ahead: follow the beam.' },
+      traps: { shades: 'Sun ahead: stay in the shade.', tumbles: 'Wind ahead: the ball bounces.', mirrors: 'Mirror ahead: follow the beam.', mimes: 'Beetle: step aside, it copies you.' },
       chapters: { twist: 'High noon', veil: 'Blowing sand' },
       giant: 'Giant armadillo',
       splash: 'Splash! Ah, how fresh.',

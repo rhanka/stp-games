@@ -1,7 +1,7 @@
 import { sinceStart } from '../../../core/rhythm';
 import type { Color } from '../../../gl/types';
 import type { Trap, TrapCell } from '../traps';
-import type { Flat, Obstacle, Obstacles, SolidItem } from './obstacle';
+import type { Flat, Obstacle, Obstacles, Solid, SolidItem } from './obstacle';
 
 /** The middle of the spot in the scene, whiter than on the flat view: as it always was. */
 const PURE: Color = [1, 1, 1, 1];
@@ -165,4 +165,92 @@ const mirrors: Obstacle = {
   },
 };
 
-export const obstacles: Obstacles = { shades, tumbles, mirrors };
+/** Height of the wall, and seconds of a step: the same as those of the hero. */
+const [TOP, STEP] = [0.54, 0.15];
+/** Where the beetle is, null when there is none; how high; where it looks, from -1 to 1; the column that it has just left, or -1; and a shiver when something is refused. */
+function mimeAt({ world: { time, hog }, trap, index, still, tools: { isWall } }: Solid | Flat) {
+  const { mime, cells } = trap;
+  if (!mime || cells.length === 0) return null;
+  const { column, from, turned } = mime;
+  const t = Math.min(1, (time - turned) / STEP);
+  const high = (at: number) => (isWall(trap, at) || isWall(trap, at + 1) ? TOP : 0);
+  const near = hog.row === index - 1;
+  const refused = near && ((hog.bump !== null && hog.facing === 'up') || (t < 1 && from === column));
+  const x = from + (column - from) * t + 0.5;
+  return {
+    x: x + (refused && !still ? 0.09 * Math.sin(time * 60) : 0),
+    lift: high(from) + (high(column) - high(from)) * t + 0.16 * Math.sin(Math.PI * t),
+    // It looks at whoever comes into its yard, before the first step.
+    look: hog.row < index && hog.row > index - 3 ? Math.max(-1, Math.min(1, (hog.x - x) / 2)) : 0,
+    awake: near,
+    left: column === from ? -1 : column > from ? from : from + 1,
+  };
+}
+const SPOTS = [[-0.42, -0.2, 0.24], [0.4, -0.26, 0.2], [-0.5, 0.12, 0.17], [0.48, 0.1, 0.24]] as const;
+
+/** A big round beetle that sits in the only passage of a wall, on the ground, and climbs on the wall to go aside. */
+const mimes: Obstacle = {
+  solid(row) {
+    const { r3, trap, y, z, wall, beyond, put, cast, tones: { colorOf }, tools: { isWall, COLUMNS } } = row;
+    if (!trap.top) return;
+    if (trap.cells.length > 0) for (let column = -beyond; column < COLUMNS + beyond; column++) if (isWall(trap, column)) put(r3, wall, column, y, z);
+    const at = mimeAt(row);
+    if (!at) return;
+    const { stone } = trap.mime!;
+    if (stone >= 0) {
+      r3.box(stone, y + TOP + 0.24, z, 0.84, 0.48, 0.5, colorOf('m'), 0.16);
+      r3.box(stone + 0.06, y + TOP + 0.54, z, 0.5, 0.24, 0.36, colorOf('n'), 0.1);
+    }
+    const { x, lift, look, awake, left } = at;
+    if (left >= 0) for (let i = 0; i < 3; i++) r3.box(left + (i - 1) * 0.28, y + 0.02 + (isWall(trap, left) ? TOP : 0), z + (i % 2 ? 0.1 : -0.06), 0.12, 0.02, 0.1, colorOf('d'));
+    const box = (color: string, right: number, up: number, near: number, wide: number, high: number, deep: number, round = 0) => r3.box(x + right, y + lift + up, z + near, wide, high, deep, colorOf(color), round);
+    cast(r3, x, y, z, 1.8, 0.9, 0.8);
+    box('G', 0, 0.36, -0.08, 1.74, 0.44, 0.78, 0.2);
+    box('g', 0, 0.62, -0.08, 1.44, 0.3, 0.66, 0.14);
+    box('j', 0, 0.8, -0.08, 0.96, 0.14, 0.46, 0.07);
+    box('d', 0, 0.86, -0.08, 0.06, 0.05, 0.48);
+    for (const [right, near, size] of SPOTS) box('t', right, Math.abs(right) > 0.45 ? 0.77 : 0.86, near, size, 0.04, size * 0.8);
+    box('d', 0, 0.3, 0.38, 0.8, 0.4, 0.26, 0.1);
+    for (let side = -1; side <= 1; side += 2) {
+      for (let leg = 0; leg < 2; leg++) box('o', side * (0.5 + leg * 0.26), 0.09, 0.34 - leg * 0.18, 0.2, 0.18, 0.24, 0.05);
+      box('w', side * 0.2, 0.5, 0.42, 0.3, 0.32, 0.2, 0.08);
+      box('k', side * 0.2 + 0.07 * look, awake ? 0.48 : 0.42, 0.53, 0.13, awake ? 0.2 : 0.08, 0.03);
+      box('o', side * 0.38, awake ? 0.82 : 0.68, 0.42, 0.06, awake ? 0.4 : 0.2, 0.06);
+      box('y', side * 0.38, awake ? 1.04 : 0.8, 0.42, 0.14, 0.12, 0.12, 0.04);
+    }
+  },
+  flat(row) {
+    const { r, trap, feet, wall, shadow, tones: { colorOf }, tools: { drawSprite, screenX, isWall, COLUMNS, RISE } } = row;
+    if (!trap.top) return;
+    for (let column = 0; column < COLUMNS; column++) if (isWall(trap, column)) drawSprite(r, wall, screenX(column), feet + 6);
+    const at = mimeAt(row);
+    if (!at) return;
+    const { stone } = trap.mime!;
+    if (stone >= 0) {
+      r.rect(screenX(stone) - 17, feet - 38, 34, 24, colorOf('m'), { radius: 8 });
+      r.rect(screenX(stone) - 10, feet - 45, 22, 12, colorOf('n'), { radius: 5 });
+    }
+    const { lift, look, awake, left } = at;
+    if (left >= 0) for (let i = 0; i < 3; i++) r.rect(screenX(left) + (i - 1) * 11 - 3, feet - (isWall(trap, left) ? 18 : 0) + (i % 2 ? 3 : -3), 6, 4, colorOf('d'));
+    const x = screenX(at.x);
+    const y = feet - lift * RISE;
+    const rect = (color: string, from: number, top: number, wide: number, high: number, round = 0) => r.rect(x + from, y + top, wide, high, colorOf(color), round ? { radius: round } : undefined);
+    shadow(x, feet + 10, 74, 20);
+    for (let side = -1; side <= 1; side += 2) for (let leg = 0; leg < 2; leg++) rect('o', side * (20 + leg * 11) - 5, 3 - leg * 5, 10, 11, 3);
+    rect('G', -37, -36, 74, 42, 18);
+    rect('g', -32, -36, 64, 32, 15);
+    rect('j', -20, -34, 40, 13, 6);
+    rect('d', -1.5, -36, 3, 30);
+    for (const [right, near, size] of SPOTS) rect('t', right * 50 - size * 20, -20 + near * 40 - size * 16, size * 40, size * 36, 4);
+    rect('d', -19, -12, 38, 22, 8);
+    for (let side = -1; side <= 1; side += 2) {
+      const high = awake ? 20 : 9;
+      rect('o', side * 17 - 1.5, -12 - high, 3, high);
+      rect('y', side * 17 - 3.5, -16 - high, 7, 6, 2);
+      rect('w', side * 9 - 7.5, -14, 15, 16, 6);
+      rect('k', side * 9 - 3 + 3 * look, awake ? -11 : -6, 6, awake ? 10 : 4, 2);
+    }
+  },
+};
+
+export const obstacles: Obstacles = { shades, tumbles, mirrors, mimes };

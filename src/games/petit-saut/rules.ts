@@ -20,7 +20,7 @@
 import { randomInt } from '../../core/random';
 import { isActing, omenOf, sinceStart } from '../../core/rhythm';
 import { type Chapter, climbAt, createOutline, hasteAt, type Idea, isAbout, levelAt, nextChapter, type Outline } from './chapters';
-import { flowOf, isFlat, isSliding, isThick, isWalled, makeTrap, OFF, SHOVE, type Trap, type TrapKind } from './traps';
+import { flowOf, isFlat, isMimed, isSliding, isThick, isWalled, makeTrap, type Mime, mimed, OFF, SHOVE, type Trap, type TrapKind } from './traps';
 
 export const COLUMNS = 9;
 const LAST = COLUMNS - 1;
@@ -451,7 +451,7 @@ export function toldRow({ hog, rows }: World): Row {
 }
 
 /** What the obstacle of that row does right in front of the hero: it acts or is about to, a gate is open, a shadow goes by, the ice is thick or gone, or nothing to say. */
-export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | 'crate' | 'raft' | 'deep' | 'aside' | 'shade' | 'lit' | 'thick' | 'gone' | 'stir' | 'gaze' | 'watch' | null {
+export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | 'crate' | 'raft' | 'deep' | 'aside' | 'shade' | 'lit' | 'thick' | 'gone' | 'stir' | 'gaze' | 'watch' | 'mime' | null {
   const { hog, time } = world;
   const row = toldRow(world);
   if (row.kind === 'meadow' || !row.trap) return null;
@@ -468,6 +468,7 @@ export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | '
     // From the quay, nothing can be pushed any more: open water, and a crate floats somewhere else, or not yet.
     return !trap.top ? null : trap.cells.length > 0 ? 'aside' : 'deep';
   }
+  if (trap.kind === 'mimes') return isMimed(trap, x) ? 'mime' : null;
   if (trap.kind === 'naps') return isWatched(row, time) ? (row === world.rows[hog.row] ? 'gaze' : 'watch') : sleeperOf(row) && omenOf(trap, trap.cells[0].at, time) > 0 ? 'stir' : null;
   if (trap.kind === 'cracks') {
     const block = logAt(row, x, time);
@@ -503,9 +504,14 @@ const floated = (water: Lane, column: number, time: number): Lane => ({
 const isLeaving = (row: Row, column: number, time: number): boolean =>
   row.kind === 'path' && row.trap?.kind === 'crates' && row.trap.cells.some((cell) => cell.column === column && isSliding(cell, time));
 
+/** The lane with its beetle there. */
+const led = (lane: Lane, mime: Mime): Lane => ({ ...lane, trap: { ...lane.trap!, mime } });
+/** The beetle on the wall in front of that yard. */
+const mimeOf = (row: Row | undefined): Mime | undefined => (row && row.kind !== 'meadow' && row.trap && !isFlat(row.trap) ? row.trap.mime : undefined);
+
 /** A row of gates is a wall, but for the gates that are open. Nobody is ever caught in one: it waits for whoever stands in it. */
 const isShut = ({ trap }: Lane, column: number, time: number) =>
-  trap?.kind === 'gates' ? !trap.cells.some((cell) => cell.column === column && !isActing(trap, cell.at, time)) : isAcross(trap, column) || (isWalled(trap) && isWall(trap, column)) || (trap?.kind === 'naps' && !isFlat(trap) && trap.cells.some((cell) => cell.column === column));
+  trap?.kind === 'gates' ? !trap.cells.some((cell) => cell.column === column && !isActing(trap, cell.at, time)) : isAcross(trap, column) || (isWalled(trap) && (isWall(trap, column) || isMimed(trap, column))) || (trap?.kind === 'naps' && !isFlat(trap) && trap.cells.some((cell) => cell.column === column));
 
 const isClosed = (row: Row, column: number, time: number) =>
   column < 0 || column > LAST || (row.kind === 'meadow' ? row.blocks[column] !== 0 : isShut(row, column, time) || isLeaving(row, column, time));
@@ -605,7 +611,7 @@ interface PlanNode {
   parent: PlanNode | null;
   /** Seconds in the sun: see `World.hog`. */
   sun: number;
-  /** Column of the turnstile that the last move has turned: the next one goes in. Of the crate that has been pushed, up to the end. Or -1. */
+  /** Column of the turnstile that the last move has turned: the next one goes in. Of the crate that has been pushed, or of the beetle, up to the end. Or -1. */
   pushed?: number;
 }
 
@@ -618,13 +624,13 @@ export function findCrossing(before: Meadow, lanes: readonly Lane[], after: Mead
   const goals = new Set(entryColumns(after));
   const cycleSteps = Math.ceil(cycleOf(lanes[0]) / PLAN_STEP);
   let layer: PlanNode[] = [];
-  /** A crate stays where it has been pushed. */
-  const lasts = lanes.some(({ trap }) => trap?.kind === 'crates');
+  /** A crate stays where it has been pushed, a beetle where it has been led. */
+  const lasts = lanes.some(({ trap }) => trap?.kind === 'crates' || trap?.mime);
   const pushes = new Map<number, readonly Lane[]>([[-1, lanes]]);
-  /** The lanes once the turnstile or the crate of that column has been pushed. */
+  /** The lanes once the turnstile or the crate of that column has been pushed, or with the beetle there. */
   const pushedAt = (column: number): readonly Lane[] => {
     let made = pushes.get(column);
-    if (!made) pushes.set(column, (made = lanes.map((lane) => (lane.trap?.kind === 'crates' && lane.trap.top ? floated(lane, column, -9) : isAcross(lane.trap, column) ? turned(lane, column, -9) : lane))));
+    if (!made) pushes.set(column, (made = lanes.map((lane) => (lane.trap?.mime ? led(lane, { ...lane.trap.mime, column }) : lane.trap?.kind === 'crates' && lane.trap.top ? floated(lane, column, -9) : isAcross(lane.trap, column) ? turned(lane, column, -9) : lane))));
     return made;
   };
   for (let step = 0; step < cycleSteps * 2; step++) {
@@ -675,7 +681,8 @@ export function findCrossing(before: Meadow, lanes: readonly Lane[], after: Mead
       enter({ ...base, x: node.x, move: 'stay' }, time);
       for (const move of ['left', 'right'] as const) {
         const x = planned(now[node.lane], node.x, move, time);
-        if (x !== null) enter({ ...base, x, move }, time + hopTime(now[node.lane], move));
+        const mime = mimeOf(ahead);
+        if (x !== null) enter({ ...base, x, move, pushed: mime ? mimed(mime, x - node.x, time).column : base.pushed }, time + hopTime(now[node.lane], move));
       }
     }
     layer = [...next.values()];
@@ -842,7 +849,7 @@ const levelIn = ({ mode, pace }: World, index: number) => (mode === 'geant' ? cl
 const isGentle = ({ mode }: World, chapter: Chapter, index: number) => mode === 'balade' && chapter.first && index - chapter.from < 2;
 
 /** From these rows on, the next obstacle of the world is met: alone and slowly. The first two before row 25. */
-const DEBUTS = [8, 15, 22] as const;
+const DEBUTS = [8, 15, 22, 29] as const;
 /** Springs wait until then: one of them throws the hero over a single lane, and so over what it has to learn. */
 const isLearning = ({ mode, course, met }: World, index: number) => mode === 'balade' && met < (course.traps?.length ?? 0) && index + 7 >= DEBUTS[met];
 /** Chance that a group is about an obstacle of the world, once it has been met. */
@@ -877,9 +884,9 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
   for (let attempt = 0; attempt < (debut === 'shades' || debut === 'gutters' || debut === 'signs' ? 90 : debut ? 30 : 8); attempt++) {
     const trap: TrapKind | null = debut ?? held ?? (spring < 0 && !gentle && world.met > 0 && random() < trapsIn(chapter) ? pick(random, traps.slice(0, world.met)) : null);
     // Whoever is blown back by the sleeper lands on the ground.
-    const alone = trap === 'shades' || trap === 'gutters' || trap === 'naps';
+    const alone = trap === 'shades' || trap === 'gutters' || trap === 'naps' || trap === 'mimes';
     if (alone || trap === 'cracks' || trap === 'crates') held = trap;
-    const lanes: Lane[] = trap ? makeTrap(random, trap, { pace, haste, level, gentle, far: pace === 'vif' && index > 60 }) : [];
+    const lanes: Lane[] = trap ? makeTrap(random, trap, { pace, haste, level, gentle, far: pace === 'vif' && index > 60, past: trap === 'mimes' ? rows.filter((row) => row.kind !== 'meadow' && row.trap?.mime).length : 0 }) : [];
     // An obstacle comes with one lane less, and three burning rows alone.
     // From each thin block, one can go back, or to a thick one, or up to the ground behind: that one is then free, and nothing else comes in between.
     const closed = trap === 'cracks' ? before.blocks.flatMap((block, column) => (block && !lanes[0].trap!.cells.some((thick) => Math.abs(thick.column - column) < 2) ? [column] : [])) : [];
@@ -1096,6 +1103,9 @@ export function requestHop(world: World, direction: Direction): HopResult {
   const close = toRow !== hog.row && isNear(rowAt(world, hog.row), hog.x, world.time, -1);
   hog.hop = { fromRow: hog.row, fromX: hog.x, toRow, toX, elapsed: 0, time: hopTime(to, direction), close };
   world.tally.hops++;
+  // The beetle takes its step together with the hero.
+  const mime = toRow === hog.row ? mimeOf(world.rows[toRow + 1]) : undefined;
+  if (mime) world.rows[toRow + 1] = led(world.rows[toRow + 1] as Lane, mimed(mime, toX - hog.x, world.time));
   return 'started';
 }
 
