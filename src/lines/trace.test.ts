@@ -28,3 +28,15 @@ it('pauses outside, rejoins and never tunnels through a wall', () => {
   expect(move({ x: 4.5, y: 0.5 })).toEqual([0, 1, 2]);
   expect(move({ x: 2.5, y: 2.5 })).toEqual([0, 1, 2, 7, 12]);
 });
+
+it('cannot draw without a starting square', () => {
+  expect(trace(5, [], origin, () => true)({ x: 1.5, y: 1.5 })).toEqual([]);
+});
+
+it('retracts a loop all the way to a previously visited square', () => {
+  const move = stroke();
+  move({ x: 2.5, y: 0.5 });
+  move({ x: 2.5, y: 1.5 });
+  move({ x: 1.5, y: 1.5 });
+  expect(move({ x: 1.5, y: 0.5 })).toEqual([0, 1]);
+});

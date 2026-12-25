@@ -10,7 +10,7 @@ export function trace(side: number, initial: readonly number[], from: Point, all
   let line = [...initial];
   const cell = ({ x, y }: Point) => Math.floor(y) * side + Math.floor(x);
   return (to: Point): readonly number[] => {
-    if (!(to.x >= 0 && to.x < side && to.y >= 0 && to.y < side)) return line;
+    if (!line.length || !(to.x >= 0 && to.x < side && to.y >= 0 && to.y < side)) return line;
     const dx = to.x - from.x, dy = to.y - from.y;
     const sx = Math.sign(dx), sy = Math.sign(dy);
     let tip = line.at(-1)!;
