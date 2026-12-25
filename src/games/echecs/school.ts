@@ -62,7 +62,12 @@ export class School implements Teachable<Kind>, Lesson {
   /** A help that waits for the calculation. */
   private seeking: { readonly look: () => Move; readonly key: string; readonly told: Told; readonly quiet: boolean } | null = null;
 
-  constructor(private readonly board: SchoolBoard, private readonly store: Store, chosen: string | undefined) {
+  private readonly board: SchoolBoard;
+  private readonly store: Store;
+
+  constructor(board: SchoolBoard, store: Store, chosen: string | undefined) {
+    this.board = board;
+    this.store = store;
     this.id = LESSON_IDS.find((id) => id === chosen) ?? store.next();
   }
 

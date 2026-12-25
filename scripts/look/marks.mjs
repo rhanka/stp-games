@@ -6,7 +6,7 @@ import module from '../../src/games/echecs/index';
 import emo from '../../src/games/echecs/parts/emo';
 import salon from '../../src/games/echecs/parts/salon';
 import { VIEW } from '../../src/games/echecs/layout';
-import { squareFrom } from '../../src/games/echecs/rules';
+import { project } from '../../src/gl3d/picking';
 import object from './chess.object.json';
 import { createPainter } from './paint.mjs';
 import { paintScene } from './scene.mjs';
@@ -31,13 +31,22 @@ function picture(game, dark, written = true) {
   return Float32Array.from({ length: W * H }, (_, i) => 0.2126 * linear(out[i * 3]) + 0.7152 * linear(out[i * 3 + 1]) + 0.0722 * linear(out[i * 3 + 2]));
 }
 
+/** Whether a pixel is on this square or just beside it. */
+function around(game, square) {
+  const [x, z, a, b] = [(square % 8) - 3.5, (square >> 3) - 3.5, [0, 0, 0], [0, 0, 0]], { camera } = game.solid;
+  project(camera, x, 0, z, a);
+  project(camera, x + 1, 0, z, b);
+  const [left, top] = [PLACE.left + a[0] * RATIO, PLACE.top + a[1] * RATIO], reach = 0.98 * RATIO * Math.hypot(b[0] - a[0], b[1] - a[1]);
+  return (i) => Math.abs((i % W) - left) < reach && Math.abs(Math.floor(i / W) - top) < reach;
+}
+
 /**
  * How a sign stands out: of the pixels that it changes, the contrast (WCAG) that a quarter of them reach against the same place without it (`ground`), or between its
  * lightest and its darkest parts, a twentieth of it each (`itself`): a line of light beside a line of ink is seen on any ground.
  */
-function standsOut(without, withIt) {
+function standsOut(without, withIt, isNear = () => true) {
   const changed = [];
-  for (let i = 0; i < without.length; i++) if (Math.abs(without[i] - withIt[i]) > 0.004) changed.push(i);
+  for (let i = 0; i < without.length; i++) if (Math.abs(without[i] - withIt[i]) > 0.004 && isNear(i)) changed.push(i);
   if (changed.length < 20) return { ground: 1, itself: 1, best: 1, pixels: changed.length };
   const at = (list, share) => list.sort((a, b) => a - b)[Math.floor(share * (list.length - 1))];
   const own = changed.map((i) => withIt[i]);
@@ -45,43 +54,30 @@ function standsOut(without, withIt) {
   return { ground, itself, best: Math.max(ground, itself), pixels: changed.length };
 }
 
-const OPEN = '4k3/8/8/8/8/8/8/4K3 w - - 0 1';
-const BOTH = [['light', 'e4'], ['dark', 'd4']];
+/** What each sign is shown on, far enough from the others: column and row of a light square. The dark one is at its right. */
+const SLOTS = { 'chosen square': [1, 1], keyboard: [3, 1], 'refused square': [5, 1], 'last move': [0, 4], target: [2, 4], capture: [4, 4], check: [6, 4] };
 
-/** Every sign on a light and on a dark square: [{ sign, square, ground, itself, best }]. */
+/** Every sign on a light and on a dark square: [{ sign, square, ground, itself, best }]. One picture for all of them, so that the test stays short. */
 export function marks(decor, dark, camera = 'assis') {
-  const make = () => {
+  const list = [];
+  for (const [square, right] of Object.entries({ light: 0, dark: 1 })) {
+    const at = (sign) => SLOTS[sign][1] * 8 + SLOTS[sign][0] + right;
+    const pieces = { [at('check')]: 'K', [at('capture')]: 'p', 63: 'k' };
+    const rows = Array.from({ length: 8 }, (_, row) => Array.from({ length: 8 }, (_, column) => pieces[row * 8 + column] ?? '1').join(''));
     const game = module.create({ random: () => 0.5, options: resolveOptions(module.meta, { mode: 'duo', vue: '3d', decor, camera }), skin: LOOKS[decor] });
+    game.match.restart(`${rows.join('/')} w - - 0 1`);
+    game.solid.restart();
     for (let t = 0; t < 2; t += STEP) game.update(STEP);
-    game.match.restart(OPEN);
-    return game;
-  };
-  const list = [], game = make(), plain = picture(game, dark);
-  const add = (sign, square, put, back) => {
-    put();
-    list.push({ sign, square, ...standsOut(plain, picture(game, dark)) });
-    back();
-  };
-  for (const [tone, name] of BOTH) {
-    const at = squareFrom(name), move = at | (at << 6);
-    add('chosen square', tone, () => { game.selected = at; }, () => { game.selected = -1; });
-    add('keyboard', tone, () => { game.focus = { square: at, onButton: false }; }, () => { game.focus = null; });
-    add('refused square', tone, () => { game.mark = { square: at, progress: 1 }; }, () => { game.mark = null; });
-    add('last move', tone, () => { game.match.history.push({ move }); }, () => { game.match.history.length = 0; });
-    add('target', tone, () => { game.targets = [move]; }, () => { game.targets = []; });
-    const enemy = make(), kept = enemy.match.position.board;
-    kept[at] = -1;
-    const before = picture(enemy, dark);
-    enemy.targets = [move];
-    list.push({ sign: 'capture', square: tone, ...standsOut(before, picture(enemy, dark)) });
+    const without = picture(game, dark);
+    if (!right) list.push({ sign: 'coordinates', square: 'both', ...standsOut(picture(game, dark, false), without) });
+    game.selected = at('chosen square');
+    game.focus = { square: at('keyboard'), onButton: false };
+    game.mark = { square: at('refused square'), progress: 1 };
+    game.match.history.push({ move: at('last move') | (at('last move') << 6) });
+    game.targets = [at('target'), at('capture')].map((to) => at('chosen square') | (to << 6));
+    game.match.check = true;
+    const all = picture(game, dark);
+    for (const sign of Object.keys(SLOTS)) list.push({ sign, square, ...standsOut(without, all, around(game, at(sign))) });
   }
-  for (const [tone, name] of [['light', 'e4'], ['dark', 'd4']]) {
-    const other = make();
-    other.match.restart(name === 'e4' ? '4k3/8/8/8/4K3/8/8/8 w - - 0 1' : '4k3/8/8/8/3K4/8/8/8 w - - 0 1');
-    const before = picture(other, dark);
-    other.match.check = true;
-    list.push({ sign: 'check', square: tone, ...standsOut(before, picture(other, dark)) });
-  }
-  list.push({ sign: 'coordinates', square: 'both', ...standsOut(picture(game, dark, false), plain) });
   return list;
 }

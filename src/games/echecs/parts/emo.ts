@@ -73,8 +73,8 @@ const emo: Skin = {
     return solid;
   },
   squares: [paints.squareLight.color, paints.squareDark.color],
-  // On a light square, more of the colour, and corners of ink.
-  marks: { last: [mix(paints.squareLight.color, last, 0.7), mix(paints.squareDark.color, last, 0.42)], corner: [edge, last], edge },
+  // More of the colour on a light square, and corners of ink on both.
+  marks: { last: [mix(paints.squareLight.color, last, 0.7), mix(paints.squareDark.color, last, 0.47)], corner: edge, edge },
   border: paints.frame.color,
   material: 'stone',
   under(r3, look, pieces, moving, pose) {

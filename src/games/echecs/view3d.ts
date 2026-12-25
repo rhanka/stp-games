@@ -48,7 +48,8 @@ interface Colors extends Palette, SeatColors {
   last: Pair;
   check: Pair;
   chosen: Pair;
-  corner: Pair;
+  /** Added to any of the others under the "?" badge. */
+  corner: Color;
   /** Around the chosen square, in a look that asks for it. */
   edge?: Color;
   white: PieceColors;
@@ -59,7 +60,6 @@ function createColors(theme: Theme, camera: BoardCamera, free: Area, skin?: Skin
   const { boxwood: light, ebony: dark, maple, walnut } = WOODS;
   const [lightSquare, darkSquare] = skin?.squares ?? [maple, walnut];
   const seat = seatColors(theme, camera, SIZE, VIEW.width);
-  const corner = mix(LAST, dark, 0.3);
   const pair = (tint: Color, amount: number): Pair => [mix(lightSquare, tint, amount), mix(darkSquare, tint, amount)];
   return {
     light,
@@ -72,7 +72,7 @@ function createColors(theme: Theme, camera: BoardCamera, free: Area, skin?: Skin
     last: pair(LAST, 0.42),
     check: pair(ALARM, 0.45),
     chosen: pair(SIGNAL, 0.4),
-    corner: [corner, corner],
+    corner: mix(LAST, dark, 0.3),
     ...skin?.marks,
     white: { body: light, trim: mix(dark, light, 0.12), shade: mix(light, dark, 0.4) },
     black: { body: dark, trim: mix(light, dark, 0.12), shade: mix(dark, [0, 0, 0, 1], 0.4) },
@@ -123,7 +123,7 @@ export interface Skin {
   solidOf(piece: number): Solid;
   squares: Pair;
   /** The two squares of the last move, their corners, and a line around the chosen square. Without them, the marks of the woods. */
-  marks?: { readonly last: Pair; readonly corner: Pair; readonly edge: Color };
+  marks?: { readonly last: Pair; readonly corner: Color; readonly edge: Color };
   border: Color;
   /** Of the squares and of the frame. */
   material: Material;
@@ -203,6 +203,8 @@ export function createView3D(scene: Scene, seated = true, skin?: Skin): View3D {
   };
   const xOf = (square: number) => columnX(SIZE, square % COLUMNS);
   const zOf = (square: number) => rowZ(SIZE, square >> 3);
+  const frame = (r3: Renderer3D, square: number, width: number, height: number, color: Color, inset?: number) =>
+    drawFrame(r3, xOf(square), zOf(square), width, height, color, inset);
   const liftOf = (square: number) => (square === scene.selected ? CHOSEN_LIFT : 0);
   /** What a touch meets: the pieces at rest, whatever still moves. */
   const standing: BoardPieces = {
@@ -237,7 +239,7 @@ export function createView3D(scene: Scene, seated = true, skin?: Skin): View3D {
     const rook = castlingRookSquare(move);
     if (rook >= 0) {
       drawCastlingMark(r3, x, z, camera.camera.pose.yaw, colors);
-      if (scene.hover === rook) drawFrame(r3, xOf(rook), zOf(rook), 0.08, 0.06, SIGNAL);
+      if (scene.hover === rook) frame(r3, rook, 0.08, 0.06, SIGNAL);
     } else if (match.position.board[square] || isEnPassant(move)) {
       drawRing(r3, x, z, 0.4, 0.15, 0.03, colors.dark);
       drawRing(r3, x, z, 0.4, 0.09, 0.08, SIGNAL);
@@ -246,31 +248,29 @@ export function createView3D(scene: Scene, seated = true, skin?: Skin): View3D {
       spots.at(square, point);
       drawDot(r3, point[0], point[2], SIGNAL, colors.dark);
     }
-    if (scene.hover === square) drawFrame(r3, x, z, 0.08, 0.06, SIGNAL);
+    if (scene.hover === square) frame(r3, square, 0.08, 0.06, SIGNAL);
   };
 
   const drawMarks = (r3: Renderer3D) => {
     const { last } = match;
     const { selected, targets, focus, promotion, mark } = scene;
-    if (last) {
-      for (const square of [moveFrom(last.move), moveTo(last.move)]) drawCorners(r3, xOf(square), zOf(square), colors.corner[((square >> 3) + square) & 1]);
-    }
+    if (last) for (const square of [moveFrom(last.move), moveTo(last.move)]) drawCorners(r3, xOf(square), zOf(square), colors.corner);
     if (scene.school) for (const square of scene.school.lit) {
-      drawFrame(r3, xOf(square), zOf(square), 0.15, 0.03, colors.dark);
-      drawFrame(r3, xOf(square), zOf(square), 0.09, 0.07, LAST, 0.03);
+      frame(r3, square, 0.15, 0.03, colors.dark);
+      frame(r3, square, 0.09, 0.07, LAST, 0.03);
     }
     const checked = checkedSquare();
     if (checked >= 0) drawAlarm(r3, xOf(checked), zOf(checked), 0.42);
     if (selected >= 0) {
-      if (colors.edge) drawFrame(r3, xOf(selected), zOf(selected), 0.13, 0.04, colors.edge);
-      drawFrame(r3, xOf(selected), zOf(selected), 0.08, 0.05, SIGNAL);
+      if (colors.edge) frame(r3, selected, 0.13, 0.04, colors.edge);
+      frame(r3, selected, 0.08, 0.05, SIGNAL);
     }
     if (targets.length) spots.refresh();
     for (let i = 0; i < targets.length; i++) drawTarget(r3, targets[i]);
-    if (mark) drawFrame(r3, xOf(mark.square), zOf(mark.square), 0.05, 0.03, colors.dark);
+    if (mark) frame(r3, mark.square, 0.05, 0.03, colors.dark);
     if (focus && !focus.onButton && !promotion) {
-      drawFrame(r3, xOf(focus.square), zOf(focus.square), 0.07, 0.1, colors.dark);
-      drawFrame(r3, xOf(focus.square), zOf(focus.square), 0.05, 0.1, colors.light, 0.07);
+      frame(r3, focus.square, 0.07, 0.1, colors.dark);
+      frame(r3, focus.square, 0.05, 0.1, colors.light, 0.07);
     }
   };
 
