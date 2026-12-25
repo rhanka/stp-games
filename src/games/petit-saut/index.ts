@@ -321,7 +321,7 @@ function create(ctx: GameContext): GameInstance {
       chooser.update(dt);
       return;
     }
-    const { landings, lanterns, giants: grown } = world.tally;
+    const { landings, lanterns, pushes, giants: grown } = world.tally;
     stepWorld(world, dt);
     listen();
     stage.update(dt);
@@ -329,7 +329,7 @@ function create(ctx: GameContext): GameInstance {
     const counted = counter.observe(world, dt);
     const landed = world.tally.landings !== landings;
     // A hop kept for the landing can itself meet a closed way.
-    if (landed) notice = world.hog.bump === null ? 0 : NOTICE_TIME;
+    if (landed) notice = world.hog.bump === null || world.tally.pushes !== pushes ? 0 : NOTICE_TIME;
     else notice = Math.max(0, notice - dt);
     solid?.follow(dt);
     // From what is seen, not from the moment of the start: the name of a chapter never stays under a kite.

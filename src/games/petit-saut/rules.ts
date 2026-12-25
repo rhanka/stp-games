@@ -216,6 +216,9 @@ export interface Tally {
   hops: number;
   landings: number;
   lanterns: number;
+  /** Quarters of a turn of the turnstiles, and those that a hop against them made. */
+  turns: number;
+  pushes: number;
   /** Blocks of ice that began to crack. */
   cracks: number;
   /** Those that went, near enough to be seen. */
@@ -252,6 +255,8 @@ export interface World {
     sun: number;
     /** One hop asked while in the air. */
     next: Direction | null;
+    /** The same hop asked twice while in the air: the first one can turn a turnstile, and the second one goes in. */
+    again?: boolean;
   };
   flight: Flight | null;
   giant: Giant | null;
@@ -426,13 +431,17 @@ export function isCracking({ hog, rows, time }: World): boolean {
 }
 
 /** What the obstacle of the next row does right in front of the hero: it acts or is about to, a gate is open, a shadow goes by, the ice is thick or gone, or nothing to say. */
-export function trapAhead(world: World): 'busy' | 'open' | 'shade' | 'lit' | 'thick' | 'gone' | null {
+export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | 'shade' | 'lit' | 'thick' | 'gone' | null {
   const { hog, time } = world;
   const row = rowAt(world, hog.row + 1);
   if (row.kind === 'meadow' || !row.trap) return null;
   const { trap } = row;
   const x = Math.round(hog.x);
   if (trap.kind === 'shades') return inShade(row, x, time) ? 'shade' : null;
+  if (trap.kind === 'stiles') {
+    const stile = trap.cells.find(({ column }) => column === x);
+    return !stile ? null : stile.across ? 'push' : 'turned';
+  }
   if (trap.kind === 'cracks') {
     const block = logAt(row, x, time);
     return !block ? 'gone' : isThick(trap, block) ? 'thick' : null;
@@ -449,9 +458,18 @@ export function trapAhead(world: World): 'busy' | 'open' | 'shade' | 'lit' | 'th
 /** On a burning row with passages, all the rest is a wall. */
 export const isWall = ({ cells }: Trap, column: number) => cells.length > 0 && !cells.some((cell) => cell.column === column);
 
+/** The turnstile of that column bars the way. */
+const isAcross = (trap: Trap | undefined, column: number): boolean => trap?.kind === 'stiles' && trap.cells.some((cell) => cell.column === column && cell.across);
+
+/** The lane after a quarter of a turn of the turnstile of that column, if there is one. */
+function turned(lane: Lane, column: number, time: number): Lane {
+  const { trap } = lane;
+  return !trap ? lane : { ...lane, trap: { ...trap, cells: trap.cells.map((cell) => (cell.column === column ? { ...cell, across: !cell.across, turned: time } : cell)) } };
+}
+
 /** A row of gates is a wall, but for the gates that are open. Nobody is ever caught in one: it waits for whoever stands in it. */
 const isShut = ({ trap }: Lane, column: number, time: number) =>
-  trap?.kind === 'gates' ? !trap.cells.some((cell) => cell.column === column && !isActing(trap, cell.at, time)) : isWalled(trap) && isWall(trap, column);
+  trap?.kind === 'gates' ? !trap.cells.some((cell) => cell.column === column && !isActing(trap, cell.at, time)) : isWalled(trap) && (isWall(trap, column) || isAcross(trap, column));
 
 const isClosed = (row: Row, column: number, time: number) =>
   column < 0 || column > LAST || (row.kind === 'meadow' ? row.blocks[column] !== 0 : isShut(row, column, time));
@@ -551,6 +569,8 @@ interface PlanNode {
   parent: PlanNode | null;
   /** Seconds in the sun: see `World.hog`. */
   sun: number;
+  /** Column of the turnstile that the last move has turned: the next one goes in, or -1. */
+  pushed?: number;
 }
 
 /** Seconds after which the traffic of a group is back in the same position. */
@@ -573,18 +593,22 @@ export function findCrossing(before: Meadow, lanes: readonly Lane[], after: Mead
       if (lane.trap?.kind === 'shades') {
         for (let at = landing; at < time + PLAN_STEP; at += PLAN_CHECK) if ((sun = warmed(lane, x, at, sun, PLAN_CHECK, PLAN_MARGIN)) > lane.trap.hot - PLAN_SUN) return;
       } else sun = 0;
-      const key = node.lane * 1000 + Math.round(x * 10) + Math.ceil(sun * 4) * 1e5;
+      const key = node.lane * 1000 + Math.round(x * 10) + Math.ceil(sun * 4) * 1e5 + (1 + (node.pushed ?? -1)) * 1e7;
       if (!next.has(key)) next.set(key, { ...node, x, sun });
     };
     if (step < cycleSteps) {
       for (const column of starts) {
         const x = planned(lanes[0], column, 'up', time);
         if (x !== null) enter({ lane: 0, x, start: time, column, move: 'up', parent: null, sun: 0 }, time + HOP_TIME);
+        // From the ground, the push takes one step too.
+        else if (isAcross(lanes[0].trap, column)) next.set(-1e6 - column, { lane: -1, x: column, start: time, column, move: 'up', parent: null, sun: 0, pushed: column });
       }
     }
     for (const node of layer) {
       const base = { lane: node.lane, start: node.start, column: node.column, parent: node, sun: node.sun };
-      const forward = planned(lanes[node.lane + 1] ?? after, node.x, 'up', time);
+      const { pushed = -1 } = node;
+      const ahead = lanes[node.lane + 1];
+      const forward = planned(ahead ? (pushed < 0 ? ahead : turned(ahead, pushed, time)) : after, node.x, 'up', time);
       if (forward !== null) {
         if (node.lane + 1 < lanes.length) {
           enter({ ...base, lane: node.lane + 1, x: forward, move: 'up' }, time + HOP_TIME);
@@ -594,6 +618,9 @@ export function findCrossing(before: Meadow, lanes: readonly Lane[], after: Mead
           return { column: node.column, start: node.start, moves };
         }
       }
+      // What one has turned, one goes into.
+      if (pushed >= 0) continue;
+      if (ahead && forward === null && isAcross(ahead.trap, Math.round(node.x))) enter({ ...base, x: node.x, move: 'up', pushed: Math.round(node.x) }, time);
       enter({ ...base, x: node.x, move: 'stay' }, time);
       for (const move of ['left', 'right'] as const) {
         const x = planned(lanes[node.lane], node.x, move, time);
@@ -835,8 +862,10 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
     // A passage that nobody can reach, or that leads nowhere: known at once, without a search that takes time on a phone.
     const passes = (columns: readonly number[], lane: Lane) => !isWalled(lane.trap) || columns.some((column) => !isWall(lane.trap!, column));
     if (!passes(entryColumns(after), lanes[lanes.length - 1]) || !ways.every((columns) => passes(columns, lanes[0]))) continue;
-    // From every part of the row before: whoever lands anywhere can go on.
-    if (starts.every((trail) => findCrossing({ ...before, trail }, lanes, after))) {
+    // From every part of the row before: whoever lands anywhere can go on. With all the turnstiles across, which is enough for every other position: where one is
+    // open, one waits for as long as a push takes.
+    const shut = lanes.map((lane) => (lane.trap?.kind === 'stiles' ? { ...lane, trap: { ...lane.trap, cells: lane.trap.cells.map((cell) => ({ ...cell, across: true })) } } : lane));
+    if (starts.every((trail) => findCrossing({ ...before, trail }, shut, after))) {
       if (debut) world.met++;
       return [...lanes, after];
     }
@@ -918,7 +947,7 @@ export function createWorld(random: () => number, pace: Pace, course: Course = {
     rare: { kite: KITES.first, seed: SEEDS.first, sown: -SEEDS.around },
     met: 0,
     best: 0,
-    tally: { hops: 0, landings: 0, lanterns: 0, cracks: 0, broken: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0, flown: 0 },
+    tally: { hops: 0, landings: 0, lanterns: 0, turns: 0, pushes: 0, cracks: 0, broken: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0, flown: 0 },
     gathered: new Set(),
     end: null,
   };
@@ -931,13 +960,19 @@ export function createWorld(random: () => number, pace: Pace, course: Course = {
 
 // --- Play ---------------------------------------------------------------------------------------------------------
 
-export type HopResult = 'started' | 'queued' | 'blocked' | 'ignored';
+export type HopResult = 'started' | 'queued' | 'pushed' | 'blocked' | 'ignored';
 
 /** A cart is just beside `x`: gone by when `side` is 1, about to arrive when it is -1. */
 function isNear(row: Row, x: number, time: number, side: 1 | -1): boolean {
   if (row.kind !== 'path' || row.belt) return false;
   const cart = cartAt(row, x, time, side > 0 ? NEAR.behind : NEAR.before);
   return cart !== null && (itemX(row, cart, time) - x) * headingOf(row, time) * side > 0;
+}
+
+/** The bits of the course that the player changes are on its rows, as the ice that breaks: what is drawn further on stays the same. */
+function turn(world: World, index: number, x: number): void {
+  world.rows[index] = turned(world.rows[index] as Lane, Math.round(x), world.time);
+  world.tally.turns++;
 }
 
 /** Asks for one hop. While in the air, the latest request is kept for the landing. Under a kite, it steers by one column. */
@@ -952,6 +987,7 @@ export function requestHop(world: World, direction: Direction): HopResult {
   // Its time is over at the landing, not at the step after it: a key held down would find the moment between the two, again and again.
   if (world.giant && (world.giant.leaving || world.giant.left === 0)) return 'ignored';
   if (hog.hop) {
+    hog.again = hog.next === direction;
     hog.next = direction;
     return 'queued';
   }
@@ -961,6 +997,12 @@ export function requestHop(world: World, direction: Direction): HopResult {
   const toX = hopTarget(rowAt(world, toRow), hog.x, direction, world.time);
   if (toX === null) {
     hog.bump = 0;
+    const to = rowAt(world, toRow);
+    if (toRow !== hog.row && to.kind !== 'meadow' && isAcross(to.trap, Math.round(hog.x))) {
+      turn(world, toRow, hog.x);
+      world.tally.pushes++;
+      return 'pushed';
+    }
     return 'blocked';
   }
   hog.bump = null;
@@ -1287,6 +1329,9 @@ export function stepWorld(world: World, dt: number): void {
     if (next && giant.left > 0) requestHop(world, next);
     return;
   }
+  // It turns behind whoever leaves it, by one side or the other.
+  const left = rowAt(world, hop.fromRow);
+  if (hop.toRow !== hop.fromRow && left.kind !== 'meadow' && left.trap?.kind === 'stiles' && left.trap.cells.length > 0) turn(world, hop.fromRow, hop.fromX);
   settle(world, true);
   if (!world.end) {
     if (hop.close) world.tally.nears++;
@@ -1294,9 +1339,10 @@ export function stepWorld(world: World, dt: number): void {
     arrive(world, hop);
   }
   ensureRows(world, hog.row + LOOKAHEAD);
-  const next = hog.next;
+  const { next, again } = hog;
   hog.next = null;
-  if (next && !world.end) requestHop(world, next);
+  hog.again = false;
+  if (next && !world.end && requestHop(world, next) === 'pushed' && again) requestHop(world, next);
 }
 
 /** Cuts the last animation short, once it has been understood. */

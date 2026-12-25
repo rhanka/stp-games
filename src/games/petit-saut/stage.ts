@@ -88,6 +88,8 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
   let ended = false;
   let landed = 9;
   let waited = 0;
+  /** The last bump has turned a turnstile. */
+  let recoils = false;
   let clock = 0;
   let rush = 0;
   let veil = 0;
@@ -164,7 +166,8 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
       place.lift = time === SPRING_TIME ? arc * 1.5 : time === SLIDE_TIME ? arc * 0.12 : heightOf(hero(), t);
       if (!still) moment.air = t;
     } else if (hog.bump !== null && !still) {
-      const nudge = Math.sin((Math.PI * hog.bump) / BUMP_TIME) * 0.14;
+      // Against a turnstile, one is sent back a little.
+      const nudge = recoils ? 0.16 * Math.sin((2 * Math.PI * hog.bump) / BUMP_TIME) : 0.14 * Math.sin((Math.PI * hog.bump) / BUMP_TIME);
       place.x += HEADING[hog.facing][0] * nudge;
       place.row -= HEADING[hog.facing][1] * nudge;
     }
@@ -193,6 +196,8 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
     update(dt) {
       const { hog, tally, end } = world;
       clock += dt;
+      if (tally.pushes !== seen.pushes) recoils = true;
+      else if (hog.bump === null) recoils = false;
       landed += dt;
       waited = hog.hop || world.flight || end || hog.bump !== null ? 0 : waited + dt;
       const forward = hog.hop !== null && hog.facing === 'up';
