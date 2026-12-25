@@ -172,8 +172,8 @@ the ball near the flippers, in the middle and at the far end, on the left, in th
 really holds: a roof is there one share, the worst. With it each table proves that a third of the ball in the open, a tenth under a roof, and a third at `plain`, is 1.8 times brighter or darker than
 each of its floors. The narrowest case is a hair over its limit: 0.101 for a tenth, under a roof at the last step of the tour of the world, at the far end of a wide screen.
 
-A thing of wire carries the seed of the ball without its last five bits (`WIRE`). Under about seven pixels of the canvas in width it goes to the mean of the steel, all of it under three: a mirror
-as thin as that would be a dotted line of black and white, and would shimmer when the camera moves. The ball never has this mark.
+A thing of wire carries the seed of the ball without its last five bits (`WIRE`). A rod is a few pixels wide: there the horizon is as wide as what the mirror turns from one pixel to the next
+(`soft`), so that the rod keeps a light side and a dark side and does not become a dotted line that shimmers when the camera moves. Its lamp goes away. The ball never has this mark.
 
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.

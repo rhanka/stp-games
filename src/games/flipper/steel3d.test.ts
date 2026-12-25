@@ -65,8 +65,8 @@ describe('the ball of steel', () => {
       expect(wire % 32).toBe(0);
     }
     const [lit, plain] = [mirrored(litFragment(QUALITIES.high)), mirrored(PLAIN_FRAGMENT)];
-    expect(lit).toMatch(/float thin = mod\(vOwn\.y, 32\.0\) < 0\.5 \? .*fwidth\(n\)\)\) : 0\.0;/);
-    expect(plain).toMatch(/float thin = dot\(vBack, vBack\) > 2\.0 \? .*fwidth/);
+    expect(lit).toMatch(/if \(mod\(vOwn\.y, 32\.0\) < 0\.5\) \{\nfloat soft = .*fwidth\(rise\)/);
+    expect(plain).toMatch(/if \(dot\(vBack, vBack\) > 2\.0\) \{\nfloat soft = .*fwidth\(rise\)/);
     expect(mirrored(PLAIN_VERTEX)).toContain('mod(own.y, 32.0) < 0.5 ? 2.0 : 1.0');
   });
 });
