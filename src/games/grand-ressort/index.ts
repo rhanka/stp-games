@@ -128,7 +128,7 @@ function create(ctx: GameContext): GameInstance {
   settle();
   const count = (): Chapter => ({ name: texts.gears, count: `${stage.got}/${stage.pieces}` });
   const named = (): Chapter => ({ name: nameOf(road[place]), count: road.length > 1 ? `${place + 1}/${road.length}` : '' });
-  const chapter = signal(kept ? count() : named());
+  const chapter = signal(late ? { name: nameOf(LAST.id), count: road.length > 1 ? `${road.length}/${road.length}` : '' } : kept ? count() : named());
   const status = signal(asked && !kept ? texts.lost : texts.ready);
   // The count is in the capsule at the top: only a help comes over the play, and the news of a round that cannot be read, until the first press.
   const written = signal(!asked || kept !== null);
@@ -159,17 +159,17 @@ function create(ctx: GameContext): GameInstance {
     status.value = nameOf(road[place]);
   };
   /** The round stands still until the last level is there. */
-  let need: { readonly come: () => void; left: number } | null = null;
+  let need: { readonly come: () => void; left: number; here: boolean } | null = null;
+  /** Nothing of the level that stands in for it is shown meanwhile. */
+  const bare = () => late && need !== null;
   const wait = (come: () => void) => {
     const again = need !== null;
-    need = { come, left: AGAIN };
+    need = { come, left: AGAIN, here: false };
     status.value = again ? texts.missing : texts.coming;
     written.value = false;
     (ctx.later?.() ?? Promise.reject(new Error('there is no such file'))).then(() => {
-      if (!need || !LATER.file) return;
-      need = null;
-      written.value = true;
-      come();
+      // The round begins with the next step: never while it is paused.
+      if (need && LATER.file) need.here = true;
     }, () => { status.value = texts.missing; });
   };
   if (late) wait(() => {
@@ -200,7 +200,15 @@ function create(ctx: GameContext): GameInstance {
     },
     update() {
       if (outcome.value) return;
-      if (need) { if (--need.left <= 0) wait(need.come); return; }
+      if (need) {
+        const { come, here } = need;
+        if (here) {
+          need = null;
+          written.value = true;
+          come();
+        } else if (--need.left <= 0) wait(come);
+        return;
+      }
       if (leaving > 0) {
         if (--leaving > 0) return;
         if (place === road.length - 1) {
@@ -252,6 +260,10 @@ function create(ctx: GameContext): GameInstance {
       const pixels = r.pixels ?? 1;
       const { level, state, camera, solid } = stage;
       thumbs.fit(pixels, Math.min(view.width, view.height) * pixels, view.width / 2);
+      if (bare()) {
+        if (!solid) r.clear(INK.plum);
+        return;
+      }
       if (!solid) drawFlat(r, level, state, camera, view);
       // Under the capsule that counts, as its underline. On a wide screen beside the button of the corner, above the play.
       if (shape.wide) drawWound(r, 60 / pixels, 18 / pixels, 110 / pixels, 11 / pixels, state);
@@ -264,7 +276,7 @@ function create(ctx: GameContext): GameInstance {
     },
     render3d: ctx.options.vue === '3d' ? (r3) => {
       top = r3.free.y;
-      stage.solid!.draw(r3, stage.camera, view, view.width / 2, shape.wide ? { x: 0, y: 0, width: view.width, height: view.height } : r3.free);
+      stage.solid!.draw(r3, stage.camera, view, view.width / 2, shape.wide ? { x: 0, y: 0, width: view.width, height: view.height } : r3.free, bare());
     } : undefined,
     dispose() {},
   };

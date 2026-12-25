@@ -21,10 +21,11 @@ function comes(lamp: number, mark: number, pace: Pace, wound: number): boolean {
   const way = explore(level, { feel, from, first: true, step: nearby(level, play), key: boxKey(level) });
   return way.won && replay(level, way.run, { from, step: (state, input) => play(level, state, input) }).won;
 }
-const PIECES = (['calme', 'normal', 'vif'] as const).flatMap((pace) => lamps.map((lamp, i) => ({ pace, part: i + 1, lamp, next: lamps[i + 1] ?? exit })));
-const GEARS = level.marks.flatMap(({ name, x, y }, mark) => (name === 'piece' ? [{ mark, x, y, lamp: lamps.findLast((one) => one < 0 || level.marks[one].x <= x)! }] : []));
+const ALL = ['calme', 'normal', 'vif'] as const;
+const PIECES = ALL.flatMap((pace) => lamps.map((lamp, i) => ({ pace, part: i + 1, lamp, next: lamps[i + 1] ?? exit })));
+const GEARS = level.marks.flatMap(({ name, x, y }, mark) => (name === 'piece' ? ALL.map((pace) => ({ pace, mark, x, y, lamp: lamps.findLast((one) => one < 0 || level.marks[one].x <= x)! })) : []));
 
 export const proveBox = (odd: 0 | 1): void => void describe.runIf(process.env.WHOLE)('the music box', () => {
   it.each(PIECES.filter((_, i) => i % 2 === odd))('piece $part leads to the next lamp from an empty spring at the pace $pace', ({ pace, lamp, next }) => expect(comes(lamp, next, pace, 0)).toBe(true), 60_000);
-  it.each(GEARS.filter((_, i) => i % 2 === odd))('the gear at $x, $y is within reach of the lamp before it', ({ mark, lamp }) => expect(comes(lamp, mark, 'normal', 1)).toBe(true), 60_000);
+  it.each(GEARS.filter((_, i) => i % 2 === odd))('the gear at $x, $y is within reach of the lamp before it at the pace $pace', ({ pace, mark, lamp }) => expect(comes(lamp, mark, pace, 1)).toBe(true), 60_000);
 });

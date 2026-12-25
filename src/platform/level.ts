@@ -136,10 +136,11 @@ export function readLevel(data: LevelData): Level {
   if (starts.length !== 1) wrong.push(`${starts.length} starts`);
   if (!marks.some(({ name }) => name === 'exit')) wrong.push('no exit');
   for (const { kind } of [...(data.things ?? []), ...(data.throwers ?? [])]) if (!data.kinds?.[kind]) wrong.push(`no kind "${kind}"`);
-  (data.movers ?? []).forEach(({ path, turn, strike, every, lean, dome, solid }, i) => {
+  (data.movers ?? []).forEach(({ w, path, turn, strike, every, lean, dome, solid }, i) => {
     if (!(every > 0) || (path && turn) || (path && path.length === 0)) wrong.push(`mover ${i + 1} cannot move in this way`);
     if (strike && (!path || strike.reduce((sum, one) => sum + one, 0) >= 1)) wrong.push(`mover ${i + 1} has no time to come back`);
     if ((lean || dome) && solid) wrong.push(`mover ${i + 1} leans: it cannot be solid`);
+    if (dome && dome < w / 2) wrong.push(`mover ${i + 1} is wider than its dome`);
   });
   if (wrong.length) throw new Error(`${data.id}: ${wrong.join('; ')}`);
   return { ...data, width, height, tiles, belts, start: starts[0], marks: marks.filter(({ name }) => name !== 'start') };

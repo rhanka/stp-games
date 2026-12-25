@@ -100,7 +100,10 @@ function mover(r: Renderer3D, one: Mover, steps: number, i: number, inBox: boole
   }
 }
 
-export interface Scene3D { draw(r: Renderer3D, camera: Camera, view: Window, middle: number, area: Area): void }
+/** Before the file of a level is there: the colour of its wall, and nothing on it. */
+const BARE: SceneLook = { background: INK.plum };
+
+export interface Scene3D { draw(r: Renderer3D, camera: Camera, view: Window, middle: number, area: Area, bare?: boolean): void }
 
 export function createScene3D(level: Level, state: State): Scene3D {
   let rig: CameraRig | null = null;
@@ -112,7 +115,7 @@ export function createScene3D(level: Level, state: State): Scene3D {
   let [turned, at, deep] = [0, state.steps, 0];
   const pose: { -readonly [K in keyof Pose]: Pose[K] } = { run: 0, stride: 0, air: false, rise: 0, key: 0, away: -1 };
   return {
-    draw(r, camera, { height, tile }, middle, area) {
+    draw(r, camera, { height, tile }, middle, area, bare = false) {
       const { hero, steps } = state;
       const still = r.reducedMotion;
       const shape = [area.x, area.y, area.width, area.height, tile].join();
@@ -139,7 +142,8 @@ export function createScene3D(level: Level, state: State): Scene3D {
         const far = Math.hypot(x - hero.x, y - hero.y);
         if ((name === 'exit' || (name === 'lamp' && state.taken[i])) && far < near) { near = far; bulb[0] = x; bulb[1] = y + 1.9; lamp.reach = 8; }
       });
-      r.begin(rig!, look);
+      r.begin(rig!, bare ? BARE : look);
+      if (bare) return;
       const detail = r.level === 'plain' ? 0 : r.level === 'low' ? 1 : 3;
       const later = level.id === LAST.id ? LATER.file : undefined;
       if (later) later.room(r, level, state, camera.x, half, detail); else drawWorkshop(r, level, camera.x, half, detail);
