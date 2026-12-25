@@ -49,6 +49,8 @@ const ROOMS = {
   race: ['degringolade'],
   /** A slope at four hours of the day, its words on dark panels: src/games/poudre-d-escampette/contrast.test.ts measures both. */
   snow: ['poudre-d-escampette'],
+  /** A workshop by night: src/games/grand-ressort/theme.test.ts measures floors, dangers and the toy on what is behind them. */
+  workshop: ['grand-ressort'],
 };
 const boards = inRoom.filter(({ meta }) => ROOMS.boards.includes(meta.id));
 

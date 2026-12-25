@@ -1,5 +1,5 @@
 // Chooses the games that a browser run plays, and splits them between parallel jobs. Run by plan.ts without any dependency.
-import { checkOf, fits, type GameShape, type Language, LANGUAGES, PARALLEL, placesUnits, playSeconds, reportsOf, type Step, STEP_LIMITS, STEPS, sum, type Unit, type View, wallOf } from './cost.ts';
+import { add, checkOf, fits, type GameShape, holds, type Language, LANGUAGES, type Load, NOTHING, PARALLEL, placesUnits, playSeconds, reportsOf, type Step, STEPS, sum, type Unit, type View } from './cost.ts';
 import { gameOf, UNSEEN, type Users } from './graph.ts';
 
 /**
@@ -202,17 +202,14 @@ function deal(units: readonly Unit[], places: number): Unit[][] {
   if (units.length === 0) return [];
   const heaviest = [...units].sort((a, b) => sum(b.tests) - sum(a.tests));
   const share = (count: number) => {
-    // The sum of the tests of each step and the longest one are kept: a large catalogue has thousands of units to deal.
-    const nothing = () => ({ total: 0, longest: 0 });
-    const jobs = Array.from({ length: count }, () => ({ weight: 0, own: [] as Unit[], check: nothing(), ergonomics: nothing(), film: nothing() }));
+    // The load of each step is kept: a large catalogue has thousands of units to deal.
+    const jobs = Array.from({ length: count }, () => ({ weight: 0, own: [] as Unit[], load: { check: NOTHING, ergonomics: NOTHING, film: NOTHING } as Record<Step, Load> }));
     for (const unit of heaviest) {
-      const [weight, longest] = [sum(unit.tests), Math.max(...unit.tests)];
-      const able = jobs.filter((job) => job.own.length === 0 || wallOf(job[unit.step].total + weight, Math.max(job[unit.step].longest, longest)) <= STEP_LIMITS[unit.step]);
+      const able = jobs.filter((job) => job.own.length === 0 || holds(unit.step, add(job.load[unit.step], unit)));
       const lightest = (able.length > 0 ? able : jobs).reduce((least, job) => (job.weight < least.weight ? job : least));
       lightest.own.push(unit);
-      lightest.weight += weight;
-      lightest[unit.step].total += weight;
-      lightest[unit.step].longest = Math.max(lightest[unit.step].longest, longest);
+      lightest.weight += sum(unit.tests);
+      lightest.load[unit.step] = add(lightest.load[unit.step], unit);
     }
     return jobs.map(({ own }) => own);
   };
