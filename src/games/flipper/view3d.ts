@@ -281,13 +281,12 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       const [kx, ky, kz] = mood.key.direction;
       if (size > 0) r.shadow(x - (kx / ky) * shift, high, z - (kz / ky) * shift, radius * size, radius * size);
     };
-    // On planks it goes sooner: they are narrow, and it must not hang over their edge.
-    const near = clamp(1 - foot / (held ? 0.08 : 0.25));
+    // On planks, which are narrow, and on a ride it goes sooner, but for the very end: a ball that leaves its rail keeps the shadow that it had there.
+    const near = clamp(1 - foot / (held ? 0.08 + 0.17 * clamp(1 - (rail!.len - s) / 0.3) : 0.25));
     disc(foot + 0.07, 0, 1.9 * held);
-    disc(0.05, 0, 1.9 * near * (1 - held));
-    // What a ride carries is under its body.
+    disc(0.05, 0, 1.9 * (rail ? clamp(1 - foot / 0.5) * (1 - held) : 1));
     const lies = held ? foot : 0;
-    if (!rail?.ride) disc(lies + 0.045, y - lies, 2.7 * near * (1 - sunk));
+    disc(lies + 0.045, y - lies, 2.7 * near * (1 - sunk));
   }
   function drawBall(r: Renderer3D, q: Ball) {
     const sunk = q.hole ? 0.3 * (calm ? 1 : smooth(((q.hole.part.def.hold ?? 1) - q.wait) / TIME.sink)) : 0;
