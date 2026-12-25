@@ -7,8 +7,8 @@ const felt = hex(0x1f4937);
 const paper = hex(0xf6efdf);
 
 export const SALON = {
-  /** Green baize, the same as under the chess set. `line`: what is sewn in it. `edge`: varnished wood. `slate`: a slab, where a card is kept aside. */
-  table: { felt, line: mix(felt, paper, 0.38), edge: hex(0x4a2413), night: hex(0x050a08), slate: hex(0x3f4851) },
+  /** Green baize, the same as under the chess set. `line`: what is sewn in it, at 3:1 from it at least in every light. `edge`: varnished wood. `slate`: a slab, where a card is kept aside. */
+  table: { felt, line: mix(felt, paper, 0.6), edge: hex(0x4a2413), night: hex(0x050a08), slate: hex(0x3f4851) },
   /** `shaded`: of a card that lies under another one, where it cannot be taken. */
   card: { paper, thread: mix(paper, hex(0xb9a988), 0.26), worn: mix(paper, hex(0x7d6238), 0.72), side: hex(0xe3d8c0), shaded: mix(paper, hex(0x050a08), 0.34) },
   /** One navy blue: the back, the box and the clothes. */
