@@ -147,7 +147,7 @@ jobs:
           # On a pull request, HEAD is its merge with the target branch, which is the first parent. Elsewhere, no comparison: every game.
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
           GAMES: ${{ inputs.games }}
-      # On demand only. Red when the games asked for have no such file.
+      # On demand only. Red when one of the games asked for has no such file.
       - if: inputs.whole
         id: whole
         run: node e2e/whole.ts

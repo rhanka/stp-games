@@ -112,7 +112,7 @@ test('a second pull request with the same commit, and maybe another workflow, re
 });
 
 test.each([
-  '.github/workflows/ci.yml', '.github/workflows/new.yml', 'e2e/selection.ts', 'e2e/proof.ts', 'e2e/games.spec.ts', 'e2e/driver.ts', 'scripts/site.mjs', 'scripts/chromium.sh',
+  '.github/workflows/ci.yml', '.github/workflows/new.yml', 'e2e/selection.ts', 'e2e/proof.ts', 'e2e/whole.ts', 'e2e/games.spec.ts', 'e2e/driver.ts', 'scripts/site.mjs', 'scripts/chromium.sh',
   'playwright.config.ts', 'vite.config.ts', 'tsconfig.json', 'package.json', '.nvmrc', 'unknown',
 ])('a pull request that changes %s does not judge itself', (changed) => {
   expect(proof({}, { changes: [...wanted.changes!, { file: changed }] })).toContain(changed);
