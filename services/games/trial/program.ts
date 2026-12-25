@@ -44,18 +44,19 @@ export async function begin({ file, store }: Volume, wayBack = '', calls: Calls 
     accountsOn(base, changed, signIns) {
       people = createPeople(base, changed, Date.now, signIns);
       const router: Accounts['router'] = { async fetch(request) {
-        if (request.url.endsWith('/session')) { // as in the module: whoever is not known gets a new account
+        const name = `${request.method} ${new URL(request.url).pathname.replace('/api/games/v1/', '')}`;
+        if (name === 'POST session') { // as in the module: whoever is not known gets a new account
           const as = door ? await door.signedIn(request) : (await request.json()).as;
           if (!as) return new Response(null, { status: 401 });
           if (!signIns.onlyKnown() && !people.has(as)) people.addPerson('adult', [5, 5], undefined, as);
           const cookie = people.signIn(as);
           return cookie ? new Response(null, { status: 204, headers: { 'set-cookie': cookie } }) : new Response(null, { status: 404 });
         }
-        if (door && request.url.endsWith('/session/end')) {
-          people.detach(request.headers.get('cookie')!);
+        if (door && name === 'POST session/end') {
+          people.detach(request.headers.get('cookie')!.split('; ')[0]);
           return new Response(null, { status: 204 });
         }
-        if (!request.url.endsWith('/people/erase')) return people.router.fetch(request);
+        if (name !== 'POST people/erase') return people.router.fetch(request);
         try {
           erase(base, (await request.json()).id);
         } catch {
