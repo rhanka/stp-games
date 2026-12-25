@@ -1,3 +1,3 @@
-What changes: Tout Roule ! fills a landscape screen in 3D and 2D, with steering on the left and drift and bonus on the right.
-To see in the browser: Start a race, turn the screen sideways and check the countdown, lap, place and map. Slide between the controls to steer, then turn upright again.
+What changes: Tout Roule ! has a driver in every car, with a helmet in the colours of the car, who turns their head in the bends.
+To see in the browser: Start a race in 3D: the drivers sit in the cars on the starting line and on the podium. In the garage, the car stays empty.
 Saved data: No change to saved choices or results.

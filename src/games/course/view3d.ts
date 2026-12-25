@@ -294,7 +294,7 @@ function drawKart(r3: Renderer3D, p: Palette, kart: Kart, travel: number, steer:
   r3.push();
   r3.rotateY(Math.PI);
   if (square) r3.translate(0, Math.abs(Math.sin(travel * 6)) * 0.09, 0);
-  drawCar(r3, was[kart.pilot], p.pilots[kart.pilot], travel, steer, square);
+  drawCar(r3, was[kart.pilot], p.pilots[kart.pilot], travel, steer, square, true);
   r3.pop();
 }
 
