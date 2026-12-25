@@ -1,5 +1,5 @@
 /**
- * The coasts of the map of the third table, drawn by hand: longitude and latitude of each point, in even degrees, around each land.
+ * The coasts of the map of the third table, drawn by hand: longitude and latitude of each point, in even degrees, around each land, clockwise on a map with the north at the top.
  * `node coasts.mjs` prints them as src/games/flipper/scenes/eighty-days.paint.ts keeps them: the first point, then one letter for each step.
  */
 export const COASTS = [
@@ -16,9 +16,9 @@ export const COASTS = [
   // Australia
   ['d8a3a0', [114, -22, 130, -12, 142, -16, 142, -10, 146, -18, 154, -26, 150, -34, 138, -34, 116, -34]],
   // Great Britain
-  ['b5473a', [-6, 50, 2, 52, -2, 60, -2, 54]],
+  ['b5473a', [-2, 54, -2, 60, 2, 52, -6, 50]],
   // Japan
-  ['b5473a', [130, 32, 136, 34, 142, 36, 146, 44, 142, 46, 140, 40]],
+  ['b5473a', [140, 40, 142, 46, 146, 44, 142, 36, 136, 34, 130, 32]],
   // Madagascar
   ['cf7a45', [44, -20, 50, -12, 48, -24]],
 ];

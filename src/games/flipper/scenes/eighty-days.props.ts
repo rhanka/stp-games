@@ -23,18 +23,20 @@ export function fir(w: Pen, seed: number, snow: Color) {
   }
 }
 
-/** How high the ground is at this depth of a small planet: a wheel of land, its axis towards the player. */
 export const PARTS = 4;
-export const groundOf = (radius: number, half: number, z: number) => radius - 1.3 * Math.abs(z / half) ** 2.6;
+/** Half of the depth of the planet: a wheel of land, 6 high from its axis, which goes towards the player. */
+const HALF = 2.8;
+/** How high its ground is at this depth. */
+export const groundOf = (z: number) => 6 - 1.3 * Math.abs(z / HALF) ** 2.6;
 /** The skin of that planet, a square at a time. `paint`: the ground at a share of the way round, clockwise from the top, and at a depth. `part`: which quarter of it. */
-export function crust(w: Pen, radius: number, half: number, part: number, paint: (share: number, z: number) => void) {
+export function crust(w: Pen, part: number, paint: (share: number, z: number) => void) {
   const [around, rows] = [[96, 7], [56, 5], [40, 3]][w.cut];
   for (let i = (part * around) / PARTS; i < ((part + 1) * around) / PARTS; i++) for (let j = 0; j < rows; j++) {
-    paint((i + 0.5) / around, lerp(-half, half, (j + 0.5) / rows));
+    paint((i + 0.5) / around, lerp(-HALF, HALF, (j + 0.5) / rows));
     const [points, normals]: [number[], number[]] = [[], []];
     for (const [di, dj] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
-      const [a, z] = [((i + di) / around) * TURN, lerp(-half, half, (j + dj) / rows)];
-      const [r, lean] = [groundOf(radius, half, z), (groundOf(radius, half, z - 0.05) - groundOf(radius, half, z + 0.05)) / 0.1];
+      const [a, z] = [((i + di) / around) * TURN, lerp(-HALF, HALF, (j + dj) / rows)];
+      const [r, lean] = [groundOf(z), (groundOf(z - 0.05) - groundOf(z + 0.05)) / 0.1];
       points.push(Math.sin(a) * r, Math.cos(a) * r, z);
       normals.push(Math.sin(a), Math.cos(a), lean);
     }
@@ -63,9 +65,9 @@ export function houses(w: Pen, count: number, seed: number, panes = false) {
 }
 
 /** A dome that swells, then ends in a point. `r`: how wide it is at the most. */
-export const bulb = (w: Pen, x: number, y: number, z: number, r: number, sides = 14) => w.lathe(x, y, z, [[r * 0.86, 0], [r, r * 0.42], [r * 0.9, r * 0.86], [r * 0.52, r * 1.3], [r * 0.16, r * 1.62], [r * 0.05, r * 1.9], [0, r * 2.2]], sides);
+export const bulb = (w: Pen, x: number, y: number, z: number, r: number, sides: number) => w.lathe(x, y, z, [[r * 0.86, 0], [r, r * 0.42], [r * 0.9, r * 0.86], [r * 0.52, r * 1.3], [r * 0.16, r * 1.62], [r * 0.05, r * 1.9], [0, r * 2.2]], sides);
 /** An arch with a point, flat, turned to the player. */
-export const archOf = (half: number, tall: number) => plate([[-half, 0], [half, 0], [half, tall * 0.6], [half * 0.72, tall * 0.8], [0, tall], [-half * 0.72, tall * 0.8], [-half, tall * 0.6]], 0.02, 0);
+export const pointed = () => plate([[-0.2, 0], [0.2, 0], [0.2, 0.42], [0.144, 0.56], [0, 0.7], [-0.144, 0.56], [-0.2, 0.42]], 0.02, 0);
 /** A mountain with snow on its top, one wide at its foot. */
 export function peak(w: Pen, seed: number, snow: Color) {
   w.use('stone', '77879a', seed);
@@ -84,12 +86,12 @@ export function lighthouse(w: Pen, light = false) {
   w.lathe(0, 1.72, 0, [[0.18, 0], [0, 0.2]], 12);
 }
 
-/** The face of a clock with its twelve marks, turned to the player. Its hands are drawn with each frame. */
-export function clockFace(w: Pen, radius: number) {
+/** The face of a clock with its twelve marks, 0.54 from its middle to its edge, turned to the player. Its hands are drawn with each frame. */
+export function clockFace(w: Pen) {
   w.use('matte', 'f6ecd9', 1, 0.25);
-  w.at(0, 0, -0.01, () => w.lathe(0, 0, 0, [[radius, 0], [0, 0.005]], 28), 0, Math.PI / 2);
+  w.at(0, 0, -0.01, () => w.lathe(0, 0, 0, [[0.54, 0], [0, 0.005]], 28), 0, Math.PI / 2);
   w.use('matte', '3a1c14', 1);
-  for (let i = 0; i < 12; i++) w.at(0, 0, 0, () => w.box(0, radius * 0.82, 0, i % 3 ? 0.025 : 0.05, radius * (i % 3 ? 0.15 : 0.26), 0.012, 0), 0, 0, (i * TURN) / 12);
+  for (let i = 0; i < 12; i++) w.at(0, 0, 0, () => w.box(0, 0.4428, 0, i % 3 ? 0.025 : 0.05, i % 3 ? 0.081 : 0.1404, 0.012, 0), 0, 0, (i * TURN) / 12);
 }
 
 /** A cloud cut out of paper. */

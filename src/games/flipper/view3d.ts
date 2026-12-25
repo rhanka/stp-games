@@ -13,9 +13,10 @@ import { createMachine, keepOut, porthole } from './cabinet';
 import { BALLS, BEADS, type Cut, cutOf, dim, hex, Pen, RAD, VEILS } from './kit';
 import { arrowAt, createLamps } from './lamps';
 import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
-import type { Ball, World } from './physics';
+import type { Ball, Rail, World } from './physics';
 import { leftOf, riding, type Round } from './rules';
 import type { Scenery, TableView } from './scenes/types';
+import { CLEAR } from './order3d';
 import { ORIGIN, UNIT, VIEW } from './place';
 import { BALL, steelSeed } from './steel3d';
 
@@ -57,6 +58,9 @@ const BALLS_AT_MOST = 4;
 const LEAP = 2;
 
 const SIDES = [-1, 1] as const;
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
+/** The height where the glass of a lock ends: from there the ball is in the open. */
+const GLASS_END = 0.86;
 
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; color: Color }
 
@@ -236,12 +240,12 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     glint[3] = alpha;
     r.halo(x, y, z, size, glint, flat);
   };
-  /** A light turned to the eye, at its true depth: the renderer brings it nearer by its own size, so it starts that much further. */
+  /** A light turned to the eye, at its true depth: the renderer brings it nearer, so it starts that much further. */
   const spot = (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number) => {
     const { view: v, projection: p } = camera!.views[0];
     const [a, b, c] = [0, 1, 2].map((i) => p[11] * (v[i] * x + v[4 + i] * y + v[8 + i] * z + v[12 + i]));
     const far = c + p[15];
-    const back = size / Math.hypot(a, b, far);
+    const back = Math.min(size, CLEAR) / Math.hypot(a, b, far);
     halo(r, x - back * (v[0] * a + v[1] * b + v[2] * far), y - back * (v[4] * a + v[5] * b + v[6] * far), z - back * (v[8] * a + v[9] * b + v[10] * far), size, color, alpha);
   };
   /** The height of the lowest thing over a place of the floor, or so near that a bubble would touch it. */
@@ -263,15 +267,33 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     r.mesh(mesh, 0, 0, 0, STEEL);
     r.pop();
   }
+  /** How much of the shadow stays on what carries the ball: all of it on planks, in glass and in a hull, nothing on open wire and after the end of the glass. */
+  const kept = ({ part: { id, def }, ride, to, crest }: Rail, s: number, foot: number) =>
+    scene.open?.includes(id) ? 0 : def.solid || ride || to || s < crest ? 1 : clamp(1 - (GLASS_END - foot) / 0.2);
+  /**
+   * The shadow of a ball lies on the first thing under it. A small one says where the ball touches; a larger one, along the light, only comes near the
+   * floor and grows as the ball comes down. From higher up the light has gone all around the ball, and what stands between is not known here: nothing
+   * is drawn through a roof, a wall or the frame. `sunk`: from 0 to 1 while a hole takes the ball.
+   */
+  function drawShadow(r: Renderer3D, { r: radius, rail, s }: Ball, x: number, y: number, z: number, foot: number, sunk: number) {
+    const held = rail ? kept(rail, s, foot) : 0;
+    const disc = (high: number, shift: number, size: number) => {
+      const [kx, ky, kz] = mood.key.direction;
+      if (size > 0) r.shadow(x - (kx / ky) * shift, high, z - (kz / ky) * shift, radius * size, radius * size);
+    };
+    // On planks, which are narrow, and on a ride it goes sooner, but for the very end: a ball that leaves its rail keeps the shadow that it had there.
+    const near = clamp(1 - foot / (held ? 0.08 + 0.17 * clamp(1 - (rail!.len - s) / 0.3) : 0.25));
+    disc(foot + 0.07, 0, 1.9 * held);
+    disc(0.05, 0, 1.9 * (rail ? clamp(1 - foot / 0.5) * (1 - held) : 1));
+    const lies = held ? foot : 0;
+    disc(lies + 0.045, y - lies, 2.7 * near * (1 - sunk));
+  }
   function drawBall(r: Renderer3D, q: Ball) {
     const sunk = q.hole ? 0.3 * (calm ? 1 : smooth(((q.hole.part.def.hold ?? 1) - q.wait) / TIME.sink)) : 0;
     const { x, y: foot, z } = glide(q);
     const y = foot + q.r - sunk;
     sphere(r, x, y, z, q.r);
-    const [kx, ky, kz] = mood.key.direction;
-    // Its shadow says how high it is; on planks, another one says where it touches them.
-    r.shadow(x - (kx / ky) * y, 0.045, z - (kz / ky) * y, q.r * 2.7, q.r * 2.7);
-    r.shadow(x, q.rail ? foot + 0.07 : 0.05, z, q.r * 1.9, q.r * 1.9);
+    drawShadow(r, q, x, y, z, foot, sunk / 0.3);
     if (shine) {
       halo(r, x, q.rail ? foot + 0.08 : 0.06, z, q.r * 2.6, SHEEN, 0.7 * shine, true); // no wider than its shadow: it must not come out beside what hides the ball
     }

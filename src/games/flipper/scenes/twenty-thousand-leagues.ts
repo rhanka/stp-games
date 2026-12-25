@@ -63,8 +63,8 @@ const WHIRL: Place = [-0.5, 9.7];
 const CLAM: Vec3 = [-3.27, 0.02, 5.74];
 const VALVE: Vec3 = [0.88, 1, 1.19];
 const GAUGE: Place = [-0.4, 16.4];
-/** The submarine, bow to the right: the rail of the ride goes along its axis. */
-const SHIP = { x: 0.15, y: 1.95, z: -0.35, turn: -0.27, long: 10, wide: 0.82 } as const;
+/** The submarine, bow to the right: the middle of the ball goes near its axis, 0.36 over the rail of the ride, so that the whole ball stays inside. */
+const SHIP = { x: 0.15, y: 2.3, z: -0.36, turn: -0.285, long: 10, wide: 0.82 } as const;
 
 // ---------------------------------------------------------------------------------------------------------------- floor
 
@@ -347,15 +347,15 @@ function screw(w: Pen) {
   for (let i = 0; i < 4; i++) w.at(0, 0, 0, () => w.at(0, 0.34, 0, () => w.scaled(0.7, 1.25, 0.2, () => w.lump(0, 0, 0, 0.24, 1, 9, 0)), 0.7), 0, (i * Math.PI) / 2);
 }
 
-/** A door of the ship: a drum of steel, wider than the ball, dark inside. It holds the ball whole where a way ends in the hull. `next` is on the way outside. */
+/** A door of the ship: a drum of steel, wider than the ball, dark inside. It holds the ball whole where a way ends in the hull, and its ring stands clear of the plates. `next` is on the way outside. */
 function door(w: Pen, [x, y, z]: Vec3, next: Vec3) {
   w.at(x, y + 0.36, z, () => {
     w.use('steel', dim(STEEL, 0.6), 2);
-    w.lathe(0, 0, 0, [[0, -0.46], [0.5, -0.42], [0.52, 0.36]], 22);
+    w.lathe(0, 0, 0, [[0, -0.46], [0.5, -0.42], [0.52, 0.66]], 22);
     w.use('brass', BRASS, 5);
-    w.lathe(0, 0, 0, [[0.52, 0.34], [0.58, 0.36], [0.58, 0.46], [0.47, 0.46], [0.47, 0.3]], 22);
+    w.lathe(0, 0, 0, [[0.52, 0.64], [0.58, 0.66], [0.58, 0.76], [0.47, 0.76], [0.47, 0.6]], 22);
     w.use('matte', '04090c');
-    w.lathe(0, 0, 0, [[0.48, 0.3], [0, 0.301]], 22);
+    w.lathe(0, 0, 0, [[0.48, 0.6], [0, 0.601]], 22);
   }, Math.atan2(next[0] - x, next[2] - z), Math.PI / 2);
 }
 
@@ -530,7 +530,7 @@ export function twentyThousandLeagues(world: World): Scenery {
   /** The glass of the lock and the light of the surface, made at the first frame that needs them: without the lights of the scene, then with them. */
   const glasses: Mesh[] = [];
   const shafts: Mesh[] = [];
-  const salonLamp = { at: [-0.4, 2, 1.4] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 1.7 };
+  const salonLamp = { at: [-0.4, 2.35, 1.4] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 1.7 };
   const pearlLamp = { at: [-2.95, 0.9, 6.7] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 0.7 };
 
   const show = {
@@ -735,7 +735,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       for (let i = 1; i < 12; i++) r.halo(-1.35 + lerp(1, -1, search) * i * 0.62, SHIP.wide + 0.42 + i * lerp(0.05, 0.1, search), 0.02 * i, 0.55 + i * 0.16, BEAM);
       r.pop();
       WARM[3] = 0.42 * lit * (0.4 + 0.6 * open);
-      r.halo(-0.35, 2.1, 0.5, 4.6, WARM);
+      r.halo(-0.35, 2.45, 0.5, 4.6, WARM);
       for (let i = 0; i < 3; i++) salonLamp.color[i] = [2.4, 1.25, 0.42][i] * lit * (0.25 + 0.75 * open);
 
       // The squid: shapes in the haze behind the ship, then its arms over it, then nothing.

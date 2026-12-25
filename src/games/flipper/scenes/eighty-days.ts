@@ -12,7 +12,7 @@ import { curve, LANE, type World } from '../physics';
 import type { Place } from '../tables/types';
 import { car, CROSSING, day, east, SKIES, stamped, steamer, tips, TRACK, train, way } from './eighty-days.journey';
 import { BRASS, date, DAYS, GLOW, INK, INKS, IVORY, lining, MAP, onRoute, print, printAt, RED, RIM, seal, SNOW } from './eighty-days.paint';
-import { archOf, bulb, clockFace, cloud, crust, fir, groundOf, houses, lighthouse, PARTS, peak, roof, tree } from './eighty-days.props';
+import { bulb, clockFace, cloud, crust, fir, groundOf, houses, lighthouse, PARTS, peak, pointed, roof, tree } from './eighty-days.props';
 import type { Scenery, TableView } from './types';
 
 // ---------------------------------------------------------------------------------------------------------------- light
@@ -43,13 +43,11 @@ const colors = {
 
 // ---------------------------------------------------------------------------------------------------------------- the planet
 
-/** A wheel of land behind the quay. */
-const PLANET = { y: -4.2, z: -5, r: 6, half: 2.8 } as const;
-/** It is made in four parts, and only the two that rise over the quay are drawn. Which one is made now: -1 for all of them. */
+/** The planet, a wheel of land behind the quay, is made in four parts, and only the two that rise over the quay are drawn. Which one is made now: -1 for all of them. */
 let part = -1;
 /** Stands something on the planet, `a` degrees after London. */
 const place = (w: Pen, a: number, z: number, draw: () => void, size = 1) => {
-  if (part < 0 || Math.floor(a / 90 + PARTS) % PARTS === part) w.at(0, 0, 0, () => w.at(0, groundOf(PLANET.r, PLANET.half, z * 0.9) - 0.03, z * 0.9, () => w.scaled(size * 0.86, size * 0.86, size * 0.86, draw)), 0, 0, -a * RAD);
+  if (part < 0 || Math.floor(a / 90 + PARTS) % PARTS === part) w.at(0, 0, 0, () => w.at(0, groundOf(z * 0.9) - 0.03, z * 0.9, () => w.scaled(size * 0.86, size * 0.86, size * 0.86, draw)), 0, 0, -a * RAD);
 };
 
 /** Places around a point, turned to the player. */
@@ -60,7 +58,7 @@ const put = (w: Pen, x: number, y: number, z: number, size: number, draw: () => 
 const LANDSCAPES = ['6d9a55', 'd8a23a', '1f7f8c', 'f4f8fc', '6d9a55'].map(hex);
 function ground(w: Pen) {
   const chance = dice(9);
-  crust(w, PLANET.r, PLANET.half, part, (share, z) => {
+  crust(w, part, (share, z) => {
     const q = share * 4;
     const [from, near] = [Math.floor(q), Math.round(q)];
     // The end of a country, not quite straight; the river of London, then that of India.
@@ -84,7 +82,7 @@ const TOWER = [6.5, -0.3] as const;
 const LIGHTHOUSE = [203, 1.2] as const;
 
 function london(w: Pen) {
-  const [stone, slate, gold] = [hex('d9bd86'), hex('4a4f5c'), hex('d8a23a')];
+  const stone = hex('d9bd86');
   // The clock tower, and the long hall beside it.
   place(w, ...TOWER, () => {
     w.use('stone', stone);
@@ -92,13 +90,13 @@ function london(w: Pen) {
     w.box(0, 2.27, 0, 0.7, 0.6, 0.7, 0);
     w.use('stone', dim(stone, 0.7));
     for (const s of [-0.18, 0.18]) w.box(s, 1, 0.3, 0.1, 1.9, 0.03, 0);
-    w.use('satin', slate);
+    w.use('satin', '4a4f5c');
     w.at(0, 2.6, 0, () => w.lathe(0, 0, 0, [[0.53, 0], [0.3, 0.31], [0.3, 0.5], [0.34, 0.5], [0, 1.15]], 4), Math.PI / 4);
-    w.use('brass', gold);
+    w.use('brass', 'd8a23a');
     for (const s of [-1, 1]) w.cone(s * 0.3, 2.7, 0.31, 0.06, 0.28);
     w.use('stone', stone);
     w.box(-1.5, 0.36, 0, 2.3, 0.7, 0.66, 0);
-    w.use('satin', slate);
+    w.use('satin', '4a4f5c');
     w.at(-1.5, 0, 0, () => roof(w, 1.13, 0.34, 0.36, 0.7));
     w.use('stone', dim(stone, 1.1));
     if (w.cut < 2) for (let i = 0; i < 8; i++) w.lathe(-2.62 + i * 0.32, 0, 0.34, [[0.05, 0], [0.05, 0.8], [0, 1.02]], 4);
@@ -131,7 +129,7 @@ function india(w: Pen) {
       bulb(w, s * 1.69, 2.1, 0.54, 0.15, 10);
     }
     w.use('satin', '2f6a5c');
-    for (const x of [-0.62, 0, 0.62]) w.at(x, 0.28, 0.56, () => w.mesh(archOf(0.2, 0.7)));
+    for (const x of [-0.62, 0, 0.62]) w.at(x, 0.28, 0.56, () => w.mesh(pointed()));
   });
   // A temple of red stone, in steps.
   place(w, 114, 0.2, () => {
@@ -180,7 +178,7 @@ const quarter = (n: number) => (pen: Pen) => {
 // ---------------------------------------------------------------------------------------------------------------- the quay
 
 /** A trunk or a case: straps, corners, labels. */
-function luggage(w: Pen, wide: number, tall: number, deep: number, color: Color, seed: number) {
+function luggage(w: Pen, wide: number, tall: number, deep: number, color: Color | string, seed: number) {
   w.use('satin', color, seed);
   w.box(0, tall / 2, 0, wide, tall, deep, 0.07);
   w.use('satin', STRAP, seed);
@@ -230,7 +228,7 @@ function quay(w: Pen) {
 function around(w: Pen) {
   for (const [x, z] of POSTS.slice(2)) w.at(x, 0, z, () => post(w));
   // Luggage, on both sides of the table: x, y, z, its turn, then its size.
-  const tones = ['2f6a5c', 'a5672f', 'a8322a', 'a5672f', '1f3b5c', '7a4a2c'].map(hex);
+  const tones = ['2f6a5c', 'a5672f', 'a8322a', 'a5672f', NAVY, LEATHER];
   [
     [-7.3, 0, 9.6, 0.25, 2, 1.1], [-7.1, 1.1, 9.5, -0.15, 1.4, 0.56], [-6.75, 0, 12.4, 0.1, 1.3, 0.7], [7.4, 0, 10.6, -0.3, 2.1, 1], [7.2, 0, 13.4, 0.35, 1.4, 0.8], [-9.9, 0, 11.6, 0.6, 2.2, 1.2],
     [10.6, 0, 9, -0.2, 2.3, 1.3], [10.4, 1.3, 9.1, 0.3, 1.5, 0.6]
@@ -279,17 +277,16 @@ function trestle(w: Pen) {
 }
 /** The engine, its chimney ahead: +x is forward. */
 function engine(w: Pen) {
-  const [green, black, gold] = [hex('2f6a5c'), hex('23282c'), hex('e0b86a')];
-  w.use('enamel', black);
+  w.use('enamel', '23282c');
   w.box(0.02, 0.2, 0, 1.13, 0.09, 0.5, 0.02);
-  w.use('enamel', green);
+  w.use('enamel', '2f6a5c');
   w.at(-0.12, 0.45, 0, () => w.lathe(0, 0, 0, [[0.2, 0], [0.2, 0.66], [0, 0.66]], 16), 0, 0, -Math.PI / 2);
   w.box(-0.34, 0.47, 0, 0.36, 0.5, 0.5, 0.03);
-  w.use('enamel', black);
+  w.use('enamel', '23282c');
   w.box(-0.36, 0.77, 0, 0.5, 0.06, 0.6, 0.02);
   w.lathe(0.4, 0.6, 0, [[0.08, 0], [0.075, 0.24], [0.17, 0.42], [0.1, 0.46], [0.09, 0.3]], 12);
   w.at(0.54, 0.45, 0, () => w.lathe(0, 0, 0, [[0.21, 0], [0.21, 0.04], [0, 0.06]], 16), 0, 0, -Math.PI / 2);
-  w.use('brass', gold);
+  w.use('brass', 'e0b86a');
   w.lathe(0.06, 0.63, 0, [[0.12, 0], [0.12, 0.08], [0.08, 0.17], [0, 0.2]], 12);
   // What pushes the snow and the cows aside.
   w.use('enamel', RED);
@@ -385,8 +382,8 @@ function stampOf(n: number) {
   };
 }
 const HIDE = hex('8d8378');
-/** Where the trunk hangs, once the elephant stands at its place. */
-const TRUNK = [-6.6 + 1 * Math.cos(0.75), 5.05 + 1 * Math.sin(0.75)] as const;
+/** Where the trunk hangs: 1 before the elephant, which is turned by 0.75. */
+const TRUNK = [-5.86831, 5.73164] as const;
 /** An elephant of carved wood, its head towards +x; the trunk moves. */
 function elephant(w: Pen) {
   w.use('turned', HIDE);
@@ -555,7 +552,7 @@ export function eightyDays(world: World): Scenery {
   const globe = (r: Renderer3D, round: number, lit: number) => {
     // A player who sits low sees little over the arch: there it is small, and rises from the quay, before the waves.
     const { clear, width, height } = r.free;
-    const [x, y, z, size] = clear && width > height ? SMALL : [0, PLANET.y, PLANET.z, 1];
+    const [x, y, z, size] = clear && width > height ? SMALL : [0, -4.2, -5, 1];
     const put = (show: typeof hand, glow = 0) => stand(r, show, x, y, z, 0, 0, round * 90 * RAD, size, glow);
     for (let i = 0; i < PARTS; i++) if (Math.cos((round * 90 - 90 * i - 45) * RAD) > 0.02) put(planet[i]);
     put(show.lights, 1.1 * lit);
@@ -566,6 +563,7 @@ export function eightyDays(world: World): Scenery {
     mood: MOODS[0], lamps: [quayLamp, nearLamp], trail: hex('ffd38a'), colors,
     moodAt: (view) => MOODS[Math.round(STEPS * way(view))],
     // Not the first two, the lanes: they have no shape.
+    open: ['coast'],
     parts: ['gong', 'porter', ...Object.keys(world.table.parts).slice(2)],
     floor: lining,
     shoulders(w) {
@@ -617,7 +615,7 @@ export function eightyDays(world: World): Scenery {
       put(w, bell.x, 0, bell.z, 1.15, () => gongFrame(w), bell.turn);
       w.at(...CLOCK.at, () => {
         clock(w);
-        w.at(0, 1.66, 0.1, () => clockFace(w, 0.54));
+        w.at(0, 1.66, 0.1, () => clockFace(w));
       }, CLOCK.turn);
       for (const { x, z } of lanterns) {
         w.use('brass', BRASS);
@@ -641,8 +639,7 @@ export function eightyDays(world: World): Scenery {
 
         stars(r, night, time);
         // The sun goes over the planet from the east, at the right, to the west; then the moon rises.
-        const sun = Math.min(round, 2.6);
-        const angle = lerp(28, 152, Math.min(1, sun / 2)) * RAD;
+        const angle = lerp(28, 152, Math.min(1, round / 2)) * RAD;
         SUN[3] = round < 3.2 ? 0.85 * (1 - smooth((round - 2.2) / 0.5)) : 0;
         MOON[3] = night;
         if (SUN[3] > 0) for (const size of [2.2, 3.4, 6.4]) r.halo(Math.cos(angle) * 8.6, 0.6 + Math.sin(angle) * 5.2, -12.6, size, SUN);

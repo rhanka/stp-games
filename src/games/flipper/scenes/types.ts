@@ -56,6 +56,8 @@ export interface Scenery {
   shine?(view: TableView): number;
   /** Under water, the ball leaves bubbles. */
   readonly bubbles?: boolean;
+  /** The rails of open wire: the light passes, and the shadow of the ball falls under them. All the others keep it. */
+  readonly open?: readonly string[];
   readonly lamps: readonly Lamp[];
   readonly trail: Color;
   readonly colors: Colors;
@@ -76,7 +78,7 @@ export interface Scenery {
   readonly far?: { state(view: TableView): number; draw(r: Renderer3D, view: TableView): void };
   /** What moves, at each frame: models by `still`, so that each one costs one call. */
   draw(r: Renderer3D, view: TableView): void;
-  /** The parts that the scene draws itself. The others get the plain shape of their kind. */
+  /** The parts that the scene draws: all those of its table, but the lanes. */
   readonly parts: readonly string[];
   /** The picture in the porthole, for each step of the story. */
   icon(w: Pen, step: number): void;
