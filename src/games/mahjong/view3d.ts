@@ -12,12 +12,12 @@ import type { Color, Renderer, Theme } from '../../gl/types';
 import { bake } from '../../gl3d/bake';
 import { createIsometricCamera } from '../../gl3d/camera';
 import { DAY, EVENING, type Mood } from '../../gl3d/moods';
-import { STUFFS } from '../../gl3d/stuffs';
 import type { Box3, Camera, Lamp, Renderer3D, SceneLook } from '../../gl3d/types';
 import { type Ink, type Mark, outline } from './art';
-import { type Frame, type Look, VIEW } from './board';
+import type { Frame, Look } from './board';
 import type { Spot } from './motion';
 import { type Board, isFree } from './rules';
+import { drawTable3D, drawTableEffects, lampSpot, TABLE_WOOD_COLOR, type TableBounds } from './table3d';
 import {
   BED_Y, engravedPlate, flatBar, flatDisc, flatRing, flatTip, type Level, TILE_DEPTH, TILE_HEIGHT, type TileBodyMeshes, tileBodyMeshesOf, TILE_WIDTH,
 } from './tileMesh';
@@ -36,9 +36,6 @@ const FRAME_X = TILE_WIDTH / 2 - 0.061;
 const FRAME_Z = TILE_DEPTH / 2 - 0.061;
 const FRAME_Y = 0.005;
 const FRAME_H = 0.01;
-/** Felt albedo tuned so DAY_MOOD renders near #24513a with fine woven grain. */
-const FELT_ALBEDO: Color = hex(0x335a46);
-const EVENING_TABLE: Color = mix(STUFFS.felt.color, IVORY.evening.text, 0.28);
 const GROUND_SHADOW: Color = withAlpha(hex(0x1f140a), 0.3);
 const SHADOW_Y_OFFSET = 0.0022;
 const SHADOW_SCALES = [1, 0.6, 0.28] as const;
@@ -54,7 +51,7 @@ const DAY_MOOD: Mood = {
   ...DAY,
   key: { direction: [-0.46, 0.78, 0.42], color: [0.84, 0.8, 0.73], soft: 0.1 },
   shadow: 0,
-  pool: { full: 8, end: 18, rest: 0.85 },
+  pool: { full: 14, end: 28, rest: 0.72 },
   sky: [0.34, 0.34, 0.33],
   bounce: [0.34, 0.27, 0.2],
   rim: { direction: [0.58, 0.36, -0.73], color: [0.22, 0.19, 0.16] },
@@ -62,7 +59,7 @@ const DAY_MOOD: Mood = {
   occlusion: { radius: 0.38, strength: 0 },
   exposure: 0.98,
   saturation: 1.08,
-  vignette: 0.22,
+  vignette: 0.14,
   shine: 0.5,
   backdrop: {
     top: [0.012, 0.04, 0.024],
@@ -72,12 +69,12 @@ const DAY_MOOD: Mood = {
   },
 };
 
-// Evening keeps the warm dark room backdrop while keeping face light balanced so inks hold hue and chroma.
+// Evening keeps warm lamplight over the dark wood table while tile faces hold ivory hue and chroma.
 const EVENING_MOOD: Mood = {
   ...EVENING,
   key: { direction: [-0.46, 0.78, 0.42], color: [0.84, 0.78, 0.68], soft: 0.1 },
   shadow: 0,
-  pool: { full: 8, end: 18, rest: 0.75 },
+  pool: { full: 11, end: 26, rest: 0.58 },
   sky: [0.3, 0.3, 0.31],
   bounce: [0.3, 0.23, 0.17],
   rim: { direction: [0.58, 0.36, -0.73], color: [0.32, 0.26, 0.2] },
@@ -85,21 +82,21 @@ const EVENING_MOOD: Mood = {
   occlusion: { radius: 0.38, strength: 0 },
   exposure: 0.98,
   saturation: 1.12,
-  vignette: 0.32,
+  vignette: 0.24,
   shine: 0.5,
 };
 
-const EVENING_LAMP: Lamp = { at: [-3.2, 2.0, -2.4], color: [0.7, 0.48, 0.24], reach: 4.5 };
-const STAGE: Box3 = { min: [-1.8, -0.15, -1.8], max: [8.8, 3.6, 10.8] };
+const STAGE: Box3 = { min: [-2.6, -0.2, -1.6], max: [9.6, 3.6, 11.6] };
 
 export const LOOK_3D: Look = { depth: DEPTH * Math.sin(PITCH), liftX: LEAN * HEIGHT, liftY: HEIGHT * Math.cos(PITCH) };
 
-/** The camera that draws the faces exactly where `faceAt` says. */
+/** The camera that draws the faces exactly where `faceAt` says, on any box shape. */
 export function createTableCamera(frame: Frame): Camera {
-  const { scale } = frame;
-  const camera = createIsometricCamera(VIEW, {
-    show: { width: VIEW.width / scale, height: 0, depth: 0 },
-    target: [(VIEW.width / 2 - frame.x) / scale, 0, (VIEW.height / 2 - frame.y) / (scale * Math.sin(PITCH))],
+  const { scale, plan } = frame;
+  const size = { width: plan.width, height: plan.height };
+  const camera = createIsometricCamera(size, {
+    show: { width: size.width / scale, height: 0, depth: 0 },
+    target: [(size.width / 2 - frame.x) / scale, 0, (size.height / 2 - frame.y) / (scale * Math.sin(PITCH))],
     yaw: 0,
     pitch: PITCH,
   });
@@ -108,13 +105,7 @@ export function createTableCamera(frame: Frame): Camera {
   return camera;
 }
 
-interface BoardBounds {
-  readonly minX: number;
-  readonly maxX: number;
-  readonly minZ: number;
-  readonly maxZ: number;
-  readonly key: string;
-}
+type BoardBounds = TableBounds;
 
 /** What can be seen of each tile while the position does not change, plus covered sides for clean shadows. */
 interface Sight {
@@ -483,32 +474,6 @@ function drawBodyStill(sub: Renderer3D, meshes: TileBodyMeshes, c: Palette, free
   }
 }
 
-/** Flat green felt mat larger than the board with a thin walnut edge. */
-function drawFeltTable(sub: Renderer3D, bounds: BoardBounds): void {
-  const pad = 0.55;
-  const rail = 0.14;
-  const innerW = bounds.maxX - bounds.minX + 2 * pad;
-  const innerD = bounds.maxZ - bounds.minZ + 2 * pad;
-  const cx = (bounds.minX + bounds.maxX) / 2;
-  const cz = (bounds.minZ + bounds.maxZ) / 2;
-  const feltTop = -0.002;
-  const feltH = 0.04;
-  const railH = 0.08;
-  const railY = 0;
-
-  sub.material('felt', 0);
-  sub.box(cx, feltTop - feltH / 2, cz, innerW, feltH, innerD, FELT_ALBEDO, 0);
-
-  sub.material('polish', 0);
-  const fullW = innerW + 2 * rail;
-  const zOff = (innerD + rail) / 2;
-  const xOff = (innerW + rail) / 2;
-  sub.box(cx, railY, cz - zOff, fullW, railH, rail, STUFFS.walnut.color, 0);
-  sub.box(cx, railY, cz + zOff, fullW, railH, rail, STUFFS.walnut.color, 0);
-  sub.box(cx - xOff, railY, cz, rail, railH, innerD, STUFFS.walnut.color, 0);
-  sub.box(cx + xOff, railY, cz, rail, railH, innerD, STUFFS.walnut.color, 0);
-}
-
 /** Draws one clean, soft, straight warm-brown contact shadow strip from three nested alpha layers. */
 function drawShadowStrip(
   r3: Renderer3D,
@@ -535,10 +500,12 @@ function drawShadowStrip(
 export interface View3D {
   draw(r3: Renderer3D, scene: Scene): void;
   drawOver(r: Renderer, scene: Scene): void;
+  resize(frame: Frame): void;
 }
 
 export function createView3D(frame: Frame): View3D {
-  const camera = createTableCamera(frame);
+  let camera = createTableCamera(frame);
+  let isWide = frame.plan.wide;
   const half = ART_SCALE / 2;
   let theme: Theme | null = null;
   let level: Level | null = null;
@@ -546,6 +513,7 @@ export function createView3D(frame: Frame): View3D {
   let litColors!: Palette;
   let meshes!: TileBodyMeshes;
   let sceneLook!: SceneLook;
+  const eveningLamp: Lamp = { at: [-1.53, 1.38, 5.25], color: [0.95, 0.62, 0.28], reach: 5.2 };
   let stillState = '';
   let haloSelected: Color = [1, 1, 1, 0];
   let haloHinted: Color = [1, 1, 1, 0];
@@ -570,6 +538,10 @@ export function createView3D(frame: Frame): View3D {
   };
 
   return {
+    resize(next) {
+      camera = createTableCamera(next);
+      isWide = next.plan.wide;
+    },
     draw(r3, scene) {
       if (r3.theme !== theme || r3.level !== level) {
         theme = r3.theme;
@@ -581,9 +553,10 @@ export function createView3D(frame: Frame): View3D {
         haloSelected = withAlpha(litColors.spark, 0.28);
         haloHinted = withAlpha(litColors.frames.hinted, 0.22);
         sceneLook = {
-          background: theme.dark ? EVENING_TABLE : STUFFS.felt.color,
+          background: TABLE_WOOD_COLOR,
           mood: theme.dark ? EVENING_MOOD : DAY_MOOD,
-          lamp: theme.dark ? EVENING_LAMP : undefined,
+          lamp: theme.dark ? eveningLamp : undefined,
+          whole: true,
           shadow: GROUND_SHADOW,
           stage: STAGE,
           shadows: shadowTick,
@@ -599,6 +572,8 @@ export function createView3D(frame: Frame): View3D {
         const looked = look(board);
         sight = looked.sight;
         bounds = looked.bounds;
+        const [lx, lz] = lampSpot(bounds);
+        eveningLamp.at = [lx, 1.38, lz];
       }
       if (motion.settled && board.version !== shadowedVersion) {
         shadowedVersion = board.version;
@@ -609,11 +584,12 @@ export function createView3D(frame: Frame): View3D {
       const still = r3.reducedMotion;
       const drawFreeBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, true, plain);
       const drawBlockedBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, false, plain);
-      const drawTable = (sub: Renderer3D) => drawFeltTable(sub, bounds);
+      const drawTable = (sub: Renderer3D) => drawTable3D(sub, bounds, !!theme?.dark, level!, isWide);
 
       r3.begin(camera, sceneLook);
-      // Drawn outside any group so the felt mat stays fixed under the tiles.
-      r3.still('felt-mat', bake, drawTable, `${stillState}:${bounds.key}`);
+      // Drawn outside any group so the table, tray and props stay fixed and baked once.
+      r3.still('mahjong-table', bake, drawTable, `${stillState}:${isWide ? 'w' : 'u'}:${bounds.key}`);
+      drawTableEffects(r3, bounds, !!theme?.dark, level!, isWide, meshes.shadowQuad);
 
       // While a tile comes down, those under it are seen, and it has no shadow on them yet.
       let falling = false;
