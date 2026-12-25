@@ -109,16 +109,18 @@ function grade(text, teaching) {
   return { text, par: answer.length };
 }
 
-if (process.argv[2] === 'write') {
+if (process.argv[2] === 'write' || process.argv[2] === 'daily') {
   const fleet = (seeds, fixed = false) => seeds.map(i => grade(sketch(i, fixed)[0], false));
   const path = [...taught.map(t => grade(t,true)), ...fleet(barges), ...fleet(chains), ...fleet(rocks,true)];
   path.sort((a,b) => a.par-b.par);
   const days = fleet(daily);
-  console.log('// Generated with Node 24 from this directory by node make.mjs write > levels.ts');
+  console.log('// Generated with Node 24 from this directory by node make.mjs write > path.ts and node make.mjs daily > parts/jour.ts');
   for (const [name, list] of [['LEVELS',path],['DAYS',days]]) {
+    if ((name === 'DAYS') !== (process.argv[2] === 'daily')) continue;
     if (list.length !== 60) throw Error(name);
     console.log('export const '+name+': readonly string[] = [');
     for (const {text,par} of list) console.log("  '"+text+'|'+par+"',");
     console.log('];');
+    if (name === 'DAYS') console.log('export default DAYS;');
   }
 }
