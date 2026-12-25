@@ -177,6 +177,23 @@ test('moves that are slow to give do not shorten the round: it has as many of th
   }
 });
 
+test('a move that lasts by itself counts: a round that never ends stops in its time, and the message tells the time really shown', async () => {
+  let clock = 0;
+  const wait = async (milliseconds: number) => void (clock += milliseconds);
+  const round = (told: boolean, pace = 1) => {
+    clock = 0;
+    return playUntilEnd(async () => { await wait(4000 / pace); return told ? 4000 : undefined; }, {
+      hasEnded: async () => false, wait, clock: { played: async () => (clock / 1000) * pace, now: () => clock }, timeout: 60_000, interval: 200,
+    });
+  };
+  await expect(round(true)).rejects.toThrow('No end after 60 s of play, after 15 moves');
+  expect(clock).toBe(63_000);
+  // A browser at half the pace has the same moves.
+  await expect(round(true, 0.5)).rejects.toThrow('No end after 60 s of play, after 15 moves');
+  // Its time not told, the last limit of the clock ends it: 302 s were shown, not the 14 of the intervals.
+  await expect(round(false)).rejects.toThrow('has only shown 302.4 s of play, after 72 moves');
+});
+
 test('gives nothing of a swipe whose start was stopped, even when it moves over the canvas', async () => {
   await expect(touchCanvas(page, async () => {
     send('pointerdown', link);

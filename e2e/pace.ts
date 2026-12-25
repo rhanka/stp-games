@@ -132,17 +132,17 @@ async function bounded<T>(work: Promise<T>, milliseconds: number, failure: () =>
 /**
  * Limits a wait to `most` seconds of play, from now on: a game that goes on past them is broken, however fast the browser is. `last` is the end on the
  * clock, in milliseconds: only a browser that shows almost nothing reaches it. What comes after one of these two ends is too late, even when it is there at
- * the first look that follows. `about` completes the message.
+ * the first look that follows. `about` completes the message, and `shown` gives the seconds that the browser has really shown, when `played` counts fewer of them.
  */
 export function limitPlay(
   { played, now }: GameClock, most: number,
-  { last = now() + LAST_LIMIT, what = 'end', about = () => '' }: { last?: number; what?: string; about?: () => string } = {},
+  { last = now() + LAST_LIMIT, what = 'end', about = () => '', shown = played }: { last?: number; what?: string; about?: () => string; shown?: () => Promise<number> } = {},
 ): Look {
   const from = now();
   const ask = <T>(work: Promise<T>) => bounded(work, Math.min(ANSWER, last - now()), () => `The page has not answered in time: no ${what}${about()}`);
   const stuck = async () => {
-    const shown = await bounded(played(), 1000, () => '').then((seconds) => `has only shown ${seconds.toFixed(1)} s of play`, () => 'does not answer any more');
-    return new Error(`No ${what} before the last limit of the clock, ${LAST_LIMIT / 1000} s: the browser ${shown}${about()}`);
+    const seen = await bounded(shown(), 1000, () => '').then((seconds) => `has only shown ${seconds.toFixed(1)} s of play`, () => 'does not answer any more');
+    return new Error(`No ${what} before the last limit of the clock, ${LAST_LIMIT / 1000} s: the browser ${seen}${about()}`);
   };
   return async (come) => {
     if (now() >= last) throw await stuck();

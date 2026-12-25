@@ -18,9 +18,10 @@ export interface FullRound {
   swipe(direction: Direction): Promise<void>;
   /**
    * Repeats `move` until the round ends, for the scripts that cannot tell which move is the last. Times in milliseconds:
-   * `timeout` is a time of play, which a slow browser does not shorten (see pace.ts), and `interval` a time of the clock.
+   * `timeout` is a time of play, which a slow browser does not shorten (see pace.ts), and `interval` a time of the clock. A move that lasts
+   * by itself returns its milliseconds of play, for them to count.
    */
-  untilEnd(move: (turn: number) => Promise<void>, times: { timeout: number; interval: number }): Promise<void>;
+  untilEnd(move: (turn: number) => Promise<number | void>, times: { timeout: number; interval: number }): Promise<void>;
 }
 
 /** Default export of `src/games/<id>/play.e2e.ts`: plays until the end panel is shown. */

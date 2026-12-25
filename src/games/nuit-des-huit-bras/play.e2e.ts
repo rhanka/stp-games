@@ -4,7 +4,7 @@ import type { PlayFullRound } from '../../../e2e/play';
 import { roundByHand } from './robot';
 import { fr } from './texts';
 
-/** Milliseconds of play. The way to the flame takes about 8 s, and three falls into the sea end the round; a hand that misses begins again. */
+/** Milliseconds of play. The way to the flame takes about 8 s, and three falls into the sea end the round; a hand that misses begins again. The longest of 1,600 simulated rounds took 35 s. */
 const ROUND = 60_000;
 
 /**
@@ -21,13 +21,16 @@ const wait = (page: Page, seconds: number) => page.evaluate(([most, longest]) =>
   });
 }), [seconds, LONGEST_FRAME]);
 
-/** Gives each part of the way for its time, in seconds of the game, not of the clock: on a slow runner the game goes slower. */
+/** Gives each part of the way for its time, in seconds of the game, not of the clock: on a slow runner the game goes slower. Returns that time, in milliseconds. */
 async function follow(page: Page, turnTo: (x: number, y: number) => Promise<void>) {
   const flame = await page.evaluate((text) => (document.body.textContent ?? '').includes(text), fr.teach.light);
+  let asked = 0;
   for (const [x, y, seconds] of roundByHand(flame)) {
     await turnTo(x, y);
     await wait(page, seconds);
+    asked += seconds * 1000;
   }
+  return asked;
 }
 
 const play: PlayFullRound = async ({ choose, start, page, untilEnd }) => {
@@ -36,15 +39,16 @@ const play: PlayFullRound = async ({ choose, start, page, untilEnd }) => {
   const devtools = await page.context().newCDPSession(page);
   await untilEnd(async () => {
     const box = await page.locator('.stage canvas').boundingBox();
-    if (!box) return;
+    if (!box) return 0;
     // One thumb that stays down on the pad born under it.
     const [left, top] = [box.x + box.width * 0.25, box.y + box.height * 0.82];
     const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => {
       await devtools.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: left + x * 36, y: top + y * 36 }] });
     };
     await touch('touchStart');
-    await follow(page, (x, y) => touch('touchMove', x, y));
+    const asked = await follow(page, (x, y) => touch('touchMove', x, y));
     await touch('touchEnd');
+    return asked;
   }, { timeout: ROUND, interval: 200 });
 };
 
@@ -58,8 +62,9 @@ export const byKeyboard: PlayFullRound = async ({ choose, start, page, untilEnd 
       for (const key of keys.filter((one) => !held.includes(one))) await page.keyboard.down(key);
       held = keys;
     };
-    await follow(page, (x, y) => press([...(x ? [x > 0 ? 'ArrowRight' : 'ArrowLeft'] : []), ...(y ? ['ArrowUp'] : [])]));
+    const asked = await follow(page, (x, y) => press([...(x ? [x > 0 ? 'ArrowRight' : 'ArrowLeft'] : []), ...(y ? [y > 0 ? 'ArrowDown' : 'ArrowUp'] : [])]));
     await press([]);
+    return asked;
   }, { timeout: ROUND, interval: 200 });
 };
 

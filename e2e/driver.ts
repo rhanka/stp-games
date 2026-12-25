@@ -507,7 +507,7 @@ export class Driver {
   }
 
   /** Repeats a move until the round ends. */
-  async untilEnd(move: (turn: number) => Promise<void>, times: { timeout: number; interval: number }) {
+  async untilEnd(move: (turn: number) => Promise<number | void>, times: { timeout: number; interval: number }) {
     const clock = await gameClock(this.page);
     await playUntilEnd(move, { ...times, clock, hasEnded: () => this.hasEnded(), wait: (milliseconds) => this.page.waitForTimeout(milliseconds) });
   }

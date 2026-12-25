@@ -13,6 +13,7 @@ import './later';
 import { createRobot, GOOD, roundByHand } from './robot';
 import { read } from './save';
 import { stepWorld, WAVE } from './rules';
+import { ROWS } from './screens';
 import { fr } from './texts';
 import { createScene } from './view3d';
 import { createWorld, type World } from './world';
@@ -177,21 +178,74 @@ it('forgets a press made while the device is measured', () => {
   expect(drawn[0]).toBe(drawn[1]);
 });
 
-it.each([0, 0.05, 0.1, 0.15, 0.2, 0.25])('ends the round that the browser plays in less than 20 s, with a hand up to %f s late', (late) => {
+const sides = (x: number, y: number) => ([['right', x > 0], ['left', x < 0], ['up', y < 0], ['down', y > 0]] as const).filter(([, on]) => on).map(([action]) => action);
+
+// 40 s: the longest of 1,600 simulated rounds took 35 s. It was 20 while the hand only went to the right, and that way could stay on a storey for ever.
+it.each([0, 0.05, 0.1, 0.15, 0.2, 0.25])('ends the round that the browser plays in less than 40 s, with a hand up to %f s late', (late) => {
   const game = start({ vue: '2d' });
   const random = createRandom(7);
   advance(game, 0.1);
   let seconds = 0;
   while (!game.outcome.value && seconds < 120) for (const [x, y, long] of roundByHand(game.hint!.value === fr.teach.light)) {
-    for (const [action, on] of [['right', x > 0], ['left', x < 0], ['up', y < 0]] as const) if (on) game.input({ type: 'action', action, phase: 'down' });
+    for (const action of sides(x, y)) game.input({ type: 'action', action, phase: 'down' });
     const lasts = long + random() * late;
     advance(game, lasts);
     seconds += lasts;
-    for (const action of ['right', 'left', 'up'] as const) game.input({ type: 'action', action, phase: 'up' });
+    for (const action of sides(x, y)) game.input({ type: 'action', action, phase: 'up' });
   }
   console.log('round of the browser', late, seconds);
   expect(game.outcome.value).not.toBeNull();
-  expect(seconds).toBeLessThan(20);
+  expect(seconds).toBeLessThan(40);
+});
+
+/** One turn of the hand of the browser, by the keys, in a world without its page. Returns its steps. */
+function turnOf(world: World, hands: ReturnType<typeof createHands>, random: () => number): number {
+  let steps = 0;
+  for (const [x, y, long] of roundByHand(world.taught && world.keeper.flame)) {
+    for (const action of sides(x, y)) hands.input({ type: 'action', action, phase: 'down' }, 360);
+    for (let i = 0; i < long * 60 && world.lives > 0; i++, steps++) stepWorld(world, hands.ask(world), random);
+    for (const action of sides(x, y)) hands.input({ type: 'action', action, phase: 'up' }, 360);
+  }
+  return steps;
+}
+
+// A wave or a ladder had left the hand on a storey where the right is a wall, and it pushed against it until the test was cut.
+it.each([
+  ['the bottom', 0, 5, 19],
+  ['the ledge of the flame', 0, 6, 15],
+  ['the storey of the first lamp, already lit', 1, 8.5, 11],
+  ['the wall at the end of that storey', 1, 15.5, 11],
+  ['the left of that storey', 1, 1, 11],
+  ['the third storey', 1, 8, 7],
+  ['the wall at the end of the third storey', 1, 15.5, 7],
+] as const)('one turn of the hand with the flame leads to the sea from %s, wherever the waves and the arms are', (_, lit, x, storey) => {
+  for (const wait of [0, 2.3, 4.7, 7.1, 9.9, 13.3]) for (const seed of [1, 2]) {
+    const world = createWorld(0, 'brise');
+    const { keeper, state } = world;
+    const random = createRandom(seed);
+    world.taught = true;
+    world.lit.fill(true, 0, lit);
+    for (let i = 0; i < wait * 60; i++) stepWorld(world, { x: 0 }, random);
+    placeHero(state, x, ROWS - storey);
+    [keeper.flame, world.lives] = [true, 3];
+    stepWorld(world, { x: 0 }, random);
+    expect(keeper.y, 'on its feet there').toBeCloseTo(storey, 3);
+    turnOf(world, createHands(), random);
+    expect(world.lives, `after ${wait} s, chance ${seed}`).toBeLessThan(3);
+  }
+});
+
+it('the hand of the browser ends its round, however long it waits before it begins', () => {
+  // Three of these fifty never ended, those that begin after 2.4, 2.5 and 3.7 s, while the hand only went to the right.
+  for (let seed = 51; seed <= 100; seed++) {
+    const world = createWorld(0, 'brise', 0, 3, 0, seed);
+    const random = createRandom(seed);
+    const hands = createHands();
+    for (let i = 0; i < (0.1 + (seed % 50) / 12.5) * 60; i++) stepWorld(world, { x: 0 }, random);
+    let steps = 0;
+    while (world.lives > 0 && steps < 60 * 60) steps += turnOf(world, hands, random);
+    expect(world.lives, `chance ${seed}`).toBe(0);
+  }
 });
 
 /** Plays a round in 2D with two thumbs, as a good hand does: what it sees is what the flat view is given. */

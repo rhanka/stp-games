@@ -1,6 +1,6 @@
 {
   "round": {
-    "seconds": 22,
-    "from": "run 51711625231: 21.6 s, opening included. It proves that a round ends, lost on the first screen; index.test.ts plays rounds that are won"
+    "seconds": 35,
+    "from": "estimate: 27 s of play for nine rounds of ten in 1,600 simulated ones, and 6 s to open. It proves that a round ends, lost on the first screen; index.test.ts plays rounds that are won"
   }
 }
