@@ -42,7 +42,10 @@ it('starts again from the device of somebody else, with other digits', async () 
   service.open(tablet, 'noe');
   await show(tablet, 'device');
   expect(title()).toBe(texts.itIs(nicknameFrom([1, 1])!));
-  await press(texts.restart);
+  await press(texts.newDigits);
+  expect(says()).toContain(texts.notTheirs(nicknameFrom([1, 1])!));
+  expect(names()).not.toContain('POST session/end');
+  await press(texts.newDigits);
   expect(shown()).toMatch(/^\d{6}$/);
   expect(names()).toContain('POST session/end');
 });
@@ -78,6 +81,17 @@ it.each<Weather>(['503', 'page', 'cut', 'silent'])('says that the service does n
   service.state.weather = 'fine';
   await press(texts.retry);
   expect(shown()).toMatch(/^\d{6}$/);
+});
+
+it.each([429, 404])('tells a child to try again later when too many devices wait: %i', async (status) => {
+  service.state.next.set('POST devices', status);
+  await show(tablet, 'device');
+  expect(alerts()).toEqual([texts.noNewDigits]);
+  expect(buttons()).toEqual([texts.retry]);
+  expect(shown()).toBe('');
+  await press(texts.retry, 2);
+  expect(shown()).toMatch(/^\d{6}$/);
+  expect(names().filter((name) => name === 'POST devices')).toHaveLength(2);
 });
 
 it('gives no digits while play is closed, without a word on whoever holds the device', async () => {

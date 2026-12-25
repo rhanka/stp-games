@@ -76,10 +76,10 @@ const readId = (value: unknown): string | undefined => {
 const readAdults = (value: unknown): readonly string[] | undefined =>
   (Array.isArray(value) ? value.filter((one) => fieldsOf(one).state === 'yes').flatMap((one) => readPerson(one) ?? []).flatMap(({ kind, name }) => (kind === 'adult' && name !== null ? [name] : [])) : undefined);
 
-/** Gives the calls one signal, that ends all of them when the person has waited enough. */
-export async function inTime<T>(ask: (late: AbortSignal) => Promise<T>): Promise<T> {
+/** Gives the calls one signal, that ends all of them when the person has waited enough: `ms`, what is left of it after other calls. */
+export async function inTime<T>(ask: (late: AbortSignal) => Promise<T>, ms = PATIENCE): Promise<T> {
   const late = new AbortController();
-  const timer = setTimeout(() => late.abort(), PATIENCE);
+  const timer = setTimeout(() => late.abort(), ms);
   try {
     return await ask(late.signal);
   } finally {

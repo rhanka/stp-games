@@ -24,6 +24,8 @@ interface PageProps extends FamilyProps { go(view: View): void }
 interface OwnProps extends PageProps { own: Member }
 
 const kindOf = ({ kind }: Person) => texts.kind[kind];
+/** Several buttons of a page have the same word: a screen reader says about whom each one is. */
+const labelOf = (word: string, one: Person, other: Person) => `${word}, ${nameOf(one)}, ${nameOf(other)}`;
 
 /** The agreements to give again. Two people of this family are there once, and nobody who is halfway: `friends` has them. */
 export function toGiveAgain({ people }: Family): { own: Member; other: Person; isInside: boolean }[] {
@@ -98,7 +100,7 @@ function List({ family, isClosed, why, around, go }: PageProps) {
               return (
                 <li key={`${own.id} ${friend.id}`}>
                   <p>{says ? texts.saysYes(nameOf(own), nameOf(friend), kindOf(friend)) : texts.waitsFor(nameOf(own), nameOf(friend))}</p>
-                  <Chip onClick={() => go({ at: 'answer', id: own.id, other: friend.id })}>{says ? texts.answer : texts.see}</Chip>
+                  <Chip label={labelOf(says ? texts.answer : texts.see, own, friend)} onClick={() => go({ at: 'answer', id: own.id, other: friend.id })}>{says ? texts.answer : texts.see}</Chip>
                 </li>
               );
             })}
@@ -108,7 +110,7 @@ function List({ family, isClosed, why, around, go }: PageProps) {
             {wishes.map(({ own, wish }) => (
               <li key={`${own.id} ${wish}`}>
                 <p>{texts.wishes(nameOf(own), wish)}</p>
-                <Chip onClick={() => go({ at: 'friend', id: own.id })}>{texts.answer}</Chip>
+                <Chip label={`${texts.answer}, ${nameOf(own)}, ${wish}`} onClick={() => go({ at: 'friend', id: own.id })}>{texts.answer}</Chip>
               </li>
             ))}
           </ul>
@@ -141,8 +143,8 @@ function Again({ own, other, mayAgree, around, onYes }: { own: Member; other: Pe
     <li>
       <p>{texts.againWith(nameOf(own), nameOf(other), kindOf(other))}</p>
       <Row>
-        {mayAgree && <Chip onClick={onYes}>{texts.yes}</Chip>}
-        <Chip isBusy={isBusy} onClick={() => void act(() => calls.refuse(own.id, other.id), around.look, around.look)}>{isBusy ? texts.wait : texts.no}</Chip>
+        {mayAgree && <Chip label={labelOf(texts.yes, own, other)} onClick={onYes}>{texts.yes}</Chip>}
+        <Chip label={labelOf(texts.no, own, other)} isBusy={isBusy} onClick={() => void act(() => calls.refuse(own.id, other.id), around.look, around.look)}>{isBusy ? texts.wait : texts.no}</Chip>
       </Row>
       <NotStopped why={why} />
     </li>
@@ -170,7 +172,7 @@ function PersonPage({ family, isClosed, why, around, go, own }: OwnProps) {
         </>
       )}
       {own.devices > 0 && (
-        <Sure icon="leave" question={words.sure} yes={words.detach} isBusy={detach.isBusy} onYes={() => void detach.act(() => calls.detach(own.id), () => (isAdult ? around.leave(texts.left) : around.look()), around.look)}>{words.detach}</Sure>
+        <Sure icon="leave" question={words.sure} yes={words.detach} isBusy={detach.isBusy} onYes={() => void detach.act(() => calls.detach(own.id), (_, left) => (isAdult ? around.leave(texts.left) : around.look(_, left)), around.look)}>{words.detach}</Sure>
       )}
       <NotStopped why={detach.why} />
       <Row>
@@ -205,7 +207,7 @@ interface CodeFormProps<T> extends Pick<PageProps, 'family' | 'isClosed' | 'arou
   /** What is wrong before anything is sent. Empty: the page says it already. */
   check?(): string | null;
   ask(digits: string, code: string): Promise<Answer<T>>;
-  then(value: T): unknown;
+  then(value: T, left: number): unknown;
   words?: Partial<Record<Why, string>>;
   yes: string;
   children?: ComponentChildren;
@@ -244,8 +246,8 @@ function AddChild({ go, ...all }: PageProps) {
         {...all}
         check={() => (isTaken(nickname, taken) ? '' : isGuardian ? null : texts.tick)}
         ask={(_, code) => calls.addChild(nickname, code)}
-        then={async (id) => {
-          await all.around.look();
+        then={async (id, left) => {
+          await all.around.look(id, left);
           go({ at: 'open', id });
         }}
         yes={texts.add}
@@ -266,8 +268,8 @@ function OpenDevice({ go, own, ...all }: OwnProps) {
         {...all}
         first={{ label: texts.sixDigits, length: 6 }}
         ask={(digits, code) => calls.attach(own.id, digits, code)}
-        then={async () => {
-          await all.around.look();
+        then={async (_, left) => {
+          await all.around.look(_, left);
           go({ at: 'done', sentence: texts.opened(nameOf(own)) });
         }}
         words={{ no: texts.notOpened }}
@@ -321,8 +323,8 @@ const Type = ({ go, own, ...all }: OwnProps) => (
       {...all}
       first={{ label: texts.sixDigits, length: 6 }}
       ask={(digits, code) => calls.accept(own.id, digits, code)}
-      then={async ({ id }) => {
-        await all.around.look();
+      then={async ({ id }, left) => {
+        await all.around.look(id, left);
         go({ at: 'answer', id: own.id, other: id });
       }}
       words={{ no: texts.notAccepted, later: texts.yesLater }}
@@ -351,8 +353,8 @@ function AnswerPage({ family, isClosed, why, around, go, own, other }: OwnProps 
     <Chip
       icon="close"
       isBusy={refusing.isBusy}
-      onClick={() => void refusing.act(() => calls.refuse(own.id, other), async () => {
-        await around.look();
+      onClick={() => void refusing.act(() => calls.refuse(own.id, other), async (_, left) => {
+        await around.look(_, left);
         go(LIST);
       }, around.look)}
     >
@@ -398,8 +400,8 @@ function Inside({ go, own, other, ...all }: OwnProps & { other: string }) {
       <CodeForm
         {...all}
         ask={(_, code) => calls.agreeInside(own.id, other, code)}
-        then={async () => {
-          await all.around.look();
+        then={async (_, left) => {
+          await all.around.look(_, left);
           go({ at: 'done', sentence: texts.agreed(nameOf(own), name) });
         }}
         words={{ later: texts.yesLater }}
@@ -424,7 +426,8 @@ function Erase({ family, around, go, own }: OwnProps) {
     return around.look();
   }, (cause) => {
     if (cause === 'no') setAsked(false);
-    return around.look();
+    // Without an answer, nobody knows yet whether the family is gone.
+    return around.look(cause, undefined, isAll && cause === 'away' ? texts.eraseUnknown : undefined);
   });
   const title = isAll ? texts.eraseAll : texts.eraseWho(nameOf(own));
   if (isAsked) {

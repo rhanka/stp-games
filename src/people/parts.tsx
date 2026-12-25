@@ -5,7 +5,7 @@ import { locale } from '../core/i18n';
 import { nicknameFrom, type Nickname, words } from '../duo/words';
 import { useSettle } from '../shell/settle';
 import { Icon, type IconName } from '../shell/theme/Icon';
-import type { Answer, Person, Why } from './calls';
+import { type Answer, PATIENCE, type Person, type Why } from './calls';
 import { texts } from './texts';
 
 /** Its title takes the focus, so that a key still pressed answers nothing. Give each page its own `key`. */
@@ -30,7 +30,7 @@ export const Main = ({ children, onClick, isBusy = false, icon }: ButtonProps) =
   <button type={onClick ? 'button' : 'submit'} class="g-play" aria-disabled={isBusy} onClick={onClick}>{icon && <Icon name={icon} />}{isBusy ? texts.wait : children}</button>
 );
 export const Chip = ({ children, onClick, isBusy = false, icon, label, button }: ButtonProps) => (
-  <button ref={button} type="button" class="g-chip" aria-disabled={isBusy} aria-label={label} onClick={onClick}>{icon && <Icon name={icon} />}{children}</button>
+  <button ref={button} type="button" class="g-chip" aria-disabled={isBusy} aria-label={isBusy ? undefined : label} onClick={onClick}>{icon && <Icon name={icon} />}{children}</button>
 );
 export const Row = ({ children }: { children: ComponentChildren }) => <div class="g-people-row">{children}</div>;
 
@@ -40,8 +40,11 @@ export const Trouble = ({ why, words: own = {} }: { why: Why | null; words?: Par
 export interface Acting {
   readonly isBusy: boolean;
   readonly why: Why | null;
-  /** One at a time: a second tap asks nothing. After a yes the button stays shut until `then` is over, so that no later answer can take the place of this yes. */
-  act<T>(ask: () => Promise<Answer<T>>, then: (value: T) => unknown, otherwise?: (why: Why) => unknown): Promise<void>;
+  /**
+   * One at a time: a second tap asks nothing. After a yes the button stays shut until `then` is over, so that no later answer can take the place of this yes.
+   * `left`: milliseconds that the person can still wait.
+   */
+  act<T>(ask: () => Promise<Answer<T>>, then: (value: T, left: number) => unknown, otherwise?: (why: Why) => unknown): Promise<void>;
 }
 
 export function useAct(): Acting {
@@ -55,9 +58,10 @@ export function useAct(): Acting {
       if (busy.current) return;
       busy.current = true;
       setState({ isBusy: true, why: null });
+      const end = Date.now() + PATIENCE;
       const answer = await ask();
       if (!here.current) return;
-      if (answer.ok) await then(answer.value);
+      if (answer.ok) await then(answer.value, Math.max(0, end - Date.now()));
       else otherwise?.(answer.why);
       if (!here.current) return;
       busy.current = false;
@@ -155,7 +159,7 @@ export function NicknameChoice({ value, onValue, taken }: { value: Nickname; onV
 
 /** A form of one page: what is typed stays there after any failure, and a press while it waits does nothing. */
 export const Form = ({ onSend, children }: { onSend(): void; children: ComponentChildren }) => (
-  <form onSubmit={(event) => { event.preventDefault(); onSend(); }}>{children}</form>
+  <form class="g-people-form" onSubmit={(event) => { event.preventDefault(); onSend(); }}>{children}</form>
 );
 
 interface SureProps { children: string; question: string; yes: string; icon?: IconName; label?: string; isBusy: boolean; onYes(): void }

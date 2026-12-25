@@ -1,6 +1,6 @@
 /** What the tests of these screens share: a device of the service in memory, a page, and the presses of a person. */
 import { vi } from 'vitest';
-import { all, click, type FakeElement, installPage, page } from '../shell/testPage';
+import { all, click, type FakeElement, field, installPage, page, type } from '../shell/testPage';
 import type { Screen } from './index';
 import type { Device } from './testService';
 
@@ -68,4 +68,22 @@ export const shown = () => all('p').filter((one) => one.getAttribute('class') ==
 export async function ask(device: Device, name: string, body?: object): Promise<{ status: number; value: any }> {
   const response = await device.fetch(`/api/games/v1/${name}`, body ? { method: 'POST', body: JSON.stringify(body) } : undefined);
   return { status: response.status, value: response.status === 200 ? await response.json() : null };
+}
+
+/** Presses the slab of this person, in the list of the family. */
+export async function openPerson(name: string) {
+  const found = all('button').filter((one) => one.getAttribute('class') === 'g-slab' && one.textContent.startsWith(name));
+  if (found.length !== 1) throw new Error(`${found.length} slabs for "${name}"`);
+  click(found[0]);
+  await pass();
+}
+/** Writes in these fields, by their labels. */
+export async function fill(values: Record<string, string>) {
+  for (const [label, value] of Object.entries(values)) type(label, value);
+  await pass();
+}
+export async function tick(label: string) {
+  field(label).checked = true;
+  field(label).dispatchEvent(new Event('change'));
+  await pass();
 }
