@@ -48,6 +48,7 @@ async function isNo(request: Request, name: string): Promise<boolean> {
 async function hasToWait(request: Request, name: string): Promise<boolean> {
   if (request.method === 'GET' || request.method === 'HEAD' || ALWAYS.has(name)) return false;
   if (await isNo(request, name)) return false;
+  if (new URL(request.url).pathname.startsWith('/auth/')) return false; // the sign-in of cluster-mesh writes nothing in our base, and whoever stops or opens play needs it
   if (name !== 'POST /trial') return true;
   const said = new URLSearchParams(await request.clone().text());
   return !(said.has('secret') || said.has('here')) || said.has('as') || said.has('yes'); // the secret and the sign-in of the stop list write nothing, to open a device does
@@ -65,7 +66,7 @@ const LACKS = 'the bucket lacks the last changes';
 type Cause = typeof LACKS | 'a no is not written' | 'stopped by a person' | 'the volume was lost, two people of GAMES_STOP_LIST have to open it' | 'nobody can stop it';
 
 /** All that a journal can hold: these words, and nothing of a person, an address, a room or a ticket. */
-export type Event = typeof STARTED | 'play open' | `play closed: ${Cause}` | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn' | 'a stop is not kept' | 'a stop is kept' | 'base refused' | 'a no is not kept' | 'too many noes' | 'strange name in the bucket' | `strange name in the bucket: marks/${string}`;
+export type Event = typeof STARTED | 'play open' | `play closed: ${Cause}` | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn' | 'a stop is not kept' | 'a stop is kept' | 'base refused' | 'no start: the list of GAMES_STOP_LIST had people, and has nobody' | 'a no is not kept' | 'too many noes' | 'strange name in the bucket' | `strange name in the bucket: marks/${string}`;
 
 export interface AppInit {
   accounts: Accounts;
@@ -176,16 +177,19 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
     if (isApi && request.method !== 'GET' && !isOurs) return new Response(null, { status: 403 });
     if (!isApi && (name !== 'POST /trial' || !isOurs)) return rest ? rest(request) : new Response(null, { status: 404 });
     if (stops && (name === STOP || name === OPEN || name === STATE)) { // the accounts of the games have no part in it
+      /** How play is, from where everything asks it: a person of the list never reads « open » while nobody can play. */
+      const state = () => ({ stopped: !mayPlay(), cause: cause(), ...stops.state() });
       const me = await stops.here(request);
       if (!me?.id) return new Response(null, { status: 401 });
-      if (name === STATE) return Response.json(me.listed ? { ...me, ...stops.state(), acts: stops.acts(), told: stops.told } : { id: me.id, listed: false });
+      if (name === STATE) return Response.json(me.listed ? { id: me.id, listed: true, ...state(), acts: stops.actsFor(me.id), told: stops.told } : { id: me.id, listed: false });
       if (!me.listed) return new Response(null, { status: 404 });
       if (!mayStop(me.id)) return new Response(null, { status: 429 });
       const given = (await request.json().catch(() => null) as { why?: unknown } | null)?.why;
       const why = WHY.find((one) => one === given) ?? 'unsaid'; // a stop never waits for a reason
       if (name === STOP) await stops.stop(me.id, why);
-      const status = name === STOP ? (stops.state().kept ? 200 : 503) : { open: 200, waits: 202, failed: 503 }[await stops.open(me.id, why)];
-      return Response.json(stops.state(), { status });
+      const said = name === STOP ? null : await stops.open(me.id, why);
+      const isDone = said === null ? stops.state().kept : said === 'open' && mayPlay(); // open for its part, and closed by another cause
+      return Response.json(state(), { status: isDone ? 200 : said === 'waits' ? 202 : 503 });
     }
     let who: ReturnType<Accounts['who']>;
     try {

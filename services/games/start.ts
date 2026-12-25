@@ -77,7 +77,10 @@ export async function start({ file, wayBack, store, accountsOn, withdrawAll, era
       } });
   } catch (error) {
     opened.close();
-    if (error instanceof NoList) throw error;
+    if (error instanceof NoList) {
+      tell('no start: the list of GAMES_STOP_LIST had people, and has nobody');
+      throw new BaseRefused(error.message, { cause: error });
+    }
     return refuse(error);
   }
   stops.begin();

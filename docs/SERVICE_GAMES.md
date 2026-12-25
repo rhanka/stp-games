@@ -73,6 +73,7 @@ After **any** return of this volume to an older state: see « The volume comes b
 | … `the bucket lacks the last changes` | look at the bucket and its key |
 | … `a no is not written` | see « The volume takes no write » |
 | … `stopped by a person` | it stays so after a start, until two people open it |
+| `no start: the list of GAMES_STOP_LIST had people, and has nobody` | no start. Put the last list back, see « The list is gone » |
 | … `nobody can stop it` | the list has less than two people, or its file cannot be read |
 | `a stop is not kept`, `a stop is kept` | a person has stopped play, and the base or the bucket has not taken it yet. The second line comes once both have it |
 | `stopped` | an ordinary stop is over |
@@ -82,7 +83,7 @@ After **any** return of this volume to an older state: see « The volume comes b
 | `base refused` | no start: see « The bucket » |
 | `a no is not kept` | see « The volume takes no write » |
 | `strange name in the bucket` | at a start, `marks/erased/` has a name that is not an id: a console has written the folder itself, for instance. It is left alone, and the others are read. Take it away when you can |
-| `strange name in the bucket: marks/play/…` | this name is not of the service, and play is closed at each start until the operator takes it away, with their own key |
+| `strange name in the bucket: marks/play/…` | this name is not of the service (what looks like an id is cut after six signs), and play is closed at each start until the operator takes it away, with their own key |
 | `play closed: the volume was lost, two people of GAMES_STOP_LIST have to open it` | the base comes from a copy. Look first at « The volume is lost », then two people of the list sign in and open play |
 | `too many noes` | one device has said more noes than its limit: those were refused with `429`. Once a minute at most |
 
@@ -120,21 +121,26 @@ One exception: the made-up people have tables of their own, and the real account
 ## One person stops play, two open it again
 
 1. The operator keeps a list: a file, `GAMES_STOP_LIST`, one id a line, 43 signs each. An id is the one of a central account, and says nothing of anyone. No family is needed here. It is read again at each question.
-2. One of them alone stops play for everybody: a **new sign-in**, a minute old at most, then one tap, `POST /api/games/stop`, on a phone for instance. The device of a family proves nothing here, and somebody else gets `404`.
+2. One of them alone stops play for everybody: a **new sign-in**, a minute old at most, then one tap, `POST /api/games/stop`, on a phone for instance. The device of a family proves nothing here (`401`), and somebody else gets `404`.
 3. In this order: nobody comes in any more, every open round ends (`4000`), `closed` is written in the base, then as a file of `marks/play/` in the bucket, and only then the answer (`200`) says that it is kept.
 4. If one of the two does not take it within five seconds, the answer is `503`: stopped, and **not kept yet**. Play stays closed, and the service tries again every five seconds. The mark is also written beside the base, in `families.sqlite.sure`, which a full volume still takes.
 5. Each start reads these three places before play opens. If one of them says `closed`, play is closed, and the service writes it again where it is missing. In the bucket the highest number counts, and `closed` when two files have the same one: a write that a slow bucket takes long after has a lower one, and changes nothing. A name in `marks/play/` that is not of the service closes too, and the journal says which one the operator has to take away. A list that does not come, or not to its end, is asked again, and play waits.
 6. `POST /api/games/open`, ten minutes apart at most, by two different people who are both on the list at that moment. Whoever closed may be one of them. The first yes is in memory alone: a new stop, or a start of the program, forgets it.
 7. Then `open` is written in the bucket first, and in the base last, in one go with its trace. Whatever fails or is cut in between, play stays closed. An opening that the bucket has not confirmed is none, and can still arrive: the service first puts a `closed` of a higher number, confirmed, before it takes another yes (`503` until then).
 8. Each act leaves a line in the base for a year (`GAMES_TRACE_DAYS`), then the service erases it by itself: the id, the time, the act, and a reason of a closed list (`trial`, `fault`, `safety`, `attack`, `maintenance`, `mistake`, `repaired`, `unsaid`). Nothing of it in the journal or in `marks/`, which name nobody.
-9. While play is stopped, a no, an erasure and the end of a device pass. Every other write waits, but for one: an adult who has an account already signs in, to refuse or to erase, and reads that play at a distance is closed. Only once the stop is written, the erased are erased again, and no no waits. Whoever has no account, was erased, or is a child reads one same answer (`404`), and nobody is made. It opens no round and gives no agreement. The base has a line of it, which leaves with the person when they are erased.
-10. `GET /api/games/stop` gives whoever has just signed in their own id, to send to the operator who writes the list. To a person of the list it also says whether play is stopped, whether that is kept, whether a first yes waits, and the last acts.
+9. While play is stopped, a no, an erasure and the end of a device pass. So does the sign-in of cluster-mesh, `/auth/…`: without it nobody could open. Every other write waits, but for one: an adult who has an account already signs in, to refuse or to erase, and reads that play at a distance is closed. Only once the stop is written, the erased are erased again, and no no waits. Whoever has no account, was erased, or is a child reads one same answer (`404`), and nobody is made. It opens no round and gives no agreement. The base has a line of it, which leaves with the person when they are erased.
+10. `GET /api/games/stop` gives whoever has just signed in their own id, to send to the operator who writes the list. To a person of the list it also says whether play is closed (`stopped`) and why (`cause`, the words of the journal), whatever closes it; whether a stop is kept, whether a first yes waits, and the last acts, as « you » or somebody else. Nobody reads the id of another person here, or whether the list has them, and no cache or journal keeps the answer. The device of a child, or of an adult who has not just signed in, reads nothing (`401`).
 
 **What the page says** to whoever acts, or signs in while play is stopped (`told` in `stops.ts`): « What you do here is kept for 365 days: your id, the time, what you did and why. Then it is erased. » « Ce que vous faites ici est gardé 365 jours : votre identifiant, l’heure, ce que vous avez fait et pourquoi. C’est effacé ensuite. »
+
+**Before an id goes on the list, check the person** by voice, or by another way than the one that brought the id. 43 signs in a message do not prove who sends them, and whoever has two ids on the list opens play alone.
 
 **The list.** Two different ids at least, or the program does not start, and names the variable, never what is in the file. Before the first two people have an id, the file has the one word `nobody`: play at a distance then stays closed
 (`play closed: nobody can stop it`), and this word is refused once a list has been there. When the list has less than two people while the service runs, or cannot be read, play closes, and opens again by itself with a right list.
 One line for each human: nothing here sees that two accounts are one person. Take two people of **two homes**, who do not leave their phones with the same child: a Google session that is open on a phone can sign in again without a password.
+
+**The list is gone.** Keep a copy of the file where the operator keeps the settings, never in a repository. Once a list has been there, the word `nobody` does not start the program any more. Put the last list back, even when one of its people has left: play then opens or stays closed as it was, and the others can still stop it.
+Without any copy of it: two lines of 43 signs that belong to nobody (`openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`, twice) start the program. Play can then open, and **nobody can stop it from a phone**: do it with somebody ready at `kubectl scale`, have two people sign in at once, and write their ids over these two lines.
 
 **`a stop is not kept` in the journal, without `a stop is kept` after it**: do not start the program again. Put the bucket or the volume right, or leave the service at zero (`kubectl scale`). If none of the three places has taken the stop and the program ends, the next start does not know of it.
 
@@ -142,7 +148,7 @@ One line for each human: nothing here sees that two accounts are one person. Tak
 A volume that is made again after the first start, even before anybody has played, is a lost one: the first start has put a copy in the bucket.
 Families read « The game is closed for a check. » « Le jeu est fermé pour vérification. », and nothing of the cause.
 
-**Nobody of the list can sign in any more** (a lost account, people who have left): the way out is the list, and nothing opens without two people. Two other people sign in and look at `GET /api/games/stop`, which gives each one their own id, also while play is closed. They send it to the operator, who writes both ids in `GAMES_STOP_LIST`. It is read again at once, without a start, and
+**Nobody of the list can sign in any more** (a lost account, people who have left): the way out is the list, and nothing opens without two people. Two other people sign in and look at `GET /api/games/stop`, which gives each one their own id, also while play is closed. They send it to the operator, who checks each person by voice or by another way, then writes both ids in `GAMES_STOP_LIST`. It is read again at once, without a start, and
 these two open. They need a central account, not an account of the games: no copy, erasure or stop changes that, and nobody is made in the base. When the sign-in server itself is away, nobody opens before it is back.
 
 An older state of the volume that is put back **by hand** can hide such a stop as well. Follow « The volume comes back from an older state »: without the base, the service is in the case above.
@@ -153,7 +159,8 @@ An older state of the volume that is put back **by hand** can hide such a stop a
 **An archive from before this one does not know the mark, and opens play again.** From the first real family on, the oldest version allowed is the first one that has this chapter. A service that does not answer cannot be stopped this way: k8s stops it. So does it when the sign-in server is away.
 A copy of the base that was made while play was stopped comes back closed, even if play has been open since: two people open it.
 
-What proves it: `services/games/stops.test.ts`, on each push, with a kill at each place in between. **Made up until the accounts of cluster-mesh are here**: the sign-in and the list (`services/games/trial/list.ts`), where `kay` and `sam` stop play on `/trial`. Not tried: the real sign-in server, a phone, the cluster. Expected on Monday 28 December.
+What proves it: `services/games/stops.test.ts`, on each push, with a kill at each place in between. **Made up until the accounts of cluster-mesh are here**: the sign-in and the list (`services/games/trial/list.ts`), where `kay` and `sam` stop play on `/trial`. Not tried: the real sign-in server, a phone, the cluster.
+**Not built: the plug on the rooms of cluster-mesh.** Today each message asks for a good check of the agreement less than six seconds old. The real rooms cannot ask it: there, once a program that was held goes on and the accounts fail, the round has to end at once. Until then the rooms are ours. Expected on Monday 28 December.
 In the trial, with the cookie of `Sign in as kay`, less than a minute old:
 
 ```
@@ -204,7 +211,7 @@ made-up people and its copies in any case (`base refused`), even with a new word
 2. A new, empty volume on `/data`, a new, empty bucket, and a key for this bucket alone. The key of the trial is withdrawn.
 3. Put the archive with the real accounts in place, with its own command and settings, after a look at its SHA-256. `GAMES_STOP_LIST` has the one word `nobody`.
 4. Start. The journal says `started`, then `play closed: nobody can stop it`, without `every yes withdrawn` and without `base refused`, and `/healthz` answers `200`. There is nobody and no agreement.
-5. Two people at least sign in, read their id, and send it to the operator, who writes the list. The journal says `play open` at the next question, or at the next start.
+5. Two people at least sign in, read their id, and send it to the operator, who checks each person by voice or by another way, then writes the list. The journal says `play open` at the next question, or at the next start.
 
 If step 4 says one of the two other lines, something of before was still there: stop, and look at which volume and which bucket the service has.
 The refusals and the start with the marks alone are tested on each push. These steps were not tried yet on a cluster.

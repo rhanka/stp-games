@@ -53,6 +53,26 @@ it('gives 1001 names, and nothing at all when a page is missing or cut', async (
   }
 });
 
+it('finds the last stop on the last of many pages, and gives no list when a later page is cut', async () => {
+  const { endpoint, held } = await bucket();
+  const nameOf = (at: number, state: string) => `marks/play/${String(at).padStart(13, '0')}.${state}`;
+  for (let at = 1; at <= 1100; at++) held.set(nameOf(at, 'open'), Buffer.alloc(0));
+  held.set(nameOf(1101, 'closed'), Buffer.alloc(0));
+  expect((await bucketStore({ ...EXAMPLE, endpoint, bucket: 'games' }).list()).at(-1)).toBe(nameOf(1101, 'closed'));
+  const first = `<ListBucketResult><IsTruncated>true</IsTruncated><Contents><Key>${nameOf(1, 'open')}</Key></Contents><NextContinuationToken>2</NextContinuationToken></ListBucketResult>`;
+  const second = `<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>${nameOf(2, 'closed')}</Key></Contents></ListBucketResult>`;
+  let page = second;
+  const cut = createServer(({ url }, response) => response.end(url!.includes('continuation') ? page : first)).listen(0, '127.0.0.1');
+  stops.push(() => cut.close());
+  await once(cut, 'listening');
+  const store = bucketStore({ ...EXAMPLE, endpoint: `http://127.0.0.1:${(cut.address() as AddressInfo).port}`, bucket: 'games' });
+  expect(await store.list()).toEqual([nameOf(1, 'open'), nameOf(2, 'closed')]);
+  for (const wrong of [second.slice(0, 70), second.slice(0, -5), second.replace(/<IsTruncated>.*<.IsTruncated>/, ''), '']) {
+    page = wrong;
+    await expect(store.list(), wrong).rejects.toThrow('Not the list of a store');
+  }
+});
+
 it('takes no refusal, and no other page, for an answer', async () => {
   const { endpoint } = await bucket();
   const store = bucketStore({ ...EXAMPLE, endpoint, bucket: 'games' });

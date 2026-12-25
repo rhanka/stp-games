@@ -1,5 +1,5 @@
 // What the operator says at the start, in the environment: docs/SERVICE_GAMES.md. An error gives the name of a variable, never its value.
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Store } from './copies';
 import { bucketStore } from './s3';
@@ -9,8 +9,10 @@ import { TRACE } from './stops';
  * The list of those who can stop play: a file of the operator, one id a line, 43 signs each. It is read again at each question. A file that is wrong stops the start; later, it has nobody,
  * and play at a distance is closed until it is right. `nobody`, alone: before the first two people have an id.
  */
+const LONGEST = 10_000; // bytes: more than two hundred ids. It is read at each question
 export function listIn(file: string): () => readonly string[] {
   const read = (): readonly string[] => {
+    if (statSync(file).size > LONGEST) throw new Error('Not a list');
     const lines = readFileSync(file, 'utf8').split('\n').map((line) => line.trim()).filter(Boolean);
     if (lines.join() === 'nobody') return [];
     const ids = [...new Set(lines)];

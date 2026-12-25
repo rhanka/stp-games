@@ -1,7 +1,7 @@
 // One person of a short list stops play for everybody, two of them open it again: docs/SERVICE_GAMES.md. It never says that a stop is kept before the base and the store both have it.
 import type { DatabaseSync } from 'node:sqlite';
 import type { Clock } from '../../src/core/net/wire';
-import { AGAIN, ANSWER, inTime, type Store } from './copies';
+import { AGAIN, ANSWER, inTime, shown, type Store } from './copies';
 
 /**
  * An empty file for each stop and each opening: the highest number says how it is, and of two files with the same number `closed` counts. A write that was given up, and arrives long after,
@@ -117,15 +117,19 @@ export function createStops({ base, store, clock, beside, list, listed, trace, w
     } catch { /* tomorrow */ }
     cancelOld = clock.after(DAY, dropOld);
   };
+  const putAs = (state: string) => inTime(clock, store.put(`${PLAY}${String(highest).padStart(13, '0')}.${state}`, new Uint8Array()));
+  let closedAt = 0;
   const putMark = async (state: string) => {
+    if (state === CLOSED && closedAt > 0 && closedAt === highest) return putAs(state); // the last one that was tried, again: not one more file every five seconds
     highest = Math.max(clock.now(), highest + 1);
+    if (state === CLOSED) closedAt = highest;
     try { // before it leaves: the next start has to go above it, also when the store takes it only then
       base.exec(`BEGIN IMMEDIATE; DELETE FROM tried; INSERT INTO tried VALUES (${highest}); COMMIT`);
     } catch (error) {
       if (base.isTransaction) base.exec('ROLLBACK');
       if (state === OPEN) throw error;
     }
-    return inTime(clock, store.put(`${PLAY}${String(highest).padStart(13, '0')}.${state}`, new Uint8Array()));
+    return putAs(state);
   };
 
   /** Writes the stop where it is still missing, until the base and the store have it. */
@@ -163,7 +167,7 @@ export function createStops({ base, store, clock, beside, list, listed, trace, w
     return line;
   };
   const firstNow = () => (first && clock.now() >= first.at && clock.now() - first.at < TOGETHER ? first : null);
-  const state = () => ({ stopped: isStopped, kept: isStopped && isKept, waits: isStopped && firstNow() !== null });
+  const state = () => ({ kept: isStopped && isKept, waits: isStopped && firstNow() !== null });
 
   return {
     /** Once the copies have begun. */
@@ -174,9 +178,10 @@ export function createStops({ base, store, clock, beside, list, listed, trace, w
     cause: () => (isStopped ? isLost ? 'the volume was lost, two people of GAMES_STOP_LIST have to open it' as const : 'stopped by a person' as const : listed().length < 2 ? 'nobody can stop it' as const : null),
     /** Nothing of a stop is still to be written. */
     isWritten: () => isRead && (!isStopped || isKept),
+    /** Of a stop by a person: whether play is open is said by the service, which knows the other causes. */
     state,
-    /** The last ones. The sign-ins of the parents are not shown. */
-    acts: () => base.prepare("SELECT at, who, act, why FROM act WHERE act <> 'sign-in' ORDER BY rowid DESC LIMIT ?").all(SHOWN),
+    /** The last ones, for this person of the list. Nobody reads the id of somebody else: the operator has the base for that. The sign-ins of the parents are not shown. */
+    actsFor: (id: string) => base.prepare("SELECT at, who = ? AS you, act, why FROM act WHERE act <> 'sign-in' ORDER BY rowid DESC LIMIT ?").all(id, SHOWN).map((one) => ({ ...one, you: one.you === 1 })),
     /** An adult of the games who comes in meanwhile, in the transaction of the accounts. This id has 16 signs, and is never one of the list. */
     noteSignIn: (person: string) => void base.prepare("INSERT INTO act VALUES (?, ?, 'sign-in', 'unsaid')").run(clock.now(), person),
 
@@ -185,7 +190,7 @@ export function createStops({ base, store, clock, beside, list, listed, trace, w
       if (isRead) return;
       const marks = names.filter((name) => name.startsWith(PLAY) && name !== PLAY);
       const strange = marks.filter((name) => !NAME.test(name));
-      for (const name of strange) tell(`strange name in the bucket: ${encodeURI(name) as typeof PLAY}`); // one line, and the one to take away
+      for (const name of strange) tell(`strange name in the bucket: ${shown(name) as typeof PLAY}`); // one line, and the one to take away
       const seen = marks.flatMap((name) => { const one = NAME.exec(name); return one ? [{ number: Number(one[1]), state: one[2] }] : []; });
       const top = Math.max(0, ...seen.map(({ number }) => number));
       const isClosed = strange.length > 0 || seen.some(({ number, state }) => number === top && state !== OPEN);
@@ -219,7 +224,11 @@ export function createStops({ base, store, clock, beside, list, listed, trace, w
       if (!isRead || !isKept) return 'failed'; // the stop first, above every opening that was tried: one of those can still arrive
       const one = firstNow();
       if (!one || !list.areTwo(one.id, who)) {
-        write(null, [{ at: clock.now(), who, act: 'first yes', why }]);
+        try {
+          write(null, [{ at: clock.now(), who, act: 'first yes', why }]);
+        } catch {
+          return 'failed'; // no act without its trace: the first yes does not count
+        }
         noteWritten();
         first = { id: who, at: clock.now() };
         return 'waits';

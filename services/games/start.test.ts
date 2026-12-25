@@ -48,7 +48,7 @@ it('holds a round with the rules as they are built', async () => {
     await vi.waitFor(() => expect(seats.map((seat) => seat.table.value!.round.moves)).toEqual([[3], [3]]), 5000);
     // One person who can stop play does it: both devices read the ordinary end.
     const stop = await fetch(`http://${base}/api/games/stop`, { method: 'POST', headers: { origin, cookie: LIST.list.signIn('kay') } });
-    expect([stop.status, await stop.json(), service.rounds.count().rounds]).toEqual([200, { stopped: true, kept: true, waits: false }, 0]);
+    expect([stop.status, await stop.json(), service.rounds.count().rounds]).toEqual([200, { stopped: true, cause: 'stopped by a person', kept: true, waits: false }, 0]);
     await vi.waitFor(() => expect(seats.map((seat) => seat.closing.value)).toEqual(['over', 'over']), 5000);
   } finally {
     await service.stop();

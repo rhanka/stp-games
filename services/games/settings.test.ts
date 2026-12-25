@@ -33,7 +33,7 @@ it('listens to this machine alone when it is told to be here, whatever the varia
 
 it('reads the list of those who can stop play at each question, and says nothing of what is in it', () => {
   const file = join(folder, 'other');
-  const wrong = ['', ONE, `${ONE}\n${ONE}`, `${ONE}\nsomebody@mail.test`, `${ONE},${TWO}`, `nobody\n${ONE}\n${TWO}`, `${ONE}\n${TWO}x`];
+  const wrong = ['', ONE, `${ONE}\n${ONE}`, `${ONE}\nsomebody@mail.test`, `${ONE},${TWO}`, `nobody\n${ONE}\n${TWO}`, `${ONE}\n${TWO}x`, `${ONE}\n${TWO}\n`.repeat(114)];
   for (const text of wrong) {
     writeFileSync(file, text);
     expect(() => listIn(file), text).toThrow(new Error('GAMES_STOP_LIST is not a file with two different ids or more'));

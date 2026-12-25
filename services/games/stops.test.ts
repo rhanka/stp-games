@@ -1,10 +1,12 @@
 // One person stops play, two open it again: with what fails, and with a kill at each place in between.
 import { chmodSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, expect, it } from 'vitest';
 import { STARTED } from './app';
 import { AGAIN, ANSWER, PACE, QUIET } from './copies';
 import { LATE } from './s3';
+import { BaseRefused } from './start';
 import { listIn } from './settings';
 import { NoList, TOGETHER, TRACE } from './stops';
 import { idOf } from './trial/list';
@@ -21,6 +23,8 @@ const tap = async ({ list, send }: Service, how: 'stop' | 'open', name: string, 
   return [status, words && JSON.parse(words)];
 };
 const look = async ({ list, send }: Service, name = 'kay') => JSON.parse((await send('/api/games/stop', { cookie: list.signIn(name) })).words);
+/** What the base keeps, for the operator alone. */
+const whoIn = ({ base }: Service) => base.prepare('SELECT who FROM act ORDER BY rowid DESC').all().map(({ who }) => who);
 const agree = ({ people }: Service, one: string, two: string) => {
   people.ask(one, two);
   people.say(two, people.asked(two)[0].request, two, true);
@@ -35,15 +39,17 @@ async function withPeople(volume: Volume, listed?: () => readonly string[]): Pro
   return service;
 }
 const markIn = ({ store }: Volume) => [...store.held.keys()].filter((name) => name.startsWith('marks/play/')).sort().at(-1)?.split('.')[1];
-const KEPT = { stopped: true, kept: true, waits: false };
-const NOT_KEPT = { stopped: true, kept: false, waits: false };
-const OPEN = { stopped: false, kept: false, waits: false };
+const KEPT = { stopped: true, cause: 'stopped by a person', kept: true, waits: false };
+const NOT_KEPT = { ...KEPT, kept: false };
+/** Nobody has stopped play, and it is closed all the same. */
+const LATE_STORE = { stopped: true, cause: 'the bucket lacks the last changes', kept: false, waits: false };
+const OPEN = { stopped: false, cause: null, kept: false, waits: false };
 /** The next start is closed, its journal never says that play is open, and two people open it. */
 async function isClosedAt(volume: Volume, wayBack = '', why = BY_A_PERSON): Promise<void> {
   const next = await begin(volume, wayBack);
   await next.run(0);
   expect([next.mayPlay(), next.told.filter((event) => event !== 'every yes withdrawn')]).toEqual([false, [STARTED, why]]);
-  expect(await look(next)).toMatchObject(KEPT);
+  expect(await look(next)).toMatchObject({ ...KEPT, cause: why.replace('play closed: ', '') });
   await tap(next, 'open', 'kay');
   expect([await tap(next, 'open', 'sam'), next.told.at(-1)]).toEqual([[200, OPEN], 'play open']);
 }
@@ -55,7 +61,7 @@ it('stops two rounds at once, lets nobody in, and keeps it after a start', async
   expect(service.rounds.count().rounds).toBe(2);
   expect(await tap(service, 'stop', 'kay', 'safety')).toEqual([200, KEPT]);
   expect([service.rounds.count().rounds, service.mayPlay(), markIn(volume), service.told]).toEqual([0, false, 'closed', [STARTED, 'play open', BY_A_PERSON]]);
-  expect(await look(service)).toMatchObject({ listed: true, acts: [{ who: idOf('kay'), act: 'stop', why: 'safety' }] });
+  expect(await look(service)).toMatchObject({ listed: true, acts: [{ you: true, act: 'stop', why: 'safety' }] });
   await isClosedAt(kill(volume));
   await service.stop();
   await isClosedAt(volume);
@@ -137,7 +143,7 @@ it('takes who acts from the sign-in alone, whatever the request says, and a sign
   const open = () => send(`/api/games/open?id=${sam}&second=${sam}`, { method: 'POST', cookie: `${list.signIn('kay')}; id=${sam}; second=${sam}`, body });
   expect([(await open()).status, (await open()).status, service.mayPlay()]).toEqual([202, 202, false]);
   await asNobody('open'); // while the first yes waits
-  expect([service.mayPlay(), (await look(service)).acts.map(({ who }: { who: string }) => who)]).toEqual([false, [kay, kay, kay]]);
+  expect([service.mayPlay(), whoIn(service)]).toEqual([false, [kay, kay, kay]]);
   expect(await tap(service, 'open', 'sam')).toEqual([200, OPEN]);
 });
 
@@ -172,7 +178,7 @@ it('opens nothing for whoever knows two good ids of the list, without a sign-in,
   // One sign-in, and the good id of somebody else: the first yes, whatever is sent and however often.
   for (const body of [...bodies, ...bodies]) expect(await ask(`${list.signIn('kay')}; second=${sam}`, body)).toBe(202);
   await nothing();
-  expect((await look(service)).acts.map(({ who, act }: { who: string; act: string }) => `${act} ${who === kay}`)).toEqual([...Array(6).fill('first yes true'), 'stop true']);
+  expect((await look(service)).acts.map(({ you, act }: { you: boolean; act: string }) => `${act} ${you}`)).toEqual([...Array(6).fill('first yes true'), 'stop true']);
   expect(await tap(service, 'open', 'sam')).toEqual([200, OPEN]);
 });
 
@@ -214,7 +220,7 @@ it.each(PLACES)('never says that a stop is kept when $name takes nothing, stays 
   volume.store.state.silent = false;
   for (let i = 0; i < 4; i++) await service.run(AGAIN);
   expect(service.told.filter((event) => event.startsWith('a stop'))).toEqual(['a stop is not kept', 'a stop is kept']);
-  expect(await look(service)).toMatchObject({ ...KEPT, acts: [{ who: idOf('kay'), act: 'stop' }] });
+  expect(await look(service)).toMatchObject({ ...KEPT, acts: [{ you: true, act: 'stop' }] });
   expect([service.mayPlay(), service.told.filter((event) => event === 'play open').length]).toEqual([false, 1]);
   await isClosedAt(kill(volume));
 });
@@ -222,12 +228,15 @@ it.each(PLACES)('never says that a stop is kept when $name takes nothing, stays 
 it('is closed at a start when the bucket has a name that is not ours among the marks, and waits for the list', async () => {
   const volume = newVolume();
   await (await withPeople(volume)).stop();
-  for (const name of ['marks/play/9999999999999.opened', 'marks/play/open', 'marks/play/a\nplay open']) {
+  for (const [name, said] of [
+    ['marks/play/9999999999999.opened', 'marks/play/9999999999999.opened'], ['marks/play/open', 'marks/play/open'], ['marks/play/a\nplay open', 'marks/play/a%0Aplay%20open'],
+    [`marks/play/${idOf('kay')}.closed`, `marks/play/${idOf('kay').slice(0, 6)}….closed`],
+  ]) {
     const one = kill(volume);
     one.store.held.set(name, new Uint8Array());
     const next = await begin(one);
     await next.run(0);
-    expect([next.mayPlay(), next.told], name).toEqual([false, [`strange name in the bucket: ${encodeURI(name)}`, STARTED, BY_A_PERSON]]);
+    expect([next.mayPlay(), next.told], name).toEqual([false, [`strange name in the bucket: ${said}`, STARTED, BY_A_PERSON]]);
     await tap(next, 'open', 'kay');
     expect(await tap(next, 'open', 'sam'), name).toEqual([200, OPEN]);
   }
@@ -239,7 +248,8 @@ it('is closed at a start when the bucket has a name that is not ours among the m
   one.store.list = async () => (asked++ > 0 ? Promise.reject(new Error('Not now')) : list());
   const next = await begin(one);
   await next.run(AGAIN);
-  expect([next.mayPlay(), next.told.includes('play open'), await tap(next, 'open', 'kay')]).toEqual([false, false, [200, OPEN]]);
+  expect([next.mayPlay(), next.told.includes('play open'), await tap(next, 'open', 'kay')]).toEqual([false, false, [503, LATE_STORE]]);
+  expect(await look(next)).toMatchObject(LATE_STORE);
   one.store.list = list;
   await next.run(AGAIN);
   expect([next.mayPlay(), next.told.at(-1)]).toEqual([true, 'play open']);
@@ -267,7 +277,8 @@ it('takes two different people to open, both on the list, within ten minutes', a
   // Whoever closed may be one of the two.
   expect(await tap(service, 'open', 'max', 'repaired')).toEqual([200, OPEN]);
   expect([service.mayPlay(), markIn(volume), service.told.at(-1)]).toEqual([true, 'open', 'play open']);
-  expect((await look(service)).acts.slice(0, 2)).toMatchObject([{ who: idOf('max'), act: 'open', why: 'repaired' }, { who: idOf('kay'), act: 'first yes', why: 'repaired' }]);
+  expect((await look(service)).acts.slice(0, 2)).toMatchObject([{ you: false, act: 'open', why: 'repaired' }, { you: true, act: 'first yes', why: 'repaired' }]);
+  expect(whoIn(service).slice(0, 2)).toEqual(['max', 'kay'].map(idOf));
   const next = await begin(kill(volume));
   expect([next.mayPlay(), next.told]).toEqual([true, [STARTED, 'play open']]);
   // A start forgets the first yes.
@@ -421,7 +432,9 @@ it('opens to nobody before two people can stop it, and closes when the list has 
   expect([second.mayPlay(), second.told.at(-1)]).toEqual([true, 'play open']);
   await second.stop();
   ids = [];
-  await expect(begin(volume, '', 'before', [], listed)).rejects.toThrow(NoList); // `nobody` is for the first start alone
+  const told: string[] = [];
+  await expect(begin(volume, '', 'before', told, listed)).rejects.toMatchObject({ constructor: BaseRefused, cause: expect.any(NoList) }); // `nobody` is for the first start alone
+  expect(told).toEqual(['no start: the list of GAMES_STOP_LIST had people, and has nobody']);
 });
 
 it('keeps the stop of a person whatever happens to the list, and closes without a word of the file while it is being written', async () => {
@@ -612,4 +625,117 @@ it('has a way out when nobody of the list can sign in any more: two other people
   expect(await tap(next, 'open', 'kay')).toEqual([404, '']);
   expect((await tap(next, 'open', 'lou'))[0]).toBe(202);
   expect([await tap(next, 'open', 'mia'), next.told.at(-1)]).toEqual([[200, OPEN], 'play open']);
+});
+
+it('gives its own id to an adult who has just signed in, and nothing of anybody else to anyone', async () => {
+  const service = await withPeople(newVolume());
+  const { list, people, server, send, told } = service;
+  people.addPerson('child', [20, 1], ANN, 'kid-kid-kid-kid5');
+  const { address, port } = server.address() as AddressInfo;
+  const ask = (cookie: string, more = '') => fetch(`http://${address}:${port}/api/games/stop${more}`, { headers: { cookie, ...(more && { 'x-id': idOf('kay') }) } });
+  // The tablet of a child, the device of an adult, and nobody: a sign-in is needed.
+  for (const cookie of [people.open('kid-kid-kid-kid5'), people.open(ANN), '']) {
+    const answer = await ask(cookie);
+    expect([answer.status, await answer.text()]).toEqual([401, '']);
+  }
+  await tap(service, 'stop', 'kay', 'safety');
+  await tap(service, 'open', 'sam');
+  // Nothing in the request gives the id of somebody else, or says whether the list has them.
+  const own = { id: idOf('max'), listed: false };
+  for (const more of ['', `?id=${idOf('kay')}`, `?id=${idOf('nobody')}`]) {
+    const answer = await ask(list.signIn('max'), more);
+    expect([answer.status, answer.headers.get('cache-control'), await answer.json()], more).toEqual([200, 'no-store', own]);
+  }
+  for (const id of ['kay', 'nobody'].map(idOf)) {
+    const { status, words } = await send('/api/games/open', { method: 'POST', cookie: list.signIn('max'), body: JSON.stringify({ id }) });
+    expect([status, words]).toEqual([404, '']);
+  }
+  // A person of the list does not read the id of another one either.
+  const answer = await ask(list.signIn('kay'));
+  const words = await answer.text();
+  expect([answer.headers.get('cache-control'), words.includes(idOf('kay')), words.includes(idOf('sam'))]).toEqual(['no-store', true, false]);
+  expect(JSON.parse(words).acts).toMatchObject([{ you: false, act: 'first yes' }, { you: true, act: 'stop' }]);
+  for (const name of ['kay', 'sam', 'max']) expect(told.join('\n')).not.toContain(idOf(name));
+});
+
+it('says to a person of the list that play is closed, and why, whatever closes it', async () => {
+  let ids = ['kay', 'sam'].map(idOf);
+  const volume = newVolume();
+  const service = await withPeople(volume, () => ids);
+  expect(await look(service)).toMatchObject(OPEN);
+  // The bucket is late.
+  volume.store.state.fails = true;
+  service.people.open(ANN);
+  await service.run(LATE + 1000);
+  expect([service.mayPlay(), await look(service), await tap(service, 'open', 'kay')]).toMatchObject([false, LATE_STORE, [503, LATE_STORE]]);
+  volume.store.state.fails = false;
+  await service.run(AGAIN);
+  expect([await look(service), await tap(service, 'open', 'kay')]).toMatchObject([OPEN, [200, OPEN]]);
+  // The list has one person left.
+  ids = [idOf('kay')];
+  const nobody = { ...LATE_STORE, cause: 'nobody can stop it' };
+  expect([await look(service), await tap(service, 'open', 'kay')]).toMatchObject([nobody, [503, nobody]]);
+  ids = ['kay', 'sam'].map(idOf);
+  // Two causes: the two people open for their part, and the answer says what is left.
+  await tap(service, 'stop', 'kay');
+  await tap(service, 'open', 'kay');
+  const { put } = volume.store;
+  volume.store.put = async (name, bytes) => (name === 'marks/living' ? Promise.reject(new Error('Not now')) : put(name, bytes));
+  service.people.open(ANN);
+  await service.run(LATE + 1000);
+  expect(await tap(service, 'open', 'sam')).toEqual([503, LATE_STORE]);
+  volume.store.put = put;
+  await service.run(AGAIN);
+  expect(await look(service)).toMatchObject(OPEN);
+}, 30_000);
+
+it('lets the sign-in of cluster-mesh through while play is closed, or nobody could open it: a stand-in of its route', async () => {
+  const volume = newVolume();
+  const asked: string[] = [];
+  const service = await begin(volume, '', 'before', [], undefined, { rest: async (request) => {
+    const { pathname } = new URL(request.url);
+    asked.push(`${request.method} ${pathname}`);
+    return pathname === '/auth/login' ? new Response(null, { status: 204, headers: { 'set-cookie': `${service.list.signIn(await request.text())}; Path=/; HttpOnly; SameSite=Strict` } }) : new Response(null, { status: 404 });
+  } });
+  const signIn = async (name: string) => {
+    const { status, cookies } = await service.send('/auth/login', { method: 'POST', body: name });
+    expect(status).toBe(204);
+    return cookies[0];
+  };
+  const act = async (how: string, name: string) => (await service.send(`/api/games/${how}`, { method: 'POST', cookie: await signIn(name) })).status;
+  expect([await act('stop', 'kay'), service.told.at(-1)]).toEqual([200, BY_A_PERSON]);
+  expect([await act('open', 'kay'), await act('open', 'sam'), service.told.at(-1)]).toEqual([202, 200, 'play open']);
+  // While the bucket is late too: it can be stopped then.
+  volume.store.state.fails = true;
+  service.people.addPerson('adult', [0, 0], undefined, ANN);
+  await service.run(LATE + 1000);
+  expect(await act('stop', 'sam')).toBe(503); // stopped, and not kept yet
+  // Every other address of the site waits as before.
+  expect((await service.send('/authority', { method: 'POST' })).status).toBe(503);
+  expect(new Set(asked)).toEqual(new Set(['POST /auth/login']));
+});
+
+it('counts no first yes that the base does not take, and says that it has failed', async () => {
+  const service = await withPeople(newVolume());
+  await tap(service, 'stop', 'kay');
+  service.base.exec('PRAGMA query_only = ON');
+  expect(await tap(service, 'open', 'kay')).toEqual([503, KEPT]);
+  service.base.exec('PRAGMA query_only = OFF');
+  expect((await tap(service, 'open', 'sam'))[0]).toBe(202); // the first one of two
+  expect(service.told).not.toContain('request failed');
+});
+
+it('writes one file, and no more, while the list of the bucket fails and its writes pass', async () => {
+  const volume = newVolume();
+  await (await withPeople(volume)).stop();
+  const { list } = volume.store;
+  volume.store.list = () => Promise.reject(new Error('Not now'));
+  const service = await begin(volume);
+  await tap(service, 'stop', 'kay');
+  for (let i = 0; i < 20; i++) await service.run(AGAIN);
+  expect([numbersIn(volume).length, service.told.includes('a stop is kept')]).toEqual([1, false]);
+  volume.store.list = list;
+  await service.run(AGAIN);
+  await service.run(AGAIN);
+  expect([numbersIn(volume).length, service.told.at(-1)]).toEqual([1, 'a stop is kept']);
 });

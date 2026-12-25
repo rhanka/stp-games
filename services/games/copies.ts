@@ -39,6 +39,9 @@ const ERASED = 'marks/erased/';
 const ID = /^[\w-]{16}$/;
 const NAME = /^copies\/(\d{13})\.sqlite$/;
 
+/** For the journal: the name that the operator has to look for, in one line, and no id in it. */
+export const shown = (name: string): string => encodeURI(name).replace(/[\w-]{16,}/g, (one) => `${one.slice(0, 6)}…`);
+
 export const inTime = <T>(clock: Clock, work: Promise<T>): Promise<T> => new Promise((done, failed) => {
   const cancel = clock.after(SILENT, () => failed(new Error('The store does not answer')));
   void work.then(done, failed).finally(cancel);

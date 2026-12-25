@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSimulator } from '../../../src/core/net/simulator';
-import { start } from '../start';
+import { start, type StartInit } from '../start';
 import { erase, erasing } from './erasing';
 import { createList, LIST } from './list';
 import { createPeople, type People } from './people';
@@ -25,7 +25,7 @@ export function newVolume(): Volume {
   return { file: join(folder, 'games.sqlite'), store: memoryStore() };
 }
 
-export async function begin({ file, store }: Volume, wayBack = '', calls: Calls = 'before', told: string[] = [], listed: () => readonly string[] = LIST.listed) {
+export async function begin({ file, store }: Volume, wayBack = '', calls: Calls = 'before', told: string[] = [], listed: () => readonly string[] = LIST.listed, more: Partial<StartInit> = {}) {
   const { clock: ours, run: turn } = createSimulator({ codes: {} });
   /** Milliseconds: how far the clock of this machine was moved by hand. */
   const moved = { by: 0 };
@@ -38,7 +38,7 @@ export async function begin({ file, store }: Volume, wayBack = '', calls: Calls 
   };
   const list = createList(listed, clock);
   const starting = start({
-    ...erasing, list, listed, trial: true, origin: ORIGIN, port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', file, store, clock, wayBack, tell: (event) => told.push(event),
+    ...erasing, ...more, list, listed, trial: true, origin: ORIGIN, port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', file, store, clock, wayBack, tell: (event) => told.push(event),
     accountsOn(base, changed, signIns) {
       people = createPeople(base, changed, Date.now, signIns);
       return { ...people, router: { async fetch(request) {
