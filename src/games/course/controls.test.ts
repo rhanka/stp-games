@@ -291,6 +291,17 @@ describe('touch', () => {
       expect(next(wheel).bonus).toBe(expected);
     }
   });
+
+  it('keeps sliding when a finger that began on the road enters a direction arrow', () => {
+    for (const [startX, moveX, steer] of [[10, 40, 0.75], [VIEW.width - 10, VIEW.width - 40, -0.75]]) {
+      const wheel = createWheel();
+      point(wheel, 'down', startX, 430);
+      point(wheel, 'move', moveX, 460);
+      expect(next(wheel).steer).toBeCloseTo(steer);
+      expect(wheel.pressed.left).toBe(steer < 0);
+      expect(wheel.pressed.right).toBe(steer > 0);
+    }
+  });
 });
 
 describe('keyboard', () => {

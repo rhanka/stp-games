@@ -20,6 +20,7 @@ interface Finger {
   x: number;
   slides: boolean;
   inside: boolean;
+  fromArrow: boolean;
 }
 
 const isDirection = (pad: Pad): boolean => pad === 'left' || pad === 'right';
@@ -122,7 +123,8 @@ export function createWheel(layout?: () => Layout): Wheel {
     if (phase === 'down') {
       const pad = padAt(x, y, stage);
       if (at >= 0) fingers.splice(at, 1);
-      fingers.push({ id, pad, anchor: x, x, slides: false, inside: inPad(x, y, pad, stage) });
+      const inside = inPad(x, y, pad, stage);
+      fingers.push({ id, pad, anchor: x, x, slides: false, inside, fromArrow: isDirection(pad) && inside });
       if (pad === 'left') press(-1);
       else if (pad === 'right') press(1);
       else if (pad === 'drift') short.drift = SHORT_DRIFT;
@@ -139,7 +141,7 @@ export function createWheel(layout?: () => Layout): Wheel {
     const finger = fingers[at];
     finger.x = x;
     const wasInside = finger.inside;
-    finger.inside = (finger.pad === 'bonus' ? !finger.slides : isDirection(finger.pad)) && inPad(x, y, finger.pad, stage);
+    finger.inside = (finger.pad === 'bonus' ? !finger.slides : finger.fromArrow) && inPad(x, y, finger.pad, stage);
     if (finger.inside) {
       finger.slides = false;
       finger.anchor = x;
