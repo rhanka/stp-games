@@ -7,7 +7,7 @@ export interface Accounts {
    * does not count on that: `arrived` of copies.ts asks the base.
    */
   readonly router: { fetch(request: Request): Response | Promise<Response> };
-  /** From the cookie alone, adult or child. `session` is one device that somebody has opened. */
+  /** From the cookie alone, adult or child. `session` is one device that somebody has opened. `person` is the `id` that `POST people/erase` takes: an erasure of oneself is known by it. */
   who(request: IncomingMessage): { readonly person: string; readonly session: string } | undefined;
   /** The name of the agreement in force: a yes on each side of one request. After a no and two new yes, it is another name. */
   agreement(one: string, two: string): string | undefined;

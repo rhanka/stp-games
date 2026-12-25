@@ -397,6 +397,22 @@ it('says that nobody waits while the first word of the rooms has not passed: a p
   expect(heard).toEqual([4012, 4012, 'held']); // at its return too, while they fail
 });
 
+it('cuts a device whose rooms begin with something else than its place, and the program goes on', () => {
+  let given: Link | null = null;
+  const accounts = { who: () => ({ person: 'lea', session: 's' }), isLive: () => true, agreement: () => 'one' } as unknown as Accounts;
+  const rounds = createRounds({
+    accounts, games: [GAME], sign: () => 'ticket', bytes: (length) => new Uint8Array(length), clock: { now: () => 0, after: () => () => {} }, mono: () => 0,
+    rooms: { attach: (link) => { given = link; return { message() {}, ended() {} }; }, endRoom() {}, endSeat() {} },
+  });
+  const { room } = rounds.open(requestOf(''), GAME, 'noe')!;
+  for (const text of ['', '{', 'null', '"here"', '{"seat":1}', '{"seat":1,"connection":"1"}']) {
+    const heard: unknown[] = [];
+    rounds.attach(requestOf(''), { send: (data) => heard.push(data), close: (code) => heard.push(code) }).message(JSON.stringify({ ticket: room, rules: 'r', device: 'd' }));
+    given!.send(text);
+    expect([text, heard, rounds.calls('noe'), rounds.count().rounds]).toEqual([text, [4012], {}, 1]);
+  }
+});
+
 describe('a program that was held for thirty seconds', () => {
   /** One player in a round, with rooms that note what reaches them. `which`: the one of the two clocks that has gone on. */
   function held(which: 'day' | 'mono' = 'mono') {
@@ -490,6 +506,50 @@ describe('a program that was held for thirty seconds', () => {
     time.mono += TIMES.silent;
     next.at(-1)!.run();
     expect(rounds.count().rounds).toBe(1);
+  });
+
+  it('lets nothing pass from the first question without an answer, even when the last yes is fresh', () => {
+    const { rounds, room, said, done, wake, next, time } = held();
+    wake();
+    time.mono += 1000;
+    expect([rounds.mayPass('games', room), rounds.calls('noe')]).toEqual([true, { lea: GAME }]);
+    said.fails = true;
+    expect(() => rounds.renew(requestOf(''), room)).toThrow('do not answer');
+    done.length = 0;
+    expect([rounds.mayPass('games', room), rounds.calls('noe')]).toEqual([false, {}]); // nor does anybody read that lea waits
+    wake();
+    expect([done, rounds.count().rounds]).toEqual([['closed 4012'], 1]); // and nothing is asked again before its time
+    said.fails = false;
+    next.at(-1)!.run();
+    expect(rounds.mayPass('games', room)).toBe(true);
+  });
+
+  it('ends at the sixtieth second without an answer, and at the end of the tenth minute without anyone', () => {
+    for (const isSilent of [true, false]) {
+      const { rounds, room, said, wake, next, time } = held();
+      said.fails = isSilent;
+      if (!isSilent) rounds.presence.leave(room, 1, 1, 1);
+      wake();
+      let passed = 0;
+      while (rounds.count().rounds && passed < 2 * TIMES.empty) {
+        const { ms, run } = next.at(-1)!;
+        time.mono += ms;
+        time.day += ms;
+        passed += ms;
+        run();
+      }
+      expect(passed).toBe(isSilent ? 60_000 : TIMES.empty + 1);
+    }
+  });
+
+  it('tells the rooms of an end only after they have had their answer', () => {
+    const { rounds, room, said, done, next } = held();
+    said.agreement = undefined;
+    expect([rounds.ticketOf(requestOf(''), room), rounds.mayPass('games', room), rounds.count()]).toEqual([undefined, false, { rounds: 0, seats: 0 }]);
+    expect(done).toEqual(['asked']);
+    const { ms, run } = next.at(-1)!;
+    run();
+    expect([ms, done]).toEqual([0, ['asked', 'ended', 'closed 4000']]);
   });
 
   it('ends ten minutes after the last device has left, also while the accounts fail', () => {

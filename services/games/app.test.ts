@@ -525,6 +525,7 @@ it('never refuses a no because of other writes: a no and what closes have their 
   expect(await post(second, 'v1/people/erase')).toBe(429); // the same person
   expect([await post(second, 'v1/people/erase', { id: ann }), await post(first, 'v1/people/erase', { id: ann })]).toEqual([204, 204]); // who can always leave
   expect(await many(20, 'v1/people/erase', { id: ann })).toEqual([204, 429]); // and does not try the code of the parent for ever
+  expect(await post(second, 'v1/people/erase', { id: ann })).toBe(429); // on another device either
   expect(await post(people.open(people.addPerson('adult', [10, 1])), 'v1/people/erase')).toBe(204); // somebody else
 });
 

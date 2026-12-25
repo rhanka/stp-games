@@ -11,7 +11,7 @@ export const LIMITS = {
   writeMs: 2000,
   refusals: 30, // the same for a no and for what closes, on their own: no other write uses them up
   refusalMs: 2000,
-  erasures: 10, // of one adult on all their devices, and as many tries for their own erasure. On their own too, and few: each one tries the code of the parent. The accounts lock after five wrong ones
+  erasures: 10, // of one account on all their devices, and as many tries for their own erasure. On their own too, and few: each one tries the code of the parent. The accounts lock after five wrong ones
   erasureMs: 360_000,
 };
 const MANY = 1000;

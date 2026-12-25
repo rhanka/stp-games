@@ -97,21 +97,27 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
   /** All who have had this seat: its player's device now, and those from which it went away. */
   const holdsOf = (round: Round, seat: number): Hold[] => [round.holds[seat - 1], ...[...round.lost.values()].filter(({ at }) => at === seat - 1).map(({ hold }) => hold)].filter((hold) => !!hold);
 
+  /** While the rooms ask for a ticket, they must hear of no end (their README): it is told in the next turn. */
+  let isAsked = false;
+  const tell = (act: () => void) => {
+    if (isAsked) clock.after(0, act);
+    else act();
+  };
+
   /** The ordinary end, the same for both whatever the reason. Nothing brings the room back. */
   const end = (round: Round) => {
     if (!rounds.delete(round.room)) return;
     round.cancel();
-    rooms.endRoom(APP, round.room); // first: a connection that closes before it would tell the other player that this one is gone
-    for (const hold of round.holds) {
-      if (!hold) continue;
-      seats.delete(hold.session);
-    }
-    for (const link of [...round.inside]) link.close(ends.done, 'done');
+    for (const hold of round.holds) if (hold) seats.delete(hold.session);
+    tell(() => {
+      rooms.endRoom(APP, round.room); // first: a connection that closes before it would tell the other player that this one is gone
+      for (const link of [...round.inside]) link.close(ends.done, 'done');
+    });
   };
 
   /**
    * Asks the accounts now. A no ends the round at once. An error is not a no: nothing passes, and they are asked again a second later, then every four seconds, until they answer or have
-   * failed for a minute, which ends the round. In between, whatever else comes reads a no, and asks nothing. `why`: only a change in the accounts asks all the same.
+   * failed for a minute, which ends the round at the second. In between, whatever else comes reads a no, and asks nothing. `why`: only a change in the accounts asks all the same.
    */
   const check = (round: Round, why: 'now' | 'change' | 'again' = 'now'): boolean => {
     if (rounds.get(round.room) !== round || (round.failed && why === 'now')) return false;
@@ -127,7 +133,8 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
       for (const one of round.lost.values()) {
         if (one.isCut || isLive(one.hold.session)) continue;
         one.isCut = true;
-        rooms.endSeat(APP, round.room, one.at + 1, one.hold.serial);
+        const { at, hold: { serial } } = one; // the next ticket of this device has another serial
+        tell(() => rooms.endSeat(APP, round.room, at + 1, serial));
       }
       good = agreementOf(...round.pair) === round.agreement && round.holds.every((hold) => !hold || isLive(hold.session));
     } catch { /* null: nobody knows */ }
@@ -136,9 +143,11 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
       return false;
     }
     if (!good && why === 'change' && round.failed) return false; // the next question is on its way
-    const wait = good || round.failed ? TIMES.check : TIMES.retry;
+    const usual = good || round.failed ? TIMES.check : TIMES.retry;
     round.failed = good ? null : round.failed ?? start;
     if (good) round.good = start;
+    // Earlier when the minute, or the ten minutes, end before that.
+    const wait = Math.max(1, Math.min(usual, round.empty + TIMES.empty + 1 - start.day, round.failed ? TIMES.silent - since(round.failed) : Infinity));
     round.cancel();
     round.cancel = clock.after(wait, () => void check(round, good ? 'now' : 'again'));
     return good === true;
@@ -149,8 +158,8 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
     if (rounds.has(round.room)) throw new Error('The accounts do not answer');
     return false;
   };
-  /** For each message, in both directions: a process that was held does not pass what waited. */
-  const passes = (round: Round) => !isOld(round.good) || (check(round) && !isOld(round.good));
+  /** For each message, in both directions: a process that was held does not pass what waited, and nothing passes from the first question without an answer until a good one. */
+  const passes = (round: Round) => rounds.get(round.room) === round && !round.failed && (!isOld(round.good) || (check(round) && !isOld(round.good)));
 
   const seatOf = (request: IncomingMessage, room: string) => {
     const who = whoIs(request);
@@ -174,7 +183,12 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
     const seat = seatOf(request, asked) ?? waitingOf(request, asked);
     if (!seat) return undefined;
     const { round, hold, at } = seat;
-    if (!isRight(round)) return undefined;
+    isAsked = true;
+    try {
+      if (!isRight(round)) return undefined;
+    } finally {
+      isAsked = false;
+    }
     // Above every ticket of this seat that is over, or that the other device has had: the rooms would refuse this one for good.
     const cut = round.lost.get(hold.session);
     if (cut || [...round.lost.values()].some((one) => one.at === at && one.hold.serial > hold.serial)) hold.serial = ++round.serial;
@@ -259,9 +273,9 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
       if (seat) end(seat.round);
     },
 
-    /** The friends who wait for this person now, and in which game. */
+    /** The friends who wait for this person now, and in which game. Nobody whose agreement is not known to hold at this moment. */
     calls(person: string): Record<string, string> {
-      const waiting = [...rounds.values()].filter(({ pair, holds }) => pair.includes(person) && !isThere(holds[pair.indexOf(person)]) && isThere(holds[1 - pair.indexOf(person)]));
+      const waiting = [...rounds.values()].filter(({ pair, holds }) => pair.includes(person) && !isThere(holds[pair.indexOf(person)]) && isThere(holds[1 - pair.indexOf(person)])).filter(passes);
       return Object.fromEntries(waiting.map(({ game, pair }) => [pair[1 - pair.indexOf(person)], game]));
     },
 
@@ -315,12 +329,12 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
         inner = rooms.attach({
           send(data) {
             // The first text: the room has given the seat. A return that it has refused has taken nothing.
-            const passed = pass(data);
-            if (own.connection !== null || typeof data !== 'string') return;
-            if (passed && !closed) {
-              own.connection = (JSON.parse(data) as Place).connection;
-              take(round.room, own.seat, own.serial, own.connection);
-            } else outer.close(ends.slow, 'held'); // its place is not told: it comes back by itself
+            if (own.connection !== null || typeof data !== 'string') return void pass(data);
+            const connection = connectionIn(data);
+            if (connection !== null && pass(data) && !closed) {
+              own.connection = connection;
+              take(round.room, own.seat, own.serial, connection);
+            } else outer.close(ends.slow, 'held'); // its place is not told, or the rooms have said something else: it comes back by itself
           },
           close(code, reason) {
             // The end of the room comes to the device that has the seat; when nobody has it any more, to one that is still on its way out.
@@ -358,6 +372,16 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
     count: () => ({ rounds: rounds.size, seats: seats.size }),
     stop: () => rounds.forEach(end),
   };
+}
+
+/** The number of the connection, in the first text of the rooms. Null: it is something else, which must not stop the program. */
+function connectionIn(text: string): number | null {
+  try {
+    const { connection } = JSON.parse(text) as Partial<Place>;
+    return typeof connection === 'number' ? connection : null;
+  } catch {
+    return null;
+  }
 }
 
 function readHello(text: string): Hello | null {
