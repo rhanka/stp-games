@@ -43,6 +43,8 @@ const ROOMS = {
   garden: ['avant-la-pluie'],
   /** Logic grids, each in its own place: src/grids/family.ts measures what is written over them. */
   grids: ['le-code-des-coquillages', 'les-bassins', 'les-toits-en-vue', 'tableau-cache', 'un-chat-par-jardin', 'une-cabane-par-arbre'],
+  /** Islet labels on discs are measured in the game's view3d.test.ts. */
+  bridges: ['ponts-et-ilots'],
   /** Boards of tiles, each in its own place: src/tiles/reading.test.ts measures their things and their words. */
   tiles: ['bloc-qui-roule', 'caisses-au-quai', 'dernier-pion', 'la-barque-coincee', 'sur-la-glace'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
