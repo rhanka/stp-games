@@ -145,6 +145,7 @@ One exception: the made-up people have tables of their own, and the real account
 **The list.** Two different ids at least, or the program does not start, and names the variable, never what is in the file. Before the first two people have an id, the file has the one word `nobody`, and nothing else: play at a distance then stays closed
 (`play closed: nobody can stop it`). It can only close, so it is taken at any start; with an id beside it, the program does not start. When the list has less than two people while the service runs, or cannot be read, play closes, and opens again by itself with a right list.
 One line for each human: nothing here sees that two accounts are one person. Take two people of **two homes**, who do not leave their phones with the same child: a Google session that is open on a phone can sign in again without a password.
+**So a new sign-in does not prove that the adult is in front of the phone.** Accepted for a stop, which only closes. For an opening, the two different people are what counts: never one person with two phones.
 
 **Change the list in one go**: write the new one to a file beside it, then rename that file over the old one (`mv`). Never write in the file itself: cut in the middle while the program starts again, it looks like a list that is lost.
 
@@ -182,6 +183,7 @@ curl -X POST -H 'Origin: <GAMES_ORIGIN>' -H 'Cookie: games-just-here=<…>' -d '
 
 Of the six routes of `site-login` (auth-hono 0.19.3), three are served, whether play is open or not: `GET /auth/login`, `GET /auth/callback` and `POST /auth/logout`. Any other address there answers `404`: `GET /auth/session`, which would give an e-mail to the page, `GET /auth/logout`, and
 `POST /auth/step-up`, which nothing here needs. The sign-in that is less than a minute old, for a stop or an opening, is the first two: `site-login` asks the server for a new one each time (`prompt: 'login'`).
+The minute counts from the sign-in at the central server (`authTime` of the session, `services/games/fresh.ts`), not from the way back: to come in, up to five minutes are accepted, and this is not enough to stop or to open. Older than that, the answer is `401`, the page says « Connectez-vous de nouveau pour confirmer. », and the person signs in, comes back and presses again.
 **None of the six writes in the base of the games.** Sentropic has run them with this service, the real `site-login`, the accounts of cluster-mesh and a stand-in for the sign-in server, and has compared the base before and after each call, with play open and stopped. `POST /api/games/v1/session` alone writes, in one go that is undone if a part of it fails.
 **Not tried by anybody**: the real sign-in server, with real Google accounts. **Not plugged yet**: on line, these three addresses answer `404` too.
 
