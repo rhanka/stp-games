@@ -6,9 +6,11 @@ import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
 import type { Eye } from './eye';
 import { FIELD_HEIGHT, VIEW } from './layout';
 import { type Palette, paletteOf, petals } from './palette';
-import { EFFECT, type Kart, type PilotId, type Race } from './rules';
+import { EFFECT, type Kart, type Race } from './rules';
 import type { Texts } from './texts';
 import { clamp, type Decor, POSTS } from './track';
+import { type Paint, was } from './paint';
+import { drawCar } from './vehicles';
 import { liftOf, PODIUM_X } from './view';
 
 const AREA = { x: 0, y: 0, width: VIEW.width, height: FIELD_HEIGHT };
@@ -31,7 +33,6 @@ const FOG = { near: 48, far: 84 };
 /** Metres over which the scenery shrinks before the camera reaches it. */
 const MAKE_WAY = 3;
 const TILE = 10;
-const WHEEL = 0.32;
 /** Heights of the podium. */
 const STEPS = [3.1, 2.55, 2.1];
 
@@ -42,14 +43,14 @@ export interface View3D {
   drawOver(r: Renderer): void;
 }
 
-export function createView3D(race: Race, texts: Texts): View3D {
+export function createView3D(race: Race, texts: Texts, paint: Paint = 'rouge'): View3D {
   const rig = ({ distance, pitch, fov }: Rig) => createPerspectiveCamera(VIEW, { area: AREA, distance, pitch, fov, near: 1, far: 130 });
   const lively = rig(RIGS.lively);
   const calm = rig(RIGS.calm);
   const stand = createPerspectiveCamera(VIEW, {
     area: AREA, distance: 14, pitch: 13 * DEGREES, fov: 42 * DEGREES, target: [0, 2.5, 0], near: 1, far: 60,
   });
-  const paletteFor = paletteOf(race.track.scenery);
+  const paletteFor = paletteOf(race.track.scenery, race.karts[0].pilot, paint);
   let theme: Theme | null = null;
   let look: SceneLook;
   const point: MutableVec3 = [0, 0, 0];
@@ -222,7 +223,7 @@ function drawRacer(r3: Renderer3D, p: Palette, race: Race, index: number): void 
   r3.push();
   r3.translate(kart.x, 0.05 + lift, kart.z);
   r3.rotateY(kart.heading - (kart.drift ? kart.drift.hand * 0.3 : 0) + sway * 0.28);
-  drawKart(r3, p, kart, still ? 0 : kart.progress / WHEEL, kart.steer, kart.square > 0);
+  drawKart(r3, p, kart, still ? 0 : kart.progress, kart.steer, kart.square > 0);
 
   const time = still ? 0 : race.clock;
   if (kart.drift) {
@@ -270,148 +271,12 @@ function drawRacer(r3: Renderer3D, p: Palette, race: Race, index: number): void 
 }
 
 /** Stands on the origin of the group and drives along -z. */
-function drawKart(r3: Renderer3D, p: Palette, kart: Kart, roll: number, steer: number, square: boolean): void {
-  for (let end = -1; end <= 1; end += 2) {
-    for (let hand = -1; hand <= 1; hand += 2) {
-      r3.push();
-      r3.translate(hand * 0.76, WHEEL, end * 0.72);
-      if (end < 0) r3.rotateY(-steer * 0.4);
-      if (square) {
-        r3.rotateX(-roll);
-        r3.box(0, 0, 0, 0.3, 0.56, 0.56, p.ink);
-        r3.box(0, 0, 0, 0.34, 0.24, 0.24, p.sun);
-      } else {
-        r3.rotateZ(Math.PI / 2);
-        r3.cylinder(0, 0, 0, WHEEL, 0.28, p.ink);
-        r3.cylinder(0, 0, 0, WHEEL * 0.5, 0.32, p.bright);
-      }
-      r3.pop();
-    }
-  }
+function drawKart(r3: Renderer3D, p: Palette, kart: Kart, travel: number, steer: number, square: boolean): void {
   r3.push();
-  // Square wheels shake the body.
-  if (square) r3.translate(0, Math.abs(Math.sin(roll * 2)) * 0.09, 0);
-  drawVehicle(r3, p, kart.pilot);
+  r3.rotateY(Math.PI);
+  if (square) r3.translate(0, Math.abs(Math.sin(travel * 6)) * 0.09, 0);
+  drawCar(r3, was[kart.pilot], p.pilots[kart.pilot], travel, steer, square);
   r3.pop();
-}
-
-function eyes(r3: Renderer3D, p: Palette, y: number, z: number, apart: number, size: number): void {
-  for (let hand = -1; hand <= 1; hand += 2) {
-    r3.sphere(hand * apart, y, z, size, p.bright);
-    r3.box(hand * apart, y, z - size, size * 0.8, size, size * 0.4, p.ink);
-  }
-}
-
-function drawVehicle(r3: Renderer3D, p: Palette, pilot: PilotId): void {
-  const c = p.pilots[pilot];
-  if (pilot === 'loir') {
-    // A clog, its toe turned up
-    r3.box(0, 0.42, 0.1, 1.15, 0.5, 1.9, c.body, 0.22);
-    r3.box(0, 0.62, -0.55, 1.05, 0.56, 0.9, c.body, 0.26);
-    r3.sphere(0, 0.82, -1.05, 0.28, c.body);
-    r3.box(0, 0.62, 0.3, 0.86, 0.24, 1, c.trim, 0.1);
-    r3.box(0, 0.24, 0.1, 1.05, 0.12, 1.8, c.trim);
-    r3.sphere(0, 1.2, 0.25, 0.42, c.skin);
-    for (let hand = -1; hand <= 1; hand += 2) {
-      r3.sphere(hand * 0.34, 1.56, 0.28, 0.2, c.skin);
-      r3.sphere(hand * 0.34, 1.57, 0.2, 0.14, c.mark);
-    }
-    eyes(r3, p, 1.28, -0.08, 0.17, 0.09);
-    r3.sphere(0, 1.14, -0.16, 0.07, p.ink);
-    // A bushy tail that hangs over the heel
-    r3.sphere(0, 0.8, 0.95, 0.2, p.stone);
-    r3.sphere(0.1, 0.92, 1.2, 0.27, p.stone);
-    r3.sphere(0.24, 1.16, 1.3, 0.2, c.skin);
-  } else if (pilot === 'oie') {
-    // A teapot: the spout in front, the handle behind
-    r3.push();
-    r3.translate(0, 0.72, 0);
-    r3.scale(1, 0.72, 1.05);
-    r3.sphere(0, 0, 0, 0.82, c.body);
-    r3.pop();
-    r3.cylinder(0, 1.22, 0.05, 0.5, 0.12, c.trim);
-    r3.box(0, 0.7, 0, 1.66, 0.1, 1.2, c.trim, 0.05);
-    r3.push();
-    r3.translate(0, 0.92, -0.98);
-    r3.rotateX(-0.75);
-    r3.cylinder(0, 0, 0, 0.15, 0.75, c.body);
-    r3.pop();
-    r3.box(0, 1.05, 1.05, 0.16, 0.14, 0.5, c.trim, 0.05);
-    r3.box(0, 0.8, 1.24, 0.16, 0.6, 0.14, c.trim, 0.05);
-    r3.cylinder(0, 1.5, 0.05, 0.14, 0.6, c.skin);
-    r3.sphere(0, 1.88, 0, 0.27, c.skin);
-    r3.push();
-    r3.translate(0, 1.84, -0.36);
-    r3.rotateX(-Math.PI / 2);
-    r3.cone(0, 0, 0, 0.12, 0.34, c.mark);
-    r3.pop();
-    eyes(r3, p, 1.96, -0.17, 0.13, 0.07);
-    r3.box(0, 1.34, 0.06, 0.46, 0.14, 0.4, c.mark, 0.06); // a scarf
-  } else if (pilot === 'taupe') {
-    // A watering can
-    r3.cylinder(0, 0.66, 0.15, 0.72, 0.78, c.body);
-    r3.cylinder(0, 1.02, 0.15, 0.76, 0.1, c.trim);
-    r3.cylinder(0, 0.4, 0.15, 0.76, 0.1, c.trim);
-    r3.push();
-    r3.translate(0, 0.82, -0.92);
-    r3.rotateX(-0.95);
-    r3.cylinder(0, 0, 0, 0.12, 1, c.body);
-    r3.cylinder(0, 0.52, 0, 0.27, 0.12, c.trim);
-    r3.pop();
-    r3.box(0, 1.2, 0.98, 0.16, 0.14, 0.4, c.trim, 0.05);
-    r3.box(0, 0.86, 1.14, 0.16, 0.76, 0.14, c.trim, 0.05);
-    r3.sphere(0, 1.32, 0.12, 0.42, c.skin);
-    r3.box(0, 1.42, 0.12, 0.88, 0.14, 0.88, c.body, 0.05); // the strap of the goggles
-    eyes(r3, p, 1.42, -0.26, 0.17, 0.12);
-    r3.sphere(0, 1.24, -0.32, 0.13, c.mark);
-  } else if (pilot === 'escargot') {
-    // A wicker basket and its handle
-    r3.box(0, 0.6, 0, 1.3, 0.62, 1.8, c.body, 0.1);
-    for (let i = 0; i < 3; i++) r3.box(0, 0.42 + i * 0.2, 0, 1.36, 0.07, 1.86, c.trim);
-    r3.box(0, 0.93, 0, 1.42, 0.12, 1.92, c.trim, 0.05);
-    for (let hand = -1; hand <= 1; hand += 2) r3.box(hand * 0.66, 1.3, -0.55, 0.1, 0.8, 0.12, c.trim);
-    r3.box(0, 1.7, -0.55, 1.42, 0.12, 0.14, c.trim, 0.05);
-    r3.push();
-    r3.translate(0, 1.4, 0.35);
-    r3.rotateZ(Math.PI / 2);
-    r3.cylinder(0, 0, 0, 0.55, 0.5, c.mark);
-    r3.cylinder(0, 0, 0, 0.38, 0.56, c.skin);
-    r3.cylinder(0, 0, 0, 0.2, 0.62, c.mark);
-    r3.pop();
-    r3.sphere(0, 1.2, -0.2, 0.3, c.skin);
-    for (let hand = -1; hand <= 1; hand += 2) {
-      r3.push();
-      r3.translate(hand * 0.22, 1.7, -0.22);
-      r3.rotateZ(-hand * 0.3);
-      r3.cylinder(0, 0, 0, 0.05, 0.7, c.skin);
-      r3.sphere(0, 0.38, 0, 0.13, p.bright);
-      r3.box(0, 0.38, -0.12, 0.1, 0.12, 0.06, p.ink);
-      r3.pop();
-    }
-  } else {
-    // A pumpkin
-    for (let i = -1; i <= 1; i++) {
-      r3.push();
-      r3.translate(i * 0.32, 0.72, 0);
-      r3.scale(0.72, 0.74, 1.1);
-      r3.sphere(0, 0, 0, i === 0 ? 0.86 : 0.78, c.body);
-      r3.pop();
-    }
-    r3.cylinder(0, 1.28, 0.05, 0.42, 0.08, c.trim);
-    r3.box(0, 1.1, 0.9, 0.16, 0.42, 0.16, c.trim, 0.06);
-    r3.box(0.2, 1.24, 0.95, 0.4, 0.06, 0.3, p.leaf, 0.03);
-    r3.push();
-    r3.translate(0, 1.52, 0.05);
-    r3.scale(1.15, 0.85, 1);
-    r3.sphere(0, 0, 0, 0.42, c.skin);
-    r3.pop();
-    for (let hand = -1; hand <= 1; hand += 2) {
-      r3.sphere(hand * 0.28, 1.84, 0, 0.18, c.skin);
-      r3.sphere(hand * 0.28, 1.86, -0.09, 0.13, p.bright);
-      r3.box(hand * 0.28, 1.86, -0.21, 0.1, 0.12, 0.05, p.ink);
-    }
-    r3.box(0, 1.42, -0.38, 0.4, 0.05, 0.06, p.ink);
-  }
 }
 
 function drawDecor(r3: Renderer3D, p: Palette, race: Race, kind: Decor['kind']): void {
@@ -455,7 +320,7 @@ function drawDecor(r3: Renderer3D, p: Palette, race: Race, kind: Decor['kind']):
       r3.pop();
     } else {
       // A radish
-      r3.sphere(0, 0.75, 0, 0.95, p.pilots.loir.body);
+      r3.sphere(0, 0.75, 0, 0.95, p.red);
       r3.cylinder(0, 0.1, 0, 0.6, 0.2, p.bright);
       for (let i = 0; i < 3; i++) {
         r3.push();
@@ -526,7 +391,7 @@ function drawDecor(r3: Renderer3D, p: Palette, race: Race, kind: Decor['kind']):
     r3.rotateX(-Math.PI / 2);
     r3.cone(0, 0, 0, 0.1, 0.45, p.hot);
     r3.pop();
-    r3.box(0, 1.32, 0, 0.95, 0.18, 0.95, p.pilots.loir.body, 0.08);
+    r3.box(0, 1.32, 0, 0.95, 0.18, 0.95, p.red, 0.08);
   }
 }
 

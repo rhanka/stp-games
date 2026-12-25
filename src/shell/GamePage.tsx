@@ -1,6 +1,7 @@
 import { computed, effect } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameModule, GameOption } from '../core/contract';
+import { optionApplies } from '../core/options';
 import { lacksLook, partOf, skinOf } from '../core/parts';
 import { createSession } from '../core/session';
 import { rulesFor } from '../core/words';
@@ -11,6 +12,7 @@ import { playedAs } from './catalogue/organise';
 import { HowToPlay } from './HowToPlay';
 import { ImageSetting } from './ImageSetting';
 import { learning } from './learning/store';
+import { exhibit } from './loadRest';
 import { TimeUp } from './learning/TimeUp';
 import { useClock } from './learning/useClock';
 import { closureOf } from './limits/closure';
@@ -75,8 +77,9 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const left = round && form.ofKept(round.options);
   const leftPart = left && partOf(module, left);
   const canResume = round ? isHere(leftPart) : isReady;
+  const fresh = !!round && !form.matchesRound(round.options);
   /** The look that these options need. No round waits for it. */
-  const skin = skinOf(module, left ?? options);
+  const skin = skinOf(module, fresh ? options : left ?? options);
   useEffect(() => void (skin !== undefined && openings.askPart(meta.id, skin)), [meta, skin]);
   useConnection((begun) => skin !== undefined && openings.askPartAgain(meta.id, skin, begun));
   const start = () => {
@@ -87,9 +90,11 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     else if (canResume) session.start(left!, round.position);
   };
   const startAgain = () => {
+    if (!isReady) return;
     saved.forgetRound(meta.id);
     start();
   };
+  const play = fresh ? startAgain : resume;
   const [asksErase, setAsksErase] = useState(false);
 
   const formElement = useRef<HTMLFormElement>(null);
@@ -149,7 +154,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     isOpened.current = true;
   }, []);
   if (help) {
-    const own = inRound ? session.options() : left ?? options;
+    const own = inRound ? session.options() : fresh ? options : left ?? options;
     const [explained, look] = [partOf(module, own), skinOf(module, own)];
     // The tutorial has its own session, without the rules of a round: it neither uses nor earns minutes.
     return (
@@ -158,11 +163,11 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         view={options.vue}
         part={isHere(explained) ? explained : undefined} // one that is still on its way leaves its place to the first one
         skin={isHere(look) ? look : undefined}
-        playLabel={inRound || round ? texts.resume : texts.play}
+        playLabel={inRound || (round && !fresh) ? texts.resume : fresh ? texts.fromStart : texts.play}
         onPlay={() => {
           setHelp(false);
           if (inRound) session.resume();
-          else resume();
+          else play();
         }}
         onLeave={() => setHelp(false)}
       />
@@ -209,19 +214,27 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   }
 
   const plan = planStart(meta, options);
-  const hasSettings = plan.settings.length > 0 || isHeardIn(meta) || module.scene !== undefined;
+  const spec = meta.showcase;
+  const Showcase = spec && module.createShowcase && exhibit.value?.Showcase;
+  const settingsRows = Showcase && spec
+    ? (meta.options ?? []).filter(o => o !== plan.part && o.id !== spec.option && o.id !== spec.paintOption && !spec.rows?.includes(o.id) && optionApplies(o, options))
+    : plan.settings;
+  const submit = fresh ? texts.fromStart : round ? texts.resume : texts.play;
+  const resumeIcon = <span class="g-resume"><Icon name="pause" /><Icon name="play" /></span>;
+  const hasSettings = settingsRows.length > 0 || isHeardIn(meta) || module.scene !== undefined;
   const choose = (option: GameOption | null) => ({ value: option ? options[option.id] : '', onChange: (value: string) => option && form.choose(option.id, value) });
   return (
-    <main class="g-theme g-start">
+    <main class={Showcase ? 'g-theme g-start g-exhibit' : 'g-theme g-start'}>
       <form
         ref={formElement}
         onSubmit={(event) => {
           event.preventDefault();
-          resume();
+          play();
         }}
       >
         <StartScene
           meta={meta}
+          showcase={!!Showcase}
           helpButton={helpButton}
           characters={plan.pawns}
           voice={module.voice !== undefined}
@@ -238,13 +251,17 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             </>
           )}
         >
-          <LevelChoice characters={charactersOf(meta)} plan={plan} {...choose(plan.level)} />
-          {plan.row && <Chips option={plan.row} {...choose(plan.row)} hideLegend />}
+          {Showcase ? <Showcase module={module} age={chosenAge.peek() ?? '3-6'} options={options} choose={form.choose} /> : (
+            <>
+              <LevelChoice characters={charactersOf(meta)} plan={plan} {...choose(plan.level)} />
+              {plan.row && <Chips option={plan.row} {...choose(plan.row)} hideLegend />}
+            </>
+          )}
         </StartScene>
         {hasSettings && (
           <section ref={settings} class="g-panel g-settings" tabIndex={-1} aria-label={texts.settings}>
             <h2>{texts.settings}</h2>
-            {plan.settings.map((option) => (
+            {settingsRows.map((option) => (
               <Chips key={option.id} option={option} note={option.id === 'vue' ? form.viewNote.value : null} {...choose(option)} />
             ))}
             {module.scene && <ImageSetting game={meta.id} />}
@@ -264,8 +281,16 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               <Icon name="options" /><span class="visually-hidden">{texts.settings}</span>
             </button>
           )}
-          {round && <button type="button" class="g-round g-main" disabled={!isReady} onClick={startAgain}><Icon name="again" /><span class="visually-hidden">{texts.fromStart}</span></button>}
-          <button type="submit" class="g-play" disabled={!canResume}><Icon name="play" />{round ? texts.resume : texts.play}</button>
+          {round && (
+            <button type="button" class="g-round g-main" disabled={fresh ? !canResume : !isReady} onClick={fresh ? resume : startAgain}>
+              {fresh ? resumeIcon : <Icon name="again" />}
+              <span class="visually-hidden">{fresh ? texts.resume : texts.fromStart}</span>
+            </button>
+          )}
+          <button type="submit" class="g-play" disabled={fresh ? !isReady : !canResume}>
+            {Showcase && round && !fresh ? resumeIcon : <Icon name="play" />}
+            {Showcase ? <span class="visually-hidden">{submit}</span> : submit}
+          </button>
         </div>
       </form>
       <div class="g-panel g-about-game">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
-import { createRecordingRenderer, STEP } from '../../core/testing';
+import { createRecordingRenderer, STEP, testTheme } from '../../core/testing';
 import { project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
@@ -159,4 +159,17 @@ describe('3D scene', () => {
     expect(JSON.stringify(game.scene(false, 0.5).shapes())).not.toBe(JSON.stringify(game.scene().shapes()));
     expect(JSON.stringify(game.scene(true, 0.5).shapes())).toBe(JSON.stringify(game.scene(true).shapes()));
   });
+});
+
+it('draws red radishes and scarves with a blue sprint', () => {
+  for (const track of ['potager', 'montagne'] as const) {
+    const { race, lively, calm } = stage(track);
+    const view = createView3D(race, fr, 'bleu');
+    const scene = createRecordingRenderer3D(VIEW).record({ render3d: r => view.draw(r, lively, calm, 0) });
+    const parts = track === 'potager'
+      ? scene.shapes('sphere').filter(s => s.size[0] === Math.fround(1.9))
+      : scene.shapes('roundedBox').filter(s => s.size[0] === Math.fround(.95) && s.size[1] === Math.fround(.18));
+    expect(parts.length).toBeGreaterThan(0);
+    for (const part of parts) expect([...part.color]).toEqual(testTheme.vivid[2].map(Math.fround));
+  }
 });
