@@ -130,6 +130,9 @@ describe('while the file of the other rooms and of the flat view is on its way',
     expect(game.status.value).toBe(fr.coming);
     await asked[1].refuse();
     expect([game.status.value, game.outcome.value]).toEqual([fr.absent, null]);
+    // The page reads this sentence aloud: it names both ways to ask again.
+    expect([fr.absent.includes(fr.again), fr.absent.includes('Espace')]).toEqual([true, true]);
+    const door = game.saves!.value;
     // It says it, and shows a button: by the keys, then by a finger, and only on it.
     steps(game, 700);
     expect([asked.length, fr.help.again.includes(game.hint!.value)]).toEqual([2, true]);
@@ -145,5 +148,10 @@ describe('while the file of the other rooms and of the flat view is on its way',
     expect(game.status.value).toBe(fr.absent);
     await asked[3].come();
     expect(game.chapter!.value).toEqual({ name: fr.rooms.bassins, count: '2/4' });
+    // No time has passed for the round, which keeps the number of its steps; the sea begins with the room, whose rules are in the same file.
+    expect(game.saves!.value).toBe(door);
+    expect(game.status.value).toBe(fr.rooms.bassins);
+    const again = start({}, door);
+    expect([again.chapter!.value.name, again.saves!.value]).toEqual([fr.rooms.bassins, door]);
   }, 60_000);
 });
