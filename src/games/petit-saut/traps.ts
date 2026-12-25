@@ -19,9 +19,11 @@ import type { Lane, Pace } from './rules';
  *   long it pales. `sheets`: washing over three columns that swells, then falls.
  * - `cogs`: a wheel that carries the hero by one whole column at each tick, then waits. `pendulums`: a weight that sweeps the row, low and fast in the middle,
  *   slow and out of reach at both ends. `cuckoos`: planks that come out of a wall over the void, then go back.
+ * - `parades`: a long paper animal, two or three rows deep, that crosses with its arches: one walks along under one of them, or waits until it has gone by.
+ *   `at`: when its head comes in.
  * - `jets`: holes that boil, then spout. `leaps`: a fish over four columns of a river. `bridges`: two drawbridges, one up when the other is down.
  */
-export type TrapKind = 'gates' | 'pads' | 'rollers' | 'slants' | 'gusts' | 'waves' | 'cranes' | 'jets' | 'leaps' | 'bridges' | 'shades' | 'tumbles' | 'mirrors' | 'gutters' | 'signs' | 'sheets' | 'cogs' | 'pendulums' | 'cuckoos';
+export type TrapKind = 'gates' | 'pads' | 'rollers' | 'slants' | 'gusts' | 'waves' | 'cranes' | 'jets' | 'leaps' | 'bridges' | 'parades' | 'shades' | 'tumbles' | 'mirrors' | 'gutters' | 'signs' | 'sheets' | 'cogs' | 'pendulums' | 'cuckoos';
 
 export interface TrapCell {
   /** -1 for the whole row. */
@@ -37,7 +39,7 @@ export interface Trap extends Rhythm {
   readonly strikes: boolean;
   /** To the right or to the left: where a gust pushes, where a fish leaps, where a ball drifts. 0 for a ball that rolls straight down. */
   readonly way: 1 | -1 | 0;
-  /** The highest row of a slope: the balls wait there before they roll. */
+  /** The highest row of a slope, where the balls wait before they roll, or of a paper animal, which has the ribbon of its arches there. */
   readonly top: boolean;
 }
 
@@ -164,6 +166,24 @@ export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, le
         items: [0, 1, 2].map((i) => ({ at: (from + (i * loop) / 3) % loop, size: 3, cargo: 0 as const, dive: null })),
         trap: trap({ period, hot: 0.4, warn: 1.4, strikes: true, way, cells }),
       })];
+    }
+    case 'parades': {
+      // Head, bodies and tail, with an arch between two of them; then a little room behind.
+      const [loop, speed, arch, sizes] = gentle ? [24, 1, 3.4, [2.5, 2, 2, 1.5]] : slow ? [24, 1, 2.8, [2.5, 2, 2, 2, 1.5]] : [18, 1.5, 2.8, [2.5, 2, 2, 1.5]];
+      const from = random() * loop;
+      let behind = -sizes[0] / 2;
+      const items = sizes.map((size) => {
+        const at = (((from - way * (behind + size / 2)) % loop) + loop) % loop;
+        behind += size + arch;
+        return { at, size, cargo: 0 as const, dive: null };
+      });
+      // The place of the first item when its nose is at the edge of the row.
+      const edge = OFF + (way > 0 ? -0.5 - sizes[0] / 2 : COLUMNS - 0.5 + sizes[0] / 2);
+      const rows = gentle ? 2 : slow ? 3 : 2 + Math.round(level * random());
+      return Array.from({ length: rows }, (_, i) => lane({
+        velocity: way * speed * haste, loop, items,
+        trap: trap({ period: loop / speed, hot: 1, warn: 2.4, way, top: i === rows - 1, cells: [{ column: -1, at: ((edge - from) * way) / speed / haste }] }),
+      }));
     }
     case 'shades': {
       const loop = 16;

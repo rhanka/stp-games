@@ -874,7 +874,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
       const built = item.cargo
         ? models.carts.get(cartKey(item.size, item.cargo, lane.belt))
         : own ?? models.floats.get(floatKey(item.size, item.dive !== null));
-      if (!built) continue;
+      // An obstacle that draws all of it needs no model.
+      if (!built && !draw) continue;
       // The far rows are wider than the course, so an item can show again one loop further.
       for (let turn = -1; turn <= 1; turn++) {
         const x = itemX(lane, item, world.time) + turn * lane.loop;
@@ -882,14 +883,14 @@ export function createView3D(world: World, init: ViewInit): View3D {
         if (item.cargo) {
           // Animals walk with heavy steps, each at its own moment.
           const step = still ? 0 : gait * Math.abs(Math.sin(stage.clock * 7 + i * 1.9 + index));
-          put(r3, built, x, y, z, backwards, step);
+          put(r3, built!, x, y, z, backwards, step);
           drawCue(r3, item, x, y, z, cue);
           drawLamp(r3, item, x, y, z, way, 1);
         } else {
-          if (draw) draw(line, built, item, x, i, way);
-          else drawFloat(r3, built, item, x, z, way, still, i);
+          if (draw) draw(line, built!, item, x, i, way);
+          else drawFloat(r3, built!, item, x, z, way, still, i);
           drawCue(r3, item, x, y, z, cue);
-          over?.(line, built, item, x, i, way);
+          over?.(line, built!, item, x, i, way);
         }
       }
     }

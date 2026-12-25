@@ -123,9 +123,11 @@ describe.each([...WORLDS.map((data) => [data.id, data.course] as const), ['beffr
       });
     }
     expect(seen.lanterns).toBeGreaterThan(50);
-    // Each world has its own rule, and has it often enough to learn it, or a third obstacle.
+    // Each world has its own rule, and has it often enough to learn it, or a third obstacle. The market has both.
     const { springs = 0, ice = 0, belts = 0, dives = 0, turns = 0 } = course as Course;
-    expect([springs, ice, belts, dives, turns].filter((chance) => chance > 0)).toHaveLength(course.traps!.length === 3 ? 0 : 1);
+    const rules = [springs, ice, belts, dives, turns].filter((chance) => chance > 0).length;
+    expect(rules).toBeLessThanOrEqual(1);
+    expect(rules + (course.traps!.length === 3 ? 1 : 0)).toBeGreaterThanOrEqual(1);
     // Every world has the springs of their chapter.
     expect(seen.springs).toBeGreaterThan(40);
     expect(seen.special > 40).toBe(ice + belts + dives + turns > 0);
