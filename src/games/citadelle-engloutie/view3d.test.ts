@@ -4,7 +4,8 @@ import { readLevel } from '../../platform';
 import { createWatcher } from './cues';
 import { createDive, stepDive } from './dive';
 import { createFramer } from './framing';
-import { ROOMS } from './rooms';
+import { ROOMS } from './deeper';
+import './later';
 import { createScene3D } from './view3d';
 
 it.each(ROOMS.flatMap((room) => (['high', 'low'] as const).map((level) => ({ id: room.id, room, level }))))('$id in volumes stays light ($level)', ({ id, room, level }) => {

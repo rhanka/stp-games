@@ -4,7 +4,7 @@ import type { Material } from '../../gl3d/materials';
 import { develop, shade, toLinear } from '../../gl3d/moods';
 import { LIFT, WORN } from './diver3d';
 import { PLATE } from './over';
-import { SPINE } from './ruin3d';
+import { SPINE } from './waterworks3d';
 import { BRASS, INK, RUIN, type Tone, tone, VAULT, VEIL } from './theme';
 
 const light = (color: number) => [16, 8, 0].map((shift) => ((color >> shift) & 255) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);

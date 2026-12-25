@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { enterRoom, isDrowned, momentOf, type Pace, PACES, seaOf } from './dive';
 import { explore } from './robot';
-import { type RoomId, ROOMS } from './rooms';
+import { ROOMS } from './deeper';
+import type { RoomId } from './rooms';
 
 const roomOf = (id: RoomId) => ROOMS.find((room) => room.id === id)!;
 

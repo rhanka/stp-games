@@ -1,9 +1,20 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRecordingRenderer, createTestContext } from '../../core/testing';
-import { drawFlat } from './flat';
+import { fr as deeper } from './deeperTexts';
+import { enterRoom } from './dive';
 import module from './index';
+import later from './later';
 import { LATER } from './part';
+import { explore, type Move } from './robot';
+import { FIRST } from './rooms';
 import { fr } from './texts';
+
+/** What the hands ask, in place of the fingers. */
+const hand = vi.hoisted(() => ({ now: null as Move[number][0] | null }));
+vi.mock('./thumbs', async (original) => {
+  const real = await original<typeof import('./thumbs')>();
+  return { ...real, createThumbs: () => { const thumbs = real.createThumbs(); const step = () => thumbs.step(); return new Proxy(thumbs, { get: (all, name) => (name === 'step' ? () => (hand.now ? { use: false, ...hand.now } : step()) : Reflect.get(all, name)) }); } };
+});
 
 const open = (options: Record<string, string>, prepared?: string, heard: string[] = []) =>
   module.create({ ...createTestContext({ meta: module.meta, options }), prepared, sound: (effect) => void heard.push(effect) });
@@ -15,7 +26,7 @@ it('shows on the start page a room, a pace and a view, and nothing else', () => 
 });
 it('goes on at the door of the room where the round was left, at its own pace', () => {
   const game = open({ allure: 'vif' }, '1 dalles calme 5321 bassins');
-  expect([game.chapter!.value, game.saves!.value, game.status.value, game.written!.value]).toEqual([{ name: fr.rooms.dalles, count: '3/4' }, '1 dalles calme 5321 bassins', fr.enter.dalles, false]);
+  expect([game.chapter!.value, game.saves!.value, game.status.value, game.written!.value]).toEqual([{ name: fr.rooms.dalles, count: '3/4' }, '1 dalles calme 5321 bassins', deeper.enter.dalles, false]);
   expect(open({}, 'nothing').status.value).toBe(fr.lost);
   expect(open({}).saves!.value).toBe('');
 });
@@ -23,8 +34,8 @@ it('says aloud what the sea does, then lets it take the room back, and the round
   const game = open({ salle: 'bassins', allure: 'vif' });
   const said: string[] = [];
   for (let i = 0; i < 100 * 60; i++) { steps(game, 1); if (said.at(-1) !== game.status.value) said.push(game.status.value); }
-  expect(said).toEqual([fr.ready, fr.sea.slack, fr.sea.flood, fr.drowned, fr.sea.slack].slice(0, said.length));
-  expect(said).toContain(fr.drowned);
+  expect(said).toEqual([fr.ready, deeper.sea.slack, deeper.sea.flood, deeper.drowned, deeper.sea.slack].slice(0, said.length));
+  expect(said).toContain(deeper.drowned);
   expect(game.outcome.value).toBeNull();
 });
 it('shows the reason of a failure to the eyes too, for a moment', () => {
@@ -32,28 +43,96 @@ it('shows the reason of a failure to the eyes too, for a moment', () => {
   const game = open({ salle: 'dalles' }, undefined, heard);
   game.input({ type: 'action', action: 'right', phase: 'down' });
   // She wakes on the last safe edge, whatever the water has taken: only the words count here.
-  for (let i = 0; i < 60 * 60 && game.status.value !== fr.fell && game.status.value !== fr.stung; i++) steps(game, 1);
+  for (let i = 0; i < 60 * 60 && game.status.value !== fr.fell && game.status.value !== deeper.stung; i++) steps(game, 1);
   if (game.status.value === fr.fell) { expect(game.written!.value).toBe(false); steps(game, 260); expect(game.written!.value).toBe(true); }
   expect(heard).toContain('flip');
 });
-it('goes from one view to the other during the round; a flat view that has not come leaves the round in 3D, or holds it', async () => {
-  const flat = LATER.flat;
-  const calls = (game: ReturnType<typeof open>) => { const r = createRecordingRenderer(module.meta.view); game.render(r); return r.calls.length; };
-  const game = open({});
-  const over = calls(game);
-  LATER.flat = drawFlat;
-  game.view!.show('2d');
-  expect([game.view!.shown.value, calls(game) > over + 50]).toEqual(['2d', true]);
-  game.view!.show('3d');
-  expect([game.view!.shown.value, calls(game)]).toEqual(['3d', over]);
-  delete LATER.flat;
-  const refused = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  game.view!.show('2d');
-  await vi.waitFor(() => expect(game.view!.late!.value).toEqual({ phase: 'failed', held: false }));
-  expect(game.view!.shown.value).toBe('3d');
-  const waiting = open({ vue: '2d' });
-  steps(waiting, 10);
-  await vi.waitFor(() => expect(waiting.view!.late!.value).toEqual({ phase: 'failed', held: true }));
-  refused.mockRestore();
-  if (flat) LATER.flat = flat;
+
+describe('while the file of the other rooms and of the flat view is on its way', () => {
+  type Game = ReturnType<typeof open>;
+  let asked: { come(): Promise<void>; refuse(): Promise<void> }[];
+  beforeEach(() => { asked = []; delete LATER.file; vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+  afterEach(() => { LATER.file = later; vi.restoreAllMocks(); });
+  const settle = () => new Promise<void>((resolve) => { setTimeout(resolve); });
+  const start = (options: Record<string, string> = {}, prepared?: string): Game => module.create({
+    ...createTestContext({ meta: module.meta, options }), prepared,
+    later: () => new Promise((resolve, reject) => { asked.push({ come: () => { LATER.file = later; resolve(later); return settle(); }, refuse: () => { reject(new Error('no connection')); return settle(); } }); }),
+  });
+  const drawn = (game: Game) => { const r = createRecordingRenderer(module.meta.view); game.render(r); return r.calls.length; };
+  const press = (game: Game, action: 'right' | 'primary') => game.input({ type: 'action', action, phase: 'down' });
+  const turn = (game: Game) => game.view!.turn({ key: 'switch', phase: 'down' });
+  /** The sea and the diver are where they were: nothing has moved. */
+  const moves = (game: Game) => { const before = game.hint!.value + game.status.value; press(game, 'right'); steps(game, 400); return game.hint!.value + game.status.value !== before; };
+
+  it('holds a round that begins in 2D until the view is there, and asks again only when told to', async () => {
+    const game = start({ vue: '2d' });
+    const empty = drawn(game);
+    expect(game.view!.late!.value).toEqual({ phase: 'coming', held: true });
+    expect(moves(game)).toBe(false);
+    await asked[0].refuse();
+    expect([game.view!.late!.value, game.view!.shown.value]).toEqual([{ phase: 'failed', held: true }, '2d']);
+    steps(game, 2000);
+    expect(asked).toHaveLength(1);
+    game.view!.ask!();
+    expect(game.view!.late!.value).toEqual({ phase: 'coming', held: true });
+    await asked[1].come();
+    expect(game.view!.late!.value).toBeNull();
+    expect(drawn(game)).toBeGreaterThan(empty + 50);
+  });
+  it('holds a round that loses its 3D before the flat view is there, and says it', async () => {
+    const game = start();
+    steps(game, 100);
+    expect(game.view!.late!.value).toBeNull();
+    // What the page does when 3D is lost.
+    game.view!.show('2d');
+    expect([game.view!.shown.value, game.view!.late!.value]).toEqual(['2d', { phase: 'coming', held: true }]);
+    expect(moves(game)).toBe(false);
+    await asked[0].refuse();
+    expect(game.view!.late!.value).toEqual({ phase: 'failed', held: true });
+    game.view!.ask!();
+    await asked[1].come();
+    expect([game.view!.late!.value, game.view!.shown.value]).toEqual([null, '2d']);
+  });
+  it('leaves the round in 3D when the player asks for 2D too early', async () => {
+    const game = start();
+    turn(game);
+    expect([game.view!.shown.value, game.view!.late!.value]).toEqual(['3d', { phase: 'coming', held: false }]);
+    await asked[0].refuse();
+    expect([game.view!.shown.value, game.view!.late!.value]).toEqual(['3d', { phase: 'failed', held: false }]);
+    turn(game);
+    await asked[1].come();
+    expect([game.view!.shown.value, game.view!.late!.value]).toEqual(['2d', null]);
+    turn(game);
+    expect(game.view!.shown.value).toBe('3d');
+  });
+  it('waits at the door of a kept room, begins with the first one when it is refused, and keeps the round', async () => {
+    const kept = '1 dalles calme 5321 bassins';
+    const game = start({}, kept);
+    expect([game.status.value, game.written!.value, game.saves!.value]).toEqual([fr.coming, false, kept]);
+    await asked[0].refuse();
+    expect([game.status.value, game.chapter!.value.name, game.saves!.value]).toEqual([fr.missing, fr.rooms.seuil, kept]);
+    const other = start({}, kept);
+    await asked[1].come();
+    expect([other.status.value, other.chapter!.value, other.saves!.value]).toEqual([deeper.enter.dalles, { name: fr.rooms.dalles, count: '3/4' }, kept]);
+  });
+  it('plays the first room without it, waits at its way out, says that it tries again, then goes on', async () => {
+    const game = start({ allure: 'calme' });
+    await asked[0].refuse();
+    // The run that the search finds.
+    for (const [input, count] of explore(enterRoom(FIRST, 'calme')).run) {
+      hand.now = input;
+      steps(game, count);
+    }
+    hand.now = null;
+    for (let i = 0; i < 3000 && asked.length < 2; i++) steps(game, 1);
+    expect(asked).toHaveLength(2);
+    expect(game.saves!.value).toMatch(/^1 bassins calme \d+ -$/);
+    expect(game.status.value).toBe(fr.coming);
+    await asked[1].refuse();
+    expect([game.status.value, game.outcome.value]).toEqual([fr.absent, null]);
+    steps(game, 700);
+    expect(asked).toHaveLength(3);
+    await asked[2].come();
+    expect(game.chapter!.value).toEqual({ name: fr.rooms.bassins, count: '2/4' });
+  }, 60_000);
 });

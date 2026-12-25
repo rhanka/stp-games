@@ -3,7 +3,8 @@ import { type Input, type State } from '../../platform';
 import { BODIES, type BodyName, createDive, diverOf, isDrowned, landingOf, seaOf, stepDive, surfaceOf } from './dive';
 import { tideAt } from '../../platform/pools';
 import { explore } from './robot';
-import { type RoomId, ROOMS } from './rooms';
+import { ROOMS } from './deeper';
+import type { RoomId } from './rooms';
 
 const roomOf = (id: RoomId) => ROOMS.find((room) => room.id === id)!;
 const names = Object.keys(BODIES) as BodyName[];

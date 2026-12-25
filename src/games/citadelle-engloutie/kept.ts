@@ -15,13 +15,13 @@ export interface Round {
 export const writeRound = (id: string, { pace, steps, tablets }: Omit<Round, 'place'>): string => ['1', id, pace, steps, tablets.join() || '-'].join(' ');
 
 const LONGEST = 60 * 60 * 60 * 10;
-export function readRound(text: string, road: readonly Room[]): Round | null {
+export function readRound(text: string, road: readonly string[]): Round | null {
   const found = /^1 ([a-z]+) ([a-z]+) (\d{1,8}) (-|[a-z]+(?:,[a-z]+)*)$/.exec(text);
   if (!found) return null;
   const [, id, pace, steps, names] = found;
-  const place = road.findIndex((room) => room.id === id);
+  const place = road.indexOf(id);
   if (place < 0 || !Object.hasOwn(PACES, pace) || Number(steps) > LONGEST) return null;
   // Of rooms that are there no more, nothing counts.
-  return { place, pace: pace as Pace, steps: Number(steps), tablets: road.filter((room) => room.id !== id && hasTablet(room) && names.split(',').includes(room.id)).map((room) => room.id) };
+  return { place, pace: pace as Pace, steps: Number(steps), tablets: road.filter((room) => room !== id && names.split(',').includes(room)) };
 }
 export const hasTablet = ({ rows }: Room): boolean => rows.some((row) => row.includes('T'));

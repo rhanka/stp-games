@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import type { Input, State } from '../../platform';
 import { type Answer, createWatcher, dropAt } from './cues';
 import { createDive, diverOf, stepDive } from './dive';
-import { type RoomId, ROOMS } from './rooms';
+import { ROOMS } from './deeper';
+import type { RoomId } from './rooms';
 import { en, fr } from './texts';
 
 type Part = readonly [Input & { use?: boolean }, number, ((state: State) => boolean)?];
