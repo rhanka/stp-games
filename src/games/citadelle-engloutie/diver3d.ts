@@ -44,7 +44,7 @@ export function drawDiver(r: Renderer3D, { hip, chest, head, knees, feet, elbows
     r.pop();
   }
   r.push(); r.material('cloth', 3);
-  r.push(); r.translate(hip[0], hip[1], 0); r.rotateZ(angleOf(hip, chest)); r.scale(1, 1, 1.2); r.mesh(body, 0, -0.02, 0, INK.coat); r.pop();
+  r.push(); r.translate(hip[0], hip[1], 0); r.rotateZ(angleOf(hip, chest)); r.scale(1, 0.87, 1.2); r.mesh(body, 0, -0.02, 0, INK.coat); r.pop();
   // The coat follows the thighs, and flies behind when she runs.
   const thighs = between(knees[0], knees[1], 0.5);
   r.push(); r.translate(hip[0], hip[1] + 0.02, 0); r.rotateZ(angleOf(thighs, hip) * 0.7 - wind * 0.3); r.scale(1.05, 1, 1.12); r.mesh(skirt, 0, 0, 0, DARKER); r.pop();

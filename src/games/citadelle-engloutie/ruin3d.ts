@@ -40,7 +40,7 @@ export function drawRuin(r: Renderer3D, level: Level, detail: boolean): void {
       // Its nose: worn pale, and still wet.
       r.push(); r.material('stone', x * 3 + y); r.glow(0.1); r.box(x + wide / 2, y + 0.9, (FRONT + BACK) / 2 + 0.05, wide - 0.015, 0.2, FRONT - BACK + 0.12, tone(INK.stoneEdge, 0.86)); r.pop();
       if (detail) for (let i = 0; i < wide; i++) if (chance(x + i, y + 31) > 0.35) {
-        r.push(); r.material('water', x + i); r.translate(x + i + 0.5 + 0.2 * chance(i, x), y + 1.001, -0.3 + chance(x + i, y) * 0.8); r.scale(1, 0.02, 0.55); ball(r, 0, 0, 0, 0.24 + 0.22 * chance(y, x + i), tone(INK.ledgeWet, 0.5)); r.pop();
+        r.push(); r.material('water', x + i); r.translate(x + i + 0.5 + 0.2 * chance(i, x), y + 1.001, -0.3 + chance(x + i, y) * 0.8); r.scale(1, 0.02, 0.55); ball(r, 0, 0, 0, 0.24 + 0.22 * chance(y, x + i), tone(INK.ledgeWet, 0.95)); r.pop();
       }
       // Weed that hangs over the edge, longer near the water.
       if (detail) for (let i = 0; i < wide * 3; i++) if (chance(x * 3 + i, y + 11) > 0.55) {
@@ -50,25 +50,23 @@ export function drawRuin(r: Renderer3D, level: Level, detail: boolean): void {
     }
     x += wide - 1;
   }
-  // The wall behind, with pillars; a hole for the window.
-  const inWindow = (x: number, y: number) => Math.hypot(x - WINDOW.x, y - WINDOW.y) < WINDOW.radius + 0.25;
+  // The wall behind, with pillars; the window is set before it.
   for (let y = 0; y < height; y++) for (let x = y & 1 ? -1 : 0; x < width; x += 2) {
-    if (inWindow(x + 1, y + 0.5)) continue;
     r.push(); r.material('stone', chance(x, y) * 60);
-    r.box(x + 1, y + 0.5, BACK - 0.25 + 0.08 * chance(y, x + 5), 1.975, 0.975, 0.5, tone(INK.wall, 1.5 + 0.7 * chance(x + 9, y)), detail ? undefined : 0); r.pop();
+    r.box(x + 1, y + 0.5, BACK - 0.25 + 0.08 * chance(y, x + 5), 1.975, 0.975, 0.5, tone(INK.wall, 1.25 + 0.6 * chance(x + 9, y)), detail ? undefined : 0); r.pop();
   }
   for (const x of [5.2, 13.2]) {
     r.push(); r.material('stone', x); r.cylinder(x, height / 2, BACK + 0.12, 0.34, height, tone(INK.wall, 2.1)); r.pop();
     for (const y of [1.2, 9.6]) { r.push(); r.material('stone', x + y); r.box(x, y, BACK + 0.14, 0.92, 0.34, 0.86, tone(INK.wall, 2.5)); r.pop(); }
   }
   // The window: a ring of cut stones, bars of bronze, and the night over the sea beyond.
-  r.push(); r.translate(WINDOW.x, WINDOW.y, BACK + 0.02);
+  r.push(); r.translate(WINDOW.x, WINDOW.y, BACK + 0.2);
   for (let i = 0; i < 14; i++) { r.push(); r.rotateZ((i / 14) * Math.PI * 2); r.material('stone', i); r.box(0, WINDOW.radius + 0.16, 0, 0.7, 0.4, 0.5, tone(INK.wall, 2.3 + 0.7 * chance(i, 3))); r.pop(); }
-  r.push(); r.glow(0.85); r.rotateX(Math.PI / 2); r.cylinder(0, -0.45, 0, WINDOW.radius + 0.1, 0.04, tone(INK.waterDeep, 1.9)); r.pop();
+  r.push(); r.glow(0.85); r.rotateX(Math.PI / 2); r.cylinder(0, -0.1, 0, WINDOW.radius + 0.1, 0.04, tone(INK.waterLine, 0.42)); r.pop();
   r.push(); r.material('brass'); for (const at of [-0.72, 0, 0.72]) r.box(at, 0, 0.02, 0.07, 2 * Math.sqrt(WINDOW.radius ** 2 - at * at), 0.07, tone(INK.patina, 0.55), 0.02); r.box(0, 0, 0.02, WINDOW.radius * 2, 0.07, 0.07, tone(INK.patina, 0.55), 0.02); r.pop();
   r.pop();
   // Shells that have grown in the joints.
-  if (detail) for (let i = 0; i < 30; i++) {
+  if (detail) for (let i = 0; i < 20; i++) {
     const [x, y] = [0.6 + chance(i, 1) * (width - 1.2), 0.5 + chance(i, 2) ** 2 * (height - 3)];
     const inside = solid(Math.floor(x), Math.floor(y));
     r.push(); r.material('ceramic'); r.translate(x, y, inside ? FRONT + 0.02 : BACK + 0.03); r.scale(1, 0.8, 0.45); ball(r, 0, 0, 0, 0.05 + 0.05 * chance(i, 3), tone(INK.stoneEdge, 0.4 + 0.3 * chance(i, 4))); r.pop();

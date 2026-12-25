@@ -20,15 +20,15 @@ export const faint = (color: Color, alpha: number): Color => [color[0], color[1]
 
 /** A vault by night, open somewhere above: a cold light falls from there, and hers is the only warm one. Linear light. */
 export const VAULT: Mood = {
-  key: { direction: [0.34, 0.78, 0.52], color: [0.95, 1.35, 1.5], soft: 0.09 },
+  key: { direction: [0.34, 0.78, 0.52], color: [0.95, 1.12, 1.16], soft: 0.09 },
   shadow: 0.9,
-  sky: [0.2, 0.31, 0.36],
-  bounce: [0.07, 0.13, 0.13],
-  rim: { direction: [-0.55, 0.5, -0.67], color: [0.6, 1.6, 1.9] },
+  sky: [0.2, 0.25, 0.27],
+  bounce: [0.08, 0.11, 0.1],
+  rim: { direction: [-0.55, 0.5, -0.67], color: [0.75, 1.4, 1.55] },
   window: { direction: [0.25, 0.72, 0.65], outer: 0.93, inner: 0.985, color: [1.5, 2.4, 2.6] },
   occlusion: { radius: 0.7, strength: 0.85 },
   exposure: 1.12,
-  saturation: 1.1,
+  saturation: 0.98,
   vignette: 0.4,
   shine: 0.3,
   backdrop: { top: [0.004, 0.012, 0.017], middle: [0.005, 0.016, 0.022], bottom: [0.002, 0.006, 0.009], horizon: 0.5 },

@@ -27,7 +27,7 @@ export function createScene3D(dive: Dive): Scene3D {
   const mid = level.width / 2;
   const look: SceneLook = {
     mood: VAULT, background: INK.deep, set: room.id, whole: true, stage: { min: [-1, -1, -3], max: [level.width + 1, level.height + 1, 2] },
-    lamps: [{ at: lantern, color: [2.9, 1.65, 0.62], reach: 2.7 }, { at: [WINDOW.x, WINDOW.y, BACK + 1.1], color: [0.35, 1, 1.15], reach: 3.2 }],
+    lamps: [{ at: lantern, color: [4.6, 2.7, 1.05], reach: 3.1 }, { at: [WINDOW.x, WINDOW.y, BACK + 1.1], color: [0.5, 0.92, 1], reach: 2.6 }],
   };
 
   /** Water with light through it: a body that one sees into, a skin that shines, and a line at the front that tells its height. */
@@ -44,7 +44,12 @@ export function createScene3D(dive: Dive): Scene3D {
     for (let i = 0; i < w * 1.4; i++) {
       const at = x + ((i + 0.5) / (w * 1.4)) * w + 0.25 * Math.sin(time * 0.7 + i * 2.1);
       const down = top - 0.3 - chance(i, 8) * Math.max(0.1, top - low - 0.6);
-      r.halo(at, down, BACK + 0.25, 0.5 + 0.7 * chance(i, 9) + 0.12 * Math.sin(time * 1.9 + i), faint(INK.waterLine, 0.1 + 0.06 * Math.sin(time * 1.3 + i * 1.7)));
+      r.halo(at, down, BACK + 0.25, 0.5 + 0.7 * chance(i, 9) + 0.12 * Math.sin(time * 1.9 + i), faint(INK.waterLine, 0.17 + 0.09 * Math.sin(time * 1.3 + i * 1.7)));
+    }
+    // Shafts of light that lean, from the skin down, and fade before the floor.
+    for (let i = 0; i < w / 1.6; i++) {
+      const [at, long] = [x + 0.7 + i * 1.6 + 0.12 * Math.sin(time * 0.5 + i), (top - low) * (0.55 + 0.4 * chance(i, 21))];
+      for (const [part, light] of [[0.55, 0.055], [1, 0.05]] as const) { r.push(); r.glow(1); r.translate(at - 0.16 * long * part, top - (long * part) / 2 - 0.05, -0.9 + chance(i, 4)); r.rotateZ(-0.31); r.box(0, 0, 0, 0.24 + 0.3 * chance(i, 6), long * part, 0.02, faint(INK.foam, light + 0.02 * Math.sin(time * 0.9 + i * 2)), 0); r.pop(); }
     }
   };
 
@@ -100,7 +105,7 @@ export function createScene3D(dive: Dive): Scene3D {
         const { x, y } = level.movers![door.mover];
         const lift = Math.min(1, deep / door.deep) * 0.12 + ((diver.broken >> door.mover) & 1 ? 1.72 : 0);
         r.push(); r.translate(x + 0.5, y + 1 + lift, 0);
-        r.push(); r.material('brass', 2); r.box(0, 0, -0.5, 0.36, 1.98, 2.5, tone(INK.bronze, 0.8), 0.05); r.pop();
+        r.push(); r.material('enamel'); r.box(0, 0, -0.5, 0.36, 1.98, 2.5, tone(INK.bronze, 0.55), 0.05); r.pop();
         // Bronze goes green where the water runs.
         r.push(); r.material('stone', 9); for (let i = 0; i < 5; i++) r.box(-0.02, 0.5 - i * 0.29 - 0.2 * chance(i, 2), 0.76, 0.3, 0.1 + 0.1 * chance(i, 5), 0.02, tone(INK.patina, 0.75), 0.01); r.pop();
         r.push(); r.material('brass'); for (const at of [-0.7, 0, 0.7]) { r.box(0, at, 0.78, 0.44, 0.13, 0.06, INK.bronze, 0.03); ball(r, 0, at, 0.84, 0.06, INK.bronze); } r.pop();

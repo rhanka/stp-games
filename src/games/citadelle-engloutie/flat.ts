@@ -135,7 +135,7 @@ export function drawGauge(r: Renderer, dive: Dive, state: State, { x, width, top
   if (!dive.tide) return;
   const sea = seaOf(dive, state.steps);
   const step = (bottom - top) / 10;
-  r.rect(x, top - 4, width, bottom - top + 8, faint(INK.outline, 0.72), { radius: width * 0.3 });
+  r.rect(x, top - 4, width, bottom - top + 8, faint(INK.outline, 0.55), { radius: width * 0.3 });
   for (let i = 0; i < 10; i++) {
     const full = sea >= 1 + ((i + 0.5) * (dive.level.height - 2.2)) / 10;
     const [left, y, w, h] = [x + width * 0.2, bottom - (i + 0.8) * step, width * 0.6, step * 0.6];

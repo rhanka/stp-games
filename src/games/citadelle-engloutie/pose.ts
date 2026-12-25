@@ -14,7 +14,7 @@ export interface Pose {
 }
 
 /** Metres of her bones: an adult of 1.75 m. */
-export const BONES = { thigh: 0.45, shin: 0.44, back: 0.52, neck: 0.25, arm: 0.3, forearm: 0.3 } as const;
+export const BONES = { thigh: 0.43, shin: 0.42, back: 0.47, neck: 0.23, arm: 0.3, forearm: 0.3 } as const;
 const mix = (a: number, b: number, part: number) => a + (b - a) * part;
 const blend = (a: Point, b: Point, part: number): Point => [mix(a[0], b[0], part), mix(a[1], b[1], part)];
 const soft = (part: number) => { const t = Math.min(1, Math.max(0, part)); return t * t * (3 - 2 * t); };
@@ -30,7 +30,7 @@ function joint([ax, ay]: Point, [bx, by]: Point, first: number, second: number, 
 }
 
 /** Metres of one full cycle of the two legs, share of it with a foot on the ground, and how high the other one goes. */
-const GAITS = { walk: { cycle: 1.35, stands: 0.6, lift: 0.1 }, run: { cycle: 2.3, stands: 0.34, lift: 0.34 } } as const;
+const GAITS = { walk: { cycle: 1.1, stands: 0.6, lift: 0.1 }, run: { cycle: 2.3, stands: 0.34, lift: 0.34 } } as const;
 /** A foot on the ground goes back exactly as fast as she goes forward: it does not slide. */
 function footAt(way: number, { cycle, stands, lift }: (typeof GAITS)['walk' | 'run']): Point {
   const part = ((way / cycle) % 1 + 1) % 1;
@@ -47,15 +47,15 @@ export function poseOf(her: Weighted, still = false): Pose {
   const fast = soft((speed - 2) / 2.4);
   const gait = fast > 0.5 ? GAITS.run : GAITS.walk;
   const time = still ? 0 : since / 60;
-  let hip: Point = [0, 0.86];
+  let hip: Point = [0, 0.915];
   let [lean, spin] = [0.03 + 0.17 * fast, 0];
-  let feet: [Point, Point] = [[0.1, 0], [-0.1, 0]];
+  let feet: [Point, Point] = [[0.08, 0], [-0.09, 0]];
   let hands: [Point, Point] = [[0.12, 0.72], [-0.04, 0.72]];
   const strides = () => {
     const way = x * face;
     feet = [footAt(way, gait), footAt(way + gait.cycle / 2, gait)];
     // The body is highest over a standing foot, and the arms go against the legs.
-    hip = [0, 0.84 - 0.05 * fast + 0.03 * Math.cos((way / gait.cycle) * Math.PI * 4)];
+    hip = [0, 0.865 - 0.07 * fast + 0.015 * Math.cos((way / gait.cycle) * Math.PI * 4)];
     const swing = Math.cos((way / gait.cycle) * Math.PI * 2);
     const wide = mix(0.14, 0.32, fast);
     const up = mix(0.74, 1.05, fast);
@@ -64,11 +64,11 @@ export function poseOf(her: Weighted, still = false): Pose {
   switch (act) {
     case 'stand':
       if (speed > 0.15) strides();
-      else hip = [0, 0.86 + 0.006 * Math.sin(time * 2)];
+      else hip = [0, 0.915 + 0.004 * Math.sin(time * 2)];
       break;
     case 'bend': {
       const down = soft(since / 5);
-      if (her.jump === 'leap') { strides(); hip = [hip[0], hip[1] - 0.1 * down]; } else { hip = [-0.12 * down, 0.86 - 0.3 * down]; lean = 0.35 * down; hands = [[-0.3 * down, 0.75], [-0.38 * down, 0.8]]; }
+      if (her.jump === 'leap') { strides(); hip = [hip[0], hip[1] - 0.1 * down]; } else { hip = [-0.12 * down, 0.915 - 0.34 * down]; lean = 0.35 * down; hands = [[-0.3 * down, 0.75], [-0.38 * down, 0.8]]; }
       break;
     }
     case 'air': {
@@ -76,13 +76,13 @@ export function poseOf(her: Weighted, still = false): Pose {
       const falls = soft((2.5 - vy) / 6);
       const long = soft(speed / 4);
       feet = [blend([0.36 * long + 0.08, 0.3], [0.32 * long + 0.06, 0.02], falls), blend([-0.5 * long - 0.05, 0.12], [-0.18 * long, 0.12], falls)];
-      hip = [0, 0.86];
+      hip = [0, 0.9];
       lean = mix(0.18, 0.08, falls) * (0.4 + long);
       hands = [blend([0.42, 1.5], [0.4, 1.25], falls), blend([-0.34, 1.05], [-0.42, 1.2], falls)];
       break;
     }
     case 'land': { const down = Math.sin(Math.PI * Math.min(1, since / 9)); if (speed > 0.6) strides(); hip = [hip[0], hip[1] - 0.24 * down]; lean += 0.25 * down; break; }
-    case 'knee': { const up = soft((since - 28) / 20); hip = [-0.05, mix(0.42, 0.86, up)]; feet = [[0.24, 0], blend([-0.42, 0.04], [-0.1, 0], up)]; lean = mix(0.4, 0.03, up); hands = [blend([0.34, 0.05], [0.12, 0.72], up), blend([0.2, 0.45], [-0.04, 0.72], up)]; break; }
+    case 'knee': { const up = soft((since - 28) / 20); hip = [-0.05, mix(0.42, 0.915, up)]; feet = [[0.24, 0], blend([-0.42, 0.04], [-0.1, 0], up)]; lean = mix(0.4, 0.03, up); hands = [blend([0.34, 0.05], [0.12, 0.72], up), blend([0.2, 0.45], [-0.04, 0.72], up)]; break; }
     case 'hurt': hip = [-0.15, 0.2]; feet = [[0.5, 0.02], [0.35, 0.02]]; lean = 0.2; hands = [[0.15, 0.02], [-0.35, 0.02]]; break;
     case 'roll': spin = (since / HEAVY.roll) * Math.PI * 2; hip = [-0.1, 0.3]; feet = [[0.24, 0.12], [0.2, 0.1]]; lean = 0.42; hands = [[0.32, 0.4], [0.3, 0.36]]; break;
     case 'low': { const crawl = still ? 0 : Math.sin(x * 5) * Math.min(1, speed); hip = [-0.12, 0.45]; lean = 0.44; feet = [[0.12 + 0.16 * crawl, 0], [-0.3 - 0.16 * crawl, 0]]; hands = [[0.5 + 0.1 * crawl, 0.3], [0.42 - 0.1 * crawl, 0.36]]; break; }
@@ -105,7 +105,7 @@ export function poseOf(her: Weighted, still = false): Pose {
     }
     case 'swim': { const stroke = still ? 0.5 : 0.5 + 0.5 * Math.sin(time * (speed > 0.4 ? 6 : 3)); const flat = Math.min(1, speed / 2); hip = [-0.1 - 0.35 * flat, 0.72 + 0.1 * flat]; lean = 0.12 + 0.35 * flat; feet = [[hip[0] - 0.1 - 0.5 * flat, 0.05 + 0.3 * flat + 0.14 * stroke], [hip[0] - 0.05 - 0.55 * flat, 0.2 + 0.25 * flat - 0.14 * stroke]]; hands = [[mix(0.75, 0.3, stroke), 1.2], [mix(0.7, 0.25, stroke), 1.12]]; break; }
   }
-  const chest: Point = [hip[0] + lean, hip[1] + Math.sqrt(BONES.back ** 2 - Math.min(0.5, Math.abs(lean)) ** 2)];
+  const chest: Point = [hip[0] + lean, hip[1] + Math.sqrt(BONES.back ** 2 - Math.min(0.45, Math.abs(lean)) ** 2)];
   const head: Point = [chest[0] + 0.04 + lean * 0.25, chest[1] + BONES.neck];
   const shoulder: Point = [chest[0], chest[1] - 0.04];
   // A foot is never further than the leg is long.
