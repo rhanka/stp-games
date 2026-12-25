@@ -7,6 +7,7 @@ import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { placeWide } from '../../shell/placeBoard';
 import { createDeal } from './deals';
 import module from './index';
+import lampe from './parts/lampe';
 import { CARD, planOf, WIDE } from './layout';
 import { type Card, deal, DECK, type Move, placedCount, play, type State } from './rules';
 import { solve } from './solver';
@@ -78,7 +79,7 @@ describe.each(SCREENS)('a screen of %i x %i', (across, tall) => {
 
   it('gives 44 px to each column, out of the message, of the buttons, and of the button of the view', () => {
     const run = (count: number) => Array.from({ length: count }, (_, i) => 51 - i);
-    for (const vue of ['2d', '3d']) for (const [down, up] of [[6, 1], [6, 7], [6, 12], [6, 13], [0, 13]]) for (const index of [0, 5, 6]) {
+    for (const vue of ['2d', '3d', 'lampe']) for (const [down, up] of [[6, 1], [6, 7], [6, 12], [6, 13], [0, 13]]) for (const index of [0, 5, 6]) {
       const rest = DECK.filter((card) => card <= 51 - up);
       const columns = Array.from({ length: 7 }, (_, i) => (i === index ? { down: rest.slice(0, down), up: run(up) } : { down: [], up: [rest[down + i]] }));
       const state: State = { ...deal(DECK, 1), columns, stock: [], waste: [] };
@@ -100,13 +101,14 @@ describe.each(SCREENS)('a screen of %i x %i', (across, tall) => {
             state, placements: [], flights: new Map(), lifted: null, picked: [], targets: [], aimed: null, stockAimed: false, cursor: null, shake: null, buttons: [], won: null,
           }),
           held: () => null, showsHelp: false,
-        });
+        }, vue === 'lampe' ? lampe : undefined);
         view.fit(shape, plan, scale);
         for (let i = 0; i < 180; i++) view.update(STEP, false);
         const { order, placed, project3d, room } = view.inside;
+        const long = vue === 'lampe' ? lampe.shape.length : CARD.height / CARD.width;
         points = order().flatMap((card: Card) => [-0.5, 0.5].flatMap((a) => [
-          ...(isCovered(card) ? [-0.5] : [-0.5, 0.5]).map((d) => ({ ...project3d(placed(card), a, d * (CARD.height / CARD.width)), foot: d > 0 && card === last })),
-          ...(card === last ? [project3d(placed(card), a, (22.3 - CARD.height / 2) / CARD.width)] : []),
+          ...(isCovered(card) ? [-0.5] : [-0.5, 0.5]).map((d) => ({ ...project3d(placed(card), a, d * long), foot: d > 0 && card === last })),
+          ...(card === last ? [project3d(placed(card), a, (vue === 'lampe' ? 20.7 : 22.3) / CARD.width - long / 2)] : []),
         ]));
         for (const y of [room.layout.STOCK.y, 82]) for (let i = 0; i < 6; i++) {
           expect((view.seen(room.layout.columnX(i + 1) + 1, y + 1).x - view.seen(room.layout.columnX(i) + 1, y + 1).x) * scale).toBeGreaterThanOrEqual(44);
