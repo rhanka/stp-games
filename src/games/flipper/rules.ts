@@ -206,6 +206,7 @@ export function createRound(world: World, seed = 1, plain = false): Round {
       round.events.push({ type: 'saved' });
       return;
     }
+    if (!plain) round.score += POINTS.lane * mult; // each ball gives something at its end
     round.balls--;
     round.events.push({ type: 'lost' });
     if (round.balls > 0) return serve();

@@ -8,13 +8,14 @@ import { hex } from './kit';
 import {
   ARC, DISC, type Flipper, GATE, LOWER, mirror, type Rail, radians, SIDES, sincos, type Solid, THICK,
 } from './physics';
-import { type Arrow, arrowAt, LANES, SAVER, STORY } from './lamps';
+import { type Arrow, arrowAt, arrowState, LANES, SAVER, STORY } from './lamps';
 import { ENDED } from './motion';
 import { ORIGIN, UNIT } from './place';
 import { leftOf, riding, type Round } from './rules';
 import type { Place } from './tables/types';
 
 const TO_DO = hex('ffc400');
+const BLUE = hex('35b2e0');
 const DONE = hex('2fae66');
 const TO_COME = hex('d9e2ea');
 const SAVED = hex('ff9a4a');
@@ -167,6 +168,15 @@ export function createView2D(round: Round, extra: Partial<FlatTable> = {}): View
     if (!made) arrows.set(id, (made = arrowAt(world, id)));
     return made;
   };
+  const litArrows = new Map<string, 'goal' | 'blue'>();
+  let pulse = 1;
+  const drawArrow = (state: 'goal' | 'blue', id: string) => {
+    const { x, z, dx, dz } = arrowOf(id);
+    const goal = state === 'goal';
+    const size = goal ? 1 : 0.88;
+    arrow(x, z, dx, dz, size * 1.3, DARK);
+    arrow(x, z, dx, dz, size, lit(goal ? TO_DO : BLUE, goal ? pulse : 1));
+  };
   const LANE_LAMP = hex('6fc3d8');
 
   const lamps = () => 1 - 0.6 * dim;
@@ -212,22 +222,16 @@ export function createView2D(round: Round, extra: Partial<FlatTable> = {}): View
   }
 
   function lights(still: boolean) {
-    const breath = still ? 1 : 0.85 + 0.15 * wave(time / 1.2);
+    pulse = still ? 1 : 0.85 + 0.15 * wave(time / 1.2);
     for (let i = 0; i < STORY.length; i++) {
       const done = round.told || i < round.step;
-      lamp(STORY[i], 0.21, done ? lit(DONE) : i === round.step ? lit(TO_DO, breath) : lit(TO_COME, 0.75));
+      lamp(STORY[i], 0.21, done ? lit(DONE) : i === round.step ? lit(TO_DO, pulse) : lit(TO_COME, 0.75));
       if (done) tick(STORY[i][0], STORY[i][1], 0.13, WHITE);
     }
     for (const [id, at] of LANES) lamp(at, 0.19, lit(LANE_LAMP, still ? 0.3 : 0.3 + 0.7 * view.hit(id)));
-    // One arrow for each goal to do now.
-    const { left } = round;
-    for (let i = 0; i < left.length; i++) {
-      const id = left[i].by ?? left[i].id;
-      if (round.told || left[i].count <= 0 || !round.wants(left[i].id) || (byId[id].def.floor ?? 0) !== 0) continue;
-      const { x, z, dx, dz } = arrowOf(id);
-      arrow(x, z, dx, dz, 1.3, DARK);
-      arrow(x, z, dx, dz, 1, lit(TO_DO, breath));
-    }
+    // Goals breathe amber; other open ways stay steady blue during a chain.
+    arrowState(world, round, litArrows);
+    litArrows.forEach(drawArrow);
   }
   /** A brass ring, a dark ring, a glass. */
   function lamp([x, z]: Place, radius: number, color: Color) {

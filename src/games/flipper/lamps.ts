@@ -5,7 +5,7 @@ import type { Renderer3D } from '../../gl3d/types';
 import { arcOf, cutOf, dim, hex, type Pen, PLATE, topOf, VEILS } from './kit';
 import { breath, left, TIME } from './motion';
 import { AXIS, PIVOT, type World } from './physics';
-import { middle, type Round } from './rules';
+import { isWay, middle, type Round } from './rules';
 import type { Colors, TableView } from './scenes/types';
 import type { Place } from './tables/types';
 
@@ -45,15 +45,35 @@ const EDGE = 1.2 / 0.84;
 const LIT = 0.3;
 const HALO = 3.1;
 
+/** Fills `out` with up to 5 lit arrows: active goals first, then steady blue open ways while a chain window is open. */
+export function arrowState(world: World, round: Round, out: Map<string, 'goal' | 'blue'>): void {
+  out.clear();
+  if (round.told) return;
+  const { byId, parts } = world;
+  for (let i = 0; i < round.left.length && out.size < 5; i++) {
+    const g = round.left[i];
+    const id = g.by ?? g.id;
+    if (g.count > 0 && round.wants(g.id) && !byId[id].def.floor) out.set(id, 'goal');
+  }
+  if (round.window <= 0) return;
+  for (let i = 0; i < parts.length && out.size < 5; i++) {
+    const p = parts[i];
+    if (isWay(p) && round.sim.on[p.index] && p.id !== round.last && !out.has(p.id)) out.set(p.id, 'blue');
+  }
+}
+
 export function createLamps(world: World, round: Round, { brass, quiet }: Colors) {
   const { table, byId } = world;
-  /** Every place that the story asks for, once. */
-  const ways = [...new Set(table.story.flatMap(({ goals }) => goals.map(({ id, by }) => by ?? id)))].filter((id) => !byId[id].def.floor);
+  /** Every story goal way and every open floor way, once. */
+  const ways = [
+    ...new Set([...table.story.flatMap(({ goals }) => goals.map(({ id, by }) => by ?? id)), ...world.parts.filter(isWay).map((p) => p.id)]),
+  ].filter((id) => !byId[id].def.floor);
   const arrows = ways.map((id) => ({ id, ...arrowAt(world, id) }));
   /** Smaller where two of them are close to each other. */
   const sizes = arrows.map((a) => (arrows.some((b) => b !== a && Math.hypot(a.x - b.x, a.z - b.z) < 0.95) ? 0.23 : SIZE));
   const turns = arrows.map(({ dx, dz }) => Math.atan2(-dx, -dz));
   const halo: [number, number, number, number] = [0, 0, 0, 0];
+  const litArrows = new Map<string, 'goal' | 'blue'>();
 
   const shine = (r: Renderer3D, x: number, z: number, size: number, color: Color, on: number) => {
     if (on <= 0.02) return;
@@ -132,18 +152,22 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
       // It blinks slowly in the last two seconds.
       if (round.save > 0 && !round.told) lit(r, SAVER, 0.26, ORANGE, (calm || round.save > 2 || round.save % 1 < 0.5 ? 0.85 : 0.1) * strong, PLATE);
       for (const [id, at] of LANES) lit(r, at, 0.19, BLUE, left(view.age(id), TIME.lamp) * strong);
+      arrowState(world, round, litArrows);
       for (let i = 0; i < arrows.length; i++) {
         const { id, x, z } = arrows[i];
-        const wanted = !round.told && round.wants(id);
+        const state = litArrows.get(id);
         const green = left(view.reached(id), TIME.reached);
-        if (!wanted && green <= 0) continue;
-        const color = wanted ? AMBER : GREEN;
-        const on = (wanted ? pulse : green) * strong;
+        if (!state && green <= 0) continue;
+        const wanted = state === 'goal';
+        const blue = state === 'blue';
+        const color = wanted ? AMBER : blue ? BLUE : GREEN;
+        const on = (wanted ? pulse : blue ? 0.85 : green) * strong;
+        const grow = (sizes[i] / SIZE) * (wanted ? 1.25 : 1);
         r.push();
         r.translate(x, 0.04, z);
         r.rotateY(turns[i]);
         r.rotateX(-Math.PI / 2);
-        r.scale((sizes[i] / SIZE) * (wanted ? 1.25 : 1), (sizes[i] / SIZE) * (wanted ? 1.25 : 1), 1);
+        r.scale(grow, grow, 1);
         r.push();
         r.scale(EDGE, EDGE, 1);
         r.mesh(GLASS, 0, 0, 0, GLASS_DARK);

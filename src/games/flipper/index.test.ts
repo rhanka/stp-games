@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InputEvent } from '../../core/contract';
-import { advance, createRecordingRenderer, createTestContext, press, STEP, testTheme } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, freshObjects, press, STEP, testTheme } from '../../core/testing';
 import { createSession } from '../../core/session';
 import { createTutorial } from '../../core/tutorial';
 import { rulesFor } from '../../core/words';
@@ -12,11 +12,14 @@ import type { MutableVec3, Vec3 } from '../../gl3d/types';
 import { prepareCover } from '../../shell/catalogue/cover';
 import { FLAT } from './part';
 import { compile } from './physics';
+import { ORIGIN, UNIT } from './place';
 import { createRound } from './rules';
+import { createShow } from './show';
 import { TABLE_NAMES, TABLES } from './tables';
 import { READY } from './tables/ready';
-import { arrowAt } from './lamps';
-import { flatView, game as module } from './testing/parts';
+import { arrowAt, arrowState } from './lamps';
+import { flatView, game as module, PARTS } from './testing/parts';
+import { createView3D } from './view3d';
 
 const { meta } = module;
 const open = (options: Record<string, string> = {}, seed = 1) => module.create(createTestContext({ meta, options, seed }));
@@ -463,5 +466,132 @@ describe('the two views', () => {
     const [a, b] = ['2d', '3d'].map((vue) => playToTheEnd({ niveau: 'difficile', vue }, byFinger, 7));
     expect(b.seen).toEqual(a.seen);
     expect(b.game.outcome.value).toEqual(a.game.outcome.value);
+  });
+
+  it('handles later.ts arriving mid-round without throwing or double-counting', () => {
+    const saved = { make: FLAT.make, sounds: FLAT.sounds, dust: FLAT.dust, show: FLAT.show };
+    try {
+      const twin = open({ vue: '3d' }, 9);
+      FLAT.make = FLAT.sounds = FLAT.dust = FLAT.show = undefined;
+      const game = open({ vue: '3d' }, 9);
+      for (const one of [game, twin]) {
+        press(one, 'primary');
+        advance(one, 1.5);
+      }
+      const flat = createRecordingRenderer(meta.view);
+      game.render(flat);
+      new RecordingRenderer3D(meta.view).record(game);
+      Object.assign(FLAT, saved);
+      for (const one of [game, twin]) advance(one, 1);
+      game.render(flat);
+      new RecordingRenderer3D(meta.view).record(game);
+      expect([game.score.value, game.status.value]).toEqual([twin.score.value, twin.status.value]);
+    } finally {
+      Object.assign(FLAT, saved);
+    }
+  });
+});
+
+describe('the gains, multiplier bar and blue arrows', () => {
+  const flatAt = (x: number, _y: number, z: number, out: [number, number]) => {
+    out[0] = ORIGIN.x + UNIT * x;
+    out[1] = ORIGIN.y + UNIT * z;
+    return true;
+  };
+
+  it('keeps gains inside [0, 360] × [0, 592] and z <= 13.5 in both views across all tables', () => {
+    const carriers = new Set(['crossing', 'salon', 'steamer', 'train']);
+    const seenCarriers = new Set<string>();
+    for (const name of TABLE_NAMES.filter((table) => PARTS[TABLES[table].id])) {
+      const world = compile(TABLES[name]);
+      const round = createRound(world, 2);
+      const show = createShow(round);
+      const view3d = createView3D(round, PARTS[world.table.id].scene);
+      view3d.render(new RecordingRenderer3D(meta.view), null);
+      for (const id of Object.keys(world.byId)) {
+        if (carriers.has(id)) seenCarriers.add(id);
+        round.events.length = 0;
+        round.events.push({ type: 'gain', id, points: 5000, chain: 2 });
+        show.see();
+        for (const [label, at] of [['2d', flatAt], ['3d', view3d.at]] as const) {
+          const r = createRecordingRenderer(meta.view);
+          show.flat(r, (x, y, z, out) => {
+            expect(z, `${name} ${id}`).toBeLessThanOrEqual(13.5);
+            return at(x, y, z, out);
+          });
+          const texts = r.calls.filter((c) => c.method === 'text');
+          expect(texts.length, `${name} ${id} ${label}`).toBeGreaterThan(0);
+          for (const { args } of texts) {
+            const [value, x, y, size, , options] = args;
+            const half = r.measureText(value, size, options) / 2;
+            expect(x - half, `${name} ${id} ${label}`).toBeGreaterThanOrEqual(0);
+            expect(x + half, `${name} ${id} ${label}`).toBeLessThanOrEqual(360);
+            expect(y, `${name} ${id} ${label}`).toBeGreaterThanOrEqual(0);
+            expect(y, `${name} ${id} ${label}`).toBeLessThanOrEqual(592);
+          }
+        }
+      }
+    }
+    expect([...seenCarriers].sort()).toEqual(['crossing', 'salon', 'steamer', 'train']);
+  });
+
+  it('allocates no fresh objects per frame during an active chain and three gains', () => {
+    const round = createRound(compile(TABLES['treasure-island']), 2);
+    const show = createShow(round);
+    round.chain = 3;
+    round.window = 2.5;
+    round.events.push(
+      { type: 'gain', id: 'barrel1', points: 1000, chain: 2 },
+      { type: 'gain', id: 'plank', points: 5000, chain: 3 },
+      { type: 'gain', id: 'pit', points: 2000, chain: 3 },
+    );
+    show.see();
+    const r = createRecordingRenderer(meta.view);
+    expect(freshObjects(r, (renderer) => show.flat(renderer, flatAt))).toEqual([]);
+  });
+
+  it('holds gains still and moves the chain bar by quarters with reduced motion', () => {
+    const round = createRound(compile(TABLES['treasure-island']), 2);
+    const show = createShow(round);
+    round.chain = 3;
+    round.window = 2.1;
+    round.events.push({ type: 'gain', id: 'barrel1', points: 2000, chain: 3 });
+    show.see();
+    const draw = (reducedMotion: boolean) => {
+      const r = createRecordingRenderer({ ...meta.view, reducedMotion });
+      show.flat(r, flatAt);
+      return {
+        gainY: r.calls.find((c) => c.method === 'text' && c.args[0] === '+2\u202f000')!.args[2] as number,
+        barW: r.calls.filter((c) => c.method === 'rect').at(-1)!.args[2] as number,
+      };
+    };
+    const start = draw(true);
+    expect(start.barW).toBeCloseTo(36 * (3 / 4), 6);
+    show.update(0.45);
+    expect(draw(true).gainY).toBe(start.gainY);
+    expect(draw(false).gainY).toBeLessThan(start.gainY);
+  });
+
+  it('caps lit arrows at 5 with goals first, then steady blue open ways while a chain is active', () => {
+    const world = compile(TABLES['treasure-island']);
+    const round = createRound(world, 2);
+    const out = new Map<string, 'goal' | 'blue'>();
+    arrowState(world, round, out);
+    expect([...out.entries()]).toEqual([['chest', 'goal']]);
+    round.window = 2;
+    round.last = 'plank';
+    arrowState(world, round, out);
+    expect(out.size).toBeLessThanOrEqual(5);
+    expect(out.get('chest')).toBe('goal');
+    expect(out.get('plank')).toBeUndefined();
+    expect(out.get('helm')).toBe('blue');
+    expect(out.get('pier')).toBe('blue');
+    round.sim.set('pit', true);
+    round.last = '';
+    arrowState(world, round, out);
+    expect(out.size).toBe(5);
+    round.told = true;
+    arrowState(world, round, out);
+    expect(out.size).toBe(0);
   });
 });

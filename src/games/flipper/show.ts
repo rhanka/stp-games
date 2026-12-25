@@ -1,11 +1,13 @@
 /** 3D trail, bubbles and sparks, and the slot for what floats over the round, loaded with later.ts. */
-import type { Color, Renderer } from '../../gl/types';
+import { spoken } from '../../core/i18n';
+import type { Color, RectOptions, Renderer, TextOptions } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
 import { type Cut, dim, hex, type VEILS } from './kit';
 import { arrowAt } from './lamps';
 import { ENDED, left, TIME } from './motion';
-import type { Part } from './physics';
-import type { Round } from './rules';
+import { AXIS, type Part } from './physics';
+import { VIEW } from './place';
+import { FILM, type Round } from './rules';
 
 /** Projects a place of the table into logical view coordinates. False when not yet framed or behind the eye. */
 export type PointAt = (x: number, y: number, z: number, out: [number, number]) => boolean;
@@ -18,16 +20,95 @@ const BUBBLES = 9;
 const SPARKS = 40;
 const GREEN = hex('5fd08a');
 const AMBER = hex('ffb347');
+const INK = hex('1d140e');
+const GAIN_COLOR = hex('fff4d2');
+const CHAIN_COLOR = hex('ffe600');
 const SIDES = [-1, 1] as const;
+const GAINS = 3;
+const LIFE = 0.9;
+const FADE = 0.3;
+const RISE = 8;
+const GAIN_SIZE = 24;
+const CHAIN_SIZE = 22;
+const BAR_W = 36;
+const BAR_H = 4;
+const BAR_GAP = 12;
+const LABEL: TextOptions = { weight: 'label' };
+const BAR_OPT: RectOptions = { radius: 2 };
+const CHAIN_LABELS = ['', '', '×2', '×3', '×4', '×5'] as const;
+const SEP = { fr: '\u202f', en: ',' } as const;
+const formatGain = (points: number) => `+${String(Math.round(points)).replace(/\B(?=(\d{3})+(?!\d))/g, spoken(SEP))}`;
 
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; color: Color }
+interface Gain { text: string; x: number; y: number; z: number; age: number }
 
-/** Floating gains and chain bar arrive in task 3. */
-export function createShow(_round: Round) {
+/** Floating gains and the chain multiplier bar drawn over the table in 2D and 3D. */
+export function createShow(round: Round) {
+  const { byId } = round.sim.world;
+  const gains = Array.from({ length: GAINS }, (): Gain => ({ text: '', x: 0, y: 0, z: 0, age: ENDED }));
+  let nextGain = 0;
+  const proj: [number, number] = [0, 0];
+  const ink: [number, number, number, number] = [INK[0], INK[1], INK[2], 1];
+  const fill: [number, number, number, number] = [GAIN_COLOR[0], GAIN_COLOR[1], GAIN_COLOR[2], 1];
+  const barBg: [number, number, number, number] = [INK[0], INK[1], INK[2], 0.72];
+  const barFg: [number, number, number, number] = [CHAIN_COLOR[0], CHAIN_COLOR[1], CHAIN_COLOR[2], 1];
+
   return {
-    see() {},
-    update(_dt: number) {},
-    flat(_r: Renderer, _at: PointAt) {},
+    see() {
+      for (const e of round.events) {
+        if (e.type !== 'gain') continue;
+        const g = gains[nextGain];
+        nextGain = (nextGain + 1) % GAINS;
+        const d = byId[e.id]?.def;
+        let ax = 0;
+        let az = 8;
+        if (d?.at) {
+          ax = d.at[0];
+          az = d.at[1];
+        } else if (d?.p || d?.mouth) {
+          const [a, b] = (d.p ?? d.mouth)!;
+          ax = (a[0] + b[0]) / 2;
+          az = (a[1] + b[1]) / 2;
+        } else if (d?.path) {
+          ax = d.path[0][0];
+          az = d.path[0][2];
+        }
+        const x = Math.max(-3.8, Math.min(3.8, ax));
+        g.x = x;
+        g.y = d?.mouth ? 0.6 : 0.1;
+        g.z = Math.max(5 - Math.sqrt(Math.max(0, 14.44 - x * x)) + 0.4, Math.min(13.5, az - 1));
+        g.text = formatGain(e.points);
+        g.age = 0;
+      }
+    },
+    update(dt: number) {
+      for (let i = 0; i < GAINS; i++) if (gains[i].age < LIFE) gains[i].age += dt;
+    },
+    flat(r: Renderer, at: PointAt) {
+      for (let i = 0; i < GAINS; i++) {
+        const g = gains[i];
+        if (g.age >= LIFE || !at(g.x, g.y, g.z, proj)) continue;
+        const alpha = Math.min(1, (LIFE - g.age) / FADE);
+        const rise = r.reducedMotion ? 0 : RISE * (g.age / LIFE);
+        const half = r.measureText(g.text, GAIN_SIZE, LABEL) / 2;
+        const px = Math.max(half + 2, Math.min(VIEW.width - half - 2, proj[0]));
+        const py = Math.max(GAIN_SIZE / 2 + 2, Math.min(VIEW.height - GAIN_SIZE / 2 - 2, proj[1] - rise));
+        ink[3] = alpha * 0.85;
+        fill[3] = alpha;
+        r.text(g.text, px + 1, py + 1, GAIN_SIZE, ink, LABEL);
+        r.text(g.text, px, py, GAIN_SIZE, fill, LABEL);
+      }
+      if (round.chain <= 1 || round.window <= 0 || !at(AXIS, 0.05, 20.0, proj)) return;
+      const share = Math.max(0, Math.min(1, (r.reducedMotion ? Math.ceil(round.window) : round.window) / FILM.chain));
+      const cx = Math.max(BAR_W / 2, Math.min(VIEW.width - BAR_W / 2, proj[0]));
+      const cy = Math.max(CHAIN_SIZE / 2, Math.min(VIEW.height - BAR_GAP - BAR_H, proj[1]));
+      const label = CHAIN_LABELS[Math.min(5, round.chain)];
+      ink[3] = 0.85;
+      r.text(label, cx + 1, cy + 1, CHAIN_SIZE, ink, LABEL);
+      r.text(label, cx, cy, CHAIN_SIZE, barFg, LABEL);
+      r.rect(cx - BAR_W / 2, cy + BAR_GAP, BAR_W, BAR_H, barBg, BAR_OPT);
+      if (share > 0) r.rect(cx - BAR_W / 2, cy + BAR_GAP, BAR_W * share, BAR_H, barFg, BAR_OPT);
+    },
   };
 }
 
@@ -83,8 +164,9 @@ export function createDust(round: Round, wake: Color, bubbles?: boolean) {
       }
       for (const e of round.events) {
         if (e.type === 'goal') {
-          const { id: way } = wayTo.get(e.id)!;
-          const lamp = arrowAt(world, way); // on its lamp, for the ball may be hidden
+          const to = wayTo.get(e.id);
+          if (!to) continue;
+          const lamp = arrowAt(world, to.id); // on its lamp, for the ball may be hidden
           burst(lamp.x, 0.4, lamp.z, 10, GREEN);
         } else if (e.type === 'told') {
           burst(0, 1, 6, 24, AMBER, 6);

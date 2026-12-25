@@ -388,8 +388,8 @@ describe('scoring and chains', () => {
     expect(Math.min(...all)).toBeGreaterThanOrEqual(5000);
     const sum = (scores: number[]) => scores.reduce((a, b) => a + b, 0);
     expect(sum(classicFan)).toBeGreaterThan(sum(classicChild));
-    expect(median(calmChild)).toBeGreaterThanOrEqual(85_000);
-    expect(median(calmChild)).toBeLessThanOrEqual(115_000);
+    expect(median(calmChild)).toBeGreaterThanOrEqual(90_000);
+    expect(median(calmChild)).toBeLessThanOrEqual(125_000);
     expect(median(classicAdult)).toBeGreaterThanOrEqual(175_000);
     expect(median(classicAdult)).toBeLessThanOrEqual(245_000);
     expect(median(quickFan)).toBeGreaterThanOrEqual(220_000);
