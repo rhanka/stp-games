@@ -27,9 +27,9 @@ function pebble(r: Renderer3D, x: number, y: number, z: number, a: number, b: nu
 /** Five cupped petals tip away from the stalk, revealing a heart of pollen. */
 function bloom(r: Renderer3D, at: number, open: number) {
   r.material('leaf', at);
-  r.cylinder(0, 0.014, 0, 0.035, 0.24, leaf);
+  r.cylinder(0, 0.014, 0, 0.035, 0.18, leaf);
   for (const way of [-1, 1]) pebble(r, way * 0.105, 0.03, 0, 0.115, 0.065, 0.078, moss);
-  r.translate(0, 0.065 + open * 0.12, 0);
+  r.translate(0, 0.065 + open * 0.045, 0);
   r.material('satin');
   r.rotateY(at);
   for (let i = 0; i < 5; i++) {
@@ -37,30 +37,35 @@ function bloom(r: Renderer3D, at: number, open: number) {
     r.rotateY(i * Math.PI * 0.4);
     r.translate(0, 0, 0.024);
     r.rotateX(0.22 + open * 1.09);
-    r.scale(0.077 + 0.028 * open, 0.18 + open * 0.055, 0.047);
+    r.scale(0.067 + 0.02 * open, 0.15 + open * 0.03, 0.047);
     r.mesh(blade, 0, 0, 0, petals[at % 3]);
     r.pop();
   }
-  if (open) pebble(r, 0, 0.012, 0, open * 0.089, open * 0.108, open * 0.089, pollen);
+  if (open) pebble(r, 0, 0.012, 0, open * 0.089, open * 0.08, open * 0.089, pollen);
 }
 
 /** The open channel lies between two raised clay lips. Local north runs towards negative z. */
 function arm(r: Renderer3D, fixed: boolean, incoming: boolean, fill: number, leak: boolean, time: number) {
   r.material(fixed ? 'stone' : 'ceramic');
-  r.box(0, -0.055, -0.3, 0.41, 0.137, 0.4, fixed ? stone : clay, 0.012);
+  r.box(0, -0.055, -0.354, 0.41, 0.137, 0.292, fixed ? stone : clay, 0.012);
   for (const side of [-1, 1]) {
-    r.box(side * 0.164, 0.019, -0.323, 0.083, 0.041, 0.354, fixed ? stone : lip, 0.009);
+    r.box(side * 0.164, 0.019, -0.354, 0.083, 0.041, 0.292, fixed ? stone : lip, 0);
     r.box(side * 0.177, 0, -0.445, 0.105, 0.092, 0.055, fixed ? slate : clay, 0);
   }
   r.material('matte');
-  r.box(0, 0.014, -0.29, 0.245, 0.009, 0.42, hollow, 0);
+  r.box(0, 0.0165, -0.3125, 0.245, 0.009, 0.375, hollow, 0);
   const length = reach(fill, incoming) / 2;
   if (length > 0.001) {
     const z = incoming ? -0.5 + length / 2 : -length / 2;
     r.material('water');
     r.box(0, 0.026, z, 0.212, 0.012, length, pool, 0);
     r.material('matte');
-    r.box(-0.04, 0.036, z + length * 0.22 * Math.sin(time * 4), 0.032, 0.006, length * 0.29, foam, 0);
+    // Keep a broad raised dash outside the hub, even during the wave.
+    const run = incoming ? Math.min(length, 0.34) : length - 0.16;
+    if (run > 0.001) {
+      const start = incoming ? -0.5 : -length;
+      r.box(0, 0.039, start + run * (0.5 + 0.16 * Math.sin(time * 4)), 0.079, 0.012, run * 0.49, foam, 0);
+    }
   }
   if (!leak) return;
   r.material('matte');
@@ -88,12 +93,11 @@ function garden(r: Renderer3D, { halfWidth: w, halfDepth: d }: Board) {
       r.material('leaf', i + 6);
       const x = sign * (w + 1.2 + Math.cos(i * 3) * 0.21);
       pebble(r, x, -0.33, i * 0.61, 0.48, 0.44 + 0.13 * Math.cos(i), 0.45, i % 2 ? leaf : moss);
-      for (let k = 0; k < 3; k++) pebble(r, x + 0.13 * (k - 1), 0.03 + 0.12 * Math.cos(i), i * 0.61 + k * 0.07, 0.061, 0.093, 0.061, petals[k]);
     }
     // Twin lanterns behind the bed. A path of stepping stones stays low at the foot.
     const x = sign * (w - 0.37);
     r.material('brass');
-    r.cylinder(x, -0.1, -d - 0.7, 0.22, 0.31, timber);
+    r.cylinder(x, -0.11, -d - 0.7, 0.22, 0.31, timber);
     r.cylinder(x, 0.34, -d - 0.7, 0.24, 0.05, timber);
     r.cone(x, 0.44, -d - 0.7, 0.26, 0.17, clay);
     r.push();
@@ -152,10 +156,11 @@ export const solid: Solid<Patch> = {
         });
         if (fill >= 0.5) {
           r.material('water');
-          r.cylinder(0, 0.03, 0, 0.14, 0.009, pool);
+          r.cylinder(0, 0.03, 0, 0.156, 0.009, pool);
         }
         if (at === puzzle.source) {
           r.cylinder(0, 0.042, 0, 0.215, 0.018, pool);
+          r.material('matte');
           r.glow(0.36);
           for (let i = 0; i < 3; i++) {
             const t = i * 2.1;
