@@ -50,6 +50,8 @@ const meta: GameMeta = {
   ],
 };
 
+const piecesOf = (level: Level): number => level.marks.filter(({ name }) => name === 'piece').length;
+
 /** Tiles seen from the top to the bottom, on an upright screen then on a wide one; and those under the ground, for the thumbs. */
 const SEEN = { upright: 16, wide: 14.5 };
 const UNDER = 4;
@@ -63,9 +65,11 @@ const LOW = { low: 0.25, empty: 0.02, again: 0.5 };
 interface Stage { readonly level: Level; readonly state: State; readonly camera: Camera; readonly solid: Scene3D | null; readonly pieces: number; got: number }
 
 function create(ctx: GameContext): GameInstance {
-  const pace = ctx.options.allure as Pace;
   const only = LEVELS.findIndex(({ id }) => id === ctx.options.niveau);
   const road = only < 0 ? LEVELS : [LEVELS[only]];
+  const asked = ctx.prepared && !SCENES.includes(ctx.prepared) ? ctx.prepared : '';
+  const kept = asked ? readRound(asked, road, readLevel) : null;
+  const pace = kept?.pace ?? (ctx.options.allure as Pace);
   const feel = feelOf(pace);
   const seed = Math.floor(ctx.random() * 1e6);
   const thumbs = createThumbs();
@@ -91,16 +95,17 @@ function create(ctx: GameContext): GameInstance {
       Object.assign(state, { lamp: kept.lamp, steps: kept.steps, taken: [...kept.taken], own: [kept.wound] });
     }
     const camera = createCamera(state);
-    const pieces = level.marks.filter(({ name }) => name === 'piece').length;
+    const pieces = piecesOf(level);
     all += pieces;
     return { level, state, camera, pieces, got: level.marks.reduce((sum, { name }, i) => sum + (name === 'piece' && state.taken[i] ? 1 : 0), 0), solid: ctx.options.vue === '3d' ? createScene3D(level, state) : null };
   };
   /** The picture of a new box does not remember the one before. */
   const settle = () => { Object.assign(stage.camera, createCamera(stage.state)); for (let i = 0; i < 300; i++) stepCamera(stage.camera, stage.level, stage.state, sight(), feel.run); };
-  const asked = ctx.prepared && !SCENES.includes(ctx.prepared) ? ctx.prepared : '';
-  const kept = asked ? readRound(asked, road, readLevel) : null;
   let place = kept?.place ?? 0;
-  if (kept) [steps, got, all] = [kept.before + kept.steps, kept.got, kept.all];
+  if (kept) { // the levels before it are those of this row, whatever the row was when it was left
+    all = road.slice(0, place).reduce((sum, data) => sum + piecesOf(readLevel(data)), 0);
+    [steps, got] = [(place > 0 ? kept.before : 0) + kept.steps, Math.min(kept.got, all)];
+  }
   let stage = enter(place, kept ?? undefined);
   got += stage.got;
   const best = readBest(ctx.progress);
@@ -111,7 +116,7 @@ function create(ctx: GameContext): GameInstance {
   const named = (): Chapter => ({ name: nameOf(road[place].id), count: road.length > 1 ? `${place + 1}/${road.length}` : '' });
   const chapter = signal(kept ? count() : named());
   const status = signal(asked && !kept ? texts.lost : texts.ready);
-  // The count is in the capsule at the top: only a help comes over the play, and the news of a round that cannot be read.
+  // The count is in the capsule at the top: only a help comes over the play, and the news of a round that cannot be read, until the first press.
   const written = signal(!asked || kept !== null);
   const saves = signal(kept ? asked : '');
   const progress = signal(ctx.progress ?? '');
@@ -120,7 +125,7 @@ function create(ctx: GameContext): GameInstance {
   const outcome = signal<Outcome | null>(null);
   const keep = () => {
     const { level, state } = stage;
-    saves.value = writeRound(road[place].id, { lamp: state.lamp, wound: woundOf(state), steps: state.steps, before: steps - state.steps, got: got - stage.got, all: all - stage.pieces, taken: keptOf(level, state) });
+    saves.value = writeRound(road[place].id, { pace, lamp: state.lamp, wound: woundOf(state), steps: state.steps, before: steps - state.steps, got: got - stage.got, taken: keptOf(level, state) });
   };
   /** The best of a level that is finished, whether it is played alone or in the row. */
   const finish = () => {
@@ -144,7 +149,11 @@ function create(ctx: GameContext): GameInstance {
       settle();
     },
     field: () => [0, 0, shape.width, 0, shape.width, shape.height, 0, shape.height],
-    input(event) { if (!outcome.value) thumbs.input(event); },
+    input(event) {
+      if (outcome.value) return;
+      if ('phase' in event && event.phase === 'down') written.value = true;
+      thumbs.input(event);
+    },
     update() {
       if (outcome.value) return;
       if (leaving > 0) {
@@ -164,7 +173,7 @@ function create(ctx: GameContext): GameInstance {
       steps++;
       stepToy(level, state, thumbs.step(), pace, feel);
       stepCamera(camera, level, state, sight(), feel.run);
-      if (state.steps === NAMED) { chapter.value = count(); written.value = true; }
+      if (state.steps === NAMED) chapter.value = count();
       if (!ran && Math.abs(state.hero.vx) > 3) { ran = true; ctx.did?.('run'); }
       for (const event of state.events) {
         const { type, name = '' } = event;
@@ -196,8 +205,8 @@ function create(ctx: GameContext): GameInstance {
       const { level, state, camera, solid } = stage;
       thumbs.fit(pixels, Math.min(view.width, view.height) * pixels, view.width / 2);
       if (!solid) drawFlat(r, level, state, camera, view);
-      // Under the capsule that counts, as its underline. Held flat, at the end of its line.
-      if (shape.wide) drawWound(r, 178 / pixels, 86 / pixels, 96 / pixels, 11 / pixels, state);
+      // Under the capsule that counts, as its underline. On a wide screen beside the button of the corner, above the play.
+      if (shape.wide) drawWound(r, 60 / pixels, 18 / pixels, 110 / pixels, 11 / pixels, state);
       else drawWound(r, view.width / 2 - 55 / pixels, top + 3 / pixels, 110 / pixels, 9 / pixels, state);
       const shows = inputKind.peek() === 'touch' && steps > 30;
       drawThumbs(r, thumbs, view, shows && !ran, shows && ran && !jumped, r.reducedMotion ? 0.5 : (steps / 90) % 1);
@@ -213,5 +222,15 @@ function create(ctx: GameContext): GameInstance {
   };
 }
 
-const module: GameModule = { meta, create, scene: ScaledRenderer, cover: { box, area: { x: 0, y: 140, size: 360 }, options: { vue: '2d' }, play: ({ press }) => press('right') } };
+/** The best of each level, at whichever pace. */
+const kept = (progress: string): string => {
+  const best = Object.entries(readBest(progress));
+  const lines = LEVELS.flatMap(({ id }) => {
+    const own = best.filter(([key]) => key.startsWith(`${id}/`)).map(([, one]) => one);
+    return own.length ? [texts.kept(nameOf(id), texts.time(Math.round(Math.min(...own.map(([time]) => time)) / 60)), Math.max(...own.map(([, gears]) => gears)))] : [];
+  });
+  return lines.length ? texts.records(lines.join(', ')) : '';
+};
+
+const module: GameModule = { meta, create, kept, scene: ScaledRenderer, cover: { box, area: { x: 0, y: 140, size: 360 }, options: { vue: '2d' }, play: ({ press }) => press('right') } };
 export default module;
