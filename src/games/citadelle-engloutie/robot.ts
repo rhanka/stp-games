@@ -123,7 +123,7 @@ export function unsafe(dive: Dive, nodes: ReadonlyMap<string, Node>, steps: numb
  * `clock`: the tide moves, so that moments `every` ten seconds apart are not the same. Without `uses` it never touches a wheel.
  * `first`: stops at the first way out that it meets, for a proof that needs one and not the nearest.
  * `homes`: the place where a blow brings her back counts too. Without it, two divers who are stung at the same place and brought back to two different ones are one for this search, and it does not
- * see that the second one is shut in: only the whole proof does, that plays each place from its very state (paces.ts). It makes many more places where the room is large.
+ * see whether the other is shut in. Jet rooms always keep exact homes. `choices` restricts the gestures from each state.
  * `starts`: from all these states and not from that of the dive. `until`: the step where it stops. `settles`: she can also wait until the water of the basins has come to rest.
  */
 export function explore(dive: Dive, { uses = true, clock = false, start = 0, most = 40_000, every = 10, starts = [dive.state] as readonly State[], until = Infinity, settles = false, homes = false, choices = undefined as ((state: State) => readonly Move[]) | undefined, first = false } = {}): Found {

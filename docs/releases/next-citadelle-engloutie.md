@@ -1,3 +1,3 @@
 What changes: a new game, The Sunken Citadel, for teenagers and grown-ups: a diver goes down by lantern light into a citadel in the sea that is dry only between two tides. Its five rooms lead from crumbling slabs and flooded basins to a tide well and a gallery where the sea blows through the walls.
-To see in the browser: choose The breath in 3D or 2D. Watch the bubbles overhead, cross between sprays and jump the last gap.
+To see in the browser: choose The breath in 3D or 2D. The bubbles and a splash warn you before each spray. Duck or cross in the calm, then jump the last gap. A mouth under water is silent.
 Saved data: one new entry of this game, for the round that you left: it goes on at the door of the room where you were. The first room, and a room that you chose to play alone, simply begin again. Nothing changes for the other games.

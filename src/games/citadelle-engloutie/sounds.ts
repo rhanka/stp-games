@@ -2,14 +2,15 @@
 import type { GameContext, SoundEffect } from '../../core/contract';
 import type { State } from '../../platform';
 import { type Dive, diverOf, isLifted, momentOf, jetWater } from './dive';
-import { breath } from './breath';
+import { breath, CYCLE } from './breath';
 
 const MARKS: Readonly<Record<string, SoundEffect>> = { piece: 'pickup', lamp: 'bell', splash: 'splash', crack: 'creak', break: 'thud', turned: 'crank' };
 /** Metres between two feet, walking then running, and the speed of a landing that is heavy. */
 const [WALK, RUN, HEAVY] = [0.55, 1.15, 8];
 
 export function createSounds({ sound, hold }: Pick<GameContext, 'sound' | 'hold'>) {
-  let last = '';
+  let warned: Dive | undefined;
+  let cycle = -1;
   let [way, open, weight] = [0, false, 0];
   return {
     /** Once after each step of the rules. */
@@ -23,12 +24,20 @@ export function createSounds({ sound, hold }: Pick<GameContext, 'sound' | 'hold'
         else if (type === 'down') sound?.('error');
         else if (type === 'mark' && MARKS[name]) sound?.(MARKS[name]);
       }
-      const nearby = dive.room.jets?.find((jet) => Math.abs(jet.y - diver.y - 1) < 2.6 && Math.abs(jet.mouth - diver.x) < 6);
-      if (nearby) {
-        const phase = breath(state.steps, jetWater(dive, state.steps), nearby);
-        if (phase === 'bubbles' && last !== phase) sound?.('splash');
-        last = phase;
-      } else last = '';
+      // All mouths share a beat. Leaving earshot cannot rearm it.
+      if (dive.room.jets) {
+        const beat = Math.floor(state.steps / CYCLE);
+        if (warned !== dive || cycle !== beat) {
+          const sea = jetWater(dive, state.steps);
+          if (dive.room.jets.some((jet) => Math.abs(jet.y - diver.y - 1) < 2.6 &&
+            diver.x > Math.min(jet.mouth, jet.fan) - 6 && diver.x < Math.max(jet.mouth, jet.fan) + 6 &&
+            breath(state.steps, sea, jet) === 'bubbles')) {
+            sound?.('splash');
+            warned = dive;
+            cycle = beat;
+          }
+        }
+      }
       const speed = Math.abs(diver.vx);
       if (diver.act === 'stand' && speed > 0.8) {
         way += speed / 60;

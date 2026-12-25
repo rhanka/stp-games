@@ -70,14 +70,15 @@ it.each(paces)('can leave every full warning during the %s tide', (pace) => {
     // The farthest points from cover on either side, including both lips.
     for (const [n, y, xs] of [[1, 12, [8.2, 9.99, 10, 11.8]], [2, 8, [5.7, 8, 10.3]], [3, 4, [5.7, 5.99, 10, 10.3]]] as const) {
       if (breath(steps, jetWater(dive, steps), jets[n]) !== 'bubbles') continue;
-      for (const x of xs) for (const vx of [-run, 0, run, null]) {
+      for (const x of xs) for (const vx of [-run, 0, run, null]) for (const duck of n === 1 ? [false, true] : [true]) {
+        if (!steps && vx === null) continue; // No jump in progress before entry.
         const state = copyState(dive.state);
         state.steps = steps - Number(vx === null);
         Object.assign(state.hero, { x, y, peak: y, vx: vx ?? 0, seen: state.steps });
         if (vx === null) stepDive(dive, state, { x: 0, jump: true });
         const side = x < 10 ? -1 : 1;
         for (let i = 1; i < 144; i++) {
-          stepDive(dive, state, { x: n === 1 && i <= (vx === null ? 86 : 53) ? side : 0, down: n !== 1 });
+          stepDive(dive, state, { x: !duck && i <= (vx === null ? 86 : 53) ? side : 0, down: duck });
           if (state.events.some(({ type }) => type === 'down')) throw Error(`Jet ${n} at ${state.steps} from ${x}, speed ${vx}`);
         }
       }
