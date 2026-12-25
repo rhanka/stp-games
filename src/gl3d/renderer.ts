@@ -3,7 +3,7 @@ import type { Color, Theme } from '../gl/types';
 import { VERTEX_FLOATS } from './geometry';
 import { buildNoise, NOISE_SIZE, surfaceTable } from './materials';
 import { invert, multiply } from './matrix';
-import { backdropOf, type Behind, type Mood, moodOf, skyOf, unit } from './moods';
+import { backdropOf, type Behind, type Mood, moodOf, skyColorOf, unit } from './moods';
 import { type ImageChoice, type Level, type Meter, pixelRatioFor, type Quality, QUALITIES, QualityMeter, WorkClock } from './quality';
 import { type Batch, INSTANCE_FLOATS, type Model, MODEL_FLOATS, Scene, type SceneInit, sharedGeometry, trianglesOf } from './scene';
 import type { Mesh } from './shapes';
@@ -138,8 +138,12 @@ export class SceneRenderer {
   private backdrop: Program | null = null;
   private mood!: Mood;
   private behind!: Behind;
-  /** Background, colour of the fog, then its start and its end, as they were last recorded. */
+  /** What is really behind the scene, see `colorBehind`, colour of the fog, then its start and its end, as they were last recorded. */
   protected readonly air = new Float64Array(AIR_FLOATS);
+  /** The sky of the simple rendering, worked out once for a frame, and what it was made from. */
+  private readonly sky: [number, number, number, number] = [0, 0, 0, 1];
+  private skyLook: SceneLook | undefined;
+  private skyTheme: Theme | null = null;
   /** What `mood` and `behind` were made from. */
   private lookFor: { look: SceneLook | undefined; theme: Theme } | null = null;
   private readonly eye = new Float64Array(4);
@@ -286,6 +290,7 @@ export class SceneRenderer {
     const { gl, quality } = this;
     this.failure = undefined;
     this.backdrop = null;
+    this.skyTheme = null;
     this.maps = null;
     if (!quality.lit) {
       this.solid = this.link(PLAIN_VERTEX, PLAIN_FRAGMENT);
@@ -424,7 +429,9 @@ export class SceneRenderer {
   /** A game may write new numbers in the background and the fog of the same look: a sky that gets darker, a mist that comes. */
   private airChanged(look: SceneLook | undefined, theme: Theme): boolean {
     const { air } = this;
-    const behind = look?.background ?? theme.background;
+    // As new at each frame: the numbers of the same look may have changed.
+    this.skyTheme = null;
+    const behind = this.colorBehind(look, theme);
     const fog = look?.fog;
     const color = fog?.color ?? behind;
     const lamps = look?.lamps ?? NO_LAMPS;
@@ -496,7 +503,13 @@ export class SceneRenderer {
 
   /** Under the backdrop it is never seen. The simple rendering has no backdrop: this colour is its whole sky. */
   private colorBehind(look: SceneLook | undefined, theme: Theme): Color {
-    return this.backdrop ? look?.background ?? theme.background : skyOf(look, theme);
+    if (this.backdrop) return look?.background ?? theme.background;
+    if (this.skyLook !== look || this.skyTheme !== theme) {
+      this.skyLook = look;
+      this.skyTheme = theme;
+      skyColorOf(look, theme, this.sky);
+    }
+    return this.sky;
   }
 
   /** The whole picture, once the maps and the uniforms are ready. */

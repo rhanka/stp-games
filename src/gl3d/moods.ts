@@ -153,15 +153,16 @@ export function backdropOf(look: SceneLook | undefined, theme: Theme): Behind {
 
 /**
  * The one colour behind a scene for the simple rendering, which draws no backdrop: that of its horizon. Near what `develop` gives, without its shoulder: every game in 3D loads this.
- * A game that says a `background` keeps it, and the paper of the page is only for a scene that says nothing.
+ * A game that says a `background` keeps it, and the paper of the page is only for a scene that says nothing. Written in `into`: this is asked at each frame.
  */
-export function skyOf(look: SceneLook | undefined, theme: Theme): Color {
+export function skyColorOf(look: SceneLook | undefined, theme: Theme, into: [number, number, number, number]): Color {
   const middle = (look?.backdrop ?? look?.mood?.backdrop)?.middle;
-  if (look?.background || !middle) return look?.background ?? theme.background;
-  const low = Math.min(...middle);
+  const said = look?.background ?? (middle ? null : theme.background);
+  const low = middle ? Math.max(0, Math.min(middle[0], middle[1], middle[2])) : 0;
   const away = low < 0.08 ? low - 6.25 * low * low : 0.04;
-  const [r, g, b] = middle.map((light) => Math.min(1, light - away) ** 0.45);
-  return [r, g, b, 1];
+  for (let i = 0; i < 3; i++) into[i] = said ? said[i] : Math.min(1, Math.max(0, middle![i] - away)) ** 0.45;
+  into[3] = 1;
+  return into;
 }
 
 // The formula of the shader ----------------------------------------------------------------------------------------

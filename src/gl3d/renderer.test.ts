@@ -537,7 +537,7 @@ describe('the sky of a device too slow for the lights', () => {
     const { named, renderer } = lights ? setup(true) : setup(true, LIGHTS);
     renderer.frame(flat, draw(look));
     const last = (name: string) => named('uniform3f').findLast(({ args }) => (args[0] as { uniform?: string }).uniform === name)?.args.slice(1);
-    return { color: named('clearColor').at(-1)!.args as number[], behind: last('behind') };
+    return { color: named('clearColor').at(-1)!.args as number[], behind: last('behind'), fog: last('fogColor') };
   };
 
   it('is that of the backdrop of the scene, never the paper of the page', () => {
@@ -546,8 +546,9 @@ describe('the sky of a device too slow for the lights', () => {
     for (let i = 0; i < 3; i++) expect(Math.abs(color[i] - real[i])).toBeLessThan(0.06);
     expect(Math.max(...color.slice(0, 3))).toBeLessThan(0.3);
     expect(color).not.toEqual([...testTheme.background]);
-    // The sides of the scene melt into the same colour.
+    // The sides of the scene melt into the same colour, and so does its mist.
     expect(behind).toEqual(color.slice(0, 3));
+    expect(cleared({ ...night, fog: { near: 5, far: 20 } }, false).fog).toEqual(color.slice(0, 3));
   });
 
   it('is the background of a game that says one, and that of the page for a scene that says nothing', () => {
