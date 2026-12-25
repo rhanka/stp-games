@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Input, type State } from '../../platform';
 import { type BodyName, createDive, diverOf, enterRoom, isDrowned, landingOf, momentOf, PACES, type Pace, seaOf, stepDive, surfaceOf } from './dive';
-import { explore } from './robot';
+import { explore, readWay } from './robot';
 import { ROOMS } from './deeper';
 import type { RoomId } from './rooms';
 
@@ -13,7 +13,7 @@ const all = ROOMS.filter(({ id }) => id === 'seuil' || id === 'bassins').flatMap
 
 it.each(all)('$id can be finished by the body "$body", locks her nowhere, and gives everything', ({ id, room, body }) => {
   const dive = createDive(room, body);
-  const found = explore(dive);
+  const found = explore(dive, { homes: true });
   console.log(`${id} ${body}: ${found.seconds.toFixed(1)} s, ${found.states} places, locked ${found.locked.length} ${found.locked.slice(0, 5).join(' | ')}, blows at ${[...found.hurts].slice(0, 12).join(' ')}`);
   expect(found.won).toBe(true);
   expect(found.locked.length).toBe(0);
@@ -84,7 +84,7 @@ describe.each((Object.keys(PACES) as Pace[]).flatMap((pace) => ROOMS.filter(({ d
 
 it('comes back from urchins where the sea has laid her down, is not stung again, and finds a way out', () => {
   const dry = createDive(roomOf('bassins'), 'vif');
-  const found = explore(dry, { settles: true });
+  const found = explore(dry, { settles: true, homes: true });
   for (const x of [8.3, 10.19, 12.48]) {
     const dive = enterRoom(roomOf('bassins'), 'calme');
     // Over this very place, against her own speed, until the sea that goes out lays her down there.
@@ -101,3 +101,43 @@ it('comes back from urchins where the sea has laid her down, is not stung again,
     expect(found.replay(dry, dive.state), `a way out after ${x}`).toBeLessThan(Infinity);
   }
 }, 60_000);
+
+/** Plays on, and says how far to the right she has been as long as the door is shut. */
+const against = (dive: ReturnType<typeof createDive>, input: (state: State, blows: number) => Input, most: number) => {
+  let [far, blows] = [0, 0];
+  const acts = new Set<string>();
+  for (let i = 0; i < most && !dive.state.won; i++) {
+    stepDive(dive, dive.state, input(dive.state, blows));
+    if (dive.state.events.some(({ type }) => type === 'down')) blows++;
+    if (!diverOf(dive.state).broken) { far = Math.max(far, dive.state.hero.x + dive.state.hero.w / 2); if (dive.state.hero.x > 11) acts.add(diverOf(dive.state).act); }
+  }
+  return { far, blows, acts };
+};
+describe('the shut door, at the edge of the basin', () => {
+  it.each(Object.keys(PACES) as Pace[])('lets down whoever swims against it while the sea goes out, stung once and brought back to the left, at the pace "%s"', (pace) => {
+    const dive = enterRoom(roomOf('bassins'), pace);
+    const { far, blows, acts } = against(dive, (_, blows) => ({ x: blows ? 0 : 1 }), 60 * 40);
+    expect(blows).toBe(1);
+    expect([far > 12.9, far < 13.01]).toEqual([true, true]);
+    // Never on its sill, nor at it by the hands.
+    expect([...acts].filter((act) => ['out', 'step', 'catch', 'hang', 'pull', 'stand'].includes(act))).toEqual([]);
+    expect([diverOf(dive.state).act, dive.state.hero.x < 8]).toEqual(['stand', true]);
+  });
+  it('gives no hold to a jump over the urchins', () => {
+    const dive = createDive(roomOf('bassins'), 'vif');
+    play(dive, { x: 1 }, 400, (state) => diverOf(state).act === 'stand' && state.hero.x > 5);
+    play(dive, { x: 1 }, 60, ({ hero }) => hero.x > 7.9);
+    play(dive, { x: 1, jump: true }, 3);
+    const { far, blows } = against(dive, (_, blows) => ({ x: blows ? 0 : 1 }), 600);
+    expect([blows, far < 13.01]).toEqual([1, true]);
+    expect([diverOf(dive.state).act, dive.state.hero.x < 8]).toEqual(['stand', true]);
+  });
+  it.each(['calme', 'normal'] as const)('opens while she swims against it, and she goes through, at the pace "%s"', (pace) => {
+    const dive = enterRoom(roomOf('bassins'), pace);
+    for (const [input, count] of readWay('R12 n30 Rd40 r114 nx1')) play(dive, input, count);
+    expect(dive.state.own.at(-1)).toBe(1);
+    const { far, blows } = against(dive, () => ({ x: 1 }), 60 * 15);
+    expect([far > 12.9, far < 13.01]).toEqual([true, true]);
+    expect([blows, dive.state.won]).toEqual([0, true]);
+  });
+});

@@ -67,13 +67,13 @@ export function createWatcher(dive: Dive): Watcher {
   let fall: Drop | null = null;
   let [eye, glance, reason, runs, turned, swims, pushes, floats, under] = [0, 0, 0, 0, -1, 0, false, false, 0];
   const lookAt = (x: number) => { [eye, glance] = [x, GLANCE]; };
-  /** Her hands are on the door and the thumb goes on towards it. */
+  /** Her hands are on the door, in the water or in the middle of a jump too, and the thumb goes on towards it. */
   const isPushing = (state: State, { x }: Input): boolean => {
     if (!door || isLifted(dive, state)) return false;
     const { hero } = state;
     const at = level.movers![door.mover];
     const far = at.x + 0.5 - hero.x;
-    return hero.ground && x * far > 0.1 * Math.abs(far) && Math.abs(far) < 0.62 + hero.w / 2 && hero.y > at.y - 0.1 && hero.y < at.y + 2;
+    return x * far > 0.1 * Math.abs(far) && Math.abs(far) < 0.62 + hero.w / 2 && hero.y + hero.h > at.y && hero.y < at.y + 2;
   };
   return {
     now,

@@ -1,14 +1,14 @@
 import { expect, it } from 'vitest';
 import type { Input, State } from '../../platform';
 import { type Answer, createWatcher, dropAt } from './cues';
-import { createDive, diverOf, stepDive } from './dive';
+import { createDive, diverOf, type Dive, enterRoom, stepDive } from './dive';
 import { ROOMS } from './deeper';
 import type { RoomId } from './rooms';
 import { en, fr } from './texts';
 
 type Part = readonly [Input & { use?: boolean }, number, ((state: State) => boolean)?];
-const enter = (id: RoomId) => {
-  const dive = createDive(ROOMS.find((room) => room.id === id)!, 'vif');
+const roomOf = (id: RoomId) => ROOMS.find((room) => room.id === id)!;
+const enter = (id: RoomId, dive: Dive = createDive(roomOf(id), 'vif')) => {
   const watcher = createWatcher(dive);
   const play = (...parts: Part[]): Answer[] => {
     const answers: Answer[] = [];
@@ -48,9 +48,9 @@ it('says why she was hurt, and shows it for a moment', () => {
 });
 
 it('answers a push on the shut door once, and shows what opens it', () => {
-  const { watcher, play } = enter('bassins');
-  const before: Part[] = [[{ x: 1 }, 400, stands(5)], [{ x: 1 }, 60, stands(7.9)], [{ x: 1, jump: true }, 3]];
-  expect(play(...before, [{ x: 1 }, 70])).toEqual(['shut']);
+  // She swims up to it, on a sea that goes out.
+  const { watcher, play } = enter('bassins', enterRoom(roomOf('bassins'), 'calme'));
+  expect(play([{ x: 1 }, 900, () => watcher.now.knock > 0])).toEqual(['shut']);
   // The wheel, until the water is on its way.
   expect([watcher.look, watcher.now.knock > 0.9]).toEqual([6.5, true]);
   expect(play([{ x: 1 }, 200])).toEqual([]);

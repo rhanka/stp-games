@@ -20,7 +20,7 @@ export const LIFTS: Readonly<Record<Pace, Tide>> = { calme: { ebb: 45, slack: 24
 export const TIDES = { basse: null, monte: { ebb: 0, slack: 60, flood: 30 }, baisse: { ebb: 30, slack: 60, flood: 30 } } as const satisfies Record<string, Tide | null>;
 export type TideName = keyof typeof TIDES;
 
-export interface Dive { readonly room: Room; readonly tide: Tide | null; /** Steps of the tide that are over when she comes in. */ readonly early: number; readonly level: Level; readonly weight: Weight; readonly feel: Feel; state: State }
+export interface Dive { readonly room: Room; readonly tide: Tide | null; /** Steps of the tide that are over when she comes in. */ readonly early: number; readonly level: Level; /** The same where the door is stone: as long as it is shut, for the hands look for edges in the stone alone. */ readonly shut: Level; readonly weight: Weight; readonly feel: Feel; state: State }
 export const diverOf = (state: State): Weighted => state.hero as Weighted;
 
 /** What the game plays: one body, and the sea at one of its three paces. */
@@ -29,6 +29,7 @@ export const enterRoom = (room: Room, pace: Pace): Dive => (room.dry ? createDiv
 /** `from`: where the sea is at the first step: at its highest, under her feet, or out. */
 export function createDive(room: Room, body: BodyName, sea: TideName | Tide = 'basse', from: 'high' | 'feet' | 'low' = 'high'): Dive {
   const level = readLevel(room);
+  const shut = room.door ? readLevel({ ...room, signs: { ...room.signs, D: { tile: 'solid' } } }) : level;
   const weight = BODIES[body];
   const tide = typeof sea === 'string' ? TIDES[sea] : sea;
   let early = tide && from === 'low' ? tide.ebb * RATE : 0;
@@ -37,7 +38,7 @@ export function createDive(room: Room, body: BodyName, sea: TideName | Tide = 'b
   const state = createState(level, feel);
   giveWeight(state);
   state.own = createPools(room.waters);
-  return { room, tide, early, level, weight, feel, state };
+  return { room, tide, early, level, shut, weight, feel, state };
 }
 
 /** Seconds since the sea was at its highest. */
@@ -75,7 +76,7 @@ export function stepDive(dive: Dive, state: State, input: Input, use = false): v
   const { level, room, feel } = dive;
   const diver = diverOf(state);
   const { safeX, safeY } = diver;
-  step(level, state, input, feel);
+  step(room.door && !((diver.broken >> room.door.mover) & 1) ? dive.shut : level, state, input, feel);
   if (state.won) return;
   // A blow brings her back to the last place where she can stay without doing anything, or to the way in: never on a slab, which the engine sees to, nor where the sea that goes out has laid
   // her down on urchins, for she would be stung there again for ever.

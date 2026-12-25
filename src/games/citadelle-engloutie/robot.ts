@@ -31,9 +31,9 @@ export interface Found {
   /**
    * The same from each place that was reached, at its hour: the places where she does not get there, the steps of the longest way, and how many were played. A place whose gesture has led to
    * the very state of another one that is proved is proved with it; all the others are played, one by one. `share`: a test plays those of one number out of so many, the other tests
-   * play the rest.
+   * play the rest. `tell`: how far it is, every two hundred places.
    */
-  prove(dive: Dive, play?: (state: State) => number, share?: readonly [number: number, of: number]): { readonly lost: readonly string[]; readonly longest: number; readonly played: number };
+  prove(dive: Dive, play?: (state: State) => number, share?: readonly [number: number, of: number], tell?: (far: string) => void): Promise<{ readonly lost: readonly string[]; readonly longest: number; readonly played: number }>;
 }
 
 /** All the gestures that lead to a place, and the state where they begin. */
@@ -78,9 +78,11 @@ export function unsafe(dive: Dive, nodes: ReadonlyMap<string, Node>, steps: numb
 
 /**
  * `clock`: the tide moves, so that moments `every` ten seconds apart are not the same. Without `uses` it never touches a wheel.
+ * `homes`: the place where a blow brings her back counts too. Without it, two divers who are stung at the same place and brought back to two different ones are one for this search, and it does not
+ * see that the second one is shut in: only the whole proof does, that plays each place from its very state (paces.ts). It makes many more places where the room is large.
  * `starts`: from all these states and not from that of the dive. `until`: the step where it stops. `settles`: she can also wait until the water of the basins has come to rest.
  */
-export function explore(dive: Dive, { uses = true, clock = false, start = 0, most = 40_000, every = 10, starts = [dive.state] as readonly State[], until = Infinity, settles = false } = {}): Found {
+export function explore(dive: Dive, { uses = true, clock = false, start = 0, most = 40_000, every = 10, starts = [dive.state] as readonly State[], until = Infinity, settles = false, homes = false } = {}): Found {
   const moves = uses ? MOVES : MOVES.filter((move) => !move.some(([input]) => input.use));
   // A sea that comes back for ever: the same moment of the next tide is the same place.
   const round = dive.tide?.round ? 60 * (dive.tide.ebb + dive.tide.slack + dive.tide.flood) : 0;
@@ -90,7 +92,7 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
   const patience = (state: State): Move => [[WAIT, clock ? Math.min(slot - (timeOf(state) % slot), round ? round - timeOf(state) : Infinity, until - state.steps) : 600]];
   const all = clock || settles ? [...moves, PATIENCE] as const : moves;
   const gesture = (by: Move | typeof PATIENCE, state: State): Move => (by === PATIENCE ? patience(state) : by);
-  const keyOf = (state: State) => { const { x, y, act, broken, face } = diverOf(state); return [Math.round(x * 2), Math.round(y * 2), act, face, broken, state.steps >= until ? 'passed' : clock ? Math.floor(timeOf(state) / slot) : 0, state.won, ...state.taken.map((taken, i) => (dive.level.marks[i].name === 'piece' && taken ? 1 : 0)), ...state.own.map((one) => Math.round(one / 5))].join(); };
+  const keyOf = (state: State) => { const { x, y, act, broken, face, safeX, safeY } = diverOf(state); return [homes ? `${Math.round(safeX)}/${safeY}` : '', Math.round(x * 2), Math.round(y * 2), act, face, broken, state.steps >= until ? 'passed' : clock ? Math.floor(timeOf(state) / slot) : 0, state.won, ...state.taken.map((taken, i) => (dive.level.marks[i].name === 'piece' && taken ? 1 : 0)), ...state.own.map((one) => Math.round(one / 5))].join(); };
   const queue: Node[][] = [];
   const nodes = new Map<string, Node>();
   const [reached, hurts] = [new Set<number>(), new Set<string>()];
@@ -160,7 +162,7 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
       }
     }
     // Still nothing: all that can be done from this very state, without a choice.
-    const whole = explore(where, { clock, every, settles, starts: [from], start: from.steps, most });
+    const whole = explore(where, { clock, every, settles, homes, starts: [from], start: from.steps, most });
     return whole.won ? Math.round(whole.seconds * 60) - from.steps : Infinity;
   };
   return {
@@ -168,7 +170,7 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
     passed: [...nodes.values()].filter(({ state }) => !state.won && state.steps >= until).map(({ state }) => state),
     locked: [...nodes.entries()].filter(([, node]) => node.left === Infinity).map(([key]) => key),
     replay,
-    prove(where, play = (state) => replay(where, state), [mine, of] = [0, 1]) {
+    async prove(where, play = (state) => replay(where, state), [mine, of] = [0, 1], tell) {
       const lefts = new Map<Node, number>();
       const lost: string[] = [];
       let [played, count] = [0, 0];
@@ -181,6 +183,8 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
         if (left === undefined) {
           if (inner.has(node) ? !need.has(node) : count++ % of !== mine) continue;
           played++;
+          // A pause too, or nothing of it would be written when the runner is stopped.
+          if (tell && played % 200 === 0) { tell(`${played} played, ${lost.length} without a way out`); await new Promise((done) => { setTimeout(done, 5); }); }
           left = play(node.state);
           if (left === Infinity) { lost.push(key); if (node.parent) need.add(node.parent); continue; }
         }

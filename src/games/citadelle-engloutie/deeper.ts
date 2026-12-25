@@ -3,15 +3,16 @@ import { FIRST, type Room, room } from './rooms';
 
 export const DEEPER: readonly Room[] = [
   // Water: it takes a fall, then the wheel sends it to the other side, where it covers the urchins and lifts the door. Who dares jumps over them before it is full.
+  // The door is at the very edge of the basin: with a ledge before it, whoever swam there without the wheel would stay on it, shut in, until the sea came back.
   room('bassins', [
     '################',
-    '#.............##',
-    '#.............##',
-    '#A............##',
-    '###...........##',
-    '#.............##',
+    '#............###',
+    '#............###',
+    '#A...........###',
+    '###..........###',
+    '#............###',
     '#.....W.........',
-    '#....###......DZ',
+    '#....###.....D.Z',
     '#~~~~###.....###',
     '#~~~~###.....###',
     '#~T~####ooooo###',
