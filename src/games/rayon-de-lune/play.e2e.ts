@@ -11,5 +11,6 @@ export default async function play(round: FullRound): Promise<void> {
   await round.untilEnd(async () => {
     await round.tap(HINT.x, HINT.y);
   }, { timeout: 55_000, interval: 140 });
-  await expect(round.page.locator('.end')).toBeVisible();
+  await expect(round.page.getByRole('heading', { name: 'Gagné !' })).toBeVisible();
+  await expect(round.page.locator('.end')).toContainText('Bravo !');
 }

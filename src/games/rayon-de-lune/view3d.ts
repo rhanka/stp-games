@@ -3,7 +3,7 @@ import type { Mood } from '../../gl3d/moods';
 import { fit, lathe, type Mesh } from '../../gl3d/shapes';
 import type { Camera, Renderer3D, SceneLook } from '../../gl3d/types';
 import type { Layout } from './layout';
-import { DC, DR, type MirrorVal } from './rules';
+import { DC, DR } from './rules';
 import { type DrawState, hex, P } from './view2d';
 
 const PITCH = 1.02, SIN_P = Math.sin(PITCH), COS_P = Math.cos(PITCH);
@@ -616,7 +616,7 @@ export function drawGarden3D(r: Renderer3D, camera: Camera, s: DrawState) {
       const fx = Math.sin(s.time * 0.9 + k * 1.7) * (size * 0.44);
       const fy = 0.28 + ((s.time * 0.58 + k * 0.33) % 2.1);
       const fz = Math.cos(s.time * 0.8 + k * 1.3) * (size * 0.44) - (k % 3 === 0 ? 1.0 : 0);
-      r.sphere(fx, fy, fz, 0.048, P.moonCore);
+      r.sphere(fx, fy, fz, 0.048, P.rayMoon);
       r.halo(fx, fy, fz, 0.24, P.haloWarm);
     }
     r.pop();

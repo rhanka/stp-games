@@ -148,13 +148,13 @@ function create(ctx: GameContext): GameInstance {
   };
   const ds: DrawState = {
     board, mirrors, trace, mirrorsLeft: board.mirrorsTotal - mirrorsUsed(mirrors), cursor, btnFocus, pressed,
-    dragFrom: -1, dragOver: -1, dragX: 0, dragY: 0, hintCell, hintsUsed, elapsedMs, bloom, animT, openT, time, won: false,
+    dragFrom: -1, dragOver: -1, dragX: 0, dragY: 0, hintCell, hintsUsed, elapsedMs, bloom, animT, openT, time, won: false, canUndo: history.length > 0,
   };
   const sync = () => {
     ds.board = board; ds.mirrors = mirrors; ds.trace = trace; ds.mirrorsLeft = board.mirrorsTotal - mirrorsUsed(mirrors);
     ds.cursor = cursor; ds.btnFocus = btnFocus; ds.pressed = pressed; ds.dragFrom = dragMoved ? downBase : -1;
     ds.dragOver = dragOver; ds.dragX = dragX; ds.dragY = dragY; ds.hintCell = hintCell;
-    ds.hintsUsed = hintsUsed; ds.elapsedMs = elapsedMs; ds.animT = animT; ds.openT = openT; ds.time = time; ds.won = boardWon;
+    ds.hintsUsed = hintsUsed; ds.elapsedMs = elapsedMs; ds.animT = animT; ds.openT = openT; ds.time = time; ds.won = boardWon; ds.canUndo = history.length > 0;
   };
   if (loaded) { persist(); checkBoardWin(); }
   return {

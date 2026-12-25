@@ -7,7 +7,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
 const pluralEn = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const formatTime = (ms: number): string => {
   const s = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(s / 60)}:${s % 60 < 10 ? '0' : ''}${s % 60}`;
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60 < 10 ? '0' : ''}${s % 60}`;
 };
 
 export const fr = {

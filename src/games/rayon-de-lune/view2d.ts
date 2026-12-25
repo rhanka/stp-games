@@ -1,4 +1,4 @@
-import { drawButton, faceOf, inkOf } from '../../gl/ivory';
+import { drawButton, drawUndo, faceOf, inkOf } from '../../gl/ivory';
 import type { Color, Renderer } from '../../gl/types';
 import { BUTTON_IDS, type ButtonId, type Layout } from './layout';
 import { type Board, BOARDS_PER_ROUND, DC, DR, type MirrorVal, type TraceResult } from './rules';
@@ -43,13 +43,13 @@ export interface DrawState {
   board: Board; mirrors: readonly MirrorVal[]; trace: TraceResult;
   mirrorsLeft: number; cursor: number; btnFocus: ButtonId | null; pressed: ButtonId | null;
   dragFrom: number; dragOver: number; dragX: number; dragY: number;
-  hintCell: number; hintsUsed: number; elapsedMs: number;
+  hintCell: number; hintsUsed: number; elapsedMs: number; canUndo: boolean;
   bloom: Float32Array; animT: number; openT: number; time: number; won: boolean;
 }
 
 const optR8 = { radius: 8 }, optR3 = { radius: 3 }, optR4 = { radius: 4 }, optR6 = { radius: 6 }, optR10 = { radius: 10 }, optR14 = { radius: 14 };
 const optR8S = { radius: 8, stroke: 1.8 }, optR3S = { radius: 3, stroke: 2 };
-const optS15 = { stroke: 1.5 }, optS2 = { stroke: 2 }, optS25 = { stroke: 2.5 }, optS3 = { stroke: 3 };
+const optS15 = { stroke: 1.5 }, optS2 = { stroke: 2 }, optS3 = { stroke: 3 };
 const optHalo = { halo: true as const };
 const optLbl = { align: 'center' as const, baseline: 'middle' as const, weight: 'label' as const };
 const optLeft = { align: 'left' as const, baseline: 'middle' as const, weight: 'label' as const };
@@ -276,12 +276,7 @@ export function drawOverlay(r: Renderer, layout: Layout, s: DrawState, is3D: boo
 
 function drawButtonIcon(r: Renderer, id: ButtonId, cx: number, cy: number, size: number, ink: Color) {
   const half = size * 0.46;
-  if (id === 'undo') {
-    r.line(cx - half, cy, cx + half * 0.65, cy, 2, ink);
-    r.line(cx - half, cy, cx - half * 0.15, cy - half * 0.68, 2, ink);
-    r.line(cx - half, cy, cx - half * 0.15, cy + half * 0.68, 2, ink);
-    r.line(cx + half * 0.65, cy, cx + half * 0.65, cy + half * 0.48, 2, ink);
-  } else if (id === 'reset') {
+  if (id === 'reset') {
     r.line(cx - half * 0.72, cy - half * 0.72, cx + half * 0.72, cy + half * 0.72, 2.2, ink);
     r.line(cx + half * 0.72, cy - half * 0.72, cx - half * 0.72, cy + half * 0.72, 2.2, ink);
   } else {
@@ -318,6 +313,10 @@ function drawPanels(r: Renderer, layout: Layout, s: DrawState, px: number) {
   const btnLookReady = faceOf(r.theme, 'ready');
   for (const id of BUTTON_IDS) {
     const btn = layout.buttons[id], focused = s.btnFocus === id, held = s.pressed === id;
+    if (id === 'undo') {
+      drawUndo(r, btn, s.canUndo ? 'ready' : 'flat', held, focused, fontSize(layout.wide ? 12.2 : 13.5, px), 11, texts.buttons.undo);
+      continue;
+    }
     const look = focused ? 'strong' : 'ready';
     const midY = drawButton(r, btn, look, held, focused, 11);
     const btnInk = focused ? inkOf(r.theme, 'strong') : btnLookReady.ink;

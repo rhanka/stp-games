@@ -35,7 +35,7 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
     };
   }
   const { width: W, height: H } = shape;
-  const side = W >= 680 ? 304 : W >= 620 ? 296 : W >= 540 ? 304 : 296;
+  const side = W >= 680 ? 304 : W >= 620 ? 296 : W >= 540 ? 308 : 296;
   const bx = W >= 680 ? 232 : W >= 620 ? 226 : W >= 540 ? 136 : 104;
   const by = (H - side) / 2;
   const lx = 12, lw = Math.min(148, Math.max(92, bx - 22)), ly = 210, lh = 88;
