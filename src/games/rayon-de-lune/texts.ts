@@ -39,6 +39,7 @@ export const fr = {
   boardWon: (n: number, total: number) => `Tableau ${n}/${total} réussi ! La coupole s’ouvre.`,
   trayLabel: 'Miroirs',
   nightLabel: 'Nuit',
+  flowersLabel: 'Fleurs',
   kept: (best: BestTimes): string => {
     const parts = (['facile', 'moyen', 'difficile'] as LevelId[])
       .filter((k) => best[k] !== undefined)
@@ -92,6 +93,7 @@ export const en: typeof fr = {
   boardWon: (n, total) => `Board ${n}/${total} solved! The dome opens.`,
   trayLabel: 'Mirrors',
   nightLabel: 'Night',
+  flowersLabel: 'Flowers',
   kept: (best) => {
     const parts = (['facile', 'moyen', 'difficile'] as LevelId[])
       .filter((k) => best[k] !== undefined)

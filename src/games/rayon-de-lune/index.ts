@@ -29,6 +29,8 @@ function create(ctx: GameContext): GameInstance {
   const history: SavedEdit[][] = loaded ? loaded.saved.history.map((g) => g.slice()) : [];
   if (teaching && ctx.prepared === 'tut-turn') { mirrors[12] = 1; history.push([{ cell: 12, prev: 0 }]); }
   let trace = traceLight(board, mirrors, true);
+  const bloom = new Float32Array(7 * 7);
+  for (let i = 0; i < board.flowers.length; i++) if (trace.flowerTime[board.flowers[i]] >= 0) bloom[board.flowers[i]] = 1;
   let animT = 1, openT = 0, time = 0, boardWon = false, winWait = 0, finished = false;
   let cursor = -1, btnFocus: ButtonId | null = null, pressed: ButtonId | null = null;
   let downBase = -1, dragMoved = false, dragOver = -1, dragX = 0, dragY = 0;
@@ -47,6 +49,12 @@ function create(ctx: GameContext): GameInstance {
     const prevWoken = trace.woken;
     trace = traceLight(board, mirrors, true);
     animT = instant ? 1 : 0;
+    if (instant) {
+      for (let i = 0; i < board.flowers.length; i++) {
+        const idx = board.flowers[i];
+        bloom[idx] = trace.flowerTime[idx] >= 0 ? 1 : 0;
+      }
+    }
     if (trace.woken > prevWoken) {
       for (let k = prevWoken; k < trace.woken; k++) ctx.sound?.('bell', (k - prevWoken) * 0.08, CHORD[k % CHORD.length]);
     }
@@ -133,12 +141,12 @@ function create(ctx: GameContext): GameInstance {
   const nextBoard = () => {
     boardIndex++; board = generateBoard(board.level, board.seed, boardIndex);
     mirrors = Array<MirrorVal>(board.size * board.size).fill(0); history.length = 0;
-    boardWon = false; winWait = 0; openT = 0; hintCell = -1;
+    bloom.fill(0); boardWon = false; winWait = 0; openT = 0; hintCell = -1;
     camera = gardenCamera(layout, board.size); retray(false); status.value = texts.start; persist();
   };
   const ds: DrawState = {
     board, mirrors, trace, mirrorsLeft: board.mirrorsTotal - mirrorsUsed(mirrors), cursor, btnFocus, pressed,
-    dragFrom: -1, dragOver: -1, dragX: 0, dragY: 0, hintCell, hintsUsed, elapsedMs, animT, openT, time, won: false,
+    dragFrom: -1, dragOver: -1, dragX: 0, dragY: 0, hintCell, hintsUsed, elapsedMs, bloom, animT, openT, time, won: false,
   };
   const sync = () => {
     ds.board = board; ds.mirrors = mirrors; ds.trace = trace; ds.mirrorsLeft = board.mirrorsTotal - mirrorsUsed(mirrors);
@@ -183,6 +191,12 @@ function create(ctx: GameContext): GameInstance {
     update(dt) {
       time += dt;
       if (animT < 1) animT = Math.min(1, animT + dt / 0.3);
+      const reached = animT * trace.maxDist;
+      for (let i = 0; i < board.flowers.length; i++) {
+        const idx = board.flowers[i], ft = trace.flowerTime[idx];
+        const lit = ft >= 0 && ft <= reached;
+        bloom[idx] = lit ? Math.min(1, bloom[idx] + dt / 0.5) : Math.max(0, bloom[idx] - dt / 0.25);
+      }
       if (finished || outcome.value) return;
       if (!boardWon) { if (!teaching) elapsedMs += dt * 1000; return; }
       openT = Math.min(1, openT + dt / 0.65); winWait += dt;

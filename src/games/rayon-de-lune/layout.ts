@@ -35,12 +35,16 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
     };
   }
   const { width: W, height: H } = shape;
-  const side = W >= 680 ? 328 : W >= 620 ? 312 : W >= 540 ? 332 : 308;
-  const bx = W >= 680 ? 232 : W >= 620 ? 226 : W >= 540 ? 122 : 84;
+  const side = W >= 680 ? 304 : W >= 620 ? 296 : W >= 540 ? 304 : 296;
+  const bx = W >= 680 ? 232 : W >= 620 ? 226 : W >= 540 ? 136 : 104;
   const by = (H - side) / 2;
-  const lx = 8, lw = Math.max(68, bx - 16), ly = 210;
-  const rx = bx + side + 8, rw = Math.max(68, W - rx - 8);
-  const bh = 52, gap = 10, ry = 106;
+  const lx = 12, lw = Math.min(148, Math.max(92, bx - 22)), ly = 210, lh = 88;
+  const rx = bx + side + (W >= 680 ? 12 : 8), rw = Math.max(88, W - rx - (W >= 680 ? 12 : 8));
+  const trayH = 56, bh = 52, gap = 10, midGap = 12;
+  // Keep right tray clear below the top-right help button while leaving room for all three buttons.
+  const maxTrayY = H - 12 - (3 * bh + 2 * gap) - midGap - trayH;
+  const trayY = Math.min(maxTrayY, Math.max(72, shape.over.right + 10));
+  const ry = trayY + trayH + midGap;
   const buttons: Record<ButtonId, Rect> = {
     undo: { x: rx, y: ry, width: rw, height: bh },
     reset: { x: rx, y: ry + bh + gap, width: rw, height: bh },
@@ -48,8 +52,8 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
   };
   return {
     width: W, height: H, wide: true, board: { x: bx, y: by, width: side, height: side },
-    tray: { x: rx, y: 28, width: rw, height: 64 },
-    edge: { x: lx, y: ly, width: lw, height: H - ly - 14 }, buttons,
+    tray: { x: rx, y: trayY, width: rw, height: trayH },
+    edge: { x: lx, y: ly, width: lw, height: lh }, buttons,
   };
 }
 
