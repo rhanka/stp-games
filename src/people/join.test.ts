@@ -218,6 +218,17 @@ it('tells a child to open this page on the device of an adult', async () => {
   }
 });
 
+it('keeps the sentence of an incident for the page of the family, and still asks what is to confirm', async () => {
+  service.withdrawAll();
+  service.signIn(phone, 'ann');
+  await show(phone, 'join');
+  expect(title()).toBe(texts.family);
+  expect(says()).not.toContain(texts.again);
+  expect(all('h2').map((heading) => heading.textContent)).toEqual([texts.toAnswer]);
+  await show(phone, 'family');
+  expect(says()).toContain(texts.again);
+});
+
 it('says that the number stays, and offers no way to lose it', async () => {
   await visit(false);
   expect(says()).toContain(texts.numberStays);
