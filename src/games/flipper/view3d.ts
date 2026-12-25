@@ -153,6 +153,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
 
   /** 0 to 1 while a ride carries the ball, and back before the ball is free. */
   const aboard = () => {
+    if (round.loose) return 0;
     for (const { rail, wait } of sim.balls) if (rail?.ride) return smooth(Math.min(wait, rail.ride - 0.2 - wait) / TIME.camera);
     return 0;
   };
@@ -385,11 +386,12 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       r.push();
       scene.draw(r, view);
       r.pop();
-      for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 1.23, 20.66 + 0.115 * i, 0.27, made.bead);
-      for (const q of sim.balls) if (q.live) drawBall(r, q);
-      if (calm) return;
+      let live = 0;
+      for (const q of sim.balls) if (q.live) { drawBall(r, q); live++; }
+      const bead = live > 2 && !cut ? BEADS[1] : made.bead;
+      for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 1.23, 20.66 + 0.115 * i, 0.27, bead);
       dust ??= FLAT.dust?.(round, wake, bubbles);
-      dust?.solid(r, made.veil, spot);
+      dust?.solid(r, made.veil, spot, bead, sphere, glide);
     },
   };
 }

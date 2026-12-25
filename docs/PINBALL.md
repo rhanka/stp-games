@@ -827,8 +827,8 @@ by its hour, a thing that follows a track. The checks of what the ball meets and
 
 On a device that keeps the scenery in a picture, the planet is in it while it rests. When it turns it is drawn at each frame, and for two seconds more: the picture that has it again may come late.
 It is made in four quarters, and only the two that rise over the quay are drawn; below medium, what stands on it has the shapes of the plain level. So what moves stays under its limit while it turns
-too: 30,496 triangles at medium, 12,540 at low, 9,045 at plain, with one ball. `fluid.test.ts` counts them from the first frame of each step. There is never a second ball in play: `serve` comes after a
-loss only; the stories of `testing/story.ts` have three to prove the hard limits of a whole picture.
+too: 30,496 triangles at medium, 12,540 at low, 9,045 at plain, with one ball. `fluid.test.ts` counts them from the first frame of each step. Two balls play together at Easy and Medium, and three at
+Hard (the first ball that climbs the ramp frees the one that waits there); the stories of `testing/story.ts` keep three to prove the hard limits of a whole picture.
 The low camera of a wide screen sees little over the arch: there the planet is small, and rises from the quay on the right, before the waves.
 The sun, the moon, the stars, the street lamps, the calendar, the printed stamps and the days that have passed are in `far` too, and are drawn again with the light, one step in thirty of a quarter at
 most. Under the waves the water is a part of the scenery: only the crests move.

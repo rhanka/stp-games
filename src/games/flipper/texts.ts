@@ -43,7 +43,7 @@ export interface Story { readonly title: string; readonly from: string; readonly
 
 export const fr: Common = {
   title: 'Flipper des histoires',
-  summary: 'Une histoire à raconter avec deux flippers et une balle.',
+  summary: 'Une histoire à raconter avec deux flippers, une balle, puis plusieurs.',
   learning: 'Viser, attendre le bon moment, suivre une histoire jusqu’au bout.',
   rules: [
     ['Tire le lanceur vers le bas, puis lâche.', 'Garde la flèche du bas appuyée, puis lâche : la balle part.'],
@@ -53,6 +53,8 @@ export const fr: Common = {
     ],
     'La flèche ambre montre le but du moment.',
     'Enchaîne des tirs différents : ×2, ×3, jusqu’à ×5.',
+    'En haut de la rampe, une balle attend : monte la libérer.',
+    'À plusieurs balles, la flèche violette montre le trésor.',
     'Une balle ne se perd qu’entre les deux flippers.',
     'Quatre étapes, et l’histoire est racontée.',
     'Facile et Moyen : un bon tir se courbe un peu vers son but. Difficile : jamais.',
@@ -82,7 +84,7 @@ export const fr: Common = {
 };
 export const en: Common = {
   title: 'Storybook Pinball',
-  summary: 'A story to tell with two flippers and one ball.',
+  summary: 'A story to tell with two flippers, one ball, then several.',
   learning: 'Aim, wait for the right moment, follow a story to its end.',
   rules: [
     ['Pull the launcher down, then let go.', 'Hold the down arrow, then let go: the ball leaves.'],
@@ -92,6 +94,8 @@ export const en: Common = {
     ],
     'The amber arrow shows the goal of the moment.',
     'Link different shots: ×2, ×3, up to ×5.',
+    'A ball waits at the top of the ramp: go up and free it.',
+    'With several balls, the violet arrow shows the treasure.',
     'A ball is lost only between the two flippers.',
     'Four steps, and the story is told.',
     'Easy and Medium: a good shot bends a little towards its goal. Hard: never.',

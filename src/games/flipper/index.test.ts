@@ -575,7 +575,7 @@ describe('the gains, multiplier bar and blue arrows', () => {
   it('caps lit arrows at 5 with goals first, then steady blue open ways while a chain is active', () => {
     const world = compile(TABLES['treasure-island']);
     const round = createRound(world, 2);
-    const out = new Map<string, 'goal' | 'blue'>();
+    const out = new Map<string, 'goal' | 'treasure' | 'blue'>();
     arrowState(world, round, out);
     expect([...out.entries()]).toEqual([['chest', 'goal']]);
     round.window = 2;
@@ -608,9 +608,33 @@ describe('the gains, multiplier bar and blue arrows', () => {
     const round = createRound(world, 2);
     round.sim.add({ x: 0, z: 9.3, vz: -10 });
     for (let i = 0; i < 30; i++) round.update();
-    const out = new Map<string, 'goal' | 'blue'>();
+    const out = new Map<string, 'goal' | 'treasure' | 'blue'>();
     arrowState(world, round, out);
     expect([round.sim.on[world.byId.west.index], round.last, round.window > 0]).toEqual([true, 'east', true]);
     expect(out.get('west')).toBeUndefined();
+  });
+
+  it('lights the treasure arrow after goals and with a steady second ring in 2D reduced motion', () => {
+    const world = compile(TABLES['treasure-island']);
+    const round = createRound(world, 2);
+    round.loose = true;
+    round.window = 2;
+    const out = new Map<string, 'goal' | 'treasure' | 'blue'>();
+    arrowState(world, round, out);
+    expect(out.size).toBeLessThanOrEqual(5);
+    expect(out.get('chest')).toBe('goal');
+    expect(out.get(round.treasure!)).toBe('treasure');
+    expect([...out.values()].includes('blue')).toBe(false);
+    const arrow = arrowAt(world, round.treasure!);
+    const view = flatView(round);
+    const r = createRecordingRenderer({ ...meta.view, reducedMotion: true });
+    view.render(r, null);
+    const rings = r.calls.filter(
+      (c) => c.method === 'circle'
+        && Math.abs(c.args[0] - (ORIGIN.x + UNIT * arrow.x)) < 1
+        && Math.abs(c.args[1] - (ORIGIN.y + UNIT * arrow.z)) < 1
+        && c.args[2] > UNIT * 1.5,
+    );
+    expect(rings).toHaveLength(1);
   });
 });
