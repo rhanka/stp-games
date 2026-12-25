@@ -5,7 +5,7 @@ import { lathe, type Mesh } from '../../gl3d/shapes';
 import { sheet, tube } from '../../gl3d/surfaces';
 import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { INK } from './tones';
-import { BAND, BEAM, bone, DARK, HALO, meshOf, NIGHT, SKIN, WET } from './view3d';
+import { BAND, BEAM, bone, DARK, DEEP, HALO, meshOf, NIGHT, SKIN, WET } from './view3d';
 
 /** The lighthouse from the sea: a scene of its own, for the last picture. */
 const AWAY: SceneLook = { mood: NIGHT, whole: true, set: 'afar', stage: { min: [-8, -1, -8], max: [8, 20, 8] }, lamps: [{ at: [0, 13.4, 1.5], color: [3, 1.9, 0.9], reach: 6 }, { at: [0, 5, 4], color: [1.6, 0.95, 0.4], reach: 5 }] };
@@ -50,7 +50,7 @@ export function drawAfar(r3: Renderer3D, camera: CameraRig, t: number) {
   r3.under('sea', (r) => {
     r.push();
     r.material('water', 1);
-    r.box(0, -1.5, -58, 260, 3, 136, INK.sea, 0);
+    r.box(0, -1.5, -58, 260, 3, 136, DEEP, 0);
     r.pop();
   });
   // The boats come home by its light.

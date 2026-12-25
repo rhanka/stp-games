@@ -1,12 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRandom } from '../../core/random';
 import type { GameInstance } from '../../core/contract';
-import { withParts } from '../../core/parts';
 import { advance, createRecordingRenderer, createTestContext, frenchFaults, press } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { placeHero } from '../../platform';
 import { createHands } from './controls';
-import own from './index';
+import module from './index';
 import { drawFlat } from './flat';
 import { frameOf } from './frame';
 import { LATER } from './beam';
@@ -18,10 +17,9 @@ import { fr } from './texts';
 import { createScene } from './view3d';
 import { createWorld, type World } from './world';
 import { createSession } from '../../core/session';
+import { failed3D, openView, type ViewEvents, viewNews } from '../../shell/openView';
 import { createSaved, followSaved } from '../../shell/saved';
 
-/** As the shell gives it: a round in 2D has its flat view. */
-const module = withParts(own, () => drawFlat);
 const { meta } = module;
 const start = (options: Record<string, string> = {}, prepared?: string) => module.create(createTestContext({ seed: 4, meta, options, prepared }));
 const hold = (game: GameInstance, action: 'left' | 'right' | 'up' | 'primary', seconds: number) => {
@@ -199,9 +197,12 @@ it.each([0, 0.05, 0.1, 0.15, 0.2, 0.25])('ends the round that the browser plays 
 /** Plays a round in 2D with two thumbs, as a good hand does: what it sees is what the flat view is given. */
 function playing(prepared: string | undefined, seed: number, { later, allure = 'brise' }: { later?: () => Promise<unknown>; allure?: string } = {}) {
   let world!: World;
-  const game = withParts(own, () => (_: unknown, seen: World) => { world = seen; }).create({ ...createTestContext({ seed, meta, options: { vue: '2d', allure }, prepared }), ...(later && { later }) });
+  const { flat: own } = LATER;
+  const game = module.create({ ...createTestContext({ seed, meta, options: { vue: '2d', allure }, prepared }), ...(later && { later }) });
   const flat = createRecordingRenderer(meta.view);
-  game.render(flat);
+  /** Sees the world of the round. */
+  const look = () => { LATER.flat = (_, seen) => { world = seen; }; game.render(flat); LATER.flat = own ?? drawFlat; };
+  look();
   let [robot, on, pressed] = [createRobot(GOOD), world, false];
   finger(game, 'down', 80, 440);
   return {
@@ -214,7 +215,7 @@ function playing(prepared: string | undefined, seed: number, { later, allure = '
         finger(game, 'move', 80 + (x ? Math.sign(x) * (7.2 + 16.5 * Math.abs(x)) : 0), up ? 411 : 440);
         if (!!jump !== pressed) finger(game, (pressed = !!jump) ? 'down' : 'up', 290, 450, 1);
         game.update(1 / 60);
-        game.render(flat);
+        look();
       }
       return end() || !!game.outcome.value;
     },
@@ -239,7 +240,7 @@ describe('a whole round', () => {
     });
     console.log(told.map(({ result, seconds, points, seen }) => `${result} ${seconds}s ${points} ${seen.length}`).join(' | '));
     const won = told.filter(({ result }) => result === 'won');
-    expect(won.length).toBeGreaterThanOrEqual(1);
+    expect(won.length).toBeGreaterThanOrEqual(5);
     for (const one of won) {
       expect(one.seen).toEqual([0, 1, 2].flatMap((night) => [0, 1, 2, 3].map((index) => `${night}.${index}`)));
       expect(one.score).toBe(one.points);
@@ -285,7 +286,7 @@ describe('a whole round', () => {
   it('comes back at its own pace: the shell keeps the options with it', () => {
     let kept: string | null = null;
     const store = createSaved(() => ({ getItem: () => kept, setItem: (_: string, text: string) => { kept = text; }, removeItem: () => { kept = null; } }) as unknown as Storage);
-    const session = createSession(own);
+    const session = createSession(module);
     const stop = followSaved(session, meta.id, store);
     session.start({ allure: 'tempete', vue: '3d' }, '1.0.3.500.0.12.1000.111');
     session.stop();
@@ -294,19 +295,75 @@ describe('a whole round', () => {
   });
 });
 
-describe('the last picture, which comes beside the game', () => {
-  const { afar } = LATER;
-  afterEach(() => { LATER.afar = afar; });
+/** The answers of later.ts are taken. */
+const calm = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+describe('the flat view and the last picture, which come beside the game', () => {
+  const { afar, flat } = LATER;
+  afterEach(() => { Object.assign(LATER, { afar, flat }); failed3D.value = false; viewNews.value = null; });
   it('is asked for again at the next screen when it has failed', async () => {
-    LATER.afar = undefined;
+    Object.assign(LATER, { afar: undefined, flat: undefined });
     let asked = 0;
-    const round = playing('2.0.3.500.0.12.110.11', 3, { later: () => (asked++ ? Promise.resolve(Object.assign(LATER, { afar })) : Promise.reject(new Error('offline'))) });
-    await Promise.resolve();
+    const round = playing('2.0.3.500.0.12.110.11', 3, { later: () => (asked++ ? Promise.resolve(Object.assign(LATER, { afar, flat })) : Promise.reject(new Error('offline'))) });
+    await calm();
     expect([asked, LATER.afar]).toEqual([1, undefined]);
     expect(round.go(() => round.world.index === 3, 90)).toBe(true);
-    await Promise.resolve();
+    await calm();
     expect(asked).toBe(2);
     expect(LATER.afar).toBe(afar);
+  });
+  it.each([true, false])('takes the place of a 3D view that is lost in a round, which goes on where it was; already there: %s', async (there) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    if (!there) Object.assign(LATER, { afar: undefined, flat: undefined });
+    let answer = () => Promise.reject<unknown>(new Error('offline'));
+    const session = createSession({ ...module, later: () => answer() });
+    session.start({ allure: 'tempete', vue: '3d' }, '1.1.2.4200.1.47.1100.110');
+    const game = () => { const state = session.state.peek(); if (!('game' in state)) throw new Error(state.phase); return state.game; };
+    const first = game();
+    let events!: ViewEvents;
+    const opened = openView(session, (_, given) => { events = given; return {}; }, () => {});
+    for (let i = 0; i < 60; i++) session.tick(1 / 60);
+    events.onLost();
+    expect(session.state.peek().phase).toBe('paused');
+    events.onRestore(new Error('the context does not come back'));
+    await calm();
+    session.resume();
+    expect([opened.scene, game() === first, game().view!.shown.value]).toEqual([false, true, '2d']);
+    if (!there) {
+      // Held by the shell, clock included, under its button; the pause is still there to leave.
+      expect(game().view!.late!.value).toEqual({ phase: 'failed', held: true });
+      const { clock } = read(game().saves!.value)!;
+      for (let i = 0; i < 600; i++) session.tick(1 / 60);
+      expect(read(game().saves!.value)!.clock).toBe(clock);
+      answer = () => Promise.resolve(Object.assign(LATER, { afar, flat }));
+      game().view!.ask!();
+      await calm();
+    }
+    expect(game().view!.late!.value).toBeNull();
+    expect(game().chapter!.value.count).toBe('2/4');
+    for (let i = 0; i < 330; i++) session.tick(1 / 60);
+    const now = read(game().saves!.value)!;
+    expect(now).toMatchObject({ index: 1, night: 1, lives: 2, missed: 1, lit: [true, true, false, false] });
+    expect(now.clock).toBeGreaterThanOrEqual(50);
+    const r = createRecordingRenderer(meta.view);
+    game().render(r);
+    expect(r.calls.length).toBeGreaterThan(100);
+  });
+  it('is awaited in 3D when the player asks for 2D, who stays there if it fails', async () => {
+    Object.assign(LATER, { afar: undefined, flat: undefined });
+    let answer = () => Promise.reject<unknown>(new Error('offline'));
+    const { view } = module.create({ ...createTestContext({ seed: 3, meta }), later: () => answer() });
+    const press = () => view!.turn({ key: 'switch', phase: 'down' });
+    await calm();
+    press();
+    expect([view!.shown.value, view!.late!.value]).toEqual(['3d', { phase: 'coming', held: false }]);
+    await calm();
+    expect([view!.shown.value, view!.late!.value]).toEqual(['3d', { phase: 'failed', held: false }]);
+    answer = () => Promise.resolve(Object.assign(LATER, { afar, flat }));
+    press();
+    await calm();
+    expect([view!.shown.value, view!.late!.value]).toEqual(['2d', null]);
+    press();
+    expect(view!.shown.value).toBe('3d');
   });
   it('can never come: the round is won all the same, and can be left', () => {
     LATER.afar = undefined;

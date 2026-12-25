@@ -7,6 +7,8 @@ import type { World } from './world';
 
 /** Signs of pull for the whole speed; those that count as nothing; those that climb. */
 const [FULL, STILL, CLIMB] = [30, 7, 17];
+/** Steps: a touch that is over before it can be read, and how long a flick runs or climbs. */
+const [SHORT, FLICK] = [5, 14];
 /** How far a ladder is still meant, in metres. */
 const REACH = 1.15;
 
@@ -28,6 +30,10 @@ export function createHands(): Hands {
   let jump: number | null = null;
   /** A touch shorter than a step still counts. */
   let tapped = false;
+  /** Where the thumb came, where the last step has seen it, the pull that this step has read, and the steps since it came. */
+  let [fromX, fromY, seenX, seenY, read, since] = [0, 0, 0, 0, 0, 0];
+  /** A thumb that has pulled and left before it could be read: its pull goes on for a moment. */
+  const flick = { dx: 0, dy: 0, left: 0 };
   let [wasUp, leaping, flying] = [false, false, false];
   return {
     get pad() { return pad; },
@@ -42,23 +48,41 @@ export function createHands(): Hands {
       const { phase, x, y, finger = 0 } = event;
       if (phase === 'down') {
         const left = x < width * 0.55;
-        if (!pad && (left || jump !== null)) pad = { finger, x, y, dx: 0, dy: 0 };
-        else if (jump === null) [jump, tapped] = [finger, true];
+        if (!pad && (left || jump !== null)) {
+          pad = { finger, x, y, dx: 0, dy: 0 };
+          [fromX, fromY, seenX, seenY, read, since, flick.left] = [x, y, x, y, 0, 0, 0];
+        } else if (jump === null) [jump, tapped] = [finger, true];
       } else if (phase === 'move') {
         if (pad?.finger !== finger) return;
         // The pad follows a long pull, so that coming back answers at once.
         pad.x = Math.min(x + FULL, Math.max(x - FULL, pad.x));
         pad.y = Math.min(y + FULL, Math.max(y - FULL, pad.y));
         [pad.dx, pad.dy] = [x - pad.x, y - pad.y];
-      } else if (pad?.finger === finger) pad = null;
-      else if (jump === finger) jump = null;
+      } else if (pad?.finger === finger) {
+        if (phase === 'up') {
+          // A quick touch is a flick from where it came. On a slow device a thumb that had rested or pulled can also pull and leave between two steps: that way
+          // is measured from the place that a step has seen, since the pad follows a thumb that goes out and back.
+          const quick = since < SHORT;
+          const [dx, dy] = quick ? [x - fromX, y - fromY] : [x - seenX, y - seenY];
+          const far = Math.max(Math.abs(dx), Math.abs(dy));
+          // It counts only on the side of the pad where the thumb ends, and not for one that comes home to rest.
+          const side = Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) * (x - pad.x) : Math.sign(dy) * (y - pad.y);
+          const home = Math.hypot(x - fromX, y - fromY) <= CLIMB;
+          if (far > (read > STILL && !quick ? FULL : CLIMB) && side > CLIMB && !home) [flick.dx, flick.dy, flick.left] = [(dx * FULL) / far, (dy * FULL) / far, FLICK];
+        }
+        pad = null;
+      } else if (jump === finger) jump = null;
     },
     ask({ place, state }) {
       const { hero } = state;
       let x = Number(keys.right) - Number(keys.left);
       let [up, down] = [keys.up, keys.down];
-      if (pad) {
-        const { dx, dy } = pad;
+      const pull = pad ?? (flick.left-- > 0 ? flick : null);
+      since++;
+      if (pull) {
+        const { dx, dy } = pull;
+        read = Math.max(Math.abs(dx), Math.abs(dy));
+        if (pad) [seenX, seenY] = [pad.x + dx, pad.y + dy];
         const steep = Math.abs(dy) > CLIMB && Math.abs(dy) > Math.abs(dx) * 0.8;
         if (steep) [up, down] = [dy < 0, dy > 0];
         if (Math.abs(dx) > STILL && !(steep && Math.abs(dx) < CLIMB)) x = Math.sign(dx) * Math.min(1, (Math.abs(dx) - STILL) / (FULL * 0.55));
@@ -84,12 +108,14 @@ export function createHands(): Hands {
     },
     settle() {
       tapped = false;
+      flick.left = 0;
       jump = null;
       keys.primary = false;
       wasUp = true;
     },
     release() {
       pad = null;
+      flick.left = 0;
       jump = null;
       for (const key of Object.keys(keys) as (keyof typeof keys)[]) keys[key] = false;
     },

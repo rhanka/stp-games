@@ -1,6 +1,8 @@
 /** The beam of the last screen: from the lamp of the start, from mirror to mirror, to the great lamp. In metres of the table. */
+import type { Renderer } from '../../gl/types';
 import type { CameraRig } from '../../gl3d/camera';
 import type { Renderer3D } from '../../gl3d/types';
+import type { Frame } from './frame';
 import type { World } from './world';
 
 /** Calls `leg` for each part of it that shines now. */
@@ -18,5 +20,5 @@ export function beamOf({ place, lit }: World, leg: (ax: number, ay: number, bx: 
 export const AFAR = 1.4;
 export const isAfar = ({ place, done }: World): boolean => place.screen.id === 'lantern' && done > AFAR;
 
-/** What later.ts brings. Without `afar`, the last screen stays in view, with all its lamps. */
-export const LATER: { afar?: (r3: Renderer3D, camera: CameraRig, seconds: number) => void } = {};
+/** What later.ts brings. Without `afar`, the last screen stays in view, with all its lamps; without `flat`, a round in 2D is held by the shell. */
+export const LATER: { afar?: (r3: Renderer3D, camera: CameraRig, seconds: number) => void; flat?: (r: Renderer, world: World, frame: Frame) => void } = {};

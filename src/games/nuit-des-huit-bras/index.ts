@@ -1,10 +1,9 @@
 import { signal } from '@preact/signals';
-import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, Outcome } from '../../core/contract';
+import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, LateView, Outcome, ShownView } from '../../core/contract';
 import { worded } from '../../core/words';
 import { FluidRenderer } from '../../gl3d/fluid';
 import type { Pace } from './arms';
 import { isAfar, LATER } from './beam';
-import type { drawFlat } from './flat';
 import { box } from './box';
 import { createHands } from './controls';
 import { FLAT, fieldOf, type Frame, frameOf, VIEW } from './frame';
@@ -34,20 +33,45 @@ const meta: GameMeta = {
   educational: false,
   energy: 'very-lively',
   fingers: 2,
-  parts: { option: 'vue', only: ['2d'] },
   options: [
     { id: 'allure', label: texts.options.pace, default: 'brise', choices: (['brise', 'grand-vent', 'tempete'] as const).map((value) => ({ value, label: texts.paces[value] })) },
     { id: 'vue', label: texts.options.view, default: '3d', choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }] },
   ],
 };
 
-function create({ options, random, sound, prepared, later, part }: GameContext): GameInstance {
-  /** The last picture comes while one plays, and is asked for again at each screen; without it the last screen stays in view. */
-  const bring = () => { if (!LATER.afar) later?.().catch(() => {}); };
-  const flat = part as typeof drawFlat | undefined;
+function create({ options, random, sound, prepared, later }: GameContext): GameInstance {
+  const shown = signal<ShownView>(options.vue === '2d' ? '2d' : '3d');
+  /** The tower never turns. */
+  const moved = signal(false);
+  /** The view that is wanted: 2D may have to wait for its file. */
+  let wanted = shown.peek();
+  let file: 'here' | 'coming' | 'failed' = 'failed';
+  const late = signal<LateView | null>(null);
+  const tellLate = () => { late.value = LATER.flat || wanted === '3d' ? null : { phase: file === 'coming' ? 'coming' : 'failed', held: shown.peek() === '2d' }; };
+  /**
+   * Asks for later.ts, with the flat view and the last picture: at the start, at each screen, and when the player asks again. Without the last picture the
+   * last screen stays in view; a round that has no other view than 2D is held by the shell, with its button.
+   */
+  const bring = () => {
+    if (LATER.flat && LATER.afar) file = 'here';
+    else if (file !== 'coming') {
+      file = 'coming';
+      (later?.() ?? Promise.reject(new Error('no later.ts'))).then(() => { file = 'here'; }, () => { file = 'failed'; }).then(() => {
+        if (LATER.flat && wanted === '2d') shown.value = '2d';
+        tellLate();
+        // The player stays in the view that is there.
+        if (!LATER.flat && shown.peek() === '3d') wanted = '3d';
+      });
+    }
+    tellLate();
+  };
+  const show = (view: '2d' | '3d') => {
+    wanted = view;
+    if (view === '3d' || LATER.flat) shown.value = view;
+    bring();
+  };
   const pace = options.allure as Pace;
-  const solid = options.vue !== '2d';
-  const scene = solid ? createScene() : null;
+  const scene = createScene();
   const hands = createHands();
   const sounds = createSounds(sound);
   let shape: Pick<GameShape, 'width' | 'height' | 'wide'> = { ...VIEW, wide: false };
@@ -97,7 +121,7 @@ function create({ options, random, sound, prepared, later, part }: GameContext):
     chapter.value = { name: night > 0 ? `${texts.screens[id]}, ${texts.night(night + 1).toLowerCase()}` : texts.screens[id], count: `${index + 1}/${SCREENS.length}` };
     goal = world.keeper.y;
     follow(world.keeper.y);
-    scene?.fit(frame);
+    scene.fit(frame);
   };
   // "2" is the third screen, "2:1" the same with one lamp lit: for the pictures and the tests.
   const kept = prepared === undefined ? null : read(prepared);
@@ -159,7 +183,8 @@ function create({ options, random, sound, prepared, later, part }: GameContext):
     },
     update(dt) {
       if (outcome.peek()) return;
-      if (looking && held < 2) {
+      if (shown.peek() === '2d' && !LATER.flat) return;
+      if (looking && held < 2 && shown.peek() === '3d') {
         held += dt;
         hands.settle();
         return;
@@ -193,18 +218,29 @@ function create({ options, random, sound, prepared, later, part }: GameContext):
     fit(next) {
       shape = next;
       follow(seen);
-      scene?.fit(frame);
+      scene.fit(frame);
     },
     field: () => fieldOf(frame),
     render(r) {
-      if (!scene) flat?.(r, world, frame);
+      if (shown.peek() === '2d') LATER.flat?.(r, world, frame);
       if (!isAfar(world)) drawHud(r, world, frame, hands);
     },
-    ...(scene && { render3d: (r3) => {
+    render3d(r3) {
       looking = r3.settled === false;
       scene.draw(r3, world, frame);
       r3.busy = world.keeper.stance === 'air' || world.arms.states.some(({ phase }) => phase === 'act');
-    } }),
+    },
+    view: {
+      shown, moved, late, ask: bring,
+      turn(event) {
+        if ('key' in event && event.key === 'switch' && event.phase === 'down') show(wanted === '3d' ? '2d' : '3d');
+      },
+      show(view) {
+        // At once: when 3D is lost there is nothing else to show, even before the flat view has come.
+        shown.value = view;
+        show(view);
+      },
+    },
     dispose: () => hands.release(),
   };
 }

@@ -25,8 +25,10 @@ const FOV = (34 * Math.PI) / 180;
 const PITCH = 0.07;
 export const [BAND, WINDOW, DARK, WET]: Color[] = [[0.33, 0.165, 0.14, 1], [0.05, 0.08, 0.13, 1], [0.03, 0.05, 0.08, 1], [0.1, 0.15, 0.2, 1]];
 const PLANKS: Color[] = [0.94, 1, 1.06].map((k) => [INK.ledge[0] * k, INK.ledge[1] * k, INK.ledge[2] * k, 1]);
+/** By night the sea is dark, or what stands before it is lost. */
+export const DEEP: Color = [INK.sea[0] * 0.4, INK.sea[1] * 0.5, INK.sea[2] * 0.6, 1];
 /** White plaster, worn, by night; the salt that runs from it, and the damp. */
-const [WALL, SALT, DAMP]: Color[] = [[0.45, 0.43, 0.395, 1], [0.54, 0.52, 0.48, 1], [0.35, 0.335, 0.305, 1]];
+const [WALL, SALT, DAMP]: Color[] = [[0.37, 0.355, 0.325, 1], [0.45, 0.435, 0.4, 1], [0.29, 0.28, 0.255, 1]];
 
 /** Night of storm: a cold moon through the clouds, and the lamps do the rest. */
 export const NIGHT: Mood = {
@@ -102,8 +104,9 @@ function plankway(r3: Renderer3D, { left, right, from, to }: Ledge, lean = 0) {
   r3.material('wood', left * 7 + from);
   // Boards side by side, then a beam in front with a pale edge: the line where one stands.
   for (let i = 0; i < 3; i++) r3.box(0, -0.07 - (i % 2) * 0.012, -0.85 + i * 0.56, long - (i % 2) * 0.1, 0.12, 0.53, PLANKS[(i + left) % 3]);
-  r3.box(0, -0.17, 0.58, long, 0.24, 0.14, PLANKS[0]);
-  r3.glow(0.1);
+  // The front is seen on the sea and on the wall: a little light of its own.
+  r3.glow(0.2);
+  r3.box(0, -0.17, 0.58, long, 0.24, 0.14, INK.ledgeEdge);
   r3.box(0, -0.018, 0.6, long, 0.05, 0.16, INK.ledgeEdge, 0);
   r3.glow(0);
   r3.material('rubber');
@@ -222,8 +225,12 @@ function crane(r3: Renderer3D) {
   r3.box(1.2, 21.6, -0.9, 13.4, 0.2, 0.2, INK.iron);
 }
 
+/** Awake, it shines by itself: what can strike is never dark. */
+const SHINE = 0.36;
+/** A dark line round it, in metres: beside a lamp the wall is as light as the arm, and the arm is the danger. */
+const [EDGE, ROUND]: [Color, number] = [[0.045, 0.008, 0.035, 1], 0.1];
 /** The colours of its back, from place to place. */
-const BACK: Color[] = Array.from({ length: 16 }, (_, i) => 0.72 + 0.1 * Math.cos((i * Math.PI) / 8)).map((k) => [INK.arm[0] * k * 1.3, INK.arm[1] * k * 1.1, INK.arm[2] * k * 1.25, 1]);
+const BACK: Color[] = Array.from({ length: 16 }, (_, i) => 0.72 + 0.1 * Math.cos((i * Math.PI) / 8)).map((k) => [INK.arm[0] * k * 1.36, INK.arm[1] * k * 1.42, INK.arm[2] * k * 1.42, 1]);
 /**
  * One of the eight, awake: short tubes one in the other that make one wet skin, a paler belly on the inside of its bends, and two rows of suckers there.
  */
@@ -234,10 +241,18 @@ function drawArm(r3: Renderer3D, reach: Float32Array) {
     const [low, share] = [Math.min(JOINTS - 2, Math.floor(i)), i - Math.min(JOINTS - 2, Math.floor(i))];
     return reach[low * 4 + k] * (1 - share) + reach[low * 4 + 4 + k] * share;
   };
+  // Round each part, a larger one turned inside out: its near side is not drawn, and only its rim is seen behind the arm.
+  const rim = (mesh: Mesh, radius: number, part: number) => {
+    r3.material('matte');
+    r3.glow(0);
+    r3.scale(-radius, part, radius);
+    r3.mesh(mesh, 0, 0, 0, EDGE);
+    r3.material('enamel');
+    r3.glow(SHINE);
+  };
   r3.push();
   r3.material('enamel');
-  // Awake, it shines by itself, most at its tip: what can strike is never dark.
-  r3.glow(0.26);
+  r3.glow(SHINE);
   let [wasX, wasY, wasZ] = [0, 0, 0];
   for (let n = 0; n <= (JOINTS - 1) * fine; n++) {
     const i = n / fine;
@@ -260,11 +275,23 @@ function drawArm(r3: Renderer3D, reach: Float32Array) {
     r3.translate(x, y, z);
     const last = n === (JOINTS - 1) * fine;
     if (last || n === 0) {
+      r3.push();
+      rim(bead, radius + ROUND, radius + ROUND);
+      r3.pop();
       r3.scale(radius);
       r3.mesh(bead, 0, 0, 0, BACK[0]);
     } else {
       const part = (long / (b - a) / fine) * (fine > 1 ? 1.1 : 1.5);
       const [yaw, tilt] = [Math.atan2(tx, tz), Math.acos(Math.max(-1, Math.min(1, ty)))];
+      r3.push();
+      r3.rotateY(yaw);
+      r3.rotateX(tilt);
+      rim(skin, radius + ROUND, part * 1.15);
+      r3.pop();
+      // Where it comes to the eye a tube has no rim, and a ball has one.
+      r3.push();
+      rim(bead, radius + ROUND, radius + ROUND);
+      r3.pop();
       for (const belly of [false, true]) {
         r3.push();
         if (belly) r3.translate(nx * radius * 0.2, ny * radius * 0.2, nz * radius * 0.2);
@@ -326,8 +353,15 @@ function drawKeeper(r3: Renderer3D, { keeper }: World, time: number) {
   }
   r3.material('enamel');
   // Its own light: it is found at first glance, even in the dark.
-  r3.glow(dim ? 0 : 0.3);
+  r3.glow(dim ? 0 : 0.06);
   r3.mesh(coat, 0, 0.36, 0, oilskin);
+  // Its seam and its buttons.
+  r3.push();
+  r3.translate(0, 0.62, 0.285);
+  r3.rotateX(-0.27);
+  r3.box(0, 0, 0, 0.03, 0.46, 0.03, FOLD, 0);
+  r3.pop();
+  for (let i = 0; i < 3; i++) ball(r3, -0.07, 0.52 + i * 0.13, 0.31 - i * 0.036, 0.03, DARK);
   for (const side of [-1, 1]) {
     const lift = climbs ? 2.5 + side * pull * 2 : side < 0 ? 1.15 : swing * side * 0.7;
     r3.push();
@@ -363,6 +397,7 @@ function drawKeeper(r3: Renderer3D, { keeper }: World, time: number) {
   r3.pop();
 }
 
+const FOLD = shade(INK.oilskin);
 const BRIGHT = [INK.oilskin, INK.boots, INK.skin] as const;
 const DIMMED = [shade(INK.oilskin), shade(INK.boots), shade(INK.skin)] as const;
 
@@ -379,7 +414,7 @@ function flame(r3: Renderer3D, x: number, y: number, z: number, size: number, ti
 }
 const SURF = withAlpha(INK.foam, 0.6);
 export const HALO = withAlpha(INK.flame, 0.42);
-const WARM = withAlpha(INK.flame, 0.2);
+const WARM = withAlpha(INK.flame, 0.13);
 const FLOAT_LIGHT = withAlpha(INK.float, 0.3);
 const RAIN = withAlpha(INK.rain, 0.42);
 const SIGN_LIGHT = withAlpha(INK.sign, 0.5);
@@ -408,6 +443,8 @@ export function createScene(): Scene {
     fit({ width, height, unit }) {
       const distance = height / unit / 2 / Math.tan(FOV / 2);
       camera = cameraAt(width, height, distance);
+      // The haze of the night begins behind the tower, however far the eye is: it hides what the sea gives back of the sky.
+      look.mood = { ...NIGHT, haze: { ...NIGHT.haze!, density: 0.045, start: distance + 6 } };
       out = cameraAt(width, height, distance * (width > height ? 1.32 : 1));
     },
     draw(r3, world, { height, unit, from }) {
@@ -419,11 +456,13 @@ export function createScene(): Scene {
       look.set = `${id}-${r3.level}`;
       // Where the scenery is a picture, a light that walks would have it painted again at each step: there the keeper has its glow and its halo.
       if (r3.keeps) lightAt(near, X(place.first.column + 0.5), Y(place.first.row), 0.5, 1);
-      else lightAt(near, X(keeper.x) + keeper.face * 0.5, Y(keeper.y) + 0.9, 1.6, keeper.flame ? 1 : 0.3);
+      else lightAt(near, X(keeper.x) + keeper.face * 0.5, Y(keeper.y) + 0.9, 1.6, keeper.flame ? 0.24 : 0.2);
       // The other light is that of the lamp nearest to the keeper.
       let best = place.first;
       place.lamps.forEach((lamp, i) => { if (lit[i] && Math.abs(lamp.row + 1 - keeper.y) < Math.abs(best.row + 1 - keeper.y)) best = lamp; });
-      lightAt(far, X(best.column + 0.5), Y(best.row), 0.5, 1.35);
+      // Less beside the keeper, whose own light is there already: his face and the folds of his coat are read.
+      const away = Math.hypot(best.column + 0.5 - keeper.x, best.row + 1 - keeper.y);
+      lightAt(far, X(best.column + 0.5), Y(best.row) + 0.3, -0.7, r3.keeps ? 0.3 : 0.45 * Math.min(1, 0.15 + away / 4));
       r3.begin(camera, look);
 
       r3.still('tower', bake, (r) => { tower(r, place); sleepers(r, place); if (id === 'crane') crane(r); });
@@ -449,7 +488,7 @@ export function createScene(): Scene {
         r3.cone(0, 1.53, 0, 0.33, 0.3, INK.iron);
         r3.pop();
         if (!burns) return;
-        r3.halo(x, y + 1, 0, 3.4, HALO);
+        r3.halo(x, y + 1, -0.6, 3.4, HALO);
         r3.halo(x, y + 1.2, -1, 11, WARM);
       };
       // What stays as it is until another lamp burns, and the sea to the horizon: painted once where the device keeps a picture.
@@ -461,7 +500,7 @@ export function createScene(): Scene {
         });
         r.push();
         r.material('water', 1);
-        r.box(0, Y(SEA) - 1.5, -58, 260, 3, 124, INK.sea, 0);
+        r.box(0, Y(SEA) - 1.5, -58, 260, 3, 124, DEEP, 0);
         r.pop();
       });
       [place.first, ...place.lamps].forEach(({ column, row }, i) => { if (!i || lit[i - 1]) flame(r3, X(column + 0.5), Y(row + 1) + 0.74, -0.45, 1.7, time + column); });
@@ -523,7 +562,8 @@ export function createScene(): Scene {
         eye(r3, X(keeper.x), Y(keeper.y), time, world.done);
       }
       drawKeeper(r3, world, time);
-      if (keeper.flame) r3.halo(X(keeper.x) + keeper.face * 0.62, Y(keeper.y) + 0.75, 1, 3.2, HALO);
+      // Behind him: over him it would drown his face.
+      if (keeper.flame) r3.halo(X(keeper.x) + keeper.face * 0.62, Y(keeper.y) + 0.75, -0.6, 3.2, HALO);
 
       // It breaks on the foot of the tower.
       const [centre, radius, back] = girth(place);
