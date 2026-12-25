@@ -193,8 +193,9 @@ the browser alone, twice at most, one minute each, starts it, and asks apt only 
 
 The whole run is given at the slowest costs seen, on usual runners, with 40 free places, `PARALLEL` in `e2e/cost.ts`; the other jobs wait. An account that runs 20 at once needs about twice as long for the largest runs.
 
-**A run of every game holds in 40 jobs up to 72 games** like those of version 0.2.92, where two in three have a long round. From 74 on it can need a second row of jobs, which waits for the first: the plan then goes
-to 80 jobs, and `cost.unit.ts` fails to say so. The films fill the jobs first, three long ones in each.
+**A run of every game holds in 40 jobs up to 72 games** like those of version 0.2.92, where two in three have a long round. From 74 on, it can have two halves of 40 jobs, up to 145 games:
+`max-parallel` in both workflows makes the second one wait for the first. The films fill the jobs first, three long ones in each. A hundred games take about 31 minutes, and their game check alone, for a release without a proof, about 11.
+The daily run and a change that every game depends on are such runs; a change of one game plays it whole and the others by the short check, in 40 jobs at most. So does a change of common code, up to a hundred games. `cost.unit.ts` fails before a third half is needed: `e2e/proof.ts` reads 100 jobs of a run, no more.
 
 **A run of every game does not hold in ten minutes at two hundred games**: 200 games are 200 x 170 / 2 = 17000 s of work, or 7 minutes for 40 jobs without any
 installation. A pull request without a long round does, on a usual runner. Without the films, the full run would take about 10 minutes; a paid plan, with more jobs at once, is the other way.
@@ -212,3 +213,20 @@ A new game changes the matrix that `plan` computes, never the workflow; `e2e/wor
 
 Above `QUICK_SECONDS` per job and 40 jobs, the jobs grow, then wait for each other. GitHub accepts 256 of them, about eight hundred games: past that, the job `plan` fails
 and says so. The summary of each run compares its slowest job with its plan. The time to load a catalogue of two hundred games is unknown.
+
+## WebKit on Linux
+
+Every other check plays in Chromium. `.github/workflows/webkit.yml` plays a part of the site in the WebKit of Playwright, at the sizes of an iPhone and of an iPad:
+the first page, the bands of games, five games started and played for some seconds, the sound after a touch, a round taken up again, an update and three games
+without a connection. It is started by hand from the page of the workflow, never by a push; no merge and no release waits for it. With the choice « every game »,
+it opens each game once instead, plays it for three seconds, and keeps pictures of the red ones only. Its pictures, and one text for each device with
+what it measured, are in its artifact. The same look then runs in Chromium: what fails there too is no fault of WebKit.
+
+**This WebKit is not Safari on an iPhone.** It is the same family of engine, built for Linux, on a runner without a graphics card. It says nothing of:
+
+- the pace, the heat and the memory of a real iPhone, nor of its graphics card;
+- the sound of iOS: its silent switch, a call, the speaker, the voices;
+- the addition to the home screen, the bars of Safari, the notch, the gestures from the sides of the screen;
+- what iOS deletes from a device after some days without a visit.
+
+A game that passes here still has to be tried on a real iPhone before the site says that it works on one.

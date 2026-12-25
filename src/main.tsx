@@ -23,6 +23,7 @@ import { tieTexts } from './shell/typography';
 
 const meta = (name: string) => document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content;
 
+document.documentElement.dataset.start = 'draw'; // every file has come: a fault from here on is one of the page itself
 followColorMode();
 takeAge();
 followAge();
@@ -70,7 +71,15 @@ function Site() {
   return <App games={cards} outline={rows} version={version} />;
 }
 const scrollBack = takePlace();
-render(<Site />, document.getElementById('app')!);
+const place = document.getElementById('app')!;
+const notice = place.firstElementChild!; // of index.html, which Preact would leave there: src/shell/firstLoad.ts takes its absence for a drawn page
+place.replaceChildren();
+try {
+  render(<Site />, place);
+} catch (error) {
+  place.replaceChildren(notice);
+  throw error;
+}
 scrollBack();
 // The other cards, right after the first display. Whatever cut them, they are asked for again at the next occasion.
 let asked = Promise.resolve();

@@ -8,10 +8,18 @@ import { fetchCards, needsAllCards } from './shell/catalogue/allCards';
 import { dressPage } from './shell/keptAge';
 import { takeLanguage } from './shell/language';
 
+/** For src/shell/firstLoad.ts, which asks for the page again. */
+const { dataset } = document.documentElement;
+dataset.start = 'run';
 dressPage();
 const words = { fr: () => import('virtual:language-fr'), en: () => import('virtual:language-en') };
-const told = words[takeLanguage()]();
+const language = takeLanguage();
+const told = words[language]();
 // At the same time, never one after the other. Without them, the page still has its first cards, and asks again.
 const cards = needsAllCards() ? fetchCards().catch(console.error) : undefined;
 // The page reads its texts as soon as it runs. index.html already asks for its script: src/shell/build/languages.ts.
-void Promise.all([told, cards]).then(() => import('./main'));
+Promise.all([told, cards]).then(() => import('./main')).catch((error: unknown) => {
+  console.error(error);
+  dataset.start = dataset.start === 'draw' ? 'broken' : 'missed'; // src/main.tsx writes 'draw' once every file has come
+  dispatchEvent(new Event('startmissed'));
+});
