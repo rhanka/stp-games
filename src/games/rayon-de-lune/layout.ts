@@ -35,11 +35,12 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
     };
   }
   const { width: W, height: H } = shape;
-  const side = W >= 680 ? 304 : W >= 620 ? 296 : W >= 540 ? 308 : 296;
-  const bx = W >= 680 ? 232 : W >= 620 ? 226 : W >= 540 ? 136 : 104;
+  const side = W >= 680 ? 304 : W >= 620 ? 323 : W >= 540 ? 308 : 296;
+  const bx = W >= 680 ? 232 : W >= 620 ? 225 : W >= 540 ? 136 : 104;
   const by = (H - side) / 2;
   const lx = 12, lw = Math.min(148, Math.max(92, bx - 22)), ly = 210, lh = 88;
-  const rx = bx + side + (W >= 680 ? 12 : 8), rw = Math.max(88, W - rx - (W >= 680 ? 12 : 8));
+  const margin = W >= 680 ? 12 : W >= 620 ? 5 : 8;
+  const rx = bx + side + margin, rw = Math.max(W >= 620 ? 80 : 88, W - rx - margin);
   const trayH = 56, bh = 52, gap = 10, midGap = 12;
   // Keep right tray clear below the top-right help button while leaving room for all three buttons.
   const maxTrayY = H - 12 - (3 * bh + 2 * gap) - midGap - trayH;
