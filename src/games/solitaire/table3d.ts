@@ -69,9 +69,7 @@ export function drawShelf(r3: Renderer3D, slots: Slots): void {
 }
 
 /** On the place of the stock when it is empty: a touch makes it again. */
-export function drawArrow(r3: Renderer3D, pose: Readonly<CardPose>): void {
-  pushCard(r3, pose);
+export function drawArrow(r3: Renderer3D): void {
   r3.material('matte');
   drawArrowPrint(r3, WOODS.boxwood);
-  r3.pop();
 }

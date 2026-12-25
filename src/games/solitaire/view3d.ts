@@ -113,8 +113,12 @@ interface Style {
   readonly models: Readonly<Record<'blank' | 'hidden' | 'open' | 'turning', Model>>;
   /** What is printed on a card, and `left`: the units that the next card of its column leaves of a strip. */
   readonly ink: (r3: Renderer3D, card: Card, part: Shown['part'], left: number) => void;
+  /** Around a card or a place: one that can take the cards, or the cards that are meant. */
+  readonly mark: (r3: Renderer3D, target: boolean, strong: boolean) => void;
+  /** On the place of the stock when it is empty: a touch makes it again. */
+  readonly again: Model;
 }
-/** Other cards on another table: a file of `parts/`. The places, the marks and the rules are those of the game. */
+/** Other cards on another table: a file of `parts/`. The places and the rules are those of the game. */
 export interface Skin extends Style {
   /** On the table, under a card. */
   under(r3: Renderer3D, pose: Readonly<CardPose>): void;
@@ -126,6 +130,15 @@ const CLASSIC: Style = {
   lookOf: (look) => ({ ...look, set: 'solitaire' }),
   models: { blank: drawBlank, hidden: drawHidden, open: drawOpen, turning: drawTurning },
   ink: drawInk,
+  again: drawArrow,
+  mark(r3, target, strong) {
+    r3.material('matte');
+    drawRing(r3, WOODS.ebony, strong ? 1.17 : 1.1);
+    r3.material('enamel');
+    r3.translate(0, 0.004, 0);
+    r3.glow(strong ? 0.6 : 0.25);
+    drawRing(r3, target ? SIGNAL : WOODS.boxwood, strong ? 1.13 : 1.07);
+  },
 };
 
 const wobble = (index: number, seed: number) => Math.sin((index + 1) * 12.9898 + seed * 78.233);
@@ -429,14 +442,11 @@ export function createView3D(table: Table, skin?: Skin): View3D {
 
   // Drawing -------------------------------------------------------------------------------------------------------
 
+  /** From the top of the place, at `v` of the length of a card, which may be longer than its place and has the same middle. Its edges still belong to it. */
+  const down = (v: number) => Math.min(CARD.height, Math.max(0, CARD.height / 2 + (v - 0.5) * LONG * UNITS));
   const drawFrame = (r3: Renderer3D, pose: Readonly<CardPose>, target: boolean, strong: boolean) => {
     pushCard(r3, pose);
-    r3.material('matte');
-    drawRing(r3, WOODS.ebony, strong ? 1.17 : 1.1, LONG);
-    r3.material('enamel');
-    r3.translate(0, 0.004, 0);
-    r3.glow(strong ? 0.6 : 0.25);
-    drawRing(r3, target ? SIGNAL : WOODS.boxwood, strong ? 1.13 : 1.07, LONG);
+    style.mark(r3, target, strong);
     r3.pop();
   };
   const drawMarks = (r3: Renderer3D, { targets, aimed, picked, cursor, stockAimed }: Scene) => {
@@ -471,10 +481,10 @@ export function createView3D(table: Table, skin?: Skin): View3D {
         const { x: left, y: top } = cards[order[index]];
         const pose = placed(order[index]);
         const u = Math.cos(pose.turn) < 0 ? 1 - spot.u : spot.u;
-        return { x: left + u * CARD.width, y: top + spot.v * CARD.height };
+        return { x: left + u * CARD.width, y: top + down(spot.v) };
       }
       const slot = cardAt(camera, SHAPE, slots.length, (i) => slots[i].pose, x, y, spot);
-      return slot >= 0 ? { x: slots[slot].x + spot.u * CARD.width, y: slots[slot].y + spot.v * CARD.height } : ground(x, y);
+      return slot >= 0 ? { x: slots[slot].x + spot.u * CARD.width, y: slots[slot].y + down(spot.v) } : ground(x, y);
     },
     drop(home, finger) {
       const [byX, byZ] = dragged(finger);
@@ -578,9 +588,14 @@ export function createView3D(table: Table, skin?: Skin): View3D {
         r3.pop();
         drawTable(r3, camera, size, (inner, back) => inner.still('things', bake, (model) => (isWide ? drawAround(model, drawBox) : drawThings(model, back)), `${isWide} ${r3.theme.dark}`));
       }
-      if (!isStage) arc.draw(r3, colors);
+      // It belongs to the table of the board games.
+      if (!isStage && !skin) arc.draw(r3, colors);
       const scene = table.scene();
-      if (scene.state.stock.length === 0 && scene.state.waste.length > 0) drawArrow(r3, slots[0].pose);
+      if (scene.state.stock.length === 0 && scene.state.waste.length > 0) {
+        pushCard(r3, slots[0].pose);
+        style.again(r3);
+        r3.pop();
+      }
       if (scene.won === null) drawMarks(r3, scene);
       const discs = r3.level === 'low' || r3.level === 'plain';
       for (const card of order) {
