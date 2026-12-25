@@ -10,7 +10,7 @@ import { plate } from '../../gl3d/shapes';
 import type { MutableVec3, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { blade } from './figures';
 import { HEDGE, type Layout, type MazeLayout } from './layout';
-import { isIn, kept } from './meadow';
+import { A, B, C, isIn, kept, spread } from './meadow';
 import { mushroom } from './mushroom';
 import type { Maze } from './rules';
 
@@ -42,10 +42,6 @@ const nightMood = (far: number): Mood => ({
   haze: { color: MIST, density: 0.13, start: far, most: 0.9, sun: [0, 0, 0] },
   backdrop: { top: MIST, middle: MIST, bottom: UNDER, horizon: 0.3 },
 });
-
-/** The same numbers each time, spread evenly, from 0 to 1. */
-const spread = (i: number, by: number): number => (i * by + 0.37) % 1;
-const [A, B, C] = [0.6180339, 0.7548777, 0.5698403];
 
 /** Height of the ground under the trees. */
 const GROUND = -0.12;

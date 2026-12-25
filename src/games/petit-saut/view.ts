@@ -2,6 +2,7 @@
  * The flat view: rows from far to near, raised banks and pictures of the same cubes as in the 3D view. A world or a hero
  * that exists in 3D is therefore already drawn here. It also holds the texts and the buttons that lie over both views.
  */
+import { chance } from '../../core/random';
 import { mix, withAlpha } from '../../gl/color';
 import { Framed } from '../../gl/framed';
 import type { Color, Renderer, Theme } from '../../gl/types';
@@ -42,7 +43,7 @@ export const LABEL_SIZE = 14;
 const SHRINK = 0.4;
 
 /** Stable variety for the scenery, without touching the seeded generator. */
-export const scatter = (row: number, column: number) => (((row * 73 + column * 151 + 7) % 97) + 97) % 97;
+export const scatter = (row: number, column: number) => Math.floor(97 * chance(row, column));
 
 export interface Painted {
   sprite: Sprite;

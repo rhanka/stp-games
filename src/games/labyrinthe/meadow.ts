@@ -21,8 +21,10 @@ export interface MeadowColors {
 /** Height of the grass, under the paths. */
 const GROUND = -0.12;
 /** The same numbers each time, spread evenly, from 0 to 1. */
-const spread = (i: number, by: number): number => (i * by + 0.37) % 1;
-const [A, B, C] = [0.6180339, 0.7548777, 0.5698403];
+export const spread = (i: number, by: number): number => (i * by + 0.37) % 1;
+/** By what: the golden ratio less one for one line of things, and for a plane 1 / p and 1 / p², where p³ = p + 1. */
+const PLANE = 1 / (Math.cbrt((9 + Math.sqrt(69)) / 18) + Math.cbrt((9 - Math.sqrt(69)) / 18));
+export const [A, B, C] = [(Math.sqrt(5) - 1) / 2, PLANE, PLANE ** 2];
 
 /** What is written or pressed over the picture. */
 export const kept = ({ wide, hud, width, buttons }: Layout): Rect[] => (wide ? [{ ...hud, ...LIVES }, ...buttons] : [{ x: 0, y: 0, width, height: HUD_HEIGHT }]);

@@ -1,4 +1,5 @@
 /** The 2D view: the whole hedge maze from above, plus the controls shared with the 3D view. */
+import { chance } from '../../core/random';
 import { mix, withAlpha } from '../../gl/color';
 import { drawButton, inkOf } from '../../gl/ivory';
 import { readable } from '../../gl/readable';
@@ -78,7 +79,7 @@ export function paletteFor(theme: Theme, skin: Skin | null = null): Palette {
 export const mixNumber = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /** Stable variety for the scenery, without touching the seeded generator. */
-export const scatter = (a: number, b: number): number => (((a * 73 + b * 151 + 7) % 97) + 97) % 97;
+export const scatter = (a: number, b: number): number => Math.floor(97 * chance(a, b));
 
 const piecesCache = new WeakMap<Maze, HedgePiece[]>();
 
