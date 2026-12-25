@@ -394,3 +394,17 @@ describe('a screen held flat', () => {
     }
   });
 });
+
+it('captures the piece under the one that lands before writing the mover', () => {
+  const board = boardGames[0];
+  const game = new BoardRound(board, createTestContext({ meta: createBoardGame(board).meta, options: { mode: 'duo', vue: '2d' } }));
+  const inside = game as unknown as { shown: number[]; done: { does: string; cell: number }[]; make(step: { does: string; cell: number; over?: number }): unknown[] };
+  inside.shown[0] = 1;
+  inside.shown[1] = 2;
+  inside.done = [{ does: 'lift', cell: 0 }];
+  expect(inside.make({ does: 'land', cell: 1, over: 1 })).toEqual([
+    { type: 'captured', piece: 2, at: 1 },
+    { type: 'moved', piece: 1, from: 0, to: 1, jumps: false },
+  ]);
+  expect(inside.shown.slice(0, 2)).toEqual([0, 1]);
+});

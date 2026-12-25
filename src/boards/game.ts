@@ -272,14 +272,16 @@ export class BoardRound implements GameInstance {
       const far = Math.max(Math.abs((cell % columns) - (from % columns)), Math.abs(Math.floor(cell / columns) - Math.floor(from / columns)));
       const piece = shown[from];
       shown[from] = 0;
+      const { over } = step;
+      // Read and clear `over` before writing `cell`, so landing on the taken piece reports it instead of the mover.
+      const caught: BoardEvent | null = over === undefined ? null : { type: 'captured', piece: shown[over], at: over };
+      if (over !== undefined) {
+        shown[over] = 0;
+        this.glad = 0;
+      }
       shown[cell] = piece;
       const moved: BoardEvent = { type: 'moved', piece, from, to: cell, jumps: far > 1 };
-      const { over } = step;
-      if (over === undefined) return [moved];
-      const caught: BoardEvent = { type: 'captured', piece: shown[over], at: over };
-      shown[over] = 0;
-      this.glad = 0;
-      return [caught, moved];
+      return caught ? [caught, moved] : [moved];
     }
     if (does === 'swap') {
       const piece = shown[cell];
