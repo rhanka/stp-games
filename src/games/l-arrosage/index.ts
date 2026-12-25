@@ -2,6 +2,7 @@ import type { GameModule } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { boardOf, cellRect, UPRIGHT, VIEW } from '../../grids/layout';
 import { texts as shared } from '../../grids/texts';
+import { box } from './box';
 import { create, groups } from './round';
 import { texts } from './texts';
 
@@ -27,6 +28,7 @@ const game: GameModule = {
     ].map((step, i) => ({ ...step, ...texts.tutorial[i] })),
   },
   create, scene: SceneRenderer,
+  cover: { box, prepared: 'bud', area: { x: 6, y: 0, size: 348 }, play: ({ wait }) => wait(1) },
   kept(progress) {
     const count = progress.replace(/[^12]/g, '').length;
     return count ? texts.kept(count) : '';

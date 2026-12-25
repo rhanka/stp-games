@@ -7,7 +7,6 @@ import { drawButtons, drawHint, drawPath, drawShade, drawSheet, hintWidth, type 
 import { createSolidView } from '../../grids/solid';
 import { texts as shared } from '../../grids/texts';
 import { rotate, sides } from '../../lines/flow';
-import type { Saved } from '../../tiles/store';
 import { period, turn, won } from './rules';
 import { texts } from './texts';
 import { drawFlat, hollow, pollen } from './view';
@@ -17,7 +16,10 @@ import { flower, Water } from './water';
 export const groups = ['jet', 'bords', 'pierres', 'potager'];
 const encode = (ports: ArrayLike<number>) => Array.from(ports, (m) => m.toString(16)).join('');
 const decode = (text: string) => [...text].map((c) => parseInt(c, 16));
-type Resume = Saved & { left: number; group: number };
+interface Resume {
+  group: number; level: number; left: number;
+  history: string[]; count: number; helped: boolean; state: string;
+}
 
 function resume(ctx: GameContext, levels: string[], group: number): Resume | null {
   if (!ctx.prepared?.startsWith('{')) return null;
@@ -28,8 +30,9 @@ function resume(ctx: GameContext, levels: string[], group: number): Resume | nul
     const { puzzle } = new Water(levels[s.level]);
     const valid = (text: string) => typeof text === 'string' && text.length === puzzle.initial.length &&
       decode(text).every((m, at) => puzzle.fixed[at] ? puzzle.initial[at] === m :
-        [0, 1, 2, 3].some((i) => rotate(puzzle.initial[at], i) === m)) && !won(puzzle, decode(text));
-    return valid(s.state) && s.history.every(valid) ? s : null;
+        [0, 1, 2, 3].some((i) => rotate(puzzle.initial[at], i) === m));
+    if (!valid(s.state) || !s.history.every((text) => valid(text) && !won(puzzle, decode(text)))) return null;
+    return s;
   } catch {
     return null;
   }
@@ -47,7 +50,11 @@ export function create(ctx: GameContext): GameInstance {
   let left = saved?.left ?? series;
   let level = saved?.level ?? (lesson || ctx.did ? 0 : Math.max(0, levels.findIndex((_, i) => !marks[offset + i])));
   let water = new Water(levels[level]);
-  if (saved) water.connect(decode(saved.state));
+  if (saved) {
+    const ports = decode(saved.state);
+    water.connect(ports);
+    if (won(water.puzzle, ports)) water.finish = 0;
+  }
   if (ctx.prepared === 'bud') {
     const ports = water.puzzle.solution.slice();
     ports[0] = rotate(ports[0], -1);
@@ -147,7 +154,7 @@ export function create(ctx: GameContext): GameInstance {
     water.cursor = -1;
     marks[offset + level] = Math.max(marks[offset + level], helped ? 1 : 2);
     progress.value = marks.join('');
-    say(texts.done, true);
+    save();
     ctx.did?.('won');
   }
   function hint() {
