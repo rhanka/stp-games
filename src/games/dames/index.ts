@@ -14,6 +14,7 @@ const module: GameModule = {
     players: '1-2',
     hands: 'one',
     view: VIEW,
+    skins: { option: 'decor', only: ['salon'] },
     options: [
       {
         id: 'opponent',
@@ -54,6 +55,12 @@ const module: GameModule = {
         ],
         default: 'fixe',
         when: { option: 'opponent', value: 'duo' },
+      },
+      {
+        id: 'decor',
+        label: texts.set.label,
+        choices: [{ value: 'classique', label: texts.set.classic }, { value: 'salon', label: texts.set.real, ages: ['15'] }],
+        default: 'classique',
       },
       {
         id: 'vue',
