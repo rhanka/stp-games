@@ -3,16 +3,22 @@ import type { Action, GameContext, GameInstance, Outcome } from '../../core/cont
 import { Framed } from '../../gl/framed';
 import { drawButton, faceOf } from '../../gl/ivory';
 import { cellAt, holds, layoutFor, stoneOf, UPRIGHT, VIEW } from '../../grids/layout';
+import { bit } from '../../grids/logic';
 import { drawButtons, drawHint, drawPath, drawShade, drawSheet, hintWidth, type Stone } from '../../grids/panel';
 import { createSolidView } from '../../grids/solid';
 import { texts as shared } from '../../grids/texts';
-import { rotate, sides } from '../../lines/flow';
+import { neighbour, opposite, rotate, sides } from '../../lines/flow';
 import { period, turn, won } from './rules';
 import { texts } from './texts';
 import { drawFlat, hollow, pollen } from './view';
 import { solid } from './view3d';
 import { flower, Water } from './water';
 
+// Keep the whole old Hint target away from the turn button, even on a double tap.
+const upright = {
+  ...UPRIGHT,
+  panelButtons: UPRIGHT.panelButtons.map((box, i) => i ? box : { ...box, width: UPRIGHT.buttons[0].width }),
+};
 export const groups = ['jet', 'bords', 'pierres', 'potager'];
 const encode = (ports: ArrayLike<number>) => Array.from(ports, (m) => m.toString(16)).join('');
 const decode = (text: string) => [...text].map((c) => parseInt(c, 16));
@@ -70,7 +76,7 @@ export function create(ctx: GameContext): GameInstance {
   const status = signal(texts.start);
   const written = signal(false);
   const framed = new Framed();
-  let layout = UPRIGHT;
+  let layout: typeof UPRIGHT = upright;
   const scene = signal(createSolidView(solid, water.board));
   const eye = () => scene.peek().camera;
   if (ctx.options.vue === '2d') eye().show('2d', true);
@@ -161,14 +167,30 @@ export function create(ctx: GameContext): GameInstance {
     const { puzzle: g, values } = water;
     const step = g.order.find(({ at }) => values[at] !== g.solution[at]);
     if (!step) return;
-    const { at, reason, why } = step;
+    const { at } = step;
+    // A proof can use a neighbour before the child has turned it.
+    // Only point to a side that this move changes and that already agrees with the goal.
+    let reason: keyof typeof texts.why = 'trial';
+    const why: number[] = [];
+    for (const side of sides) {
+      if (!((values[at] ^ g.solution[at]) & side)) continue;
+      const to = neighbour(g.columns, values.length, at, side);
+      if (to < 0 || !values[to]) {
+        reason = 'edge';
+      } else {
+        if (values[to] !== g.solution[to]) continue;
+        reason = values[to] & opposite(side) ? 'join' : 'closed';
+        why.push(to);
+      }
+      break;
+    }
     let turns = 1;
     while (turns < period(values[at]) && rotate(values[at], turns) !== g.solution[at]) turns++;
     const text = texts.why[reason] + ' ' + texts.taps(turns);
-    water.hint = { rule: reason, cells: [{ at, mask: 1 << g.solution[at] }], why, text };
+    water.hint = { rule: reason, cells: [{ at, mask: bit(g.solution[at]) }], why, text };
     cursor = at;
     water.cursor = -1;
-    focus = 0;
+    focus = 1;
     helped = true;
     save();
     say(describe(at) + ' ' + text, true);
@@ -187,8 +209,17 @@ export function create(ctx: GameContext): GameInstance {
         open(index);
       }
     } else if (water.hint) {
-      if (index === 0) spin(cursor);
-      else close();
+      if (index === 0) {
+        while (water.values[cursor] !== water.puzzle.solution[cursor]) spin(cursor);
+      } else if (index === 2) spin(cursor);
+      else {
+        close();
+        if (keys) {
+          buttons = 1;
+          cancel();
+          say(shared.hint, true);
+        }
+      }
     } else if (index === 0) {
       const last = history.pop();
       if (!last) return say(shared.nothing);
@@ -254,9 +285,9 @@ export function create(ctx: GameContext): GameInstance {
     if (eye().shown.peek() === '2d') {
       spot.x = (x - layout.sheet.left) / layout.sheet.zoom;
       spot.y = (y - layout.sheet.top) / layout.sheet.zoom;
-    } else if (!scene.peek().flatten(x, y, spot)) return -1;
+    } else if (!scene.peek().flatten(x, y, spot)) return water.hint ? 1 : -1;
     const at = cellAt(water.board, spot.x, spot.y);
-    if (water.hint) return at === cursor ? 0 : -1;
+    if (water.hint) return at === cursor ? 2 : 1;
     return at < 0 ? -1 : at + 4;
   }
 
@@ -270,7 +301,7 @@ export function create(ctx: GameContext): GameInstance {
     },
     fit(shape) {
       cancel();
-      layout = layoutFor(shape);
+      layout = shape.wide ? layoutFor(shape) : upright;
       scene.peek().fit(layout);
       written.value = layout.wide || keys || !!path || !!water.hint;
     },

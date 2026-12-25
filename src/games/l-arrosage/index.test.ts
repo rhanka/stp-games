@@ -53,16 +53,34 @@ it('gives the finger and keyboard the same turns in either view', () => {
   expect(r.calls.some((call) => call.method === 'clear')).toBe(false);
 });
 
+it('keeps a second hint press away from the turn action', () => {
+  const g = open('2d');
+  const { x, y } = UPRIGHT.buttons[1];
+  tap(g, x + 1, y + 20);
+  tap(g, x + 1, y + 20);
+  expect(state(g).count).toBe(0);
+  const k = open('2d');
+  for (let i = 0; i < 3; i++) press(k, 'down');
+  press(k, 'right');
+  press(k, 'primary');
+  press(k, 'primary');
+  expect(state(k).count).toBe(0);
+});
+
 it('shows a hint without turning and ends all four gardens with the same result', () => {
   for (const vue of ['2d', '3d']) {
     const g = open(vue);
     g.render(createRecordingRenderer({ ...VIEW, reducedMotion: true }));
     for (const text of jet.slice(0, 4)) {
       const proof = solve(read(text))!;
-      for (let i = 0; i < proof.taps.reduce((a, b) => a + b); i++) {
+      let turns = 0;
+      for (const { at } of proof.order) {
+        if (!proof.taps[at]) continue;
         touch(g, UPRIGHT.buttons[1]);
-        expect(state(g).count).toBe(i);
+        expect(state(g).count).toBe(turns);
         touch(g, UPRIGHT.panelButtons[0]);
+        turns += proof.taps[at];
+        expect(state(g).count).toBe(turns);
       }
       advance(g, 2);
     }
