@@ -8,21 +8,36 @@ const START = (32 * Math.PI) / 180;
 export class TurntableRig {
   angle = START;
   private speed = 0;
-  private drag?: { start: number; x: number; time: number; last: number };
+  private drag?: { start: number; y: number; pointer: number; vertical: boolean; x: number; time: number; last: number };
   private spin: number;
 
   constructor(spec: ShowcaseSpec) {
     this.spin = spec.spinRadPerSec ?? 0.45;
   }
 
-  down(x: number, time: number) {
-    this.drag = { start: x, x, time, last: time };
+  get moving() {
+    return !this.drag && !!(this.spin || this.speed);
+  }
+
+  cancel(pointer: number) {
+    if (this.drag?.pointer !== pointer) return;
+    this.drag = undefined;
     this.speed = 0;
   }
 
-  move(x: number, time: number) {
+  down(x: number, time: number, y = 0, pointer = 0) {
+    this.drag = { start: x, pointer, y, vertical: false, x, time, last: time };
+    this.speed = 0;
+  }
+
+  move(x: number, time: number, y = 0, pointer = 0) {
     const d = this.drag;
-    if (!d) return;
+    if (!d || d.pointer !== pointer) return;
+    if (Math.abs(y - d.y) > Math.max(6, Math.abs(x - d.start))) d.vertical = true;
+    if (d.vertical) {
+      this.speed = 0;
+      return;
+    }
     const turn = (x - d.x) * 0.014;
     this.angle += turn;
     if (turn) this.speed = Math.max(-4, Math.min(4, (turn * 1000) / Math.max(8, time - d.last)));
@@ -30,13 +45,13 @@ export class TurntableRig {
     d.last = time;
   }
 
-  release(x: number, time: number): number {
+  release(x: number, time: number, y = 0, pointer = 0): number {
     const d = this.drag;
-    if (!d) return 0;
+    if (!d || d.pointer !== pointer) return 0;
     if (time - d.last > 80) this.speed = 0;
-    this.move(x, time);
+    this.move(x, time, y, pointer);
     this.drag = undefined;
-    return time - d.time < 260 && Math.abs(x - d.start) >= 44 ? Math.sign(d.start - x) : 0;
+    return !d.vertical && time - d.time < 260 && Math.abs(x - d.start) >= 44 ? Math.sign(d.start - x) : 0;
   }
 
   reset() {
@@ -49,6 +64,7 @@ export class TurntableRig {
     if (this.drag || reduced) return;
     this.angle += (this.spin + this.speed) * seconds;
     this.speed *= Math.exp(-6 * seconds);
+    if (Math.abs(this.speed) < 0.001) this.speed = 0;
   }
 }
 

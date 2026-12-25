@@ -25,3 +25,35 @@ it('steps once on a flick, never on a tap', () => {
     expect(rig.release(end, 150)).toBe(0);
   }
 });
+
+it('rests while held, without spin and after inertia decays', () => {
+  const rig = new TurntableRig({ option: 'piece', spinRadPerSec: 0 });
+  expect(rig.moving).toBe(false);
+  rig.down(0, 0);
+  rig.move(20, 60);
+  expect(rig.moving).toBe(false);
+  rig.release(20, 70);
+  expect(rig.moving).toBe(true);
+  rig.step(3, false);
+  expect(rig.moving).toBe(false);
+});
+
+it('ignores another finger, keeps the angle on cancellation and rejects vertical swipes', () => {
+  const rig = new TurntableRig({ option: 'piece' });
+  rig.down(100, 0, 10, 1);
+  rig.move(120, 50, 10, 1);
+  const angle = rig.angle;
+  rig.move(200, 60, 10, 2);
+  rig.cancel(2);
+  expect(rig.angle).toBe(angle);
+  expect(rig.release(155, 80, 10, 1)).toBe(-1);
+  rig.down(100, 100, 10, 3);
+  const before = rig.angle;
+  rig.move(155, 130, 110, 3);
+  expect(rig.release(155, 160, 110, 3)).toBe(0);
+  expect(rig.angle).toBe(before);
+  rig.down(100, 200, 10, 4);
+  rig.cancel(4);
+  expect(rig.angle).toBe(before);
+  expect(rig.release(155, 260, 10, 4)).toBe(0);
+});

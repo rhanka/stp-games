@@ -193,21 +193,22 @@ export function Showcase({ module, age, options, choose }: Props) {
           onPointerDown={(e) => {
             if (!e.isPrimary || e.button !== 0) return;
             e.currentTarget.setPointerCapture(e.pointerId);
-            rig.down(e.clientX, e.timeStamp);
+            rig.down(e.clientX, e.timeStamp, e.clientY, e.pointerId);
           }}
           onPointerMove={(e) => {
-            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-            rig.move(e.clientX, e.timeStamp);
+            if (!e.isPrimary || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+            rig.move(e.clientX, e.timeStamp, e.clientY, e.pointerId);
             redraw.current();
           }}
           onPointerUp={(e) => {
-            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-            const step = rig.release(e.clientX, e.timeStamp);
+            if (!e.isPrimary || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+            const step = rig.release(e.clientX, e.timeStamp, e.clientY, e.pointerId);
             if (step) change(step);
             redraw.current();
           }}
-          onPointerCancel={() => {
-            rig.reset();
+          onPointerCancel={(e) => {
+            if (!e.isPrimary) return;
+            rig.cancel(e.pointerId);
             redraw.current();
           }}
         />
