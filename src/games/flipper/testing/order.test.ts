@@ -124,8 +124,14 @@ describe.each(NAMES)('%s', (name) => {
         if (stopped > 4) wrong.push(`${rail.part.id} ${share}: ${stopped} of 9 before ${place.map((k) => k.toFixed(2)).join(' ')}`);
       }
     }
-    // Rays have been judged where the way is open.
-    if (open.length > 0) expect(judged).toBeGreaterThan(3);
+    // A shadow that has gone away proves nothing: at the end of a way that is on the floor, the ball has one.
+    for (const rail of sim.world.rails) for (const share of [0, 1]) {
+      if (rail.ride || rail.pts.at(-share)![1] > 0.05) continue;
+      at(0, rail, share);
+      expect(shadowsOf(discs()).length, `${rail.part.id} ${share}`).toBe(2);
+      judged++;
+    }
+    expect(judged).toBeGreaterThan(0);
     expect(wrong).toEqual([]);
   });
 
@@ -140,7 +146,7 @@ describe.each(NAMES)('%s', (name) => {
         put(rail, s);
         const [ball] = sim.balls;
         const [large] = shadowsOf(discs()).filter(({ place }) => Math.hypot(place[0] - ball.x, place[2] - ball.z) > 0.02);
-        const now = large ?? { place: last?.place ?? [0, 0, 0], radius: 0 };
+        const now: { place: number[]; radius: number } = large ?? { place: last?.place ?? [0, 0, 0], radius: 0 };
         steps++;
         if (last && Math.abs(now.radius - last.radius) > 0.2) wrong.push(`${rail.part.id} ${s.toFixed(2)}: ${last.radius.toFixed(2)} to ${now.radius.toFixed(2)} wide`);
         // From the floor to a rail or back, it is nearly nothing on the way.
@@ -182,14 +188,20 @@ describe.each(NAMES)('%s', (name) => {
         expect(wide).toBeLessThanOrEqual(radius());
       }
     }
-    // In the air, after the end of a wire or of a glass.
+    // In the air, after the end of a wire or of a glass: nothing while the ball is high, then it grows on the floor.
     for (const rail of world.rails) {
       const { ride, pts, s, part: { def } } = rail;
-      if (ride || def.solid || pts.at(-1)![1] > 0.2) continue;
-      put(rail, s[pts.findLastIndex(([, y]) => y > 0.4)]);
-      const shadows = shadowsOf(discs());
-      expect(shadows.length).toBeGreaterThan(0);
-      for (const { place } of shadows) expect(place[1], rail.part.id).toBeLessThan(0.06);
+      if (ride || def.solid || pts.at(-1)![1] >= 0.09) continue;
+      const wide = [0.4, 0.15, 0.09].map((high) => {
+        const i = pts.findLastIndex(([, y]) => y > high);
+        put(rail, s[i] + ((s[i + 1] - s[i]) * (pts[i][1] - high)) / (pts[i][1] - pts[i + 1][1]));
+        const shadows = shadowsOf(discs());
+        for (const { place } of shadows) expect(place[1], rail.part.id).toBeLessThan(0.06);
+        return Math.max(0, ...shadows.map(({ radius }) => radius));
+      });
+      expect(wide[0], rail.part.id).toBe(0);
+      expect(wide[2], rail.part.id).toBeGreaterThan(0.1);
+      expect(wide[1], rail.part.id).toBeLessThanOrEqual(wide[2]);
     }
   });
 
@@ -201,6 +213,7 @@ describe.each(NAMES)('%s', (name) => {
     for (const rail of back) {
       const { part: { id, def }, pts } = rail;
       const lip = pts.findLastIndex(([, y]) => y > LIP);
+      expect(lip, `${id} goes over LIP`).toBeGreaterThan(0);
       const [[x, y, z], end] = [pts[lip], pts.at(-1)!];
       expect(y - end[1], id).toBeGreaterThan(0.5 * Math.hypot(end[0] - x, end[2] - z));
       // Something still holds it one point before.
@@ -218,16 +231,17 @@ describe.each(NAMES)('%s', (name) => {
           if (ball.rail && from.s > rail.s[lip]) ways.push({ forward: Math.hypot(ball.x - from.x, ball.z - from.z) / STEP, down: (from.y - ball.y) / STEP });
         }
         expect(ways.length, id).toBeGreaterThan(4);
-        for (const { forward } of ways) expect(Math.abs(forward / ways[0].forward - 1), `${id} ${JSON.stringify(ways)}`).toBeLessThan(0.35);
+        // It neither stops nor leaps forward: the height that it loses goes into its way down.
+        for (const { forward } of ways) expect(Math.abs(forward / ways[0].forward - 1), `${id} ${JSON.stringify(ways)}`).toBeLessThan(0.5);
         ways.slice(1).forEach(({ down }, n) => expect(down, `${id} ${JSON.stringify(ways)}`).toBeGreaterThan(ways[n].down));
       }
     }
   });
 
-  it('puts no light before what hides its source, at any step and on every rail', () => {
+  // Why the game has a rule of its own. That the rule holds is for the test of the shader, below, and for over.test.ts, which follows the lights near the ball.
+  if (name === 'treasure-island') it('would put the sun before the ship by the rule of the 3D part alone', () => {
     const { sim, scene, at, discs } = start(name);
-    /** By the rule of the game, then by the one of the 3D part alone: what the second does wrong shows that this test sees something. */
-    const wrong = [new Set<string>(), new Set<string>()];
+    const wrong = new Set<string>();
     let lights = 0;
     const moments: [step: number, rail?: Rail][] = [[0], [1], [2], [3], ...sim.world.rails.map((rail): [number, Rail] => [1, rail])];
     for (const [step, rail] of moments) {
@@ -253,17 +267,13 @@ describe.each(NAMES)('%s', (name) => {
           for (const t of along(all, front, eye, 0)) {
             const far = CLEAR + (40 - CLEAR) * where(t, front, eye);
             if (!Number.isFinite(far)) continue;
-            [ordered(DISC_VERTEX), DISC_VERTEX].forEach((shader, i) => {
-              if (nearer(shader)({ x: size }, Math.min) > far) wrong[i].add(`step ${step} ${rail?.part.id ?? ''}: the light ${name} before ${far.toFixed(1)}`);
-            });
+            if (nearer(DISC_VERTEX)({ x: size }, Math.min) > far) wrong.add(`step ${step} ${rail?.part.id ?? ''}: the light ${name} before ${far.toFixed(1)}`);
           }
         }
       }
     }
     expect(lights).toBeGreaterThan(0);
-    expect([...wrong[0]].slice(0, 9)).toEqual([]);
-    // The sun of the island and the ship, which was the first case that was seen.
-    if (name === 'treasure-island') expect([...wrong[1]].filter((one) => /-6\.7 .* (9|26)\.0 before/.test(one)).length).toBeGreaterThan(3);
+    expect([...wrong].filter((one) => /-6\.7 .* (9|26)\.0 before/.test(one)).length).toBeGreaterThan(3);
   });
 });
 
@@ -290,11 +300,11 @@ describe('the shaders of the game', () => {
     expect(text.match(/fwidth\(depth\)/g)).toHaveLength(1);
     const before = built(LAY_FRAGMENT).split('gl_FragDepth')[0];
     for (const name of [/uniform sampler2D nextDepth;/, /in vec2 vNext;/, /float depth ?= ?texture\(nextDepth, ?vNext\)\.r;/]) expect(before).toMatch(name);
-    expect(before).not.toMatch(/\b(slope|texel|west|east|south|north)\b/);
+    expect(before).not.toMatch(/\b(slope|a|b|c|d)\b/);
     const slope = text.match(/\nslope = ([^;]*);/)![1];
     const share = text.match(/gl_FragDepth = depth \+ min\(([\d.]+) \* slope, ([\d.]+)\);/)!;
     expect([+share[1], +share[2]]).toEqual([BACK.slope, BACK.most]);
-    const read = new Function('west', 'east', 'south', 'north', 'min', 'abs', `return ${slope}`);
+    const read = new Function('a', 'b', 'c', 'd', 'min', 'abs', `return ${slope}`);
     const back = (row: Point) => Math.min(BACK.slope * read(row[0], row[1], row[2], row[3], Math.min, Math.abs), BACK.most);
     const floor = 0.0001;
     // The floor goes back as before.

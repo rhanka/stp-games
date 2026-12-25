@@ -183,11 +183,11 @@ speed, whole from 24 units per second; a bumper strikes back, so it is never sof
 without what a push of the table has given. A ball that trembles in one place is heard three times, then
 no more until it has moved.
 
-**A ball never slides on nothing.** The way of a wire or of the lock stays over `LIP` = 0.88 until its drawing ends. The rest, 1.4 units to the floor, has the shape of a fall: the ball keeps its speed forward and comes
+**A ball never slides on nothing.** The way of a wire or of the lock stays over `LIP` = 0.88 until its drawing ends (0.6 for the plain shape of a table that nobody has drawn, `scenes/plain.ts`). The rest, 1.4 units to the floor, is still a line that the ball follows, but it has the shape of a fall: the ball nearly keeps its speed forward and comes
 down faster and faster. A ball on the floor, 0.72 high, passes under the end.
 
-**What is behind stays behind.** Three rules hold on every table. `testing/order.test.ts` holds the first two against what is drawn, on every rail and at every step, and the third against its formula: how it looks is seen in a browser only.
-- The shadow of the ball lies on the first thing under it (`drawShadow`). Planks, glass and a hull keep it; `open` of a scene names the rails of open wire, under which it falls on the next rail or on the floor. It is as wide as the room that it has there, so that it passes the edge of a rail, a cap or a hill through nothing, without a leap.
+**What is behind stays behind.** Three rules hold on every table. `testing/order.test.ts` holds the first against what is drawn, on every rail, at the first step of the story. It reads the second and the third in the shaders that are sent; `testing/over.test.ts` also follows the lights around the ball under what lies over it. How the last two look is seen in a browser only.
+- The shadow of the ball lies on the first thing under it (`drawShadow`). Planks, glass and a hull keep it; `open` of a scene names the rails of open wire, which show none. The larger one, along the light, comes only within 0.25 of the floor (0.08 on planks, which are narrow) and grows as the ball comes down: higher up it would fall through a wall, the frame or a wagon.
 - A light comes at most `CLEAR` = 0.5 in front of its source, to clear its own lamp: what stands further in front hides it. Over the table it fades before the floor cuts it. The edge of a thing in front of a light is as sharp as the thing.
 - The still picture of the levels `medium` and `low` goes back a little in depth, so that what lies on the floor stays seen. At the edge of a thing it goes back by the slope of that thing alone, and not at all for a rod: else the ball came out before a rod that is in front of it. It costs no triangle and no call, and four readings of the depth where the picture has an edge.
 

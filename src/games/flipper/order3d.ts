@@ -18,23 +18,21 @@ const ABOVE = `
 vec3 source = place(vec3(0.0));
 if (source.y > 0.0 && source.z > -4.0) vAbove = dot(view[1].xyz, eyePoint.xyz - view[3].xyz) / min(source.y, ${FADE.toFixed(2)} * size.x);`;
 
+/** How much further the next place of the picture is. */
+const beside = (way: string) => `textureLodOffset(nextDepth, vNext, 0.0, ivec2(${way})).r - depth`;
 /**
  * The depth of the still picture goes back a little, as in fluid.ts, for what lies on a surface. At the edge of a thing, the change from one pixel to the
  * next is not a slope: there it takes the side that goes on, and a thing with nothing beside it, a rod, does not go back at all.
  */
 const SLOPE = (share: string, most: string) => `float slope = fwidth(depth);
 if (slope > 0.0001) {
-vec2 texel = 1.0 / vec2(textureSize(nextDepth, 0));
-float west = textureLod(nextDepth, vNext - vec2(texel.x, 0.0), 0.0).r - depth;
-float east = textureLod(nextDepth, vNext + vec2(texel.x, 0.0), 0.0).r - depth;
-float south = textureLod(nextDepth, vNext - vec2(0.0, texel.y), 0.0).r - depth;
-float north = textureLod(nextDepth, vNext + vec2(0.0, texel.y), 0.0).r - depth;
-slope = (west > 0.0 && east > 0.0 ? 0.0 : min(abs(west), abs(east))) + (south > 0.0 && north > 0.0 ? 0.0 : min(abs(south), abs(north)));
+float a = ${beside('-1, 0')}, b = ${beside('1, 0')}, c = ${beside('0, -1')}, d = ${beside('0, 1')};
+slope = (a > 0.0 && b > 0.0 ? 0.0 : min(abs(a), abs(b))) + (c > 0.0 && d > 0.0 ? 0.0 : min(abs(c), abs(d)));
 }
 gl_FragDepth = depth + min(${share} * slope, ${most});`;
 
 /** The mark of a shader that has them: a second time would declare the same names twice. */
-const DONE = /\bfloat (vAbove|west)\b/;
+const DONE = /\bfloat (vAbove|slope)\b/;
 /** A shader with these rules in it. Those that draw no light and lay no picture down stay as they are, and so does one that has them. */
 export const ordered = (shader: string) => DONE.test(shader) ? shader : shader
   .replace(/flat (in|out) float vLight;/, '$&\n$1 float vAbove;')
