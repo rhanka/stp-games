@@ -122,11 +122,12 @@ export function walksBack({ level, lamp }: (typeof STRETCHES)[number], place: re
   return Math.abs(state.hero.x - x) <= 0.3 && state.falls + state.down === 0 && state.hero.ground;
 }
 /** From a lamp to the next one with an empty spring, from a moment on. The way that is found, played again on the level as it is, does it come there? */
-export function reaches({ level, lamp, next }: (typeof STRETCHES)[number], steps: number): boolean {
+export function reaches({ level, lamp, next }: (typeof STRETCHES)[number], steps: number, pace: Pace = 'normal'): boolean {
   const { x, y } = level.marks[lamp] ?? level.start;
   const from = standing(level, lamp, [x, y]);
   from.steps = steps;
-  const play: Play = (where, state, input) => { empty(where, state, input); state.won ||= state.taken[next]; };
+  const feel = feelOf(pace);
+  const play: Play = (where, state, input) => { stepToy(where, state, input, pace, feel); state.own[0] = 0; state.won ||= state.taken[next]; };
   const report = explore(level, { feel, from, step: nearby(level, play), key: momentOf(level), first: true });
   return report.won && replay(level, report.run, { from, step: (state, input) => play(level, state, input) }).won;
 }

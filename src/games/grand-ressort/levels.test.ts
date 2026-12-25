@@ -31,7 +31,7 @@ const NAMES = LEVELS.flatMap((data) => (['calme', 'normal', 'vif'] as const).map
 
 /**
  * The whole ways that the robot has found. To search takes minutes, to play again nothing: they are written in ways.json, each level with the engine on which its ways were
- * found. Those of the two first levels were found on the engine of 0.2.97, before a mover left on the floor what it carried into it, and win on both.
+ * found. Those of the first level were found on the engine of 0.2.97, before a mover left on the floor what it carried into it, and win on both.
  * After a change of a level: `WAYS=train ENGINE=<version> npx vitest run src/games/grand-ressort/levels.test.ts -t writes`.
  */
 it.runIf(process.env.WAYS)('writes the ways of a level', async () => {
