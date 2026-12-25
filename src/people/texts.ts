@@ -47,7 +47,7 @@ export const fr = {
   kept: 'Ce qui est gardé',
   keeps: [
     'Des surnoms pris dans une liste, qui joue avec qui, et les appareils ouverts.',
-    'Votre code et votre compte Google.',
+    'Votre code, et de quoi reconnaître votre compte Google.',
     'Jamais un nom, un âge, une adresse ou un message.',
   ],
   answers: `En répond : ${inCharge.fr}.`,
@@ -204,7 +204,7 @@ export const en: typeof fr = {
   kept: 'What is kept',
   keeps: [
     'Nicknames from a list, who plays with whom, and the open devices.',
-    'Your code and your Google account.',
+    'Your code, and what it takes to recognise your Google account.',
     'Never a name, an age, an address or a message.',
   ],
   answers: `Who answers for it: ${inCharge.en}.`,
