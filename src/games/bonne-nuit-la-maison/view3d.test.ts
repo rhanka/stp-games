@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { darkTestTheme, testTheme } from '../../core/testing';
+import { darkTestTheme, freshObjects, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
 import { moodOf, shade } from '../../gl3d/moods';
 import { project } from '../../gl3d/picking';
@@ -35,4 +35,30 @@ it('picks projected faces, keeps the busiest street small and settles without mo
     s.update(2);
     expect(picture().shapes()).toEqual(asleep);
   }
+});
+
+it('merges equal-height eaves and avoids coplanar roof faces', () => {
+  const h = rulesOf(readBoard('#..#/..../..../....'));
+  const eye = facade(upright, h);
+  const scene = street(upright, eye, h);
+  const s = evening(h, h.start);
+  const boxes = createRecordingRenderer3D(VIEW).record({ render3d: r => scene.draw(r, s) }).shapes();
+  expect(boxes.filter(b => b.material === 'wood' && Math.abs(b.size[2] - 1.96) < 0.001).length).toBe(3);
+  const slabs = boxes.filter(b => Math.abs(b.size[2] - 1.1) < 0.001);
+  for (const tile of boxes.filter(b => Math.abs(b.size[2] - 1.12) < 0.001)) {
+    const angle = (tile.position[2] > -0.91 ? 1 : -1) * 0.29;
+    const slab = slabs.find(b => Math.abs(b.position[1] - tile.position[1]) < 0.1 && (b.position[2] > -0.91) === (tile.position[2] > -0.91))!;
+    const dz = (tile.position[2] - slab.position[2]) * Math.cos(angle) - (tile.position[1] - slab.position[1]) * Math.sin(angle);
+    expect(Math.abs((dz - tile.size[2] / 2) - (-slab.size[2] / 2))).toBeGreaterThan(0.005);
+  }
+});
+
+it('allocates no fresh objects or colours per 3D frame and draws halos without motion reduction', () => {
+  const h = rulesOf(readBoard('*****/*****/*****/*****/*****'));
+  const eye = facade(upright, h);
+  const scene = street(upright, eye, h);
+  const s = evening(h, h.start);
+  const r3 = createRecordingRenderer3D({ ...VIEW, reducedMotion: false });
+  expect(freshObjects(r3, pen => scene.draw(pen, s))).toEqual([]);
+  expect(r3.record({ render3d: pen => scene.draw(pen, s) }).shapes('halo').length).toBeGreaterThan(0);
 });

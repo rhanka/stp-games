@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
+import { placeWide } from '../../shell/placeBoard';
 import { upright, type Box } from '../../tiles/layout';
 import game from './index';
 
@@ -65,7 +66,63 @@ it('shows the same hint, plays a whole stage and keeps the scene under the contr
   expect(rounds[0].outcome.value).toEqual(rounds[1].outcome.value);
 });
 
-it('ignores a truncated save and rejects any switch outside the house', () => {
-  expect(open('2d', '0/0/0/0').saves!.value).toBe('');
-  expect(open('2d', '0/0/0/0/ay').saves!.value).toBe('0/0/0/0/');
+it('shows status messages on wide screens instead of hiding them', () => {
+  const round = open('3d');
+  round.fit!(placeWide({ width: 1256, height: 776 }, 540, null).shape);
+  expect(round.status.value).not.toBe('');
+  expect(round.written!.value).toBe(false);
+});
+
+it('refuses damaged, inconsistent or newer saves without writing them back', () => {
+  const bad = ['0/0/0/0', '0/0/0/0/ay', '0/0/0/1/ay', '0/0/0/0/a/extra', 'v2/0/0/0/0/a', '0/0/6/0/', '0/2/0/0/', '89/0/0/0/'];
+  for (const text of bad) expect(open('2d', text).saves!.value).toBe('');
+  const dailyBad = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', partie: 'jour' }, prepared: '2026-02-31/0/0/0/' }));
+  expect(dailyBad.saves!.value).toBe('');
+});
+
+it('does not skip the win pause when a second finger is released late', () => {
+  const round = open('2d', '0/0/0/0/');
+  const hintBtn = center(upright.buttons.hint);
+  round.input({ type: 'pointer', finger: 0, phase: 'down', x: middle[0], y: middle[1] });
+  round.input({ type: 'pointer', finger: 1, phase: 'down', x: hintBtn[0], y: hintBtn[1] });
+  round.input({ type: 'pointer', finger: 0, phase: 'up', x: middle[0], y: middle[1] });
+  advance(round, 2);
+  round.input({ type: 'pointer', finger: 1, phase: 'cancel', x: hintBtn[0], y: hintBtn[1] });
+  advance(round, 1 / 60);
+  press(round, 'primary');
+  expect(round.chapter!.value.count).toBe('1/90');
+});
+
+it('keeps hint penalty on restart, clears focus before undo and cancels held fingers', () => {
+  const fresh = open('2d', '0/0/0/0/');
+  const before = fresh.status.value;
+  tap(fresh, ...center(upright.buttons.again));
+  expect(fresh.status.value).toBe(before);
+  press(fresh, 'secondary');
+  expect(fresh.status.value).not.toBe(before);
+
+  const helped = open('2d', '0/0/0/0/');
+  tap(helped, ...center(upright.buttons.hint));
+  tap(helped, ...corner);
+  tap(helped, ...center(upright.buttons.again));
+  expect(helped.saves!.value).toBe('0/0/0/1/');
+
+  const focused = open('2d', '0/0/0/0/');
+  tap(focused, ...corner);
+  press(focused, 'down');
+  press(focused, 'down');
+  press(focused, 'down');
+  press(focused, 'secondary');
+  expect(focused.saves!.value).toBe('0/0/0/0/a');
+
+  for (const interrupt of [
+    (r: ReturnType<typeof open>) => press(r, 'right'),
+    (r: ReturnType<typeof open>) => r.fit!({ width: 360, height: 528, wide: false, over: { left: 0, right: 0 } }),
+  ]) {
+    const held = open('2d', '0/0/0/0/');
+    held.input({ type: 'pointer', finger: 0, phase: 'down', x: corner[0], y: corner[1] });
+    interrupt(held);
+    held.input({ type: 'pointer', finger: 0, phase: 'up', x: corner[0], y: corner[1] });
+    expect(held.saves!.value).toBe('0/0/0/0/');
+  }
 });

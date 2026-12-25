@@ -1,5 +1,5 @@
-import { computed, signal } from '@preact/signals';
-import type { Action, GameContext, GameInstance, GameModule, Outcome } from '../../core/contract';
+import { signal } from '@preact/signals';
+import type { Action, GameContext, GameInstance, GameModule, Outcome, Renderer } from '../../core/contract';
 import { createTouch } from '../../core/touch';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { levelOfDay, readLevel, STAGE, starsFor } from '../../tiles/game';
@@ -29,18 +29,29 @@ function create(ctx: GameContext): GameInstance {
   const teaching = !!ctx.did;
   const daily = !teaching && ctx.options.partie === 'jour';
   const path = !daily && !teaching;
-  const [address, done, earned, used, moves] = (ctx.prepared ?? '').split('/');
-  const resumed = !teaching && /^[012]$/.test(done) && /^[0-6]$/.test(earned)
-    && /^[01]$/.test(used) && moves !== undefined && /^[a-y]*$/.test(moves)
-    && (daily ? /^\d{4}-\d\d-\d\d$/.test(address) && Number.isFinite(Date.parse(address + 'T00:00:00Z'))
-      : /^\d+$/.test(address) && Number(address) < LEVELS.length);
-  const day = daily && resumed ? address : new Date().toLocaleDateString('sv');
+  const validDate = (s: string) => {
+    if (!/^\d{4}-\d\d-\d\d$/.test(s)) return false;
+    const ms = Date.parse(s + 'T00:00:00Z');
+    return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === s;
+  };
   const known = path ? store.stars() : [];
+  const unlocked = (i: number) => i < 3 || known.slice(i - 3).some(Boolean);
+  const parts = (ctx.prepared ?? '').split('/');
+  const [address, done, earned, used, moves] = parts;
+  const doneCount = Number(done), earnedCount = Number(earned);
+  let resumed = !teaching && parts.length === 5 && /^[012]$/.test(done) && /^[0-6]$/.test(earned)
+    && /^[01]$/.test(used) && /^[a-y]*$/.test(moves)
+    && (daily ? validDate(address) && doneCount === 0 && earnedCount === 0
+      : /^\d+$/.test(address) && Number(address) < LEVELS.length && unlocked(Number(address))
+        && earnedCount >= doneCount && earnedCount <= 3 * doneCount);
+  let day = daily && resumed ? address : new Date().toLocaleDateString('sv');
   const first = () => Math.max(0, LEVELS.findIndex((_, i) => !known[i]));
   let level = path ? resumed ? Number(address) : first() : 0;
-  let played = resumed ? Number(done) : 0;
-  let stars = resumed ? Number(earned) : 0;
+  let played = 0;
+  let stars = 0;
   let layout = upright;
+  let mapBoxes = mapOf(layout);
+  let cardBtns = cardBoxes(layout);
   let cursor = -1;
   let hint = -1;
   let focus: ButtonId | 'next' | 'retry' | null = null;
@@ -52,8 +63,7 @@ function create(ctx: GameContext): GameInstance {
   const ids = BUTTONS.filter(key => path || key !== 'map');
   const status = signal('');
   const seenInScene = signal(false);
-  const wide = signal(false);
-  const written = computed(() => wide.value || seenInScene.value);
+  const written = seenInScene;
   const outcome = signal<Outcome | null>(null);
   const chapter = signal({ name: '', count: '' });
   const saves = signal('');
@@ -101,10 +111,8 @@ function create(ctx: GameContext): GameInstance {
     room.s.state = next;
     room.s.rest = 0;
     save();
-    if (!next) {
-      say(texts.sleeping);
-      ctx.did?.('done');
-    } else if (cursor >= 0) describe(cursor);
+    if (!next) say(texts.sleeping);
+    else if (cursor >= 0) describe(cursor);
     else say(shared.counted(texts.counted, log.length), true);
   }
   function press(i: number) {
@@ -118,7 +126,7 @@ function create(ctx: GameContext): GameInstance {
     ctx.did?.('move');
   }
   function undo() {
-    if (!log) return;
+    if (!log) return say(shared.nothing);
     const i = log.charCodeAt(log.length-1) - 97;
     log = log.slice(0, -1);
     change(room.h.press(room.s.state, i));
@@ -137,11 +145,16 @@ function create(ctx: GameContext): GameInstance {
   }
   function win() {
     settled = true;
+    // Keep the pause after settling even if a finger held the clock near 1.
+    room.s.rest = 0.49;
     say(shared.solved[gains()-1]);
     cancel();
     cursor = hint = -1;
     ctx.sound?.('bell', 0, 3);
-    if (teaching) return;
+    if (teaching) {
+      ctx.did?.('done');
+      return;
+    }
     if (daily) store.winDay(day, gains());
     else {
       known[level] = Math.max(known[level] ?? 0, gains());
@@ -163,7 +176,6 @@ function create(ctx: GameContext): GameInstance {
     map = i;
     say(shared.mapLevel(i+1, known[i] ?? 0), true);
   };
-  const unlocked = (i: number) => i < 3 || known.slice(i-3).some(Boolean);
   function activate(key: string) {
     if (key === 'next') {
       played++;
@@ -173,11 +185,12 @@ function create(ctx: GameContext): GameInstance {
     } else if (key === 'retry') start(level);
     else if (key === 'map') {
       cancel();
+      focus = null;
       select(level);
     } else if (key === 'back') {
       cancel();
       map = -1;
-      say(texts.aim);
+      say(room.s.state ? texts.aim : texts.sleeping);
     } else if (key === 'before' || key === 'after') {
       cancel();
       select((page(map) + (key === 'before' ? -1 : 1))*PER_CHAPTER);
@@ -186,9 +199,10 @@ function create(ctx: GameContext): GameInstance {
       if (unlocked(i)) start(i);
       else say(shared.closed);
     } else if (key === 'again') {
+      if (!log) return;
       log = '';
-      helped = false;
       change(room.h.start);
+      ctx.sound?.('flip');
     } else if (key === 'undo') undo();
     else if (key === 'hint') help();
     else if (key.startsWith('pane:')) press(Number(key.slice(5)));
@@ -210,8 +224,14 @@ function create(ctx: GameContext): GameInstance {
       return;
     }
     if (settled) return;
+    if (!room.s.state && action !== 'secondary') return;
     if (action === 'secondary') {
-      focus = null;
+      if (focus) {
+        focus = null;
+        if (cursor >= 0) describe(cursor);
+        else say(shared.counted(texts.counted, log.length), true);
+        return;
+      }
       return undo();
     }
     if (action === 'primary') {
@@ -239,14 +259,17 @@ function create(ctx: GameContext): GameInstance {
 
   function hit(x: number, y: number): string | null {
     if (map >= 0) {
-      const boxes = mapOf(layout);
-      for (const k of ['before', 'back', 'after'] as const) if (inside(boxes[k], x, y)) return k;
-      const at = boxes.levels.findIndex(b => inside(b, x, y));
-      return at < 0 ? null : 'level:' + (page(map)*PER_CHAPTER + at);
+      for (const k of ['before', 'back', 'after'] as const) {
+        if (k === 'before' && page(map) === 0) continue;
+        if (k === 'after' && page(map) === texts.chapters.length - 1) continue;
+        if (inside(mapBoxes[k], x, y, 3)) return k;
+      }
+      const at = mapBoxes.levels.findIndex(b => inside(b, x, y, 3));
+      return at < 0 || page(map)*PER_CHAPTER + at >= LEVELS.length ? null : 'level:' + (page(map)*PER_CHAPTER + at);
     }
-    if (card) return (['next', 'retry'] as const).find(k => inside(cardBoxes(layout)[k], x, y)) ?? null;
+    if (card) return (['next', 'retry'] as const).find(k => inside(cardBtns[k], x, y, 4)) ?? null;
     if (settled) return null;
-    const button = ids.find(k => inside(layout.buttons[k], x, y));
+    const button = ids.find(k => inside(layout.buttons[k], x, y, 3));
     if (button) return button;
     const i = room.eye.pick(x, y);
     return room.h.windows.includes(i) ? 'pane:' + i : null;
@@ -258,33 +281,63 @@ function create(ctx: GameContext): GameInstance {
       f.origin = null;
     }
   }
-  announce();
-  if (resumed || (teaching && ctx.prepared === 'corner')) {
-    log = resumed ? moves : 'a';
-    if (teaching) cursor = 0;
-    helped = resumed && used === '1';
+  if (resumed) {
     let state = room.h.start;
-    for (const letter of log) {
+    for (const letter of moves) {
       const i = letter.charCodeAt(0)-97;
       if (!room.h.change(i)) {
-        log = '';
-        state = room.h.start;
+        resumed = false;
         break;
       }
       state = room.h.press(state, i);
     }
-    room.s = evening(room.h, state);
     if (resumed) {
-      say(state ? shared.saved : texts.sleeping);
-      save();
+      played = doneCount;
+      stars = earnedCount;
+      log = moves;
+      helped = used === '1';
+      room.s = evening(room.h, state);
+    } else {
+      level = path ? first() : 0;
+      day = new Date().toLocaleDateString('sv');
+      room = house();
     }
+  } else if (teaching && ctx.prepared === 'corner') {
+    log = 'a';
+    cursor = 0;
+    room.s = evening(room.h, room.h.press(room.h.start, 0));
   }
+  announce();
+  if (resumed) {
+    say(room.s.state ? shared.saved : texts.sleeping);
+    save();
+  }
+  const aims: number[] = [];
+  const headData = { counted: texts.counted, count: 0, best: 0, stars: 0 };
+  const keysData = {
+    focus: null as string | null,
+    pressed: null as string | null,
+    strong: (k: ButtonId) => k === 'hint',
+    flat: (k: ButtonId) => (!room.s.state ? k !== 'undo' : !log && (k === 'undo' || k === 'again')),
+  };
+  const mapState = { at: 0, chapter: 0 };
+  const reward = (pen: Renderer, x: number, y: number, size: number, won: boolean) =>
+    drawStar(pen, x, y, size*(won ? 1 : 0.52), won ? C.tile : C.fold);
+  const makeMapData = () => ({
+    ...mapBoxes, size: layout.size, all: known, map: mapState,
+    last: texts.chapters.length-1, count: LEVELS.length, chapters: texts.chapters,
+    isOpen: unlocked, pressed: null as string | null, now: level, stage: STAGE, reward,
+  });
+  let mapData = makeMapData();
   return {
     chapter: teaching ? undefined : chapter, status, written, saves, score: signal(null), outcome,
     input(event) {
       if (outcome.value || event.type === 'swipe') return;
       if (event.type === 'action') {
-        if (event.phase === 'down') key(event.action);
+        if (event.phase === 'down') {
+          cancel();
+          key(event.action);
+        }
         return;
       }
       const { phase, x, y } = event;
@@ -293,7 +346,16 @@ function create(ctx: GameContext): GameInstance {
         cursor = -1;
         if (!card) focus = null;
         f.touch.down(x, y);
-        f.origin = f.touch.target;
+        const target = f.touch.target;
+        const other = fingers[1 - (event.finger ?? 0)].origin;
+        // Reject a second finger on UI buttons, and only allow windows or undo while falling asleep.
+        if (target && ((!room.s.state && map < 0 && !card && target !== 'undo' && !target.startsWith('pane:'))
+          || (!target.startsWith('pane:') && other !== null && !other.startsWith('pane:')))) {
+          f.touch.cancel();
+          f.origin = null;
+          return;
+        }
+        f.origin = target;
       } else if (phase === 'move') {
         f.touch.move(x, y);
         if (f.touch.target !== f.origin) f.touch.cancel();
@@ -314,8 +376,11 @@ function create(ctx: GameContext): GameInstance {
       if (settled && !teaching && room.s.rest >= 1) finish();
     },
     fit(shape) {
+      cancel();
       layout = layoutOf(shape);
-      wide.value = shape.wide;
+      mapBoxes = mapOf(layout);
+      cardBtns = cardBoxes(layout);
+      mapData = makeMapData();
       room.eye = facade(layout, room.h);
       room.scene = street(layout, room.eye, room.h);
     },
@@ -330,23 +395,32 @@ function create(ctx: GameContext): GameInstance {
     render(r) {
       const { h, s, eye, best } = room;
       if (!solid) drawFlat(r, eye, h, s);
-      const held = fingers.map(f => f.touch.target);
-      const pressed = held[0] ?? held[1];
+      const pressed = fingers[0].touch.target ?? fingers[1].touch.target;
       if (map >= 0) {
-        drawMap(r, { ...mapOf(layout), size: layout.size, all: known, map: { at: map, chapter: page(map) },
-          last: texts.chapters.length-1, count: LEVELS.length, chapters: texts.chapters, isOpen: unlocked,
-          pressed, now: level, stage: STAGE,
-          reward: (pen, x, y, size, won) => drawStar(pen, x, y, size*(won ? 1 : 0.52), won ? C.tile : C.fold) });
+        mapState.at = map;
+        mapState.chapter = page(map);
+        mapData.pressed = pressed;
+        mapData.now = level;
+        drawMap(r, mapData);
         return;
       }
-      const aims = held.flatMap(k => k?.startsWith('pane:') ? [Number(k.slice(5))] : []);
+      aims.length = 0;
+      for (const f of fingers) {
+        const k = f.touch.target;
+        if (k?.startsWith('pane:')) aims.push(Number(k.slice(5)));
+      }
       if (cursor >= 0 && !focus) aims.push(cursor);
       marks(r, eye, h, s, aims, hint, layout);
-      drawHead(r, layout, { counted: texts.counted, count: log.length, best, stars: gains() });
-      if (card) drawCard(r, layout.card, layout.size, cardBoxes(layout), shared.solved[gains()-1], gains(), focus, pressed);
-      else if (!settled) drawKeys(r, layout, ids, {
-        focus, pressed, strong: k => k === 'hint', flat: k => !log && (k === 'undo' || k === 'again'),
-      });
+      headData.count = log.length;
+      headData.best = best;
+      headData.stars = gains();
+      drawHead(r, layout, headData);
+      if (card) drawCard(r, layout.card, layout.size, cardBtns, shared.solved[gains()-1], gains(), focus, pressed);
+      else if (!settled) {
+        keysData.focus = focus;
+        keysData.pressed = pressed;
+        drawKeys(r, layout, ids, keysData);
+      }
     },
     dispose: cancel,
   };

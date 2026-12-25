@@ -9,7 +9,7 @@ export function drawBox({ room, block, cut, ball, behind }: BoxKit) {
   cut([0, 1.21, 0], [[-1.15, 0], [1.15, 0], [0, 0.78]], 1.5, slate, 0.035);
   for (const i of [-1, 0, 1]) {
     block([i*0.61, 0.68, 0.63], [0.48, 0.74, 0.09], i ? slate : amber);
-    block([i*0.61, 0.68, 0.69], [0.04, 0.74, 0.04], i ? brick : slate);
+    block([i*0.61, 0.68, 0.695], [0.04, 0.72, 0.04], i ? brick : slate);
   }
   behind(() => ball([0.8, 1.68, -0.6], 0.24, amber));
 }
