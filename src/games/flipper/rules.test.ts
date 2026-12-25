@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { BALL, compile, type Ball, type LevelName } from './physics';
-import { createRound, middle, POINTS, type Round, type RoundEvent } from './rules';
+import { createRound, FILM, middle, POINTS, type Round, type RoundEvent } from './rules';
 import { TABLES } from './tables';
 import type { PartDef, StepDef, Table } from './tables/types';
+import { createRobot, PLAYERS, type Player } from './testing/robot';
 
-function start(parts: Record<string, PartDef>, story: StepDef[], more: Partial<Table> = {}, level: LevelName = 'classic'): Round {
-  return createRound(compile({ id: 'small', sides: { left: 'left', right: 'right' }, ...more, parts, story }, level), 3);
+function start(parts: Record<string, PartDef>, story: StepDef[], more: Partial<Table> = {}, level: LevelName = 'classic', plain = false): Round {
+  return createRound(compile({ id: 'small', sides: { left: 'left', right: 'right' }, ...more, parts, story }, level), 3, plain);
 }
 /** Runs so many updates, or up to the first event when `first`. */
 function run(round: Round, updates: number, first = false): RoundEvent[] {
@@ -38,7 +39,7 @@ it('starts with a ball on the launcher and the first goals lit', () => {
 it('tells a story: goals, steps, points, then the end', () => {
   const round = start({ a: plate(-2), b: plate(0), c: plate(2) }, [
     { id: 'one', goals: [{ id: 'a', count: 2 }, { id: 'b' }] }, { id: 'two', goals: [{ id: 'c' }] },
-  ]);
+  ], {}, 'classic', true);
   expect(shoot(round, 'a')).toEqual([{ type: 'goal', id: 'a', left: 1 }]);
   expect(round.total).toBe(3); // it does not go down with what is left
   expect(shoot(round, 'a')).toEqual([{ type: 'goal', id: 'a', left: 0 }]);
@@ -48,7 +49,7 @@ it('tells a story: goals, steps, points, then the end', () => {
   expect([round.step, round.total, round.wants('c')]).toEqual([1, 1, true]);
   expect(shoot(round, 'c')).toEqual([{ type: 'goal', id: 'c', left: 0 }, { type: 'step', step: 1 }, { type: 'told' }]);
   expect(round.told).toBe(true);
-  expect(round.score).toBe(5 * POINTS.target + 4 * POINTS.goal + 2 * POINTS.step + POINTS.story + 2 * POINTS.spare);
+  expect(round.score).toBe(5 * 2 + 4 * 10 + 2 * 50 + 200 + 2 * 50);
   // Nothing can be lost any more.
   round.sim.balls.length = 0;
   round.sim.add({ x: -0.4, z: 19 });
@@ -58,7 +59,7 @@ it('tells a story: goals, steps, points, then the end', () => {
 });
 
 it('lights one goal after the other when they come in order', () => {
-  const round = start({ a: plate(-2), b: plate(2) }, [{ id: 'one', goals: [{ id: 'a' }, { id: 'b' }], inOrder: true }]);
+  const round = start({ a: plate(-2), b: plate(2) }, [{ id: 'one', goals: [{ id: 'a' }, { id: 'b' }], inOrder: true }], {}, 'classic', true);
   expect([round.wants('a'), round.wants('b')]).toEqual([true, false]);
   expect(shoot(round, 'b')).toEqual([]);
   expect(shoot(round, 'a')).toHaveLength(1);
@@ -77,7 +78,7 @@ it('counts a lane upwards only, or both ways when it says so', () => {
     shoot(round, 'way', vz > 0 ? { z: 6.2, vz } : { vz });
     return round.score;
   };
-  expect([score(false, -20), score(false, 20), score(true, 20)]).toEqual([1, 0, 1]);
+  expect([score(false, -20), score(false, 20), score(true, 20)]).toEqual([2 * POINTS.lane, 0, 2 * POINTS.lane]);
 });
 
 describe('balls', () => {
@@ -157,7 +158,7 @@ describe('what appears and what goes away', () => {
       rock: { kind: 'door', p: [[-1, 7], [1, 7]], opens: 'cave' },
       cave: { kind: 'hole', at: [0, 6], r: 0.5, out: [0, 1], speed: 8, off: true },
     };
-    const round = start(parts, [{ id: 'one', goals: [{ id: 'left' }] }, { id: 'two', goals: [{ id: 'rock' }, { id: 'cave' }] }]);
+    const round = start(parts, [{ id: 'one', goals: [{ id: 'left' }] }, { id: 'two', goals: [{ id: 'rock' }, { id: 'cave' }] }], {}, 'classic', true);
     const there = () => ['rock', 'cave'].map((id) => round.sim.on[round.sim.world.byId[id].index]);
     expect(shoot(round, 'rock')).toEqual([]);
     expect(there()).toEqual([true, false]);
@@ -173,7 +174,11 @@ describe('what appears and what goes away', () => {
     round.sim.add({ x: 0, z: 9.3, vz: -10 });
     run(round, 30);
     expect(['west', 'east'].map((id) => round.sim.on[round.sim.world.byId[id].index])).toEqual([false, true]);
-    expect(round.score).toBe(POINTS.rail);
+    expect(round.score).toBe(2 * POINTS.rail);
+    round.sim.add({ x: 0, z: 9.3, vz: -10 });
+    run(round, 30);
+    expect(round.chain).toBe(1); // swapped mouths share one canonical id
+    expect(round.score).toBe(4 * POINTS.rail);
   });
 
   it('changes the ball: its size on a spot, its weight in a step', () => {
@@ -204,6 +209,205 @@ describe('what appears and what goes away', () => {
     shoot(round, 'a');
     expect([round.step, blows()]).toEqual([1, []]);
   });
+});
+
+describe('scoring and chains', () => {
+  const MULT = [['calm', 1], ['classic', 2], ['quick', 3]] as const;
+  const unlit = [{ id: 'one', goals: [{ id: 'never' }] }];
+  const fixtures: Record<string, PartDef> = {
+    b: { kind: 'bumper', at: [0, 7] },
+    t: plate(0),
+    d: drop(0),
+    door: { kind: 'door', p: [[-0.5, 7], [0.5, 7]], opens: 'h' },
+    sp: { kind: 'spot', at: [0, 7], r: 0.6 },
+    spin: { kind: 'spinner', p: [[-1, 7], [1, 7]] },
+    l: { kind: 'lane', p: [[-1, 7], [1, 7]] },
+    h: { kind: 'hole', at: [0, 7], r: 0.5, out: [0, 1], speed: 8 },
+    ramp: { kind: 'rail', mouth: [[-0.8, 9], [0.8, 9]], path: [[0, 0, 9], [0, 1, 8], [0, 0, 7]] },
+    never: plate(4, 3),
+  };
+
+  it.each(MULT)('scores every part kind and story bonus multiplied at %s (×%i)', (level, mult) => {
+    const scoreOf = (id: string, hit: (r: Round) => void, part?: string) => {
+      const parts: Record<string, PartDef> = part ? { [part]: fixtures[part], never: fixtures.never } : { never: fixtures.never };
+      const r = start(parts, unlit, {}, level);
+      hit(r);
+      expect(r.score, id).toBe(POINTS[id as keyof typeof POINTS] * mult);
+      return r;
+    };
+    scoreOf('sling', (r) => {
+      const ball = r.sim.add({ x: -2.0, z: 15.2, vx: -15, vz: 5 });
+      run(r, 8);
+      r.sim.balls.splice(r.sim.balls.indexOf(ball), 1);
+    });
+    scoreOf('bumper', (r) => shoot(r, 'b'), 'b');
+    scoreOf('target', (r) => {
+      const ball = r.sim.add({ x: -3.8, z: 13.1, vx: -10, vz: -10 });
+      run(r, 8);
+      r.sim.balls.splice(r.sim.balls.indexOf(ball), 1);
+    });
+    scoreOf('right', (r) => {
+      const ball = r.sim.add({ x: 3.0, z: 13.1, vx: 10, vz: -10 });
+      run(r, 8);
+      r.sim.balls.splice(r.sim.balls.indexOf(ball), 1);
+    });
+    scoreOf('other', (r) => shoot(r, 't'), 't');
+    scoreOf('drop', (r) => shoot(r, 'd'), 'd');
+    scoreOf('door', (r) => shoot(r, 'door'), 'door');
+    scoreOf('spot', (r) => shoot(r, 'sp'), 'sp');
+    scoreOf('lane', (r) => shoot(r, 'l'), 'l');
+    scoreOf('hole', (r) => shoot(r, 'h'), 'h');
+    scoreOf('rail', (r) => {
+      r.sim.add({ x: 0, z: 9.3, vz: -20 });
+      run(r, 30);
+    }, 'ramp');
+    const spun = scoreOf('spinner', (r) => shoot(r, 'spin'), 'spin');
+    run(spun, 120);
+    const turns = Math.floor(spun.sim.turns[spun.sim.world.byId.spin.index]);
+    expect(turns).toBeGreaterThan(0);
+    expect(spun.score).toBe((POINTS.spinner + turns * POINTS.turn) * mult);
+
+    const story = start({ t: plate(0) }, [{ id: 'one', goals: [{ id: 't' }] }], {}, level);
+    shoot(story, 't');
+    const spare = (story.balls - 1) * POINTS.spare;
+    expect(story.score).toBe((POINTS.other + POINTS.goal + POINTS.step + POINTS.story + spare) * mult);
+  });
+
+  it('ignores downward spinner passes and slow unlit targets, but pays lit slow targets', () => {
+    const spin = start({ spin: { kind: 'spinner', p: [[-1, 7], [1, 7]] }, never: fixtures.never }, unlit);
+    shoot(spin, 'spin', { z: 6.2, vz: 20 });
+    expect([spin.score, spin.chain, spin.window]).toEqual([0, 1, 0]);
+
+    const slowUnlit = start({ a: plate(0), never: fixtures.never }, unlit);
+    slowUnlit.sim.add({ x: 0, z: 7.45, vz: -2 });
+    expect([run(slowUnlit, 8), slowUnlit.score]).toEqual([[], 0]);
+
+    const slowLit = start({ a: plate(0), b: plate(3) }, [{ id: 'one', goals: [{ id: 'a' }, { id: 'b' }] }]);
+    slowLit.sim.add({ x: 0, z: 7.45, vz: -2 });
+    const seen = run(slowLit, 8);
+    expect(slowLit.score).toBe((POINTS.other + POINTS.goal) * 2);
+    expect(seen).toEqual([
+      { type: 'gain', id: 'a', points: (POINTS.other + POINTS.goal) * 2, chain: 1 },
+      { type: 'goal', id: 'a', left: 0 },
+    ]);
+  });
+
+  it('pays non-mouth carrier goals unchained and never advances the chain', () => {
+    const r = createRound(compile(TABLES['treasure-island'], 'classic'), 1);
+    const crossing = r.sim.world.byId.crossing.rail!;
+    r.sim.add({ rail: crossing, wait: crossing.ride, i: 0, s: crossing.len });
+    run(r, 1);
+    expect([r.score, r.chain, r.window]).toEqual([0, 1, 0]);
+    r.sim.balls.length = 0;
+
+    for (let i = 0; i < 3; i++) {
+      const ball = r.sim.add({ x: -3.8, z: 13.1, vx: -10, vz: -10 });
+      run(r, 8);
+      r.sim.balls.splice(r.sim.balls.indexOf(ball), 1);
+    }
+    expect([r.step, r.chain, r.last]).toEqual([1, 1, 'chest']);
+    const before = r.score;
+    r.sim.add({ rail: crossing, wait: crossing.ride, i: 0, s: crossing.len });
+    const seen = run(r, 1);
+    expect(r.score - before).toBe((POINTS.goal + POINTS.step) * 2);
+    expect([r.chain, r.last]).toEqual([1, 'chest']);
+    expect(seen).toContainEqual({ type: 'gain', id: 'crossing', points: POINTS.goal * 2, chain: 1 });
+  });
+
+  it('chains different shots up to ×5, does not extend on repeat, pauses on rides, decays when free, and resets on serve', () => {
+    const lane = (x: number): PartDef => ({ kind: 'lane', p: [[x - 0.8, 7], [x + 0.8, 7]] });
+    const hole: PartDef = { kind: 'hole', at: [0, 11], r: 0.5, hold: 10, out: [0, 1], speed: 8 };
+    const r = start({ a: lane(-2), b: lane(2), h: hole, never: fixtures.never }, unlit, {}, 'classic');
+    shoot(r, 'a');
+    expect([r.chain, r.last, r.score]).toEqual([1, 'a', 2000]);
+    expect(r.window).toBeCloseTo(FILM.chain - (4 * 0.9) / 60, 6); // 4 updates tick after crossing `a`
+
+    run(r, 60);
+    const left = r.window;
+    shoot(r, 'a');
+    expect([r.chain, r.last, r.score]).toEqual([1, 'a', 4000]);
+    expect(r.window).toBeLessThan(left); // repeat pays ×1 and does not extend the window
+
+    const expected = [2, 3, 4, 5, 5];
+    let total = r.score;
+    ['b', 'a', 'b', 'a', 'b'].forEach((id, i) => {
+      shoot(r, id);
+      total += POINTS.lane * expected[i] * 2;
+      expect([r.chain, r.last, r.score]).toEqual([expected[i], id, total]);
+    });
+
+    // Window pauses while every ball is in a hole or on a rail.
+    r.sim.balls.length = 0;
+    const held = r.sim.add({ x: 0, z: 11, hole: r.sim.world.holes[0], wait: 10 });
+    const paused = r.window;
+    run(r, 300);
+    expect(r.window).toBe(paused);
+
+    // Window decays once a ball is free on the table.
+    held.hole = null;
+    held.z = 12;
+    run(r, 300);
+    expect(r.window).toBe(0);
+    shoot(r, 'a');
+    expect(r.chain).toBe(1);
+
+    // New ball resets chain state.
+    shoot(r, 'b');
+    expect(r.chain).toBe(2);
+    r.sim.balls.length = 0;
+    r.save = 0;
+    r.sim.add({ x: -0.4, z: 19 });
+    run(r, 120, true);
+    expect([r.chain, r.window, r.last]).toEqual([1, 0, '']);
+  });
+
+  it('counts a ride arrival in the chain when only a sliver of window remains', () => {
+    const ramp: PartDef = { kind: 'rail', mouth: [[-0.8, 9], [0.8, 9]], ride: 0.2, path: [[0, 0, 9], [0, 1, 8], [0, 0, 7]] };
+    const r = start({ ramp, never: fixtures.never }, unlit, {}, 'classic');
+    const rail = r.sim.world.byId.ramp.rail!;
+    r.chain = 2;
+    r.last = 'other';
+    r.window = 0.001;
+    r.sim.balls.length = 0;
+    r.sim.add({ rail, wait: rail.ride, i: 0, s: rail.len });
+    run(r, 1);
+    expect([r.chain, r.last, r.score]).toEqual([3, 'ramp', POINTS.rail * 3 * 2]);
+  });
+
+  it('scores meaningfully across 60 robot rounds on the five tables', () => {
+    const tables = ['treasure-island', 'twenty-thousand-leagues', 'eighty-days', 'odyssey', 'norse-myths'] as const;
+    const play = (name: (typeof tables)[number], level: LevelName, who: Player, seed: number) => {
+      const round = createRound(compile(TABLES[name], level), seed);
+      const act = createRobot(round.sim, PLAYERS[who], seed, round.wants);
+      for (let t = 0; !round.told && !round.over && t < 60 * 300; t++) {
+        act();
+        round.update();
+      }
+      return round.score;
+    };
+    const runAll = (level: LevelName, who: Player, seeds: number[]) => tables.flatMap((name) => seeds.map((seed) => play(name, level, who, seed)));
+    const median = (scores: number[]) => {
+      const sorted = [...scores].sort((a, b) => a - b);
+      const mid = sorted.length >> 1;
+      return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    };
+    const calmChild = runAll('calm', 'child', [1, 2, 3, 4, 5, 6, 7, 8]);
+    const classicChild = runAll('classic', 'child', [1, 2]);
+    const classicAdult = runAll('classic', 'adult', [1, 2, 3]);
+    const classicFan = runAll('classic', 'fan', [1, 2]);
+    const quickFan = runAll('quick', 'fan', [1, 2]);
+    const all = [...calmChild, ...classicChild, ...classicAdult, ...classicFan, ...quickFan];
+    expect(all).toHaveLength(85);
+    expect(Math.min(...all)).toBeGreaterThanOrEqual(5000);
+    const sum = (scores: number[]) => scores.reduce((a, b) => a + b, 0);
+    expect(sum(classicFan)).toBeGreaterThan(sum(classicChild));
+    expect(median(calmChild)).toBeGreaterThanOrEqual(90_000);
+    expect(median(calmChild)).toBeLessThanOrEqual(125_000);
+    expect(median(classicAdult)).toBeGreaterThanOrEqual(175_000);
+    expect(median(classicAdult)).toBeLessThanOrEqual(245_000);
+    expect(median(quickFan)).toBeGreaterThanOrEqual(220_000);
+    expect(median(quickFan)).toBeLessThanOrEqual(460_000);
+  }, 60_000);
 });
 
 it('nothing of the tests is in the game', () => {
