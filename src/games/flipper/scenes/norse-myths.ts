@@ -286,7 +286,7 @@ export function norseMyths(world: World): Scenery {
   const skies = Object.values(models(Object.fromEntries(SKIES.map((tones, n) => [`sky ${n}`, skyOf(tones)]))));
 
   return {
-    mood: MOODS[0], lamps: [near, fire], trail: hex('9fe8ff'), colors, covered: 9.5,
+    mood: MOODS[0], lamps: [near, fire], trail: hex('9fe8ff'), colors,
     moodAt: (view) => MOODS[Math.round(STEPS * hour(view))],
     parts: Object.keys(world.table.parts).concat('anvil', 'goat'),
     paddle: hammer,

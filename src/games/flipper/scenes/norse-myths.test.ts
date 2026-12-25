@@ -226,14 +226,14 @@ it('has its gate up whenever the ball of the bridge goes through it, and down th
 });
 
 it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {
-  const { over, places, wrong } = crossed(table, level, (x, z, since) => (since < 0.8 && x < -2.6 && z > 6.9 && z < 7.8) || (x < -1.3 && z > 9.2 && z < 10.4)); // the gate goes up before the ball, the hammer comes to it
+  const { over, places, wrong } = crossed(table, level, (x, z, since) => (since < 0.8 && x < -2.6 && z > 6.9 && z < 7.8) || (x < -1.3 && z > 9.2 && z < 10.4)); // the gate is up while the ball is there: next test; the hammer comes to it
   expect(over).toBe(false);
   expect(places).toBeGreaterThan(400);
   expect(wrong).toEqual([]);
 });
 
-it.each(DRAWN)('lets the ball be seen wherever it goes: nothing before it, or its picture nearer to the eye: %s', (level) => {
-  const { places, behind, lost } = hidden(table, level, 9.5, 20.2);
+it.each(DRAWN)('hides the ball behind what is before it, and never at the flippers: %s', (level) => {
+  const { places, behind, lost } = hidden(table, level);
   expect(places).toBeGreaterThan(1000);
   expect(behind, 'the bridge does pass over the lanes').toBeGreaterThan(5);
   expect(lost).toEqual([]);
@@ -258,6 +258,17 @@ it.each(DRAWN)('costs 38 calls at most in its worst pictures: a ball on the brid
 
 it('keeps the figures that were drawn by hand', () => {
   expect(Object.fromEntries(Object.entries(drawnByHand.NORSE).map(([name, shapes]) => [name, shapes.map(drawnByHand.coded).join(' ')]))).toEqual(FIGURES);
+});
+
+it('keeps the gate up over a ball that rolls on the floor under it', () => {
+  const { sim, view } = open();
+  const scene = openScene();
+  for (const z of [7.7, 7.5, 7.3, 7.1, 6.9]) {
+    sim.balls.length = 0;
+    sim.add({ x: -3.35, z });
+    view.before();
+    expect(placed(view, scene).gate[0][7] + 0.01, String(z)).toBeGreaterThan(0.72);
+  }
 });
 
 it('holds the gate of the bridge over the ball until it is through', () => {

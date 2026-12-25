@@ -27,10 +27,11 @@ export const fr = {
   isUnpinned: (game: string) => `${game} : épingle retirée.`,
 
   // Ages. A shelf, never a verdict: no word says that a game is for the small ones
-  age: 'Âge',
+  age: 'Jeux pour…',
   allAges: 'Tous les âges',
   allShort: 'Tous',
   teens: 'Ados',
+  adults: '15 ans et +', // one line beside « Tout voir » on the narrowest phone
   ages: (from: string, to?: string) => (to ? `De ${from} à ${to} ans` : `À partir de ${from} ans`),
   ageShown: (age: string, count: string) => `${age} : ${count}.`,
 
@@ -52,7 +53,7 @@ export const fr = {
 
   // What stays on the device
   kept: 'Tes choix restent sur cet appareil',
-  keptDetail: 'Les épingles, leur ordre, le tri et la date de la dernière partie de chaque jeu. Aucun score, aucun envoi.',
+  keptDetail: 'Les épingles, leur ordre, le tri, le choix « Jeux pour… » et la date de la dernière partie de chaque jeu. Aucun score, aucun envoi.',
   erase: 'Effacer mes choix',
   erased: 'Tes choix sont effacés de cet appareil.',
 };
@@ -82,10 +83,11 @@ export const en: Texts = {
   isPinned: (game) => `${game}: pinned.`,
   isUnpinned: (game) => `${game}: no longer pinned.`,
 
-  age: 'Age',
+  age: 'Games for…',
   allAges: 'All ages',
   allShort: 'All',
   teens: 'Teens',
+  adults: '15 and over',
   ages: (from, to) => (to ? `Ages ${from} to ${to}` : `Ages ${from} and up`),
   ageShown: (age, count) => `${age}: ${count}.`,
 
@@ -104,7 +106,7 @@ export const en: Texts = {
   showAll: 'Show all games',
 
   kept: 'Your choices stay on this device',
-  keptDetail: 'The pins, their order, the sort and the date of the last round of each game. No score, nothing sent.',
+  keptDetail: 'The pins, their order, the sort, the choice “Games for…” and the date of the last round of each game. No score, nothing sent.',
   erase: 'Erase my choices',
   erased: 'Your choices are erased from this device.',
 };

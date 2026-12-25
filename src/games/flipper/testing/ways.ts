@@ -48,18 +48,16 @@ export function crossed(table: Table, level: Level, turns = (_x: number, _z: num
   return { over: round.over, places: seen.size, wrong };
 }
 
-/** Places where the ball goes behind something, and those where its picture nearer to the eye does not help: it has one on a rail and before `covered`.
- * `out`: where a ball is lost already, behind those that wait on the apron. `low`: from the lowest camera of a wide screen, where `covered` is 5 further: there the edges in
- * front, past z = 19.7, cover the foot of a ball that waits on the spring or is lost; its middle and its top are seen. */
-export function hidden(table: Table, level: Level, covered: number, out = Infinity, low = false) {
+/** Places where the middle of the ball is behind something, and those of them that are at the flippers: there the player must see it. `low`: from the lowest camera of a wide screen. */
+export function hidden(table: Table, level: Level, low = false) {
   const { view, sim } = open(table);
   // As the camera of view3d.ts sees them: across, up, and one over the distance, that grows towards the eye.
   const [pitch, turned] = [((low ? 34 : 52) * Math.PI) / 180, 11];
   const lens = lensFor(low ? 0.46 : 0.66, 22, pitch);
-  const seen = (x: number, y: number, z: number, nearer = 0) => {
+  const seen = (x: number, y: number, z: number) => {
     const back = (z - turned) * Math.cos(pitch) + y * Math.sin(pitch);
     const near = 1 / (1 - lens * back);
-    return [x * near, (y * Math.cos(pitch) - (z - turned) * Math.sin(pitch)) * near, 1 / (1 / near - lens * nearer)];
+    return [x * near, (y * Math.cos(pitch) - (z - turned) * Math.sin(pitch)) * near, near];
   };
   const cells = new Map<string, number[][]>();
   for (const t of drawn(view, openScene(level))) {
@@ -82,14 +80,15 @@ export function hidden(table: Table, level: Level, covered: number, out = Infini
   for (const { part, pts } of sim.world.rails) if (!part.def.ride) for (const [x, y, z] of pts) places.push({ x, y: y + 0.3, z, rail: true });
   sim.balls.length = 0;
   roll(sim, 12_000, (i) => {
-    if (i % 6 === 0) for (const { x, z, r, rail, hole } of sim.balls) if (!rail && !hole && z < out) places.push({ x, y: r, z, rail: false });
+    if (i % 6 === 0) for (const { x, z, r, rail, hole } of sim.balls) if (!rail && !hole) places.push({ x, y: r, z, rail: false });
   });
   const lost: string[] = [];
   let count = 0;
   for (const { x, y, z, rail } of places) {
-    if (!behind(seen(x, y, z, 0.35))) continue; // 0.35: the front of the ball
+    // The point of the ball that is nearest to the eye.
+    if (!behind(seen(x, y + 0.35 * Math.sin(pitch), z + 0.35 * Math.cos(pitch)))) continue;
     count++;
-    if (!(rail || z < Math.min(covered + (low ? 5 : 0), 16.8)) || behind(seen(x, y, z, 6))) lost.push(`${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}${rail ? ' rail' : ''}`);
+    if (!rail && z > 16.4 && z < 19.6 && x < 4.2) lost.push(`${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}`);
   }
   return { places: places.length, behind: count, lost };
 }

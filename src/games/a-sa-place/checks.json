@@ -1,7 +1,7 @@
 {
   "round": {
-    "seconds": 35,
-    "from": "estimate: e2e/plays.unit.ts plays the script in 18 s at most; the opening of the page and a slower runner are added"
+    "seconds": 50,
+    "from": "measured: 46 s, the slowest of 12 green jobs of the CI on 2026-12-24"
   },
   "known": {
     "duplicate": "what the scene writes, the text or a short message, is also the status, which the page then keeps for the screen readers and does not show",

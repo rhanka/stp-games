@@ -12,7 +12,7 @@ is checked, and no game is ever hidden or closed. The bands are in `src/core/age
 
 ## The table
 
-For the owner to correct: each line is one line `ages` in `src/games/<id>/look.ts`. Three ages are stated by the scenario of the game. The others are judged on the
+For the owner to correct: each line is one line `ages` in `src/games/<id>/look.ts`. Five ages are stated by the scenario of the game. The others are judged on the
 rules, the texts, the options and the tone; none is measured with players. A good game with the tone of a story for small children is **not** given to teenagers: the
 last column says what is missing. "Level to begin with" is in the order of the bands: advice for whoever chooses, the page does not set it.
 
@@ -38,6 +38,7 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | La cueillette | 7-10 | Niveau 1 | Orders to read, few moves left | 11-14: the levels are hard enough, the orchard is not for them |
 | La gare a du retard | 13 and up | | Stated by its scenario: about 90 minutes, false leads, elimination | |
 | La nuit des lampions | 7-14 | Courte and Facile, Difficile | Signs to read, quick moves; "Difficile" and "Sans fin" are hard | 15: another hero, other enemies |
+| La station muette | 13 and up | | Stated by its scenario: about 40 minutes for its first chapter, objects to examine and codes to work out | |
 | Labyrinthe de lucioles | 7 and up | Facile | Four hunters with their own habits, three lives. From 11 years on, the look « Forêt de nuit » is proposed: a drone, an owl, a stag beetle, a bat and a snake | |
 | Les nénuphars | 7 and up | Facile, Moyen, Difficile | One rule: hop, then sink a pad. Then a plan: keeping room, and guessing where the other one goes. Three rules to read, no time limit; a round lasts about 20 turns | 3-6: a player who often sinks a pad at random wins 1 easy round in 4 |
 | La pyramide de treize | 7 and up | Facile, Moyen, Difficile | Sums up to 13, with the jack for 11 and the queen for 12; then the choice of the right pair | |
@@ -49,6 +50,7 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | Le mot mystère | 7 and up | Words of 8-10 ans, 11 ans et plus, Adultes | Spelling, with a clue to read. From 11 years the flower has no face, and the words are neutral | A look without a flower |
 | Le renard et les oies | 7 and up | Facile, Moyen, Difficile | One gesture for each side, then a plan: closing ranks, or finding the gap. Seven rules to read, no time limit. An easy round lasts 30 to 50 turns | |
 | Le remorqueur des comètes | 7-14 | Facile, Moyen | Thrust and drift to control, a sober look of space | 15: another tone in the texts |
+| Le théâtre des ombres | 7-14 | | Stated by its scenario, from 7: about 45 minutes, five walls of shadows to fill. The easy level is shorter, and no hint or mistake costs a minute there | 15: a plot with more false leads |
 | Les bassins | 7 and up | Facile, Moyen, Difficile | Counting and deduction, on 5 × 5 to 7 × 7 | |
 | Les bulles du lagon | 7-10 | Facile | Angles, many rules, no time limit | 11-14: "Difficile" is hard enough. Other characters |
 | Les caisses au quai | 7 and up | The first levels | Two crates at first, answers of 37 pushes at the end | |
@@ -101,10 +103,18 @@ in `7-10`, and its box says "10+". The age of a story has to be the one of its s
 
 ## What is kept
 
-Nothing. The choice lasts for the visit: it stays from a game to the first page, and a page that is loaded again shows all the ages. Keeping it needs a new field in the entry
-`stp-games.catalogue`, and is left for later, with the level of each age set for the player and one age for each player of a device.
+The band last touched, so that the site opens again with the same first shelf and the same look. It is in an entry of its own on the device, `stp-games.age`: `{ version: 1, band: "11-14" }`, written by
+`src/shell/keptAge.ts`. "Tous" removes it, and so does "Effacer mes choix". A damaged entry, another version or an unknown band shows all the games; the entry of a later version is never written over. Without storage, the choice lasts for the visit. A tab that
+is already open keeps its own choice until it is loaded again.
+
+- **It is a filter, not somebody's age.** The row is named "Jeux pour…", on the page and for a screen reader; no word says "your age". An account must never read it as the age that somebody has declared.
+- **It is never sent.** `src/shell/keptAge.test.ts` names the only files that read it, and refuses it in the ratings and in the other entries; `e2e/catalogue.spec.ts` looks for each band in every address, header and body, over a visit with a round and a rating.
+- **One choice for one device.** After a teenager, a small child finds the dark look and the shelf "Ados" first: no game is hidden, and "Tous" is one touch. A choice for each player belongs with the accounts.
+
+`src/start.ts` puts the look on the page and on the bar of the browser, and the first drawing waits for that script (`blocking="render"`, written by `src/shell/build/languages.ts`): the green room is not seen first. A browser that does not know
+this attribute can still show it for an instant. A page with a kept band also waits for the cards of all the games, as with any kept choice: its first shelf does not come in after the others.
 
 ## Parental control
 
-The age has no effect on the [educational mode](LEARNING_MODE.md) nor on the [time limits](TIME_LIMITS.md): neither reads it. A child who changes it gets another order of the games:
+The choice has no effect on the [educational mode](LEARNING_MODE.md) nor on the [time limits](TIME_LIMITS.md): neither reads it. A child who changes it gets another order of the games:
 no minute more, and no closed game open.

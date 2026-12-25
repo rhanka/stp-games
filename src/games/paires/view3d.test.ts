@@ -119,9 +119,14 @@ describe('the secret of the cards', () => {
   it('draws two different decks exactly alike, from every side, from the deal on', () => {
     const [one, other] = [create({}, 1), create({}, 2)];
     expect(deckOf(1, 12)).not.toEqual(deckOf(2, 12));
+    // Each table has numbers of its own for its shadows: what could tell something is when they are drawn again. One frame for each picture.
+    const last = new Map<PairesGame, number | undefined>();
     const picture = (game: PairesGame) => {
       const r3 = scene(game);
-      return JSON.stringify([r3.names, r3.shapes(), r3.look!.shadows]);
+      const { shadows } = r3.look!;
+      const drawnAgain = last.get(game) !== shadows;
+      last.set(game, shadows);
+      return JSON.stringify([r3.names, r3.shapes(), drawnAgain]);
     };
     for (let i = 0; i < 12; i++) {
       expect(picture(other)).toBe(picture(one));

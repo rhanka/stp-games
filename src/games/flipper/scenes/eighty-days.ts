@@ -563,7 +563,7 @@ export function eightyDays(world: World): Scenery {
   const skies = SKIES.map((tones, n) => model(`sky ${n}`, skyOf(tones)));
 
   return {
-    mood: MOODS[0], lamps: [quayLamp, nearLamp], trail: hex('ffd38a'), colors, covered: 12,
+    mood: MOODS[0], lamps: [quayLamp, nearLamp], trail: hex('ffd38a'), colors,
     moodAt: (view) => MOODS[Math.round(STEPS * way(view))],
     // Not the first two, the lanes: they have no shape.
     parts: ['gong', 'porter', ...Object.keys(world.table.parts).slice(2)],
@@ -740,7 +740,7 @@ export function eightyDays(world: World): Scenery {
 
       // The gong swings three times, in a ring of light.
       const struck = view.age('gong');
-      stand(r, show.gong, bell.x, 1.52, bell.z, bell.turn, -0.3 + 12 * RAD * left(struck, 1.4) * Math.cos(struck * 13.5), 0, 1.2, 0.5 * left(struck, 0.6));
+      stand(r, show.gong, bell.x, 1.52, bell.z, bell.turn, 12 * RAD * left(struck, 1.4) * Math.cos(struck * 13.5), 0, 1.2, 0.5 * left(struck, 0.6));
       if (struck < 0.6) r.halo(bell.x, 0.66, bell.z, 1.6 + 3 * (struck / 0.6), RING);
 
       const pushed = arch(view.age('porter') / 0.5);

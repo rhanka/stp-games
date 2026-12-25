@@ -19,7 +19,7 @@ const size = { width: 360, height: 592 };
 const same = (a: Color, b: Color) => a.every((part, i) => Math.abs(part - b[i]) < 1e-6);
 
 /** A moment of the story, with nothing on its way. */
-const moment = (more: Partial<FlatView> = {}): FlatView => ({ time: 1.7, pace: 1, ball: () => undefined, step: 0, since: 1e9, told: -1, carrier: 0, on: () => true, age: () => 1e9, left: () => 0, riding: () => undefined, wide: false, hit: () => 0, ...more });
+const moment = (more: Partial<FlatView> = {}): FlatView => ({ time: 1.7, pace: 1, ball: () => undefined, balls: [], step: 0, since: 1e9, told: -1, carrier: 0, on: () => true, age: () => 1e9, left: () => 0, riding: () => undefined, wide: false, hit: () => 0, ...more });
 interface Shape { points: number[]; color: Color }
 const shapesOf = (view: FlatView) => {
   const polys: Shape[] = [];

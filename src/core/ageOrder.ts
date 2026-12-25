@@ -7,11 +7,11 @@ import type { Age } from './ages';
  */
 export const AGE_ORDER: Partial<Record<Age, readonly string[]>> = {
   '11-14': [
-    'degringolade', 'gare-en-retard', 'theatre-des-ombres', 'flipper', 'echecs', 'poudre-d-escampette', 'avis-de-beau-temps', 'asteroides',
+    'degringolade', 'station-muette', 'gare-en-retard', 'theatre-des-ombres', 'flipper', 'echecs', 'poudre-d-escampette', 'avis-de-beau-temps', 'asteroides',
     'cascade', 'reversi', 'dames', 'demineur', 'cube', 'moulin', 'labyrinthe', 'quatre-cases-libres',
-    'solitaire', 'aligne-4', 'sudoku', 'bloc-qui-roule', 'mare', 'renard', 'les-toits-en-vue', 'mot-mystere',
+    'solitaire', 'aligne-4', 'sudoku', 'bloc-qui-roule', 'mare', 'renard', 'les-toits-en-vue',
     // Beyond the first 24, behind "Tout voir".
-    'dernier-pion', 'caisses-au-quai', 'pyramide-de-treize', 'les-collines', 'le-code-des-coquillages', 'tableau-cache', 'les-bassins', 'envahisseurs',
+    'mot-mystere', 'dernier-pion', 'caisses-au-quai', 'pyramide-de-treize', 'les-collines', 'le-code-des-coquillages', 'tableau-cache', 'les-bassins', 'envahisseurs',
     'serpent', 'un-chat-par-jardin', 'mahjong', 'sur-la-glace', 'balance-du-marche', 'chacun-sa-part',
   ],
 };

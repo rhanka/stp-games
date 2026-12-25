@@ -284,20 +284,20 @@ function rose(p: Painter) {
 // ---------------------------------------------------------------------------------------------------------------- island
 
 const CAVE = { x: 1.72, z: HILL.z + 1.18 } as const;
-/** Spy-glass Hill: rock, grass, palms, and the mouth of the cave. */
+/** Spy-glass Hill: rock, grass, palms, and the mouth of the cave. Its top is narrow: the wire goes all around it, and the ball touches no leaf. */
 function hill(w: Pen) {
   const { x, z } = HILL;
   const chance = dice(8);
   for (const [y, wide, high, lift, radius, seed, sides, amount, material, color] of [
-    [0, 1.27, 1.1, 0.2, 0.98, 21, 22, 0.1, 'stone', 'a3907a'], [0.75, 0.84, 1, 0.3, 0.92, 33, 18, 0.14, 'stone', '94866f'], [1.75, 0.86, 0.42, 0.35, 0.8, 44, 18, 0.16, 'leaf', '7f9c3c'],
+    [0, 1.27, 1.1, 0.2, 0.98, 21, 22, 0.1, 'stone', 'a3907a'], [0.75, 0.84, 1, 0.3, 0.92, 33, 18, 0.14, 'stone', '94866f'], [1.75, 0.58, 0.42, 0.35, 0.8, 44, 18, 0.16, 'leaf', '7f9c3c'],
   ] as const) {
     w.use(material, color, seed);
     w.at(x, y, z, () => w.scaled(wide, high, wide, () => w.lump(0, lift, 0, radius, seed, sides, amount)));
   }
   for (let i = 0; i < w.few(26); i++) {
-    const [a, d] = [chance(0, TURN), chance(0.6, 1.18)];
+    const [a, d] = [chance(0, TURN), chance(0.6, 1.1)];
     w.use('leaf', blend(hex('6f8f35'), hex('9db84a'), chance()), i);
-    w.at(x + Math.cos(a) * d, d > 0.95 ? chance(0.35, 0.8) : chance(0.95, 1.5), z + Math.sin(a) * d, () => w.scaled(1, 0.6, 1, () => w.lump(0, 0, 0, chance(0.08, 0.2), i + 60, 8, 0.3)));
+    w.at(x + Math.cos(a) * d, d > 0.95 ? chance(0.35, 0.8) : chance(0.95, 1.3), z + Math.sin(a) * d, () => w.scaled(1, 0.6, 1, () => w.lump(0, 0, 0, chance(0.08, 0.2), i + 60, 8, 0.3)));
   }
   palm(w, chance, x - 0.15, 2, z - 0.1, 1.6, 0.28, 0.6, 1);
   palm(w, chance, x + 0.32, 1.95, z + 0.05, 1.25, 0.3, -1.1, 0.9);
@@ -496,6 +496,8 @@ function scroll(w: Pen) {
   for (const s of [-1, 1]) w.at(0.12, 0.02, -0.02, () => w.box(0, 0, 0, 0.2, 0.045, 0.012, 0), 0, 0, (s * Math.PI) / 4);
 }
 
+/** The helm hangs over the left lane on its axle, high enough for the ball to roll under its handles. */
+const HELM = 1.24;
 function helm(w: Pen) {
   w.use('varnish', '8a4a26', 3);
   w.at(0, 0, 0, () => w.lathe(0, -0.04, 0, [[0.29, 0], [0.36, 0], [0.36, 0.08], [0.29, 0.08], [0.29, 0]], 20), 0, Math.PI / 2);
@@ -612,7 +614,7 @@ export function treasureIsland(world: World): Scenery {
   };
 
   return {
-    mood: SUNSET, lamps: [cave], covered: 13, trail: hex('ffa63a'), colors,
+    mood: SUNSET, lamps: [cave], trail: hex('ffa63a'), colors,
     parts: ['helm', 'plank', 'crossing', 'wire', 'stake1', 'stake2', 'stake3', 'stake4', 'cave', 'barrel1', 'barrel2', 'barrel3', 'pit', 'chest', 'goat'],
     floor: chart,
     still(w) {
@@ -637,7 +639,7 @@ export function treasureIsland(world: World): Scenery {
       w.use('stone', '9c8a74', 3);
       w.at(3.78, 0, 12.2, () => w.scaled(1.3, 0.7, 0.85, () => w.lump(0, 0.1, 0, 0.55, 5, 12, 0.18)), 0.86);
       w.use('brass', BRASS, 1);
-      w.rod([-4.97, 0.62, 6.4], [-4.03, 0.62, 6.4], 0.026);
+      w.rod([-4.97, HELM, 6.4], [-4.03, HELM, 6.4], 0.026);
       w.use('varnish', '6b3f28', 1);
       w.cylinder(3.2, 0.45, 7.3, 0.065, 0.2);
     },
@@ -807,8 +809,7 @@ export function treasureIsland(world: World): Scenery {
       }
 
       r.push();
-      r.translate(-4.5, 0.62, 6.4);
-      r.rotateX(-0.35);
+      r.translate(-4.5, HELM, 6.4);
       r.rotateZ(TURN * view.turns('helm'));
       show.helm(r);
       r.pop();
