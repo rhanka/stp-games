@@ -95,7 +95,7 @@ export function slide(out: Float32Array, from: Mat4, to: Mat4): boolean {
   return true;
 }
 
-const LAY_VERTEX = `#version 300 es
+export const LAY_VERTEX = `#version 300 es
 uniform vec4 last; // of each picture: scale, then shift
 uniform vec4 next;
 out vec2 vLast;
@@ -107,7 +107,7 @@ void main() {
   gl_Position = vec4(at * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-const LAY_FRAGMENT = `#version 300 es
+export const LAY_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 vLast;

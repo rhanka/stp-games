@@ -444,6 +444,7 @@ export function odyssey(world: World): Scenery {
   return {
     mood: MOODS[0], lamps: [fire, near], trail: hex('ffe0a0'), colors,
     moodAt: (view) => MOODS[Math.round(STEPS * hour(view))],
+    open: ['shore'],
     parts: ['bag', 'dog', ...Object.keys(world.table.parts).slice(2)],
     floor: vase,
     shoulders(w) {
