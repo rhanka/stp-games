@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../../core/random';
 import { createRecordingRenderer, STEP } from '../../../core/testing';
 import { INSTANCE_FLOATS } from '../../../gl3d/scene';
+import { CLEAR } from '../order3d';
 import { compile } from '../physics';
 import { ORIGIN, UNIT } from '../place';
 import { createRound } from '../rules';
@@ -153,9 +154,9 @@ describe.each(NAMES)('%s', (name) => {
       return scene.batches.flatMap(({ shape, data, count, model }) => (model || shape !== 'shadow' ? [] : Array.from({ length: count }, (_, n) => {
         const m = data.subarray(n * INSTANCE_FLOATS, (n + 1) * INSTANCE_FLOATS);
         const [x, y, z] = [m[3], m[7], m[11]];
-        // As DISC_VERTEX does: a light turned to the eye comes nearer along the ray of the eye, by its size.
+        // As DISC_VERTEX does: a light turned to the eye comes nearer along the ray of the eye, by its size and no more than CLEAR.
         const ray = [0, 1, 2].map((i) => p[11] * (v[i] * x + v[4 + i] * y + v[8 + i] * z + v[12 + i]) + (i === 2 ? p[15] : 0));
-        const nearer = m[23] > 1.5 ? m[12] / Math.hypot(...ray) : 0;
+        const nearer = m[23] > 1.5 ? Math.min(m[12], CLEAR) / Math.hypot(...ray) : 0;
         const [mx, my, mz] = [0, 4, 8].map((k) => nearer * (v[k] * ray[0] + v[k + 1] * ray[1] + v[k + 2] * ray[2]));
         return [x + mx, y + my, z + mz, m[12]].map((k) => +k.toFixed(4));
       })));

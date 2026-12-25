@@ -56,6 +56,8 @@ export interface Scenery {
   shine?(view: TableView): number;
   /** Under water, the ball leaves bubbles. */
   readonly bubbles?: boolean;
+  /** The rails of open wire: the light passes, and the shadow of the ball falls under them. All the others keep it. */
+  readonly open?: readonly string[];
   readonly lamps: readonly Lamp[];
   readonly trail: Color;
   readonly colors: Colors;

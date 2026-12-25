@@ -28,6 +28,8 @@ export function followHash() {
     route.value = next;
   };
   read();
+  // A visit that begins on a game, by a link or a page loaded again: a second tap must not leave it. The catalogue takes the place of nothing.
+  if (route.peek().page === 'game') settle();
   window.addEventListener('hashchange', () => {
     read();
     // A second tap on the link would open what the new page has at the same place, such as a card of the catalogue.

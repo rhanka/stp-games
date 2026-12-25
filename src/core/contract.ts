@@ -32,10 +32,10 @@ export type InputEvent =
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
 /** Every sound doubles something visible: nothing is told by the sound alone. */
-export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step' | 'pop' | 'warn' | 'dive' | 'splash' | 'whistle' | 'bell' | 'gust' | 'low' | 'middle' | 'high' | 'thud' | 'spring' | 'crank' | 'creak' | 'puff';
+export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step' | 'pop' | 'warn' | 'dive' | 'splash' | 'whistle' | 'bell' | 'gust' | 'low' | 'middle' | 'high' | 'thud' | 'spring' | 'crank' | 'creak' | 'puff' | 'rubber' | 'wood' | 'brass' | 'glass';
 
-/** Sounds that last as long as what makes them: a motor, tyres that slide, the wind, the rain, the sea. */
-export type HeldSound = 'motor' | 'tyres' | 'wind' | 'rain' | 'waves';
+/** Sounds that last as long as what makes them: a motor, tyres that slide, the wind, the rain, the sea, a ball of steel on wood, on a rail of metal and under water. */
+export type HeldSound = 'motor' | 'tyres' | 'wind' | 'rain' | 'waves' | 'rolling' | 'rail' | 'seabed';
 
 /** What a game asks for on a screen held flat. docs/WIDE_SCREENS.md */
 export interface WideBox {
@@ -109,7 +109,7 @@ export interface GameContext {
   prepared?: string;                // position to start from: a tutorial, a round to resume, the picture of the catalogue
   progress?: string;                // what the game kept from earlier rounds; '' the first time
   did?(action: string): void;       // tutorial only: names what the player has just achieved
-  sound?(effect: SoundEffect, after?: number, note?: number): void; // plays a sound with what has just become visible, or `after` seconds later; `note`: a step of a scale, from 0 to 10
+  sound?(effect: SoundEffect, after?: number, note?: number, force?: number): void; // plays a sound with what has just become visible, or `after` seconds later; `note`: a step of a scale, from 0 to 10; `force`: how hard a thing is hit, from 0 to 1, its whole level without it
   hold?(sound: HeldSound, level: number, rate?: number): void; // to call in each `update`: how loud it is now, from 0 to 1, and its pitch, 1 as made. It dies away by itself once the calls stop
   beat?(): MusicBeat | null;        // for a drawing only: null when no music is heard (off, not started, refused by the browser, paused). No rule may read it
 }
@@ -159,6 +159,9 @@ export interface Chapter { readonly name: string; readonly count: string }
 /** `act` runs what a control of the panel does, as an input of the game: only during the round. */
 export interface PanelProps { act(run: () => void): void }
 
+/** An outline in 64 x 84, filled with `light` and lined with `shade`, both #rrggbb. */
+export interface PlayerToken { readonly path: string; readonly light: string; readonly shade: string }
+
 export interface GameInstance {
   status: ReadonlySignal<string>;           // French, shown and announced (aria-live)
   score: ReadonlySignal<number | null>;
@@ -183,6 +186,7 @@ export interface GameInstance {
   view?: GameView;                          // only for a view that changes inside the round
   turn?: ReadonlySignal<0 | 1>;             // who plays, for two players in turn: 0 is the side that starts. Shown by the shell
   robot?: 0 | 1;                            // the one of the two that the computer plays, if any
+  tokens?: readonly [PlayerToken, PlayerToken]; // the two of `turn` as this look draws them, in the place of the pawns of the site
   saves?: ReadonlySignal<string>;           // the round, in the format of `ctx.prepared`; '' until there is something to keep. The shell keeps the latest one on the device
   progress?: ReadonlySignal<string>;        // what outlives the round, 2 kB at most. The shell keeps it until the player erases it
   panel?: ComponentType<PanelProps>;        // texts and controls over the scene, or under it on an upright screen. Only src/narrative/ gives one

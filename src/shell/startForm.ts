@@ -4,14 +4,25 @@ import type { GameMeta } from '../core/contract';
 import { isLook, resolveOptions } from '../core/options';
 import { failed3D } from './openView';
 import { texts } from './pageTexts';
+import type { SavedStore } from './saved';
 import { views } from './viewStore';
 
 /** The looks that the player chose for each game, in memory only: they last for the visit. */
 const looks = new Map<string, Readonly<Record<string, string>>>();
 
+/** 3D that fails during a round counts for this visit (`failed3D`), and for that round when it is kept. The usual view of the player stays: at another visit, a new round tries 3D again. */
+export function followFailure({ id, options }: GameMeta, store: Pick<SavedStore, 'keepView'>): (() => void) | undefined {
+  if (!options?.some((option) => option.id === 'vue' && option.choices.some(({ value }) => value === '2d'))) return undefined;
+  let had = failed3D.peek();
+  return failed3D.subscribe((has) => {
+    if (has && !had) store.keepView(id, '2d');
+    had = has;
+  });
+}
+
 /** The options shown before a round, with the view last chosen for this game on this device. The view is 2D once 3D has failed on this device, until the player chooses 3D again. `age`: the band chosen for the visit, whose looks come first, until the player chooses one. `kept`: the options of the kept round, whose look is the one shown. */
 export function createStartForm(meta: GameMeta, age?: Age, kept?: Readonly<Record<string, string>>) {
-  /** The looks chosen on this page: the player sees the kept round while choosing. */
+  /** The looks and the view chosen on this page: the player sees the kept round while choosing. */
   let here: Readonly<Record<string, string>> = {};
   /** The looks of a kept round: the one chosen on this page, or earlier in the visit when the round has a look, or its own by its name of today. A round of a version without looks has the first one. */
   const lookOf = (own: Readonly<Record<string, string>>) => {
@@ -27,15 +38,16 @@ export function createStartForm(meta: GameMeta, age?: Age, kept?: Readonly<Recor
       failed3D.value && options.value.vue === '2d'
         ? texts.failed3D
         : null),
-    /** The options of a kept round, with its look as the form shows it. */
+    /** The options of a kept round, with its look as the form shows it, and its own view unless the player has chosen one on this page. */
     ofKept(own: Readonly<Record<string, string>>): Record<string, string> {
-      return { ...options.value, ...own, ...lookOf(own) };
+      return { ...options.value, ...own, ...lookOf(own), ...(own.vue && { vue: failed3D.value ? '2d' : here.vue ?? own.vue }) };
     },
     choose(id: string, value: string) {
       batch(() => {
         if (id === 'vue') {
           if (value === '3d') failed3D.value = false;
           views.choose(meta.id, value);
+          here = { ...here, vue: value };
         }
         if (meta.options?.some((option) => option.id === id && isLook(option))) {
           here = { ...here, [id]: value };

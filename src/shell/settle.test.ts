@@ -5,6 +5,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameModule, Outcome } from '../core/contract';
 import type { Session } from '../core/session';
+import type { Voice } from '../voice/voice';
 import { activate, all, installPage, one, page, send, submit, tap } from './testPage';
 
 let shown: Session;
@@ -15,18 +16,22 @@ vi.mock('./GameCanvas', () => ({
   },
 }));
 /** The page of a game loads it first. */
-vi.mock('./games', () => ({ loadGame: async ({ meta }: { meta: { id: string } }) => module(meta.id), loadPart: vi.fn(), hasPart: () => true }));
+let coming = Promise.resolve();
+vi.mock('./games', () => ({ loadGame: async ({ meta }: { meta: { id: string } }) => coming.then(() => module(meta.id)), loadPart: vi.fn(), hasPart: () => true }));
 
 installPage();
-const { SETTLE_MS } = await import('./settle');
+const { SETTLE_MS, settle } = await import('./settle');
 const { GamePage } = await import('./GamePage');
 const { App } = await import('./App');
 const { followHash } = await import('./router');
+const { settings } = await import('./sound/settings');
 const { fr } = await import('./ratings/texts');
 await (await import('./loadRest')).loadRest(); // the page has asked for it early
 
+/** A game whose name begins with "speaking" has sounds and a voice. */
 const module = (id: string): GameModule => ({
-  meta: { id, title: 'Démo', summary: 'Un résumé.', learning: 'Un savoir.', rules: ['Une règle.'], players: 1, view: { width: 1, height: 1 } },
+  ...(id.startsWith('speaking') && { voice: { create: () => ({ dispose: () => {} }) as unknown as Voice, start: { fr: ['Un.'], en: ['One.'] } } }),
+  meta: { ...(id.startsWith('speaking') && { look: { effects: true as const } }), id, title: 'Démo', summary: 'Un résumé.', learning: 'Un savoir.', rules: ['Une règle.'], players: 1, view: { width: 1, height: 1 } },
   create() {
     const outcome = signal<Outcome | null>(null);
     return {
@@ -114,6 +119,11 @@ it('guards the pause panel, then the start screen that follows it', async () => 
   await wait(SETTLE_MS + 50);
   await press('Quitter la partie');
   expect(phase()).toBe('idle');
+  // This link was not there during the round.
+  const left = vi.fn();
+  one('a', 'Tous les jeux').addEventListener('click', left);
+  await act(() => tap(one('a', 'Tous les jeux')));
+  expect(left).not.toHaveBeenCalled();
   await press('Comment jouer');
   expect(one('h1').textContent).toBe('Démo');
   await wait(SETTLE_MS + 50);
@@ -225,11 +235,12 @@ it('answers at once on a page restored from the cache of the browser', () => wit
   expect(phase()).toBe('playing');
 }));
 
+const go = (hash: string) => act(() => {
+  location.hash = hash;
+  window.dispatchEvent(new Event('hashchange'));
+});
+
 it('does not open a card of the catalogue with a second tap on "Tous les jeux"', async () => {
-  const go = (hash: string) => act(() => {
-    location.hash = hash;
-    window.dispatchEvent(new Event('hashchange'));
-  });
   const games = [module('demo')];
   Object.assign(window, { scrollTo: () => {} });
   followHash();
@@ -259,3 +270,85 @@ it('does not open a card of the catalogue with a second tap on "Tous les jeux"',
   await act(() => tap(card));
   expect(opened).toHaveBeenCalledTimes(1);
 });
+
+/** Taps on "Tous les jeux", and says whether it answers. */
+async function leaves() {
+  const left = vi.fn();
+  const link = one('a', 'Tous les jeux');
+  link.addEventListener('click', left);
+  await act(() => tap(link));
+  link.removeEventListener('click', left);
+  return left.mock.calls.length === 1;
+}
+
+/** The page of a game from its box: its code comes long after the page. What follows is done just after the game opens. */
+async function openLate(id: string, atFirst = async () => {}) {
+  let come = () => {};
+  coming = new Promise((resolve) => { come = resolve; });
+  Object.assign(window, { scrollTo: () => {} });
+  followHash();
+  await show(h(App, { games: [module(id)] }));
+  await go(`#/jeu/${id}`);
+  await atFirst();
+  await wait(2000);
+  expect(all('form')).toHaveLength(0);
+  await act(async () => { come(); });
+  for (let turn = 0; turn < 10 && all('form').length === 0; turn++) await wait(10);
+  expect(all('form')).toHaveLength(1);
+}
+
+it('answers on what was there while the game opens under the finger, and on nothing that comes with it', async () => {
+  await openLate('slow', async () => { expect(await leaves(), 'a second tap on the box').toBe(false); });
+  await press('Comment jouer');
+  expect(one('h1').textContent).toBe('Démo');
+  const pin = button('Épingler');
+  await act(() => tap(pin));
+  expect(pin.getAttribute('aria-pressed')).toBe('true');
+  expect(await leaves()).toBe(true);
+  await go('#/');
+});
+
+it('answers on the sound while the game opens, but not when the game turns that button round', async () => {
+  await openLate('speaking');
+  await press('Couper le son');
+  expect(settings.state.value.muted).toBe(true);
+  settings.toggleAll();
+  await go('#/');
+
+  // The voice alone: the page does not know yet that this game speaks, and offers the sound. Then the same button would take the voice away.
+  settings.toggle('music');
+  settings.toggle('effects');
+  const voiceAlone = { muted: false, music: false, effects: false, voice: true };
+  expect(settings.state.value).toEqual(voiceAlone);
+  await openLate('speaking-too', async () => { expect(button('Remettre le son')).toBeDefined(); });
+  await press('Couper le son');
+  expect(settings.state.value).toEqual(voiceAlone);
+  await wait(SETTLE_MS + 50);
+  await press('Couper le son');
+  expect(settings.state.value).toEqual({ ...voiceAlone, muted: true });
+  await go('#/');
+});
+
+it('holds "Tous les jeux" back at first when the visit begins on a game', async () => {
+  coming = new Promise(() => {});
+  Object.assign(window, { scrollTo: () => {} });
+  location.hash = '#/jeu/direct';
+  followHash();
+  await show(h(App, { games: [module('direct')] }));
+  expect(await leaves()).toBe(false);
+  await wait(SETTLE_MS + 50);
+  expect(await leaves()).toBe(true);
+  await go('#/');
+});
+
+it('counts a page from its first image, even when its first screen has left before', () => withSlowFrames(async (showFrame) => {
+  await show(h('a', { class: 'stays' }, 'Tous les jeux'));
+  settle();
+  settle(true)(); // the game loads, then waits for the player, before the first frame
+  settle(true);
+  await wait(1000); // a slow device
+  await showFrame();
+  expect(await leaves()).toBe(false);
+  await wait(SETTLE_MS + 50);
+  expect(await leaves()).toBe(true);
+}));

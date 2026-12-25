@@ -149,7 +149,7 @@ describe('the longest column under the lamp', () => {
         return { x: point[0], y: point[1] };
       };
       const middle = seenAt(game, { pile, index: 0 }).x;
-      const column = boards.filter((board) => Math.abs(seen(board, 0, 0.5).x - middle) < CARD.width / 2).filter(({ position }) => position[2] > boards.reduce((least, { position: [, , z] }) => Math.min(least, z), Infinity) - 1).sort((a, b) => a.position[2] - b.position[2]);
+      const column = boards.filter((board) => Math.abs(seen(board, 0, 0.5).x - middle) < CARD.width / 2).sort((a, b) => a.position[2] - b.position[2]);
       const last = game.state.piles[pile].length - 1;
       expect(column).toHaveLength(last + 1);
       const found = ({ x, y }: { x: number; y: number }, down = 0) => game.solid.touch(x, y + down);
@@ -163,18 +163,18 @@ describe('the longest column under the lamp', () => {
         }
       });
       // Beside the last card, and before it, there is only the cloth.
-      for (const [right, far] of [[-0.515, 0], [0.515, 0], [0, -0.52]]) expect(found(seen(column[last], right, far)), `${right} ${far}`).not.toMatchObject({ pile, index: last });
+      for (const [right, far] of [[-0.515, 0], [0.515, 0], [0, -0.52]]) expect(found(seen(column[last], right, far)), `${right} ${far}`).not.toHaveProperty('pile');
       for (const right of [-0.49, 0.49]) expect(found(seen(column[last], right, 0)), `${right}`).toEqual({ pile, index: last });
     }
   });
 });
 
-it('says that the fox wakes up only where there is one', () => {
+it('says that the fox wakes up only where every view has one', () => {
   const suits = [0, 1, 2, 3].map((suit) => Array.from({ length: 13 }, (_, i) => cardOf(suit as 0, i + 1)));
   const piles = emptyPiles();
   suits.forEach((cards, suit) => { piles[FIRST_FAMILY + suit] = suit === 3 ? cards.slice(0, 12) : cards; });
   piles[FIRST_COLUMN] = [suits[3][12]];
-  for (const [vue, isFlat, said] of [['3d', false, texts.won], ['lampe', false, texts.real.won], ['lampe', true, texts.won]] as const) {
+  for (const [vue, isFlat, said] of [['3d', false, texts.won], ['lampe', false, texts.real.won], ['lampe', true, texts.real.won]] as const) {
     const game = opened(piles, vue);
     if (isFlat) game.view!.show('2d');
     advance(game, 3);

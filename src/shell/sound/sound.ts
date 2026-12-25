@@ -75,6 +75,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
   let lowered = false; // a voice of the page speaks
   let excuse: ReturnType<typeof setTimeout> | undefined; // runs for a short time after that voice
   let going = false; // a round is being played
+  let lasting = false; // it has asked for a sound that lasts, which goes on for a moment by itself
   let awake = false; // the player has asked for the sound, and nothing has stopped it since
   let running = false; // the context has started since then
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -204,6 +205,12 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     excuse = undefined;
   };
 
+  /** A round is left: its music goes, and also, without music, what lasts. */
+  const quit = () => {
+    if (round?.opened || lasting) engine?.close();
+    lasting = false;
+  };
+
   const setVolumes = (now: SoundSettings) => {
     const part = lowered ? UNDER : 1;
     engine?.setVolumes(hearsMusic(now) ? LEVELS.music * part : 0, hearsEffects(now) ? LEVELS.effects * part : 0);
@@ -221,7 +228,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
 
   return {
     open(world, onCut) {
-      if (round?.opened) engine?.close();
+      quit();
       round = { world, onCut, opened: false };
       tension = 0;
       pulse = null;
@@ -247,7 +254,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
       silence(false);
     },
     finish(result) {
-      going = false;
+      going = lasting = false; // its end takes them away
       forgive();
       round = null;
       if (!awake) return;
@@ -257,15 +264,18 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     close() {
       going = false;
       forgive();
-      if (round?.opened) engine?.close();
+      quit();
       round = null;
       if (awake) sleep(AFTER.leaving);
     },
-    effect(name, after, note) {
-      if (going && running && hearsEffects(settings.state.peek())) engine?.effect(name, after, note);
+    effect(name, after, note, force) {
+      if (going && running && hearsEffects(settings.state.peek())) engine?.effect(name, after, note, force);
     },
     hold(name, level, rate) {
-      if (going && running && hearsEffects(settings.state.peek())) engine?.hold(name, level, rate);
+      if (going && running && hearsEffects(settings.state.peek())) {
+        lasting = true;
+        engine?.hold(name, level, rate);
+      }
     },
     lower(on) {
       if (lowered === on) return;

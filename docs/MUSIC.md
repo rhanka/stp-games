@@ -9,7 +9,7 @@ the engine is loaded apart when a round starts with some sound on, then the one 
 | `score.ts`, `notes.ts` | The score format: texts to notes |
 | `player.ts` | Plays a world beat by beat, and follows the game |
 | `synthesis.ts`, `random.ts`, `instruments.ts`, `effects.ts` | The samples of the notes and of the effects |
-| `held.ts` | The samples of the sounds that last: a motor, tyres that slide, wind, rain, waves |
+| `held.ts` | The samples of the sounds that last: a motor, tyres that slide, wind, rain, waves, a ball of steel on wood, on a rail of metal and under water |
 | `engine.ts`, `samples.ts` | The whole of it, for the effects and the worlds that it is given: a world, its tension, pause, end, effects |
 | `door.ts` | The engine with the effects and the worlds of this site, for the shell. It says which files are those of the package of the design system: to change one, change the package first |
 | `mixer.ts` | Volumes, compressor, ceiling, fades that leave nothing behind |
@@ -29,12 +29,12 @@ A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game t
 - `tension`, in the `GameInstance`, is a signal from 0 to 1. The music adds instruments as it rises, and the lively worlds go a little
   faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut and, for some seconds, its giant. It can also come down again. Without it, the music varies by itself.
 - `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`, `pop`, `warn`, `dive`, `splash`, `whistle`,
-  `bell`, `gust`, `low`, `middle`, `high`, `thud`, `spring`, `crank`, `creak`, `puff`. A second argument
+  `bell`, `gust`, `low`, `middle`, `high`, `thud`, `spring`, `crank`, `creak`, `puff`, `rubber`, `wood`, `brass`, `glass`. A second argument
   gives the seconds to wait, for a piece that is still on its way. A third one, `note`, plays the effect higher, for something that goes up step by step:
   from 0, its usual note, to 10, two octaves over it, on a scale of five notes in the key of the music. A number outside is brought back to the nearest end. Without
-  it nothing changes. Every effect doubles something visible: nothing is told by the sound alone.
+  it nothing changes. A fourth one, `force`, says how hard a thing is hit, from 0, a touch, 18 dB lower, to 1; without it, or when it is no number, the effect has its whole level. Every effect doubles something visible: nothing is told by the sound alone.
   In the first half second of the engine, an effect that is not made yet is left out: making it would hold the frame that asks for it.
-- `ctx.hold?.('motor', level, rate)` keeps up a sound that lasts, `motor`, `tyres`, `wind`, `rain` or `waves`: say in each `update` how loud it is, from 0 to 1, and its pitch, 1 as made. There is nothing
+- `ctx.hold?.('motor', level, rate)` keeps up a sound that lasts, `motor`, `tyres`, `wind`, `rain`, `waves`, `rolling`, `rail` or `seabed`: say in each `update` how loud it is, from 0 to 1, and its pitch, 1 as made. There is nothing
   to stop: without news for a third of a second it dies away, and a pause, a hidden page or the end of the round ends it. It has the volume of the effects. The samples are made when a game first asks.
   A sound that is heard for minutes stays far under the music (`held.test.ts`), moves with what is seen, and goes back when nothing changes: the motor of Gomme brûlée is loud only while the machine pulls.
 
@@ -94,7 +94,9 @@ silent: a rocket, a rail, a light of the maze, the other karts, the end of a cha
 | `pickup` | Two rising notes | A success: a pair, a card in its family, a right answer, a lantern |
 | `error` | Two low, round notes | Not there, or not now; in a game of action, something is lost |
 | `flip` | A dull knock, the softest | A flipper, a paddle |
-| `bump` | A note that changes each time | A bumper, a brick, a comet that cracks |
+| `bump` | A note that changes each time | A brick, a comet that cracks |
+| `rubber`, `wood` | A dull bounce, a hard knock, a little higher or lower each time | The ball of steel meets a sling or a flipper; a wall, a target, a barrel (pinball) |
+| `brass`, `glass` | A small bell, a thin high note, which change each time in the key of the music | A bumper; a jellyfish, a lantern, a giant of ice (pinball) |
 | `step` | Three rising notes | A stage is reached |
 | `pop` | A drop of water that ends on a note, which changes each time | Something light goes away: a bubble, fruits, a ship |
 | `warn` | The same note twice, in the middle | A danger that can be seen comes near |

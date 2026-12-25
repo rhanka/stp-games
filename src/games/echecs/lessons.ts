@@ -1,6 +1,6 @@
 /** The path of the chess school: five lessons, on positions of our own. lessons.test.ts checks each one with the rules, and lists every answer. */
 import type { Goal } from './facts';
-import { lessonNames } from './texts';
+import { lessonNames } from './sentences';
 
 export type LessonId = keyof typeof lessonNames;
 export const LESSON_IDS = Object.keys(lessonNames) as LessonId[];

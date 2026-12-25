@@ -125,6 +125,44 @@ export const EFFECTS: Readonly<Record<EffectName, Effect>> = {
       addRoom(out, 0.2, 0.6);
     }),
   },
+  // A ball of steel against what it meets: four matters, each one a little higher or lower every time.
+  rubber: {
+    level: 0.3,
+    steps: [0, -1.4, 0.8, -0.6, 1.6, -2.1, 0.4],
+    make: sound(0.14, (out) => {
+      addGlide(out, 290, 165, 0.02, 1, 0.12);
+      addNoise(out, { level: 0.35, decay: 0.025, low: 300, high: 1600 });
+    }),
+  },
+  wood: {
+    level: 0.24,
+    steps: [0, 1.3, -1.1, 0.6, -2, 1.9, -0.5],
+    make: sound(0.12, (out) => {
+      knock(out, 470, 1);
+      addPartials(out, [{ frequency: 3150, level: 0.2, decay: 0.03 }]);
+    }),
+  },
+  // The two that ring follow the key of the music, like `bump`.
+  brass: {
+    level: 0.26,
+    tuned: true,
+    steps: [0, 4, 2, 7, 4, 9, 7, 2],
+    make: sound(0.6, (out) => {
+      chime(out, 72, 1, 0.5);
+      addPartials(out, [{ frequency: frequencyOf(72) * 5.4, level: 0.16, decay: 0.09 }]);
+      addNoise(out, { level: 0.2, decay: 0.015, low: 1500, high: 6000 });
+    }),
+  },
+  glass: {
+    level: 0.2,
+    tuned: true,
+    steps: [0, 7, 4, 2, 9, 4, 7, 2],
+    make: sound(0.4, (out) => {
+      chime(out, 84, 1, 0.3);
+      addPartials(out, [{ frequency: frequencyOf(84) * 4.2, level: 0.22, decay: 0.05 }]);
+      addNoise(out, { level: 0.2, decay: 0.01, low: 3000, high: 8000 });
+    }),
+  },
   // Something heavy comes down on its springs.
   thud: {
     level: 0.4,

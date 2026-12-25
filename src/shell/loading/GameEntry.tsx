@@ -32,7 +32,7 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
   asked.current ||= had && opening.phase === 'open';
 
   // What the button does changes under the finger: to download, then to stop. The start screen has its own guard.
-  useSettle(shown === 'open' ? null : shown);
+  useSettle(shown === 'open' ? null : shown, true);
 
   // The connection can come back, and the game open, after the player has asked for a reload.
   // Before the game is drawn, so that nothing it asks for is cut.

@@ -1,5 +1,6 @@
 /** The ball is a mirror of steel: a piece of shader that this game adds to those of the 3D part, for its balls alone. */
 import { FluidRenderer } from '../../gl3d/fluid';
+import { ordered } from './order3d';
 
 /** The colour of the ball. */
 export const BALL = 'c4cad4';
@@ -115,6 +116,6 @@ export const mirrored = (shader: string) => shader
 
 export class SteelRenderer extends FluidRenderer {
   protected override link(vertex: string, fragment: string) {
-    return super.link(mirrored(vertex), mirrored(fragment));
+    return super.link(ordered(mirrored(vertex)), ordered(mirrored(fragment)));
   }
 }

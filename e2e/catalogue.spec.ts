@@ -203,7 +203,7 @@ test.describe('catalogue on a phone', () => {
     await expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(new URL(page.url()).hash).toBe('');
     await page.goto('./#/jeu/briques');
-    await expect(page.getByRole('heading', { level: 1, name: 'Briques du jardin' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Jouer', exact: true })).toBeVisible(); // the title is there before the game
     await settled(page);
     await pin(page, 'Briques du jardin').tap();
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
@@ -226,6 +226,46 @@ test.describe('catalogue on a phone', () => {
 
 test.describe('without a worker', () => {
   test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+
+  for (const [width, height] of [[360, 640], [568, 320], [740, 360]]) {
+    test(`the bar of a game stays in its place and answers while the game opens, ${width} x ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      let come = () => {};
+      const held = new Promise<void>((resolve) => { come = resolve; });
+      await page.route(/\/briques-[\w-]+\.js$/, async (route) => {
+        await held;
+        await route.continue();
+      });
+      const places = () => page.locator('.g-bar > :is(a, button)').evaluateAll((all) => all.map((one) => {
+        const { left, top } = one.getBoundingClientRect();
+        return [Math.round(left), Math.round(top)];
+      }));
+      await page.goto('./#/jeu/briques');
+      await expect(page.locator('.loading')).toBeVisible();
+      await settled(page);
+      const before = await places();
+      expect(before, 'the link, the sound and the pin').toHaveLength(3);
+      // Two presses in the very moment when the game opens, whatever the speed of the machine: the new button of the rules refuses its own, so the guard is there, and the pin answers.
+      await page.evaluate(() => {
+        const press = (button: Element) => {
+          for (const type of ['pointerdown', 'pointerup', 'click']) button.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, detail: 1, pointerId: 9 }));
+        };
+        new MutationObserver((_, observer) => {
+          const rules = document.querySelector('.g-start form .g-bar > button:last-child');
+          if (!rules) return;
+          observer.disconnect();
+          press(rules);
+          press(document.querySelector('.g-bar > .pin-wide')!);
+        }).observe(document, { childList: true, subtree: true });
+      });
+      come();
+      await expect(page.getByRole('button', { name: 'Jouer', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 }), 'the rules stay shut').toHaveText('Briques du jardin');
+      await expect(page.getByRole('button', { name: 'Comment jouer', exact: true })).toBeVisible();
+      await expect(pin(page, 'Briques du jardin')).toHaveAttribute('aria-pressed', 'true');
+      expect((await places()).slice(0, 3)).toEqual(before);
+    });
+  }
 
   test('a game without a painted box shows the one that it draws itself', async ({ page }) => {
     // Every game has a box today: this one loses its own, and brings a drawing.

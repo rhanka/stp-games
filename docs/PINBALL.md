@@ -176,6 +176,20 @@ A thing of wire carries the seed of the ball without its last five bits (`WIRE`)
 beside the radius of a rod (`soft`), so that the rod keeps a light side and a dark side and does not become a dotted line that shimmers when the camera moves. Its lamp goes away. The ball
 never has this mark. On every table and every material, a light on a thing so thin that its side turns within a pixel is wider and weaker (`spread`, from `turn` on): wires, rails, small rims.
 
+**The sound of steel.** `sounds.ts` comes in the later file, with the flat view. `rolling`, `rail` or `seabed` lasts as long as the ball rolls: on the table and on ramps of planks, on the other
+rails, under water. One of them at most is heard, whatever the number of balls: that of the fastest one, and another ground takes over only when it is 1.3 times faster. The speed gives the
+strength and the pitch; at rest, in a hole and on a ride, nothing. A hit has the sound of its matter, one for each update at most, and the strength of its
+speed, whole from 24 units per second; a bumper strikes back, so it is never soft, nor is a sling that kicks. Walls and flippers have no event: a sudden change of speed tells them,
+without what a push of the table has given. A ball that trembles in one place is heard three times, then
+no more until it has moved.
+
+**What is behind stays behind.** Three rules hold on every table. `testing/order.test.ts` holds the first two against what is drawn, on every rail and at every step, and the third against its formula: how it looks is seen in a browser only.
+- The shadow of the ball lies on the first thing under it (`drawShadow`). Planks, glass and a hull keep it; `open` of a scene names the rails of open wire, under which it falls on the next rail or on the floor. It is as wide as the room that it has there, so that it passes the edge of a rail, a cap or a hill through nothing, without a leap.
+- A light comes at most `CLEAR` = 0.5 in front of its source, to clear its own lamp: what stands further in front hides it. Over the table it fades before the floor cuts it. The edge of a thing in front of a light is as sharp as the thing.
+- The still picture of the levels `medium` and `low` goes back a little in depth, so that what lies on the floor stays seen. At the edge of a thing it goes back by the slope of that thing alone, and not at all for a rod: else the ball came out before a rod that is in front of it. It costs no triangle and no call, and four readings of the depth where the picture has an edge.
+
+The last two are pieces of shader in `order3d.ts`, for this game alone.
+
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.
 

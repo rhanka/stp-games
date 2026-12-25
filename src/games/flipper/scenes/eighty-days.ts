@@ -566,6 +566,7 @@ export function eightyDays(world: World): Scenery {
     mood: MOODS[0], lamps: [quayLamp, nearLamp], trail: hex('ffd38a'), colors,
     moodAt: (view) => MOODS[Math.round(STEPS * way(view))],
     // Not the first two, the lanes: they have no shape.
+    open: ['coast'],
     parts: ['gong', 'porter', ...Object.keys(world.table.parts).slice(2)],
     floor: lining,
     shoulders(w) {

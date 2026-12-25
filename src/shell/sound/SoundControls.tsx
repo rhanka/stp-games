@@ -4,9 +4,11 @@ import { texts } from './texts';
 
 /** The whole sound in one touch, before the first note. Its drawing and its word say what is there, never the colour alone. */
 export function SoundButton({ voice }: { voice: boolean }) {
-  const heard = isHeard(settings.state.value, voice);
+  const chosen = settings.state.value;
+  const heard = isHeard(chosen, voice);
+  // With the voice alone, the button turns round when the game opens and is known to speak: it is then as new as the others (settle.ts).
   return (
-    <button type="button" class="g-round" onClick={() => settings.toggleAll(voice)}>
+    <button type="button" class={chosen.music || chosen.effects ? 'g-round stays' : 'g-round'} onClick={() => settings.toggleAll(voice)}>
       <Icon name={heard ? 'sound' : 'mute'} /><span class="visually-hidden">{heard ? texts.mute : texts.unmute}</span>
     </button>
   );

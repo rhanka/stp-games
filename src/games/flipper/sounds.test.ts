@@ -1,17 +1,17 @@
 import { expect, it } from 'vitest';
-import type { SoundEffect } from '../../core/contract';
+import type { HeldSound, SoundEffect } from '../../core/contract';
 import { advance, createTestContext, press } from '../../core/testing';
-import { compile, type SimEvent } from './physics';
+import { compile, type LevelName, type SimEvent } from './physics';
 import { createRound, type Round, type RoundEvent } from './rules';
-import { createSounds } from './sounds';
+import { createRolling, createSounds } from './sounds';
 import { game as module, PARTS } from './testing/parts';
 
 function setup() {
   const heard: SoundEffect[] = [];
-  const sim = { flippers: [{ a: 0 }, { a: 0 }], events: [] as Partial<SimEvent>[] };
+  const sim = { balls: [], flippers: [{ a: 0 }, { a: 0 }], events: [] as Partial<SimEvent>[] };
   const events: RoundEvent[] = [];
-  const kinds: Record<string, 'bumper' | 'target' | 'wall'> = { drum: 'bumper', plate: 'target', edge: 'wall' };
-  const listen = createSounds((effect) => heard.push(effect), { sim, events } as unknown as Round, (id) => kinds[id]);
+  const kinds: Record<string, 'bumper' | 'target' | 'wall' | 'sling'> = { drum: 'bumper', jelly1: 'bumper', barrel1: 'bumper', slingL: 'sling', plate: 'target', edge: 'wall' };
+  const listen = createSounds({ sound: (effect) => heard.push(effect) }, { sim, events } as unknown as Round, (id) => kinds[id]);
   /** What one update says. */
   const update = (story: RoundEvent[], hits: string[] = []) => {
     events.splice(0, Infinity, ...story);
@@ -26,8 +26,11 @@ function setup() {
 it('says the strongest thing that an update brings, once', () => {
   const { update } = setup();
   expect(update([])).toEqual([]);
-  expect(update([], ['drum', 'plate', 'edge'])).toEqual(['bump']);
-  expect(update([], ['plate'])).toEqual(['tap']);
+  expect(update([], ['drum', 'plate', 'edge'])).toEqual(['brass']);
+  expect(update([], ['plate'])).toEqual(['wood']);
+  expect(update([], ['jelly1'])).toEqual(['glass']);
+  expect(update([], ['barrel1'])).toEqual(['wood']);
+  expect(update([], ['slingL', 'plate'])).toEqual(['rubber']);
   expect(update([], ['edge', 'nowhere'])).toEqual([]);
   expect(update([{ type: 'goal', id: 'plate', left: 0 }], ['plate'])).toEqual(['pickup']);
   expect(update([{ type: 'goal', id: 'plate', left: 0 }, { type: 'step', step: 0 }], ['plate'])).toEqual(['step']);
@@ -52,7 +55,7 @@ it('dives with the ball in the salon of the second table, and splashes for each 
   const round = createRound(world, 3);
   const { sim } = round;
   const heard: SoundEffect[] = [];
-  const listen = createSounds((effect) => heard.push(effect), round, (id) => world.byId[id]?.kind, sounds);
+  const listen = createSounds({ sound: (effect) => heard.push(effect) }, round, (id) => world.byId[id]?.kind, sounds);
   const rail = world.rails.find(({ part }) => part.id === 'hatch')!;
   const [x, y, z] = rail.pts[0];
   sim.balls.length = 0;
@@ -69,7 +72,7 @@ it('dives with the ball in the salon of the second table, and splashes for each 
   // The arms, as the rules tell them: the last one ends the step.
   const events: RoundEvent[] = [];
   const hits: Partial<SimEvent>[] = [];
-  const tell = createSounds((effect) => heard.push(effect), { sim: { flippers: sim.flippers, events: hits }, events } as unknown as Round, (id) => world.byId[id]?.kind, sounds);
+  const tell = createSounds({ sound: (effect) => heard.push(effect) }, { sim: { balls: [], flippers: sim.flippers, events: hits }, events } as unknown as Round, (id) => world.byId[id]?.kind, sounds);
   heard.length = 0;
   const arms = table.story[2].goals.map(({ id }) => id);
   arms.forEach((id, i) => {
@@ -86,7 +89,7 @@ it('whistles as soon as the station of the third table takes the ball, and rings
   const round = createRound(world, 3);
   const { sim } = round;
   const heard: SoundEffect[] = [];
-  const listen = createSounds((effect) => heard.push(effect), round, (id) => world.byId[id]?.kind, sounds);
+  const listen = createSounds({ sound: (effect) => heard.push(effect) }, round, (id) => world.byId[id]?.kind, sounds);
   for (const [ball, effect] of [[{ x: -2.35, z: 6.6, vz: -4 }, 'whistle'], [{ x: -3.4, z: 13, vx: -9, vz: -5 }, 'bell']] as const) {
     sim.balls.length = 0;
     heard.length = 0;
@@ -105,7 +108,7 @@ it('lets the winds of the fourth table out of their bag at each hit, over the so
   const round = createRound(world, 3);
   const { sim } = round;
   const heard: SoundEffect[] = [];
-  const listen = createSounds((effect) => heard.push(effect), round, (id) => world.byId[id]?.kind, sounds);
+  const listen = createSounds({ sound: (effect) => heard.push(effect) }, round, (id) => world.byId[id]?.kind, sounds);
   for (const last of ['gust', 'step']) {
     sim.balls.length = 0;
     heard.length = 0;
@@ -132,5 +135,192 @@ it('follows a real round, where the music grows with the story', () => {
     advance(game, 0.35);
     expect(game.tension!.value).toBeLessThanOrEqual(1);
   }
-  expect([...heard]).toEqual(expect.arrayContaining(['flip', 'bump', 'pickup']));
+  expect([...heard]).toEqual(expect.arrayContaining(['flip', 'rubber', 'wood', 'pickup']));
+});
+
+/** One ball or more on a table, and what is told of them at each update. */
+function rolling(id: string) {
+  const round = createRound(compile(PARTS[id].table, 'classic'), 3);
+  const { sim } = round;
+  let told: Partial<Record<HeldSound, { level: number; rate: number }>> = {};
+  const roll = createRolling((name, level, rate = 1) => { told[name] = { level, rate }; }, round);
+  const listen = () => {
+    told = {};
+    roll();
+    const loud = Object.entries(told).filter(([, { level }]) => level > 0);
+    expect(loud.length).toBeLessThanOrEqual(1);
+    return loud.length ? { on: loud[0][0], ...loud[0][1] } : null;
+  };
+  sim.balls.length = 0;
+  return { round, sim, listen, rail: (name: string) => round.sim.world.byId[name].rail! };
+}
+
+it('lets the ball roll on wood, on metal and under water, faster and louder with its speed', () => {
+  const { sim, listen, rail } = rolling('vingt-mille-lieues');
+  const ball = sim.add({ x: 0, z: 12 });
+  expect(listen()).toBeNull(); // at rest
+  ball.vx = 5;
+  const slow = listen()!;
+  ball.vx = 25;
+  const fast = listen()!;
+  expect([slow.on, fast.on]).toEqual(['rolling', 'rolling']);
+  expect(fast.level).toBeGreaterThan(slow.level + 0.3);
+  expect(fast.rate).toBeGreaterThan(slow.rate + 0.3);
+  Object.assign(ball, { rail: rail('hatch'), v: -12 });
+  expect(listen()!.on).toBe('rail');
+  Object.assign(ball, { rail: rail('salon'), v: 12 }); // the ship carries it
+  expect(listen()).toBeNull();
+  Object.assign(ball, { rail: null, hole: sim.world.holes[0] });
+  expect(listen()).toBeNull();
+  ball.hole = null;
+  sim.feel = { pull: 0.78, drag: 0.12 };
+  expect(listen()!.on).toBe('seabed');
+  sim.balls.length = 0;
+  expect(listen()).toBeNull();
+});
+
+it('has one rolling for all the balls, and the planks of a ramp are wood', () => {
+  const { sim, listen, rail } = rolling('ile-au-tresor');
+  const plank = sim.add({ rail: rail('plank'), v: 9 });
+  expect(listen()!.on).toBe('rolling');
+  const wire = sim.add({ rail: rail('wire'), v: 10 });
+  expect(listen()!.on).toBe('rolling'); // hardly faster
+  wire.v = 14;
+  expect(listen()!.on).toBe('rail');
+  plank.v = 16;
+  expect(listen()!.on).toBe('rail');
+  plank.v = 25;
+  expect(listen()!.on).toBe('rolling');
+});
+
+it.each(Object.values(PARTS).map(({ table }) => [table.id, table] as const))('hears the walls of %s, not the slope nor the curve at its top, at any speed', (_, table) => {
+  const round = createRound(compile(table, 'classic'), 3);
+  const { sim } = round;
+  const heard: SoundEffect[] = [];
+  const listen = createSounds({ sound: (effect) => heard.push(effect) }, round, (id) => sim.world.byId[id]?.kind);
+  const play = (updates: number) => {
+    heard.length = 0;
+    for (let i = 0; i < updates; i++) {
+      round.update();
+      listen();
+    }
+    return heard;
+  };
+  sim.balls.length = 0;
+  // Along the right side, then under the arc, down to the left side. The launcher gives 36 at the most.
+  for (const vz of [-28, -36, -44]) {
+    const ball = sim.add({ x: 4.62, z: 9, vz });
+    while (ball.x > -4) expect(play(1), String(vz)).toEqual([]);
+    sim.balls.length = 0;
+  }
+  sim.add({ x: 2.8, z: 14.6, vx: 14 }); // to the guide of the right side
+  expect(play(10)).toEqual(['wood']);
+});
+
+it('changes nothing in a round: the same steps with the sounds and without them', () => {
+  const play = (loud: boolean) => {
+    const levels: number[] = [];
+    const game = module.create(createTestContext({ seed: 7, meta: module.meta, ...(loud && { sound: () => {}, hold: (_: HeldSound, level: number) => { levels.push(level); } }) }));
+    const told: unknown[] = [];
+    for (let turn = 0; !game.outcome.value && turn < 300; turn++) {
+      press(game, (['left', 'primary', 'right'] as const)[turn % 3]);
+      advance(game, 0.35);
+      told.push(game.score!.value, game.status.value);
+    }
+    return { told, levels };
+  };
+  const [silent, loud] = [play(false), play(true)];
+  expect(loud.told).toEqual(silent.told);
+  expect(loud.levels.some((level) => level > 0.5)).toBe(true);
+  expect(loud.levels.every((level) => level >= 0 && level <= 1)).toBe(true);
+});
+
+/** One ball on a table, and each hit that is heard with its force. */
+function hits(id = 'neuf-mondes', level: LevelName = 'classic') {
+  const round = createRound(compile(PARTS[id].table, level), 3);
+  const { sim } = round;
+  const heard: { at: number; effect: SoundEffect; force?: number }[] = [];
+  let now = 0;
+  const listen = createSounds({ sound: (effect, _after, _note, force) => heard.push({ at: now, effect, force }) }, round, (part) => sim.world.byId[part]?.kind);
+  sim.balls.length = 0;
+  round.save = Infinity;
+  const play = (seconds: number) => {
+    for (const end = now + seconds; now < end; now += 1 / 60) {
+      round.update();
+      listen();
+    }
+    return heard;
+  };
+  return { sim, heard, play, listen };
+}
+
+it('tells how hard a wall is hit', () => {
+  const force = (vx: number) => {
+    const { sim, play, listen } = hits();
+    sim.add({ x: 2.6, z: 14.6, vx });
+    listen(); // it is known before the wall
+    return play(0.15)[0].force ?? 1; // its whole level is not said
+  };
+  const [graze, middle, full] = [force(4), force(14), force(34)];
+  expect(graze).toBeLessThan(0.25);
+  expect(middle).toBeGreaterThan(graze + 0.2);
+  expect(full).toBe(1);
+});
+
+it('does not crackle with a ball that comes to rest on a flipper: some soft hits in ten seconds, then nothing', () => {
+  for (const id of Object.keys(PARTS)) {
+    const { sim, play, heard } = hits(id);
+    sim.hold(-1, true);
+    sim.add({ x: -3, z: 17.2 });
+    play(10);
+    expect(heard.length, id).toBeLessThanOrEqual(8);
+    expect(heard.filter(({ at }) => at > 5), id).toEqual([]);
+  }
+});
+
+it('does not crackle with a ball that trembles between two parts, and hears it again once it has moved', () => {
+  const { sim, listen, heard } = hits();
+  const ball = sim.add({ x: 0, z: 10 });
+  const tremble = (seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      ball.vx = i % 8 < 4 ? 2 : -2;
+      sim.time += 1 / 60;
+      listen();
+    }
+  };
+  tremble(10);
+  expect(heard).toHaveLength(3);
+  ball.x = 2;
+  tremble(1);
+  expect(heard).toHaveLength(6);
+  // A hard hit is always heard.
+  ball.vx = 30;
+  sim.time += 1;
+  listen();
+  expect(heard).toHaveLength(7);
+});
+
+it.each(Object.keys(PARTS))('hears no hit in a push of the table %s, but the wall that is met with it', (id) => {
+  for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1]]) for (const vz of [0, 6, -9]) {
+    const { sim, play, listen } = hits(id);
+    sim.add({ x: -0.4, z: 14.5, vz });
+    listen();
+    expect(sim.nudge(dx, dz)).toBe(true);
+    expect(play(0.05), `${dx} ${dz} ${vz}`).toEqual([]);
+  }
+  const { sim, play, listen } = hits(id);
+  sim.add({ x: 2.8, z: 14.6, vx: 14 });
+  listen();
+  sim.nudge(1, 0);
+  expect(play(0.05).map(({ effect }) => effect)).toEqual(['wood']);
+});
+
+it('hears no hit in the whirl under the sea, the strongest of the zones', () => {
+  for (const [x, z] of [[-0.6, 9.7], [-0.5, 9.2], [0.3, 9.7], [-0.5, 10.6], [-1.6, 9.4]]) {
+    const { sim, play, listen } = hits('vingt-mille-lieues', 'quick');
+    sim.set('swirl', true);
+    sim.add({ x, z });
+    listen();
+    expect(play(0.25), `${x} ${z}`).toEqual([]);
+  }
 });
