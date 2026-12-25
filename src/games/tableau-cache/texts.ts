@@ -22,6 +22,7 @@ export const fr = {
   brushes: ['Vide', 'Carreau'],
   start: ['Touche ou glisse : les nombres comptent les carreaux.', 'Entrée pose un carreau, X note une case vide.'] as Words,
   right: 'Cette ligne suit ses nombres.',
+  gap: (clue: readonly number[]) => (clue.length === 2 ? `${clue[0]}, un vide au moins, puis ${clue[1]}.` : 'Entre deux nombres, laisse au moins une case vide.'),
   cell: (value: number, row: number, across: readonly number[], column: number, down: readonly number[]) =>
     `${value < 0 ? 'Case à trouver' : value ? 'Carreau' : 'Case notée vide'}. Rangée ${row} : ${list(across, 'et')}. Colonne ${column} : ${list(down, 'et')}.`,
   won: (name: string) => `C’était ${name} !`,
@@ -69,6 +70,7 @@ export const en: typeof fr = {
   brushes: ['Empty', 'Tile'],
   start: ['Tap or slide: the numbers count the tiles.', 'Enter lays a tile, X notes an empty cell.'],
   right: 'This line follows its numbers.',
+  gap: (clue) => (clue.length === 2 ? `${clue[0]}, at least one gap, then ${clue[1]}.` : 'Leave at least one gap between two numbers.'),
   cell: (value, row, across, column, down) =>
     `${value < 0 ? 'Cell to find' : value ? 'Tile' : 'Cell noted empty'}. Row ${row}: ${list(across, 'and')}. Column ${column}: ${list(down, 'and')}.`,
   won: (name) => `It was ${name}!`,
