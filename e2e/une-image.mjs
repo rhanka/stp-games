@@ -38,6 +38,9 @@ const shoot=async(name,clip)=>{const b=await p.screenshot({clip});if(process.env
 const look=(a,b)=>eye.evaluate(async([a,b])=>{const read=async s=>{const i=await createImageBitmap(await (await fetch('data:image/png;base64,'+s)).blob());const k=new OffscreenCanvas(i.width,i.height).getContext('2d');k.drawImage(i,0,0);return k.getImageData(0,0,i.width,i.height)};
  const m=await read(a),n=b&&await read(b),d=m.data,by=new Map();let black=0,other=0,x=0,y=0;const all=d.length/4;for(let i=0;i<d.length;i+=4){const key=(d[i]>>3)<<10|(d[i+1]>>3)<<5|d[i+2]>>3;by.set(key,(by.get(key)??0)+1);if(d[i]+d[i+1]+d[i+2]<12)black++;if(n&&Math.abs(d[i]-n.data[i])+Math.abs(d[i+1]-n.data[i+1])+Math.abs(d[i+2]-n.data[i+2])>60){other++;x+=i/4%m.width;y+=Math.floor(i/4/m.width)}}
  return {flat:+(Math.max(...by.values())/all).toFixed(3),colours:by.size,black:+(black/all).toFixed(3),other:n&&m.width===n.width&&m.height===n.height?+(other/all).toFixed(4):n?1:null,at:other?[x/other/m.width,y/other/m.height]:null}},[a,b]);
+/** Whether two pictures show the same things at the same places of the board, whatever the quality of the light, which the renderer lowers by itself on a slow device: the share of the strong edges of one that the other has too, half a point away at most. A picture moved by 2 points gives less than 0.9. */
+const PLACES=.96,places=async(a,b)=>{const {x,y,width,height}=await board();return +(await eye.evaluate(async([a,b,B,W])=>{const read=async s=>{const i=await createImageBitmap(await (await fetch('data:image/png;base64,'+s)).blob());const k=i.width/W,w=Math.round(B.width*k),h=Math.round(Math.min(B.height,i.height/k-B.y)*k),c=new OffscreenCanvas(w,h).getContext('2d');c.drawImage(i,-Math.round(B.x*k),-Math.round(B.y*k));const d=c.getImageData(0,0,w,h).data,g=new Float32Array(w*h),e=new Uint8Array(w*h);for(let i=0;i<g.length;i++)g[i]=.3*d[4*i]+.59*d[4*i+1]+.11*d[4*i+2];for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;e[i]=Math.hypot(g[i+1]-g[i-1],g[i+w]-g[i-w])>45?1:0}return {w,h,e}};
+ const m=await read(a),n=await read(b);if(m.w!==n.w||m.h!==n.h)return 0;const near=(p,q)=>{let all=0,found=0;for(let y=1;y<m.h-1;y++)for(let x=1;x<m.w-1;x++)if(p[y*m.w+x]){all++;let f=0;for(let j=-1;j<2&&!f;j++)for(let i=-1;i<2;i++)if(q[(y+j)*m.w+x+i]){f=1;break}found+=f}return all>50?found/all:0};return Math.max(near(m.e,n.e),near(n.e,m.e))},[a,b,{x,y,width,height},full().width])).toFixed(3)};
 const page=()=>p.evaluate(()=>({...T,gl:0,now:(e=>e&&e.width+'x'+e.height)(document.querySelector('.stage canvas'))}));
 const reset=()=>p.evaluate(()=>{T.empty=T.seen=0;T.sizes.length=0});
 const board=async()=>{const b=await p.locator('.board').boundingBox();return b};
@@ -62,11 +65,11 @@ if(WHAT==='tour'){
   await p.setViewportSize(FLAT);const quick=[];for(let i=0;i<3;i++)quick.push(await look(await shoot(`${file}-3-tourne-${i}`,full())));
   check(`${name}: turned, the first pictures are not empty nor black`,quick.every(alive),quick.map(q=>`flat ${q.flat} black ${q.black}`).join(', '));
   await wait(900);const t=await page();check(`${name}: turned, no browser frame shows an empty canvas`,t.empty===0&&t.seen>5,`${t.empty} of ${t.seen}, sizes ${t.sizes.join(' ')}`);
-  const flat=await shoot(file+'-4-couche',full()),like=await look(flat,fresh[name]);
-  if(name!=='pinball')check(`${name}: turned, it is the picture of a round opened that way`,like.other<.03,`${like.other} of the points are others`);else say('       pinball: other points than a round opened that way',like.other);
+  const flat=await shoot(file+'-4-couche',full()),like=await places(flat,fresh[name]);
+  if(name!=='pinball')check(`${name}: turned, it is the picture of a round opened that way`,like>=PLACES,`${like} of the edges`);else say('       pinball: edges of a round opened that way',like);
   if(where){const f=await touch(where);check(`${name}: turned, the same finger takes the same piece, where it is seen`,!!f&&f.near>.03&&f.other<.2,JSON.stringify(f));await touch(where)}
-  await reset();await p.setViewportSize(UP);await wait(1200);const u=await page(),end=await look(await shoot(file+'-5-debout',full()),rest);
-  check(`${name}: turned back, no empty frame`,u.empty===0&&u.seen>5,`${u.empty} of ${u.seen}`);if(name!=='pinball')check(`${name}: turned back, the first picture again`,end.other<.02,end.other);else check('pinball: turned back, there is a picture',alive(end),JSON.stringify(end))}
+  await reset();await p.setViewportSize(UP);await wait(1200);const u=await page(),up=await shoot(file+'-5-debout',full()),end=await look(up,rest),again=await places(up,rest);
+  check(`${name}: turned back, no empty frame`,u.empty===0&&u.seen>5,`${u.empty} of ${u.seen}`);if(name!=='pinball')check(`${name}: turned back, all is again where it was`,alive(end)&&again>=PLACES,`${again} of the edges`);else check('pinball: turned back, there is a picture',alive(end),JSON.stringify(end))}
 }else if(WHAT==='perte'){
  await open();const cdp=await c.newCDPSession(p);
  for(const [game,choices,name] of ROUNDS){const file=name.replace(/ /g,'-');await start(game,choices);const was=await shoot(file+'-perte-1',full());
@@ -74,10 +77,10 @@ if(WHAT==='tour'){
   check(`${name}: the context is lost, and the round waits`,can&&lost.lost===1&&(await p.locator('.play-body[inert]').count())===1,`lost ${lost.lost}`);
   await p.evaluate(()=>X.restoreContext());await wait(1500);const back=await page();check(`${name}: it is given back`,back.back===1);
   const go=p.getByRole('button',{name:/^(Reprendre|Continuer)/}).first();await go.waitFor();await wait(500);await go.click();await wait(1200);
-  const now=await look(await shoot(file+'-perte-2',full()),was);check(`${name}: then the picture is there again`,alive(now)&&(name==='pinball'||now.other<.05),JSON.stringify(now));
+  const pic=await shoot(file+'-perte-2',full()),now=await look(pic,was),same=await places(pic,was);check(`${name}: then the picture is there again`,alive(now)&&(name==='pinball'||same>=PLACES),`${same} of the edges`,JSON.stringify(now));
   // 2D and 3D in the round.
-  const turn=p.locator('.view-switch');if(await turn.count()){await reset();const one=await shoot(file+'-vue-1',full());await turn.click();await wait(1500);const two=await shoot(file+'-vue-2',full()),s=await look(two,one);await turn.click();await wait(1500);const three=await look(await shoot(file+'-vue-3',full()),one),t=await page();
-   check(`${name}: the other view, then the first one again`,alive(s)&&s.other>.1&&alive(three)&&(name==='pinball'||three.other<.05),`${s.other} then ${three.other}`);check(`${name}: no empty frame between the views`,t.empty===0,`${t.empty} of ${t.seen}`)}
+  const turn=p.locator('.view-switch');if(await turn.count()){await reset();const one=await shoot(file+'-vue-1',full());await turn.click();await wait(1500);const two=await shoot(file+'-vue-2',full()),s=await look(two,one);await turn.click();await wait(1500);const last=await shoot(file+'-vue-3',full()),three=await look(last,one),kept=await places(last,one),t=await page();
+   check(`${name}: the other view, then the first one again`,alive(s)&&s.other>.1&&alive(three)&&(name==='pinball'||kept>=PLACES),`${s.other} of the points are others, then ${kept} of the edges again`);check(`${name}: no empty frame between the views`,t.empty===0,`${t.empty} of ${t.seen}`)}
   else say('       '+name+': no other view');
   // Hidden, frozen by the browser, turned meanwhile, and back.
   await p.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>'hidden'});document.dispatchEvent(new Event('visibilitychange'))});await wait(400);
