@@ -167,7 +167,7 @@ body:has(.page) {
   min-width: 0;
 }
 
-/* The longest word of our titles, "d'escampette", keeps to one line at 320 px. */
+/* The widest words of our titles, "Minesweeper" and "d'escampette", keep to one line at 320 px. */
 .g-last strong {
   font-size: min(1.5rem, 9vw);
 }
@@ -784,5 +784,156 @@ body:has(.page) {
   .g-found > .count {
     padding-inline: max(1.25rem, 50vw - 30rem);
     max-width: none;
+  }
+}
+
+/* A phone held flat: the featured game has the left, less than half of the width, and its foot leaves the screen with the one of the first shelf, at its right. 480 px high: the largest
+   phones stay on this side when the bars of their browser hide. The height is in px: in em, a larger text would give this page to a tablet.
+   The width is in em too, 560 px at the normal size of text: with a larger one, two columns would cut the name of the site and the search, and the page keeps one. */
+@media (min-width: 560px) and (min-width: 35em) and (max-height: 480px) {
+  .g-home {
+    display: grid;
+    grid-template: auto 1fr / minmax(0, 45fr) minmax(0, 55fr);
+  }
+
+  .g-home > .shelf {
+    display: contents;
+  }
+
+  .g-home > *,
+  .g-home > .shelf > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  /* The box ends with the first shelf, and the featured game stops there: a sticky child of the grid itself would stay for the whole page. */
+  .g-home > .g-side {
+    grid-area: 1 / 1 / span 2 / auto;
+  }
+
+  /* Higher than the screen, with a larger text, it scrolls with the page (Hero.tsx): "Jouer" is at its foot. */
+  .g-home .g-hero:not([data-tall]) {
+    position: sticky;
+    top: 0;
+  }
+
+  .g-home .g-hero {
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: max(.5rem, env(safe-area-inset-top)) 1rem .75rem max(1.25rem, env(safe-area-inset-left));
+    background: var(--st-semantic-game-picture-tint, var(--st-semantic-game-room-shade)) var(--g-picture, none) center / cover;
+    background-blend-mode: var(--st-semantic-game-picture-blend, normal);
+  }
+
+  .g-home .g-hero::after {
+    content: "";
+  }
+
+  .g-home .g-hero > .g-title {
+    font-size: max(.8125rem, min(2.25rem, (45vw - 2.5rem) * 1.35 / var(--g-letters, 10)));
+    line-height: 1.15;
+  }
+
+  .g-home .g-hero > :is(.g-about, .g-play) {
+    grid-column: 1 / -1; /* one under the other */
+  }
+
+  .g-home .g-hero > .g-play {
+    justify-self: start;
+    min-width: min(8.75rem, 45vw - 4.5rem);
+    max-width: 100%; /* whole in its half with a larger text too, and so are its icon and its word */
+    font-size: min(1.5625rem, 4.5vw);
+  }
+
+  .g-home .g-hero > .g-play svg {
+    width: min(1.625rem, 4.7vw);
+    height: min(1.625rem, 4.7vw);
+  }
+
+  .g-home > .g-notes {
+    grid-area: 1 / 2;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .375rem;
+    padding: .25rem max(1rem, env(safe-area-inset-right)) .125rem 1rem;
+  }
+
+  /* The last game is as low as a button: the first shelf stays in sight under it. */
+  .g-home .g-last {
+    gap: .5rem;
+    min-height: 2.75rem;
+    padding: .25rem .5rem .25rem .25rem;
+  }
+
+  .g-home .g-last .cover {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .g-home .g-last small {
+    font-size: .75rem;
+    line-height: 1rem;
+  }
+
+  .g-home .g-last strong {
+    font-size: min(1.125rem, 4vw);
+    line-height: 1.25rem;
+  }
+
+  .g-home .g-last .g-go {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .g-home .g-age legend {
+    font-size: .875rem;
+    line-height: 1rem;
+  }
+
+  .g-home .g-quick {
+    align-self: auto;
+  }
+
+  .g-home .g-quick .g-chip {
+    flex: 1 1 auto;
+    padding-inline: .625rem;
+  }
+
+  .g-home .g-quick .g-icon {
+    display: none; /* both words on one line, from 560 px on */
+  }
+
+  .g-home > .shelf > .g-niche:first-of-type {
+    grid-area: 2 / 2;
+  }
+
+  .g-home > .shelf > .g-niche:first-of-type > :is(.g-head, .g-row) {
+    padding-inline: 1rem max(1rem, env(safe-area-inset-right));
+    scroll-padding-inline: 1rem;
+  }
+}
+
+/* With the bars of the browser: "Jouer" stays whole, down to 250 px. */
+@media (min-width: 560px) and (min-width: 35em) and (max-height: 288px) {
+  .g-home .g-hero > :is(.g-eyebrow, .g-about) {
+    display: none;
+  }
+
+  .g-home .g-hero > .g-title {
+    align-self: end;
+  }
+}
+
+/* The narrowest of them for their text, under 640 px at its normal size: the name of the site, of an age and of the first shelf each keep one line. */
+@media (min-width: 560px) and (min-width: 35em) and (max-width: 39.99em) and (max-height: 480px) {
+  .g-home .g-brand {
+    font-size: 1.0625rem;
+  }
+
+  .g-home .g-age .g-chip {
+    font-size: .9375rem;
+  }
+
+  .g-home > .shelf > .g-niche:first-of-type .g-heading {
+    font-size: 1.1875rem;
   }
 }

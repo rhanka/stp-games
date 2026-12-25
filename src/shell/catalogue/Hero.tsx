@@ -12,6 +12,15 @@ import { texts } from './texts';
 
 const isPainted = ({ meta }: GameCard) => meta.featured ?? false;
 
+/** On a phone held flat, the least height of the featured game is the one of the screen. Higher than that, with a larger text, it scrolls with the page: held at the top, it would hide
+ * its own foot. Preact calls what it returns when the element goes. */
+function markTall(header: HTMLElement | null) {
+  if (!header || typeof ResizeObserver !== 'function') return undefined;
+  const observer = new ResizeObserver(() => header.toggleAttribute('data-tall', header.offsetHeight > parseFloat(getComputedStyle(header).minHeight) + 1));
+  observer.observe(header);
+  return () => observer.disconnect();
+}
+
 /** The name of the site, the search, and the latest game that has a large picture, or the one of the week when several came together. */
 export function Hero({ games }: { games: readonly GameCard[] }) {
   // The first game offered is an open one, and while the minutes are counted, one that never needs any.
@@ -23,7 +32,7 @@ export function Hero({ games }: { games: readonly GameCard[] }) {
   const meta = pickFeatured(lastArrived(choice), Date.now())?.meta;
   const ground = meta && groundOf(meta.featured ? `hero-${meta.id}` : `place-${placeOf(meta)}`);
   return (
-    <header class="g-hero" style={{ '--g-picture': ground }}>
+    <header ref={markTall} class="g-hero" style={{ '--g-picture': ground }}>
       <div class="g-bar">
         <h1 class="g-brand">
           <span class="g-family" aria-hidden="true"><Pawn size="l" face="joy" /><Pawn size="m" /><Pawn size="s" /></span>
