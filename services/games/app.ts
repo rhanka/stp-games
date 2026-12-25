@@ -71,6 +71,8 @@ async function hasToWait(request: Request, name: string): Promise<boolean> {
 const LATER = (name: string) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Not now</title><body><p>This was not taken: the service cannot keep it at the moment. ${isAdults(name) ? 'Please try again in a few minutes.' : 'Try again in a moment.'}</p><p lang="fr">Ce n’est pas enregistré. ${isAdults(name) ? 'Réessayez dans quelques minutes.' : 'Réessaie dans un moment.'}</p><p><a href="/trial">Back</a></p>`;
 const CLOSED = (told?: { en: string; fr: string }) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The game is closed</title><body><p>The game is closed for a check.</p><p lang="fr">Le jeu est fermé pour vérification.</p>${told ? `<p>${told.en}</p><p lang="fr">${told.fr}</p>` : ''}<p><a href="/trial">Back</a></p>`;
 const KEPT = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>This counts</title><body><p>This counts: every round has ended, and nobody plays before each family has agreed again.</p><p lang="fr">C’est pris en compte : toutes les parties sont arrêtées, et personne ne joue avant que chaque famille ait redonné son accord.</p><p><a href="/trial">Back</a></p>';
+/** In the place of every refusal of the sign-in, whose own answer is a code: neither that code nor a cause. The first link signs in, the second one is the site. */
+const NOT_SIGNED = '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Connexion</title><style>:root{color-scheme:light dark}body{max-width:32rem;margin:2rem auto;padding:0 1.25rem;font:1.125rem/1.6 sans-serif}a{display:inline-block;margin:.25rem .5rem .25rem 0;padding:.625rem 1.25rem;border:2px solid;border-radius:2rem;color:inherit}</style><body><h1>Connexion</h1><p>La connexion n’a pas abouti. Réessaie avec Google.</p><p lang="en">The sign-in did not work. Try again with Google.</p><p><a href="/auth/login">Recommencer · <span lang="en">Try again</span></a><a href="/">Retour aux jeux · <span lang="en">Back to the games</span></a></p>';
 /** Never « try again »: the person is no longer there to be erased. */
 const ERASED = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Erased from the game</title><body><p>It is erased from the game. The service finishes the rest as soon as it can.</p><p lang="fr">C’est effacé du jeu. Le service finit le reste dès qu’il peut.</p>';
 
@@ -203,6 +205,16 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
     };
     const isApi = pathname.startsWith('/api/games/');
     if (isApi && request.method !== 'GET' && !isOurs) return new Response(null, { status: 403 });
+    if (rest && LOGIN.includes(name)) { // somebody looks at the answer, and no page of ours is there to read it
+      const answered = await Promise.resolve().then(() => rest(request)).catch(() => {
+        tell('request failed');
+        return new Response(null, { status: 503 });
+      });
+      if (answered.status < 400) return answered;
+      const page = say(answered.status, NOT_SIGNED);
+      for (const cookie of answered.headers.getSetCookie()) page.headers.append('set-cookie', cookie);
+      return page;
+    }
     if (!isApi && (name !== 'POST /trial' || !isOurs)) return rest ? rest(request) : new Response(null, { status: 404 });
     if (stops && (name === STOP || name === OPEN || name === STATE)) { // the accounts of the games have no part in it
       /** How play is, from where everything asks it: a person of the list never reads « open » while nobody can play. */

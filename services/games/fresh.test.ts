@@ -1,6 +1,9 @@
 // The sign-in of `site-login`, imitated as in auth-hono 0.19.3: the cookie holds the session, and the program alone remembers which ones have ended.
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { createSignIn, ENTERS, FRESH, type Login, policyFor, SLOW } from './fresh';
+import { createSignIn, ENTERS, FRESH, type Login, policyFor, SITE_LOGIN, SLOW } from './fresh';
 import { ANN, begin, BOB, ends, newVolume, type Volume } from './trial/program';
 
 afterEach(async () => { for (const end of ends.splice(0).reverse()) await end(); });
@@ -130,11 +133,11 @@ it('ends a sign-in at the address that `site-login` was given, whatever that of 
   expect([(await enter(signedIn(ANN))).status, door.state.calls]).toEqual([204, 1]);
 });
 
-it('moves nothing for an erasure that is refused or fails', async () => {
+it('moves nothing for an erasure that is refused', async () => {
   const { signedIn: ask, over } = started();
   const call = (path: string, answer: (request: Request) => Promise<Response>, cookie = '') => over({ fetch: answer }).fetch(new Request(`${ORIGIN}/api/games/v1/${path}`, { method: 'POST', headers: { cookie } }));
   const enter = async (id: string) => (await call('session', async (request) => new Response(await ask(request) ?? 'nobody'), signedIn(id, 1))).text();
-  for (const status of [404, 429, 503]) await call('people/erase', async () => new Response(null, { status }));
+  for (const status of [401, 404, 429]) await call('people/erase', async () => new Response(null, { status }));
   expect(await enter(ANN)).toBe(ANN);
   await call('people/erase', async () => new Response(null, { status: 204 }));
   expect(await enter(BOB)).toBe('nobody');
@@ -150,22 +153,71 @@ it('lets nobody in whose sign-in was ending while somebody was erased', async ()
   expect([(await entering).status, lines()]).toEqual([401, [0, 0]]);
 });
 
-it('lets nobody in while an erasure runs, and everybody again once it has failed', async () => {
+it('lets nobody in while an erasure runs, and everybody again once it is refused', async () => {
   const { signedIn: ask, over } = started();
   const call = (path: string, answer: (request: Request) => Promise<Response>, cookie = '') => over({ fetch: answer }).fetch(new Request(`${ORIGIN}/api/games/v1/${path}`, { method: 'POST', headers: { cookie } }));
   const enter = async (id: string) => (await call('session', async (request) => new Response(await ask(request) ?? 'nobody'), signedIn(id, 1))).text();
-  for (const fail of [(_: (answer: Response) => void, no: (error: Error) => void) => no(new Error('The base')), (yes: (answer: Response) => void) => yes(new Response(null, { status: 404 }))]) {
-    let end = () => {};
-    const erasure = Promise.resolve(call('people/erase', () => new Promise((yes, no) => { end = () => fail(yes, no); }))).catch(() => {});
-    expect(await enter(ANN)).toBe('nobody');
-    end();
-    await erasure;
-  }
+  let end = () => {};
+  const erasure = call('people/erase', () => new Promise((done) => { end = () => done(new Response(null, { status: 404 })); }));
+  expect(await enter(ANN)).toBe('nobody');
+  end();
+  await erasure;
   expect(await enter(BOB)).toBe(BOB);
 });
 
-it('asks the central server for what it says of whoever comes from Google', () => {
-  expect(policyFor(ORIGIN)).toMatchObject({ requiredAcr: 'urn:sentropic:loa:bearer', requiredAmr: ['pwd'] });
+/** The door on a clock that the test turns, ten seconds after its start. `enter`: with a sign-in of this second, counted from NOW. */
+function erasures() {
+  let at = NOW * 1000;
+  const { signedIn: ask, over, turn } = siteLogin(() => at);
+  const call = async (path: string, answer: (request: Request) => Promise<Response>, cookie = '') => over({ fetch: answer }).fetch(new Request(`${ORIGIN}/api/games/v1/${path}`, { method: 'POST', headers: { cookie } }));
+  const enter = async (id: string, second: number) => (await call('session', async (request) => new Response(await ask(request) ?? 'nobody'), `__Host-games=${id}.${NOW + second}`)).text();
+  const goTo = (second: number) => { at = (NOW + second) * 1000; turn(); };
+  goTo(10);
+  return { call, enter, goTo };
+}
+
+it('takes a failure for an erasure: it can have been written before', async () => {
+  for (const fail of [async () => new Response(null, { status: 503 }), async () => { throw new Error('The base'); }]) {
+    const { call, enter, goTo } = erasures();
+    await call('people/erase', fail).catch(() => {});
+    expect(await enter(ANN, 9)).toBe('nobody');
+    goTo(16);
+    expect([await enter(ANN, 15), await enter(ANN, 16)]).toEqual(['nobody', ANN]);
+  }
+});
+
+it('waits five seconds for an erasure that does not answer, then takes it for one that is done', async () => {
+  const { call, enter, goTo } = erasures();
+  let end = () => {};
+  const erasure = call('people/erase', () => new Promise((done) => { end = () => done(new Response(null, { status: 204 })); }));
+  goTo(14);
+  expect(await enter(ANN, 14)).toBe('nobody'); // it runs
+  goTo(10 + SLOW / 1000);
+  expect(await enter(ANN, 19)).toBe('nobody'); // from before its end, or as good as
+  goTo(17);
+  expect(await enter(BOB, 21)).toBe(BOB);
+  // Its answer comes after all: somebody was erased as late as now. It is counted once.
+  end();
+  await erasure;
+  expect(await enter(ANN, 22)).toBe('nobody');
+  goTo(23);
+  expect(await enter(ANN, 23)).toBe(ANN);
+});
+
+it('takes whoever comes from Google, as the version of `site-login` that is here has to be told', () => {
+  /** What policy each version needs: docs/SERVICE_GAMES.md. */
+  const needed = (version: string) => {
+    const [major, minor, patch] = version.split(/[.-]/).map(Number);
+    const isMinimum = major > 0 || minor > 19 || (minor === 19 && patch >= 4);
+    return { requiredAcr: 'urn:sentropic:loa:bearer', requiredAmr: isMinimum ? undefined : ['pwd'] };
+  };
+  expect(['0.19.3', '0.19.4', '0.20.0', '1.0.0'].map((version) => needed(version).requiredAmr)).toEqual([['pwd'], undefined, undefined, undefined]);
+  // The installed one, or as long as there is none, the one that we name.
+  const installed = (createRequire(import.meta.url).resolve.paths('@sentropic/auth-hono') ?? []).map((folder) => join(folder, '@sentropic/auth-hono/package.json')).find((file) => existsSync(file));
+  const version = installed ? (JSON.parse(readFileSync(installed, 'utf8')) as { version: string }).version : SITE_LOGIN;
+  expect(version).toBe(SITE_LOGIN);
+  const { requiredAcr, requiredAmr } = policyFor(ORIGIN) as { requiredAcr?: string; requiredAmr?: readonly string[] };
+  expect({ requiredAcr, requiredAmr }).toEqual(needed(version));
 });
 
 it('paces the erasures of one person on all their devices, and lets in whoever signs in after them', async () => {

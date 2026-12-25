@@ -389,6 +389,31 @@ it('has one spelling for each address of the accounts: every other one is the sa
   expect(await post('a:/api/games/v1/people/erase')).toBe(400); // Node itself
 });
 
+it('gives a page to whoever is refused on the way back from the central server, without the code of the refusal', async () => {
+  let give: () => Response = () => new Response(null, { status: 303, headers: { location: '/' } });
+  const { call, told } = await start({ rest: () => give() });
+  const back = async (path = '/auth/callback?code=a-code&state=a-state') => {
+    const answer = await call('', path, { redirect: 'manual' });
+    return { status: answer.status, words: await answer.text(), headers: answer.headers };
+  };
+  const good = await back();
+  expect([good.status, good.headers.get('location'), good.words]).toEqual([303, '/', '']);
+  const refuse = (status: number) => () => Response.json({ code: 'acr_mismatch' }, { status, headers: { 'set-cookie': '__Host-games_preauth=; Max-Age=0' } });
+  for (const [status, answer] of [[401, refuse(401)], [400, refuse(400)], [500, refuse(500)], [503, () => { throw new Error('a cause'); }]] as const) {
+    give = answer;
+    for (const path of [undefined, '/auth/login']) {
+      const { status: seen, words, headers } = await back(path);
+      expect([seen, headers.get('cache-control'), headers.get('content-type')]).toEqual([status, 'no-store', 'text/html; charset=utf-8']);
+      expect(headers.getSetCookie()).toEqual(status === 503 ? [] : ['__Host-games_preauth=; Max-Age=0']);
+      expect(words).toContain('La connexion n’a pas abouti. Réessaie avec Google.');
+      expect(words).toContain('The sign-in did not work. Try again with Google.');
+      expect([...words.matchAll(/href="([^"]*)"/g)].map(([, to]) => to)).toEqual(['/auth/login', '/']);
+      expect(words).not.toMatch(/acr|mismatch|a-code|a-state|a cause|40[01]|50[03]/);
+    }
+  }
+  expect(told.mock.calls.flat().filter((line) => line === 'request failed').length).toBe(2);
+});
+
 it('gives nobody a longer wait when the clock goes back', () => {
   let time = 100_000;
   const may = createPace({ now: () => time, after: () => () => {} }, 1, 1000);
