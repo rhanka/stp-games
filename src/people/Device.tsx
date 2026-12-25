@@ -7,16 +7,15 @@ import { texts } from './texts';
 /** Milliseconds between two looks. */
 const LOOK = 3000;
 
-type Seen = { readonly at: 'digits'; readonly given: Digits } | { readonly at: 'person'; readonly person: Person | null; readonly adults: readonly string[] };
+type Seen = { readonly at: 'digits'; readonly given: Digits } | { readonly at: 'person'; readonly person: Person | null };
 type State = { readonly at: 'loading' } | { readonly at: 'failed'; readonly why: Why } | Seen;
 
 /** Undefined: nobody holds this device yet. No person: an adult who has not ended the first visit, whom the service does not show. */
 async function whose(late?: AbortSignal): Promise<Answer<Seen | undefined>> {
   const me = await calls.me(late);
-  if (!me.ok && me.why === 'no') return { ok: true, value: { at: 'person', person: null, adults: [] }, isClosed: false };
+  if (!me.ok && me.why === 'no') return { ok: true, value: { at: 'person', person: null }, isClosed: false };
   if (!me.ok) return me.why === 'nobody' ? { ok: true, value: undefined, isClosed: false } : me;
-  const adults = me.value.kind === 'child' ? await calls.adults(late) : null;
-  return { ok: true, isClosed: me.isClosed, value: { at: 'person', person: me.value, adults: adults?.ok ? adults.value : [] } };
+  return { ok: true, isClosed: me.isClosed, value: { at: 'person', person: me.value } };
 }
 
 /** Digits only for a device that nobody holds: new ones take the place of those of before. */
@@ -81,11 +80,10 @@ export function Device() {
     );
   }
   if (state.at === 'person') {
-    const { person, adults } = state;
+    const { person } = state;
     if (person?.kind !== 'child') return <Page key="adult" title={texts.device}><p>{texts.ofAdult}</p></Page>;
     return (
       <Page key="person" title={texts.itIs(nameOf(person))}>
-        {adults.length > 0 && <p>{texts.adults(adults.join(', '))}</p>}
         <p>{texts.notThem}</p>
         <Sure icon="again" question={texts.notTheirs(nameOf(person))} yes={texts.newDigits} isBusy={false} onYes={() => void start(true)}>{texts.newDigits}</Sure>
       </Page>

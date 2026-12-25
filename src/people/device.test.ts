@@ -32,8 +32,10 @@ it('shows six digits, says to whom the device goes, then whose it is', async () 
   expect((await ask(parent, 'devices/attach', { for: 'lea', digits, code: CODE })).status).toBe(204);
   await pass(3000);
   expect(title()).toBe(texts.itIs(lea));
-  // Whoever holds the device can see if it went to the wrong family.
-  expect(says()).toContain(texts.adults(ann));
+  // Their adult is not told from those of their friends: the page names none, and does not ask.
+  expect(says()).not.toContain(ann);
+  expect(says()).not.toMatch(/Les adultes|The adults/);
+  expect(names()).not.toContain('GET friends');
   await pass(60_000);
   expect(names().filter((name) => name === 'GET me')).toHaveLength(2);
 });

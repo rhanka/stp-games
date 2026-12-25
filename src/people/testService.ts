@@ -49,7 +49,6 @@ export function createTestService(people: People, now: () => number = Date.now) 
     lines.set(key(one, two), { a: one, b: two, yes: new Set(answers), back, until });
     if (answers.length === 2) withdrawn.delete(key(one, two));
   };
-  const agreed = (one: string, two: string) => lines.get(key(one, two))?.yes.size === 2 && isOpen(one) && isOpen(two);
   const add = (id: string, nickname: Nickname | null, guardian?: string) => {
     rows.set(id, { id, nickname, kind: guardian ? 'child' : 'adult', guardian: guardian ?? id, code: guardian || !nickname ? null : CODE, number: guardian ? '' : String(100_000_000 + (++drawn * 7_919_333) % 900_000_000), wishes: [] });
     if (guardian) for (const other of familyOf(guardian)) if (other.id !== id) join(id, other.id, guardian);
@@ -208,12 +207,6 @@ export function createTestService(people: People, now: () => number = Date.now) 
     }
     if (!held) return empty(401);
     if (name === 'GET me') return reply(shown(held));
-    if (name === 'GET friends') {
-      return reply([
-        ...[...lines.values()].filter(({ a, b }) => (a === held.id || b === held.id) && agreed(a, b)).map(({ a, b }) => ({ ...shown(rows.get(a === held.id ? b : a)!), state: 'yes' })),
-        ...held.wishes.map((nickname) => ({ id: `wish-${nickname.join('-')}`, nickname, kind: 'child', state: 'waiting' })),
-      ]);
-    }
     return reply(held.kind === 'adult' && ofAdult[name]?.(held, body ?? {}));
   }
 
