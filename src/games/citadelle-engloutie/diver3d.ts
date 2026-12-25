@@ -53,7 +53,7 @@ const ring = (count: number, height: (angle: number) => number, more: number) =>
 
 const build = () => ({
   torso: loft(TORSO, 18, (a, y) => 0.006 * Math.sin(a * 3 + y * 46) + 0.004 * Math.sin(a * 5 - y * 61)),
-  tail: loft([[-0.25, 0.168, 0.186, 0.212], [-0.24, 0.17, 0.188, 0.214], [-0.15, 0.156, 0.17, 0.203], [-0.05, 0.138, 0.148, 0.188], [0.05, 0.126, 0.13, 0.17]], 20, (a, y) => 0.014 * Math.sin(a * 6 + 1) * Math.max(0, 0.05 - y) * 4),
+  tail: loft([[-0.25, 0.146, 0.158, 0.194], [-0.24, 0.148, 0.16, 0.196], [-0.15, 0.142, 0.152, 0.192], [-0.05, 0.134, 0.142, 0.184], [0.05, 0.126, 0.13, 0.17]], 20, (a, y) => 0.014 * Math.sin(a * 6 + 1) * Math.max(0, 0.05 - y) * 4),
   collar: loft([[0.44, 0.09, 0.1, 0.1], [0.5, 0.082, 0.09, 0.086], [0.55, 0.08, 0.088, 0.082], [0.56, 0.07, 0.078, 0.072]], 14),
   thigh: loft([[-0.05, 0.05, 0.05, 0.05], [0, 0.088, 0.092, 0.088], [0.1, 0.09, 0.09, 0.088], [0.25, 0.077, 0.076, 0.076], [0.38, 0.066, 0.064, 0.066], [0.43, 0.066, 0.062, 0.064], [0.475, 0.034, 0.034, 0.034]], 12, (a, y) => 0.005 * Math.sin(a * 2 + y * 40)),
   shin: loft([[-0.045, 0.034, 0.034, 0.034], [0, 0.064, 0.062, 0.064], [0.06, 0.064, 0.07, 0.064], [0.14, 0.064, 0.072, 0.064], [0.2, 0.058, 0.064, 0.06]], 12, (a, y) => 0.005 * Math.sin(a * 2 - y * 52)),
@@ -83,8 +83,8 @@ const along = (r: Renderer3D, [ax, ay]: Point, [bx, by]: Point, z: number) => { 
 const angleOf = ([ax, ay]: Point, [bx, by]: Point) => Math.atan2(by - ay, bx - ax) - Math.PI / 2;
 
 /** What must stand out from the walls behind her. */
-export const WORN = { coat: INK.coat, shade: tone(INK.coat, 0.92), boots: tone(INK.scarf, 0.75), cap: INK.scarf, skin: INK.skin } as const;
-const { shade: SHADE, boots: BOOTS } = WORN;
+export const WORN = { coat: INK.coat, shade: tone(INK.coat, 0.92), trousers: tone(INK.stone, 0.8), boots: tone(INK.bronze, 0.92), cap: INK.scarf, skin: INK.skin } as const;
+const { shade: SHADE, trousers: TROUSERS, boots: BOOTS } = WORN;
 /** Light of her own, from her lantern: without it she melts into the wall as soon as she is in a shadow. */
 export const LIFT = 0.25;
 const STRAPS = tone(INK.scarf, 0.3);
@@ -98,11 +98,11 @@ export function drawDiver(r: Renderer3D, { hip, chest, head, knees, feet, elbows
   for (const i of [1, 0] as const) {
     const z = i ? -0.088 : 0.088;
     r.push(); r.material('enamel', i);
-    r.push(); along(r, hip, knees[i], z); r.mesh(m.thigh, 0, 0, 0, SHADE); r.pop();
+    r.push(); along(r, hip, knees[i], z); r.mesh(m.thigh, 0, 0, 0, TROUSERS); r.pop();
     r.push(); along(r, knees[i], feet[i], z);
     // Seen from the knee, the front of the leg is on the other side of the bone.
     r.rotateY(Math.PI);
-    r.mesh(m.shin, 0, 0, 0, SHADE); r.material('ceramic'); r.mesh(m.boot, 0, 0, 0, BOOTS); r.pop();
+    r.mesh(m.shin, 0, 0, 0, TROUSERS); r.material('ceramic'); r.mesh(m.boot, 0, 0, 0, BOOTS); r.pop();
     r.push(); r.material('ceramic'); r.translate(feet[i][0], feet[i][1], z); r.rotateZ(Math.min(0.1, angleOf(feet[i], knees[i]) * 0.55 - (feet[i][1] - 0.08) * 2.2)); r.rotateY(i ? 0.1 : -0.22);
     r.push(); r.rotateZ(-Math.PI / 2); r.mesh(m.foot, 0, 0, 0, BOOTS); r.pop();
     r.material('rubber'); r.box(0.05, -0.067, 0, 0.262, 0.026, 0.098, STRAPS, 0.012); r.pop();

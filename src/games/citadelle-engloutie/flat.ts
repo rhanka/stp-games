@@ -119,9 +119,9 @@ function drawDiver({ hip, chest, head, knees, feet, elbows, hands, wind }: Pose,
   for (const [more, dark] of [[0.1, true], [0, false]] as const) {
     const ink = (color: Color) => (dark ? INK.outline : color);
     for (const i of [1, 0] as const) {
-      bone(hip, knees[i], 0.17 + more, ink(tone(INK.coat, 0.72)));
-      bone(knees[i], feet[i], 0.13 + more, ink(tone(INK.scarf, 0.6)));
-      bone(feet[i], [feet[i][0] + 0.14, feet[i][1] - 0.02], 0.1 + more, ink(tone(INK.scarf, 0.6)));
+      bone(hip, knees[i], 0.17 + more, ink(tone(INK.stone, 0.8)));
+      bone(knees[i], feet[i], 0.13 + more, ink(tone(INK.bronze, 0.92)));
+      bone(feet[i], [feet[i][0] + 0.14, feet[i][1] - 0.02], 0.1 + more, ink(tone(INK.bronze, 0.92)));
     }
     bone([hip[0], hip[1] - 0.16], chest, 0.25 + more, ink(INK.coat));
     bone([hip[0], hip[1]], [hip[0] - 0.04 - 0.14 * wind, hip[1] - 0.2 + 0.06 * wind], 0.25 + more, ink(INK.coat));
