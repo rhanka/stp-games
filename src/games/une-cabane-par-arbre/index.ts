@@ -1,6 +1,7 @@
 import type { TutorialStep } from '../../core/contract';
 import { gridGame, GridRound, type GridGame } from '../../grids/game';
 import { cellRect, UPRIGHT } from '../../grids/layout';
+import { box } from './box';
 import { PATH } from './levels';
 import { count, isDone, isRight, problem, read, type Glade } from './rules';
 import { deductions } from './solver';
@@ -39,6 +40,7 @@ export const game: GridGame<Glade> = {
   meta: { educational: true },
   tutorial: steps.map((step, i) => ({ ...step, ...texts.tutorial[i] })),
   cover: {
+    box,
     area: { x: 4, y: 0, size: 352 },
     play({ tap, wait }) {
       for (const i of [4, 10, 14, 21]) {
