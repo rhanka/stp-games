@@ -289,14 +289,16 @@ const CAVE = { x: 1.72, z: HILL.z + 1.18 } as const;
 const RODS = [[0.2, 0], [0.43, 0.44]] as const;
 /** The turn around the palms, by the points of the way: half of the hoops there. */
 const HILL_TURN = [12, 60] as const;
+/** The way is lower than this only after the rods, where it has the shape of a fall. */
+const LIP = 0.88;
 /** Half of a hoop, from the upper rod to under the lower ones. */
 const HOOP = [[0.47, 0.44], [0.44, 0.17], [0.28, -0.04], [0, -0.09]] as const;
 /**
  * The ramp of wire of a real table: four round rods of steel, the hoops that hold them, and posts at these shares of its length, each with its foot. It
- * is a mirror as the ball is. It stops where a ball on the floor could touch it.
+ * is a mirror as the ball is. It ends where the way takes the shape of a fall, and a ball on the floor passes under the last hoop.
  */
 function wireRamp(w: Pen, path: readonly Vec3[], posts: readonly number[]) {
-  const points = curve(path, 0.24).filter(([, y]) => y > 0.8);
+  const points = curve(path, 0.24).filter(([, y]) => y > LIP);
   const at = (i: number, side: number, up: number): Vec3 => {
     const [nx, nz] = sideAt(points, i);
     // The rods open at their end, where the ball leaves them.

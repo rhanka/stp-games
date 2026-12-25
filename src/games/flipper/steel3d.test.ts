@@ -6,6 +6,19 @@ import { FLOORS, mirrored, steelSeed, WIRE } from './steel3d';
 import { TABLES } from './tables';
 import { PARTS } from './testing/parts';
 
+/** The names that a piece of shader declares twice in one scope. */
+function twice(text: string): string[] {
+  const wrong: string[] = [];
+  const scopes = [new Set<string>()];
+  for (const [word, , name] of text.matchAll(/[{}]|\b(float|int|bool|vec\d|mat\d) (\w+)(?= ?[=;,])/g)) {
+    if (word === '{') scopes.push(new Set());
+    else if (word === '}') scopes.pop();
+    else if (scopes.at(-1)!.has(name)) wrong.push(name);
+    else scopes.at(-1)!.add(name);
+  }
+  return wrong;
+}
+
 describe('the ball of steel', () => {
   it('is added to the shader with the lights, as written and as built, at every level', () => {
     for (const quality of Object.values(QUALITIES)) for (const text of [litFragment(quality), withoutNotes(litFragment(quality))]) {
@@ -58,6 +71,22 @@ describe('the ball of steel', () => {
       expect(main.lastIndexOf('dFdy(')).toBeLessThan(main.search(/float facing ?=/));
       expect(main.lastIndexOf('dFdx(')).toBeLessThan(main.search(/float facing ?=/));
     }
+  });
+  it('is well formed once it is in its place, and declares no name twice in a scope', () => {
+    const pairs = [...Object.values(QUALITIES).map((quality) => [LIT_VERTEX, litFragment(quality)]), [PLAIN_VERTEX, PLAIN_FRAGMENT]];
+    for (const pair of pairs) for (const built of [(text: string) => text, withoutNotes]) {
+      const [vertex, fragment] = pair.map((text) => mirrored(built(text)).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''));
+      for (const text of [vertex, fragment]) {
+        expect(text.startsWith('#version 300 es\n')).toBe(true);
+        expect(text.match(/^#if/gm)?.length).toBe(text.match(/^#endif/gm)?.length);
+        for (const [open, close] of ['()', '{}', '[]']) expect(text.split(open).length).toBe(text.split(close).length);
+        expect(twice(text.slice(text.indexOf('void main()')))).toEqual([]);
+      }
+      const passed = (text: string, way: string) => [...text.matchAll(new RegExp(`(flat )?\\b${way} (float|vec\\d) (\\w+);`, 'g'))].map(([, flat, type, name]) => `${flat ?? ''}${type} ${name}`).filter((one) => !one.endsWith(' result')).sort();
+      expect(passed(vertex, 'out')).toEqual(passed(fragment, 'in'));
+    }
+    // The spread divides by the sharpness of the material: never by zero.
+    expect(mirrored(litFragment(QUALITIES.high))).toContain('1.0 / max(vSurface.y, 1.0)');
   });
   it('says the floor of each table in a seed that a number of the graphics card holds', () => {
     const seeds = Object.values(TABLES).map(({ id }) => steelSeed(id));

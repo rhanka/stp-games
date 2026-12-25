@@ -101,6 +101,45 @@ it.each(DRAWN)('stands the four stakes exactly where the targets are, and lays t
   expect(tops()).toEqual([true, false, true, true]);
 });
 
+it('brings the ball from the end of the rods to the floor as a fall: as fast forward, and down faster and faster', () => {
+  // From the ship, slowly then fast.
+  for (const speed of [6, 12]) {
+    const { sim } = open();
+    const rail = sim.world.rails.find(({ part }) => part.id === 'wire')!;
+    sim.balls.length = 0;
+    const [x, y, z] = rail.pts[0];
+    const ball = sim.add({ rail, v: speed, x, y, z });
+    const end = rail.s[rail.pts.findLastIndex(([, high]) => high > 0.88)];
+    const ways: { forward: number; down: number }[] = []; // once the rods are behind
+    for (let step = 0; step < 900 && ball.rail; step++) {
+      const from = { ...ball };
+      sim.step();
+      if (ball.rail && from.s > end) ways.push({ forward: Math.hypot(ball.x - from.x, ball.z - from.z) / STEP, down: (from.y - ball.y) / STEP });
+    }
+    expect(ways.length).toBeGreaterThan(4);
+    for (const { forward } of ways) expect(Math.abs(forward / ways[0].forward - 1), JSON.stringify(ways)).toBeLessThan(0.35);
+    // Each time further down than the time before.
+    ways.slice(1).forEach(({ down }, n) => expect(down, JSON.stringify(ways)).toBeGreaterThan(ways[n].down));
+  }
+});
+
+it('ends the rods where the ball falls, over a ball on the floor', () => {
+  const { sim, view } = open();
+  const { pts } = sim.world.rails.find(({ part }) => part.id === 'wire')!;
+  // The last points of the way where there are rods right under the ball.
+  const near = drawn(view).filter((t) => t[2] > 10 && t[2] < 14.6 && t[0] > 2 && t[0] < 3.9);
+  const held = pts.map(([x, y, z]) => y > 0.05 && near.some((t) => [0, 3, 6].some((k) => Math.hypot(t[k] - x, t[k + 1] - y, t[k + 2] - z) < 0.35 && t[k + 1] > 0.7)));
+  const lip = held.lastIndexOf(true);
+  const [from, to] = [pts[lip], pts.at(-1)!];
+  expect(lip).toBeGreaterThan(20);
+  // It drops at least half as much as it goes: a fall, and not a slide on nothing.
+  expect(from[1] - to[1]).toBeGreaterThan(0.5 * Math.hypot(to[0] - from[0], to[2] - from[2]));
+  // The lowest of the rods and of the hoops: not the stone beside them, which is lower.
+  const low = near.flatMap((t) => [0, 3, 6].filter((k) => pts.slice(0, lip + 1).some(([x, y, z]) => z > 11.5 && Math.hypot(t[k] - x, t[k + 2] - z) < 0.3 && Math.abs(t[k + 1] - y) < 0.22)).map((k) => t[k + 1]));
+  expect(low.length).toBeGreaterThan(60);
+  expect(Math.min(...low)).toBeGreaterThan(0.72);
+});
+
 it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {
   const { over, places, wrong } = crossed(table, level);
   expect(over).toBe(false);

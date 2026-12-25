@@ -101,7 +101,7 @@ ${rise(N.plainHorizon)}${thin('dot(vBack, vBack) > 2.0', `float soft = ${N.plain
 const SPREAD = `vec3 pixel = dFdx(vWorld);
 vec3 nx = dFdx(n);
 vec3 ny = dFdy(n);
-float sharp = 1.0 / (1.0 / vSurface.y + ${N.spread} * max(dot(nx, nx) + dot(ny, ny) - ${N.turn}, 0.0));
+float sharp = 1.0 / (1.0 / max(vSurface.y, 1.0) + ${N.spread} * max(dot(nx, nx) + dot(ny, ny) - ${N.turn}, 0.0));
 `;
 
 /** A shader with the ball of steel in it: that with the lights, and the two of the simplest drawing. The others stay as they are. */
