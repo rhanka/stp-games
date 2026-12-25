@@ -44,6 +44,8 @@ export interface Rules {
   estimate(state: State): number;
   /** Two positions with the same key are worth the same. */
   key(state: State): string;
+  /** A press takes only the touched card, never a neighbour that happens to have a move. */
+  exact?: true;
 }
 
 export const topOf = (state: State, pile: number): Card | undefined => state.piles[pile].at(-1);
