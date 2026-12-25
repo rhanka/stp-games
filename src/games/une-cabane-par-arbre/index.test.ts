@@ -62,3 +62,26 @@ it('ends by the same moves in both views, with all smoke in place at once under 
     expect(round.outcome.value?.result).toBe('won');
   }
 });
+
+function slidingRound() {
+  const actions: string[] = [];
+  const round = openGrid(module, {}, { did: action => actions.push(action) });
+  const { sheet } = round as unknown as { sheet: Sheet<Glade> };
+  const center = (at: number) => middleOf(cellRect(sheet.board, at));
+  function slide(from: number, to: number) {
+    for (const phase of ['down', 'move', 'up'] as const) {
+      const [x, y] = center(phase === 'down' ? from : to);
+      round.input({ type: 'pointer', phase, x, y });
+    }
+  }
+  return { round, sheet, center, slide, actions };
+}
+
+it('keeps the last real move on top of undo after an unchanged slide', () => {
+  const { round, sheet, center, slide, actions } = slidingRound();
+  tap(round, ...center(4));
+  slide(4, 3); // A hut and a tree leave no open square to mark.
+  expect(actions).not.toContain('paint');
+  tap(round, ...middleOf(UPRIGHT.buttons[0]));
+  expect(sheet.values[4]).toBe(-1);
+});

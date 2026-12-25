@@ -738,8 +738,12 @@ export class GridRound<P extends Puzzle> implements GameInstance {
     this.stroke = null;
     if (!stroke.done) {
       if (stroke.line) {
-        this.commit(true);
-        this.ctx.did?.('paint');
+        // A slide can return to its starting state before the finger lifts.
+        const { before } = this;
+        const changed = before !== null && sheet.values.some((value, i) =>
+          value !== before.values[i] || sheet.without[i] !== before.without[i]);
+        this.commit(changed);
+        if (changed) this.ctx.did?.('paint');
       } else this.touchCell(stroke.from, false);
     }
     sheet.cursor = this.idle;
