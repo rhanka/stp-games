@@ -237,6 +237,7 @@ export class Driver {
       }
       await this.page.goBack();
       await this.expectList('Jeux en famille');
+      await settled(this.page);
     }
     throw new Error(`${this.id} is on no shelf of the first page, nor behind one of its ${count} links "Tout voir"`);
   }
