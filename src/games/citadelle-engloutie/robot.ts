@@ -28,13 +28,12 @@ export interface Found {
   readonly nodes: ReadonlyMap<string, Node>; readonly passed: readonly State[];
   /** Plays on from this very state, in this dive, first by the ways that were found, then by a search of its own: the steps to the way out, Infinity when she does not get there. */
   replay(dive: Dive, state: State): number;
-}
-/** The same place at another hour. */
-export function atStep(from: State, steps: number): State {
-  const state = copyState(from);
-  diverOf(state).seen += steps - state.steps;
-  state.steps = steps;
-  return state;
+  /**
+   * The same from each place that was reached, at its hour: the places where she does not get there, the steps of the longest way, and how many were played. A place whose gesture has led to
+   * the very state of another one that is proved is proved with it; all the others are played, one by one. `share`: a test plays those of one number out of so many, the other tests
+   * play the rest.
+   */
+  prove(dive: Dive, play?: (state: State) => number, share?: readonly [number: number, of: number]): { readonly lost: readonly string[]; readonly longest: number; readonly played: number };
 }
 
 /**
@@ -92,40 +91,56 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
   for (let left = 0; left < back.length; left++) for (const node of back[left] ?? []) if (node.left === left) for (const { from, by, took } of node.into) if (left + took < from.left) { from.left = left + took; from.next = by; (back[from.left] ??= []).push(from); }
   const run: (readonly [Input, number])[] = [];
   for (let node = best; node; node = node.parent) run.unshift(...node.move);
+  const replay = (where: Dive, from: State): number => {
+    const state = copyState(from);
+    const seen = new Set<string>();
+    for (;;) {
+      const key = keyOf(state);
+      const next = nodes.get(key)?.next;
+      if (!next || seen.has(key)) break;
+      seen.add(key);
+      perform(where, state, gesture(next, state));
+      if (state.won) return state.steps - from.steps;
+    }
+    // It is not quite where the first one was, and the same gestures miss: a search of its own from this very state, that tries first what was near the way out.
+    const open: { readonly state: State; readonly far: number }[] = [{ state, far: 0 }];
+    const tried = new Set([keyOf(state)]);
+    for (let looks = 0; open.length && looks < 400; looks++) {
+      const [{ state: now }] = open.splice(open.reduce((best, { far }, i) => (far < open[best].far ? i : best), 0), 1);
+      for (const by of all) {
+        const move = gesture(by, now);
+        if (move[0][0].use && wheelNear(where, now) < 0) continue;
+        const then = copyState(now);
+        perform(where, then, move);
+        if (then.won) return then.steps - from.steps;
+        const after = keyOf(then);
+        if (tried.has(after)) continue;
+        tried.add(after);
+        // What is near the way out counts more than the time that is spent, or all the ways to wait for the sea would be tried side by side. A place that the first search has not seen comes after those that it knows, and is tried too.
+        open.push({ state: then, far: then.steps - state.steps + 3 * Math.min(nodes.get(after)?.left ?? Infinity, 6000) });
+      }
+    }
+    return Infinity;
+  };
   return {
     won: !!best, seconds: (best?.state.steps ?? 0) / 60, run, reached, hurts, states: nodes.size, nodes,
     passed: [...nodes.values()].filter(({ state }) => !state.won && state.steps >= until).map(({ state }) => state),
     locked: [...nodes.entries()].filter(([, node]) => node.left === Infinity).map(([key]) => key),
-    replay(where, from) {
-      const state = copyState(from);
-      const seen = new Set<string>();
-      for (;;) {
-        const key = keyOf(state);
-        const next = nodes.get(key)?.next;
-        if (!next || seen.has(key)) break;
-        seen.add(key);
-        perform(where, state, gesture(next, state));
-        if (state.won) return state.steps - from.steps;
+    replay,
+    prove(where, play = (state) => replay(where, state), [mine, of] = [0, 1]) {
+      const lefts = new Map<Node, number>();
+      const lost: string[] = [];
+      let [played, count] = [0, 0];
+      // The last ones first: what a place has led to comes after it.
+      for (const [key, node] of [...nodes].reverse()) {
+        let left = node.state.won ? 0 : lefts.get(node);
+        if (left === undefined && count++ % of !== mine) left = 0;
+        if (left === undefined) { played++; left = play(node.state); if (left === Infinity) { lost.push(key); continue; } }
+        lefts.set(node, left);
+        const { parent } = node;
+        if (parent) lefts.set(parent, Math.min(lefts.get(parent) ?? Infinity, left + node.state.steps - parent.state.steps));
       }
-      // It is not quite where the first one was, and the same gestures miss: a search of its own from this very state, that tries first what was near the way out.
-      const open: { readonly state: State; readonly far: number }[] = [{ state, far: 0 }];
-      const tried = new Set([keyOf(state)]);
-      for (let looks = 0; open.length && looks < 400; looks++) {
-        const [{ state: now }] = open.splice(open.reduce((best, { far }, i) => (far < open[best].far ? i : best), 0), 1);
-        for (const by of all) {
-          const move = gesture(by, now);
-          if (move[0][0].use && wheelNear(where, now) < 0) continue;
-          const then = copyState(now);
-          perform(where, then, move);
-          if (then.won) return then.steps - from.steps;
-          const after = keyOf(then);
-          if (tried.has(after)) continue;
-          tried.add(after);
-          // A place that the first search has not seen comes after those that it knows, and is tried too.
-          open.push({ state: then, far: then.steps - state.steps + Math.min(nodes.get(after)?.left ?? Infinity, 6000) });
-        }
-      }
-      return Infinity;
+      return { lost, longest: Math.max(0, ...lefts.values()), played };
     },
   };
 }
