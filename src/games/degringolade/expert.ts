@@ -22,6 +22,8 @@ export function createWheel(): Wheel {
   let latest = 0;
   let thumb = -1;
   let [anchor, x, y] = [0, 0, 0];
+  /** Where the thumb came down, and where the last step has seen it. */
+  let [from, seen] = [0, 0];
   let slider = -1;
   /** The height where the thumb rests: it follows slowly, so that only a quick push counts. */
   let rest = 0;
@@ -67,6 +69,7 @@ export function createWheel(): Wheel {
         else if (thumb < 0) {
           thumb = finger;
           [anchor, x, y] = [event.x, event.x, event.y];
+          from = seen = x;
           rest = event.y;
           long = down = flick = pushed = 0;
           sliding = false;
@@ -75,14 +78,18 @@ export function createWheel(): Wheel {
       }
       if (finger === slider && phase !== 'move') slider = -1;
       if (finger !== thumb) return;
-      if (phase !== 'move') {
-        if (phase === 'up' && down < FLICK.most && Math.abs(x - anchor) > THUMB.notch) flick = Math.sign(x - anchor) * FLICK.slide;
-        thumb = -1;
-        sliding = false;
-        return;
+      // The last stretch may come with the `up` alone, without a `move`. The place of a `cancel` means nothing.
+      if (phase !== 'cancel') {
+        [x, y] = [event.x, event.y];
+        anchor = clamp(anchor, x - THUMB.px, x + THUMB.px);
       }
-      [x, y] = [event.x, event.y];
-      anchor = clamp(anchor, x - THUMB.px, x + THUMB.px);
+      if (phase === 'move') return;
+      // As with the thumb of controls.ts: from where it came down when it is quick, else from the place that a step has seen, on the side of the anchor where it
+      // ends, and not for one that comes home to rest.
+      const way = x - (down < FLICK.most ? from : seen);
+      if (phase === 'up' && Math.abs(way) > THUMB.notch && (x - anchor) * Math.sign(way) > THUMB.leave && Math.abs(x - from) > THUMB.leave) flick = Math.sign(way) * FLICK.slide;
+      thumb = -1;
+      sliding = false;
     },
     step(slideOf) {
       const arrow = held.left && held.right ? latest : held.left ? -1 : held.right ? 1 : 0;
@@ -96,6 +103,7 @@ export function createWheel(): Wheel {
       }
       if (thumb >= 0) {
         down++;
+        seen = x;
         rest += (y - rest) * 0.08;
         if (pushed > 0) pushed--;
         else if (rest - y > THUMB.up) {
