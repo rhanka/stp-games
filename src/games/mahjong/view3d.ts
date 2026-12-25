@@ -242,7 +242,7 @@ function drawMark3D(sub: Renderer3D, mark: Mark, rank: number, half: number, ink
   const color = inks[mark.ink];
   const plain = level === 'plain';
   const flat = plain || compact || mark.d !== 1;
-  const discSides = plain ? 6 : compact || mark.r < 0.25 ? 8 : 10;
+  const discSides = plain ? 6 : compact || ('r' in mark && mark.r < 0.25) ? 8 : 10;
   const shapeSides = plain ? 6 : mark.d === 2 ? 6 : level === 'high' ? 8 : 6;
   setMarkMaterial(sub, mark);
 
@@ -345,6 +345,7 @@ function extractCoins(
 ): { coins: CoinUse[]; extras: Mark[] } | null {
   const groups = new Map<string, Mark[]>();
   for (const m of marks) {
+    if (m.shape === 'taper') return null; // no face of coins has one
     const key = `${Math.round(m.x * 100)},${Math.round(m.y * 100)}`;
     const list = groups.get(key);
     if (list) list.push(m);

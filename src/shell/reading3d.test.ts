@@ -35,6 +35,8 @@ const ROOMS = {
   yards: ['moulin', 'renard', 'mare'],
   /** Paper and ink of their own on the same table: the view3d.test.ts of each game measures them, and src/patience/testing those of a patience. */
   cards: ['les-collines', 'paires', 'pyramide-de-treize', 'quatre-cases-libres', 'solitaire'],
+  /** Ivory tiles on felt: src/games/mahjong/art.test.ts measures that no two faces look the same. */
+  tilesOfTwo: ['mahjong'],
   /** Its own hour, and no text: src/games/flipper/view3d.test.ts measures its ball. */
   pinball: ['flipper'],
   /** Toys on the grass, and no text: its game.test.ts measures the beads of its clouds. */
