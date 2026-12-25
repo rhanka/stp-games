@@ -242,8 +242,8 @@ it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {
   expect(wrong).toEqual([]);
 });
 
-it.each(DRAWN.flatMap((level) => [[level, false], [level, true]] as const))('lets the ball be seen wherever it goes: nothing before it, or its picture nearer to the eye: %s, the low camera: %s', (level, low) => {
-  const { places, behind, lost } = hidden(table, level, 12, low ? 19.7 : 20.4, low);
+it.each(DRAWN.flatMap((level) => [[level, false], [level, true]] as const))('hides the ball behind what is before it, and never at the flippers: %s, the low camera: %s', (level, low) => {
+  const { places, behind, lost } = hidden(table, level, low);
   expect(places).toBeGreaterThan(1000);
   expect(behind, 'the train and the quay do pass over the lanes').toBeGreaterThan(5);
   expect(lost).toEqual([]);
@@ -381,13 +381,12 @@ it.each(DRAWN)('costs 38 calls at most in its worst pictures, those with all of 
   for (const last of [290, 330, 370]) tell(table, solidView, (view, { step, told, since, seconds }, { sim }) => {
     const { drawCalls } = r.record({ render3d: (r3) => view.render(r3, null) }).stats();
     most = Math.max(most, drawCalls);
-    const { sparks, discs, lamps, balls, rings } = loose(r);
+    const { sparks, discs, lamps, balls } = loose(r);
     if (since < 8 || sparks < 40 || discs < 8) return;
     if (step === 1 && seconds < 0.1) full.falls++; // the three stamps still fall, and their prints are there
     if (riding(sim, 'steamer') && riding(sim, 'train')) full.steamer++;
     if (!riding(sim, 'train') || !riding(sim, 'quay')) return;
-    // Three balls, each one with its rings: what covers them lets them be found.
-    if (balls === 3 && rings === 3 && lamps >= 4) full.train++;
+    if (balls === 3 && lamps >= 4) full.train++;
     const halos = r.shapes('halo');
     // Six puffs over the engine; five behind the sledge, on the snow.
     const wake = halos.filter(({ position: [x, y], size: [size] }) => x > 6.5 && x < 7 && Math.abs(y - 0.5) < 1e-6 && Math.abs(size - 0.5) < 1e-6).length;

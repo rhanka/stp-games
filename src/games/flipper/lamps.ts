@@ -2,7 +2,7 @@
 import type { Color } from '../../gl/types';
 import { plate } from '../../gl3d/shapes';
 import type { Renderer3D } from '../../gl3d/types';
-import { arcOf, cutOf, dim, hex, type Pen, topOf, VEILS } from './kit';
+import { arcOf, cutOf, dim, hex, type Pen, PLATE, topOf, VEILS } from './kit';
 import { breath, left, TIME } from './motion';
 import { AXIS, PIVOT, type World } from './physics';
 import { middle, type Round } from './rules';
@@ -10,7 +10,8 @@ import type { Colors, TableView } from './scenes/types';
 import type { Place } from './tables/types';
 
 export const STORY: readonly Place[] = [[-1.3, 14.15], [-0.7, 13.98], [-0.1, 13.98], [0.5, 14.15]];
-export const SAVER: Place = [-0.4, 20.35];
+/** On the plate of the near end. */
+export const SAVER: Place = [-0.4, 21.1];
 export const LANES: readonly (readonly [id: string, at: Place])[] = [['inL', [-3.77, 14.75]], ['inR', [2.97, 14.75]]];
 
 export interface Arrow { x: number; z: number; dx: number; dz: number }
@@ -67,13 +68,16 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
     r.mesh(mesh, 0, 0, 0, halo);
     r.pop();
   };
-  const lit = (r: Renderer3D, [x, z]: Place, radius: number, color: Color, on: number) => {
+  const lit = (r: Renderer3D, [x, z]: Place, radius: number, color: Color, on: number, high = 0) => {
     if (on <= 0.02) return;
+    r.push();
+    r.translate(0, high, 0);
     r.push();
     r.glow(LIT * on);
     r.cylinder(x, 0.04, z, radius * 0.84, 0.02, color);
     r.pop();
     shine(r, x, z, radius, color, on);
+    r.pop();
   };
   const stroke = (r: Renderer3D, x: number, z: number, long: number, thick: number, turn: number) => {
     r.push();
@@ -94,9 +98,9 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
     /** Rings of brass, dark rings and dark glasses. */
     still(w: Pen) {
       const DISC = disc(w.few(20));
-      const ring = (outline: readonly Place[], x: number, z: number, radius: number, turn: number, color: Color) => {
+      const ring = (outline: readonly Place[], x: number, z: number, radius: number, turn: number, color: Color, high = 0) => {
         const grown = (k: number) => outline.map(([a, b]): Place => [a * radius * k, -b * radius * k]);
-        w.at(x, 0, z, () => {
+        w.at(x, high, z, () => {
           w.use('brass', brass, 1);
           w.slab(grown(1.17), 0.012, 0.02, 0.006);
           w.use('glass', GLASS_DARK, 2);
@@ -108,7 +112,7 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
       arrows.forEach(({ x, z }, i) => ring(ARROW, x, z, sizes[i], turns[i], quiet));
       for (const [x, z] of STORY) ring(DISC, x, z, 0.21, 0, hex('6f757c'));
       for (const [, [x, z]] of LANES) ring(DISC, x, z, 0.19, 0, hex('1d4c5c'));
-      ring(DISC, ...SAVER, 0.26, 0, hex('6a3a1c'));
+      ring(DISC, ...SAVER, 0.26, 0, hex('6a3a1c'), PLATE);
     },
     /** `lost`: from 0 to 1 once the last ball is gone. */
     draw(r: Renderer3D, view: TableView, calm: boolean, lost: number) {
@@ -126,7 +130,7 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
         if (done) tick(r, STORY[i][0], STORY[i][1], 0.1);
       }
       // It blinks slowly in the last two seconds.
-      if (round.save > 0 && !round.told) lit(r, SAVER, 0.26, ORANGE, (calm || round.save > 2 || round.save % 1 < 0.5 ? 0.85 : 0.1) * strong);
+      if (round.save > 0 && !round.told) lit(r, SAVER, 0.26, ORANGE, (calm || round.save > 2 || round.save % 1 < 0.5 ? 0.85 : 0.1) * strong, PLATE);
       for (const [id, at] of LANES) lit(r, at, 0.19, BLUE, left(view.age(id), TIME.lamp) * strong);
       for (let i = 0; i < arrows.length; i++) {
         const { id, x, z } = arrows[i];

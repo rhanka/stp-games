@@ -14,6 +14,7 @@ export interface TableView {
   pace: number;
   /** The first ball, to look at. */
   ball(): Ball | undefined;
+  balls: readonly Ball[];
   /** Step of the story, seconds since it began, and seconds since the story was told: `ENDED` once nothing moves any more, -1 before. */
   step: number;
   since: number;
@@ -55,8 +56,6 @@ export interface Scenery {
   shine?(view: TableView): number;
   /** Under water, the ball leaves bubbles. */
   readonly bubbles?: boolean;
-  /** Nearer than this row, nothing stands over the floor: a ball further away shows through what is before it. Default: 7. */
-  readonly covered?: number;
   readonly lamps: readonly Lamp[];
   readonly trail: Color;
   readonly colors: Colors;

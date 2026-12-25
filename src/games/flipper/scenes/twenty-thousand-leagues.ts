@@ -278,7 +278,8 @@ const onHull = (x: number, up: number, out = 0): Vec3 => {
 };
 /** The large window of the salon: `u` along it, `v` up. */
 const pane = (u: number, v: number, out: number): Vec3 => onHull(lerp(-1.75, 1.15, u), 0.64 + (2 * v - 1) * 0.5 * Math.max(0, 1 - Math.abs(2 * u - 1) ** 5) ** 0.5, out);
-const PORTS = [-3.5, -2.9, -2.3, 1.75, 2.35, 2.95, 3.5];
+/** The small windows leave room for the two doors. */
+const PORTS = [-2.3, 1.75, 2.35];
 
 function hull(w: Pen) {
   const { long, wide } = SHIP;
@@ -344,6 +345,18 @@ function screw(w: Pen) {
   w.use('brass', BRASS, 6);
   w.lump(0, 0, 0, 0.12, 1, 9, 0);
   for (let i = 0; i < 4; i++) w.at(0, 0, 0, () => w.at(0, 0.34, 0, () => w.scaled(0.7, 1.25, 0.2, () => w.lump(0, 0, 0, 0.24, 1, 9, 0)), 0.7), 0, (i * Math.PI) / 2);
+}
+
+/** A door of the ship: a drum of steel, wider than the ball, dark inside. It holds the ball whole where a way ends in the hull. `next` is on the way outside. */
+function door(w: Pen, [x, y, z]: Vec3, next: Vec3) {
+  w.at(x, y + 0.36, z, () => {
+    w.use('steel', dim(STEEL, 0.6), 2);
+    w.lathe(0, 0, 0, [[0, -0.46], [0.5, -0.42], [0.52, 0.36]], 22);
+    w.use('brass', BRASS, 5);
+    w.lathe(0, 0, 0, [[0.52, 0.34], [0.58, 0.36], [0.58, 0.46], [0.47, 0.46], [0.47, 0.3]], 22);
+    w.use('matte', '04090c');
+    w.lathe(0, 0, 0, [[0.48, 0.3], [0, 0.301]], 22);
+  }, Math.atan2(next[0] - x, next[2] - z), Math.PI / 2);
 }
 
 /** The ramp to the hatch: plates of steel, brass rails, small lights. */
@@ -577,7 +590,6 @@ export function twentyThousandLeagues(world: World): Scenery {
     mood: LAGOON, lamps: [salonLamp, pearlLamp], trail: hex('8fe8f2'), colors, bubbles: true,
     moodAt: (view) => MOODS[Math.round(DEPTHS * depth(view))],
     shine: (view) => 0.2 + 0.2 * depth(view),
-    covered: 12,
     parts: ['hatch', 'salon', 'lock', 'plates', 'clam', 'pearl', 'jelly1', 'jelly2', 'jelly3', 'arm1', 'arm2', 'arm3', 'arm4', 'swirl', 'maelstrom', 'coral', 'anemone'],
     floor: chart,
     shoulders(w) {
@@ -631,7 +643,10 @@ export function twentyThousandLeagues(world: World): Scenery {
         hull(w);
         salon(w);
       }, SHIP.turn);
-      ramp(w, curve(byId.hatch.def.path!, 0.3));
+      const up = curve(byId.hatch.def.path!, 0.3);
+      ramp(w, up);
+      door(w, up[up.length - 1], up[up.length - 3]);
+      door(w, tube[0], tube[2]);
       // The hoops of the glass tube, and its feet on the frame.
       w.use('brass', BRASS, 4);
       for (let i = 1; i < tube.length; i += w.cut > 1 ? 10 : 6) {

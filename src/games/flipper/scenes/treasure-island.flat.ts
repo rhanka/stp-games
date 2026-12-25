@@ -104,6 +104,11 @@ export function treasureIslandFlat(): FlatTable {
       b.disc(1.75, 5.9, 0.72, hex('e39a34'));
       for (const side of [-1, 1]) b.line(-0.4 - 0.4, 10.9 - 0.4 * side, -0.4 + 0.4, 10.9 + 0.4 * side, 0.2, red);
     },
+    // The palms stand on the hill, over the wire.
+    roofs(b) {
+      palm(b, 1.55, 3.75, 0.62);
+      palm(b, 2.35, 4.25, 0.5);
+    },
     things(b, view) {
       for (const [id, x, z] of [['barrel1', -1.3, 2.9], ['barrel2', 0.05, 2.35], ['barrel3', -0.55, 4.3]] as const) {
         const spread = 0.2 + 0.05 * view.hit(id);
@@ -112,8 +117,6 @@ export function treasureIslandFlat(): FlatTable {
           b.disc(x + dx, z + dz, 0.13, i % 2 ? hex('b7c94a') : hex('8aa63a'));
         }
       }
-      palm(b, 1.55, 3.75, 0.62);
-      palm(b, 2.35, 4.25, 0.5);
       // The chest behind its plate, its lid lifted by each hit.
       const lift = 0.22 * view.hit('chest');
       b.poly([-5, 11.72, -4.14, 11.72, -4.14, 12.22, -5, 12.22], ink);
