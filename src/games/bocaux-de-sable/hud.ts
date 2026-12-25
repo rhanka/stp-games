@@ -32,6 +32,7 @@ export interface Marks {
   guide?: Move;
   blocked: boolean;
   count: number;
+  displayed: State;
 }
 
 export function hud(r: Renderer, p: Plan, state: State, marks: Marks) {
@@ -51,9 +52,10 @@ export function hud(r: Renderer, p: Plan, state: State, marks: Marks) {
   spots.forEach(({ x, y, area }, i) => {
     const foot = y + area.height - 0.35 * layer;
     const top = foot - (capacity(state, i) + 0.58) * layer;
-    if (i === state.neck && state.lock && !state.jars[i]) {
+    const shown = marks.displayed;
+    if (i === shown.neck && shown.lock && !shown.jars[i] && !state.jars[i]) {
       // A swatch on a cord in the empty jar, distinct from a layer.
-      const k = kind(state.lock);
+      const k = kind(shown.lock);
       const mid = top + layer * 1.7;
       r.line(x, top, x, mid, 2, gold);
       r.rect(x - radius * 0.75, mid - layer * 0.5, radius * 1.5, layer, sand[k], { radius: 7 });
