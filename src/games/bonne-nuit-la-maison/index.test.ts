@@ -3,6 +3,7 @@ import { advance, checkTutorial, createRecordingRenderer, createTestContext, pre
 import { placeWide } from '../../shell/placeBoard';
 import { upright, type Box } from '../../tiles/layout';
 import game from './index';
+import { C } from './view2d';
 
 const open = (vue = '3d', prepared?: string) => game.create(createTestContext({ meta: game.meta, options: { vue }, prepared }));
 const center = (b: Box) => [b.x + b.width/2, b.y + b.height/2] as const;
@@ -165,4 +166,40 @@ it('keeps a held window press across a harmless key or resize and never counts i
   moved.fit!(placeWide({ width: 716, height: 336 }, 540, null).shape);
   moved.input({ type: 'pointer', finger: 0, phase: 'up', x: corner[0], y: corner[1] });
   expect(moved.saves!.value).toBe('0/0/0/0/');
+});
+
+it('keeps the touch preview unchanged when an arrow key moves focus', () => {
+  const round = open('2d', '0/0/0/0/');
+  round.input({ type: 'pointer', finger: 0, phase: 'down', x: corner[0], y: corner[1] });
+  const mintCircles = (r: ReturnType<typeof createRecordingRenderer>) =>
+    r.calls.filter(c => c.method === 'circle' && c.args[3] === C.mint).map(c => c.args.slice(0, 3));
+  const before = createRecordingRenderer(game.meta.view);
+  round.render(before);
+  press(round, 'right');
+  const after = createRecordingRenderer(game.meta.view);
+  round.render(after);
+  expect(mintCircles(after)).toEqual(mintCircles(before));
+  expect(after.calls.length).toBe(before.calls.length);
+});
+
+it('keeps the moon eyes closed once they finish closing after quick taps', () => {
+  const round = open('2d', '0/0/0/0/');
+  tap(round, ...middle);
+  advance(round, 0.05);
+  tap(round, ...middle);
+  advance(round, 0.05);
+  tap(round, ...middle);
+  const eyeWidth = () => {
+    const r = createRecordingRenderer(game.meta.view);
+    round.render(r);
+    return r.calls.find(c => c.method === 'line' && c.args[5] === C.wood)!.args[4];
+  };
+  let best = Infinity;
+  for (let i = 0; i < 120; i++) {
+    advance(round, 1 / 60);
+    const width = eyeWidth();
+    expect(width).toBeLessThanOrEqual(best + 1e-6);
+    best = Math.min(best, width);
+  }
+  expect(best).toBe(2);
 });

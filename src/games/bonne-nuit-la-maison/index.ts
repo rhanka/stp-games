@@ -58,6 +58,7 @@ function create(ctx: GameContext): GameInstance {
   let map = -1;
   let card = false;
   let settled = false;
+  let pause = 0;
   let log = '';
   let helped = false;
   const ids = BUTTONS.filter(key => path || key !== 'map');
@@ -100,6 +101,7 @@ function create(ctx: GameContext): GameInstance {
     room = house();
     map = cursor = hint = -1;
     card = settled = helped = false;
+    pause = 0;
     log = '';
     focus = null;
     announce();
@@ -145,8 +147,8 @@ function create(ctx: GameContext): GameInstance {
   }
   function win() {
     settled = true;
-    // Keep the pause after settling even if a finger held the clock near 1.
-    room.s.rest = 0.49;
+    // Use a separate timer for the pause after closing so the moon animation keeps its position.
+    pause = 0;
     say(shared.solved[gains()-1]);
     cancel();
     cursor = hint = -1;
@@ -389,7 +391,10 @@ function create(ctx: GameContext): GameInstance {
       // if the first one happened to switch off the very last light.
       if (room.s.state || fingers.some(f => f.touch.target)) return;
       if (!settled && room.s.closed && room.s.rest >= 0.49) win();
-      if (settled && !teaching && room.s.rest >= 1) finish();
+      else if (settled && !teaching) {
+        pause += dt;
+        if (pause >= 0.765) finish();
+      }
     },
     fit(shape) {
       cancel(map < 0 && !card && !settled);
@@ -425,7 +430,8 @@ function create(ctx: GameContext): GameInstance {
         const k = f.touch.target;
         if (k?.startsWith('pane:')) aims.push(Number(k.slice(5)));
       }
-      if (cursor >= 0 && !focus && !aims.includes(cursor)) aims.push(cursor);
+      // While a finger is down, preview only the held windows.
+      if (!aims.length && cursor >= 0 && !focus) aims.push(cursor);
       marks(r, eye, h, s, aims, hint, layout);
       headData.count = log.length;
       headData.best = best;
