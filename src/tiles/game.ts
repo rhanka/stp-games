@@ -6,6 +6,7 @@ import { computed, signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, InputEvent, Outcome, SoundEffect } from '../core/contract';
 import { createTouch } from '../core/touch';
 import type { Renderer } from '../gl/types';
+import { pickGround } from '../gl3d/picking';
 import { SceneRenderer } from '../gl3d/renderer';
 import type { Renderer3D } from '../gl3d/types';
 import { type Eye, flatEye, solidEye } from './eye';
@@ -28,6 +29,8 @@ export interface Step {
 
 /** All that a view draws. The engine writes it, the views read it. */
 export interface Shown {
+  pull?: { cell: number; offset: number };
+  bump?: { cell: number; time: number };
   from: string;
   to: string;
   /** From 0 to 1 between both. */
@@ -46,6 +49,11 @@ export interface Shown {
 
 /** The rules with what the finger needs. */
 export interface PlayRules extends Rules {
+  /** Direct manipulation. Distances are in tiles, before rounding. A single
+   * step lands immediately, with optional visual settling after release. */
+  pull?(state: string, cell: number, dx: number, dy: number): {
+    offset: number; blocked: boolean; step: Step | null; destination: number;
+  } | null;
   /** A swipe or an arrow, or null when nothing moves. `cell`: the tile where the finger began, -1 with the keys. */
   swipe?(state: string, dir: Dir, cell: number): Step | null;
   /** A tap on a tile, with the one chosen before it: what happens, or another tile to choose (-1 for none). */
@@ -154,6 +162,7 @@ export function createTileGame(game: TileGame): GameModule {
     let count = 0;
     let helped = false;
     let queue: Step[] = [];
+    let settling = 0;
     /** Swipes that came during a step. */
     let waiting: (readonly [dir: Dir, cell: number])[] = [];
     let search: Search | null = null;
@@ -227,6 +236,8 @@ export function createTileGame(game: TileGame): GameModule {
     };
     /** Everything that a position starts again. */
     const begin = (next: string) => {
+      s.bump = s.pull = undefined;
+      settling = 0;
       state = next;
       s.from = s.to = next;
       s.t = 1;
@@ -386,6 +397,13 @@ export function createTileGame(game: TileGame): GameModule {
       s.chosen = -1;
       queue = [...steps];
       show(queue[0]);
+      if (rules.pull) {
+        const step = queue[0];
+        queue = [];
+        settling = step.time;
+        if (!settling) s.t = 1;
+        land(step);
+      }
       ctx.did?.(steps.some(({ counts }) => counts) ? 'move' : 'walk');
     };
     /** Ends what is on its way at once. `all`: with the steps that follow. */
@@ -481,6 +499,35 @@ export function createTileGame(game: TileGame): GameModule {
     const touch = createTouch<string>(hit);
 
     let drag: { x: number; y: number; moved: boolean; cell: number } | null = null;
+    const bump = (cell: number) => {
+      s.bump = { cell, time: s.time };
+      ctx.sound?.('wood');
+    };
+    const plane = (x: number, y: number) => {
+      if (!eye.camera) {
+        const size = eye.around(0).width;
+        return [x / size, y / size];
+      }
+      const p: [number, number, number] = [0, 0, 0];
+      pickGround(eye.camera, Math.max(0, Math.min(layout.width, x)), Math.max(0, Math.min(layout.height, y)), p, 0.25);
+      return [p[0], p[2]];
+    };
+    let blocked = false;
+    const pull = (x: number, y: number, release: boolean) => {
+      if (!drag || !rules.pull || isWon) return;
+      const [a, b] = plane(drag.x, drag.y);
+      const [u, v] = plane(x, y);
+      const result = rules.pull(state, drag.cell, u - a, v - b);
+      drag.moved ||= Math.hypot(x - drag.x, y - drag.y) >= 9;
+      if (!result) return;
+      if (result.blocked && !blocked) bump(drag.cell);
+      blocked = result.blocked;
+      s.pull = { cell: drag.cell, offset: result.offset };
+      if (release && result.step) {
+        drag.moved = true;
+        play([{ ...result.step, time: 0 }]);
+      }
+    };
     const slide = (x: number, y: number) => {
       if (!drag || !rules.swipe) return;
       const [dx, dy] = [x - drag.x, y - drag.y];
@@ -535,6 +582,17 @@ export function createTileGame(game: TileGame): GameModule {
         return focusOn('hint');
       }
       if (!game.cursor) return swipe(WAY[action]);
+      if (rules.pull && s.chosen >= 0) {
+        const dir = WAY[action];
+        const result = rules.pull(state, s.chosen, DX[dir], DY[dir]);
+        if (!result?.step) return bump(s.chosen);
+        play([result.step]);
+        if (!isWon) {
+          aim = s.chosen = result.destination;
+          isAimed = true;
+        }
+        return;
+      }
       const { width, height } = boardNow;
       if (aim < 0) aim = Math.floor(height / 2) * width + Math.floor(width / 2);
       else {
@@ -552,24 +610,41 @@ export function createTileGame(game: TileGame): GameModule {
     const input = (event: InputEvent) => {
       if (outcome.value || event.type === 'swipe') return;
       if (event.type === 'action') {
+        if (rules.pull && event.phase === 'down') {
+          drag = null;
+          s.pull = undefined;
+          pressed = null;
+          touch.cancel();
+        }
         if (event.phase === 'down') key(event.action);
         return;
       }
       const { phase, x, y } = event;
       if (phase === 'down') {
+        if (rules.pull) {
+          blocked = false;
+          s.pull = undefined;
+          s.t = 1;
+          settling = 0;
+        }
         focus = card ? focus : null;
         isAimed = false;
         if (keys.value && !map) keys.value = '';
         touch.down(x, y);
         drag = touch.target === null && !map && !card ? { x, y, moved: false, cell: eye.pick(x, y) } : null;
+        pull(x, y, false);
       } else if (phase === 'move') {
         touch.move(x, y);
+        pull(x, y, false);
         slide(x, y);
       } else if (phase === 'cancel') {
         touch.cancel();
+        s.pull = undefined;
         drag = null;
       } else {
         const id = touch.up(x, y);
+        pull(x, y, true);
+        s.pull = undefined;
         slide(x, y);
         if (id && !drag) press(id);
         else if (drag && !drag.moved && Math.hypot(x - drag.x, y - drag.y) < SURE) {
@@ -585,6 +660,7 @@ export function createTileGame(game: TileGame): GameModule {
     const update = (dt: number) => {
       if (outcome.value) return;
       s.time += dt;
+      if (settling > 0) s.t = Math.min(1, s.t + dt / settling);
       if (map || card) return;
       if (queue.length > 0) {
         s.t += dt / queue[0].time;
