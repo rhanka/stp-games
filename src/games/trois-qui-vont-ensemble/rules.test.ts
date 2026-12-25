@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, freshObjects, press,
 } from '../../core/testing';
+import { plate } from '../../gl3d/shapes';
 import type { Renderer } from '../../gl/types';
 import game from './index';
 import { layoutOf, slotRect, upright, VIEW } from './layout';
@@ -10,6 +11,7 @@ import {
   isTrio, type LevelId, LEVELS, makePendant, mulberry32, recordBest,
 } from './rules';
 import { en, fr, texts } from './texts';
+import { buildOutline2D } from './view2d';
 
 describe('trio generation and solver', () => {
   it('guarantees at least one trio and stays within level bounds across 300 dealt rounds per level', () => {
@@ -152,4 +154,10 @@ describe('layout, wording and rendering hygiene', () => {
     expect(checkTutorial(game)).toEqual([]);
     expect(frenchFaults(texts)).toEqual([]);
   });
+});
+
+it('cuts the nine pendants for the 3D view: no outline crosses itself', () => {
+  for (let shape = 0; shape < 3; shape++) {
+    for (let metal = 0; metal < 3; metal++) expect(() => plate(buildOutline2D(shape, metal), 0.16, 0.032), `${shape} ${metal}`).not.toThrow();
+  }
 });

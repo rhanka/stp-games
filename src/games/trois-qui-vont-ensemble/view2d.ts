@@ -89,16 +89,10 @@ export function buildOutline2D(shape: number, metal: number): readonly [number, 
     } else if (shape === 1) {
       x *= 0.88; y *= 0.88;
     } else {
-      // Shield: flat wide top (y > 0), curved taper to bottom tip (y < 0).
-      if (y > 0.25) {
-        const t = (y - 0.25) / 0.75;
-        x = Math.sign(x || 1) * Math.min(0.84, Math.abs(x) * 1.18 + t * 0.14);
-        y = 0.72 + Math.min(0.08, (1 - Math.abs(x) / 0.9) * 0.14);
-      } else {
-        const t = (0.25 - y) / 1.25;
-        x *= 0.9 * (1 - 0.42 * t * t);
-        y = 0.25 - t * 1.2;
-      }
+      // Shield: how far its edge is in each direction, so that no two points meet: a flat top, straight sides, then a curve down to the tip.
+      const [c, d] = [Math.abs(x), y / 0.98];
+      const far = y >= 0 ? Math.min(0.84 / Math.max(c, 1e-6), 0.78 / Math.max(y, 1e-6)) : (Math.sqrt(c * c + 4 * 0.84 * 0.84 * d * d) - c) / (2 * 0.84 * d * d);
+      x *= far; y *= far;
     }
     if (metal === 0) {
       const bead = 1 + 0.085 * Math.abs(Math.sin(a * 6));
