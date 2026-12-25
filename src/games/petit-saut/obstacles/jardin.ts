@@ -88,12 +88,10 @@ const stiles: Obstacle = {
   },
   flat(row) {
     const { r, world: { time }, tones: { colorOf }, trap, feet, still, wall, shadow, tools: { drawSprite, screenX, COLUMNS, CELL, ROW_DEPTH } } = row;
-    for (let column = 0; column < COLUMNS; column++) {
-      const cell = gateAt(trap, column);
-      if (!cell) {
-        if (trap.cells.length > 0) drawSprite(r, wall, screenX(column), feet);
-        continue;
-      }
+    // The whole hedge first: a post stands on the edge of its cell, in front of the next one.
+    for (let column = 0; column < COLUMNS && trap.cells.length > 0; column++) if (!gateAt(trap, column)) drawSprite(r, wall, screenX(column), feet);
+    for (const cell of trap.cells) {
+      const { column } = cell;
       const angle = (1 - barOf(cell, time, still)) * (Math.PI / 2) + shiverOf(cell, row);
       const [dx, dy] = [Math.cos(angle) * 0.5 * CELL, Math.sin(angle) * 0.4 * ROW_DEPTH];
       const middle = feet - 18;
