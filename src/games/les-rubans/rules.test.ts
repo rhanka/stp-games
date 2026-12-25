@@ -72,3 +72,17 @@ it('cuts at the first intersection, restores a retracted cut and checks hints in
   expect(hint(cut, before)).toMatchObject({ i: 1, wrong: true });
   expect(hint([[2, 5], []], before)).toEqual({ i: 0, line: [2, 5, 4, 3, 0], wrong: false });
 });
+
+it('counts joined spools once and accepts either direction of a full valid path', () => {
+  const grid = read(3, '0022');
+  const line = [0, 1, 2, 5, 4, 3, 6, 7, 8];
+  expect(count(grid, [line])).toEqual({ done: 1, free: 0 });
+  expect(won(grid, [[...line].reverse()])).toBe(true);
+  const jumped = [[0, 2, 1, 5, 4, 3, 6, 7, 8]];
+  expect(count(grid, jumped)).toEqual({ done: 1, free: 0 });
+  expect(won(grid, jumped)).toBe(false);
+  expect(valid(grid, [])).toBe(false);
+  expect(valid(grid, [[], []])).toBe(false);
+  expect(valid(read(3, '00022022'), [[6, 7], []])).toBe(false);
+  expect(start(grid, [[]], 4)).toBeNull();
+});

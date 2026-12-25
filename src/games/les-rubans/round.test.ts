@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createSession } from '../../core/session';
 import { createSaved, followSaved } from '../../shell/saved';
 import type { GameInstance } from '../../core/contract';
-import { advance, checkTutorial, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
+import { advance, checkTutorial, createInSession, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
 import { cellRect, stoneRect, UPRIGHT, VIEW } from '../../grids/layout';
 import { middleOf } from '../../grids/testing';
 import game from './index';
@@ -318,4 +318,48 @@ it('tells a keyboard player when every pair is joined but squares are still free
   press(round, 'right');
   expect(round.status.value).toContain(fr.gaps);
   expect(round.outcome.value).toBeNull();
+});
+
+it('stops at the twin even when the next square is free', () => {
+  const round = open();
+  finger(round, 'down', 5);
+  finger(round, 'move', 7);
+  finger(round, 'up', 2);
+  expect(saved(round)[2]).toEqual([5, 6, 7]);
+});
+
+it('keeps the last accepted tip on release outside the board', () => {
+  const round = open();
+  finger(round, 'down', 5);
+  finger(round, 'move', 6);
+  round.input({ type: 'pointer', phase: 'up', x: -40, y: 90 });
+  expect(saved(round)[2]).toEqual([5, 6]);
+});
+
+it('plays the same strokes and hints in both views through the result', () => {
+  const rounds = [open('2d'), open('3d')];
+  const state = (r: GameInstance) => [r.status.value, r.score.value, r.outcome.value, r.saves!.value];
+  const step = (play: (r: GameInstance) => void) => {
+    rounds.forEach(play);
+    expect(state(rounds[0])).toEqual(state(rounds[1]));
+  };
+  step(r => finger(r, 'down', 5));
+  step(r => finger(r, 'move', 6));
+  step(r => finger(r, 'up', 7));
+  for (let i = 0; i < 4; i++) {
+    step(r => tap(r, ...middleOf(UPRIGHT.buttons[1])));
+    step(r => tap(r, ...middleOf(UPRIGHT.panelButtons[0])));
+  }
+  expect(rounds[0].outcome.value?.result).toBe('won');
+});
+
+it('preserves the last committed stroke through the one-hand session key sequence', () => {
+  const round = createInSession(game, { options: { vue: '2d' } });
+  finger(round, 'down', 0);
+  finger(round, 'up', 1);
+  finger(round, 'down', 5);
+  finger(round, 'move', 6);
+  press(round, 'secondary');
+  finger(round, 'up', 7);
+  expect(saved(round)).toEqual([[0, 1], [], [], [], []]);
 });
