@@ -35,6 +35,7 @@ export const patience: Patience = {
   places,
   look: { ...look, stock: STOCK },
   setting,
+  decor: texts.camp,
   categories: ['cartes', 'calcul'],
   pairs: true,
   /** By the rounds that somebody wins without thinking: one in eight to one in three, up to one in eight, none. */
