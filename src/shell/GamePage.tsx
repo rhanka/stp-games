@@ -57,7 +57,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const options = form.options.value;
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
-  useEffect(() => followFailure(meta), [meta]);
+  useEffect(() => followFailure(meta, saved), [meta]);
   useEffect(() => (isHeardIn(meta) ? followRound(session, (game) => worldOf(meta, game.place), sound) : undefined), [session, meta]);
   useEffect(() => followPage(sound), []);
   useEffect(() => followSaved(session, meta.id, saved), [session, meta]);
@@ -180,7 +180,10 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
           session.start({ ...own, ...(rank?.easier && { [rank.easier.option]: rank.easier.value }) });
         }}
         onHelp={() => setHelp(true)}
-        onView={(view) => form.choose('vue', view)}
+        onView={(view) => {
+          form.choose('vue', view);
+          saved.keepView(meta.id, view);
+        }}
       />
     );
   }
