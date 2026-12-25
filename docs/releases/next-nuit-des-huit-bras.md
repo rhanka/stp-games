@@ -1,3 +1,3 @@
-What changes: in Night of Eight Arms, the arms of the octopus no longer show thin dark rings where they come towards you or go away. A swipe made, or a jump held, while the round waits for its flat view to load no longer moves the keeper when it starts again.
-To see in the browser: in 3D, on the fourth screen, the great lamp, look at the arm at the right when it bends towards you: its skin is plain, and the dark line stays around it.
-Saved data: nothing changes.
+What changes: in Night of Eight Arms, the sea rises on the stair of the second night, and each lamp that you light makes it go down by one floor; to be in the water costs what a fall costs. On every night an arm now gives its sign for at least 1.2 seconds before it strikes, so that you have the time to see it: the storm is the pace where this changes most.
+To see in the browser: finish the four screens of the first night, then the scaffold of the second one; on the stair, wait a little at the foot, then light a lamp and look at the sea.
+Saved data: the form does not change, and the version before can read a round kept by this one: it goes on with the stair that it knows. A stair of the second night that you had begun goes on without the rising sea, as you left it; one that begins now is kept with its sea.
