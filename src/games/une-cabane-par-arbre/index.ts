@@ -77,7 +77,7 @@ export const game: GridGame<Glade> = {
     const line = p.rows + col;
     return texts.cell(!!p.given[at], values[at], row + 1, count(p.lines[row], values), p.clues[row], col + 1, count(p.lines[line], values), p.clues[line]);
   },
-  brush, flat, solid,
+  brush: (r, value, x, y, size) => brush(r, value, x, y, size), flat, solid,
   ending: 2.4,
 };
 

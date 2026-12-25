@@ -98,3 +98,18 @@ it('can cross a tree while marking but cannot start erasing from it', () => {
   expect(sheet.values[2]).toBe(0);
   expect(actions.filter(action => action === 'paint')).toHaveLength(1);
 });
+
+it('draws every position as a finite number in 2D with the engine sheet', () => {
+  const round = openGrid(module);
+  const r = createRecordingRenderer(VIEW);
+  round.render(r);
+  expect(r.calls.length).toBeGreaterThan(0);
+  for (const call of r.calls) {
+    for (const arg of call.args as readonly unknown[]) {
+      if (typeof arg === 'number') expect(Number.isFinite(arg), call.method).toBe(true);
+      else if (Array.isArray(arg)) {
+        for (const item of arg) if (typeof item === 'number') expect(Number.isFinite(item), call.method).toBe(true);
+      }
+    }
+  }
+});
