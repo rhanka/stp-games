@@ -7,7 +7,7 @@ import { woodsOf } from '../../gl/wood';
 import { inkOf, paperOf } from './cards';
 import { createDeal } from './deals';
 import module from './index';
-import { AIM, BUTTON, buttonX, CARD, columnX, foundationX, landingOf, PITCH, placementsOf, positionOf, STOCK, stepsOf, TABLEAU_Y, TOP_Y, upY } from './layout';
+import { AIM, BUTTON, buttonX, CARD, flat, TABLEAU_Y, TOP_Y } from './layout';
 import { cardName, capitalise, SUIT_NAMES } from './names';
 import {
   bestTarget, cardOf, cardsAt, type Column, DECK, finishMoves, hiddenCount, isWon, type Move, placedCount, play, type Source, type State, SUITS, type Target,
@@ -18,6 +18,7 @@ import { drawScene, ICON, type Scene } from './view';
 import { energyOf } from '../../shell/catalogue/organise';
 
 const { meta } = module;
+const { columnX, foundationX, landingOf, pitch: PITCH, placementsOf, positionOf, STOCK, stepsOf, upY } = flat;
 const CSS_SCALE = 336 / 360;
 /** These tests read the 2D drawing. view3d.test.ts plays the same rounds in both views. */
 const flatContext = (init: TestContextInit) => createTestContext({ ...init, options: { vue: '2d', ...init.options } });
