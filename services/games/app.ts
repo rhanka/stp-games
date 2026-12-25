@@ -188,7 +188,6 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
       if (!isKnownIn || response.status >= 400) return response;
       const told = isApi ? new Response(response.body, response) : say(200, CLOSED(stops!.told));
       for (const cookie of isApi ? [] : response.headers.getSetCookie()) told.headers.append('set-cookie', cookie);
-      told.headers.set('x-play', 'closed');
       return told;
     };
     const isApi = pathname.startsWith('/api/games/');
@@ -248,7 +247,8 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
       const response = await answer(incoming, Buffer.concat(chunks));
       const cookies = response.headers.getSetCookie(); // a sign-in gives two of them: the entries of the headers would keep the last one alone
       if (isOnLine && !cookies.every(isKept)) throw new Error('A cookie that others can have');
-      outgoing.writeHead(response.status, { ...Object.fromEntries(response.headers), ...(cookies.length > 0 && { 'set-cookie': cookies }), ...HEADERS });
+      const play = incoming.url?.startsWith('/api/games/') && !mayPlay() && { 'x-play': stops?.cause() ? 'closed' : 'later' }; // for the pages: that nobody plays, never whom it is about
+      outgoing.writeHead(response.status, { ...Object.fromEntries(response.headers), ...play, ...(cookies.length > 0 && { 'set-cookie': cookies }), ...HEADERS });
       outgoing.end(Buffer.from(await response.arrayBuffer()));
     })().catch(() => {
       tell('request failed');
