@@ -26,8 +26,12 @@ export function trace(side: number, initial: readonly number[], from: Point, all
       const tx = x === Math.floor(to.x) ? Infinity : (x + Number(sx > 0) - from.x) / dx;
       const ty = y === Math.floor(to.y) ? Infinity : (y + Number(sy > 0) - from.y) / dy;
       const across = tip + sx, down = tip + sy * side;
-      const corner = Math.abs(tx - ty) < 1e-7;
-      const horizontal = corner ? line.at(-2) !== down : tx < ty;
+      // A finger grazing a corner can miss it by a fraction of a square.
+      const gap = Math.abs(tx - ty) * Math.max(Math.abs(dx), Math.abs(dy));
+      const corner = gap < 0.16;
+      const previous = line.at(-2);
+      const horizontal = corner && (previous === across || previous === down)
+        ? previous === across : tx <= ty;
       if (!take(horizontal ? across : down) && !(corner && take(horizontal ? down : across))) {
         from = { x: x + 0.5, y: y + 0.5 };
         return line;

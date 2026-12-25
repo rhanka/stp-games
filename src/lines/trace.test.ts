@@ -16,6 +16,11 @@ it('resolves exact corners in both directions even beside a wall', () => {
   expect(move(origin)).toEqual([0]);
 });
 
+it('can slide past the very corner of a blocked square', () => {
+  expect(stroke(1)({ x: 1.54, y: 1.5 })).toEqual([0, 5, 6]);
+  expect(stroke(1)({ x: 1.9, y: 1.1 })).toEqual([0]);
+});
+
 it('pauses outside, rejoins and never tunnels through a wall', () => {
   const move = stroke(3);
   expect(move({ x: 1.5, y: 0.5 })).toEqual([0, 1]);
