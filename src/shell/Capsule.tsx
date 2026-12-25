@@ -1,4 +1,5 @@
 import type { GameInstance, GameMeta, PlayerToken } from '../core/contract';
+import { formatNumber } from '../core/i18n';
 import { texts } from './roundTexts';
 import { sidesOf } from './theme/sides';
 
@@ -23,7 +24,7 @@ export function Capsule({ meta, game, plain, onAgain }: CapsuleProps) {
       {turn === undefined ? (
         <>
           {name}
-          {score !== null && <span class="score"><span class="visually-hidden"> {texts.score} : </span>{score}</span>}
+          {score !== null && <span class="score"><span class="visually-hidden"> {texts.score} : </span>{formatNumber(score)}</span>}
         </>
       ) : (
         <>

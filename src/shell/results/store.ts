@@ -3,7 +3,7 @@ import { signal } from '@preact/signals';
 import { allowAll, type SessionPolicy } from '../../core/session';
 
 export const STORAGE_KEY = 'stp-games.results';
-const VERSION = 1;
+const VERSION = 2;
 
 export interface Result {
   readonly best: number;
@@ -23,12 +23,19 @@ function decode(text: string | null): Record<string, unknown> {
   }
 }
 
-/** Reads each result on its own: a damaged one is left out, the others stay. */
+const scale = (version: unknown, game: string, place: string) =>
+  version === 1 && game === 'flipper' ? (place.endsWith('/moyen') ? 200 : place.endsWith('/difficile') ? 300 : 100) : 1;
+
+/** Reads each result on its own: a damaged one is left out, the others stay. Version 1 flipper scores become version 2 once. */
 export function parseResults(text: string | null): Results {
   const { version, results } = decode(text);
-  if (version !== VERSION || !isObject(results)) return {};
-  return Object.fromEntries(Object.entries(results).map(([game, places]) => [game, Object.fromEntries(Object.entries(isObject(places) ? places : {}).flatMap(([place, value]) => (
-    isObject(value) && typeof value.best === 'number' && Number.isFinite(value.best) ? [[place, { best: value.best, won: value.won === true }]] : [])))]));
+  if ((version !== 1 && version !== VERSION) || !isObject(results)) return {};
+  return Object.fromEntries(Object.entries(results).map(([game, places]) => [game, Object.fromEntries(Object.entries(isObject(places) ? places : {})
+    .flatMap(([place, value]) => {
+      const k = scale(version, game, place);
+      return isObject(value) && typeof value.best === 'number' && Number.isFinite(value.best * k)
+        ? [[place, { best: value.best * k, won: value.won === true }] as const] : [];
+    }))]));
 }
 
 const better = (a: Result | undefined, b: Result): Result => (a ? { best: Math.max(a.best, b.best), won: a.won || b.won } : b);
