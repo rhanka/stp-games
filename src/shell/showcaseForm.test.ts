@@ -3,7 +3,12 @@ import { signal } from '@preact/signals';
 import type { GameMeta } from '../core/contract';
 import { resolveOptions } from '../core/options';
 import { createSession } from '../core/session';
-import { createStartForm } from './startForm';
+import { createStartForm as create } from './startForm';
+
+function newVisit() {
+  const visit = new Map<string, Readonly<Record<string, string>>>();
+  return (game: GameMeta, age?: Parameters<typeof create>[1], kept?: Record<string, string>) => create(game, age, kept, visit);
+}
 
 const row = (id: string, ...values: string[]) => ({
   id,
@@ -24,11 +29,12 @@ const meta: GameMeta = {
 };
 
 it('separates the age default, the visit and a kept position', () => {
+  const createStartForm = newVisit();
   expect(createStartForm(meta, '3-6').options.value.level).toBe('one');
   const form = createStartForm(meta, '7-10');
   expect(form.options.value.level).toBe('two');
   form.choose('ink', 'blue');
-  expect(createStartForm(meta).options.value.ink).toBe('blue');
+  expect(createStartForm(meta, '7-10').options.value.ink).toBe('blue');
   const old = { piece: 'old', level: 'one' };
   const next = createStartForm(meta, '7-10', old);
   expect(next.options.value).toEqual({ piece: 'two', level: 'one', ink: 'yellow' });
@@ -37,6 +43,7 @@ it('separates the age default, the visit and a kept position', () => {
 });
 
 it('resumes a position with the old choice and the new paint default, even after a different selection', () => {
+  const createStartForm = newVisit();
   const kept = { piece: 'old', level: 'one' };
   const form = createStartForm(meta, '7-10', kept);
   form.choose('piece', 'one');
@@ -55,4 +62,32 @@ it('resumes a position with the old choice and the new paint default, even after
   expect(session.state.value.phase).toBe('playing');
   expect(received).toEqual({ options: { piece: 'two', level: 'one', ink: 'yellow' }, prepared: 'step 7' });
   session.stop();
+  expect(form.matchesRound(kept)).toBe(false);
+  session.start(form.options.value);
+  expect(received).toEqual({ options: { piece: 'one', level: 'one', ink: 'yellow' }, prepared: undefined });
+  session.stop();
+});
+
+it('keeps each age separate including a visit without an age', () => {
+  const createStartForm = newVisit();
+  const game = { ...meta, id: 'bands' };
+  createStartForm(game, '7-10').choose('ink', 'blue');
+  expect(createStartForm(game, '7-10').options.value.ink).toBe('blue');
+  expect(createStartForm(game, '3-6').options.value.ink).toBe('yellow');
+  expect(createStartForm(game).options.value.ink).toBe('yellow');
+});
+
+it('starts fresh for a changed item, colour or track and resumes when restored', () => {
+  const createStartForm = newVisit();
+  const kept = { piece: 'old', level: 'one' };
+  const game = { ...meta, id: 'start', showcase: { ...meta.showcase!, rows: ['level'] } };
+  for (const [id, value] of [['piece', 'one'], ['ink', 'blue'], ['level', 'two']]) {
+    const form = createStartForm(game, '7-10', kept);
+    const previous = form.options.value[id];
+    expect(form.matchesRound(kept)).toBe(true);
+    form.choose(id, value);
+    expect(form.matchesRound(kept)).toBe(false);
+    form.choose(id, previous);
+    expect(form.matchesRound(kept)).toBe(true);
+  }
 });

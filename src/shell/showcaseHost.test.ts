@@ -23,3 +23,21 @@ it('tracks the captured pointer and its vertical movement', () => {
   expect(host).toContain('rig.cancel(e.pointerId)');
   expect(host).toContain('rig.release(e.clientX, e.timeStamp, e.clientY, e.pointerId)');
 });
+
+it('keeps resume named and distinct from a fresh start', () => {
+  const page = readFileSync('src/shell/GamePage.tsx', 'utf8');
+  expect(page).toContain('form.matchesRound(round.options)');
+  expect(page).toContain('<Icon name="pause" />');
+  expect(page).toContain('fresh ? startAgain : resume');
+});
+it('observes newly applicable pictures and keeps a disabled level for turns', () => {
+  expect(host).toContain('[view, theme, rows]');
+  expect(host).toContain('disabled={waiting}');
+  expect(host).toContain('texts.eachInTurn');
+});
+it('scopes arrows and names the groups, directions and paint', () => {
+  expect(host).toContain('root.current!.contains');
+  expect(host).toContain('<legend');
+  expect(host).toContain('texts.previous');
+  expect(host).toContain('paint?.choices.find');
+});

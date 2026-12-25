@@ -226,3 +226,17 @@
     grid-template-rows: minmax(104px, 16svh) 64px;
   }
 }
+
+.g-exhibit .g-resume {
+  display: flex;
+}
+
+.g-exhibit .g-resume svg {
+  width: 20px;
+  height: 24px;
+}
+
+.g-exhibit .g-dock .g-play {
+  min-width: 64px;
+  padding-inline: 6px;
+}
