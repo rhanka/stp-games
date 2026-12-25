@@ -1,0 +1,3 @@
+What changes: Flipper des histoires: the ball is heard as steel. It rolls on wood, sings on the metal rails and is muffled under the sea of Twenty Thousand Leagues, louder and higher with its speed; at rest it is silent. Rubber, wood, brass and glass each have their own knock, never quite the same twice.
+To hear in the browser: a round of Twenty Thousand Leagues with Music and Effects on: the launch, a jellyfish, the ramp on the right, then the garden under the sea; hold the ball on a flipper, and the rolling stops; pause, and all fades in a quarter of a second.
+Saved data: nothing changes. The rounds are the same to the last digit.
