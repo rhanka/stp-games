@@ -6,6 +6,7 @@ import game from './index';
 import { KEY } from './memory';
 import paris from './parts/paris';
 import { createRace } from './rules';
+import './later';
 import { createHum } from './sounds';
 import { KARTS, type KartId } from './state';
 import './testCircuit';

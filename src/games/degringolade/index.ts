@@ -13,7 +13,6 @@ import { createRace, lapOf, step } from './rules';
 import { createShow, drawShow, stepShow, tellShow } from './show';
 import { bestOf, choiceOf, createTrace, keepChoices, type List, saveBest } from './memory';
 import { isReady } from './powers';
-import { createHum } from './sounds';
 import { createSteps } from './tutorial';
 import { type KartId, LAPS, type Level, LOST, type PilotId, type RaceEvent, stageOf } from './state';
 import { texts } from './texts';
@@ -145,7 +144,7 @@ function create(ctx: GameContext): GameInstance {
   let bannered = 0;
   const learnt = { slide: conduite === 'expert', boost: conduite === 'expert', used: false, power: false, trick: false };
 
-  const hum = ctx.hold && createHum(ctx.hold, race.level, mine);
+  let hum: ReturnType<NonNullable<typeof LATER.hum>> | undefined;
 
   /** Seconds on the podium; below 0, the race. */
   let honour = -1;
@@ -280,6 +279,7 @@ function create(ctx: GameContext): GameInstance {
       tellShow(show, race, track, race.events);
       stepShow(show, race, track, command.pull, seat, dt);
       followKart(eye, track, mine, race.events, seat, dt);
+      hum ??= ctx.hold && LATER.hum?.(ctx.hold, race.level, mine);
       hum?.(race.time < 0 && down[0], eye.rush, dt);
       bannered -= dt;
       hint.value = worded(advise());
