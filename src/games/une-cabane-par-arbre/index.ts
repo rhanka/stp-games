@@ -3,7 +3,7 @@ import { gridGame, GridRound, type GridGame } from '../../grids/game';
 import { cellRect, UPRIGHT } from '../../grids/layout';
 import { box } from './box';
 import { PATH } from './levels';
-import { count, isDone, isRight, problem, read, type Glade } from './rules';
+import { count, HUT, isDone, isRight, problem, read, type Glade } from './rules';
 import { deductions } from './solver';
 import { texts } from './texts';
 import { boardFor, brush, flat } from './view';
@@ -12,12 +12,13 @@ import { forest, solid } from './view3d';
 const lesson = PATH.facile[0];
 const clearing = read(lesson);
 const board = boardFor(clearing);
-const almost = clearing.solution.map((value, i) => i === 4 ? '.' : value).join('');
+const lastHut = clearing.solution.indexOf(HUT);
+const almost = clearing.solution.map((value, i) => i === lastHut ? '.' : value).join('');
 const steps: Omit<TutorialStep, 'text' | 'keys'>[] = [
   { start: { prepared: lesson }, target: cellRect(board, 10), action: 'place' },
   { target: { ...cellRect(board, 15), width: board.pitch * 5 }, action: 'paint' },
   { target: UPRIGHT.buttons[1], action: 'hint' },
-  { start: { prepared: lesson + '|' + almost }, target: cellRect(board, 4), action: 'won' },
+  { start: { prepared: lesson + '|' + almost }, target: cellRect(board, lastHut), action: 'won' },
 ];
 
 class Clearing extends GridRound<Glade> {
