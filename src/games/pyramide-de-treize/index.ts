@@ -1,3 +1,4 @@
+import { rankOf } from '../../patience/cards';
 import { type Patience, patienceGame } from '../../patience/game';
 import { CARD, LEFT, PITCH, type Place, TOP } from '../../patience/table';
 import { coveredBy, PYRAMID, rules, SPOTS, STOCK } from './rules';
@@ -30,7 +31,11 @@ const step = (index: number) => ({ text: texts.tutorial[index][0], keys: texts.t
 
 export const patience: Patience = {
   id: 'pyramide-de-treize',
-  words: texts,
+  words: {
+    ...texts,
+    noPair: (a, b) => texts.noPair(`${rankOf(a)} + ${rankOf(b)} = ${rankOf(a) + rankOf(b)}`),
+    chosen: (card) => texts.chosen(rankOf(card)),
+  },
   rules,
   places,
   look: { ...look, stock: STOCK },
