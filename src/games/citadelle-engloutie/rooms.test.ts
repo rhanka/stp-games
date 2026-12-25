@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Input, type State } from '../../platform';
 import { type BodyName, createDive, diverOf, enterRoom, isDrowned, landingOf, momentOf, PACES, type Pace, seaOf, stepDive, surfaceOf } from './dive';
-import { explore, readWay, written } from './robot';
+import { explore, readWay, tooFast, written } from './robot';
 import ways from './ways.json';
 import { ROOMS } from './deeper';
 import type { RoomId } from './rooms';
@@ -139,15 +139,16 @@ const against = (dive: ReturnType<typeof createDive>, input: (state: State, blow
 it.each(Object.entries(ways).flatMap(([id, paces]) => Object.entries(paces).map(([pace, way]) => ({ id: id as RoomId, pace: pace as Pace, way }))))('$id has a way out that is known, at the pace "$pace"', ({ id, pace, way }) => {
   const dive = enterRoom(roomOf(id), pace);
   const told: string[] = [];
-  let fastest = 0;
+  let fault: string | null = null;
   for (const [input, count] of readWay(way)) for (let i = 0; i < count && !dive.state.won; i++) {
+    const { act, x, y } = diverOf(dive.state);
     stepDive(dive, dive.state, input, input.use);
-    fastest = Math.max(fastest, Math.abs(dive.state.hero.vx));
+    fault ??= tooFast(dive, { act, x, y }, dive.state);
     if (dive.state.steps % 15 === 0 || dive.state.won) told.push(`${dive.state.steps}:${diverOf(dive.state).act} ${dive.state.hero.x.toFixed(1)},${dive.state.hero.y.toFixed(1)}`);
   }
   expect(dive.state.won, told.slice(-12).join(' ')).toBe(true);
-  // Never faster than she runs.
-  expect(fastest).toBeLessThan(dive.weight.run * 1.01);
+  // Never faster than what she can do: limitOf in robot.ts says it for each movement.
+  expect(fault).toBeNull();
 });
 it('knows a way for each room with a sea, at each pace', () => {
   expect(Object.entries(ways).map(([id, paces]) => [id, Object.keys(paces)])).toEqual(ROOMS.filter(({ dry }) => !dry).map(({ id }) => [id, Object.keys(PACES)]));

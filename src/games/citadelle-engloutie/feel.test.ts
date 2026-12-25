@@ -41,3 +41,33 @@ it.each(Object.keys(BODIES) as BodyName[])('the feel of the body "%s" is the one
   // Nothing keeps a hand waiting for more than a quarter of a second.
   expect(Math.max(stands.wait, runs.wait, stands.land, runs.land) / 60).toBeLessThan(0.25);
 });
+
+it('stops before it falls: with care, a foot does not leave the floor, from a walk and from the end of a run', () => {
+  const walks = field('vif');
+  until(walks, { x: 0.5 }, () => false, 900);
+  expect([actOf(walks.state), walks.state.hero.y, walks.state.hero.x > 19.9, walks.state.hero.x < 20.05]).toEqual(['stand', FLOOR, true, true]);
+  let stops = 0;
+  for (let from = 17; from < 20.3; from += 0.05) {
+    const dive = field('vif');
+    until(dive, { x: 1 }, ({ hero }) => hero.x > from);
+    // A run that is let go too late still slides off: from the step where it is no faster than a walk, she stays.
+    until(dive, { x: 0.5 }, ({ hero }) => hero.vx <= dive.weight.walk || actOf(dive.state) !== 'stand', 60);
+    if (actOf(dive.state) !== 'stand') continue;
+    stops++;
+    until(dive, { x: 0.5 }, () => false, 240);
+    expect([actOf(dive.state), dive.state.hero.y, dive.state.hero.x < 20.35], `from ${from.toFixed(2)}`).toEqual(['stand', FLOOR, true]);
+  }
+  expect(stops).toBeGreaterThan(20);
+});
+it('keeps the whole speed of a run in a jump at the edge, asked before it, on it or just after it', () => {
+  for (let from = 18.8; from < 20.25; from += 0.05) {
+    const dive = field('vif');
+    until(dive, { x: 1 }, ({ hero }) => hero.x > from);
+    until(dive, { x: 1, jump: true }, () => false, 1);
+    let left = 0;
+    until(dive, { x: 1 }, (state) => { if (state.events.some(({ type }) => type === 'jump')) left = state.hero.vx; return left > 0 && state.hero.vy < 0 && state.hero.y < FLOOR; }, 200);
+    // Over 3.85 tiles, from where the feet leave the floor.
+    expect([left > dive.weight.run * 0.9, left < dive.weight.run * 1.01], `speed, asked at ${from.toFixed(2)}`).toEqual([true, true]);
+    expect(Math.abs(dive.state.hero.x - 23.95), `end, asked at ${from.toFixed(2)}`).toBeLessThan(0.2);
+  }
+});

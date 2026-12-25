@@ -1,5 +1,6 @@
 /** Only for tests: from every place where the diver can stand, hang or swim, tries what a hand can ask, with the real rules. */
 import { copyState, type Input, type State } from '../../platform';
+import type { Act, Weight } from '../../platform/weight';
 import { type Dive, diverOf, isDrowned, stepDive, wheelNear } from './dive';
 
 export type Move = readonly (readonly [Input & { readonly use?: boolean }, number])[];
@@ -15,6 +16,33 @@ const MOVES: readonly Move[] = [
   [[{ x: 0, up: true }, 40]], [[{ x: 0, down: true }, 40]], [[{ x: 0, jump: true }, 1], [WAIT, 40]], [[WAIT, 60]], [[{ x: 0, use: true }, 1], [WAIT, 240]],
 ];
 const RESTS = ['stand', 'hang', 'swim', 'low'];
+
+/**
+ * How fast she may go, in tiles a second: [to a side, up]. Nothing in these rooms carries her to a side: neither the water, which only lifts her, nor the slabs, which do not move. A room with a
+ * floor that moves has to add the speed of that floor here.
+ */
+export function limitOf(act: Act, weight: Weight): readonly [side: number, up: number] {
+  switch (act) {
+    // Her own legs, a jump included: its speed is that of the run before it, and it rises by its own strength.
+    case 'stand': case 'air': case 'land': case 'knee': return [weight.run, Math.sqrt(2 * weight.gravity * Math.max(weight.high, weight.leap))];
+    case 'roll': return [(weight.rolls * 60) / weight.roll, 0];
+    case 'low': return [weight.crawl, 0];
+    // The water lifts her at 3 at most.
+    case 'swim': return [weight.swim, 3];
+    // On bent legs, or by the hands, she is led to an edge that is less than a tile away: 0.25 tile in a step at most.
+    case 'bend': case 'catch': case 'hang': case 'pull': case 'lower': case 'out': case 'step': return [15, 15];
+    // After a blow, back to the last safe place.
+    case 'hurt': return [Infinity, Infinity];
+  }
+}
+/** What is too fast in the step that has just been played, from where she was before it; null when nothing is. A way that needs it goes through a fault of the rules, and proves nothing. */
+export function tooFast({ weight }: Dive, before: { readonly act: Act; readonly x: number; readonly y: number }, state: State): string | null {
+  const { act, x, y } = diverOf(state);
+  // A step can begin in one act and end in another.
+  const [[side, up], [side2, up2]] = [limitOf(before.act, weight), limitOf(act, weight)];
+  const [across, rise] = [Math.abs(x - before.x) * 60, (y - before.y) * 60];
+  return across > Math.max(side, side2) * 1.01 + 0.01 || rise > Math.max(up, up2) * 1.01 + 0.01 ? `${before.act}, then ${act}: ${across.toFixed(1)} to a side and ${rise.toFixed(1)} up, at ${before.x.toFixed(2)},${before.y.toFixed(2)}` : null;
+}
 
 /** She waits for the next moment of the tide that counts as another place. */
 const PATIENCE = 'patience';
@@ -101,10 +129,10 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
   const perform = (where: Dive, state: State, move: Move): Move => {
     const done: (readonly [Input, number])[] = [];
     const act = (input: Input & { readonly use?: boolean }) => {
+      const { act: name, x, y } = diverOf(state);
       stepDive(where, state, input, input.use);
-      const { x, y, vx, act: name } = diverOf(state);
-      // Nothing in these rooms carries her faster than she runs: a way that does goes through a fault of the rules, and proves nothing.
-      if (Math.abs(vx) > where.weight.run * 1.01) throw new Error(`${name} at ${vx.toFixed(1)} tiles a second, at ${x.toFixed(2)}, ${y.toFixed(2)}`);
+      const fault = tooFast(where, { act: name, x, y }, state);
+      if (fault) throw new Error(`too fast: ${fault}`);
       for (const { index, type } of state.events) { if (index !== undefined) reached.add(index); if (type === 'down') hurts.add(`${Math.round(state.hero.x)},${Math.round(state.hero.y)}`); }
     };
     for (const [input, count] of move) { let i = 0; for (; i < count && !state.won; i++) act(input); done.push([input, i]); }
