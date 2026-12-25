@@ -23,7 +23,7 @@ const half = () => (turned ??= lathe([
 export interface DiscColors { ebony: Color; ivory: Color; line?: Color }
 
 let inlay: Mesh | null = null;
-const ring = () => (inlay ??= lathe([[RADIUS - 0.044, HALF + 0.002], [RADIUS - 0.092, HALF + 0.002]], 24));
+const ring = () => (inlay ??= lathe([[RADIUS - 0.012, HALF - 0.009], [RADIUS - 0.045, HALF + 0.003], [RADIUS - 0.1, HALF + 0.003]], 24));
 export const COLORS: DiscColors = { ebony: WOODS.ebony, ivory: WOODS.boxwood };
 
 function drawSide(r3: Renderer3D, dark: boolean, signed: boolean, { ebony, ivory, line }: DiscColors): void {

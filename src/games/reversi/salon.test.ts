@@ -55,7 +55,9 @@ it('shows each side, the squares and the edge of a dark disc by more than their 
   const { discs } = salon;
   const cloth = Array.from({ length: 64 }, (_, square) => salon.clothOf(square));
   expect(contrast(discs.ebony, discs.ivory)).toBeGreaterThan(7);
-  for (const felt of cloth) for (const line of [discs.line!, discs.ivory, STUFFS.maple.color]) expect(contrast(line, felt)).toBeGreaterThanOrEqual(3);
+  expect(contrast(discs.ebony, discs.line!)).toBeGreaterThan(3);
+  // Each piece on each square: the edge of the dark one is its line of brass.
+  for (const felt of cloth) for (const edge of [discs.line!, discs.ivory, STUFFS.maple.color]) expect(contrast(edge, felt)).toBeGreaterThanOrEqual(3);
 });
 
 it('makes no colour for a picture', () => {
