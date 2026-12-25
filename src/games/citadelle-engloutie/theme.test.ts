@@ -4,7 +4,7 @@ import type { Material } from '../../gl3d/materials';
 import { develop, shade, toLinear } from '../../gl3d/moods';
 import { LIFT, WORN } from './diver3d';
 import { PLATE } from './over';
-import { SPINE } from './waterworks3d';
+import { SPINE, TABLET } from './waterworks3d';
 import { BRASS, INK, RUIN, type Tone, tone, VAULT, VEIL } from './theme';
 
 const light = (color: number) => [16, 8, 0].map((shift) => ((color >> shift) & 255) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
@@ -36,6 +36,23 @@ it('the dark line around her is at 3:1 at least from the pale nose of the stone 
 });
 it('the spines of the urchins stand out from the brightest wall, in the light and in the shade', () => {
   for (const lit of [0, 1]) for (const dark of [0.9, 1]) expect(between(shade(own(SPINE), [0, 0, 1], tone(INK.urchin, dark), { lit, air: 1 }), shade(VAULT, [0, 0, 1], tone(INK.wall, 1.85), { lit, air: 0.8, material: 'stone' })), `${dark} ${lit}`).toBeGreaterThanOrEqual(3);
+});
+it('the spines are dark on the stone, their line and the tablet are bright before the water, each at 3:1 at least, in the air and under the water', () => {
+  const alone = (color: readonly number[], by: number) => develop(VAULT, [toLinear(color[0]) * by, toLinear(color[1]) * by, toLinear(color[2]) * by]);
+  for (const lit of [0, 1]) {
+    const water = shade(VAULT, [0, 0, 1], tone(INK.waterDeep, 1.5), { lit, air: 0.8, material: 'water' });
+    const wall = shade(VAULT, [0, 0, 1], tone(INK.wall, 1.85), { lit, air: 0.8, material: 'stone' });
+    const core = shade(VAULT, [0, 0, 1], INK.spine, { lit, air: 1 });
+    // The top of a floor, where they stand.
+    const floor = shade(VAULT, [0, 1, 0], tone(INK.stoneEdge, 0.86), { lit: 1, air: 1, material: 'stone' });
+    for (const veil of [0, VEIL]) {
+      const seen = (color: typeof water) => mix(color, water, veil);
+      expect(between(seen(core), seen(floor)), `spine on the floor ${lit} ${veil}`).toBeGreaterThanOrEqual(3);
+      expect(between(seen(shade(own(SPINE), [0, 0, 1], INK.urchin, { lit, air: 1 })), seen(wall)), `line ${lit} ${veil}`).toBeGreaterThanOrEqual(3);
+      expect(between(seen(alone(INK.ledgeWet, TABLET)), seen(wall)), `tablet ${lit} ${veil}`).toBeGreaterThanOrEqual(3);
+      expect(between(seen(alone(INK.ledgeWet, TABLET)), seen(INK.outline)), `lines of the tablet ${lit} ${veil}`).toBeGreaterThanOrEqual(3);
+    }
+  }
 });
 it('the brass of the wheel and of the door is at 3:1 at least on the brightest wall, by its own light alone, out of the water and under it', () => {
   const alone = (by: number) => develop(VAULT, [toLinear(INK.bronze[0]) * by, toLinear(INK.bronze[1]) * by, toLinear(INK.bronze[2]) * by]);

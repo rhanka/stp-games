@@ -18,7 +18,7 @@ export interface Weight {
   readonly bend: number; readonly land: number; readonly landRun: number;
   /** Speed forwards and height of a standing jump, and height of a running one; the height of one straight up. */
   readonly stand: readonly [speed: number, height: number]; readonly leap: number; readonly high: number;
-  /** Steps after the edge when a jump is still accepted, steps when one asked early is remembered, and tiles of run that wait for the edge. */
+  /** Steps after the edge when a jump is still accepted, with the one that leaves the floor; steps when one asked early is remembered, and tiles of run that wait for the edge. */
   readonly late: number; readonly early: number; readonly wait: number;
   /** A fall up to `safe` is nothing, up to `hard` it takes a roll or a knee on the ground; `knee` and `roll` in steps, `rolls` in tiles. */
   readonly safe: number; readonly hard: number; readonly knee: number; readonly roll: number; readonly rolls: number;
@@ -35,7 +35,7 @@ export interface Weight {
 }
 export const HEAVY: Weight = {
   walk: 1.6, run: 5.2, crawl: 1.2, swim: 2.2, start: 13, stop: 20.8, air: 3, gravity: 13, bend: 7, land: 7, landRun: 9, stand: [3.4, 0.55], leap: 0.9, high: 0.95,
-  late: 6, early: 15, wait: 1.3, safe: 3.05, hard: 5.05, knee: 48, roll: 30, rolls: 2.5, reach: 2.1, grip: 0.35, pull: 48, doubt: 18, lower: 36, out: 30, tall: 1.75, low: 0.95, crack: 42, hurt: 50,
+  late: 7, early: 15, wait: 1.3, safe: 3.05, hard: 5.05, knee: 48, roll: 30, rolls: 2.5, reach: 2.1, grip: 0.35, pull: 48, doubt: 18, lower: 36, out: 30, tall: 1.75, low: 0.95, crack: 42, hurt: 50,
 };
 /** The same body, that answers sooner: its weight is all at the end of its movements. */
 export const PROMPT: Weight = { ...HEAVY, bend: 3, start: 26, land: 8, landRun: 11 };
@@ -146,7 +146,8 @@ function slabs(level: Level, { now, was }: Boxes, state: State, hero: Weighted, 
     tell(state, 'mark', 'crack');
   }
   if (hero.slab >= 0 && ++hero.load > crack) { hero.broken |= 1 << hero.slab; hero.slab = -1; tell(state, 'mark', 'break'); }
-  for (let i = 0; hero.broken >> i; i++) if ((hero.broken >> i) & 1) now[i * BOX + 1] = was[i * BOX + 1] = -1000;
+  // One bit for each: 31 of them at most in a level (rooms.test.ts of the citadel).
+  for (let i = 0; i < (level.movers?.length ?? 0); i++) if ((hero.broken >> i) & 1) now[i * BOX + 1] = was[i * BOX + 1] = -1000;
 }
 
 function stand(level: Level, boxes: Boxes, state: State, hero: Weighted, input: Input, way: -1 | 0 | 1, weight: Weight): void {
@@ -179,7 +180,7 @@ function stand(level: Level, boxes: Boxes, state: State, hero: Weighted, input: 
   if (hero.ground && Math.abs(hero.vx) < weight.walk + 0.1 && hero.rider < 0 && holds(boxes, hero.x, hero.y)) [hero.safeX, hero.safeY] = [hero.x, hero.y];
 }
 /** Moves along the floor; past its end, it falls. */
-function onGround(boxes: Boxes, state: State, hero: Weighted, { tall }: Weight): void {
+function onGround(boxes: Boxes, state: State, hero: Weighted, { tall, late }: Weight): void {
   // In a roll and just after a jump too: a late jump counts from here, and from an older edge it would go backwards.
   if (holds(boxes, hero.x, hero.y)) hero.lip = hero.x;
   if (moveX(boxes, hero, hero.vx * DT)) { if (Math.abs(hero.vx) > 3) tell(state, 'bump', undefined, Math.abs(hero.vx)); hero.vx = 0; }
@@ -187,7 +188,7 @@ function onGround(boxes: Boxes, state: State, hero: Weighted, { tall }: Weight):
   if (fallTo(boxes, hero, hero.y - 0.02, false, 0.1) === 0) {
     // The edge is under the body, however it came there: out of the water it can stand with its middle past an edge that it never ran over, and the last one that it knows is far away.
     const near = hero.w / 2 + 2 * Math.abs(hero.vx) * DT;
-    Object.assign(hero, { y, peak: y, vy: 0, late: 7, h: tall, lip: clamp(hero.lip, hero.x - near, hero.x + near) });
+    Object.assign(hero, { y, peak: y, vy: 0, late, h: tall, lip: clamp(hero.lip, hero.x - near, hero.x + near) });
     return act(hero, 'air');
   }
   hero.vy = 0;
@@ -392,6 +393,8 @@ function dive(state: State, hero: Weighted, { tall }: Weight): void {
 /** Tiles of the body under the surface when it floats. */
 const DEEP = 1.3;
 function swim(level: Level, boxes: Boxes, hero: Weighted, way: -1 | 0 | 1, weight: Weight, surface: number): void {
+  // No water at all where it is: nothing to float in, and no edge to look for from a surface that is nowhere.
+  if (surface === -Infinity) { hero.peak = hero.y; return act(hero, 'air'); }
   if (way) hero.face = way;
   hero.vx = toward(hero.vx, way * weight.swim, 8 * DT);
   const wall = moveX(boxes, hero, hero.vx * DT);
@@ -417,5 +420,5 @@ function swim(level: Level, boxes: Boxes, hero: Weighted, way: -1 | 0 | 1, weigh
     hero.ground = false;
   }
   hero.peak = hero.y;
-  if (surface === -Infinity || surface - hero.y < 0.8) act(hero, 'air');
+  if (surface - hero.y < 0.8) act(hero, 'air');
 }

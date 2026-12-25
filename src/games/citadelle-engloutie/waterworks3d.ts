@@ -1,6 +1,7 @@
 /** The water of a room in volumes, and all that goes with it: a door and its float, wheels, tablets, urchins. The first room has none of them: they come with later.ts, and so do the rooms where she is not. */
 import { lathe, type Mesh } from '../../gl3d/shapes';
 import { sheet, tube } from '../../gl3d/surfaces';
+import type { Color } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
 import { type Level, type State, TILE, tileAt } from '../../platform';
 import type { Cues } from './cues';
@@ -8,8 +9,12 @@ import { type Dive, diverOf, seaOf, surfaceOf } from './dive';
 import { BACK, ball, chance, FRONT, WINDOW, windowAt } from './ruin3d';
 import { BRASS, faint, GOAL, INK, tone, VEIL } from './theme';
 
-/** Light of their own for the spines of the urchins: they are what tells them from the stone, in the dark too. */
-export const SPINE = 0.4;
+/** The spines of the urchins are dark, to be read on the pale stone; a pink line behind each of them has a light of its own, and is read before the water and in the dark. */
+export const SPINE = 1.2;
+/** Light of its own for the tablet, a thing to find, through the water too. Its lines are dark. */
+export const TABLET = 1.8;
+/** Metres over the floor of its basin where the chain holds the float as long as the water is under it: it hides no urchin. */
+export const HELD = 1.35;
 
 let spine: Mesh | undefined;
 /** One metre of the skin of the water, and of its front edge. Both ends are at the same height, so that metres join. */
@@ -51,7 +56,9 @@ export function drawUrchins(r: Renderer3D, level: Level, detail: boolean): void 
       for (let i = 0; i < 15; i++) {
         const [up, around] = [Math.acos(1 - (i + 0.5) / 13) + 0.34 * (chance(i, x + k) - 0.5), i * 2.4 + x + 0.9 * chance(x + k, i)];
         const long = chance(i + 3, x - k) < 0.16 ? 0.42 : 0.68 + 0.62 * chance(i, x + 9 + k);
-        r.push(); r.rotateY(around); r.rotateZ(-Math.min(1.75, Math.max(0, up))); r.scale(1, long, 1); r.glow(SPINE); r.mesh((spine ??= lathe([[0, 0.12], [0.044, 0.15], [0, 0.52]], 4)), 0, 0, 0, tone(INK.urchin, shade)); r.pop();
+        const needle = (wide: number, tall: number, color: Color) => { r.rotateY(around); r.rotateZ(-Math.min(1.75, Math.max(0, up))); r.scale(wide, tall, wide); r.mesh((spine ??= lathe([[0.044, 0.13], [0, 0.52]], 4)), 0, 0, 0, color); };
+        r.push(); needle(1, long, tone(INK.spine, shade)); r.pop();
+        r.push(); r.translate(0, 0, -0.08); r.glow(SPINE); needle(1.9, long * 1.07, tone(INK.urchin, shade)); r.pop();
       }
       r.pop();
     }
@@ -134,7 +141,7 @@ export function drawWaterworks(r: Renderer3D, { dive, state, time, still, detail
     r.pop();
     // The float, its chain over two pulleys, and the mark that it has to reach.
     const at = pool.x + pool.w - 0.5;
-    const floats = pool.y + Math.max(0.22, deep) + 0.02 * Math.sin(time * 1.7);
+    const floats = pool.y + Math.max(HELD, deep) + 0.02 * Math.sin(time * 1.7);
     const front = FRONT + 0.1;
     r.push(); r.material('brass'); r.glow(BRASS.air);
     // Pushed, the door pulls on its chain, and the chain on the float.
@@ -169,8 +176,8 @@ export function drawWaterworks(r: Renderer3D, { dive, state, time, still, detail
       r.pop();
     } else if (name === 'piece' && !state.taken[i]) {
       r.push(); r.translate(x, y + 0.42, -0.1); r.rotateY(still ? 0.2 : 0.35 * Math.sin(time)); r.material('stone', 11);
-      r.box(0, 0, 0, 0.5, 0.74, 0.12, INK.ledgeWet, 0.05);
-      r.glow(0.8); for (const [dy, w] of [[0.18, 0.28], [0.04, 0.2], [-0.1, 0.28]] as const) r.box(0, dy, 0.065, w, 0.035, 0.02, INK.waterLine, 0);
+      r.push(); r.glow(TABLET); r.box(0, 0, 0, 0.5, 0.74, 0.12, INK.ledgeWet, 0.05); r.pop();
+      for (const [dy, w] of [[0.18, 0.28], [0.04, 0.2], [-0.1, 0.28]] as const) r.box(0, dy, 0.065, w, 0.05, 0.02, INK.outline, 0);
       r.pop();
       r.halo(x, y + 0.42, 0.1, 1.5, faint(INK.waterLine, 0.2));
     }

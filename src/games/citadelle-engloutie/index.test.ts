@@ -28,6 +28,8 @@ it('goes on at the door of the room where the round was left, at its own pace', 
   const game = open({ allure: 'vif' }, '1 dalles calme 5321 bassins');
   expect([game.chapter!.value, game.saves!.value, game.status.value, game.written!.value]).toEqual([{ name: fr.rooms.dalles, count: '3/4' }, '1 dalles calme 5321 bassins', deeper.enter.dalles, false]);
   expect(open({}, 'nothing').status.value).toBe(fr.lost);
+  const gone = open({}, '1 cave calme 1 -');
+  expect([gone.status.value, gone.written!.value, gone.chapter!.value.name]).toEqual([fr.gone, false, fr.rooms.seuil]);
   expect(open({}).saves!.value).toBe('');
 });
 it('says aloud what the sea does, then lets it take the room back, and the round goes on in the same room', () => {

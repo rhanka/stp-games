@@ -233,3 +233,15 @@ describe('is never moved faster than her movement allows', () => {
     }
   });
 });
+it('has at most 31 moving things in a room: the slabs that are broken are the bits of one number', () => {
+  for (const { id } of ROOMS) expect(createDive(roomOf(id), 'vif').level.movers?.length ?? 0, id).toBeLessThan(32);
+});
+it('does not look for ever for an edge when the water has gone from under a swimmer against a wall', () => {
+  const dive = createDive(roomOf('seuil'), 'vif');
+  const { hero } = dive.state;
+  // The wall at her left, one step away.
+  Object.assign(hero, { x: 1.3, act: 'swim', seen: dive.state.steps });
+  expect(surfaceOf(dive, dive.state, hero.x, hero.y)).toBe(-Infinity);
+  stepDive(dive, dive.state, { x: -1 });
+  expect(diverOf(dive.state).act).toBe('air');
+});

@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { tideAt } from '../../../platform/pools';
 import { ROOMS } from '../deeper';
 import { type BodyName, createDive, diverOf } from '../dive';
+import { proveClock } from '../paces';
 import { explore } from '../robot';
 import type { RoomId } from '../rooms';
 
 const roomOf = (id: RoomId) => ROOMS.find((room) => room.id === id)!;
 const names: readonly BodyName[] = ['vif'];
+
+// Two short things in one file, so that the long ones have more machines.
+proveClock('bassins', 'calme');
+proveClock('bassins', 'normal');
+proveClock('bassins', 'vif');
 
 describe.runIf(process.env.WHOLE)('with a sea that stands still', () => {
 it('can finish the waterline, which locks her nowhere and gives everything', () => {

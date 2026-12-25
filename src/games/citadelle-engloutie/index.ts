@@ -27,7 +27,8 @@ const meta: GameMeta = {
   rules: texts.rules,
   players: 1,
   view: VIEW,
-  wide: { height: VIEW.height },
+  // A narrow message, beside the room: on a phone held flat it would lie over the first ledge.
+  wide: { height: VIEW.height, paper: 120 },
   around: true,
   categories: ['adresse'],
   fingers: 2,
@@ -54,7 +55,8 @@ function create(ctx: GameContext): GameInstance {
   const road = ctx.options.salle === ALL ? ROAD : ROAD.filter((id) => id === ctx.options.salle);
   const thumbs = createThumbs();
   const asked = ctx.prepared ?? '';
-  const kept = asked ? readRound(asked, road) : null;
+  const read = asked ? readRound(asked, road) : null;
+  const kept = read === 'gone' ? null : read;
   const pace = kept?.pace ?? (ctx.options.allure as Pace);
   const sounds = createSounds(ctx);
   const first = kept?.place ?? 0;
@@ -74,7 +76,7 @@ function create(ctx: GameContext): GameInstance {
   const tablets = () => (dive.level.marks.some(({ name }, i) => name === 'piece' && dive.state.taken[i]) ? [...got, room.id] : got);
   const named = (): Chapter => ({ name: texts.rooms[room.id], count: road.length > 1 ? `${Math.max(0, at) + 1}/${road.length}` : '' });
   const met = () => LATER.file?.words.enter[room.id];
-  const [status, hint, chapter, outcome] = [signal(asked && !kept ? texts.lost : met() ?? texts.ready), signal(''), signal(named()), signal<Outcome | null>(null)];
+  const [status, hint, chapter, outcome] = [signal(asked && !kept ? (read === 'gone' ? texts.gone : texts.lost) : met() ?? texts.ready), signal(''), signal(named()), signal<Outcome | null>(null)];
   // From the first to the last moments of a room: the music comes nearer with the sea.
   const tension = signal(0);
   /** True while nothing has to be read: the place shows it, and the sentence is for the screen readers. */
@@ -82,6 +84,7 @@ function create(ctx: GameContext): GameInstance {
   if (!written.value) reading = READ;
   const say = (text: string, shown = false) => batch(() => { [status.value, written.value, reading] = [text, !shown, shown ? READ : 0]; });
   const saves = signal(kept ? asked : '');
+  /** Not in the first room, nor in a room played alone: it would begin again at the same door, with nothing more than a new round. */
   const save = () => { saves.value = at > 0 ? writeRound(room.id, { pace, steps, tablets: got }) : ''; };
   // A mouse alone cannot hold two thumbs: at a desk the help speaks of the keys.
   const tell = (words: readonly [touch: string, keys: string] | null) => { hint.value = words ? words[inputKind.value === 'touch' ? 0 : 1] : ''; };

@@ -2,6 +2,12 @@
  * Only for tests: a whole tide in a room, at one pace. Each room and each pace has a test file of its own in proofs/, so that they run side by side. They take many minutes, so only on demand,
  * before each version of the game and after a change of a room or of its rules: `WHOLE=1 npx vitest run src/games/citadelle-engloutie/proofs`. The ways that they write are kept in ways.json, and
  * rooms.test.ts plays them each time.
+ *
+ * What they show, and no more: from each place that was found, the way out is reached, from its exact state. What they do not show:
+ * - only the 21 gestures of MOVES are tried (robot.ts), not all that a hand can do;
+ * - places are told apart by half metres, by five units of water and by slots of the tide: of those that fall together, only the first one found is played;
+ * - in the rooms whose sea comes back once (bassins, dalles), the places that are reached only while it comes back are not searched. Nobody stays there: the sea takes the room, which begins again;
+ * - a safe place is checked for one thing, that waiting there does not hurt again.
  */
 import { describe, expect, it } from 'vitest';
 import { copyState } from '../../platform';

@@ -9,6 +9,7 @@ import { chance } from './ruin3d';
 import { faint, GOAL, INK, tone } from './theme';
 import { across, down, type Size } from './over';
 import type { Neighbours } from './view3d';
+import { HELD } from './waterworks3d';
 
 export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing, size: Size, landing: Landing | null, still: boolean, { above, below }: Neighbours = {}, cues?: Cues): void {
   const { level, room } = dive;
@@ -60,7 +61,7 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing
     const shake = still || !cues ? 0 : cues.knock * Math.sin(state.steps * 1.3) * 0.06;
     rect(at + 0.1 + shake / 2, low + lift, 0.8, 2 - lift * 0.9, INK.outline);
     for (let j = 0; j < 3; j++) rect(at + 0.18 + shake / 2, low + lift + 0.1 + (j * (2 - lift * 0.9)) / 3, 0.64, (2 - lift * 0.9) / 3 - 0.16, INK.bronze);
-    const float = y + Math.max(0.35, state.own[door.pool] / w);
+    const float = y + Math.max(HELD, state.own[door.pool] / w);
     line(x + w - 0.35 + shake, float, x + w - 0.35, low + 2.4, 0.06, INK.bronze); line(x + w - 0.35, low + 2.4 + shake, at + 0.5, low + 2.4 - shake, 0.06, INK.bronze);
     if (cues && cues.knock > 0) { const far = still ? 1 : 1 - cues.knock; r.circle(px(at + 0.5 + (x + w - at - 0.85) * Math.min(1, far * 1.6)), py(far < 0.62 ? low + 2.4 : low + 2.4 + ((float - low - 2.4) * (far - 0.62)) / 0.38), 0.13 * tile, INK.lantern); } line(at + 0.5, low + 2.4, at + 0.5, low + 2, 0.06, INK.bronze);
     for (const side of [x, x + w - 0.5]) rect(side, y + door.deep - 0.05, 0.5, 0.1, GOAL);
@@ -94,7 +95,7 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing
   // Over the urchins: it is what one follows from the water to the door.
   if (door) {
     const { x, y, w } = room.waters.pools[door.pool];
-    const float = py(y + Math.max(0.35, state.own[door.pool] / w));
+    const float = py(y + Math.max(HELD, state.own[door.pool] / w));
     r.circle(px(x + w - 0.35), float, 0.27 * tile, INK.outline); r.circle(px(x + w - 0.35), float, 0.21 * tile, INK.patina);
   }
   if (landing) {

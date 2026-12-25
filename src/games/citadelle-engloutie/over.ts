@@ -2,7 +2,7 @@
 import type { Renderer } from '../../gl/types';
 import type { Level, State } from '../../platform';
 import { type Dive, seaOf } from './dive';
-import type { Framing } from './framing';
+import { type Framing, HIGH } from './framing';
 import { faint, INK } from './theme';
 import { PULL, type Thumbs } from './thumbs';
 
@@ -36,8 +36,8 @@ export function drawGauge(r: Renderer, dive: Dive, state: State, { x, width, top
   }
   // How high she is herself, where the view does not show it.
   const { height } = dive.level;
-  if (height * step * 10 > (height - 2.2) * (bottom - top) || height <= 12) return;
-  const her = bottom - ((state.hero.y - 1) / (height - 2.2)) * (bottom - top);
+  if (height <= HIGH) return;
+  const her = bottom - Math.min(1, Math.max(0, (state.hero.y - 1) / (height - 2.2))) * (bottom - top);
   r.poly([x + width, her, x + width * 1.4, her - width * 0.3, x + width * 1.4, her + width * 0.3], INK.lantern);
 }
 
