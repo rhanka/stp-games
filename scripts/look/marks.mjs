@@ -23,13 +23,18 @@ class Plain extends Scene {
 const linear = (given) => { const v = Math.min(1, Math.max(0, given)); return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 const against = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
-function picture(game, dark, written = true) {
+/** The board, with what is written over it; `bareToo`: and without it. */
+function picture(game, dark, bareToo = false) {
   const theme = dark ? darkTestTheme : testTheme, out = new Float32Array(W * H * 3), scene = new Plain({ view: VIEW, theme, reducedMotion: true });
   game.render3d(scene);
   paintScene(scene, out, W, H, PLACE);
-  if (written) game.render(createPainter(out, W, H, { ...PLACE, theme, view: VIEW }));
-  return Float32Array.from({ length: W * H }, (_, i) => 0.2126 * linear(out[i * 3]) + 0.7152 * linear(out[i * 3 + 1]) + 0.0722 * linear(out[i * 3 + 2]));
+  const bare = bareToo && light(out);
+  game.render(createPainter(out, W, H, { ...PLACE, theme, view: VIEW }));
+  return [light(out), bare];
 }
+
+/** The light of each pixel, as WCAG counts it. */
+const light = (out) => Float32Array.from({ length: W * H }, (_, i) => 0.2126 * linear(out[i * 3]) + 0.7152 * linear(out[i * 3 + 1]) + 0.0722 * linear(out[i * 3 + 2]));
 
 /** Whether a pixel is on this square or just beside it. */
 function around(game, square) {
@@ -54,6 +59,14 @@ function standsOut(without, withIt, isNear = () => true) {
   return { ground, itself, best: Math.max(ground, itself), pixels: changed.length };
 }
 
+const told = ({ sign, square, ground, itself }) => `${sign}, ${square}: ${ground.toFixed(2)} on its ground, ${itself.toFixed(2)} in itself`;
+/** The signs of a look that stay under what the object asks for, as text. All of them are printed with TELL. */
+export function weak(decor, dark, camera) {
+  const all = marks(decor, dark, camera);
+  if (process.env.TELL) console.log([`${decor} ${camera} ${dark ? 'evening' : 'day'}`, ...all.map(told)].join('\n'));
+  return all.filter(({ best }) => best < object.constraints.marks.least).map(told);
+}
+
 /** What each sign is shown on, far enough from the others: column and row of a light square. The dark one is at its right. */
 const SLOTS = { 'chosen square': [1, 1], keyboard: [3, 1], 'refused square': [5, 1], 'last move': [0, 4], target: [2, 4], capture: [4, 4], check: [6, 4] };
 
@@ -70,15 +83,15 @@ export function marks(decor, dark, camera = 'assis') {
     // The sentence of help is not a sign of the board: without it, only the coordinates are drawn over.
     Object.defineProperty(game, 'showsHelp', { value: false });
     for (let t = 0; t < 2; t += STEP) game.update(STEP);
-    const without = picture(game, dark);
-    if (!right) list.push({ sign: 'coordinates', square: 'both', ...standsOut(picture(game, dark, false), without) });
+    const [without, bare] = picture(game, dark, !right);
+    if (!right) list.push({ sign: 'coordinates', square: 'both', ...standsOut(bare, without) });
     game.selected = at('chosen square');
     game.focus = { square: at('keyboard'), onButton: false };
     game.mark = { square: at('refused square'), progress: 1 };
     game.match.history.push({ move: at('last move') | (at('last move') << 6) });
     game.targets = [at('target'), at('capture')].map((to) => at('chosen square') | (to << 6));
     game.match.check = true;
-    const all = picture(game, dark);
+    const [all] = picture(game, dark);
     for (const sign of Object.keys(SLOTS)) list.push({ sign, square, ...standsOut(without, all, around(game, at(sign))) });
   }
   return list;

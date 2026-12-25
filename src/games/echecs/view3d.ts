@@ -69,7 +69,8 @@ function createColors(theme: Theme, camera: BoardCamera, free: Area, skin?: Skin
     plain: [lightSquare, darkSquare],
     last: pair(LAST, 0.42),
     check: pair(ALARM, 0.45),
-    chosen: pair(SIGNAL, 0.4),
+    // Darker than the dark square, so that its frame is seen there.
+    chosen: [mix(lightSquare, SIGNAL, 0.4), mix(dark, SIGNAL, 0.3)],
     // The yellow is nearly as light as a light square: the corners are what is seen there.
     corner: dark,
     ...skin?.marks,
