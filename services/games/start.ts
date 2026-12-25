@@ -7,7 +7,7 @@ import type { RoomCode } from '../../src/core/net/contract';
 import { pageClock } from '../../src/core/net/wire';
 import type { Accounts } from './accounts';
 import { type AppInit, createApp } from './app';
-import { createCopies, NoWrite, openBase, type Store, type Tables } from './copies';
+import { createCopies, NoStore, NoWrite, openBase, type Store, type Tables } from './copies';
 
 export interface StartInit extends Tables, Pick<AppInit, 'trial' | 'origin' | 'tell' | 'rest' | 'limits' | 'clock'> {
   /** The file of the base, on its volume. */
@@ -22,7 +22,7 @@ export interface StartInit extends Tables, Pick<AppInit, 'trial' | 'origin' | 't
   host: string;
 }
 
-/** The base cannot be opened: other tables, a later version, a damaged file, a volume that takes no write. The journal has said it, in one line. */
+/** The base cannot be opened: other tables, a later version, a damaged file, a volume that takes no write, or no base and a silent store. The journal has said it, in one line. */
 export class BaseRefused extends Error {}
 
 export async function start({ file, wayBack, store, accountsOn, withdrawAll, erasedIn, eraseAgain, script, port, host, tell, clock = pageClock, ...app }: StartInit) {
@@ -41,17 +41,15 @@ export async function start({ file, wayBack, store, accountsOn, withdrawAll, era
     }
   };
   const opened = await openBase(file, store, withdraw, clock, wayBack).catch((error: unknown) => {
-    if ((error as { code?: string }).code === 'ERR_SQLITE_ERROR' || error instanceof NoWrite) return refuse(error);
-    throw error; // also when another program holds it, or there is no store
+    if ((error as { code?: string }).code === 'ERR_SQLITE_ERROR' || error instanceof NoWrite || error instanceof NoStore) return refuse(error);
+    throw error; // also when another program holds it
   });
   const { base, from } = opened;
   let looks = () => {};
-  let isUp = false;
-  let isOpen = false;
-  const sayOpen = () => { if (isUp && isOpen) tell('play open'); };
-  const copies = createCopies({ opened, file, store, clock, withdrawAll, erasedIn, eraseAgain, failed: () => tell('copy failed'), strange: () => tell('strange name in the bucket'), late: () => looks(), open() {
-    isOpen = true;
-    sayOpen();
+  let sayPlay = () => {};
+  const copies = createCopies({ opened, file, store, clock, withdrawAll, erasedIn, eraseAgain, failed: () => tell('copy failed'), strange: () => tell('strange name in the bucket'), inTime: () => sayPlay(), late() {
+    looks();
+    sayPlay();
   } });
   let accounts: Accounts;
   try {
@@ -65,12 +63,11 @@ export async function start({ file, wayBack, store, accountsOn, withdrawAll, era
   }
   await copies.begin();
   if (from === 'old file' || from === 'copy') tell('every yes withdrawn');
-  const { server, rounds, stop } = createApp({ ...app, clock, accounts, isLate: copies.isLate, doubt: copies.doubt, withdraw: copies.withdraw, arrived: copies.arrived, isWell: () => base.prepare('SELECT mark FROM living').get(), codes, rules: createHash('sha256').update(script).digest('hex'), tell });
+  const { server, rounds, stop, sayPlay: say } = createApp({ ...app, clock, accounts, isLate: copies.isLate, doubt: copies.doubt, withdraw: copies.withdraw, arrived: copies.arrived, isWell: () => base.prepare('SELECT mark FROM living').get(), codes, rules: createHash('sha256').update(script).digest('hex'), tell });
   looks = rounds.changed;
+  sayPlay = say;
   server.listen(port, host);
   await once(server, 'listening');
-  isUp = true;
-  sayOpen();
   return {
     server, rounds, accounts, base, from,
     async stop() {

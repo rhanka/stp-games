@@ -27,10 +27,9 @@ function newVolume(): Volume {
   return { file: join(folder, 'games.sqlite'), store: memoryStore() };
 }
 
-async function begin({ file, store }: Volume, wayBack = '', calls: Calls = 'before') {
+async function begin({ file, store }: Volume, wayBack = '', calls: Calls = 'before', told: string[] = []) {
   const { clock, run: turn } = createSimulator({ codes: {} });
   turn(Date.now());
-  const told: string[] = [];
   let people!: People;
   const run = async (ms: number) => {
     turn(ms);
@@ -131,7 +130,7 @@ it.each(PLACES.flatMap((place) => (['a no', 'an erasure'] as const).map((what) =
     expect(/effacé|erased/i.test(words)).toBe(false);
     expect(words.includes('Réessayez dans quelques minutes.')).toBe(what === 'an erasure' || !isKept);
     expect(words.includes('This counts')).toBe(what === 'a no' && isKept);
-    expect(service.told.filter((event) => event !== 'copy failed')).toEqual(['request failed', ...(isKept ? [] : ['a no is not kept'])]);
+    expect(service.told.filter((event) => event !== 'copy failed')).toEqual(['request failed', 'play closed', ...(isKept ? [] : ['a no is not kept'])]);
   }
 
   // The kill. The next start finds a volume that takes everything again.
@@ -155,6 +154,7 @@ it.each(PLACES.flatMap((place) => (['a no', 'an erasure'] as const).map((what) =
   for (let times = 0; times < 5; times++) await service.run(AGAIN);
   expect(people.agreement(ANN, BOB)).toBeUndefined();
   expect(service.told.includes('every yes withdrawn')).toBe(!isWritten);
+  expect(service.told.findLast((event) => event.startsWith('play ')) ?? 'play open').toBe('play open');
   expect(people.has(ANN)).toBe(!isWritten || what === 'a no'); // an erasure is not made by a withdrawal: it has to be asked again
   if (!isWritten && what === 'an erasure') {
     people.open = createPeople(service.base).open;
@@ -207,6 +207,48 @@ it('opens the port while the bucket is silent, and play only once the whole list
   expect([opens(), copies() > before]).toEqual([true, true]);
   expect(service.told.filter((event) => event === 'play open' || event === STARTED)).toEqual([STARTED, 'play open']);
 }, 30_000);
+
+it('never says that play is open while a refusal still has to withdraw everything', async () => {
+  const volume = newVolume();
+  const first = await begin(volume);
+  for (const [i, id] of [ANN, BOB].entries()) first.people.addPerson('adult', [10 + i, i], undefined, id);
+  await first.stop();
+  volume.store.state.silent = true;
+  const service = await begin(volume);
+  const { people } = service;
+  people.ask(ANN, BOB);
+  const cookie = people.open(BOB);
+  people.open = () => cookie;
+  service.base.exec('PRAGMA query_only = ON');
+  expect((await service.post('people/erase', { id: ANN })).status).toBe(503);
+  volume.store.state.silent = false;
+  const plays = () => service.told.filter((event) => event === STARTED || event.startsWith('play ') || event === 'every yes withdrawn');
+  for (let times = 0; times < 5; times++) await service.run(AGAIN);
+  expect(volume.store.held.has('marks/living')).toBe(true);
+  expect(plays()).toEqual(['every yes withdrawn', STARTED]);
+  service.base.exec('PRAGMA query_only = OFF');
+  for (let times = 0; times < 5; times++) await service.run(AGAIN);
+  expect(plays()).toEqual(['every yes withdrawn', STARTED, 'every yes withdrawn', 'play open']);
+
+  // The bucket alone goes away for a while.
+  volume.store.state.silent = true;
+  people.ask(ANN, BOB);
+  for (let times = 0; times < 5; times++) await service.run(AGAIN);
+  expect(plays().slice(4)).toEqual(['play closed']);
+  volume.store.state.silent = false;
+  for (let times = 0; times < 5; times++) await service.run(AGAIN);
+  await service.stop();
+  expect(plays().slice(4)).toEqual(['play closed', 'play open']);
+  expect(service.told.at(-1)).toBe('stopped');
+}, 30_000);
+
+it('refuses the start in one line when there is no base and the bucket is silent', async () => {
+  const volume = newVolume();
+  volume.store.state.silent = true;
+  const told: string[] = [];
+  await expect(begin(volume, '', 'before', told)).rejects.toThrow(BaseRefused);
+  expect(told).toEqual(['base refused']);
+});
 
 it.each(['before', 'after', 'never'] as const)('says that an erasure is over only once its mark has arrived (the accounts call `changed` before they answer, after, or never: %s)', async (calls) => {
   const volume = newVolume();

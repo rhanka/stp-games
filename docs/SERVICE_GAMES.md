@@ -65,8 +65,9 @@ After **any** return of this volume to an older state: see « The volume comes b
 
 | Line | What it says |
 | --- | --- |
-| `started, play closed: the list of the erased is not read` | the port is open. Playing alone goes on, and nobody plays at a distance yet. Every start says it |
-| `play open` | the whole list is read, and whoever is in it is erased: people can play at a distance. On an ordinary start it comes right after. **Look for this line.** If it does not come, look at the bucket and its key |
+| `started, play closed until the list of the erased is read` | the port is open. Playing alone goes on. Every start says it |
+| `play open` | people can play at a distance: the whole list is read, whoever is in it is erased, and nothing waits to be withdrawn. On an ordinary start it comes right after. **Look for this line.** If it does not come, look at the bucket, its key and the volume |
+| `play closed` | nobody plays at a distance until the next `play open`: the bucket lacks the last changes, or the volume takes no write. The last of these three lines says how it is now |
 | `stopped` | an ordinary stop is over |
 | `request failed` | an answer was `503`: the base or the accounts have failed |
 | `copy failed` | the bucket has not taken a mark or a copy, or has not given its list. More than a few minutes in a row: look at the bucket and its key |
@@ -103,7 +104,7 @@ It tries again every five seconds. Once the bucket has the changes, the agreemen
 If the bucket does not answer at the start: with a base, the service starts, and every yes and every device is withdrawn; without one, it refuses to start. Nobody plays at a distance
 before the whole list of `marks/erased/` was read, page after page.
 
-If the journal says `base refused` and the program ends with the code 1, the base cannot be opened: a later version has written it, its tables are others, its file is damaged, or its volume takes no write. Nothing was
+If the journal says `base refused` and the program ends with the code 1, the base cannot be opened: a later version has written it, its tables are others, its file is damaged, or its volume takes no write. It is also said when the volume has no base and the bucket is silent: wait for the bucket. Nothing was
 taken out of it. If the volume is full or read only, put that right first. Otherwise put back the archive that wrote it. A new archive opens the bases of the one before: each change of a table brings its own step.
 One exception: the made-up people have tables of their own, and the real accounts never start on them.
 
@@ -115,6 +116,7 @@ qu’il peut. » Each start reads all these names and erases these people again,
 If the bucket is silent at the start, the port opens all the same and `/healthz` answers `200`: until the list is read, somebody who was erased can still be in the base, without any agreement in force, and what would write waits (`503`).
 **Whoever can write in `marks/erased/` can erase anybody**: only the key of the service writes there.
 **Never empty `marks/erased/`.**
+The made-up people of the trial cannot be erased: these marks are read there, and nobody is taken out. A real person never enters the trial.
 
 What it does not cover: the volume is lost while the bucket is away, before the file has arrived. Nothing outside the volume knows of the erasure, and the person is there again, without
 any agreement. The adult has then read `202`, never `204`: they have to erase again.

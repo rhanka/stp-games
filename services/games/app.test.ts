@@ -81,7 +81,7 @@ it('goes from the request of a child to a round, then to the no of an adult, and
   expect(performance.now() - began).toBeLessThan(1000); // told, not found by the check
   expect(seats.map((seat) => seat.closing.value)).toEqual(['over', 'over']);
   expect(await takePlace(players[1], 'aligne-4', lea, pageClock)).toBeNull();
-  expect(told.mock.calls).toEqual([[STARTED]]);
+  expect(told.mock.calls).toEqual([[STARTED], ['play open']]);
   for (const spy of [...lines, written]) expect(spy).not.toHaveBeenCalled();
   vi.restoreAllMocks();
 });
@@ -403,7 +403,7 @@ it.each(['the call of the accounts', 'the page of the trial'])('ends every round
   tables.exec('PRAGMA query_only = ON'); // the volume is full, or read only
   expect(await say(bob, false)).toEqual([503, false]); // written nowhere: nobody is told that it counts
   expect([rounds.count().rounds, mayPlay()]).toEqual([0, false]);
-  expect(told.mock.calls.flat().slice(-2)).toEqual(['request failed', 'a no is not kept']);
+  expect(told.mock.calls.flat().slice(-3)).toEqual(['request failed', 'play closed', 'a no is not kept']);
   await until(() => seats.every((seat) => seat.state.value === 'closed'));
   expect(seats.map((seat) => seat.closing.value)).toEqual(['over', 'over']); // 4000, on both screens
   isKept = true;
@@ -416,7 +416,7 @@ it.each(['the call of the accounts', 'the page of the trial'])('ends every round
   expect(mayPlay()).toBe(false);
   told.mockClear();
   run(AGAIN);
-  expect(told.mock.calls.flat()).toEqual(['every yes withdrawn']);
+  expect(told.mock.calls.flat()).toEqual(['every yes withdrawn', 'play open']);
   expect([people.agreement(lea, noe), people.who(request)]).toEqual([undefined, undefined]);
   for (const adult of [ann, bob]) cookies[adult] = people.open(adult);
   request.headers.cookie = people.open(lea);

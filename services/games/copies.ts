@@ -132,6 +132,10 @@ function takePlace(part: string, file: string): void {
   sync(dirname(file));
 }
 
+/** There is no base on the volume, and the store does not say whether it has a copy: an empty base would hide what is lost. */
+export class NoStore extends Error {}
+const asked = <T>(clock: Clock, work: Promise<T>): Promise<T> => inTime(clock, work).catch((cause: unknown) => { throw new NoStore('No base, and the store does not answer', { cause }); });
+
 /** The digest of the last copy of an ordinary stop. It serves once: `isLeft` when the store may still have it. */
 async function takeToken(store: Store, clock: Clock): Promise<{ digest: string | null; isLeft: boolean }> {
   try {
@@ -232,8 +236,8 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
       return opened('old file', token.isLeft, base);
     }
     let isLast = true;
-    for (const name of (await inTime(clock, store.list())).filter((one) => NAME.test(one)).sort().reverse()) {
-      const bytes = await inTime(clock, store.get(name)); // a store that does not answer stops the start: an empty base would hide what is lost
+    for (const name of (await asked(clock, store.list())).filter((one) => NAME.test(one)).sort().reverse()) {
+      const bytes = await asked(clock, store.get(name));
       const isStopped = isLast && token.digest === digestOf(bytes);
       isLast = false;
       writeFileSync(part, bytes, { mode: 0o600 });
@@ -272,12 +276,12 @@ interface CopiesInit extends Tables {
   strange?(): void;
   /** The oldest change that the store has not had is `LATE` old: `isLate` is true from now on, until none is that old. */
   late?(): void;
-  /** Once: the whole list of the erased is read, and an agreement can be in force from now on. */
-  open?(): void;
+  /** `isLate` is false now: the whole list of the erased is read, and the store has the changes. Said again at each change that it has. */
+  inTime?(): void;
 }
 
 /** Marks each change, and copies the base a little after. What fails stops nobody, and is tried again. */
-export function createCopies({ opened, file, store, clock, failed, withdrawAll, erasedIn, eraseAgain, strange = () => {}, late = () => {}, open = () => {} }: CopiesInit) {
+export function createCopies({ opened, file, store, clock, failed, withdrawAll, erasedIn, eraseAgain, strange = () => {}, late = () => {}, inTime: isBack = () => {} }: CopiesInit) {
   const { base, from } = opened;
   let { isTokenLeft } = opened;
   let mark = markOf(base);
@@ -292,12 +296,6 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
   let cancelSend = () => {};
   let cancelLate: (() => void) | null = null;
   let isLate = false;
-  let isOpen = false;
-  const sayOpen = () => {
-    if (isOpen || isLate || !isRead) return;
-    isOpen = true;
-    open();
-  };
   let next: number | null = null; // when the first change came after the mark that is on its way
   const wait = (since: number) => {
     if (!isLate) cancelLate ??= clock.after(Math.max(0, Math.min(LATE, since + LATE - clock.now())), () => {
@@ -311,7 +309,7 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
     cancelLate = null;
     if (next === null || clock.now() - next < LATE) isLate = false;
     if (next !== null) wait(next);
-    sayOpen();
+    if (!isLate && isRead) isBack();
   };
   /** One at a time, and the last one only: many changes at once cost two writes in the store. */
   const send = (): Promise<void> => {
@@ -328,7 +326,7 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
           if (ids.length < names.length) strange();
           eraseAgain(base, ids);
           isRead = true;
-          sayOpen();
+          if (!isLate) isBack();
           hurry();
         }
         for (let own: string | undefined; sent !== mark || own === undefined;) {
@@ -439,8 +437,8 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
       return send();
     },
     /**
-     * Whether the store has, before `ANSWER`, the marks of all that is written now. The base is asked who is still to be marked: accounts that have not called `changed` yet, or never
-     * do, cannot make this say yes.
+     * Whether the store has, before `ANSWER`, the marks of all that is written now. The base is asked itself who is still to be marked: this is never a
+     * yes before their marks are there, even when the accounts have not called `changed`.
      */
     async arrived(): Promise<boolean> {
       const own = changes;

@@ -54,11 +54,11 @@ const KEPT = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="v
 /** Never « try again »: the person is no longer there to be erased. */
 const ERASED = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Erased from the game</title><body><p>It is erased from the game. The service finishes the rest as soon as it can.</p><p lang="fr">C’est effacé du jeu. Le service finit le reste dès qu’il peut.</p>';
 
-/** The port is open, and nobody plays at a distance yet: `play open` comes once the whole list of the erased is read, right after on an ordinary start. */
-export const STARTED = 'started, play closed: the list of the erased is not read';
+/** The port is open. `play open` comes once an agreement can be in force, right after on an ordinary start; then `play closed` and `play open` in turn: the last one is how it is now. */
+export const STARTED = 'started, play closed until the list of the erased is read';
 
 /** All that a journal can hold: these words, and nothing of a person, an address, a room or a ticket. */
-export type Event = typeof STARTED | 'play open' | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn' | 'base refused' | 'a no is not kept' | 'too many noes' | 'strange name in the bucket';
+export type Event = typeof STARTED | 'play open' | 'play closed' | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn' | 'base refused' | 'a no is not kept' | 'too many noes' | 'strange name in the bucket';
 
 export interface AppInit {
   accounts: Accounts;
@@ -88,7 +88,7 @@ export interface AppInit {
 /** A cookie that no script reads, that leaves on a safe connection alone, and that a page of another site does not send. */
 export const isKept = (cookie: string): boolean => [/;\s*secure\s*(;|$)/i, /;\s*httponly\s*(;|$)/i, /;\s*samesite=(lax|strict)\s*(;|$)/i].every((one) => one.test(cookie));
 
-export function createApp({ accounts, trial = false, codes, rules, origin, tell, clock = pageClock, limits: own, isLate = () => false, doubt = async () => true, withdraw = () => {}, arrived = async () => true, isWell, rest }: AppInit): { server: Server; rounds: Rounds; stop(): Promise<void> } {
+export function createApp({ accounts, trial = false, codes, rules, origin, tell, clock = pageClock, limits: own, isLate = () => false, doubt = async () => true, withdraw = () => {}, arrived = async () => true, isWell, rest }: AppInit): { server: Server; rounds: Rounds; sayPlay(): void; stop(): Promise<void> } {
   if (accounts.madeUp && !trial) throw new Error('These people are made up: only a trial starts with them');
   const isOnLine = !trial || origin.startsWith('https:');
   const limits = { ...LIMITS, ...own };
@@ -100,8 +100,19 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
   const signer = createSigner();
   const bytes = (length: number) => crypto.getRandomValues(new Uint8Array(length));
   const rooms = simulatedRooms(createService({ codes, rules, read: signer.read, clock, bytes }));
-  const refusals = createRefusals({ clock, doubt, withdraw, tell, changed: () => rounds.changed() });
-  const rounds: Rounds = createRounds({ accounts: { ...accounts, isLive: (session) => accounts.isLive(session), agreement: (one, two) => (isLate() || refusals.isShut() ? undefined : accounts.agreement(one, two)) }, rooms, games: Object.keys(codes), sign: signer.sign, clock, bytes });
+  const refusals = createRefusals({ clock, doubt, withdraw, tell, changed() {
+    rounds.changed();
+    sayPlay();
+  } });
+  const mayPlay = () => !isLate() && !refusals.isShut();
+  let isUp = false;
+  let isSaid = false; // that play is open
+  const sayPlay = () => {
+    if (!isUp || mayPlay() === isSaid) return;
+    isSaid = !isSaid;
+    tell(isSaid ? 'play open' : 'play closed');
+  };
+  const rounds: Rounds = createRounds({ accounts: { ...accounts, isLive: (session) => accounts.isLive(session), agreement: (one, two) => (mayPlay() ? accounts.agreement(one, two) : undefined) }, rooms, games: Object.keys(codes), sign: signer.sign, clock, bytes });
 
   const answer = async (incoming: IncomingMessage, sent: Buffer): Promise<Response> => {
     const request = requestOf(incoming, origin, sent);
@@ -132,7 +143,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
       return name === ERASE && response.ok && !await arrived() ? say(202, ERASED) : response;
     };
     // The store is asked last, right before the request goes on. A yes that is written while it becomes late is in force for nobody: there is no agreement until the store has it.
-    if (isOurs && await hasToWait(request, name) && (isLate() || refusals.isShut())) return say(503, LATER(name));
+    if (isOurs && await hasToWait(request, name) && !mayPlay()) return say(503, LATER(name));
     const isApi = pathname.startsWith('/api/games/');
     if (isApi && request.method !== 'GET' && !isOurs) return new Response(null, { status: 403 });
     if (!isApi && (name !== 'POST /trial' || !isOurs)) return rest ? rest(request) : new Response(null, { status: 404 });
@@ -198,11 +209,18 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
     if (release) socket.on('close', release);
     if (!release || !accept(incoming, socket, early, (link) => rounds.attach(incoming, link))) socket.end('HTTP/1.1 403 Forbidden\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n');
   });
-  server.on('listening', () => tell(STARTED));
+  server.on('listening', () => {
+    tell(STARTED);
+    isUp = true;
+    sayPlay();
+  });
 
   return {
     server, rounds,
+    /** To call when `isLate` has changed. */
+    sayPlay,
     stop: () => new Promise((done) => {
+      isUp = false;
       rounds.stop();
       refusals.stop();
       server.close(() => done());

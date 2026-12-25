@@ -8,7 +8,7 @@ interface RefusalsInit {
   doubt(): Promise<boolean>;
   /** Withdraws every yes and every device in the base, and ends the doubt. Throws as long as the base takes nothing. */
   withdraw(): void;
-  /** The rounds look at their agreements. */
+  /** `isShut` has changed: the rounds look at their agreements. */
   changed(): void;
   tell(event: 'a no is not kept' | 'every yes withdrawn'): void;
 }
@@ -31,8 +31,8 @@ export function createRefusals({ clock, doubt, withdraw, changed, tell }: Refusa
       withdraw();
       isShut = false;
       tell('every yes withdrawn');
-      return;
     } catch { /* not yet */ }
+    if (!isShut) return changed();
     if (!isKept) isKept = await doubt();
     if (isShut) plan();
   };

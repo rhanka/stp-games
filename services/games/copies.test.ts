@@ -307,7 +307,7 @@ it('withdraws every yes of an older file that is put back alone beside the journ
     const again = await next(first, ids);
     expect(again).toMatchObject({ from: 'old file', ...WITHDRAWN });
     again.close();
-    expect(readdirSync(first.folder).filter((name) => /games\.sqlite(-|\.doubt)/.test(name))).toEqual([]);
+    expect(readdirSync(first.folder).filter((name) => /games\.sqlite-/.test(name))).toEqual([]);
   }
 });
 
