@@ -102,11 +102,19 @@
   },
   "weight": {
    "gzip": 15000
+  },
+  "marks": {
+   "at": [
+    360,
+    640
+   ],
+   "devicePixels": 2,
+   "note": "In both lights, from the chair and from above, on a light and on a dark square: contrast of a sign with the place without it, or between its own light and its own dark part. The looks that are older than this measure are printed only.",
+   "least": 3
   }
  },
  "marks": [
   "last",
-  "signal",
   "edge"
  ]
 }

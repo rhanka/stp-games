@@ -1,5 +1,6 @@
 /** The look « Emo »: the figures of `themes/emo.json` on a board of marble, among candles. Data and drawing are apart: this file says which figure is which piece. */
 import type { PlayerToken } from '../../../core/contract';
+import { mix } from '../../../gl/color';
 import { bake } from '../../../gl3d/bake';
 import { type Solid, createSolid } from '../../../gl3d/solid';
 import { toneOf } from '../../../gl3d/stuffs';
@@ -12,10 +13,11 @@ import type { Skin } from '../view3d';
 
 type Role = 'king' | 'queen' | 'bishop' | 'knight' | 'rook' | 'pawn';
 const ROLES: Record<Kind, Role> = { [PAWN]: 'pawn', [KNIGHT]: 'knight', [BISHOP]: 'bishop', [ROOK]: 'rook', [QUEEN]: 'queen', [KING]: 'king' };
-const theme = data as unknown as ThemeData & { camps: readonly (CampData & Record<Role, FigureData> & { token: { path: string; color: string; line: string } })[]; things: readonly Part[]; marks: Record<'last' | 'signal' | 'edge', string>; line: readonly [phone: number, wide: number] };
+const theme = data as unknown as ThemeData & { camps: readonly (CampData & Record<Role, FigureData> & { token: { path: string; color: string; line: string } })[]; things: readonly Part[]; marks: Record<'last' | 'edge', string>; line: readonly [phone: number, wide: number] };
 const paints = paintsOf(theme.palette);
 const campPaints = theme.camps.map(({ palette }) => paintsOf(palette));
 const light = lightOf(theme);
+const [last, edge] = [paints[theme.marks.last].color, paints[theme.marks.edge].color];
 
 const HEIGHTS: Record<Kind, number> = { [PAWN]: 0.99, [KNIGHT]: 1.2, [BISHOP]: 1.26, [ROOK]: 0.92, [QUEEN]: 1.6, [KING]: 1.52 };
 const FOOT = 0.36;
@@ -71,7 +73,8 @@ const emo: Skin = {
     return solid;
   },
   squares: [paints.squareLight.color, paints.squareDark.color],
-  marks: { last: paints[theme.marks.last].color, signal: paints[theme.marks.signal].color, edge: paints[theme.marks.edge].color },
+  // On a light square, more of the colour, and corners of ink.
+  marks: { last: [mix(paints.squareLight.color, last, 0.7), mix(paints.squareDark.color, last, 0.42)], corner: [edge, last], edge },
   border: paints.frame.color,
   material: 'stone',
   under(r3, look, pieces, moving, pose) {

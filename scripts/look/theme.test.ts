@@ -48,17 +48,17 @@ describe.each(['emo'])('the theme %s of the chess', (name) => {
     const all: any[] = measure.contrasts(theme);
     const tell = ({ camp, role, square, plain, point, alone }: any) => `${theme.camps[camp].name}, ${role} on ${square}: ${point.median.toFixed(2)} at each point, ${alone.median.toFixed(2)} for the line alone, ${plain.median.toFixed(2)} all together`;
     // The first number has to reach the floor. The two others are signals: the line without the body, then both mixed.
-    if (process.env.TELL) console.log(all.map(tell).join('\n'));
+    if ((process.env.TELL ?? process.env.CI)) console.log(all.map(tell).join('\n'));
     expect(all.filter(({ point }) => point.median < contrast.outlineMedian || point.share < contrast['outlineShareAbove1.3']).map(tell)).toEqual([]);
     const [one, other] = [0, 1].map((camp) => all.filter((figure) => figure.camp === camp).reduce((sum, { light }) => sum + light / KINDS.length / 2, 0.05));
-    if (process.env.TELL) console.log('between the camps', Math.max(one, other) / Math.min(one, other));
+    if ((process.env.TELL ?? process.env.CI)) console.log('between the camps', Math.max(one, other) / Math.min(one, other));
     expect(Math.max(one, other) / Math.min(one, other)).toBeGreaterThan(contrast.betweenCamps);
   });
 
   it('has six shapes that differ, from the chair and from above', () => {
     for (const camp of [0, 1]) for (const high of [false, true]) {
       const pairs = measure.overlaps(theme, camp, high) as [string, number][];
-      if (process.env.TELL) console.log(theme.camps[camp].name, high ? 'from above' : 'from the chair', pairs.slice(0, 4).map(([pair, share]) => `${pair} ${share.toFixed(2)}`).join(', '));
+      if ((process.env.TELL ?? process.env.CI)) console.log(theme.camps[camp].name, high ? 'from above' : 'from the chair', pairs.slice(0, 4).map(([pair, share]) => `${pair} ${share.toFixed(2)}`).join(', '));
       for (const [pair, share] of pairs) expect(share, pair).toBeLessThan(silhouettes.greatestOverlap);
     }
   });

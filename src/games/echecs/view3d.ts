@@ -49,8 +49,6 @@ interface Colors extends Palette, SeatColors {
   check: Pair;
   chosen: Pair;
   corner: Pair;
-  /** Of what can be done. */
-  signal: Color;
   /** Around the chosen square, in a look that asks for it. */
   edge?: Color;
   white: PieceColors;
@@ -61,8 +59,7 @@ function createColors(theme: Theme, camera: BoardCamera, free: Area, skin?: Skin
   const { boxwood: light, ebony: dark, maple, walnut } = WOODS;
   const [lightSquare, darkSquare] = skin?.squares ?? [maple, walnut];
   const seat = seatColors(theme, camera, SIZE, VIEW.width);
-  const { last, signal, edge }: { last: Color; signal: Color; edge?: Color } = skin?.marks ?? { last: LAST, signal: SIGNAL };
-  const corner = mix(last, dark, 0.3);
+  const corner = mix(LAST, dark, 0.3);
   const pair = (tint: Color, amount: number): Pair => [mix(lightSquare, tint, amount), mix(darkSquare, tint, amount)];
   return {
     light,
@@ -72,12 +69,11 @@ function createColors(theme: Theme, camera: BoardCamera, free: Area, skin?: Skin
     ...seat,
     look: skin?.lookOf(seat.look, free) ?? seat.look,
     plain: [lightSquare, darkSquare],
-    last: pair(last, 0.42),
+    last: pair(LAST, 0.42),
     check: pair(ALARM, 0.45),
-    chosen: pair(signal, 0.4),
-    corner: edge ? [edge, last] : [corner, corner],
-    signal,
-    edge,
+    chosen: pair(SIGNAL, 0.4),
+    corner: [corner, corner],
+    ...skin?.marks,
     white: { body: light, trim: mix(dark, light, 0.12), shade: mix(light, dark, 0.4) },
     black: { body: dark, trim: mix(light, dark, 0.12), shade: mix(dark, [0, 0, 0, 1], 0.4) },
   };
@@ -126,8 +122,8 @@ export interface Skin {
   drawPiece(r3: Renderer3D, piece: number): void;
   solidOf(piece: number): Solid;
   squares: Pair;
-  /** The last move, what can be done, and a line around them. Without them, the marks of the woods. */
-  marks?: { readonly last: Color; readonly signal: Color; readonly edge: Color };
+  /** The two squares of the last move, their corners, and a line around the chosen square. Without them, the marks of the woods. */
+  marks?: { readonly last: Pair; readonly corner: Pair; readonly edge: Color };
   border: Color;
   /** Of the squares and of the frame. */
   material: Material;
@@ -241,16 +237,16 @@ export function createView3D(scene: Scene, seated = true, skin?: Skin): View3D {
     const rook = castlingRookSquare(move);
     if (rook >= 0) {
       drawCastlingMark(r3, x, z, camera.camera.pose.yaw, colors);
-      if (scene.hover === rook) drawFrame(r3, xOf(rook), zOf(rook), 0.08, 0.06, colors.signal);
+      if (scene.hover === rook) drawFrame(r3, xOf(rook), zOf(rook), 0.08, 0.06, SIGNAL);
     } else if (match.position.board[square] || isEnPassant(move)) {
       drawRing(r3, x, z, 0.4, 0.15, 0.03, colors.dark);
-      drawRing(r3, x, z, 0.4, 0.09, 0.08, colors.signal);
+      drawRing(r3, x, z, 0.4, 0.09, 0.08, SIGNAL);
     } else {
       // Beside the head of the piece in front, when that one hides the middle of the square.
       spots.at(square, point);
-      drawDot(r3, point[0], point[2], colors.signal, colors.dark);
+      drawDot(r3, point[0], point[2], SIGNAL, colors.dark);
     }
-    if (scene.hover === square) drawFrame(r3, x, z, 0.08, 0.06, colors.signal);
+    if (scene.hover === square) drawFrame(r3, x, z, 0.08, 0.06, SIGNAL);
   };
 
   const drawMarks = (r3: Renderer3D) => {
@@ -267,7 +263,7 @@ export function createView3D(scene: Scene, seated = true, skin?: Skin): View3D {
     if (checked >= 0) drawAlarm(r3, xOf(checked), zOf(checked), 0.42);
     if (selected >= 0) {
       if (colors.edge) drawFrame(r3, xOf(selected), zOf(selected), 0.13, 0.04, colors.edge);
-      drawFrame(r3, xOf(selected), zOf(selected), 0.08, 0.05, colors.signal);
+      drawFrame(r3, xOf(selected), zOf(selected), 0.08, 0.05, SIGNAL);
     }
     if (targets.length) spots.refresh();
     for (let i = 0; i < targets.length; i++) drawTarget(r3, targets[i]);
@@ -323,7 +319,7 @@ export function createView3D(scene: Scene, seated = true, skin?: Skin): View3D {
       if (spots.at(square, point) || !project(camera, xOf(square), 0, zOf(square), point)) continue;
       r.opacity(opacity * THROUGH);
       r.circle(point[0], point[1], 7.5, colors.dark);
-      r.circle(point[0], point[1], 6, colors.signal);
+      r.circle(point[0], point[1], 6, SIGNAL);
       r.opacity(opacity);
     }
   };
@@ -382,7 +378,7 @@ export function createView3D(scene: Scene, seated = true, skin?: Skin): View3D {
       r3.begin(camera, colors.look);
       drawTable(r3, camera, SIZE, skin?.things);
       const pieces = r3.reducedMotion ? playback.settled : playback.pieces;
-      skin?.under?.(r3, colors.look, pieces, !calm || !!scene.drag || (lying > 0 && lying < 1), scene.selected + lying);
+      skin?.under?.(r3, colors.look, pieces, !calm || !!scene.drag || lying % 1 > 0, scene.selected + lying);
       if (seated) arc.draw(r3, colors);
       drawBoard(r3, SIZE, skin?.border ?? WOODS.frame, colorOf, camera.rim, skin?.material, skin?.material);
       r3.push();
