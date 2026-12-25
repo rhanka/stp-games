@@ -89,7 +89,7 @@ function fender(p: Brush, side: number, stations: number[][], lip = 0.078, bonne
     });
   }
   p.use('dark');
-  face(...rings.at(-1));
+  face(...rings.at(-1)!);
 }
 
 // Open at the back. Each station is an inclined frame of the curved screen.
