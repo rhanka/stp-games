@@ -945,7 +945,7 @@ export function driverMesh() {
   return pilot;
 }
 
-export function drawCar(r: Renderer3D, id: ShapeId, colors: Finish, travel = 0, steer = 0, square = false, occupied = false) {
+export function drawCar(r: Renderer3D, id: ShapeId, colors: Finish, travel = 0, steer = 0, square = false, occupied = false, look = steer) {
   const { spec, body, wheel } = vehicle(id);
   for (const [role, mesh] of body) r.mesh(mesh, 0, 0, 0, colors[role]);
   r.mesh(decal(id, colors.paint), 0, 0, 0, colors.trim);
@@ -954,9 +954,9 @@ export function drawCar(r: Renderer3D, id: ShapeId, colors: Finish, travel = 0, 
     r.push();
     r.translate(0, spec.seatY, spec.seatZ);
     for (const [role, mesh] of torso) r.mesh(mesh, 0, 0, 0, colors[role]);
-    if (steer) {
+    if (look) {
       r.translate(0, 0, NECK_Z);
-      r.rotateY(-steer * 0.22);
+      r.rotateY(-look * 0.22);
       r.translate(0, 0, -NECK_Z);
     }
     for (const [role, mesh] of head) r.mesh(mesh, 0, 0, 0, colors[role]);

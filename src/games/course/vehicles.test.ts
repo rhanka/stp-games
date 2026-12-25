@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { darkTestTheme, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
 import { createPerspectiveCamera } from '../../gl3d/camera';
+import { INSTANCE_FLOATS } from '../../gl3d/scene';
 import { createRecordingRenderer3D, meshOf } from '../../gl3d/testing';
 import { finish, PAINTS } from './paint';
 import type { Mesh } from '../../gl3d/shapes';
@@ -111,14 +112,27 @@ it('builds one shared driver within 240 triangles with closed outward faces', ()
 });
 
 it('seats the driver above the headrest line and clear of every part in all five open shapes', () => {
-  const trianglesOf = (mesh: Mesh, transform: (p: number[]) => number[]) => {
+  const recordedTris = (scene: ReturnType<typeof createRecordingRenderer3D>, filter: (mesh: Mesh) => boolean) => {
     const out: number[][][] = [];
-    for (let i = 0; i < mesh.indices.length; i += 3) {
-      out.push(
-        [mesh.indices[i], mesh.indices[i + 1], mesh.indices[i + 2]].map((idx) =>
-          transform([0, 1, 2].map((a) => mesh.centre[a] + mesh.vertices[idx * 6 + a] * mesh.size[a])),
-        ),
-      );
+    for (const { mesh, count, data } of scene.batches) {
+      if (!mesh || !filter(mesh)) continue;
+      for (let i = 0; i < count; i++) {
+        const m = data.subarray(i * INSTANCE_FLOATS, (i + 1) * INSTANCE_FLOATS);
+        for (let t = 0; t < mesh.indices.length; t += 3) {
+          out.push(
+            [mesh.indices[t], mesh.indices[t + 1], mesh.indices[t + 2]].map((idx) => {
+              const vx = mesh.vertices[idx * 6] * mesh.size[0];
+              const vy = mesh.vertices[idx * 6 + 1] * mesh.size[1];
+              const vz = mesh.vertices[idx * 6 + 2] * mesh.size[2];
+              return [
+                m[0] * vx + m[1] * vy + m[2] * vz + m[3],
+                m[4] * vx + m[5] * vy + m[6] * vz + m[7],
+                m[8] * vx + m[9] * vy + m[10] * vz + m[11],
+              ];
+            }),
+          );
+        }
+      }
     }
     return out;
   };
@@ -142,11 +156,13 @@ it('seats the driver above the headrest line and clear of every part in all five
   const boxOf = (tri: number[][]) => [0, 1, 2].map((a) => [Math.min(tri[0][a], tri[1][a], tri[2][a]), Math.max(tri[0][a], tri[1][a], tri[2][a])]);
 
   const { torso, head } = driverMesh();
+  const headMeshes = new Set(head.map(([, mesh]) => mesh));
+  const driverMeshes = new Set([...torso, ...head].map(([, mesh]) => mesh));
   const scene = createRecordingRenderer3D();
   const camera = createPerspectiveCamera(scene, { distance: 8 });
 
   for (const id of SHAPES) {
-    const { spec, body, wheel } = vehicle(id);
+    const { spec } = vehicle(id);
     if (spec.closed) continue;
     const empty = scene.record({
       render3d(r) {
@@ -154,38 +170,23 @@ it('seats the driver above the headrest line and clear of every part in all five
         drawCar(r, id, finish(r.theme, 'rouge'));
       },
     }).stats().triangles;
-    const occupied = scene.record({
-      render3d(r) {
-        r.begin(camera);
-        drawCar(r, id, finish(r.theme, 'rouge'), 0, 0, false, true);
-      },
-    }).stats().triangles;
-    expect(occupied - empty).toBeGreaterThanOrEqual(180);
-    expect(occupied - empty).toBeLessThanOrEqual(240);
-
-    const carTris = body.flatMap(([, mesh]) => trianglesOf(mesh, (p) => p));
-    for (const sign of [-1, 1])
-      for (const front of [true, false]) {
-        const radius = front ? spec.front : spec.rear;
-        const w = front ? spec.frontW : spec.rearW;
-        const z = front ? spec.frontZ : spec.rearZ;
-        for (const [, mesh] of wheel)
-          carTris.push(...trianglesOf(mesh, ([px, py, pz]) => [sign * (spec.track + px * w), radius + py * radius, z + sign * pz * radius]));
-      }
-    const carBoxes = carTris.map(boxOf);
 
     for (const steer of [-1, 0, 1]) {
-      const yaw = -steer * 0.22;
-      const cos = Math.cos(yaw);
-      const sin = Math.sin(yaw);
-      const torsoTris = torso.flatMap(([, mesh]) => trianglesOf(mesh, ([x, y, z]) => [x, spec.seatY + y, spec.seatZ + z]));
-      const headTris = head.flatMap(([, mesh]) =>
-        trianglesOf(mesh, ([x, y, z]) => {
-          const dz = z + 0.075;
-          return [x * cos + dz * sin, spec.seatY + y, spec.seatZ - 0.075 - x * sin + dz * cos];
-        }),
-      );
-      const driverTris = [...torsoTris, ...headTris];
+      scene.record({
+        render3d(r) {
+          r.begin(camera);
+          drawCar(r, id, finish(r.theme, 'rouge'), 0, steer, false, true);
+        },
+      });
+      if (steer === 0) {
+        const occupied = scene.stats().triangles;
+        expect(occupied - empty).toBeGreaterThanOrEqual(180);
+        expect(occupied - empty).toBeLessThanOrEqual(240);
+      }
+      const carTris = recordedTris(scene, (mesh) => !driverMeshes.has(mesh));
+      const carBoxes = carTris.map(boxOf);
+      const headTris = recordedTris(scene, (mesh) => headMeshes.has(mesh));
+      const driverTris = recordedTris(scene, (mesh) => driverMeshes.has(mesh));
       const helmetTop = Math.max(...headTris.flat().map((p) => p[1]));
       const driverLow = Math.min(...driverTris.flat().map((p) => p[1]));
       expect(driverLow).toBeGreaterThan(spec.seatY);

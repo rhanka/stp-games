@@ -179,7 +179,7 @@ it('draws red radishes and scarves with a blue sprint', () => {
 it('draws the driver in every kart of the race and podium, and leaves the garage turntable empty', () => {
   const { torso, head } = driverMesh();
   const driverMeshes = new Set([...torso, ...head].map(([, mesh]) => mesh));
-  const headMeshes = new Set(head.map(([, mesh]) => mesh));
+  const visorMesh = head.find(([role]) => role === 'dark')![1];
   expect(driverMeshes.size).toBeGreaterThan(0);
 
   const game = stage('potager');
@@ -196,11 +196,24 @@ it('draws the driver in every kart of the race and podium, and leaves the garage
     expect(seated.length).toBe(driverMeshes.size);
   }
 
-  game.race.karts[0].steer = -1;
-  const leftHeads = JSON.stringify(game.scene().shapes().filter((s) => headMeshes.has(meshOf(s)!)));
-  game.race.karts[0].steer = 1;
-  const rightHeads = JSON.stringify(game.scene().shapes().filter((s) => headMeshes.has(meshOf(s)!)));
-  expect(rightHeads).not.toBe(leftHeads);
+  const kart = game.race.karts[0];
+  const visorSide = () => {
+    const yaw = kart.heading - (kart.drift ? kart.drift.hand * 0.3 : 0);
+    const visor = game.scene().shapes().find((s) => meshOf(s) === visorMesh && near(kart)(s))!;
+    return (visor.position[0] - kart.x) * Math.cos(yaw) - (visor.position[2] - kart.z) * Math.sin(yaw);
+  };
+  kart.steer = 0;
+  expect(visorSide()).toBeCloseTo(0, 4);
+  kart.steer = -1;
+  expect(visorSide()).toBeLessThan(-0.01);
+  kart.steer = 1;
+  expect(visorSide()).toBeGreaterThan(0.01);
+  kart.drift = { hand: -1, charge: 0.5 };
+  expect(visorSide()).toBeLessThan(-0.01);
+  kart.steer = -1;
+  kart.drift = { hand: 1, charge: 0.5 };
+  expect(visorSide()).toBeGreaterThan(0.01);
+  kart.drift = null;
 
   while (game.race.phase !== 'over') game.step();
   const podiumDrivers = game.scene().shapes().filter((s) => driverMeshes.has(meshOf(s)!));

@@ -236,7 +236,7 @@ function drawKart(r: Renderer, p: Palette, race: Race, kart: Kart, x: number, y:
     for (let i = 0; i < number; i++) drawPetal(r, p, pen.x((i - (number - 1) / 2) * 0.75, -1.75), pen.y((i - (number - 1) / 2) * 0.75, -1.75));
   }
   if (kart.dash > 0 || kart.wind > 0) for (let side = -0.5; side <= 0.5; side += 0.5) stroke(r, pen, side, -1.5, side, -2.2 - Math.abs(side), 0.14, p.bright);
-  drawVehicle(r, p, kart.pilot, pen, kart.square > 0, kart.steer);
+  drawVehicle(r, p, kart.pilot, pen, kart.square > 0, kart.steer, kart.drift ? kart.drift.hand : kart.steer);
   if (kart.wind > 0) {
     stroke(r, pen, -1.1, -0.5, 1.1, -0.5, 0.2, p.woodDark);
     r.poly([pen.x(-1.1, -0.5), pen.y(-1.1, -0.5), pen.x(0, 0.5), pen.y(0, 0.5), pen.x(1.1, -0.5), pen.y(1.1, -0.5)], p.bright);
@@ -272,7 +272,7 @@ function drawPetal(r: Renderer, p: Palette, x: number, y: number): void {
 }
 
 /** From above, the front towards the top of the pen. Each vehicle has an outline of its own. */
-function drawVehicle(r: Renderer, p: Palette, pilot: PilotId, pen: Pen, square = false, steer = 0): void {
+function drawVehicle(r: Renderer, p: Palette, pilot: PilotId, pen: Pen, square = false, steer = 0, look = steer): void {
   const c = p.pilots[pilot];
   const id = was[pilot];
   const tall = id === 'dune', wide = id === 'bolide', flared = id === 'derive';
@@ -299,7 +299,7 @@ function drawVehicle(r: Renderer, p: Palette, pilot: PilotId, pen: Pen, square =
   disc(r, pen, 0, 0, wide ? 0.48 : 0.41, c.dark);
   box(r, pen, 0, 0.34, wide ? 0.62 : 0.52, 0.14, c.glass, 0.07);
   if (!CLOSED.has(id)) {
-    const turn = steer * 0.22;
+    const turn = look * 0.22;
     const sin = Math.sin(turn);
     const cos = Math.cos(turn);
     disc(r, pen, 0, 0, 0.33, c.body);
