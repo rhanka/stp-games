@@ -469,10 +469,10 @@ describe('the two views', () => {
   });
 
   it('handles later.ts arriving mid-round without throwing or double-counting', () => {
-    const saved = { make: FLAT.make, sounds: FLAT.sounds, dust: FLAT.dust, show: FLAT.show };
+    const saved = { make: FLAT.make, sounds: FLAT.sounds, dust: FLAT.dust, show: FLAT.show, lamps: FLAT.lamps };
     try {
       const twin = open({ vue: '3d' }, 9);
-      FLAT.make = FLAT.sounds = FLAT.dust = FLAT.show = undefined;
+      FLAT.make = FLAT.sounds = FLAT.dust = FLAT.show = FLAT.lamps = undefined;
       const game = open({ vue: '3d' }, 9);
       for (const one of [game, twin]) {
         press(one, 'primary');
@@ -480,11 +480,12 @@ describe('the two views', () => {
       }
       const flat = createRecordingRenderer(meta.view);
       game.render(flat);
-      new RecordingRenderer3D(meta.view).record(game);
+      const before = new RecordingRenderer3D(meta.view).record(game);
       Object.assign(FLAT, saved);
       for (const one of [game, twin]) advance(one, 1);
       game.render(flat);
-      new RecordingRenderer3D(meta.view).record(game);
+      const after = new RecordingRenderer3D(meta.view).record(game);
+      expect(after.stats().still).toBeGreaterThan(before.stats().still);
       expect([game.score.value, game.status.value]).toEqual([twin.score.value, twin.status.value]);
     } finally {
       Object.assign(FLAT, saved);
@@ -561,7 +562,7 @@ describe('the gains, multiplier bar and blue arrows', () => {
       const r = createRecordingRenderer({ ...meta.view, reducedMotion });
       show.flat(r, flatAt);
       return {
-        gainY: r.calls.find((c) => c.method === 'text' && c.args[0] === '+2\u202f000')!.args[2] as number,
+        gainY: r.calls.find((c) => c.method === 'text' && /^\+2[\s,]000$/.test(c.args[0]))!.args[2] as number,
         barW: r.calls.filter((c) => c.method === 'rect').at(-1)!.args[2] as number,
       };
     };
@@ -575,7 +576,7 @@ describe('the gains, multiplier bar and blue arrows', () => {
   it('caps lit arrows at 5 with goals first, then steady blue open ways while a chain is active', () => {
     const world = compile(TABLES['treasure-island']);
     const round = createRound(world, 2);
-    const out = new Map<string, 'goal' | 'blue'>();
+    const out = new Map<string, 'goal' | 'treasure' | 'blue'>();
     arrowState(world, round, out);
     expect([...out.entries()]).toEqual([['chest', 'goal']]);
     round.window = 2;
@@ -608,9 +609,33 @@ describe('the gains, multiplier bar and blue arrows', () => {
     const round = createRound(world, 2);
     round.sim.add({ x: 0, z: 9.3, vz: -10 });
     for (let i = 0; i < 30; i++) round.update();
-    const out = new Map<string, 'goal' | 'blue'>();
+    const out = new Map<string, 'goal' | 'treasure' | 'blue'>();
     arrowState(world, round, out);
     expect([round.sim.on[world.byId.west.index], round.last, round.window > 0]).toEqual([true, 'east', true]);
     expect(out.get('west')).toBeUndefined();
+  });
+
+  it('lights the treasure arrow after goals and with a steady second ring in 2D reduced motion', () => {
+    const world = compile(TABLES['treasure-island']);
+    const round = createRound(world, 2);
+    round.loose = true;
+    round.window = 2;
+    const out = new Map<string, 'goal' | 'treasure' | 'blue'>();
+    arrowState(world, round, out);
+    expect(out.size).toBeLessThanOrEqual(5);
+    expect(out.get('chest')).toBe('goal');
+    expect(out.get(round.treasure!)).toBe('treasure');
+    expect([...out.values()].includes('blue')).toBe(false);
+    const arrow = arrowAt(world, round.treasure!);
+    const view = flatView(round);
+    const r = createRecordingRenderer({ ...meta.view, reducedMotion: true });
+    view.render(r, null);
+    const rings = r.calls.filter(
+      (c) => c.method === 'circle'
+        && Math.abs(c.args[0] - (ORIGIN.x + UNIT * arrow.x)) < 1
+        && Math.abs(c.args[1] - (ORIGIN.y + UNIT * arrow.z)) < 1
+        && c.args[2] > UNIT * 1.5,
+    );
+    expect(rings).toHaveLength(1);
   });
 });
