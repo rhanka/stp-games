@@ -7,7 +7,7 @@ import { compile, curve, type LevelName, type Rail } from '../physics';
 import { createRound, riding } from '../rules';
 import table from '../tables/eighty-days';
 import { solidView } from '../testing/parts';
-import { lostOn, seats } from '../testing/steel';
+import { lostOn, seats, UNDER } from '../testing/steel';
 import { screenOf } from '../testing/screen';
 import { drawn, DRAWN, loose, openScene, placed, type Triangle } from '../testing/space';
 import { tell } from '../testing/story';
@@ -94,7 +94,7 @@ describe('the light goes round the world', () => {
       if (step > 0) go(step);
       for (let i = 0; i < 240; i++) view.update(STEP);
       const now = mood();
-      expect(lostOn(now, 'tour-du-monde', { lining: '6b1e2c', sea: '1d6673', land: 'e3b45c', page: 'f3e6c8' }, seats(view)), `${step}`).toEqual([]);
+      expect(lostOn(now, 'tour-du-monde', UNDER['tour-du-monde'], seats(view)), `${step}`).toEqual([]);
     }
   });
 });

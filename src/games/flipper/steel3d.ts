@@ -39,7 +39,7 @@ export const STEEL = {
   /** The lamp: a small stroke of white. Its place over the table, its half sides, its light. */
   lampX: -5, lampZ: -13, lampLong: 5.5, lampWide: 2.2, lamp: 3,
   /** What a thing over the ball, or near it, takes from it, three times at most; and the light that comes in from the far side under a roof: how high, how much. */
-  roof: 0.55, slit: 0.36, open: 0.8,
+  roof: 0.55, slit: 0.42, open: 0.8,
   /** Without the lights, as shares of the colour of the ball: under the horizon, more towards the foot, over the horizon, less towards the top. Its mirror follows the camera and not each ball: a lower horizon keeps enough of the bright side at the far end. */
   plainHorizon: 0.1, plainNear: 0.16, plainLow: 0.22, plainFar: 1.25, plainTop: 0.4,
   /** On a rod of a few pixels the horizon is wider: by this much for a pixel as wide as the radius of a rod, up to 1; and by this much in the simplest drawing. One side stays light and the other dark, all along. */

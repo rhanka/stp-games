@@ -28,6 +28,12 @@ const SUNSET: Mood = {
   backdrop: { top: [0.028, 0.069, 0.296], middle: [0.694, 0.191, 0.323], bottom: [1, 0.693, 0.352], horizon: 0.2 },
 };
 
+/** The dark theme: the sun has gone, and the lanterns light the chest, the shoulders and the edge of the ball. */
+const EVENING: Mood = {
+  ...SUNSET, key: { direction: [-0.6, 0.58, -0.55], color: [0.95, 0.85, 1.15], soft: 0.1 }, sky: [0.38, 0.44, 0.78], bounce: [0.26, 0.2, 0.2],
+  rim: { direction: [-0.7, 0.35, -0.5], color: [2.6, 1.4, 0.5] }, exposure: 0.66, vignette: 0.5,
+};
+
 const ROPE = hex('e6d3a4');
 const BRASS = hex('dba94e');
 const STONE = hex('9c8a74');
@@ -609,6 +615,9 @@ const gull = (w: Pen) => {
 const PINK = THICK.map((k): Color => [1, 0.85, 0.77, 0.085 * k]);
 const GLOW: Color = [1, 0.62, 0.28, 0.55];
 const HAZE: Color = [1, 0.6, 0.3, 0.32];
+const FLAME: Color = [1, 0.72, 0.36, 0.7];
+const LANTERNS = [-4.6, 3.82] as const;
+const STORM: Vec3 = [3, 1.65, 0.6];
 /** Of the cave: its strength grows. */
 const GATE: [number, number, number, number] = [0.66, 0.56, 0.04, 0];
 const LIGHT: Color = [1, 0.72, 0.3, 1];
@@ -630,6 +639,9 @@ export function treasureIsland(world: World): Scenery {
   const box = { x: (ca[0] + cb[0]) / 2, z: (ca[1] + cb[1]) / 2, turn: Math.atan2(Math.abs(ca[1] - cb[1]), ca[0] - cb[0]) };
   /** Its light grows when the ball has crossed the sea. */
   const cave = { at: [CAVE.x, 0.7, 6.1] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 0.75 };
+
+  /** The storm lantern beside the chest, in the evening. */
+  const storm = { at: [-3.7, 1.4, 13.5] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 1.9 };
 
   const show = {
     hull: model('hull', hull), sails: model('sails', sails), flap: model('flap', (w) => plankRamp(w, flap.map(([x, y, z]) => [x - hx, y - hy, z - hz]), 1.12, PLANK, ROPE, 9)),
@@ -664,7 +676,7 @@ export function treasureIsland(world: World): Scenery {
   };
 
   return {
-    mood: SUNSET, lamps: [cave], trail: hex('ffa63a'), colors,
+    mood: SUNSET, moodAt: (view) => (view.dark ? EVENING : SUNSET), lamps: [cave, storm], trail: hex('ffa63a'), colors,
     open: ['wire'],
     parts: ['helm', 'plank', 'crossing', 'wire', 'stake1', 'stake2', 'stake3', 'stake4', 'cave', 'barrel1', 'barrel2', 'barrel3', 'pit', 'chest', 'goat'],
     floor: chart,
@@ -699,7 +711,9 @@ export function treasureIsland(world: World): Scenery {
     around,
     far: {
       state: () => 0,
-      draw(r) {
+      draw(r, view) {
+        // The lanterns. Their glow ends before the ways of the ball.
+        if (view.dark) for (const x of LANTERNS) r.halo(x, 0.72, 14.1, 0.9, FLAME);
         // The clouds, then the light of the sun.
         r.push();
         r.material('matte');
@@ -813,6 +827,7 @@ export function treasureIsland(world: World): Scenery {
       cave.color[0] = 1.5 * glow;
       cave.color[1] = 0.85 * glow;
       cave.color[2] = 0.28 * glow;
+      for (let i = 0; i < 3; i++) storm.color[i] = view.dark && !cut ? STORM[i] : 0;
       r.push();
       r.translate(CAVE.x, 0.02, CAVE.z + 0.17);
       r.glow(0.12 + 0.5 * lit);

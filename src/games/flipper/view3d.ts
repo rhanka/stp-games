@@ -400,6 +400,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       view.step = round.step;
       view.since = calm ? ENDED : since;
       view.told = calm && told >= 0 ? ENDED : told;
+      view.dark = r.theme.dark;
       const now = scene.moodAt?.(view) ?? scene.mood;
       shine = scene.shine?.(view) ?? 0;
       if (!look || again || lookFor !== r.theme || mood !== now) {
@@ -409,6 +410,8 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
           // Every name of a model belongs to one table, one level of play and one cut.
           set: `${table.id} ${world.levelName} ${cut}`,
           mood: { ...mood, exposure: mood.exposure * (r.theme.dark ? 1 : 1.12) },
+          // Without the lights, the dark of the page makes the evening, more of it far away.
+          ...(cut > 1 && r.theme.dark && { fog: { near: -14, far: 51 } }),
           lamps: lights, stage: STAGE, whole: true, shadow: [0.1, 0.09, 0.2, 0.5], shadows: 0,
         };
       }

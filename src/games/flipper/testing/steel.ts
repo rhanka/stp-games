@@ -25,6 +25,8 @@ export function seenOn(mood: Mood, table: string, floor: string, place: BallPlac
   if (plain && !back) throw new Error('the plain steel needs the axis of the camera');
   const mist = mistOf(mood, away);
   const under = plain ? hex(floor) : shade(mood, [0, 1, 0], hex(floor), { view: eye, lit: place.lit ?? 1, air: place.air ?? 1, material: 'satin', mist });
+  const thick = plain && place.veil ? Math.min(1, Math.max(0, ((place.deep ?? 0) - place.veil.near) / (place.veil.far - place.veil.near))) : 0;
+  const veiled = (color: Color) => color.map((value, i) => (i < 3 && place.veil ? value + (place.veil.color[i] - value) * thick : value)) as unknown as Color;
   // The disc of the ball as this eye sees it: to the right, up, then to the eye.
   const v = unit(eye);
   const right = unit([v[2], 0, -v[0]]);
@@ -35,7 +37,7 @@ export function seenOn(mood: Mood, table: string, floor: string, place: BallPlac
     if (!(z > 0)) continue;
     all++;
     const normal = [0, 1, 2].map((i) => x * right[i] + y * up[i] + z * v[i]) as unknown as Vec3;
-    if (contrast(plain ? plainSteel(normal, back!) : steel(mood, table, normal, place), under) > 1.8) seen++;
+    if (contrast(veiled(plain ? plainSteel(normal, back!) : steel(mood, table, normal, place)), veiled(under)) > 1.8) seen++;
   }
   return seen / all;
 }
@@ -44,6 +46,15 @@ export const PLACES: Readonly<Record<string, BallPlace & { least: number }>> = {
   open: { least: 0.33 }, roof: { lit: 0, air: 0.5, roof: 1, least: 0.1 }, plain: { plain: true, least: 0.33 },
 };
 const mistOf = ({ haze }: Mood, away: number) => (haze ? Math.min(1 - Math.exp(-Math.max(away - haze.start, 0) * haze.density), haze.most) : 0);
+
+/** What a ball rolls on, on each table. */
+export const UNDER = {
+  'odyssee': { clay: 'ab582a', glaze: '1f1714', cloth: 'eed9b0', wine: '7e1c2c', sea: '123f66', wave: '1f6b98' },
+  'neuf-mondes': { ice: 'cfe0e8', thin: 'b3cedb', water: '97bccd', wood: '2f5a74', snow: 'eef4f6', dark: '14202e', gold: 'd3a94a', leaf: '2f7a62' },
+  'tour-du-monde': { lining: '6b1e2c', sea: '1d6673', land: 'e3b45c', page: 'f3e6c8' },
+  'vingt-mille-lieues': { lagoon: '2a9296', slope: '14697f', deep: '0a2a50' },
+  'ile-au-tresor': { land: 'e6c98f', wash: '86b0a3', sea: '74aaa4' },
+} as const;
 
 /** The screens: a phone, a tall one that leaves the table clear, a wide one. */
 const SCREENS = { phone: [360, 592, false], tall: [360, 900, true], wide: [1280, 800, true] } as const;
@@ -58,14 +69,14 @@ export function seats(view: Pick<View3D, 'render'>) {
     const back: Vec3 = [first.view[2], first.view[6], first.view[10]];
     return Object.entries({ near: 17, middle: 11, far: 3 }).flatMap(([where, along]) => [-4, 0, 4].map((across) => {
       const way: Vec3 = [x - across, y - RADIUS, z - along];
-      return { name: `${screen} ${where} ${across}`, eye: unit(way), away: Math.hypot(...way), at: [across, along] as const, back };
+      return { name: `${screen} ${where} ${across}`, eye: unit(way), away: Math.hypot(...way), at: [across, along] as const, back, deep: -dot(back, [across, RADIUS, along]) - first.view[14] };
     }));
   });
 }
 /** Where the ball is lost on a floor: nowhere, for a table that is right. */
-export const lostOn = (mood: Mood, table: string, floors: Readonly<Record<string, string>>, from: ReturnType<typeof seats>) =>
+export const lostOn = (mood: Mood, table: string, floors: Readonly<Record<string, string>>, from: ReturnType<typeof seats>, veil?: BallPlace['veil']) =>
   from.flatMap(({ name, ...seat }) => Object.entries(floors).flatMap(([what, floor]) => Object.entries(PLACES).flatMap(([where, { least, ...place }]) => {
-    const share = seenOn(mood, table, floor, { ...seat, ...place });
+    const share = seenOn(mood, table, floor, { ...seat, ...place, veil });
     return share > least ? [] : [`${what}, ${where}, ${name}: ${share.toFixed(2)}`];
   })));
 
@@ -84,6 +95,9 @@ export interface BallPlace {
   away?: number;
   /** The simplest drawing, without lights. Its mirror takes the axis of the camera for every ball, `vBack` in the shader. */
   plain?: boolean;
+  /** Behind the target of the camera, along its axis; and the veil that the simplest drawing has there in the evening. */
+  deep?: number;
+  veil?: { near: number; far: number; color: Color };
   back?: Vec3;
 }
 const riseOf = (r: Vec3, horizon: number) => r[1] * S.up - r[2] * S.away - horizon + S.curve * r[0] * r[0] + S.wave * Math.sin(r[0] * S.waves) + S.ripple * Math.sin(r[0] * S.ripples);
