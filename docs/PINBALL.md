@@ -174,7 +174,7 @@ its material, which steel does not use, says that a shape is a ball and what col
 `testing/steel.ts` computes the colour of the ball with the numbers of `STEEL`; the formulas are written twice. It has the lights, the haze and the real camera of three screens, with
 the ball near the flippers, in the middle and at the far end, on the left, in the middle and on the right. It leaves out the vignette, the grit, the sun in the haze, the pool of light, and what the map of the heights
 really holds: a roof is there one share, the worst. With it each table proves that a third of the ball in the open, a tenth under a roof, and a third at `plain`, is 1.8 times brighter or darker than
-each of its floors. The narrowest case is a hair over its limit: 0.104 for a tenth, under a roof at the last step of the tour of the world, at the far end of a wide screen.
+each of its floors. The narrowest case is a hair over its limit: 0.101 for a tenth, under a roof, on the clay of the Odyssey in the evening of a dark theme, at the far end of a wide screen.
 
 A thing of wire carries the seed of the ball without its last five bits (`WIRE`). A rod is a few pixels wide: there the horizon is wider, by the size of a pixel
 beside the radius of a rod (`soft`), so that the rod keeps a light side and a dark side and does not become a dotted line that shimmers when the camera moves. Its lamp goes away. The ball
@@ -459,7 +459,10 @@ flippers.
 ### 7.5 Light
 
 Each table has its own hour, which belongs to its story: sunset, deep sea, night of lamps. So the pinball is an exception to the rule "light theme by day, dark theme
-in the evening": the theme only changes the exposure, 1.12 in light and 1 in dark, and the texts. One key light with shadows, one sky, one rim, and two small lamps
+in the evening": the theme keeps the hour of the story, and changes the texts and how much light there is. In light the exposure is 1.12 times that of the hour.
+In dark (`eveningOf` in `view3d.ts`) it is 0.58, so that the far sky and what gives its own light lose nearly half; the light around the table is 1.7 times stronger to make up for it, the
+main light is weaker and colder, and the corners are darker. At `plain`, which has no lights, the dark of the page lies over the picture, more of it far away. The hours of the story that
+are dark already, the deep sea, the night of London and that of the Odyssey, keep the light of the day (`duskOf`). `testing/evening.test.ts` holds the ball as easy to see as by day. One key light with shadows, one sky, one rim, and two small lamps
 at most, both in the upper half.
 
 ### 7.6 Budget

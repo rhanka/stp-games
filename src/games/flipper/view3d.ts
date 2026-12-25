@@ -4,6 +4,7 @@
  */
 import type { Rect } from '../../core/contract';
 import type { Color, Theme } from '../../gl/types';
+import type { Mood } from '../../gl3d/moods';
 import type { Mesh } from '../../gl3d/shapes';
 import { bake } from '../../gl3d/bake';
 import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage';
@@ -77,6 +78,24 @@ export interface View3D {
   /** Where a rectangle of the flat view is seen, from the floor to the top of the frame. Null before the first frame. */
   seen(target: Rect): Rect | null;
 }
+
+/**
+ * How much the evening of a dark theme takes from this light, from 0 to 1. The night of a story, or the deep sea, is dark already: it keeps its light,
+ * else the ball would be lost in the shadows.
+ */
+export const duskOf = ({ key }: Mood, { dark }: Theme) => (dark ? clamp((key.color[1] - 1.15) * 3) : 0);
+
+/**
+ * The light of the day, or in the evening: what gives its own light, the far sky first, loses nearly half of it. The table loses less: the light around it stays, and its main light is weaker and
+ * colder. The corners of the picture are darker.
+ */
+const eveningOf = (mood: Mood, dusk: number): Mood => {
+  const by = ([r, g, b]: Vec3, red: number, green = red, blue = red): Vec3 => [r * (1 + red * dusk), g * (1 + green * dusk), b * (1 + blue * dusk)];
+  return {
+    ...mood, exposure: mood.exposure * (1.12 - 0.54 * dusk), vignette: mood.vignette + 0.25 * dusk,
+    key: { ...mood.key, color: by(mood.key.color, -0.5, -0.4, -0.1) }, sky: by(mood.sky, 0.7), bounce: by(mood.bounce, 0.7),
+  };
+};
 
 /** The top of these places on the view. */
 const highest = ({ pitch, lens, scale, y: middle }: Pose, places: readonly Vec3[]) => {
@@ -405,10 +424,13 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       if (!look || again || lookFor !== r.theme || mood !== now) {
         lookFor = r.theme;
         mood = now;
+        const dusk = duskOf(mood, r.theme);
         look = {
           // Every name of a model belongs to one table, one level of play and one cut.
           set: `${table.id} ${world.levelName} ${cut}`,
-          mood: { ...mood, exposure: mood.exposure * (r.theme.dark ? 1 : 1.12) },
+          mood: eveningOf(mood, dusk),
+          // Without the lights, the dark of the page does it, more of it far away.
+          ...(cut > 1 && { fog: { near: -14, far: 65 / dusk - 14 } }),
           lamps: lights, stage: STAGE, whole: true, shadow: [0.1, 0.09, 0.2, 0.5], shadows: 0,
         };
       }

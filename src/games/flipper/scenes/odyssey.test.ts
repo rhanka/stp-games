@@ -7,7 +7,7 @@ import { createRound, riding } from '../rules';
 import { hour, stands } from '../motion';
 import table from '../tables/odyssey';
 import { solidView } from '../testing/parts';
-import { lostOn, seats } from '../testing/steel';
+import { lostOn, seats, UNDER } from '../testing/steel';
 import { apart, DRAWN, drawn, loose, openScene, placed } from '../testing/space';
 import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
@@ -93,7 +93,7 @@ describe('the light of each step', () => {
       if (step > 0) go(step);
       for (let i = 0; i < 240; i++) view.update(STEP);
       const now = mood();
-      expect(lostOn(now, 'odyssee', { clay: 'ab582a', glaze: '1f1714', cloth: 'eed9b0', wine: '7e1c2c', sea: '123f66', wave: '1f6b98' }, seats(view)), `${step}`).toEqual([]);
+      expect(lostOn(now, 'odyssee', UNDER['odyssee'], seats(view)), `${step}`).toEqual([]);
     }
   });
 });
