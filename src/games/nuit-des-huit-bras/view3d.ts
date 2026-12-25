@@ -10,7 +10,7 @@ import { lump, sheet, tube } from '../../gl3d/surfaces';
 import type { Lamp, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import type { ArmState } from './arms';
 import { AFAR, beamOf, isAfar } from './beam';
-import { blinks, INK, LARGE, shade } from './flat';
+import { blinks, INK, LARGE, markOf, shade } from './flat';
 import type { Frame } from './frame';
 import type { Ledge, Place } from './place';
 import { createReach, floorUnder, girth as tableGirth, JOINTS, reachOf } from './reach';
@@ -516,7 +516,7 @@ export function createScene(): Scene {
         });
         for (const { column, row } of place.lamps) {
           r3.push();
-          r3.translate(X(column + 0.5), Y(row), -0.2);
+          r3.translate(X(column + 0.5), Y(row), -1.05);
           r3.rotateZ(column < 8 ? -0.6 : 0.6);
           r3.material('steel');
           r3.box(0, 0, 0, 1.1, 0.1, 0.8, INK.foam);
@@ -810,7 +810,7 @@ function omen(r3: Renderer3D, place: Place, { arm: { kind, row, columns: [first,
   else for (let column = first; column <= last; column++) r3.box(X(column + 0.5), Y(floorUnder(place, row, column + 0.5)) + 0.06, 0.66, 0.6, 0.1, 0.12, INK.sign, 0);
   r3.glow(0);
   r3.pop();
-  const [x, y] = ladder ? [ladder.x, (ladder.top + ladder.bottom) / 2] : [(first + last + 1) / 2, floorUnder(place, row, (first + last + 1) / 2) - 1.6];
+  const [x, y] = markOf(place, first, last, row, ladder);
   r3.halo(X(x), Y(y), 1, 4.2, SIGN_LIGHT);
   // The same mark as in the flat view.
   r3.push();

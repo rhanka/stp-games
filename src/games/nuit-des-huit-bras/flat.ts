@@ -4,6 +4,7 @@ import type { Color, Renderer } from '../../gl/types';
 import type { ArmState } from './arms';
 import { AFAR, beamOf, isAfar } from './beam';
 import type { Frame } from './frame';
+import type { Place } from './place';
 import { createReach, floorUnder, JOINTS, reachOf } from './reach';
 import { leanOf } from './rules';
 import { COLUMNS, ROWS } from './screens';
@@ -195,14 +196,19 @@ function drawMoving(r: Renderer, world: World, X: (x: number) => number, Y: (y: 
   }
 }
 
+/** Where the mark of a sign stands: over the head of the ladder, or over the arm. It hides neither. */
+export const markOf = (place: Place, first: number, last: number, row: number, ladder?: { x: number; top: number }): [number, number] => {
+  const x = (first + last + 1) / 2;
+  return ladder ? [ladder.x, ladder.top - 1.3] : [x, floorUnder(place, row, x) - 2.7];
+};
+
 /** Before an arm moves: what it is about to take is outlined, drops fall, and a mark says it. Three signs that are not a colour. */
 export function drawSign(r: Renderer, X: (x: number) => number, Y: (y: number) => number, { place, clock }: World, state: ArmState, unit: number): void {
   const { kind, row, columns: [first, last] } = state.arm;
   const beat = r.reducedMotion ? 0.8 : 0.55 + 0.45 * Math.sin(clock * 14);
   const line = withAlpha(INK.sign, beat);
   const ladder = kind === 'wind' ? place.ladders.find((one) => one.column === first && one.row === row) : undefined;
-  const x = (first + last + 1) / 2;
-  const top = ladder ? (ladder.top + ladder.bottom) / 2 : floorUnder(place, row, x) - 1.1;
+  const [x, top] = markOf(place, first, last, row, ladder);
   if (ladder) r.rect(X(ladder.x) - unit * 0.6, Y(ladder.top + 0.2), unit * 1.2, (ladder.bottom - ladder.top - 0.4) * unit, line, { radius: 6, stroke: 2.5 });
   else for (let column = first; column <= last; column++) {
     const y = Y(floorUnder(place, row, column + 0.5)) - 2;
