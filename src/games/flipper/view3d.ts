@@ -271,7 +271,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     const [kx, ky, kz] = mood.key.direction;
     // Its shadow says how high it is; on planks, another one says where it touches them.
     r.shadow(x - (kx / ky) * y, 0.045, z - (kz / ky) * y, q.r * 2.7, q.r * 2.7);
-    r.shadow(x, q.rail ? foot + 0.07 : 0.05, z, q.r * 1.9, q.r * 1.9);
+    r.shadow(x, q.rail ? foot + 0.07 : 3, z, q.r * 1.9, q.r * 1.9);
     if (shine) {
       halo(r, x, q.rail ? foot + 0.08 : 0.06, z, q.r * 2.6, SHEEN, 0.7 * shine, true); // no wider than its shadow: it must not come out beside what hides the ball
     }
