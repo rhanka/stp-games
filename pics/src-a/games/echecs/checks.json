@@ -1,0 +1,9 @@
+{
+  "known": {
+    "small": "coordinates of the board at 9.2 px",
+    "padding": "coordinates and “?” badge against their edge",
+    "covered": "coordinates under the keyboard cursor",
+    "contrast": "coordinates at 4.18:1 on a marked square",
+    "canvas-target": "squares of 42 px in 2D; 41 x 34 px in 3D, which the checker does not see (docs/CORE_API.md)"
+  }
+}

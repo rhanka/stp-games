@@ -1,0 +1,1947 @@
+{
+  "format": 1,
+  "id": "gare-en-retard",
+  "version": 1,
+  "kind": "escape",
+  "title": { "fr": "La gare a du retard", "en": "The Station Is Late" },
+  "goal": { "fr": "Sois à Haute-Ourle avant minuit, avec le gâteau de Lou.", "en": "Be in Upper Ourle before midnight, with Lou’s cake." },
+  "age": 13,
+  "minutes": 90,
+  "players": "1-2",
+  "roles": [
+    {
+      "id": "oreille",
+      "name": { "fr": "L’Oreille", "en": "The Ear" },
+      "text": { "fr": "Tu gardes ce qu’on raconte et ce qu’on entend.", "en": "You keep what people say and what makes a noise." }
+    },
+    {
+      "id": "oeil",
+      "name": { "fr": "L’Œil", "en": "The Eye" },
+      "text": { "fr": "Tu gardes ce qui se voit et ce qui est écrit.", "en": "You keep what can be seen and what is written down." }
+    }
+  ],
+  "people": [
+    {
+      "id": "ozanne",
+      "name": { "fr": "Mme Ozanne", "en": "Mrs Ozanne" },
+      "text": {
+        "fr": "Elle tricote une écharpe longue comme un quai. Elle répond toujours exactement à la question posée.",
+        "en": "She is knitting a scarf as long as a platform. She always answers exactly the question she was asked."
+      },
+      "says": [
+        { "fr": "« Lâchez donc cette porte. On attend mieux assis. »", "en": "“Do leave that door alone. Waiting is best done sitting down.”" },
+        {
+          "when": ["volets"],
+          "fr": "« Vous demandiez un train. Il fallait demander la gare. »",
+          "en": "“You kept asking about a train. You should have asked about the station.”"
+        },
+        {
+          "when": ["mouchard"],
+          "fr": "« Dix-sept minutes d’arrêt. J’ai pu finir la manche. Oui, une écharpe avec une manche. »",
+          "en": "“Seventeen minutes standing still. I got the sleeve done. Yes, a scarf with a sleeve.”"
+        }
+      ]
+    },
+    {
+      "id": "yael",
+      "name": { "fr": "Yaël", "en": "Yaël" },
+      "text": {
+        "fr": "Dix-sept ans, première nuit de travail. Elle garde l’autre gare, et à peu près son calme.",
+        "en": "Seventeen, first night on the job. She is keeping the other station, and more or less keeping calm."
+      }
+    },
+    {
+      "id": "chef",
+      "name": { "fr": "Le chef de gare", "en": "The stationmaster" },
+      "text": {
+        "fr": "Trente ans de service, un pyjama à rayures. Introuvable.",
+        "en": "Thirty years of service, one pair of striped pyjamas. Nowhere to be found."
+      }
+    }
+  ],
+  "quests": [
+    {
+      "id": "chercher",
+      "name": { "fr": "Trouver le 23 h 12", "en": "Find the 11.12" },
+      "text": { "fr": "Il est annoncé. Il doit bien être quelque part.", "en": "It is on the board. It must be somewhere." },
+      "done": ["volets"]
+    },
+    {
+      "id": "repartir",
+      "name": { "fr": "Faire repartir la gare", "en": "Get the station moving" },
+      "text": { "fr": "Une phrase que tu ne pensais pas lire un jour.", "en": "Not a sentence you ever expected to read." },
+      "start": ["volets"],
+      "done": ["signal"]
+    },
+    {
+      "id": "arriver",
+      "name": { "fr": "Arriver", "en": "Arrive" },
+      "text": {
+        "fr": "Une annonce à faire, une gare à tourner, une porte à ouvrir.",
+        "en": "One announcement to make, one station to turn, one door to open."
+      },
+      "start": ["signal"],
+      "done": ["sortir"]
+    }
+  ],
+  "chapters": [
+    { "id": "course", "title": { "fr": "Juste à temps", "en": "Just in Time" } },
+    { "id": "gare", "title": { "fr": "Le 23 h 12", "en": "The 11.12" }, "roam": true },
+    { "id": "fin", "title": { "fr": "Terminus", "en": "End of the Line" } }
+  ],
+  "start": "entree",
+  "facts": {
+    "laine": {
+      "type": "thing",
+      "name": { "fr": "La pelote", "en": "The ball of wool" },
+      "text": { "fr": "Trois mètres de laine rouge, et un peu de biscuit.", "en": "Three metres of red wool, and some biscuit." }
+    },
+    "aimant": {
+      "type": "thing",
+      "name": { "fr": "L’aimant souvenir", "en": "The souvenir magnet" },
+      "text": { "fr": "« J’AI SURVÉCU À HAUTE-OURLE ». Très laid, très puissant.", "en": "“I SURVIVED UPPER OURLE”. Very ugly, very strong." }
+    },
+    "canne-a-cle": {
+      "type": "thing",
+      "name": { "fr": "L’aimant au bout du fil", "en": "The magnet on a string" },
+      "text": { "fr": "Une canne à pêche pour choses en fer.", "en": "A fishing line for iron fish." }
+    },
+    "avis-papier": {
+      "type": "thing",
+      "name": { "fr": "L’avis de tempête", "en": "The storm notice" },
+      "text": {
+        "fr": "« En cas de tempête, la gare reste fermée. Le buffet aussi. Surtout le buffet. » Du bon papier épais.",
+        "en": "“In a storm the station stays shut. So does the café. Especially the café.” Good thick paper."
+      }
+    },
+    "manivelle": {
+      "type": "thing",
+      "name": { "fr": "La manivelle", "en": "The crank" },
+      "text": {
+        "fr": "Une étiquette pend : « GRAND VOLET. Pas devant les voyageurs. »",
+        "en": "A label hangs from it: “BIG SHUTTER. Not in front of the passengers.”"
+      }
+    },
+    "echarpe": {
+      "type": "thing",
+      "name": { "fr": "L’écharpe", "en": "The scarf" },
+      "text": { "fr": "Neuf mètres, une manche. Elle tiendrait un bœuf.", "en": "Nine metres, one sleeve. It would hold an ox." }
+    },
+    "cle-voisine": {
+      "type": "thing",
+      "name": { "fr": "La clé de l’autre gare", "en": "The other station’s key" },
+      "text": {
+        "fr": "Une clé creuse, grosse comme une clochette. Elle porte des traces de dents.",
+        "en": "A hollow key, as fat as a bell. It has tooth marks."
+      }
+    },
+    "cle-nouee": {
+      "type": "thing",
+      "name": { "fr": "La clé au bout de l’écharpe", "en": "The key on the scarf" },
+      "text": { "fr": "Un lasso municipal.", "en": "A lasso, council issue." }
+    },
+    "notre-cle": {
+      "type": "thing",
+      "name": { "fr": "Ta clé", "en": "Your key" },
+      "text": {
+        "fr": "La clé de ta porte. Yaël la portait au cou depuis ce matin et la prenait pour un bijou.",
+        "en": "The key to your door. Yaël has worn it round her neck since this morning and thought it was jewellery."
+      }
+    },
+    "ligne-racontee": {
+      "type": "clue",
+      "role": "oreille",
+      "name": { "fr": "Mme Ozanne raconte la ligne", "en": "Mrs Ozanne on the line" },
+      "text": {
+        "fr": "« Juste après le Pont, le Tunnel : je perds toujours une maille. La Cascade, on l’entend plus tard, bien après le noir. »",
+        "en": "“Straight after the Bridge comes the Tunnel, and I drop a stitch every time. You hear the Waterfall later, well after the dark.”"
+      },
+      "by": "ozanne"
+    },
+    "horaires": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "L’horaire", "en": "The timetable" },
+      "text": {
+        "fr": "« Départ Basse-Ourle, altitude 400 m : 23 h 12. Arrivée Haute-Ourle, altitude 1100 m : 23 h 40. Quai : ici. »",
+        "en": "“Departs Lower Ourle, altitude 400 m: 11.12. Arrives Upper Ourle, altitude 1100 m: 11.40. Platform: here.”"
+      }
+    },
+    "pancarte": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "La porte du quai", "en": "The platform door" },
+      "text": {
+        "fr": "« Fermée jusqu’à l’arrivée. I. C. » Derrière, quelque chose siffle. Le vent, sans doute.",
+        "en": "“Locked until arrival. I. C.” Something is whistling behind it. The wind, no doubt."
+      },
+      "decor": true
+    },
+    "barometre": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "Le baromètre", "en": "The barometer" },
+      "text": {
+        "fr": "L’aiguille noire descend pendant que tu la regardes. Elle approche de TEMPÊTE.",
+        "en": "The black hand is sinking as you watch. It is getting close to STORM."
+      },
+      "decor": true
+    },
+    "tempete": {
+      "type": "clue",
+      "name": { "fr": "Une tempête ?", "en": "A storm?" },
+      "text": {
+        "fr": "La porte est peut-être fermée pour ça. Pourtant, Mme Ozanne dit qu’il n’y a pas un nuage au-dessus de nous.",
+        "en": "Perhaps that is why the door is locked. And yet Mrs Ozanne says there is not a cloud above us."
+      },
+      "until": "volets",
+      "decor": true
+    },
+    "gateau": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "Le gâteau", "en": "The cake" },
+      "text": {
+        "fr": "Tu l’avais posé au milieu de la boîte. Il a glissé contre le bord, tout seul. Le 6 s’est écrasé : « LOU A 1 AN ».",
+        "en": "You left it in the middle of the box. It has slid against the side, all by itself. The 6 got squashed: “LOU IS 1”."
+      }
+    },
+    "tac-tac": {
+      "type": "clue",
+      "role": "oreille",
+      "name": { "fr": "Le bruit du radiateur", "en": "The noise in the radiator" },
+      "text": {
+        "fr": "Tac-tac… tac-tac… Aussi régulier qu’un batteur. Le radiateur, lui, est glacé.",
+        "en": "Clack-clack… clack-clack… As steady as a drummer. The radiator itself is stone cold."
+      },
+      "sound": "tac-tac"
+    },
+    "sous-la-cascade": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "Derrière l’aimant", "en": "Behind the magnet" },
+      "text": {
+        "fr": "Une carte postale : « Vue de l’Arbre seul. Juste en dessous, notre Cascade. »",
+        "en": "A postcard: “View from the Lone Tree. Just below it, our Waterfall.”"
+      }
+    },
+    "ardoise": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "L’ardoise du patron", "en": "The owner’s slate" },
+      "text": {
+        "fr": "« Mes cinq tasses se rangent comme la ligne, du plus bas au plus haut. On commence par le Moulin, les pieds dans la rivière. »",
+        "en": "“My five cups go in the order of the line, from lowest to highest. Start with the Mill, right down by the river.”"
+      }
+    },
+    "billet": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "Le billet du chef", "en": "The stationmaster’s ticket" },
+      "text": {
+        "fr": "Punaisé derrière les tasses, percé de trois trous. En haut un croissant, au milieu un rond, en bas une étoile. Le mot CONSIGNE a la tête en bas.",
+        "en": "Pinned up behind the cups, with three holes in it. A crescent at the top, a circle in the middle, a star at the bottom. The words LEFT LUGGAGE are upside down."
+      }
+    },
+    "poincons": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "La plaque de la poinçonneuse", "en": "The plate on the ticket punch" },
+      "text": {
+        "fr": "« De haut en bas : allée, étage, case. Le rond vaut 1, la goutte 2, l’étoile 3, le croissant 4. »",
+        "en": "“From top to bottom: aisle, shelf, box. Circle is 1, drop is 2, star is 3, crescent is 4.”"
+      }
+    },
+    "yael-dit": {
+      "type": "clue",
+      "role": "oreille",
+      "name": { "fr": "Yaël au téléphone", "en": "Yaël on the phone" },
+      "text": {
+        "fr": "« Le personnel ouvre l’escalier en jouant l’annonce sur les tubes. Et les affaires du chef sont à la consigne. »",
+        "en": "“Staff open the stairs by playing the station chime on the pipes. And the stationmaster keeps his things in left luggage.”"
+      },
+      "by": "yael"
+    },
+    "ritournelle": {
+      "type": "clue",
+      "role": "oreille",
+      "name": { "fr": "L’air de l’annonce", "en": "The station chime" },
+      "text": {
+        "fr": "Cinq notes : grave, aiguë, moyenne, moyenne, aiguë. Tu les as déjà entendues, à 23 h 12.",
+        "en": "Five notes: low, high, middle, middle, high. You have heard them before, at 11.12."
+      },
+      "sound": "annonce"
+    },
+    "autocollants": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "Les autocollants de la valise", "en": "The stickers on the suitcase" },
+      "text": {
+        "fr": "Collés les uns sur les autres : le Palmier couvre un coin de l’Ours, le Phare couvre le Palmier, l’Ours couvre le Volcan. Sur la poignée : « Le plus vieux voyage d’abord. »",
+        "en": "Stuck on top of each other: the Palm covers a corner of the Bear, the Lighthouse covers the Palm, the Bear covers the Volcano. On the handle: “Oldest trip first.”"
+      }
+    },
+    "portraits": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "Quatre portraits", "en": "Four portraits" },
+      "text": {
+        "fr": "Quatre chefs de gare, assis à la même fenêtre. Derrière eux : un moulin, le noir complet, une cascade, un arbre seul. Même fenêtre, quatre paysages. Un photographe farceur ?",
+        "en": "Four stationmasters, sitting at the same window. Behind them: a mill, pitch dark, a waterfall, a lone tree. Same window, four views. A photographer with a sense of humour?"
+      }
+    },
+    "carnet-chefs": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "Le carnet des chefs", "en": "The stationmasters’ notebook" },
+      "text": {
+        "fr": "« Constant : photo ratée, on n’y voit rien. Berthe : posé un arrêt plus haut que Délia, et s’en vante encore. Achille : a cligné des yeux. »",
+        "en": "“Constant: photo ruined, all black. Berthe: sat one stop higher than Délia, and never lets her forget it. Achille: blinked.”"
+      }
+    },
+    "controleur": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "Le Contrôleur", "en": "The Inspector" },
+      "text": {
+        "fr": "Une chèvre, avec une casquette. Sur son collier : CONTRÔLEUR. Une grosse clochette y pend, qui ne sonne pas. Elle a contrôlé ta manche.",
+        "en": "A goat, in a cap. Her collar says INSPECTOR. A fat bell hangs from it and makes no sound. She has inspected your sleeve."
+      }
+    },
+    "aiguille-arretee": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "Le baromètre à l’arrêt", "en": "The barometer at rest" },
+      "text": {
+        "fr": "L’aiguille noire est sept crans sous le repère du départ. Gravé dessous : « Ici, plus on monte, plus elle descend. Un cran : 50 mètres. »",
+        "en": "The black hand is seven notches below the departure mark. Engraved underneath: “Up we go, down it goes. One notch: 50 metres.”"
+      }
+    },
+    "reglement": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "Le règlement d’Ida", "en": "Ida’s rules" },
+      "text": {
+        "fr": "« Chaque gare emporte la clé de l’autre, au cou du contrôleur. On les échange au croisement. Cela oblige à se dire bonsoir. Ida Cornaline, ingénieure. »",
+        "en": "“Each station carries the key of the other, round the inspector’s neck. They are swapped where the two meet. It forces people to say good evening. Ida Cornaline, engineer.”"
+      }
+    },
+    "jauge": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "La jauge et sa plaque", "en": "The gauge and its plate" },
+      "text": {
+        "fr": "Tes cuves : 11 tonnes, pleines. « Pour monter, deux tonnes de moins que l’autre gare. Pas davantage : je n’aime pas les gares pressées. I. C. »",
+        "en": "Your tanks: 11 tonnes, full. “To go up, be two tonnes lighter than the other station. No more: I dislike a station in a hurry. I. C.”"
+      }
+    },
+    "tuyaux": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "Les tuyaux", "en": "The pipes" },
+      "text": {
+        "fr": "Ils se croisent partout. En suivant du doigt : la roue vide la cuve de 3 tonnes, le carré celle de 5, l’étoile celle de 1, la croix celle de 2.",
+        "en": "They cross all over the place. Follow them with a finger: the wheel drains the 3-tonne tank, the square the 5, the star the 1, the cross the 2."
+      }
+    },
+    "yael-jauge": {
+      "type": "clue",
+      "role": "oreille",
+      "name": { "fr": "Les cuves de Yaël", "en": "Yaël’s tanks" },
+      "text": {
+        "fr": "« Ma jauge à moi dit 6 tonnes. Le livret dit de ne toucher à rien, et pour une fois je suis d’accord. »",
+        "en": "“My gauge says 6 tonnes. The booklet says to touch nothing, and for once I agree with it.”"
+      },
+      "by": "yael"
+    },
+    "signaux": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "La plaque de la lanterne", "en": "The plate by the lantern" },
+      "text": {
+        "fr": "« On répond en échangeant long et court, dans le même ordre. Sinon, on croit parler à son reflet. I. C. »",
+        "en": "“To reply, swap long and short, in the same order. Otherwise people think they are talking to their reflection. I. C.”"
+      }
+    },
+    "eclats": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "Les éclats de Yaël", "en": "Yaël’s flashes" },
+      "text": {
+        "fr": "Court, long, long, court, court. Puis elle attend, la lanterne en l’air.",
+        "en": "Short, long, long, short, short. Then she waits, lantern in the air."
+      }
+    },
+    "bande": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "La bande de papier", "en": "The paper strip" },
+      "text": {
+        "fr": "« Arrêt : 23 h 26. Reprise : 23 h 43. » La machine a ajouté un point d’exclamation.",
+        "en": "“Stopped: 11.26. Moving again: 11.43.” The machine has added an exclamation mark."
+      }
+    },
+    "plan-arrivee": {
+      "type": "clue",
+      "role": "oeil",
+      "name": { "fr": "Le plan de l’arrivée", "en": "The plan of the terminus" },
+      "text": {
+        "fr": "Vu du ciel, nord en haut. La gare arrive le nez au nord sur une plaque tournante. La porte du quai est sur son flanc gauche, à l’ouest. La place du village est au sud.",
+        "en": "Seen from above, north at the top. The station rolls onto a turntable, nose to the north. The platform door is on its left side, to the west. The village square is to the south."
+      }
+    },
+    "chef-dit": {
+      "type": "clue",
+      "role": "oreille",
+      "name": { "fr": "Le chef au téléphone", "en": "The stationmaster on the phone" },
+      "text": {
+        "fr": "« La plaque tournante, par le chemin le plus court ! Trois quarts de tour, et le câble fait des nœuds. J’ai essayé. »",
+        "en": "“The turntable goes the short way round! Three quarters of a turn and the cable ties itself in knots. I have tried.”"
+      },
+      "by": "chef"
+    }
+  },
+  "bag": [
+    {
+      "id": "faire-canne",
+      "label": { "fr": "Attacher l’aimant à la laine", "en": "Tie the magnet to the wool" },
+      "uses": ["laine", "aimant"],
+      "gives": ["canne-a-cle"],
+      "reply": [{ "fr": "Trois nœuds, dont deux inutiles. Ça tient.", "en": "Three knots, two of them pointless. It holds." }],
+      "wrong": { "fr": "Ces deux-là n’ont rien à se dire.", "en": "Those two have nothing to say to each other." },
+      "hints": [
+        { "fr": "Il faut une chose de Mme Ozanne et une chose du buffet.", "en": "You need something from Mrs Ozanne and something from the café." },
+        {
+          "fr": "Une chose en fer est hors de portée. Qu’est-ce qui attire le fer, et qu’est-ce qui descend loin ?",
+          "en": "Something iron is out of reach. What pulls iron, and what reaches a long way down?"
+        },
+        {
+          "fr": "Attache l’aimant à la pelote : l’aimant attrape la clé, la laine la remonte.",
+          "en": "Tie the magnet to the wool: the magnet grabs the key and the wool pulls it up."
+        }
+      ]
+    },
+    {
+      "id": "nouer",
+      "label": { "fr": "Nouer la clé à l’écharpe", "en": "Tie the key to the scarf" },
+      "uses": ["cle-voisine", "echarpe"],
+      "gives": ["cle-nouee"],
+      "reply": [{ "fr": "La clé pèse juste ce qu’il faut pour voler droit.", "en": "The key is just heavy enough to fly straight." }],
+      "wrong": {
+        "fr": "Non. Il faut quelque chose à lancer, et de quoi ne pas le perdre.",
+        "en": "No. You need something to throw, and a way not to lose it."
+      },
+      "hints": [
+        { "fr": "Il faut la clé de l’autre gare et l’ouvrage de Mme Ozanne.", "en": "You need the other station’s key and Mrs Ozanne’s handiwork." },
+        {
+          "fr": "Trois mètres de vide, des nuages dessous : si tu rates ton lancer, il faut pouvoir recommencer.",
+          "en": "Three metres of nothing, clouds underneath: if you miss, you want a second go."
+        },
+        {
+          "fr": "Noue la clé au bout de l’écharpe : tu pourras la lancer, et la ramener si tu rates.",
+          "en": "Tie the key to the end of the scarf: you can throw it, and pull it back if you miss."
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "entree",
+      "chapter": "course",
+      "picture": "entree",
+      "alt": {
+        "fr": "Une petite salle d’attente aux volets clos. Une vieille dame tricote. À droite, la porte du quai.",
+        "en": "A small waiting room with closed shutters. An old lady is knitting. On the right, the platform door."
+      },
+      "text": [
+        {
+          "fr": "23 h 11 : tu entres en courant dans la gare. Là-haut, Lou fête ses seize ans à minuit, et tu as son gâteau.",
+          "en": "11.11: you come running into the station. Up the mountain, Lou turns sixteen at midnight, and you have her cake."
+        },
+        {
+          "fr": "23 h 12 : cinq notes, une secousse, un grondement. Le train s’en va.",
+          "en": "11.12: five notes, a jolt, a rumble. There goes the train."
+        }
+      ],
+      "steps": [{ "id": "courir", "label": { "fr": "Courir au quai", "en": "Run to the platform" }, "to": "salle" }]
+    },
+    {
+      "id": "salle",
+      "chapter": "gare",
+      "name": { "fr": "La salle d’attente", "en": "The waiting room" },
+      "picture": "salle",
+      "alt": {
+        "fr": "Une petite salle d’attente aux boiseries vertes, volets clos. Deux bancs vissés au sol, un géranium vissé aussi, un baromètre, un radiateur, une grille au plancher. Une vieille dame tricote. La lampe pend un peu de travers.",
+        "en": "A small waiting room with green panelling and closed shutters. Two benches screwed to the floor, a geranium screwed down too, a barometer, a radiator, a grating in the floor. An old lady is knitting. The lamp hangs slightly askew."
+      },
+      "text": [
+        {
+          "unless": ["parler-ozanne"],
+          "fr": "23 h 19. La porte de la rue est verrouillée, celle du quai aussi. Tu ne l’as même pas vu, ce quai.",
+          "en": "11.19. The street door has locked behind you, and so has the platform door. You never even saw that platform."
+        },
+        {
+          "when": ["parler-ozanne"],
+          "unless": ["volets"],
+          "fr": "Les aiguilles de Mme Ozanne cliquettent. Tout est vissé, ici, même le géranium. On doit voler beaucoup de géraniums.",
+          "en": "Mrs Ozanne’s needles click away. Everything in here is screwed down, even the geranium. Geranium theft must be a real problem."
+        },
+        {
+          "when": ["volets"],
+          "unless": ["signal"],
+          "fr": "La même salle, sauf que non. Les bancs vissés, les mains courantes, la lampe qui penche : c’est une cabine. Sous la grille, il n’y a pas de cave. Il y a des rails.",
+          "en": "The same room, except that it is not. Benches screwed down, handrails, a lamp that leans: this is a cabin. There is no cellar under that grating. There are rails."
+        },
+        {
+          "when": ["signal"],
+          "unless": ["micro", "tourner"],
+          "fr": "Le tac-tac a repris. Maintenant que tu sais, c’est le plus beau bruit de radiateur du monde.",
+          "en": "The clack-clack is back. Now that you know, it is the loveliest radiator noise in the world."
+        },
+        {
+          "when": ["micro", "tourner"],
+          "fr": "Un soupir, une petite secousse, cinq notes. La gare s’est arrêtée, bien en face. Derrière la porte, il y a de la musique.",
+          "en": "A sigh, a small jolt, five notes. The station has come to a stop, facing the right way. Behind the door, there is music."
+        }
+      ],
+      "steps": [
+        {
+          "id": "parler-ozanne",
+          "label": { "fr": "La dame qui tricote", "en": "The lady with the knitting" },
+          "with": "ozanne",
+          "gives": ["laine", "ligne-racontee"],
+          "reply": [
+            {
+              "by": "ozanne",
+              "fr": "« Le train ? Quel train ? Le 23 h 12 est parti à l’heure, comme toujours. Belle nuit, pas un nuage au-dessus de nous. Tenez-moi ça. »",
+              "en": "“The train? What train? The 11.12 left on time, as it always does. Lovely night, not a cloud above us. Hold this.”"
+            },
+            {
+              "by": "ozanne",
+              "fr": "Te voilà avec une pelote rouge. « Juste après le Pont, le Tunnel : je perds toujours une maille. La Cascade, on l’entend plus tard, bien après le noir. »",
+              "en": "You are now holding a ball of red wool. “Straight after the Bridge comes the Tunnel, and I drop a stitch every time. You hear the Waterfall later, well after the dark.”"
+            }
+          ]
+        },
+        { "id": "lire-horaires", "label": { "fr": "L’horaire", "en": "The timetable" }, "gives": ["horaires"] },
+        { "id": "pousser-porte", "label": { "fr": "La porte du quai", "en": "The platform door" }, "gives": ["pancarte"] },
+        {
+          "id": "voir-barometre",
+          "label": { "fr": "Le baromètre", "en": "The barometer" },
+          "needs": ["parler-ozanne"],
+          "gives": ["barometre", "tempete"]
+        },
+        { "id": "ouvrir-boite", "label": { "fr": "La boîte à gâteau", "en": "The cake box" }, "gives": ["gateau"] },
+        { "id": "ecouter-radiateur", "label": { "fr": "Le radiateur", "en": "The radiator" }, "gives": ["tac-tac"] },
+        {
+          "id": "grille",
+          "label": { "fr": "La grille du plancher", "en": "The grating in the floor" },
+          "uses": ["canne-a-cle"],
+          "reply": [
+            {
+              "fr": "L’aimant descend entre les barreaux. Un courant d’air glacé file dessous, à une vitesse étonnante pour une cave. Clic : une clé !",
+              "en": "The magnet goes down between the bars. Freezing air rushes past below, amazingly fast for a cellar. Click: a key!"
+            },
+            {
+              "fr": "Une étiquette : GUICHET. Elle ouvre la petite porte à côté du comptoir.",
+              "en": "The tag says TICKET OFFICE. It opens the little door beside the counter."
+            }
+          ],
+          "wrong": {
+            "fr": "Une clé en fer brille sous les barreaux, à deux mètres. Tes doigts passent, pas ton bras.",
+            "en": "An iron key gleams under the bars, two metres down. Your fingers fit through. Your arm does not."
+          },
+          "hints": [
+            {
+              "fr": "Une clé en fer est tombée sous la grille. Il faut de quoi l’attraper de loin.",
+              "en": "An iron key has fallen under the grating. You need a way to catch it from up here."
+            },
+            {
+              "fr": "Fouille le buffet, parle à Mme Ozanne, puis ouvre ton sac : deux objets vont ensemble.",
+              "en": "Search the café, talk to Mrs Ozanne, then open your bag: two of the things belong together."
+            },
+            {
+              "fr": "Dans ton sac, attache l’aimant à la laine. Descends le tout entre les barreaux : la clé est en fer.",
+              "en": "In your bag, tie the magnet to the wool. Lower it between the bars: the key is iron."
+            }
+          ]
+        },
+        {
+          "id": "demander-echarpe",
+          "label": { "fr": "Mme Ozanne, encore", "en": "Mrs Ozanne, again" },
+          "with": "ozanne",
+          "needs": ["se-retourner"],
+          "gives": ["echarpe"],
+          "reply": [
+            {
+              "by": "ozanne",
+              "fr": "« Vous le saviez ! — Évidemment. Je prends la gare tous les jeudis. — Et vous n’avez rien dit ? — Vous cherchiez un train. »",
+              "en": "“You knew!” “Naturally. I take the station every Thursday.” “And you said nothing?” “You were looking for a train.”"
+            },
+            {
+              "by": "ozanne",
+              "fr": "Elle te voit grelotter et te passe l’écharpe. « Neuf mètres. On ne sait jamais ce qu’il y aura à attraper. »",
+              "en": "She sees you shiver and hands you the scarf. “Nine metres. One never knows what will need catching.”"
+            }
+          ]
+        },
+        {
+          "id": "relire-barometre",
+          "label": { "fr": "Le baromètre, à l’arrêt", "en": "The barometer, now at rest" },
+          "needs": ["se-retourner"],
+          "gives": ["aiguille-arretee"]
+        },
+        {
+          "id": "trappe",
+          "label": { "fr": "Les trois disques de la grille", "en": "The three discs on the grating" },
+          "needs": ["se-retourner"],
+          "ask": {
+            "look": "dials",
+            "text": {
+              "fr": "Autour de la grille, trois disques et une phrase d’Ida : « Ne descend que qui sait où il est. » Qu’est-ce qui explique chaque chose ?",
+              "en": "Around the grating, three discs and a line from Ida: “Only those who know where they are may go down.” What explains each of these?"
+            },
+            "slots": [
+              { "id": "d-aiguille", "label": { "fr": "L’aiguille qui baisse", "en": "The sinking needle" } },
+              { "id": "d-gateau", "label": { "fr": "Le gâteau qui glisse", "en": "The sliding cake" } },
+              { "id": "d-bruit", "label": { "fr": "Le tac-tac", "en": "The clack-clack" } }
+            ],
+            "options": ["c-tempete", "c-pente", "c-souris", "c-altitude", "c-rails"],
+            "once": true,
+            "words": {
+              "c-tempete": { "fr": "une tempête arrive", "en": "a storm is coming" },
+              "c-pente": { "fr": "le sol penche", "en": "the floor is tilting" },
+              "c-souris": { "fr": "des souris musiciennes", "en": "musical mice" },
+              "c-altitude": { "fr": "on prend de l’altitude", "en": "we are gaining height" },
+              "c-rails": { "fr": "des roues sur des rails", "en": "wheels on rails" }
+            },
+            "answer": { "d-aiguille": "c-altitude", "d-gateau": "c-pente", "d-bruit": "c-rails" },
+            "from": ["aiguille-arretee", "gateau", "tac-tac"],
+            "rules": [
+              {
+                "clues": ["aiguille-arretee"],
+                "is": { "d-aiguille": "c-altitude" },
+                "text": {
+                  "fr": "Le ciel est plein d’étoiles : la tempête est à rayer. Relis ce qui est gravé sous l’aiguille.",
+                  "en": "The sky is full of stars, so you can cross out the storm. Read what is engraved below the needle."
+                }
+              },
+              {
+                "clues": ["gateau"],
+                "is": { "d-gateau": "c-pente" },
+                "text": {
+                  "fr": "Personne n’a touché la boîte. Que fait un gâteau posé sur une table bancale ?",
+                  "en": "Nobody touched the box. What does a cake do on a wonky table?"
+                }
+              },
+              {
+                "clues": ["tac-tac"],
+                "is": { "d-bruit": "c-rails" },
+                "text": {
+                  "fr": "Un radiateur glacé ne fait aucun bruit. Et le tac-tac a cessé en même temps que la gare.",
+                  "en": "A stone-cold radiator makes no noise. And the clack-clack stopped when the station did."
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Les disques tournent d’un cran. La grille se lève : c’était une trappe. Une échelle descend vers une salle des machines, juste au-dessus des rails.",
+              "en": "The discs click round. Up comes the grating: it was a hatch all along. A ladder leads down to an engine room, right above the rails."
+            }
+          ],
+          "wrong": {
+            "fr": "Les disques reviennent au repos. Pense à ce que tu as vu par la fenêtre.",
+            "en": "The discs swing back. Think of what you saw from the window."
+          },
+          "hints": [
+            {
+              "fr": "Il faut trois bizarreries de cette salle : le baromètre à l’arrêt, le gâteau et le bruit du radiateur.",
+              "en": "You need three odd things from this room: the barometer at rest, the cake and the noise in the radiator."
+            },
+            {
+              "fr": "Tu connais ces trois choses depuis le début. Mais maintenant, tu sais que la pièce roule et grimpe.",
+              "en": "You have known all three from the start. But now you know that the room is rolling, and climbing."
+            },
+            {
+              "fr": "L’aiguille baisse car on prend de l’altitude, le gâteau glisse car le sol penche, le tac-tac vient des roues sur les rails.",
+              "en": "The needle sinks because we are gaining height, the cake slides because the floor tilts, the clack-clack is wheels on rails."
+            }
+          ]
+        },
+        {
+          "id": "sortir",
+          "label": { "fr": "La porte du quai, enfin", "en": "The platform door, at last" },
+          "needs": ["micro", "tourner"],
+          "uses": ["notre-cle"],
+          "reply": [{ "fr": "« Fermée jusqu’à l’arrivée. » La clé tourne sans forcer.", "en": "“Locked until arrival.” The key turns easily." }],
+          "wrong": {
+            "fr": "La porte attend sa clé, celle qui a voyagé dans l’autre gare.",
+            "en": "The door is waiting for its own key, the one that travelled in the other station."
+          },
+          "hints": [
+            { "fr": "Il faut la clé que Yaël t’a renvoyée.", "en": "You need the key that Yaël sent back." },
+            { "fr": "La pancarte disait : « jusqu’à l’arrivée ». Eh bien, on y est.", "en": "The sign said “until arrival”. Well, this is it." },
+            {
+              "fr": "Prends ta clé dans le sac et ouvre la porte du quai : la gare est arrivée.",
+              "en": "Take your key from the bag and open the platform door: the station has arrived."
+            }
+          ],
+          "to": "arrivee"
+        }
+      ]
+    },
+    {
+      "id": "buffet",
+      "chapter": "gare",
+      "name": { "fr": "Le buffet", "en": "The café" },
+      "picture": "buffet",
+      "alt": {
+        "fr": "Un comptoir minuscule à rebord. Cinq tasses peintes sont tombées de leurs crochets sur un torchon. Un aimant tient une carte postale sur le frigo. Une ardoise, un avis au mur.",
+        "en": "A tiny counter with a raised edge. Five painted cups have come off their hooks onto a tea towel. A magnet holds a postcard on the fridge. A slate, a notice on the wall."
+      },
+      "text": [
+        {
+          "unless": ["volets"],
+          "fr": "Personne. Un café oublié sur le comptoir ; sa surface n’est pas tout à fait parallèle au bord de la tasse. Drôle de café.",
+          "en": "Nobody. A forgotten coffee on the counter; its surface is not quite level with the rim. Funny sort of coffee."
+        },
+        {
+          "when": ["volets"],
+          "fr": "Un comptoir à rebord, des tasses à crochets : comme sur un bateau. Le café, lui, essayait de te prévenir.",
+          "en": "A counter with a raised edge, cups on hooks: just like a ship. The coffee was trying to tell you."
+        }
+      ],
+      "steps": [
+        {
+          "id": "prendre-aimant",
+          "label": { "fr": "Le frigo", "en": "The fridge" },
+          "gives": ["aimant", "sous-la-cascade"],
+          "reply": [
+            {
+              "fr": "L’aimant résiste, puis cède avec un claquement. La carte postale tombe : « Vue de l’Arbre seul. Juste en dessous, notre Cascade. »",
+              "en": "The magnet puts up a fight, then gives with a snap. The postcard drops: “View from the Lone Tree. Just below it, our Waterfall.”"
+            }
+          ]
+        },
+        { "id": "prendre-avis", "label": { "fr": "L’avis au mur", "en": "The notice on the wall" }, "gives": ["avis-papier"] },
+        { "id": "lire-ardoise", "label": { "fr": "L’ardoise", "en": "The slate" }, "gives": ["ardoise"] },
+        {
+          "id": "tasses",
+          "label": { "fr": "Les cinq tasses", "en": "The five cups" },
+          "ask": {
+            "look": "order",
+            "text": {
+              "fr": "Raccroche les cinq tasses, de la plus basse à la plus haute de la ligne.",
+              "en": "Hang the five cups back up, from the lowest stop on the line to the highest."
+            },
+            "slots": [
+              { "id": "crochet-1", "label": { "fr": "Tout en bas", "en": "Lowest" } },
+              { "id": "crochet-2", "label": { "fr": "Puis", "en": "Then" } },
+              { "id": "crochet-3", "label": { "fr": "Au milieu", "en": "Halfway" } },
+              { "id": "crochet-4", "label": { "fr": "Ensuite", "en": "Next" } },
+              { "id": "crochet-5", "label": { "fr": "Tout en haut", "en": "Highest" } }
+            ],
+            "options": ["t-tunnel", "t-arbre", "t-moulin", "t-cascade", "t-pont"],
+            "once": true,
+            "words": {
+              "t-tunnel": { "fr": "le Tunnel", "en": "the Tunnel" },
+              "t-arbre": { "fr": "l’Arbre seul", "en": "the Lone Tree" },
+              "t-moulin": { "fr": "le Moulin", "en": "the Mill" },
+              "t-cascade": { "fr": "la Cascade", "en": "the Waterfall" },
+              "t-pont": { "fr": "le Pont", "en": "the Bridge" }
+            },
+            "answer": { "crochet-1": "t-moulin", "crochet-2": "t-pont", "crochet-3": "t-tunnel", "crochet-4": "t-cascade", "crochet-5": "t-arbre" },
+            "from": ["ardoise", "ligne-racontee", "sous-la-cascade"],
+            "rules": [
+              {
+                "clues": ["ardoise"],
+                "is": { "crochet-1": "t-moulin" },
+                "text": { "fr": "Le patron est formel : on commence par le Moulin.", "en": "The owner is quite clear: start with the Mill." }
+              },
+              {
+                "clues": ["ligne-racontee"],
+                "next": ["t-pont", "t-tunnel"],
+                "text": {
+                  "fr": "Mme Ozanne perd sa maille juste après le Pont. Pas deux arrêts plus loin.",
+                  "en": "Mrs Ozanne drops her stitch straight after the Bridge. Not two stops later."
+                }
+              },
+              {
+                "clues": ["sous-la-cascade"],
+                "next": ["t-cascade", "t-arbre"],
+                "text": {
+                  "fr": "Sur la carte postale, rien entre la Cascade et l’Arbre seul.",
+                  "en": "On the postcard, there is nothing between the Waterfall and the Lone Tree."
+                }
+              },
+              {
+                "clues": ["ligne-racontee"],
+                "before": ["t-tunnel", "t-cascade"],
+                "text": {
+                  "fr": "La Cascade s’entend après le noir. Le noir, c’est le Tunnel.",
+                  "en": "You hear the Waterfall after the dark. The dark is the Tunnel."
+                }
+              }
+            ]
+          },
+          "gives": ["billet"],
+          "reply": [
+            {
+              "fr": "Les cinq crochets s’enfoncent. Le panneau pivote : le chef cachait là son billet de consigne. Percé d’un croissant, d’un rond, d’une étoile, et punaisé la tête en bas.",
+              "en": "The five hooks sink in. The panel swings open: the stationmaster was hiding his luggage ticket. A crescent, a circle and a star are punched in it, and it is pinned upside down."
+            }
+          ],
+          "wrong": {
+            "fr": "Les tasses tintent et rien ne bouge. L’ordre est celui de la ligne.",
+            "en": "The cups tinkle and nothing moves. The order is that of the line."
+          },
+          "hints": [
+            {
+              "fr": "Il faut l’ardoise, la carte du frigo et ce que raconte Mme Ozanne.",
+              "en": "You need the slate, the postcard from the fridge and what Mrs Ozanne says."
+            },
+            {
+              "fr": "Deux couples se suivent sans rien entre eux : Pont et Tunnel, Cascade et Arbre. Lequel des deux est le plus haut ?",
+              "en": "Two pairs follow each other directly: Bridge and Tunnel, Waterfall and Tree. Which pair is higher up?"
+            },
+            {
+              "fr": "Moulin, Pont, Tunnel, Cascade, Arbre seul : le Moulin est en bas, et la Cascade s’entend après le Tunnel.",
+              "en": "Mill, Bridge, Tunnel, Waterfall, Lone Tree: the Mill is at the bottom, and the Waterfall is heard after the Tunnel."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "consigne",
+      "chapter": "gare",
+      "name": { "fr": "La consigne", "en": "Left luggage" },
+      "picture": "consigne",
+      "alt": {
+        "fr": "Quatre allées de casiers en bois jusqu’au plafond. Au milieu, une chèvre à casquette mâche un horaire. Une grosse clochette pend à son collier.",
+        "en": "Four aisles of wooden boxes up to the ceiling. In the middle, a goat in a cap is chewing a timetable. A fat bell hangs from her collar."
+      },
+      "text": [
+        {
+          "unless": ["volets"],
+          "fr": "Soixante-quatre casiers et une chèvre. Elle te fixe avec l’air de quelqu’un qui va demander ton billet.",
+          "en": "Sixty-four boxes and one goat. She stares at you like someone about to ask for your ticket."
+        },
+        {
+          "when": ["volets"],
+          "fr": "La chèvre n’a pas bougé. Elle non plus n’a pas l’air surprise. Ça devient vexant.",
+          "en": "The goat has not moved. She does not look surprised either. This is getting embarrassing."
+        }
+      ],
+      "steps": [
+        { "id": "voir-chevre", "label": { "fr": "La chèvre", "en": "The goat" }, "gives": ["controleur"] },
+        {
+          "id": "casiers",
+          "label": { "fr": "Les casiers", "en": "The boxes" },
+          "ask": {
+            "look": "dials",
+            "text": {
+              "fr": "Trois molettes ouvrent un casier : l’allée, l’étage, la case. Lequel est celui du chef ?",
+              "en": "Three dials open a box: aisle, shelf, box. Which one is the stationmaster’s?"
+            },
+            "slots": [
+              { "id": "allee", "label": { "fr": "Allée", "en": "Aisle" } },
+              { "id": "etage", "label": { "fr": "Étage", "en": "Shelf" } },
+              { "id": "case", "label": { "fr": "Case", "en": "Box" } }
+            ],
+            "options": ["1", "2", "3", "4"],
+            "answer": { "allee": "3", "etage": "1", "case": "4" },
+            "from": ["billet", "poincons"],
+            "rules": [
+              {
+                "clues": ["billet", "poincons"],
+                "not": { "allee": ["4"] },
+                "text": {
+                  "fr": "L’allée 4 ? C’est ce que dit le trou du haut… sur un billet punaisé la tête en bas.",
+                  "en": "Aisle 4? So says the top hole… of a ticket that was pinned upside down."
+                }
+              },
+              {
+                "clues": ["billet", "poincons"],
+                "is": { "allee": "3", "etage": "1", "case": "4" },
+                "text": {
+                  "fr": "Remets le billet à l’endroit, puis lis les trous de haut en bas avec la plaque.",
+                  "en": "Turn the ticket the right way up, then read the holes from top to bottom with the plate."
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Une valise, couverte d’autocollants. Pas de serrure à clé : quatre boutons de cuir, marqués d’un ours, d’un palmier, d’un phare, d’un volcan.",
+              "en": "A suitcase, covered in stickers. No keyhole: just four leather buttons, marked with a bear, a palm, a lighthouse and a volcano."
+            }
+          ],
+          "wrong": { "fr": "Ce casier contient un seul gant. Tu refermes avec respect.", "en": "This box holds a single glove. You close it respectfully." },
+          "hints": [
+            {
+              "fr": "Il faut le billet caché derrière les tasses du buffet et la plaque de la poinçonneuse, au guichet.",
+              "en": "You need the ticket hidden behind the café cups and the plate on the punch in the ticket office."
+            },
+            {
+              "fr": "Le mot CONSIGNE a la tête en bas. Donc le trou du haut n’est pas celui du haut.",
+              "en": "The words LEFT LUGGAGE are upside down. So the top hole is not really at the top."
+            },
+            {
+              "fr": "Allée 3, étage 1, case 4 : à l’endroit, le billet montre l’étoile, puis le rond, puis le croissant.",
+              "en": "Aisle 3, shelf 1, box 4: the right way up, the ticket shows the star, then the circle, then the crescent."
+            }
+          ]
+        },
+        { "id": "voir-autocollants", "label": { "fr": "Les autocollants", "en": "The stickers" }, "needs": ["casiers"], "gives": ["autocollants"] },
+        {
+          "id": "valise",
+          "label": { "fr": "Les quatre boutons de la valise", "en": "The four buttons on the suitcase" },
+          "needs": ["casiers"],
+          "ask": {
+            "look": "order",
+            "text": { "fr": "Dans quel ordre appuyer ?", "en": "Which order do you press them in?" },
+            "slots": [
+              { "id": "bouton-1", "label": { "fr": "En premier", "en": "First" } },
+              { "id": "bouton-2", "label": { "fr": "En deuxième", "en": "Second" } },
+              { "id": "bouton-3", "label": { "fr": "En troisième", "en": "Third" } },
+              { "id": "bouton-4", "label": { "fr": "En dernier", "en": "Last" } }
+            ],
+            "options": ["v-ours", "v-palmier", "v-phare", "v-volcan"],
+            "once": true,
+            "words": {
+              "v-ours": { "fr": "l’Ours", "en": "the Bear" },
+              "v-palmier": { "fr": "le Palmier", "en": "the Palm" },
+              "v-phare": { "fr": "le Phare", "en": "the Lighthouse" },
+              "v-volcan": { "fr": "le Volcan", "en": "the Volcano" }
+            },
+            "answer": { "bouton-1": "v-volcan", "bouton-2": "v-ours", "bouton-3": "v-palmier", "bouton-4": "v-phare" },
+            "from": ["autocollants"],
+            "rules": [
+              {
+                "clues": ["autocollants"],
+                "not": { "bouton-1": ["v-phare"] },
+                "text": {
+                  "fr": "Le Phare est tout au-dessus. A-t-on pu le coller avant les autres ?",
+                  "en": "The Lighthouse is on top of the pile. Could it have been stuck on before the others?"
+                }
+              },
+              {
+                "clues": ["autocollants"],
+                "before": ["v-volcan", "v-ours"],
+                "text": { "fr": "L’Ours couvre le Volcan. Lequel des deux était là avant ?", "en": "The Bear covers the Volcano. Which one was there first?" }
+              },
+              {
+                "clues": ["autocollants"],
+                "before": ["v-ours", "v-palmier"],
+                "text": { "fr": "Le Palmier couvre l’Ours. Lequel des deux était là avant ?", "en": "The Palm covers the Bear. Which one was there first?" }
+              },
+              {
+                "clues": ["autocollants"],
+                "before": ["v-palmier", "v-phare"],
+                "text": {
+                  "fr": "Le Phare couvre le Palmier. Lequel des deux était là avant ?",
+                  "en": "The Lighthouse covers the Palm. Which one was there first?"
+                }
+              }
+            ]
+          },
+          "gives": ["manivelle"],
+          "reply": [
+            {
+              "fr": "Un pyjama à rayures, un roman d’amour très annoté, et une manivelle. Le chef voyage léger, mais bizarre.",
+              "en": "Striped pyjamas, a love story full of notes in the margins, and a crank. The stationmaster travels light, but strangely."
+            }
+          ],
+          "wrong": { "fr": "Les boutons ressortent avec un petit bruit vexé.", "en": "The buttons pop back out with an offended little noise." },
+          "hints": [
+            {
+              "fr": "Tout est sur la valise : les autocollants et la phrase de la poignée.",
+              "en": "It is all on the suitcase: the stickers, and the words on the handle."
+            },
+            { "fr": "Un autocollant qui en couvre un autre a été collé après lui.", "en": "A sticker that covers another one was put on after it." },
+            {
+              "fr": "Volcan, Ours, Palmier, Phare : chacun est couvert par le suivant, donc plus vieux que lui.",
+              "en": "Volcano, Bear, Palm, Lighthouse: each is covered by the next, so it is older."
+            }
+          ]
+        },
+        {
+          "id": "collier",
+          "label": { "fr": "La clochette muette", "en": "The silent bell" },
+          "needs": ["reglement", "controleur"],
+          "uses": ["avis-papier"],
+          "gives": ["cle-voisine"],
+          "reply": [
+            {
+              "fr": "Elle mange la tempête en trois bouchées. Tu décroches la clochette : c’est une clé. Cet avis aura fini par servir à quelque chose.",
+              "en": "She eats the storm in three bites. You unhook the bell: it is a key. So that notice was good for something after all."
+            }
+          ],
+          "wrong": {
+            "fr": "Elle renifle, déçue. Un contrôleur ne s’intéresse qu’au papier.",
+            "en": "She sniffs at it, let down. An inspector only cares about paper."
+          },
+          "hints": [
+            {
+              "fr": "Le règlement dit qui porte la clé. Il faut de quoi occuper ses dents.",
+              "en": "The rules say who carries the key. You need something to keep her teeth busy."
+            },
+            {
+              "fr": "Elle mâche déjà un horaire. Quel papier ne sert plus à rien, maintenant que tu as vu le ciel ?",
+              "en": "She is already chewing a timetable. Which piece of paper is useless, now that you have seen the sky?"
+            },
+            {
+              "fr": "Donne-lui l’avis de tempête du buffet : elle aime le papier, et il n’y a pas de tempête. La clochette est la clé.",
+              "en": "Give her the storm notice from the café: she loves paper, and there is no storm. The bell is the key."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "guichet",
+      "chapter": "gare",
+      "needs": ["grille"],
+      "name": { "fr": "Le guichet", "en": "The ticket office" },
+      "picture": "guichet",
+      "alt": {
+        "fr": "Un bureau étroit : un téléphone mural, une poinçonneuse, un micro sous une housse, un bouton ANNONCE, un levier sous verre. Au fond, une porte d’escalier barrée par trois tubes de cuivre, un long, un moyen, un court.",
+        "en": "A narrow office: a wall telephone, a ticket punch, a microphone under a cover, a button marked CHIME, a lever under glass. At the back, a staircase door barred by three copper pipes, one long, one medium, one short."
+      },
+      "text": [
+        {
+          "unless": ["telephone"],
+          "fr": "Le fauteuil du chef est encore tiède, ou alors c’est la chèvre. Le téléphone se met à sonner.",
+          "en": "The stationmaster’s chair is still warm. Or that was the goat. The telephone starts to ring."
+        },
+        {
+          "when": ["telephone"],
+          "unless": ["escalier"],
+          "fr": "Trois tubes barrent la porte de l’escalier. Une plaque : « PERSONNEL ».",
+          "en": "Three pipes bar the staircase door. A plate says “STAFF”."
+        },
+        {
+          "when": ["escalier", "telephone"],
+          "unless": ["signal"],
+          "fr": "La porte de l’escalier est ouverte. Sur le bureau, le micro attend sous sa housse.",
+          "en": "The staircase door is open. On the desk, the microphone waits under its cover."
+        },
+        {
+          "when": ["signal"],
+          "fr": "Tout s’est allumé d’un coup : le micro, le levier de la plaque tournante, et une petite machine qui crache du papier. Le téléphone sonne encore.",
+          "en": "Everything has come on at once: the microphone, the turntable lever, and a small machine spitting out paper. The telephone is ringing again."
+        }
+      ],
+      "steps": [
+        {
+          "id": "telephone",
+          "label": { "fr": "Le téléphone", "en": "The telephone" },
+          "gives": ["yael-dit"],
+          "reply": [
+            {
+              "by": "yael",
+              "fr": "« Allô la gare d’en bas ? Ici la gare d’en haut. Yaël. Première nuit. On m’a dit : garde-la, elle connaît le chemin. C’est une expression, non ? »",
+              "en": "“Hello, bottom station? Top station here. Yaël. First night. They told me: just mind her, she knows the way. That is a figure of speech, right?”"
+            },
+            {
+              "by": "yael",
+              "fr": "« Le chef ne répond plus. Moi, je sais juste ceci : le personnel ouvre l’escalier en jouant l’annonce sur les tubes. Et les affaires du chef sont à la consigne. »",
+              "en": "“The stationmaster is not answering. All I know is this: staff open the stairs by playing the station chime on the pipes. And he keeps his things in left luggage.”"
+            }
+          ]
+        },
+        { "id": "voir-poinconneuse", "label": { "fr": "La poinçonneuse", "en": "The ticket punch" }, "gives": ["poincons"] },
+        { "id": "bouton-annonce", "label": { "fr": "Le bouton ANNONCE", "en": "The CHIME button" }, "gives": ["ritournelle"] },
+        {
+          "id": "escalier",
+          "label": { "fr": "Les trois tubes", "en": "The three pipes" },
+          "ask": {
+            "look": "beats",
+            "text": {
+              "fr": "Un tube long, un moyen, un court : plus il est court, plus il chante haut. Frappe cinq fois.",
+              "en": "A long pipe, a medium one, a short one: the shorter it is, the higher it sings. Five strokes."
+            },
+            "slots": [{ "id": "note-1" }, { "id": "note-2" }, { "id": "note-3" }, { "id": "note-4" }, { "id": "note-5" }],
+            "options": ["tube-long", "tube-moyen", "tube-court"],
+            "words": {
+              "tube-long": { "fr": "le tube long", "en": "the long pipe" },
+              "tube-moyen": { "fr": "le tube moyen", "en": "the medium pipe" },
+              "tube-court": { "fr": "le tube court", "en": "the short pipe" }
+            },
+            "answer": { "note-1": "tube-long", "note-2": "tube-court", "note-3": "tube-moyen", "note-4": "tube-moyen", "note-5": "tube-court" },
+            "from": ["ritournelle", "yael-dit"],
+            "rules": [
+              {
+                "clues": ["ritournelle"],
+                "not": { "note-1": ["tube-court"] },
+                "text": {
+                  "fr": "Trop aigu pour un début ! Plus un tube est court, plus il chante haut.",
+                  "en": "Much too high for a start! The shorter the pipe, the higher it sings."
+                }
+              },
+              {
+                "clues": ["ritournelle", "yael-dit"],
+                "is": { "note-1": "tube-long", "note-2": "tube-court", "note-3": "tube-moyen", "note-4": "tube-moyen", "note-5": "tube-court" },
+                "text": {
+                  "fr": "Presque un air. Réécoute l’annonce : cinq notes, dont deux pareilles à la suite.",
+                  "en": "Almost a tune. Listen to the chime again: five notes, two of them the same in a row."
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Les tubes se rangent d’eux-mêmes et la porte s’ouvre. L’escalier est très raide, et il a deux rampes.",
+              "en": "The pipes fold away and the door opens. The stairs are very steep, and have a rail on both sides."
+            }
+          ],
+          "wrong": {
+            "fr": "Les tubes vibrent, puis se taisent. Ce n’était pas l’air du personnel.",
+            "en": "The pipes hum, then fall silent. That was not the staff tune."
+          },
+          "hints": [
+            {
+              "fr": "Il faut ce que Yaël dit au téléphone et l’air du bouton ANNONCE.",
+              "en": "You need what Yaël says on the phone and the tune of the CHIME button."
+            },
+            {
+              "fr": "Un tube long donne une note grave, un tube court une note aiguë.",
+              "en": "A long pipe gives a low note, a short pipe a high one."
+            },
+            {
+              "fr": "Long, court, moyen, moyen, court : c’est l’annonce, grave, aiguë, moyenne, moyenne, aiguë.",
+              "en": "Long, short, medium, medium, short: that is the chime, low, high, middle, middle, high."
+            }
+          ]
+        },
+        {
+          "id": "rappel",
+          "label": { "fr": "Le téléphone qui insiste", "en": "The telephone that will not stop" },
+          "needs": ["signal"],
+          "gives": ["chef-dit"],
+          "reply": [
+            {
+              "by": "chef",
+              "fr": "« Ici le chef. Je suis resté en bas, en chaussettes. J’étais sorti poster une lettre. J’ai raté ma gare. »",
+              "en": "“Stationmaster speaking. I am still at the bottom, in my socks. I only popped out to post a letter. I have missed my station.”"
+            },
+            {
+              "by": "chef",
+              "fr": "« Bon. La plaque tournante, par le chemin le plus court ! Trois quarts de tour, et le câble fait des nœuds. J’ai essayé. »",
+              "en": "“Right. The turntable goes the short way round! Three quarters of a turn and the cable ties itself in knots. I have tried.”"
+            }
+          ]
+        },
+        {
+          "id": "voir-plan",
+          "label": { "fr": "Le plan sous le levier", "en": "The plan below the lever" },
+          "needs": ["signal"],
+          "gives": ["plan-arrivee"]
+        },
+        {
+          "id": "tourner",
+          "label": { "fr": "Le levier de la plaque tournante", "en": "The turntable lever" },
+          "needs": ["signal"],
+          "ask": {
+            "look": "plan",
+            "text": {
+              "fr": "Le terminus approche. Tourne la gare pour que la porte du quai s’ouvre sur la place.",
+              "en": "The terminus is coming up. Turn the station so that the platform door opens onto the square."
+            },
+            "slots": [
+              { "id": "sens", "label": { "fr": "Dans quel sens ?", "en": "Which way?" }, "options": ["horaire", "antihoraire"] },
+              { "id": "quarts", "label": { "fr": "Combien de quarts de tour ?", "en": "How many quarter turns?" }, "options": ["1", "2", "3"] }
+            ],
+            "words": {
+              "horaire": { "fr": "comme les aiguilles d’une montre", "en": "clockwise" },
+              "antihoraire": { "fr": "dans l’autre sens", "en": "anticlockwise" }
+            },
+            "answer": { "sens": "antihoraire", "quarts": "1" },
+            "from": ["plan-arrivee", "chef-dit"],
+            "rules": [
+              {
+                "clues": ["chef-dit"],
+                "not": { "quarts": ["3"] },
+                "text": {
+                  "fr": "Trois quarts de tour ? Le chef a déjà fait le nœud pour toi. Il y a plus court.",
+                  "en": "Three quarters of a turn? The stationmaster has already tied that knot. There is a shorter way."
+                }
+              },
+              {
+                "clues": ["plan-arrivee", "chef-dit"],
+                "is": { "sens": "antihoraire", "quarts": "1" },
+                "text": {
+                  "fr": "La maquette tourne : la porte s’ouvrirait sur un mur. Elle part de l’ouest et doit finir au sud.",
+                  "en": "The model turns: the door would open onto a wall. It starts in the west and has to end up in the south."
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Au bout de la voie, toute la gare pivote d’un quart de tour. Dehors, les étoiles défilent dans le mauvais sens. La chèvre a l’air malade.",
+              "en": "At the end of the track the whole station swings a quarter turn. Outside, the stars slide the wrong way. The goat looks ill."
+            }
+          ],
+          "wrong": { "fr": "La petite gare du plan revient à sa place.", "en": "The little station on the plan goes back to where it was." },
+          "hints": [
+            {
+              "fr": "Il faut le plan sous le levier et ce que dit le chef au téléphone.",
+              "en": "You need the plan below the lever and what the stationmaster says on the phone."
+            },
+            {
+              "fr": "La porte regarde l’ouest, à gauche du plan. La place est au sud, en bas. Quel est le chemin le plus court ?",
+              "en": "The door looks west, on the left of the plan. The square is south, at the bottom. Which way is shorter?"
+            },
+            {
+              "fr": "Un quart de tour, à l’inverse d’une montre : la porte passe de la gauche au bas du plan, donc de l’ouest au sud.",
+              "en": "One quarter turn, anticlockwise: the door moves from the left of the plan to the bottom, so from west to south."
+            }
+          ]
+        },
+        { "id": "mouchard", "label": { "fr": "La bande de papier", "en": "The paper strip" }, "needs": ["signal"], "gives": ["bande"] },
+        {
+          "id": "micro",
+          "label": { "fr": "Le micro", "en": "The microphone" },
+          "needs": ["signal"],
+          "ask": {
+            "look": "sentence",
+            "text": {
+              "fr": "« Mesdames et messieurs, {quoi} de 23 h 12 arrive à {ou}, avec {retard} de retard. »",
+              "en": "“Ladies and gentlemen, the 11.12 {quoi} is arriving at {ou}, {retard} late.”"
+            },
+            "slots": [
+              { "id": "quoi", "label": { "fr": "Quoi ?", "en": "What?" }, "options": ["m-train", "m-gateau", "m-gare"] },
+              { "id": "ou", "label": { "fr": "Où ?", "en": "Where?" }, "options": ["m-basse", "m-haute", "m-mer"] },
+              { "id": "retard", "label": { "fr": "Combien ?", "en": "How late?" }, "options": ["m-14", "m-17", "m-28", "m-43"] }
+            ],
+            "words": {
+              "m-train": { "fr": "le train", "en": "train" },
+              "m-gateau": { "fr": "le gâteau", "en": "cake" },
+              "m-gare": { "fr": "la gare", "en": "station" },
+              "m-basse": { "fr": "Basse-Ourle", "en": "Lower Ourle" },
+              "m-haute": { "fr": "Haute-Ourle", "en": "Upper Ourle" },
+              "m-mer": { "fr": "la mer", "en": "the seaside" },
+              "m-14": { "fr": "14 minutes", "en": "14 minutes" },
+              "m-17": { "fr": "17 minutes", "en": "17 minutes" },
+              "m-28": { "fr": "28 minutes", "en": "28 minutes" },
+              "m-43": { "fr": "43 minutes", "en": "43 minutes" }
+            },
+            "answer": { "quoi": "m-gare", "ou": "m-haute", "retard": "m-17" },
+            "from": ["volets", "horaires", "bande"],
+            "rules": [
+              {
+                "clues": ["volets"],
+                "is": { "quoi": "m-gare" },
+                "text": { "fr": "Il n’y a jamais eu de… enfin, regarde par la fenêtre.", "en": "There never was a… well, look out of the window." }
+              },
+              {
+                "clues": ["horaires"],
+                "is": { "ou": "m-haute" },
+                "text": {
+                  "fr": "L’horaire dit où l’on va. Vers le haut, si tu veux un indice.",
+                  "en": "The timetable says where we are going. Upwards, if that helps."
+                }
+              },
+              {
+                "clues": ["bande"],
+                "is": { "retard": "m-17" },
+                "text": {
+                  "fr": "Le retard, c’est le temps passé à l’arrêt. La bande donne le début et la fin.",
+                  "en": "We are late by the time we stood still. The strip gives the start and the end of it."
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Ta voix résonne dans toute la gare, et dans toute la vallée. Mme Ozanne applaudit d’une seule main, l’autre tricote.",
+              "en": "Your voice booms through the station, and across the whole valley. Mrs Ozanne claps with one hand. The other one is knitting."
+            }
+          ],
+          "wrong": {
+            "fr": "Le micro siffle : une annonce doit être exacte. C’est écrit dessus.",
+            "en": "The microphone whistles: an announcement must be accurate. It says so on the stand."
+          },
+          "hints": [
+            {
+              "fr": "Il faut l’horaire de la salle d’attente et la bande de papier. Et ce que tu as vu là-haut.",
+              "en": "You need the timetable from the waiting room and the paper strip. And what you saw upstairs."
+            },
+            {
+              "fr": "Compte les minutes entre l’arrêt et la reprise. Et réfléchis bien à ce qui roule.",
+              "en": "Count the minutes between the stop and the restart. And think hard about what is actually moving."
+            },
+            {
+              "fr": "La gare de 23 h 12 arrive à Haute-Ourle avec 17 minutes de retard : de 23 h 26 à 23 h 43, elle n’a pas bougé.",
+              "en": "The 11.12 station is arriving at Upper Ourle, 17 minutes late: it did not move from 11.26 to 11.43."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "grenier",
+      "chapter": "gare",
+      "needs": ["escalier"],
+      "name": { "fr": "La chambre du haut", "en": "The room at the top" },
+      "picture": "grenier",
+      "alt": {
+        "fr": "Une chambre sous le toit. Le lit a des rebords, le réveil est vissé à la table. Quatre portraits sans nom sur un panneau de bois. Un large volet de fer occupe tout un mur.",
+        "en": "A bedroom under the roof. The bed has raised sides, the alarm clock is screwed to the table. Four portraits without names on a wooden panel. A wide iron shutter fills a whole wall."
+      },
+      "text": [
+        {
+          "unless": ["volets"],
+          "fr": "La chambre du chef. Un lit à rebords, un réveil vissé. Soit il dort mal, soit il dort très bien. Un volet de fer prend tout le mur.",
+          "en": "The stationmaster’s bedroom. A bed with sides, an alarm clock screwed down. Either he sleeps badly or he sleeps very well. An iron shutter takes up the whole wall."
+        },
+        {
+          "when": ["volets"],
+          "fr": "Le volet est levé. La lune entre jusqu’au lit. Une porte vitrée donne sur un balcon. En bas, quelqu’un tricote toujours dans la salle d’attente, et ce quelqu’un savait.",
+          "en": "The shutter is up. Moonlight reaches the bed. A glass door leads to a balcony. Downstairs in the waiting room, somebody is still knitting, and that somebody knew."
+        }
+      ],
+      "steps": [
+        { "id": "voir-portraits", "label": { "fr": "Les quatre portraits", "en": "The four portraits" }, "gives": ["portraits"] },
+        { "id": "lire-carnet", "label": { "fr": "Le carnet sur la table", "en": "The notebook on the table" }, "gives": ["carnet-chefs"] },
+        {
+          "id": "noms",
+          "label": { "fr": "Les quatre plaques de nom", "en": "The four name plates" },
+          "ask": {
+            "look": "plan",
+            "text": {
+              "fr": "Quatre plaques de laiton, quatre cadres. Qui est assis devant quoi ?",
+              "en": "Four brass plates, four frames. Who is sitting in front of what?"
+            },
+            "slots": [
+              { "id": "devant-moulin", "label": { "fr": "Devant le moulin", "en": "In front of the mill" } },
+              { "id": "devant-noir", "label": { "fr": "Devant le noir", "en": "In front of the dark" } },
+              { "id": "devant-cascade", "label": { "fr": "Devant la cascade", "en": "In front of the waterfall" } },
+              { "id": "devant-arbre", "label": { "fr": "Devant l’arbre", "en": "In front of the tree" } }
+            ],
+            "options": ["n-achille", "n-berthe", "n-constant", "n-delia"],
+            "once": true,
+            "words": {
+              "n-achille": { "fr": "Achille", "en": "Achille" },
+              "n-berthe": { "fr": "Berthe", "en": "Berthe" },
+              "n-constant": { "fr": "Constant", "en": "Constant" },
+              "n-delia": { "fr": "Délia", "en": "Délia" }
+            },
+            "answer": { "devant-moulin": "n-achille", "devant-noir": "n-constant", "devant-cascade": "n-delia", "devant-arbre": "n-berthe" },
+            "from": ["portraits", "carnet-chefs", "tasses"],
+            "rules": [
+              {
+                "clues": ["portraits", "carnet-chefs"],
+                "is": { "devant-noir": "n-constant" },
+                "text": {
+                  "fr": "Une photo où l’on ne voit rien : la fenêtre de laquelle est toute noire ?",
+                  "en": "A photo that is all black: whose window is pitch dark?"
+                }
+              },
+              {
+                "clues": ["portraits", "carnet-chefs", "tasses"],
+                "next": ["n-delia", "n-berthe"],
+                "text": {
+                  "fr": "Berthe a posé un arrêt plus haut que Délia. Rappelle-toi l’ordre des tasses : quels arrêts se touchent ?",
+                  "en": "Berthe sat one stop higher than Délia. Remember the order of the cups: which stops are neighbours?"
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Les plaques s’enclenchent et le panneau coulisse. Derrière, dans le volet, un trou carré. Quatre chefs, une seule fenêtre : tu y penseras plus tard.",
+              "en": "The plates click in and the panel slides away. Behind it, in the shutter, a square hole. Four stationmasters, one window: something to think about later."
+            }
+          ],
+          "wrong": {
+            "fr": "Les plaques retombent. Les quatre chefs ont l’air de se retenir de rire.",
+            "en": "The plates drop off. All four stationmasters seem to be trying not to laugh."
+          },
+          "hints": [
+            {
+              "fr": "Il faut regarder les portraits, lire le carnet, et te souvenir des tasses du buffet.",
+              "en": "Look at the portraits, read the notebook, and remember the cups in the café."
+            },
+            {
+              "fr": "Constant d’abord : tout est noir. Puis cherche deux arrêts voisins pour Délia et Berthe.",
+              "en": "Constant first: all black. Then find two neighbouring stops for Délia and Berthe."
+            },
+            {
+              "fr": "Constant devant le noir, Délia devant la cascade, Berthe devant l’arbre, juste au-dessus. Il reste le moulin pour Achille.",
+              "en": "Constant in front of the dark, Délia in front of the waterfall, Berthe in front of the tree, just above. That leaves the mill for Achille."
+            }
+          ]
+        },
+        {
+          "id": "volets",
+          "label": { "fr": "Le trou carré du volet", "en": "The square hole in the shutter" },
+          "needs": ["noms"],
+          "uses": ["manivelle"],
+          "to": "nuages",
+          "reply": [{ "fr": "La manivelle grince. Le volet monte, lame après lame.", "en": "The crank squeals. Up goes the shutter, slat by slat." }],
+          "wrong": { "fr": "Le trou est carré. Il attend quelque chose qui tourne.", "en": "The hole is square. It wants something that turns." },
+          "hints": [
+            {
+              "fr": "Il faut l’outil que le chef garde dans sa valise, à la consigne.",
+              "en": "You need the tool that the stationmaster keeps in his suitcase, in left luggage."
+            },
+            {
+              "fr": "Le trou est carré, et l’étiquette de l’outil parle d’un volet.",
+              "en": "The hole is square, and the label on the tool mentions a shutter."
+            },
+            {
+              "fr": "Mets la manivelle dans le trou carré : son étiquette dit « GRAND VOLET ».",
+              "en": "Put the crank in the square hole: its label says “BIG SHUTTER”."
+            }
+          ]
+        },
+        {
+          "id": "lire-reglement",
+          "label": { "fr": "Les mots gravés sous le volet", "en": "The words engraved under the shutter" },
+          "needs": ["se-retourner"],
+          "gives": ["reglement"]
+        }
+      ]
+    },
+    {
+      "id": "nuages",
+      "chapter": "gare",
+      "needs": ["volets"],
+      "name": { "fr": "Derrière le volet", "en": "Behind the shutter" },
+      "picture": "nuages",
+      "alt": {
+        "fr": "Vue de loin : une petite gare entière, toit, cheminée, géraniums et fenêtres allumées, grimpe sur des rails au flanc d’une montagne, au-dessus d’une mer de nuages, sous la lune.",
+        "en": "Seen from afar: a whole little station, roof, chimney, geraniums and lit windows, climbs on rails up the side of a mountain, above a sea of clouds, under the moon."
+      },
+      "text": [
+        {
+          "fr": "Il n’y a pas de quai. Il n’y a pas de rue non plus. Sous la fenêtre, il y a des nuages, et la lune posée dessus.",
+          "en": "There is no platform. There is no street either. Below the window there are clouds, with the moon lying on top of them."
+        },
+        {
+          "fr": "La gare grimpe la montagne. Toute la gare, sur des rails, avec son toit, son buffet et ses géraniums.",
+          "en": "The station is climbing the mountain. The whole station, on rails, with its roof, its café and its geraniums."
+        },
+        { "fr": "Tu n’as pas raté le 23 h 12. Tu es dedans depuis le début.", "en": "You did not miss the 11.12. You have been on it all along." }
+      ],
+      "steps": [
+        {
+          "id": "se-retourner",
+          "label": { "fr": "Se retourner, très lentement", "en": "Turn round, very slowly" },
+          "to": "grenier",
+          "reply": [
+            {
+              "fr": "Un long soupir sous le plancher. La gare ralentit et s’arrête, avec la dignité d’une dame qui a oublié ses clés.",
+              "en": "A long sigh under the floor. The station slows down and stops, with the dignity of a lady who has forgotten her keys."
+            },
+            {
+              "fr": "Une cascade gronde contre le toit. Et là, à trois mètres du balcon, brille une autre gare. Quelqu’un te fait coucou.",
+              "en": "A waterfall is roaring against the roof. And there, three metres from the balcony, shines another station. Somebody is waving at you."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "machines",
+      "chapter": "gare",
+      "needs": ["trappe"],
+      "name": { "fr": "Sous le plancher", "en": "Under the floor" },
+      "picture": "machines",
+      "alt": {
+        "fr": "Une salle basse au-dessus des rails. Un gros câble, un compteur à trois chiffres bloqué sur 400, quatre cuves, quatre robinets de formes différentes, des tuyaux emmêlés.",
+        "en": "A low room above the rails. A thick cable, a three-figure counter stuck at 400, four tanks, four taps of different shapes, a tangle of pipes."
+      },
+      "text": [
+        {
+          "unless": ["compteur"],
+          "fr": "Un câble relie les deux gares : la plus lourde descend, l’autre monte. Mais le compteur s’est coincé sur 400 mètres. Une gare qui ne sait plus où elle est préfère s’arrêter. Tu la comprends.",
+          "en": "One cable links the two stations: the heavier one goes down, the other goes up. But the counter has jammed at 400 metres. A station that no longer knows where it is would rather stop. You can relate."
+        },
+        {
+          "when": ["compteur"],
+          "unless": ["vannes"],
+          "fr": "Le compteur est à jour. Reste le poids : pendant l’arrêt, la cascade, de ton côté, a rempli tes cuves à ras bord.",
+          "en": "The counter is right again. That leaves the weight: while you stood here, the waterfall, which is on your side, filled your tanks to the brim."
+        },
+        {
+          "when": ["vannes"],
+          "unless": ["signal"],
+          "fr": "L’eau jaillit entre les rails et le câble se tend. Sous toi, la gare a envie de partir.",
+          "en": "Water gushes out between the rails and the cable tightens. Beneath you, the station is itching to go."
+        },
+        {
+          "when": ["signal"],
+          "fr": "Le câble file en chantant. Les roues font leur tac-tac, à un mètre de tes oreilles.",
+          "en": "The cable runs, singing. The wheels go clack-clack, a metre from your ears."
+        }
+      ],
+      "steps": [
+        { "id": "lire-jauge", "label": { "fr": "La jauge", "en": "The gauge" }, "gives": ["jauge"] },
+        { "id": "suivre-tuyaux", "label": { "fr": "Les tuyaux", "en": "The pipes" }, "gives": ["tuyaux"] },
+        {
+          "id": "compteur",
+          "label": { "fr": "Le compteur", "en": "The counter" },
+          "ask": {
+            "look": "dials",
+            "text": {
+              "fr": "« ALTITUDE DE LA GARE, EN MÈTRES. » Il est resté sur celle du départ. Où êtes-vous vraiment ?",
+              "en": "“ALTITUDE OF THE STATION, IN METRES.” It is still showing where you set off. Where are you really?"
+            },
+            "slots": [
+              { "id": "centaines", "label": { "fr": "Centaines", "en": "Hundreds" } },
+              { "id": "dizaines", "label": { "fr": "Dizaines", "en": "Tens" } },
+              { "id": "unites", "label": { "fr": "Unités", "en": "Units" } }
+            ],
+            "options": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
+            "answer": { "centaines": "7", "dizaines": "5", "unites": "0" },
+            "from": ["horaires", "aiguille-arretee"],
+            "rules": [
+              {
+                "clues": ["horaires", "aiguille-arretee"],
+                "not": { "centaines": ["3", "0"] },
+                "text": {
+                  "fr": "Ça, c’est peut-être ce que la gare a grimpé. Mais elle ne partait pas de la mer.",
+                  "en": "That may be how far you have climbed. But you did not start at the seaside."
+                }
+              },
+              {
+                "clues": ["horaires", "aiguille-arretee"],
+                "is": { "centaines": "7", "dizaines": "5", "unites": "0" },
+                "text": {
+                  "fr": "Prends l’altitude du départ, sur l’horaire. Ajoute 50 mètres pour chaque cran du baromètre.",
+                  "en": "Take the altitude of departure, on the timetable. Add 50 metres for each notch on the barometer."
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "750. Exactement à mi-chemin, là où les deux gares se croisent. Quelque chose se débloque du côté des robinets.",
+              "en": "750. Exactly halfway, where the two stations meet. Something comes unstuck over by the taps."
+            }
+          ],
+          "wrong": { "fr": "Le compteur retombe sur 400, têtu comme une chèvre.", "en": "The counter falls back to 400, as stubborn as a goat." },
+          "hints": [
+            {
+              "fr": "Il faut l’altitude du départ, sur l’horaire, et le baromètre à l’arrêt, dans la salle d’attente.",
+              "en": "You need the altitude of departure, on the timetable, and the barometer at rest, in the waiting room."
+            },
+            {
+              "fr": "Un cran vaut 50 mètres. Combien de crans depuis le départ ? Et d’où partait-on ?",
+              "en": "One notch is 50 metres. How many notches since we left? And how high did we start?"
+            },
+            {
+              "fr": "Mets 750 : sept crans de 50 mètres font 350, et le départ était à 400.",
+              "en": "Set 750: seven notches of 50 metres make 350, and we started at 400."
+            }
+          ]
+        },
+        {
+          "id": "vannes",
+          "label": { "fr": "Les quatre robinets", "en": "The four taps" },
+          "needs": ["compteur"],
+          "locked": {
+            "fr": "Bloqués, tant que le compteur ne sait pas où est la gare.",
+            "en": "Locked, as long as the counter does not know where the station is."
+          },
+          "ask": {
+            "look": "dials",
+            "text": {
+              "fr": "Chaque robinet vide une cuve entière. Lesquels ouvrir pour que ta gare monte ?",
+              "en": "Each tap drains a whole tank. Which ones will you open to make your station go up?"
+            },
+            "slots": [
+              { "id": "r-roue", "label": { "fr": "La roue", "en": "The wheel" } },
+              { "id": "r-carre", "label": { "fr": "Le carré", "en": "The square" } },
+              { "id": "r-etoile", "label": { "fr": "L’étoile", "en": "The star" } },
+              { "id": "r-croix", "label": { "fr": "La croix", "en": "The cross" } }
+            ],
+            "options": ["ferme", "ouvert"],
+            "words": { "ferme": { "fr": "fermé", "en": "shut" }, "ouvert": { "fr": "ouvert", "en": "open" } },
+            "answer": { "r-roue": "ferme", "r-carre": "ouvert", "r-etoile": "ferme", "r-croix": "ouvert" },
+            "from": ["jauge", "yael-jauge", "tuyaux"],
+            "rules": [
+              {
+                "clues": ["jauge", "yael-jauge", "tuyaux"],
+                "is": { "r-carre": "ouvert" },
+                "text": {
+                  "fr": "Trop lourd ! Même en vidant les trois autres cuves, il te resterait 5 tonnes. Il en faut deux de moins que Yaël.",
+                  "en": "Too heavy! Even with the other three tanks empty, you would still carry 5 tonnes. You need two less than Yaël."
+                }
+              },
+              {
+                "clues": ["jauge", "yael-jauge", "tuyaux"],
+                "is": { "r-roue": "ferme", "r-etoile": "ferme", "r-croix": "ouvert" },
+                "text": {
+                  "fr": "Ce n’est pas le bon poids. Combien de tonnes dois-tu garder ? Combien faut-il donc en lâcher ?",
+                  "en": "That is not the right weight. How many tonnes should you keep? So how many must go?"
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Sept tonnes d’eau tombent dans la nuit avec un vacarme énorme. On ne s’entend plus. Là-haut, sur l’autre balcon, Yaël cherche sa lanterne.",
+              "en": "Seven tonnes of water crash into the night. You cannot hear yourself think. Up on the other balcony, Yaël is looking for her lantern."
+            }
+          ],
+          "wrong": {
+            "fr": "L’aiguille du câble hésite. Les robinets se referment et la cascade remplit tout de nouveau.",
+            "en": "The needle on the cable wavers. The taps close again and the waterfall fills everything back up."
+          },
+          "hints": [
+            {
+              "fr": "Il faut ta jauge et sa plaque, les tuyaux, et la jauge de Yaël. Elle est sur son balcon.",
+              "en": "You need your gauge and its plate, the pipes, and Yaël’s gauge. She is out on her balcony."
+            },
+            {
+              "fr": "Yaël a 6 tonnes. Il t’en faut deux de moins, et tu en as 11. Combien faut-il en lâcher ?",
+              "en": "Yaël has 6 tonnes. You need two less, and you have 11. How many must go?"
+            },
+            {
+              "fr": "Ouvre le carré et la croix : 5 et 2 font 7 tonnes en moins. Il t’en reste 4, deux de moins que Yaël.",
+              "en": "Open the square and the cross: 5 and 2 make 7 tonnes gone. You keep 4, two less than Yaël."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "balcon",
+      "chapter": "gare",
+      "needs": ["se-retourner"],
+      "name": { "fr": "Le balcon", "en": "The balcony" },
+      "picture": "balcon",
+      "alt": {
+        "fr": "Un balcon étroit en plein ciel. En face, à trois mètres, une gare jumelle tout allumée. Yaël est à la rambarde. Une cascade blanche tombe tout près, des nuages dessous.",
+        "en": "A narrow balcony in the open sky. Opposite, three metres away, a twin station with all its lights on. Yaël is at the railing. A white waterfall close by, clouds below."
+      },
+      "text": [
+        {
+          "unless": ["lancer"],
+          "fr": "Deux gares arrêtées côte à côte au-dessus des nuages. Yaël est accrochée à sa rambarde. « Ils auraient pu me le DIRE ! »",
+          "en": "Two stations standing side by side above the clouds. Yaël is clinging to her railing. “They could have TOLD me!”"
+        },
+        {
+          "when": ["lancer"],
+          "unless": ["signal"],
+          "fr": "Chaque gare a retrouvé sa clé. Il ne manque plus qu’un départ.",
+          "en": "Each station has its own key back. All that is missing is a departure."
+        },
+        {
+          "when": ["signal"],
+          "fr": "La gare de Yaël s’enfonce dans les nuages, fenêtre après fenêtre. Tu gardes sa lanterne en vue le plus longtemps possible.",
+          "en": "Yaël’s station sinks into the clouds, one window after another. You keep her lantern in sight for as long as you can."
+        }
+      ],
+      "steps": [
+        {
+          "id": "parler-yael",
+          "label": { "fr": "Yaël, en vrai", "en": "Yaël, in person" },
+          "with": "yael",
+          "gives": ["yael-jauge"],
+          "reply": [
+            {
+              "by": "yael",
+              "fr": "« J’ai ouvert un volet, et il y avait une GARE. J’ai crié. Tu m’as entendue ? — Tout le monde t’a entendue. »",
+              "en": "“I opened a shutter and there was a STATION. I screamed. Did you hear me?” “Everybody heard you.”"
+            },
+            {
+              "by": "yael",
+              "fr": "« Ma jauge à moi dit 6 tonnes. Le livret dit de ne toucher à rien, et pour une fois je suis d’accord. »",
+              "en": "“My gauge says 6 tonnes. The booklet says to touch nothing, and for once I agree with it.”"
+            }
+          ]
+        },
+        { "id": "lire-signaux", "label": { "fr": "La plaque de la lanterne", "en": "The plate by the lantern" }, "gives": ["signaux"] },
+        {
+          "id": "lancer",
+          "label": { "fr": "Lancer la clé à Yaël", "en": "Throw Yaël her key" },
+          "needs": ["reglement"],
+          "uses": ["cle-nouee"],
+          "gives": ["notre-cle"],
+          "reply": [
+            {
+              "fr": "L’écharpe rouge se déroule dans la lune, neuf mètres, une manche. Yaël l’attrape du premier coup et n’en revient pas.",
+              "en": "The red scarf unrolls in the moonlight, nine metres, one sleeve. Yaël catches it first time and cannot believe it."
+            },
+            {
+              "fr": "Elle détache sa clé, noue la tienne, relance. « Bonsoir ! » crie-t-elle. C’est dans le règlement.",
+              "en": "She unties her key, ties yours on, throws it back. “Good evening!” she shouts. It is in the rules."
+            }
+          ],
+          "wrong": {
+            "fr": "Trois mètres de vide. Si ça tombe, c’est dans la vallée, et sans adresse.",
+            "en": "Three metres of empty air. Anything you drop lands in the valley, with no address."
+          },
+          "hints": [
+            {
+              "fr": "Il faut la clé de l’autre gare, et de quoi la lancer sans la perdre.",
+              "en": "You need the other station’s key, and a way to throw it without losing it."
+            },
+            {
+              "fr": "La clé est au cou du contrôleur, à la consigne. Mme Ozanne a quelque chose de très long.",
+              "en": "The key hangs round the inspector’s neck, in left luggage. Mrs Ozanne has something very long."
+            },
+            {
+              "fr": "Prends la clé de la chèvre, noue-la à l’écharpe dans ton sac, puis lance : chaque gare doit retrouver sa clé.",
+              "en": "Take the goat’s key, tie it to the scarf in your bag, then throw it: each station must get its own key back."
+            }
+          ]
+        },
+        {
+          "id": "guetter",
+          "label": { "fr": "La lanterne d’en face", "en": "The lantern opposite" },
+          "needs": ["vannes", "lancer"],
+          "locked": {
+            "fr": "Yaël garde sa lanterne éteinte. Le poids, les clés : tout doit être prêt avant le départ.",
+            "en": "Yaël keeps her lantern dark. Weight, keys: everything must be ready before you leave."
+          },
+          "gives": ["eclats"]
+        },
+        {
+          "id": "signal",
+          "label": { "fr": "Ta lanterne", "en": "Your lantern" },
+          "needs": ["guetter"],
+          "locked": { "fr": "Rien à répondre : l’autre gare n’a encore rien dit.", "en": "Nothing to answer yet: the other station has not said anything." },
+          "ask": {
+            "look": "beats",
+            "text": {
+              "fr": "Avec le bruit de l’eau, la voix ne sert plus à rien. Réponds à Yaël : cinq éclats.",
+              "en": "With all this water, shouting is no use. Answer Yaël: five flashes."
+            },
+            "slots": [{ "id": "eclat-1" }, { "id": "eclat-2" }, { "id": "eclat-3" }, { "id": "eclat-4" }, { "id": "eclat-5" }],
+            "options": ["court", "long"],
+            "words": { "court": { "fr": "court", "en": "short" }, "long": { "fr": "long", "en": "long" } },
+            "answer": { "eclat-1": "long", "eclat-2": "court", "eclat-3": "court", "eclat-4": "long", "eclat-5": "long" },
+            "from": ["eclats", "signaux"],
+            "rules": [
+              {
+                "clues": ["eclats", "signaux"],
+                "is": { "eclat-1": "long" },
+                "text": {
+                  "fr": "Yaël fait coucou : elle croit voir son reflet. On ne répond pas la même chose.",
+                  "en": "Yaël waves: she thinks she is seeing her reflection. You are not meant to send the same thing back."
+                }
+              },
+              {
+                "clues": ["eclats", "signaux"],
+                "is": { "eclat-1": "long", "eclat-2": "court", "eclat-3": "court", "eclat-4": "long", "eclat-5": "long" },
+                "text": {
+                  "fr": "Bon début. Garde l’ordre de Yaël, et échange chaque court contre un long.",
+                  "en": "Good start. Keep Yaël’s order, and swap every short for a long."
+                }
+              }
+            ]
+          },
+          "reply": [
+            {
+              "fr": "Un temps. Puis les deux freins lâchent ensemble. L’autre gare descend, la tienne monte, sans un bruit d’abord.",
+              "en": "A pause. Then both brakes let go together. The other station goes down, yours goes up, without a sound at first."
+            },
+            {
+              "by": "yael",
+              "fr": "« JEUDI PROCHAIN ? » hurle Yaël. Tac-tac, répond le radiateur.",
+              "en": "“NEXT THURSDAY?” yells Yaël. Clack-clack, says the radiator."
+            }
+          ],
+          "wrong": {
+            "fr": "Yaël penche la tête. Ce n’est pas la réponse prévue par le règlement.",
+            "en": "Yaël tilts her head. That is not the answer in the rules."
+          },
+          "hints": [
+            {
+              "fr": "Il faut les cinq éclats de Yaël et la plaque de la lanterne.",
+              "en": "You need Yaël’s five flashes and the plate by the lantern."
+            },
+            {
+              "fr": "La plaque demande de répondre avec le contraire de chaque éclat, dans le même ordre.",
+              "en": "The plate wants the opposite of each flash, in the same order."
+            },
+            {
+              "fr": "Long, court, court, long, long : le contraire exact de court, long, long, court, court.",
+              "en": "Long, short, short, long, long: the exact opposite of short, long, long, short, short."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arrivee",
+      "chapter": "fin",
+      "ending": "success",
+      "name": { "fr": "Haute-Ourle, 23 h 57", "en": "Upper Ourle, 11.57" },
+      "picture": "arrivee",
+      "alt": {
+        "fr": "La porte s’ouvre sur une place de village en fête. Des guirlandes, une vingtaine d’amis, et tous regardent la gare. Lou est devant. Une chèvre à casquette sort la première.",
+        "en": "The door opens onto a village square with a party going on. Strings of lights, some twenty friends, all staring at the station. Lou is at the front. A goat in a cap walks out first."
+      },
+      "text": [
+        {
+          "fr": "La porte s’ouvre sur la place. Lou guettait un train. Elle a vu arriver une gare, une chèvre, une dame au tricot, et toi.",
+          "en": "The door opens right on the village square. Lou was looking out for a train. What she got was a station, a goat, a lady with her knitting, and you."
+        },
+        {
+          "fr": "Elle soulève le couvercle. « LOU A 1 AN. » Silence. « C’est le plus beau gâteau de ma vie. Enfin, de mon année. »",
+          "en": "She lifts the lid. “LOU IS 1.” Silence. “Best cake of my life,” she says. “All one year of it.”"
+        },
+        {
+          "fr": "Puis : « Tu es en retard. » Non. Toi, tu étais à l’heure. C’est la gare.",
+          "en": "Then: “You are late.” No. You were right on time. It was the station."
+        }
+      ]
+    }
+  ],
+  "play": {
+    "format": 1,
+    "clock": {
+      "start": "countdown",
+      "minutes": 90,
+      "stops": ["scene:nuages"],
+      "penalty": { "answer": 2, "object": 1, "pair": 1 },
+      "hint": [0, 1, 3],
+      "most": 8,
+      "end": {
+        "inTime": { "fr": "Lou n’a pas encore soufflé ses bougies.", "en": "Lou has not blown out her candles yet." },
+        "over": {
+          "fr": "Lou a retardé toutes les horloges du village. C’est ça, l’amitié.",
+          "en": "Lou has put back every clock in the village. That is friendship."
+        }
+      }
+    },
+    "page": ["nuages"],
+    "after": ["grille"],
+    "rest": {
+      "scene": "nuages",
+      "text": {
+        "fr": "Bon moment pour une pause : la gare t’attendra. Pour une fois.",
+        "en": "A good place to take a break: the station will wait. For once."
+      }
+    },
+    "moves": {
+      "grille": {
+        "kind": "move",
+        "how": "reach",
+        "picture": "pres-grille",
+        "text": { "fr": "Fais descendre l’aimant entre les barreaux, jusqu’à la clé.", "en": "Lower the magnet between the bars, down to the key." },
+        "alt": {
+          "fr": "Sous la grille du plancher, une clé brille au fond, un peu à droite.",
+          "en": "Under the grating in the floor, a key gleams at the bottom, a little to the right."
+        },
+        "from": { "x": 30, "y": 24 },
+        "finds": [{ "x": 66, "y": 69, "name": { "fr": "la clé tient à l’aimant", "en": "the key holds on to the magnet" } }]
+      },
+      "voir-barometre": {
+        "kind": "look",
+        "picture": "pres-barometre",
+        "text": { "fr": "Tu approches le nez du verre.", "en": "You bring your nose close to the glass." },
+        "alt": {
+          "fr": "Un baromètre de laiton. L’aiguille noire est loin d’un repère doré.",
+          "en": "A brass barometer. The black hand is far from a gold mark."
+        }
+      },
+      "ouvrir-boite": {
+        "kind": "look",
+        "picture": "pres-gateau",
+        "text": { "fr": "Tu soulèves le couvercle.", "en": "You lift the lid." },
+        "alt": {
+          "fr": "Un gâteau blanc, serré contre un bord de sa boîte. Le chiffre du bout est écrasé.",
+          "en": "A white cake, squeezed against one side of its box. The last figure is squashed."
+        }
+      },
+      "ecouter-radiateur": {
+        "kind": "listen",
+        "text": { "fr": "Tu poses la main dessus. Il est glacé.", "en": "You put your hand on it. It is freezing." },
+        "notes": ["short", "short", "rest", "short", "short", "rest", "short", "short"]
+      },
+      "voir-autocollants": {
+        "kind": "look",
+        "picture": "pres-autocollants",
+        "text": { "fr": "Tu tournes la valise vers la lampe.", "en": "You turn the case towards the lamp." },
+        "alt": {
+          "fr": "Quatre autocollants qui se chevauchent : un volcan, un ours, un palmier, un phare.",
+          "en": "Four stickers that overlap: a volcano, a bear, a palm tree, a lighthouse."
+        }
+      },
+      "bouton-annonce": {
+        "kind": "listen",
+        "text": {
+          "fr": "Le haut-parleur grésille, puis chante. Tu peux réécouter autant que tu veux.",
+          "en": "The loudspeaker crackles, then sings. You can play it as often as you like."
+        },
+        "notes": ["low", "high", "middle", "middle", "high"]
+      },
+      "escalier": { "kind": "set", "right": "answer", "tones": ["low", "middle", "high"] },
+      "voir-portraits": {
+        "kind": "look",
+        "picture": "pres-portraits",
+        "text": { "fr": "Tu lèves la lampe vers les cadres.", "en": "You lift the lamp to the frames." },
+        "alt": {
+          "fr": "Quatre portraits devant la même fenêtre. Dehors : un moulin, du noir, une cascade, un arbre seul.",
+          "en": "Four portraits at the same window. Outside: a mill, blackness, a waterfall, a lone tree."
+        }
+      },
+      "volets": {
+        "kind": "set",
+        "text": { "fr": "La manivelle entre dans le trou carré. Tourne !", "en": "The crank fits the square hole. Turn!" },
+        "right": { "turns": 6 }
+      },
+      "relire-barometre": {
+        "kind": "look",
+        "picture": "pres-barometre",
+        "text": { "fr": "L’aiguille ne bouge plus. Tu comptes les crans.", "en": "The hand has stopped. You count the notches." },
+        "alt": { "fr": "L’aiguille noire est sept crans sous le repère doré.", "en": "The black hand is seven notches below the gold mark." }
+      },
+      "trappe": { "kind": "set", "right": "answer", "control": "discs" },
+      "suivre-tuyaux": {
+        "kind": "look",
+        "picture": "pres-tuyaux",
+        "text": { "fr": "Tu suis chaque tuyau du doigt.", "en": "You follow each pipe with a finger." },
+        "alt": {
+          "fr": "Quatre robinets en haut, quatre cuves en bas, et des tuyaux qui se croisent.",
+          "en": "Four taps at the top, four tanks at the bottom, and pipes that cross."
+        }
+      },
+      "vannes": {
+        "kind": "set",
+        "right": "answer",
+        "control": "taps",
+        "weighs": { "full": 11, "of": { "r-roue": 3, "r-carre": 5, "r-etoile": 1, "r-croix": 2 } }
+      },
+      "lancer": {
+        "kind": "move",
+        "how": "throw",
+        "picture": "pres-lancer",
+        "text": { "fr": "L’écharpe est enroulée à ton poignet.", "en": "The scarf is wound round your wrist." },
+        "alt": {
+          "fr": "Trois mètres de vide au clair de lune. En face, Yaël tend les bras.",
+          "en": "Three metres of empty air in the moonlight. Opposite, Yaël holds out her arms."
+        },
+        "from": { "x": 20, "y": 66 },
+        "finds": [{ "x": 75, "y": 42, "name": { "fr": "Yaël a attrapé la clé", "en": "Yaël has caught the key" } }]
+      },
+      "guetter": {
+        "kind": "listen",
+        "watch": true,
+        "text": { "fr": "Tu ne quittes pas la lanterne des yeux.", "en": "You keep your eyes on the lantern." },
+        "notes": ["short", "long", "long", "short", "short"]
+      },
+      "signal": { "kind": "set", "right": "answer", "tones": ["short", "long"] },
+      "voir-plan": {
+        "kind": "look",
+        "picture": "pres-plan",
+        "text": { "fr": "Tu lisses le papier.", "en": "You smooth out the paper." },
+        "alt": {
+          "fr": "Un plan vu du ciel, le nord en haut : la gare sur un disque, la porte du quai à l’ouest, la place au sud.",
+          "en": "A plan seen from the sky, north at the top: the station on a disc, the platform door to the west, the square to the south."
+        }
+      },
+      "sortir": { "kind": "set", "text": { "fr": "Ta clé entre dans la serrure.", "en": "Your key slides into the lock." }, "right": { "turns": 1 } }
+    }
+  }
+}

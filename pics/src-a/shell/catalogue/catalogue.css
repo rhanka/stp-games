@@ -1,0 +1,210 @@
+/* Pictures, tags, pins, and the cards of the pages that keep the former look. The shelves and the boxes are in theme/. */
+
+.educational-icon {
+  flex: none;
+  width: 1.125em;
+  height: 1.125em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tag .educational-icon {
+  margin-inline-end: 0.25em;
+  vertical-align: -0.2em;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: var(--st-foundation-spacing-3);
+  margin: var(--st-foundation-spacing-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards > li {
+  position: relative;
+  min-width: 0;
+}
+
+.page .card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--st-foundation-spacing-3);
+  height: 100%;
+  padding: var(--st-foundation-spacing-3);
+  border: 1px solid var(--st-component-card-border);
+  border-radius: var(--st-component-card-radius);
+  background: var(--st-component-card-background);
+  box-shadow: var(--st-component-card-shadow);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--st-motion-fast) var(--st-motion-easing);
+}
+
+.page .card:hover {
+  border-color: var(--st-semantic-border-interactive);
+}
+
+.card-text,
+.card-more {
+  display: grid;
+  gap: var(--st-foundation-spacing-2);
+  min-width: 0;
+}
+
+.card-text {
+  flex: 1;
+}
+
+.page .card h3 {
+  display: grid;
+  align-items: center;
+  min-height: 2.25rem;
+  margin: 0;
+  font-family: var(--st-font-display);
+  font-size: 1.0625rem;
+  line-height: 1.2;
+}
+
+.card-more {
+  color: var(--st-semantic-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.game-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-foundation-spacing-1);
+}
+
+/* The box has its final size before anything is drawn, so nothing moves when the picture arrives. */
+.cover {
+  display: block;
+  flex: none;
+  width: 6.5rem;
+  height: 6.5rem;
+  overflow: hidden;
+  border: 1px solid var(--st-semantic-border-subtle);
+  border-radius: var(--st-radius-md);
+  background: var(--st-semantic-surface-subtle);
+}
+
+.cover :is(img, canvas) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0; /* the name of the game covers the foot of a box */
+  opacity: 0;
+  transition: opacity var(--st-motion-fast) var(--st-motion-easing);
+}
+
+.cover .cover-drawn {
+  opacity: 1;
+}
+
+.pin,
+.move {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--st-component-button-radius);
+  background: transparent;
+  color: var(--st-semantic-text-secondary);
+  font-family: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pin:hover,
+.move:hover {
+  background: var(--st-component-button-secondaryHoverBackground);
+}
+
+.pin svg,
+.move svg {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.move svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The filled pin tells the state without the colour. */
+.pin[aria-pressed='true'] {
+  color: var(--st-semantic-action-primary);
+}
+
+.pin[aria-pressed='true'] svg {
+  --fill: currentColor;
+}
+
+.pin-order {
+  max-width: 40rem;
+  margin: var(--st-foundation-spacing-2) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: place;
+}
+
+.pin-order li {
+  display: flex;
+  align-items: center;
+  gap: var(--st-foundation-spacing-2);
+  min-height: 3.25rem;
+  border-bottom: 1px solid var(--st-semantic-border-subtle);
+  counter-increment: place;
+}
+
+.pin-order span {
+  flex: 1;
+  min-width: 0;
+}
+
+.pin-order span::before {
+  content: counter(place) '. ';
+}
+
+.move {
+  border-color: var(--st-component-button-secondaryBorder);
+  color: var(--st-component-button-secondaryText);
+}
+
+.move[aria-disabled='true'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--st-semantic-text-muted);
+  cursor: default;
+}
+
+.kept {
+  max-width: 40rem;
+  margin-top: var(--st-foundation-spacing-8);
+  color: var(--st-semantic-text-secondary);
+}
+
+.kept summary {
+  min-height: 2.75rem;
+  line-height: 2.75rem;
+  cursor: pointer;
+}
+
+.kept p {
+  margin-bottom: var(--st-foundation-spacing-3);
+}

@@ -1,0 +1,11 @@
+{
+  "round": {
+    "seconds": 70,
+    "from": "measured: 66 s, the slowest of 16 green jobs of the CI on 2026-12-24"
+  },
+  "known": {
+    "small": "signs of the distance at 11 px",
+    "padding": "signs of the distance, 1.9 px from their edge",
+    "canvas-target": "signs, start message and scenery; they are not to be touched"
+  }
+}

@@ -1,0 +1,159 @@
+/** The lamps in the floor: section 7.3 of docs/PINBALL.md. The flat view and the one in 3D use the same places. */
+import type { Color } from '../../gl/types';
+import { plate } from '../../gl3d/shapes';
+import type { Renderer3D } from '../../gl3d/types';
+import { arcOf, cutOf, dim, hex, type Pen, PLATE, topOf, VEILS } from './kit';
+import { breath, left, TIME } from './motion';
+import { AXIS, PIVOT, type World } from './physics';
+import { middle, type Round } from './rules';
+import type { Colors, TableView } from './scenes/types';
+import type { Place } from './tables/types';
+
+export const STORY: readonly Place[] = [[-1.3, 14.15], [-0.7, 13.98], [-0.1, 13.98], [0.5, 14.15]];
+/** On the plate of the near end. */
+export const SAVER: Place = [-0.4, 21.1];
+export const LANES: readonly (readonly [id: string, at: Place])[] = [['inL', [-3.77, 14.75]], ['inR', [2.97, 14.75]]];
+
+export interface Arrow { x: number; z: number; dx: number; dz: number }
+/** Place and direction of the arrow of a goal: 1.3 units before it, on the line from the flippers. `goal`: the part to shoot at. */
+export function arrowAt(world: World, goal: string): Arrow {
+  const to = middle(world, goal);
+  const [x, z] = [to.x - AXIS, to.z - PIVOT.z];
+  const length = Math.sqrt(x * x + z * z) || 1;
+  const [dx, dz] = [x / length, z / length];
+  return { x: to.x - 1.3 * dx, z: to.z - 1.3 * dz, dx, dz };
+}
+
+/** Darker than they look: the sun is on them, and too much light would turn them pale. Then as they look, for a device without lights. */
+const [SUNNY, BARE] = [true, false].map((sun) => {
+  const paint = (color: string, light: number) => (sun ? dim(hex(color), light) : hex(color));
+  return { AMBER: paint('ffe600', 0.36), GREEN: paint('1fc26a', 0.4), ORANGE: paint('ffa02a', 0.45), BLUE: paint('35b2e0', 0.45) };
+});
+const TICK = hex('fffaf0');
+const GLASS_DARK = hex('2a1710');
+
+/** Half-size 1, along -z: the way of the shot. */
+const ARROW: readonly Place[] = [[0, 1.15], [0.95, 0.05], [0.42, 0.05], [0.42, -0.95], [-0.42, -0.95], [-0.42, 0.05], [-0.95, 0.05]];
+/** Of `count` corners. */
+const disc = (count: number) => arcOf([0, 0], 1, 0, 360 - 360 / count, count - 1);
+const SIZE = 0.34;
+/** Lit glass, made once for every round: one mesh for the arrows, so one call. Their dark edge is the same one, larger. */
+const GLASS = topOf(plate(ARROW.map(([x, z]) => [x * SIZE * 0.84, z * SIZE * 0.84]), 0.02, 0));
+const EDGE = 1.2 / 0.84;
+
+/** How bright each lamp of the floor is lit, and how far its light goes. */
+const LIT = 0.3;
+const HALO = 3.1;
+
+export function createLamps(world: World, round: Round, { brass, quiet }: Colors) {
+  const { table, byId } = world;
+  /** Every place that the story asks for, once. */
+  const ways = [...new Set(table.story.flatMap(({ goals }) => goals.map(({ id, by }) => by ?? id)))].filter((id) => !byId[id].def.floor);
+  const arrows = ways.map((id) => ({ id, ...arrowAt(world, id) }));
+  /** Smaller where two of them are close to each other. */
+  const sizes = arrows.map((a) => (arrows.some((b) => b !== a && Math.hypot(a.x - b.x, a.z - b.z) < 0.95) ? 0.23 : SIZE));
+  const turns = arrows.map(({ dx, dz }) => Math.atan2(-dx, -dz));
+  const halo: [number, number, number, number] = [0, 0, 0, 0];
+
+  const shine = (r: Renderer3D, x: number, z: number, size: number, color: Color, on: number) => {
+    if (on <= 0.02) return;
+    for (let i = 0; i < 3; i++) halo[i] = color[i];
+    const { mesh, strong } = VEILS[cutOf(r.level)];
+    halo[3] = 0.12 * on * strong;
+    r.push();
+    r.translate(x, 0.07, z);
+    r.scale(size * HALO, 1, size * HALO);
+    r.material('matte');
+    r.glow(0.4);
+    r.mesh(mesh, 0, 0, 0, halo);
+    r.pop();
+  };
+  const lit = (r: Renderer3D, [x, z]: Place, radius: number, color: Color, on: number, high = 0) => {
+    if (on <= 0.02) return;
+    r.push();
+    r.translate(0, high, 0);
+    r.push();
+    r.glow(LIT * on);
+    r.cylinder(x, 0.04, z, radius * 0.84, 0.02, color);
+    r.pop();
+    shine(r, x, z, radius, color, on);
+    r.pop();
+  };
+  const stroke = (r: Renderer3D, x: number, z: number, long: number, thick: number, turn: number) => {
+    r.push();
+    r.translate(x, 0.07, z);
+    r.rotateY(turn);
+    r.box(0, 0, 0, long, 0.02, thick, TICK);
+    r.pop();
+  };
+  const tick = (r: Renderer3D, x: number, z: number, size: number) => {
+    r.push();
+    r.glow(0.4);
+    stroke(r, x - 0.6 * size, z + 0.3 * size, 1.15 * size, 0.4 * size, -Math.PI / 4);
+    stroke(r, x + 0.35 * size, z, 1.95 * size, 0.4 * size, 0.82);
+    r.pop();
+  };
+
+  return {
+    /** Rings of brass, dark rings and dark glasses. */
+    still(w: Pen) {
+      const DISC = disc(w.few(20));
+      const ring = (outline: readonly Place[], x: number, z: number, radius: number, turn: number, color: Color, high = 0) => {
+        const grown = (k: number) => outline.map(([a, b]): Place => [a * radius * k, -b * radius * k]);
+        w.at(x, high, z, () => {
+          w.use('brass', brass, 1);
+          w.slab(grown(1.17), 0.012, 0.02, 0.006);
+          w.use('glass', GLASS_DARK, 2);
+          w.slab(grown(1.06), 0.02, 0.02, 0.006);
+          w.use('glass', color, 2);
+          w.slab(grown(0.84), 0.028, 0.02, 0.006);
+        }, turn);
+      };
+      arrows.forEach(({ x, z }, i) => ring(ARROW, x, z, sizes[i], turns[i], quiet));
+      for (const [x, z] of STORY) ring(DISC, x, z, 0.21, 0, hex('6f757c'));
+      for (const [, [x, z]] of LANES) ring(DISC, x, z, 0.19, 0, hex('1d4c5c'));
+      ring(DISC, ...SAVER, 0.26, 0, hex('6a3a1c'), PLATE);
+    },
+    /** `lost`: from 0 to 1 once the last ball is gone. */
+    draw(r: Renderer3D, view: TableView, calm: boolean, lost: number) {
+      const strong = 1 - 0.6 * lost;
+      const { AMBER, GREEN, ORANGE, BLUE } = r.level === 'plain' ? BARE : SUNNY;
+      const pulse = calm ? 1 : breath(view.time);
+      r.push();
+      r.material('matte');
+      for (let i = 0; i < STORY.length; i++) {
+        const done = round.told || i < round.step;
+        // The four of them light in a wave at the end of the story.
+        const wave = round.told && !calm ? 0.5 + 0.5 * left(Math.abs(view.told - 0.3 - i * 0.2), 0.3) : 0.8;
+        if (done) lit(r, STORY[i], 0.21, GREEN, wave * strong);
+        else if (i === round.step) lit(r, STORY[i], 0.21, AMBER, pulse * strong);
+        if (done) tick(r, STORY[i][0], STORY[i][1], 0.1);
+      }
+      // It blinks slowly in the last two seconds.
+      if (round.save > 0 && !round.told) lit(r, SAVER, 0.26, ORANGE, (calm || round.save > 2 || round.save % 1 < 0.5 ? 0.85 : 0.1) * strong, PLATE);
+      for (const [id, at] of LANES) lit(r, at, 0.19, BLUE, left(view.age(id), TIME.lamp) * strong);
+      for (let i = 0; i < arrows.length; i++) {
+        const { id, x, z } = arrows[i];
+        const wanted = !round.told && round.wants(id);
+        const green = left(view.reached(id), TIME.reached);
+        if (!wanted && green <= 0) continue;
+        const color = wanted ? AMBER : GREEN;
+        const on = (wanted ? pulse : green) * strong;
+        r.push();
+        r.translate(x, 0.04, z);
+        r.rotateY(turns[i]);
+        r.rotateX(-Math.PI / 2);
+        r.scale((sizes[i] / SIZE) * (wanted ? 1.25 : 1), (sizes[i] / SIZE) * (wanted ? 1.25 : 1), 1);
+        r.push();
+        r.scale(EDGE, EDGE, 1);
+        r.mesh(GLASS, 0, 0, 0, GLASS_DARK);
+        r.pop();
+        r.glow(LIT * on);
+        r.mesh(GLASS, 0, 0, 0.012, color);
+        r.pop();
+        shine(r, x, z, sizes[i], color, on);
+      }
+      r.pop();
+    },
+  };
+}

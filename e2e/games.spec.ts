@@ -137,10 +137,17 @@ test.describe('full round', () => {
     test(id, async ({ page }) => {
       test.setTimeout(TEST_LIMIT); // each script limits the time of play by itself
       const driver = new Driver(page, 'phone', id);
-      await driver.open(drafts);
-      await play(roundOf(page, driver));
-      await driver.expectEnded();
-      await driver.screenshot('end');
+      await page.addInitScript(() => {
+        const own = window.requestAnimationFrame.bind(window); const all: number[] = []; const gaps: number[] = []; let last = 0;
+        (window as any).handFrames = { all, gaps };
+        window.requestAnimationFrame = (call) => own((at) => { const from = performance.now(); call(at); all.push(performance.now() - from); if (last && at > last) gaps.push(at - last); last = at; });
+      });
+      const began = Date.now();
+      try { await driver.open(drafts); await play(roundOf(page, driver)); await driver.expectEnded(); } finally {
+        const f = await Promise.race([page.evaluate(() => (window as any).handFrames), new Promise((done) => setTimeout(() => done(null), 8000))]) as { all: number[]; gaps: number[] } | null;
+        const m = (list: number[], share: number) => list.sort((x, y) => x - y)[Math.floor(list.length * share)]?.toFixed(1);
+        console.log('ROUND ' + process.env.SIDE + ' ' + ((Date.now() - began) / 1000).toFixed(1) + ' s' + (f ? ', ' + f.all.length + ' frames, script per frame median ' + m(f.all, 0.5) + ' p95 ' + m(f.all, 0.95) + ' ms, between frames median ' + m(f.gaps, 0.5) + ' p95 ' + m(f.gaps, 0.95) + ' ms' : ', no answer of the page'));
+      }
     });
   }
 });

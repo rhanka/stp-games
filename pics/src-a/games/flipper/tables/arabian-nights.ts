@@ -1,0 +1,39 @@
+/** The Thousand and One Nights. Three signs in order open the rock; the player steers the carpet. */
+import type { Table } from './types';
+
+export default {
+  id: 'mille-et-une-nuits',
+  sides: { left: 'lamp', right: 'monkey' },
+  walls: [
+    { p: [[-4, 5], [-4, 8.2], [-3.5, 8.95]] },
+    { p: [[-2.35, 5], [-2.3, 3.7], [-1.35, 3], [-0.4, 3.7], [-0.35, 5]] }, //           cave of the forty thieves
+    { p: [[3.2, 5.4], [3.2, 7.6]] },
+  ],
+  arcs: [{ c: [0, 5], r: 4, a: [140, 180] }],
+  parts: {
+    moon: { kind: 'lane', p: [[-5, 6.4], [-4, 6.4]], aim: [-4.2, 9.6] },
+    star: { kind: 'spot', at: [-1.35, 7.4], r: 0.6 },
+    sun: { kind: 'lane', p: [[3.2, 6.2], [4.2, 6.2]], aim: [3.4, 9.3] },
+    rock: { kind: 'door', p: [[-2.35, 5.05], [-0.35, 5.05]], opens: 'cave' },
+    cave: { kind: 'hole', at: [-1.35, 4.25], r: 0.5, hold: 1.6, out: [0.2, 1], speed: 11, spread: 3, off: true },
+    terrace: { kind: 'rail', mouth: [[0.45, 8.6], [2.2, 8.6]], wide: 1.1, solid: 0.75, to: 'carpet',
+      path: [[1.32, 0, 8.6], [1.34, 0.15, 7.6], [1.4, 0.7, 5.8], [1.5, 1.2, 3.8], [1.4, 1.55, 1.8], [1, 1.7, 0.3]] },
+    carpet: { kind: 'rail', ride: 3.6, fork: ['tower1', 'tower2', 'tower3'],
+      path: [[1, 1.7, 0.3], [2.6, 2.4, -1], [0.4, 2.9, -2], [-1.6, 2.7, -1.2], [-0.3, 2.4, 0.2]] },
+    tower1: { kind: 'rail', max: 9, out: 5,
+      path: [[-0.3, 2.4, 0.2], [-2.2, 2, 0.9], [-4, 1.7, 2.6], [-4.5, 1.5, 5], [-4.5, 1.3, 7.6], [-4.4, 1.15, 9.8], [-4.1, 1, 11.6], [-3.75, 0.62, 13.1], [-3.7, 0.08, 14.3]] },
+    tower2: { kind: 'rail', max: 6, out: 3, path: [[-0.3, 2.4, 0.2], [0.3, 2, 1], [1.2, 1.3, 2], [1.55, 0.6, 3], [1.5, 0.1, 3.7]] },
+    tower3: { kind: 'rail', max: 9, out: 5,
+      path: [[-0.3, 2.4, 0.2], [1.8, 2.1, 0.6], [3.7, 1.8, 2.4], [3.95, 1.55, 5.2], [3.75, 1.35, 8], [3.4, 1.1, 10.8], [2.95, 0.7, 12.7], [2.9, 0.08, 14.3]] },
+    jar1: { kind: 'bumper', at: [0.55, 2.2] },
+    jar2: { kind: 'bumper', at: [2.7, 2.9] },
+    jar3: { kind: 'bumper', at: [2.55, 4.6], r: 0.55 },
+    egg: { kind: 'bumper', at: [-2.75, 9.9], r: 0.8, kick: 12, off: true },
+  },
+  story: [
+    { id: 'sesame', goals: [{ id: 'moon' }, { id: 'star' }, { id: 'sun' }], inOrder: true },
+    { id: 'cave', goals: [{ id: 'rock' }, { id: 'cave' }, { id: 'lamp', count: [1, 1, 2] }] },
+    { id: 'carpet', goals: [{ id: 'tower2', by: 'terrace' }, { id: 'tower1', by: 'terrace', count: [0, 0, 1] }], inOrder: true },
+    { id: 'roc', goals: [{ id: 'egg', count: [2, 3, 4] }], on: ['egg'] },
+  ],
+} satisfies Table;

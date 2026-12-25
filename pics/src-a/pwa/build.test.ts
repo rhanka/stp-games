@@ -1,0 +1,209 @@
+// The real build, in memory: the shape of the files depends on the bundler, so a made-up list of files cannot show that it is right.
+import { build, type Rolldown } from 'vite';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { gamesAsked } from '../../e2e/asked';
+import { WORLD_IDS } from '../audio/worlds';
+import type { GameModule } from '../core/contract';
+import { shareOf, sharesFor } from '../core/shares';
+import { firstPart } from '../shell/catalogue/firstPart';
+import cards from 'virtual:cards';
+import { texts as limitTexts } from '../shell/limits/texts';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, findCode, findCore, findKept, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRest, findScene, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
+
+const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
+const games: GameWeight[] = modules.map(({ meta: { id, parts, skins } }) => ({ id, parts, skins }));
+
+type Output = Rolldown.RolldownOutput['output'][number];
+async function bundle(output: Rolldown.OutputOptions = {}): Promise<Record<string, Output>> {
+  const result = await build({ logLevel: 'silent', build: { write: false, rolldownOptions: { output } } }) as Rolldown.RolldownOutput;
+  return Object.fromEntries(result.output.map((file) => [file.fileName, file]));
+}
+const plan = (files: Record<string, Output>) => files as unknown as Bundle;
+
+beforeAll(() => vi.stubEnv('NODE_ENV', 'production')); // otherwise the build is one for development
+afterAll(() => vi.unstubAllEnvs());
+
+it('gives each game a file of its own, within the limits, and none to the page', { timeout: 60_000 }, async () => {
+  const files = await bundle();
+  const packs = findPacks(plan(files), games);
+  expect(packs.size).toBeGreaterThan(10);
+  const owners = new Map<string, string[]>();
+  for (const [id, list] of packs) for (const path of list) owners.set(path, [...(owners.get(path) ?? []), id]);
+  for (const { id } of games) expect([...owners.values()].filter((ids) => ids.length === 1 && ids[0] === id), id).not.toEqual([]);
+  const core = findCore(plan(files));
+  expect([...owners.keys()].filter((path) => core.has(path))).toEqual([]);
+
+  // The page of a game, its round, its tutorial, what guards a child and the 2D renderer are not in the page: each game has them in its list.
+  const rest = findRest(plan(files));
+  expect(rest).not.toEqual([]);
+  for (const [id, list] of packs) if (!id.includes('/')) expect(list.slice(0, rest.length), id).toEqual(rest);
+  // So is the table that says where the code of each game is: the page names none of them.
+  const code = findCode(plan(files));
+  expect(code).toHaveLength(sharesFor(games.length));
+  for (const { id } of games) expect(packs.get(id), id).toContain(code[shareOf(id, code.length)]);
+  for (const path of core) for (const { id } of games) expect('code' in files[path] ? files[path].code : '', `${path} names ${id}`).not.toContain(`/src/games/${id}/`);
+  const modulesOf = (paths: Iterable<string>) => [...paths].flatMap((path) => plan(files)[path].moduleIds ?? []);
+  for (const name of ['/src/shell/GameCanvas.tsx', '/src/shell/HowToPlay.tsx', '/src/shell/learning/TimeUp.tsx', '/src/shell/learning/Unlock.tsx', '/src/shell/roundPolicy.ts', '/src/gl/renderer.ts', '/src/core/session.ts']) {
+    expect(modulesOf(core).filter((id) => id.endsWith(name)), name).toEqual([]);
+    expect(modulesOf(rest).filter((id) => id.endsWith(name)), name).toHaveLength(1);
+  }
+
+  // What the first page needs is in one file, beside the first scripts: src/shell/build/pageCode.ts.
+  expect([...core].filter((path) => modulesOf([path]).some((id) => id.includes('/src/shell/') && id.endsWith('.tsx')))).toHaveLength(1);
+  // Its styles come with index.html, not once the first script runs.
+  const html = 'source' in files['index.html'] ? String(files['index.html'].source) : '';
+  const styles = [...core].filter((path) => path.endsWith('.css'));
+  expect(styles).not.toEqual([]);
+  expect(styles.filter((path) => !html.includes(path))).toEqual([]);
+
+  // The page of the settings is apart: in no game, and kept with the app, as all that the page asks for by itself. It holds its own screens, and nothing that a game or a limit needs.
+  const parents = findParents(plan(files));
+  expect(parents).not.toEqual([]);
+  expect(modulesOf(parents).flatMap((id) => /.*\/src\/(.+\.tsx?)$/.exec(id)?.[1] ?? []).sort()).toEqual(['shell/LanguageChoice.tsx', 'shell/learning/ParentsPage.tsx', 'shell/limits/LimitsPage.tsx', 'shell/limits/LimitsPanel.tsx', 'shell/limits/fields.tsx']);
+  expect(parents.filter((path) => core.has(path) || rest.includes(path) || owners.has(path))).toEqual([]);
+  expect(findLater(plan(files), packs)).toEqual(expect.arrayContaining(parents));
+
+  // The ergonomics debugger is one file, in no list and no size.
+  expect(Object.keys(files).filter((path) => DEBUGGER.test(path))).toHaveLength(1);
+  expect([...core, ...owners.keys(), ...findLater(plan(files), packs)].filter((path) => DEBUGGER.test(path))).toEqual([]);
+
+  // So are the drawings behind the painted boxes, asked for only when a box cannot be loaded.
+  expect(Object.keys(files).filter((path) => SPARE.test(path))).toHaveLength(2); // one for each language
+  expect([...core, ...owners.keys(), ...findLater(plan(files), packs)].filter((path) => SPARE.test(path))).toEqual([]);
+
+  // The painted pictures come after the page, all of them, and belong to no game.
+  const painted = Object.keys(files).filter((path) => path.endsWith('.webp'));
+  expect(painted.length).toBeGreaterThan(20);
+  expect(painted.filter((path) => core.has(path) || owners.has(path))).toEqual([]);
+  expect(findLater(plan(files), packs)).toEqual(expect.arrayContaining(painted));
+
+  // Every world of Petit Saut is kept with the app, whole. The parts of the other games wait for the player.
+  const kept = findKept(plan(files), games);
+  const choices = [...findParts(plan(files), games)];
+  const whole = (id: string) => choices.filter(([name, list]) => name.startsWith(`${id}/`) && list.every((path) => kept.includes(path))).length;
+  expect(whole('petit-saut')).toBe(4);
+  for (const { id } of games) if (id !== 'petit-saut') expect(whole(id), id).toBe(0);
+
+  // The 3D part is in the lists of the games in 3D, and of no other: a 2D game does not wait for it. The page never loads it by itself.
+  const scene = findScene(plan(files));
+  expect(scene).not.toEqual([]);
+  // A story with a bench draws its things in 3D, over a picture that stays flat.
+  const solid = [...modules.filter((module) => module.scene).map(({ meta }) => meta.id), 'station-muette'].sort();
+  for (const path of scene) expect([...(owners.get(path) ?? [])].sort(), path).toEqual(solid);
+  expect(scene.filter((path) => core.has(path) || findLater(plan(files), packs).includes(path))).toEqual([]);
+  // Nothing of it stays behind in the page.
+  const insideCore = [...core].flatMap((path) => plan(files)[path].moduleIds ?? []).filter((id) => /\/src\/gl3d\//.test(id));
+  expect(insideCore).toEqual([]);
+
+  // The audio engine is apart, and each music in a file of its own: in no game, and not among what the page asks for by itself.
+  const sound = findSound(plan(files));
+  expect(sound).toHaveLength(1);
+  const music = findMusic(plan(files));
+  expect(music.size).toBe(WORLD_IDS.filter((id) => !id.endsWith('-calme')).length); // a calm version is in the file of the lively one
+  const heard = [...sound, ...[...music.values()].flat()];
+  expect(new Set(heard).size).toBe(heard.length);
+  expect(heard.filter((path) => core.has(path) || owners.has(path) || findLater(plan(files), packs).includes(path))).toEqual([]);
+
+  // Opening one game asks for the code of no other one, although some of its files are in several lists.
+  const page = 'https://games.example/stp/';
+  const lists = [...packs].map(([id, list]) => ({ id, files: list.map((path) => [`./${path}`, '', 1] as const) }));
+  for (const [id, list] of packs) expect(gamesAsked(lists, list.map((path) => page + path), page)).toEqual([id]);
+
+  // A limit that is exceeded throws. A game that says it is large has a higher one: the build itself checks it.
+  const sizes = new Map(Object.values(files).map((file) => {
+    const content = file.type === 'chunk' ? file.code : file.source;
+    return [file.fileName, transferSize(file.fileName, typeof content === 'string' ? new TextEncoder().encode(content) : content)] as const;
+  }));
+  const parts = findParts(plan(files), games);
+  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene, parts, sound, music, findCities(plan(files)), findLaters(plan(files), packs.keys()), new Map([...findStories(plan(files)), ...findWords(plan(files), [...games.map(({ id }) => id), ...parts.keys()])]), findPainter(plan(files)), rest, { code, cards: [...findCards(plan(files)).values()] });
+  expect(rest.reduce((total, path) => total + sizes.get(path)!, 0)).toBeGreaterThan(LIMITS.rest * 0.8);
+  // The limit of the 3D part stays near its weight: when it becomes lighter, the limit goes down too.
+  expect(scene.reduce((total, path) => total + sizes.get(path)!, 0)).toBeGreaterThan(LIMITS.scene * 0.8);
+
+  // The story of a part is in its own file, and nowhere else: neither in the page nor in what the game always loads.
+  for (const { meta: { id, parts: named } } of modules.filter((module) => module.meta.parts)) {
+    for (const value of named!.only ?? [named!.first]) expect([...parts.keys()]).toContain(`${id}/${value}`);
+    for (const [name, list] of parts) if (name.startsWith(`${id}/`)) expect(list.filter((path) => core.has(path) || scene.includes(path)), name).toEqual([]);
+  }
+
+  // The flat view of the pinball comes after its code, and is kept offline with the app: a round can start in 2D without a connection.
+  const flatFiles = findLaters(plan(files), packs.keys()).get('flipper, later')!;
+  expect(flatFiles.length).toBeGreaterThan(0);
+  for (const [name, list] of packs) if (name.startsWith('flipper')) expect(list.filter((path) => flatFiles.includes(path)), name).toEqual([]);
+
+  // The texts of a game made of parts are in one file for each language, and so are those of each part: both on the device, one of them read.
+  for (const [name, list] of [['flipper', packs.get('flipper')!], ['echecs', packs.get('echecs')!], ...parts] as const) {
+    const words = list.filter((path) => files[path].type === 'chunk' && ((files[path] as Rolldown.OutputChunk).facadeModuleId ?? '').includes(`words-`));
+    // The game comes with its first part. The chess has its two languages, and its parts have none: the texts of its school stay in their script.
+    expect(words, name).toHaveLength(name === 'flipper' ? 4 : name === 'echecs' || name.startsWith('flipper/') ? 2 : 0);
+    if (name === 'echecs') expect(words.map((path) => /words-(fr|en)/.exec((files[path] as Rolldown.OutputChunk).facadeModuleId!)![1]).sort()).toEqual(['en', 'fr']);
+  }
+  const told = (list: readonly string[]) => list.map((path) => ('code' in files[path] ? files[path].code : '')).filter((code) => code.includes('Les deux flippers ensemble') || code.includes('Both flippers together'));
+  const both = told(packs.get('flipper')!);
+  expect(both).toHaveLength(2);
+  for (const code of both) expect(code.includes('Les deux flippers ensemble') && code.includes('Both flippers together')).toBe(false);
+
+  // The page holds no text of the shell: it loads those of one language, with the cards of the first screen. No list of a game has them.
+  const contents = [...core].map((path) => ({ path, text: String('code' in files[path] ? files[path].code : files[path].source) }));
+  const spoken = findLanguages(plan(files));
+  expect([...spoken.keys()]).toEqual(['fr', 'en']);
+  for (const language of ['fr', 'en'] as const) {
+    const said = limitTexts[language].last.break;
+    expect(contents.filter(({ text }) => text.includes(said)).map(({ path }) => path)).toEqual([]);
+    const path = spoken.get(language)!;
+    const { code } = files[path] as Rolldown.OutputChunk;
+    expect([code.includes(said), code.includes(limitTexts[language === 'fr' ? 'en' : 'fr'].last.break)]).toEqual([true, false]);
+    // All the cards are in a file of their own; the page has the outline of the shelves, and the cards of the first screen.
+    const all = (files[findCards(plan(files)).get(language)!] as Rolldown.OutputChunk).code;
+    for (const { id } of games) expect(all, id).toContain(`"id":"${id}","title"`);
+    const named = games.filter(({ id }) => code.includes(`"id":"${id}","title"`)).map(({ id }) => id);
+    // The alphabetical order is that of the language: this test speaks French.
+    if (language === 'fr') expect(named.sort()).toEqual(firstPart(cards).cards.map(({ meta }) => meta.id).sort());
+    expect(named.length).toBeGreaterThan(5);
+    expect(named.length).toBeLessThan(games.length);
+    expect(owners.has(path) || findLater(plan(files), packs).includes(path)).toBe(false);
+    expect(coreSize(plan(files), sizes, language)).toBe([...core, path].reduce((total, name) => total + sizes.get(name)!, sizes.get('index.html')!));
+  }
+  expect(contents.filter(({ path, text }) => path.endsWith('.css') && text.includes('/*')).map(({ path }) => path)).toEqual([]);
+});
+
+/** A site made of these modules, as `name: code` under src/. */
+async function small(sources: Record<string, string>): Promise<Record<string, Output>> {
+  const result = await build({
+    configFile: false, logLevel: 'silent', base: './',
+    plugins: [{
+      name: 'made-up',
+      resolveId: (id, from) => (id === 'main' ? '/site/src/main.js' : from?.startsWith('/site/') && /^\.\.?\//.test(id) ? new URL(id, `file://${from}`).pathname : null),
+      load: (id) => sources[id.replace('/site/src/', '')] ?? null,
+    }],
+    build: { write: false, modulePreload: false, rolldownOptions: { input: 'main' } },
+  }) as Rolldown.RolldownOutput;
+  return Object.fromEntries(result.output.map((file) => [file.fileName, file]));
+}
+
+it('gives each part of a game a file of its own, with what only the parts share apart from the game', { timeout: 60_000 }, async () => {
+  const lazy = (name: string) => `() => import('./games/tales/${name}.js')`;
+  const files = await small({
+    'main.js': `globalThis.load = [${['index', 'parts/one', 'parts/two'].map(lazy).join(', ')}];`,
+    'games/tales/index.js': "import { kit } from './kit.js'; export default ['the game', kit];",
+    'games/tales/kit.js': "export const kit = ['what the game and its parts share', globalThis.x];",
+    'games/tales/parts/one.js': "import { kit } from '../kit.js'; export default ['the first story', kit];",
+    'games/tales/parts/two.js': "import { kit } from '../kit.js'; export default ['the second story', kit];",
+  });
+  // The names of the modules of a real game.
+  const bundled = Object.fromEntries(Object.entries(plan(files)).map(([name, file]) => [name, {
+    ...file, imports: file.imports, dynamicImports: file.dynamicImports, moduleIds: file.moduleIds?.map((id) => id.replace(/\.js$/, '.ts')), facadeModuleId: file.facadeModuleId?.replace(/\.js$/, '.ts'),
+  }]));
+  const packs = findPacks(bundled, [{ id: 'tales', parts: { option: 'tale', first: 'one' } }]);
+  const said = (id: string) => ['the game', 'what the game and its parts share', 'the first story', 'the second story']
+    .filter((words) => packs.get(id)!.some((path) => String((files[path] as Rolldown.OutputChunk).code).includes(words)));
+  expect([...packs.keys()]).toEqual(['tales', 'tales/two']);
+  expect(said('tales')).toEqual(['the game', 'what the game and its parts share', 'the first story']);
+  expect(said('tales/two')).toEqual(['the second story']);
+});
+
+it('refuses a build that puts two games in the same file', { timeout: 60_000 }, async () => {
+  const [a, b] = games.map(({ id }) => id);
+  const files = await bundle({ codeSplitting: { groups: [{ name: 'together', test: new RegExp(`/src/games/(${a}|${b})/`) }] } });
+  expect(() => findPacks(plan(files), games)).toThrow(`several games: ${a}, ${b}`);
+});

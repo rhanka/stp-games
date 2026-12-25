@@ -1,0 +1,291 @@
+/* Every colour, radius, shadow and control size comes from the Sentropic default theme. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--st-semantic-surface-default);
+  color: var(--st-semantic-text-primary);
+  font-family: var(--st-font-sans);
+  line-height: 1.5;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-family: var(--st-font-display);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+a {
+  color: var(--st-component-link-text);
+}
+
+:focus-visible {
+  outline: var(--st-component-button-anatomy-focus-outline);
+  outline-offset: var(--st-component-button-anatomy-focus-offset);
+}
+
+.page {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: max(var(--st-foundation-spacing-6), env(safe-area-inset-top)) max(var(--st-foundation-spacing-4), env(safe-area-inset-right))
+    max(var(--st-foundation-spacing-12), env(safe-area-inset-bottom)) max(var(--st-foundation-spacing-4), env(safe-area-inset-left));
+}
+
+.page h1 {
+  font-size: 1.75rem;
+}
+
+.page h2 {
+  font-size: 1.125rem;
+}
+
+.page > h2 {
+  margin: var(--st-foundation-spacing-8) 0 var(--st-foundation-spacing-2);
+}
+
+.page > p,
+.rules {
+  max-width: 40rem;
+}
+
+.lead {
+  margin-top: var(--st-foundation-spacing-2);
+  color: var(--st-semantic-text-secondary);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.rules {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.rules-only {
+  display: grid;
+  gap: var(--st-foundation-spacing-3);
+  margin: var(--st-foundation-spacing-6) 0;
+  font-size: 1.25rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.notice {
+  margin: var(--st-foundation-spacing-4) 0;
+  padding: var(--st-foundation-spacing-3) var(--st-foundation-spacing-4);
+  border: 1px solid var(--st-semantic-feedback-warning);
+  border-radius: var(--st-radius-md);
+  overflow-wrap: anywhere;
+}
+
+/* Catalogue: the notices above the list. The list itself is in catalogue/catalogue.css. */
+
+.update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--st-foundation-spacing-3);
+}
+
+.install {
+  margin-top: var(--st-foundation-spacing-4);
+}
+
+.tag {
+  padding: var(--st-component-tag-paddingBlock) var(--st-component-tag-paddingInline);
+  border-radius: var(--st-component-tag-radius);
+  background: var(--st-component-tag-neutralBackground);
+  color: var(--st-component-tag-neutralText);
+  font-size: var(--st-component-tag-fontSize);
+  font-weight: var(--st-component-tag-fontWeight);
+  line-height: var(--st-component-tag-lineHeight);
+}
+
+/* Controls: the large density gives 48 px targets. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--st-component-button-anatomy-density-lg-controlHeight);
+  padding: 0 var(--st-component-button-anatomy-density-lg-paddingInline);
+  border: 1px solid transparent;
+  border-radius: var(--st-component-button-radius);
+  font-family: inherit;
+  font-size: var(--st-component-button-anatomy-density-lg-fontSize);
+  font-weight: var(--st-component-button-anatomy-typography-weight);
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--st-motion-fast) var(--st-motion-easing);
+}
+
+.button-primary {
+  background: var(--st-component-button-primaryBackground);
+  color: var(--st-component-button-primaryText);
+}
+
+.button-primary:hover {
+  background: var(--st-component-button-anatomy-states-hover-bg);
+}
+
+.button-secondary {
+  border-color: var(--st-component-button-secondaryBorder);
+  background: var(--st-component-button-secondaryBackground);
+  color: var(--st-component-button-secondaryText);
+}
+
+.button-secondary:hover {
+  background: var(--st-component-button-secondaryHoverBackground);
+}
+
+form {
+  display: grid;
+  justify-items: start;
+  gap: var(--st-foundation-spacing-4);
+  margin-top: var(--st-foundation-spacing-6);
+}
+
+.choice {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice legend {
+  margin-bottom: var(--st-foundation-spacing-2);
+  padding: 0;
+  font-size: var(--st-typography-label-size);
+  font-weight: var(--st-typography-label-weight);
+}
+
+.choice-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-foundation-spacing-2);
+}
+
+.choice-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--st-foundation-spacing-2);
+  min-height: var(--st-component-button-anatomy-density-lg-controlHeight);
+  padding: 0 var(--st-foundation-spacing-4);
+  border: 1px solid var(--st-semantic-border-strong);
+  border-radius: var(--st-component-button-radius);
+  cursor: pointer;
+}
+
+.choice-item:has(:checked) {
+  border-color: var(--st-semantic-border-interactive);
+  box-shadow: inset 0 0 0 1px var(--st-semantic-border-interactive);
+}
+
+.choice-item input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--st-semantic-action-primary);
+}
+
+.version {
+  margin-top: var(--st-foundation-spacing-6);
+  color: var(--st-semantic-text-secondary);
+  font-size: 0.875rem;
+}
+
+.hint {
+  color: var(--st-semantic-text-secondary);
+}
+
+.install summary {
+  min-height: 2.75rem;
+  line-height: 2.75rem;
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-foundation-spacing-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+/*
+ * The pages for the adults, the time that is up and the rules: a sheet of paper in a frame of wood, on the wall of the room (theme/scenery.css), as a
+ * flat board is a tray on the table (theme/round.css).
+ */
+.page {
+  /* A phone held flat can have a notch on either side: the frame, .55rem wide, stays clear of it, and the page in the middle. */
+  width: calc(100% - 2 * max(1rem, env(safe-area-inset-left) + .75rem, env(safe-area-inset-right) + .75rem));
+  max-width: 44rem;
+  margin: max(1.25rem, env(safe-area-inset-top) + .75rem) auto max(2.5rem, env(safe-area-inset-bottom) + .75rem);
+  padding: var(--st-foundation-spacing-4) var(--st-foundation-spacing-4) var(--st-foundation-spacing-8);
+  border-radius: .625rem;
+  background: var(--st-semantic-surface-default);
+  box-shadow:
+    inset 0 3px 5px var(--st-semantic-game-frame-shade),
+    0 0 0 1.5px var(--st-semantic-game-frame-edge),
+    0 1.5px 0 7px var(--st-semantic-game-frame-face),
+    0 0 0 8.5px var(--st-semantic-game-frame-light),
+    0 4px 0 8.5px var(--st-semantic-game-frame-edge),
+    0 14px 20px 4px var(--st-semantic-game-drop);
+}
+
+.page > :not(:first-child):is(h1) {
+  margin-top: var(--st-foundation-spacing-4);
+}
+
+.page > h2 {
+  padding-top: var(--st-foundation-spacing-4);
+  border-top: 2px solid var(--st-semantic-border-subtle);
+}
+
+/* The buttons and the fields of these pages are those of the rounds: of ivory and brass, on their edge, and hollows. */
+.page .button {
+  border: 0;
+  box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring), 0 3px 0 var(--st-semantic-game-ivory-edge), 0 6px 8px var(--st-semantic-game-drop);
+}
+
+.page .button-primary {
+  box-shadow: inset 0 0 0 2px var(--st-semantic-game-brass-edge), 0 3px 0 var(--st-semantic-game-brass-edge), 0 6px 8px var(--st-semantic-game-drop);
+}
+
+.page .button:not([aria-disabled='true']):active {
+  transform: translateY(3px);
+  box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring);
+}
+
+.page :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  box-shadow: inset 0 2px 4px var(--st-semantic-game-drop);
+}

@@ -1,0 +1,12 @@
+/** What later.ts brings: the other ways to drive, the ghost, the podium and what is heard of the motor. Empty until it has come: a race with the thumb begins and ends without it. */
+import type { Wheel } from './controls';
+import type { followGhost } from './ghost';
+import type { drawEnd, drawPodium, stepPodium } from './podium';
+import type { createHum } from './sounds';
+
+export const LATER: {
+  drives?: Readonly<Record<string, () => Wheel>>;
+  ghost?: typeof followGhost;
+  podium?: { drawEnd: typeof drawEnd; drawPodium: typeof drawPodium; stepPodium: typeof stepPodium };
+  hum?: typeof createHum;
+} = {};

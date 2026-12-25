@@ -1,0 +1,161 @@
+import { useEffect, useMemo } from 'preact/hooks';
+import type { GameInstance, GameMeta } from '../core/contract';
+import { lacksLook, skinOf } from '../core/parts';
+import type { Session, SessionState } from '../core/session';
+import type { Voice } from '../voice/voice';
+import { Capsule } from './Capsule';
+import { MESSAGE_ID } from './components';
+import { EndPanel } from './EndPanel';
+import { GameCanvas } from './GameCanvas';
+import { placeOf } from './look';
+import { RoundNotice } from './learning/MinutesText';
+import { useLateNews } from './loading/HeldView';
+import { createRoundMessage, type RoundMessage, toldBy } from './message';
+import { expireNews, viewNews } from './openView';
+import { PausePanel } from './PausePanel';
+import type { RoundRules } from './roundPolicy';
+import { texts } from './roundTexts';
+import type { Rank } from './startPlan';
+import { Icon } from './theme/Icon';
+import { groundOf } from './theme/painted';
+import { ViewControls } from './ViewControls';
+import { ListenButton, VoicePaper } from './voice/VoiceControls';
+
+type RoundState = Extract<SessionState, { game: GameInstance }>;
+
+interface PlayScreenProps {
+  meta: GameMeta;
+  session: Session;
+  state: RoundState;
+  /** Of a game that speaks. */
+  voice?: Voice | null;
+  minutes: RoundRules['minutes'];
+  rank: Rank | null;
+  onHelp(): void;
+  /** Starts a round at the level under this one. */
+  onEasier(): void;
+  /** The player has gone to 2D or to 3D inside the round. */
+  onView(view: '2d' | '3d'): void;
+}
+
+export function PlayScreen({ meta, session, state, voice, minutes, rank, onHelp, onEasier, onView }: PlayScreenProps) {
+  const { game, phase } = state;
+  const Panel = game.panel;
+  const told = !!voice?.paper.value;
+  // The message waits behind the paper.
+  const message = useMessage(game, told || phase !== 'playing', meta.fingers === 2);
+
+  useEffect(() => {
+    const pauseWhenHidden = () => {
+      if (document.hidden) session.pause();
+    };
+    // The page can also be frozen or left without having been told hidden before.
+    const { pause } = session;
+    const toggle = (event: KeyboardEvent) => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.code !== 'Escape' && event.code !== 'KeyP') return;
+      const { phase } = session.state.peek();
+      if (phase !== 'playing' && phase !== 'paused') return;
+      event.preventDefault();
+      if (phase === 'playing') session.pause();
+      else session.resume();
+    };
+    document.addEventListener('visibilitychange', pauseWhenHidden);
+    document.addEventListener('freeze', pause);
+    window.addEventListener('pagehide', pause);
+    window.addEventListener('keydown', toggle);
+    return () => {
+      document.removeEventListener('visibilitychange', pauseWhenHidden);
+      document.removeEventListener('freeze', pause);
+      window.removeEventListener('pagehide', pause);
+      window.removeEventListener('keydown', toggle);
+    };
+  }, [session]);
+
+  return (
+    <main class={`g-theme play${phase === 'ended' ? ' play-ended' : ''}${Panel ? ' play-told' : ''}`}>
+      <div class="play-ground" aria-hidden="true" style={{ '--g-picture': groundOf(`place-${placeOf(meta)}`) }} />
+      <div class="play-body" inert={phase === 'paused'}>
+        <header class="play-bar">
+          <h1 class="visually-hidden">{meta.title}</h1>
+          {phase !== 'ended' && (
+            <>
+              <button type="button" class="g-round" onClick={session.pause}><Icon name="pause" /><span class="visually-hidden">{texts.pause}</span></button>
+              <Capsule meta={meta} game={game} plain={skinOf({ meta }, session.options()) !== undefined && !lacksLook(game)} onAgain={message.again} />
+              {voice && <ListenButton voice={voice} />}
+              <button
+                type="button"
+                class="g-round"
+                onClick={() => {
+                  session.pause();
+                  onHelp();
+                }}
+              >
+                <Icon name="help" /><span class="visually-hidden">{texts.rules}</span>
+              </button>
+            </>
+          )}
+        </header>
+        {/* All that the game says, for the screen readers. The eyes have the message over the scene. */}
+        <div class="visually-hidden" id={MESSAGE_ID}>
+          <p class="status" role="status">{game.status}</p>
+          {game.hint && <p class="hint">{game.hint}</p>}
+        </div>
+        <RoundNotice minutes={minutes} />
+        <GameCanvas
+          meta={meta}
+          session={session}
+          controls={game.view && <ViewControls view={game.view} session={session} turns={meta.fingers !== 2} onView={onView} />}
+          onTouch={() => told || message.close()}
+          filled={Panel !== undefined}
+          message={Panel ? undefined : (
+            <>
+              <ViewNews paused={phase === 'paused'} view={game.view} />
+              {voice && <VoicePaper voice={voice} />}
+              {phase !== 'ended' && !viewNews.value && !told && <Toast message={message} />}
+            </>
+          )}
+        />
+        {Panel && phase !== 'ended' && <Panel act={session.act} />}
+      </div>
+      {state.phase === 'ended' && <EndPanel meta={meta} outcome={state.outcome} session={session} minutes={minutes} rank={rank} onEasier={onEasier} />}
+      {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} voice={!!voice} onHelp={onHelp} />}
+    </main>
+  );
+}
+
+/** What the game says, followed for the time of a round. */
+function useMessage(game: GameInstance, held: boolean, busy: boolean): RoundMessage {
+  const message = useMemo(() => createRoundMessage(busy), [game]);
+  useEffect(() => message.stop, [message]);
+  useEffect(() => message.hold(held), [message, held]);
+  const told = toldBy(game);
+  useEffect(() => message.tell(told), [message, told.status, told.hint, told.turn]);
+  return message;
+}
+
+/** Letters that one line of the toast holds on the narrowest phone, in the writing of the theme. */
+const ONE_LINE = 30;
+
+/** The message of the moment. A long one is written smaller, on two lines: a help is always on its own. The status says the same to the screen readers. */
+function Toast({ message }: { message: RoundMessage }) {
+  const told = message.shown.value;
+  if (!told) return null;
+  const { status, hint } = told;
+  return (
+    <div class={hint || status.length > ONE_LINE ? 'g-toast g-long' : 'g-toast'} aria-hidden="true">
+      {status && <p>{status}</p>}
+      {hint && <p class="g-more">{hint}</p>}
+    </div>
+  );
+}
+
+/** Says once why the game is not in 3D, or not in 2D. */
+function ViewNews({ paused, view }: { paused: boolean; view: GameInstance['view'] }) {
+  useLateNews(view);
+  const news = viewNews.value;
+  useEffect(() => expireNews(paused), [news, paused]);
+  // Leaving the round is enough: the next one does not say it again.
+  useEffect(() => () => void (viewNews.value = null), []);
+  return <div class="view-news" role="status">{news && <p class="g-toast g-long">{news}</p>}</div>;
+}

@@ -1,0 +1,261 @@
+// A press that was meant for the previous screen: on the end of a round, the pause, the start screen and the rating dialog.
+import { signal } from '@preact/signals';
+import { h, render, type ComponentChild } from 'preact';
+import { act } from 'preact/test-utils';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { GameModule, Outcome } from '../core/contract';
+import type { Session } from '../core/session';
+import { activate, all, installPage, one, page, send, submit, tap } from './testPage';
+
+let shown: Session;
+vi.mock('./GameCanvas', () => ({
+  GameCanvas: ({ session }: { session: Session }) => {
+    shown = session;
+    return h('canvas', {});
+  },
+}));
+/** The page of a game loads it first. */
+vi.mock('./games', () => ({ loadGame: async ({ meta }: { meta: { id: string } }) => module(meta.id), loadPart: vi.fn(), hasPart: () => true }));
+
+installPage();
+const { SETTLE_MS } = await import('./settle');
+const { GamePage } = await import('./GamePage');
+const { App } = await import('./App');
+const { followHash } = await import('./router');
+const { fr } = await import('./ratings/texts');
+await (await import('./loadRest')).loadRest(); // the page has asked for it early
+
+const module = (id: string): GameModule => ({
+  meta: { id, title: 'Démo', summary: 'Un résumé.', learning: 'Un savoir.', rules: ['Une règle.'], players: 1, view: { width: 1, height: 1 } },
+  create() {
+    const outcome = signal<Outcome | null>(null);
+    return {
+      status: signal('En jeu'), score: signal(null), outcome, update: () => {}, render: () => {}, dispose: () => {},
+      input: () => { outcome.value = { result: 'won', message: 'Fin' }; },
+    };
+  },
+});
+
+const show = (what: ComponentChild) => act(() => render(what, page.root as unknown as Element));
+const button = (label: string) => one('button', label);
+const phase = () => shown.state.value.phase;
+const press = (label: string, began?: number, ended?: number) => act(() => tap(button(label), began, ended));
+const wait = (milliseconds: number) => act(() => { vi.advanceTimersByTime(milliseconds); });
+const end = () => act(() => shown.input({ type: 'action', action: 'up', phase: 'down' }));
+const dialogOpen = () => one('dialog').getAttribute('open') !== null;
+
+let count = 0;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  await show(h(GamePage, { module: module(`game-${count++}`), games: [] })); // the invitation comes once per game
+  await act(() => { submit(); });
+  await wait(2000);
+});
+afterEach(async () => {
+  await show(null);
+  vi.useRealTimers();
+});
+
+it('ignores on the end screen a press that began before it, however long it lasts', async () => {
+  const before = performance.now() - 5;
+  await end();
+  await press('Rejouer', before, before + 10);
+  expect(phase()).toBe('ended');
+  await wait(2000);
+  await press('Rejouer', before, performance.now());
+  expect(phase()).toBe('ended');
+});
+
+it('ignores a press in the first moments of the end screen, then answers to the first one', async () => {
+  await end();
+  await wait(SETTLE_MS - 50);
+  for (const label of ['Rejouer', 'Réglages', fr.noThanks, fr.rate]) await press(label);
+  expect(phase()).toBe('ended');
+  expect(button(fr.noThanks)).toBeDefined();
+  expect(dialogOpen()).toBe(false);
+  // Begun too early, and released later.
+  await press('Rejouer', performance.now(), performance.now() + 300);
+  expect(phase()).toBe('ended');
+  await wait(100);
+  await press('Rejouer');
+  expect(phase()).toBe('playing');
+});
+
+it('counts from the frame that shows the screen', async () => {
+  const frames: (() => void)[] = [];
+  vi.stubGlobal('requestAnimationFrame', (run: () => void) => frames.push(run));
+  try {
+    await end();
+    await wait(1000); // a slow device
+    await act(() => frames.forEach((run) => run()));
+    await press('Rejouer');
+    expect(phase()).toBe('ended');
+  } finally {
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, 0));
+  }
+});
+
+it('lets the keyboard and the screen readers act at once, even after a tap on the canvas', async () => {
+  tap(one('canvas'));
+  await end();
+  expect(page.focused).toBe(one('section', 'Gagné'));
+  expect(all('button').filter((element) => element.getAttribute('disabled') !== null || element.getAttribute('aria-disabled') !== null)).toEqual([]);
+  await act(() => activate(button('Rejouer')));
+  expect(phase()).toBe('playing');
+});
+
+it('guards the pause panel, then the start screen that follows it', async () => {
+  await press('Pause'); // the button of a round in progress answers at once
+  expect(phase()).toBe('paused');
+  await press('Quitter la partie');
+  await press('Recommencer');
+  await press('Reprendre');
+  expect(phase()).toBe('paused');
+  await wait(SETTLE_MS + 50);
+  await press('Quitter la partie');
+  expect(phase()).toBe('idle');
+  await press('Comment jouer');
+  expect(one('h1').textContent).toBe('Démo');
+  await wait(SETTLE_MS + 50);
+  await press('Comment jouer');
+  expect(one('h1').textContent).toContain('comment jouer');
+});
+
+it('guards the rating dialog, and the end screen when the dialog closes', async () => {
+  await end();
+  await wait(SETTLE_MS + 50);
+  await press(fr.rate);
+  expect(dialogOpen()).toBe(true);
+  await press(fr.cancel);
+  expect(dialogOpen()).toBe(true);
+  await wait(SETTLE_MS + 50);
+  await press(fr.cancel);
+  expect(dialogOpen()).toBe(false);
+  await press('Rejouer');
+  expect(phase()).toBe('ended');
+});
+
+// Two fingers: number 1 was on the page before the end screen, number 2 is meant for it.
+for (const [browser, named] of [['names the finger of a click', true], ['does not', false]] as const) {
+  it(`judges each finger by its own press, when the browser ${browser}`, async () => {
+    const clicking = (id: number, x: number) => ({ id: named ? id : undefined, x });
+    send(one('canvas'), 'pointerdown', performance.now(), 0, { id: 1, x: 10 });
+    await end();
+    await wait(SETTLE_MS + 50);
+
+    // The old finger leaves after the start of a new press: it does nothing.
+    const again = button('Rejouer');
+    send(button('Réglages'), 'pointerdown', performance.now(), 0, { id: 2, x: 200 });
+    send(again, 'pointerup', performance.now(), 0, { id: 1, x: 10 });
+    await act(() => send(again, 'click', performance.now(), 1, clicking(1, 10)));
+    expect(phase()).toBe('ended');
+
+    // The new finger answers, although the old one has just been refused.
+    send(button('Réglages'), 'pointerup', performance.now(), 0, { id: 2, x: 200 });
+    await act(() => send(button('Réglages'), 'click', performance.now(), 1, clicking(2, 200)));
+    expect(phase()).toBe('idle');
+  });
+
+  it(`answers to a meant press while an older finger stays or leaves, when the browser ${browser}`, async () => {
+    send(one('canvas'), 'pointerdown', performance.now(), 0, { id: 1, x: 10 });
+    await end();
+    await wait(SETTLE_MS + 50);
+    const again = button('Rejouer');
+    send(again, 'pointerdown', performance.now(), 0, { id: 2, x: 200 });
+    send(again, 'pointerup', performance.now(), 0, { id: 2, x: 200 });
+    send(one('canvas'), 'pointerup', performance.now(), 0, { id: 1, x: 10 }); // between the release and its click
+    await act(() => send(again, 'click', performance.now(), 1, { id: named ? 2 : undefined, x: 200 }));
+    expect(phase()).toBe('playing');
+  });
+}
+
+it('guards the end screen when Escape closes the rating dialog', async () => {
+  await end();
+  await wait(SETTLE_MS + 50);
+  await press(fr.rate);
+  await wait(SETTLE_MS + 50);
+  const under = performance.now();
+  await wait(50);
+  await act(async () => { one('dialog').close(); });
+  expect(dialogOpen()).toBe(false);
+  await press('Rejouer', under, performance.now());
+  await press('Rejouer');
+  expect(phase()).toBe('ended');
+  await wait(SETTLE_MS + 50);
+  await press('Rejouer');
+  expect(phase()).toBe('playing');
+});
+
+/** Holds the frames back until the test runs them, as a slow device does. */
+async function withSlowFrames(run: (showFrame: () => Promise<void>) => Promise<void>) {
+  const frames = new Map<number, () => void>();
+  let last = 0;
+  vi.stubGlobal('requestAnimationFrame', (callback: () => void) => {
+    frames.set(++last, callback);
+    return last;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+  try {
+    await run(() => act(() => {
+      const waiting = [...frames.values()];
+      frames.clear();
+      for (const callback of waiting) callback();
+    }));
+  } finally {
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 0));
+    vi.stubGlobal('cancelAnimationFrame', clearTimeout);
+  }
+}
+
+it('does not guard the next screen with the frame of a screen already left', () => withSlowFrames(async (showFrame) => {
+  await end();
+  await act(() => activate(button('Rejouer'))); // the keyboard does not wait
+  await wait(1000);
+  await showFrame();
+  await press('Pause');
+  expect(phase()).toBe('paused');
+}));
+
+it('answers at once on a page restored from the cache of the browser', () => withSlowFrames(async (showFrame) => {
+  await end();
+  await wait(1000); // spent on another page, before the frame
+  window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+  await showFrame();
+  await press('Rejouer');
+  expect(phase()).toBe('playing');
+}));
+
+it('does not open a card of the catalogue with a second tap on "Tous les jeux"', async () => {
+  const go = (hash: string) => act(() => {
+    location.hash = hash;
+    window.dispatchEvent(new Event('hashchange'));
+  });
+  const games = [module('demo')];
+  Object.assign(window, { scrollTo: () => {} });
+  followHash();
+  await show(h(App, { games }));
+  // On its shelf: the game of the week leads to the same page.
+  const box = () => all('a').find((link) => link.getAttribute('class')?.includes('card') && link.textContent.includes('Démo'))!;
+  const opened = vi.fn();
+  box().addEventListener('click', opened);
+  await act(() => tap(box()));
+  expect(opened).toHaveBeenCalledTimes(1); // the first screen of a visit takes the place of nothing
+
+  await go('#/jeu/demo');
+  for (let turn = 0; turn < 10 && all('form').length === 0; turn++) await wait(10); // its code is loading
+  await wait(2000);
+  await act(() => { submit(); });
+  await wait(2000);
+  await end();
+  await wait(SETTLE_MS + 50);
+  await act(() => tap(one('a', 'Tous les jeux')));
+  await go('#/');
+  const card = box();
+  opened.mockClear();
+  card.addEventListener('click', opened);
+  await act(() => tap(card));
+  expect(opened).not.toHaveBeenCalled();
+  await wait(SETTLE_MS + 50);
+  await act(() => tap(card));
+  expect(opened).toHaveBeenCalledTimes(1);
+});
