@@ -1,9 +1,9 @@
 import { link } from '../gl/program';
-import type { Theme } from '../gl/types';
+import type { Color, Theme } from '../gl/types';
 import { VERTEX_FLOATS } from './geometry';
 import { buildNoise, NOISE_SIZE, surfaceTable } from './materials';
 import { invert, multiply } from './matrix';
-import { backdropOf, type Behind, type Mood, moodOf, unit } from './moods';
+import { backdropOf, type Behind, type Mood, moodOf, skyOf, unit } from './moods';
 import { type ImageChoice, type Level, type Meter, pixelRatioFor, type Quality, QUALITIES, QualityMeter, WorkClock } from './quality';
 import { type Batch, INSTANCE_FLOATS, type Model, MODEL_FLOATS, Scene, type SceneInit, sharedGeometry, trianglesOf } from './scene';
 import type { Mesh } from './shapes';
@@ -494,10 +494,15 @@ export class SceneRenderer {
     }
   }
 
+  /** Under the backdrop it is never seen. The simple rendering has no backdrop: this colour is its whole sky. */
+  private colorBehind(look: SceneLook | undefined, theme: Theme): Color {
+    return this.backdrop ? look?.background ?? theme.background : skyOf(look, theme);
+  }
+
   /** The whole picture, once the maps and the uniforms are ready. */
   protected paint(width: number, height: number, place: Placement, { batches, camera, look, theme }: Recorded = this.scene) {
     const { gl } = this;
-    const background = look?.background ?? theme.background;
+    const background = this.colorBehind(look, theme);
     gl.clearColor(background[0], background[1], background[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (!camera) return;
@@ -666,7 +671,7 @@ export class SceneRenderer {
       const light = look?.mood ? this.lights.key : unit(look?.light ?? DEFAULT_LIGHT);
       gl.uniform3f(at.light, light[0], light[1], light[2]);
       gl.uniform1f(at.ambient, look?.ambient ?? DEFAULT_AMBIENT);
-      const [r, g, b] = look?.background ?? theme.background;
+      const [r, g, b] = this.colorBehind(look, theme);
       gl.uniform3f(at.behind, r, g, b);
       return;
     }
@@ -714,7 +719,7 @@ export class SceneRenderer {
   private setFog({ program, at }: Program, look: SceneLook | undefined, theme: Theme) {
     const { gl } = this;
     const fog = look?.fog;
-    const plain = look?.background ?? theme.background;
+    const plain = this.colorBehind(look, theme);
     const color = fog?.color ?? plain;
     gl.useProgram(program);
     gl.uniform2f(at.fog, fog ? fog.near : 0, fog ? 1 / (fog.far - fog.near) : 0);

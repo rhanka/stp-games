@@ -80,7 +80,10 @@ export interface SceneLook {
   follows?: boolean;
   /** The scene is modelled as far as the sides of the canvas. Default: around the box of the game, it melts into what is behind it. */
   whole?: boolean;
-  /** Colour behind the scene when neither the mood nor the look has a backdrop. Default: `theme.background`. */
+  /**
+   * Colour behind the scene when neither the mood nor the look has a backdrop, and always for the simple rendering of a slow device, which draws none.
+   * Default: there, the colour of the backdrop at its horizon; without a backdrop, `theme.background`.
+   */
   background?: Color;
   /** Direction from the scene to the light, of any length. Default: the one of the mood. */
   light?: Vec3;
