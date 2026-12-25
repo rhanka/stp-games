@@ -164,9 +164,10 @@ function create(ctx: GameContext): GameInstance {
     input(event) {
       if (outcome.value) return;
       thumbs.input(event);
-      if (!need || need.left > 0 || event.phase !== 'down') return;
+      if (!need || need.left > 0) return;
       const { x, y, w, h } = againAt(shape, scale);
-      if (event.type === 'pointer' ? event.x > x && event.x < x + w && event.y > y && event.y < y + h : event.type === 'action' && event.action === 'primary') wait(need.come, need.fail);
+      const isAsked = event.type === 'pointer' ? event.phase === 'down' && event.x > x && event.x < x + w && event.y > y && event.y < y + h : event.type === 'action' && event.phase === 'down' && event.action === 'primary';
+      if (isAsked) wait(need.come, need.fail);
     },
     update() {
       if (outcome.value || late.peek()?.held) return;

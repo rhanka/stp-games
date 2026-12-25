@@ -26,7 +26,7 @@ export interface Found {
   readonly won: boolean; readonly seconds: number; readonly run: Move; readonly reached: ReadonlySet<number>; readonly locked: readonly string[]; readonly states: number; readonly hurts: ReadonlySet<string>;
   /** All the places, and those that she reached at `until`, where the search has stopped. */
   readonly nodes: ReadonlyMap<string, Node>; readonly passed: readonly State[];
-  /** Plays the way that was found from this very state, in this dive, a look at the place after each gesture: the steps to the way out, Infinity when she does not get there. */
+  /** Plays on from this very state, in this dive, first by the ways that were found, then by a search of its own: the steps to the way out, Infinity when she does not get there. */
   replay(dive: Dive, state: State): number;
 }
 /** The same place at another hour. */
@@ -38,18 +38,20 @@ export function atStep(from: State, steps: number): State {
 }
 
 /**
- * `clock`: the tide moves, so that moments ten seconds apart are not the same. `coarse`: 2 takes places a metre and twenty seconds apart as the same. Without `uses` it never touches a wheel.
- * `starts`: from all these states and not from that of the dive. `until`: the step where it stops.
+ * `clock`: the tide moves, so that moments `every` ten seconds apart are not the same. Without `uses` it never touches a wheel.
+ * `starts`: from all these states and not from that of the dive. `until`: the step where it stops. `settles`: she can also wait until the water of the basins has come to rest.
  */
-export function explore(dive: Dive, { uses = true, clock = false, start = 0, most = 40_000, coarse = 1, starts = [dive.state] as readonly State[], until = Infinity } = {}): Found {
+export function explore(dive: Dive, { uses = true, clock = false, start = 0, most = 40_000, every = 10, starts = [dive.state] as readonly State[], until = Infinity, settles = false } = {}): Found {
   const moves = uses ? MOVES : MOVES.filter((move) => !move.some(([input]) => input.use));
   // A sea that comes back for ever: the same moment of the next tide is the same place.
   const round = dive.tide?.round ? 60 * (dive.tide.ebb + dive.tide.slack + dive.tide.flood) : 0;
-  const slot = 600 * coarse;
+  const slot = 60 * every;
   const timeOf = ({ steps }: State) => (round ? steps % round : steps);
-  /** Up to the next slot, or a place where she only waits would never be seen later than once. */
-  const patience = (state: State): Move => [[WAIT, Math.min(slot - (timeOf(state) % slot), round ? round - timeOf(state) : Infinity)]];
-  const keyOf = (state: State) => { const { x, y, act, broken, face } = diverOf(state); return [Math.round((x * 2) / coarse), Math.round((y * 2) / coarse), act, face, broken, state.steps >= until ? 'passed' : clock ? Math.floor(timeOf(state) / slot) : 0, state.won, ...state.taken.map((taken, i) => (dive.level.marks[i].name === 'piece' && taken ? 1 : 0)), ...state.own.map((one) => Math.round(one / (5 * coarse)))].join(); };
+  /** Up to the next slot, or a place where she only waits would never be seen later than once. Without a clock, ten seconds: the water that runs changes less in one than what tells two places apart. */
+  const patience = (state: State): Move => [[WAIT, clock ? Math.min(slot - (timeOf(state) % slot), round ? round - timeOf(state) : Infinity, until - state.steps) : 600]];
+  const all = clock || settles ? [...moves, PATIENCE] as const : moves;
+  const gesture = (by: Move | typeof PATIENCE, state: State): Move => (by === PATIENCE ? patience(state) : by);
+  const keyOf = (state: State) => { const { x, y, act, broken, face } = diverOf(state); return [Math.round(x * 2), Math.round(y * 2), act, face, broken, state.steps >= until ? 'passed' : clock ? Math.floor(timeOf(state) / slot) : 0, state.won, ...state.taken.map((taken, i) => (dive.level.marks[i].name === 'piece' && taken ? 1 : 0)), ...state.own.map((one) => Math.round(one / 5))].join(); };
   const queue: Node[][] = [];
   const nodes = new Map<string, Node>();
   const [reached, hurts] = [new Set<number>(), new Set<string>()];
@@ -70,8 +72,8 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
   const add = (key: string, node: Node) => { nodes.set(key, node); if (!node.state.won && node.state.steps < until) (queue[node.state.steps - start] ??= []).push(node); };
   for (const state of starts) if (!nodes.has(keyOf(state))) add(keyOf(state), { state: copyState(state), parent: null, move: [], into: [], left: Infinity, next: null });
   let best: Node | null = null;
-  for (let at = 0; at < queue.length && !(clock && isDrowned(dive, { ...dive.state, steps: at + start })); at++) for (const node of queue[at] ?? []) for (const by of clock ? [...moves, PATIENCE] as const : moves) {
-    const move = by === PATIENCE ? patience(node.state) : by;
+  for (let at = 0; at < queue.length && !(clock && isDrowned(dive, { ...dive.state, steps: at + start })); at++) for (const node of queue[at] ?? []) for (const by of all) {
+    const move = gesture(by, node.state);
     if (move[0][0].use && wheelNear(dive, node.state) < 0) continue;
     const state = copyState(node.state);
     const done = perform(dive, state, move);
@@ -96,11 +98,32 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
     locked: [...nodes.entries()].filter(([, node]) => node.left === Infinity).map(([key]) => key),
     replay(where, from) {
       const state = copyState(from);
-      for (let gestures = 0; gestures < 60; gestures++) {
-        const next = nodes.get(keyOf(state))?.next;
-        if (!next) return Infinity;
-        perform(where, state, next === PATIENCE ? patience(state) : next);
+      const seen = new Set<string>();
+      for (;;) {
+        const key = keyOf(state);
+        const next = nodes.get(key)?.next;
+        if (!next || seen.has(key)) break;
+        seen.add(key);
+        perform(where, state, gesture(next, state));
         if (state.won) return state.steps - from.steps;
+      }
+      // It is not quite where the first one was, and the same gestures miss: a search of its own from this very state, that tries first what was near the way out.
+      const open: { readonly state: State; readonly far: number }[] = [{ state, far: 0 }];
+      const tried = new Set([keyOf(state)]);
+      for (let looks = 0; open.length && looks < 400; looks++) {
+        const [{ state: now }] = open.splice(open.reduce((best, { far }, i) => (far < open[best].far ? i : best), 0), 1);
+        for (const by of all) {
+          const move = gesture(by, now);
+          if (move[0][0].use && wheelNear(where, now) < 0) continue;
+          const then = copyState(now);
+          perform(where, then, move);
+          if (then.won) return then.steps - from.steps;
+          const after = keyOf(then);
+          if (tried.has(after)) continue;
+          tried.add(after);
+          // A place that the first search has not seen comes after those that it knows, and is tried too.
+          open.push({ state: then, far: then.steps - state.steps + Math.min(nodes.get(after)?.left ?? Infinity, 6000) });
+        }
       }
       return Infinity;
     },
