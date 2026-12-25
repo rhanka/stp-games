@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext } from '../../core/testing';
 import { placeWide } from '../../shell/placeBoard';
+import lampe from './parts/lampe';
 import type { State } from './rules';
 
 const { long } = vi.hoisted(() => ({ long: { state: null as unknown } }));
@@ -26,7 +27,7 @@ function longest(index: number, down: number, up: number): State {
 }
 const start = (vue: string, state: State) => {
   long.state = state;
-  const game = createGame(createTestContext({ seed: 1, meta: module.meta, options: { vue } }));
+  const game = createGame({ ...createTestContext({ seed: 1, meta: module.meta, options: { vue: vue === '2d' ? '2d' : '3d' } }), skin: vue === 'lampe' ? lampe : undefined });
   game.fit!(shape);
   const r = () => Object.assign(createRecordingRenderer(shape), { pixels: scale });
   game.render(r());
@@ -38,13 +39,13 @@ describe.each([[6, 6, 13], [6, 6, 12], [6, 0, 13], [0, 6, 13], [0, 6, 12], [0, 0
   const state = longest(index, down, up);
   const column = state.columns[index];
 
-  it.each(['2d', '3d'])('leaves the rank and the suit of each card in %s, clear of the button of the view', (vue) => {
+  it.each(['2d', '3d', 'lampe'])('leaves the rank and the suit of each card in %s, clear of the button of the view', (vue) => {
     const { game, draw } = start(vue, state);
     const layout = vue === '2d' ? plan.layout : game.solid.inside.room.layout;
     const x = layout.columnX(index) + 3;
     const tops = column.up.map((_, i) => layout.upY(column, i, index));
     // Of the top of a card, what its rank and its suit take, less the edge of the next one: cards.ts, cards3d.ts.
-    const [ink, least] = vue === '2d' ? [17.8, 12.9] : [22.3, 12];
+    const [ink, least] = vue === '2d' ? [17.8, 12.9] : vue === 'lampe' ? [20.6, 11] : [22.3, 12];
     tops.forEach((y, i) => {
       if (i > 0) expect(y - tops[i - 1], String(i)).toBeGreaterThanOrEqual(ink);
       const [from, to] = [game.seen(x, y + 0.5), game.seen(x, y + ink)];
@@ -65,7 +66,7 @@ describe.each([[6, 6, 13], [6, 6, 12], [6, 0, 13], [0, 6, 13], [0, 6, 12], [0, 0
     expect(layout.aimedTarget({ pile: 'waste' }, [{ pile: 'column', index }], overX, overY)).toEqual({ pile: 'column', index });
   });
 
-  it.each(['2d', '3d'])('gives the finger the card that it touches in %s', (vue) => {
+  it.each(['2d', '3d', 'lampe'])('gives the finger the card that it touches in %s', (vue) => {
     const { game } = start(vue, state);
     const layout = vue === '2d' ? plan.layout : game.solid.inside.room.layout;
     const step = layout.stepsOf(column, index).up;
@@ -83,7 +84,7 @@ describe.each([[6, 6, 13], [6, 6, 12], [6, 0, 13], [0, 6, 13], [0, 6, 12], [0, 0
 it('opens a run in the hand, in both views', () => {
   const state = longest(6, 6, 12);
   expect(hiddenCount(state)).toBe(6);
-  for (const vue of ['2d', '3d']) {
+  for (const vue of ['2d', '3d', 'lampe']) {
     const { game, draw } = start(vue, state);
     const layout = vue === '2d' ? plan.layout : game.solid.inside.room.layout;
     const at = game.seen(layout.columnX(6) + 20, layout.upY(state.columns[6], 0, 6) + 6);
@@ -96,7 +97,7 @@ it('opens a run in the hand, in both views', () => {
       words.slice(1).forEach((y, i) => expect(y - words[i]).toBeCloseTo(FLAT.open, 5));
     } else {
       const { cards } = game.solid.inside;
-      state.columns[6].up.slice(1).forEach((card, i) => expect(cards[card].goal.z - cards[state.columns[6].up[i]].goal.z).toBeCloseTo(SOLID.open / 48, 5));
+      state.columns[6].up.slice(1).forEach((card, i) => expect(cards[card].goal.z - cards[state.columns[6].up[i]].goal.z).toBeCloseTo((vue === 'lampe' ? lampe.upright.open : SOLID.open) / 48, 5));
     }
   }
 });
