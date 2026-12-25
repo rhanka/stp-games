@@ -10,7 +10,7 @@ import { PATH } from './levels';
 import { type Glade, read } from './rules';
 import { en, fr } from './texts';
 
-testFamily(game, module, { hints: [...Object.values(fr.why), ...Object.values(en.why)] });
+testFamily(game, module, { hints: [fr.mistake, en.mistake, ...Object.values(fr.why), ...Object.values(en.why)] });
 
 it('leaves trees fixed and lets a child undo a mistake', () => {
   const round = openGrid(module);
@@ -22,6 +22,10 @@ it('leaves trees fixed and lets a child undo a mistake', () => {
   touch(9);
   expect(sheet.wrong?.cells).toEqual([4, 9]);
   expect(sheet.values[9]).toBe(1);
+  tap(round, ...middleOf(UPRIGHT.buttons[1]));
+  expect(sheet.hint?.text).toBe(fr.mistake);
+  expect(sheet.hint?.cells.map(cell => cell.at)).toEqual([9]);
+  tap(round, ...middleOf(UPRIGHT.panelButtons[0]));
   tap(round, ...middleOf(UPRIGHT.buttons[0]));
   expect(sheet.wrong).toBeNull();
   expect(sheet.values[9]).toBe(-1);

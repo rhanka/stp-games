@@ -57,6 +57,8 @@ export interface GridTexts {
   readonly start: Words;
   /** When a part is right, and the last words of a grid. */
   readonly right: string;
+  /** What to say when a hint points out an incorrect entry. */
+  readonly mistake?: string;
   readonly won: (name: string) => string;
   /** What comes in the scene, one after the other. */
   readonly gifts: readonly string[];
@@ -463,7 +465,7 @@ export class GridRound<P extends Puzzle> implements GameInstance {
     // Every other deduction is worth a word: once none is left, what is still to be written is seen at a glance.
     const left = solution.flatMap((value, at) => (sheet.values[at] !== value && this.inHand(at) ? [{ at, mask: bit(value) }] : []));
     const found: Hint = mistakes.length > 0
-      ? { rule: 'mistake', cells: mistakes, why: mistakes.map(({ at }) => at), text: texts.mistake }
+      ? { rule: 'mistake', cells: mistakes, why: mistakes.map(({ at }) => at), text: game.texts.mistake ?? texts.mistake }
       : only >= 0 ? { rule: 'only', cells: [{ at: only, mask: whole & ~sheet.without[only] }], text: texts.only }
       : hintFor(puzzle, game.rules, masksOf(puzzle, count, sheet.values, sheet.without)) ?? { rule: 'left', cells: left, text: texts.left };
     if (!found.cells.length) return;

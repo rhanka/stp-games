@@ -20,6 +20,7 @@ export const fr = {
   brushes: ['Croix', 'Cabane'],
   start: ['Touche une case à côté d’un arbre.', 'Entrée pose une cabane, X trace une croix.'] as Words,
   right: 'Le compte est bon ici !',
+  mistake: 'Corrige les cases dans un cadre.',
   won: () => 'Chaque arbre a sa cabane !',
   gifts: Array<string>(6).fill('Une lanterne s’allume au loin.'),
   cell: (tree: boolean, v: number, row: number, a: number, b: number, col: number, c: number, d: number) =>
@@ -71,6 +72,7 @@ export const en: typeof fr = {
   brushes: ['Cross', 'Hut'],
   start: ['Tap a square beside a tree.', 'Enter builds a hut, X draws a cross.'],
   right: 'That count is right!',
+  mistake: 'Fix the marks in the frames.',
   won: () => 'Every tree has a hut!',
   gifts: Array<string>(6).fill('A lantern lights up in the distance.'),
   cell: (tree, v, row, a, b, col, c, d) =>
