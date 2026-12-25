@@ -211,3 +211,30 @@ it('is silent when both volumes are at zero', async () => {
   engine.end('won');
   expect(measure(context.run(1)[0]).peak).toBeLessThan(1e-4);
 });
+
+it('hits as hard as the game tells, and holds a burst of bumpers under the ceiling', async () => {
+  const { engine, context } = await ready();
+  const levelOf = (force?: number) => {
+    engine.effect('wood', 0, undefined, force);
+    const { level } = measure(context.run(0.1)[0]);
+    context.run(8, true);
+    return level;
+  };
+  const [touch, full] = [levelOf(0), levelOf()];
+  expect(full - touch).toBeGreaterThan(14);
+  engine.setVolumes(0.4, 0.6);
+  engine.open('fanfare');
+  await vi.advanceTimersByTimeAsync(3000);
+  engine.setTension(1);
+  engine.play();
+  context.beforeCeiling = 0;
+  let peak = 0;
+  for (let i = 0; i < 60; i++) {
+    for (const name of ['brass', 'glass', 'rubber', 'wood'] as const) engine.effect(name, 0, undefined, 1);
+    peak = Math.max(peak, measure(context.run(0.06)[0]).peak);
+    await vi.advanceTimersByTimeAsync(60);
+    expect(engine.voices).toBeLessThan(90);
+  }
+  expect(context.beforeCeiling).toBeLessThan(1);
+  expect(peak).toBeGreaterThan(0.05);
+});
