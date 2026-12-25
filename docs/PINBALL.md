@@ -164,13 +164,13 @@ gaps, through which the ball under it is seen.
 **The ball of steel.** It is a mirror, nearly grey: the far side of the room is bright, the near side, where the player stands, is dark, and the horizon between them crosses
 the ball. The floor is seen at its foot alone, never as a ring, and a small lamp near the far edge; the window of the mood is not in it. At the levels `high` and `medium`, what
 stands near it or lies over it darkens it, read from the map of the heights, and a slit of light still comes from the far side. At `low` nothing darkens it. At `plain`, without
-lights, it is a cheap steel by its normal alone: bright, horizon, dark, lamp, without the floor.
+lights, it is a cheap steel by its normal alone: bright, horizon, dark, lamp, without the floor; the lamp does not slide there.
 This piece of shader is in `steel3d.ts`, in the pinball's own part: `SteelRenderer` adds it to the shaders when they are linked, so that the 3D part does not grow. The seed of
 its material, which steel does not use, says that a shape is a ball and what colour its floor has: a new table adds its colour to `FLOORS`.
 `testing/steel.ts` computes the colour of the ball with the numbers of `STEEL`; the formulas are written twice. It has the lights, the haze and the real camera of three screens, with
-the ball near the flippers, in the middle and at the far end. It leaves out the vignette, the grit, the sun in the haze, the pool of light, and what the map of the heights
-really holds: a roof is there one share, the worst. With it each table proves that a third of the ball in the open, and a tenth under a roof, is 1.8 times brighter or darker than
-each of its floors.
+the ball near the flippers, in the middle and at the far end, on the left, in the middle and on the right. It leaves out the vignette, the grit, the sun in the haze, the pool of light, and what the map of the heights
+really holds: a roof is there one share, the worst. With it each table proves that a third of the ball in the open, a tenth under a roof, and a third at `plain`, is 1.8 times brighter or darker than
+each of its floors. The narrowest case is a hair over its limit: 0.101 for a tenth, under a roof at the last step of the tour of the world, at the far end of a wide screen.
 
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.

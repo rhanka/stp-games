@@ -10,6 +10,7 @@ import { develop, misty, type Mood, shade, toLinear, unit } from '../../../gl3d/
 import { SURFACES } from '../../../gl3d/materials';
 import type { Vec3 } from '../../../gl3d/types';
 import { hex } from '../kit';
+import { BALL as RADIUS } from '../physics';
 import type { View3D } from '../view3d';
 import { BALL, FLOORS, STEEL as S } from '../steel3d';
 
@@ -20,7 +21,7 @@ const smoothstep = (from: number, to: number, value: number) => {
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** Of what is seen of a ball, the share that is brighter or darker than what it lies on: 1.8 to 1 at least. */
 export function seenOn(mood: Mood, table: string, floor: string, place: BallPlace = {}): number {
-  const { eye = EYE, away = 0, plain } = place;
+  const { eye = EYE, away = 0, plain, back = eye } = place;
   const mist = mistOf(mood, away);
   const under = plain ? hex(floor) : shade(mood, [0, 1, 0], hex(floor), { view: eye, lit: place.lit ?? 1, air: place.air ?? 1, material: 'satin', mist });
   // The disc of the ball as this eye sees it: to the right, up, then to the eye.
@@ -33,7 +34,7 @@ export function seenOn(mood: Mood, table: string, floor: string, place: BallPlac
     if (!(z > 0)) continue;
     all++;
     const normal = [0, 1, 2].map((i) => x * right[i] + y * up[i] + z * v[i]) as unknown as Vec3;
-    if (contrast(plain ? plainSteel(normal, eye) : steel(mood, table, normal, place), under) > 1.8) seen++;
+    if (contrast(plain ? plainSteel(normal, back) : steel(mood, table, normal, place), under) > 1.8) seen++;
   }
   return seen / all;
 }
@@ -45,17 +46,19 @@ const mistOf = ({ haze }: Mood, away: number) => (haze ? Math.min(1 - Math.exp(-
 
 /** The screens: a phone, a tall one that leaves the table clear, a wide one. */
 const SCREENS = { phone: [360, 592, false], tall: [360, 900, true], wide: [1280, 800, true] } as const;
-/** A ball near the flippers, in the middle, at the far end: as the real camera of each screen sees it. */
+/** A ball near the flippers, in the middle, at the far end, each on the left, in the middle and on the right: as the real camera of each screen sees it. */
 export function seats(view: Pick<View3D, 'render'>) {
   return Object.entries(SCREENS).flatMap(([screen, [width, height, clear]]) => {
     const scene = new RecordingRenderer3D({ width, height });
     Object.assign(scene.free, { x: 0, y: 0, width, height, clear });
     scene.record({ render3d: (r) => view.render(r, null) });
-    const [x, y, z] = eyeOf(new Float64Array(4), scene.camera!.views[0]);
-    return Object.entries({ near: 17, middle: 11, far: 3 }).map(([where, along]) => {
-      const way: Vec3 = [x, y - 0.36, z - along];
-      return { name: `${screen} ${where}`, eye: unit(way), away: Math.hypot(...way), at: [0, along] as const };
-    });
+    const [first] = scene.camera!.views;
+    const [x, y, z] = eyeOf(new Float64Array(4), first);
+    const back: Vec3 = [first.view[2], first.view[6], first.view[10]];
+    return Object.entries({ near: 17, middle: 11, far: 3 }).flatMap(([where, along]) => [-4, 0, 4].map((across) => {
+      const way: Vec3 = [x - across, y - RADIUS, z - along];
+      return { name: `${screen} ${where} ${across}`, eye: unit(way), away: Math.hypot(...way), at: [across, along] as const, back };
+    }));
   });
 }
 /** Where the ball is lost on a floor: nowhere, for a table that is right. */
@@ -78,19 +81,20 @@ export interface BallPlace {
   /** Direction to the eye, and how far it is. */
   eye?: Vec3;
   away?: number;
-  /** The simplest drawing, without lights. */
+  /** The simplest drawing, without lights. Its mirror takes the axis of the camera for every ball, `vBack` in the shader. */
   plain?: boolean;
+  back?: Vec3;
 }
-const riseOf = (r: Vec3) => r[1] * S.up - r[2] * S.away - S.horizon + S.curve * r[0] * r[0] + S.wave * Math.sin(r[0] * S.waves) + S.ripple * Math.sin(r[0] * S.ripples);
+const riseOf = (r: Vec3, horizon: number) => r[1] * S.up - r[2] * S.away - horizon + S.curve * r[0] * r[0] + S.wave * Math.sin(r[0] * S.waves) + S.ripple * Math.sin(r[0] * S.ripples);
 const lampOf = (r: Vec3, at: readonly [number, number]) => {
   const [gx, gz] = [[0, S.lampX, S.lampLong], [2, S.lampZ, S.lampWide]].map(([i, place, side], k) => Math.abs(at[k] + (r[i] / Math.max(r[1], 0.05)) * 9 - place) / side);
   return r[1] < 0.05 ? 0 : 1 - smoothstep(0.85, 1.1, Math.max(gx, gz));
 };
 const BASE = hex(BALL);
-export function plainSteel(normal: Vec3, eye: Vec3 = EYE): Color {
-  const [n, v] = [unit(normal), unit(eye)];
+export function plainSteel(normal: Vec3, back: Vec3): Color {
+  const [n, v] = [unit(normal), unit(back)];
   const r = [0, 1, 2].map((i) => 2 * dot(n, v) * n[i] - v[i]) as unknown as Vec3;
-  const rise = riseOf(r);
+  const rise = riseOf(r, S.plainHorizon);
   const low = S.plainNear + S.plainLow * Math.max(-rise, 0);
   const shine = low + (S.plainFar - S.plainTop * rise - low) * smoothstep(-S.sharp, S.sharp, rise);
   const [red, green, blue] = BASE.map((value) => Math.min(1, Math.max(0, value * shine + lampOf(r, [0, 0]))));
@@ -107,7 +111,7 @@ export function steel(mood: Mood, table: string, normal: Vec3, { at = [0, 0], li
   const spot = dot(n, towards) > 0 ? half ** sharpness * (sharpness + 8) * 0.04 * (1 - mood.shadow * (1 - lit)) : 0;
   const light = [0, 1, 2].map((i) => mood.sky[i] * S.sky + mood.key.color[i] * S.key);
   const grey = 0.2126 * light[0] + 0.7152 * light[1] + 0.0722 * light[2];
-  const rise = riseOf(r);
+  const rise = riseOf(r, S.horizon);
   const above = smoothstep(-S.sharp, S.sharp, rise);
   const lamp = S.lamp * lampOf(r, at);
   const behind = Math.max(0, dot(n, unit(mood.rim.direction))) * (0.25 + 0.75 * edge * edge) * air;

@@ -36,17 +36,17 @@ export const STEEL = {
   lampX: -5, lampZ: -13, lampLong: 5.5, lampWide: 2.2, lamp: 3,
   /** What a thing over the ball, or near it, takes from it, three times at most; and the light that comes in from the far side under a roof: how high, how much. */
   roof: 0.55, slit: 0.32, open: 0.8,
-  /** Without the lights, as shares of the colour of the ball: under the horizon, more towards the foot, over the horizon, less towards the top. */
-  plainNear: 0.16, plainLow: 0.22, plainFar: 1.25, plainTop: 0.4,
+  /** Without the lights, as shares of the colour of the ball: under the horizon, more towards the foot, over the horizon, less towards the top. Its mirror follows the camera and not each ball: a lower horizon keeps enough of the bright side at the far end. */
+  plainHorizon: 0.1, plainNear: 0.16, plainLow: 0.22, plainFar: 1.25, plainTop: 0.4,
 } as const;
 const N = Object.fromEntries(Object.entries(STEEL).map(([name, value]) => [name, value.toFixed(4)])) as Record<keyof typeof STEEL, string>;
 
 // The two pieces that both drawings share: how high the line of the look goes over the horizon, and how far it falls from the lamp.
-const RISE = `float rise = r.y * ${N.up} - r.z * ${N.away} - ${N.horizon} + ${N.curve} * r.x * r.x + ${N.wave} * sin(r.x * ${N.waves}) + ${N.ripple} * sin(r.x * ${N.ripples});
+const rise = (horizon: string) => `float rise = r.y * ${N.up} - r.z * ${N.away} - ${horizon} + ${N.curve} * r.x * r.x + ${N.wave} * sin(r.x * ${N.waves}) + ${N.ripple} * sin(r.x * ${N.ripples});
 float above = smoothstep(-${N.sharp}, ${N.sharp}, rise);
 `;
 const lamp = (from: string) => `vec2 glass = abs(${from}r.xz / max(r.y, 0.05) * 9.0 - vec2(${N.lampX}, ${N.lampZ})) / vec2(${N.lampLong}, ${N.lampWide});
-float lamp = (1.0 - smoothstep(0.85, 1.1, max(glass.x, glass.y))) * step(0.05, r.y);
+float stroke = (1.0 - smoothstep(0.85, 1.1, max(glass.x, glass.y))) * step(0.05, r.y);
 `;
 
 // It takes the place of the room and of the window that a coat reflects.
@@ -55,9 +55,9 @@ f0 = vec3(${N.back});
 vec3 ground = floor(mod(vOwn.yyy / vec3(1024.0, 32.0, 1.0), 32.0)) / 31.0;
 vec3 far = sky * ${N.sky} + key * ${N.key};
 far = mix(vec3(dot(far, vec3(0.2126, 0.7152, 0.0722))), far, ${N.tint});
-${RISE}room = far * mix(${N.near} + ${N.low} * max(-rise, 0.0), max(1.0 - ${N.top} * rise, 0.0), above);
+${rise(N.horizon)}room = far * mix(${N.near} + ${N.low} * max(-rise, 0.0), max(1.0 - ${N.top} * rise, 0.0), above);
 room = mix(room, ground * ground * (bounce + key * 0.5) * ${N.floor}, smoothstep(${N.foot}, ${N.full}, -r.y));
-${lamp('vWorld.xz + ')}room += far * ${N.lamp} * lamp;
+${lamp('vWorld.xz + ')}room += far * ${N.lamp} * stroke;
 #if READS > 0
 for (int i = 1; i < 4; i++) {
 vec3 at = vWorld + r * min(0.55 * float(i), 0.9 * vWorld.y / max(-r.y, 0.03));
@@ -72,7 +72,7 @@ room = max(room, far * ${N.open} * above * (1.0 - smoothstep(0.0, ${N.slit}, ris
 // The simplest drawing has no lights: the same horizon and the same lamp, by the normal alone, in the colour of the ball.
 const PLAIN = `if (vBack != vec3(0.0)) {
 vec3 r = reflect(-normalize(vBack), normalize(vNormal));
-${RISE}${lamp('')}rgb = vColor.rgb * mix(${N.plainNear} + ${N.plainLow} * max(-rise, 0.0), ${N.plainFar} - ${N.plainTop} * rise, above) + lamp;
+${rise(N.plainHorizon)}${lamp('')}rgb = vColor.rgb * mix(${N.plainNear} + ${N.plainLow} * max(-rise, 0.0), ${N.plainFar} - ${N.plainTop} * rise, above) + stroke;
 }
 `;
 
