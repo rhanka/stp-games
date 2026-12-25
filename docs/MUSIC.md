@@ -28,7 +28,7 @@ A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game t
 - `tension`, in the `GameInstance`, is a signal from 0 to 1. The music adds instruments as it rises, and the lively worlds go a little
   faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut and, for some seconds, its giant. It can also come down again. Without it, the music varies by itself.
 - `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`, `pop`, `warn`, `dive`, `splash`, `whistle`,
-  `bell`, `gust`, `low`, `middle`, `high`, `thud`. A second argument
+  `bell`, `gust`, `low`, `middle`, `high`, `thud`, `spring`, `crank`, `creak`, `puff`. A second argument
   gives the seconds to wait, for a piece that is still on its way. A third one, `note`, plays the effect higher, for something that goes up step by step:
   from 0, its usual note, to 10, two octaves over it, on a scale of five notes in the key of the music. A number outside is brought back to the nearest end. Without
   it nothing changes. Every effect doubles something visible: nothing is told by the sound alone.
@@ -99,6 +99,10 @@ silent: a rocket, a rail, a light of the maze, the other karts, the end of a cha
 | `whistle` | Two calls of three notes, in a breath of steam | The train takes the ball (pinball) |
 | `bell` | One low note that lasts | The gong is struck (pinball) |
 | `gust` | A breath of air that swells, goes from low to high and dies away | The bag of the winds is hit (pinball) |
+| `spring` | A coil that lets go, on a note that rises | A spring throws the hero up |
+| `crank` | Five small teeth of metal, closer and higher | A key winds a toy |
+| `creak` | Old wood that bends, faster and faster | Something large is about to strike, and is seen |
+| `puff` | A short breath that falls | A flame is blown out |
 
 ## The worlds
 
@@ -122,6 +126,8 @@ version, `<id>-calme`, slower and without cymbals, made by `calm.ts` from the sa
 | Saute-ruisseau, la danse | `sautille` | The tunes of Saute-ruisseau with a walking bass, claps and a break, G major, 124 | Original, stp-games |
 | Le boogie du trésor | `abordage` | Rock and roll boogie on twelve bars: guitar, brass, organ, D blues, 158, calm 126 | Original, stp-games |
 | Poudreuse | `poudreuse` | For a descent on skis: fast and bright, zigzag tune, G major, 166, calm 126 | Original, stp-games |
+| Minuit à l’atelier | `atelier` | Swing for machines: reed, marimba, brass, walking bass, a hammer on the first and third beats, D dorian, 120, the pace of the machines of the game | Original, stp-games |
+| La lampe et la tempête | `phare` | Jig of the sea in a storm: reeds, pipe, guitar, horn, nine tracks that enter one after the other, B minor, 168 in three, felt as two steps | Original, stp-games |
 
 A work of the past is also welcome when its composer died more than a hundred years ago. Write it from the notes themselves, never from
 a modern edition or a recording, and give its title, composer and dates in the table.
