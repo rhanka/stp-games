@@ -20,6 +20,7 @@ export const fr = {
   ],
   start: 'Trouve deux cartes libres qui font 13.',
   won: 'La pyramide a disparu !',
+  camp: 'Dans le désert',
   wonIn: (moves: number) => `Bravo, la pyramide a disparu en ${moves} coups.`,
   to: {
     away: (what: string) => `${what} : 13 à lui tout seul`,
@@ -53,6 +54,7 @@ export const en: typeof fr = {
   ],
   start: 'Find two free cards that make 13.',
   won: 'The pyramid is gone!',
+  camp: 'In the desert',
   wonIn: (moves) => `Well done! The pyramid is gone in ${moves} moves.`,
   to: {
     away: (what) => `${what}: 13 all alone`,
