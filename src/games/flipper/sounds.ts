@@ -112,6 +112,7 @@ export function createSounds({ sound: play, hold }: Pick<GameContext, 'sound' | 
   const roll = hold && createRolling(hold, round);
   const passes = createSieve();
   const jolt = createJolts(round, passes);
+  let lastChain = 1;
   return () => {
     roll?.();
     const wall = jolt();
@@ -121,11 +122,22 @@ export function createSounds({ sound: play, hold }: Pick<GameContext, 'sound' | 
       if (up && !risen[n]) play('flip');
       risen[n] = up;
     }
+    if (round.window <= 0) lastChain = 1;
     if (events.length === 0 && sim.events.length === 0 && !wall) return;
     /** How hard, for what has a matter; the others have their whole level. The hardest of an update is kept. */
-    const heard = new Map<SoundEffect, number>();
-    const add = (effect: SoundEffect | undefined, force = 1) => { if (effect) heard.set(effect, Math.max(force, heard.get(effect) ?? 0)); };
-    for (const { type } of events) add(STORY[type]);
+    const heard = new Map<SoundEffect, { force: number; note?: number }>();
+    const add = (effect: SoundEffect | undefined, force = 1, note?: number) => {
+      if (!effect) return;
+      const prev = heard.get(effect);
+      if (!prev || force >= prev.force) heard.set(effect, { force, note: note ?? prev?.note });
+    };
+    let chain = 0;
+    let step = false;
+    for (const e of events) {
+      add(STORY[e.type]);
+      if (e.type === 'step' || e.type === 'told') step = true;
+      else if (e.type === 'gain' && e.chain > chain) chain = e.chain;
+    }
     for (const { type, id, speed, ball } of sim.events) {
       if (type === 'hit' || type === 'catch' || type === 'arrive') add(own[id]);
       const kind = type === 'hit' ? kindOf(id) : undefined;
@@ -134,11 +146,18 @@ export function createSounds({ sound: play, hold }: Pick<GameContext, 'sound' | 
       const force = Math.max(kind === 'bumper' || (kind === 'sling' && speed > 3) ? STRIKES : 0, Number.isFinite(speed) ? Math.min(1, speed / HARD) : 1);
       if (passes(ball, force)) add(matter, force);
     }
+    // A rising chain note beats own-part sounds, while step and told still win.
+    if (chain >= 2 && chain > lastChain && !step) {
+      lastChain = chain;
+      play('pickup', 0, Math.min(8, 2 * (chain - 1)));
+      return;
+    }
+    if (chain > lastChain) lastChain = chain;
     if (wall && !ORDER.some((one) => heard.has(one))) add(wall.effect, wall.force);
     const effect = ORDER.find((one) => heard.has(one));
     if (!effect) return;
-    const force = heard.get(effect);
-    if (force === 1) play(effect);
-    else play(effect, 0, undefined, force);
+    const { force, note } = heard.get(effect)!;
+    if (force === 1 && note === undefined) play(effect);
+    else play(effect, 0, note, force);
   };
 }
