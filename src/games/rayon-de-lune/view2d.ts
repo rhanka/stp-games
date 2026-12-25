@@ -47,7 +47,7 @@ export interface DrawState {
   bloom: Float32Array; animT: number; openT: number; time: number; won: boolean;
 }
 
-const optR2 = { radius: 2 }, optR3 = { radius: 3 }, optR4 = { radius: 4 }, optR6 = { radius: 6 }, optR10 = { radius: 10 }, optR14 = { radius: 14 };
+const optR8 = { radius: 8 }, optR3 = { radius: 3 }, optR4 = { radius: 4 }, optR6 = { radius: 6 }, optR10 = { radius: 10 }, optR14 = { radius: 14 };
 const optR8S = { radius: 8, stroke: 1.8 }, optR3S = { radius: 3, stroke: 2 };
 const optS15 = { stroke: 1.5 }, optS2 = { stroke: 2 }, optS25 = { stroke: 2.5 }, optS3 = { stroke: 3 };
 const optHalo = { halo: true as const };
@@ -297,7 +297,7 @@ function drawPanels(r: Renderer, layout: Layout, s: DrawState, px: number) {
   const ink = dark ? P.panelInkNight : P.panelInkDay, sub = dark ? P.panelSubNight : P.panelSubDay;
   const sz = fontSize(12.2, px);
   const tr = layout.tray;
-  r.rect(tr.x, tr.y, tr.width, tr.height, fill, optR2);
+  r.rect(tr.x, tr.y, tr.width, tr.height, fill, optR8);
   r.rect(tr.x, tr.y, tr.width, tr.height, edge, optR8S);
   if (!layout.wide) {
     const cy = tr.y + tr.height / 2;
@@ -308,7 +308,7 @@ function drawPanels(r: Renderer, layout: Layout, s: DrawState, px: number) {
     r.text(texts.trayLabel, tr.x + tr.width / 2, tr.y + 18, sz, sub, optLbl);
     r.text(`${s.mirrorsLeft}/${s.board.mirrorsTotal}`, tr.x + tr.width / 2, tr.y + 40, fontSize(16, px), ink, optLbl);
     const e = layout.edge;
-    r.rect(e.x, e.y, e.width, e.height, fill, optR2);
+    r.rect(e.x, e.y, e.width, e.height, fill, optR8);
     r.rect(e.x, e.y, e.width, e.height, edge, optR8S);
     const cx = e.x + e.width / 2;
     r.text(`${texts.nightLabel} ${s.board.boardIndex + 1}/${BOARDS_PER_ROUND}`, cx, e.y + 20, sz, sub, optLbl);
