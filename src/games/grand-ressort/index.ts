@@ -2,7 +2,7 @@ import { signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, Outcome } from '../../core/contract';
 import { inputKind, type Words, worded } from '../../core/words';
 import { ScaledRenderer } from '../../gl3d/scaled';
-import { type Camera, createCamera, type Level, placeHero, readLevel, type State, stepCamera } from '../../platform';
+import { type Camera, createCamera, type Level, placeHero, readLevel, type State, stepCamera, TILE, tileAt } from '../../platform';
 import { box } from './box';
 import { clamp } from './chunks';
 import { drawFlat, drawThumbs, drawWound, type Window } from './flat';
@@ -57,7 +57,13 @@ const UNDER = 4;
 /** Steps between the way out and the next level, during which the name of a level stays, and before a help is written for who does nothing. */
 const LEAVE = 55;
 const NAMED = 150;
-const HELP = { run: 240, jump: 780 };
+const HELP = { run: 240, jump: 780, flat: 360 };
+/** Tiles in front of the toy where a floor two tiles higher is one that it cannot simply walk or hop on. */
+const FRONT = 3;
+function facesWall(level: Level, { hero }: State): boolean {
+  const y = Math.round(hero.y);
+  return hero.ground && Array.from({ length: FRONT }, (_, i) => Math.floor(hero.x + hero.face * (i + 1))).some((x) => [y, y + 1].every((at) => (tileAt(level, x, at) & TILE.solid) !== 0));
+}
 /** Shares of the spring: said once when it is low, once when it is empty, and again only after it was wound up to `again`. */
 const LOW = { low: 0.25, empty: 0.02, again: 0.5 };
 
@@ -109,6 +115,8 @@ function create(ctx: GameContext): GameInstance {
   got += stage.got;
   const best = readBest(ctx.progress);
   let news = '';
+  /** The step until which the help for an empty spring stays; 0 as long as it has not been said: once in a round. */
+  let flat = 0;
   let flew = false;
   let said: 'none' | 'low' | 'empty' = 'none';
   settle();
@@ -201,8 +209,9 @@ function create(ctx: GameContext): GameInstance {
       flew = flies;
       const near = flies ? 0 : nearness(level, state.steps, state.hero.x, state.hero.y);
       if (near > 0) ctx.hold?.('motor', near * 0.35, 0.55);
+      if (!flat && jumped && wound <= LOW.empty && facesWall(level, state)) flat = steps + HELP.flat;
       // Nothing to read for who plays: a help comes only to who has found nothing by then.
-      tell(!ran && steps > HELP.run ? texts.lesson.run : ran && !jumped && steps > HELP.jump ? texts.lesson.jump : '');
+      tell(!ran && steps > HELP.run ? texts.lesson.run : ran && !jumped && steps > HELP.jump ? texts.lesson.jump : steps < flat && wound < LOW.again ? texts.lesson.flat : '');
       const share = Math.floor(clamp((state.hero.x / level.width) * 1.04, 0, 1) * 20) / 20;
       if (share > tension.value || state.steps === 1) tension.value = place === road.length - 1 ? share : Math.min(0.8, share);
       if (state.won) { leaving = LEAVE; finish(); }

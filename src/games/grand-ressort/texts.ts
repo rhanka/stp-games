@@ -8,7 +8,7 @@ export interface Texts {
   levels: Record<'etabli' | 'horloge' | 'train' | 'boite', string>;
   ready: string; low: string; empty: string; lost: string; record: string; records(list: string): string; kept(level: string, time: string, gears: number): string; best(time: string): string; lamp: string; wound: string;
   time(seconds: number): string;
-  lesson: Record<'run' | 'jump' | 'key', readonly [string, string]>;
+  lesson: Record<'run' | 'jump' | 'key' | 'flat', readonly [string, string]>;
   pieces(count: number, all: number): string;
   back: string;
   won(count: number, all: number, time: string): string;
@@ -31,6 +31,7 @@ const fr: Texts = {
     run: ['Pose le pouce à gauche et tire pour courir.', 'Cours avec les flèches.'],
     jump: ['Touche à droite pour sauter, appuie pour monter.', 'Saute avec Espace, appuie pour monter.'],
     key: ['Ton ressort est détendu : va toucher la clé.', 'Ton ressort est détendu : va toucher la clé.'],
+    flat: ['Ton ressort est à plat : cours ou rebondis pour le remonter.', 'Ton ressort est à plat : cours ou rebondis pour le remonter.'],
   },
   pieces: (count, all) => `Engrenages : ${count} sur ${all}`,
   back: 'On repart de la lampe',
@@ -56,6 +57,7 @@ const en: Texts = {
     run: ['Put a thumb down on the left and pull to run.', 'Run with the arrows.'],
     jump: ['Touch the right to jump, press longer to rise.', 'Jump with Space, press longer to rise.'],
     key: ['Your spring has run down: go and touch the key.', 'Your spring has run down: go and touch the key.'],
+    flat: ['Your spring has run down: run or bounce to wind it up.', 'Your spring has run down: run or bounce to wind it up.'],
   },
   pieces: (count, all) => `Gears: ${count} of ${all}`,
   back: 'Back to the lamp',
