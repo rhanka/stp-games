@@ -16,7 +16,7 @@ import { texts } from './texts';
 import { createScene } from './view3d';
 import { createWorld, type World } from './world';
 
-/** Seconds that a stair kept with its sea waits for later.ts, at the most. */
+/** Seconds that a screen kept in its new form waits for later.ts, at the most. */
 const WAIT = 4;
 /** Seconds of the picture once a screen is lit, then of the last one. */
 const AFTER = [2.2, 6] as const;
@@ -101,7 +101,7 @@ function create({ options, random, sound, prepared, later }: GameContext): GameI
   /** The device is being judged in its first frames: nothing goes meanwhile, two seconds at the most. */
   let looking = false;
   let held = 0;
-  /** A kept stair waits for its sea. */
+  /** A kept screen waits for its new form. */
   let wait = 0;
   const follow = (y: number) => {
     seen = y;
@@ -122,7 +122,7 @@ function create({ options, random, sound, prepared, later }: GameContext): GameI
     status.value = texts.begin[id];
     if (kept && isWon(kept)) [world.done, status.value] = [0, texts.shining];
     bring();
-    // Its sea or its waves: a stair keeps those that it has begun with, even when the file comes later.
+    // Its new form or the known one: a screen keeps the one that it has begun with, even when the file comes later.
     wait = 0;
     if (rises(index, night) && (!kept || kept.tide)) {
       if (LATER.tide) status.value = LATER.tide.start(world);
@@ -204,7 +204,7 @@ function create({ options, random, sound, prepared, later }: GameContext): GameI
       }
       if (wait > 0) {
         wait = file === 'coming' ? wait - dt : 0;
-        if (wait <= 0) status.value = texts.begin.stair;
+        if (wait <= 0) status.value = texts.begin[SCREENS[world.index].id];
         if (LATER.tide) [status.value, wait] = [LATER.tide.start(world), 0];
         hands.settle();
         return;

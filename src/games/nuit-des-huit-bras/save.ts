@@ -23,8 +23,8 @@ const bits = (list: readonly boolean[]) => list.map(Number).join('');
 const LINE = /^([0-3])\.([0-2])\.([1-3])\.(\d{1,6})\.(\d{1,2})\.(\d{1,5})\.([01]+)\.([01]+)$/;
 const count = (index: number) => ({ lamps: spots(SCREENS[index], '*M').length, oil: spots(SCREENS[index], 'o').length });
 
-/** The second night has its own stair. */
-export const rises = (index: number, night: number): boolean => index === 1 && night === 1;
+/** A screen that has a new form: the stair of the second night, the scaffold of the third one. */
+export const rises = (index: number, night: number): boolean => index < 2 && index + night === 2;
 /** Never 0 seconds: that is a screen where nothing is begun. Five digits at the most, the mark of the sea too. */
 export const write = ({ index, night, lives, score, clock, lit, oil, tide }: World, missed: number): string =>
   [index, night, lives, score, missed, (tide ? '0' : '') + Math.min(tide ? 9999 : 99999, Math.max(1, Math.floor(clock))), bits(lit), bits(oil)].join('.');

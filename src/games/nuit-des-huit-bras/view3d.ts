@@ -234,7 +234,7 @@ const BACK: Color[] = Array.from({ length: 16 }, (_, i) => 0.72 + 0.1 * Math.cos
 /**
  * One of the eight, awake: short tubes one in the other that make one wet skin, a paler belly on the inside of its bends, and two rows of suckers there.
  */
-function drawArm(r3: Renderer3D, reach: Float32Array) {
+export function drawArm(r3: Renderer3D, reach: Float32Array) {
   const { bead, knuckle, skin, cup } = meshOf();
   const fine = r3.level === 'plain' || r3.level === 'low' ? 1 : 2;
   const at = (k: number, i: number) => {
@@ -459,7 +459,7 @@ export function createScene(): Scene {
       const time = r3.reducedMotion ? 0 : clock;
       const { id } = place.screen;
       camera.moveTo(0, Y(from + height / unit / 2), 0);
-      look.set = `${id}-${r3.level}`;
+      look.set = `${id}${world.night}-${r3.level}`;
       // Where the scenery is a picture, a light that walks would have it painted again at each step: there the keeper has its glow and its halo.
       if (r3.keeps) lightAt(near, X(place.first.column + 0.5), Y(place.first.row), 0.5, 1);
       else lightAt(near, X(keeper.x) + keeper.face * 0.5, Y(keeper.y) + 0.9, 1.6, keeper.flame ? 0.24 : 0.2);
@@ -672,8 +672,8 @@ const box = new Float64Array(5);
 const SWELL: Color = [0.2, 0.42, 0.5, 1];
 const SPRAY = withAlpha(INK.foam, 0.34);
 /** The lifts, the rope, the waves and the pennant of the wind. */
-function drawMoving(r3: Renderer3D, { place: { level, waves, screen }, state: { steps }, crest, swell, wind, blowing }: World, time: number) {
-  for (const mover of level.movers ?? []) {
+function drawMoving(r3: Renderer3D, { place: { level, waves, screen }, state: { steps }, crest, swell, wind, blowing, tide: own }: World, time: number) {
+  for (const mover of (own ? undefined : level.movers) ?? []) {
     placeMover(mover, steps, box);
     const [x, y, w] = [X(box[0] + box[2] / 2), box[1] + box[3], box[2]];
     r3.push();

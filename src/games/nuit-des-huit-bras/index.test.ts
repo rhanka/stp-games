@@ -10,6 +10,8 @@ import { drawFlat } from './flat';
 import { frameOf } from './frame';
 import { LATER } from './beam';
 import './later';
+import type { Input } from '../../platform';
+import { createClimber } from './climber';
 import { createRobot, GOOD, roundByHand } from './robot';
 import { read } from './save';
 import { stepWorld, WAVE } from './rules';
@@ -299,15 +301,16 @@ function playing(prepared: string | undefined, seed: number, { later, allure = '
   /** Sees the world of the round. */
   const look = () => { LATER.flat = (_, seen) => { world = seen; }; game.render(flat); LATER.flat = own; };
   look();
-  let [robot, on, pressed] = [createRobot(GOOD), world, false];
+  const handOf = (one: World) => (one.tide && one.index === 0 ? createClimber(GOOD) : createRobot(GOOD));
+  let [robot, on, pressed] = [handOf(world), world, false];
   finger(game, 'down', 80, 440);
   return {
     game, get world() { return world; },
     /** Until `end`, or for so many seconds. */
     go(end: () => boolean, most: number) {
       for (let i = 0; i < most * 60 && !end() && !game.outcome.value; i++) {
-        if (world !== on) [robot, on] = [createRobot(GOOD), world];
-        const { x = 0, up, jump } = world.done < 0 ? robot.ask(world) : { x: 0, up: false, jump: false };
+        if (world !== on) [robot, on] = [handOf(world), world];
+        const { x = 0, up = false, jump }: Input = world.done < 0 ? robot.ask(world) : { x: 0, jump: false };
         finger(game, 'move', 80 + (x ? Math.sign(x) * (7.2 + 16.5 * Math.abs(x)) : 0), up ? 411 : 440);
         if (!!jump !== pressed) finger(game, (pressed = !!jump) ? 'down' : 'up', 290, 450, 1);
         game.update(1 / 60);
