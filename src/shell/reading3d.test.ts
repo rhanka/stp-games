@@ -57,6 +57,8 @@ const ROOMS = {
   lines: ['cinq-fois-cinq'],
   /** A table with a puck on air: read from above, by the shape of the puck and the mallets. */
   airTable: ['le-palet-glissant'],
+  /** An orrery on a slate table: read by the shape of the bodies, the ring and the pins of the last flight. */
+  orrery: ['en-orbite'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
