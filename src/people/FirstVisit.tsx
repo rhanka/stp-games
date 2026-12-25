@@ -25,8 +25,7 @@ export function OwnNumber({ number }: { number: string }) {
   return (
     <>
       <Shown digits={number} />
-      <Chip onClick={() => void copy()}>{texts.copy}</Chip>
-      <p role="status" class="g-people-news">{news}</p>
+      <Row><Chip onClick={() => void copy()}>{texts.copy}</Chip><p role="status" class="g-people-news">{news}</p></Row>
     </>
   );
 }

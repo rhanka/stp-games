@@ -27,6 +27,7 @@
 
 .g-people :is(.g-play, .g-chip) {
   max-width: 100%;
+  text-align: center;
   white-space: normal;
 }
 
@@ -71,9 +72,9 @@
   font-weight: 700;
 }
 
+/* Always there, so that a screen reader says what comes in it, and without a place of its own until then. */
 .g-people-news[role="alert"]:empty {
-  min-height: 0;
-  margin-top: -1rem;
+  position: absolute;
 }
 
 /* To be read, and no alarm. */
