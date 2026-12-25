@@ -17,7 +17,7 @@ import { type Ink, type Mark, outline } from './art';
 import type { Frame, Look } from './board';
 import type { Spot } from './motion';
 import { type Board, isFree } from './rules';
-import { drawTable3D, lampSpot, TABLE_WOOD_COLOR, type TableBounds } from './table3d';
+import { drawTable3D, drawTableEffects, lampSpot, TABLE_WOOD_COLOR, type TableBounds } from './table3d';
 import {
   BED_Y, engravedPlate, flatBar, flatDisc, flatRing, flatTip, type Level, TILE_DEPTH, TILE_HEIGHT, type TileBodyMeshes, tileBodyMeshesOf, TILE_WIDTH,
 } from './tileMesh';
@@ -504,6 +504,7 @@ export interface View3D {
 
 export function createView3D(frame: Frame): View3D {
   let camera = createTableCamera(frame);
+  let isWide = frame.plan.wide;
   const half = ART_SCALE / 2;
   let theme: Theme | null = null;
   let level: Level | null = null;
@@ -511,7 +512,7 @@ export function createView3D(frame: Frame): View3D {
   let litColors!: Palette;
   let meshes!: TileBodyMeshes;
   let sceneLook!: SceneLook;
-  const eveningLamp: Lamp = { at: [-1.53, 1.55, 5.25], color: [0.75, 0.48, 0.22], reach: 5.5 };
+  const eveningLamp: Lamp = { at: [-1.53, 1.38, 5.25], color: [0.95, 0.62, 0.28], reach: 5.2 };
   let stillState = '';
   let haloSelected: Color = [1, 1, 1, 0];
   let haloHinted: Color = [1, 1, 1, 0];
@@ -538,6 +539,7 @@ export function createView3D(frame: Frame): View3D {
   return {
     resize(next) {
       camera = createTableCamera(next);
+      isWide = next.plan.wide;
     },
     draw(r3, scene) {
       if (r3.theme !== theme || r3.level !== level) {
@@ -570,7 +572,7 @@ export function createView3D(frame: Frame): View3D {
         sight = looked.sight;
         bounds = looked.bounds;
         const [lx, lz] = lampSpot(bounds);
-        eveningLamp.at = [lx, 1.55, lz];
+        eveningLamp.at = [lx, 1.38, lz];
       }
       if (motion.settled && board.version !== shadowedVersion) {
         shadowedVersion = board.version;
@@ -581,11 +583,12 @@ export function createView3D(frame: Frame): View3D {
       const still = r3.reducedMotion;
       const drawFreeBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, true, plain);
       const drawBlockedBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, false, plain);
-      const drawTable = (sub: Renderer3D) => drawTable3D(sub, bounds, !!theme?.dark, level!);
+      const drawTable = (sub: Renderer3D) => drawTable3D(sub, bounds, !!theme?.dark, level!, isWide);
 
       r3.begin(camera, sceneLook);
       // Drawn outside any group so the table, tray and props stay fixed and baked once.
-      r3.still('mahjong-table', bake, drawTable, `${stillState}:${bounds.key}`);
+      r3.still('mahjong-table', bake, drawTable, `${stillState}:${isWide ? 'w' : 'u'}:${bounds.key}`);
+      drawTableEffects(r3, bounds, !!theme?.dark, level!, isWide, meshes.shadowQuad);
 
       // While a tile comes down, those under it are seen, and it has no shadow on them yet.
       let falling = false;
