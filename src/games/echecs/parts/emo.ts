@@ -43,7 +43,7 @@ const drawOf = (piece: number, wide: number) => {
   return draws.get(key)!;
 };
 /** Of the table: the same as TABLE_TOP of gl3d/board, whose file would come with this one. A test holds it. */
-export const GROUND = -0.4;
+export const GROUND = -0.42;
 /** The pieces of each round when their shadows were last drawn. */
 const shown = new WeakMap<object, number>();
 const drawThings = (r3: Renderer3D) => drawParts(r3, theme.things, paints);
