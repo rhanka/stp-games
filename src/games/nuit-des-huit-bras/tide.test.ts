@@ -3,7 +3,8 @@ import type { GameInstance } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import { advance, createRecordingRenderer, createTestContext, frenchFaults } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
-import type { Input } from '../../platform';
+import { createState, type Input, placeHero } from '../../platform';
+import { explore } from '../../platform/robot';
 import type { Pace } from './arms';
 import { LATER } from './beam';
 import module from './index';
@@ -11,9 +12,13 @@ import './later';
 import { createRobot, GOOD, type Hand, SLOW } from './robot';
 import { comeBack, stepWorld } from './rules';
 import { read, write } from './save';
-import { CHASE, en, fr, HIGHEST, lidOf, RISE, seenLevel, startTide, STOREY, stepTide } from './tide';
-import { createWorld, SEA, type World } from './world';
+import { CHASE, HIGHEST, lidOf, RISE, seenLevel, startTide, STOREY, stepTide } from './tide';
+import { fr as known } from './texts';
+import { en, fr } from './words';
+import { createWorld, KEEPER, SEA, type World } from './world';
 
+/** The whole of what version 0.2.100 accepts of a kept round, before it looks at the numbers. */
+const BEFORE = /^([0-3])\.([0-2])\.([1-3])\.(\d{1,6})\.(\d{1,2})\.(\d{1,5})\.([01]+)\.([01]+)$/;
 const PACES = Object.keys(RISE) as Pace[];
 const { meta } = module;
 const begin = (pace: Pace, seed: number, lit = 0) => {
@@ -91,17 +96,75 @@ describe('the sea that rises', () => {
       for (let i = 0; i < 60 * 90; i++) { still.lives = 3; still.arms.left = 9; step(still, { x: 0 }, () => 0.5); expect(still.tide!.level).toBeGreaterThan(foot + 1); }
       // From where one comes back, however long the water had been there.
       const world = begin(pace, 1, lit);
+      if (lit > 0) world.tide!.level = lidOf(world);
       const robot = createRobot(SLOW);
       let [drowned, spare] = [false, 99];
-      while (!world.lit[lit] && world.clock < 60) {
+      while (!world.lit[lit] && world.lives > 0 && world.clock < 60) {
         world.arms.left = 9;
-        drowned ||= step(world, robot.ask(world), () => 0.5).drowned;
+        drowned = step(world, robot.ask(world), () => 0.5).drowned || drowned;
         if (!world.tide!.down) spare = Math.min(spare, world.tide!.level - world.keeper.y);
       }
       console.log('from the last lamp', pace, lit, `${world.clock.toFixed(1)} s, spare ${spare.toFixed(1)} rows`);
       expect([world.lit[lit], drowned]).toEqual([true, false]);
     }
   });
+
+  /** An arm takes a life from who stands dry, without a flame, while the water is at this level. Returns the lives that are left four seconds later. */
+  const struck = (lit: number, level: (world: World) => number) => {
+    const world = begin('tempete', 1, lit);
+    world.tide!.level = level(world);
+    const back = world.place.lamps[lit - 1].row + 1;
+    const { left, right, from } = world.place.ledges.find((one) => one.from === one.to && one.from < world.tide!.level - 1)!;
+    const state = world.arms.states[0];
+    Object.assign(state, { arm: { kind: 'sweep', from: 'left', row: from, columns: [left, right - 1], lamp: 3 }, phase: 'act', time: 0.7, lasts: 1.5 });
+    placeHero(world.state, (left + right) / 2 + 0.3, 20 - from);
+    Object.assign(world.keeper, { flame: false, safe: 0, hurled: false });
+    let [steps, said] = [0, ''];
+    while (world.lives === 3 && steps++ < 40) { world.arms.left = 9; said = step(world, { x: 0 }, () => 0.5).words; }
+    expect(world.news.includes('life'), 'the arm has taken it').toBe(true);
+    expect(20 - world.state.hero.y, 'back at the lamp').toBeCloseTo(back, 1);
+    expect(said, 'the lives are told, not the sea').toBe('');
+    for (let i = 0; i < 60 * 4; i++) { world.arms.left = 9; step(world, { x: 0 }, () => 0.5); }
+    return world.lives;
+  };
+  it.each([1, 2, 3])('one mistake costs one life with the water as high as it comes, %i lit: the edge of the last lamp stays dry', (lit) => {
+    const world = begin('tempete', 1, lit);
+    expect(lidOf(world)).toBeGreaterThan(world.place.lamps[lit - 1].row + 1);
+    expect(struck(lit, lidOf)).toBe(2);
+  });
+  it.each([1, 2])('nor two in one step, were that edge under the water, %i lit', (lit) => {
+    expect(struck(lit, ({ place }) => place.lamps[lit - 1].row + 1 - 1.5)).toBe(2);
+  });
+
+  it.each([0, 1, 2, 3])('leaves a way to the next lamp from every dry edge while it is as high as it comes, %i lit', (lit) => {
+    const world = begin('tempete', 1, lit);
+    const lid = lidOf(world);
+    const dry = world.place.ledges.filter(({ from, to }) => (from + to) / 2 <= lid);
+    expect(dry.length).toBeGreaterThan(3);
+    const [burning, told] = [world.lit.slice(), [] as string[]];
+    for (const { left, right, from, to } of dry) {
+      const state = createState(world.place.level, KEEPER);
+      placeHero(state, (left + right) / 2, 20 - (from + to) / 2);
+      const { won, steps, cut } = explore(world.place.level, {
+        feel: KEEPER, from: state, first: true, most: 20_000,
+        // The whole game, without its arms: the water never goes down.
+        step: (one, input) => {
+          Object.assign(world, { state: one, lives: 3, done: -1 });
+          Object.assign(world.keeper, { flame: true, safe: 0, hurled: false, stun: 0, y: 20 - one.hero.y, x: one.hero.x });
+          burning.forEach((is, i) => { world.lit[i] = is; });
+          Object.assign(world.tide!, { level: lid, down: 0 });
+          world.arms.left = 9;
+          stepWorld(world, input, () => 0.5);
+          stepTide(world);
+          if (world.lives < 3 || world.news.includes('splash')) one.down = 1;
+          else if (world.lit[lit]) one.won = true;
+        },
+      });
+      told.push(`${left}-${right}/${from}: ${won ? (steps / 60).toFixed(1) : cut ? 'cut' : 'NO WAY'}`);
+    }
+    console.log('dry edges', lit, 'lit, water at', lid, told.join(' | '));
+    expect(told.filter((one) => !/\d$/.test(one))).toEqual([]);
+  }, 60_000);
 
   it.each(PACES)('can be climbed by a good hand, with the arms, at the pace %s', (pace) => {
     const runs = Array.from({ length: 40 }, (_, seed) => {
@@ -173,22 +236,63 @@ describe('the stair of the second night', () => {
       expect(marked(game), text).toBe(rises);
       expect(read(game.saves!.value)).not.toBeNull();
     }
-    // The mark means nothing elsewhere.
-    for (const text of ['1.0.3.500.0.012.1000.111', '2.1.3.500.0.012.110.11']) expect(read(text)).toMatchObject({ clock: 12, tide: false });
+    // The mark means nothing on any other screen: each one begins as it is known.
+    for (const night of [0, 1, 2]) for (const [index, rest] of ['100.11', '1000.111', '110.11', '1000.111'].entries()) {
+      if (index === 1 && night === 1) continue;
+      const text = `${index}.${night}.3.500.0.012.${rest}`;
+      expect(read(text), text).toMatchObject({ index, night, clock: 12, tide: false });
+      const game = start(text);
+      expect(!!worldOf(game).tide, text).toBe(false);
+      advance(game, 6);
+      expect(marked(game), text).toBe(false);
+    }
   });
 
   it('is written so that version 0.2.100 goes on with it: the same numbers, and a 0 more', () => {
-    // The whole of what that version accepts, before it looks at the numbers.
-    const before = /^([0-3])\.([0-2])\.([1-3])\.(\d{1,6})\.(\d{1,2})\.(\d{1,5})\.([01]+)\.([01]+)$/;
     for (const clock of [0.2, 12.7, 9998, 123456]) {
       const world = begin('brise', 1, 1);
       Object.assign(world, { clock, score: 4200, lives: 2 });
       const [text, plain] = [write(world, 1), write({ ...world, tide: null }, 1)];
-      const [now, then] = [text, plain].map((one) => before.exec(one)!.slice(1).map(Number));
+      const [now, then] = [text, plain].map((one) => BEFORE.exec(one)!.slice(1).map(Number));
       if (clock < 9999) expect(now).toEqual(then);
       expect([read(text)!.tide, read(plain)!.tide]).toEqual([true, false]);
     }
     expect(write(Object.assign(begin('brise', 1, 1), { clock: 12.7, score: 4200, lives: 2 }), 1)).toBe('1.1.2.4200.1.012.1000.111');
+  });
+
+  it('reads the same seconds with the mark and without it, at the edges too', () => {
+    // As version 0.2.100 reads them: the pattern of before, then a number.
+    const before = (text: string) => Number(BEFORE.exec(text)![6]);
+    for (const [seconds, sea] of [['0', true], ['00', true], ['9', false], ['09', true], ['10', false], ['010', true], ['99999', false], ['09999', true]] as const) {
+      const text = `1.1.3.500.0.${seconds}.1000.111`;
+      expect([read(text)!.clock, read(text)!.tide, before(text)], seconds).toEqual([Number(seconds), sea, Number(seconds)]);
+    }
+    for (const clock of [0, 9, 10]) for (const sea of [true, false]) {
+      const world = begin('brise', 1, 1);
+      world.clock = clock;
+      if (!sea) world.tide = null;
+      const text = write(world, 0);
+      expect([read(text)!.clock, read(text)!.tide, before(text)], text).toEqual([Math.max(1, clock), sea, Math.max(1, clock)]);
+    }
+  });
+
+  it('has no mark left once it is finished', () => {
+    const game = start('1.1.3.500.0.012.1110.111');
+    const world = worldOf(game);
+    advance(game, 4);
+    expect(marked(game)).toBe(true);
+    world.lit[3] = true;
+    const { column, row } = world.place.lamps[2];
+    world.lit[2] = false;
+    Object.assign(world.state.hero, { x: column + 0.5, y: 20 - row - 1 });
+    world.keeper.flame = true;
+    advance(game, 0.2);
+    expect(world.done).toBeGreaterThanOrEqual(0);
+    // The next screen, where nothing is begun; then the same one, begun.
+    expect(game.saves!.value).toMatch(/^2\.1\.\d\.\d+\.\d+\.0\.000\.11$/);
+    advance(game, 9);
+    expect(worldOf(game).index).toBe(2);
+    expect(marked(game)).toBe(false);
   });
 
   it('waits for the file when it was kept with its sea, and is the known one when the file does not come', async () => {
@@ -200,7 +304,9 @@ describe('the stair of the second night', () => {
       const game = start(text, () => new Promise((done, no) => { answer = () => (way === 'fails' ? no(new Error('offline')) : done(null)); }));
       advance(game, 1);
       expect(worldOf(game).clock, 'it waits').toBe(read(text)!.clock);
+      expect(game.status!.value).toBe(known.waits);
       if (way === 'is long') advance(game, 4);
+      if (way === 'is long') expect(game.status!.value).toBe(known.begin.stair);
       Object.assign(LATER, { afar, tide });
       if (way === 'fails') LATER.tide = undefined;
       answer();
@@ -220,6 +326,19 @@ describe('the stair of the second night', () => {
       console.log('tide', shape.width, { triangles, drawCalls }, worldOf(game).tide);
       expect(triangles).toBeLessThan(60_000);
       expect(drawCalls).toBeLessThanOrEqual(40);
+      // With the file itself, and the sea in it.
+      const flat = start('1.1.3.500.0.012.1000.111', undefined, '2d');
+      flat.fit!({ ...shape, over: { left: 0, right: 0 } });
+      advance(flat, 7);
+      const r = createRecordingRenderer({ ...shape, reducedMotion });
+      flat.render(r);
+      const dry = start('1.1.3.500.0.12.1000.111', undefined, '2d');
+      dry.fit!({ ...shape, over: { left: 0, right: 0 } });
+      advance(dry, 7);
+      const without = createRecordingRenderer({ ...shape, reducedMotion });
+      dry.render(without);
+      expect(r.calls.length).toBeGreaterThan(without.calls.length);
+      expect(r.calls.length).toBeLessThan(1500);
     }
     expect(HIGHEST).toBeGreaterThan(9);
   });

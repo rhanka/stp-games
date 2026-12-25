@@ -2,7 +2,6 @@
  * The sea that rises, on the stair of the second night: it takes the place of the waves there. Each lamp that is lit lets it go down by one storey. In later.ts:
  * without it the stair is the one of the first night. Pure, but for its picture.
  */
-import { spoken } from '../../core/i18n';
 import type { Renderer3D } from '../../gl3d/types';
 import type { Pace } from './arms';
 import type { Tide } from './beam';
@@ -11,6 +10,7 @@ import { blow, DT } from './rules';
 import { COLUMNS, ROWS } from './screens';
 import { INK } from './tones';
 import { DEEP, meshOf } from './view3d';
+import { words } from './words';
 import { SEA, type World } from './world';
 
 /** Rows in a second, while it is near. */
@@ -31,28 +31,19 @@ export const HIGHEST = 10;
 /** Rows between the water and the feet when it is said, and when it may be said again. */
 const [NEAR, AWAY] = [1.4, 2.6];
 
-export const fr = {
-  begin: 'La mer monte ! Une lampe allumée la fait descendre',
-  near: 'L’eau touche ta marche : monte !',
-  down: (left: number) => (left > 1 ? `La mer redescend, encore ${left} lampes` : 'La mer redescend, encore une lampe'),
-};
-export const en: typeof fr = {
-  begin: 'The sea is rising! A lit lamp makes it go down',
-  near: 'The water is at your step: climb!',
-  down: (left) => (left > 1 ? `The sea goes down, ${left} lamps to go` : 'The sea goes down, one lamp to go'),
-};
-const texts = spoken({ fr, en });
-
-/** The highest that the water comes now: under the lowest lamp that is still dark, so that this one can always be lit. */
-export const lidOf = ({ place, lit, pace }: World): number => {
-  const next = lit.indexOf(false);
-  return next < 0 ? bedOf({ pace }) : Math.max(HIGHEST, place.lamps[next].row + 1 + UNDER);
+/**
+ * The highest that the water comes now: under the lowest lamp that is still dark, so that this one can always be lit, and as far under the edge of the lamp where one comes back,
+ * the last one that burns: nobody is ever put back into the water, and the foot of the ladder that goes on from there stays dry.
+ */
+export const lidOf = ({ place: { lamps }, lit, pace }: World): number => {
+  const [next, last] = [lit.indexOf(false), lit.lastIndexOf(true)];
+  return next < 0 ? bedOf({ pace }) : Math.max(HIGHEST, lamps[next].row + 1 + UNDER, last < 0 ? 0 : lamps[last].row + 1 + UNDER);
 };
 
 export function startTide(world: World): string {
   const feet = ROWS - world.state.hero.y;
   world.tide = { level: Math.min(bedOf(world), feet + STOREY), down: 0, told: false };
-  return texts.begin;
+  return words.begin;
 }
 
 /** One step, after that of the rules: moves the water, and takes what a fall takes from who stands in it. Returns what is to be said, or nothing. */
@@ -60,17 +51,18 @@ export function stepTide(world: World): string {
   const { tide, state: { hero }, news } = world;
   if (!tide || world.lives <= 0) return '';
   const feet = () => ROWS - hero.y;
-  // While it goes down it takes nothing.
-  if (!tide.down && world.done < 0 && feet() > tide.level + ANKLES && !news.includes('splash')) {
+  // While it goes down it takes nothing, nor in the step where a life has gone already: one mistake never costs twice.
+  const back = news.includes('life') || news.includes('splash');
+  if (!tide.down && world.done < 0 && feet() > tide.level + ANKLES && !back) {
     news.push('splash');
     blow(world, 0, true);
     [world.keeper.x, world.keeper.y] = [hero.x, feet()];
   }
-  let words = '';
+  let said = '';
   if (news.includes('lit')) {
     const left = world.lit.filter((is) => !is).length;
     tide.down = left > 0 ? tide.level + STOREY : bedOf(world);
-    if (left > 0) words = texts.down(left);
+    if (left > 0) said = words.down(left);
   } else if (news.includes('life') || news.includes('splash')) tide.down = Math.max(tide.level, feet() + STOREY);
   tide.down = Math.min(bedOf(world), tide.down);
   if (tide.down > tide.level) tide.level = Math.min(tide.down, tide.level + FALL * DT);
@@ -78,8 +70,9 @@ export function stepTide(world: World): string {
   if (!tide.down && world.done < 0) tide.level = Math.max(Math.min(tide.level, lidOf(world)), tide.level - (RISE[world.pace] + CHASE.more * Math.max(0, tide.level - feet() - CHASE.from)) * DT);
   const gap = tide.level - feet();
   if (gap > AWAY) tide.told = false;
-  if (!words && !tide.told && !tide.down && gap < NEAR && hero.ground) [tide.told, words] = [true, texts.near];
-  return words;
+  if (!said && !tide.told && !tide.down && gap < NEAR && world.keeper.stance !== 'air') [tide.told, said] = [true, words.near];
+  // Nothing of the sea is said in place of the lives that are left.
+  return news.includes('life') ? '' : said;
 }
 
 /** As it is drawn. With reduced motion it goes by steps of half a row, never lower than it is. */
