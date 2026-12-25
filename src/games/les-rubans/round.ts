@@ -70,6 +70,7 @@ export function create(ctx: GameContext): GameInstance {
   const chapter = signal(name());
   let mode: 'board' | 'buttons' | 'hint' | 'path' = 'board';
   let focus = 0, pressed = -1;
+  let interrupted = false;
   let guide: ReturnType<typeof hint> | null = null;
   let stones: Stone[] = [];
   interface Hand {
@@ -328,18 +329,23 @@ export function create(ctx: GameContext): GameInstance {
       show(v) { if (!hand?.keyboard) cancel(); orbit.show(v, true); },
       turn(event) { if (event.phase === 'down' && !hand?.keyboard) cancel(); orbit.turn(event); },
     },
-    fit(shape) { if (hand && !hand.keyboard) cancel(); table.fit(shape); },
+    fit(shape) { if (!hand?.keyboard) cancel(); table.fit(shape); },
     field: table.field, target3d: table.target,
     input(event) {
       if (closed || finish >= 0) return;
       if (event.type === 'action' && event.phase === 'down') {
-        if (pressed >= 0 || (hand && !hand.keyboard)) cancel();
+        const touching = interrupted || (hand && !hand.keyboard);
+        interrupted = false;
+        if (pressed >= 0 || touching) cancel();
+        if (touching && (event.action === 'secondary' || event.action === 'primary')) return;
         press(event.action);
       }
-      if (event.type !== 'pointer') return;
+      if (event.type !== 'pointer' || event.finger === 1) return;
       const { x, y, phase } = event;
       if (phase === 'down') {
+        interrupted = false;
         if (hand?.keyboard) release();
+        else if (hand) cancel();
         keys = false;
         pressed = hit(x, y);
         if (pressed >= 0 || mode === 'path' || mode === 'hint') return;
@@ -361,7 +367,11 @@ export function create(ctx: GameContext): GameInstance {
         return;
       }
       if (hand?.keyboard) return;
-      if (phase === 'cancel') return cancel();
+      if (phase === 'cancel') {
+        // A one-hand session cancels the pointer just before delivering the key.
+        interrupted = !!hand;
+        return cancel();
+      }
       if (pressed >= 0) {
         if (phase === 'up') {
           const was = pressed;
@@ -374,6 +384,7 @@ export function create(ctx: GameContext): GameInstance {
       }
     },
     update(dt) {
+      interrupted = false;
       if (closed || outcome.peek()) return;
       if (!hand || hand.keyboard) orbit.update(dt, calm);
       if (finish >= 0 && (calm || (finish += dt) >= 1.8)) outcome.value = { result: 'won', message: t.result };

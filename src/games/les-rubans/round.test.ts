@@ -117,3 +117,53 @@ it('ignores a broken position or history', () => {
     expect(open('2d', text).saves!.value).toBe('');
   }
 });
+
+it('keeps the first finger in charge through every phase of a second touch', () => {
+  const round = open();
+  finger(round, 'down', 5);
+  finger(round, 'move', 6);
+  const [x, y] = middleOf(UPRIGHT.buttons[1]);
+  for (const phase of ['down', 'move', 'up', 'cancel'] as const) {
+    round.input({ type: 'pointer', phase, finger: 1, x, y });
+  }
+  finger(round, 'up', 7);
+  expect(saved(round)[2]).toEqual([5, 6, 7]);
+});
+
+it('abandons a lost stroke before a new down', () => {
+  const round = open();
+  finger(round, 'down', 5);
+  finger(round, 'move', 6);
+  finger(round, 'down', 0);
+  finger(round, 'up', 1);
+  expect(saved(round)).toEqual([[0, 1], [], [], [], []]);
+});
+
+for (const cancelFirst of [false, true]) {
+  it('only cancels the stroke on X, with session cancel ' + cancelFirst, () => {
+    const round = open();
+    finger(round, 'down', 0);
+    finger(round, 'up', 1);
+    const before = round.saves!.value;
+    finger(round, 'down', 5);
+    finger(round, 'move', 6);
+    if (cancelFirst) finger(round, 'cancel', 6);
+    press(round, 'secondary');
+    finger(round, 'up', 7);
+    expect(round.saves!.value).toBe(before);
+  });
+
+  it('does not pick up the restored ribbon on Enter, with session cancel ' + cancelFirst, () => {
+    const round = open();
+    finger(round, 'down', 5);
+    finger(round, 'up', 6);
+    finger(round, 'down', 0);
+    finger(round, 'move', 1);
+    finger(round, 'move', 6);
+    if (cancelFirst) finger(round, 'cancel', 6);
+    press(round, 'primary');
+    press(round, 'down');
+    expect(saved(round)[2]).toEqual([5, 6]);
+    expect(round.status.value).not.toContain(fr.held);
+  });
+}
