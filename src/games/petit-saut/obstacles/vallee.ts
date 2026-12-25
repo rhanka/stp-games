@@ -117,15 +117,15 @@ const naps: Obstacle = {
     cast(r3, x, row.y, z, 1.9, 1, 0.9);
     /** A coral plate of its spine, on a back that is `high` there. */
     const plate = (near: number, high: number, size: number) => {
-      box('z', 0, high + size * 0.4, near, 0.16, size * 0.8, size);
-      box('z', 0, high + size * 0.95, near, 0.14, size * 0.4, size * 0.5);
+      box('z', 0, high + size * 0.3, near, size * 1.1, size * 0.6, 0.14);
+      box('y', 0, high + size * 0.8, near, size * 0.6, size * 0.5, 0.12);
     };
     if (part === 2) {
       const side = row.trap.way || 1;
       box('U', -side * 0.2, 0.25, 0.14, 1.36, 0.5, 0.8, 0.2);
       box('u', -side * 0.14, 0.56, 0.24, 0.96, 0.24, 0.6, 0.1);
-      plate(0.3, 0.66, 0.24);
-      plate(-0.06, 0.62, 0.18);
+      plate(0.36, 0.66, 0.32);
+      plate(0.02, 0.64, 0.24);
       // Its tail comes round along its flank.
       box('u', side * 0.3, 0.15, -0.34, 1.1, 0.3, 0.26, 0.12);
       box('u', side * 0.78, 0.13, 0.02, 0.26, 0.26, 0.66, 0.12);
@@ -137,7 +137,7 @@ const naps: Obstacle = {
       box('U', 0, 0.28, 0, 1.9, 0.56, 1.04, 0.24);
       box('u', 0, 0.68 + up, 0, 1.5, 0.3, 0.94, 0.14);
       box('u', 0, 0.9 + up, -0.02, 0.96, 0.22, 0.8, 0.1);
-      for (const near of [-0.3, 0.02, 0.34]) plate(near, 1 + up, 0.28);
+      for (const near of [-0.3, 0.02, 0.34]) plate(near, 1 + up, 0.36);
       for (const [color, right, near, size] of MOSS) box(color, right, 0.62 + size / 4 + up, near, size, size / 2, size);
       return;
     }
@@ -154,8 +154,8 @@ const naps: Obstacle = {
       box('w', eye, 0.74, 0, 0.46, 0.42, 0.42);
       box('k', eye + 0.08 * look, 0.81, 0.09, 0.2, 0.3, 0.26);
       const deep = 0.1 + 0.37 * lid;
-      box('u', eye, 0.76, -0.24 + deep / 2, 0.52, 0.46, deep, 0.08);
-      if (lid === 1) box('k', eye, 0.66, 0.24, 0.38, 0.055, 0.03);
+      box('c', eye, 0.76, -0.24 + deep / 2, 0.52, 0.46, deep, 0.08);
+      if (lid === 1) box('k', eye, 0.8, 0.24, 0.4, 0.07, 0.03);
     }
     // A bubble at its nose, as long as it sleeps.
     if (lid === 1) {
@@ -205,7 +205,7 @@ const naps: Obstacle = {
       const eye = side * 13;
       rect('w', eye - 11, -32, 22, 24, 6);
       rect('k', eye - 4 + 4 * look, -24, 9, 13, 3);
-      rect('u', eye - 12, -34, 24, 5 + 22 * lid, 6);
+      rect('c', eye - 12, -34, 24, 5 + 22 * lid, 6);
       if (lid === 1) rect('k', eye - 8, -12, 16, 3);
     }
     if (lid === 1) r.circle(x + 16, y + 2 - 2 * breath, 6 + 2 * breath, specks.drop);
