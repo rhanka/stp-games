@@ -83,7 +83,7 @@ const lateJump = (dive: Dive) => {
   until(dive, { x: 1, jump: true }, () => false, 1);
   expect(dive.state.events.map(({ type }) => type)).toContain('jump');
   until(dive, { x: 1 }, ({ hero }) => { expect([hero.vx > dive.weight.run * 0.8, hero.vx < dive.weight.run * 1.01]).toEqual([true, true]); return false; }, 30);
-});
+};
 it.each([15, 16])('goes forwards in a late jump at the end of a roll over an edge (%i)', (end) => {
   const dive = stairs(end);
   until(dive, { x: 1 }, (state) => actOf(state) === 'roll');
