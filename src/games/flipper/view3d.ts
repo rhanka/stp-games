@@ -265,73 +265,27 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     r.mesh(mesh, 0, 0, 0, STEEL);
     r.pop();
   }
-  /** The rails whose way passes no light: planks, glass, a hull. */
-  const closed = world.rails.filter(({ part: { id } }) => !scene.open?.includes(id));
-  /** Of a ball on a rail: 1 when nothing is around it any more, on open wire or after `LIP`, the end of a glass, and 0 when all of its shadow stays inside. */
-  const free = (rail: Rail, s: number, foot: number) =>
-    !closed.includes(rail) ? 1 : rail.part.def.solid || rail.ride || rail.to || s < rail.crest ? 0 : clamp((LIP - foot) / 0.2);
-  /** Where planks or a carrier meet the floor, the shadow along the light goes with the ball for a moment: 1 at the very end, 0 from 0.6 on. */
-  const meets = ({ part: { def }, ride, to, len }: Rail, s: number, foot: number) => {
-    const end = to ? Infinity : len - s;
-    if (ride) return (1 - clamp(end / 0.6)) * clamp((0.4 - foot) / 0.2);
-    return def.solid ? 1 - clamp(Math.min(s, end) / 0.6) : 0;
-  };
+  /** How much of the shadow stays on what carries the ball: all of it on planks, in glass and in a hull, nothing on open wire and after the end of the glass. */
+  const kept = ({ part: { id, def }, ride, to, crest }: Rail, s: number, foot: number) =>
+    scene.open?.includes(id) ? 0 : def.solid || ride || to || s < crest ? 1 : clamp(1 - (LIP - foot) / 0.2);
   /**
-   * The shadow of a ball lies on the first thing under it, and never on the floor through a roof. A small one says where the ball touches what carries
-   * it; a larger one along the light says how high the ball is. It is no wider than the room that it has, on a rail or beside it, so that it goes from
-   * one to the other through nothing, and never in one step. `sunk`: from 0 to 1 while a hole takes the ball.
+   * The shadow of a ball lies on the first thing under it. A small one says where the ball touches; a larger one, along the light, only comes near the
+   * floor and grows as the ball comes down. From higher up the light has gone all around the ball, and what stands between is not known here: nothing
+   * is drawn through a roof, a wall or the frame. `sunk`: from 0 to 1 while a hole takes the ball.
    */
   function drawShadow(r: Renderer3D, { r: radius, rail, s }: Ball, x: number, y: number, z: number, foot: number, sunk: number) {
-    const out = rail ? free(rail, s, foot) : 1;
-    if (out < 1) r.shadow(x, foot + 0.07, z, radius * 1.9 * (1 - out), radius * 1.9 * (1 - out));
-    const touch = out * clamp(1 - foot / 0.5);
-    if (touch > 0) r.shadow(x, 0.05, z, radius * 1.9 * touch, radius * 1.9 * touch);
-    const [kx, ky, kz] = mood.key.direction;
-    const [dx, dz] = [-kx / ky, -kz / ky];
-    const kept = rail !== null && out === 0;
-    let room = radius * 1.35 * (rail && kept ? meets(rail, s, foot) : out) * (1 - sunk);
-    let high = kept ? foot : 0;
-    if (!kept && foot > 0 && room > 0) {
-      let beside = Infinity;
-      for (const other of closed) {
-        if (other === rail) continue; // the ball has left it: the rest of the way is air
-        const { part: { def }, pts, ride } = other;
-        // Where the way of the light is nearest to this rail, both at the same height.
-        let [near, level] = [Infinity, 0];
-        for (let i = 0; i + 1 < pts.length; i++) {
-          const [p, q] = [pts[i], pts[i + 1]];
-          if (Math.min(p[1], q[1]) >= foot) continue;
-          const [ax, az] = [p[0] - x - dx * (y - p[1]), p[2] - z - dz * (y - p[1])];
-          const [bx, bz] = [q[0] - p[0] + dx * (q[1] - p[1]), q[2] - p[2] + dz * (q[1] - p[1])];
-          const t = clamp(-(ax * bx + az * bz) / (bx * bx + bz * bz || 1));
-          const aside = Math.hypot(ax + t * bx, az + t * bz);
-          if (aside >= near) continue;
-          near = aside;
-          level = p[1] + t * (q[1] - p[1]);
-        }
-        if (level >= foot) continue;
-        // A thing just under the ball is what it comes from or goes to: it takes the light little by little.
-        const wide = (ride ? 1.25 : (def.wide ?? 0.9) / 2) * clamp((foot - level) / 0.3);
-        if (near >= wide) beside = Math.min(beside, near - wide);
-        else if (ride) room = 0; // it moves, and is no floor
-        else if (level > high) {
-          high = level;
-          beside = wide - near;
-        }
-      }
-      for (const { def: { kind, at } } of parts) {
-        if (kind === 'bumper' && foot > 0.9) room = Math.min(room, Math.max(0, Math.hypot(at![0] - x - dx * (y - 0.9), at![1] - z - dz * (y - 0.9)) - 0.95 * clamp((foot - 0.9) / 0.3)));
-      }
-      // A hill or a trunk: a whole circle of the table.
-      for (const { c, r: reach, a } of table.arcs ?? []) {
-        if (Math.abs(a[1] - a[0]) < 360) continue;
-        const [mx, mz, wx, wz] = [c[0] - x, c[1] - z, dx * (y - high), dz * (y - high)];
-        const t = clamp((mx * wx + mz * wz) / (wx * wx + wz * wz));
-        room = Math.min(room, Math.max(0, Math.hypot(mx - t * wx, mz - t * wz) - reach * clamp(foot / 0.3)));
-      }
-      room = Math.min(room, beside);
-    }
-    if (room > 0.02) r.shadow(x + dx * (y - high), high + (high ? 0.07 : 0.045), z + dz * (y - high), room * 2, room * 2);
+    const held = rail ? kept(rail, s, foot) : 0;
+    const disc = (high: number, shift: number, size: number) => {
+      const [kx, ky, kz] = mood.key.direction;
+      if (size > 0) r.shadow(x - (kx / ky) * shift, high, z - (kz / ky) * shift, radius * size, radius * size);
+    };
+    // On planks it goes sooner: they are narrow, and it must not hang over their edge.
+    const near = clamp(1 - foot / (held ? 0.08 : 0.25));
+    disc(foot + 0.07, 0, 1.9 * held);
+    disc(0.05, 0, 1.9 * near * (1 - held));
+    // What a ride carries is under its body.
+    const lies = held ? foot : 0;
+    if (!rail?.ride) disc(lies + 0.045, y - lies, 2.7 * near * (1 - sunk));
   }
   function drawBall(r: Renderer3D, q: Ball) {
     const sunk = q.hole ? 0.3 * (calm ? 1 : smooth(((q.hole.part.def.hold ?? 1) - q.wait) / TIME.sink)) : 0;
