@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
-import { type Arms, type ArmState, createArms, loosen, mayMove, PACES, type Pace, stepArms, waysFrom } from './arms';
+import { type Arms, type ArmState, createArms, LEAST, loosen, mayMove, PACES, type Pace, stepArms, waysFrom } from './arms';
 import { COLUMNS, ROWS, SCREENS, spots } from './screens';
 
 const NAMES = Object.keys(PACES) as Pace[];
@@ -78,6 +78,21 @@ describe('an arm', () => {
     }
     const signOf = ({ heard: [from, to] }: ReturnType<typeof run>) => to.at - from.at;
     expect(signOf(run(false))).toBeGreaterThan(signOf(run(true)) * 1.5);
+  });
+
+  it('says it for 1.2 s at the least before it can strike, on each night at each pace', () => {
+    expect(LEAST).toBeGreaterThanOrEqual(1.2);
+    for (const pace of NAMES) for (const night of [0, 1, 2]) for (const table of SCREENS) {
+      const arms = createArms(table, pace, 1 + night * 0.15);
+      const lit = spots(table, '*M').map(() => false);
+      const [random, since] = [createRandom(night), new Map<ArmState, number>()];
+      let acts = 0;
+      for (let i = 0; i < 60 * 60; i++) stepArms(table, arms, { row: table.arms[0].row, lit, random }, 1 / 60, (state) => {
+        if (state.phase === 'sign') since.set(state, i);
+        else { acts++; expect((i - since.get(state)!) / 60, `${table.id}, ${pace}, night ${night + 1}`).toBeGreaterThanOrEqual(1.2 - 1 / 60); }
+      });
+      expect(acts).toBeGreaterThan(4);
+    }
   });
 
   it('does not come back once the light has touched it', () => {

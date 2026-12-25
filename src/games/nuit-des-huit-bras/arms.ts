@@ -5,9 +5,11 @@ export type Pace = 'brise' | 'grand-vent' | 'tempete';
 /** Seconds of the sign, then between two arms; how many at once. */
 export const PACES: Readonly<Record<Pace, { sign: number; gap: number; most: number }>> = {
   brise: { sign: 1.4, gap: 5, most: 1 },
-  'grand-vent': { sign: 1, gap: 3.6, most: 2 },
-  tempete: { sign: 0.7, gap: 2.6, most: 2 },
+  'grand-vent': { sign: 1.2, gap: 3.6, most: 2 },
+  tempete: { sign: 1.2, gap: 2.6, most: 2 },
 };
+/** Seconds of a sign, at the least, whatever the night and the pace: somebody of ten sees it on a phone, and has the time to go. The paces differ by the rest. */
+export const LEAST = 1.2;
 /** Seconds that an arm holds a ladder or a gangway, that it takes to cross a ledge, and to go back. */
 export const HOLD = 5;
 export const SWEEP = 1.5;
@@ -104,7 +106,7 @@ export function stepArms(screen: Screen, arms: Arms, around: Around, dt: number,
   const choice = others.length > 0 ? others : ready;
   if (choice.length === 0) return;
   const state = choice[Math.floor(around.random() * choice.length)];
-  enter(state, 'sign', (sign * (arms.started ? 1 : FIRST)) / arms.speed);
+  enter(state, 'sign', Math.max(LEAST, (sign * (arms.started ? 1 : FIRST)) / arms.speed));
   arms.started = true;
   arms.last = state;
   arms.left = gap;
