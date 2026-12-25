@@ -32,7 +32,8 @@ export interface CampData {
 type Named = { readonly name: string; readonly strength: number };
 export interface ThemeData {
   readonly palette: PaletteData;
-  readonly light: { readonly mood: unknown; readonly lamps?: unknown };
+  /** `lamp`: the one of the seat, when it is lit. */
+  readonly light: { readonly mood: unknown; readonly lamp: unknown };
 }
 interface Paint { readonly color: Color; readonly matter: Material; readonly glow: number }
 export type Paints = Readonly<Record<string, Paint>>;
@@ -43,7 +44,7 @@ export const paintsOf = (palette: PaletteData): Paints =>
 
 const linear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
 /** The light of a theme: each colour is a name of its palette and a strength. */
-export function lightOf({ palette, light }: ThemeData): { mood: Partial<Mood>; lamps?: readonly Lamp[] } {
+export function lightOf({ palette, light }: ThemeData): { mood: Partial<Mood>; lamp: Lamp } {
   const read = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(read);
     if (!value || typeof value !== 'object') return value;
@@ -217,7 +218,7 @@ export function drawParts(r3: Renderer3D, parts: readonly Part[], paints: Paints
         const thick = Math.max(...lists.map((point) => point[3]));
         if (!line || thick >= SMALL_ROUND) put(skin(tube(lists, line ? 5 : thick < 0.022 ? 4 : 7, side, wide), true, !!line));
       } else if (kind === 'plate') {
-        const [[x, y, z], turns, , , ...flat] = rest as [number[], number[], number, number, ...number[]];
+        const [[x, y, z], turns, , ...flat] = rest as [number[], number[], number, ...number[]];
         const outline = pairs(flat, side);
         if (!line || areaOf(outline) >= SMALL_FLAT) {
           pose(x, y, z, turns[0], turns[1], turns[2]);

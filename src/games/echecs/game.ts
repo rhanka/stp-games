@@ -17,8 +17,9 @@ import type { CreateSchool } from './parts/apprendre';
 import type { School } from './school';
 import { RUNGS, Search, type Level } from './search';
 import {
-  describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName, texts,
-} from './texts';
+  describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName,
+} from './sentences';
+import { texts } from './texts';
 import { drawDrag, drawFlat, drawOver, type Scene } from './view';
 import { createView3D, type Skin, type View3D } from './view3d';
 

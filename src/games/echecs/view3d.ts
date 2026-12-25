@@ -71,6 +71,7 @@ function createColors(theme: Theme, camera: BoardCamera, free: Area, skin?: Skin
     check: pair(ALARM, 0.45),
     chosen: pair(SIGNAL, 0.4),
     corner: mix(LAST, dark, 0.3),
+    ...skin?.marks,
     white: { body: light, trim: mix(dark, light, 0.12), shade: mix(light, dark, 0.4) },
     black: { body: dark, trim: mix(light, dark, 0.12), shade: mix(dark, [0, 0, 0, 1], 0.4) },
   };
@@ -119,6 +120,8 @@ export interface Skin {
   drawPiece(r3: Renderer3D, piece: number): void;
   solidOf(piece: number): Solid;
   squares: Pair;
+  /** The two squares of the last move with their corners, and the chosen square inside its frame. Without them, the marks of the woods. */
+  marks?: { readonly last: Pair; readonly corner: Color; readonly chosen: Pair };
   border: Color;
   /** Of the squares and of the frame. */
   material: Material;
@@ -371,7 +374,7 @@ export function createView3D(scene: Scene, seated = true, skin?: Skin): View3D {
       r3.begin(camera, colors.look);
       drawTable(r3, camera, SIZE, skin?.things);
       const pieces = r3.reducedMotion ? playback.settled : playback.pieces;
-      skin?.under?.(r3, colors.look, pieces, playback.busy || !!scene.drag, scene.selected + lying);
+      skin?.under?.(r3, colors.look, pieces, !calm || !!scene.drag || (lying > 0 && lying < 1), scene.selected + lying);
       if (seated) arc.draw(r3, colors);
       drawBoard(r3, SIZE, skin?.border ?? WOODS.frame, colorOf, camera.rim, skin?.material, skin?.material);
       r3.push();

@@ -3,7 +3,8 @@ import { SceneRenderer } from '../../gl3d/renderer';
 import { ChessGame } from './game';
 import { EARLIER_LEVELS, RUNGS } from './search';
 import { VIEW } from './layout';
-import { lessonNames, texts } from './texts';
+import { lessonNames } from './sentences';
+import { texts } from './texts';
 
 const module: GameModule = {
   meta: {

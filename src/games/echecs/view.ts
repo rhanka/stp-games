@@ -13,7 +13,8 @@ import {
   PROMOTIONS, castlingRook, isEnPassant, moveFrom, moveTo,
   type Match, type Move, type PlayedMove, type Side,
 } from './rules';
-import { promotionNames, texts } from './texts';
+import { promotionNames } from './sentences';
+import { texts } from './texts';
 
 export interface Scene {
   readonly match: Match;

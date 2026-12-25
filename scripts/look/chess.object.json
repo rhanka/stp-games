@@ -17,7 +17,7 @@
   "squareLight",
   "squareDark",
   "frame",
-  "lineDeck"
+  "ground"
  ],
  "roles": {
   "king": {
@@ -80,6 +80,8 @@
     360,
     640
    ],
+   "devicePixels": 2,
+   "note": "Drawn at 720 x 1280: a page of 360 x 640 on a screen with two pixels for one of the page. At each point of the outline, the better of the line and of the body behind it. A draft needs 1.8 (outlineMedian). The library asks for 3 (aim), which no draft has to reach yet; the pale king has to reach it before the library. The line alone is printed beside, as a signal.",
    "on": [
     "squareLight",
     "squareDark"
@@ -95,10 +97,25 @@
     360,
     640
    ],
+   "devicePixels": 2,
    "greatestOverlap": 0.8
   },
   "weight": {
    "gzip": 15000
+  },
+  "marks": {
+   "at": [
+    360,
+    640
+   ],
+   "devicePixels": 2,
+   "note": "In both lights, from the chair and from above, on a light and on a dark square: contrast of a sign with the place without it, or between its own light and its own dark part. The looks that are older than this measure are printed only.",
+   "least": 3
   }
- }
+ },
+ "marks": [
+  "last",
+  "corner",
+  "chosen"
+ ]
 }

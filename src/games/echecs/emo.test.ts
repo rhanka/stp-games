@@ -42,20 +42,28 @@ it('draws its own set within the budget of a scene', () => {
   expect(triangles).toBeLessThan(60_000);
 });
 
-it('draws the shadows again after a move, and not while nothing changes', () => {
+it('draws the shadows again once at the end of a move, and not during it', () => {
   const looks: (number | undefined)[] = [];
   const game = start('emo');
   const renderer = createRecordingRenderer3D(meta.view);
   const picture = () => looks.push(renderer.record(game).look?.shadows);
   picture();
   picture();
-  for (const action of ['up', 'primary', 'up', 'up', 'primary'] as const) press(game, action);
+  for (const action of ['up', 'primary', 'up', 'up'] as const) press(game, action);
+  picture();
+  press(game, 'primary');
+  // The pawn is on its way: its shadow waits.
+  for (let i = 0; i < 3; i++) {
+    advance(game, 0.05);
+    picture();
+  }
   advance(game, 1);
   picture();
   picture();
   expect(looks[1]).toBe(looks[0]);
-  expect(looks[2]).toBeGreaterThan(looks[1]!);
-  expect(looks[3]).toBe(looks[2]);
+  expect(looks.slice(3, 6)).toEqual([looks[2], looks[2], looks[2]]);
+  expect(looks[6]).toBe(looks[2]! + 1);
+  expect(looks[7]).toBe(looks[6]);
 });
 
 it('gives the bar its own two players, with outlines that differ', () => {
