@@ -11,7 +11,7 @@ export function step(level: Level, state: State, input: Input, feel: Feel = FEEL
   state.events.length = 0;
   if (state.won) return;
   state.steps++;
-  const boxes = boxesOf(level, state.steps);
+  const boxes = boxesOf(level, state);
   const { hero } = state;
   if (state.down > 0) {
     stepThings(level, boxes, state);

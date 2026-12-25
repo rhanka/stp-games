@@ -33,12 +33,22 @@ export interface Mover extends Timed, Area {
   readonly path?: readonly (readonly [number, number])[]; readonly round?: boolean;
   /** Its middle stays on a circle of this radius, and `x`, `y` are the middle of the circle. Below 0: the other way round. */
   readonly turn?: number;
+  /** With `turn`: the height of that circle, when it is seen from the side. */
+  readonly high?: number;
   /** A piston: shares of the turn that it takes to wait, to strike and to stay out; what is left brings it back. It strikes along `path[0]`. */
   readonly strike?: readonly [wait: number, out: number, stay: number];
   /** Who stands on it when it strikes upwards is thrown as from a spring. */
   readonly throws?: boolean;
   /** A gangway: its floor leans, one side then the other, up to this many tiles for one tile of its width. Not a solid one. */
   readonly lean?: number;
+  /** The top of a drum: its floor is round, with this radius. Not a solid one. */
+  readonly dome?: number;
+  /** What stands on it goes to the right by this many tiles in a second, as on a belt. */
+  readonly spin?: number;
+  /** Who lands on it is thrown up by so many tiles, as from a spring. */
+  readonly bounce?: number;
+  /** It goes only when the game says it. `state.own[runs]`: the steps that it has gone; the next number is 1 in a step where it goes, else 0. */
+  readonly runs?: number;
 }
 
 /** A rope that swings from a point: the hero holds it, climbs along it and leaves it with its speed. `swing`: the widest angle, in turns. */
@@ -126,10 +136,11 @@ export function readLevel(data: LevelData): Level {
   if (starts.length !== 1) wrong.push(`${starts.length} starts`);
   if (!marks.some(({ name }) => name === 'exit')) wrong.push('no exit');
   for (const { kind } of [...(data.things ?? []), ...(data.throwers ?? [])]) if (!data.kinds?.[kind]) wrong.push(`no kind "${kind}"`);
-  (data.movers ?? []).forEach(({ path, turn, strike, every, lean, solid }, i) => {
+  (data.movers ?? []).forEach(({ w, path, turn, strike, every, lean, dome, solid }, i) => {
     if (!(every > 0) || (path && turn) || (path && path.length === 0)) wrong.push(`mover ${i + 1} cannot move in this way`);
     if (strike && (!path || strike.reduce((sum, one) => sum + one, 0) >= 1)) wrong.push(`mover ${i + 1} has no time to come back`);
-    if (lean && solid) wrong.push(`mover ${i + 1} leans: it cannot be solid`);
+    if ((lean || dome) && solid) wrong.push(`mover ${i + 1} leans: it cannot be solid`);
+    if (dome && dome < w / 2) wrong.push(`mover ${i + 1} is wider than its dome`);
   });
   if (wrong.length) throw new Error(`${data.id}: ${wrong.join('; ')}`);
   return { ...data, width, height, tiles, belts, start: starts[0], marks: marks.filter(({ name }) => name !== 'start') };
