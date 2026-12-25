@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
 import type { GameInstance, Rect } from '../../core/contract';
 import { withParts } from '../../core/parts';
-import { advance, checkTutorial, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
+import { advance, checkTutorial, createEar, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
 import { stoneRect, UPRIGHT, VIEW } from '../../grids/layout';
+import { placeWide } from '../../shell/placeBoard';
 import game from './index';
 import jet from './parts/jet';
 import { read } from './rules';
@@ -153,4 +154,18 @@ it('keeps the turn count through a cut beyond the saved undo limit', () => {
   touch(resumed, UPRIGHT.buttons[0]);
   expect(state(resumed).count).toBe(204);
   expect(state(resumed).state[0]).toBe('1');
+});
+
+it('answers the last turn at once in landscape and waits for the bloom', () => {
+  const ear = createEar();
+  const g = module.create(createTestContext({ prepared: 'bud', options: { vue: '2d' }, sound: ear.sound }));
+  g.fit!(placeWide({ width: 716, height: 336 }, VIEW.height).shape);
+  expect(ear.of(() => press(g, 'primary'))).toContain('splash');
+  expect(g.status.value).toBe(texts.won);
+  expect(g.written!.value).toBe(false);
+  advance(g, 0.6);
+  expect(g.status.value).toBe(texts.done);
+  expect(g.outcome.value).toBeNull();
+  advance(g, 1);
+  expect(g.outcome.value?.result).toBe('won');
 });

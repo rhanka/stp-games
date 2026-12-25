@@ -7,11 +7,11 @@ export const fr = {
   learning: 'Prévoir où va l’eau et trouver comment joindre les tuyaux.',
   group: 'Jardin',
   restart: 'Refaire',
-  names: ['Premier jet', 'Les bordures', 'Pierres scellées', 'Grand potager'],
+  names: ['Premier jet', 'Les bordures', 'Pierres fixes', 'Grand potager'],
   rules: [
     'Touche un tuyau ou une fleur pour faire un quart de tour à droite.',
     'La source et les tuyaux à quatre clous restent en place.',
-    'Les petits jets montrent les bouts à raccorder. Amène l’eau partout, sans fuite.',
+    'Les petits jets montrent les bouts à relier. Amène l’eau partout, sans fuite.',
     'Indice montre un tuyau à tourner. Refaire remet les tuyaux au départ.',
     'Glisse sur l’herbe pour tourner la vue.',
     ['', 'Flèches pour viser, Entrée pour tourner, X pour tourner à gauche. Descends sous le jardin pour les boutons.'],
@@ -22,7 +22,7 @@ export const fr = {
     { text: 'Touche la source en pierre, elle reste en place.', keys: 'Va à droite puis appuie sur Entrée sur la source.' },
     { text: 'Tourne le coude pour arrêter la fuite.', keys: 'Va sur le coude à droite et appuie sur Entrée.' },
     { text: 'Touche Indice pour voir où tourner.', keys: 'Descends sous le jardin, puis à droite et Entrée.' },
-    { text: 'Tourne la dernière fleur pour la faire éclore !', keys: 'Appuie sur Entrée pour ouvrir la dernière fleur !' },
+    { text: 'Tourne la dernière fleur pour l’ouvrir !', keys: 'Appuie sur Entrée pour ouvrir la dernière fleur !' },
   ],
   start: 'Touche un tuyau pour le tourner.',
   fixed: 'La pierre reste en place.',
@@ -33,7 +33,7 @@ export const fr = {
   why: {
     edge: 'Évite le bord ou l’herbe.',
     join: 'Relie les deux bouts face à face.',
-    closed: 'Ce côté est fermé, tourne le tuyau.',
+    closed: 'Ce côté est fermé.',
     pair: 'Deux fleurs seules restent à sec.',
     trial: 'Garde un chemin vers la source.',
   },
@@ -41,7 +41,7 @@ export const fr = {
   kinds: ['Herbe', 'Source', 'Pierre', 'Fleur', 'Tuyau'],
   place: (r: number, c: number) => `Rangée ${r}, colonne ${c}.`,
   wet: 'En eau.', dry: 'À sec.', leak: 'Fuite.',
-  taps: (n: number) => `${n} tour${n > 1 ? 's' : ''} à droite.`,
+  taps: (n: number) => `Touche ${n} fois.`,
 };
 export const en: typeof fr = {
   title: 'Watering time',
@@ -49,10 +49,10 @@ export const en: typeof fr = {
   learning: 'Predict where water will go and work out how to join the pipes.',
   group: 'Garden',
   restart: 'Restart',
-  names: ['First stream', 'Garden edges', 'Bolted stones', 'The big patch'],
+  names: ['First stream', 'Garden edges', 'Fixed stones', 'The big patch'],
   rules: [
     'Tap a pipe or flower to turn it a quarter turn to the right.',
-    'The spring and pipes with four bolts stay in place.',
+    'The spring and pipes with four nails stay in place.',
     'Little sprays show ends that need joining. Bring water everywhere with no leaks.',
     'Hint shows a pipe to turn. Restart puts the pipes back.',
     'Drag on the grass to turn the view.',
@@ -73,9 +73,9 @@ export const en: typeof fr = {
   choose: 'Choose a garden to water.',
   kept: (n) => n === 1 ? 'One garden watered.' : `${n} gardens watered.`,
   why: {
-    edge: 'Keep the pipe inside the garden.',
+    edge: 'Keep ends off grass and edges.',
     join: 'Join the two ends face to face.',
-    closed: 'This side is closed, turn the pipe.',
+    closed: 'This side is closed.',
     pair: 'Two flowers alone get no water.',
     trial: 'Keep a path to the spring.',
   },
@@ -83,6 +83,6 @@ export const en: typeof fr = {
   kinds: ['Grass', 'Spring', 'Stone', 'Flower', 'Pipe'],
   place: (r, c) => `Row ${r}, column ${c}.`,
   wet: 'Full.', dry: 'Dry.', leak: 'Leak.',
-  taps: (n) => `${n} turn${n > 1 ? 's' : ''} right.`,
+  taps: (n) => `Tap ${n} time${n > 1 ? 's' : ''}.`,
 };
 export const texts = spoken({ fr, en });

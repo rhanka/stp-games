@@ -84,8 +84,12 @@ export function create(ctx: GameContext): GameInstance {
   let level = saved?.level ?? (lesson || ctx.did ? 0 : nextGarden());
   if (level < 0) level = Math.floor(ctx.random() * levels.length);
   let water = new Water(levels[level]);
+  const status = signal(texts.start);
+  const written = signal(false);
   const progress = signal(marks.some(Boolean) ? marks.join('') : '');
   function finish(usedHint: boolean) {
+    say(texts.won);
+    ctx.sound?.('splash');
     water.finish = 0;
     water.cursor = -1;
     marks[offset + level] = Math.max(marks[offset + level], usedHint ? 1 : 2);
@@ -109,8 +113,6 @@ export function create(ctx: GameContext): GameInstance {
   const saves = signal(saved ? ctx.prepared! : '');
   const outcome = signal<Outcome | null>(null);
   const chapter = signal({ name, count: `${level + 1}/16` });
-  const status = signal(texts.start);
-  const written = signal(false);
   const framed = new Framed();
   let layout: typeof UPRIGHT = upright;
   let [restart, tally] = layout.brushes(2);
@@ -128,7 +130,7 @@ export function create(ctx: GameContext): GameInstance {
   let finger = -1;
 
   function say(text: string, shown = false) {
-    written.value = shown || layout.wide;
+    written.value = shown;
     status.value = text;
   }
   function describe(at: number) {
@@ -247,7 +249,7 @@ export function create(ctx: GameContext): GameInstance {
       }
     } else if (water.hint) {
       if (index === 0) {
-        while (water.values[cursor] !== water.puzzle.solution[cursor]) spin(cursor);
+        for (let i = 0; i < 3 && water.values[cursor] !== water.puzzle.solution[cursor]; i++) spin(cursor);
       } else if (index === 2) spin(cursor);
       else {
         close();
@@ -344,7 +346,6 @@ export function create(ctx: GameContext): GameInstance {
       layout = gardenLayout(shape);
       [restart, tally] = layout.brushes(2);
       scene.peek().fit(layout);
-      written.value = layout.wide || keys || !!path || !!water.hint;
     },
     field: () => scene.peek().outline(),
     target3d(target) {
@@ -386,7 +387,6 @@ export function create(ctx: GameContext): GameInstance {
       water.finish += dt;
       if (!calm && water.since.some((age) => age < 0.36)) return;
       if (settled === 0) {
-        ctx.sound?.('splash');
         for (const note of [0, 2, 4]) ctx.sound?.('bell', 0.1, note);
         say(texts.done);
       }
