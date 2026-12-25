@@ -1,0 +1,424 @@
+import { signal } from '@preact/signals';
+import type { Action, GameContext, GameInstance, Outcome, Rect } from '../../core/contract';
+import { Framed } from '../../gl/framed';
+import { drawButton, faceOf } from '../../gl/ivory';
+import { seenStep } from '../../gl3d/board/keys';
+import { holds, stoneOf, VIEW } from '../../grids/layout';
+import { drawButtons, drawHint, drawPath, drawShade, hintWidth, type Stone } from '../../grids/panel';
+import { texts as shared } from '../../grids/texts';
+import { trace, type Point } from '../../lines/trace';
+import { centre, indexOf, plan } from './layout';
+import { count, hint, joined, lay, type Paths, read, spool, start, valid, won } from './rules';
+import { solve } from './solve';
+import { texts as t } from './texts';
+import { drawFlat, ink, ivory, type Picture, silk } from './view';
+import { drawScene } from './view3d';
+
+const FIRST = '00130420101234404144';
+const bold = { weight: 'bold' } as const;
+const buttonNames = [shared.undo, shared.hint, shared.path, t.reset];
+const marks = (s = '') => /^[01]{90}$/.test(s) ? s : '0'.repeat(90);
+export const total = (s: string) => marks(s).split('1').length - 1;
+
+function restore(text: string | undefined, levels: string[], n: number) {
+  if (!text?.startsWith('[')) return;
+  try {
+    const [code, paths, history] = JSON.parse(text);
+    if (!levels.includes(code) || !Array.isArray(history) || history.length > 50) return;
+    const grid = read(n, code);
+    const safe = (p: Paths) => Array.isArray(p) && p.every(Array.isArray) && valid(grid, p) && !won(grid, p);
+    if (safe(paths) && history.every(safe)) return { index: levels.indexOf(code), paths: paths as Paths, history: history as Paths[] };
+  } catch { return; }
+  return undefined;
+}
+
+export function create(ctx: GameContext): GameInstance {
+  const { prepared } = ctx;
+  const lesson = !!ctx.did && !!prepared;
+  const levels = lesson || !ctx.part ? [FIRST] : ctx.part as string[];
+  const n = levels[0].length / 4;
+  const offset = (n - 5) * 18;
+  const progress = signal(total(ctx.progress ?? '') ? marks(ctx.progress) : '');
+  const saved = restore(prepared, levels, n);
+  const next = levels.findIndex((_, i) => progress.value[offset + i] !== '1');
+  let level = saved?.index ?? Math.max(0, next);
+  const gridAt = (index: number) => read(n, levels[index]);
+  let grid = gridAt(level);
+  let answer = solve(grid).answer;
+  const empty = (): Paths => grid.pairs.map(() => []);
+  let history = saved?.history ?? [];
+  let paths = saved?.paths ?? empty();
+  let cursor = 0, keys = false, calm = false, closed = false;
+  let finish = -1;
+  if (prepared === 'cover') paths = answer.map((line, i) => i === 3 ? [] : line);
+  if (prepared === 'undo') {
+    history = [paths];
+    paths = lay(paths, 2, [5, 6]);
+  }
+  if (prepared === 'last') {
+    paths = lay(answer, 2, [5, 6]);
+    cursor = 6;
+  }
+  const table = plan(n);
+  const { board, orbit } = table;
+  if (ctx.options.vue === '2d') orbit.show('2d', true);
+  const framed = new Framed();
+  const status = signal(t.start), written = signal(false);
+  const outcome = signal<Outcome | null>(null);
+  const saves = signal('');
+  const name = () => ({ name: n + ' × ' + n, count: (level + 1) + '/' + levels.length });
+  const chapter = signal(name());
+  let mode: 'board' | 'buttons' | 'hint' | 'path' = 'board';
+  let focus = 0, pressed = -1;
+  let guide: ReturnType<typeof hint> | null = null;
+  let stones: Stone[] = [];
+  interface Hand {
+    i: number;
+    before: Paths;
+    move: ReturnType<typeof trace>;
+    keyboard: boolean;
+    moved: boolean;
+    point: Point;
+    near?: Point;
+  }
+  let hand: Hand | null = null;
+  const say = (text: string, visible = false) => {
+    written.value = !visible;
+    status.value = text;
+  };
+  const totals = () => {
+    const { done, free } = count(grid, paths);
+    return t.totals(done, paths.length, free);
+  };
+  const place = (at: number) => t.place(Math.floor(at / n) + 1, at % n + 1);
+  function describe(extra = '') {
+    const pin = spool(grid, cursor);
+    const i = pin >= 0 ? pin : paths.findIndex(line => line.includes(cursor));
+    const kind = pin >= 0 ? t.spool : i < 0 ? t.free : paths[i].at(-1) === cursor ? t.end : t.cloth;
+    const twin = pin >= 0 ? grid.pairs[pin].find(at => at !== cursor) : undefined;
+    const details = [extra, place(cursor), kind, t.names[i], twin === undefined ? '' : t.twin + ' ' + place(twin),
+      hand ? t.held : i >= 0 && joined(grid, paths, i) ? t.joined : '', totals()];
+    say(details.filter(Boolean).join('. '));
+  }
+  function save() {
+    const previous = hand?.moved ? [...history, hand.before] : history;
+    if (previous.length || paths.some(line => line.length) || saves.peek() || saved) {
+      saves.value = JSON.stringify([levels[level], paths, previous.slice(-50)]);
+    }
+  }
+  save();
+
+  function release() {
+    const held = hand;
+    hand = null;
+    if (!held?.moved) {
+      if (keys) describe();
+      return;
+    }
+    history.push(held.before);
+    changed();
+    if (held.i === 2 && paths[2][0] === 5 && paths[2][1] === 6) ctx.did?.('stretch');
+  }
+  function changed() {
+    if (won(grid, paths)) {
+      const at = offset + level;
+      const old = marks(progress.peek());
+      progress.value = old.slice(0, at) + '1' + old.slice(at + 1);
+      finish = 0;
+      say(t.won, true);
+      ctx.sound?.('capture');
+      ctx.did?.('won');
+      return;
+    }
+    save();
+    if (keys) describe();
+    else say(count(grid, paths).done === n ? t.gaps : totals(), true);
+  }
+  function cancel() {
+    pressed = -1;
+    if (hand) paths = hand.before;
+    hand = null;
+    save();
+  }
+  function begin(at: number, point: Point, near?: Point) {
+    cursor = at;
+    const pick = start(grid, paths, at);
+    if (!pick) {
+      if (keys) describe();
+      else say(t.start, true);
+      return;
+    }
+    const { i, path } = pick;
+    const move = trace(n, path, point, (to, tip) => {
+      const pin = spool(grid, to);
+      return (tip === path[0] || spool(grid, tip) < 0) && (pin < 0 || pin === i);
+    });
+    hand = { i, move, keyboard: keys, before: paths, moved: false, point, near };
+    ctx.sound?.('pickup');
+    if (keys) describe();
+  }
+  function drag(point: Point) {
+    if (!hand || indexOf(n, point) < 0) return;
+    if (hand.near && Math.hypot(hand.near.x - point.x, hand.near.y - point.y) < 0.15) return;
+    hand.near = undefined;
+    const { i, move, before } = hand;
+    hand.point = point;
+    const line = move(point);
+    const tip = line.at(-1)!;
+    if (tip === cursor) {
+      if (keys) {
+        const pin = spool(grid, indexOf(n, point));
+        describe(pin < 0 ? t.blocked : t.blocked + '. ' + t.spool + ' ' + t.names[pin]);
+      }
+      return;
+    }
+    const old = paths;
+    cursor = tip;
+    paths = lay(before, i, line);
+    hand.moved = true;
+    const cut = paths.findIndex((path, k) => k !== i && path.length < old[k].length);
+    const paired = joined(grid, paths, i);
+    ctx.sound?.(paired ? 'bell' : cut >= 0 ? 'card' : 'step');
+    if (keys) {
+      if (paired) release();
+      else {
+        save();
+        describe(cut < 0 ? '' : t.cut + ' ' + t.names[cut]);
+      }
+    }
+  }
+
+  function undo() {
+    if (hand) cancel();
+    else {
+      const last = history.pop();
+      if (!last) return say(shared.nothing, true);
+      paths = last;
+      save();
+    }
+    ctx.sound?.('move');
+    ctx.did?.('undo');
+    say(shared.undone + ' ' + totals(), true);
+  }
+  function close() {
+    mode = 'board';
+    guide = null;
+    focus = 0;
+    if (keys) describe();
+    else say(totals(), true);
+  }
+  const hintText = () => guide ? t.guide(t.names[guide.i], guide.wrong) : '';
+  function controlName() {
+    if (mode === 'buttons') say(buttonNames[focus]);
+    if (mode === 'hint') say(focus ? shared.close : shared.doIt);
+    if (mode === 'path') {
+      const stone = stones[focus];
+      say(stone ? shared.stone(stone.name, true, stone.mark, stone.here) : shared.close);
+    }
+  }
+  function act(index: number) {
+    if (mode === 'path') {
+      if (index === level) return actReset();
+      if (index < levels.length) {
+        level = index;
+        grid = gridAt(level);
+        answer = solve(grid).answer;
+        paths = empty();
+        history = [];
+        cursor = 0;
+        chapter.value = name();
+        saves.value = JSON.stringify([levels[level], paths, []]);
+      }
+      close();
+      return;
+    }
+    if (mode === 'hint') {
+      const step = guide!;
+      close();
+      if (!index) {
+        history.push(paths);
+        paths = lay(paths, step.i, step.wrong ? [] : step.line);
+        cursor = step.line[0];
+        ctx.sound?.('pop');
+        changed();
+      }
+      return;
+    }
+    if (index === 0) return undo();
+    if (index === 3) return actReset();
+    ctx.sound?.('card');
+    if (index === 1) {
+      guide = hint(paths, answer);
+      mode = 'hint';
+      focus = 0;
+      const line = guide.wrong ? paths[guide.i] : guide.line;
+      say(hintText() + ' ' + [...line.map(place), shared.doIt].join('. '));
+      ctx.did?.('hint');
+    } else {
+      stones = levels.map((_, i) => ({ name: String(i + 1), here: i === level, open: true, mark: progress.peek()[offset + i] === '1' ? 1 : 0 }));
+      mode = 'path';
+      focus = level;
+      controlName();
+    }
+  }
+  function actReset() {
+    if (paths.some(path => path.length)) history.push(paths);
+    paths = empty();
+    save();
+    cursor = 0;
+    close();
+    ctx.sound?.('wood');
+  }
+
+  function buttons(): readonly Rect[] {
+    const l = table.layout;
+    if (mode === 'hint') return l.panelButtons;
+    if (mode === 'path') return [...stones.map((_, i) => stoneOf(l.path, i)), l.path.close].map(b => ({ ...b, x: b.x + l.path.left }));
+    return [...l.buttons, l.brushes(2)[1]];
+  }
+  const hit = (x: number, y: number) => buttons().findIndex(b => holds(b, x, y));
+  function press(action: Action) {
+    keys = true;
+    const dx = Number(action === 'right') - Number(action === 'left');
+    const dy = Number(action === 'down') - Number(action === 'up');
+    if (action === 'secondary') {
+      if (mode === 'board') undo();
+      else close();
+      return;
+    }
+    if (mode !== 'board') {
+      if (action === 'primary') return act(focus);
+      if (mode === 'buttons' && dy < 0) return close();
+      const stride = mode === 'path' ? table.layout.path.columns : 1;
+      focus = Math.max(0, Math.min(buttons().length - 1, focus + dx + dy * stride));
+      controlName();
+      return;
+    }
+    if (action === 'primary') {
+      if (hand) release();
+      else begin(cursor, centre(n, cursor));
+      return;
+    }
+    const step = seenStep(board, orbit.camera.pose.yaw, dx, dy);
+    const p = centre(n, cursor);
+    p.x += step.columns;
+    p.y += step.rows;
+    const at = indexOf(n, p);
+    if (at >= 0) {
+      if (hand) drag(p);
+      else {
+        cursor = at;
+        describe();
+      }
+    } else if (dy > 0 && !hand) {
+      mode = 'buttons';
+      focus = 0;
+      controlName();
+    } else describe(t.blocked);
+  }
+  const picture = (): Picture => ({
+    board, grid, paths, finish, guide,
+    cursor: finish < 0 && mode === 'board' && (keys || hand) ? cursor : -1,
+    active: hand?.i ?? -1, point: hand?.point,
+  });
+  return {
+    status, written, chapter, progress, saves, outcome, score: signal(null),
+    view: {
+      shown: orbit.shown, moved: orbit.moved,
+      show(v) { if (!hand?.keyboard) cancel(); orbit.show(v, true); },
+      turn(event) { if (event.phase === 'down' && !hand?.keyboard) cancel(); orbit.turn(event); },
+    },
+    fit(shape) { if (hand && !hand.keyboard) cancel(); table.fit(shape); },
+    field: table.field, target3d: table.target,
+    input(event) {
+      if (closed || finish >= 0) return;
+      if (event.type === 'action' && event.phase === 'down') {
+        if (pressed >= 0 || (hand && !hand.keyboard)) cancel();
+        press(event.action);
+      }
+      if (event.type !== 'pointer') return;
+      const { x, y, phase } = event;
+      if (phase === 'down') {
+        if (hand?.keyboard) release();
+        keys = false;
+        pressed = hit(x, y);
+        if (pressed >= 0 || mode === 'path' || mode === 'hint') return;
+        mode = 'board';
+        const point = table.pick(x, y, grid);
+        const at = indexOf(n, point);
+        // Give small spools and loose ends the empty space beside them.
+        if (!start(grid, paths, at)) {
+          let best = 0.76, nearest = -1;
+          for (const cell of [...grid.pairs.flat(), ...paths.map(path => path.at(-1) ?? -1)]) {
+            if (cell < 0) continue;
+            const c = centre(n, cell);
+            const distance = Math.hypot(point.x - c.x, point.y - c.y);
+            if (distance < best) { best = distance; nearest = cell; }
+          }
+          if (nearest >= 0) return begin(nearest, centre(n, nearest), point);
+        }
+        if (at >= 0) begin(at, point);
+        return;
+      }
+      if (hand?.keyboard) return;
+      if (phase === 'cancel') return cancel();
+      if (pressed >= 0) {
+        if (phase === 'up') {
+          const was = pressed;
+          pressed = -1;
+          if (hit(x, y) === was) act(was);
+        }
+      } else if (hand) {
+        drag(table.pick(x, y, grid));
+        if (phase === 'up') release();
+      }
+    },
+    update(dt) {
+      if (closed || outcome.peek()) return;
+      if (!hand || hand.keyboard) orbit.update(dt, calm);
+      if (finish >= 0 && (calm || (finish += dt) >= 1.8)) outcome.value = { result: 'won', message: t.result };
+    },
+    render3d(r) {
+      calm = r.reducedMotion;
+      if (calm) orbit.update(0, true);
+      drawScene(r, orbit.camera, picture());
+    },
+    render(r) {
+      calm = r.reducedMotion;
+      const l = table.layout;
+      if (orbit.ink > 0) {
+        r.opacity(orbit.ink);
+        drawFlat(l.wide ? framed.on(r, l.sheet) : r, picture());
+        r.opacity(1);
+      }
+      if (finish >= 0) return;
+      const selected = keys && mode !== 'board' ? focus : -1;
+      if (mode === 'path') {
+        drawShade(r);
+        const page = l.wide ? framed.on(r, { ...VIEW, left: l.path.left, top: 0, zoom: 1 }) : r;
+        drawPath(page, shared.path, t.again, stones, selected, pressed, l.path);
+      } else if (mode === 'hint') drawHint(r, l, hintText(), hintWidth(l), selected, pressed);
+      else {
+        drawButtons(r, l, history.length > 0, false, selected, pressed);
+        const [meter, reset] = l.brushes(2);
+        const y = drawButton(r, reset, 'ready', pressed === 3, selected === 3);
+        r.text(t.reset, reset.x + reset.width / 2, y, l.letter || 16, faceOf(r.theme, 'ready').ink, bold);
+        const size = Math.min(22, meter.width / (n + 0.3));
+        const cy = meter.y + meter.height / 2;
+        for (let i = 0; i < n; i++) {
+          const x = meter.x + meter.width / 2 + (i - (n - 1) / 2) * size;
+          r.circle(x, cy, size * 0.46, ink);
+          r.circle(x, cy, size * 0.4, ivory);
+          if (!joined(grid, paths, i)) {
+            r.circle(x, cy, size * 0.24, ink);
+            continue;
+          }
+          r.circle(x, cy, size * 0.35, silk[i]);
+          r.line(x - size * 0.21, cy, x - size * 0.04, cy + size * 0.15, size * 0.1, ivory);
+          r.line(x - size * 0.04, cy + size * 0.15, x + size * 0.2, cy - size * 0.16, size * 0.1, ivory);
+        }
+      }
+    },
+    dispose() { closed = true; },
+  };
+}
