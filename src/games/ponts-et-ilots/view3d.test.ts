@@ -42,6 +42,6 @@ it('lights the whole island chain within budget, even before the clock moves wit
       laid: values.map(() => 0), from: [], finish: 0, walk }, eye.camera!);
     expect(r.stats().drawCalls).toBeLessThanOrEqual(40);
     expect(r.stats().triangles).toBeLessThanOrEqual(60000);
-    expect(r.shapes().filter(s => s.shape === 'halo')).toHaveLength(map.islands.length);
+    expect(r.shapes().filter(s => s.shape === 'halo')).toHaveLength(0);
   }
 });

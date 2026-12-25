@@ -17,6 +17,15 @@ import { drawSea } from './view3d';
 
 export const lesson = '23./.1./...';
 export const regions = ['start', 'doubles', 'straits', 'bay'];
+const progressPrefix = 'v1:';
+const sentence = (line: string) => line ? line[0].toUpperCase() + line.slice(1) + (/[.!?]$/.test(line) ? '' : '.') : '';
+
+/** Returns true when a stored progress string comes from a newer version. */
+export const isNewerProgress = (raw: string) => Number(/^v(\d+):/.exec(raw)?.[1] ?? 0) > 1;
+
+/** Returns the 60 completion marks for the current version, or an empty string. */
+export const readProgress = (raw: string) =>
+  raw.startsWith(progressPrefix) && /^[01]{60}$/.test(raw.slice(progressPrefix.length)) ? raw.slice(progressPrefix.length) : '';
 
 function controls(layout: Layout): Layout {
   const { map, again } = layout.buttons;
@@ -44,19 +53,20 @@ export function create(ctx: GameContext): GameInstance {
   const camera = () => (solid ? solidEye : flatEye)(layout, map.width, map.height, tray);
   let eye = camera(), plan = touch(map, eye, layout);
   let note = texts.start;
+  let base: ReturnType<typeof solve> | undefined;
   let calm = false;
 
   function describe(message = '') {
     const i = hand.cursor, island = map.islands[i];
     const links = (['up', 'right', 'down', 'left'] as const).flatMap((dir, k) => {
       const j = neighbour(map, i, dir);
-      return j < 0 ? [] : [texts.directions[k] + ', ' + texts.bridges(s.values[link(map, i, j)])];
+      return j < 0 ? [] : [sentence(texts.directions[k] + ', ' + texts.bridges(s.values[link(map, i, j)]))];
     });
-    const count = texts.count(total(island, s.values), island.need);
-    const here = place(i) + ', ' + count;
-    const start = hand.start >= 0 ? texts.selected + ' ' + place(hand.start) : '';
-    note = message || (hand.focus >= 0 ? common.buttons[buttons[hand.focus]] : here);
-    status.value = [message, start, hand.focus >= 0 ? common.buttons[buttons[hand.focus]] : here, ...links].filter(Boolean).join('. ').replaceAll('..', '.');
+    const here = sentence(texts.here(place(i), texts.count(total(island, s.values), island.need)));
+    const start = hand.start >= 0 ? texts.selected + ' ' + sentence(place(hand.start)) : '';
+    const shown = sentence(message || (hand.focus >= 0 ? common.buttons[buttons[hand.focus]] : here));
+    note = shown;
+    status.value = [message && shown, start, hand.focus >= 0 && !message ? shown : here, ...links].filter(Boolean).join(' ');
   }
 
   function save() {
@@ -103,17 +113,18 @@ export function create(ctx: GameContext): GameInstance {
 
   function hint() {
     const proof = solve(map, s.values);
-    const steps = proof.done ? proof.steps : solve(map).steps;
-    const step = steps.find(d => proof.done ? d.low > s.values[d.edge] : d.high < s.values[d.edge]);
-    if (!step) return;
-    const { a, b } = map.edges[step.edge];
+    const solved = proof.done ? proof : (base ??= solve(map));
+    const step = solved.steps.find(d => proof.done ? d.low > s.values[d.edge] : d.high < s.values[d.edge]);
+    const wrong = proof.done || step || !solved.done ? -1 : s.values.findIndex((v, e) => v > solved.low[e]);
+    const edge = step ? step.edge : wrong;
+    if (edge < 0) return describe(texts.stuck);
+    const { a, b } = map.edges[edge];
     hand.start = -1;
     hand.focus = -1;
     hand.cursor = a;
-
-    note = proof.done ? texts.why[step.rule] : texts.remove + ' ' + texts.why[step.rule];
-    s.hint = { ...step, note };
-    status.value = [note, place(a), place(b), ...step.why.map(place)].join(' ');
+    note = sentence(proof.done ? texts.why[step!.rule] : step ? texts.remove + ' ' + texts.why[step.rule] : texts.remove);
+    s.hint = { edge, why: step ? step.why : [a, b], note };
+    status.value = [note, ...[a, b, ...(step ? step.why : [])].map(i => sentence(place(i)))].join(' ');
     ctx.sound?.('tap');
     ctx.did?.('hint');
   }
@@ -178,9 +189,12 @@ export function create(ctx: GameContext): GameInstance {
       if (s.finish < 0) return;
       s.finish += dt;
       if (calm || s.finish >= duration(s)) {
-        const marks = [...(/^[01]{60}$/.test(progress.value) ? progress.value : '0'.repeat(60))];
-        marks[Math.max(0, regions.indexOf(ctx.options.region)) * 15 + level] = '1';
-        progress.value = marks.join('');
+        const region = regions.indexOf(ctx.options.region);
+        if (!isNewerProgress(progress.value) && region >= 0 && level >= 0 && level < 15) {
+          const marks = [...(readProgress(progress.value) || '0'.repeat(60))];
+          marks[region * 15 + level] = '1';
+          progress.value = progressPrefix + marks.join('');
+        }
         outcome.value = { result: 'won', message: texts.win };
       }
     },
@@ -192,7 +206,8 @@ export function create(ctx: GameContext): GameInstance {
     },
     field: () => eye.outlineOf(),
     target3d(target) {
-      if (target.y === upright.buttons.hint.y) return layout.buttons.hint;
+      const hint = upright.buttons.hint;
+      if (Math.abs(target.x - hint.x) < 1 && Math.abs(target.y - hint.y) < 1) return layout.buttons.hint;
       const cell = flatEye(upright, map.width, map.height, tray).pick(target.x + target.width / 2, target.y + target.height / 2);
       return cell < 0 ? null : eye.around(cell);
     },
@@ -206,7 +221,8 @@ export function create(ctx: GameContext): GameInstance {
       const width = wide ? boxes.again.width : layout.width - 12;
       const lines: string[] = [];
       let line = '';
-      for (const word of tied(note).split(' ')) {
+      const text = note;
+      for (const word of tied(text).split(' ')) {
         const more = line ? line + ' ' + word : word;
         if (line && r.measureText(more, size) > width - 12) {
           lines.push(line);
@@ -221,8 +237,8 @@ export function create(ctx: GameContext): GameInstance {
       r.rect(x, y, width, height, paper.ring, roundOf(10, 2));
       lines.forEach((line, k) => r.text(line, x + width / 2, y + 5 + (k + 0.5) * pitch, size, ink));
       drawKeys(r, layout, buttons, {
-        focus: hand.keys ? buttons[hand.focus] : null,
-        pressed: hand.down ? buttons[hand.down.button] : null,
+        focus: hand.keys ? buttons[hand.focus] ?? null : null,
+        pressed: hand.down ? buttons[hand.down.button] ?? null : null,
         flat: id => id === 'undo' && !history.length,
         strong: id => id === 'hint',
       });

@@ -32,3 +32,9 @@ it('rejects two closed groups even when every number is right', () => {
   expect(isolated(sea, [1, 0, 0])).toEqual([0, 1]);
   expect(won(sea, [1, 0, 1])).toBe(false);
 });
+
+it('rejects malformed charts and under-counted positions', () => {
+  for (const text of ['', '1', '12/1', '10', '1x', '..']) expect(() => read(text)).toThrow();
+  expect(won(read('22'), [1])).toBe(false);
+  expect(won(read('131/.../.1.'), [1, 1, 0])).toBe(false);
+});

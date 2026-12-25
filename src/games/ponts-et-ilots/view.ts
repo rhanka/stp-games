@@ -132,9 +132,13 @@ export function overlay(r: Renderer, s: Picture, { points, size }: Plan, least: 
   points.forEach(({ x, y }, i) => {
     const island = map.islands[i], diff = total(island, s.values) - island.need;
     const focus = hand.keys && hand.focus < 0 && hand.cursor === i;
-    if (start === i || hint?.why.includes(i) || s.closed.includes(i)) {
+    if (s.closed.includes(i)) for (let k = 0; k < 12; k++) {
+      const dx = Math.cos(k * Math.PI / 6) * radius * 1.42, dy = Math.sin(k * Math.PI / 6) * radius * 1.42;
+      r.circle(x + dx, y + dy, 4, ink);
+      r.circle(x + dx, y + dy, 2.5, red);
+    } else if (start === i || hint?.why.includes(i)) {
       r.circle(x, y, radius * 1.42, ink, roundOf(0, 6));
-      r.circle(x, y, radius * 1.42, s.closed.includes(i) ? red : gold, roundOf(0, 3));
+      r.circle(x, y, radius * 1.42, gold, roundOf(0, 3));
     } else if (link(map, start, i) >= 0) r.circle(x, y, radius * 1.19, light, roundOf(0, 3));
     if (focus) {
       const d = radius * 1.33;
@@ -143,12 +147,9 @@ export function overlay(r: Renderer, s: Picture, { points, size }: Plan, least: 
     r.circle(x, y, radius, ink);
     r.circle(x, y, radius * 0.9, diff > 0 ? red : diff === 0 ? ink : light);
     r.text(String(island.need), x, y, Math.max(least, radius * 1.22), diff >= 0 ? light : ink, bold);
-    const m = radius * 0.45, px = x + radius * 0.91, py = y - radius * 0.87;
+    const m = radius * 0.45, px = x + radius * 1.05, py = y - radius * 1.05;
     if (diff > 0) cross(r, px, py, m);
     if (diff === 0) {
-      r.circle(px, py, m * 1.5, withAlpha(gold, 0.35));
-      r.rect(px - m * 0.9, py - m * 1.26, m * 1.8, m * 0.44, ink, roundOf(2));
-      r.rect(px - m * 0.82, py + m * 0.76, m * 1.64, m * 0.4, ink, roundOf(2));
       r.circle(px, py, m, gold);
       r.line(px - m * 0.6, py, px - m * 0.1, py + m * 0.48, m * 0.29, ink);
       r.line(px - m * 0.1, py + m * 0.48, px + m * 0.65, py - m * 0.45, m * 0.29, ink);

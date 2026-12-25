@@ -49,13 +49,13 @@ export function touch(map: MapOfSea, eye: Eye, layout: Layout) {
   function aim(start: number, p: Point) {
     const hit = pick(p);
     if (hit >= 0 && hit !== start) return hit;
+    let best = hit, closest = Math.max(20, size * 0.31);
     for (const e of map.islands[start].edges) {
       const { t, off } = along(e, p);
-      const j = other(map.edges[e], start);
       const f = map.edges[e].a === start ? t : 1 - t;
-      if (off <= Math.max(20, size * 0.31) && f >= 0.47 && f <= 1.25) return j;
+      if (off <= closest && f >= 0.47 && f <= 1.25) { best = other(map.edges[e], start); closest = off; }
     }
-    return hit;
+    return best;
   }
   function gap(p: Point) {
     const edges = map.edges.flatMap((_, e) => {

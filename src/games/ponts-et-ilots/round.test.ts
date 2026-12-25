@@ -35,6 +35,8 @@ for (const vue of ['2d', '3d']) {
     advance(round, 3);
     expect(round.outcome.value?.result).toBe('won');
     expect(round.saves!.value).toBe('');
+    expect(round.progress!.value).toBe('v1:1' + '0'.repeat(59));
+    expect(game.kept!(round.progress!.value)).toBe(texts.kept(1));
   });
 
   it('finishes with the keys and announces the bridge count in ' + vue, () => {
@@ -61,4 +63,40 @@ it('refuses a crossing with a reason and keeps the original bridge', () => {
   draw(map.edges[edge.crosses[0]]);
   expect(round.status.value).toContain(texts.crossing);
   expect(round.saves!.value).toBe(saved);
+});
+
+it('places wins at the region and level slot and never overwrites a newer progress version', () => {
+  const win = (options: Record<string, string>, progress = '') => {
+    const round = game.create({
+      ...createTestContext({ meta: game.meta, options: { vue: '2d', ...options } }),
+      part: [first[0], first[0], first[0]], progress,
+    });
+    const at = places(read(first[0]), flatEye(upright, 3, 3, tray));
+    for (const i of [0, 1, 1, 2, 1, 3]) tap(round, at[i].x, at[i].y);
+    advance(round, 3);
+    return round.progress!.value;
+  };
+  expect(win({ region: 'straits', niveau: '3' })).toBe('v1:' + '0'.repeat(32) + '1' + '0'.repeat(27));
+  const newer = 'v2:' + '0'.repeat(75);
+  expect(win({ region: 'start', niveau: '1' }, newer)).toBe(newer);
+  expect(game.kept!(newer)).toBe('');
+});
+
+it('gives a removal hint from a wrong state without changing the save', () => {
+  const round = game.create({ ...createTestContext({ meta: game.meta, options: { vue: '2d' } }), part: first });
+  const at = places(read(first[0]), flatEye(upright, 3, 3, tray));
+  for (const i of [0, 1, 0, 1]) tap(round, at[i].x, at[i].y);
+  const saved = round.saves!.value;
+  tap(round, upright.buttons.hint.x + 20, upright.buttons.hint.y + 20);
+  expect(round.status.value).toContain(texts.remove);
+  expect(round.status.value).toContain(texts.why.limit);
+  expect(round.saves!.value).toBe(saved);
+});
+
+it('ignores damaged saves and starts empty', () => {
+  for (const prepared of ['other|100', first[0] + '|12', first[0] + '|900', first[0] + '|111']) {
+    const round = game.create({ ...createTestContext({ meta: game.meta, options: { vue: '2d' }, prepared }), part: first });
+    expect(round.saves!.value).toBe('');
+    expect(round.status.value).toBe(texts.start);
+  }
 });

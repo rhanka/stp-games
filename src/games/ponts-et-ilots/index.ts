@@ -5,7 +5,7 @@ import { upright, VIEW, WIDE } from '../../tiles/layout';
 import { texts as common } from '../../tiles/texts';
 import { tray } from './hand';
 import { box } from './box';
-import { create, regions } from './round';
+import { create, readProgress, regions } from './round';
 import { texts } from './texts';
 
 const { title, summary, learning, rules } = texts;
@@ -32,7 +32,10 @@ const game: GameModule = {
   scene: SceneRenderer,
   cover: { box, area: { x: 0, y: 75, size: 360 } },
   create,
-  kept: progress => /^[01]{60}$/.test(progress) ? texts.kept([...progress].filter(c => c === '1').length) : '',
+  kept: progress => {
+    const bits = readProgress(progress);
+    return bits ? texts.kept([...bits].filter(c => c === '1').length) : '';
+  },
 };
 
 export default game;
