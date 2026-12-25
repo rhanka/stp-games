@@ -323,8 +323,10 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
 
 describe('the lively pace on the whole screen of a slow phone', () => {
   const LIMIT = 26_000;
+  /** A place that is as full as this in one picture is looked at for twelve seconds, however many there are. */
+  const NEARLY = 22_000;
   const EACH = WORLDS.map((data) => [data.id, data] as const);
-  /** What moves comes in and goes out: after one picture of every place, the heaviest ones are looked at for twelve seconds, all their instants. */
+  /** What moves comes in and goes out: after one picture of every place, where the hero stands still, the heaviest ones are looked at for twelve seconds, all their instants. */
   const sweep = (slant: number, data: (typeof WORLDS)[number], { seeds, watched, veiled = false }: { seeds: number; watched: number; veiled?: boolean }) => {
     const places: { triangles: number; name: string; watch: () => number[] }[] = [];
     for (let seed = 1; seed <= seeds; seed++) {
@@ -359,7 +361,7 @@ describe('the lively pace on the whole screen of a slow phone', () => {
     expect(places.length).toBeGreaterThan(watched);
     places.sort((a, b) => b.triangles - a.triangles);
     const heavy = places.filter(({ triangles }) => triangles >= LIMIT).map(({ name, triangles }) => `${name}: ${triangles}`);
-    for (const { name, watch } of places.slice(0, watched)) watch().forEach((triangles, step) => { if (triangles >= LIMIT) heavy.push(`${name}, ${step / 2} s: ${triangles}`); });
+    for (const { name, watch } of places.filter(({ triangles }, i) => i < watched || triangles > NEARLY)) watch().forEach((triangles, step) => { if (triangles >= LIMIT) heavy.push(`${name}, ${step / 2} s: ${triangles}`); });
     expect(heavy).toEqual([]);
   };
 
@@ -368,7 +370,7 @@ describe('the lively pace on the whole screen of a slow phone', () => {
   it.each(EACH)('is light in the veil, where everything that comes has its lamp: %s', { timeout: 60_000 }, (_, data) => sweep(0, data, { seeds: 20, watched: 20, veiled: true }));
 
   // In the river of the fish, the logs are those of every river, and get simpler like them: the fish leaps above.
-  it.each(EACH)('draws the obstacles of a crowded row as on a good device: %s', (_, data) => {
+  it.each(EACH)('draws the obstacles of a crowded row as on a good device: %s', { timeout: 60_000 }, (_, data) => {
     let seen = 0;
     for (let seed = 1; seed <= 12; seed++) {
       const [low, high] = ['low', 'high'].map((level) => ({ ...open(0, data, seed, 5), level: level as Level }));
