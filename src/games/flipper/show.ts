@@ -41,7 +41,7 @@ const BAR_H = 4;
 const BAR_GAP = 12;
 const LABEL: TextOptions = { weight: 'label' };
 const BAR_OPT: RectOptions = { radius: 2 };
-const CHAIN_LABELS = ['', '', '×2', '×3', '×4', '×5'] as const;
+const CHAIN_LABELS = ['', '×1', '×2', '×3', '×4', '×5', '×6', '×7', '×8', '×9', '×10'] as const;
 const SEP = { fr: '\u202f', en: ',' } as const;
 const formatGain = (points: number) => `+${String(Math.round(points)).replace(/\B(?=(\d{3})+(?!\d))/g, spoken(SEP))}`;
 
@@ -77,8 +77,10 @@ export function createShow(round: Round) {
   const barBg: [number, number, number, number] = [INK[0], INK[1], INK[2], 0.72];
   const barFg: [number, number, number, number] = [CHAIN_COLOR[0], CHAIN_COLOR[1], CHAIN_COLOR[2], 1];
 
+  const tableId = round.sim.world.table.id;
   return {
-    loose: SHOW_TEXTS[round.sim.world.table.id] ?? '',
+    loose: Object.hasOwn(SHOW_TEXTS.loose, tableId) ? SHOW_TEXTS.loose[tableId] : '',
+    final: Object.hasOwn(SHOW_TEXTS.final, tableId) ? SHOW_TEXTS.final[tableId] : SHOW_TEXTS.commonFinal,
     see() {
       let treasureId = '';
       for (const e of round.events) {
@@ -131,11 +133,14 @@ export function createShow(round: Round) {
         r.text(g.text, px + 1, py + 1, size, ink, LABEL);
         r.text(g.text, px, py, size, fill, LABEL);
       }
-      if (round.chain <= 1 || round.window <= 0 || !at(AXIS, 0.05, 20.0, proj)) return;
-      const share = Math.max(0, Math.min(1, (r.reducedMotion ? Math.ceil(round.window) : round.window) / FILM.chain));
+      const inFinal = round.final > 0;
+      if ((!inFinal && (round.chain <= 1 || round.window <= 0)) || !at(AXIS, 0.05, 20.0, proj)) return;
+      const share = inFinal
+        ? Math.max(0, Math.min(1, r.reducedMotion ? Math.ceil((round.final / FILM.final) * 4) / 4 : round.final / FILM.final))
+        : Math.max(0, Math.min(1, (r.reducedMotion ? Math.ceil(round.window) : round.window) / FILM.chain));
       const cx = Math.max(BAR_W / 2, Math.min(VIEW.width - BAR_W / 2, proj[0]));
       const cy = Math.max(CHAIN_SIZE / 2, Math.min(VIEW.height - BAR_GAP - BAR_H, proj[1]));
-      const label = CHAIN_LABELS[Math.min(5, round.chain)];
+      const label = CHAIN_LABELS[Math.min(10, round.chain * (round.double > 0 ? 2 : 1))];
       ink[3] = 0.85;
       r.text(label, cx + 1, cy + 1, CHAIN_SIZE, ink, LABEL);
       r.text(label, cx, cy, CHAIN_SIZE, barFg, LABEL);

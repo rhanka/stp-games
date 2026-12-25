@@ -8,7 +8,23 @@ import { createRobot, PLAYERS, type Player } from './testing/robot';
 const TWO = ['treasure-island', 'norse-myths'] as const;
 const ONLINE = ['treasure-island', 'twenty-thousand-leagues', 'eighty-days', 'odyssey', 'norse-myths'] as const;
 const LEVELS = [['calm', 'child', 1, 2, 16], ['classic', 'adult', 2, 2, 12], ['quick', 'fan', 3, 3, 10]] as const;
-const MEANS = [['calm', 'child', 118_000], ['classic', 'adult', 221_000], ['quick', 'fan', 336_000]] as const;
+const MEANS = [['calm', 'child', 192_000], ['classic', 'adult', 358_000], ['quick', 'fan', 493_000]] as const;
+const FINAL_LEVELS = [['calm', 1, 2, 30, 3], ['classic', 2, 3, 12, 0], ['quick', 3, 3, 10, 0]] as const;
+
+function finalTable(): Table {
+  return {
+    id: 'final',
+    sides: { left: 'left', right: 'right' },
+    parts: {
+      release: { kind: 'rail', mouth: [[-3.3, 9], [-1.7, 9]], path: [[-2.5, 0, 9], [-2.5, 1, 8], [-2.5, 0, 7]] },
+      hole: { kind: 'hole', at: [0, 5], r: 0.5, out: [0, 1], speed: 8 },
+      spin: { kind: 'spinner', p: [[-1, 6], [1, 6]] },
+      bumper: { kind: 'bumper', at: [3, 7] },
+      goal: { kind: 'target', p: [[-0.5, 7], [0.5, 7]] },
+    },
+    story: [{ id: 'one', goals: [{ id: 'goal' }] }],
+  };
+}
 
 /** Runs up to `updates` updates, stopping on the first event when `first` is true. */
 function run(round: Round, updates: number, first = false): RoundEvent[] {
@@ -72,13 +88,13 @@ function playSeries(tables: readonly (typeof ONLINE)[number][], level: LevelName
       const act = createRobot(sim, PLAYERS[who], seed + 1000, (id) => round.wants(id) || round.pays(id) || (round.aboard && id === round.ramp));
       let sawLoose = false;
       let t = 0;
-      for (; t < 60 * 400 && !round.over && !round.told; t++) {
+      for (; t < 60 * 400 && !round.over; t++) {
         act();
         round.update();
         if (round.loose) sawLoose = true;
         if (sim.balls.length > 1 && sharesPlace(sim.balls)) shared++;
       }
-      if (round.over || round.told) ended++;
+      if (round.over) ended++;
       if (sawLoose) multi++;
       scores.push(round.score);
     }
@@ -359,7 +375,7 @@ it('frees two balls left at rest at the foot of the hammer on norse-myths within
   }
 });
 
-it('cancels queued serves and stops scoring once the story is finished', () => {
+it('cancels queued serves and stops scoring once the final is over', () => {
   const release: PartDef = { kind: 'rail', mouth: [[-0.8, 9], [0.8, 9]], path: [[0, 0, 9], [0, 1, 8], [0, 0, 7]] };
   const round = createRound(compile({
     id: 'end',
@@ -381,11 +397,194 @@ it('cancels queued serves and stops scoring once the story is finished', () => {
   round.sim.balls.length = 0;
   round.sim.add({ x: 0, z: 7.45, vz: -20 });
   run(round, 1);
-  expect([round.told, round.loose, round.treasure, round.sim.balls.length]).toEqual([true, false, null, 1]);
+  expect([round.told, round.over, round.loose, round.final, round.double]).toEqual([true, false, true, FILM.final, FILM.final]);
+  expect(round.treasure).not.toBeNull();
+  round.save = 99;
+  const total = Math.ceil((FILM.final * 60) / round.sim.world.level.pace);
+  for (let t = 0; t < total; t++) {
+    round.sim.balls.length = 0;
+    round.sim.add(); // keep the launcher busy so queued balls stay queued
+    round.update();
+  }
+  expect([round.over, round.loose, round.treasure, round.final, round.double]).toEqual([true, false, null, 0, 0]);
   const finalScore = round.score;
+  round.sim.balls.length = 0;
   round.sim.add({ x: 0, z: 6.4, vz: -20 });
   expect(run(round, 60)).toEqual([]);
   expect(round.score).toBe(finalScore);
+  expect(round.sim.balls).toHaveLength(1);
+});
+
+it.each(FINAL_LEVELS)('starts the final on told with balls, spare payout, return window and double points at %s', (level, mult, maxBalls, save, sparePaid) => {
+  const round = createRound(compile(finalTable(), level), 1);
+  round.sim.balls.length = 0;
+  round.sim.add({ x: 0, z: 7.45, vz: -20 });
+  const seen = run(round, 1);
+  expect(seen).toContainEqual({ type: 'told' });
+  expect(seen).toContainEqual({ type: 'loose', balls: maxBalls });
+  expect([round.told, round.over, round.loose, round.final, round.double, round.save]).toEqual([true, false, true, FILM.final, FILM.final, save]);
+  expect(round.treasure).toBe('hole');
+  const expectedStart = (POINTS.other + POINTS.goal + POINTS.step + POINTS.story + sparePaid * POINTS.spare) * mult;
+  expect(round.score).toBe(expectedStart);
+
+  // Bumper (non-way) pays double during the final.
+  const beforeBumper = round.score;
+  round.sim.balls.length = 0;
+  round.sim.add({ x: 3, z: 7.9, vz: -20 });
+  run(round, 1);
+  expect(round.score - beforeBumper).toBe(POINTS.bumper * 2 * mult);
+
+  // Treasure in the hole pays double and starts the chain.
+  const beforeHole = round.score;
+  round.sim.balls.length = 0;
+  round.sim.add({ x: 0, z: 5 });
+  const holeEvents = run(round, 1);
+  expect(holeEvents).toContainEqual({ type: 'treasure', id: 'hole' });
+  expect(holeEvents).toContainEqual({ type: 'gain', id: 'hole', points: (POINTS.hole + POINTS.treasure) * 2 * mult, chain: 1 });
+  expect(round.score - beforeHole).toBe((POINTS.hole + POINTS.treasure) * 2 * mult);
+  expect(round.treasure).toBe('spin');
+
+  // Second treasure on the spinner chains to ×2 and doubles too.
+  round.sim.balls.length = 0;
+  const held = round.sim.add({ x: 0, z: 5 });
+  round.sim.add({ x: 0, z: 6.4, vz: -20 });
+  const spinEvents: RoundEvent[] = [];
+  for (let t = 0; t < 4 && !spinEvents.some((e) => e.type === 'treasure'); t++) {
+    held.wait = 1;
+    spinEvents.push(...run(round, 1));
+  }
+  expect(spinEvents).toContainEqual({ type: 'treasure', id: 'spin' });
+  expect(spinEvents).toContainEqual({ type: 'gain', id: 'spin', points: (POINTS.spinner + POINTS.treasure) * 2 * 2 * mult, chain: 2 });
+
+  // Spinner turns also double.
+  const spinIndex = round.sim.world.byId.spin.index;
+  round.sim.spin[spinIndex] = 50;
+  round.sim.turns[spinIndex] = 0;
+  const beforeTurns = round.score;
+  run(round, 10);
+  const turns = Math.floor(round.sim.turns[spinIndex]);
+  expect(turns).toBeGreaterThan(0);
+  expect(round.score - beforeTurns).toBe(turns * POINTS.turn * 2 * mult);
+
+  // All expected balls enter play via automatic launches.
+  const launched = createRound(compile(finalTable(), level), 1);
+  const hole = launched.sim.world.holes[0];
+  launched.sim.balls.length = 0;
+  launched.sim.add({ x: 0, z: 7.45, vz: -20 });
+  run(launched, 1);
+  launched.sim.balls.shift();
+  const anchor = launched.sim.add({ x: hole.x, z: hole.z, hole, wait: 99 });
+  for (let t = 0; t < 200 && launched.sim.balls.length < maxBalls; t++) {
+    anchor.wait = 99;
+    launched.update();
+  }
+  expect(launched.sim.balls).toHaveLength(maxBalls);
+  expect(launched.balls).toBe(1);
+});
+
+it.each(['classic', 'quick'] as const)('plays at least 2 balls in the final when only 1 ball is left at %s', (level) => {
+  const round = createRound(compile(finalTable(), level), 1);
+  const hole = round.sim.world.holes[0];
+  round.balls = 1;
+  round.sim.balls.length = 0;
+  round.sim.add({ x: 0, z: 7.45, vz: -20 });
+  const seen = run(round, 1);
+  expect(seen).toContainEqual({ type: 'loose', balls: 2 });
+  round.sim.balls.shift(); // the second ball has left already;
+  const anchor = round.sim.add({ x: hole.x, z: hole.z, hole, wait: 99 });
+  for (let t = 0; t < 100 && round.sim.balls.length < 2; t++) {
+    anchor.wait = 99;
+    round.update();
+  }
+  expect(round.sim.balls).toHaveLength(2);
+  expect(round.balls).toBe(1);
+});
+
+it.each(FINAL_LEVELS)('ends the final in exactly 30 s of film, not one update more, at %s', (level, mult) => {
+  const round = createRound(compile(finalTable(), level), 1);
+  const hole = round.sim.world.holes[0];
+  round.sim.balls.length = 0;
+  round.sim.add({ x: 0, z: 7.45, vz: -20 });
+  run(round, 1);
+  const total = Math.ceil((FILM.final * 60) / round.sim.world.level.pace);
+  round.sim.balls.length = 0;
+  const anchor = round.sim.add({ x: hole.x, z: hole.z, hole, wait: 99 });
+  for (let t = 1; t < total; t++) {
+    anchor.wait = 99;
+    round.update();
+    expect(round.over, `update ${t}`).toBe(false);
+    expect(round.final, `update ${t}`).toBeGreaterThan(0);
+  }
+  const beforeEnd = round.score;
+  anchor.wait = 99;
+  round.update();
+  expect([round.over, round.final, round.double, round.loose]).toEqual([true, 0, 0, false]);
+  expect(round.events).toEqual([{ type: 'over' }]);
+  expect(round.score - beforeEnd).toBe(POINTS.lane * mult); // not doubled
+});
+
+it('never loses a ball before the end of the final at Facile, and ends cleanly when all drain after save at Moyen and Difficile', () => {
+  const easy = createRound(compile(finalTable(), 'calm'), 1);
+  const easyHole = easy.sim.world.holes[0];
+  easy.sim.balls.length = 0;
+  easy.sim.add({ x: 0, z: 7.45, vz: -20 });
+  run(easy, 1);
+  const total = Math.ceil((FILM.final * 60) / easy.sim.world.level.pace);
+  easy.sim.balls.length = 0;
+  const safe = easy.sim.add({ x: easyHole.x, z: easyHole.z, hole: easyHole, wait: 99 });
+  for (let t = 1; t <= total; t++) {
+    safe.wait = 99;
+    if (t % 60 === 0 || t === total) {
+      easy.sim.balls.length = 1;
+      easy.sim.add({ x: -0.4, z: 20.5, vz: 12 });
+    }
+    expect(easy.save, `update ${t}`).toBeGreaterThan(0);
+    easy.update();
+    expect(easy.events.some((e) => e.type === 'lost'), `update ${t}`).toBe(false);
+    if (t < total) expect(easy.over, `update ${t}`).toBe(false);
+    else expect([easy.over, easy.events.some((e) => e.type === 'over')]).toEqual([true, true]);
+  }
+
+  for (const level of ['classic', 'quick'] as const) {
+    const round = createRound(compile(finalTable(), level), 1);
+    const hole = round.sim.world.holes[0];
+    round.sim.balls.length = 0;
+    round.sim.add({ x: 0, z: 7.45, vz: -20 });
+    run(round, 1);
+    round.save = 0;
+    // Losing one of two balls after save keeps the final active with treasure lit.
+    round.sim.balls.length = 0;
+    const last = round.sim.add({ x: hole.x, z: hole.z, hole, wait: 99 });
+    round.sim.add({ x: -0.4, z: 20.5, vz: 12 });
+    const mid = run(round, 1);
+    expect([mid, round.loose, round.over, round.treasure !== null]).toEqual([[], true, false, true]);
+    // Losing the last ball ends the final cleanly while told remains true.
+    let end: RoundEvent[] = [];
+    for (let t = 0; t < 300 && !round.over; t++) { // the balls that were still to come leave, and are lost too
+      round.sim.balls.length = 0;
+      round.sim.add({ x: -0.4, z: 20.5, vz: 12 });
+      end = run(round, 6, true);
+    }
+    expect(end).toEqual([{ type: 'over' }]);
+    expect([round.told, round.over, round.loose, round.final, round.double]).toEqual([true, true, false, 0, 0]);
+    expect(last.live).toBe(true);
+  }
+});
+
+it('keeps plain mode unchanged at told with legacy points and no final', () => {
+  const round = createRound(compile(finalTable(), 'classic'), 1, true);
+  round.sim.balls.length = 0;
+  round.sim.add({ x: 0, z: 7.45, vz: -20 });
+  const seen = run(round, 1);
+  expect(seen).toContainEqual({ type: 'told' });
+  expect(seen.some((e) => e.type === 'loose')).toBe(false);
+  expect([round.told, round.over, round.loose, round.final, round.double, round.treasure]).toEqual([true, false, false, 0, 0, null]);
+  expect(round.score).toBe(2 + 10 + 50 + 200 + 2 * 50);
+  round.save = 0;
+  round.sim.balls.length = 0;
+  round.sim.add({ x: -0.4, z: 20.5, vz: 12 });
+  expect(run(round, 120)).toEqual([]);
+  expect([round.balls, round.over, round.score]).toEqual([3, false, 362]);
 });
 
 it('collides a moving ball with a resting ball past two seconds of stillness', () => {
@@ -481,4 +680,9 @@ it.runIf(process.env.WHOLE)('gives the designed medians of points, over 600 roun
     if (level !== 'quick') expect(seen.multi / seen.total).toBeGreaterThanOrEqual(0.95);
     expect(Math.abs(seen.mean / mean - 1), `${level}: ${seen.mean}`).toBeLessThan(0.15);
   }
-}, 240_000);
+  const child = playSeries(ONLINE, 'classic', 'child', 40);
+  const fan = playSeries(ONLINE, 'classic', 'fan', 40);
+  expect(fan.ended).toBe(fan.total);
+  expect(fan.shared).toBe(0);
+  expect(fan.mean / child.mean).toBeGreaterThanOrEqual(1.3);
+}, 300_000);
