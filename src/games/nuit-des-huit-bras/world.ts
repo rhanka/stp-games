@@ -7,7 +7,7 @@ import { ROWS, SCREENS } from './screens';
 export const KEEPER: Feel = { ...FEEL, w: 0.56, h: 1.4, run: 5.2, start: 48, stop: 60, air: 34, jump: 1.62, rise: 0.3, cut: 2.2, fall: 1.25, fastest: 14, late: 6, early: 8, hop: 1.9, climb: 3.7 };
 
 /** The keeper as it is seen. */
-export interface Keeper { x: number; /** Of its feet, down from the top of the table. */ y: number; vx: number; /** 1 to the right, -1 to the left. */ face: 1 | -1; stance: 'ground' | 'air' | 'ladder' | 'rope'; flame: boolean; /** Seconds without a blow, after one. */ safe: number; stun: number; /** Metres walked or climbed: for the steps. */ way: number }
+export interface Keeper { x: number; /** Of its feet, down from the top of the table. */ y: number; vx: number; /** 1 to the right, -1 to the left. */ face: 1 | -1; stance: 'ground' | 'air' | 'ladder' | 'rope'; flame: boolean; /** Seconds since it went out. */ dark: number; /** Seconds without a blow, after one. */ safe: number; stun: number; /** Metres walked or climbed: for the steps. */ way: number }
 export interface World {
   readonly place: Place;
   readonly index: number;
@@ -49,7 +49,7 @@ export function createWorld(index: number, pace: Pace, night = 0, lives = 3, sco
   const taught = index > 0 || night > 0;
   return {
     place, index, night, pace, state: createState(level, KEEPER, seed),
-    keeper: { x: start.column + 0.5, y: start.row + 1, vx: 0, face: 1, stance: 'ground', flame: taught, safe: 0, stun: 0, way: 0 },
+    keeper: { x: start.column + 0.5, y: start.row + 1, vx: 0, face: 1, stance: 'ground', flame: taught, dark: 0, safe: 0, stun: 0, way: 0 },
     arms: createArms(screen, pace, 1 + night * 0.15, taught),
     lit: lamps.map(() => false), oil: oil.map(() => true), warm: screen.arms.map(() => 0), jumped: new WeakSet(),
     crest: SEA, swell: -4, wind: 0, blowing: -8, clock: 0, taught, lives, score, done: -1, news: [],

@@ -68,6 +68,17 @@ describe('the flame', () => {
     quiet(world, 0.2);
     expect(world.keeper.flame).toBe(true);
   });
+  it('comes back by itself, sooner at a slower pace', () => {
+    const dark = (['brise', 'grand-vent', 'tempete'] as const).map((pace) => {
+      const world = createWorld(1, pace);
+      world.state.hero.x = 9;
+      world.keeper.flame = false;
+      let seconds = 0;
+      while (!world.keeper.flame && seconds < 30) { quiet(world, 0.5); seconds += 0.5; }
+      return seconds;
+    });
+    expect(dark).toEqual([5.5, 9.5, 14.5]);
+  });
   it('costs nothing before it is known, on the first screen', () => {
     const world = createWorld(0, 'brise');
     blow(world);
@@ -84,6 +95,7 @@ it('the wave carries up, and takes the flame', () => {
   let high = 20;
   const random = createRandom(1);
   for (let i = 0; i < 60 * 3.5; i++) {
+    world.arms.left = 9;
     stepWorld(world, { x: -0.2 }, random);
     high = Math.min(high, world.keeper.y);
   }

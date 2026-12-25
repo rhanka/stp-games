@@ -17,6 +17,8 @@ const TOUCH = 1.5;
 const SAFE = 1.7;
 /** Floats at once, seconds between two waves, and those before the boats: what is left of them gives points. */
 const STORM: Readonly<Record<Pace, { floats: number; wave: number }>> = { brise: { floats: 1, wave: 11 }, 'grand-vent': { floats: 2, wave: 9 }, tempete: { floats: 3, wave: 7.5 } };
+/** Seconds before the flame comes back by itself from its embers, without a lamp. */
+export const EMBERS: Readonly<Record<Pace, number>> = { brise: 5, 'grand-vent': 9, tempete: 14 };
 export const BOATS = 100;
 /** Of a wave: its sign, its rise, its rest, its fall. */
 export const WAVE = [1.3, 1.1, 0.7, 0.9] as const;
@@ -115,6 +117,8 @@ export function stepWorld(world: World, asked: Input, random: () => number): voi
   world.clock += DT;
   keeper.safe = Math.max(0, keeper.safe - DT);
   keeper.stun = Math.max(0, keeper.stun - DT);
+  keeper.dark = keeper.flame || !world.taught ? 0 : keeper.dark + DT;
+  if (keeper.dark > EMBERS[world.pace]) rekindle(world);
 
   // Feet on the ground hold: nobody is blown off a ledge.
   const gust = stepStorm(world, random);
@@ -192,6 +196,7 @@ export function stepWorld(world: World, asked: Input, random: () => number): voi
   place.oil.forEach((spot, i) => {
     if (!oil[i] || !near(world, spot, 0.75)) return;
     oil[i] = false;
+    if (!keeper.flame) rekindle(world);
     world.score += POINTS.oil;
     world.news.push('oil');
   });
