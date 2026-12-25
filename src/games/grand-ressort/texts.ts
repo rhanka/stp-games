@@ -6,7 +6,7 @@ export interface Texts {
   view: string; level: string; all: string; gears: string;
   pace: string; paces: Record<'calme' | 'normal' | 'vif', string>;
   levels: Record<'etabli' | 'horloge' | 'tapis' | 'boite', string>;
-  ready: string; low: string; empty: string; lost: string; record: string; best(time: string): string; lamp: string; wound: string;
+  ready: string; low: string; empty: string; lost: string; record: string; records(list: string): string; kept(level: string, time: string, gears: number): string; best(time: string): string; lamp: string; wound: string;
   time(seconds: number): string;
   lesson: Record<'run' | 'jump' | 'key', readonly [string, string]>;
   pieces(count: number, all: number): string;
@@ -35,6 +35,7 @@ const fr: Texts = {
   pieces: (count, all) => `Engrenages : ${count} sur ${all}`,
   back: 'On repart de la lampe',
   won: (count, all, time) => `Arrivé en ${time}, avec ${count} engrenages sur ${all}.`,
+  records: (list) => `Tes records : ${list}.`, kept: (level, time, gears) => `${level} en ${time} et ${gears} engrenages`,
   record: 'C’est ton meilleur temps !', best: (time) => `Ton meilleur temps : ${time}.`,
 };
 const en: Texts = {
@@ -59,6 +60,7 @@ const en: Texts = {
   pieces: (count, all) => `Gears: ${count} of ${all}`,
   back: 'Back to the lamp',
   won: (count, all, time) => `There in ${time}, with ${count} gears of ${all}.`,
+  records: (list) => `Your records: ${list}.`, kept: (level, time, gears) => `${level} in ${time} and ${gears} gears`,
   record: 'Your best time!', best: (time) => `Your best time: ${time}.`,
 };
 export const texts = spoken({ fr, en });

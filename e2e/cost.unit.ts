@@ -48,6 +48,23 @@ test.each([[['check'] as const], [undefined]])('the games of today fit in their 
   }
 });
 
+/** The mix of the 53 games of version 0.2.92: two in three have a long round and a script, and four in five of them a second view. */
+const likeToday = (count: number) => Array.from({ length: count }, (_, i): GameShape => ({ id: `game-${i}`, views: i % 5 === 0 ? 1 : 2, script: i % 3 !== 0, ...(i % 3 !== 0 && { long: 90 }) }));
+
+test('a whole run holds in the jobs that go at the same time, up to seventy games like those of today', () => {
+  for (const count of [54, 60, 70]) expect(split(likeToday(count)).length, String(count)).toBeLessThanOrEqual(PARALLEL);
+});
+
+test('a slow runner makes a check longer, but no report longer than its own limit', () => {
+  const report = (step: 'ergonomics' | 'film', count: number) => reportsOf({ ...solid, long: LONG_ROUND }).filter((unit) => unit.step === step).slice(0, 1).flatMap((unit) => Array<typeof unit>(count).fill(unit));
+  // 160 s for each one, cut. Five end after 480 s at the latest and six after 560 s, for a limit of 540 s.
+  expect([5, 6].map((count) => fits(report('ergonomics', count)))).toEqual([true, false]);
+  // Three films of 160 + 80 + 160 s: the last one starts at 560 s at the latest, and may until 630 s.
+  expect([3, 4].map((count) => fits(report('film', count)))).toEqual([true, false]);
+  const check = (seconds: number) => fits([{ step: 'check', game: 'solid', view: null, tests: [seconds] }]);
+  expect([540 / SLOW, 541 / SLOW].map(check)).toEqual([true, false]);
+});
+
 test('the limits of the steps hold within the limit of the job', () => {
   const [, minutes] = /\n {2}play:\n(?:.*\n)*? {4}timeout-minutes: (\d+)/.exec(read('.github/workflows/ci.yml'))!;
   expect(sum(Object.values(MINUTES))).toBeLessThanOrEqual(Number(minutes));

@@ -9,11 +9,12 @@ export function box({ room, block, ball, turned, cut, rod, group }: BoxKit): voi
     turned([0, 0, 0], [[0.7, -0.1], [1.1, -0.1], [1.1, 0.1], [0.7, 0.1]], WHEEL);
     for (let i = 0; i < 6; i++) group({ turn: [0, i * 30, 0] }, () => block([0, 0, 0], [2.6, 0.18, 0.24], WHEEL));
   });
-  block([0, -0.1, 0.1], [3.4, 0.2, 1.7], '#f0b866', 0.05);
-  for (const y of [0.1, 0.26]) turned([-0.9, y, 0.3], [[0.16, 0], [0.24, 0.04], [0.16, 0.08]], STEEL);
-  turned([-0.9, 0.4, 0.3], [[0, 0], [0.34, 0], [0.34, 0.1], [0, 0.1]], '#66eab8');
+  block([0, -0.05, 0.2], [3.4, 0.36, 1.5], '#f0b866', 0.05);
+  for (const y of [0.15, 0.27]) turned([-0.8, y, 0.3], [[0.16, 0], [0.24, 0.04], [0.16, 0.08]], STEEL);
+  turned([-0.8, 0.4, 0.3], [[0, 0], [0.34, 0], [0.34, 0.1], [0, 0.1]], '#66eab8');
+  // Under the marks that the shelf lays on the top of a box.
   // Leaping, seen from the side: long ears laid back, legs like springs, the key in its back.
-  group({ at: [0.1, 0.75, 0.3], turn: [0, 0, 22], scale: 1.3 }, () => {
+  group({ at: [0.12, 0.72, 0.3], turn: [0, 0, 22], scale: 0.85 }, () => {
     ball([0, 0.4, 0], [0.8, 0.5, 0.5], COPPER);
     ball([0, 0.34, 0], [0.76, 0.42, 0.48], SAND);
     ball([0.48, 0.64, 0], [0.42, 0.38, 0.36], COPPER);
