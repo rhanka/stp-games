@@ -16,9 +16,9 @@ export interface Written {
   readonly text: string;
   readonly thing?: Thing;
   /** The pieces lacked an accent. */
-  readonly accentAdded: boolean;
+  readonly accented: boolean;
 }
-export type Answer = Written | { readonly kind: 'again' | 'alone' | 'empty'; readonly word: string; readonly text: string; readonly thing?: Thing; readonly accentAdded: false };
+export type Answer = Written | { readonly kind: 'again' | 'alone' | 'empty'; readonly word: string; readonly text: string; readonly thing?: Thing; readonly accented: false };
 
 export const MOST = 3;
 /** Pieces of the shortest word: one alone is never enough. */
@@ -42,17 +42,17 @@ export function write(lang: Lang, tray: Tray, pieces: readonly string[]): Writte
     const thing = thingOf(lang, text);
     if (thing) {
       const helps = tray.helps.some((word) => thingOf(lang, joined(partsOf(word))) === thing);
-      return { kind: helps ? 'helps' : 'appears', word: thing.word, text, thing, accentAdded: thing.word !== text };
+      return { kind: helps ? 'helps' : 'appears', word: thing.word, text, thing, accented: thing.word !== text };
     }
     const real = [...tray.real, ...tray.more].find((word) => spells(text, word));
     const word = real ?? tray.rare.find((one) => spells(text, one));
-    return word ? { kind: real ? 'real' : 'rare', word, text, accentAdded: word !== text } : null;
+    return word ? { kind: real ? 'real' : 'rare', word, text, accented: word !== text } : null;
   };
   const found = read(pieces);
   if (found) return found;
   const back = pieces.length > 1 ? read([...pieces].reverse()) : null;
   const text = joined(pieces);
-  return { kind: back && back.kind !== 'rare' ? 'backwards' : 'nothing', word: text, text, accentAdded: false };
+  return { kind: back && back.kind !== 'rare' ? 'backwards' : 'nothing', word: text, text, accented: false };
 }
 
 export interface Round {
@@ -239,15 +239,15 @@ const more = (help: Help): Help => Math.min(2, help + 1) as Help;
 /** Makes the word appear. */
 export function hop(state: State): { state: State; answer: Answer } {
   const { round, at, here, help, picked } = state;
-  if (isDone(state) || picked.length === 0) return { state, answer: { kind: 'empty', word: '', text: '', accentAdded: false } };
+  if (isDone(state) || picked.length === 0) return { state, answer: { kind: 'empty', word: '', text: '', accented: false } };
   const pieces = piecesOf(state);
   const answer = write(round.lang, round.trays[at], picked.map((i) => pieces[i]));
   const { thing } = answer;
   // The piece stays: another one can be joined to it.
   if (picked.length === 1 && !state.told && (answer.kind === 'real' || answer.kind === 'rare')) {
-    return { state: { ...state, told: true }, answer: { kind: 'alone', word: answer.word, text: answer.text, accentAdded: false } };
+    return { state: { ...state, told: true }, answer: { kind: 'alone', word: answer.word, text: answer.text, accented: false } };
   }
-  if (thing && here.includes(thing)) return { state: clear(state), answer: { kind: 'again', word: thing.word, text: thing.word, thing, accentAdded: false } };
+  if (thing && here.includes(thing)) return { state: clear(state), answer: { kind: 'again', word: thing.word, text: thing.word, thing, accented: false } };
   const tries = state.tries + 1;
   const written = thing && !state.written.includes(thing) ? [...state.written, thing] : state.written;
   if (answer.kind !== 'helps') {

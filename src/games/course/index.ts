@@ -5,7 +5,7 @@ import { SceneRenderer } from '../../gl3d/renderer';
 import { createWheel } from './controls';
 import { CALM, createEye, followKart, LIVELY } from './eye';
 import { createHud, isDriving } from './hud';
-import { VIEW } from './layout';
+import { FIELD_HEIGHT, layoutFor, upright, VIEW } from './layout';
 import { createRace, lapOf, LAPS, type Level, LEVELS, type Race, type RaceEvent, stepRace } from './rules';
 import { driver, PAINTS, type Paint, was } from './paint';
 import { SHAPES } from './vehicles';
@@ -25,7 +25,9 @@ const meta: GameMeta = {
   learning: texts.learning,
   rules: texts.rules,
   players: 1,
+  fingers: 2,
   view: VIEW,
+  wide: { height: VIEW.height, paper: 162 },
   categories: ['adresse'],
   // Speed, with other karts all around.
   energy: 'very-lively',
@@ -84,7 +86,8 @@ function create(ctx: GameContext): GameInstance {
   const { circuit, niveau, pilote, vue } = ctx.options;
   const race = createRace(ctx.random, circuit as TrackId, niveau as Level, driver(pilote));
   const player = race.karts[0];
-  const wheel = createWheel();
+  let layout = upright;
+  const wheel = createWheel(() => layout);
   const listen = createSounds(ctx.sound, race);
   const lively = createEye(player);
   const calm = createEye(player);
@@ -92,6 +95,7 @@ function create(ctx: GameContext): GameInstance {
   const paint = ctx.options.couleur as Paint;
   const flat = createView(race, texts, paint);
   const solid = vue === '3d' ? createView3D(race, texts, paint) : null;
+  const written = signal(false);
   const status = signal(texts.ready);
   const hint = signal(worded(texts.hint));
   const outcome = signal<Outcome | null>(null);
@@ -101,11 +105,24 @@ function create(ctx: GameContext): GameInstance {
 
   return {
     status,
+    written,
     score: signal(null),
     outcome,
     hint,
     tension,
     place: circuit,
+    fit(shape) {
+      wheel.release();
+      layout = layoutFor(shape);
+      solid?.fit(layout);
+    },
+    field() {
+      const { boxes, width, height, wide } = layout;
+      const left = wide ? boxes[3].x + boxes[3].width : 0;
+      const right = wide ? boxes[1].x : width;
+      const bottom = wide ? height : FIELD_HEIGHT;
+      return [left, 0, right, 0, right, bottom, left, bottom];
+    },
     input(event) {
       if (outcome.value) return;
       wheel.input(event);
@@ -129,8 +146,9 @@ function create(ctx: GameContext): GameInstance {
         status.value = text;
         notice = NOTICE_TIME;
       }
-      hint.value = race.phase === 'countdown' ? worded(texts.hint) : '';
-      if (race.phase === 'race' && notice === 0) {
+      written.value = race.phase === 'race' && notice === 0;
+      hint.value = race.phase === 'countdown' || written.value ? worded(texts.hint) : '';
+      if (written.value) {
         status.value = texts.state(lapOf(player), LAPS, texts.rank(player.rank), race.karts.length);
       }
       if (race.phase === 'over') outcome.value = conclude(race);
@@ -138,7 +156,7 @@ function create(ctx: GameContext): GameInstance {
     render(r) {
       if (solid) solid.drawOver(r);
       else flat.draw(r, r.reducedMotion ? calm : lively, cheer / CHEER_TIME);
-      hud.draw(r, wheel.pressed, cheer / CHEER_TIME);
+      hud.draw(r, wheel.pressed, cheer / CHEER_TIME, layout);
     },
     render3d: solid ? (r3) => solid.draw(r3, lively, calm, cheer / CHEER_TIME) : undefined,
     dispose() {},

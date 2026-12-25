@@ -184,7 +184,7 @@ function create(ctx: GameContext): GameInstance {
   };
 
   const react = (answer: Answer, picked: readonly number[]) => {
-    const { kind, word, text, thing, accentAdded } = answer;
+    const { kind, word, text, thing, accented } = answer;
     if (kind === 'empty' || kind === 'alone') {
       say(texts[kind]);
       if (kind === 'alone') shown.doubt = 0;
@@ -192,7 +192,7 @@ function create(ctx: GameContext): GameInstance {
     }
     shown.echo = { picked, kind: kind === 'nothing' || kind === 'backwards' ? kind : 'word', age: 0 };
     const label = (where: 'thing' | 'cloud' | Shown['standing'][number]) => {
-      const at = accentAdded ? [...word].findIndex((letter, i) => letter !== text[i]) : -1;
+      const at = accented ? [...word].findIndex((letter, i) => letter !== text[i]) : -1;
       const mark = at < 0 ? -1 : textWidth(text.slice(0, at), SAID) + textWidth(text[at], SAID) / 2;
       shown.label = { word, plain: text, mark, accent: at < 0 ? '' : accentOf(word[at]), where, age: 0 };
     };
@@ -211,7 +211,7 @@ function create(ctx: GameContext): GameInstance {
       shown.standing.push(one);
       label(one);
       say(texts.appears(thing, lang));
-      if (accentAdded) {
+      if (accented) {
         later.push({ after: 2.4, tell: () => say(texts.appears(thing, lang)) });
         say(texts.accent(word));
       }
