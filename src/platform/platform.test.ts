@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { copyState, createCamera, createClock, createState, FEEL, type Input, type LevelData, placeHero, readLevel, type State, step, stepCamera } from './index';
+import { copyState, createCamera, createClock, createState, FEEL, type Input, type LevelData, type Mover, placeHero, readLevel, type State, step, stepCamera } from './index';
 import { wave } from './maths';
 import { explore, replay } from './robot';
 
@@ -160,11 +160,11 @@ describe('the ground', () => {
 
 describe('what moves', () => {
   it('carries what stands on it, up, down, aside and round', () => {
-    for (const way of [{ path: [[0, 4]] as const }, { path: [[6, 0]] as const }, { path: [[4, 2], [0, 4]] as const, round: true }, { turn: 3 }, { turn: -3 }]) {
+    for (const way of <Pick<Mover, 'path' | 'round' | 'turn'>[]>[{ path: [[0, 4]] as const }, { path: [[6, 0]] as const }, { path: [[4, 2], [0, 4]] as const, round: true }, { turn: 3 }, { turn: -3 }]) {
       const level = flat({ movers: [{ x: 10, y: 4, w: 3, h: 0.4, every: 5, ...way }] }, [...Array<string>(12).fill('                    '), ' A                 Z', '####################']);
       const state = createState(level);
       play(level, state, { x: 0 }, 1);
-      placeHero(state, 'turn' in way ? 10 + way.turn : 11.5, 'turn' in way ? 4.5 : 4.7);
+      placeHero(state, way.turn ? 10 + way.turn : 11.5, way.turn ? 4.5 : 4.7);
       play(level, state, { x: 0 }, 20);
       expect(state.hero.rider, JSON.stringify(way)).toBe(0);
       play(level, state, { x: 0 }, 600, ({ hero }) => { expect(hero.rider, JSON.stringify(way)).toBe(0); expect(hero.ground).toBe(true); });

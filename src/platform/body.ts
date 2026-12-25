@@ -63,13 +63,14 @@ export function fallTo(boxes: Boxes, body: Body, to: number, through = false, do
     if (to - down <= top && from >= top - SUNK && top > best) [best, found] = [top, tile];
   }
   const slope = found !== 0;
-  for (let row = Math.floor(from + EPS); row >= Math.floor(to - EPS) - 1; row--) for (let column = Math.floor(body.x - half); column <= Math.floor(body.x + half); column++) {
+  for (let row = Math.floor(from + EPS); row >= Math.floor(to - down - EPS) - 1; row--) for (let column = Math.floor(body.x - half); column <= Math.floor(body.x + half); column++) {
     const tile = tileAt(level, column, row);
     const top = row + 1;
-    // The last step of a slope ends a little under the floor where it leads.
-    const sunk = down > 0 && column === middle && isSlope(tileAt(level, column - 1, row) | tileAt(level, column + 1, row)) ? SUNK : EPS;
+    // The last step of a slope ends a little under the floor where it leads up, or a little over the one where it leads down.
+    const joins = (at: number) => down > 0 && column === middle && isSlope(tileAt(level, column - 1, at) | tileAt(level, column + 1, at));
+    const [sunk, dip] = [joins(row) ? SUNK : EPS, joins(row + 1) ? down : 0];
     // Beside a slope only what is under the middle holds: else the feet would leave the slope too early.
-    if ((!isWall(tile) && (!(tile & TILE.ledge) || through)) || top > from + sunk || to > top || top <= best || (slope && column !== middle)) continue;
+    if ((!isWall(tile) && (!(tile & TILE.ledge) || through)) || top > from + sunk || to - dip > top || top <= best || (slope && column !== middle)) continue;
     [best, found] = [top, tile];
   }
   for (let i = 0; i < count * BOX; i += BOX) {
