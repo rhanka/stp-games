@@ -129,9 +129,9 @@ describe('while the file of the other rooms and of the flat view is on its way',
     expect(game.saves!.value).toMatch(/^1 bassins calme \d+ -$/);
     expect(game.status.value).toBe(fr.coming);
     await asked[1].refuse();
-    expect([game.status.value, game.outcome.value]).toEqual([fr.absent, null]);
-    // The page reads this sentence aloud: it names both ways to ask again.
-    expect([fr.absent.includes(fr.again), fr.absent.includes('Espace')]).toEqual([true, true]);
+    expect([fr.absent.includes(game.status.value), game.outcome.value]).toEqual([true, null]);
+    // The page reads this sentence aloud: it names the way to ask again.
+    expect([fr.absent[0].includes(fr.again), fr.absent[1].includes('Espace')]).toEqual([true, true]);
     const door = game.saves!.value;
     // It says it, and shows a button: by the keys, then by a finger, and only on it.
     steps(game, 700);
@@ -145,7 +145,7 @@ describe('while the file of the other rooms and of the flat view is on its way',
     expect(asked).toHaveLength(4);
     // Without an answer it counts as refused; an answer that still comes is taken.
     steps(game, 700);
-    expect(game.status.value).toBe(fr.absent);
+    expect(fr.absent).toContain(game.status.value);
     await asked[3].come();
     expect(game.chapter!.value).toEqual({ name: fr.rooms.bassins, count: '2/4' });
     // No time has passed for the round, which keeps the number of its steps; the sea begins with the room, whose rules are in the same file.

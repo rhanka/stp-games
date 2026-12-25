@@ -68,12 +68,19 @@ export function wheelNear({ level }: Dive, state: State): number {
 
 export const isLifted = ({ room: { door, waters } }: Dive, { own }: State): boolean => !!door && own[door.pool] / waters.pools[door.pool].w >= door.deep;
 
+/** Whether feet that are here touch urchins. */
+const stings = ({ marks }: Level, atX: number, atY: number) => marks.some(({ name, x, y }) => name === 'urchin' && Math.abs(x - atX) < 0.7 && atY < y + 0.6 && atY > y - 0.5);
+
 export function stepDive(dive: Dive, state: State, input: Input, use = false): void {
   const { level, room, feel } = dive;
+  const diver = diverOf(state);
+  const { safeX, safeY } = diver;
   step(level, state, input, feel);
   if (state.won) return;
+  // A blow brings her back to the last place where she can stay without doing anything, or to the way in: never on a slab, which the engine sees to, nor where the sea that goes out has laid
+  // her down on urchins, for she would be stung there again for ever.
+  if (stings(level, diver.safeX, diver.safeY)) Object.assign(diver, { safeX, safeY });
   stepPools(room.waters, state.own);
-  const diver = diverOf(state);
   const wheel = use ? wheelNear(dive, state) : -1;
   if (wheel >= 0) { turnWheel(room.waters, state.own, wheel); state.events.push({ type: 'mark', x: diver.x, y: diver.y, name: 'turned' }); }
   const { door } = room;
@@ -86,7 +93,7 @@ export function stepDive(dive: Dive, state: State, input: Input, use = false): v
   }
   // Under water the urchins are nothing: she swims over them.
   if (diver.act === 'swim' || diver.act === 'out' || diver.act === 'step' || diver.act === 'hurt') return;
-  if (level.marks.some(({ name, x, y }) => name === 'urchin' && Math.abs(x - diver.x) < 0.7 && diver.y < y + 0.6 && diver.y > y - 0.5) && surfaceOf(dive, state, diver.x, diver.y) < diver.y + 1) hurt(state, diver, 'urchin');
+  if (stings(level, diver.x, diver.y) && surfaceOf(dive, state, diver.x, diver.y) < diver.y + 1) hurt(state, diver, 'urchin');
 }
 
 /** `bends`: she lands on a knee or rolls. `falls`: it is too high. */

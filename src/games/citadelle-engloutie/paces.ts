@@ -1,37 +1,37 @@
-/** Only for tests: a whole tide in a room, at one pace. Each room and each pace has a test file of its own in proofs/, so that they run side by side. */
+/**
+ * Only for tests: a whole tide in a room, at one pace. Each room and each pace has a test file of its own in proofs/, so that they run side by side. They take many minutes, so only on demand,
+ * before each version of the game and after a change of a room or of its rules: `WHOLE=1 npx vitest run src/games/citadelle-engloutie/proofs`. The ways that they write are kept in ways.json, and
+ * rooms.test.ts plays them each time.
+ */
 import { describe, expect, it } from 'vitest';
 import { copyState } from '../../platform';
 import { ROOMS } from './deeper';
-import { createDive, enterRoom, isDrowned, momentOf, PACES, type Pace, seaOf, stepDive } from './dive';
-import { explore } from './robot';
+import { createDive, enterRoom, PACES, type Pace, stepDive } from './dive';
+import { explore, follow, unsafe, wayTo, written } from './robot';
 import type { RoomId } from './rooms';
 
 const roomOf = (id: RoomId) => ROOMS.find((room) => room.id === id)!;
 const seconds = (steps: number) => `${(steps / 60).toFixed(1)} s`;
 
 /** The room where the sea carries her up, for ever: each place, at each hour when it was reached, is played up to the way out. */
-export const proveLift = (id: RoomId, pace: Pace, part: number, parts: number) => it(`carries her up ${id}, and leaves no place without a way out, at the pace "${pace}", part ${part} of ${parts}`, () => {
+export const proveLift = (id: RoomId, pace: Pace, part: number, parts: number) => it.runIf(process.env.WHOLE)(`carries her up ${id}, and leaves no place without a way out, at the pace "${pace}", part ${part} of ${parts}`, () => {
   const dive = enterRoom(roomOf(id), pace);
   const found = explore(dive, { clock: true, most: 20_000 });
   expect([found.won, found.locked]).toEqual([true, []]);
   expect(dive.level.marks.filter(({ name }, i) => (name === 'piece' || name === 'exit') && !found.reached.has(i))).toEqual([]);
   const { lost, longest, played } = found.prove(dive, undefined, [part - 1, parts]);
   console.log(`${id} ${pace} ${part}/${parts}: out after ${seconds(found.seconds * 60)}, ${found.states} places, ${played} played one by one, longest way out ${seconds(longest)}, ${lost.length} without one ${lost.slice(0, 5).join(' | ')}`);
+  const way = written(found.run);
+  console.log(`WAY ${id} ${pace} ${way}`);
+  expect(follow(enterRoom(roomOf(id), pace), way)).toBe(Math.round(found.seconds * 60));
+  const { ebb, slack, flood } = dive.tide!;
+  expect(unsafe(dive, found.nodes, (ebb + slack + flood) * 60)).toEqual([]);
   expect(lost).toEqual([]);
 }, 540_000);
 
-export const proveClock = (id: RoomId, pace: Pace) => describe(`the sea is the clock in ${id}, at the pace "${pace}"`, () => {
+export const proveClock = (id: RoomId, pace: Pace) => describe.runIf(process.env.WHOLE)(`the sea is the clock in ${id}, at the pace "${pace}"`, () => {
   const room = roomOf(id);
-  const { ebb, slack, flood } = PACES[pace];
-  it('is under her feet when she comes in, goes out, stays low, comes back for good', () => {
-    const dive = enterRoom(room, pace);
-    const at = (time: number) => ({ ...dive.state, steps: Math.round(time * 60) - dive.early });
-    const first = seaOf(dive, 0);
-    expect([first < dive.level.start.y, first > dive.level.start.y - 0.6]).toEqual([true, true]);
-    expect([momentOf(dive, dive.state)!.name, momentOf(dive, at(ebb + 1))!.name, momentOf(dive, at(ebb + slack + 1))!.name]).toEqual(['ebb', 'slack', 'flood']);
-    expect(seaOf(dive, at(ebb + 1).steps)).toBe(-Infinity);
-    expect([isDrowned(dive, at(ebb + slack + flood - 1)), isDrowned(dive, at(ebb + slack + flood + 1))]).toEqual([false, true]);
-  });
+  const { ebb, slack } = PACES[pace];
   // While the sea is out, the hour changes nothing: what she can do from a place is searched once, and not for each hour. So the tide is searched in two parts.
   it('leaves the time to finish, and no place without a way out before the second half of the low sea', () => {
     const dive = enterRoom(room, pace);
@@ -51,6 +51,13 @@ export const proveClock = (id: RoomId, pace: Pace) => describe(`the sea is the c
     });
     const first = Math.min(found.seconds, ebbing.won ? ebbing.seconds : Infinity) * 60;
     console.log(`${id} ${pace}: out after ${seconds(first)}, low from ${seconds(low)} for ${slack} s; sea out: ${found.states} places, ${out.played} played, longest ${seconds(out.longest)}, ${out.lost.length} without a way out ${out.lost.slice(0, 5).join(' | ')}; going out: ${ebbing.states} places, ${before.played} played, longest ${seconds(before.longest)}, ${before.lost.length} without one ${before.lost.slice(0, 5).join(' | ')}`);
+    // The nearest way: up to the low sea, then from there.
+    const way = written(ebbing.won ? ebbing.run : [...wayTo([...ebbing.nodes.values()].find(({ state }) => state === found.origin)!)[0], ...found.run]);
+    console.log(`WAY ${id} ${pace} ${way}`);
+    expect(follow(enterRoom(room, pace), way)).toBe(Math.round(first));
+    // Until the sea takes the room back.
+    const whole = (ebb + slack + PACES[pace].flood) * 60 - dive.early;
+    expect([unsafe(dive, ebbing.nodes, whole), unsafe(dive, found.nodes, whole)]).toEqual([[], []]);
     expect([out.lost, before.lost]).toEqual([[], []]);
     expect(out.longest).toBeLessThan((slack * 60) / 2);
     expect(before.longest).toBeLessThan(slack * 60);

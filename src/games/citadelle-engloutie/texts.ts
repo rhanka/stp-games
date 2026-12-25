@@ -9,7 +9,7 @@ export interface Texts {
   room: string; all: string; rooms: Record<RoomId, string>;
   ready: string; lost: string; bell: string; fell: string;
   /** The other rooms are on their way, or do not come: at the start, then at the way out of the first one. */
-  coming: string; missing: string; absent: string; again: string;
+  coming: string; missing: string; absent: readonly [touch: string, keys: string]; again: string;
   help: Record<'move' | 'jump' | 'look' | 'again', readonly [string, string]>;
   won(tablets: number, all: number, time: string): string;
 }
@@ -26,7 +26,7 @@ const fr: Texts = {
   view: 'Vue', pace: 'Allure', paces: { calme: 'Calme', normal: 'Normale', vif: 'Vive' },
   room: 'Salle', all: 'Toutes à la suite', rooms: { seuil: 'Le seuil', bassins: 'Les deux bassins', dalles: 'La ligne d’eau', puits: 'Le puits aux marées' },
   ready: 'La mer se retire', lost: 'La partie gardée est illisible : on recommence', bell: 'La cloche sonne', fell: 'Trop haut : plus de cinq mètres',
-  coming: 'La salle arrive…', missing: 'La suite n’a pas pu venir : tu commences par le seuil', absent: 'La suite n’est pas arrivée : touche « Réessayer » ou Espace', again: 'Réessayer',
+  coming: 'La salle arrive…', missing: 'La suite n’a pas pu venir : tu commences par le seuil', absent: ['La suite n’est pas arrivée : touche « Réessayer »', 'La suite n’est pas arrivée : réessaie avec Espace'], again: 'Réessayer',
   help: {
     move: ['Pose le pouce à gauche et tire.', 'Avance avec les flèches.'],
     jump: ['Touche à droite pour sauter.', 'Saute avec Espace.'],
@@ -48,7 +48,7 @@ const en: Texts = {
   view: 'View', pace: 'Pace', paces: { calme: 'Calm', normal: 'Normal', vif: 'Lively' },
   room: 'Room', all: 'All in a row', rooms: { seuil: 'The threshold', bassins: 'The two basins', dalles: 'The waterline', puits: 'The tide well' },
   ready: 'The sea draws back', lost: 'The kept round cannot be read: a new one starts', bell: 'The bell rings', fell: 'Too high: more than five metres',
-  coming: 'The room is on its way…', missing: 'The rest could not come: you begin with the threshold', absent: 'The rest has not come: touch “Try again” or press Space', again: 'Try again',
+  coming: 'The room is on its way…', missing: 'The rest could not come: you begin with the threshold', absent: ['The rest has not come: touch “Try again”', 'The rest has not come: try again with Space'], again: 'Try again',
   help: {
     move: ['Put a thumb down on the left and pull.', 'Move with the arrows.'],
     jump: ['Touch the right to jump.', 'Jump with Space.'],

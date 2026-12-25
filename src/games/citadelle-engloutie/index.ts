@@ -193,7 +193,7 @@ function create(ctx: GameContext): GameInstance {
         const next = at < 0 ? first : at + 1;
         // Left here, the round goes on at the next door.
         if (road.length > 1) saves.value = writeRound(road[next], { pace, steps, tablets: got });
-        wait(() => go(next), () => say(texts.absent, true));
+        wait(() => go(next), () => say(texts.absent[inputKind.value === 'touch' ? 0 : 1], true));
         return;
       }
       const { state } = dive;

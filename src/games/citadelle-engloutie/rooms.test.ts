@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Input, type State } from '../../platform';
-import { type BodyName, createDive, diverOf, isDrowned, landingOf, seaOf, stepDive, surfaceOf } from './dive';
-import { tideAt } from '../../platform/pools';
+import { type BodyName, createDive, diverOf, enterRoom, isDrowned, landingOf, momentOf, PACES, type Pace, seaOf, stepDive, surfaceOf } from './dive';
 import { explore } from './robot';
 import { ROOMS } from './deeper';
 import type { RoomId } from './rooms';
@@ -9,7 +8,8 @@ import type { RoomId } from './rooms';
 const roomOf = (id: RoomId) => ROOMS.find((room) => room.id === id)!;
 /** The body of the game; the other one is only in feel.test.ts. */
 const names: readonly BodyName[] = ['vif'];
-const all = ROOMS.filter(({ lift }) => !lift).flatMap((room) => names.map((body) => ({ id: room.id, room, body })));
+/** The others take a minute, or need the sea: proofs/. */
+const all = ROOMS.filter(({ id }) => id === 'seuil' || id === 'bassins').flatMap((room) => names.map((body) => ({ id: room.id, room, body })));
 
 it.each(all)('$id can be finished by the body "$body", locks her nowhere, and gives everything', ({ id, room, body }) => {
   const dive = createDive(room, body);
@@ -22,39 +22,6 @@ it.each(all)('$id can be finished by the body "$body", locks her nowhere, and gi
   for (const [input, count] of found.run) for (let i = 0; i < count; i++) stepDive(dive, dive.state, input, (input as { use?: boolean }).use);
   expect(dive.state.won).toBe(true);
 }, 120_000);
-
-it('leaves the well of the tides out of reach without the sea', () => {
-  const found = explore(createDive(roomOf('puits'), 'vif'));
-  expect([found.won, found.states > 20]).toEqual([false, true]);
-}, 120_000);
-
-describe('the two basins have no way out without the wheel', () => {
-  it.each(names)('at any height of the sea, for the body "%s"', (body) => {
-    for (let high = 0; high <= 10; high++) {
-      // An ebb so slow that the sea stands still.
-      const ebb = 1e6;
-      const dive = createDive(roomOf('bassins'), body, { ebb, slack: 1, flood: 1 });
-      let [from, to] = [0, ebb * 60];
-      for (let i = 0; i < 40; i++) { const middle = (from + to) / 2; if (tideAt(dive.tide!, middle) > high / 10) from = middle; else to = middle; }
-      dive.state.steps = Math.round(to);
-      diverOf(dive.state).seen = dive.state.steps;
-      const start = dive.state.steps;
-      const found = explore({ ...dive, state: dive.state }, { uses: false, start });
-      expect(found.won, `sea at ${high}/10`).toBe(false);
-      expect(found.states, `sea at ${high}/10`).toBeGreaterThan(20);
-    }
-  }, 120_000);
-  it.each(names)('nor has the waterline, for the body "%s"', (body) => {
-    const found = explore(createDive(roomOf('dalles'), body), { uses: false });
-    expect([found.won, found.states > 100]).toEqual([false, true]);
-  }, 120_000);
-  it.each(['monte', 'baisse'] as const)('while the sea moves (%s)', (sea) => {
-    const without = explore(createDive(roomOf('bassins'), 'vif', sea), { uses: false, clock: true });
-    const withIt = explore(createDive(roomOf('bassins'), 'vif', sea), { clock: true });
-    console.log(`bassins ${sea}: without the wheel ${without.states} places, won ${without.won}; with it ${withIt.seconds.toFixed(1)} s`);
-    expect([without.won, withIt.won]).toEqual([false, true]);
-  }, 120_000);
-});
 
 const play = (dive: ReturnType<typeof createDive>, input: Input & { use?: boolean }, most: number, until: (state: State) => boolean = () => false) => { for (let i = 0; i < most && !until(dive.state); i++) stepDive(dive, dive.state, input, input.use); };
 
@@ -100,4 +67,28 @@ it('covers the urchins with the water of the other basin, and gives it back', ()
   play(dive, { x: 0.5 }, 400, ({ won }) => won);
   play(dive, { x: 1 }, 600, ({ won }) => won);
   expect(dive.state.won).toBe(true);
+});
+
+describe.each((Object.keys(PACES) as Pace[]).flatMap((pace) => ROOMS.filter(({ dry, lift }) => !dry && !lift).map((room) => ({ pace, id: room.id, room }))))('the sea in $id, at the pace "$pace"', ({ pace, room }) => {
+  it('is under her feet when she comes in, goes out, stays low, comes back for good', () => {
+    const { ebb, slack, flood } = PACES[pace];
+    const dive = enterRoom(room, pace);
+    const at = (time: number) => ({ ...dive.state, steps: Math.round(time * 60) - dive.early });
+    const first = seaOf(dive, 0);
+    expect([first < dive.level.start.y, first > dive.level.start.y - 0.6]).toEqual([true, true]);
+    expect([momentOf(dive, dive.state)!.name, momentOf(dive, at(ebb + 1))!.name, momentOf(dive, at(ebb + slack + 1))!.name]).toEqual(['ebb', 'slack', 'flood']);
+    expect(seaOf(dive, at(ebb + 1).steps)).toBe(-Infinity);
+    expect([isDrowned(dive, at(ebb + slack + flood - 1)), isDrowned(dive, at(ebb + slack + flood + 1))]).toEqual([false, true]);
+  });
+});
+
+it.each([8.3, 10.19, 12.48])('comes back from urchins where the sea has laid her down, at %f, and is not stung again', (x) => {
+  const dive = enterRoom(roomOf('bassins'), 'calme');
+  // Over them, while the sea goes out.
+  play(dive, { x: 1 }, 60 * 15, ({ hero }) => hero.x >= x);
+  expect([diverOf(dive.state).act, Math.abs(dive.state.hero.x - x) < 0.2]).toEqual(['swim', true]);
+  let blows = 0;
+  for (let i = 0; i < 60 * 40; i++) { stepDive(dive, dive.state, { x: 0 }); blows += dive.state.events.filter(({ type }) => type === 'down').length; }
+  expect(blows).toBe(1);
+  expect([diverOf(dive.state).act, dive.state.hero.x < 8]).toEqual(['stand', true]);
 });

@@ -20,10 +20,10 @@ const RESTS = ['stand', 'hang', 'swim', 'low'];
 const PATIENCE = 'patience';
 interface Way { readonly from: Node; readonly by: Move | typeof PATIENCE; readonly took: number }
 /** A place that was reached, with the state of the first time; `left`: steps from there to the way out, and `next`, what to do for it. */
-export interface Node { readonly state: State; readonly parent: Node | null; readonly move: Move; readonly into: Way[]; left: number; next: Move | typeof PATIENCE | null }
+export interface Node { readonly state: State; /** That was given to the search. */ readonly given?: State; readonly parent: Node | null; readonly move: Move; readonly into: Way[]; left: number; next: Move | typeof PATIENCE | null }
 
 export interface Found {
-  readonly won: boolean; readonly seconds: number; readonly run: Move; readonly reached: ReadonlySet<number>; readonly locked: readonly string[]; readonly states: number; readonly hurts: ReadonlySet<string>;
+  readonly won: boolean; readonly seconds: number; readonly run: Move; /** The one of `starts` where `run` begins. */ readonly origin: State | null; readonly reached: ReadonlySet<number>; readonly locked: readonly string[]; readonly states: number; readonly hurts: ReadonlySet<string>;
   /** All the places, and those that she reached at `until`, where the search has stopped. */
   readonly nodes: ReadonlyMap<string, Node>; readonly passed: readonly State[];
   /** Plays on from this very state, in this dive, first by the ways that were found, then by a search of its own: the steps to the way out, Infinity when she does not get there. */
@@ -34,6 +34,46 @@ export interface Found {
    * play the rest.
    */
   prove(dive: Dive, play?: (state: State) => number, share?: readonly [number: number, of: number]): { readonly lost: readonly string[]; readonly longest: number; readonly played: number };
+}
+
+/** All the gestures that lead to a place, and the state where they begin. */
+export function wayTo(last: Node | null): readonly [Move, State | null] {
+  const run: Move[number][] = [];
+  let origin: State | null = null;
+  for (let node = last; node; node = node.parent) { run.unshift(...node.move); origin = node.given ?? null; }
+  return [run, origin];
+}
+/** `r12 Rj1 n30`: to the right with care for 12 steps, one step of a jump at a run to the right, nothing for 30. L and l: to the left; u, d: up and down; x: the wheel. */
+export function written(run: Move): string {
+  const all: [string, number][] = [];
+  for (const [{ x, jump, up, down, use }, count] of run) {
+    const word = (x > 0.6 ? 'R' : x > 0 ? 'r' : x < -0.6 ? 'L' : x < 0 ? 'l' : 'n') + (jump ? 'j' : '') + (up ? 'u' : '') + (down ? 'd' : '') + (use ? 'x' : '');
+    if (count && all.at(-1)?.[0] === word) all.at(-1)![1] += count;
+    else if (count) all.push([word, count]);
+  }
+  return all.map(([word, count]) => word + count).join(' ');
+}
+const PULLS: Readonly<Record<string, number>> = { R: 1, r: 0.5, n: 0, l: -0.5, L: -1 };
+export const readWay = (text: string): Move => text.split(' ').map((one) => {
+  const [, word, count] = /^([RrLln][judx]*)(\d+)$/.exec(one)!;
+  return [{ x: PULLS[word[0]], jump: word.includes('j'), up: word.includes('u'), down: word.includes('d'), use: word.includes('x') }, Number(count)] as const;
+});
+/** Plays a written way in a new round of a room: the steps to the way out, or Infinity. */
+export function follow(dive: Dive, way: string): number {
+  for (const [input, count] of readWay(way)) for (let i = 0; i < count; i++) { stepDive(dive, dive.state, input, input.use); if (dive.state.won) return dive.state.steps; }
+  return Infinity;
+}
+/** The places where a blow brings her back, among all those that were reached, where she is hurt again without having done anything, during `steps` steps. */
+export function unsafe(dive: Dive, nodes: ReadonlyMap<string, Node>, steps: number): string[] {
+  const places = new Map<string, State>();
+  for (const { state } of nodes.values()) { const { safeX, safeY } = diverOf(state); places.set([Math.round(safeX * 10), safeY].join(), state); }
+  return [...places].filter(([, from]) => {
+    const state = copyState(from);
+    const diver = diverOf(state);
+    Object.assign(diver, { x: diver.safeX, y: diver.safeY, vx: 0, vy: 0, h: dive.weight.tall, peak: diver.safeY, slab: -1, broken: 0, act: 'stand', since: 0, ground: true, rider: -1, mode: 'free' });
+    for (let i = 0; i < steps && !state.won; i++) { stepDive(dive, state, WAIT); if (state.events.some(({ type }) => type === 'down')) return true; }
+    return false;
+  }).map(([place]) => place);
 }
 
 /**
@@ -69,7 +109,7 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
     return done;
   };
   const add = (key: string, node: Node) => { nodes.set(key, node); if (!node.state.won && node.state.steps < until) (queue[node.state.steps - start] ??= []).push(node); };
-  for (const state of starts) if (!nodes.has(keyOf(state))) add(keyOf(state), { state: copyState(state), parent: null, move: [], into: [], left: Infinity, next: null });
+  for (const state of starts) if (!nodes.has(keyOf(state))) add(keyOf(state), { state: copyState(state), given: state, parent: null, move: [], into: [], left: Infinity, next: null });
   let best: Node | null = null;
   for (let at = 0; at < queue.length && !(clock && isDrowned(dive, { ...dive.state, steps: at + start })); at++) for (const node of queue[at] ?? []) for (const by of all) {
     const move = gesture(by, node.state);
@@ -89,8 +129,7 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
   const back: Node[][] = [[]];
   for (const node of nodes.values()) if (node.state.won || node.state.steps >= until) { node.left = 0; back[0].push(node); }
   for (let left = 0; left < back.length; left++) for (const node of back[left] ?? []) if (node.left === left) for (const { from, by, took } of node.into) if (left + took < from.left) { from.left = left + took; from.next = by; (back[from.left] ??= []).push(from); }
-  const run: (readonly [Input, number])[] = [];
-  for (let node = best; node; node = node.parent) run.unshift(...node.move);
+  const [run, origin] = wayTo(best);
   const replay = (where: Dive, from: State): number => {
     const state = copyState(from);
     const seen = new Set<string>();
@@ -120,10 +159,12 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
         open.push({ state: then, far: then.steps - state.steps + 3 * Math.min(nodes.get(after)?.left ?? Infinity, 6000) });
       }
     }
-    return Infinity;
+    // Still nothing: all that can be done from this very state, without a choice.
+    const whole = explore(where, { clock, every, settles, starts: [from], start: from.steps, most });
+    return whole.won ? Math.round(whole.seconds * 60) - from.steps : Infinity;
   };
   return {
-    won: !!best, seconds: (best?.state.steps ?? 0) / 60, run, reached, hurts, states: nodes.size, nodes,
+    won: !!best, seconds: (best?.state.steps ?? 0) / 60, run, origin, reached, hurts, states: nodes.size, nodes,
     passed: [...nodes.values()].filter(({ state }) => !state.won && state.steps >= until).map(({ state }) => state),
     locked: [...nodes.entries()].filter(([, node]) => node.left === Infinity).map(([key]) => key),
     replay,
