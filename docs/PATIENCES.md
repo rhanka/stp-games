@@ -21,7 +21,7 @@ The engine of the family is in `src/patience/`. Three games use it: `pyramide-de
 1. `rules.ts`: `deal`, `takes`, `accepts`, `isWon`, and what the search needs, `estimate` and `key`. No DOM and no GL.
 2. `index.ts`: the place of each pile, with a `mark` that says what it is for while it is empty, and the seeds of three levels. The way from each seed to the next is written in base 36. `testing/measure.ts` gives the numbers of a deal.
 3. `view.ts` and `view3d.ts`: the place around the cards. `look` has the colours of the cloth, of its lines and of the back of the cards, with `ground2d`; `setting` has the light,
-   what never moves (`still`), what moves a little (`moving`) and what is written over the scene (`over`). Each patience has a place of its own, and one thing that lives there.
+   what never moves (`still`), what moves a little (`moving`) and what is written over the scene (`over`, in every look). Each patience has a place of its own, and one thing that lives there.
 4. `texts.ts`, `box.ts`, `look.ts`, `checks.json`, and `play.e2e.ts` with `hintedRound`.
 5. `index.test.ts` with `checkPatience`, then the name of the game in `src/shell/gameWords.test.ts`, `src/shell/reading3d.test.ts` and `e2e/hands.unit.ts`.
 
