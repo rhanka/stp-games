@@ -66,7 +66,7 @@ const DISTANT = 3.5;
 const LOAD = 33_000;
 
 /** Triangles of the things of one row, above which a slow device draws them plain on a full screen. */
-export const CROWDED = 620;
+export const CROWDED = 700;
 
 const BOTTOM = -0.6;
 /** Milestones stand beside the first column, above the carts, and lean back to face the camera. */
@@ -118,7 +118,7 @@ export interface Built {
   model: Model;
   /** The big pixels, when it flies: it turns over, and shows the cubes that nobody sees on the ground. */
   toy: Model | null;
-  /** For a crowded row of a full screen on a slow device: without its small spots. What is an obstacle keeps them all: they can be what one reads. */
+  /** For a crowded row of a full screen on a slow device: without its small spots. An obstacle keeps them all: they can be what one reads. A hedge or a fence is known by its shape. */
   plain: Model | null;
   /** For the far rows, then for all of them under a flight. */
   lean: Model;
@@ -191,7 +191,7 @@ function buildThings(data: WorldData, look: Look, full: boolean): Things {
     far: data.far.map((prop) => make(prop)),
     spring: make(data.spring),
     traps: Object.fromEntries(Object.entries(data.traps).map(([kind, prop]) => [kind, make(prop, 'all', false, false)])),
-    wall: data.wall ? make(data.wall, 'front', false, false) : null,
+    wall: data.wall ? make(data.wall) : null,
     lantern: make(LANTERN),
   };
   const { blocks, decor, sides, behind, far, spring, traps, wall, lantern } = things;

@@ -14,7 +14,7 @@ import { COLUMNS, createWorld, type Direction, ensureRows, type Lane, type Meado
 import { createStage, HEIGHTS, LAMP } from './stage';
 import { module } from './testing';
 import { fr } from './texts';
-import { isThick, OFF } from './traps';
+import { isThick, isWalled, OFF } from './traps';
 import { createView3D, CROWDED } from './view3d';
 import { WORLDS } from './worlds';
 
@@ -375,17 +375,20 @@ describe('the lively pace on the whole screen of a slow phone', () => {
       for (const { world } of [low, high]) ensureRows(world, 240);
       low.world.rows.forEach((row, index) => {
         if (index < 5 || index > 200 || row.kind === 'meadow' || !row.trap) return;
+        const { trap } = row;
+        // Between the hedges, which get simpler: only what stands in the way through.
+        const isHedge = (x: number) => (isWalled(trap) || trap.kind === 'gates') && !trap.cells.some(({ column }) => Math.abs(x - column) < 0.5);
         const [plain, whole] = [low, high].map(({ world, view, draw, level }) => {
           world.hog.row = index - 1;
           world.hog.x = 4;
           for (let i = 0; i < 40; i++) view.follow(0.1);
           return draw(EVERYTHING, level).shapes('box')
-            .filter(({ position: [x, y, z] }) => Math.abs(z + index) < 0.45 && x > -0.5 && x < COLUMNS - 0.5 && y > (row.trap!.kind === 'leaps' ? 0.45 : HEIGHTS[row.kind] + 0.06)).map(nameOf).sort();
+            .filter(({ position: [x, y, z] }) => Math.abs(z + index) < 0.45 && x > -0.5 && x < COLUMNS - 0.5 && !isHedge(x) && y > (trap.kind === 'leaps' ? 0.45 : HEIGHTS[row.kind] + 0.06)).map(nameOf).sort();
         });
         // The carts are simpler there, but not what one has to read.
         if (low.view.weigh(index, 0) <= CROWDED || row.items.some(({ cargo }) => cargo)) return;
         seen++;
-        expect(plain, `draw ${seed}, row ${index}, ${row.trap.kind}`).toEqual(whole);
+        expect(plain, `draw ${seed}, row ${index}, ${trap.kind}`).toEqual(whole);
       });
     }
     if (data.wall) expect(seen).toBeGreaterThan(0);
