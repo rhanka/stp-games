@@ -289,7 +289,6 @@ describe.each(NAMES)('%s', (name) => {
         }
         expect(ways.length, id).toBeGreaterThan(4);
         // It neither stops nor leaps forward: the height that it loses goes into its way down.
-        console.info(`fall: ${name} ${id} from ${speed}: ${Math.max(...ways.map(({ forward }) => Math.abs(forward / ways[0].forward - 1))).toFixed(3)} of its speed forward, ${ways.map(({ forward }) => forward.toFixed(1)).join(' ')}`);
         for (const { forward } of ways) expect(Math.abs(forward / ways[0].forward - 1), `${id} ${JSON.stringify(ways)}`).toBeLessThan(0.35);
         ways.slice(1).forEach(({ down }, n) => expect(down, `${id} ${JSON.stringify(ways)}`).toBeGreaterThan(ways[n].down));
       }
