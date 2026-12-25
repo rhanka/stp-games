@@ -183,6 +183,9 @@ speed, whole from 24 units per second; a bumper strikes back, so it is never sof
 without what a push of the table has given. A ball that trembles in one place is heard three times, then
 no more until it has moved.
 
+**A ball never slides on nothing.** The way of a wire or of the lock stays over `LIP` = 0.88 until its drawing ends. The rest, 1.4 units to the floor, has the shape of a fall: the ball keeps its speed forward and comes
+down faster and faster. A ball on the floor, 0.72 high, passes under the end.
+
 **What is behind stays behind.** Three rules hold on every table. `testing/order.test.ts` holds the first two against what is drawn, on every rail and at every step, and the third against its formula: how it looks is seen in a browser only.
 - The shadow of the ball lies on the first thing under it (`drawShadow`). Planks, glass and a hull keep it; `open` of a scene names the rails of open wire, under which it falls on the next rail or on the floor. It is as wide as the room that it has there, so that it passes the edge of a rail, a cap or a hill through nothing, without a leap.
 - A light comes at most `CLEAR` = 0.5 in front of its source, to clear its own lamp: what stands further in front hides it. Over the table it fades before the floor cuts it. The edge of a thing in front of a light is as sharp as the thing.

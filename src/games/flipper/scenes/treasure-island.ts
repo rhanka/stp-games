@@ -10,7 +10,7 @@ import type { Mesh } from '../../../gl3d/shapes';
 import type { Vec3 } from '../../../gl3d/types';
 import { model, plainWalls } from '../cabinet';
 import {
-  across, arcOf, between, blend, type Cut, cutOf, dice, dim, field, hex, lerp, Painter, palm, type Pen, plankRamp, RAD, rocks, sideAt, times, TURN, VEILS,
+  across, arcOf, between, blend, type Cut, cutOf, dice, dim, field, hex, lerp, LIP, Painter, palm, type Pen, plankRamp, RAD, rocks, sideAt, times, TURN, VEILS,
 } from '../kit';
 import { arch, left, since, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
@@ -289,8 +289,6 @@ const CAVE = { x: 1.72, z: HILL.z + 1.18 } as const;
 const RODS = [[0.2, 0], [0.43, 0.44]] as const;
 /** The turn around the palms, by the points of the way: half of the hoops there. */
 const HILL_TURN = [12, 60] as const;
-/** The way is lower than this only after the rods, where it has the shape of a fall. */
-const LIP = 0.88;
 /** Half of a hoop, from the upper rod to under the lower ones. */
 const HOOP = [[0.47, 0.44], [0.44, 0.17], [0.28, -0.04], [0, -0.09]] as const;
 /**

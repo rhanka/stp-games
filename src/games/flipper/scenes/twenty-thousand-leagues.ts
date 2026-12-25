@@ -9,7 +9,7 @@ import { soup } from '../../../gl3d/surfaces';
 import type { Mesh } from '../../../gl3d/shapes';
 import type { Vec3 } from '../../../gl3d/types';
 import { model, plainWalls } from '../cabinet';
-import { across, arcOf, between, BEADS, blend, cutOf, dice, dim, field, hex, lerp, moodsOf, Painter, type Pen, RAD, rocks, sideAt, skyOf, times, TURN } from '../kit';
+import { across, arcOf, between, BEADS, blend, cutOf, dice, dim, field, hex, lerp, LIP, moodsOf, Painter, type Pen, RAD, rocks, sideAt, skyOf, times, TURN } from '../kit';
 import { arch, left, since, smooth, squash, tilt, tremble } from '../motion';
 import { curve, type World } from '../physics';
 import type { Place } from '../tables/types';
@@ -524,7 +524,7 @@ export function twentyThousandLeagues(world: World): Scenery {
   const [x0, z0] = byId.plates.def.at!;
   const hump = { x: x0, z: z0 };
   const jellies = JELLIES.map(([id, color]) => ({ id, x: byId[id].def.at![0], z: byId[id].def.at![1], show: model(id, jelly(color)) }));
-  const tube = curve(byId.lock.def.path!, 0.24).filter(([, y]) => y > 0.86);
+  const tube = curve(byId.lock.def.path!, 0.24).filter(([, y]) => y > LIP);
   // Drawn as rocks.
   const [, clamRocks] = world.table.walls!.map(({ p }) => p);
   /** The glass of the lock and the light of the surface, made at the first frame that needs them: without the lights of the scene, then with them. */

@@ -108,7 +108,7 @@ function plainParts({ parts }: World, { parts: drawn, colors }: Scenery): ((r: R
       r.box(0, 0, 0, 0.8, 0.5, 0.03, brass);
     };
     if (kind === 'rail') {
-      const rail = model(id, (w) => (def.solid ? plankRamp(w, curve(def.path!, 0.3), def.wide ?? 1, wood, colors.rope, 1, def.mouth && Math.hypot(def.mouth[0][0] - def.mouth[1][0], def.mouth[0][1] - def.mouth[1][1])) : wireRail(w, def.path!, brass, [0.5])));
+      const rail = model(id, (w) => (def.solid ? plankRamp(w, curve(def.path!, 0.3), def.wide ?? 1, wood, colors.rope, 1, def.mouth && Math.hypot(def.mouth[0][0] - def.mouth[1][0], def.mouth[0][1] - def.mouth[1][1])) : wireRail(w, def.path!, brass, [0.5], undefined, 0.6)));
       return (r, view) => {
         if (view.on(id) && !def.ride) rail(r);
       };

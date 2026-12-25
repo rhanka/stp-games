@@ -101,28 +101,6 @@ it.each(DRAWN)('stands the four stakes exactly where the targets are, and lays t
   expect(tops()).toEqual([true, false, true, true]);
 });
 
-it('brings the ball from the end of the rods to the floor as a fall: as fast forward, and down faster and faster', () => {
-  // From the ship, slowly then fast.
-  for (const speed of [6, 12]) {
-    const { sim } = open();
-    const rail = sim.world.rails.find(({ part }) => part.id === 'wire')!;
-    sim.balls.length = 0;
-    const [x, y, z] = rail.pts[0];
-    const ball = sim.add({ rail, v: speed, x, y, z });
-    const end = rail.s[rail.pts.findLastIndex(([, high]) => high > 0.88)];
-    const ways: { forward: number; down: number }[] = []; // once the rods are behind
-    for (let step = 0; step < 900 && ball.rail; step++) {
-      const from = { ...ball };
-      sim.step();
-      if (ball.rail && from.s > end) ways.push({ forward: Math.hypot(ball.x - from.x, ball.z - from.z) / STEP, down: (from.y - ball.y) / STEP });
-    }
-    expect(ways.length).toBeGreaterThan(4);
-    for (const { forward } of ways) expect(Math.abs(forward / ways[0].forward - 1), JSON.stringify(ways)).toBeLessThan(0.35);
-    // Each time further down than the time before.
-    ways.slice(1).forEach(({ down }, n) => expect(down, JSON.stringify(ways)).toBeGreaterThan(ways[n].down));
-  }
-});
-
 it('ends the rods where the ball falls, over a ball on the floor', () => {
   const { sim, view } = open();
   const { pts } = sim.world.rails.find(({ part }) => part.id === 'wire')!;

@@ -10,7 +10,7 @@ import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage
 import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { STEP } from '../../core/loop';
 import { createMachine, keepOut, porthole } from './cabinet';
-import { BALLS, BEADS, type Cut, cutOf, dim, hex, Pen, RAD, VEILS } from './kit';
+import { BALLS, BEADS, type Cut, cutOf, dim, hex, LIP, Pen, RAD, VEILS } from './kit';
 import { arrowAt, createLamps } from './lamps';
 import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
 import type { Ball, Rail, World } from './physics';
@@ -59,8 +59,6 @@ const LEAP = 2;
 
 const SIDES = [-1, 1] as const;
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
-/** The height where the glass of a lock ends: from there the ball is in the open. */
-const GLASS_END = 0.86;
 
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; color: Color }
 
@@ -269,9 +267,9 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   }
   /** The rails whose way passes no light: planks, glass, a hull. */
   const closed = world.rails.filter(({ part: { id } }) => !scene.open?.includes(id));
-  /** Of a ball on a rail: 1 when nothing is around it any more, on open wire or after the end of a glass, and 0 when all of its shadow stays inside. */
+  /** Of a ball on a rail: 1 when nothing is around it any more, on open wire or after `LIP`, the end of a glass, and 0 when all of its shadow stays inside. */
   const free = (rail: Rail, s: number, foot: number) =>
-    !closed.includes(rail) ? 1 : rail.part.def.solid || rail.ride || rail.to || s < rail.crest ? 0 : clamp((GLASS_END - foot) / 0.2);
+    !closed.includes(rail) ? 1 : rail.part.def.solid || rail.ride || rail.to || s < rail.crest ? 0 : clamp((LIP - foot) / 0.2);
   /**
    * The shadow of a ball lies on the first thing under it, and never on the floor through a roof. A small one says where the ball touches what carries
    * it; a larger one along the light says how high the ball is. It is no wider than the room that it has, on a rail or beside it, so that it goes from
