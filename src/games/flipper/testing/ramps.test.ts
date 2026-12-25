@@ -1,8 +1,6 @@
 /** Under the ramps of every table, drawn or not: what stops the ball is what is seen, in both views, and nothing holds it there. */
 import { describe, expect, it } from 'vitest';
 import { createRecordingRenderer } from '../../../core/testing';
-import { INSTANCE_FLOATS } from '../../../gl3d/scene';
-import { BALLS, RINGS } from '../kit';
 import { compile, createSim, distance, GATE, type Rail, type World } from '../physics';
 import { createRound } from '../rules';
 import { TABLE_NAMES, TABLES } from '../tables';
@@ -112,11 +110,11 @@ describe.each(TABLE_NAMES)('%s', (name) => {
     }
   });
 
-  it('fills the ramp of the flat view where no ball goes, and leaves it clear where one does', () => {
+  it('fills the ramp of the flat view: a ball under it is not seen', () => {
     const r = createRecordingRenderer({ width: 360, height: 592 });
     flatView(createRound(world, 1)).render(r, null);
-    /** The pieces of ribbon: shapes of four corners that let something through. */
-    const pieces = r.calls.flatMap(({ method, args }) => (method === 'poly' && args[0].length === 8 && (args[1][3] ?? 1) < 1 ? [args] : [])) as [readonly number[], readonly number[]][];
+    /** The pieces of ribbon: shapes of four corners. */
+    const pieces = r.calls.flatMap(({ method, args }) => (method === 'poly' && args[0].length === 8 ? [args] : [])) as [readonly number[], readonly number[]][];
     const hides = (x: number, z: number) => {
       const [px, pz] = [ORIGIN.x + UNIT * x, ORIGIN.y + UNIT * z];
       let clear = 1;
@@ -134,62 +132,7 @@ describe.each(TABLE_NAMES)('%s', (name) => {
       const last = 2 * sides[0].length - 2;
       for (let i = 1; i < pts.length && pts[i][1] < 1.4; i++) {
         if (i === last) continue; // the edge itself
-        const hidden = hides(pts[i][0], pts[i][2]);
-        if (i < last) expect(hidden, `${i} of ${last}`).toBeGreaterThan(0.8);
-        else if (i % 2) expect(hidden, `${i} of ${last}`).toBeCloseTo(0.5, 5); // the others are on the seam of two pieces
-      }
-    }
-  });
-
-  it.each(DRAWN)('shows where a ball is under its ramp with two thin rings, never with a second ball: %s', (level) => {
-    for (const rail of ramps) {
-      const round = createRound(world, 1);
-      const view = solidView(round);
-      const scene = openScene(level);
-      /** Where the shapes of this kind are, with their colour and strength. */
-      const shown = (put: () => void, of: typeof BALLS | typeof RINGS) => {
-        round.sim.balls.length = 0;
-        put();
-        view.before();
-        scene.reset();
-        view.render(scene, null);
-        return scene.batches.flatMap(({ mesh, data, count }) => (of.some((one) => one === mesh)
-          ? Array.from({ length: count }, (_, i) => data.slice(i * INSTANCE_FLOATS, (i + 1) * INSTANCE_FLOATS)) : []));
-      };
-      const { x, z } = climbOf(rail).find(({ y }) => y > 0.95)!;
-      const puts = {
-        under: () => void round.sim.add({ x, z }),
-        on: () => void Object.assign(round.sim.add({ x, z }), { rail, i: 20, s: rail.s[20], y: rail.pts[20][1], x: rail.pts[20][0], z: rail.pts[20][2] }),
-        near: () => void round.sim.add({ x: 0, z: 17.5 }),
-      };
-      for (const [where, put] of Object.entries(puts)) {
-        expect(shown(put, BALLS), where).toHaveLength(1);
-        const rings = shown(put, RINGS);
-        expect(rings, where).toHaveLength(where === 'near' ? 0 : 2); // nothing hides it near the flippers
-        for (const one of rings) expect(one[19]).toBeGreaterThan(0.9);
-        if (!rings.length) continue;
-        // A light one and a dark one: on snow as on night, one of the two shows.
-        const [light, dark] = rings.map((one) => [...one.slice(16, 20)]);
-        expect(Math.min(...light.slice(0, 3))).toBeGreaterThan(0.9);
-        expect(Math.max(...dark.slice(0, 3))).toBeLessThan(0.2);
-        // Around the ball on the screen, as the camera sees it.
-        const { view: eye, projection } = scene.camera!.views[0];
-        const seen = (m: Float32Array) => {
-          const at = [m[3], m[7], m[11], 1];
-          const e = [0, 1, 2, 3].map((row) => at.reduce((sum, n, k) => sum + eye[k * 4 + row] * n, 0));
-          const c = [0, 1, 2, 3].map((row) => e.reduce((sum, n, k) => sum + projection[k * 4 + row] * n, 0));
-          return [(c[0] / c[3]) * 180, (c[1] / c[3]) * 296, c[3]]; // the last one: its distance, as the projection divides by it
-        };
-        const [ball] = shown(put, BALLS);
-        const [bx, by] = seen(ball);
-        for (const one of rings) {
-          const [rx, ry] = seen(one);
-          expect(Math.hypot(rx - bx, ry - by), `${where}: px between the ball and its rings`).toBeLessThan(1);
-          // Its inner edge, brought back to the distance of the ball, is outside the ball.
-          const width = (m: Float32Array) => Math.hypot(m[0], m[4], m[8]) / seen(m)[2];
-          expect(width(ball)).toBeGreaterThan(0);
-          expect(0.86 * width(one), `${where}: a ring covers the edge of the ball`).toBeGreaterThanOrEqual(width(ball));
-        }
+        expect(hides(pts[i][0], pts[i][2]), `${i} of ${last}`).toBe(1);
       }
     }
   });

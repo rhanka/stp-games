@@ -79,8 +79,6 @@ export const BALLS = [globe(28, 18), globe(17, 12), globe(16, 8)] as const;
 /** Those that wait their turn, up to four, and other small round things: one mesh, so one call for all of them. */
 export const BEADS = [globe(18, 10), globe(14, 8), globe(10, 6)] as const;
 
-/** A thin ring of radius 1, that looks up: where a ball is, behind something. Not quite flat: a mesh without height is not drawn. */
-export const RINGS = [36, 28, 20].map((sides) => lathe([[1, 0], [0.93, 0.02], [0.86, 0]], sides));
 
 /** Draws with the paint that was chosen last, whatever the group: `use` then shapes. */
 export class Pen {
@@ -413,7 +411,7 @@ export function sling(w: Pen, side: number, rope: Color, top: Color, line: Color
 export function shoulders(w: Pen, body: Material, wood: Color, brass: Color, height = 0.44) {
   const line = LOWER.guide;
   const [ex, ez] = line.at(-1)!;
-  const outline: Place[] = [...line, [ex - 0.2, ez + 0.3], [ex - 0.2, 19.8], [-5, 19]];
+  const outline: Place[] = [...line, [ex - 0.2, ez + 0.3], [ex - 0.2, 19.2], [-5, 19]]; // no further: a lost ball rolls there
   for (const m of [(place: Place) => place, mirror]) {
     w.use(body, wood, 1);
     w.slab(outline.map(m), height / 2, height, 0.04);
@@ -422,26 +420,28 @@ export function shoulders(w: Pen, body: Material, wood: Color, brass: Color, hei
   }
 }
 
-/** The near end: two sloping plates, the groove of the balls in reserve on the left, the porthole of the story on the right. */
+/** The top of the plate at the near end. A lost ball, 0.72 high, rolls under it. */
+export const PLATE = 0.9;
+/** The near end: a plate with two sloping sides, the groove of the balls in reserve on the left, the porthole of the story on the right. */
 export function apron(w: Pen, body: Material, wood: Color, plateColor: Color, brass: Color, enamel: Color) {
   for (const m of [(place: Place) => place, mirror]) {
-    const outline = ([[-5, 19], [-1.55, 20.7], [-1.55, 21.5], [-5, 21.5]] as const).map(m);
+    const outline = ([[-5, 19], [-1.55, 20.7], [-1.55, 21.7], [-5, 21.7]] as const).map(m); // into the frame
     w.use(body, plateColor, 3);
-    w.slab(outline, 0.52, 0.12, 0.03);
+    w.slab(outline, PLATE - 0.05, 0.1, 0.03);
     w.use('brass', brass, 1);
-    w.rod([outline[0][0], 0.6, outline[0][1] + 0.12], [outline[1][0], 0.6, outline[1][1] + 0.12], 0.03);
+    w.rod([outline[0][0], PLATE, outline[0][1] + 0.12], [outline[1][0], PLATE, outline[1][1] + 0.12], 0.03);
   }
   w.use(body, wood, 2);
-  w.box(AXIS, 0.28, 21.3, 2.4, 0.56, 0.4);
+  w.slab([[-1.55, 20.7], [2 * AXIS + 1.55, 20.7], [2 * AXIS + 1.55, 21.7], [-1.55, 21.7]], PLATE - 0.05, 0.1, 0.03);
   w.use('brass', brass, 4);
-  w.rod([-4.55, 0.6, 20.62], [-2.75, 0.6, 20.95], 0.2, 10);
+  w.rod([-4.55, PLATE, 20.62], [-2.75, PLATE, 20.95], 0.2, 10);
   w.use('matte', hex('20130d'), 1);
-  w.rod([-4.5, 0.68, 20.6], [-2.8, 0.68, 20.93], 0.155, 10);
+  w.rod([-4.5, PLATE + 0.08, 20.6], [-2.8, PLATE + 0.08, 20.93], 0.155, 10);
   const [x, z] = PORTHOLE;
   w.use('brass', brass, 5);
-  w.lathe(x, 0.58, z, [[0.72, 0], [0.72, 0.05], [0.66, 0.1], [0.56, 0.1], [0.55, 0.03], [0.5, 0.03]], 30);
+  w.lathe(x, PLATE - 0.02, z, [[0.72, 0], [0.72, 0.05], [0.66, 0.1], [0.56, 0.1], [0.55, 0.03], [0.5, 0.03]], 30);
   w.use('enamel', enamel, 2);
-  w.cylinder(x, 0.595, z, 0.56, 0.02);
+  w.cylinder(x, PLATE - 0.005, z, 0.56, 0.02);
 }
 export const PORTHOLE: Place = [2.9, 20.62];
 

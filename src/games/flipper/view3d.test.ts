@@ -3,13 +3,13 @@ import { darkTestTheme, STEP, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
 import { moodOf, shade } from '../../gl3d/moods';
 import { RecordingRenderer3D } from '../../gl3d/testing';
-import { hex, RINGS } from './kit';
-import { ARC, compile, DISC, GATE, SEG, type Solid } from './physics';
+import { INSTANCE_FLOATS } from '../../gl3d/scene';
+import { BALLS, hex } from './kit';
+import { ARC, compile, DISC, distance, GATE, SEG, type Solid } from './physics';
 import { createRound } from './rules';
 import { TABLE_NAMES, TABLES, type TableName } from './tables';
 import { apart, drawn, DRAWN, loose, onFloor, openScene } from './testing/space';
 import { solidView } from './testing/parts';
-import { screenOf } from './testing/screen';
 import { tell } from './testing/story';
 
 const open = (name: TableName = 'treasure-island', seed = 3) => {
@@ -129,17 +129,16 @@ it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as 
     const r = record(view, screens[updates++ % screens.length]);
     const { triangles, still, drawCalls } = r.stats();
     // Every picture counts them, the worst one too: nothing is added by hand.
-    const { discs, bubbles, sparks, balls, rings, lamps } = loose(r);
+    const { discs, bubbles, sparks, balls, lamps } = loose(r);
     if (since >= 8) expect([sparks, bubbles || discs]).toEqual([40, bubbles ? 16 : 8]);
-    seen.balls = Math.max(seen.balls, balls + rings);
+    seen.balls = Math.max(seen.balls, balls);
     seen.lamps = Math.max(seen.lamps, lamps);
     worst.triangles = Math.max(worst.triangles, triangles);
     worst.outside = Math.max(worst.outside, triangles - still);
     worst.drawCalls = Math.max(worst.drawCalls, drawCalls);
     steps.add(told ? 'told' : String(step));
   }, 'calm', last);
-  // Each ball has its rings, or its picture under planks: two of them, and a third one in the train or under the ram. Where no ramp leaves the floor, the second one rolls down there too.
-  expect(seen.balls).toBeGreaterThanOrEqual(name === 'eighty-days' || name === 'odyssey' ? 6 : name === 'earth-to-moon' ? 3 : 4);
+  expect(seen.balls).toBeGreaterThanOrEqual(name === 'eighty-days' || name === 'odyssey' ? 3 : 2);
   expect(seen.lamps).toBeGreaterThanOrEqual(8);
   expect([...steps]).toEqual(['0', '1', '2', '3', 'told']);
   expect(worst.drawCalls).toBeLessThanOrEqual(40);
@@ -147,34 +146,63 @@ it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as 
   expect(worst.outside).toBeLessThanOrEqual(moving);
 });
 
-it.each(TABLE_NAMES)('draws no ring around a ball on a flipper, at rest or held up, on a phone in both directions and on a large screen: %s', (name) => {
-  for (const level of ['calm', 'classic', 'quick'] as const) for (const [width, height] of [[360, 640], [740, 360], [1280, 800]]) {
-    const round = createRound(compile(TABLES[name], level), 3);
-    const { sim } = round;
-    const view = solidView(round);
-    const scene = openScene();
-    scene.free = screenOf(width, height).free;
-    const rings = () => {
+it.each(TABLE_NAMES)('draws a ball once, at its place, and nothing nearer to the eye that would show where it is: %s', (name) => {
+  for (const level of DRAWN) {
+    const { view, sim } = open(name);
+    const scene = openScene(level);
+    /** What is drawn outside the models, one text for each thing. */
+    const things = () => {
       view.before();
       scene.reset();
       view.render(scene, null);
-      return scene.batches.reduce((sum, { mesh, count }) => sum + (RINGS.some((one) => one === mesh) ? count : 0), 0);
+      return scene.batches.flatMap(({ model, shape, mesh, data, count }) => (model ? [] : Array.from({ length: count }, (_, i) => ({ shape, ball: BALLS.some((one) => one === mesh), at: [...data.slice(i * INSTANCE_FLOATS, (i + 1) * INSTANCE_FLOATS)] }))));
     };
-    for (const up of [false, true]) {
-      for (const side of [-1, 1] as const) sim.hold(side, up);
+    sim.balls.length = 0;
+    const without = new Set(things().map(({ at }) => at.join()));
+    const rail = sim.world.rails.find(({ part }) => !part.def.ride)!;
+    const middle = rail.pts.length >> 1;
+    for (const put of [{ x: 0, z: 4 }, { x: 1.8, z: 5 }, { x: -4.5, z: 6.4 }, { x: 0, z: 17.5 }, null]) {
       sim.balls.length = 0;
-      for (let i = 0; i < 40; i++) sim.step();
-      for (const f of sim.flippers.filter(({ floor, z }) => !floor && z > 17)) for (const where of [0.05, 0.5, 1]) {
-        const [away, over] = [f.base + (f.tip - f.base) * where + 0.36, f.ux > 0 ? 1 : -1];
-        sim.balls.length = 0;
-        sim.add({ x: f.x + f.ux * f.len * where + f.uz * over * away, z: f.z + f.uz * f.len * where - f.ux * over * away });
-        expect(rings(), `${level} ${width}x${height}, ${up ? 'up' : 'at rest'}, at ${where}`).toBe(0);
+      const ball = sim.add(put ?? {});
+      if (!put) Object.assign(ball, { rail, i: middle, s: rail.s[middle], x: rail.pts[middle][0], y: rail.pts[middle][1], z: rail.pts[middle][2] });
+      const more = things().filter(({ at }) => !without.has(at.join()));
+      const drawnAt = more.filter((one) => one.ball).map(({ at }) => Math.hypot(at[3] - ball.x, at[7] - ball.y - ball.r, at[11] - ball.z));
+      expect(drawnAt.length).toBe(1);
+      expect(drawnAt[0]).toBeLessThan(0.02);
+      // The rest is its shadow and its light: discs that lie flat, no higher than the ball.
+      for (const { shape, ball: itself, at } of more) {
+        if (itself) continue;
+        expect(shape).toBe('shadow');
+        expect(at[23], 'turned to the eye, a halo comes nearer to it').toBeLessThan(2);
+        expect(at[7]).toBeLessThan(ball.y + 1.2);
       }
     }
-    // The same count sees those of a ball that can be hidden.
+  }
+});
+
+it.each(TABLE_NAMES)('takes a lost ball under the plate of the near end, and never through it: %s', (name) => {
+  for (const level of DRAWN) {
+    const { view, sim } = open(name);
     sim.balls.length = 0;
-    sim.add({ x: 0, z: 4 });
-    expect(rings()).toBe(2);
+    const near = onFloor(drawn(view, openScene(level)), 0, 3, 0.4);
+    // The places that a ball can reach from the middle, once past the flippers.
+    const places: [number, number][] = [[-0.4, 19.9]];
+    const met = new Set<string>();
+    for (const [x, z] of places) for (const [dx, dz] of [[0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]]) {
+      const [nx, nz] = [x + dx, z + dz];
+      const key = `${nx.toFixed(1)} ${nz.toFixed(1)}`;
+      if (met.has(key) || nz < 19.8 || nz > 20.95 || nx > 3.8 || sim.world.solids.some((s) => !s.floor && distance(s, nx, nz) < 0.36)) continue;
+      met.add(key);
+      places.push([nx, nz]);
+    }
+    expect(places.length).toBeGreaterThan(80);
+    const wrong: string[] = [];
+    for (const [x, z] of places) {
+      if (z < 20.25 && Math.abs(x + 0.4) < 2.1) continue; // a flipper is there
+      const gap = Math.min(...near(x, z).map((t) => (Math.max(t[1], t[4], t[7]) < 0.1 ? 9 : apart(t, x, 0.36, z))), 9);
+      if (gap < 0.34) wrong.push(`${x.toFixed(1)} ${z.toFixed(1)}: ${gap.toFixed(2)}`);
+    }
+    expect(wrong, level).toEqual([]);
   }
 });
 

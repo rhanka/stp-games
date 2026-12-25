@@ -148,12 +148,13 @@ frame shows 9 px of side or more at the near corners, a bumper 16 or more; the p
 | Nearly from above, 78°, with the story at the sides | 25 % | 25, 22 px | 79 px | smaller than before |
 | Follows the ball, 54° | 60 % | 54, 36 px | 172 px | 490 px of movement, and the flippers out of sight when the ball is high |
 
-It costs nothing to a slow tablet, for a camera that stays still keeps its picture. From so low, what stands on the shoulders hides more of the floor behind it: a ball shows through
-five rows nearer than on an upright screen. `room.test.ts` holds the share, the size of the ball, a ball that is never hidden, and a device that is turned during a round.
+It costs nothing to a slow tablet, for a camera that stays still keeps its picture. From so low, what stands on the shoulders hides more of the floor behind it: `room.test.ts` holds
+the share, the size of the ball, and a device that is turned during a round.
 
-**Under and over.** A ball is drawn once. In the far part of the table, where scenery can hide it, and on every ramp, two thin rings lie around it, one light and one
-dark, on the way to the eye: behind a giant or under the planks of a ramp, they are empty and show where the ball goes on. They cannot be taken for a ball that goes
-through: until 0.2.63 a pale copy of the ball was drawn there, and it looked as if the ball did. They come over one unit of the floor, and leave the ball whole: a ball on a flipper has none.
+**Under and over.** What is before the ball hides it, by its depth and by nothing else: no ring, no mark, no pale copy, in 3D and in 2D. The light of a ball lies flat on
+the floor or on its rail; turned to the eye, it would come out before what hides the ball. Nothing is drawn where a ball goes: it rolls under the plate of the near end,
+whose top is at 0.9, and into a door that is wider than itself. In 2D the ramps are opaque, and the plate, the spinners and the palms lie over the ball. At the
+flippers nothing hides it. Where a ball would be lost for long, the scenery opens.
 
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.
@@ -368,7 +369,7 @@ its radius on the floor, never a real light.
 | --- | --- | --- |
 | Arrow, 0.34 long side | 1.3 unit in front of each goal of the step, on the line from the flippers; `arrowAt` computes it, a table may move it | amber `ffc400` to do, breathing between 70 and 100 % in 1.2 s; off for a goal that comes later in the order; it turns green `5fd08a` for 400 ms, then goes out |
 | Story, four discs of 0.21 | (-1.3, 14.15), (-0.7, 13.98), (-0.1, 13.98), (0.5, 14.15) | green done, amber present, grey `d9e2ea` to come |
-| Ball saver, 0.26 | (-0.4, 20.35), between the flippers | orange `ff9a4a` while a lost ball comes back; it blinks three times in the last 2 s, slowly (0.5 s) |
+| Ball saver, 0.26 | (-0.4, 21.1), on the plate under the flippers | orange `ff9a4a` while a lost ball comes back; it blinks three times in the last 2 s, slowly (0.5 s) |
 | Lanes, 0.19 | (-3.77, 14.75), (2.97, 14.75) | a short light when the ball passes |
 
 Never more than one arrow that breathes for each goal, never more than five lit lamps in the upper part. Colour never speaks alone: an arrow has a shape, a lamp done

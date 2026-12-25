@@ -150,7 +150,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
 
   const FRAME = ([[0.56, look.ink], [0.5, look.frame], [0.28, look.trim], [0.22, look.frame], [0.05, look.ink], [0, look.floor]] as const).map(([grow, color]) =>
     ({ radius: 5 + grow, sides: [-5 - grow, 5, 5 + grow, 5, 5 + grow, 21.4 + grow, -5 - grow, 21.4 + grow], color }));
-  const APRON = [[-5, 19.2, -3.7, 19.2, -1.9, 21.4, -5, 21.4], [4.2, 19.2, 2.9, 19.2, 1.1, 21.4, 4.2, 21.4]];
+  const APRON = [[-5, 19.2, -3.7, 19.2, -1.9, 21.4, -5, 21.4], [4.2, 19.2, 2.9, 19.2, 1.1, 21.4, 4.2, 21.4], [-2.48, 20.7, 1.68, 20.7, 1.1, 21.4, -1.9, 21.4]];
   /** The arrow of each goal of a step: made again only when the goals change. */
   const arrows = new Map<string, Arrow>();
   const arrowOf = (id: string) => {
@@ -180,9 +180,16 @@ export function createView2D(round: Round, look = PLAIN): View2D {
       for (const points of shoulders) b.poly(points, look.shoulder);
       b.poly(sling, look.sling);
     }
-    // Apron, with the balls that wait on the left. Lane of the launcher.
+  }
+  /** The plate of the near end, over a ball that is lost, with those that wait on the left and the lamp of the saver. */
+  function plate(still: boolean) {
     for (const points of APRON) b.poly(points, look.shoulder);
     for (let i = 0; i < round.balls - 1; i++) ball(-4.62 + 0.62 * i, 20.95, 0.24);
+    const evening = shade;
+    shade = 0;
+    if (round.save > 0 && !round.told) lamp(SAVER, 0.26, lit(SAVED, still || round.save > 2 || round.save % 1 < 0.5 ? 1 : 0.2));
+    else lamp(SAVER, 0.26, lit(TO_COME, 0.2));
+    shade = evening;
   }
 
   function lane(pull: number) {
@@ -202,8 +209,6 @@ export function createView2D(round: Round, look = PLAIN): View2D {
       lamp(STORY[i], 0.21, done ? lit(DONE) : i === round.step ? lit(TO_DO, breath) : lit(TO_COME, 0.75));
       if (done) tick(STORY[i][0], STORY[i][1], 0.13, WHITE);
     }
-    if (round.save > 0 && !round.told) lamp(SAVER, 0.26, lit(SAVED, still || round.save > 2 || round.save % 1 < 0.5 ? 1 : 0.2));
-    else lamp(SAVER, 0.26, lit(TO_COME, 0.2));
     for (const [id, at] of LANES) lamp(at, 0.19, lit(LANE_LAMP, still ? 0.3 : 0.3 + 0.7 * view.hit(id)));
     // One arrow for each goal to do now.
     const { left } = round;
@@ -255,8 +260,9 @@ export function createView2D(round: Round, look = PLAIN): View2D {
     for (const line of world.lines) {
       if (line.floor !== floor || line.rail || line.part.id === 'inL' || line.part.id === 'inR') continue;
       const color = line.part.kind === 'spinner' ? look.trim : withAlpha(look.ink, 0.3);
-      if (line.part.kind === 'spinner') spinner(line.a, line.b, sim.turns[line.part.index]);
-      else for (let i = 0.5; i < 5; i++) b.disc(line.a[0] + ((line.b[0] - line.a[0]) * i) / 5, line.a[1] + ((line.b[1] - line.a[1]) * i) / 5, 0.07, color);
+      if (line.part.kind === 'spinner') {
+        if (floor > 0) spinner(line.a, line.b, sim.turns[line.part.index]); // on the first floor it hangs over the ball
+      } else for (let i = 0.5; i < 5; i++) b.disc(line.a[0] + ((line.b[0] - line.a[0]) * i) / 5, line.a[1] + ((line.b[1] - line.a[1]) * i) / 5, 0.07, color);
     }
     for (const hole of world.holes) {
       if (hole.floor !== floor || !sim.on[hole.part.index]) continue;
@@ -352,7 +358,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
     for (let k = 0; k < strips.length; k++) {
       const [s, t] = [k * wide, (k + 1) * wide];
       const color = mix(look.ink, strips[k], shown(view, k) * (full ? 0.7 : 1));
-      quad(a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * s, d[0] + (e[0] - d[0]) * s, d[1] + (e[1] - d[1]) * s, d[0] + (e[0] - d[0]) * t, d[1] + (e[1] - d[1]) * t, a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, withAlpha(color, full ? 0.9 : 0.5));
+      quad(a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * s, d[0] + (e[0] - d[0]) * s, d[1] + (e[1] - d[1]) * s, d[0] + (e[0] - d[0]) * t, d[1] + (e[1] - d[1]) * t, a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, color);
     }
   }
   /** Ramps and wires pass over the ball that is on the floor. */
@@ -449,6 +455,9 @@ export function createView2D(round: Round, look = PLAIN): View2D {
       sim.flippers.forEach((f, i) => f.floor === 0 && (i > 1 && look.paddle ? look.paddle(b, f) : flipper(f)));
       if (!still) for (let i = 0; i < trail.length; i++) b.disc(trail[i].x, trail[i].z, 0.34 * ((i + 1) / trail.length), withAlpha(look.trail, 0.12 + (0.4 * i) / trail.length));
       for (const q of sim.balls) if (!q.rail && q.floor === 0) ball(q.x, q.z, q.hole ? q.r * 0.86 : q.r);
+      // From here on, all that stands higher than a ball on the floor.
+      for (const { part, floor, a, b: end } of world.lines) if (part.kind === 'spinner' && floor === 0) spinner(a, end, sim.turns[part.index]);
+      plate(still);
       rails();
       if (sim.balls.some((q) => q.floor === 1 && !q.rail)) upperFloor();
       for (const q of sim.balls) if (q.rail) ball(q.x, q.z, q.r * (1 + 0.06 * q.y));

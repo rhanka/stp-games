@@ -184,8 +184,8 @@ it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {
   expect(wrong).toEqual([]);
 });
 
-it.each(DRAWN)('lets the ball be seen wherever it goes: nothing before it, or its picture nearer to the eye: %s', (level) => {
-  const { places, behind, lost } = hidden(table, level, 10, 20.2);
+it.each(DRAWN)('hides the ball behind what is before it, and never at the flippers: %s', (level) => {
+  const { places, behind, lost } = hidden(table, level);
   expect(places).toBeGreaterThan(1000);
   expect(behind, 'the plank and the shore do pass over the lanes').toBeGreaterThan(5);
   expect(lost).toEqual([]);
@@ -283,10 +283,9 @@ it.each(DRAWN)('costs 38 calls at most in its worst pictures, those with all of 
   for (const last of [290, 330, 370]) tell(table, solidView, (view, { step, told, since, seconds }, { sim }) => {
     const { drawCalls } = r.record({ render3d: (r3) => view.render(r3, null) }).stats();
     most = Math.max(most, drawCalls);
-    const { sparks, discs, lamps, balls, rings } = loose(r);
+    const { sparks, discs, lamps, balls } = loose(r);
     if (since < 8 || sparks < 40 || discs < 8) return;
-    // Three balls, each one with its rings: what covers them lets them be found.
-    if (!riding(sim, 'ram') || balls < 3 || rings < 3 || lamps < 4) return;
+    if (!riding(sim, 'ram') || balls < 3 || lamps < 4) return;
     if (riding(sim, 'ship')) full.both++;
     if (step === 1 && seconds > 1.2 && seconds < 4) full.wind++;
     if (step === 3 && seconds > 1.5) full.axes++;
