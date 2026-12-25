@@ -886,16 +886,21 @@ it('refuses to open while the bucket is silent because its mark cannot be confir
 it('tells the pages in each answer whether anybody can play, and nothing of who', async () => {
   const volume = newVolume();
   const { act, server, run, people } = await withAuth(volume);
-  const told = async (cookie = '') => {
+  let status = 0;
+  const told = async (cookie = '', path = '/api/games/v1/me', init: RequestInit = {}) => {
     let play: string | null | undefined;
-    void fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/games/v1/me`, { headers: { cookie } }).then((response) => { play = response.headers.get('x-play'); });
+    void fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { ...init, headers: { cookie, origin: 'http://games.test' } }).then((response) => { [play, status] = [response.headers.get('x-play'), response.status]; });
     while (play === undefined) await run(200);
     return play;
   };
   const both = async () => [await told(), await told(people.open(ANN))];
   expect(await both()).toEqual([null, null]);
   await act('stop', 'kay');
-  expect(await both()).toEqual(['closed', 'closed']);
+  expect(await both()).toEqual(['later', 'closed']); // that a person has closed it is for whoever is signed in
+  // Whatever the answer, and however the address is written.
+  expect([await told(people.open(ANN), '//api/games/v1/me'), await told('', '/%61pi/games/v1/me'), await told('', '/other')]).toEqual(['closed', null, null]);
+  expect([await told('', '/api/games/v1/session/end', { method: 'POST', body: 'x'.repeat(100_000) }), status]).toEqual(['later', 413]);
+  expect([await told('', '/api/games/v1/session', { method: 'POST', body: 'no json' }), status]).toEqual(['later', 503]);
   await act('open', 'kay');
   await act('open', 'sam');
   expect(await both()).toEqual([null, null]);

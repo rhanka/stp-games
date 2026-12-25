@@ -9,7 +9,8 @@ import type { Rooms } from './rooms';
 /** Milliseconds. */
 export const TIMES = {
   check: 4000,
-  retry: 1000, // after an error of the accounts. The second one is a no
+  retry: 1000, // after the first error of the accounts; after the next ones, as long as between two checks
+  silent: 60_000, // of accounts that have not answered since: the round is over
   fresh: 6000, // since the start of the last good check: nothing passes after it, even when the process was held
   ticket: 120_000,
   lasts: 60_000, // how long a page goes on without news of its right
@@ -48,8 +49,8 @@ interface Round {
   serial: number;
   /** When the last good check began, on both clocks. */
   good: Moment;
-  /** The accounts have failed since. */
-  failed: boolean;
+  /** Since when the accounts have failed. Null: their last answer was one. */
+  failed: Moment | null;
   /** Since when nobody is connected. */
   empty: number;
   cancel(): void;
@@ -90,7 +91,11 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
 
   const nowOnBoth = (): Moment => ({ day: clock.now(), mono: mono() });
   /** The longer of the two: one clock can have stood still during a sleep, the other one can have gone back. */
-  const isOld = ({ day, mono: from }: Moment) => Math.max(clock.now() - day, mono() - from) > TIMES.fresh;
+  const since = ({ day, mono: from }: Moment) => Math.max(clock.now() - day, mono() - from);
+  const isOld = (moment: Moment) => since(moment) > TIMES.fresh;
+
+  /** All who have had this seat: its player's device now, and those from which it went away. */
+  const holdsOf = (round: Round, seat: number): Hold[] => [round.holds[seat - 1], ...[...round.lost.values()].filter(({ at }) => at === seat - 1).map(({ hold }) => hold)].filter((hold) => !!hold);
 
   /** The ordinary end, the same for both whatever the reason. Nothing brings the room back. */
   const end = (round: Round) => {
@@ -105,13 +110,17 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
   };
 
   /**
-   * Asks the accounts now. A no ends the round at once. An error is asked again a second later, once, and the second one ends the round. In between, whatever else comes reads a no, and
-   * asks nothing: ten messages at one moment are not ten failures. `why`: only a change in the accounts asks all the same, and its error counts for none.
+   * Asks the accounts now. A no ends the round at once. An error is not a no: nothing passes, and they are asked again a second later, then every four seconds, until they answer or have
+   * failed for a minute, which ends the round. In between, whatever else comes reads a no, and asks nothing. `why`: only a change in the accounts asks all the same.
    */
   const check = (round: Round, why: 'now' | 'change' | 'again' = 'now'): boolean => {
     if (rounds.get(round.room) !== round || (round.failed && why === 'now')) return false;
     const start = nowOnBoth(); // the accounts can take their time
-    if (round.holds.some((hold) => isThere(hold))) round.empty = start.day;
+    if ([1, 2].some((seat) => holdsOf(round, seat).some(isThere))) round.empty = start.day; // a device that keeps the place of the next one of its player is there too
+    if (start.day - round.empty > TIMES.empty) { // whatever the accounts do
+      end(round);
+      return false;
+    }
     let good: boolean | null = null;
     try {
       // A device without its seat first: it goes alone.
@@ -120,22 +129,23 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
         one.isCut = true;
         rooms.endSeat(APP, round.room, one.at + 1, one.hold.serial);
       }
-      good = start.day - round.empty <= TIMES.empty && agreementOf(...round.pair) === round.agreement && round.holds.every((hold) => !hold || isLive(hold.session));
+      good = agreementOf(...round.pair) === round.agreement && round.holds.every((hold) => !hold || isLive(hold.session));
     } catch { /* null: nobody knows */ }
-    if (good === false || (good === null && why === 'again')) {
+    if (good === false || (!good && round.failed && since(round.failed) >= TIMES.silent)) {
       end(round);
       return false;
     }
-    if (good === null && round.failed) return false; // the second question is on its way
-    round.failed = good === null;
+    if (!good && why === 'change' && round.failed) return false; // the next question is on its way
+    const wait = good || round.failed ? TIMES.check : TIMES.retry;
+    round.failed = good ? null : round.failed ?? start;
     if (good) round.good = start;
     round.cancel();
-    round.cancel = clock.after(good ? TIMES.check : TIMES.retry, () => void check(round, good ? 'now' : 'again'));
+    round.cancel = clock.after(wait, () => void check(round, good ? 'now' : 'again'));
     return good === true;
   };
-  /** For a request, which can say more than yes and no: an error, when nobody knows. The page then asks again, and never says that it is over. */
+  /** For a request, which can say more than yes and no: an error, when nobody knows, or when the answer has taken too long. The page then asks again, and never says that it is over. */
   const isRight = (round: Round): boolean => {
-    if (check(round)) return true;
+    if (check(round) && !isOld(round.good)) return true;
     if (rounds.has(round.room)) throw new Error('The accounts do not answer');
     return false;
   };
@@ -172,9 +182,6 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
     const from = clock.now();
     return sign({ v: 1, app: APP, game: round.game, room: round.room, seats: 2, seat: at + 1, serial: hold.serial, from, until: from + TIMES.ticket });
   };
-
-  /** All who have had this seat: its player's device now, and those from which it went away. */
-  const holdsOf = (round: Round, seat: number): Hold[] => [round.holds[seat - 1], ...[...round.lost.values()].filter(({ at }) => at === seat - 1).map(({ hold }) => hold)].filter((hold) => !!hold);
 
   // What the rooms tell and ask, with the name of the room, the number of the seat, the serial of the ticket and the number of the connection: never a person. Nothing here waits, and the
   // same word twice changes nothing. The names are those of cluster-mesh.
@@ -222,7 +229,7 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
       const before = seats.get(who.session);
       if (before && before.round !== round) end(before.round); // one seat for a session: its player has left the other one
       if (!round) {
-        round = { game, room: base64url(bytes(16)), agreement, pair, holds: [null, null], inside: new Set(), lost: new Map(), serial: 0, good: nowOnBoth(), failed: false, empty: clock.now(), cancel() {} };
+        round = { game, room: base64url(bytes(16)), agreement, pair, holds: [null, null], inside: new Set(), lost: new Map(), serial: 0, good: nowOnBoth(), failed: null, empty: clock.now(), cancel() {} };
         rounds.set(round.room, round);
       }
       const at = pair[0] === who.person ? 0 : 1;
@@ -313,10 +320,12 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
             if (passed && !closed) {
               own.connection = (JSON.parse(data) as Place).connection;
               take(round.room, own.seat, own.serial, own.connection);
-            } else outer.close(1011, ''); // its place is not told: it comes back by itself
+            } else outer.close(ends.slow, 'held'); // its place is not told: it comes back by itself
           },
           close(code, reason) {
-            if (own.connection !== null && hold.connection === own.connection && OVER.includes(code)) close(round.room);
+            // The end of the room comes to the device that has the seat; when nobody has it any more, to one that is still on its way out.
+            const last = holdsOf(round, own.seat).find(isThere);
+            if (own.connection !== null && OVER.includes(code) && (last ? last.connection === own.connection : code !== ends.refused)) close(round.room);
             else outer.close(OVER.includes(code) ? ends.refused : code, OVER.includes(code) ? '' : reason);
           },
         });
@@ -337,7 +346,7 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
             if (hello) enter(hello);
             else outer.close(ends.refused, '');
           } catch {
-            outer.close(1011, ''); // the accounts have failed
+            outer.close(ends.slow, 'held'); // the accounts have failed
           }
         },
         ended() {

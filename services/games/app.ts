@@ -246,24 +246,25 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
     return new Response(null, { status: 404 });
   };
 
+  /** For the pages, on every answer: that nobody plays now, never whom it is about. Whether a person has closed play is told to whoever is signed in alone. */
+  const playOf = (incoming: IncomingMessage) => (isOfGames(incoming) && !mayPlay() ? { 'x-play': stops?.cause() && sessionOf(incoming) ? 'closed' : 'later' } : {});
   const server = createServer({ headersTimeout: limits.headersMs, requestTimeout: limits.requestMs, connectionsCheckingInterval: 1000 }, (incoming, outgoing) => {
     void (async () => {
       const chunks: Buffer[] = [];
       let size = 0;
       for await (const chunk of incoming as AsyncIterable<Buffer>) {
         size += chunk.length;
-        if (size > BODY) return void outgoing.writeHead(413, { ...HEADERS, connection: 'close' }).end();
+        if (size > BODY) return void outgoing.writeHead(413, { ...playOf(incoming), ...HEADERS, connection: 'close' }).end();
         chunks.push(chunk);
       }
       const response = await answer(incoming, Buffer.concat(chunks));
       const cookies = response.headers.getSetCookie(); // a sign-in gives two of them: the entries of the headers would keep the last one alone
       if (isOnLine && !cookies.every(isKept)) throw new Error('A cookie that others can have');
-      const play = incoming.url?.startsWith('/api/games/') && !mayPlay() && { 'x-play': stops?.cause() ? 'closed' : 'later' }; // for the pages: that nobody plays, never whom it is about
-      outgoing.writeHead(response.status, { ...Object.fromEntries(response.headers), ...play, ...(cookies.length > 0 && { 'set-cookie': cookies }), ...HEADERS });
+      outgoing.writeHead(response.status, { ...Object.fromEntries(response.headers), ...playOf(incoming), ...(cookies.length > 0 && { 'set-cookie': cookies }), ...HEADERS });
       outgoing.end(Buffer.from(await response.arrayBuffer()));
     })().catch(() => {
       tell('request failed');
-      if (!outgoing.headersSent) outgoing.writeHead(503, HEADERS);
+      if (!outgoing.headersSent) outgoing.writeHead(503, { ...playOf(incoming), ...HEADERS });
       outgoing.end();
     });
   });
@@ -302,10 +303,18 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
   };
 }
 
+const urlOf = (incoming: IncomingMessage, origin: string) => new URL((incoming.url ?? '/').replace(/^\/+/, '/'), origin); // two of them would begin the name of another host
+const isOfGames = (incoming: IncomingMessage): boolean => {
+  try {
+    return urlOf(incoming, 'http://games').pathname.startsWith('/api/games/');
+  } catch {
+    return false; // no address at all
+  }
+};
+
 function requestOf(incoming: IncomingMessage, origin: string, body: Buffer): Request {
   const method = incoming.method ?? 'GET';
   const headers = new Headers();
   for (const name of ['cookie', 'content-type', 'origin']) if (typeof incoming.headers[name] === 'string') headers.set(name, incoming.headers[name]);
-  return new Request(new URL((incoming.url ?? '/').replace(/^\/+/, '/'), origin), // two of them would begin the name of another host
-    { method, headers, ...(body.length > 0 && method !== 'GET' && method !== 'HEAD' && { body: new Uint8Array(body) }) });
+  return new Request(urlOf(incoming, origin), { method, headers, ...(body.length > 0 && method !== 'GET' && method !== 'HEAD' && { body: new Uint8Array(body) }) });
 }

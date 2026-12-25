@@ -1,6 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
+import { ends } from '../../src/core/net/contract';
 import type { Link } from '../../src/core/net/wire';
 import type { Accounts } from './accounts';
 import { createRounds, TIMES } from './rounds';
@@ -349,15 +350,17 @@ describe('the agreement', () => {
 });
 
 describe('accounts that fail', () => {
-  it('are asked again a second later: one error cuts nothing, two end the round', async () => {
-    const { start, run, errors } = createFamilies();
+  it('are asked again until they answer: a round outlives their errors for a minute', async () => {
+    const { start, run, errors, rounds } = createFamilies();
     const { pages } = await start();
-    errors.left = 1;
-    await run(30_000);
-    expect(states(pages)).toEqual(['open', 'open']);
-    errors.left = 2;
-    await run(TIMES.check + TIMES.retry + 100);
-    expect(lasts(pages)).toEqual([OVER, OVER]);
+    for (const left of [1, 2, 9]) {
+      errors.left = left;
+      await run(50_000);
+      expect([states(pages), errors.left <= 0]).toEqual([['open', 'open'], true]);
+    }
+    errors.left = Infinity;
+    await run(TIMES.silent + 2 * TIMES.check);
+    expect([lasts(pages), rounds.count().rounds]).toEqual([[REFUSED, REFUSED], 0]); // cut meanwhile, they learn at their return that it is over
   });
 
   it('give no seat, and the page comes back by itself once they answer', async () => {
@@ -390,6 +393,8 @@ it('says that nobody waits while the first word of the rooms has not passed: a p
   fails = true;
   given!.send('{"seat":1,"connection":1}');
   expect([heard, rounds.calls('noe')]).toEqual([[4012], {}]); // the last good answer is too old: this device is cut, and asks again by itself
+  rounds.attach(requestOf(''), { send: (data) => heard.push(data), close: (code, reason) => heard.push(code, reason) }).message(JSON.stringify({ ticket: room, rules: 'r', device: 'd' }));
+  expect(heard).toEqual([4012, 4012, 'held']); // at its return too, while they fail
 });
 
 describe('a program that was held for thirty seconds', () => {
@@ -424,7 +429,7 @@ describe('a program that was held for thirty seconds', () => {
         given!.send(new Uint8Array(1));
       }
     };
-    return { rounds, room, said, done, time, wake, next };
+    return { rounds, room, said, done, time, wake, next, end: (code: number) => given!.close(code, '') };
   }
 
   it.each(['day', 'mono'] as const)('plays and sends nothing of what waited when the agreement has ended meanwhile (%s)', (which) => {
@@ -440,8 +445,8 @@ describe('a program that was held for thirty seconds', () => {
     expect([done, rounds.count().rounds, rounds.mayPass('games', room)]).toEqual([['asked', ...Array(10).fill(['played', 'sent']).flat()], 1, true]);
   });
 
-  it.each([true, false])('asks accounts that fail once, whatever comes at that moment, then once more a second later (they answer then: %s)', (answers) => {
-    const { rounds, room, said, done, wake, next } = held();
+  it.each([true, false])('asks accounts that fail once, whatever comes at that moment, then again a second later (they answer then: %s)', (answers) => {
+    const { rounds, room, said, done, wake, next, time } = held();
     said.fails = true;
     wake();
     // The device is cut, and comes back: its ticket, its right and another message ask nothing more.
@@ -455,8 +460,54 @@ describe('a program that was held for thirty seconds', () => {
     const { ms, run } = next.at(-1)!;
     expect(ms).toBe(TIMES.retry);
     run();
-    expect([done.slice(4), rounds.count().rounds, rounds.mayPass('games', room)]).toEqual([answers ? ['asked'] : ['asked', 'ended'], answers ? 1 : 0, answers]);
-    if (answers) expect(rounds.ticketOf(requestOf(''), room)).toBe('ticket');
+    expect([done.slice(4), rounds.count().rounds, rounds.mayPass('games', room)]).toEqual([['asked'], 1, answers]);
+    if (answers) return expect(rounds.ticketOf(requestOf(''), room)).toBe('ticket');
+    // Then every four seconds, for a minute since the first error.
+    expect(next.at(-1)!.ms).toBe(TIMES.check);
+    time.mono += TIMES.silent - 1;
+    next.at(-1)!.run();
+    expect(rounds.count().rounds).toBe(1);
+    time.mono += 1;
+    next.at(-1)!.run();
+    expect([done.slice(5), rounds.count().rounds]).toEqual([['asked', 'asked', 'ended'], 0]);
+  });
+
+  it.each([true, false])('goes on at the first good answer after fifty seconds of errors, and ends at once at a no (a yes: %s)', (isYes) => {
+    const { rounds, room, said, wake, next, time } = held();
+    said.fails = true;
+    wake();
+    for (let i = 0; i < 12; i++) {
+      next.at(-1)!.run();
+      time.mono += TIMES.check;
+    }
+    expect(() => rounds.renew(requestOf(''), room)).toThrow('do not answer');
+    [said.fails, said.agreement] = [false, isYes ? 'one' : undefined];
+    next.at(-1)!.run();
+    expect([rounds.count().rounds, rounds.mayPass('games', room), rounds.renew(requestOf(''), room)]).toEqual(isYes ? [1, true, TIMES.lasts] : [0, false, null]);
+    // The next errors have a minute of their own.
+    if (!isYes) return;
+    said.fails = true;
+    time.mono += TIMES.silent;
+    next.at(-1)!.run();
+    expect(rounds.count().rounds).toBe(1);
+  });
+
+  it('ends ten minutes after the last device has left, also while the accounts fail', () => {
+    const { rounds, room, said, time } = held('day');
+    rounds.presence.leave(room, 1, 1, 1);
+    said.fails = true;
+    time.day += TIMES.empty + 1;
+    expect([rounds.renew(requestOf(''), room), rounds.count().rounds]).toEqual([null, 0]);
+  });
+
+  it('is told of the end of the room by a connection that has lost its seat, when nobody has it, and by no other', () => {
+    for (const [code, isTaken, left] of [[ends.over, false, 0], [ends.refused, false, 1], [ends.over, true, 1]] as const) {
+      const { rounds, room, end } = held();
+      if (isTaken) rounds.presence.take(room, 1, 1, 2);
+      else rounds.presence.leave(room, 1, 1, 1);
+      end(code);
+      expect([code, isTaken, rounds.count().rounds]).toEqual([code, isTaken, left]);
+    }
   });
 
   it('hears a no that is written while the accounts are asked again', () => {
@@ -472,6 +523,7 @@ describe('a program that was held for thirty seconds', () => {
     const { rounds, room, said, done, time } = held();
     said.takes = 7000;
     expect([rounds.mayPass('games', room), done]).toEqual([false, ['asked']]);
+    for (const ask of [() => rounds.ticketOf(requestOf(''), room), () => rounds.renew(requestOf(''), room)]) expect(ask).toThrow('do not answer'); // nor a ticket, nor a right
     said.takes = 0;
     expect(rounds.mayPass('games', room)).toBe(true);
     done.length = 0;
@@ -561,6 +613,14 @@ it('knows who is there from the words of the rooms alone, late or twice', () => 
   rounds.presence.leave(room, 1, first, 4);
   time += TIMES.empty + 1;
   expect(rounds.renew(requestOf('new'), room)).toBeNull();
+  // The phone plays on, and the tablet that has asked never comes: somebody is there.
+  const phone = rounds.open(requestOf('old'), GAME, 'noe')!.room;
+  const enters = () => { rounds.ticketOf(requestOf('old'), phone); return serials.at(-1)!; };
+  rounds.presence.take(phone, 1, enters(), 1);
+  rounds.open(requestOf('new'), GAME, 'noe');
+  time += 2 * TIMES.empty;
+  expect(rounds.renew(requestOf('old'), phone)).toBe(TIMES.lasts);
+  rounds.presence.close(phone);
   // The end of a room, told twice.
   const next = rounds.open(requestOf('new'), GAME, 'noe')!.room;
   for (let twice = 0; twice < 2; twice++) rounds.presence.close(next);

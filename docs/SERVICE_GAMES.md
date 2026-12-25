@@ -173,10 +173,14 @@ A copy of the base that was made while play was stopped comes back closed, even 
 
 What proves it: `services/games/stops.test.ts`, on each push, with a kill at each place in between. **Made up until the accounts of cluster-mesh are here**: the sign-in and the list (`services/games/trial/list.ts`), where `kay` and `sam` stop play on `/trial`. Not tried: the real sign-in server, a phone, the cluster.
 
-**A program that was held** (a machine that stands still, a process without its turn): each message, before it is played and before it is sent, needs a good answer of the accounts whose question began less than six seconds ago. When there is none, the accounts are asked first, once for all that waits. A no ends the round at once. No answer: nothing is played or sent, the device is cut and comes back by itself, and the accounts are asked again a second later; no answer again ends the round.
+**A program that was held** (a machine that stands still, a process without its turn): each message, before it is played and before it is sent, needs a good answer of the accounts whose question began less than six seconds ago. When there is none, the accounts are asked first, once for all that waits. A no ends the round at once. No answer is not a no: nothing is played or sent, the device is cut (`4012`) and comes back by itself.
+The accounts are asked again a second later, then every four seconds, and the round goes on at their first good answer. After a minute of errors it ends, and in any case ten minutes after the last device has left. A no at any moment ends it at once.
+The six seconds are the rule, and the only one: a message can still pass in the seconds that follow a good answer, when the accounts have begun to fail meanwhile. The same six seconds hold for a ticket and for the right to go on: an answer that took longer gives neither.
 The time is the longer of two: the clock that never goes back, which stands still while Linux sleeps, and the clock of the day, which can be set. Not covered: a sleep during which the clock of the day does not go on either, or is set back by as much. What proves it: `services/games/rounds.test.ts`.
 
-**Not tried: the rooms of cluster-mesh**, which are not published. Our side of the plug is there (`presence` and `mayPass` in `rounds.ts`), and has run with our own rooms alone. Expected on Monday 28 December.
+**What the pages are told**: while nobody can play, each answer under `/api/games/` has `x-play`. It is `later`, or `closed` for whoever is signed in when a person has stopped play, or when nobody can. No header: play is open.
+
+**Not tried: the rooms of cluster-mesh**, which are not published. Our side of the plug is there (`presence` and `mayPass` in `rounds.ts`). It is tested alone, in `services/games/rounds.test.ts`: no program calls `mayPass` yet. Expected on Monday 28 December.
 
 In the trial, with the cookie of `Sign in as kay`, less than a minute old:
 
