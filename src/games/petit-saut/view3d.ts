@@ -950,8 +950,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (size <= 0) return;
     for (const { at, long, wide } of BEAM) {
       const middle = x + way * (item.size / 2 + at * size);
-      r3.box(middle, y + 0.012, z, 2 * (long + RIM) * size, 0.012, 2 * (wide + RIM) * size, beam.rim);
-      r3.box(middle, y + 0.02, z, 2 * long * size, 0.012, 2 * wide * size, beam.body);
+      lay(r3, middle, y + 0.012, z, 2 * (long + RIM) * size, 0.012, 2 * (wide + RIM) * size, beam.rim);
+      lay(r3, middle, y + 0.02, z, 2 * long * size, 0.012, 2 * wide * size, beam.body);
     }
   };
 

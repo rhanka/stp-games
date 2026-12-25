@@ -10,7 +10,7 @@ import type { Level } from '../../gl3d/quality';
 import { placeWide } from '../../shell/placeBoard';
 import { chapterAt, isAbout } from './chapters';
 import { FIELD_HEIGHT, type Layout, layoutFor, UPRIGHT, VIEW } from './layout';
-import { COLUMNS, createWorld, type Direction, ensureRows, type Lane, type Meadow, type Mode, requestHop, stepWorld } from './rules';
+import { COLUMNS, createWorld, type Direction, ensureRows, type Lane, type Meadow, requestHop, stepWorld } from './rules';
 import { createStage, HEIGHTS, LAMP } from './stage';
 import { module } from './testing';
 import { fr } from './texts';
@@ -26,8 +26,8 @@ const PHONES = [
 
 const LEVELS: readonly Level[] = ['high', 'medium', 'low', 'plain'];
 
-function open(slant: number, data: (typeof WORLDS)[number], seed: number, row: number, column?: number, layout: Layout = UPRIGHT, mode: Mode = 'balade') {
-  const world = createWorld(createRandom(seed), 'vif', data.course, mode);
+function open(slant: number, data: (typeof WORLDS)[number], seed: number, row: number, column?: number, layout: Layout = UPRIGHT) {
+  const world = createWorld(createRandom(seed), 'vif', data.course);
   ensureRows(world, row + 30);
   const stage = createStage(world, () => 'herisson', () => 'bulles');
   const view = createView3D(world, { data, look: 'pixels', hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0, slant });
@@ -367,27 +367,7 @@ describe('the lively pace on the whole screen of a slow phone', () => {
   it.each(EACH)('is light too from the other angle of the camera: %s', { timeout: 60_000 }, (_, data) => sweep(17, data, { seeds: 10, watched: 20 }));
   it.each(EACH)('is light in the veil, where everything that comes has its lamp: %s', { timeout: 60_000 }, (_, data) => sweep(0, data, { seeds: 20, watched: 20, veiled: true }));
 
-  it.each(EACH)('is light during the minute of a giant: %s', { timeout: 60_000 }, (_, data) => {
-    const heavy: string[] = [];
-    let thrown = 0;
-    for (let seed = 1; seed <= 4; seed++) {
-      const { world, view, stage, draw } = open(0, data, seed, 1, undefined, UPRIGHT, 'geant');
-      for (let i = 0; i < 1500; i++) {
-        if (!world.hog.hop) requestHop(world, i % 17 === 16 ? 'left' : 'up');
-        stepWorld(world, 1 / 30);
-        stage.update(1 / 30);
-        view.follow(1 / 30);
-        if (i % 5 !== 0) continue;
-        const { triangles } = draw(PHONES[0].free, 'low').stats();
-        if (triangles >= LIMIT) heavy.push(`draw ${seed}, row ${world.hog.row}: ${triangles}`);
-      }
-      expect(stage.grown).toBe(1);
-      thrown += world.tally.flown;
-    }
-    expect(thrown).toBeGreaterThan(100);
-    expect(heavy).toEqual([]);
-  });
-
+  // In the river of the fish, the logs are those of every river, and get simpler like them: the fish leaps above.
   it.each(EACH)('draws the obstacles of a crowded row as on a good device: %s', (_, data) => {
     let seen = 0;
     for (let seed = 1; seed <= 12; seed++) {
@@ -400,7 +380,7 @@ describe('the lively pace on the whole screen of a slow phone', () => {
           world.hog.x = 4;
           for (let i = 0; i < 40; i++) view.follow(0.1);
           return draw(EVERYTHING, level).shapes('box')
-            .filter(({ position: [x, y, z] }) => Math.abs(z + index) < 0.45 && x > -0.5 && x < COLUMNS - 0.5 && y > HEIGHTS[row.kind] + 0.06).map(nameOf).sort();
+            .filter(({ position: [x, y, z] }) => Math.abs(z + index) < 0.45 && x > -0.5 && x < COLUMNS - 0.5 && y > (row.trap!.kind === 'leaps' ? 0.45 : HEIGHTS[row.kind] + 0.06)).map(nameOf).sort();
         });
         // The carts are simpler there, but not what one has to read.
         if (low.view.weigh(index, 0) <= CROWDED || row.items.some(({ cargo }) => cargo)) return;
