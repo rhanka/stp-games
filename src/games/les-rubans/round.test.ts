@@ -1,0 +1,119 @@
+import { expect, it } from 'vitest';
+import type { GameInstance } from '../../core/contract';
+import { advance, checkTutorial, createTestContext, press, tap } from '../../core/testing';
+import { cellRect, stoneRect, UPRIGHT } from '../../grids/layout';
+import { middleOf } from '../../grids/testing';
+import game from './index';
+import { boardFor } from './layout';
+import five from './parts/5';
+import { read, type Paths } from './rules';
+import { solve } from './solve';
+import { fr } from './texts';
+
+const board = boardFor(5);
+const open = (vue = '2d', prepared?: string, progress?: string) =>
+  game.create({ ...createTestContext({ meta: game.meta, options: { vue }, prepared }), part: five, progress });
+const saved = (round: GameInstance) => JSON.parse(round.saves!.value)[1] as Paths;
+function finger(round: GameInstance, phase: 'down' | 'move' | 'up' | 'cancel', at: number) {
+  const [x, y] = middleOf(round.target3d!(cellRect(board, at))!);
+  round.input({ type: 'pointer', phase, x, y });
+}
+
+it('teaches a rightward stroke, undo, hint and the last join', () => {
+  expect(checkTutorial(game)).toEqual([]);
+  const actions: string[] = [];
+  const round = game.create(createTestContext({ meta: game.meta, prepared: 'begin', did: action => actions.push(action) }));
+  finger(round, 'down', 7);
+  finger(round, 'up', 5);
+  expect(actions).not.toContain('stretch');
+  finger(round, 'down', 5);
+  finger(round, 'up', 6);
+  expect(actions).toContain('stretch');
+});
+
+for (const vue of ['2d', '3d']) {
+  it(vue + ' keeps a fast stroke outside and back and restores a cut on undo after reopening', () => {
+    const round = open(vue);
+    finger(round, 'down', 5);
+    round.input({ type: 'pointer', phase: 'move', x: -180, y: 24 });
+    finger(round, 'up', 7);
+    expect(saved(round)[2]).toEqual([5, 6, 7]);
+    finger(round, 'down', 0);
+    finger(round, 'move', 1);
+    finger(round, 'up', 11);
+    expect(saved(round)).toEqual([[0, 1, 6, 11], [], [5], [], []]);
+    const resumed = open(vue, round.saves!.value);
+    tap(resumed, ...middleOf(UPRIGHT.buttons[0]));
+    expect(saved(resumed)).toEqual([[], [], [5, 6, 7], [], []]);
+    finger(resumed, 'down', 0);
+    finger(resumed, 'move', 3);
+    finger(resumed, 'cancel', 3);
+    expect(saved(resumed)[0]).toEqual([]);
+    finger(resumed, 'down', 0);
+    finger(resumed, 'move', 3);
+    finger(resumed, 'up', 1);
+    expect(saved(resumed)[0]).toEqual([0, 1]);
+  });
+
+  it(vue + ' describes the board and can finish with only the keyboard', () => {
+    const round = open(vue);
+    press(round, 'down');
+    expect(round.status.value).toContain(fr.names[2]);
+    expect(round.status.value).toContain(fr.twin + ' ' + fr.place(2, 3));
+    press(round, 'primary');
+    press(round, 'right');
+    expect(round.status.value).toContain(fr.totals(0, 5, 14));
+    round.view!.show(vue === '3d' ? '2d' : '3d');
+    press(round, 'right');
+    expect(round.status.value).toContain(fr.joined);
+    press(round, 'secondary');
+    expect(saved(round)[2]).toEqual([]);
+    let at = 7;
+    function go(to: number) {
+      while (at % 5 !== to % 5) {
+        const dx = at % 5 < to % 5 ? 1 : -1;
+        press(round, dx > 0 ? 'right' : 'left');
+        at += dx;
+      }
+      while (at !== to) {
+        const dy = at < to ? 5 : -5;
+        press(round, dy > 0 ? 'down' : 'up');
+        at += dy;
+      }
+    }
+    for (const path of solve(read(5, five[0])).answer) {
+      go(path[0]);
+      press(round, 'primary');
+      path.slice(1).forEach(go);
+    }
+    advance(round, 2);
+    expect(round.outcome.value?.result).toBe('won');
+    expect(game.kept!(round.progress!.value)).toBe(fr.kept(1));
+    expect(open(vue, undefined, round.progress!.value).chapter!.value.count).toBe('2/18');
+  });
+}
+
+it('can remove a wrong ribbon, undo the hint, start again or choose a grid', () => {
+  const round = open();
+  finger(round, 'down', 5);
+  finger(round, 'move', 6);
+  finger(round, 'up', 11);
+  tap(round, ...middleOf(UPRIGHT.buttons[1]));
+  expect(round.status.value).toContain(fr.guide(fr.names[2], true));
+  tap(round, ...middleOf(UPRIGHT.panelButtons[0]));
+  expect(saved(round)[2]).toEqual([]);
+  press(round, 'secondary');
+  expect(saved(round)[2]).toEqual([5, 6, 11]);
+  tap(round, ...middleOf(UPRIGHT.brushes(2)[1]));
+  expect(saved(round)[2]).toEqual([]);
+  tap(round, ...middleOf(UPRIGHT.buttons[2]));
+  tap(round, ...middleOf(stoneRect(17)));
+  expect(open('3d', round.saves!.value).chapter!.value.count).toBe('18/18');
+});
+
+it('ignores a broken position or history', () => {
+  const bad = [[0, 6], [], [], [], []];
+  for (const text of ['[', JSON.stringify([five[0], bad, []]), JSON.stringify([five[0], [[], [], [], [], []], [bad]])]) {
+    expect(open('2d', text).saves!.value).toBe('');
+  }
+});

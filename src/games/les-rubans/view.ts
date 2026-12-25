@@ -19,7 +19,7 @@ export interface Picture {
 }
 
 export const ink = hex(0x241729), ivory = hex(0xfffae4), gold = hex(0xffcd59);
-export const silk = [0xb91545, 0x1458af, 0x04755c, 0x8137a6, 0xb64408, 0x00677e, 0x994264, 0x456016, 0x353264].map(value => hex(value));
+export const silk = [0x9d0e39, 0x114aa1, 0x046048, 0x752a99, 0x963503, 0x005771, 0x833456, 0x395010, 0x302c5d].map(value => hex(value));
 export const maple = [hex(0xf5d097), hex(0xe9b97f)];
 export const rim = hex(0x69372a), joint = hex(0x89503a);
 export const mat = [hex(0x257576), hex(0x133941)];

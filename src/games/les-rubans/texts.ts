@@ -45,7 +45,7 @@ export const en: typeof fr = {
     ['', 'Shift and the arrow keys turn the board, Home brings it back and V changes the view.'],
   ],
   size: 'Board', start: 'Slide from a spool to its twin.',
-  names: ['Dot', 'Cross', 'Diamond', 'Two bars', 'Ring', 'Three dots', 'Star', 'Chevron', 'Square'],
+  names: ['Dot', 'Cross', 'Diamond', 'Two bars', 'Ring', 'Three dots', 'Star', 'Peak', 'Square'],
   tutorial: [
     { text: 'Start at the left diamond and slide right.', keys: 'Go down to the diamond, then Enter and right twice.' },
     { text: 'Tap Undo to take back your ribbon.', keys: 'Press X to take back your ribbon.' },
