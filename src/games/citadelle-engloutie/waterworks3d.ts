@@ -5,8 +5,9 @@ import type { Color } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
 import { type Level, type State, TILE, tileAt } from '../../platform';
 import type { Cues } from './cues';
+import type { Jet } from './breath';
 import { type Dive, diverOf, jetWater, seaOf, surfaceOf } from './dive';
-import { BACK, ball, chance, FRONT, WINDOW, windowAt } from './ruin3d';
+import { BACK, ball, chance, FRONT, WINDOW, windowAt, windowX } from './ruin3d';
 import { LIGHT, spray, vents } from './spray';
 import { BRASS, faint, GOAL, INK, tone, VEIL } from './theme';
 
@@ -31,7 +32,7 @@ export function drawAsleep(r: Renderer3D, level: Level): void {
   const { width, height } = level;
   const solid = (x: number, y: number) => (tileAt(level, x, y) & TILE.solid) !== 0;
   r.push(); r.material('stone', 5); r.box(width / 2, height / 2, BACK - 0.2, width, height, 0.4, tone(INK.wall, 0.42), 0); r.pop();
-  r.push(); r.translate(WINDOW.x, windowAt(level), BACK + 0.05); r.rotateX(Math.PI / 2); r.cylinder(0, 0, 0, WINDOW.radius + 0.2, 0.1, tone(INK.wall, 0.62)); r.cylinder(0, 0.06, 0, WINDOW.radius, 0.1, tone(INK.waterDeep, 0.72)); r.pop();
+  r.push(); r.translate(windowX(level), windowAt(level), BACK + 0.05); r.rotateX(Math.PI / 2); r.cylinder(0, 0, 0, WINDOW.radius + 0.2, 0.1, tone(INK.wall, 0.62)); r.cylinder(0, 0.06, 0, WINDOW.radius, 0.1, tone(INK.waterDeep, 0.72)); r.pop();
   for (const x of [5.2, 13.2]) r.box(x, height / 2, BACK + 0.1, 0.6, height, 0.4, tone(INK.wall, 0.55), 0);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     if (!solid(x, y)) continue;
@@ -108,6 +109,44 @@ const water = (r: Renderer3D, x: number, w: number, low: number, top: number, ti
   }
 };
 
+/** The wall projects up to 0.08 m. Sink the brass into it and put the slot on its face. */
+export function drawVents(r: Renderer3D, jets: readonly Jet[]): void {
+  vents(jets, (x, y, end, top, width, color) => {
+    const slot = color === INK.outline;
+    r.push();
+    r.translate((x + end) / 2, (y + top) / 2, BACK + (slot ? 0.15 : 0.05));
+    r.rotateZ(Math.atan2(top - y, end - x));
+    if (!slot) { r.material('brass'); r.glow(BRASS.air); }
+    r.box(0, 0, 0, Math.hypot(end - x, top - y), width, slot ? 0.02 : 0.16, color, 0);
+    r.pop();
+  });
+}
+
+// Nearly flat front faces only. Ten triangles for the dark disc, twenty for the ring.
+let disc: Mesh | undefined;
+let ring: Mesh | undefined;
+function drawSpray(r: Renderer3D, jets: readonly Jet[], steps: number, sea: number, time: number): void {
+  for (const bright of [false, true]) {
+    r.push();
+    if (bright) r.glow(LIGHT);
+    else r.material('cloth');
+    spray(jets, steps, sea, time, (x, y, end, _top, width, color) => {
+      if ((color === INK.jet) !== bright) return;
+      const depth = bright ? 0.09 : color === INK.waterDeep ? 0.13 : 0.05;
+      r.box((x + end) / 2, y, FRONT + depth, Math.abs(end - x), width, 0.03, color, 0);
+    }, (x, y, radius) => {
+      r.push();
+      r.translate(x, y, FRONT + (bright ? 0.09 : 0.05));
+      r.rotateX(Math.PI / 2);
+      r.scale(bright ? radius : radius + 0.07);
+      if (bright) r.mesh((ring ??= lathe([[1, 0], [0.55, 0.01]], 10)), 0, 0, 0, INK.jet);
+      else r.mesh((disc ??= lathe([[1, 0], [0, 0.01]], 10)), 0, 0, 0, INK.outline);
+      r.pop();
+    });
+    r.pop();
+  }
+}
+
 export interface Moving { readonly dive: Dive; readonly state: State; readonly time: number; readonly still: boolean; readonly detail: boolean; readonly cues?: Cues }
 export function drawWaterworks(r: Renderer3D, { dive, state, time, still, detail, cues }: Moving): void {
   const { room, level } = dive;
@@ -115,24 +154,7 @@ export function drawWaterworks(r: Renderer3D, { dive, state, time, still, detail
   const diver = diverOf(state);
   const { pools } = room.waters;
   const sea = seaOf(dive, steps);
-  if (room.jets) {
-    // The wet stone sits against the back wall. The stream clears the water skin and the diver, even where they meet.
-    const stroke = (z: number) => (x: number, y: number, end: number, top: number, width: number, color: Color) => {
-      r.push();
-      r.translate((x + end) / 2, (y + top) / 2, z + (color === INK.jet ? 0.04 : color === INK.waterDeep || (z < 0 && color === INK.outline) ? 0.08 : 0));
-      r.rotateZ(Math.atan2(top - y, end - x));
-      if (color === INK.jet) r.glow(LIGHT);
-      r.box(0, 0, 0, Math.hypot(end - x, top - y), width, 0.03, color, 0);
-      r.pop();
-    };
-    vents(room.jets, stroke(-1.25));
-    spray(room.jets, steps, jetWater(dive, steps), time, stroke(FRONT + 0.05), (x, y, radius) => {
-      r.push(); r.translate(x, y, FRONT + 0.06); r.rotateX(Math.PI / 2);
-      r.push(); r.glow(LIGHT); r.cylinder(0, 0, 0, radius, 0.04, INK.jet); r.pop();
-      r.cylinder(0, 0.03, 0, radius - 0.065, 0.03, INK.outline);
-      r.pop();
-    });
-  }
+  if (room.jets) drawSpray(r, room.jets, steps, jetWater(dive, steps), time);
   pools.forEach((pool, i) => {
     const top = pool.y + state.own[i] / pool.w;
     if (top - pool.y > 0.03 && top > sea) water(r, pool.x, pool.w, pool.y, top, time, detail, hero);

@@ -8,8 +8,8 @@ import { ROOMS } from './deeper';
 import './later';
 import { createScene3D } from './view3d';
 
-it.each(ROOMS.flatMap((room) => (['high', 'low'] as const).map((level) => ({ id: room.id, room, level }))))('$id in volumes stays light ($level)', ({ id, room, level }) => {
-  const dive = createDive(room, 'vif', 'baisse');
+it.each(ROOMS.flatMap((room) => (['high', 'low'] as const).flatMap((level) => (room.jets ? ['baisse', 'basse'] as const : ['baisse'] as const).map((sea) => ({ id: room.id, room, level, sea })))))('$id in volumes stays light ($level, $sea)', ({ id, room, level, sea }) => {
+  const dive = createDive(room, 'vif', sea);
   const scene = createScene3D(dive, { above: readLevel(ROOMS[0]), below: readLevel(ROOMS[2]) });
   const watcher = createWatcher(dive);
   const framer = createFramer(16, room.rows.length);

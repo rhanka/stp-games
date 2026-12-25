@@ -21,6 +21,7 @@ export const ball = (r: Renderer3D, x: number, y: number, z: number, radius: num
 };
 /** Where the window is: over the middle of the room, away from what counts. */
 export const WINDOW = { x: 10.4, radius: 1.45 } as const;
+export const windowX = ({ id }: Level) => id === 'souffle' ? 6.45 : WINDOW.x;
 export const windowAt = ({ height }: Level): number => (height > 12 ? 13.4 : 7.4);
 
 /** What the rock does not fill: on an upright screen nobody sees it at the sides, and other rooms can be above and below. */
@@ -68,7 +69,7 @@ export function drawRuin(r: Renderer3D, level: Level, detail: boolean, rocky = E
     for (const y of [1.2, 9.6]) { r.push(); r.material('stone', x + y); r.box(x, y, BACK + 0.14, 0.92, 0.34, 0.86, tone(INK.wall, 2.5)); r.pop(); }
   }
   // The window: a ring of cut stones, bars of bronze, and the night over the sea beyond.
-  r.push(); r.translate(WINDOW.x, windowAt(level), BACK + 0.2);
+  r.push(); r.translate(windowX(level), windowAt(level), BACK + 0.2);
   for (let i = 0; i < 14; i++) { r.push(); r.rotateZ((i / 14) * Math.PI * 2); r.material('stone', i); r.box(0, WINDOW.radius + 0.16, 0, 0.7, 0.4, 0.5, tone(INK.wall, 2.3 + 0.7 * chance(i, 3))); r.pop(); }
   r.push(); r.glow(0.85); r.rotateX(Math.PI / 2); r.cylinder(0, -0.1, 0, WINDOW.radius + 0.1, 0.04, tone(INK.waterLine, 0.42)); r.pop();
   r.push(); r.material('brass'); for (const at of [-0.72, 0, 0.72]) r.box(at, 0, 0.02, 0.07, 2 * Math.sqrt(WINDOW.radius ** 2 - at * at), 0.07, tone(INK.patina, 0.55), 0.02); r.box(0, 0, 0.02, WINDOW.radius * 2, 0.07, 0.07, tone(INK.patina, 0.55), 0.02); r.pop();

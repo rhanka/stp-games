@@ -71,11 +71,14 @@ it('the gauge is read over the palest stone: the sea on its plate, and its plate
   expect(between(INK.foam, plate)).toBeGreaterThanOrEqual(3);
 });
 
-it('keeps the stream distinct from its contour in both views', () => {
+it('keeps bubbles and spray distinct from their contour on pale stone', () => {
   expect(contrast('jet', 'outline')).toBeGreaterThanOrEqual(3);
+  for (const stone of ['stone', 'stoneEdge'] as const) expect(contrast('outline', stone)).toBeGreaterThanOrEqual(3);
   for (const lit of [0, 1]) {
-    const edge = shade(VAULT, [0, 0, 1], INK.outline, { lit, air: 1 });
+    const edge = shade(VAULT, [0, 0, 1], INK.outline, { lit, air: 1, material: 'cloth' });
     const core = shade(own(LIGHT), [0, 0, 1], INK.jet, { lit, air: 1 });
     expect(between(core, edge)).toBeGreaterThanOrEqual(3);
+    const nose = shade(own(0.1), [0, 0, 1], tone(INK.stoneEdge, 0.86), { lit, air: 1, material: 'stone' });
+    expect(between(edge, nose)).toBeGreaterThanOrEqual(3);
   }
 });

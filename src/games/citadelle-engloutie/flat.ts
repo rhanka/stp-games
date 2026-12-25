@@ -131,8 +131,8 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing
   }
   const stream = () => {
     if (room.jets) spray(room.jets, state.steps, jetWater(dive, state.steps), time, line, (x, y, radius) => {
-      r.circle(px(x), py(y), radius * tile, INK.outline);
-      r.circle(px(x), py(y), radius * tile, INK.jet, { stroke: 0.065 * tile });
+      r.circle(px(x), py(y), (radius + 0.07) * tile, INK.outline);
+      r.circle(px(x), py(y), radius * tile, INK.jet, { stroke: radius * 0.45 * tile });
     });
   };
   if (diver.act === 'hurt' && !still && diver.since % 10 < 4) return stream();

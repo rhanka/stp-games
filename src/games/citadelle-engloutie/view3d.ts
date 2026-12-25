@@ -11,7 +11,7 @@ import { CORD, type Cues } from './cues';
 import type { Framing } from './framing';
 import { poseOf } from './pose';
 import { LATER } from './part';
-import { BACK, ball, drawRuin, FRONT, WINDOW, windowAt } from './ruin3d';
+import { BACK, ball, drawRuin, FRONT, windowX, windowAt } from './ruin3d';
 import { faint, INK, tone, VAULT } from './theme';
 
 const [FOV, PITCH] = [0.5, 0.06];
@@ -34,7 +34,7 @@ export function createScene3D(dive: Dive, { above, below }: Neighbours = {}): Sc
   const mid = level.width / 2;
   const look: SceneLook = {
     mood: VAULT, background: INK.deep, shadow: faint(INK.outline, 0.75), set: room.id, whole: true, stage: { min: [-1, -1, -3], max: [level.width + 1, level.height + 1, 2] },
-    lamps: [{ at: lantern, color: [5.4, 3.1, 1.25], reach: 3 }, { at: [WINDOW.x, windowAt(level), BACK + 1.1], color: [0.5, 0.92, 1], reach: 2.6 }],
+    lamps: [{ at: lantern, color: [5.4, 3.1, 1.25], reach: 3 }, { at: [windowX(level), windowAt(level), BACK + 1.1], color: [0.5, 0.92, 1], reach: 2.6 }],
   };
 
   return {
@@ -60,7 +60,10 @@ export function createScene3D(dive: Dive, { above, below }: Neighbours = {}): Sc
       lantern[1] = hero.y + 0.82 + (still ? 0 : 0.03 * Math.sin(time * 9));
       r.begin(rig!, look);
       const upright = area.height / tile > level.height + 1;
-      r.still('ruin', bake, (r3) => drawRuin(r3, level, detail, upright ? { sides: false, above: !above, below: !below } : undefined), `${detail} ${upright}`);
+      r.still('ruin', bake, (r3) => {
+        drawRuin(r3, level, detail, upright ? { sides: false, above: !above, below: !below } : undefined);
+        if (room.jets) LATER.file?.vents(r3, room.jets);
+      }, `${detail} ${upright}`);
       if (upright) for (const [name, other, from] of [['above', above, level.height], ['below', below, -(below?.height ?? 0)]] as const) if (other) { r.push(); r.translate(0, from, 0); r.still(name, bake, (r3) => LATER.file?.asleep(r3, other)); r.pop(); }
 
       LATER.file?.waterworks(r, { dive, state, time, still, detail, cues });

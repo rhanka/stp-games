@@ -79,7 +79,7 @@ export const DEEPER: readonly Room[] = [
     '################',
   ]), jets: [
     { mouth: 1.3, fan: 4.3, y: 15.2 },
-    { mouth: 11.5, fan: 8.5, y: 13 },
+    { mouth: 11.5, fan: 8.5, y: 13.36 },
     { mouth: 6, fan: 10, y: 9.45 },
     { mouth: 10, fan: 6, y: 5.45 },
   ] },

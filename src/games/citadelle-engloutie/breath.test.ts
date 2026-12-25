@@ -7,8 +7,9 @@ import { createDive, diverOf, enterRoom, jetWater, seaOf, stepDive } from './div
 import { drawFlat } from './flat';
 import { createFramer } from './framing';
 import { follow } from './robot';
-import { FRONT } from './ruin3d';
+import { BACK, FRONT } from './ruin3d';
 import { INK } from './theme';
+import { spray } from './spray';
 import { createScene3D } from './view3d';
 import './later';
 
@@ -71,6 +72,19 @@ it.each([[320, 568], [740, 360], [1280, 800]])('shows the same four jets at %i b
       solid.record({ render3d: (r) => scene.draw(r, dive.state, frame.now, null, { ...size, x: 0, y: 0 }, size) });
       const count = steps === 116 ? 4 : steps === 24 ? 16 : 0;
       expect(flat.calls.filter((c) => (c.method === 'line' && c.args[5] === INK.jet) || (c.method === 'circle' && c.args[3] === INK.jet))).toHaveLength(count);
+      const mouths = solid.shapes('box').filter(({ position, color }) => Math.abs(position[2] - BACK - 0.05) < 1e-5 && color.every((c, i) => Math.abs(c - INK.bronze[i]) < 1e-5));
+      expect(mouths).toHaveLength(4);
+      for (const mouth of mouths) expect(mouth.material).toBe('brass');
+      if (steps === 24) {
+        for (const [i, call] of flat.calls.entries()) if (call.method === 'circle' && call.args[3] === INK.jet) {
+          const outer = flat.calls[i - 1];
+          if (outer.method !== 'circle') throw Error('Missing bubble contour');
+          expect(outer.args[3]).toBe(INK.outline);
+          expect(outer.args[2]).toBeGreaterThan(call.args[2]);
+        }
+        const discs = solid.shapes('mesh').filter(({ position, color }) => Math.abs(position[2] - FRONT - 0.05) < 0.005 && color.every((c, i) => Math.abs(c - INK.outline[i]) < 1e-5));
+        expect(discs).toHaveLength(16);
+      }
       const jets = solid.shapes().filter(({ color }) => color.every((c, i) => Math.abs(c - INK.jet[i]) < 1e-5));
       expect(jets).toHaveLength(count);
       for (const shape of jets) {
@@ -79,4 +93,10 @@ it.each([[320, 568], [740, 360], [1280, 800]])('shows the same four jets at %i b
       }
     }
   }
+});
+
+it('keeps the outer edge of every bubble below the vault', () => {
+  for (let i = 0; i < 96; i++) spray(room.jets!, i, -Infinity, i / 60, () => {}, (_, y, radius) => {
+    expect(y + radius + 0.07).toBeLessThan(16);
+  });
 });
