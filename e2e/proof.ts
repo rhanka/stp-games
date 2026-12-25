@@ -228,8 +228,8 @@ function provedBy(wanted: Wanted, github: GitHub): Proof | string {
 
 function tested(run: Run, pull: Pull, wanted: Wanted, github: GitHub): Proof | string {
   const jobs = github.jobs(run);
-  // The job `proof` of CI is for main: a pull request skips it.
-  const red = jobs.find(({ name, conclusion }) => conclusion !== 'success' && !(name === 'proof' && conclusion === 'skipped'));
+  // The job `proof` of CI is for main, and `whole` is on demand: a pull request skips both.
+  const red = jobs.find(({ name, conclusion }) => conclusion !== 'success' && !(['proof', 'whole'].includes(name) && conclusion === 'skipped'));
   if (red) return `the job ${red.name} is ${red.conclusion}`;
   for (const name of ['check', 'browser']) if (!jobs.some((job) => job.name === name)) return `no job ${name}`;
   const units = jobs.flatMap((job) => {
