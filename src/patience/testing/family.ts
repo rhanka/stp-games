@@ -7,11 +7,13 @@ import { shade } from '../../gl3d/moods';
 import { createRecordingRenderer3D, RecordingRenderer3D } from '../../gl3d/testing';
 import { PACK } from '../cards';
 import { INKS, PAPER, SHADED } from '../face3d';
+import { SALON } from '../salon';
+import type { Skin } from '../view3d';
 import { lessonHeight, placeWide } from '../../shell/placeBoard';
 import { createPatience, packOf, type Patience, patienceGame, type PatienceInstance, seedsOf } from '../game';
 import { type Move, play, type State, targetsOf } from '../rules';
 import { createSearch } from '../search';
-import { AIM, BOTTOM, BUTTON, type ButtonId, CARD, cardY, planOf, spotAt, VIEW, WIDE } from '../table';
+import { AIM, BOTTOM, BUTTON, type ButtonId, CARD, cardY, planOf, type Spot, spotAt, VIEW, WIDE } from '../table';
 import { texts } from '../texts';
 import { RING } from '../view';
 import { luck, measure } from './measure';
@@ -22,14 +24,24 @@ const press2D = (game: PatienceInstance, id: ButtonId) => {
   tap(game, x + BUTTON.width / 2, y + BUTTON.height / 2);
 };
 
-export function checkPatience(patience: Patience, floor: { shortest: number; longest: number; choices?: number }): void {
+/** Where a card, or an empty place, is seen in 3D: its middle, or that of the edge that the next card leaves. */
+export function seenAt({ solid, state }: PatienceInstance, { pile, index }: Spot): { x: number; y: number } {
+  const { x, y, width, height } = solid.frame(pile, index);
+  return { x: x + width / 2, y: index < state.piles[pile].length - 1 ? y + RING + (height - 2 * RING) * 0.08 : y + height / 2 };
+}
+
+/** `skin`: its look for grown-ups, that passes the same tests as its first one. */
+export function checkPatience(patience: Patience, floor: { shortest: number; longest: number; choices?: number }, skin?: Skin): void {
   const { rules, places, deals } = patience;
   const module = patienceGame(patience);
   const seeds = deals.map(seedsOf);
   const starts = seeds.map((list, level) => list.map((seed) => rules.deal(packOf(seed), level)));
 
-  const create = (options: Record<string, string> = {}, seed = 1, prepared?: string) =>
-    createPatience(patience, { ...createTestContext({ seed, meta: module.meta, options }), prepared });
+  const views = ['2d', '3d', ...(skin ? ['lampe'] : [])];
+  /** `vue`: `lampe` for the 3D of that look. */
+  const contextOf = (options: Record<string, string>, seed: number) =>
+    ({ ...createTestContext({ seed, meta: module.meta, options: options.vue === 'lampe' ? { ...options, vue: '3d', decor: 'lampe' } : options }), skin: options.vue === 'lampe' ? skin : undefined });
+  const create = (options: Record<string, string> = {}, seed = 1, prepared?: string) => createPatience(patience, { ...contextOf(options, seed), prepared });
   const started = (options?: Record<string, string>, seed?: number) => {
     const game = create(options, seed);
     advance(game, 2.5);
@@ -39,7 +51,7 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
   const point = (game: PatienceInstance, pile: number, count: number) => {
     const { length } = game.state.piles[pile];
     const index = length === 0 ? -1 : length - count;
-    if (game.view!.shown.peek() !== '2d') return game.solid.seenAt({ pile, index });
+    if (game.view!.shown.peek() !== '2d') return seenAt(game, { pile, index });
     const place = places[pile];
     return { x: place.x + 20, y: cardY(place, game.state.piles[pile], index) + (count > 1 ? 4 : 30) };
   };
@@ -146,7 +158,7 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
     const column = { width: 100, height: tall < 400 ? 228 : 140 };
     const { shape, scale, message } = placeWide({ width: across - 24, height: tall - 24 }, WIDE.height, column, true, module.meta.wide!.paper);
     const corner = { x: shape.width - column.width / scale, y: shape.over.right - 60 / scale };
-    for (const vue of ['2d', '3d']) {
+    for (const vue of views) {
       const game = create({ vue });
       game.fit!(shape);
       game.render(Object.assign(createRecordingRenderer(shape), { pixels: scale }));
@@ -155,7 +167,7 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
       game.state.piles.forEach((pile, i) => {
         if (pile.length === 0 && places[i].bare) return;
         const flat = plan.places[i];
-        const box = vue === '3d' ? game.solid.frame(i) : { x: flat.x - RING, y: cardY(flat, pile, pile.length - 1) - RING, width: CARD.width + 2 * RING, height: CARD.height + 2 * RING };
+        const box = vue !== '2d' ? game.solid.frame(i) : { x: flat.x - RING, y: cardY(flat, pile, pile.length - 1) - RING, width: CARD.width + 2 * RING, height: CARD.height + 2 * RING };
         const [head, foot] = [flat.column && vue === '2d' ? flat.y : box.y + RING, box.y + box.height - RING];
         // The name of the game, then the message of three lines.
         for (const [from, to, width] of [[56, 108, 166], [message.top, message.top + 58, message.width!]]) {
@@ -172,12 +184,12 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
     const shape = wide ? flat.shape : { ...VIEW, wide, over: { left: 0, right: 0 } };
     const pixels = wide ? flat.scale : (across - 24) / VIEW.width;
     const plan = planOf(places, shape, pixels);
-    for (const vue of ['2d', '3d']) {
+    for (const vue of views) {
       const game = create({ vue });
       if (wide) game.fit!(shape);
       game.render(Object.assign(createRecordingRenderer(shape), { pixels }));
       advance(game, 3);
-      const x = (pile: number) => (vue === '2d' ? plan.places[pile].x + CARD.width / 2 : game.solid.seenAt({ pile, index: game.state.piles[pile].length ? 0 : -1 }).x);
+      const x = (pile: number) => (vue === '2d' ? plan.places[pile].x + CARD.width / 2 : seenAt(game, { pile, index: game.state.piles[pile].length ? 0 : -1 }).x);
       // The cards of a family are not taken: all of them receive a card together.
       const taken = places.flatMap((place, pile) => (place.home || place.exit ? [] : [pile]));
       for (const a of taken) {
@@ -197,7 +209,7 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
   });
 
   describe('a round', () => {
-    it.each(['2d', '3d'])('is won by touch in %s, by the way that was found', (vue) => {
+    it.each(views)('is won by touch in %s, by the way that was found', (vue) => {
       const game = started({ vue }, 3);
       const search = createSearch(rules, game.state);
       search.step(Infinity);
@@ -207,7 +219,7 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
         expect(rules.key(game.state), JSON.stringify(move)).toBe(rules.key(wanted));
         advance(game, 0.8);
       }
-      expect(game.status.value).toBe(patience.words.won);
+      expect(game.status.value).toBe((vue === 'lampe' && patience.words.real?.won) || patience.words.won);
       advance(game, 5);
       expect(game.outcome.value?.result).toBe('won');
     });
@@ -318,18 +330,26 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
   });
 
   it('draws both views within their limits, by day and in the evening', () => {
-    for (const vue of ['2d', '3d']) {
+    for (const vue of views) {
       const game = started({ vue });
       const flat = createRecordingRenderer(VIEW);
       game.render(flat);
       expect(flat.calls.length).toBeGreaterThan(5);
-      if (vue === '3d') {
+      if (vue !== '2d') {
         const solid = createRecordingRenderer3D(VIEW);
         game.render3d!(solid);
         const { drawCalls, triangles } = solid.stats();
         expect(drawCalls).toBeLessThanOrEqual(40);
         expect(triangles).toBeLessThanOrEqual(60_000);
       }
+    }
+  });
+
+  it.each(views.slice(1))('stays under 85,000 triangles all along the deal in %s', (vue) => {
+    const game = create({ vue });
+    for (let i = 0; i < 60; i++) {
+      expect(new RecordingRenderer3D(VIEW).record(game).stats().triangles, `${i}`).toBeLessThanOrEqual(85_000);
+      advance(game, 0.05);
     }
   });
 
@@ -347,11 +367,23 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
     }
   });
 
+  it.runIf(skin).each([['by day', testTheme], ['in the evening', darkTestTheme]])('keeps its linen cards readable under the lamp %s', (_, theme) => {
+    const { mood, set } = new RecordingRenderer3D({ ...VIEW, theme }).record(started({ vue: 'lampe' })).look!;
+    expect(set).toBe(`${patience.id}-lampe`);
+    const seen = (color: typeof PAPER, material: 'matte' | 'satin' | 'felt' = 'matte') => shade(mood!, [0, 1, 0], color, { lit: 1, air: 1, material });
+    for (const ink of [SALON.ink.black, SALON.ink.red3d]) {
+      expect(contrast(seen(ink), seen(SALON.card.paper, 'satin'))).toBeGreaterThan(4.5);
+      expect(contrast(seen(ink), seen(SALON.card.shaded))).toBeGreaterThan(3.5);
+    }
+    expect(contrast(seen(SALON.card.paper, 'satin'), seen(SALON.card.shaded))).toBeGreaterThan(1.3);
+    expect(contrast(seen(SALON.card.shaded), seen(SALON.table.felt, 'felt'))).toBeGreaterThan(3);
+  });
+
   it('has a tutorial that can be played, whose steps point at their card in both views, and never say that all is lost', () => {
     expect(checkTutorial(module)).toEqual([]);
-    for (const { start, target } of patience.tutorial) for (const vue of ['2d', '3d']) {
+    for (const { start, target } of patience.tutorial) for (const vue of views) {
       const said: string[] = [];
-      const game = createPatience(patience, { ...createTestContext({ seed: 1, meta: module.meta, options: { vue } }), prepared: start!.prepared, did: (action) => said.push(action) });
+      const game = createPatience(patience, { ...contextOf({ vue }, 1), prepared: start!.prepared, did: (action) => said.push(action) });
       advance(game, 3);
       expect(game.status.value).toBe(patience.words.start);
       const pile = places.findIndex(({ x, y }) => x === target!.x && y === target!.y);
