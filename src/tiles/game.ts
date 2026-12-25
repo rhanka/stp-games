@@ -440,7 +440,11 @@ export function createTileGame(game: TileGame): GameModule {
       if (isWon) return;
       if (queue.length > 0) finish();
       const result = rules.tap(state, cell, s.chosen);
-      if (!result) return;
+      if (!result) {
+        // Nothing there, and nothing chosen before: the advice of the level comes back, rather than no answer.
+        if (game.cursor && isPath && !s.lost && s.chosen < 0) say(game.advice[level] ?? game.aim, game.aim);
+        return;
+      }
       if ('steps' in result) return play(result.steps);
       s.chosen = result.chosen;
       if (result.chosen >= 0) {
