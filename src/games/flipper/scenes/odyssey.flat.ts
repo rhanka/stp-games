@@ -3,7 +3,7 @@
  * side, as a painter of vases would do. Where everything is comes from odyssey.journey.ts, for both views.
  */
 import type { Color } from '../../../gl/types';
-import { type Brush, type FlatTable, type FlatView, placing, PLAIN, traced } from '../flat';
+import { type Brush, type FlatTable, type FlatView, placing, traced } from '../flat';
 import { along, arcOf, hex, times, TURN } from '../kit';
 import { arch, hour, left, smooth, stands } from '../motion';
 import table from '../tables/odyssey';
@@ -26,7 +26,7 @@ const SIRENS = ['siren1', 'siren2', 'siren3'] as const;
 const BOTH = [-1, 1] as const;
 
 /** Made once when a round opens. */
-export function odysseyFlat(): FlatTable {
+export function odysseyFlat(): Partial<FlatTable> {
   const move = placing();
   const at = (x: number, z: number): Place => [x, z];
   const drawn = (name: FigureName, color?: Color) => traced((p) => paint(p, name, at, color));
@@ -62,7 +62,8 @@ export function odysseyFlat(): FlatTable {
   const RIM = arcOf([0, 0], 0.62, 0, 324, 9);
 
   return {
-    ...PLAIN, far: hex(SKIES[0][0]), around: BLUES[0], floor: CLAY, ink: BLACK, frame: BLACK, trim: hex('b9763f'), shoulder: hex('2a1e19'), wall: hex('4a3830'), target: BRONZE,
+    far: hex(SKIES[0][0]), around: BLUES[0], floor: CLAY, ink: BLACK, frame: BLACK, trim: hex('b9763f'), shoulder: hex('2a1e19'), wall: hex('4a3830'),
+    target: BRONZE,
     drop: WINE, door: SAND, bumper: STONE, bumperTop: STONE, sling: WINE, flipper: hex('1d4f80'), band: hex('fff4dc'), ramp: hex('b9824e'), wire: BRONZE, hole: BLACK, trail: hex('ffe0a0'),
     zone: [1, 1, 1, 0], // the wind shows itself
     behind(b, view) {
