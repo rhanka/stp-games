@@ -1,14 +1,19 @@
 /** WHOLE runs the long proofs on demand. Ordinary runs replay ways.json.
  * For souffle we search the crossings below on the real clock. Each landing allows
  * single steps of waiting up to its last listed departure. We branch at the start
- * of calm, including a hit and return, and a missed jump with a tablet recovery.
+ * of calm. Only the departure at step 144 branches into a hit by jet 1 and
+ * return. Only step 900 branches into the dry pit for the tablet. We omit
+ * ducking routes, hits by jets 2 and 3 and recovery from a flooded pit.
  * The entire state is the key, including absolute time, velocity and exact home.
  * We check the way out from these nodes only. No arbitrary inputs, interruptions
  * mid-crossing, later departures or flood routes. tide.test.ts separately checks
- * idle returns through the flood and responses to full warnings.
+ * idle returns through the flood and sampled responses to full warnings.
+ * For jets unsafe() starts each exact home at step zero, even after a win.
  * Other rooms use MOVES and waits. Half metres, water buckets and tide slots
- * merge states, sometimes with different homes. Only retained representatives
- * are replayed. Bassins and dalles omit flood-only routes. Checking a return
+ * merge states, sometimes with different homes. The key also omits vx, vy,
+ * slab and load. For each rounded home unsafe() keeps the last representative
+ * and starts at its discovery step. A winning representative takes no steps.
+ * Bassins and dalles omit flood-only routes. Checking a return
  * for repeated harm does not establish a route from that return.
  */
 import { describe, expect, it } from 'vitest';

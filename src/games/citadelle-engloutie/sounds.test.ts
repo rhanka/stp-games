@@ -19,6 +19,21 @@ it.each([[1.5, 4], [14.7, 8]])('warns near the fan at %i, %i only once per beat'
   }
 });
 
+it.each([[96, 10], [144, 10], [1, 2]])('stays silent on first hearing at step %i and x %i', (steps, x) => {
+  const heard: string[] = [];
+  const sounds = createSounds({ sound: effect => heard.push(effect) });
+  const dive = createDive(room, 'vif');
+  const { state } = dive;
+  state.steps = steps;
+  Object.assign(state.hero, { x, y: 12 });
+  sounds.hear(dive, state);
+  expect(heard).toEqual([]);
+  state.steps = CYCLE;
+  state.hero.x = 10;
+  sounds.hear(dive, state);
+  expect(heard).toEqual(['splash']);
+});
+
 it('ignores a submerged intake and starts a fresh warning with each dive', () => {
   const heard: string[] = [];
   const sounds = createSounds({ sound: (effect) => heard.push(effect) });

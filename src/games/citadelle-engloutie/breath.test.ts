@@ -16,6 +16,11 @@ import './later';
 const room = ROOMS.find(({ id }) => id === 'souffle')!;
 
 it('warns, blows and rests until the tide covers the mouth', () => {
+  for (const jet of room.jets!) {
+    expect(jet.y - intake(jet)).toBeCloseTo(1.16, 6);
+    expect(intake(jet) + 1.75 - 0.8).toBeLessThan(jet.y - RADIUS);
+  }
+  expect(intake(room.jets![1])).toBeGreaterThan(12);
   const jet = room.jets![3];
   expect([0, 95, 96, 143, 144, 251, CYCLE].map((step) => breath(step, intake(jet) - 0.01, jet))).toEqual(['bubbles', 'bubbles', 'blow', 'blow', 'quiet', 'quiet', 'bubbles']);
   expect(breath(96, intake(jet), jet)).toBe('drowned');

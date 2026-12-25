@@ -3,7 +3,7 @@ import { copyState, TILE, tileAt } from '../../platform';
 import { breath, CYCLE, touches } from './breath';
 import { ROOMS } from './deeper';
 import { explore, unsafe } from './robot';
-import { enterRoom, isDrowned, jetWater, seaOf, stepDive, type Dive } from './dive';
+import { diverOf, enterRoom, isDrowned, jetWater, seaOf, stepDive, type Dive } from './dive';
 
 const room = ROOMS.find(({ id }) => id === 'souffle')!;
 const jets = room.jets!;
@@ -66,10 +66,12 @@ it.each(paces)('can swim against either pit wall through the %s flood', (pace) =
 it.each(paces)('can leave every full warning during the %s tide', (pace) => {
   const dive = enterRoom(room, pace);
   const { run } = dive.weight;
+  const checked = new Set<number>();
   for (let steps = 0; !isDrowned(dive, { ...dive.state, steps }); steps += CYCLE) {
     // The farthest points from cover on either side, including both lips.
     for (const [n, y, xs] of [[1, 12, [8.2, 9.99, 10, 11.8]], [2, 8, [5.7, 8, 10.3]], [3, 4, [5.7, 5.99, 10, 10.3]]] as const) {
       if (breath(steps, jetWater(dive, steps), jets[n]) !== 'bubbles') continue;
+      checked.add(n);
       for (const x of xs) for (const vx of [-run, 0, run, null]) for (const duck of n === 1 ? [false, true] : [true]) {
         if (!steps && vx === null) continue; // No jump in progress before entry.
         const state = copyState(dive.state);
@@ -84,7 +86,63 @@ it.each(paces)('can leave every full warning during the %s tide', (pace) => {
       }
     }
   }
+  expect([...checked].sort()).toEqual([1, 2, 3]);
 }, 20_000);
+
+it.each(paces)('blows on standing divers but lets them run clear at %s', pace => {
+  const dive = enterRoom(room, pace);
+  for (const [n, x, y, direction] of [[1, 10, 12, 1], [2, 8, 8, -1], [3, 5.99, 4, -1], [3, 10, 4, 1]]) {
+    for (const run of [false, true]) {
+      const state = copyState(dive.state);
+      state.steps = 1260;
+      Object.assign(state.hero, { x, y, peak: y, seen: state.steps });
+      const hits: number[] = [];
+      for (let i = 1; i < 144; i++) {
+        stepDive(dive, state, { x: run && i <= 53 ? direction : 0 });
+        if (state.events.some(e => e.type === 'down' && e.name === 'jet')) hits.push(i);
+      }
+      expect(hits, 'jet ' + n).toEqual(run ? [] : [96]);
+    }
+  }
+});
+
+it('keeps the high jet above a jump while it blows', () => {
+  const dive = enterRoom(room, 'normal');
+  const { state } = dive;
+  let peak = 12;
+  for (let i = 1; i < 144; i++) {
+    stepDive(dive, state, { x: 0, jump: i === 78 });
+    if (i >= 96) {
+      expect(breath(i, jetWater(dive, i), jets[0])).toBe('blow');
+      peak = Math.max(peak, state.hero.y);
+    }
+    expect(state.events.some(e => e.type === 'down')).toBe(false);
+  }
+  expect(peak).toBeGreaterThan(12.8);
+});
+
+it('can finish a leap, pull up or climb out of water before the last jet blows', () => {
+  for (const [move, start, x, y, warning] of [
+    ['leap', 1205, 1.5, 4, 1260],
+    ['pull', 740, 9.7, 2.5, 756],
+    ['out', 735, 9.7, 2, 756],
+  ] as const) {
+    const dive = enterRoom(room, 'normal');
+    const { state } = dive;
+    state.steps = start;
+    Object.assign(state.hero, { x, y, peak: y, seen: start });
+    let seen = false;
+    for (let i = start + 1; i <= warning + 96; i++) {
+      stepDive(dive, state, { x: state.hero.x < 11 ? 1 : 0, jump: move === 'leap' && i === start + 49 });
+      const hero = diverOf(state);
+      seen ||= move === 'leap' ? hero.act === 'air' && hero.jump === 'leap' : hero.act === move;
+      expect(state.events.some(e => e.type === 'down')).toBe(false);
+    }
+    expect(seen, move).toBe(true);
+    expect(breath(state.steps, jetWater(dive, state.steps), jets[3])).toBe('blow');
+    expect(state.hero.x).toBeGreaterThan(10.3);
+  }
+});
 
 it('distinguishes timing, speed and homes and checks even a late winning return from step zero', () => {
   const dive = enterRoom(room, 'normal');
@@ -101,4 +159,9 @@ it('distinguishes timing, speed and homes and checks even a late winning return 
   const found = explore(dive, { starts: [...starts, late], clock: true, choices: () => [] });
   expect(found.states).toBe(7);
   expect(unsafe(dive, found.nodes, 8192)).toEqual(['10,12']);
+  // The second crossing is submerged at first. A dry replay would hit at 96.
+  Object.assign(late.hero, { safeX: 8, safeY: 8 });
+  const lower = explore(dive, { starts: [late], clock: true, choices: () => [] });
+  expect(unsafe(dive, lower.nodes, 599)).toEqual([]);
+  expect(unsafe(dive, lower.nodes, 600)).toEqual(['8,8']);
 });
