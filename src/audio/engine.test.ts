@@ -238,3 +238,12 @@ it('hits as hard as the game tells, and holds a burst of bumpers under the ceili
   expect(context.beforeCeiling).toBeLessThan(1);
   expect(peak).toBeGreaterThan(0.05);
 });
+
+it('keeps distinct strikes of one note and still merges ordinary repeats', async () => {
+  const { engine } = await ready();
+  engine.effect('low', 0, 2);
+  engine.effect('low', 0, 2);
+  engine.effect('low', 0, 2, 0.6, true);
+  engine.effect('low', 0, 2, 0.6, true);
+  expect(engine.voices).toBe(3);
+});
