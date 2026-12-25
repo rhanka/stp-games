@@ -26,6 +26,7 @@ export interface RecordedShape {
   material: Material;
   seed: number;
   glow: number;
+  triangles: number;
 }
 
 export interface RecordingRenderer3DInit {
@@ -43,7 +44,8 @@ const after = (a: Rows, b: Rows): number[] => [0, 4, 8].flatMap((row) => [0, 1, 
   a[row] * b[column] + a[row + 1] * b[column + 4] + a[row + 2] * b[column + 8] + (column === 3 ? a[row + 3] : 0)));
 
 /** What a batch holds, one shape after the other. */
-const recorded = ({ shape, data, count }: Batch, group?: Rows, light = 0) => Array.from({ length: count }, (_, index): RecordedShape => {
+const recorded = (batch: Batch, group?: Rows, light = 0) => Array.from({ length: batch.count }, (_, index): RecordedShape => {
+  const { shape, data } = batch;
   const own = data.subarray(index * INSTANCE_FLOATS, (index + 1) * INSTANCE_FLOATS);
   const m = group ? after(group, own) : own;
   return {
@@ -57,6 +59,7 @@ const recorded = ({ shape, data, count }: Batch, group?: Rows, light = 0) => Arr
     material: MATERIALS[own[20]],
     seed: own[21],
     glow: own[22] + light,
+    triangles: trianglesOf(batch).count / 3,
   };
 });
 

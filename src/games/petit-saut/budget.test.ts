@@ -106,8 +106,7 @@ describe('the triangle budget', () => {
           if (lane.kind === 'meadow') continue;
           const { pattern } = data.ground[isMarked(lane) ? 'special' : lane.kind]!;
           const marks = shapes.filter(({ shape, position: [, y, z], size: [, height] }) => Math.abs(z + index) < 0.499 && y >= HEIGHTS[lane.kind] - 0.001 && y < HEIGHTS[lane.kind] + 0.05 && (shape === 'mesh' || (shape === 'box' && height <= 0.1)));
-          // A sheet has two triangles, a box twelve.
-          most[pattern] = Math.max(most[pattern] ?? 0, marks.reduce((sum, { shape }) => sum + (shape === 'mesh' ? 2 : 12), 0));
+          most[pattern] = Math.max(most[pattern] ?? 0, marks.reduce((sum, { triangles }) => sum + triangles, 0));
         }
       }
     }

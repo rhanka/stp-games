@@ -57,8 +57,8 @@ function drawn(world: World, stage: Stage, data: Data, index: number): Record<'2
       }
       return call.method === 'circle' && isLamp(call.args[3]) && Math.abs(call.args[1] - middle) < 6 ? [{ x: call.args[0] / CELL - 0.5, radius: call.args[2] / CELL }] : [];
     }),
-    '3d': r3.shapes(beam ? 'box' : 'mesh').flatMap(({ position, size, scale, color }) => (isLamp(color)
-      && Math.abs(position[2] + index) < 0.01 && (!beam || Math.abs(size[1] - 0.012) < 1e-3) ? [{ x: position[0], radius: (size[2] * scale[2]) / 2 }] : [])),
+    '3d': r3.shapes('mesh').flatMap(({ position, size, scale, color }) => (isLamp(color)
+      && Math.abs(position[2] + index) < 0.01 ? [{ x: position[0], radius: (size[2] * scale[2]) / 2 }] : [])),
   };
 }
 
