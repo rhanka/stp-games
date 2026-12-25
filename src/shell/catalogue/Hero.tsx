@@ -13,9 +13,12 @@ import { texts } from './texts';
 const isPainted = ({ meta }: GameCard) => meta.featured ?? false;
 
 /** On a phone held flat, the least height of the featured game is the one of the screen. Higher than that, with a larger text, it scrolls with the page: held at the top, it would hide
- * its own foot. The observer goes with the element. */
+ * its own foot. Preact calls what it returns when the element goes. */
 function markTall(header: HTMLElement | null) {
-  if (header) new ResizeObserver(() => header.toggleAttribute('data-tall', header.offsetHeight > parseFloat(getComputedStyle(header).minHeight) + 1)).observe(header);
+  if (!header || typeof ResizeObserver !== 'function') return undefined;
+  const observer = new ResizeObserver(() => header.toggleAttribute('data-tall', header.offsetHeight > parseFloat(getComputedStyle(header).minHeight) + 1));
+  observer.observe(header);
+  return () => observer.disconnect();
 }
 
 /** The name of the site, the search, and the latest game that has a large picture, or the one of the week when several came together. */

@@ -28,6 +28,7 @@ painted pictures in `pictures/`): see [the design](design/GAME_THEME.md) and [it
   opens again. Its page gives the reason, and other games to play.
 - On a phone held flat (560 px wide or more, 480 high or less, in px whatever the size of the text), the featured game has the left, 45 % of the width, with the ages and the first shelf at its right. It leaves the screen with the foot of that shelf, or scrolls with the page when a larger text makes it higher than the screen; the others take
   the whole width. Under 288 px of height, with the bars of the browser, it keeps its name and "Jouer" only. The last game is smaller there, and still above the first shelf. Elsewhere it is above the shelves.
+  Checked up to a text twice as large; beyond that, not verified.
 - The featured game is the latest one that has a large picture (`theme/pictures/hero-<id>-light.webp` and `-dark`). When several came in the same version, it is the number
   of the week modulo their number: no server is asked. A closed one is left out. When all of them wait, an open game comes over the picture of its place.
 - The colour of a box is in the folder of the game, `look.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). A game that names none gets one of the house, always the same.
