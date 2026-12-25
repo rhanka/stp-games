@@ -1,0 +1,195 @@
+/* The screens of the accounts, in the panel of the theme. Colours and radii come from its variables alone. */
+.g-people {
+  justify-items: start;
+  padding-top: .75rem;
+}
+
+.g-people h1 {
+  margin: 0;
+  font: 400 1.75rem/2.125rem var(--st-semantic-game-font-display);
+  overflow-wrap: anywhere;
+}
+
+.g-people h1:focus,
+.g-people-sure > p:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.g-people h2 {
+  margin: .5rem 0 0;
+  font: 700 1.1875rem/1.625rem var(--st-semantic-game-font-label);
+}
+
+.g-people p {
+  margin: 0;
+}
+
+.g-people :is(.g-play, .g-chip) {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.g-people form {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  width: 100%;
+  margin: 0;
+}
+
+.g-people-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem .75rem;
+  max-width: 100%;
+}
+
+.g-people-list {
+  display: grid;
+  gap: .5rem;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+/* A line is kept for it, so that nothing moves under the finger. */
+.g-people-news {
+  min-height: 1.5rem;
+}
+
+.g-people-news[role="alert"] {
+  color: var(--st-semantic-feedback-error);
+  font-weight: 700;
+}
+
+.g-people-news[role="alert"]:empty {
+  min-height: 0;
+  margin-top: -1rem;
+}
+
+/* To be read, and no alarm. */
+.g-people-note {
+  padding: .75rem 1rem;
+  border-inline-start: 4px solid var(--st-semantic-feedback-info);
+  background: var(--st-semantic-surface-subtle);
+}
+
+.g-people-name {
+  font: 400 1.5625rem/2rem var(--st-semantic-game-font-display);
+}
+
+/* Read aloud, or copied, from the other side of a table. */
+.g-people-shown {
+  font: 700 2.75rem/3.25rem var(--st-semantic-game-font-label);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .06em;
+  -webkit-user-select: all;
+  user-select: all;
+}
+
+.g-people-shown > [aria-hidden] > span + span {
+  margin-inline-start: .3em;
+}
+
+.g-people-field {
+  display: grid;
+  justify-items: start;
+  gap: .375rem;
+}
+
+.g-people-field label {
+  font: 700 1.0625rem/1.5rem var(--st-semantic-game-font-label);
+}
+
+.g-people input.g-field {
+  font: 700 1.5rem/2rem var(--st-semantic-game-font-label);
+  letter-spacing: .15em;
+}
+
+.g-people-digits-2 {
+  width: 6rem;
+}
+
+.g-people-digits-4 {
+  width: 8rem;
+}
+
+.g-people-digits-6 {
+  width: 11rem;
+}
+
+.g-people-secret {
+  -webkit-text-security: disc;
+}
+
+.g-people select.g-field {
+  width: auto;
+  color-scheme: light;
+}
+
+.g-people-tick {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  align-items: center;
+  gap: .75rem;
+  min-height: 2.75rem;
+}
+
+.g-people-tick input {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: 0;
+  accent-color: var(--st-semantic-action-primary);
+}
+
+.g-people-tick label {
+  padding-block: .625rem;
+}
+
+.g-people-asks,
+.g-people-slabs {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.g-people-asks > li,
+.g-people-sure {
+  display: grid;
+  justify-items: start;
+  gap: .625rem;
+}
+
+.g-people-slabs .g-slab {
+  width: 100%;
+  padding: .5rem 1rem;
+  border: 0;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.g-people-slabs svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* Two people side by side, on a tablet or a phone held flat. */
+@media (min-width: 35rem) {
+  .g-people-slabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .g-people-asks > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .g-people-asks > li > [role="alert"] {
+    grid-column: 1 / -1;
+  }
+}
