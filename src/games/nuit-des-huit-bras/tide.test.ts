@@ -12,9 +12,9 @@ import './later';
 import { createRobot, GOOD, type Hand, SLOW } from './robot';
 import { comeBack, stepWorld } from './rules';
 import { read, write } from './save';
-import { CHASE, HIGHEST, lidOf, RISE, seenLevel, startTide, STOREY, stepTide } from './tide';
+import { CHASE, HIGHEST, lidOf, QUIET, RISE, seenLevel, startTide, STOREY, stepTide } from './tide';
 import { fr as known } from './texts';
-import { en, fr } from './words';
+import { en, fr, words } from './words';
 import { createWorld, KEEPER, SEA, type World } from './world';
 
 /** The whole of what version 0.2.100 accepts of a kept round, before it looks at the numbers. */
@@ -107,6 +107,30 @@ describe('the sea that rises', () => {
       console.log('from the last lamp', pace, lit, `${world.clock.toFixed(1)} s, spare ${spare.toFixed(1)} rows`);
       expect([world.lit[lit], drowned]).toEqual([true, false]);
     }
+  });
+
+  it('is told at the step of who climbs a ladder too', () => {
+    for (const stance of ['ladder', 'air'] as const) {
+      const world = begin('brise', 1, 1);
+      const { x, top, bottom } = world.place.ladders.find(({ column }) => column === 1)!;
+      placeHero(world.state, x, 20 - (top + bottom) / 2);
+      if (stance === 'ladder') for (let i = 0; i < 4; i++) stepWorld(world, { x: 0, up: true }, () => 0.5);
+      world.keeper.stance = stance;
+      Object.assign(world.tide!, { level: world.keeper.y + 1.3, down: 0, quiet: 0 });
+      if (stance === 'ladder') expect([world.state.hero.mode, world.state.hero.ground]).toEqual(['ladder', false]);
+      expect(stepTide(world), stance).toBe(stance === 'ladder' ? words.near : '');
+    }
+  });
+
+  it('says the life first, and its own word after it: a step that costs a life does not use it up', () => {
+    const world = begin('brise', 1);
+    comeBack(world);
+    // The water at its bed, and who comes back on the lowest step.
+    Object.assign(world.tide!, { level: SEA, down: 0, quiet: 0 });
+    world.news.push('life');
+    expect([stepTide(world), world.tide!.told]).toEqual(['', false]);
+    world.news.length = 0;
+    expect([stepTide(world), world.tide!.told]).toEqual([words.near, true]);
   });
 
   /** An arm takes a life from who stands dry, without a flame, while the water is at this level. Returns the lives that are left four seconds later. */
@@ -208,7 +232,7 @@ describe('the sea that rises', () => {
   });
 
   it('goes by steps with reduced motion, and never seems lower than it is', () => {
-    const tide = { level: 17.3, down: 0, told: false };
+    const tide = { level: 17.3, down: 0, told: false, quiet: 0 };
     expect([seenLevel(tide, true, 3), seenLevel({ ...tide, level: 17 }, true, 3), seenLevel(tide, false, 0)]).toEqual([17, 17, 17.3]);
   });
 
@@ -245,6 +269,16 @@ describe('the stair of the second night', () => {
       expect(!!worldOf(game).tide, text).toBe(false);
       advance(game, 6);
       expect(marked(game), text).toBe(false);
+    }
+  });
+
+  it.each(['brise', 'grand-vent', 'tempete'])('leaves its rule to be read for 3 s, whatever the hand does, at the pace %s', (allure) => {
+    for (const text of ['1.1.3.500.0.0.0000.111', '1.1.3.500.0.012.1000.111']) for (const seed of [1, 2, 3, 4]) {
+      const game = module.create(createTestContext({ seed, meta, options: { vue: '3d', allure }, prepared: text }));
+      for (let i = 0; i < 60 * QUIET - 2; i++) {
+        advance(game, 1 / 60);
+        expect(game.status!.value, `${text}, ${(i / 60).toFixed(2)} s`).toBe(fr.begin);
+      }
     }
   });
 
@@ -329,12 +363,12 @@ describe('the stair of the second night', () => {
       // With the file itself, and the sea in it.
       const flat = start('1.1.3.500.0.012.1000.111', undefined, '2d');
       flat.fit!({ ...shape, over: { left: 0, right: 0 } });
-      advance(flat, 7);
+      advance(flat, 1);
       const r = createRecordingRenderer({ ...shape, reducedMotion });
       flat.render(r);
       const dry = start('1.1.3.500.0.12.1000.111', undefined, '2d');
       dry.fit!({ ...shape, over: { left: 0, right: 0 } });
-      advance(dry, 7);
+      advance(dry, 1);
       const without = createRecordingRenderer({ ...shape, reducedMotion });
       dry.render(without);
       expect(r.calls.length).toBeGreaterThan(without.calls.length);
