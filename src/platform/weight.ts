@@ -169,11 +169,11 @@ function stand(level: Level, boxes: Boxes, state: State, hero: Weighted, input: 
   if (hero.wish > 0 && prepare(level, boxes, hero, way, weight, !!input.up)) return;
   const goal = way * (runs ? weight.run : weight.walk);
   hero.vx = toward(hero.vx, goal, (goal === 0 || goal * hero.vx < 0 || Math.abs(goal) < Math.abs(hero.vx) ? weight.stop : weight.start) * DT);
-  // A careful foot feels the end of the floor.
+  // A careful foot feels the end of the floor. Already past it, after a run, it stops there: it is not sent back at the speed that would undo its last step.
   if (!runs && Math.abs(hero.vx) <= weight.walk + 0.01 && hero.vx !== 0) {
     const side = hero.vx > 0 ? 1 : -1;
     const left = edgeAhead(boxes, hero, side, 0.1);
-    if (left < Infinity) hero.vx = side * Math.min(Math.abs(hero.vx), left / DT);
+    if (left < Infinity) hero.vx = side * Math.min(Math.abs(hero.vx), Math.max(0, left) / DT);
   }
   const middle = hero.x;
   if (holds(boxes, middle, hero.y)) hero.lip = middle;

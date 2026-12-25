@@ -1,8 +1,8 @@
 {
  "bassins": {
-  "calme": "R28 Rj1 R40 n25 L28 Lj1 L40 rj1 r30 nx1 n240 L24 l59",
-  "normal": "R28 Rj1 R40 n25 L28 Lj1 L40 rj1 r30 nx1 n240 L24 l59",
-  "vif": "r24 lj1 l30 n32 R28 Rj1 R40 nx1 n240 lj1 l30 n16 l24 n24"
+  "calme": "R12 n30 Rd40 r114 nx1 n240 R28 Rj1 R68 Rj1 R40",
+  "normal": "R12 n30 Rd40 r114 nx1 n240 R28 Rj1 R68 Rj1 R40",
+  "vif": "R12 n30 Rd40 r114 nx1 n240 R28 Rj1 R68 Rj1 R40"
  },
  "dalles": {
   "calme": "R40 L12 R28 Rj1 R40 n27 R12 nx1 n240 L12 n30 lj1 l30 n37 R12 n68 l75",

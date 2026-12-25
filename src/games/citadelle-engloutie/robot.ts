@@ -102,6 +102,9 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
     const done: (readonly [Input, number])[] = [];
     const act = (input: Input & { readonly use?: boolean }) => {
       stepDive(where, state, input, input.use);
+      const { x, y, vx, act: name } = diverOf(state);
+      // Nothing in these rooms carries her faster than she runs: a way that does goes through a fault of the rules, and proves nothing.
+      if (Math.abs(vx) > where.weight.run * 1.01) throw new Error(`${name} at ${vx.toFixed(1)} tiles a second, at ${x.toFixed(2)}, ${y.toFixed(2)}`);
       for (const { index, type } of state.events) { if (index !== undefined) reached.add(index); if (type === 'down') hurts.add(`${Math.round(state.hero.x)},${Math.round(state.hero.y)}`); }
     };
     for (const [input, count] of move) { let i = 0; for (; i < count && !state.won; i++) act(input); done.push([input, i]); }

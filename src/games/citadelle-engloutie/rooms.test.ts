@@ -68,6 +68,17 @@ const throughTheBasins = (dive: ReturnType<typeof createDive>) => {
   play(dive, { x: 1 }, 600, ({ won }) => won);
 };
 
+it('stops with her toes over an edge that she has run past, and is not thrown back', () => {
+  for (let run = 20; run < 40; run++) {
+    const dive = createDive(roomOf('bassins'), 'vif');
+    play(dive, { x: 1 }, 400, (state) => diverOf(state).act === 'stand' && state.hero.x > 7);
+    play(dive, { x: -1 }, run);
+    let fastest = 0;
+    play(dive, { x: -0.5 }, 60, ({ hero }) => { fastest = Math.max(fastest, hero.vx); return false; });
+    expect(fastest, `after ${run} steps of a run`).toBeLessThan(0.1);
+  }
+});
+
 it('covers the urchins with the water of the other basin, and gives it back', () => {
   const dive = createDive(roomOf('bassins'), 'vif');
   play(dive, { x: 1 }, 400, (state) => diverOf(state).act === 'stand' && state.hero.x > 5);
@@ -128,16 +139,15 @@ const against = (dive: ReturnType<typeof createDive>, input: (state: State, blow
 it.each(Object.entries(ways).flatMap(([id, paces]) => Object.entries(paces).map(([pace, way]) => ({ id: id as RoomId, pace: pace as Pace, way }))))('$id has a way out that is known, at the pace "$pace"', ({ id, pace, way }) => {
   const dive = enterRoom(roomOf(id), pace);
   const told: string[] = [];
-  let widest = 0;
+  let fastest = 0;
   for (const [input, count] of readWay(way)) for (let i = 0; i < count && !dive.state.won; i++) {
-    const { x, act } = diverOf(dive.state);
     stepDive(dive, dive.state, input, input.use);
-    // Never through the stone: a step is a step, but for the return after a blow.
-    if (act !== 'hurt') widest = Math.max(widest, Math.abs(dive.state.hero.x - x));
+    fastest = Math.max(fastest, Math.abs(dive.state.hero.vx));
     if (dive.state.steps % 15 === 0 || dive.state.won) told.push(`${dive.state.steps}:${diverOf(dive.state).act} ${dive.state.hero.x.toFixed(1)},${dive.state.hero.y.toFixed(1)}`);
   }
-  if (pace !== 'normal') console.log(`WALK ${id} ${pace} ${told.join(' ')}`);
-  expect([dive.state.won, widest < 0.5]).toEqual([true, true]);
+  expect(dive.state.won, told.slice(-12).join(' ')).toBe(true);
+  // Never faster than she runs.
+  expect(fastest).toBeLessThan(dive.weight.run * 1.01);
 });
 it('knows a way for each room with a sea, at each pace', () => {
   expect(Object.entries(ways).map(([id, paces]) => [id, Object.keys(paces)])).toEqual(ROOMS.filter(({ dry }) => !dry).map(({ id }) => [id, Object.keys(PACES)]));
