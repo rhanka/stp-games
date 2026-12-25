@@ -47,6 +47,8 @@ const ROOMS = {
   tiles: ['bloc-qui-roule', 'caisses-au-quai', 'dernier-pion', 'la-barque-coincee', 'sur-la-glace'],
   /** Window frames and curtains in the light of the street, in view3d.test.ts. */
   street: ['bonne-nuit-la-maison'],
+  /** Numbers on wooden tiles, measured in taquin/view.test.ts. */
+  sliding: ['taquin'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
