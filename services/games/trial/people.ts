@@ -6,7 +6,7 @@ import type { Contact, Person } from '../../../src/duo/accounts';
 import { nicknameFrom, type Nickname } from '../../../src/duo/words';
 import type { Accounts, SignIns } from '../accounts';
 
-const COOKIE = 'games';
+export const COOKIE = 'games';
 const TABLES = `
   PRAGMA foreign_keys = ON;
   CREATE TABLE IF NOT EXISTS person (id TEXT PRIMARY KEY, animal INTEGER NOT NULL, trait INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('adult', 'child')),

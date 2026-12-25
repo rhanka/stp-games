@@ -216,8 +216,9 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
       if (isHeld) return notWritten();
       throw error;
     }
+    // An erasure counts for the person, whatever the device: each one makes whoever is signing in at that moment do it again (fresh.ts).
     // The page of the trial has one limit for all who hold no device yet: they try its secret.
-    if (request.method !== 'GET' && (who || !isApi) && !may(who?.session ?? '')) {
+    if (request.method !== 'GET' && (who || !isApi) && !may((name === ERASE ? who?.person : who?.session) ?? '')) {
       if (no && mayTell('')) tell('too many noes');
       return new Response(null, { status: 429 });
     }

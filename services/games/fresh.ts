@@ -36,7 +36,10 @@ export interface Login {
 export function createSignIn({ login, clock = pageClock }: { login: Login; clock?: Clock }) {
   const seconds = () => clock.now() / 1000;
   const start = seconds() + AHEAD;
-  /** An erasure too, of anybody: which sign-in was that of the person is not kept, so whoever signed in before it signs in again. */
+  /**
+   * An erasure too, of anybody: which sign-in was that of the person is not kept, so whoever signed in before it signs in again. The pace of the erasures of one person (`limits.ts`) keeps
+   * that rare.
+   */
   let entersFrom = start;
   const read = async (request: Request, from: number, limit: number) => {
     const session = await login.readSession(request);

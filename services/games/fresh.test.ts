@@ -7,10 +7,11 @@ afterEach(async () => { for (const end of ends.splice(0).reverse()) await end();
 
 const NOW = 1_800_000_000;
 const ORIGIN = 'http://games.test';
+const LONG = 28_800;
 const GONE = '__Host-games=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
 
-/** Each call is a program that has just started. Its sessions last eight hours, as those of `site-login` do when nobody says anything. */
-function siteLogin(now: () => number) {
+/** Each call is a program that has just started. `lasts`: eight hours, when nobody has told `site-login` anything. */
+function siteLogin(now: () => number, { lasts = policyFor(ORIGIN).sessionTtlSeconds, origin = ORIGIN }: { lasts?: number; origin?: string } = {}) {
   const ended = new Set<string>();
   /** `before`: nothing was done. `hook`: the sign-in has ended, and what an app does then has failed. */
   const state = { fails: null as 'before' | 'hook' | 'at once' | 'never' | null, slow: 0, calls: 0 };
@@ -20,13 +21,13 @@ function siteLogin(now: () => number) {
     return all.length === 1 ? all[0][1] : undefined; // given twice, it is nobody's
   };
   const login: Login = {
-    policy: policyFor(ORIGIN),
+    policy: policyFor(origin),
     async readSession(request) {
       const held = heldBy(request);
       if (!held || ended.has(held)) return null;
       const [userId, authTime] = held.split('.');
       await new Promise((done) => setTimeout(done, state.slow)); // the cookie is opened: another request can pass meanwhile
-      return now() / 1000 > Number(authTime) + 28_800 ? null : { siteSessionId: held, userId, authTime: Number(authTime) };
+      return now() / 1000 > Number(authTime) + lasts ? null : { siteSessionId: held, userId, authTime: Number(authTime) };
     },
     router: { fetch(request) {
       if (state.fails === 'at once') throw new Error('Not a promise');
@@ -35,7 +36,7 @@ function siteLogin(now: () => number) {
   };
   async function logout(request: Request) {
     const { pathname } = new URL(request.url);
-    if (pathname !== '/auth/logout' || request.method !== 'POST' || request.headers.get('origin') !== ORIGIN) return new Response(null, { status: 403 });
+    if (pathname !== '/auth/logout' || request.method !== 'POST' || request.headers.get('origin') !== origin || !request.url.startsWith(`${origin}/`)) return new Response(null, { status: 403 });
     state.calls++;
     if (state.fails === 'before') return new Response(null, { status: 500 });
     if (!await login.readSession(request)) return new Response(null, { status: 401 });
@@ -56,9 +57,9 @@ function started() {
 }
 
 /** The service, ten seconds after its start: it takes no sign-in from before NOW + 5. */
-async function program(volume: Volume) {
+async function program(volume: Volume, more?: Parameters<typeof siteLogin>[1]) {
   let at = NOW * 1000;
-  const door = siteLogin(() => at);
+  const door = siteLogin(() => at, more);
   const service = await begin(volume, '', 'before', [], undefined, {}, door);
   at += 10_000;
   const enter = (cookie: string) => service.send('/api/games/v1/session', { method: 'POST', cookie, body: '{}' });
@@ -70,7 +71,7 @@ const signedIn = (id: string, age = 0) => `__Host-games=${id}.${NOW + 10 - age}`
 
 it('counts the minute of a stop from the central sign-in, not from the session here', async () => {
   let at = NOW - 1000;
-  const { signedInNow } = siteLogin(() => at * 1000);
+  const { signedInNow } = siteLogin(() => at * 1000, { lasts: LONG });
   at = NOW;
   const from = (time: number | string) => signedInNow(new Request('https://games.test/api/games/stop', { headers: { cookie: `__Host-games=somebody.${time}` } }));
   for (const [age, isGood] of [[0, true], [FRESH, true], [FRESH + 1, false], [300, false], [-5, true], [-6, false]] as const) expect(await from(NOW - age), `${age} s`).toBe(isGood ? 'somebody' : undefined);
@@ -113,11 +114,43 @@ it('ends a sign-in that has not served yet with a sign-out on the same device', 
 });
 
 it('takes no sign-in of more than five minutes, whatever limit it has elsewhere, and none that is given twice', async () => {
-  const { enter, later, lines } = await program(newVolume());
+  const { enter, later, lines } = await program(newVolume(), { lasts: LONG });
   later(ENTERS + 1);
   expect([(await enter(signedIn(ANN))).status, lines()]).toEqual([401, [0, 0]]);
   expect((await enter(`${signedIn(ANN, -1)}; ${signedIn(ANN, -2)}`)).status).toBe(401);
   expect((await enter(signedIn(ANN, -1))).status).toBe(204); // exactly five
+  // As it is told in fact: a minute.
+  const real = await program(newVolume());
+  real.later(61);
+  expect([(await real.enter(signedIn(ANN))).status, (await real.enter(signedIn(ANN, -1))).status]).toEqual([401, 204]);
+});
+
+it('ends a sign-in at the address that `site-login` was given, whatever that of the request', async () => {
+  const { enter, door } = await program(newVolume(), { origin: 'https://other.test' });
+  expect([(await enter(signedIn(ANN))).status, door.state.calls]).toEqual([204, 1]);
+});
+
+it('moves nothing for an erasure that is refused or fails', async () => {
+  const { signedIn: ask, over } = started();
+  const call = (path: string, answer: (request: Request) => Promise<Response>, cookie = '') => over({ fetch: answer }).fetch(new Request(`${ORIGIN}/api/games/v1/${path}`, { method: 'POST', headers: { cookie } }));
+  const enter = async (id: string) => (await call('session', async (request) => new Response(await ask(request) ?? 'nobody'), signedIn(id, 1))).text();
+  for (const status of [404, 429, 503]) await call('people/erase', async () => new Response(null, { status }));
+  expect(await enter(ANN)).toBe(ANN);
+  await call('people/erase', async () => new Response(null, { status: 204 }));
+  expect(await enter(BOB)).toBe('nobody');
+});
+
+it('paces the erasures of one person on all their devices, and lets in whoever signs in after them', async () => {
+  const { enter, send, people, later } = await program(newVolume());
+  const { cookies: [cookie] } = await enter(signedIn(ANN));
+  const erase = (id: string, by: string) => send('/api/games/v1/people/erase', { method: 'POST', cookie: by, body: JSON.stringify({ id }) }).then(({ status }) => status);
+  // Three children at once, then a dozen devices.
+  const devices = [cookie, ...Array.from({ length: 11 }, () => people.open(ANN))];
+  const seen: number[] = [];
+  for (let i = 0; i < 12; i++) seen.push(await erase(people.addPerson('child', [i, 7], ANN), devices[i]));
+  expect(seen.map((status) => (status < 300 ? 'erased' : status))).toEqual([...Array(10).fill('erased'), 429, 429]);
+  later(6);
+  expect((await enter(signedIn(BOB, -6))).status).toBe(204);
 });
 
 it('takes it once also when the answer is lost, or the page closed before it', async () => {
@@ -183,7 +216,8 @@ it('lets nobody in, and makes nobody, when the sign-in cannot be ended', async (
 it('lets nobody in either when what follows the end of a sign-in fails, and it does not serve again', async () => {
   const { enter, lines, door } = await program(newVolume());
   door.state.fails = 'hook';
-  expect([(await enter(signedIn(ANN))).status, lines()]).toEqual([503, [0, 0]]);
+  const { status, cookies } = await enter(signedIn(ANN));
+  expect([status, cookies, lines()]).toEqual([503, ['__Host-games='], [0, 0]]); // the page loses it: it has ended
   door.state.fails = null;
   expect([(await enter(signedIn(ANN))).status, (await enter(signedIn(ANN, 1))).status]).toEqual([401, 204]);
 });

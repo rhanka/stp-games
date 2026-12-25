@@ -10,7 +10,7 @@ import type { createSignIn } from '../fresh';
 import { start, type StartInit } from '../start';
 import { erase, erasing } from './erasing';
 import { createList, LIST } from './list';
-import { createPeople, type People } from './people';
+import { COOKIE, createPeople, type People } from './people';
 import { memoryStore } from './store';
 
 export const [ANN, BOB] = ['ann-ann-ann-ann1', 'bob_bob_bob_bob2'];
@@ -53,7 +53,7 @@ export async function begin({ file, store }: Volume, wayBack = '', calls: Calls 
           return cookie ? new Response(null, { status: 204, headers: { 'set-cookie': cookie } }) : new Response(null, { status: 404 });
         }
         if (door && name === 'POST session/end') {
-          people.detach(request.headers.get('cookie')!.split('; ')[0]);
+          people.detach(request.headers.get('cookie')!.split('; ').find((one) => one.startsWith(`${COOKIE}=`))!);
           return new Response(null, { status: 204 });
         }
         if (name !== 'POST people/erase') return people.router.fetch(request);
@@ -66,7 +66,12 @@ export async function begin({ file, store }: Volume, wayBack = '', calls: Calls 
         if (calls === 'after') setTimeout(changed, 20);
         return new Response(null, { status: 204 });
       } };
-      return { ...people, router: door ? door.over(router) : router };
+      /** As the module does it: an exception inside is an answer, and its line in the journal. */
+      const real: Accounts['router'] = { fetch: (request) => Promise.resolve(router.fetch(request)).catch(() => {
+        told.push('request failed');
+        return new Response(null, { status: 503 });
+      }) };
+      return { ...people, router: door ? door.over(real) : router };
     },
   });
   if (store.state.silent) {
