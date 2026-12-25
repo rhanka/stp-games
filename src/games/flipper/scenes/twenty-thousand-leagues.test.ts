@@ -54,6 +54,19 @@ describe('the dive', () => {
     expect(Math.min(...seen)).toBeLessThan(day / 2);
   });
 
+  it.each([false, true])('has its windows lit for the time of a visit, before anybody has knocked; reduced motion: %s', (reducedMotion) => {
+    const { step, ball, look } = ride('salon', reducedMotion);
+    const lamp = () => look().lamps![0].color[0];
+    step(60);
+    expect(ball.rail?.part.id).toBe('salon');
+    const during = lamp();
+    expect(during).toBeGreaterThan(0.25);
+    while (ball.rail?.part.id === 'salon') step();
+    if (!reducedMotion) expect(lamp()).toBeGreaterThan(during / 2); // it goes out little by little
+    step(60);
+    expect(lamp()).toBe(0);
+  });
+
   it('comes back to the light once the story is told', () => {
     const { round, step, view, look } = ride('lock');
     round.step = 3;

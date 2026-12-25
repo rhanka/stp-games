@@ -317,7 +317,7 @@ function hull(w: Pen) {
   for (const s of [-1, 1]) w.box(0.6, -0.1, s * (wide + 0.16), 0.95, 0.06, 0.5, 0.02);
   w.box(-long / 2 + 0.05, 0, 0, 0.5, 1, 0.06, 0.02);
 }
-/** What gives light: the salon with its organ and its lamp, the small windows, the cage. Dark until somebody has knocked. */
+/** What gives light: the salon with its organ and its lamp, the small windows, the cage. Dark until somebody has knocked, or comes aboard. */
 function windows(w: Pen) {
   w.use('matte', LIGHT);
   w.sheet((u, v) => pane(u, v, 0.022), 22, 5);
@@ -705,9 +705,10 @@ export function twentyThousandLeagues(world: World): Scenery {
       const knocked = view.left('plates') === 0 || view.step > 0 || told >= 0 ? 1 : 0;
       const plain = r.level === 'plain';
 
-      // The ship: its lights come on when somebody has knocked, and the shutters of the salon open when it dives.
+      // The ship: its lights come on when somebody has knocked, or for the time of a visit. The shutters of the salon open when it dives.
       const inside = view.riding('salon');
-      const lit = knocked * (0.5 + 0.5 * deep);
+      const visit = inside ? aboard(view, inside.wait / 0.7) : 1 - aboard(view, view.age('salon') / 0.7);
+      const lit = Math.max(knocked, visit) * (0.5 + 0.5 * deep);
       const open = view.step > 0 || told >= 0 ? 1 : knocked && inside ? aboard(view, inside.wait / 0.7) : 0;
       r.push();
       r.translate(SHIP.x, SHIP.y, SHIP.z);
