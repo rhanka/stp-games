@@ -2,7 +2,7 @@
  * What is painted flat on the third table: the lining of the trunk with the map of the world, the passport, what the stamps print, the digits of the
  * calendar. Both views draw it from here, one with the painter of the floor in 3D, the other with that of src/games/flipper/flat.ts.
  */
-import { type Point2, triangulate } from '../../../gl3d/faces';
+import { triangulate } from '../../../gl3d/faces';
 import type { Color } from '../../../gl/types';
 import { arcOf, blend, hex, lerp, type Painter, times, TURN } from '../kit';
 import { smooth } from '../motion';
@@ -39,8 +39,8 @@ export const COASTS = [
   ['c9857c', -78, 8, 'RQZJWKMKGEFOPWLQMT'],
   ['f2efe2', -44, 60, 'CW`SWMMKGL'],
   ['d8a3a0', 114, -22, 'WTUMORQKSKMKIODO'],
-  ['b5473a', -6, 50, 'SPMSOL'],
-  ['b5473a', 130, 32, 'RPRPQSMPNL'],
+  ['b5473a', -2, 54, 'ORQKKN'],
+  ['b5473a', 140, 40, 'PRQNMKLNLN'],
   ['cf7a45', 44, -20, 'RSNI'],
 ] as const;
 /** The countries, cut into triangles for any brush. */
@@ -48,19 +48,15 @@ const LANDS = COASTS.map(([color, lon, lat, steps]) => {
   let [x, z] = [lon as number, lat as number];
   const coast = [onMap(x, z)];
   for (let i = 0; i < steps.length; i += 2) coast.push(onMap(x += 2 * steps.charCodeAt(i) - 158, z += 2 * steps.charCodeAt(i + 1) - 158));
-  const area = coast.reduce((sum, [a, b], i) => sum + a * coast[(i + 1) % coast.length][1] - b * coast[(i + 1) % coast.length][0], 0);
-  const outline: readonly Point2[] = area > 0 ? coast : [...coast].reverse();
-  return { color: hex(color), coast, faces: triangulate(outline).map((corners) => corners.map((i) => outline[i] as Place)) };
+  return { color: hex(color), coast, faces: triangulate(coast).map((corners) => corners.map((i) => coast[i])) };
 });
 
-/** The open passport, and where each stamp prints, in shares of it. */
-const PASSPORT = { at: [-0.4, 16.35] as Place, wide: 3, high: 1.95, turn: 0.07 } as const;
+/** A place after a turn: from (x, z), `a` along and `b` down. */
+const turned = (x: number, z: number, turn: number, a: number, b: number): Place => [x + a * Math.cos(turn) + b * Math.sin(turn), z - a * Math.sin(turn) + b * Math.cos(turn)];
+/** Where each stamp prints, in shares of the open passport, and its turn. */
 const PRINTS = [[0.62, 0.29, 0.25], [0.87, 0.44, -0.3], [0.68, 0.73, 0.12]] as const;
-const onPages = (u: number, v: number): Place => {
-  const { at: [x, z], wide, high, turn } = PASSPORT;
-  const [a, b] = [(u - 0.5) * wide, (v - 0.5) * high];
-  return [x + a * Math.cos(turn) + b * Math.sin(turn), z - a * Math.sin(turn) + b * Math.cos(turn)];
-};
+/** The passport is 3 wide and 1.95 high. */
+const onPages = (u: number, v: number) => turned(-0.4, 16.35, 0.07, (u - 0.5) * 3, (v - 0.5) * 1.95);
 export const printAt = (n: number) => onPages(PRINTS[n][0], PRINTS[n][1]);
 
 /** The lining of the trunk, the map seen from above the pole with its eighty days, the passport. */
@@ -130,7 +126,7 @@ export function seal(p: Painter, n: number, at: (x: number, z: number) => Place 
 /** The same picture, printed on the passport. */
 export function print(p: Painter, n: number) {
   const [[x, z], [,, turn]] = [printAt(n), PRINTS[n]];
-  const at = (a: number, b: number): Place => [x + a * Math.cos(turn) + b * Math.sin(turn), z - a * Math.sin(turn) + b * Math.cos(turn)];
+  const at = (a: number, b: number) => turned(x, z, turn, a, b);
   for (const [radius, wide] of [[0.31, 0.045], [0.25, 0.018]]) p.path(arcOf([x, z], radius, 0, 342, 19), wide, INKS[n], true);
   seal(p, n, at);
 }

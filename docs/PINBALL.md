@@ -792,7 +792,7 @@ Both views ask `eighty-days.journey.ts` where the planet, the train, the steamer
 a whole story, never more than 0.02 apart. With reduced motion the light has its four ends and no middle. Sounds: a soft `whistle` when the train leaves, a `bell` on the gong.
 
 What the next tables can use is in `props.ts`: palms, trees, firs, houses, peaks, a lighthouse, a clock face, hulls, waves, clouds, smoke, stars, snow, a ground in the shape of a wheel, a sky
-by its hour, a thing that follows a track. The checks of what the ball meets and of what hides it are in `testing/ways.ts`, for all the tables. 15.0 kB of the 15 of a table.
+by its hour, a thing that follows a track. The checks of what the ball meets and of what hides it are in `testing/ways.ts`, for all the tables. 14.8 kB of the 15 of a table.
 
 On a device that keeps the scenery in a picture, the planet is in it while it rests. When it turns it is drawn at each frame, and for two seconds more: the picture that has it again may come late.
 It is made in four quarters, and only the two that rise over the quay are drawn; below medium, what stands on it has the shapes of the plain level. So what moves stays under its limit while it turns
