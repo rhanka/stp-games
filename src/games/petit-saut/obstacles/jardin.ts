@@ -100,8 +100,13 @@ const stiles: Obstacle = {
       shadow(screenX(column), feet + 4, 34, 12);
       for (let side = -1; side <= 1; side += 2) {
         const x = screenX(column + side * 0.5);
-        r.rect(x - 5, feet - 34, 10, 38, colorOf('a'));
         r.line(x - dx, middle + side * dy, x + dx, middle - side * dy, 9, colorOf('i'));
+      }
+      // The posts in front of the arms, then the near half of an arm that lies along the way.
+      for (let side = -1; side <= 1; side += 2) {
+        const x = screenX(column + side * 0.5);
+        r.rect(x - 6, feet - 36, 12, 40, colorOf('a'));
+        if (dy > dx) r.rect(x - 4.5 - side * dx, middle + 6, 9, dy, colorOf('i'));
       }
     }
   },
