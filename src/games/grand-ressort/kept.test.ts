@@ -4,7 +4,11 @@ import { type LevelData, placeHero, readLevel } from '../../platform';
 import { explore, type Run } from '../../platform/robot';
 import module from './index';
 import { piecesOf, readBest, readRound, writeBest, writeRound } from './kept';
+import './later';
 import { LEVELS } from './levels';
+import { music } from './music';
+import { LAST as LATE } from './part';
+import { boxKey, nearby } from './testWays';
 import { createToy, feelOf, stepToy } from './toy';
 
 const context = (more: object = {}, options: Record<string, string> = { niveau: 'etabli', vue: '2d' }) => ({ ...createTestContext({ meta: module.meta, options }), ...more });
@@ -65,7 +69,8 @@ it('starts a new round, and says so, when the kept one is damaged', () => {
   }
 });
 
-const LAST = LEVELS[LEVELS.length - 1];
+const ROW = [...LEVELS, music];
+const LAST = ROW[ROW.length - 1];
 const gearsOf = (data: LevelData) => piecesOf(readLevel(data));
 /** A round left at the last lamp of a level, at the calm pace, and the way from there to the end: searched once for all the tests. */
 const leftIn = (data: LevelData) => {
@@ -81,8 +86,8 @@ const leftIn = (data: LevelData) => {
       if (way) return way;
       const from = createToy(level, pace);
       placeHero(from, level.marks[lamp].x, level.marks[lamp].y);
-      Object.assign(from, { lamp, steps: 600, taken: [...taken], own: [0.5] });
-      const { run, won } = explore(level, { feel, from, step: (state, input) => stepToy(level, state, input, pace, feel), key: ({ own }) => Math.floor(own[0] * 2.99), first: true });
+      Object.assign(from, { lamp, steps: 600, taken: [...taken], own: [0.5, ...from.own.slice(1)] });
+      const { run, won } = explore(level, { feel, from, step: nearby(level, (where, state, input) => stepToy(where, state, input, pace, feel)), key: boxKey(level), first: true });
       expect(won).toBe(true);
       return (way = run);
     },
@@ -101,8 +106,8 @@ it('takes a round of the second level up again and brings it to its end', () => 
 });
 
 it('goes on at the pace of the round, and counts the gears of the row that is played now', () => {
-  expect(readRound(left.text, LEVELS, readLevel)).toMatchObject({ place: LEVELS.length - 1, pace: 'calme', got: 7 });
-  for (const [niveau, all, before] of [['tout', LEVELS.reduce((sum, data) => sum + gearsOf(data), 0), 7], [LAST.id, gearsOf(LAST), 0]] as const) {
+  expect(readRound(left.text, ROW, readLevel)).toMatchObject({ place: ROW.length - 1, pace: 'calme', got: 7 });
+  for (const [niveau, all, before] of [['tout', ROW.reduce((sum, data) => sum + gearsOf(data), 0), 7], [LAST.id, gearsOf(LAST), 0]] as const) {
     const game = start({ prepared: left.text }, { niveau, allure: 'vif', vue: '2d' });
     follow(game, left.way());
     const gears = Number(game.chapter!.value.count.split('/')[0]);
@@ -134,4 +139,8 @@ it('keeps the best time and the most gears of each level at each pace, and forge
   expect(second.progress!.value).toBe(first.progress!.value);
   expect(second.outcome.value!.message).toMatch(/meilleur|best/i);
   expect(readBest(play(writeBest({ [`${LAST.id}/calme`]: [steps + 60, gears + 3] })).progress!.value)).toEqual({ [`${LAST.id}/calme`]: [steps, gears + 3] });
+});
+
+it('tells the name and the gears of the last level before its file is there as they are in it', () => {
+  expect(LATE).toEqual({ id: music.id, gears: gearsOf(music) });
 });

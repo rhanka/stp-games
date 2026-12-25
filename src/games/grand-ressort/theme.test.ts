@@ -20,6 +20,11 @@ it('shows floors, dangers and the toy at 3:1 on what is behind them, in light an
   const worst = Object.entries(front).map(([name, color]) => [name, Math.min(...behind.map((back) => contrast(color, back)))] as const);
   console.log(worst.map(([name, value]) => `${name} ${value.toFixed(1)}`).join(', '));
   for (const [name, value] of worst) expect(value, name).toBeGreaterThanOrEqual(3);
+  // In the music box: on its velvet, before the dress of the dancer, before the cylinder and the wall.
+  for (const [name, material] of [['velvet', 'felt'], ['silk', 'cloth'], ['plume', 'ceramic'], ['bronze', 'satin'], ['plum', 'felt'], ['petrol', 'varnish'], ['lacquer', 'varnish']] as const) for (const toy of ['copper', 'sand'] as const) {
+    const value = contrast(front[toy], seen(INK[name], [0, 0, 1], material));
+    expect(value, `${toy} on ${name}`).toBeGreaterThanOrEqual(3);
+  }
   // The toy on the bench itself, by the dark line around it.
   expect(contrast(seen(INK.eye, [0, 0, 1], 'matte'), seen(INK.edge, [0, 1, 0], 'polish', 0.12))).toBeGreaterThanOrEqual(3);
   expect(contrast(seen(INK.eye, [0, 0, 1], 'matte'), seen(INK.sand))).toBeGreaterThanOrEqual(3);

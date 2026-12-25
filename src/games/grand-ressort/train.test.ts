@@ -28,9 +28,9 @@ it.each(RIDES)('sets down on $name whoever stays on the train without a move, on
   expect(wagons.length).toBeGreaterThan(2);
   for (const { i, one } of wagons) {
     const start = createToy(level, 'normal', 1);
-    const box = [0, 0, 0, 0, 0];
+    const box = [0, 0, 0, 0, 0, 0];
     do { start.steps++; placeMover(one, start.steps, box); } while (box[1] < 0 || box[0] - one.x < far || box[0] - one.x > far + 1);
-    const next = [0, 0, 0, 0, 0];
+    const next = [0, 0, 0, 0, 0, 0];
     placeMover(one, start.steps + 1, next);
     // Every tenth of a tile, from one end to the other and a little beyond.
     for (let tenth = -3; tenth <= one.w * 10 + 3; tenth++) {

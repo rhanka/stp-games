@@ -26,6 +26,12 @@ describe('a package apart', () => {
     expect(() => readLevel({ id: 'bad', rows: ['A?', 'A'], things: [{ kind: 'x', x: 0, y: 0 }], movers: [{ x: 0, y: 0, w: 1, h: 1, every: 0 }] })).toThrow(/"\?" stands.*row 2 has 1.*2 starts.*no exit.*no kind "x".*mover 1/);
   });
 
+  it('refuses a drum whose floor is wider than its dome', () => {
+    const drum = (dome: number) => () => flat({ movers: [{ x: 4, y: 1, w: 8, h: 1, every: 6, dome }] });
+    expect(drum(3.9)).toThrow('mover 1 is wider than its dome');
+    expect(drum(4)).not.toThrow();
+  });
+
   it('has a sine of its own, near the true one', () => {
     for (let turns = -1; turns < 2; turns += 0.01) expect(Math.abs(wave(turns) - Math.sin(turns * Math.PI * 2))).toBeLessThan(0.002);
   });

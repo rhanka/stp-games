@@ -1,5 +1,6 @@
 /** What is kept: a round that was left, at its last lamp, and the best of each level. Read with care: what is damaged counts for nothing. */
 import { type Level, type LevelData, readLevel, type State } from '../../platform';
+import { LAST } from './part';
 import { LEVELS } from './levels';
 import { type Pace, PACES } from './toy';
 
@@ -52,7 +53,8 @@ export function readBest(text: string | undefined): Best {
     for (const [key, value] of Object.entries(data.best).slice(0, 60)) {
       const [id, pace] = key.split('/');
       const level = LEVELS.find((one) => one.id === id);
-      if (level && key === `${id}/${pace}` && Object.hasOwn(PACES, pace) && Array.isArray(value) && value.length === 2 && value.every((one) => Number.isInteger(one) && one >= 0 && one <= LONGEST) && value[0] > 0 && value[1] <= piecesOf(readLevel(level))) best[key] = [value[0], value[1]];
+      const gears = level ? piecesOf(readLevel(level)) : id === LAST.id ? LAST.gears : -1;
+      if (gears >= 0 && key === `${id}/${pace}` && Object.hasOwn(PACES, pace) && Array.isArray(value) && value.length === 2 && value.every((one) => Number.isInteger(one) && one >= 0 && one <= LONGEST) && value[0] > 0 && value[1] <= gears) best[key] = [value[0], value[1]];
     }
   } catch {
     // Unreadable: the next level that is finished writes it again.

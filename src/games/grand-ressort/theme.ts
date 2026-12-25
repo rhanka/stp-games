@@ -10,6 +10,8 @@ export const NIGHT = {
     air: hex(0x0d1430), far: hex(0x1b2547), farther: hex(0x141c3a), window: hex(0x8a5a2c), wheel: hex(0x2d3b6c), dial: hex(0x34406e),
     // What one stands on: its body is dark, its edge is lit.
     body: hex(0x5b3f3a), panel: hex(0x6f4d42), edge: hex(0xf0b866), ledge: hex(0xf2c57c), belt: hex(0x58c7c9), rubber: hex(0x2c3350), train: hex(0x1f7f8c),
+    // The music box: its wall, its case, its velvet, its dancer.
+    plum: hex(0x35162f), lacquer: hex(0x4a1a24), petrol: hex(0x16333d), velvet: hex(0x5e1c38), pearl: hex(0xf6ebe4), silk: hex(0x2f4d7c), plume: hex(0x26406b), bronze: hex(0x3b2a1f), stud: hex(0x5e4a30), pewter: hex(0x36323a),
     // What moves: steel carries, red hurts.
     steel: hex(0xb7c4dc), brass: hex(0xe8b04c), iron: hex(0x5f6d92), danger: hex(0xff5a48), stripe: hex(0xffe2c4),
     spring: hex(0x66eab8), lamp: hex(0xffc46b), off: hex(0x97a0bd), piece: hex(0xffd766),

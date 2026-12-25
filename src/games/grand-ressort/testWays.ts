@@ -2,27 +2,37 @@
 import { copyState, type Input, type Level, type Mover, placeHero, placeMover, readLevel, type State, TILE, tileAt } from '../../platform';
 import { explore, replay, type Report, type Run } from '../../platform/robot';
 import { LEVELS } from './levels';
-import { createToy, feelOf, type Pace, stepToy } from './toy';
+import { createToy, feelOf, type Pace, stepToy, type ToyLevel, windersOf } from './toy';
 import { isWagon } from './train';
 
 /** Beside the moment that the robot counts by itself, where trains pass: the one between two of them. */
 const HEADWAY = 360;
 const momentOf = (level: Level) => {
   const tracks = (level.movers ?? []).filter((one) => isWagon(one) && one.track && one.round).map((one) => [one.x - 2, one.x + Math.max(...one.path!.map(([x]) => x)) + 5]);
-  return ({ hero, steps }: State) => (tracks.some(([left, right]) => hero.x > left && hero.x < right) ? Math.floor((steps % HEADWAY) / 30) : '');
+  // On a drum, the one between two of its pins.
+  const drums = (level.movers ?? []).filter(({ dome }) => dome).map(({ x, w, every }) => ({ left: x - 3, right: x + w + 3, between: (every * 60) / level.movers!.filter((one) => one.turn && one.every === every).length }));
+  // Of a machine: where it is, and how far it still goes.
+  const machines = windersOf(level).map(({ x, runs }) => ({ x, runs, every: Math.max(...level.movers!.filter((one) => one.runs === runs).map((one) => one.every)) * 60 }));
+  const { hush, closing } = level as ToyLevel;
+  return ({ hero, steps, own }: State) => {
+    const drum = drums.find(({ left, right }) => hero.x > left && hero.x < right);
+    return (tracks.some(([left, right]) => hero.x > left && hero.x < right) ? Math.floor((steps % HEADWAY) / 30) : drum ? Math.floor((steps % drum.between) / 15) : '')
+      + machines.filter(({ x }) => Math.abs(hero.x - x) < 25).map(({ runs, every }) => `m${Math.floor((own[runs] % every) / 40)},${Math.ceil(own[runs + 2] / 120)}`).join()
+      + (hush?.shown.some(([x]) => Math.abs(hero.x - x) < 24) ? `h${Math.floor((steps % Math.round(hush.every * 60)) / 40)}` : '') + (closing && hero.x > closing.x - 4 ? `c${Math.floor(own[closing.runs] / 60)}` : '');
+  };
 };
 
 /** Columns and steps of one piece of a level, and the tiles around it where a mover can still count. */
 const [PART, WHILE, NEAR] = [16, 30, 8];
 type Play = (level: Level, state: State, input: Input) => void;
 /** One step of a level with the movers that are near the hero then, and no other: the same step, much sooner. The numbers of the movers are those of the whole level. */
-function nearby(level: Level, play: Play): (state: State, input: Input) => void {
+export function nearby(level: Level, play: Play): (state: State, input: Input) => void {
   const pieces = new Map<number, { readonly level: Level; readonly ids: readonly number[] }>();
-  const box = [0, 0, 0, 0, 0];
+  const box = [0, 0, 0, 0, 0, 0];
   const comes = (one: Mover, part: number, time: number) => {
     for (let step = time * WHILE - 1; step <= (time + 1) * WHILE + 1; step += 8) {
       placeMover(one, step, box);
-      if (box[0] + box[2] > part * PART - NEAR && box[0] < (part + 1) * PART + NEAR && box[1] > -NEAR) return true;
+      if (one.runs !== undefined ? Math.abs(one.x - part * PART) < 40 : box[0] + box[2] > part * PART - NEAR && box[0] < (part + 1) * PART + NEAR && box[1] > -NEAR) return true;
     }
     return false;
   };
@@ -90,6 +100,8 @@ export function searchAll(level: Level, wound: number): { readonly report: Repor
   return { report, wins: replay(level, report.run, { from: copyState(from), step: (state, input) => hold(level, state, input) }).won };
 }
 
+/** What tells two states of the toy apart, beside the place. */
+export const boxKey = (level: Level) => { const moment = momentOf(level); return (now: State) => `${Math.floor(now.own[0] * 2.99)},${moment(now)}`; };
 const lampsOf = (level: Level): number[] => level.marks.flatMap(({ name }, i) => (name === 'lamp' ? [i] : []));
 /** From each lamp to the next one: the pieces of a level that can be searched one by one. */
 export const STRETCHES = LEVELS.flatMap((data) => {
