@@ -103,10 +103,18 @@ in `7-10`, and its box says "10+". The age of a story has to be the one of its s
 
 ## What is kept
 
-Nothing. The choice lasts for the visit: it stays from a game to the first page, and a page that is loaded again shows all the ages. Keeping it needs a new field in the entry
-`stp-games.catalogue`, and is left for later, with the level of each age set for the player and one age for each player of a device.
+The band last touched, so that the site opens again with the same first shelf and the same look. It is in an entry of its own on the device, `stp-games.age`: `{ version: 1, band: "11-14" }`, written by
+`src/shell/keptAge.ts`. "Tous" removes it, and so does "Effacer mes choix". A damaged entry, another version or an unknown band shows all the games; the entry of a later version is never written over. Without storage, the choice lasts for the visit. A tab that
+is already open keeps its own choice until it is loaded again.
+
+- **It is a filter, not somebody's age.** The row is named "Jeux pour…", on the page and for a screen reader; no word says "your age". An account must never read it as the age that somebody has declared.
+- **It is never sent.** `src/shell/keptAge.test.ts` names the only files that read it, and refuses it in the ratings and in the other entries; `e2e/catalogue.spec.ts` looks for each band in every address, header and body, over a visit with a round and a rating.
+- **One choice for one device.** After a teenager, a small child finds the dark look and the shelf "Ados" first: no game is hidden, and "Tous" is one touch. A choice for each player belongs with the accounts.
+
+`src/start.ts` puts the look on the page and on the bar of the browser, and the first drawing waits for that script (`blocking="render"`, written by `src/shell/build/languages.ts`): the green room is not seen first. A browser that does not know
+this attribute can still show it for an instant. A page with a kept band also waits for the cards of all the games, as with any kept choice: its first shelf does not come in after the others.
 
 ## Parental control
 
-The age has no effect on the [educational mode](LEARNING_MODE.md) nor on the [time limits](TIME_LIMITS.md): neither reads it. A child who changes it gets another order of the games:
+The choice has no effect on the [educational mode](LEARNING_MODE.md) nor on the [time limits](TIME_LIMITS.md): neither reads it. A child who changes it gets another order of the games:
 no minute more, and no closed game open.
