@@ -6,12 +6,21 @@ import { FLOORS, mirrored, steelSeed, WIRE } from './steel3d';
 import { TABLES } from './tables';
 import { PARTS } from './testing/parts';
 
-/** The names that a piece of shader declares twice in one scope. */
+/** The names that a piece of shader declares twice in one scope. Of `#if` and `#else`, only one is compiled: a name may stand in both. */
 function twice(text: string): string[] {
   const wrong: string[] = [];
-  const scopes = [new Set<string>()];
-  for (const [word, , name] of text.matchAll(/[{}]|\b(float|int|bool|vec\d|mat\d) (\w+)(?= ?[=;,])/g)) {
-    if (word === '{') scopes.push(new Set());
+  let scopes = [new Set<string>()];
+  const copy = () => scopes.map((names) => new Set(names));
+  const choices: { before: Set<string>[]; other: Set<string>[] }[] = [];
+  for (const [word, , name] of text.matchAll(/^#(?:if|else|endif)|[{}]|\b(float|int|bool|vec\d|mat\d) (\w+)(?= ?[=;,])/gm)) {
+    if (word === '#if') choices.push({ before: copy(), other: [] });
+    else if (word === '#else') {
+      const choice = choices.at(-1)!;
+      [choice.other, scopes] = [scopes, choice.before];
+    } else if (word === '#endif') {
+      // After both, the names of the one and of the other are taken.
+      choices.pop()!.other.forEach((names, i) => names.forEach((one) => scopes[i].add(one)));
+    } else if (word === '{') scopes.push(new Set());
     else if (word === '}') scopes.pop();
     else if (scopes.at(-1)!.has(name)) wrong.push(name);
     else scopes.at(-1)!.add(name);
@@ -73,6 +82,10 @@ describe('the ball of steel', () => {
     }
   });
   it('is well formed once it is in its place, and declares no name twice in a scope', () => {
+    expect(twice('{\n#if A\nfloat a = 1.0;\n#else\nfloat a = 0.0;\n#endif\n}')).toEqual([]);
+    expect(twice('{\n#if A\nfloat a = 1.0;\n#endif\nfloat a = 0.0;\n}')).toEqual(['a']);
+    expect(twice('{\n#if A\nfloat a = 1.0;\n#else\nfloat b = 0.0;\n#endif\nfloat a = 0.0;\n{ float b = 0.0; } }')).toEqual(['a']);
+    expect(twice('{ float a = 1.0; { float a = 0.0; } float a = 2.0; }')).toEqual(['a']);
     const pairs = [...Object.values(QUALITIES).map((quality) => [LIT_VERTEX, litFragment(quality)]), [PLAIN_VERTEX, PLAIN_FRAGMENT]];
     for (const pair of pairs) for (const built of [(text: string) => text, withoutNotes]) {
       const [vertex, fragment] = pair.map((text) => mirrored(built(text)).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''));
