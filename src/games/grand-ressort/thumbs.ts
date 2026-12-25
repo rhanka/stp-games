@@ -62,7 +62,9 @@ export function createThumbs(): Thumbs {
       if (finger !== thumb) return;
       if (phase !== 'move') {
         const far = (event.x - pad.x) / travel;
-        if (phase === 'up' && since < SHORT && Math.abs(far) > PULL.dead) [flicked, flick] = [FLICK, Math.sign(far)];
+        // On a slow device a thumb that had rested can pull and leave between two steps: no step has read it, and it is a flick all the same.
+        const unread = Math.abs(pad.pull) <= PULL.dead && Math.abs(far) > PULL.full;
+        if (phase === 'up' && (unread || (since < SHORT && Math.abs(far) > PULL.dead))) [flicked, flick] = [FLICK, Math.sign(far)];
         thumb = -1;
         pushed = false;
         return;
