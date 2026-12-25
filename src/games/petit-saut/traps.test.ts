@@ -746,23 +746,26 @@ describe('the turnstiles of the garden', () => {
     const init = { data, trail: () => null, stage, texts: fr, record: 0 };
     const solid = createView3D(world, { ...init, look: 'pixels', hero: 'herisson', hat: null });
     const flat = createFlatView(world, { ...init, hero: () => 'herisson', hat: () => null, portraits: createPortraits() });
-    /** The two ends of each bar in 3D, on the ground, and the only lines of the picture in 2D. */
+    /** The middle of each arm in 3D, on the ground, and the only lines of the picture in 2D. */
     const bars = () => {
       stage.look(false);
       const r3 = createRecordingRenderer3D(meta.view);
       const r = createRecordingRenderer(meta.view);
       flat.draw(r, 0, null);
       return {
-        solid: r3.record({ render3d: solid.draw } as unknown as GameInstance).shapes('box').filter(({ size }) => Math.abs(size[0] - 0.18) < 0.001 && Math.abs(size[1] - 0.26) < 0.001).map(({ position: [x, , z] }) => [x.toFixed(2), z.toFixed(2)]),
-        flat: r.calls.filter(({ method, args }) => method === 'line' && args[4] === 6).map(({ args }) => args.slice(0, 4).map((value) => Number(value).toFixed(2)).join()),
+        solid: r3.record({ render3d: solid.draw } as unknown as GameInstance).shapes('box').filter(({ size }) => Math.abs(size[0] - 0.5) < 0.001 && Math.abs(size[1] - 0.24) < 0.001).map(({ position: [x, , z] }) => [x.toFixed(2), z.toFixed(2)]),
+        flat: r.calls.filter(({ method, args }) => method === 'line' && args[4] === 9).map(({ args }) => args.slice(0, 4).map((value) => Number(value).toFixed(2)).join()),
       };
     };
     for (let i = 0; i < 60; i++) solid.follow(0.1);
     world.time = 10;
     const first = bars();
-    // Over the way in column 2, along it in column 6.
-    expect(first.solid.sort()).toEqual([['1.62', '-1.00'], ['3.30', '-1.00'], ['6.46', '-0.16'], ['6.46', '-1.84']]);
-    expect(first.flat.length).toBe(2);
+    // Arms of half a cell. In column 2, they bar the way from one side to the other; in column 6, they are beside it and do not leave their row.
+    expect(first.solid.sort()).toEqual([['1.25', '-1.00'], ['1.75', '-1.00'], ['2.25', '-1.00'], ['2.75', '-1.00'], ['5.50', '-0.75'], ['5.50', '-1.25'], ['6.50', '-0.75'], ['6.50', '-1.25']]);
+    const lines = first.flat.map((line) => line.split(',').map(Number));
+    expect(lines.length).toBe(4);
+    expect(lines[0][2]).toBeGreaterThanOrEqual(lines[1][0]);
+    for (const [x1, , x2] of lines.slice(2)) expect(x1).toBeCloseTo(x2, 1);
     const moves = (seconds: number) => {
       const seen = new Set<string>();
       for (let i = 0; i < seconds * 60; i++) { stage.update(STEP); seen.add(bars().flat.join(' ')); }
