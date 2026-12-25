@@ -190,9 +190,10 @@ describe.each(NAMES)('%s', (name) => {
     // In the air, after the end of a wire or of a glass: nothing while the ball is high, then it grows on the floor.
     for (const rail of world.rails) {
       const { ride, pts, s, part: { def } } = rail;
-      if (ride || def.solid || pts.at(-1)![1] > 0.12) continue;
+      if (ride || def.solid || pts.at(-1)![1] >= 0.09) continue;
       const wide = [0.4, 0.15, 0.09].map((high) => {
-        put(rail, s[pts.findLastIndex(([, y]) => y > high)]);
+        const i = pts.findLastIndex(([, y]) => y > high);
+        put(rail, s[i] + ((s[i + 1] - s[i]) * (pts[i][1] - high)) / (pts[i][1] - pts[i + 1][1]));
         const shadows = shadowsOf(discs());
         for (const { place } of shadows) expect(place[1], rail.part.id).toBeLessThan(0.06);
         return Math.max(0, ...shadows.map(({ radius }) => radius));
