@@ -6,7 +6,7 @@ import { advance, createRecordingRenderer, createTestContext, press, STEP } from
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { createFlatView, createPortraits } from './view';
 import {
-  carry, cartAt, COLUMNS, createWorld, cycleOf, ensureRows, entryColumns, findCrossing, HOP_TIME, hopTarget, isCracking, isStruck, itemX, type Lane, logAt, type Meadow, parts, requestHop, type Row, stepWorld, toldRow, trapAhead, type World,
+  carry, COLUMNS, createWorld, cycleOf, ensureRows, entryColumns, findCrossing, HOP_TIME, hopTarget, isCracking, isStruck, itemX, type Lane, logAt, type Meadow, parts, requestHop, type Row, stepWorld, toldRow, trapAhead, type World,
 } from './rules';
 import { createSounds } from './sounds';
 import { createStage, HEIGHTS } from './stage';
@@ -36,6 +36,39 @@ function worldWith(...lanes: Lane[]): World {
 const run = (world: World, seconds: number) => {
   for (let i = Math.round(seconds / STEP); i > 0; i--) stepWorld(world, STEP);
 };
+
+/** The same round, to be played further on its own: the rows themselves never change, a hop puts others in their place. */
+const copy = (world: World): World => ({ ...world, rows: [...world.rows], hog: { ...world.hog }, tally: { ...world.tally }, thrown: [], breaking: [...world.breaking], gathered: new Set(world.gathered), rare: { ...world.rare } });
+
+/**
+ * Plays the real game until the hero stands on the row `goal`, in one of these columns: it waits there for a whole cycle first, then every key is tried four times a
+ * second, back to the meadow before. The keys, or null when nothing leads there.
+ */
+function playOut(start: World, goal: number, columns: readonly number[]): string[] | null {
+  const quay = goal - 2;
+  const cycle = cycleOf(start.rows[quay] as Lane);
+  let low = quay - 1;
+  while (start.rows[low].kind !== 'meadow') low--;
+  run(start, cycle);
+  if (start.end) return null;
+  const list = [{ world: start, keys: [] as string[] }];
+  const known = new Set<string>();
+  for (const { world, keys } of list) {
+    for (const key of ['wait', 'up', 'left', 'right', 'down'] as const) {
+      const next = copy(world);
+      if (key !== 'wait' && !['started', 'pushed'].includes(requestHop(next, key))) continue;
+      run(next, 0.25);
+      const { hog, rows, time } = next;
+      if (next.end || hog.hop || next.flight || next.giant || hog.row < low) continue;
+      if (hog.row === goal && columns.includes(Math.round(hog.x))) return [...keys, key];
+      const name = [hog.row, Math.round(hog.x * 4), Math.round((time % cycle) * 4), JSON.stringify((rows[quay] as Lane).trap!.cells.map(({ across }) => across))].join();
+      if (known.has(name)) continue;
+      known.add(name);
+      list.push({ world: next, keys: [...keys, key] });
+    }
+  }
+  return null;
+}
 
 describe('the obstacles of each world', () => {
   it.each(WORLDS.map((data) => [data.id, data] as const))('come alone and slowly before row 25, then often, and are named in both languages: %s', (_, { course, texts, traps }) => {
@@ -938,14 +971,6 @@ describe('the crates of the harbour', () => {
             { ...water, items: floats.map((column) => ({ at: column + 3, size: 1, cargo: 0, dive: null })) },
           ];
         };
-        /** Where one stands on a lane of traffic after that, or null when it is not safe. */
-        const stands = (lane: Lane, x: number, since: number, until: number): number | null => {
-          for (let time = since; ; time += 0.05) {
-            if (lane.kind === 'path' ? cartAt(lane, x, time, 0.1) : !logAt(lane, x, time, 0)) return null;
-            if (time >= until) return x;
-            x = Math.min(COLUMNS - 1, Math.max(0, x + carry(lane, time, time + 0.05)));
-          }
-        };
         const cycle = cycleOf(row);
         for (const now of before.kind === 'meadow' ? [0, 0.3, 0.55, 0.8].map((share) => share * cycle) : [0]) {
           /** Every place that one hop, or one push, leads to. [0] before, 1 the quay, 2 the water, 3 behind it. */
@@ -991,35 +1016,26 @@ describe('the crates of the harbour', () => {
             expect(lost, where).toEqual([]);
             continue;
           }
-          // From a road or a river, one goes back to it when there is room, at any time of the cycle, then along it, pushes what is there, and in again.
+          // From a road or a river, that was only a first sorting, without the time that passes: the game itself is played from each place left.
           roads++;
-          const steps = Math.round(cycle / 0.25);
-          const step = cycle / steps;
-          const escapes = (x: number, pushed: number): boolean => {
-            const list: [number, number, number][] = [];
-            const known = new Set<string>();
-            const add = (at: number | null, turn: number, others: number) => {
-              const key = at === null ? '' : `${Math.round(at * 5)} ${turn % steps} ${others}`;
-              if (at === null || known.has(key)) return;
-              known.add(key);
-              list.push([at, turn % steps, others]);
-            };
-            const hop = (from: number, way: 'down' | 'left' | 'right', turn: number, others: number) => {
-              const to = hopTarget(before, from, way, turn * step);
-              if (to !== null) add(stands(before, to, turn * step + HOP_TIME, (turn + 1) * step), turn + 1, others);
-            };
-            for (let turn = 0; turn < steps; turn++) hop(x, 'down', turn, pushed);
-            for (const [at, turn, others] of list) {
-              const column = Math.round(at);
-              const crate = trap.cells.findIndex((cell, i) => cell.column === column && !((others >> i) & 1));
-              // One more crate in the water closes nothing: the way known with fewer of them is still there.
-              if (crate < 0 && Array.from({ length: others + 1 }, (_, fewer) => fewer).some((fewer) => (fewer & others) === fewer && back.has(String([1, column, fewer])))) return true;
-              add(stands(before, at, turn * step, (turn + 1) * step), turn + 1, crate < 0 ? others : others | (1 << crate));
-              for (const way of ['left', 'right'] as const) hop(at, way, turn, others);
-            }
-            return false;
-          };
-          expect(lost.map((place) => place.split(',').map(Number)).filter(([place, x, pushed]) => place > 0 && !escapes(x, pushed)), where).toEqual([]);
+          const free = new Set<string>();
+          for (const place of lost) {
+            const [spot, x, pushed] = place.split(',').map(Number);
+            if (spot !== 1 || free.has(place)) continue;
+            const round = copy(world);
+            trap.cells.forEach(({ column }, i) => {
+              if (!((pushed >> i) & 1)) return;
+              Object.assign(round.hog, { row: at - 1, x: column });
+              expect(requestHop(round, 'up')).toBe('pushed');
+            });
+            Object.assign(round.hog, { row: at, x, next: null });
+            const keys = playOut(round, at + 2, goals);
+            expect(keys, `${where}, from ${place}`).not.toBeNull();
+            // Who can come here is on a way too.
+            const list = [place];
+            for (const one of list) for (const other of [one, ...(from.get(one) ?? [])]) if (!free.has(other)) { free.add(other); list.push(other); }
+          }
+          expect(lost.filter((place) => !place.startsWith('0') && !free.has(place)), where).toEqual([]);
         }
         if (trap.cells.some(({ column }) => !goals.includes(column))) useless++;
         // The planner agrees, with what comes before and behind, for each set of crates already in the water.
