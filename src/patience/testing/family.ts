@@ -224,6 +224,21 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
       expect(game.outcome.value?.result).toBe('won');
     });
 
+    it('reopens a kept round that is already won as won, with its result', () => {
+      const game = started({ vue: '2d' }, 3);
+      const search = createSearch(rules, game.state);
+      search.step(Infinity);
+      for (const move of search.answer!) {
+        byTouch(game, move);
+        advance(game, 0.8);
+      }
+      const again = create({ vue: '2d' }, 9, game.saves!.value);
+      expect(again.status.value).toBe(patience.words.won);
+      expect(again.outcome.value?.result).toBe('won');
+      advance(game, 5);
+      expect(again.outcome.value).toEqual(game.outcome.value);
+    });
+
     it('goes on with the hints and the keyboard alone, then back to its start with undo', () => {
       const game = started({ vue: '2d', niveau: '1' }, 2);
       const first = game.state;
