@@ -8,7 +8,7 @@ export const PACES: Readonly<Record<Pace, { sign: number; gap: number; most: num
   'grand-vent': { sign: 1.2, gap: 3.6, most: 2 },
   tempete: { sign: 1.2, gap: 2.6, most: 2 },
 };
-/** Seconds of a sign, at the least, whatever the night and the pace: somebody of ten sees it on a phone, and has the time to go. The paces differ by the rest. */
+/** Seconds from the start of a sign to the first moment when its arm can strike, at the least, whatever the night and the pace: somebody of ten sees it on a phone, and has the time to go. The paces differ by the rest. */
 export const LEAST = 1.2;
 /** Seconds that an arm holds a ladder or a gangway, that it takes to cross a ledge, and to go back. */
 export const HOLD = 5;

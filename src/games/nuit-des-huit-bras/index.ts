@@ -126,7 +126,7 @@ function create({ options, random, sound, prepared, later }: GameContext): GameI
     wait = 0;
     if (rises(index, night) && (!kept || kept.tide)) {
       if (LATER.tide) status.value = LATER.tide.start(world);
-      else if (kept) wait = WAIT;
+      else if (kept) [wait, status.value] = [WAIT, texts.waits];
     }
     chapter.value = { name: night > 0 ? `${texts.screens[id]}, ${texts.night(night + 1).toLowerCase()}` : texts.screens[id], count: `${index + 1}/${SCREENS.length}` };
     goal = world.keeper.y;
@@ -204,6 +204,7 @@ function create({ options, random, sound, prepared, later }: GameContext): GameI
       }
       if (wait > 0) {
         wait = file === 'coming' ? wait - dt : 0;
+        if (wait <= 0) status.value = texts.begin.stair;
         if (LATER.tide) [status.value, wait] = [LATER.tide.start(world), 0];
         hands.settle();
         return;
