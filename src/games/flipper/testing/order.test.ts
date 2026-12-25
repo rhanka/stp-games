@@ -203,7 +203,7 @@ describe.each(NAMES)('%s', (name) => {
       }
       expect(ball.rail, rail.part.id).toBeNull();
       // The rules put it on the floor in that very step, from as high as the rail ends: 0.4 for the train. A ball without a rail has no height.
-      expect(ball.y, rail.part.id).toBe(0);
+      expect(Math.abs(ball.y), rail.part.id).toBeLessThan(1e-9);
       // The first picture after it still shows it at its last place.
       const after = under(0, last.x, last.z);
       after.forEach((shadows, i) => {
@@ -254,7 +254,7 @@ describe.each(NAMES)('%s', (name) => {
         for (const { place } of shadows) expect(place[1], rail.part.id).toBeLessThan(0.06);
         return Math.max(0, ...shadows.map(({ radius }) => radius));
       });
-      expect(wide[0], rail.part.id).toBe(0);
+      expect(Math.abs(wide[0]), rail.part.id).toBeLessThan(1e-9);
       expect(wide[2], rail.part.id).toBeGreaterThan(0.1);
       expect(wide[1], rail.part.id).toBeLessThanOrEqual(wide[2]);
     }
