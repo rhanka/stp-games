@@ -146,24 +146,26 @@ describe.each(NAMES)('%s', (name) => {
     expect([...wrong]).toEqual([]);
   });
 
-  /** The places that a thing covers, and the lights that a ball brings there. `moment`: what has moved; only the places that it covers then, and not at rest, are counted. */
+  /** The places that a thing covers, and the lights that a ball brings there. `moment`: what has moved; only the places and the lights that it covers then, and that nothing covers at rest, are counted. */
   const lightsUnder = (places: readonly [number, number][], moment?: (table: Table) => void) => {
     // The same moments twice, on two tables: with a ball that comes under the thing at full speed, and without.
     const [table, empty] = [open(name), open(name)];
     const scene = openScene();
     const covered = (near: ReturnType<typeof onFloor>) => ([x, z]: readonly [number, number]) => AROUND.filter(([dx, dz]) => near(x, z).some((t) => overIt(t, x + dx, z + dz))).length > AROUND.length / 2;
-    const atRest = moment && covered(onFloor(drawn(empty.solid, scene), 0.74, 9, 0.4));
-    if (moment) for (const one of [table, empty]) {
+    // A third table, where nothing has happened, at the same time of the clock: a parrot or a screw turns there too.
+    const rest = moment && open(name);
+    if (moment) for (const one of [table, empty, rest!]) {
       one.sim.balls.length = 0;
-      moment(one);
+      if (one !== rest) moment(one);
       for (let i = 0; i < 180; i++) one.solid.update(STEP);
     }
+    const nearRest = rest && onFloor(drawn(rest.solid, scene), 0.74, 9, 0.4);
     const others = moment ? table.sim.balls.length : 0;
     const near = onFloor(drawn(empty.solid, scene), 0.74, 9, 0.4);
     // Most of the ball: treads leave light between them. Each light is then held against what lies over its own place.
     // It comes from a side where balls roll, not through a bumper.
     const rolled = (x: number, z: number) => places.some(([px, pz]) => Math.hypot(px - x, pz - z) < 0.2);
-    const under = places.filter((place) => covered(near)(place) && !atRest?.(place)).flatMap(([x, z]) => {
+    const under = places.filter((place) => covered(near)(place) && !(nearRest && covered(nearRest)(place))).flatMap(([x, z]) => {
       const side = ring(0.32).slice(1).find(([dx, dz]) => [1, 2, 3, 4, 5].every((i) => rolled(x + dx * i, z + dz * i)));
       return side ? [[x, z, ...side]] : [];
     });
@@ -197,7 +199,7 @@ describe.each(NAMES)('%s', (name) => {
       for (const light of seen(table)) {
         if (without.has(String(light))) continue;
         const [lx, ly, lz] = light;
-        if (near(lx, lz).some((t) => overIt(t, lx, lz))) lights++;
+        if (near(lx, lz).some((t) => overIt(t, lx, lz)) && !nearRest?.(lx, lz).some((t) => overIt(t, lx, lz))) lights++;
         if (near(lx, lz).some((t) => overIt(t, lx, lz) && heightOf(t, lx, lz) < ly)) wrong.add(`${x.toFixed(1)} ${z.toFixed(1)}: a light at ${light.join(' ')}`);
       }
       // The trail of this one is over before the next.
@@ -215,7 +217,7 @@ describe.each(NAMES)('%s', (name) => {
     expect(wrong).toEqual([]);
   });
 
-  it('nor over what moves above it: a ram, a train, a ship, a rock', () => {
+  it('nor over a ram or a train that goes by, and no other thing that moves covers a ball', () => {
     const table = open(name);
     const places = rolls(table);
     const seen = moves(table).map(({ id, moments }) => ({ id, all: moments.map((moment) => lightsUnder(places, moment)) }));
