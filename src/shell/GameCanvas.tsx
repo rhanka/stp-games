@@ -10,6 +10,8 @@ import { readTheme } from '../gl/theme';
 import { dressed, lightOf } from './ageLook';
 import { dark } from './colorMode';
 import { imageOf } from './image';
+import { exhibit } from './loadRest';
+import type { FlatCanvas } from './FlatCanvas';
 import { MESSAGE_ID } from './components';
 import { HeldView } from './loading/HeldView';
 import { NO_VIEW, openView, type OpenedView } from './openView';
@@ -106,12 +108,12 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
     // Untracked: drawing inside an effect must not subscribe it to the signals of the game.
     const draw = () => (playing() ? untracked(frame) : ask());
 
-    let shown: OpenedView<GLRenderer>;
+    let shown: OpenedView<GLRenderer | FlatCanvas>;
     const covers = () => shown.scene || spread || isWide();
     try {
       shown = openView(session, (scene, events) => {
         if (scene && !session.scene) throw new Error(`${meta.id} has a scene but gives no 3D renderer`);
-        return new GLRenderer(element, {
+        const init: GLRendererInit = {
           view: meta.view,
           theme: dressed(readTheme(dark.peek())),
           reducedMotion: motion.matches,
@@ -120,7 +122,14 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
           image: image.choice.peek(),
           name: meta.id,
           ...events,
-        });
+        };
+        try {
+          return new GLRenderer(element, init);
+        } catch (error) {
+          const flat = meta.showcase && exhibit.peek();
+          if (scene || !flat) throw error;
+          return new flat.FlatCanvas(element, init);
+        }
       }, ask);
     } catch (error) {
       console.error(error);

@@ -17,6 +17,7 @@ export interface BundleFile {
 export type Bundle = Readonly<Record<string, BundleFile>>;
 
 export interface GameWeight {
+  showcase?: object;
   id: string;
   weight?: 'light' | 'large';
   /** src/core/contract.ts */
@@ -139,12 +140,14 @@ export function findPacks(bundle: Bundle, games: readonly GameWeight[]): Map<str
     if (inside.length > 1) throw new Error(`${name} holds the code of several games: ${inside.join(', ')}`);
     if (inside.length > 0 && core.has(name)) throw new Error(`The page loads the code of the game ${inside[0]}, in ${name}`);
   }
-  const lists = new Map(games.map(({ id }) => {
+  const lists = new Map(games.map(({ id, showcase }) => {
     const start = startOf(bundle, `${id}/index`);
     if (!start || core.has(start)) throw new Error(`The game ${id} has no file of its own in the build`);
     // The page loads the story before the game: src/shell/games.ts. Both languages are kept.
     const stories = LANGUAGES.flatMap((language) => startingWith(bundle, `/src/games/${id}/scenario.json?language=${language}`));
-    return [id, [...rest, ...(code.length > 0 ? [code[shareOf(id, code.length)]] : []), ...allWordsOf(bundle, id), ...reach(bundle, [...stories, start], true, core)]];
+    const exhibit = showcase ? startingWith(bundle, '/src/shell/Showcase.tsx') : [];
+    if (showcase && !exhibit.length) throw new Error(`The showcase of ${id} needs its own file`);
+    return [id, [...rest, ...(code.length > 0 ? [code[shareOf(id, code.length)]] : []), ...allWordsOf(bundle, id), ...reach(bundle, [...stories, ...exhibit, start], true, core)]];
   }));
   const firsts = new Set(games.map(({ id, parts }) => `${id}/${parts?.first}`));
   for (const [name, files] of findParts(bundle, games)) {

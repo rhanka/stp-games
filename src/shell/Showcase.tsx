@@ -1,0 +1,228 @@
+import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import type { GameModule, GameOption } from '../core/contract';
+import { optionApplies } from '../core/options';
+import { GLRenderer } from '../gl/renderer';
+import { readTheme } from '../gl/theme';
+import { TurntableRig } from '../gl3d/turntable';
+import { chosenAge } from './catalogue/age';
+import { dark } from './colorMode';
+import { FlatCanvas } from './FlatCanvas';
+import { failed3D } from './openView';
+import { isLevel } from './startPlan';
+import { Icon, StarIcon } from './theme/Icon';
+import './theme/showcase.css';
+
+export { FlatCanvas };
+
+interface Props {
+  module: GameModule;
+  options: Readonly<Record<string, string>>;
+  choose(id: string, value: string): void;
+}
+
+/** One native radio per picture. The page owns both the form and the single submit button. */
+export function Showcase({ module, options, choose }: Props) {
+  const spec = module.meta.showcase!;
+  const view = useMemo(() => module.createShowcase!(), [module]);
+  const rig = useMemo(() => new TurntableRig(spec), [spec]);
+  const all = module.meta.options!;
+  const item = all.find((o) => o.id === spec.option)!;
+  const selected = view.describe(options, chosenAge.value ?? '3-6').value;
+  const index = item.choices.findIndex((c) => c.value === selected);
+  const next = (step: number) => item.choices[(index + step + item.choices.length) % item.choices.length];
+  const change = (step: number) => choose(item.id, next(step).value);
+  const current = useRef(options);
+  current.current = options;
+  const root = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLCanvasElement>(null);
+  const solid = !!module.scene && options.vue !== '2d';
+  const theme = useMemo(() => readTheme(dark.value), [dark.value]);
+  const redraw = useRef(() => {});
+  const previous = useRef(index);
+  const slide = useRef({ at: 0, side: 0 });
+
+  useLayoutEffect(() => () => view.dispose?.(), [view]);
+  useLayoutEffect(() => {
+    const canvas = stage.current!;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const fallback = () => {
+      failed3D.value = true;
+    };
+    const init = { theme, view: { width: 1, height: 1 }, reducedMotion: motion.matches };
+    let renderer: GLRenderer | FlatCanvas;
+    try {
+      renderer = solid
+        ? new GLRenderer(canvas, { ...init, scene: module.scene, onLost: fallback, onRestore: fallback })
+        : new FlatCanvas(canvas, init);
+    } catch {
+      fallback();
+      return;
+    }
+    let frame = 0,
+      last = 0;
+    const ask = () => {
+      frame ||= requestAnimationFrame(draw);
+    };
+    const draw = (now: number) => {
+      frame = 0;
+      const reduced = motion.matches;
+      renderer.reducedMotion = reduced;
+      if (solid) rig.step(last ? Math.min((now - last) / 1000, 0.08) : 0, reduced);
+      last = now;
+      const { at, side } = slide.current;
+      const offset = reduced ? 0 : side * Math.max(0, 1 - (now - at) / 180) ** 2;
+      canvas.style.transform = offset ? `translateX(${offset * 5}%)` : '';
+      const angle = rig.angle - offset * 0.5;
+      if (renderer instanceof FlatCanvas) renderer.frame((r) => view.draw2d(r, current.current, angle));
+      else
+        renderer.frame(
+          () => {},
+          (r) => view.draw3d(r, current.current, angle),
+        );
+      if (!reduced && (solid || offset)) ask();
+    };
+    redraw.current = ask;
+    const resize = () => {
+      const width = canvas.clientWidth,
+        height = canvas.clientHeight;
+      if (!width || !height) return;
+      renderer.setView({ width, height });
+      renderer.resize(width, height, Math.min(2, window.devicePixelRatio || 1));
+      ask();
+    };
+    const reset = () => {
+      rig.reset();
+      ask();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    resize();
+    motion.addEventListener('change', reset);
+    return () => {
+      redraw.current = () => {};
+      observer.disconnect();
+      motion.removeEventListener('change', reset);
+      cancelAnimationFrame(frame);
+      renderer.dispose();
+    };
+  }, [solid, module, rig, view, theme]);
+
+  useLayoutEffect(() => {
+    if (previous.current !== index) {
+      const diff = index - previous.current;
+      slide.current = { at: performance.now(), side: Math.sign(Math.abs(diff) === item.choices.length - 1 ? -diff : diff) };
+      previous.current = index;
+      rig.reset();
+    }
+    redraw.current();
+  }, [options]);
+
+  useLayoutEffect(() => {
+    const pictures = root.current!.querySelectorAll<HTMLCanvasElement>('canvas[data-row]');
+    const paint = () => {
+      for (const canvas of pictures) {
+        const width = canvas.clientWidth,
+          height = canvas.clientHeight;
+        if (!width || !height) continue;
+        const flat = new FlatCanvas(canvas, { view: { width, height }, theme, reducedMotion: true });
+        flat.resize(width, height, 2);
+        view.drawChoice?.(flat, canvas.dataset.row!, canvas.dataset.value!);
+      }
+    };
+    const observer = new ResizeObserver(paint);
+    pictures.forEach((canvas) => observer.observe(canvas));
+    return () => observer.disconnect();
+  }, [view, theme]);
+
+  useLayoutEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || e.target instanceof HTMLInputElement) return;
+      const form = root.current!.closest('form')!;
+      const bare = e.target === document.body;
+      if (!bare && !form.contains(e.target as Node)) return;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        change(e.key === 'ArrowLeft' ? -1 : 1);
+      } else if (bare && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        form.requestSubmit();
+      }
+    };
+    window.addEventListener('keydown', keys);
+    return () => window.removeEventListener('keydown', keys);
+  }, [index, choose]);
+
+  const row = (option: GameOption, kind: string) => (
+    <fieldset class={kind} aria-label={option.label} key={option.id}>
+      {option.choices.map(({ value, label }, i) => (
+        <label class="g-choice" key={value}>
+          <input
+            type="radio"
+            name={option.id}
+            aria-label={label}
+            value={value}
+            checked={options[option.id] === value}
+            onChange={() => choose(option.id, value)}
+          />
+          <span class="g-chip">
+            {isLevel(option) ? (
+              Array.from({ length: i + 1 }, (_, j) => <StarIcon key={j} />)
+            ) : view.drawChoice ? (
+              <canvas aria-hidden="true" data-row={option.id} data-value={value} />
+            ) : (
+              label
+            )}
+            <span class="g-tick" aria-hidden="true">
+              <Icon name="check" />
+            </span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+  const paint = all.find((o) => o.id === spec.paintOption);
+  return (
+    <div class="g-showcase" ref={root}>
+      <div class="g-stand">
+        <canvas
+          key={String(solid)}
+          ref={stage}
+          role="img"
+          aria-label={item.choices[index].label}
+          onPointerDown={(e) => {
+            if (!e.isPrimary || e.button !== 0) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            rig.down(e.clientX, e.timeStamp);
+          }}
+          onPointerMove={(e) => {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+            rig.move(e.clientX, e.timeStamp);
+            redraw.current();
+          }}
+          onPointerUp={(e) => {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+            const step = rig.release(e.clientX, e.timeStamp);
+            if (step) change(step);
+            redraw.current();
+          }}
+          onPointerCancel={() => {
+            rig.reset();
+            redraw.current();
+          }}
+        />
+        {[-1, 1].map((step) => (
+          <button key={step} type="button" class="g-round" aria-label={next(step).label} onClick={() => change(step)}>
+            <Icon name={step < 0 ? 'back' : 'next'} />
+          </button>
+        ))}
+      </div>
+      {row(item, 'g-items')}
+      {paint && row(paint, 'g-paints')}
+      <div class="g-inspect">
+        {all
+          .filter((o) => spec.rows?.includes(o.id) && optionApplies(o, options))
+          .map((o) => row(o, isLevel(o) ? 'g-pace' : 'g-places'))}
+      </div>
+    </div>
+  );
+}

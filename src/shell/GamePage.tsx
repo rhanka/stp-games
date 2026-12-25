@@ -1,6 +1,7 @@
 import { computed, effect } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameModule, GameOption } from '../core/contract';
+import { optionApplies } from '../core/options';
 import { lacksLook, partOf, skinOf } from '../core/parts';
 import { createSession } from '../core/session';
 import { rulesFor } from '../core/words';
@@ -11,6 +12,7 @@ import { playedAs } from './catalogue/organise';
 import { HowToPlay } from './HowToPlay';
 import { ImageSetting } from './ImageSetting';
 import { learning } from './learning/store';
+import { exhibit } from './loadRest';
 import { TimeUp } from './learning/TimeUp';
 import { useClock } from './learning/useClock';
 import { closureOf } from './limits/closure';
@@ -209,10 +211,16 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   }
 
   const plan = planStart(meta, options);
-  const hasSettings = plan.settings.length > 0 || isHeardIn(meta) || module.scene !== undefined;
+  const spec = meta.showcase;
+  const Showcase = spec && module.createShowcase && exhibit.value?.Showcase;
+  const settingsRows = Showcase && spec
+    ? (meta.options ?? []).filter(o => o !== plan.part && o.id !== spec.option && o.id !== spec.paintOption && !spec.rows?.includes(o.id) && optionApplies(o, options))
+    : plan.settings;
+  const submit = round ? texts.resume : texts.play;
+  const hasSettings = settingsRows.length > 0 || isHeardIn(meta) || module.scene !== undefined;
   const choose = (option: GameOption | null) => ({ value: option ? options[option.id] : '', onChange: (value: string) => option && form.choose(option.id, value) });
   return (
-    <main class="g-theme g-start">
+    <main class={Showcase ? 'g-theme g-start g-exhibit' : 'g-theme g-start'}>
       <form
         ref={formElement}
         onSubmit={(event) => {
@@ -222,6 +230,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
       >
         <StartScene
           meta={meta}
+          showcase={!!Showcase}
           helpButton={helpButton}
           characters={plan.pawns}
           voice={module.voice !== undefined}
@@ -238,14 +247,18 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             </>
           )}
         >
-          <LevelChoice characters={charactersOf(meta)} plan={plan} {...choose(plan.level)} />
-          {plan.row && <Chips option={plan.row} {...choose(plan.row)} hideLegend />}
+          {Showcase ? <Showcase module={module} options={options} choose={form.choose} /> : (
+            <>
+              <LevelChoice characters={charactersOf(meta)} plan={plan} {...choose(plan.level)} />
+              {plan.row && <Chips option={plan.row} {...choose(plan.row)} hideLegend />}
+            </>
+          )}
         </StartScene>
         {hasSettings && (
           <section ref={settings} class="g-panel g-settings" tabIndex={-1} aria-label={texts.settings}>
             <h2>{texts.settings}</h2>
-            {plan.settings.map((option) => (
-              <Chips key={option.id} option={option} note={option.id === 'vue' ? form.viewNote.value : null} {...choose(option)} />
+            {settingsRows.map((option) => (
+              <Chips key={option.id} option={option} note={!Showcase && option.id === 'vue' ? form.viewNote.value : null} {...choose(option)} />
             ))}
             {module.scene && <ImageSetting game={meta.id} />}
             {isHeardIn(meta) && <SoundChoice music={worldOf(meta) !== undefined} voice={module.voice !== undefined} />}
@@ -265,7 +278,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             </button>
           )}
           {round && <button type="button" class="g-round g-main" disabled={!isReady} onClick={startAgain}><Icon name="again" /><span class="visually-hidden">{texts.fromStart}</span></button>}
-          <button type="submit" class="g-play" disabled={!canResume}><Icon name="play" />{round ? texts.resume : texts.play}</button>
+          <button type="submit" class="g-play" disabled={!canResume}><Icon name="play" />{Showcase ? <span class="visually-hidden">{submit}</span> : submit}</button>
         </div>
       </form>
       <div class="g-panel g-about-game">

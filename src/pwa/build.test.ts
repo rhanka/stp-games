@@ -11,7 +11,7 @@ import { texts as limitTexts } from '../shell/limits/texts';
 import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, findCode, findCore, findKept, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRest, findScene, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
 
 const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
-const games: GameWeight[] = modules.map(({ meta: { id, parts, skins } }) => ({ id, parts, skins }));
+const games: GameWeight[] = modules.map(({ meta: { id, parts, skins, showcase } }) => ({ id, parts, skins, showcase }));
 
 type Output = Rolldown.RolldownOutput['output'][number];
 async function bundle(output: Rolldown.OutputOptions = {}): Promise<Record<string, Output>> {
@@ -86,6 +86,13 @@ it('gives each game a file of its own, within the limits, and none to the page',
 
   // The 3D part is in the lists of the games in 3D, and of no other: a 2D game does not wait for it. The page never loads it by itself.
   const scene = findScene(plan(files));
+  const exhibits = modules.filter(m => m.meta.showcase).map(m => m.meta.id).sort();
+  for (const file of ['/src/shell/Showcase.tsx', '/src/gl3d/turntable.ts']) {
+    const chunks = Object.keys(files).filter(path => modulesOf([path]).some(id => id.endsWith(file)));
+    expect(chunks).toHaveLength(1);
+    expect([...(owners.get(chunks[0]) ?? [])].sort()).toEqual(exhibits);
+    expect([...core, ...rest, ...scene, ...findLater(plan(files), packs)]).not.toContain(chunks[0]);
+  }
   expect(scene).not.toEqual([]);
   // A story with a bench draws its things in 3D, over a picture that stays flat.
   const solid = [...modules.filter((module) => module.scene).map(({ meta }) => meta.id), 'station-muette'].sort();

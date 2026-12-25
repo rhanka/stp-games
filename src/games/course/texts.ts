@@ -76,7 +76,7 @@ export const fr: Texts = {
   tracks: { potager: 'Potager géant', plage: 'Baie des dunes', montagne: 'Col des sapins' },
   levels: { facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile' },
   pilots: { sprint: 'Kart bas', aileron: 'Nez pointu', dune: 'Grandes roues', bolide: 'Toit rond', derive: 'Ailes larges' },
-  paints: { rouge: 'Rouge à bande', bleu: 'Bleu à barre', jaune: 'Jaune à rayures', vert: 'Vert à rond', orange: 'Orange à flèche', violet: 'Violet à éclair' },
+  paints: { rouge: 'Rouge à bande', bleu: 'Bleu à barre', jaune: 'Jaune à rayures', vert: 'Vert à rond', orange: 'Orange à chevron', violet: 'Violet à éclair' },
   bonuses: {
     vent: ['Vent', 'Lampion : un coup de vent !'],
     trampoline: ['Trampoline', 'Lampion : un trampoline !'],
@@ -145,7 +145,7 @@ export const en: Texts = {
   tracks: { potager: 'Giant garden', plage: 'Dune bay', montagne: 'Fir tree pass' },
   levels: { facile: 'Easy', moyen: 'Medium', difficile: 'Hard' },
   pilots: { sprint: 'Low kart', aileron: 'Pointed nose', dune: 'Big wheels', bolide: 'Round top', derive: 'Wide wings' },
-  paints: { rouge: 'Red stripe', bleu: 'Blue band', jaune: 'Yellow stripes', vert: 'Green dot', orange: 'Orange arrow', violet: 'Purple flash' },
+  paints: { rouge: 'Red stripe', bleu: 'Blue band', jaune: 'Yellow stripes', vert: 'Green dot', orange: 'Orange chevron', violet: 'Purple flash' },
   bonuses: {
     vent: ['Wind', 'Lantern: a gust of wind!'],
     trampoline: ['Trampoline', 'Lantern: a trampoline!'],
