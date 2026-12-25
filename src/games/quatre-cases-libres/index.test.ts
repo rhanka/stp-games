@@ -169,12 +169,12 @@ describe('the longest column under the lamp', () => {
   });
 });
 
-it('says that the fox wakes up only where there is one', () => {
+it('says that the fox wakes up only where every view has one', () => {
   const suits = [0, 1, 2, 3].map((suit) => Array.from({ length: 13 }, (_, i) => cardOf(suit as 0, i + 1)));
   const piles = emptyPiles();
   suits.forEach((cards, suit) => { piles[FIRST_FAMILY + suit] = suit === 3 ? cards.slice(0, 12) : cards; });
   piles[FIRST_COLUMN] = [suits[3][12]];
-  for (const [vue, isFlat, said] of [['3d', false, texts.won], ['lampe', false, texts.real.won], ['lampe', true, texts.won]] as const) {
+  for (const [vue, isFlat, said] of [['3d', false, texts.won], ['lampe', false, texts.real.won], ['lampe', true, texts.real.won]] as const) {
     const game = opened(piles, vue);
     if (isFlat) game.view!.show('2d');
     advance(game, 3);

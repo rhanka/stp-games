@@ -26,7 +26,7 @@ export interface PatienceWords {
   wonIn(moves: number, row: number): string;
   /** A card, or a number of cards, that goes to an empty place, by the name of the place. */
   to: Readonly<Record<string, (what: string) => string>>;
-  /** What is said otherwise over the 3D table of the look of `decor`, which has not the same things on it. */
+  /** What is said otherwise with the look of `decor`, whose 3D table has not the same things on it. True in 2D too: the player can change the view at any moment. */
   readonly real?: { readonly won: string };
   /** What the cursor says of a place that waits, by its name. */
   readonly empty?: Readonly<Record<string, string>>;
@@ -302,7 +302,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     ctx.did?.(move === 'stock' ? 'stock' : `to-${places[move.to].name}`);
     if (rules.isWon(state)) {
       running = null;
-      status.value = (ctx.skin && !inFlat() ? words.real?.won : null) ?? words.won;
+      status.value = ctx.skin && words.real ? words.real.won : words.won;
       ending = { outcome: { result: 'won', message: words.wonIn(history.length, row().best) }, delay: CELEBRATION };
     } else if (finish && !running) {
       status.value = texts.ready;

@@ -1,6 +1,5 @@
 /** Every text of the game, in French and in English: the words shared by the patiences are in src/patience/texts.ts. */
 import { spoken } from '../../core/i18n';
-import type { PatienceWords } from '../../patience/game';
 
 export const fr = {
   title: 'Quatre cases libres',
@@ -60,4 +59,5 @@ export const en: typeof fr = {
   ],
 };
 
-export const texts: typeof fr & PatienceWords = spoken({ fr, en });
+// This very form: the build then puts each language in a file of its own (src/shell/build/languages.ts), and the index checks the words.
+export const texts = spoken({ fr, en });

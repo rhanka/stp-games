@@ -1,9 +1,5 @@
 /** Every text of the game, in French and in English: the words shared by the patiences are in src/patience/texts.ts. */
 import { spoken } from '../../core/i18n';
-import { type Card, rankOf } from '../../patience/cards';
-import type { PatienceWords } from '../../patience/game';
-
-const sum = (a: Card, b: Card) => `${rankOf(a)} + ${rankOf(b)} = ${rankOf(a) + rankOf(b)}`;
 
 export const fr = {
   title: 'La pyramide de treize',
@@ -28,8 +24,8 @@ export const fr = {
     waste: () => 'Pas encore de carte piochée',
   },
   pair: (a: string, b: string) => `${a} et ${b}`,
-  noPair: (a: Card, b: Card) => `${sum(a, b)}. Il faut 13.`,
-  chosen: (card: Card) => `${rankOf(card)} + … = 13`,
+  noPair: (sum: string) => `${sum}. Il faut 13.`,
+  chosen: (rank: number) => `${rank} + … = 13`,
   tutorial: [
     ['Touche le 8 : il cherche une carte pour faire 13.', 'Choisis le 8 : il cherche une carte pour faire 13.'],
     ['8 + 5 = 13 : glisse le 5 sur le 8.', '8 + 5 = 13 : choisis le 5, puis le 8.'],
@@ -62,8 +58,8 @@ export const en: typeof fr = {
     waste: () => 'No card drawn yet',
   },
   pair: (a, b) => `${a} and ${b}`,
-  noPair: (a, b) => `${sum(a, b)}. It must be 13.`,
-  chosen: (card) => `${rankOf(card)} + … = 13`,
+  noPair: (sum) => `${sum}. It must be 13.`,
+  chosen: (rank) => `${rank} + … = 13`,
   tutorial: [
     ['Tap the 8: it looks for a card to make 13.', 'Choose the 8: it looks for a card to make 13.'],
     ['8 + 5 = 13: drag the 5 onto the 8.', '8 + 5 = 13: choose the 5, then the 8.'],
@@ -73,4 +69,5 @@ export const en: typeof fr = {
   ],
 };
 
-export const texts: typeof fr & PatienceWords = spoken({ fr, en });
+// This very form: the build then puts each language in a file of its own (src/shell/build/languages.ts), and the index checks the words.
+export const texts = spoken({ fr, en });
