@@ -549,6 +549,7 @@ describe('on the roofs', () => {
   });
 
   it('gives the ground after a gutter at both paces, and less time in the sun at the lively one', () => {
+    let late = 0;
     for (const pace of PACES) for (let seed = 1; seed <= 20; seed++) {
       const world = createWorld(createRandom(seed), pace, dataOf('toits').course);
       ensureRows(world, 160);
@@ -557,8 +558,11 @@ describe('on the roofs', () => {
         if (row.kind !== 'stream' || row.trap?.kind !== 'gutters') return;
         const [before, after] = [rows[i - 1], rows[i + 1]] as Lane[];
         expect([before.trap?.kind, after.trap?.kind, after.trap!.cells.length, rows[i + 2].kind]).toEqual(['gutters', 'gutters', 2, 'meadow']);
+        if (pace === 'vif' && i > 62) late++;
       });
     }
+    // That far on, the signs came right after it.
+    expect(late).toBeGreaterThan(10);
     expect(PACES.map((pace) => lanesOf('shades', 1, pace, false)[1].trap!.hot)).toEqual([2.4, 1.9]);
   });
 
