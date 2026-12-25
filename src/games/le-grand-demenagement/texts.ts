@@ -3,12 +3,13 @@ import { spoken } from '../../core/i18n';
 
 export const fr = {
   title: 'Le grand déménagement',
-  summary: 'Sept colonnes toutes visibles, sans pioche : déplace des tas entiers et range les quatre familles.',
+  summary: 'Sept colonnes avec cartes cachées, sans pioche : retourne-les, déplace des tas entiers et range les quatre familles.',
   learning: 'Déplacer des blocs sans bloquer les petites cartes.',
   rules: [
     'Range chaque famille sur sa pile, de l’as (A) au roi (R). V est le valet et D la dame.',
     'Dans les sept colonnes, pose une carte sur celle du rang juste au-dessus, de l’autre couleur.',
     'Chaque carte visible emporte toutes celles posées dessus, dans l’ordre ou non.',
+    'Une carte cachée se retourne dès qu’elle n’est plus couverte.',
     'Une colonne vide n’accepte qu’un roi, seul ou avec son tas.',
     'Touche une carte pour l’envoyer à sa meilleure place, ou fais-la glisser où tu veux.',
   ],
@@ -33,12 +34,13 @@ export const fr = {
 
 export const en: typeof fr = {
   title: 'The Big Move',
-  summary: 'Seven open columns, no stock: move whole stacks and sort the four suits.',
+  summary: 'Seven columns with hidden cards, no stock: flip them, move whole stacks and sort the four suits.',
   learning: 'Moving whole stacks without burying low cards.',
   rules: [
     'Build each suit on its own pile, from the ace (A) to the king (K). J is the jack and Q the queen.',
     'In the seven columns, place a card on the next higher rank of the other colour.',
     'Any face-up card carries all the cards resting on top of it, in order or not.',
+    'A face-down card flips over as soon as nothing covers it.',
     'An empty column accepts only a king, alone or with its stack.',
     'Tap a card to send it to its best place, or drag it where you like.',
   ],

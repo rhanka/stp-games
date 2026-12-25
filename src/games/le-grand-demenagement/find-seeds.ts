@@ -1,13 +1,14 @@
 /**
- * Finds winnable deals for Le grand déménagement, buckets them into 3 levels by solver effort,
- * sorts each bucket by seed, and prints base-36 delta strings for `SEEDS` in index.ts.
+ * Finds winnable deals for Le grand déménagement that resist careless play, buckets them into
+ * 3 levels by solver effort, sorts each bucket by seed, and prints base-36 delta strings for `SEEDS` in index.ts.
  *
  * Run with Node 24 alone:
  * node --import 'data:text/javascript,import { registerHooks } from "node:module"; import { existsSync } from "node:fs"; import { fileURLToPath, pathToFileURL } from "node:url"; registerHooks({ resolve(s, c, n) { if (s.startsWith(".") && !/\.[cm]?[jt]s$/.test(s) && c.parentURL?.startsWith("file:")) { const p = fileURLToPath(new URL(s, c.parentURL)) + ".ts"; if (existsSync(p)) return n(pathToFileURL(p).href, c); } return n(s, c); } });' src/games/le-grand-demenagement/find-seeds.ts
  */
 import { createRandom, shuffled } from '../../core/random';
 import { PACK } from '../../patience/cards';
-import { LIMIT, solve } from '../../patience/search';
+import { solve } from '../../patience/search';
+import { luck } from '../../patience/testing/measure';
 import { rules } from './rules';
 
 export interface FoundSeed {
@@ -18,11 +19,14 @@ export interface FoundSeed {
 
 const packOf = (seed: number) => shuffled(createRandom(seed), PACK);
 
-export function findSeeds(target = 200, maxScan = 2000, limit = LIMIT): FoundSeed[] {
+export function findSeeds(target = 200, maxScan = 3000, limit = 2500): FoundSeed[] {
   const found: FoundSeed[] = [];
   for (let seed = 1; seed <= maxScan && found.length < target; seed++) {
-    const result = solve(rules, rules.deal(packOf(seed), 0), limit);
-    if (result.answer) found.push({ seed, seen: result.seen, moves: result.answer.length });
+    const start = rules.deal(packOf(seed), 0);
+    const result = solve(rules, start, limit);
+    if (result.answer && luck(rules, start, 10) <= 0.4) {
+      found.push({ seed, seen: result.seen, moves: result.answer.length });
+    }
   }
   return found;
 }
@@ -49,7 +53,7 @@ export function encodeSeeds(seeds: readonly number[]): string {
 const found = findSeeds();
 const buckets = bucketSeeds(found);
 const names = ['facile', 'moyen', 'difficile'];
-console.log(`// Found ${found.length} solvable deals (limit ${LIMIT}).`);
+console.log(`// Found ${found.length} solvable deals (limit 2500, luck <= 0.4).`);
 buckets.forEach((bucket, i) => {
   const avgSeen = bucket.length ? Math.round(bucket.reduce((s, d) => s + d.seen, 0) / bucket.length) : 0;
   const avgMoves = bucket.length ? Math.round(bucket.reduce((s, d) => s + d.moves, 0) / bucket.length) : 0;

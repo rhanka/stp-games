@@ -1,4 +1,4 @@
-/** Seven open columns, no stock: any face-up card carries every card resting on it, in order or not. */
+/** Seven columns with hidden cards under columns 2 to 7, no stock: any face-up card carries every card resting on it, in order or not. */
 import { type Card, cardOf, isRed, KING, rankOf, SUITS, suitOf } from '../../patience/cards';
 import { moved, type Rules, type State, type Step, topOf } from '../../patience/rules';
 
@@ -43,11 +43,18 @@ function toFamily(state: State, onlySafe: boolean): Step | null {
 export const rules: Rules = {
   deal(cards) {
     const piles: Card[][] = Array.from({ length: PILES }, () => []);
-    cards.forEach((card, i) => piles[FIRST_COLUMN + (i % COLUMNS)].push(card));
-    return { piles, down: piles.map(() => 0), again: 0 };
+    const down = piles.map(() => 0);
+    let next = 0;
+    for (let col = 0; col < COLUMNS; col++) {
+      const pile = FIRST_COLUMN + col;
+      const open = col === 0 ? 1 : 5;
+      down[pile] = col;
+      for (let j = 0; j < col + open; j++) piles[pile].push(cards[next++]);
+    }
+    return { piles, down, again: 0 };
   },
-  takes({ piles }, pile, count) {
-    return !isFamily(pile) && count >= 1 && count <= piles[pile].length;
+  takes({ piles, down }, pile, count) {
+    return !isFamily(pile) && count >= 1 && count <= piles[pile].length - down[pile];
   },
   accepts(state, { from, count, to }) {
     const source = state.piles[from];
@@ -57,12 +64,13 @@ export const rules: Rules = {
     return last === undefined ? rankOf(card) === KING : follows(card, last);
   },
   idle(state, { from, count, to }) {
-    // Moving a whole column (a king) to an empty column leaves the same position; only the first empty column matters.
+    // Moving a whole face-up column (no card left behind, nothing to turn over) to an empty column leaves the same position; only the first empty column matters.
     if (isFamily(to) || state.piles[to].length > 0) return false;
-    return count === state.piles[from].length || state.piles.findIndex((pile, i) => isColumn(i) && pile.length === 0) !== to;
+    return (state.down[from] === 0 && count === state.piles[from].length) || state.piles.findIndex((pile, i) => isColumn(i) && pile.length === 0) !== to;
   },
   sure: (state) => toFamily(state, true),
   finish(state) {
+    if (state.down.some((count) => count > 0)) return null;
     const steps: Step[] = [];
     let current = state;
     while (!rules.isWon(current)) {
@@ -76,7 +84,7 @@ export const rules: Rules = {
   isWon: (state) => rules.placed(state) === 52,
   placed: ({ piles }) => piles.slice(FIRST_FAMILY, FIRST_COLUMN).reduce((sum, pile) => sum + pile.length, 0),
   estimate(state) {
-    const { piles } = state;
+    const { piles, down } = state;
     let cost = (52 - rules.placed(state)) * 4 - empties(state) * 6;
     for (const suit of SUITS) {
       const nextRank = piles[FIRST_FAMILY + suit].length + 1;
@@ -92,14 +100,15 @@ export const rules: Rules = {
     }
     for (let i = FIRST_COLUMN; i < PILES; i++) {
       const pile = piles[i];
-      for (let k = 1; k < pile.length; k++) {
+      cost += down[i] * 5;
+      for (let k = Math.max(1, down[i] + 1); k < pile.length; k++) {
         if (!follows(pile[k], pile[k - 1])) cost += rankOf(pile[k]) > rankOf(pile[k - 1]) ? 1.8 : 1.0;
         if (suitOf(pile[k]) === suitOf(pile[k - 1]) && rankOf(pile[k]) < rankOf(pile[k - 1])) cost += 1.2;
       }
     }
     return cost;
   },
-  key({ piles }) {
-    return piles.slice(FIRST_COLUMN).map((pile) => String.fromCharCode(...pile)).sort().join('~');
+  key({ piles, down }) {
+    return piles.slice(FIRST_COLUMN).map((pile, i) => `${down[FIRST_COLUMN + i]}:${String.fromCharCode(...pile)}`).sort().join('~');
   },
 };

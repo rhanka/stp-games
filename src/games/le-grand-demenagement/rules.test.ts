@@ -4,6 +4,7 @@ import { PACK } from '../../patience/cards';
 import { parseState, play, type State, stepsOf, targetsOf } from '../../patience/rules';
 import { solve } from '../../patience/search';
 import { BOTTOM, CARD, stepsIn } from '../../patience/table';
+import { luck } from '../../patience/testing/measure';
 import { COLUMNS, FAMILIES, FIRST_COLUMN, FIRST_FAMILY, rules } from './rules';
 import { en, fr } from './texts';
 
@@ -15,27 +16,11 @@ const table = (families: string, columns: string, rest = '-') => {
 const NONE = '-/-/-/-';
 const [A, B, C] = [FIRST_COLUMN, FIRST_COLUMN + 1, FIRST_COLUMN + 2];
 
-/** Plays the first legal non-idle move until won, stuck, or looping. */
-function firstLegalWins(start: State): boolean {
-  const seen = new Set<string>();
-  let state = start;
-  for (let turn = 0; turn < 400; turn++) {
-    if (rules.isWon(state)) return true;
-    const key = rules.key(state);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    const step = rules.sure?.(state) ?? stepsOf(rules, state)[0];
-    if (!step) return false;
-    state = play(rules, state, step)!;
-  }
-  return false;
-}
-
 describe('Le grand déménagement rules', () => {
-  it('deals all 52 cards face up in seven columns with no stock', () => {
+  it('deals all 52 cards in seven columns with hidden cards under columns 2 to 7 and no stock', () => {
     const state = rules.deal(packOf(7), 0);
-    expect(state.piles.map((pile) => pile.length)).toEqual([...Array(FAMILIES).fill(0), 8, 8, 8, 7, 7, 7, 7]);
-    expect(state.down.every((count) => count === 0)).toBe(true);
+    expect(state.piles.map((pile) => pile.length)).toEqual([...Array(FAMILIES).fill(0), 1, 6, 7, 8, 9, 10, 11]);
+    expect(state.down).toEqual([...Array(FAMILIES).fill(0), 0, 1, 2, 3, 4, 5, 6]);
     expect(state.again).toBe(0);
     expect(new Set(state.piles.flat()).size).toBe(52);
   });
@@ -48,6 +33,24 @@ describe('Le grand déménagement rules', () => {
     const next = play(rules, state, { from: B, count: 3, to: A })!;
     expect(next.piles[A]).toHaveLength(4);
     expect(next.piles[B]).toHaveLength(0);
+  });
+
+  it('keeps face-down cards locked and turns the top hidden card over when freed', () => {
+    const state = table(NONE, '8S/4C 5D*7H KS', '2C');
+    expect(state.down[B]).toBe(2);
+    expect(rules.takes(state, B, 2)).toBe(true);
+    expect(rules.takes(state, B, 3)).toBe(false);
+    expect(targetsOf(rules, state, B, 3)).toEqual([]);
+    const next = play(rules, state, { from: B, count: 2, to: A })!;
+    expect(next.piles[B]).toHaveLength(2);
+    expect(next.down[B]).toBe(1);
+    expect(rules.takes(next, B, 1)).toBe(true);
+    expect(rules.takes(next, B, 2)).toBe(false);
+
+    const last = play(rules, table(NONE, '8S/5D*7H', '2C'), { from: B, count: 1, to: A })!;
+    expect(last.piles[B]).toHaveLength(1);
+    expect(last.down[B]).toBe(0);
+    expect(rules.takes(last, B, 1)).toBe(true);
   });
 
   it('accepts only a king in an empty column, alone or with its stack', () => {
@@ -69,10 +72,11 @@ describe('Le grand déménagement rules', () => {
     expect(play(rules, table(NONE, 'AS 2S/-', '9C'), { from: A, count: 2, to: FIRST_FAMILY })).toBeNull();
   });
 
-  it('treats column order as symmetric in key()', () => {
+  it('treats column order as symmetric in key() and separates hidden cards from open ones', () => {
     const one = table(NONE, 'AS/KH/QD', '2C');
     const two = table(NONE, 'QD/AS/KH', '2C');
     expect(rules.key(one)).toBe(rules.key(two));
+    expect(rules.key(table(NONE, 'AS*KH', '2C'))).not.toBe(rules.key(table(NONE, 'AS KH', '2C')));
   });
 
   it('finishes automatically when every remaining card can climb home', () => {
@@ -99,7 +103,7 @@ describe('Le grand déménagement rules', () => {
 });
 
 describe('quality measures on a small sample', () => {
-  it('finds winnable deals, keeps first-move wins <= 1/3, and averages >= 2 useful moves', () => {
+  it('finds winnable deals, keeps careless wins <= 1/3, and averages >= 2 useful moves', () => {
     const sample: { state: State; answer: NonNullable<ReturnType<typeof solve>['answer']> }[] = [];
     for (let seed = 1; seed <= 60 && sample.length < 6; seed++) {
       const state = rules.deal(packOf(seed), 0);
@@ -108,13 +112,13 @@ describe('quality measures on a small sample', () => {
     }
     expect(sample.length).toBe(6);
 
-    let firstWins = 0;
+    let carelessWins = 0;
     let choiceSum = 0;
     let decisionCount = 0;
     for (const { state, answer } of sample) {
       const end = answer.reduce<State>((now, move) => play(rules, now, move)!, state);
       expect(rules.isWon(end)).toBe(true);
-      if (firstLegalWins(state)) firstWins++;
+      carelessWins += luck(rules, state, 10);
 
       let now = state;
       for (const move of answer) {
@@ -125,7 +129,7 @@ describe('quality measures on a small sample', () => {
         now = play(rules, now, move)!;
       }
     }
-    expect(firstWins / sample.length).toBeLessThanOrEqual(1 / 3);
+    expect(carelessWins / sample.length).toBeLessThanOrEqual(1 / 3);
     expect(choiceSum / decisionCount).toBeGreaterThanOrEqual(2);
   }, 10_000);
 });

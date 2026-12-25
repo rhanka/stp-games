@@ -1,5 +1,5 @@
 import { checkPatience } from '../../patience/testing/family';
 import { patience } from './index';
 
-// Most touches of the stock are the only move of their turn: the turns with a choice are measured in rules.test.ts.
-checkPatience(patience, { shortest: 18, longest: 40, choices: 1.7 });
+// Average solution length is around 98 moves with 6.4 choices per decision across the three levels.
+checkPatience(patience, { shortest: 60, longest: 150, choices: 4 });
