@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { type Input, type State } from '../../platform';
-import { BODIES, type BodyName, createDive, diverOf, isDrowned, landingOf, seaOf, stepDive, surfaceOf } from './dive';
+import { type BodyName, createDive, diverOf, isDrowned, landingOf, seaOf, stepDive, surfaceOf } from './dive';
 import { tideAt } from '../../platform/pools';
 import { explore } from './robot';
 import { ROOMS } from './deeper';
 import type { RoomId } from './rooms';
 
 const roomOf = (id: RoomId) => ROOMS.find((room) => room.id === id)!;
-const names = Object.keys(BODIES) as BodyName[];
+/** The body of the game; the other one is only in feel.test.ts. */
+const names: readonly BodyName[] = ['vif'];
 const all = ROOMS.filter(({ lift }) => !lift).flatMap((room) => names.map((body) => ({ id: room.id, room, body })));
 
 it.each(all)('$id can be finished by the body "$body", locks her nowhere, and gives everything', ({ id, room, body }) => {

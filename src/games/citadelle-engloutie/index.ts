@@ -8,7 +8,7 @@ import { box } from './box';
 import { createWatcher } from './cues';
 import { createFramer } from './framing';
 import { hasTablet, readRound, writeRound } from './kept';
-import { awayOf, drawAway, drawGauge, drawThumbs, gaugeOf } from './over';
+import { againAt, awayOf, drawAgain, drawAway, drawGauge, drawThumbs, gaugeOf } from './over';
 import { LATER } from './part';
 import { FIRST, ROAD, type Room, type RoomId } from './rooms';
 import { createSounds } from './sounds';
@@ -46,8 +46,8 @@ const [HELP, LEAVE, LOOK] = [360, 45, 4];
 const TOLD = 300;
 /** Steps during which a sentence that has to be read is shown over the scene. */
 const READ = 240;
-/** Steps after which a room that has not come is asked for again. */
-const AGAIN = 600;
+/** Steps without an answer after which a room counts as refused; if it still comes, it is taken. */
+const SILENCE = 600;
 const roomOf = (id: RoomId): Room | undefined => (id === FIRST.id ? FIRST : LATER.file?.rooms.find((room) => room.id === id));
 
 function create(ctx: GameContext): GameInstance {
@@ -97,8 +97,10 @@ function create(ctx: GameContext): GameInstance {
   // The flat view and the other rooms come in one file, asked for with the game.
   let file: 'absent' | 'coming' | 'failed' = 'absent';
   let flat = shown.peek() === '2d';
-  /** What waits for a room that is not there: the round stands still. */
+  /** What waits for a room that is not there: the round stands still. At 0 it has been refused, and the player asks again. */
   let need: { readonly come: () => void; readonly fail: () => void; left: number } | null = null;
+  let scale = 1;
+  const fail = () => { if (need) { need.left = 0; need.fail(); } };
   const tellLate = () => { late.value = LATER.file || !flat || file === 'absent' ? null : { phase: file, held: shown.peek() === '2d' }; };
   const arrive = () => {
     if (!LATER.file) return refuse(new Error('it is empty'));
@@ -115,7 +117,7 @@ function create(ctx: GameContext): GameInstance {
     console.warn('The flat view and the other rooms have not come.', error);
     file = 'failed';
     tellLate();
-    need?.fail();
+    fail();
   };
   const bring = () => {
     if (!LATER.file && file !== 'coming') {
@@ -142,7 +144,8 @@ function create(ctx: GameContext): GameInstance {
   };
   const wait = (come: () => void, fail: () => void) => {
     if (LATER.file) return come();
-    need = { come, fail, left: AGAIN };
+    need = { come, fail, left: SILENCE };
+    tell(null);
     say(texts.coming, true);
     bring();
   };
@@ -158,12 +161,18 @@ function create(ctx: GameContext): GameInstance {
       framer.fit(next);
     },
     field: () => [0, 0, shape.width, 0, shape.width, shape.height, 0, shape.height],
-    input(event) { if (!outcome.value) thumbs.input(event); },
+    input(event) {
+      if (outcome.value) return;
+      thumbs.input(event);
+      if (!need || need.left > 0 || event.phase !== 'down') return;
+      const { x, y, w, h } = againAt(shape, scale);
+      if (event.type === 'pointer' ? event.x > x && event.x < x + w && event.y > y && event.y < y + h : event.type === 'action' && event.action === 'primary') wait(need.come, need.fail);
+    },
     update() {
       if (outcome.value || late.peek()?.held) return;
       if (need) {
-        // Without an answer it counts as refused; an answer that still comes is taken.
-        if (--need.left <= 0) { need.left = AGAIN; const { fail } = need; bring(); fail(); }
+        if (need.left > 0 && --need.left === 0) fail();
+        if (need && need.left === 0) tell(texts.help.again);
         return;
       }
       steps++;
@@ -217,7 +226,7 @@ function create(ctx: GameContext): GameInstance {
       else if (isDrowned(dive, state)) { change(room); save(); say(LATER.file!.words.drowned, true); }
     },
     render(r) {
-      const pixels = r.pixels ?? 1;
+      const pixels = scale = r.pixels ?? 1;
       const uses = wheelNear(dive, dive.state) >= 0;
       still = r.reducedMotion;
       const gauge = gaugeOf(framer.now, shape, shape.wide, pixels, dive.level);
@@ -225,7 +234,8 @@ function create(ctx: GameContext): GameInstance {
       if (shown.peek() === '2d') LATER.file?.flat(r, dive, dive.state, framer.now, shape, landing, r.reducedMotion, asleep, watcher.now);
       drawGauge(r, dive, dive.state, gauge, hint.peek() === texts.help.look[0] || hint.peek() === texts.help.look[1]);
       drawAway(r, framer.now, shape, dive.level, pixels);
-      drawThumbs(r, thumbs, uses, inputKind.peek() === 'touch');
+      if (need?.left === 0) drawAgain(r, shape, pixels, texts.again);
+      else drawThumbs(r, thumbs, uses, inputKind.peek() === 'touch');
     },
     render3d: (r3) => scene.draw(r3, dive.state, framer.now, landing, shape.wide ? { x: 0, y: 0, width: shape.width, height: shape.height } : r3.free, shape, watcher.now),
     view: {

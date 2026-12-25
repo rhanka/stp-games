@@ -2,6 +2,7 @@
 // has changed. No exception, up to the end of the round: a game that throws closes the round of the player. And no action of a touch that is
 // over: a second round, the twin, hears the same without the rest of that touch, and stays the same: its words, its drawing and its scene, while
 // the finger is still down and once it has left.
+import { existsSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type Action, type GameModule, type InputEvent, showsScene } from '../src/core/contract';
 import { withParts } from '../src/core/parts';
@@ -33,6 +34,8 @@ const TIME = 60_000;
 /** A game, with the parts that its rounds need. */
 async function load(id: string): Promise<GameModule> {
   const { default: module } = (await import(`../src/games/${id}/index.ts`)) as { default: GameModule };
+  // What the page brings just after the game: a round that chance can bring to its end may go through it.
+  if (!NO_END_BY_CHANCE.includes(id) && existsSync(new URL(`../src/games/${id}/later.ts`, import.meta.url))) await import(`../src/games/${id}/later.ts`);
   const { parts, skins, options = [] } = module.meta;
   if (!parts && !skins) return module;
   const values = !parts ? [] : parts.only ?? options.find((option) => option.id === parts.option)?.choices.map(({ value }) => value) ?? (parts.first ? [parts.first] : []);

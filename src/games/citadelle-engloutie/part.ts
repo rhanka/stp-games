@@ -1,9 +1,9 @@
 import type { Level } from '../../platform';
 import type { Renderer3D } from '../../gl3d/types';
-import type { DeeperTexts } from './deeperTexts';
 import type { drawFlat } from './flat';
 import type { Room } from './rooms';
 import type { Moving } from './waterworks3d';
+import type { DeeperTexts } from './words';
 
 /** What later.ts brings: the rooms under the first one with all that is only in them, and the flat view. */
 export interface Later {

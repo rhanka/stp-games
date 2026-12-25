@@ -11,7 +11,7 @@ export const provePace = (pace: Pace) => describe(`the sea is the clock, at the 
   const wet = ROOMS.filter(({ dry, lift }) => !dry && !lift);
   it('carries her up the well of the tides, and leaves no place without a way out', () => {
     const dive = enterRoom(roomOf('puits'), pace);
-    const found = explore(dive, { clock: true, coarse: 2, most: 20_000 });
+    const found = explore(dive, { clock: true, most: 20_000 });
     console.log(`puits ${pace}: ${found.seconds.toFixed(1)} s, ${found.states} places, locked ${found.locked.length} ${found.locked.slice(0, 5).join(' | ')}, blows at ${[...found.hurts].slice(0, 8).join(' ')}`);
     expect(found.won).toBe(true);
     expect(found.locked).toEqual([]);

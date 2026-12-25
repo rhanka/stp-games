@@ -9,8 +9,8 @@ export interface Texts {
   room: string; all: string; rooms: Record<RoomId, string>;
   ready: string; lost: string; bell: string; fell: string;
   /** The other rooms are on their way, or do not come: at the start, then at the way out of the first one. */
-  coming: string; missing: string; absent: string;
-  help: Record<'move' | 'jump' | 'look', readonly [string, string]>;
+  coming: string; missing: string; absent: string; again: string;
+  help: Record<'move' | 'jump' | 'look' | 'again', readonly [string, string]>;
   won(tablets: number, all: number, time: string): string;
 }
 const fr: Texts = {
@@ -26,10 +26,11 @@ const fr: Texts = {
   view: 'Vue', pace: 'Allure', paces: { calme: 'Calme', normal: 'Normale', vif: 'Vive' },
   room: 'Salle', all: 'Toutes à la suite', rooms: { seuil: 'Le seuil', bassins: 'Les deux bassins', dalles: 'La ligne d’eau', puits: 'Le puits aux marées' },
   ready: 'La mer se retire', lost: 'La partie gardée est illisible : on recommence', bell: 'La cloche sonne', fell: 'Trop haut : plus de cinq mètres',
-  coming: 'La salle arrive…', missing: 'La suite n’a pas pu venir : tu commences par le seuil', absent: 'La suite n’est pas arrivée : le jeu réessaie',
+  coming: 'La salle arrive…', missing: 'La suite n’a pas pu venir : tu commences par le seuil', absent: 'La suite n’est pas arrivée : regarde ta connexion', again: 'Réessayer',
   help: {
     move: ['Pose le pouce à gauche et tire.', 'Avance avec les flèches.'],
     jump: ['Touche à droite pour sauter.', 'Saute avec Espace.'],
+    again: ['Touche « Réessayer » pour demander la suite.', 'Appuie sur Espace pour réessayer.'],
     look: ['Touche la jauge à gauche pour voir toute la salle.', 'Clique sur la jauge à gauche pour voir toute la salle.'],
   },
   won: (tablets, all, time) => `Tu es descendue en ${time}, avec ${tablets} tablette${tablets > 1 ? 's' : ''} sur ${all}.`,
@@ -47,10 +48,11 @@ const en: Texts = {
   view: 'View', pace: 'Pace', paces: { calme: 'Calm', normal: 'Normal', vif: 'Lively' },
   room: 'Room', all: 'All in a row', rooms: { seuil: 'The threshold', bassins: 'The two basins', dalles: 'The waterline', puits: 'The tide well' },
   ready: 'The sea draws back', lost: 'The kept round cannot be read: a new one starts', bell: 'The bell rings', fell: 'Too high: more than five metres',
-  coming: 'The room is on its way…', missing: 'The rest could not come: you begin with the threshold', absent: 'The rest has not come: the game tries again',
+  coming: 'The room is on its way…', missing: 'The rest could not come: you begin with the threshold', absent: 'The rest has not come: look at your connection', again: 'Try again',
   help: {
     move: ['Put a thumb down on the left and pull.', 'Move with the arrows.'],
     jump: ['Touch the right to jump.', 'Jump with Space.'],
+    again: ['Touch “Try again” to ask for the rest.', 'Press Space to try again.'],
     look: ['Touch the gauge on the left to see the whole room.', 'Click the gauge on the left to see the whole room.'],
   },
   won: (tablets, all, time) => `You came down in ${time}, with ${tablets} of ${all} ${all === 1 ? 'tablet' : 'tablets'}.`,

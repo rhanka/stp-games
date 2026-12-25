@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRecordingRenderer, createTestContext } from '../../core/testing';
-import { fr as deeper } from './deeperTexts';
+import { fr as deeper } from './words';
 import { enterRoom } from './dive';
 import module from './index';
 import later from './later';
@@ -115,7 +115,7 @@ describe('while the file of the other rooms and of the flat view is on its way',
     await asked[1].come();
     expect([other.status.value, other.chapter!.value, other.saves!.value]).toEqual([deeper.enter.dalles, { name: fr.rooms.dalles, count: '3/4' }, kept]);
   });
-  it('plays the first room without it, waits at its way out, says that it tries again, then goes on', async () => {
+  it('plays the first room without it, waits at its way out, lets the player ask again, then goes on', async () => {
     const game = start({ allure: 'calme' });
     await asked[0].refuse();
     // The run that the search finds.
@@ -130,9 +130,20 @@ describe('while the file of the other rooms and of the flat view is on its way',
     expect(game.status.value).toBe(fr.coming);
     await asked[1].refuse();
     expect([game.status.value, game.outcome.value]).toEqual([fr.absent, null]);
+    // It says it, and shows a button: by the keys, then by a finger, and only on it.
     steps(game, 700);
+    expect([asked.length, fr.help.again.includes(game.hint!.value)]).toEqual([2, true]);
+    press(game, 'primary');
+    expect([asked.length, game.status.value]).toEqual([3, fr.coming]);
+    await asked[2].refuse();
+    game.input({ type: 'pointer', phase: 'down', x: 20, y: 20, finger: 0 });
     expect(asked).toHaveLength(3);
-    await asked[2].come();
+    game.input({ type: 'pointer', phase: 'down', x: 180, y: 270, finger: 1 });
+    expect(asked).toHaveLength(4);
+    // Without an answer it counts as refused; an answer that still comes is taken.
+    steps(game, 700);
+    expect(game.status.value).toBe(fr.absent);
+    await asked[3].come();
     expect(game.chapter!.value).toEqual({ name: fr.rooms.bassins, count: '2/4' });
   }, 60_000);
 });

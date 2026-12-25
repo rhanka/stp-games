@@ -62,6 +62,15 @@ export function drawAway(r: Renderer, framing: Framing, size: Size, level: Level
   for (const side of [-1, 1]) r.line(x + dx * 5, y + dy * 5, x - dx * 3 - dy * 7 * side, y - dy * 3 + dx * 7 * side, 3 * unit, INK.lantern);
 }
 
+/** The button in the middle of the view, for a round that waits for what has not come. */
+export const againAt = ({ width, height }: Size, pixels: number) => ({ x: width / 2 - 100 / pixels, y: height / 2 - 28 / pixels, w: 200 / pixels, h: 56 / pixels });
+export function drawAgain(r: Renderer, size: Size, pixels: number, label: string): void {
+  const { x, y, w, h } = againAt(size, pixels);
+  r.rect(x, y, w, h, INK.outline, { radius: 14 / pixels });
+  r.rect(x, y, w, h, INK.lantern, { radius: 14 / pixels, stroke: 3 / pixels });
+  r.text(label, x + w / 2, y + h / 2, 20 / pixels, INK.ink, { weight: 'bold' });
+}
+
 /** The pad under the left thumb, with the ring inside which she walks with care; and the second button beside a wheel. */
 export function drawThumbs(r: Renderer, { pad, travel, button }: Thumbs, uses: boolean, touch: boolean): void {
   if (pad) {
