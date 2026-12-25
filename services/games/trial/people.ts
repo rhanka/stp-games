@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Contact, Person } from '../../../src/duo/accounts';
 import { nicknameFrom, type Nickname } from '../../../src/duo/words';
-import type { Accounts } from '../accounts';
+import type { Accounts, SignIns } from '../accounts';
 
 const COOKIE = 'games';
 const TABLES = `
@@ -39,7 +39,7 @@ export const erasedIn = (): string[] => [];
 export const eraseAgain = (): void => {};
 
 /** `changed` is called after each write. */
-export function createPeople(base: DatabaseSync, changed: () => void = () => {}, now: () => number = Date.now) {
+export function createPeople(base: DatabaseSync, changed: () => void = () => {}, now: () => number = Date.now, { onlyKnown, letIn }: SignIns = { onlyKnown: () => false, letIn() {} }) {
   base.exec(TABLES);
   const personOf = (id: string) => base.prepare('SELECT * FROM person WHERE id = ?').get(id) as unknown as PersonRow | undefined;
   const pairOf = (a: string, b: string) => (a < b ? [a, b] : [b, a]) as [string, string];
@@ -74,6 +74,21 @@ export function createPeople(base: DatabaseSync, changed: () => void = () => {},
       base.prepare('INSERT INTO session VALUES (?, ?)').run(hash(secret), account);
       changed();
       return `${COOKIE}=${secret}`;
+    },
+    /** The same, as the accounts do it: in one go with what the service writes, and nobody new while `onlyKnown`. */
+    signIn(account: string): string | undefined {
+      base.exec('BEGIN IMMEDIATE');
+      try {
+        const isClosed = onlyKnown();
+        const isIn = isClosed ? personOf(account)?.kind === 'adult' : personOf(account) !== undefined;
+        const cookie = isIn ? own.open(account) : undefined;
+        if (cookie && isClosed) letIn(account);
+        base.exec('COMMIT');
+        return cookie;
+      } catch (error) {
+        if (base.isTransaction) base.exec('ROLLBACK');
+        throw error;
+      }
     },
     detach(cookie: string): void {
       base.prepare('DELETE FROM session WHERE id = ?').run(hash(cookie.slice(COOKIE.length + 1)));

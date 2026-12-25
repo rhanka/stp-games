@@ -403,7 +403,7 @@ it.each(['the call of the accounts', 'the page of the trial'])('ends every round
   tables.exec('PRAGMA query_only = ON'); // the volume is full, or read only
   expect(await say(bob, false)).toEqual([503, false]); // written nowhere: nobody is told that it counts
   expect([rounds.count().rounds, mayPlay()]).toEqual([0, false]);
-  expect(told.mock.calls.flat().slice(-3)).toEqual(['request failed', 'play closed', 'a no is not kept']);
+  expect(told.mock.calls.flat().slice(-3)).toEqual(['request failed', 'play closed: a no is not written', 'a no is not kept']);
   await until(() => seats.every((seat) => seat.state.value === 'closed'));
   expect(seats.map((seat) => seat.closing.value)).toEqual(['over', 'over']); // 4000, on both screens
   isKept = true;

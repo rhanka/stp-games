@@ -37,9 +37,11 @@ Everything is asked: when one is missing, the program does not start, and names 
 | `GAMES_S3_ENDPOINT`, `GAMES_S3_REGION`, `GAMES_S3_BUCKET` | | the bucket of the copies. The endpoint is without the bucket |
 | `GAMES_S3_KEY_ID`, `GAMES_S3_KEY` | yes | a key that writes, reads and lists in this bucket. It needs no right to delete |
 | `GAMES_TRIAL_SECRET` | yes | 32 characters at least. One types it on `/trial`, then becomes a made-up person. It is never in an address, a page or the journal |
+| `GAMES_STOP_LIST` | | the path of the file with the ids of those who can stop play: see « One person stops play, two open it again » |
+| `GAMES_TRACE_DAYS` | | can be left out: `365`, the most. How long the line of an act of these people is kept |
 | `GAMES_WAY_BACK` | | nothing, or a word: see « To go back » |
 
-`--here` after the folder is for a workstation alone: it listens to that machine, keeps its copies in a folder, and reads none of these variables but the last one. Never on line.
+`--here` after the folder is for a workstation alone: it listens to that machine, keeps its copies in a folder, and reads none of these variables but the last one. There `kay` and `sam` can stop play. Never on line.
 
 ## One instance
 
@@ -53,7 +55,7 @@ After **any** return of this volume to an older state: see « The volume comes b
 
 - `GET /healthz`: `200` and `ok` when the program answers and its base can be read, `503` otherwise. It does not look at the bucket: when the bucket is away, the service goes on.
   It answers in a few milliseconds; a copy of the base can hold it for less than a second. Limit 10 s, every 10 s, three failures.
-- The port opens only once the base is ready. Each answer of the bucket can take up to 9 s before the start, less than a minute in all, plus 9 s for each damaged
+- The port opens only once the base is ready. Each answer of the bucket can take up to 9 s before the start, less than a minute and a half in all, plus 9 s for each damaged
   copy: leave 120 s to the first `200`.
 - Stop: `SIGTERM`. Rounds end, then the last mark, the last copy and its token leave, and only then the journal says `stopped`. Less than a second as a rule, **50 s at most**, everything
   added up, when each answer of the bucket takes all its time: `terminationGracePeriodSeconds: 60`. After a hard stop nothing that was answered is lost.
@@ -67,7 +69,12 @@ After **any** return of this volume to an older state: see « The volume comes b
 | --- | --- |
 | `started, play closed until the list of the erased is read` | the port is open. Playing alone goes on. Every start says it |
 | `play open` | people can play at a distance: the whole list is read, whoever is in it is erased, and nothing waits to be withdrawn. On an ordinary start it comes right after. **Look for this line.** If it does not come, look at the bucket, its key and the volume |
-| `play closed` | nobody plays at a distance until the next `play open`: the bucket lacks the last changes, or the volume takes no write. The last of these three lines says how it is now |
+| `play closed: ` and the cause | nobody plays at a distance until the next `play open`. The last of these lines says how it is now |
+| … `the bucket lacks the last changes` | look at the bucket and its key |
+| … `a no is not written` | see « The volume takes no write » |
+| … `stopped by a person` | it stays so after a start, until two people open it |
+| … `nobody can stop it` | the list has less than two people, or its file cannot be read |
+| `a stop is not kept`, `a stop is kept` | a person has stopped play, and the base or the bucket has not taken it yet. The second line comes once both have it |
 | `stopped` | an ordinary stop is over |
 | `request failed` | an answer was `503`: the base or the accounts have failed |
 | `copy failed` | the bucket has not taken a mark or a copy, or has not given its list. More than a few minutes in a row: look at the bucket and its key |
@@ -75,6 +82,8 @@ After **any** return of this volume to an older state: see « The volume comes b
 | `base refused` | no start: see « The bucket » |
 | `a no is not kept` | see « The volume takes no write » |
 | `strange name in the bucket` | at a start, `marks/erased/` has a name that is not an id: a console has written the folder itself, for instance. It is left alone, and the others are read. Take it away when you can |
+| `strange name in the bucket: marks/play/…` | this name is not of the service, and play is closed at each start until the operator takes it away, with their own key |
+| `play closed: the volume was lost, two people of GAMES_STOP_LIST have to open it` | the base comes from a copy. Look first at « The volume is lost », then two people of the list sign in and open play |
 | `too many noes` | one device has said more noes than its limit: those were refused with `429`. Once a minute at most |
 
 ## What 503 means
@@ -93,7 +102,7 @@ the site has to, on the day when these pages open. Not verified on such a device
 | Prefix | What is there | Expires |
 | --- | --- | --- |
 | `copies/` | `copies/<13 digits>.sqlite`: the whole base. At each start, two seconds after a change, one minute apart at least, and at least once a day | yes, before seven days. Versions of the files too, if the bucket keeps any |
-| `marks/` | `marks/living`, the mark of the last change, and `marks/last-copy`, which says once that a stop was an ordinary one; `marks/start`, a name drawn at each start. No person in them | **never** |
+| `marks/` | `marks/living`, the mark of the last change, and `marks/last-copy`, which says that the last stop was an ordinary one; `marks/start`, a name drawn at each start; `marks/play/`, an empty file for each stop and each opening, whose highest number says how it is. No person in them | **never** |
 | `marks/erased/` | an empty file for each person who was erased. Its name is an id that was drawn: it says nothing of anyone | **never** |
 
 The program deletes nothing in the bucket. It needs no copy to start while its base is there. Without a base it takes the last copy; without either, it starts empty.
@@ -110,16 +119,46 @@ One exception: the made-up people have tables of their own, and the real account
 
 ## One person stops play, two open it again
 
-1. `GAMES_KEEPERS` names a few accounts, by their id. One of them alone stops play for everybody: `POST /api/games/stop`, with the device where they are signed in, a phone for instance. For anybody else this address does not exist (`404`).
-2. In this order: nobody comes in any more, every open round ends (`4000`), `closed` is written in the base, then in `marks/closed` of the bucket, and only then the answer says that it is kept.
-3. When one of the two does not take it within five seconds, the answer is `503`: stopped, and **not kept yet**. Play stays closed, and the service tries again every five seconds. The journal says `a stop is not kept`, then `a stop is kept`.
-4. Each start reads both before play opens. If one of them says `closed`, or anything but `open`, or cannot be read, play is closed, and the service writes it again in both.
-5. `POST /api/games/open` asks a yes from two different accounts of the list. The first one is kept in memory alone: a new stop, a start of the program, or the end of the device that gave it takes it away. So whoever has left the list since does not count.
-6. Then `open` is written in the bucket first, and in the base last, in one go with its trace. Whatever fails or is cut in between, play stays closed.
-7. Each act leaves a line in the base: the id of the account, the time, the act, and one reason of a closed list. Never in the journal or in `marks/`, which name nobody. When this account is erased, its id leaves these lines too.
-8. While play is stopped, a no, an erasure, the end of a device and a sign-in pass. Every other write waits, as when the bucket is late.
-9. `GET /api/games/stop` tells an account of the list whether play is stopped, whether that is kept, whether a first yes waits, and the last acts. There is no page yet: one button is enough for each call.
-10. A service that does not answer cannot be stopped this way: k8s stops it. An archive from before this one does not know the mark: never go back to it while play is stopped.
+1. The operator keeps a list: a file, `GAMES_STOP_LIST`, one id a line, 43 signs each. An id is the one of a central account, and says nothing of anyone. No family is needed here. It is read again at each question.
+2. One of them alone stops play for everybody: a **new sign-in**, a minute old at most, then one tap, `POST /api/games/stop`, on a phone for instance. The device of a family proves nothing here, and somebody else gets `404`.
+3. In this order: nobody comes in any more, every open round ends (`4000`), `closed` is written in the base, then as a file of `marks/play/` in the bucket, and only then the answer (`200`) says that it is kept.
+4. If one of the two does not take it within five seconds, the answer is `503`: stopped, and **not kept yet**. Play stays closed, and the service tries again every five seconds. The mark is also written beside the base, in `families.sqlite.sure`, which a full volume still takes.
+5. Each start reads these three places before play opens. If one of them says `closed`, play is closed, and the service writes it again where it is missing. In the bucket the highest number counts, and `closed` when two files have the same one: a write that a slow bucket takes long after has a lower one, and changes nothing. A name in `marks/play/` that is not of the service closes too, and the journal says which one the operator has to take away. A list that does not come, or not to its end, is asked again, and play waits.
+6. `POST /api/games/open`, ten minutes apart at most, by two different people who are both on the list at that moment. Whoever closed may be one of them. The first yes is in memory alone: a new stop, or a start of the program, forgets it.
+7. Then `open` is written in the bucket first, and in the base last, in one go with its trace. Whatever fails or is cut in between, play stays closed. An opening that the bucket has not confirmed is none, and can still arrive: the service first puts a `closed` of a higher number, confirmed, before it takes another yes (`503` until then).
+8. Each act leaves a line in the base for a year (`GAMES_TRACE_DAYS`), then the service erases it by itself: the id, the time, the act, and a reason of a closed list (`trial`, `fault`, `safety`, `attack`, `maintenance`, `mistake`, `repaired`, `unsaid`). Nothing of it in the journal or in `marks/`, which name nobody.
+9. While play is stopped, a no, an erasure and the end of a device pass. Every other write waits, but for one: an adult who has an account already signs in, to refuse or to erase, and reads that play at a distance is closed. Only once the stop is written, the erased are erased again, and no no waits. Whoever has no account, was erased, or is a child reads one same answer (`404`), and nobody is made. It opens no round and gives no agreement. The base has a line of it, which leaves with the person when they are erased.
+10. `GET /api/games/stop` gives whoever has just signed in their own id, to send to the operator who writes the list. To a person of the list it also says whether play is stopped, whether that is kept, whether a first yes waits, and the last acts.
+
+**What the page says** to whoever acts, or signs in while play is stopped (`told` in `stops.ts`): « What you do here is kept for 365 days: your id, the time, what you did and why. Then it is erased. » « Ce que vous faites ici est gardé 365 jours : votre identifiant, l’heure, ce que vous avez fait et pourquoi. C’est effacé ensuite. »
+
+**The list.** Two different ids at least, or the program does not start, and names the variable, never what is in the file. Before the first two people have an id, the file has the one word `nobody`: play at a distance then stays closed
+(`play closed: nobody can stop it`), and this word is refused once a list has been there. When the list has less than two people while the service runs, or cannot be read, play closes, and opens again by itself with a right list.
+One line for each human: nothing here sees that two accounts are one person. Take two people of **two homes**, who do not leave their phones with the same child: a Google session that is open on a phone can sign in again without a password.
+
+**`a stop is not kept` in the journal, without `a stop is kept` after it**: do not start the program again. Put the bucket or the volume right, or leave the service at zero (`kubectl scale`). If none of the three places has taken the stop and the program ends, the next start does not know of it.
+
+**After a lost volume play is closed** (`play closed: the volume was lost, two people of GAMES_STOP_LIST have to open it`): the last stop can have been on that volume alone. Two starts without a base are not closed by this: the very first one, when the bucket has no copy, and the one on the last copy of an ordinary stop.
+A volume that is made again after the first start, even before anybody has played, is a lost one: the first start has put a copy in the bucket.
+Families read « The game is closed for a check. » « Le jeu est fermé pour vérification. », and nothing of the cause.
+
+**Nobody of the list can sign in any more** (a lost account, people who have left): the way out is the list, and nothing opens without two people. Two other people sign in and look at `GET /api/games/stop`, which gives each one their own id, also while play is closed. They send it to the operator, who writes both ids in `GAMES_STOP_LIST`. It is read again at once, without a start, and
+these two open. They need a central account, not an account of the games: no copy, erasure or stop changes that, and nobody is made in the base. When the sign-in server itself is away, nobody opens before it is back.
+
+An older state of the volume that is put back **by hand** can hide such a stop as well. Follow « The volume comes back from an older state »: without the base, the service is in the case above.
+
+**Unknown: whether the bucket of OVH lists at once a file that it has just confirmed.** All this rests on its list, at each start. Not measured. To measure it on the bucket of the trial, before the first real family, with the key of the service: put an empty file under a new name of
+`marks/measure/`, ask the list of this prefix as soon as the put has answered, a thousand times, from the pod; then the same with two calls at once, and with more than 1000 names. One name missing once: say so before anything opens, since a start right after a stop could then miss it.
+
+**An archive from before this one does not know the mark, and opens play again.** From the first real family on, the oldest version allowed is the first one that has this chapter. A service that does not answer cannot be stopped this way: k8s stops it. So does it when the sign-in server is away.
+A copy of the base that was made while play was stopped comes back closed, even if play has been open since: two people open it.
+
+What proves it: `services/games/stops.test.ts`, on each push, with a kill at each place in between. **Made up until the accounts of cluster-mesh are here**: the sign-in and the list (`services/games/trial/list.ts`), where `kay` and `sam` stop play on `/trial`. Not tried: the real sign-in server, a phone, the cluster. Expected on Monday 28 December.
+In the trial, with the cookie of `Sign in as kay`, less than a minute old:
+
+```
+curl -X POST -H 'Origin: <GAMES_ORIGIN>' -H 'Cookie: games-just-here=<…>' -d '{"why":"trial"}' <GAMES_ORIGIN>/api/games/stop
+```
 
 ## Whoever was erased does not come back
 
@@ -145,7 +184,7 @@ is written over, which a full volume still takes; the base itself; the bucket, w
 that, an adult reads « Réessayez dans quelques minutes. », and a child « Réessaie dans un moment. ». **Do not open the base by hand while the service runs: read a copy.**
 Known limit: while the program waits for a busy base, up to these two seconds each time, it does nothing else. Every page of the service, `/healthz` and the open rounds wait with it.
 
-The file `families.sqlite.sure` names its base, and says `sure` while this base has all that was asked of it. At a start, if it is not there, is empty, was cut, says `doubt`, or names
+The file `families.sqlite.sure` names its base, and says `sure` while this base has all that was asked of it. A `!` after this word is the mark of a stop. At a start, if it is not there, is empty, was cut, says `doubt`, or names
 another base, every yes and every device is withdrawn, and the journal says `every yes withdrawn`. Never delete it alone.
 
 **What is left**: none of the three takes it, the journal says `a no is not kept`, and the program stops before `every yes withdrawn` comes after this line. The next start is refused as long as the
@@ -158,17 +197,16 @@ refused, then some room and a start that withdraws everything. Not tried: the vo
 
 ## From the made-up people to the real accounts
 
-Once, before the first real family. Nothing of the trial is kept. The journal says `base refused` as long as the base of the made-up people or one of its copies is there, even with a new word.
-Deleting the base alone is not enough: the service takes its last copy back from the bucket. The key of the service cannot delete: k8s does steps 2 and 3, when stp-games asks.
+**The real families have their own volume, their own bucket and their own key.** Those of the trial are never used for them, not even emptied: nothing of the trial can then come back. The program refuses the base of the
+made-up people and its copies in any case (`base refused`), even with a new word.
 
-1. Stop the service and wait for its end: the first two commands of « The volume comes back from an older state ». Its last copy leaves at the stop, so nothing is emptied before.
-2. k8s empties `copies/` in the bucket. `marks/` may stay: without a base and without a copy, a mark proves nothing.
-3. k8s gives a new, empty volume on `/data`. The one of the trial is not used again.
-4. Put the archive with the real accounts in place, with its own command and settings, after a look at its SHA-256.
-5. Put a word that was never used in `GAMES_WAY_BACK`, and start.
-6. The journal says `play open`, without `every yes withdrawn` and without `base refused`, and `/healthz` answers `200`. There is nobody and no agreement.
+1. Stop the service of the trial and wait for its end: the first two commands of « The volume comes back from an older state ».
+2. A new, empty volume on `/data`, a new, empty bucket, and a key for this bucket alone. The key of the trial is withdrawn.
+3. Put the archive with the real accounts in place, with its own command and settings, after a look at its SHA-256. `GAMES_STOP_LIST` has the one word `nobody`.
+4. Start. The journal says `started`, then `play closed: nobody can stop it`, without `every yes withdrawn` and without `base refused`, and `/healthz` answers `200`. There is nobody and no agreement.
+5. Two people at least sign in, read their id, and send it to the operator, who writes the list. The journal says `play open` at the next question, or at the next start.
 
-If it says one of these two, something of before was still there. Stop, and do steps 2 and 3 again, **both**: this start may have put the old copy on the new volume.
+If step 4 says one of the two other lines, something of before was still there: stop, and look at which volume and which bucket the service has.
 The refusals and the start with the marks alone are tested on each push. These steps were not tried yet on a cluster.
 
 ## The volume comes back from an older state
@@ -189,10 +227,12 @@ kubectl logs deployment/games
 ```
 
 Never put a file of the base back alone, and never take away what stands beside it (`-journal`, `.sure`): the service looks at them, and in doubt it asks everything again.
-The list must show no `families.sqlite`. The journal must say `every yes withdrawn`, then `play open`. The word is needed: without it, the last copy of an ordinary stop comes back whole.
+The list must show no `families.sqlite`. The journal must say `every yes withdrawn`, then `play closed: the volume was lost…` if the copy is not the one of an ordinary stop: two people open play. The word is needed: without it, the last copy of an ordinary stop comes back whole.
 If a program has already started on the older volume, do the same at once: its rounds and its yes are not safe until then.
 
 ## The volume is lost
+
+**First of all: does the journal go on after the last `stopped`?** Then a new word in `GAMES_WAY_BACK`, always. A start of which the bucket has taken nothing, then a lost volume, then the mark of the stop before it that a slow bucket takes late: this last copy would come back whole, and the service cannot see it. The word covers it.
 
 The base is gone, and the service will start on its last copy. Start with a new word, unless the last line of the journal is `stopped` **and** the line before it
 is not `copy failed`: this copy can be older than a no. Read these two lines **before** the pod is deleted, since its journal goes with it:
@@ -203,10 +243,9 @@ kubectl logs deployment/games --previous --tail=2   # its program has started ag
 ```
 
 The pod is already gone: read the last two lines of the program in the place where the cluster keeps the journals. These lines cannot be found: start with a new word.
-**Look at the end of the journal alone.** A `stopped` with other lines after it is not the end: the program has started again since, and somebody can have said no to it. Then a new word, always.
 
-The service sees most of it by itself. The mark of an ordinary stop, `marks/last-copy`, names the start that made it, and counts for nothing once a later start has reached the bucket, even when a slow bucket takes it long after the service
-gave it up. It cannot see a start of which the bucket has taken nothing at all: there the word alone withdraws everything.
+The service sees most of it by itself. The mark of an ordinary stop, `marks/last-copy`, names the start that made it, and counts for nothing once a later start has written its name in `marks/start`, even when a slow bucket takes it long after the service
+gave it up. Each start writes this name before it believes anything of before. As long as the bucket has not taken it, the start withdraws everything and nobody plays; if the volume is lost just then, the bucket knows nothing of this start: the last line of the journal decides, and the word alone withdraws everything.
 
 ```
 kubectl scale deployment/games --replicas=0
@@ -216,7 +255,7 @@ kubectl scale deployment/games --replicas=1         # once an empty volume has t
 kubectl logs deployment/games
 ```
 
-The journal must say `every yes withdrawn`, then `play open`. The people are those of the last copy. A new word never harms: at worst the adults agree again once more.
+The journal must say `every yes withdrawn`, then `play closed: the volume was lost…`: two people open play. After the last copy of an ordinary stop it says `play open` by itself. The people are those of the last copy. A new word never harms: at worst the adults agree again once more.
 These commands were not tried yet: Monday 28 December.
 
 ## To go back
@@ -232,7 +271,7 @@ Rule: a way back withdraws every yes and every device. The people stay; the adul
 4. Start. The journal says `every yes withdrawn`, then `play open`, and `/healthz` answers `200`.
 5. Open `/trial`, give the secret, open the device as `ann`: the list of friends is empty.
 
-The older version must be one that knows `GAMES_WAY_BACK`: every archive of the CI does. If it does not start because a later version has written the base, delete
+The older version must be one that knows `GAMES_WAY_BACK`: every archive of the CI does. With real families it must also know the mark of a stop: see « One person stops play, two open it again ». If it does not start because a later version has written the base, delete
 `families.sqlite` with the service stopped, and put there, under this name, a copy from before the change. Only the base changes hands, never `marks/`.
 The same steps serve for damaged data. Whoever was erased since is erased again at the start. A copy withdraws everything by itself, but do step 3 all the same: the last copy of an ordinary stop comes back whole.
 

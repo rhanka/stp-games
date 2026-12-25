@@ -1,95 +1,17 @@
 // Each place that can take nothing, with a no and with an erasure, then a kill right after the answer.
-import { chmodSync, copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { chmodSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { createSimulator } from '../../src/core/net/simulator';
 import { STARTED } from './app';
 import { AGAIN } from './copies';
-import { BaseRefused, start } from './start';
-import { erase, erasing } from './trial/erasing';
-import { createPeople, type People } from './trial/people';
-import { memoryStore } from './trial/store';
+import { BaseRefused } from './start';
+import { createPeople } from './trial/people';
+import { ANN, begin, BOB, ends, kill, newVolume } from './trial/program';
 
-const [ANN, BOB] = ['ann-ann-ann-ann1', 'bob_bob_bob_bob2'];
-const ORIGIN = 'http://games.test';
-/** When the accounts call `changed` for an erasure: before their answer, as they have to, after it, or never. */
-type Calls = 'before' | 'after' | 'never';
-type Volume = { file: string; store: ReturnType<typeof memoryStore> };
-const ends: (() => unknown)[] = [];
+/** Any cause. */
+const CLOSED = expect.stringMatching(/^play closed: /);
 afterEach(async () => { for (const end of ends.splice(0).reverse()) await end(); });
-
-function newVolume(): Volume {
-  const folder = mkdtempSync(join(tmpdir(), 'games-'));
-  ends.push(() => rmSync(folder, { recursive: true }));
-  return { file: join(folder, 'games.sqlite'), store: memoryStore() };
-}
-
-async function begin({ file, store }: Volume, wayBack = '', calls: Calls = 'before', told: string[] = []) {
-  const { clock, run: turn } = createSimulator({ codes: {} });
-  turn(Date.now());
-  let people!: People;
-  const run = async (ms: number) => {
-    turn(ms);
-    await new Promise((done) => setTimeout(done, 5));
-  };
-  const starting = start({
-    ...erasing, trial: true, origin: ORIGIN, port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', file, store, clock, wayBack, tell: (event) => told.push(event),
-    accountsOn(base, changed) {
-      people = createPeople(base, changed);
-      return { ...people, router: { async fetch(request) {
-        if (!request.url.endsWith('/people/erase')) return people.router.fetch(request);
-        try {
-          erase(base, (await request.json()).id);
-        } catch {
-          return new Response(null, { status: 503 });
-        }
-        if (calls === 'before') changed();
-        if (calls === 'after') setTimeout(changed, 20);
-        return new Response(null, { status: 204 });
-      } } };
-    },
-  });
-  if (store.state.silent) {
-    let isSettled = false;
-    void starting.catch(() => {}).then(() => { isSettled = true; });
-    while (!isSettled) await run(1000);
-  }
-  const service = await starting;
-  let isOver = false;
-  const stop = async () => {
-    if (isOver) return;
-    isOver = true;
-    let isDone = false;
-    void service.stop().then(() => { isDone = true; });
-    while (!isDone) await run(1000);
-  };
-  ends.push(stop);
-  /** The service has its own clock: it goes on until the answer. */
-  const post = async (path: string, body: object) => {
-    let answer: { status: number; words: string } | undefined;
-    void fetch(`http://127.0.0.1:${(service.server.address() as AddressInfo).port}/api/games/v1/${path}`, { method: 'POST', headers: { origin: ORIGIN, cookie: people.open(BOB) }, body: JSON.stringify(body) })
-      .then(async (response) => { answer = { status: response.status, words: await response.text() }; });
-    while (!answer) await run(200);
-    return answer;
-  };
-  const mayPlay = () => service.rounds.open({ headers: { cookie: people.open(ANN) } } as IncomingMessage, 'game', BOB) !== null;
-  return { ...service, people, told, run, post, mayPlay, stop };
-}
-
-/** What a kill leaves, at this very moment, on another volume that takes everything again. */
-function kill({ file, store }: Volume): Volume {
-  const next = newVolume();
-  for (const end of ['', '.sure', '-journal']) {
-    if (!existsSync(`${file}${end}`)) continue;
-    copyFileSync(`${file}${end}`, `${next.file}${end}`);
-    chmodSync(`${next.file}${end}`, 0o600);
-  }
-  for (const [name, bytes] of store.held) next.store.held.set(name, bytes.slice());
-  return next;
-}
 
 const PLACES = [
   // A full volume still takes what is written over in place; one that is read only takes nothing. Both are imitated here. docs/SERVICE_GAMES.md says what was tried on a volume that is really full.
@@ -130,7 +52,7 @@ it.each(PLACES.flatMap((place) => (['a no', 'an erasure'] as const).map((what) =
     expect(/effacé|erased/i.test(words)).toBe(false);
     expect(words.includes('Réessayez dans quelques minutes.')).toBe(what === 'an erasure' || !isKept);
     expect(words.includes('This counts')).toBe(what === 'a no' && isKept);
-    expect(service.told.filter((event) => event !== 'copy failed')).toEqual(['request failed', 'play closed', ...(isKept ? [] : ['a no is not kept'])]);
+    expect(service.told.filter((event) => event !== 'copy failed')).toEqual(['request failed', CLOSED, ...(isKept ? [] : ['a no is not kept'])]);
   }
 
   // The kill. The next start finds a volume that takes everything again.
@@ -225,20 +147,20 @@ it('never says that play is open while a refusal still has to withdraw everythin
   const plays = () => service.told.filter((event) => event === STARTED || event.startsWith('play ') || event === 'every yes withdrawn');
   for (let times = 0; times < 5; times++) await service.run(AGAIN);
   expect(volume.store.held.has('marks/living')).toBe(true);
-  expect(plays()).toEqual(['every yes withdrawn', STARTED]);
+  expect(plays()).toEqual(['every yes withdrawn', STARTED, 'play closed: a no is not written']);
   service.base.exec('PRAGMA query_only = OFF');
   for (let times = 0; times < 5; times++) await service.run(AGAIN);
-  expect(plays()).toEqual(['every yes withdrawn', STARTED, 'every yes withdrawn', 'play open']);
+  expect(plays()).toEqual(['every yes withdrawn', STARTED, 'play closed: a no is not written', 'every yes withdrawn', 'play open']);
 
   // The bucket alone goes away for a while.
   volume.store.state.silent = true;
   people.ask(ANN, BOB);
   for (let times = 0; times < 5; times++) await service.run(AGAIN);
-  expect(plays().slice(4)).toEqual(['play closed']);
+  expect(plays().slice(5)).toEqual(['play closed: the bucket lacks the last changes']);
   volume.store.state.silent = false;
   for (let times = 0; times < 5; times++) await service.run(AGAIN);
   await service.stop();
-  expect(plays().slice(4)).toEqual(['play closed', 'play open']);
+  expect(plays().slice(5)).toEqual([CLOSED, 'play open']);
   expect(service.told.at(-1)).toBe('stopped');
 }, 30_000);
 

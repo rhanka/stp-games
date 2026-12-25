@@ -14,6 +14,7 @@ import { STARTED } from './app';
 import { AGAIN, SILENT } from './copies';
 import { LATE } from './s3';
 import { BaseRefused, start } from './start';
+import { LIST } from './trial/list';
 import { createPeople, eraseAgain, erasedIn, type People, withdrawAll } from './trial/people';
 import { memoryStore } from './trial/store';
 
@@ -24,7 +25,7 @@ it('holds a round with the rules as they are built', async () => {
   let people!: People;
   const store = memoryStore();
   const service = await start({
-    trial: true, origin, port: 0, host: '127.0.0.1', script, store, withdrawAll, erasedIn, eraseAgain, tell() {},
+    ...LIST, trial: true, origin, port: 0, host: '127.0.0.1', script, store, withdrawAll, erasedIn, eraseAgain, tell() {},
     file: join(folder, 'games.sqlite'),
     accountsOn: (base, changed) => (people = createPeople(base, changed)),
   });
@@ -45,11 +46,15 @@ it('holds a round with the rules as they are built', async () => {
     await vi.waitFor(() => expect(seats.map((seat) => seat.table.value?.here)).toEqual([3, 3]), 5000);
     seats.find((seat) => seat.table.value!.round.turn === seat.table.value!.seat)!.play(3);
     await vi.waitFor(() => expect(seats.map((seat) => seat.table.value!.round.moves)).toEqual([[3], [3]]), 5000);
+    // One person who can stop play does it: both devices read the ordinary end.
+    const stop = await fetch(`http://${base}/api/games/stop`, { method: 'POST', headers: { origin, cookie: LIST.list.signIn('kay') } });
+    expect([stop.status, await stop.json(), service.rounds.count().rounds]).toEqual([200, { stopped: true, kept: true, waits: false }, 0]);
+    await vi.waitFor(() => expect(seats.map((seat) => seat.closing.value)).toEqual(['over', 'over']), 5000);
   } finally {
     await service.stop();
     rmSync(folder, { recursive: true });
   }
-  expect([...store.held.keys()].map((name) => name.replace(/\d+/, 'time')).sort()).toEqual(['copies/time.sqlite', 'copies/time.sqlite', 'marks/last-copy', 'marks/living', 'marks/start']); // one copy at the start, one at the stop
+  expect([...store.held.keys()].map((name) => name.replace(/\d+/, 'time')).sort()).toEqual(['copies/time.sqlite', 'copies/time.sqlite', 'marks/last-copy', 'marks/living', 'marks/play/time.closed', 'marks/start']); // one copy at the start, one at the stop
 });
 
 it('closes the rounds nine seconds after a change that the store has not had, and opens them again once it answers', async () => {
@@ -57,7 +62,7 @@ it('closes the rounds nine seconds after a change that the store has not had, an
   const store = memoryStore();
   let people!: People;
   const service = await start({
-    trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', store, withdrawAll, erasedIn, eraseAgain, tell() {},
+    ...LIST, trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', store, withdrawAll, erasedIn, eraseAgain, tell() {},
     file: join(folder, 'games.sqlite'), accountsOn: (base, changed) => (people = createPeople(base, changed)),
   });
   try {
@@ -100,7 +105,7 @@ it('does not bring back what a no has ended when the program stops before its ba
   const origin = 'http://games.test';
   let people!: People;
   const begin = () => start({
-    trial: true, origin, port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', store, withdrawAll, erasedIn, eraseAgain, tell() {},
+    ...LIST, trial: true, origin, port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', store, withdrawAll, erasedIn, eraseAgain, tell() {},
     file: join(folder, 'games.sqlite'), accountsOn: (base, changed) => (people = createPeople(base, changed)),
   });
   const first = await begin();
@@ -127,7 +132,7 @@ it('opens a base of before as it is, and refuses in one line one that it cannot 
   const file = join(folder, 'games.sqlite');
   const tell = vi.fn();
   const begin = (accountsOn: Parameters<typeof start>[0]['accountsOn'], store = memoryStore(), withdraw: (base: DatabaseSync) => void = withdrawAll) => start({
-    trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = {}', file, store, withdrawAll: withdraw, erasedIn, eraseAgain, tell, accountsOn,
+    ...LIST, trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = {}', file, store, withdrawAll: withdraw, erasedIn, eraseAgain, tell, accountsOn,
   });
   const said = () => tell.mock.calls.splice(0).flat();
   try {
@@ -161,7 +166,7 @@ it('never starts the real accounts on the base of the made-up people, nor on its
   const folder = mkdtempSync(join(tmpdir(), 'games-'));
   const store = memoryStore();
   const tell = vi.fn();
-  const init = { trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = {}', store, erasedIn, eraseAgain, tell } as const;
+  const init = { ...LIST, trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = {}', store, erasedIn, eraseAgain, tell } as const;
   const said = () => tell.mock.calls.splice(0).flat();
   // The real accounts have a table of the same name with other columns, and make their tables before they withdraw.
   const realTables = (base: DatabaseSync) => {
@@ -208,8 +213,8 @@ it('says that it has stopped only once the last copy and its token are in the st
   const store = memoryStore();
   const seen: string[][] = [];
   const service = await start({
-    trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', store, withdrawAll, erasedIn, eraseAgain,
-    file: join(folder, 'games.sqlite'), accountsOn: createPeople,
+    ...LIST, trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', store, withdrawAll, erasedIn, eraseAgain,
+    file: join(folder, 'games.sqlite'), accountsOn: (base, changed) => createPeople(base, changed),
     tell: (event) => seen.push([event, ...store.held.keys()].map((name) => name.replace(/\d+/, 'time'))),
   });
   await service.stop();

@@ -7,6 +7,7 @@ import { extname, join, normalize } from 'node:path';
 import { headersWithRooms } from '../../../src/pwa/headers';
 import { settingsFrom } from '../settings';
 import { BaseRefused, start } from '../start';
+import { createList, idOf } from './list';
 import { createPeople, eraseAgain, erasedIn, type People, withdrawAll } from './people';
 import { addAll, trialPage } from './page';
 import { folderStore } from './store';
@@ -15,7 +16,7 @@ process.umask(0o077); // the base holds people and sessions: its files are for t
 const [flag, folder = '', mode, port = '4175'] = process.argv.slice(2);
 if (flag !== '--trial' || !folder || (mode !== undefined && mode !== '--here')) throw new Error('main.js --trial <folder> [--here [port]]');
 const isHere = mode === '--here';
-const settings = settingsFrom(process.env, isHere ? { folder, port: Number(port), store: () => folderStore(join(folder, 'copies')) } : undefined);
+const settings = settingsFrom(process.env, isHere ? { folder, port: Number(port), listed: () => ['kay', 'sam'].map(idOf), store: () => folderStore(join(folder, 'copies')) } : undefined);
 const { origin } = settings;
 const TYPES: Readonly<Record<string, string>> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 let people: People;
@@ -28,7 +29,8 @@ if (isHere) {
   rmSync(secretFile, { force: true });
   writeFileSync(secretFile, `${secret}\n`, { mode: 0o600 });
 }
-const trial = trialPage({ people: () => people, secret, origin });
+const list = createList(settings.listed);
+const trial = trialPage({ people: () => people, list, trace: settings.trace, secret, origin });
 
 function rest(request: Request): Response | Promise<Response> {
   const url = new URL(request.url);
@@ -40,10 +42,10 @@ function rest(request: Request): Response | Promise<Response> {
 }
 
 const service = await start({
-  ...settings, trial: true, rest,
+  ...settings, trial: true, rest, list,
   script: readFileSync(join(folder, 'rooms.js'), 'utf8'),
-  accountsOn: (base, changed) => {
-    people = createPeople(base, changed);
+  accountsOn: (base, changed, signIns) => {
+    people = createPeople(base, changed, Date.now, signIns);
     addAll(people);
     return people;
   },

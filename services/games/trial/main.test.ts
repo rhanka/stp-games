@@ -11,6 +11,7 @@ import { build } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { STARTED } from '../app';
 import { EXAMPLE, startBucket } from './bucket';
+import { idOf } from './list';
 
 it('keeps a no whose answer has just left, and the other yes too, when it is killed', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'games-'));
@@ -77,7 +78,7 @@ it('keeps a no whose answer has just left, and the other yes too, when it is kil
     await stop(second);
     const file = join(folder, 'families.sqlite');
     rmSync(file);
-    writeFileSync(join(folder, 'copies/marks/last-copy'), 'used'); // as after a hard stop
+    rmSync(join(folder, 'copies/marks/last-copy')); // as after a hard stop
     const killer = join(folder, 'killer.mjs');
     writeFileSync(killer, `import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';
       const { renameSync } = fs; fs.renameSync = (...of) => { renameSync(...of); process.kill(process.pid, 'SIGKILL'); }; syncBuiltinESMExports();`);
@@ -87,6 +88,11 @@ it('keeps a no whose answer has just left, and the other yes too, when it is kil
     const third = await begin();
     expect(third.said).not.toContain('withdrawn'); // it is done, and it was not on the disk by half
     expect((await fetch(`${origin}/api/games/v1/friends`, { headers: { cookie: ann } })).status).toBe(401);
+    // A stop can have been on the lost disk alone: two people open play.
+    for (const [name, status] of [['kay', 202], ['sam', 200]] as const) {
+      const here = (await post('/trial', new URLSearchParams({ here: name }), third.door)).headers.getSetCookie()[0].split(';')[0];
+      expect((await post('/api/games/open', '{}', here)).status).toBe(status);
+    }
     const [ann2, bob2] = [await cookieOf('ann', third), await cookieOf('bob', third)];
     expect(await friends(ann2)).toEqual([]);
     await call(ann2, 'connections', { nickname: [11, 1] });
@@ -138,9 +144,11 @@ it('keeps a no whose answer has just left, and the other yes too, when it is kil
     try {
       const volume = mkdtempSync(join(folder, 'volume-'));
       const beside = () => readdirSync(folder, { recursive: true, withFileTypes: true }).filter(({ parentPath }) => parentPath !== volume).map(({ parentPath, name }) => join(parentPath, name)).sort();
+      const list = join(folder, 'list'); // beside the program, as a file that is mounted
+      writeFileSync(list, ['kay', 'sam'].map(idOf).join('\n'));
       const before = beside();
       const secret = 'the-secret-of-the-operator-is-long';
-      const all = { GAMES_ORIGIN: 'https://games.test', GAMES_HOST: '127.0.0.1', GAMES_PORT: String(port), GAMES_FOLDER: volume, GAMES_S3_ENDPOINT: bucket.endpoint, GAMES_S3_REGION: EXAMPLE.region, GAMES_S3_BUCKET: 'games', GAMES_S3_KEY_ID: EXAMPLE.keyId, GAMES_S3_KEY: EXAMPLE.key, GAMES_TRIAL_SECRET: secret };
+      const all = { GAMES_ORIGIN: 'https://games.test', GAMES_HOST: '127.0.0.1', GAMES_PORT: String(port), GAMES_FOLDER: volume, GAMES_S3_ENDPOINT: bucket.endpoint, GAMES_S3_REGION: EXAMPLE.region, GAMES_S3_BUCKET: 'games', GAMES_S3_KEY_ID: EXAMPLE.keyId, GAMES_S3_KEY: EXAMPLE.key, GAMES_TRIAL_SECRET: secret, GAMES_STOP_LIST: list };
       const program = (env: Record<string, string>) => {
         const child = spawn(process.execPath, [join(folder, 'service/main.js'), '--trial', folder], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
         begun.push(child);
@@ -149,12 +157,19 @@ it('keeps a no whose answer has just left, and the other yes too, when it is kil
         child.stderr.on('data', (chunk) => { heard.error += chunk; });
         return { child, heard };
       };
-      for (const name of ['GAMES_S3_BUCKET', 'GAMES_TRIAL_SECRET']) {
+      for (const name of ['GAMES_S3_BUCKET', 'GAMES_TRIAL_SECRET', 'GAMES_STOP_LIST']) {
         const refused = program({ ...all, [name]: '' });
         expect((await once(refused.child, 'close'))[0], name).not.toBe(0);
         expect(refused.heard.error).toContain(`Missing: ${name}`);
         expect(refused.heard.out + refused.heard.error).not.toContain(name === 'GAMES_TRIAL_SECRET' ? EXAMPLE.key : secret);
       }
+      // A list with something that is no id: the setting is named, and never what is in it.
+      writeFileSync(list, `${idOf('kay')}\nsomebody@mail.test\n${idOf('sam')}`);
+      const wrong = program(all);
+      expect((await once(wrong.child, 'close'))[0]).not.toBe(0);
+      expect(wrong.heard.error).toContain('GAMES_STOP_LIST is not a file with two different ids or more');
+      for (const line of ['somebody', idOf('kay')]) expect(wrong.heard.out + wrong.heard.error).not.toContain(line);
+      writeFileSync(list, ['kay', 'sam'].map(idOf).join('\n'));
       // A base with other tables under the same names: one line, and no stack of errors.
       const older = mkdtempSync(join(folder, 'older-'));
       const base = new DatabaseSync(join(older, 'families.sqlite'));

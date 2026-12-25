@@ -16,3 +16,11 @@ export interface Accounts {
   /** Made-up people: the service starts with them only when it is told that this is a trial. */
   readonly madeUp?: true;
 }
+
+/** What the accounts ask in the transaction of each sign-in. */
+export interface SignIns {
+  /** While play is stopped: only an adult who is there already comes in, and nobody is made. Whoever is not known, was erased, or is a child has one same answer. */
+  onlyKnown(): boolean;
+  /** The adult who comes in then. It writes in the transaction that is open, and opens none: its line is there with the sign-in, or not at all. */
+  letIn(person: string): void;
+}

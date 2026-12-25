@@ -502,7 +502,7 @@ describe('a copy', () => {
     twice.close();
   });
 
-  it('has no use of a token that a start on the living base has used up', async () => {
+  it('has no use of the token of a stop once the living base has started again', async () => {
     const first = await begin();
     const ids = agree(first.people);
     await first.copies.stop();
@@ -531,7 +531,11 @@ describe('a copy', () => {
     };
     /** The program starts again on the same volume. */
     const goOn = async (first: Begun, from = 'file') => {
-      const opened = await openBase(first.file, first.store, withdrawAll, first.clock);
+      let isOpen = false;
+      const opening = openBase(first.file, first.store, withdrawAll, first.clock);
+      void opening.catch(() => {}).then(() => { isOpen = true; });
+      for (let turns = 0; !isOpen; turns++) await first.run(turns < 9 ? 0 : 1000); // it waits for a store that does not answer
+      const opened = await opening;
       expect(opened.from).toBe(from);
       const copies = createCopies({ ...TABLES, ...first, opened });
       const people = createPeople(opened.base, copies.changed);
@@ -600,12 +604,11 @@ describe('a copy', () => {
       await isGone(first, ids);
     });
 
-    it('the same, once a token was used up', async () => {
+    it('the same, after two other starts', async () => {
       const { first, ids, late } = await stopped();
       const second = await goOn(first);
       await stop(first, second.copies);
       const third = await goOn(first);
-      expect(Buffer.from(first.store.held.get('marks/last-copy')!).toString()).toBe('used');
       sayNo(third, ids);
       await first.run(0);
       late.arrive();
@@ -619,11 +622,11 @@ describe('a copy', () => {
         const ids = agree(first.people);
         await stop(first);
         const late = holdBack(first, 'marks/start');
-        const second = await goOn(first);
-        expect(second.copies.isLate()).toBe(true);
-        await first.run(SILENT);
-        await first.run(AGAIN); // another name, which the store takes
+        const second = await goOn(first, 'old file'); // then another name, which the store takes
         expect(second.copies.isLate()).toBe(false);
+        second.people.ask(ids.ann, ids.bob);
+        second.people.say(ids.bob, second.people.asked(ids.bob)[0].request, ids.bob, true);
+        await first.run(0);
         const token = holdBack(first, 'marks/last-copy', isToken);
         if (isLate) {
           await stop(first, second.copies);
@@ -638,6 +641,48 @@ describe('a copy', () => {
         }
         late.arrive();
         await isGone(first, ids);
+      }
+    });
+
+    it('says its name before it believes a token, and believes none when the bucket does not take the name', async () => {
+      const first = await begin();
+      const ids = agree(first.people);
+      await stop(first);
+      const { put } = first.store;
+      const done: string[] = [];
+      first.store.put = (name, bytes) => (done.push(name), put(name, bytes));
+      lose(first);
+      const second = await next(first, ids);
+      expect([second.from, done]).toEqual(['last copy', ['marks/start']]);
+      second.close();
+      const other = await begin();
+      const others = agree(other.people);
+      await stop(other);
+      const { put: take } = other.store;
+      other.store.put = (name, bytes) => (name === 'marks/start' ? Promise.reject(new Error('Not now')) : take(name, bytes));
+      lose(other);
+      const third = await next(other, others);
+      expect(third).toMatchObject({ from: 'copy', ...WITHDRAWN });
+      third.close();
+    });
+
+    it('the open case of before: the start whose name the store has not taken, then a no, then the late token, and the volume is lost', async () => {
+      for (const silent of ['the name', 'every write', 'everything']) {
+        const { first, ids, late } = await stopped();
+        const { put, get, list } = first.store;
+        const never = () => Promise.reject(new Error('Not now'));
+        first.store.put = (name, bytes) => (silent !== 'the name' || name === 'marks/start' ? never() : put(name, bytes));
+        if (silent === 'everything') Object.assign(first.store, { get: never, list: never });
+        const second = await goOn(first, 'old file'); // nothing of before is believed
+        expect(second.people.agreement(ids.ann, ids.bob), silent).toBeUndefined();
+        late.arrive();
+        second.opened.close();
+        Object.assign(first.store, { get, list });
+        first.store.put = put;
+        lose(first);
+        const last = await next(first, ids); // the token of a start that was the last one: all was withdrawn on the volume that is lost
+        expect(last.from, silent).toBe('last copy');
+        last.close();
       }
     });
 
@@ -683,18 +728,21 @@ describe('a copy', () => {
     again.close();
   });
 
-  it('withdraws everything while the token cannot be used up, on the living base too, and uses it up later', async () => {
+  it('withdraws everything while the store does not take the name of the start, on the living base too, and names it later', async () => {
     const first = await begin();
     const ids = agree(first.people);
     await first.copies.stop();
+    const nameOf = () => Buffer.from(first.store.held.get('marks/start') ?? '').toString();
+    const before = nameOf();
     const { put } = first.store;
-    vi.spyOn(first.store, 'put').mockImplementation((name, bytes) => (name === 'marks/last-copy' ? Promise.reject(new Error('No answer')) : put(name, bytes)));
+    vi.spyOn(first.store, 'put').mockImplementation((name, bytes) => (name === 'marks/start' ? Promise.reject(new Error('No answer')) : put(name, bytes)));
     const again = await next(first, ids);
     expect(again).toMatchObject({ from: 'old file', ...WITHDRAWN });
+    expect(nameOf()).toBe(before);
     vi.restoreAllMocks();
     void createCopies({ ...TABLES, ...first, opened: again.opened }).begin();
     await first.run(0);
-    expect(Buffer.from(first.store.held.get('marks/last-copy')!).toString()).toBe('used');
+    expect(nameOf()).not.toBe(before);
     again.close();
   });
 
@@ -821,6 +869,7 @@ it('writes the last mark alone when many changes come at once, one after the oth
   await first.run(0);
   expect([put.mock.calls.length, first.base.prepare('SELECT mark FROM living').all()]).toEqual([2, [{ mark: order[1] }]]);
   first.opened.close();
+  vi.restoreAllMocks();
   const again = await next(first, ids);
   expect(again).toMatchObject(LIVING);
   again.close();
