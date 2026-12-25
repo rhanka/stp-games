@@ -48,7 +48,8 @@ function create(ctx: GameContext): GameInstance {
   let cursor = -1, focusBtn: Op | ActionId | 'next' | null = null;
   let pressed: Op | ActionId | 'next' | null = null;
   let dragFrom = -1, dragMoved = false, dragStartX = 0, dragStartY = 0, dragX = 0, dragY = 0;
-  let exactHit = false, bellT = 0, parcelT = 0;
+  let exactHit = loaded ? stones.some((s) => s.value === deal.target) : false;
+  let bellT = 0, parcelT = exactHit ? 1 : 0;
   let layout = upright, camera = counterCamera(layout);
 
   if (teaching && ctx.prepared === 'tutorial-picked') selA = 0;
@@ -100,15 +101,18 @@ function create(ctx: GameContext): GameInstance {
     histStack.push({ a: sA, b: sB, idxA, idxB, resultId: res.made.id, step: res.step });
     history.push(res.step);
     moves.push({ a: idxA, b: idxB, op });
+    const wasExact = exactHit;
     stones = res.stones;
+    exactHit = stones.some((s) => s.value === deal.target);
     if (cursor >= stones.length) cursor = stones.length - 1;
     clearSel(); clearHint();
     if (res.made.value === deal.target) {
-      exactHit = true; bellT = 1; parcelT = 0.01;
+      bellT = 1; parcelT = 0.01;
       status.value = texts.exactBell;
       ctx.sound?.('bell', 0, 5);
       ctx.sound?.('card', 0.25);
     } else {
+      if (wasExact && !exactHit) parcelT = 0;
       status.value = texts.made(res.step);
       ctx.sound?.(res.made.kind === 'brass' ? 'brass' : 'wood');
     }
@@ -159,6 +163,7 @@ function create(ctx: GameContext): GameInstance {
       stones = next;
     }
     exactHit = stones.some((s) => s.value === deal.target);
+    if (!exactHit) parcelT = 0;
     if (cursor >= stones.length) cursor = stones.length - 1;
     clearSel(); clearHint();
     status.value = texts.undone;
@@ -167,7 +172,7 @@ function create(ctx: GameContext): GameInstance {
   };
   const runHint = () => {
     if (phase !== 'playing') return;
-    if (exactHit || stones.some((s) => s.value === deal.target)) {
+    if (stones.some((s) => s.value === deal.target)) {
       exactHit = true; status.value = texts.exactReady; ctx.did?.('hint'); return;
     }
     if (hintA >= 0 && hintB >= 0 && hintOp) { runMove(hintA, hintOp, hintB); ctx.did?.('hint'); return; }
@@ -287,7 +292,7 @@ function create(ctx: GameContext): GameInstance {
                 if (selOp) runMove(dragFrom, selOp, targetIdx);
                 else { selA = dragFrom; selB = targetIdx; status.value = texts.pickSign(stones[selA].value, stones[selB].value); ctx.sound?.('tap'); }
               }
-            } else pickStone(dragFrom);
+            } else if (stoneAt(layout, stones.length, x, y) === dragFrom) pickStone(dragFrom);
           }
         }
         pressed = null; dragFrom = -1; dragMoved = false;

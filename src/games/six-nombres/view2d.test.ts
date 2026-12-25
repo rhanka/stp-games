@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import type { Color } from '../../gl/types';
-import { checkTutorial, createRecordingRenderer, createTestContext, darkTestTheme, frenchFaults, freshObjects, press, testTheme } from '../../core/testing';
+import { checkTutorial, createRecordingRenderer, createTestContext, darkTestTheme, frenchFaults, freshObjects, press, tap, testTheme } from '../../core/testing';
 import game from './index';
 import { ACTION_IDS, layoutOf, upright, VIEW } from './layout';
-import { OPS, generateDeal, makeStones } from './rules';
-import { texts } from './texts';
-import { type DrawState, P, drawCounter2D, drawOverlay } from './view2d';
+import { type Move, OPS, applyMove, deriveSeed, encodeSave, formatStep, generateDeal, makeStones, pairForStep, solve } from './rules';
+import { en, fr, texts } from './texts';
+import { type DrawState, P, drawCounter2D, drawOverlay, drawPanelText } from './view2d';
 
 const lum = (c: Color): number => {
   const lin = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
@@ -100,4 +100,101 @@ it('allocates no fresh objects in idle 2D frames and passes tutorial and French 
   }
   expect(checkTutorial(game)).toEqual([]);
   expect(frenchFaults(texts)).toEqual([]);
+});
+
+it('recomputes exactness on resume and after combining the target stone with another stone', () => {
+  let deal = generateDeal('facile', deriveSeed(1, 0));
+  let base = 1;
+  let steps = solve(deal.stones, deal.target).steps;
+  for (let seed = 2; seed <= 30 && steps.length >= deal.stones.length - 1; seed++) {
+    deal = generateDeal('facile', deriveSeed(seed, 0));
+    base = seed;
+    steps = solve(deal.stones, deal.target).steps;
+  }
+  expect(steps.length).toBeLessThan(deal.stones.length - 1);
+  let cur = makeStones(deal.stones);
+  let nextId = cur.length;
+  const moves: Move[] = [];
+  for (const st of steps) {
+    const pair = pairForStep(cur, st)!;
+    moves.push({ a: pair[0], b: pair[1], op: st.op });
+    cur = applyMove(cur, pair[0], pair[1], st.op, nextId++)!.stones;
+  }
+  const exactSave = encodeSave({ level: 'facile', chrono: false, seed: base, index: 0, phase: 'playing', elapsedMs: 0, scores: [], moves });
+  const g = game.create(createTestContext({ meta: game.meta, options: { niveau: 'facile', vue: '2d' }, prepared: exactSave }));
+  tap(g, upright.actions.hint.x + 10, upright.actions.hint.y + 10);
+  expect(g.status.value).toBe(texts.exactReady);
+  const targetIdx = cur.findIndex((s) => s.value === deal.target);
+  const otherIdx = targetIdx === 0 ? 1 : 0;
+  const sa = upright.stones[targetIdx], sb = upright.stones[otherIdx];
+  tap(g, sa.x + sa.width / 2, sa.y + sa.height / 2);
+  tap(g, upright.ops.add.x + 10, upright.ops.add.y + 10);
+  tap(g, sb.x + sb.width / 2, sb.y + sb.height / 2);
+  tap(g, upright.actions.hint.x + 10, upright.actions.hint.y + 10);
+  expect(g.status.value).not.toBe(texts.exactReady);
+  g.dispose();
+});
+
+it('requires releasing a tap on the same stone', () => {
+  const g = game.create(createTestContext({ meta: game.meta, options: { niveau: 'facile', vue: '2d' }, seed: 1 }));
+  const s0 = upright.stones[0];
+  g.input({ type: 'pointer', phase: 'down', x: s0.x + s0.width - 3, y: s0.y + s0.height / 2 });
+  g.input({ type: 'pointer', phase: 'up', x: s0.x + s0.width + 3, y: s0.y + s0.height / 2 });
+  expect(g.status.value).toBe(texts.start);
+  g.dispose();
+});
+
+it('keeps calculation panel lines inside the panel across all four sizes and both languages', () => {
+  const cases = [
+    { width: VIEW.width, height: VIEW.height, wide: false, scale: 328 / 360 },
+    { width: 767, height: 360, wide: true, scale: 336 / 360 },
+    { width: 661, height: 360, wide: true, scale: 296 / 360 },
+    { width: 583, height: 360, wide: true, scale: 776 / 360 },
+  ];
+  const longest = formatStep({ a: 10000, b: 100, op: 'mul', result: 1000000 });
+  for (const c of cases) {
+    const l = layoutOf({ width: c.width, height: c.height, wide: c.wide, over: { left: 0, right: 0 } });
+    const pen = Object.assign(createRecordingRenderer({ width: c.width, height: c.height }), { pixels: c.scale });
+    const minFont = 12.2 / c.scale;
+    const padX = l.expr.width < 120 ? 6 : 10;
+    const maxW = l.expr.width - padX * 2;
+    const maxBottom = l.expr.y + l.expr.height - 12;
+    const fs = Math.max(l.wide ? 15 : 16, minFont);
+    for (const line of [fr.historyEmpty, en.historyEmpty, longest]) {
+      pen.reset();
+      drawPanelText(pen, line, l.expr.x + padX, l.expr.y + 18, maxW, maxBottom, fs, minFont, P.stoneInk);
+      for (const call of pen.calls) {
+        if (call.method !== 'text') continue;
+        const [val, x, , size, , opts] = call.args;
+        expect(x + pen.measureText(val, size, opts)).toBeLessThanOrEqual(l.expr.x + l.expr.width);
+        expect(size * c.scale).toBeGreaterThanOrEqual(12 - 1e-6);
+      }
+    }
+  }
+});
+
+it('draws the bell and parcel to the right of the target number on the slate', () => {
+  const d = generateDeal('difficile', 5);
+  const state: DrawState = {
+    stones: makeStones(d.stones), target: d.target, roundIndex: 0, roundTotal: 5, totalScore: 0, showTimer: true,
+    elapsedMs: 5000, history: [], selA: -1, selB: -1, selOp: null, hintA: -1, hintB: -1, hintOp: null, hintUndo: false,
+    cursor: -1, focusBtn: null, pressed: null, dragFrom: -1, dragMoved: false, dragX: 0, dragY: 0,
+    exactHit: true, bellT: 0, parcelT: 1, review: null,
+  };
+  const cases = [
+    { width: VIEW.width, height: VIEW.height, wide: false, scale: 328 / 360 },
+    { width: 767, height: 360, wide: true, scale: 336 / 360 },
+    { width: 661, height: 360, wide: true, scale: 296 / 360 },
+    { width: 583, height: 360, wide: true, scale: 776 / 360 },
+  ];
+  for (const c of cases) {
+    const l = layoutOf({ width: c.width, height: c.height, wide: c.wide, over: { left: 0, right: 0 } });
+    const pen = Object.assign(createRecordingRenderer({ width: c.width, height: c.height }), { pixels: c.scale });
+    drawOverlay(pen, l, state, false);
+    const bell = pen.calls.find((call) => call.method === 'circle' && call.args[3] === P.brassDay);
+    const parcel = pen.calls.find((call) => call.method === 'rect' && call.args[4] === P.parcel);
+    expect(bell && bell.method === 'circle' ? bell.args[0] : -1).toBeGreaterThan(l.slate.x + l.slate.width / 2);
+    expect(parcel && parcel.method === 'rect' ? parcel.args[0] : -1).toBeGreaterThan(l.slate.x + l.slate.width / 2);
+    expect(parcel && parcel.method === 'rect' ? parcel.args[0] + parcel.args[2] : Infinity).toBeLessThanOrEqual(l.slate.x + l.slate.width);
+  }
 });

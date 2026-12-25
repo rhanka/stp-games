@@ -1,3 +1,4 @@
+import { tied } from '../../core/words';
 import type { Color, Renderer } from '../../gl/types';
 import { ACTION_IDS, type ActionId, type Layout } from './layout';
 import { OP_SYM, OPS, type Op, type Step, type Stone, type Tier, formatStep, opBlockReason } from './rules';
@@ -123,19 +124,21 @@ export function drawOverlay(r: Renderer, l: Layout, s: DrawState, is3D: boolean)
   r.text(`${s.roundIndex + 1} / ${s.roundTotal}`, sl.x + sl.width - 14, sl.y + 20, labelFs, P.chalk, optRLabel);
   if (s.showTimer) r.text(formatTime(s.elapsedMs), sl.x + sl.width - 14, sl.y + sl.height - 18, labelFs, P.chalk, optRLabel);
 
-  const bellX = sl.x + 30, bellY = sl.y + sl.height - 20;
+  const bellX = sl.x + sl.width / 2 + 54, bellY = sl.y + sl.height - 20;
   const wobble = !r.reducedMotion && s.bellT > 0 ? Math.sin(s.bellT * 30) * 3 : 0;
   r.circle(bellX + wobble, bellY, 10, P.brassDay);
+  optR.radius = 2;
   r.rect(bellX - 13 + wobble, bellY + 4, 26, 4, P.brassRim, optR);
   if (!r.reducedMotion && s.bellT > 0) {
     optS.stroke = 2; r.circle(bellX, bellY, 14 + (1 - s.bellT) * 14, P.gold, optS);
   }
-  const px = sl.x + 56 + (r.reducedMotion ? (s.exactHit ? 220 : 0) : s.parcelT * 220);
-  if (px < sl.x + sl.width - 20) {
-    optR.radius = 3;
-    r.rect(px, sl.y + sl.height - 28, 22, 16, P.parcel, optR);
-    r.line(px + 11, sl.y + sl.height - 28, px + 11, sl.y + sl.height - 12, 2, P.twine);
-  }
+  const parcelStart = bellX + 18;
+  const parcelMaxX = sl.x + sl.width - (s.showTimer ? 87 : 36);
+  const travel = Math.max(0, parcelMaxX - parcelStart);
+  const px = parcelStart + (r.reducedMotion ? (s.exactHit ? travel : 0) : s.parcelT * travel);
+  optR.radius = 3;
+  r.rect(px, sl.y + sl.height - 28, 22, 16, P.parcel, optR);
+  r.line(px + 11, sl.y + sl.height - 28, px + 11, sl.y + sl.height - 12, 2, P.twine);
 
   const ex = l.expr;
   optR.radius = 9;
@@ -146,12 +149,18 @@ export function drawOverlay(r: Renderer, l: Layout, s: DrawState, is3D: boolean)
   const live = s.selA >= 0 && s.selOp && s.selB >= 0 ? `${s.stones[s.selA].value} ${OP_SYM[s.selOp]} ${s.stones[s.selB].value}`
     : s.selA >= 0 && s.selOp ? `${s.stones[s.selA].value} ${OP_SYM[s.selOp]} ?`
     : last ? formatStep(last) : texts.historyEmpty;
+  const padX = ex.width < 120 ? 6 : 10;
+  const maxW = ex.width - padX * 2;
+  const maxBottom = ex.y + ex.height - 12;
+  const liveFs = Math.max(l.wide ? 15 : 16, minFont);
+  const nextY = drawPanelText(r, live, ex.x + padX, ex.y + 18, maxW, maxBottom, liveFs, minFont, ink);
   const rowH = Math.max(21, labelFs * 1.35);
-  r.text(live, ex.x + 10, ex.y + 18, Math.max(l.wide ? 15 : 16, minFont), ink, optL);
-  const maxLines = l.wide ? Math.max(1, Math.floor((ex.height - 42) / rowH)) : 3;
+  const histStart = Math.max(nextY + (ex.width < 120 ? 4 : 6), ex.y + 42);
+  const maxLines = l.wide ? Math.max(0, Math.floor((maxBottom - histStart) / rowH) + 1) : 2;
   const start = Math.max(0, s.history.length - maxLines);
-  for (let i = start; i < s.history.length; i++) {
-    r.text(formatStep(s.history[i]), ex.x + 10, ex.y + 42 + (i - start) * rowH, labelFs, ink, optL);
+  let histY = histStart;
+  for (let i = start; i < s.history.length && histY <= maxBottom; i++) {
+    histY = drawPanelText(r, formatStep(s.history[i]), ex.x + padX, histY, maxW, maxBottom, labelFs, minFont, ink);
   }
 
   const stoneFs = Math.max(26, minFont * 1.4);
@@ -204,6 +213,45 @@ export function drawOverlay(r: Renderer, l: Layout, s: DrawState, is3D: boolean)
     r.rect(b.x, b.y, b.width, b.height, focused ? P.warn : id === 'undo' && s.hintUndo ? P.hint : (dark ? P.btnEdgeNight : P.btnEdgeDay), optRS);
     r.text(texts.buttons[id], b.x + b.width / 2, b.y + b.height / 2, Math.max(l.wide ? 15 : 16, minFont), txt, optC);
   }
+}
+
+export function drawPanelText(
+  r: Renderer, text: string, x: number, y: number, maxW: number, maxBottom: number, fs: number, minFont: number, color: Color,
+): number {
+  const fullW = r.measureText(text, fs, optL);
+  if (fullW <= maxW) {
+    r.text(text, x, y, fs, color, optL);
+    return y + Math.max(20, fs * 1.35);
+  }
+  const words = tied(text).split(' ');
+  if (words.length > 1) {
+    const wrappedFs = Math.max(minFont, Math.min(fs, maxW < 100 ? 10 : fs));
+    const step = Math.max(15, wrappedFs * 1.35);
+    let cur = '';
+    let cy = y;
+    for (let i = 0; i < words.length; i++) {
+      const cand = cur ? `${cur} ${words[i]}` : words[i];
+      if (cur && r.measureText(cand, wrappedFs, optL) > maxW) {
+        const cw = r.measureText(cur, wrappedFs, optL);
+        const lineFs = cw > maxW ? Math.max(minFont, (wrappedFs * maxW) / cw) : wrappedFs;
+        if (cy <= maxBottom) r.text(cur, x, cy, lineFs, color, optL);
+        cy += step;
+        cur = words[i];
+      } else {
+        cur = cand;
+      }
+    }
+    if (cur && cy <= maxBottom) {
+      const cw = r.measureText(cur, wrappedFs, optL);
+      const lineFs = cw > maxW ? Math.max(minFont, (wrappedFs * maxW) / cw) : wrappedFs;
+      r.text(cur, x, cy, lineFs, color, optL);
+      cy += step;
+    }
+    return cy;
+  }
+  const shrunk = Math.max(minFont, (fs * maxW) / fullW);
+  r.text(text, x, y, shrunk, color, optL);
+  return y + Math.max(20, shrunk * 1.35);
 }
 
 function drawReviewCard(

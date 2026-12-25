@@ -299,7 +299,7 @@ export function decodeSave(text: string | undefined): { saved: SavedRound; deal:
   if (!text) return null;
   const p = text.split('|');
   if (p.length !== 9 || p[0] !== '1') return null;
-  const level = CODE_LEVEL[p[1]];
+  const level = Object.hasOwn(CODE_LEVEL, p[1]) ? CODE_LEVEL[p[1]] : null;
   if (!level || !/^[01]$/.test(p[2]) || !/^[0-9a-z]+$/.test(p[3]) || !/^[0-4]$/.test(p[4]) || !/^[pr]$/.test(p[5])) return null;
   if (!/^[0-9a-z]+$/.test(p[6])) return null;
   const seed = parseInt(p[3], 36), index = Number(p[4]), elapsedMs = parseInt(p[6], 36);
