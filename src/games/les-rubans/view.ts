@@ -36,8 +36,9 @@ export interface Needle {
   fold(x: number, y: number, slope: number, i: number): void;
 }
 export function sign(pen: Needle, i: number, x: number, y: number, size: number, h: number) {
+  let layer = 0;
   const bar = (turn: number, w = 1, d = 0.26, a = 0, b = 0, color = ivory, lift = 0) =>
-    pen.bar(x + a * size, y + b * size, w * size, d * size, turn, color, h + lift);
+    pen.bar(x + a * size, y + b * size, w * size, d * size, turn, color, h + lift + layer++ * 0.001);
   const dot = (a: number, b: number, r: number) => pen.dot(x + a * size, y + b * size, r * size, ivory, h);
   switch (i) {
     case 0: dot(0, 0, 0.43); break;
@@ -68,12 +69,12 @@ export function weave(pen: Needle, picture: Picture) {
       const len = end - 0.25;
       const x = a.x + dx * (end - len / 2), y = a.y + dy * (end - len / 2);
       const angle = dy ? pi / 2 : 0;
-      const strip = (across: number, width: number, color: Color, h: number) =>
-        pen.bar(x - dy * across, y + dx * across, len + 0.005, width, angle, color, h);
-      strip(0, 0.52, hem[i], 0.021);
-      strip(0, 0.47, silk[i], 0.03);
-      strip(-0.2, 0.032, gleam[i], 0.04);
-      if (end >= 0.64) sign(pen, i, a.x + dx * 0.5, a.y + dy * 0.5, 0.3, 0.045);
+      pen.bar(x, y, len + 0.005, 0.52, angle, hem[i], 0.021);
+      pen.bar(x, y, len + 0.005, 0.47, angle, silk[i], 0.03);
+      pen.bar(x + dy * 0.2, y - dx * 0.2, len + 0.005, 0.032, angle, gleam[i], 0.04);
+      // Leave the flanges clear. A short loose end carries its mark nearer the tip.
+      if (j === 1 && free && end >= 0.93) sign(pen, i, a.x + dx * 0.73, a.y + dy * 0.73, 0.35, 0.045);
+      if (j > 1 && (!last || free) && end >= 0.7) sign(pen, i, a.x + dx * 0.5, a.y + dy * 0.5, 0.35, 0.045);
       if (!last) {
         const c = centre(n, line[j + 1]);
         const bend = c.x - b.x !== dx || c.y - b.y !== dy;
@@ -84,8 +85,8 @@ export function weave(pen: Needle, picture: Picture) {
         } else {
           pen.bar(b.x, b.y, 0.5, 0.52, angle, hem[i], 0.02);
           pen.bar(b.x, b.y, 0.5, 0.47, angle, silk[i], 0.031);
-          pen.bar(b.x + dy * 0.2, b.y - dx * 0.2, 0.5, 0.032, angle, gleam[i], 0.04);
-          sign(pen, i, b.x, b.y, 0.3, 0.045);
+          pen.bar(b.x + dy * 0.2, b.y - dx * 0.2, 0.5, 0.032, angle, gleam[i], 0.041);
+          sign(pen, i, b.x, b.y, 0.35, 0.045);
         }
       }
     }
@@ -116,7 +117,7 @@ export function weave(pen: Needle, picture: Picture) {
     const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
     if (guide.wrong) {
       pen.dot(x, y, 0.23, ink, 0.09);
-      for (const d of [-1, 1]) pen.bar(x, y, 0.37, 0.09, d * pi / 4, gold, 0.11);
+      for (const d of [-1, 1]) pen.bar(x, y, 0.37, 0.09, d * pi / 4, gold, 0.11 + d * 0.001);
     } else for (const k of [0.25, 0.5, 0.75, 1]) {
       if (j === 1 && k < 0.5) continue;
       if (j === line.length - 1 && k > 0.5) break;

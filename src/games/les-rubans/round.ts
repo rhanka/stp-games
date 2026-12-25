@@ -277,7 +277,11 @@ export function create(ctx: GameContext): GameInstance {
     }
   }
   function actReset() {
-    if (paths.some(path => path.length)) history.push(paths);
+    if (!paths.some(path => path.length)) {
+      if (mode === 'path') close();
+      return;
+    }
+    history.push(paths);
     paths = empty();
     save();
     cursor = 0;
@@ -433,12 +437,15 @@ export function create(ctx: GameContext): GameInstance {
       else {
         drawButtons(r, l, history.length > 0, false, selected, pressed);
         const [meter, reset] = l.brushes(2);
-        const y = drawButton(r, reset, 'ready', pressed === 3, selected === 3);
-        r.text(t.reset, reset.x + reset.width / 2, y, l.letter || 16, faceOf(r.theme, 'ready').ink, bold);
-        const size = Math.min(22, meter.width / (n + 0.3));
-        const cy = meter.y + meter.height / 2;
+        const face = paths.some(path => path.length) ? 'ready' : 'flat';
+        const y = drawButton(r, reset, face, pressed === 3, selected === 3);
+        r.text(t.reset, reset.x + reset.width / 2, y, l.letter || 16, faceOf(r.theme, face).ink, bold);
+        const columns = meter.width / (n + 0.3) < 17 ? Math.ceil(n / 2) : n;
+        const size = Math.min(22, meter.width / (columns + 0.3));
+        const middle = meter.y + meter.height / 2;
         for (let i = 0; i < n; i++) {
-          const x = meter.x + meter.width / 2 + (i - (n - 1) / 2) * size;
+          const x = meter.x + meter.width / 2 + (i % columns - (columns - 1) / 2) * size;
+          const cy = middle + (columns === n ? 0 : i < columns ? -size / 2 : size / 2);
           r.circle(x, cy, size * 0.46, ink);
           r.circle(x, cy, size * 0.4, ivory);
           if (!joined(grid, paths, i)) {
