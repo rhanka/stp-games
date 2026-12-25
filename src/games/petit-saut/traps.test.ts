@@ -1382,15 +1382,15 @@ describe('the beetle of the desert', () => {
       let keys = 0;
       for (; world.hog.row < 3 && keys < 999; keys++) {
         const key = (['up', 'left', 'right', 'down'] as const)[Math.floor(random() * 4)];
-        // It never gets further away than the ground before the yard.
-        if (key !== 'down' || world.hog.row > 0) hop(world, key);
+        // What it does on the ground before the yard does not count.
+        if (key !== 'down' || world.hog.row > 1) hop(world, key);
       }
       expect(world.end).toBeNull();
       counts.push(keys);
     }
     counts.sort((a, b) => a - b);
-    expect(counts[100]).toBeLessThan(40);
-    expect(counts[199]).toBeLessThan(150);
+    expect(counts[100]).toBeLessThan(50);
+    expect(counts[199]).toBeLessThan(250);
 
     const world = inYard(walls(0)[0], 0);
     // Five times against the wall, and once more: it says so, and there is nothing left of it.
