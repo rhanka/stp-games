@@ -7,11 +7,11 @@ import type { RoomId } from './rooms';
 
 const roomOf = (id: RoomId) => ROOMS.find((room) => room.id === id)!;
 
-export const provePace = (pace: Pace): void => describe(`the sea is the clock, at the pace "${pace}"`, () => {
+export const provePace = (pace: Pace) => describe(`the sea is the clock, at the pace "${pace}"`, () => {
   const wet = ROOMS.filter(({ dry, lift }) => !dry && !lift);
   it('carries her up the well of the tides, and leaves no place without a way out', () => {
     const dive = enterRoom(roomOf('puits'), pace);
-    const found = explore(dive, { clock: true, coarse: 2, most: 20_000 });
+    const found = explore(dive, { clock: true, most: 80_000 });
     console.log(`puits ${pace}: ${found.seconds.toFixed(1)} s, ${found.states} places, locked ${found.locked.length} ${found.locked.slice(0, 5).join(' | ')}, blows at ${[...found.hurts].slice(0, 8).join(' ')}`);
     expect(found.won).toBe(true);
     expect(found.locked).toEqual([]);
@@ -29,7 +29,7 @@ export const provePace = (pace: Pace): void => describe(`the sea is the clock, a
   });
   it.each(wet.map((room) => ({ id: room.id, room })))('it leaves the time to finish $id, and no place without a way out until late', ({ id, room }) => {
     const dive = enterRoom(room, pace);
-    const found = explore(dive, { clock: true, coarse: 2, most: 20_000 });
+    const found = explore(dive, { clock: true, coarse: 2, most: 80_000 });
     const { ebb, slack } = PACES[pace];
     const low = ebb - dive.early / 60;
     console.log(`${id} ${pace}: ${found.seconds.toFixed(1)} s, ${found.states} places, low from ${low.toFixed(1)} s to ${(low + slack).toFixed(1)} s, first place without a way out at ${(found.stuck / 60).toFixed(1)} s`);
