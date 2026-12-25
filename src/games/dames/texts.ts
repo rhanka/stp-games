@@ -30,6 +30,7 @@ export const fr = {
   side: { label: 'Ta couleur', white: 'Blancs', black: 'Noirs' },
   board: { label: 'Plateau', still: 'Fixe', turns: 'Tourne à chaque coup' },
   view: 'Vue',
+  set: { label: 'Décor', classic: 'Plateau de bois', real: 'Ivoire et ébène' },
 
   // Where nothing can be done
   unfinished: 'La prise n’est pas finie.',
@@ -97,6 +98,7 @@ export const en: typeof fr = {
   side: { label: 'Your colour', white: 'White', black: 'Black' },
   board: { label: 'Board', still: 'Stays still', turns: 'Turns after each move' },
   view: 'View',
+  set: { label: 'Look', classic: 'Wooden board', real: 'Ivory and ebony' },
 
   unfinished: 'The capture is not over yet.',
   framed: 'Play a piece with a frame.',

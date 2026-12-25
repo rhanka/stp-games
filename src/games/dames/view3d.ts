@@ -17,7 +17,8 @@ import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/b
 import type { Orbit } from '../../gl3d/orbit';
 import { pickGround, project } from '../../gl3d/picking';
 import { SIGNAL, WOODS } from '../../gl3d/places/table';
-import type { MutableVec3, Renderer3D } from '../../gl3d/types';
+import type { Material } from '../../gl3d/materials';
+import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
 import { DISC_RADIUS, type DiscColors, KING_HEIGHT, drawPiece3D, heightOf, solidOf } from './pieces3d';
 import { columnOf, rowOf, squareAtCell } from './rules';
 import { texts } from './texts';
@@ -66,17 +67,20 @@ interface Colors extends Palette, SeatColors {
   takenBlack: DiscColors;
 }
 
-function createColors(theme: Theme, camera: BoardCamera): Colors {
-  const { boxwood: paper, ebony: ink, maple: light, walnut: dark } = WOODS;
+function createColors(theme: Theme, camera: BoardCamera, skin?: Skin): Colors {
+  const { boxwood: paper, ebony: ink } = WOODS;
+  const { light, dark } = skin ?? { light: WOODS.maple, dark: WOODS.walnut };
   const faded = (colors: DiscColors): DiscColors => ({ body: mix(colors.body, dark, 0.55), trim: mix(colors.trim, dark, 0.55) });
-  const white = { body: paper, trim: ink };
-  const black = { body: ink, trim: mix(paper, ink, 0.12) };
+  const white = skin?.white ?? { body: paper, trim: ink };
+  const black = skin?.black ?? { body: ink, trim: mix(paper, ink, 0.12) };
+  const seat = seatColors(theme, camera, SIZE, VIEW.width);
+  if (skin) seat.look = skin.lookOf(seat.look);
   return {
     paper,
     ink,
     light,
     dark,
-    ...seatColors(theme, camera, SIZE, VIEW.width),
+    ...seat,
     due: mix(dark, DUE, 0.7),
     last: mix(dark, paper, 0.75),
     white,
@@ -126,7 +130,23 @@ export interface View3D {
   drawOver(r: Renderer): void;
 }
 
-export function createView3D(table: Table): View3D {
+/** Another table: a file of `parts/`. The rules, the marks and the shape of the pieces are those of the game. */
+export interface Skin {
+  readonly white: DiscColors;
+  readonly black: DiscColors;
+  readonly light: Color;
+  readonly dark: Color;
+  /** A little more or less of a colour, from one square to the next. */
+  toneOf(cell: number, isDark: boolean): Color;
+  readonly border: Color;
+  /** Of the board. */
+  readonly material: Material;
+  /** On the table, `back` behind the middle of the board. */
+  things(r3: Renderer3D, back: number, draw: (cell: number) => void): void;
+  lookOf(look: SceneLook): SceneLook;
+}
+
+export function createView3D(table: Table, skin?: Skin): View3D {
   /** Read again at each call from the game. */
   let scene = table.scene();
   const { size } = BOARD;
@@ -152,10 +172,12 @@ export function createView3D(table: Table): View3D {
   /** Whether the board is given to Black. It follows the game once the last move has been shown. */
   let facing = scene.flipped;
 
+  const things = skin && ((r3: Renderer3D, back: number) => skin.things(r3, back, (cell) => drawPiece3D(r3, cell, cell > 0 ? skin.white : skin.black)));
+
   const useTheme = (next: Theme) => {
     if (next === theme) return;
     theme = next;
-    colors = createColors(next, camera);
+    colors = createColors(next, camera, skin);
   };
   const xOf = (square: number) => columnX(SIZE, columnOf(square));
   const zOf = (square: number) => rowZ(SIZE, rowOf(square));
@@ -206,9 +228,9 @@ export function createView3D(table: Table): View3D {
 
   const colorOf = (cell: number): Color => {
     const square = squareOf(cell);
-    if (square === null) return colors.light;
+    if (square === null) return skin?.toneOf(cell, false) ?? colors.light;
     if (square === scene.selected) return SIGNAL;
-    return scene.mustCapture.includes(square) ? colors.due : colors.dark;
+    return scene.mustCapture.includes(square) ? colors.due : skin?.toneOf(cell, true) ?? colors.dark;
   };
 
   const drawMarks = (r3: Renderer3D) => {
@@ -310,9 +332,9 @@ export function createView3D(table: Table): View3D {
       // Told by the renderer only: not even the first frame shows a view on its way.
       if (r3.reducedMotion) sit(0, true);
       r3.begin(camera, colors.look);
-      drawTable(r3, camera, SIZE);
+      drawTable(r3, camera, SIZE, things);
       arc.draw(r3, colors);
-      drawBoard(r3, SIZE, WOODS.frame, colorOf, camera.rim);
+      drawBoard(r3, SIZE, skin?.border ?? WOODS.frame, colorOf, camera.rim, skin?.material, skin?.material);
       r3.push();
       r3.glow(MARK_GLOW);
       drawMarks(r3);

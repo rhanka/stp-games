@@ -14,7 +14,7 @@ import { texts } from './texts';
 import {
   type PlayerBar, type Scene, type Target, centreOf, drawDragged, drawFlat, drawOver, onBackButton, squareAt,
 } from './view';
-import { type Table, type View3D, cellOf, createView3D } from './view3d';
+import { type Skin, type Table, type View3D, cellOf, createView3D } from './view3d';
 
 const PLAIN_STEP = 0.2;
 const CAPTURE_STEP = 0.26;
@@ -99,7 +99,7 @@ export class DamesGame implements GameInstance, Table {
     this.cursor = this.flipped ? 17 : 32;
     this.state = state;
     this.startTurn();
-    const solid = createView3D(this);
+    const solid = createView3D(this, ctx.skin as Skin | undefined);
     this.solid = solid;
     if (vue !== '3d') solid.camera.show('2d', true);
     this.view = {

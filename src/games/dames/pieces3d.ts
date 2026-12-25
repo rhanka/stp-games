@@ -23,7 +23,12 @@ export interface DiscColors {
   body: Color;
   /** The tone of the other side: belt, ring, studs, crown. */
   trim: Color;
+  /** Let into the top, near the rim: where the square is too dark to show the edge of the disc. */
+  line?: Color;
 }
+
+let inlay: Mesh | null = null;
+const ring = () => (inlay ??= lathe([[DISC_RADIUS - 0.03, 0.003], [DISC_RADIUS - 0.11, 0.003]]));
 
 /** Turned in wood: soft edges, and a groove around it for the belt. */
 let turnedDisc: Mesh | null = null;
@@ -55,13 +60,20 @@ function drawShapes(r3: Renderer3D, cell: number, king: boolean, colors: DiscCol
     drawDisc(r3, SECOND, colors);
   }
   const top = king ? SECOND + THICKNESS : THICKNESS;
+  if (colors.line) {
+    r3.push();
+    r3.material('brass');
+    r3.mesh(ring(), 0, top, 0, colors.line);
+    r3.pop();
+  }
   if (cell > 0) {
     r3.cylinder(0, top, 0, 0.31, 0.02, colors.trim);
     r3.cylinder(0, top + 0.005, 0, 0.265, 0.03, colors.body);
   } else {
     for (let i = 0; i < 4; i++) {
       const angle = (i * Math.PI) / 2;
-      r3.cylinder(0.31 * Math.sin(angle), top, 0.31 * Math.cos(angle), 0.045, 0.04, colors.trim);
+      const at = colors.line ? 0.19 : 0.31;
+      r3.cylinder(at * Math.sin(angle), top, at * Math.cos(angle), 0.045, 0.04, colors.trim);
     }
   }
   if (!king) return;
