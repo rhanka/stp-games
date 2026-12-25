@@ -5,7 +5,7 @@ import { stepWorld } from './rules';
 import { ROWS } from './screens';
 import { createWorld } from './world';
 
-const touch = (phase: 'down' | 'move' | 'up' | 'cancel', x: number, y: number): InputEvent => ({ type: 'pointer', phase, x, y, finger: 0 });
+const touch = (phase: 'down' | 'move' | 'up' | 'cancel', x: number, y: number, finger: 0 | 1 = 0): InputEvent => ({ type: 'pointer', phase, x, y, finger });
 /** The first screen without its arms, and the thumb on the left. The keeper stands at the foot of a ladder, or where he starts. */
 function fresh(foot: boolean) {
   const [world, hands] = [createWorld(0, 'brise'), createHands()];
@@ -102,5 +102,17 @@ it('does nothing after a touch that is taken away, a pause, a pull that was read
     if (after === 'release' || after === 'settle') hands[after]();
     if (after === 'again') hands.input(touch('down', 80, 400), 360);
     expect(play(100).x, after).toBe(0);
+  }
+});
+
+it('forgets a swipe that is not read yet when another finger is taken away', () => {
+  for (const taken of [false, true]) {
+    const { hands, play, swipe } = fresh(false);
+    hands.input(touch('down', 80, 400), 360);
+    hands.input(touch('down', 290, 400, 1), 360);
+    play(100);
+    swipe(70, 0);
+    if (taken) hands.input(touch('cancel', 290, 400, 1), 360);
+    expect(Math.sign(play(100).x), `taken away: ${taken}`).toBe(taken ? 0 : 1);
   }
 });

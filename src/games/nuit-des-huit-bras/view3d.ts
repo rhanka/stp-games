@@ -274,7 +274,8 @@ function drawArm(r3: Renderer3D, reach: Float32Array) {
     r3.push();
     r3.translate(x, y, z);
     const last = n === (JOINTS - 1) * fine;
-    // Where the arm comes to the eye its rims lie one before the other: deeper there, or each would be a dark ring on the skin behind it.
+    // Where the arm comes to the eye, or goes from it, its rims lie one before the other: deeper there, or each would be a dark ring on the skin behind it. Both
+    // ways alike: of two parts, the nearer one has its rim before the other, whichever comes first along the arm.
     const deep = -2.2 * radius * Math.abs(tz);
     if (last || n === 0) {
       r3.push();
