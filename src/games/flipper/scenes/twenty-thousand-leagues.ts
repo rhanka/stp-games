@@ -347,15 +347,15 @@ function screw(w: Pen) {
   for (let i = 0; i < 4; i++) w.at(0, 0, 0, () => w.at(0, 0.34, 0, () => w.scaled(0.7, 1.25, 0.2, () => w.lump(0, 0, 0, 0.24, 1, 9, 0)), 0.7), 0, (i * Math.PI) / 2);
 }
 
-/** A door of the ship: a drum of steel, wider than the ball, dark inside. It holds the ball whole where a way ends in the hull. `next` is on the way outside. */
+/** A door of the ship: a drum of steel, wider than the ball, dark inside. It holds the ball whole where a way ends in the hull, and its ring stands clear of the plates. `next` is on the way outside. */
 function door(w: Pen, [x, y, z]: Vec3, next: Vec3) {
   w.at(x, y + 0.36, z, () => {
     w.use('steel', dim(STEEL, 0.6), 2);
-    w.lathe(0, 0, 0, [[0, -0.46], [0.5, -0.42], [0.52, 0.36]], 22);
+    w.lathe(0, 0, 0, [[0, -0.46], [0.5, -0.42], [0.52, 0.66]], 22);
     w.use('brass', BRASS, 5);
-    w.lathe(0, 0, 0, [[0.52, 0.34], [0.58, 0.36], [0.58, 0.46], [0.47, 0.46], [0.47, 0.3]], 22);
+    w.lathe(0, 0, 0, [[0.52, 0.64], [0.58, 0.66], [0.58, 0.76], [0.47, 0.76], [0.47, 0.6]], 22);
     w.use('matte', '04090c');
-    w.lathe(0, 0, 0, [[0.48, 0.3], [0, 0.301]], 22);
+    w.lathe(0, 0, 0, [[0.48, 0.6], [0, 0.601]], 22);
   }, Math.atan2(next[0] - x, next[2] - z), Math.PI / 2);
 }
 
