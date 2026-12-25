@@ -85,9 +85,9 @@ export function createWheel(): Wheel {
       }
       if (phase === 'move') return;
       // As with the thumb of controls.ts: from where it came down when it is quick, else from the place that a step has seen, on the side of the anchor where it
-      // ends, and not for one that comes home to rest.
+      // ends. It must end as far from home too: a flick is a full slide, and who straightens a long bend before lifting wants none.
       const way = x - (down < FLICK.most ? from : seen);
-      if (phase === 'up' && Math.abs(way) > THUMB.notch && (x - anchor) * Math.sign(way) > THUMB.leave && Math.abs(x - from) > THUMB.leave) flick = Math.sign(way) * FLICK.slide;
+      if (phase === 'up' && Math.abs(way) > THUMB.notch && (x - anchor) * Math.sign(way) > THUMB.leave && Math.abs(x - from) > THUMB.notch) flick = Math.sign(way) * FLICK.slide;
       thumb = -1;
       sliding = false;
     },

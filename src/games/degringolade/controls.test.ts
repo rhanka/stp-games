@@ -100,15 +100,21 @@ describe('the thumb', () => {
     expect(after(wheel, 10).slide).toBe(false);
   });
 
-  // The half of the way back is another one for each: the flick of Expert asks for a longer pull.
-  it.each([{ drive: 'Thumb', create: createWheel, half: 47 }, { drive: 'Expert', create: expert, half: 60 }])('loses no swipe on a slow device, and turns for no thumb that goes out and back, stops or only rolls: $drive', ({ create, half }) => {
+  // The flick of Expert asks for a longer pull, and gives a full slide: it must not come when one straightens a bend and lifts before or past the middle.
+  const straightened = [
+    { name: 'a long bend, lifted before home', read: [100], unread: [20], way: 0 },
+    { name: 'a bend, lifted a little past home', read: [40], unread: [-15], way: 0 },
+    { name: 'a long bend, lifted just past its anchor', read: [100], unread: [40, 30], way: 0 },
+  ];
+  it.each([{ drive: 'Thumb', create: createWheel, part: 47, more: [] }, { drive: 'Expert', create: expert, part: 60, more: straightened }])('loses no swipe on a slow device, and turns for no thumb that goes out and back, stops or only rolls: $drive', ({ create, part, more }) => {
     // Where the thumb is at each step, then its places between the last step and the moment when it leaves, to one side; and where the kart turns.
     const cases = [
       { name: 'a swipe after a rest', read: [0], unread: [22, 45, 68, 90], way: 1 },
       { name: 'the same in one stretch', read: [0], unread: [90], way: 1 },
       { name: 'at once in one stretch', read: [], unread: [90], way: 1 },
       // A quick touch is measured from where it came down, not from the anchor that has followed it.
-      { name: 'out and half back at once', read: [], unread: [90, half], way: 1 },
+      { name: 'out and part back at once', read: [], unread: [90, part], way: 1 },
+      { name: 'farther out, and back past its anchor at once', read: [], unread: [130, 60], way: 0 },
       { name: 'a roll after a rest', read: [0], unread: [12], way: 0 },
       { name: 'far out and back after a rest', read: [0], unread: [60, 130, 60, 4], way: 0 },
       { name: 'far out and back at once', read: [], unread: [60, 130, 60, 4], way: 0 },
@@ -116,6 +122,7 @@ describe('the thumb', () => {
       { name: 'a whole pull that comes back to rest', read: [54], unread: [20, 0], way: 0 },
       { name: 'a longer one, which its anchor had followed', read: [100], unread: [40, 0], way: 0 },
       { name: 'a slow pull up to the end', read: [10, 20, 30, 40, 50], unread: [54], way: 0 },
+      ...more,
     ];
     // The game plays up to six steps in one frame, whatever its length, and the touches come between two frames.
     for (const frame of [17, 80, 100, 160, 250]) for (const side of [1, -1]) for (const moved of [true, false]) for (const { name, read, unread, way } of cases) {
