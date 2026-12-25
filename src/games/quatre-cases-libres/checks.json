@@ -1,6 +1,6 @@
 {
   "round": {
-    "seconds": 60,
-    "from": "estimate: some thirty moves by the hints, with one to three presses each; the opening of the page and a slower runner are added"
+    "seconds": 160,
+    "from": "measured: 120 s in one green job of the CI on 2026-12-24, with some looks at the page added since"
   }
 }

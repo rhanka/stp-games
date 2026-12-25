@@ -1,3 +1,6 @@
 {
-  "round": { "seconds": 30, "from": "estimate: 21 moves of 0.8 s, then the end panel" }
+  "round": {
+    "seconds": 110,
+    "from": "measured: 108 s, the slowest of 13 green jobs of the CI on 2026-12-24"
+  }
 }

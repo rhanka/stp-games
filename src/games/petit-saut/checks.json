@@ -1,7 +1,7 @@
 {
   "round": {
-    "seconds": 40,
-    "from": "measured: 17 to 22 s in six full rounds with the giant, 30 s at most in the ones before, on a computer busy with other work, opening included, and a third more for a slower runner"
+    "seconds": 70,
+    "from": "measured: 66 s, the slowest of 16 green jobs of the CI on 2026-12-24"
   },
   "known": {
     "small": "signs of the distance at 11 px",

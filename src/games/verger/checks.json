@@ -1,6 +1,6 @@
 {
   "round": {
-    "seconds": 30,
-    "from": "estimate: time of the round in the rules or the unit tests"
+    "seconds": 70,
+    "from": "measured: 66 s, the slowest of 9 green jobs of the CI on 2026-12-24"
   }
 }

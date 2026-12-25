@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
 import { type Card, cardOf, PACK } from '../../patience/cards';
-import { createPatience } from '../../patience/game';
+import { createPatience, packOf, seedsOf } from '../../patience/game';
 import { type State, writeState } from '../../patience/rules';
 import { CARD, cardY, planOf, SEEN, spotAt, stepsIn, VIEW } from '../../patience/table';
 import { checkPatience } from '../../patience/testing/family';
+import { middleOf, rehearse, rehearsed } from '../../patience/testing/rehearse';
 import { RING } from '../../patience/view';
 import { INKS } from '../../patience/face3d';
 import { project } from '../../gl3d/picking';
@@ -243,4 +244,25 @@ it.each([['2d'], ['3d']])('presses the last column together on the smallest phon
       piles[last].forEach((_, index) => expect(spotAt(planOf(places, shape, scale).places, game.state, place.x + 20, cardY(place, piles[last], index) + 1)).toEqual({ pile: last, index }));
     }
   }
+});
+
+describe('the script of the full round', () => {
+  it('knows beforehand what each hint says for a seed', () => {
+    const texts = (seed: number) => rehearsed(patience, module.meta, seed).map(({ idea }) => idea).join('\n');
+    expect(texts(1)).toBe(texts(1));
+    expect(new Set([1, 2, 3, 4, 5].map(texts)).size).toBe(5);
+  });
+
+  it.each(seedsOf(patience.deals[0]))('wins the easy deal %i by the hints, then with the button that finishes', (seed) => {
+    const position = `${writeState(patience.rules.deal(packOf(seed), 0))}|.`;
+    const game = createPatience(patience, { ...createTestContext({ seed: 1, meta: module.meta }), prepared: position });
+    const hints = rehearse(game);
+    // Each sentence can be told from the ones around it: a round that has gone another way does not pass for this one.
+    expect(hints.length).toBeGreaterThan(60);
+    expect(new Set(hints.map(({ idea }) => idea)).size).toBeGreaterThan(hints.length * 0.7);
+    expect(hints.filter(({ done }) => done.includes('Ranger'))).toEqual([hints.at(-1)]);
+    tap(game, middleOf('middle').x, middleOf('middle').y);
+    advance(game, 15);
+    expect(game.outcome.value?.result).toBe('won');
+  });
 });
