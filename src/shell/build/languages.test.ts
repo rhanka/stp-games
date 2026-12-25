@@ -1,6 +1,7 @@
 // The texts leave the sources of the shell in a build only: here, what the sources become.
 import { expect, it } from 'vitest';
-import { drawnAfterStart, inOneLanguage, withoutTexts } from './languages';
+import { fileURLToPath } from 'node:url';
+import { drawnAfterStart, inOneLanguage, withoutTexts, wordsOf } from './languages';
 
 const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.ts', '!./*'], { query: '?raw', import: 'default', eager: true });
 const holds = Object.entries(sources).filter(([, code]) => /\bspoken\(\{ fr, en \}\)/.test(code));
@@ -23,4 +24,10 @@ it('leaves no text in the page, and one language in each file', () => {
 it('has the first drawing wait for the first script, and says so when the page has changed its form', () => {
   expect(drawnAfterStart('<head><script type="module" crossorigin src="./a.js"></script></head>')).toBe('<head><script type="module" blocking="render" crossorigin src="./a.js"></script></head>');
   for (const page of ['', '<script src="./a.js"></script>', '<script type="module" src="a"></script><script type="module" src="b"></script>']) expect(() => drawnAfterStart(page), page).toThrow('one script');
+});
+
+it('gives the texts of the engine of the patiences to the games that play with it, and to no other', async () => {
+  const words = await wordsOf(fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, ''));
+  const engine = [...words].filter(([, files]) => files.includes('patience/texts.ts')).map(([name]) => name).sort();
+  expect(engine).toEqual(['les-collines', 'pyramide-de-treize', 'quatre-cases-libres']);
 });
