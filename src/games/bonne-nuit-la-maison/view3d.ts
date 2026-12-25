@@ -11,6 +11,7 @@ const rise = 1 / Math.cos(pitch);
 const glassInk: Ink = [0, 0, 0, 1];
 const bulbInk: Ink = [0, 0, 0, 1];
 const haloInk: Ink = [0, 0, 0, 1];
+const folds = [0.25, 0.72] as const;
 const pose = { gap: 0, light: 0, yawn: 0 };
 
 // Parallel projection keeps all sills on the touch grid. One floor is
@@ -74,7 +75,7 @@ export function street(layout: Layout, eye: Front, h: House) {
         r.material('wood');
         r.box(mid, top+0.073, -0.86, stepped ? span : span + 0.02, 0.11, 1.96, C.wood, 0.02);
         r.material('matte');
-        for (const side of [-1, 1]) {
+        for (let side = -1; side <= 1; side += 2) {
           r.push();
           r.translate(mid, top+0.245, -0.91+side*0.5);
           r.rotateX(side*0.29);
@@ -99,7 +100,7 @@ export function street(layout: Layout, eye: Front, h: House) {
           }
         }
         r.material('matte');
-        for (const side of [-1, 1]) {
+        for (let side = -1; side <= 1; side += 2) {
           r.push();
           r.translate(at, top+0.245, -0.91+side*0.5);
           r.rotateX(side*0.29);
@@ -142,14 +143,14 @@ function windowAt(r: Renderer3D, { gap, light, yawn }: ReturnType<Evening['room'
     r.translate(0, -0.04-yawn*0.035, -0.023);
     r.scale(1, 1, 0.31);
     drawDot(r, 0, -0.27, 0, 0.21, C.hedge);
-    for (const side of [-1, 1]) {
+    for (let side = -1; side <= 1; side += 2) {
       drawDot(r, side*0.145, 0.15, 0, 0.09, C.fur);
       drawDot(r, side*0.145, 0.15, 0.05, 0.055, C.milk);
       drawDot(r, side*0.18, -0.28, 0.17, 0.067, C.fur);
     }
     drawDot(r, 0, 0, 0, 0.21, C.fur);
     drawDot(r, 0, -0.08, 0.163, 0.11, C.milk);
-    for (const side of [-1, 1]) {
+    for (let side = -1; side <= 1; side += 2) {
       if (yawn > 0.25) r.box(side*0.09, 0.035, 0.2, 0.08, 0.023, 0.04, C.ink, 0);
       else drawDot(r, side*0.09, 0.035, 0.19, 0.032, C.ink);
     }
@@ -159,9 +160,9 @@ function windowAt(r: Renderer3D, { gap, light, yawn }: ReturnType<Evening['room'
   }
   const w = 0.39 - 0.31*gap;
   r.material('cloth');
-  for (const side of [-1, 1]) {
+  for (let side = -1; side <= 1; side += 2) {
     r.box(side*(0.39-w/2), 0, 0.092, w, 0.79, 0.04, r.reducedMotion ? C.quietCloth : C.cloth, 0);
-    for (const f of [0.25, 0.72]) r.box(side*(0.39-w*f), 0, 0.12, 0.27*w, 0.78, 0.038, C.fold, 0);
+    for (const f of folds) r.box(side*(0.39-w*f), 0, 0.12, 0.27*w, 0.78, 0.038, C.fold, 0);
   }
   r.material('wood');
   r.box(0, -0.385, 0, 0.92, 0.085, 0.4, C.milk, 0.018);

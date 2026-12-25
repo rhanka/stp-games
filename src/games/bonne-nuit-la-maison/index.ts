@@ -3,7 +3,7 @@ import type { Action, GameContext, GameInstance, GameModule, Outcome, Renderer }
 import { createTouch } from '../../core/touch';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { levelOfDay, readLevel, STAGE, starsFor } from '../../tiles/game';
-import { BUTTONS, type ButtonId, cardBoxes, inside, layoutOf, mapOf, PER_CHAPTER, upright, VIEW, WIDE } from '../../tiles/layout';
+import { BUTTONS, type ButtonId, cardBoxes, inside, mapOf, PER_CHAPTER, upright, VIEW, WIDE } from '../../tiles/layout';
 import { beside, DX, DY } from '../../tiles/rules';
 import { createStore } from '../../tiles/store';
 import { texts as shared } from '../../tiles/texts';
@@ -13,7 +13,7 @@ import { DAYS, LEVELS } from './levels';
 import { awake, rulesOf } from './rules';
 import { solver } from './solver';
 import { texts } from './texts';
-import { C, drawFlat, evening, facade, marks } from './view2d';
+import { C, drawFlat, evening, facade, layoutFor, marks } from './view2d';
 import { street } from './view3d';
 
 const id = 'bonne-nuit-la-maison';
@@ -274,11 +274,16 @@ function create(ctx: GameContext): GameInstance {
     const i = room.eye.pick(x, y);
     return room.h.windows.includes(i) ? 'pane:' + i : null;
   }
-  const fingers = [0, 1].map(() => ({ touch: createTouch(hit), origin: null as string | null }));
-  function cancel() {
+  const fingers = [0, 1].map(() => ({ touch: createTouch(hit), origin: null as string | null, recheck: false }));
+  function cancel(keepPanes = false) {
     for (const f of fingers) {
+      if (keepPanes && f.origin?.startsWith('pane:') && f.touch.target === f.origin) {
+        f.recheck = true;
+        continue;
+      }
       f.touch.cancel();
       f.origin = null;
+      f.recheck = false;
     }
   }
   if (resumed) {
@@ -335,8 +340,16 @@ function create(ctx: GameContext): GameInstance {
       if (outcome.value || event.type === 'swipe') return;
       if (event.type === 'action') {
         if (event.phase === 'down') {
-          cancel();
+          const beforeHouse = room.h;
+          const beforeState = room.s.state;
+          const beforeLog = log;
+          const beforeMap = map;
+          const beforeCard = card;
+          cancel(true);
           key(event.action);
+          if (room.h !== beforeHouse || room.s.state !== beforeState || log !== beforeLog || map !== beforeMap || card !== beforeCard || settled) {
+            cancel();
+          }
         }
         return;
       }
@@ -345,6 +358,7 @@ function create(ctx: GameContext): GameInstance {
       if (phase === 'down') {
         cursor = -1;
         if (!card) focus = null;
+        f.recheck = false;
         f.touch.down(x, y);
         const target = f.touch.target;
         const other = fingers[1 - (event.finger ?? 0)].origin;
@@ -361,9 +375,11 @@ function create(ctx: GameContext): GameInstance {
         if (f.touch.target !== f.origin) f.touch.cancel();
       } else {
         const original = f.origin;
+        const recheck = f.recheck;
         f.origin = null;
+        f.recheck = false;
         if (phase === 'cancel') f.touch.cancel();
-        else if (f.touch.up(x, y) === original && original) activate(original);
+        else if (f.touch.up(x, y) === original && original && (!recheck || hit(x, y) === original)) activate(original);
       }
     },
     update(dt) {
@@ -372,12 +388,12 @@ function create(ctx: GameContext): GameInstance {
       // A second finger may still be about to release. Let it finish even
       // if the first one happened to switch off the very last light.
       if (room.s.state || fingers.some(f => f.touch.target)) return;
-      if (!settled && room.s.rest >= 0.49) win();
+      if (!settled && room.s.closed && room.s.rest >= 0.49) win();
       if (settled && !teaching && room.s.rest >= 1) finish();
     },
     fit(shape) {
-      cancel();
-      layout = layoutOf(shape);
+      cancel(map < 0 && !card && !settled);
+      layout = layoutFor(shape);
       mapBoxes = mapOf(layout);
       cardBtns = cardBoxes(layout);
       mapData = makeMapData();
@@ -409,7 +425,7 @@ function create(ctx: GameContext): GameInstance {
         const k = f.touch.target;
         if (k?.startsWith('pane:')) aims.push(Number(k.slice(5)));
       }
-      if (cursor >= 0 && !focus) aims.push(cursor);
+      if (cursor >= 0 && !focus && !aims.includes(cursor)) aims.push(cursor);
       marks(r, eye, h, s, aims, hint, layout);
       headData.count = log.length;
       headData.best = best;

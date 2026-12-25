@@ -1,7 +1,8 @@
+import type { GameShape } from '../../core/contract';
 import { hex } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import { flatEye } from '../../tiles/eye';
-import type { Layout } from '../../tiles/layout';
+import { type Layout, layoutOf } from '../../tiles/layout';
 import { ease, hash } from '../../tiles/numbers';
 import { awake, type House } from './rules';
 
@@ -34,6 +35,7 @@ const hintOuter = { stroke: 8 };
 const hintInner = { stroke: 4 };
 const lampOuter = { radius: 6 };
 const lampInner = { radius: 5 };
+const flatFolds = [0.13, 0.6] as const;
 const kite = Array<number>(8).fill(0);
 
 function drawSmallStar(r: Renderer, x: number, y: number, size: number, color: Color) {
@@ -61,6 +63,14 @@ export const C = {
   wood: hex(0x44283a), milk: hex(0xffedcc), ink: hex(0x20172b), fur: hex(0xb56342),
   light: hex(0xffd87a), cloth: hex(0x34406b), fold: hex(0x6779a6), mint: hex(0x9cfff4),
 };
+
+// Compact 16:9 landscape uses the large thumb controls even with no side overlay.
+export function layoutFor(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'over'>): Layout {
+  if (shape.wide && shape.over.left <= 0 && shape.width > 1.7 * shape.height && shape.width <= 2.1 * shape.height) {
+    return layoutOf({ ...shape, over: { left: 0.36 * shape.height, right: shape.over.right } });
+  }
+  return layoutOf(shape);
+}
 
 export function facade(layout: Layout, h: House) {
   const { width, height } = h.board;
@@ -122,6 +132,9 @@ export function evening(h: House, initial: number) {
       out.yawn = !lit && t > 0.5 ? Math.sin((1 - t) * Math.PI * 2) : 0;
       return out;
     },
+    get closed() {
+      return h.windows.every(i => open[i] === 0 && quiet[i] === 0);
+    },
     finish(still: boolean) {
       return value ? 0 : still ? 1 : ease(Math.min(1, Math.max(0, (this.rest - 0.38) * 2)));
     },
@@ -169,14 +182,14 @@ export function drawFlat(r: Renderer, eye: Front, h: House, s: Evening) {
       const drop = (1-light)*0.12;
       r.rect(cx - 0.012*u, cy - 0.38*u, 0.024*u, (0.09+drop)*u, C.wood, paneOpt);
       r.circle(cx, cy + (-0.285+drop)*u, 0.063*u, writeMix(lampInk, C.wood, C.milk, light));
-      for (const side of [-1, 1]) {
+      for (let side = -1; side <= 1; side += 2) {
         r.circle(cx + side*0.135*u, cy - 0.12*u, 0.09*u, C.fur);
         r.circle(cx + side*0.135*u, cy - 0.12*u, 0.05*u, C.milk);
       }
       r.circle(cx, cy + 0.27*u, 0.2*u, C.hedge);
       r.circle(cx, cy + 0.04*u, 0.205*u, C.fur);
       r.circle(cx, cy + 0.12*u, 0.113*u, C.milk);
-      for (const side of [-1, 1]) {
+      for (let side = -1; side <= 1; side += 2) {
         if (yawn > 0.25) r.rect(cx + (side*0.09 - 0.04)*u, cy, 0.08*u, 0.025*u, C.ink, paneOpt);
         else r.circle(cx + side*0.09*u, cy, 0.03*u, C.ink);
         r.circle(cx + side*0.18*u, cy + 0.32*u, 0.067*u, C.fur);
@@ -186,9 +199,10 @@ export function drawFlat(r: Renderer, eye: Front, h: House, s: Evening) {
     }
     const w = 0.39 - gap*0.31;
     const cloth = r.reducedMotion ? C.quietCloth : C.cloth;
-    for (const left of [-0.39, 0.39-w]) {
+    for (let k = 0; k < 2; k++) {
+      const left = k ? 0.39 - w : -0.39;
       r.rect(cx + left*u, cy - 0.39*u, w*u, 0.78*u, cloth, paneOpt);
-      for (const f of [0.13, 0.6]) r.rect(cx + (left + w*f)*u, cy - 0.38*u, w*0.24*u, 0.74*u, C.fold, paneOpt);
+      for (const f of flatFolds) r.rect(cx + (left + w*f)*u, cy - 0.38*u, w*0.24*u, 0.74*u, C.fold, paneOpt);
     }
     r.rect(cx - 0.46*u, cy + 0.36*u, 0.92*u, 0.085*u, C.milk, paneOpt);
   }
@@ -198,6 +212,8 @@ export function drawFlat(r: Renderer, eye: Front, h: House, s: Evening) {
 export function marks(r: Renderer, eye: Front, h: House, s: Evening, aims: number[], hint: number, layout: Layout) {
   const { x: gx, y: gy, size: u } = eye.grid;
   const cols = h.board.width;
+  let changed = 0;
+  for (const a of aims) changed ^= h.change(a);
   for (const i of h.windows) {
     const x = gx + (i % cols + 0.5) * u;
     const y = gy + (Math.floor(i / cols) + 0.5) * u;
@@ -206,21 +222,30 @@ export function marks(r: Renderer, eye: Front, h: House, s: Evening, aims: numbe
       r.circle(x, y - u*0.32, u*0.125, C.milk);
       r.circle(x + u*0.048, y - u*0.36, u*0.098, C.ink);
     }
-    if (aims.includes(i)) eye.outline(r, i);
-    else {
-      let touched = false;
-      for (const a of aims) {
-        if (awake(h.change(a), i) || (!h.change(a) && awake(h.change(i), a))) {
-          touched = true;
-          break;
+    if (aims.includes(i)) {
+      if (h.change(i)) eye.outline(r, i);
+      else {
+        // Draw corner brackets on a held nursery so it looks distinct from a switch.
+        const edge = u * 0.48;
+        const arm = u * 0.18;
+        for (let pass = 0; pass < 2; pass++) {
+          const ink = pass ? C.milk : C.ink;
+          const stroke = pass ? 2 : 5;
+          for (let sx = -1; sx <= 1; sx += 2) {
+            for (let sy = -1; sy <= 1; sy += 2) {
+              const cx = x + sx * edge;
+              const cy = y + sy * edge;
+              r.line(cx, cy, cx - sx * arm, cy, stroke, ink);
+              r.line(cx, cy, cx, cy - sy * arm, stroke, ink);
+            }
+          }
         }
       }
-      if (touched) {
-        for (const side of [-1, 1]) {
-          const at = x + side*u*0.39;
-          r.circle(at, y, u*0.087, C.ink);
-          r.circle(at, y, u*0.059, C.mint);
-        }
+    } else if (awake(changed, i)) {
+      for (let side = -1; side <= 1; side += 2) {
+        const at = x + side*u*0.39;
+        r.circle(at, y, u*0.087, C.ink);
+        r.circle(at, y, u*0.059, C.mint);
       }
     }
     if (hint === i) {
@@ -239,7 +264,7 @@ export function marks(r: Renderer, eye: Front, h: House, s: Evening, aims: numbe
     : layout.wide ? (layout.low ? layout.buttons.again.y - 44 : 190) : 31;
   r.circle(x, y, 31, writeAlpha(haloInk, C.milk, 0.08 + end*0.15));
   r.circle(x, y, 19 + end*5, C.milk);
-  for (const side of [-1, 1]) {
+  for (let side = -1; side <= 1; side += 2) {
     const at = x + side*7;
     r.line(at - 4*end, y, at + 4*end + 0.1, y, 4 - 2*end, C.wood);
   }

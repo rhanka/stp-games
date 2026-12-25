@@ -110,3 +110,29 @@ it('allocates no fresh objects or colours when drawing its own 2D frame (excludi
     marks(pen, ownEye, h, s, [0], 4, upright);
   })).toEqual([]);
 });
+
+it('previews only net changes for held switches and gives nurseries their own outline', () => {
+  const h = rulesOf(readBoard('o../...'));
+  const eye = facade(upright, h);
+  const s = evening(h, h.start);
+  const r = createRecordingRenderer(upright);
+  const outlines: number[] = [];
+  const spyEye = { ...eye, outline(_pen: typeof r, i: number) { outlines.push(i); } };
+  const mintDots = (target: typeof eye) => r.calls.filter(c => c.method === 'circle' && c.args[3] === C.mint)
+    .map(c => target.pick(c.args[0] as number, c.args[1] as number));
+
+  marks(r, spyEye, h, s, [0], -1, upright);
+  expect(outlines).toEqual([]);
+  expect(mintDots(eye)).toEqual([]);
+  expect(r.calls.some(c => c.method === 'line' && c.args[5] === C.milk)).toBe(true);
+
+  r.reset();
+  outlines.length = 0;
+  const h2 = rulesOf(readBoard('.../...'));
+  const eye2 = facade(upright, h2);
+  const s2 = evening(h2, h2.start);
+  const spyEye2 = { ...eye2, outline(_pen: typeof r, i: number) { outlines.push(i); } };
+  marks(r, spyEye2, h2, s2, [0, 2], -1, upright);
+  expect(outlines).toEqual([0, 2]);
+  expect([...new Set(mintDots(eye2))].sort()).toEqual([3, 5]);
+});

@@ -93,7 +93,7 @@ it('does not skip the win pause when a second finger is released late', () => {
   expect(round.chapter!.value.count).toBe('1/90');
 });
 
-it('keeps hint penalty on restart, clears focus before undo and cancels held fingers', () => {
+it('keeps hint penalty on restart and clears focus before undo', () => {
   const fresh = open('2d', '0/0/0/0/');
   const before = fresh.status.value;
   tap(fresh, ...center(upright.buttons.again));
@@ -115,6 +115,35 @@ it('keeps hint penalty on restart, clears focus before undo and cancels held fin
   press(focused, 'secondary');
   expect(focused.saves!.value).toBe('0/0/0/0/a');
 
+});
+
+it('keeps the hint button at least 44 px high in compact landscape with no overlay', () => {
+  for (const [width, height] of [[568, 320], [544, 296]]) {
+    const place = placeWide({ width, height }, 540, null, false);
+    const round = open('2d', '0/0/0/0/');
+    round.fit!(place.shape);
+    tap(round, place.shape.width - 50, 362);
+    expect(round.saves!.value).toBe('0/0/0/1/');
+    expect(82 * place.scale).toBeGreaterThanOrEqual(44);
+  }
+});
+
+it('waits until every curtain is closed before showing the win card', () => {
+  const round = open('2d', '0/0/0/0/');
+  tap(round, ...middle);
+  advance(round, 0.05);
+  tap(round, ...middle);
+  advance(round, 0.05);
+  tap(round, ...middle);
+  advance(round, 1.55);
+  press(round, 'primary');
+  expect(round.chapter!.value.count).toBe('1/90');
+  advance(round, 1.5);
+  press(round, 'primary');
+  expect(round.chapter!.value.count).toBe('2/90');
+});
+
+it('keeps a held window press across a harmless key or resize and never counts it twice', () => {
   for (const interrupt of [
     (r: ReturnType<typeof open>) => press(r, 'right'),
     (r: ReturnType<typeof open>) => r.fit!({ width: 360, height: 528, wide: false, over: { left: 0, right: 0 } }),
@@ -123,6 +152,17 @@ it('keeps hint penalty on restart, clears focus before undo and cancels held fin
     held.input({ type: 'pointer', finger: 0, phase: 'down', x: corner[0], y: corner[1] });
     interrupt(held);
     held.input({ type: 'pointer', finger: 0, phase: 'up', x: corner[0], y: corner[1] });
-    expect(held.saves!.value).toBe('0/0/0/0/');
+    held.input({ type: 'pointer', finger: 0, phase: 'up', x: corner[0], y: corner[1] });
+    expect(held.saves!.value).toBe('0/0/0/0/a');
   }
+  const changed = open('2d', '0/0/0/0/');
+  changed.input({ type: 'pointer', finger: 0, phase: 'down', x: corner[0], y: corner[1] });
+  press(changed, 'primary');
+  changed.input({ type: 'pointer', finger: 0, phase: 'up', x: corner[0], y: corner[1] });
+  expect(changed.saves!.value).toBe('0/0/0/0/e');
+  const moved = open('2d', '0/0/0/0/');
+  moved.input({ type: 'pointer', finger: 0, phase: 'down', x: corner[0], y: corner[1] });
+  moved.fit!(placeWide({ width: 716, height: 336 }, 540, null).shape);
+  moved.input({ type: 'pointer', finger: 0, phase: 'up', x: corner[0], y: corner[1] });
+  expect(moved.saves!.value).toBe('0/0/0/0/');
 });
