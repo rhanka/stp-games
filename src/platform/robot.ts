@@ -1,4 +1,4 @@
-import type { Level } from './level';
+import { type Level, TILE } from './level';
 import { type Input, copyState, createState, FEEL, type Feel, type State } from './state';
 import { step } from './step';
 
@@ -35,6 +35,8 @@ export interface Report {
 interface Node { readonly state: State; readonly parent: Node | null; readonly run: Run; readonly into: Node[]; home: boolean }
 
 const LONGEST = 200;
+/** Tiles beside a thing that moves where the moment counts. */
+const NEAR = 4;
 /** What it tries from each place: a little way, jumps of three lengths, there and back in the air, and to wait. */
 const MOVES: readonly Run[] = [
   ...[1, -1].flatMap((x): Run[] => [
@@ -58,14 +60,22 @@ export function explore(level: Level, options: RobotOptions = {}): Report {
   const advance = options.step ?? ((state: State, input: Input) => step(level, state, input, feel));
   const timed = [...(level.movers ?? []), ...(level.ropes ?? []), ...(level.throwers ?? []), ...(level.winds ?? []), ...(level.gates ?? [])].map(({ every = 0 }) => every);
   const turn = Math.round((options.turn ?? Math.max(0, ...timed)) * 60);
-  const [slice, slices] = [Math.max(6, turn / 16), turn > 0 ? 16 : 1];
+  const slice = Math.max(6, turn / 10);
+  // The moment counts only where something moves: the columns that it can reach, and those from which one can jump there.
+  const near = new Uint8Array(level.width);
+  const mark = (from: number, to: number) => near.fill(1, Math.max(0, Math.floor(from - NEAR)), Math.max(0, Math.ceil(to + NEAR)));
+  for (const { x, w, path = [], turn: radius = 0 } of level.movers ?? []) { const far = [0, ...path.map(([dx]) => dx)]; mark(x + Math.min(...far) - Math.abs(radius), x + Math.max(...far) + Math.abs(radius) + w); }
+  for (const { x, length } of level.ropes ?? []) mark(x - length, x + length);
+  for (const { x, w, every } of [...(level.winds ?? []), ...(level.gates ?? [])]) if (every) mark(x, x + w);
+  if (level.throwers?.length) near.fill(1);
   const keyOf = (state: State) => {
     const { hero, steps } = state;
     const fast = Math.abs(hero.vx) > feel.run * 0.6 ? Math.sign(hero.vx) : 0;
-    return `${Math.round(hero.x * 2)},${Math.round(hero.y * 2)},${fast},${hero.mode},${hero.rider},${slices > 1 ? Math.floor((steps % turn) / slice) : 0},${own?.(state) ?? ''}`;
+    return `${Math.round(hero.x * 2)},${Math.round(hero.y * 2)},${fast},${hero.mode},${hero.rider},${turn > 0 && near[Math.floor(hero.x)] ? Math.floor((steps % turn) / slice) : 0},${own?.(state) ?? ''}`;
   };
   const nodes = new Map<string, Node>();
   const reached = level.marks.map(() => false);
+  const act = (state: State, input: Input) => { advance(state, input); for (const { index } of state.events) if (index !== undefined) reached[index] = true; };
   // By the time that it takes: the first way to the exit is the quickest. One list for each number of steps.
   const queue: Node[][] = [];
   const add = (node: Node) => void (queue[node.state.steps] ??= []).push(node);
@@ -74,19 +84,19 @@ export function explore(level: Level, options: RobotOptions = {}): Report {
   nodes.set(keyOf(start), root);
   add(root);
   let best: Node | null = null;
+  const climbs = level.tiles.some((tile) => tile & (TILE.ladder | TILE.ledge));
   let cut = false;
   search: for (let at = 0; at < queue.length; at++) for (const node of queue[at] ?? []) {
     const { hero } = node.state;
-    for (const move of hero.mode !== 'free' || level.tiles.some((tile) => tile & 4) || hero.ground ? [...MOVES, ...CLIMBS] : MOVES) {
+    for (const move of climbs || hero.mode !== 'free' ? [...MOVES, ...CLIMBS] : MOVES) {
       const state = copyState(node.state);
       const run: [Input, number][] = [];
       play: for (const [input, length] of move) {
         let count = 0;
         const last = length === LONGEST;
         while (count < length) {
-          advance(state, input);
+          act(state, input);
           count++;
-          state.taken.forEach((is, i) => { if (is) reached[i] = true; });
           if (state.won || state.down > 0 || (last && restsOn(state))) { run.push([input, count]); break play; }
         }
         run.push([input, count]);
@@ -95,7 +105,7 @@ export function explore(level: Level, options: RobotOptions = {}): Report {
       if (!restsOn(state)) {
         const [input] = move[move.length - 1];
         let count = 0;
-        while (!restsOn(state) && count < LONGEST) { advance(state, { x: input.x }); count++; state.taken.forEach((is, i) => { if (is) reached[i] = true; }); }
+        while (!restsOn(state) && count < LONGEST) { act(state, { x: input.x }); count++; }
         run.push([{ x: input.x }, count]);
       }
       if (state.down > 0) { node.home = true; continue; }

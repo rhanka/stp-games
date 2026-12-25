@@ -1,0 +1,28 @@
+import { expect, it } from 'vitest';
+import { type Input, readLevel, type State } from '../../platform';
+import { explore, replay } from '../../platform/robot';
+import { LEVELS } from './levels';
+import { createToy, feelOf, stepToy } from './toy';
+
+const feel = feelOf('normal');
+/** Everywhere, with a spring that stays as it is. */
+const all = (data: (typeof LEVELS)[number], wound: number) => {
+  const level = readLevel(data);
+  const from = createToy(level, 'normal', 1, wound);
+  const play = (state: State, input: Input) => { stepToy(level, state, input, 'normal', feel); state.own[0] = wound; };
+  return { level, from, play, report: explore(level, { feel, from, step: play }) };
+};
+
+it.each(LEVELS.map((data) => ({ id: data.id, data })))('$id can be finished with an empty spring, and locks nobody', ({ data }) => {
+  const { level, from, play, report } = all(data, 0);
+  console.log(data.id, 'empty:', (report.steps / 60).toFixed(1), 's; states', report.states, 'locked', JSON.stringify(report.locked.slice(0, 8)), 'missed', JSON.stringify(level.marks.filter((_, i) => !report.reached[i])));
+  expect(report).toMatchObject({ won: true, cut: false, locked: [] });
+  expect(replay(level, report.run, { from, step: play }).won).toBe(true);
+}, 120_000);
+
+it.each(LEVELS.map((data) => ({ id: data.id, data })))('$id gives all its gears to a wound toy', ({ data }) => {
+  const { level, report } = all(data, 1);
+  console.log(data.id, 'wound:', (report.steps / 60).toFixed(1), 's; states', report.states, 'locked', JSON.stringify(report.locked.slice(0, 8)));
+  expect(report).toMatchObject({ won: true, cut: false, locked: [] });
+  expect(level.marks.filter((_, i) => !report.reached[i])).toEqual([]);
+}, 120_000);

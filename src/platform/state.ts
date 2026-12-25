@@ -33,7 +33,7 @@ export interface Feel {
   /** Steps on the ground after a fall, before the last lamp. */
   readonly down: number;
 }
-export const FEEL: Feel = { w: 0.7, h: 1.2, run: 8, start: 70, stop: 80, air: 48, jump: 3.3, rise: 0.38, cut: 2.8, fall: 1.35, fastest: 19, late: 6, early: 7, corner: 0.3, spring: 5.6, hop: 2.4, climb: 4.5, hangs: false, down: 40 };
+export const FEEL: Feel = { w: 0.7, h: 1.2, run: 8, start: 70, stop: 80, air: 40, jump: 3.3, rise: 0.38, cut: 3.6, fall: 1.35, fastest: 19, late: 6, early: 7, corner: 0.3, spring: 5.6, hop: 2.4, climb: 4.5, hangs: false, down: 40 };
 
 /** `pull`: climbs over the edge that it held. */
 export type Mode = 'free' | 'ladder' | 'rope' | 'hang' | 'pull';

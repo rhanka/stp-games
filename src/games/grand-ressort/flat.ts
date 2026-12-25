@@ -1,0 +1,78 @@
+/** The level in plain shapes, seen from the side. */
+import type { Color, Renderer } from '../../gl/types';
+import { type Camera, type Level, placeMover, type State, TILE, tileAt } from '../../platform';
+import type { Thumbs } from './thumbs';
+import { woundOf } from './toy';
+
+/** What is seen: tiles across, and logical units of one tile. */
+export interface Window { readonly width: number; readonly height: number; readonly tile: number }
+
+const INK = {
+  air: [0.07, 0.09, 0.17, 1], far: [0.11, 0.14, 0.25, 1], solid: [0.36, 0.31, 0.42, 1], top: [0.83, 0.64, 0.4, 1], ledge: [0.86, 0.68, 0.38, 1], belt: [0.35, 0.62, 0.68, 1], danger: [1, 0.42, 0.32, 1],
+  mover: [0.75, 0.78, 0.85, 1], hammer: [0.96, 0.45, 0.36, 1], piece: [1, 0.85, 0.35, 1], lamp: [1, 0.72, 0.35, 1], off: [0.5, 0.48, 0.55, 1], spring: [0.45, 0.95, 0.75, 1], hero: [0.98, 0.94, 0.86, 1], coat: [0.3, 0.72, 0.95, 1], key: [1, 0.8, 0.3, 1], bug: [0.95, 0.4, 0.6, 1], white: [1, 1, 1, 1],
+} as const satisfies Record<string, Color>;
+const faint = (color: Color, alpha: number): Color => [color[0], color[1], color[2], alpha];
+const box = new Float64Array(5);
+
+export function drawFlat(r: Renderer, level: Level, state: State, camera: Camera, { width, height, tile }: Window): void {
+  const { hero, steps } = state;
+  const px = (x: number) => width / 2 + (x - camera.x) * tile;
+  const py = (y: number) => height / 2 - (y - camera.y) * tile;
+  const rect = (x: number, y: number, w: number, h: number, color: Color, radius = 0) => r.rect(px(x), py(y + h), w * tile, h * tile, color, radius ? { radius: radius * tile } : undefined);
+  r.clear(INK.air);
+  // Far away, at a third of the speed: what tells how fast one goes.
+  for (let i = -2; i < 14; i++) {
+    const at = (i * 5 - ((camera.x * 0.35) % 5)) * tile;
+    r.rect(at, height * (0.2 + 0.07 * (i & 3)), 3.4 * tile, height, INK.far);
+  }
+  const [left, right] = [Math.floor(camera.x - width / tile / 2), Math.ceil(camera.x + width / tile / 2)];
+  const [low, high] = [Math.floor(camera.y - height / tile / 2), Math.ceil(camera.y + height / tile / 2)];
+  for (let y = low; y <= high; y++) for (let x = left; x <= right; x++) {
+    const kind = x < 0 || x >= level.width ? TILE.solid : tileAt(level, x, Math.max(0, y));
+    if (kind & TILE.solid) {
+      rect(x, y, 1.02, 1.02, INK.solid);
+      if (y >= 0 && !(tileAt(level, x, y + 1) & TILE.solid)) {
+        const belt = level.belts[y * level.width + x] ?? 0;
+        rect(x, y + 0.78, 1.02, 0.24, belt ? INK.belt : INK.top);
+        if (belt) { const along = (((steps / 60) * belt) % 1 + 1) % 1; r.line(px(x + along - 0.12 * Math.sign(belt)), py(y + 0.98), px(x + along), py(y + 0.89), 2.5, INK.white); r.line(px(x + along - 0.12 * Math.sign(belt)), py(y + 0.8), px(x + along), py(y + 0.89), 2.5, INK.white); }
+      }
+    }
+    if (kind & TILE.ledge) rect(x, y + 0.72, 1.02, 0.28, INK.ledge);
+    if (kind & TILE.danger) r.poly([px(x + 0.1), py(y), px(x + 0.5), py(y + 0.7), px(x + 0.9), py(y)], INK.danger);
+    if (kind & TILE.spring) { rect(x + 0.1, y, 0.8, 0.8, INK.spring, 0.1); rect(x, y + 0.8, 1, 0.2, INK.white, 0.08); }
+  }
+  (level.movers ?? []).forEach((mover, i) => { placeMover(mover, steps, box); void i; rect(box[0], box[1], box[2], box[3], mover.solid ? INK.hammer : INK.mover, 0.1); });
+  level.marks.forEach(({ name, x, y }, i) => {
+    if (name === 'piece' && !state.taken[i]) { r.circle(px(x), py(y + 0.5 + 0.08 * Math.sin(steps / 14 + x)), 0.26 * tile, INK.piece); r.circle(px(x), py(y + 0.5 + 0.08 * Math.sin(steps / 14 + x)), 0.1 * tile, INK.air); }
+    if (name === 'lamp') { const lit = state.taken[i]; rect(x - 0.06, y, 0.12, 1.5, INK.off); r.circle(px(x), py(y + 1.7), 0.3 * tile, lit ? INK.lamp : INK.off); if (lit) r.circle(px(x), py(y + 1.7), 1.3 * tile, faint(INK.lamp, 0.3), { halo: true }); }
+    if (name === 'key') { rect(x - 0.08, y, 0.16, 0.9, INK.key); r.circle(px(x - 0.25), py(y + 1.15), 0.28 * tile, INK.key, { stroke: 0.1 * tile }); r.circle(px(x + 0.25), py(y + 1.15), 0.28 * tile, INK.key, { stroke: 0.1 * tile }); }
+    if (name === 'exit') { rect(x - 0.7, y, 1.4, 2, INK.lamp, 0.2); rect(x - 0.5, y, 1, 1.75, INK.air, 0.15); }
+  });
+  for (const thing of state.things) { rect(thing.x - thing.w / 2, thing.y, thing.w, thing.h, INK.bug, 0.3); r.circle(px(thing.x + thing.side * 0.3), py(thing.y + 0.45), 0.09 * tile, INK.white); }
+  if (state.down === 0 || steps % 8 < 4) {
+    // Stretched by the speed of the jump, flat on the ground.
+    const tall = hero.h * (1 + Math.max(-0.12, Math.min(0.14, hero.vy * 0.008)));
+    const turn = steps / 12;
+    r.line(px(hero.x - hero.face * 0.35), py(hero.y + 0.6), px(hero.x - hero.face * 0.62), py(hero.y + 0.6), 0.12 * tile, INK.key);
+    const wing = 0.3 * Math.abs(Math.cos(turn));
+    r.line(px(hero.x - hero.face * 0.62), py(hero.y + 0.6 - wing), px(hero.x - hero.face * 0.62), py(hero.y + 0.6 + wing), 0.16 * tile, INK.key);
+    rect(hero.x - 0.34, hero.y, 0.68, tall * 0.62, INK.coat, 0.14);
+    rect(hero.x - 0.38, hero.y + tall * 0.5, 0.76, tall * 0.5, INK.hero, 0.2);
+    r.circle(px(hero.x + hero.face * 0.18), py(hero.y + tall * 0.75), 0.08 * tile, INK.air);
+  }
+}
+
+/** The spring of the toy: turns that come closer as it runs down, and a bar beside, so that its length is read. */
+export function drawWound(r: Renderer, x: number, y: number, state: State): void {
+  const wound = woundOf(state);
+  r.rect(x, y, 116, 22, [0.05, 0.06, 0.12, 0.8], { radius: 11 });
+  r.rect(x + 5, y + 5, Math.max(12, 106 * wound), 12, wound < 0.25 ? INK.danger : INK.key, { radius: 6 });
+}
+
+export function drawThumbs(r: Renderer, thumbs: Thumbs): void {
+  const { pad, travel } = thumbs;
+  if (!pad) return;
+  r.circle(pad.x, pad.y, travel, [1, 1, 1, 0.16]);
+  r.circle(pad.x, pad.y, travel, [1, 1, 1, 0.5], { stroke: 2 });
+  r.circle(pad.x + pad.pull * travel, pad.y, travel * 0.42, [1, 1, 1, 0.6]);
+}
