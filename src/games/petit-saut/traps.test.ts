@@ -923,7 +923,8 @@ describe('the crates of the harbour', () => {
           const add = (to: number, column: number | null) => { if (column !== null) found.push([to, column, pushed]); };
           const carried = (column: number) => (logAt(sea, column, 50) ? column : null);
           const here = place === 0 ? before : quay;
-          if (place < 2 && here.kind !== 'stream') for (const side of ['left', 'right'] as const) add(place, hopTarget(here, x, side, 50));
+          // On a lane of traffic, every column is a start already.
+          if (place === 1 || (place === 0 && here.kind === 'meadow')) for (const side of ['left', 'right'] as const) add(place, hopTarget(here, x, side, 50));
           if (place === 0) {
             const crate = trap.cells.findIndex(({ column }, i) => column === x && !((pushed >> i) & 1));
             if (crate >= 0) found.push([0, x, pushed | (1 << crate)]);
