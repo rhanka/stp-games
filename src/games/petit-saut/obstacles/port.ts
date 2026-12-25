@@ -43,16 +43,20 @@ const cranes: Obstacle = {
 
 /** An arrow painted on the top of a crate, up the way: from its middle to the right and to the near side, how long and how deep. */
 const ARROW = [[0, 0.12, 0.16, 0.36], [0, -0.08, 0.5, 0.1], [0, -0.17, 0.32, 0.1], [0, -0.26, 0.16, 0.1]] as const;
+/** Between the planks of a crate that floats, from its middle to the near side. */
+const GAPS = [-0.175, 0, 0.175] as const;
+/** Seconds of the drops. */
+const SPLASH = 0.5;
 /** Drops around a crate that falls: which way, and how high. */
 const DROPS = [[-0.62, 0.2, 0.5], [-0.4, -0.5, 0.7], [0.02, 0.58, 0.45], [0.42, -0.48, 0.65], [0.64, 0.14, 0.55]] as const;
-/** Height of a crate in metres, and of its top above the water, as that of a barge. */
-const [TALL, AFLOAT] = [0.62, 0.25];
+/** Height of a crate in metres. */
+const TALL = 0.62;
 
 /**
  * Each crate that this row shows: the quay has those that stand on it or slide off it, the water has the others. `gone`: how far it has slid, from 0 to 1, after a
- * short run-up. `sunk`: from 0 in the air to 1 on the water, a little more while it dips. `splash`: from 0 to 1 while the drops fly, or -1.
+ * short run-up. `sunk`: from 0 in the air to 1 on the water, a little more while it dips. `wet`: seconds since it floats, or less than 0.
  */
-const eachCrate = <T extends Solid | Flat>(row: T, draw: (row: T, x: number, gone: number, sunk: number, splash: number) => void) => {
+const eachCrate = <T extends Solid | Flat>(row: T, draw: (row: T, x: number, gone: number, sunk: number, wet: number) => void) => {
   const { trap, index, still, stage: { moment }, world: { time, hog }, tools: { isSliding, SHOVE } } = row;
   const place = ({ column, across, turned = -9 }: TrapCell) => {
     const sliding = isSliding({ column, at: 0, turned }, time);
@@ -67,31 +71,38 @@ const eachCrate = <T extends Solid | Flat>(row: T, draw: (row: T, x: number, gon
     if (sliding) return;
     const since = still ? 9 : time - turned - SHOVE.slide;
     const wet = since - SHOVE.fall;
-    draw(row, column, 0, wet < 0 ? (since / SHOVE.fall) ** 2 : 1 + 0.35 * Math.exp(-4 * wet) * Math.sin(11 * wet), wet < 0 || wet > 0.5 ? -1 : wet / 0.5);
+    draw(row, column, 0, wet < 0 ? (since / SHOVE.fall) ** 2 : 1 + 0.12 * Math.exp(-4 * wet) * Math.sin(11 * wet), wet);
   };
   for (let i = 0; i < trap.cells.length; i++) place(trap.cells[i]);
 };
 
 const crates: Obstacle = {
   solid(row) {
-    const { r3, trap, y, z, tones: { colorOf }, tools: { HEIGHTS } } = row;
+    const { r3, trap, y, z, tones: { colorOf }, tools: { HEIGHTS, RAFT_TOP } } = row;
     if (!trap.top) {
       // Two rails from each crate to the edge of the quay: it goes this way.
       for (const { column } of trap.cells) for (let side = -1; side <= 1; side += 2) r3.box(column + side * 0.28, y + 0.015, z, 0.1, 0.03, 1, colorOf('c'));
     }
-    eachCrate(row, ({ r3, cast }, x, gone, sunk, splash) => {
-      const quay = HEIGHTS.path;
-      const foot = quay + (AFLOAT - TALL - quay) * sunk;
+    eachCrate(row, ({ r3, cast, still, stage: { clock } }, x, gone, sunk, wet) => {
+      const top = HEIGHTS.path + TALL + (RAFT_TOP - TALL - HEIGHTS.path) * sunk;
       const at = z - gone;
       if (trap.top) r3.box(x, 0.012, at, 1.02, 0.02, 0.96, row.tones.specks.drop);
       else cast(r3, x, y, at, 0.86, 0.8, TALL);
-      r3.box(x, foot + TALL / 2, at, 0.78, TALL - 0.04, 0.74, colorOf('y'));
+      r3.push();
+      r3.translate(x, top, at);
+      // It rocks on the water, less than a barge, as the feet of the hero do not follow.
+      if (wet >= 0 && !still) r3.rotateZ(0.04 * Math.sin(clock * 1.8 + x));
+      r3.box(0, -TALL / 2, 0, 0.78, TALL - 0.04, 0.74, colorOf('y'));
       // Its frame: two hoops all around, and a cross plank in front.
-      for (const up of [0.06, TALL - 0.06]) r3.box(x, foot + up, at, 0.86, 0.12, 0.82, colorOf('O'));
-      r3.box(x, foot + TALL / 2, at + 0.38, 0.14, TALL - 0.2, 0.03, colorOf('O'));
-      r3.box(x, foot + TALL + 0.005, at, 0.7, 0.012, 0.66, colorOf('y'));
-      for (const [right, near, long, deep] of ARROW) r3.box(x + right, foot + TALL + 0.018, at + near, long, 0.014, deep, colorOf('n'));
-      if (splash >= 0) for (const [right, near, high] of DROPS) {
+      for (const down of [0.06, TALL - 0.06]) r3.box(0, -down, 0, 0.86, 0.12, 0.82, colorOf('O'));
+      r3.box(0, -TALL / 2, 0.38, 0.14, TALL - 0.2, 0.03, colorOf('O'));
+      // On the quay, an arrow says "push". On the water, a floor of pale planks says "walk here".
+      r3.box(0, 0.005, 0, 0.74, 0.012, 0.7, colorOf(wet < 0 ? 'y' : 'e'));
+      if (wet < 0) for (const [right, near, long, deep] of ARROW) r3.box(right, 0.018, near, long, 0.014, deep, colorOf('n'));
+      else for (const near of GAPS) r3.box(0, 0.014, near, 0.74, 0.008, 0.035, colorOf('b'));
+      r3.pop();
+      const splash = wet / SPLASH;
+      if (splash >= 0 && splash < 1) for (const [right, near, high] of DROPS) {
         const size = 0.13 * (1 - splash * 0.7);
         r3.box(x + right * (0.9 + splash * 0.7), 0.05 + 4 * high * splash * (1 - splash), at + near * (0.9 + splash * 0.7), size, size, size, row.tones.specks.drop);
       }
@@ -100,19 +111,21 @@ const crates: Obstacle = {
   flat(row) {
     const { trap, tones: { colorOf, specks }, tools: { screenX, CELL, ROW_DEPTH } } = row;
     if (!trap.top) for (const { column } of trap.cells) for (let side = -1; side <= 1; side += 2) row.r.rect(screenX(column + side * 0.28) - 2, row.y - ROW_DEPTH, 4, ROW_DEPTH, colorOf('c'));
-    eachCrate(row, ({ r, feet, shadow }, column, gone, sunk, splash) => {
+    eachCrate(row, ({ r, feet, shadow, still, stage: { clock } }, column, gone, sunk, wet) => {
       const x = screenX(column);
       /** Its near edge at the foot, and how much of its front is out of the water. */
-      const near = feet + 16 - gone * ROW_DEPTH;
-      const front = 20 - 13 * sunk;
+      const near = feet + 16 - gone * ROW_DEPTH + (wet >= 0 && !still ? 1.5 * Math.sin(clock * 1.8 + column) : 0);
+      const front = 20 - 17 * sunk;
       if (trap.top) r.rect(x - 0.5 * CELL, near - 36, CELL, 40, specks.drop);
       else shadow(x, near - 14, 36, 34);
       r.rect(x - 17, near - front, 34, front, colorOf('O'));
       if (front > 10) r.rect(x - 13, near - front + 4, 26, front - 8, colorOf('y'));
       r.rect(x - 17, near - front - 32, 34, 32, colorOf('O'));
-      r.rect(x - 13, near - front - 28, 26, 24, colorOf('y'));
-      for (const [right, down, long, deep] of ARROW) r.rect(x + (right - long / 2) * 36, near - front - 15 + (down - deep / 2) * 36, long * 36, deep * 36, colorOf('n'));
-      if (splash >= 0) for (const [right, down, high] of DROPS) r.circle(x + right * CELL * (0.9 + splash * 0.5), near - 16 + down * 36 - 160 * high * splash * (1 - splash), 4 - 3 * splash, specks.drop);
+      r.rect(x - 13, near - front - 28, 26, 24, colorOf(wet < 0 ? 'y' : 'e'));
+      if (wet >= 0) for (const down of GAPS) r.rect(x - 13, near - front - 17 + down * 34, 26, 2, colorOf('b'));
+      else for (const [right, down, long, deep] of ARROW) r.rect(x + (right - long / 2) * 36, near - front - 15 + (down - deep / 2) * 36, long * 36, deep * 36, colorOf('n'));
+      const splash = wet / SPLASH;
+      if (splash >= 0 && splash < 1) for (const [right, down, high] of DROPS) r.circle(x + right * CELL * (0.9 + splash * 0.5), near - 16 + down * 36 - 160 * high * splash * (1 - splash), 4 - 3 * splash, specks.drop);
     });
   },
 };

@@ -9,7 +9,7 @@ import {
   carry, COLUMNS, createWorld, cycleOf, ensureRows, entryColumns, findCrossing, HOP_TIME, hopTarget, isCracking, isStruck, itemX, type Lane, logAt, type Meadow, parts, requestHop, type Row, stepWorld, toldRow, trapAhead, type World,
 } from './rules';
 import { createSounds } from './sounds';
-import { createStage } from './stage';
+import { createStage, HEIGHTS } from './stage';
 import { createView3D } from './view3d';
 import { landingAt, spotAt, tumbleAt } from './obstacles/midi';
 import { slabAt } from './obstacles/toits';
@@ -973,6 +973,47 @@ describe('the crates of the harbour', () => {
     expect(useless).toBeGreaterThan(5);
   });
 
+  it.each(PACES)('always give way when one stands behind them, and what closes the way in front or behind is a thing that one sees: %s', (pace) => {
+    const { course } = dataOf('port');
+    const seen = { pushed: 0, hidden: 0, over: 0, closed: 0, found: 0 };
+    for (let seed = 1; seed <= 25; seed++) {
+      const world = createWorld(createRandom(seed), pace, course);
+      ensureRows(world, 260);
+      for (let at = 1; at < 258; at++) {
+        const row = world.rows[at];
+        if (row.kind !== 'path' || row.trap?.kind !== 'crates') continue;
+        const [before, after] = [world.rows[at - 1], world.rows[at + 2]];
+        for (const { column } of row.trap.cells) {
+          const where = `seed ${seed}, row ${at}, column ${column}`;
+          const stand = (index: number) => {
+            Object.assign(world, { end: null, flight: null, giant: null });
+            Object.assign(world.hog, { row: index, x: column, hop: null, bump: null, next: null });
+          };
+          // Nobody can stand behind it: a thing as large as a cell is there, and one goes to another crate.
+          if (before.kind === 'meadow' && before.blocks[column]) { seen.hidden++; continue; }
+          // A spring would throw the hero over it.
+          if (before.kind === 'meadow') expect(before.spring, where).toBe(-1);
+          stand(at - 1);
+          expect(requestHop(world, 'up'), where).toBe('pushed');
+          seen.pushed++;
+          expect((world.rows[at + 1] as Lane).items.some((item) => item.at === column + 3), where).toBe(true);
+          if (after.kind !== 'meadow') continue;
+          world.time += 2;
+          stand(at + 1);
+          // From the crate: a thing to find never closes the way, only what stands there does.
+          const answer = requestHop(world, 'up');
+          expect(answer, where).toBe(after.blocks[column] ? 'blocked' : 'started');
+          if (answer === 'blocked') { seen.closed++; continue; }
+          seen.over++;
+          if (column === after.lantern || column === after.gift?.column || column === after.spring) seen.found++;
+          run(world, HOP_TIME + 2 * STEP);
+          expect(world.end, where).toBeNull();
+        }
+      }
+    }
+    for (const count of Object.values(seen)) expect(count, JSON.stringify(seen)).toBeGreaterThan(0);
+  });
+
   it('show their run-up, their fall and their way, in both views, and no motion when it is reduced', () => {
     const data = dataOf('port');
     const world = standing(2);
@@ -996,6 +1037,8 @@ describe('the crates of the harbour', () => {
     world.time = 10;
     const first = crate();
     expect(first.up).toBeCloseTo(1, 3);
+    const boxes = createRecordingRenderer3D(meta.view).record({ render3d: solid.draw } as unknown as GameInstance).shapes('box');
+    expect(boxes.filter(({ position, size }) => Math.abs(position[0] - 2) < 0.35 && Math.abs(position[2] + 1) < 0.45 && Math.abs(size[1] - 0.014) < 0.0005).length).toBe(4);
     requestHop(world, 'up');
     const way: ReturnType<typeof crate>[] = [];
     for (let i = 0; i < 60; i++) { run(world, STEP); stage.update(STEP); way.push(crate()); }
@@ -1007,6 +1050,25 @@ describe('the crates of the harbour', () => {
     expect(way.at(-1)!.up).toBeCloseTo(2, 3);
     expect(way.at(-1)!.high).toBeLessThan(first.high - 0.3);
     expect(way.at(-1)!.flat).toBeLessThan(first.flat - 20);
+    // An arrow on the quay, planks on the water: it says "push", then "walk here". Its top is then lower than the quay, and the hero stands on it.
+    const over = (row: number, still = false) => {
+      stage.look(still);
+      const shapes = createRecordingRenderer3D({ ...meta.view, reducedMotion: still }).record({ render3d: solid.draw } as unknown as GameInstance).shapes('box')
+        .filter(({ position, size }) => Math.abs(position[0] - 2) < 0.35 && Math.abs(position[2] + row) < 0.45 && size[1] < 0.02 && size[0] < 0.8);
+      /** By how thick they are: the four parts of the arrow, the three gaps between the planks. */
+      const thick = (metres: number) => shapes.filter(({ size }) => Math.abs(size[1] - metres) < 0.0005).length;
+      return { arrow: thick(0.014), gaps: thick(0.008), high: Math.max(...shapes.map(({ position }) => position[1])), all: JSON.stringify(shapes) };
+    };
+    const raft = over(2);
+    expect(raft).toMatchObject({ arrow: 0, gaps: 3 });
+    expect(raft.high).toBeLessThan(HEIGHTS.path);
+    expect(raft.high).toBeGreaterThan(0.03);
+    const rocks = (still: boolean) => new Set(Array.from({ length: 8 }, () => { stage.update(0.3); return over(2, still).all; })).size;
+    expect([rocks(false), rocks(true)]).toEqual([8, 1]);
+    world.hog.row = 2;
+    stage.look(false);
+    expect(Math.abs(stage.place.ground - raft.high)).toBeLessThan(0.03);
+    world.hog.row = 0;
     // Without motion, it is on the quay, then on the water, and nowhere else.
     expect(new Set([0.02, 0.2, 0.4, 0.5, 1].map((time) => { world.time = 10 + time; return JSON.stringify(crate(true)); })).size).toBe(2);
   });

@@ -18,8 +18,8 @@ export function createSounds(play: GameContext['sound'], world: World): () => vo
     else if (tally.lanterns > lanterns) play?.('pickup');
     // One click for each quarter of a turnstile.
     else if (tally.turns > turns) play?.('crank');
-    // A crate slides off the quay.
-    else if (tally.pushes > pushes) play?.('move');
+    // A crate slides off the quay: wood that rubs, and the splash comes when it falls.
+    else if (tally.pushes > pushes) play?.('creak');
     // The ice cracks under the feet: the round goes on, but not here for long.
     else if (tally.cracks > cracks) play?.('warn');
     // Then the block falls into the water, or the crate.
