@@ -247,7 +247,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             </>
           )}
         >
-          {Showcase ? <Showcase module={module} options={options} choose={form.choose} /> : (
+          {Showcase ? <Showcase module={module} age={chosenAge.peek() ?? '3-6'} options={options} choose={form.choose} /> : (
             <>
               <LevelChoice characters={charactersOf(meta)} plan={plan} {...choose(plan.level)} />
               {plan.row && <Chips option={plan.row} {...choose(plan.row)} hideLegend />}

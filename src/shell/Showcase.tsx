@@ -1,10 +1,10 @@
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import type { Age } from '../core/ages';
 import type { GameModule, GameOption } from '../core/contract';
 import { optionApplies } from '../core/options';
 import { GLRenderer } from '../gl/renderer';
 import { readTheme } from '../gl/theme';
 import { TurntableRig } from '../gl3d/turntable';
-import { chosenAge } from './catalogue/age';
 import { dark } from './colorMode';
 import { FlatCanvas } from './FlatCanvas';
 import { failed3D } from './openView';
@@ -16,18 +16,19 @@ export { FlatCanvas };
 
 interface Props {
   module: GameModule;
+  age: Age;
   options: Readonly<Record<string, string>>;
   choose(id: string, value: string): void;
 }
 
 /** One native radio per picture. The page owns both the form and the single submit button. */
-export function Showcase({ module, options, choose }: Props) {
+export function Showcase({ module, age, options, choose }: Props) {
   const spec = module.meta.showcase!;
   const view = useMemo(() => module.createShowcase!(), [module]);
   const rig = useMemo(() => new TurntableRig(spec), [spec]);
   const all = module.meta.options!;
   const item = all.find((o) => o.id === spec.option)!;
-  const selected = view.describe(options, chosenAge.value ?? '3-6').value;
+  const selected = view.describe(options, age).value;
   const index = item.choices.findIndex((c) => c.value === selected);
   const next = (step: number) => item.choices[(index + step + item.choices.length) % item.choices.length];
   const change = (step: number) => choose(item.id, next(step).value);

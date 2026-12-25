@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
+import { signal } from '@preact/signals';
 import type { GameMeta } from '../core/contract';
 import { resolveOptions } from '../core/options';
+import { createSession } from '../core/session';
 import { createStartForm } from './startForm';
 
 const row = (id: string, ...values: string[]) => ({
@@ -32,4 +34,25 @@ it('separates the age default, the visit and a kept position', () => {
   expect(next.options.value).toEqual({ piece: 'two', level: 'one', ink: 'yellow' });
   next.choose('piece', 'one');
   expect(resolveOptions(meta, next.ofKept(old)).piece).toBe('two');
+});
+
+it('resumes a position with the old choice and the new paint default, even after a different selection', () => {
+  const kept = { piece: 'old', level: 'one' };
+  const form = createStartForm(meta, '7-10', kept);
+  form.choose('piece', 'one');
+  let received: unknown;
+  const session = createSession({
+    meta,
+    create({ options, prepared }) {
+      received = { options, prepared };
+      return {
+        score: signal(null), status: signal(''), outcome: signal(null), saves: signal(prepared ?? ''),
+        update() {}, input() {}, render() {}, dispose() {},
+      };
+    },
+  }, { seed: () => 1 });
+  session.start(form.ofKept(kept), 'step 7');
+  expect(session.state.value.phase).toBe('playing');
+  expect(received).toEqual({ options: { piece: 'two', level: 'one', ink: 'yellow' }, prepared: 'step 7' });
+  session.stop();
 });
