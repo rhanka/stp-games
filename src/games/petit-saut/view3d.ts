@@ -234,6 +234,8 @@ export interface View3D {
   /** Moves the camera, once per step of the rules and after the stage. */
   follow(dt: number): void;
   draw(r3: Renderer3D): void;
+  /** Triangles of a row, as the view counts them when it shares its budget out. For the tests. */
+  weigh(index: number, level: 0 | 1 | 2): number;
   /** Texts and buttons over the scene. */
   drawOver(r: Renderer, pressed: Direction | null): void;
   /** Takes another hero, before the first hop. */
@@ -544,14 +546,15 @@ export function createView3D(world: World, init: ViewInit): View3D {
       return sum;
     }
     const own = row.trap && models.traps[row.trap.kind];
-    if (row.trap) {
+    // The ice draws all its blocks itself, 13 boxes for each thin one, which can all crack at the same time, and 4 for a thick one.
+    const icy = row.trap?.kind === 'cracks';
+    if (icy) sum += 12 * (13 * row.items.length - 9 * row.trap!.cells.length);
+    else if (row.trap) {
       // What gl3d/hazards.ts draws is counted at its most.
       sum += 14 * 12 * Math.max(1, row.trap.cells.length / 2) + (own?.weights[level] ?? 0) * (row.trap.kind === 'sheets' ? 3 : row.trap.cells.length);
-      // Every thin block can crack at the same time, with all its lines and splinters.
-      if (row.trap.kind === 'cracks') sum = 12 * 13 * row.items.length;
       if (row.trap.kind === 'gates' || (isWalled(row.trap) && row.trap.cells.length > 0)) sum += (models.wall?.weights[level] ?? 0) * COLUMNS;
     }
-    for (let i = 0; i < row.items.length; i++) {
+    for (let i = 0; i < row.items.length && !icy; i++) {
       const { size, cargo, dive } = row.items[i];
       const built = !cargo && own && row.trap?.kind !== 'leaps' ? own : cargo ? models.carts.get(cartKey(size, cargo, row.belt)) : models.floats.get(floatKey(size, dive !== null));
       if (built) sum += built.weights[level] * (filled() && row.trap?.kind === 'bridges' ? 1.6 : 0.8); // a bridge has two leaves
@@ -1135,6 +1138,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   } as Solid;
 
   return {
+    weigh,
     fit(next) {
       layout = next;
       sight = next.wide ? wideSight(next.width, next.height, rowsIn(base).ahead, cubes ? SIDES + 10 : SIDES, base.fov) : full ? NEAR.sight : base;
