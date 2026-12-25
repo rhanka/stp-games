@@ -7,12 +7,13 @@
 import { hex, mix, withAlpha } from '../../gl/color';
 import { drawButton, drawUndo, faceOf, inkOf } from '../../gl/ivory';
 import { readable } from '../../gl/readable';
-import type { CircleOptions, Color, Rect, RectOptions, Renderer, TextOptions } from '../../gl/types';
+import type { Rect } from '../../core/contract';
+import type { CircleOptions, Color, RectOptions, Renderer, TextOptions } from '../../gl/types';
 import { type Card, rankOf, suitOf } from '../../patience/cards';
 import { rankLabel } from '../../patience/names';
 import {
   drawBackPrint, drawBelt, drawFigure, drawFrame, drawLinen, drawPaper, drawPip,
-  inkOf as cardInkOf, PICTURE, pipsOf, type Print,
+  inkOf as cardInkOf, type Pen, PICTURE, pipsOf,
 } from '../../patience/realFaces';
 import { SALON } from '../../patience/salon';
 import type { ButtonId, Layout } from './layout';
@@ -187,7 +188,7 @@ let penCy = 0;
 let penSx = 1;
 let penSy = 1;
 let penS = 1;
-const sharedPen: Pick<Print<null>, 'circle' | 'rect' | 'line' | 'poly' | 'word' | 'measure'> & { readonly theme: null } = {
+const sharedPen: Pen & { readonly theme: null } = {
   theme: null,
   circle(x, y, radius, color, options) {
     if (options?.stroke) {

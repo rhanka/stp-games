@@ -513,7 +513,7 @@ export const cinqFoisCinq: GameModule = {
   cover: {
     box,
     seed: 7,
-    area: { x: 0, y: 0, size: 360 },
+    area: { x: 0, y: 76, size: 336 },
     play({ tap, wait }) {
       const l = layoutOf(VIEW, 1);
       tap(l.squares[0].x + l.squares[0].width / 2, l.squares[0].y + l.squares[0].height / 2);

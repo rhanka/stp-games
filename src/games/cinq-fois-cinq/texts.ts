@@ -182,7 +182,7 @@ export const en: typeof fr = {
   won: (score, target) => `Target reached: ${score} out of ${target}!`,
   finished: (score, target) => `Round finished: ${score} points (target ${target}).`,
   summaryTitle: 'Ten-line summary',
-  totalLabel: 'Total',
+  totalLabel: 'Score',
   targetShort: 'Target',
   buttons: { undo: 'Undo', hint: 'Hint' },
   kept: (f, m, d) => {

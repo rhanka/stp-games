@@ -119,7 +119,7 @@ describe('Cinq fois cinq scoring rules', () => {
     const game = cinqFoisCinq.create(createTestContext({ seed: 5, meta: cinqFoisCinq.meta, options: { vue: '2d', niveau: 'facile' } }));
     press(game, 'right');
     press(game, 'primary');
-    expect(game.saves.value.length).toBeGreaterThan(0);
+    expect(game.saves!.value.length).toBeGreaterThan(0);
   });
 });
 

@@ -159,7 +159,6 @@ export function createView3D(id: string): View3D {
   const prevPoses: CardPose[] = [createPose(), createPose(), createPose()];
   const packPose = createPose({ turn: Math.PI });
   const packBasePose = createPose({ turn: Math.PI });
-  const markPose = createPose();
   const startPose = createPose();
 
   const toWorldX = (lx: number) => (lx - viewW / 2) * worldScale;

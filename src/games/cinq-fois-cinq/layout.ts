@@ -46,7 +46,7 @@ const FLAT_RIGHT_TOP_CSS = 160;
 const FLAT_LEFT_TOP_CSS = 180;
 
 export function layoutOf(
-  shape: Pick<GameShape, 'width' | 'height' | 'wide'> & Partial<Pick<GameShape, 'over'>>,
+  shape: Pick<GameShape, 'width' | 'height'> & Partial<Pick<GameShape, 'wide' | 'over'>>,
   pixels = 1,
 ): Layout {
   const { width, height, wide } = shape;
