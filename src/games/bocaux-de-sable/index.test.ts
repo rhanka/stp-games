@@ -83,3 +83,15 @@ it('holds the hiss for longer when more sand falls', () => {
   expect(heard()).toBeGreaterThan(0);
   expect(heard('teach')).toBeGreaterThan(heard());
 });
+
+it('only searches on request and proves a dead end even with moves left', () => {
+  const round = open('3d', { part: ['dde/ffe/ghhh/h/aaab'], prepared: '0/0/0/23' });
+  const initial = round.status.value;
+  advance(round, 3);
+  expect(round.status.value).toBe(initial);
+  tap(round, ...middle(upright.buttons.hint));
+  advance(round, 1);
+  expect(round.status.value).toBe(texts.lost);
+  press(round, 'secondary');
+  expect(round.saves?.value).toBe('0/0/0/');
+});

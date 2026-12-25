@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { boundaries, capacity, key, moves, pour, quantity, read, solve, visible, won } from './rules';
+import { boundaries, capacity, HINT_LIMIT, key, moves, pour, quantity, read, solve, visible, won } from './rules';
 import beach from './parts/plage';
 import tall from './parts/hauts';
 import neck from './parts/cols';
@@ -47,7 +47,7 @@ it('proves every level, in order within each chapter', () => {
       seen.add(key(state));
       expect(state.jars.filter(jar => !jar)).toHaveLength(2);
       expect(boundaries(state)).toBeGreaterThanOrEqual(new Set(state.jars.join('').toLowerCase()).size);
-      const path = solve(state)!;
+      const path = solve(state, HINT_LIMIT)!;
       expect(path.length).toBeGreaterThanOrEqual(least);
       least = path.length;
       for (const move of path) {

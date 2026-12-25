@@ -1,5 +1,5 @@
 import { createRandom, shuffled } from '../../core/random.ts';
-import { boundaries, key, read, solve } from './rules.ts';
+import { boundaries, HINT_LIMIT, key, read, solve } from './rules.ts';
 
 const lessons = [
   'aabb/bcca/ccab', 'aaab/bbac/cccb', 'aabc/bbca/ccab', 'abbb/bcaa/ccca',
@@ -31,7 +31,7 @@ export function make(seed = 2406) {
         const level = (tall ? '+' : '') + jars.join('/') + '//' + (neck ? '*' : '');
         const state = read(level);
         if (known.has(key(state)) || boundaries(state) < Math.max(4, jars.length)) continue;
-        const answer = solve(state, 450);
+        const answer = solve(state, HINT_LIMIT);
         if (!answer || answer.length > 40 || (!i && part < 4 && answer.length > 6)) continue;
         known.add(key(state));
         levels.push(level);

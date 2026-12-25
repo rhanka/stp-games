@@ -29,12 +29,10 @@ function create(ctx: GameContext): GameInstance {
   const saves = signal('');
   const status = signal(texts.start[part]);
   const written = signal(false);
-  const hint = signal('');
   const chapter = signal({ name: shared.level, count: '' });
   const say = (line: string, shown = false) => {
     status.value = line;
     written.value = shown;
-    hint.value = '';
   };
 
   let level = levels.length === 1 ? 0 : Math.max(0, completed().indexOf('0'));
@@ -50,7 +48,6 @@ function create(ctx: GameContext): GameInstance {
   let pending: ReturnType<typeof search> | undefined;
   let path: Move[] | undefined;
   let guide: Move | undefined;
-  let waiting = false;
   let log = '';
 
   const save = () => {
@@ -59,21 +56,18 @@ function create(ctx: GameContext): GameInstance {
   function stuck(line: string) {
     blocked = true;
     pending = undefined;
-    waiting = false;
     say(line);
-    hint.value = shared.stuck;
   }
   function changed() {
     save();
     picked = -1;
     guide = undefined;
-    waiting = blocked = false;
+    blocked = false;
     pending = undefined;
     elapsed = 0;
     say(shared.counted(texts.count, history.length), true);
     if (won(state)) return;
     if (!moves(state).length) stuck(texts.stuck);
-    else if (!path?.length) pending = search(state);
   }
 
   function append(move: Move, animate: boolean) {
@@ -147,11 +141,10 @@ function create(ctx: GameContext): GameInstance {
     if (blocked) return stuck(texts.lost);
     if (guide) return play(guide.from, guide.to);
     if (!path?.length) {
-      waiting = true;
+      pending ??= search(state);
       say(shared.searching);
       return;
     }
-    waiting = false;
     picked = -1;
     guide = path[0];
     say(texts.guide(guide.from + 1, guide.to + 1));
@@ -257,14 +250,15 @@ function create(ctx: GameContext): GameInstance {
     if (outcome.value || page >= 0) return;
     const job = pending;
     if (job) {
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < 6; i++) {
         const step = job.next();
         if (!step.done) continue;
         pending = undefined;
-        if (!step.value) stuck(texts.lost);
+        if (step.value === undefined) say(texts.unknown);
+        else if (step.value === null) stuck(texts.lost);
         else {
           path = step.value;
-          if (waiting) suggest();
+          suggest();
         }
         break;
       }
@@ -296,7 +290,7 @@ function create(ctx: GameContext): GameInstance {
 
   const picture = () => ({ state, plan: p, flight: queue[0] });
   return {
-    score: signal(null), chapter, status, written, hint, saves, progress, outcome, input, update,
+    score: signal(null), chapter, status, written, saves, progress, outcome, input, update,
     fit(shape) {
       held = hover = -1;
       p = plan(layoutOf(shape), state.jars.length);

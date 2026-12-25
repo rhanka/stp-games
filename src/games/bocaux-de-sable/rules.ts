@@ -65,10 +65,12 @@ export function key(s: State): string {
 
 interface Node { state: State; cost: number; parent?: Node; move?: Move }
 
+export const HINT_LIMIT = 450;
+
 /** A* in buckets of equal lower bound. Prefer the last child at equal cost,
  * so a long chain of pours that each remove a boundary is cheap to follow.
  * Each yield lets the round spread a hint over several frames. */
-export function* search(state: State): Generator<void, Move[] | null> {
+export function* search(state: State, limit = HINT_LIMIT): Generator<void, Move[] | null | undefined> {
   const queue: Node[][] = [];
   let bound = boundaries(state);
   queue[bound] = [{ state, cost: 0 }];
@@ -87,6 +89,7 @@ export function* search(state: State): Generator<void, Move[] | null> {
       }
       return path.reverse();
     }
+    if (limit-- <= 0) return undefined;
     yield;
     const cost = node.cost + 1;
     for (const move of moves(node.state)) {
@@ -101,10 +104,9 @@ export function* search(state: State): Generator<void, Move[] | null> {
 }
 
 export function solve(state: State, limit = 10000) {
-  const pending = search(state);
-  for (let i = 0; i <= limit; i++) {
+  const pending = search(state, limit);
+  for (;;) {
     const step = pending.next();
     if (step.done) return step.value;
   }
-  return undefined;
 }
