@@ -62,10 +62,27 @@ for (const locale of ['fr-FR', 'en-US']) {
       await expect(page.locator('.g-to-come')).toHaveCount(0); // with all the cards
       await page.evaluate(() => document.fonts.ready.then(() => {}));
       const ages = page.locator('.g-age input');
-      for (let index = 0; index < 5; index++) {
+      const count = await ages.count();
+      expect(count).toBeGreaterThan(1);
+      for (let index = 0; index < count; index++) {
         await ages.nth(index).evaluate((input: HTMLInputElement) => input.click());
         await page.evaluate(() => scrollTo(0, 0));
         await expect(page.locator('.g-niche').first().locator('a.card').first()).toBeInViewport({ ratio: 1 });
+      }
+    });
+
+    test('does not scroll sideways with a text twice as large', async ({ page }) => {
+      await page.goto('./');
+      await expect(page.locator('.g-to-come')).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready.then(() => {}));
+      await page.locator('html').evaluate((html) => html.style.setProperty('font-size', '32px'));
+      await expect(page.locator('.g-quick .g-chip')).toHaveCount(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+      for (const button of await page.locator('.g-quick .g-chip').all()) {
+        const { x, width, height } = (await button.boundingBox())!;
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x + width).toBeLessThanOrEqual(360);
+        expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
       }
     });
   });

@@ -136,7 +136,11 @@ body:has(.page) {
 .g-quick .g-chip {
   flex: 1 1 auto;
   gap: .375rem;
+  min-width: 0;
+  max-width: 100%;
   padding-inline: .5rem;
+  overflow-wrap: anywhere; /* with the text of the browser at twice its size, the words take two lines */
+  white-space: normal;
 }
 
 .g-last .cover {
@@ -739,7 +743,7 @@ body:has(.page) {
   }
 
   .g-quick .g-chip {
-    flex: none;
+    flex: 0 1 auto;
     gap: .5rem;
     padding-inline: .75rem;
   }
