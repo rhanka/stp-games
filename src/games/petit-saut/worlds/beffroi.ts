@@ -160,7 +160,7 @@ const bird: Prop = cubed([0.7, 0.4, 0], [
     .......`],
 ]);
 
-export const beffroi: Omit<WorldData, 'id'> = {
+export const beffroi: Omit<PlayWorld, 'id' | 'creature'> = {
   course: { traps: ['cogs', 'pendulums', 'cuckoos'] },
   texts: {
     fr: {
