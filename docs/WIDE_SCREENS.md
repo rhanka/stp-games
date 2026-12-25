@@ -205,6 +205,11 @@ Le code des coquillages, Les bassins, Les toits en vue, Tableau caché and Un ch
 - **More than two brushes**: three in a row, up to seven. The seventh stands beside the hint, and the arrow that takes a move back is then without its word.
 - **Fair play**: nothing moves by itself, and nothing comes.
 
+### Les rubans
+
+The wooden board uses the full height between the controls of `src/grids/layout.ts`. The tally and reset take the places of the two brushes. On a phone held sideways they sit above Undo, Hint and Path at the left.
+Both views map each stroke back to the same grid. The player can turn the board with two fingers. Nothing moves on its own during play.
+
 ### Quart de tour
 
 | Share of the stage, in percent | 1280 x 800 | 1280 x 720 | 1024 x 768 |

@@ -54,6 +54,7 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | Les bassins | 7 and up | Facile, Moyen, Difficile | Counting and deduction, on 5 × 5 to 7 × 7 | |
 | Les bulles du lagon | 7-10 | Facile | Angles, many rules, no time limit | 11-14: "Difficile" is hard enough. Other characters |
 | Les caisses au quai | 7 and up | The first levels | Two crates at first, answers of 37 pushes at the end | |
+| Les rubans | 6 and up | 5 × 5 | Match two signs and draw a path. Larger boards need more planning to leave room for the other ribbons. | |
 | Les toits en vue | 7 and up | Facile, Moyen, Difficile | Taking the place of somebody else, on 4 × 4 at first | |
 | La nuit des huit bras | 7 and up | Brise, Grand vent, Tempête | One rule at a time on the first screen, a sign before each danger, a tone of storm and not of nursery. A robot with a reaction of 0.4 s finishes the first screen at "Brise" (computed, no child seen) | |
 | Paires | 3-10 | 12 cartes, 16 cartes | Memory, one word on each card | 11-14: more cards, cards that look alike |
