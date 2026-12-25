@@ -27,7 +27,7 @@ function shapes({ parts }: World): ((r: Renderer3D, view: TableView) => void)[] 
     w.use('brass', brass);
     w.lathe(0, 0.7, 0, [[0.63, 0], [0.63, 0.06], [0.5, 0.06]], 24);
   });
-  return parts.filter(({ id, kind, def }) => kind !== 'sling' && kind !== 'lane' && kind !== 'wall' && !def.floor).map(({ id, kind, def }) => {
+  return parts.filter(({ kind, def }) => kind !== 'sling' && kind !== 'lane' && kind !== 'wall' && !def.floor).map(({ id, kind, def }) => {
     const [a, b] = def.p ?? [def.at ?? [0, 0], def.at ?? [0, 0]];
     const [x, z] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     if (kind === 'bumper') return (r, view) => {
