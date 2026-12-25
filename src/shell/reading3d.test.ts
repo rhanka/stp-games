@@ -61,6 +61,8 @@ const ROOMS = {
   workshop: ['grand-ressort'],
   /** A tower in a storm, at night: src/games/nuit-des-huit-bras/storm.test.ts measures what is read on its grounds. */
   storm: ['nuit-des-huit-bras'],
+  /** The spring uses the same signs on both views, measured in echo/view3d.test.ts. */
+  spring: ['echo'],
 };
 const boards = inRoom.filter(({ meta }) => ROOMS.boards.includes(meta.id));
 
