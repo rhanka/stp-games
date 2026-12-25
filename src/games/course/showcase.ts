@@ -9,7 +9,7 @@ export const showcase: ShowcaseSpec = {
   option: 'pilote',
   paintOption: 'couleur',
   rows: ['circuit', 'niveau'],
-  defaults: { '7-10': { niveau: 'moyen' } },
+  defaults: { '7-10': { niveau: 'moyen' }, '11-14': { niveau: 'moyen' }, '15': { niveau: 'moyen' } },
 };
 
 function portrait(r: Renderer, id: ShapeId, colors: Finish, angle: number, x: number, y: number, size: number) {

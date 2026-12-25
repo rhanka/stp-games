@@ -64,3 +64,10 @@ it('paints the shapes, colour marks and tracks as different pictures', () => {
     expect(pictures.size).toBe(choices.length);
   }
 });
+
+it('starts with one star before seven or without an age and two from seven', () => {
+  for (const age of [undefined, '3-6', '7-10', '11-14', '15'] as const) {
+    const defaults = age && game.meta.showcase!.defaults?.[age];
+    expect(resolveOptions(game.meta, defaults ?? {}, age).niveau).toBe(!age || age === '3-6' ? 'facile' : 'moyen');
+  }
+});
