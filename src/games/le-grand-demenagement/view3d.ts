@@ -42,7 +42,7 @@ function still(r3: Renderer3D, { columns, rows }: BoardSize): void {
   const [side, back] = [columns / 2, rows / 2];
   const planks = r3.theme.dark ? C.plankDark : C.plank;
   // Warm oak floor planks across the whole stage.
-  for (let i = -9; i <= 9; i++) {
+  for (let i = -9; i <= 13; i++) {
     r3.material('wood', i * 3);
     r3.box(0, FLOOR - 0.12, i * 1.15, 42, 0.24, 1.12, mix(planks[Math.abs(i) % 2], C.seam, 0.08), 0.02);
   }
