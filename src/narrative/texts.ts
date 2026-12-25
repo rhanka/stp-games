@@ -193,7 +193,11 @@ export function textsOf(scenario: Scenario): { key: string; text: Text }[] {
     Object.entries(scene.closed ?? {}).forEach(([door, text]) => add(`${scene.id}.closed.${door}`, text));
     scene.steps?.forEach(step);
   }
-  const { rest, clock, moves } = scenario.play ?? {};
+  const { rest, clock, moves, benches } = scenario.play ?? {};
+  for (const thing of Object.values(benches ?? {}).flat()) {
+    add(`${thing.id}.name`, thing.name);
+    thing.faces.forEach((face, at) => all(`${thing.id}.face.${at}.text`, face));
+  }
   add('play.rest', rest?.text);
   add('play.end.inTime', clock?.end?.inTime);
   add('play.end.over', clock?.end?.over);
