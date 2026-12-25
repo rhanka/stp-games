@@ -178,35 +178,42 @@ describe.each(NAMES)('%s', (name) => {
     expect(wrong).toEqual([]);
   });
 
-  it('keeps the size of the shadow when the ball leaves its rail', () => {
+  it('keeps the size of the shadow when the ball leaves its rail, and brings it down no further than the ball falls', () => {
     const { sim, view, put, look, discs } = start(name);
     let left = 0;
-    /** How wide: where it touches, then along the light. */
-    const wide = (seconds: number) => {
+    /** Of a ball that is shown at this place: the shadow where it touches, then the one along the light. */
+    const under = (seconds: number, x: number, z: number) => {
       view.between(seconds);
       look();
-      const [{ x, z }] = sim.balls;
-      return [false, true].map((away) => Math.max(0, ...shadowsOf(discs()).filter(({ place }) => (Math.hypot(place[0] - x, place[2] - z) > 0.02) === away).map(({ radius }) => radius)));
+      return [false, true].map((away) => shadowsOf(discs()).filter(({ place }) => (Math.hypot(place[0] - x, place[2] - z) > 0.02) === away));
     };
+    const wide = (shadows: { radius: number }[]) => Math.max(0, ...shadows.map(({ radius }) => radius));
     for (const rail of sim.world.rails) {
       if (rail.to || rail.fork) continue;
       put(rail, rail.len - 0.6);
       const [ball] = sim.balls;
       Object.assign(ball, { v: 6, wait: rail.ride - 5 * STEP });
-      let last: number[] = [];
+      let last = { x: ball.x, y: ball.y, z: ball.z };
+      let before = under(STEP, last.x, last.z);
       for (let i = 0; i < 60 && ball.rail; i++) {
-        last = wide(STEP);
+        last = { x: ball.x, y: ball.y, z: ball.z };
+        before = under(STEP, last.x, last.z);
         view.before();
         sim.step();
       }
       expect(ball.rail, rail.part.id).toBeNull();
-      // The first picture after it shows the ball at the same place still. Its place in the rules is already further.
-      view.between(0);
-      look();
-      const now = shadowsOf(discs()).map(({ radius }) => radius);
-      // The one along the light is the second that is drawn.
-      expect(Math.abs(now[0] - last[0]), `${rail.part.id}, where it touches`).toBeLessThan(0.2);
-      expect(Math.abs((now[1] ?? 0) - last[1]), `${rail.part.id}, along the light`).toBeLessThan(0.2);
+      // The rules put it on the floor in that very step, from as high as the rail ends: 0.4 for the train. A ball without a rail has no height.
+      expect(ball.y, rail.part.id).toBe(0);
+      // The first picture after it still shows it at its last place.
+      const after = under(0, last.x, last.z);
+      after.forEach((shadows, i) => {
+        expect(Math.abs(wide(shadows) - wide(before[i])), `${rail.part.id}, ${i ? 'along the light' : 'where it touches'}`).toBeLessThan(0.2);
+        for (const { place: [, high] } of shadows) {
+          expect(high, rail.part.id).toBeLessThan(0.06);
+          for (const { place: [, from] } of before[i]) expect(from - high, rail.part.id).toBeLessThan(last.y + 0.03);
+        }
+      });
+      expect(after[0], rail.part.id).toHaveLength(1);
       view.between(STEP);
       left++;
     }
