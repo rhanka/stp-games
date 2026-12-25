@@ -15,7 +15,6 @@ export const LEVELS: Readonly<Record<LevelId, LevelConfig>> = {
   moyen: { code: 'm', size: 7, motif: 'comet', minWalls: 10, maxWalls: 13, maxClueRatio: 0.72 },
   difficile: { code: 'd', size: 8, motif: 'fig', minWalls: 13, maxWalls: 16, maxClueRatio: 0.56 },
 };
-const CODE_TO_LEVEL: Readonly<Record<string, LevelId>> = { f: 'facile', m: 'moyen', d: 'difficile' };
 const DIRS4: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 export interface BoardMeta {
@@ -38,12 +37,16 @@ export type HintReason =
   | { readonly kind: 'wall-exact'; readonly clue: number; readonly open: number };
 export interface Hint { readonly cell: number; readonly mark: CellMark; readonly reason: HintReason }
 export interface SolveResult { readonly count: number; readonly aborted: boolean; readonly solution: CellMark[] | null }
+export const MAX_UNDO_GROUPS = 64;
+export const MAX_UNDO_EDITS = 256;
+export interface SavedEdit { readonly cell: number; readonly prev: CellMark }
 export interface SavedRound {
   readonly level: LevelId;
   readonly seed: number;
   readonly elapsedMs: number;
   readonly hintsUsed: number;
   readonly marks: CellMark[];
+  readonly history: SavedEdit[][];
 }
 export type BestTimes = Partial<Record<LevelId, number>>;
 
@@ -457,14 +460,24 @@ export function sampleMotif(motif: MotifId, x: number, y: number): number {
 
 export function encodeSave(s: SavedRound): string {
   const raw = s.marks.map(String).join('');
-  return ['1', LEVELS[s.level].code, s.seed.toString(36), Math.max(0, Math.round(s.elapsedMs)).toString(36), String(s.hintsUsed), raw].join('|');
+  const kept: SavedEdit[][] = [];
+  let total = 0;
+  for (let i = s.history.length - 1; i >= 0 && kept.length < MAX_UNDO_GROUPS; i--) {
+    const g = s.history[i];
+    if (!g.length || total + g.length > MAX_UNDO_EDITS) break;
+    kept.push(g);
+    total += g.length;
+  }
+  kept.reverse();
+  const hist = kept.map((g) => g.map((e) => `${e.cell}:${e.prev}`).join(',')).join(';');
+  return ['1', LEVELS[s.level].code, s.seed.toString(36), Math.max(0, Math.round(s.elapsedMs)).toString(36), String(s.hintsUsed), raw, hist].join('|');
 }
 
 export function decodeSave(text: string | undefined): { saved: SavedRound; board: Board } | null {
   if (!text) return null;
   const parts = text.split('|');
-  if (parts.length !== 6 || parts[0] !== '1') return null;
-  const level = CODE_TO_LEVEL[parts[1]];
+  if (parts.length !== 7 || parts[0] !== '1') return null;
+  const level: LevelId | null = parts[1] === 'f' ? 'facile' : parts[1] === 'm' ? 'moyen' : parts[1] === 'd' ? 'difficile' : null;
   if (!level || !/^[0-9a-z]+$/.test(parts[2]) || !/^[0-9a-z]+$/.test(parts[3]) || !/^\d+$/.test(parts[4])) return null;
   const seed = parseInt(parts[2], 36), elapsedMs = parseInt(parts[3], 36), hintsUsed = Number(parts[4]);
   if (!Number.isSafeInteger(seed) || seed < 1 || seed > 0xffffffff || !Number.isSafeInteger(elapsedMs) || hintsUsed > 999) return null;
@@ -478,7 +491,26 @@ export function decodeSave(text: string | undefined): { saved: SavedRound; board
     if (ch !== '0' && ch !== '1' && ch !== '2') return null;
     marks.push(Number(ch) as CellMark);
   }
-  return { saved: { level, seed, elapsedMs, hintsUsed, marks }, board };
+  const history: SavedEdit[][] = [];
+  if (parts[6] !== '') {
+    const groups = parts[6].split(';');
+    if (groups.length > MAX_UNDO_GROUPS) return null;
+    let total = 0;
+    for (const grp of groups) {
+      if (!grp) return null;
+      const edits: SavedEdit[] = [];
+      for (const tok of grp.split(',')) {
+        const m = /^(\d{1,2}):([012])$/.exec(tok);
+        if (!m) return null;
+        const cell = Number(m[1]), prev = Number(m[2]) as CellMark;
+        if (cell >= board.size * board.size || board.walls[cell]) return null;
+        if (++total > MAX_UNDO_EDITS) return null;
+        edits.push({ cell, prev });
+      }
+      history.push(edits);
+    }
+  }
+  return { saved: { level, seed, elapsedMs, hintsUsed, marks, history }, board };
 }
 
 export function decodeProgress(text: string | undefined): BestTimes {

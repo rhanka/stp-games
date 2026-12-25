@@ -4,7 +4,7 @@ import {
 } from '../../core/testing';
 import type { Renderer } from '../../gl/types';
 import game from './index';
-import { layoutOf, VIEW } from './layout';
+import { cellRect, layoutOf, upright, VIEW } from './layout';
 import {
   type Board, type CellMark, decodeProgress, decodeSave, encodeSave, findHint, generateBoard, isSolved,
   type LevelId, recordBest, solvedBySimpleRules,
@@ -95,13 +95,15 @@ it('keeps lamps, crosses and best time, and starts fresh on damaged saves', () =
   const marks: CellMark[] = Array<CellMark>(b.size * b.size).fill(0);
   const free = b.walls.map((w, i) => (w ? -1 : i)).filter((i) => i >= 0);
   marks[free[0]] = 1; marks[free[1]] = 2;
-  const saved = { level: b.level, seed: b.seed, elapsedMs: 12345, hintsUsed: 2, marks };
+  const saved = { level: b.level, seed: b.seed, elapsedMs: 12345, hintsUsed: 2, marks, history: [[{ cell: free[0], prev: 0 as CellMark }]] };
   const text = encodeSave(saved);
   expect(decodeSave(text)?.saved).toEqual(saved);
   const p = recordBest(recordBest('', 'facile', 45000), 'facile', 31000);
   expect(decodeProgress(p).facile).toBe(31000);
   expect(game.kept?.(p)).toContain('0:31');
-  for (const bad of ['', 'bad', '2|m|1|0|0|0', text.slice(0, -1), text.replace('1|', '1|x|')]) {
+  const badSaves = ['', 'bad', '2|m|1|0|0|0', '1|__proto__|1|0|0|0', '1|__proto__|1|0|0|0|', '1|toString|1|0|0|0|',
+    text.slice(0, -1), text.replace('1|', '1|x|')];
+  for (const bad of badSaves) {
     expect(decodeSave(bad)).toBeNull();
     const g = game.create(createTestContext({ seed: 3, meta: game.meta, prepared: bad }));
     expect(g.outcome.value).toBeNull();
@@ -150,6 +152,41 @@ it('meets 3:1 contrast on wall numbers and 4.5:1 on panels day and evening', () 
   expect(contrast(P.badNight, P.wallCapNight)).toBeGreaterThanOrEqual(3);
   expect(contrast(P.panelInkDay, P.panelDay)).toBeGreaterThanOrEqual(4.5);
   expect(contrast(P.panelInkNight, P.panelNight)).toBeGreaterThanOrEqual(4.5);
+});
+
+it('restores undo groups when resuming after placing a lamp', () => {
+  const g = game.create(createTestContext({ seed: 1, meta: game.meta, options: { niveau: 'facile', vue: '2d' } }));
+  press(g, 'right');
+  press(g, 'primary');
+  expect(g.saves.value).not.toBe('');
+  const resumed = game.create(createTestContext({ seed: 2, meta: game.meta, options: { niveau: 'facile', vue: '2d' }, prepared: g.saves.value }));
+  press(resumed, 'secondary');
+  expect(resumed.status.value).toBe(texts.undone);
+  press(resumed, 'secondary');
+  expect(resumed.status.value).toBe(texts.nothingUndo);
+  g.dispose();
+  resumed.dispose();
+});
+
+it('ignores a tap on an edge square when released outside the board', () => {
+  const b = generateBoard('facile', 1);
+  const edgeCell = b.walls.findIndex((wall, i) => {
+    if (wall) return false;
+    const r = Math.floor(i / b.size), c = i % b.size;
+    return r === 0 || r === b.size - 1 || c === 0 || c === b.size - 1;
+  });
+  expect(edgeCell).toBeGreaterThanOrEqual(0);
+  const prepared = encodeSave({ level: b.level, seed: b.seed, elapsedMs: 0, hintsUsed: 0, marks: Array<CellMark>(b.size * b.size).fill(0), history: [] });
+  const g = game.create(createTestContext({ seed: 1, meta: game.meta, options: { niveau: 'facile', vue: '2d' }, prepared }));
+  const r = Math.floor(edgeCell / b.size), c = edgeCell % b.size;
+  const cr = cellRect(upright.board, b.size, edgeCell);
+  const outX = c === 0 ? upright.board.x - 10 : c === b.size - 1 ? upright.board.x + upright.board.width + 10 : cr.x + cr.width / 2;
+  const outY = r === 0 ? upright.board.y - 10 : r === b.size - 1 ? upright.board.y + upright.board.height + 10 : cr.y + cr.height / 2;
+  g.input({ type: 'pointer', phase: 'down', x: cr.x + cr.width / 2, y: cr.y + cr.height / 2 });
+  g.input({ type: 'pointer', phase: 'up', x: outX, y: outY });
+  expect(g.status.value).toBe(texts.resumed);
+  expect(decodeSave(g.saves.value)?.saved.marks[edgeCell]).toBe(0);
+  g.dispose();
 });
 
 it('passes the tutorial check and French wording rules', () => {

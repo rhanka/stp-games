@@ -34,7 +34,7 @@ function create(ctx: GameContext): GameInstance {
   const m = size * size;
   const freeTotal = board.walls.filter((w) => !w).length;
   const marks: CellMark[] = loaded ? loaded.saved.marks.slice() : Array<CellMark>(m).fill(0);
-  const history: Edit[][] = [];
+  const history: Edit[][] = loaded ? loaded.saved.history.map((g) => g.slice()) : [];
   if (teaching && ctx.prepared === 'tutorial-cross') { marks[2] = 1; history.push([{ cell: 2, prev: 0 }]); }
   const litNow = new Uint8Array(m);
   const bright = new Float32Array(m);
@@ -83,7 +83,7 @@ function create(ctx: GameContext): GameInstance {
   };
   syncLight(-1, true);
   const litCount = () => { let n = 0; for (let i = 0; i < m; i++) if (!board.walls[i] && litNow[i]) n++; return n; };
-  const persist = () => { if (!teaching && !won) saves.value = encodeSave({ level: board.level, seed: board.seed, elapsedMs, hintsUsed, marks }); };
+  const persist = () => { if (!teaching && !won) saves.value = encodeSave({ level: board.level, seed: board.seed, elapsedMs, hintsUsed, marks, history }); };
   const checkWin = () => {
     if (teaching || !isSolved(board, marks)) return;
     won = true; winWait = 0; hintCell = -1; cursor = -1; btnFocus = null; saves.value = '';
@@ -199,7 +199,7 @@ function create(ctx: GameContext): GameInstance {
         if (phase === 'up' && pressed) {
           const btn = BUTTON_IDS.find((k) => inside(layout.buttons[k], x, y));
           if (btn === pressed) pressButton(pressed);
-        } else if (phase === 'up' && downCell >= 0 && !dragMoved) {
+        } else if (phase === 'up' && downCell >= 0 && !dragMoved && cellAt(layout.board, size, x, y) === downCell) {
           const v = marks[downCell];
           setCell(downCell, v === 0 ? 1 : v === 1 ? 2 : 0);
         }
