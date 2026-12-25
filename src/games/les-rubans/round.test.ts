@@ -308,3 +308,14 @@ it('opens the path when the whole size is finished and never saves a replay', ()
   expect(round.chapter!.value.count).toBe('4/18');
   expect(round.saves!.value).toBe('');
 });
+
+it('tells a keyboard player when every pair is joined but squares are still free', () => {
+  const code = '00011011202130314044';
+  const paths = [[], [5, 6], [10, 11], [15, 16], [20, 21, 22, 23, 24]];
+  const prepared = JSON.stringify([code, paths, []]);
+  const round = game.create({ ...createTestContext({ meta: game.meta, prepared, options: { vue: '2d' } }), part: [code] });
+  press(round, 'primary');
+  press(round, 'right');
+  expect(round.status.value).toContain(fr.gaps);
+  expect(round.outcome.value).toBeNull();
+});

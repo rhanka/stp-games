@@ -101,9 +101,9 @@ export function create(ctx: GameContext): GameInstance {
   function describe(extra = '') {
     const pin = spool(grid, cursor);
     const i = pin >= 0 ? pin : paths.findIndex(line => line.includes(cursor));
-    const kind = pin >= 0 ? t.spool : i < 0 ? t.free : paths[i].at(-1) === cursor ? t.end : t.cloth;
+    const kind = pin >= 0 ? t.spool(t.names[pin]) : i < 0 ? t.free : paths[i].at(-1) === cursor ? t.end : t.cloth;
     const twin = pin >= 0 ? grid.pairs[pin].find(at => at !== cursor) : undefined;
-    const details = [extra, place(cursor), kind, t.names[i], twin === undefined ? '' : t.twin + ' ' + place(twin),
+    const details = [extra, place(cursor), kind, pin >= 0 ? '' : t.names[i], twin === undefined ? '' : t.twin + ' ' + place(twin),
       hand ? t.held : i >= 0 && joined(grid, paths, i) ? t.joined : '', totals()];
     say(details.filter(Boolean).join('. '));
   }
@@ -139,8 +139,9 @@ export function create(ctx: GameContext): GameInstance {
       return;
     }
     save();
-    if (keys) describe();
-    else say(count(grid, paths).done === n ? t.gaps : totals(), true);
+    const gaps = count(grid, paths).done === grid.pairs.length ? t.gaps : '';
+    if (keys) describe(gaps.replace(/\.$/, ''));
+    else say(gaps || totals(), true);
   }
   function cancel() {
     touch.cancel();
@@ -180,7 +181,7 @@ export function create(ctx: GameContext): GameInstance {
     if (tip === cursor) {
       if (keys) {
         const pin = spool(grid, indexOf(n, point));
-        describe(pin < 0 ? t.blocked : t.blocked + '. ' + t.spool + ' ' + t.names[pin]);
+        describe(pin < 0 ? t.blocked : t.blocked + '. ' + t.spool(t.names[pin]));
       }
       return;
     }
