@@ -410,8 +410,8 @@ export function sling(w: Pen, side: number, rope: Color, top: Color, line: Color
 /** What closes both sides of the lower third: a ledge from the frame to the line that the ball follows, with a brass edge. */
 export function shoulders(w: Pen, body: Material, wood: Color, brass: Color, height = 0.44) {
   const line = LOWER.guide;
-  const [ex, ez] = line.at(-1)!;
-  const outline: Place[] = [...line, [ex - 0.2, ez + 0.3], [ex - 0.2, 19.2], [-5, 19]]; // no further: a lost ball rolls there
+  const [ex] = line.at(-1)!;
+  const outline: Place[] = [...line, [ex - 0.2, 18.9], [-5, 18.9]]; // no further: a lost ball rolls there
   for (const m of [(place: Place) => place, mirror]) {
     w.use(body, wood, 1);
     w.slab(outline.map(m), height / 2, height, 0.04);

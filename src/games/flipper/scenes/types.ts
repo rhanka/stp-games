@@ -14,6 +14,7 @@ export interface TableView {
   pace: number;
   /** The first ball, to look at. */
   ball(): Ball | undefined;
+  balls: readonly Ball[];
   /** Step of the story, seconds since it began, and seconds since the story was told: `ENDED` once nothing moves any more, -1 before. */
   step: number;
   since: number;

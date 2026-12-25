@@ -98,7 +98,7 @@ it('ends inside the last turn with a short movement, never a jump', () => {
 });
 
 /** A moment of the journey, with nothing on its way. */
-const moment = (more: Partial<FlatView> = {}): FlatView => ({ time: 1.7, pace: 1, ball: () => undefined, step: 0, since: 1e9, told: -1, carrier: 0, on: () => true, age: () => 1e9, left: () => 0, riding: () => undefined, wide: false, hit: () => 0, ...more });
+const moment = (more: Partial<FlatView> = {}): FlatView => ({ time: 1.7, pace: 1, ball: () => undefined, balls: [], step: 0, since: 1e9, told: -1, carrier: 0, on: () => true, age: () => 1e9, left: () => 0, riding: () => undefined, wide: false, hit: () => 0, ...more });
 const brushTo = (polys: { points: number[]; color: Color }[]): Brush => {
   const none = () => {};
   return { disc: none, line: none, poly: (points, color) => void polys.push({ points: [...points], color }), mix: (from) => from, withAlpha: (color) => color };
@@ -181,6 +181,7 @@ it('makes no colour and no shape in a frame', () => {
       look.behind!(b, view);
       look.ground!(b);
       look.things!(b, view);
+      look.over!(b, view);
     }), `step ${step}`).toEqual([]);
   }
 });

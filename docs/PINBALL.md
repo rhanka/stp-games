@@ -153,7 +153,9 @@ the share, the size of the ball, and a device that is turned during a round.
 
 **Under and over.** What is before the ball hides it, by its depth and by nothing else: no ring, no mark, no pale copy, in 3D and in 2D. The light of a ball lies flat on
 the floor or on its rail; turned to the eye, it would come out before what hides the ball. Nothing is drawn where a ball goes: it rolls under the plate of the near end,
-whose top is at 0.9, and into a door that is wider than itself. In 2D the ramps are opaque, and the plate, the spinners and the palms lie over the ball. At the
+whose top is at 0.9, and into a door that is wider than itself. In 2D the ramps are opaque, and the plate, the spinners, the palms, the train and all that has a
+body higher than a ball lie over it (`over` in `flat.ts`); `testing/over.test.ts` compares both views. A light that is turned to the eye keeps its true depth, bubbles burst
+under a ramp, and a goal bursts on its lamp, not on the ball. At the
 flippers nothing hides it. Where a ball would be lost for long, the scenery opens.
 
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
@@ -681,7 +683,7 @@ turquoise of the shallows to the dark blue around the whirlpool. The plates are 
 hull. Rocks close the corner behind the clam, where the ball stayed too, and the pearl lies at (-3.15, 6.35). The coral is a goal once at each level. The gauge on the floor tells the
 depth, in 3D and in 2D: the lagoon, the wonders, the deep. Both views ask `twenty-thousand-leagues.dive.ts` for it, so the needle and the blue go down together during the ride, and up
 together at the end; a test follows both through a whole story. A shut shell shows nothing of its pearl in either view. With reduced motion the dive has no middle: the light changes
-once. 99,388 triangles in the worst picture, when the arms fall and the whirlpool begins, after the far corals, the fish, the beads and the limbs of the squid were made lighter: 7.6 tells how it is found. 14.7 kB of the 15 of a table.
+once. 99,388 triangles in the worst picture, when the arms fall and the whirlpool begins, after the far corals, the fish, the beads and the limbs of the squid were made lighter: 7.6 tells how it is found. 14.1 kB of the 15 of a table.
 
 **Traps.** The submarine of the book is a plain spindle of steel, 70 metres long. Everything ornate, the ridge of spikes and the two bulging eyes belong to a film of
 1954: not one of them here. The ball under water is almost white, `f6fafa`, keeps a light of its own (`glow` 0.55 and a halo) and lies over a dark soft disc of 0.95,
@@ -756,7 +758,7 @@ Both views ask `eighty-days.journey.ts` where the planet, the train, the steamer
 a whole story, never more than 0.02 apart. With reduced motion the light has its four ends and no middle. Sounds: a soft `whistle` when the train leaves, a `bell` on the gong.
 
 What the next tables can use is in `props.ts`: palms, trees, firs, houses, peaks, a lighthouse, a clock face, hulls, waves, clouds, smoke, stars, snow, a ground in the shape of a wheel, a sky
-by its hour, a thing that follows a track. The checks of what the ball meets and of what hides it are in `testing/ways.ts`, for all the tables. 14.9 kB of the 15 of a table.
+by its hour, a thing that follows a track. The checks of what the ball meets and of what hides it are in `testing/ways.ts`, for all the tables. 14.5 kB of the 15 of a table.
 
 On a device that keeps the scenery in a picture, the planet is in it while it rests. When it turns it is drawn at each frame, and for two seconds more: the picture that has it again may come late.
 It is made in four quarters, and only the two that rise over the quay are drawn; below medium, what stands on it has the shapes of the plain level. So what moves stays under its limit while it turns
@@ -835,7 +837,7 @@ readable outlines of the figures are in `docs/design/pinball/figures.mjs`; the g
 the physics, in its own updates (`TableView.pace`). A test follows a whole story: ship, ram and rock are at the same place in both views, the wind has the same force, the same axes are up.
 Seen from above, the cup is over the arch, before the bands of the sky. On a wide screen (`wide` of the renderer, the rule of the 3D view), where the picture stops at the arch, it is beside the table on the right.
 The sail starts 0.2 above the ball and never comes nearer than its skin: a test measures it during the whole crossing.
-One sound of its own, `gust`, when the bag is hit. 15.0 kB of the 15 of a table. Under high, the bands of the sea, the scenery, the cup and its face are in the still picture: the cup leaves it while it
+One sound of its own, `gust`, when the bag is hit. 14.0 kB of the 15 of a table. Under high, the bands of the sea, the scenery, the cup and its face are in the still picture: the cup leaves it while it
 turns over and for two seconds after, and during the third step, where its face is a whirl. The sea rests there, and twelve strokes of foam go by on it.
 
 **Traps.** The Cyclops loses his sheep, never his eye: nothing here wounds. The wind changes its *drawing* first, its force 400 ms later. The row of axes hides the

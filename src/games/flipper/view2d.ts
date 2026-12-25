@@ -71,7 +71,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
   const view: FlatView = {
     hit: (id) => flash[byId[id].index],
     on: (id) => sim.on[byId[id].index],
-    pace: world.level.pace, ball: () => sim.balls[0],
+    pace: world.level.pace, ball: () => sim.balls[0], balls: sim.balls,
     wide: false, carrier: 0, time: 0, step: 0, since: ENDED, told: -1,
     age: (id) => (calm ? ENDED : ages[byId[id].index]),
     left: (goal) => leftOf(round, goal),
@@ -457,6 +457,7 @@ export function createView2D(round: Round, look = PLAIN): View2D {
       for (const q of sim.balls) if (!q.rail && q.floor === 0) ball(q.x, q.z, q.hole ? q.r * 0.86 : q.r);
       // From here on, all that stands higher than a ball on the floor.
       for (const { part, floor, a, b: end } of world.lines) if (part.kind === 'spinner' && floor === 0) spinner(a, end, sim.turns[part.index]);
+      look.over?.(b, view);
       plate(still);
       rails();
       if (sim.balls.some((q) => q.floor === 1 && !q.rail)) upperFloor();

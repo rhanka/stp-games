@@ -121,7 +121,7 @@ const SCREENS = [{ x: 0, y: 36, width: 360, height: 556 }, { x: 0, y: -135, widt
 it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as const)))('stays under the budget of the level %s (%i triangles, %i outside the models) through whole stories with a ball on every way, a full trail and all the sparks, on each screen: %s', (level, most, moving, name) => {
   const screens = SCREENS.map(({ free, theme }) => Object.assign(new RecordingRenderer3D({ width: 360, height: 592, theme, level }), { free }));
   const worst = { triangles: 0, outside: 0, drawCalls: 0 };
-  const [steps, seen] = [new Set<string>(), { balls: 0, lamps: 0 }];
+  const [steps, seen] = [new Set<string>(), { balls: 0, lamps: 0, bubbles: 0 }];
   let updates = 0;
   // Three stories: the steps begin with the other balls on a ramp, on a ride or on the way back.
   for (const last of [290, 330, 370]) tell(TABLES[name], solidView, (view, { step, told, since }) => {
@@ -130,7 +130,10 @@ it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as 
     const { triangles, still, drawCalls } = r.stats();
     // Every picture counts them, the worst one too: nothing is added by hand.
     const { discs, bubbles, sparks, balls, lamps } = loose(r);
-    if (since >= 8) expect([sparks, bubbles || discs]).toEqual([40, bubbles ? 16 : 8]);
+    // A ball under a ramp leaves no bubble higher than it.
+    if (since >= 8 && bubbles) expect([sparks, bubbles > 0 && bubbles <= 16]).toEqual([40, true]);
+    else if (since >= 8) expect([sparks, discs]).toEqual([40, 8]);
+    seen.bubbles = Math.max(seen.bubbles, bubbles);
     seen.balls = Math.max(seen.balls, balls);
     seen.lamps = Math.max(seen.lamps, lamps);
     worst.triangles = Math.max(worst.triangles, triangles);
@@ -140,6 +143,7 @@ it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as 
   }, 'calm', last);
   expect(seen.balls).toBeGreaterThanOrEqual(name === 'eighty-days' || name === 'odyssey' ? 3 : 2);
   expect(seen.lamps).toBeGreaterThanOrEqual(8);
+  if (name === 'twenty-thousand-leagues') expect(seen.bubbles).toBe(16);
   expect([...steps]).toEqual(['0', '1', '2', '3', 'told']);
   expect(worst.drawCalls).toBeLessThanOrEqual(40);
   expect(worst.triangles).toBeLessThanOrEqual(most);
