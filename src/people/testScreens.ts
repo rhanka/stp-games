@@ -1,7 +1,7 @@
 /** What the tests of these screens share: a device of the service in memory, a page, and the presses of a person. */
 import { vi } from 'vitest';
 import { all, click, type FakeElement, field, installPage, page, type } from '../shell/testPage';
-import type { Screen } from './index';
+import type { Options, Screen } from './index';
 import type { Device } from './testService';
 
 const memory = () => {
@@ -27,11 +27,11 @@ export async function pass(ms = 0) {
 
 let close: (() => void) | undefined;
 /** Opens this screen on this device, in the place of the one before. */
-export async function show(device: Device, screen: Screen) {
+export async function show(device: Device, screen: Screen, options?: Options) {
   close?.();
   vi.stubGlobal('fetch', device.fetch);
   const { open } = await import('./index');
-  close = open(page.root as unknown as HTMLElement, screen);
+  close = open(page.root as unknown as HTMLElement, screen, options);
   await pass();
   return close;
 }

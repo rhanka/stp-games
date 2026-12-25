@@ -348,6 +348,19 @@ it('closes the devices of a child, or one’s own, without the code', async () =
   expect(links()).toEqual([texts.signIn]);
 });
 
+it('signs this device out when it is asked twice, and gives the focus back', async () => {
+  await show(phone, 'family');
+  await press(texts.leave);
+  expect(says()).toContain(texts.leaveSure);
+  await press(texts.cancel);
+  expect(document.activeElement).toBe(button(texts.leave));
+  await press(texts.leave);
+  await press(texts.leave);
+  expect(says()).toContain(texts.left);
+  expect(links()).toEqual([texts.signIn]);
+  expect(heard('session/end')).toHaveLength(1);
+});
+
 it('removes a friend, also one whom the other adult has just removed', async () => {
   service.agree('lea', 'noe');
   await show(phone, 'family');

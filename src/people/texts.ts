@@ -30,11 +30,14 @@ export const fr = {
 
   join: 'Jouer à deux, en famille',
   first: 'Un adulte se connecte avec Google. Son nom et son adresse ne sont pas gardés.',
+  choose: { google: 'Choisissez Google. Si vous avez déjà un compte Sentropic, votre accès ouvrira plus tard.', passkey: 'Choisissez Google. Si vous avez déjà un compte Sentropic, choisissez plutôt votre clé d’accès.' },
+  withGoogle: 'Se connecter avec Google',
   signIn: 'Se connecter',
   notAdult: 'Cet appareil est celui d’un enfant. Un adulte ouvre cette page sur le sien.',
 
   number: 'Votre numéro',
   sendNumber: `Envoyez-le à ${inCharge.fr}. Votre famille ouvre quand il est accepté.`,
+  numberStays: 'Votre numéro reste le même pendant 30 jours. Revenez avec le même compte Google.',
   copy: 'Copier',
   copied: 'Le numéro est copié.',
   notCopied: 'Le numéro n’est pas copié. Appuyez longtemps dessus.',
@@ -147,7 +150,6 @@ export const fr = {
   forgotYes: 'Tout déconnecter',
   forgotten: 'Tous les appareils sont déconnectés. Reconnectez-vous pour avoir votre nouveau numéro.',
   leave: 'Se déconnecter',
-  leaveFirst: 'Votre numéro sera oublié.',
   leaveSure: 'Il faudra vous reconnecter avec Google.',
   left: 'Cet appareil est déconnecté.',
 
@@ -186,11 +188,14 @@ export const en: typeof fr = {
 
   join: 'Play together, as a family',
   first: 'An adult signs in with Google. Their name and address are not kept.',
+  choose: { google: 'Choose Google. If you already have a Sentropic account, your access will open later.', passkey: 'Choose Google. If you already have a Sentropic account, choose your passkey instead.' },
+  withGoogle: 'Sign in with Google',
   signIn: 'Sign in',
   notAdult: 'This is a child’s device. An adult opens this page on their own.',
 
   number: 'Your number',
   sendNumber: `Send it to ${inCharge.en}. Your family opens once it is accepted.`,
+  numberStays: 'Your number stays the same for 30 days. Come back with the same Google account.',
   copy: 'Copy',
   copied: 'The number is copied.',
   notCopied: 'The number is not copied. Press it for a while.',
@@ -303,7 +308,6 @@ export const en: typeof fr = {
   forgotYes: 'Sign out everything',
   forgotten: 'Every device is signed out. Sign in again to get your new number.',
   leave: 'Sign out',
-  leaveFirst: 'Your number will be forgotten.',
   leaveSure: 'You will have to sign in again with Google.',
   left: 'This device is signed out.',
 

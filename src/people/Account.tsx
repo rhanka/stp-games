@@ -28,11 +28,12 @@ function isReturning(): boolean | null {
   }
 }
 
-/** One sentence, and the way to Google. It is not an error: a slow phone, or an older sign-in. */
-export const SignIn = ({ title, sentence }: { title: string; sentence: string }) => (
+/** One sentence, and the way to Google. It is not an error: a slow phone, or an older sign-in. `advice`: for whoever comes for the first time, what to choose on the page that follows. */
+const SignIn = ({ title, sentence, advice }: { title: string; sentence: string; advice?: string }) => (
   <Page key={sentence} title={title}>
     <p>{sentence}</p>
-    <a class="g-play" href={SIGN_IN} onClick={noteLeaving}>{texts.signIn}</a>
+    {advice && <p>{advice}</p>}
+    <a class="g-play" href={SIGN_IN} onClick={noteLeaving}>{advice ? texts.withGoogle : texts.signIn}</a>
   </Page>
 );
 
@@ -65,7 +66,7 @@ export interface Around {
   erased(sentence: string): void;
 }
 
-export function Account({ screen }: { screen: 'join' | 'family' }) {
+export function Account({ screen, hasPasskey }: { screen: 'join' | 'family'; hasPasskey: boolean }) {
   const [state, setState] = useState<State>({ at: 'loading' });
   const [isBack] = useState(isReturning);
   const here = useRef(true);
@@ -109,7 +110,7 @@ export function Account({ screen }: { screen: 'join' | 'family' }) {
 
   if (state.at === 'loading') return <Page key="loading" title={title}><p role="status">{texts.wait}</p></Page>;
   if (state.at === 'failed') return <Page key="failed" title={title}><Trouble why={state.why} /><Main icon="again" onClick={() => void start()}>{texts.retry}</Main></Page>;
-  if (state.at === 'nobody') return <SignIn title={title} sentence={state.sentence} />;
+  if (state.at === 'nobody') return <SignIn title={title} sentence={state.sentence} advice={state.sentence === texts.first ? texts.choose[hasPasskey ? 'passkey' : 'google'] : undefined} />;
   if (state.at === 'child') return <Page key="child" title={title}><p>{texts.notAdult}</p></Page>;
   if (state.at === 'gone') return <Page key="gone" title={title}><p role="status">{state.sentence}</p></Page>;
   const { family, isClosed, why } = state;

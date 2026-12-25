@@ -130,7 +130,7 @@ function List({ family, isClosed, why, around, go }: PageProps) {
       {family.invited && (family.people.length > 1 ? <Chip icon="add" onClick={toChild}>{texts.addChild}</Chip> : <Main icon="add" onClick={toChild}>{texts.addChild}</Main>)}
       <Row>
         <Chip icon="help" onClick={() => go({ at: 'forgot' })}>{texts.forgot}</Chip>
-        <Leave around={around} question={texts.leaveSure} />
+        <Leave around={around} />
       </Row>
     </Page>
   );

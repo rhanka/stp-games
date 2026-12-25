@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PEOPLE } from '../../services/games/trial/page';
 import { all, click, field, type } from '../shell/testPage';
-import { alerts, button, buttons, hide, installScreens, pass, press, says, show, shown, title } from './testScreens';
+import { alerts, buttons, hide, installScreens, pass, press, says, show, shown, title } from './testScreens';
 import { CODE, createTestService, type Device, type TestService, type Weather } from './testService';
 import { texts } from './texts';
 
@@ -43,8 +43,13 @@ it('sends whoever comes for the first time to Google, in one press', async () =>
   await show(phone, 'join');
   expect(title()).toBe(texts.join);
   expect(says()).toContain(texts.first);
-  expect(link().getAttribute('href')).toBe('/auth/login?return_to=%2F%23%2Ffamille');
+  expect(says()).toContain(texts.choose.google);
+  expect([link().textContent, link().getAttribute('href')]).toEqual([texts.withGoogle, '/auth/login?return_to=%2F%23%2Ffamille']);
   expect(alerts()).toEqual([]);
+  // Once the sign-in server takes a passkey, whoever has an account there is told so. The button still names Google alone.
+  await show(phone, 'join', { passkey: true });
+  expect(says()).toContain(texts.choose.passkey);
+  expect(link().textContent).toBe(texts.withGoogle);
 });
 
 it('calls the service at once after the return from Google, and shows the number', async () => {
@@ -67,6 +72,7 @@ it('asks to sign in again when the return was too slow, on both screens, and nev
   // The page of the family tries to come in, since this tab has gone to Google.
   expect(names().slice(-2)).toEqual(['POST session', 'GET family']);
   expect(says()).toContain(texts.why.nobody);
+  expect(says()).not.toContain(texts.choose.google);
   expect(link().textContent).toBe(texts.signIn);
   expect(alerts()).toEqual([]);
   click(link());
@@ -212,16 +218,10 @@ it('tells a child to open this page on the device of an adult', async () => {
   }
 });
 
-it('forgets a number only when it is asked twice, and gives the focus back', async () => {
+it('says that the number stays, and offers no way to lose it', async () => {
   await visit(false);
-  await press(texts.leave);
-  expect(says()).toContain(texts.leaveFirst);
-  await press(texts.cancel);
-  expect(document.activeElement).toBe(button(texts.leave));
-  await press(texts.leave);
-  await press(texts.leave);
-  expect(says()).toContain(texts.left);
-  expect(link().textContent).toBe(texts.signIn);
+  expect(says()).toContain(texts.numberStays);
+  expect(buttons()).toEqual([texts.copy, texts.look]);
 });
 
 it('changes nothing on the page once it is closed', async () => {
