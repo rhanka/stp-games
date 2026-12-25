@@ -274,8 +274,11 @@ function drawArm(r3: Renderer3D, reach: Float32Array) {
     r3.push();
     r3.translate(x, y, z);
     const last = n === (JOINTS - 1) * fine;
+    // Where the arm comes to the eye its rims lie one before the other: deeper there, or each would be a dark ring on the skin behind it.
+    const deep = -2.2 * radius * Math.abs(tz);
     if (last || n === 0) {
       r3.push();
+      r3.translate(0, 0, deep);
       rim(bead, radius + ROUND, radius + ROUND);
       r3.pop();
       r3.scale(radius);
@@ -284,12 +287,14 @@ function drawArm(r3: Renderer3D, reach: Float32Array) {
       const part = (long / (b - a) / fine) * (fine > 1 ? 1.1 : 1.5);
       const [yaw, tilt] = [Math.atan2(tx, tz), Math.acos(Math.max(-1, Math.min(1, ty)))];
       r3.push();
+      r3.translate(0, 0, deep);
       r3.rotateY(yaw);
       r3.rotateX(tilt);
       rim(skin, radius + ROUND, part * 1.15);
       r3.pop();
       // Where it comes to the eye a tube has no rim, and a ball has one.
       r3.push();
+      r3.translate(0, 0, deep);
       rim(bead, radius + ROUND, radius + ROUND);
       r3.pop();
       for (const belly of [false, true]) {

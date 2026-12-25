@@ -99,6 +99,19 @@ The red square under each picture is 44 CSS px at the scale of the picture.
 | Frames per second, longest frame | two seconds of play | the runner draws in software: compare games of one run, never with a real phone | under half of the median of the run, 2D and 3D together, or a frame over 250 ms |
 | Round finished by touch, by keyboard | end panel reached by the script or the blind player | `not verified` means not reached, not impossible | not reached |
 
+### The outline of a danger
+
+For what strikes in a scene of its own light, such as the arms of « La nuit des huit bras », on a picture of 360 x 640. A colour measured in one box says little beside a lamp: what counts is where the thing ends.
+
+- The thing is found by its colour, its shaded side included. A hole of a few points in it, a drop of rain or a fold, is part of it. Another thing of the same colour, the purple eye of the last screen, is left out.
+- At each point where it ends, its colour just inside, past the blurred border (the lighter of the second and third points), is compared with the place that differs most from it within 0.6 % of the width outside. A dark line round it counts.
+- Points beside something that stands before it, a ladder, a ledge or a sign, are left out: they are not where it ends.
+- Aim: 2.5 or more at 80 % of the points, on each screen.
+
+Version 0.2.100, screens 1 to 4: 91, 96, 90 and 87 %. The first count gave 75, 94, 85 and 62 % on the same pictures. It took the shaded side of the arm, the rain and the purple eye for ends of the arm, read the
+blurred border as its colour, and kept some points beside a ladder. The way of counting was changed after these figures were seen; they stay here so that both can be compared. One picture of each screen, at one
+moment of the arm: not its whole way.
+
 Hidden, touching, cut and tiny texts, targets, repeated texts and a board that shrinks at the end belong to the [ergonomics checker](ERGONOMICS.md), which runs on the same games in the same run. The sheet shows its
 defects, new or known, what it did not cover and its picture, for each view of each game.
 
