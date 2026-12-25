@@ -306,8 +306,21 @@ export const coreSize = (bundle: Bundle, sizes: ReadonlyMap<string, number>, lan
   [...findCore(bundle).add('index.html')].reduce((total, path) => total + sizeIn(sizes, path), 0)
   + Math.max(0, ...[...findLanguages(bundle)].filter(([one]) => language === undefined || one === language).map(([, path]) => sizeIn(sizes, path)));
 
+/** Charge the lazy stand and its CSS together, independently of their place in the game pack. */
+export function findShowcase(bundle: Bundle): string[] {
+  const files = new Set<string>();
+  for (const [path, file] of Object.entries(bundle)) {
+    const ids = [file.facadeModuleId, ...(file.moduleIds ?? [])];
+    if (!ids.some(id => id && /\/src\/(shell\/(Showcase\.tsx|showcaseFrames\.ts|theme\/showcase\.css)|gl3d\/turntable\.ts)$/.test(id.replaceAll('\\', '/')))) continue;
+    files.add(path);
+    for (const css of file.viteMetadata?.importedCss ?? []) files.add(css);
+  }
+  return [...files];
+}
+
 /** What is cut in parts, beside the page: the cards in each language, the lists of files, and where the code of the games is. */
 export interface Parted {
+  showcase?: readonly string[];
   cards?: readonly string[];
   shares?: readonly string[];
   code?: readonly string[];
@@ -323,7 +336,7 @@ export function checkBudgets(
   core: number, games: readonly GameWeight[], packs: ReadonlyMap<string, readonly string[]>, sizes: ReadonlyMap<string, number>, later: readonly string[] = [],
   scene: readonly string[] = [], parts: ReadonlyMap<string, readonly string[]> = new Map(), sound: readonly string[] = [],
   music: ReadonlyMap<string, readonly string[]> = new Map(), cities: readonly string[] = [], laters: ReadonlyMap<string, readonly string[]> = new Map(), stories: ReadonlyMap<string, Language> = new Map(),
-  painter: readonly string[] = [], rest: readonly string[] = [], { cards = [], shares = [], code = [], parents = [] }: Parted = {},
+  painter: readonly string[] = [], rest: readonly string[] = [], { cards = [], shares = [], code = [], parents = [], showcase = [] }: Parted = {},
 ): string {
   const wrong: string[] = [];
   const sizeOf = (path: string) => sizeIn(sizes, path);
@@ -344,6 +357,7 @@ export function checkBudgets(
   const shared = new Set(all.filter((path, index) => all.indexOf(path) !== index));
   const table = [line('core', core, LIMITS.core), ...(rest.length > 0 ? [line('rest of the shell', sum(rest), LIMITS.rest)] : []), ...(parents.length > 0 ? [line('page of the parents', sum(parents), LIMITS.parents)] : []), line('3D part', sum(scene), LIMITS.scene), ...(cities.length > 0 ? [line('cities', sum(cities), LIMITS.cities)] : []), line('sound', sum(sound), LIMITS.sound), ...[...music].map(([name, files]) => line(`  music, ${name}`, sum(files), LIMITS.music)), line('pictures', sum(later.filter((path) => !parents.includes(path))))];
   // What grows with the number of games, and that no page waits for: the core must not.
+  if (showcase.length) table.push(line('showcase', sum(showcase), LIMITS.part));
   if (cards.length > 0) table.push(line('cards of all the games', Math.max(...cards.map(sizeOf)), LIMITS.cards));
   if (shares.length > 0) table.push(line(`lists of files, ${shares.length} in all`, sum(shares), LIMITS.lists));
   if (code.length > 0) table.push(line('where their code is', sum(code)), ...code.map((path, share) => line(`  share ${share + 1}`, sizeOf(path), LIMITS.code)));

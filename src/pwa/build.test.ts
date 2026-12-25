@@ -8,7 +8,7 @@ import { shareOf, sharesFor } from '../core/shares';
 import { firstPart } from '../shell/catalogue/firstPart';
 import cards from 'virtual:cards';
 import { texts as limitTexts } from '../shell/limits/texts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, findCode, findCore, findKept, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRest, findScene, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, findCode, findCore, findKept, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRest, findScene, findShowcase, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
 
 const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
 const games: GameWeight[] = modules.map(({ meta: { id, parts, skins, showcase } }) => ({ id, parts, skins, showcase }));
@@ -86,10 +86,13 @@ it('gives each game a file of its own, within the limits, and none to the page',
 
   // The 3D part is in the lists of the games in 3D, and of no other: a 2D game does not wait for it. The page never loads it by itself.
   const scene = findScene(plan(files));
+  const showcase = findShowcase(plan(files));
+  expect(showcase.some(path => path.endsWith('.css'))).toBe(true);
   const exhibits = modules.filter(m => m.meta.showcase).map(m => m.meta.id).sort();
   for (const file of ['/src/shell/Showcase.tsx', '/src/gl3d/turntable.ts']) {
     const chunks = Object.keys(files).filter(path => modulesOf([path]).some(id => id.endsWith(file)));
     expect(chunks).toHaveLength(1);
+    expect(showcase).toContain(chunks[0]);
     expect([...(owners.get(chunks[0]) ?? [])].sort()).toEqual(exhibits);
     expect([...core, ...rest, ...scene, ...findLater(plan(files), packs)]).not.toContain(chunks[0]);
   }
@@ -122,7 +125,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
     return [file.fileName, transferSize(file.fileName, typeof content === 'string' ? new TextEncoder().encode(content) : content)] as const;
   }));
   const parts = findParts(plan(files), games);
-  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene, parts, sound, music, findCities(plan(files)), findLaters(plan(files), packs.keys()), new Map([...findStories(plan(files)), ...findWords(plan(files), [...games.map(({ id }) => id), ...parts.keys()])]), findPainter(plan(files)), rest, { code, cards: [...findCards(plan(files)).values()] });
+  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene, parts, sound, music, findCities(plan(files)), findLaters(plan(files), packs.keys()), new Map([...findStories(plan(files)), ...findWords(plan(files), [...games.map(({ id }) => id), ...parts.keys()])]), findPainter(plan(files)), rest, { showcase, code, cards: [...findCards(plan(files)).values()] });
   expect(rest.reduce((total, path) => total + sizes.get(path)!, 0)).toBeGreaterThan(LIMITS.rest * 0.8);
   // The limit of the 3D part stays near its weight: when it becomes lighter, the limit goes down too.
   expect(scene.reduce((total, path) => total + sizes.get(path)!, 0)).toBeGreaterThan(LIMITS.scene * 0.8);
