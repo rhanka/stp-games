@@ -55,6 +55,8 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 - A swipe is reported after its `pointer` `up`. A game that uses both taps and swipes acts on
   `up`, never on `down`, and compares the two positions to leave swipes out.
 - The core consumes the touch moves that start on the canvas, so that the first tap after a fast swipe reaches its button.
+- A pause cancels only the fingers still down, and a game is not told of it. A quick swipe that ended just before goes on for a moment when the round is taken
+  up again: a quarter to half a second in the platform games and the kart. Known, and left as it is.
 - Positions can fall outside the view when the pointer leaves it during a drag.
 - Before a pause, a hidden page or the end of the visit, the game receives `up` for each held action and `cancel` for the
   current pointer, at its last position. A key still held after the pause counts again only once pressed again.
