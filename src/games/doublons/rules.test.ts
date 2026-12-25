@@ -3,6 +3,8 @@ import { advance, checkTutorial, createRecordingRenderer, createTestContext, dar
 import game from './index';
 import { buttonAt, layoutFor, VIEW } from './layout';
 import { bestDirection, DIRS, encodeSave, hasMoves, newRound, parseSave, slideLineRight, stepRound } from './rules';
+import { STONES } from './stones';
+import { FELT_DAY, FELT_NIGHT, WELL_DAY, WELL_NIGHT } from './view2d';
 
 describe('slideLineRight', () => {
   it('merges once per gesture, rightmost first, and caps at rank 11', () => {
@@ -111,5 +113,28 @@ describe('session and rendering', () => {
     tap(inst, 12 + 162 + 12 + 10, 430);
     expect(inst.status.value).toContain('Indice');
     inst.dispose();
+  });
+});
+
+describe('contrast', () => {
+  // Smallest WCAG 2 contrast helper (src/core/testing.ts does not export one).
+  const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const luminance = (c: readonly number[]) => 0.2126 * linear(c[0]) + 0.7152 * linear(c[1]) + 0.0722 * linear(c[2]);
+  const contrast = (a: readonly number[], b: readonly number[]) => {
+    const first = luminance(a);
+    const second = luminance(b);
+    return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+  };
+
+  it('keeps eleven distinct stone shapes with legible rank ink and clear day and evening tray contrast', () => {
+    expect(STONES).toHaveLength(11);
+    expect(new Set(STONES.map((stone) => stone.sides)).size).toBe(11);
+    const trays = [FELT_DAY, WELL_DAY, FELT_NIGHT, WELL_NIGHT];
+    for (const stone of STONES) {
+      expect(contrast(stone.ink, stone.table), `rank ${stone.rank} ink on table`).toBeGreaterThanOrEqual(4.5);
+      for (const tray of trays) {
+        expect(contrast(stone.crown, tray), `rank ${stone.rank} crown on tray`).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 });

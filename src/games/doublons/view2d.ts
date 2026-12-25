@@ -9,10 +9,10 @@ import { STONES } from './stones';
 import { texts } from './texts';
 
 const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
-const FELT_DAY = hex(0x285648);
-const FELT_NIGHT = hex(0x18302c);
-const WELL_DAY = hex(0x1e4237);
-const WELL_NIGHT = hex(0x112420);
+export const FELT_DAY = hex(0x132d26);
+export const FELT_NIGHT = hex(0x0f2521);
+export const WELL_DAY = hex(0x0d211c);
+export const WELL_NIGHT = hex(0x091916);
 const SHADOW = withAlpha(hex(0x0b0806), 0.34);
 const FACET_LINE = withAlpha(hex(0xffffff), 0.28);
 const HINT_DARK = hex(0x1f1812);
