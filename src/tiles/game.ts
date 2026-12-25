@@ -516,7 +516,10 @@ export function createTileGame(game: TileGame): GameModule {
     const pull = (x: number, y: number, release: boolean) => {
       if (!drag || !rules.pull || isWon) return;
       const [a, b] = plane(drag.x, drag.y);
-      const [u, v] = plane(x, y);
+      // At a different depth the same screen x maps to another column.
+      // Measure across the original row so a vertical pull has zero dx.
+      const [u] = plane(x, drag.y);
+      const [, v] = plane(drag.x, y);
       const result = rules.pull(state, drag.cell, u - a, v - b);
       drag.moved ||= Math.hypot(x - drag.x, y - drag.y) >= 9;
       if (!result) return;
