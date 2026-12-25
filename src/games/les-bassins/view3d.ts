@@ -198,7 +198,7 @@ function drawAround(r3: Renderer3D, { board, gifts, time }: Sheet<Ponds>): void 
   for (let i = -9; i < 9; i++) r3.box(((i * 1.1 + now * 0.5 + 60) % 19.8) - 9.9, 0.028, back + ((i & 3) - 1.5) * 0.2 * size, 0.42, 0.008, 0.035, LIGHT, 0);
   // Daisies in the grass, all around.
   for (let i = 0; i < 150; i++) {
-    // The golden ratio less one: its multiples, without their whole part, are spread evenly.
+    // The golden ratio less one: its multiples, without their whole part, are spread evenly. 0.3541: origin not found.
     const [x, z] = [(((i * 0.618) % 1) - 0.5) * (2 * w + (wide ? 11 : 1)), 2.4 - ((i * 0.3541) % 1) * (2 * d + (wide ? 3.4 : 9))];
     if ((Math.abs(x) < w && z < 0.1 && z > -2 * d - 0.3) || Math.abs(z - back) < 0.9 * size) continue;
     r3.box(x, 0.03, z, 0.13, 0.05, 0.05, PETALS[i % 3], 0);

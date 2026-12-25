@@ -27,7 +27,7 @@ export const STUFFS = {
   linen: { color: hex(0xcfc4ae), material: 'cloth' },
 } as const satisfies Record<string, Stuff>;
 
-/** The tone of piece number `index` of this stuff, always the same: the multiples of the golden ratio less one, without their whole part, are spread evenly. */
+/** The tone of piece number `index` of this stuff, always the same: the multiples of the golden ratio less one, without their whole part, are spread evenly. 0.31 only says where they begin. */
 export function toneOf({ color, vary = 0 }: Stuff, index: number): Color {
   const tone = 1 + vary * (2 * ((index * 0.618034 + 0.31) % 1) - 1);
   return [Math.min(1, color[0] * tone), Math.min(1, color[1] * tone), Math.min(1, color[2] * tone), color[3]];

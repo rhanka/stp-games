@@ -293,7 +293,7 @@ const buffet: Picture = {
       r.circle(189.8, 105.6, 3, PAPER);
       r.circle(188, 116, 3, DARK);
       for (let i = 0; i < 5; i++) {
-        // 1.257: a fifth of a turn.
+        // 1.2566: a fifth of a turn.
         const a = -Math.PI / 2 + i * 1.2566;
         r.poly([188 + Math.cos(a) * 4, 125.5 + Math.sin(a) * 4, 188 + Math.cos(a + 1.6) * 1.8, 125.5 + Math.sin(a + 1.6) * 1.8, 188 + Math.cos(a - 1.6) * 1.8, 125.5 + Math.sin(a - 1.6) * 1.8], DARK);
       }

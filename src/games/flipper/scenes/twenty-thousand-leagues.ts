@@ -776,7 +776,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       }
       const rush = inside && knocked && view.step === 0 ? 1 : told >= 0 ? 1 - smooth((told - 1.6) / 1.5) : 0;
       for (let i = 0; i < 16 + 30 * rush; i++) {
-        // Whole steps over 97, a prime: no place comes twice before all have come.
+        // Whole steps, over 13 and 40 for the first ones and over 97 and 60 for the others: no two bubbles rise from the same place.
         const [x, z] = i < 16 ? [((i * 37) % 13) - 6.5, -1.8 + ((i * 17) % 40) / 10 - 1.2] : [((i * 29) % 97) / 9 - 5.4, ((i * 13) % 60) / 10 - 1];
         // The golden ratio less one: its multiples, without their whole part, are spread evenly.
         const up = (((i * 0.618) % 1) + time * (i < 16 ? 0.07 + (i % 4) * 0.02 : 0.5)) % 1;
