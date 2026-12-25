@@ -4,6 +4,7 @@ import type { ButtonId } from './layout';
 import type { BestTimes, HintReason, LevelId } from './rules';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+const pluralEn = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const formatTime = (ms: number): string => {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(s / 60)}:${s % 60 < 10 ? '0' : ''}${s % 60}`;
@@ -101,7 +102,7 @@ export const en: typeof fr = {
     return parts.length > 0 ? `Best time: ${parts.join(', ')}.` : '';
   },
   won: (boards, hints, ms, best) =>
-    `Well done! ${plural(boards, 'board', 'boards')} in ${formatTime(ms)} (${plural(hints, 'hint', 'hints')})${best ? ', new record!' : '.'}`,
+    `Well done! ${pluralEn(boards, 'board', 'boards')} in ${formatTime(ms)} (${pluralEn(hints, 'hint', 'hints')})${best ? ', new record!' : '.'}`,
   reason: (r) => {
     if (r === 'remove') return 'Remove this mirror that is not needed here.';
     if (r === 'turn') return 'Turn this mirror to guide the beam.';

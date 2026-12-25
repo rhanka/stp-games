@@ -32,9 +32,9 @@ function create(ctx: GameContext): GameInstance {
   const bloom = new Float32Array(7 * 7);
   for (let i = 0; i < board.flowers.length; i++) if (trace.flowerTime[board.flowers[i]] >= 0) bloom[board.flowers[i]] = 1;
   let animT = 1, openT = 0, time = 0, boardWon = false, winWait = 0, finished = false;
-  let cursor = -1, btnFocus: ButtonId | null = null, pressed: ButtonId | null = null;
+  let cursor = teaching && ctx.prepared === 'tut-turn' ? 12 : -1, btnFocus: ButtonId | null = null, pressed: ButtonId | null = null;
   let downBase = -1, dragMoved = false, dragOver = -1, dragX = 0, dragY = 0;
-  let hintCell = -1, hintsUsed = loaded?.saved.hintsUsed ?? 0, elapsedMs = loaded?.saved.elapsedMs ?? 0;
+  let hintCell = -1, hintsUsed = loaded?.saved.hintsUsed ?? 0, elapsedMs = loaded?.saved.elapsedMs ?? 0, savedSec = Math.floor(elapsedMs / 1000);
   let layout = upright, camera = gardenCamera(layout, board.size);
   const status = signal(loaded ? texts.resumed : texts.start);
   const score = signal<number | null>(null);
@@ -43,7 +43,9 @@ function create(ctx: GameContext): GameInstance {
   const progress = signal(ctx.progress ?? '');
 
   const persist = () => {
-    if (!teaching && !finished) saves.value = encodeSave({ level: board.level, seed: board.seed, boardIndex, elapsedMs, hintsUsed, mirrors, history });
+    if (teaching || finished) return;
+    savedSec = Math.floor(elapsedMs / 1000);
+    saves.value = encodeSave({ level: board.level, seed: board.seed, boardIndex, elapsedMs, hintsUsed, mirrors, history });
   };
   const retray = (instant = false) => {
     const prevWoken = trace.woken;
@@ -154,7 +156,7 @@ function create(ctx: GameContext): GameInstance {
     ds.dragOver = dragOver; ds.dragX = dragX; ds.dragY = dragY; ds.hintCell = hintCell;
     ds.hintsUsed = hintsUsed; ds.elapsedMs = elapsedMs; ds.animT = animT; ds.openT = openT; ds.time = time; ds.won = boardWon;
   };
-  if (loaded) persist();
+  if (loaded) { persist(); checkBoardWin(); }
   return {
     status, score, outcome, saves, progress,
     input(ev) {
@@ -198,7 +200,13 @@ function create(ctx: GameContext): GameInstance {
         bloom[idx] = lit ? Math.min(1, bloom[idx] + dt / 0.5) : Math.max(0, bloom[idx] - dt / 0.25);
       }
       if (finished || outcome.value) return;
-      if (!boardWon) { if (!teaching) elapsedMs += dt * 1000; return; }
+      if (!boardWon) {
+        if (!teaching) {
+          elapsedMs += dt * 1000;
+          if (saves.value && Math.floor(elapsedMs / 1000) !== savedSec) persist();
+        }
+        return;
+      }
       openT = Math.min(1, openT + dt / 0.65); winWait += dt;
       if (winWait >= 0.8) {
         if (boardIndex + 1 < BOARDS_PER_ROUND) nextBoard();
@@ -214,7 +222,7 @@ function create(ctx: GameContext): GameInstance {
       layout.board.x + layout.board.width, layout.board.y + layout.board.height, layout.board.x, layout.board.y + layout.board.height],
     render3d: solid ? (r3) => { sync(); drawGarden3D(r3, camera, ds); } : undefined,
     render(r) { sync(); if (!solid) drawGarden2D(r, layout, ds); drawOverlay(r, layout, ds, solid); },
-    dispose() { downBase = -1; pressed = null; },
+    dispose() { if (!boardWon && saves.value) persist(); downBase = -1; pressed = null; },
   };
 }
 

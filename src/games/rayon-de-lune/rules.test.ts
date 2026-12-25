@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  checkTutorial, createRecordingRenderer, createTestContext, darkTestTheme, frenchFaults, freshObjects, press, tap, testTheme,
+  advance, checkTutorial, createRecordingRenderer, createTestContext, darkTestTheme, frenchFaults, freshObjects, press, tap, testTheme,
 } from '../../core/testing';
 import type { Renderer } from '../../gl/types';
 import game from './index';
@@ -9,7 +9,7 @@ import {
   type Board, BOARDS_PER_ROUND, decodeProgress, decodeSave, encodeSave, findHint, generateBoard, isSolved,
   LEVELS, type LevelId, type MirrorVal, recordBest, solveBoard, traceLight,
 } from './rules';
-import { texts } from './texts';
+import { en, texts } from './texts';
 import { contrast, P } from './view2d';
 
 // Slow independent ray tracer to cross-check rules.ts without sharing traversal code.
@@ -186,4 +186,26 @@ it('keeps layout, 44 px squares, 12 px words, contrasts and tutorial', () => {
   expect(contrast(P.panelInkNight, P.panelNight)).toBeGreaterThanOrEqual(4.5);
   expect(checkTutorial(game)).toEqual([]);
   expect(frenchFaults(texts)).toEqual([]);
+});
+
+it('resumes solved boards, saves elapsed time, focuses the turn lesson mirror, and pluralizes English hints', () => {
+  const b = generateBoard('facile', 7, 0);
+  const solved = solveBoard(b, 1, 3000).solutions[0];
+  const saved = encodeSave({ level: b.level, seed: b.seed, boardIndex: 0, elapsedMs: 5000, hintsUsed: 0, mirrors: solved, history: [] });
+  const resumed = game.create(createTestContext({ seed: 7, meta: game.meta, options: { vue: '2d' }, prepared: saved }));
+  expect(resumed.status.value).toBe(texts.boardWon(1, BOARDS_PER_ROUND));
+  advance(resumed, 1);
+  expect(decodeSave(resumed.saves!.value)?.saved.boardIndex).toBe(1);
+
+  advance(resumed, 30);
+  resumed.dispose();
+  expect(decodeSave(resumed.saves!.value)?.saved.elapsedMs).toBeGreaterThanOrEqual(34_000);
+
+  const actions: string[] = [];
+  const tut = game.create(createTestContext({ seed: 1, meta: game.meta, options: { vue: '2d' }, prepared: 'tut-turn', did: (a) => actions.push(a) }));
+  press(tut, 'primary');
+  expect(actions).toEqual(['turn']);
+
+  expect(en.won(BOARDS_PER_ROUND, 0, 10_000, false)).toContain('(0 hints)');
+  expect(en.won(BOARDS_PER_ROUND, 1, 10_000, false)).toContain('(1 hint)');
 });
