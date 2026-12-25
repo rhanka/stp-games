@@ -1,0 +1,359 @@
+import { computed, signal } from '@preact/signals';
+import type { Action, GameContext, GameInstance, Outcome } from '../../core/contract';
+import { Framed } from '../../gl/framed';
+import { drawButton, faceOf } from '../../gl/ivory';
+import { cellAt, holds, layoutFor, stoneOf, UPRIGHT, VIEW } from '../../grids/layout';
+import { drawButtons, drawHint, drawPath, drawShade, drawSheet, hintWidth, type Stone } from '../../grids/panel';
+import { createSolidView } from '../../grids/solid';
+import { texts as shared } from '../../grids/texts';
+import { rotate, sides } from '../../lines/flow';
+import type { Saved } from '../../tiles/store';
+import { period, turn, won } from './rules';
+import { texts } from './texts';
+import { drawFlat, hollow, pollen } from './view';
+import { solid } from './view3d';
+import { flower, Water } from './water';
+
+export const groups = ['jet', 'bords', 'pierres', 'potager'];
+const encode = (ports: ArrayLike<number>) => Array.from(ports, (m) => m.toString(16)).join('');
+const decode = (text: string) => [...text].map((c) => parseInt(c, 16));
+type Resume = Saved & { left: number; group: number };
+
+function resume(ctx: GameContext, levels: string[], group: number): Resume | null {
+  if (!ctx.prepared?.startsWith('{')) return null;
+  try {
+    const s: Resume = JSON.parse(ctx.prepared);
+    if (typeof s.helped !== 'boolean' || s.group !== group || !Number.isInteger(s.level) || !levels[s.level] ||
+        !Number.isInteger(s.left) || s.left < 1 || s.left > 4 || !Array.isArray(s.history)) return null;
+    const { puzzle } = new Water(levels[s.level]);
+    const valid = (text: string) => typeof text === 'string' && text.length === puzzle.initial.length &&
+      decode(text).every((m, at) => puzzle.fixed[at] ? puzzle.initial[at] === m :
+        [0, 1, 2, 3].some((i) => rotate(puzzle.initial[at], i) === m)) && !won(puzzle, decode(text));
+    return valid(s.state) && s.history.every(valid) ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+export function create(ctx: GameContext): GameInstance {
+  const lesson = ctx.prepared === 'lesson' || ctx.prepared === 'bud';
+  const levels = lesson ? ['3x3:oTl/oto/.lo:01111302:1,0'] : ctx.part as string[];
+  const group = Math.max(0, groups.indexOf(ctx.options.jardin));
+  const name = texts.names[group];
+  const offset = group * 16;
+  const marks = /^[012]{64}$/.test(ctx.progress ?? '') ? [...ctx.progress!].map(Number) : Array<number>(64).fill(0);
+  const saved = resume(ctx, levels, group);
+  const series = [4, 3, 2, 2][group];
+  let left = saved?.left ?? series;
+  let level = saved?.level ?? (lesson || ctx.did ? 0 : Math.max(0, levels.findIndex((_, i) => !marks[offset + i])));
+  let water = new Water(levels[level]);
+  if (saved) water.connect(decode(saved.state));
+  if (ctx.prepared === 'bud') {
+    const ports = water.puzzle.solution.slice();
+    ports[0] = rotate(ports[0], -1);
+    water.connect(ports);
+  }
+  const history = saved ? [...saved.history] : [];
+  let helped = saved?.helped ?? false;
+  let settled = 0;
+  const progress = signal(marks.some(Boolean) ? marks.join('') : '');
+  const saves = signal(saved ? ctx.prepared! : '');
+  const outcome = signal<Outcome | null>(null);
+  const chapter = signal({ name, count: `${level + 1}/16` });
+  const status = signal(texts.start);
+  const written = signal(false);
+  const framed = new Framed();
+  let layout = UPRIGHT;
+  const scene = signal(createSolidView(solid, water.board));
+  const eye = () => scene.peek().camera;
+  if (ctx.options.vue === '2d') eye().show('2d', true);
+  let calm = false;
+  let disposed = false;
+  let keys = false;
+  let cursor = 0;
+  let buttons = -1;
+  let path: Stone[] | null = null;
+  let focus = 0;
+  let pressed = -1;
+  let startX = 0, startY = 0;
+
+  function say(text: string, shown = false) {
+    written.value = shown || layout.wide;
+    status.value = text;
+  }
+  function describe(at: number) {
+    const { puzzle: g, values, network } = water;
+    const m = values[at];
+    const kind = !m ? 0 : at === g.source ? 1 : g.fixed[at] ? 2 : flower(m) ? 3 : 4;
+    const ports = sides.flatMap((s, k) => m & s ? [texts.directions[k]] : []);
+    return [texts.place(Math.floor(at / g.columns) + 1, at % g.columns + 1), texts.kinds[kind] + '.',
+      ...(!m ? [] : [ports.join(', ') + '.', network.distance[at] >= 0 ? texts.wet : texts.dry]),
+      ...(network.leaks[at] ? [texts.leak] : [])].join(' ');
+  }
+  function save() {
+    const data: Resume = { group, level, left, history: history.slice(-200), count: history.length, helped, state: encode(water.values) };
+    saves.value = JSON.stringify(data);
+  }
+  function cancel() {
+    pressed = -1;
+    water.cursor = keys && buttons < 0 && !path && !water.hint && water.finish < 0 ? cursor : -1;
+  }
+  function close() {
+    path = null;
+    water.hint = null;
+    buttons = -1;
+    cancel();
+    say(keys ? describe(cursor) : texts.start, keys);
+  }
+  function open(index: number) {
+    level = index;
+    history.length = 0;
+    settled = 0;
+    helped = false;
+    cursor = 0;
+    water = new Water(levels[level]);
+    const view = createSolidView(solid, water.board);
+    if (eye().shown.peek() === '2d') view.camera.show('2d', true);
+    view.fit(layout);
+    scene.value = view;
+    chapter.value = { name, count: `${level + 1}/16` };
+    close();
+    save();
+  }
+  function spin(at: number, direction = 1) {
+    const { puzzle: g, values } = water;
+    const ports = turn(g, [...values], at, direction);
+    if (!ports) {
+      if (values[at]) {
+        water.knock = at;
+        water.shake = 0.23;
+        ctx.sound?.('thud');
+        say(keys ? describe(at) : texts.fixed, keys);
+        ctx.did?.('fixed');
+      }
+      return;
+    }
+    history.push(encode(values));
+    cursor = at;
+    water.connect(ports, at, direction);
+    close();
+    ctx.sound?.('tap');
+    ctx.did?.('turn');
+    if (!won(g, ports)) {
+      save();
+      return;
+    }
+    water.finish = 0;
+    water.cursor = -1;
+    marks[offset + level] = Math.max(marks[offset + level], helped ? 1 : 2);
+    progress.value = marks.join('');
+    say(texts.done, true);
+    ctx.did?.('won');
+  }
+  function hint() {
+    const { puzzle: g, values } = water;
+    const step = g.order.find(({ at }) => values[at] !== g.solution[at]);
+    if (!step) return;
+    const { at, reason, why } = step;
+    let turns = 1;
+    while (turns < period(values[at]) && rotate(values[at], turns) !== g.solution[at]) turns++;
+    const text = texts.why[reason] + ' ' + texts.taps(turns);
+    water.hint = { rule: reason, cells: [{ at, mask: 1 << g.solution[at] }], why, text };
+    cursor = at;
+    water.cursor = -1;
+    focus = 0;
+    helped = true;
+    save();
+    say(describe(at) + ' ' + text, true);
+    ctx.sound?.('card');
+    ctx.did?.('hint');
+  }
+  function announcePath() {
+    const s = path?.[focus];
+    say(s ? shared.stone(s.name, true, s.mark, s.here) : shared.close, true);
+  }
+  function act(index: number) {
+    if (path) {
+      if (index === path.length) close();
+      else {
+        left = series;
+        open(index);
+      }
+    } else if (water.hint) {
+      if (index === 0) spin(cursor);
+      else close();
+    } else if (index === 0) {
+      const last = history.pop();
+      if (!last) return say(shared.nothing);
+      const state = decode(last);
+      const at = state.findIndex((m, i) => water.values[i] !== m);
+      const direction = rotate(water.values[at], -1) === state[at] ? -1 : 1;
+      water.connect(state, at, direction);
+      ctx.sound?.('move');
+      ctx.did?.('undo');
+      say(shared.undone);
+      save();
+    } else if (index === 1) hint();
+    else if (index === 2) {
+      path = levels.map((_, i) => ({ name: String(i + 1), mark: marks[offset + i] as Stone['mark'], here: level === i, open: true }));
+      focus = level;
+      announcePath();
+    } else if (index === 3) open(level);
+    else spin(index - 4);
+  }
+
+  function key(action: Action) {
+    const dx = Number(action === 'right') - Number(action === 'left');
+    const dy = Number(action === 'down') - Number(action === 'up');
+    const primary = action === 'primary', secondary = action === 'secondary';
+    if (path || water.hint) {
+      if (secondary) return close();
+      if (primary) return act(focus);
+      focus = Math.max(0, Math.min(path?.length ?? 1, focus + dx + dy * (path ? layout.path.columns : 1)));
+      if (path) announcePath();
+      else say(focus ? shared.close : shared.doIt, true);
+    } else if (buttons >= 0) {
+      if (primary) return act(buttons);
+      if (secondary || dy < 0) return close();
+      buttons = Math.max(0, Math.min(3, buttons + dx + dy));
+      say([shared.undo, shared.hint, shared.path, texts.restart][buttons], true);
+    } else {
+      if (primary || secondary) return spin(cursor, secondary ? -1 : 1);
+      const { columns, rows } = water.puzzle;
+      const step = scene.peek().step(dx, dy);
+      const col = cursor % columns + step.columns;
+      const row = Math.floor(cursor / columns) + step.rows;
+      if (col >= 0 && col < columns && row >= 0 && row < rows) cursor = row * columns + col;
+      else if (dy > 0) buttons = 0;
+      cancel();
+      say(buttons < 0 ? describe(cursor) : shared.undo, true);
+    }
+  }
+
+  const spot = { x: 0, y: 0 };
+  const restart = () => layout.brushes(2)[0];
+  function hit(x: number, y: number) {
+    if (path) {
+      x -= layout.path.left;
+      return holds(layout.path.close, x, y) ? path.length : path.findIndex((_, i) => holds(stoneOf(layout.path, i), x, y));
+    }
+    if (water.hint) {
+      const index = layout.panelButtons.findIndex((box) => holds(box, x, y));
+      if (index >= 0 || holds(layout.panel, x, y)) return index;
+    }
+    if (!water.hint && holds(restart(), x, y)) return 3;
+    const control = layout.buttons.findIndex((box) => holds(box, x, y));
+    if (!water.hint && control >= 0) return control;
+    if (eye().shown.peek() === '2d') {
+      spot.x = (x - layout.sheet.left) / layout.sheet.zoom;
+      spot.y = (y - layout.sheet.top) / layout.sheet.zoom;
+    } else if (!scene.peek().flatten(x, y, spot)) return -1;
+    const at = cellAt(water.board, spot.x, spot.y);
+    if (water.hint) return at === cursor ? 0 : -1;
+    return at < 0 ? -1 : at + 4;
+  }
+
+  return {
+    status, written, score: signal(null), outcome, progress, saves, chapter,
+    view: {
+      shown: computed(() => scene.value.camera.shown.value),
+      moved: computed(() => scene.value.camera.moved.value),
+      turn(event) { cancel(); eye().turn(event); },
+      show(view) { cancel(); eye().show(view, true); },
+    },
+    fit(shape) {
+      cancel();
+      layout = layoutFor(shape);
+      scene.peek().fit(layout);
+      written.value = layout.wide || keys || !!path || !!water.hint;
+    },
+    field: () => scene.peek().outline(),
+    target3d(target) {
+      return target.y === UPRIGHT.buttons[1].y ? layout.buttons[1] : scene.peek().seenRect(target);
+    },
+    input(event) {
+      if (disposed || outcome.peek() || water.finish >= 0) return;
+      if (event.type === 'action' && event.phase === 'down') {
+        keys = true;
+        cancel();
+        key(event.action);
+      }
+      if (event.type !== 'pointer') return;
+      keys = false;
+      if (eye().input(event, (x, y) => !path && !water.hint && hit(x, y) < 0)) return cancel();
+      const { phase, x, y } = event;
+      if (phase === 'down') {
+        buttons = -1;
+        cancel();
+        startX = x;
+        startY = y;
+        pressed = hit(x, y);
+        if (!path && !water.hint && pressed >= 4) water.cursor = pressed - 4;
+      } else if (phase === 'cancel' || Math.hypot(x - startX, y - startY) > 18) cancel();
+      else if (phase === 'up') {
+        const index = pressed;
+        cancel();
+        if (index >= 0 && hit(x, y) === index) act(index);
+      }
+    },
+    update(dt) {
+      if (disposed || outcome.peek()) return;
+      if (pressed < 0) eye().update(dt, calm);
+      water.advance(dt, calm, (i) => {
+        if (!calm || flower(water.values[i])) ctx.sound?.(flower(water.values[i]) ? 'bell' : 'pop', 0, Math.min(10, water.network.distance[i]));
+      });
+      if (water.finish < 0) return;
+      water.finish += dt;
+      if (!calm && water.since.some((age) => age < 0.36)) return;
+      if (settled === 0) {
+        ctx.sound?.('splash');
+        for (const note of [0, 2, 4]) ctx.sound?.('bell', 0.1, note);
+        say(texts.done);
+      }
+      settled += dt;
+      if (settled < 0.9) return;
+      if (--left && level + 1 < levels.length) open(level + 1);
+      else {
+        saves.value = '';
+        outcome.value = { result: 'won', message: texts.won };
+      }
+    },
+    render3d(r) {
+      calm = r.reducedMotion;
+      scene.peek().draw(r, water);
+    },
+    render(r) {
+      calm = r.reducedMotion;
+      const ink = eye().ink;
+      if (ink > 0) {
+        r.opacity(ink);
+        drawFlat(layout.wide ? framed.on(r, layout.sheet) : r, water);
+        r.opacity(1);
+      }
+      if (path) {
+        drawShade(r);
+        const page = layout.wide ? framed.on(r, { ...VIEW, left: layout.path.left, top: 0, zoom: 1 }) : r;
+        drawPath(page, name, texts.choose, path, keys ? focus : -1, pressed, layout.path);
+      } else if (water.hint) drawHint(r, layout, water.hint.text, hintWidth(layout), keys ? focus : -1, pressed);
+      else if (water.finish < 0) {
+        drawButtons(r, layout, history.length > 0, false, buttons, pressed);
+        const box = restart();
+        const y = drawButton(r, box, 'ready', pressed === 3, buttons === 3);
+        r.text(texts.restart, box.x + box.width / 2, y, layout.letter || 15, faceOf(r.theme, 'ready').ink, { weight: 'bold' });
+        const tally = layout.brushes(2)[1];
+        drawSheet(r, tally);
+        const size = layout.letter || 17;
+        const x = tally.x + tally.width / 2, mid = tally.y + tally.height / 2 - 1;
+        const buds = water.puzzle.initial.flatMap((m, i) => flower(m) && i !== water.puzzle.source ? [i] : []);
+        const full = buds.filter((at) => water.pose(at, calm).open > 0).length;
+        r.text(`${full}/${buds.length}`, x + size * 0.65, mid, size, faceOf(r.theme, 'ready').ink, { weight: 'bold' });
+        for (let i = 0; i < 5; i++) {
+          const a = i * Math.PI * 0.4;
+          r.circle(x - size * 1.25 + 7 * Math.cos(a), mid + 7 * Math.sin(a), 4.4, hollow);
+        }
+        r.circle(x - size * 1.25, mid, 4.5, pollen);
+      }
+    },
+    dispose() { disposed = true; },
+  };
+}
