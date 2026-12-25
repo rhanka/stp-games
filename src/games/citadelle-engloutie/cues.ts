@@ -65,7 +65,7 @@ export function createWatcher(dive: Dive): Watcher {
   const exit = level.marks.find(({ name }) => name === 'exit')!;
   const wheelsAt = level.marks.filter(({ name }) => name === 'wheel');
   let fall: Drop | null = null;
-  let [eye, glance, reason, runs, turned, swims, pushes, floats, under] = [0, 0, 0, 0, -1, 0, false, false, 0];
+  let [eye, glance, reason, runs, turned, swims, pushes, floats, under] = [0, 0, 0, 0, -1, 0, 0, false, 0];
   const lookAt = (x: number) => { [eye, glance] = [x, GLANCE]; };
   /** Her hands are on the door, in the water or in the middle of a jump too, and the thumb goes on towards it. */
   const isPushing = (state: State, { x }: Input): boolean => {
@@ -110,7 +110,8 @@ export function createWatcher(dive: Dive): Watcher {
         // To the wheel; or to the float, once the water is on its way.
         lookAt(flowAt(dive, state, wheel, false)?.into === door!.pool || wheel < 0 ? x + w - 0.5 : wheelsAt[wheel].x);
       }
-      pushes = pushing;
+      // One answer for each contact: in the water she moves a little, and half a second away from it is the same one.
+      pushes = pushing ? 30 : Math.max(0, pushes - 1);
       const near = wheelNear(dive, state);
       now.flow = near >= 0 ? flowAt(dive, state, near, true) : runs > 0 ? flowAt(dive, state, turned, false) : null;
       now.drop = fall ?? (state.steps % 4 ? now.drop : dropAt(dive, state));

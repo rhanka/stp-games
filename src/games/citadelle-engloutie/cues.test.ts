@@ -55,6 +55,8 @@ it('answers a push on the shut door once, and shows what opens it', () => {
   expect([watcher.look, watcher.now.knock > 0.9]).toEqual([6.5, true]);
   expect(play([{ x: 1 }, 200])).toEqual([]);
   expect([watcher.look, watcher.now.knock]).toEqual([null, 0]);
+  // Once, down to the urchins.
+  expect(play([{ x: 1 }, 1500, (state) => diverOf(state).act === 'hurt'])).toEqual(['stung']);
 });
 
 it('shows which basin a wheel empties, before and after it is turned', () => {
