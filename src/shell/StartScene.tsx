@@ -41,7 +41,7 @@ export function StartScene({ meta, onHelp, helpButton, notes, characters = false
         <a class="g-round stays" href={listHref.value}><Icon name="back" /><span class="visually-hidden">{texts.back}</span></a>
         {isHeardIn(meta) && <SoundButton voice={voice} />}
         <PinButton meta={meta} wide />
-        {/* Its place is kept while the game loads: the sound and the pin, which answer all the time, do not move under the finger. */}
+        {/* Its place is kept while the game loads: the sound and the pin do not move under the finger. */}
         {onHelp ? (
           <button ref={helpButton} type="button" class="g-round" onClick={onHelp}><Icon name="help" /><span class="visually-hidden">{texts.help}</span></button>
         ) : <span class="g-round" style={{ visibility: 'hidden' }} />}

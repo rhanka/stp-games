@@ -227,7 +227,7 @@ test.describe('catalogue on a phone', () => {
 test.describe('without a worker', () => {
   test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
 
-  for (const [width, height] of [[360, 640], [740, 360]]) {
+  for (const [width, height] of [[360, 640], [568, 320], [740, 360]]) {
     test(`the bar of a game stays in its place and answers while the game opens, ${width} x ${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       let come = () => {};
@@ -245,10 +245,23 @@ test.describe('without a worker', () => {
       await settled(page);
       const before = await places();
       expect(before, 'the link, the sound and the pin').toHaveLength(3);
+      // Two presses in the very moment when the game opens, whatever the speed of the machine: the new button of the rules refuses its own, so the guard is there, and the pin answers.
+      await page.evaluate(() => {
+        const press = (button: Element) => {
+          for (const type of ['pointerdown', 'pointerup', 'click']) button.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, detail: 1, pointerId: 9 }));
+        };
+        new MutationObserver((_, observer) => {
+          const rules = document.querySelector('.g-start form .g-bar > button:last-child');
+          if (!rules) return;
+          observer.disconnect();
+          press(rules);
+          press(document.querySelector('.g-bar > .pin-wide')!);
+        }).observe(document, { childList: true, subtree: true });
+      });
       come();
       await expect(page.getByRole('button', { name: 'Jouer', exact: true })).toBeVisible();
-      // At once: a player does not wait for a button that was there already.
-      await pin(page, 'Briques du jardin').tap();
+      await expect(page.getByRole('heading', { level: 1 }), 'the rules stay shut').toHaveText('Briques du jardin');
+      await expect(page.getByRole('button', { name: 'Comment jouer', exact: true })).toBeVisible();
       await expect(pin(page, 'Briques du jardin')).toHaveAttribute('aria-pressed', 'true');
       expect((await places()).slice(0, 3)).toEqual(before);
     });
