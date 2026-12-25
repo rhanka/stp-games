@@ -116,12 +116,13 @@ export function createWheel(): Wheel {
       }
       if (phase === 'cancel') short = swipe = 0;
       if (finger !== thumb) return;
-      if (phase === 'move') {
+      // The last stretch may come with the `up` alone, without a `move`. The place of a `cancel` means nothing.
+      if (phase !== 'cancel') {
         [x, y] = [event.x, event.y];
         anchor = clamp(anchor, x - travel, x + travel);
         far = Math.max(far, Math.abs(x - anchor) / travel);
-        return;
       }
+      if (phase === 'move') return;
       // A quick touch is a swipe from where it came. On a slow device a thumb that had rested or steered can also pull and leave between two steps: that way is
       // measured from the place that a step has seen, since the anchor follows a thumb that goes out and back. It counts only on the side of the anchor where
       // the thumb ends, and not for one that comes home to rest.

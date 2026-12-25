@@ -104,6 +104,10 @@ describe('the thumb', () => {
     // Where the thumb is at each step, then its places between the last step and the moment when it leaves, to one side; and where the kart turns.
     const cases = [
       { name: 'a swipe after a rest', read: [0], unread: [22, 45, 68, 90], way: 1 },
+      { name: 'the same in one stretch', read: [0], unread: [90], way: 1 },
+      { name: 'at once in one stretch', read: [], unread: [90], way: 1 },
+      // A quick touch is measured from where it came down, not from the anchor that has followed it.
+      { name: 'out and half back at once', read: [], unread: [90, 47], way: 1 },
       { name: 'a roll after a rest', read: [0], unread: [12], way: 0 },
       { name: 'far out and back after a rest', read: [0], unread: [60, 130, 60, 4], way: 0 },
       { name: 'far out and back at once', read: [], unread: [60, 130, 60, 4], way: 0 },
@@ -113,14 +117,15 @@ describe('the thumb', () => {
       { name: 'a slow pull up to the end', read: [10, 20, 30, 40, 50], unread: [54], way: 0 },
     ];
     // The game plays up to six steps in one frame, whatever its length, and the touches come between two frames.
-    for (const frame of [17, 80, 100, 160, 250]) for (const side of [1, -1]) for (const { name, read, unread, way } of cases) {
+    for (const frame of [17, 80, 100, 160, 250]) for (const side of [1, -1]) for (const moved of [true, false]) for (const { name, read, unread, way } of cases) {
       const wheel = createWheel();
       const play = () => after(wheel, Math.min(6, Math.round(frame * 0.06)));
       wheel.input(at('down', 168));
       for (const far of read) { wheel.input(at('move', 168 + side * far)); for (let time = 0; time < 400; time += frame) play(); }
-      for (const far of unread) wheel.input(at('move', 168 + side * far));
+      // A slow browser can tell the last place with the `up` alone.
+      for (const far of moved ? unread : unread.slice(0, -1)) wheel.input(at('move', 168 + side * far));
       wheel.input(at('up', 168 + side * unread[unread.length - 1]));
-      expect(Math.sign(play().pull) * side + 0, `${name}, frames of ${frame} ms, side ${side}`).toBe(way);
+      expect(Math.sign(play().pull) * side + 0, `${name}, frames of ${frame} ms, side ${side}, last move told ${moved}`).toBe(way);
       for (let i = 0; i < 40; i++) play();
       expect(play().pull).toBe(0);
     }
