@@ -18,7 +18,8 @@
  * outline: soft parts for the look "Doux", cubes from a text grid for the look "Gros pixels". The flat view uses the cubes too.
  */
 import type { Color } from '../../../gl/types';
-import type { Renderer3D } from '../../../gl3d/types';
+import type { Mesh } from '../../../gl3d/shapes';
+import type { MutableVec3, Renderer3D } from '../../../gl3d/types';
 
 /** Colours by letter, as 0xrrggbb. */
 export type Paint = Readonly<Record<string, number>>;
@@ -76,7 +77,31 @@ export function weightOf({ kinds, numbers }: Model): number {
   return sum;
 }
 
-export function drawModel(r3: Renderer3D, { kinds, numbers, colors }: Model): void {
+/** A box without its lower face. Its size is written before each use. */
+const openBox = (() => {
+  const vertices: number[] = [];
+  const indices: number[] = [];
+  for (const [axis, sign] of [[0, 1], [0, -1], [1, 1], [2, 1], [2, -1]]) {
+    const from = vertices.length / 6;
+    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const corner = [0, 0, 0, 0, 0, 0];
+      corner[axis] = sign / 2;
+      corner[axis + 3] = sign;
+      corner[(axis + 1) % 3] = (u * sign) / 2;
+      corner[(axis + 2) % 3] = v / 2;
+      vertices.push(...corner);
+    }
+    indices.push(from, from + 1, from + 2, from, from + 2, from + 3);
+  }
+  const size: MutableVec3 = [1, 1, 1];
+  return { vertices: new Float32Array(vertices), indices: new Uint16Array(indices), size, centre: [0, 0, 0], rounds: [], parts: [] } satisfies Mesh;
+})();
+
+/**
+ * `upright`: in big pixels, the boxes go without their lower face, one sixth of their triangles. Only for what stands or slides under the camera and never
+ * leans: nobody can see that face then.
+ */
+export function drawModel(r3: Renderer3D, { kinds, numbers, colors }: Model, upright = false): void {
   for (let i = 0, n = 0; i < kinds.length; i++, n += STRIDE) {
     const x = numbers[n];
     const y = numbers[n + 1];
@@ -85,6 +110,13 @@ export function drawModel(r3: Renderer3D, { kinds, numbers, colors }: Model): vo
     const b = numbers[n + 4];
     const c = numbers[n + 5];
     const color = colors[i];
+    if (kinds[i] === 0 && upright) {
+      openBox.size[0] = a;
+      openBox.size[1] = b;
+      openBox.size[2] = c;
+      r3.mesh(openBox, x, y, z, color);
+      continue;
+    }
     if (kinds[i] === 0) {
       r3.box(x, y, z, a, b, c, color, numbers[n + 6]);
       continue;

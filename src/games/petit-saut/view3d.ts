@@ -474,7 +474,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     r3.push();
     r3.translate(x, y + raised, z);
     if (turned) r3.rotateY(Math.PI);
-    drawModel(r3, plain && isPlain(-z) ? plain : above || -z > distant ? high : -z > detailed ? lean : model);
+    drawModel(r3, plain && isPlain(-z) ? plain : above || -z > distant ? high : -z > detailed ? lean : model, filled());
     r3.pop();
   };
 
@@ -746,7 +746,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       const { model } = models.decor[seed % models.decor.length];
       r3.push();
       r3.translate(column - 0.25 + ((seed % 5) * 0.5) / 4, y, z - 0.25);
-      drawModel(r3, model);
+      drawModel(r3, model, filled());
       r3.pop();
     }
     if (meadow.spring >= 0) {
@@ -758,7 +758,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       r3.push();
       r3.translate(meadow.spring, y, z);
       r3.scale(1 / Math.sqrt(tall), tall, 1 / Math.sqrt(tall));
-      drawModel(r3, models.spring.model);
+      drawModel(r3, models.spring.model, filled());
       r3.pop();
     }
     if (meadow.lantern >= 0 && !world.gathered.has(index)) {
@@ -770,7 +770,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
       r3.translate(meadow.lantern, y + 0.12 + 0.05 * sway, z);
       // The cubes stay on their grid.
       if (!cubes) r3.rotateY(0.35 * sway);
-      drawModel(r3, above ? models.lantern.high : models.lantern.model);
+      drawModel(r3, above ? models.lantern.high : models.lantern.model, filled());
       r3.pop();
     }
     if (meadow.gift) drawGift(r3, meadow.gift.kind, meadow.gift.column, y, z, still);
