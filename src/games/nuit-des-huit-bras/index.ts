@@ -4,12 +4,13 @@ import { worded } from '../../core/words';
 import { FluidRenderer } from '../../gl3d/fluid';
 import type { Pace } from './arms';
 import { isAfar, LATER } from './beam';
+import type { drawFlat } from './flat';
 import { box } from './box';
 import { createHands } from './controls';
 import { FLAT, fieldOf, type Frame, frameOf, VIEW } from './frame';
 import { drawHud } from './hud';
 import { comeBack, LIVES, stepWorld } from './rules';
-import { type Kept, lampsOf, NIGHTS, read, write, writeNext } from './save';
+import { isWon, type Kept, lampsOf, NIGHTS, read, write, writeNext } from './save';
 import { ROWS, SCREENS } from './screens';
 import { createSounds } from './sounds';
 import { texts } from './texts';
@@ -33,17 +34,17 @@ const meta: GameMeta = {
   educational: false,
   energy: 'very-lively',
   fingers: 2,
+  parts: { option: 'vue', only: ['2d'] },
   options: [
     { id: 'allure', label: texts.options.pace, default: 'brise', choices: (['brise', 'grand-vent', 'tempete'] as const).map((value) => ({ value, label: texts.paces[value] })) },
     { id: 'vue', label: texts.options.view, default: '3d', choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }] },
   ],
 };
 
-function create({ options, random, sound, prepared, later }: GameContext): GameInstance {
-  // The flat view and the last picture come beside the game: a round in 2D waits for its own, and asks again every three seconds.
-  let asked = 0;
-  const ask = () => void later?.().catch(() => {});
-  ask();
+function create({ options, random, sound, prepared, later, part }: GameContext): GameInstance {
+  /** The last picture comes while one plays, and is asked for again at each screen; without it the last screen stays in view. */
+  const bring = () => { if (!LATER.afar) later?.().catch(() => {}); };
+  const flat = part as typeof drawFlat | undefined;
   const pace = options.allure as Pace;
   const solid = options.vue !== '2d';
   const scene = solid ? createScene() : null;
@@ -91,6 +92,8 @@ function create({ options, random, sound, prepared, later }: GameContext): GameI
     }
     const { id } = SCREENS[index];
     status.value = texts.begin[id];
+    if (kept && isWon(kept)) [world.done, status.value] = [0, texts.shining];
+    bring();
     chapter.value = { name: night > 0 ? `${texts.screens[id]}, ${texts.night(night + 1).toLowerCase()}` : texts.screens[id], count: `${index + 1}/${SCREENS.length}` };
     goal = world.keeper.y;
     follow(world.keeper.y);
@@ -139,12 +142,13 @@ function create({ options, random, sound, prepared, later }: GameContext): GameI
     if (!world.taught || world.lives <= 0) return;
     if (world.done < 0) {
       const five = Math.floor(world.clock / 5);
-      if (five === told5 && !world.news.some((one) => one === 'lit' || one === 'oil' || one === 'life' || one === 'flame')) return;
+      if (five === told5 && !world.news.some((one) => one === 'lit' || one === 'oil' || one === 'life' || one === 'flame' || one === 'out')) return;
       told5 = five;
       saves.value = write(world, missed);
     } else if (world.news.includes('done')) {
       const { index, night, lives, missed: left } = after();
-      saves.value = night < NIGHTS ? writeNext(index, night, lives, world.score, left) : saves.value;
+      // Won: whoever leaves during the last picture finds it again, then the end and its points.
+      saves.value = night < NIGHTS ? writeNext(index, night, lives, world.score, left) : write(world, missed);
     }
   };
 
@@ -155,13 +159,6 @@ function create({ options, random, sound, prepared, later }: GameContext): GameI
     },
     update(dt) {
       if (outcome.peek()) return;
-      if (!scene && !LATER.flat) {
-        hands.settle();
-        status.value = texts.coming;
-        if ((asked += dt) > 3) { asked = 0; ask(); }
-        return;
-      }
-      if (status.peek() === texts.coming) status.value = texts.begin[SCREENS[world.index].id];
       if (looking && held < 2) {
         held += dt;
         hands.settle();
@@ -200,7 +197,7 @@ function create({ options, random, sound, prepared, later }: GameContext): GameI
     },
     field: () => fieldOf(frame),
     render(r) {
-      if (!scene) LATER.flat?.(r, world, frame);
+      if (!scene) flat?.(r, world, frame);
       if (!isAfar(world)) drawHud(r, world, frame, hands);
     },
     ...(scene && { render3d: (r3) => {

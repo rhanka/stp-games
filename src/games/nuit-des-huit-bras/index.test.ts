@@ -1,22 +1,27 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import type { GameInstance } from '../../core/contract';
+import { withParts } from '../../core/parts';
 import { advance, createRecordingRenderer, createTestContext, frenchFaults, press } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { placeHero } from '../../platform';
 import { createHands } from './controls';
-import module from './index';
-import { LATER } from './beam';
+import own from './index';
 import { drawFlat } from './flat';
 import { frameOf } from './frame';
+import { LATER } from './beam';
 import './later';
-import { roundByHand } from './robot';
+import { createRobot, GOOD, roundByHand } from './robot';
 import { read } from './save';
-import { stepWorld } from './rules';
+import { stepWorld, WAVE } from './rules';
 import { fr } from './texts';
 import { createScene } from './view3d';
-import { createWorld } from './world';
+import { createWorld, type World } from './world';
+import { createSession } from '../../core/session';
+import { createSaved, followSaved } from '../../shell/saved';
 
+/** As the shell gives it: a round in 2D has its flat view. */
+const module = withParts(own, () => drawFlat);
 const { meta } = module;
 const start = (options: Record<string, string> = {}, prepared?: string) => module.create(createTestContext({ seed: 4, meta, options, prepared }));
 const hold = (game: GameInstance, action: 'left' | 'right' | 'up' | 'primary', seconds: number) => {
@@ -133,25 +138,13 @@ describe('a round that was left', () => {
     advance(game, 8);
     expect(game.saves!.value).toBe('');
   });
-  it.each(['', '4', '4:1', '0:9', '9.0.3.0.0.0.000.11', '2.1.0.10.0.0.000.11', '2.1.3.10.0.0.111.11', '2.1.3.10.0.0.0000.11', '2.1.3.10.99.0.000.11', '3.0.3.0.0.0.0100.11', '2.1.2.4200.3.47.110', 'x', '{"a":1}', '2.1.2.-5.0.0.000.11'])('that is damaged, « %s », gives a new round', (text) => {
+  it.each(['', '4', '4:1', '0:9', '9.0.3.0.0.0.000.11', '2.1.0.10.0.0.000.11', '2.1.3.10.0.0.111.11', '2.1.3.10.0.0.0000.11', '2.1.3.10.99.0.000.11', '3.0.3.0.0.0.0100.111', '3.0.3.0.0.0.1111.111', '2.1.2.4200.3.47.110', 'x', '{"a":1}', '2.1.2.-5.0.0.000.11'])('that is damaged, « %s », gives a new round', (text) => {
     expect(read(text)).toBeNull();
     const game = at(text);
     advance(game, 1);
     if (text && !/^[0-3](:\d)?$/.test(text)) expect(at(text).status.value).toBe(fr.broken);
     expect([game.chapter!.value.count, game.score.value, game.outcome.value]).toEqual(['1/4', 0, null]);
   });
-});
-
-it('waits in 2D for its flat view, then plays', () => {
-  const { flat } = LATER;
-  LATER.flat = undefined;
-  const game = start({ vue: '2d' });
-  hold(game, 'right', 1);
-  expect(game.status.value).toBe(fr.coming);
-  game.render(createRecordingRenderer(meta.view));
-  LATER.flat = flat;
-  advance(game, 0.1);
-  expect(game.status.value).toBe(fr.begin.scaffold);
 });
 
 it('shows the lighthouse from the sea at the end, in 3D and in 2D', () => {
@@ -163,6 +156,8 @@ it('shows the lighthouse from the sea at the end, in 3D and in 2D', () => {
   const r3 = createRecordingRenderer3D(meta.view).record({ render3d: (r) => scene.draw(r, world, frame) } as GameInstance);
   expect(r3.stats().triangles).toBeGreaterThan(1000);
   expect(r3.stats().triangles).toBeLessThan(60_000);
+  console.log('last picture', r3.stats().triangles, r3.stats().drawCalls);
+  expect(r3.stats().drawCalls).toBeLessThanOrEqual(40);
   const r = createRecordingRenderer(meta.view);
   drawFlat(r, world, frame);
   expect(r.calls.length).toBeGreaterThan(20);
@@ -199,6 +194,132 @@ it.each([0, 0.05, 0.1, 0.15, 0.2, 0.25])('ends the round that the browser plays 
   console.log('round of the browser', late, seconds);
   expect(game.outcome.value).not.toBeNull();
   expect(seconds).toBeLessThan(20);
+});
+
+/** Plays a round in 2D with two thumbs, as a good hand does: what it sees is what the flat view is given. */
+function playing(prepared: string | undefined, seed: number, { later, allure = 'brise' }: { later?: () => Promise<unknown>; allure?: string } = {}) {
+  let world!: World;
+  const game = withParts(own, () => (_: unknown, seen: World) => { world = seen; }).create({ ...createTestContext({ seed, meta, options: { vue: '2d', allure }, prepared }), ...(later && { later }) });
+  const flat = createRecordingRenderer(meta.view);
+  game.render(flat);
+  let [robot, on, pressed] = [createRobot(GOOD), world, false];
+  finger(game, 'down', 80, 440);
+  return {
+    game, get world() { return world; },
+    /** Until `end`, or for so many seconds. */
+    go(end: () => boolean, most: number) {
+      for (let i = 0; i < most * 60 && !end() && !game.outcome.value; i++) {
+        if (world !== on) [robot, on] = [createRobot(GOOD), world];
+        const { x = 0, up, jump } = world.done < 0 ? robot.ask(world) : { x: 0, up: false, jump: false };
+        finger(game, 'move', 80 + (x ? Math.sign(x) * (7.2 + 16.5 * Math.abs(x)) : 0), up ? 411 : 440);
+        if (!!jump !== pressed) finger(game, (pressed = !!jump) ? 'down' : 'up', 290, 450, 1);
+        game.update(1 / 60);
+        game.render(flat);
+      }
+      return end() || !!game.outcome.value;
+    },
+  };
+}
+
+describe('a whole round', () => {
+  it('goes through four screens and three nights, and is won', () => {
+    const told = [1, 2, 3, 4, 5, 6].map((seed) => {
+      const round = playing(undefined, seed);
+      const seen: string[] = [];
+      let [points, clock] = [0, 0];
+      round.go(() => {
+        const at = `${round.world.night}.${round.world.index}`;
+        if (seen.at(-1) !== at) seen.push(at);
+        expect(round.game.score.value!).toBeGreaterThanOrEqual(points);
+        points = round.game.score.value!;
+        clock++;
+        return false;
+      }, 700);
+      return { result: round.game.outcome.value?.result, score: round.game.outcome.value?.score, points, seconds: Math.round(clock / 60), seen };
+    });
+    console.log(told.map(({ result, seconds, points, seen }) => `${result} ${seconds}s ${points} ${seen.length}`).join(' | '));
+    const won = told.filter(({ result }) => result === 'won');
+    expect(won.length).toBeGreaterThanOrEqual(1);
+    for (const one of won) {
+      expect(one.seen).toEqual([0, 1, 2].flatMap((night) => [0, 1, 2, 3].map((index) => `${night}.${index}`)));
+      expect(one.score).toBe(one.points);
+    }
+  }, 60_000);
+
+  it.each([['000', 0, 3], ['001', 0, 2], ['000', 1, 2]])('gives a life back after a night without a flask left: %s here, %i before', (oil, before, lives) => {
+    const round = playing(`3.0.2.5000.${before}.30.1110.${oil}`, 3);
+    expect(round.go(() => round.world.night === 1, 60)).toBe(true);
+    expect([round.world.index, round.world.lives, round.game.chapter!.value.count]).toEqual([0, lives, '1/4']);
+    expect(read(round.game.saves!.value)).toMatchObject({ index: 0, night: 1, lives, missed: 0 });
+  });
+
+  it('is won on the last lamp of the last night, and leaving during the last picture loses nothing', () => {
+    const round = playing('3.2.3.9000.0.30.1110.111', 3);
+    expect(round.go(() => round.world.done > 1, 60)).toBe(true);
+    const [text, points] = [round.game.saves!.value, round.game.score.value];
+    expect(points).toBeGreaterThan(9000);
+    round.game.dispose();
+    const again = playing(text, 3);
+    expect(again.world.done).toBe(0);
+    expect(again.go(() => false, 20)).toBe(true);
+    expect(again.game.outcome.value).toMatchObject({ result: 'won', score: points });
+  });
+
+  it('is written when the flame is lost, and the lamp where one comes back gives it again', () => {
+    const round = playing('0.0.3.500.0.10.100.11', 3);
+    round.game.update(1 / 60);
+    // In the way of a wave, which takes the flame. The clock is far from a multiple of five: only the loss writes.
+    Object.assign(round.world.state.hero, { x: 15, y: 1.5 });
+    Object.assign(round.world, { swell: WAVE[0], clock: 13 });
+    for (let i = 0; i < 60 && round.world.keeper.flame; i++) round.game.update(1 / 60);
+    expect(round.world.keeper.flame).toBe(false);
+    expect(read(round.game.saves!.value)!.clock).toBe(13);
+    const again = playing(round.game.saves!.value, 3);
+    expect(again.world.keeper.flame).toBe(true);
+    // It is what the lamp does there, not a gift of the text.
+    again.world.keeper.flame = false;
+    again.game.update(1 / 60);
+    expect(again.world.keeper.flame).toBe(true);
+  });
+
+  it('comes back at its own pace: the shell keeps the options with it', () => {
+    let kept: string | null = null;
+    const store = createSaved(() => ({ getItem: () => kept, setItem: (_: string, text: string) => { kept = text; }, removeItem: () => { kept = null; } }) as unknown as Storage);
+    const session = createSession(own);
+    const stop = followSaved(session, meta.id, store);
+    session.start({ allure: 'tempete', vue: '3d' }, '1.0.3.500.0.12.1000.111');
+    session.stop();
+    stop();
+    expect(store.of(meta.id).round).toMatchObject({ position: '1.0.3.500.0.12.1000.111', options: { allure: 'tempete' } });
+  });
+});
+
+describe('the last picture, which comes beside the game', () => {
+  const { afar } = LATER;
+  afterEach(() => { LATER.afar = afar; });
+  it('is asked for again at the next screen when it has failed', async () => {
+    LATER.afar = undefined;
+    let asked = 0;
+    const round = playing('2.0.3.500.0.12.110.11', 3, { later: () => (asked++ ? Promise.resolve(Object.assign(LATER, { afar })) : Promise.reject(new Error('offline'))) });
+    await Promise.resolve();
+    expect([asked, LATER.afar]).toEqual([1, undefined]);
+    expect(round.go(() => round.world.index === 3, 90)).toBe(true);
+    await Promise.resolve();
+    expect(asked).toBe(2);
+    expect(LATER.afar).toBe(afar);
+  });
+  it('can never come: the round is won all the same, and can be left', () => {
+    LATER.afar = undefined;
+    const game = module.create({ ...createTestContext({ seed: 3, meta, prepared: '3.2.3.9000.0.30.1111.111' }), later: () => new Promise(() => {}) });
+    advance(game, 3);
+    const { triangles } = createRecordingRenderer3D(meta.view).record(game).stats();
+    expect(triangles).toBeGreaterThan(10_000);
+    const left = module.create({ ...createTestContext({ seed: 3, meta, prepared: '3.2.3.9000.0.30.1111.111' }), later: () => new Promise(() => {}) });
+    advance(left, 3);
+    left.dispose();
+    advance(game, 9);
+    expect(game.outcome.value).toMatchObject({ result: 'won', score: 9000 });
+  });
 });
 
 it('has short hints and plain French', () => {

@@ -38,7 +38,7 @@ export const NIGHT: Mood = {
   window: { direction: [-0.3, 0.6, 0.72], outer: 0.93, inner: 0.985, color: [0.8, 1.1, 1.6] },
   // It reads the heights from above: with ledges one over the other, it only draws their outline on the sea.
   occlusion: { radius: 0.6, strength: 0 },
-  haze: { color: [0.055, 0.08, 0.1], density: 0.02, start: 44, most: 0.85, sun: [0, 0, 0] },
+  haze: { color: [0.028, 0.042, 0.054], density: 0.02, start: 44, most: 0.85, sun: [0, 0, 0] },
   exposure: 1.06, saturation: 1.08, vignette: 0.32, shine: 0,
   backdrop: { top: [0.01, 0.015, 0.024], middle: [0.034, 0.049, 0.062], bottom: [0.016, 0.032, 0.038], horizon: 0.5, glow: { x: 0.2, y: 0.16, radius: 0.13, color: [0.13, 0.165, 0.19] } },
 };

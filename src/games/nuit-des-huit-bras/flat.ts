@@ -202,11 +202,12 @@ export function drawSign(r: Renderer, X: (x: number) => number, Y: (y: number) =
     const y = Y(floorUnder(place, row, column + 0.5)) - 2;
     r.line(X(column + 0.2), y, X(column + 0.8), y, 3.5, line);
   }
-  const [mx, my] = [X(x), Y(top)];
-  r.poly([mx, my - 13, mx + 13, my + 10, mx - 13, my + 10], HOLE);
-  r.poly([mx, my - 10, mx + 10, my + 8, mx - 10, my + 8], INK.sign);
-  r.rect(mx - 1.3, my - 4, 2.6, 7, HOLE);
-  r.circle(mx, my + 5.2, 1.5, HOLE);
+  // As large as on a phone at least, larger on a large screen.
+  const [mx, my, k] = [X(x), Y(top), Math.max(1, unit / 23)];
+  r.poly([mx, my - 13 * k, mx + 13 * k, my + 10 * k, mx - 13 * k, my + 10 * k], HOLE);
+  r.poly([mx, my - 10 * k, mx + 10 * k, my + 8 * k, mx - 10 * k, my + 8 * k], INK.sign);
+  r.rect(mx - 1.3 * k, my - 4 * k, 2.6 * k, 7 * k, HOLE);
+  r.circle(mx, my + 5.2 * k, 1.5 * k, HOLE);
 }
 
 function drawKeeper(r: Renderer, x: number, y: number, unit: number, { keeper }: World, time: number): void {

@@ -10,7 +10,7 @@ export const fr = {
     'Allume la lampe de chaque étage. Quand elles brûlent toutes, tu passes à l’écran suivant.',
     ['Pouce gauche : tu cours et tu grimpes. Pouce droit : tu sautes.', 'Flèches : tu cours et tu grimpes. Espace : tu sautes.'],
     'Un bras bouge toujours après un signe : la place s’allume et goutte.',
-    'Un coup souffle ta flamme. Sans flamme, il te prend une vie. Elle revient peu à peu, ou d’un coup à une lampe allumée.',
+    'Un coup souffle ta flamme. Sans flamme, il te prend une vie. La flamme revient peu à peu, ou d’un coup à une lampe allumée.',
     'Reste près d’un bras qui serre une échelle avec ta flamme : il lâche.',
     'Une vague te porte vers le haut, mais elle éteint ta flamme.',
   ] as Words[],
@@ -24,7 +24,6 @@ export const fr = {
     fire: 'Prends le feu de la lampe qui brûle',
     light: 'Porte ta flamme à la lampe éteinte, plus haut',
   },
-  coming: 'Le dessin en 2D arrive…',
   broken: 'La nuit gardée est illisible : elle recommence',
   news: {
     lit: (left: number) => (left > 1 ? `Un étage éclairé, encore ${left} lampes` : left === 1 ? 'Un étage éclairé, encore une lampe' : 'Toutes les lampes brûlent'),
@@ -52,7 +51,7 @@ export const en: Texts = {
     'Light the lamp of each floor. When they all burn, you go on to the next screen.',
     ['Left thumb: you run and climb. Right thumb: you jump.', 'Arrows: you run and climb. Space: you jump.'],
     'An arm always moves after a sign: the place lights up and drips.',
-    'A blow puts out your flame. Without a flame, it takes a life. It comes back bit by bit, or at once at a lit lamp.',
+    'A blow puts out your flame. Without a flame, it takes a life. The flame comes back bit by bit, or at once at a lit lamp.',
     'Stay near an arm that holds a ladder with your flame: it lets go.',
     'A wave carries you up, but it puts out your flame.',
   ],
@@ -66,7 +65,6 @@ export const en: Texts = {
     fire: 'Take the fire of the burning lamp',
     light: 'Carry your flame to the dark lamp above',
   },
-  coming: 'The 2D picture is on its way…',
   broken: 'The night that was kept cannot be read: it starts again',
   news: {
     lit: (left) => (left > 1 ? `A floor is lit, ${left} lamps to go` : left === 1 ? 'A floor is lit, one lamp to go' : 'All the lamps burn'),

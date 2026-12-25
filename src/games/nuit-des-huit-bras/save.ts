@@ -1,4 +1,8 @@
-/** A round that was left, in a few letters: screen, night, hats, points, flasks left behind, seconds, lamps, flasks. All is checked when it is read. */
+/**
+ * A round that was left, in a few letters: screen, night, hats, points, flasks left behind, seconds, lamps, flasks. All is checked when it is read.
+ * Not the pace: the shell keeps the options beside this text, and gives them back. Not the flame: one comes back beside a lamp that burns, which gives it at once.
+ * All the lamps of the last screen, on the last night: the round is won, and its last picture is still to be shown.
+ */
 import { LIVES } from './rules';
 import { SCREENS, spots } from './screens';
 import type { World } from './world';
@@ -19,6 +23,8 @@ export const writeNext = (index: number, night: number, lives: number, score: nu
   return [index, night, lives, score, missed, 0, '0'.repeat(lamps), '1'.repeat(oil)].join('.');
 };
 
+export const isWon = ({ index, night, lit }: Pick<Kept, 'index' | 'night' | 'lit'>): boolean => index === SCREENS.length - 1 && night === NIGHTS - 1 && lit.every(Boolean);
+
 /** Null for what this game has not written: a new round then begins. */
 export function read(text: string): Kept | null {
   const found = LINE.exec(text);
@@ -27,9 +33,9 @@ export function read(text: string): Kept | null {
   const [lit, oil] = [found[7], found[8]].map((part) => [...part].map((one) => one === '1'));
   const own = count(index);
   const before = SCREENS.reduce((sum, _, i) => sum + (i < index ? count(i).oil : 0), 0);
-  if (lit.length !== own.lamps || oil.length !== own.oil || lit.every(Boolean) || lives > LIVES || missed > before) return null;
+  if (lit.length !== own.lamps || oil.length !== own.oil || (lit.every(Boolean) && !isWon({ index, night, lit })) || lives > LIVES || missed > before) return null;
   // The mirrors are turned in the order of the beam.
-  if (SCREENS[index].id === 'lantern' && lit.lastIndexOf(true) >= lit.indexOf(false)) return null;
+  if (SCREENS[index].id === 'lantern' && lit.includes(false) && lit.lastIndexOf(true) >= lit.indexOf(false)) return null;
   return { index, night, lives, score, missed, clock, lit, oil };
 }
 
