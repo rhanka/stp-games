@@ -34,9 +34,9 @@ function stage(id: TrackId, at: number) {
       const [dx, dz] = [x - eye.x, z - eye.z];
       return [180 + (dx * cos - dz * sin) * 9.5, 330 + (dx * sin + dz * cos) * 9.5];
     },
-    draw() {
+    draw(paint: 'rouge' | 'bleu' = 'rouge') {
       const r = createRecordingRenderer(VIEW);
-      createView(race, fr).draw(r, eye, 0);
+      createView(race, fr, paint).draw(r, eye, 0);
       return r.calls;
     },
   };
@@ -131,10 +131,7 @@ it('steers both front wheels even with the square bonus', () => {
   for (const i of [0, 2]) expect(wheels[i + 1] - wheels[i]).toBeCloseTo(.4);
 });
 
-it('keeps the garden and mountain decorations red with a blue sprint', () => {
-  for (const scenery of ['garden', 'mountain'] as const) {
-    const p = createPalette(testTheme, scenery, 'loir', 'bleu');
-    expect(p.red).toEqual(testTheme.vivid[2]);
-    expect(p.red).not.toBe(p.pilots.loir.body);
-  }
+it('draws red radishes with a blue sprint', () => {
+  const { draw } = stage('potager', 0);
+  expect(draw('bleu').some(c => c.method === 'circle' && c.args[3] === testTheme.vivid[2])).toBe(true);
 });

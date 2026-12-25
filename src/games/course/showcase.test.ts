@@ -10,7 +10,7 @@ import { SHAPES, vehicle } from './vehicles';
 it('frames the plinth and the full sweep of each body on tall and wide stages', () => {
   const view = game.createShowcase!();
   const point: MutableVec3 = [0, 0, 0];
-  for (const [width, height] of [[360, 228], [380, 189], [760, 500]]) {
+  for (const [width, height] of [[299, 149], [316, 189], [352, 204], [360, 228], [380, 189], [760, 500]]) {
     const scene = createRecordingRenderer3D({ width, height });
     for (const pilote of SHAPES) {
       const options = resolveOptions(game.meta, { pilote });
