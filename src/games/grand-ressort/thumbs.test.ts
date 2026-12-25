@@ -60,6 +60,22 @@ it('loses no tap, however short, and stops when a touch is taken away', () => {
   expect(thumbs.step().x).toBe(0);
 });
 
+it('loses no flick of a thumb that had rested on a slow device, and runs for no thumb that only rolls', () => {
+  // The game plays up to six steps in one frame, whatever the length of the frame, and the touches come between two frames.
+  for (const frame of [80, 100, 160, 250]) for (const [far, way] of [[90, 1], [-90, -1], [12, 0], [-12, 0]] as const) {
+    const thumbs = fresh();
+    const play = () => { let x = 0; for (let i = 0; i < Math.min(6, Math.round(frame * 0.06)); i++) x = thumbs.step().x; return x; };
+    thumbs.input(touch('down', 100, 400));
+    play();
+    play();
+    for (const part of [0.25, 0.5, 0.75, 1]) thumbs.input(touch('move', 100 + far * part, 400));
+    thumbs.input(touch('up', 100 + far, 400));
+    expect(play(), `${far} px in a frame of ${frame} ms`).toBe(way);
+    for (let i = 0; i < 6; i++) play();
+    expect(play()).toBe(0);
+  }
+});
+
 it('brings no tap, flick or held jump of a level into the next one, and keeps the thumb that runs', () => {
   const tap = fresh();
   tap.input(touch('down', 300, 400));
