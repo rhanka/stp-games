@@ -193,8 +193,7 @@ it('has one rolling for all the balls, and the planks of a ramp are wood', () =>
   expect(listen()!.on).toBe('rolling');
 });
 
-it('hears the walls, not the slope nor the curve at the top of the table', () => {
-  const { table } = PARTS['neuf-mondes'];
+it.each(Object.values(PARTS).map(({ table }) => [table.id, table] as const))('hears the walls of %s, not the slope nor the curve at its top, at any speed', (_, table) => {
   const round = createRound(compile(table, 'classic'), 3);
   const { sim } = round;
   const heard: SoundEffect[] = [];
@@ -208,10 +207,12 @@ it('hears the walls, not the slope nor the curve at the top of the table', () =>
     return heard;
   };
   sim.balls.length = 0;
-  // Along the right side, then under the arc.
-  const ball = sim.add({ x: 4.62, z: 9, vz: -36 });
-  while (ball.x > 0) expect(play(1)).toEqual([]);
-  sim.balls.length = 0;
+  // Along the right side, then under the arc, down to the left side. The launcher gives 36 at the most.
+  for (const vz of [-28, -36, -44]) {
+    const ball = sim.add({ x: 4.62, z: 9, vz });
+    while (ball.x > -4) expect(play(1), String(vz)).toEqual([]);
+    sim.balls.length = 0;
+  }
   sim.add({ x: 2.8, z: 14.6, vx: 14 }); // to the guide of the right side
   expect(play(10)).toEqual(['wood']);
 });
@@ -232,4 +233,69 @@ it('changes nothing in a round: the same steps with the sounds and without them'
   expect(loud.told).toEqual(silent.told);
   expect(loud.levels.some((level) => level > 0.5)).toBe(true);
   expect(loud.levels.every((level) => level >= 0 && level <= 1)).toBe(true);
+});
+
+/** One ball on a table, and each hit that is heard with its force. */
+function hits(id = 'neuf-mondes') {
+  const round = createRound(compile(PARTS[id].table, 'classic'), 3);
+  const { sim } = round;
+  const heard: { at: number; effect: SoundEffect; force?: number }[] = [];
+  let now = 0;
+  const listen = createSounds({ sound: (effect, _after, _note, force) => heard.push({ at: now, effect, force }) }, round, (part) => sim.world.byId[part]?.kind);
+  sim.balls.length = 0;
+  round.save = Infinity;
+  const play = (seconds: number) => {
+    for (const end = now + seconds; now < end; now += 1 / 60) {
+      round.update();
+      listen();
+    }
+    return heard;
+  };
+  return { sim, heard, play, listen };
+}
+
+it('tells how hard a wall is hit', () => {
+  const force = (vx: number) => {
+    const { sim, play, listen } = hits();
+    sim.add({ x: 2.6, z: 14.6, vx });
+    listen(); // it is known before the wall
+    return play(0.15)[0].force!;
+  };
+  const [graze, middle, full] = [force(4), force(14), force(34)];
+  expect(graze).toBeLessThan(0.25);
+  expect(middle).toBeGreaterThan(graze + 0.2);
+  expect(full).toBe(1);
+});
+
+it('does not crackle with a ball that comes to rest on a flipper: some soft hits in ten seconds, then nothing', () => {
+  for (const id of Object.keys(PARTS)) {
+    const { sim, play, heard } = hits(id);
+    sim.hold(-1, true);
+    sim.add({ x: -3, z: 17.2 });
+    play(10);
+    expect(heard.length, id).toBeLessThanOrEqual(8);
+    expect(heard.filter(({ at }) => at > 5), id).toEqual([]);
+  }
+});
+
+it('does not crackle with a ball that trembles between two parts, and hears it again once it has moved', () => {
+  const { sim, listen, heard } = hits();
+  const ball = sim.add({ x: 0, z: 10 });
+  const tremble = (seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      ball.vx = i % 8 < 4 ? 2 : -2;
+      sim.time += 1 / 60;
+      listen();
+    }
+  };
+  tremble(10);
+  expect(heard).toHaveLength(3);
+  ball.x = 2;
+  tremble(1);
+  expect(heard).toHaveLength(6);
+  // A hard hit is always heard.
+  ball.vx = 30;
+  sim.time += 1;
+  listen();
+  expect(heard).toHaveLength(7);
 });

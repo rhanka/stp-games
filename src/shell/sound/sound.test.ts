@@ -91,6 +91,7 @@ it('creates nothing, loads nothing and plays nothing before a round goes', async
   expect(await start()).toEqual([VOLUMES, 'open jardin', 'go']);
   expect(await told(() => sound.effect('hop', 0.1))).toEqual(['effect hop 0.1']);
   expect(await told(() => sound.effect('hop', 0, 3))).toEqual(['effect hop 0 3']);
+  expect(await told(() => sound.effect('hop', 0, undefined, 0.5))).toEqual(['effect hop 0 0.5']);
 });
 
 it('forgets the beat of a round when the next one opens', async () => {
@@ -506,4 +507,23 @@ it('keeps up a sound that lasts only while the round goes and the effects are he
   await told(() => sound.touch());
   await told(() => { if (isHeard(settings.state.peek())) settings.toggleAll(); });
   expect(await hold()).toEqual([]);
+});
+
+it('takes away what lasts with a round that is left, also without music, and touches nothing else', async () => {
+  const { sound, told } = setup();
+  const round = () => { sound.open(undefined, () => {}); sound.go(); };
+  await told(round);
+  await told(() => sound.effect('tap'));
+  expect(await told(() => sound.close()), 'only short sounds: they ring to their end').not.toContain('close');
+  await told(round);
+  await told(() => sound.hold('rolling', 0.5));
+  expect(await told(() => sound.close())).toContain('close');
+  // Another round takes its place at once.
+  await told(round);
+  await told(() => sound.hold('rolling', 0.5));
+  expect((await told(round))[0]).toBe('close');
+  // The end of a round does it by itself.
+  await told(() => sound.hold('rolling', 0.5));
+  expect(await told(() => sound.finish('won'))).toEqual(['finish won']);
+  expect(await told(round)).not.toContain('close');
 });
