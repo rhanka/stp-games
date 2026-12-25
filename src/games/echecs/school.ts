@@ -7,7 +7,7 @@ import { BLACK, isCastle, moveFrom, moveTo, squareFrom, squareName, type Match, 
 import { factText, pieceName, texts } from './stories/school';
 import { drawArrow, drawLesson, drawLight } from './schoolView';
 import type { Store } from './store';
-import { lessonNames } from './texts';
+import { lessonNames } from './sentences';
 import type { Lesson } from './view';
 
 export interface SchoolBoard {
