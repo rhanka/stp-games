@@ -1,5 +1,5 @@
 import { type Level, TILE } from './level';
-import { placeMover } from './movers';
+import { goneOf, placeMover } from './movers';
 import { type Input, copyState, createState, FEEL, type Feel, type State } from './state';
 import { step } from './step';
 
@@ -60,17 +60,17 @@ export function explore(level: Level, options: RobotOptions = {}): Report {
   // The moment counts only where something moves: the columns that it can reach, and those from which one can jump there. There, the longest turn tells it.
   const turns = new Uint16Array(level.width);
   const mark = (from: number, to: number, every = 0) => { for (let x = Math.max(0, Math.floor(from - NEAR)); x < Math.min(level.width, to + NEAR); x++) turns[x] = Math.max(turns[x], Math.round(every * 60)); };
-  for (const { x, w, every, path = [], turn = 0 } of level.movers ?? []) { const far = [0, ...path.map(([dx]) => dx)]; mark(x + Math.min(...far) - Math.abs(turn), x + Math.max(...far) + Math.abs(turn) + w, every); }
+  for (const { x, w, every, path = [], turn = 0, runs } of level.movers ?? []) if (runs === undefined) { const far = [0, ...path.map(([dx]) => dx)]; mark(x + Math.min(...far) - Math.abs(turn), x + Math.max(...far) + Math.abs(turn) + w, every); }
   for (const { x, length, every } of level.ropes ?? []) mark(x - length, x + length, every);
   for (const { x, w, every } of [...(level.winds ?? []), ...(level.gates ?? [])]) mark(x, x + w, every);
   for (const { every } of level.throwers ?? []) mark(0, level.width, every);
-  const box = [0, 0, 0, 0, 0];
+  const box = [0, 0, 0, 0, 0, 0];
   const keyOf = (state: State) => {
     const { hero, steps } = state;
     const turn = turns[Math.floor(hero.x)] ?? 0;
     const moment = turn > 0 ? Math.floor((steps % turn) / Math.max(6, turn / 10)) : 0;
     // On a mover, the place is the one on it: with the moment, it tells the rest.
-    if (hero.rider >= 0) placeMover(level.movers![hero.rider], steps, box);
+    if (hero.rider >= 0) placeMover(level.movers![hero.rider], goneOf(level.movers![hero.rider], state), box);
     const place = hero.rider >= 0 ? `${hero.rider}:${Math.round((hero.x - box[0]) * 1.5)}` : `${Math.round(hero.x * 1.5)},${Math.round(hero.y * 1.5)}`;
     return `${state.won},${place},${hero.mode},${moment},${own?.(state) ?? ''}`;
   };

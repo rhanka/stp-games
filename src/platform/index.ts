@@ -4,7 +4,7 @@ export { type Camera, createCamera, type Sight, stepCamera } from './camera';
 export { createClock } from './clock';
 export { type Area, type Gate, type Kind, type Level, type LevelData, type Mark, type Mover, type Placed, readLevel, type Rope, type Sign, SIGNS, type Thrower, TILE, tileAt, type Timed, type Wind } from './level';
 export { DT, RATE } from './maths';
-export { isOn, partOf, placeMover, wayOf } from './movers';
+export { goneOf, isOn, partOf, placeMover, wayOf } from './movers';
 export { ladderAt, PULL } from './hero';
 export { copyState, createState, type EventType, type Fall, FEEL, type Feel, type Hero, type Input, type Mode, NOTHING, placeHero, type PlatformEvent, type State, type Thing, thingAt } from './state';
 export { step } from './step';

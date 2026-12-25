@@ -57,7 +57,7 @@ export function train(points: readonly Point[], { headway = 6, wagons = 3, speed
   });
 }
 
-const box = [0, 0, 0, 0, 0];
+const box = [0, 0, 0, 0, 0, 0];
 /** The column of the left end of a mover. */
 export function placed(one: Mover, steps: number): number { placeMover(one, steps, box); return box[0]; }
 export const isFlying = (one: Mover, x: number): boolean => isWagon(one) && !!one.flight && x > one.flight[0] && x < one.flight[1];
