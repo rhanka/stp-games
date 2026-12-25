@@ -50,13 +50,14 @@ export interface Scene {
   draw(r3: Renderer3D, world: World, frame: Frame): void;
 }
 
-let meshes: { rock: Mesh; coat: Mesh; hat: Mesh; drop: Mesh; glass: Mesh; bead: Mesh; skin: Mesh; round: Mesh; ring: Mesh; cup: Mesh; pennant: Mesh } | null = null;
+let meshes: { rock: Mesh; coat: Mesh; hat: Mesh; drop: Mesh; glass: Mesh; bead: Mesh; knuckle: Mesh; skin: Mesh; round: Mesh; ring: Mesh; cup: Mesh; pennant: Mesh } | null = null;
 const meshOf = () => (meshes ??= {
   rock: lump(7, 12, 0.22),
   coat: lathe([[0, 0], [0.34, 0], [0.35, 0.05], [0.27, 0.42], [0.17, 0.62], [0, 0.66]], 14),
   hat: lathe([[0, 0], [0.46, -0.05], [0.47, 0], [0.29, 0.07], [0.27, 0.2], [0.17, 0.32], [0, 0.35]], 16),
   drop: lathe([[0, 0], [0.09, 0.09], [0.07, 0.19], [0, 0.36]], 8),
   bead: lump(1, 9, 0),
+  knuckle: lump(1, 12, 0),
   // Open at both ends: short parts one in the other, so that the light runs along the whole arm.
   skin: lathe([[1, -0.5], [1, 0.5]], 12),
   round: lump(1, 30, 0),
@@ -229,7 +230,7 @@ const BACK: Color[] = Array.from({ length: 16 }, (_, i) => 0.72 + 0.1 * Math.cos
  * One of the eight, awake: short tubes one in the other that make one wet skin, a paler belly on the inside of its bends, and two rows of suckers there.
  */
 function drawArm(r3: Renderer3D, reach: Float32Array) {
-  const { bead, skin, cup } = meshOf();
+  const { bead, knuckle, skin, cup } = meshOf();
   const fine = r3.level === 'plain' || r3.level === 'low' ? 1 : 2;
   const at = (k: number, i: number) => {
     const [low, share] = [Math.min(JOINTS - 2, Math.floor(i)), i - Math.min(JOINTS - 2, Math.floor(i))];
@@ -259,7 +260,7 @@ function drawArm(r3: Renderer3D, reach: Float32Array) {
       r3.scale(radius);
       r3.mesh(bead, 0, 0, 0, BACK[0]);
     } else {
-      const part = (long / (b - a) / fine) * 1.5;
+      const part = (long / (b - a) / fine) * (fine > 1 ? 1.1 : 1.5);
       const [yaw, tilt] = [Math.atan2(tx, tz), Math.acos(Math.max(-1, Math.min(1, ty)))];
       for (const belly of [false, true]) {
         r3.push();
@@ -267,7 +268,13 @@ function drawArm(r3: Renderer3D, reach: Float32Array) {
         r3.rotateY(yaw);
         r3.rotateX(tilt);
         r3.scale(belly ? radius * 0.88 : radius, part, belly ? radius * 0.88 : radius);
-        r3.mesh(skin, 0, 0, 0, belly ? BELLY : BACK[(n * 2) % 16]);
+        const tone = belly ? BELLY : BACK[Math.round(i * 2) % 16];
+        r3.mesh(skin, 0, 0, 0, tone);
+        // A ball in each joint: the skin does not open where the arm bends.
+        if (fine > 1) {
+          r3.scale(0.995, (belly ? radius * 0.88 : radius) / part, 0.995);
+          r3.mesh(knuckle, 0, 0, 0, tone);
+        }
         r3.pop();
       }
     }
@@ -367,6 +374,7 @@ function flame(r3: Renderer3D, x: number, y: number, z: number, size: number, ti
   r3.glow(0);
   r3.pop();
 }
+const SURF = withAlpha(INK.foam, 0.6);
 const HALO = withAlpha(INK.flame, 0.42);
 const WARM = withAlpha(INK.flame, 0.2);
 const FLOAT_LIGHT = withAlpha(INK.float, 0.3);
@@ -386,7 +394,7 @@ export function createScene(): Scene {
   let out!: CameraRig;
   const reach = createReach();
   const [near, far]: [Lamp, Lamp] = [{ at: [0, 0, 3], color: [2.6, 1.5, 0.6], reach: 2.4 }, { at: [0, 0, 2], color: [2.4, 1.4, 0.6], reach: 3.6 }];
-  const look: SceneLook = { mood: NIGHT, whole: true, lamps: [near, far], stage: { min: [-10, -2, -4], max: [10, 24, 3] }, shadows: 0 };
+  const look: SceneLook = { mood: NIGHT, whole: true, lamps: [near, far], stage: { min: [-14, -2, -5], max: [14, 24, 8] }, shadows: 0 };
   const lightAt = (lamp: Lamp, x: number, y: number, z: number, strength: number) => {
     const [at, color] = [lamp.at as [number, number, number], lamp.color as [number, number, number]];
     at[0] = x; at[1] = y; at[2] = z;
@@ -523,8 +531,9 @@ export function createScene(): Scene {
         const out = radius + 0.3 + (i % 3) * 0.35 + beat * 0.15;
         r3.push();
         r3.translate(centre + Math.sin(turn) * out, Y(SEA) + 0.02 + 0.05 * beat, back + Math.cos(turn) * out);
-        r3.scale(0.62 + 0.2 * beat, 0.09 + 0.05 * beat, 0.3);
-        r3.mesh(meshOf().bead, 0, 0, 0, INK.foam);
+        r3.rotateY(turn);
+        r3.scale((0.5 + 0.22 * beat) * (0.6 + ((i * 0.618) % 1) * 0.9), 0.05 + 0.03 * beat, 0.09 + 0.05 * (i % 3));
+        r3.mesh(meshOf().bead, 0, 0, 0, SURF);
         r3.pop();
         if (beat > 0.6 && i % 2) ball(r3, centre + Math.sin(turn) * out, Y(SEA) + (beat - 0.6) * 3, back + Math.cos(turn) * out, 0.07, INK.foam);
       }
