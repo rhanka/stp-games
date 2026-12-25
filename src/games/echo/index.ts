@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import type { Action, Chapter, GameContext, GameInstance, GameMeta, GameModule, Outcome, Rect } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
+import { box } from './box';
 import { instrument } from './instrument';
 import { layout, pick, places, view, type Layout } from './layout';
 import { hint, onBeat, period, play, replay, seat, start, timed, undo, type State } from './rules';
@@ -172,5 +173,8 @@ function create(ctx: GameContext): GameInstance {
     dispose() {},
   };
 }
-const game: GameModule = { meta, create, scene:SceneRenderer };
+const game: GameModule = {
+  meta, create, scene:SceneRenderer,
+  cover: { box, area: { x:0, y:68, size:336 }, play({ wait }) { wait(2.55); } },
+};
 export default game;

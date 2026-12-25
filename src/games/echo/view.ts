@@ -1,5 +1,5 @@
 import { hex, mix, withAlpha } from '../../gl/color';
-import { drawButton, inkOf } from '../../gl/ivory';
+import { drawButton, drawUndo, inkOf } from '../../gl/ivory';
 import type { Color, Renderer } from '../../gl/types';
 import { positions, type Layout, type Spot } from './layout';
 import { answer, onBeat, period, singing, timed, type State } from './rules';
@@ -124,7 +124,7 @@ function score(r: Renderer, p: Picture) {
   if (timed(s)) {
     const full = Math.min(1,s.time/period(s));
     const bottom = cy+19;
-    r.rect(cx-90,bottom-2,180,4,pearl,{radius:2});
+    r.rect(cx-90,bottom-2,180,4,withAlpha(pearl,0.26),{radius:2});
     const filled = r.reducedMotion ? Math.floor(full*6)/6 : full;
     if (filled > 0) r.rect(cx-90,bottom-2,180*filled,4,gold);
     if (onBeat(s)) r.circle(cx+90,bottom,5,gold);
@@ -157,7 +157,12 @@ export function draw(r: Renderer, p: Picture, flat: boolean) {
   });
   score(r,p);
   p.layout.buttons.forEach((b,i) => {
-    const look = p.state.phase === 'answer' ? 'strong' : 'ready';
+    if (i === 2) {
+      const can = p.state.phase === 'answer' && (p.state.count > 0 || p.state.half !== null);
+      drawUndo(r,b,can ? 'ready' : 'flat',false,p.focus === p.state.tune.stones+i,14);
+      return;
+    }
+    const look = p.state.phase === 'answer' ? 'ready' : 'flat';
     const y = drawButton(r,b,look,false,p.focus === p.state.tune.stones+i);
     r.text(p.buttons[i],b.x+b.width/2,y,15,inkOf(r.theme,look),bold);
   });
