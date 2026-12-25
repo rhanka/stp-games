@@ -46,15 +46,24 @@ it('takes both halves once in either order, backwards', () => {
     const half = play(s, id);
     expect(hint(half)).toEqual([3 - id]);
     expect(undo(half)).toEqual(s);
-    expect(play(half, id).slower).toBe(true);
+    expect(play(half, id)).toBe(half);
     expect(play(play(half, 3 - id), 2).phase).toBe('won');
   }
 });
-it('waits for the first beat, accepts both edges and replays early or missed beats', () => {
+it('ignores a double-tap of the stone just played', () => {
+  const first = play(listen(start({ ...tune, beats: [[0], [2]] }, 'river')), 0);
+  expect(play(first, 0)).toBe(first);
+});
+it('keeps the slower pace when the phrase grows after a miss', () => {
+  const missed = listen(play(listen(start(tune, 'quick')), 3));
+  expect(play(play(missed, 1), 1)).toMatchObject({ length: 3, slower: true });
+});
+it('waits for the first beat, accepts both edges, ignores early presses and replays missed beats', () => {
   const s = play(wait(listen(start({ ...tune, rhythm: true }, 'quick')), 600), 1);
   for (const t of [38, 39, 60, 81, 82]) {
     const at = wait(s, t);
     if (t <= 81) expect(onBeat(at)).toBe(t >= 39);
-    expect(play(at, 1).slower).toBe(t < 39 || t > 81);
+    if (t === 38) expect(play(at, 1)).toBe(at);
+    else expect(play(at, 1).slower).toBe(t > 81);
   }
 });

@@ -1,4 +1,4 @@
-import { start, type Pace, type State, type Tune } from './rules.ts';
+import { start, type Pace, type State, type Tune } from './rules';
 
 /** Six studies of the spring. Capitals add a second voice below the melody.
  * The first two banks answer in small steps, the last one reaches the octave. */

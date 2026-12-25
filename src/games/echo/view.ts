@@ -114,10 +114,10 @@ function score(r: Renderer, p: Picture) {
     const pair = beat.length === 2;
     if (now) r.rect(at-step/2+1,cy-16,step-2,32,gold,{radius:8,stroke:2});
     for (const [j,id] of beat.entries()) {
-      const py = cy+(pair ? j*13-6.5 : 0);
+      const py = cy+(pair ? j*15-7.5 : 0);
       if (done || (now && id === s.half)) {
-        r.circle(at,py,pair?6:10,pearl);
-        sign(r,id,at,py,pair?5:8,pearl);
+        r.circle(at,py,pair?7:10,pearl);
+        sign(r,id,at,py,pair?6:8,pearl);
       } else r.circle(at,py,pair?4:6,pearl,{stroke:2});
     }
   }

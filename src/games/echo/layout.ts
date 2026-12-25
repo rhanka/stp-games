@@ -4,16 +4,16 @@ import { MOVE, seat, type State } from './rules';
 export const view = { width: 336, height: 460 };
 export function layout(shape?: GameShape) {
   const wide = !!shape?.wide;
-  const { width, height } = wide ? shape : view;
+  const inset = shape?.wide ? shape.over.right : 0;
+  const { width, height } = shape?.wide ? shape : view;
   const left = wide ? 8 : 4;
   // The capsule below pause can be 108 CSS pixels deep. The game writes its own message.
-  const top = wide ? Math.max(82, 2 * shape.over.right + 8) : 96;
+  const top = wide ? Math.max(82, 2 * inset + 8) : 96;
   const right = width - (wide ? 106 : 4);
   const bottom = height - (wide ? 8 : 80);
   const buttons = [0, 1, 2].map((i): Rect => wide
     ? { x: right + 6, y: height - 8 - (3 - i) * 70, width: 94, height: 62 }
     : { x: 4 + i * 111, y: height - 62, width: 106, height: 56 });
-  const inset = wide ? shape.over.right : 0;
   return { width, height, wide, inset, buttons, left, right, top, bottom,
     field: [left, top, right, top, right, bottom, left, bottom] };
 }

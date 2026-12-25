@@ -80,6 +80,7 @@ function create(ctx: GameContext): GameInstance {
   const chapter = signal<Chapter>({ name:'', count:'' });
   const saves = signal('');
   let hintTicks = 0;
+  let early: number[] = [];
   const names = (ids: readonly number[]) => ids.map(id => id < p.state.tune.stones ? t.stones[id] : t.buttons[id-p.state.tune.stones]).join(' + ');
   const say = (detail = '', title = label(p.state)) => {
     hintTicks = 0;
@@ -95,29 +96,37 @@ function create(ctx: GameContext): GameInstance {
   else if (prepared && !lesson && !['call','more'].includes(prepared)) say('',t.damaged);
   else say();
 
+  function answerWith(id: number) {
+    const s = p.state;
+    p.state = play(s,id);
+    if (p.state === s) return;
+    if (p.state.phase === 'won') {
+      score.value = ++level;
+      if (level === tunes.length) {
+        saves.value = '';
+        say();
+        outcome.value = { result:'won', score:level, message:t.end };
+        return;
+      }
+      p.state = start(tunes[level],pace);
+      chapterOf();
+      say('',t.fresh);
+    } else if (p.state.length > s.length) say('',t.growth);
+    else say(p.state.phase === 'answer' ? names([id]) : '');
+    keep();
+    if (lesson && (p.state.phase === 'answer' || p.state.length > s.length)) ctx.did?.(id === 0 ? 'wave' : id === 2 ? 'sun' : 'note');
+  }
   function press(id: number) {
     const s = p.state;
     const n = s.tune.stones;
     if (id < 0) return;
     if (id < n) {
       music.strike(id);
-      if (s.phase !== 'answer') return;
-      p.state = play(s,id);
-      if (p.state.phase === 'won') {
-        score.value = ++level;
-        if (level === tunes.length) {
-          saves.value = '';
-          say();
-          outcome.value = { result:'won', score:level, message:t.end };
-          return;
-        }
-        p.state = start(tunes[level],pace);
-        chapterOf();
-        say('',t.fresh);
-      } else if (p.state.length > s.length) say('',t.growth);
-      else say(p.state.phase === 'answer' ? names([id]) : '');
-      keep();
-      if (lesson && (p.state.phase === 'answer' || p.state.length > s.length)) ctx.did?.(id === 0 ? 'wave' : id === 2 ? 'sun' : 'note');
+      if (s.phase !== 'answer') {
+        if (s.phase === 'listen' && s.time >= (s.length - 1) * period(s)) early.push(id);
+        return;
+      }
+      answerWith(id);
       return;
     }
     if (s.phase !== 'answer') return;
@@ -129,7 +138,7 @@ function create(ctx: GameContext): GameInstance {
       ctx.did?.('help');
       return;
     }
-    p.state = id === n ? replay(s) : undo(s);
+    p.state = id === n ? replay(s, s.slower, true) : undo(s);
     say();
     keep();
   }
@@ -166,6 +175,11 @@ function create(ctx: GameContext): GameInstance {
       else if (before.phase !== p.state.phase || onBeat(before) !== onBeat(p.state)) {
         say(p.focus >= 0 ? names([p.focus]) : '');
         keep();
+        if (p.state.phase === 'answer' && early.length) {
+          const ids = early;
+          early = [];
+          for (const id of ids) if (p.state.phase === 'answer') answerWith(id);
+        }
       }
     },
     render(r) { still = r.reducedMotion; draw(r,p,!solid); },

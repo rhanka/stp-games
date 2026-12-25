@@ -49,8 +49,10 @@ export function tick(s: State): State {
   return s.phase === 'won' || (s.phase === 'answer' && !timed(s)) ? s : { ...s, time };
 }
 
-export function replay(s: State, slower = s.slower): State {
-  return s.phase !== 'answer' ? s : { ...s, phase: 'listen', time: -LEAD, slower, half: null, count: 0 };
+export function replay(s: State, slower = s.slower, keep = false): State {
+  if (s.phase !== 'answer') return s;
+  const shift = keep && s.tune.rotate ? (s.shift + s.tune.stones - 1) % s.tune.stones : s.shift;
+  return { ...s, phase: 'listen', time: -LEAD, slower, shift, half: keep ? s.half : null, count: keep ? s.count : 0 };
 }
 export function undo(s: State): State {
   if (s.phase !== 'answer') return s;
@@ -60,11 +62,15 @@ export function undo(s: State): State {
 export function play(s: State, id: number): State {
   if (s.phase !== 'answer' || !Number.isInteger(id) || id < 0 || id >= s.tune.stones) return s;
   const next = hint(s);
-  if (!next.includes(id) || !onBeat(s)) return replay(s, true);
+  if (!next.includes(id)) {
+    const repeated = s.half === id || (s.half === null && s.count > 0 && answer(s, s.count - 1).includes(id));
+    return repeated ? s : replay(s, true);
+  }
+  if (!onBeat(s)) return s.time < period(s) - windowOf(s) ? s : replay(s, true);
   if (next.length > 1) return { ...s, half: id };
   const count = s.count + 1;
   const after = { ...s, count, half: null, time: 0 };
   if (count < s.length) return after;
   if (count === s.tune.beats.length) return { ...after, phase: 'won' };
-  return { ...replay(after, false), length: s.length + 1 };
+  return { ...replay(after, s.slower), length: s.length + 1 };
 }

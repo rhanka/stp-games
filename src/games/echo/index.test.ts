@@ -93,3 +93,31 @@ it('keeps the same game through a whole journey with either view', () => {
     expect(round.saves!.value).toBe('');
   }
 });
+it('keeps the partial answer and seats when Replay is pressed', () => {
+  const { round } = open('2d', save(40, start(tunes[40], 'quick')));
+  const row = places(layout(), 4);
+  const replayButton = layout().buttons[0];
+  advance(round, (LEAD + 3 * 60 + MOVE) / 60);
+  const first = tunes[40].beats[0][0];
+  tap(round, row[(first + 1) % 4].x, row[(first + 1) % 4].y);
+  tap(round, replayButton.x + 10, replayButton.y + 10);
+  advance(round, (LEAD + 3 * 60 + MOVE) / 60);
+  const next = tunes[40].beats[1][0];
+  tap(round, row[(next + 1) % 4].x, row[(next + 1) % 4].y);
+  expect(resume(round.saves!.value)!.state.count).toBe(2);
+});
+it('counts a press during the last note for the answer', () => {
+  const { round } = open('2d');
+  const row = places(layout(), 4);
+  advance(round, (LEAD + 60 + 10) / 60);
+  tap(round, row[0].x, row[0].y);
+  advance(round, 1);
+  expect(resume(round.saves!.value)!.state.count).toBe(1);
+});
+it('draws larger chord pearls in the score strip', () => {
+  const { round } = open('2d', save(29, start(tunes[29], 'quick')));
+  const r = createRecordingRenderer(view);
+  advance(round, (LEAD + 60) / 60);
+  round.render(r);
+  expect(r.calls.some(c => c.method === 'circle' && c.args[1] < 86 && c.args[2] === 7)).toBe(true);
+});

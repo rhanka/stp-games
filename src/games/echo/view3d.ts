@@ -79,7 +79,7 @@ function bank(r: Renderer3D, camera: Camera) {
       }
     }
   }
-  for (const edge of [0,r.width]) {
+  for (const edge of [-20,r.width+20]) {
     for (let i=0;i<7;i++) {
       const [x,,z] = at(camera,edge,(i+0.3)*r.height/7);
       r.material('stone');
