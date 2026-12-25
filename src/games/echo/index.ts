@@ -4,7 +4,7 @@ import { SceneRenderer } from '../../gl3d/renderer';
 import { box } from './box';
 import { instrument } from './instrument';
 import { layout, pick, places, view, type Layout } from './layout';
-import { hint, onBeat, period, play, replay, seat, start, timed, undo, type State } from './rules';
+import { answer, hint, onBeat, period, play, replay, seat, start, timed, undo, type State } from './rules';
 import { texts as t } from './texts';
 import { paces, resume, save, tunes } from './tunes';
 import { draw, type Picture } from './view';
@@ -79,8 +79,11 @@ function create(ctx: GameContext): GameInstance {
   const score = signal(level);
   const chapter = signal<Chapter>({ name:'', count:'' });
   const saves = signal('');
+  const progress = signal(ctx.progress === 'done' ? 'done' : '');
   let hintTicks = 0;
-  let early: number[] = [];
+  let early: number | null = null;
+  let lastStone = -1;
+  let sinceTap = Infinity;
   const names = (ids: readonly number[]) => ids.map(id => id < p.state.tune.stones ? t.stones[id] : t.buttons[id-p.state.tune.stones]).join(' + ');
   const say = (detail = '', title = label(p.state)) => {
     hintTicks = 0;
@@ -94,16 +97,20 @@ function create(ctx: GameContext): GameInstance {
   chapterOf();
   if (kept) { keep(); say('',t.resume); }
   else if (prepared && !lesson && !['call','more'].includes(prepared)) say('',t.damaged);
+  else if (progress.value === 'done' && !prepared) say(t.end);
   else say();
 
   function answerWith(id: number) {
     const s = p.state;
     p.state = play(s,id);
     if (p.state === s) return;
+    lastStone = id;
+    sinceTap = 0;
     if (p.state.phase === 'won') {
       score.value = ++level;
       if (level === tunes.length) {
         saves.value = '';
+        progress.value = 'done';
         say();
         outcome.value = { result:'won', score:level, message:t.end };
         return;
@@ -121,9 +128,14 @@ function create(ctx: GameContext): GameInstance {
     const n = s.tune.stones;
     if (id < 0) return;
     if (id < n) {
+      if (s.phase === 'answer' && !s.tune.rhythm && id === lastStone && sinceTap < 0.12) return;
       music.strike(id);
       if (s.phase !== 'answer') {
-        if (s.phase === 'listen' && s.time >= (s.length - 1) * period(s)) early.push(id);
+        // Keep at most one tap during the last note, and only if it matches the next answer beat.
+        if (s.phase === 'listen' && s.time >= (s.length - 1) * period(s)
+          && early === null && answer(s, s.count).some(x => x === id && x !== s.half)) {
+          early = id;
+        }
         return;
       }
       answerWith(id);
@@ -138,12 +150,13 @@ function create(ctx: GameContext): GameInstance {
       ctx.did?.('help');
       return;
     }
+    if (id === n+2) lastStone = -1;
     p.state = id === n ? replay(s, s.slower, true) : undo(s);
     say();
     keep();
   }
   return {
-    status, written:signal(true), score, chapter, saves, outcome,
+    status, written:signal(true), score, chapter, saves, progress, outcome,
     fit(shape) { p.layout = layout(shape); camera = cameraFor(p.layout); },
     field:() => p.layout.field,
     target3d(rect) {
@@ -166,8 +179,9 @@ function create(ctx: GameContext): GameInstance {
         say(names([p.focus]));
       }
     },
-    update() {
+    update(dt) {
       if (outcome.value) return;
+      sinceTap += dt;
       const before = p.state;
       const call = music.step();
       if (hintTicks > 0 && --hintTicks === 0) say();
@@ -175,10 +189,10 @@ function create(ctx: GameContext): GameInstance {
       else if (before.phase !== p.state.phase || onBeat(before) !== onBeat(p.state)) {
         say(p.focus >= 0 ? names([p.focus]) : '');
         keep();
-        if (p.state.phase === 'answer' && early.length) {
-          const ids = early;
-          early = [];
-          for (const id of ids) if (p.state.phase === 'answer') answerWith(id);
+        if (p.state.phase === 'answer' && early !== null) {
+          const id = early;
+          early = null;
+          answerWith(id);
         }
       }
     },
@@ -189,6 +203,7 @@ function create(ctx: GameContext): GameInstance {
 }
 const game: GameModule = {
   meta, create, scene:SceneRenderer,
+  kept: value => value === 'done' ? t.end : '',
   cover: { box, area: { x:0, y:68, size:336 }, play({ wait }) { wait(2.55); } },
 };
 export default game;

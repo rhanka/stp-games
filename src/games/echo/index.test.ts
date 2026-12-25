@@ -76,6 +76,7 @@ it('keeps the same game through a whole journey with either view', () => {
       if (tune.reverse) beats.reverse();
       beats.forEach((beat,i) => {
         if (tune.rhythm && i) wait(60);
+        else if (i) wait(8);
         for (const id of beat) {
           const {x,y} = row[(id+shift)%row.length];
           for (const {round} of both) tap(round,x,y);
@@ -120,4 +121,51 @@ it('draws larger chord pearls in the score strip', () => {
   advance(round, (LEAD + 60) / 60);
   round.render(r);
   expect(r.calls.some(c => c.method === 'circle' && c.args[1] < 86 && c.args[2] === 7)).toBe(true);
+});
+it('treats a wrong tap during the last note as practice and keeps at most one right tap', () => {
+  const { round } = open('2d');
+  const row = places(layout(), 4);
+  advance(round, (LEAD + 60 + 10) / 60);
+  tap(round, row[2].x, row[2].y);
+  advance(round, 1);
+  expect(resume(round.saves!.value)!.state.count).toBe(0);
+  expect(round.status.value).toBe(fr.turn);
+  const second = open('2d');
+  advance(second.round, (LEAD + 60 + 10) / 60);
+  tap(second.round, row[0].x, row[0].y);
+  tap(second.round, row[2].x, row[2].y);
+  advance(second.round, 1);
+  expect(resume(second.round.saves!.value)!.state.count).toBe(1);
+});
+it('ignores a second tap on the same stone within 0.12 s in untimed tunes and counts deliberate repeats', () => {
+  const { round } = open('2d', save(1, { ...start(tunes[1], 'quick'), length: 3 }));
+  const row = places(layout(), 4);
+  advance(round, (LEAD + 3 * 60) / 60);
+  tap(round, row[1].x, row[1].y);
+  tap(round, row[2].x, row[2].y);
+  advance(round, 0.05);
+  tap(round, row[2].x, row[2].y);
+  expect(resume(round.saves!.value)!.state).toMatchObject({ length: 3, count: 2 });
+  advance(round, 0.1);
+  tap(round, row[2].x, row[2].y);
+  expect(resume(round.saves!.value)!.state).toMatchObject({ length: 4, count: 0 });
+});
+it('keeps the finished journey across visits and lets the child begin again', () => {
+  const last = tunes[tunes.length - 1];
+  const { round } = open('2d', save(tunes.length - 1, { ...start(last, 'quick'), length: last.beats.length }));
+  const row = places(layout(), last.stones);
+  advance(round, (LEAD + last.beats.length * 60 + MOVE) / 60);
+  [...last.beats].reverse().forEach((beat, i) => {
+    if (i) advance(round, 1);
+    for (const id of beat) tap(round, row[(id + 1) % row.length].x, row[(id + 1) % row.length].y);
+  });
+  expect(round.outcome.value).toEqual({ result: 'won', score: tunes.length, message: fr.end });
+  expect(round.saves!.value).toBe('');
+  expect(round.progress?.value).toBe('done');
+  expect(game.kept?.(round.progress!.value)).toBe(fr.end);
+  const reopened = game.create({ ...createTestContext({ meta: game.meta, options: { vue: '2d' } }), progress: round.progress!.value });
+  expect(reopened.chapter!.value.count).toBe(`1/${tunes.length}`);
+  expect(reopened.outcome.value).toBeNull();
+  expect(reopened.status.value).toContain(fr.end);
+  expect(reopened.progress?.value).toBe('done');
 });
