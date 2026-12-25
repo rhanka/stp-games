@@ -175,6 +175,14 @@ for (const cancelFirst of [false, true]) {
   });
 }
 
+it('picks up a spool from just inside the next empty square', () => {
+  const round = open();
+  const [x, y] = middleOf(cellRect(board, 5));
+  round.input({ type: 'pointer', phase: 'down', x: x + board.pitch * 0.6, y });
+  finger(round, 'up', 6);
+  expect(saved(round)[2]).toEqual([5, 6]);
+});
+
 it('leaves no ribbon or undo step after returning to the spool', () => {
   const round = open();
   finger(round, 'down', 5);
@@ -290,7 +298,7 @@ it('keeps a valid board independently of its bounded undo history and size', () 
   }
 });
 
-it('keeps only the last 50 undo steps in a save', () => {
+it('keeps the same 50 undo steps before and after reopening', () => {
   const round = open();
   for (let i = 0; i < 53; i++) {
     finger(round, 'down', 5);
@@ -300,6 +308,20 @@ it('keeps only the last 50 undo steps in a save', () => {
   expect(history).toHaveLength(50);
   expect(history[0][2]).toEqual([5, 6]);
   expect(history[49][2]).toEqual([]);
+  for (const game of [round, open('2d', round.saves!.value)]) {
+    for (let i = 0; i < 51; i++) press(game, 'secondary');
+    expect(saved(game)[2]).toEqual([5, 6]);
+    expect(JSON.parse(game.saves!.value)[2]).toEqual([]);
+  }
+});
+
+it('counts successive wins in the same journey even beyond the original grids', () => {
+  const marks = journey(5, '1'.repeat(90));
+  marks.finish(18);
+  expect(marks.done(18)).toBe(true);
+  const progress = marks.finish(19);
+  expect(total(progress)).toBe(92);
+  expect(game.kept!(progress)).toBe('Grilles terminées : 92.');
 });
 
 it('skips a stale pre-win save and keeps flags when a size grows', () => {

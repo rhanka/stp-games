@@ -16,6 +16,7 @@ import { texts as t } from './texts';
 import { drawFlat, ink, ivory, type Picture, silk } from './view';
 import { drawScene } from './view3d';
 
+const UNDO_LIMIT = 50;
 const FIRST = '00130420101234404144';
 const bold = { weight: 'bold' } as const;
 const buttonNames = [shared.undo, shared.hint, shared.path, t.reset];
@@ -29,7 +30,7 @@ function restore(text: string | undefined, levels: string[], n: number) {
     const safe = (p: Paths) => Array.isArray(p) && p.every(Array.isArray) && valid(grid, p) && !won(grid, p);
     if (!safe(paths)) return;
     const clean = (p: Paths) => p.map(line => line.length > 1 ? line : []);
-    const recent: Paths[] = Array.isArray(history) ? history.slice(-50) : [];
+    const recent: Paths[] = Array.isArray(history) ? history.slice(-UNDO_LIMIT) : [];
     return { index: levels.indexOf(code), paths: clean(paths), history: recent.every(safe) ? recent.map(clean) : [] };
   } catch { return; }
   return undefined;
@@ -111,11 +112,15 @@ export function create(ctx: GameContext): GameInstance {
     if (outcome.peek() || marks.done(level)) return;
     const previous = hand && moved() ? [...history, hand.before] : history;
     if (previous.length || paths.some(line => line.length) || level !== next) {
-      saves.value = JSON.stringify([levels[level], paths, previous.slice(-50)]);
+      saves.value = JSON.stringify([levels[level], paths, previous.slice(-UNDO_LIMIT)]);
     } else saves.value = '';
   }
   save();
 
+  function remember(before: Paths) {
+    history.push(before);
+    if (history.length > UNDO_LIMIT) history.shift();
+  }
   function release() {
     const changedBoard = moved();
     const held = hand;
@@ -124,7 +129,7 @@ export function create(ctx: GameContext): GameInstance {
       if (keys) describe();
       return;
     }
-    history.push(held.before);
+    remember(held.before);
     changed();
     if (held.i === 2 && paths[2][0] === 5 && paths[2][1] === 6) ctx.did?.('stretch');
   }
@@ -250,7 +255,7 @@ export function create(ctx: GameContext): GameInstance {
       const step = guide!;
       close();
       if (!index) {
-        history.push(paths);
+        remember(paths);
         paths = lay(paths, step.i, step.wrong ? [] : step.line);
         cursor = step.line[0];
         ctx.sound?.('pop');
@@ -281,7 +286,7 @@ export function create(ctx: GameContext): GameInstance {
       if (mode === 'path') close();
       return;
     }
-    history.push(paths);
+    remember(paths);
     paths = empty();
     save();
     cursor = 0;

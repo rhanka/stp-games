@@ -29,7 +29,7 @@ export const fr = {
   guide: (name: string, wrong: boolean) => name + (wrong ? ' : ce ruban doit changer.' : ' : suis les pointillés.'),
   reset: 'À zéro', again: 'Choisis une grille pour la recommencer.',
   won: 'La planche est couverte !', result: 'Toutes les bobines ont retrouvé leur jumelle !',
-  kept: (n: number) => 'Grilles terminées : ' + n + ' sur 90.',
+  kept: (n: number) => 'Grilles terminées : ' + n + '.',
 };
 export const en: typeof fr = {
   title: 'Ribbons',
@@ -59,6 +59,6 @@ export const en: typeof fr = {
   guide: (name, wrong) => name + (wrong ? ': change this ribbon.' : ': follow the dots.'),
   reset: 'Reset', again: 'Choose a grid to start it again.',
   won: 'The board is full!', result: 'Every spool has found its twin!',
-  kept: n => 'Grids finished: ' + n + ' out of 90.',
+  kept: n => 'Grids finished: ' + n + '.',
 };
 export const texts = spoken({ fr, en });
