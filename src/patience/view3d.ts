@@ -131,6 +131,7 @@ export interface Skin extends Style, Setting {
   under(r3: Renderer3D, pose: Readonly<CardPose>): void;
   /** Its cloth and its cards in 2D. */
   readonly flat: Omit<Look, 'stock'>;
+  /** What a place is in this look, for the rules of the touch and for both views: its marks and its height, never where it lies. */
   placeOf(place: Place): Place;
 }
 const CLASSIC: Style = {

@@ -80,6 +80,8 @@ export interface Look {
   readonly cloth: Color;
   /** Of the marks and of the edges of the places, on the cloth. */
   readonly line: Color;
+  /** The edge of an empty place is a line, where the cloth is too dark for a hollow. */
+  readonly edged?: boolean;
   readonly back: Back;
   /** The whole picture under the cards in 2D, cloth included: up to the edges of the screen. */
   ground2d(r: Renderer, plan: Plan, won: number | null, time: number, scene: Scene): void;
@@ -122,7 +124,7 @@ export function passing({ x, y, faceUp }: Placement, flight: Flight): Pick<Place
 
 const frameOf = (r: Renderer, width: number): Frame => ({ color: woodsOf(r.theme).mark, width });
 
-function drawPlaces(r: Renderer, places: readonly Place[], { stock, cloth, line, back }: Look, { state, cursor, stockAimed }: Scene): void {
+function drawPlaces(r: Renderer, places: readonly Place[], { stock, cloth, line, edged, back }: Look, { state, cursor, stockAimed }: Scene): void {
   const { shades, ink, ivory, brass } = woodsOf(r.theme);
   places.forEach((place, i) => {
     const { x, y, bare, mark, rise } = place;
@@ -131,6 +133,7 @@ function drawPlaces(r: Renderer, places: readonly Place[], { stock, cloth, line,
     if (!rise) {
       r.rect(x, y, CARD.width, CARD.height, shades[1], { radius: RADIUS });
       drawInset(r, x, y, CARD.width, CARD.height, RADIUS);
+      if (edged) r.rect(x, y, CARD.width, CARD.height, line, { radius: RADIUS, stroke: 1.6 });
     }
     // Without transparency, because the shapes of a mark overlap.
     mark?.(r, x + CARD.width / 2, y + CARD.height / 2, rise ? cloth : mix(cloth, line, 0.75));

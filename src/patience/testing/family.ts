@@ -1,8 +1,9 @@
 /** What every patience must pass: the quality floor of docs/GAME_FACTORY.md that a machine can measure. A game calls it in its own test. */
 import { effect } from '@preact/signals';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, darkTestTheme, press, tap, testTheme } from '../../core/testing';
-import { contrast } from '../../gl/color';
+import { contrast, mix } from '../../gl/color';
+import { woodsOf } from '../../gl/wood';
 import { shade } from '../../gl3d/moods';
 import { createRecordingRenderer3D, RecordingRenderer3D } from '../../gl3d/testing';
 import { PACK } from '../cards';
@@ -378,19 +379,36 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
     }
     expect(contrast(seen(SALON.card.paper, 'satin'), seen(SALON.card.shaded))).toBeGreaterThan(1.3);
     expect(contrast(seen(SALON.card.shaded), seen(SALON.table.felt, 'felt'))).toBeGreaterThan(3);
+    // An empty place.
+    expect(contrast(seen(skin!.flat.line, 'felt'), seen(SALON.table.felt, 'felt'))).toBeGreaterThanOrEqual(3);
   });
 
-  it.runIf(skin).each([['by day', testTheme], ['in the evening', darkTestTheme]])('is the baize alone in 2D too under the lamp, %s', (_, theme) => {
-    const first = vi.spyOn(patience.look, 'ground2d');
-    const game = started({ vue: 'lampe' });
-    game.view!.show('2d');
-    const r = Object.defineProperty(createRecordingRenderer({ ...VIEW }), 'theme', { value: theme });
-    game.render(r);
-    expect(first).not.toHaveBeenCalled();
-    first.mockRestore();
-    const [cloth] = r.calls.filter(({ method }) => method === 'clear').map(({ args }) => args[0] as typeof PAPER);
-    expect(cloth[1]).toBeGreaterThan(cloth[0]);
-    expect(contrast(paperOf(theme), cloth)).toBeGreaterThan(3);
+  describe.runIf(skin)('in 2D under the lamp', () => {
+    afterEach(() => { vi.restoreAllMocks(); });
+    it.each([['by day', testTheme], ['in the evening', darkTestTheme]])('is the baize alone, and shows each empty place, %s', (_, theme) => {
+      const first = vi.spyOn(patience.look, 'ground2d');
+      const game = started({ vue: 'lampe' });
+      game.view!.show('2d');
+      const r = Object.defineProperty(createRecordingRenderer({ ...VIEW }), 'theme', { value: theme });
+      game.render(r);
+      expect(first).not.toHaveBeenCalled();
+      const { cloth, line, back } = skin!.flat;
+      const [ground] = r.calls.filter(({ method }) => method === 'clear').map(({ args }) => args[0] as typeof PAPER);
+      expect(contrast(paperOf(theme), ground)).toBeGreaterThan(3);
+      // None of the colours of the first look is left.
+      const used = new Set(r.calls.flatMap(({ args }) => args.filter(Array.isArray).map((color) => JSON.stringify(color))));
+      const { look } = patience;
+      for (const color of [mix(look.cloth, look.line, 0.75), look.line, look.back.ground, look.back.line]) {
+        if (![line, back.ground, back.line].some((own) => JSON.stringify(own) === JSON.stringify(color))) expect(used).not.toContain(JSON.stringify(color));
+      }
+      // The edge of a place on the cloth and on its hollow, then its mark.
+      const [red, green, blue, opacity] = woodsOf(theme).shades[1];
+      const hollow = mix(ground, [red, green, blue, 1], opacity);
+      for (const [sign, under] of [[line, ground], [line, hollow], [mix(cloth, line, 0.75), hollow]]) expect(contrast(sign, under)).toBeGreaterThanOrEqual(3);
+      const empty = places.filter(({ bare }, i) => !bare && game.state.piles[i].length === 0);
+      const edges = r.calls.filter(({ method, args }) => method === 'rect' && args[4] === line).map(({ args }) => [args[0], args[1]]);
+      expect(edges).toEqual(empty.map(({ x, y }) => [x, y]));
+    });
   });
 
   it('has a tutorial that can be played, whose steps point at their card in both views, and never say that all is lost', () => {

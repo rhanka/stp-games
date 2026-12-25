@@ -68,7 +68,7 @@ export const lampeOf = (id: string, slate?: string): Skin => ({
   needs: 18,
   // The same table in 2D: the baize alone.
   flat: {
-    cloth: felt, line, back: { ground: back, line: paper },
+    cloth: felt, line, edged: true, back: { ground: back, line: paper },
     ground2d(r) {
       r.clear(r.theme.dark ? mix(felt, night, 0.4) : felt);
     },
