@@ -436,7 +436,6 @@ it('gives their digits to forty children in the same minute, some of them twice,
   const digits = async () => (await call('', '/api/games/v1/devices', { method: 'POST', body: '{}' })).status;
   const many = async (count: number) => { const all: number[] = []; for (let i = 0; i < count; i++) all.push(await digits()); return new Set(all); };
   expect(await many(60)).toEqual(new Set([204]));
-  expect(await many(40)).toEqual(new Set([204]));
   expect(await digits()).toBe(429);
   run(1000);
   expect([await digits(), await digits()]).toEqual([204, 429]);

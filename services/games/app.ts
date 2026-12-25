@@ -145,7 +145,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
   const mayStop = createPace(clock, limits.refusals, limits.refusalMs); // by person: whoever is not signed in uses up nothing of it
   const mayErase = createPace(clock, limits.erasures, limits.erasureMs);
   const mayNobody = createPace(clock, limits.ofNobodies, limits.ofNobodiesMs);
-  const mayTell = createPace(clock, 1, 60_000); // one line a minute, whatever somebody sends
+  const mayTell = createPace(clock, 1, 60_000); // one line a minute for each kind of line, whatever somebody sends
   const count = createCount((session) => (session === '' ? limits.ofNobody : limits.ofSession));
   const signer = createSigner();
   const bytes = (length: number) => crypto.getRandomValues(new Uint8Array(length));
@@ -220,7 +220,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
     if (rest && LOGIN.includes(name)) { // somebody looks at the answer, and no page of ours is there to read it
       const answered = await Promise.resolve().then(() => rest(request)).catch(() => null);
       if (answered && answered.status < 400) return answered;
-      if (answered) {
+      if (answered) { // of `site-login`, in this program: a few fixed words, so they can be read whole
         const said = (await answered.json().catch(() => null) as { code?: unknown } | null)?.code;
         const code = REFUSED.find((one) => one === said) ?? 'other';
         if (mayTell(code)) tell(`sign-in refused: ${code}`); // by code: a stranger who sends one kind of refusal hides no other
