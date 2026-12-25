@@ -68,7 +68,7 @@ const KITES = { first: 20, least: 60, spread: 51 } as const;
  * settle. Nothing can stop a giant nor hurt it. At the end it leaps to a free cell of a meadow, and is small again.
  */
 export const GIANT = { time: 10, round: 60, warn: 2, hop: 0.55, leap: 0.7, rows: 2, side: 2, reach: 2.2, near: 1.5 } as const;
-const SEEDS = { first: 45, least: 90, spread: 61, apart: 25 } as const;
+const SEEDS = { first: 45, least: 90, spread: 61, apart: 25, around: 12 } as const;
 
 /** Free columns between the hedgehog and a cart that make a near miss: behind one that has passed, before one that arrives. */
 const NEAR = { behind: 0.32, before: 0.6 } as const;
@@ -255,7 +255,7 @@ export interface World {
   giant: Giant | null;
   readonly thrown: Thrown[];
   /** From which row on the next kite and the next seed can come. */
-  readonly rare: { kite: number; seed: number };
+  readonly rare: { kite: number; seed: number; sown: number };
   /** How many of the obstacles of this world have been met: each comes alone the first time. */
   met: number;
   /** Furthest row reached safely: the score. */
@@ -682,6 +682,13 @@ function dress(random: () => number, meadow: Meadow, springs: number, lanterns: 
   if (random() < lanterns) meadow.lantern = pick(random, openColumns(meadow));
 }
 
+/** Something to send flying for the giant that comes out of a seed: a bare meadow just after it gets one thing at its side. Without a draw: what comes later stays the same. */
+function furnish({ rare }: World, { blocks, trail, spring, lantern }: Meadow, index: number, keep = -1): void {
+  if (index > rare.sown + SEEDS.around || blocks.some((block) => block > 0)) return;
+  const column = trail < COLUMNS / 2 ? LAST : 0;
+  if (![spring, lantern, keep].includes(column)) (blocks as (Kind | 0)[])[column] = 1;
+}
+
 interface LaneInit {
   kind: Lane['kind'];
   pace: Pace;
@@ -814,9 +821,11 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
     if (trap === 'cracks' && lanes[0].trap!.cells.some(({ column }) => before.blocks[column])) continue;
     // Nothing stands behind a gate or a passage: there is no way aside in it.
     const { trap: last } = lanes[lanes.length - 1];
-    if (last && (last.kind === 'gates' || last.kind === 'cracks' || isWalled(last))) for (const column of [...last.cells.map((cell) => cell.column), ...closed]) (after.blocks as (Kind | 0)[])[column] = 0;
+    const clear = last && (last.kind === 'gates' || last.kind === 'cracks' || isWalled(last));
+    if (clear) for (const column of [...last.cells.map((cell) => cell.column), ...closed]) (after.blocks as (Kind | 0)[])[column] = 0;
     // Dressed before the check: a spring closes the way along its row.
     dress(random, after, springs, lanternsIn(chapter), spring);
+    if (!clear) furnish(world, after, index + lanes.length, spring);
     // Whoever flies in has to reach the trail of the row, or the next spring.
     if (spring >= 0 && spring !== after.spring && !entryColumns(after).includes(spring)) continue;
     // A passage that nobody can reach, or that leads nowhere: known at once, without a search that takes time on a phone.
@@ -855,6 +864,7 @@ function placeGifts(world: World, chapter: Chapter, from: number): void {
     // The seed first when both could come: it is the rarer one.
     const kind = index >= rare.seed ? 'seed' : 'kite';
     row.gift = { kind, column: pick(random, free) };
+    if (kind === 'seed') rare.sown = index;
     const [mine, other, { least, spread }] = kind === 'seed' ? (['seed', 'kite', SEEDS] as const) : (['kite', 'seed', KITES] as const);
     rare[mine] = index + least + randomInt(random, spread);
     rare[other] = Math.max(rare[other], index + SEEDS.apart);
@@ -881,6 +891,8 @@ export function ensureRows(world: World, count: number): void {
       });
       link(last, next);
       dress(random, next, left === 0 ? springs : 0, lanternsIn(chapter));
+      furnish(world, next, rows.length);
+      link(last, next);
       rows.push(next);
     }
     placeGifts(world, chapter, from);
@@ -898,7 +910,7 @@ export function createWorld(random: () => number, pace: Pace, course: Course = {
     flight: null,
     giant: mode === 'geant' ? { left: GIANT.round, time: GIANT.round, leaving: false } : null,
     thrown: [],
-    rare: { kite: KITES.first, seed: SEEDS.first },
+    rare: { kite: KITES.first, seed: SEEDS.first, sown: -SEEDS.around },
     met: 0,
     best: 0,
     tally: { hops: 0, landings: 0, lanterns: 0, cracks: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0, flown: 0 },

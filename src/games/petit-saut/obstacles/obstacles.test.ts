@@ -135,7 +135,9 @@ it.each([['calme', false, 3], ['calme', true, 2], ['vif', false, 2]] as const)('
               }
               return row.r3.box(...values);
             };
-            solid({ ...row, r3: Object.assign(Object.create(row.r3), { box }) });
+            // The view gives its own row to what draws a body: here it gets this one.
+            const mine: Solid = { ...row, r3: Object.assign(Object.create(row.r3), { box }), items: (draw) => row.items(draw && ((_, ...rest) => draw(mine, ...rest))) };
+            solid(mine);
           },
           flat: (row: Flat) => {
             if (row.index === HERE + 1) near = row.y;
@@ -148,7 +150,8 @@ it.each([['calme', false, 3], ['calme', true, 2], ['vif', false, 2]] as const)('
               arrows.flat.push({ index: row.index, x: x / row.tools.CELL - row.tools.screenX(0) / row.tools.CELL, way: way === 'right' ? 1 : -1, color: JSON.stringify(color) });
               row.tools.drawArrow(r, x, y, way, color);
             };
-            flat({ ...row, r: Object.assign(Object.create(row.r), { rect }), tools: { ...row.tools, drawArrow } });
+            const mine: Flat = { ...row, r: Object.assign(Object.create(row.r), { rect }), tools: { ...row.tools, drawArrow }, items: (draw) => row.items(draw && ((_, ...rest) => draw(mine, ...rest))) };
+            flat(mine);
           },
         },
       },
@@ -159,6 +162,7 @@ it.each([['calme', false, 3], ['calme', true, 2], ['vif', false, 2]] as const)('
     for (let i = 0; i < 60; i++) inSpace.follow(0.1);
     /** Each view has colours of its own. */
     const colors = new Set<string>();
+    let bodies = 0;
     for (let step = 0; step < 24; step++) {
       world.time = 100 + (step * lanes[0].trap!.period) / 24;
       for (const list of [arrows.solid, arrows.flat, deep, paper, down]) list.length = 0;
@@ -170,6 +174,7 @@ it.each([['calme', false, 3], ['calme', true, 2], ['vif', false, 2]] as const)('
       for (const { way } of arrows.solid) expect(way).toBe(lanes[0].trap!.way);
       colors.add(new Set([arrows.solid, arrows.flat].map((list) => new Set(list.map(({ color }) => color)).size).concat(1)).size === 1 ? `${arrows.solid[0].color} ${arrows.flat[0].color}` : 'not alike');
       if (!paper.length) continue;
+      bodies += paper.length;
       // Every body closes all of its rows, and no paper hangs over the ground before them or behind them.
       for (const body of paper) {
         expect(body.near).toBeCloseTo(-(HERE + 1) + 0.5, 1);
@@ -184,6 +189,7 @@ it.each([['calme', false, 3], ['calme', true, 2], ['vif', false, 2]] as const)('
       expect(Math.min(...down)).toBeLessThan(far);
     }
     // They light up together before it comes.
+    expect(bodies).toBeGreaterThan(24);
     expect(colors.size).toBe(2);
     expect(colors).not.toContain('not alike');
   }
