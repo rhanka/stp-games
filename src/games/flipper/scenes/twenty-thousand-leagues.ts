@@ -40,8 +40,8 @@ const DEEP: Mood = {
 const DEPTHS = 60;
 /** From the lagoon to the deep, made once: a frame only chooses. */
 const MOODS = moodsOf([LAGOON, DEEP], DEPTHS);
-/** In the evening of a dark theme the lagoon is nearly as dark as the deep, and the ship has its lamps on. */
-const darkOf = (view: TableView) => (view.dark ? 0.8 : depth(view));
+/** In the evening of a dark theme the dive begins in dark water, and the ship has its lamps on. */
+const darkOf = (view: TableView) => (view.dark ? 0.7 + 0.3 * depth(view) : depth(view));
 
 const STEEL = hex('6d93a0');
 const IRON = hex('12303c');
@@ -709,8 +709,7 @@ export function twentyThousandLeagues(world: World): Scenery {
 
       // The ship: its lights come on when somebody has knocked, and the shutters of the salon open when it dives.
       const inside = view.riding('salon');
-      const awake = view.dark ? 1 : knocked;
-      const lit = awake * (0.5 + 0.5 * deep);
+      const lit = (view.dark ? 1 : knocked) * (0.5 + 0.5 * deep);
       const open = view.step > 0 || told >= 0 ? 1 : knocked && inside ? aboard(view, inside.wait / 0.7) : 0;
       r.push();
       r.translate(SHIP.x, SHIP.y, SHIP.z);
@@ -734,13 +733,12 @@ export function twentyThousandLeagues(world: World): Scenery {
       // The lantern, and its beam: it turns to the left when a shadow passes.
       const search = smooth(since(view, 1));
       r.halo(-1.35, SHIP.wide + 0.42, 0, 1.7 + 0.9 * deep, BUBBLE);
-      BEAM[3] = 0.16 * awake * (0.35 + 0.65 * deep);
+      BEAM[3] = 0.16 * knocked * (0.35 + 0.65 * deep);
       for (let i = 1; i < 12; i++) r.halo(-1.35 + lerp(1, -1, search) * i * 0.62, SHIP.wide + 0.42 + i * lerp(0.05, 0.1, search), 0.02 * i, 0.55 + i * 0.16, BEAM);
       r.pop();
-      const warm = view.dark ? 1 : open;
-      WARM[3] = 0.42 * lit * (0.4 + 0.6 * warm);
+      WARM[3] = 0.42 * knocked * lit * (0.4 + 0.6 * open);
       r.halo(-0.35, 2.45, 0.5, 4.6, WARM);
-      for (let i = 0; i < 3; i++) salonLamp.color[i] = [2.4, 1.25, 0.42][i] * lit * (0.25 + 0.75 * warm) * (view.dark && cutOf(r.level) ? 0 : 1);
+      for (let i = 0; i < 3; i++) salonLamp.color[i] = [2.4, 1.25, 0.42][i] * lit * (0.25 + 0.75 * open) * (view.dark && cutOf(r.level) ? 0 : 1);
 
       // The squid: shapes in the haze behind the ship, then its arms over it, then nothing.
       const near = told >= 0 ? 0 : view.step === 2 ? smooth(view.since / 1.4) : view.step === 3 ? 1 - smooth(view.since / 1.8) : 0;

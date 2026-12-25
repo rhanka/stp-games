@@ -365,7 +365,6 @@ function head(w: Pen) {
 // ---------------------------------------------------------------------------------------------------------------- the scene
 
 const WARM: [number, number, number, number] = [1, 0.62, 0.24, 0];
-const EMBER: Color = [1, 0.5, 0.18, 0.3];
 /** Across the table, on both shoulders. */
 const BOWLS = [-4.55, 3.75] as const;
 const AIR: [number, number, number, number] = [1, 0.98, 0.9, 0];
@@ -512,6 +511,9 @@ export function odyssey(world: World): Scenery {
         const time = r.keeps ? 0 : view.time;
         if (r.level === 'plain') stand(r, skies[view.dark && Math.round(now) !== 1 ? 3 : Math.round(now)], 0, -5, 0);
         stars(r, nightOf(now), time);
+        // The fires of the evening, in their bowls.
+        WARM[3] = 0.7;
+        if (view.dark) for (const x of BOWLS) for (let i = 0; i < 3; i++) r.halo(x + 0.03 * Math.sin(time * 7 + i + x), 0.84 + 0.15 * i, 17.4, 0.9 - 0.25 * i, WARM);
         // Bands of blue that roll: each goes round by itself, a little after the one before it. In a picture that is kept, they rest.
         const gap = GAP[cutOf(r.level)];
         const rough = roughOf(now);
@@ -608,13 +610,6 @@ export function odyssey(world: World): Scenery {
         if (age < 0.7) for (let i = 0; i < 2; i++) r.halo(x + 0.25 * Math.sin(age * 9 + i * 3), 1.3 + age * (1.6 + i * 0.7), z + 0.4, 0.5, AIR);
       }
 
-      // The fires of the evening, in their bowls.
-      WARM[3] = 0.7;
-      if (view.dark) for (const x of BOWLS) {
-        for (let i = 0; i < 3; i++) r.halo(x + 0.03 * Math.sin(time * 7 + i + x), 0.84 + 0.15 * i, 17.4, 0.9 - 0.25 * i, WARM);
-        r.halo(x, 0.47, 17.4, 4, EMBER, true);
-      }
-
       // Twelve axes come up at the end, and ring one after the other.
       const rung = view.age('axes');
       for (let i = 0; i < 12; i++) {
@@ -669,7 +664,7 @@ export function odyssey(world: World): Scenery {
 
       for (let i = 0; i < 3; i++) {
         fire.color[i] = FLAME[i] * flame;
-        near.color[i] = EMBERS[i] * (view.dark ? (cutOf(r.level) ? 0 : 1.6) : night);
+        near.color[i] = EMBERS[i] * (view.dark ? (cutOf(r.level) ? 0 : 1.3) : night);
       }
     },
     icon(w, step) {

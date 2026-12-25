@@ -28,7 +28,7 @@ const MOODS = moodsOf([
   hourOf(SKIES[4], [0.34, 0.74, -0.52], [0.66, 0.82, 1.35], [0.22, 0.24, 0.42], [0.26, 0.3], [0.14, 0.18, 0.28], 1.08, 0.3),
 ], STEPS);
 /** The dark theme: the night of the return at every step, and the street lamps on the edges of what shines. */
-const EVENING: Mood = { ...MOODS[4 * STEPS], exposure: 0.92, rim: { direction: [-0.3, 0.4, -0.8], color: [2.2, 1.3, 0.55] } };
+const EVENING: Mood = { ...MOODS[4 * STEPS], exposure: 0.9, rim: { direction: [-0.3, 0.4, -0.8], color: [2.2, 1.3, 0.55] } };
 
 const LEATHER = hex('7a4a2c');
 const STRAP = hex('5b2c1a');
@@ -657,9 +657,7 @@ export function eightyDays(world: World): Scenery {
           if ((i * 360) / 79 > east(round) + 0.01) break;
           stand(r, show.dot, DAYS[i][0], 0.045, DAYS[i][1], 0, 0, 0, 1, 0.5);
         }
-        // The street lamps of the quay, and the clock.
-        WARM[3] = 0.6;
-        if (view.dark) r.halo(CLOCK.at[0], CLOCK.at[1] + 1.66, 0.5, 2.6, WARM);
+        // The street lamps of the quay.
         if (lit > 0.05) for (const [x, z] of plain || (r.level === 'low' && !r.keeps) ? POSTS.slice(0, 2) : POSTS) for (const size of [1.5, 3.4, 6]) {
           WARM[3] = (size > 5 ? 0.34 : 0.62) * lit;
           r.halo(x, size > 5 ? 0.06 : LAMP + 0.24, z, size, WARM, size > 5);
@@ -761,7 +759,7 @@ export function eightyDays(world: World): Scenery {
       // Snow falls while the planet shows its white side.
       snow(r, 1 - Math.min(1, Math.abs(round - 3) / 0.55), time);
 
-      const burn = view.dark ? (cutOf(r.level) ? 0 : 1.6) : night * (0.8 + 0.4 * home);
+      const burn = view.dark ? (cutOf(r.level) ? 0 : 1.2) : night * (0.8 + 0.4 * home);
       for (let i = 0; i < 3; i++) {
         quayLamp.color[i] = [2.3, 1.35, 0.55][i] * burn;
         nearLamp.color[i] = [1.5, 0.95, 0.42][i] * burn;

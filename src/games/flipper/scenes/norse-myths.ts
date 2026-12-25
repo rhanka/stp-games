@@ -482,13 +482,9 @@ export function norseMyths(world: World): Scenery {
       const calls = 0.35 + 0.35 * cold + 0.3 * drunk;
       GLOW[3] = 0.5 * calls * (0.85 + 0.15 * Math.sin(time * 2));
       r.halo(wx, 0.35, wz, 1.7 + drunk, GLOW);
-      if (view.dark) {
-        AMBER[3] = 0.8 + 0.1 * Math.sin(time * 8);
-        for (const flat of [false, true]) r.halo(ANVIL[0], flat ? 0.05 : 0.75, ANVIL[1] + 0.1, flat ? 4.6 : 2, AMBER, flat);
-      }
       for (let i = 0; i < 3; i++) {
         near.color[i] = WELL[i] * calls;
-        fire.color[i] = EMBERS[i] * (view.dark && !cutOf(r.level) ? 8 : 1) * (0.95 + 0.05 * Math.sin(time * 8)) + 1.5 * left(rung, 0.3);
+        fire.color[i] = EMBERS[i] * (view.dark && !cutOf(r.level) ? 2.5 : 1) * (0.95 + 0.05 * Math.sin(time * 8)) + 1.5 * left(rung, 0.3);
       }
     },
     icon(w, step) {

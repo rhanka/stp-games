@@ -616,6 +616,8 @@ const PINK = THICK.map((k): Color => [1, 0.85, 0.77, 0.085 * k]);
 const GLOW: Color = [1, 0.62, 0.28, 0.55];
 const HAZE: Color = [1, 0.6, 0.3, 0.32];
 const FLAME: Color = [1, 0.72, 0.36, 0.7];
+const LANTERNS = [-4.6, 3.82] as const;
+const STORM: Vec3 = [3, 1.65, 0.6];
 /** Of the cave: its strength grows. */
 const GATE: [number, number, number, number] = [0.66, 0.56, 0.04, 0];
 const LIGHT: Color = [1, 0.72, 0.3, 1];
@@ -709,7 +711,9 @@ export function treasureIsland(world: World): Scenery {
     around,
     far: {
       state: () => 0,
-      draw(r) {
+      draw(r, view) {
+        // The lanterns. Their glow ends before the ways of the ball.
+        if (view.dark) for (const x of LANTERNS) r.halo(x, 0.72, 14.1, 0.9, FLAME);
         // The clouds, then the light of the sun.
         r.push();
         r.material('matte');
@@ -823,12 +827,7 @@ export function treasureIsland(world: World): Scenery {
       cave.color[0] = 1.5 * glow;
       cave.color[1] = 0.85 * glow;
       cave.color[2] = 0.28 * glow;
-      for (let i = 0; i < 3; i++) storm.color[i] = view.dark && !cut ? [6, 3.3, 1.2][i] : 0;
-      // The lanterns, and what they light around them.
-      if (view.dark) for (const x of [-4.6, 3.82]) {
-        r.halo(x, 0.72, 14.1, 1.7, FLAME);
-        r.halo(x, 0.47, 14.1, 4.4, HAZE, true);
-      }
+      for (let i = 0; i < 3; i++) storm.color[i] = view.dark && !cut ? STORM[i] : 0;
       r.push();
       r.translate(CAVE.x, 0.02, CAVE.z + 0.17);
       r.glow(0.12 + 0.5 * lit);
