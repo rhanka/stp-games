@@ -120,7 +120,7 @@ export function createSignIn({ login, clock = pageClock }: { login: Login; clock
           return response;
         });
       } finally {
-        settle?.(!answer || answer.ok || answer.status >= 500); // a failure can come after the writing
+        settle?.(!(answer && answer.status >= 400 && answer.status < 500)); // only a refusal says that nothing is written
       }
       if (!all.length) return answer;
       const response = new Response(answer.body, answer);

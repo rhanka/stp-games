@@ -13,6 +13,8 @@ export const LIMITS = {
   refusalMs: 2000,
   erasures: 10, // of one account on all their devices, and as many tries for their own erasure. On their own too, and few: each one tries the code of the parent. The accounts lock after five wrong ones
   erasureMs: 360_000,
+  ofNobodies: 30, // writes of all who hold no device together, since no address is kept: a new device of a child is the only one that comes to something
+  ofNobodiesMs: 2000,
 };
 const MANY = 1000;
 

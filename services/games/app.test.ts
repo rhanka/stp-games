@@ -359,7 +359,9 @@ it('lets the accounts of cluster-mesh hear a no and what closes while the store 
   expect(await all([...waits, 'one-of-later', 'play/one-of-later'])).toEqual(refused([...waits, 'one-of-later', 'play/one-of-later']));
   for (const body of ['not json', 'null', '{"yes":0}']) expect(await all(['v1/connections/answer'], { method: 'POST', body }), body).toEqual(refused(['']));
   for (const method of ['PUT', 'PATCH', 'DELETE']) expect(await all(passes, { method }), method).toEqual(refused(passes));
-  expect(await all(passes)).toEqual(heardAll(passes));
+  const ofNobody = passes.filter((path) => path !== 'v1/people/erase');
+  expect(await all(ofNobody)).toEqual(heardAll(ofNobody));
+  expect(await all(['v1/people/erase'])).toEqual({ statuses: [401], heard: [] }); // nobody erases
   const spelled = ['v1/%63onnections/confirm', 'v1/people/%2e%2e%2fconnections/accept', 'v1/people/eras%65'];
   expect(await all(spelled)).toEqual({ statuses: [404, 404, 404], heard: [] });
   expect(await all(['play', 'play/renew', 'play/leave'])).toEqual({ statuses: [401, 401, 401], heard: [] }); // ours answers, as ever: nobody holds this device
@@ -405,13 +407,38 @@ it('gives a page to whoever is refused on the way back from the central server, 
       const { status: seen, words, headers } = await back(path);
       expect([seen, headers.get('cache-control'), headers.get('content-type')]).toEqual([status, 'no-store', 'text/html; charset=utf-8']);
       expect(headers.getSetCookie()).toEqual(status === 503 ? [] : ['__Host-games_preauth=; Max-Age=0']);
-      expect(words).toContain('La connexion n’a pas abouti. Réessaie avec Google.');
+      expect(words).toContain('La connexion n’a pas abouti. Réessayez avec Google.');
       expect(words).toContain('The sign-in did not work. Try again with Google.');
       expect([...words.matchAll(/href="([^"]*)"/g)].map(([, to]) => to)).toEqual(['/auth/login', '/']);
       expect(words).not.toMatch(/acr|mismatch|a-code|a-state|a cause|40[01]|50[03]/);
     }
   }
   expect(told.mock.calls.flat().filter((line) => line === 'request failed').length).toBe(2);
+});
+
+it('keeps the cookies of a refused sign-in on line too, and its links lead somewhere', async () => {
+  const gone = '__Host-games_preauth=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
+  const rest = ({ url }: Request) => {
+    const { pathname } = new URL(url);
+    if (pathname === '/auth/callback') return Response.json({ code: 'acr_mismatch' }, { status: 401, headers: { 'set-cookie': gone } });
+    return pathname === '/auth/login' ? new Response(null, { status: 303, headers: { location: 'https://accounts.test/' } }) : new Response(pathname === '/' ? 'The games' : null, { status: pathname === '/' ? 200 : 404 });
+  };
+  const { call } = await start({ trial: false, accounts: { ...createPeople(new DatabaseSync(':memory:')), madeUp: undefined }, rest });
+  const refused = await call('', '/auth/callback');
+  expect([refused.status, refused.headers.getSetCookie()]).toEqual([401, [gone]]);
+  const answers: number[] = [];
+  for (const [, to] of (await refused.text()).matchAll(/href="([^"]*)"/g)) answers.push((await call('', to, { redirect: 'manual' })).status);
+  expect(answers).toEqual([303, 200]);
+});
+
+it('has one limit for the writes of all who hold no device, which stops neither a person, nor who comes in or signs out', async () => {
+  const { call, post, asked } = await answering(() => 204, { limits: { ofNobodies: 2 } });
+  const nobody = async (name: string) => (await call('', `/api/games/${name}`, { method: 'POST', body: '{}' })).status;
+  for (let i = 0; i < 5; i++) expect([await nobody('v1/people/erase'), await nobody('play')]).toEqual([401, 401]);
+  expect(asked).toEqual([]);
+  expect([await nobody('v1/devices'), await nobody('v1/connections/refuse'), await nobody('v1/devices'), await nobody('v1/connections')]).toEqual([204, 204, 429, 429]);
+  expect([await nobody('v1/session'), await nobody('v1/session/end')]).toEqual([204, 204]);
+  expect([(await post('v1/connections')).status, (await post('v1/people/erase')).status]).toEqual([204, 204]);
 });
 
 it('gives nobody a longer wait when the clock goes back', () => {

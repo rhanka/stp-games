@@ -22,6 +22,8 @@ const LEAVE = 'POST /api/games/play/leave';
 /** A no and what closes. They have a limit of their own. */
 const NO = new Set([...['connections/refuse', 'connections/cancel', 'devices/detach', 'session/end'].map(accountsCall), LEAVE]);
 const ERASE = accountsCall('people/erase');
+/** Who comes in or signs out can hold a sign-in of `site-login` without a device of the games. What others send must never stop them, so these have no limit in common. */
+const OF_SIGN_IN = [accountsCall('session'), accountsCall('session/end')];
 /** Of a few people alone: see stops.ts. */
 /**
  * What the sign-in of cluster-mesh serves here: a new sign-in is the first two. None of them writes in the base of the games. Any other address under /auth is nobody's: `GET /auth/session`
@@ -72,7 +74,7 @@ const LATER = (name: string) => `<!doctype html><html lang="en"><meta charset="u
 const CLOSED = (told?: { en: string; fr: string }) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The game is closed</title><body><p>The game is closed for a check.</p><p lang="fr">Le jeu est fermé pour vérification.</p>${told ? `<p>${told.en}</p><p lang="fr">${told.fr}</p>` : ''}<p><a href="/trial">Back</a></p>`;
 const KEPT = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>This counts</title><body><p>This counts: every round has ended, and nobody plays before each family has agreed again.</p><p lang="fr">C’est pris en compte : toutes les parties sont arrêtées, et personne ne joue avant que chaque famille ait redonné son accord.</p><p><a href="/trial">Back</a></p>';
 /** In the place of every refusal of the sign-in, whose own answer is a code: neither that code nor a cause. The first link signs in, the second one is the site. */
-const NOT_SIGNED = '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Connexion</title><style>:root{color-scheme:light dark}body{max-width:32rem;margin:2rem auto;padding:0 1.25rem;font:1.125rem/1.6 sans-serif}a{display:inline-block;margin:.25rem .5rem .25rem 0;padding:.625rem 1.25rem;border:2px solid;border-radius:2rem;color:inherit}</style><body><h1>Connexion</h1><p>La connexion n’a pas abouti. Réessaie avec Google.</p><p lang="en">The sign-in did not work. Try again with Google.</p><p><a href="/auth/login">Recommencer · <span lang="en">Try again</span></a><a href="/">Retour aux jeux · <span lang="en">Back to the games</span></a></p>';
+const NOT_SIGNED = '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Connexion</title><style>:root{color-scheme:light dark}body{max-width:32rem;margin:2rem auto;padding:0 1.25rem;font:1.125rem/1.6 sans-serif}a{display:inline-block;margin:.25rem .5rem .25rem 0;padding:.625rem 1.25rem;border:2px solid;border-radius:2rem;color:inherit}</style><body><h1>Connexion</h1><p>La connexion n’a pas abouti. Réessayez avec Google.</p><p lang="en">The sign-in did not work. Try again with Google.</p><p><a href="/auth/login">Recommencer · <span lang="en">Try again</span></a><a href="/">Retour aux jeux · <span lang="en">Back to the games</span></a></p>';
 /** Never « try again »: the person is no longer there to be erased. */
 const ERASED = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Erased from the game</title><body><p>It is erased from the game. The service finishes the rest as soon as it can.</p><p lang="fr">C’est effacé du jeu. Le service finit le reste dès qu’il peut.</p>';
 
@@ -133,6 +135,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
   const mayRefuse = createPace(clock, limits.refusals, limits.refusalMs);
   const mayStop = createPace(clock, limits.refusals, limits.refusalMs); // by person: whoever is not signed in uses up nothing of it
   const mayErase = createPace(clock, limits.erasures, limits.erasureMs);
+  const mayNobody = createPace(clock, limits.ofNobodies, limits.ofNobodiesMs);
   const mayTell = createPace(clock, 1, 60_000); // one line a minute, whatever somebody sends
   const count = createCount((session) => (session === '' ? limits.ofNobody : limits.ofSession));
   const signer = createSigner();
@@ -237,6 +240,11 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
     } catch (error) {
       if (isHeld) return notWritten();
       throw error;
+    }
+    if (!who && isApi && request.method !== 'GET' && !OF_SIGN_IN.includes(name)) {
+      // Each erasure that goes on keeps the entry closed until its answer (fresh.ts): one of nobody never does.
+      if (name === ERASE || !pathname.startsWith('/api/games/v1/')) return new Response(null, { status: 401 });
+      if (!mayNobody('')) return new Response(null, { status: 429 });
     }
     // An erasure counts for the person, whatever the device: each one makes whoever is signing in at that moment do it again (fresh.ts). Their own counts apart: nothing they did before keeps them here.
     const eraser = name === ERASE && who ? `${who.person} ${idIn(sent) === who.person ? 'self' : 'others'}` : undefined;

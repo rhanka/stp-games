@@ -177,7 +177,7 @@ function erasures() {
 }
 
 it('takes a failure for an erasure: it can have been written before', async () => {
-  for (const fail of [async () => new Response(null, { status: 503 }), async () => { throw new Error('The base'); }]) {
+  for (const fail of [async () => new Response(null, { status: 503 }), async () => new Response(null, { status: 303 }), async () => { throw new Error('The base'); }]) {
     const { call, enter, goTo } = erasures();
     await call('people/erase', fail).catch(() => {});
     expect(await enter(ANN, 9)).toBe('nobody');
@@ -202,6 +202,60 @@ it('waits five seconds for an erasure that does not answer, then takes it for on
   expect(await enter(ANN, 22)).toBe('nobody');
   goTo(23);
   expect(await enter(ANN, 23)).toBe(ANN);
+});
+
+it('counts an erasure once, whatever its late answer is', async () => {
+  for (const [late, isMoved] of [[() => new Response(null, { status: 404 }), false], [() => { throw new Error('The base'); }, true]] as const) {
+    const { call, enter, goTo } = erasures();
+    let end = () => {};
+    const erasure = call('people/erase', () => new Promise<void>((done) => { end = done; }).then(late)).catch(() => {});
+    goTo(10 + SLOW / 1000);
+    goTo(17);
+    end();
+    await erasure;
+    expect([await enter(ANN, 20), await enter(BOB, 21)]).toEqual(['nobody', isMoved ? 'nobody' : BOB]);
+    goTo(23);
+    expect(await enter(ANN, 23)).toBe(ANN);
+    // The next one still keeps everybody out.
+    const next = call('people/erase', () => new Promise((done) => { end = () => done(new Response(null, { status: 404 })); }));
+    expect(await enter(BOB, 24)).toBe('nobody');
+    end();
+    await next;
+    expect(await enter(BOB, 25)).toBe(BOB);
+  }
+});
+
+it('lets nobody in before the last of two erasures has its answer', async () => {
+  const { call, enter } = erasures();
+  const [first, second] = [0, 1].map(() => {
+    let end = () => {};
+    const answer = call('people/erase', () => new Promise((done) => { end = () => done(new Response(null, { status: 404 })); }));
+    return { end: () => { end(); return answer; } };
+  });
+  expect(await enter(ANN, 9)).toBe('nobody');
+  await first.end();
+  expect(await enter(BOB, 9)).toBe('nobody');
+  await second.end();
+  expect(await enter(BOB, 10)).toBe(BOB);
+});
+
+it('lets a person in while a hundred erasures come from nobody', async () => {
+  let at = NOW * 1000;
+  const door = siteLogin(() => at);
+  let passed = 0;
+  /** Each erasure that comes this far takes its time. */
+  const over: typeof door.over = (router) => door.over({ async fetch(request) {
+    if (!request.url.endsWith('/people/erase')) return router.fetch(request);
+    passed++;
+    await new Promise((done) => setTimeout(done, 500));
+    return new Response(null, { status: 401 });
+  } });
+  const service = await begin(newVolume(), '', 'before', [], undefined, {}, { ...door, over });
+  at += 10_000;
+  const all = Array.from({ length: 100 }, () => service.send('/api/games/v1/people/erase', { method: 'POST', cookie: '', body: '{}' }).then(({ status }) => status));
+  await new Promise((done) => setTimeout(done, 100)); // they are all there
+  expect((await service.send('/api/games/v1/session', { method: 'POST', cookie: signedIn(ANN), body: '{}' })).status).toBe(204);
+  expect([new Set(await Promise.all(all)), passed]).toEqual([new Set([401]), 0]);
 });
 
 it('takes whoever comes from Google, as the version of `site-login` that is here has to be told', () => {
