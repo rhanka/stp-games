@@ -30,6 +30,13 @@
   white-space: normal;
 }
 
+/* It waits for an answer, as the main button of the theme shows it. */
+.g-people .g-chip[aria-disabled="true"] {
+  box-shadow: inset 0 0 0 2px var(--st-semantic-game-ivory-ring);
+  opacity: .6;
+  cursor: default;
+}
+
 /* Two classes: the pages around these screens have a style of their own for a form and a list. */
 .g-people .g-people-form {
   display: grid;
