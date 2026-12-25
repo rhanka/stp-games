@@ -30,7 +30,7 @@ export const agesShort = (meta: Pick<CardMeta, 'look'>) => rangeOf(meta, (from, 
 /** The same after what the eye reads on the button: whoever says "3-6" to the device finds it. */
 export function choiceOf(band: Age | undefined): { short: string; name: string } {
   const short = !band ? texts.allShort : band === '11-14' ? texts.teens : agesShort({ look: { ages: [band] } })!;
-  const words = band ? texts.ages(band.split('-')[0], band.split('-')[1]) : texts.allAges;
+  const words = band === '15' ? texts.adults : band ? texts.ages(band.split('-')[0], band.split('-')[1]) : texts.allAges;
   return { short, name: `${short}, ${words[0].toLowerCase()}${words.slice(1)}` };
 }
 

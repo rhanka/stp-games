@@ -1,7 +1,7 @@
-import type { World } from '../score';
+import type { Piece } from '../score';
 
 /** Chess, draughts and other games of thought: a slow piano, a pad, and room between the notes. */
-export const garden: World = {
+export const garden: Piece = {
   id: 'jardin',
   title: 'Jardin d’hiver',
   tempo: 66,

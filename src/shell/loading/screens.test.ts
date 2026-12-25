@@ -753,12 +753,27 @@ it('offers to try a page again, then to load the site again first once that try 
   expect(page.root.textContent).toContain(fr.brokenPage);
   await act(async () => { click(one('button', fr.retry)); });
   expect(load).toHaveBeenCalledTimes(2);
-  expect(labels()).toEqual([fr.reload, fr.retry]);
+  await until(() => expect(labels()).toEqual([fr.reload, fr.retry]));
   expect(page.root.textContent).toContain(fr.stillBroken);
   // The other try stays: the connection may only have been slow to come back.
   isThere = true;
   await act(async () => { click(one('button', fr.retry)); });
   expect(labels()).toEqual([]);
+});
+
+it('offers the reload alone when the site has another version than this page, whose file is gone', async () => {
+  const { Awaited } = await import('./Awaited');
+  screens.update.updateReady.value = true;
+  const load = vi.fn(async () => { throw new TypeError('Failed to fetch dynamically imported module'); });
+  await show(h(Awaited, { load }));
+  await until(() => expect(one('p', fr.oldPage).getAttribute('role')).toBe('alert'));
+  expect(all('button').map(({ textContent }) => textContent)).toEqual([fr.update]);
+  // The connection comes back: asked again behind the words, which do not promise that it helps.
+  await act(async () => { window.dispatchEvent(new Event('online')); });
+  await until(() => expect(load).toHaveBeenCalledTimes(2));
+  await act(async () => {});
+  expect(page.root.textContent).not.toContain(fr.trying);
+  expect(all('button')).toHaveLength(1);
 });
 
 describe('« Réessayer », when the page is about to ask by itself', () => {

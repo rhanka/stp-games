@@ -4,6 +4,7 @@
  * turned back: before and after, nothing in the scene says what it is.
  */
 import type { InputEvent } from '../../core/contract';
+import { chance } from '../../core/random';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import { bake } from '../../gl3d/bake';
 import { type BoardSize, createSeatedCamera, drawTable } from '../../gl3d/board/board';
@@ -122,7 +123,7 @@ interface Shown {
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 /** Always the same number from -1 to 1 for the same card. */
-const wobble = (index: number, seed: number) => Math.sin((index + 1) * 12.9898 + seed * 78.233);
+const wobble = (index: number, seed: number) => 2 * chance(index, seed) - 1;
 
 export function createView3D(table: Table, layout: BoardLayout, view: { width: number; height: number }): View3D {
   const { cards: rects, cols, rows } = layout;

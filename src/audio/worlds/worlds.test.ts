@@ -2,14 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { INSTRUMENTS } from '../instruments';
 import { type Chord, chordClasses, MODES, parseClass, pitchClass } from '../notes';
-import { arrange, arrangeFigure, barsOf, FIGURES, type Note, parseChords, type Section, tonicOf, type World } from '../score';
+import { arrange, arrangeFigure, barsOf, FIGURES, type Note, parseChords, type Section, tonicOf, type Piece } from '../score';
 import { turnsOf } from '../testing';
 import { WORLDS } from './testing';
 
-const scaleOf = (world: World) => MODES[world.mode].map((step) => pitchClass(step + parseClass(world.key)));
-const chordOver = (world: World, section: Section, beat: number): Chord =>
+const scaleOf = (world: Piece) => MODES[world.mode].map((step) => pitchClass(step + parseClass(world.key)));
+const chordOver = (world: Piece, section: Section, beat: number): Chord =>
   parseChords(section.chords, world.beats).find(({ end }) => beat < end - 1e-6)!.chord;
-const steps = (world: World) => [world.opening, ...world.form, ...(world.rise ? [world.rise.step] : [])];
+const steps = (world: Piece) => [world.opening, ...world.form, ...(world.rise ? [world.rise.step] : [])];
 const lastOf = (notes: readonly Note[]) => {
   const pitched = notes.filter(({ pitch }) => pitch !== null);
   const latest = Math.max(...pitched.map(({ start }) => start));

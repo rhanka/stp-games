@@ -19,7 +19,7 @@ beforeEach(() => { progress.introduced = true; });
 
 it('gives one sound to a step, the strongest one, and none to a step where nothing happens', () => {
   const heard: SoundEffect[] = [];
-  const world = { tally: { hops: 0, landings: 0, lanterns: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0, flown: 0 }, giant: null, end: null } as unknown as World & { end: unknown };
+  const world = { tally: { hops: 0, landings: 0, lanterns: 0, cracks: 0, broken: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0, flown: 0 }, giant: null, end: null } as unknown as World & { end: unknown };
   const listen = createSounds((effect) => heard.push(effect), world);
   const step = (change: () => void) => {
     heard.length = 0;
@@ -32,6 +32,8 @@ it('gives one sound to a step, the strongest one, and none to a step where nothi
   expect(step(() => { world.tally.landings++; })).toEqual([]);
   expect(step(() => { world.tally.springs++; })).toEqual(['hop']);
   expect(step(() => { world.tally.flights++; })).toEqual(['hop']);
+  expect(step(() => { world.tally.cracks++; world.tally.landings++; })).toEqual(['warn']);
+  expect(step(() => { world.tally.broken++; })).toEqual(['splash']);
   expect(step(() => { world.tally.lanterns++; world.tally.sky++; })).toEqual(['pickup']);
   expect(step(() => { world.tally.lanterns++; world.tally.hops++; })).toEqual(['pickup']);
   // A giant: it grows, comes down, sends toys away, stands still, and is small again.

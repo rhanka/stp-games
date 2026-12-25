@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMixer, CUT, MAX_VOICES, PAUSE, type Voice } from './mixer';
 import { AHEAD, createPlayer, type Player } from './player';
 import { createSamples } from './samples';
-import type { World } from './score';
+import type { Piece } from './score';
 import { createTestAudio, measure } from './testing';
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -10,7 +10,7 @@ afterEach(() => { vi.useRealTimers(); });
 
 /** One melody note per beat, a drum that comes with the tension, and a bass. */
 const section = { chords: 'C | C', lines: { melody: 'C5q D5 E5 F5 | G5q F5 E5 C5' } };
-const demo: World = {
+const demo: Piece = {
   id: 'demo', title: 'Démo', tempo: 120, beats: 4, key: 'C', mode: 'major', gain: 1,
   tracks: {
     lead: { instrument: 'marimba', gain: 1 },
@@ -21,7 +21,7 @@ const demo: World = {
   figures: { won: { chords: 'C', lines: { lead: 'C6w' } }, lost: { chords: 'C', lines: { lead: 'C5w' } }, done: { chords: 'C', lines: { lead: 'E5w' } } },
 };
 /** Notes that are held, others that ring, on both sides: every kind of node. */
-const wide: World = {
+const wide: Piece = {
   ...demo, id: 'wide', title: 'Large', tempo: 80, beats: 3, gain: 0.7,
   tracks: {
     lead: { instrument: 'piano', gain: 0.5, pan: 0.2 },
@@ -35,7 +35,7 @@ const wide: World = {
 const BEAT = 0.5;
 const START = 0.05;
 
-function setup(world = demo, pushes: number[] = []) {
+function setup(piece = demo, pushes: number[] = []) {
   const { context, audio } = createTestAudio();
   const mixer = createMixer(audio);
   const samples = createSamples(audio, {});
@@ -47,7 +47,7 @@ function setup(world = demo, pushes: number[] = []) {
       return { ...take, play: (voice: Voice) => { voices.push(voice); take.play(voice); }, push: (at: number, share: number) => { pushes.push(at); take.push(at, share); } };
     },
   };
-  const player: Player = createPlayer(audio, watched, samples, world);
+  const player: Player = createPlayer(audio, watched, samples, piece);
   player.go();
   const wait = (seconds: number) => {
     for (let left = Math.round(seconds / 0.05); left > 0; left--) {

@@ -278,6 +278,7 @@ test.describe('the band of games last touched', () => {
     expect(await look()).toBe('11-14');
 
     await page.goto('./#/');
+    await settled(page);
     await band('Tous, tous les âges').check();
     expect([await look(), await kept()]).toEqual([null, null]);
     await page.reload();

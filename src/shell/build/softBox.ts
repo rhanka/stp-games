@@ -160,7 +160,7 @@ export function drawSolid(solid: Solid, width: number, inks: readonly Ink[] = []
         const shares = [u / corners[0].p[3], v / corners[1].p[3], w / corners[2].p[3]];
         const all = shares[0] + shares[1] + shares[2];
         const blend = (key: 'at' | 'n' | 'side' | 'within') => [0, 1, 2].map((k) => (shares[0] * corners[0][key][k] + shares[1] * corners[1][key][k] + shares[2] * corners[2][key][k]) / all);
-        const turn = ((52.9829189 * ((x * 0.06711056 + y * 0.00583715) % 1)) % 1) * 6.2832;
+        const turn = ((x * Math.SQRT2 + y * Math.sqrt(3)) % 1) * 6.2832;
         film.set(shade(part, base, ink, blend('at'), blend('n'), blend('within'), blend('side'), turn), to * 3);
       });
     }

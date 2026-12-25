@@ -7,22 +7,13 @@ import { compile } from '../physics';
 import { ORIGIN, UNIT } from '../place';
 import { createRound } from '../rules';
 import { TABLE_NAMES, TABLES, type TableName } from '../tables';
-import { createView2D } from '../view2d';
-import { PARTS, solidView } from './parts';
+import { flatView, PARTS, solidView } from './parts';
 import { drawn, onFloor, openScene, type Triangle } from './space';
 
 const open = (name: TableName) => {
   const round = createRound(compile(TABLES[name], 'classic'), 5);
   const r = createRecordingRenderer({ width: 360, height: 592 });
-  /** The first call and the last one of what is drawn under the ball. */
-  const layer: [number, number] = [0, 0];
-  const look = PARTS[round.sim.world.table.id].flat();
-  const flat = createView2D(round, { ...look, things(b, view) {
-    layer[0] = r.calls.length;
-    look.things?.(b, view);
-    layer[1] = r.calls.length;
-  } });
-  return { round, sim: round.sim, solid: solidView(round), flat, r, layer };
+  return { round, sim: round.sim, solid: solidView(round), flat: flatView(round), r };
 };
 type Table = ReturnType<typeof open>;
 const NAMES = TABLE_NAMES.filter((name) => PARTS[TABLES[name].id]);
@@ -70,8 +61,10 @@ const covers = ({ method, args }: Call, px: number, pz: number) => {
   }
   return inside;
 };
-/** Whether the ball, at this place, lies over a thing of the table: one is drawn there before it, and none after it. */
-function rollsOver({ flat, r, layer }: Table, x: number, z: number) {
+/** As near as this, a figure in profile and a body that turns have not the same edge. */
+const EDGE = ring(0.2);
+/** Whether the whole 2D view, as it is played, draws something over a ball at this place. */
+function hides({ flat, r }: Table, x: number, z: number) {
   r.reset();
   flat.render(r, null);
   const [px, pz] = [ORIGIN.x + UNIT * x, ORIGIN.y + UNIT * z];
@@ -79,8 +72,18 @@ function rollsOver({ flat, r, layer }: Table, x: number, z: number) {
   if (at < 0) throw new Error(`no ball at ${x.toFixed(1)} ${z.toFixed(1)}`);
   // Its shine is a part of it.
   for (let next = r.calls[at + 1]; next?.method === 'circle' && Math.hypot(next.args[0] - px, next.args[1] - pz) < 0.3 * UNIT && next.args[2] < 0.3 * UNIT; next = r.calls[at + 1]) at++;
-  return r.calls.slice(...layer).some((call) => covers(call, px, pz)) && !r.calls.slice(at + 1).some((call) => covers(call, px, pz));
+  return r.calls.slice(at + 1).some((call) => EDGE.some(([dx, dz]) => covers(call, px + dx * UNIT, pz + dz * UNIT)));
 }
+
+/** Where 2D shows a thing otherwise than 3D, and why nothing lies over the ball there. */
+const OTHERWISE: Partial<Record<TableName, (x: number, z: number, ride: string, share: number) => boolean>> = {
+  // The flank of the Nautilus hangs over the arch in 3D. In 2D the ship is drawn whole, beyond the arch: no ball meets it.
+  'twenty-thousand-leagues': (x, z) => z < 1 && x > -0.5 && x < 2.2,
+  // The wagon tips at the end of its way and leans over the floor. Seen from above, only its box opens.
+  'eighty-days': (x, z, ride, share) => ride === 'train' && share === 1 && Math.hypot(x - 3.8, z - 9.3) < 0.3,
+  // The ram stands in profile in 2D: at the end of its way its feet are where the ball comes out, not over it.
+  odyssey: (x, z, ride, share) => ride === 'ram' && share === 1 && Math.hypot(x + 3.1, z - 12.6) < 0.3,
+};
 
 describe.each(NAMES)('%s', (name) => {
   it('draws in 2D after the ball every thing that lies over it in 3D', () => {
@@ -101,9 +104,10 @@ describe.each(NAMES)('%s', (name) => {
       for (const [x, z] of places) {
         const above = near(x, z);
         if (!MIDDLE.every(([dx, dz]) => above.some((t) => overIt(t, x + dx, z + dz)))) continue;
+        if (OTHERWISE[name]?.(x, z, ride?.part.id ?? 'rest', share)) continue;
         covered++;
         const ball = sim.add({ x, z });
-        if (rollsOver(table, x, z)) wrong.add(`${x.toFixed(1)} ${z.toFixed(1)} ${ride?.part.id ?? 'rest'} ${share}`);
+        if (!hides(table, x, z)) wrong.add(`${x.toFixed(1)} ${z.toFixed(1)} ${ride?.part.id ?? 'rest'} ${share}`);
         sim.balls.splice(sim.balls.indexOf(ball), 1);
       }
     }
@@ -125,11 +129,15 @@ describe.each(NAMES)('%s', (name) => {
     const seen = ({ solid }: Table) => {
       scene.reset();
       solid.render(scene, null);
-      const { view: v } = scene.camera!.views[0];
+      const { view: v, projection: p } = scene.camera!.views[0];
       return scene.batches.flatMap(({ shape, data, count, model }) => (model || shape !== 'shadow' ? [] : Array.from({ length: count }, (_, n) => {
         const m = data.subarray(n * INSTANCE_FLOATS, (n + 1) * INSTANCE_FLOATS);
-        const nearer = m[23] > 1.5 ? m[12] : 0;
-        return [m[3] + nearer * v[2], m[7] + nearer * v[6], m[11] + nearer * v[10], m[12]].map((k) => +k.toFixed(4));
+        const [x, y, z] = [m[3], m[7], m[11]];
+        // As DISC_VERTEX does: a light turned to the eye comes nearer along the ray of the eye, by its size.
+        const ray = [0, 1, 2].map((i) => p[11] * (v[i] * x + v[4 + i] * y + v[8 + i] * z + v[12 + i]) + (i === 2 ? p[15] : 0));
+        const nearer = m[23] > 1.5 ? m[12] / Math.hypot(...ray) : 0;
+        const [mx, my, mz] = [0, 4, 8].map((k) => nearer * (v[k] * ray[0] + v[k + 1] * ray[1] + v[k + 2] * ray[2]));
+        return [x + mx, y + my, z + mz, m[12]].map((k) => +k.toFixed(4));
       })));
     };
     for (const [x, z] of under) {

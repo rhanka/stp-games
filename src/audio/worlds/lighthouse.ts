@@ -1,4 +1,4 @@
-import type { World } from '../score';
+import type { Piece } from '../score';
 
 /** Once everything is lit, a brass section doubles the tune an octave lower. */
 const both = (tune: string) => ({ melody: tune, wide: tune });
@@ -8,7 +8,7 @@ const both = (tune: string) => ({ melody: tune, wide: tune });
  * It climbs with the lamps: nine tracks enter one after the other between a tension of 0.1 and 0.9. Its long section rises and falls as the waves do.
  * Original, written for stp-games directly in this format: no existing work, theme or recording was transcribed or imitated.
  */
-export const lighthouse: World = {
+export const lighthouse: Piece = {
   id: 'phare',
   title: 'La lampe et la tempête',
   tempo: 168,

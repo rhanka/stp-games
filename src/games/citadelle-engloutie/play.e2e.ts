@@ -1,12 +1,12 @@
 import type { PlayFullRound } from '../../../e2e/play';
 
-/** The first room alone: to the right over the gap, down to the lower floor, then to the way out. */
+/** The first room alone, by a blind hand: some steps to the right, down over the edge by the hands, a step back, and again. Milliseconds of each press. */
+const HAND = [['ArrowRight', 420], ['ArrowDown', 260], ['ArrowLeft', 160], ['ArrowDown', 260], ['ArrowRight', 180], ['ArrowUp', 60]] as const;
+
 const play: PlayFullRound = async ({ choose, start, page, untilEnd }) => {
   await choose('Le seuil');
   await start();
-  await page.keyboard.down('ArrowRight');
-  await untilEnd(() => page.keyboard.press('Space', { delay: 60 }), { timeout: 60_000, interval: 900 });
-  await page.keyboard.up('ArrowRight');
+  await untilEnd((turn) => { const [key, delay] = HAND[turn % HAND.length]; return page.keyboard.press(key, { delay }); }, { timeout: 60_000, interval: 150 });
 };
 
 export default play;

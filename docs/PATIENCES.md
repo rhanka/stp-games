@@ -11,6 +11,7 @@ The engine of the family is in `src/patience/`. Three games use it: `pyramide-de
 | Round, touch, drag, keys, undo, hint, end by itself, kept round | `game.ts` |
 | Places of the piles, upright and flat | `table.ts` |
 | Cards and marks in both views | `face.ts`, `view.ts`, `face3d.ts`, `view3d.ts` |
+| The look for grown-ups: names of its colours, faces, cards, table | `salon.ts`, `realFaces.ts`, `realCards3d.ts`, `lampe.ts` |
 | Words that every patience shares | `texts.ts` |
 | Tests that every patience passes, and the measures of a deal | `testing/` |
 | The scripted round in the browser, by the hints | `play.ts` |
@@ -23,6 +24,15 @@ The engine of the family is in `src/patience/`. Three games use it: `pyramide-de
    what never moves (`still`), what moves a little (`moving`) and what is written over the scene (`over`). Each patience has a place of its own, and one thing that lives there.
 4. `texts.ts`, `box.ts`, `look.ts`, `checks.json`, and `play.e2e.ts` with `hintedRound`.
 5. `index.test.ts` with `checkPatience`, then the name of the game in `src/shell/gameWords.test.ts`, `src/shell/reading3d.test.ts` and `e2e/hands.unit.ts`.
+
+## The look for grown-ups
+
+"Baize and lamp" is one table for all: linen cards on green baize, under a lamp. It is proposed first at 15 and over. A game asks for it in two steps.
+
+1. `parts/lampe.ts`: `lampeOf(id)`: what each place shows on the cloth while it is empty comes from the places of the game. The build puts the look in a file apart, loaded only for this choice, and shared by the games that have it.
+2. `decor` in `index.ts`: the name of the first look. `real` in the texts, for a sentence that names a thing of the first table. The test gives the look to `checkPatience`, which plays and measures it as the first one.
+
+The places, the touches and the rules are those of the game. The cards are 70 units long in place of 66, thinner, and they have marks of their own: one line of brass around the cards that are meant, two white lines around a place that can take them.
 
 ## Rules of the family
 

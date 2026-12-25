@@ -75,7 +75,9 @@ test.describe('the choice in the settings', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Le mot mystère/);
     // The words to find follow, and a language that the player chooses for them does not change the page.
     await expect(page.getByRole('radio', { name: 'Français', exact: true })).toBeChecked();
+    await settled(page);
     await page.getByRole('radio', { name: 'Anglais', exact: true }).tap();
+    await expect(page.getByRole('radio', { name: 'Anglais', exact: true })).toBeChecked();
     await expect(html).toHaveAttribute('lang', 'fr');
     await page.close();
   });

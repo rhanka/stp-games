@@ -76,7 +76,9 @@ export function shellLanguages(): Plugin {
       isBuild = config.command === 'build';
     },
     async buildStart() {
-      if (isBuild) words = await wordsOf(`${root}/src`);
+      if (!isBuild) return;
+      words = await wordsOf(`${root}/src`);
+      this.emitFile({ type: 'chunk', id: `${root}/src/shell/firstLoad.ts`, name: 'first-load' });
     },
     resolveId: (id) => (id.startsWith(WORDS) || LANGUAGES.some((language) => id === VIRTUAL + language) ? `\0${id}` : null),
     async load(id) {
@@ -119,12 +121,16 @@ export function shellLanguages(): Plugin {
       handler(source, { bundle }) {
         if (!bundle) return [];
         const html = drawnAfterStart(source);
-        const page = Object.values(bundle).find((file) => file.type === 'chunk' && file.facadeModuleId?.replaceAll('\\', '/').endsWith('/src/main.tsx'));
+        const scriptOf = (path: string) => Object.values(bundle).find((file) => file.type === 'chunk' && file.facadeModuleId?.replaceAll('\\', '/').endsWith(path));
+        const page = scriptOf('/src/main.tsx');
         if (page?.type !== 'chunk') throw new Error('The script of the page is not in the build');
+        const alone = scriptOf('/src/shell/firstLoad.ts');
+        if (alone?.type !== 'chunk' || alone.imports.length > 0) throw new Error('src/shell/firstLoad.ts must need no other file: it is there for when one does not come');
         const files = [page.fileName, ...page.imports];
         const styles = files.flatMap((name) => { const file = bundle[name]; return file?.type === 'chunk' ? [...(file.viteMetadata?.importedCss ?? [])] : []; });
         const link = (rel: string) => (name: string) => ({ tag: 'link', attrs: { rel, crossorigin: true, href: `./${name}` }, injectTo: 'head' as const });
         const tags = [
+          { tag: 'script', attrs: { type: 'module', async: true, crossorigin: true, src: `./${alone.fileName}` }, injectTo: 'head-prepend' as const },
           ...files.filter((name) => !html.includes(name)).map(link('modulepreload')),
           ...styles.filter((name) => !html.includes(name)).map(link('stylesheet')),
         ];

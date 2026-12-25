@@ -83,13 +83,16 @@ const along = (r: Renderer3D, [ax, ay]: Point, [bx, by]: Point, z: number) => { 
 const angleOf = ([ax, ay]: Point, [bx, by]: Point) => Math.atan2(by - ay, bx - ax) - Math.PI / 2;
 
 /** What must stand out from the walls behind her. */
-export const WORN = { coat: INK.coat, shade: tone(INK.coat, 0.84), boots: tone(INK.scarf, 0.55), cap: INK.scarf, skin: INK.skin } as const;
+export const WORN = { coat: INK.coat, shade: tone(INK.coat, 0.92), boots: tone(INK.scarf, 0.75), cap: INK.scarf, skin: INK.skin } as const;
 const { shade: SHADE, boots: BOOTS } = WORN;
+/** Light of her own, from her lantern: without it she melts into the wall as soon as she is in a shadow. */
+export const LIFT = 0.25;
 const STRAPS = tone(INK.scarf, 0.3);
 const HAIR = tone(INK.bronze, 0.34);
 
 export function drawDiver(r: Renderer3D, { hip, chest, head, knees, feet, elbows, hands, spin, wind, sink }: Pose, flutter: number): void {
   const m = (meshes ??= build());
+  r.glow(LIFT);
   if (spin) { r.translate(0, 0.42, 0); r.rotateZ(-spin); r.translate(0, -0.42, 0); }
   // The nearer leg and arm are those of the side of the eye.
   for (const i of [1, 0] as const) {

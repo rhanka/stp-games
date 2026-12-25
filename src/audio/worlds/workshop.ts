@@ -1,4 +1,4 @@
-import type { World } from '../score';
+import type { Piece } from '../score';
 
 /** The last lap doubles the tune an octave lower. */
 const both = (tune: string) => ({ melody: tune, wide: tune });
@@ -8,7 +8,7 @@ const both = (tune: string) => ({ melody: tune, wide: tune });
  * Its tempo is the one of the machines, four beats in two seconds: they can strike with it.
  * Original, written for stp-games directly in this format: no existing work, theme or recording was transcribed or imitated.
  */
-export const workshop: World = {
+export const workshop: Piece = {
   id: 'atelier',
   title: 'Minuit à l’atelier',
   tempo: 120,

@@ -9,10 +9,11 @@ import type { Area, MutableVec3 } from '../../gl3d/types';
 import type { Level } from '../../gl3d/quality';
 import { placeWide } from '../../shell/placeBoard';
 import { FIELD_HEIGHT, type Layout, layoutFor, UPRIGHT, VIEW } from './layout';
-import { COLUMNS, createWorld, type Direction, ensureRows, type Meadow, requestHop, stepWorld } from './rules';
+import { COLUMNS, createWorld, type Direction, ensureRows, type Lane, type Meadow, requestHop, stepWorld } from './rules';
 import { createStage } from './stage';
 import { module } from './testing';
 import { fr } from './texts';
+import { isThick, OFF } from './traps';
 import { createView3D } from './view3d';
 import { WORLDS } from './worlds';
 
@@ -44,6 +45,7 @@ function open(slant: number, data: (typeof WORLDS)[number], seed: number, row: n
 
 /** As if the screen were ten times larger: nothing is left out. */
 const EVERYTHING: Area = { x: -1800, y: -3000, width: 3960, height: 7000 };
+const WIDE = layoutFor(placeWide({ width: 616, height: 336 }, module.meta.wide!.height).shape);
 const nameOf = ({ shape, position, size, color }: RecordedShape) => [shape, ...[...position, ...size, ...color].map((value) => value.toFixed(3))].join(' ');
 
 /** The shapes of `all` that are on the screen of the phone, but not in `some`. */
@@ -218,6 +220,71 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
     let most = 0;
     for (const seed of [1, 3, 4]) for (let row = 5; row < 150; row += 9) most = Math.max(most, open(slant, data, seed, row).draw(PHONES[0].free, 'low').stats().triangles);
     expect(most).toBeLessThan(26_000);
+  });
+
+  // The heaviest places of the first 40 draws, over 12 seconds: what moves comes in and goes out. Only the lively pace fills the screen.
+  it.each([[4, 173], [1, 143], [18, 119], [2, 197], [12, 155]])('is lighter for a slow device at the worst places of the market: draw %i, row %i', (seed, row) => {
+    const { world, view, draw } = open(slant, WORLDS.find(({ id }) => id === 'marche')!, seed, row);
+    for (let step = 0; step < 24; step++) {
+      world.time = row * 1.7 + step / 2;
+      view.follow(0.1);
+      expect(draw(PHONES[0].free, 'low').stats().triangles, `${step / 2} s`).toBeLessThan(26_000);
+    }
+  });
+
+  // The heaviest state of a river of ice: a child who runs along it has stepped on every thin block before the first one goes.
+  it('is lighter for a slow device while all the thin ice of a river cracks', () => {
+    let rivers = 0;
+    for (const seed of [2, 3, 5, 8]) {
+      const { world, view, draw } = open(slant, WORLDS.find(({ id }) => id === 'village')!, seed, 30);
+      world.rows.forEach((row, index) => {
+        if (row.kind === 'meadow' || row.trap?.kind !== 'cracks' || index > 50) return;
+        const { trap } = row;
+        const thin = row.items.filter((item) => !isThick(trap, item));
+        world.hog.row = index;
+        world.hog.x = thin[0].at - OFF;
+        for (let i = 0; i < 60; i++) view.follow(0.1);
+        // The real rules: one step on each, one after the other.
+        for (const { at } of thin) {
+          world.hog.x = at - OFF;
+          stepWorld(world, 1 / 60);
+        }
+        expect([world.end, world.tally.cracks]).toEqual([null, thin.length]);
+        world.tally.cracks = 0;
+        world.time += trap.hot * 0.9;
+        const all = draw(PHONES[0].free, 'low').stats();
+        // The same moment with whole ice.
+        const { items } = row;
+        row.items = items.map((item) => ({ ...item, dive: null }));
+        const whole = draw(PHONES[0].free, 'low').stats();
+        row.items = items;
+        expect(all.triangles - whole.triangles, 'the cracks are drawn').toBeGreaterThan(500);
+        expect(all.triangles, `draw ${seed}, row ${index}`).toBeLessThan(26_000);
+        // Boxes go together: no call for each line.
+        expect(all.drawCalls).toBeLessThanOrEqual(whole.drawCalls + 1);
+        rivers++;
+      });
+    }
+    expect(rivers).toBeGreaterThan(3);
+  });
+
+  it.each([['on a phone', UPRIGHT], ['in a wide box', WIDE]] as const)('counts a river that cracks for what it draws, and adds it to the rest of its row: %s', (_, layout) => {
+    const { world, view, draw } = open(slant, WORLDS.find(({ id }) => id === 'village')!, 2, 30, undefined, layout);
+    const ice = world.rows.find((row): row is Lane => row.kind !== 'meadow' && row.trap?.kind === 'cracks')!;
+    // Nothing else around: the picture stays far below the budget, so no other row gets lighter.
+    world.rows.forEach((_, index) => { world.rows[index] = { kind: 'meadow', trail: 4, blocks: Array<0>(COLUMNS).fill(0), ice: false, spring: -1, lantern: -1 }; });
+    const trap = ice.trap!;
+    const items = ice.items.map((item) => (isThick(trap, item) ? item : { ...item, dive: { period: 1e6, at: world.time - trap.hot * 0.95, under: 1e6 - trap.hot } }));
+    const [bare, cracked] = [{ ...ice, items: [], trap: undefined }, { ...ice, items }].map((row) => {
+      // A slow device has land beside one row out of two.
+      world.rows[32] = row;
+      // Drawn first: the picture chooses the colours, and the land at the sides.
+      const { triangles } = draw(layout.wide ? { x: 0, y: 0, width: layout.width, height: layout.height } : PHONES[0].free, 'low').stats();
+      return [view.weigh(32, 0), triangles];
+    });
+    if (layout.wide) expect(bare[0], 'the land beside it').toBeGreaterThan(0);
+    expect(cracked[1] - bare[1]).toBeGreaterThan(1000);
+    expect(cracked[0] - bare[0]).toBe(cracked[1] - bare[1]);
   });
 
   it('writes the number of a row whole', () => {
