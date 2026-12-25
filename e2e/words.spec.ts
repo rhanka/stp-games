@@ -68,7 +68,7 @@ async function resume(page: Page, id: string, position: string) {
   await expect(button).toBeEnabled();
   await settled(page);
   await button.tap();
-  await expect(page.locator('.n-panel .n-step').first()).toBeAttached();
+  await expect(page.locator('.n-panel .n-tool').first()).toBeVisible();
 }
 /** The steps after which a story needs its second file. */
 const afterOf = (id: string) => (JSON.parse(readFileSync(join(directory, id, 'scenario.json'), 'utf8')) as Scenario).play?.after ?? [];
