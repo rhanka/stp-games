@@ -21,7 +21,8 @@ const smoothstep = (from: number, to: number, value: number) => {
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** Of what is seen of a ball, the share that is brighter or darker than what it lies on: 1.8 to 1 at least. */
 export function seenOn(mood: Mood, table: string, floor: string, place: BallPlace = {}): number {
-  const { eye = EYE, away = 0, plain, back = eye } = place;
+  const { eye = EYE, away = 0, plain, back } = place;
+  if (plain && !back) throw new Error('the plain steel needs the axis of the camera');
   const mist = mistOf(mood, away);
   const under = plain ? hex(floor) : shade(mood, [0, 1, 0], hex(floor), { view: eye, lit: place.lit ?? 1, air: place.air ?? 1, material: 'satin', mist });
   // The disc of the ball as this eye sees it: to the right, up, then to the eye.
@@ -34,7 +35,7 @@ export function seenOn(mood: Mood, table: string, floor: string, place: BallPlac
     if (!(z > 0)) continue;
     all++;
     const normal = [0, 1, 2].map((i) => x * right[i] + y * up[i] + z * v[i]) as unknown as Vec3;
-    if (contrast(plain ? plainSteel(normal, back) : steel(mood, table, normal, place), under) > 1.8) seen++;
+    if (contrast(plain ? plainSteel(normal, back!) : steel(mood, table, normal, place), under) > 1.8) seen++;
   }
   return seen / all;
 }

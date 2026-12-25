@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { STEP } from '../../../core/testing';
 import { RecordingRenderer3D } from '../../../gl3d/testing';
-import { curve, compile } from '../physics';
+import type { Vec3 } from '../../../gl3d/types';
+import { curve, compile, LANE } from '../physics';
 import { createRound } from '../rules';
 import { drawn, DRAWN, openScene, type Triangle } from '../testing/space';
 import table from '../tables/treasure-island';
 import { moodOf } from '../../../gl3d/moods';
 import { solidView } from '../testing/parts';
+import { rampOf, toLine } from '../testing/rods';
 import { lostOn, seats } from '../testing/steel';
 import { crossed, hidden } from '../testing/ways';
 
@@ -99,6 +101,64 @@ it.each(DRAWN)('stands the four stakes exactly where the targets are, and lays t
   sim.set('stake2', false);
   step(12);
   expect(tops()).toEqual([true, false, true, true]);
+});
+
+it('ends the rods where the ball falls, over a ball on the floor', () => {
+  const { sim, view } = open();
+  const { pts } = sim.world.rails.find(({ part }) => part.id === 'wire')!;
+  // The last points of the way where there are rods right under the ball.
+  const near = drawn(view).filter((t) => t[2] > 10 && t[2] < 14.6 && t[0] > 2 && t[0] < 3.9);
+  const held = pts.map(([x, y, z]) => y > 0.05 && near.some((t) => [0, 3, 6].some((k) => Math.hypot(t[k] - x, t[k + 1] - y, t[k + 2] - z) < 0.35 && t[k + 1] > 0.7)));
+  const lip = held.lastIndexOf(true);
+  const [from, to] = [pts[lip], pts.at(-1)!];
+  expect(lip).toBeGreaterThan(20);
+  // It drops at least half as much as it goes: a fall, and not a slide on nothing.
+  expect(from[1] - to[1]).toBeGreaterThan(0.5 * Math.hypot(to[0] - from[0], to[2] - from[2]));
+  // The lowest of the rods and of the hoops, however low they hang.
+  const { rods, hoops } = rampOf(view, openScene('high'), pts);
+  const low = [...rods, ...hoops].flatMap(({ line, radius }) => line.filter((p) => p[2] > 11.5).map((p) => p[1] - radius));
+  expect(low.length).toBeGreaterThan(20);
+  expect(Math.min(...low)).toBeGreaterThan(0.72);
+});
+
+it.each(DRAWN)('keeps the goat on its rock, behind its target, clear of the rods and of the lane, at rest, when it butts and when it jumps: %s', (level) => {
+  const { round, view, sim, step } = open();
+  const { pts } = sim.world.rails.find(({ part }) => part.id === 'wire')!;
+  const { rods } = rampOf(view, openScene(level), pts);
+  const scene = openScene(level);
+  const { still } = scene;
+  scene.still = (name, ...rest) => name === 'goat' && still.call(scene, name, ...rest);
+  const { def } = sim.world.parts.find(({ id }) => id === 'goat')!;
+  const [[ax, az], [bx, bz]] = def.p!;
+  const all = drawn(view, openScene(level));
+  // The rock and the goat are between the target and the soft wall, on this side of the lane.
+  const behind = ([x, , z]: Vec3) => ((x - ax) * (bz - az) - (z - az) * (bx - ax)) / Math.hypot(bx - ax, bz - az);
+  let [low, high] = [9, 0];
+  for (let i = 0; i < 16; i++) {
+    const goat = drawn(view, scene).flatMap((t) => [t.slice(0, 3), t.slice(3, 6), t.slice(6)] as unknown as Vec3[]).filter(([x, , z]) => x > 3.2 && z > 11 && z < 13.6);
+    expect(Math.max(...goat.map(([x]) => x))).toBeLessThan(LANE - 0.06);
+    expect(Math.min(...goat.map(behind))).toBeGreaterThan(0);
+    const foot = Math.min(...goat.map((p) => p[1]));
+    low = Math.min(low, foot);
+    high = Math.max(high, foot - low);
+    if (i === 0) {
+      const feet = goat.filter(([, y]) => y < foot + 0.02);
+      for (const [x, y, z] of feet) {
+        const rock = under(all, x, z, y + 0.1);
+        expect(rock).toBeGreaterThan(y - 0.01);
+        expect(rock).toBeLessThan(y + 0.06);
+      }
+    }
+    expect(goat.length).toBeGreaterThan(100);
+    for (const rod of rods) expect(Math.min(...goat.map((p) => toLine(p, rod))) - rod.radius).toBeGreaterThan(0.05);
+    if (i === 0) sim.events.push({ type: 'hit', id: 'goat', x: 0, z: 0, speed: 9, ball: null });
+    if (i === 5) round.events.push({ type: 'told' });
+    view.see();
+    sim.events.length = 0;
+    round.events.length = 0;
+    step(i < 5 ? 2 : 6);
+  }
+  expect(high, 'it did jump').toBeGreaterThan(0.2);
 });
 
 it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {

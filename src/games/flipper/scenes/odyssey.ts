@@ -478,7 +478,7 @@ export function odyssey(world: World): Scenery {
       w.use('enamel', BRONZE, 1);
       for (const s of BOTH) w.at(3.975 * s - 0.4, 0.42, 12.465, () => w.box(0, 0, 0, 1.5, 0.84, 0.12, 0.04), -0.7 * s);
       plankRamp(w, ramp, 1.05, hex('b9824e'), CREAM, 1, 1.75);
-      wireRail(w, byId.shore.def.path!, BRONZE, [0.37, 0.57, 0.78], { x: LANE, height: 0.55 });
+      wireRail(w, byId.shore.def.path!, BRONZE, [0.393, 0.57, 0.75], { x: LANE, height: 0.55 });
     },
     // Islands, on both sides of a wide screen: columns and olive trees.
     around(w) {

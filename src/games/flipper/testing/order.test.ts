@@ -7,13 +7,14 @@ import { eyeOf } from '../../../gl3d/renderer';
 import { INSTANCE_FLOATS } from '../../../gl3d/scene';
 import { BACKDROP_FRAGMENT, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX } from '../../../gl3d/shaders';
 import { withoutNotes } from '../../../shell/build/shaders';
+import { LIP } from '../kit';
 import { CLEAR, ordered } from '../order3d';
 import { type Ball, compile, type Rail } from '../physics';
 import { createRound } from '../rules';
 import { mirrored } from '../steel3d';
 import { TABLE_NAMES, TABLES, type TableName } from '../tables';
 import { PARTS, solidView } from './parts';
-import { DRAWN, drawn, openScene, type Triangle } from './space';
+import { apart, DRAWN, drawn, openScene, type Triangle } from './space';
 
 const NAMES = TABLE_NAMES.filter((name) => PARTS[TABLES[name].id]);
 type Point = readonly number[];
@@ -261,6 +262,39 @@ describe.each(NAMES)('%s', (name) => {
     }
   });
 
+  it('carries the ball to its last wire, then brings it down as a fall: as fast forward, and down faster and faster', () => {
+    const { sim, at } = start(name);
+    const back = sim.world.rails.filter(({ ride, pts }) => !ride && pts.at(-1)![1] < 0.2);
+    expect(back.length).toBeGreaterThan(0);
+    const all = at(0);
+    for (const rail of back) {
+      const { part: { id, def }, pts } = rail;
+      const lip = pts.findLastIndex(([, y]) => y > LIP);
+      expect(lip, `${id} goes over LIP`).toBeGreaterThan(0);
+      const [[x, y, z], end] = [pts[lip], pts.at(-1)!];
+      expect(y - end[1], id).toBeGreaterThan(0.5 * Math.hypot(end[0] - x, end[2] - z));
+      // Something still holds it one point before.
+      const [bx, by, bz] = pts[lip - 1];
+      expect(Math.min(...along(all, [bx, by + 0.36, bz], [bx, by + 0.36, bz], 0.6).map((t) => apart(t, bx, by + 0.36, bz))), id).toBeLessThan(0.5);
+      if (def.solid) continue; // planks to the floor
+      // From where the ride leaves it, slowly then fast.
+      for (const speed of [6, 12]) {
+        sim.balls.length = 0;
+        const ball = sim.add({ rail, v: speed, x: pts[0][0], y: pts[0][1], z: pts[0][2] });
+        const ways: { forward: number; down: number }[] = [];
+        for (let step = 0; step < 900 && ball.rail; step++) {
+          const from = { ...ball };
+          sim.step();
+          if (ball.rail && from.s > rail.s[lip]) ways.push({ forward: Math.hypot(ball.x - from.x, ball.z - from.z) / STEP, down: (from.y - ball.y) / STEP });
+        }
+        expect(ways.length, id).toBeGreaterThan(4);
+        // It neither stops nor leaps forward: the height that it loses goes into its way down.
+        for (const { forward } of ways) expect(Math.abs(forward / ways[0].forward - 1), `${id} ${JSON.stringify(ways)}`).toBeLessThan(0.35);
+        ways.slice(1).forEach(({ down }, n) => expect(down, `${id} ${JSON.stringify(ways)}`).toBeGreaterThan(ways[n].down));
+      }
+    }
+  });
+
   if (name === 'twenty-thousand-leagues') it('holds the whole ball inside the ship, from one door to the other', () => {
     const { sim, view, at } = start(name);
     const salon = sim.world.rails.find(({ part }) => part.id === 'salon')!;
@@ -351,7 +385,6 @@ describe.each(NAMES)('%s', (name) => {
     }
     expect(cut).toBeGreaterThan(0);
   });
-
   // Why the game has a rule of its own. That the rule holds is for the test of the shader, below, and for over.test.ts, which follows the lights near the ball.
   if (name === 'treasure-island') it('would put the sun before the ship by the rule of the 3D part alone', () => {
     const { sim, scene, at, discs } = start(name);

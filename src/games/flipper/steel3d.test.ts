@@ -2,9 +2,31 @@ import { describe, expect, it } from 'vitest';
 import { QUALITIES } from '../../gl3d/quality';
 import { BACKDROP_FRAGMENT, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX } from '../../gl3d/shaders';
 import { withoutNotes } from '../../shell/build/shaders';
-import { FLOORS, mirrored, steelSeed } from './steel3d';
+import { FLOORS, mirrored, steelSeed, WIRE } from './steel3d';
 import { TABLES } from './tables';
 import { PARTS } from './testing/parts';
+
+/** The names that a piece of shader declares twice in one scope. Of `#if` and `#else`, only one is compiled: a name may stand in both. */
+function twice(text: string): string[] {
+  const wrong: string[] = [];
+  let scopes = [new Set<string>()];
+  const copy = () => scopes.map((names) => new Set(names));
+  const choices: { before: Set<string>[]; other: Set<string>[] }[] = [];
+  for (const [word, , name] of text.matchAll(/^#(?:if|else|endif)|[{}]|\b(float|int|bool|vec\d|mat\d) (\w+)(?= ?[=;,])/gm)) {
+    if (word === '#if') choices.push({ before: copy(), other: [] });
+    else if (word === '#else') {
+      const choice = choices.at(-1)!;
+      [choice.other, scopes] = [scopes, choice.before];
+    } else if (word === '#endif') {
+      // After both, the names of the one and of the other are taken.
+      choices.pop()!.other.forEach((names, i) => names.forEach((one) => scopes[i].add(one)));
+    } else if (word === '{') scopes.push(new Set());
+    else if (word === '}') scopes.pop();
+    else if (scopes.at(-1)!.has(name)) wrong.push(name);
+    else scopes.at(-1)!.add(name);
+  }
+  return wrong;
+}
 
 describe('the ball of steel', () => {
   it('is added to the shader with the lights, as written and as built, at every level', () => {
@@ -49,6 +71,36 @@ describe('the ball of steel', () => {
   it('has a floor for each table that is played', () => {
     expect(Object.keys(PARTS).filter((table) => !FLOORS[table])).toEqual([]);
   });
+  it('widens the light of what is thinner than some pixels, on every metal, and reads what changes between pixels outside any condition', () => {
+    for (const quality of Object.values(QUALITIES)) for (const text of [litFragment(quality), withoutNotes(litFragment(quality))]) {
+      const main = mirrored(text).slice(mirrored(text).indexOf('void main()'));
+      const spot = main.match(/float spot ?= ?facing[^;]*;/)![0];
+      expect(spot.match(/\bsharp\b/g)).toHaveLength(2);
+      expect(spot).not.toContain('vSurface.y');
+      expect(main.lastIndexOf('dFdy(')).toBeLessThan(main.search(/float facing ?=/));
+      expect(main.lastIndexOf('dFdx(')).toBeLessThan(main.search(/float facing ?=/));
+    }
+  });
+  it('is well formed once it is in its place, and declares no name twice in a scope', () => {
+    expect(twice('{\n#if A\nfloat a = 1.0;\n#else\nfloat a = 0.0;\n#endif\n}')).toEqual([]);
+    expect(twice('{\n#if A\nfloat a = 1.0;\n#endif\nfloat a = 0.0;\n}')).toEqual(['a']);
+    expect(twice('{\n#if A\nfloat a = 1.0;\n#else\nfloat b = 0.0;\n#endif\nfloat a = 0.0;\n{ float b = 0.0; } }')).toEqual(['a']);
+    expect(twice('{ float a = 1.0; { float a = 0.0; } float a = 2.0; }')).toEqual(['a']);
+    const pairs = [...Object.values(QUALITIES).map((quality) => [LIT_VERTEX, litFragment(quality)]), [PLAIN_VERTEX, PLAIN_FRAGMENT]];
+    for (const pair of pairs) for (const built of [(text: string) => text, withoutNotes]) {
+      const [vertex, fragment] = pair.map((text) => mirrored(built(text)).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''));
+      for (const text of [vertex, fragment]) {
+        expect(text.startsWith('#version 300 es\n')).toBe(true);
+        expect(text.match(/^#if/gm)?.length).toBe(text.match(/^#endif/gm)?.length);
+        for (const [open, close] of ['()', '{}', '[]']) expect(text.split(open).length).toBe(text.split(close).length);
+        expect(twice(text.slice(text.indexOf('void main()')))).toEqual([]);
+      }
+      const passed = (text: string, way: string) => [...text.matchAll(new RegExp(`(flat )?\\b${way} (float|vec\\d) (\\w+);`, 'g'))].map(([, flat, type, name]) => `${flat ?? ''}${type} ${name}`).filter((one) => !one.endsWith(' result')).sort();
+      expect(passed(vertex, 'out')).toEqual(passed(fragment, 'in'));
+    }
+    // The spread divides by the sharpness of the material: never by zero.
+    expect(mirrored(litFragment(QUALITIES.high))).toContain('1.0 / max(vSurface.y, 1.0)');
+  });
   it('says the floor of each table in a seed that a number of the graphics card holds', () => {
     const seeds = Object.values(TABLES).map(({ id }) => steelSeed(id));
     for (const seed of seeds) {
@@ -56,5 +108,17 @@ describe('the ball of steel', () => {
       expect(seed).toBeLessThan(65536);
       expect(Math.fround(seed)).toBe(seed);
     }
+  });
+  it('softens what is thin on the wire alone: no ball has the mark, and the mark lives in a model', () => {
+    for (const { id } of Object.values(TABLES)) {
+      expect(steelSeed(id) % 32, id).toBeGreaterThan(0);
+      const wire = steelSeed(id) & WIRE;
+      expect(wire).toBeGreaterThan(32767);
+      expect(wire % 32).toBe(0);
+    }
+    const [lit, plain] = [mirrored(litFragment(QUALITIES.high)), mirrored(PLAIN_FRAGMENT)];
+    expect(lit).toMatch(/if \(mod\(vOwn\.y, 32\.0\) < 0\.5\) \{\npixel -= .*\nfloat soft = .*length\(pixel\)/);
+    expect(plain).toMatch(/if \(dot\(vBack, vBack\) > 2\.0\) \{\nfloat soft = /);
+    expect(mirrored(PLAIN_VERTEX)).toContain('mod(own.y, 32.0) < 0.5 ? 2.0 : 1.0');
   });
 });

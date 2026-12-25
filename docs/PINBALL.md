@@ -172,6 +172,10 @@ the ball near the flippers, in the middle and at the far end, on the left, in th
 really holds: a roof is there one share, the worst. With it each table proves that a third of the ball in the open, a tenth under a roof, and a third at `plain`, is 1.8 times brighter or darker than
 each of its floors. The narrowest case is a hair over its limit: 0.101 for a tenth, under a roof at the last step of the tour of the world, at the far end of a wide screen.
 
+A thing of wire carries the seed of the ball without its last five bits (`WIRE`). A rod is a few pixels wide: there the horizon is wider, by the size of a pixel
+beside the radius of a rod (`soft`), so that the rod keeps a light side and a dark side and does not become a dotted line that shimmers when the camera moves. Its lamp goes away. The ball
+never has this mark. On every table and every material, a light on a thing so thin that its side turns within a pixel is wider and weaker (`spread`, from `turn` on): wires, rails, small rims.
+
 **The sound of steel.** `sounds.ts` comes in the later file, with the flat view. `rolling`, `rail` or `seabed` lasts as long as the ball rolls: on the table and on ramps of planks, on the other
 rails, under water. One of them at most is heard, whatever the number of balls: that of the fastest one, and another ground takes over only when it is 1.3 times faster. The speed gives the
 strength and the pitch; at rest, in a hole and on a ride, nothing. A hit has the sound of its matter, one for each update at most, and the strength of its
@@ -179,8 +183,12 @@ speed, whole from 24 units per second; a bumper strikes back, so it is never sof
 without what a push of the table has given. A ball that trembles in one place is heard three times, then
 no more until it has moved.
 
+**A ball never slides on nothing.** The way of a wire or of the lock stays over `LIP` = 0.88 until its drawing ends (0.6 for the plain shape of a table that nobody has drawn, `scenes/plain.ts`). The rest, 1.4 units to the floor, is still a line that the ball follows, but it has the shape of a fall: the ball nearly keeps its speed forward and comes
+down faster and faster. A ball on the floor, 0.72 high, passes under the end.
+The most that its speed forward changes from its value at the end of the wire, with a ball that comes at 6 and at 12: 0.099 on Eighty Days, 0.094 on Twenty Thousand Leagues, 0.081 on Treasure Island, 0.080 on the Odyssey. It is a loss: a rail holds back a ball that goes faster than its `max` (8 or 9), and here it goes at 10 to 11. The test allows 0.35.
+
 **What is behind stays behind.** Three rules hold on every table. `testing/order.test.ts` holds the first against what is drawn, on every rail, at the first step of the story. It reads the second and the third in the shaders that are sent; `testing/over.test.ts` also follows the lights around the ball under what lies over it. How the last two look is seen in a browser only.
-- The shadow of the ball lies on the first thing under it (`drawShadow`). Planks, a hull and glass keep it, but for the end of a glass, where it fades from `GLASS_END` to 0.2 lower. `open` of a scene names the rails of open wire: under them the small one, where the ball touches, comes on the floor from 0.5 down. The larger one, along the light, comes only within 0.25 of the floor and grows as the ball comes down: higher up it would fall through a wall, the frame or a wagon. On planks, in glass and on a ride it stays away over 0.08, and has the 0.25 of the others only in the last 0.3 of the way. So a ball that leaves its rail keeps the size of its shadow. The shadow comes down to the floor at that moment, because the ball does: without a rail it has no height in the rules, a bumper pushes it along the floor and not up, and the picture shows its fall in one step (0.4 at the end of the train, less elsewhere).
+- The shadow of the ball lies on the first thing under it (`drawShadow`). Planks, a hull and glass keep it, but for the end of a glass, where it fades from `LIP` to 0.2 lower. `open` of a scene names the rails of open wire: under them the small one, where the ball touches, comes on the floor from 0.5 down. The larger one, along the light, comes only within 0.25 of the floor and grows as the ball comes down: higher up it would fall through a wall, the frame or a wagon. On planks, in glass and on a ride it stays away over 0.08, and has the 0.25 of the others only in the last 0.3 of the way. So a ball that leaves its rail keeps the size of its shadow. The shadow comes down to the floor at that moment, because the ball does: without a rail it has no height in the rules, a bumper pushes it along the floor and not up, and the picture shows its fall in one step (0.4 at the end of the train, less elsewhere).
 - A light comes at most `CLEAR` = 0.5 in front of its source, to clear its own lamp: what stands further in front hides it. Over the table it fades before the floor cuts it. Out in the sky it has the depth of an upright sheet, else the sky cuts the upper half of a sunset. The edge of a thing in front of a light is as sharp as the thing.
 - The still picture of the levels `medium` and `low` goes back a little in depth, so that what lies on the floor stays seen. At the edge of a thing it goes back by the slope of that thing alone, and not at all for a rod: else the ball came out before a rod that is in front of it. It costs no triangle and no call, and four readings of the depth where the picture has an edge.
 
@@ -598,7 +606,7 @@ Shapes: `pictures/treasure-island.mjs`.
 
 **The toy: the ship that carries the ball.** The gangplank climbs on the left to a schooner that lies beyond the arch, sails up. When the ball comes on deck, she
 heels by 4° under its weight, the gangplank lifts by 20° in 300 ms, and she sails 4.3 units to the right during the 3 s of the ride, on the same curve as the ball.
-Her sails fill, three discs of foam open at her bow. She leaves the ball at the top of a brass wire that winds once around the palms of the hill and comes down to
+Her sails fill, three discs of foam open at her bow. She leaves the ball at the top of a ramp of steel wire that winds once around the palms of the hill and comes down to
 the right flipper. Then she sails back empty in 4 s.
 
 | Step | Français | English |
@@ -629,13 +637,13 @@ the right flipper. Then she sails back empty in 4 s.
 | Pier | inner side of the arch, two pieces | posts of 0.085, 0.48 high, rails at 0.20 and 0.42, rings of rope | varnish `7a4b2a` | 4,100 |
 | Gangplank | on `plank` | planks of 1.12 x 0.08 every 0.3, each with its own tone, rope rails at 0.42, legs | wood `9a6236`, rope `e6d3a4` | 5,700 |
 | Schooner, moves | (-1.55, 0.5, -1.55) | 4.7 long, 1.35 wide, two masts, sails up to 4.8 | sail `f4e6c4`, varnish, a red flag | 4,100 |
-| Spy-glass Hill | (1.9, 4.4) | rock of 1.2, 1.95 high, grass on top, 26 tufts, palms of 1.6, 1.25 and 0.95 | stone `a3907a`, leaf `7f9c3c` | 6,600 |
+| Spy-glass Hill | (1.9, 4.4) | rock of 1.2, 1.95 high, grass on top, 26 tufts, palms of 1.6, 1.25 and 1.4 | stone `a3907a`, leaf `7f9c3c` | 6,600 |
 | Cave | (1.72, 5.6) | mouth of 0.66 x 1.06 between nine stones, 60 coins | dark `120a08`, glow `c85a08`, brass `f7c840` | 7,500 |
 | Fort, moves | on the four `stake` | three posts for each, 0.95 to 1.03 high, two ropes | turned `9a6a3c` | 800 |
 | Barrels of apples, move | the three `barrel` | 0.62 wide, 1.0 high, hoops, red apples | wood `b9793a`, brass | 10,600: half is enough |
-| Brass wire | on `wire` | two wires of 0.036, 0.6 apart, ties, four legs | brass `e0ac52` | 4,000 |
+| Ramp of wire | on `wire` | two rods of 0.045 that carry the ball, 0.4 apart, two that keep it in, 0.86 apart and 0.44 higher, opening at the end, hoops of 0.038 under them, half as many around the palms; four posts of 0.07 with a foot, one on the floor and three on the wall of the lane, each under a hoop that every level has. At every level a rod keeps the places of its hoops and of the bends; inside a bend tighter than the ramp it has a round corner. `testing/rods.test.ts` holds the ball inside and the posts on their hoops, on all the ramps of open wire, and keeps the lane of the launcher free on the five tables | the steel of the ball | 7,800 |
 | Sea chest, moves | on `chest` | 1.42 x 0.60 x 0.74, bands, three locks, coins, a rolled map | varnish `8a4a26`, brass | 1,900 |
-| Ben Gunn's goat, moves | (3.72, 12.32) | 1.2 high on its rock, red collar | fur `efe6d6` | 1,500 |
+| Ben Gunn's goat, moves | (3.87, 11.9) | 0.75 high on a flat rock of 0.33, red collar; between its target and the lane, it looks at the player, clear of the rods, of the ball and of the lane, also when it jumps | fur `efe6d6` | 1,500 |
 | Helm, moves | (-4.5, 0.62, 6.4) | wheel of 0.36, eight handles to 0.47 | varnish `8a4a26` | 600 |
 | Parrot | (3.2, 0.42, 7.3), on a post | 0.8 high; it turns its head to the ball twice a round | fur `2f9e4f`, `d8402c`, `2f6fd0` | 1,200 |
 | Lower third | | slings `1f5560`, flippers `b52f24` with a band `f3e6cc`, a storm lantern on each shoulder at (-4.6, 14.1) and (3.82, 14.1) | shoulders `6b3f28` | 9,100 |

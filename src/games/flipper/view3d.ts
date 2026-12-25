@@ -10,7 +10,7 @@ import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage
 import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { STEP } from '../../core/loop';
 import { createMachine, keepOut, porthole } from './cabinet';
-import { BALLS, BEADS, type Cut, cutOf, dim, hex, Pen, RAD, VEILS } from './kit';
+import { BALLS, BEADS, type Cut, cutOf, dim, hex, LIP, Pen, RAD, VEILS } from './kit';
 import { arrowAt, createLamps } from './lamps';
 import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
 import type { Ball, Rail, World } from './physics';
@@ -59,8 +59,6 @@ const LEAP = 2;
 
 const SIDES = [-1, 1] as const;
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
-/** The height where the glass of a lock ends: from there the ball is in the open. */
-const GLASS_END = 0.86;
 
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; color: Color }
 
@@ -269,7 +267,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   }
   /** How much of the shadow stays on what carries the ball: all of it on planks, in glass and in a hull, nothing on open wire and after the end of the glass. */
   const kept = ({ part: { id, def }, ride, to, crest }: Rail, s: number, foot: number) =>
-    scene.open?.includes(id) ? 0 : def.solid || ride || to || s < crest ? 1 : clamp(1 - (GLASS_END - foot) / 0.2);
+    scene.open?.includes(id) ? 0 : def.solid || ride || to || s < crest ? 1 : clamp(1 - (LIP - foot) / 0.2);
   /**
    * The shadow of a ball lies on the first thing under it. A small one says where the ball touches; a larger one, along the light, only comes near the
    * floor and grows as the ball comes down. From higher up the light has gone all around the ball, and what stands between is not known here: nothing
