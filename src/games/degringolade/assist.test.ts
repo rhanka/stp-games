@@ -2,8 +2,9 @@ import { expect, it } from 'vitest';
 import { assist } from './assist';
 import { trackOf } from './circuits';
 import { createRace, step } from './rules';
-import type { Command, Level } from './state';
+import { type Command, type Level, TURN } from './state';
 import './testCircuit';
+import { read, wrap } from './track';
 
 const track = trackOf('ville');
 const FIELD = [['comete', 'suie'], ['frelon', 'moka'], ['bulldog', 'bison'], ['comete', 'remi'], ['frelon', 'vesper'], ['lame', 'nox'], ['bulldog', 'croc']] as const;
@@ -82,4 +83,68 @@ it('leaves the thumb alone in the middle of a straight road, takes the wheel bac
       expect(helped(5 * side, 8 * side, -100 * side)).toBe(-100 * side);
     }
   }
+});
+
+it('follows the bend in a slide with the middle of the thumb, and leaves the widest and the shortest slide to its two ends', () => {
+  const race = createRace({ circuit: 'ville', level: 'normal', seed: 1, karts: [{ kart: 'lame', pilot: 'nox' }] });
+  const [kart] = race.karts;
+  let bends = 0;
+  for (let s = 0; s < track.length; s += 5) {
+    const bend = read(track.bend, wrap(track, s + 30 * 0.25));
+    const side = Math.sign(bend);
+    if (Math.abs(bend) < 1 / 60 || Math.abs(bend) > 1 / 20) continue;
+    // On the line of the bend, in the middle of the road: nothing is near.
+    Object.assign(kart, { s, vs: 30, d: 0, vd: 0, slide: side, curve: read(track.bend, wrap(track, s + 30 * 0.36)) });
+    const curve = (pull: number) => {
+      const command = { pull: pull * side, slide: true, use: false, held: true };
+      assist(command, kart, track);
+      return TURN.slideFrom + ((TURN.slideTo - TURN.slideFrom) * (command.pull * side + 100)) / 200;
+    };
+    bends++;
+    expect(curve(0), `at ${s}`).toBeCloseTo(Math.abs(bend), 3);
+    expect(curve(100), `at ${s}`).toBeCloseTo(TURN.slideTo, 6);
+    expect(curve(-100), `at ${s}`).toBeCloseTo(TURN.slideFrom, 6);
+    for (let pull = -100; pull < 100; pull += 10) expect(curve(pull + 10), `at ${s}`).toBeGreaterThanOrEqual(curve(pull));
+  }
+  expect(bends).toBeGreaterThan(5);
+});
+
+it('never takes the end of the thumb in a slide, however near the barrier, and gives a half thumb more of its way there', () => {
+  const race = createRace({ circuit: 'ville', level: 'normal', seed: 1, karts: [{ kart: 'lame', pilot: 'nox' }] });
+  const [kart] = race.karts;
+  let [bends, pushed] = [0, 0];
+  for (let s = 0; s < track.length; s += 5) {
+    const bend = read(track.bend, wrap(track, s + 30 * 0.25));
+    const side = Math.sign(bend);
+    if (Math.abs(bend) < 1 / 60 || Math.abs(bend) > 1 / 20) continue;
+    bends++;
+    const at = wrap(track, s + 30 * 0.36);
+    const half = read(track.half, at) - 1;
+    // Toward the outside barrier, then the inside one; the help takes from 0 to 0.85 of the middle.
+    for (const wall of [-1, 1]) {
+      let before = 0;
+      for (let near = 0; near <= 1; near += 0.1) {
+        const asked = (pull: number) => {
+          Object.assign(kart, { s, vs: 30, d: side * wall * half * (0.55 + 0.6 * near), vd: 0, slide: side, curve: read(track.bend, at) });
+          const command = { pull: pull * side, slide: true, use: false, held: true };
+          assist(command, kart, track);
+          return command.pull * side;
+        };
+        const where = `at ${s}, ${wall}, ${near.toFixed(1)}`;
+        expect(asked(-100), where).toBe(-100);
+        expect(asked(100), where).toBe(100);
+        const rest = asked(0);
+        // The barrier is on the side of the slide or on the other one: the middle goes away from it.
+        if (near > 0.5) { expect(rest * wall, where).toBeLessThanOrEqual(before * wall); pushed++; }
+        before = rest;
+        // From an eighth of the way to the end, far from a barrier, to a quarter of it against one.
+        const way = 0.5 ** (3 - near);
+        expect(Math.abs(asked(-50) - (rest - way * (100 + rest))), where).toBeLessThan(1.6);
+        expect(Math.abs(asked(50) - (rest + way * (100 - rest))), where).toBeLessThan(1.6);
+        for (let pull = -100; pull < 100; pull += 10) expect(asked(pull + 10), where).toBeGreaterThanOrEqual(asked(pull));
+      }
+    }
+  }
+  expect(bends).toBeGreaterThan(5);
+  expect(pushed).toBeGreaterThan(50);
 });

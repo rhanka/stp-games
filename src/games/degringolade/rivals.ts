@@ -3,7 +3,7 @@
  * too late, and miss. The computer never has another kart: its thumb changes with its skill, and its pace by a few hundredths.
  */
 import { clamp, createDice, DT, roll, sign } from './maths';
-import { CHARGE, type Command, type Kart, LEVELS, type Mind, type Race, TURN } from './state';
+import { CHARGE, type Command, type Kart, type Level, LEVELS, type Mind, type Race, TURN } from './state';
 import { isReady, nextOf } from './powers';
 import { LANES } from './things';
 import { read, type Track, wrap } from './track';
@@ -14,9 +14,19 @@ export function createMind(seed: number, skill: number): Mind {
   return { dice, skill: clamp(skill + (roll(dice) - 0.5) * 0.3, 0, 1), lane: (roll(dice) - 0.5) * 1.4, until: 0, pull: 0, slide: false, goal: 1, wait: 1, rev: roll(dice) };
 }
 
-/** 4 % at most, by the gap with the first person: nobody is waited for in plain sight. Out of sight, those ahead wait a little more: nobody races alone. */
-export const paceOf = ({ skill }: Mind, kart: Kart, person: Kart | null, pace: number): number =>
-  pace + 0.035 * skill + (person ? clamp((person.s - kart.s) * 0.0005, -0.04, 0.04) - clamp((kart.s - person.s - 45) * 0.002, 0, 0.16) : 0);
+/**
+ * The pace of a rival. Tight, all of them stay around the first person: 4 % at most by the gap, and beyond 45 metres those ahead wait a little more.
+ * Else each one drives its own race, a little faster or slower `here`, so that skill counts: the less skilled make a tail, the best do not run away, and only those out of sight ahead wait.
+ */
+export function paceOf({ skill }: Mind, kart: Kart, person: Kart | null, level: Level, here = 0): number {
+  const { pace, tight, skill: usual } = LEVELS[level];
+  const gap = person ? kart.s - person.s : 0;
+  if (tight) return pace + 0.035 * skill - clamp(gap * 0.0005, -0.04, 0.04) - clamp((gap - 45) * 0.002, 0, 0.16);
+  // On the slowest one a player touches few walls: no road is made easier there.
+  return pace + (level === 'nuit' ? Math.max(0, here) : here) + 0.035 * skill - PACK.tail * Math.max(0, usual - skill) - PACK.best * Math.max(0, skill - usual) + clamp(-gap * 0.0001, 0, 0.005) - clamp((gap - PACK.sight) * 0.001, 0, 0.12);
+}
+/** What a rival loses under the usual skill of its level and over it, and the metres from which the one ahead waits. */
+const PACK = { tail: 0.34, best: 0.04, sight: 130 };
 
 const command: Command = { pull: 0, slide: false, use: false, held: false };
 
