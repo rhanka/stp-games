@@ -45,9 +45,22 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, place: Place, la
     for (let j = 0; j < 10; j++) { const at = 1 + (j + 0.5) * step; rect(0.12, at - 0.2, 0.76, 0.4, INK.outline, 0.12); if (sea >= at) rect(0.2, at - 0.12, 0.6, 0.24, INK.waterLine, 0.08); }
     if (sea > 0) for (const x of [0, level.width - 1]) rect(x, sea - 0.12, 1, 0.12, INK.outline);
   }
+  const { door } = room;
+  if (door) {
+    // The mark in the wall of the basin says how deep the water has to be; the chain says what it lifts.
+    const { x, y, w } = room.waters.pools[door.pool];
+    const { x: at, y: low } = level.movers![door.mover];
+    const lift = Math.min(1, state.own[door.pool] / w / door.deep) * (((diver.broken >> door.mover) & 1) ? 1.8 : 0.15);
+    rect(at + 0.1, low + lift, 0.8, 2 - lift * 0.9, INK.outline);
+    for (let j = 0; j < 3; j++) rect(at + 0.18, low + lift + 0.1 + (j * (2 - lift * 0.9)) / 3, 0.64, (2 - lift * 0.9) / 3 - 0.16, INK.bronze);
+    const float = y + Math.max(0.35, state.own[door.pool] / w);
+    line(x + w - 0.35, float, x + w - 0.35, low + 2.4, 0.06, INK.bronze); line(x + w - 0.35, low + 2.4, at + 0.5, low + 2.4, 0.06, INK.bronze); line(at + 0.5, low + 2.4, at + 0.5, low + 2, 0.06, INK.bronze);
+    r.circle(px(x + w - 0.35), py(float), 0.22 * tile, INK.outline); r.circle(px(x + w - 0.35), py(float), 0.17 * tile, INK.patina);
+    for (const side of [x, x + w - 0.5]) rect(side, y + door.deep - 0.05, 0.5, 0.1, INK.patina);
+  }
   // A slab: thinner than the stone, with an open seam; cracks spread while it bears a blow.
   level.movers!.forEach(({ x, y }, i) => {
-    if ((diver.broken >> i) & 1) return;
+    if (door?.mover === i || (diver.broken >> i) & 1) return;
     const shake = diver.slab === i && !still ? 0.03 * Math.sin(state.steps * 1.7) : 0;
     rect(x + 0.04 + shake, y + 0.55, 0.92, 0.45, INK.crack);
     r.poly([px(x + 0.45 + shake), py(y + 1), px(x + 0.62 + shake), py(y + 1), px(x + 0.42 + shake), py(y + 0.55), px(x + 0.34 + shake), py(y + 0.55)], INK.outline);

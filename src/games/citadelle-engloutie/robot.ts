@@ -1,6 +1,6 @@
 /** Only for tests: from every place where the diver can stand, hang or swim, tries what a hand can ask, with the real rules. */
 import { copyState, type Input, type State } from '../../platform';
-import { type Dive, diverOf, stepDive } from './dive';
+import { type Dive, diverOf, isDrowned, stepDive } from './dive';
 
 export type Move = readonly (readonly [Input & { readonly use?: boolean }, number])[];
 const WAIT: Input = { x: 0 };
@@ -18,16 +18,18 @@ const RESTS = ['stand', 'hang', 'swim', 'low'];
 
 export interface Found { readonly won: boolean; readonly seconds: number; readonly run: Move; readonly reached: ReadonlySet<number>; readonly locked: readonly string[]; readonly states: number; readonly hurts: ReadonlySet<string> }
 
-export function explore(dive: Dive, most = 40_000): Found {
+/** Without `uses` it never touches a wheel. `clock`: the tide moves, so that moments ten seconds apart are not the same. */
+export function explore(dive: Dive, { uses = true, clock = false, start = 0, most = 40_000 } = {}): Found {
+  const moves = uses ? MOVES : MOVES.filter((move) => !move.some(([input]) => input.use));
   interface Node { readonly state: State; readonly parent: Node | null; readonly move: Move; readonly into: Node[]; open: boolean }
-  const keyOf = (state: State) => { const { x, y, act, broken, face } = diverOf(state); return [Math.round(x * 2), Math.round(y * 2), act, face, broken, state.won, ...state.taken.map((taken, i) => (dive.level.marks[i].name === 'piece' && taken ? 1 : 0)), ...state.own.map((one) => Math.round(one / 5))].join(); };
+  const keyOf = (state: State) => { const { x, y, act, broken, face } = diverOf(state); return [Math.round(x * 2), Math.round(y * 2), act, face, broken, clock ? Math.floor(state.steps / 600) : 0, state.won, ...state.taken.map((taken, i) => (dive.level.marks[i].name === 'piece' && taken ? 1 : 0)), ...state.own.map((one) => Math.round(one / 5))].join(); };
   const queue: Node[][] = [];
   const nodes = new Map<string, Node>();
   const [reached, hurts] = [new Set<number>(), new Set<string>()];
-  const add = (node: Node) => { nodes.set(keyOf(node.state), node); if (!node.state.won) (queue[node.state.steps] ??= []).push(node); };
+  const add = (node: Node) => { nodes.set(keyOf(node.state), node); if (!node.state.won) (queue[node.state.steps - start] ??= []).push(node); };
   add({ state: copyState(dive.state), parent: null, move: [], into: [], open: false });
   let best: Node | null = null;
-  for (let at = 0; at < queue.length; at++) for (const node of queue[at] ?? []) for (const move of MOVES) {
+  for (let at = 0; at < queue.length && !(clock && isDrowned(dive, { ...dive.state, steps: at })); at++) for (const node of queue[at] ?? []) for (const move of moves) {
     const state = copyState(node.state);
     const done: (readonly [Input, number])[] = [];
     const act = (input: Input & { readonly use?: boolean }) => {

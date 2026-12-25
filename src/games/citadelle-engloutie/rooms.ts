@@ -1,14 +1,16 @@
-/** The rooms, as they are drawn: 1 character for 1 metre. `#` stone, `c` a slab that cracks, `~` water, `o` urchins, `W` a wheel, `T` a tablet, `L` a bell, `A` the way in, `Z` the way out. */
+/** The rooms, as they are drawn: 1 character for 1 metre. `#` stone, `c` a slab that cracks, `~` water, `o` urchins, `W` a wheel, `D` a door that a basin opens, `T` a tablet, `L` a bell, `A` the way in, `Z` the way out. */
 import type { LevelData, Mover, Sign } from '../../platform';
 import type { Waters } from '../../platform/pools';
 
 export type RoomId = 'seuil' | 'bassins';
-export interface Room extends LevelData { readonly id: RoomId; readonly waters: Waters }
+/** Shut until the basin `pool` is `deep`: a float in it lifts the door. The sea does not: it stands on both sides. */
+export interface Door { readonly mover: number; readonly pool: number; readonly deep: number }
+export interface Room extends LevelData { readonly id: RoomId; readonly waters: Waters; readonly door?: Door }
 
-const SIGNS: Readonly<Record<string, Sign>> = { '.': {}, '~': {}, c: {}, o: { mark: 'urchin' }, W: { mark: 'wheel' }, T: { mark: 'piece' } };
-const room = (id: RoomId, rows: readonly string[], waters: Waters = { pools: [], wheels: [] }): Room => ({
-  id, rows, waters, signs: SIGNS,
-  movers: rows.flatMap((row, from) => [...row].flatMap((sign, x): Mover[] => (sign === 'c' ? [{ x, y: rows.length - 1 - from, w: 1, h: 1, every: 1 }] : []))),
+const SIGNS: Readonly<Record<string, Sign>> = { '.': {}, '~': {}, c: {}, D: {}, o: { mark: 'urchin' }, W: { mark: 'wheel' }, T: { mark: 'piece' } };
+const room = (id: RoomId, rows: readonly string[], waters: Waters = { pools: [], wheels: [] }, door?: Door): Room => ({
+  id, rows, waters, door, signs: SIGNS,
+  movers: rows.flatMap((row, from) => [...row].flatMap((sign, x): Mover[] => (sign === 'c' || sign === 'D' ? [{ x, y: rows.length - 1 - from, w: 1, h: sign === 'D' ? 2 : 1, every: 1, solid: sign === 'D' }] : []))),
 });
 
 export const ROOMS: readonly Room[] = [
@@ -27,19 +29,19 @@ export const ROOMS: readonly Room[] = [
     '#L.............Z',
     '################',
   ]),
-  // Water: it takes a fall, then it covers the urchins once the wheel has sent it there.
+  // Water: it takes a fall, then the wheel sends it to the other side, where it covers the urchins and lifts the door. Who dares jumps over them before it is full.
   room('bassins', [
     '################',
-    '#..............#',
-    '#..............#',
-    '#A.............#',
-    '###............#',
-    '#..............#',
-    '#......W........',
-    '#.....###......Z',
-    '#~~~~~###.....##',
-    '#~~~~~###.....##',
-    '#~T~~####ooooo##',
+    '#.............##',
+    '#.............##',
+    '#A............##',
+    '###...........##',
+    '#.............##',
+    '#.....W.........',
+    '#....###......DZ',
+    '#~~~~###.....###',
+    '#~~~~###.....###',
+    '#~T~####ooooo###',
     '################',
-  ], { pools: [{ x: 1, y: 1, w: 5, h: 3, from: 3 }, { x: 9, y: 1, w: 5, h: 3, from: 0 }], wheels: [{ from: 0, to: 1, speed: 4 }] }),
+  ], { pools: [{ x: 1, y: 1, w: 4, h: 3, from: 3 }, { x: 8, y: 1, w: 5, h: 3, from: 0 }], wheels: [{ from: 0, to: 1, speed: 3 }] }, { mover: 0, pool: 1, deep: 2 }),
 ];

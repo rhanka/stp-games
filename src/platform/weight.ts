@@ -77,8 +77,8 @@ const TOE = 0.1;
 const act = (hero: Weighted, name: Act) => { hero.act = name; hero.since = 0; };
 const tell = (state: State, type: 'jump' | 'land' | 'bump' | 'hold' | 'down' | 'back' | 'mark', name?: string, speed?: number) => void state.events.push({ type, x: state.hero.x, y: state.hero.y, name, speed });
 
-/** Whether a slab stands still: such a mover breaks under a run. */
-const isSlab = (level: Level, i: number) => { const { path, turn, lean } = level.movers![i]; return !path && !turn && !lean; };
+/** A mover that stands still and is not solid is a slab: it breaks under a run. A solid one is a door, that the game opens with `broken`. */
+const isSlab = (level: Level, i: number) => { const { path, turn, lean, solid } = level.movers![i]; return !path && !turn && !lean && !solid; };
 /** Whether something holds a foot here. */
 function holds({ level, now, count }: Boxes, x: number, y: number): boolean {
   if (tileAt(level, Math.floor(x), Math.floor(y - 0.01)) & (TILE.solid | TILE.ledge | TILE.spring)) return true;

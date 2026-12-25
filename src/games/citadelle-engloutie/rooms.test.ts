@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Input, type State } from '../../platform';
 import { BODIES, type BodyName, createDive, diverOf, isDrowned, landingOf, seaOf, stepDive, surfaceOf } from './dive';
+import { tideAt } from '../../platform/pools';
 import { explore } from './robot';
 import { type RoomId, ROOMS } from './rooms';
 
@@ -19,6 +20,30 @@ it.each(all)('$id can be finished by the body "$body", locks her nowhere, and gi
   for (const [input, count] of found.run) for (let i = 0; i < count; i++) stepDive(dive, dive.state, input, (input as { use?: boolean }).use);
   expect(dive.state.won).toBe(true);
 }, 120_000);
+
+describe('the two basins have no way out without the wheel', () => {
+  it.each(names)('at any height of the sea, for the body "%s"', (body) => {
+    for (let high = 0; high <= 10; high++) {
+      // An ebb so slow that the sea stands still.
+      const ebb = 1e6;
+      const dive = createDive(roomOf('bassins'), body, { ebb, slack: 1, flood: 1 });
+      let [from, to] = [0, ebb * 60];
+      for (let i = 0; i < 40; i++) { const middle = (from + to) / 2; if (tideAt(dive.tide!, middle) > high / 10) from = middle; else to = middle; }
+      dive.state.steps = Math.round(to);
+      diverOf(dive.state).seen = dive.state.steps;
+      const start = dive.state.steps;
+      const found = explore({ ...dive, state: dive.state }, { uses: false, start });
+      expect(found.won, `sea at ${high}/10`).toBe(false);
+      expect(found.states, `sea at ${high}/10`).toBeGreaterThan(20);
+    }
+  }, 120_000);
+  it.each(['monte', 'baisse'] as const)('while the sea moves (%s)', (sea) => {
+    const without = explore(createDive(roomOf('bassins'), 'vif', sea), { uses: false, clock: true });
+    const withIt = explore(createDive(roomOf('bassins'), 'vif', sea), { clock: true });
+    console.log(`bassins ${sea}: without the wheel ${without.states} places, won ${without.won}; with it ${withIt.seconds.toFixed(1)} s`);
+    expect([without.won, withIt.won]).toEqual([false, true]);
+  }, 120_000);
+});
 
 const play = (dive: ReturnType<typeof createDive>, input: Input & { use?: boolean }, most: number, until: (state: State) => boolean = () => false) => { for (let i = 0; i < most && !until(dive.state); i++) stepDive(dive, dive.state, input, input.use); };
 
@@ -55,11 +80,11 @@ it('is lifted by the sea that comes back, without harm, up to the vault, and the
 
 it('covers the urchins with the water of the other basin, and gives it back', () => {
   const dive = createDive(roomOf('bassins'), 'vif');
-  play(dive, { x: 1 }, 400, (state) => diverOf(state).act === 'stand' && state.hero.x > 6);
-  play(dive, { x: 0.5 }, 80, ({ hero }) => hero.x > 7.2);
+  play(dive, { x: 1 }, 400, (state) => diverOf(state).act === 'stand' && state.hero.x > 5);
+  play(dive, { x: -0.5 }, 80, ({ hero }) => hero.x < 6.8);
   play(dive, { x: 0, use: true }, 1);
-  play(dive, { x: 0 }, 300);
-  expect(surfaceOf(dive, dive.state, 11, 1)).toBeCloseTo(4, 5);
+  play(dive, { x: 0 }, 330);
+  expect(surfaceOf(dive, dive.state, 10, 1)).toBeCloseTo(3.4, 5);
   expect(surfaceOf(dive, dive.state, 3, 1)).toBe(-Infinity);
   play(dive, { x: 0.5 }, 400, ({ won }) => won);
   play(dive, { x: 1 }, 600, ({ won }) => won);

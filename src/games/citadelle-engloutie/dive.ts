@@ -16,10 +16,10 @@ export type TideName = keyof typeof TIDES;
 export interface Dive { readonly room: Room; readonly tide: Tide | null; readonly level: Level; readonly weight: Weight; readonly feel: Feel; state: State }
 export const diverOf = (state: State): Weighted => state.hero as Weighted;
 
-export function createDive(room: Room, body: BodyName, sea: TideName = 'basse'): Dive {
+export function createDive(room: Room, body: BodyName, sea: TideName | Tide = 'basse'): Dive {
   const level = readLevel(room);
   const weight = BODIES[body];
-  const tide = TIDES[sea];
+  const tide = typeof sea === 'string' ? TIDES[sea] : sea;
   const feel = feelOf(weight, (now) => surfaceOf({ room, tide, level }, now, now.hero.x, now.hero.y));
   const state = createState(level, feel);
   giveWeight(state);
@@ -43,6 +43,8 @@ export function wheelNear({ level }: Dive, state: State): number {
   return level.marks.filter(({ name }) => name === 'wheel').findIndex(({ x, y }) => Math.abs(x - diver.x) < 0.9 && Math.abs(y - diver.y) < 0.5);
 }
 
+export const isLifted = ({ room: { door, waters } }: Dive, { own }: State): boolean => !!door && own[door.pool] / waters.pools[door.pool].w >= door.deep;
+
 export function stepDive(dive: Dive, state: State, input: Input, use = false): void {
   const { level, room, feel } = dive;
   step(level, state, input, feel);
@@ -51,6 +53,14 @@ export function stepDive(dive: Dive, state: State, input: Input, use = false): v
   const diver = diverOf(state);
   const wheel = use ? wheelNear(dive, state) : -1;
   if (wheel >= 0) { turnWheel(room.waters, state.own, wheel); state.events.push({ type: 'mark', x: diver.x, y: diver.y, name: 'turned' }); }
+  const { door } = room;
+  if (door) {
+    const [bit, lifted] = [1 << door.mover, isLifted(dive, state)];
+    const { x, y } = room.movers![door.mover];
+    // It never comes down on her.
+    if (lifted) diver.broken |= bit;
+    else if (Math.abs(diver.x - x - 0.5) > 1.2 || diver.y > y + 2) diver.broken &= ~bit;
+  }
   // Under water the urchins are nothing: she swims over them.
   if (diver.act === 'swim' || diver.act === 'out' || diver.act === 'step' || diver.act === 'hurt') return;
   if (level.marks.some(({ name, x, y }) => name === 'urchin' && Math.abs(x - diver.x) < 0.7 && diver.y < y + 0.6 && diver.y > y - 0.5) && surfaceOf(dive, state, diver.x, diver.y) < diver.y + 1) hurt(state, diver);
