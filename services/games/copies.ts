@@ -161,6 +161,11 @@ function takePlace(part: string, file: string): void {
 export class NoStore extends Error {}
 const asked = <T>(clock: Clock, work: Promise<T>): Promise<T> => inTime(clock, work).catch((cause: unknown) => { throw new NoStore('No base, and the store does not answer', { cause }); });
 
+/** What the store lists has to have a name that was put just before: a list from before this start could lack a stop, somebody who was erased, or the oldest version allowed. */
+const LISTED = 'marks/listed/';
+const MANY = 1000; // nothing here takes one away: the operator hears of them
+export const STALE = 'the bucket does not list yet what it has taken';
+
 /** Gives this start its name in the store. */
 async function nameStart(store: Store, clock: Clock): Promise<string> {
   const name = randomUUID();
@@ -314,6 +319,10 @@ interface CopiesInit extends Tables {
   failed(): void;
   /** With all the names of the store, before play opens for the first time. An error is asked again. */
   read?(names: readonly string[]): Promise<void>;
+  /** The store does not list a name that it has just taken. Its list is not believed, and is asked again. */
+  stale?(): void;
+  /** The store has more than a thousand of those names, one for each start. */
+  many?(count: number): void;
   /** The store has a name that is not ours, among those who were erased. It is left alone. */
   strange?(): void;
   /** The oldest change that the store has not had is `LATE` old: `isLate` is true from now on, until none is that old. */
@@ -323,7 +332,7 @@ interface CopiesInit extends Tables {
 }
 
 /** Marks each change, and copies the base a little after. What fails stops nobody, and is tried again. */
-export function createCopies({ opened, file, store, clock, failed, withdrawAll, erasedIn, eraseAgain, read = async () => {}, strange = () => {}, late = () => {}, inTime: isBack = () => {} }: CopiesInit) {
+export function createCopies({ opened, file, store, clock, failed, withdrawAll, erasedIn, eraseAgain, read = async () => {}, strange = () => {}, stale = () => {}, many = () => {}, late = () => {}, inTime: isBack = () => {} }: CopiesInit) {
   const { base, from } = opened;
   let { start } = opened; // its name, once the store has it
   let mark = markOf(base);
@@ -331,6 +340,7 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
   let isBegun = false;
   /** Whether everybody whom the store says erased is erased here too. Until then nobody plays. */
   let isRead = false;
+  let listed: string | null = null; // a name that is new at each start, once the store has taken it
   let changes = 0;
   let arrivedOf = 0; // how many of these changes the store has had
   let sending = false;
@@ -362,7 +372,18 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
       try {
         start ??= await nameStart(store, clock);
         if (!isRead) {
+          if (listed === null) {
+            const name = `${LISTED}${randomUUID()}`;
+            await inTime(clock, store.put(name, new Uint8Array()));
+            listed = name;
+          }
           const all = await inTime(clock, store.list());
+          if (!all.includes(listed)) {
+            stale();
+            throw new Error('Not the list of now');
+          }
+          const starts = all.filter((name) => name.startsWith(LISTED)).length;
+          if (starts > MANY) many(starts);
           const names = all.filter((name) => name.startsWith(ERASED)).map((name) => name.slice(ERASED.length));
           const ids = names.filter((id) => ID.test(id));
           if (ids.length < names.length) strange();

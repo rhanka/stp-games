@@ -733,10 +733,10 @@ it('lets the sign-in of cluster-mesh through while play is closed, or nobody cou
   const service = await begin(volume, '', 'before', [], undefined, { rest: async (request) => {
     const { pathname } = new URL(request.url);
     asked.push(`${request.method} ${pathname}`);
-    return pathname === '/auth/login' ? new Response(null, { status: 204, headers: { 'set-cookie': `${service.list.signIn(await request.text())}; Path=/; HttpOnly; SameSite=Strict` } }) : new Response(null, { status: 404 });
+    return pathname === '/auth/login' ? new Response(null, { status: 204, headers: { 'set-cookie': `${service.list.signIn(new URL(request.url).searchParams.get('as')!)}; Path=/; HttpOnly; SameSite=Strict` } }) : Response.json({ email: 'an address' });
   } });
   const signIn = async (name: string) => {
-    const { status, cookies } = await service.send('/auth/login', { method: 'POST', body: name });
+    const { status, cookies } = await service.send(`/auth/login?as=${name}`, {});
     expect(status).toBe(204);
     return cookies[0];
   };
@@ -750,7 +750,24 @@ it('lets the sign-in of cluster-mesh through while play is closed, or nobody cou
   expect(await act('stop', 'sam')).toBe(503); // stopped, and not kept yet
   // Every other address of the site waits as before.
   expect((await service.send('/authority', { method: 'POST' })).status).toBe(503);
-  expect(new Set(asked)).toEqual(new Set(['POST /auth/login']));
+  const ways = async () => Promise.all([['GET', 'callback'], ['POST', 'logout']].map(async ([method, way]) => (await service.send(`/auth/${way}`, { method })).status));
+  expect(await ways()).toEqual([200, 200]);
+  expect(new Set(asked)).toEqual(new Set(['GET /auth/login', 'GET /auth/callback', 'POST /auth/logout']));
+  // Nothing else is served there, whether play is open or not: `session` would give an e-mail to the page.
+  asked.length = 0;
+  volume.store.state.fails = false;
+  for (let i = 0; i < 4; i++) await service.run(AGAIN);
+  for (const isOpen of [false, true]) {
+    if (isOpen) expect([await act('open', 'kay'), await act('open', 'sam')]).toEqual([202, 200]);
+    asked.length = 0;
+    for (const name of ['GET /auth/session', 'GET /auth/%73ession', 'GET /%61uth/session', 'GET //auth/session', 'GET /auth/session/', 'GET /AUTH/session', 'GET /auth', 'GET /auth/%', 'POST /auth/session', 'POST /auth/login', 'POST /auth/step-up', 'GET /auth/logout']) {
+      const [method, path] = name.split(' ');
+      const { status, words } = await service.send(path, { method });
+      expect([name, status, words]).toEqual([name, 404, '']);
+    }
+    expect(asked).toEqual([]);
+    expect(await ways()).toEqual([200, 200]);
+  }
 });
 
 it('counts no first yes that the base does not take, and says that it has failed', async () => {
@@ -811,13 +828,13 @@ it('lets in an adult who is known, at the address of the real module, who can th
 /** The service with a stand-in for the central sign-in, `/auth/login`, and that of the module. */
 async function withAuth(volume: Volume) {
   const service = await begin(volume, '', 'before', [], undefined, { rest: async (request) => (new URL(request.url).pathname === '/auth/login'
-    ? new Response(null, { status: 204, headers: { 'set-cookie': `${service.list.signIn(await request.text())}; Path=/; HttpOnly; SameSite=Strict` } })
+    ? new Response(null, { status: 204, headers: { 'set-cookie': `${service.list.signIn(new URL(request.url).searchParams.get('as')!)}; Path=/; HttpOnly; SameSite=Strict` } })
     : new Response(null, { status: 404 })) });
   [ANN, BOB, CID].forEach((id, at) => service.people.addPerson('adult', [at, 0], undefined, id));
   await service.run(0);
   /** All the way: the sign-in, then the tap. */
   const act = async (how: 'stop' | 'open', name: string) => {
-    const { status, cookies: [cookie] } = await service.send('/auth/login', { method: 'POST', body: name });
+    const { status, cookies: [cookie] } = await service.send(`/auth/login?as=${name}`, {});
     expect(status).toBe(204);
     const answer = await service.send(`/api/games/${how}`, { method: 'POST', cookie });
     return [answer.status, JSON.parse(answer.words)];

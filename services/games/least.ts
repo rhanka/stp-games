@@ -13,11 +13,15 @@ export const ARCHIVE = { own: 1, least: 0 };
 export type Archive = Readonly<typeof ARCHIVE>;
 export const [OLD, UNREAD] = ['this version is too old', 'the oldest version allowed cannot be read'] as const;
 
-export function createLeast({ store, clock, archive, changed, tell }: { store: Store; clock: Clock; archive: Archive; changed(): void; tell(event: `strange name in the bucket: marks/${string}`): void }) {
+const nameOf = (least: number): `marks/least/${string}` => `${LEAST}${String(least).padStart(6, '0')}`;
+
+export function createLeast({ store, clock, archive, changed, tell }: { store: Store; clock: Clock; archive: Archive; changed(): void; tell(event: `strange name in the bucket: marks/${string}` | `the oldest version allowed: marks/least/${string}`): void }) {
+  if (![archive.own, archive.least].every((one) => Number.isInteger(one) && one >= 0 && one <= 999_999) || archive.least > archive.own) throw new Error('An archive that would shut itself out');
   let why: typeof OLD | typeof UNREAD | null = null;
   const look = (names: readonly string[]): number => {
     const all = names.filter((name) => name.startsWith(LEAST) && name !== LEAST).map((name) => NAME.exec(name));
-    const least = Math.max(0, ...all.map((one) => Number(one?.[1] ?? 0)));
+    const least = all.reduce((most, one) => Math.max(most, Number(one?.[1] ?? 0)), 0);
+    if (least > archive.own && why !== OLD) tell(`the oldest version allowed: ${nameOf(least)}`); // the file, for the operator
     why = least > archive.own ? OLD : all.includes(null) ? UNREAD : null;
     changed();
     return least;
@@ -30,7 +34,7 @@ export function createLeast({ store, clock, archive, changed, tell }: { store: S
     /** Before play opens, with the names that the store has. An error of the store is asked again. */
     async read(names: readonly string[]): Promise<void> {
       for (const name of names) if (name.startsWith(LEAST) && name !== LEAST && !NAME.test(name)) tell(`strange name in the bucket: ${shown(name) as typeof LEAST}`); // the one to take away
-      if (archive.least > look(names) && why === null) await inTime(clock, store.put(`${LEAST}${String(archive.least).padStart(6, '0')}`, new Uint8Array()));
+      if (archive.least > look(names) && why === null) await inTime(clock, store.put(nameOf(archive.least), new Uint8Array()));
     },
   };
 }

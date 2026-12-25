@@ -79,6 +79,9 @@ After **any** return of this volume to an older state: see « The volume comes b
 | `a stop is not kept`, `a stop is kept` | a person has stopped play, and the base or the bucket has not taken it yet. The second line comes once both have it |
 | `stopped` | an ordinary stop is over |
 | `request failed` | an answer was `503`: the base or the accounts have failed |
+| `the bucket does not list yet what it has taken` | the list of the bucket lacks a file that this start has just put there. It is not believed: play stays closed, and the list is asked again every five seconds. More than a few minutes: look at the bucket |
+| `files in marks/listed/: …` | the bucket has more than a thousand empty files there, one for each start. Nothing is wrong; the operator can take away those that are older than a day, with their own key |
+| `the oldest version allowed: marks/least/…` | the file that keeps this archive from playing: see « The oldest version allowed » |
 | `copy failed` | the bucket has not taken a mark or a copy, or has not given its list. More than a few minutes in a row: look at the bucket and its key |
 | `every yes withdrawn` | every agreement has to be given again, and every device opened again |
 | `base refused` | no start: see « The bucket » |
@@ -104,7 +107,7 @@ the site has to, on the day when these pages open. Not verified on such a device
 | Prefix | What is there | Expires |
 | --- | --- | --- |
 | `copies/` | `copies/<13 digits>.sqlite`: the whole base. At each start, two seconds after a change, one minute apart at least, and at least once a day | yes, before seven days. Versions of the files too, if the bucket keeps any |
-| `marks/` | `marks/living`, the mark of the last change, and `marks/last-copy`, which says that the last stop was an ordinary one; `marks/start`, a name drawn at each start; `marks/play/`, an empty file for each stop and each opening, whose highest number says how it is; `marks/least/`, the same for the oldest version allowed. No person in them | **never** |
+| `marks/` | `marks/living`, the mark of the last change, and `marks/last-copy`, which says that the last stop was an ordinary one; `marks/start`, a name drawn at each start; `marks/play/`, an empty file for each stop and each opening, whose highest number says how it is; `marks/least/`, the same for the oldest version allowed; `marks/listed/`, an empty file for each start, which its list must have before play opens. No person in them | **never** |
 | `marks/erased/` | an empty file for each person who was erased. Its name is an id that was drawn: it says nothing of anyone | **never** |
 
 The program deletes nothing in the bucket. It needs no copy to start while its base is there. Without a base it takes the last copy; without either, it starts empty.
@@ -129,7 +132,7 @@ One exception: the made-up people have tables of their own, and the real account
 6. `POST /api/games/open`, ten minutes apart at most, by two different people who are both on the list at that moment. Whoever closed may be one of them. The first yes is in memory alone: a new stop, or a start of the program, forgets it.
 7. Then `open` is written in the bucket first, and in the base last, in one go with its trace. Whatever fails or is cut in between, play stays closed. An opening that the bucket has not confirmed is none, and can still arrive: the service first puts a `closed` of a higher number, confirmed, before it takes another yes (`503` until then).
 8. Each act leaves a line in the base for a year (`GAMES_TRACE_DAYS`), then the service erases it by itself: the id, the time, the act, and a reason of a closed list (`trial`, `fault`, `safety`, `attack`, `maintenance`, `mistake`, `repaired`, `unsaid`). Nothing of it in the journal or in `marks/`, which name nobody.
-9. While play is stopped, a no, an erasure and the end of a device pass. So does the sign-in of cluster-mesh, `/auth/…`: without it nobody could open. **A hypothesis, not confirmed**: that no route under `/auth/` writes in our base. **A limit until then**: whatever is under this prefix passes, with any method. The names of the routes are awaited, and will take the place of the whole prefix. Every other write waits, but for one: an adult who has an account already signs in, to refuse or to erase, and reads that play at a distance is closed. Only once the stop is written, the erased are erased again, and no no waits: until then, and while the bucket is silent, `POST /api/games/v1/session` is `503` for everybody, or an erased person could come in. It works again by itself. Whoever has no account, was erased, or is a child reads one same answer (`404`), and nobody is made. It opens no round and gives no agreement. The base has a line of it, which leaves with the person when they are erased.
+9. While play is stopped, a no, an erasure and the end of a device pass. So does the sign-in of cluster-mesh, without which nobody could open: a new sign-in is `GET /auth/login`, then `GET /auth/callback`, and `POST /auth/logout` leaves. See « What is served under `/auth` ». Every other write waits, but for one: an adult who has an account already signs in, to refuse or to erase, and reads that play at a distance is closed. Only once the stop is written, the erased are erased again, and no no waits: until then, and while the bucket is silent, `POST /api/games/v1/session` is `503` for everybody, or an erased person could come in. It works again by itself. Whoever has no account, was erased, or is a child reads one same answer (`404`), and nobody is made. It opens no round and gives no agreement. The base has a line of it, which leaves with the person when they are erased.
 10. `GET /api/games/stop` gives whoever has just signed in their own id, to send to the operator who writes the list. To a person of the list it also says whether play is closed (`stopped`) and why (`cause`, the words of the journal), whatever closes it; whether a stop is kept, whether a first yes waits, and the last acts, as « you » or somebody else. Nobody reads the id of another person here, or whether the list has them, and no cache or journal keeps the answer. The device of a child, or of an adult who has not just signed in, reads nothing (`401`).
 
 **While the bucket is silent**, both gestures are still within reach: they need the central sign-in and the list alone. A stop closes play at once and answers `503`, not kept yet. An opening is refused (`503`, `kept: false`), since the bucket cannot confirm its mark; once it answers, two people open, without a new start.
@@ -159,6 +162,8 @@ An older state of the volume that is put back **by hand** can hide such a stop a
 
 **Unknown: whether the bucket of OVH lists at once a file that it has just confirmed.** All this rests on its list, at each start. Not measured. To measure it on the bucket of the trial, before the first real family, with the key of the service: put an empty file under a new name of
 `marks/measure/`, ask the list of this prefix as soon as the put has answered, a thousand times, from the pod; then the same with two calls at once, and with more than 1000 names. One name missing once: say so before anything opens, since a start right after a stop could then miss it.
+**What each start asks meanwhile**: it puts a new empty file in `marks/listed/`, then reads the list, and believes it only if this file is there; otherwise it asks again, and opens by itself once the bucket lists it. This proves that the list is not from before this start. **It does not prove that the list is whole**: a bucket that lists the last file and
+lacks an older one is not seen. An erasure is not looked for in the next list either: only the next start reads one, and the base has then forgotten the id.
 
 **An archive from before this one does not know the mark, and opens play again**: see « The oldest version allowed ». A service that does not answer cannot be stopped this way: k8s stops it. So does it when the sign-in server is away.
 A copy of the base that was made while play was stopped comes back closed, even if play has been open since: two people open it.
@@ -171,13 +176,21 @@ In the trial, with the cookie of `Sign in as kay`, less than a minute old:
 curl -X POST -H 'Origin: <GAMES_ORIGIN>' -H 'Cookie: games-just-here=<…>' -d '{"why":"trial"}' <GAMES_ORIGIN>/api/games/stop
 ```
 
+## What is served under `/auth`
+
+Of the six routes of `site-login` (auth-hono 0.19.3), three are served, whether play is open or not: `GET /auth/login`, `GET /auth/callback` and `POST /auth/logout`. Any other address there answers `404`: `GET /auth/session`, which would give an e-mail to the page, `GET /auth/logout`, and
+`POST /auth/step-up`, which nothing here needs. The sign-in that is less than a minute old, for a stop or an opening, is the first two: `site-login` asks the server for a new one each time (`prompt: 'login'`).
+**None of the six writes in the base of the games.** Sentropic has run them with this service, the real `site-login`, the accounts of cluster-mesh and a stand-in for the sign-in server, and has compared the base before and after each call, with play open and stopped. `POST /api/games/v1/session` alone writes, in one go that is undone if a part of it fails.
+**Not tried by anybody**: the real sign-in server, with real Google accounts. **Not plugged yet**: on line, these three addresses answer `404` too.
+
 ## The oldest version allowed
 
 An archive from before a rule of safety does not follow it. The files of `marks/least/` in the bucket are numbers, and the highest one is the lowest archive that may run; and each archive has its own number (`services/games/least.ts`). It is read before the base is
-touched: an archive with a lower number says `this version is too old`, changes nothing, and ends with the code 1. If the bucket answers only later, play stays closed (`play closed: this version is too old`).
+touched: an archive with a lower number names this file (`the oldest version allowed: marks/least/…`), says `this version is too old`, changes nothing, and ends with the code 1.
+If the bucket is silent at that moment, the archive cannot know it yet. It starts closed and, as every start that the bucket does not confirm, **withdraws every yes and every device**: the people stay. Once the bucket answers, play stays closed (`play closed: this version is too old`).
 
 - The number only goes up: nothing is written over or taken away, and a write that a slow bucket takes long after changes nothing. The service writes it when an archive asks for more: first on the day of the opening to the families, then with each version that changes a rule of safety, never with every version.
-- A name there that is no number: `play closed: the oldest version allowed cannot be read`. The rest goes on. The operator takes away the name that the journal gives, with their own key. They are also the only one who can lower the number, by taking the highest file away.
+- A name there that is no number: `play closed: the oldest version allowed cannot be read`. The rest goes on. The operator takes away the name that the journal gives, with their own key. They are also the only one who can lower the number: see « To go back ».
 - An archive from before this chapter does not read it. So the very first archive with the real accounts has it, and its tables have a number that the older ones refuse.
 - **Two archives that have it exist before the opening**: the one that opens, and one to come back to. The way back between them is in `docs/WAY_BACK.md`.
 
@@ -229,7 +242,7 @@ made-up people and its copies in any case (`base refused`), even with a new word
 1. Stop the service of the trial and wait for its end: the first two commands of « The volume comes back from an older state ».
 2. A new, empty volume on `/data`, a new, empty bucket, and a key for this bucket alone. The key of the trial is withdrawn.
 3. Put the archive with the real accounts in place, with its own command and settings, after a look at its SHA-256. `GAMES_STOP_LIST` has the one word `nobody`.
-4. Start. The journal says `started`, then `play closed: nobody can stop it`, without `every yes withdrawn` and without `base refused`, and `/healthz` answers `200`. There is nobody and no agreement.
+4. Start. The journal says `the list of GAMES_STOP_LIST has nobody`, then `started`, then `play closed: nobody can stop it`, without `every yes withdrawn` and without `base refused`, and `/healthz` answers `200`. There is nobody and no agreement.
 5. Two people at least sign in, read their id, and send it to the operator, who checks each person by voice or by another way, then writes the list. The journal says `play open` at the next question, or at the next start.
 
 If step 4 says one of the two other lines, something of before was still there: stop, and look at which volume and which bucket the service has.
@@ -288,6 +301,9 @@ These commands were not tried yet: Monday 28 December.
 
 **Never go back to an older archive on the same base once a newer one has changed its tables**: the older one refuses it, on purpose (`base refused`). Copies from before that change are the only way, and
 they give back older people without the last ones.
+
+**An archive that is older than `marks/least/` allows does not start**: `the oldest version allowed: marks/least/…`, then `this version is too old`, and the code 1. Neither the base nor a copy has a part in it. The way back is then the archive kept for that, whose number is high enough: `docs/WAY_BACK.md`.
+The operator can take the highest file of `marks/least/` away, with their own key and never with that of the service: the older archive then starts. **This is allowed only while no real family has been in**, or once stp-games and Sentropic have both written that the older archive follows every rule of safety since. In doubt, stay closed and correct forward. The next start of the newer archive puts the file back.
 
 Rule: a way back withdraws every yes and every device. The people stay; the adults sign in and agree again.
 

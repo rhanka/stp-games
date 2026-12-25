@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Store } from '../copies';
 
-const FOLDERS = ['copies', 'marks', 'marks/erased', 'marks/play', 'marks/least'];
+const FOLDERS = ['copies', 'marks', 'marks/erased', 'marks/play', 'marks/least', 'marks/listed'];
 
 export function folderStore(folder: string): Store {
   for (const one of FOLDERS) mkdirSync(join(folder, one), { recursive: true, mode: 0o700 });

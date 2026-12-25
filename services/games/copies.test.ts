@@ -916,7 +916,7 @@ it('stops nobody when a copy fails, and tries again', async () => {
   expect(failed).toHaveBeenCalled();
   expect(people.agreement(ann, bob)).toBeDefined();
   store.state.fails = false;
-  await run(PACE);
+  for (let ms = 0; ms < PACE; ms += AGAIN) await run(AGAIN); // in one go, the answers of the store would all come too late
   expect(copiesIn(store).length).toBe(1);
 });
 

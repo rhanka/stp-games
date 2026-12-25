@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it } from 'vitest';
 import { STARTED } from './app';
-import { AGAIN } from './copies';
+import { AGAIN, STALE } from './copies';
 import { ARCHIVE, OLD } from './least';
 import { BaseRefused } from './start';
 import { ANN, begin, BOB, ends, newVolume, type Volume } from './trial/program';
@@ -38,18 +38,85 @@ it('refuses an archive that is too old in one line, before its base is touched',
   const before = look();
   const told: string[] = [];
   await expect(run(volume, 2, 1, told)).rejects.toThrow(BaseRefused);
-  expect([told, look()]).toEqual([[OLD], before]);
+  expect([told, look()]).toEqual([['the oldest version allowed: marks/least/000003', OLD], before]);
   const next = await run(volume, 3, 3); // the way back between two archives that both know it
   await next.run(0);
   expect(next.told).toEqual([STARTED, 'play open']);
+  await next.stop();
+  // A number that nobody here has written, however high: the journal names the file to take away.
+  put(volume, '999999');
+  told.length = 0;
+  await expect(run(volume, 3, 3, told)).rejects.toThrow(BaseRefused);
+  expect(told).toEqual(['the oldest version allowed: marks/least/999999', OLD]);
+  volume.store.held.delete('marks/least/999999');
+  await (await run(volume, 3, 3)).stop();
+});
+
+it('starts with no number that would shut it out, or that no file can have', async () => {
+  for (const [own, asks] of [[1, 2], [1, -1], [1_000_000, 1_000_000], [2, 1.5], [NaN, 0]]) await expect(run(newVolume(), own, asks)).rejects.toThrow('shut itself out');
+});
+
+it('believes no list that lacks what the bucket has just taken, and opens by itself once it has it', async () => {
+  const volume = newVolume();
+  const first = await run(volume, 3, 3);
+  for (const [id, at] of [[ANN, 0], [BOB, 1]] as const) first.people.addPerson('adult', [at, 0], undefined, id);
+  await first.stop();
+  put(volume, '000004');
+  volume.store.held.set(`marks/erased/${BOB}`, new Uint8Array());
+  const { list } = volume.store;
+  const known = new Set((await list()).filter((name) => !name.endsWith('/000004') && !name.endsWith(BOB)));
+  volume.store.list = async () => (await list()).filter((name) => known.has(name)); // well formed, and late
+  for (const own of [4, 3]) {
+    const service = await run(volume, own, 3);
+    for (let i = 0; i < 3; i++) await service.run(AGAIN);
+    expect([service.told.includes(STALE), service.told.includes('play open'), service.people.has(BOB)]).toEqual([true, false, true]);
+    if (own === 4) {
+      await service.stop();
+      continue;
+    }
+    volume.store.list = list;
+    await service.run(AGAIN);
+    expect([service.told.slice(-2), service.people.has(BOB)]).toEqual([['the oldest version allowed: marks/least/000004', `play closed: ${OLD}`], false]);
+    await service.stop();
+  }
+  volume.store.list = async () => (await list()).filter((name) => known.has(name));
+  const last = await run(volume, 4, 3);
+  await last.run(AGAIN);
+  expect(last.told).not.toContain('play open');
+  volume.store.list = list;
+  await last.run(AGAIN);
+  const { length } = last.told;
+  expect([last.told.at(-1), last.people.has(BOB)]).toEqual(['play open', false]);
+  await last.run(AGAIN);
+  expect(last.told.length).toBe(length);
+  expect([...volume.store.held.keys()].filter((name) => name.startsWith('marks/listed/')).length).toBe(4); // one for each start, however often it is asked
+});
+
+it('says how many starts the bucket has, above a thousand', async () => {
+  const volume = newVolume();
+  for (let i = 0; i < 999; i++) volume.store.held.set(`marks/listed/${i}`, new Uint8Array());
+  const first = await run(volume, 1, 0);
+  await first.run(0);
+  expect(first.told).toEqual([STARTED, 'play open']);
+  await first.stop();
+  const next = await run(volume, 1, 0);
+  await next.run(0);
+  expect(next.told).toEqual(['files in marks/listed/: 1001', STARTED, 'play open']);
 });
 
 it('opens play to nobody when the bucket was silent at the start and says it later', async () => {
   const volume = newVolume();
-  await (await run(volume, 3, 3)).stop();
+  const first = await run(volume, 3, 3);
+  for (const [id, at] of [[ANN, 0], [BOB, 1]] as const) first.people.addPerson('adult', [at, 0], undefined, id);
+  first.people.ask(ANN, BOB);
+  first.people.say(BOB, first.people.asked(BOB)[0].request, BOB, true);
+  await first.run(0);
+  expect(first.mayPlay()).toBe(true);
+  await first.stop();
   volume.store.state.silent = true;
   const service = await run(volume, 2, 0);
-  for (const [id, at] of [[ANN, 0], [BOB, 1]] as const) service.people.addPerson('adult', [at, 0], undefined, id);
+  // It cannot know yet that it is too old. All that it changes in the base is to take away: the people stay, every yes is gone.
+  expect([service.people.has(ANN), service.people.has(BOB), service.people.agreement(ANN, BOB), service.told.includes('every yes withdrawn')]).toEqual([true, true, undefined, true]);
   volume.store.state.silent = false;
   for (let i = 0; i < 5; i++) await service.run(AGAIN);
   expect([service.mayPlay(), service.told.at(-1), service.told.includes('play open'), least(volume)]).toEqual([false, `play closed: ${OLD}`, false, '000003']);

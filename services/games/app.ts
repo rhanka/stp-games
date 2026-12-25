@@ -4,6 +4,7 @@ import type { RoomCode } from '../../src/core/net/contract';
 import { type Clock, pageClock } from '../../src/core/net/wire';
 import type { Accounts } from './accounts';
 import { OLD, UNREAD } from './least';
+import { STALE } from './copies';
 import { createCount, createPace, LIMITS } from './limits';
 import { createService } from '../../src/core/net/service';
 import { createRefusals } from './refusals';
@@ -22,13 +23,27 @@ const LEAVE = 'POST /api/games/play/leave';
 const NO = new Set([...['connections/refuse', 'connections/cancel', 'devices/detach', 'session/end'].map(accountsCall), LEAVE]);
 const ERASE = accountsCall('people/erase');
 /** Of a few people alone: see stops.ts. */
+/**
+ * What the sign-in of cluster-mesh serves here: a new sign-in is the first two. None of them writes in the base of the games. Any other address under /auth is nobody's: `GET /auth/session`
+ * would give an e-mail to the page.
+ */
+const [LOGOUT, ...LOGIN] = ['POST /auth/logout', 'GET /auth/login', 'GET /auth/callback'];
+/** As the router of that sign-in would read this address. */
+const isUnderAuth = (pathname: string): boolean => {
+  try {
+    return /^\/+auth(\/|$)/i.test(decodeURIComponent(pathname));
+  } catch {
+    return true; // nobody can read it
+  }
+};
+
 const [STOP, OPEN, STATE] = ['POST /api/games/stop', 'POST /api/games/open', 'GET /api/games/stop'];
 /**
  * All that is taken while the store is late, each by its method and its whole name. Every other write waits, a route that is added later too: it passes once somebody has read it and
  * named it here.
  */
 const ALWAYS: ReadonlySet<string> = new Set([
-  ...NO, ERASE, STOP, OPEN,
+  ...NO, ERASE, STOP, OPEN, LOGOUT,
   accountsCall('connections/digits'), // six digits to read aloud: no yes is written
   'POST /api/games/play', 'POST /api/games/play/renew', // they write nothing, and give nothing without an agreement in force
 ]);
@@ -49,7 +64,6 @@ async function isNo(request: Request, name: string): Promise<boolean> {
 async function hasToWait(request: Request, name: string): Promise<boolean> {
   if (request.method === 'GET' || request.method === 'HEAD' || ALWAYS.has(name)) return false;
   if (await isNo(request, name)) return false;
-  if (new URL(request.url).pathname.startsWith('/auth/')) return false; // the sign-in of cluster-mesh: whoever stops or opens play needs it. That it writes nothing in our base is not confirmed: its routes will be named here
   if (name !== 'POST /trial') return true;
   const said = new URLSearchParams(await request.clone().text());
   return !(said.has('secret') || said.has('here')) || said.has('as') || said.has('yes'); // the secret and the sign-in of the stop list write nothing, to open a device does
@@ -67,7 +81,7 @@ const LACKS = 'the bucket lacks the last changes';
 type Cause = typeof LACKS | typeof OLD | typeof UNREAD | 'a no is not written' | 'stopped by a person' | 'the volume was lost, two people of GAMES_STOP_LIST have to open it' | 'nobody can stop it';
 
 /** All that a journal can hold: these words, and nothing of a person, an address, a room or a ticket. */
-export type Event = typeof STARTED | 'play open' | `play closed: ${Cause}` | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn' | 'a stop is not kept' | 'a stop is kept' | 'base refused' | typeof OLD | 'the list of GAMES_STOP_LIST has nobody' | 'a no is not kept' | 'too many noes' | 'strange name in the bucket' | `strange name in the bucket: marks/${string}`;
+export type Event = typeof STARTED | 'play open' | `play closed: ${Cause}` | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn' | 'a stop is not kept' | 'a stop is kept' | 'base refused' | typeof OLD | 'the list of GAMES_STOP_LIST has nobody' | 'a no is not kept' | typeof STALE | `files in marks/listed/: ${number}` | `the oldest version allowed: marks/least/${string}` | 'too many noes' | 'strange name in the bucket' | `strange name in the bucket: marks/${string}`;
 
 export interface AppInit {
   accounts: Accounts;
@@ -147,6 +161,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
     }
     const isOurs = incoming.headers.origin === origin;
     const name = `${request.method} ${pathname}`;
+    if (isUnderAuth(pathname) && name !== LOGOUT && !LOGIN.includes(name)) return new Response(null, { status: 404 });
     const no = await isNo(request, name);
     const say = (status: number, words: string) => new Response(words, { status, headers: { 'content-type': 'text/html; charset=utf-8' } });
     const may = name === ERASE ? mayErase : no ? mayRefuse : mayWrite;
@@ -280,5 +295,6 @@ function requestOf(incoming: IncomingMessage, origin: string, body: Buffer): Req
   const method = incoming.method ?? 'GET';
   const headers = new Headers();
   for (const name of ['cookie', 'content-type', 'origin']) if (typeof incoming.headers[name] === 'string') headers.set(name, incoming.headers[name]);
-  return new Request(new URL(incoming.url ?? '/', origin), { method, headers, ...(body.length > 0 && method !== 'GET' && method !== 'HEAD' && { body: new Uint8Array(body) }) });
+  return new Request(new URL((incoming.url ?? '/').replace(/^\/+/, '/'), origin), // two of them would begin the name of another host
+    { method, headers, ...(body.length > 0 && method !== 'GET' && method !== 'HEAD' && { body: new Uint8Array(body) }) });
 }

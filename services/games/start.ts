@@ -7,7 +7,7 @@ import type { RoomCode } from '../../src/core/net/contract';
 import { pageClock } from '../../src/core/net/wire';
 import type { Accounts, SignIns } from './accounts';
 import { type AppInit, createApp } from './app';
-import { createCopies, isStoppedBeside, noteStoppedBeside, NoStore, NoWrite, openBase, type Store, type Tables } from './copies';
+import { createCopies, isStoppedBeside, noteStoppedBeside, NoStore, NoWrite, openBase, STALE, type Store, type Tables } from './copies';
 import { type Archive, ARCHIVE, createLeast, OLD } from './least';
 import { closeLost, createStops, forgetIn, type StopList, type Stops, TRACE } from './stops';
 
@@ -68,7 +68,7 @@ export async function start({ file, wayBack, store, accountsOn, withdrawAll, era
   }, eraseAgain(of, ids) {
     eraseAgain(of, ids);
     forgetIn(of, ids);
-  }, failed: () => tell('copy failed'), strange: () => tell('strange name in the bucket'), inTime: () => sayPlay(), late() {
+  }, failed: () => tell('copy failed'), stale: () => tell(STALE), many: (count) => tell(`files in marks/listed/: ${count}`), strange: () => tell('strange name in the bucket'), inTime: () => sayPlay(), late() {
     looks();
     sayPlay();
   } });
