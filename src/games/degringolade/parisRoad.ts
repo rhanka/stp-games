@@ -13,6 +13,7 @@ export const PARIS_ROAD: Circuit = {
   boxes: [0.06, 0.36, 0.59, 0.835],
   // Before each hard bend, from its outside to its inside: the line that a good slide takes.
   nuts: [[0.095, -0.5, -0.5], [0.143, 0.7, -0.6], [0.3, 0.7, -0.6], [0.38, -0.7, 0.6], [0.443, -0.6, 0.6], [0.51, 0.5, -0.5], [0.642, 0.7, -0.6], [0.704, 0.7, -0.6], [0.785, 0.6, -0.5], [0.94, 0.5, 0.5]],
+  rivals: -0.006,
   danger: 0.555,
   lessons: { route: 0.93, virage: 0.148, cube: 0.555 },
 };
