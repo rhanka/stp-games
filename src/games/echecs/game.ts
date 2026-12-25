@@ -9,6 +9,7 @@ import {
   LESSON_BUTTONS, PROMOTION_PANEL, TAKE_BACK_BUTTON,
   inside, promotionAt, squareAt,
 } from './layout';
+import { readRound, writeRound } from './kept';
 import {
   BLACK, KING, PROMOTIONS, ROOK, WHITE, Match, castlingRook, isCastle, moveTo, squareFrom,
   type Move, type PlayedMove, type Side,
@@ -58,6 +59,8 @@ export class ChessGame implements GameInstance, Scene {
   readonly score = signal<number | null>(null);
   readonly outcome = signal<Outcome | null>(null);
   readonly turn = signal<0 | 1>(0);
+  /** The round so far, from its first move on: kept.ts. A lesson has its own store. */
+  readonly saves = signal('');
   readonly tokens: Skin['tokens'];
   readonly robot: 0 | 1 | undefined;
 
@@ -105,6 +108,9 @@ export class ChessGame implements GameInstance, Scene {
     else if (mode === 'duo') this.human = null;
     else if (camp === 'hasard') this.human = ctx.random() < 0.5 ? WHITE : BLACK;
     else this.human = camp === 'noirs' ? BLACK : WHITE;
+    // Before anything looks at the position.
+    const kept = ctx.prepared && mode !== 'apprendre' ? readRound(this.match, ctx.prepared, mode === 'duo') : undefined;
+    if (kept !== undefined) this.human = kept;
     this.robot = this.human === null ? undefined : this.human === WHITE ? 1 : 0;
     this.turnsBoard = this.human === null && plateau === 'tourne';
     this.bottom = this.human ?? (this.turnsBoard ? this.match.turn : WHITE);
@@ -137,6 +143,8 @@ export class ChessGame implements GameInstance, Scene {
       this.chapter = signal(this.school.chapter);
     }
     this.announce();
+    // What cannot be read stays on the device until the first move of the new round.
+    if (ctx.prepared && kept === undefined) this.status.value = texts.damaged;
     this.startThinking();
   }
 
@@ -591,6 +599,7 @@ export class ChessGame implements GameInstance, Scene {
       this.status.value = this.school.spoken;
       return;
     }
+    if (match.history.length || this.saves.peek()) this.saves.value = writeRound(match, human);
     this.status.value = match.ending ? describeEnding(match.ending, match.turn, human) : describeTurn(match, human, tookBack);
   }
 
