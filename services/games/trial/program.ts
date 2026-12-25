@@ -5,6 +5,8 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSimulator } from '../../../src/core/net/simulator';
+import type { Accounts } from '../accounts';
+import type { createSignIn } from '../fresh';
 import { start, type StartInit } from '../start';
 import { erase, erasing } from './erasing';
 import { createList, LIST } from './list';
@@ -25,7 +27,7 @@ export function newVolume(): Volume {
   return { file: join(folder, 'games.sqlite'), store: memoryStore() };
 }
 
-export async function begin({ file, store }: Volume, wayBack = '', calls: Calls = 'before', told: string[] = [], listed: () => readonly string[] = LIST.listed, more: Partial<StartInit> = {}) {
+export async function begin({ file, store }: Volume, wayBack = '', calls: Calls = 'before', told: string[] = [], listed: () => readonly string[] = LIST.listed, more: Partial<StartInit> = {}, door?: ReturnType<typeof createSignIn>) {
   const { clock: ours, run: turn } = createSimulator({ codes: {} });
   /** Milliseconds: how far the clock of this machine was moved by hand. */
   const moved = { by: 0 };
@@ -41,12 +43,17 @@ export async function begin({ file, store }: Volume, wayBack = '', calls: Calls 
     ...erasing, ...more, list, listed, trial: true, origin: ORIGIN, port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', file, store, clock, wayBack, tell: (event) => told.push(event),
     accountsOn(base, changed, signIns) {
       people = createPeople(base, changed, Date.now, signIns);
-      return { ...people, router: { async fetch(request) {
+      const router: Accounts['router'] = { async fetch(request) {
         if (request.url.endsWith('/session')) { // as in the module: whoever is not known gets a new account
-          const { as } = await request.json();
+          const as = door ? await door.signedIn(request) : (await request.json()).as;
+          if (!as) return new Response(null, { status: 401 });
           if (!signIns.onlyKnown() && !people.has(as)) people.addPerson('adult', [5, 5], undefined, as);
           const cookie = people.signIn(as);
           return cookie ? new Response(null, { status: 204, headers: { 'set-cookie': cookie } }) : new Response(null, { status: 404 });
+        }
+        if (door && request.url.endsWith('/session/end')) {
+          people.detach(request.headers.get('cookie')!);
+          return new Response(null, { status: 204 });
         }
         if (!request.url.endsWith('/people/erase')) return people.router.fetch(request);
         try {
@@ -57,7 +64,8 @@ export async function begin({ file, store }: Volume, wayBack = '', calls: Calls 
         if (calls === 'before') changed();
         if (calls === 'after') setTimeout(changed, 20);
         return new Response(null, { status: 204 });
-      } } };
+      } };
+      return { ...people, router: door ? door.over(router) : router };
     },
   });
   if (store.state.silent) {

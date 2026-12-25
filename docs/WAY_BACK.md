@@ -28,7 +28,7 @@ To correct forward is to publish a new version. It is the rule for the service. 
 
 **One person of the list is enough**, from a phone. Nobody of k8s has to be there.
 
-1. Sign in on the page that stops play, then tap once within the minute. There is no page yet: until then, the call is in `docs/SERVICE_GAMES.md`, « One person stops play, two open it again ».
+1. Sign in with Google on the page that stops play, then tap once within the minute. It is always a new sign-in: the one that served to come in and play has ended there. There is no page yet: until then, the call is in `docs/SERVICE_GAMES.md`, « One person stops play, two open it again ».
 2. Read the answer.
    - `"kept":true`: it is done, and it holds after a start of the service. The open rounds have ended, and nobody comes in. Go to step 5.
    - `"kept":false`, with the answer `503`: closed, and not written everywhere yet. The service tries again by itself. Look again a minute later. **Nobody starts the service again before it says `true`.**
