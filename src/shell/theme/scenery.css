@@ -139,7 +139,8 @@ body:has(.page) {
   min-width: 0;
   max-width: 100%;
   padding-inline: .5rem;
-  overflow-wrap: anywhere; /* with the text of the browser at twice its size, the words take two lines */
+  font-size: min(1.0625rem, 8vw); /* with a text twice as large, the longest word keeps to one line at 320 px */
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 
@@ -150,8 +151,31 @@ body:has(.page) {
   border-radius: var(--st-semantic-game-radius-piece, .5rem);
 }
 
+/* One line. When a larger text leaves the title less than 6rem, it goes under the picture. */
 .g-last {
+  display: flex;
+  flex-wrap: wrap;
   transition: none;
+}
+
+.g-last > * {
+  flex: none;
+}
+
+.g-last > span:not([class]) {
+  flex: 1 1 6rem;
+  min-width: 0;
+}
+
+/* The name of a shelf keeps its longest word whole: what stands at its right goes under it when both have no room, with a larger text. */
+.g-niche > .g-head {
+  flex-wrap: wrap;
+}
+
+.g-niche > .g-head > .g-heading {
+  flex: 1 1 0;
+  min-width: min-content;
+  font-size: min(1.5625rem, 12vw);
 }
 
 .g-go {

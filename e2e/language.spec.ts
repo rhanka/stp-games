@@ -71,18 +71,24 @@ for (const locale of ['fr-FR', 'en-US']) {
       }
     });
 
-    test('does not scroll sideways with a text twice as large', async ({ page }) => {
-      await page.goto('./');
-      await expect(page.locator('.g-to-come')).toHaveCount(0);
-      await page.evaluate(() => document.fonts.ready.then(() => {}));
-      await page.locator('html').evaluate((html) => html.style.setProperty('font-size', '32px'));
-      await expect(page.locator('.g-quick .g-chip')).toHaveCount(2);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-      for (const button of await page.locator('.g-quick .g-chip').all()) {
-        const { x, width, height } = (await button.boundingBox())!;
-        expect(x).toBeGreaterThanOrEqual(0);
-        expect(x + width).toBeLessThanOrEqual(360);
-        expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+    test('does not scroll sideways with a text twice as large, before and after a first game', async ({ page }) => {
+      for (const hasPlayed of [false, true]) {
+        await page.goto(hasPlayed ? './?again' : './');
+        await expect(page.locator('.g-to-come')).toHaveCount(0);
+        await expect(page.locator('.g-last')).toHaveCount(hasPlayed ? 1 : 0);
+        await page.evaluate(() => document.fonts.ready.then(() => {}));
+        await page.locator('html').evaluate((html) => html.style.setProperty('font-size', '32px'));
+        for (const width of [360, 320]) {
+          await page.setViewportSize({ width, height: 640 });
+          expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width} px`).toBeLessThanOrEqual(width);
+          for (const place of await page.locator('.g-quick .g-chip, .g-last, .g-last strong').all()) {
+            const { x, width: wide, height } = (await place.boundingBox())!;
+            expect(x).toBeGreaterThanOrEqual(0);
+            expect(x + wide).toBeLessThanOrEqual(width);
+            expect(Math.min(wide, height)).toBeGreaterThanOrEqual(44);
+          }
+        }
+        await page.evaluate(() => localStorage.setItem('stp-games.catalogue', JSON.stringify({ version: 1, pinned: [], sort: 'name', played: { serpent: 1 } })));
       }
     });
   });
