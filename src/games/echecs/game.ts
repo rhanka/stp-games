@@ -110,7 +110,7 @@ export class ChessGame implements GameInstance, Scene {
     else this.human = camp === 'noirs' ? BLACK : WHITE;
     // Before anything looks at the position.
     const kept = ctx.prepared && mode !== 'apprendre' ? readRound(this.match, ctx.prepared, mode === 'duo') : undefined;
-    if (kept !== undefined) this.human = kept;
+    if (kept !== undefined && kept !== 'other') this.human = kept;
     this.robot = this.human === null ? undefined : this.human === WHITE ? 1 : 0;
     this.turnsBoard = this.human === null && plateau === 'tourne';
     this.bottom = this.human ?? (this.turnsBoard ? this.match.turn : WHITE);
@@ -144,7 +144,7 @@ export class ChessGame implements GameInstance, Scene {
     }
     this.announce();
     // What cannot be read stays on the device until the first move of the new round.
-    if (ctx.prepared && kept === undefined) this.status.value = texts.damaged;
+    if (ctx.prepared && mode !== 'apprendre' && kept === undefined) this.status.value = texts.damaged;
     this.startThinking();
   }
 

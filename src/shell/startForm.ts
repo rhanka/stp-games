@@ -9,6 +9,16 @@ import { views } from './viewStore';
 /** The looks that the player chose for each game, in memory only: they last for the visit. */
 const looks = new Map<string, Readonly<Record<string, string>>>();
 
+/** 3D that fails on the page of a game counts as a choice of 2D for that game: the next visit does not try it again, until the player chooses 3D. */
+export function followFailure(meta: GameMeta): (() => void) | undefined {
+  if (!meta.options?.some(({ id }) => id === 'vue')) return undefined;
+  let had = failed3D.peek();
+  return failed3D.subscribe((has) => {
+    if (has && !had) views.choose(meta.id, '2d');
+    had = has;
+  });
+}
+
 /** The options shown before a round, with the view last chosen for this game on this device. The view is 2D once 3D has failed on this device, until the player chooses 3D again. `age`: the band chosen for the visit, whose looks come first, until the player chooses one. `kept`: the options of the kept round, whose look is the one shown. */
 export function createStartForm(meta: GameMeta, age?: Age, kept?: Readonly<Record<string, string>>) {
   /** The looks chosen on this page: the player sees the kept round while choosing. */

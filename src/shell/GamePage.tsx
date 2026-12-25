@@ -32,7 +32,7 @@ import { hearsVoice, settings as soundSettings } from './sound/settings';
 import { sound } from './sound/sound';
 import { SoundChoice } from './sound/SoundControls';
 import type { Voice } from '../voice/voice';
-import { createStartForm } from './startForm';
+import { createStartForm, followFailure } from './startForm';
 import { levelRank, planStart } from './startPlan';
 import { Chips, LevelChoice, StartScene } from './StartScene';
 import { texts } from './startTexts';
@@ -57,6 +57,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const options = form.options.value;
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
+  useEffect(() => followFailure(meta), [meta]);
   useEffect(() => (isHeardIn(meta) ? followRound(session, (game) => worldOf(meta, game.place), sound) : undefined), [session, meta]);
   useEffect(() => followPage(sound), []);
   useEffect(() => followSaved(session, meta.id, saved), [session, meta]);

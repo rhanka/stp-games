@@ -89,7 +89,7 @@ it('leaves the pawn where it was when the piece was not chosen yet, and keeps th
 });
 
 it('starts anew and says so with a text that it cannot read, and touches nothing on the device before the first move', () => {
-  const wrong = ['2/-/e2e4', '1/-/e2e5', '1/-/e2e4 e7e5 e1g1', '1/w/e2e4', '1/x/e2e4', 'e2e4', '1/-/e2e4\ne7e5', `1/-/${'g1f3 '.repeat(LONGEST + 1)}`];
+  const wrong = ['2/-/e2e4', '1/-/e2e5', '1/-/e2e4 e7e5 e1g1', '1/x/e2e4', 'e2e4', '1/-/e2e4\ne7e5', `1/-/${'g1f3 '.repeat(LONGEST + 1)}`];
   for (const text of wrong) {
     const game = start({ mode: 'duo' }, text);
     expect([text, position(game), game.match.history.length, game.saves.value, game.status.value]).toEqual([text, new Match().position.key(), 0, '', texts.damaged]);
@@ -97,6 +97,13 @@ it('starts anew and says so with a text that it cannot read, and touches nothing
     expect(game.saves.value).toBe('1/-/d2d4');
   }
   expect(texts.damaged.length).toBeLessThanOrEqual(38);
+});
+
+it('starts a round of its own kind, without a word, with the text of the other kind', () => {
+  for (const [mode, text] of [['duo', '1/w/e2e4'], ['ordinateur', '1/-/e2e4']]) {
+    const game = start({ mode }, text);
+    expect([game.match.history.length, game.saves.value, game.status.value]).toEqual([0, '', start({ mode }).status.value]);
+  }
 });
 
 it('says the end again when the page was closed on it', () => {

@@ -4,7 +4,8 @@ import { type GameModule, type Outcome, type ShownView, showsScene } from '../co
 import { createSession, type RoundEvent } from '../core/session';
 import { createTutorial } from '../core/tutorial';
 import { expireNews, failed3D, NEWS_TIME, openView as open, viewNews, type ViewEvents } from './openView';
-import { createStartForm } from './startForm';
+import { createStartForm, followFailure } from './startForm';
+import { views } from './viewStore';
 
 const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 const error = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -182,6 +183,24 @@ it('shows 2D in the form after a failure, and tries 3D again only when the playe
   expect([form.options.value.vue, form.viewNote.value]).toEqual(['3d', null]);
   expect(play()).toEqual([true, false]);
   expect([form.options.value.vue, in3D()]).toEqual(['2d', false]);
+});
+
+it('keeps for the next visit that 3D has failed for this game, once for each failure, and nothing for a game without the choice', () => {
+  const { session } = setup(['2d', '3d']);
+  const meta = { ...setup(['2d', '3d']).module.meta, id: 'fails' };
+  const stop = followFailure(meta)!;
+  expect(views.of('fails')).toEqual({});
+  openView(session, only2D);
+  expect(views.of('fails')).toEqual({ vue: '2d' });
+  // A new visit: the signal is down again, and the kept round of 3D goes on in 2D.
+  failed3D.value = false;
+  expect(createStartForm(meta).ofKept({ vue: '3d' }).vue).toBe('2d');
+  createStartForm(meta).choose('vue', '3d');
+  expect(views.of('fails')).toEqual({ vue: '3d' });
+  failed3D.value = true;
+  expect(views.of('fails')).toEqual({ vue: '2d' });
+  stop();
+  expect(followFailure({ ...meta, options: [] })).toBeUndefined();
 });
 
 /** Opens the view in 3D, and gives the events of its context. */

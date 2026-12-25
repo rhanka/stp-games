@@ -21,11 +21,12 @@ const moveText = (move: Move): string => {
 export const writeRound = ({ history }: Match, human: Side | null): string =>
   `1/${SIDES.find(([, side]) => side === human)![0]}/${history.slice(0, LONGEST).map(({ move }) => moveText(move)).join(' ')}`;
 
-/** Plays the moves of `text`, and gives the side of the player. Undefined when it is not a round for `two`, or not one to its end: the match is then a new one. */
-export function readRound(match: Match, text: string, two: boolean): Side | null | undefined {
+/** Plays the moves of `text`, and gives the side of the player. Undefined when it cannot be read to its end, 'other' when it is not a round for `two`: the match is then a new one. */
+export function readRound(match: Match, text: string, two: boolean): Side | null | 'other' | undefined {
   const [, letter, moves] = /^1\/([wb-])\/([a-h1-8qrbn ]*)$/.exec(text) ?? [];
   const list = moves?.split(' ').filter(Boolean);
-  if (!list || list.length > LONGEST || (letter === '-') !== two) return undefined;
+  if (!list || list.length > LONGEST) return undefined;
+  if ((letter === '-') !== two) return 'other';
   if (!list.every((one) => match.play(match.legal.find((move) => moveText(move) === one) ?? -1))) {
     while (match.takeBack());
     return undefined;
