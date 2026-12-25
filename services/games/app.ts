@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { RoomCode } from '../../src/core/net/contract';
 import { type Clock, pageClock } from '../../src/core/net/wire';
 import type { Accounts } from './accounts';
+import { OLD, UNREAD } from './least';
 import { createCount, createPace, LIMITS } from './limits';
 import { createService } from '../../src/core/net/service';
 import { createRefusals } from './refusals';
@@ -63,10 +64,10 @@ const ERASED = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name=
 export const STARTED = 'started, play closed until the list of the erased is read';
 
 const LACKS = 'the bucket lacks the last changes';
-type Cause = typeof LACKS | 'a no is not written' | 'stopped by a person' | 'the volume was lost, two people of GAMES_STOP_LIST have to open it' | 'nobody can stop it';
+type Cause = typeof LACKS | typeof OLD | typeof UNREAD | 'a no is not written' | 'stopped by a person' | 'the volume was lost, two people of GAMES_STOP_LIST have to open it' | 'nobody can stop it';
 
 /** All that a journal can hold: these words, and nothing of a person, an address, a room or a ticket. */
-export type Event = typeof STARTED | 'play open' | `play closed: ${Cause}` | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn' | 'a stop is not kept' | 'a stop is kept' | 'base refused' | 'the list of GAMES_STOP_LIST has nobody' | 'a no is not kept' | 'too many noes' | 'strange name in the bucket' | `strange name in the bucket: marks/${string}`;
+export type Event = typeof STARTED | 'play open' | `play closed: ${Cause}` | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn' | 'a stop is not kept' | 'a stop is kept' | 'base refused' | typeof OLD | 'the list of GAMES_STOP_LIST has nobody' | 'a no is not kept' | 'too many noes' | 'strange name in the bucket' | `strange name in the bucket: marks/${string}`;
 
 export interface AppInit {
   accounts: Accounts;
@@ -85,6 +86,8 @@ export interface AppInit {
   /** Of the copies: see refusals.ts. */
   doubt?(): Promise<boolean>;
   stops?: Stops;
+  /** Of least.ts: this archive may not open play. */
+  barrier?(): typeof OLD | typeof UNREAD | null;
   withdraw?(): void;
   /** Whether the store has, within a few seconds, all that the base has now: an erasure is not over before. */
   arrived?(): Promise<boolean>;
@@ -97,7 +100,7 @@ export interface AppInit {
 /** A cookie that no script reads, that leaves on a safe connection alone, and that a page of another site does not send. */
 export const isKept = (cookie: string): boolean => [/;\s*secure\s*(;|$)/i, /;\s*httponly\s*(;|$)/i, /;\s*samesite=(lax|strict)\s*(;|$)/i].every((one) => one.test(cookie));
 
-export function createApp({ accounts, trial = false, codes, rules, origin, tell, clock = pageClock, limits: own, isLate = () => false, stops, doubt = async () => true, withdraw = () => {}, arrived = async () => true, isWell, rest }: AppInit): { server: Server; rounds: Rounds; sayPlay(): void; stop(): Promise<void> } {
+export function createApp({ accounts, trial = false, codes, rules, origin, tell, clock = pageClock, limits: own, isLate = () => false, stops, barrier = () => null, doubt = async () => true, withdraw = () => {}, arrived = async () => true, isWell, rest }: AppInit): { server: Server; rounds: Rounds; sayPlay(): void; stop(): Promise<void> } {
   if (accounts.madeUp && !trial) throw new Error('These people are made up: only a trial starts with them');
   const isOnLine = !trial || origin.startsWith('https:');
   const limits = { ...LIMITS, ...own };
@@ -115,7 +118,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
     sayPlay();
   } });
   /** Null: people can play. */
-  const cause = (): Cause | null => stops?.cause() ?? (refusals.isShut() ? 'a no is not written' : isLate() ? LACKS : null);
+  const cause = (): Cause | null => stops?.cause() ?? barrier() ?? (refusals.isShut() ? 'a no is not written' : isLate() ? LACKS : null);
   const mayPlay = () => cause() === null;
   let isUp = false;
   let said: Event = `play closed: ${LACKS}`; // by `STARTED`
@@ -133,7 +136,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
 
   /** The only write that passes while a person has stopped play, and only once all is written and read: a sign-in, where the accounts take an adult who is known and nobody else (`SignIns`). */
   const isSignIn = (name: string, said: string) => (name === accountsCall('session') || (name === 'POST /trial' && new URLSearchParams(said).has('as')))
-    && !!stops?.cause() && stops.isWritten() && !isLate() && !refusals.isShut();
+    && !!stops?.cause() && stops.isWritten() && !barrier() && !isLate() && !refusals.isShut();
 
   const answer = async (incoming: IncomingMessage, sent: Buffer): Promise<Response> => {
     const request = requestOf(incoming, origin, sent);

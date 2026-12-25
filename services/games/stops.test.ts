@@ -243,8 +243,8 @@ it('is closed at a start when the bucket has a name that is not ours among the m
   const one = kill(volume);
   one.store.held.set('marks/play/', new Uint8Array());
   const { list } = one.store;
-  let asked = 0;
-  one.store.list = async () => (asked++ > 0 ? Promise.reject(new Error('Not now')) : list());
+  let asked = 0; // the oldest version allowed, then the name of this start: the third one is the marks
+  one.store.list = async () => (asked++ > 1 ? Promise.reject(new Error('Not now')) : list());
   const next = await begin(one);
   await next.run(AGAIN);
   expect([next.mayPlay(), next.told.includes('play open'), await tap(next, 'open', 'kay')]).toEqual([false, false, [503, LATE_STORE]]);
@@ -252,6 +252,22 @@ it('is closed at a start when the bucket has a name that is not ours among the m
   one.store.list = list;
   await next.run(AGAIN);
   expect([next.mayPlay(), next.told.at(-1)]).toEqual([true, 'play open']);
+});
+
+it('opens play when the bucket was silent for the proof of the base alone, and says that every yes is withdrawn', async () => {
+  const volume = newVolume();
+  await (await withPeople(volume)).stop();
+  const one = kill(volume);
+  const { list } = one.store;
+  let asked = 0;
+  one.store.list = async () => (++asked > 1 ? Promise.reject(new Error('Not now')) : list());
+  const next = await begin(one);
+  await next.run(AGAIN);
+  expect([next.told, next.people.agreement(ANN, BOB)]).toEqual([expect.not.arrayContaining(['play open']), undefined]);
+  one.store.list = list;
+  await next.run(AGAIN);
+  // Open is true of the service. These two have no agreement any more, and nobody has a round without it.
+  expect([next.told.includes('every yes withdrawn'), next.told.at(-1), await look(next), next.people.agreement(ANN, BOB), next.mayPlay()]).toMatchObject([true, 'play open', OPEN, undefined, false]);
 });
 
 it('takes two different people to open, both on the list, within ten minutes', async () => {

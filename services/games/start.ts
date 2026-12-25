@@ -8,6 +8,7 @@ import { pageClock } from '../../src/core/net/wire';
 import type { Accounts, SignIns } from './accounts';
 import { type AppInit, createApp } from './app';
 import { createCopies, isStoppedBeside, noteStoppedBeside, NoStore, NoWrite, openBase, type Store, type Tables } from './copies';
+import { type Archive, ARCHIVE, createLeast, OLD } from './least';
 import { closeLost, createStops, forgetIn, type StopList, type Stops, TRACE } from './stops';
 
 export interface StartInit extends Tables, Pick<AppInit, 'trial' | 'origin' | 'tell' | 'rest' | 'limits' | 'clock'> {
@@ -22,6 +23,8 @@ export interface StartInit extends Tables, Pick<AppInit, 'trial' | 'origin' | 't
   listed(): readonly string[];
   /** Days: how long the acts of these people are kept. */
   trace?: number;
+  /** The number of this archive: see least.ts. The tests alone give another one. */
+  archive?: Archive;
   accountsOn(base: DatabaseSync, changed: () => void, signIns: SignIns): Accounts;
   /** The script of the rules of the rooms. */
   script: string;
@@ -32,7 +35,7 @@ export interface StartInit extends Tables, Pick<AppInit, 'trial' | 'origin' | 't
 /** The base cannot be opened: other tables, a later version, a damaged file, a volume that takes no write, or no base and a silent store. The journal has said it, in one line. */
 export class BaseRefused extends Error {}
 
-export async function start({ file, wayBack, store, accountsOn, withdrawAll, erasedIn, eraseAgain, list, listed, trace = TRACE, script, port, host, tell, clock = pageClock, ...app }: StartInit) {
+export async function start({ file, wayBack, store, accountsOn, withdrawAll, erasedIn, eraseAgain, list, listed, trace = TRACE, archive = ARCHIVE, script, port, host, tell, clock = pageClock, ...app }: StartInit) {
   // Our own rules, which find neither a clock, a network nor a file by name. It is no barrier against foreign code: the rooms of cluster-mesh give them a process.
   // `Uint8Array` is ours, since the rooms accept no bytes of another context.
   const codes = new Script(`${script};rooms`).runInContext(createContext(Object.assign(Object.create(null), { Uint8Array }))) as Record<string, RoomCode>;
@@ -47,14 +50,22 @@ export async function start({ file, wayBack, store, accountsOn, withdrawAll, era
       refuse(error);
     }
   };
+  let sayPlay = () => {};
+  const least = createLeast({ store, clock, archive, tell, changed: () => sayPlay() });
+  if (await least.isTooOld()) { // before the base is touched
+    tell(OLD);
+    throw new BaseRefused('A later version has said that this one may not run');
+  }
   const opened = await openBase(file, store, withdraw, clock, wayBack, closeLost).catch((error: unknown) => {
     if ((error as { code?: string }).code === 'ERR_SQLITE_ERROR' || error instanceof NoWrite || error instanceof NoStore) return refuse(error);
     throw error; // also when another program holds it
   });
   const { base, from } = opened;
   let looks = () => {};
-  let sayPlay = () => {};
-  const copies = createCopies({ opened, file, store, clock, withdrawAll, erasedIn, read: async (names) => stops.read(names), eraseAgain(of, ids) {
+  const copies = createCopies({ opened, file, store, clock, withdrawAll, erasedIn, async read(names) {
+    stops.read(names);
+    await least.read(names);
+  }, eraseAgain(of, ids) {
     eraseAgain(of, ids);
     forgetIn(of, ids);
   }, failed: () => tell('copy failed'), strange: () => tell('strange name in the bucket'), inTime: () => sayPlay(), late() {
@@ -82,7 +93,7 @@ export async function start({ file, wayBack, store, accountsOn, withdrawAll, era
   stops.begin();
   await copies.begin();
   if (from === 'old file' || from === 'copy') tell('every yes withdrawn');
-  const { server, rounds, stop, sayPlay: say } = createApp({ ...app, clock, accounts, isLate: copies.isLate, stops, doubt: copies.doubt, withdraw: copies.withdraw, arrived: copies.arrived, isWell: () => base.prepare('SELECT mark FROM living').get(), codes, rules: createHash('sha256').update(script).digest('hex'), tell });
+  const { server, rounds, stop, sayPlay: say } = createApp({ ...app, clock, accounts, isLate: copies.isLate, stops, doubt: copies.doubt, withdraw: copies.withdraw, arrived: copies.arrived, isWell: () => base.prepare('SELECT mark FROM living').get(), barrier: least.cause, codes, rules: createHash('sha256').update(script).digest('hex'), tell });
   looks = rounds.changed;
   endRounds = rounds.stop;
   sayPlay = say;

@@ -74,6 +74,7 @@ After **any** return of this volume to an older state: see « The volume comes b
 | … `a no is not written` | see « The volume takes no write » |
 | … `stopped by a person` | it stays so after a start, until two people open it |
 | `the list of GAMES_STOP_LIST has nobody` | at a start: the file has the one word `nobody`. Play is closed, whatever the next lines say. See « The list is gone » |
+| … `this version is too old`, … `the oldest version allowed cannot be read`; also `this version is too old` alone, and no start | see « The oldest version allowed » |
 | … `nobody can stop it` | the list has less than two people, or its file cannot be read |
 | `a stop is not kept`, `a stop is kept` | a person has stopped play, and the base or the bucket has not taken it yet. The second line comes once both have it |
 | `stopped` | an ordinary stop is over |
@@ -83,7 +84,7 @@ After **any** return of this volume to an older state: see « The volume comes b
 | `base refused` | no start: see « The bucket » |
 | `a no is not kept` | see « The volume takes no write » |
 | `strange name in the bucket` | at a start, `marks/erased/` has a name that is not an id: a console has written the folder itself, for instance. It is left alone, and the others are read. Take it away when you can |
-| `strange name in the bucket: marks/play/…` | this name is not of the service (what looks like an id is cut after six signs), and play is closed at each start until the operator takes it away, with their own key |
+| `strange name in the bucket: marks/play/…` or `marks/least/…` | this name is not of the service (what looks like an id is cut after six signs), and play is closed at each start until the operator takes it away, with their own key |
 | `play closed: the volume was lost, two people of GAMES_STOP_LIST have to open it` | the base comes from a copy. Look first at « The volume is lost », then two people of the list sign in and open play |
 | `too many noes` | one device has said more noes than its limit: those were refused with `429`. Once a minute at most |
 
@@ -103,7 +104,7 @@ the site has to, on the day when these pages open. Not verified on such a device
 | Prefix | What is there | Expires |
 | --- | --- | --- |
 | `copies/` | `copies/<13 digits>.sqlite`: the whole base. At each start, two seconds after a change, one minute apart at least, and at least once a day | yes, before seven days. Versions of the files too, if the bucket keeps any |
-| `marks/` | `marks/living`, the mark of the last change, and `marks/last-copy`, which says that the last stop was an ordinary one; `marks/start`, a name drawn at each start; `marks/play/`, an empty file for each stop and each opening, whose highest number says how it is. No person in them | **never** |
+| `marks/` | `marks/living`, the mark of the last change, and `marks/last-copy`, which says that the last stop was an ordinary one; `marks/start`, a name drawn at each start; `marks/play/`, an empty file for each stop and each opening, whose highest number says how it is; `marks/least/`, the same for the oldest version allowed. No person in them | **never** |
 | `marks/erased/` | an empty file for each person who was erased. Its name is an id that was drawn: it says nothing of anyone | **never** |
 
 The program deletes nothing in the bucket. It needs no copy to start while its base is there. Without a base it takes the last copy; without either, it starts empty.
@@ -159,7 +160,7 @@ An older state of the volume that is put back **by hand** can hide such a stop a
 **Unknown: whether the bucket of OVH lists at once a file that it has just confirmed.** All this rests on its list, at each start. Not measured. To measure it on the bucket of the trial, before the first real family, with the key of the service: put an empty file under a new name of
 `marks/measure/`, ask the list of this prefix as soon as the put has answered, a thousand times, from the pod; then the same with two calls at once, and with more than 1000 names. One name missing once: say so before anything opens, since a start right after a stop could then miss it.
 
-**An archive from before this one does not know the mark, and opens play again.** From the first real family on, the oldest version allowed is the first one that has this chapter. A service that does not answer cannot be stopped this way: k8s stops it. So does it when the sign-in server is away.
+**An archive from before this one does not know the mark, and opens play again**: see « The oldest version allowed ». A service that does not answer cannot be stopped this way: k8s stops it. So does it when the sign-in server is away.
 A copy of the base that was made while play was stopped comes back closed, even if play has been open since: two people open it.
 
 What proves it: `services/games/stops.test.ts`, on each push, with a kill at each place in between. **Made up until the accounts of cluster-mesh are here**: the sign-in and the list (`services/games/trial/list.ts`), where `kay` and `sam` stop play on `/trial`. Not tried: the real sign-in server, a phone, the cluster.
@@ -170,6 +171,18 @@ In the trial, with the cookie of `Sign in as kay`, less than a minute old:
 curl -X POST -H 'Origin: <GAMES_ORIGIN>' -H 'Cookie: games-just-here=<…>' -d '{"why":"trial"}' <GAMES_ORIGIN>/api/games/stop
 ```
 
+## The oldest version allowed
+
+An archive from before a rule of safety does not follow it. The files of `marks/least/` in the bucket are numbers, and the highest one is the lowest archive that may run; and each archive has its own number (`services/games/least.ts`). It is read before the base is
+touched: an archive with a lower number says `this version is too old`, changes nothing, and ends with the code 1. If the bucket answers only later, play stays closed (`play closed: this version is too old`).
+
+- The number only goes up: nothing is written over or taken away, and a write that a slow bucket takes long after changes nothing. The service writes it when an archive asks for more: first on the day of the opening to the families, then with each version that changes a rule of safety, never with every version.
+- A name there that is no number: `play closed: the oldest version allowed cannot be read`. The rest goes on. The operator takes away the name that the journal gives, with their own key. They are also the only one who can lower the number, by taking the highest file away.
+- An archive from before this chapter does not read it. So the very first archive with the real accounts has it, and its tables have a number that the older ones refuse.
+- **Two archives that have it exist before the opening**: the one that opens, and one to come back to. The way back between them is in `docs/WAY_BACK.md`.
+
+Today no archive asks for a number, and the bucket has none. What proves it: `services/games/least.test.ts`.
+
 ## Whoever was erased does not come back
 
 An erasure writes the id of the person in the base, in the same go. The service then puts the empty file `marks/erased/<id>` in the bucket, and tries again every five seconds until it is
@@ -179,6 +192,9 @@ If the bucket is silent at the start, the port opens all the same and `/healthz`
 **Whoever can write in `marks/erased/` can erase anybody**: only the key of the service writes there.
 **Never empty `marks/erased/`.**
 The made-up people of the trial cannot be erased: these marks are read there, and nobody is taken out. A real person never enters the trial.
+
+**To erase is not to forbid.** Once play is open, an adult who was erased can sign in again as somebody new, without the nickname, the children, the friends or the ratings of the old account. This account has a new number, and does nothing until the owner has put
+that number on the list of the invited. To keep somebody out, do not add it, and take the old one off the list.
 
 What it does not cover: the volume is lost while the bucket is away, before the file has arrived. Nothing outside the volume knows of the erasure, and the person is there again, without
 any agreement. The adult has then read `202`, never `204`: they have to erase again.
