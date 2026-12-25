@@ -1,11 +1,11 @@
 import { computed, signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameModule, LateView, Outcome, ShownView, TutorialStep } from '../../core/contract';
 import { worded } from '../../core/words';
-import { FluidRenderer } from '../../gl3d/fluid';
 import { createHands, waits } from './hands';
 import { FLAT, type TablePart } from './part';
 import { type Ball, compile, type LevelName } from './physics';
 import { VIEW } from './place';
+import { SteelRenderer } from './steel3d';
 import { createRound } from './rules';
 import { createSounds } from './sounds';
 import { READY } from './tables/ready';
@@ -311,7 +311,7 @@ const module: GameModule = {
     ],
   },
   create,
-  scene: FluidRenderer,
+  scene: SteelRenderer,
   cover: {
     seed: 3,
     area: { x: 40, y: 0, size: 280 },
