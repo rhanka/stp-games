@@ -8,7 +8,7 @@ import { pageClock } from '../../src/core/net/wire';
 import type { Accounts, SignIns } from './accounts';
 import { type AppInit, createApp } from './app';
 import { createCopies, isStoppedBeside, noteStoppedBeside, NoStore, NoWrite, openBase, type Store, type Tables } from './copies';
-import { closeLost, createStops, forgetIn, NoList, type StopList, type Stops, TRACE } from './stops';
+import { closeLost, createStops, forgetIn, type StopList, type Stops, TRACE } from './stops';
 
 export interface StartInit extends Tables, Pick<AppInit, 'trial' | 'origin' | 'tell' | 'rest' | 'limits' | 'clock'> {
   /** The file of the base, on its volume. */
@@ -77,10 +77,6 @@ export async function start({ file, wayBack, store, accountsOn, withdrawAll, era
       } });
   } catch (error) {
     opened.close();
-    if (error instanceof NoList) {
-      tell('no start: the list of GAMES_STOP_LIST had people, and has nobody');
-      throw new BaseRefused(error.message, { cause: error });
-    }
     return refuse(error);
   }
   stops.begin();

@@ -7,7 +7,7 @@ import { TRACE } from './stops';
 
 /**
  * The list of those who can stop play: a file of the operator, one id a line, 43 signs each. It is read again at each question. A file that is wrong stops the start; later, it has nobody,
- * and play at a distance is closed until it is right. `nobody`, alone: before the first two people have an id.
+ * and play at a distance is closed until it is right. `nobody`, alone: there is no list, before the first two people have an id or once it is lost.
  */
 const LONGEST = 10_000; // bytes: more than two hundred ids. It is read at each question
 export function listIn(file: string): () => readonly string[] {

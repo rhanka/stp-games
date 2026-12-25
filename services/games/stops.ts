@@ -51,10 +51,10 @@ interface StopsInit {
   written(): void;
   /** `cause` has changed. */
   changed(): void;
-  tell(event: 'a stop is not kept' | 'a stop is kept' | `strange name in the bucket: marks/${string}`): void;
+  tell(event: 'the list of GAMES_STOP_LIST has nobody' | 'a stop is not kept' | 'a stop is kept' | `strange name in the bucket: marks/${string}`): void;
 }
 
-const TABLES = `CREATE TABLE IF NOT EXISTS play (state TEXT NOT NULL); CREATE TABLE IF NOT EXISTS listed (yes INTEGER);
+const TABLES = `CREATE TABLE IF NOT EXISTS play (state TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS tried (number INTEGER NOT NULL);  CREATE TABLE IF NOT EXISTS act (at INTEGER NOT NULL, who TEXT NOT NULL, act TEXT NOT NULL, why TEXT NOT NULL)`;
 
 /** This base comes from a copy, after a volume that was lost: the last stop may have been on that volume alone. */
@@ -72,8 +72,7 @@ export type Stops = ReturnType<typeof createStops>;
 
 export function createStops({ base, store, clock, beside, list, listed, trace, written, changed, tell }: StopsInit) {
   base.exec(TABLES);
-  if (listed().length > 0) base.exec('INSERT INTO listed SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM listed)');
-  else if (base.prepare('SELECT 1 FROM listed').get()) throw new NoList('The list of those who can stop play had people, and has nobody');
+  if (listed().length < 2) tell('the list of GAMES_STOP_LIST has nobody'); // also when play is closed for another reason
   const states = base.prepare('SELECT state FROM play').all().map(({ state }) => state);
   let isInBase = states.some((state) => state !== OPEN);
   let isLost = states.includes(LOST);
@@ -273,6 +272,3 @@ export function createStops({ base, store, clock, beside, list, listed, trace, w
     },
   };
 }
-
-/** `nobody` is for the first start alone. */
-export class NoList extends Error {}

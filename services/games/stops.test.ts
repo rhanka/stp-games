@@ -6,9 +6,8 @@ import { afterEach, expect, it } from 'vitest';
 import { STARTED } from './app';
 import { AGAIN, ANSWER, PACE, QUIET } from './copies';
 import { LATE } from './s3';
-import { BaseRefused } from './start';
 import { listIn } from './settings';
-import { NoList, TOGETHER, TRACE } from './stops';
+import { TOGETHER, TRACE } from './stops';
 import { idOf } from './trial/list';
 import { ANN, begin, BOB, ends, kill, newVolume, type Volume } from './trial/program';
 
@@ -420,7 +419,7 @@ it('opens to nobody before two people can stop it, and closes when the list has 
   let ids: string[] = [];
   const listed = () => ids;
   const first = await begin(volume, '', 'before', [], listed);
-  expect([first.told, await look(first, 'max')]).toEqual([[STARTED, 'play closed: nobody can stop it'], { id: idOf('max'), listed: false }]);
+  expect([first.told, await look(first, 'max')]).toEqual([['the list of GAMES_STOP_LIST has nobody', STARTED, 'play closed: nobody can stop it'], { id: idOf('max'), listed: false }]);
   await first.stop();
   ids = ['kay', 'sam'].map(idOf);
   const second = await withPeople(volume, listed);
@@ -432,9 +431,32 @@ it('opens to nobody before two people can stop it, and closes when the list has 
   expect([second.mayPlay(), second.told.at(-1)]).toEqual([true, 'play open']);
   await second.stop();
   ids = [];
-  const told: string[] = [];
-  await expect(begin(volume, '', 'before', told, listed)).rejects.toMatchObject({ constructor: BaseRefused, cause: expect.any(NoList) }); // `nobody` is for the first start alone
-  expect(told).toEqual(['no start: the list of GAMES_STOP_LIST had people, and has nobody']);
+  // The list is lost: `nobody` starts the program again, and it can only close.
+  const third = await begin(volume, '', 'before', [], listed);
+  await third.run(0);
+  expect([third.told, third.mayPlay()]).toEqual([['the list of GAMES_STOP_LIST has nobody', STARTED, 'play closed: nobody can stop it'], false]);
+  // Nobody opens before the list has two different people, whoever they are.
+  const closed = [404, ''];
+  expect([await tap(third, 'open', 'kay'), await tap(third, 'open', 'sam')]).toEqual([closed, closed]);
+  ids = [idOf('kay')];
+  for (const name of ['kay', 'kay', 'sam']) expect((await tap(third, 'open', name))[0]).toBe(name === 'kay' ? 503 : 404);
+  expect(third.mayPlay()).toBe(false);
+  ids = ['kay', 'sam'].map(idOf);
+  expect([third.mayPlay(), third.told.at(-1)]).toEqual([true, 'play open']);
+  // The same while a person has stopped play: the journal says both, and a list that is right again opens nothing by itself.
+  await tap(third, 'stop', 'kay');
+  await third.stop();
+  ids = [];
+  const fourth = await begin(volume, '', 'before', [], listed);
+  await fourth.run(0);
+  expect(fourth.told).toEqual(['the list of GAMES_STOP_LIST has nobody', STARTED, BY_A_PERSON]);
+  ids = [idOf('kay')];
+  await tap(fourth, 'open', 'kay');
+  expect((await tap(fourth, 'open', 'kay'))[0]).toBe(202);
+  ids = ['kay', 'sam'].map(idOf);
+  await fourth.run(4000);
+  expect(fourth.mayPlay()).toBe(false);
+  expect(await tap(fourth, 'open', 'sam')).toEqual([200, OPEN]);
 });
 
 it('keeps the stop of a person whatever happens to the list, and closes without a word of the file while it is being written', async () => {
@@ -738,4 +760,83 @@ it('writes one file, and no more, while the list of the bucket fails and its wri
   await service.run(AGAIN);
   await service.run(AGAIN);
   expect([numbersIn(volume).length, service.told.at(-1)]).toEqual([1, 'a stop is kept']);
+});
+
+it('lets in an adult who is known, at the address of the real module, who can then open play; and writes no line for anybody else', async () => {
+  const volume = newVolume();
+  const service = await withPeople(volume);
+  const { base, people, send, list } = service;
+  const LEA = 'lea-lea-lea-lea5';
+  people.addPerson('child', [6, 6], ANN, LEA);
+  await tap(service, 'stop', 'sam');
+  await service.run(0);
+  const lines = () => ['person', 'session', 'act'].map((table) => base.prepare(`SELECT count(*) AS n FROM ${table}`).get()!.n as number);
+  const signIn = async (as: string) => (await send('/api/games/v1/session', { method: 'POST', body: JSON.stringify({ as }) })).status;
+  const before = lines();
+  for (const [as, status] of [['new-new-new-new6', 404], [LEA, 404]] as const) expect([await signIn(as), lines()], as).toEqual([status, before]);
+  // What opens the device of a child is not a sign-in: it waits.
+  const parent = people.open(ANN);
+  const own = lines();
+  for (const path of ['devices', 'devices/open', 'people/child']) expect((await send(`/api/games/v1/${path}`, { method: 'POST', cookie: parent, body: JSON.stringify({ child: LEA }) })).status, path).toBe(503);
+  expect(lines()).toEqual(own);
+  expect([await signIn(ANN), lines()]).toEqual([204, [own[0], own[1] + 1, own[2] + 1]]);
+  // The bucket says nothing: nobody comes in, whom it could have erased, and no line is written.
+  volume.store.state.silent = true;
+  people.open(BOB);
+  await service.run(LATE);
+  const late = lines();
+  for (const as of [ANN, LEA, 'new-new-new-new6']) expect([await signIn(as), lines()], as).toEqual([503, late]);
+  volume.store.state.silent = false;
+  for (let i = 0; i < 4; i++) await service.run(AGAIN);
+  // The same person, as somebody of the list: that is the other sign-in, and it needs no account here.
+  for (const [name, status] of [['kay', 202], ['sam', 200]] as const) expect((await send('/api/games/open', { method: 'POST', cookie: list.signIn(name) })).status).toBe(status);
+});
+
+/** The service with a stand-in for the central sign-in, `/auth/login`, and that of the module. */
+async function withAuth(volume: Volume) {
+  const service = await begin(volume, '', 'before', [], undefined, { rest: async (request) => (new URL(request.url).pathname === '/auth/login'
+    ? new Response(null, { status: 204, headers: { 'set-cookie': `${service.list.signIn(await request.text())}; Path=/; HttpOnly; SameSite=Strict` } })
+    : new Response(null, { status: 404 })) });
+  [ANN, BOB, CID].forEach((id, at) => service.people.addPerson('adult', [at, 0], undefined, id));
+  await service.run(0);
+  /** All the way: the sign-in, then the tap. */
+  const act = async (how: 'stop' | 'open', name: string) => {
+    const { status, cookies: [cookie] } = await service.send('/auth/login', { method: 'POST', body: name });
+    expect(status).toBe(204);
+    const answer = await service.send(`/api/games/${how}`, { method: 'POST', cookie });
+    return [answer.status, JSON.parse(answer.words)];
+  };
+  const session = async (as: string) => (await service.send('/api/games/v1/session', { method: 'POST', body: JSON.stringify({ as }) })).status;
+  return { ...service, act, session };
+}
+
+it('stops play while the bucket is silent and the module signs in nobody, and says that it is not kept yet', async () => {
+  const volume = newVolume();
+  const { act, session, told, run, mayPlay } = await withAuth(volume);
+  volume.store.state.silent = true;
+  expect(await act('stop', 'kay')).toEqual([503, NOT_KEPT]);
+  expect([mayPlay(), told.at(-1), await session(ANN)]).toEqual([false, BY_A_PERSON, 503]);
+  volume.store.state.silent = false;
+  for (let i = 0; i < 4; i++) await run(AGAIN);
+  expect([told.at(-1), await session(ANN)]).toEqual(['a stop is kept', 204]);
+});
+
+it('refuses to open while the bucket is silent because its mark cannot be confirmed, not because of the sign-in, and opens once it answers, without a start', async () => {
+  const volume = newVolume();
+  const service = await withAuth(volume);
+  const { act, session, told, run } = service;
+  expect((await act('stop', 'kay'))[0]).toBe(200);
+  volume.store.state.silent = true;
+  expect(await act('open', 'kay')).toMatchObject([202, { waits: true }]); // the stop is kept: the first yes counts
+  expect(await act('open', 'sam')).toMatchObject([503, { stopped: true, cause: 'stopped by a person', kept: false }]); // no 401, no 404
+  for (let i = 0; i < 4; i++) await run(AGAIN); // the bucket does not answer the stop either, which goes above that opening
+  expect([markIn(volume), told.includes('a stop is not kept'), await session(ANN)]).toEqual(['closed', true, 503]);
+  expect((await act('open', 'kay'))[0]).toBe(503); // nor another yes
+  // Somebody is erased meanwhile.
+  expect((await service.post('people/erase', { id: CID })).status).toBe(202);
+  volume.store.state.silent = false;
+  for (let i = 0; i < 4; i++) await run(AGAIN);
+  expect([await session(ANN), await session(CID), volume.store.held.has(`marks/erased/${CID}`)]).toEqual([204, 404, true]);
+  const first = await act('open', 'kay');
+  expect([first[0], await act('open', 'sam'), told.at(-1)]).toEqual([202, [200, OPEN], 'play open']);
 });
