@@ -14,7 +14,8 @@ beforeEach(() => {
     setItem: (key: string, value: string) => void values.set(key, value),
     removeItem: (key: string) => void values.delete(key),
   });
-  vi.stubGlobal('document', { querySelector: () => ({ getBoundingClientRect: () => ({ top }) }) });
+  // Their list has no box on a phone held flat: only a shelf can be measured.
+  vi.stubGlobal('document', { querySelector: (what: string) => ({ getBoundingClientRect: () => ({ top: what === '.shelf > .g-niche' ? top : 0 }) }) });
   vi.stubGlobal('window', { scrollY: 700, scrollBy });
 });
 afterEach(() => vi.unstubAllGlobals());

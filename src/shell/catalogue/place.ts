@@ -8,7 +8,8 @@ const PLACE_KEY = 'stp-games.place';
 const rows = new Map<string, number>();
 let down = 0;
 
-const shelfTop = () => document.querySelector('.shelf')?.getBoundingClientRect().top;
+/** The first shelf, not their list: that one has no box of its own on a phone held flat (theme/scenery.css). */
+const shelfTop = () => document.querySelector('.shelf > .g-niche')?.getBoundingClientRect().top;
 
 /** Coming back from a game finds the first page where it was left. */
 export function useFirstPagePlace() {

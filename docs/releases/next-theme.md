@@ -1,0 +1,3 @@
+What changes: on a phone held flat, the first page no longer opens on the featured game alone: it has the left, less than half of the screen, with the search and "Jouer"; the ages, "Jeux éducatifs", "Parents" and the first shelf are at its right at once. The other shelves come below and take the whole width. "Jouer" stays whole when the bars of the browser take a part of the screen. Upright phones and tablets do not change; on a computer, only a window as low as such a phone does.
+To see in the browser: the first page at 740 x 360, then 844 x 390: "Nouveautés" and its first two boxes show without a scroll, beside the featured game; at 568 x 320, the top of these boxes; at 568 x 250, "Jouer" is whole.
+Saved data: none.

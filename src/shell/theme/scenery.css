@@ -167,7 +167,7 @@ body:has(.page) {
   min-width: 0;
 }
 
-/* The longest word of our titles, "d'escampette", keeps to one line at 320 px. */
+/* The widest words of our titles, "Minesweeper" and "d'escampette", keep to one line at 320 px. */
 .g-last strong {
   font-size: min(1.5rem, 9vw);
 }
@@ -784,5 +784,116 @@ body:has(.page) {
   .g-found > .count {
     padding-inline: max(1.25rem, 50vw - 30rem);
     max-width: none;
+  }
+}
+
+/* A phone held flat: the featured game has the left, less than half of the width, and its foot leaves the screen with the one of the first shelf, at its right. */
+@media (min-width: 35rem) and (max-height: 26.5rem) {
+  .g-home {
+    display: grid;
+    grid-template: auto 1fr / minmax(0, 45fr) minmax(0, 55fr);
+  }
+
+  .g-home > .shelf {
+    display: contents;
+  }
+
+  .g-home > *,
+  .g-home > .shelf > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .g-home > .g-hero {
+    position: sticky;
+    top: 0;
+    grid-area: 1 / 1 / span 2 / auto;
+    align-self: start;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: max(.5rem, env(safe-area-inset-top)) 1rem .75rem max(1.25rem, env(safe-area-inset-left));
+    background: var(--st-semantic-game-picture-tint, var(--st-semantic-game-room-shade)) var(--g-picture, none) center / cover;
+    background-blend-mode: var(--st-semantic-game-picture-blend, normal);
+  }
+
+  .g-home .g-hero::after {
+    content: "";
+  }
+
+  .g-home .g-hero > .g-title {
+    font-size: max(.8125rem, min(2.25rem, (45vw - 2.5rem) * 1.35 / var(--g-letters, 10)));
+    line-height: 1.15;
+  }
+
+  .g-home .g-hero > .g-play {
+    justify-self: start;
+    min-width: min(8.75rem, 45vw - 4.5rem);
+    max-width: 100%; /* whole in its half with a larger text too, and so are its icon and its word */
+    font-size: min(1.5625rem, 4.5vw);
+  }
+
+  .g-home .g-hero > .g-play svg {
+    width: min(1.625rem, 4.7vw);
+    height: min(1.625rem, 4.7vw);
+  }
+
+  .g-home > .g-notes {
+    grid-area: 1 / 2;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .375rem;
+    padding: .25rem max(1rem, env(safe-area-inset-right)) .125rem 1rem;
+  }
+
+  .g-home .g-age legend {
+    font-size: .875rem;
+    line-height: 1rem;
+  }
+
+  .g-home .g-quick {
+    align-self: auto;
+  }
+
+  .g-home .g-quick .g-chip {
+    flex: 1 1 auto;
+    padding-inline: .625rem;
+  }
+
+  .g-home .g-quick .g-icon {
+    display: none; /* both words on one line, from 560 px on */
+  }
+
+  .g-home > .shelf > .g-niche:first-of-type {
+    grid-area: 2 / 2;
+  }
+
+  .g-home > .shelf > .g-niche:first-of-type > :is(.g-head, .g-row) {
+    padding-inline: 1rem max(1rem, env(safe-area-inset-right));
+    scroll-padding-inline: 1rem;
+  }
+}
+
+/* With the bars of the browser: "Jouer" stays whole, down to 250 px. */
+@media (min-width: 35rem) and (max-height: 18rem) {
+  .g-home .g-hero > :is(.g-eyebrow, .g-about) {
+    display: none;
+  }
+
+  .g-home .g-hero > .g-title {
+    align-self: end;
+  }
+}
+
+/* The smallest of them, under 640 px: the name of the site, of an age and of the first shelf each keep one line. */
+@media (min-width: 35rem) and (max-width: 39.99rem) and (max-height: 26.5rem) {
+  .g-home .g-brand {
+    font-size: 1.0625rem;
+  }
+
+  .g-home .g-age .g-chip {
+    font-size: .9375rem;
+  }
+
+  .g-home > .shelf > .g-niche:first-of-type .g-heading {
+    font-size: 1.1875rem;
   }
 }
