@@ -352,7 +352,8 @@ function hang(level: Level, state: State, hero: Weighted, input: Input, pressed:
     Object.assign(hero, { mode: 'free', rest: 10, jump: 'stand' });
     return leave(state, hero, way * weight.stand[0], weight.stand[1], weight);
   }
-  if (!input.up && hero.wish === 0) return;
+  // Held towards the wall for a while, the thumb means up too.
+  if (!input.up && hero.wish === 0 && !(way === hero.face && hero.since > 24)) return;
   const [toX, toY] = [hero.x + hero.face * (hero.w + 0.05), Math.round(hero.y + weight.reach)];
   // Over a low place it comes up crouched.
   hero.h = canRise(level, { ...hero, x: toX, y: toY }, weight.tall) ? weight.tall : weight.low;

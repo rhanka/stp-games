@@ -50,12 +50,10 @@ function create(ctx: GameContext): GameInstance {
   const tell = (words: Words) => { hint.value = worded(words); };
 
   /** All of the room is in sight: at the top on an upright screen, with the thumbs under it. */
-  const placeOf = (pixels: number): Place => {
+  const placeOf = (): Place => {
     const { width: across, height: up } = dive.level;
-    const top = shape.wide ? 0 : 56 / pixels;
-    const tile = Math.min(shape.width / across, (shape.height - top) / up);
-    const spare = shape.height - top - tile * up;
-    return { x: (shape.width - tile * across) / 2, y: top + tile * up + (shape.wide ? spare / 2 : Math.min(spare * 0.25, 40 / pixels)), tile };
+    const tile = Math.min(shape.width / across, shape.height / up);
+    return { x: (shape.width - tile * across) / 2, y: tile * up + (shape.wide ? (shape.height - tile * up) / 2 : 0), tile };
   };
 
   return {
@@ -103,7 +101,7 @@ function create(ctx: GameContext): GameInstance {
       const pixels = r.pixels ?? 1;
       const uses = wheelNear(dive, dive.state) >= 0;
       thumbs.fit(pixels, shape.width, shape.height, uses);
-      drawFlat(r, dive, dive.state, placeOf(pixels), landing, r.reducedMotion);
+      drawFlat(r, dive, dive.state, placeOf(), landing, r.reducedMotion);
       drawThumbs(r, thumbs, uses, inputKind.peek() === 'touch');
     },
     dispose() {},
