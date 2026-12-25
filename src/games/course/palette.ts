@@ -2,17 +2,10 @@
 import { mix, withAlpha } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 import { skyOf } from '../../gl/vivid';
+import { grid, type Finish, type Paint } from './paint';
 import type { PilotId } from './rules';
 import type { Scenery } from './tracks';
 
-export interface PilotColors {
-  /** The vehicle, then its darker parts. */
-  body: Color;
-  trim: Color;
-  /** The driver, then the ears, the beak or the shell. */
-  skin: Color;
-  mark: Color;
-}
 
 export interface Palette {
   sky: Color;
@@ -40,10 +33,10 @@ export interface Palette {
   shadow: Color;
   glow: Color;
   confetti: readonly Color[];
-  pilots: Record<PilotId, PilotColors>;
+  pilots: Record<PilotId, Finish>;
 }
 
-export function createPalette(theme: Theme, scenery: Scenery): Palette {
+export function createPalette(theme: Theme, scenery: Scenery, player: PilotId = 'loir', paint: Paint = 'rouge'): Palette {
   const dark = theme.dark ? theme.background : theme.inverse;
   const bright = theme.dark ? theme.inverse : theme.background;
   const [blue, orange, red, teal, green, yellow, purple, pink] = theme.vivid;
@@ -80,24 +73,18 @@ export function createPalette(theme: Theme, scenery: Scenery): Palette {
     shadow: withAlpha(dark, 0.22),
     glow: withAlpha(light(yellow, 0.4), 0.5),
     confetti: [yellow, pink, blue, orange],
-    pilots: {
-      loir: { body: red, trim: shade(red, 0.4), skin: light(grey, 0.15), mark: pink },
-      oie: { body: blue, trim: light(blue, 0.7), skin: light(grey, 0.9), mark: orange },
-      taupe: { body: teal, trim: shade(teal, 0.45), skin: shade(purple, 0.62), mark: pink },
-      escargot: { body: light(shade(sand, 0.15), 0.1), trim: shade(orange, 0.5), skin: light(pink, 0.35), mark: purple },
-      grenouille: { body: orange, trim: shade(green, 0.35), skin: green, mark: light(green, 0.6) },
-    },
+    pilots: grid(theme, player, paint),
   };
 }
 
 /** Keeps the palette of the last theme, so that a frame mixes nothing. */
-export function paletteOf(scenery: Scenery): (theme: Theme) => Palette {
+export function paletteOf(scenery: Scenery, player: PilotId = 'loir', paint: Paint = 'rouge'): (theme: Theme) => Palette {
   let last: Theme | null = null;
   let palette: Palette;
   return (theme) => {
     if (theme !== last) {
       last = theme;
-      palette = createPalette(theme, scenery);
+      palette = createPalette(theme, scenery, player, paint);
     }
     return palette;
   };

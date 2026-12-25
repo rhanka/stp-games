@@ -6,7 +6,9 @@ import { createWheel } from './controls';
 import { CALM, createEye, followKart, LIVELY } from './eye';
 import { createHud, isDriving } from './hud';
 import { VIEW } from './layout';
-import { createRace, lapOf, LAPS, type Level, LEVELS, PILOTS, type PilotId, type Race, type RaceEvent, stepRace } from './rules';
+import { createRace, lapOf, LAPS, type Level, LEVELS, type Race, type RaceEvent, stepRace } from './rules';
+import { driver, PAINTS, type Paint, was } from './paint';
+import { SHAPES } from './vehicles';
 import { createSounds } from './sounds';
 import { texts } from './texts';
 import { TRACK_IDS, type TrackId } from './tracks';
@@ -29,7 +31,8 @@ const meta: GameMeta = {
   options: [
     { id: 'circuit', label: texts.options.track, choices: choices(TRACK_IDS, texts.tracks), default: 'potager' },
     { id: 'niveau', label: texts.options.level, choices: choices(LEVELS, texts.levels), default: 'facile' },
-    { id: 'pilote', label: texts.options.pilot, choices: choices(PILOTS, texts.pilots), default: 'loir' },
+    { id: 'pilote', label: texts.options.pilot, choices: choices(SHAPES, texts.pilots), default: 'sprint', was },
+    { id: 'couleur', label: texts.options.paint, choices: choices(PAINTS, texts.paints), default: 'rouge' },
     { id: 'vue', label: texts.options.view, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
   ],
 };
@@ -77,15 +80,16 @@ function conclude(race: Race): Outcome {
 
 function create(ctx: GameContext): GameInstance {
   const { circuit, niveau, pilote, vue } = ctx.options;
-  const race = createRace(ctx.random, circuit as TrackId, niveau as Level, pilote as PilotId);
+  const race = createRace(ctx.random, circuit as TrackId, niveau as Level, driver(pilote));
   const player = race.karts[0];
   const wheel = createWheel();
   const listen = createSounds(ctx.sound, race);
   const lively = createEye(player);
   const calm = createEye(player);
   const hud = createHud(race, texts);
-  const flat = createView(race, texts);
-  const solid = vue === '3d' ? createView3D(race, texts) : null;
+  const paint = ctx.options.couleur as Paint;
+  const flat = createView(race, texts, paint);
+  const solid = vue === '3d' ? createView3D(race, texts, paint) : null;
   const status = signal(texts.ready);
   const hint = signal(worded(texts.hint));
   const outcome = signal<Outcome | null>(null);

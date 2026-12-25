@@ -1,5 +1,6 @@
 /** The race seen from above. The road ahead always goes up, so that left and right are those of the hands. */
 import type { Color, Renderer, RectOptions } from '../../gl/types';
+import { marks, type Paint, was } from './paint';
 import type { Eye } from './eye';
 import { FIELD_HEIGHT, VIEW } from './layout';
 import { type Palette, paletteOf, petals } from './palette';
@@ -22,9 +23,9 @@ export interface View {
   draw(r: Renderer, eye: Eye, cheer: number): void;
 }
 
-export function createView(race: Race, texts: Texts): View {
+export function createView(race: Race, texts: Texts, paint: Paint = 'rouge'): View {
   const { track } = race;
-  const paletteFor = paletteOf(track.scenery);
+  const paletteFor = paletteOf(track.scenery, race.karts[0].pilot, paint);
   return {
     draw(r, eye, cheer) {
       const p = paletteFor(r.theme);
@@ -213,13 +214,7 @@ function drawKart(r: Renderer, p: Palette, race: Race, kart: Kart, x: number, y:
     for (let i = 0; i < number; i++) drawPetal(r, p, pen.x((i - (number - 1) / 2) * 0.75, -1.75), pen.y((i - (number - 1) / 2) * 0.75, -1.75));
   }
   if (kart.dash > 0 || kart.wind > 0) for (let side = -0.5; side <= 0.5; side += 0.5) stroke(r, pen, side, -1.5, side, -2.2 - Math.abs(side), 0.14, p.bright);
-  const square = kart.square > 0;
-  for (let hand = -1; hand <= 1; hand += 2) {
-    const side = hand * 0.78;
-    box(r, pen, side, 0.7, square ? 0.5 : 0.32, square ? 0.5 : 0.6, p.ink, square ? 0 : 0.14);
-    box(r, pen, side, -0.7, square ? 0.5 : 0.32, square ? 0.5 : 0.6, p.ink, square ? 0 : 0.14);
-  }
-  drawVehicle(r, p, kart.pilot, pen);
+  drawVehicle(r, p, kart.pilot, pen, kart.square > 0, kart.steer);
   if (kart.wind > 0) {
     stroke(r, pen, -1.1, -0.5, 1.1, -0.5, 0.2, p.woodDark);
     r.poly([pen.x(-1.1, -0.5), pen.y(-1.1, -0.5), pen.x(0, 0.5), pen.y(0, 0.5), pen.x(1.1, -0.5), pen.y(1.1, -0.5)], p.bright);
@@ -255,52 +250,40 @@ function drawPetal(r: Renderer, p: Palette, x: number, y: number): void {
 }
 
 /** From above, the front towards the top of the pen. Each vehicle has an outline of its own. */
-function drawVehicle(r: Renderer, p: Palette, pilot: PilotId, pen: Pen): void {
+function drawVehicle(r: Renderer, p: Palette, pilot: PilotId, pen: Pen, square = false, steer = 0): void {
   const c = p.pilots[pilot];
-  if (pilot === 'loir') {
-    box(r, pen, 0, -0.15, 1.2, 2, c.trim, 0.45);
-    disc(r, pen, 0, 0.85, 0.5, c.body);
-    box(r, pen, 0, -0.1, 1, 1.8, c.body, 0.4);
-    box(r, pen, 0, -0.35, 0.7, 0.9, c.trim, 0.3);
-    for (let hand = -1; hand <= 1; hand += 2) disc(r, pen, hand * 0.32, -0.25, 0.2, c.mark);
-    disc(r, pen, 0, -0.4, 0.34, c.skin);
-  } else if (pilot === 'oie') {
-    stroke(r, pen, 0, 0.6, 0.1, 1.5, 0.3, c.trim);
-    r.circle(pen.x(0, -1), pen.y(0, -1), 0.5 * pen.scale, c.trim, { stroke: 0.2 * pen.scale });
-    disc(r, pen, 0, 0, 0.92, c.body);
-    disc(r, pen, 0, 0, 0.6, c.trim);
-    r.poly([pen.x(-0.16, 0.2), pen.y(-0.16, 0.2), pen.x(0.16, 0.2), pen.y(0.16, 0.2), pen.x(0, 0.7), pen.y(0, 0.7)], c.mark);
-    disc(r, pen, 0, 0, 0.33, c.skin);
-  } else if (pilot === 'taupe') {
-    stroke(r, pen, 0, 0.6, 0, 1.5, 0.22, c.trim);
-    box(r, pen, 0, 1.55, 0.7, 0.2, c.trim);
-    box(r, pen, 0, -0.15, 1.35, 1.7, c.body, 0.2);
-    box(r, pen, 0, -1.1, 0.25, 0.4, c.trim);
-    box(r, pen, 0, -0.15, 1, 1.3, c.trim, 0.2);
-    disc(r, pen, 0, 0.3, 0.14, c.mark);
-    disc(r, pen, 0, -0.1, 0.4, c.skin);
-    box(r, pen, 0, -0.05, 0.84, 0.16, c.body);
-  } else if (pilot === 'escargot') {
-    box(r, pen, 0, 0, 1.45, 2, c.trim, 0.15);
-    for (let i = -3; i <= 3; i += 2) box(r, pen, 0, i * 0.24, 1.3, 0.34, c.body);
-    for (let hand = -1; hand <= 1; hand += 2) {
-      const side = hand * 0.18;
-      stroke(r, pen, side, 0.4, side * 1.6, 0.85, 0.1, c.skin);
-      disc(r, pen, side * 1.6, 0.85, 0.1, p.ink);
+  const id = was[pilot];
+  const tall = id === 'dune', wide = id === 'bolide', flared = id === 'derive';
+  for (const side of [-1, 1]) for (const z of [-0.88, 0.86]) {
+    const size = square ? 0.56 : tall ? 0.43 : 0.34;
+    const turning = pen.rotation;
+    if (z > 0) pen.rotation += steer * 0.4;
+    box(r, pen, side * 0.78, z, size, square ? size : tall ? 0.84 : 0.59, c.dark, square ? 0 : 0.12);
+    pen.rotation = turning;
+  }
+  box(r, pen, 0, 0, wide ? 1.9 : 1.14, 2.5, c.dark, 0.22);
+  box(r, pen, 0, -0.1, wide ? 1.72 : 1.03, 2.13, c.body, 0.23);
+  if (flared || wide) box(r, pen, 0, -0.8, 1.8, 0.89, c.body, 0.26);
+  if (id === 'aileron') {
+    box(r, pen, 0, -1.22, 1.92, 0.34, c.body);
+    box(r, pen, 0, 1.22, 1.82, 0.25, c.dark);
+    stroke(r, pen, 0, 0.33, 0, 1.43, 0.26, c.body);
+  } else if (tall) {
+    disc(r, pen, 0, -1.1, 0.42, c.dark);
+    disc(r, pen, 0, -1.1, 0.2, c.trim);
+  } else if (id === 'sprint') {
+    for (const z of [-1.05, -0.84, -0.63]) box(r, pen, 0, z, 0.63, 0.1, c.dark);
+  }
+  disc(r, pen, 0, 0, wide ? 0.48 : 0.4, c.glass);
+  disc(r, pen, 0, 0, 0.33, c.body);
+  box(r, pen, 0, 0.09, 0.55, 0.18, c.glass, 0.08);
+  for (const path of marks[c.paint]) {
+    const points = [];
+    for (let i = 0; i < path.length; i += 2) {
+      const x = path[i] * 0.4, z = 0.8 + path[i + 1] * 0.34;
+      points.push(pen.x(x, z), pen.y(x, z));
     }
-    disc(r, pen, 0, 0.35, 0.26, c.skin);
-    disc(r, pen, 0, -0.25, 0.5, c.mark);
-    r.circle(pen.x(0, -0.25), pen.y(0, -0.25), 0.3 * pen.scale, c.skin, { stroke: 0.1 * pen.scale });
-  } else {
-    disc(r, pen, 0, 0, 0.95, c.body);
-    for (let side = -0.55; side <= 0.55; side += 0.55) stroke(r, pen, side, 0.65 - Math.abs(side) * 0.4, side, -0.65 + Math.abs(side) * 0.4, 0.1, c.trim);
-    stroke(r, pen, 0, -0.8, 0.15, -1.15, 0.2, c.trim);
-    disc(r, pen, 0, 0, 0.45, c.skin);
-    for (let hand = -1; hand <= 1; hand += 2) {
-      const side = hand * 0.27;
-      disc(r, pen, side, 0.28, 0.17, c.mark);
-      disc(r, pen, side, 0.33, 0.08, p.ink);
-    }
+    r.poly(points, c.trim);
   }
 }
 
@@ -400,47 +383,7 @@ function drawPodium(r: Renderer, p: Palette, race: Race, texts: Texts, cheer: nu
       r.text(String(place + 1), x, base - height + 28, 32, place === 0 ? theme.accentText : theme.text, { weight: 'bold' });
     }
     const jump = r.reducedMotion ? 0 : (front ? 0 : Math.abs(Math.sin(race.elapsed * 5 + place)) * 7) + Math.sin(Math.PI * cheer) * 16;
-    drawPortrait(r, p, kart.pilot, x, base - height - 20 - jump, front ? 0.8 : 1);
+    drawVehicle(r, p, kart.pilot, local.set(x, base - height - 31 - jump, 0, front ? 17 : 21));
     if (index === 0) r.poly([x, base - height - 66 - jump, x - 9, base - height - 80 - jump, x + 9, base - height - 80 - jump], theme.accent);
   });
-}
-
-/** The driver from the front. */
-function drawPortrait(r: Renderer, p: Palette, pilot: PilotId, x: number, y: number, size: number): void {
-  const c = p.pilots[pilot];
-  const s = 20 * size;
-  const dot = (dx: number, dy: number, radius: number, color: Color) => r.circle(x + dx * s, y + dy * s, radius * s, color);
-  r.rect(x - 1.5 * s, y + 0.3 * s, 3 * s, 0.75 * s, c.body, { radius: 0.35 * s });
-  if (pilot === 'loir') for (const side of [-0.8, 0.8]) {
-    dot(side, -0.85, 0.5, c.skin);
-    dot(side, -0.85, 0.28, c.mark);
-  }
-  if (pilot === 'escargot') {
-    dot(0.5, -0.6, 0.95, c.mark);
-    r.circle(x + 0.5 * s, y - 0.6 * s, 0.6 * s, c.skin, { stroke: 0.18 * s });
-    for (const side of [-0.6, 0.1]) {
-      r.line(x + side * s * 0.6, y - 0.5 * s, x + side * s * 1.4, y - 1.6 * s, 0.18 * s, c.skin);
-      dot(side * 1.4, -1.65, 0.24, p.ink);
-    }
-  }
-  if (pilot === 'grenouille') for (const side of [-0.55, 0.55]) dot(side, -1, 0.42, c.skin);
-  dot(0, -0.25, pilot === 'escargot' ? 0.75 : 1, c.skin);
-  if (pilot === 'oie') r.poly([x - 0.45 * s, y - 0.15 * s, x + 0.45 * s, y - 0.15 * s, x, y + 0.4 * s], c.mark);
-  if (pilot === 'taupe') {
-    r.rect(x - s, y - 0.75 * s, 2 * s, 0.55 * s, c.body, { radius: 0.2 * s });
-    dot(0, 0.1, 0.32, c.mark);
-  }
-  if (pilot !== 'escargot') {
-    const [high, white] = pilot === 'grenouille' ? [-1.05, 0.28] : [-0.48, 0.22];
-    for (const side of [-0.45, 0.45]) {
-      dot(side * (pilot === 'grenouille' ? 1.2 : 0.9), high, white, p.bright);
-      dot(side * (pilot === 'grenouille' ? 1.2 : 0.9), high, white * 0.6, p.ink);
-    }
-  }
-  if (pilot === 'loir') dot(0, -0.05, 0.16, p.ink);
-  // A smile
-  if (pilot !== 'oie') {
-    r.line(x - 0.35 * s, y + 0.3 * s, x, y + 0.45 * s, 0.12 * s, pilot === 'taupe' ? c.mark : p.ink);
-    r.line(x, y + 0.45 * s, x + 0.35 * s, y + 0.3 * s, 0.12 * s, pilot === 'taupe' ? c.mark : p.ink);
-  }
 }

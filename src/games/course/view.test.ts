@@ -57,7 +57,7 @@ describe.each(TRACK_IDS)('2D view on %s', (id) => {
       const goose = race.karts.find(({ pilot }) => pilot === 'oie')! as Kart;
       for (const [right, front] of [[4, 6], [-4, 6], [3, -5]]) {
         Object.assign(goose, place(right, front), { heading: race.karts[0].heading });
-        const skins = circles(draw(), palette.pilots.oie.skin, 0.33 * 12.5);
+        const skins = circles(draw(), palette.pilots.oie.body, 0.33 * 12.5);
         expect(skins.length).toBe(1);
         expect(skins[0][0]).toBeCloseTo(180 + right * 9.5, 4);
         expect(skins[0][1]).toBeCloseTo(330 - front * 9.5, 4);
@@ -70,8 +70,8 @@ describe.each(TRACK_IDS)('2D view on %s', (id) => {
     const goose = race.karts.find(({ pilot }) => pilot === 'oie')!;
     for (const turn of [-0.8, 0.8]) {
       Object.assign(goose, place(0, 8), { heading: race.karts[0].heading + turn });
-      const spout = draw().find((call) => call.method === 'line' && String(call.args[5]) === String(palette.pilots.oie.trim))!;
-      const [x1, y1, x2, y2] = spout.args as number[];
+      const nose = draw().find((call) => call.method === 'line' && String(call.args[5]) === String(palette.pilots.oie.body))!;
+      const [x1, y1, x2, y2] = nose.args as number[];
       // A heading grows to the left.
       expect(Math.sign(x2 - x1)).toBe(-Math.sign(turn));
       expect(y2).toBeLessThan(y1);

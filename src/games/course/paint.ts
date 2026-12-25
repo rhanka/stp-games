@@ -1,3 +1,5 @@
+import { PILOTS, type PilotId } from './rules';
+import type { ShapeId } from './vehicles';
 import { hex, mix } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 
@@ -41,3 +43,14 @@ export const marks: Record<Paint, number[][]> = {
     [-0.8, -1, 0.8, 0.16, -0.15, 0.16],
   ],
 };
+
+// Keep the driver order of the seeded race. Only the drawing and the option names change.
+export const was = { loir: 'sprint', oie: 'aileron', taupe: 'dune', escargot: 'bolide', grenouille: 'derive' } as const satisfies Record<PilotId, ShapeId>;
+export function driver(value: string): PilotId {
+  return PILOTS.find(p => was[p] === value || p === value) ?? 'loir';
+}
+
+export function grid(theme: Theme, player: PilotId, chosen: Paint) {
+  const paints = PAINTS.filter(value => value !== chosen);
+  return Object.fromEntries(PILOTS.map(p => [p, finish(theme, p === player ? chosen : paints.shift()!)])) as Record<PilotId, Finish>;
+}
