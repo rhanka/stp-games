@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { advance, createRecordingRenderer, createTestContext, darkTestTheme, tap, testTheme } from '../../core/testing';
+import { createRecordingRenderer, createTestContext, darkTestTheme, tap, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
 import { DAY, EVENING, shade } from '../../gl3d/moods';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
@@ -10,7 +10,7 @@ import game from './index';
 import { indexOf, plan } from './layout';
 import nine from './parts/9';
 import { read } from './rules';
-import { ivory, type Needle, shineAt, sign, silk } from './view';
+import { ivory, type Needle, sign, silk } from './view';
 
 it('gives each pair a distinct silhouette without using its colour', () => {
   const shapes = silk.map((color, i) => {
@@ -23,7 +23,7 @@ it('gives each pair a distinct silhouette without using its colour', () => {
     const pen: Needle = {
       bar(x, y, w, d, angle) { marks.push([x, y, w, d, angle]); },
       dot(x, y, r) { marks.push([x, y, r]); },
-      fold() {}, shine() {},
+      fold() {},
     };
     sign(pen, i, 0, 0, 1, 0);
     expect(marks.length).toBeGreaterThan(0);
@@ -55,7 +55,7 @@ it('picks every square after a change of view or screen size', () => {
   }
 });
 
-it('shows the whole board within the scene budget and lights each ribbon in turn', () => {
+it('shows the whole board within the scene budget and lights the spools at the finish', () => {
   for (const theme of [testTheme, darkTestTheme]) for (const reducedMotion of [false, true]) {
     const round = game.create({ ...createTestContext({ meta: game.meta, options: { taille: '9' } }), part: nine });
     const scene = createRecordingRenderer3D({ ...VIEW, theme, reducedMotion });
@@ -71,26 +71,11 @@ it('shows the whole board within the scene budget and lights each ribbon in turn
       tap(round, ...middleOf(UPRIGHT.panelButtons[0]));
     }
     draw();
-    advance(round, 0.12);
-    draw();
-    if (reducedMotion) {
-      expect(scene.shapes('halo')).toHaveLength(0);
-      expect(round.outcome.value?.result).toBe('won');
-    } else {
-      expect(round.outcome.value).toBeNull();
-      expect(scene.shapes('halo').length).toBeGreaterThan(0);
-      advance(round, 1.85);
-      expect(round.outcome.value?.result).toBe('won');
-    }
+    expect(round.outcome.value?.result).toBe('won');
+    expect(scene.shapes('halo')).toHaveLength(reducedMotion ? 0 : 18);
     round.view!.show('2d');
     const flat = Object.assign(createRecordingRenderer({ ...VIEW, reducedMotion }), { theme });
     round.render(flat);
     expect(flat.calls.some(c => c.method === 'poly')).toBe(true);
-  }
-  for (let i = 0; i < 9; i++) {
-    const peak = (i + 0.675) * 1.8 / 10;
-    expect(shineAt(peak, i, 9, 0)).toBeCloseTo(1);
-    expect(shineAt(peak, i + 1, 9, 0)).toBe(0);
-    expect(shineAt(1.81, i, 9, 1)).toBe(0);
   }
 });

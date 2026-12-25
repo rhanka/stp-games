@@ -14,7 +14,7 @@ export interface Picture {
   cursor: number;
   active: number;
   point?: Point;
-  finish: number;
+  finished: boolean;
   guide: ReturnType<typeof hint> | null;
 }
 
@@ -26,7 +26,7 @@ export const mat = [hex(0x257576), hex(0x133941)];
 const shade = withAlpha(ink, 0.28);
 const gleam = silk.map(c => mix(c, ivory, 0.42));
 const hem = silk.map(c => mix(c, ink, 0.4));
-const light = Array.from({ length: 17 }, (_, i) => withAlpha(ivory, i / 24));
+const light = withAlpha(ivory, 0.35);
 const pi = Math.PI;
 
 /** Both views weave the very same marks. Widths are fractions of one square. */
@@ -34,7 +34,6 @@ export interface Needle {
   bar(x: number, y: number, width: number, depth: number, angle: number, color: Color, height: number): void;
   dot(x: number, y: number, radius: number, color: Color, height: number): void;
   fold(x: number, y: number, slope: number, i: number): void;
-  shine(x: number, y: number, amount: number): void;
 }
 export function sign(pen: Needle, i: number, x: number, y: number, size: number, h: number) {
   const bar = (turn: number, w = 1, d = 0.26, a = 0, b = 0, color = ivory, lift = 0) =>
@@ -53,15 +52,10 @@ export function sign(pen: Needle, i: number, x: number, y: number, size: number,
   }
 }
 
-export function shineAt(finish: number, i: number, count: number, part: number) {
-  if (finish < 0) return 0;
-  const t = finish / 1.8 * (count + 1) - i - part * 0.65;
-  return t > 0 && t < 1.35 ? Math.sin(t * pi / 1.35) : 0;
-}
 
 /** The last piece grows under the finger until it reaches the centre. */
-export function weave(pen: Needle, picture: Picture, calm: boolean) {
-  const { paths, grid, guide, finish, active, point, cursor: tip } = picture;
+export function weave(pen: Needle, picture: Picture) {
+  const { paths, grid, guide, active, point, cursor: tip } = picture;
   const n = grid.side;
   paths.forEach((line, i) => {
     for (let j = 1; j < line.length; j++) {
@@ -94,8 +88,6 @@ export function weave(pen: Needle, picture: Picture, calm: boolean) {
           sign(pen, i, b.x, b.y, 0.3, 0.045);
         }
       }
-      const lit = calm ? 0 : shineAt(finish, i, n, j / line.length);
-      if (lit) pen.shine(x, y, lit);
     }
   });
   // The free end can already turn inside the current square. It does
@@ -136,7 +128,7 @@ export function weave(pen: Needle, picture: Picture, calm: boolean) {
 }
 
 export function drawFlat(r: Renderer, picture: Picture) {
-  const { board: { pitch: s, left, top }, grid: { pairs, side: n }, active, cursor, paths, finish } = picture;
+  const { board: { pitch: s, left, top }, grid: { pairs, side: n }, active, cursor, finished } = picture;
   const X = (u: number) => left + u * s, Y = (v: number) => top + v * s;
   const pen: Needle = {
     bar(x, y, w, d, rotation, color) {
@@ -147,7 +139,6 @@ export function drawFlat(r: Renderer, picture: Picture) {
       r.rect(X(x - 0.26), Y(y - 0.26), 0.52 * s, 0.52 * s, silk[i]);
       r.poly([X(x - 0.26), Y(y + slope * 0.26), X(x + 0.26), Y(y - slope * 0.26), X(x - 0.26), Y(y - slope * 0.26)], hem[i]);
     },
-    shine(x, y, amount) { r.circle(X(x), Y(y), s * 0.72, light[Math.round(amount * 16)], { halo: true }); },
   };
   r.rect(-1000, -500, 2400, 1500, mat[Number(r.theme.dark)]);
   const width = n * s;
@@ -156,7 +147,7 @@ export function drawFlat(r: Renderer, picture: Picture) {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     r.rect(X(x) + 0.65, Y(y) + 0.65, s - 1.3, s - 1.3, maple[(x + y) % 2], roundOf(2));
   }
-  weave(pen, picture, r.reducedMotion);
+  weave(pen, picture);
   pairs.forEach((pair, i) => pair.forEach(at => {
     const { x, y } = centre(n, at);
     pen.dot(x, y + 0.035, 0.415, shade, 0);
@@ -165,7 +156,7 @@ export function drawFlat(r: Renderer, picture: Picture) {
     pen.dot(x, y, 0.318, silk[i], 0);
     sign(pen, i, x, y, 0.51, 0);
     if (active === i) r.circle(X(x), Y(y), s * 0.462, ink, roundOf(0, 2));
-    if (!r.reducedMotion && finish >= 0) pen.shine(x, y, shineAt(finish, i, n, Number(at !== paths[i][0])));
+    if (finished && !r.reducedMotion) r.circle(X(x), Y(y), s * 0.72, light, { halo: true });
   }));
   if (cursor >= 0) drawMarkBox(r, X(cursor % n), Y(Math.floor(cursor / n)), s, s, 4);
 }

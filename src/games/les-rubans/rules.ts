@@ -61,5 +61,6 @@ export function hint(paths: Paths, answer: Paths) {
   const lines = answer.map((line, i) => paths[i][0] === line.at(-1) ? [...line].reverse() : line);
   const wrong = paths.findIndex((path, i) => path.some((at, j) => at !== lines[i][j]));
   const i = wrong >= 0 ? wrong : paths.findIndex((path, k) => path.length < lines[k].length);
+  if (i < 0) return null;
   return { i, wrong: wrong >= 0, line: lines[i] };
 }

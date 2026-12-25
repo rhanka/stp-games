@@ -38,7 +38,7 @@ it('keeps 90 distinct grids with one complete answer each, in order of search ef
       const choices = [];
       while (!won(grid, paths)) {
         choices.push(paths.filter(path => !path.length).length);
-        const step = hint(paths, answer);
+        const step = hint(paths, answer)!;
         expect(step.i).toBe(choices.length - 1);
         paths = paths.map((path, i) => step.i === i ? [...step.line] : path);
       }
@@ -62,6 +62,7 @@ it('requires both coverage and joins, with no diagonals, wrap, repeated square o
 it('cuts at the first intersection, restores a retracted cut and checks hints in either direction', () => {
   const grid = read(3, '00022022');
   const before = [[0, 3, 4, 5, 2], [6, 7, 8]];
+  expect(hint(before, before)).toBeNull();
   expect(start(grid, before, 4)?.path).toEqual([0, 3, 4]);
   expect(start(grid, before, 2)?.path).toEqual([2]);
   const cut = lay(before, 1, [6, 7, 4]);

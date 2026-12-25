@@ -50,7 +50,6 @@ export function create(ctx: GameContext): GameInstance {
   let history = saved?.history ?? [];
   let paths = saved?.paths ?? empty();
   let cursor = 0, keys = false, calm = false, closed = false;
-  let finish = -1;
   if (prepared === 'cover') paths = answer.map((line, i) => i === 3 ? [] : line);
   if (prepared === 'undo') {
     history = [paths];
@@ -106,6 +105,7 @@ export function create(ctx: GameContext): GameInstance {
     say(details.filter(Boolean).join('. '));
   }
   function save() {
+    if (outcome.peek()) return;
     const previous = hand && moved() ? [...history, hand.before] : history;
     if (previous.length || paths.some(line => line.length) || saves.peek() || saved) {
       saves.value = JSON.stringify([levels[level], paths, previous.slice(-50)]);
@@ -130,7 +130,8 @@ export function create(ctx: GameContext): GameInstance {
       const at = offset + level;
       const old = marks(progress.peek());
       progress.value = old.slice(0, at) + '1' + old.slice(at + 1);
-      finish = 0;
+      saves.value = '';
+      outcome.value = { result: 'won', message: t.result };
       say(t.won, true);
       ctx.sound?.('capture');
       ctx.did?.('won');
@@ -259,6 +260,7 @@ export function create(ctx: GameContext): GameInstance {
     ctx.sound?.('card');
     if (index === 1) {
       guide = hint(paths, answer);
+      if (!guide) return;
       mode = 'hint';
       focus = 0;
       const line = guide.wrong ? paths[guide.i] : guide.line;
@@ -330,8 +332,8 @@ export function create(ctx: GameContext): GameInstance {
     } else describe(t.blocked);
   }
   const picture = (): Picture => ({
-    board, grid, paths, finish, guide,
-    cursor: finish < 0 && mode === 'board' && (keys || hand) ? cursor : -1,
+    board, grid, paths, finished: !!outcome.peek(), guide,
+    cursor: !outcome.peek() && mode === 'board' && (keys || hand) ? cursor : -1,
     active: hand?.i ?? -1, point: hand?.point,
   });
   return {
@@ -344,7 +346,7 @@ export function create(ctx: GameContext): GameInstance {
     fit(shape) { if (!hand?.keyboard) cancel(); table.fit(shape); },
     field: table.field, target3d: table.target,
     input(event) {
-      if (closed || finish >= 0) return;
+      if (closed || outcome.peek()) return;
       if (event.type === 'action' && event.phase === 'down') {
         const touching = interrupted || (hand && !hand.keyboard);
         interrupted = false;
@@ -401,7 +403,6 @@ export function create(ctx: GameContext): GameInstance {
       interrupted = false;
       if (closed || outcome.peek()) return;
       if (!hand || hand.keyboard) orbit.update(dt, calm);
-      if (finish >= 0 && (calm || (finish += dt) >= 1.8)) outcome.value = { result: 'won', message: t.result };
     },
     render3d(r) {
       calm = r.reducedMotion;
@@ -416,7 +417,7 @@ export function create(ctx: GameContext): GameInstance {
         drawFlat(l.wide ? framed.on(r, l.sheet) : r, picture());
         r.opacity(1);
       }
-      if (finish >= 0) return;
+      if (outcome.peek()) return;
       const pressed = Number(touch.target ?? -1);
       const selected = keys && mode !== 'board' ? focus : -1;
       if (mode === 'path') {

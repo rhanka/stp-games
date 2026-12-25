@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import { createSession } from '../../core/session';
+import { createSaved, followSaved } from '../../shell/saved';
 import type { GameInstance } from '../../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
 import { cellRect, stoneRect, UPRIGHT, VIEW } from '../../grids/layout';
@@ -86,6 +88,9 @@ for (const vue of ['2d', '3d']) {
       press(round, 'primary');
       path.slice(1).forEach(go);
     }
+    expect(round.saves!.value).toBe('');
+    round.view!.show('2d');
+    expect(round.saves!.value).toBe('');
     advance(round, 2);
     expect(round.outcome.value?.result).toBe('won');
     expect(game.kept!(round.progress!.value)).toBe(fr.kept(1));
@@ -233,4 +238,24 @@ it('lifts the button on slide off and forgets the press on resize', () => {
   round.fit!({ ...VIEW, wide: false, over: { left: 0, right: 0 } });
   round.input({ type: 'pointer', phase: 'up', x, y });
   expect(round.status.value).toBe(fr.start);
+});
+
+it('ends on release and clears the shell resume entry without a tick', () => {
+  const store = createSaved(() => { throw new Error('memory only'); });
+  const session = createSession(game, { seed: () => 1 });
+  const stop = followSaved(session, game.meta.id, store);
+  session.start({ vue: '2d' }, 'last');
+  const send = (phase: 'down' | 'move' | 'up', at: number) => {
+    const [x, y] = middleOf(cellRect(board, at));
+    session.input({ type: 'pointer', x, y, phase });
+  };
+  send('down', 6);
+  send('move', 7);
+  expect(store.of(game.meta.id).round).toBeDefined();
+  send('up', 7);
+  expect(session.state.value.phase).toBe('ended');
+  expect(store.of(game.meta.id).round).toBeUndefined();
+  expect(game.kept!(store.of(game.meta.id).progress!)).toBe(fr.kept(1));
+  stop();
+  session.stop();
 });

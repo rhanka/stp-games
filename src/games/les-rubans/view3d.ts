@@ -4,15 +4,15 @@ import { lathe, plate, type Mesh } from '../../gl3d/shapes';
 import type { Camera, Renderer3D } from '../../gl3d/types';
 import { solidFrame } from '../../grids/marks';
 import { centre, indexOf } from './layout';
-import { gold, ink, ivory, joint, maple, mat, type Needle, type Picture, rim, shineAt, sign, silk, weave } from './view';
+import { gold, ink, ivory, joint, maple, mat, type Needle, type Picture, rim, sign, silk, weave } from './view';
 
 let flange: Mesh | undefined, crease: Mesh | undefined, disc: Mesh | undefined;
 const underside = silk.map(c => mix(c, ink, 0.32));
-const shine = Array.from({ length: 17 }, (_, i) => withAlpha(hex(0xffe6ad), i / 16));
+const shine = withAlpha(hex(0xffe6ad), 0.45);
 const thread = hex(0xc3ab7a);
 
 export function drawScene(r: Renderer3D, camera: Camera, picture: Picture) {
-  const { grid: { side: n, pairs }, active, paths, cursor, finish, point } = picture;
+  const { grid: { side: n, pairs }, active, paths, cursor, finished, point } = picture;
   const dark = r.theme.dark;
   r.begin(camera, { mood: dark ? EVENING : DAY, whole: true, stage: { min: [-n, -0.5, -n], max: [n, 1, n] } });
   r.material('felt');
@@ -63,10 +63,9 @@ export function drawScene(r: Renderer3D, camera: Camera, picture: Picture) {
       r.mesh(half, 0, 0, -0.016, silk[i]);
       r.pop();
     },
-    shine(x, z, amount) { if (amount) r.halo(x, 0.09, z, 1.6, shine[Math.round(16 * amount)], true); },
   };
   r.material('satin');
-  weave(pen, picture, r.reducedMotion);
+  weave(pen, picture);
 
   const lip = flange ??= lathe([[0, 0], [0.37, 0], [0.4, 0.018], [0.4, 0.052], [0.375, 0.068], [0, 0.068]], 24);
   pairs.forEach((pair, i) => pair.forEach(at => {
@@ -106,8 +105,7 @@ export function drawScene(r: Renderer3D, camera: Camera, picture: Picture) {
     }
     r.pop();
     if (active === i) solidFrame(r, x, 0.04, z, 0.97, 0.97, 0.06, ink);
-    const lit = r.reducedMotion ? 0 : shineAt(finish, i, n, Number(!unwinding));
-    if (lit) r.halo(x, 0.36, z, 1.6, shine[Math.round(16 * lit)], true);
+    if (finished && !r.reducedMotion) r.halo(x, 0.36, z, 1.6, shine, true);
   }));
   if (cursor >= 0) {
     const { x, y } = centre(n, cursor);
