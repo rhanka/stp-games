@@ -20,18 +20,18 @@ export const fr = {
   why: {
     no: 'C’est refusé. Vérifiez ce que vous avez tapé.',
     nobody: 'Reconnectez-vous avec Google.',
-    many: 'Trop d’essais à la suite. Attendez une minute.',
+    many: 'Réessayez dans quelques minutes.',
     later: 'Ce n’est pas enregistré. Réessayez dans quelques minutes.',
     closed: 'Le jeu à deux est fermé pour vérification.',
     away: 'Le jeu à deux ne répond pas. Réessayez dans quelques minutes.',
   },
   yesLater: 'Votre accord n’a pas été enregistré. Réessayez dans quelques minutes.',
-  locked: 'Trop de codes faux. Votre code est bloqué pendant une heure.',
+  locked: 'Trop de codes faux. Votre code est bloqué, une heure au plus.',
 
   join: 'Jouer à deux, en famille',
   first: 'Un adulte se connecte avec Google. Son nom et son adresse ne sont pas gardés.',
   signIn: 'Se connecter',
-  notAdult: 'Cet appareil est celui d’un enfant. Ouvrez cette page sur le vôtre.',
+  notAdult: 'Cet appareil est celui d’un enfant. Un adulte ouvre cette page sur le sien.',
 
   number: 'Votre numéro',
   sendNumber: `Envoyez-le à ${inCharge.fr}. Votre famille ouvre quand il est accepté.`,
@@ -140,6 +140,7 @@ export const fr = {
   erasing: 'On efface…',
   erased: 'C’est effacé. Les copies le perdent après 7 jours.',
   erasedLater: 'C’est effacé du jeu. Le service finit le reste dès qu’il peut.',
+  eraseUnknown: 'La réponse n’est pas venue. Reconnectez-vous pour voir si tout est effacé.',
 
   forgot: 'Code oublié',
   forgotWhat: `Tous les appareils de la famille se déconnectent, celui-ci aussi. Vous aurez un nouveau numéro, à envoyer à ${inCharge.fr}.`,
@@ -152,13 +153,14 @@ export const fr = {
 
   device: 'L’appareil d’un enfant',
   showThem: 'Un adulte de la famille tape ces chiffres sur son téléphone, dans « Ma famille ».',
-  firstAdult: 'L’appareil est au premier adulte invité qui les tape. S’il lit « C’est refusé », prenez de nouveaux chiffres.',
+  firstAdult: 'L’appareil est au premier adulte invité qui les tape. S’il lit « C’est refusé », il faut de nouveaux chiffres.',
   itIs: (name: string) => `C’est l’appareil de ${name}`,
   adults: (names: string) => `Les adultes : ${names}.`,
   notThem: 'Ce n’est pas le bon surnom ?',
+  notTheirs: (name: string) => `Cet appareil ne sera plus celui de ${name}.`,
   restart: 'Recommencer',
   ofAdult: 'Cet appareil est celui d’un adulte. Ouvrez cette page sur celui de l’enfant.',
-  noNewDigits: 'Pas de chiffres pour le moment. Réessayez dans quelques minutes.',
+  noNewDigits: 'Réessaie dans quelques minutes.',
 };
 
 export const en: typeof fr = {
@@ -174,18 +176,18 @@ export const en: typeof fr = {
   why: {
     no: 'It was refused. Check what you typed.',
     nobody: 'Sign in again with Google.',
-    many: 'Too many tries in a row. Wait a minute.',
+    many: 'Try again in a few minutes.',
     later: 'It was not saved. Try again in a few minutes.',
     closed: 'The game for two is closed for a check.',
     away: 'The game for two does not answer. Try again in a few minutes.',
   },
   yesLater: 'Your yes was not saved. Try again in a few minutes.',
-  locked: 'Too many wrong codes. Your code is locked for an hour.',
+  locked: 'Too many wrong codes. Your code is locked, for an hour at most.',
 
   join: 'Play together, as a family',
   first: 'An adult signs in with Google. Their name and address are not kept.',
   signIn: 'Sign in',
-  notAdult: 'This is a child’s device. Open this page on yours.',
+  notAdult: 'This is a child’s device. An adult opens this page on their own.',
 
   number: 'Your number',
   sendNumber: `Send it to ${inCharge.en}. Your family opens once it is accepted.`,
@@ -294,6 +296,7 @@ export const en: typeof fr = {
   erasing: 'Erasing…',
   erased: 'It is erased. The copies lose it after 7 days.',
   erasedLater: 'It is erased from the game. The service finishes the rest as soon as it can.',
+  eraseUnknown: 'The answer did not come. Sign in again to see whether everything is erased.',
 
   forgot: 'Forgotten code',
   forgotWhat: `Every device of the family signs out, this one too. You will get a new number, to send to ${inCharge.en}.`,
@@ -310,9 +313,10 @@ export const en: typeof fr = {
   itIs: (name) => `This is the device of ${name}`,
   adults: (names) => `The adults: ${names}.`,
   notThem: 'Is it not the right nickname?',
+  notTheirs: (name) => `This device will no longer be the one of ${name}.`,
   restart: 'Start again',
   ofAdult: 'This is an adult’s device. Open this page on the child’s.',
-  noNewDigits: 'No digits at the moment. Try again in a few minutes.',
+  noNewDigits: 'Try again in a few minutes.',
 };
 
 export const texts = spoken({ fr, en });

@@ -52,7 +52,7 @@ function Waiting({ family, isClosed, why, around }: VisitProps) {
       <OwnNumber number={family.number} />
       <Main icon="again" isBusy={isBusy} onClick={() => void look()}>{texts.look}</Main>
       <p role="status" class="g-people-news">{hasLooked && !isBusy && !why ? texts.notYet : ''}</p>
-      <Leave around={around} question={texts.leaveFirst} />
+      <Leave around={around} question={family.people.length > 0 ? texts.leaveSure : texts.leaveFirst} />
     </Page>
   );
 }

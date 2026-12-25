@@ -1,7 +1,7 @@
 // `device`: a device that nobody holds shows six digits, until the phone of a parent has typed them. Then it says whose it is, so that everybody sees if it went to the wrong family.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { type Answer, calls, type Digits, inTime, type Person, type Why } from './calls';
-import { Chip, hourOf, Main, nameOf, Page, Shown, Trouble, useLook } from './parts';
+import { Chip, hourOf, Main, nameOf, Page, Shown, Sure, Trouble, useLook } from './parts';
 import { texts } from './texts';
 
 /** Milliseconds between two looks. */
@@ -70,9 +70,10 @@ export function Device() {
 
   if (state.at === 'loading') return <Page key="loading" title={texts.device}><p role="status">{texts.wait}</p></Page>;
   if (state.at === 'failed') {
+    // A child can read this. `many` and `no`: too many devices wait, or the service opens none for now.
     return (
       <Page key="failed" title={texts.device}>
-        <Trouble why={state.why === 'closed' || state.why === 'many' || state.why === 'no' ? state.why : 'away'} words={{ no: texts.noNewDigits }} />
+        <Trouble why={state.why === 'closed' || state.why === 'many' || state.why === 'no' ? state.why : 'away'} words={{ no: texts.noNewDigits, many: texts.noNewDigits }} />
         <Main icon="again" onClick={() => void start()}>{texts.retry}</Main>
       </Page>
     );
@@ -84,7 +85,7 @@ export function Device() {
       <Page key="person" title={texts.itIs(nameOf(person))}>
         {adults.length > 0 && <p>{texts.adults(adults.join(', '))}</p>}
         <p>{texts.notThem}</p>
-        <Chip icon="again" onClick={() => void start(true)}>{texts.restart}</Chip>
+        <Sure icon="again" question={texts.notTheirs(nameOf(person))} yes={texts.newDigits} isBusy={false} onYes={() => void start(true)}>{texts.newDigits}</Sure>
       </Page>
     );
   }

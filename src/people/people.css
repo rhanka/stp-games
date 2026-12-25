@@ -30,7 +30,8 @@
   white-space: normal;
 }
 
-.g-people form {
+/* Two classes: the pages around these screens have a style of their own for a form and a list. */
+.g-people .g-people-form {
   display: grid;
   justify-items: start;
   gap: 1rem;
@@ -125,6 +126,13 @@
 
 .g-people select.g-field {
   width: auto;
+  max-width: 100%;
+  height: 3rem;
+  padding: 0 1.125rem;
+  border: 2px solid var(--st-semantic-game-ivory-ring);
+  border-radius: var(--st-component-tag-radius);
+  background: var(--st-semantic-game-ivory-light);
+  color: var(--st-semantic-game-ivory-text);
   color-scheme: light;
 }
 

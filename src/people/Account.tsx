@@ -55,8 +55,11 @@ const comeIn = (isEntry: boolean): Promise<Answer<Family>> => inTime(async (late
 
 /** What the family pages ask of this one. */
 export interface Around {
-  /** Reads the family again. What is on the screen stays when that fails. */
-  look(): Promise<void>;
+  /**
+   * Reads the family again. What is on the screen stays when that fails. `act` can call it as it is: `ms` is what is left of the wait.
+   * `ifNobody`: what to say when nobody holds this device any more.
+   */
+  look(_?: unknown, ms?: number, ifNobody?: string): Promise<void>;
   /** Nobody holds this device any more. */
   leave(sentence: string): void;
   erased(sentence: string): void;
@@ -86,12 +89,12 @@ export function Account({ screen }: { screen: 'join' | 'family' }) {
   }, []);
 
   const around: Around = {
-    async look() {
+    async look(_, ms, ifNobody = texts.why.nobody) {
       const own = ++asked.current;
-      const answer = await calls.family();
+      const answer = await inTime(calls.family, ms);
       if (!here.current || own !== asked.current) return;
       if (answer.ok) setState({ at: 'family', family: answer.value, isClosed: answer.isClosed, why: null });
-      else if (answer.why === 'nobody') setState({ at: 'nobody', sentence: texts.why.nobody });
+      else if (answer.why === 'nobody') setState({ at: 'nobody', sentence: ifNobody });
       else setState((before) => (before.at === 'family' ? { ...before, why: answer.why === 'closed' ? 'closed' : 'away' } : before));
     },
     leave(sentence) {
