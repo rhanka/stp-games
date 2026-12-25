@@ -10,7 +10,8 @@ const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low,
 const ease = (t: number) => t * t * (3 - 2 * t);
 
 /** Where the tip of a sweep is along its ledge. */
-export function sweepAt({ arm: { from, columns: [first, last] }, ...state }: ArmState): number {
+export function sweepAt(state: ArmState): number {
+  const { from, columns: [first, last] } = state.arm;
   const share = state.phase === 'act' ? shareOf(state) : 0;
   const [left, right] = [first - 0.4, last + 1.4];
   return from === 'right' ? right + (left - right) * share : left + (right - left) * share;

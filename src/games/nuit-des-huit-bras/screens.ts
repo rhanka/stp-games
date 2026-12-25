@@ -26,7 +26,7 @@ export interface Screen {
   readonly arms: readonly Arm[];
   /** Leaving by one side comes back by the other: the way goes behind the tower. */
   readonly round?: true;
-  /** Push of a gust, in metres per second per second; 0 inside the tower. */
+  /** Push of a gust on who is in the air, in metres per second; 0 inside the tower. */
   readonly gust: number;
   /** Row that the crest of a wave reaches. */
   readonly crest: number;
@@ -42,7 +42,7 @@ export const SCREENS: readonly Screen[] = [
   {
     // It teaches: a jump and a ladder, then the flame, then the first arm.
     id: 'scaffold',
-    gust: 2,
+    gust: 1.6,
     crest: 11,
     rows: [
       '................',
@@ -117,7 +117,7 @@ export const SCREENS: readonly Screen[] = [
   },
   {
     id: 'crane',
-    gust: 4,
+    gust: 2.2,
     crest: 14,
     rows: [
       '................',

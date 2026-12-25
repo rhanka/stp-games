@@ -48,11 +48,11 @@ function comeBack(world: World): void {
   keeper.safe = SAFE;
 }
 
-/** The flame takes the blow; without it, a life goes. */
+/** The flame takes the blow; without it, a life goes. The sea takes a life: the lamp where one comes back gives the flame again. */
 export function blow(world: World, from = 0, sea = false): void {
   const { keeper, state: { hero } } = world;
   if (world.done >= 0 || (keeper.safe > 0 && !sea)) return;
-  if (keeper.flame || !world.taught) {
+  if (!world.taught || (keeper.flame && !sea)) {
     if (keeper.flame) world.news.push('out');
     keeper.flame = false;
     keeper.safe = SAFE;
@@ -65,7 +65,6 @@ export function blow(world: World, from = 0, sea = false): void {
     }
     return;
   }
-  if (keeper.safe > 0 && sea) return comeBack(world);
   world.lives--;
   world.news.push('life');
   if (world.lives > 0) comeBack(world);
@@ -117,7 +116,9 @@ export function stepWorld(world: World, asked: Input, random: () => number): voi
   keeper.safe = Math.max(0, keeper.safe - DT);
   keeper.stun = Math.max(0, keeper.stun - DT);
 
-  let push = stepStorm(world, random);
+  // Feet on the ground hold: nobody is blown off a ledge.
+  const gust = stepStorm(world, random);
+  let push = hero.ground ? 0 : gust;
   stepArms(screen, arms, { row: Math.round(keeper.y), lit, random }, DT, ({ phase }) => world.news.push(phase === 'sign' ? 'sign' : 'act'));
   for (const [i, { column, row }] of place.ladders.entries()) state.shut[i] = arms.states.some((one) => holds(one) && one.arm.kind === 'wind' && one.arm.row === row && one.arm.columns[0] === column);
 

@@ -4,7 +4,7 @@ import { explore } from '../../platform/robot';
 import { PACES, type Pace } from './arms';
 import { readPlace } from './place';
 import { createRobot, GOOD, type Hand, SLOW } from './robot';
-import { blow, stepWorld } from './rules';
+import { blow, stepWorld, WAVE } from './rules';
 import { SCREENS, spots } from './screens';
 import { createWorld, KEEPER, type News, type World } from './world';
 
@@ -80,7 +80,7 @@ describe('the flame', () => {
 it('the wave carries up, and takes the flame', () => {
   const world = createWorld(0, 'brise', 1);
   Object.assign(world.state.hero, { x: 15, y: 1.5 });
-  world.swell = 0;
+  world.swell = WAVE[0];
   let high = 20;
   const random = createRandom(1);
   for (let i = 0; i < 60 * 3.5; i++) {
