@@ -174,6 +174,10 @@ yet: the site has neither the button nor any of this code (`src/duo/closed.test.
   `Players`, and `src/duo/open.ts` names it. Whatever it answers late, wrong or not at all is a refusal. The right to play has an end: `keepRight` asks again long before it.
 - An end that the board has not decided has the same words for everyone, and the same message between devices: the other player never learns why.
 - `src/duo/game.ts` is what a game gives, from `src/games/<id>/online/index.ts`. The pages come when the button is pressed.
+- `src/people/` has the three screens of the accounts, which no page opens yet. `open(root, screen)`, from `index.tsx`, fills an element with `join` (an adult signs in and ends a first
+  visit), `family` (an adult looks after theirs) or `device` (a device that nobody holds shows six digits), and gives what closes it. They come alone, 15 KB at most with their style
+  (`published.test.ts`), and call `/auth` and `/api/games/v1` of this origin. `calls.ts` knows one yes for each call: anything else is a refusal or a failure, and nobody waits more than 8 s.
+  Every text is in `texts.ts`. `testService.ts` is the accounts in memory, for the tests: no network.
 - `src/core/net/contract.ts` is the contract with the service of the rooms, copied as it is: never edit it. A game gives its referee, a `RoomCode`, as
   `room` in `src/games/<id>/online/room.ts`, with the language only: no clock, no chance, nothing later, 8,192 bytes at most.
 - `src/shell/build/rules.ts` puts these referees in one script of their own. `npm run build` does not make it.
