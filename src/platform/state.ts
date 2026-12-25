@@ -1,4 +1,5 @@
 import type { Body } from './body';
+import type { stepHero } from './hero';
 import type { Level } from './level';
 
 /** What a player asks for, during one step. */
@@ -32,6 +33,8 @@ export interface Feel {
   readonly hangs: boolean;
   /** Steps on the ground after a fall, before the last lamp. */
   readonly down: number;
+  /** Another body than the usual one, brought by the game: a game that has none does not carry its code. */
+  readonly body?: typeof stepHero;
 }
 export const FEEL: Feel = { w: 0.7, h: 1.2, run: 8, start: 70, stop: 80, air: 40, jump: 3.3, rise: 0.38, cut: 3.6, fall: 1.35, fastest: 19, late: 6, early: 7, corner: 0.3, spring: 5.6, hop: 2.4, climb: 4.5, hangs: false, down: 40 };
 

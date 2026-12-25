@@ -19,7 +19,7 @@ export function step(level: Level, state: State, input: Input, feel: Feel = FEEL
     return;
   }
   const given = hero.mode === 'free' ? carry(boxes, hero) : { vx: 0, vy: 0, crushed: false };
-  stepHero(level, boxes, state, input, feel, given);
+  (feel.body ?? stepHero)(level, boxes, state, input, feel, given);
   const crushed = push(boxes, hero) || given.crushed;
   stepThings(level, boxes, state);
   if (level.water) state.water = Math.min(level.water.to, state.water + level.water.speed * DT);

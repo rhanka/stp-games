@@ -6,7 +6,8 @@ import { type Body, fallTo, isWall, moveX, riseTo } from './body';
 import { type Level, tileAt, TILE } from './level';
 import { clamp, DT, toward } from './maths';
 import { BOX, type Boxes } from './movers';
-import type { Hero, Input, State } from './state';
+import { surfaceAt, type Waters } from './pools';
+import { FEEL, type Feel, type Hero, type Input, type State } from './state';
 
 /** Tiles, seconds, and steps of 1/60 s. */
 export interface Weight {
@@ -35,12 +36,12 @@ export interface Weight {
 }
 export const HEAVY: Weight = {
   walk: 1.6, run: 5.2, crawl: 1.2, swim: 2.2, start: 13, stop: 20.8, air: 3, gravity: 13, bend: 7, land: 7, landRun: 9, stand: [3.4, 0.55], leap: 0.9, high: 0.95,
-  late: 6, early: 15, wait: 1.2, safe: 3.05, hard: 5.05, knee: 48, roll: 30, rolls: 2.5, reach: 2.1, grip: 0.35, pull: 48, doubt: 18, lower: 36, out: 30, tall: 1.75, low: 0.95, crack: 42, hurt: 50,
+  late: 6, early: 15, wait: 1.3, safe: 3.05, hard: 5.05, knee: 48, roll: 30, rolls: 2.5, reach: 2.1, grip: 0.35, pull: 48, doubt: 18, lower: 36, out: 30, tall: 1.75, low: 0.95, crack: 42, hurt: 50,
 };
 /** The same body, that answers sooner: its weight is all at the end of its movements. */
 export const PROMPT: Weight = { ...HEAVY, bend: 3, start: 26, land: 8, landRun: 11 };
 
-export type Act = 'stand' | 'bend' | 'air' | 'land' | 'knee' | 'roll' | 'low' | 'catch' | 'hang' | 'pull' | 'lower' | 'swim' | 'out' | 'hurt';
+export type Act = 'stand' | 'bend' | 'air' | 'land' | 'knee' | 'roll' | 'low' | 'catch' | 'hang' | 'pull' | 'lower' | 'swim' | 'out' | 'step' | 'hurt';
 export interface Weighted extends Hero {
   act: Act;
   /** Steps since it began, and the step of the run when the body was last moved. */
@@ -61,6 +62,12 @@ export function giveWeight({ hero, steps }: State): Weighted {
   return Object.assign(hero, { act: 'stand', since: 0, seen: steps, fromX: 0, fromY: 0, toX: 0, toY: 0, jump: 'stand', lip: hero.x, slab: -1, load: 0, broken: 0, safeX: hero.x, safeY: hero.y } as const);
 }
 
+/** What `step` needs to move this body. With `waters`, the numbers of `createPools` are the first ones of `state.own`. */
+export const feelOf = (weight: Weight, waters?: Waters): Feel => ({
+  ...FEEL, w: 0.6, h: weight.tall,
+  body: (level, boxes, state, input) => stepWeight(level, boxes, state, input, weight, waters && surfaceAt(waters, state.own, state.hero.x, state.hero.y)),
+});
+
 /** Up to here a pull of the thumb is a careful step, over it a run. */
 export const CAREFUL = 0.62;
 const EPS = 1e-6;
@@ -77,9 +84,10 @@ function holds({ level, now, count }: Boxes, x: number, y: number): boolean {
   for (let i = 0; i < count * BOX; i += BOX) if (x > now[i] && x < now[i] + now[i + 2] && Math.abs(now[i + 1] + now[i + 3] - y) < 0.05) return true;
   return false;
 }
-/** Tiles from the middle of the feet to the end of the floor on this side, or Infinity when there is none before `most` or before a wall. */
+/** Tiles from the middle of the feet to the end of the floor on this side (less than 0 when they are past it), or Infinity when there is none before `most` or before a wall. */
 export function edgeAhead(boxes: Boxes, { x, y }: Body, side: 1 | -1, most: number): number {
-  for (let far = 0; far <= most; far += 0.05) {
+  if (!holds(boxes, x, y)) for (let past = 0.05; past < 0.4; past += 0.05) if (holds(boxes, x - side * past, y)) return -Math.max(0, Math.abs(x - Math.round(x)) < 0.4 ? Math.abs(x - Math.round(x)) : past);
+  for (let far = 0; far <= most + EPS; far += 0.05) {
     const at = x + side * far;
     if (isWall(tileAt(boxes.level, Math.floor(at), Math.floor(y + 0.5)))) return Infinity;
     if (holds(boxes, at, y)) continue;
@@ -93,7 +101,7 @@ export function edgeAhead(boxes: Boxes, { x, y }: Body, side: 1 | -1, most: numb
 function edgeAt(level: Level, { x, y, w }: Body, side: 1 | -1, { reach, grip }: Weight, beside: number): number | null {
   const column = Math.floor(x + side * (w / 2 + beside));
   const hands = y + reach;
-  const top = Math.floor(hands + 0.1);
+  const top = Math.floor(hands + 0.02);
   if (hands - top > grip || !isWall(tileAt(level, column, top - 1))) return null;
   const free = (at: number, row: number) => !isWall(tileAt(level, at, row));
   return free(column, top) && free(column, top + 1) && free(Math.floor(x), top - 1) && free(Math.floor(x), top) ? top : null;
@@ -104,8 +112,8 @@ const canRise = (level: Level, { x, y, w }: Body, tall: number) => ![x - w / 2 +
 /** One step of a body with weight, in the place of `stepHero`. `surface`: how high the water stands where it is. */
 export function stepWeight(level: Level, boxes: Boxes, state: State, input: Input, weight: Weight, surface = -Infinity): void {
   const hero = state.hero as Weighted;
-  // It was put somewhere else: it stands there.
-  if (state.steps - hero.seen > 1) { act(hero, 'stand'); hero.h = weight.tall; hero.slab = -1; }
+  // It was put somewhere else: it stands there, and the slabs are whole again.
+  if (state.steps - hero.seen > 1) { Object.assign(hero, { h: weight.tall, slab: -1, broken: 0, safeX: hero.x, safeY: hero.y }); act(hero, 'stand'); }
   hero.seen = state.steps;
   hero.since++;
   const pressed = !!input.jump && !hero.held;
@@ -113,7 +121,7 @@ export function stepWeight(level: Level, boxes: Boxes, state: State, input: Inpu
   hero.wish = pressed ? weight.early : Math.max(0, hero.wish - 1);
   slabs(level, boxes, state, hero, weight);
   const way = Math.abs(input.x) < 0.1 ? 0 : input.x > 0 ? 1 : -1;
-  if (surface - hero.y > 1.1 && !['swim', 'out', 'pull', 'hurt'].includes(hero.act)) dive(state, hero, weight);
+  if (surface - hero.y > 1.1 && !['swim', 'out', 'step', 'pull', 'hurt'].includes(hero.act)) dive(state, hero, weight);
   switch (hero.act) {
     case 'stand': return stand(level, boxes, state, hero, input, way, weight);
     case 'bend': return bend(boxes, state, hero, way, weight);
@@ -121,9 +129,9 @@ export function stepWeight(level: Level, boxes: Boxes, state: State, input: Inpu
     case 'land': case 'knee': case 'roll': return land(level, boxes, state, hero, input, way, weight);
     case 'low': return low(level, boxes, hero, input, way, weight);
     case 'catch': case 'hang': return hang(level, state, hero, input, pressed, way, weight);
-    case 'pull': case 'lower': case 'out': return climb(boxes, state, hero, input, weight);
-    case 'swim': return swim(level, boxes, state, hero, way, weight, surface);
-    case 'hurt': if (hero.since >= weight.hurt) { Object.assign(hero, { x: hero.safeX, y: hero.safeY, vx: 0, vy: 0, h: weight.tall, peak: hero.safeY }); act(hero, 'stand'); tell(state, 'back'); }
+    case 'pull': case 'lower': case 'out': case 'step': return climb(boxes, state, hero, input, weight);
+    case 'swim': return swim(level, boxes, hero, way, weight, surface);
+    case 'hurt': if (hero.since >= weight.hurt) { Object.assign(hero, { x: hero.safeX, y: hero.safeY, vx: 0, vy: 0, h: weight.tall, peak: hero.safeY, slab: -1, broken: 0 }); act(hero, 'stand'); tell(state, 'back'); }
   }
 }
 
@@ -182,8 +190,23 @@ function onGround(boxes: Boxes, state: State, hero: Weighted, { tall }: Weight):
   hero.peak = hero.y;
 }
 
+/** A step of 1 or 2 tiles just before it is climbed from the floor, without a jump. */
+function climbStep(level: Level, hero: Weighted, side: 1 | -1, weight: Weight): boolean {
+  const column = Math.floor(hero.x + side * (hero.w / 2 + 0.3));
+  const floor = Math.round(hero.y);
+  const wall = (x: number, y: number) => isWall(tileAt(level, Math.floor(x), y));
+  const rise = wall(column, floor + 1) ? 2 : 1;
+  if (!wall(column, floor + rise - 1) || wall(column, floor + rise) || wall(hero.x, floor + rise)) return false;
+  const [toX, toY] = [(side > 0 ? column : column + 1) + side * (hero.w / 2 + 0.05), floor + rise];
+  const h = canRise(level, { ...hero, x: toX, y: toY }, weight.tall) ? weight.tall : weight.low;
+  Object.assign(hero, { face: side, h, vx: 0, wish: 0, ground: false, rider: -1, mode: 'pull', fromX: hero.x, fromY: hero.y, toX, toY });
+  act(hero, 'step');
+  return true;
+}
+
 /** Bends the legs. Returns false while a run waits for the edge. */
 function prepare(level: Level, boxes: Boxes, hero: Weighted, way: -1 | 0 | 1, weight: Weight, up: boolean): boolean {
+  if ((up || way) && climbStep(level, hero, way || hero.face, weight)) return true;
   const fast = Math.abs(hero.vx) > weight.run * 0.8;
   const side = fast ? (hero.vx > 0 ? 1 : -1) : hero.face;
   if (fast) {
@@ -213,16 +236,20 @@ function bend(boxes: Boxes, state: State, hero: Weighted, way: -1 | 0 | 1, weigh
     const left = (hero.toX - hero.x) * face;
     hero.vx = face * weight.run;
     // With an edge ahead the feet leave the floor there, neither before nor after.
-    if (left > 0 ? left <= weight.run * DT : over) { moveX(boxes, hero, Number.isNaN(left) ? hero.vx * DT : left * face); return leave(state, hero, face * weight.run, weight.leap, weight); }
+    if (Number.isNaN(left) ? over : left <= weight.run * DT) { moveX(boxes, hero, left > 0 ? left * face : 0); return leap(state, hero, weight, left < 0 ? -left : 0); }
     moveX(boxes, hero, hero.vx * DT);
-    if (fallTo(boxes, hero, hero.y - 0.02, false, 0.1) === 0) leave(state, hero, face * weight.run, weight.leap, weight);
+    if (fallTo(boxes, hero, hero.y - 0.02, false, 0.1) === 0) leap(state, hero, weight, 0);
     return;
   }
   hero.vx = 0;
   moveX(boxes, hero, hero.fromX + (hero.toX - hero.fromX) * Math.min(1, hero.since / weight.bend) - hero.x);
   if (!over) return;
-  if (jump === 'high' && way === -face) hero.face = way;
+  if (jump === 'high' && way && way !== face) hero.face = way;
   leave(state, hero, jump === 'stand' ? face * weight.stand[0] : 0, jump === 'stand' ? weight.stand[1] : weight.high, weight);
+}
+/** From a run. Past the edge it goes a little less far, so that it ends where it would have ended from there. */
+function leap(state: State, hero: Weighted, weight: Weight, past: number): void {
+  leave(state, hero, hero.face * (weight.run - past / (2 * Math.sqrt((2 * weight.leap) / weight.gravity))), weight.leap, weight);
 }
 function leave(state: State, hero: Weighted, vx: number, height: number, { gravity }: Weight): void {
   Object.assign(hero, { vx, vy: Math.sqrt(2 * gravity * height), ground: false, rider: -1, late: 0, wish: 0, peak: hero.y });
@@ -234,32 +261,21 @@ function air(level: Level, boxes: Boxes, state: State, hero: Weighted, way: -1 |
   hero.late = Math.max(0, hero.late - 1);
   if (hero.late > 0 && hero.wish > 0 && Math.abs(hero.vx) > weight.run * 0.8) {
     // Just after the edge: the jump ends where it would have ended from there.
-    const past = Math.max(0, (hero.x - hero.lip) * hero.face - TOE);
-    const flight = 2 * Math.sqrt((2 * weight.leap) / weight.gravity);
-    return leave(state, hero, hero.face * (weight.run - past / flight), weight.leap, weight);
+    return leap(state, hero, weight, Math.max(0, (hero.x - hero.lip) * hero.face - TOE));
   }
   if (way && way * hero.vx <= 0 && hero.vx !== 0) hero.vx = toward(hero.vx, 0, weight.air * DT);
   if (hero.jump === 'high' && way && Math.abs(hero.vx) < 1) hero.vx = way;
   const wall = moveX(boxes, hero, hero.vx * DT);
   if (wall) hero.vx = 0;
-  if (hero.rest > 0) hero.rest--;
-  else if (hero.vy < 2.5 && way !== -hero.face) {
-    const top = edgeAt(level, hero, hero.face, weight, 0.06);
-    if (top !== null) {
-      Object.assign(hero, { mode: 'hang', vx: 0, vy: 0, wish: 0, fromX: hero.x, fromY: hero.y, toX: beside(hero.x, hero.w, hero.face), toY: top - weight.reach });
-      act(hero, 'catch');
-      return tell(state, 'hold');
-    }
-  }
   const before = hero.vy;
   hero.vy = Math.max(-19, hero.vy - weight.gravity * DT);
   const to = hero.y + ((before + hero.vy) / 2) * DT;
   if (to > hero.y) {
     if (riseTo(boxes, hero, to, 0.2)) { hero.vy = 0; tell(state, 'bump', undefined, before); }
     hero.peak = Math.max(hero.peak, hero.y);
-    return;
+    return grasp(level, state, hero, way, weight);
   }
-  if (fallTo(boxes, hero, to) === 0) return;
+  if (fallTo(boxes, hero, to) === 0) return grasp(level, state, hero, way, weight);
   const fell = hero.peak - hero.y;
   const speed = -hero.vy;
   [hero.vy, hero.peak] = [0, hero.y];
@@ -273,6 +289,16 @@ function air(level: Level, boxes: Boxes, state: State, hero: Weighted, way: -1 |
   }
   hero.fromX = Math.abs(hero.vx);
   act(hero, 'land');
+}
+/** The hands take an edge that they meet by themselves, on the side where it looks, unless the thumb pulls away. */
+function grasp(level: Level, state: State, hero: Weighted, way: -1 | 0 | 1, weight: Weight): void {
+  if (hero.rest > 0) { hero.rest--; return; }
+  if (hero.vy >= 2.5 || (way && way !== hero.face)) return;
+  const top = edgeAt(level, hero, hero.face, weight, 0.06);
+  if (top === null) return;
+  Object.assign(hero, { mode: 'hang', vx: 0, vy: 0, wish: 0, fromX: hero.x, fromY: hero.y, toX: beside(hero.x, hero.w, hero.face), toY: top - weight.reach });
+  act(hero, 'catch');
+  tell(state, 'hold');
 }
 /** Too high, or a blow: a moment on the ground, then back where it stood. */
 export function hurt(state: State, hero: Weighted): void {
@@ -321,7 +347,7 @@ function hang(level: Level, state: State, hero: Weighted, input: Input, pressed:
     return;
   }
   if (input.down && hero.since > 6) { Object.assign(hero, { mode: 'free', rest: 20, peak: hero.y, jump: 'stand', vy: 0 }); return act(hero, 'air'); }
-  if (pressed && way === -hero.face) {
+  if (pressed && way && way !== hero.face) {
     hero.face = way;
     Object.assign(hero, { mode: 'free', rest: 10, jump: 'stand' });
     return leave(state, hero, way * weight.stand[0], weight.stand[1], weight);
@@ -338,7 +364,7 @@ function hang(level: Level, state: State, hero: Weighted, input: Input, pressed:
 function climb(boxes: Boxes, state: State, hero: Weighted, input: Input, weight: Weight): void {
   const { act: name, since, fromX, fromY, toX, toY } = hero;
   if (name === 'pull' && input.down && since < weight.doubt) { [hero.x, hero.y, hero.mode, hero.h] = [fromX, fromY, 'hang', weight.tall]; return act(hero, 'hang'); }
-  const part = Math.min(1, since / (name === 'pull' ? weight.pull : name === 'lower' ? weight.lower : weight.out));
+  const part = Math.min(1, since / (name === 'pull' ? weight.pull : name === 'lower' ? weight.lower : name === 'step' ? weight.out * 0.8 * (toY - fromY) : weight.out));
   const [first, then] = [Math.min(1, part / 0.7), Math.max(0, (part - 0.7) / 0.3)];
   const [across, along] = name === 'lower' ? [Math.min(1, part / 0.35), Math.max(0, (part - 0.35) / 0.65)] : [then, first];
   hero.x = fromX + (toX - fromX) * across;
@@ -358,7 +384,7 @@ function dive(state: State, hero: Weighted, { tall }: Weight): void {
 }
 /** Tiles of the body under the surface when it floats. */
 const DEEP = 1.3;
-function swim(level: Level, boxes: Boxes, state: State, hero: Weighted, way: -1 | 0 | 1, weight: Weight, surface: number): void {
+function swim(level: Level, boxes: Boxes, hero: Weighted, way: -1 | 0 | 1, weight: Weight, surface: number): void {
   if (way) hero.face = way;
   hero.vx = toward(hero.vx, way * weight.swim, 8 * DT);
   const wall = moveX(boxes, hero, hero.vx * DT);

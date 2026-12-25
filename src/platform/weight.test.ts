@@ -1,29 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { carry, push } from './body';
-import { copyState, createState, FEEL, type Input, type LevelData, readLevel, type State } from './index';
-import { boxesOf } from './movers';
+import { copyState, createState, type Feel, type Input, type LevelData, readLevel, type State, step } from './index';
 import { createPools, stepPools, surfaceAt, tideAt, turnWheel, type Waters } from './pools';
-import { CAREFUL, giveWeight, HEAVY, PROMPT, stepWeight, type Weight, type Weighted } from './weight';
+import { CAREFUL, feelOf, giveWeight, HEAVY, PROMPT, type Weight, type Weighted } from './weight';
 
 const bodyOf = (state: State) => state.hero as Weighted;
-interface Place { readonly level: ReturnType<typeof readLevel>; readonly state: State; readonly weight: Weight; surface?: (x: number, y: number) => number }
-function placed(rows: readonly string[], weight: Weight = HEAVY, extra: Partial<LevelData> = {}): Place {
+interface Place { readonly level: ReturnType<typeof readLevel>; readonly state: State; readonly feel: Feel }
+function placed(rows: readonly string[], weight: Weight = HEAVY, extra: Partial<LevelData> = {}, waters?: Waters): Place {
   const level = readLevel({ id: 'room', rows, ...extra });
-  const state = createState(level, { ...FEEL, w: 0.6, h: weight.tall });
+  const feel = feelOf(weight, waters);
+  const state = createState(level, feel);
   giveWeight(state);
-  return { level, state, weight };
+  if (waters) state.own = createPools(waters);
+  return { level, state, feel };
 }
 /** Runs steps until `until`, `most` at the most. Returns the events. */
 function play(place: Place, input: Input, most: number, until: (body: Weighted) => boolean = () => false): string[] {
-  const { level, state, weight } = place;
+  const { level, state, feel } = place;
   const told: string[] = [];
   for (let i = 0; i < most && !until(bodyOf(state)); i++) {
-    state.events.length = 0;
-    state.steps++;
-    const boxes = boxesOf(level, state.steps);
-    if (state.hero.mode === 'free') carry(boxes, state.hero);
-    stepWeight(level, boxes, state, input, weight, place.surface?.(state.hero.x, state.hero.y));
-    push(boxes, state.hero);
+    step(level, state, input, feel);
     told.push(...state.events.map(({ type, name }) => (name ? `${type} ${name}` : type)));
   }
   return told;
@@ -39,7 +34,7 @@ const gapOf = (gap: number, lower = 0) => {
   rows.push(row((x) => (x === 0 ? 'Z' : ' ')), row(() => '#'));
   return rows;
 };
-const FLOOR = 14;
+const FLOOR = 15;
 /** Runs from the left, asks for the jump `before` tiles from the edge, then keeps the thumb there. How it ends. */
 function leap(gap: number, before: number, weight: Weight, lower = 0): string {
   const place = placed(gapOf(gap, lower), weight);
@@ -128,8 +123,8 @@ describe('with care', () => {
   });
 
   it('breaks no slab, where a run does', () => {
-    const rows = ['            ', '            ', ' A         Z', '####    ####', '#          #', '#          #', '#          #', '############'];
-    const slab = { movers: [{ x: 4, y: 4, w: 4, h: 1, every: 1 }] };
+    const rows = ['            ', '            ', ' A         Z', '####   #####', '#          #', '#          #', '#          #', '############'];
+    const slab = { movers: [{ x: 4, y: 4, w: 3, h: 1, every: 1 }] };
     const careful = placed(rows, HEAVY, slab);
     play(careful, { x: 0.5 }, 700);
     expect([bodyOf(careful.state).broken, careful.state.hero.y]).toEqual([0, 5]);
@@ -181,9 +176,7 @@ describe('water', () => {
     for (let y = 0; y < 12; y++) rows.push(`#####${' '.repeat(10)}${y < 8 ? ' ' : '#'}${y < 8 ? ' '.repeat(9) : '#'.repeat(9)}`);
     rows.push('#'.repeat(25));
     rows[at + 7] = `#####${' '.repeat(12)}Z       `;
-    const place = placed(rows);
-    const water = createPools(waters);
-    place.surface = (x, y) => surfaceAt(waters, water, x, y);
+    const place = placed(rows, HEAVY, {}, waters);
     // The feet are 13 tiles up, the water is at 4, the edge at 5.
     const told = play(place, { x: 1 }, 700, ({ act, x }) => act === 'stand' && x > 15);
     expect(told).toContain('mark splash');

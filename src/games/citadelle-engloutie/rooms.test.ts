@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { type Input, type State } from '../../platform';
+import { BODIES, type BodyName, createDive, diverOf, landingOf, stepDive, surfaceOf } from './dive';
+import { explore } from './robot';
+import { type RoomId, ROOMS } from './rooms';
+
+const roomOf = (id: RoomId) => ROOMS.find((room) => room.id === id)!;
+const names = Object.keys(BODIES) as BodyName[];
+const all = ROOMS.flatMap((room) => names.map((body) => ({ id: room.id, room, body })));
+
+it.each(all)('$id can be finished by the body "$body", locks her nowhere, and gives everything', ({ id, room, body }) => {
+  const dive = createDive(room, body);
+  const found = explore(dive);
+  console.log(`${id} ${body}: ${found.seconds.toFixed(1)} s, ${found.states} places, locked ${found.locked.length} ${found.locked.slice(0, 5).join(' | ')}, blows at ${[...found.hurts].slice(0, 12).join(' ')}`);
+  expect(found.won).toBe(true);
+  expect(found.locked.length).toBe(0);
+  expect(dive.level.marks.filter(({ name }, i) => (name === 'piece' || name === 'lamp' || name === 'exit') && !found.reached.has(i))).toEqual([]);
+  // The way that it found is the way: played again from the start, it ends in the same place.
+  for (const [input, count] of found.run) for (let i = 0; i < count; i++) stepDive(dive, dive.state, input, (input as { use?: boolean }).use);
+  expect(dive.state.won).toBe(true);
+}, 120_000);
+
+const play = (dive: ReturnType<typeof createDive>, input: Input & { use?: boolean }, most: number, until: (state: State) => boolean = () => false) => { for (let i = 0; i < most && !until(dive.state); i++) stepDive(dive, dive.state, input, input.use); };
+
+describe.each(names)('the mark of the jump, for the body "%s"', (body) => {
+  it('tells where the jump ends, to a tenth of a tile, standing and running', () => {
+    const dive = createDive(roomOf('seuil'), body);
+    play(dive, { x: 0.5 }, 200);
+    const standing = landingOf(dive, dive.state)!;
+    expect(standing.end).toBe('lands');
+    play(dive, { x: 0.5, jump: true }, 1);
+    play(dive, { x: 0.5 }, 90, (state) => diverOf(state).act === 'land');
+    expect(dive.state.hero.x).toBeCloseTo(standing.x, 1);
+    const other = createDive(roomOf('seuil'), body);
+    play(other, { x: 1 }, 200, ({ hero }) => hero.x > 3.9);
+    const running = landingOf(other, other.state)!;
+    play(other, { x: 1, jump: true }, 1);
+    play(other, { x: 1 }, 120, (state) => diverOf(state).act === 'land');
+    expect(other.state.hero.x).toBeCloseTo(running.x, 1);
+  });
+});
+
+it('covers the urchins with the water of the other basin, and gives it back', () => {
+  const dive = createDive(roomOf('bassins'), 'vif');
+  play(dive, { x: 1 }, 400, (state) => diverOf(state).act === 'stand' && state.hero.x > 6);
+  play(dive, { x: 0.5 }, 80, ({ hero }) => hero.x > 7.2);
+  play(dive, { x: 0, use: true }, 1);
+  play(dive, { x: 0 }, 300);
+  expect(surfaceOf(dive, dive.state, 11, 1)).toBeCloseTo(4, 5);
+  expect(surfaceOf(dive, dive.state, 3, 1)).toBe(-Infinity);
+  play(dive, { x: 0.5 }, 400, ({ won }) => won);
+  play(dive, { x: 1 }, 600, ({ won }) => won);
+  expect(dive.state.won).toBe(true);
+});
