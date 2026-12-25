@@ -431,6 +431,39 @@ describe('game instance', () => {
     game.dispose();
   });
 
+  it('says to go while the wall of the beetle sinks, even right after a way that was closed, and nothing of the beetle once it is gone', () => {
+    const { ahead } = dataOf('midi').texts.fr;
+    const seen = new Set<string>();
+    let met = 0;
+    for (let seed = 1; seed <= 12 && met < 4; seed++) {
+      const game = create(seed, { rythme: 'calme', monde: 'midi' });
+      const mirror = createWorld(createRandom(seed), 'calme', dataOf('midi').course);
+      const { act, wait } = acts(game, mirror);
+      ensureRows(mirror, 80);
+      const at = mirror.rows.findIndex((row) => row.kind === 'path' && row.trap?.kind === 'mimes');
+      playTo(game, mirror, at - 1);
+      if (mirror.hog.row !== at - 1 || mirror.end) continue;
+      met++;
+      act('up');
+      wait(0.25);
+      for (let i = 0; i < 6; i++) {
+        expect(mirror.hog.row).toBe(at);
+        if (i > 0) seen.add(String(game.status.value));
+        act('up');
+        if (i < 5) wait(0.25);
+      }
+      for (let i = 0; i < 90; i++) {
+        wait(STEP);
+        expect(game.status.value).toBe(fr.trapNow.free);
+      }
+      wait(0.2);
+      expect(game.status.value).toBe(ahead.meadow);
+      game.dispose();
+    }
+    expect(met).toBeGreaterThan(1);
+    expect([...seen]).toContain(fr.blocked);
+  });
+
   const draw = (game: GameInstance, reducedMotion: boolean) => {
     const r = createRecordingRenderer({ ...module.meta.view, reducedMotion });
     game.render(r);
