@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { createSession } from '../../core/session';
+import { followPosition } from '../../shell/followPosition';
 import { createSaved, followSaved } from '../../shell/saved';
 import type { GameInstance } from '../../core/contract';
 import { advance, checkTutorial, createInSession, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
@@ -253,7 +254,7 @@ it('lifts the button on slide off and forgets the press on resize', () => {
 it('removes Resume when the first stroke is undone', () => {
   const store = createSaved(() => { throw new Error('memory only'); });
   const session = createSession(game, { seed: () => 1 });
-  const stop = followSaved(session, game.meta.id, store);
+  const stop = followPosition(session, game, store);
   session.start({ vue: '2d' });
   for (const action of ['down', 'primary', 'right', 'primary'] as const) {
     session.input({ type: 'action', action, phase: 'down' });

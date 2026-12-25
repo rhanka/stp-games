@@ -27,7 +27,7 @@ const game: GameModule = {
     ],
   },
   cover: { box, prepared: 'cover', area: { x: 4, y: 0, size: 352 }, play() {} },
-  scene: SceneRenderer, create,
+  scene: SceneRenderer, create, clearEmptySave: true,
   kept: progress => total(progress) ? t.kept(total(progress)) : '',
 };
 
