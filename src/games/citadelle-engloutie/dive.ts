@@ -48,11 +48,11 @@ export const surfaceOf = (dive: Pick<Dive, 'room' | 'tide' | 'early' | 'level'>,
 export const isDrowned = ({ tide, early }: Dive, { steps }: State): boolean => !!tide && steps + early > RATE * (tide.ebb + tide.slack + tide.flood);
 
 export type Moment = 'ebb' | 'slack' | 'flood';
-/** What the sea does now, and from 0 to 1 how near its return is; null in a room where it never comes. */
+/** What the sea does now, and from 0 to 1 how much of it is heard: a current while it goes out, nearly nothing while it is low, then more and more. Null in a room where it never comes. */
 export function momentOf({ tide, early }: Dive, { steps }: State): { readonly name: Moment; readonly near: number } | null {
   if (!tide) return null;
   const time = (steps + early) / RATE - tide.ebb;
-  return time < 0 ? { name: 'ebb', near: 0 } : time < tide.slack ? { name: 'slack', near: (0.6 * time) / tide.slack } : { name: 'flood', near: Math.min(1, 0.6 + (0.4 * (time - tide.slack)) / tide.flood) };
+  return time < 0 ? { name: 'ebb', near: Math.min(0.4, (-0.6 * time) / tide.ebb) } : time < tide.slack ? { name: 'slack', near: (0.15 * time) / tide.slack } : { name: 'flood', near: Math.min(1, 0.4 + (0.6 * (time - tide.slack)) / tide.flood) };
 }
 
 /** The wheel that she can turn from where she stands, or -1. */
