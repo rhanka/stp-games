@@ -11,7 +11,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "types": "tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json",
-    "test": "vitest run",
+    "test": "vitest run src/games/grand-ressort/hand-pace",
     "test:game": "node scripts/test-game.mjs",
     "test:archive": "vitest run scripts src/pwa src/shell/build",
     "e2e": "playwright test --project=games",

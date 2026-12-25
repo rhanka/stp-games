@@ -7,7 +7,7 @@ import { isWagon } from './train';
 
 /** Beside the moment that the robot counts by itself, where trains pass: the one between two of them. */
 const HEADWAY = 360;
-const momentOf = (level: Level) => {
+export const momentOf = (level: Level) => {
   const tracks = (level.movers ?? []).filter((one) => isWagon(one) && one.track && one.round).map((one) => [one.x - 2, one.x + Math.max(...one.path!.map(([x]) => x)) + 5]);
   return ({ hero, steps }: State) => (tracks.some(([left, right]) => hero.x > left && hero.x < right) ? Math.floor((steps % HEADWAY) / 30) : '');
 };
@@ -16,7 +16,7 @@ const momentOf = (level: Level) => {
 const [PART, WHILE, NEAR] = [16, 30, 8];
 type Play = (level: Level, state: State, input: Input) => void;
 /** One step of a level with the movers that are near the hero then, and no other: the same step, much sooner. The numbers of the movers are those of the whole level. */
-function nearby(level: Level, play: Play): (state: State, input: Input) => void {
+export function nearby(level: Level, play: Play): (state: State, input: Input) => void {
   const pieces = new Map<number, { readonly level: Level; readonly ids: readonly number[] }>();
   const box = [0, 0, 0, 0, 0];
   const comes = (one: Mover, part: number, time: number) => {
