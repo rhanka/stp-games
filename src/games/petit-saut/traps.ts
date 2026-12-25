@@ -86,8 +86,6 @@ export interface TrapInit {
   level: number;
   /** Met for the first time. */
   gentle: boolean;
-  /** Two ideas of the world at a time. */
-  far?: boolean;
   /** How many of the kind have come before. */
   past?: number;
 }
@@ -121,7 +119,7 @@ export const OFF = 3;
 export const SWING = { reach: 4.6, low: 3.4 } as const;
 const COLUMN_LIST = Array.from({ length: COLUMNS }, (_, column) => column);
 
-export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, level, gentle, far = false, past = 0 }: TrapInit): Lane[] {
+export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, level, gentle, past = 0 }: TrapInit): Lane[] {
   const slow = gentle || pace === 'calme';
   const lively = pace === 'vif';
   const way = random() < 0.5 ? 1 : -1;
@@ -278,7 +276,7 @@ export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, le
         return lane({
           velocity: (way * loop * haste) / round, loop,
           // Over the row between the walls only: nothing flies in front of who walks there.
-          items: open < 0 ? [0, 1, 2].map((i) => ({ at: (from + (i * loop) / 3) % loop, size: 3, cargo: 0 as const, dive: null })) : [], trap: trap({ period: round, hot: slow ? 2.4 : 1.4, cells: open < 0 ? [] : [open, open + 1].map((column) => ({ column, at: 0 })) }),
+          items: open < 0 ? [0, 1, 2].map((i) => ({ at: (from + (i * loop) / 3) % loop, size: 3, cargo: 0 as const, dive: null })) : [], trap: trap({ period: round, hot: slow ? 2.4 : 1.9, cells: open < 0 ? [] : [open, open + 1].map((column) => ({ column, at: 0 })) }),
         });
       });
     }
@@ -303,8 +301,7 @@ export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, le
       const [from, to] = way > 0 ? [first, first + away] : [first + away, first];
       const passage = (column: number, next: number) => lane({ trap: { ...flow, cells: [column, next].map((column) => ({ column, at: 0 })) } });
       const gutter = lane({ kind: 'stream', items: [{ at: first + away / 2 + OFF, size: away + 1, cargo: 0, dive: null }], trap: flow });
-      // Further on, one leaves the gutter for a slab that is lit.
-      return [passage(from, from + way), gutter, far ? makeTrap(random, 'signs', { pace, haste, level: 0, gentle: false })[0] : passage(to, to - way)];
+      return [passage(from, from + way), gutter, passage(to, to - way)];
     }
     case 'signs': {
       const step = (slow ? 4 : 2) * BEAT;
