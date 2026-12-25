@@ -133,6 +133,20 @@ describe.each([...WORLDS.map((data) => [data.id, data.course] as const), ['beffr
     expect(seen.special > 40).toBe(ice + belts + dives + turns > 0);
   });
 
+  it.each(PACES)('checks a way from a cell that each other one leads to, on ice as well: %s', (pace) => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const world = createWorld(createRandom(seed), pace, course);
+      ensureRows(world, 200);
+      for (const row of world.rows) {
+        if (row.kind !== 'meadow') continue;
+        const checked = parts(row);
+        row.blocks.forEach((block, trail) => {
+          if (!block && trail !== row.spring) expect(openColumns({ ...row, trail }).some((column) => checked.includes(column))).toBe(true);
+        });
+      }
+    }
+  });
+
   it.each(PACES)('never lands a hero thrown by a spring on a part of the row that cannot go on: %s', (pace) => {
     // The springs of the garden are added to the rule of the other worlds: no mix of rules may strand the hero.
     let landings = 0;

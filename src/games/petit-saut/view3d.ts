@@ -234,6 +234,8 @@ export interface View3D {
   /** Moves the camera, once per step of the rules and after the stage. */
   follow(dt: number): void;
   draw(r3: Renderer3D): void;
+  /** Triangles of a row, as the view counts them when it shares its budget out. For the tests. */
+  weigh(index: number, level: 0 | 1 | 2): number;
   /** Texts and buttons over the scene. */
   drawOver(r: Renderer, pressed: Direction | null): void;
   /** Takes another hero, before the first hop. */
@@ -425,10 +427,15 @@ export function createView3D(world: World, init: ViewInit): View3D {
   /** What lies under a thing: its shadow, and the light of a lamp. */
   const drawFoot = (r3: Renderer3D, shade: Built['shade'], glow: number, x: number, y: number, z: number) => {
     if (shade[0] > 0) cast(r3, x, y, z, shade[0], shade[1], shade[2]);
-    if (glow > 0) {
-      r3.cylinder(x, y + 0.01, z, glow, 0.012, tones.glow);
-      if (!isPlain(-z)) r3.cylinder(x, y + 0.02, z, glow * 0.55, 0.012, tones.glow);
+    if (glow <= 0) return;
+    // A slow device draws squares of light, in big pixels: a disc has five times more triangles.
+    if (isSpare(-z)) {
+      r3.box(x, y + 0.01, z, glow * 1.7, 0.012, glow * 1.7, tones.glow);
+      if (!isPlain(-z)) r3.box(x, y + 0.02, z, glow * 0.94, 0.012, glow * 0.94, tones.glow);
+      return;
     }
+    r3.cylinder(x, y + 0.01, z, glow, 0.012, tones.glow);
+    r3.cylinder(x, y + 0.02, z, glow * 0.55, 0.012, tones.glow);
   };
 
   /**
@@ -436,8 +443,9 @@ export function createView3D(world: World, init: ViewInit): View3D {
    * changes under the eyes of the player.
    */
   const crowded = new Map<number, boolean>();
+  const isSpare = (index: number) => filled() && sceneryOf(index) === 'edge';
   const isPlain = (index: number): boolean => {
-    if (!filled() || index < 0 || sceneryOf(index) !== 'edge') return false;
+    if (index < 0 || !isSpare(index)) return false;
     let plain = crowded.get(index);
     if (plain === undefined) crowded.set(index, (plain = weigh(index, 0) > CROWDED));
     return plain;
@@ -538,12 +546,15 @@ export function createView3D(world: World, init: ViewInit): View3D {
       return sum;
     }
     const own = row.trap && models.traps[row.trap.kind];
-    if (row.trap) {
+    // The ice draws all its blocks itself, 13 boxes for each thin one, which can all crack at the same time, and 4 for a thick one.
+    const icy = row.trap?.kind === 'cracks';
+    if (icy) sum += 12 * (13 * row.items.length - 9 * row.trap!.cells.length);
+    else if (row.trap) {
       // What gl3d/hazards.ts draws is counted at its most.
       sum += 14 * 12 * Math.max(1, row.trap.cells.length / 2) + (own?.weights[level] ?? 0) * (row.trap.kind === 'sheets' ? 3 : row.trap.cells.length);
       if (row.trap.kind === 'gates' || (isWalled(row.trap) && row.trap.cells.length > 0)) sum += (models.wall?.weights[level] ?? 0) * COLUMNS;
     }
-    for (let i = 0; i < row.items.length; i++) {
+    for (let i = 0; i < row.items.length && !icy; i++) {
       const { size, cargo, dive } = row.items[i];
       const built = !cargo && own && row.trap?.kind !== 'leaps' ? own : cargo ? models.carts.get(cartKey(size, cargo, row.belt)) : models.floats.get(floatKey(size, dive !== null));
       if (built) sum += built.weights[level] * (filled() && row.trap?.kind === 'bridges' ? 1.6 : 0.8); // a bridge has two leaves
@@ -628,7 +639,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
       for (let column = -1; column <= COLUMNS; column++) {
         if (!shows(column, z)) continue;
         const seed = scatter(index, column);
-        r3.box(column - 0.22 + (seed % 5) * 0.05, y, z - 0.26, 0.34, 0.016, 0.22, seed % 3 === 0 ? mark : arrows ? tone.side : other);
+        // Nor stones under the arrows.
+        if (!arrows || !isSpare(index)) r3.box(column - 0.22 + (seed % 5) * 0.05, y, z - 0.26, 0.34, 0.016, 0.22, seed % 3 === 0 ? mark : arrows ? tone.side : other);
         if (arrows || cubes) continue;
         r3.box(column + 0.2 - (seed % 4) * 0.05, y, z + 0.24, 0.4, 0.016, 0.22, seed % 3 === 1 ? mark : other);
       }
@@ -1126,6 +1138,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   } as Solid;
 
   return {
+    weigh,
     fit(next) {
       layout = next;
       sight = next.wide ? wideSight(next.width, next.height, rowsIn(base).ahead, cubes ? SIDES + 10 : SIDES, base.fov) : full ? NEAR.sight : base;

@@ -72,11 +72,12 @@ const eachPaper = (world: World, index: number, { items }: Lane, item: Item, dra
     for (let tooth = 0; tooth < 3; tooth++) draw([0.1 + tooth * 0.45, 0.54, 0.53, 0.18, 0.2, 0.04, 'w'], 0);
   } else {
     // Two scales on its back, and a point of the crest.
-    for (const side of [-0.21, 0.21]) draw([side * size, 1.08, 0, size * 0.32, 0.2, behind + 0.6, 'o'], middle);
+    for (let side = -0.21; side < 0.3; side += 0.42) draw([side * size, 1.08, 0, size * 0.32, 0.2, behind + 0.6, 'o'], middle);
     draw([0, CREST + 0.26, -0.4, 0.5, 0.28, 0.2, 'o'], -behind);
   }
   // The crest goes on from arch to arch, from the mane to the tail.
-  const [from, to] = [-size / 2 - (last ? 0 : OVER), head ? 0.3 - size / 2 : size / 2 + OVER];
+  const from = -size / 2 - (last ? 0 : OVER);
+  const to = head ? 0.3 - size / 2 : size / 2 + OVER;
   draw([(from + to) / 2, CREST, -0.4, to - from, 0.24, 0.2, 'y'], -behind);
   if (head || last) for (const paper of head ? HEAD : TAIL) draw(paper, middle);
 };
@@ -116,7 +117,9 @@ const UP = 26;
 const flatArch = ({ r, y, trap, tones: { colorOf, shadow }, tools: { ROW_DEPTH, CELL, screenX } }: Flat, left: number, right: number) => {
   r.rect(screenX(left), y - ROW_DEPTH, (right - left) * CELL, ROW_DEPTH, colorOf('h'));
   if (!trap.top) return;
-  const [from, long, top] = [screenX(left + OVER - 0.05), (right - left - 2 * OVER + 0.1) * CELL, y - ROW_DEPTH - (ARCH + 0.12) * UP];
+  const from = screenX(left + OVER - 0.05);
+  const long = (right - left - 2 * OVER + 0.1) * CELL;
+  const top = y - ROW_DEPTH - (ARCH + 0.12) * UP;
   r.rect(from, top, long, 0.2 * ROW_DEPTH + 0.24 * UP, colorOf('y'));
   r.rect(from, top + 0.2 * ROW_DEPTH, long, 0.24 * UP, shadow);
 };

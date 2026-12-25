@@ -9,7 +9,8 @@
  * the planner, so the proof that there is always a way through holds for every world.
  *
  * Two rare pick-ups change the play for a moment: a kite carries the hero over the rows, a seed makes a giant of it. Neither can end
- * a round, and both put the hero back where the planner knows a way on. The rows themselves never depend on what the player does.
+ * a round, and both put the hero back where the planner knows a way on. What comes never depends on what the player does: a giant clears rows and thin ice
+ * breaks, but only on rows that are there already.
  *
  * Each world also has obstacles of its own, in traps.ts: they act at a beat, warn before, and are known by the planner too.
  *
@@ -19,7 +20,7 @@
 import { randomInt } from '../../core/random';
 import { isActing, omenOf, sinceStart } from '../../core/rhythm';
 import { type Chapter, climbAt, createOutline, hasteAt, type Idea, isAbout, levelAt, nextChapter, type Outline } from './chapters';
-import { flowOf, isWalled, makeTrap, type Trap, type TrapKind } from './traps';
+import { flowOf, isThick, isWalled, makeTrap, type Trap, type TrapKind } from './traps';
 
 export const COLUMNS = 9;
 const LAST = COLUMNS - 1;
@@ -45,6 +46,8 @@ export const DIVE = { warn: 1.1, sink: 0.45, under: 1.4, rise: 0.3 } as const;
 
 /** Half width of the hedgehog against a cart. */
 const REACH = 0.25;
+/** Seconds before a broken block of ice comes back: never in a round. */
+const FOREVER = 1e6;
 /** How far past the end of a log the hedgehog still stands, at rest and when it lands. */
 const LOG_GRIP = 0.1;
 const LOG_CATCH = 0.3;
@@ -65,7 +68,7 @@ const KITES = { first: 20, least: 60, spread: 51 } as const;
  * settle. Nothing can stop a giant nor hurt it. At the end it leaps to a free cell of a meadow, and is small again.
  */
 export const GIANT = { time: 10, round: 60, warn: 2, hop: 0.55, leap: 0.7, rows: 2, side: 2, reach: 2.2, near: 1.5 } as const;
-const SEEDS = { first: 45, least: 90, spread: 61, apart: 25 } as const;
+const SEEDS = { first: 45, least: 90, spread: 61, apart: 25, around: 12 } as const;
 
 /** Free columns between the hedgehog and a cart that make a near miss: behind one that has passed, before one that arrives. */
 const NEAR = { behind: 0.32, before: 0.6 } as const;
@@ -213,6 +216,10 @@ export interface Tally {
   hops: number;
   landings: number;
   lanterns: number;
+  /** Blocks of ice that began to crack. */
+  cracks: number;
+  /** Those that went, near enough to be seen. */
+  broken: number;
   nears: number;
   springs: number;
   flights: number;
@@ -249,8 +256,10 @@ export interface World {
   flight: Flight | null;
   giant: Giant | null;
   readonly thrown: Thrown[];
+  /** The blocks of ice that crack: their row, and when they go. */
+  readonly breaking: { row: number; at: number }[];
   /** From which row on the next kite and the next seed can come. */
-  readonly rare: { kite: number; seed: number };
+  readonly rare: { kite: number; seed: number; sown: number };
   /** How many of the obstacles of this world have been met: each comes alone the first time. */
   met: number;
   /** Furthest row reached safely: the score. */
@@ -344,6 +353,8 @@ const isUnder = (item: Item, time: number) => item.dive !== null && untilDive(it
 export function depthOf(item: Item, time: number): number {
   if (!item.dive) return 0;
   if (isUnder(item, time)) return 1;
+  // A block of ice does not sink: it holds until it breaks.
+  if (item.dive.period === FOREVER) return 0;
   const since = sinceDive(item, time);
   const left = untilDive(item, time);
   return Math.max(0, 1 - left / DIVE.sink, 1 - since / DIVE.rise);
@@ -408,14 +419,24 @@ export function isStruck({ trap }: Lane, x: number, time: number, margin = 0): b
   return false;
 }
 
-/** What the obstacle of the next row does right in front of the hero: it acts or is about to, a gate is open, a shadow goes by, or nothing to say. */
-export function trapAhead(world: World): 'busy' | 'open' | 'shade' | 'lit' | null {
+/** The hero stands on ice that is about to break. */
+export function isCracking({ hog, rows, time }: World): boolean {
+  const row = rows[hog.row];
+  return !hog.hop && row.kind === 'stream' && row.trap?.kind === 'cracks' && Boolean(logAt(row, hog.x, time)?.dive);
+}
+
+/** What the obstacle of the next row does right in front of the hero: it acts or is about to, a gate is open, a shadow goes by, the ice is thick or gone, or nothing to say. */
+export function trapAhead(world: World): 'busy' | 'open' | 'shade' | 'lit' | 'thick' | 'gone' | null {
   const { hog, time } = world;
   const row = rowAt(world, hog.row + 1);
   if (row.kind === 'meadow' || !row.trap) return null;
   const { trap } = row;
   const x = Math.round(hog.x);
   if (trap.kind === 'shades') return inShade(row, x, time) ? 'shade' : null;
+  if (trap.kind === 'cracks') {
+    const block = logAt(row, x, time);
+    return !block ? 'gone' : isThick(trap, block) ? 'thick' : null;
+  }
   const busy = trap.cells.some(({ column, at }) => (column < 0 || column === x) && (isActing(trap, at, time) || omenOf(trap, at, time) > 0));
   if (busy) return 'busy';
   if (trap.kind === 'gates' && trap.cells.some(({ column }) => column === x)) return 'open';
@@ -438,7 +459,8 @@ const isClosed = (row: Row, column: number, time: number) =>
 /** Where a hop that starts at `time` lands on the row `to`, or null when the way is closed. */
 export function hopTarget(to: Row, x: number, direction: Direction, time = 0): number | null {
   const side = direction === 'left' ? -1 : direction === 'right' ? 1 : 0;
-  if (carries(to)) {
+  // One stands in the middle of a block of ice, as on the ground.
+  if (carries(to) && to.trap?.kind !== 'cracks') {
     const target = clamp(x + side, 0, LAST);
     if (side === 0) return target;
     if (Math.abs(target - x) < 0.5) return null;
@@ -508,6 +530,8 @@ function stand(lane: Lane, x: number, from: number, to: number): number | null {
       if (cartAt(lane, x, time, PLAN_MARGIN)) return null;
     } else {
       const log = logAt(lane, x, time, LOG_GRIP - PLAN_MARGIN);
+      // A course can be finished when all the thin ice is gone.
+      if (log && lane.trap?.kind === 'cracks' && !isThick(lane.trap, log)) return null;
       if (!log || isUnder(log, time - PLAN_DIVE) || isUnder(log, time + PLAN_DIVE)) return null;
     }
   }
@@ -635,13 +659,10 @@ function makeMeadow(random: () => number, { trail, blockCount, ice = false, keep
 export function parts(meadow: Meadow): number[] {
   const { blocks, spring, trail } = meadow;
   const found = [trail];
-  const seen = new Set(walk(meadow, trail));
   for (let column = 0; column < COLUMNS; column++) {
-    if (blocks[column] || column === spring || seen.has(column)) continue;
-    const ways = walk(meadow, column);
-    // On ice, a cell can lead to a part that does not lead back to it.
-    if (!ways.some((way) => seen.has(way))) found.push(column);
-    for (const way of ways) seen.add(way);
+    if (blocks[column] || column === spring) continue;
+    // On ice, a cell that one reaches from a part does not always lead back to it: what counts is where one can go from it.
+    if (!walk(meadow, column).some((way) => found.includes(way))) found.push(column);
   }
   return found;
 }
@@ -663,6 +684,13 @@ function dress(random: () => number, meadow: Meadow, springs: number, lanterns: 
     if (free.length > 0) meadow.spring = free.includes(chained) && random() < 0.6 ? chained : pick(random, free);
   }
   if (random() < lanterns) meadow.lantern = pick(random, openColumns(meadow));
+}
+
+/** Something to send flying for the giant that comes out of a seed: a bare meadow just after it gets one thing at its side. Without a draw: what comes later stays the same. */
+function furnish({ rare }: World, { blocks, trail, spring, lantern }: Meadow, index: number, keep = -1): void {
+  if (index > rare.sown + SEEDS.around || blocks.some((block) => block > 0)) return;
+  const column = trail < COLUMNS / 2 ? LAST : 0;
+  if (![spring, lantern, keep].includes(column)) (blocks as (Kind | 0)[])[column] = 1;
 }
 
 interface LaneInit {
@@ -771,16 +799,19 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
   for (let attempt = 0; attempt < (debut === 'shades' || debut === 'gutters' || debut === 'signs' ? 90 : debut ? 30 : 8); attempt++) {
     const trap: TrapKind | null = debut ?? held ?? (spring < 0 && !gentle && world.met > 0 && random() < trapsIn(chapter) ? pick(random, traps.slice(0, world.met)) : null);
     const alone = trap === 'shades' || trap === 'gutters';
-    if (alone) held = trap;
+    if (alone || trap === 'cracks') held = trap;
     const lanes: Lane[] = trap ? makeTrap(random, trap, { pace, haste, level, gentle, far: pace === 'vif' && index > 60 }) : [];
     // An obstacle comes with one lane less, and three burning rows alone.
-    const count = trap ? (gentle || alone ? 0 : randomInt(random, 1 + Math.min(2, longest))) : spring < 0 ? Math.max(shortest, 1 + randomInt(random, longest + 1)) : 1;
+    // From each thin block, one can go back, or to a thick one, or up to the ground behind: that one is then free, and nothing else comes in between.
+    const closed = trap === 'cracks' ? before.blocks.flatMap((block, column) => (block && !lanes[0].trap!.cells.some((thick) => Math.abs(thick.column - column) < 2) ? [column] : [])) : [];
+    const count = trap ? (gentle || alone || closed.length > 0 ? 0 : randomInt(random, 1 + Math.min(2, longest))) : spring < 0 ? Math.max(shortest, 1 + randomInt(random, longest + 1)) : 1;
     let direction: 1 | -1 = random() < 0.5 ? 1 : -1;
     let kind: Lane['kind'] = random() < paths ? 'path' : 'stream';
     for (let i = 0; i < count; i++) {
       const lane = makeLane(random, local, { kind, pace, haste, direction, level, climb, gentle, crowded });
       // Before the obstacle or after it.
-      if (trap && random() < 0.5) lanes.unshift(lane);
+      // One waits on the ice for what comes behind it.
+      if (trap && trap !== 'cracks' && random() < 0.5) lanes.unshift(lane);
       else lanes.push(lane);
       if (random() < 0.4) kind = random() < paths ? 'path' : 'stream';
       if (random() < 0.75) direction = direction === 1 ? -1 : 1;
@@ -790,11 +821,15 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
     const after = makeMeadow(random, {
       trail, keep: spring, blockCount: gentle ? randomInt(random, 2) : blocksIn(random, chapter, level), gap: gapIn(random, chapter, gentle, level, true),
     });
+    // From a thick block one can always go back: nothing stands before it, nor behind it.
+    if (trap === 'cracks' && lanes[0].trap!.cells.some(({ column }) => before.blocks[column])) continue;
     // Nothing stands behind a gate or a passage: there is no way aside in it.
     const { trap: last } = lanes[lanes.length - 1];
-    if (last && (last.kind === 'gates' || isWalled(last))) for (const { column } of last.cells) (after.blocks as (Kind | 0)[])[column] = 0;
+    const clear = last && (last.kind === 'gates' || last.kind === 'cracks' || isWalled(last));
+    if (clear) for (const column of [...last.cells.map((cell) => cell.column), ...closed]) (after.blocks as (Kind | 0)[])[column] = 0;
     // Dressed before the check: a spring closes the way along its row.
     dress(random, after, springs, lanternsIn(chapter), spring);
+    if (!clear) furnish(world, after, index + lanes.length, spring);
     // Whoever flies in has to reach the trail of the row, or the next spring.
     if (spring >= 0 && spring !== after.spring && !entryColumns(after).includes(spring)) continue;
     // A passage that nobody can reach, or that leads nowhere: known at once, without a search that takes time on a phone.
@@ -833,6 +868,7 @@ function placeGifts(world: World, chapter: Chapter, from: number): void {
     // The seed first when both could come: it is the rarer one.
     const kind = index >= rare.seed ? 'seed' : 'kite';
     row.gift = { kind, column: pick(random, free) };
+    if (kind === 'seed') rare.sown = index;
     const [mine, other, { least, spread }] = kind === 'seed' ? (['seed', 'kite', SEEDS] as const) : (['kite', 'seed', KITES] as const);
     rare[mine] = index + least + randomInt(random, spread);
     rare[other] = Math.max(rare[other], index + SEEDS.apart);
@@ -859,6 +895,8 @@ export function ensureRows(world: World, count: number): void {
       });
       link(last, next);
       dress(random, next, left === 0 ? springs : 0, lanternsIn(chapter));
+      furnish(world, next, rows.length);
+      link(last, next);
       rows.push(next);
     }
     placeGifts(world, chapter, from);
@@ -876,10 +914,11 @@ export function createWorld(random: () => number, pace: Pace, course: Course = {
     flight: null,
     giant: mode === 'geant' ? { left: GIANT.round, time: GIANT.round, leaving: false } : null,
     thrown: [],
-    rare: { kite: KITES.first, seed: SEEDS.first },
+    breaking: [],
+    rare: { kite: KITES.first, seed: SEEDS.first, sown: -SEEDS.around },
     met: 0,
     best: 0,
-    tally: { hops: 0, landings: 0, lanterns: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0, flown: 0 },
+    tally: { hops: 0, landings: 0, lanterns: 0, cracks: 0, broken: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0, flown: 0 },
     gathered: new Set(),
     end: null,
   };
@@ -1070,7 +1109,16 @@ function settle(world: World, landing: boolean): void {
     const log = logAt(row, hog.x, world.time, landing ? LOG_CATCH : LOG_GRIP);
     if (!log) {
       world.end = { cause: 'water', elapsed: 0 };
-    } else if (landing) {
+      return;
+    }
+    const { trap } = row;
+    if (trap?.kind === 'cracks' && !log.dive && !isThick(trap, log)) {
+      // It carries for `hot` seconds more, whether the hero stays or not.
+      row.items = row.items.map((item) => (item === log ? { ...item, dive: { period: FOREVER, at: world.time, under: FOREVER - trap.hot } } : item));
+      world.tally.cracks++;
+      world.breaking.push({ row: hog.row, at: world.time + trap.hot });
+    }
+    if (landing) {
       // A landing just past the end of the log is pulled onto it.
       const centre = itemX(row, log, world.time);
       hog.x = clamp(clamp(hog.x, centre - log.size / 2, centre + log.size / 2), 0, LAST);
@@ -1184,6 +1232,13 @@ export function stepWorld(world: World, dt: number): void {
     return;
   }
   world.time += dt;
+  const { breaking } = world;
+  for (let i = breaking.length - 1; i >= 0; i--) {
+    if (breaking[i].at > world.time) continue;
+    // Three rows behind the hero are always on the screen.
+    if (Math.abs(breaking[i].row - hog.row) <= 3) world.tally.broken++;
+    breaking.splice(i, 1);
+  }
   if (world.flight) {
     soar(world, world.flight, dt);
     return;
