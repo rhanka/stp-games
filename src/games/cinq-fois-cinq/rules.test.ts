@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { advance, checkTutorial, createTestContext, frenchFaults, press, tap } from '../../core/testing';
+import type { Rect } from '../../core/contract';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, freshObjects, press, tap } from '../../core/testing';
+import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { parseCards } from '../../patience/cards';
+import { placeWide } from '../../shell/placeBoard';
 import { cinqFoisCinq } from './index';
-import { layoutOf, VIEW } from './layout';
+import { layoutOf, VIEW, WIDE } from './layout';
 import {
   bestSquare, createState, dailySeedOf, dealDeck, evaluateLine, FIGURE_POINTS,
   LEVEL_CONFIG, LEVEL_IDS, measureTargets, parseProgress, parseSave, placeCard,
@@ -117,5 +120,139 @@ describe('Cinq fois cinq scoring rules', () => {
     press(game, 'right');
     press(game, 'primary');
     expect(game.saves.value.length).toBeGreaterThan(0);
+  });
+});
+
+const overlaps = (a: Rect, b: Rect): boolean =>
+  a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+
+function layoutItems(l: ReturnType<typeof layoutOf>): readonly (readonly [string, Rect])[] {
+  const first = l.squares[0];
+  const last = l.squares[l.squares.length - 1];
+  const gridBox: Rect = {
+    x: first.x,
+    y: first.y,
+    width: last.x + last.width - first.x,
+    height: last.y + last.height - first.y,
+  };
+  return [
+    ['pack', l.pack],
+    ['hand', l.hand],
+    ...l.previews.map((r, i): [string, Rect] => [`preview ${i}`, r]),
+    ['grid', gridBox],
+    ...l.rowPlates.map((r, i): [string, Rect] => [`row plate ${i}`, r]),
+    ...l.colPlates.map((r, i): [string, Rect] => [`col plate ${i}`, r]),
+    ['total', l.scoreBox],
+    ['undo', l.buttons.undo],
+    ['hint', l.buttons.hint],
+  ];
+}
+
+describe('Cinq fois cinq layout and rendering measures', () => {
+  it('keeps pack, hand, next cards, grid, plates, total and buttons apart at 336 x 494', () => {
+    const l = layoutOf({ ...VIEW, wide: false, over: { left: 0, right: 0 } }, 1);
+    expect(l.cardW).toBeGreaterThanOrEqual(52);
+    expect(l.gridW / VIEW.width).toBeGreaterThan(0.94);
+    expect(l.hand.width).toBeGreaterThanOrEqual(60);
+    const items = layoutItems(l);
+    for (let i = 0; i < items.length; i++) {
+      const [nameA, a] = items[i];
+      expect(a.x, `${nameA} left`).toBeGreaterThanOrEqual(0);
+      expect(a.y, `${nameA} top`).toBeGreaterThanOrEqual(0);
+      expect(a.x + a.width, `${nameA} right`).toBeLessThanOrEqual(VIEW.width);
+      expect(a.y + a.height, `${nameA} bottom`).toBeLessThanOrEqual(VIEW.height);
+      for (let j = i + 1; j < items.length; j++) {
+        const [nameB, b] = items[j];
+        expect(overlaps(a, b), `${nameA} overlaps ${nameB}`).toBe(false);
+      }
+    }
+  });
+
+  it.each([[740, 360], [639, 360], [576, 360]])('keeps every element apart on wide %i x %i (direct and placeWide)', (across, tall) => {
+    const cases = [
+      { shape: { width: across, height: tall, wide: true, over: { left: 180, right: 160 } }, pixels: 1 },
+      (() => {
+        const placed = placeWide({ width: across - 24, height: tall - 24 }, WIDE.height, null, true, WIDE.paper);
+        return { shape: placed.shape, pixels: placed.scale };
+      })(),
+    ];
+    for (const { shape, pixels } of cases) {
+      const l = layoutOf(shape, pixels);
+      expect(l.gridY).toBeLessThanOrEqual(14);
+      expect(shape.height - (l.gridY + l.gridH)).toBeLessThanOrEqual(14);
+      expect(l.scoreBox.y * pixels).toBeGreaterThanOrEqual(159.9);
+      const items = layoutItems(l);
+      for (let i = 0; i < items.length; i++) {
+        const [nameA, a] = items[i];
+        expect(a.x, `${nameA} left`).toBeGreaterThanOrEqual(0);
+        expect(a.y, `${nameA} top`).toBeGreaterThanOrEqual(0);
+        expect(a.x + a.width, `${nameA} right`).toBeLessThanOrEqual(shape.width);
+        expect(a.y + a.height, `${nameA} bottom`).toBeLessThanOrEqual(shape.height);
+        for (let j = i + 1; j < items.length; j++) {
+          const [nameB, b] = items[j];
+          expect(overlaps(a, b), `${nameA} overlaps ${nameB} at ${across}x${tall}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('keeps cards >= 52 px at 360 x 640 and omits player camera controls', () => {
+    const game2d = cinqFoisCinq.create(createTestContext({ seed: 2, meta: cinqFoisCinq.meta, options: { vue: '2d', niveau: 'facile' } }));
+    const game3d = cinqFoisCinq.create(createTestContext({ seed: 2, meta: cinqFoisCinq.meta, options: { vue: '3d', niveau: 'facile' } }));
+    expect(game2d.view).toBeUndefined();
+    expect(game2d.render3d).toBeUndefined();
+    expect(game3d.view).toBeUndefined();
+    expect(game3d.render3d).toBeDefined();
+    // At 360 x 640 the stage is 336 wide, so one logical unit of VIEW is one CSS px.
+    expect(layoutOf({ ...VIEW, wide: false }, 336 / VIEW.width).cardW * (336 / VIEW.width)).toBeGreaterThanOrEqual(52);
+  });
+
+  it('draws no text under 12 CSS px in 2D or 3D overlays and allocates no fresh objects per frame', () => {
+    const screens = [
+      { shape: { ...VIEW, wide: false, over: { left: 0, right: 0 } }, pixels: 1 },
+      { shape: { width: 740, height: 360, wide: true, over: { left: 180, right: 160 } }, pixels: 1 },
+      { shape: { width: 639, height: 360, wide: true, over: { left: 180, right: 160 } }, pixels: 1 },
+      { shape: { width: 576, height: 360, wide: true, over: { left: 180, right: 160 } }, pixels: 1 },
+      (() => {
+        const placed = placeWide({ width: 1256, height: 776 }, WIDE.height, null, true, WIDE.paper);
+        return { shape: placed.shape, pixels: placed.scale };
+      })(),
+    ];
+    for (const vue of ['2d', '3d'] as const) {
+      const game = cinqFoisCinq.create(createTestContext({ seed: 4, meta: cinqFoisCinq.meta, options: { vue, niveau: 'facile' } }));
+      const base = layoutOf(VIEW, 1);
+      for (let sq = 0; sq < 6; sq++) {
+        const r = base.squares[sq];
+        tap(game, r.x + r.width / 2, r.y + r.height / 2);
+      }
+      advance(game, 0.5);
+      for (const { shape, pixels } of screens) {
+        game.fit!(shape);
+        const r = Object.assign(createRecordingRenderer(shape), { pixels });
+        game.render(r);
+        for (const call of r.calls) {
+          if (call.method !== 'text') continue;
+          const size = call.args[3] as number;
+          expect(size * pixels, `${vue} ${shape.width}x${shape.height} "${call.args[0]}"`).toBeGreaterThanOrEqual(11.99);
+        }
+      }
+    }
+
+    const game2d = cinqFoisCinq.create(createTestContext({ seed: 4, meta: cinqFoisCinq.meta, options: { vue: '2d', niveau: 'facile' } }));
+    const r = createRecordingRenderer(VIEW);
+    expect(freshObjects(r, (renderer) => game2d.render(renderer))).toEqual([]);
+  });
+
+  it('stays under 25,000 triangles at plain 3D quality with a full grid', () => {
+    const game = cinqFoisCinq.create(createTestContext({ seed: 9, meta: cinqFoisCinq.meta, options: { vue: '3d', niveau: 'facile' } }));
+    const l = layoutOf(VIEW, 1);
+    for (let sq = 0; sq < 24; sq++) {
+      const r = l.squares[sq];
+      tap(game, r.x + r.width / 2, r.y + r.height / 2);
+    }
+    advance(game, 1);
+    const r3 = createRecordingRenderer3D({ ...VIEW, level: 'plain' });
+    r3.record(game);
+    expect(r3.stats().triangles).toBeLessThanOrEqual(25_000);
   });
 });

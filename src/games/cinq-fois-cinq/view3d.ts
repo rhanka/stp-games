@@ -1,126 +1,219 @@
 /**
- * 3D salon view of Cinq fois cinq: green baize under a warm lamp, walnut rail, real linen cards,
- * 25 thin gold squares, 10 bevelled brass plates, pack stack, large hand card, and smooth slide/turn/lift motion.
- * Reuses src/gl3d/cards/* and src/patience/realCards3d.ts directly.
+ * 3D salon view of Cinq fois cinq: nearly top-down orthographic camera aligned 1:1 with layout.ts so every
+ * card, brass plate, pack, hand card and preview sits exactly where planned with zero perspective distortion.
+ * Walnut desk, framed green baize mat with brass corner pins, real linen cards (lightweight bodies at `plain`),
+ * bevelled brass plates with two pins, ivory total plaque, and smooth slide/turn/lift motion.
  */
-import type { GameShape, InputEvent } from '../../core/contract';
+import type { GameShape, Rect } from '../../core/contract';
 import { hex, mix, withAlpha } from '../../gl/color';
 import { readable } from '../../gl/readable';
-import type { Renderer, TextOptions, Theme } from '../../gl/types';
+import type { TextOptions, Theme, Renderer } from '../../gl/types';
 import { bake } from '../../gl3d/bake';
-import { type BoardSize, createSeatedCamera } from '../../gl3d/board/camera';
-import { type BoardStep, seenStep } from '../../gl3d/board/keys';
-import { type CardPose, type Cast, createCast, createPose, drawCard, pushCard } from '../../gl3d/cards/card';
+import { type CameraRig, createIsometricCamera } from '../../gl3d/camera';
+import { type CardPose, type CardShape, type Cast, createCast, createPose, drawBody, drawCard, pushCard, pushSide } from '../../gl3d/cards/card';
 import { type CardMotion, createMotion } from '../../gl3d/cards/motion';
-import { cardAt, groundAt } from '../../gl3d/cards/pick';
+import { groundAt } from '../../gl3d/cards/pick';
 import { type Printed, prints } from '../../gl3d/cards/print';
+import type { Mood } from '../../gl3d/moods';
 import { project } from '../../gl3d/picking';
-import type { Area, MutableVec3, Renderer3D } from '../../gl3d/types';
+import type { MutableVec3, Renderer3D } from '../../gl3d/types';
 import { type Card, rankOf, suitOf } from '../../patience/cards';
 import { rankLabel } from '../../patience/names';
 import {
-  drawBlank, drawCloth, drawHidden, drawInk, drawOpen, drawPack, drawShade, drawTurning,
-  REAL_SHAPE, underLamp,
+  drawBlank, drawHidden, drawInk, drawOpen, drawShade, drawTurning, REAL_SHAPE, underLamp,
 } from '../../patience/realCards3d';
 import { RANKS } from '../../patience/realFaces';
 import { LIGHTS, SALON } from '../../patience/salon';
-import type { Layout } from './layout';
+import { hitRect, type Layout, layoutOf, squareAt, VIEW } from './layout';
 import {
   CELLS, colOf, currentCard, GRID, LEVEL_CONFIG, type LinePreview, linePreview,
   previewCards, remainingCount, rowOf, scoreAllLines, type State, totalScore,
 } from './rules';
-import { texts } from './texts';
-import { cardTiltOf, cardWaveLift, drawButtons2D, drawSummaryTable, type View2DState } from './view2d';
+import {
+  beginFrame2D, cardTiltOf, cardWaveLift, drawButtons2D, drawCardFace2D,
+  drawIvoryPlaque, drawPlateFaceContent, drawSummaryTable, type View2DState,
+} from './view2d';
 
-const GOLD = SALON.mark;
-const BRASS = hex(0xc99c41);
-const BRASS_DARK = hex(0x6e4d17);
-const HINT_GLOW = hex(0x54d39c);
-const FOCUS_LINE = hex(0xfff4d4);
-const BRASS_INK = hex(0x1c1208);
-const BRASS_MUTED = hex(0x3d2809);
-const IVORY = SALON.card.paper;
-const SHADOW_SOFT = withAlpha(hex(0x040907), 0.35);
+const PITCH = (82 * Math.PI) / 180;
+const SIN_PITCH = Math.sin(PITCH);
 
-const TXT_CENTER_BOLD: TextOptions = { align: 'center', baseline: 'middle', weight: 'bold' };
-const TXT_CENTER_LABEL: TextOptions = { align: 'center', baseline: 'middle', weight: 'label' };
-const TXT_LEFT_LABEL: TextOptions = { align: 'left', baseline: 'middle', weight: 'label' };
-
-const [DAY_MOOD, EVENING_MOOD] = [underLamp(LIGHTS.day), underLamp(LIGHTS.evening)];
-
-/** World layout constants in metres (one card is 1.0 x 1.458 m). */
 const CARD_W = REAL_SHAPE.width;
 const CARD_L = REAL_SHAPE.length;
 const THICK = REAL_SHAPE.thickness;
-const STEP_X = 1.12;
-const STEP_Z = 1.56;
-const PLATE_W = 1.18;
-const PLATE_L = 0.68;
-const GRID_LEFT = -2.24;
-const GRID_TOP = -3.12;
-const ROW_PLATE_X = GRID_LEFT + 4 * STEP_X + 0.5 + 0.14 + PLATE_W / 2;
-const COL_PLATE_Z = GRID_TOP + 4 * STEP_Z + CARD_L / 2 + 0.14 + PLATE_L / 2;
+const PLAIN_SHAPE: CardShape = { ...REAL_SHAPE, steps: 2 };
 
-const PACK_POS = { x: -4.15, z: -1.1 };
-const HAND_POS = { x: -4.15, z: 1.1 };
-const PREV_POS = [
-  { x: -4.15, z: 2.8 },
-  { x: -3.2, z: 2.8 },
-  { x: -2.25, z: 2.8 },
-] as const;
+const GOLD = SALON.mark;
+const WOOD = SALON.table.edge;
+const WOOD_DARK = mix(WOOD, hex(0x090503), 0.45);
+const CLOTH = SALON.table.felt;
+const SLOT_OUTER = hex(0x112a1f);
+const SLOT_INNER = hex(0x163628);
+const ZERO_EDGE = hex(0x3a2d1b);
+const ZERO_FACE = hex(0x2a241c);
+const BRASS = hex(0xc99c41);
+const BRASS_LIGHT = hex(0xe8c775);
+const BRASS_EDGE = hex(0x4a310a);
+const BRASS_SHINE = hex(0xf8e5af);
+const PIN_DARK = hex(0x4a3a22);
+const PIN_BRIGHT = hex(0x785316);
+const HINT_GLOW = hex(0x54d39c);
+const FOCUS_LINE = hex(0xfff4d4);
+const IVORY = SALON.card.paper;
+const PAPER_EDGE = SALON.card.side;
+const NAVY = SALON.back;
+const NAVY_PALE = mix(NAVY, IVORY, 0.72);
+const BRASS_INK = hex(0x1c1208);
+const SHADOW_SOFT = withAlpha(hex(0x040907), 0.36);
 
-const BOARD_SIZE: BoardSize = { columns: 9.8, rows: 9.2 };
-const UPRIGHT_AREA: Area = { x: 0, y: 2, width: 360, height: 430 };
+const TXT_CENTER_BOLD: TextOptions = { align: 'center', baseline: 'middle', weight: 'bold' };
 
-const gridWorldX = (col: number) => GRID_LEFT + col * STEP_X;
-const gridWorldZ = (row: number) => GRID_TOP + row * STEP_Z;
+const baseDay = underLamp(LIGHTS.day);
+const baseEvening = underLamp(LIGHTS.evening);
+const DAY_MOOD: Mood = {
+  ...baseDay,
+  pool: { full: 7.5, end: 22, rest: 0.56 },
+  sky: [0.24, 0.24, 0.26],
+  bounce: [0.26, 0.22, 0.16],
+  vignette: 0.2,
+};
+const EVENING_MOOD: Mood = {
+  ...baseEvening,
+  pool: { full: 7.0, end: 20, rest: 0.48 },
+  sky: [0.2, 0.2, 0.24],
+  bounce: [0.22, 0.17, 0.12],
+  vignette: 0.28,
+};
 
-/** Lazy gold slot outline so importing this module in Node does not build meshes. */
-let cachedSlotFrame: readonly Printed[] | null = null;
-const getSlotFrame = (): readonly Printed[] => (cachedSlotFrame ??= prints(null, RANKS, 48, CARD_W, (pen) => {
-  pen.rect(-23.5, -34.5, 47, 69, GOLD, { radius: 3.4, stroke: 1.2 });
+// Lightweight card parts used only at `plain` quality so total triangles stay well under 25,000.
+let plainPaperCache: readonly Printed[] | null = null;
+const getPlainPaper = (): readonly Printed[] => (plainPaperCache ??= prints(null, RANKS, 48, 1, (pen) => {
+  pen.poly([-21, -34.5, 21, -34.5, 23.5, -32, 23.5, 32, 21, 34.5, -21, 34.5, -23.5, 32, -23.5, -32], IVORY);
 }));
+let plainBackCache: readonly Printed[] | null = null;
+const getPlainBack = (): readonly Printed[] => (plainBackCache ??= prints(null, RANKS, 48, 1, (pen) => {
+  pen.poly([-21, -34.5, 21, -34.5, 23.5, -32, 23.5, 32, 21, 34.5, -21, 34.5, -23.5, 32, -23.5, -32], IVORY);
+  pen.poly([-18.5, -31.5, 18.5, -31.5, 20.5, -29.5, 20.5, 29.5, 18.5, 31.5, -18.5, 31.5, -20.5, 29.5, -20.5, -29.5], NAVY);
+  pen.poly([0, -10, 8, 0, 0, 10, -8, 0], NAVY_PALE);
+  pen.poly([0, -5, 4, 0, 0, 5, -4, 0], IVORY);
+}));
+
+function drawPlainBlank(r3: Renderer3D): void {
+  r3.material('matte');
+  drawBody(r3, PLAIN_SHAPE, PAPER_EDGE);
+}
+
+function drawPlainOpen(r3: Renderer3D): void {
+  drawPlainBlank(r3);
+  pushSide(r3, PLAIN_SHAPE, 'face');
+  r3.material('satin');
+  r3.scale(1, 0.16, 1);
+  for (const { mesh, color } of getPlainPaper()) r3.mesh(mesh, 0, 0, 0, color);
+  r3.pop();
+}
+
+function drawPlainHidden(r3: Renderer3D): void {
+  drawPlainBlank(r3);
+  pushSide(r3, PLAIN_SHAPE, 'back');
+  r3.material('satin');
+  r3.scale(1, 0.16, 1);
+  for (const { mesh, color } of getPlainBack()) r3.mesh(mesh, 0, 0, 0, color);
+  r3.pop();
+}
 
 interface SlotMotion {
   card: Card;
   motion: CardMotion;
   pose: CardPose;
+  target: CardPose;
 }
 
 export interface View3D {
-  readonly camera: ReturnType<typeof createSeatedCamera>;
   readonly busy: boolean;
-  step(across: number, down: number): BoardStep;
   fit(shape: Pick<GameShape, 'width' | 'height' | 'wide'>, layout: Layout): void;
   field(): number[];
   squareAtScreen(x: number, y: number): number;
   isHandAtScreen(x: number, y: number): boolean;
-  input(event: InputEvent, isFree: (x: number, y: number) => boolean): boolean;
   update(dt: number, reducedMotion: boolean, state: State): void;
   draw(r3: Renderer3D, view: View2DState): void;
   drawOver(r: Renderer, layout: Layout, view: View2DState): void;
 }
 
 export function createView3D(id: string): View3D {
-  const flat = { scale: 48, x: 180, y: 240 };
-  const camera = createSeatedCamera(
-    { width: 360, height: 486 },
-    BOARD_SIZE,
-    { fit: UPRIGHT_AREA, pitch: (54 * Math.PI) / 180, converge: 0.94, tallest: 0.65, flat, arrives: true },
-  );
+  let layout: Layout = layoutOf(VIEW, 1);
+  let viewW = VIEW.width;
+  let viewH = VIEW.height;
+  let worldScale = 1 / layout.cardW;
+  let camera: CameraRig = makeCamera();
+  let layoutDirty = true;
+
   const pt: MutableVec3 = [0, 0, 0];
+  const cachedField = [0, 0, 0, 0, 0, 0, 0, 0];
+  const stageBox = { min: [-6, -0.4, -6] as const, max: [6, 2.0, 6] as const };
   let theme: Theme | null = null;
   let cast: Cast | null = null;
   let calm = false;
   let lastGrid: readonly number[] = [];
+
   const slots: (SlotMotion | null)[] = Array.from({ length: CELLS }, () => null);
-  const handPose = createPose({ x: HAND_POS.x, y: 0.28, z: HAND_POS.z, tilt: 0.22, wide: 1.12, long: 1.12 });
-  const prevPoses: CardPose[] = PREV_POS.map((p) => createPose({ x: p.x, y: 0.08, z: p.z, wide: 0.72, long: 0.72, tilt: 0.06 }));
-  const packPose = createPose({ x: PACK_POS.x, y: 0.14, z: PACK_POS.z, turn: Math.PI });
-  const packBasePose = createPose({ x: PACK_POS.x, y: THICK / 2, z: PACK_POS.z, turn: Math.PI });
+  const handPose = createPose();
+  const prevPoses: CardPose[] = [createPose(), createPose(), createPose()];
+  const packPose = createPose({ turn: Math.PI });
+  const packBasePose = createPose({ turn: Math.PI });
   const markPose = createPose();
+  const startPose = createPose();
+
+  const toWorldX = (lx: number) => (lx - viewW / 2) * worldScale;
+  const toWorldZ = (ly: number) => ((ly - viewH / 2) * worldScale) / SIN_PITCH;
+  const fromWorldX = (wx: number) => viewW / 2 + wx / worldScale;
+  const fromWorldZ = (wz: number) => viewH / 2 + (wz * SIN_PITCH) / worldScale;
+
+  function makeCamera(): CameraRig {
+    return createIsometricCamera(
+      { width: viewW, height: viewH },
+      {
+        show: { width: viewW * worldScale, height: 0, depth: (viewH * worldScale) / SIN_PITCH },
+        target: [0, 0, 0],
+        yaw: 0,
+        pitch: PITCH,
+      },
+    );
+  }
+
+  function applyRectToPose(rect: Rect, target: CardPose, y: number, spin = 0, turn = 0): void {
+    target.x = toWorldX(rect.x + rect.width / 2);
+    target.y = y;
+    target.z = toWorldZ(rect.y + rect.height / 2);
+    target.spin = spin;
+    target.tilt = 0;
+    target.turn = turn;
+    target.wide = (rect.width * worldScale) / CARD_W;
+    target.long = ((rect.height * worldScale) / SIN_PITCH) / CARD_L;
+  }
+
+  function syncLayoutPoses(): void {
+    applyRectToPose(layout.hand, handPose, 0.14, 0, 0);
+    applyRectToPose(layout.pack, packPose, 0.08, 0, Math.PI);
+    applyRectToPose(layout.pack, packBasePose, THICK / 2, 0, Math.PI);
+    for (let i = 0; i < prevPoses.length; i++) {
+      applyRectToPose(layout.previews[i], prevPoses[i], 0.04, 0, 0);
+    }
+    const { gridX, gridY, gridW, gridH } = layout;
+    cachedField[0] = gridX;
+    cachedField[1] = gridY;
+    cachedField[2] = gridX + gridW;
+    cachedField[3] = gridY;
+    cachedField[4] = gridX + gridW;
+    cachedField[5] = gridY + gridH;
+    cachedField[6] = gridX;
+    cachedField[7] = gridY + gridH;
+  }
 
   const syncCards = (state: State, forceSettle: boolean) => {
+    if (layoutDirty) {
+      syncLayoutPoses();
+      layoutDirty = false;
+      forceSettle = true;
+    }
     for (let sq = 0; sq < CELLS; sq++) {
       const card = state.grid[sq];
       const cur = slots[sq];
@@ -128,22 +221,24 @@ export function createView3D(id: string): View3D {
         slots[sq] = null;
         continue;
       }
-      const target = createPose({
-        x: gridWorldX(colOf(sq)),
-        y: THICK / 2 + 0.002,
-        z: gridWorldZ(rowOf(sq)),
-        spin: cardTiltOf(sq, card),
-        turn: 0,
-      });
+      const rect = layout.squares[sq];
       if (!cur || cur.card !== card) {
-        const start = lastGrid.length > 0 && !forceSettle
-          ? createPose({ x: HAND_POS.x, y: 0.45, z: HAND_POS.z, tilt: 0.18, turn: Math.PI * 0.25, wide: 1.08, long: 1.08 })
-          : target;
-        const motion = createMotion(REAL_SHAPE, start);
-        if (start !== target) motion.go({ to: target, time: 0.3, arc: 0.36, ease: 'soft' });
-        else motion.settle();
-        slots[sq] = { card, motion, pose: createPose(motion.pose) };
+        const target = createPose();
+        applyRectToPose(rect, target, THICK / 2 + 0.002, cardTiltOf(sq, card), 0);
+        const animate = lastGrid.length > 0 && !forceSettle;
+        if (animate) {
+          applyRectToPose(layout.hand, startPose, 0.36, 0, Math.PI * 0.25);
+          const motion = createMotion(REAL_SHAPE, startPose);
+          motion.go({ to: target, time: 0.28, arc: 0.32, ease: 'soft' });
+          slots[sq] = { card, motion, pose: createPose(motion.pose), target };
+        } else {
+          const motion = createMotion(REAL_SHAPE, target);
+          motion.settle();
+          slots[sq] = { card, motion, pose: createPose(target), target };
+        }
       } else if (forceSettle) {
+        applyRectToPose(rect, cur.target, THICK / 2 + 0.002, cardTiltOf(sq, card), 0);
+        cur.motion.go({ to: cur.target, time: 0 });
         cur.motion.settle();
       }
     }
@@ -151,45 +246,109 @@ export function createView3D(id: string): View3D {
   };
 
   const drawTable = (r3: Renderer3D) => {
-    drawCloth(r3, 18, 13);
-    const frame = getSlotFrame();
+    const tableW = viewW * worldScale + 6;
+    const tableD = (viewH * worldScale) / SIN_PITCH + 6;
+    r3.material('varnish', 7);
+    r3.box(0, -0.14, 0, tableW, 0.24, tableD, WOOD, 0);
+
+    // Framed green baize felt mat matching layout.tableBox (strictly around grid + plates on wide screens).
+    const tb = layout.tableBox;
+    const pad = layout.wide ? 4 : 5;
+    const fx = toWorldX(tb.x + tb.width / 2);
+    const fz = toWorldZ(tb.y + tb.height / 2);
+    const fw = (tb.width - 2 * pad) * worldScale;
+    const fd = ((tb.height - 2 * pad) * worldScale) / SIN_PITCH;
+    const rail = pad * worldScale;
+
+    r3.material('felt', 3);
+    r3.box(fx, -0.015, fz, fw, 0.03, fd, CLOTH, 0);
+
+    r3.material('polish', 2);
+    r3.box(fx, 0.01, fz - (fd + rail) / 2, fw + 2 * rail, 0.06, rail, WOOD_DARK, 0);
+    r3.box(fx, 0.01, fz + (fd + rail) / 2, fw + 2 * rail, 0.06, rail, WOOD_DARK, 0);
+    r3.box(fx - (fw + rail) / 2, 0.01, fz, rail, 0.06, fd, WOOD_DARK, 0);
+    r3.box(fx + (fw + rail) / 2, 0.01, fz, rail, 0.06, fd, WOOD_DARK, 0);
+
+    // Brass corner pins on the walnut rail.
     r3.material('brass');
+    const pinW = Math.max(0.05, rail * 0.45);
+    const cxOff = (fw + rail) / 2;
+    const czOff = (fd + rail) / 2;
+    r3.box(fx - cxOff, 0.044, fz - czOff, pinW, 0.012, pinW, BRASS, 0);
+    r3.box(fx + cxOff, 0.044, fz - czOff, pinW, 0.012, pinW, BRASS, 0);
+    r3.box(fx - cxOff, 0.044, fz + czOff, pinW, 0.012, pinW, BRASS, 0);
+    r3.box(fx + cxOff, 0.044, fz + czOff, pinW, 0.012, pinW, BRASS, 0);
+
+    // 25 thin inlaid gold slot frames (4 sharp boxes each to stay light on triangles).
+    const bar = Math.max(0.018, 1.3 * worldScale);
     for (let sq = 0; sq < CELLS; sq++) {
-      r3.push();
-      r3.translate(gridWorldX(colOf(sq)), 0.002, gridWorldZ(rowOf(sq)));
-      for (const { mesh, color } of frame) r3.mesh(mesh, 0, 0, 0, color);
-      r3.pop();
+      const sr = layout.squares[sq];
+      const sx = toWorldX(sr.x + sr.width / 2);
+      const sz = toWorldZ(sr.y + sr.height / 2);
+      const sw = sr.width * worldScale;
+      const sd = (sr.height * worldScale) / SIN_PITCH;
+      r3.box(sx, 0.004, sz - sd / 2, sw + bar, 0.006, bar, GOLD, 0);
+      r3.box(sx, 0.004, sz + sd / 2, sw + bar, 0.006, bar, GOLD, 0);
+      r3.box(sx - sw / 2, 0.004, sz, bar, 0.006, sd, GOLD, 0);
+      r3.box(sx + sw / 2, 0.004, sz, bar, 0.006, sd, GOLD, 0);
     }
-    for (let r = 0; r < GRID; r++) {
-      const px = ROW_PLATE_X;
-      const pz = gridWorldZ(r);
-      r3.material('brass');
-      r3.box(px, 0.014, pz, PLATE_W, 0.028, 1.02, BRASS_DARK, 0.015);
-      r3.box(px, 0.024, pz, PLATE_W - 0.06, 0.024, 0.96, BRASS, 0.012);
-    }
-    for (let c = 0; c < GRID; c++) {
-      const px = gridWorldX(c);
-      const pz = COL_PLATE_Z;
-      r3.material('brass');
-      r3.box(px, 0.014, pz, 1.0, 0.028, PLATE_L, BRASS_DARK, 0.015);
-      r3.box(px, 0.024, pz, 0.94, 0.024, PLATE_L - 0.06, BRASS, 0.012);
-    }
-    r3.push();
-    r3.translate(PACK_POS.x - 1.35, 0, PACK_POS.z - 0.6);
-    r3.rotateY(0.28);
-    drawPack(r3);
-    r3.pop();
   };
 
-  const drawFrameRing = (r3: Renderer3D, pose: Readonly<CardPose>, color: typeof GOLD, out: number) => {
-    const w = CARD_W * pose.wide + out * 2;
-    const l = CARD_L * pose.long + out * 2;
-    const bar = 0.075;
+  const drawPlate3D = (r3: Renderer3D, rect: Rect, kind: 'empty' | 'preview' | 'zero' | 'brass' | 'brassActive') => {
+    const px = toWorldX(rect.x + rect.width / 2);
+    const pz = toWorldZ(rect.y + rect.height / 2);
+    const pw = rect.width * worldScale;
+    const pd = (rect.height * worldScale) / SIN_PITCH;
+    const pinOff = Math.max(0.09, pw * 0.42);
+    const pinSize = Math.max(0.04, 2.8 * worldScale);
+
+    if (kind === 'empty' || kind === 'preview') {
+      r3.material('felt', 3);
+      r3.box(px, 0.008, pz, pw, 0.016, pd, SLOT_OUTER, 0);
+      r3.box(px, 0.016, pz, pw - 0.05, 0.008, pd - 0.05, SLOT_INNER, 0);
+      if (kind === 'preview') {
+        const rim = Math.max(0.02, 1.6 * worldScale);
+        r3.material('enamel');
+        r3.box(px, 0.024, pz - pd / 2, pw + rim, 0.008, rim, BRASS_LIGHT, 0);
+        r3.box(px, 0.024, pz + pd / 2, pw + rim, 0.008, rim, BRASS_LIGHT, 0);
+        r3.box(px - pw / 2, 0.024, pz, rim, 0.008, pd, BRASS_LIGHT, 0);
+        r3.box(px + pw / 2, 0.024, pz, rim, 0.008, pd, BRASS_LIGHT, 0);
+      }
+      r3.material('brass');
+      r3.box(px - pinOff, 0.024, pz, pinSize, 0.008, pinSize, PIN_DARK, 0);
+      r3.box(px + pinOff, 0.024, pz, pinSize, 0.008, pinSize, PIN_DARK, 0);
+      return;
+    }
+
+    if (kind === 'zero') {
+      r3.material('matte');
+      r3.box(px, 0.011, pz, pw, 0.022, pd, ZERO_EDGE, 0);
+      r3.box(px, 0.023, pz, pw - 0.05, 0.012, pd - 0.05, ZERO_FACE, 0);
+      r3.material('brass');
+      r3.box(px - pinOff, 0.031, pz, pinSize, 0.008, pinSize, PIN_DARK, 0);
+      r3.box(px + pinOff, 0.031, pz, pinSize, 0.008, pinSize, PIN_DARK, 0);
+      return;
+    }
+
+    const active = kind === 'brassActive';
+    r3.material('brass');
+    r3.box(px, 0.012, pz, pw, 0.024, pd, BRASS_EDGE, 0);
+    r3.box(px, 0.025, pz, pw - 0.05, 0.018, pd - 0.05, active ? BRASS_LIGHT : BRASS, 0);
+    r3.box(px, 0.035, pz - (pd - 0.1) / 2, pw - 0.1, 0.005, 0.035, BRASS_SHINE, 0);
+    r3.box(px - pinOff, 0.036, pz, pinSize, 0.01, pinSize, PIN_BRIGHT, 0);
+    r3.box(px + pinOff, 0.036, pz, pinSize, 0.01, pinSize, PIN_BRIGHT, 0);
+  };
+
+  const drawFrameRing = (r3: Renderer3D, rect: Rect, color: typeof GOLD, out: number) => {
+    const cx = toWorldX(rect.x + rect.width / 2);
+    const cz = toWorldZ(rect.y + rect.height / 2);
+    const w = rect.width * worldScale + out * 2;
+    const l = (rect.height * worldScale) / SIN_PITCH + out * 2;
+    const bar = Math.max(0.05, 2.8 * worldScale);
     r3.push();
-    r3.translate(pose.x, 0.016, pose.z);
-    r3.rotateY(pose.spin);
+    r3.translate(cx, 0.018, cz);
     r3.material('enamel');
-    r3.glow(0.6);
+    r3.glow(0.55);
     r3.box(0, 0, -l / 2, w + bar, 0.02, bar, color, 0);
     r3.box(0, 0, l / 2, w + bar, 0.02, bar, color, 0);
     r3.box(-w / 2, 0, 0, bar, 0.02, l, color, 0);
@@ -198,71 +357,50 @@ export function createView3D(id: string): View3D {
     r3.pop();
   };
 
-  const drawFaceCard = (r3: Renderer3D, name: string, card: Card, pose: Readonly<CardPose>, isTurning = false) => {
+  const drawFaceCard = (r3: Renderer3D, card: Card, pose: Readonly<CardPose>, isTurning = false) => {
+    const plain = r3.level === 'plain';
+    const name = plain ? 'open-plain' : isTurning ? 'turning' : 'open';
+    const drawModel = plain ? drawPlainOpen : isTurning ? drawTurning : drawOpen;
     cast!.add(name, pose);
-    drawCard(r3, name, pose, isTurning ? drawTurning : drawOpen);
-    r3.push();
-    r3.translate(pose.x, 0, pose.z);
-    r3.rotateY(pose.spin);
-    drawShade(r3);
-    r3.pop();
+    drawCard(r3, name, pose, drawModel);
+    if (!plain) {
+      r3.push();
+      r3.translate(pose.x, 0, pose.z);
+      r3.rotateY(pose.spin);
+      drawShade(r3);
+      r3.pop();
+    }
     pushCard(r3, pose);
     drawInk(r3, rankOf(card), suitOf(card), rankLabel(rankOf(card)), 99, false, 1);
     r3.pop();
-    if (r3.level === 'low' || r3.level === 'plain') {
-      r3.shadow(pose.x + 0.2 * pose.y, 0.004, pose.z + 0.2 * pose.y, CARD_W * pose.wide, CARD_L * pose.long);
+    if (r3.level === 'low' || plain) {
+      r3.shadow(pose.x + 0.14 * pose.y, 0.004, pose.z + 0.14 * pose.y, CARD_W * pose.wide, CARD_L * pose.long);
     }
   };
 
-  const drawFitted = (
-    r: Renderer,
-    value: string,
-    cx: number,
-    cy: number,
-    maxW: number,
-    wanted: number,
-    color: typeof BRASS_INK,
-    opts: TextOptions,
-  ) => {
-    const minS = readable(r, 12.2);
-    let size = Math.max(wanted, minS);
-    const mw = r.measureText(value, size, opts);
-    if (mw > maxW && maxW > 0) size = Math.max(minS * 0.94, (size * maxW) / mw);
-    r.text(value, cx, cy, size, color, opts);
-  };
-
   return {
-    camera,
-    get busy() { return camera.shown.peek() !== '2d' && slots.some((s) => s !== null && s.motion.busy); },
-    step: (across, down) => seenStep(BOARD_SIZE, camera.camera.pose.yaw, across, down),
-    fit(shape, layout) {
-      flat.x = layout.gridX + layout.gridW / 2;
-      flat.y = layout.gridY + layout.gridH / 2;
-      const area: Area = shape.wide
-        ? { x: Math.max(6, layout.gridX - 180), y: 4, width: Math.min(shape.width - 12, layout.gridW + 240), height: shape.height - 8 }
-        : UPRIGHT_AREA;
-      camera.fitTo(area, { width: shape.width, height: shape.height });
-      theme = null;
+    get busy() {
+      return slots.some((s) => s !== null && s.motion.busy);
     },
-    field: () => [[-4.8, -3.9], [3.8, -3.9], [3.8, 3.9], [-4.8, 3.9]].flatMap(([x, z]) => {
-      project(camera.base, x, 0, z, pt);
-      return [pt[0], pt[1]];
-    }),
+    fit(shape, nextLayout) {
+      viewW = shape.width;
+      viewH = shape.height;
+      layout = nextLayout;
+      worldScale = 1 / layout.cardW;
+      camera = makeCamera();
+      layoutDirty = true;
+      theme = null;
+      syncLayoutPoses();
+    },
+    field: () => cachedField,
     squareAtScreen(x, y) {
       if (!groundAt(camera, x, y, 0, pt)) return -1;
-      const wx = pt[0];
-      const wz = pt[2];
-      for (let sq = 0; sq < CELLS; sq++) {
-        const cx = gridWorldX(colOf(sq));
-        const cz = gridWorldZ(rowOf(sq));
-        if (Math.abs(wx - cx) <= STEP_X / 2 && Math.abs(wz - cz) <= STEP_Z / 2) return sq;
-      }
-      return -1;
+      return squareAt(layout, fromWorldX(pt[0]), fromWorldZ(pt[2]));
     },
     isHandAtScreen(x, y) {
-      return cardAt(camera, REAL_SHAPE, 1, () => handPose, x, y) >= 0;
+      if (!groundAt(camera, x, y, 0, pt)) return false;
+      return hitRect(layout.hand, fromWorldX(pt[0]), fromWorldZ(pt[2]), 4);
     },
-    input: (event, isFree) => camera.input(event, isFree),
     update(dt, reducedMotion, state) {
       calm = reducedMotion;
       syncCards(state, reducedMotion);
@@ -272,10 +410,9 @@ export function createView3D(id: string): View3D {
         if (reducedMotion) s.motion.settle();
         else s.motion.update(dt);
       }
-      camera.update(dt, reducedMotion);
     },
     draw(r3, view) {
-      const { state, hoverSquare, hintSquare, cursorSquare, cursorButton, keyboard, waves, ended } = view;
+      const { state, hoverSquare, hintSquare, cursorSquare, cursorButton, keyboard, waves, ended, dragging } = view;
       calm = r3.reducedMotion;
       syncCards(state, calm);
       if (r3.theme !== theme || !cast) {
@@ -285,74 +422,83 @@ export function createView3D(id: string): View3D {
           set: `${id}-salon`,
           mood,
           backdrop: mood.backdrop,
-          stage: { min: [-6.5, -0.3, -5.5], max: [5.5, 2.2, 5.2] },
+          stage: stageBox,
           whole: true,
         });
       }
       r3.begin(camera, cast.look);
-      r3.still('table', bake, drawTable, `${r3.theme.dark}`);
+      r3.still('table', bake, drawTable, `${r3.theme.dark}:${r3.level}:${viewW}x${viewH}`);
 
+      const scores = scoreAllLines(state.grid);
       const activeSq = !ended && hoverSquare >= 0 && state.grid[hoverSquare] < 0
         ? hoverSquare
         : !ended && keyboard && cursorButton === null && cursorSquare >= 0 && state.grid[cursorSquare] < 0
           ? cursorSquare
           : -1;
-      if (activeSq >= 0) {
-        markPose.x = gridWorldX(colOf(activeSq));
-        markPose.z = gridWorldZ(rowOf(activeSq));
-        markPose.spin = 0;
-        drawFrameRing(r3, markPose, GOLD, 0.04);
+      const activeRow = activeSq >= 0 ? rowOf(activeSq) : -1;
+      const activeCol = activeSq >= 0 ? colOf(activeSq) : -1;
+
+      for (let row = 0; row < GRID; row++) {
+        const sc = scores[row];
+        const kind = sc.complete
+          ? (sc.points > 0 ? 'brass' : 'zero')
+          : row === activeRow
+            ? (sc.figure !== 'none' ? 'brassActive' : 'preview')
+            : (sc.figure !== 'none' ? 'brass' : 'empty');
+        drawPlate3D(r3, layout.rowPlates[row], kind);
       }
-      if (!ended && hintSquare >= 0 && state.grid[hintSquare] < 0) {
-        markPose.x = gridWorldX(colOf(hintSquare));
-        markPose.z = gridWorldZ(rowOf(hintSquare));
-        markPose.spin = 0;
-        drawFrameRing(r3, markPose, HINT_GLOW, 0.08);
+      for (let col = 0; col < GRID; col++) {
+        const sc = scores[GRID + col];
+        const kind = sc.complete
+          ? (sc.points > 0 ? 'brass' : 'zero')
+          : col === activeCol
+            ? (sc.figure !== 'none' ? 'brassActive' : 'preview')
+            : (sc.figure !== 'none' ? 'brass' : 'empty');
+        drawPlate3D(r3, layout.colPlates[col], kind);
       }
-      if (!ended && keyboard && cursorButton === null && cursorSquare >= 0) {
-        markPose.x = gridWorldX(colOf(cursorSquare));
-        markPose.z = gridWorldZ(rowOf(cursorSquare));
-        markPose.spin = 0;
-        drawFrameRing(r3, markPose, FOCUS_LINE, 0.02);
-      }
+
+      if (activeSq >= 0) drawFrameRing(r3, layout.squares[activeSq], GOLD, 0.03);
+      if (!ended && hintSquare >= 0 && state.grid[hintSquare] < 0) drawFrameRing(r3, layout.squares[hintSquare], HINT_GLOW, 0.06);
+      if (!ended && keyboard && cursorButton === null && cursorSquare >= 0) drawFrameRing(r3, layout.squares[cursorSquare], FOCUS_LINE, 0.02);
 
       for (let sq = 0; sq < CELLS; sq++) {
         const s = slots[sq];
         if (!s) continue;
         Object.assign(s.pose, s.motion.pose);
-        s.pose.y += calm ? 0 : cardWaveLift(waves, sq) * 0.28;
+        s.pose.y += calm ? 0 : cardWaveLift(waves, sq) * 0.25;
         const turning = s.motion.busy && s.pose.turn > 0.05;
-        drawFaceCard(r3, turning ? 'turning' : 'open', s.card, s.pose, turning);
+        drawFaceCard(r3, s.card, s.pose, turning);
       }
 
       const left = remainingCount(state);
       if (left > 0) {
-        const layers = Math.min(4, Math.ceil(left / 6));
-        for (let i = 0; i < layers; i++) {
-          packPose.y = THICK / 2 + i * THICK * 1.4;
-          cast.add('hidden', packPose);
-          drawCard(r3, 'hidden', packPose, drawHidden);
+        const plain = r3.level === 'plain';
+        const layers = Math.min(3, Math.ceil(left / 8));
+        for (let i = 0; i < layers - 1; i++) {
+          packBasePose.y = THICK / 2 + i * THICK * 1.25;
+          drawCard(r3, plain ? 'blank-plain' : 'blank', packBasePose, plain ? drawPlainBlank : drawBlank);
         }
-        drawCard(r3, 'blank', packBasePose, drawBlank);
+        packPose.y = THICK / 2 + (layers - 1) * THICK * 1.25 + 0.002;
+        cast.add(plain ? 'hidden-plain' : 'hidden', packPose);
+        drawCard(r3, plain ? 'hidden-plain' : 'hidden', packPose, plain ? drawPlainHidden : drawHidden);
       }
 
       const hand = currentCard(state);
-      if (hand !== null && !ended) {
-        drawFaceCard(r3, 'open', hand, handPose);
+      if (hand !== null && !ended && !dragging) {
+        drawFrameRing(r3, layout.hand, GOLD, 0.03);
+        drawFaceCard(r3, hand, handPose);
       }
 
       const previews = previewCards(state);
       for (let i = 0; i < previews.length && i < prevPoses.length; i++) {
-        drawFaceCard(r3, 'open', previews[i], prevPoses[i]);
+        drawFaceCard(r3, previews[i], prevPoses[i]);
       }
 
       cast.end();
     },
-    drawOver(r, layout, view) {
-      if (camera.ink >= 1) return;
-      const { state, hoverSquare, cursorSquare, cursorButton, keyboard, ended, won } = view;
-      r.opacity(1 - camera.ink);
-
+    drawOver(r, nextLayout, view) {
+      beginFrame2D();
+      const { state, hoverSquare, cursorSquare, cursorButton, keyboard, ended, won, dragging } = view;
       const scores = scoreAllLines(state.grid);
       const total = totalScore(state.grid);
       const target = LEVEL_CONFIG[state.level].target;
@@ -368,51 +514,37 @@ export function createView3D(id: string): View3D {
       const colPrev: LinePreview | null = activeSq >= 0 && hand !== null ? linePreview(state, GRID + activeCol, hand) : null;
 
       for (let row = 0; row < GRID; row++) {
-        project(camera, ROW_PLATE_X, 0.06, gridWorldZ(row), pt);
-        const sc = scores[row];
-        const prev = row === activeRow ? rowPrev : null;
-        if (prev && !prev.complete) {
-          drawFitted(r, texts.lineNow[prev.now], pt[0], pt[1] - 7, 62, readable(r, 12.2), BRASS_INK, TXT_CENTER_BOLD);
-          if (prev.now !== prev.best) drawFitted(r, `→${texts.lineNow[prev.best]}`, pt[0], pt[1] + 8, 62, readable(r, 12.2), BRASS_MUTED, TXT_CENTER_LABEL);
-        } else if (sc.complete) {
-          drawFitted(r, texts.shortFigures[sc.figure], pt[0], pt[1] - 7, 62, readable(r, 12.2), BRASS_INK, TXT_CENTER_LABEL);
-          drawFitted(r, sc.points > 0 ? `+${sc.points}` : '0', pt[0], pt[1] + 8, 62, readable(r, 12.5), BRASS_INK, TXT_CENTER_BOLD);
-        } else if (sc.figure !== 'none') {
-          drawFitted(r, texts.lineNow[sc.figure], pt[0], pt[1], 62, readable(r, 12.2), BRASS_INK, TXT_CENTER_BOLD);
-        }
+        const pr = nextLayout.rowPlates[row];
+        project(camera, toWorldX(pr.x + pr.width / 2), 0.036, toWorldZ(pr.y + pr.height / 2), pt);
+        drawPlateFaceContent(r, pt[0] - pr.width / 2, pt[1] - pr.height / 2, pr.width, pr.height, scores[row], row === activeRow ? rowPrev : null, false);
       }
       for (let col = 0; col < GRID; col++) {
-        project(camera, gridWorldX(col), 0.06, COL_PLATE_Z, pt);
-        const sc = scores[GRID + col];
-        const prev = col === activeCol ? colPrev : null;
-        if (prev && !prev.complete) {
-          drawFitted(r, texts.lineNow[prev.now], pt[0], pt[1] - 7, 54, readable(r, 12.2), BRASS_INK, TXT_CENTER_BOLD);
-          if (prev.now !== prev.best) drawFitted(r, `→${texts.lineNow[prev.best]}`, pt[0], pt[1] + 8, 54, readable(r, 12.2), BRASS_MUTED, TXT_CENTER_LABEL);
-        } else if (sc.complete) {
-          drawFitted(r, texts.shortFigures[sc.figure], pt[0], pt[1] - 7, 54, readable(r, 12.2), BRASS_INK, TXT_CENTER_LABEL);
-          drawFitted(r, sc.points > 0 ? `+${sc.points}` : '0', pt[0], pt[1] + 8, 54, readable(r, 12.5), BRASS_INK, TXT_CENTER_BOLD);
-        } else if (sc.figure !== 'none') {
-          drawFitted(r, texts.lineNow[sc.figure], pt[0], pt[1], 54, readable(r, 12.2), BRASS_INK, TXT_CENTER_BOLD);
-        }
+        const pr = nextLayout.colPlates[col];
+        project(camera, toWorldX(pr.x + pr.width / 2), 0.036, toWorldZ(pr.y + pr.height / 2), pt);
+        drawPlateFaceContent(r, pt[0] - pr.width / 2, pt[1] - pr.height / 2, pr.width, pr.height, scores[GRID + col], col === activeCol ? colPrev : null, false);
       }
 
       const left = remainingCount(state);
       if (left > 0) {
-        project(camera, PACK_POS.x, 0.25, PACK_POS.z, pt);
-        const br = Math.max(12, readable(r, 12.2));
-        r.circle(pt[0], pt[1] + 2, br, SHADOW_SOFT);
+        const pk = nextLayout.pack;
+        project(camera, toWorldX(pk.x + pk.width / 2), 0.09, toWorldZ(pk.y + pk.height / 2), pt);
+        const br = Math.max(12, readable(r, 12.2) * 0.9);
+        r.circle(pt[0], pt[1] + 1.5, br, SHADOW_SOFT);
         r.circle(pt[0], pt[1], br, IVORY);
-        r.text(String(left), pt[0], pt[1], readable(r, 13), BRASS_INK, TXT_CENTER_BOLD);
+        r.circle(pt[0], pt[1], br, BRASS);
+        r.circle(pt[0], pt[1], br - 1.6, IVORY);
+        r.text(String(left), pt[0], pt[1], readable(r, 12.6), BRASS_INK, TXT_CENTER_BOLD);
       }
 
-      const sb = layout.scoreBox;
-      r.rect(sb.x, sb.y, sb.width, sb.height, mix(BRASS, BRASS_DARK, 0.1));
-      r.text(texts.totalLabel, sb.x + 8, sb.y + sb.height * 0.3, readable(r, 12.2), BRASS_MUTED, TXT_LEFT_LABEL);
-      r.text(texts.scoreLabel(total, target), sb.x + sb.width / 2, sb.y + sb.height * 0.68, readable(r, 13.5), BRASS_INK, TXT_CENTER_BOLD);
+      drawIvoryPlaque(r, nextLayout.scoreBox, total, target);
+      drawButtons2D(r, nextLayout, view);
 
-      drawButtons2D(r, layout, view);
-      if (ended) drawSummaryTable(r, layout, state, won);
-      r.opacity(1);
+      if (dragging && hand !== null) {
+        const hr = nextLayout.hand;
+        drawCardFace2D(r, dragging.card, dragging.x - hr.width / 2, dragging.y - hr.height / 2, hr.width, hr.height, 0.04, true);
+      }
+
+      if (ended) drawSummaryTable(r, nextLayout, state, won);
     },
   };
 }

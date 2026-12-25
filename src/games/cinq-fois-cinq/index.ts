@@ -60,10 +60,8 @@ function createGame(ctx: GameContext): GameInstance {
   let layout = layoutOf(shape, pixels);
   let reducedMotion = false;
 
-  const solid = createView3D(meta.id);
-  if (ctx.options.vue === '2d') solid.camera.show('2d', true);
-  const inFlat = () => solid.camera.shown.peek() === '2d';
-  solid.fit(shape, layout);
+  const solid = ctx.options.vue === '2d' ? null : createView3D(meta.id);
+  if (solid) solid.fit(shape, layout);
 
   const status = signal(damaged ? texts.damaged : isComplete(state) ? '' : texts.start);
   const score = signal<number | null>(totalScore(state.grid));
@@ -103,8 +101,8 @@ function createGame(ctx: GameContext): GameInstance {
     if (hand === null) return;
     const rp = linePreview(state, r, hand);
     const cp = linePreview(state, GRID + c, hand);
-    const rt = texts.previewPair(texts.lineNow[rp.now], texts.lineNow[rp.best]);
-    const ct = texts.previewPair(texts.lineNow[cp.now], texts.lineNow[cp.best]);
+    const rt = texts.previewPair(texts.figures[rp.now], texts.figures[rp.best]);
+    const ct = texts.previewPair(texts.figures[cp.now], texts.figures[cp.best]);
     hintSig.value = texts.squareInfo(r, c, rt, ct);
     status.value = `${texts.squareInfo(r, c, rt, ct)}.`;
   };
@@ -245,10 +243,10 @@ function createGame(ctx: GameContext): GameInstance {
   };
 
   const squareFromScreen = (x: number, y: number): number =>
-    (inFlat() ? squareAt(layout, x, y) : solid.squareAtScreen(x, y));
+    (solid ? solid.squareAtScreen(x, y) : squareAt(layout, x, y));
 
   const handFromScreen = (x: number, y: number): boolean =>
-    (inFlat() ? hitRect(layout.hand, x, y, 4) : solid.isHandAtScreen(x, y));
+    (solid ? solid.isHandAtScreen(x, y) : hitRect(layout.hand, x, y, 4));
 
   const pressKey = (action: Action) => {
     keyboard = true;
@@ -262,14 +260,7 @@ function createGame(ctx: GameContext): GameInstance {
       else commitPlace(cursorSquare);
       return;
     }
-    let dir: Action = action;
-    if (!inFlat()) {
-      const { columns, rows } = solid.step(
-        action === 'left' ? -1 : action === 'right' ? 1 : 0,
-        action === 'up' ? -1 : action === 'down' ? 1 : 0,
-      );
-      dir = columns ? (columns < 0 ? 'left' : 'right') : rows < 0 ? 'up' : 'down';
-    }
+    const dir: Action = action;
     if (cursorButton !== null) {
       if (dir === 'left' || dir === 'right') cursorButton = cursorButton === 'undo' ? 'hint' : 'undo';
       else if (dir === 'up') {
@@ -295,9 +286,6 @@ function createGame(ctx: GameContext): GameInstance {
     }
     announceSquare(cursorSquare);
   };
-
-  const isFree3D = (x: number, y: number): boolean =>
-    buttonAt(layout, x, y) === null && !handFromScreen(x, y) && squareFromScreen(x, y) < 0;
 
   const currentViewState = (): View2DState => ({
     state,
@@ -328,28 +316,8 @@ function createGame(ctx: GameContext): GameInstance {
     hint: hintSig,
     saves,
     progress: progressSig,
-    view: {
-      shown: solid.camera.shown,
-      moved: solid.camera.moved,
-      turn(event) {
-        draggingHand = null;
-        downSquare = -1;
-        solid.camera.turn(event);
-      },
-      show(view) {
-        draggingHand = null;
-        downSquare = -1;
-        solid.camera.show(view, true);
-      },
-    },
     input(event: InputEvent) {
       if (outcome.value || ending || event.type === 'swipe') return;
-      if (solid.input(event, isFree3D)) {
-        draggingHand = null;
-        downSquare = -1;
-        downButton = null;
-        return;
-      }
       if (event.type === 'action') {
         if (event.phase === 'down' && !draggingHand && downSquare < 0 && downButton === null) pressKey(event.action);
         return;
@@ -422,7 +390,7 @@ function createGame(ctx: GameContext): GameInstance {
     },
     update(dt: number) {
       if (outcome.value) return;
-      solid.update(dt, reducedMotion, state);
+      if (solid) solid.update(dt, reducedMotion, state);
       if (flight) {
         flight.t += dt / FLIGHT_TIME;
         if (flight.t >= 1) flight = null;
@@ -441,31 +409,28 @@ function createGame(ctx: GameContext): GameInstance {
       if (r.pixels && r.pixels !== pixels) {
         pixels = r.pixels;
         layout = layoutOf(shape, pixels);
-        solid.fit(shape, layout);
+        if (solid) solid.fit(shape, layout);
       }
       const vs = currentViewState();
-      const ink = solid.camera.ink;
-      if (ink > 0) {
-        r.opacity(ink);
-        drawScene2D(r, layout, vs);
-        r.opacity(1);
+      if (solid) solid.drawOver(r, layout, vs);
+      else drawScene2D(r, layout, vs);
+    },
+    render3d: solid
+      ? (r3) => {
+        reducedMotion = r3.reducedMotion;
+        solid.draw(r3, currentViewState());
       }
-      if (ink < 1) solid.drawOver(r, layout, vs);
-    },
-    render3d(r3) {
-      reducedMotion = r3.reducedMotion;
-      solid.draw(r3, currentViewState());
-    },
+      : undefined,
     target3d(target) {
       return target;
     },
     fit(next) {
       shape = next;
       layout = layoutOf(shape, pixels);
-      solid.fit(shape, layout);
+      if (solid) solid.fit(shape, layout);
     },
     field() {
-      return inFlat() ? fieldOf(layout) : solid.field();
+      return solid ? solid.field() : fieldOf(layout);
     },
     dispose() {
       draggingHand = null;
