@@ -2,7 +2,7 @@
 import { signal } from '@preact/signals';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameModule, GameShape, InputEvent, Outcome } from '../core/contract';
 import { createSession } from '../core/session';
 import type { GLRendererInit } from '../gl/renderer';
@@ -20,6 +20,7 @@ vi.mock('../gl/renderer', () => ({
     setView(view: object) { calls.push({ name: 'setView', args: [{ ...view }] }); }
     setFree(...args: unknown[]) { calls.push({ name: 'setFree', args }); }
     frame(...args: unknown[]) { calls.push({ name: 'frame', args }); }
+    setImage() {}
     ready() { return true; }
     newRound() { calls.push({ name: 'newRound', args: [] }); }
     level = 'medium';
@@ -27,12 +28,28 @@ vi.mock('../gl/renderer', () => ({
   },
 }));
 installPage();
+/** One frame of the browser: what was asked for it, then the sizes, that a page says twice while its buttons find their place, then the picture on the screen. */
+const observers = new Set<() => void>();
 vi.stubGlobal('ResizeObserver', class {
   private readonly run: () => void;
   constructor(run: () => void) { this.run = run; }
-  observe() { this.run(); }
-  disconnect() {}
+  observe() { observers.add(this.run); }
+  disconnect() { observers.delete(this.run); }
 });
+const waiting = new Map<number, (now: number) => void>();
+let [asks, now] = [0, 0];
+vi.stubGlobal('requestAnimationFrame', (run: (now: number) => void) => waiting.set(++asks, run) && asks);
+vi.stubGlobal('cancelAnimationFrame', (id: number) => waiting.delete(id));
+const sizes = () => { for (let i = 0; i < 2; i++) for (const run of observers) run(); };
+const frame = () => {
+  now += 16;
+  for (const [id, run] of [...waiting]) if (waiting.delete(id)) run(now);
+};
+/** The sizes are known, and the picture that follows is there. */
+const settle = () => {
+  sizes();
+  frame();
+};
 Object.assign(window, { devicePixelRatio: 2, innerWidth: 400 });
 
 // A phone of 400 x 800: the stage lies between a header of 100 px and the bottom, with 10 px on each side.
@@ -58,6 +75,8 @@ Object.defineProperties(FakeElement.prototype, {
   offsetHeight: { get(this: FakeElement) { return box(this).height; } },
 });
 const { GameCanvas } = await import('./GameCanvas');
+const { dark } = await import('./colorMode');
+const { imageOf } = await import('./image');
 
 /** The canvas of the last `open`, closed and opened again in the same session. */
 let again: () => Promise<void>;
@@ -65,27 +84,31 @@ let again: () => Promise<void>;
 /** What a game with a wide box was told. */
 const shapes: GameShape[] = [];
 const inputs: InputEvent[] = [];
+const outcome = signal<Outcome | null>(null);
 
-async function open(vue: '2d' | '3d', controls?: string, fingers?: 2, wide?: GameModule['meta']['wide'], around?: true) {
+async function open(vue: '2d' | '3d', controls?: string, fingers?: 2, wide?: GameModule['meta']['wide'], around?: true, shown = settle) {
   const module: GameModule = {
     meta: {
       id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: { width: 190, height: 200 }, fingers, wide, around,
       options: [{ id: 'vue', label: 'Vue', choices: ['2d', '3d'].map((value) => ({ value, label: value })), default: vue }],
     },
     create: (ctx) => ({
-      status: signal(''), score: signal(null), outcome: signal<Outcome | null>(null), input(event) { inputs.push(event); }, fit(shape) { shapes.push(shape); }, update() {}, render() {}, dispose() {},
+      status: signal(''), score: signal(null), outcome, input(event) { inputs.push(event); }, fit(shape) { shapes.push(shape); }, update() {}, render() {}, dispose() {},
       render3d: ctx.options.vue === '3d' ? () => {} : undefined,
     }),
     scene: SceneRenderer,
   };
   const session = createSession(module, { policy: { refusal: () => null, record() {} }, seed: () => 1 });
+  outcome.value = null;
   session.start({});
   calls.length = shapes.length = inputs.length = 0;
   const mount = () => act(() => render(h(GameCanvas, { meta: module.meta, session, controls }), page.root as unknown as Element));
   await mount();
+  shown();
   again = async () => {
     await act(() => render(null, page.root as unknown as Element));
     await mount();
+    settle();
   };
   const [stage] = page.root.querySelectorAll('div');
   const [board, message, buttons] = stage.querySelectorAll('div');
@@ -120,6 +143,7 @@ it('puts the canvas back in its box when the scene cannot come back', async () =
   const { stage, canvas } = await open('3d');
   events.onLost();
   events.onRestore(new Error('no scene'));
+  frame();
   expect(stage.classes.has('stage-solid')).toBe(false);
   expect(canvas.style).toMatchObject({ width: '380px', height: '400px' });
   expect(last('resize')).toEqual([380, 400, 2]);
@@ -260,4 +284,104 @@ it('gives a game of two thumbs all the height of a large screen, and tells it th
     await act(() => render(null, page.root as unknown as Element));
   }
   Object.assign(window, { matchMedia });
+});
+
+describe('one picture', () => {
+  const pictures = () => calls.filter(({ name }) => name === 'frame').length;
+  /** How many pictures are drawn in the next frames of the browser, one number for each. */
+  const count = (frames: number, change = () => {}) => {
+    change();
+    return Array.from({ length: frames }, () => {
+      const before = pictures();
+      frame();
+      return pictures() - before;
+    });
+  };
+
+  it.each(['2d', '3d'] as const)('draws nothing until the size is known, then one picture in each frame, of that size: %s', async (vue) => {
+    await open(vue, 'Vue', undefined, undefined, undefined, () => {});
+    expect(count(2)).toEqual([0, 0]);
+    expect(count(3, sizes)).toEqual([1, 1, 1]);
+    // The first picture already has the size of the screen.
+    const [first] = calls.filter(({ name }) => name === 'resize' || name === 'frame');
+    expect(first.name).toBe('resize');
+  });
+
+  it.each(['2d', '3d'] as const)('draws one picture at the opening of a page that waits, and no other: %s', async (vue) => {
+    const { session } = await open(vue);
+    session.pause();
+    await again();
+    calls.length = 0;
+    expect(count(3)).toEqual([0, 0, 0]);
+    await act(() => render(null, page.root as unknown as Element));
+  });
+
+  it('draws once for each thing that changes while the round waits, and once for many in the same frame', async () => {
+    let motion = () => {};
+    const media = vi.spyOn(window, 'matchMedia').mockImplementation(() => Object.assign(new EventTarget(), {
+      matches: false, addEventListener: (_: string, run: () => void) => { motion = run; },
+    }) as unknown as MediaQueryList);
+    const { session } = await open('3d');
+    session.pause();
+    frame();
+    const look = () => { dark.value = !dark.peek(); };
+    const context = () => {
+      events.onLost();
+      events.onRestore();
+    };
+    try {
+      for (const [name, change] of Object.entries({
+        'a turn of the phone': sizes, 'a zoom': () => window.dispatchEvent(new Event('resize')), 'the colours': look,
+        'reduced motion': () => motion(), 'the choice of the pictures': () => { imageOf('demo').choose('belle'); }, 'a context that comes back': context,
+      })) expect(count(3, change), name).toEqual([1, 0, 0]);
+      expect(count(3, () => {
+        sizes();
+        look();
+        context();
+        sizes();
+      }), 'all at once').toEqual([1, 0, 0]);
+    } finally {
+      media.mockRestore();
+    }
+  });
+
+  it('keeps the canvas as it is until the picture of the new size is ready', async () => {
+    const { session } = await open('3d');
+    session.pause();
+    frame();
+    calls.length = 0;
+    sizes();
+    expect(calls).toEqual([]); // an empty canvas would be seen
+    frame();
+    expect(calls.map(({ name }) => name)).toEqual(['resize', 'setFree', 'frame']);
+  });
+
+  it('shows what was asked for when the round stops before its loop has drawn it', async () => {
+    const { session } = await open('3d');
+    calls.length = 0;
+    sizes();
+    session.pause();
+    expect(count(4).reduce((a, b) => a + b)).toBe(1);
+    expect(last('resize')).toBeDefined();
+  });
+
+  it('draws the end of the round, and what was asked for in a tab that nobody saw, once it is back', async () => {
+    const { session } = await open('2d');
+    outcome.value = { result: 'won', message: '' } as unknown as Outcome;
+    for (let i = 0; i < 5 && session.state.value.phase === 'playing'; i++) expect(count(1)[0]).toBeLessThan(2);
+    expect(session.state.value.phase).toBe('ended');
+    expect(count(3)).toEqual([1, 0, 0]);
+    // No frame at all in a hidden tab: the change waits, and one picture shows it.
+    for (let i = 0; i < 5; i++) sizes();
+    expect(count(3)).toEqual([1, 0, 0]);
+  });
+
+  it('asks for nothing more once the page is closed', async () => {
+    const { session } = await open('3d');
+    session.pause();
+    sizes();
+    await act(() => render(null, page.root as unknown as Element));
+    calls.length = 0;
+    expect(count(2)).toEqual([0, 0]);
+  });
 });

@@ -1,9 +1,11 @@
 /**
  * What a world is made of. A new world is one file of this shape, one line in index.ts and in names.ts, one name at the end of ids.ts and one file in ../parts.
  * It is not added to ../later.ts: it has the 15 kB of a part for itself, comes when the player chooses it, and stays on the device from then on. The rules
- * of its obstacles are in ../traps.ts, in the 80 kB of the game, and their drawings in ../obstacles, in its part: `toits` is the example to follow.
+ * of its obstacles are in ../traps.ts, in the 80 kB of the game. Their drawings, in ../obstacles, and its giant, in ../art/giants, are in its part: `toits` is
+ * the example to follow. The first worlds have theirs in their parts too: ../later.ts, which the camp needs, has no room for them.
  */
 import type { Vec3 } from '../../../gl3d/types';
+import type { Creature } from '../art/giants/creature';
 import type { Paint } from '../art/model';
 import type { Rig, Twin } from '../art/twin';
 import type { Course, Kind } from '../rules';
@@ -96,8 +98,6 @@ export interface WorldData {
   float(size: number, dives: boolean): Prop;
   /** What its own obstacles are made of. A jet, a wave and a gust are drawn by gl3d/hazards.ts. */
   traps: Partial<Record<TrapKind, Prop>>;
-  /** How their rows are drawn, in both views. Default: those of the first worlds, ../obstacles/first.ts. */
-  obstacles?: Obstacles;
   /** Between two gates, or two passages of a burning row. */
   wall?: Prop;
   /** Small things on free cells, never in the way: at most a hand high. */
@@ -112,4 +112,12 @@ export interface WorldData {
   spring: Prop;
   /** Crosses the sky from time to time. */
   flyer: { rig: Rig; height: number; speed: number; flap: number; size: number };
+}
+
+/** A world that one plays in, as its part brings it. The camp shows the others without all this. */
+export interface PlayWorld extends WorldData {
+  /** How the rows of its obstacles are drawn, in both views. */
+  obstacles: Obstacles;
+  /** What the seed turns a hero into. */
+  creature: Creature;
 }

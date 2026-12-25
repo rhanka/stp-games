@@ -4,7 +4,6 @@ import { createRandom } from '../../core/random';
 import { advance, createRecordingRenderer, createTestContext, press, STEP } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { crowned } from './art/hats';
-import { GIANTS } from './art/giants';
 import { buildRig } from './art/twin';
 import { weightOf } from './art/model';
 import { createCounter } from './feats';
@@ -244,8 +243,7 @@ describe('what flies away', () => {
 
 describe('the four creatures', () => {
   it('wear every hat, with colours that they all know', () => {
-    for (const { id } of WORLDS) {
-      const creature = GIANTS[id];
+    for (const { id, creature } of WORLDS) {
       for (const hat of [null, ...HAT_IDS]) {
         const { rig, paint } = crowned(creature, creature.crown, hat);
         for (const look of ['doux', 'pixels'] as const) {

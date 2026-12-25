@@ -16,6 +16,8 @@ export interface RecordedShape {
   position: Vec3;
   /** Width, height and depth before the scale and the rotation of the groups. */
   size: Vec3;
+  /** What the groups make of its width, its height and its depth. */
+  scale: Vec3;
   /** Corner radius in metres, or the cut of the edges of a box. */
   radius: number;
   color: Color;
@@ -24,6 +26,7 @@ export interface RecordedShape {
   material: Material;
   seed: number;
   glow: number;
+  triangles: number;
 }
 
 export interface RecordingRenderer3DInit {
@@ -41,19 +44,22 @@ const after = (a: Rows, b: Rows): number[] => [0, 4, 8].flatMap((row) => [0, 1, 
   a[row] * b[column] + a[row + 1] * b[column + 4] + a[row + 2] * b[column + 8] + (column === 3 ? a[row + 3] : 0)));
 
 /** What a batch holds, one shape after the other. */
-const recorded = ({ shape, data, count }: Batch, group?: Rows, light = 0) => Array.from({ length: count }, (_, index): RecordedShape => {
+const recorded = (batch: Batch, group?: Rows, light = 0) => Array.from({ length: batch.count }, (_, index): RecordedShape => {
+  const { shape, data } = batch;
   const own = data.subarray(index * INSTANCE_FLOATS, (index + 1) * INSTANCE_FLOATS);
   const m = group ? after(group, own) : own;
   return {
     shape: own[23] > 0 ? 'halo' : shape === 'bevelBox' ? 'box' : shape as Exclude<Shape, 'bevelBox'> | 'mesh',
     position: [m[3], m[7], m[11]],
     size: [own[12], own[13], own[14]],
+    scale: [0, 1, 2].map((axis) => Math.fround(Math.hypot(m[axis], m[axis + 4], m[axis + 8]))) as unknown as Vec3,
     radius: own[15],
     color: [own[16], own[17], own[18], own[19]],
     up: [m[1], m[5], m[9]],
     material: MATERIALS[own[20]],
     seed: own[21],
     glow: own[22] + light,
+    triangles: trianglesOf(batch).count / 3,
   };
 });
 

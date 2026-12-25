@@ -12,8 +12,7 @@ import { isThick, makeTrap } from '../traps';
 import { createFlatView, createPortraits } from '../view';
 import { createView3D } from '../view3d';
 import { WORLDS } from '../worlds';
-import type { WorldData } from '../worlds/world';
-import { FIRST } from './first';
+import type { PlayWorld } from '../worlds/world';
 import type { Flat, Obstacle, Solid } from './obstacle';
 
 /** Leaves that are only made of what floats. */
@@ -50,14 +49,14 @@ const spotOn = (lane: Lane, time: number): number => {
 };
 
 /** What both views ask for, as text, over one period. `obstacle`: in the place of the real one; `on`: the hero stands on the lane, or it waits in front of it. */
-function pictures(data: WorldData, lane: Lane, obstacle?: Obstacle, on = false): Record<(typeof VIEWS)[number], Set<string>> {
+function pictures(data: PlayWorld, lane: Lane, obstacle?: Obstacle, on = false): Record<(typeof VIEWS)[number], Set<string>> {
   const world = createWorld(createRandom(3), 'vif', data.course);
   ensureRows(world, 60);
   for (let i = HERE - 2; i < HERE + 12; i++) world.rows[i] = { ...world.rows[1], kind: 'meadow', blocks: Array(9).fill(0), trail: 4, ice: false, spring: -1, lantern: -1, gift: undefined } as (typeof world.rows)[number];
   world.rows[HERE + 1] = lane;
   world.hog.row = on ? HERE + 1 : HERE;
   if (on) world.hog.sun = 0.5;
-  const shown = obstacle ? { ...data, obstacles: { ...(data.obstacles ?? FIRST), [lane.trap!.kind]: obstacle } } : data;
+  const shown = obstacle ? { ...data, obstacles: { ...data.obstacles, [lane.trap!.kind]: obstacle } } : data;
   const stage = createStage(world, () => 'herisson');
   const solid = createView3D(world, { data: shown, look: 'pixels', hero: 'herisson', hat: null, trail: () => null, stage, texts: fr, record: 0 });
   const flat = createFlatView(world, { data: shown, hero: () => 'herisson', hat: () => null, trail: () => null, stage, texts: fr, record: 0, portraits: createPortraits() });
@@ -80,7 +79,7 @@ it.each(CASES)('draws its obstacles, all that floats on them and what they do un
   ensureRows(world, 400);
   const lanes = world.rows.filter((row): row is Lane => row.kind !== 'meadow' && row.trap?.kind === kind);
   expect(lanes.length).toBeGreaterThan(0);
-  const real = (data.obstacles ?? FIRST)[kind];
+  const real = data.obstacles[kind];
   // Some obstacles are made of rows that are not alike: a wall, then what goes between two walls.
   const floating = lanes.find(({ items }) => items.length > 0);
   for (const lane of new Set([lanes[0], floating ?? lanes[0]])) {
@@ -109,7 +108,7 @@ it.each([['calme', false, 3], ['calme', true, 2], ['vif', false, 2]] as const)('
     for (let i = HERE - 2; i < HERE + 12; i++) world.rows[i] = { ...world.rows[1], kind: 'meadow', blocks: Array(9).fill(0), trail: 4, ice: false, spring: -1, lantern: -1, gift: undefined } as (typeof world.rows)[number];
     lanes.forEach((lane, i) => (world.rows[HERE + 1 + i] = lane));
     world.hog.row = HERE;
-    const { solid, flat } = FIRST.parades!;
+    const { solid, flat } = data.obstacles.parades!;
     type Arrow = { index: number; x: number; way: number; color: string };
     const arrows: Record<(typeof VIEWS)[number], Arrow[]> = { solid: [], flat: [] };
     /** From the near side of its first row to the far side of its last one. In metres, then in pixels. */
@@ -120,7 +119,7 @@ it.each([['calme', false, 3], ['calme', true, 2], ['vif', false, 2]] as const)('
     const shown = {
       ...data,
       obstacles: {
-        ...FIRST,
+        ...data.obstacles,
         parades: {
           solid: (row: Solid) => {
             const box: Solid['r3']['box'] = (...values) => {
