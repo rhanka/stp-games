@@ -52,24 +52,24 @@ export function createHud(race: Race, texts: Texts): Hud {
     r.circle(x, y, 3, theme.accent);
   }
 
-  function drawPlace(r: Renderer): void {
+  function drawPlace(r: Renderer, wide: boolean): void {
     const { theme } = r;
     const kart = karts[0];
-    r.rect(8, 8, 98, 62, veil, { radius: 14 });
+    r.rect(8, 8, wide ? 112 : 98, 62, veil, { radius: 14 });
     const rank = texts.rank(kart.rank);
     r.text(rank, 18, 29, 26, theme.text, { align: 'left', weight: 'bold' });
     r.text(texts.of(karts.length), 22 + r.measureText(rank, 26, { weight: 'bold' }), 32, 13, theme.textSecondary, { align: 'left' });
     r.text(texts.lap(lapOf(kart), LAPS), 18, 56, 14, theme.text, { align: 'left', weight: 'bold' });
   }
 
-  function drawCountdown(r: Renderer): void {
+  function drawCountdown(r: Renderer, top: number): void {
     const { theme } = r;
     const go = race.phase === 'race';
     const value = go ? texts.go : String(Math.max(1, Math.ceil(-race.clock)));
     const width = go ? 150 : 84;
-    r.rect((r.width - width) / 2, 92, width, 76, panel, { radius: 24 });
-    r.rect((r.width - width) / 2, 92, width, 76, theme.accent, { radius: 24, stroke: 3 });
-    r.text(value, r.width / 2, 130, go ? 28 : 46, theme.text, { weight: 'bold' });
+    r.rect((r.width - width) / 2, top, width, 76, panel, { radius: 24 });
+    r.rect((r.width - width) / 2, top, width, 76, theme.accent, { radius: 24, stroke: 3 });
+    r.text(value, r.width / 2, top + 38, go ? 28 : 46, theme.text, { weight: 'bold' });
   }
 
   return {
@@ -82,9 +82,15 @@ export function createHud(race: Race, texts: Texts): Hud {
       if (race.phase !== 'podium' && race.phase !== 'over') {
         const { place, map, wide } = layout;
         const zoom = place.scale;
-        drawPlace(wide ? framed.on(r, { ...VIEW, left: place.x - 8 * zoom, top: place.y - 8 * zoom, zoom }) : r);
+        drawPlace(wide ? framed.on(r, { ...VIEW, left: place.x - 8 * zoom, top: place.y - 8 * zoom, zoom }) : r, wide);
         drawMap(wide ? framed.on(r, { ...VIEW, left: map.x - MAP.x * zoom, top: map.y - MAP.y * zoom, zoom }) : r);
-        if (race.phase === 'countdown' || (race.phase === 'race' && race.clock < 0.8)) drawCountdown(r);
+        if (race.phase === 'countdown' || (race.phase === 'race' && race.clock < 0.8)) drawCountdown(r, wide ? Math.max(92, 116 * layout.pixel) : 92);
+      } else if (layout.wide) {
+        // Below help, beside the 272 CSS px title of the game.
+        const size = Math.max(21, layout.font);
+        const half = r.measureText(texts.podium, size, { weight: 'bold' }) / 2;
+        const x = Math.max(r.width / 2, 280 * layout.pixel + half);
+        r.text(texts.podium, x, layout.map.y + size, size, r.theme.text, { weight: 'bold' });
       }
       // The ground of the track goes on under the buttons, down to the foot of the screen.
       if (!layout.wide) r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, paletteFor(theme).ground[0]);
@@ -107,7 +113,7 @@ function drawResult(r: Renderer, race: Race, texts: Texts, cheer: number, panel:
   r.text(text, r.width / 2, middle, 24, theme.text, { weight: 'bold' });
 }
 
-function drawPads(r: Renderer, bonus: Bonus | null, texts: Texts, pressed: Readonly<Record<Pad, boolean>>, { boxes, font }: Layout): void {
+function drawPads(r: Renderer, bonus: Bonus | null, texts: Texts, pressed: Readonly<Record<Pad, boolean>>, { boxes, font, wide }: Layout): void {
   const { theme } = r;
   for (let i = 0; i < PADS.length; i++) {
     const pad = PADS[i];
@@ -116,17 +122,19 @@ function drawPads(r: Renderer, bonus: Bonus | null, texts: Texts, pressed: Reado
     const { face, ink } = faceOf(theme, look);
     const cx = x + width / 2;
     const cy = drawButton(r, boxes[i], look, pressed[pad], false, 16);
+    const icon = cy - (wide ? 13 : 9);
+    const label = cy + (wide ? 20 : 18);
     if (pad === 'left' || pad === 'right') {
       const hand = pad === 'left' ? -1 : 1;
       r.line(cx - hand * 13, cy, cx + hand * 4, cy, 6, ink);
       r.poly([cx + hand * 18, cy, cx + hand * 2, cy - 14, cx + hand * 2, cy + 14], ink);
     } else if (pad === 'drift') {
-      drawDrift(r, cx, cy - 9, ink);
-      r.text(texts.drift, cx, cy + 18, font, ink, { weight: 'bold' });
+      drawDrift(r, cx, icon, ink);
+      r.text(texts.drift, cx, label, font, ink, { weight: 'bold' });
     } else {
-      if (bonus) drawBonus(r, bonus, cx, cy - 9, ink, face);
-      else drawLantern(r, cx, cy - 9, ink);
-      r.text(bonus ? texts.bonuses[bonus][0] : texts.noBonus, cx, cy + 18, font, ink, { weight: 'bold' });
+      if (bonus) drawBonus(r, bonus, cx, icon, ink, face);
+      else drawLantern(r, cx, icon, ink);
+      r.text(bonus ? texts.bonuses[bonus][0] : texts.noBonus, cx, label, font, ink, { weight: 'bold' });
     }
   }
 }

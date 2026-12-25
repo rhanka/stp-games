@@ -31,9 +31,9 @@ const FAR = 88;
 const FOG = { near: 48, far: 84 };
 /** Metres over which the scenery shrinks before the camera reaches it. */
 const MAKE_WAY = 3;
-/** Wide stages draw more roadside objects. Shrink them into the mist from 48 to 62 m. */
-const FADE = 14;
 const TILE = 10;
+/** Share of the roadside scenery kept on wide stages. */
+const DENSITY = { high: 0.5, medium: 0.35, low: 0.25, plain: 0.15 };
 /** Heights of the podium. */
 const STEPS = [3.1, 2.55, 2.1];
 
@@ -50,9 +50,10 @@ export function createView3D(race: Race, texts: Texts, paint: Paint = 'rouge'): 
   const rig = ({ distance, pitch, fov }: Rig) => createPerspectiveCamera(VIEW, { area, distance, pitch, fov, near: 1, far: 130 });
   const lively = rig(RIGS.lively);
   const calm = rig(RIGS.calm);
-  const stand = createPerspectiveCamera(VIEW, {
-    area, distance: 14, pitch: 13 * DEGREES, fov: 42 * DEGREES, target: [0, 2.5, 0], near: 1, far: 60,
+  const podiumCamera = (distance: number) => createPerspectiveCamera(VIEW, {
+    area, distance, pitch: 13 * DEGREES, fov: 42 * DEGREES, target: [0, 2.5, 0], near: 1, far: 60,
   });
+  let stand = podiumCamera(14);
   const paletteFor = paletteOf(race.track.scenery, race.karts[0].pilot, paint);
   let theme: Theme | null = null;
   let look: SceneLook;
@@ -63,7 +64,7 @@ export function createView3D(race: Race, texts: Texts, paint: Paint = 'rouge'): 
       area.width = width;
       area.height = wide ? height : FIELD_HEIGHT;
       // The chase rigs refresh their projection in aimCamera on every frame.
-      stand.turnTo(0, 13 * DEGREES);
+      stand = podiumCamera(wide ? 18 : 14);
     },
     draw(r3, livelyEye, calmEye, cheer) {
       const p = paletteFor(r3.theme);
@@ -87,7 +88,7 @@ export function createView3D(race: Race, texts: Texts, paint: Paint = 'rouge'): 
     drawOver(r) {
       if (race.phase !== 'podium' && race.phase !== 'over') return;
       const { theme } = r;
-      r.text(texts.podium, area.width / 2, 34, area.width > VIEW.width ? 21 : 19, theme.text, { weight: 'bold' });
+      if (area.width === VIEW.width) r.text(texts.podium, area.width / 2, 34, 19, theme.text, { weight: 'bold' });
       for (let place = 0; place < 3; place++) {
         project(stand, PODIUM_X[place] * 2.6, STEPS[place] - 0.55, 1.35, point);
         r.text(String(place + 1), point[0], point[1], 30, place === 0 ? theme.accentText : theme.text, { weight: 'bold' });
@@ -102,7 +103,7 @@ function aimCamera(camera: CameraRig, eye: Eye, { pitch, lead, height }: Rig): v
 }
 
 /** What the camera of the frame sees of the ground. Written again on each frame. */
-const sight = { x: 0, z: 0, sin: 0, cos: 1, /** Metres from the camera to the kart. */ back: 0, spread: 1, slope: 0 };
+const sight = { x: 0, z: 0, sin: 0, cos: 1, /** Metres from the camera to the kart. */ back: 0, far: FAR, spread: 1, slope: 0 };
 
 function setSight(eye: Eye, { distance, pitch, fov, lead }: Rig, area: typeof VIEW): void {
   sight.x = eye.x;
@@ -110,6 +111,8 @@ function setSight(eye: Eye, { distance, pitch, fov, lead }: Rig, area: typeof VI
   sight.sin = Math.sin(eye.yaw);
   sight.cos = Math.cos(eye.yaw);
   sight.back = distance * Math.cos(pitch) - lead;
+  // Even the high camera must see past the fog plane before geometry is culled.
+  sight.far = area.width > VIEW.width ? Math.max(FAR, FOG.far / Math.cos(pitch)) : FAR;
   sight.spread = ((Math.tan(fov / 2) * area.width) / area.height) * 1.12;
   // The slope of the view brings a little more of the ground on the sides.
   sight.slope = distance * Math.sin(pitch) * 0.6;
@@ -120,7 +123,7 @@ function seen(x: number, z: number, margin: number): boolean {
   const dx = x - sight.x;
   const dz = z - sight.z;
   const front = -dx * sight.sin - dz * sight.cos + sight.back;
-  if (front < -margin || front > FAR + sight.back + margin) return false;
+  if (front < -margin || front > sight.far + sight.back + margin) return false;
   return Math.abs(dx * sight.cos - dz * sight.sin) < (front + sight.slope) * sight.spread + margin;
 }
 
@@ -131,7 +134,7 @@ function drawRace(r3: Renderer3D, p: Palette, race: Race, eye: Eye, rig: Rig): v
 
   // Small tiles, because the fog is measured at the corners of each shape.
   // Cover the far corners even on a diagonal. Only tiles in the cone are submitted.
-  const reach = Math.ceil(FAR * (r3.width > VIEW.width ? Math.hypot(1, sight.spread) : 1) / TILE);
+  const reach = Math.ceil(sight.far * (r3.width > VIEW.width ? Math.hypot(1, sight.spread) : 1) / TILE);
   const column = Math.floor(eye.x / TILE);
   const row = Math.floor(eye.z / TILE);
   for (let i = column - reach; i <= column + reach; i++) {
@@ -164,11 +167,16 @@ function drawRace(r3: Renderer3D, p: Palette, race: Race, eye: Eye, rig: Rig): v
 
   const cameraX = eye.x + sight.sin * sight.back;
   const cameraZ = eye.z + sight.cos * sight.back;
-  for (const thing of track.decor) {
-    if (!seen(thing.x, thing.z, 2.5)) continue;
+  // A fixed subset along the track, independent of the moving camera. The shader fades by eye depth.
+  const wide = r3.width > VIEW.width;
+  const density = wide ? DENSITY[r3.level] : 1;
+  for (let i = 0; i < track.decor.length; i++) {
+    // Golden ratio spacing avoids picking every other object on the same side of the road.
+    if (wide && (i * 0.618034) % 1 >= density) continue;
+    const thing = track.decor[i];
+    if (!seen(thing.x, thing.z, wide ? 5 : 2.5)) continue;
     const gap = Math.hypot(thing.x - cameraX, thing.z - cameraZ);
-    const near = rig.clear === 0 ? thing.size : thing.size * clamp((gap - rig.clear) / MAKE_WAY, 0, 1);
-    const size = r3.width > VIEW.width ? near * clamp((FOG.near + FADE - gap) / FADE, 0, 1) : near;
+    const size = rig.clear === 0 ? thing.size : thing.size * clamp((gap - rig.clear) / MAKE_WAY, 0, 1);
     if (size === 0) continue;
     r3.shadow(thing.x, 0.01, thing.z, 3.2 * size, 3.2 * size);
     r3.push();

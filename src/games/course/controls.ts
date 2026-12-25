@@ -1,13 +1,10 @@
-/**
- * From keys and one finger to what a driver asks for. The core follows one pointer at a time, so everything has to work with
- * a single thumb: a held side steers, a slide steers by its length, and a slide that starts on the drift button does both.
- */
+/** Either thumb can steer alone. A held direction takes priority over movement on the action buttons. */
 import type { InputEvent } from '../../core/contract';
 import { type Layout, type Pad, padAt } from './layout';
 import type { Controls } from './rules';
 import { clamp } from './track';
 
-/** Logical units after which a held finger becomes a slide. */
+/** CSS pixels on a wide stage after which a held finger becomes a slide. */
 const SLIDE_START = 7;
 /** Slide that turns the wheels fully. */
 const SLIDE_FULL = 40;
@@ -18,13 +15,14 @@ const SHORT_DRIFT = 0.3;
 export interface Wheel extends Controls {
   /** Buttons to show as pressed: what they do is happening, or will happen on the release. */
   readonly pressed: Readonly<Record<Pad, boolean>>;
+  release(): void;
   input(event: InputEvent): void;
   /** Prepares the controls of the next step. */
   step(dt: number): void;
 }
 
 export function createWheel(layout?: () => Layout): Wheel {
-  let finger: { pad: Pad; anchor: number; x: number; slides: boolean; inside: boolean } | null = null;
+  const fingers: ({ pad: Pad; anchor: number; x: number; slides: boolean; inside: boolean } | undefined)[] = [];
   /** Held arrows, the latest last. */
   const arrows: ('left' | 'right')[] = [];
   let driftKeys = 0;
@@ -34,6 +32,7 @@ export function createWheel(layout?: () => Layout): Wheel {
   const pressed: Record<Pad, boolean> = { left: false, drift: false, bonus: false, right: false };
 
   const steerNow = (): number => {
+    const finger = fingers.find(f => f?.pad === 'left' || f?.pad === 'right') ?? fingers.find(f => f?.slides);
     if (finger?.slides) return clamp((finger.x - finger.anchor) / SLIDE_FULL, -1, 1);
     if (finger?.pad === 'left') return -1;
     if (finger?.pad === 'right') return 1;
@@ -42,12 +41,12 @@ export function createWheel(layout?: () => Layout): Wheel {
   };
   const refresh = () => {
     wheel.steer = steerNow();
-    wheel.drift = finger?.pad === 'drift' || driftKeys > 0 || short.drift > 0;
+    wheel.drift = fingers.some(f => f?.pad === 'drift') || driftKeys > 0 || short.drift > 0;
     wheel.brake = brakeKeys > 0;
     pressed.left = wheel.steer < 0;
     pressed.right = wheel.steer > 0;
     pressed.drift = wheel.drift;
-    pressed.bonus = finger?.pad === 'bonus' && finger.inside;
+    pressed.bonus = fingers.some(f => f?.pad === 'bonus' && f.inside);
   };
   const press = (hand: -1 | 1) => {
     short.hand = hand;
@@ -72,22 +71,24 @@ export function createWheel(layout?: () => Layout): Wheel {
     }
   }
 
-  function pointer({ phase, x, y }: Extract<InputEvent, { type: 'pointer' }>): void {
+  function pointer({ phase, x, y, finger: id = 0 }: Extract<InputEvent, { type: 'pointer' }>): void {
     if (phase === 'down') {
       const pad = padAt(x, y, layout?.());
-      finger = { pad, anchor: x, x, slides: false, inside: true };
+      fingers[id] = { pad, anchor: x, x, slides: false, inside: true };
       if (pad === 'left') press(-1);
       else if (pad === 'right') press(1);
       else if (pad === 'drift') short.drift = SHORT_DRIFT;
       return;
     }
+    const finger = fingers[id];
     if (!finger) return; // a mouse that only hovers
     finger.x = x;
     if (finger.pad === 'bonus') {
-      finger.inside = padAt(x, y, layout?.()) === 'bonus' && x >= 0;
-      if (phase === 'up' && finger.inside) asked = true;
-    } else {
-      if (!finger.slides && Math.abs(x - finger.anchor) > SLIDE_START) {
+      finger.inside = !finger.slides && x >= 0 && padAt(x, y, layout?.()) === 'bonus';
+      if (finger.inside && phase === 'up') asked = true;
+    }
+    if (finger.pad !== 'bonus' || !finger.inside) {
+      if (!finger.slides && Math.abs(x - finger.anchor) > SLIDE_START * (layout?.().pixel ?? 1)) {
         finger.slides = true;
         short.steer = 0;
       }
@@ -97,7 +98,7 @@ export function createWheel(layout?: () => Layout): Wheel {
       if (finger.slides && phase === 'up' && x !== finger.anchor) press(x < finger.anchor ? -1 : 1);
     }
     if (phase === 'move') return;
-    finger = null;
+    fingers[id] = undefined;
     // A pause cancels the finger: nothing of it is left for the moment when the race goes on.
     if (phase === 'cancel') {
       short.steer = short.drift = 0;
@@ -107,6 +108,11 @@ export function createWheel(layout?: () => Layout): Wheel {
 
   const wheel: Wheel = {
     steer: 0, drift: false, brake: false, bonus: false, pressed,
+    release() {
+      fingers.length = 0;
+      short.steer = short.drift = 0;
+      refresh();
+    },
     input(event) {
       if (event.type === 'action') action(event);
       else if (event.type === 'pointer') pointer(event);

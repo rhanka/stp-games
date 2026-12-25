@@ -25,6 +25,7 @@ const meta: GameMeta = {
   learning: texts.learning,
   rules: texts.rules,
   players: 1,
+  fingers: 2,
   view: VIEW,
   wide: { height: VIEW.height, paper: 162 },
   categories: ['adresse'],
@@ -94,6 +95,7 @@ function create(ctx: GameContext): GameInstance {
   const paint = ctx.options.couleur as Paint;
   const flat = createView(race, texts, paint);
   const solid = vue === '3d' ? createView3D(race, texts, paint) : null;
+  const written = signal(false);
   const status = signal(texts.ready);
   const hint = signal(worded(texts.hint));
   const outcome = signal<Outcome | null>(null);
@@ -103,12 +105,14 @@ function create(ctx: GameContext): GameInstance {
 
   return {
     status,
+    written,
     score: signal(null),
     outcome,
     hint,
     tension,
     place: circuit,
     fit(shape) {
+      wheel.release();
       layout = layoutFor(shape);
       solid?.fit(layout);
     },
@@ -142,8 +146,9 @@ function create(ctx: GameContext): GameInstance {
         status.value = text;
         notice = NOTICE_TIME;
       }
-      hint.value = race.phase === 'countdown' ? worded(texts.hint) : '';
-      if (race.phase === 'race' && notice === 0) {
+      written.value = race.phase === 'race' && notice === 0;
+      hint.value = race.phase === 'countdown' || written.value ? worded(texts.hint) : '';
+      if (written.value) {
         status.value = texts.state(lapOf(player), LAPS, texts.rank(player.rank), race.karts.length);
       }
       if (race.phase === 'over') outcome.value = conclude(race);

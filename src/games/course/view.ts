@@ -380,7 +380,7 @@ function drawPodium(r: Renderer, p: Palette, race: Race, texts: Texts, cheer: nu
     if (i % 2) r.circle(x, y, 3.5, color);
     else r.rect(x - 3, y - 3, 7, 7, color, { rotation: i + time });
   }
-  r.text(texts.podium, r.width / 2, 34, r.width > VIEW.width ? 21 : 19, theme.text, { weight: 'bold' });
+  if (r.width === VIEW.width) r.text(texts.podium, r.width / 2, 34, 19, theme.text, { weight: 'bold' });
   race.order.forEach((index, place) => {
     const kart = race.karts[index];
     const front = place >= 3;
