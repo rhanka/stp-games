@@ -746,21 +746,23 @@ describe('the turnstiles of the garden', () => {
     const init = { data, trail: () => null, stage, texts: fr, record: 0 };
     const solid = createView3D(world, { ...init, look: 'pixels', hero: 'herisson', hat: null });
     const flat = createFlatView(world, { ...init, hero: () => 'herisson', hat: () => null, portraits: createPortraits() });
-    /** The bars: what is as long as a bar in 3D, and the only lines of the picture in 2D. */
+    /** The two ends of each bar in 3D, on the ground, and the only lines of the picture in 2D. */
     const bars = () => {
       stage.look(false);
       const r3 = createRecordingRenderer3D(meta.view);
       const r = createRecordingRenderer(meta.view);
       flat.draw(r, 0, null);
       return {
-        solid: r3.record({ render3d: solid.draw } as unknown as GameInstance).shapes('box').filter(({ size }) => Math.max(...size) > 1.7 && Math.abs(size[1] - 0.16) < 0.01).map(({ size }) => size.map((value) => value.toFixed(3)).join()),
+        solid: r3.record({ render3d: solid.draw } as unknown as GameInstance).shapes('box').filter(({ size }) => Math.abs(size[0] - 0.18) < 0.001 && Math.abs(size[1] - 0.26) < 0.001).map(({ position: [x, , z] }) => [x.toFixed(2), z.toFixed(2)]),
         flat: r.calls.filter(({ method, args }) => method === 'line' && args[4] === 6).map(({ args }) => args.slice(0, 4).map((value) => Number(value).toFixed(2)).join()),
       };
     };
     for (let i = 0; i < 60; i++) solid.follow(0.1);
     world.time = 10;
     const first = bars();
-    for (const seen of [first.solid, first.flat]) expect(new Set(seen).size).toBe(2);
+    // Over the way in column 2, along it in column 6.
+    expect(first.solid.sort()).toEqual([['1.62', '-1.00'], ['3.30', '-1.00'], ['6.46', '-0.16'], ['6.46', '-1.84']]);
+    expect(first.flat.length).toBe(2);
     const moves = (seconds: number) => {
       const seen = new Set<string>();
       for (let i = 0; i < seconds * 60; i++) { stage.update(STEP); seen.add(bars().flat.join(' ')); }
