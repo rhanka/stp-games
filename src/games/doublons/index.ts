@@ -27,13 +27,8 @@ function create(ctx: GameContext): GameInstance {
     history.push(base);
     round = stepRound(base, 'left')?.state ?? base;
   } else if (resumed) {
-    if (resumed.history.length > 0) {
-      round = resumed.state;
-      history.push(...resumed.history);
-    } else {
-      // Legacy saves lack undo history; show zero remaining undos so the button matches reality.
-      round = { ...resumed.state, undosLeft: 0 };
-    }
+    round = resumed.state;
+    history.push(...resumed.history);
   } else {
     const tutorialStart = teaching ? parseSave(ctx.prepared) : null;
     round = tutorialStart ?? newRound(chosenLevel, Math.floor(ctx.random() * 4294967296) >>> 0);

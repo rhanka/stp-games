@@ -29,10 +29,10 @@ describe('saves', () => {
       if (next) state = next.state;
     }
     const text = encodeSave(state);
-    const loaded = parseSave(text);
+    const loaded = parseRoundSave(text)!.state;
     expect(loaded).toEqual(state);
     const move = DIRS.find((dir) => stepRound(state, dir))!;
-    expect(stepRound(loaded!, move)).toEqual(stepRound(state, move));
+    expect(stepRound(loaded, move)).toEqual(stepRound(state, move));
     for (const bad of ['', 'v2/moyen/4/0/3/0/1/0000000000000001', 'v1/moyen/4/-1/3/0/1/0000000000000001', 'v1/moyen/4/0/3/0/1/0000']) {
       expect(parseSave(bad)).toBeNull();
     }
@@ -85,7 +85,7 @@ describe('bots', () => {
 
 describe('session and rendering', () => {
   it('announces merges, supports buffering, undo limits, and passes tutorial check', () => {
-    const inst = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, prepared: 'v1/moyen/4/0/3/0/9/0000022000000000' }));
+    const inst = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, prepared: 'v1/moyen/4/0/3/0/9/0000022000000000|' }));
     press(inst, 'left');
     press(inst, 'right');
     expect(inst.status.value).toBe('Deux grenats font un saphir.');
@@ -123,20 +123,20 @@ describe('session and rendering', () => {
     expect(stepRound(afterLeft, 'up')).toBeNull();
     expect(stepRound(afterLeft, 'right')).not.toBeNull();
     const afterDown = stepRound(afterLeft, 'down')!.state;
-    const inst = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, prepared: start }));
+    const inst = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, prepared: `${start}|` }));
     press(inst, 'left');
     press(inst, 'up');
     press(inst, 'right');
     advance(inst, 0.25);
     expect(inst.status.value).toBe('Rien ne bouge par là.');
-    expect(parseRoundSave(inst.saves.value)!.state).toEqual({ ...afterLeft, undosLeft: 0 });
+    expect(parseRoundSave(inst.saves.value)!.state).toEqual(afterLeft);
     press(inst, 'down');
     advance(inst, 0.25);
-    expect(parseRoundSave(inst.saves.value)!.state).toEqual({ ...afterDown, undosLeft: 0 });
+    expect(parseRoundSave(inst.saves.value)!.state).toEqual(afterDown);
     inst.dispose();
   });
 
-  it('keeps up to three undo states across resume and shows zero for legacy saves', () => {
+  it('keeps up to three undo states across resume, preserves undos on empty history, and rejects legacy saves', () => {
     const saved = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, seed: 1 }));
     let moved = 0;
     for (const dir of ['left', 'up', 'right', 'down', 'left', 'up'] as const) {
@@ -158,15 +158,25 @@ describe('session and rendering', () => {
     const r = createRecordingRenderer(VIEW);
     resumed.render(r);
     expect(r.texts()).toContain('Annuler (0)');
-    const legacy = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, prepared: 'v1/moyen/4/0/3/0/9/0000022000000000' }));
-    const lr = createRecordingRenderer(VIEW);
-    legacy.render(lr);
-    expect(lr.texts()).toContain('Annuler (0)');
-    press(legacy, 'secondary');
-    expect(legacy.status.value).toBe('Rien à annuler.');
+    expect(parseRoundSave('v1/moyen/4/0/3/0/9/0000022000000000')).toBeNull();
+    const easy = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'facile' }, seed: 1 }));
+    for (const dir of DIRS) {
+      press(easy, dir);
+      advance(easy, 0.25);
+      if (easy.saves.value !== '') break;
+    }
+    press(easy, 'secondary');
+    expect(easy.status.value).toBe('Geste annulé.');
+    expect(easy.saves.value.endsWith('|')).toBe(true);
+    const easyResumed = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'facile' }, prepared: easy.saves.value }));
+    expect(parseRoundSave(easyResumed.saves.value)!.state.undosLeft).toBe(2);
+    const er = createRecordingRenderer(VIEW);
+    easyResumed.render(er);
+    expect(er.texts()).toContain('Annuler (2)');
     saved.dispose();
     resumed.dispose();
-    legacy.dispose();
+    easy.dispose();
+    easyResumed.dispose();
   });
 
   it('draws only the upgraded stone during the merge pop phase', () => {
@@ -190,7 +200,7 @@ describe('session and rendering', () => {
     expect(beforeGoal.status.value).not.toBe(game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, seed: 2 })).status.value);
     beforeGoal.dispose();
 
-    const won = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, prepared: 'v1/moyen/4/512/3/1/9/9000000000000001' }));
+    const won = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, prepared: 'v1/moyen/4/512/3/1/9/9000000000000001|' }));
     press(won, 'primary');
     expect(won.outcome.value).toMatchObject({ result: 'won', score: 512 });
     won.dispose();
@@ -204,7 +214,7 @@ describe('session and rendering', () => {
       [852, 480, true, 320 / 480, 200],
     ] as const;
     for (const [w, h, wide, cssScale, minBoardX] of sizes) {
-      const inst = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, prepared: 'v1/moyen/4/512/3/1/9/9000000000000001' }));
+      const inst = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, prepared: 'v1/moyen/4/512/3/1/9/9000000000000001|' }));
       if (wide) inst.fit!({ width: w, height: h, wide: true, over: { left: 0, right: 0 } });
       const layout = layoutFor({ width: w, height: h, wide, over: { left: 0, right: 0 } }, true);
       expect(layout.board.x * cssScale).toBeGreaterThanOrEqual(minBoardX);

@@ -183,11 +183,11 @@ function encodeState(state: RoundState): string {
   return `v1/${state.level}/${state.size}/${state.score}/${state.undosLeft}/${state.reached ? 1 : 0}/${state.rng >>> 0}/${cells}`;
 }
 
-/** Encodes a round with up to three undo states appended after pipe separators. */
+/** Encodes a round with an explicit undo history section after a pipe separator (empty after `|` when none). */
 export function encodeSave(state: RoundState, history: readonly RoundState[] = []): string {
   const base = encodeState(state);
   const limit = Math.min(MAX_HISTORY, LEVELS[state.level].undos, state.undosLeft);
-  if (limit === 0 || history.length === 0) return base;
+  if (limit === 0 || history.length === 0) return `${base}|`;
   const recent = history.slice(-limit);
   return `${base}|${recent.map(encodeState).join('|')}`;
 }
@@ -209,13 +209,15 @@ export function parseSave(text: string | undefined): RoundState | null {
   return { level: level as LevelId, size: cfg.size, target: cfg.target, cells, score, undosLeft, reached, rng: rng >>> 0 };
 }
 
-/** Parses a saved round along with up to three undo history states when present. */
+/** Parses a saved round along with its explicit undo history section (empty after `|` when none). */
 export function parseRoundSave(text: string | undefined): { state: RoundState; history: RoundState[] } | null {
   if (!text) return null;
   const parts = text.split('|');
+  if (parts.length < 2) return null;
   const state = parseSave(parts[0]);
   if (!state) return null;
   const limit = Math.min(MAX_HISTORY, LEVELS[state.level].undos);
+  if (parts.length === 2 && parts[1] === '') return { state, history: [] };
   if (parts.length - 1 > limit) return null;
   const history: RoundState[] = [];
   for (let i = 1; i < parts.length; i++) {
