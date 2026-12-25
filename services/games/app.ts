@@ -114,6 +114,15 @@ export interface AppInit {
 /** A cookie that no script reads, that leaves on a safe connection alone, and that a page of another site does not send. */
 export const isKept = (cookie: string): boolean => [/;\s*secure\s*(;|$)/i, /;\s*httponly\s*(;|$)/i, /;\s*samesite=(lax|strict)\s*(;|$)/i].every((one) => one.test(cookie));
 
+/** Whom an erasure is about, or nothing that can be read: the accounts answer that. */
+function idIn(sent: Buffer): unknown {
+  try {
+    return (JSON.parse(sent.toString()) as { id?: unknown } | null)?.id;
+  } catch {
+    return undefined;
+  }
+}
+
 export function createApp({ accounts, trial = false, codes, rules, origin, tell, clock = pageClock, limits: own, isLate = () => false, stops, barrier = () => null, doubt = async () => true, withdraw = () => {}, arrived = async () => true, isWell, rest }: AppInit): { server: Server; rounds: Rounds; sayPlay(): void; stop(): Promise<void> } {
   if (accounts.madeUp && !trial) throw new Error('These people are made up: only a trial starts with them');
   const isOnLine = !trial || origin.startsWith('https:');
@@ -216,9 +225,10 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
       if (isHeld) return notWritten();
       throw error;
     }
-    // An erasure counts for the person, whatever the device: each one makes whoever is signing in at that moment do it again (fresh.ts).
+    // An erasure counts for the person, whatever the device: each one makes whoever is signing in at that moment do it again (fresh.ts). Their own counts apart: nothing they did before keeps them here.
+    const eraser = name === ERASE && who ? `${who.person} ${idIn(sent) === who.person ? 'self' : 'others'}` : undefined;
     // The page of the trial has one limit for all who hold no device yet: they try its secret.
-    if (request.method !== 'GET' && (who || !isApi) && !may((name === ERASE ? who?.person : who?.session) ?? '')) {
+    if (request.method !== 'GET' && (who || !isApi) && !may(eraser ?? who?.session ?? '')) {
       if (no && mayTell('')) tell('too many noes');
       return new Response(null, { status: 429 });
     }

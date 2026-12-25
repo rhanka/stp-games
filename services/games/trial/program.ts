@@ -57,6 +57,7 @@ export async function begin({ file, store }: Volume, wayBack = '', calls: Calls 
           return new Response(null, { status: 204 });
         }
         if (name !== 'POST people/erase') return people.router.fetch(request);
+        if (!people.who({ headers: { cookie: request.headers.get('cookie') ?? '' } } as IncomingMessage)) return new Response(null, { status: 401 });
         try {
           erase(base, (await request.json()).id);
         } catch {

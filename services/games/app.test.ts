@@ -521,7 +521,11 @@ it('never refuses a no because of other writes: a no and what closes have their 
   expect(await many(20, 'v1/people/erase')).toEqual([429]); // the code of the parent is not tried thirty times
   expect(await many(24, 'v1/connections/refuse')).toEqual([204]); // thirty in all
   for (const of of noes) expect(await post(first, ...of), of[0]).toBe(429);
-  for (const of of [...noes, ['v1/people/erase'] as [string]]) expect(await post(second, ...of), of[0]).toBe(204); // another device
+  for (const of of noes) expect(await post(second, ...of), of[0]).toBe(204); // another device
+  expect(await post(second, 'v1/people/erase')).toBe(429); // the same person
+  expect([await post(second, 'v1/people/erase', { id: ann }), await post(first, 'v1/people/erase', { id: ann })]).toEqual([204, 204]); // who can always leave
+  expect(await many(20, 'v1/people/erase', { id: ann })).toEqual([204, 429]); // and does not try the code of the parent for ever
+  expect(await post(people.open(people.addPerson('adult', [10, 1])), 'v1/people/erase')).toBe(204); // somebody else
 });
 
 it('opens a few connections for one device, and gives the place back', async () => {

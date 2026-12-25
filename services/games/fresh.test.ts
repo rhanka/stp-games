@@ -108,7 +108,7 @@ it('makes nobody again after an erasure', async () => {
 it('ends a sign-in that has not served yet with a sign-out on the same device', async () => {
   const { enter, send, lines } = await program(newVolume());
   const { cookies: [device] } = await enter(signedIn(ANN));
-  const { status, cookies } = await send('/api/games/v1/session/end', { method: 'POST', cookie: `${device}; ${signedIn(ANN, 1)}` });
+  const { status, cookies } = await send('/api/games/v1/session/end', { method: 'POST', cookie: `${signedIn(ANN, 1)}; ${device}` });
   expect([status, cookies]).toEqual([204, ['__Host-games=']]);
   expect([(await enter(signedIn(ANN, 1))).status, lines()]).toEqual([401, [1, 0]]);
 });
@@ -144,11 +144,13 @@ it('paces the erasures of one person on all their devices, and lets in whoever s
   const { enter, send, people, later } = await program(newVolume());
   const { cookies: [cookie] } = await enter(signedIn(ANN));
   const erase = (id: string, by: string) => send('/api/games/v1/people/erase', { method: 'POST', cookie: by, body: JSON.stringify({ id }) }).then(({ status }) => status);
-  // Three children at once, then a dozen devices.
+  // Ten children, each on another device. Then two more devices.
   const devices = [cookie, ...Array.from({ length: 11 }, () => people.open(ANN))];
   const seen: number[] = [];
-  for (let i = 0; i < 12; i++) seen.push(await erase(people.addPerson('child', [i, 7], ANN), devices[i]));
+  const children = Array.from({ length: 10 }, (_, i) => people.addPerson('child', [i, 7], ANN, `child-child-000${i}`));
+  for (const [i, device] of devices.entries()) seen.push(await erase(children[i % 10], device));
   expect(seen.map((status) => (status < 300 ? 'erased' : status))).toEqual([...Array(10).fill('erased'), 429, 429]);
+  expect(await erase(ANN, cookie)).toBeLessThan(300); // herself, after all that
   later(6);
   expect((await enter(signedIn(BOB, -6))).status).toBe(204);
 });

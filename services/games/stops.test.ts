@@ -418,14 +418,14 @@ it('signs in nobody while the stop is not written, the bucket is late, or a no i
   for (let i = 0; i < 4; i++) await service.run(AGAIN);
   expect(await signIn()).toBe(204);
   volume.store.state.silent = true; // late again, once the stop is kept
-  service.people.open(BOB);
+  const cookie = service.people.open(BOB);
   await service.run(LATE);
   expect([(await look(service)).kept, await signIn()]).toEqual([true, 503]);
   volume.store.state.silent = false;
   for (let i = 0; i < 4; i++) await service.run(AGAIN);
   expect(await signIn()).toBe(204);
   service.base.exec('PRAGMA query_only = ON');
-  expect((await service.send('/api/games/v1/people/erase', { method: 'POST', cookie: 'games=x', body: JSON.stringify({ id: DOT }) })).status).toBe(503);
+  expect((await service.send('/api/games/v1/people/erase', { method: 'POST', cookie, body: JSON.stringify({ id: DOT }) })).status).toBe(503);
   service.base.exec('PRAGMA query_only = OFF');
   expect(await signIn()).toBe(503);
 });
