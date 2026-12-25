@@ -5,7 +5,7 @@ import type { Renderer3D } from '../../gl3d/types';
 import { arcOf, cutOf, dim, hex, type Pen, PLATE, topOf, VEILS } from './kit';
 import { breath, left, TIME } from './motion';
 import { AXIS, PIVOT, type World } from './physics';
-import { isWay, middle, type Round } from './rules';
+import { chainId, isWay, middle, type Round } from './rules';
 import type { Colors, TableView } from './scenes/types';
 import type { Place } from './tables/types';
 
@@ -69,7 +69,7 @@ export function arrowState(world: World, round: Round, out: Map<string, 'goal' |
   if (round.window <= 0) return;
   for (let i = 0; i < parts.length && out.size < 5; i++) {
     const p = parts[i];
-    if (isWay(p) && round.sim.on[p.index] && p.id !== round.last && !out.has(p.id)) out.set(p.id, 'blue');
+    if (isWay(p) && round.sim.on[p.index] && chainId(p) !== round.last && !out.has(p.id)) out.set(p.id, 'blue');
   }
 }
 

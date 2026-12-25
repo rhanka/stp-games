@@ -361,6 +361,19 @@ describe('scoring and chains', () => {
     expect([r.chain, r.window, r.last]).toEqual([1, 0, '']);
   });
 
+  it('counts a ride arrival in the chain when only a sliver of window remains', () => {
+    const ramp: PartDef = { kind: 'rail', mouth: [[-0.8, 9], [0.8, 9]], ride: 0.2, path: [[0, 0, 9], [0, 1, 8], [0, 0, 7]] };
+    const r = start({ ramp, never: fixtures.never }, unlit, {}, 'classic');
+    const rail = r.sim.world.byId.ramp.rail!;
+    r.chain = 2;
+    r.last = 'other';
+    r.window = 0.001;
+    r.sim.balls.length = 0;
+    r.sim.add({ rail, wait: rail.ride, i: 0, s: rail.len });
+    run(r, 1);
+    expect([r.chain, r.last, r.score]).toEqual([3, 'ramp', POINTS.rail * 3 * 2]);
+  });
+
   it('scores meaningfully across 60 robot rounds on the five tables', () => {
     const tables = ['treasure-island', 'twenty-thousand-leagues', 'eighty-days', 'odyssey', 'norse-myths'] as const;
     const play = (name: (typeof tables)[number], level: LevelName, who: Player, seed: number) => {

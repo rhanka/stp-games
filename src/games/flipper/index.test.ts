@@ -594,4 +594,23 @@ describe('the gains, multiplier bar and blue arrows', () => {
     arrowState(world, round, out);
     expect(out.size).toBe(0);
   });
+
+  it('does not light a swapped mouth blue when its partner is the last chain shot', () => {
+    const world = compile({
+      id: 'swap',
+      sides: { left: 'left', right: 'right' },
+      parts: {
+        east: { kind: 'rail', mouth: [[-0.8, 9], [0.8, 9]], ride: 0.2, path: [[0, 0, 9], [0, 1, 8], [0, 0, 7]], swap: 'west' },
+        west: { kind: 'rail', mouth: [[-0.8, 9], [0.8, 9]], ride: 0.2, path: [[0, 0, 9], [0, 1, 8], [0, 0, 7]], swap: 'east', off: true },
+      },
+      story: [{ id: 'one', goals: [{ id: 'left' }] }],
+    });
+    const round = createRound(world, 2);
+    round.sim.add({ x: 0, z: 9.3, vz: -10 });
+    for (let i = 0; i < 30; i++) round.update();
+    const out = new Map<string, 'goal' | 'blue'>();
+    arrowState(world, round, out);
+    expect([round.sim.on[world.byId.west.index], round.last, round.window > 0]).toEqual([true, 'east', true]);
+    expect(out.get('west')).toBeUndefined();
+  });
 });

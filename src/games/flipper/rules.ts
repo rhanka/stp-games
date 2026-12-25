@@ -29,6 +29,10 @@ export function isWay(part: Part): boolean {
     || (part.kind === 'lane' && part.id !== 'inL' && part.id !== 'inR')
     || (part.kind === 'rail' && !!part.def.mouth));
 }
+/** Shared chain name: swapped mouths share one. */
+export function chainId({ id, def }: Part): string {
+  return def.swap && def.mouth ? (id < def.swap ? id : def.swap) : id;
+}
 
 /** Where a shot at a part should go: `aim` when the straight way to its middle is not free. */
 export function middle(world: World, id: string): { x: number; z: number } {
@@ -151,8 +155,9 @@ export function createRound(world: World, seed = 1, plain = false): Round {
 
   function update() {
     if (round.events.length) round.events.length = 0;
+    const wasFree = !plain && round.window > 0 && hasFreeBall();
     sim.step();
-    if (!plain && round.window > 0 && hasFreeBall()) round.window = Math.max(0, round.window - dt);
+    if (wasFree && hasFreeBall()) round.window = Math.max(0, round.window - dt);
     if (!isOnLauncher()) round.save = Math.max(0, round.save - dt); // it waits with the ball on the launcher
     blow();
     standUp();
@@ -242,7 +247,7 @@ export function createRound(world: World, seed = 1, plain = false): Round {
       const thing = kind === 'target'
         ? (id === table.sides.left ? POINTS.target : id === table.sides.right ? POINTS.right : POINTS.other)
         : POINTS[kind as keyof typeof POINTS];
-      if (isWay(part) || hitGoal) shoot(def.swap && def.mouth ? (id < def.swap ? id : def.swap) : id, thing + (hitGoal ? POINTS.goal : 0));
+      if (isWay(part) || hitGoal) shoot(chainId(part), thing + (hitGoal ? POINTS.goal : 0));
       else round.score += thing * mult;
     }
     if (def.size) sim.size = def.size;
