@@ -5,6 +5,7 @@ import { createPatience } from '../../patience/game';
 import { type State, writeState } from '../../patience/rules';
 import { CARD, cardY, planOf, SEEN, spotAt, stepsIn, VIEW } from '../../patience/table';
 import { checkPatience, seenAt } from '../../patience/testing/family';
+import { SALON } from '../../patience/salon';
 import { RING } from '../../patience/view';
 import { INKS } from '../../patience/face3d';
 import { project } from '../../gl3d/picking';
@@ -15,15 +16,17 @@ import type { MutableVec3 } from '../../gl3d/types';
 import { placeWide } from '../../shell/placeBoard';
 import module, { patience } from './index';
 import lampe from './parts/lampe';
+import { texts } from './texts';
 import { COLUMNS, FIRST_COLUMN, FIRST_FAMILY, follows } from './rules';
 
 checkPatience(patience, { shortest: 70, longest: 140 }, lampe);
 
 const { places } = patience;
 const PILES = places.length;
+/** `vue`: `lampe` for the 3D of that look. */
 const opened = (piles: Card[][], vue = '2d') => {
   const state: State = { piles, down: piles.map(() => 0), again: 0 };
-  const game = createPatience(patience, { ...createTestContext({ seed: 1, meta: module.meta, options: { vue } }), prepared: `${writeState(state)}|.` });
+  const game = createPatience(patience, { ...createTestContext({ seed: 1, meta: module.meta, options: vue === 'lampe' ? { vue: '3d', decor: vue } : { vue } }), skin: vue === 'lampe' ? lampe : undefined, prepared: `${writeState(state)}|.` });
   expect(game.state.piles).toEqual(piles);
   return game;
 };
@@ -122,6 +125,62 @@ describe('the longest column, of twenty cards', () => {
       }
     }
   });
+});
+
+describe('the longest column under the lamp', () => {
+  it.each([[320, 568], [568, 320], [360, 640], [740, 360], [1280, 800]])('answers a finger up to the edges of each card, as they are drawn, on a screen of %i x %i', (across, tall) => {
+    const wide = across > tall;
+    const flat = placeWide({ width: across - 24, height: tall - 24 }, module.meta.wide!.height, { width: 100, height: 228 });
+    const shape = wide ? flat.shape : { ...VIEW, wide, over: { left: 0, right: 0 } };
+    for (const pile of [FIRST_COLUMN, PILES - 1]) {
+      const game = opened(longest(pile), 'lampe');
+      if (wide) game.fit!(shape);
+      game.render(Object.assign(createRecordingRenderer(shape), { pixels: wide ? flat.scale : (across - 24) / VIEW.width }));
+      advance(game, 4);
+      const { shape: { width, length, thickness } } = lampe;
+      const point: MutableVec3 = [0, 0, 0];
+      // The boards of the cards, one for each: the y of their mesh goes along the card, to its far edge.
+      const boards = new RecordingRenderer3D({ width: shape.width, height: shape.height }).record(game).shapes('mesh').filter(({ color }) => SALON.card.side.every((part, i) => Math.abs(part - color[i]) < 1e-5));
+      expect(boards).toHaveLength(52);
+      /** Where a point of the face of a card is seen, in shares of the card from its middle. */
+      const seen = ({ position: [x, y, z], up: [, rise, away] }: (typeof boards)[number], right: number, far: number) => {
+        project(game.solid.camera, x + right * width, y + far * length * rise - (thickness / 2) * away, z + far * length * away + (thickness / 2) * rise, point);
+        return { x: point[0], y: point[1] };
+      };
+      const middle = seenAt(game, { pile, index: 0 }).x;
+      const column = boards.filter((board) => Math.abs(seen(board, 0, 0.5).x - middle) < CARD.width / 2).filter(({ position }) => position[2] > boards.reduce((least, { position: [, , z] }) => Math.min(least, z), Infinity) - 1).sort((a, b) => a.position[2] - b.position[2]);
+      const last = game.state.piles[pile].length - 1;
+      expect(column).toHaveLength(last + 1);
+      const found = ({ x, y }: { x: number; y: number }, down = 0) => game.solid.touch(x, y + down);
+      const NEAR = 0.35;
+      column.forEach((board, index) => {
+        const name = `${pile} ${index}`;
+        for (const right of [-0.44, 0, 0.44]) {
+          expect(found(seen(board, right, 0.5), NEAR), name).toEqual({ pile, index });
+          if (index < last) expect(found(seen(column[index + 1], right, 0.5), -NEAR), name).toEqual({ pile, index });
+          else expect(found(seen(board, right, -0.5), -NEAR), name).toEqual({ pile, index });
+        }
+      });
+      // Beside the last card, and before it, there is only the cloth.
+      for (const [right, far] of [[-0.515, 0], [0.515, 0], [0, -0.52]]) expect(found(seen(column[last], right, far)), `${right} ${far}`).not.toMatchObject({ pile, index: last });
+      for (const right of [-0.49, 0.49]) expect(found(seen(column[last], right, 0)), `${right}`).toEqual({ pile, index: last });
+    }
+  });
+});
+
+it('says that the fox wakes up only where there is one', () => {
+  const suits = [0, 1, 2, 3].map((suit) => Array.from({ length: 13 }, (_, i) => cardOf(suit as 0, i + 1)));
+  const piles = emptyPiles();
+  suits.forEach((cards, suit) => { piles[FIRST_FAMILY + suit] = suit === 3 ? cards.slice(0, 12) : cards; });
+  piles[FIRST_COLUMN] = [suits[3][12]];
+  for (const [vue, isFlat, said] of [['3d', false, texts.won], ['lampe', false, texts.real.won], ['lampe', true, texts.won]] as const) {
+    const game = opened(piles, vue);
+    if (isFlat) game.view!.show('2d');
+    advance(game, 3);
+    const { x, y } = isFlat ? { x: places[FIRST_COLUMN].x + 20, y: places[FIRST_COLUMN].y + 30 } : seenAt(game, { pile: FIRST_COLUMN, index: 0 });
+    tap(game, x, y);
+    expect(game.status.value, `${vue} ${isFlat}`).toBe(said);
+  }
 });
 
 it('reaches each card of the longest run with the arrows', () => {

@@ -56,11 +56,11 @@ export function drawBlank(r3: Renderer3D): void {
   r3.material('matte');
   drawBody(r3, REAL_SHAPE, EDGE);
 }
-function drawSide(r3: Renderer3D, side: 'face' | 'back'): void {
+function drawSide(r3: Renderer3D, side: 'face' | 'back', print = side === 'face' ? linen() : back()): void {
   pushSide(r3, REAL_SHAPE, side);
   r3.material('satin');
   lay(r3, paper(), 0);
-  lay(r3, side === 'face' ? linen() : back(), 0.0008);
+  lay(r3, print, 0.0008);
   r3.pop();
 }
 /** Every hidden card is the same one. */
@@ -80,9 +80,10 @@ export function drawOpen(r3: Renderer3D): void {
   drawBlank(r3);
   drawSide(r3, 'face');
 }
+/** For less than a second, and up to twenty at once in a deal: without the threads of its linen. */
 export function drawTurning(r3: Renderer3D): void {
   drawHidden(r3);
-  drawSide(r3, 'face');
+  drawSide(r3, 'face', []);
 }
 const SIGN = 24;
 /** One of the shapes above, in this ink, from the middle of the face. */

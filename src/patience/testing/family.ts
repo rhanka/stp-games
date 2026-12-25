@@ -345,6 +345,14 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
     }
   });
 
+  it.each(views.slice(1))('stays under 85,000 triangles all along the deal in %s', (vue) => {
+    const game = create({ vue });
+    for (let i = 0; i < 60; i++) {
+      expect(new RecordingRenderer3D(VIEW).record(game).stats().triangles, `${i}`).toBeLessThanOrEqual(85_000);
+      advance(game, 0.05);
+    }
+  });
+
   it.each([['by day', testTheme], ['in the evening', darkTestTheme]])('keeps its cards readable in the light %s, and apart from the cloth', (_, theme) => {
     const { mood } = new RecordingRenderer3D({ ...VIEW, theme }).record(started()).look!;
     for (const lit of [1, 0]) {

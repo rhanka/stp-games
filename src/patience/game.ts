@@ -26,7 +26,7 @@ export interface PatienceWords {
   wonIn(moves: number, row: number): string;
   /** A card, or a number of cards, that goes to an empty place, by the name of the place. */
   to: Readonly<Record<string, (what: string) => string>>;
-  /** What is said otherwise in the look of `decor`: its table has not the same things on it. */
+  /** What is said otherwise over the 3D table of the look of `decor`, which has not the same things on it. */
   readonly real?: { readonly won: string };
   /** What the cursor says of a place that waits, by its name. */
   readonly empty?: Readonly<Record<string, string>>;
@@ -118,8 +118,7 @@ type Seen = Map<Card, { x: number; y: number; faceUp: boolean }>;
 export type PatienceInstance = GameInstance & { readonly solid: View3D; readonly state: State };
 
 export function createPatience(patience: Patience, ctx: GameContext): PatienceInstance {
-  const { rules, places, look, pairs = false } = patience;
-  const words = ctx.skin ? { ...patience.words, ...patience.words.real } : patience.words;
+  const { rules, places, words, look, pairs = false } = patience;
   let shape: Parameters<typeof planOf>[1] = { ...VIEW, wide: false };
   /** CSS pixels of a unit, told by the last frame. */
   let pixels = 1;
@@ -303,7 +302,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     ctx.did?.(move === 'stock' ? 'stock' : `to-${places[move.to].name}`);
     if (rules.isWon(state)) {
       running = null;
-      status.value = words.won;
+      status.value = (ctx.skin && !inFlat() ? words.real?.won : null) ?? words.won;
       ending = { outcome: { result: 'won', message: words.wonIn(history.length, row().best) }, delay: CELEBRATION };
     } else if (finish && !running) {
       status.value = texts.ready;
