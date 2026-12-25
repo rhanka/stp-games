@@ -1,0 +1,3 @@
+What changes: Added the card patience Le grand déménagement (The Big Move) under src/games/le-grand-demenagement/ on the shared patience engine, with a warm wood, cardboard, and packing-strap look in 2D and 3D, four tutorial steps, French and English texts, and a Node 24 seed-finder script (SEEDS to be filled by running it).
+To see in the browser: Open Le grand déménagement from the catalogue, move a face-up card together with unordered cards on top of it onto a card one rank higher of the other colour, move kings to empty columns, build the four suits from the ace, and check both 2D and 3D views on desktop and phone sizes.
+Saved data: None added beyond the standard patience round save (deal and move list) kept locally by the shell.
