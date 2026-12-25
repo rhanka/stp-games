@@ -255,9 +255,9 @@ function create(ctx: GameContext): GameInstance {
     for (const body of shown.bodies) {
       if (body.piece.good !== good || !shown.state.board.table.some((piece) => samePiece(piece, body.piece))) continue;
       const away = Math.max(body.x - x, x - body.x - widthOf(body));
-      // Of two halves at the same place, the one behind or the one in front.
+      // Of two halves at the same place, the one behind or the one in front. The table between them, less than one unit, decides nothing.
       const up = Math.max(0, topOf(body) - y, y - topOf(body) - tallOf(body));
-      if (away < near - 0.01 || (away < near + 0.01 && up < nearUp)) [found, near, nearUp] = [body.piece, away, up];
+      if (away < near - 0.01 || (away < near + 0.01 && up < nearUp - 1)) [found, near, nearUp] = [body.piece, away, up];
     }
     return found;
   };
