@@ -1,0 +1,68 @@
+import { spoken } from '../../core/i18n';
+import type { Words } from '../../core/words';
+
+export const fr = {
+  title: 'Écho',
+  summary: 'Les pierres de la source chantent un air qui grandit à chaque tour.',
+  learning: 'Retenir un ordre, le retourner et reproduire un rythme avec les yeux ou les oreilles.',
+  rules: [
+    'Regarde les signes sous la perle blanche et attends ton tour pour refaire le même air.',
+    'Pendant la chanson, tu peux jouer pour essayer sans que cela compte.',
+    ['Touche chaque pierre une fois par note.', 'Flèches pour choisir, Entrée pour jouer, Retour arrière pour annuler.'],
+    'Une note de plus à chaque tour, puis un nouvel air.',
+    'Deux perles ensemble ? Touche les deux pierres ensemble ou une après l’autre.',
+    'À l’envers, commence par la fin. Si les pierres bougent, suis les signes.',
+    'En rythme, joue la première note puis les autres quand la barre se remplit et que le point apparaît.',
+    'Si tu te trompes, les pierres reprennent plus lentement.',
+  ] as Words[],
+  pace: 'Allure', speeds: ['Très lente','Paisible','Vive'], view: 'Vue',
+  chapters: ['Premiers échos','La rivière','Deux voix','À l’envers','Les remous','La grande source'],
+  stones: ['Vague','Feuille','Soleil','Lune','Étoile','Spirale'],
+  buttons: ['Réécouter','Indice','Annuler'],
+  listen: 'Regarde', slower: 'Plus lentement', move: 'Suis les signes', turn: 'À toi',
+  reverse: 'À l’envers', rhythm: 'En rythme', backBeat: 'Rythme à rebours',
+  both: 'Deux pierres', other: 'Et l’autre', ready: 'Joue !', won: 'Bravo !',
+  growth: 'Une de plus', fresh: 'Nouvel air', resume: 'On reprend', damaged: 'Nouvelle partie',
+  end: 'Tu as joué les 60 airs de la source !',
+  lesson: [
+    { text: 'Regarde la vague et le soleil chanter.' },
+    { text: 'Pendant l’air, tes notes sonnent sans compter.' },
+    { text: 'À toi, touche la vague.', keys: 'À toi, joue la vague avec Entrée.' },
+    { text: 'Touche le soleil pour finir l’air.', keys: 'Choisis le soleil avec les flèches puis joue avec Entrée.' },
+    { text: 'Une note de plus, refais tout à ton tour.' },
+    { text: 'Touche Indice pour voir la prochaine pierre.', keys: 'Va sur Indice avec les flèches puis appuie sur Entrée.' },
+  ],
+};
+export const en: typeof fr = {
+  title: 'Echo',
+  summary: 'The stones of the spring sing a tune that grows with every turn.',
+  learning: 'Remembering an order, reversing it and keeping a beat by sight or by ear.',
+  rules: [
+    'Watch the signs under the white pearl and wait for your turn to play the same tune.',
+    'While the stones sing, you can practise without it counting.',
+    ['Tap each stone once per note.', 'Use the arrow keys to choose, Enter to play and Backspace to undo.'],
+    'One more note each turn, then a new tune.',
+    'Two pearls together? Tap both stones together or one after the other.',
+    'Backwards means start at the end. If the stones move, follow the signs.',
+    'On the beat, play the first note and then the others as the bar fills and the dot appears.',
+    'If you miss, the stones play again more slowly.',
+  ],
+  pace: 'Pace', speeds: ['Very slow','Gentle','Brisk'], view: 'View',
+  chapters: ['First echoes','The river','Two voices','Backwards','The eddies','The wellspring'],
+  stones: ['Wave','Leaf','Sun','Moon','Star','Spiral'],
+  buttons: ['Replay','Hint','Undo'],
+  listen: 'Watch', slower: 'More slowly', move: 'Follow the signs', turn: 'Your turn',
+  reverse: 'Backwards', rhythm: 'On the beat', backBeat: 'Backwards + beat',
+  both: 'Two stones', other: 'The other one', ready: 'Play!', won: 'Well done!',
+  growth: 'One more', fresh: 'New tune', resume: 'Welcome back', damaged: 'New game',
+  end: 'You played all 60 tunes of the spring!',
+  lesson: [
+    { text: 'Watch the wave and the sun sing.' },
+    { text: 'During the tune, your notes sound but don’t count.' },
+    { text: 'Your turn, tap the wave.', keys: 'Your turn, play the wave with Enter.' },
+    { text: 'Tap the sun to finish the tune.', keys: 'Choose the sun with the arrow keys and play with Enter.' },
+    { text: 'One more note, play it all on your turn.' },
+    { text: 'Tap Hint to see the next stone.', keys: 'Go to Hint with the arrow keys and press Enter.' },
+  ],
+};
+export const texts = spoken({ fr, en });

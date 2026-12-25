@@ -2,7 +2,6 @@ import type { GameShape, Rect } from '../../core/contract';
 import { MOVE, seat, type State } from './rules';
 
 export const view = { width: 336, height: 460 };
-export interface Point { x: number; y: number }
 export function layout(shape?: GameShape) {
   const wide = !!shape?.wide;
   const { width, height } = wide ? shape : view;

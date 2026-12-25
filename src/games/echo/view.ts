@@ -64,8 +64,8 @@ function sign(r: Renderer, id: number, x: number, y: number, u: number, face: Co
 export function activity(p: Picture, id: number) {
   const s = p.state, beat = s.time % period(s);
   const call = singing(s).includes(id) && beat < period(s) * 0.78;
-  const struck = p.age[id] < 26;
-  const age = call ? beat / (period(s)*0.78) : struck ? p.age[id]/26 : 1;
+  const struck = p.age[id] < 32;
+  const age = call ? beat / (period(s)*0.78) : struck ? p.age[id]/32 : 1;
   return { call, struck, age, rise: Math.sin(Math.PI * age) };
 }
 
@@ -97,13 +97,13 @@ function stone(r: Renderer, { x, y, radius }: Spot, id: number, lift: number) {
 function score(r: Renderer, p: Picture) {
   const { state:s, layout:l } = p;
   const across = l.wide && l.inset >= 54;
-  const width = across ? 368 : l.wide ? 212 : 324;
+  const width = across ? 378 : l.wide ? 212 : 324;
   const x = l.wide && !across ? Math.max(l.width/2, 4.9*l.inset + width/2) : l.width/2;
   const y = across ? 26 : l.wide ? 39 : 45;
   const start = x-width/2;
   r.rect(start,across ? 2 : 4,width,across ? 48 : l.wide ? 70 : 82,ink,{radius:16});
-  r.text(p.label,across ? start+83 : x,across ? y : y-17,16,pearl,bold);
-  const cx = across ? x+78 : x, cy = across ? y : y+13;
+  r.text(p.label,across ? start+87 : x,across ? y : y-17,16,pearl,bold);
+  const cx = across ? x+88 : x, cy = across ? y : y+13;
   const step = l.wide ? 24 : 35;
   const demo = s.phase === 'listen';
   for (let i=0;i<s.length;i++) {
@@ -125,7 +125,8 @@ function score(r: Renderer, p: Picture) {
     const full = Math.min(1,s.time/period(s));
     const bottom = cy+19;
     r.rect(cx-90,bottom-2,180,4,pearl,{radius:2});
-    if (full > 0.01) r.rect(cx-90,bottom-2,180*(r.reducedMotion ? Math.floor(full*6)/6 : full),4,gold);
+    const filled = r.reducedMotion ? Math.floor(full*6)/6 : full;
+    if (filled > 0) r.rect(cx-90,bottom-2,180*filled,4,gold);
     if (onBeat(s)) r.circle(cx+90,bottom,5,gold);
   }
 }
@@ -142,7 +143,7 @@ export function draw(r: Renderer, p: Picture, flat: boolean) {
     r.circle(x,cy,u*0.56,ink);
     r.circle(x,cy,u*0.51,face);
     sign(r,id,x,cy,u*0.44,face);
-    if (call || struck || p.state.half === id) {
+    if (call || struck || (p.state.phase === 'answer' && p.state.half === id)) {
       r.circle(x,cy,u*0.67,ink,{stroke:5});
       r.circle(x,cy,u*0.65,pearl,{stroke:2.5});
       if (call) r.circle(x,cy-u*0.8,u*0.11,pearl);
