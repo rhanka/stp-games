@@ -9,7 +9,7 @@ import { ChessGame, MAX_THINKING_STEPS } from './game';
 import module from './index';
 import { PROMOTION_PANEL, SQUARE, TAKE_BACK_BUTTON, promotionTile, squareAt, squarePosition, type Box } from './layout';
 import { BLACK, KNIGHT, ROOK, WHITE, moveFrom, moveTo, squareFrom, squareName, type Side } from './rules';
-import { MAX_STATUS, describeEnding, describeHint } from './texts';
+import { MAX_STATUS, describeEnding, describeHint } from './sentences';
 import { toCard } from '../../shell/build/card';
 import { energyOf } from '../../shell/catalogue/organise';
 import sheet from '../../shell/theme/games.css?raw';

@@ -132,10 +132,11 @@ it('gives each game a file of its own, within the limits, and none to the page',
   for (const [name, list] of packs) if (name.startsWith('flipper')) expect(list.filter((path) => flatFiles.includes(path)), name).toEqual([]);
 
   // The texts of a game made of parts are in one file for each language, and so are those of each part: both on the device, one of them read.
-  for (const [name, list] of [['flipper', packs.get('flipper')!], ...parts] as const) {
+  for (const [name, list] of [['flipper', packs.get('flipper')!], ['echecs', packs.get('echecs')!], ...parts] as const) {
     const words = list.filter((path) => files[path].type === 'chunk' && ((files[path] as Rolldown.OutputChunk).facadeModuleId ?? '').includes(`words-`));
-    // The game comes with its first part. The texts of the chess and of its school stay in their script.
-    expect(words, name).toHaveLength(name === 'flipper' ? 4 : name.startsWith('flipper/') ? 2 : 0);
+    // The game comes with its first part. The chess has its two languages, and its parts have none: the texts of its school stay in their script.
+    expect(words, name).toHaveLength(name === 'flipper' ? 4 : name === 'echecs' || name.startsWith('flipper/') ? 2 : 0);
+    if (name === 'echecs') expect(words.map((path) => /words-(fr|en)/.exec((files[path] as Rolldown.OutputChunk).facadeModuleId!)![1]).sort()).toEqual(['en', 'fr']);
   }
   const told = (list: readonly string[]) => list.map((path) => ('code' in files[path] ? files[path].code : '')).filter((code) => code.includes('Les deux flippers ensemble') || code.includes('Both flippers together'));
   const both = told(packs.get('flipper')!);

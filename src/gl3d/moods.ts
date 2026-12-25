@@ -202,10 +202,16 @@ export interface Place {
   air?: number;
   /** Its grain and the light through leaves are left out. */
   material?: Material;
+  /** Of the haze between the eye and the face, from 0 to 1. The sun in it is left out. */
+  mist?: number;
 }
 
+/** A light seen through this share of the haze. */
+export const misty = ({ haze }: Mood, light: readonly number[], share: number) =>
+  light.map((value, i) => value + ((haze?.color[i] ?? value) - value) * share) as unknown as Light;
+
 /** Colour on the screen of a face, as the fragment shader computes it. `color` is a colour of the theme. */
-export function shade(mood: Mood, normal: Vec3, color: Color, { view = SEATED, lit = 1, air = 1, material = DEFAULT_MATERIAL }: Place = {}): Color {
+export function shade(mood: Mood, normal: Vec3, color: Color, { view = SEATED, lit = 1, air = 1, material = DEFAULT_MATERIAL, mist = 0 }: Place = {}): Color {
   const { gloss, sharpness, metal = 0, sheen = 0 } = SURFACES[material];
   const n = unit(normal);
   const v = unit(view);
@@ -233,5 +239,5 @@ export function shade(mood: Mood, normal: Vec3, color: Color, { view = SEATED, l
     const around = (mood.bounce[i] + (mood.sky[i] - mood.bounce[i]) * up) * air;
     return (base + shine) * (1 - metal) * (mood.key.color[i] * facing * direct + around) + (base * 0.7 + 0.12) * mood.rim.color[i] * behind + coat + cloth;
   });
-  return develop(mood, light as unknown as Light);
+  return develop(mood, misty(mood, light, mist));
 }

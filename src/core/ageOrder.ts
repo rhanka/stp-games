@@ -7,7 +7,7 @@ import type { Age } from './ages';
  */
 export const AGE_ORDER: Partial<Record<Age, readonly string[]>> = {
   '11-14': [
-    'degringolade', 'grand-ressort', 'station-muette', 'gare-en-retard', 'theatre-des-ombres', 'flipper', 'echecs', 'poudre-d-escampette', 'avis-de-beau-temps', 'asteroides',
+    'degringolade', 'grand-ressort', 'nuit-des-huit-bras', 'station-muette', 'gare-en-retard', 'theatre-des-ombres', 'flipper', 'echecs', 'poudre-d-escampette', 'avis-de-beau-temps', 'asteroides',
     'cascade', 'reversi', 'dames', 'demineur', 'cube', 'moulin', 'labyrinthe', 'quatre-cases-libres',
     'solitaire', 'aligne-4', 'sudoku', 'bloc-qui-roule', 'mare', 'renard', 'les-toits-en-vue',
     // Beyond the first 24, behind "Tout voir".

@@ -7,11 +7,11 @@ import { type Print, type Printed, prints } from '../gl3d/cards/print';
 import type { Mood } from '../gl3d/moods';
 import type { Renderer3D } from '../gl3d/types';
 import type { Suit } from './cards';
-import { drawAgain } from './figures';
+import { drawAgain, type Mark } from './figures';
 import { drawBackPrint, drawBelt, drawFigure, drawFrame, drawLinen, drawPaper, drawPip, drawRank, FRAME, INDEX, indexPip, inkOf, PICTURE, type Pip, pipsOf, RANKS } from './realFaces';
 import { type LIGHTS, SALON } from './salon';
 
-const { back: NAVY, card: { paper: PAPER, side: EDGE, shaded: SHADED }, ink: { red: RED, red3d: DEEP }, mark: BRASS, table: { felt: CLOTH, line: SEAM, edge: WOOD, night: NIGHT } } = SALON;
+const { back: NAVY, card: { paper: PAPER, side: EDGE, shaded: SHADED }, ink: { red: RED, red3d: DEEP }, mark: BRASS, table: { felt: CLOTH, line: SEAM, edge: WOOD, night: NIGHT, slate: SLATE } } = SALON;
 
 /** In metres, for a card of 48 units by 70. */
 export const REAL_SHAPE: CardShape = { width: 1, length: 70 / 48, thickness: 0.022, radius: 3.6 / 48, steps: 5 };
@@ -170,6 +170,18 @@ export function drawPlace(r3: Renderer3D, suit: Suit | null, wide = 48): void {
   if (suit === null) return;
   r3.translate((wide / 2 - 24) / 48, 0, 0);
   lay(r3, sign(0, suit), 0, 1, SEAM);
+}
+
+/** Chalk or thread, on a place that says what it is for. Part of a model: it is made once. */
+export function drawPlaceMark(r3: Renderer3D, mark: Mark, slate = false): void {
+  lay(r3, printed((pen) => mark(pen, 0, 0, slate ? mix(SLATE, PAPER, 0.62) : SEAM)), 0);
+}
+/** A slab of slate let into the cloth, for a card that is kept aside. The group is that of the place. */
+export function drawSlate(r3: Renderer3D): void {
+  // The finest grain there is: that of `stone` is for a wall, too coarse so near.
+  r3.material('fur', 6);
+  r3.box(0, -0.052, 0, 1.09, 0.1, 1.55, mix(SLATE, NIGHT, 0.55), 0.03);
+  r3.box(0, -0.0505, 0, 1.05, 0.1, 1.51, SLATE, 0.02);
 }
 
 const again = kept(() => printed((pen) => drawAgain(pen, 0, 0, PAPER)));

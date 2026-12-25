@@ -9,7 +9,7 @@ import {
   BLACK, KING, ROOK, WHITE, Match, castlingRook, isCastle, moveFrom, moveTo, squareFrom, squareName,
   type CastlingRefusal, type Side,
 } from './rules';
-import { MAX_STATUS, describeCastling, describeRefusal } from './texts';
+import { MAX_STATUS, describeCastling, describeRefusal } from './sentences';
 
 const { meta } = module;
 // The touches and the pictures here are those of the 2D view; view3d.test.ts covers the other one.

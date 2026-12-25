@@ -53,6 +53,8 @@ const ROOMS = {
   workshop: ['grand-ressort'],
   /** A drowned vault by night: src/games/citadelle-engloutie/theme.test.ts measures the diver on the walls and the water behind her. */
   ruin: ['citadelle-engloutie'],
+  /** A tower in a storm, at night: src/games/nuit-des-huit-bras/storm.test.ts measures what is read on its grounds. */
+  storm: ['nuit-des-huit-bras'],
 };
 const boards = inRoom.filter(({ meta }) => ROOMS.boards.includes(meta.id));
 
