@@ -1,6 +1,6 @@
 /** Only for tests: from every place where the diver can stand, hang or swim, tries what a hand can ask, with the real rules. */
 import { copyState, type Input, type State } from '../../platform';
-import { type Dive, diverOf, isDrowned, stepDive } from './dive';
+import { type Dive, diverOf, isDrowned, stepDive, wheelNear } from './dive';
 
 export type Move = readonly (readonly [Input & { readonly use?: boolean }, number])[];
 const WAIT: Input = { x: 0 };
@@ -24,14 +24,19 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
   interface Node { readonly state: State; readonly parent: Node | null; readonly move: Move; readonly into: Node[]; open: boolean }
   // A sea that comes back for ever: the same moment of the next tide is the same place.
   const round = dive.tide?.round ? 60 * (dive.tide.ebb + dive.tide.slack + dive.tide.flood) : 0;
-  const keyOf = (state: State) => { const { x, y, act, broken, face } = diverOf(state); return [Math.round((x * 2) / coarse), Math.round((y * 2) / coarse), act, face, broken, clock ? Math.floor((round ? state.steps % round : state.steps) / (600 * coarse)) : 0, state.won, ...state.taken.map((taken, i) => (dive.level.marks[i].name === 'piece' && taken ? 1 : 0)), ...state.own.map((one) => Math.round(one / (5 * coarse)))].join(); };
+  const slot = 600 * coarse;
+  const timeOf = ({ steps }: State) => (round ? steps % round : steps);
+  /** Up to the next slot, or a place where she only waits would never be seen later than once. */
+  const patience = (state: State): Move => [[WAIT, Math.min(slot - (timeOf(state) % slot), round ? round - timeOf(state) : Infinity)]];
+  const keyOf = (state: State) => { const { x, y, act, broken, face } = diverOf(state); return [Math.round((x * 2) / coarse), Math.round((y * 2) / coarse), act, face, broken, clock ? Math.floor(timeOf(state) / slot) : 0, state.won, ...state.taken.map((taken, i) => (dive.level.marks[i].name === 'piece' && taken ? 1 : 0)), ...state.own.map((one) => Math.round(one / (5 * coarse)))].join(); };
   const queue: Node[][] = [];
   const nodes = new Map<string, Node>();
   const [reached, hurts] = [new Set<number>(), new Set<string>()];
   const add = (node: Node) => { nodes.set(keyOf(node.state), node); if (!node.state.won) (queue[node.state.steps - start] ??= []).push(node); };
   add({ state: copyState(dive.state), parent: null, move: [], into: [], open: false });
   let best: Node | null = null;
-  for (let at = 0; at < queue.length && !(clock && isDrowned(dive, { ...dive.state, steps: at })); at++) for (const node of queue[at] ?? []) for (const move of moves) {
+  for (let at = 0; at < queue.length && !(clock && isDrowned(dive, { ...dive.state, steps: at })); at++) for (const node of queue[at] ?? []) for (const move of clock ? [...moves, patience(node.state)] : moves) {
+    if (move[0][0].use && wheelNear(dive, node.state) < 0) continue;
     const state = copyState(node.state);
     const done: (readonly [Input, number])[] = [];
     const act = (input: Input & { readonly use?: boolean }) => {
