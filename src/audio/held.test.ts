@@ -106,7 +106,7 @@ it('takes no rate that is not a speed, and nothing at all without sounds that la
   bare.close();
 });
 
-it('stops with a pause and with a page that leaves, whatever is still told', async () => {
+it('stops with a pause and with a page that leaves', async () => {
   const { context, engine, play } = await setup();
   const all = () => NAMES.forEach((name) => engine.hold(name, 1));
   await play(1, all);

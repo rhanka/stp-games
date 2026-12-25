@@ -192,6 +192,8 @@ export function createMixer(context: BaseAudioContext): Mixer {
         keep(source, gain);
       },
       hold(buffer) {
+        // Nothing would tell it to stop.
+        if (closing) return { set() {}, leave() {}, over: true };
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.loop = true;

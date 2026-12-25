@@ -58,6 +58,8 @@ const NEWS = 0.04;
 /** An effect that comes back again and again gets softer, down to this part of its level, and is itself again after some seconds. */
 const TIRED = 0.35;
 const REST = 1.2;
+/** The highest rate of a sound that lasts: two octaves up. */
+const FASTEST = 4;
 /** Semitones of the notes that a game asks for. */
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 
@@ -172,7 +174,7 @@ export function createEngine<Name extends string, Id extends string, Long extend
     close: leave,
     effect,
     hold(name, level, rate = 1) {
-      if (!held) return;
+      if (!held || !Object.hasOwn(held, name)) return; // a short effect would go round for ever
       if (!asked) {
         asked = true;
         void inSlices((function* () {
@@ -190,7 +192,7 @@ export function createEngine<Name extends string, Id extends string, Long extend
       // Silence is said once: then there is no more news, and the source ends.
       if (now - one.at < NEWS || (silent && one.silent)) return;
       Object.assign(one, { at: now, silent });
-      one.voice.set(silent ? 0 : Math.min(1, level) * held[name].level, rate > 0 && rate < Infinity ? rate : 1);
+      one.voice.set(silent ? 0 : Math.min(1, level) * held[name].level, rate > 0 && rate < Infinity ? Math.min(FASTEST, rate) : 1);
     },
     setVolumes: mixer.setVolumes,
     get voices() {
