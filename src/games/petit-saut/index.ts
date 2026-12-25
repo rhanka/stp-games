@@ -131,7 +131,7 @@ function create(ctx: GameContext): GameInstance {
     if (world.hog.sun > 0) return texts.sun;
     if (isCracking(world)) return texts.cracking;
     const ahead = toldRow(world);
-    if (ahead.kind !== 'meadow' && ahead.trap && !isFlat(ahead.trap)) {
+    if (ahead.kind !== 'meadow' && ahead.trap && (!isFlat(ahead.trap) || ahead.trap.mime)) {
       const now = trapAhead(world);
       return now ? texts.trapNow[now] : words.traps[ahead.trap.kind]!;
     }
@@ -344,9 +344,9 @@ function create(ctx: GameContext): GameInstance {
       news = NEWS_TIME;
     }
     camera += ((world.flight?.row ?? world.hog.row) - camera) * (1 - Math.exp(-6 * dt));
-    // What the sleeper is about to do matters more than a way that is closed.
+    // What the sleeper is about to do, or why the beetle bars the way, matters more than a way that is closed.
     const roused = trapAhead(world);
-    if (!world.end && notice > 0 && roused !== 'stir' && roused !== 'gaze') status.value = texts.blocked;
+    if (!world.end && notice > 0 && roused !== 'stir' && roused !== 'gaze' && roused !== 'mime') status.value = texts.blocked;
     else if (world.end || landed || !world.hog.hop) status.value = describe();
     best.value = giants ? world.tally.tossed : world.best;
     mood.value = feel();

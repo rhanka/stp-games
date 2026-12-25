@@ -29,7 +29,7 @@ import type { Lane, Pace } from './rules';
  * - `naps`: a huge beast asleep over one side of three rows. Its lids tremble, then its eyes open: whoever moves on its rows is then blown back by one row, and
  *   nothing worse. `cells`: the columns under it, `hot`: how long it looks, `turned`: when it has run away from a giant.
  * - `mimes`: a yard, then a wall with one passage of two columns, where a big beetle sits. At each step aside in the yard it takes the same one the other way, at the
- *   same time: one leads it away. From the third one on, a stone on the wall stops it on one side. It never moves by itself, and hurts nobody.
+ *   same time: one leads it away. From the third one on, a stone on the wall stops it on one side. It never moves by itself, hurts nobody, and gives up after a few hops against its wall.
  * - `jets`: holes that boil, then spout. `leaps`: a fish over four columns of a river. `bridges`: two drawbridges, one up when the other is down.
  */
 export type TrapKind = 'gates' | 'pads' | 'stiles' | 'rollers' | 'slants' | 'gusts' | 'cracks' | 'waves' | 'cranes' | 'crates' | 'jets' | 'leaps' | 'naps' | 'bridges' | 'parades' | 'shades' | 'tumbles' | 'mirrors' | 'mimes' | 'gutters' | 'signs' | 'sheets' | 'cogs' | 'pendulums' | 'cuckoos';
@@ -52,7 +52,10 @@ export interface Mime {
   readonly turned: number;
   /** Column of the stone that it cannot pass, or -1. */
   readonly stone: number;
+  /** Hops that the wall has refused. At `WEARY` it yawns and goes away, and the wall sinks: whoever presses at random goes by too. */
+  readonly tired: number;
 }
+export const WEARY = 6;
 
 export interface Trap extends Rhythm {
   readonly kind: TrapKind;
@@ -157,8 +160,8 @@ export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, le
       const stone = past < 2 ? -1 : way > 0 ? column + 2 : column - 1;
       const cells = (columns: readonly number[]) => columns.map((at) => ({ column: at, at: 0 }));
       return [
-        lane({ trap: trap({ period: 24, cells: cells(COLUMN_LIST) }) }),
-        lane({ trap: trap({ period: 24, cells: cells([column, column + 1]), top: true, mime: { column, from: column, turned: -9, stone } }) }),
+        lane({ trap: trap({ period: 24, hot: 1, cells: cells(COLUMN_LIST) }) }),
+        lane({ trap: trap({ period: 24, hot: 1, cells: cells([column, column + 1]), top: true, mime: { column, from: column, turned: -9, stone, tired: 0 } }) }),
       ];
     }
     case 'pads': {

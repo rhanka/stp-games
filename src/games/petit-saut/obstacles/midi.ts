@@ -167,11 +167,17 @@ const mirrors: Obstacle = {
 
 /** Height of the wall, and seconds of a step: the same as those of the hero. */
 const [TOP, STEP] = [0.54, 0.15];
+/** Seconds of its yawn and of its way out. */
+const LEAVE = 1.6;
 /** Where the beetle is, null when there is none; how high; where it looks, from -1 to 1; the column that it has just left, or -1; and a shiver when something is refused. */
-function mimeAt({ world: { time, hog }, trap, index, still, tools: { isWall } }: Solid | Flat) {
-  const { mime, cells } = trap;
-  if (!mime || cells.length === 0) return null;
+function mimeAt({ world: { time, hog, giant }, trap, index, still, tools: { isWall } }: Solid | Flat) {
+  const { mime } = trap;
+  if (!mime) return null;
   const { column, from, turned } = mime;
+  // Tired, it yawns, then goes away for good while the wall sinks.
+  const bored = trap.cells.length > 0 ? 0 : still ? 1 : (time - turned) / LEAVE;
+  if (bored >= 1) return null;
+  if (bored > 0) return { x: column + 0.5 + (column > 3 ? 1 : -1) * 9 * Math.max(0, bored - 0.4) ** 2 * 3, lift: 0, look: 0, awake: false, left: -1, yawn: Math.min(1, bored * 4), sunk: giant ? 1 : Math.min(1, bored * 2) };
   const t = Math.min(1, (time - turned) / STEP);
   const high = (at: number) => (isWall(trap, at) || isWall(trap, at + 1) ? TOP : 0);
   const near = hog.row === index - 1;
@@ -184,6 +190,8 @@ function mimeAt({ world: { time, hog }, trap, index, still, tools: { isWall } }:
     look: hog.row < index && hog.row > index - 3 ? Math.max(-1, Math.min(1, (hog.x - x) / 2)) : 0,
     awake: near,
     left: column === from ? -1 : column > from ? from : from + 1,
+    yawn: 0,
+    sunk: 0,
   };
 }
 const SPOTS = [[-0.42, -0.2, 0.24], [0.4, -0.26, 0.2], [-0.5, 0.12, 0.17], [0.48, 0.1, 0.24]] as const;
@@ -198,8 +206,9 @@ const mimes: Obstacle = {
     if (trap.cells.length > 0) for (let column = -beyond; column < COLUMNS + beyond; column++) if (isWall(trap, column)) put(r3, wall, column, y, z);
     const at = mimeAt(row);
     if (!at) return;
+    if (at.sunk > 0) for (let column = -beyond; column < COLUMNS + beyond && at.sunk < 1; column++) if (Math.abs(column - trap.mime!.column - 0.5) > 1) put(r3, wall, column, y - TOP * at.sunk, z);
     const { stone } = trap.mime!;
-    if (stone >= 0) {
+    if (stone >= 0 && at.sunk === 0) {
       // A crystal, pointed and purple: nothing else of the desert is.
       for (let i = 0; i < 4; i++) r3.box(stone, y + TOP + 0.15 + i * 0.28, z, 0.84 - i * 0.2, 0.3, 0.52 - i * 0.11, colorOf(i % 2 ? 'p' : 'v'), 0.04);
     }
@@ -213,6 +222,7 @@ const mimes: Obstacle = {
     box('d', 0, 0.86, -0.08, 0.06, 0.05, 0.48);
     for (const [right, near, size] of SPOTS) box('t', right, Math.abs(right) > 0.45 ? 0.77 : 0.86, near, size, 0.04, size * 0.8);
     box('d', 0, 0.3, 0.38, 0.8, 0.4, 0.26, 0.1);
+    if (at.yawn > 0) box('p', 0, 0.3, 0.5, 0.36, 0.3 * at.yawn, 0.06);
     for (let side = -1; side <= 1; side += 2) {
       for (let leg = 0; leg < 2; leg++) box('o', side * (0.5 + leg * 0.26), 0.09, 0.34 - leg * 0.18, 0.2, 0.18, 0.24, 0.05);
       // Its eyes are on the top of its head: the hero, right in front of it, hides nothing of them.
@@ -229,7 +239,7 @@ const mimes: Obstacle = {
     const at = mimeAt(row);
     if (!at) return;
     const { stone } = trap.mime!;
-    if (stone >= 0) {
+    if (stone >= 0 && at.sunk === 0) {
       for (let i = 0; i < 4; i++) r.rect(screenX(stone) - 17 + i * 4, feet - 22 - i * 9, 34 - i * 8, 10, colorOf(i % 2 ? 'p' : 'v'));
     }
     const { lift, look, awake, left } = at;
@@ -245,6 +255,7 @@ const mimes: Obstacle = {
     rect('d', -1.5, -36, 3, 30);
     for (const [right, near, size] of SPOTS) rect('t', right * 50 - size * 20, -20 + near * 40 - size * 16, size * 40, size * 36, 4);
     rect('d', -19, -12, 38, 22, 8);
+    if (at.yawn > 0) rect('p', -8, 3, 16, 7 * at.yawn, 3);
     for (let side = -1; side <= 1; side += 2) {
       const high = awake ? 20 : 9;
       rect('o', side * 17 - 1.5, -12 - high, 3, high);

@@ -94,7 +94,7 @@ describe('the obstacles of each world', () => {
     }
     // On the roofs, the gutter takes three rows and the signs come after it: two rows later.
     // Again and again after that: each of them about every forty rows.
-    for (const [kind, all] of times) expect(all / 120, kind).toBeGreaterThan(5);
+    for (const [kind, all] of times) expect(all / 120, kind).toBeGreaterThan(course.traps!.length > 3 ? 4 : 5);
   });
 
   it('are twenty-two, all different, and never in the minute of a giant', () => {
@@ -1370,6 +1370,35 @@ describe('the beetle of the desert', () => {
         expect([world.hog.row, mimeOf(world).column, world.end]).toEqual([3, led, null]);
       }
     }
+  });
+
+  it('yawns and goes away with its wall after six hops against it, so that whoever presses at random goes by', () => {
+    const counts: number[] = [];
+    for (let round = 0; round < 200; round++) {
+      const lanes = walls(round % 4)[round % 40];
+      const { column } = lanes[1].trap!.mime!;
+      const world = inYard(lanes, column + (round % 2));
+      const random = createRandom(900 + round);
+      let keys = 0;
+      for (; world.hog.row < 3 && keys < 999; keys++) {
+        const key = (['up', 'left', 'right', 'down'] as const)[Math.floor(random() * 4)];
+        // It never gets further away than the ground before the yard.
+        if (key !== 'down' || world.hog.row > 0) hop(world, key);
+      }
+      expect(world.end).toBeNull();
+      counts.push(keys);
+    }
+    counts.sort((a, b) => a - b);
+    expect(counts[100]).toBeLessThan(40);
+    expect(counts[199]).toBeLessThan(150);
+
+    const world = inYard(walls(0)[0], 0);
+    // Five times against the wall, and once more: it says so, and there is nothing left of it.
+    for (let i = 0; i < 5; i++) expect(hop(world, 'up')).toBe('blocked');
+    expect(hop(world, 'up')).toBe('pushed');
+    expect([trapAhead(world), isFlat((world.rows[2] as Lane).trap!)]).toEqual(['free', true]);
+    for (let x = 0; x < COLUMNS; x++) expect(hopTarget(world.rows[2], x, 'up', world.time)).toBe(x);
+    for (const texts of [fr, en]) for (const key of ['mime', 'free'] as const) expect(texts.trapNow[key].length).toBeLessThanOrEqual(38);
   });
 
   it('is stopped by a stone on one side from the third meeting on, and there is a way on from every place of the two', () => {

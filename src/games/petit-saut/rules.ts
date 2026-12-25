@@ -20,7 +20,7 @@
 import { randomInt } from '../../core/random';
 import { isActing, omenOf, sinceStart } from '../../core/rhythm';
 import { type Chapter, climbAt, createOutline, hasteAt, type Idea, isAbout, levelAt, nextChapter, type Outline } from './chapters';
-import { flowOf, isFlat, isMimed, isSliding, isThick, isWalled, makeTrap, type Mime, mimed, OFF, SHOVE, type Trap, type TrapKind } from './traps';
+import { flowOf, isFlat, isMimed, isSliding, isThick, isWalled, makeTrap, type Mime, mimed, OFF, SHOVE, type Trap, type TrapKind, WEARY } from './traps';
 
 export const COLUMNS = 9;
 const LAST = COLUMNS - 1;
@@ -451,7 +451,7 @@ export function toldRow({ hog, rows }: World): Row {
 }
 
 /** What the obstacle of that row does right in front of the hero: it acts or is about to, a gate is open, a shadow goes by, the ice is thick or gone, or nothing to say. */
-export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | 'crate' | 'raft' | 'deep' | 'aside' | 'shade' | 'lit' | 'thick' | 'gone' | 'stir' | 'gaze' | 'watch' | 'mime' | null {
+export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | 'crate' | 'raft' | 'deep' | 'aside' | 'shade' | 'lit' | 'thick' | 'gone' | 'stir' | 'gaze' | 'watch' | 'mime' | 'free' | null {
   const { hog, time } = world;
   const row = toldRow(world);
   if (row.kind === 'meadow' || !row.trap) return null;
@@ -468,7 +468,7 @@ export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | '
     // From the quay, nothing can be pushed any more: open water, and a crate floats somewhere else, or not yet.
     return !trap.top ? null : trap.cells.length > 0 ? 'aside' : 'deep';
   }
-  if (trap.kind === 'mimes') return isMimed(trap, x) ? 'mime' : null;
+  if (trap.kind === 'mimes') return isFlat(trap) ? 'free' : isMimed(trap, x) ? 'mime' : null;
   if (trap.kind === 'naps') return isWatched(row, time) ? (row === world.rows[hog.row] ? 'gaze' : 'watch') : sleeperOf(row) && omenOf(trap, trap.cells[0].at, time) > 0 ? 'stir' : null;
   if (trap.kind === 'cracks') {
     const block = logAt(row, x, time);
@@ -1090,6 +1090,14 @@ export function requestHop(world: World, direction: Direction): HopResult {
       hog.behind = Math.round(hog.x);
       return 'queued';
     }
+    const mime = direction === 'up' && mimeOf(to);
+    if (mime) {
+      const [tired, wall] = [mime.tired + 1, to as Lane];
+      world.rows[toRow] = led(tired < WEARY ? wall : { ...wall, trap: { ...wall.trap!, cells: [] } }, { ...mime, tired, turned: tired < WEARY ? mime.turned : world.time });
+      if (tired < WEARY) return 'blocked';
+      world.tally.pushes++;
+      return 'pushed';
+    }
     if (toRow !== hog.row && to.kind !== 'meadow' && isAcross(to.trap, Math.round(hog.x))) {
       if (to.trap!.kind === 'crates') shove(world, toRow, Math.round(hog.x));
       else turn(world, toRow, hog.x);
@@ -1173,7 +1181,7 @@ function clear(world: World, reach: number, whole: boolean): number {
       const { trap } = row;
       if (!whole || trap.cells.length === 0) continue;
       for (let column = 0; column < COLUMNS; column++) if (isWall(trap, column)) toss(world, 'block', index, column, 3, null);
-      row.trap = { ...trap, cells: [] };
+      row.trap = { ...trap, cells: [], mime: trap.mime && { ...trap.mime, turned: time } };
     } else if (row.kind === 'path') {
       let hits = 0;
       for (let i = 0; i < row.items.length; i++) {
