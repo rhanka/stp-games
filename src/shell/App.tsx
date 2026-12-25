@@ -25,7 +25,7 @@ import { GameEntry } from './loading/GameEntry';
 import { KeptGames } from './loading/KeptGames';
 import { Reload } from './loading/Progress';
 import { texts as loadingTexts } from './loading/texts';
-import { loadParents, parents } from './loadRest';
+import { loadParents, parents, stop } from './loadRest';
 import { texts as pageTexts } from './pageTexts';
 import { catalogueHref, gameHref, parentsHref, route, searchHref } from './router';
 import { texts as startTexts } from './startTexts';
@@ -159,6 +159,12 @@ function Parents({ games }: Pick<AppProps, 'games'>) {
   return <Awaited load={loadParents}><Back /></Awaited>;
 }
 
+/** Play between two devices closes, or opens again. No page leads here, and no game is needed. */
+function Stop() {
+  const page = stop![0].value;
+  return page ? <page.StopPage /> : <Awaited load={stop![1]}><Back /></Awaited>;
+}
+
 const Back = () => <p><a class="back" href={catalogueHref}>{startTexts.back}</a></p>;
 
 export function App({ games, outline = null, version }: AppProps) {
@@ -166,6 +172,7 @@ export function App({ games, outline = null, version }: AppProps) {
   /** A draft opens by its address only. */
   const listed = games.filter(({ meta }) => !meta.draft);
   if (current.page === 'catalogue') return <Catalogue games={listed} outline={outline} version={version} />;
+  if (stop && current.page === 'stop') return <Stop />;
   const card = current.page === 'game' ? games.find((game) => game.meta.id === current.id) : undefined;
   // Every other page needs all the cards, except that of a game whose card is here.
   if (outline && !card) return <Awaited load={loadCards}><Back /></Awaited>;

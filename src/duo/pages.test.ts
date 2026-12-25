@@ -218,20 +218,21 @@ it('keeps the round of a page that goes without a word of its player: only a but
 });
 
 describe('when nobody can play with a friend', () => {
-  const playing = () => all('button', one('li'))[0] as unknown as HTMLButtonElement;
+  const playing = () => all('button', one('li'))[0];
+  const isOff = () => playing().getAttribute('disabled') === 'true';
 
   it.each(['closed', 'away'] as const)('says it above the friends, who stay, and plays again as soon as it can (%s)', async (why) => {
     const { tell, onAlone } = await open();
-    expect(playing().disabled).not.toBe(true);
+    expect(isOff()).not.toBe(true);
     tell(undefined, why);
     await settle();
     expect(text()).toContain(texts.shut[why]);
-    expect([text().includes('Panda vert'), text().includes(texts.none), text().includes(texts.noAccount), playing().disabled]).toEqual([true, false, false, true]);
+    expect([text().includes('Panda vert'), text().includes(texts.none), text().includes(texts.noAccount), isOff()]).toEqual([true, false, false, true]);
     click(one('button', texts.alone));
     expect(onAlone).toHaveBeenCalledOnce();
     tell([PANDA], null);
     await settle();
-    expect([text().includes(texts.shut[why]), playing().disabled]).toEqual([false, false]);
+    expect([text().includes(texts.shut[why]), isOff()]).toEqual([false, false]);
   });
 
   it('says it in the place of a refusal', async () => {
@@ -300,7 +301,7 @@ describe('when nobody can play with a friend', () => {
       response.headers.set('x-play', 'closed');
       return response;
     });
-    expect([text().includes(texts.shut.closed), text().includes('Panda vert'), playing().disabled]).toEqual([true, true, true]);
+    expect([text().includes(texts.shut.closed), text().includes('Panda vert'), isOff()]).toEqual([true, true, true]);
   });
 
   it.each([true, false])('says it over the end of a round, and « La partie est terminée. » only once the service has said so (the round goes on: %s)', async (goesOn) => {

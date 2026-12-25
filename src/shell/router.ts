@@ -1,11 +1,13 @@
 import { signal } from '@preact/signals';
+import { stopPage } from '../duo/stop';
 import { settle } from './settle';
 
-export type Route = { page: 'catalogue' } | { page: 'search' } | { page: 'parents' } | { page: 'game'; id: string };
+export type Route = { page: 'catalogue' } | { page: 'search' } | { page: 'parents' } | { page: 'stop' } | { page: 'game'; id: string };
 
 /** Hash routes work on any static host: `#/`, `#/recherche`, `#/parents` and `#/jeu/<id>`. */
 export function parseRoute(hash: string): Route {
   if (/^#\/parents\/?$/.test(hash)) return { page: 'parents' };
+  if (stopPage && /^#\/arret\/?$/.test(hash)) return { page: 'stop' };
   if (/^#\/recherche\/?$/.test(hash)) return { page: 'search' };
   const match = /^#\/jeu\/([a-z0-9-]+)\/?$/.exec(hash);
   return match ? { page: 'game', id: match[1] } : { page: 'catalogue' };

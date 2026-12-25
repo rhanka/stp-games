@@ -96,3 +96,63 @@
 #duo-news {
   min-height: 1.5em;
 }
+
+.g-duo-page h2 {
+  margin: .5rem 0 0;
+  font: 700 1.0625rem/1.5rem var(--st-semantic-game-font-label);
+}
+
+.g-duo-state {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+}
+
+/* The whole number at one press, to be copied. */
+.g-duo-number {
+  font: 700 1.125rem/1.75rem ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
+}
+
+.g-duo-number span {
+  display: inline-block;
+  margin-right: .75rem;
+}
+
+.g-duo-acts {
+  display: grid;
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* What stops the rounds of everybody: a cross and its words besides the colour. */
+.g-chip.g-duo-danger {
+  background: var(--st-semantic-feedback-error);
+  color: var(--st-semantic-surface-default);
+}
+
+/* It takes the place of the button that was pressed, as high as that one: a second press of the same finger falls on words. */
+.g-duo-sure {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 700;
+}
+
+.g-duo-sure:focus {
+  outline: none;
+}
+
+.g-duo-two {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.g-duo-note {
+  font-size: .875rem;
+  line-height: 1.25rem;
+}

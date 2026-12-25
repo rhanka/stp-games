@@ -13,6 +13,7 @@ const provided: Plugin = {
   name: 'stp-games:families',
   enforce: 'pre',
   resolveId(id, importer) {
+    if (id.endsWith('/duo/stop')) return join(root, 'src/duo/trial/stop.ts');
     if (id.endsWith('/duo/open')) return join(root, 'src/duo/trial/open.ts');
     return id === './pages' && importer?.endsWith('/duo/trial/open.ts') ? join(import.meta.dirname, 'pages.ts') : null;
   },

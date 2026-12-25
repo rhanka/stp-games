@@ -3,6 +3,7 @@
 import { expect, it } from 'vitest';
 import page from '../../index.html?raw';
 import { together } from './open';
+import { stopPage } from './stop';
 
 const sources = import.meta.glob<string>(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.d.ts'], { query: '?raw', import: 'default', eager: true });
 const ROOMS = /\/core\/net\/|\/src\/duo\/|\/online\//;
@@ -32,8 +33,8 @@ it('has no provider: neither the site nor any game reaches more than the empty w
   const site = reached(['/src/start.ts', '/src/main.tsx', ...games]);
   expect(site.size).toBeGreaterThan(100);
   expect(site).toContain('/src/games/aligne-4/rules.ts');
-  expect([...site].filter((path) => ROOMS.test(path))).toEqual(['/src/duo/open.ts']);
-  expect(together).toBeNull();
+  expect([...site].filter((path) => ROOMS.test(path)).sort()).toEqual(['/src/duo/open.ts', '/src/duo/stop.ts']);
+  expect([together, stopPage]).toEqual([null, null]);
   // The same search does find the rooms from their own entry.
   expect([...reached(['/src/games/aligne-4/online/index.ts'])].filter((path) => ROOMS.test(path)).length).toBeGreaterThan(3);
 });
