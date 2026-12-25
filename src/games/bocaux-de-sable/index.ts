@@ -3,6 +3,7 @@ import type { GameContext, GameInstance, GameModule, Outcome } from '../../core/
 import { SceneRenderer } from '../../gl3d/renderer';
 import { BUTTONS, inside, layoutOf, mapOf, PER_CHAPTER, upright, VIEW, WIDE } from '../../tiles/layout';
 import { texts as shared } from '../../tiles/texts';
+import beach from './beach';
 import { box } from './box';
 import { hud, map } from './hud';
 import { duration, type Flight, flowTime, plan } from './layout';
@@ -22,7 +23,7 @@ const flags = (value: string) => value.replace(/[^01]/gu, '0').slice(0, total).p
 function create(ctx: GameContext): GameInstance {
   const prepared = ctx.prepared ?? '';
   const teaching = ['teach', 'teachPour', 'teachUndo'].includes(prepared);
-  const levels = teaching ? [lesson] : (ctx.part as string[] | undefined) ?? ['aaab/bbac/cccb//'];
+  const levels = teaching ? [lesson] : (ctx.part as string[] | undefined) ?? beach;
   const part = Math.max(0, parts.indexOf(ctx.options.chapitre));
   const offset = part * PER_CHAPTER;
   const progress = signal(ctx.progress ?? '');
@@ -325,7 +326,7 @@ const game: GameModule = {
     id: 'bocaux-de-sable', title: texts.title, summary: texts.summary, learning: texts.learning, rules: texts.rules,
     players: 1, hands: 'one', energy: 'calm', categories: ['pousser'], educational: true,
     view: VIEW, wide: WIDE, around: true,
-    parts: { option: 'chapitre', first: parts[0] },
+    parts: { option: 'chapitre', only: parts.slice(1) },
     options: [
       { id: 'chapitre', label: texts.part, default: parts[0], choices: parts.map((value, i) => ({ value, label: texts.names[i] })) },
       { id: 'vue', label: shared.view, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },

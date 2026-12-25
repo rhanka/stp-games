@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { boundaries, capacity, HINT_LIMIT, key, moves, pour, quantity, read, solve, visible, won } from './rules';
-import beach from './parts/plage';
+import beach from './beach';
 import tall from './parts/hauts';
 import neck from './parts/cols';
 import hidden from './parts/secrets';

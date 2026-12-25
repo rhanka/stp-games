@@ -5,7 +5,7 @@ import { toldBy, TWO_LINES } from '../../shell/message';
 import { type Box, upright } from '../../tiles/layout';
 import module from './index';
 import { plan } from './layout';
-import beach from './parts/plage';
+import beach from './beach';
 import { texts } from './texts';
 
 const open = (vue = '3d', extra: Partial<GameContext> = {}) =>

@@ -10,7 +10,7 @@ import { inside, layoutOf, upright, VIEW, WIDE } from '../../tiles/layout';
 import module from './index';
 import { plan, poses } from './layout';
 import dunes from './parts/dunes';
-import beach from './parts/plage';
+import beach from './beach';
 import { texts } from './texts';
 import { read, solve } from './rules';
 import { mark, pattern, sand } from './sand';
