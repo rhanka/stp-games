@@ -6,6 +6,7 @@ import { UPRIGHT, VIEW } from '../../grids/layout';
 import game from './index';
 import jet from './parts/jet';
 import { read } from './rules';
+import { texts } from './texts';
 import { solve } from './solve';
 
 const module = withParts(game, () => jet);
@@ -32,6 +33,26 @@ it('counts quick taps once each, takes them back after resume and restarts the g
   expect(state(resumed).state[0]).toBe('1');
   expect(state(resumed).count).toBe(0);
   expect(open('2d', '{"level":5}').saves!.value).toBe('');
+});
+
+it('keeps the first finger within its tile and cancels a slide off it', () => {
+  const g = open('2d');
+  const point = (phase: 'down' | 'move' | 'up', x: number, finger: 0 | 1 = 0) =>
+    g.input({ type: 'pointer', phase, x, y: 60, finger });
+  point('down', 60);
+  expect(g.view!.keepTouch!()).toBe(true);
+  point('down', 280, 1);
+  point('move', 83);
+  point('up', 280, 1);
+  point('up', 83);
+  point('down', 60);
+  point('move', 180);
+  point('up', 60);
+  expect(state(g).count).toBe(1);
+  press(g, 'right');
+  point('move', 50);
+  press(g, 'primary');
+  expect(g.status.value).toContain(texts.fixed);
 });
 
 it('gives the finger and keyboard the same turns in either view', () => {

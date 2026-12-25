@@ -88,7 +88,7 @@ export function create(ctx: GameContext): GameInstance {
   let path: Stone[] | null = null;
   let focus = 0;
   let pressed = -1;
-  let startX = 0, startY = 0;
+  let finger = -1;
 
   function say(text: string, shown = false) {
     written.value = shown || layout.wide;
@@ -108,7 +108,7 @@ export function create(ctx: GameContext): GameInstance {
     saves.value = JSON.stringify(data);
   }
   function cancel() {
-    pressed = -1;
+    pressed = finger = -1;
     water.cursor = keys && buttons < 0 && !path && !water.hint && water.finish < 0 ? cursor : -1;
   }
   function close() {
@@ -141,7 +141,7 @@ export function create(ctx: GameContext): GameInstance {
         water.knock = at;
         water.shake = 0.23;
         ctx.sound?.('thud');
-        say(keys ? describe(at) : texts.fixed, keys);
+        say(keys ? `${texts.fixed} ${describe(at)}` : texts.fixed, keys);
         ctx.did?.('fixed');
       }
       return;
@@ -252,8 +252,9 @@ export function create(ctx: GameContext): GameInstance {
       else say(focus ? shared.close : shared.doIt, true);
     } else if (buttons >= 0) {
       if (primary) return act(buttons);
-      if (secondary || dy < 0) return close();
-      buttons = Math.max(0, Math.min(3, buttons + dx + dy));
+      if (secondary || (buttons === 3 && dy < 0)) return close();
+      if (buttons === 3) buttons = dx > 0 ? 1 : 0;
+      else buttons = dy < 0 ? 3 : Math.max(0, Math.min(2, buttons + dx));
       say([shared.undo, shared.hint, shared.path, texts.restart][buttons], true);
     } else {
       if (primary || secondary) return spin(cursor, secondary ? -1 : 1);
@@ -262,9 +263,9 @@ export function create(ctx: GameContext): GameInstance {
       const col = cursor % columns + step.columns;
       const row = Math.floor(cursor / columns) + step.rows;
       if (col >= 0 && col < columns && row >= 0 && row < rows) cursor = row * columns + col;
-      else if (dy > 0) buttons = 0;
+      else if (dy > 0) buttons = 3;
       cancel();
-      say(buttons < 0 ? describe(cursor) : shared.undo, true);
+      say(buttons < 0 ? describe(cursor) : texts.restart, true);
     }
   }
 
@@ -294,6 +295,7 @@ export function create(ctx: GameContext): GameInstance {
   return {
     status, written, score: signal(null), outcome, progress, saves, chapter,
     view: {
+      keepTouch: () => pressed >= 0,
       shown: computed(() => scene.value.camera.shown.value),
       moved: computed(() => scene.value.camera.moved.value),
       turn(event) { cancel(); eye().turn(event); },
@@ -310,28 +312,29 @@ export function create(ctx: GameContext): GameInstance {
       return target.y === UPRIGHT.buttons[1].y ? layout.buttons[1] : scene.peek().seenRect(target);
     },
     input(event) {
-      if (disposed || outcome.peek() || water.finish >= 0) return;
+      if (disposed || outcome.peek()) return;
+      if (event.type === 'pointer' && finger >= 0 && (event.phase === 'down' || (event.finger ?? 0) !== finger)) return;
+      if (eye().input(event, (x, y) => !path && !water.hint && hit(x, y) < 0)) return cancel();
+      if (water.finish >= 0) return;
       if (event.type === 'action' && event.phase === 'down') {
         keys = true;
         cancel();
         key(event.action);
       }
       if (event.type !== 'pointer') return;
-      keys = false;
-      if (eye().input(event, (x, y) => !path && !water.hint && hit(x, y) < 0)) return cancel();
       const { phase, x, y } = event;
       if (phase === 'down') {
+        keys = false;
         buttons = -1;
         cancel();
-        startX = x;
-        startY = y;
+        finger = event.finger ?? 0;
         pressed = hit(x, y);
         if (!path && !water.hint && pressed >= 4) water.cursor = pressed - 4;
-      } else if (phase === 'cancel' || Math.hypot(x - startX, y - startY) > 18) cancel();
+      } else if (phase === 'cancel' || hit(x, y) !== pressed) cancel();
       else if (phase === 'up') {
         const index = pressed;
         cancel();
-        if (index >= 0 && hit(x, y) === index) act(index);
+        if (index >= 0) act(index);
       }
     },
     update(dt) {
