@@ -179,6 +179,13 @@ speed, whole from 24 units per second; a bumper strikes back, so it is never sof
 without what a push of the table has given. A ball that trembles in one place is heard three times, then
 no more until it has moved.
 
+**What is behind stays behind.** Three rules hold on every table. `testing/order.test.ts` holds the first against what is drawn, on every rail, at the first step of the story. It reads the second and the third in the shaders that are sent; `testing/over.test.ts` also follows the lights around the ball under what lies over it. How the last two look is seen in a browser only.
+- The shadow of the ball lies on the first thing under it (`drawShadow`). Planks, a hull and glass keep it, but for the end of a glass, where it fades from `GLASS_END` to 0.2 lower. `open` of a scene names the rails of open wire: under them the small one, where the ball touches, comes on the floor from 0.5 down. The larger one, along the light, comes only within 0.25 of the floor and grows as the ball comes down: higher up it would fall through a wall, the frame or a wagon. On planks, in glass and on a ride it stays away over 0.08, and has the 0.25 of the others only in the last 0.3 of the way. So a ball that leaves its rail keeps the size of its shadow. The shadow comes down to the floor at that moment, because the ball does: without a rail it has no height in the rules, a bumper pushes it along the floor and not up, and the picture shows its fall in one step (0.4 at the end of the train, less elsewhere).
+- A light comes at most `CLEAR` = 0.5 in front of its source, to clear its own lamp: what stands further in front hides it. Over the table it fades before the floor cuts it. Out in the sky it has the depth of an upright sheet, else the sky cuts the upper half of a sunset. The edge of a thing in front of a light is as sharp as the thing.
+- The still picture of the levels `medium` and `low` goes back a little in depth, so that what lies on the floor stays seen. At the edge of a thing it goes back by the slope of that thing alone, and not at all for a rod: else the ball came out before a rod that is in front of it. It costs no triangle and no call, and four readings of the depth where the picture has an edge.
+
+The last two are pieces of shader in `order3d.ts`, for this game alone.
+
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.
 

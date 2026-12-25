@@ -9,7 +9,7 @@ import { ARC, compile, DISC, distance, GATE, SEG, type Solid } from './physics';
 import { createRound } from './rules';
 import { TABLE_NAMES, TABLES, type TableName } from './tables';
 import { apart, drawn, DRAWN, loose, onFloor, openScene } from './testing/space';
-import { solidView } from './testing/parts';
+import { PARTS, solidView } from './testing/parts';
 import { tell } from './testing/story';
 
 const open = (name: TableName = 'treasure-island', seed = 3) => {
@@ -35,6 +35,14 @@ const shownAt = (r: RecordingRenderer3D) => {
     return [(c[0] / c[3] + 1) * 180, (1 - c[1] / c[3]) * 296];
   };
 };
+
+it.each(TABLE_NAMES.filter((name) => PARTS[TABLES[name].id]))('has a scene that names every part it must draw: nothing else draws them: %s', (name) => {
+  const world = compile(TABLES[name], 'classic');
+  const named = PARTS[TABLES[name].id].scene(world).parts;
+  const needed = world.parts.filter(({ kind, def }) => kind !== 'sling' && kind !== 'lane' && kind !== 'wall' && !def.floor).map(({ id }) => id);
+  expect(needed.length).toBeGreaterThan(5);
+  expect(needed.filter((id) => !named.includes(id))).toEqual([]);
+});
 
 describe('the camera', () => {
   it('gives the far end two thirds of the near one, and shows the whole table with the top of the ship', () => {

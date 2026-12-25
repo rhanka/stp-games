@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { BACKDROP_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment } from '../../gl3d/shaders';
 import { FRAGMENT } from '../catalogue/solidShaders';
-import { AMONG_CODE, leanShaders, shortened, withoutNotes } from './shaders';
+import { AMONG_CODE, leanShaders, PIECES, shortened, withoutNotes } from './shaders';
 
 /** The code without its comments, read sign by sign: another way than the one of the build, which it checks. */
 function bare(code: string): string {
@@ -71,9 +71,21 @@ it('leaves no comment in any shader of the site', () => {
   const WHOLE = /`#version[^`]*`/g;
   const holders = Object.keys(files).filter((file) => files[file].includes('`#version') || files[file].includes('gl_Position'));
   expect(holders.filter((file) => AMONG_CODE.test(file))).toHaveLength(3);
-  expect(holders.filter((file) => !AMONG_CODE.test(file)).sort()).toEqual(['/src/gl3d/shaders.ts', '/src/shell/catalogue/solidShaders.ts']);
+  expect(holders.filter((file) => PIECES.test(file))).toHaveLength(1);
+  expect(holders.filter((file) => !AMONG_CODE.test(file) && !PIECES.test(file)).sort()).toEqual(['/src/gl3d/shaders.ts', '/src/shell/catalogue/solidShaders.ts']);
   const transform = leanShaders().transform as (code: string, id: string) => { code: string } | null;
   for (const file of holders) {
+    if (PIECES.test(file)) {
+      const [before, after] = [files[file], transform(files[file], file)!.code].map((code) => code.match(/`[^`]*`/g)!);
+      expect(after.filter((text) => /\bgl_|\beyePoint\b/.test(text)).length, file).toBeGreaterThan(2);
+      expect(after, file).toHaveLength(before.length);
+      after.forEach((text, i) => {
+        expect(text, file).not.toMatch(/\/\/|\/\*|^[ \t]| [*/=<>?:,;{}()|&!]|[*/=<>?:,;{}()|&!] /m);
+        // Only spaces and comments have gone.
+        expect(text.replace(/\s/g, ''), file).toBe(bare(before[i]).replace(/\s/g, ''));
+      });
+      continue;
+    }
     // A shader that starts in another way would keep its comments.
     if (AMONG_CODE.test(file)) for (const [text] of bare(files[file]).matchAll(/`[^`]*`/g)) if (/\bgl_|\bvoid main\b/.test(text)) expect(text, file).toMatch(/^`#version/);
     const texts = transform(files[file], file)!.code.match(WHOLE)!;
