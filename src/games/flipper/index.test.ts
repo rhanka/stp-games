@@ -75,7 +75,7 @@ it('gives the same round twice for the same seed and the same gestures', () => {
   expect(b.game.outcome.value).toEqual(a.game.outcome.value);
 });
 
-it('tells the whole story at the easy level, and says it once', () => {
+it('tells the whole story at the easy level, plays the final, and says it once', () => {
   // Both flippers together, as a small child plays: 40 rounds out of 40 were told so.
   const { game, seen } = playToTheEnd({ niveau: 'facile', doigts: 'ensemble' }, byFinger, 5);
   expect(game.outcome.value).toEqual({ result: 'won', score: game.score.value, message: 'L’histoire est racontée ! Ben Gunn avait mis le trésor à l’abri. Il est à toi !' });
@@ -87,6 +87,7 @@ it('tells the whole story at the easy level, and says it once', () => {
   for (const sentence of [
     'Le coffre du marin : 1 sur 3 |', 'Le départ : 0 sur 1 | Une carte ! Elle montre une île et une croix rouge.', 'Le départ : 0 sur 1 | Monte par la passerelle',
     'Le fortin : 1 sur 4 |', 'La croix rouge : 1 sur 2 | Le trou est vide ! Cherche dans la grotte.',
+    'Le partage du trésor | Ben Gunn avait mis le trésor à l’abri. Il est à toi !',
   ]) expect(text).toContain(sentence);
 });
 
@@ -594,6 +595,12 @@ describe('the gains, multiplier bar and blue arrows', () => {
     round.told = true;
     arrowState(world, round, out);
     expect(out.size).toBe(0);
+    round.loose = true;
+    arrowState(world, round, out);
+    expect(out.get(round.treasure!)).toBe('treasure');
+    round.over = true;
+    arrowState(world, round, out);
+    expect(out.size).toBe(0);
   });
 
   it('does not light a swapped mouth blue when its partner is the last chain shot', () => {
@@ -637,5 +644,41 @@ describe('the gains, multiplier bar and blue arrows', () => {
         && c.args[2] > UNIT * 1.5,
     );
     expect(rings).toHaveLength(1);
+  });
+
+  it('shows the final sentence, the fallback, and counts the 30 s final on the chain bar without allocating', () => {
+    const names = {
+      'treasure-island': 'Le partage du trésor',
+      'twenty-thousand-leagues': 'Retour à l’air libre',
+      'eighty-days': 'Le jour gagné',
+      odyssey: 'Le festin d’Ithaque',
+      'norse-myths': 'La fête des neuf mondes',
+      'jungle-book': 'Le grand final',
+    } as const;
+    for (const [table, expected] of Object.entries(names)) {
+      const show = createShow(createRound(compile(TABLES[table as keyof typeof TABLES]), 2));
+      expect(show.final, table).toBe(expected);
+    }
+    const round = createRound(compile(TABLES['treasure-island']), 2);
+    const show = createShow(round);
+    round.told = true;
+    round.loose = true;
+    round.chain = 3;
+    round.window = 2;
+    round.final = 15;
+    round.double = 15;
+    const draw = (reducedMotion: boolean) => {
+      const r = createRecordingRenderer({ ...meta.view, reducedMotion });
+      show.flat(r, flatAt);
+      return {
+        label: r.calls.find((c) => c.method === 'text')?.args[0] as string,
+        barW: r.calls.filter((c) => c.method === 'rect').at(-1)?.args[2] as number,
+      };
+    };
+    expect(draw(false)).toEqual({ label: '×6', barW: 18 });
+    round.final = 16;
+    expect(draw(true)).toEqual({ label: '×6', barW: 27 });
+    const r = createRecordingRenderer(meta.view);
+    expect(freshObjects(r, (renderer) => show.flat(renderer, flatAt))).toEqual([]);
   });
 });
