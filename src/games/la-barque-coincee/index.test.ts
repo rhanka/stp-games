@@ -60,6 +60,13 @@ it('deals the first daily harbour on day zero and can finish it by hints', () =>
 });
 
 for (const vue of ['2d', '3d']) {
+  it(vue + ' names the whole sailboat under the keyboard cursor', () => {
+    const { g } = round(vue);
+    press(g, 'left');
+    press(g, 'left');
+    expect(g.status.value).toContain('barque à voile, gauche ou droite');
+  });
+
   it(vue + ' counts two slides to the gate and keeps a longer solution a win', () => {
     for (const extra of [false,true]) {
       const { g, drag, count } = round(vue);
