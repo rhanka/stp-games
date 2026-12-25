@@ -126,7 +126,7 @@ interface Style {
   mark(r3: Renderer3D, target: boolean, strong: boolean): void;
 }
 /** Other cards on another table, for the same places: a file of `parts/`. It draws the places too, and they have no stand. */
-export interface Skin extends Style, Setting {
+export interface Skin extends Style, Omit<Setting, 'over'> {
   /** On the table, under a card. */
   under(r3: Renderer3D, pose: Readonly<CardPose>): void;
 }
@@ -532,9 +532,10 @@ export function createView3D(table: Table, skin?: Skin): View3D {
     },
     drawOver(r) {
       const scene = table.scene();
-      if (setting.over && camera.ink < 1) {
+      const { over } = table.setting;
+      if (over && camera.ink < 1) {
         r.opacity(1 - camera.ink);
-        setting.over(r, (x, y) => shownAt(createPose({ x: worldX(x - CARD.width / 2), y: 0.02, z: worldZ(y - CARD.height / 2) })), scene);
+        over(r, (x, y) => shownAt(createPose({ x: worldX(x - CARD.width / 2), y: 0.02, z: worldZ(y - CARD.height / 2) })), scene);
         r.opacity(1);
       }
       const { piles, again } = scene.state;
