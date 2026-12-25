@@ -22,37 +22,43 @@ const RIDES = [
   { name: 'the last tower, from the foot of the flight', flies: true, far: 66, tower: 86, wide: 11 },
 ] as const;
 it.each(RIDES)('sets down on $name whoever stays on the train without a move, on every wagon and at every place of it', ({ flies, far, tower, wide }) => {
-  const lost: string[] = [];
+  const [lost, missed]: [string[], string[]] = [[], []];
   const wagons = wagonsOf(flies);
+  const numbers = wagons.map(({ i }) => i);
   expect(wagons.length).toBeGreaterThan(2);
   for (const { i, one } of wagons) {
     const start = createToy(level, 'normal', 1);
     const box = [0, 0, 0, 0, 0];
     do { start.steps++; placeMover(one, start.steps, box); } while (box[1] < 0 || box[0] - one.x < far || box[0] - one.x > far + 1);
-    let held = 0;
-    // From one end to the other and a little beyond, wherever it stands on the wagon after a step.
-    for (let place = -0.3; place < one.w + 0.31; place += 0.1) {
+    const next = [0, 0, 0, 0, 0];
+    placeMover(one, start.steps + 1, next);
+    // Every tenth of a tile, from one end to the other and a little beyond.
+    for (let tenth = -3; tenth <= one.w * 10 + 3; tenth++) {
+      const place = tenth / 10;
       const state = createToy(level, 'normal', 1);
       state.steps = start.steps;
       placeHero(state, box[0] + place, box[1] + one.h);
+      // On board: its feet touch the wagon once it has moved. Else, at the very end behind, it has gone from under them before they were on it.
+      const [reach, gone] = [state.hero.w / 2 - 0.001, next[0] - box[0]];
+      if (place + reach <= gone || place - reach >= one.w + gone) continue;
       wait(state);
-      if (state.hero.rider !== i) continue;
-      held++;
+      // Between two wagons the feet touch both, and either may carry.
+      if (!numbers.includes(state.hero.rider)) missed.push(`wagon ${i}, ${place}`);
       ride(state);
       const [from, { x, y, ground, rider }] = [Math.floor(one.x) + tower, state.hero];
-      if (state.falls || state.down || !ground || rider >= 0 || x < from || x >= from + wide || y !== topAt(Math.floor(x))) lost.push(`wagon ${i}, ${place.toFixed(1)}: ${(x - from).toFixed(2)}, ${y.toFixed(2)}`);
+      if (state.falls || state.down || !ground || rider >= 0 || x < from || x >= from + wide || y !== topAt(Math.floor(x))) lost.push(`wagon ${i}, ${place}: ${(x - from).toFixed(2)}, ${y.toFixed(2)}`);
     }
-    // The whole wagon, and an edge of the feet at each end.
-    expect(held, `wagon ${i}`).toBeGreaterThan(one.w / 0.1 + 3);
   }
   expect(lost).toEqual([]);
+  expect(missed).toEqual([]);
 }, 60_000);
 
 it('sets down on the second tower whoever waits on the first one and does nothing', () => {
   const { one } = wagonsOf(true)[0];
   const [first, edge, tower, wide, lost] = [Math.floor(one.x), 4, 26, 8, [] as string[]];
   let taken = 0;
-  for (let place = edge - 4; place < edge + 0.3; place += 0.1) for (let moment = 0; moment < 360; moment += 60) {
+  for (let tenth = 0; tenth <= edge * 10 + 3; tenth++) for (let moment = 0; moment < 360; moment += 60) {
+    const place = tenth / 10;
     const state = createToy(level, 'normal', 1);
     state.steps = 1440 + moment;
     placeHero(state, first + place, 3);
@@ -62,7 +68,7 @@ it('sets down on the second tower whoever waits on the first one and does nothin
     taken++;
     ride(state);
     const { x, y } = state.hero;
-    if (state.falls || state.down || x < first + tower || x >= first + tower + wide || y !== topAt(Math.floor(x))) lost.push(`${place.toFixed(1)}, moment ${moment}: ${(x - first).toFixed(2)}, ${y.toFixed(2)}`);
+    if (state.falls || state.down || x < first + tower || x >= first + tower + wide || y !== topAt(Math.floor(x))) lost.push(`${place}, moment ${moment}: ${(x - first).toFixed(2)}, ${y.toFixed(2)}`);
   }
   expect(taken).toBeGreaterThan(5);
   expect(lost).toEqual([]);
