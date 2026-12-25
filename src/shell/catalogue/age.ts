@@ -1,10 +1,20 @@
 import { signal } from '@preact/signals';
 import type { Age } from '../../core/ages';
+import { keepAge, keptAge } from '../keptAge';
 import type { CardMeta } from './card';
 import { texts } from './texts';
 
-/** The band of age whose games come first, or undefined for all of them. It lasts for the visit: nothing of it is written on the device. */
+/** The band of age whose games come first, or undefined for all of them. */
 export const chosenAge = signal<Age | undefined>(undefined);
+
+/** The band that this device kept. main.tsx calls it before anything reads the age: another tab never changes the page that is open. */
+export const takeAge = () => void (chosenAge.value = keptAge());
+
+/** What the player touches holds at once, and the next time the site opens. */
+export function chooseAge(band: Age | undefined) {
+  keepAge(band);
+  chosenAge.value = band;
+}
 
 /** True for a game of this band of age, and for every game when none is chosen. */
 export const suits = ({ look }: Pick<CardMeta, 'look'>, age: Age | undefined) => !age || !!look?.ages?.includes(age);
@@ -25,4 +35,4 @@ export function choiceOf(band: Age | undefined): { short: string; name: string }
 }
 
 /** What a band is called over its shelf. */
-export const ageName = (age: Age) => (age === '11-14' ? texts.teens : texts.ages(age.split('-')[0], age.split('-')[1]));
+export const ageName = (age: Age) => (age === '11-14' ? texts.teens : age === '15' ? texts.adults : texts.ages(age.split('-')[0], age.split('-')[1]));

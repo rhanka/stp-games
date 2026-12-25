@@ -141,8 +141,9 @@ test.describe('catalogue on a phone', () => {
     await expect(page.getByRole('status').filter({ hasText: `De 3 à 6 ans : ${fit} jeux.` })).toHaveCount(1);
     await expect(shelf.locator('.g-badges').first()).toContainText(/^3-|^Nouveau3-/);
     await new Driver(page, 'phone', 'catalogue').expectNoOverflow('catalogue with an age');
-    // Nothing of it is written, and it is still there after a game.
-    expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toMatch(/"age|3-6/);
+    // One entry holds it, and nothing else on the device. It is still there after a game.
+    const holding = await page.evaluate(() => [localStorage, sessionStorage].flatMap((store) => Object.entries(store)).filter(([key, value]) => /age$/.test(key) || /3-6|"(age|band)"/.test(String(value))));
+    expect(holding).toEqual([['stp-games.age', '{"version":1,"band":"3-6"}']]);
     await shelf.locator('a.card').first().tap();
     await expect(page.locator('.g-about-game .tag').first()).toHaveText(/^De 3 à |^À partir de 3 ans/);
     await settled(page);
@@ -245,6 +246,106 @@ test.describe('without a worker', () => {
     // The block, with its disc.
     await expect.poll(async () => drawnShare(decodePng(await canvas.screenshot({ animations: 'disabled' })))).toBeGreaterThan(0.15);
     await expect(row.locator('a.card[href="#/jeu/serpent"] .cover img')).toHaveCount(1);
+  });
+});
+
+test.describe('the band of games last touched', () => {
+  test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+
+  test('is there when the site opens again, and goes with "Tous"', async ({ page }) => {
+    const band = (name: string) => page.getByRole('group', { name: 'Jeux pour…', exact: true }).getByRole('radio', { name, exact: true });
+    const look = () => page.evaluate(() => document.documentElement.dataset.age ?? null);
+    const kept = () => page.evaluate(() => localStorage.getItem('stp-games.age'));
+    await page.goto('./');
+    await allBoxes(page);
+    const name = page.locator('.g-age legend');
+    await expect(name).toBeVisible();
+    await expect(name).toHaveCSS('color', 'rgb(255, 248, 234)');
+    expect(await kept()).toBeNull();
+    await band('Ados, de 11 à 14 ans').check();
+    expect(await look()).toBe('11-14');
+    await expect(name).toHaveCSS('color', 'rgb(243, 246, 252)'); // read on the dark room too
+    expect(JSON.parse((await kept())!)).toEqual({ version: 1, band: '11-14' });
+
+    await page.reload();
+    await allBoxes(page);
+    await expect(band('Ados, de 11 à 14 ans')).toBeChecked();
+    await expect(page.locator('.g-niche').first().getByRole('heading', { name: 'Ados', exact: true })).toBeVisible();
+    await new Driver(page, 'phone', 'catalogue').expectNoOverflow('first page of a band');
+    await page.screenshot({ path: 'e2e-output/screenshots/band-again-phone.png' });
+    await page.goto('./#/jeu/reversi');
+    await expect(page.getByRole('button', { name: 'Jouer', exact: true })).toBeVisible();
+    expect(await look()).toBe('11-14');
+
+    await page.goto('./#/');
+    await band('Tous, tous les âges').check();
+    expect([await look(), await kept()]).toEqual([null, null]);
+    await page.reload();
+    await allBoxes(page);
+    await expect(band('Tous, tous les âges')).toBeChecked();
+    expect(await look()).toBeNull();
+  });
+
+  test('is in no address, no header and no body of a request, over a visit with a round and a rating', async ({ page, context }) => {
+    const sent: string[] = [];
+    context.on('request', (request) => sent.push([request.url(), JSON.stringify(request.headers()), request.postData() ?? ''].join('\n').replace(/%([0-9A-F]{2})/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)))));
+    // Each band by itself, the name of the entry and its field. A name of a file can hold such numbers between dashes.
+    const holds = (text: string) => /stp-games\.age|\bband\b|\bAdos\b|(?<![\w.-])(?:3-6|7-10|11-14|15\+?)(?![\w.-])/.test(text);
+    for (const text of ['https://a/?x=7-10', '{"x-age":"15"}', 'band=1', '{"a":["11-14"]}', 'https://a/#15+']) expect(holds(text), text).toBe(true);
+    const radio = (name: RegExp) => page.locator('.g-age').getByRole('radio', { name });
+    await page.goto('./');
+    for (const [name, value] of [[/^3-6,/, '3-6'], [/^7-10,/, '7-10'], [/^15\+,/, '15'], [/^Ados,/, '11-14']] as const) {
+      await allBoxes(page);
+      await radio(name).check();
+      expect(await page.evaluate(() => localStorage.getItem('stp-games.age'))).toBe(JSON.stringify({ version: 1, band: value }));
+      await page.reload();
+    }
+    await page.goto('./#/jeu/reversi');
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    // The only word of the player about a game without an account: stars and a comment.
+    await expect(button('Noter ce jeu')).toBeVisible(); // the guard of a new screen counts from there
+    await settled(page);
+    await button('Noter ce jeu').click();
+    await page.getByRole('radio', { name: '4 étoiles sur 5', exact: true }).check();
+    await page.getByRole('textbox', { name: 'Commentaire (facultatif)' }).fill('Très bien');
+    await button('Enregistrer').click();
+    await expect(page.locator('.rating-comment')).toHaveText('Très bien');
+    await settled(page);
+    await button('Jouer').click();
+    await expect(page.locator('.stage .board')).toBeVisible();
+    await page.reload();
+    await expect(page.locator('.rating-comment')).toHaveText('Très bien');
+    expect(await page.evaluate(() => Object.entries(localStorage).filter(([key, value]) => key !== 'stp-games.age' && /11-14|"band"/.test(String(value))))).toEqual([]);
+    expect(sent.length).toBeGreaterThan(20);
+    expect(sent.filter(holds)).toEqual([]);
+  });
+
+  test.describe('from the first frame', () => {
+    test.use({ serviceWorkers: 'block' });
+
+    for (const [scheme, house, teens] of [['light', '#2b4132', '#161b2a'], ['dark', null, '#0c101a']] as const) {
+      test(`the look is there, with the first script late, in the ${scheme}`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        // Before any script of the page: a browser calls it for the first frame that it draws.
+        await page.addInitScript(() => requestAnimationFrame(() => {
+          const root = document.documentElement;
+          const bars = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(({ content }) => content);
+          Object.assign(window, { firstFrame: { age: root.dataset.age ?? null, shade: getComputedStyle(root).getPropertyValue('--st-semantic-game-room-shade').trim(), bars } });
+        }));
+        await page.route(/\/assets\/index-[^/]*\.js$/, async (route) => {
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          await route.continue();
+        });
+        const firstFrame = () => page.evaluate(() => (window as unknown as { firstFrame: { age: string | null; shade: string; bars: string[] } }).firstFrame);
+        await page.goto('./');
+        await allBoxes(page);
+        expect(await firstFrame()).toMatchObject({ age: null, bars: ['#2b4132', '#170c07'], ...(house && { shade: house }) });
+        await page.locator('.g-age').getByRole('radio', { name: /^Ados,/ }).check();
+        await page.reload();
+        await allBoxes(page);
+        expect(await firstFrame()).toEqual({ age: '11-14', shade: teens, bars: [teens, teens] });
+      });
+    }
   });
 });
 
