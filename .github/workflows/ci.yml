@@ -155,6 +155,8 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
+      # PARALLEL in e2e/cost.ts. A run of every game can have two halves: the second one starts as the first one ends.
+      max-parallel: 40
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:

@@ -139,8 +139,9 @@ gives the same bytes. The build asks git, or reads `STP_VERSION="<commit> <secon
 
 Serve the bytes unchanged (compression in transit is fine): the service worker checks the SHA-256 of every file, and an edited
 file blocks the update. Switch to a new version in one step, or copy `assets/` first and `index.html` then `sw.js` last.
-Keep the `assets/` of all the versions before, until a version corrects "Try again" on the page of the parents, which cannot help when they are gone: a page left open can then still download a large game of its version.
-Their names never clash. Without them, that page asks the player to load the new version ([LOADING.md](LOADING.md)).
+Keep the `assets/` of the version before, at least: a page left open can then still download what it has not asked for yet. Their names never clash. Without them, that page asks the player
+to load the new version ([LOADING.md](LOADING.md)). A missing file under `assets/` answers 404, never `index.html`, and without the `Cache-Control` of the table: a browser would keep the wrong answer for a year,
+and the page would stay out of reach.
 
 | Cache class | Files | `Cache-Control` |
 | --- | --- | --- |

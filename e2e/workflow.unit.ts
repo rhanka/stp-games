@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { ids } from './catalogue';
+import { PARALLEL } from './cost';
 import { readUsers } from './graph';
 
 const directory = join(import.meta.dirname, '../.github/workflows');
@@ -218,6 +219,10 @@ test('a job of CI runs the parts that have something to play, and no other', () 
   expect(play).toContain('- if: matrix.games || matrix.short\n        run: npm run e2e\n');
   expect(play).toContain('- if: (success() || failure()) && matrix.ergonomics\n        run: npm run ergonomics\n');
   expect(play).toContain('- if: (success() || failure()) && matrix.films\n        run: npm run visual\n');
+});
+
+test('no more jobs play at once than the plan counts on', () => {
+  for (const [workflow, id] of [[ci, 'play'], [release, 'browser']]) expect(jobsOf(workflow).get(id), id).toContain(`      max-parallel: ${PARALLEL}\n`);
 });
 
 test('every job that plays has its games, so its limit', () => {
