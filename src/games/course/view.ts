@@ -3,6 +3,7 @@ import { Framed } from '../../gl/framed';
 import type { Color, Renderer, RectOptions } from '../../gl/types';
 import { marks, type Paint, was } from './paint';
 import type { Eye } from './eye';
+import { roster, type ShapeId } from './vehicles';
 import { FIELD_HEIGHT, VIEW } from './layout';
 import { type Palette, paletteOf, petals } from './palette';
 import { type Kart, type PilotId, type Race } from './rules';
@@ -80,6 +81,17 @@ const local = new Pen();
 /** Points of the polygon being drawn. The renderer reads them at once. */
 const quad = [0, 0, 0, 0, 0, 0, 0, 0];
 const triangle = [0, 0, 0, 0, 0, 0];
+const visor = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+const VISOR_ARC = [
+  [-0.22, 0.11],
+  [-0.27, 0.15],
+  [-0.16, 0.27],
+  [0, 0.31],
+  [0.16, 0.27],
+  [0.27, 0.15],
+  [0.22, 0.11],
+] as const;
+const CLOSED = new Set<ShapeId>(roster.filter((s) => s.closed).map((s) => s.id));
 
 const box = (r: Renderer, pen: Pen, right: number, front: number, width: number, length: number, color: Color, radius = 0) => {
   const w = width * pen.scale;
@@ -224,7 +236,7 @@ function drawKart(r: Renderer, p: Palette, race: Race, kart: Kart, x: number, y:
     for (let i = 0; i < number; i++) drawPetal(r, p, pen.x((i - (number - 1) / 2) * 0.75, -1.75), pen.y((i - (number - 1) / 2) * 0.75, -1.75));
   }
   if (kart.dash > 0 || kart.wind > 0) for (let side = -0.5; side <= 0.5; side += 0.5) stroke(r, pen, side, -1.5, side, -2.2 - Math.abs(side), 0.14, p.bright);
-  drawVehicle(r, p, kart.pilot, pen, kart.square > 0, kart.steer);
+  drawVehicle(r, p, kart.pilot, pen, kart.square > 0, kart.steer, kart.drift ? kart.drift.hand : kart.steer);
   if (kart.wind > 0) {
     stroke(r, pen, -1.1, -0.5, 1.1, -0.5, 0.2, p.woodDark);
     r.poly([pen.x(-1.1, -0.5), pen.y(-1.1, -0.5), pen.x(0, 0.5), pen.y(0, 0.5), pen.x(1.1, -0.5), pen.y(1.1, -0.5)], p.bright);
@@ -260,7 +272,7 @@ function drawPetal(r: Renderer, p: Palette, x: number, y: number): void {
 }
 
 /** From above, the front towards the top of the pen. Each vehicle has an outline of its own. */
-function drawVehicle(r: Renderer, p: Palette, pilot: PilotId, pen: Pen, square = false, steer = 0): void {
+function drawVehicle(r: Renderer, p: Palette, pilot: PilotId, pen: Pen, square = false, steer = 0, look = steer): void {
   const c = p.pilots[pilot];
   const id = was[pilot];
   const tall = id === 'dune', wide = id === 'bolide', flared = id === 'derive';
@@ -284,9 +296,23 @@ function drawVehicle(r: Renderer, p: Palette, pilot: PilotId, pen: Pen, square =
   } else if (id === 'sprint') {
     for (const z of [-1.05, -0.84, -0.63]) box(r, pen, 0, z, 0.63, 0.1, c.dark);
   }
-  disc(r, pen, 0, 0, wide ? 0.48 : 0.4, c.glass);
-  disc(r, pen, 0, 0, 0.33, c.body);
-  box(r, pen, 0, 0.09, 0.55, 0.18, c.glass, 0.08);
+  disc(r, pen, 0, 0, wide ? 0.48 : 0.41, c.dark);
+  box(r, pen, 0, 0.34, wide ? 0.62 : 0.52, 0.14, c.glass, 0.07);
+  if (!CLOSED.has(id)) {
+    const turn = look * 0.22;
+    const sin = Math.sin(turn);
+    const cos = Math.cos(turn);
+    disc(r, pen, 0, 0, 0.33, c.body);
+    for (let i = 0; i < VISOR_ARC.length; i++) {
+      const [vx, vz] = VISOR_ARC[i];
+      const rx = vx * cos + vz * sin;
+      const fz = -vx * sin + vz * cos;
+      visor[i * 2] = pen.x(rx, fz);
+      visor[i * 2 + 1] = pen.y(rx, fz);
+    }
+    r.poly(visor, c.dark);
+    stroke(r, pen, -0.24 * sin, -0.24 * cos, 0.07 * sin, 0.07 * cos, 0.1, c.trim);
+  }
   for (const path of marks[c.paint]) {
     const points = [];
     for (let i = 0; i < path.length; i += 2) {
