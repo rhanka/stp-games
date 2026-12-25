@@ -9,7 +9,7 @@ import { type Language, LANGUAGES } from './cost';
 import { settled } from './driver';
 import { expect, test } from './fixtures';
 import { fullBags } from './fullBag';
-import { keepSmallGames, takenByWorker } from './kept';
+import { takenByWorker } from './kept';
 import { cut, smallest } from './places';
 
 test.use(smallest);
@@ -173,8 +173,6 @@ for (const language of LANGUAGES) {
         await page.goto(`./#/jeu/${id}`);
         await expect(page.locator('.g-play').last()).toBeEnabled();
         await takenByWorker(page);
-        await page.goto('./#/');
-        await keepSmallGames(page, language);
         await context.setOffline(true);
         await page.goto(`./?saved=${encodeURIComponent(await further(id))}#/jeu/${id}`);
         const button = page.locator('.g-play').last();
