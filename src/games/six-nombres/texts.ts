@@ -17,7 +17,7 @@ export const fr = {
     'Atteins le total sur l’ardoise, ou approche-le au plus près. Cinq totaux par partie.',
     [
       'Touche un nombre, un signe, puis un autre nombre, ou glisse un nombre sur un autre.',
-      'Au clavier : 1 à 6 choisissent une pierre, + - * / le signe, Entrée valide, Retour arrière annule, H donne un indice.',
+      'Avec les flèches, choisis une pierre, un signe ou un bouton ; Entrée appuie, X annule.',
     ],
     'Tu peux annuler autant que tu veux, pas à pas. Chaque total montre ensuite un chemin exact.',
   ] as Words[],
@@ -48,10 +48,10 @@ export const fr = {
   solutionLabel: 'Un chemin exact :',
   roundDone: (score: number, exact: number) => `Colis expédiés ! ${score} / 50 (${exact} / 5 exacts).`,
   tutorial: [
-    { text: 'Touche une pierre pour la choisir.', keys: 'Appuie sur 1 pour choisir la première pierre.' },
-    { text: 'Touche le signe × pour multiplier.', keys: 'Appuie sur * pour choisir la multiplication.' },
-    { text: 'Touche Indice pour voir le prochain calcul.', keys: 'Appuie sur H pour voir le prochain calcul.' },
-    { text: 'Touche Valider pour envoyer le colis.', keys: 'Appuie sur Entrée pour envoyer le colis.' },
+    { text: 'Touche une pierre pour la choisir.', keys: 'Va sur une pierre avec les flèches et appuie sur Entrée.' },
+    { text: 'Touche le signe × pour multiplier.', keys: 'Descends sur × et appuie sur Entrée.' },
+    { text: 'Touche Indice pour voir le prochain calcul.', keys: 'Va sur Indice et appuie sur Entrée.' },
+    { text: 'Touche Valider pour envoyer le colis.', keys: 'Va sur Valider et appuie sur Entrée.' },
   ],
 };
 
@@ -65,7 +65,7 @@ export const en: typeof fr = {
     'Reach the total on the slate, or get as close as you can. Five totals per round.',
     [
       'Tap a number, a sign, then another number, or drag one number onto another.',
-      'Keyboard: 1 to 6 pick a stone, + - * / the sign, Enter validates, Backspace undoes, H gives a hint.',
+      'Use the arrow keys to pick a stone, sign or button; Enter presses, X undoes.',
     ],
     'You can undo as many steps as you want. Each total then shows one exact way.',
   ],
@@ -96,10 +96,10 @@ export const en: typeof fr = {
   solutionLabel: 'One exact way:',
   roundDone: (score, exact) => `Parcels sent! ${score} / 50 (${exact} / 5 exact).`,
   tutorial: [
-    { text: 'Tap a stone to pick it.', keys: 'Press 1 to pick the first stone.' },
-    { text: 'Tap the × sign to multiply.', keys: 'Press * to choose multiplication.' },
-    { text: 'Tap Hint to see the next step.', keys: 'Press H to see the next step.' },
-    { text: 'Tap Validate to send the parcel.', keys: 'Press Enter to send the parcel.' },
+    { text: 'Tap a stone to pick it.', keys: 'Move to a stone with the arrows and press Enter.' },
+    { text: 'Tap the × sign to multiply.', keys: 'Move down to × and press Enter.' },
+    { text: 'Tap Hint to see the next step.', keys: 'Move to Hint and press Enter.' },
+    { text: 'Tap Validate to send the parcel.', keys: 'Move to Validate and press Enter.' },
   ],
 };
 

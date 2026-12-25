@@ -2,9 +2,9 @@ import { signal } from '@preact/signals';
 import type { Action, GameContext, GameInstance, GameModule, Outcome } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { drawBox } from './box';
-import { actionAt, inside, layoutOf, opAt, stoneAt, upright, VIEW, WIDE } from './layout';
+import { ACTION_IDS, type ActionId, actionAt, inside, layoutOf, opAt, stoneAt, upright, VIEW, WIDE } from './layout';
 import {
-  type Deal, type LevelId, LEVELS, type Move, type Op, OP_SYM, type Step, type Stone, TOTALS_PER_ROUND,
+  type Deal, type LevelId, LEVELS, type Move, type Op, OP_SYM, OPS, type Step, type Stone, TOTALS_PER_ROUND,
   applyMove, decodeSave, deriveSeed, encodeSave, generateDeal, makeStones, nearestStone,
   opBlockReason, pairForStep, scoreFor, solve, tutorialDeal,
 } from './rules';
@@ -13,7 +13,6 @@ import { type DrawState, type ReviewInfo, drawCounter2D, drawOverlay } from './v
 import { counterCamera, drawCounter3D } from './view3d';
 
 const id = 'six-nombres';
-const KEY_OP: Readonly<Record<string, Op>> = { '+': 'add', '-': 'sub', '*': 'mul', x: 'mul', X: 'mul', '×': 'mul', '/': 'div', '÷': 'div' };
 
 interface HistEntry {
   readonly a: Stone;
@@ -46,9 +45,10 @@ function create(ctx: GameContext): GameInstance {
   let review: ReviewInfo | null = null;
   let selA = -1, selB = -1, selOp: Op | null = null;
   let hintA = -1, hintB = -1, hintOp: Op | null = null, hintUndo = false;
-  let cursor = -1, pressed: Op | 'undo' | 'hint' | 'validate' | 'next' | null = null;
+  let cursor = -1, focusBtn: Op | ActionId | 'next' | null = null;
+  let pressed: Op | ActionId | 'next' | null = null;
   let dragFrom = -1, dragMoved = false, dragStartX = 0, dragStartY = 0, dragX = 0, dragY = 0;
-  let exactHit = false, bellT = 0, parcelT = 0, enterGuard = false, backGuard = false;
+  let exactHit = false, bellT = 0, parcelT = 0;
   let layout = upright, camera = counterCamera(layout);
 
   if (teaching && ctx.prepared === 'tutorial-picked') selA = 0;
@@ -101,6 +101,7 @@ function create(ctx: GameContext): GameInstance {
     history.push(res.step);
     moves.push({ a: idxA, b: idxB, op });
     stones = res.stones;
+    if (cursor >= stones.length) cursor = stones.length - 1;
     clearSel(); clearHint();
     if (res.made.value === deal.target) {
       exactHit = true; bellT = 1; parcelT = 0.01;
@@ -158,6 +159,7 @@ function create(ctx: GameContext): GameInstance {
       stones = next;
     }
     exactHit = stones.some((s) => s.value === deal.target);
+    if (cursor >= stones.length) cursor = stones.length - 1;
     clearSel(); clearHint();
     status.value = texts.undone;
     ctx.sound?.('flip');
@@ -201,41 +203,56 @@ function create(ctx: GameContext): GameInstance {
     persist();
   };
   const onAction = (action: Action) => {
-    if (action === 'secondary') { if (backGuard) { backGuard = false; return; } undo(); return; }
-    if (action === 'primary') {
-      if (enterGuard) { enterGuard = false; return; }
-      if (phase === 'review') nextTotal();
-      else if (cursor >= 0 && cursor < stones.length) pickStone(cursor);
-      else openReview();
+    if (phase === 'review') {
+      if (action === 'primary') { focusBtn = null; nextTotal(); }
+      else if (action !== 'secondary') focusBtn = 'next';
       return;
     }
-    if (phase !== 'playing') return;
-    if (cursor < 0) cursor = 0;
-    else cursor = (cursor + (action === 'right' || action === 'down' ? 1 : -1) + stones.length) % stones.length;
+    if (action === 'secondary') { undo(); return; }
+    if (action === 'primary') {
+      if (cursor >= 0 && cursor < stones.length) pickStone(cursor);
+      else if (focusBtn === 'undo') undo();
+      else if (focusBtn === 'hint') runHint();
+      else if (focusBtn === 'validate') openReview();
+      else if (focusBtn && focusBtn !== 'next') pickOp(focusBtn);
+      else { cursor = 0; pickStone(0); }
+      return;
+    }
+    if (cursor < 0 && !focusBtn) { cursor = 0; return; }
+    if (cursor >= 0) {
+      if (action === 'left' || action === 'right') {
+        cursor = (cursor + (action === 'right' ? 1 : -1) + stones.length) % stones.length;
+      } else if (action === 'down') {
+        if (cursor + 3 < stones.length) cursor += 3;
+        else { focusBtn = OPS[Math.min(3, cursor % 3)]; cursor = -1; }
+      } else if (cursor >= 3) cursor -= 3;
+      else { focusBtn = ACTION_IDS[Math.min(2, cursor % 3)]; cursor = -1; }
+      return;
+    }
+    const opIdx = OPS.indexOf(focusBtn as Op);
+    if (opIdx >= 0) {
+      if (action === 'left' || action === 'right') focusBtn = OPS[(opIdx + (action === 'right' ? 1 : 3)) % 4];
+      else if (action === 'down') focusBtn = ACTION_IDS[Math.min(2, opIdx)];
+      else { focusBtn = null; cursor = Math.min(stones.length - 1, stones.length > 3 ? 3 : 0); }
+      return;
+    }
+    const actIdx = ACTION_IDS.indexOf(focusBtn as ActionId);
+    if (actIdx >= 0) {
+      if (action === 'left' || action === 'right') focusBtn = ACTION_IDS[(actIdx + (action === 'right' ? 1 : 2)) % 3];
+      else if (action === 'up') focusBtn = OPS[actIdx];
+      else { focusBtn = null; cursor = 0; }
+    }
   };
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (outcome.value || e.ctrlKey || e.metaKey || e.altKey) return;
-    const tag = (e.target as HTMLElement | null)?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    if (e.key >= '1' && e.key <= '6') { pickStone(Number(e.key) - 1); return; }
-    const op = KEY_OP[e.key];
-    if (op) { e.preventDefault(); pickOp(op); return; }
-    if (e.key === 'Enter') { e.preventDefault(); enterGuard = true; if (phase === 'review') nextTotal(); else openReview(); return; }
-    if (e.key === 'Backspace') { e.preventDefault(); backGuard = true; undo(); return; }
-    if (e.key === 'h' || e.key === 'H') { e.preventDefault(); runHint(); }
-  };
-  const hasWindow = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
-  if (hasWindow) window.addEventListener('keydown', onKeyDown);
 
   const ds: DrawState = {
     stones, target: deal.target, roundIndex, roundTotal: TOTALS_PER_ROUND, totalScore: 0, showTimer, elapsedMs, history,
-    selA, selB, selOp, hintA, hintB, hintOp, hintUndo, cursor, pressed, dragFrom, dragMoved, dragX, dragY,
+    selA, selB, selOp, hintA, hintB, hintOp, hintUndo, cursor, focusBtn, pressed, dragFrom, dragMoved, dragX, dragY,
     exactHit, bellT, parcelT, review,
   };
   const sync = () => {
     Object.assign(ds, {
       stones, target: deal.target, roundIndex, totalScore: sumScores(), elapsedMs, history,
-      selA, selB, selOp, hintA, hintB, hintOp, hintUndo, cursor, pressed, dragFrom, dragMoved, dragX, dragY,
+      selA, selB, selOp, hintA, hintB, hintOp, hintUndo, cursor, focusBtn, pressed, dragFrom, dragMoved, dragX, dragY,
       exactHit, bellT, parcelT, review,
     });
   };
@@ -244,10 +261,10 @@ function create(ctx: GameContext): GameInstance {
     status, score, outcome, saves,
     input(event) {
       if (outcome.value || event.type === 'swipe') return;
-      if (event.type === 'action') { if (event.phase === 'down') onAction(event.action); else { enterGuard = false; backGuard = false; } return; }
+      if (event.type === 'action') { if (event.phase === 'down') onAction(event.action); return; }
       const { phase: ph, x, y } = event;
       if (ph === 'down') {
-        cursor = -1;
+        cursor = -1; focusBtn = null;
         if (phase === 'review') { pressed = inside(layout.nextBtn, x, y) ? 'next' : null; return; }
         const op = opAt(layout, x, y); if (op) { pressed = op; return; }
         const act = actionAt(layout, x, y); if (act) { pressed = act; return; }
@@ -290,7 +307,7 @@ function create(ctx: GameContext): GameInstance {
     ],
     render3d: solid ? (r3) => { sync(); drawCounter3D(r3, camera, layout, ds); } : undefined,
     render(r) { sync(); if (!solid) drawCounter2D(r, layout, ds); drawOverlay(r, layout, ds, solid); },
-    dispose() { if (hasWindow) window.removeEventListener('keydown', onKeyDown); pressed = null; dragFrom = -1; },
+    dispose() { pressed = null; dragFrom = -1; focusBtn = null; },
   };
 }
 

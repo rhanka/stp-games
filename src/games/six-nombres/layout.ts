@@ -48,29 +48,37 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
     const nextBtn: Rect = { x: 12, y: 442, width: 336, height: 64 };
     return { width: shape.width, height: shape.height, wide: false, slate, expr, counter, stones, ops, actions, card, nextBtn };
   }
-  const cw = Math.min(404, Math.max(296, shape.width - 228));
-  const cx = (shape.width - cw) / 2;
-  const slate: Rect = { x: cx, y: 8, width: cw, height: 74 };
-  const counter: Rect = { x: cx, y: 92, width: cw, height: 174 };
-  const stones = grid(counter, 3, 2, 10, 14);
+  // Keep the counter and history panel clear of the page status on flat phones (225 CSS px on 740, 200 on 568, below y = 185).
+  const phoneWide = shape.width >= 630;
+  const cx = phoneWide
+    ? (shape.width >= 720 ? 242 : shape.width >= 655 ? 244 : 226)
+    : Math.max(92, (shape.width - Math.min(375, Math.max(296, shape.width - 208))) / 2);
+  const cw = phoneWide
+    ? (shape.width >= 720 ? Math.min(404, shape.width - cx - 128) : shape.width - cx - 103)
+    : Math.min(375, Math.max(296, shape.width - 208));
+  const slate: Rect = { x: cx, y: 8, width: cw, height: 72 };
+  const counter: Rect = { x: cx, y: 88, width: cw, height: 184 };
+  const stones = grid(counter, 3, 2, cw < 330 ? 8 : 10, 12);
   const opsRow = grid({ x: cx, y: 280, width: cw, height: 64 }, 4, 1, 8, 0);
   const ops = { add: opsRow[0], sub: opsRow[1], mul: opsRow[2], div: opsRow[3] };
   const lx = 8;
-  const lw = Math.max(92, cx - 16);
-  const ly = Math.max(10, Math.min(shape.over.left + 8, 96));
-  const expr: Rect = { x: lx, y: ly, width: lw, height: Math.max(120, shape.height - ly - 16) };
-  const rx = cx + cw + 8;
-  const rw = Math.max(92, shape.width - rx - 8);
-  const ry = Math.max(10, Math.min(shape.over.right + 8, 96));
+  const lw = Math.max(76, cx - 16);
+  const ly = phoneWide
+    ? Math.max(shape.over.left + 8, shape.width >= 720 ? 199 : 226)
+    : Math.max(10, Math.min(shape.over.left + 8, 96));
+  const expr: Rect = { x: lx, y: ly, width: lw, height: Math.max(116, shape.height - ly - 10) };
+  const rx = cx + cw + 6;
+  const rw = Math.max(76, shape.width - rx - 6);
   const gap = 10;
-  const ah = Math.min(72, Math.max(58, (shape.height - ry - 16 - gap * 2) / 3));
+  const ry = Math.min(Math.max(10, shape.over.right + 8), 140);
+  const ah = Math.min(72, Math.max(54, (shape.height - ry - 16 - gap * 2) / 3));
   const actions: Record<ActionId, Rect> = {
     undo: { x: rx, y: ry, width: rw, height: ah },
     hint: { x: rx, y: ry + ah + gap, width: rw, height: ah },
     validate: { x: rx, y: ry + 2 * (ah + gap), width: rw, height: ah },
   };
-  const card: Rect = { x: cx - 16, y: 18, width: cw + 32, height: 248 };
-  const nextBtn: Rect = { x: cx + 24, y: 280, width: cw - 48, height: 64 };
+  const card: Rect = { x: cx, y: 18, width: cw, height: 248 };
+  const nextBtn: Rect = { x: cx + 16, y: 280, width: cw - 32, height: 64 };
   return { width: shape.width, height: shape.height, wide: true, slate, expr, counter, stones, ops, actions, card, nextBtn };
 }
 

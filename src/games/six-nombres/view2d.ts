@@ -15,6 +15,7 @@ export const P = {
   stoneInk: hex(0x1c140e), gold: hex(0xf2b938), hint: hex(0x3b8e4f), warn: hex(0xc63d2c),
   parcel: hex(0xc79964), parcelDark: hex(0x8f6639), twine: hex(0xb53c2d),
   btnDay: hex(0xf6eedf), btnNight: hex(0x352f2b), btnOffDay: hex(0xd3c8b8), btnOffNight: hex(0x26211e),
+  btnOffInkDay: hex(0x4f3e2b), btnOffInkNight: hex(0xb8a894),
   btnEdgeDay: hex(0x785c42), btnEdgeNight: hex(0x8e7c68), white: hex(0xffffff),
 };
 
@@ -41,6 +42,7 @@ export interface DrawState {
   readonly hintOp: Op | null;
   readonly hintUndo: boolean;
   readonly cursor: number;
+  readonly focusBtn?: Op | ActionId | 'next' | null;
   readonly pressed: Op | ActionId | 'next' | null;
   readonly dragFrom: number;
   readonly dragMoved: boolean;
@@ -56,6 +58,7 @@ const optR = { radius: 0 }, optRS = { radius: 0, stroke: 0 }, optS = { stroke: 0
 const optC = { align: 'center' as const, baseline: 'middle' as const, weight: 'label' as const };
 const optT = { align: 'center' as const, baseline: 'middle' as const, weight: 'title' as const };
 const optL = { align: 'left' as const, baseline: 'middle' as const, weight: 'normal' as const };
+const optRLabel = { align: 'right' as const, baseline: 'middle' as const, weight: 'label' as const };
 const mtn = [0, 0, 0, 0, 0, 0];
 
 const stoneFill = (s: Stone, dark: boolean): Color =>
@@ -108,15 +111,17 @@ function drawStoneShape(r: Renderer, x: number, y: number, w: number, h: number,
 export function drawOverlay(r: Renderer, l: Layout, s: DrawState, is3D: boolean) {
   const dark = r.theme.dark;
   const ink = dark ? P.chalk : P.stoneInk;
+  const minFont = 12.2 / (r.pixels ?? 1);
+  const labelFs = Math.max(15, minFont);
   const sl = l.slate;
   optR.radius = 10;
   r.rect(sl.x - 3, sl.y - 3, sl.width + 6, sl.height + 6, P.slateFrame, optR);
   optR.radius = 7;
   r.rect(sl.x, sl.y, sl.width, sl.height, dark ? P.slateNight : P.slateDay, optR);
-  r.text(texts.targetLabel, sl.x + 14, sl.y + 20, l.wide ? 15 : 14, P.chalk, optL);
-  r.text(String(s.target), sl.x + sl.width / 2, sl.y + sl.height * 0.54, l.wide ? 36 : 40, P.chalk, optT);
-  r.text(`${s.roundIndex + 1} / ${s.roundTotal}`, sl.x + sl.width - 14, sl.y + 20, l.wide ? 15 : 14, P.chalk, { align: 'right', baseline: 'middle', weight: 'label' });
-  if (s.showTimer) r.text(formatTime(s.elapsedMs), sl.x + sl.width - 14, sl.y + sl.height - 18, l.wide ? 15 : 14, P.chalk, { align: 'right', baseline: 'middle', weight: 'label' });
+  r.text(texts.targetLabel, sl.x + 14, sl.y + 20, labelFs, P.chalk, optL);
+  r.text(String(s.target), sl.x + sl.width / 2, sl.y + sl.height * 0.54, Math.max(l.wide ? 36 : 40, minFont * 2), P.chalk, optT);
+  r.text(`${s.roundIndex + 1} / ${s.roundTotal}`, sl.x + sl.width - 14, sl.y + 20, labelFs, P.chalk, optRLabel);
+  if (s.showTimer) r.text(formatTime(s.elapsedMs), sl.x + sl.width - 14, sl.y + sl.height - 18, labelFs, P.chalk, optRLabel);
 
   const bellX = sl.x + 30, bellY = sl.y + sl.height - 20;
   const wobble = !r.reducedMotion && s.bellT > 0 ? Math.sin(s.bellT * 30) * 3 : 0;
@@ -141,13 +146,15 @@ export function drawOverlay(r: Renderer, l: Layout, s: DrawState, is3D: boolean)
   const live = s.selA >= 0 && s.selOp && s.selB >= 0 ? `${s.stones[s.selA].value} ${OP_SYM[s.selOp]} ${s.stones[s.selB].value}`
     : s.selA >= 0 && s.selOp ? `${s.stones[s.selA].value} ${OP_SYM[s.selOp]} ?`
     : last ? formatStep(last) : texts.historyEmpty;
-  r.text(live, ex.x + 10, ex.y + 18, l.wide ? 15 : 16, ink, optL);
-  const maxLines = l.wide ? Math.max(1, Math.floor((ex.height - 42) / 22)) : 3;
+  const rowH = Math.max(21, labelFs * 1.35);
+  r.text(live, ex.x + 10, ex.y + 18, Math.max(l.wide ? 15 : 16, minFont), ink, optL);
+  const maxLines = l.wide ? Math.max(1, Math.floor((ex.height - 42) / rowH)) : 3;
   const start = Math.max(0, s.history.length - maxLines);
   for (let i = start; i < s.history.length; i++) {
-    r.text(formatStep(s.history[i]), ex.x + 10, ex.y + 42 + (i - start) * 21, l.wide ? 15 : 14, ink, optL);
+    r.text(formatStep(s.history[i]), ex.x + 10, ex.y + 42 + (i - start) * rowH, labelFs, ink, optL);
   }
 
+  const stoneFs = Math.max(26, minFont * 1.4);
   for (let i = 0; i < s.stones.length; i++) {
     const st = s.stones[i], b = l.stones[i];
     if (i === s.dragFrom && s.dragMoved) continue;
@@ -158,12 +165,12 @@ export function drawOverlay(r: Renderer, l: Layout, s: DrawState, is3D: boolean)
     if (i === s.selA || i === s.selB) { optRS.radius = 12; optRS.stroke = 4; r.rect(b.x - 2, b.y - 2, b.width + 4, b.height + 4, P.gold, optRS); }
     if (i === s.hintA || i === s.hintB) { optRS.radius = 14; optRS.stroke = 3; r.rect(b.x - 4, b.y - 4, b.width + 8, b.height + 8, P.hint, optRS); }
     if (i === s.cursor) { optRS.radius = 10; optRS.stroke = 2.5; r.rect(b.x + 2, b.y + 2, b.width - 4, b.height - 4, P.warn, optRS); }
-    r.text(String(st.value), b.x + b.width / 2, b.y + b.height / 2, 26, P.stoneInk, optC);
+    r.text(String(st.value), b.x + b.width / 2, b.y + b.height / 2, stoneFs, P.stoneInk, optC);
   }
   if (s.dragFrom >= 0 && s.dragMoved && s.stones[s.dragFrom]) {
     const st = s.stones[s.dragFrom], b = l.stones[s.dragFrom];
     drawStoneShape(r, s.dragX - b.width / 2, s.dragY - b.height / 2, b.width, b.height, st, dark);
-    r.text(String(st.value), s.dragX, s.dragY, 26, P.stoneInk, optC);
+    r.text(String(st.value), s.dragX, s.dragY, stoneFs, P.stoneInk, optC);
   }
 
   for (const op of OPS) {
@@ -171,43 +178,52 @@ export function drawOverlay(r: Renderer, l: Layout, s: DrawState, is3D: boolean)
     const blocked = s.selA >= 0 && s.selB >= 0 && opBlockReason(s.stones[s.selA].value, op, s.stones[s.selB].value) !== null;
     const active = s.selOp === op || s.pressed === op;
     const hinted = s.hintOp === op;
+    const focused = s.focusBtn === op;
     const fill = active ? P.gold : blocked ? (dark ? P.btnOffNight : P.btnOffDay) : (dark ? P.btnNight : P.btnDay);
-    const txt = active ? P.stoneInk : blocked ? (dark ? P.paperEdgeNight : P.paperEdgeDay) : (dark ? P.chalk : P.stoneInk);
+    const txt = active ? P.stoneInk : blocked ? (dark ? P.btnOffInkNight : P.btnOffInkDay) : (dark ? P.chalk : P.stoneInk);
     optR.radius = 10; r.rect(b.x, b.y, b.width, b.height, fill, optR);
-    optRS.radius = 10; optRS.stroke = hinted ? 3.5 : 2;
-    r.rect(b.x, b.y, b.width, b.height, hinted ? P.hint : (dark ? P.btnEdgeNight : P.btnEdgeDay), optRS);
-    r.text(OP_SYM[op], b.x + b.width / 2, b.y + b.height / 2, 28, txt, optC);
+    optRS.radius = 10; optRS.stroke = focused || hinted ? 3.5 : 2;
+    r.rect(b.x, b.y, b.width, b.height, focused ? P.warn : hinted ? P.hint : (dark ? P.btnEdgeNight : P.btnEdgeDay), optRS);
+    r.text(OP_SYM[op], b.x + b.width / 2, b.y + b.height / 2, Math.max(28, minFont * 1.4), txt, optC);
     if (blocked) r.line(b.x + 12, b.y + b.height - 12, b.x + b.width - 12, b.y + 12, 2.5, P.warn);
   }
 
-  if (s.review) { drawReviewCard(r, l, s.review, s.roundIndex + 1 >= s.roundTotal, s.pressed === 'next', dark); return; }
+  if (s.review) {
+    drawReviewCard(r, l, s.review, s.roundIndex + 1 >= s.roundTotal, s.pressed === 'next', s.focusBtn === 'next', dark, minFont);
+    return;
+  }
   for (const id of ACTION_IDS) {
     const b = l.actions[id];
     const pulse = (id === 'validate' && s.exactHit) || (id === 'undo' && s.hintUndo);
     const held = s.pressed === id;
+    const focused = s.focusBtn === id;
     const fill = held || pulse ? P.gold : (dark ? P.btnNight : P.btnDay);
     const txt = held || pulse ? P.stoneInk : (dark ? P.chalk : P.stoneInk);
     optR.radius = 10; r.rect(b.x, b.y, b.width, b.height, fill, optR);
-    optRS.radius = 10; optRS.stroke = id === 'undo' && s.hintUndo ? 3.5 : 2;
-    r.rect(b.x, b.y, b.width, b.height, id === 'undo' && s.hintUndo ? P.hint : (dark ? P.btnEdgeNight : P.btnEdgeDay), optRS);
-    r.text(texts.buttons[id], b.x + b.width / 2, b.y + b.height / 2, l.wide ? 15 : 16, txt, optC);
+    optRS.radius = 10; optRS.stroke = focused || (id === 'undo' && s.hintUndo) ? 3.5 : 2;
+    r.rect(b.x, b.y, b.width, b.height, focused ? P.warn : id === 'undo' && s.hintUndo ? P.hint : (dark ? P.btnEdgeNight : P.btnEdgeDay), optRS);
+    r.text(texts.buttons[id], b.x + b.width / 2, b.y + b.height / 2, Math.max(l.wide ? 15 : 16, minFont), txt, optC);
   }
 }
 
-function drawReviewCard(r: Renderer, l: Layout, rev: ReviewInfo, last: boolean, held: boolean, dark: boolean) {
+function drawReviewCard(
+  r: Renderer, l: Layout, rev: ReviewInfo, last: boolean, held: boolean, focused: boolean, dark: boolean, minFont: number,
+) {
   const c = l.card, nb = l.nextBtn;
   optR.radius = 14; r.rect(c.x, c.y, c.width, c.height, dark ? P.paperNight : P.paperDay, optR);
   optRS.radius = 14; optRS.stroke = 3; r.rect(c.x, c.y, c.width, c.height, P.brassRim, optRS);
   const ink = dark ? P.chalk : P.stoneInk;
   const cx = c.x + c.width / 2;
-  r.text(texts.tierTitle[rev.tier], cx, c.y + 30, 24, ink, optT);
-  r.text(`${texts.reached(rev.reached, rev.solution.length ? rev.solution[rev.solution.length - 1].result : rev.reached)}  ·  ${texts.pts(rev.points)}`, cx, c.y + 62, l.wide ? 15 : 16, ink, optC);
-  r.text(texts.solutionLabel, c.x + 18, c.y + 94, l.wide ? 15 : 16, ink, optL);
+  const bodyFs = Math.max(l.wide ? 15 : 16, minFont);
+  const target = rev.solution.length ? rev.solution[rev.solution.length - 1].result : rev.reached;
+  r.text(texts.tierTitle[rev.tier], cx, c.y + 30, Math.max(24, minFont), ink, optT);
+  r.text(`${texts.reached(rev.reached, target)}  ·  ${texts.pts(rev.points)}`, cx, c.y + 62, bodyFs, ink, optC);
+  r.text(texts.solutionLabel, c.x + 18, c.y + 94, bodyFs, ink, optL);
   const gap = l.wide ? 24 : 30;
   for (let i = 0; i < rev.solution.length; i++) {
-    r.text(formatStep(rev.solution[i]), c.x + 24, c.y + 124 + i * gap, l.wide ? 15 : 17, ink, optL);
+    r.text(formatStep(rev.solution[i]), c.x + 24, c.y + 124 + i * gap, Math.max(l.wide ? 15 : 17, minFont), ink, optL);
   }
   optR.radius = 12; r.rect(nb.x, nb.y, nb.width, nb.height, held ? P.brassNight : P.gold, optR);
-  optRS.radius = 12; optRS.stroke = 2; r.rect(nb.x, nb.y, nb.width, nb.height, P.brassRim, optRS);
-  r.text(last ? texts.buttons.finish : texts.buttons.next, nb.x + nb.width / 2, nb.y + nb.height / 2, 18, P.stoneInk, optC);
+  optRS.radius = 12; optRS.stroke = focused ? 3.5 : 2; r.rect(nb.x, nb.y, nb.width, nb.height, focused ? P.warn : P.brassRim, optRS);
+  r.text(last ? texts.buttons.finish : texts.buttons.next, nb.x + nb.width / 2, nb.y + nb.height / 2, Math.max(18, minFont), P.stoneInk, optC);
 }
