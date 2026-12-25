@@ -308,7 +308,14 @@ export const coreSize = (bundle: Bundle, sizes: ReadonlyMap<string, number>, lan
 
 /** Charge the lazy stand and its CSS together, independently of their place in the game pack. */
 export function findShowcase(bundle: Bundle): string[] {
-  return [...reach(bundle, startingWith(bundle, '/src/shell/Showcase.tsx'), false, findShell(bundle))];
+  const files = new Set<string>();
+  for (const [path, file] of Object.entries(bundle)) {
+    const ids = [file.facadeModuleId, ...(file.moduleIds ?? [])];
+    if (!ids.some(id => id && /\/src\/(shell\/(Showcase\.tsx|showcaseFrames\.ts|theme\/showcase\.css)|gl3d\/turntable\.ts)$/.test(id.replaceAll('\\', '/')))) continue;
+    files.add(path);
+    for (const css of file.viteMetadata?.importedCss ?? []) files.add(css);
+  }
+  return [...files];
 }
 
 /** What is cut in parts, beside the page: the cards in each language, the lists of files, and where the code of the games is. */
