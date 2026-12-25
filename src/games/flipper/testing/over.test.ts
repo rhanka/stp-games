@@ -12,7 +12,8 @@ import { flatView, PARTS, solidView } from './parts';
 import { drawn, onFloor, openScene, type Triangle } from './space';
 
 const open = (name: TableName) => {
-  const round = createRound(compile(TABLES[name], 'classic'), 5);
+  // Without the ball that waits on the ramp: it would be taken for the ball that is looked for.
+  const round = createRound(compile(TABLES[name], 'classic'), 5, true);
   const r = createRecordingRenderer({ width: 360, height: 592 });
   return { round, sim: round.sim, solid: solidView(round), flat: flatView(round), r };
 };
