@@ -56,6 +56,8 @@ export interface Mime {
   readonly tired: number;
 }
 export const WEARY = 6;
+/** Seconds of its yawn and of its way out: nothing is left of it after that. */
+export const LEAVE = 1.6;
 
 export interface Trap extends Rhythm {
   readonly kind: TrapKind;

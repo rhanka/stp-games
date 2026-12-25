@@ -14,7 +14,7 @@ import { createView3D } from './view3d';
 import { landingAt, spotAt, tumbleAt } from './obstacles/midi';
 import { slabAt } from './obstacles/toits';
 import { leapAt } from './obstacles/vallee';
-import { isFlat, isThick, makeTrap, SHOVE, type TrapKind } from './traps';
+import { isFlat, isThick, LEAVE, makeTrap, SHOVE, type TrapKind } from './traps';
 import { en, fr } from './texts';
 import game from './index';
 import { progress } from './progress';
@@ -23,6 +23,7 @@ import { worldOf as dataOf, WORLDS } from './worlds';
 
 const { meta } = game;
 const PACES = ['calme', 'vif'] as const;
+const LAST = COLUMNS - 1;
 const KINDS = WORLDS.flatMap(({ course }) => course.traps ?? []);
 const free: Meadow = { kind: 'meadow', trail: 4, blocks: Array<0>(COLUMNS).fill(0), ice: false, spring: -1, lantern: -1 };
 const lanesOf = (kind: TrapKind, seed = 1, pace: (typeof PACES)[number] = 'calme', gentle = true) => makeTrap(createRandom(seed), kind, { pace, haste: 1, level: 0.5, gentle });
@@ -1362,7 +1363,7 @@ describe('the beetle of the desert', () => {
         // It sets off with the hero, before the landing.
         expect(mimeOf(world)).toMatchObject({ column: column + (side === 'right' ? -1 : 1), from: column, turned: world.time });
         run(world, 0.25);
-        expect(trapAhead(world)).toBeNull();
+        expect(trapAhead(world)).toBe('way');
         expect(hop(world, 'up')).toBe('started');
         const { column: led } = mimeOf(world);
         hop(world, 'up');
@@ -1398,7 +1399,9 @@ describe('the beetle of the desert', () => {
     expect(hop(world, 'up')).toBe('pushed');
     expect([trapAhead(world), isFlat((world.rows[2] as Lane).trap!)]).toEqual(['free', true]);
     for (let x = 0; x < COLUMNS; x++) expect(hopTarget(world.rows[2], x, 'up', world.time)).toBe(x);
-    for (const texts of [fr, en]) for (const key of ['mime', 'free'] as const) expect(texts.trapNow[key].length).toBeLessThanOrEqual(38);
+    run(world, LEAVE);
+    expect(trapAhead(world)).toBeNull();
+    for (const texts of [fr, en]) for (const key of ['mime', 'way', 'free'] as const) expect(texts.trapNow[key].length).toBeLessThanOrEqual(38);
   });
 
   it('is led away long before it gives up by whoever tries one side, then the other', () => {
@@ -1421,6 +1424,22 @@ describe('the beetle of the desert', () => {
       most = Math.max(most, refused);
     }
     expect(most).toBeLessThanOrEqual(3);
+  });
+
+  it('never goes over its stone, nor out of the wall, however long one walks', () => {
+    let stopped = 0;
+    for (const past of [2, 3, 5]) for (const lanes of walls(past)) for (const [start, side] of [[0, 'right'], [LAST, 'left']] as const) {
+      const world = inYard(lanes, start);
+      for (let i = 0; i < LAST; i++) {
+        const { column: before, stone } = mimeOf(world);
+        expect(hop(world, side)).toBe('started');
+        const { column } = mimeOf(world);
+        expect([column, column + 1]).not.toContain(stone);
+        expect([column >= 0, column + 1 <= LAST]).toEqual([true, true]);
+        if (column === before && (side === 'right' ? column - 1 : column + 2) === stone) stopped++;
+      }
+    }
+    expect(stopped).toBeGreaterThan(100);
   });
 
   it('is stopped by a stone on one side from the third meeting on, and there is a way on from every place of the two', () => {

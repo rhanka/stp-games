@@ -26,7 +26,7 @@ export interface Texts {
   /** "Record au jardin". */
   places: Record<WorldId, string>;
   /** The obstacle in front of the hero: it acts or is about to, or its gate is open. 38 characters at most. */
-  trapNow: { busy: string; open: string; push: string; turned: string; crate: string; raft: string; deep: string; aside: string; shade: string; lit: string; thick: string; gone: string; stir: string; gaze: string; watch: string; mime: string; free: string };
+  trapNow: { busy: string; open: string; push: string; turned: string; crate: string; raft: string; deep: string; aside: string; shade: string; lit: string; thick: string; gone: string; stir: string; gaze: string; watch: string; mime: string; way: string; free: string };
   /** On ice that is about to break. */
   cracking: string;
   /** On a burning row, out of the shade. */
@@ -136,7 +136,7 @@ export const fr: Texts = {
   paces: { calme: 'Calme', vif: 'Vif' },
   worlds: all('fr', 'name'),
   places: all('fr', 'record'),
-  trapNow: { busy: 'Attends : ça bouge devant toi.', open: 'Le portillon devant toi est ouvert.', push: 'Tourniquet fermé : pousse-le !', turned: 'Tourniquet ouvert : saute !', crate: 'Caisse devant toi : pousse-la !', raft: 'La caisse flotte : avance !', deep: 'Eau libre : recule, pousse une caisse.', aside: 'Eau libre : va vers la caisse à l’eau.', shade: 'L’ombre est devant toi : saute !', lit: 'L’enseigne est allumée : saute !', thick: 'Glace épaisse devant toi : elle tient.', gone: 'Plus de glace ici : va sur le côté.', stir: 'Il remue : arrête-toi !', gaze: 'Il te regarde : ne bouge plus !', watch: 'Il regarde : attends un peu.', mime: 'Il fait comme toi, à l’envers !', free: 'Il s’endort : passe !' },
+  trapNow: { busy: 'Attends : ça bouge devant toi.', open: 'Le portillon devant toi est ouvert.', push: 'Tourniquet fermé : pousse-le !', turned: 'Tourniquet ouvert : saute !', crate: 'Caisse devant toi : pousse-la !', raft: 'La caisse flotte : avance !', deep: 'Eau libre : recule, pousse une caisse.', aside: 'Eau libre : va vers la caisse à l’eau.', shade: 'L’ombre est devant toi : saute !', lit: 'L’enseigne est allumée : saute !', thick: 'Glace épaisse devant toi : elle tient.', gone: 'Plus de glace ici : va sur le côté.', stir: 'Il remue : arrête-toi !', gaze: 'Il te regarde : ne bouge plus !', watch: 'Il regarde : attends un peu.', mime: 'Il fait comme toi, à l’envers !', way: 'Passage libre devant toi : passe !', free: 'Il bâille et s’en va : passe !' },
   cracking: 'La glace craque : pars vite !',
   sun: 'Ça chauffe : marche dans l’ombre !',
   worldAt: (name, step) => `${name} (étape ${step})`,
@@ -254,7 +254,7 @@ export const en: Texts = {
   paces: { calme: 'Calm', vif: 'Lively' },
   worlds: all('en', 'name'),
   places: all('en', 'record'),
-  trapNow: { busy: 'Wait: it moves in front of you.', open: 'The gate in front of you is open.', push: 'Turnstile closed: push it!', turned: 'Turnstile open: hop!', crate: 'A crate in front of you: push it!', raft: 'The crate floats: go on!', deep: 'Open water: go back and push a crate.', aside: 'Open water: go to the floating crate.', shade: 'The shade is in front of you: hop!', lit: 'The sign is lit: hop!', thick: 'Thick ice in front of you: it holds.', gone: 'No ice left here: step aside.', stir: 'It stirs: stop!', gaze: 'It looks at you: do not move!', watch: 'It is looking: wait a little.', mime: 'It does as you do, the other way!', free: 'It falls asleep: go!' },
+  trapNow: { busy: 'Wait: it moves in front of you.', open: 'The gate in front of you is open.', push: 'Turnstile closed: push it!', turned: 'Turnstile open: hop!', crate: 'A crate in front of you: push it!', raft: 'The crate floats: go on!', deep: 'Open water: go back and push a crate.', aside: 'Open water: go to the floating crate.', shade: 'The shade is in front of you: hop!', lit: 'The sign is lit: hop!', thick: 'Thick ice in front of you: it holds.', gone: 'No ice left here: step aside.', stir: 'It stirs: stop!', gaze: 'It looks at you: do not move!', watch: 'It is looking: wait a little.', mime: 'It does as you do, the other way!', way: 'The way in front of you is free: go!', free: 'It yawns and goes away: go!' },
   cracking: 'The ice is cracking: leave quickly!',
   sun: 'It is hot: walk in the shade!',
   worldAt: (name, step) => `${name} (step ${step})`,

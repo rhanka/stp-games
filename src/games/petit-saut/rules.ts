@@ -20,7 +20,7 @@
 import { randomInt } from '../../core/random';
 import { isActing, omenOf, sinceStart } from '../../core/rhythm';
 import { type Chapter, climbAt, createOutline, hasteAt, type Idea, isAbout, levelAt, nextChapter, type Outline } from './chapters';
-import { flowOf, isFlat, isMimed, isSliding, isThick, isWalled, makeTrap, type Mime, mimed, OFF, SHOVE, type Trap, type TrapKind, WEARY } from './traps';
+import { flowOf, isFlat, isMimed, isSliding, isThick, isWalled, LEAVE, makeTrap, type Mime, mimed, OFF, SHOVE, type Trap, type TrapKind, WEARY } from './traps';
 
 export const COLUMNS = 9;
 const LAST = COLUMNS - 1;
@@ -451,7 +451,7 @@ export function toldRow({ hog, rows }: World): Row {
 }
 
 /** What the obstacle of that row does right in front of the hero: it acts or is about to, a gate is open, a shadow goes by, the ice is thick or gone, or nothing to say. */
-export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | 'crate' | 'raft' | 'deep' | 'aside' | 'shade' | 'lit' | 'thick' | 'gone' | 'stir' | 'gaze' | 'watch' | 'mime' | 'free' | null {
+export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | 'crate' | 'raft' | 'deep' | 'aside' | 'shade' | 'lit' | 'thick' | 'gone' | 'stir' | 'gaze' | 'watch' | 'mime' | 'way' | 'free' | null {
   const { hog, time } = world;
   const row = toldRow(world);
   if (row.kind === 'meadow' || !row.trap) return null;
@@ -468,7 +468,8 @@ export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | '
     // From the quay, nothing can be pushed any more: open water, and a crate floats somewhere else, or not yet.
     return !trap.top ? null : trap.cells.length > 0 ? 'aside' : 'deep';
   }
-  if (trap.kind === 'mimes') return isFlat(trap) ? 'free' : isMimed(trap, x) ? 'mime' : null;
+  // The beetle yawns and goes away; it bars the way; or it has been led away from there.
+  if (trap.mime) return isFlat(trap) ? (time - trap.mime.turned < LEAVE ? 'free' : null) : isMimed(trap, x) ? 'mime' : isWall(trap, x) ? null : 'way';
   if (trap.kind === 'naps') return isWatched(row, time) ? (row === world.rows[hog.row] ? 'gaze' : 'watch') : sleeperOf(row) && omenOf(trap, trap.cells[0].at, time) > 0 ? 'stir' : null;
   if (trap.kind === 'cracks') {
     const block = logAt(row, x, time);
@@ -618,7 +619,10 @@ interface PlanNode {
 /** Seconds after which the traffic of a group is back in the same position. */
 export const cycleOf = (lane: Lane): number => CYCLE / lane.haste;
 
-/** Breadth-first search in time over one group of lanes, between two meadow rows. */
+/**
+ * Breadth-first search in time over one group of lanes, between two meadow rows. It leaves out on purpose that the beetle gives up after `WEARY` refused hops: there has
+ * to be a way for whoever leads it aside.
+ */
 export function findCrossing(before: Meadow, lanes: readonly Lane[], after: Meadow): Crossing | null {
   const starts = openColumns(before);
   const goals = new Set(entryColumns(after));

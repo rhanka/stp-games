@@ -167,32 +167,37 @@ const mirrors: Obstacle = {
 
 /** Height of the wall, and seconds of a step: the same as those of the hero. */
 const [TOP, STEP] = [0.54, 0.15];
-/** Seconds of its yawn and of its way out. */
-const LEAVE = 1.6;
-/** Where the beetle is, null when there is none; how high; where it looks, from -1 to 1; the column that it has just left, or -1; and a shiver when something is refused. */
-function mimeAt({ world: { time, hog, giant }, trap, index, still, tools: { isWall } }: Solid | Flat) {
+const MIME = { x: 0, lift: 0, look: 0, awake: false, left: -1, yawn: 0, sunk: 0 };
+/** Where the beetle is, null when there is none; how high; where it looks, from -1 to 1; the column that it has just left, or -1; and a shiver when something is refused. The same object at each call. */
+function mimeAt({ world: { time, hog, giant }, trap, index, still, tools: { isWall, LEAVE } }: Solid | Flat) {
   const { mime } = trap;
   if (!mime) return null;
   const { column, from, turned } = mime;
   // Tired, it yawns, then goes away for good while the wall sinks: in three steps, and without its run, where nothing moves by itself.
   const bored = trap.cells.length > 0 ? 0 : (time - turned) / LEAVE;
   if (bored >= 1) return null;
-  if (bored > 0) return { x: column + 0.5 + (still ? 0 : (column > 3 ? 1 : -1) * 27 * Math.max(0, bored - 0.4) ** 2), lift: 0, look: 0, awake: false, left: -1, yawn: Math.min(1, bored * 4), sunk: giant ? 1 : still ? Math.ceil(bored * 3) / 3 : Math.min(1, bored * 1.4) };
+  if (bored > 0) {
+    MIME.x = column + 0.5 + (still ? 0 : (column > 3 ? 1 : -1) * 27 * Math.max(0, bored - 0.4) ** 2);
+    MIME.lift = MIME.look = 0;
+    MIME.awake = false;
+    MIME.left = -1;
+    MIME.yawn = Math.min(1, bored * 4);
+    MIME.sunk = giant ? 1 : still ? Math.ceil(bored * 3) / 3 : Math.min(1, bored * 1.4);
+    return MIME;
+  }
   const t = Math.min(1, (time - turned) / STEP);
   const high = (at: number) => (isWall(trap, at) || isWall(trap, at + 1) ? TOP : 0);
   const near = hog.row === index - 1;
   const refused = near && ((hog.bump !== null && hog.facing === 'up') || (t < 1 && from === column));
   const x = from + (column - from) * t + 0.5;
-  return {
-    x: x + (refused && !still ? 0.09 * Math.sin(time * 60) : 0),
-    lift: high(from) + (high(column) - high(from)) * t + 0.16 * Math.sin(Math.PI * t),
-    // It looks at whoever comes into its yard, before the first step.
-    look: hog.row < index && hog.row > index - 3 ? Math.max(-1, Math.min(1, (hog.x - x) / 2)) : 0,
-    awake: near,
-    left: column === from ? -1 : column > from ? from : from + 1,
-    yawn: 0,
-    sunk: 0,
-  };
+  MIME.x = x + (refused && !still ? 0.09 * Math.sin(time * 60) : 0);
+  MIME.lift = high(from) + (high(column) - high(from)) * t + 0.16 * Math.sin(Math.PI * t);
+  // It looks at whoever comes into its yard, before the first step.
+  MIME.look = hog.row < index && hog.row > index - 3 ? Math.max(-1, Math.min(1, (hog.x - x) / 2)) : 0;
+  MIME.awake = near;
+  MIME.left = column === from ? -1 : column > from ? from : from + 1;
+  MIME.yawn = MIME.sunk = 0;
+  return MIME;
 }
 const SPOTS = [[-0.42, -0.2, 0.24], [0.4, -0.26, 0.2], [-0.5, 0.12, 0.17], [0.48, 0.1, 0.24]] as const;
 
@@ -201,11 +206,11 @@ const mimes: Obstacle = {
   solid(row) {
     const { r3, trap, y, z, wall, beyond, put, cast, tones: { colorOf, specks }, tools: { isWall, COLUMNS } } = row;
     if (!trap.top) return;
-    // The ground of the passage is pale: once the beetle is aside, one sees where to go.
-    for (const { column } of trap.cells) r3.box(column, y + 0.01, z, 1, 0.012, 0.96, specks.dust);
     if (trap.cells.length > 0) for (let column = -beyond; column < COLUMNS + beyond; column++) if (isWall(trap, column)) put(r3, wall, column, y, z);
     const at = mimeAt(row);
     if (!at) return;
+    // The ground of the passage is pale where nothing of the beetle is any more: one sees where to go.
+    for (const { column } of trap.cells) if (Math.abs(column - at.x) > 1.4) r3.box(column, y + 0.01, z, 1, 0.012, 0.96, specks.dust);
     if (at.sunk > 0) for (let column = -beyond; column < COLUMNS + beyond && at.sunk < 1; column++) if (Math.abs(column - trap.mime!.column - 0.5) > 1) put(r3, wall, column, y - TOP * at.sunk, z);
     const { stone } = trap.mime!;
     if (stone >= 0 && at.sunk === 0) {
