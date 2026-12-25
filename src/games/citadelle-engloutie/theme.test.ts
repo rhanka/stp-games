@@ -4,6 +4,7 @@ import type { Material } from '../../gl3d/materials';
 import { develop, shade, toLinear } from '../../gl3d/moods';
 import { LIFT, WORN } from './diver3d';
 import { PLATE } from './over';
+import { LIGHT } from './spray';
 import { SPINE, TABLET } from './waterworks3d';
 import { BRASS, INK, RUIN, type Tone, tone, VAULT, VEIL } from './theme';
 
@@ -68,4 +69,13 @@ it('the gauge is read over the palest stone: the sea on its plate, and its plate
   expect(between(INK.waterLine, plate)).toBeGreaterThanOrEqual(3.2);
   expect(between(plate, INK.stoneEdge)).toBeGreaterThanOrEqual(3.9);
   expect(between(INK.foam, plate)).toBeGreaterThanOrEqual(3);
+});
+
+it('keeps the stream distinct from its contour in both views', () => {
+  expect(contrast('jet', 'outline')).toBeGreaterThanOrEqual(3);
+  for (const lit of [0, 1]) {
+    const edge = shade(VAULT, [0, 0, 1], INK.outline, { lit, air: 1 });
+    const core = shade(own(LIGHT), [0, 0, 1], INK.jet, { lit, air: 1 });
+    expect(between(core, edge)).toBeGreaterThanOrEqual(3);
+  }
 });

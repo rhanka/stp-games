@@ -2,6 +2,7 @@
 import { copyState, type Input, type State, tileAt } from '../../platform';
 import { isWall } from '../../platform/body';
 import type { Act, Weight } from '../../platform/weight';
+import { breath, CYCLE } from './breath';
 import { type Dive, diverOf, isDrowned, stepDive, wheelNear } from './dive';
 
 export type Move = readonly (readonly [Input & { readonly use?: boolean }, number])[];
@@ -128,12 +129,23 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
   // A sea that comes back for ever: the same moment of the next tide is the same place.
   const round = dive.tide?.round ? 60 * (dive.tide.ebb + dive.tide.slack + dive.tide.flood) : 0;
   const slot = 60 * every;
+  // Keep the warning, blow and calm apart even at low sea. Replay may share a result only at the very same step within the cycle.
+  const jet = dive.room.jets?.[0];
   const timeOf = ({ steps }: State) => (round ? steps % round : steps);
   /** Up to the next slot, or a place where she only waits would never be seen later than once. Without a clock, ten seconds: the water that runs changes less in one than what tells two places apart. */
-  const patience = (state: State): Move => [[WAIT, clock ? Math.min(slot - (timeOf(state) % slot), round ? round - timeOf(state) : Infinity, until - state.steps) : 600]];
+  const patience = (state: State): Move => {
+    // At low sea, wait for the next change of the breath instead of waiting ten seconds for a basin.
+    if (jet && !clock) {
+      const phase = breath(state.steps, -Infinity, jet);
+      let wait = 1;
+      while (wait < CYCLE && breath(state.steps + wait, -Infinity, jet) === phase) wait++;
+      return [[WAIT, wait]];
+    }
+    return [[WAIT, clock ? Math.min(slot - (timeOf(state) % slot), round ? round - timeOf(state) : Infinity, until - state.steps) : 600]];
+  };
   const all = clock || settles ? [...moves, PATIENCE] as const : moves;
   const gesture = (by: Move | typeof PATIENCE, state: State): Move => (by === PATIENCE ? patience(state) : by);
-  const keyOf = (state: State) => { const { x, y, act, broken, face, safeX, safeY } = diverOf(state); return [homes ? `${Math.round(safeX)}/${safeY}` : '', Math.round(x * 2), Math.round(y * 2), act, face, broken, state.steps >= until ? 'passed' : clock ? Math.floor(timeOf(state) / slot) : 0, state.won, ...state.taken.map((taken, i) => (dive.level.marks[i].name === 'piece' && taken ? 1 : 0)), ...state.own.map((one) => Math.round(one / 5))].join(); };
+  const keyOf = (state: State) => { const { x, y, act, broken, face, safeX, safeY } = diverOf(state); return [jet ? breath(state.steps, -Infinity, jet) : '', homes ? `${Math.round(safeX)}/${safeY}` : '', Math.round(x * 2), Math.round(y * 2), act, face, broken, state.steps >= until ? 'passed' : clock ? Math.floor(timeOf(state) / slot) : 0, state.won, ...state.taken.map((taken, i) => (dive.level.marks[i].name === 'piece' && taken ? 1 : 0)), ...state.own.map((one) => Math.round(one / 5))].join(); };
   const queue: Node[][] = [];
   const nodes = new Map<string, Node>();
   const [reached, hurts] = [new Set<number>(), new Set<string>()];
@@ -182,7 +194,7 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
    */
   const exactOf = (state: State): string => {
     const { since, seen, lip, ...hero } = diverOf(state);
-    return JSON.stringify([clock ? timeOf(state) : 0, RESTS.includes(hero.act) ? Math.min(since, 100) : since, state.steps - seen, hero.late > 0 ? lip : 0, hero, state.taken, state.own]);
+    return JSON.stringify([jet ? state.steps % CYCLE : 0, clock ? timeOf(state) : 0, RESTS.includes(hero.act) ? Math.min(since, 100) : since, state.steps - seen, hero.late > 0 ? lip : 0, hero, state.taken, state.own]);
   };
   const work = { met: 0, looked: 0, whole: 0 };
   const replay = (where: Dive, from: State, known?: Map<string, number>): number => {

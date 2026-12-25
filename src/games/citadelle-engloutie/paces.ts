@@ -5,8 +5,8 @@
  *
  * What they show, and no more: from each place that was found, the way out is reached, from its exact state. What they do not show:
  * - only the 21 gestures of MOVES are tried (robot.ts), not all that a hand can do;
- * - places are told apart by half metres, by five units of water and by slots of the tide: of those that fall together, only the first one found is played;
- * - in the rooms whose sea comes back once (bassins, dalles), the places that are reached only while it comes back are not searched. Nobody stays there: the sea takes the room, which begins again;
+ * - places are told apart by half metres, by five units of water and by slots of the tide: of those that fall together, only the first one found is played. In souffle the three phases separate places, but steps inside each phase still merge;
+ * - in the rooms whose sea comes back once (bassins, dalles, souffle), the places that are reached only while it comes back are not searched. Nobody stays there: the sea takes the room, which begins again;
  * - a safe place is checked for one thing, that waiting there does not hurt again.
  */
 import { describe, expect, it } from 'vitest';
@@ -41,7 +41,7 @@ export const proveLift = (id: RoomId, pace: Pace, part: number, parts: number) =
 export const proveClock = (id: RoomId, pace: Pace, part = 1, parts = 1) => describe.runIf(process.env.WHOLE)(`the sea is the clock in ${id}, at the pace "${pace}", part ${part} of ${parts}`, () => {
   const room = roomOf(id);
   const { ebb, slack } = PACES[pace];
-  // While the sea is out, the hour changes nothing: what she can do from a place is searched once, and not for each hour. So the tide is searched in two parts.
+  // While the sea is out, only the breath keeps time: what she can do from a place is searched once, and not for each hour. So the tide is searched in two parts.
   it('leaves the time to finish, and no place without a way out before the second half of the low sea', async () => {
     const worked = clock();
     const tell = (far: string) => console.log(`${id} ${pace} ${part}/${parts}: ${far} ${worked()}`);
@@ -53,6 +53,7 @@ export const proveClock = (id: RoomId, pace: Pace, part = 1, parts = 1) => descr
     const dry = createDive(room, 'vif');
     const found = explore(dry, { starts: ebbing.passed, start: low, settles: true, homes, most: 20_000 });
     expect([found.won, found.locked]).toEqual([true, []]);
+    if (room.jets) expect(dive.level.marks.filter(({ name }, i) => name === 'piece' && !ebbing.reached.has(i) && !found.reached.has(i))).toEqual([]);
     // Sea out: each place is played to the way out, in less than half of the low sea. So whoever is there at the middle of it, or before, gets out before it comes back.
     const out = await found.prove(dry, undefined, [part - 1, parts], tell);
     console.log(`${id} ${pace} ${part}/${parts}: ${ebbing.states} and ${found.states} places, the second ones proved ${worked()}`);
