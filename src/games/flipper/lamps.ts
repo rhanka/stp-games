@@ -27,7 +27,7 @@ export function arrowAt(world: World, goal: string): Arrow {
 /** Darker than they look: the sun is on them, and too much light would turn them pale. Then as they look, for a device without lights. */
 const [SUNNY, BARE] = [true, false].map((sun) => {
   const paint = (color: string, light: number) => (sun ? dim(hex(color), light) : hex(color));
-  return { AMBER: paint('ffe600', 0.36), GREEN: paint('1fc26a', 0.4), ORANGE: paint('ffa02a', 0.45), BLUE: paint('35b2e0', 0.45) };
+  return { AMBER: paint('ffe600', 0.36), GREEN: paint('1fc26a', 0.4), ORANGE: paint('ffa02a', 0.45), BLUE: paint('35b2e0', 0.45), VIOLET: paint('b05cff', 0.42) };
 });
 const TICK = hex('fffaf0');
 const GLASS_DARK = hex('2a1710');
@@ -56,8 +56,10 @@ const faceOf = (mesh: Mesh): Mesh => {
 const LIT = 0.3;
 const HALO = 3.1;
 
-/** Fills `out` with up to 5 lit arrows: active goals first, then steady blue open ways while a chain window is open. */
-export function arrowState(world: World, round: Round, out: Map<string, 'goal' | 'blue'>): void {
+export type ArrowKind = 'goal' | 'treasure' | 'blue';
+
+/** Fills `out` with up to 5 lit arrows: active goals, then the treasure, then steady blue open ways while a chain runs. */
+export function arrowState(world: World, round: Round, out: Map<string, ArrowKind>): void {
   out.clear();
   if (round.told) return;
   const { byId, parts } = world;
@@ -65,6 +67,11 @@ export function arrowState(world: World, round: Round, out: Map<string, 'goal' |
     const g = round.left[i];
     const id = g.by ?? g.id;
     if (g.count > 0 && round.wants(g.id) && !byId[id].def.floor) out.set(id, 'goal');
+  }
+  if (round.loose) {
+    const t = round.treasure;
+    if (t && out.size < 5 && !out.has(t) && !byId[t].def.floor) out.set(t, 'treasure');
+    return;
   }
   if (round.window <= 0) return;
   for (let i = 0; i < parts.length && out.size < 5; i++) {
@@ -84,7 +91,7 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
   const sizes = arrows.map((a) => (arrows.some((b) => b !== a && Math.hypot(a.x - b.x, a.z - b.z) < 0.95) ? 0.23 : SIZE));
   const turns = arrows.map(({ dx, dz }) => Math.atan2(-dx, -dz));
   const halo: [number, number, number, number] = [0, 0, 0, 0];
-  const litArrows = new Map<string, 'goal' | 'blue'>();
+  const litArrows = new Map<string, ArrowKind>();
 
   const shine = (r: Renderer3D, x: number, z: number, size: number, color: Color, on: number) => {
     if (on <= 0.02) return;
@@ -153,8 +160,9 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
     /** `lost`: from 0 to 1 once the last ball is gone. */
     draw(r: Renderer3D, view: TableView, calm: boolean, lost: number) {
       const strong = 1 - 0.6 * lost;
-      const { AMBER, GREEN, ORANGE, BLUE } = r.level === 'plain' ? BARE : SUNNY;
+      const { AMBER, GREEN, ORANGE, BLUE, VIOLET } = r.level === 'plain' ? BARE : SUNNY;
       const pulse = calm ? 1 : breath(view.time);
+      const beat = calm ? 1 : 0.55 + 0.45 * Math.cos((2 * Math.PI * view.time) / 0.6);
       r.push();
       r.material('matte');
       for (let i = 0; i < STORY.length; i++) {
@@ -175,10 +183,11 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
         const green = left(view.reached(id), TIME.reached);
         if (!state && green <= 0) continue;
         const wanted = state === 'goal';
+        const treasure = id === round.treasure && (wanted || state === 'treasure');
         const blue = state === 'blue';
-        const color = wanted ? AMBER : blue ? BLUE : GREEN;
-        const on = (wanted ? pulse : blue ? 0.85 : green) * strong;
-        const grow = (sizes[i] / SIZE) * (wanted ? 1.25 : 1);
+        const color = wanted ? AMBER : treasure ? VIOLET : blue ? BLUE : GREEN;
+        const on = (wanted ? pulse : treasure ? beat : blue ? 0.85 : green) * strong;
+        const grow = (sizes[i] / SIZE) * (wanted || treasure ? 1.25 : 1);
         r.push();
         r.translate(x, 0.04, z);
         r.rotateY(turns[i]);
@@ -191,7 +200,10 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
         r.glow(LIT * on);
         r.mesh(GLASS, 0, 0, 0.012, color);
         r.pop();
-        shine(r, x, z, sizes[i], color, on);
+        if (treasure) {
+          shine(r, x, z, sizes[i] * 2, VIOLET, beat * strong);
+          if (calm) shine(r, x, z, sizes[i] * 2.6, VIOLET, 0.6 * strong);
+        } else shine(r, x, z, sizes[i], color, on);
       }
       r.pop();
     },

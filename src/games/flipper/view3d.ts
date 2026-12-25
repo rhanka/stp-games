@@ -11,7 +11,6 @@ import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { STEP } from '../../core/loop';
 import { createMachine, keepOut, porthole } from './cabinet';
 import { BALLS, BEADS, type Cut, cutOf, hex, LIP, Pen, RAD, VEILS } from './kit';
-import { createLamps } from './lamps';
 import { ENDED, pushed, smooth, standing, TIME } from './motion';
 import { FLAT } from './part';
 import type { Ball, Rail, World } from './physics';
@@ -85,6 +84,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   const scene = sceneOf(world);
   const { lamps: lights, trail: wake, bubbles } = scene;
   let dust: ReturnType<NonNullable<typeof FLAT.dust>> | undefined;
+  let lamps: ReturnType<NonNullable<typeof FLAT.lamps>> | undefined;
 
   /** For each part: seconds since it was hit, since it came or went, and since a goal on the way through it was reached. */
   const hit = parts.map(() => ENDED);
@@ -153,6 +153,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
 
   /** 0 to 1 while a ride carries the ball, and back before the ball is free. */
   const aboard = () => {
+    if (round.loose) return 0;
     for (const { rail, wait } of sim.balls) if (rail?.ride) return smooth(Math.min(wait, rail.ride - 0.2 - wait) / TIME.camera);
     return 0;
   };
@@ -189,14 +190,14 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   // frame, and that is where the lighter drawing comes. It comes back before the first frame of a later round, which makes its own models.
   const make = (cut: Cut) => {
     const machine = createMachine(world, sim.flippers, scene);
-    const lamps = createLamps(world, round, scene.colors);
+    const withLamps = !!lamps;
     const still = (inner: Renderer3D) => {
       const w = new Pen(inner);
       machine.still(w);
       if (!cut) scene.around?.(w);
-      lamps.still(w);
+      lamps?.still(w);
     };
-    return { cut, machine, lamps, still, icon: porthole(scene, view), ball: BALLS[cut], bead: BEADS[cut], veil: VEILS[cut] };
+    return { cut, withLamps, machine, still, icon: porthole(scene, view), ball: BALLS[cut], bead: BEADS[cut], veil: VEILS[cut] };
   };
   let made: ReturnType<typeof make> | null = null;
 
@@ -352,8 +353,10 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     render(r, pull) {
       calm = r.reducedMotion;
       frame = r;
+      lamps ??= FLAT.lamps?.(world, round, scene.colors);
       const cut = cutOf(r.level);
-      const again = made?.cut !== cut;
+      const withLamps = !!lamps;
+      const again = made?.cut !== cut || made?.withLamps !== withLamps;
       if (!made || again) made = make(cut);
       view.time = calm ? 0 : time;
       view.step = round.step;
@@ -366,8 +369,8 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
         lookFor = r.theme;
         mood = now;
         look = {
-          // Every name of a model belongs to one table, one level of play and one cut.
-          set: `${table.id} ${world.levelName} ${cut}`,
+          // Every name of a model belongs to one table, one level of play and one cut; bare until the lamps arrive.
+          set: `${table.id} ${world.levelName} ${cut}${made.withLamps ? '' : ' bare'}`,
           mood: { ...mood, exposure: mood.exposure * (r.theme.dark ? 1 : 1.12) },
           // Without the lights, the dark of the page makes the evening, more of it far away.
           ...(cut > 1 && r.theme.dark && { fog: { near: -14, far: 51 } }),
@@ -381,15 +384,16 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       if (scene.far) r.under(scene.far.state(view), far);
       made.machine.draw(r, view, pull ?? 0, lead);
       made.icon(r);
-      made.lamps.draw(r, view, calm, lost);
+      lamps?.draw(r, view, calm, lost);
       r.push();
       scene.draw(r, view);
       r.pop();
-      for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 1.23, 20.66 + 0.115 * i, 0.27, made.bead);
-      for (const q of sim.balls) if (q.live) drawBall(r, q);
-      if (calm) return;
+      let live = 0;
+      for (const q of sim.balls) if (q.live) { drawBall(r, q); live++; }
+      const bead = live > 2 && !cut ? BEADS[1] : made.bead;
+      for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 1.23, 20.66 + 0.115 * i, 0.27, bead);
       dust ??= FLAT.dust?.(round, wake, bubbles);
-      dust?.solid(r, made.veil, spot);
+      dust?.solid(r, made.veil, spot, bead, sphere, glide);
     },
   };
 }
