@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { STEP, testTheme } from '../../../core/testing';
-import { contrast } from '../../../gl/color';
 import { FluidScene } from '../../../gl3d/fluid';
-import { moodOf, shade } from '../../../gl3d/moods';
+import { moodOf } from '../../../gl3d/moods';
 import { RecordingRenderer3D } from '../../../gl3d/testing';
-import { hex } from '../kit';
 import { compile, curve, type LevelName, type Rail } from '../physics';
 import { createRound, riding } from '../rules';
 import table from '../tables/eighty-days';
 import { solidView } from '../testing/parts';
+import { lostOn, seats } from '../testing/steel';
 import { screenOf } from '../testing/screen';
 import { drawn, DRAWN, loose, openScene, placed, type Triangle } from '../testing/space';
 import { tell } from '../testing/story';
@@ -89,18 +88,13 @@ describe('the light goes round the world', () => {
     expect(seen.size).toBe(4);
   });
 
-  it('keeps the ball brighter or darker than what it rolls on, in each of them', () => {
+  it('keeps the ball of steel brighter or darker than what it rolls on, in each of them, from every seat', () => {
     const { view, go, mood } = open();
     for (const step of [0, 1, 2, 3]) {
       if (step > 0) go(step);
       for (let i = 0; i < 240; i++) view.update(STEP);
       const now = mood();
-      const ball = shade(now, [0, 1, 0], hex('f4f4ff'), { lit: 1, air: 1, material: 'ceramic' });
-      const edge = shade(now, [0, -0.5, 0.87], hex('f4f4ff'), { lit: 0, air: 0.5, material: 'ceramic' });
-      for (const [what, floor] of Object.entries({ lining: '6b1e2c', sea: '1d6673', land: 'e3b45c', page: 'f3e6c8' })) {
-        const under = shade(now, [0, 1, 0], hex(floor), { lit: 1, air: 1, material: 'satin' });
-        expect(Math.max(contrast(ball, under), contrast(edge, under)), `${step} ${what}`).toBeGreaterThan(1.8);
-      }
+      expect(lostOn(now, 'tour-du-monde', { lining: '6b1e2c', sea: '1d6673', land: 'e3b45c', page: 'f3e6c8' }, seats(view)), `${step}`).toEqual([]);
     }
   });
 });

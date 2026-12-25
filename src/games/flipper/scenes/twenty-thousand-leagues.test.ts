@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { STEP } from '../../../core/testing';
-import { contrast } from '../../../gl/color';
-import { moodOf, shade } from '../../../gl3d/moods';
+import { moodOf } from '../../../gl3d/moods';
 import { RecordingRenderer3D } from '../../../gl3d/testing';
-import { hex } from '../kit';
 import { compile } from '../physics';
 import { createRound } from '../rules';
 import { drawn, DRAWN, openScene } from '../testing/space';
 import table from '../tables/twenty-thousand-leagues';
 import { solidView } from '../testing/parts';
+import { lostOn, seats } from '../testing/steel';
 import { crossed, hidden } from '../testing/ways';
 
 const open = (seed = 3) => {
@@ -81,17 +80,14 @@ describe('the dive', () => {
   });
 });
 
-it('keeps the ball brighter or darker than what it rolls on, in the lagoon and in the deep', () => {
+it('keeps the ball of steel brighter or darker than what it rolls on, from every seat, in the lagoon and in the deep', () => {
   for (const step of [0, 2]) {
-    const { round, look } = ride('lock');
+    const { round, view, look } = ride('lock');
     round.step = step;
+    for (let i = 0; i < 1200; i++) view.update(STEP); // the dive takes its time
     const mood = moodOf(look());
-    const ball = shade(mood, [0, 1, 0], hex('f4f4ff'), { lit: 1, air: 1, material: 'ceramic' });
-    const edge = shade(mood, [0, -0.5, 0.87], hex('f4f4ff'), { lit: 0, air: 0.5, material: 'ceramic' });
-    for (const floor of ['2a9296', '14697f', '0a2a50']) {
-      const under = shade(mood, [0, 1, 0], hex(floor), { lit: 1, air: 1, material: 'satin' });
-      expect(Math.max(contrast(ball, under), contrast(edge, under)), `${step} ${floor}`).toBeGreaterThan(1.8);
-    }
+    expect(mood.sky[0] < 0.2, 'in the deep').toBe(step === 2);
+    expect(lostOn(mood, 'vingt-mille-lieues', { lagoon: '2a9296', slope: '14697f', deep: '0a2a50' }, seats(view)), `${step}`).toEqual([]);
   }
 });
 
