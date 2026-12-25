@@ -26,3 +26,10 @@ it('rejects broken hulls and saves with collisions or missing boats', () => {
   for (const state of ['21a', '40a', '04b', '00z', '00', '0xb']) expect(h.isState(state)).toBe(false);
   expect(h.next(h.start).every(h.isState)).toBe(true);
 });
+
+it('finds the hull before and after a slide and again after undo', () => {
+  for (const state of [h.start, '00b', '03b', '00b', h.start]) {
+    expect(h.at(state, 13)).toBe(state === h.start ? 1 : -2);
+    expect(h.at(state, 3)).toBe(state === '00b' ? 1 : -2);
+  }
+});

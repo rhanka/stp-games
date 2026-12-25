@@ -42,6 +42,18 @@ export function harbour(board: Board) {
     }
     return full;
   }
+  // A bump can refer to the previous position while the hull settles.
+  let current: { state: string; cells: Uint8Array } | undefined;
+  let previous: typeof current;
+  function at(state: string, cell: number) {
+    if (cell < 0) return -2;
+    if (current?.state !== state) {
+      const next = previous?.state === state ? previous : { state, cells: occupied(state)! };
+      previous = current;
+      current = next;
+    }
+    return (current.cells[cell] || 0) - 2;
+  }
   function range(state: string, i: number, full = occupied(state)!) {
     const { length, cells } = boats[i];
     let lo = +state[i], hi = lo;
@@ -55,7 +67,7 @@ export function harbour(board: Board) {
   const isDone = (state: string) => +state[0] === width - 2;
   return {
     board, start, boats, range, key, isDone,
-    at: (state: string, cell: number) => (occupied(state)![cell] || 0) - 2,
+    at,
     slide(state: string, i: number, dx: number, dy: number) {
       if (!boats[i] || isDone(state)) return state;
       const { lo, hi } = range(state, i);

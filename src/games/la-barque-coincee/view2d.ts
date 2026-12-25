@@ -2,7 +2,7 @@ import { hex, withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import type { Point2 } from '../../gl3d/shapes';
 import type { Shown } from '../../tiles/game';
-import type { Grid } from '../../tiles/layout';
+import type { Grid, Room } from '../../tiles/layout';
 import { BEYOND, ease, hash } from '../../tiles/numbers';
 import type { Harbour } from './rules';
 
@@ -53,14 +53,19 @@ export function buoy(r: Renderer, x: number, y: number, size: number, won: boole
   r.circle(x, y, size * 0.37, C.ink);
 }
 
-export function sea(r: Renderer, s: Shown) {
+const glints = Array.from({ length: 130 }, (_, i) => ({
+  u: hash(i), v: hash(i * 71), length: 18 + 8 * Math.sin(i),
+}));
+
+export function sea(r: Renderer, _s: Shown, rooms: readonly Room[] | null) {
   r.clear(r.theme.dark ? C.night : C.sea);
-  for (let i = 0; i < 130; i++) {
-    const x = hash(i) * r.width, y = hash(i * 71) * (r.height + 2 * BEYOND) - BEYOND;
-    const length = 18 + 8 * Math.sin(i + (r.reducedMotion ? 0 : s.time));
+  for (const { u, v, length } of glints) {
+    const x = u * r.width, y = v * (r.height + 2 * BEYOND) - BEYOND;
     r.line(x, y, x + length, y, 2, withAlpha(C.foam, 0.22));
   }
-  for (const x of [34, r.width - 34]) buoy(r, x, r.width === 360 ? 22 : 164, 18, true);
+  if (rooms) {
+    for (const { x, y } of rooms) buoy(r, x, y, 18, true);
+  } else for (const x of [34, r.width - 34]) buoy(r, x, 22, 18, true);
 }
 
 function boat(r: Renderer, p: Pose, x: number, y: number, k: number) {

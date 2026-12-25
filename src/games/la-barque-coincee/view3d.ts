@@ -2,9 +2,9 @@ import { withAlpha } from '../../gl/color';
 import type { Color } from '../../gl/types';
 import { plate } from '../../gl3d/shapes';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
-import { isAtRest, lightOf } from '../../tiles/around';
+import { isAtRest, lightOf, putAround } from '../../tiles/around';
 import type { View } from '../../tiles/game';
-import { hash } from '../../tiles/numbers';
+import { harbourPlace } from './harbour';
 import type { Harbour } from './rules';
 import { C, flat, hull, type Pose, poses, rim, sea } from './view2d';
 
@@ -83,43 +83,10 @@ function vessel(r: Renderer3D, p: Pose, time: number) {
   r.pop();
 }
 
-function beacon(r: Renderer3D, x: number, z: number, high: number, light: number) {
-  r.push();
-  r.translate(x, 0.12, z);
-  r.material('enamel');
-  r.cylinder(0, high / 2, 0, 0.119, high, C.red);
-  r.cylinder(0, high / 2, 0, 0.122, high * 0.38, C.sail);
-  r.cylinder(0, high, 0, 0.15, 0.05, C.ink);
-  r.cone(0, high + 0.21, 0, 0.16, 0.12, C.ink);
-  r.glow(light);
-  r.cylinder(0, high + 0.09, 0, 0.104, 0.16, C.gold);
-  r.halo(0, high + 0.09, 0.09, 0.94, [1, 0.69, 0.2, light * 0.48]);
-  r.pop();
-}
-
-function jetty(r: Renderer3D, x: number, z: number) {
-  r.push();
-  r.translate(x, 0, z);
-  r.material('wood');
-  for (let i = -5; i <= 5; i++) r.box(0, 0.04, i * 0.24, 1.2, 0.13, 0.225, i % 2 ? C.deck : C.wood, 0.014);
-  for (const side of [-1, 1]) {
-    for (const end of [-1, 1]) r.cylinder(side * 0.51, 0.08, end * 1.14, 0.095, 0.53, C.wood);
-    r.box(side * 0.42, 0.54, -0.6, 0.06, 0.93, 0.06, C.ink, 0);
-  }
-  r.material('cloth');
-  for (let i = -2; i <= 2; i++) for (const side of [-1, 1]) {
-    r.push();
-    r.translate(i * 0.238, 0.88, -0.6 + side * 0.29);
-    r.rotateX(side * 0.39);
-    r.box(0, 0, 0, 0.24, 0.052, 0.64, i % 2 ? C.sail : C.red, 0);
-    r.pop();
-  }
-  r.pop();
-}
-
 export function harbourView(h: Harbour): View {
   const { width: w, height: d, tiles } = h.board;
   const gate = h.boats[0].lane + 0.5;
+  const place = harbourPlace(w, d, gate);
   const look = (dark: boolean): SceneLook => ({
     whole: true, stage: { min: [-8,-1,-9], max: [8,2,7] },
     background: dark ? C.night : C.sea,
@@ -138,18 +105,12 @@ export function harbourView(h: Harbour): View {
       const dark = r.theme.dark;
       begin(dark ? night : day);
       const time = isAtRest(r) ? 0 : s.time;
-      const light = dark ? 1.35 : 0.25;
       r.material('water');
       r.box(0,-0.13,0,70,0.2,70,dark ? C.night : C.sea,0);
       r.box(0,-0.05,0,w,0.1,d,dark ? C.deep : C.pool,0);
+      putAround(r, h.board, 0, place, 0, 1);
       r.push();
       r.translate(-w/2,0,-d/2);
-      // Short broken glints outside the mole as well as inside the basin.
-      for (let i = 0; i < 155; i++) {
-        const x = (hash(i*13)-0.5)*16+w/2, z = (hash(i*47)-0.5)*16+d/2;
-        const gleam = Math.sin(time*1.6+i*7);
-        r.box(x+0.09*gleam,0.006,z,0.25+0.12*gleam,0.006,0.028,withAlpha(C.foam,0.32+0.16*gleam),0);
-      }
       for (let i=1;i<w;i++) r.box(i,0.003,d/2,0.018,0.004,d,withAlpha(C.ink,0.23),0);
       for (let j=1;j<d;j++) r.box(w/2,0.003,j,w,0.004,0.018,withAlpha(C.ink,0.23),0);
       r.material('stone');
@@ -167,9 +128,6 @@ export function harbourView(h: Harbour): View {
         r.cylinder(x,0.285,z,0.21,0.035,C.sail);
         r.cylinder(x,0.31,z,0.14,0.024,C.ink);
       }
-      beacon(r,0.6,-0.16,0.82,light);
-      beacon(r,w+0.16,gate-0.73,0.53,light+(s.joy>=0 && !r.reducedMotion ? Math.sin(s.joy*Math.PI) : 0));
-      beacon(r,w+0.16,gate+0.86,0.14,light);
       for (const side of [-1,1]) {
         r.push();
         r.translate(w+0.2,0.035,gate+side*0.1);
@@ -177,8 +135,6 @@ export function harbourView(h: Harbour): View {
         r.box(0,0,0,0.31,0.02,0.075,C.sail,0);
         r.pop();
       }
-      jetty(r,-1.57,d/2);
-      jetty(r,w-1.1,-2.08);
       for (const p of poses(h,s,r.reducedMotion)) vessel(r,p,time);
       r.pop();
     },
