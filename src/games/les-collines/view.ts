@@ -127,7 +127,12 @@ function ground2d(r: Renderer, { width, middle, stretch }: Plan, won: number | n
     else r.circle(at(x), y, 3.6, lit(C.leaf[0], 0.4));
   });
   drawMarmot(r, at(MARMOT.x), MARMOT.y, won === null ? outOf(scene.state) : 2, won === null || calm ? 0 : 9 * Math.abs(Math.sin(won * 6)));
-  drawBoard(r, at(SIGN.x), SIGN.y, scene);
 }
 
-export const look: Look = { cloth: C.lawn, line: C.edge, back: { ground: hex(0x2d5f8f), line: hex(0xf5dc8a) }, ground2d };
+export const look: Look = {
+  cloth: C.lawn,
+  line: C.edge,
+  back: { ground: hex(0x2d5f8f), line: hex(0xf5dc8a) },
+  ground2d,
+  sign2d: (r, { middle, stretch }, scene) => drawBoard(r, middle + (SIGN.x - 180) * stretch, SIGN.y, scene),
+};

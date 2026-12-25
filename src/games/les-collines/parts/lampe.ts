@@ -3,7 +3,6 @@ import { withAlpha } from '../../../gl/color';
 import { lampeOf } from '../../../patience/lampe';
 import { SALON } from '../../../patience/salon';
 import type { Skin } from '../../../patience/view3d';
-import { SIGN, drawBoard } from '../view';
 
 const { card: { paper }, mark, table: { edge, night } } = SALON;
 /** Its holes, in units of the plan: seven, then seven under them, as the path of the meadow. */
@@ -15,7 +14,7 @@ const look: Skin = {
   ...first,
   flat: {
     ...first.flat,
-    // The same board from above, and the two values to look for of the easy level.
+    // The same board from above.
     ground2d(r, plan, won, time, scene) {
       first.flat.ground2d(r, plan, won, time, scene);
       const { now, best } = scene.row;
@@ -28,7 +27,6 @@ const look: Skin = {
         if (i < now) r.circle(at(x), y, 7.5, mark);
         else if (i < best) r.circle(at(x), y, 4, paper);
       });
-      drawBoard(r, at(SIGN.x), SIGN.y, scene);
     },
   },
   moving(r3, place, { row: { now, best } }) {
