@@ -12,12 +12,12 @@ import { type BoardSize, createSeatedCamera, drawTable } from '../../gl3d/board/
 import { type BoardStep, seenStep } from '../../gl3d/board/keys';
 import { type SeatColors, createArc, createHelp, HELP_TIME, seatColors } from '../../gl3d/board/seat';
 import { WIDE, drawAround, lookAround } from '../../gl3d/cards/around';
-import { type CardPose, type Cast, createCast, createPose, drawCard, pushCard } from '../../gl3d/cards/card';
+import { type CardPose, type CardShape, type Cast, createCast, createPose, drawCard, pushCard } from '../../gl3d/cards/card';
 import { type CardMotion, type Leg, createMotion } from '../../gl3d/cards/motion';
 import { cardAt, groundAt } from '../../gl3d/cards/pick';
 import { project } from '../../gl3d/picking';
 import { SIGNAL, WOODS, drawThings } from '../../gl3d/places/table';
-import type { MutableVec3, Renderer3D } from '../../gl3d/types';
+import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
 import { type Part, SHAPE, UNITS, drawBlank, drawBox, drawHidden, drawInk, drawOpen, drawRing, drawTurning } from './cards3d';
 import { BUTTON, CARD, FLAT, type Plan, SOLID, type Spacing, TABLEAU_Y, TOP_Y, UPRIGHT, VIEW, createLayout } from './layout';
 import { type Card, cardOf, COLUMNS, dealt, DECK, type State, SUITS, suitOf, rankOf, type Suit } from './rules';
@@ -41,10 +41,6 @@ const PITCH = (50 * Math.PI) / 180;
 const CONVERGE = 0.94;
 
 /** Metres. */
-const THICK = SHAPE.thickness;
-const LONG = SHAPE.length;
-/** From one card to the next in a pile: they are pressed together, or the stock would be a tower. */
-const PRESSED = THICK / 2;
 const PICKED = 0.13;
 const HELD = 0.55;
 const HELD_TILT = 0.12;
@@ -97,27 +93,64 @@ export interface Table {
   readonly showsHelp: boolean;
 }
 
+type Model = (r3: Renderer3D) => void;
+/** Sizes and slopes of a look. */
+interface Style {
+  readonly shape: CardShape;
+  readonly shelf: { readonly tilt: number; readonly foot: number };
+  readonly pitch: number;
+  /** What the far side keeps of the width of the near one. */
+  readonly converge: number;
+  readonly upright: Spacing;
+  /** What another shape changes: held flat, all the height is for the cards, and a long column is pressed more. */
+  readonly wide: Partial<Spacing>;
+  /** Around the cards, in units of the layout. */
+  readonly margin: { readonly x: number; readonly y: number };
+  /** The least at each side of a screen held flat. */
+  readonly aside: number;
+  /** Its light, and the name under which its models are kept. */
+  readonly lookOf: (look: SceneLook, dark: boolean) => SceneLook;
+  readonly models: Readonly<Record<'blank' | 'hidden' | 'open' | 'turning', Model>>;
+  /** What is printed on a card, and `left`: the units that the next card of its column leaves of a strip. */
+  readonly ink: (r3: Renderer3D, card: Card, part: Shown['part'], left: number) => void;
+}
+/** Other cards on another table: a file of `parts/`. The places, the marks and the rules are those of the game. */
+export interface Skin extends Style {
+  /** On the table, under a card. */
+  under(r3: Renderer3D, pose: Readonly<CardPose>): void;
+  /** All that never moves. */
+  table(r3: Renderer3D, slots: readonly { pose: Readonly<CardPose> }[]): void;
+}
+const CLASSIC: Style = {
+  shape: SHAPE, shelf: SHELF, pitch: PITCH, converge: CONVERGE, upright: SOLID, wide: { bottom: 450, hidden: { most: 17, least: 5 }, read: 24 }, margin: { x: 10, y: 0 }, aside: ASIDE,
+  lookOf: (look) => ({ ...look, set: 'solitaire' }),
+  models: { blank: drawBlank, hidden: drawHidden, open: drawOpen, turning: drawTurning },
+  ink: drawInk,
+};
+
 const wobble = (index: number, seed: number) => Math.sin((index + 1) * 12.9898 + seed * 78.233);
 export const worldX = (x: number) => (x - MIDDLE_X) / UNITS;
 const same = (a: Readonly<CardPose>, b: Readonly<CardPose>) =>
   a.x === b.x && a.y === b.y && a.z === b.z && a.spin === b.spin && a.tilt === b.tilt && a.turn === b.turn;
 
 /** A table, for the places of its cards: from behind the shelf to under the longest column. */
-function roomOf(spacing: Spacing) {
+function roomOf({ shape, shelf, margin }: Style, spacing: Spacing) {
+  const { thickness: THICK, length: LONG } = shape;
+  const PRESSED = THICK / 2;
   const layout = createLayout(spacing);
   const foot = spacing.bottom + 7;
   const middle = (TOP + foot) / 2;
-  const size: BoardSize = { columns: (6 * spacing.pitch + CARD.width + 10) / UNITS, rows: (foot - TOP) / UNITS };
+  const size: BoardSize = { columns: (6 * spacing.pitch + CARD.width + margin.x) / UNITS, rows: (foot - TOP + margin.y) / UNITS };
   const worldZ = (y: number) => (y - middle) / UNITS;
   /** A card flat on the cloth, `level` cards above it. */
   const flatAt = (x: number, y: number, level: number, turn = 0): CardPose =>
     createPose({ x: worldX(x + CARD.width / 2), y: THICK / 2 + level * PRESSED, z: worldZ(y + CARD.height / 2), turn });
   /** A card on the slope of the shelf. */
   const shelfAt = (suit: Suit, level: number): CardPose => {
-    const [sin, cos] = [Math.sin(SHELF.tilt), Math.cos(SHELF.tilt)];
+    const [sin, cos] = [Math.sin(shelf.tilt), Math.cos(shelf.tilt)];
     const up = THICK / 2 + level * PRESSED;
     return createPose({
-      x: worldX(layout.foundationX(suit) + CARD.width / 2), y: SHELF.foot + (LONG / 2) * sin + up * cos, z: worldZ(TOP_Y + CARD.height) - (LONG / 2) * cos + up * sin, tilt: SHELF.tilt,
+      x: worldX(layout.foundationX(suit) + CARD.width / 2), y: shelf.foot + (LONG / 2) * sin + up * cos, z: worldZ(TOP_Y + CARD.height) - (LONG / 2) * cos + up * sin, tilt: shelf.tilt,
     });
   };
   /** The places that may be empty, as cards without a thickness. */
@@ -126,17 +159,11 @@ function roomOf(spacing: Spacing) {
     { ...layout.STOCK, pose: slotOf(layout.STOCK.x, TOP_Y) },
     { ...layout.WASTE, pose: slotOf(layout.WASTE.x, TOP_Y) },
     ...SUITS.map((suit) => ({ x: layout.foundationX(suit), y: TOP_Y, pose: shelfAt(suit, -0.8) })),
-    ...Array.from({ length: COLUMNS }, (_, index) => ({ x: layout.columnX(index), y: SOLID.tableau, pose: slotOf(layout.columnX(index), SOLID.tableau) })),
+    ...Array.from({ length: COLUMNS }, (_, index) => ({ x: layout.columnX(index), y: spacing.tableau, pose: slotOf(layout.columnX(index), spacing.tableau) })),
   ];
   return { layout, size, middle, worldZ, flatAt, shelfAt, slots };
 }
 type Room = ReturnType<typeof roomOf>;
-const ROOM = roomOf(SOLID);
-/** Held flat, all the height is for the cards: a long column is pressed more, and the columns go apart where a finger needs it. */
-const wideRoom = (spread: number, corner?: Spacing['corner']) => {
-  const pitch = SOLID.pitch * spread;
-  return roomOf({ ...SOLID, pitch, left: MIDDLE_X - CARD.width / 2 - 3 * pitch, bottom: 450, hidden: { most: 17, least: 5 }, corner, read: 24 });
-};
 
 /** What a card is to the view. */
 interface Shown {
@@ -155,12 +182,23 @@ interface Shown {
   known: boolean;
   /** The card that lies on it, and what that one leaves of it. */
   above: Card | null;
-  part: Part | 'none';
+  part: Part;
   /** Where it is drawn. */
   pose: CardPose;
 }
 
-export function createView3D(table: Table): View3D {
+export function createView3D(table: Table, skin?: Skin): View3D {
+  const style = skin ?? CLASSIC;
+  const { shape: SHAPE, upright: SOLID, models, ink } = style;
+  const { thickness: THICK, length: LONG } = SHAPE;
+  /** From one card to the next in a pile: they are pressed together, or the stock would be a tower. */
+  const PRESSED = THICK / 2;
+  const ROOM = roomOf(style, SOLID);
+  /** The columns go apart where a finger needs it. */
+  const wideRoom = (spread: number, corner?: Spacing['corner']) => {
+    const pitch = SOLID.pitch * spread;
+    return roomOf(style, { ...SOLID, ...style.wide, pitch, left: MIDDLE_X - CARD.width / 2 - 3 * pitch, corner });
+  };
   /** The room of the moment. The camera reads its size at each turn. */
   let room = ROOM;
   let { layout, worldZ, flatAt, shelfAt, slots } = room;
@@ -171,7 +209,7 @@ export function createView3D(table: Table): View3D {
   let isStage = false;
   let age = 0;
   const camera = createSeatedCamera(VIEW, size, {
-    fit: { ...AREA }, pitch: PITCH, converge: CONVERGE, tallest: 0.5, flat: lying, arrives: true,
+    fit: { ...AREA }, pitch: style.pitch, converge: style.converge, tallest: 0.5, flat: lying, arrives: true,
   });
   const arc = createArc(camera, size);
   let help = createHelp(texts.help, HELP_Y);
@@ -243,13 +281,14 @@ export function createView3D(table: Table): View3D {
           // Its near edge is on the cloth, and it leans on the card before it: on the near edge of that one, or on its far part.
           const near = step / UNITS;
           // Those that are a mere edge lean no more than others.
-          tilt = Math.min((THICK * UNITS) / 5, Math.max(THICK / near, (THICK + (LONG - near) * tilt) / LONG));
+          tilt = Math.min(0.384, Math.max(THICK / near, (THICK + (LONG - near) * tilt) / LONG));
         }
         const rest = flatAt(x, y, 0, isUp ? 0 : Math.PI);
         rest.tilt = tilt;
         rest.y += (LONG / 2) * Math.sin(tilt);
         lay(card, x, y, flat.columnX(index), flatY, i, rest, isUp);
-        cover(all[i - 1], card, 'strip');
+        // Of a hidden card that is a mere edge, no print is drawn: it would come through the next one.
+        cover(all[i - 1], card, i <= column.down.length && steps.down < 2 ? 'none' : 'strip');
       });
     });
   };
@@ -393,11 +432,11 @@ export function createView3D(table: Table): View3D {
   const drawFrame = (r3: Renderer3D, pose: Readonly<CardPose>, target: boolean, strong: boolean) => {
     pushCard(r3, pose);
     r3.material('matte');
-    drawRing(r3, WOODS.ebony, strong ? 1.17 : 1.1);
+    drawRing(r3, WOODS.ebony, strong ? 1.17 : 1.1, LONG);
     r3.material('enamel');
     r3.translate(0, 0.004, 0);
     r3.glow(strong ? 0.6 : 0.25);
-    drawRing(r3, target ? SIGNAL : WOODS.boxwood, strong ? 1.13 : 1.07);
+    drawRing(r3, target ? SIGNAL : WOODS.boxwood, strong ? 1.13 : 1.07, LONG);
     r3.pop();
   };
   const drawMarks = (r3: Renderer3D, { targets, aimed, picked, cursor, stockAimed }: Scene) => {
@@ -466,13 +505,13 @@ export function createView3D(table: Table): View3D {
       };
       if (!wide) furnish(ROOM, VIEW);
       // Beside the message, on a tablet too.
-      const half = width - plan.middle - ASIDE;
+      const half = width - plan.middle - style.aside;
       const area = { x: plan.middle - half, y: 3, width: 2 * half, height: height - 6 };
       for (let [spread, more, turn] = [1, 2, 0]; wide && more > 1 && turn < 6; turn++) {
         // The same corner as in 2D, on the cloth.
         const furnishTo = (corner?: Spacing['corner']) => furnish(wideRoom(spread, corner), { width, height }, area);
         furnishTo();
-        if (plan.corner && groundAt(camera.base, plan.corner.x, plan.corner.y, 0, point)) furnishTo({ x: point[0] * UNITS + MIDDLE_X, y: point[2] * UNITS + room.middle });
+        if (plan.corner && groundAt(camera.base, plan.corner.x, plan.corner.y, 0, point)) furnishTo({ x: point[0] * UNITS + MIDDLE_X, y: point[2] * UNITS + room.middle - (LONG * UNITS - CARD.height) / 2 });
         // 44 CSS px for a column, at the far end too.
         const at = (x: number) => (project(camera.base, x, 0, worldZ(TOP_Y), point), point[0]);
         more = 44.05 / pixels / (at((SOLID.pitch / UNITS) * spread) - at(0));
@@ -518,7 +557,7 @@ export function createView3D(table: Table): View3D {
         isWide = free.width / 2 / camera.base.pose.scale > WIDE;
         colors = seatColors(theme, camera, size, r3.width);
         const { stage, ...look } = isWide ? lookAround(colors.look) : colors.look;
-        cast = createCast({ ...look, set: 'solitaire', stage: { min: stage!.min, max: [stage!.max[0], 2.6, stage!.max[2]] } });
+        cast = createCast({ ...style.lookOf(look, theme.dark), stage: { min: stage!.min, max: [stage!.max[0], 2.6, stage!.max[2]] } });
       }
       calm = r3.reducedMotion;
       if (calm) {
@@ -528,14 +567,17 @@ export function createView3D(table: Table): View3D {
       }
       refresh();
       r3.begin(camera, cast.look);
-      r3.push();
       const kind = size.columns + size.rows;
-      r3.still('mat', bake, (model) => drawMat(model, camera.rim, size, slots), kind);
-      // The shelf sinks in the table while the scene lies down.
-      r3.scale(1, Math.max(0.01, camera.depth), 1);
-      r3.still('shelf', bake, (model) => drawShelf(model, slots), kind);
-      r3.pop();
-      drawTable(r3, camera, size, (inner, back) => inner.still('things', bake, (model) => (isWide ? drawAround(model, drawBox) : drawThings(model, back)), `${isWide} ${r3.theme.dark}`));
+      if (skin) r3.still('mat', bake, (model) => skin.table(model, slots), kind);
+      else {
+        r3.push();
+        r3.still('mat', bake, (model) => drawMat(model, camera.rim, size, slots), kind);
+        // The shelf sinks in the table while the scene lies down.
+        r3.scale(1, Math.max(0.01, camera.depth), 1);
+        r3.still('shelf', bake, (model) => drawShelf(model, slots), kind);
+        r3.pop();
+        drawTable(r3, camera, size, (inner, back) => inner.still('things', bake, (model) => (isWide ? drawAround(model, drawBox) : drawThings(model, back)), `${isWide} ${r3.theme.dark}`));
+      }
       if (!isStage) arc.draw(r3, colors);
       const scene = table.scene();
       if (scene.state.stock.length === 0 && scene.state.waste.length > 0) drawArrow(r3, slots[0].pose);
@@ -548,11 +590,12 @@ export function createView3D(table: Table): View3D {
         const turning = shows && (motion.busy || !faceUp) && pose.turn > 1e-3;
         const name = covered && part === 'none' ? 'blank' : turning ? 'turning' : shows ? 'open' : 'hidden';
         cast.add(name, pose);
-        drawCard(r3, name, pose, name === 'blank' ? drawBlank : name === 'turning' ? drawTurning : name === 'open' ? drawOpen : drawHidden);
+        drawCard(r3, name, pose, models[name]);
+        skin?.under(r3, pose);
         if (name === 'blank') continue;
         if (shows) {
           pushCard(r3, pose);
-          drawInk(r3, card, covered && part !== 'none' ? part : 'full');
+          ink(r3, card, covered ? part : 'full', covered ? cards[above].y - cards[card].y : 0);
           r3.pop();
         }
         if (discs) r3.shadow(pose.x + 0.3 * pose.y, 0.003, pose.z + 0.25 * pose.y, 1.2, LONG * 1.15);

@@ -113,6 +113,9 @@ export interface Cast {
   end(): void;
 }
 
+/** For all the tables: one that is set again, on a screen of another size, never has a number of the one before it, whose shadows would stay. */
+let moments = 0;
+
 /**
  * The shadows of models are drawn when `look.shadows` changes, and only then. Here this number changes when a card is no longer where the
  * last frame had it: no movement can be forgotten, and a table at rest costs nothing.
@@ -140,7 +143,7 @@ export function createCast(look: SceneLook): Cast {
       put(long);
     },
     end() {
-      if (moved || at !== last.length) own.shadows++;
+      if (moved || at !== last.length) own.shadows = ++moments;
       last.length = at;
       at = 0;
       moved = false;
