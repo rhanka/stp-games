@@ -94,7 +94,7 @@ function watch(target: Window) {
     // A key and most screen readers click without a press: `detail` counts the presses.
     if (event.detail === 0) return;
     const press = pressOf(event as PointerEvent);
-    const since = (event.target as Element).closest('.stays') ? pageAt : shownAt;
+    const since = (event.target as Partial<Element>).closest?.('.stays') ? pageAt : shownAt;
     if (!press || press.began >= since + SETTLE_MS) return;
     // An old press is not the one of this click, which then comes from a tool that makes clicks alone.
     if (press.ended !== null && event.timeStamp - press.ended > SETTLE_MS) return;
