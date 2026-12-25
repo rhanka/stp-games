@@ -133,7 +133,7 @@ export async function endLeft(page: Pick<Page, 'evaluate' | 'waitForTimeout'> & 
 
 /**
  * Waits until the screen on show answers to a press, as a player who reads it does: see src/shell/settle.ts. It knows nothing of a screen that comes later: a game that
- * opens after its page guards itself again, but for "Tous les jeux".
+ * opens after its page guards itself again, but for the link, the sound and the pin of its bar. Wait for "Jouer" before a press on anything else.
  */
 export async function settled(page: Page) {
   // The shell counts from a frame that is asked before this one.
