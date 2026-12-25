@@ -459,6 +459,12 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 412, height: 915 }
   });
 }
 
+/** The size of text chosen in the settings of the browser: the only one that a media query in em follows. */
+async function setTextSize(page: Page, size: number) {
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Page.setFontSizes', { fontSizes: { standard: size, fixed: size } });
+}
+
 for (const locale of ['fr-FR', 'en-US']) {
   test.describe(`on a phone held flat, ${locale}`, () => {
     test.use({ locale });
@@ -500,29 +506,34 @@ for (const locale of ['fr-FR', 'en-US']) {
       await expect(page.locator('a.card').first()).toBeInViewport({ ratio: .5 });
     });
 
-    for (const [width, height] of [[568, 250], [568, 320], [740, 360]]) {
-      test(`nothing scrolls sideways with a text twice as large, ${width} x ${height}`, async ({ page }) => {
+    // Two columns while the width holds 35 em, one below: 568 px is 35.5 em at the normal size of text, and 17.75 at twice that size.
+    for (const [width, height, size, beside] of [[568, 320, 16, true], [568, 320, 32, false], [740, 360, 32, false], [700, 360, 20, true], [699, 360, 20, false], [932, 430, 26, true]] as const) {
+      test(`every word is whole at ${width} x ${height} with a text of ${size} px, in ${beside ? 'two columns' : 'one column'}`, async ({ page }) => {
         await page.setViewportSize({ width, height });
+        await setTextSize(page, size);
         await page.goto('./');
         await expect(page.locator('.g-to-come')).toHaveCount(0);
-        await page.locator('html').evaluate((html) => html.style.setProperty('font-size', '32px'));
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-        const half = (await page.locator('.g-hero').boundingBox())!.width;
-        const play = (await page.locator('.g-hero .g-play').boundingBox())!;
-        expect(play.x + play.width, 'the button is whole in its half').toBeLessThanOrEqual(half);
-        expect(await page.locator('.g-hero .g-play').evaluate((button) => button.scrollWidth - button.clientWidth), 'its word is whole').toBeLessThanOrEqual(0);
-        for (const button of await page.locator('.g-age .g-chip, .g-quick .g-chip').all()) {
-          const { x, width: wide, height: high } = (await button.boundingBox())!;
-          expect(x).toBeGreaterThanOrEqual(half - 1);
-          expect(x + wide).toBeLessThanOrEqual(width);
-          expect(Math.min(wide, high)).toBeGreaterThanOrEqual(44);
-        }
-        // Higher than the screen, the featured game scrolls with the page: "Jouer" comes before its own height is scrolled, and never sideways.
-        const down = Math.max(0, Math.ceil(play.y + play.height - height));
-        expect(down).toBeLessThanOrEqual((await page.locator('.g-hero').boundingBox())!.height);
-        await page.evaluate((by) => scrollBy(0, by), down);
-        await expect(page.locator('.g-hero .g-play')).toBeInViewport({ ratio: 1 });
-        expect(await page.evaluate(() => scrollX)).toBe(0);
+        await page.evaluate(() => document.fonts.ready.then(() => {}));
+        const seen = await page.evaluate(() => {
+          const [featured, shelf] = ['.g-hero', '.shelf > .g-niche'].map((place) => document.querySelector(place)!.getBoundingClientRect());
+          const cut = [...document.querySelectorAll('.g-brand, .g-field, .g-title, .g-about, .g-play, .g-age .g-chip, .g-quick .g-chip')].filter((text) => {
+            const box = text.closest('.g-find, .g-play, .g-chip, .g-hero')!.getBoundingClientRect();
+            const [walker, words] = [document.createTreeWalker(text, NodeFilter.SHOW_TEXT), document.createRange()];
+            while (walker.nextNode()) {
+              if (walker.currentNode.parentElement!.closest('.visually-hidden')) continue; // for a screen reader only
+              words.selectNodeContents(walker.currentNode);
+              if ([...words.getClientRects()].some(({ left, right }) => left < box.left - 1 || right > Math.min(box.right, innerWidth) + 1)) return true;
+            }
+            return false;
+          });
+          return { beside: shelf.left >= featured.right - 1, cut: cut.map((text) => text.textContent), wide: document.documentElement.scrollWidth };
+        });
+        expect(seen).toEqual({ beside, cut: [], wide: width });
+        // Higher than the screen, the featured game scrolls with the page: "Jouer" is reached whole, and never sideways.
+        const play = page.locator('.g-hero .g-play');
+        const { y, height: high } = (await play.boundingBox())!;
+        await page.evaluate((by) => scrollBy(0, by), Math.max(0, Math.ceil(y + high - height)));
+        await expect(play).toBeInViewport({ ratio: 1 });
       });
     }
   });

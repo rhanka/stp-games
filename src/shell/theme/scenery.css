@@ -788,8 +788,9 @@ body:has(.page) {
 }
 
 /* A phone held flat: the featured game has the left, less than half of the width, and its foot leaves the screen with the one of the first shelf, at its right. 480 px high: the largest
-   phones stay on this side when the bars of their browser hide. In px, not in rem: a larger text would give this page to a tablet. */
-@media (min-width: 560px) and (max-height: 480px) {
+   phones stay on this side when the bars of their browser hide. The height is in px: in em, a larger text would give this page to a tablet.
+   The width is in em too, 560 px at the normal size of text: with a larger one, two columns would cut the name of the site and the search, and the page keeps one. */
+@media (min-width: 560px) and (min-width: 35em) and (max-height: 480px) {
   .g-home {
     display: grid;
     grid-template: auto 1fr / minmax(0, 45fr) minmax(0, 55fr);
@@ -912,7 +913,7 @@ body:has(.page) {
 }
 
 /* With the bars of the browser: "Jouer" stays whole, down to 250 px. */
-@media (min-width: 560px) and (max-height: 288px) {
+@media (min-width: 560px) and (min-width: 35em) and (max-height: 288px) {
   .g-home .g-hero > :is(.g-eyebrow, .g-about) {
     display: none;
   }
@@ -922,8 +923,8 @@ body:has(.page) {
   }
 }
 
-/* The smallest of them, under 640 px: the name of the site, of an age and of the first shelf each keep one line. */
-@media (min-width: 560px) and (max-width: 639.98px) and (max-height: 480px) {
+/* The narrowest of them for their text, under 640 px at its normal size: the name of the site, of an age and of the first shelf each keep one line. */
+@media (min-width: 560px) and (min-width: 35em) and (max-width: 39.99em) and (max-height: 480px) {
   .g-home .g-brand {
     font-size: 1.0625rem;
   }
