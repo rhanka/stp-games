@@ -45,14 +45,21 @@ const start = (name: TableName) => {
   const { sim } = round;
   const view = solidView(round);
   const scene = openScene();
-  /** One moment: a step of the story, and a ball on a rail or none. */
-  const at = (step: number, rail?: Rail, share = 0) => {
+  /** A ball on a rail, between two of its points as in the round. */
+  const stand = (rail: Rail, s: number): Partial<Ball> => {
+    const i = Math.max(0, Math.min(rail.pts.length - 2, rail.s.findLastIndex((far) => far <= s)));
+    const t = (s - rail.s[i]) / (rail.s[i + 1] - rail.s[i]);
+    const [x, y, z] = rail.pts[i].map((k, axis) => k + t * (rail.pts[i + 1][axis] - k));
+    return { rail, i, s, x, y, z };
+  };
+  /** One moment: a step of the story, and a ball on a rail or none. `s`: exactly there, and not at the nearest point. */
+  const at = (step: number, rail?: Rail, share = 0, s?: number) => {
     sim.balls.length = 0;
     round.step = step;
     if (rail) {
       const i = Math.round(share * (rail.pts.length - 1));
       const [x, y, z] = rail.pts[i];
-      Object.assign(sim.add(), { rail, i, s: rail.s[i], x, y, z, wait: share * rail.ride });
+      Object.assign(sim.add(), { rail, i, s: rail.s[i], x, y, z, wait: share * rail.ride }, s === undefined ? {} : stand(rail, s));
     }
     for (let i = 0; i < 90; i++) view.update(STEP);
     return drawn(view, scene);
@@ -67,18 +74,18 @@ const start = (name: TableName) => {
     sim.add(more);
     look();
   };
-  const put = (rail: Rail, s: number) => {
-    const i = Math.max(0, Math.min(rail.pts.length - 2, rail.s.findLastIndex((far) => far <= s)));
-    const t = (s - rail.s[i]) / (rail.s[i + 1] - rail.s[i]);
-    const [x, y, z] = rail.pts[i].map((k, axis) => k + t * (rail.pts[i + 1][axis] - k));
-    free({ rail, i, s, x, y, z });
-  };
+  const put = (rail: Rail, s: number) => free(stand(rail, s));
   /** The discs of the last picture: shadows, then lights. */
   const discs = () => scene.batches.flatMap(({ shape, data, count, model }) => (model || shape !== 'shadow' ? [] : Array.from({ length: count }, (_, n) => {
     const m = data.subarray(n * INSTANCE_FLOATS, (n + 1) * INSTANCE_FLOATS);
     return { place: [m[3], m[7], m[11]], size: m[12], kind: m[23] };
   })));
-  return { sim, scene, at, free, put, discs };
+  return { sim, scene, view, at, free, look, put, discs };
+};
+/** Where a rail that comes down passes this height for the last time. */
+const downTo = ({ pts, s }: Rail, high: number) => {
+  const i = pts.findLastIndex(([, y]) => y > high);
+  return s[i] + ((s[i + 1] - s[i]) * (pts[i][1] - high)) / (pts[i][1] - pts[i + 1][1]);
 };
 
 /** Places of the face of a light, from its middle: near its edge there is nothing left of it. */
@@ -98,8 +105,13 @@ describe.each(NAMES)('%s', (name) => {
     const open = PARTS[TABLES[name].id].scene!(sim.world).open ?? [];
     const wrong: string[] = [];
     let judged = 0;
-    for (const rail of sim.world.rails) for (const share of [0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95]) {
-      const all = at(0, rail, share);
+    const moments: [rail: Rail, share: number, s?: number][] = sim.world.rails.flatMap((rail) => [
+      ...[0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95].map((share): [Rail, number] => [rail, share]),
+      // On open wire there is a shadow only near the end: under the ball, as it comes down.
+      ...(open.includes(rail.part.id) ? [0.45, 0.4, 0.35, 0.3].map((high): [Rail, number, number] => [rail, 1, downTo(rail, high)]) : []),
+    ]);
+    for (const [rail, share, s] of moments) {
+      const all = at(0, rail, share, s);
       const [{ x, y: foot, z, r }] = sim.balls;
       const middle = [x, foot + r, z];
       // Neither the ball, nor the wires that carry it: the light passes between them.
@@ -123,14 +135,17 @@ describe.each(NAMES)('%s', (name) => {
         if (stopped > 4) wrong.push(`${rail.part.id} ${share}: ${stopped} of 9 before ${place.map((k) => k.toFixed(2)).join(' ')}`);
       }
     }
+    // Rays have been judged where the way is open.
+    if (open.length > 0) expect(judged).toBeGreaterThan(3);
     // A shadow that has gone away proves nothing: at the end of a way that is on the floor, the ball has one.
+    let floors = 0;
     for (const rail of sim.world.rails) for (const share of [0, 1]) {
       if (rail.ride || rail.pts.at(-share)![1] > 0.05) continue;
       at(0, rail, share);
       expect(shadowsOf(discs()).length, `${rail.part.id} ${share}`).toBe(2);
-      judged++;
+      floors++;
     }
-    expect(judged).toBeGreaterThan(0);
+    expect(floors).toBeGreaterThan(0);
     expect(wrong).toEqual([]);
   });
 
@@ -163,6 +178,48 @@ describe.each(NAMES)('%s', (name) => {
     expect(wrong).toEqual([]);
   });
 
+  it('keeps the size of the shadow when the ball leaves its rail, and brings it down no further than the ball falls', () => {
+    const { sim, view, put, look, discs } = start(name);
+    let left = 0;
+    /** Of a ball that is shown at this place: the shadow where it touches, then the one along the light. */
+    const under = (seconds: number, x: number, z: number) => {
+      view.between(seconds);
+      look();
+      return [false, true].map((away) => shadowsOf(discs()).filter(({ place }) => (Math.hypot(place[0] - x, place[2] - z) > 0.02) === away));
+    };
+    const wide = (shadows: { radius: number }[]) => Math.max(0, ...shadows.map(({ radius }) => radius));
+    for (const rail of sim.world.rails) {
+      if (rail.to || rail.fork) continue;
+      put(rail, rail.len - 0.6);
+      const [ball] = sim.balls;
+      Object.assign(ball, { v: 6, wait: rail.ride - 5 * STEP });
+      let last = { x: ball.x, y: ball.y, z: ball.z };
+      let before = under(STEP, last.x, last.z);
+      for (let i = 0; i < 60 && ball.rail; i++) {
+        last = { x: ball.x, y: ball.y, z: ball.z };
+        before = under(STEP, last.x, last.z);
+        view.before();
+        sim.step();
+      }
+      expect(ball.rail, rail.part.id).toBeNull();
+      // The rules put it on the floor in that very step, from as high as the rail ends: 0.4 for the train. A ball without a rail has no height.
+      expect(Math.abs(ball.y), rail.part.id).toBeLessThan(1e-9);
+      // The first picture after it still shows it at its last place.
+      const after = under(0, last.x, last.z);
+      after.forEach((shadows, i) => {
+        expect(Math.abs(wide(shadows) - wide(before[i])), `${rail.part.id}, ${i ? 'along the light' : 'where it touches'}`).toBeLessThan(0.2);
+        for (const { place: [, high] } of shadows) {
+          expect(high, rail.part.id).toBeLessThan(0.06);
+          for (const { place: [, from] } of before[i]) expect(from - high, rail.part.id).toBeLessThan(last.y + 0.03);
+        }
+      });
+      expect(after[0], rail.part.id).toHaveLength(1);
+      view.between(STEP);
+      left++;
+    }
+    expect(left).toBeGreaterThan(0);
+  });
+
   it('keeps the shadow on the floor under a thing, on the edge of a hole, and under a ball that falls', () => {
     const { sim, put, free, discs } = start(name);
     const { world } = sim;
@@ -189,16 +246,15 @@ describe.each(NAMES)('%s', (name) => {
     }
     // In the air, after the end of a wire or of a glass: nothing while the ball is high, then it grows on the floor.
     for (const rail of world.rails) {
-      const { ride, pts, s, part: { def } } = rail;
+      const { ride, pts, part: { def } } = rail;
       if (ride || def.solid || pts.at(-1)![1] >= 0.09) continue;
-      const wide = [0.4, 0.15, 0.09].map((high) => {
-        const i = pts.findLastIndex(([, y]) => y > high);
-        put(rail, s[i] + ((s[i + 1] - s[i]) * (pts[i][1] - high)) / (pts[i][1] - pts[i + 1][1]));
+      const wide = [0.5, 0.15, 0.09].map((high) => {
+        put(rail, downTo(rail, high));
         const shadows = shadowsOf(discs());
         for (const { place } of shadows) expect(place[1], rail.part.id).toBeLessThan(0.06);
         return Math.max(0, ...shadows.map(({ radius }) => radius));
       });
-      expect(wide[0], rail.part.id).toBe(0);
+      expect(Math.abs(wide[0]), rail.part.id).toBeLessThan(1e-9);
       expect(wide[2], rail.part.id).toBeGreaterThan(0.1);
       expect(wide[1], rail.part.id).toBeLessThanOrEqual(wide[2]);
     }
