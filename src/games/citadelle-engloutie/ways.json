@@ -20,8 +20,8 @@
   "vif": "r24 R28 Rj1 R40 n26 rj1 r30 n1050 lj1 l30 r90 l90 L28 Lj1 L40 nd40 Ld40 l90 r90 L12 n30 L28 Lj1 L40 r90 l90 r90 n11 l24 R40 Ld80 r180 n544 r44"
  },
  "souffle": {
-  "calme": "n102 R215 n37 L220 n32 R48 Rj1 R118",
-  "normal": "n102 R215 n37 L220 n32 R48 Rj1 R118",
-  "vif": "n102 R215 n37 L220 n32 R48 Rj1 R118"
+  "calme": "n144 R215 n37 L220 n32 R48 Rj1 R118",
+  "normal": "n144 R215 n37 L220 n32 R48 Rj1 R118",
+  "vif": "n144 R215 n37 L220 n32 R48 Rj1 R118"
  }
 }

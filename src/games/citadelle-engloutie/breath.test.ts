@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { createRecordingRenderer, darkTestTheme, testTheme } from '../../core/testing';
 import { RecordingRenderer3D } from '../../gl3d/testing';
-import { breath, CYCLE, RADIUS } from './breath';
+import { breath, CYCLE, intake, RADIUS } from './breath';
 import { ROOMS } from './deeper';
 import { createDive, diverOf, enterRoom, jetWater, seaOf, stepDive } from './dive';
 import { drawFlat } from './flat';
@@ -16,12 +16,12 @@ const room = ROOMS.find(({ id }) => id === 'souffle')!;
 
 it('warns, blows and rests until the tide covers the mouth', () => {
   const jet = room.jets![3];
-  expect([0, 53, 54, 101, 102, 251, CYCLE].map((step) => breath(step, jet.y - 0.01, jet))).toEqual(['bubbles', 'bubbles', 'blow', 'blow', 'quiet', 'quiet', 'bubbles']);
-  expect(breath(54, jet.y, jet)).toBe('drowned');
+  expect([0, 95, 96, 143, 144, 251, CYCLE].map((step) => breath(step, intake(jet) - 0.01, jet))).toEqual(['bubbles', 'bubbles', 'blow', 'blow', 'quiet', 'quiet', 'bubbles']);
+  expect(breath(96, intake(jet), jet)).toBe('drowned');
   const dive = enterRoom(room, 'normal');
-  expect(seaOf(dive, 504)).toBeGreaterThan(jet.y);
-  expect(seaOf(dive, 558)).toBeLessThan(jet.y);
-  expect(breath(558, jetWater(dive, 558), jet)).toBe('drowned');
+  expect(seaOf(dive, 504)).toBeGreaterThan(intake(jet));
+  expect(seaOf(dive, 660)).toBeLessThan(intake(jet));
+  expect(breath(660, jetWater(dive, 660), jet)).toBe('drowned');
   expect(breath(756, jetWater(dive, 756), jet)).toBe('bubbles');
 });
 
@@ -31,7 +31,7 @@ it('leaves her safe at the entrance and never brings her back into a blow', () =
   const hits: string[] = [];
   for (let i = 0; i < 4 * CYCLE; i++) {
     // Walk into the first crossing during a calm and stop there.
-    stepDive(dive, state, { x: i >= CYCLE + 102 && i < CYCLE + 200 ? 1 : 0 });
+    stepDive(dive, state, { x: i >= CYCLE + 144 && i < CYCLE + 242 ? 1 : 0 });
     for (const event of state.events) if (event.type === 'down') hits.push(event.name ?? '');
   }
   expect(hits).toEqual(['jet']);
@@ -43,7 +43,7 @@ it('lets her crouch under the return jet and catches her when she stands', () =>
   const dive = createDive(room, 'vif');
   const { state } = dive;
   Object.assign(state.hero, { x: 8, y: 8, peak: 8 });
-  for (let i = 0; i < 60; i++) stepDive(dive, state, { x: 0, down: true });
+  for (let i = 0; i < 100; i++) stepDive(dive, state, { x: 0, down: true });
   expect(diverOf(state).act).toBe('low');
   stepDive(dive, state, { x: 0 });
   expect(diverOf(state).act).toBe('hurt');
@@ -51,7 +51,7 @@ it('lets her crouch under the return jet and catches her when she stands', () =>
 
 it.each(['calme', 'normal', 'vif'] as const)('gets the tablet after a missed jump, climbs back to the run and finishes at %s', (pace) => {
   const dive = enterRoom(room, pace);
-  expect(follow(dive, 'n1362 R215 n37 L220 n32 R84 n70 L50 Lj1 L70 Lj1 L100 n128 R48 Rj1 R118')).toBe(2537);
+  expect(follow(dive, 'n1404 R215 n37 L220 n32 R84 n70 L50 Lj1 L70 Lj1 L100 n128 R48 Rj1 R118')).toBe(2579);
   expect(dive.state.taken[dive.level.marks.findIndex(({ name }) => name === 'piece')]).toBe(true);
 });
 
@@ -64,18 +64,18 @@ it.each([[320, 568], [740, 360], [1280, 800]])('shows the same four jets at %i b
   for (const theme of [testTheme, darkTestTheme]) for (const reducedMotion of [false, true]) {
     const flat = { ...createRecordingRenderer({ ...size, reducedMotion }), theme };
     const solid = new RecordingRenderer3D({ ...size, reducedMotion, theme });
-    for (const steps of [24, 74, 120]) {
+    for (const steps of [24, 116, 160]) {
       dive.state.steps = steps;
       flat.reset();
       drawFlat(flat, dive, dive.state, frame.now, size, null, reducedMotion);
       solid.record({ render3d: (r) => scene.draw(r, dive.state, frame.now, null, { ...size, x: 0, y: 0 }, size) });
-      const count = steps === 74 ? 4 : steps === 24 ? 16 : 0;
+      const count = steps === 116 ? 4 : steps === 24 ? 16 : 0;
       expect(flat.calls.filter((c) => (c.method === 'line' && c.args[5] === INK.jet) || (c.method === 'circle' && c.args[3] === INK.jet))).toHaveLength(count);
       const jets = solid.shapes().filter(({ color }) => color.every((c, i) => Math.abs(c - INK.jet[i]) < 1e-5));
       expect(jets).toHaveLength(count);
       for (const shape of jets) {
         expect(shape.position[2]).toBeGreaterThan(FRONT);
-        if (steps === 74) expect(shape.size[1]).toBeCloseTo(RADIUS * 2);
+        if (steps === 116) expect(shape.size[1]).toBeCloseTo(RADIUS * 2);
       }
     }
   }
