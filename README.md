@@ -45,6 +45,7 @@ Music and effects are computed on the device, without any audio file. [docs/MUSI
 ## Releases
 
 [docs/RELEASE.md](docs/RELEASE.md) explains how to publish a version, and how a host verifies and serves it.
+[docs/WAY_BACK.md](docs/WAY_BACK.md) is the list to follow when a version online is wrong.
 
 ## Add a game
 
