@@ -196,19 +196,31 @@ describe('powers', () => {
 
 it('counts the seconds before the start', () => expect(raceOf(1).time).toBe(-COUNT));
 
-describe('the leaders', () => {
-  it('wait more and more from 45 to 125 metres before the player, then no more, and never stop', () => {
-    const [mind, race] = [{ ...createMind(1, 0.5), skill: 0.5 }, raceOf(1)];
-    const [kart, person] = race.karts;
-    const lost = (gap: number) => {
-      [person.s, kart.s] = [1000, 1000 + gap];
-      // Without the 4 % of the small gaps.
-      return 1 + 0.035 * mind.skill - Math.min(0.04, gap * 0.0005) - paceOf(mind, kart, person, 1);
-    };
-    for (const gap of [0, 44, 45]) expect(lost(gap), `${gap} m`).toBeCloseTo(0, 6);
-    expect(lost(85)).toBeCloseTo(0.08, 6);
-    for (const gap of [125, 600, 9000]) expect(lost(gap), `${gap} m`).toBeCloseTo(0.16, 6);
-    expect(paceOf({ ...mind, skill: 0 }, kart, person, LEVELS.nuit.pace)).toBeGreaterThan(0.75);
+describe('the pace of a rival', () => {
+  const race = raceOf(1);
+  const [kart, person] = race.karts;
+  const at = (level: Level, gap: number, skill = LEVELS[level].skill) => {
+    [person.s, kart.s] = [1000, 1000 + gap];
+    return paceOf({ ...createMind(1, 0.5), skill }, kart, person, level);
+  };
+
+  it('keeps the pack around the player at the highest speed only, as it always did', () => {
+    const free = LEVELS.fou.pace + 0.035 * LEVELS.fou.skill;
+    for (const [gap, change] of [[-200, 0.04], [-40, 0.02], [0, 0], [40, -0.02], [80, -0.11], [600, -0.2]]) expect(at('fou', gap) - free, `${gap} m`).toBeCloseTo(change, 6);
+  });
+
+  it('is its own at the two others, and changes little by little, and only out of sight ahead', () => {
+    for (const level of ['nuit', 'normal'] as const) {
+      const free = at(level, 0);
+      for (let gap = -400; gap < 600; gap++) {
+        const change = at(level, gap) - free;
+        if (gap <= 130) expect(Math.abs(change), `${gap} m`).toBeLessThanOrEqual(0.005 + 1e-9);
+        expect(change, `${gap} m`).toBeGreaterThanOrEqual(-0.12 - 1e-9);
+        expect(Math.abs(at(level, gap + 1) - at(level, gap)), `${gap} m`).toBeLessThan(0.0011);
+      }
+      expect(free - at(level, 0, LEVELS[level].skill - 0.15), 'the tail').toBeGreaterThan(0.02);
+      expect(free, 'never beyond that of a player').toBeLessThan(1);
+    }
   });
 });
 
