@@ -71,7 +71,7 @@ export function drawRuin(r: Renderer3D, level: Level, detail: boolean, rocky = E
   }
   // The window: a ring of cut stones, bars of bronze, and the night over the sea beyond.
   r.push(); r.translate(windowX(level), windowAt(level), BACK + 0.2);
-  r.scale(windowScale(level), windowScale(level), 1);
+  r.scale(windowScale(level));
   for (let i = 0; i < 14; i++) { r.push(); r.rotateZ((i / 14) * Math.PI * 2); r.material('stone', i); r.box(0, WINDOW.radius + 0.16, 0, 0.7, 0.4, 0.5, tone(INK.wall, 2.3 + 0.7 * chance(i, 3))); r.pop(); }
   r.push(); r.glow(0.85); r.rotateX(Math.PI / 2); r.cylinder(0, -0.1, 0, WINDOW.radius + 0.1, 0.04, tone(INK.waterLine, 0.42)); r.pop();
   r.push(); r.material('brass'); for (const at of [-0.72, 0, 0.72]) r.box(at, 0, 0.02, 0.07, 2 * Math.sqrt(WINDOW.radius ** 2 - at * at), 0.07, tone(INK.patina, 0.55), 0.02); r.box(0, 0, 0.02, WINDOW.radius * 2, 0.07, 0.07, tone(INK.patina, 0.55), 0.02); r.pop();

@@ -32,7 +32,7 @@ export function drawAsleep(r: Renderer3D, level: Level): void {
   const { width, height } = level;
   const solid = (x: number, y: number) => (tileAt(level, x, y) & TILE.solid) !== 0;
   r.push(); r.material('stone', 5); r.box(width / 2, height / 2, BACK - 0.2, width, height, 0.4, tone(INK.wall, 0.42), 0); r.pop();
-  r.push(); r.translate(windowX(level), windowAt(level), BACK + 0.05); r.scale(windowScale(level), windowScale(level), 1); r.rotateX(Math.PI / 2); r.cylinder(0, 0, 0, WINDOW.radius + 0.2, 0.1, tone(INK.wall, 0.62)); r.cylinder(0, 0.06, 0, WINDOW.radius, 0.1, tone(INK.waterDeep, 0.72)); r.pop();
+  r.push(); r.translate(windowX(level), windowAt(level), BACK + 0.05); r.scale(windowScale(level)); r.rotateX(Math.PI / 2); r.cylinder(0, 0, 0, WINDOW.radius + 0.2, 0.1, tone(INK.wall, 0.62)); r.cylinder(0, 0.06, 0, WINDOW.radius, 0.1, tone(INK.waterDeep, 0.72)); r.pop();
   for (const x of [5.2, 13.2]) r.box(x, height / 2, BACK + 0.1, 0.6, height, 0.4, tone(INK.wall, 0.55), 0);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     if (!solid(x, y)) continue;

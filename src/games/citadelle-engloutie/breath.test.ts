@@ -75,7 +75,7 @@ it('fits the gallery window between the floors and left pillar, even below the w
     const glass = solid.shapes('cylinder').find(s => Math.abs(s.size[0] - (asleep ? 3.3 : 3.1)) < 0.001 && (s.position[1] < 0) === asleep)!;
     const x = glass.position[0], y = glass.position[1] + (asleep ? gallery.level.height : 0);
     // Include the far corner of each rotated stone and the wider pillar band.
-    const radius = glass.scale[0] * (asleep ? 1.65 : Math.hypot(1.81, 0.35));
+    const radius = Math.hypot(...glass.up) * (asleep ? 1.65 : Math.hypot(1.81, 0.35));
     expect(x - radius).toBeGreaterThan(1);
     expect(x + radius).toBeLessThan(5.2 - 0.46);
     expect(y - radius).toBeGreaterThan(8);
@@ -123,7 +123,7 @@ it.each([[320, 568], [740, 360], [1280, 800]])('shows the same four jets at %i b
         for (const ring of rings) {
           const disc = discs.find(d => d.position[0] === ring.position[0] && d.position[1] === ring.position[1])!;
           expect(ring.position[2]).toBeGreaterThan(disc.position[2]);
-          expect(disc.scale[0]).toBeGreaterThan(ring.scale[0]);
+          expect(Math.hypot(...disc.up)).toBeGreaterThan(Math.hypot(...ring.up));
         }
       }
       const jets = solid.shapes().filter(({ color }) => color.every((c, i) => Math.abs(c - INK.jet[i]) < 1e-5));
