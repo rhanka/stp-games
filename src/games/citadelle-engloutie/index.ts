@@ -113,7 +113,7 @@ function create(ctx: GameContext): GameInstance {
       const uses = wheelNear(dive, dive.state) >= 0;
       still = r.reducedMotion;
       const gauge = gaugeOf(framer.now, shape, shape.wide, pixels, dive.level);
-      thumbs.fit(pixels, shape.width, shape.height, uses, shape.wide || !dive.tide ? null : { right: 44 / pixels, top: gauge.top, bottom: gauge.bottom });
+      thumbs.fit(pixels, shape.width, shape.height, uses, shape.wide ? null : { right: 44 / pixels, top: gauge.top, bottom: gauge.bottom });
       if (!scene) drawFlat(r, dive, dive.state, framer.now, shape, landing, r.reducedMotion, asleep);
       drawGauge(r, dive, dive.state, gauge);
       drawThumbs(r, thumbs, uses, inputKind.peek() === 'touch');

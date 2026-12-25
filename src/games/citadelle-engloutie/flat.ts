@@ -134,7 +134,7 @@ function drawDiver({ hip, chest, head, knees, feet, elbows, hands, wind }: Pose,
   bone([hip[0] - 0.18, hip[1] - 0.04], [hip[0] - 0.18, hip[1] - 0.12], 0.1, INK.lantern);
 }
 
-/** Ten notches, from the floor of the room to its vault, filled up to the sea: the tide is read without any movement, and on both views. */
+/** Ten notches, from the floor of the room to its vault, filled up to the sea: the tide is read without any movement, on both views, and when the sea is out all of them are empty. */
 export const gaugeOf = (framing: Framing, size: Size, wide: boolean, pixels: number, level: Dive['level']) => {
   const width = 20 / pixels;
   // On a wide screen, on the rock beside the room; else always at the left edge, over the wall where the eye may be.
@@ -142,7 +142,6 @@ export const gaugeOf = (framing: Framing, size: Size, wide: boolean, pixels: num
   return { x: wide ? Math.min(size.width - width - 6 / pixels, edge + 34 / pixels) : 4 / pixels, width, top: down(framing, size, level.height - 1.2), bottom: down(framing, size, 1) };
 };
 export function drawGauge(r: Renderer, dive: Dive, state: State, { x, width, top, bottom }: ReturnType<typeof gaugeOf>): void {
-  if (!dive.tide) return;
   const sea = seaOf(dive, state.steps);
   const step = (bottom - top) / 10;
   r.rect(x, top - 4, width, bottom - top + 8, faint(INK.outline, 0.55), { radius: width * 0.3 });
