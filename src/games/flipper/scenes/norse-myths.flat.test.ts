@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createRecordingRenderer, freshObjects, STEP } from '../../../core/testing';
 import type { Color } from '../../../gl/types';
 import { RecordingRenderer3D } from '../../../gl3d/testing';
-import type { Brush, FlatView } from '../flat';
+import { type Brush, FLAT_TOOLS, type FlatView } from '../flat';
 import { hex } from '../kit';
 import { ORIGIN, UNIT } from '../place';
 import { riding } from '../rules';
@@ -29,7 +29,7 @@ const shapesOf = (view: FlatView) => {
     line: (a, b, c, d, wide, color) => void lines.push({ points: [a, b, c, d, wide], color }),
     poly: (points, color) => void polys.push({ points: [...points], color }),
   };
-  norseMythsFlat().behind!(brush, view);
+  norseMythsFlat(FLAT_TOOLS).behind!(brush, view);
   return { polys, lines };
 };
 
@@ -79,7 +79,7 @@ it('puts the coils of the serpent at the same places in both views, at its step 
 });
 
 it('carves its bridge in seven colours, brighter once the runes are struck', () => {
-  const { stripes } = norseMythsFlat();
+  const { stripes } = norseMythsFlat(FLAT_TOOLS);
   expect(stripes!.colors).toHaveLength(7);
   const lights = (view: FlatView) => stripes!.colors.filter((_, i) => stripes!.share(view, i) > 0.75).length;
   expect([0, 0.9, 9].map((since) => lights(moment({ step: 1, since })))).toEqual([0, 2, 7]);
@@ -113,7 +113,7 @@ it('draws the gate of the bridge over the ball that comes down, and up before it
 });
 
 it('makes no colour and no shape in a frame', () => {
-  const look = norseMythsFlat();
+  const look = norseMythsFlat(FLAT_TOOLS);
   const ink = hex('000000');
   for (const step of [0, 1, 2, 3]) {
     const brush = { disc() {}, line() {}, poly() {}, mix: () => ink, withAlpha: () => ink };

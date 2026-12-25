@@ -4,7 +4,9 @@ import { contrast } from '../../gl/color';
 import { moodOf, shade } from '../../gl3d/moods';
 import { RecordingRenderer3D } from '../../gl3d/testing';
 import { INSTANCE_FLOATS } from '../../gl3d/scene';
-import { BALLS, hex } from './kit';
+import type { Mesh } from '../../gl3d/shapes';
+import { BALLS, BEADS, hex, VEILS } from './kit';
+import { arrowAt } from './lamps';
 import { ARC, compile, DISC, distance, GATE, SEG, type Solid } from './physics';
 import { createRound } from './rules';
 import { TABLE_NAMES, TABLES, type TableName } from './tables';
@@ -129,7 +131,7 @@ const SCREENS = [{ x: 0, y: 36, width: 360, height: 556 }, { x: 0, y: -135, widt
 it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as const)))('stays under the budget of the level %s (%i triangles, %i outside the models) through whole stories with a ball on every way, a full trail and all the sparks, on each screen: %s', (level, most, moving, name) => {
   const screens = SCREENS.map(({ free, theme }) => Object.assign(new RecordingRenderer3D({ width: 360, height: 592, theme, level }), { free }));
   const worst = { triangles: 0, outside: 0, drawCalls: 0 };
-  const [steps, seen] = [new Set<string>(), { balls: 0, lamps: 0, bubbles: 0 }];
+  const [steps, seen] = [new Set<string>(), { balls: 0, lamps: 0, bubbles: 0, discs: 0 }];
   let updates = 0;
   // Three stories: the steps begin with the other balls on a ramp, on a ride or on the way back.
   for (const last of [290, 330, 370]) tell(TABLES[name], solidView, (view, { step, told, since }) => {
@@ -138,9 +140,12 @@ it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as 
     const { triangles, still, drawCalls } = r.stats();
     // Every picture counts them, the worst one too: nothing is added by hand.
     const { discs, bubbles, sparks, balls, lamps } = loose(r);
+    const several = balls > 1;
     // A ball under a ramp leaves no bubble higher than it.
     if (since >= 8 && bubbles) expect([sparks, bubbles > 0 && bubbles <= 16]).toEqual([40, true]);
-    else if (since >= 8) expect([sparks, discs]).toEqual([40, 8]);
+    // Several balls: the trail follows the one nearest to the flippers, and begins again with another one.
+    else if (since >= 8) expect([sparks, several ? discs <= 8 : discs === 8]).toEqual([40, true]);
+    seen.discs = Math.max(seen.discs, discs);
     seen.bubbles = Math.max(seen.bubbles, bubbles);
     seen.balls = Math.max(seen.balls, balls);
     seen.lamps = Math.max(seen.lamps, lamps);
@@ -151,6 +156,7 @@ it.each(BUDGET.flatMap((level) => TABLE_NAMES.map((name) => [...level, name] as 
   }, 'calm', last);
   expect(seen.balls).toBeGreaterThanOrEqual(name === 'eighty-days' || name === 'odyssey' ? 3 : 2);
   expect(seen.lamps).toBeGreaterThanOrEqual(8);
+  if (!seen.bubbles) expect(seen.discs).toBe(8);
   if (name === 'twenty-thousand-leagues') expect(seen.bubbles).toBe(16);
   expect([...steps]).toEqual(['0', '1', '2', '3', 'told']);
   expect(worst.drawCalls).toBeLessThanOrEqual(40);
@@ -301,5 +307,116 @@ describe('what moves', () => {
     expect(seen()).toBe(rest);
     for (let i = 0; i < 20; i++) view.update(STEP);
     expect(seen()).toBe(rest);
+  });
+});
+
+describe('several balls and the treasure', () => {
+  const isRing = (mesh?: Mesh) => !!mesh && mesh.size[1] < 1e-3 && !VEILS.some((one) => one.mesh === mesh);
+
+  it('draws the waiting ball at its place and removes it when freed', () => {
+    const { round, view } = open('treasure-island');
+    const at = round.waitAt!;
+    expect(at).not.toBeNull();
+    const waitingCount = () => {
+      const scene = openScene();
+      view.render(scene, null);
+      return scene.batches
+        .filter((b) => !b.model && b.mesh === BEADS[0])
+        .flatMap((b) => Array.from({ length: b.count }, (_, i) => b.data.subarray(i * INSTANCE_FLOATS, (i + 1) * INSTANCE_FLOATS)))
+        .filter((m) => Math.hypot(m[3] - at[0], m[7] - (at[1] + 0.36), m[11] - at[2]) < 0.02).length;
+    };
+    expect(waitingCount()).toBe(1);
+    round.loose = true;
+    expect(round.waitAt).toBeNull();
+    expect(waitingCount()).toBe(0);
+  });
+
+  it('draws rings under balls only when several play, with the nearest twice as bright', () => {
+    const { round, sim, view } = open('treasure-island');
+    const rings = () => {
+      const scene = openScene();
+      view.before();
+      view.render(scene, null);
+      return scene.batches
+        .filter((b) => !b.model && isRing(b.mesh))
+        .flatMap((b) => Array.from({ length: b.count }, (_, i) => {
+          const m = b.data.subarray(i * INSTANCE_FLOATS, (i + 1) * INSTANCE_FLOATS);
+          return { z: m[11], alpha: m[19] };
+        }));
+    };
+    round.told = true;
+    expect(rings()).toEqual([]);
+    round.told = false;
+    round.loose = true;
+    sim.balls.length = 0;
+    sim.add({ x: 0, z: 6 });
+    sim.add({ x: 0, z: 16 });
+    const seen = rings().sort((a, b) => a.z - b.z);
+    expect(seen).toHaveLength(2);
+    expect(seen[1].alpha).toBeCloseTo(2 * seen[0].alpha, 4);
+  });
+
+  it('draws the violet treasure halo on its arrow, steady with a second ring in reduced motion', () => {
+    const { round, world, view } = open('treasure-island');
+    round.loose = true;
+    const id = round.treasure!;
+    expect(id).not.toBeNull();
+    const arrow = arrowAt(world, id);
+    const veilsAt = (reducedMotion: boolean) => {
+      const scene = openScene();
+      scene.reducedMotion = reducedMotion;
+      view.render(scene, null);
+      return scene.batches
+        .filter((b) => !b.model && VEILS.some((v) => v.mesh === b.mesh))
+        .flatMap((b) => Array.from({ length: b.count }, (_, i) => b.data.subarray(i * INSTANCE_FLOATS, (i + 1) * INSTANCE_FLOATS)))
+        .filter((m) => Math.hypot(m[3] - arrow.x, m[11] - arrow.z) < 0.05)
+        .map((m) => ({ size: m[12], r: m[16], g: m[17], b: m[18], a: m[19] }));
+    };
+    const lively = veilsAt(false);
+    expect(lively).toHaveLength(1);
+    expect(lively[0].b).toBeGreaterThan(lively[0].r);
+    expect(lively[0].r).toBeGreaterThan(lively[0].g);
+    expect(lively[0].size).toBeGreaterThan(0.34 * 3.1 * 1.8);
+    const calmFirst = veilsAt(true);
+    expect(calmFirst).toHaveLength(2);
+    view.update(0.3);
+    expect(veilsAt(true)).toEqual(calmFirst);
+  });
+
+  it('keeps the camera still during a ride when several balls play', () => {
+    const { round, world, sim, view } = open('treasure-island');
+    const rest = shownAt(record(view))(0, 0, 11);
+    const ride = world.rails.find((rail) => rail.ride)!;
+    sim.balls.length = 0;
+    sim.add({ rail: ride, x: ride.pts[0][0], y: ride.pts[0][1], z: ride.pts[0][2], v: 10, wait: 0.4 });
+    round.loose = true;
+    expect(shownAt(record(view))(0, 0, 11)).toEqual(rest);
+    round.loose = false;
+    expect(shownAt(record(view))(0, 0, 11)).not.toEqual(rest);
+  });
+
+  it('stays under the budget with three live balls at high, low and plain, switching the rack beads at high', () => {
+    for (const [level, most, moving] of [['high', 100_000, 12_000], ['low', 45_000, 6_000], ['plain', 25_000, 4_000]] as const) {
+      for (const name of ['treasure-island', 'twenty-thousand-leagues'] as const) {
+        const round = createRound(compile(TABLES[name], 'quick'), 3);
+        round.loose = true;
+        round.sim.balls.length = 0;
+        round.sim.add({ x: -1, z: 10 });
+        round.sim.add({ x: 0, z: 12 });
+        round.sim.add({ x: 1, z: 14 });
+        const view = solidView(round);
+        const r = record(view, new RecordingRenderer3D({ width: 360, height: 592, level }));
+        const { triangles, still, drawCalls } = r.stats();
+        expect(drawCalls, `${level} ${name}`).toBeLessThanOrEqual(40);
+        expect(triangles, `${level} ${name}`).toBeLessThanOrEqual(most);
+        expect(triangles - still, `${level} ${name}`).toBeLessThanOrEqual(moving);
+        if (level === 'high') {
+          const scene = openScene('high');
+          view.render(scene, null);
+          expect(scene.batches.some((b) => b.mesh === BEADS[1] && b.count === round.balls - 1), name).toBe(true);
+          expect(scene.batches.some((b) => b.mesh === BEADS[0] && b.count > 0), name).toBe(false);
+        }
+      }
+    }
   });
 });
