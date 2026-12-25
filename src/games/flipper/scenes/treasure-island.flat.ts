@@ -1,7 +1,7 @@
 /** Treasure Island seen from above: the chart, and what moves on it. */
 import { mix, withAlpha } from '../../../gl/color';
 import type { Color } from '../../../gl/types';
-import { type Brush, type FlatTable, PLAIN } from '../flat';
+import type { Brush, FlatTable } from '../flat';
 import { hex } from '../kit';
 import { curve, radians, sincos } from '../physics';
 import type { Place } from '../tables/types';
@@ -12,7 +12,7 @@ const at = (degrees: number, radius: number): Place => {
 };
 
 /** Made once when a round opens. */
-export function treasureIslandFlat(): FlatTable {
+export function treasureIslandFlat(): Partial<FlatTable> {
   const ink = hex('5a3418');
   const sea = hex('a9c8bd');
   const paper = hex('eed09a');
@@ -52,7 +52,8 @@ export function treasureIslandFlat(): FlatTable {
     b.disc(x, z, size * 0.16, hex('5f7a2c'));
   };
   return {
-    ...PLAIN, far: hex('2a8f98'), around: hex('ecca8e'), floor: sea, ink: hex('3a2112'), frame: hex('4a2b1e'), trim: hex('dba94e'), shoulder: hex('6b3f28'), wall: hex('8f5c34'),
+    far: hex('2a8f98'), around: hex('ecca8e'), floor: sea, ink: hex('3a2112'), frame: hex('4a2b1e'), trim: hex('dba94e'), shoulder: hex('6b3f28'),
+    wall: hex('8f5c34'),
     target: hex('c98a3a'), drop: hex('a8743f'), bumper: hex('a8692f'), bumperTop: hex('6b3f1e'), sling: hex('1f5560'), flipper: hex('b52f24'), band: hex('f3e6cc'),
     ramp: hex('9a6236'), wire: hex('c8922e'), hole: hex('120a08'), trail: hex('ff8a2a'),
     carries: { rail: 'crossing', back: 4 },

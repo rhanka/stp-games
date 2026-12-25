@@ -3,7 +3,7 @@
  * update and never changes it. Sections 3.3 and 7.3 of docs/PINBALL.md.
  */
 import type { Color, Renderer } from '../../gl/types';
-import { type Brush, type FlatView, PLAIN } from './flat';
+import type { Brush, FlatTable, FlatView } from './flat';
 import { hex } from './kit';
 import {
   ARC, DISC, type Flipper, GATE, LOWER, mirror, type Rail, radians, SIDES, sincos, type Solid, THICK,
@@ -45,8 +45,17 @@ export interface View2D {
   render(r: Renderer, pull: number | null): void;
 }
 
-/** `look`: what the table adds. */
-export function createView2D(round: Round, look = PLAIN): View2D {
+/** For a table that nobody has drawn yet; the others change what they need. */
+const PLAIN: FlatTable = {
+  far: hex('5f8fa8'), around: hex('cfd6d8'), floor: hex('f1e7cf'), ink: hex('2b2118'), frame: hex('4f3a2c'), trim: hex('dba94e'), shoulder: hex('7a5a44'),
+  wall: hex('8a6042'), target: hex('d98f2a'), drop: hex('a86f1c'), door: hex('8c49a3'), bumper: hex('c75a34'), bumperTop: hex('f7d9a8'), sling: hex('1f6f78'),
+  flipper: hex('2f63b8'), band: hex('fff4dc'), ramp: hex('3f86bd'), wire: hex('b8862f'), hole: hex('16202c'), spot: hex('f0cf62'), zone: hex('8fcfda'),
+  trail: hex('ffb347'),
+};
+
+/** `extra`: what the table adds. */
+export function createView2D(round: Round, extra: Partial<FlatTable> = {}): View2D {
+  const look: FlatTable = { ...PLAIN, ...extra };
   const { sim } = round;
   const { world } = sim;
   const { table, parts, solids, byId } = world;
