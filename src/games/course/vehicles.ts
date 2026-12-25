@@ -821,7 +821,7 @@ const panels = {
   derive: [0.885, 0.463, 0.18, 0.19, 0.23],
 };
 const decals = new Map<string, Mesh>();
-function decal(id: ShapeId, paint: Paint) {
+export function decal(id: ShapeId, paint: Paint) {
   const key = id + paint;
   let mesh = decals.get(key);
   if (!mesh) {

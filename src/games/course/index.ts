@@ -9,6 +9,7 @@ import { VIEW } from './layout';
 import { createRace, lapOf, LAPS, type Level, LEVELS, type Race, type RaceEvent, stepRace } from './rules';
 import { driver, PAINTS, type Paint, was } from './paint';
 import { SHAPES } from './vehicles';
+import { createShowcase, showcase } from './showcase';
 import { createSounds } from './sounds';
 import { texts } from './texts';
 import { TRACK_IDS, type TrackId } from './tracks';
@@ -28,6 +29,7 @@ const meta: GameMeta = {
   categories: ['adresse'],
   // Speed, with other karts all around.
   energy: 'very-lively',
+  showcase,
   options: [
     { id: 'circuit', label: texts.options.track, choices: choices(TRACK_IDS, texts.tracks), default: 'potager' },
     { id: 'niveau', label: texts.options.level, choices: choices(LEVELS, texts.levels), default: 'facile' },
@@ -146,6 +148,7 @@ function create(ctx: GameContext): GameInstance {
 const module: GameModule = {
   meta,
   create,
+  createShowcase,
   scene: SceneRenderer,
   // Close to the karts: four of them, side by side in front of a row of lanterns.
   cover: {
