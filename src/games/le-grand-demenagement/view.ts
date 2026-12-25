@@ -13,6 +13,8 @@ export const C = {
   tape: hex(0xede0c4), buckle: hex(0xd4a24c), stitch: hex(0xf2d9a6),
 } as const;
 
+const SEAM = withAlpha(C.seam, 0.3);
+
 /** A small crown mark showing that an empty column waits for a king. */
 export const drawCrown: Mark = (pen, cx, cy, color) => {
   pen.poly([cx - 10, cy + 4, cx + 10, cy + 4, cx + 10, cy + 9, cx - 10, cy + 9], color);
@@ -47,7 +49,7 @@ function ground2d(r: Renderer, { width, middle, stretch, places }: Plan, won: nu
   r.clear(planks[0]);
   for (let y = -160, i = 0; y < height + 160; y += 28, i++) {
     r.rect(-24, y, width + 48, 27, planks[i % 2]);
-    r.line(-24, y + 27, width + 24, y + 27, 1, withAlpha(C.seam, 0.3));
+    r.line(-24, y + 27, width + 24, y + 27, 1, SEAM);
   }
   const half = 3.5 * PITCH * stretch + 4;
   const beside = middle - half;

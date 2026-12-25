@@ -72,6 +72,14 @@ describe('Le grand déménagement rules', () => {
     expect(play(rules, table(NONE, 'AS 2S/-', '9C'), { from: A, count: 2, to: FIRST_FAMILY })).toBeNull();
   });
 
+  it('does not treat a two as safe until both aces of the other colour are home', () => {
+    const state = table('-/AH/-/-', '2H/AS 5C/-', '9C');
+    expect(targetsOf(rules, state, A, 1)).toContain(FIRST_FAMILY + 1);
+    expect(targetsOf(rules, state, B, 2)).toContain(A);
+    expect(rules.sure!(state)).toBeNull();
+    expect(rules.sure!(table('AS/AH/AC/-', '2H/9C', '9C'))).toEqual({ from: A, count: 1, to: FIRST_FAMILY + 1 });
+  });
+
   it('treats column order as symmetric in key() and separates hidden cards from open ones', () => {
     const one = table(NONE, 'AS/KH/QD', '2C');
     const two = table(NONE, 'QD/AS/KH', '2C');

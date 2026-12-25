@@ -24,7 +24,7 @@ function empties({ piles }: State): number {
 /** Every card of the other colour that could still land on this one is already home. */
 function isSafe({ piles }: State, card: Card): boolean {
   const rank = rankOf(card);
-  return rank <= 2 || SUITS.every((suit) => (suit % 2 === 1) === isRed(card) || piles[FIRST_FAMILY + suit].length >= rank - 1);
+  return rank === 1 || SUITS.every((suit) => (suit % 2 === 1) === isRed(card) || piles[FIRST_FAMILY + suit].length >= rank - 1);
 }
 
 function toFamily(state: State, onlySafe: boolean): Step | null {
@@ -41,6 +41,7 @@ function toFamily(state: State, onlySafe: boolean): Step | null {
 }
 
 export const rules: Rules = {
+  exact: true,
   deal(cards) {
     const piles: Card[][] = Array.from({ length: PILES }, () => []);
     const down = piles.map(() => 0);

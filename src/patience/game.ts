@@ -162,7 +162,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   let placements: Placement[] = placementsOf(plan.places, state);
   const flights = new Map<Card, Flight>();
   let search: Search | null = createSearch(rules, state);
-  /** The way to the end from here, as the search gives it: `null` when there is none. */
+  /** The way to the end from here, as the search gives it: `null` when there is none, `undefined` when not known. */
   let way: Search['answer'];
   let finish: Step[] | null = rules.finish?.(state) ?? null;
   /** The automatic finish under way. */
@@ -454,11 +454,11 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     const found = solid.touch(x, y);
     return 'pile' in found ? found : spotAt(places, state, found.x, found.y);
   }
-  /** The cards that a press takes: from the one that is touched, or from its neighbour when only that one has a place to go. */
+  /** The cards that a press takes: from the one that is touched, or (unless `rules.exact`) from its neighbour when only that one has a place to go. */
   function sourceAt({ pile, index }: Spot): Gesture['source'] {
     const { length } = state.piles[pile];
     if (index < 0 || pile === stock) return null;
-    const near = [index, index + 1, index - 1].filter((i) => i >= 0 && i < length).map((i) => ({ from: pile, count: length - i }));
+    const near = (rules.exact ? [index] : [index, index + 1, index - 1]).filter((i) => i >= 0 && i < length).map((i) => ({ from: pile, count: length - i }));
     const free = near.filter(({ count }) => count <= length - state.down[pile] && rules.takes(state, pile, count));
     return free.find(({ from, count }) => usefulTargets(rules, state, from, count).length > 0) ?? free[0] ?? null;
   }
@@ -695,7 +695,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   /** The search is over. */
   function learn({ answer }: Search): void {
     // A position of the tutorial is only a part of a round: it has no end to look for.
-    way = answer ?? (ctx.did ? undefined : null);
+    way = answer === null && ctx.did ? undefined : answer;
     if (hintWanted) showHint();
     else if (way === null && !finish && !gesture && !held && status.value !== texts.earlier) status.value = texts.stuck;
   }
