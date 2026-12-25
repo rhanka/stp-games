@@ -80,6 +80,8 @@ export interface GridGame<P extends Puzzle> {
   readonly marks?: boolean;
   /** A slide only writes marks, whatever the brush: where no line ever has two values side by side. */
   readonly slidesMarks?: boolean;
+  /** Show the deduction and let the player write it, with no automatic move. */
+  readonly explainOnly?: boolean;
   readonly rules: readonly Rule<P>[];
   /** Lines, zones, tries: whatever becomes right by itself. */
   parts(puzzle: P): number;
@@ -598,7 +600,7 @@ export class GridRound<P extends Puzzle> implements GameInstance {
     if (!keys) return;
     if (zone === 'path') this.sayNamed(this.stoneName(focus));
     else if (zone === 'button') this.sayNamed([texts.undo, texts.hint, this.days ? texts.days : texts.path][focus]);
-    else if (zone === 'hint') this.sayNamed([texts.doIt, texts.close][focus]);
+    else if (zone === 'hint') this.sayNamed(this.game.explainOnly ? texts.close : [texts.doIt, texts.close][focus]);
     else if (zone === 'brush') {
       const cross = this.brushCount > 2 ? texts.cross(excludes) : '';
       const value = this.brushAt(focus);
@@ -650,7 +652,7 @@ export class GridRound<P extends Puzzle> implements GameInstance {
       return { zone: 'path', index };
     }
     if (this.sheet.hint) {
-      const index = layout.panelButtons.findIndex((box) => holds(box, x, y));
+      const index = layout.panelButtons.findIndex((box, i) => (!this.game.explainOnly || i === 0) && holds(box, x, y));
       return index >= 0 || holds(layout.panel, x, y) ? { zone: 'hint', index } : null;
     }
     const brush = layout.brushes(this.brushCount).findIndex((box) => holds(box, x, y));
@@ -663,7 +665,7 @@ export class GridRound<P extends Puzzle> implements GameInstance {
     if (index < 0) return;
     if (zone === 'path') this.chooseStone(index);
     else if (zone === 'hint') {
-      if (index === 0) this.followHint();
+      if (index === 0 && !this.game.explainOnly) this.followHint();
       else this.closePanel();
     } else if (zone === 'button') [() => this.undo(), () => this.askHint(), () => this.showPath()][index]?.();
     else if (zone === 'brush') {
@@ -800,7 +802,7 @@ export class GridRound<P extends Puzzle> implements GameInstance {
       this.sayControl();
       return;
     }
-    const count = this.zone === 'brush' ? this.brushCount : this.zone === 'button' ? 3 : 2;
+    const count = this.zone === 'brush' ? this.brushCount : this.zone === 'button' ? 3 : this.game.explainOnly ? 1 : 2;
     this.focus = Math.min(count - 1, Math.max(0, this.focus + across));
     if (this.zone === 'brush' && down > 0) this.goTo('button', Math.min(2, this.focus));
     else if (this.zone === 'button' && down < 0) this.goTo('brush', this.focus);
@@ -890,7 +892,7 @@ export class GridRound<P extends Puzzle> implements GameInstance {
       return;
     }
     if (sheet.hint) {
-      drawHint(r, layout, sheet.hint.text, hintWidth(layout), at('hint'), down('hint'));
+      drawHint(r, layout, sheet.hint.text, hintWidth(layout), at('hint'), down('hint'), game.explainOnly);
       return;
     }
     drawBrushes(r, layout.brushes(this.brushCount), layout.letter, this.brushCount === 2 ? game.texts.brushes : null, (index) => this.brushAt(index), {
