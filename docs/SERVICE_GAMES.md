@@ -93,7 +93,7 @@ the site has to, on the day when these pages open. Not verified on such a device
 | Prefix | What is there | Expires |
 | --- | --- | --- |
 | `copies/` | `copies/<13 digits>.sqlite`: the whole base. At each start, two seconds after a change, one minute apart at least, and at least once a day | yes, before seven days. Versions of the files too, if the bucket keeps any |
-| `marks/` | `marks/living`, the mark of the last change, and `marks/last-copy`, which says once that a stop was an ordinary one. No person in them | **never** |
+| `marks/` | `marks/living`, the mark of the last change, and `marks/last-copy`, which says once that a stop was an ordinary one; `marks/start`, a name drawn at each start. No person in them | **never** |
 | `marks/erased/` | an empty file for each person who was erased. Its name is an id that was drawn: it says nothing of anyone | **never** |
 
 The program deletes nothing in the bucket. It needs no copy to start while its base is there. Without a base it takes the last copy; without either, it starts empty.
@@ -190,6 +190,10 @@ kubectl logs deployment/games --previous --tail=2   # its program has started ag
 ```
 
 The pod is already gone: read the last two lines of the program in the place where the cluster keeps the journals. These lines cannot be found: start with a new word.
+**Look at the end of the journal alone.** A `stopped` with other lines after it is not the end: the program has started again since, and somebody can have said no to it. Then a new word, always.
+
+The service sees most of it by itself. The mark of an ordinary stop, `marks/last-copy`, names the start that made it, and counts for nothing once a later start has reached the bucket, even when a slow bucket takes it long after the service
+gave it up. It cannot see a start of which the bucket has taken nothing at all: there the word alone withdraws everything.
 
 ```
 kubectl scale deployment/games --replicas=0

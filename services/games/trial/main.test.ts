@@ -174,7 +174,7 @@ it('keeps a no whose answer has just left, and the other yes too, when it is kil
       for (const hidden of [secret, EXAMPLE.key]) expect(onLine.heard.error).not.toContain(hidden);
       expect(readdirSync(volume).sort()).toEqual(['families.sqlite', 'families.sqlite.lock', 'families.sqlite.sure']);
       expect(beside()).toEqual(before); // the folder of the program can be read only
-      expect([...bucket.held.keys()].map((name) => name.replace(/\d+/, 'time')).sort()).toEqual(['copies/time.sqlite', 'copies/time.sqlite', 'marks/last-copy', 'marks/living']);
+      expect([...bucket.held.keys()].map((name) => name.replace(/\d+/, 'time')).sort()).toEqual(['copies/time.sqlite', 'copies/time.sqlite', 'marks/last-copy', 'marks/living', 'marks/start']);
       expect(bucket.asked.has('DELETE')).toBe(false);
     } finally {
       bucket.stop();

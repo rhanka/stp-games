@@ -49,7 +49,7 @@ it('holds a round with the rules as they are built', async () => {
     await service.stop();
     rmSync(folder, { recursive: true });
   }
-  expect([...store.held.keys()].map((name) => name.replace(/\d+/, 'time')).sort()).toEqual(['copies/time.sqlite', 'copies/time.sqlite', 'marks/last-copy', 'marks/living']); // one copy at the start, one at the stop
+  expect([...store.held.keys()].map((name) => name.replace(/\d+/, 'time')).sort()).toEqual(['copies/time.sqlite', 'copies/time.sqlite', 'marks/last-copy', 'marks/living', 'marks/start']); // one copy at the start, one at the stop
 });
 
 it('closes the rounds nine seconds after a change that the store has not had, and opens them again once it answers', async () => {
@@ -190,7 +190,7 @@ it('never starts the real accounts on the base of the made-up people, nor on its
     await refused('saturday', 'a new word');
     await refused('new-2', 'a new word');
     for (const name of store.held.keys()) if (name.startsWith('copies/')) store.held.delete(name);
-    expect([...store.held.keys()].sort()).toEqual(['marks/last-copy', 'marks/living']);
+    expect([...store.held.keys()].sort()).toEqual(['marks/last-copy', 'marks/living', 'marks/start']);
     await refused('new'); // it is no longer a new one
     const first = await real('new-3', 'a new word');
     expect([first.from, said()]).toEqual(['nothing', [STARTED, 'play open']]); // the marks of Saturday prove nothing, and stop nothing
@@ -215,5 +215,5 @@ it('says that it has stopped only once the last copy and its token are in the st
   await service.stop();
   rmSync(folder, { recursive: true });
   expect(seen.map(([event]) => event)).toEqual([STARTED, 'play open', 'stopped']);
-  expect(seen[2].slice(1).sort()).toEqual(['copies/time.sqlite', 'copies/time.sqlite', 'marks/last-copy', 'marks/living']);
+  expect(seen[2].slice(1).sort()).toEqual(['copies/time.sqlite', 'copies/time.sqlite', 'marks/last-copy', 'marks/living', 'marks/start']);
 });

@@ -515,6 +515,159 @@ describe('a copy', () => {
     twice.close();
   });
 
+  describe('when a write that was given up arrives in the store long after', () => {
+    /** The store takes the next write of this file, and never answers: the service gives it up. `arrive`: it is in the store now. */
+    const holdBack = ({ store }: Begun, name: string, isOne: (bytes: Uint8Array) => boolean = () => true) => {
+      const { put } = store;
+      const held: Uint8Array[] = [];
+      store.put = (to, bytes) => (to === name && held.length === 0 && isOne(bytes) ? (held.push(bytes.slice()), new Promise(() => {})) : put(to, bytes));
+      return { put, arrive: () => { expect(held.length).toBe(1); store.held.set(name, held[0]); } };
+    };
+    const isToken = (bytes: Uint8Array) => bytes.length > 4;
+    const stop = async (one: Begun, copies = one.copies) => {
+      let isDone = false;
+      void copies.stop().then(() => { isDone = true; });
+      while (!isDone) await one.run(1000);
+    };
+    /** The program starts again on the same volume. */
+    const goOn = async (first: Begun, from = 'file') => {
+      const opened = await openBase(first.file, first.store, withdrawAll, first.clock);
+      expect(opened.from).toBe(from);
+      const copies = createCopies({ ...TABLES, ...first, opened });
+      const people = createPeople(opened.base, copies.changed);
+      void copies.begin();
+      await first.run(0);
+      return { ...first, opened, copies, people };
+    };
+    const isGone = async (first: Begun, ids: Ids) => {
+      lose(first);
+      const last = await next(first, ids);
+      expect(last).toMatchObject({ from: 'copy', ...WITHDRAWN });
+      last.close();
+    };
+    async function stopped() {
+      const first = await begin();
+      const ids = agree(first.people);
+      const late = holdBack(first, 'marks/last-copy', isToken);
+      await stop(first);
+      expect(first.failed).toHaveBeenCalled();
+      return { first, ids, late };
+    }
+
+    it.each(['a no', 'a device taken away'])('brings back nothing: the token of a stop, after the next start, then %s, and the volume is lost', async (what) => {
+      const { first, ids, late } = await stopped();
+      const second = await goOn(first);
+      late.arrive();
+      if (what === 'a no') sayNo(second, ids);
+      else second.people.detach(ids.cookie);
+      await first.run(0); // before the next copy
+      second.opened.close();
+      await isGone(first, ids);
+    });
+
+    it('the same, when the next start has made no copy yet', async () => {
+      const { first, ids, late } = await stopped();
+      const { put } = first.store;
+      first.store.put = (name, bytes) => (name.startsWith('copies/') ? Promise.reject(new Error('Not now')) : put(name, bytes));
+      const before = copiesIn(first.store);
+      const second = await goOn(first);
+      expect(second.copies.isLate()).toBe(false); // people can play
+      late.arrive();
+      sayNo(second, ids);
+      await first.run(0);
+      expect(copiesIn(first.store)).toEqual(before);
+      second.opened.close();
+      await isGone(first, ids);
+    });
+
+    it('the same, after a second ordinary stop, whose own token is then written over', async () => {
+      const { first, ids, late } = await stopped();
+      const second = await goOn(first);
+      sayNo(second, ids);
+      await stop(first, second.copies);
+      late.arrive();
+      await isGone(first, ids);
+    });
+
+    it('the same, after a second ordinary stop that could not copy', async () => {
+      const { first, ids, late } = await stopped();
+      const { put } = first.store;
+      first.store.put = (name, bytes) => (name.startsWith('copies/') ? Promise.reject(new Error('Not now')) : put(name, bytes));
+      const second = await goOn(first);
+      sayNo(second, ids);
+      await stop(first, second.copies);
+      late.arrive();
+      await isGone(first, ids);
+    });
+
+    it('the same, once a token was used up', async () => {
+      const { first, ids, late } = await stopped();
+      const second = await goOn(first);
+      await stop(first, second.copies);
+      const third = await goOn(first);
+      expect(Buffer.from(first.store.held.get('marks/last-copy')!).toString()).toBe('used');
+      sayNo(third, ids);
+      await first.run(0);
+      late.arrive();
+      third.opened.close();
+      await isGone(first, ids);
+    });
+
+    it('the name of a start, before and after the next one: at worst everything is asked again', async () => {
+      for (const isLate of [false, true]) {
+        const first = await begin();
+        const ids = agree(first.people);
+        await stop(first);
+        const late = holdBack(first, 'marks/start');
+        const second = await goOn(first);
+        expect(second.copies.isLate()).toBe(true);
+        await first.run(SILENT);
+        await first.run(AGAIN); // another name, which the store takes
+        expect(second.copies.isLate()).toBe(false);
+        const token = holdBack(first, 'marks/last-copy', isToken);
+        if (isLate) {
+          await stop(first, second.copies);
+          const third = await goOn(first);
+          token.arrive();
+          sayNo(third, ids);
+          await first.run(0);
+          third.opened.close();
+        } else {
+          first.store.put = token.put;
+          await stop(first, second.copies);
+        }
+        late.arrive();
+        await isGone(first, ids);
+      }
+    });
+
+    it('and the token of the last stop still serves', async () => {
+      const first = await begin();
+      const ids = agree(first.people);
+      await stop(first);
+      const second = await goOn(first);
+      await stop(first, second.copies);
+      lose(first);
+      const last = await next(first, ids);
+      expect(last).toMatchObject({ ...LIVING, from: 'last copy' });
+      last.close();
+    });
+  });
+
+  it('never makes two copies with the same digest', async () => {
+    const first = await begin();
+    agree(first.people);
+    await first.copies.stop();
+    const opened = await openBase(first.file, first.store, withdrawAll, first.clock);
+    await first.run(1);
+    void createCopies({ ...TABLES, ...first, opened }).begin();
+    await first.run(0);
+    const [one, two] = copiesIn(first.store).map((name) => Buffer.from(first.store.held.get(name)!).toString('latin1'));
+    expect(two).toBeDefined();
+    expect(one === two).toBe(false);
+    opened.close();
+  });
+
   it('has no use of the token of another copy', async () => {
     const first = await begin();
     const ids = agree(first.people);
@@ -931,7 +1084,7 @@ it('starts within a minute and stops within fifty seconds when each answer of th
     await first.run(PACE);
     first.people.open(ids.bob);
     expect(await time(first.copies.stop())).toBeLessThanOrEqual(50_000);
-    expect(Buffer.from(first.store.held.get('marks/last-copy')!).toString()).toMatch(/^[0-9a-f]{64}$/); // slow is not away
+    expect(Buffer.from(first.store.held.get('marks/last-copy')!).toString()).toMatch(/^[0-9a-f]{64} [0-9a-f-]{36}$/); // slow is not away
     if (isLost) rmSync(first.file);
     const again = next(first, ids);
     expect(await time(again)).toBeLessThanOrEqual(60_000);

@@ -1,7 +1,8 @@
 // The copies of the base, away from its volume. They are private, with a key of their own.
 // Whatever can be older than a no comes back without any yes and without any device:
 // - Each copy says in its own file that it is one, and the living base never does. A start on a copy withdraws everything, except on the last copy of an ordinary stop: a token in
-//   the store names it by its digest, and any start uses the token up.
+//   the store names it by its digest, and any start uses the token up. The token also names the start that made it, and counts only while the store has no later one: a token that was
+//   given up, and that the store takes long after, proves nothing.
 // - Nothing is ever deleted here: the store lets the copies expire after seven days by itself, whoever was erased with them, and keeps the marks.
 // - Whoever was erased has a mark for ever, `marks/erased/<id>`, an id that was drawn and says nothing of anyone. Each start reads them all and erases these people again.
 // - Each change draws a mark, kept in the base, then in the store. At the start, a base whose mark is not the one of the store withdraws everything: a volume was set back.
@@ -32,6 +33,8 @@ type From = 'file' | 'old file' | 'last copy' | 'copy' | 'nothing';
 const LIVING = 'marks/living';
 const TOKEN = 'marks/last-copy';
 const USED = 'used';
+/** The last start that has reached the store. Each try to write it draws another name: one that was given up, and arrives later, is the name of nothing. */
+const START = 'marks/start';
 const ERASED = 'marks/erased/';
 /** The form that the accounts give to an id. One other name would make them refuse the whole list, and anything can be in a bucket: some consoles write the name of the folder alone. */
 const ID = /^[\w-]{16}$/;
@@ -139,11 +142,13 @@ const asked = <T>(clock: Clock, work: Promise<T>): Promise<T> => inTime(clock, w
 /** The digest of the last copy of an ordinary stop. It serves once: `isLeft` when the store may still have it. */
 async function takeToken(store: Store, clock: Clock): Promise<{ digest: string | null; isLeft: boolean }> {
   try {
-    if (!(await inTime(clock, store.list())).includes(TOKEN)) return { digest: null, isLeft: false };
-    const digest = Buffer.from(await inTime(clock, store.get(TOKEN))).toString();
-    if (digest === USED) return { digest: null, isLeft: false };
+    const names = await inTime(clock, store.list());
+    if (!names.includes(TOKEN)) return { digest: null, isLeft: false };
+    const [token, start] = (await Promise.all([TOKEN, START].map((name) => (names.includes(name) ? inTime(clock, store.get(name)) : new Uint8Array())))).map((bytes) => Buffer.from(bytes).toString());
+    if (token === USED) return { digest: null, isLeft: false };
     await inTime(clock, store.put(TOKEN, Buffer.from(USED)));
-    return { digest, isLeft: false };
+    const [digest, of] = token.split(' ');
+    return { digest: of && of === start ? digest : null, isLeft: false };
   } catch {
     return { digest: null, isLeft: true };
   }
@@ -289,6 +294,7 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
   let isBegun = false;
   /** Whether everybody whom the store says erased is erased here too. Until then nobody plays. */
   let isRead = false;
+  let start: string | null = null; // the name of this start, once the store has it
   let changes = 0;
   let arrivedOf = 0; // how many of these changes the store has had
   let sending = false;
@@ -321,7 +327,12 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
         if (isTokenLeft) await inTime(clock, store.put(TOKEN, Buffer.from(USED)));
         isTokenLeft = false;
         if (!isRead) {
-          const names = (await inTime(clock, store.list())).filter((name) => name.startsWith(ERASED)).map((name) => name.slice(ERASED.length));
+          const name = randomUUID();
+          const [put, listed] = await Promise.allSettled([inTime(clock, store.put(START, Buffer.from(name))), inTime(clock, store.list())]);
+          if (put.status === 'rejected') throw put.reason;
+          start = name;
+          if (listed.status === 'rejected') throw listed.reason;
+          const names = listed.value.filter((name) => name.startsWith(ERASED)).map((name) => name.slice(ERASED.length));
           const ids = names.filter((id) => ID.test(id));
           if (ids.length < names.length) strange();
           eraseAgain(base, ids);
@@ -391,7 +402,7 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
     try {
       base.prepare('VACUUM INTO ?').run(part);
       const own = openFile(part);
-      own.exec('CREATE TABLE i_am_a_copy (yes INTEGER)'); // in its own file, before it leaves
+      own.exec('CREATE TABLE i_am_a_copy AS SELECT hex(randomblob(16)) AS one'); // in its own file, before it leaves. No two copies have the same digest
       own.close();
       const bytes = readFileSync(part);
       await inTime(clock, store.put(`copies/${String(clock.now()).padStart(13, '0')}.sqlite`, bytes));
@@ -494,7 +505,7 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
       cancelSend();
       await run();
       cancelCopy?.();
-      if (digest !== null && sent === mark && markOf(base) === mark && !isTokenLeft) await inTime(clock, store.put(TOKEN, Buffer.from(digest))).catch(failed);
+      if (digest !== null && start !== null && sent === mark && markOf(base) === mark && !isTokenLeft) await inTime(clock, store.put(TOKEN, Buffer.from(`${digest} ${start}`))).catch(failed);
       opened.close();
     },
   };
