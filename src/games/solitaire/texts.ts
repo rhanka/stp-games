@@ -21,6 +21,7 @@ export const fr = {
   ] as Words[],
   draw: { label: 'Pioche', one: 'Une carte', three: 'Trois cartes' },
   deal: { label: 'Donne', chance: 'Au hasard', winnable: 'Toujours gagnable' },
+  set: { label: 'Décor', classic: 'Plateau de bois', real: 'Tapis et lampe' },
   view: 'Vue',
 
   // Names of the cards, with the letters written on them: their outlines for the 3D view are in letters.ts.
@@ -87,6 +88,7 @@ export const en: typeof fr = {
   ],
   draw: { label: 'Draw', one: 'One card', three: 'Three cards' },
   deal: { label: 'Deal', chance: 'Any deal', winnable: 'Always winnable' },
+  set: { label: 'Look', classic: 'Wooden tray', real: 'Baize and lamp' },
   view: 'View',
 
   suits: ['spades', 'hearts', 'clubs', 'diamonds'],
