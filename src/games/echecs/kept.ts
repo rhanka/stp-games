@@ -3,11 +3,13 @@
  * `1` is the form, `<side>` that of the player (`w`, `b`, or `-` for two players), and each move is written `e2e4`, or `e7e8q` for a promotion; a king
  * that castles is written as the king alone. All the moves, not the position: taking back, repetition, the fifty moves and castling stay right.
  * This form does not change any more. Another one takes another number, and reads this one.
+ * A text that this version cannot read stays on the device until the first move of the new round. A version of the site older than this file offers
+ * "Reprendre" and starts a new round, without touching the text: accepted, since only a site that goes back meets it.
  */
 import { BISHOP, BLACK, type Match, type Move, QUEEN, ROOK, type Side, WHITE, moveFrom, movePromotion, moveTo, squareName } from './rules';
 
-/** Half-moves. A longer round stays kept as it was at this one. */
-export const LONGEST = 600;
+/** Half-moves, about 10 kB: far beyond the longest rounds ever played (some 540). A longer one, which only a wager can give, stays kept as it was at this one. */
+export const LONGEST = 2000;
 
 const SIDES: readonly (readonly [string, Side | null])[] = [['w', WHITE], ['b', BLACK], ['-', null]];
 

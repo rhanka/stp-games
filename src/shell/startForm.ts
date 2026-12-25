@@ -27,9 +27,9 @@ export function createStartForm(meta: GameMeta, age?: Age, kept?: Readonly<Recor
       failed3D.value && options.value.vue === '2d'
         ? texts.failed3D
         : null),
-    /** The options of a kept round, with its look as the form shows it. */
+    /** The options of a kept round, with its look and its view as the form shows them: the view may have changed after its last move. */
     ofKept(own: Readonly<Record<string, string>>): Record<string, string> {
-      return { ...options.value, ...own, ...lookOf(own) };
+      return { ...options.value, ...own, ...lookOf(own), ...(own.vue && { vue: options.value.vue }) };
     },
     choose(id: string, value: string) {
       batch(() => {

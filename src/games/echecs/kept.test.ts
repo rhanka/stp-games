@@ -111,7 +111,7 @@ it('keeps a longer round as it was at the last half-move that it can hold', () =
   const text = writeRound(match, WHITE), read = new Match();
   expect(readRound(read, text, false)).toBe(WHITE);
   expect(read.history).toEqual(match.history.slice(0, LONGEST));
-  expect(text.length).toBeLessThan(4000);
+  expect(text.length).toBeLessThan(12_000);
 });
 
 /** Moves by chance that take nothing when they can, and never end the round: a pawn goes when the fifty moves are near. */

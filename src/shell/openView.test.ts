@@ -151,6 +151,15 @@ it('opens the form with the look of the age, and keeps the choice of the player'
   expect(form.options.value.decor).toBe('a');
 });
 
+it('goes on with a kept round in the view last chosen, although no move was played since', () => {
+  const { module } = setup(['2d', '3d']);
+  const form = createStartForm(module.meta);
+  form.choose('vue', '2d');
+  expect(createStartForm(module.meta).ofKept({ vue: '3d', other: 'x' })).toMatchObject({ vue: '2d', other: 'x' });
+  form.choose('vue', '3d');
+  expect(createStartForm(module.meta).ofKept({ vue: '2d' }).vue).toBe('3d');
+});
+
 it('shows 2D in the form after a failure, and tries 3D again only when the player chooses it', () => {
   const { module, session, in3D } = setup(['2d', '3d']);
   const form = createStartForm(module.meta);
