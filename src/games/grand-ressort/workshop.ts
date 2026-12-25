@@ -6,6 +6,7 @@ import { type Mesh, plate } from '../../gl3d/shapes';
 import type { Renderer3D } from '../../gl3d/types';
 import { type Level, TILE, tileAt } from '../../platform';
 import { INK } from './theme';
+import { isWagon, railsOf } from './train';
 
 /** Columns of one model, and half of the depth of a floor. */
 const PART = 16;
@@ -82,6 +83,26 @@ function floors(r: Renderer3D, level: Level, from: number, to: number): void {
   }
 }
 
+/** The rails of the trains, on their sleepers, with a post of tin under them where there is nothing. */
+function rails(r: Renderer3D, level: Level, from: number, to: number): void {
+  for (const one of level.movers ?? []) railsOf(one).forEach(([ax, ay, bx, by], i) => {
+    const [mx, my] = [(ax + bx) / 2, (ay + by) / 2];
+    const inside = (x: number, y: number) => tileAt(level, Math.floor(x), Math.floor(y + 0.5)) & TILE.solid;
+    if (mx < from || mx >= to || (inside(ax, ay) && inside(bx, by))) return;
+    const long = Math.hypot(bx - ax, by - ay);
+    r.push(); r.translate(mx, my, 0); r.rotateZ(Math.atan2(by - ay, bx - ax));
+    r.push(); r.material('steel'); for (const side of [-0.8, 0.95]) r.box(0, -0.06, side, long + 0.05, 0.12, 0.12, INK.steel, 0.02); r.pop();
+    r.push(); r.material('varnish', i); for (let at = 0; at < 2; at++) r.box((at - 0.5) * long * 0.5, -0.2, 0.05, 0.34, 0.16, 2.5, INK.panel, 0.03); r.pop();
+    r.pop();
+    // Broken off: one rail bent up, one down, a sleeper that hangs.
+    if (isWagon(one) && one.flight && bx - one.w / 2 > one.flight[0] - 2 && bx < one.flight[1]) {
+      for (const side of [-0.8, 0.95]) { r.push(); r.material('steel'); r.translate(bx, by, side); r.rotateZ(side > 0 ? -0.7 : 0.75); r.rotateY(side * 0.3); r.box(0.4, -0.06, 0, 0.85, 0.12, 0.12, INK.steel, 0.02); r.pop(); }
+      r.push(); r.material('varnish', 3); r.translate(bx + 0.35, by - 0.75, 0.2); r.rotateZ(1.1); r.rotateX(0.4); r.box(0, 0, 0, 0.34, 0.16, 1.7, INK.panel, 0.03); r.pop();
+    }
+    if (i % 3 === 0) { r.push(); r.material('steel'); r.box(mx, (my - 9.3) / 2, -0.5, 0.26, my + 8.7, 0.26, INK.iron, 0.04); r.pop(); }
+  });
+}
+
 /** A thing of the workshop, seen as a house of a town by night: its foot is under what is seen. */
 function thing(r: Renderer3D, kind: number, x: number, y: number, z: number, wide: number, tall: number, color: Color, seed: number): void {
   const top = y + tall;
@@ -126,6 +147,7 @@ export function drawWorkshop(r: Renderer3D, level: Level, x: number, half: numbe
   for (let part = Math.max(-1, Math.floor((x - half) / PART)); part <= Math.min(Math.ceil(level.width / PART), Math.floor((x + half) / PART)); part++) {
     r.still(`${level.id}:${part}`, bake, (r3) => {
       floors(r3, level, Math.max(0, part * PART), Math.min(level.width, (part + 1) * PART));
+      rails(r3, level, part * PART, (part + 1) * PART);
       // Before the start and after the end, the workbench goes on.
       if (part === -1 || (part + 1) * PART > level.width) { const from = part === -1 ? -PART : level.width; let y = 0; while (tileAt(level, part === -1 ? 0 : level.width - 1, y) & TILE.solid) y++; r3.push(); r3.material('varnish'); r3.box(from + PART / 2, (y - 9.2) / 2, -0.06, PART, y + 8.8, DEEP * 2 - 0.12, INK.body, 0.04); r3.pop(); r3.push(); r3.material('polish'); r3.glow(0.12); r3.box(from + PART / 2, y - 0.11, 0.04, PART, 0.22, DEEP * 2 + 0.16, INK.edge, 0.06); r3.pop(); }
     });
