@@ -1,6 +1,5 @@
 /** Every text of the game, in French and in English: the words shared by the patiences are in src/patience/texts.ts. */
 import { spoken } from '../../core/i18n';
-import type { PatienceWords } from '../../patience/game';
 
 export const fr = {
   title: 'Les collines',
@@ -11,10 +10,11 @@ export const fr = {
     'L’ordre fait le tour : 10, valet (V), dame (D), roi (R), as (A), 2. Le roi et l’as sont donc voisins.',
     'Une carte est libre quand plus aucune carte ne la couvre.',
     'Aucune carte ne va ? Touche la pioche : elle ouvre une nouvelle carte. La pioche ne passe qu’une fois.',
-    'Chaque carte posée à la suite fait pousser une fleur et monter la musique. La pioche commence une nouvelle suite.',
+    'Chaque carte posée à la suite marque un point au bas de la table, et la musique monte. La pioche commence une nouvelle suite.',
     'En mode facile, un panneau montre les deux valeurs à chercher, et les collines sont plus petites.',
     'La partie est gagnée quand les deux collines sont dégagées, même s’il reste des cartes dans la pioche.',
   ],
+  meadow: 'Dans la prairie',
   start: 'Pose sur la carte ouverte une carte voisine.',
   won: 'Les deux collines sont dégagées !',
   wonIn: (_: number, row: number) => `Bravo, les collines sont dégagées ! Ta plus belle suite : ${row} cartes.`,
@@ -40,10 +40,11 @@ export const en: typeof fr = {
     'The order goes round: 10, jack (J), queen (Q), king (K), ace (A), 2. So the king and the ace are neighbours.',
     'A card is free once no other card lies on it.',
     'No card fits? Tap the stock: it opens a new card. You go through the stock only once.',
-    'Each card played in a row grows a flower, and the music climbs. The stock starts a new row.',
+    'Each card played in a row scores a point at the foot of the table, and the music climbs. The stock starts a new row.',
     'In an easy deal, a sign shows the two values to look for, and the hills are smaller.',
     'You win when both hills are clear, even if cards are left in the stock.',
   ],
+  meadow: 'In the meadow',
   start: 'Put a neighbour on the open card.',
   won: 'Both hills are clear!',
   wonIn: (_, row) => `Well done, the hills are clear! Your best row: ${row} cards.`,
@@ -60,6 +61,5 @@ export const en: typeof fr = {
   ],
 };
 
-const own = spoken({ fr, en });
-export type Texts = typeof fr;
-export const texts: Texts & PatienceWords = own;
+// This very form: the build then puts each language in a file of its own (src/shell/build/languages.ts), and the index checks the words.
+export const texts = spoken({ fr, en });

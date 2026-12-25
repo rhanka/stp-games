@@ -41,6 +41,7 @@ export const patience: Patience = {
   places,
   look: { ...look, stock: STOCK },
   setting,
+  decor: texts.meadow,
   categories: ['cartes', 'reflexion'],
   rows: true,
   /** By what somebody wins without thinking, and by the turns where two cards fit or more: rules.test.ts. */
