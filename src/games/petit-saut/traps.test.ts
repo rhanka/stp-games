@@ -1300,7 +1300,8 @@ describe('the sleeper of the valley', () => {
       const r3 = createRecordingRenderer3D({ ...meta.view, reducedMotion: still });
       const r = createRecordingRenderer({ ...meta.view, reducedMotion: still });
       flat.draw(r, 1, null);
-      return [JSON.stringify(r3.record({ render3d: solid.draw } as unknown as GameInstance).shapes('box')), JSON.stringify(r.calls)];
+      // Every shape: in the soft look its lids and its eyes have round corners, and are no plain boxes.
+      return [JSON.stringify(r3.record({ render3d: solid.draw } as unknown as GameInstance).shapes()), JSON.stringify(r.calls)];
     };
     const moments = [open - trap.warn - 0.5, open - trap.warn / 2, open + trap.hot / 2];
     const told = moments.map((time) => { put(world, 1, time); return trapAhead(world); });
