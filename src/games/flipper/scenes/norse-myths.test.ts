@@ -7,7 +7,7 @@ import { compile, type LevelName } from '../physics';
 import { createRound, riding } from '../rules';
 import table from '../tables/norse-myths';
 import { solidView } from '../testing/parts';
-import { lostOn, seats } from '../testing/steel';
+import { lostOn, seats, UNDER } from '../testing/steel';
 import { DRAWN, loose, openScene, placed } from '../testing/space';
 import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
@@ -93,7 +93,7 @@ describe('the light of each step', () => {
       if (step > 0) go(step);
       for (let i = 0; i < 240; i++) view.update(STEP);
       const now = mood();
-      expect(lostOn(now, 'neuf-mondes', { ice: 'cfe0e8', thin: 'b3cedb', water: '97bccd', wood: '2f5a74', snow: 'eef4f6', dark: '14202e', gold: 'd3a94a', leaf: '2f7a62' }, seats(view)), `${step}`).toEqual([]);
+      expect(lostOn(now, 'neuf-mondes', UNDER['neuf-mondes'], seats(view)), `${step}`).toEqual([]);
     }
   });
 });

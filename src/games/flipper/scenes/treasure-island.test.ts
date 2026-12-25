@@ -9,7 +9,7 @@ import table from '../tables/treasure-island';
 import { moodOf } from '../../../gl3d/moods';
 import { solidView } from '../testing/parts';
 import { rampOf, toLine } from '../testing/rods';
-import { lostOn, seats } from '../testing/steel';
+import { lostOn, seats, UNDER } from '../testing/steel';
 import { crossed, hidden } from '../testing/ways';
 
 const open = (seed = 3) => {
@@ -174,5 +174,5 @@ it('opens the chest on the map, lights the cave after the crossing, and lets the
 it('keeps the ball of steel brighter or darker than what it rolls on, from every seat', () => {
   const { view } = open();
   const mood = moodOf(new RecordingRenderer3D({ width: 360, height: 592 }).record({ render3d: (r3) => view.render(r3, null) }).look!);
-  expect(lostOn(mood, 'ile-au-tresor', { land: 'e6c98f', wash: '86b0a3', sea: '74aaa4' }, seats(view))).toEqual([]);
+  expect(lostOn(mood, 'ile-au-tresor', UNDER['ile-au-tresor'], seats(view))).toEqual([]);
 });

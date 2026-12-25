@@ -7,7 +7,7 @@ import { createRound } from '../rules';
 import { drawn, DRAWN, openScene } from '../testing/space';
 import table from '../tables/twenty-thousand-leagues';
 import { solidView } from '../testing/parts';
-import { lostOn, seats } from '../testing/steel';
+import { lostOn, seats, UNDER } from '../testing/steel';
 import { crossed, hidden } from '../testing/ways';
 
 const open = (seed = 3) => {
@@ -87,7 +87,7 @@ it('keeps the ball of steel brighter or darker than what it rolls on, from every
     for (let i = 0; i < 1200; i++) view.update(STEP); // the dive takes its time
     const mood = moodOf(look());
     expect(mood.sky[0] < 0.2, 'in the deep').toBe(step === 2);
-    expect(lostOn(mood, 'vingt-mille-lieues', { lagoon: '2a9296', slope: '14697f', deep: '0a2a50' }, seats(view)), `${step}`).toEqual([]);
+    expect(lostOn(mood, 'vingt-mille-lieues', UNDER['vingt-mille-lieues'], seats(view)), `${step}`).toEqual([]);
   }
 });
 
