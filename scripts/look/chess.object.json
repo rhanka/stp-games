@@ -115,6 +115,7 @@
  },
  "marks": [
   "last",
-  "edge"
+  "corner",
+  "chosen"
  ]
 }

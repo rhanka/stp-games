@@ -13,11 +13,11 @@ import type { Skin } from '../view3d';
 
 type Role = 'king' | 'queen' | 'bishop' | 'knight' | 'rook' | 'pawn';
 const ROLES: Record<Kind, Role> = { [PAWN]: 'pawn', [KNIGHT]: 'knight', [BISHOP]: 'bishop', [ROOK]: 'rook', [QUEEN]: 'queen', [KING]: 'king' };
-const theme = data as unknown as ThemeData & { camps: readonly (CampData & Record<Role, FigureData> & { token: { path: string; color: string; line: string } })[]; things: readonly Part[]; marks: Record<'last' | 'edge', string>; line: readonly [phone: number, wide: number] };
+const theme = data as unknown as ThemeData & { camps: readonly (CampData & Record<Role, FigureData> & { token: { path: string; color: string; line: string } })[]; things: readonly Part[]; marks: Record<'last' | 'corner' | 'chosen', string>; line: readonly [phone: number, wide: number] };
 const paints = paintsOf(theme.palette);
 const campPaints = theme.camps.map(({ palette }) => paintsOf(palette));
 const light = lightOf(theme);
-const [last, edge] = [paints[theme.marks.last].color, paints[theme.marks.edge].color];
+const [last, corner, chosen] = [theme.marks.last, theme.marks.corner, theme.marks.chosen].map((name) => paints[name].color);
 
 const HEIGHTS: Record<Kind, number> = { [PAWN]: 0.99, [KNIGHT]: 1.2, [BISHOP]: 1.26, [ROOK]: 0.92, [QUEEN]: 1.6, [KING]: 1.52 };
 const FOOT = 0.36;
@@ -73,8 +73,8 @@ const emo: Skin = {
     return solid;
   },
   squares: [paints.squareLight.color, paints.squareDark.color],
-  // More of the colour on a light square, and corners of ink on both.
-  marks: { last: [mix(paints.squareLight.color, last, 0.7), mix(paints.squareDark.color, last, 0.47)], corner: edge, edge },
+  // For the last move, more of the colour on a light square.
+  marks: { last: [mix(paints.squareLight.color, last, 0.7), mix(paints.squareDark.color, last, 0.47)], corner, chosen: [chosen, chosen] },
   border: paints.frame.color,
   material: 'stone',
   under(r3, look, pieces, moving, pose) {
