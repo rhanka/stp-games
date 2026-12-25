@@ -37,11 +37,13 @@ export function limitOf(act: Act, weight: Weight): readonly [side: number, up: n
 }
 /** What is too fast in the step that has just been played, from where she was before it; null when nothing is. A way that needs it goes through a fault of the rules, and proves nothing. */
 export function tooFast({ weight }: Dive, before: { readonly act: Act; readonly x: number; readonly y: number }, state: State): string | null {
-  const { act, x, y } = diverOf(state);
+  const { act, x, y, vx } = diverOf(state);
   // A step can begin in one act and end in another.
   const [[side, up], [side2, up2]] = [limitOf(before.act, weight), limitOf(act, weight)];
   const [across, rise] = [Math.abs(x - before.x) * 60, (y - before.y) * 60];
-  return across > Math.max(side, side2) * 1.01 + 0.01 || rise > Math.max(up, up2) * 1.01 + 0.01 ? `${before.act}, then ${act}: ${across.toFixed(1)} to a side and ${rise.toFixed(1)} up, at ${before.x.toFixed(2)},${before.y.toFixed(2)}` : null;
+  // On the way up, a jump whose head meets the corner of a stone passes beside it: 0.2 tile at most, in one step, and no speed is left of it (`air` in src/platform/weight.ts).
+  const corner = before.act === 'air' && rise > 0 ? 0.2 * 60 : 0;
+  return across > Math.max(side, side2) * 1.01 + corner + 0.01 || Math.abs(vx) > Math.max(side, side2) * 1.01 || rise > Math.max(up, up2) * 1.01 + 0.01 ? `${before.act}, then ${act}: speed ${vx.toFixed(1)}, ${across.toFixed(1)} to a side and ${rise.toFixed(1)} up, at ${before.x.toFixed(2)},${before.y.toFixed(2)}` : null;
 }
 
 /** She waits for the next moment of the tide that counts as another place. */
