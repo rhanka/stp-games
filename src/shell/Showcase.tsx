@@ -71,7 +71,7 @@ export function Showcase({ module, options, choose }: Props) {
       last = now;
       const { at, side } = slide.current;
       const offset = reduced ? 0 : side * Math.max(0, 1 - (now - at) / 180) ** 2;
-      canvas.style.transform = offset ? `translateX(${offset * 5}%)` : '';
+      canvas.style.transform = offset ? `translateX(${offset * 5}%) scale(${1 - Math.abs(offset) * 0.1})` : '';
       const angle = rig.angle - offset * 0.5;
       if (renderer instanceof FlatCanvas) renderer.frame((r) => view.draw2d(r, current.current, angle));
       else

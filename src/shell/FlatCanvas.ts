@@ -89,6 +89,8 @@ export class FlatCanvas implements Renderer {
     for (let i = 0; i < points.length; i += 2) c.lineTo(points[i], points[i + 1]);
     c.closePath();
     this.paint(color);
+    // The shared edges of the triangles of a plate must cover the background, even at half a pixel.
+    if (points.length === 6 && color[3] === 1) this.paint(color, 0.45);
   }
   measureText(value: string, size: number, { weight }: TextOptions = {}) {
     const family = weight === 'title' ? this.theme.titleFamily : weight === 'label' ? this.theme.labelFamily : this.theme.fontFamily;

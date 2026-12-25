@@ -36,11 +36,13 @@ function portrait(r: Renderer, id: ShapeId, colors: Finish, angle: number, x: nu
 }
 
 export function createShowcase(): ShowcaseView {
-  const display = stand(showcase, 1.76, 1.94);
+  const low = stand(showcase, 1.76, 1.66);
+  const tall = stand(showcase, 1.76, 1.94);
   return {
     describe: ({ pilote }) => ({ value: pilote }),
     draw3d(r, { pilote, couleur }, angle) {
       const colors = finish(r.theme, couleur as Paint);
+      const display = pilote === 'dune' ? tall : low;
       display(r, angle, () => drawCar(r, pilote as ShapeId, colors));
     },
     draw2d(r, { pilote, couleur }, angle) {

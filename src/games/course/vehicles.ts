@@ -818,7 +818,7 @@ const panels = {
   aileron: [0.796, 0.488, 0.3, 0.085, 0.235],
   dune: [0.89, 0.719, 0.2, 0.215, 0.268],
   bolide: [0.986, 0.528, 0.2, 0.312, 0.25],
-  derive: [0.885, 0.463, 0.18, 0.19, 0.23],
+  derive: [0.885, 0.463, 0.18, 0.137, 0.23],
 };
 const decals = new Map<string, Mesh>();
 export function decal(id: ShapeId, paint: Paint) {

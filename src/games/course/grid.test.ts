@@ -1,11 +1,29 @@
 import { expect, it } from 'vitest';
 import { resolveOptions } from '../../core/options';
-import { advance, createRecordingRenderer, createTestContext, testTheme } from '../../core/testing';
+import { createRandom } from '../../core/random';
+import { advance, createRecordingRenderer, createTestContext, STEP, testTheme } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import game from './index';
-import { finish, PAINTS, was } from './paint';
-import { PILOTS } from './rules';
+import { driver, finish, PAINTS, was } from './paint';
+import { createRace, LEVEL_RULES, PILOTS, stepRace } from './rules';
 import { SHAPES } from './vehicles';
+
+it('gives every shape the same start, steering help, speed and path', () => {
+  expect(LEVEL_RULES.facile.help).toBe(1);
+  const paths = SHAPES.map(shape => {
+    const race = createRace(createRandom(7), 'potager', 'facile', driver(shape));
+    const player = race.karts[0];
+    expect(player.rank).toBe(3);
+    const path = [];
+    for (let i = 0; i < 20 / STEP; i++) {
+      stepRace(race, { steer: Math.sin(i / 40), brake: false, drift: false, bonus: false }, STEP);
+      if (i % 30 === 0) path.push([player.x, player.z, player.speed, player.steer]);
+    }
+    expect(path[1][3]).toBeGreaterThan(0);
+    return path;
+  });
+  for (const path of paths.slice(1)) expect(path).toEqual(paths[0]);
+});
 
 it('opens every earlier choice on its own shape, with the same countdown and driving rules for all finishes', () => {
   const { meta } = game;

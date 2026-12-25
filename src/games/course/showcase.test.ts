@@ -1,9 +1,35 @@
 import { expect, it } from 'vitest';
 import { resolveOptions } from '../../core/options';
 import { createRecordingRenderer } from '../../core/testing';
+import { project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
+import type { MutableVec3 } from '../../gl3d/types';
 import game from './index';
-import { SHAPES } from './vehicles';
+import { SHAPES, vehicle } from './vehicles';
+
+it('frames the plinth and the full sweep of each body on tall and wide stages', () => {
+  const view = game.createShowcase!();
+  const point: MutableVec3 = [0, 0, 0];
+  for (const [width, height] of [[360, 228], [380, 189], [760, 500]]) {
+    const scene = createRecordingRenderer3D({ width, height });
+    for (const pilote of SHAPES) {
+      const options = resolveOptions(game.meta, { pilote });
+      scene.record({ render3d: r => view.draw3d(r, options, 0) });
+      const visible = (x: number, y: number, z: number) => project(scene.camera!, x, y, z, point);
+      expect(visible(0, -0.191, 1.76)).toBe(true);
+      for (const [, { vertices, size, centre }] of vehicle(pilote).body) {
+        // The nearest and furthest points of each orbit bound its height on the screen.
+        let inside = true;
+        for (let i = 0; i < vertices.length; i += 6) {
+          const radius = Math.hypot(vertices[i] * size[0] + centre[0], vertices[i + 2] * size[2] + centre[2]);
+          const y = vertices[i + 1] * size[1] + centre[1];
+          inside &&= visible(0, y, radius) && visible(0, y, -radius) && visible(radius, y, 0);
+        }
+        expect(inside, pilote).toBe(true);
+      }
+    }
+  }
+});
 
 it('shows each shape on the plinth and in a flat plate with the same paint and no writing', () => {
   const view = game.createShowcase!();
