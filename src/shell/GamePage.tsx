@@ -141,7 +141,12 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     if (closure) learning.followClock(Date.now());
   });
   // A round can stop under the finger. The panels of a round have their own guard.
-  useSettle(help || inRound ? null : closure ? 'time up' : 'start');
+  // The first one takes the place of the loading, on the same page: "Tous les jeux" has not moved.
+  const isOpened = useRef(false);
+  useSettle(help || inRound ? null : closure ? 'time up' : 'start', !isOpened.current && !closure);
+  useEffect(() => {
+    isOpened.current = true;
+  }, []);
   if (help) {
     const own = inRound ? session.options() : left ?? options;
     const [explained, look] = [partOf(module, own), skinOf(module, own)];

@@ -15,10 +15,11 @@ vi.mock('./GameCanvas', () => ({
   },
 }));
 /** The page of a game loads it first. */
-vi.mock('./games', () => ({ loadGame: async ({ meta }: { meta: { id: string } }) => module(meta.id), loadPart: vi.fn(), hasPart: () => true }));
+let coming = Promise.resolve();
+vi.mock('./games', () => ({ loadGame: async ({ meta }: { meta: { id: string } }) => coming.then(() => module(meta.id)), loadPart: vi.fn(), hasPart: () => true }));
 
 installPage();
-const { SETTLE_MS } = await import('./settle');
+const { SETTLE_MS, settle } = await import('./settle');
 const { GamePage } = await import('./GamePage');
 const { App } = await import('./App');
 const { followHash } = await import('./router');
@@ -114,6 +115,11 @@ it('guards the pause panel, then the start screen that follows it', async () => 
   await wait(SETTLE_MS + 50);
   await press('Quitter la partie');
   expect(phase()).toBe('idle');
+  // This link was not there during the round.
+  const left = vi.fn();
+  one('a', 'Tous les jeux').addEventListener('click', left);
+  await act(() => tap(one('a', 'Tous les jeux')));
+  expect(left).not.toHaveBeenCalled();
   await press('Comment jouer');
   expect(one('h1').textContent).toBe('Démo');
   await wait(SETTLE_MS + 50);
@@ -225,11 +231,12 @@ it('answers at once on a page restored from the cache of the browser', () => wit
   expect(phase()).toBe('playing');
 }));
 
+const go = (hash: string) => act(() => {
+  location.hash = hash;
+  window.dispatchEvent(new Event('hashchange'));
+});
+
 it('does not open a card of the catalogue with a second tap on "Tous les jeux"', async () => {
-  const go = (hash: string) => act(() => {
-    location.hash = hash;
-    window.dispatchEvent(new Event('hashchange'));
-  });
   const games = [module('demo')];
   Object.assign(window, { scrollTo: () => {} });
   followHash();
@@ -259,3 +266,57 @@ it('does not open a card of the catalogue with a second tap on "Tous les jeux"',
   await act(() => tap(card));
   expect(opened).toHaveBeenCalledTimes(1);
 });
+
+/** Taps on "Tous les jeux", and says whether it answers. */
+async function leaves() {
+  const left = vi.fn();
+  const link = one('a', 'Tous les jeux');
+  link.addEventListener('click', left);
+  await act(() => tap(link));
+  link.removeEventListener('click', left);
+  return left.mock.calls.length === 1;
+}
+
+it('answers on "Tous les jeux" while the game opens under the finger, and on nothing that comes with it', async () => {
+  let come = () => {};
+  coming = new Promise((resolve) => { come = resolve; });
+  Object.assign(window, { scrollTo: () => {} });
+  followHash();
+  await show(h(App, { games: [module('slow')] }));
+  await go('#/jeu/slow');
+  expect(await leaves(), 'a second tap on the box').toBe(false);
+  await wait(2000);
+  expect(all('form')).toHaveLength(0);
+
+  await act(async () => { come(); });
+  for (let turn = 0; turn < 10 && all('form').length === 0; turn++) await wait(10);
+  expect(all('form')).toHaveLength(1);
+  await press('Comment jouer');
+  expect(one('h1').textContent).toBe('Démo');
+  expect(await leaves()).toBe(true);
+  await go('#/');
+});
+
+it('holds "Tous les jeux" back at first when the visit begins on a game', async () => {
+  coming = new Promise(() => {});
+  Object.assign(window, { scrollTo: () => {} });
+  location.hash = '#/jeu/direct';
+  followHash();
+  await show(h(App, { games: [module('direct')] }));
+  expect(await leaves()).toBe(false);
+  await wait(SETTLE_MS + 50);
+  expect(await leaves()).toBe(true);
+  await go('#/');
+});
+
+it('counts a page from its first image, even when its first screen has left before', () => withSlowFrames(async (showFrame) => {
+  await show(h('a', { class: 'stays' }, 'Tous les jeux'));
+  settle();
+  settle(true)(); // the game loads, then waits for the player, before the first frame
+  settle(true);
+  await wait(1000); // a slow device
+  await showFrame();
+  expect(await leaves()).toBe(false);
+  await wait(SETTLE_MS + 50);
+  expect(await leaves()).toBe(true);
+}));
