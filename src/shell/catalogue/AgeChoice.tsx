@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { AGES, type Age } from '../../core/ages';
 import { Icon } from '../theme/Icon';
-import { ageName, chosenAge, choiceOf, suits } from './age';
+import { ageName, chooseAge, chosenAge, choiceOf, suits } from './age';
 import type { GameCard } from './card';
 import { texts } from './texts';
 
@@ -17,7 +17,7 @@ export function AgeChoice({ games }: { games: readonly GameCard[] | null }) {
   return (
     <>
       <fieldset class={`g-chips g-age${games ? '' : ' g-to-come'}`}>
-        <legend class="visually-hidden">{texts.age}</legend>
+        <legend>{texts.age}</legend>
         {CHOICES.map((band) => {
           const { short, name } = choiceOf(band);
           return (
@@ -28,7 +28,7 @@ export function AgeChoice({ games }: { games: readonly GameCard[] | null }) {
                 aria-label={name}
                 checked={band === age}
                 onChange={() => {
-                  chosenAge.value = band;
+                  chooseAge(band);
                   setTouched(true);
                 }}
               />

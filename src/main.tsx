@@ -6,6 +6,7 @@ import { readShare, readShares } from './pwa/pack';
 import { keepSeenBoxes, stops } from './pwa/update';
 import { App } from './shell/App';
 import { keepUpToDate } from './shell/autoUpdate';
+import { takeAge } from './shell/catalogue/age';
 import { cardsAsked, catalogue, loadCards } from './shell/catalogue/cards';
 import { loadPictures } from './shell/catalogue/pictures';
 import { takePlace } from './shell/catalogue/place';
@@ -23,6 +24,7 @@ import { tieTexts } from './shell/typography';
 const meta = (name: string) => document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content;
 
 followColorMode();
+takeAge();
 followAge();
 followInput();
 tieTexts();
