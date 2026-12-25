@@ -10,6 +10,7 @@ import { createRound } from './rules';
 import { TABLES } from './tables';
 import { READY } from './tables/ready';
 import { solidView } from './testing/parts';
+import { drawn, openScene } from './testing/space';
 import { screenOf } from './testing/screen';
 import { VIEW } from './place';
 
@@ -113,5 +114,22 @@ describe.each(NAMES)('the room of %s', (name) => {
     }
     // The capsule and the message of a wide screen are beside the frame: at their height it is not yet wide.
     if (width / height >= 6 / 5) expect(Math.min(...frame.filter(([, y]) => y < 190).map(([x]) => x)), 'the column at the left').toBeGreaterThan(Math.min(0.2 * width, 160));
+  });
+});
+
+/** What must be seen whole at the far end: its sides, and where it stands along the table. */
+const FAR: Readonly<Record<string, { x: readonly [number, number]; z: readonly [number, number] }>> = {
+  'treasure-island': { x: [-4, 0.5], z: [-2.4, -1.6] }, 'twenty-thousand-leagues': { x: [-5, 2.4], z: [-2, 0.2] },
+};
+describe.each(Object.keys(FAR) as (keyof typeof TABLES)[])('the far end of %s', (name) => {
+  it.each([[1280, 800], [1280, 720], [1920, 1080], [1024, 768], [740, 360]])('is whole on a wide screen, up to the top of the ship: %i x %i', (width, height) => {
+    const view = solidView(createRound(compile(TABLES[name], 'classic'), 3));
+    const { x: [left, right], z: [far, near] } = FAR[name];
+    const ship = drawn(view, openScene('high')).flatMap((t) => [t.slice(0, 3), t.slice(3, 6), t.slice(6)]).filter(([x, y, z]) => x > left && x < right && z > far && z < near && y > 2.2);
+    expect(ship.length).toBeGreaterThan(100);
+    expect(Math.max(...ship.map(([, y]) => y))).toBeGreaterThan(name === 'treasure-island' ? 4.7 : 3.3);
+    // After the drawing: the view has one camera, that of its last frame.
+    const { at } = seen(view, width, height);
+    for (const [x, y, z] of ship) expect(at(x, y, z)[1]).toBeGreaterThan(0);
   });
 });

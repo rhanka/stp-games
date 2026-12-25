@@ -1,0 +1,3 @@
+What changes: Flipper des histoires: on a wide screen, the scenery at the far end is seen up to its top: the masts of Treasure Island, the whole Nautilus. The player sits a little lower, and the table keeps its share of the screen: it is wider and less tall, with larger flippers and a larger ball. The small planet of the tour of the world is larger too.
+To see in the browser: in 3D, on a screen wider than high such as 1280 x 800, open « L’Île au trésor », then « Vingt mille lieues sous les mers »: nothing of the ship is cut at the top. On a phone held upright, nothing changes.
+Saved data: nothing changes.

@@ -125,7 +125,7 @@ The stage camera of the direction, family "tray", with its own numbers: the tabl
 | Fit | `fitPose` in the free rectangle, against its lower side. On 360 x 640 with the bar at the top: x 0, y 72, 360 x 556 |
 | Tall screen | the pitch goes up degree by degree, to 62° at most, with the same convergence, until only 60 units are free over the scenery: the table takes the height, and a message has its place. 52° on 360 x 640 |
 | Large screen held upright (`r.free.clear`), where nothing of the page lies over the table | the frame and every place of a ball on a rail take all the height, up to 66°, and the scenery goes on beyond the edge of the screen. The score and the message are between the two buttons |
-| Wide screen, from 6:5 | another camera, low behind the flippers: convergence 0.46, and the pitch goes down from 66° until the near edge has 0.74 of the width, 34° at least. 34° on 1280 x 800, 41° on 1024 x 768. The frame and every place of a ball on a rail are in view. Pause, score and message in a column at the left, help and view at the right |
+| Wide screen, from 6:5 | another camera, low behind the flippers: convergence 0.4, and the pitch goes down from 66° until the near edge has 0.84 of the width, 26° at least. 26° on 1280 x 800, 33° on 1024 x 768. The frame, every place of a ball on a rail and the top of the far scenery, (0, 5, -1.6), are in view. Pause, score and message in a column at the left, help and view at the right |
 
 | On a phone of 360 x 640 (computed) | y | px for one unit | ball |
 | --- | --- | --- | --- |
@@ -147,6 +147,10 @@ frame shows 9 px of side or more at the near corners, a bumper 16 or more; the p
 | Low, behind the flippers | 45 % | 49, 27 px | 158 px | chosen: larger where the player acts, all in view, still |
 | Nearly from above, 78°, with the story at the sides | 25 % | 25, 22 px | 79 px | smaller than before |
 | Follows the ball, 54° | 60 % | 54, 36 px | 172 px | 490 px of movement, and the flippers out of sight when the ball is high |
+
+That camera was at 34° first, and cut the masts of Treasure Island and the top of the Nautilus. To have them whole at the same angle the table would lose a fifth of its share.
+Lower still, at 26°, with a smaller far edge, they are in view and the table keeps its 45.6 %: it is wider and less tall, with a ball of 57 and 29 px and a flipper of 185 px.
+`room.test.ts` holds the two ships under the top of the screen.
 
 It costs nothing to a slow tablet, for a camera that stays still keeps its picture. From so low, what stands on the shoulders hides more of the floor behind it: `room.test.ts` holds
 the share, the size of the ball, and a device that is turned during a round.
@@ -170,7 +174,7 @@ its material, which steel does not use, says that a shape is a ball and what col
 `testing/steel.ts` computes the colour of the ball with the numbers of `STEEL`; the formulas are written twice. It has the lights, the haze and the real camera of three screens, with
 the ball near the flippers, in the middle and at the far end, on the left, in the middle and on the right. It leaves out the vignette, the grit, the sun in the haze, the pool of light, and what the map of the heights
 really holds: a roof is there one share, the worst. With it each table proves that a third of the ball in the open, a tenth under a roof, and a third at `plain`, is 1.8 times brighter or darker than
-each of its floors. The narrowest case is a hair over its limit: 0.101 for a tenth, under a roof at the last step of the tour of the world, at the far end of a wide screen.
+each of its floors. The narrowest case is a hair over its limit: 0.104 for a tenth, under a roof at the last step of the tour of the world, at the far end of a wide screen.
 
 A thing of wire carries the seed of the ball without its last five bits (`WIRE`). A rod is a few pixels wide: there the horizon is wider, by the size of a pixel
 beside the radius of a rod (`soft`), so that the rod keeps a light side and a dark side and does not become a dotted line that shimmers when the camera moves. Its lamp goes away. The ball
@@ -421,7 +425,7 @@ shows a tick on the plate of its goal.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Before | 22.0 | 19.3 | 21.1 | 26.2 | 61.5 | 49.5 | 57.5 | 57.5 | 51.6 | 14.6 | 12.6 |
 | 0.24.5 | 31.5 | 28.3 | 28.6 | 37.8 | 68.0 | 58.4 | 66.6 | 57.5 | 51.6 | 27.3 | 22.1 |
-| Now | 45.6 | 40.9 | 41.4 | 47.4 | 68.0 | 58.4 | 66.6 | 57.5 | 51.6 | 39.5 | 31.9 |
+| Now | 45.6 | 40.9 | 41.4 | 47.1 | 68.0 | 58.4 | 66.6 | 57.5 | 51.6 | 39.6 | 31.9 |
 
 ### 7.4 Motion of each kind
 
@@ -495,7 +499,7 @@ at medium, 50,000 at low and 20,000 at plain; what moves over it, 32,000, 13,000
 | Twenty Thousand Leagues: low | 1.51, 0.67, 0.02 | 0.04, 0.03, 0.03 |
 | Eighty Days: low | not measured | 0.12, 0.02, 0.03 |
 
-With the low camera of the wide screens, a second and a half after the launch: 1.99, 0.15, 0.48 and 0.11, 0.04, 0.05 for Treasure Island at high and low; 2.33, 0.30, 0.04 and
+With the low camera of the wide screens, when it was at 34°, a second and a half after the launch: 1.99, 0.15, 0.48 and 0.11, 0.04, 0.05 for Treasure Island at high and low; 2.33, 0.30, 0.04 and
 0.07, 0.04, 0.04 for Twenty Thousand Leagues. What moves is larger, and still a tenth of the screen.
 
 The canvas has 0.41 of these pixels at the fourth step. The ball is drawn between its last two places, and the flippers a little ahead of the physics, so that they rise in the
