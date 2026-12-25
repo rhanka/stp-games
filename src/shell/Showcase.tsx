@@ -10,7 +10,8 @@ import { showcaseFrames } from './showcaseFrames';
 import { dark } from './colorMode';
 import { FlatCanvas } from './FlatCanvas';
 import { failed3D } from './openView';
-import { isLevel } from './startPlan';
+import { texts } from './startTexts';
+import { isLevel, planStart } from './startPlan';
 import { Icon, StarIcon } from './theme/Icon';
 import './theme/showcase.css';
 
@@ -29,6 +30,9 @@ export function Showcase({ module, age, options, choose }: Props) {
   const view = useMemo(() => module.createShowcase!(), [module]);
   const rig = useMemo(() => new TurntableRig(spec), [spec]);
   const all = module.meta.options!;
+  const plan = planStart(module.meta, options);
+  const inspector = all.filter(o => spec.rows?.includes(o.id) && (optionApplies(o, options) || (plan.waiting && plan.level === o)));
+  const rows = inspector.map(o => o.id).join(',');
   const item = all.find((o) => o.id === spec.option)!;
   const selected = view.describe(options, age).value;
   const index = item.choices.findIndex((c) => c.value === selected);
@@ -144,14 +148,14 @@ export function Showcase({ module, age, options, choose }: Props) {
     const observer = new ResizeObserver(paint);
     pictures.forEach((canvas) => observer.observe(canvas));
     return () => observer.disconnect();
-  }, [view, theme]);
+  }, [view, theme, rows]);
 
   useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || e.target instanceof HTMLInputElement) return;
       const form = root.current!.closest('form')!;
       const bare = e.target === document.body;
-      if (!bare && !form.contains(e.target as Node)) return;
+      if (!bare && !root.current!.contains(e.target as Node)) return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
         change(e.key === 'ArrowLeft' ? -1 : 1);
@@ -164,8 +168,9 @@ export function Showcase({ module, age, options, choose }: Props) {
     return () => window.removeEventListener('keydown', keys);
   }, [index, choose]);
 
-  const row = (option: GameOption, kind: string) => (
-    <fieldset class={kind} aria-label={option.label} key={option.id}>
+  const row = (option: GameOption, kind: string, waiting = false) => (
+    <fieldset class={kind} disabled={waiting} key={option.id}>
+      <legend class="visually-hidden">{waiting ? texts.eachInTurn : option.label}</legend>
       {option.choices.map(({ value, label }, i) => (
         <label class="g-choice" key={value}>
           <input
@@ -193,6 +198,7 @@ export function Showcase({ module, age, options, choose }: Props) {
     </fieldset>
   );
   const paint = all.find((o) => o.id === spec.paintOption);
+  const color = paint?.choices.find(c => c.value === options[paint.id])?.label;
   return (
     <div class="g-showcase" ref={root}>
       <div class="g-stand">
@@ -200,7 +206,7 @@ export function Showcase({ module, age, options, choose }: Props) {
           key={String(solid)}
           ref={stage}
           role="img"
-          aria-label={item.choices[index].label}
+          aria-label={[item.choices[index].label, color].filter(Boolean).join(', ')}
           onPointerDown={(e) => {
             if (!e.isPrimary || e.button !== 0) return;
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -224,7 +230,7 @@ export function Showcase({ module, age, options, choose }: Props) {
           }}
         />
         {[-1, 1].map((step) => (
-          <button key={step} type="button" class="g-round" aria-label={next(step).label} onClick={() => change(step)}>
+          <button key={step} type="button" class="g-round" aria-label={`${step < 0 ? texts.previous : texts.next} · ${next(step).label}`} onClick={() => change(step)}>
             <Icon name={step < 0 ? 'back' : 'next'} />
           </button>
         ))}
@@ -232,9 +238,7 @@ export function Showcase({ module, age, options, choose }: Props) {
       {row(item, 'g-items')}
       {paint && row(paint, 'g-paints')}
       <div class="g-inspect">
-        {all
-          .filter((o) => spec.rows?.includes(o.id) && optionApplies(o, options))
-          .map((o) => row(o, isLevel(o) ? 'g-pace' : 'g-places'))}
+        {inspector.map(o => row(o, isLevel(o) ? 'g-pace' : 'g-places', plan.waiting && plan.level === o))}
       </div>
     </div>
   );
