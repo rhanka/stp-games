@@ -154,7 +154,7 @@ A unit test computes the sums below from them, and fails when this page does not
 Measured in the CI runs 51196232278 (every step, 16 games), 51198079241, 51199920886, 51203003122 and 51203292249 (game check of 16 games in one job).
 The tests needed once: runs 51396150289 and 51362771675; the first words of the games: runs 51398758220 and 51401242198, where one job had them all.
 The places of the stories: run 51646226483. `E2E_GAMES=bac-endormi` leaves them out, and `E2E_GAMES=bac-endormi,bac-endormi:fr,bac-endormi:en` has them.
-A slow runner takes 1.6 times as long (36 s against 23, runs 51181087084 and 51179885993).
+A slow runner takes 1.6 times as long (36 s against 23, runs 51181087084 and 51179885993). A film and an ergonomics checker stop by themselves after 150 s, so they count for 160 s at most there.
 
 A game whose full round is longer than usual says so in its own directory, in `checks.json`: `{ "round": { "seconds": 35, "from": "estimate: the rules" } }`. `from` says where the
 number comes from; replace an estimate after the first run. A round longer than that gives a warning in the run, and no failure. Its film stops the script after 70 s and its ergonomics checker stops after 150 s, and the sums count both in full: past them, both report the end as not
@@ -192,6 +192,9 @@ general, but 17 minutes for 22 MB in run 51325255527 and 8 minutes in run 513665
 the browser alone, twice at most, one minute each, starts it, and asks apt only if it does not start.
 
 The whole run is given at the slowest costs seen, on usual runners, with 40 free places, `PARALLEL` in `e2e/cost.ts`; the other jobs wait. An account that runs 20 at once needs about twice as long for the largest runs.
+
+**A run of every game holds in 40 jobs up to 72 games** like those of version 0.2.92, where two in three have a long round. From 74 on it can need a second row of jobs, which waits for the first: the plan then goes
+to 80 jobs, and `cost.unit.ts` fails to say so. The films fill the jobs first, three long ones in each.
 
 **A run of every game does not hold in ten minutes at two hundred games**: 200 games are 200 x 170 / 2 = 17000 s of work, or 7 minutes for 40 jobs without any
 installation. A pull request without a long round does, on a usual runner. Without the films, the full run would take about 10 minutes; a paid plan, with more jobs at once, is the other way.
