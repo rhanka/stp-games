@@ -41,7 +41,7 @@ const letter = kept((_, __, label) => {
 });
 const figure = kept((rank, suit) => printed((pen) => drawFigure(pen, rank, suit as Suit)));
 const sign = kept((_, suit) => printed((pen) => drawPip(pen, suit as Suit, 0, 0, 24, PAPER)));
-const slot = kept((wide) => printed((pen) => pen.rect(-24, -35, wide, 70, PAPER, { radius: 3.6, stroke: 0.7 })));
+const slot = kept((wide) => printed((pen) => pen.rect(-24, -35, wide, 70, PAPER, { radius: 3.6, stroke: 1.5 })));
 
 function lay(r3: Renderer3D, parts: readonly Printed[], height: number, press = PRESS, color?: Color, turned = false): void {
   r3.push();
