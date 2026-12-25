@@ -59,6 +59,8 @@ const ROOMS = {
   snow: ['poudre-d-escampette'],
   /** A workshop by night: src/games/grand-ressort/theme.test.ts measures floors, dangers and the toy on what is behind them. */
   workshop: ['grand-ressort'],
+  /** Cut stones on a dark tray, each with its shape and its rank: measured in doublons/rules.test.ts. */
+  stones: ['doublons'],
   /** A tower in a storm, at night: src/games/nuit-des-huit-bras/storm.test.ts measures what is read on its grounds. */
   storm: ['nuit-des-huit-bras'],
   /** The spring uses the same signs on both views, measured in echo/view3d.test.ts. */
