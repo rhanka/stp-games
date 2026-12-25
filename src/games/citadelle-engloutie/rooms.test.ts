@@ -200,10 +200,13 @@ describe('is never moved faster than her movement allows', () => {
   it('stung, then brought back', () => {
     expect([...guarded(enterRoom(roomOf('bassins'), 'vif'), ({ hero }) => ({ x: hero.x < 12 ? 1 : 0 }), 60 * 30)]).toEqual(expect.arrayContaining(['swim', 'hurt', 'stand']));
   });
-  it('out of the water, over the edge where she came in', () => {
-    const dive = enterRoom(roomOf('bassins'), 'calme');
-    const acts = guarded(dive, ({ hero }) => ({ x: hero.x < 9.5 && !diverOf(dive.state).act.startsWith('swim') && dive.state.steps < 200 ? 1 : -1 }), 60 * 12);
-    expect([...acts]).toEqual(expect.arrayContaining(['swim', 'out']));
+  it('out of the water, over the sill of the open door', () => {
+    const dive = createDive(roomOf('bassins'), 'vif');
+    play(dive, { x: 1 }, 400, (state) => diverOf(state).act === 'stand' && state.hero.x > 5);
+    play(dive, { x: -0.5 }, 80, ({ hero }) => hero.x < 6.8);
+    play(dive, { x: 0, use: true }, 1);
+    play(dive, { x: 0 }, 330);
+    expect([...guarded(dive, () => ({ x: 0.5 }), 600)]).toEqual(expect.arrayContaining(['swim', 'out']));
   });
   it('past a corner over her head, by a jump asked everywhere under the walls of the well', () => {
     for (let steps = 0; steps < 200; steps += 4) {

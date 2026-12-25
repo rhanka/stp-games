@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRecordingRenderer, createTestContext } from '../../core/testing';
 import { fr as deeper } from './words';
-import { enterRoom } from './dive';
 import module from './index';
 import later from './later';
 import { LATER } from './part';
-import { explore, type Move } from './robot';
-import { FIRST } from './rooms';
+import { type Move, readWay } from './robot';
+import { ROAD } from './rooms';
 import { fr } from './texts';
+import ways from './ways.json';
 
 /** What the hands ask, in place of the fingers. */
 const hand = vi.hoisted(() => ({ now: null as Move[number][0] | null }));
@@ -38,6 +38,17 @@ it('says aloud what the sea does, then lets it take the room back, and the round
   expect(said).toContain(deeper.drowned);
   expect(game.outcome.value).toBeNull();
 });
+it.each(['calme', 'normal', 'vif'] as const)('goes from the first room to the end, by the ways that are known, at the pace "%s"', (pace) => {
+  const game = open({ allure: pace });
+  for (const [i, id] of ROAD.entries()) {
+    expect(game.chapter!.value).toEqual({ name: fr.rooms[id], count: `${i + 1}/${ROAD.length}` });
+    for (const [input, count] of readWay(ways[id][pace])) { hand.now = input; steps(game, count); }
+    hand.now = null;
+    // The way out leads on by itself.
+    for (let wait = 0; wait < 600 && game.chapter!.value.name === fr.rooms[id] && !game.outcome.value; wait++) steps(game, 1);
+  }
+  expect(game.outcome.value).toMatchObject({ result: 'won' });
+}, 30_000);
 it('shows the reason of a failure to the eyes too, for a moment', () => {
   const heard: string[] = [];
   const game = open({ salle: 'dalles' }, undefined, heard);
@@ -118,8 +129,7 @@ describe('while the file of the other rooms and of the flat view is on its way',
   it('plays the first room without it, waits at its way out, lets the player ask again, then goes on', async () => {
     const game = start({ allure: 'calme' });
     await asked[0].refuse();
-    // The run that the search finds.
-    for (const [input, count] of explore(enterRoom(FIRST, 'calme')).run) {
+    for (const [input, count] of readWay(ways.seuil.calme)) {
       hand.now = input;
       steps(game, count);
     }
