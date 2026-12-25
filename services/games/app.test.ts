@@ -13,7 +13,7 @@ import { inTime, keepRight, takePlace } from '../../src/duo/players';
 import { playersOn } from '../../src/duo/service';
 import { room } from '../../src/games/aligne-4/online/room';
 import { createSeat } from '../../src/games/aligne-4/online/seat';
-import { createApp } from './app';
+import { createApp, STARTED } from './app';
 import { AGAIN } from './copies';
 import { TIMES } from './rounds';
 import { trialPage } from './trial/page';
@@ -81,7 +81,7 @@ it('goes from the request of a child to a round, then to the no of an adult, and
   expect(performance.now() - began).toBeLessThan(1000); // told, not found by the check
   expect(seats.map((seat) => seat.closing.value)).toEqual(['over', 'over']);
   expect(await takePlace(players[1], 'aligne-4', lea, pageClock)).toBeNull();
-  expect(told.mock.calls).toEqual([['started']]);
+  expect(told.mock.calls).toEqual([[STARTED]]);
   for (const spy of [...lines, written]) expect(spy).not.toHaveBeenCalled();
   vi.restoreAllMocks();
 });

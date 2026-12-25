@@ -54,8 +54,11 @@ const KEPT = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="v
 /** Never « try again »: the person is no longer there to be erased. */
 const ERASED = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Erased from the game</title><body><p>It is erased from the game. The service finishes the rest as soon as it can.</p><p lang="fr">C’est effacé du jeu. Le service finit le reste dès qu’il peut.</p>';
 
+/** The port is open, and nobody plays at a distance yet: `play open` comes once the whole list of the erased is read, right after on an ordinary start. */
+export const STARTED = 'started, play closed: the list of the erased is not read';
+
 /** All that a journal can hold: these words, and nothing of a person, an address, a room or a ticket. */
-export type Event = 'started' | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn' | 'base refused' | 'a no is not kept' | 'too many noes' | 'strange name in the bucket';
+export type Event = typeof STARTED | 'play open' | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn' | 'base refused' | 'a no is not kept' | 'too many noes' | 'strange name in the bucket';
 
 export interface AppInit {
   accounts: Accounts;
@@ -195,7 +198,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
     if (release) socket.on('close', release);
     if (!release || !accept(incoming, socket, early, (link) => rounds.attach(incoming, link))) socket.end('HTTP/1.1 403 Forbidden\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n');
   });
-  server.on('listening', () => tell('started'));
+  server.on('listening', () => tell(STARTED));
 
   return {
     server, rounds,

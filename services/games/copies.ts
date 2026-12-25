@@ -272,10 +272,12 @@ interface CopiesInit extends Tables {
   strange?(): void;
   /** The oldest change that the store has not had is `LATE` old: `isLate` is true from now on, until none is that old. */
   late?(): void;
+  /** Once: the whole list of the erased is read, and an agreement can be in force from now on. */
+  open?(): void;
 }
 
 /** Marks each change, and copies the base a little after. What fails stops nobody, and is tried again. */
-export function createCopies({ opened, file, store, clock, failed, withdrawAll, erasedIn, eraseAgain, strange = () => {}, late = () => {} }: CopiesInit) {
+export function createCopies({ opened, file, store, clock, failed, withdrawAll, erasedIn, eraseAgain, strange = () => {}, late = () => {}, open = () => {} }: CopiesInit) {
   const { base, from } = opened;
   let { isTokenLeft } = opened;
   let mark = markOf(base);
@@ -290,6 +292,12 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
   let cancelSend = () => {};
   let cancelLate: (() => void) | null = null;
   let isLate = false;
+  let isOpen = false;
+  const sayOpen = () => {
+    if (isOpen || isLate || !isRead) return;
+    isOpen = true;
+    open();
+  };
   let next: number | null = null; // when the first change came after the mark that is on its way
   const wait = (since: number) => {
     if (!isLate) cancelLate ??= clock.after(Math.max(0, Math.min(LATE, since + LATE - clock.now())), () => {
@@ -303,6 +311,7 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
     cancelLate = null;
     if (next === null || clock.now() - next < LATE) isLate = false;
     if (next !== null) wait(next);
+    sayOpen();
   };
   /** One at a time, and the last one only: many changes at once cost two writes in the store. */
   const send = (): Promise<void> => {
@@ -319,6 +328,7 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
           if (ids.length < names.length) strange();
           eraseAgain(base, ids);
           isRead = true;
+          sayOpen();
           hurry();
         }
         for (let own: string | undefined; sent !== mark || own === undefined;) {
@@ -428,13 +438,20 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
       isBegun = true;
       return send();
     },
-    /** Whether the store has, before `ANSWER`, the marks of all that is written now. */
+    /**
+     * Whether the store has, before `ANSWER`, the marks of all that is written now. The base is asked who is still to be marked: accounts that have not called `changed` yet, or never
+     * do, cannot make this say yes.
+     */
     async arrived(): Promise<boolean> {
       const own = changes;
       let cancel = () => {};
       await Promise.race([send(), new Promise<void>((done) => { cancel = clock.after(ANSWER, done); })]);
       cancel();
-      return arrivedOf >= own;
+      try {
+        if (arrivedOf >= own && erasedIn(base).length === 0) return true;
+      } catch { /* the base cannot be asked: nothing is proved */ }
+      void send();
+      return false;
     },
     /**
      * The base lacks something that was asked of it: whatever stops the program now, the next start asks every agreement again, until `withdraw`. True once one place says so for good:

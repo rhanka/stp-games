@@ -46,7 +46,7 @@ Everything is asked: when one is missing, the program does not start, and names 
 **Two instances must never hold the same base.** One replica, the old one stopped before the new one starts (`Recreate`), a volume for one program. A second program on the
 same machine does not start; nothing can see one on another machine.
 
-The volume holds `families.sqlite`, its journal, `families.sqlite.lock`, and for a moment `.copy` or `.part`. 1 GB is far more than it needs. Its files are for the user of the program alone (`0600`).
+The volume holds `families.sqlite`, its journal, `families.sqlite.sure` (see « The volume takes no write »), `families.sqlite.lock`, and for a moment `.copy` or `.part`. 1 GB is far more than it needs. Its files are for the user of the program alone (`0600`).
 After **any** return of this volume to an older state: see « The volume comes back from an older state », before the start.
 
 ## Health, start and stop
@@ -65,7 +65,9 @@ After **any** return of this volume to an older state: see « The volume comes b
 
 | Line | What it says |
 | --- | --- |
-| `started`, `stopped` | the port is open; an ordinary stop is over |
+| `started, play closed: the list of the erased is not read` | the port is open. Playing alone goes on, and nobody plays at a distance yet. Every start says it |
+| `play open` | the whole list is read, and whoever is in it is erased: people can play at a distance. On an ordinary start it comes right after. **Look for this line.** If it does not come, look at the bucket and its key |
+| `stopped` | an ordinary stop is over |
 | `request failed` | an answer was `503`: the base or the accounts have failed |
 | `copy failed` | the bucket has not taken a mark or a copy, or has not given its list. More than a few minutes in a row: look at the bucket and its key |
 | `every yes withdrawn` | every agreement has to be given again, and every device opened again |
@@ -109,7 +111,8 @@ One exception: the made-up people have tables of their own, and the real account
 
 An erasure writes the id of the person in the base, in the same go. The service then puts the empty file `marks/erased/<id>` in the bucket, and tries again every five seconds until it is
 there; only then the base forgets the id. The adult reads that it is done (`204`) once it has arrived. After five seconds, or at once if the bucket refuses, the answer is `202`: « C’est effacé du jeu. Le service finit le reste dès
-qu’il peut. » Each start reads all these names and erases these people again, before `started`, whatever base or copy it has found. Then it makes a new copy at once; none leaves before.
+qu’il peut. » Each start reads all these names and erases these people again, before `play open`, whatever base or copy it has found. Then it makes a new copy at once; none leaves before.
+If the bucket is silent at the start, the port opens all the same and `/healthz` answers `200`: until the list is read, somebody who was erased can still be in the base, without any agreement in force, and what would write waits (`503`).
 **Whoever can write in `marks/erased/` can erase anybody**: only the key of the service writes there.
 **Never empty `marks/erased/`.**
 
@@ -124,7 +127,8 @@ says `every yes withdrawn`, and all opens again. An erasure has to be asked agai
 
 If the program stops before that, its next start withdraws everything. It knows it from one of three places: `families.sqlite.sure`, a small file beside the base that is there beforehand and
 is written over, which a full volume still takes; the base itself; the bucket, with a mark that the base has not. Whoever says no reads that it counts only once one of them has it. Before
-that, an adult reads « Réessayez dans quelques minutes. », and a child « Réessaie dans un moment. ». **Do not open the base by hand while the service runs: read a copy.** 
+that, an adult reads « Réessayez dans quelques minutes. », and a child « Réessaie dans un moment. ». **Do not open the base by hand while the service runs: read a copy.**
+Known limit: while the program waits for a busy base, up to these two seconds each time, it does nothing else. Every page of the service, `/healthz` and the open rounds wait with it.
 
 The file `families.sqlite.sure` names its base, and says `sure` while this base has all that was asked of it. At a start, if it is not there, is empty, was cut, says `doubt`, or names
 another base, every yes and every device is withdrawn, and the journal says `every yes withdrawn`. Never delete it alone.
@@ -147,7 +151,7 @@ Deleting the base alone is not enough: the service takes its last copy back from
 3. k8s gives a new, empty volume on `/data`. The one of the trial is not used again.
 4. Put the archive with the real accounts in place, with its own command and settings, after a look at its SHA-256.
 5. Put a word that was never used in `GAMES_WAY_BACK`, and start.
-6. The journal says `started`, without `every yes withdrawn` and without `base refused`, and `/healthz` answers `200`. There is nobody and no agreement.
+6. The journal says `play open`, without `every yes withdrawn` and without `base refused`, and `/healthz` answers `200`. There is nobody and no agreement.
 
 If it says one of these two, something of before was still there. Stop, and do steps 2 and 3 again, **both**: this start may have put the old copy on the new volume.
 The refusals and the start with the marks alone are tested on each push. These steps were not tried yet on a cluster.
@@ -169,8 +173,8 @@ kubectl scale deployment/games --replicas=1
 kubectl logs deployment/games
 ```
 
-Never put a file of the base back alone, and never take away what stands beside it (`-journal`, `.doubt`): the service sees them, and asks everything again.
-The list must show no `families.sqlite`. The journal must say `every yes withdrawn`, then `started`. The word is needed: without it, the last copy of an ordinary stop comes back whole.
+Never put a file of the base back alone, and never take away what stands beside it (`-journal`, `.sure`): the service looks at them, and in doubt it asks everything again.
+The list must show no `families.sqlite`. The journal must say `every yes withdrawn`, then `play open`. The word is needed: without it, the last copy of an ordinary stop comes back whole.
 If a program has already started on the older volume, do the same at once: its rounds and its yes are not safe until then.
 
 ## The volume is lost
@@ -193,7 +197,7 @@ kubectl scale deployment/games --replicas=1         # once an empty volume has t
 kubectl logs deployment/games
 ```
 
-The journal must say `every yes withdrawn`, then `started`. The people are those of the last copy. A new word never harms: at worst the adults agree again once more.
+The journal must say `every yes withdrawn`, then `play open`. The people are those of the last copy. A new word never harms: at worst the adults agree again once more.
 These commands were not tried yet: Monday 28 December.
 
 ## To go back
@@ -206,7 +210,7 @@ Rule: a way back withdraws every yes and every device. The people stay; the adul
 1. Stop the service and wait for its end: `stopped` in the journal, no instance left.
 2. Put the archive of the older version in the place of the new one, after a look at its SHA-256.
 3. Give `GAMES_WAY_BACK` a word that was never used, the date for instance. It can stay: a word serves once.
-4. Start. The journal says `every yes withdrawn`, then `started`, and `/healthz` answers `200`.
+4. Start. The journal says `every yes withdrawn`, then `play open`, and `/healthz` answers `200`.
 5. Open `/trial`, give the secret, open the device as `ann`: the list of friends is empty.
 
 The older version must be one that knows `GAMES_WAY_BACK`: every archive of the CI does. If it does not start because a later version has written the base, delete

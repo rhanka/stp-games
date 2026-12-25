@@ -10,6 +10,7 @@ import { takePlace } from '../../src/duo/players';
 import { playersOn } from '../../src/duo/service';
 import { createSeat } from '../../src/games/aligne-4/online/seat';
 import { buildRules } from '../../src/shell/build/rules';
+import { STARTED } from './app';
 import { AGAIN, SILENT } from './copies';
 import { LATE } from './s3';
 import { BaseRefused, start } from './start';
@@ -145,7 +146,7 @@ it('opens a base of before as it is, and refuses in one line one that it cannot 
     await expect(begin(() => { throw new Error('not reached'); }, memoryStore(), () => { throw new Error('a later version has written this base'); })).rejects.toThrow(BaseRefused); // at the withdrawal
     expect(said()).toEqual(['base refused']);
     const again = await begin((base, changed) => (people = createPeople(base, changed)), store);
-    expect([again.from, people.agreement(ann, bob), said()]).toEqual(['file', agreement, ['started']]); // the refusal has changed nothing
+    expect([again.from, people.agreement(ann, bob), said()]).toEqual(['file', agreement, [STARTED, 'play open']]); // the refusal has changed nothing
     await again.stop();
     said();
     writeFileSync(file, 'not a base at all, and long enough to be read as one'.repeat(20));
@@ -192,7 +193,7 @@ it('never starts the real accounts on the base of the made-up people, nor on its
     expect([...store.held.keys()].sort()).toEqual(['marks/last-copy', 'marks/living']);
     await refused('new'); // it is no longer a new one
     const first = await real('new-3', 'a new word');
-    expect([first.from, said()]).toEqual(['nothing', ['started']]); // the marks of Saturday prove nothing, and stop nothing
+    expect([first.from, said()]).toEqual(['nothing', [STARTED, 'play open']]); // the marks of Saturday prove nothing, and stop nothing
     await first.stop();
     const again = await real('new-3', 'a new word');
     expect(again.from).toBe('file');
@@ -213,6 +214,6 @@ it('says that it has stopped only once the last copy and its token are in the st
   });
   await service.stop();
   rmSync(folder, { recursive: true });
-  expect(seen.map(([event]) => event)).toEqual(['started', 'stopped']);
-  expect(seen[1].slice(1).sort()).toEqual(['copies/time.sqlite', 'copies/time.sqlite', 'marks/last-copy', 'marks/living']);
+  expect(seen.map(([event]) => event)).toEqual([STARTED, 'play open', 'stopped']);
+  expect(seen[2].slice(1).sort()).toEqual(['copies/time.sqlite', 'copies/time.sqlite', 'marks/last-copy', 'marks/living']);
 });

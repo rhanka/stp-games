@@ -46,7 +46,13 @@ export async function start({ file, wayBack, store, accountsOn, withdrawAll, era
   });
   const { base, from } = opened;
   let looks = () => {};
-  const copies = createCopies({ opened, file, store, clock, withdrawAll, erasedIn, eraseAgain, failed: () => tell('copy failed'), strange: () => tell('strange name in the bucket'), late: () => looks() });
+  let isUp = false;
+  let isOpen = false;
+  const sayOpen = () => { if (isUp && isOpen) tell('play open'); };
+  const copies = createCopies({ opened, file, store, clock, withdrawAll, erasedIn, eraseAgain, failed: () => tell('copy failed'), strange: () => tell('strange name in the bucket'), late: () => looks(), open() {
+    isOpen = true;
+    sayOpen();
+  } });
   let accounts: Accounts;
   try {
     accounts = accountsOn(base, () => {
@@ -63,6 +69,8 @@ export async function start({ file, wayBack, store, accountsOn, withdrawAll, era
   looks = rounds.changed;
   server.listen(port, host);
   await once(server, 'listening');
+  isUp = true;
+  sayOpen();
   return {
     server, rounds, accounts, base, from,
     async stop() {

@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
 import { expect, it, vi } from 'vitest';
+import { STARTED } from '../app';
 import { EXAMPLE, startBucket } from './bucket';
 
 it('keeps a no whose answer has just left, and the other yes too, when it is killed', async () => {
@@ -169,7 +170,7 @@ it('keeps a no whose answer has just left, and the other yes too, when it is kil
       expect([opened.status, opened.headers.get('location')]).toEqual([303, '/trial']);
       onLine.child.kill('SIGTERM');
       expect((await once(onLine.child, 'close'))[0]).toBe(0);
-      expect(onLine.heard.out).toBe('started\nstopped\n');
+      expect(onLine.heard.out).toBe(`${STARTED}\nplay open\nstopped\n`);
       for (const hidden of [secret, EXAMPLE.key]) expect(onLine.heard.error).not.toContain(hidden);
       expect(readdirSync(volume).sort()).toEqual(['families.sqlite', 'families.sqlite.lock', 'families.sqlite.sure']);
       expect(beside()).toEqual(before); // the folder of the program can be read only
