@@ -161,12 +161,16 @@ of the scenery still come nearer. Bubbles burst under a ramp, and a goal bursts 
 flippers nothing hides it. Where a ball would be lost for long, the scenery opens. The ramp to the hatch of the Nautilus has treads with
 gaps, through which the ball under it is seen.
 
-**The ball of steel.** It is a mirror, nearly grey: the far side of the room is bright, the near side, where the player stands, is dark, and the horizon between them crosses the ball. The
-floor is seen at its foot alone, never as a ring, and a small lamp near the far edge. What stands near it or lies over it darkens it, read from the map of the heights (not at the
-lowest level with lights); a slit of light still comes from the far side. `testing/steel.ts` computes the same ball from the same numbers (`STEEL`): each table proves
-with it that a third of the ball in the open, and a tenth under a roof, is 1.8 times brighter or darker than each of its floors. This piece of shader is in `steel3d.ts`, in the pinball's own part: `SteelRenderer` adds it to the shader of the lights when this is linked, so that
-the 3D part does not grow. The seed of its material, which steel does not use, says that a shape is a ball and what colour its floor has: a new table adds its colour to
-`FLOORS`. At the simplest rendering, without lights, it is plain grey.
+**The ball of steel.** It is a mirror, nearly grey: the far side of the room is bright, the near side, where the player stands, is dark, and the horizon between them crosses
+the ball. The floor is seen at its foot alone, never as a ring, and a small lamp near the far edge; the window of the mood is not in it. At the levels `high` and `medium`, what
+stands near it or lies over it darkens it, read from the map of the heights, and a slit of light still comes from the far side. At `low` nothing darkens it. At `plain`, without
+lights, it is a cheap steel by its normal alone: bright, horizon, dark, lamp, without the floor.
+This piece of shader is in `steel3d.ts`, in the pinball's own part: `SteelRenderer` adds it to the shaders when they are linked, so that the 3D part does not grow. The seed of
+its material, which steel does not use, says that a shape is a ball and what colour its floor has: a new table adds its colour to `FLOORS`.
+`testing/steel.ts` computes the colour of the ball with the numbers of `STEEL`; the formulas are written twice. It has the lights, the haze and the real camera of three screens, with
+the ball near the flippers, in the middle and at the far end. It leaves out the vignette, the grit, the sun in the haze, the pool of light, and what the map of the heights
+really holds: a roof is there one share, the worst. With it each table proves that a third of the ball in the open, and a tenth under a roof, is 1.8 times brighter or darker than
+each of its floors.
 
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.

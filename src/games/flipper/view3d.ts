@@ -17,7 +17,7 @@ import type { Ball, World } from './physics';
 import { leftOf, riding, type Round } from './rules';
 import type { Scenery, TableView } from './scenes/types';
 import { ORIGIN, UNIT, VIEW } from './place';
-import { steelSeed } from './steel3d';
+import { BALL, steelSeed } from './steel3d';
 
 /** Degrees. On a tall screen the player looks from higher up, step by step, until the table takes the height too. */
 const [LOW, STEEP] = [52, 62];
@@ -48,7 +48,7 @@ const TRAIL = 8;
 /** Bubbles come at a lower speed than a trail of light. */
 const BUBBLES = 9;
 const SPARKS = 40;
-const STEEL = hex('c4cad4');
+const STEEL = hex(BALL);
 const GREEN = hex('5fd08a');
 const AMBER = hex('ffb347');
 const SHEEN = hex('dfe8ff');

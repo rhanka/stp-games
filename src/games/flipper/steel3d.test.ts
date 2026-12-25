@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { QUALITIES } from '../../gl3d/quality';
-import { DISC_FRAGMENT, litFragment, PLAIN_FRAGMENT } from '../../gl3d/shaders';
+import { BACKDROP_FRAGMENT, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX } from '../../gl3d/shaders';
 import { withoutNotes } from '../../shell/build/shaders';
 import { FLOORS, mirrored, steelSeed } from './steel3d';
 import { TABLES } from './tables';
@@ -12,19 +12,39 @@ describe('the ball of steel', () => {
       const more = mirrored(text);
       expect(more).toContain('vOwn.y > 32767.0');
       // What it reads is there, with the same names, before the place where it is put.
-      const before = text.slice(0, text.search(/vec3 room ?=/));
+      const before = text.slice(0, text.search(/vec3 mirror ?=/));
       const inner = before.slice(before.lastIndexOf('gloss>0.0') < 0 ? before.lastIndexOf('gloss > 0.0') : before.lastIndexOf('gloss>0.0'));
-      for (const name of ['f0', 'r']) expect(inner).toMatch(new RegExp(`vec3 ${name} ?=`));
+      for (const name of ['f0', 'r', 'room']) expect(inner).toMatch(new RegExp(`vec3 ${name} ?=`));
       expect(before.slice(before.indexOf('void main()'))).toMatch(/vec3 key ?=/);
       for (const name of ['sky', 'bounce', 'keyColor']) expect(before).toMatch(new RegExp(`uniform vec3 ${name};`));
       expect(before).toMatch(/flat in vec3 vOwn;/);
-      expect(text.split(/vec3 room ?=/)).toHaveLength(2);
+      expect(before).toMatch(/\bin vec3 vWorld;/);
+      if (quality.reads > 0) {
+        expect(before).toMatch(/uniform sampler2D heights;/);
+        expect(before).toMatch(/uniform vec4 heightBox;/);
+        expect(before).toMatch(/uniform float heightRange;/);
+        expect(before).toMatch(/float inside\(vec2 /);
+      }
+      expect(text.split(/vec3 mirror ?=/)).toHaveLength(2);
+      // It comes after the window, and nothing adds to the room between it and the mirror.
+      expect(more.slice(more.indexOf('vOwn.y > 32767.0'))).not.toMatch(/windowColor/);
+      expect(text.slice(text.search(/vec3 mirror ?=/))).not.toMatch(/room ?[+*-]?= /);
       // The directives stand alone on their line.
       expect(more.split('\n').filter((line) => /#(if|endif)/.test(line) && !/^\s*#/.test(line))).toEqual([]);
     }
   });
+  it('is a cheap one in the simplest drawing: by its normal alone, and no map is read', () => {
+    for (const built of [(text: string) => text, withoutNotes]) {
+      const [vertex, fragment] = [mirrored(built(PLAIN_VERTEX)), mirrored(built(PLAIN_FRAGMENT))];
+      expect(vertex.split('flat out vec3 vBack;')).toHaveLength(2);
+      expect(vertex).toContain('vBack = own.y > 32767.0');
+      expect(fragment.split('flat in vec3 vBack;')).toHaveLength(2);
+      expect(fragment.indexOf('vBack != vec3(0.0)')).toBeGreaterThan(fragment.search(/vec3 rgb ?=/));
+      expect(fragment).not.toMatch(/texture|sampler/);
+    }
+  });
   it('leaves the other shaders as they are', () => {
-    for (const text of [PLAIN_FRAGMENT, DISC_FRAGMENT]) expect(mirrored(text)).toBe(text);
+    for (const text of [LIT_VERTEX, DISC_VERTEX, DISC_FRAGMENT, BACKDROP_VERTEX, BACKDROP_FRAGMENT]) expect(mirrored(text)).toBe(text);
   });
   it('has a floor for each table that is played', () => {
     expect(Object.keys(PARTS).filter((table) => !FLOORS[table])).toEqual([]);

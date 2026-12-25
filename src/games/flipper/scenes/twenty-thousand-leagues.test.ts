@@ -7,7 +7,7 @@ import { createRound } from '../rules';
 import { drawn, DRAWN, openScene } from '../testing/space';
 import table from '../tables/twenty-thousand-leagues';
 import { solidView } from '../testing/parts';
-import { PLACES, seenOn } from '../testing/steel';
+import { lostOn, seats } from '../testing/steel';
 import { crossed, hidden } from '../testing/ways';
 
 const open = (seed = 3) => {
@@ -80,14 +80,14 @@ describe('the dive', () => {
   });
 });
 
-it('keeps the ball of steel brighter or darker than what it rolls on, in the lagoon and in the deep, in the open and under a roof', () => {
+it('keeps the ball of steel brighter or darker than what it rolls on, from every seat, in the lagoon and in the deep', () => {
   for (const step of [0, 2]) {
-    const { round, look } = ride('lock');
+    const { round, view, look } = ride('lock');
     round.step = step;
+    for (let i = 0; i < 1200; i++) view.update(STEP); // the dive takes its time
     const mood = moodOf(look());
-    for (const floor of ['2a9296', '14697f', '0a2a50']) {
-      for (const [where, place] of Object.entries(PLACES)) expect(seenOn(mood, 'vingt-mille-lieues', floor, place), `${step} ${floor} ${where}`).toBeGreaterThan(place.least);
-    }
+    expect(mood.sky[0] < 0.2, 'in the deep').toBe(step === 2);
+    expect(lostOn(mood, 'vingt-mille-lieues', { lagoon: '2a9296', slope: '14697f', deep: '0a2a50' }, seats(view)), `${step}`).toEqual([]);
   }
 });
 

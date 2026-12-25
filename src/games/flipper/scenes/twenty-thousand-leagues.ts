@@ -33,7 +33,7 @@ const LAGOON: Mood = {
 const DEEP: Mood = {
   key: { direction: SURFACE, color: [0.66, 0.92, 1.02], soft: 0.16 }, shadow: 0.9, sky: [0.13, 0.25, 0.42], bounce: [0.09, 0.12, 0.17],
   rim: { direction: [0.1, 0.35, -0.93], color: [0.75, 1, 1.1] }, window: { direction: [-0.2, 0.75, -0.6], outer: 0.84, inner: 0.985, color: [1.5, 2.1, 2.1] },
-  occlusion: { radius: 0.55, strength: 0.9 }, haze: { color: [0.008, 0.095, 0.17], density: 0.13, start: 34, most: 1, sun: [0, 0, 0] },
+  occlusion: { radius: 0.55, strength: 0.9 }, haze: { color: [0.008, 0.095, 0.17], density: 0.13, start: 37.5, most: 1, sun: [0, 0, 0] },
   exposure: 1.08, saturation: 1.22, vignette: 0.34, shine: 0,
   backdrop: { top: [0.04, 0.3, 0.38], middle: [0.008, 0.095, 0.17], bottom: [0.005, 0.05, 0.1], horizon: 0.17, glow: { x: 0.24, y: -0.06, radius: 0.26, color: [0.1, 0.42, 0.42] } },
 };

@@ -7,7 +7,7 @@ import { createRound, riding } from '../rules';
 import { hour, stands } from '../motion';
 import table from '../tables/odyssey';
 import { solidView } from '../testing/parts';
-import { PLACES, seenOn } from '../testing/steel';
+import { lostOn, seats } from '../testing/steel';
 import { apart, DRAWN, drawn, loose, openScene, placed } from '../testing/space';
 import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
@@ -87,15 +87,13 @@ describe('the light of each step', () => {
     expect(seen.size).toBe(5);
   });
 
-  it('keeps the ball of steel brighter or darker than what it rolls on, in each of them, in the open and under a roof', () => {
+  it('keeps the ball of steel brighter or darker than what it rolls on, in each of them, from every seat', () => {
     const { view, go, mood } = open();
     for (const step of [0, 1, 2, 3]) {
       if (step > 0) go(step);
       for (let i = 0; i < 240; i++) view.update(STEP);
       const now = mood();
-      for (const [what, floor] of Object.entries({ clay: 'ab582a', glaze: '1f1714', cloth: 'eed9b0', wine: '7e1c2c', sea: '123f66', wave: '1f6b98' })) {
-        for (const [where, place] of Object.entries(PLACES)) expect(seenOn(now, 'odyssee', floor, place), `${step} ${what} ${where}`).toBeGreaterThan(place.least);
-      }
+      expect(lostOn(now, 'odyssee', { clay: 'ab582a', glaze: '1f1714', cloth: 'eed9b0', wine: '7e1c2c', sea: '123f66', wave: '1f6b98' }, seats(view)), `${step}`).toEqual([]);
     }
   });
 });

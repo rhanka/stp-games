@@ -7,7 +7,7 @@ import { compile, type LevelName } from '../physics';
 import { createRound, riding } from '../rules';
 import table from '../tables/norse-myths';
 import { solidView } from '../testing/parts';
-import { PLACES, seenOn } from '../testing/steel';
+import { lostOn, seats } from '../testing/steel';
 import { DRAWN, loose, openScene, placed } from '../testing/space';
 import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
@@ -87,15 +87,13 @@ describe('the light of each step', () => {
     expect(seen.size).toBe(5);
   });
 
-  it('keeps the ball of steel brighter or darker than what it rolls on, in each of them, in the open and under a roof', () => {
+  it('keeps the ball of steel brighter or darker than what it rolls on, in each of them, from every seat', () => {
     const { view, go, mood } = open();
     for (const step of [0, 1, 2, 3]) {
       if (step > 0) go(step);
       for (let i = 0; i < 240; i++) view.update(STEP);
       const now = mood();
-      for (const [what, floor] of Object.entries({ ice: 'cfe0e8', thin: 'b3cedb', water: '97bccd', wood: '2f5a74', snow: 'eef4f6', dark: '14202e', gold: 'd3a94a', leaf: '2f7a62' })) {
-        for (const [where, place] of Object.entries(PLACES)) expect(seenOn(now, 'neuf-mondes', floor, place), `${step} ${what} ${where}`).toBeGreaterThan(place.least);
-      }
+      expect(lostOn(now, 'neuf-mondes', { ice: 'cfe0e8', thin: 'b3cedb', water: '97bccd', wood: '2f5a74', snow: 'eef4f6', dark: '14202e', gold: 'd3a94a', leaf: '2f7a62' }, seats(view)), `${step}`).toEqual([]);
     }
   });
 });
