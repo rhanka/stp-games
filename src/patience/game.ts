@@ -161,7 +161,8 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   }
   let placements: Placement[] = placementsOf(plan.places, state);
   const flights = new Map<Card, Flight>();
-  let search: Search | null = createSearch(rules, state);
+  const wonResult: Outcome | null = rules.isWon(state) ? { result: 'won', message: words.wonIn(history.length, row().best) } : null;
+  let search: Search | null = wonResult ? null : createSearch(rules, state);
   /** The way to the end from here, as the search gives it: `null` when there is none, `undefined` when not known. */
   let way: Search['answer'];
   let finish: Step[] | null = rules.finish?.(state) ?? null;
@@ -179,7 +180,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   let shake: { cards: readonly Card[]; time: number } | null = null;
   let ending: { outcome: Outcome; delay: number } | null = null;
   /** Seconds since the end was won. */
-  let won: number | null = null;
+  let won: number | null = wonResult ? 0 : null;
 
   let time = 0;
   /** Told by the last frame. */
@@ -194,9 +195,9 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   /** The 3D view keeps the plan of the upright box, and turns a finger into a point of it. */
   const layout = () => (inFlat() ? plan.places : places);
 
-  const status = signal(repaired || words.start);
+  const status = signal(wonResult ? (ctx.skin && words.real ? words.real.won : words.won) : repaired || words.start);
   const score = signal<number | null>(rules.placed(state));
-  const outcome = signal<Outcome | null>(null);
+  const outcome = signal<Outcome | null>(wonResult);
   const saves = signal('');
   const keep = () => { saves.value = `${first}|${moves}.`; };
   // The next opening finds a sound text, and says nothing.
