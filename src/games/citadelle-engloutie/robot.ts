@@ -16,7 +16,7 @@ const MOVES: readonly Move[] = [
 ];
 const RESTS = ['stand', 'hang', 'swim', 'low'];
 
-export interface Found { readonly won: boolean; readonly seconds: number; readonly run: Move; readonly reached: ReadonlySet<number>; readonly locked: readonly string[]; readonly states: number; readonly hurts: ReadonlySet<string> }
+export interface Found { readonly won: boolean; readonly seconds: number; readonly run: Move; readonly reached: ReadonlySet<number>; readonly locked: readonly string[]; /** The first step when a place has no way out any more; Infinity when all of them have one. */ readonly stuck: number; readonly states: number; readonly hurts: ReadonlySet<string> }
 
 /** Without `uses` it never touches a wheel. `clock`: the tide moves, so that moments ten seconds apart are not the same. */
 export function explore(dive: Dive, { uses = true, clock = false, start = 0, most = 40_000 } = {}): Found {
@@ -52,5 +52,6 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
   for (let node = open.pop(); node; node = open.pop()) for (const from of node.into) if (!from.open) { from.open = true; open.push(from); }
   const run: (readonly [Input, number])[] = [];
   for (let node = best; node; node = node.parent) run.unshift(...node.move);
-  return { won: !!best, seconds: (best?.state.steps ?? 0) / 60, run, reached, hurts, states: nodes.size, locked: [...nodes.entries()].filter(([, node]) => !node.open).map(([key]) => key) };
+  const stuck = Math.min(...[...nodes.values()].filter((node) => !node.open).map(({ state }) => state.steps));
+  return { won: !!best, stuck, seconds: (best?.state.steps ?? 0) / 60, run, reached, hurts, states: nodes.size, locked: [...nodes.entries()].filter(([, node]) => !node.open).map(([key]) => key) };
 }

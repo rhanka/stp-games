@@ -5,7 +5,9 @@ import type { Waters } from '../../platform/pools';
 export type RoomId = 'seuil' | 'bassins' | 'dalles';
 /** Shut until the basin `pool` is `deep`: a float in it lifts the door. The sea does not: it stands on both sides. */
 export interface Door { readonly mover: number; readonly pool: number; readonly deep: number }
-export interface Room extends LevelData { readonly id: RoomId; readonly waters: Waters; readonly door?: Door }
+export interface Room extends LevelData { readonly id: RoomId; readonly waters: Waters; readonly door?: Door;
+  /** The sea never comes here: she learns to move. */
+  readonly dry?: true }
 
 const SIGNS: Readonly<Record<string, Sign>> = { '.': {}, '~': {}, c: {}, D: {}, o: { mark: 'urchin' }, W: { mark: 'wheel' }, T: { mark: 'piece' } };
 const room = (id: RoomId, rows: readonly string[], waters: Waters = { pools: [], wheels: [] }, door?: Door): Room => ({
@@ -15,7 +17,7 @@ const room = (id: RoomId, rows: readonly string[], waters: Waters = { pools: [],
 
 export const ROOMS: readonly Room[] = [
   // Weight: a gap that needs no run, then the first height where one has to choose how to come down.
-  room('seuil', [
+  { ...room('seuil', [
     '#..........#####',
     '#..............#',
     '#A.............#',
@@ -28,7 +30,7 @@ export const ROOMS: readonly Room[] = [
     '#...............',
     '#L.............Z',
     '################',
-  ]),
+  ]), dry: true },
   // Water: it takes a fall, then the wheel sends it to the other side, where it covers the urchins and lifts the door. Who dares jumps over them before it is full.
   room('bassins', [
     '################',

@@ -4,7 +4,7 @@ import { isWall } from '../../platform/body';
 import { tileAt } from '../../platform/level';
 import { boxesOf } from '../../platform/movers';
 import { edgeAhead } from '../../platform/weight';
-import { type Dive, diverOf, isLifted, surfaceOf, wheelNear } from './dive';
+import { type Dive, diverOf, isLifted, seaOf, surfaceOf, wheelNear } from './dive';
 
 /** A knotted cord down from an edge, a knot for each metre. `hard`: the floor is further than a body can bear, and the cord ends in the air. */
 export interface Drop { readonly x: number; readonly top: number; readonly floor: number; readonly hard: boolean }
@@ -23,7 +23,7 @@ export interface Watcher {
   readonly now: Cues;
   /** Where the eye goes for a moment, or null. */
   readonly look: number | null;
-  /** She swims over a way out that is under the water: she has to find that she does not dive. */
+  /** She swims over a way out that is under the water of a basin: she has to find that she does not dive. The sea goes out by itself. */
   readonly floats: boolean;
   /** After each step of the rules, with what the hand asked. */
   step(state: State, input: Input): Answer | null;
@@ -115,7 +115,7 @@ export function createWatcher(dive: Dive): Watcher {
       now.flow = near >= 0 ? flowAt(dive, state, near, true) : runs > 0 ? flowAt(dive, state, turned, false) : null;
       now.drop = fall ?? (state.steps % 4 ? now.drop : dropAt(dive, state));
       if (!fall && diver.act !== 'stand' && diver.act !== 'low') now.drop = null;
-      const swimming = diver.act === 'swim' && surfaceOf(dive, state, exit.x, exit.y) > exit.y + 1.5;
+      const swimming = diver.act === 'swim' && surfaceOf(dive, state, exit.x, exit.y) > Math.max(exit.y + 1.5, seaOf(dive, state.steps));
       swims = swimming ? swims + (input.down ? SWIM : 1) : 0;
       floats = swims > SWIM;
       return answer;

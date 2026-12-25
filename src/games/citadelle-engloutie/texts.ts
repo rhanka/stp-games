@@ -1,12 +1,13 @@
 import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
-import type { BodyName, TideName } from './dive';
+import type { Moment, Pace } from './dive';
 import type { RoomId } from './rooms';
 
 export interface Texts {
   title: string; summary: string; learning: string; rules: Words[];
-  view: string; body: string; bodies: Record<BodyName, string>;
-  tide: string; tides: Record<TideName, string>; drowned: string;
+  view: string; pace: string; paces: Record<Pace, string>;
+  /** What the sea does, each time that it changes. */
+  sea: Record<Moment, string>; drowned: string;
   room: string; all: string; rooms: Record<RoomId, string>;
   ready: string; bell: string; tablet: string; turned: string; fell: string; stung: string; shut: string;
   /** Said when she comes into a room, in place of its name. */
@@ -22,9 +23,10 @@ const fr: Texts = {
     ['Pose le pouce gauche et tire : un peu pour marcher, à fond pour courir. Touche la moitié droite pour sauter.', 'Les flèches font courir, la flèche du bas fait marcher accroupi. Espace fait sauter.'],
     ['Tire vers le haut pour grimper, vers le bas au bord du vide pour te suspendre.', 'La flèche du haut fait grimper. Au bord du vide, la flèche du bas te suspend.'],
     'L’eau amortit toutes les chutes. Une roue l’envoie d’un bassin à l’autre.',
+    'La mer est l’horloge : elle se retire, puis revient. La jauge montre sa hauteur ; sors avant qu’elle reprenne la salle.',
   ],
-  view: 'Vue', body: 'Départ', bodies: { lourd: 'Pesant', vif: 'Vif' },
-  tide: 'Marée', tides: { basse: 'Basse', monte: 'Qui remonte', baisse: 'Qui descend' }, drowned: 'La mer a repris la salle. Marée basse suivante.',
+  view: 'Vue', pace: 'Allure', paces: { calme: 'Calme', normal: 'Normale', vif: 'Vive' },
+  sea: { ebb: 'La mer se retire', slack: 'La mer est basse', flood: 'La mer remonte' }, drowned: 'La mer a repris la salle. Marée basse suivante.',
   room: 'Salle', all: 'Toutes à la suite', rooms: { seuil: 'Le seuil', bassins: 'Les deux bassins', dalles: 'La ligne d’eau' },
   ready: 'La mer se retire', bell: 'La cloche sonne', tablet: 'Une tablette de pierre', turned: 'L’eau change de bassin', fell: 'Trop haut : plus de cinq mètres', stung: 'Les oursins piquent : l’eau les couvre', shut: 'Fermée : c’est le flotteur qui la lève',
   enter: { dalles: 'La sortie est sous l’eau, et tu ne plonges pas' },
@@ -45,9 +47,10 @@ const en: Texts = {
     ['Put your left thumb down and pull: a little to walk, all the way to run. Touch the right half to jump.', 'The arrows run, the down arrow walks crouched. Space jumps.'],
     ['Pull up to climb, pull down at an edge to hang from it.', 'The up arrow climbs. At an edge, the down arrow makes you hang from it.'],
     'Water takes any fall. A wheel sends it from one basin to the other.',
+    'The sea is the clock: it draws back, then returns. The gauge shows how high it is; get out before it takes the room back.',
   ],
-  view: 'View', body: 'Start', bodies: { lourd: 'Heavy', vif: 'Quick' },
-  tide: 'Tide', tides: { basse: 'Low', monte: 'Coming in', baisse: 'Going out' }, drowned: 'The sea has taken the room back. The next low tide.',
+  view: 'View', pace: 'Pace', paces: { calme: 'Calm', normal: 'Normal', vif: 'Lively' },
+  sea: { ebb: 'The sea draws back', slack: 'The sea is low', flood: 'The sea is coming back' }, drowned: 'The sea has taken the room back. The next low tide.',
   room: 'Room', all: 'All in a row', rooms: { seuil: 'The threshold', bassins: 'The two basins', dalles: 'The waterline' },
   ready: 'The sea draws back', bell: 'The bell rings', tablet: 'A stone tablet', turned: 'The water changes basin', fell: 'Too high: more than five metres', stung: 'The urchins sting: water covers them', shut: 'Shut: the float is what lifts it',
   enter: { dalles: 'The way out is under water, and you do not dive' },

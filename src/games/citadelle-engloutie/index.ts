@@ -3,7 +3,7 @@ import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShap
 import { inputKind } from '../../core/words';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import { type EventType, readLevel } from '../../platform';
-import { type BodyName, createDive, type Dive, diverOf, isDrowned, type Landing, landingOf, stepDive, type TideName, wheelNear } from './dive';
+import { type Dive, diverOf, enterRoom, isDrowned, type Landing, landingOf, type Moment, momentOf, type Pace, stepDive, wheelNear } from './dive';
 import { createWatcher } from './cues';
 import { awayOf, drawAway, drawFlat, drawGauge, drawThumbs, gaugeOf } from './flat';
 import { createFramer } from './framing';
@@ -31,8 +31,7 @@ const meta: GameMeta = {
   draft: true,
   options: [
     { id: 'salle', label: texts.room, choices: [{ value: ALL, label: texts.all }, ...ROOMS.map(({ id }) => ({ value: id, label: texts.rooms[id] }))], default: ALL },
-    { id: 'depart', label: texts.body, choices: Object.entries(texts.bodies).map(([value, label]) => ({ value, label })), default: 'vif' },
-    { id: 'maree', label: texts.tide, choices: Object.entries(texts.tides).map(([value, label]) => ({ value, label })), default: 'basse' },
+    { id: 'allure', label: texts.pace, choices: Object.entries(texts.paces).map(([value, label]) => ({ value, label })), default: 'normal' },
     { id: 'vue', label: texts.view, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
   ],
 };
@@ -47,17 +46,20 @@ const MARKS: Readonly<Record<string, SoundEffect>> = { piece: 'pickup', lamp: 'b
 function create(ctx: GameContext): GameInstance {
   const road = ctx.options.salle === ALL ? ROOMS : ROOMS.filter(({ id }) => id === ctx.options.salle);
   const thumbs = createThumbs();
-  const enter = (at: number): Dive => createDive(road[at], ctx.options.depart as BodyName, ctx.options.maree as TideName);
+  const enter = (at: number): Dive => enterRoom(road[at], ctx.options.allure as Pace);
   let [at, dive] = [0, enter(0)];
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
   let watcher = createWatcher(dive);
   let landing: Landing | null = null;
+  let sea: Moment | undefined = momentOf(dive, dive.state)?.name;
   let [steps, leaving, moved, jumped, turned, kept, asks] = [0, 0, false, false, false, 0, TOLD];
   // Those of a room are hers once she has left it: the sea takes them back with the room.
   const tablets = () => kept + dive.level.marks.filter(({ name }, i) => name === 'piece' && dive.state.taken[i]).length;
   const all = road.reduce((sum, { rows }) => sum + rows.join('').split('T').length - 1, 0);
   const named = (): Chapter => ({ name: texts.rooms[road[at].id], count: road.length > 1 ? `${at + 1}/${road.length}` : '' });
   const [status, hint, chapter, outcome] = [signal(texts.enter[road[0].id] ?? texts.ready), signal(''), signal(named()), signal<Outcome | null>(null)];
+  // From the first to the last moments of a room: the music comes nearer with the sea.
+  const tension = signal(0);
   // A mouse alone cannot hold two thumbs: at a desk the help speaks of the keys.
   const tell = (words: readonly [touch: string, keys: string] | null) => { hint.value = words ? words[inputKind.value === 'touch' ? 0 : 1] : ''; };
 
@@ -68,10 +70,10 @@ function create(ctx: GameContext): GameInstance {
   let asleep = around();
   let scene = solid();
   let still = false;
-  const change = (to: number) => { [at, dive, landing] = [to, enter(to), null]; watcher = createWatcher(dive); asleep = around(); scene = solid(); framer.enter(); };
+  const change = (to: number) => { [at, dive, landing] = [to, enter(to), null]; watcher = createWatcher(dive); sea = momentOf(dive, dive.state)?.name; asleep = around(); scene = solid(); framer.enter(); };
 
   return {
-    status, hint, chapter, outcome,
+    status, hint, chapter, outcome, tension,
     written: signal(true),
     score: signal(null),
     fit(next) {
@@ -111,6 +113,13 @@ function create(ctx: GameContext): GameInstance {
         if (name === 'lamp') status.value = texts.bell;
         if (name === 'turned') { turned = true; status.value = texts.turned; }
       }
+      const moment = momentOf(dive, state);
+      if (moment?.name !== sea) {
+        sea = moment?.name;
+        if (sea) status.value = texts.sea[sea];
+        if (sea === 'flood') ctx.sound?.('bell');
+      }
+      if (state.steps % 30 === 0) tension.value = moment?.near ?? 0;
       if (state.steps % LOOK === 0) landing = landingOf(dive, state);
       // Nothing to read for who plays: the place shows what to do, and a help comes only to who has found nothing by then.
       const asking = jumped && asks > 0 && watcher.look === null && !shape.wide && awayOf(framer.now, shape, dive.level) !== 0;
