@@ -5,7 +5,7 @@ import type { Color } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
 import { type Level, type State, TILE, tileAt } from '../../platform';
 import type { Cues } from './cues';
-import { type Dive, diverOf, seaOf, surfaceOf } from './dive';
+import { type Dive, diverOf, jetWater, seaOf, surfaceOf } from './dive';
 import { BACK, ball, chance, FRONT, WINDOW, windowAt } from './ruin3d';
 import { LIGHT, spray, vents } from './spray';
 import { BRASS, faint, GOAL, INK, tone, VEIL } from './theme';
@@ -126,7 +126,7 @@ export function drawWaterworks(r: Renderer3D, { dive, state, time, still, detail
       r.pop();
     };
     vents(room.jets, stroke(-1.25));
-    spray(room.jets, steps, sea, time, stroke(FRONT + 0.05), (x, y, radius) => {
+    spray(room.jets, steps, jetWater(dive, steps), time, stroke(FRONT + 0.05), (x, y, radius) => {
       r.push(); r.translate(x, y, FRONT + 0.06); r.rotateX(Math.PI / 2);
       r.push(); r.glow(LIGHT); r.cylinder(0, 0, 0, radius, 0.04, INK.jet); r.pop();
       r.cylinder(0, 0.03, 0, radius - 0.065, 0.03, INK.outline);

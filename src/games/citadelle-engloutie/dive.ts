@@ -5,7 +5,7 @@ import { edgeAhead, feelOf, giveWeight, HEAVY, hurt, PROMPT, type Weight, type W
 import { RATE } from '../../platform/maths';
 import { boxesOf } from '../../platform/movers';
 import type { Room } from './rooms';
-import { breath, touches } from './breath';
+import { breath, CYCLE, touches } from './breath';
 
 /** Two bodies to compare: the same jumps, but the second one starts them sooner. */
 export const BODIES = { lourd: HEAVY, vif: PROMPT } as const;
@@ -49,6 +49,9 @@ export function seaOf({ tide, early, level }: Pick<Dive, 'tide' | 'early' | 'lev
   const high = tide ? tideAt(tide, since(tide, steps + early) * RATE) : 0;
   return high > 0 ? 1 + high * (level.height - 2.2) : -Infinity;
 }
+/** A newly uncovered mouth waits for a full warning. On the flood it stops the instant the sea reaches it. */
+export const jetWater = (dive: Dive, steps: number) => Math.max(seaOf(dive, steps), seaOf(dive, steps - steps % CYCLE));
+
 export const surfaceOf = (dive: Pick<Dive, 'room' | 'tide' | 'early' | 'level'>, { own, steps }: State, x: number, y: number): number => Math.max(surfaceAt(dive.room.waters, own, x, y), seaOf(dive, steps));
 /** The sea has taken the room back: she waits for the next low tide. */
 export const isDrowned = ({ tide, early }: Dive, { steps }: State): boolean => !!tide && !tide.round && steps + early > RATE * (tide.ebb + tide.slack + tide.flood);
@@ -83,7 +86,7 @@ export function stepDive(dive: Dive, state: State, input: Input, use = false): v
   // her down on urchins, for she would be stung there again for ever.
   if (stings(level, diver.safeX, diver.safeY)) Object.assign(diver, { safeX, safeY });
   if (room.jets) {
-    const sea = seaOf(dive, state.steps);
+    const sea = jetWater(dive, state.steps);
     for (const jet of room.jets) {
       // Even in the calm or under water, never return her where a later blow reaches her standing up.
       if (touches(jet, diver.safeX, diver.safeY, diver.w, dive.weight.tall)) Object.assign(diver, { safeX, safeY });

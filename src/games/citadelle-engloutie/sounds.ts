@@ -1,7 +1,7 @@
 /** What is heard. Nothing is told by a sound alone: each of them goes with something that is seen or said. */
 import type { GameContext, SoundEffect } from '../../core/contract';
 import type { State } from '../../platform';
-import { type Dive, diverOf, isLifted, momentOf, seaOf } from './dive';
+import { type Dive, diverOf, isLifted, momentOf, jetWater } from './dive';
 import { breath } from './breath';
 
 const MARKS: Readonly<Record<string, SoundEffect>> = { piece: 'pickup', lamp: 'bell', splash: 'splash', crack: 'creak', break: 'thud', turned: 'crank' };
@@ -25,7 +25,7 @@ export function createSounds({ sound, hold }: Pick<GameContext, 'sound' | 'hold'
       }
       const nearby = dive.room.jets?.find((jet) => Math.abs(jet.y - diver.y - 1) < 2.6 && Math.abs(jet.mouth - diver.x) < 6);
       if (nearby) {
-        const phase = breath(state.steps, seaOf(dive, state.steps), nearby);
+        const phase = breath(state.steps, jetWater(dive, state.steps), nearby);
         if (phase === 'bubbles' && last !== phase) sound?.('splash');
         last = phase;
       } else last = '';

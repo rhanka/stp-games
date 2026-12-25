@@ -1,7 +1,7 @@
 /** A room in plain blocks, seen from the side, all of it at once. */
 import type { Color, Renderer } from '../../gl/types';
 import { type Level, type State, TILE, tileAt } from '../../platform';
-import { type Dive, diverOf, type Landing, seaOf } from './dive';
+import { type Dive, diverOf, jetWater, type Landing, seaOf } from './dive';
 import { CORD, type Cues } from './cues';
 import type { Framing } from './framing';
 import { type Point, type Pose, poseOf } from './pose';
@@ -33,6 +33,7 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing
   asleep(above, level.height); asleep(below, -(below?.height ?? 0));
   rect(0, 0, level.width, level.height, INK.wall);
   r.circle(px(diver.x), py(diver.y + 1), 3.4 * tile, faint(INK.lit, 0.85), { halo: true });
+  if (room.jets) vents(room.jets, line);
   room.waters.pools.forEach(({ x, y, w }, i) => {
     const deep = state.own[i] / w;
     if (deep < 0.02) return;
@@ -53,7 +54,6 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing
   }
   // The line of the tide in the stone. Its gauge is drawn over both views.
   if (sea > 0) for (const x of [0, level.width - 1]) rect(x, sea - 0.12, 1, 0.12, INK.outline);
-  if (room.jets) vents(room.jets, line);
   const { door } = room;
   if (door) {
     // The mark in the wall of the basin says how deep the water has to be; the chain says what it lifts.
@@ -130,7 +130,7 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing
     }
   }
   const stream = () => {
-    if (room.jets) spray(room.jets, state.steps, sea, time, line, (x, y, radius) => {
+    if (room.jets) spray(room.jets, state.steps, jetWater(dive, state.steps), time, line, (x, y, radius) => {
       r.circle(px(x), py(y), radius * tile, INK.outline);
       r.circle(px(x), py(y), radius * tile, INK.jet, { stroke: 0.065 * tile });
     });
