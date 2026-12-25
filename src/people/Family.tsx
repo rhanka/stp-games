@@ -47,7 +47,7 @@ export function FamilyPages(props: FamilyProps) {
   if (view.at === 'child') return <AddChild key="child" {...all} />;
   if (view.at === 'forgot') return <Forgot key="forgot" {...all} />;
   if (view.at === 'done') return <Done key={view.sentence} go={setView} sentence={view.sentence} />;
-  const own = view.at === 'list' ? undefined : family.people.find(({ id }) => id === view.id);
+  const own = 'id' in view ? family.people.find(({ id }) => id === view.id) : undefined;
   // The answer to an erasure was lost, and the person is gone: what the service still has to do is not known here.
   if (view.at === 'erase' && !own) return <Done key="erased" go={setView} sentence={texts.erasedLater} />;
   if (view.at === 'list' || !own) return <List key="list" {...all} />;

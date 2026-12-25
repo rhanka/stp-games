@@ -70,15 +70,19 @@ export function Account({ screen, hasPasskey }: { screen: 'join' | 'family'; has
   const [state, setState] = useState<State>({ at: 'loading' });
   const [isBack] = useState(isReturning);
   const here = useRef(true);
+  /** One entry at a time: a sign-in serves once. */
+  const isComing = useRef(false);
   /** What was asked before counts no more. */
   const asked = useRef(0);
   const title = screen === 'join' ? texts.join : texts.family;
 
   const start = async () => {
-    const own = ++asked.current;
+    if (isComing.current) return;
+    isComing.current = true;
     setState({ at: 'loading' });
     const answer = await comeIn(screen === 'join' || isBack !== false);
-    if (!here.current || own !== asked.current) return;
+    isComing.current = false;
+    if (!here.current) return;
     if (answer.ok) setState({ at: 'family', family: answer.value, isClosed: answer.isClosed, why: null });
     else if (answer.why === 'nobody') setState({ at: 'nobody', sentence: screen === 'join' && !isBack ? texts.first : texts.why.nobody });
     else if (answer.why === 'no') setState({ at: 'child' });
