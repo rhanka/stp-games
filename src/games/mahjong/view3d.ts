@@ -1,31 +1,96 @@
 /**
- * The same board with real volumes. The width of a tile is one metre, the table lies at y = 0, and the back of the board is at -z.
+ * Two-layer bone-and-bamboo mahjong tiles in real volume with sunken carved faces, green felt mat,
+ * clean straight contact shadows and balanced day/evening lighting.
+ * Tile width is one metre, the table lies at y = 0, and the back of the board is at -z.
  *
- * The camera looks down from the front and leans to one side: a point at a height of one metre is drawn a quarter of a metre further
- * to the right. Every stack therefore shows its front and its left side, and a tile keeps its width on the screen, which a turn of the
- * camera would not allow.
+ * The oblique front-left camera leans height slightly to the right so every stack shows its front and left
+ * flank while keeping every tile face an upright rectangle matching `faceAt`.
  */
+import { hex, mix, withAlpha } from '../../gl/color';
+import { IVORY } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
+import { bake } from '../../gl3d/bake';
 import { createIsometricCamera } from '../../gl3d/camera';
-import type { Camera, Renderer3D, SceneLook } from '../../gl3d/types';
-import { type Mark, marksOf } from './art';
+import { DAY, EVENING, type Mood } from '../../gl3d/moods';
+import { STUFFS } from '../../gl3d/stuffs';
+import type { Box3, Camera, Lamp, Renderer3D, SceneLook } from '../../gl3d/types';
+import { type Ink, type Mark, outline } from './art';
 import { type Frame, type Look, VIEW } from './board';
 import type { Spot } from './motion';
 import { type Board, isFree } from './rules';
-import { ART_SCALE, DIAMONDS, drawOver, frameWidth, type Palette, paletteOf, type Scene, type Style, styleOf } from './view';
+import {
+  BED_Y, engravedPlate, flatBar, flatDisc, flatRing, flatTip, type Level, TILE_DEPTH, TILE_HEIGHT, type TileBodyMeshes, tileBodyMeshesOf, TILE_WIDTH,
+} from './tileMesh';
 import type { Kind } from './tiles';
+import {
+  ART_SCALE, DIAMONDS, drawOver, frameWidth, type Palette, palette3DOf, paletteOf, type Scene, sortedMarksOf, type Style, styleOf,
+} from './view';
 
-const PITCH = Math.PI / 3;
-const LEAN = 0.25;
-/** Size of a tile, with the gap to the next one. */
-export const HEIGHT = 0.45;
+const PITCH = (58 * Math.PI) / 180;
+const LEAN = 0.28;
+/** Size of a tile cell, including the inter-tile gap. */
+export const HEIGHT = TILE_HEIGHT;
 export const DEPTH = 1.28;
-const GAP = 0.03;
-const RADIUS = 0.07;
-/** Height of the lowest mark over the tile, then of each next one over the one before. */
-const RELIEF = 0.012;
-const RELIEF_STEP = 0.004;
-const THICK = 0.03;
+const SELECT_TILT = 0.061;
+const FRAME_X = TILE_WIDTH / 2 - 0.061;
+const FRAME_Z = TILE_DEPTH / 2 - 0.061;
+const FRAME_Y = 0.005;
+const FRAME_H = 0.01;
+/** Felt albedo tuned so DAY_MOOD renders near #24513a with fine woven grain. */
+const FELT_ALBEDO: Color = hex(0x335a46);
+const EVENING_TABLE: Color = mix(STUFFS.felt.color, IVORY.evening.text, 0.28);
+const GROUND_SHADOW: Color = withAlpha(hex(0x1f140a), 0.3);
+const SHADOW_Y_OFFSET = 0.0022;
+const SHADOW_SCALES = [1, 0.6, 0.28] as const;
+const SHADOW_STOPS: readonly Color[] = [
+  [0.18, 0.1, 0.04, 0.065],
+  [0.18, 0.1, 0.04, 0.075],
+  [0.18, 0.1, 0.04, 0.09],
+];
+
+// Key shines gently from front-left so ivory sides stay warm, the upper sunken lip lights up,
+// the lower lip shades down, and tile faces never blow out into the tone-mapper shoulder.
+const DAY_MOOD: Mood = {
+  ...DAY,
+  key: { direction: [-0.46, 0.78, 0.42], color: [0.84, 0.8, 0.73], soft: 0.1 },
+  shadow: 0,
+  pool: { full: 8, end: 18, rest: 0.85 },
+  sky: [0.34, 0.34, 0.33],
+  bounce: [0.34, 0.27, 0.2],
+  rim: { direction: [0.58, 0.36, -0.73], color: [0.22, 0.19, 0.16] },
+  window: { direction: [-0.36, 0.68, -0.64], outer: 0.95, inner: 0.985, color: [1.1, 1.08, 1.02] },
+  occlusion: { radius: 0.38, strength: 0 },
+  exposure: 0.98,
+  saturation: 1.08,
+  vignette: 0.22,
+  shine: 0.5,
+  backdrop: {
+    top: [0.012, 0.04, 0.024],
+    middle: [0.032, 0.098, 0.058],
+    bottom: [0.012, 0.038, 0.022],
+    horizon: 0.36,
+  },
+};
+
+// Evening keeps the warm dark room backdrop while keeping face light balanced so inks hold hue and chroma.
+const EVENING_MOOD: Mood = {
+  ...EVENING,
+  key: { direction: [-0.46, 0.78, 0.42], color: [0.84, 0.78, 0.68], soft: 0.1 },
+  shadow: 0,
+  pool: { full: 8, end: 18, rest: 0.75 },
+  sky: [0.3, 0.3, 0.31],
+  bounce: [0.3, 0.23, 0.17],
+  rim: { direction: [0.58, 0.36, -0.73], color: [0.32, 0.26, 0.2] },
+  window: { direction: [-0.36, 0.68, -0.64], outer: 0.95, inner: 0.985, color: [1.1, 1.0, 0.88] },
+  occlusion: { radius: 0.38, strength: 0 },
+  exposure: 0.98,
+  saturation: 1.12,
+  vignette: 0.32,
+  shine: 0.5,
+};
+
+const EVENING_LAMP: Lamp = { at: [-3.2, 2.0, -2.4], color: [0.7, 0.48, 0.24], reach: 4.5 };
+const STAGE: Box3 = { min: [-1.8, -0.15, -1.8], max: [8.8, 3.6, 10.8] };
 
 export const LOOK_3D: Look = { depth: DEPTH * Math.sin(PITCH), liftX: LEAN * HEIGHT, liftY: HEIGHT * Math.cos(PITCH) };
 
@@ -43,31 +108,429 @@ export function createTableCamera(frame: Frame): Camera {
   return camera;
 }
 
-/** What can be seen of each tile while the position does not change. */
-interface Sight { tile: number; free: boolean; face: boolean; body: boolean; shadow: boolean }
+interface BoardBounds {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+  readonly key: string;
+}
 
-function look(board: Board): Sight[] {
+/** What can be seen of each tile while the position does not change, plus covered sides for clean shadows. */
+interface Sight {
+  tile: number;
+  slotZ: number;
+  free: boolean;
+  face: boolean;
+  body: boolean;
+  shadowLeft: boolean;
+  shadowBack: boolean;
+  shadowFront: boolean;
+  shadowHalfBack: boolean;
+  shadowHalfFront: boolean;
+}
+
+function look(board: Board): { sight: Sight[]; bounds: BoardBounds } {
   const { slots, above, left } = board.layout;
   const filled = new Set<string>();
+  const topZ = new Map<string, number>();
   const cell = (x: number, y: number, z: number) => `${x},${y},${z}`;
+  const col = (x: number, y: number) => `${x},${y}`;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+
+  for (const s of slots) {
+    minX = Math.min(minX, s.x / 2);
+    maxX = Math.max(maxX, s.x / 2 + 1);
+    minZ = Math.min(minZ, (s.y / 2) * DEPTH);
+    maxZ = Math.max(maxZ, (s.y / 2 + 1) * DEPTH);
+  }
+  if (!Number.isFinite(minX)) {
+    minX = 0;
+    maxX = 7;
+    minZ = 0;
+    maxZ = 7 * DEPTH;
+  }
+
   board.slotOf.forEach((slot) => {
     if (slot < 0) return;
     const { x, y, z } = slots[slot];
-    for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) filled.add(cell(x + i, y + j, z));
+    for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      filled.add(cell(x + i, y + j, z));
+      const ck = col(x + i, y + j);
+      if (z > (topZ.get(ck) ?? -1)) topZ.set(ck, z);
+    }
   });
   const has = (x: number, y: number, z: number) => filled.has(cell(x, y, z));
-  return board.slotOf.flatMap((slot, tile): Sight[] => {
+  const maxAt = (x: number, y: number) => topZ.get(col(x, y)) ?? -1;
+
+  const sight = board.slotOf.flatMap((slot, tile): Sight[] => {
     if (slot < 0) return [];
     const { x, y, z } = slots[slot];
     const face = above[slot].length === 0 || !(has(x, y, z + 1) && has(x + 1, y, z + 1) && has(x, y + 1, z + 1) && has(x + 1, y + 1, z + 1));
     const front = !(has(x, y + 2, z) && has(x + 1, y + 2, z));
     const side = left[slot].length === 0 || !(has(x - 1, y, z) && has(x - 1, y + 1, z));
-    // A shadow needs something to lie on, on the right of the tile.
-    const open = !has(x + 2, y, z) && !has(x + 2, y + 1, z);
-    const shadow = open && (z === 0 || (has(x + 2, y, z - 1) && has(x + 2, y + 1, z - 1)));
-    return [{ tile, free: isFree(board, tile), face, body: face || front || side, shadow }];
+    const leftCovered = maxAt(x, y) > z && maxAt(x, y + 1) > z;
+    const shadowHalfBack = face && (maxAt(x, y) > z || maxAt(x + 1, y) > z);
+    const shadowHalfFront = face && (maxAt(x, y + 1) > z || maxAt(x + 1, y + 1) > z);
+    const shadowLeft = face && !leftCovered && (maxAt(x - 1, y) > z || maxAt(x - 1, y + 1) > z);
+    const shadowBack = face && !shadowHalfBack && (maxAt(x, y - 1) > z || maxAt(x + 1, y - 1) > z);
+    const shadowFront = face && !shadowHalfFront && (maxAt(x, y + 2) > z || maxAt(x + 1, y + 2) > z);
+    return [{ tile, slotZ: z, free: isFree(board, tile), face, body: face || front || side, shadowLeft, shadowBack, shadowFront, shadowHalfBack, shadowHalfFront }];
+  });
+
+  const bounds: BoardBounds = {
+    minX,
+    maxX,
+    minZ,
+    maxZ,
+    key: `${minX.toFixed(2)},${maxX.toFixed(2)},${minZ.toFixed(2)},${maxZ.toFixed(2)}`,
+  };
+  return { sight, bounds };
+}
+
+// --- Shared baked face models (under 35 draw calls on 144-tile `familles`) -----------------------------------------------
+
+interface StillEntry {
+  readonly name: string;
+  readonly draw: (sub: Renderer3D) => void;
+}
+
+interface CoinUse {
+  readonly x: number;
+  readonly y: number;
+  readonly r: number;
+  readonly entry: StillEntry;
+}
+
+interface StalkUse {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly turn: number;
+  readonly entry: StillEntry;
+}
+
+interface FacePlan {
+  readonly entry?: StillEntry;
+  readonly blockedEntry?: StillEntry;
+  readonly coins?: readonly CoinUse[];
+  readonly stalks?: readonly StalkUse[];
+  readonly extras?: readonly Mark[];
+}
+
+function depthHeight(d: 0 | 1 | 2, rank: number): readonly [y0: number, top: number] {
+  if (d === 0) return [BED_Y - 0.001, BED_Y + 0.006 + Math.min(rank * 0.00015, 0.004)];
+  if (d === 1) return [BED_Y, BED_Y + 0.014 + Math.min(rank * 0.00015, 0.004)];
+  return [BED_Y + 0.012, BED_Y + 0.021 + Math.min(rank * 0.00012, 0.0024)];
+}
+
+function setMarkMaterial(r3: Renderer3D, mark: Mark): void {
+  if (mark.d === 0) r3.material('matte', 0);
+  else if (mark.d === 1) r3.material('enamel', 0);
+  // Keep gold inlays enamel rather than mirror metal so they never turn muddy in evening light.
+  else r3.material(mark.ink === 'face' ? 'satin' : mark.ink === 'gold' ? 'enamel' : 'ceramic', 0);
+}
+
+function drawMark3D(sub: Renderer3D, mark: Mark, rank: number, half: number, inks: Readonly<Record<Ink, Color>>, level: Level, compact: boolean): void {
+  const [y0, top] = depthHeight(mark.d, rank);
+  const thick = top - y0;
+  const midY = (y0 + top) / 2;
+  const color = inks[mark.ink];
+  const plain = level === 'plain';
+  const flat = plain || compact || mark.d !== 1;
+  const discSides = plain ? 6 : compact || ('r' in mark && mark.r < 0.25) ? 8 : 10;
+  const shapeSides = plain ? 6 : mark.d === 2 ? 6 : level === 'high' ? 8 : 6;
+  setMarkMaterial(sub, mark);
+
+  if (mark.shape === 'disc') {
+    if (flat) sub.mesh(flatDisc(mark.x, mark.y, mark.r, top, half, discSides), 0, 0, 0, color);
+    else sub.mesh(engravedPlate(outline(mark, discSides), y0, top, half, false), 0, 0, 0, color);
+    return;
+  }
+  if (mark.shape === 'ring') {
+    if (flat || mark.r < 0.35) sub.mesh(flatRing(mark.x, mark.y, mark.r, mark.w, top, half, discSides), 0, 0, 0, color);
+    else sub.mesh(engravedPlate(outline(mark, discSides), y0, top, half, false), 0, 0, 0, color);
+    return;
+  }
+  if (mark.shape === 'bar') {
+    if (flat) sub.mesh(flatBar(mark.x, mark.y, mark.w, mark.h, mark.turn, top, half), 0, 0, 0, color);
+    else if (mark.turn === 0) sub.box(mark.x * half, midY, mark.y * half, mark.w * half, thick, mark.h * half, color, 0);
+    else {
+      sub.push();
+      sub.translate(mark.x * half, midY, mark.y * half);
+      sub.rotateY(-mark.turn);
+      sub.box(0, 0, 0, mark.w * half, thick, mark.h * half, color, 0);
+      sub.pop();
+    }
+    return;
+  }
+  if (mark.shape === 'tip') {
+    if (flat) sub.mesh(flatTip(mark.x, mark.y, mark.w, mark.h, mark.turn, top, half), 0, 0, 0, color);
+    else sub.mesh(engravedPlate(outline(mark, 6), y0, top, half, false), 0, 0, 0, color);
+    return;
+  }
+
+  sub.mesh(engravedPlate(outline(mark, shapeSides), y0, top, half, flat), 0, 0, 0, color);
+  if (mark.shape === 'arc' && mark.cap === 'round') {
+    const capR = mark.w / 2;
+    const x0 = mark.x + mark.rx * Math.sin(mark.from);
+    const yStart = mark.y - mark.ry * Math.cos(mark.from);
+    const x1 = mark.x + mark.rx * Math.sin(mark.to);
+    const yEnd = mark.y - mark.ry * Math.cos(mark.to);
+    sub.mesh(flatDisc(x0, yStart, capR, top, half, 6), 0, 0, 0, color);
+    sub.mesh(flatDisc(x1, yEnd, capR, top, half, 6), 0, 0, 0, color);
+  }
+}
+
+function drawMarksBatch(
+  sub: Renderer3D,
+  marks: readonly Mark[],
+  half: number,
+  inks: Readonly<Record<Ink, Color>>,
+  level: Level,
+  compact = false,
+): void {
+  const ranks = [0, 0, 0];
+  for (let i = 0; i < marks.length; i++) {
+    const mark = marks[i];
+    drawMark3D(sub, mark, ranks[mark.d]++, half, inks, level, compact);
+  }
+}
+
+/** Draws residual divider bars/studs on `galet-2/6/8` using the unit box batch (0 extra draw calls). */
+function drawExtraMark(r3: Renderer3D, mark: Mark, half: number, inks: Readonly<Record<Ink, Color>>): void {
+  const [y0, top] = depthHeight(mark.d, 0);
+  const thick = top - y0;
+  const midY = (y0 + top) / 2;
+  const color = inks[mark.ink];
+  setMarkMaterial(r3, mark);
+  if (mark.shape === 'disc') {
+    const d = mark.r * 1.7 * half;
+    r3.push();
+    r3.translate(mark.x * half, midY, mark.y * half);
+    r3.rotateY(Math.PI / 4);
+    r3.box(0, 0, 0, d, thick, d, color, 0);
+    r3.pop();
+  } else if (mark.shape === 'bar') {
+    if (mark.turn === 0) r3.box(mark.x * half, midY, mark.y * half, mark.w * half, thick, mark.h * half, color, 0);
+    else {
+      r3.push();
+      r3.translate(mark.x * half, midY, mark.y * half);
+      r3.rotateY(-mark.turn);
+      r3.box(0, 0, 0, mark.w * half, thick, mark.h * half, color, 0);
+      r3.pop();
+    }
+  }
+}
+
+function normalizeCoin(group: readonly Mark[], r: number): Mark[] {
+  return group.map((m): Mark => {
+    if (m.shape === 'disc') return { ...m, x: 0, y: 0, r: m.r / r };
+    if (m.shape === 'ring') return { ...m, x: 0, y: 0, r: m.r / r, w: m.w / r };
+    if (m.shape === 'bar') return { ...m, x: 0, y: 0, w: m.w / r, h: m.h / r };
+    return m;
   });
 }
+
+function extractCoins(
+  marks: readonly Mark[],
+  half: number,
+  inks: Readonly<Record<Ink, Color>>,
+  level: Level,
+  shared: Map<string, StillEntry>,
+): { coins: CoinUse[]; extras: Mark[] } | null {
+  const groups = new Map<string, Mark[]>();
+  for (const m of marks) {
+    if (m.shape === 'taper') return null; // no face of coins has one
+    const key = `${Math.round(m.x * 100)},${Math.round(m.y * 100)}`;
+    const list = groups.get(key);
+    if (list) list.push(m);
+    else groups.set(key, [m]);
+  }
+  const coins: CoinUse[] = [];
+  const extras: Mark[] = [];
+  for (const group of groups.values()) {
+    const base = group.find((m) => m.shape === 'disc' && m.d === 0 && m.ink === 'ink');
+    const rim = group.find((m) => m.shape === 'ring' && m.d === 1);
+    const core = group.find((m) => m.shape === 'bar' && m.d === 2);
+    const bars1 = group.filter((m) => m.shape === 'bar' && m.d === 1).length;
+    const bead = group.find((m) => m.shape === 'ring' && m.d === 2 && m.ink === 'pale');
+    if (group.length === 6 && base?.shape === 'disc' && rim?.shape === 'ring' && core?.shape === 'bar' && bars1 === 2 && bead) {
+      const name = `coin:${rim.ink}:${core.ink}`;
+      let entry = shared.get(name);
+      if (!entry) {
+        const normalized = normalizeCoin(group, base.r);
+        entry = { name, draw: (sub) => drawMarksBatch(sub, normalized, half, inks, level, true) };
+        shared.set(name, entry);
+      }
+      coins.push({ x: base.x, y: base.y, r: base.r, entry });
+    } else if (group.every((m) => m.shape === 'disc' || m.shape === 'bar')) {
+      for (const m of group) extras.push(m);
+    } else {
+      return null;
+    }
+  }
+  return coins.length > 0 ? { coins, extras } : null;
+}
+
+function extractStalks(
+  marks: readonly Mark[],
+  half: number,
+  inks: Readonly<Record<Ink, Color>>,
+  level: Level,
+  shared: Map<string, StillEntry>,
+): StalkUse[] | null {
+  const anchors = marks.filter((m): m is Extract<Mark, { shape: 'bar' }> => m.shape === 'bar' && m.d === 0 && m.ink === 'ink');
+  if (anchors.length === 0 || marks.length !== anchors.length * 8) return null;
+  const assigned = anchors.map(() => [] as Mark[]);
+  for (const m of marks) {
+    if (m.shape !== 'bar') return null;
+    let best = -1;
+    let bestDist = Infinity;
+    for (let i = 0; i < anchors.length; i++) {
+      const a = anchors[i];
+      const sw = a.w / 0.8;
+      const sh = a.h - 0.04;
+      const dx = m.x - a.x;
+      const dy = m.y - a.y;
+      const cos = Math.cos(a.turn);
+      const sin = Math.sin(a.turn);
+      const lx = (dx * cos + dy * sin) / sw;
+      const ly = (-dx * sin + dy * cos) / sh;
+      const dist = Math.max(Math.abs(lx) / 0.75, Math.abs(ly) / 0.6);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = i;
+      }
+    }
+    if (best < 0 || bestDist > 1.05) return null;
+    assigned[best].push(m);
+  }
+  const stalks: StalkUse[] = [];
+  for (let i = 0; i < anchors.length; i++) {
+    const group = assigned[i];
+    if (group.length !== 8) return null;
+    const a = anchors[i];
+    const sw = a.w / 0.8;
+    const sh = a.h - 0.04;
+    const shaft = group.find((m) => m.d === 1);
+    const node = group.find((m) => m.d === 2 && m.ink !== 'pale');
+    if (!shaft || !node) return null;
+    const name = `stalk:${shaft.ink}:${node.ink}`;
+    let entry = shared.get(name);
+    if (!entry) {
+      const cos = Math.cos(a.turn);
+      const sin = Math.sin(a.turn);
+      const normalized: Mark[] = group.map((m) => {
+        const bar = m as Extract<Mark, { shape: 'bar' }>;
+        const dx = bar.x - a.x;
+        const dy = bar.y - a.y;
+        return { ...bar, x: (dx * cos + dy * sin) / sw, y: (-dx * sin + dy * cos) / sh, w: bar.w / sw, h: bar.h / sh, turn: 0 };
+      });
+      entry = { name, draw: (sub) => drawMarksBatch(sub, normalized, half, inks, level, true) };
+      shared.set(name, entry);
+    }
+    stalks.push({ x: a.x, y: a.y, w: sw, h: sh, turn: a.turn, entry });
+  }
+  return stalks;
+}
+
+function buildFacePlan(
+  kind: Kind,
+  half: number,
+  inks: Readonly<Record<Ink, Color>>,
+  inksBlocked: Readonly<Record<Ink, Color>>,
+  level: Level,
+  shared: Map<string, StillEntry>,
+): FacePlan {
+  const marks = sortedMarksOf(kind);
+  if (kind.startsWith('galet-') && kind !== 'galet-1') {
+    const coins = extractCoins(marks, half, inks, level, shared);
+    if (coins) return coins;
+  }
+  if (kind.startsWith('roseau-') && kind !== 'roseau-1') {
+    const stalks = extractStalks(marks, half, inks, level, shared);
+    if (stalks) return { stalks };
+  }
+  const hasFaceCutout = marks.some((m) => m.ink === 'face');
+  return {
+    entry: { name: `face:${kind}`, draw: (sub) => drawMarksBatch(sub, marks, half, inks, level) },
+    blockedEntry: hasFaceCutout ? { name: `face-b:${kind}`, draw: (sub) => drawMarksBatch(sub, marks, half, inksBlocked, level) } : undefined,
+  };
+}
+
+/** Baked two-layer tile body with bamboo fibres, node, clean dark joint and subtle continuous rim line. */
+function drawBodyStill(sub: Renderer3D, meshes: TileBodyMeshes, c: Palette, free: boolean, plain: boolean): void {
+  const back = free ? c.back : c.backBlocked;
+  sub.material('wood', 0);
+  sub.mesh(meshes.back, 0, 0, 0, back);
+  if (!plain) {
+    sub.mesh(meshes.fibreLight, 0, 0, 0, mix(back, IVORY.day.dark, 0.16));
+    sub.mesh(meshes.fibreDark, 0, 0, 0, mix(back, IVORY.day.text, 0.14));
+    sub.mesh(meshes.node, 0, 0, 0, mix(back, IVORY.day.text, 0.3));
+  }
+  sub.material('matte', 0);
+  sub.mesh(meshes.joint, 0, 0, 0, c.joint);
+  sub.material(free ? 'enamel' : 'satin', 0);
+  sub.mesh(meshes.face, 0, 0, 0, free ? c.face : c.faceBlocked);
+  if (free) {
+    sub.material('matte', 0);
+    sub.mesh(meshes.freeFrame, 0, 0, 0, mix(c.face, c.frames.free, 0.45));
+  }
+}
+
+/** Flat green felt mat larger than the board with a thin walnut edge. */
+function drawFeltTable(sub: Renderer3D, bounds: BoardBounds): void {
+  const pad = 0.55;
+  const rail = 0.14;
+  const innerW = bounds.maxX - bounds.minX + 2 * pad;
+  const innerD = bounds.maxZ - bounds.minZ + 2 * pad;
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cz = (bounds.minZ + bounds.maxZ) / 2;
+  const feltTop = -0.002;
+  const feltH = 0.04;
+  const railH = 0.08;
+  const railY = 0;
+
+  sub.material('felt', 0);
+  sub.box(cx, feltTop - feltH / 2, cz, innerW, feltH, innerD, FELT_ALBEDO, 0);
+
+  sub.material('polish', 0);
+  const fullW = innerW + 2 * rail;
+  const zOff = (innerD + rail) / 2;
+  const xOff = (innerW + rail) / 2;
+  sub.box(cx, railY, cz - zOff, fullW, railH, rail, STUFFS.walnut.color, 0);
+  sub.box(cx, railY, cz + zOff, fullW, railH, rail, STUFFS.walnut.color, 0);
+  sub.box(cx - xOff, railY, cz, rail, railH, innerD, STUFFS.walnut.color, 0);
+  sub.box(cx + xOff, railY, cz, rail, railH, innerD, STUFFS.walnut.color, 0);
+}
+
+/** Draws one clean, soft, straight warm-brown contact shadow strip from three nested alpha layers. */
+function drawShadowStrip(
+  r3: Renderer3D,
+  mesh: TileBodyMeshes['shadowQuad'],
+  wx: number,
+  wy: number,
+  wz: number,
+  reach: number,
+  span: number,
+  turn: number,
+): void {
+  for (let i = 0; i < SHADOW_STOPS.length; i++) {
+    r3.push();
+    r3.translate(wx, wy, wz);
+    if (turn !== 0) r3.rotateY(turn);
+    r3.scale(reach * SHADOW_SCALES[i], 1, span);
+    r3.mesh(mesh, 0, 0, 0, SHADOW_STOPS[i]);
+    r3.pop();
+  }
+}
+
+// --- View ----------------------------------------------------------------------------------------------------------------
 
 export interface View3D {
   draw(r3: Renderer3D, scene: Scene): void;
@@ -76,111 +539,256 @@ export interface View3D {
 
 export function createView3D(frame: Frame): View3D {
   const camera = createTableCamera(frame);
+  const half = ART_SCALE / 2;
   let theme: Theme | null = null;
-  let colors: Palette;
-  let sceneLook: SceneLook;
+  let level: Level | null = null;
+  let colors!: Palette;
+  let litColors!: Palette;
+  let meshes!: TileBodyMeshes;
+  let sceneLook!: SceneLook;
+  let stillState = '';
+  let haloSelected: Color = [1, 1, 1, 0];
+  let haloHinted: Color = [1, 1, 1, 0];
   let sight: Sight[] = [];
+  let bounds: BoardBounds = { minX: 0, maxX: 7, minZ: 0, maxZ: 7 * DEPTH, key: '' };
   let version = -1;
+  let shadowedVersion = -1;
+  let shadowTick = 0;
   const spot: Spot = { x: 0, y: 0, z: 0 };
+  const faceCache = new Map<Kind, FacePlan>();
+  const sharedModels = new Map<string, StillEntry>();
+
+  const planOf = (kind: Kind): FacePlan => {
+    let plan = faceCache.get(kind);
+    if (!plan) {
+      const inks = level === 'plain' ? colors.inks : litColors.inks;
+      const inksBlocked = level === 'plain' ? colors.inksBlocked : litColors.inksBlocked;
+      plan = buildFacePlan(kind, half, inks, inksBlocked, level!, sharedModels);
+      faceCache.set(kind, plan);
+    }
+    return plan;
+  };
 
   return {
     draw(r3, scene) {
-      if (r3.theme !== theme) {
+      if (r3.theme !== theme || r3.level !== level) {
         theme = r3.theme;
+        level = r3.level;
         colors = paletteOf(theme);
-        sceneLook = { background: colors.table, light: [-0.5, 1, 0.45], ambient: 0.5 };
+        litColors = palette3DOf(theme);
+        meshes = tileBodyMeshesOf(level);
+        stillState = `${theme.dark ? 'e' : 'd'}:${level}`;
+        haloSelected = withAlpha(litColors.spark, 0.28);
+        haloHinted = withAlpha(litColors.frames.hinted, 0.22);
+        sceneLook = {
+          background: theme.dark ? EVENING_TABLE : STUFFS.felt.color,
+          mood: theme.dark ? EVENING_MOOD : DAY_MOOD,
+          lamp: theme.dark ? EVENING_LAMP : undefined,
+          shadow: GROUND_SHADOW,
+          stage: STAGE,
+          shadows: shadowTick,
+          set: 'mahjong',
+          ambient: 0.52,
+        };
+        faceCache.clear();
+        sharedModels.clear();
       }
       const { round: { board, selected, hint }, motion } = scene;
       if (board.version !== version) {
         version = board.version;
-        sight = look(board);
+        const looked = look(board);
+        sight = looked.sight;
+        bounds = looked.bounds;
       }
+      if (motion.settled && board.version !== shadowedVersion) {
+        shadowedVersion = board.version;
+        sceneLook.shadows = ++shadowTick;
+      }
+      const bodyColors = level === 'plain' ? colors : litColors;
+      const plain = level === 'plain';
       const still = r3.reducedMotion;
+      const drawFreeBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, true, plain);
+      const drawBlockedBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, false, plain);
+      const drawTable = (sub: Renderer3D) => drawFeltTable(sub, bounds);
+
       r3.begin(camera, sceneLook);
-      for (const { tile, free, face, body, shadow } of sight) {
-        // A tile on its way under others flies without its drawing: 144 of them at once would be too much to draw.
+      // Drawn outside any group so the felt mat stays fixed under the tiles.
+      r3.still('felt-mat', bake, drawTable, `${stillState}:${bounds.key}`);
+
+      // While a tile comes down, those under it are seen, and it has no shadow on them yet.
+      let falling = false;
+      if (!still) for (const s of sight) if (motion.moves(s.tile)) { falling = true; break; }
+      for (const { tile, slotZ, free, face, body } of sight) {
         const moves = !still && motion.moves(tile);
-        if (!body && !moves) continue;
+        if (!body && !falling) continue;
+        const style = styleOf(scene, tile, free);
         const { x, y, z } = motion.pose(tile, tile === selected, hint?.includes(tile) ?? false, still, spot);
-        if (shadow && !moves) {
-          r3.shadow(x / 2 + 0.78, Math.floor(z) * HEIGHT + 0.004, (y / 2 + 0.5) * DEPTH, 1.1, DEPTH);
-        }
-        drawTile(r3, colors, board.kinds[tile], styleOf(scene, tile, free), free, face, x, y, z, 1);
+        const cx = x / 2 + 0.5;
+        const cz = (y / 2 + 0.5) * DEPTH;
+        if (slotZ === 0 && !moves) r3.shadow(cx + 0.06, 0.003, cz + 0.05, 1.06, DEPTH * 1.05);
+        if (style === 'selected') r3.halo(cx, slotZ * HEIGHT + 0.008, cz, 1.26, haloSelected, true);
+        else if (style === 'hinted' && !still) r3.halo(cx, slotZ * HEIGHT + 0.008, cz, 1.22, haloHinted, true);
+
+        const zAdj = style === 'blocked' ? -0.026 : style === 'pressed' ? -0.06 : 0;
+        const tilt = style === 'selected' ? SELECT_TILT : 0;
+        const glow = style === 'selected' ? 0.16 : style === 'pressed' || style === 'hinted' ? 0.1 : style === 'marked' ? 0.08 : 0;
+        drawTile(
+          r3,
+          bodyColors,
+          planOf(board.kinds[tile]),
+          style,
+          free,
+          face || falling,
+          x,
+          y,
+          z + zAdj,
+          1,
+          tilt,
+          0,
+          glow,
+          half,
+          stillState,
+          drawFreeBody,
+          drawBlockedBody,
+        );
       }
+
+      // Clean straight warm-brown contact shadow quads along sides covered by higher tiles.
+      r3.push();
+      r3.material('matte', 0);
+      r3.glow(0);
+      const spanX = TILE_WIDTH - 0.08;
+      const spanZ = TILE_DEPTH - 0.08;
+      if (!falling) for (const s of sight) {
+        if (!s.face || (!s.shadowLeft && !s.shadowBack && !s.shadowFront && !s.shadowHalfBack && !s.shadowHalfFront)) continue;
+        const style = styleOf(scene, s.tile, s.free);
+        const { x, y, z } = motion.pose(s.tile, s.tile === selected, hint?.includes(s.tile) ?? false, still, spot);
+        const zAdj = style === 'blocked' ? -0.026 : style === 'pressed' ? -0.06 : 0;
+        const cx = x / 2 + 0.5;
+        const cz = (y / 2 + 0.5) * DEPTH;
+        const wy = (z + zAdj + 1) * HEIGHT + SHADOW_Y_OFFSET;
+        if (s.shadowLeft) drawShadowStrip(r3, meshes.shadowQuad, cx - TILE_WIDTH / 2, wy, cz, 0.22, spanZ, 0);
+        if (s.shadowBack) drawShadowStrip(r3, meshes.shadowQuad, cx, wy, cz - TILE_DEPTH / 2, 0.18, spanX, -Math.PI / 2);
+        if (s.shadowFront) drawShadowStrip(r3, meshes.shadowQuad, cx, wy, cz + TILE_DEPTH / 2, 0.16, spanX, Math.PI / 2);
+        if (s.shadowHalfBack) drawShadowStrip(r3, meshes.shadowQuad, cx, wy, cz, 0.18, spanX, -Math.PI / 2);
+        if (s.shadowHalfFront) drawShadowStrip(r3, meshes.shadowQuad, cx, wy, cz, 0.16, spanX, Math.PI / 2);
+      }
+      r3.pop();
+
       if (still) return;
       for (const leaving of motion.leaving) {
         const size = motion.flight(leaving, spot);
-        if (size > 0.02) drawTile(r3, colors, board.kinds[leaving.tile], 'free', true, true, spot.x, spot.y, spot.z, size);
+        if (size <= 0.02) continue;
+        drawTile(
+          r3,
+          bodyColors,
+          planOf(board.kinds[leaving.tile]),
+          'free',
+          true,
+          true,
+          spot.x,
+          spot.y,
+          spot.z,
+          size,
+          0,
+          motion.bank(leaving),
+          motion.clack(leaving),
+          half,
+          stillState,
+          drawFreeBody,
+          drawBlockedBody,
+        );
       }
     },
     drawOver,
   };
 }
 
-/** The origin of the group is the middle of the face. */
+/** Origin of the tile group sits at the centre of the top rim plane (y = 0). */
 function drawTile(
-  r3: Renderer3D, c: Palette, kind: Kind, style: Style, free: boolean, face: boolean, x: number, y: number, z: number, size: number,
+  r3: Renderer3D,
+  c: Palette,
+  plan: FacePlan,
+  style: Style,
+  free: boolean,
+  face: boolean,
+  x: number,
+  y: number,
+  z: number,
+  size: number,
+  tiltX: number,
+  bankZ: number,
+  glow: number,
+  half: number,
+  stillState: string,
+  drawFreeBody: (sub: Renderer3D) => void,
+  drawBlockedBody: (sub: Renderer3D) => void,
 ): void {
   r3.push();
   r3.translate(x / 2 + 0.5, (z + 1) * HEIGHT, (y / 2 + 0.5) * DEPTH);
+  if (tiltX !== 0) r3.rotateX(tiltX);
+  if (bankZ !== 0) r3.rotateZ(bankZ);
   if (size !== 1) r3.scale(size);
-  const width = 1 - GAP;
-  const depth = DEPTH - GAP;
-  // Two parts: the coloured back below, the face above.
-  r3.box(0, -HEIGHT * 0.79, 0, width - 0.03, HEIGHT * 0.42, depth - 0.03, free ? c.back : c.backBlocked);
-  r3.box(0, -HEIGHT * 0.31, 0, width, HEIGHT * 0.62, depth, free ? c.face : c.faceBlocked, RADIUS);
+  if (glow > 0) r3.glow(glow);
+
+  r3.still(free ? 'tile:free' : 'tile:blocked', bake, free ? drawFreeBody : drawBlockedBody, stillState);
+
   if (face) {
-    const inks = free ? c.inks : c.inksBlocked;
-    const marks = marksOf(kind);
-    for (let i = 0; i < marks.length; i++) drawMark(r3, marks[i], RELIEF + i * RELIEF_STEP, inks[marks[i].ink]);
-    const line = frameWidth(style);
-    if (line > 0) drawFrame(r3, width, depth, line, c.frames[style], style === 'hinted' || style === 'marked' ? DIAMONDS[style] : []);
+    if (plan.coins) {
+      for (const coin of plan.coins) {
+        r3.push();
+        r3.translate(coin.x * half, 0, coin.y * half);
+        r3.scale(coin.r, 1, coin.r);
+        r3.still(coin.entry.name, bake, coin.entry.draw, stillState);
+        r3.pop();
+      }
+      if (plan.extras) for (const mark of plan.extras) drawExtraMark(r3, mark, half, c.inks);
+    } else if (plan.stalks) {
+      for (const stalk of plan.stalks) {
+        r3.push();
+        r3.translate(stalk.x * half, 0, stalk.y * half);
+        r3.rotateY(-stalk.turn);
+        r3.scale(stalk.w, 1, stalk.h);
+        r3.still(stalk.entry.name, bake, stalk.entry.draw, stillState);
+        r3.pop();
+      }
+    } else {
+      const entry = !free && plan.blockedEntry ? plan.blockedEntry : plan.entry!;
+      r3.still(entry.name, bake, entry.draw, stillState);
+    }
+
+    if (style !== 'blocked' && style !== 'free') {
+      const line = frameWidth(style) * TILE_WIDTH;
+      drawFrame(r3, style, Math.min(line, 0.052), c.frames[style]);
+    }
   }
   r3.pop();
 }
 
-/** Four bars along the edges, with diamonds on them for a tile to look at. */
-function drawFrame(r3: Renderer3D, width: number, depth: number, line: number, color: Color, diamonds: (typeof DIAMONDS)['hinted']): void {
-  const x = width / 2 - RADIUS * 0.6;
-  const z = depth / 2 - RADIUS * 0.6;
+const CORNERS: readonly (readonly [number, number])[] = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+
+/** State border for pressed, selected, hinted and marked tiles (free tiles use the thin baked rim line). */
+function drawFrame(r3: Renderer3D, style: Exclude<Style, 'blocked' | 'free'>, line: number, color: Color): void {
+  r3.material(style === 'selected' ? 'brass' : 'enamel', 0);
   for (let side = -1; side <= 1; side += 2) {
-    r3.box(side * (x - line / 2), 0, 0, line, 0.05, 2 * z, color);
-    r3.box(0, 0, side * (z - line / 2), 2 * (x - line), 0.05, line, color);
+    r3.box(side * FRAME_X, FRAME_Y, 0, line, FRAME_H, 2 * FRAME_Z, color, 0);
+    r3.box(0, FRAME_Y, side * FRAME_Z, 2 * FRAME_X, FRAME_H, line, color, 0);
   }
-  for (const [i, j] of diamonds) {
-    r3.push();
-    r3.translate(i * x, 0, j * z);
-    r3.rotateY(Math.PI / 4);
-    r3.box(0, 0, 0, 0.2, 0.14, 0.2, color);
-    r3.pop();
+  if (style === 'selected') {
+    const arm = 0.17 * TILE_WIDTH;
+    const thick = 0.055 * TILE_WIDTH;
+    for (const [si, sj] of CORNERS) {
+      r3.box(si * (FRAME_X - arm / 2 + thick / 2), 0.009, sj * FRAME_Z, arm, 0.018, thick, color, 0);
+      r3.box(si * FRAME_X, 0.009, sj * (FRAME_Z - arm / 2 + thick / 2), thick, 0.018, arm, color, 0);
+    }
+  } else if (style === 'hinted' || style === 'marked') {
+    const size = 0.18 * TILE_WIDTH;
+    for (const [i, j] of DIAMONDS[style]) {
+      r3.push();
+      r3.translate(i * (FRAME_X - 0.02), 0.009, j * (FRAME_Z - 0.02));
+      r3.rotateY(Math.PI / 4);
+      r3.box(0, 0, 0, size, 0.018, size, color, 0);
+      r3.pop();
+    }
   }
-}
-
-/** `top` is the height of the mark over the face. */
-function drawMark(r3: Renderer3D, mark: Mark, top: number, color: Color): void {
-  const half = ART_SCALE / 2;
-  const x = mark.x * half;
-  const z = mark.y * half;
-  const y = top - THICK / 2;
-  if (mark.shape === 'disc') {
-    r3.cylinder(x, y, z, mark.r * half, THICK, color);
-    return;
-  }
-  if (mark.shape === 'bar' && mark.turn === 0) {
-    r3.box(x, y, z, mark.w * half, THICK, mark.h * half, color);
-    return;
-  }
-  r3.push();
-  r3.translate(x, y, z);
-  r3.rotateY(-mark.turn);
-  if (mark.shape === 'bar') {
-    r3.box(0, 0, 0, mark.w * half, THICK, mark.h * half, color);
-  } else {
-    // A cone laid down and pressed flat is a triangle.
-    const width = mark.w * half;
-    r3.scale(1, THICK / width, 1);
-    r3.rotateX(-Math.PI / 2);
-    r3.cone(0, 0, 0, width / 2, mark.h * half, color);
-  }
-  r3.pop();
 }

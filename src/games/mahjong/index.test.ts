@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
-import { advance, costsOf, createEar, createRecordingRenderer, createTestContext, type DrawCall, HELP_LIMIT, press, STEP, tap, testTheme } from '../../core/testing';
+import {
+  advance, costsOf, createEar, createRecordingRenderer, createTestContext, darkTestTheme, type DrawCall, HELP_LIMIT, press, STEP, tap, testTheme,
+} from '../../core/testing';
+import { luminance } from '../../gl/color';
 import { BRASS } from '../../gl/ivory';
 import type { Color, Theme } from '../../gl/types';
 import { createRandom } from '../../core/random';
@@ -200,6 +203,13 @@ describe('touch', () => {
     }
   });
 
+  const targetsItself = (board: Board, frame: Frame, tile: number) => {
+    const at = pointOn(board, frame, tile);
+    if (!at) return false;
+    const target = targetAt(board, frame, at.x, at.y);
+    return target.type === 'tile' && target.tile === tile;
+  };
+
   it('shows why a tile is blocked, then lets the marks go', () => {
     const game = create({ vue: '2d' });
     const { board, frame } = twin({ vue: '2d' });
@@ -213,13 +223,6 @@ describe('touch', () => {
     advance(game, 2);
     expect(marks()).toBe(0);
   });
-
-  const targetsItself = (board: Board, frame: Frame, tile: number) => {
-    const at = pointOn(board, frame, tile);
-    if (!at) return false;
-    const target = targetAt(board, frame, at.x, at.y);
-    return target.type === 'tile' && target.tile === tile;
-  };
 
   it('plays what is seen under the finger, blocked or free, and helps only beside the tiles', () => {
     for (const vue of VIEWS) {
@@ -480,12 +483,16 @@ const darkTheme: Theme = {
   pieces: [hex(0x5386ac), hex(0xe89b3e), ...testTheme.pieces.slice(2, 4), hex(0x53af65), ...testTheme.pieces.slice(5)] as unknown as Theme['pieces'],
 };
 
-describe.each([['light', testTheme], ['dark', darkTheme]] as const)('drawings, %s theme', (_name, theme) => {
+describe.each([['light', testTheme], ['evening', darkTestTheme], ['dark', darkTheme]] as const)('drawings, %s theme', (_name, theme) => {
   const palette = paletteOf(theme);
 
-  it('tells free tiles from blocked ones', () => {
+  it('keeps warm ivory faces and tells free tiles from blocked ones', () => {
+    expect(luminance(palette.face)).toBeGreaterThanOrEqual(0.75);
+    expect(palette.face[0]).toBeGreaterThanOrEqual(palette.face[1]);
+    expect(palette.face[1]).toBeGreaterThanOrEqual(palette.face[2]);
     expect(contrast(palette.face, palette.faceBlocked)).toBeGreaterThan(1.5);
     expect(contrast(palette.frames.free, palette.face)).toBeGreaterThan(2);
+    expect(contrast(palette.frames.free, palette.faceBlocked)).toBeGreaterThanOrEqual(3.2);
   });
 
   it('keeps every drawing visible, also on a blocked tile', () => {
@@ -494,7 +501,7 @@ describe.each([['light', testTheme], ['dark', darkTheme]] as const)('drawings, %
       .filter((ink: Ink) => ink !== 'pale' && ink !== 'face' && ink !== 'dot');
     expect(inks.length).toBeGreaterThan(8);
     for (const ink of inks) {
-      expect(contrast(palette.inks[ink], palette.face), ink).toBeGreaterThanOrEqual(1.9);
+      expect(contrast(palette.inks[ink], palette.face), ink).toBeGreaterThanOrEqual(4.5);
       expect(contrast(palette.inksBlocked[ink], palette.faceBlocked), ink).toBeGreaterThanOrEqual(BLOCKED_INK);
       expect(contrast(palette.inksBlocked[ink], palette.faceBlocked), ink).toBeLessThan(contrast(palette.inks.ink, palette.face));
     }
@@ -528,7 +535,7 @@ it('marks a hinted tile and one that blocks another in different places', () => 
 it('frames the free tiles only', () => {
   const palette = paletteOf(createRecordingRenderer().theme);
   const { board } = twin({ vue: '2d' });
-  const frames = drawn(create({ vue: '2d' })).filter((call) => call.method === 'rect' && call.args[4] === palette.frames.free);
+  const frames = drawn(create({ vue: '2d' })).filter((call) => call.method === 'rect' && call.args[4] === palette.frames.free && call.args[5]?.stroke);
   expect(frames.length).toBe(freeTiles(board).length);
 });
 
@@ -577,8 +584,8 @@ it('gives one sound to each touch, and none to a table that nobody touches', () 
   expect(ear.of(() => tap(game, 2, 2)), 'beside the tiles').toEqual([]);
   expect(touch(remaining(board).find((tile) => !isFree(board, tile) && pointOn(board, frame, tile))!), 'blocked').toEqual(['error']);
   touch(first);
-  expect(touch(second), 'a pair').toEqual(['pickup']);
-  expect(later.at(-1), 'when the twins meet').toBeCloseTo(0.34, 2);
+  expect(touch(second), 'a pair').toEqual(['wood']);
+  expect(later.at(-1), 'when the twins meet').toBeCloseTo(0.22, 2);
   expect(push('undo'), 'the pair comes back').toEqual(['move']);
   expect(push('shuffle')).toEqual(['card']);
   expect(ear.of(() => { advance(game, 3); })).toEqual([]);
