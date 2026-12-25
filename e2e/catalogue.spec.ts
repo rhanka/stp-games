@@ -517,13 +517,37 @@ for (const locale of ['fr-FR', 'en-US']) {
           expect(x + wide).toBeLessThanOrEqual(width);
           expect(Math.min(wide, high)).toBeGreaterThanOrEqual(44);
         }
-        // The foot of the first shelf is also the one of the featured game: "Jouer" is whole there.
-        await page.evaluate(() => scrollBy(0, document.querySelector('.shelf > .g-niche')!.getBoundingClientRect().bottom - innerHeight));
+        // Higher than the screen, the featured game scrolls with the page: "Jouer" comes before its own height is scrolled, and never sideways.
+        const down = Math.max(0, Math.ceil(play.y + play.height - height));
+        expect(down).toBeLessThanOrEqual((await page.locator('.g-hero').boundingBox())!.height);
+        await page.evaluate((by) => scrollBy(0, by), down);
         await expect(page.locator('.g-hero .g-play')).toBeInViewport({ ratio: 1 });
+        expect(await page.evaluate(() => scrollX)).toBe(0);
       });
     }
   });
 }
+
+test('on a phone held flat, the featured game stays until the first shelf leaves, and leaves with it', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  // The last game makes the right side higher than the screen.
+  await page.addInitScript(() => localStorage.setItem('stp-games.catalogue', JSON.stringify({ version: 1, pinned: [], sort: 'name', played: { 'poudre-d-escampette': 1 } })));
+  await page.goto('./');
+  await expect(page.locator('.g-to-come')).toHaveCount(0);
+  await expect(page.locator('.g-last')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => {}));
+  const scrollTo = (past: number) => page.evaluate((more) => {
+    const [featured, shelf] = ['.g-hero', '.shelf > .g-niche'].map((place) => document.querySelector(place)!);
+    scrollBy(0, shelf.getBoundingClientRect().bottom - innerHeight + more);
+    // + 0: never -0, which is not 0 for a test.
+    const [at, foot] = [featured.getBoundingClientRect(), shelf.getBoundingClientRect().bottom];
+    return { scrolled: scrollY, top: Math.round(at.top) + 0, under: Math.round(at.bottom - foot) + 0 };
+  }, past);
+  const held = await scrollTo(0);
+  expect(held.scrolled, 'the right side is higher than the screen').toBeGreaterThan(0);
+  expect(held).toMatchObject({ top: 0, under: 0 });
+  expect(await scrollTo(200)).toMatchObject({ top: -200, under: 0 });
+});
 
 test('the first shelf stands beside the featured game on a phone held flat only', async ({ page }) => {
   await page.goto('./');

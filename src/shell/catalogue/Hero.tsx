@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'preact/hooks';
 import { learning } from '../learning/store';
 import { closureOf } from '../limits/closure';
 import { placeOf } from '../look';
@@ -14,6 +15,14 @@ const isPainted = ({ meta }: GameCard) => meta.featured ?? false;
 
 /** The name of the site, the search, and the latest game that has a large picture, or the one of the week when several came together. */
 export function Hero({ games }: { games: readonly GameCard[] }) {
+  // On a phone held flat, its least height is the one of the screen. Higher than that, with a larger text, it scrolls with the page: held at the top, it would hide its own foot.
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const header = box.current!;
+    const observer = new ResizeObserver(() => header.toggleAttribute('data-tall', header.offsetHeight > parseFloat(getComputedStyle(header).minHeight) + 1));
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
   // The first game offered is an open one, and while the minutes are counted, one that never needs any.
   const state = learning.state.value;
   const open = games.filter(({ meta }) => (isEducational(meta) || !state.settings.on) && closureOf(state, meta, Date.now()) === null);
@@ -23,7 +32,7 @@ export function Hero({ games }: { games: readonly GameCard[] }) {
   const meta = pickFeatured(lastArrived(choice), Date.now())?.meta;
   const ground = meta && groundOf(meta.featured ? `hero-${meta.id}` : `place-${placeOf(meta)}`);
   return (
-    <header class="g-hero" style={{ '--g-picture': ground }}>
+    <header ref={box} class="g-hero" style={{ '--g-picture': ground }}>
       <div class="g-bar">
         <h1 class="g-brand">
           <span class="g-family" aria-hidden="true"><Pawn size="l" face="joy" /><Pawn size="m" /><Pawn size="s" /></span>

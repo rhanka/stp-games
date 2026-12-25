@@ -805,15 +805,18 @@ body:has(.page) {
     min-width: 0;
   }
 
-  /* The box ends with the first shelf, and the featured game stops there: a sticky child of the grid itself would stay for the whole page, and what is under
-     the screen with a larger text, "Jouer" first, would never come. */
+  /* The box ends with the first shelf, and the featured game stops there: a sticky child of the grid itself would stay for the whole page. */
   .g-home > .g-side {
     grid-area: 1 / 1 / span 2 / auto;
   }
 
-  .g-home .g-hero {
+  /* Higher than the screen, with a larger text, it scrolls with the page (Hero.tsx): "Jouer" is at its foot. */
+  .g-home .g-hero:not([data-tall]) {
     position: sticky;
     top: 0;
+  }
+
+  .g-home .g-hero {
     min-height: 100vh;
     min-height: 100svh;
     padding: max(.5rem, env(safe-area-inset-top)) 1rem .75rem max(1.25rem, env(safe-area-inset-left));
