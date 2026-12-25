@@ -3,7 +3,7 @@ import { type ArmState, shareOf } from './arms';
 import { heightOn, type Place } from './place';
 
 /** Points of an arm from its root to its tip: x, y (down), z (to the player), radius. */
-export const JOINTS = 22;
+export const JOINTS = 30;
 export const createReach = (): Float32Array => new Float32Array(JOINTS * 4);
 
 const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
@@ -38,8 +38,9 @@ export function reachOf(out: Float32Array, place: Place, state: ArmState, clock:
   const ladder = arm.kind === 'wind' ? place.ladders.find((one) => one.column === first && one.row === row) : undefined;
   for (let i = 0; i < JOINTS; i++) {
     const t = i / (JOINTS - 1);
-    const thick = 0.42 * (1 - t) + 0.13;
-    const wave = Math.sin(clock * 3 + i * 0.55) * 0.1;
+    // Thin at its tip, with a slow breath that runs along it.
+    const thick = (0.5 * (1 - t) ** 0.8 + 0.09) * (1 + 0.07 * Math.sin(clock * 1.7 - t * 9) + 0.05 * Math.sin(t * 23));
+    const wave = Math.sin(clock * 2.1 + t * 11) * 0.17;
     if (arm.kind === 'sweep') {
       // It lies behind the ledge, and only its tip comes over it.
       const tip = phase === 'sign' ? (from === 'left' ? first - 0.2 : from === 'right' ? last + 1.2 : middle) : sweepAt(state);
@@ -60,6 +61,18 @@ export function reachOf(out: Float32Array, place: Place, state: ArmState, clock:
       const over = clamp((t - 0.4) / 0.6) * come;
       const x = middle + (last + 0.7 - middle) * clamp(t / 0.4) - over * 1.6;
       put(i, x, row + 2.4 - 2 * clamp(t / 0.4) * come - Math.sin(over * Math.PI) * 0.7 + wave, -1.7 + clamp(t / 0.4) * 1.2 + over * 1, thick);
+    }
+  }
+  // The tip of a sweep rolls up, and unrolls to feel its way.
+  if (arm.kind === 'sweep') {
+    const pivot = Math.floor(JOINTS * 0.74);
+    const [px, py] = [out[pivot * 4], out[pivot * 4 + 1]];
+    const turn = (from === 'right' ? 1 : -1) * (1.9 + 0.7 * Math.sin(clock * 2.6));
+    for (let i = pivot + 1; i < JOINTS; i++) {
+      const angle = turn * ((i - pivot) / (JOINTS - 1 - pivot)) ** 1.6;
+      const [dx, dy, cos, sin] = [out[i * 4] - px, out[i * 4 + 1] - py, Math.cos(angle), Math.sin(angle)];
+      out[i * 4] = px + dx * cos - dy * sin;
+      out[i * 4 + 1] = py + dx * sin + dy * cos;
     }
   }
   return true;

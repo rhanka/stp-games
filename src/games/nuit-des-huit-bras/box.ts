@@ -10,12 +10,12 @@ export function box({ room, block, ball, turned, rod }: BoxKit): void {
   turned([0.1, 1.62, -0.2], [[0, 0], [0.36, 0], [0.36, 0.5], [0, 0.5]], { color: WARM, glow: 1 });
   turned([0.1, 2.12, -0.2], [[0, 0], [0.5, 0], [0, 0.4]], NIGHT);
   let last: [number, number, number] | null = null;
-  for (let i = 0; i <= 16; i++) {
-    const [turn, size] = [-2.4 + i * 0.42, 0.27 - i * 0.012];
-    const at: [number, number, number] = [0.1 + Math.sin(turn) * 0.98, 0.12 + i * 0.1, -0.2 + Math.cos(turn) * 0.98];
+  for (let i = 0; i <= 10; i++) {
+    const [turn, size] = [-2.4 + i * 0.66, 0.27 - i * 0.019];
+    const at: [number, number, number] = [0.1 + Math.sin(turn) * 0.98, 0.12 + i * 0.16, -0.2 + Math.cos(turn) * 0.98];
     if (last) rod(last, at, size, ARM);
     ball(at, size * 2, ARM);
-    if (i > 5 && i % 2) ball([at[0], at[1] - size * 0.5, at[2] + size * 0.75], size * 0.8, PALE);
+    if (i > 4 && i % 2) ball([at[0], at[1] - size * 0.5, at[2] + size * 0.75], size * 0.8, PALE);
     last = at;
   }
   // The keeper and its lantern.

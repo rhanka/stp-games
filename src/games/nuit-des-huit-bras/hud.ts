@@ -19,12 +19,14 @@ const padAt = ({ wide, height }: Frame) => (wide ? { x: 62, y: height - 62 } : {
 
 export function drawHud(r: Renderer, world: World, frame: Frame, hands: Hands): void {
   const { wide, width, height } = frame;
-  const across = LIVES * 20 + world.lit.length * 17 + 26;
-  const [x, y] = wide ? [width - across - 12, height - 128] : [width / 2 - across / 2, height - 22];
-  r.rect(x, y - 13, across, 26, GROUND, { radius: 13 });
+  // Side by side at the foot of a phone; on a wide screen one over the other, above the button of the jump, off the ledges.
+  const across = wide ? 76 : LIVES * 20 + world.lit.length * 17 + 26;
+  const [x, y] = wide ? [width - across - 12, height - 144] : [width / 2 - across / 2, height - 22];
+  const low = wide ? y + 20 : y;
+  r.rect(x, y - 13, across, wide ? 46 : 26, GROUND, { radius: 13 });
   // Lives: little sou'westers. One that is lost is only an outline.
   for (let i = 0; i < LIVES; i++) {
-    const cx = x + 16 + i * 20;
+    const cx = x + (wide ? 18 : 16) + i * 20;
     if (i < world.lives) {
       r.rect(cx - 8, y + 1, 16, 4, INK.oilskin, { radius: 2 });
       r.rect(cx - 5, y - 6, 10, 9, INK.oilskin, { radius: 4 });
@@ -32,11 +34,11 @@ export function drawHud(r: Renderer, world: World, frame: Frame, hands: Hands): 
   }
   // Lamps: lit, a full flame; dark, a ring.
   for (let i = 0; i < world.lit.length; i++) {
-    const cx = x + 14 + LIVES * 20 + 10 + i * 17;
+    const cx = wide ? x + 38 + (i - (world.lit.length - 1) / 2) * 17 : x + 24 + LIVES * 20 + i * 17;
     if (world.lit[i]) {
-      r.circle(cx, y + 1.5, 5, INK.flame);
-      r.poly([cx - 4.6, y - 0.5, cx, y - 8.5, cx + 4.6, y - 0.5], INK.flame);
-    } else r.circle(cx, y, 5.5, RING, { stroke: 1.6 });
+      r.circle(cx, low + 1.5, 5, INK.flame);
+      r.poly([cx - 4.6, low - 0.5, cx, low - 8.5, cx + 4.6, low - 0.5], INK.flame);
+    } else r.circle(cx, low, 5.5, RING, { stroke: 1.6 });
   }
 
   const jump = jumpAt(frame);

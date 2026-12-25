@@ -212,16 +212,20 @@ export function drawSign(r: Renderer, X: (x: number) => number, Y: (y: number) =
   r.circle(mx, my + 5.2, 1.5, HOLE);
 }
 
+export const blinks = (safe: number, time: number): boolean => safe > 0 && Math.sin(time * 22) > 0.3;
+export const shade = ([r, g, b, a]: Color): Color => [r * 0.55, g * 0.55, b * 0.55, a];
+
 function drawKeeper(r: Renderer, x: number, y: number, unit: number, { keeper }: World, time: number): void {
   const { face, stance, way, safe, stun } = keeper;
-  if (safe > 0 && Math.sin(time * 26) > 0.4) return;
+  // After a blow it blinks, half bright at the lowest: never out of sight.
+  const dim = blinks(safe, time);
   const m = (value: number) => value * unit;
   const step = stance === 'ground' ? Math.sin(way * 4.2) * 0.26 : stance === 'air' ? 0.24 : 0;
   const climb = stance === 'ladder' || stance === 'rope' ? Math.sin(way * 5) * 0.14 : 0;
   const body = y - m(stun > 0 ? 0.5 : 0.62);
   const part = (dx: number, dy: number, w: number, h: number, color: Color, radius = 3) => {
     r.rect(x + m(dx * face) - m(w / 2) - 1.4, body + m(dy) - m(h / 2) - 1.4, m(w) + 2.8, m(h) + 2.8, INK.outline, { radius: radius + 1.4 });
-    r.rect(x + m(dx * face) - m(w / 2), body + m(dy) - m(h / 2), m(w), m(h), color, { radius });
+    r.rect(x + m(dx * face) - m(w / 2), body + m(dy) - m(h / 2), m(w), m(h), dim ? shade(color) : color, { radius });
   };
   part(step, 0.46 - Math.abs(climb), 0.3, 0.32, INK.boots);
   part(-step, 0.46 + climb, 0.3, 0.32, INK.boots);

@@ -52,7 +52,7 @@ export interface Robot { ask(world: World): Input; readonly task: Task | undefin
 export function createRobot(hand: Hand): Robot {
   /** What it saw, so many steps ago. */
   const seen: { dodge: boolean; shut: boolean }[] = [];
-  let [goal, at, lives, held, stuck, was] = [-1, 0, -1, 0, 0, 0];
+  let [goal, at, lives, held, stuck, was, lost] = [-1, 0, -1, 0, 0, 0, false];
   let task: Task | undefined;
   return {
     get task() { return task; },
@@ -61,14 +61,21 @@ export function createRobot(hand: Hand): Robot {
       const { hero } = state;
       const next = lit.indexOf(false);
       if (next < 0) return { x: 0 };
-      if (next !== goal || lives !== world.lives) [goal, at, lives, stuck] = [next, 0, world.lives, 0];
-      // Without a flame, or thrown to another storey: it looks for its way again.
-      const way = WAYS[index][next];
-      // At the end of the way, and still dark: it waits for its flame, then begins again.
-      if (at >= way.length && ++stuck > 60 * 1.5 && keeper.flame) [at, stuck] = [0, 0];
+      const start = WAYS[index].slice(0, next).flat().length;
+      const way = WAYS[index].slice(0, next + 1).flat();
+      const lamp = place.lamps[next];
+      if (next !== goal) [goal, at, stuck, lost] = [next, start, 0, false];
+      // Thrown to another storey, put back, or at the end without a flame: it looks where it is, and goes on from there.
+      if (lives !== world.lives || (at >= way.length && ++stuck > 60 * 1.5 && keeper.flame) || stuck > 60 * 14) {
+        if (lives >= 0) [at, lost] = [locate(world, way, start), true];
+        [lives, stuck] = [world.lives, 0];
+      }
       const round = Math.abs(hero.x - was) > COLUMNS / 2;
       was = hero.x;
-      task = way[at];
+      const above = keeper.y - lamp.row - 1;
+      // The round stair needs no other way than up, or down.
+      if (lost && place.screen.round) task = go(Math.abs(above) < 0.3 ? lamp.column + 0.5 : above > 0 ? 99 : -99);
+      else task = way[at];
       const feet = keeper.y;
 
       let dodge = false;
@@ -128,11 +135,23 @@ export function createRobot(hand: Hand): Robot {
         else if (!hero.ground) [x, press] = [towards(leave), hero.vy > 0];
         else if (!lift) done();
       }
-      // Thrown to another storey, or put back: the way from there begins again.
-      if (stuck > 60 * 14) [at, stuck] = [0, 0];
       return { x, up, jump: press };
     },
   };
+}
+
+/** Where its way goes on from the storey where it stands: at the last ladder that begins there, or after the last one of all. */
+function locate({ place: { ladders }, keeper, state: { hero } }: World, way: readonly Task[], start: number): number {
+  for (let k = way.length - 1; k >= 0; k--) {
+    const one = way[k];
+    if (!('climb' in one)) continue;
+    // On the storey of the lamp already, the ladders are behind.
+    if (k >= start && ladders.some(({ column, top }) => column === one.climb && Math.abs(top - keeper.y) < 0.4)) return k + 1;
+    if (!ladders.some(({ column, bottom }) => column === one.climb && Math.abs(bottom - keeper.y) < 0.4)) continue;
+    const before = way[k - 1];
+    return before && 'jump' in before && (hero.x - before.to) * (before.to - before.jump) < 0 ? k - 1 : k;
+  }
+  return start;
 }
 
 function boxOf({ place, state }: World, i: number): { x: number; y: number } {
