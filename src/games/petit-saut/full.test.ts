@@ -8,13 +8,14 @@ import { createRecordingRenderer3D, type RecordedShape, type RecordingRenderer3D
 import type { Area, MutableVec3 } from '../../gl3d/types';
 import type { Level } from '../../gl3d/quality';
 import { placeWide } from '../../shell/placeBoard';
+import { chapterAt, isAbout } from './chapters';
 import { FIELD_HEIGHT, type Layout, layoutFor, UPRIGHT, VIEW } from './layout';
-import { COLUMNS, createWorld, type Direction, ensureRows, type Lane, type Meadow, requestHop, stepWorld } from './rules';
-import { createStage } from './stage';
+import { COLUMNS, createWorld, type Direction, ensureRows, type Lane, type Meadow, type Mode, requestHop, stepWorld } from './rules';
+import { createStage, HEIGHTS, LAMP } from './stage';
 import { module } from './testing';
 import { fr } from './texts';
 import { isThick, OFF } from './traps';
-import { createView3D } from './view3d';
+import { createView3D, CROWDED } from './view3d';
 import { WORLDS } from './worlds';
 
 /** A phone of 412 x 915 and one of 360 x 640, in the units of the box: the canvas, and what the page leaves free. */
@@ -25,8 +26,8 @@ const PHONES = [
 
 const LEVELS: readonly Level[] = ['high', 'medium', 'low', 'plain'];
 
-function open(slant: number | undefined, data: (typeof WORLDS)[number], seed: number, row: number, column?: number, layout: Layout = UPRIGHT) {
-  const world = createWorld(createRandom(seed), 'vif', data.course);
+function open(slant: number, data: (typeof WORLDS)[number], seed: number, row: number, column?: number, layout: Layout = UPRIGHT, mode: Mode = 'balade') {
+  const world = createWorld(createRandom(seed), 'vif', data.course, mode);
   ensureRows(world, row + 30);
   const stage = createStage(world, () => 'herisson', () => 'bulles');
   const view = createView3D(world, { data, look: 'pixels', hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0, slant });
@@ -321,25 +322,92 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
 });
 
 describe('the lively pace on the whole screen of a slow phone', () => {
-  /** What moves comes in and goes out: a place that is nearly full is looked at for twelve seconds. */
-  const NEARLY = 22_000;
-  it.each(WORLDS.map((data) => [data.id, data] as const))('is light at every place of forty draws: %s', { timeout: 60_000 }, (_, data) => {
-    const heavy: string[] = [];
-    for (let seed = 1; seed <= 40; seed++) {
-      const { world, view, draw } = open(undefined, data, seed, 5);
+  const LIMIT = 26_000;
+  const EACH = WORLDS.map((data) => [data.id, data] as const);
+  /** What moves comes in and goes out: after one picture of every place, the heaviest ones are looked at for twelve seconds, all their instants. */
+  const sweep = (slant: number, data: (typeof WORLDS)[number], { seeds, watched, veiled = false }: { seeds: number; watched: number; veiled?: boolean }) => {
+    const places: { triangles: number; name: string; watch: () => number[] }[] = [];
+    for (let seed = 1; seed <= seeds; seed++) {
+      const { world, view, stage, draw } = open(slant, data, seed, 5);
       ensureRows(world, 240);
-      for (let row = 5; row < 200; row += 3) {
+      const look = (row: number) => {
         world.hog.row = row;
         world.hog.x = world.rows[row].kind === 'meadow' ? (world.rows[row] as Meadow).trail : 4;
-        for (let i = 0; i < 40; i++) view.follow(0.1);
-        for (let step = 0, most = 0; step === 0 || (step < 24 && most > NEARLY); step++) {
-          world.time = row * 1.7 + step / 2;
-          const { triangles } = draw(PHONES[0].free, 'low').stats();
-          most = Math.max(most, triangles);
-          if (triangles >= 26_000) heavy.push(`draw ${seed}, row ${row}, ${step / 2} s: ${triangles}`);
+        world.time = row * 1.7;
+        for (let i = 0; i < 40; i++) {
+          if (veiled) stage.update(0.1);
+          view.follow(0.1);
         }
+        if (veiled) expect(stage.veil).toBeGreaterThan(LAMP.veil);
+        return draw(PHONES[0].free, 'low').stats().triangles;
+      };
+      for (let row = 5; row < 200; row += 3) {
+        if (veiled && !isAbout(world.outline.chapters[chapterAt(world.outline, row)], 'veil')) continue;
+        places.push({
+          triangles: look(row),
+          name: `draw ${seed}, row ${row}`,
+          watch: () => {
+            look(row);
+            return Array.from({ length: 24 }, (_, step) => {
+              world.time = row * 1.7 + step / 2;
+              return draw(PHONES[0].free, 'low').stats().triangles;
+            });
+          },
+        });
       }
     }
+    expect(places.length).toBeGreaterThan(watched);
+    places.sort((a, b) => b.triangles - a.triangles);
+    const heavy = places.filter(({ triangles }) => triangles >= LIMIT).map(({ name, triangles }) => `${name}: ${triangles}`);
+    for (const { name, watch } of places.slice(0, watched)) watch().forEach((triangles, step) => { if (triangles >= LIMIT) heavy.push(`${name}, ${step / 2} s: ${triangles}`); });
     expect(heavy).toEqual([]);
+  };
+
+  it.each(EACH)('is light at every place of forty draws: %s', { timeout: 90_000 }, (_, data) => sweep(0, data, { seeds: 40, watched: 60 }));
+  it.each(EACH)('is light too from the other angle of the camera: %s', { timeout: 60_000 }, (_, data) => sweep(17, data, { seeds: 10, watched: 20 }));
+  it.each(EACH)('is light in the veil, where everything that comes has its lamp: %s', { timeout: 60_000 }, (_, data) => sweep(0, data, { seeds: 20, watched: 20, veiled: true }));
+
+  it.each(EACH)('is light during the minute of a giant: %s', { timeout: 60_000 }, (_, data) => {
+    const heavy: string[] = [];
+    let thrown = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const { world, view, stage, draw } = open(0, data, seed, 1, undefined, UPRIGHT, 'geant');
+      for (let i = 0; i < 1500; i++) {
+        if (!world.hog.hop) requestHop(world, i % 17 === 16 ? 'left' : 'up');
+        stepWorld(world, 1 / 30);
+        stage.update(1 / 30);
+        view.follow(1 / 30);
+        if (i % 5 !== 0) continue;
+        const { triangles } = draw(PHONES[0].free, 'low').stats();
+        if (triangles >= LIMIT) heavy.push(`draw ${seed}, row ${world.hog.row}: ${triangles}`);
+      }
+      expect(stage.grown).toBe(1);
+      thrown += world.tally.flown;
+    }
+    expect(thrown).toBeGreaterThan(100);
+    expect(heavy).toEqual([]);
+  });
+
+  it.each(EACH)('draws the obstacles of a crowded row as on a good device: %s', (_, data) => {
+    let seen = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const [low, high] = ['low', 'high'].map((level) => ({ ...open(0, data, seed, 5), level: level as Level }));
+      for (const { world } of [low, high]) ensureRows(world, 240);
+      low.world.rows.forEach((row, index) => {
+        if (index < 5 || index > 200 || row.kind === 'meadow' || !row.trap) return;
+        const [plain, whole] = [low, high].map(({ world, view, draw, level }) => {
+          world.hog.row = index - 1;
+          world.hog.x = 4;
+          for (let i = 0; i < 40; i++) view.follow(0.1);
+          return draw(EVERYTHING, level).shapes('box')
+            .filter(({ position: [x, y, z] }) => Math.abs(z + index) < 0.45 && x > -0.5 && x < COLUMNS - 0.5 && y > HEIGHTS[row.kind] + 0.06).map(nameOf).sort();
+        });
+        // The carts are simpler there, but not what one has to read.
+        if (low.view.weigh(index, 0) <= CROWDED || row.items.some(({ cargo }) => cargo)) return;
+        seen++;
+        expect(plain, `draw ${seed}, row ${index}, ${row.trap.kind}`).toEqual(whole);
+      });
+    }
+    if (data.wall) expect(seen).toBeGreaterThan(0);
   });
 });
