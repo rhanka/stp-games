@@ -303,6 +303,27 @@ describe.each(NAMES)('%s', (name) => {
     expect(wrong).toEqual([]);
   });
 
+  if (name === 'twenty-thousand-leagues') it('keeps the ring of each door clear of the hull', () => {
+    const { sim, view, at } = start(name);
+    at(0);
+    const { pts: up } = sim.world.rails.find(({ part }) => part.id === 'hatch')!;
+    const { pts: down } = sim.world.rails.find(({ part }) => part.id === 'lock')!;
+    for (const level of DRAWN) {
+      const all = drawn(view, openScene(level));
+      for (const [[x, y, z], [nx, , nz]] of [[up.at(-1)!, up.at(-3)!], [down[0], down[2]]]) {
+        const long = Math.hypot(nx - x, nz - z);
+        const [dx, dz] = [(nx - x) / long, (nz - z) / long];
+        // Its upper half, 0.77 before the end of the way: no plate stands further out.
+        for (const a of [30, 60, 90, 120, 150]) {
+          const [side, high] = [0.53 * Math.cos((a * Math.PI) / 180), 0.53 * Math.sin((a * Math.PI) / 180)];
+          const on = (out: number) => [x + dx * out + dz * side, y + 0.36 + high, z + dz * out - dx * side];
+          expect(all.some((t) => between(t, on(0.77), on(2))), `${level} ${x} ${a}`).toBe(false);
+          expect(all.some((t) => between(t, on(0.77), on(0.7))), `${level} ${x} ${a}: the ring`).toBe(true);
+        }
+      }
+    }
+  });
+
   if (name === 'treasure-island') it('keeps the glow of the sun before the sky and the sun, and behind the ship, over all its face', () => {
     const { scene, at, discs } = start(name);
     const all = at(0);
