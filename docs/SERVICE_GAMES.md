@@ -169,7 +169,12 @@ lacks an older one is not seen. An erasure is not looked for in the next list ei
 A copy of the base that was made while play was stopped comes back closed, even if play has been open since: two people open it.
 
 What proves it: `services/games/stops.test.ts`, on each push, with a kill at each place in between. **Made up until the accounts of cluster-mesh are here**: the sign-in and the list (`services/games/trial/list.ts`), where `kay` and `sam` stop play on `/trial`. Not tried: the real sign-in server, a phone, the cluster.
-**Not built: the plug on the rooms of cluster-mesh.** Today each message asks for a good check of the agreement less than six seconds old. The real rooms cannot ask it: there, once a program that was held goes on and the accounts fail, the round has to end at once. Until then the rooms are ours. Expected on Monday 28 December.
+
+**A program that was held** (a machine that stands still, a process without its turn): each message, before it is played and before it is sent, needs a good answer of the accounts whose question began less than six seconds ago. When there is none, the accounts are asked first, once for all that waits. A no ends the round at once. No answer: nothing is played or sent, the device is cut and comes back by itself, and the accounts are asked again a second later; no answer again ends the round.
+The time is the longer of two: the clock that never goes back, which stands still while Linux sleeps, and the clock of the day, which can be set. Not covered: a sleep during which the clock of the day does not go on either, or is set back by as much. What proves it: `services/games/rounds.test.ts`.
+
+**Not tried: the rooms of cluster-mesh**, which are not published. Our side of the plug is there (`presence` and `mayPass` in `rounds.ts`), and has run with our own rooms alone. Expected on Monday 28 December.
+
 In the trial, with the cookie of `Sign in as kay`, less than a minute old:
 
 ```

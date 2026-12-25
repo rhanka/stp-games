@@ -1,7 +1,7 @@
 // The rounds between two people: who holds which seat, and the check that keeps a round open. A seat belongs to a person and the session with which they asked
 // for it. The page knows the name of the room, which opens nothing: the ticket is signed here, for this connection, and goes to the rooms alone.
 import type { IncomingMessage } from 'node:http';
-import { ends, type Hello, type Ticket } from '../../src/core/net/contract';
+import { ends, type Hello, type Place, type Ticket } from '../../src/core/net/contract';
 import { base64url, type Clock, type Data, type Guest, type Link } from '../../src/core/net/wire';
 import type { Accounts } from './accounts';
 import type { Rooms } from './rooms';
@@ -10,7 +10,7 @@ import type { Rooms } from './rooms';
 export const TIMES = {
   check: 4000,
   retry: 1000, // after an error of the accounts. The second one is a no
-  fresh: 6000, // since the last good check: nothing passes after it, even when the process was held
+  fresh: 6000, // since the start of the last good check: nothing passes after it, even when the process was held
   ticket: 120_000,
   lasts: 60_000, // how long a page goes on without news of its right
   empty: 600_000, // without any connection, as in the rooms
@@ -26,11 +26,13 @@ export interface RoundsInit {
   games: readonly string[];
   sign(ticket: Ticket): string;
   clock: Clock;
+  /** Milliseconds that never go back. On Linux they stand still while the machine sleeps, so the clock of the day is asked too. */
+  mono?(): number;
   bytes(length: number): Uint8Array;
 }
 
-/** `serial`: that of its last ticket. No two sessions of a round ever have the same one. */
-interface Hold { readonly session: string; serial: number; link: Link | null; hasCome?: true }
+/** `connection`: the one that has the seat now, by the number that the rooms give it. `serial`: that of its last ticket. No two sessions of a round ever have the same one. */
+interface Hold { readonly session: string; serial: number; connection: number | null; hasCome?: true }
 interface Round {
   readonly game: string;
   readonly room: string;
@@ -44,8 +46,8 @@ interface Round {
   /** By session, a seat that went to another device of its player. The rooms leave it to this one until the other one has come in. `isCut`: its tickets are over. */
   readonly lost: Map<string, { readonly at: 0 | 1; readonly hold: Hold; isCut: boolean }>;
   serial: number;
-  /** The last good check. */
-  good: number;
+  /** When the last good check began, on both clocks. */
+  good: Moment;
   /** The accounts have failed since. */
   failed: boolean;
   /** Since when nobody is connected. */
@@ -53,14 +55,42 @@ interface Round {
   cancel(): void;
 }
 
+interface Moment { readonly day: number; readonly mono: number }
+
 export type Rounds = ReturnType<typeof createRounds>;
 
 /** An end of the whole room. The page never learns which. */
 const OVER: readonly number[] = [ends.done, ends.failed, ends.refused, ends.over, ends.dismissed];
 
-export function createRounds({ accounts, rooms, games, sign, clock, bytes }: RoundsInit) {
+const isThere = (hold: Hold | null): boolean => typeof hold?.connection === 'number';
+
+/** The accounts answer at once. Whatever is not one of their answers, a promise too, is a failure like an exception: nobody knows, and it is never a no. */
+function known<T>(value: T, isAnswer: boolean): T {
+  if (isAnswer) return value;
+  void Promise.resolve(value).catch(() => {}); // a refusal of its own that nobody waits for would end the program
+  throw new Error('The accounts do not answer');
+}
+
+export function createRounds({ accounts, rooms, games, sign, clock, mono = () => performance.now(), bytes }: RoundsInit) {
   const rounds = new Map<string, Round>(); // by room
   const seats = new Map<string, { readonly round: Round; readonly at: 0 | 1 }>(); // by session: one seat at most
+
+  const whoIs = (request: IncomingMessage) => {
+    const who = accounts.who(request);
+    return known(who, who === undefined || (typeof who?.person === 'string' && typeof who.session === 'string'));
+  };
+  const agreementOf = (one: string, two: string) => {
+    const agreement = accounts.agreement(one, two);
+    return known(agreement, agreement === undefined || typeof agreement === 'string');
+  };
+  const isLive = (session: string) => {
+    const live = accounts.isLive(session);
+    return known(live, typeof live === 'boolean');
+  };
+
+  const nowOnBoth = (): Moment => ({ day: clock.now(), mono: mono() });
+  /** The longer of the two: one clock can have stood still during a sleep, the other one can have gone back. */
+  const isOld = ({ day, mono: from }: Moment) => Math.max(clock.now() - day, mono() - from) > TIMES.fresh;
 
   /** The ordinary end, the same for both whatever the reason. Nothing brings the room back. */
   const end = (round: Round) => {
@@ -74,36 +104,46 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
     for (const link of [...round.inside]) link.close(ends.done, 'done');
   };
 
-  /** Asks the accounts now. A no ends the round at once, an error is asked again a second later. */
-  const check = (round: Round): boolean => {
-    if (rounds.get(round.room) !== round) return false;
-    round.cancel();
-    const now = clock.now();
-    if (round.holds.some((hold) => hold?.link)) round.empty = now;
+  /**
+   * Asks the accounts now. A no ends the round at once. An error is asked again a second later, once, and the second one ends the round. In between, whatever else comes reads a no, and
+   * asks nothing: ten messages at one moment are not ten failures. `why`: only a change in the accounts asks all the same, and its error counts for none.
+   */
+  const check = (round: Round, why: 'now' | 'change' | 'again' = 'now'): boolean => {
+    if (rounds.get(round.room) !== round || (round.failed && why === 'now')) return false;
+    const start = nowOnBoth(); // the accounts can take their time
+    if (round.holds.some((hold) => isThere(hold))) round.empty = start.day;
     let good: boolean | null = null;
     try {
       // A device without its seat first: it goes alone.
       for (const one of round.lost.values()) {
-        if (one.isCut || accounts.isLive(one.hold.session)) continue;
+        if (one.isCut || isLive(one.hold.session)) continue;
         one.isCut = true;
         rooms.endSeat(APP, round.room, one.at + 1, one.hold.serial);
       }
-      good = now - round.empty <= TIMES.empty && accounts.agreement(...round.pair) === round.agreement && round.holds.every((hold) => !hold || accounts.isLive(hold.session));
+      good = start.day - round.empty <= TIMES.empty && agreementOf(...round.pair) === round.agreement && round.holds.every((hold) => !hold || isLive(hold.session));
     } catch { /* null: nobody knows */ }
-    if (good === false || (good === null && round.failed)) {
+    if (good === false || (good === null && why === 'again')) {
       end(round);
       return false;
     }
+    if (good === null && round.failed) return false; // the second question is on its way
     round.failed = good === null;
-    if (good) round.good = now;
-    round.cancel = clock.after(good ? TIMES.check : TIMES.retry, () => void check(round));
+    if (good) round.good = start;
+    round.cancel();
+    round.cancel = clock.after(good ? TIMES.check : TIMES.retry, () => void check(round, good ? 'now' : 'again'));
     return good === true;
   };
+  /** For a request, which can say more than yes and no: an error, when nobody knows. The page then asks again, and never says that it is over. */
+  const isRight = (round: Round): boolean => {
+    if (check(round)) return true;
+    if (rounds.has(round.room)) throw new Error('The accounts do not answer');
+    return false;
+  };
   /** For each message, in both directions: a process that was held does not pass what waited. */
-  const passes = (round: Round) => clock.now() - round.good <= TIMES.fresh || check(round);
+  const passes = (round: Round) => !isOld(round.good) || (check(round) && !isOld(round.good));
 
   const seatOf = (request: IncomingMessage, room: string) => {
-    const who = accounts.who(request);
+    const who = whoIs(request);
     const seat = who && seats.get(who.session);
     if (!seat || seat.round.room !== room || seat.round.pair[seat.at] !== who.person) return null;
     return { ...seat, hold: seat.round.holds[seat.at]! };
@@ -111,10 +151,10 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
 
   /** A device whose seat another one has asked for. It keeps the place, also after a cut, as long as the other one has never come in. */
   const waitingOf = (request: IncomingMessage, room: string) => {
-    const who = accounts.who(request);
+    const who = whoIs(request);
     const round = rounds.get(room);
     const lost = who && round?.lost.get(who.session);
-    if (!lost || round!.pair[lost.at] !== who!.person || round!.holds[lost.at]?.hasCome || !accounts.isLive(who!.session)) return null;
+    if (!lost || round!.pair[lost.at] !== who!.person || round!.holds[lost.at]?.hasCome || !isLive(who!.session)) return null;
     return { round: round!, at: lost.at, hold: lost.hold };
   };
 
@@ -124,10 +164,7 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
     const seat = seatOf(request, asked) ?? waitingOf(request, asked);
     if (!seat) return undefined;
     const { round, hold, at } = seat;
-    if (!check(round)) {
-      if (rounds.has(round.room)) throw new Error('The accounts do not answer');
-      return undefined;
-    }
+    if (!isRight(round)) return undefined;
     // Above every ticket of this seat that is over, or that the other device has had: the rooms would refuse this one for good.
     const cut = round.lost.get(hold.session);
     if (cut || [...round.lost.values()].some((one) => one.at === at && one.hold.serial > hold.serial)) hold.serial = ++round.serial;
@@ -136,26 +173,56 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
     return sign({ v: 1, app: APP, game: round.game, room: round.room, seats: 2, seat: at + 1, serial: hold.serial, from, until: from + TIMES.ticket });
   };
 
-  return {
-    ticketOf,
+  /** All who have had this seat: its player's device now, and those from which it went away. */
+  const holdsOf = (round: Round, seat: number): Hold[] => [round.holds[seat - 1], ...[...round.lost.values()].filter(({ at }) => at === seat - 1).map(({ hold }) => hold)].filter((hold) => !!hold);
 
-    /** The player of this request wants to play with this friend. Null: no, whatever the reason. */
+  // What the rooms tell and ask, with the name of the room, the number of the seat, the serial of the ticket and the number of the connection: never a person. Nothing here waits, and the
+  // same word twice changes nothing. The names are those of cluster-mesh.
+  /** This seat goes to this connection. Whoever had it has it no more: the rooms do not say that they leave. */
+  const take = (room: string, seat: number, serial: number, connection: number): void => {
+    const round = rounds.get(room);
+    const all = round ? holdsOf(round, seat) : [];
+    const hold = all.find((one) => one.serial === serial);
+    if (!hold) return;
+    for (const one of all) one.connection = null;
+    hold.connection = connection;
+    hold.hasCome = true;
+  };
+  /** This connection had the seat, and has ended. A later one, of the same tablet or not, keeps it. */
+  const leave = (room: string, seat: number, _serial: number, connection: number): void => {
+    const round = rounds.get(room);
+    const hold = round && holdsOf(round, seat).find((one) => one.connection === connection);
+    if (!hold) return;
+    hold.connection = null;
+    round.empty = clock.now();
+  };
+  /** The room is over, whatever the reason. */
+  const close = (room: string): void => {
+    const round = rounds.get(room);
+    if (round) end(round);
+  };
+  /** Whether a message may be played or sent in this room now. A no can have ended the room in the same turn; if not, the device is cut, comes back by itself, and gets the whole round. */
+  const mayPass = (app: string, room: string): boolean => {
+    const round = app === APP ? rounds.get(room) : undefined;
+    return round !== undefined && passes(round);
+  };
+
+  return {
+    ticketOf, mayPass, presence: { take, leave, close },
+
+    /** The player of this request wants to play with this friend. Null: no, whatever the reason. An error: nobody knows. */
     open(request: IncomingMessage, game: string, friend: string): { room: string; lasts: number } | null {
-      const who = accounts.who(request);
+      const who = whoIs(request);
       if (!who || who.person === friend || !games.includes(game)) return null;
-      const agreement = accounts.agreement(who.person, friend);
+      const agreement = agreementOf(who.person, friend);
       if (!agreement) return null;
       const pair = [who.person, friend].sort() as [string, string];
       let round = [...rounds.values()].find((one) => one.game === game && one.pair.join() === pair.join());
-      if (round && !check(round)) {
-        if (rounds.has(round.room)) return null; // the accounts have failed: nobody knows
-        round = undefined;
-      }
+      if (round && !isRight(round)) round = undefined;
       const before = seats.get(who.session);
       if (before && before.round !== round) end(before.round); // one seat for a session: its player has left the other one
       if (!round) {
-        const now = clock.now();
-        round = { game, room: base64url(bytes(16)), agreement, pair, holds: [null, null], inside: new Set(), lost: new Map(), serial: 0, good: now, failed: false, empty: now, cancel() {} };
+        round = { game, room: base64url(bytes(16)), agreement, pair, holds: [null, null], inside: new Set(), lost: new Map(), serial: 0, good: nowOnBoth(), failed: false, empty: clock.now(), cancel() {} };
         rounds.set(round.room, round);
       }
       const at = pair[0] === who.person ? 0 : 1;
@@ -167,53 +234,57 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
           round.lost.set(old.session, { at, hold: old, isCut: false });
         }
         round.lost.delete(who.session);
-        round.holds[at] = { session: who.session, serial: ++round.serial, link: null };
+        round.holds[at] = { session: who.session, serial: ++round.serial, connection: null };
         seats.set(who.session, { round, at });
       }
-      return check(round) ? { room: round.room, lasts: TIMES.lasts } : null;
+      return isRight(round) ? { room: round.room, lasts: TIMES.lasts } : null;
     },
 
-    /** How long the page may go on without asking again. Null: it is over. */
+    /** How long the page may go on without asking again. Null: it is over. An error: nobody knows. */
     renew(request: IncomingMessage, room: string): number | null {
       const seat = seatOf(request, room) ?? waitingOf(request, room);
-      return seat && check(seat.round) ? TIMES.lasts : null;
+      return seat && isRight(seat.round) ? TIMES.lasts : null;
     },
 
     /** The player has left: the round is over for both. */
-    leave(request: IncomingMessage, room: string): void {
+    end(request: IncomingMessage, room: string): void {
       const seat = seatOf(request, room);
       if (seat) end(seat.round);
     },
 
     /** The friends who wait for this person now, and in which game. */
     calls(person: string): Record<string, string> {
-      const waiting = [...rounds.values()].filter(({ pair, holds }) => pair.includes(person) && !holds[pair.indexOf(person)]?.link && holds[1 - pair.indexOf(person)]?.link);
+      const waiting = [...rounds.values()].filter(({ pair, holds }) => pair.includes(person) && !isThere(holds[pair.indexOf(person)]) && isThere(holds[1 - pair.indexOf(person)]));
       return Object.fromEntries(waiting.map(({ game, pair }) => [pair[1 - pair.indexOf(person)], game]));
     },
 
     /** The accounts have written something. */
-    changed: () => rounds.forEach((round) => void check(round)),
+    changed: () => rounds.forEach((round) => void check(round, 'change')),
 
     /** One connection of a page, opened by this request. Every entry, also a return after a cut, asks the accounts before any seat. */
     attach(request: IncomingMessage, link: Link): Guest {
       let closed = false;
       let asked = false;
       let inner: Guest | null = null;
-      let place: { readonly round: Round; readonly hold: Hold } | null = null;
+      let place: { readonly round: Round; readonly seat: number; readonly serial: number; connection: number | null } | null = null;
 
       const release = () => {
         closed = true;
         cancelSlow();
         place?.round.inside.delete(outer);
-        if (place?.hold.link === outer) {
-          place.hold.link = null;
-          place.round.empty = clock.now();
-        }
+        if (place && place.connection !== null) leave(place.round.room, place.seat, place.serial, place.connection);
         inner?.ended();
+      };
+      /** As the rooms of cluster-mesh do it: a device that misses something is cut. It comes back by itself, and gets the whole round. */
+      const mayGo = (): boolean => {
+        if (closed || !place) return false;
+        const may = passes(place.round);
+        if (!may) outer.close(ends.slow, 'held'); // nothing, if the round has ended
+        return may && !closed;
       };
       /** Whether it has left. */
       const pass = (data: Data): boolean => {
-        if (closed || !place || !passes(place.round) || closed) return false;
+        if (!mayGo()) return false;
         link.send(data);
         return true;
       };
@@ -231,21 +302,21 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
         const seat = seatOf(request, hello.ticket) ?? waitingOf(request, hello.ticket);
         const ticket = ticketOf(request, hello.ticket);
         if (!seat || ticket === undefined) return outer.close(ends.refused, '');
-        const { round, hold } = seat;
-        place = { round, hold };
+        const { round, hold, at } = seat;
+        const own: NonNullable<typeof place> = place = { round, seat: at + 1, serial: hold.serial, connection: null };
         round.inside.add(outer);
         inner = rooms.attach({
           send(data) {
             // The first text: the room has given the seat. A return that it has refused has taken nothing.
             const passed = pass(data);
-            if (hold.link === outer || typeof data !== 'string') return;
+            if (own.connection !== null || typeof data !== 'string') return;
             if (passed && !closed) {
-              hold.link = outer;
-              hold.hasCome = true;
+              own.connection = (JSON.parse(data) as Place).connection;
+              take(round.room, own.seat, own.serial, own.connection);
             } else outer.close(1011, ''); // its place is not told: it comes back by itself
           },
           close(code, reason) {
-            if (hold.link === outer && OVER.includes(code)) end(round);
+            if (own.connection !== null && hold.connection === own.connection && OVER.includes(code)) close(round.room);
             else outer.close(OVER.includes(code) ? ends.refused : code, OVER.includes(code) ? '' : reason);
           },
         });
@@ -256,7 +327,7 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
         message(data: Data) {
           if (closed) return;
           if (asked) {
-            if (inner && place && passes(place.round)) inner.message(data);
+            if (inner && mayGo()) inner.message(data);
             return;
           }
           asked = true;
