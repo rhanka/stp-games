@@ -7,6 +7,8 @@ import type { Gestures } from './parts';
 import { LEAST, type Picture, SAFE, type Seen, VIEW } from './picture';
 
 export function checkPictures(scenario: Scenario, pictures: Readonly<Record<string, Picture>>, icons: Readonly<Record<string, string>>, gestures: Gestures) {
+  /** A bench is seen in 3D: src/narrative/gestures/Bench.tsx. */
+  const isPicture = ({ id }: { id: string }) => !scenario.play?.benches?.[id];
   const spotsOf = (key: string) => Object.entries(pictures[key].spots ?? {});
   /** A thing that hangs, flies or has arrived: src/narrative/game.ts. */
   const moves: Seen['move'][] = [undefined, { x: 60, y: 90, trail: Array.from({ length: 25 }, (_, i) => [60 + i, 90 - i] as [number, number]), there: false }, { x: 250, y: 100, trail: [[60, 90], [250, 100]], there: true }];
@@ -18,6 +20,7 @@ export function checkPictures(scenario: Scenario, pictures: Readonly<Record<stri
       return (step.ask && controlOf(step.ask, scenario.play?.moves?.[step.id])) ?? [];
     }));
     if (scenario.play?.airs) needed.push('airs');
+    if (scenario.play?.benches) needed.push('bench');
     expect(Object.keys(gestures).sort()).toEqual([...new Set(needed)].sort());
   });
 
@@ -26,12 +29,12 @@ export function checkPictures(scenario: Scenario, pictures: Readonly<Record<stri
       const gesture = gestureOf(scenario, step);
       return gesture && 'picture' in gesture ? [gesture.picture] : [];
     }));
-    expect(Object.keys(pictures).sort()).toEqual([...new Set([...scenario.scenes.map(({ picture }) => picture!), ...closer])].sort());
+    expect(Object.keys(pictures).sort()).toEqual([...new Set([...scenario.scenes.filter(isPicture).map(({ picture }) => picture!), ...closer])].sort());
     for (const things of [scenario.bag!.flatMap(({ uses = [], gives = [] }) => [...uses, ...gives])]) for (const id of things) expect(icons, id).toHaveProperty(id);
   });
 
   it('has a place for each step, wide enough for a finger, inside what every screen shows', () => {
-    for (const { picture, steps = [] } of scenario.scenes) {
+    for (const { picture, steps = [] } of scenario.scenes.filter(isPicture)) {
       expect(spotsOf(picture!).map(([id]) => id).sort(), picture).toEqual(steps.map(({ id }) => id).sort());
       for (const [id, { x, y, width, height }] of spotsOf(picture!)) {
         expect(Math.min(width, height), id).toBeGreaterThanOrEqual(LEAST);

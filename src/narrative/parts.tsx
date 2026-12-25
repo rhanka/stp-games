@@ -2,7 +2,7 @@
 import type { ComponentType } from 'preact';
 import type { InputEvent, PanelProps, Renderer } from '../core/contract';
 import { tied } from '../core/words';
-import type { Answer, Move, Question, Step } from './format';
+import type { Answer, Move, Paragraph, Question, Step } from './format';
 import type { Table } from './game';
 import type { Gesture } from './moves';
 import type { Seen } from './picture';
@@ -48,7 +48,15 @@ export interface Playing {
   button?: { readonly label: string; isBusy(): boolean; press(): void };
 }
 
+export interface BenchProps extends Props {
+  open(id: string, run: () => void): void;
+  /** The words of the place: `page` in the place of its own text. */
+  Told: ComponentType<{ table: Table; page?: readonly Paragraph[] }>;
+}
+
 export interface Gestures {
+  /** Not a gesture of a step: the places of `play.benches`. */
+  readonly bench?: ComponentType<BenchProps>;
   /** Not a gesture of a step: the row of the weathers, for a story with `play.airs`. */
   readonly airs?: ComponentType<Props>;
   readonly turn?: ComponentType<SheetProps<'turn'>>;
