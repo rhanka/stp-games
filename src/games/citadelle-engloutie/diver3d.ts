@@ -82,8 +82,9 @@ let meshes: ReturnType<typeof build> | undefined;
 const along = (r: Renderer3D, [ax, ay]: Point, [bx, by]: Point, z: number) => { r.translate(ax, ay, z); r.rotateZ(Math.atan2(by - ay, bx - ax) - Math.PI / 2); };
 const angleOf = ([ax, ay]: Point, [bx, by]: Point) => Math.atan2(by - ay, bx - ax) - Math.PI / 2;
 
-const SHADE = tone(INK.coat, 0.84);
-const BOOTS = tone(INK.scarf, 0.55);
+/** What must stand out from the walls behind her. */
+export const WORN = { coat: INK.coat, shade: tone(INK.coat, 0.84), boots: tone(INK.scarf, 0.55), cap: INK.scarf, skin: INK.skin } as const;
+const { shade: SHADE, boots: BOOTS } = WORN;
 const STRAPS = tone(INK.scarf, 0.3);
 const HAIR = tone(INK.bronze, 0.34);
 

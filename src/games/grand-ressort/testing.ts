@@ -1,7 +1,6 @@
 /** For the tests only: a short sum of whole rounds of Le grand ressort, to see at once that a change of the engine changed nothing there. */
 import { LEVELS } from './levels';
-import { keptOf, writeRound } from './kept';
-import { createToy, feelOf, type Pace, stepToy, woundOf } from './toy';
+import { createToy, feelOf, type Pace, stepToy } from './toy';
 import { readLevel, type State } from '../../platform';
 import { explore, replay } from '../../platform/robot';
 
@@ -17,7 +16,8 @@ export function roundsOf(pace: Pace): Record<string, string> {
     replay(level, run, { from, step: (state: State, input) => {
       stepToy(level, state, input, pace, feel);
       sum = sumOf(JSON.stringify(state), sum);
-      if (state.lamp >= 0) sum = sumOf(writeRound(data.id, { lamp: state.lamp, wound: woundOf(state), steps: state.steps, before: 0, got: 0, all: 0, taken: keptOf(level, state) }), sum);
+      // The numbers of which a kept round is written, at each step.
+      sum = sumOf([state.lamp, state.own[0], state.steps, ...state.taken.map(Number)].join(), sum);
       steps++;
     } });
     return [`${data.id}/${pace}`, `${steps} steps, ${sum.toString(16)}`];
