@@ -93,7 +93,6 @@ describe('the obstacles of each world', () => {
         }
       }
     }
-    // On the roofs, the gutter takes three rows and the signs come after it: two rows later.
     // Again and again after that: each of them about every forty rows.
     for (const [kind, all] of times) expect(all / 120, kind).toBeGreaterThan(course.traps!.length > 3 ? 4 : 5);
   });
@@ -547,6 +546,20 @@ describe('on the roofs', () => {
       // The walls carry nobody.
       expect(carry(first, 0, 5)).toBe(0);
     }
+  });
+
+  it('gives the ground after a gutter at both paces, and less time in the sun at the lively one', () => {
+    for (const pace of PACES) for (let seed = 1; seed <= 20; seed++) {
+      const world = createWorld(createRandom(seed), pace, dataOf('toits').course);
+      ensureRows(world, 160);
+      const { rows } = world;
+      rows.forEach((row, i) => {
+        if (row.kind !== 'stream' || row.trap?.kind !== 'gutters') return;
+        const [before, after] = [rows[i - 1], rows[i + 1]] as Lane[];
+        expect([before.trap?.kind, after.trap?.kind, after.trap!.cells.length, rows[i + 2].kind]).toEqual(['gutters', 'gutters', 2, 'meadow']);
+      });
+    }
+    expect(PACES.map((pace) => lanesOf('shades', 1, pace, false)[1].trap!.hot)).toEqual([2.4, 1.9]);
   });
 
   it('plays the same round with the music, without it, and whatever beat is heard', () => {
