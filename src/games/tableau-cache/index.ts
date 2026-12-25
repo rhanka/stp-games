@@ -1,6 +1,6 @@
 /** Tableau caché: numbers on the edges, tiles in the grid, and a picture that shows at the end. */
-import type { TutorialStep } from '../../core/contract';
-import { gridGame, type GridGame } from '../../grids/game';
+import type { GameContext, TutorialStep } from '../../core/contract';
+import { gridGame, GridRound, type GridGame } from '../../grids/game';
 import { cellRect, UPRIGHT } from '../../grids/layout';
 import { box } from './box';
 import { LARGE, SMALL } from './pictures';
@@ -96,4 +96,38 @@ export const game: GridGame<Picture> = {
   ending: 3.3,
 };
 
-export default gridGame(game);
+/** Explains the gap between runs once a move resolves on touch or when the keys aim at an unfinished multi-number clue, at most once per message in a round. */
+class ClueRound extends GridRound<Picture> {
+  private readonly seenClues = new Set<string>();
+
+  private tipAt(at: number): string | null {
+    const { sheet, puzzle: { columns, rows, clues } } = this;
+    if (at < 0 || sheet.finish >= 0 || sheet.wrong || sheet.hint) return null;
+    for (const part of [Math.floor(at / columns), rows + (at % columns)]) {
+      const clue = clues[part];
+      if (sheet.right[part] >= 0 || clue.length < 2) continue;
+      const tip = texts.gap(clue);
+      if (this.seenClues.has(tip)) continue;
+      this.seenClues.add(tip);
+      return tip;
+    }
+    return null;
+  }
+
+  protected override sayCell(): boolean {
+    if (this.keys) {
+      const { game, zone, puzzle, sheet: { cursor, values, without } } = this;
+      if (!game.cell || zone !== 'board' || cursor < 0) return false;
+      const line = game.cell(puzzle, values, cursor, without[cursor]);
+      const tip = this.tipAt(cursor);
+      this.sayNamed(tip ? `${line} ${tip}` : line);
+      return true;
+    }
+    const tip = this.tipAt(this.sheet.cursor);
+    if (!tip) return false;
+    this.say(tip);
+    return true;
+  }
+}
+
+export default gridGame(game, (ctx: GameContext) => new ClueRound(game, ctx));
