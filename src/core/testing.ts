@@ -20,10 +20,11 @@ export interface TestContextInit {
   prepared?: string;
   did?: (action: string) => void;
   sound?: GameContext['sound'];
+  hold?: GameContext['hold'];
 }
 
-export function createTestContext({ seed = 1, meta, options = {}, prepared, did, sound }: TestContextInit = {}): GameContext {
-  return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options }, prepared, did, sound };
+export function createTestContext({ seed = 1, meta, options = {}, prepared, did, sound, hold }: TestContextInit = {}): GameContext {
+  return { random: createRandom(seed), options: meta ? resolveOptions(meta, options) : { ...options }, prepared, did, sound, hold };
 }
 
 /** The same game inside a session, as on the page: with `hands: 'one'` in the meta, it is the session that ends the touch of a finger before a key. */
