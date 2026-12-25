@@ -3,7 +3,7 @@ import type { Jet } from './breath';
 import type { LevelData, Mover, Sign } from '../../platform';
 import type { Waters } from '../../platform/pools';
 
-export type RoomId = 'seuil' | 'bassins' | 'dalles' | 'puits';
+export type RoomId = 'seuil' | 'bassins' | 'dalles' | 'puits' | 'souffle';
 /** Shut until the basin `pool` is `deep`: a float in it lifts the door. The sea does not: it stands on both sides. */
 export interface Door { readonly mover: number; readonly pool: number; readonly deep: number }
 export interface Room extends LevelData { readonly id: RoomId; readonly waters: Waters; readonly door?: Door;
@@ -20,7 +20,7 @@ export const room = (id: RoomId, rows: readonly string[], waters: Waters = { poo
 });
 
 /** The way down. The first room is in the game, the others come with later.ts: deeper.ts. */
-export const ROAD: readonly RoomId[] = ['seuil', 'bassins', 'dalles', 'puits'];
+export const ROAD: readonly RoomId[] = ['seuil', 'bassins', 'dalles', 'puits', 'souffle'];
 /** Weight: a gap that needs no run, then the first height where one has to choose how to come down. */
 export const FIRST: Room = { ...room('seuil', [
   '#..........#####',

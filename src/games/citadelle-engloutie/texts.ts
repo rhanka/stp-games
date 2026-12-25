@@ -24,7 +24,7 @@ const fr: Texts = {
     'La mer est l’horloge : elle se retire, puis revient. La jauge montre sa hauteur ; sors avant qu’elle reprenne la salle.',
   ],
   view: 'Vue', pace: 'Allure', paces: { calme: 'Calme', normal: 'Normale', vif: 'Vive' },
-  room: 'Salle', all: 'Toutes à la suite', rooms: { seuil: 'Le seuil', bassins: 'Les deux bassins', dalles: 'La ligne d’eau', puits: 'Le puits aux marées' },
+  room: 'Salle', all: 'Toutes à la suite', rooms: { seuil: 'Le seuil', bassins: 'Les deux bassins', dalles: 'La ligne d’eau', puits: 'Le puits aux marées', souffle: 'Le souffle' },
   ready: 'La mer se retire', lost: 'La partie gardée est illisible : on recommence', gone: 'La salle où tu étais n’existe plus : on recommence au seuil', bell: 'La cloche sonne', fell: 'Trop haut : plus de cinq mètres',
   coming: 'La salle arrive…', missing: 'La suite n’a pas pu venir : tu commences par le seuil', absent: ['La suite n’est pas arrivée : touche « Réessayer »', 'La suite n’est pas arrivée : réessaie avec Espace'], again: 'Réessayer',
   help: {
@@ -46,7 +46,7 @@ const en: Texts = {
     'The sea is the clock: it draws back, then returns. The gauge shows how high it is; get out before it takes the room back.',
   ],
   view: 'View', pace: 'Pace', paces: { calme: 'Calm', normal: 'Normal', vif: 'Lively' },
-  room: 'Room', all: 'All in a row', rooms: { seuil: 'The threshold', bassins: 'The two basins', dalles: 'The waterline', puits: 'The tide well' },
+  room: 'Room', all: 'All in a row', rooms: { seuil: 'The threshold', bassins: 'The two basins', dalles: 'The waterline', puits: 'The tide well', souffle: 'The breath' },
   ready: 'The sea draws back', lost: 'The kept round cannot be read: a new one starts', gone: 'The room where you were is no longer there: you start again at the threshold', bell: 'The bell rings', fell: 'Too high: more than five metres',
   coming: 'The room is on its way…', missing: 'The rest could not come: you begin with the threshold', absent: ['The rest has not come: touch “Try again”', 'The rest has not come: try again with Space'], again: 'Try again',
   help: {

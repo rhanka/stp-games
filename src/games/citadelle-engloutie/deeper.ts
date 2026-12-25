@@ -57,6 +57,32 @@ export const DEEPER: readonly Room[] = [
     '#.........T....#',
     '################',
   ]), lift: true },
+  // The first spray passes above even a jump. Cross the next between blows, then come back under one on bent knees.
+  // The last mouth looks across a running jump. The ebb uncovers it. Miss the jump and the step on the left leads back to the run.
+  { ...room('souffle', [
+    '################',
+    '#..............#',
+    '#..............#',
+    '#..............#',
+    '#A.............#',
+    '#############..#',
+    '#..............#',
+    '#..............#',
+    '#..............#',
+    '#..#############',
+    '#..............#',
+    '#...............',
+    '#..............Z',
+    '######....######',
+    '######....######',
+    '#######.T.######',
+    '################',
+  ]), jets: [
+    { mouth: 1.3, fan: 4.3, y: 15.2 },
+    { mouth: 11.5, fan: 8.5, y: 13 },
+    { mouth: 6, fan: 10, y: 9.45 },
+    { mouth: 10, fan: 6, y: 5.45 },
+  ] },
 ];
 /** For the tests: all of them, in the order of the way down. */
 export const ROOMS: readonly Room[] = [FIRST, ...DEEPER];

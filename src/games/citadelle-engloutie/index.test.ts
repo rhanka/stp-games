@@ -26,7 +26,7 @@ it('shows on the start page a room, a pace and a view, and nothing else', () => 
 });
 it('goes on at the door of the room where the round was left, at its own pace', () => {
   const game = open({ allure: 'vif' }, '1 dalles calme 5321 bassins');
-  expect([game.chapter!.value, game.saves!.value, game.status.value, game.written!.value]).toEqual([{ name: fr.rooms.dalles, count: '3/4' }, '1 dalles calme 5321 bassins', deeper.enter.dalles, false]);
+  expect([game.chapter!.value, game.saves!.value, game.status.value, game.written!.value]).toEqual([{ name: fr.rooms.dalles, count: '3/5' }, '1 dalles calme 5321 bassins', deeper.enter.dalles, false]);
   expect(open({}, 'nothing').status.value).toBe(fr.lost);
   const gone = open({}, '1 cave calme 1 -');
   expect([gone.status.value, gone.written!.value, gone.chapter!.value.name]).toEqual([fr.gone, false, fr.rooms.seuil]);
@@ -126,7 +126,7 @@ describe('while the file of the other rooms and of the flat view is on its way',
     expect([game.status.value, game.chapter!.value.name, game.saves!.value]).toEqual([fr.missing, fr.rooms.seuil, kept]);
     const other = start({}, kept);
     await asked[1].come();
-    expect([other.status.value, other.chapter!.value, other.saves!.value]).toEqual([deeper.enter.dalles, { name: fr.rooms.dalles, count: '3/4' }, kept]);
+    expect([other.status.value, other.chapter!.value, other.saves!.value]).toEqual([deeper.enter.dalles, { name: fr.rooms.dalles, count: '3/5' }, kept]);
   });
   it('plays the first room without it, waits at its way out, lets the player ask again, then goes on', async () => {
     const game = start({ allure: 'calme' });
@@ -159,7 +159,7 @@ describe('while the file of the other rooms and of the flat view is on its way',
     steps(game, 700);
     expect(fr.absent).toContain(game.status.value);
     await asked[3].come();
-    expect(game.chapter!.value).toEqual({ name: fr.rooms.bassins, count: '2/4' });
+    expect(game.chapter!.value).toEqual({ name: fr.rooms.bassins, count: '2/5' });
     // No time has passed for the round, which keeps the number of its steps; the sea begins with the room, whose rules are in the same file.
     expect(game.saves!.value).toBe(door);
     expect(game.status.value).toBe(fr.rooms.bassins);
