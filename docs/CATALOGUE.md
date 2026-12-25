@@ -26,6 +26,9 @@ painted pictures in `pictures/`): see [the design](design/GAME_THEME.md) and [it
 - Coming back from a game finds the page and each shelf where they were. A game opened from the search leads back to the search.
 - A game closed by the [time limits](TIME_LIMITS.md) or by the [educational mode](LEARNING_MODE.md) says so on its box, with the time when it
   opens again. Its page gives the reason, and other games to play.
+- On a phone held flat (560 px wide or more, 480 high or less, and 35 em wide or more: with a larger text, a screen too narrow for two columns keeps the page of an upright phone), the featured game has the left, 45 % of the width, with the ages and the first shelf at its right. It leaves the screen with the foot of that shelf, or scrolls with the page when a larger text makes it higher than the screen; the others take
+  the whole width. Under 288 px of height, with the bars of the browser, it keeps its name and "Jouer" only. The last game is smaller there, and still above the first shelf. Elsewhere it is above the shelves.
+  The browser tests check that every word of its top is whole with a text twice as large, at 568 x 320 and 740 x 360. Four times that size is not supported.
 - The featured game is the latest one that has a large picture (`theme/pictures/hero-<id>-light.webp` and `-dark`). When several came in the same version, it is the number
   of the week modulo their number: no server is asked. A closed one is left out. When all of them wait, an open game comes over the picture of its place.
 - The colour of a box is in the folder of the game, `look.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). A game that names none gets one of the house, always the same.
