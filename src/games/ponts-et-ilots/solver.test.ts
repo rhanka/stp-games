@@ -1,8 +1,12 @@
 import { expect, it } from 'vitest';
-import { levels } from './levels';
+import first from './levels';
+import doubles from './parts/doubles';
+import straits from './parts/straits';
+import bay from './parts/bay';
 import { cycle, empty, read, won } from './rules';
 import { solutions, solve } from './solver';
 
+const levels = [...first, ...doubles, ...straits, ...bay];
 it('distinguishes impossible, unique and ambiguous charts', () => {
   expect(solutions(read('12'))).toBe(0);
   expect(solutions(read('1111'))).toBe(0);

@@ -5,12 +5,16 @@ import { RecordingRenderer3D } from '../../gl3d/testing';
 import { solidEye } from '../../tiles/eye';
 import { upright, VIEW } from '../../tiles/layout';
 import { Hand, touch, tray } from './hand';
-import { levels } from './levels';
+import first from './levels';
+import doubles from './parts/doubles';
+import straits from './parts/straits';
+import bay from './parts/bay';
 import { read } from './rules';
 import { solve } from './solver';
 import { ink, light, red, tour } from './view';
 import { drawSea } from './view3d';
 
+const levels = [...first, ...doubles, ...straits, ...bay];
 it('reads every number at its projected centre and on either side', () => {
   expect(contrast(ink, light)).toBeGreaterThan(7);
   expect(contrast(red, light)).toBeGreaterThan(4.5);

@@ -16,7 +16,7 @@ export interface Picture {
   map: MapOfSea;
   values: Counts;
   hand: Hand;
-  hint?: { edge: number; why: number[] };
+  hint?: { edge: number; why: number[]; note: string };
   closed: number[];
   refused: number;
   time: number;
@@ -112,14 +112,16 @@ export function overlay(r: Renderer, s: Picture, { points, size }: Plan, least: 
     if (bad) cross(r, (p.x + q.x) / 2, (p.y + q.y) / 2, size * 0.15);
   }
   if (s.finish >= 0) {
-    const time = r.reducedMotion ? s.walk.length : Math.max(0, (s.finish - 0.3) / 0.21);
+    const time = r.reducedMotion ? s.walk.length : Math.max(0, Math.min(s.walk.length, (s.finish - 0.3) / 0.21));
     const index = Math.min(s.walk.length - 1, Math.floor(time));
     const { a, b, lane } = s.walk[index], p = points[a], q = points[b];
     const shift = offset(s.values[link(map, a, b)], lane) * size;
     const across = map.islands[a].y === map.islands[b].y;
     const u = time - index;
-    const x = p.x + (q.x - p.x) * u + (across ? 0 : shift);
-    const y = p.y + (q.y - p.y) * u + (across ? shift : 0);
+    // Step aside on landing so both the walker and the last number stay visible.
+    const landing = index === s.walk.length - 1 ? Math.max(0, 3 * u - 2) : 0;
+    const x = p.x + (q.x - p.x) * u + (across ? 0 : shift) * (1 - landing) - size * 0.29 * landing;
+    const y = p.y + (q.y - p.y) * u + (across ? shift : 0) * (1 - landing) + size * 0.31 * landing;
     const h = size * 0.09;
     const hop = Math.sin(time * Math.PI * 4);
     for (const k of [-1, 1]) r.circle(x + k * h * 0.45, y + h * k * hop * 0.4, h * 0.36, ink);
@@ -145,6 +147,8 @@ export function overlay(r: Renderer, s: Picture, { points, size }: Plan, least: 
     if (diff > 0) cross(r, px, py, m);
     if (diff === 0) {
       r.circle(px, py, m * 1.5, withAlpha(gold, 0.35));
+      r.rect(px - m * 0.9, py - m * 1.26, m * 1.8, m * 0.44, ink, roundOf(2));
+      r.rect(px - m * 0.82, py + m * 0.76, m * 1.64, m * 0.4, ink, roundOf(2));
       r.circle(px, py, m, gold);
       r.line(px - m * 0.6, py, px - m * 0.1, py + m * 0.48, m * 0.29, ink);
       r.line(px - m * 0.1, py + m * 0.48, px + m * 0.65, py - m * 0.45, m * 0.29, ink);

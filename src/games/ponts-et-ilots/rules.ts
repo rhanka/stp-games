@@ -47,7 +47,7 @@ export const link = (map: MapOfSea, a: number, b: number) =>
 export const empty = (map: MapOfSea) => map.edges.map(() => 0);
 export const total = (island: Island, values: Counts) => island.edges.reduce((sum, e) => sum + values[e], 0);
 
-export function cycle(map: MapOfSea, values: Counts, a: number, b: number) {
+export function cycle(map: MapOfSea, values: Counts, a: number, b: number): number[] | 'blocked' | 'crossing' {
   const e = link(map, a, b);
   if (e < 0) return 'blocked';
   if (map.edges[e].crosses.some(j => values[j])) return 'crossing';
