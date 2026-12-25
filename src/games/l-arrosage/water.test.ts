@@ -25,3 +25,22 @@ it('accumulates all three turns even before a frame is drawn', () => {
     expect(w.angle[1]).toBeGreaterThan(last);
   }
 });
+
+it('restores inlets and starts a fresh wave after a quick cut and reconnection', () => {
+  const w = new Water('4x1:Oiio:1113:0,0');
+  expect(w.inlet).toEqual([0, 8, 8, 8]);
+  w.connect(w.puzzle.solution);
+  expect(w.inlet).toEqual([0, 8, 8, 8]);
+  const flip = () => w.connect(turn(w.puzzle, [...w.values], 1, -1)!, 1, -1);
+  flip();
+  expect(w.inlet).toEqual([0, 0, 0, 0]);
+  expect(w.angle[1]).toBeCloseTo(quarter);
+  flip();
+  const sounds: number[] = [];
+  w.advance(span * 0.6, false, (at) => sounds.push(at));
+  flip();
+  flip();
+  w.advance(1, false, (at) => sounds.push(at));
+  expect(w.inlet).toEqual([0, 8, 8, 8]);
+  expect(sounds).toEqual([1, 1, 2, 3]);
+});

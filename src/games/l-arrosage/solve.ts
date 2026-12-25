@@ -1,3 +1,4 @@
+import { isOne } from '../../grids/logic.ts';
 import { neighbour, opposite, rotate, sides } from '../../lines/flow.ts';
 import { type Garden, period, won } from './rules.ts';
 
@@ -7,7 +8,6 @@ export interface Deduction { at: number; why: number[]; reason: Reason; choices:
 
 const domains = (g: Garden) => g.initial.map((m, i) =>
   Array.from({ length: g.fixed[i] ? 1 : period(m) }, (_, k) => rotate(m, k)));
-const cap = (mask: number) => mask && !(mask & (mask - 1));
 
 /** Each side must have the same answer on both squares, including a closed side. */
 function local(g: Garden, d: Domains, pairs: boolean): Deduction | null {
@@ -15,14 +15,14 @@ function local(g: Garden, d: Domains, pairs: boolean): Deduction | null {
     if (!g.initial[at]) continue;
     for (const s of sides) {
       const to = neighbour(g.columns, d.length, at, s);
-      const edge = !g.initial[to];
+      const edge = to < 0 || !g.initial[to];
       const other = edge ? [0] : d[to];
       const choices = d[at].filter((m) => other.some((n) => !!(m & s) === !!(n & opposite(s))));
       if (choices.length < d[at].length) return {
         at, choices, why: to < 0 ? [] : [to],
         reason: edge ? 'edge' : choices[0] & s ? 'join' : 'closed',
       };
-      if (pairs && cap(g.initial[at]) && cap(g.initial[to]) && !g.fixed[to] && !g.fixed[at]) {
+      if (pairs && !edge && isOne(g.initial[at]) && isOne(g.initial[to]) && !g.fixed[to] && !g.fixed[at]) {
         const rest = choices.filter((m) => !(m & s));
         if (rest.length !== choices.length) return { at, choices: rest, why: [to], reason: 'pair' };
       }
@@ -91,7 +91,7 @@ export function count(g: Garden): number {
       if (found >= 2) return;
       if (sides.some((s) => {
         const to = neighbour(g.columns, d.length, at, s);
-        return to < at && !!(m & s) !== !!(ports[to] & opposite(s));
+        return to < at && !!(m & s) !== (to >= 0 && !!(ports[to] & opposite(s)));
       })) continue;
       ports[at] = m;
       visit(at + 1);

@@ -1,7 +1,7 @@
 import type { Sheet } from '../../grids/game';
 import { boardOf } from '../../grids/layout';
-import type { Hint } from '../../grids/logic';
-import { flow, neighbour, opposite, sides } from '../../lines/flow';
+import { type Hint, isOne } from '../../grids/logic';
+import { flow, neighbour } from '../../lines/flow';
 import { type Garden, read } from './rules';
 import { solve } from './solve';
 
@@ -9,7 +9,7 @@ export type Patch = Garden & NonNullable<ReturnType<typeof solve>>;
 export const boardFor = (g: Garden) => boardOf(g.columns, g.rows, 0.09, 0.09);
 export const quarter = Math.PI / 2;
 export const span = 0.18;
-export const flower = (mask: number) => mask !== 0 && !(mask & (mask - 1));
+export const flower = isOne;
 
 /** Angles still to travel are signed and never wrapped. The ports are already in their final position. */
 export class Water implements Sheet<Patch> {
@@ -45,7 +45,7 @@ export class Water implements Sheet<Patch> {
     this.angle = garden.initial.map(() => 0);
     this.inlet = this.angle.slice();
     this.since = new Float32Array(this.values.length).fill(10);
-    this.network = flow(garden.columns, garden.initial, garden.source);
+    this.network = flow(garden.columns, garden.initial, garden.source, this.inlet);
   }
 
   /** Keep the front of a wave already on its way. A cut dries the whole branch immediately. */
@@ -55,15 +55,10 @@ export class Water implements Sheet<Patch> {
     if (at >= 0) this.angle[at] -= direction * quarter;
     const { columns, source } = this.puzzle;
     const old = this.network;
-    const next = this.network = flow(columns, ports, source);
+    const next = this.network = flow(columns, ports, source, this.inlet);
     for (const i of next.order) {
       if (i === source || at < 0) continue;
-      const side = sides.find((s) => {
-        const to = neighbour(columns, ports.length, i, s);
-        return (ports[i] & s) && (ports[to] & opposite(s)) && next.distance[to] === next.distance[i] - 1;
-      })!;
-      this.inlet[i] = side;
-      const parent = neighbour(columns, ports.length, i, side);
+      const parent = neighbour(columns, ports.length, i, this.inlet[i]);
       if (old.distance[i] < 0 || this.since[i] < 0) this.since[i] = Math.min(0, this.since[parent] - span);
     }
   }
@@ -87,10 +82,14 @@ export class Water implements Sheet<Patch> {
     return `${full}/${this.buds.length}`;
   }
 
+  fill(i: number, calm: boolean) {
+    return this.network.distance[i] < 0 ? 0 : calm ? 1 : Math.min(1, Math.max(0, this.since[i] / span));
+  }
+
   pose(i: number, calm: boolean) {
     const age = calm ? 10 : this.since[i];
     const wet = this.network.distance[i] >= 0;
-    const fill = wet ? Math.min(1, Math.max(0, age / span)) : 0;
+    const fill = this.fill(i, calm);
     const open = wet ? Math.min(1, Math.max(0, (age - span / 2) * 4)) : 0;
     const wobble = this.knock === i ? Math.sin(this.shake * 55) * this.shake * 0.25 : 0;
     return { fill, open, angle: calm ? 0 : this.angle[i] + wobble, time: calm ? 0 : this.time };
