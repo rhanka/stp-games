@@ -1,53 +1,18 @@
 /** The world on the whole screen of a phone: the lively pace with the big pixels. Both angles of the camera are held here, whichever one `SLANT` chooses. */
 import { describe, expect, it } from 'vitest';
-import type { GameInstance } from '../../core/contract';
-import { createRandom } from '../../core/random';
 import { createRecordingRenderer } from '../../core/testing';
 import { project } from '../../gl3d/picking';
-import { createRecordingRenderer3D, type RecordedShape, type RecordingRenderer3D } from '../../gl3d/testing';
-import type { Area, MutableVec3 } from '../../gl3d/types';
+import type { RecordingRenderer3D } from '../../gl3d/testing';
+import type { MutableVec3 } from '../../gl3d/types';
 import type { Level } from '../../gl3d/quality';
 import { placeWide } from '../../shell/placeBoard';
-import { chapterAt, isAbout } from './chapters';
-import { FIELD_HEIGHT, type Layout, layoutFor, UPRIGHT, VIEW } from './layout';
-import { COLUMNS, createWorld, type Direction, ensureRows, type Lane, type Meadow, requestHop, stepWorld } from './rules';
-import { createStage, HEIGHTS, LAMP } from './stage';
-import { module } from './testing';
-import { fr } from './texts';
-import { isThick, isWalled, OFF } from './traps';
-import { createView3D, CROWDED } from './view3d';
+import { FIELD_HEIGHT, layoutFor, UPRIGHT, VIEW } from './layout';
+import { COLUMNS, type Direction, ensureRows, type Lane, requestHop, stepWorld } from './rules';
+import { EVERYTHING, isOpen, module, nameOf, open, PHONES, WIDE } from './testing';
+import { isThick, OFF } from './traps';
 import { WORLDS } from './worlds';
 
-/** A phone of 412 x 915 and one of 360 x 640, in the units of the box: the canvas, and what the page leaves free. */
-const PHONES = [
-  { left: -11, right: 371, top: -208, bottom: 641, free: { x: 0, y: -76, width: 360, height: 706 } },
-  { left: -12, right: 372, top: -133, bottom: 549, free: { x: 0, y: 0, width: 360, height: 540 } },
-] as const;
-
 const LEVELS: readonly Level[] = ['high', 'medium', 'low', 'plain'];
-
-function open(slant: number, data: (typeof WORLDS)[number], seed: number, row: number, column?: number, layout: Layout = UPRIGHT) {
-  const world = createWorld(createRandom(seed), 'vif', data.course);
-  ensureRows(world, row + 30);
-  const stage = createStage(world, () => 'herisson', () => 'bulles');
-  const view = createView3D(world, { data, look: 'pixels', hero: 'herisson', hat: 'toque', trail: () => 'bulles', stage, texts: fr, record: 0, slant });
-  world.hog.row = row;
-  world.hog.x = column ?? (world.rows[row].kind === 'meadow' ? (world.rows[row] as Meadow).trail : 4);
-  world.time = row * 1.7;
-  if (layout.wide) view.fit(layout);
-  for (let i = 0; i < 60; i++) view.follow(0.1);
-  const draw = (free: Area, level: Level = 'high') => {
-    const r3 = createRecordingRenderer3D({ width: layout.width, height: layout.height, level });
-    Object.assign(r3, { free });
-    return r3.record({ render3d: view.draw } as unknown as GameInstance);
-  };
-  return { world, view, stage, draw };
-}
-
-/** As if the screen were ten times larger: nothing is left out. */
-const EVERYTHING: Area = { x: -1800, y: -3000, width: 3960, height: 7000 };
-const WIDE = layoutFor(placeWide({ width: 616, height: 336 }, module.meta.wide!.height).shape);
-const nameOf = ({ shape, position, size, scale, color }: RecordedShape) => [shape, ...[...position, ...size, ...scale, ...color].map((value) => value.toFixed(3))].join(' ');
 
 /** The shapes of `all` that are on the screen of the phone, but not in `some`. */
 function missing(some: RecordingRenderer3D, all: RecordingRenderer3D, phone: (typeof PHONES)[number]): string[] {
@@ -59,7 +24,7 @@ function missing(some: RecordingRenderer3D, all: RecordingRenderer3D, phone: (ty
     drawn.set(nameOf(shape), count - 1);
     if (count > 0) return false;
     // What lies flat on the ground is a sheet without any height, stretched by its group.
-    const flat = shape.shape === 'mesh';
+    const flat = shape.shape === 'mesh' && !isOpen(shape);
     const { position: [x, y, z] } = shape;
     const [width, height, depth] = shape.size.map((side, axis) => (flat ? (axis === 1 ? 0 : side * shape.scale[axis]) : side));
     let [from, to, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
@@ -318,81 +283,5 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
       expect(along ? dy < 0 : dx < 0, way).toBe(way === 'up' || way === 'left');
     }
     expect(view.columnAt(from[0])).toBeCloseTo(3, 0);
-  });
-});
-
-describe('the lively pace on the whole screen of a slow phone', () => {
-  const LIMIT = 26_000;
-  /** A place that is as full as this in one picture is looked at for twelve seconds, however many there are. */
-  const NEARLY = 22_000;
-  const EACH = WORLDS.map((data) => [data.id, data] as const);
-  /** What moves comes in and goes out: after one picture of every place, where the hero stands still, the heaviest ones are looked at for twelve seconds, all their instants. */
-  const sweep = (slant: number, data: (typeof WORLDS)[number], { seeds, watched, veiled = false }: { seeds: number; watched: number; veiled?: boolean }) => {
-    const places: { triangles: number; name: string; watch: () => number[] }[] = [];
-    for (let seed = 1; seed <= seeds; seed++) {
-      const { world, view, stage, draw } = open(slant, data, seed, 5);
-      ensureRows(world, 240);
-      const look = (row: number) => {
-        world.hog.row = row;
-        world.hog.x = world.rows[row].kind === 'meadow' ? (world.rows[row] as Meadow).trail : 4;
-        world.time = row * 1.7;
-        for (let i = 0; i < 40; i++) {
-          if (veiled) stage.update(0.1);
-          view.follow(0.1);
-        }
-        if (veiled) expect(stage.veil).toBeGreaterThan(LAMP.veil);
-        return draw(PHONES[0].free, 'low').stats().triangles;
-      };
-      for (let row = 5; row < 200; row += 3) {
-        if (veiled && !isAbout(world.outline.chapters[chapterAt(world.outline, row)], 'veil')) continue;
-        places.push({
-          triangles: look(row),
-          name: `draw ${seed}, row ${row}`,
-          watch: () => {
-            look(row);
-            return Array.from({ length: 24 }, (_, step) => {
-              world.time = row * 1.7 + step / 2;
-              return draw(PHONES[0].free, 'low').stats().triangles;
-            });
-          },
-        });
-      }
-    }
-    expect(places.length).toBeGreaterThan(watched);
-    places.sort((a, b) => b.triangles - a.triangles);
-    const heavy = places.filter(({ triangles }) => triangles >= LIMIT).map(({ name, triangles }) => `${name}: ${triangles}`);
-    for (const { name, watch } of places.filter(({ triangles }, i) => i < watched || triangles > NEARLY)) watch().forEach((triangles, step) => { if (triangles >= LIMIT) heavy.push(`${name}, ${step / 2} s: ${triangles}`); });
-    expect(heavy).toEqual([]);
-  };
-
-  it.each(EACH)('is light at every place of forty draws: %s', { timeout: 90_000 }, (_, data) => sweep(0, data, { seeds: 40, watched: 60 }));
-  it.each(EACH)('is light too from the other angle of the camera: %s', { timeout: 60_000 }, (_, data) => sweep(17, data, { seeds: 10, watched: 20 }));
-  it.each(EACH)('is light in the veil, where everything that comes has its lamp: %s', { timeout: 60_000 }, (_, data) => sweep(0, data, { seeds: 20, watched: 20, veiled: true }));
-
-  // In the river of the fish, the logs are those of every river, and get simpler like them: the fish leaps above.
-  it.each(EACH)('draws the obstacles of a crowded row as on a good device: %s', { timeout: 60_000 }, (_, data) => {
-    let seen = 0;
-    for (let seed = 1; seed <= 12; seed++) {
-      const [low, high] = ['low', 'high'].map((level) => ({ ...open(0, data, seed, 5), level: level as Level }));
-      for (const { world } of [low, high]) ensureRows(world, 240);
-      low.world.rows.forEach((row, index) => {
-        if (index < 5 || index > 200 || row.kind === 'meadow' || !row.trap) return;
-        const { trap } = row;
-        // Between the hedges, which get simpler: only what stands in the way through.
-        const isHedge = (x: number) => (trap.kind === 'gates' || isWalled(trap)) && !trap.cells.some(({ column }) => Math.abs(x - column) < 0.5);
-        const [plain, whole] = [low, high].map(({ world, view, draw, level }) => {
-          world.hog.row = index - 1;
-          world.hog.x = 4;
-          for (let i = 0; i < 40; i++) view.follow(0.1);
-          return draw(EVERYTHING, level).shapes('box')
-            .filter(({ position: [x, y, z] }) => Math.abs(z + index) < 0.45 && x > -0.5 && x < COLUMNS - 0.5 && !isHedge(x) && y > (trap.kind === 'leaps' ? 0.45 : HEIGHTS[row.kind] + 0.06)).map(nameOf).sort();
-        });
-        // The carts are simpler there, but not what one has to read.
-        if (low.view.weigh(index, 0) <= CROWDED || row.items.some(({ cargo }) => cargo)) return;
-        seen++;
-        expect(plain, `draw ${seed}, row ${index}, ${trap.kind}`).toEqual(whole);
-      });
-    }
-    if (data.wall) expect(seen).toBeGreaterThan(0);
   });
 });
