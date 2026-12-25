@@ -66,7 +66,7 @@ const DISTANT = 3.5;
 const LOAD = 33_000;
 
 /** Triangles of the things of one row, above which a slow device draws them plain on a full screen. */
-export const CROWDED = 700;
+export const CROWDED = 620;
 
 const BOTTOM = -0.6;
 /** Milestones stand beside the first column, above the carts, and lean back to face the camera. */

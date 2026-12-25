@@ -377,7 +377,7 @@ describe('the lively pace on the whole screen of a slow phone', () => {
         if (index < 5 || index > 200 || row.kind === 'meadow' || !row.trap) return;
         const { trap } = row;
         // Between the hedges, which get simpler: only what stands in the way through.
-        const isHedge = (x: number) => (isWalled(trap) || trap.kind === 'gates') && !trap.cells.some(({ column }) => Math.abs(x - column) < 0.5);
+        const isHedge = (x: number) => (trap.kind === 'gates' || isWalled(trap)) && !trap.cells.some(({ column }) => Math.abs(x - column) < 0.5);
         const [plain, whole] = [low, high].map(({ world, view, draw, level }) => {
           world.hog.row = index - 1;
           world.hog.x = 4;
