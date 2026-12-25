@@ -359,7 +359,7 @@ function door(w: Pen, [x, y, z]: Vec3, next: Vec3) {
   }, Math.atan2(next[0] - x, next[2] - z), Math.PI / 2);
 }
 
-/** The ramp to the hatch: plates of steel, brass rails, small lights. */
+/** The ramp to the hatch: treads of steel with the sea between them, brass rails, small lights. The ball that passes under it is seen through. */
 function ramp(w: Pen, path: Vec3[]) {
   const half = 0.55;
   for (let i = 0; i + 1 < path.length; i++) {
@@ -367,7 +367,7 @@ function ramp(w: Pen, path: Vec3[]) {
     const [dx, dy, dz] = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
     const flat = Math.hypot(dx, dz);
     w.use('steel', dim(hex('86b0bb'), i % 2 ? 0.5 : 0.8), i);
-    w.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, () => w.box(0, -0.045, 0, half * 2 + (i < 3 ? 0.34 - i * 0.12 : 0), 0.08, Math.hypot(flat, dy) * 0.94, 0), Math.atan2(dx, dz), -Math.atan2(dy, flat));
+    w.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, () => w.box(0, -0.045, 0, half * 2 + (i < 3 ? 0.34 - i * 0.12 : 0), 0.08, Math.hypot(flat, dy) * 0.5, 0), Math.atan2(dx, dz), -Math.atan2(dy, flat));
   }
   for (const s of [-1, 1]) {
     const edge = path.map((place, i): Vec3 => {

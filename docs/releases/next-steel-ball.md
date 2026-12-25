@@ -1,0 +1,3 @@
+What changes: Flipper des histoires: the ball is of polished steel. It mirrors the bright far side of the room and the dark near side, with a sharp horizon between them, and the colour of the floor at its foot. Except at the simplest drawing quality, it gets darker under a ramp. On the Twenty Thousand Leagues table, the ramp to the ship has treads with gaps, so that you still see the ball that goes under it.
+To see in the browser: play any table in 3D and follow the ball: its small white light slides as it rolls, it darkens beside a ramp, and the bridge hides it for good; then the Twenty Thousand Leagues table, when the ball goes under the ramp on the right.
+Saved data: nothing changes.
