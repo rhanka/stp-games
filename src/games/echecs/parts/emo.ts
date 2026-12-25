@@ -12,7 +12,7 @@ import type { Skin } from '../view3d';
 
 type Role = 'king' | 'queen' | 'bishop' | 'knight' | 'rook' | 'pawn';
 const ROLES: Record<Kind, Role> = { [PAWN]: 'pawn', [KNIGHT]: 'knight', [BISHOP]: 'bishop', [ROOK]: 'rook', [QUEEN]: 'queen', [KING]: 'king' };
-const theme = data as unknown as ThemeData & { camps: readonly (CampData & Record<Role, FigureData> & { token: { path: string; color: string; line: string } })[]; things: readonly Part[]; line: readonly [phone: number, wide: number] };
+const theme = data as unknown as ThemeData & { camps: readonly (CampData & Record<Role, FigureData> & { token: { path: string; color: string; line: string } })[]; things: readonly Part[]; marks: Record<'last' | 'signal' | 'edge', string>; line: readonly [phone: number, wide: number] };
 const paints = paintsOf(theme.palette);
 const campPaints = theme.camps.map(({ palette }) => paintsOf(palette));
 const light = lightOf(theme);
@@ -71,6 +71,7 @@ const emo: Skin = {
     return solid;
   },
   squares: [paints.squareLight.color, paints.squareDark.color],
+  marks: { last: paints[theme.marks.last].color, signal: paints[theme.marks.signal].color, edge: paints[theme.marks.edge].color },
   border: paints.frame.color,
   material: 'stone',
   under(r3, look, pieces, moving, pose) {
@@ -78,10 +79,11 @@ const emo: Skin = {
     r3.material(paints.ground.matter);
     r3.box(0, GROUND - 0.012, -9, 70, 0.04, 50, paints.ground.color);
     r3.pop();
-    // The shadows of models are drawn again only when asked: at each picture of a move, then once when all is at rest.
+    // The shadows of models are drawn again only when asked: once, when all is at rest. What moves has its soft shadow.
     let now = Math.round(100 * pose);
     for (const { square, piece } of pieces) now = (Math.imul(now, 31) + square * 13 + piece) | 0;
-    if (moving || now !== shown.get(look)) look.shadows = (look.shadows ?? 0) + 1;
+    if (moving || now === shown.get(look)) return;
+    look.shadows = (look.shadows ?? 0) + 1;
     shown.set(look, now);
   },
   toneOf: (color, square) => toneOf({ color, material: 'stone', vary: 0.07 }, square),
@@ -102,7 +104,7 @@ const emo: Skin = {
       mood: { ...mood, ...light.mood },
       backdrop: undefined,
       shadows: 0,
-      lamp: lamp && { ...lamp, color: [0.9, 0.45, 0.2], at: [2.2, 1.2, -6.3] },
+      lamp: lamp && light.lamp,
       stage: stage && isWide(free) ? { min: [-8.6, stage.min[1], stage.min[2]], max: [8.6, stage.max[1], stage.max[2]] } : stage,
     } : look;
   },

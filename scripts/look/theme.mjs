@@ -6,10 +6,14 @@ import { project } from '../../src/gl3d/picking';
 import { widen } from '../../src/gl3d/renderer';
 import { INSTANCE_FLOATS, Scene, trianglesOf } from '../../src/gl3d/scene';
 import { drawFigure, lightOf, paintsOf } from '../../src/gl3d/theme';
+import object from './chess.object.json';
 import { paintScene } from './scene.mjs';
 
 export const KINDS = ['king', 'queen', 'bishop', 'knight', 'rook', 'pawn'];
-const [WIDTH, HEIGHT] = [360, 640];
+const { contrast, silhouettes } = object.constraints;
+const [WIDTH, HEIGHT] = contrast.at;
+/** Pixels of the screen, and not of the page. */
+const screenOf = ({ at, devicePixels }) => at.map((side) => side * devicePixels);
 const placeOf = (W, H) => ({ unit: W / WIDTH, left: (16 * W) / WIDTH, top: (H - (VIEW.height * W) / WIDTH) / 2 });
 const cameraOf = (high) => {
   const flat = { scale: SQUARE, x: BOARD / 2, y: BOARD_TOP + BOARD / 2 };
@@ -91,11 +95,11 @@ export const trianglesOfRound = (theme) => trianglesIn(board(theme, 1, 1, ['rook
 const linear = (given) => { const v = Math.min(1, Math.max(0, given)); return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 /**
  * Contrast (WCAG) of a figure with what is just outside, at each point of its outline. `plain`: of the 3 pixels inside, all together. `point`: at each point, the better of
- * the line around the figure and of the body behind this line. Medians, with the share of the points above 1.3.
+ * the line around the figure and of the body behind this line. `alone`: of the line only. Medians, with the share of the points above 1.3.
  */
 function outline(out, on, W, H) {
   const lum = (i) => 0.2126 * linear(out[i * 3]) + 0.7152 * linear(out[i * 3 + 1]) + 0.0722 * linear(out[i * 3 + 2]);
-  const R = 5, deep = new Uint8Array(W * H), all = [], points = [];
+  const R = 5, deep = new Uint8Array(W * H), all = [], points = [], lines = [];
   let [light, count] = [0, 0];
   for (let r = 1; r <= R; r++) for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
     const i = y * W + x;
@@ -117,15 +121,16 @@ function outline(out, on, W, H) {
     }
     const [outside, inside, line, body] = sum.map((value, k) => value / n[k]);
     all.push(against(inside, outside));
+    lines.push(against(line, outside));
     points.push(Math.max(against(line, outside), n[3] ? against(body, outside) : 0));
   }
   const read = (list) => ({ median: list.sort((a, b) => a - b)[list.length >> 1], share: list.filter((ratio) => ratio >= 1.3).length / list.length });
-  return { plain: read(all), point: read(points), light: light / count };
+  return { plain: read(all), point: read(points), alone: read(lines), light: light / count };
 }
 
 /** Every role of each camp, on a light and on a dark square. */
 export function contrasts(theme) {
-  const [W, H] = [2 * WIDTH, 2 * HEIGHT];
+  const [W, H] = screenOf(contrast);
   return [0, 1].flatMap((camp) => {
     const figures = KINDS.flatMap((role, i) => [[camp, role, i + 1, (i + 1) % 2 ? 2 : 1], [camp, role, i + 1, (i + 1) % 2 ? 5 : 6]]);
     const picture = board(theme, W, H, figures);
@@ -135,7 +140,7 @@ export function contrasts(theme) {
 
 /** What two outlines of a camp share, foot on foot: 1 is the same shape. */
 export function overlaps(theme, camp, high) {
-  const [W, H] = [1440, 1760], masks = KINDS.map((role) => mask(board(theme, W, H, [[camp, role, 3, camp ? 0 : 7]], { bare: true, high })));
+  const [W, H] = screenOf(silhouettes), masks = KINDS.map((role) => mask(board(theme, W, H, [[camp, role, 3, camp ? 0 : 7]], { bare: true, high })));
   return KINDS.flatMap((one, i) => KINDS.slice(i + 1).map((other, j) => {
     let [both, any] = [0, 0];
     for (let n = 0; n < W * H; n++) {

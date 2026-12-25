@@ -3,31 +3,38 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import object from './chess.object.json';
+import { faultsOf } from './form.mjs';
 import * as measure from './theme.mjs';
 
 const { triangles, contrast, silhouettes, weight } = object.constraints;
 const { KINDS } = measure;
-const inParts = (parts: any[]): string[] => parts.map((part) => part[1]);
-const namesIn = (value: any): string[] => (value && typeof value === 'object' ? ('name' in value ? [value.name] : Object.values(value).flatMap(namesIn)) : []);
-/** Colours of a light that are numbers and not a name of the palette. */
-const numbersIn = (value: any, key = ''): string[] => {
-  if (!value || typeof value !== 'object') return [];
-  return /color|sky|bounce|top|middle|bottom/.test(key) && Array.isArray(value) ? [key] : Object.entries(value).flatMap(([name, inner]) => numbersIn(inner, name));
-};
+/** One fault in the file each time: the way to the key, what is put there, and the key that has to be named. */
+const FAULTS: [name: string, spoil: (theme: any) => void, key: string][] = [
+  ['a colour by its name', (theme) => { theme.palette.wax.color = 'red'; }, 'palette.wax.color'],
+  ['a short colour', (theme) => { theme.camps[1].palette.coat.color = '#fff'; }, 'camps[1].palette.coat.color'],
+  ['a matter that does not exist', (theme) => { theme.palette.wax.matter = 'gold'; }, 'palette.wax.matter'],
+  ['a shape that does not exist', (theme) => { theme.camps[0].king.parts[2][0] = 'torus'; }, 'camps[0].king.parts[2]'],
+  ['numbers that are missing', (theme) => { theme.camps[0].queen.parts[0].pop(); theme.camps[0].queen.parts[0].splice(3); }, 'camps[0].queen.parts[0]'],
+  ['a colour in the light as numbers', (theme) => { theme.light.lamp.color = [0.9, 0.45, 0.2]; }, 'light.lamp.color'],
+  ['a third camp', (theme) => { theme.camps.push(theme.camps[0]); }, 'camps'],
+  ['a figure that is missing', (theme) => { delete theme.camps[1].rook; }, 'camps[1].rook'],
+  ['a key that nothing reads', (theme) => { theme.camps[0].soft = true; }, 'camps[0].soft'],
+  ['a colour that nothing draws', (theme) => { theme.palette.moon = { color: '#ffffff' }; }, 'palette.moon'],
+];
 
 describe.each(['emo'])('the theme %s of the chess', (name) => {
   const text = readFileSync(new URL(`../../src/games/echecs/themes/${name}.json`, import.meta.url), 'utf8');
   const theme = JSON.parse(text);
 
-  it('is data that names its colours, for the roles of the object', () => {
-    expect(numbersIn(theme.light)).toEqual([]);
-    for (const color of [...object.colors, ...inParts(theme.things), ...namesIn(theme.light)]) expect(theme.palette, color).toHaveProperty(color);
-    expect(theme.camps).toHaveLength(object.camps);
-    for (const camp of theme.camps) {
-      for (const role of Object.keys(object.roles)) for (const color of inParts([...camp.base, ...camp[role].parts])) expect(camp.palette, `${role} ${color}`).toHaveProperty(color);
-      for (const color of [camp.rim.color, camp.token.color, camp.token.line]) expect(camp.palette).toHaveProperty(color);
-    }
+  it('has the form that the page trusts', () => {
+    expect(faultsOf(theme, object)).toEqual([]);
     expect(gzipSync(text).length).toBeLessThan(weight.gzip);
+  });
+
+  it.each(FAULTS)('is refused with %s', (_, spoil, key) => {
+    const spoiled = JSON.parse(text);
+    spoil(spoiled);
+    expect(faultsOf(spoiled, object).map((fault) => fault.split(': ')[0])).toContain(key);
   });
 
   it('stays light', () => {
@@ -39,8 +46,8 @@ describe.each(['emo'])('the theme %s of the chess', (name) => {
     // Else a line does not count.
     expect(theme.line[0] * measure.farSquare()).toBeGreaterThanOrEqual(contrast.rimCssPixels);
     const all: any[] = measure.contrasts(theme);
-    const tell = ({ camp, role, square, plain, point }: any) => `${theme.camps[camp].name}, ${role} on ${square}: ${point.median.toFixed(2)} at each point, ${plain.median.toFixed(2)} all together`;
-    // The second number is a signal only: it mixes the line with the body.
+    const tell = ({ camp, role, square, plain, point, alone }: any) => `${theme.camps[camp].name}, ${role} on ${square}: ${point.median.toFixed(2)} at each point, ${alone.median.toFixed(2)} for the line alone, ${plain.median.toFixed(2)} all together`;
+    // The first number has to reach the floor. The two others are signals: the line without the body, then both mixed.
     if (process.env.TELL) console.log(all.map(tell).join('\n'));
     expect(all.filter(({ point }) => point.median < contrast.outlineMedian || point.share < contrast['outlineShareAbove1.3']).map(tell)).toEqual([]);
     const [one, other] = [0, 1].map((camp) => all.filter((figure) => figure.camp === camp).reduce((sum, { light }) => sum + light / KINDS.length / 2, 0.05));
