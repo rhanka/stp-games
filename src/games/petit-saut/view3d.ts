@@ -430,12 +430,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     else r3.shadow(x + dx * 0.4, y + 0.004, z + dz * 0.4, width * 1.14 + dx * 0.8, depth * 1.14 + dz * 0.8);
   };
 
-  /** Something flat on the ground. A slow device draws its upper face alone, with two triangles: nobody ever sees the five others. */
+  /** Something flat on the ground: its upper face alone, two triangles, for nobody ever sees the five others. */
   const lay = (r3: Renderer3D, x: number, y: number, z: number, width: number, height: number, depth: number, color: Color) => {
-    if (!isSpare(Math.round(-z))) {
-      r3.box(x, y, z, width, height, depth, color);
-      return;
-    }
     r3.push();
     r3.translate(x, y + height / 2, z);
     r3.scale(width, 1, depth);
