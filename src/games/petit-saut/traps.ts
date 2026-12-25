@@ -26,9 +26,11 @@ import type { Lane, Pace } from './rules';
  * - `cracks`: a river under blocks of ice. A thin one cracks at the first step, and is gone for good after `hot` seconds; the thick ones, `cells`, always carry.
  * - `parades`: a long paper animal, two or three rows deep, that crosses with its arches: one walks along under one of them, or waits until it has gone by.
  *   `at`: when its head comes in.
+ * - `naps`: a huge beast asleep over one side of three rows. Its lids tremble, then its eyes open: whoever moves on its rows is then blown back by one row, and
+ *   nothing worse. `cells`: the columns under it, `hot`: how long it looks, `turned`: when it has run away from a giant.
  * - `jets`: holes that boil, then spout. `leaps`: a fish over four columns of a river. `bridges`: two drawbridges, one up when the other is down.
  */
-export type TrapKind = 'gates' | 'pads' | 'stiles' | 'rollers' | 'slants' | 'gusts' | 'cracks' | 'waves' | 'cranes' | 'crates' | 'jets' | 'leaps' | 'bridges' | 'parades' | 'shades' | 'tumbles' | 'mirrors' | 'gutters' | 'signs' | 'sheets' | 'cogs' | 'pendulums' | 'cuckoos';
+export type TrapKind = 'gates' | 'pads' | 'stiles' | 'rollers' | 'slants' | 'gusts' | 'cracks' | 'waves' | 'cranes' | 'crates' | 'jets' | 'leaps' | 'naps' | 'bridges' | 'parades' | 'shades' | 'tumbles' | 'mirrors' | 'gutters' | 'signs' | 'sheets' | 'cogs' | 'pendulums' | 'cuckoos';
 
 export interface TrapCell {
   /** -1 for the whole row. */
@@ -37,7 +39,7 @@ export interface TrapCell {
   readonly at: number;
   /** The bar of a turnstile is across the way, or a crate is still on the quay. */
   readonly across?: boolean;
-  /** Time of the world when it turned for the last time, or was pushed. */
+  /** Time of the world when it turned for the last time, was pushed, or ran away. */
   readonly turned?: number;
 }
 
@@ -46,9 +48,9 @@ export interface Trap extends Rhythm {
   readonly cells: readonly TrapCell[];
   /** It ends the round where it acts. */
   readonly strikes: boolean;
-  /** To the right or to the left: where a gust pushes, where a fish leaps, where a ball drifts. 0 for a ball that rolls straight down. */
+  /** To the right or to the left: where a gust pushes, where a fish leaps, where a sleeper looks, where a ball drifts. 0 for a ball that rolls straight down. */
   readonly way: 1 | -1 | 0;
-  /** The highest row of a slope, where the balls wait before they roll, of a paper animal, which has the ribbon of its arches there, or of a quay: its water. */
+  /** The highest row of a slope, where the balls wait before they roll, of a paper animal, which has the ribbon of its arches there, of a quay: its water, or of a sleeper: its tail. */
   readonly top: boolean;
 }
 
@@ -73,8 +75,8 @@ export interface TrapInit {
 
 /** Rows with a wall that has passages, and what is between them. */
 export const isWalled = (trap: Trap | undefined): trap is Trap => trap?.kind === 'shades' || trap?.kind === 'gutters' || trap?.kind === 'stiles';
-/** A giant has left nothing of its hedge. */
-export const isFlat = (trap: Trap): boolean => isWalled(trap) && trap.cells.length === 0;
+/** A giant has left nothing of its hedge, or has made the sleeper run away. */
+export const isFlat = (trap: Trap): boolean => (isWalled(trap) && trap.cells.length === 0) || (trap.kind === 'naps' && trap.cells[0].turned !== undefined);
 /** Of the blocks of ice on a river, one that carries for ever. */
 export const isThick = ({ cells }: Trap, item: { at: number }): boolean => cells.some(({ column }) => column + OFF === item.at);
 /** Seconds that a crate takes to leave the quay, and until it falls into the water: nobody goes after it before. */
@@ -197,6 +199,12 @@ export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, le
         items: [0, 1, 2].map((i) => ({ at: (from + (i * loop) / 3) % loop, size: 3, cargo: 0 as const, dive: null })),
         trap: trap({ period, hot: 0.4, warn: 1.4, strikes: true, way, cells }),
       })];
+    }
+    case 'naps': {
+      const at = moment(slow ? 6 : 4);
+      // The warning is never shorter, however fast the round goes.
+      const nap = trap({ period: slow ? 6 : 4, hot: slow ? 1.2 : 1, warn: (gentle ? 1.5 : slow ? 1.2 : 0.8) * haste, way, cells: (way > 0 ? [0, 1] : [COLUMNS - 2, COLUMNS - 1]).map((column) => ({ column, at })) });
+      return [0, 1, 2].map((row) => lane({ trap: { ...nap, top: row === 2 } }));
     }
     case 'cracks': {
       const items = COLUMN_LIST.map((column) => ({ at: column + OFF, size: 1, cargo: 0 as const, dive: null }));
