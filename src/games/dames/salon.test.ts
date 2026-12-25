@@ -4,7 +4,6 @@ import { resolveOptions } from '../../core/options';
 import { createRandom, randomInt } from '../../core/random';
 import { advance, createTestContext, tap } from '../../core/testing';
 import { contrast } from '../../gl/color';
-import { STUFFS } from '../../gl3d/stuffs';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { DamesGame } from './game';
 import module from './index';
