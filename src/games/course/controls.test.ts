@@ -246,6 +246,51 @@ describe('touch', () => {
     expect(Object.values(wheel.pressed)).toEqual([false, false, false, false]);
     expect(next(wheel)).toEqual({ steer: 0, drift: false, brake: false, bonus: false });
   });
+
+  it('steers fully on the arrow side again when a finger comes back inside it', () => {
+    const wheel = createWheel();
+    const { x, y, height } = padBox('left');
+    const midY = y + height / 2;
+    point(wheel, 'down', x + 1, midY);
+    point(wheel, 'move', x - 2, midY);
+    point(wheel, 'move', x + 11, midY);
+    expect(next(wheel).steer).toBe(-1);
+    point(wheel, 'move', x - 13, midY);
+    expect(next(wheel).steer).toBeCloseTo(-13 / 40);
+    point(wheel, 'move', x + 11, midY);
+    expect(next(wheel).steer).toBe(-1);
+  });
+
+  it('ends steering immediately when a thumb on drift or bonus lifts after sliding', () => {
+    for (const pad of ['drift', 'bonus'] as const) {
+      const wheel = createWheel();
+      const box = padBox(pad);
+      const [x, y] = centre(pad);
+      const targetX = (pad === 'bonus' ? box.x + box.width : x) + 21;
+      point(wheel, 'down', x, y);
+      point(wheel, 'move', targetX, y);
+      expect(next(wheel).steer).toBeCloseTo(21 / 40);
+      point(wheel, 'up', targetX, y);
+      expect(next(wheel).steer).toBe(0);
+    }
+  });
+
+  it('uses the bonus on an up swipe only when that finger began on a direction or the road', () => {
+    for (const [start, expected] of [
+      [centre('drift'), false],
+      [centre('bonus'), false],
+      [centre('left'), true],
+      [[300, 200] as const, true],
+    ] as const) {
+      const wheel = createWheel();
+      const [x, y] = start;
+      point(wheel, 'down', x, y);
+      point(wheel, 'move', x, y - 60);
+      point(wheel, 'up', x, y - 60);
+      wheel.input({ type: 'swipe', direction: 'up' });
+      expect(next(wheel).bonus).toBe(expected);
+    }
+  });
 });
 
 describe('keyboard', () => {

@@ -25,6 +25,7 @@ interface Finger {
 const isDirection = (pad: Pad): boolean => pad === 'left' || pad === 'right';
 
 function inPad(x: number, y: number, pad: Pad, stage: Layout): boolean {
+  // On a wide screen, padAt's 8 CSS px margin around the buttons also holds for releasing Bonus.
   if (pad === 'bonus') return x >= 0 && padAt(x, y, stage) === 'bonus';
   if (!isDirection(pad)) return false;
   const box = stage.boxes[PADS.indexOf(pad)];
@@ -48,6 +49,8 @@ export function createWheel(layout?: () => Layout): Wheel {
   let driftKeys = 0;
   let brakeKeys = 0;
   let asked = false;
+  /** Whether the pointer just lifted began on a direction or on the road, so a following swipe up may use the bonus. */
+  let swipeBonus = false;
   const short = { hand: 0, steer: 0, drift: 0 };
   const pressed: Record<Pad, boolean> = { left: false, drift: false, bonus: false, right: false };
 
@@ -106,6 +109,7 @@ export function createWheel(layout?: () => Layout): Wheel {
 
   function pointer(event: Extract<InputEvent, { type: 'pointer' }>): void {
     const { phase, x, y } = event;
+    swipeBonus = false;
     if (phase === 'cancel' && event.finger === undefined) {
       fingers.length = 0;
       short.steer = short.drift = 0;
@@ -135,8 +139,9 @@ export function createWheel(layout?: () => Layout): Wheel {
     const finger = fingers[at];
     finger.x = x;
     const wasInside = finger.inside;
-    finger.inside = (finger.pad === 'bonus' ? !finger.slides : finger.inside) && inPad(x, y, finger.pad, stage);
+    finger.inside = (finger.pad === 'bonus' ? !finger.slides : isDirection(finger.pad)) && inPad(x, y, finger.pad, stage);
     if (finger.inside) {
+      finger.slides = false;
       finger.anchor = x;
       if (finger.pad === 'bonus' && phase === 'up') asked = true;
     } else {
@@ -158,12 +163,16 @@ export function createWheel(layout?: () => Layout): Wheel {
         }
         // The anchor follows a long slide, so that coming back answers at once.
         if (finger.slides) finger.anchor = clamp(finger.anchor, x - full, x + full);
-        // A quick slide keeps its last direction for a moment.
-        if (finger.slides && phase === 'up' && x !== finger.anchor) press(x < finger.anchor ? -1 : 1);
+        // A quick slide keeps its last direction for a moment, except from Dérape or Bonus.
+        if (finger.slides && phase === 'up') {
+          if (isDirection(finger.pad) && x !== finger.anchor) press(x < finger.anchor ? -1 : 1);
+          else if (!isDirection(finger.pad)) short.steer = 0;
+        }
       }
     }
     if (phase === 'move') return;
     fingers.splice(at, 1);
+    if (phase === 'up') swipeBonus = isDirection(finger.pad);
     if (fingers.some(f => isDirection(f.pad) || f.slides)) short.steer = 0;
     // A pause cancels the finger: nothing of it is left for the moment when the race goes on.
     if (phase === 'cancel') {
@@ -177,17 +186,22 @@ export function createWheel(layout?: () => Layout): Wheel {
     release() {
       fingers.length = 0;
       short.steer = short.drift = 0;
+      swipeBonus = false;
       refresh();
     },
     input(event) {
       if (event.type === 'action') action(event);
       else if (event.type === 'pointer') pointer(event);
-      else if (event.direction === 'up') asked = true; // the other directions already steered
+      else {
+        if (event.direction === 'up' && swipeBonus) asked = true; // the other directions already steered
+        swipeBonus = false;
+      }
       refresh();
     },
     step(dt) {
       wheel.bonus = asked;
       asked = false;
+      swipeBonus = false;
       refresh();
       short.steer = Math.max(0, short.steer - dt);
       short.drift = Math.max(0, short.drift - dt);
