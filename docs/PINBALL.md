@@ -188,6 +188,8 @@ no more until it has moved.
 - A light comes at most `CLEAR` = 0.5 in front of its source, to clear its own lamp: what stands further in front hides it. Over the table it fades before the floor cuts it. Out in the sky it has the depth of an upright sheet, else the sky cuts the upper half of a sunset. The edge of a thing in front of a light is as sharp as the thing.
 - The still picture of the levels `medium` and `low` goes back a little in depth, so that what lies on the floor stays seen. At the edge of a thing it goes back by the slope of that thing alone, and not at all for a rod: else the ball came out before a rod that is in front of it. It costs no triangle and no call, and four readings of the depth where the picture has an edge.
 
+A thing that hides a ball must also be wide enough for it. The ship of Twenty Thousand Leagues lay with its axis on the rail of the ride, and the ball is carried 0.36 over that rail: near the two doors it came through the plates. The axis now goes near the middle of the ball, and `testing/order.test.ts` holds the ball 0.05 under the plates from one door to the other, which is more than the step back of the still picture.
+
 The last two are pieces of shader in `order3d.ts`, for this game alone.
 
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
@@ -689,7 +691,7 @@ salon, seen through the large window, with a warm light that follows it. During 
 | Sea floor | all around | low dunes, darker with the distance | `4f8f86` to `1c5a66`, earth | 3,900 |
 | Floor | | blue enamel chart: route in brass, a depth gauge, the whirlpool at (-0.5, 9.7), a net of light | `0d4a63`, lacquer | 1,000 |
 | Frame | | with 58 rivets of 0.06 | iron `17404c`, brass `dba94e` | 4,600 |
-| Submarine | (0.15, 1.95, -0.35), turned by 15° | a smooth cigar of 9.6 x 1.36, plates and lines of rivets, a platform, a pilot's cage, a lantern, side planes, a spur, a propeller with four blades; an oval window of 2 x 1 on the salon | steel | 9,700 |
+| Submarine | (0.15, 2.3, -0.36), turned by 16° | a smooth cigar of 9.6 x 1.36, plates and lines of rivets, a platform, a pilot's cage, a lantern, side planes, a spur, a propeller with four blades; an oval window of 2 x 1 on the salon | steel | 9,700 |
 | Ramp to the hatch | on `hatch` | steel plates, brass rails, a small light every 0.9 | `6f97a3` | 4,500 |
 | Glass tube of the lock | on `lock` | five thin rods and a brass ring every 0.96, bubbles inside | glass `bfeef0` | 5,600 |
 | Reef | (-4, 5) to (-3.5, 9) and along the arch | rocks of 0.5 with corals of 0.6 | stone `5f7f86`; `ff7a6a` `ffb04a` `e85a9a` `b57ae8` | 9,700 |

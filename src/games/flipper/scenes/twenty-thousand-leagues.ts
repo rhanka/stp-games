@@ -63,8 +63,8 @@ const WHIRL: Place = [-0.5, 9.7];
 const CLAM: Vec3 = [-3.27, 0.02, 5.74];
 const VALVE: Vec3 = [0.88, 1, 1.19];
 const GAUGE: Place = [-0.4, 16.4];
-/** The submarine, bow to the right: the rail of the ride goes along its axis. */
-const SHIP = { x: 0.15, y: 1.95, z: -0.35, turn: -0.27, long: 10, wide: 0.82 } as const;
+/** The submarine, bow to the right: the middle of the ball goes near its axis, 0.36 over the rail of the ride, so that the whole ball stays inside. */
+const SHIP = { x: 0.15, y: 2.3, z: -0.36, turn: -0.285, long: 10, wide: 0.82 } as const;
 
 // ---------------------------------------------------------------------------------------------------------------- floor
 
@@ -735,7 +735,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       for (let i = 1; i < 12; i++) r.halo(-1.35 + lerp(1, -1, search) * i * 0.62, SHIP.wide + 0.42 + i * lerp(0.05, 0.1, search), 0.02 * i, 0.55 + i * 0.16, BEAM);
       r.pop();
       WARM[3] = 0.42 * lit * (0.4 + 0.6 * open);
-      r.halo(-0.35, 2.1, 0.5, 4.6, WARM);
+      r.halo(-0.35, 2.45, 0.5, 4.6, WARM);
       for (let i = 0; i < 3; i++) salonLamp.color[i] = [2.4, 1.25, 0.42][i] * lit * (0.25 + 0.75 * open);
 
       // The squid: shapes in the haze behind the ship, then its arms over it, then nothing.
