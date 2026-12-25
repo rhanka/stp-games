@@ -387,6 +387,21 @@ it('numbers the rounds: one more at each start, and not when the game is created
   expect(session.round()).toBe(2);
 });
 
+it('keeps a paused round paused on change with resume, while a playing round goes on', () => {
+  const { session, log } = setup();
+  session.start({});
+  session.pause();
+  session.change({}, true);
+  expect(session.state.value.phase).toBe('paused');
+  session.tick(1);
+  expect(log.updates).toBe(0);
+  session.resume();
+  session.change({}, true);
+  expect(session.state.value.phase).toBe('playing');
+  session.tick(1 / 60);
+  expect(log.updates).toBe(1);
+});
+
 describe('a key while a finger is down', () => {
   const at = (phase: 'down' | 'move' | 'up' | 'cancel', x: number, y = 5): InputEvent => ({ type: 'pointer', phase, x, y });
   const key = (action: Action, phase: 'down' | 'up' = 'down'): InputEvent => ({ type: 'action', action, phase });
