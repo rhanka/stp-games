@@ -47,7 +47,7 @@ export function harbour(board: Board) {
   let previous: typeof current;
   function at(state: string, cell: number) {
     if (cell < 0) return -2;
-    if (current?.state !== state) {
+    if (!current || current.state !== state) {
       const next = previous?.state === state ? previous : { state, cells: occupied(state)! };
       previous = current;
       current = next;

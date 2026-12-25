@@ -53,6 +53,8 @@ export function buoy(r: Renderer, x: number, y: number, size: number, won: boole
   r.circle(x, y, size * 0.37, C.ink);
 }
 
+// Harbours are at most nine squares on each side.
+const ripples = Array.from({ length: 81 }, (_, i) => 0.16 + hash(i) * 0.6);
 const glints = Array.from({ length: 130 }, (_, i) => ({
   u: hash(i), v: hash(i * 71), length: 18 + 8 * Math.sin(i),
 }));
@@ -112,7 +114,7 @@ export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour) {
     if (tiles[i] === '#') {
       slab(a+0.1,b+0.12,0.8,0.76,C.rock);
       r.circle(x+(a+0.5)*k,y+(b+0.5)*k,0.19*k,C.sail,{stroke:3});
-    } else slab(a+0.14,b+0.16+hash(i)*0.6,0.22,0.035,withAlpha(C.foam,0.53));
+    } else slab(a+0.14,b+ripples[i],0.22,0.035,withAlpha(C.foam,0.53));
   }
   for (const side of [-1,1]) {
     const a=x+(w+0.16)*k, b=y+(gate+0.5)*k;
