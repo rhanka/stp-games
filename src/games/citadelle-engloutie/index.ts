@@ -4,6 +4,7 @@ import { inputKind } from '../../core/words';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import { readLevel } from '../../platform';
 import { type Dive, diverOf, enterRoom, isDrowned, type Landing, landingOf, type Moment, momentOf, type Pace, stepDive, wheelNear } from './dive';
+import { box } from './box';
 import { createWatcher } from './cues';
 import { createFramer } from './framing';
 import { hasTablet, readRound, writeRound } from './kept';
@@ -244,5 +245,5 @@ function create(ctx: GameContext): GameInstance {
   };
 }
 
-const module: GameModule = { meta, create, scene: ScaledRenderer, cover: { area: { x: 0, y: 40, size: 360 }, options: { vue: '2d' }, play: ({ press }) => press('right') } };
+const module: GameModule = { meta, create, scene: ScaledRenderer, cover: { area: { x: 0, y: 40, size: 360 }, options: { vue: '2d' }, play: ({ press }) => press('right'), box } };
 export default module;
