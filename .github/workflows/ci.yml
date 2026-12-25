@@ -13,6 +13,10 @@ on:
         description: Ids of the games to play, separated by commas. Empty for every game.
         type: string
         default: ''
+      whole:
+        description: Also run the long proofs of these games, the test files that wait for WHOLE (e2e/whole.ts).
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -126,6 +130,7 @@ jobs:
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
       films: ${{ steps.plan.outputs.films }}
+      whole: ${{ steps.whole.outputs.parts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -142,6 +147,39 @@ jobs:
           # On a pull request, HEAD is its merge with the target branch, which is the first parent. Elsewhere, no comparison: every game.
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
           GAMES: ${{ inputs.games }}
+      # On demand only. Red when the games asked for have no such file.
+      - if: inputs.whole
+        id: whole
+        run: node e2e/whole.ts
+        env:
+          GAMES: ${{ inputs.games }}
+
+  # On demand only: the long proofs of the games asked for, on eight runners at most. A part that does not end in time is red (LIMIT in e2e/whole.ts).
+  # No `name`: e2e/proof.ts knows this job by its id when it is skipped, as it is in every pull request. The run is red with it; `browser` does not wait for it.
+  whole:
+    needs: plan
+    if: ${{ !cancelled() && inputs.whole && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.whole) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: node e2e/whole.ts
+        env:
+          GAMES: ${{ inputs.games }}
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
 
   # Plays the games in headless Chromium, which draws WebGL2 in software on the runner.
   play:
