@@ -369,7 +369,7 @@ const lighthouse: Prop = {
 
 export const port: WorldData = {
   id: 'port',
-  course: { belts: 0.45, traps: ['waves', 'cranes'] },
+  course: { belts: 0.45, traps: ['waves', 'cranes', 'crates'] },
   texts: {
     fr: {
       ahead: {
@@ -378,7 +378,7 @@ export const port: WorldData = {
         stream: 'Bassin devant : saute sur une barge.',
         special: 'Tapis devant : il t’emporte !',
       },
-      traps: { waves: 'Cale : passe entre deux vagues.', cranes: 'Grue : monte, elle revient.' },
+      traps: { waves: 'Cale : passe entre deux vagues.', cranes: 'Grue : monte, elle revient.', crates: 'Bassin : pousse une caisse dans l’eau.' },
       chapters: { twist: 'Tapis roulants', veil: 'Brume du matin' },
       giant: 'Crabe géant',
       splash: 'Plouf ! Une mouette te salue.',
@@ -390,7 +390,7 @@ export const port: WorldData = {
         stream: 'Dock ahead: hop onto a barge.',
         special: 'Belt ahead: it carries you!',
       },
-      traps: { waves: 'Slipway: go between two waves.', cranes: 'Crane: step on, it comes back.' },
+      traps: { waves: 'Slipway: go between two waves.', cranes: 'Crane: step on, it comes back.', crates: 'Dock: push a crate into the water.' },
       chapters: { twist: 'Moving belts', veil: 'Morning mist' },
       giant: 'Giant crab',
       splash: 'Splash! A gull says hello.',

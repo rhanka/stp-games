@@ -21,21 +21,23 @@ import type { Lane, Pace } from './rules';
  *   long it pales. `sheets`: washing over three columns that swells, then falls.
  * - `cogs`: a wheel that carries the hero by one whole column at each tick, then waits. `pendulums`: a weight that sweeps the row, low and fast in the middle,
  *   slow and out of reach at both ends. `cuckoos`: planks that come out of a wall over the void, then go back.
+ * - `crates`: a quay with crates, then the water. A hop against a crate pushes it off the quay, and from then on it floats in front and carries for ever; the rest
+ *   of the water carries nobody. Two rows, the water is the one at the `top`.
  * - `cracks`: a river under blocks of ice. A thin one cracks at the first step, and is gone for good after `hot` seconds; the thick ones, `cells`, always carry.
  * - `parades`: a long paper animal, two or three rows deep, that crosses with its arches: one walks along under one of them, or waits until it has gone by.
  *   `at`: when its head comes in.
  * - `jets`: holes that boil, then spout. `leaps`: a fish over four columns of a river. `bridges`: two drawbridges, one up when the other is down.
  */
-export type TrapKind = 'gates' | 'pads' | 'stiles' | 'rollers' | 'slants' | 'gusts' | 'cracks' | 'waves' | 'cranes' | 'jets' | 'leaps' | 'bridges' | 'parades' | 'shades' | 'tumbles' | 'mirrors' | 'gutters' | 'signs' | 'sheets' | 'cogs' | 'pendulums' | 'cuckoos';
+export type TrapKind = 'gates' | 'pads' | 'stiles' | 'rollers' | 'slants' | 'gusts' | 'cracks' | 'waves' | 'cranes' | 'crates' | 'jets' | 'leaps' | 'bridges' | 'parades' | 'shades' | 'tumbles' | 'mirrors' | 'gutters' | 'signs' | 'sheets' | 'cogs' | 'pendulums' | 'cuckoos';
 
 export interface TrapCell {
   /** -1 for the whole row. */
   readonly column: number;
   /** Seconds of its first start. */
   readonly at: number;
-  /** The bar of a turnstile is across the way. */
+  /** The bar of a turnstile is across the way, or a crate is still on the quay. */
   readonly across?: boolean;
-  /** Time of the world when it turned for the last time. */
+  /** Time of the world when it turned for the last time, or was pushed. */
   readonly turned?: number;
 }
 
@@ -46,7 +48,7 @@ export interface Trap extends Rhythm {
   readonly strikes: boolean;
   /** To the right or to the left: where a gust pushes, where a fish leaps, where a ball drifts. 0 for a ball that rolls straight down. */
   readonly way: 1 | -1 | 0;
-  /** The highest row of a slope, where the balls wait before they roll, or of a paper animal, which has the ribbon of its arches there. */
+  /** The highest row of a slope, where the balls wait before they roll, of a paper animal, which has the ribbon of its arches there, or of a quay: its water. */
   readonly top: boolean;
 }
 
@@ -75,6 +77,9 @@ export const isWalled = (trap: Trap | undefined): trap is Trap => trap?.kind ===
 export const isFlat = (trap: Trap): boolean => isWalled(trap) && trap.cells.length === 0;
 /** Of the blocks of ice on a river, one that carries for ever. */
 export const isThick = ({ cells }: Trap, item: { at: number }): boolean => cells.some(({ column }) => column + OFF === item.at);
+/** Seconds that a crate takes to leave the quay, and until it falls into the water: nobody goes after it before. */
+export const SHOVE = { slide: 0.35, fall: 0.13 } as const;
+export const isSliding = ({ turned = -9 }: TrapCell, time: number): boolean => time >= turned && time < turned + SHOVE.slide;
 /** Columns per second of a gutter. */
 export const flowOf = ({ way, hot }: Trap): number => way / hot;
 /** One beat of `STEADY` music, before the haste of the town: 64 of them are the cycle. */
@@ -113,6 +118,14 @@ export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, le
       // One is open, one is not: there is always something to choose.
       const [open, shut] = some(2, columns);
       return [lane({ trap: trap({ period: 24, hot: 1, cells: columns.map((column) => ({ column, at: 0, across: column === shut || (column !== open && random() < 0.6) })) }) })];
+    }
+    case 'crates': {
+      const first = randomInt(random, gentle ? 4 : 2);
+      const columns = gentle ? [first, first + 2 + randomInt(random, 3)] : [first, first + 2 + randomInt(random, 2), first + 5 + randomInt(random, 2)];
+      return [
+        lane({ trap: trap({ period: 24, hot: 1, cells: columns.map((column) => ({ column, at: 0, across: true })) }) }),
+        lane({ kind: 'stream', trap: trap({ period: 24, hot: 1, top: true }) }),
+      ];
     }
     case 'pads': {
       const period = slow ? 8 : 6;

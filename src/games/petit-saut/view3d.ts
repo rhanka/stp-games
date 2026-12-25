@@ -574,6 +574,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     // The ice draws all its blocks itself, 13 boxes for each thin one, which can all crack at the same time, and 4 for a thick one.
     const icy = row.trap?.kind === 'cracks';
     if (icy) sum += 12 * (13 * row.items.length - 9 * row.trap!.cells.length);
+    // A crate draws itself: at most 16 boxes with its rails and its drops, on the quay or on the water.
+    else if (row.trap?.kind === 'crates') sum += row.trap.top ? 0 : 12 * 16 * row.trap.cells.length;
     else if (row.trap) {
       // What gl3d/hazards.ts draws is counted at its most.
       sum += 14 * 12 * Math.max(1, row.trap.cells.length / 2) + (own ? of(own) : 0) * (row.trap.kind === 'sheets' ? 3 : row.trap.cells.length);
