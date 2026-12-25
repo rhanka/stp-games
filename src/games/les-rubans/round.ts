@@ -9,6 +9,7 @@ import { drawButtons, drawHint, drawPath, drawShade, hintWidth, type Stone } fro
 import { texts as shared } from '../../grids/texts';
 import { trace, type Point } from '../../lines/trace';
 import { centre, indexOf, plan } from './layout';
+import { journey } from './progress';
 import { count, hint, joined, lay, type Paths, read, spool, start, valid, won } from './rules';
 import { solve } from './solve';
 import { texts as t } from './texts';
@@ -18,17 +19,18 @@ import { drawScene } from './view3d';
 const FIRST = '00130420101234404144';
 const bold = { weight: 'bold' } as const;
 const buttonNames = [shared.undo, shared.hint, shared.path, t.reset];
-const marks = (s = '') => /^[01]{90}$/.test(s) ? s : '0'.repeat(90);
-export const total = (s: string) => marks(s).split('1').length - 1;
 
 function restore(text: string | undefined, levels: string[], n: number) {
   if (!text?.startsWith('[')) return;
   try {
     const [code, paths, history] = JSON.parse(text);
-    if (!levels.includes(code) || !Array.isArray(history) || history.length > 50) return;
+    if (!levels.includes(code)) return;
     const grid = read(n, code);
     const safe = (p: Paths) => Array.isArray(p) && p.every(Array.isArray) && valid(grid, p) && !won(grid, p);
-    if (safe(paths) && history.every(safe)) return { index: levels.indexOf(code), paths: paths as Paths, history: history as Paths[] };
+    if (!safe(paths)) return;
+    const clean = (p: Paths) => p.map(line => line.length > 1 ? line : []);
+    const recent: Paths[] = Array.isArray(history) ? history.slice(-50) : [];
+    return { index: levels.indexOf(code), paths: clean(paths), history: recent.every(safe) ? recent.map(clean) : [] };
   } catch { return; }
   return undefined;
 }
@@ -38,17 +40,18 @@ export function create(ctx: GameContext): GameInstance {
   const lesson = !!ctx.did && !!prepared;
   const levels = lesson || !ctx.part ? [FIRST] : ctx.part as string[];
   const n = levels[0].length / 4;
-  const offset = (n - 5) * 18;
-  const progress = signal(total(ctx.progress ?? '') ? marks(ctx.progress) : '');
-  const saved = restore(prepared, levels, n);
-  const next = levels.findIndex((_, i) => progress.value[offset + i] !== '1');
+  const marks = journey(n, lesson ? '' : ctx.progress);
+  const progress = signal(marks.initial);
+  const position = restore(prepared, levels, n);
+  const saved = position && !marks.done(position.index) ? position : undefined;
+  const next = levels.findIndex((_, i) => !marks.done(i));
   let level = saved?.index ?? Math.max(0, next);
   const gridAt = (index: number) => read(n, levels[index]);
   let grid = gridAt(level);
   let answer = solve(grid).answer;
   const empty = (): Paths => grid.pairs.map(() => []);
-  let history = saved?.history ?? [];
-  let paths = saved?.paths ?? empty();
+  let history: Paths[] = saved?.history ?? [];
+  let paths: Paths = saved?.paths ?? empty();
   let cursor = 0, keys = false, calm = false, closed = false;
   if (prepared === 'cover') paths = answer.map((line, i) => i === 3 ? [] : line);
   if (prepared === 'undo') {
@@ -105,9 +108,9 @@ export function create(ctx: GameContext): GameInstance {
     say(details.filter(Boolean).join('. '));
   }
   function save() {
-    if (outcome.peek()) return;
+    if (outcome.peek() || marks.done(level)) return;
     const previous = hand && moved() ? [...history, hand.before] : history;
-    if (previous.length || paths.some(line => line.length) || saves.peek() || saved) {
+    if (previous.length || paths.some(line => line.length) || saves.peek() || level !== next) {
       saves.value = JSON.stringify([levels[level], paths, previous.slice(-50)]);
     }
   }
@@ -127,9 +130,7 @@ export function create(ctx: GameContext): GameInstance {
   }
   function changed() {
     if (won(grid, paths)) {
-      const at = offset + level;
-      const old = marks(progress.peek());
-      progress.value = old.slice(0, at) + '1' + old.slice(at + 1);
+      progress.value = marks.finish(level);
       saves.value = '';
       outcome.value = { result: 'won', message: t.result };
       say(t.won, true);
@@ -238,7 +239,8 @@ export function create(ctx: GameContext): GameInstance {
         history = [];
         cursor = 0;
         chapter.value = name();
-        saves.value = JSON.stringify([levels[level], paths, []]);
+        if (marks.done(level)) saves.value = '';
+        save();
       }
       close();
       return;
@@ -267,7 +269,7 @@ export function create(ctx: GameContext): GameInstance {
       say(hintText() + ' ' + [...line.map(place), shared.doIt].join('. '));
       ctx.did?.('hint');
     } else {
-      stones = levels.map((_, i): Stone => ({ name: String(i + 1), here: i === level, open: true, mark: progress.peek()[offset + i] === '1' ? 1 : 0 }));
+      stones = levels.map((_, i): Stone => ({ name: String(i + 1), here: i === level, open: true, mark: marks.done(i) ? 1 : 0 }));
       mode = 'path';
       focus = level;
       controlName();
@@ -331,6 +333,8 @@ export function create(ctx: GameContext): GameInstance {
       controlName();
     } else describe(t.blocked);
   }
+  // After the last grid, let the player choose a replay explicitly.
+  if (next < 0 && prepared !== 'cover') act(2);
   const picture = (): Picture => ({
     board, grid, paths, finished: !!outcome.peek(), guide,
     cursor: !outcome.peek() && mode === 'board' && (keys || hand) ? cursor : -1,

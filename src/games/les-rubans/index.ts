@@ -4,7 +4,8 @@ import { cellRect, UPRIGHT, VIEW } from '../../grids/layout';
 import { texts as shared } from '../../grids/texts';
 import { box } from './box';
 import { boardFor } from './layout';
-import { create, total } from './round';
+import { total } from './progress';
+import { create } from './round';
 import { texts as t } from './texts';
 
 const board = boardFor(5);

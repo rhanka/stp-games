@@ -8,6 +8,8 @@ import { middleOf } from '../../grids/testing';
 import game from './index';
 import { boardFor } from './layout';
 import five from './parts/5';
+import six from './parts/6';
+import { journey, total } from './progress';
 import { read, type Paths } from './rules';
 import { solve } from './solve';
 import { fr } from './texts';
@@ -258,4 +260,51 @@ it('ends on release and clears the shell resume entry without a tick', () => {
   expect(game.kept!(store.of(game.meta.id).progress!)).toBe(fr.kept(1));
   stop();
   session.stop();
+});
+
+it('keeps a valid board independently of its bounded undo history and size', () => {
+  const paths = [[0, 1], [], [], [], []];
+  const empty = [[], [], [], [], []];
+  for (const history of [null, [[[0, 6], [], [], [], []]], [null], Array(51).fill(empty)]) {
+    const text = JSON.stringify([five[0], paths, history]);
+    const round = open('2d', text);
+    expect(saved(round)).toEqual(paths);
+    expect(JSON.parse(round.saves!.value)[2]).toHaveLength(history?.length === 51 ? 50 : 0);
+    const larger = game.create({ ...createTestContext({ meta: game.meta, prepared: text }), part: six });
+    expect(larger.saves!.value).toBe('');
+  }
+});
+
+it('keeps only the last 50 undo steps in a save', () => {
+  const round = open();
+  for (let i = 0; i < 53; i++) {
+    finger(round, 'down', 5);
+    finger(round, 'up', i % 2 ? 5 : 6);
+  }
+  const history = JSON.parse(round.saves!.value)[2];
+  expect(history).toHaveLength(50);
+  expect(history[0][2]).toEqual([5, 6]);
+  expect(history[49][2]).toEqual([]);
+});
+
+it('skips a stale pre-win save and keeps flags when a size grows', () => {
+  const text = JSON.stringify([five[0], [[0, 1], [], [], [], []], []]);
+  const next = open('2d', text, '1');
+  expect(next.chapter!.value.count).toBe('2/18');
+  expect(next.saves!.value).toBe('');
+  const old = '1' + '0'.repeat(17) + '1' + '0'.repeat(70) + '1';
+  const extended = journey(5, old).finish(18);
+  expect(journey(5, extended).done(0)).toBe(true);
+  expect(journey(5, extended).done(18)).toBe(true);
+  expect(journey(6, extended).done(0)).toBe(true);
+  expect(journey(9, extended).done(17)).toBe(true);
+  expect(total(extended)).toBe(4);
+  expect(extended.length).toBeLessThanOrEqual(2000);
+});
+
+it('opens the path when the whole size is finished and never saves a replay', () => {
+  const round = open('2d', undefined, '1'.repeat(18));
+  tap(round, ...middleOf(stoneRect(3)));
+  expect(round.chapter!.value.count).toBe('4/18');
+  expect(round.saves!.value).toBe('');
 });
