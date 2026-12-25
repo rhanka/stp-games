@@ -104,7 +104,7 @@ export function createEngine<Name extends string, Id extends string, Long extend
     const step = note === undefined ? undefined : Math.min(SCALE.length - 1, Math.max(0, Math.round(note) || 0));
     const heard = `${name} ${step}`;
     const last = latest.get(heard) ?? { at: -Infinity, heat: 0, count: 0, hard: 0 };
-    if (Math.abs(at - last.at) < APART && hard <= 2 * last.hard) return; // a touch does not hide the hit that follows it
+    if (Math.abs(at - last.at) < APART && hard <= 2 * last.hard) return; // a hit more than twice as hard is heard even right after the other
     const heat = last.heat * Math.exp(-Math.max(0, at - last.at) / REST) + hard;
     latest.set(heard, { at, heat, count: last.count + 1, hard });
     const { level, tuned, steps = [0], duck }: Effect = effects[name];

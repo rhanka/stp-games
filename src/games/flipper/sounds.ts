@@ -26,7 +26,9 @@ const FULL = 24;
 /** The change of speed in one update that is a hit: the slope and a curve of the frame stay under it. Then the seconds before the next one, unless it is harder. */
 const JOLT = 1.5;
 const APART = 0.09;
-/** Units per second against a thing: from there a hit has its whole force. What strikes back, a bumper or a sling, is never heard as a touch. */
+/** What a push of the whole table gives to a ball, to the left, to the right or away from the player: it hits nothing. `nudge` in physics.ts. */
+const PUSHES = [[0, 0], [-3.2, 0], [3.2, 0], [0, -3.2]] as const;
+/** Units per second against a thing: from there a hit has its whole force. What strikes back, a bumper, or a sling that kicks, is never heard as a touch. */
 const HARD = 24;
 const STRIKES = 0.6;
 /** A ball that trembles in one place: its soft hits are heard so many times, then it must have moved so far. */
@@ -77,14 +79,17 @@ function createJolts({ sim }: Pick<Round, 'sim'>, passes: ReturnType<typeof crea
   const known = new WeakMap<Ball, { vx: number; vz: number; free: boolean }>();
   let last = -1;
   let least = 0;
+  let rested = 0;
   return (): { effect: SoundEffect; force: number } | undefined => {
     let heard: { effect: SoundEffect; force: number } | undefined;
+    const pushes = sim.rested > rested ? PUSHES : PUSHES.slice(0, 1);
+    rested = sim.rested;
     for (const ball of sim.balls) {
       const { vx, vz, x, z } = ball;
       const free = !ball.rail && !ball.hole;
       const was = known.get(ball);
       // A part with a name tells its own hits.
-      const jolt = was?.free && free && !sim.events.some((one) => one.type === 'hit' && one.ball === ball) ? Math.hypot(vx - was.vx, vz - was.vz) : 0;
+      const jolt = was?.free && free && !sim.events.some((one) => one.type === 'hit' && one.ball === ball) ? Math.min(...pushes.map(([dx, dz]) => Math.hypot(vx - was.vx - dx, vz - was.vz - dz))) : 0;
       const force = Math.min(1, jolt / 1.4 / HARD); // it comes back at about 0.4 of its speed
       if (was && jolt > Math.max(JOLT, 0.25 * Math.hypot(was.vx, was.vz)) && (sim.time - last > APART || force > 2 * least) && force > (heard?.force ?? 0) && passes(ball, force)) {
         last = sim.time;
@@ -117,23 +122,23 @@ export function createSounds({ sound: play, hold }: Pick<GameContext, 'sound' | 
       risen[n] = up;
     }
     if (events.length === 0 && sim.events.length === 0 && !wall) return;
-    /** How hard, for what has a matter; the others have their whole level. */
-    const heard = new Map<SoundEffect, number | undefined>();
-    const add = (effect: SoundEffect | undefined, force?: number) => { if (effect) heard.set(effect, force); };
+    /** How hard, for what has a matter; the others have their whole level. The hardest of an update is kept. */
+    const heard = new Map<SoundEffect, number>();
+    const add = (effect: SoundEffect | undefined, force = 1) => { if (effect) heard.set(effect, Math.max(force, heard.get(effect) ?? 0)); };
     for (const { type } of events) add(STORY[type]);
     for (const { type, id, speed, ball } of sim.events) {
       if (type === 'hit' || type === 'catch' || type === 'arrive') add(own[id]);
       const kind = type === 'hit' ? kindOf(id) : undefined;
       const matter = kind && ((kind === 'bumper' && matterOf(id)) || HITS[kind]);
       if (!matter) continue;
-      const force = Math.max(kind === 'bumper' || (kind === 'sling' && speed > 3) ? STRIKES : 0, Math.min(1, speed / HARD));
-      if (passes(ball, force)) add(matter, Math.max(force, heard.get(matter) ?? 0));
+      const force = Math.max(kind === 'bumper' || (kind === 'sling' && speed > 3) ? STRIKES : 0, Number.isFinite(speed) ? Math.min(1, speed / HARD) : 1);
+      if (passes(ball, force)) add(matter, force);
     }
-    if (wall && heard.size === 0) add(wall.effect, wall.force);
+    if (wall && !ORDER.some((one) => heard.has(one))) add(wall.effect, wall.force);
     const effect = ORDER.find((one) => heard.has(one));
     if (!effect) return;
     const force = heard.get(effect);
-    if (force === undefined) play(effect);
+    if (force === 1) play(effect);
     else play(effect, 0, undefined, force);
   };
 }

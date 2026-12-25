@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { HeldSound, SoundEffect } from '../../core/contract';
 import { advance, createTestContext, press } from '../../core/testing';
-import { compile, type SimEvent } from './physics';
+import { compile, type LevelName, type SimEvent } from './physics';
 import { createRound, type Round, type RoundEvent } from './rules';
 import { createRolling, createSounds } from './sounds';
 import { game as module, PARTS } from './testing/parts';
@@ -236,8 +236,8 @@ it('changes nothing in a round: the same steps with the sounds and without them'
 });
 
 /** One ball on a table, and each hit that is heard with its force. */
-function hits(id = 'neuf-mondes') {
-  const round = createRound(compile(PARTS[id].table, 'classic'), 3);
+function hits(id = 'neuf-mondes', level: LevelName = 'classic') {
+  const round = createRound(compile(PARTS[id].table, level), 3);
   const { sim } = round;
   const heard: { at: number; effect: SoundEffect; force?: number }[] = [];
   let now = 0;
@@ -259,7 +259,7 @@ it('tells how hard a wall is hit', () => {
     const { sim, play, listen } = hits();
     sim.add({ x: 2.6, z: 14.6, vx });
     listen(); // it is known before the wall
-    return play(0.15)[0].force!;
+    return play(0.15)[0].force ?? 1; // its whole level is not said
   };
   const [graze, middle, full] = [force(4), force(14), force(34)];
   expect(graze).toBeLessThan(0.25);
@@ -298,4 +298,29 @@ it('does not crackle with a ball that trembles between two parts, and hears it a
   sim.time += 1;
   listen();
   expect(heard).toHaveLength(7);
+});
+
+it.each(Object.keys(PARTS))('hears no hit in a push of the table %s, but the wall that is met with it', (id) => {
+  for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1]]) for (const vz of [0, 6, -9]) {
+    const { sim, play, listen } = hits(id);
+    sim.add({ x: -0.4, z: 14.5, vz });
+    listen();
+    expect(sim.nudge(dx, dz)).toBe(true);
+    expect(play(0.05), `${dx} ${dz} ${vz}`).toEqual([]);
+  }
+  const { sim, play, listen } = hits(id);
+  sim.add({ x: 2.8, z: 14.6, vx: 14 });
+  listen();
+  sim.nudge(1, 0);
+  expect(play(0.05).map(({ effect }) => effect)).toEqual(['wood']);
+});
+
+it('hears no hit in the whirl under the sea, the strongest of the zones', () => {
+  for (const [x, z] of [[-0.6, 9.7], [-0.5, 9.2], [0.3, 9.7], [-0.5, 10.6], [-1.6, 9.4]]) {
+    const { sim, play, listen } = hits('vingt-mille-lieues', 'quick');
+    sim.set('swirl', true);
+    sim.add({ x, z });
+    listen();
+    expect(play(0.25), `${x} ${z}`).toEqual([]);
+  }
 });

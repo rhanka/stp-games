@@ -20,7 +20,7 @@ it('keeps the engine apart from the effects, the worlds and the rest of the site
 });
 
 /** The files of `@sentropic/sound` 0.1.1, in the order of their names, as one. */
-const PACKAGE = '48591edd05d1b647ee38c7a5ce89b0dbde36b49e515ea71b45d8569d89780480';
+const PACKAGE = '9e496bc2a232d996a9d4540500a80287ebc45f0c67834110e825d732d6e9e3cc';
 
 it('has the very files of the package', () => {
   const hash = createHash('sha256');
