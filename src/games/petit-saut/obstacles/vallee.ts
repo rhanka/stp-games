@@ -1,7 +1,7 @@
-import { actionOf, burst, omenOf, sinceStart } from '../../../core/rhythm';
+import { actionOf, burst, isActing, omenOf, sinceStart } from '../../../core/rhythm';
 import { drawJet } from '../../../gl3d/hazards';
 import type { Trap } from '../traps';
-import type { Obstacle, Obstacles } from './obstacle';
+import type { Flat, Obstacle, Obstacles, Solid } from './obstacle';
 
 const jets: Obstacle = {
   solid({ r3, world: { time }, stage, tones: { specks, ground }, trap, y, z, still, built, put }) {
@@ -79,4 +79,113 @@ const leaps: Obstacle = {
   },
 };
 
-export const obstacles: Obstacles = { jets, leaps };
+/** Seconds that the sleeper takes to run out of sight, away from a giant. */
+const RUN = 1.1;
+/** Tufts and flowers on its back: how far to the right, to the near side, then their size. */
+const TUFTS = [['j', -0.42, 0.18, 0.34], ['j', 0.3, -0.22, 0.4], ['z', 0.12, 0.26, 0.18], ['z', -0.16, -0.24, 0.18]] as const;
+
+/**
+ * What one sees of the sleeper on that row, or null once it has run away. `part`: 0 its head, on the nearest row, 1 its back, 2 its tail. `x`: its middle. `lift`:
+ * how high it hops as it runs. `lid`: from 1, shut, to 0, wide open. `breath`: from -1 to 1, as it sleeps. `look`: from -1 to 1, towards the hero.
+ */
+const napOf = ({ trap, index, still, stage: { clock }, world: { rows, time, hog } }: Solid | Flat) => {
+  const { cells: [{ column, at, turned }], way, top } = trap;
+  const gone = turned === undefined ? 0 : still ? 1 : (time - turned) / RUN;
+  if (gone >= 1) return null;
+  const below = rows[index - 1];
+  const omen = omenOf(trap, at, time);
+  const awake = gone > 0 || isActing(trap, at, time);
+  const x = column + 0.5 - (way || 1) * 12 * gone ** 2;
+  return {
+    part: top ? 2 : below.kind === 'path' && below.trap?.kind === 'naps' ? 1 : 0,
+    x,
+    lift: gone > 0 ? 0.3 * Math.abs(Math.sin(time * 14)) : 0,
+    lid: awake ? 0 : omen > 0 ? 0.62 + (still ? 0 : 0.08 * Math.sin(time * 34)) : 1,
+    breath: still || awake || omen > 0 ? 0 : Math.sin(clock * 1.7),
+    look: Math.max(-1, Math.min(1, (hog.x - x) / 4)),
+  };
+};
+
+const naps: Obstacle = {
+  solid(row) {
+    const nap = napOf(row);
+    if (!nap) return;
+    const { r3, z, cast, tones: { colorOf, specks } } = row;
+    const { part, x, lift, lid, breath, look } = nap;
+    const y = row.y + lift;
+    const box = (color: string, right: number, up: number, near: number, wide: number, high: number, deep: number, round = 0) => r3.box(x + right, y + up, z + near, wide, high, deep, colorOf(color), round);
+    cast(r3, x, row.y, z, 1.9, 1, 0.9);
+    if (part === 2) {
+      box('u', 0, 0.36, 0.14, 1.66, 0.72, 0.76, 0.2);
+      box('g', 0, 0.74, 0.2, 1.1, 0.08, 0.5);
+      // Its tail lies around it, towards the way.
+      const side = row.trap.way || 1;
+      box('U', side * 0.3, 0.16, -0.32, 1.2, 0.32, 0.26, 0.1);
+      box('c', side * 0.8, 0.12, -0.24, 0.28, 0.24, 0.22, 0.08);
+      return;
+    }
+    if (part === 1) {
+      const high = 1 + 0.05 * breath;
+      box('u', 0, high / 2, 0, 1.9, high, 1.04, 0.24);
+      box('g', 0, high + 0.02, 0, 1.5, 0.1, 0.86);
+      for (const [color, right, near, size] of TUFTS) box(color, right, high + 0.07 + size / 4, near, size, size / 2, size);
+      return;
+    }
+    box('u', 0, 0.34, 0, 1.76, 0.68, 0.84, 0.2);
+    box('c', 0, 0.2, 0.42, 1.3, 0.36, 0.14, 0.06);
+    for (let side = -1; side <= 1; side += 2) {
+      box('U', side * 0.2, 0.385, 0.43, 0.12, 0.03, 0.09);
+      // An eye on the top of the head, seen from above and from the front. The lid comes from behind.
+      const eye = side * 0.42;
+      box('w', eye, 0.86, 0.06, 0.52, 0.5, 0.46);
+      box('k', eye + 0.1 * look, 0.95, 0.17, 0.22, 0.34, 0.28);
+      const deep = 0.12 + 0.4 * lid;
+      box('U', eye, 0.87, -0.2 + deep / 2, 0.58, 0.54, deep);
+      if (lid === 1) box('k', eye, 0.74, 0.325, 0.44, 0.05, 0.02);
+    }
+    // A bubble at its nose, as long as it sleeps.
+    if (lid === 1) {
+      const size = 0.26 + 0.08 * breath;
+      r3.box(x + 0.34, y + 0.42 + size / 2, z + 0.5, size, size, size, specks.drop, size / 2);
+    }
+  },
+  flat(row) {
+    const nap = napOf(row);
+    if (!nap) return;
+    const { r, tones: { colorOf, specks }, shadow, tools: { screenX } } = row;
+    const { part, lift, lid, breath, look } = nap;
+    const x = screenX(nap.x);
+    const y = row.feet - lift * 34;
+    const rect = (color: string, left: number, top: number, wide: number, high: number, round = 0) => r.rect(x + left, y + top, wide, high, colorOf(color), round ? { radius: round } : undefined);
+    shadow(x, row.feet + 14, 80, 30);
+    if (part === 2) {
+      const side = row.trap.way || 1;
+      rect('U', side > 0 ? -12 : -38, -24, 50, 12, 4);
+      rect('c', side > 0 ? 28 : -38, -23, 10, 10, 3);
+      rect('u', -34, -16, 68, 44, 8);
+      rect('g', -22, -8, 44, 34, 6);
+      return;
+    }
+    if (part === 1) {
+      const high = 2 * breath;
+      rect('u', -38, -40 - high, 76, 66 + high, 10);
+      rect('g', -30, -34 - high, 60, 50, 8);
+      for (const [color, right, near, size] of TUFTS) rect(color, right * 40 - size * 18, -12 - high + near * 40 - size * 18, size * 36, size * 36, 3);
+      return;
+    }
+    rect('u', -36, -28, 72, 34, 8);
+    rect('U', -36, 2, 72, 18, 6);
+    rect('c', -28, 4, 56, 14, 5);
+    for (let side = -1; side <= 1; side += 2) {
+      rect('k', side * 8 - 2, 7, 4, 3);
+      const eye = side * 18;
+      rect('w', eye - 12, -34, 24, 26, 4);
+      rect('k', eye - 5 + 4 * look, -25, 10, 14, 2);
+      rect('U', eye - 13, -36, 26, 5 + 24 * lid, 4);
+      if (lid === 1) rect('k', eye - 9, -13, 18, 3);
+    }
+    if (lid === 1) r.circle(x + 16, y + 2 - 2 * breath, 6 + 2 * breath, specks.drop);
+  },
+};
+
+export const obstacles: Obstacles = { jets, leaps, naps };

@@ -20,7 +20,7 @@
 import { randomInt } from '../../core/random';
 import { isActing, omenOf, sinceStart } from '../../core/rhythm';
 import { type Chapter, climbAt, createOutline, hasteAt, type Idea, isAbout, levelAt, nextChapter, type Outline } from './chapters';
-import { flowOf, isSliding, isThick, isWalled, makeTrap, OFF, SHOVE, type Trap, type TrapKind } from './traps';
+import { flowOf, isFlat, isSliding, isThick, isWalled, makeTrap, OFF, SHOVE, type Trap, type TrapKind } from './traps';
 
 export const COLUMNS = 9;
 const LAST = COLUMNS - 1;
@@ -219,6 +219,8 @@ export interface Tally {
   /** Quarters of a turn of the turnstiles; then what a hop has pushed, a turnstile or a crate. */
   turns: number;
   pushes: number;
+  /** Breaths of a sleeper that has seen the hero move. */
+  blown: number;
   /** Blocks of ice that began to crack. */
   cracks: number;
   /** Those that went, near enough to be seen, and crates that fell into the water. */
@@ -432,14 +434,24 @@ export function isCracking({ hog, rows, time }: World): boolean {
   return !hog.hop && row.kind === 'stream' && row.trap?.kind === 'cracks' && Boolean(logAt(row, hog.x, time)?.dive);
 }
 
-/** The row that the words are about: the next one, or the turnstiles behind a hero who looks down at them. */
+/** The one that sleeps on that row. */
+const sleeperOf = (row: Row | undefined): Trap | null => (row?.kind === 'path' && row.trap?.kind === 'naps' && !isFlat(row.trap) ? row.trap : null);
+
+/** The eyes of the sleeper are open on that row, or `margin` seconds before or after. */
+export const isWatched = (row: Row | undefined, time: number, margin = 0): boolean => {
+  const trap = sleeperOf(row);
+  return trap !== null && [-margin, 0, margin].some((late) => isActing(trap, trap.cells[0].at, time + late));
+};
+
+/** The row that the words are about: the next one, that of the sleeper as long as one is on it, or the turnstiles behind a hero who looks down at them. */
 export function toldRow({ hog, rows }: World): Row {
+  if (sleeperOf(rows[hog.row])) return rows[hog.row];
   const below = rows[hog.row - 1];
   return hog.facing === 'down' && below && below.kind !== 'meadow' && below.trap?.kind === 'stiles' && below.trap.cells.length > 0 ? below : rows[hog.row + 1];
 }
 
 /** What the obstacle of that row does right in front of the hero: it acts or is about to, a gate is open, a shadow goes by, the ice is thick or gone, or nothing to say. */
-export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | 'crate' | 'raft' | 'deep' | 'aside' | 'shade' | 'lit' | 'thick' | 'gone' | null {
+export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | 'crate' | 'raft' | 'deep' | 'aside' | 'shade' | 'lit' | 'thick' | 'gone' | 'stir' | 'gaze' | null {
   const { hog, time } = world;
   const row = toldRow(world);
   if (row.kind === 'meadow' || !row.trap) return null;
@@ -456,6 +468,7 @@ export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | '
     // From the quay, nothing can be pushed any more: open water, and a crate floats somewhere else, or not yet.
     return !trap.top ? null : trap.cells.length > 0 ? 'aside' : 'deep';
   }
+  if (trap.kind === 'naps') return isWatched(row, time) ? 'gaze' : sleeperOf(row) && omenOf(trap, trap.cells[0].at, time) > 0 ? 'stir' : null;
   if (trap.kind === 'cracks') {
     const block = logAt(row, x, time);
     return !block ? 'gone' : isThick(trap, block) ? 'thick' : null;
@@ -492,7 +505,7 @@ const isLeaving = (row: Row, column: number, time: number): boolean =>
 
 /** A row of gates is a wall, but for the gates that are open. Nobody is ever caught in one: it waits for whoever stands in it. */
 const isShut = ({ trap }: Lane, column: number, time: number) =>
-  trap?.kind === 'gates' ? !trap.cells.some((cell) => cell.column === column && !isActing(trap, cell.at, time)) : isAcross(trap, column) || (isWalled(trap) && isWall(trap, column));
+  trap?.kind === 'gates' ? !trap.cells.some((cell) => cell.column === column && !isActing(trap, cell.at, time)) : isAcross(trap, column) || (isWalled(trap) && isWall(trap, column)) || (trap?.kind === 'naps' && !isFlat(trap) && trap.cells.some((cell) => cell.column === column));
 
 const isClosed = (row: Row, column: number, time: number) =>
   column < 0 || column > LAST || (row.kind === 'meadow' ? row.blocks[column] !== 0 : isShut(row, column, time) || isLeaving(row, column, time));
@@ -641,6 +654,11 @@ export function findCrossing(before: Meadow, lanes: readonly Lane[], after: Mead
       const base = { lane: node.lane, start: node.start, column: node.column, parent: node, sun: node.sun, pushed: lasts ? pushed : -1 };
       const now = pushedAt(pushed);
       const ahead = now[node.lane + 1];
+      // Nobody moves under the eyes of the sleeper.
+      if (isWatched(now[node.lane], time, PLAN_STRIKE)) {
+        enter({ ...base, x: node.x, move: 'stay' }, time);
+        continue;
+      }
       const forward = planned(ahead ?? after, node.x, 'up', time);
       if (forward !== null) {
         if (node.lane + 1 < lanes.length) {
@@ -858,7 +876,8 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
   let held: TrapKind | null = null;
   for (let attempt = 0; attempt < (debut === 'shades' || debut === 'gutters' || debut === 'signs' ? 90 : debut ? 30 : 8); attempt++) {
     const trap: TrapKind | null = debut ?? held ?? (spring < 0 && !gentle && world.met > 0 && random() < trapsIn(chapter) ? pick(random, traps.slice(0, world.met)) : null);
-    const alone = trap === 'shades' || trap === 'gutters';
+    // Whoever is blown back by the sleeper lands on the ground.
+    const alone = trap === 'shades' || trap === 'gutters' || trap === 'naps';
     if (alone || trap === 'cracks' || trap === 'crates') held = trap;
     const lanes: Lane[] = trap ? makeTrap(random, trap, { pace, haste, level, gentle, far: pace === 'vif' && index > 60 }) : [];
     // An obstacle comes with one lane less, and three burning rows alone.
@@ -980,7 +999,7 @@ export function createWorld(random: () => number, pace: Pace, course: Course = {
     rare: { kite: KITES.first, seed: SEEDS.first, sown: -SEEDS.around },
     met: 0,
     best: 0,
-    tally: { hops: 0, landings: 0, lanterns: 0, turns: 0, pushes: 0, cracks: 0, broken: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0, flown: 0 },
+    tally: { hops: 0, landings: 0, lanterns: 0, turns: 0, pushes: 0, blown: 0, cracks: 0, broken: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0, flown: 0 },
     gathered: new Set(),
     end: null,
   };
@@ -993,7 +1012,7 @@ export function createWorld(random: () => number, pace: Pace, course: Course = {
 
 // --- Play ---------------------------------------------------------------------------------------------------------
 
-export type HopResult = 'started' | 'queued' | 'pushed' | 'blocked' | 'ignored';
+export type HopResult = 'started' | 'queued' | 'pushed' | 'blown' | 'blocked' | 'ignored';
 
 /** A cart is just beside `x`: gone by when `side` is 1, about to arrive when it is -1. */
 function isNear(row: Row, x: number, time: number, side: 1 | -1): boolean {
@@ -1016,6 +1035,18 @@ function shove(world: World, index: number, column: number): void {
   world.breaking.push({ row: index + 1, at: time + SHOVE.slide + SHOVE.fall });
 }
 
+/** Seconds that its eyes are open before they see: who presses as they open meant to go before. */
+const BLINK = 0.1;
+
+/** A great breath out of the sleeper sends the hero back by one row, and that is all. Where something stands there, it only pushes. */
+function blow(world: World): void {
+  const { hog } = world;
+  const toX = hopTarget(rowAt(world, hog.row - 1), hog.x, 'down', world.time);
+  hog.bump = toX === null ? 0 : null;
+  if (toX !== null) hog.hop = { fromRow: hog.row, fromX: hog.x, toRow: hog.row - 1, toX, elapsed: 0, time: HOP_TIME, close: false };
+  world.tally.blown++;
+}
+
 /** Asks for one hop. While in the air, the latest request is kept for the landing. Under a kite, it steers by one column. */
 export function requestHop(world: World, direction: Direction): HopResult {
   const { hog, flight } = world;
@@ -1036,6 +1067,11 @@ export function requestHop(world: World, direction: Direction): HopResult {
   }
   hog.facing = direction;
   if (world.giant) return stride(world, direction);
+  const here = rowAt(world, hog.row);
+  if (isWatched(here, world.time) && isWatched(here, world.time - BLINK)) {
+    blow(world);
+    return 'blown';
+  }
   const toRow = hog.row + (direction === 'up' ? 1 : direction === 'down' ? -1 : 0);
   const toX = hopTarget(rowAt(world, toRow), hog.x, direction, world.time);
   if (toX === null) {
@@ -1114,6 +1150,14 @@ function clear(world: World, reach: number, whole: boolean): number {
     } else if (row.trap?.kind === 'crates') {
       // Its foot sends all the crates into the water: they carry whoever comes back.
       if (whole) for (const { column, across } of row.trap.cells) if (across) shove(world, index, column);
+    } else if (sleeperOf(row)) {
+      // It wakes for good, and runs away with its three rows.
+      let from = index;
+      while (sleeperOf(world.rows[from - 1])) from--;
+      for (let i = from; whole && sleeperOf(world.rows[i]); i++) {
+        const lane = world.rows[i] as Lane;
+        lane.trap = { ...lane.trap!, cells: lane.trap!.cells.map((cell) => ({ ...cell, turned: time })) };
+      }
     } else if (isWalled(row.trap)) {
       // Where it lands, a wall under its feet or beside them flies, whole. The carpets go on, over everybody.
       const { trap } = row;
@@ -1402,7 +1446,8 @@ export function stepWorld(world: World, dt: number): void {
   const { next, again } = hog;
   hog.next = null;
   hog.again = false;
-  if (next && !world.end && requestHop(world, next) === 'pushed' && again) requestHop(world, next);
+  // A hop asked in the air, before the eyes of the sleeper opened, is forgotten: nobody is punished for it.
+  if (next && !world.end && !isWatched(rowAt(world, hog.row), world.time) && requestHop(world, next) === 'pushed' && again) requestHop(world, next);
 }
 
 /** Cuts the last animation short, once it has been understood. */

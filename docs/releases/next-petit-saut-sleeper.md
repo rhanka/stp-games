@@ -1,0 +1,3 @@
+What changes: from row 22 on, the valley of Petit Saut has a third obstacle, a huge beast asleep beside three free rows. While it sleeps, one goes on; when it stirs, one stops; when its eyes are open, whoever moves is blown back by one row, and the round goes on. A hop that had begun before is never punished. The rows of a given draw in the valley can differ from before from there on.
+To see in the browser: choose the valley and play past row 22, in 3D with both looks, then in 2D, at both paces; cross while it sleeps, stay still under its eyes, move under its eyes; then the same with reduced motion and without sound; land beside it as a giant.
+Saved data: nothing new and nothing changed.
