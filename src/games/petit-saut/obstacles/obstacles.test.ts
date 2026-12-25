@@ -82,7 +82,9 @@ it.each(CASES)('draws its obstacles, all that floats on them and what they do un
   const real = data.obstacles[kind];
   // Some obstacles are made of rows that are not alike: a wall, then what goes between two walls.
   const floating = lanes.find(({ items }) => items.length > 0);
-  for (const lane of new Set([lanes[0], floating ?? lanes[0]])) {
+  // The yard in front of the beetle is bare.
+  const first = lanes.find(({ trap }) => trap!.mime) ?? lanes[0];
+  for (const lane of new Set([first, floating ?? first])) {
     const all = pictures(data, lane);
     /** Something is only in the first ones, in both views. */
     const more = (some: typeof all, others: typeof all, what: string) => {
