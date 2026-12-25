@@ -1,11 +1,12 @@
 /** What every patience must pass: the quality floor of docs/GAME_FACTORY.md that a machine can measure. A game calls it in its own test. */
 import { effect } from '@preact/signals';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, darkTestTheme, press, tap, testTheme } from '../../core/testing';
 import { contrast } from '../../gl/color';
 import { shade } from '../../gl3d/moods';
 import { createRecordingRenderer3D, RecordingRenderer3D } from '../../gl3d/testing';
 import { PACK } from '../cards';
+import { paperOf } from '../face';
 import { INKS, PAPER, SHADED } from '../face3d';
 import { SALON } from '../salon';
 import type { Skin } from '../view3d';
@@ -377,6 +378,19 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
     }
     expect(contrast(seen(SALON.card.paper, 'satin'), seen(SALON.card.shaded))).toBeGreaterThan(1.3);
     expect(contrast(seen(SALON.card.shaded), seen(SALON.table.felt, 'felt'))).toBeGreaterThan(3);
+  });
+
+  it.runIf(skin).each([['by day', testTheme], ['in the evening', darkTestTheme]])('is the baize alone in 2D too under the lamp, %s', (_, theme) => {
+    const first = vi.spyOn(patience.look, 'ground2d');
+    const game = started({ vue: 'lampe' });
+    game.view!.show('2d');
+    const r = Object.defineProperty(createRecordingRenderer({ ...VIEW }), 'theme', { value: theme });
+    game.render(r);
+    expect(first).not.toHaveBeenCalled();
+    first.mockRestore();
+    const [cloth] = r.calls.filter(({ method }) => method === 'clear').map(({ args }) => args[0] as typeof PAPER);
+    expect(cloth[1]).toBeGreaterThan(cloth[0]);
+    expect(contrast(paperOf(theme), cloth)).toBeGreaterThan(3);
   });
 
   it('has a tutorial that can be played, whose steps point at their card in both views, and never say that all is lost', () => {

@@ -129,6 +129,9 @@ interface Style {
 export interface Skin extends Style, Setting {
   /** On the table, under a card. */
   under(r3: Renderer3D, pose: Readonly<CardPose>): void;
+  /** Its cloth and its cards in 2D. */
+  readonly flat: Omit<Look, 'stock'>;
+  placeOf(place: Place): Place;
 }
 const CLASSIC: Style = {
   shape: SHAPE, pitch: (50 * Math.PI) / 180, converge: 0.94, margin: { x: 10, y: 0 }, needs: SEEN.solid,
@@ -171,7 +174,7 @@ interface Shown {
 export function createView3D(table: Table, skin?: Skin): View3D {
   const { look } = table;
   const setting: Setting = skin ?? table.setting;
-  const places = skin ? table.places.map((place): Place => ({ ...place, rise: 0 })) : table.places;
+  const { places } = table;
   const { shape, margin, models, ...style } = skin ?? CLASSIC;
   const { thickness: THICK, length: LONG } = shape;
   /** From one card to the next in a pile: they are pressed together, or the stock would be a tower. */
