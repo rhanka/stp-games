@@ -72,9 +72,6 @@ const readId = (value: unknown): string | undefined => {
   const { id } = fieldsOf(value);
   return typeof id === 'string' && id !== '' ? id : undefined;
 };
-/** The adults among the friends who may play now. */
-const readAdults = (value: unknown): readonly string[] | undefined =>
-  (Array.isArray(value) ? value.filter((one) => fieldsOf(one).state === 'yes').flatMap((one) => readPerson(one) ?? []).flatMap(({ kind, name }) => (kind === 'adult' && name !== null ? [name] : [])) : undefined);
 
 /** Gives the calls one signal, that ends all of them when the person has waited enough: `ms`, what is left of it after other calls. */
 export async function inTime<T>(ask: (late: AbortSignal) => Promise<T>, ms = PATIENCE): Promise<T> {
@@ -131,7 +128,6 @@ const readAccepted = (value: unknown): { id: string; back: number | null } | und
 
 export const calls = {
   me: (late?: AbortSignal) => call('me', { yes: (_, value) => readPerson(value), late }),
-  adults: (late?: AbortSignal) => call('friends', { yes: (_, value) => readAdults(value), late }),
   family: (late?: AbortSignal) => call('family', { yes: (_, value) => readFamily(value), late }),
 
   /** 404 here has one cause: the service is closed, and only those who have finished their first visit come in. */
