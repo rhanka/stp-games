@@ -272,6 +272,12 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   /** Of a ball on a rail: 1 when nothing is around it any more, on open wire or after the end of a glass, and 0 when all of its shadow stays inside. */
   const free = (rail: Rail, s: number, foot: number) =>
     !closed.includes(rail) ? 1 : rail.part.def.solid || rail.ride || rail.to || s < rail.crest ? 0 : clamp((GLASS_END - foot) / 0.2);
+  /** Where planks or a carrier meet the floor, the shadow along the light goes with the ball for a moment: 1 at the very end, 0 from 0.6 on. */
+  const meets = ({ part: { def }, ride, to, len }: Rail, s: number, foot: number) => {
+    const end = to ? Infinity : len - s;
+    if (ride) return (1 - clamp(end / 0.6)) * clamp((0.4 - foot) / 0.2);
+    return def.solid ? 1 - clamp(Math.min(s, end) / 0.6) : 0;
+  };
   /**
    * The shadow of a ball lies on the first thing under it, and never on the floor through a roof. A small one says where the ball touches what carries
    * it; a larger one along the light says how high the ball is. It is no wider than the room that it has, on a rail or beside it, so that it goes from
@@ -284,11 +290,14 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     if (touch > 0) r.shadow(x, 0.05, z, radius * 1.9 * touch, radius * 1.9 * touch);
     const [kx, ky, kz] = mood.key.direction;
     const [dx, dz] = [-kx / ky, -kz / ky];
-    let room = radius * 1.35 * out * (1 - sunk);
-    let high = 0;
-    if (foot > 0 && room > 0) {
+    const kept = rail !== null && out === 0;
+    let room = radius * 1.35 * (rail && kept ? meets(rail, s, foot) : out) * (1 - sunk);
+    let high = kept ? foot : 0;
+    if (!kept && foot > 0 && room > 0) {
       let beside = Infinity;
-      for (const { part: { def }, pts, ride } of closed) {
+      for (const other of closed) {
+        if (other === rail) continue; // the ball has left it: the rest of the way is air
+        const { part: { def }, pts, ride } = other;
         // Where the way of the light is nearest to this rail, both at the same height.
         let [near, level] = [Infinity, 0];
         for (let i = 0; i + 1 < pts.length; i++) {
