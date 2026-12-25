@@ -62,6 +62,14 @@ describe('Les quatre escaliers rules', () => {
     expect(rules.key(parseState('AS/2H/3C/4D/9S/KD/-/-/-/5C'))).toBe(rules.key(parseState('AC/2D/3H/4S/KS/9D/-/-/-/5H')));
   });
 
+  it('encodes all four staircase lengths apart in key()', () => {
+    const a = parseState('AS 4S/2H/3C/4D/-/-/-/-/-/5C');
+    const b = parseState('AS/2H 4S/3C/4D/-/-/-/-/-/5C');
+    expect(rules.key(a)).not.toBe(rules.key(b));
+    expect(rules.key(a).split('|')[0]).toBe('2,1,1,1');
+    expect(rules.key(b).split('|')[0]).toBe('1,2,1,1');
+  });
+
   it('keeps French tutorial strings short and English title no longer than French', () => {
     expect(fr.tutorial).toHaveLength(4);
     expect(en.tutorial).toHaveLength(4);

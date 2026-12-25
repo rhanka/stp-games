@@ -72,7 +72,12 @@ export function drawBadges(r: Renderer, at: (x: number, y: number) => { x: numbe
 }
 
 const GROUT = withAlpha(C.grout, 0.35);
-const identity = (x: number, y: number) => ({ x, y });
+const point = { x: 0, y: 0 };
+const identity = (x: number, y: number) => {
+  point.x = x;
+  point.y = y;
+  return point;
+};
 
 function ground2d(r: Renderer, { width, middle, stretch, places }: Plan, _won: number | null, _time: number, scene: Scene): void {
   const { height, theme } = r;

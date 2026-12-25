@@ -143,6 +143,6 @@ export const rules: Rules = {
   key({ piles, again }) {
     const enc = (pile: readonly Card[]) => String.fromCharCode(...pile.map((c) => rankOf(c) + 48));
     const waits = piles.slice(FIRST_WAIT, STOCK).map(enc).sort().join('~');
-    return `${piles.slice(0, FIRST_STAIR).map((p) => p.length).join('')}|${waits}|${enc(piles[STOCK])}|${enc(piles[WASTE])}|${again}`;
+    return `${piles.slice(FIRST_STAIR, FIRST_WAIT).map((p) => p.length).join(',')}|${waits}|${enc(piles[STOCK])}|${enc(piles[WASTE])}|${again}`;
   },
 };
