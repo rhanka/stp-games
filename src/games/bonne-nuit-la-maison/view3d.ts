@@ -96,8 +96,8 @@ function windowAt(r: Renderer3D, { gap, light, yawn }: ReturnType<Evening['room'
   r.box(0, 0, -0.14, 0.88, 0.91, 0.15, C.wood, 0.035);
   r.push();
   r.material('matte');
-  r.glow(light*0.7);
-  r.box(0, 0, -0.057, 0.76, 0.78, 0.024, mix(C.fold, C.light, light), 0);
+  r.glow(light * (r.reducedMotion ? 0.1 : 0.7));
+  r.box(0, 0, -0.057, 0.76, 0.78, 0.024, mix(C.fold, r.reducedMotion ? C.quietGlass : C.light, light), 0);
   r.pop();
   if (gap > 0) {
     // In the recess, a bear in a nightshirt leans on the sill.
@@ -124,10 +124,10 @@ function windowAt(r: Renderer3D, { gap, light, yawn }: ReturnType<Evening['room'
   const w = 0.39 - 0.31*gap;
   r.material('cloth');
   for (const side of [-1, 1]) {
-    r.box(side*(0.39-w/2), 0, 0.092, w, 0.79, 0.04, C.cloth, 0);
+    r.box(side*(0.39-w/2), 0, 0.092, w, 0.79, 0.04, r.reducedMotion ? C.quietCloth : C.cloth, 0);
     for (const f of [0.25, 0.72]) r.box(side*(0.39-w*f), 0, 0.12, 0.27*w, 0.78, 0.038, C.fold, 0.009);
   }
   r.material('wood');
   r.box(0, -0.385, 0, 0.92, 0.085, 0.4, C.milk, 0.018);
-  if (light) r.halo(0, 0.21, 0.15, 0.87, withAlpha(C.light, 0.17*light));
+  if (light && !r.reducedMotion) r.halo(0, 0.21, 0.15, 0.87, withAlpha(C.light, 0.17*light));
 }

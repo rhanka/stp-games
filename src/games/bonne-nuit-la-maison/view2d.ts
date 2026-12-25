@@ -7,6 +7,8 @@ import { drawStar } from '../../tiles/ui';
 import { awake, type House } from './rules';
 
 export const C = {
+  // Static changes keep the cloth and glass close in luminance.
+  quietGlass: hex(0xa78058), quietCloth: hex(0x575680),
   sky: hex(0x575786), night: hex(0x242342), hills: hex(0x343457), hedge: hex(0x224655),
   wall: hex(0xd88970), brick: hex(0xb96961), roof: hex(0x813849), tile: hex(0xed8161),
   wood: hex(0x44283a), milk: hex(0xffedcc), ink: hex(0x20172b), fur: hex(0xb56342),
@@ -31,7 +33,7 @@ export function evening(h: House, initial: number) {
       for (const i of h.windows) {
         const target = Number(awake(this.state, i));
         const distance = target - open[i];
-        open[i] += Math.sign(distance) * Math.min(Math.abs(distance), dt / 0.64);
+        open[i] += Math.sign(distance) * Math.min(Math.abs(distance), dt / 0.72);
       }
       this.rest = Math.min(1, this.rest + dt / 1.5);
     },
@@ -39,7 +41,7 @@ export function evening(h: House, initial: number) {
       const lit = awake(this.state, i);
       const t = still ? Number(lit) : open[i];
       return {
-        gap: ease(Math.min(1, t * 1.45)),
+        gap: ease(Math.min(1, t * 1.32)),
         light: ease(t),
         yawn: !lit && t > 0.5 ? Math.sin((1 - t) * Math.PI * 2) : 0,
       };
@@ -86,7 +88,7 @@ export function drawFlat(r: Renderer, eye: Front, h: House, s: Evening) {
     const dot = (a: number, b: number, radius: number, color: typeof C.ink) =>
       r.circle(cx + a*u, cy + b*u, radius*u, color);
     rect(-0.43, -0.43, 0.86, 0.87, C.wood);
-    rect(-0.38, -0.38, 0.76, 0.76, mix(C.fold, C.light, light));
+    rect(-0.38, -0.38, 0.76, 0.76, mix(C.fold, r.reducedMotion ? C.quietGlass : C.light, light));
     if (gap) {
       for (const side of [-1, 1]) {
         dot(side*0.135, -0.12, 0.09, C.fur);
@@ -105,7 +107,7 @@ export function drawFlat(r: Renderer, eye: Front, h: House, s: Evening) {
     }
     const w = 0.39 - gap*0.31;
     for (const left of [-0.39, 0.39-w]) {
-      rect(left, -0.39, w, 0.78, C.cloth);
+      rect(left, -0.39, w, 0.78, r.reducedMotion ? C.quietCloth : C.cloth);
       for (const f of [0.13, 0.6]) rect(left + w*f, -0.38, w*0.24, 0.74, C.fold);
     }
     rect(-0.46, 0.36, 0.92, 0.085, C.milk);
