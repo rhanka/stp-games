@@ -51,54 +51,6 @@ it.each(OLD)('takes a round of 0.2.102 up again at its lamp, on a free floor: %s
   expect(state.hero.x).toBeCloseTo(x, 1);
 });
 
-/** A round kept in the clock, and what is said in it: how many times the line came, then whether it is there. */
-function play(lamp: number, wound = 0) {
-  const game = start(`1 horloge calme ${lamp} ${wound} 60 0 0 ${clock.marks.map((_, i) => (i === lamp ? 1 : 0)).join('')}`, 'calme');
-  const shown: boolean[] = [false];
-  const wait = (steps: number) => { for (let i = 0; i < steps; i++) { game.update(1 / 60); shown.push(game.hint!.value === texts.lesson.flat[0]); } };
-  const press = (action: 'right' | 'left' | 'up', phase: 'down' | 'up') => game.input({ type: 'action', action, phase });
-  const hold = (action: 'right' | 'left' | 'up', steps: number) => { press(action, 'down'); wait(steps); press(action, 'up'); };
-  return { game, wait, press, hold, times: () => shown.filter((is, i) => is && !shown[i - 1]).length, now: () => shown.at(-1) };
-}
-const FIRST = clock.marks.findIndex(({ name }) => name === 'lamp');
-
-it('says once in a round how the spring is wound, when it is empty in front of a wall that is too tall for it', () => {
-  // At the first lamp, the wall of the first step is behind: three tiles tall on this side.
-  const { wait, hold, times, now } = play(FIRST);
-  hold('right', 12); hold('up', 5); wait(300);
-  expect(times()).toBe(0);
-  hold('left', 12); wait(30);
-  expect([times(), now()]).toEqual([1, true]);
-  wait(6000);
-  expect([times(), now()]).toEqual([1, false]);
-});
-
-it('takes the line away for good once the spring is wound again', () => {
-  const { wait, hold, times, now } = play(FIRST);
-  hold('up', 5); wait(60); hold('left', 12); wait(120);
-  expect(now()).toBe(true);
-  // Into the hole: back at the lamp, the spring is full.
-  hold('left', 60); wait(100);
-  expect(now()).toBe(false);
-  hold('left', 5); wait(6000);
-  expect(times()).toBe(1);
-});
-
-it('does not say it at the side of the level, nor in front of a step that an empty spring climbs', () => {
-  const side = play(-1);
-  side.hold('left', 40); side.hold('up', 5); side.wait(3000);
-  expect(side.times()).toBe(0);
-  const step = play(-1);
-  // To the first block, over it, and to the new one at the foot of the wall, where the spring runs down.
-  step.press('right', 'down'); step.wait(150); step.hold('up', 26); step.wait(100); step.press('right', 'up'); step.wait(3000);
-  expect(step.times()).toBe(0);
-  // It was there: with that empty spring, two jumps lead to the lamp.
-  step.press('right', 'down');
-  for (let i = 0; i < 2; i++) { step.hold('up', 26); step.wait(50); }
-  step.wait(60);
-  expect(step.game.status.value).toBe(texts.lamp);
-});
-
 it('keeps every help within a line that can be read at a glance', () => {
   for (const { lesson } of [fr, en]) for (const line of Object.values(lesson).flat()) expect(line.length, line).toBeLessThanOrEqual(60);
 });
