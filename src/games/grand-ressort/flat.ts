@@ -4,6 +4,7 @@ import { type Camera, type Level, placeMover, type State, TILE, tileAt } from '.
 import type { Thumbs } from './thumbs';
 import { INK } from './theme';
 import { woundOf } from './toy';
+import { CAR, isWagon, railsOf } from './train';
 
 /** What is seen: tiles across, and logical units of one tile. */
 export interface Window { readonly width: number; readonly height: number; readonly tile: number }
@@ -24,6 +25,17 @@ export function drawFlat(r: Renderer, level: Level, state: State, camera: Camera
   }
   const [left, right] = [Math.floor(camera.x - width / tile / 2), Math.ceil(camera.x + width / tile / 2)];
   const [low, high] = [Math.floor(camera.y - height / tile / 2), Math.ceil(camera.y + height / tile / 2)];
+  // Rails and wagons before the floors: a train that goes into the ground passes behind it.
+  for (const mover of level.movers ?? []) for (const [ax, ay, bx, by] of railsOf(mover)) if (bx > left && ax < right) r.line(px(ax), py(ay - 0.06), px(bx), py(by - 0.06), 0.14 * tile, INK.steel);
+  for (const mover of level.movers ?? []) if (isWagon(mover)) { // on its wheels, lit from inside; the engine has a nose and a lamp
+    placeMover(mover, steps, box);
+    const [x, y, w, h] = box;
+    rect(x, y + h - 1.05, w, 0.85, INK.train, 0.12);
+    for (let i = 0; i < (mover.wagon ? 4 : 1); i++) rect(x + 0.3 + i * 0.68, y + h - 0.8, 0.4, 0.4, INK.lamp, 0.06);
+    if (!mover.wagon) r.circle(px(x + w), py(y + h - 0.65), 0.22 * tile, INK.lamp);
+    for (const at of [0.55, w / 2, w - 0.55]) r.circle(px(x + at), py(y + h - CAR.rail + 0.3), 0.3 * tile, INK.steel);
+    rect(x, y + h - 0.2, w, 0.2, INK.stripe, 0.06);
+  }
   for (let y = low; y <= high; y++) for (let x = left; x <= right; x++) {
     const kind = x < 0 || x >= level.width ? TILE.solid : tileAt(level, x, Math.max(0, y));
     if (kind & TILE.solid) {
@@ -38,7 +50,7 @@ export function drawFlat(r: Renderer, level: Level, state: State, camera: Camera
     if (kind & TILE.danger) r.poly([px(x + 0.1), py(y), px(x + 0.5), py(y + 0.7), px(x + 0.9), py(y)], INK.danger);
     if (kind & TILE.spring) { rect(x + 0.1, y, 0.8, 0.8, INK.spring, 0.1); rect(x, y + 0.8, 1, 0.2, INK.white, 0.08); }
   }
-  for (const mover of level.movers ?? []) {
+  for (const mover of level.movers ?? []) if (!isWagon(mover)) {
     placeMover(mover, steps, box);
     const [x, y, w, h] = box;
     if (mover.throws) { // a box that opens: its coil, its lid, an arrow upwards

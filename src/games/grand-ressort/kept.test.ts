@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 import { advance, createTestContext } from '../../core/testing';
-import { placeHero, readLevel } from '../../platform';
+import { type LevelData, placeHero, readLevel } from '../../platform';
 import { explore, type Run } from '../../platform/robot';
 import module from './index';
-import { readBest, readRound, writeBest, writeRound } from './kept';
+import { piecesOf, readBest, readRound, writeBest, writeRound } from './kept';
 import { LEVELS } from './levels';
 import { createToy, feelOf, stepToy } from './toy';
 
@@ -37,6 +37,13 @@ it('takes a round up again at its last lamp, with its gears, its spring and its 
   expect(again.outcome.value).toBeNull();
 });
 
+it('still reads the rounds and the records of the first version, with its two levels', () => {
+  const [bench, clock] = LEVELS.map(readLevel);
+  expect([bench, clock].map(({ marks }) => marks.length)).toEqual([40, 31]);
+  expect(readRound('1 etabli normal 4 86 254 0 0 1001110000000000000000000000000000000000', LEVELS, readLevel)).toMatchObject({ place: 0, lamp: 4 });
+  expect(readBest('{"version":1,"best":{"etabli/normal":[1500,18],"horloge/calme":[1300,24]}}')).toEqual({ 'etabli/normal': [1500, 18], 'horloge/calme': [1300, 24] });
+});
+
 it('starts a new round, and says so, when the kept one is damaged', () => {
   const level = readLevel(LEVELS[0]);
   const lamp = level.marks.findIndex(({ name }) => name === 'lamp');
@@ -58,9 +65,11 @@ it('starts a new round, and says so, when the kept one is damaged', () => {
   }
 });
 
-/** A round left at the last lamp of the clock, at the calm pace, and the way from there to the end: searched once for all the tests. */
+const LAST = LEVELS[LEVELS.length - 1];
+const gearsOf = (data: LevelData) => piecesOf(readLevel(data));
+/** A round left at the last lamp of the last level, at the calm pace, and the way from there to the end: searched once for all the tests. */
 const left = (() => {
-  const [data, pace] = [LEVELS[1], 'calme'] as const;
+  const [data, pace] = [LAST, 'calme'] as const;
   const [level, feel] = [readLevel(data), feelOf(pace)];
   const lamp = level.marks.reduce((last, { name, x }, i) => (name === 'lamp' && (last < 0 || x > level.marks[last].x) ? i : last), -1);
   const taken = level.marks.map((_, i) => i === lamp);
@@ -81,13 +90,13 @@ const left = (() => {
 })();
 
 it('goes on at the pace of the round, and counts the gears of the row that is played now', () => {
-  expect(readRound(left.text, LEVELS, readLevel)).toMatchObject({ place: 1, pace: 'calme', got: 7 });
-  for (const [niveau, all, before] of [['tout', 54, 7], ['horloge', 24, 0]] as const) {
+  expect(readRound(left.text, LEVELS, readLevel)).toMatchObject({ place: LEVELS.length - 1, pace: 'calme', got: 7 });
+  for (const [niveau, all, before] of [['tout', LEVELS.reduce((sum, data) => sum + gearsOf(data), 0), 7], [LAST.id, gearsOf(LAST), 0]] as const) {
     const game = start({ prepared: left.text }, { niveau, allure: 'vif', vue: '2d' });
     follow(game, left.way());
     const gears = Number(game.chapter!.value.count.split('/')[0]);
     expect(game.outcome.value?.message).toContain(`${gears + before} engrenages sur ${all}`);
-    expect(Object.keys(readBest(game.progress!.value))).toEqual(['horloge/calme']);
+    expect(Object.keys(readBest(game.progress!.value))).toEqual([`${LAST.id}/calme`]);
   }
 });
 
@@ -101,17 +110,17 @@ it('keeps the best time and the most gears of each level at each pace, and forge
   expect(readBest(writeBest({ 'etabli/normal': [1500, 12] }))).toEqual({ 'etabli/normal': [1500, 12] });
   for (const text of ['', undefined, '{', '[1]', 'null', '{"version":2,"best":{"etabli/normal":[1,1]}}', '{"version":1,"best":{"etabli/normal":[0,1],"x":[1,1],"horloge/vif":["a",1],"horloge/calme":[1],"etabli/lent":[1,1],"etabli/calme":[900,99999],"grenier/calme":[1,1],"etabli/vif/x":[1,1]}}']) expect(readBest(text)).toEqual({});
   const play = (progress: string) => {
-    const game = start({ progress, prepared: left.text }, { niveau: 'horloge', allure: 'calme', vue: '2d' });
+    const game = start({ progress, prepared: left.text }, { niveau: LAST.id, allure: 'calme', vue: '2d' });
     follow(game, left.way());
     expect(game.outcome.value?.result).toBe('won');
     return game;
   };
   const first = play('');
-  const [steps, gears] = readBest(first.progress!.value)['horloge/calme'];
+  const [steps, gears] = readBest(first.progress!.value)[`${LAST.id}/calme`];
   expect(steps).toBeGreaterThan(600);
   expect(first.outcome.value!.message).not.toMatch(/meilleur|best/i);
   const second = play(first.progress!.value);
   expect(second.progress!.value).toBe(first.progress!.value);
   expect(second.outcome.value!.message).toMatch(/meilleur|best/i);
-  expect(readBest(play(writeBest({ 'horloge/calme': [steps + 60, gears + 3] })).progress!.value)).toEqual({ 'horloge/calme': [steps, gears + 3] });
+  expect(readBest(play(writeBest({ [`${LAST.id}/calme`]: [steps + 60, gears + 3] })).progress!.value)).toEqual({ [`${LAST.id}/calme`]: [steps, gears + 3] });
 });
