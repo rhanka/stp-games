@@ -38,8 +38,8 @@ vi.mock('./sound', async (original) => {
   const { settings } = await import('./settings');
   const none = () => {};
   const engine: Engine = {
-    open: none, setTension: none, go: () => { heard = 'go'; }, rest: () => { heard = 'rest'; }, finish: none, close: () => { heard = 'close'; },
-    effect: none, setVolumes: none, setPulse: none, beat: null, voices: 0,
+    open: none, setTension: none, play: () => { heard = 'go'; }, pause: () => { heard = 'rest'; }, end: none, close: () => { heard = 'close'; },
+    effect: none, hold: none, setVolumes: none, setPulse: none, beat: null, voices: 0,
   };
   return { sound: createSound({ settings, createContext: () => context as unknown as AudioContext, load: async () => () => engine }) };
 });

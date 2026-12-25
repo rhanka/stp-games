@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { parseChord, parsePitch } from './notes';
-import { arrange, barsOf, chordPitch, parseChords, parseLine, type Section, tonicOf, type World } from './score';
+import { arrange, barsOf, chordPitch, parseChords, parseLine, type Section, tonicOf, type Piece } from './score';
 
-const world = (section: Section, tracks: World['tracks'], more: Partial<World> = {}): World => ({
+const piece = (section: Section, tracks: Piece['tracks'], more: Partial<Piece> = {}): Piece => ({
   id: 'demo', title: 'Démo', tempo: 100, beats: 4, key: 'C', mode: 'major', gain: 1, tracks,
   sections: { a: section }, opening: { section: 'a' }, form: [{ section: 'a' }], turns: [0], figures: { won: section, lost: section, done: section }, ...more,
 });
-const played = (of: World) => arrange(of, { section: 'a', melody: 'lead' }).map(({ start, length, pitch }) => [start, length, pitch]);
+const played = (of: Piece) => arrange(of, { section: 'a', melody: 'lead' }).map(({ start, length, pitch }) => [start, length, pitch]);
 
 it('reads pitches and chords', () => {
   expect(['C4', 'A4', 'Bb3', 'F#5', 'Eb5'].map(parsePitch)).toEqual([60, 69, 58, 78, 75]);
@@ -28,7 +28,7 @@ it('refuses a bar that is not exactly full, and what it cannot read', () => {
   expect(() => parseLine('C4 D4', 2)).toThrow('No length yet');
   expect(() => parseLine('C4q ?q', 2)).toThrow('Cannot read');
   const short = { chords: 'C | F', lines: { melody: 'C4w' } };
-  expect(() => played(world(short, { lead: { instrument: 'piano', gain: 1 } }))).toThrow('1 bars instead of 2');
+  expect(() => played(piece(short, { lead: { instrument: 'piano', gain: 1 } }))).toThrow('1 bars instead of 2');
 });
 
 it('places the tones of a chord from its root, or as close as possible', () => {
@@ -44,18 +44,18 @@ describe('accompaniment', () => {
   const section = { chords: 'C F | G', lines: {} };
   it('never holds a note over the next chord, and plays a held sound again there', () => {
     const track = { gain: 1, low: 'C3', pattern: '1w' };
-    expect(played(world(section, { part: { ...track, instrument: 'piano' } }))).toEqual([[0, 2, 48], [4, 4, 55]]);
-    expect(played(world(section, { part: { ...track, instrument: 'pad' } }))).toEqual([[0, 2, 48], [2, 2, 53], [4, 4, 55]]);
+    expect(played(piece(section, { part: { ...track, instrument: 'piano' } }))).toEqual([[0, 2, 48], [4, 4, 55]]);
+    expect(played(piece(section, { part: { ...track, instrument: 'pad' } }))).toEqual([[0, 2, 48], [2, 2, 53], [4, 4, 55]]);
   });
   it('repeats a beat, and ends the section with its fill', () => {
-    const notes = played(world({ chords: 'C | C | C', lines: {} }, { drum: { instrument: 'kick', gain: 1, beat: 'x...|..x.', fill: 'xxxx' } }));
+    const notes = played(piece({ chords: 'C | C | C', lines: {} }, { drum: { instrument: 'kick', gain: 1, beat: 'x...|..x.', fill: 'xxxx' } }));
     expect(notes.map(([start]) => start)).toEqual([0, 6, 8, 9, 10, 11]);
   });
 });
 
 it('has patterns of a section, and written parts, that take the place of those of the track', () => {
   const tracks = { drum: { instrument: 'kick', gain: 1, beat: 'x...', fill: 'xxxx' }, low: { instrument: 'bass', gain: 1, low: 'C2', pattern: '1w' } } as const;
-  const starts = (section: Section, wanted: string) => arrange(world(section, tracks), { section: 'a' }).filter(({ track }) => track === wanted).map(({ start }) => start);
+  const starts = (section: Section, wanted: string) => arrange(piece(section, tracks), { section: 'a' }).filter(({ track }) => track === wanted).map(({ start }) => start);
   const one = { chords: 'C | C', lines: { low: 'C2h E2 | G2q A2 B2 C3' }, plays: { drum: '..x.' } };
   expect(starts(one, 'low')).toEqual([0, 2, 4, 5, 6, 7]);
   expect(starts(one, 'drum')).toEqual([2, 6]);
@@ -63,17 +63,17 @@ it('has patterns of a section, and written parts, that take the place of those o
 });
 
 it('swings the sixteenths alone when the music is tight', () => {
-  const tight = world({ chords: 'C', lines: { melody: 'C4s D4 E4 F4 G4h.' } }, { lead: { instrument: 'piano', gain: 1 } }, { swing: 0.6, tight: true });
+  const tight = piece({ chords: 'C', lines: { melody: 'C4s D4 E4 F4 G4h.' } }, { lead: { instrument: 'piano', gain: 1 } }, { swing: 0.6, tight: true });
   expect(played(tight).map(([start]) => start)).toEqual([0, 0.3, 0.5, 0.8, 1]);
 });
 
 it('gives the effects the major key that shares the notes of a minor music', () => {
-  const keyOf = (mode: World['mode']) => tonicOf(world({ chords: 'C', lines: {} }, {}, { mode }));
+  const keyOf = (mode: Piece['mode']) => tonicOf(piece({ chords: 'C', lines: {} }, {}, { mode }));
   expect([keyOf('major'), keyOf('blues'), keyOf('minor'), keyOf('dorian')]).toEqual([0, 0, 3, 3]);
 });
 
 it('moves the notes that fall between the beats, and nothing else', () => {
-  const swinging = world({ chords: 'C', lines: { melody: 'C4e D4 E4q F4e G4 A4q' } }, { lead: { instrument: 'piano', gain: 1 } }, { swing: 0.6 });
+  const swinging = piece({ chords: 'C', lines: { melody: 'C4e D4 E4q F4e G4 A4q' } }, { lead: { instrument: 'piano', gain: 1 } }, { swing: 0.6 });
   expect(played(swinging).map(([start]) => start)).toEqual([0, 0.6, 1, 2, 2.6, 3]);
   expect(barsOf(swinging.sections.a)).toBe(1);
 });

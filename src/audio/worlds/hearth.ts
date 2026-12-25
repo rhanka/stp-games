@@ -1,7 +1,7 @@
-import type { World } from '../score';
+import type { Piece } from '../score';
 
 /** Cards and pairs: a slow waltz by the fire. */
-export const hearth: World = {
+export const hearth: Piece = {
   id: 'coin-du-feu',
   title: 'Au coin du feu',
   tempo: 80,

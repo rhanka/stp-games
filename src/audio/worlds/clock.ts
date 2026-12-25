@@ -1,7 +1,7 @@
-import type { World } from '../score';
+import type { Piece } from '../score';
 
 /** Numbers and words: two light voices that answer each other as regularly as a clock. */
-export const clock: World = {
+export const clock: Piece = {
   id: 'horloge',
   title: 'La petite horloge',
   tempo: 92,

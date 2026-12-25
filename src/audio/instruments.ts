@@ -1,6 +1,6 @@
 /** The instruments. Each one makes the samples of one note; the mixer then plays them, a semitone higher or lower if needed. */
-import { frequencyOf } from './notes';
-import { addGlide, addNoise, addPartials, addRoom, finish, loopOf, type Partial, RATE, samplesFor } from './synthesis';
+import { frequencyOf } from './notes.js';
+import { addGlide, addNoise, addPartials, addRoom, finish, loopOf, type Partial, RATE, samplesFor } from './synthesis.js';
 
 export interface Instrument {
   /** Lowest and highest pitch that sound well. Null for a drum, which has a single sound. */

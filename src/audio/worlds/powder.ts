@@ -1,4 +1,4 @@
-import type { World } from '../score';
+import type { Piece } from '../score';
 
 const both = (tune: string) => ({ melody: tune, wide: tune });
 
@@ -6,7 +6,7 @@ const both = (tune: string) => ({ melody: tune, wide: tune });
  * Down a white slope: a fast, bright tune that turns left and right, then slides. In the jump the drums are gone and the wind is left.
  * Original, written for stp-games directly in this format: no existing work, theme or recording was transcribed or imitated.
  */
-export const powder: World = {
+export const powder: Piece = {
   id: 'poudreuse',
   title: 'Poudreuse',
   tempo: 166,
