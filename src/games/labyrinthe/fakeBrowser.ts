@@ -212,7 +212,8 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
   const button = { localName: 'button', textContent: 'Tourner' };
   const panel = { localName: 'section', textContent: 'Gagné !' };
   const ended = () => broken !== 'ends' && !!game?.outcome.value;
-  const elements: Record<string, () => object | null> = {
+  /** What is not here is not in the page. */
+  const elements: Partial<Record<string, () => object | null>> = {
     '.score': () => ({ textContent: `Score : ${(game?.score.value ?? 0) + (broken === 'score' && time > 5000 ? 1 : 0)}` }),
     '.end': () => (ended() ? panel : null),
     '.stage canvas': () => canvas,
@@ -224,7 +225,7 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
       addEventListener: (type: string, run: (event: unknown) => void) => void heard.set(type, [...(heard.get(type) ?? []), run]),
       removeEventListener: (type: string, run: (event: unknown) => void) => void heard.set(type, (heard.get(type) ?? []).filter((one) => one !== run)),
     },
-    document: { querySelector: (selector: string) => elements[selector]() },
+    document: { querySelector: (selector: string) => elements[selector]?.() ?? null },
     performance: { now: () => time },
   };
   const usual = Object.fromEntries(Object.keys(globals).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
