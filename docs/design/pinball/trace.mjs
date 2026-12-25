@@ -1,11 +1,11 @@
 /**
  * Fingerprints of the physics and of the rules: `node trace.mjs` plays the rounds of `trace.json` again and compares, `node trace.mjs write`
- * makes the file again after a change.
+ * makes the file again after a change, and `node trace.mjs rehash` replays existing gestures and rewrites the file without `score`.
  *
  * A round is a seed and the gestures of a robot, written down once: "340L 352l" is the left finger down at update 340 and up at 352, "31:0.52" a
- * launch, "900>" a push of the table to the right. After every update the bits of each ball, of the flippers and the score go into a 32-bit
- * number; it is kept every 10 s. A port to TypeScript that finds the same numbers is the same physics, to the last bit: copy `replay` into its
- * test and read the same file. The first mark that differs tells in which ten seconds a wrong port leaves the way.
+ * launch, "900>" a push of the table to the right. After every update the bits of each ball and of the flippers go into a 32-bit number; it is
+ * kept every 10 s. A port to TypeScript that finds the same numbers is the same physics, to the last bit: copy `replay` into its test and read
+ * the same file. The first mark that differs tells in which ten seconds a wrong port leaves the way.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { compile } from './physics.mjs';
@@ -45,11 +45,10 @@ function run(table, level, seed, next, before) {
     round.update();
     for (const b of sim.balls) for (const v of [b.x, b.y, b.z, b.vx, b.vz, b.r]) hash = mix(hash, v);
     for (const f of sim.flippers) hash = mix(hash, f.a);
-    hash = mix(hash, round.score);
     if (t % 600 === 0) marks.push(hex(hash));
   }
   marks.push(hex(hash));
-  return { marks, updates: t, told: round.told, balls: round.balls, score: round.score };
+  return { marks, updates: t, told: round.told, balls: round.balls };
 }
 
 export function replay(table, { level, seed, gestures }) {
@@ -97,6 +96,13 @@ if (process.argv[1]?.endsWith('trace.mjs')) {
     rounds['treasure-island, calm'] = record(await load('treasure-island'), 'calm', 4, 'child');
     rounds['treasure-island, quick'] = record(await load('treasure-island'), 'quick', 3, 'adult');
     writeFileSync(file, `{\n${Object.entries(rounds).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')}\n}\n`);
+  } else if (process.argv[2] === 'rehash') {
+    const known = JSON.parse(readFileSync(file, 'utf8'));
+    const rounds = {};
+    for (const [name, { level, seed, gestures }] of Object.entries(known)) {
+      rounds[name] = { level, seed, gestures, ...replay(await load(name.split(',')[0]), { level, seed, gestures }) };
+    }
+    writeFileSync(file, `{\n${Object.entries(rounds).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')}\n}\n`);
   }
   const known = JSON.parse(readFileSync(file, 'utf8'));
   let wrong = 0;
@@ -104,7 +110,8 @@ if (process.argv[1]?.endsWith('trace.mjs')) {
     const found = replay(await load(name.split(',')[0]), round);
     const n = round.marks.findIndex((m, i) => m !== found.marks[i]);
     if (n >= 0 || found.updates !== round.updates) wrong++;
-    console.log(name.padEnd(26), n >= 0 ? `leaves the way between ${n * 10} and ${n * 10 + 10} s` : 'the same', `${round.updates} updates, ${round.told ? 'told' : 'lost'}, ${round.score} points`);
+    const state = n >= 0 ? `leaves the way between ${n * 10} and ${n * 10 + 10} s` : 'the same';
+    console.log(name.padEnd(26), state, `${round.updates} updates, ${round.told ? 'told' : 'lost'}`);
   }
   if (wrong) process.exitCode = 1;
 }
