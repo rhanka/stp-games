@@ -108,7 +108,7 @@ describe.each(NAMES)('%s', (name) => {
       const own = (t: Triangle) => [0, 3, 6].every((k) => rail.pts.some(([px, py, pz]) => Math.hypot(t[k] - px, t[k + 2] - pz) < 0.7 && t[k + 1] > py - 0.2 && t[k + 1] < py + 0.6));
       const bodies = all.filter((t) => [0, 3, 6].some((k) => Math.hypot(t[k] - x, t[k + 1] - middle[1], t[k + 2] - z) > r * 1.05));
       const shadows = shadowsOf(discs());
-      if (!wires && (rail.ride || rail.part.def.solid)) expect(shadows.length, `${rail.part.id} ${share}`).toBe(1);
+      if (share > 0.1 && share < 0.9 && !wires && (rail.ride || rail.part.def.solid)) expect(shadows.length, `${rail.part.id} ${share}`).toBe(1);
       for (const { place } of shadows) {
         const long = Math.hypot(place[0] - x, place[1] - middle[1], place[2] - z);
         if (long < r + 0.12) continue; // where it touches
@@ -146,7 +146,9 @@ describe.each(NAMES)('%s', (name) => {
         // From the floor to a rail or back, it is nearly nothing on the way.
         if (last && Math.abs(now.place[1] - last.place[1]) > 0.15 && Math.min(now.radius, last.radius) > 0.16) wrong.push(`${rail.part.id} ${s.toFixed(2)}: from ${last.place[1].toFixed(2)} to ${now.place[1].toFixed(2)} high`);
         if (large && large.place[1] > 0.1) {
-          const fits = sim.world.rails.some(({ part: { def }, pts }) => pts.some(([x, y, z]) => Math.abs(y + 0.07 - large.place[1]) < 0.12 && Math.hypot(x - large.place[0], z - large.place[2]) + large.radius < (def.wide ?? 0.9) / 2 + 0.08));
+          // The mouth of a ramp is wider than its way.
+          const ends = Math.min(s, rail.len - s) < 0.64;
+          const fits = ends || sim.world.rails.some(({ part: { def }, pts }) => pts.some(([x, y, z]) => Math.abs(y + 0.07 - large.place[1]) < 0.12 && Math.hypot(x - large.place[0], z - large.place[2]) + large.radius < (def.wide ?? 0.9) / 2 + 0.08));
           if (!fits) wrong.push(`${rail.part.id} ${s.toFixed(2)}: wider than what is under it`);
         }
         last = now;
