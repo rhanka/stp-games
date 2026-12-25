@@ -70,7 +70,7 @@ export interface InputInit {
   isActive(): boolean;
   send(event: InputEvent): void;
   /** For a game whose view can be turned now: two fingers, Shift with a direction, Home and V. */
-  view3d?: { isActive(): boolean; send(event: ViewEvent): void };
+  view3d?: { isActive(): boolean; keepTouch?(): boolean; send(event: ViewEvent): void };
 }
 
 export interface InputSource {
@@ -171,7 +171,7 @@ export function attachInput({ canvas, box: board = canvas, view, fingers = 1, is
     }
     if (!isActive() || pair) return;
     if (pointers.length === fingers) {
-      if (fingers === 2 || !hasView() || event.pointerType === 'mouse') return;
+      if (fingers === 2 || !hasView() || view3d?.keepTouch?.() || event.pointerType === 'mouse') return;
       const [first] = pointers;
       endPointer(first); // a piece in hand goes home
       capture(event);

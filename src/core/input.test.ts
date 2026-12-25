@@ -20,7 +20,7 @@ it('ignores taps, slow drags and diagonals', () => {
 describe('attached to a round', () => {
   const init = (type: string, fields: object) => Object.assign(new Event(type, { cancelable: true }), fields);
 
-  interface Setup { box?: { left: number; top: number; width: number; height: number }; turns?: { active: boolean }; fingers?: 2 }
+  interface Setup { box?: { left: number; top: number; width: number; height: number }; turns?: { active: boolean; keepTouch?(): boolean }; fingers?: 2 }
 
   function setup({ box, turns, fingers }: Setup = {}) {
     const page = new EventTarget();
@@ -47,7 +47,7 @@ describe('attached to a round', () => {
       fingers,
       isActive: () => session.state.peek().phase === 'playing',
       send: session.input,
-      view3d: turns && { isActive: () => turns.active, send: (event) => turned.push(event) },
+      view3d: turns && { isActive: () => turns.active, keepTouch: turns.keepTouch, send: (event) => turned.push(event) },
     });
     session.onInterrupt(source.release);
     session.start({});
@@ -120,6 +120,16 @@ describe('attached to a round', () => {
 
   describe('to a view that turns', () => {
     const phases = (events: { phase?: string }[]) => events.map(({ phase }) => phase);
+
+    it('can keep the first tap when another finger lands', () => {
+      const { received, turned, pointer } = setup({ turns: { active: true, keepTouch: () => true } });
+      pointer('pointerdown', 20, 40);
+      pointer('pointerdown', 130, 60, 2);
+      pointer('pointerup', 130, 60, 2);
+      pointer('pointerup', 20, 40);
+      expect(received).toMatchObject([{ phase: 'down', x: 10 }, { phase: 'up', x: 10 }]);
+      expect(turned).toEqual([]);
+    });
 
     it('gives two fingers to the view, by their middle, and none of them to the game', () => {
       const { received, turned, pointer } = setup({ turns: { active: true } });

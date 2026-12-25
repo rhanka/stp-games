@@ -145,6 +145,8 @@ export interface GameView {
   /** The player has turned the view away from its base: the shell offers to come back. */
   readonly moved: ReadonlySignal<boolean>;
   turn(event: ViewEvent): void;
+  /** Keep a tap on a piece when a second finger lands during it. */
+  keepTouch?(): boolean;
   /** Shows a view at once, for instance when 3D cannot start. */
   show(view: '2d' | '3d'): void;
   /** For a flat view in later.ts: what is said while the player waits for it, or once it has not come. Null: nothing to say. */

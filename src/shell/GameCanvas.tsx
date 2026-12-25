@@ -261,7 +261,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
       fingers: meta.fingers,
       isActive: playing,
       send: session.input,
-      view3d: { isActive: () => shown.scene && game()?.view !== undefined, send: session.turn },
+      view3d: { isActive: () => shown.scene && game()?.view !== undefined, keepTouch: () => game()?.view?.keepTouch?.() ?? false, send: session.turn },
     });
     const stopInterrupt = session.onInterrupt(input.release);
 
