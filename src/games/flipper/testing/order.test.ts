@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { STEP } from '../../../core/testing';
 import { BACK, LAY_FRAGMENT, LAY_VERTEX } from '../../../gl3d/fluid';
 import { QUALITIES } from '../../../gl3d/quality';
+import { eyeOf } from '../../../gl3d/renderer';
 import { INSTANCE_FLOATS } from '../../../gl3d/scene';
 import { BACKDROP_FRAGMENT, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX } from '../../../gl3d/shaders';
 import { withoutNotes } from '../../../shell/build/shaders';
@@ -13,7 +14,7 @@ import { createRound } from '../rules';
 import { mirrored } from '../steel3d';
 import { TABLE_NAMES, TABLES, type TableName } from '../tables';
 import { PARTS, solidView } from './parts';
-import { apart, drawn, openScene, type Triangle } from './space';
+import { apart, DRAWN, drawn, openScene, type Triangle } from './space';
 
 const NAMES = TABLE_NAMES.filter((name) => PARTS[TABLES[name].id]);
 type Point = readonly number[];
@@ -288,11 +289,52 @@ describe.each(NAMES)('%s', (name) => {
         }
         expect(ways.length, id).toBeGreaterThan(4);
         // It neither stops nor leaps forward: the height that it loses goes into its way down.
-        console.info(`fall: ${name} ${id} from ${speed}: ${Math.max(...ways.map(({ forward }) => Math.abs(forward / ways[0].forward - 1))).toFixed(3)} of its speed forward, ${ways.map(({ forward }) => forward.toFixed(1)).join(' ')}`);
         for (const { forward } of ways) expect(Math.abs(forward / ways[0].forward - 1), `${id} ${JSON.stringify(ways)}`).toBeLessThan(0.35);
         ways.slice(1).forEach(({ down }, n) => expect(down, `${id} ${JSON.stringify(ways)}`).toBeGreaterThan(ways[n].down));
       }
     }
+  });
+
+  if (name === 'twenty-thousand-leagues') it('holds the whole ball inside the ship, from one door to the other', () => {
+    const { sim, view, at } = start(name);
+    const salon = sim.world.rails.find(({ part }) => part.id === 'salon')!;
+    // The still picture is put back by 0.04 at most: the ball stays further than that under the plates.
+    const under = 0.05;
+    const scenes = DRAWN.map((level) => [level, openScene(level)] as const);
+    // The eye of a phone, and the lower one of a wide screen.
+    const cameras = [false, true].map((clear) => {
+      const scene = openScene();
+      if (clear) Object.assign(scene.free, { x: 0, y: 0, width: 1280, height: 800, clear });
+      return scene;
+    });
+    const wrong: string[] = [];
+    for (let n = 1; n < 20; n++) {
+      at(1, salon, n / 20);
+      const [{ x, y: foot, z, r }] = sim.balls;
+      const middle = [x, foot + r, z];
+      const bodies = scenes.map(([level, scene]) => [level, drawn(view, scene).filter((t) => [0, 3, 6].some((k) => Math.hypot(t[k] - x, t[k + 1] - middle[1], t[k + 2] - z) < 1.8))] as const);
+      cameras.forEach((scene, wide) => {
+        scene.reset();
+        view.render(scene, null);
+        const [first] = scene.camera!.views;
+        const v = first.view;
+        const eye = eyeOf(new Float64Array(4), first);
+        const way = middle.map((k, i) => eye[i] - k);
+        const long = Math.hypot(...way);
+        for (const [level, near] of bodies) {
+          let out = 0;
+          for (let a = -0.95; a < 1; a += 0.19) for (let b = -0.95; b < 1; b += 0.19) {
+            if (a * a + b * b > 0.98) continue;
+            // A place of the side of the ball that the eye sees, and a little further on the way to the eye.
+            const front = Math.sqrt(1 - a * a - b * b) * r + under;
+            const from = middle.map((k, i) => k + r * (a * v[4 * i] + b * v[4 * i + 1]) + (front * way[i]) / long);
+            if (!near.some((t) => between(t, from, from.map((k, i) => k + (6 * way[i]) / long)))) out++;
+          }
+          if (out) wrong.push(`${wide ? 'wide' : 'phone'} ${level} ${n / 20}: ${out}`);
+        }
+      });
+    }
+    expect(wrong).toEqual([]);
   });
 
   if (name === 'treasure-island') it('keeps the glow of the sun before the sky and the sun, and behind the ship, over all its face', () => {

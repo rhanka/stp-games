@@ -185,11 +185,14 @@ no more until it has moved.
 
 **A ball never slides on nothing.** The way of a wire or of the lock stays over `LIP` = 0.88 until its drawing ends (0.6 for the plain shape of a table that nobody has drawn, `scenes/plain.ts`). The rest, 1.4 units to the floor, is still a line that the ball follows, but it has the shape of a fall: the ball nearly keeps its speed forward and comes
 down faster and faster. A ball on the floor, 0.72 high, passes under the end.
+The most that its speed forward changes from its value at the end of the wire, with a ball that comes at 6 and at 12: 0.099 on Eighty Days, 0.094 on Twenty Thousand Leagues, 0.081 on Treasure Island, 0.080 on the Odyssey. It is a loss: a rail holds back a ball that goes faster than its `max` (8 or 9), and here it goes at 10 to 11. The test allows 0.35.
 
 **What is behind stays behind.** Three rules hold on every table. `testing/order.test.ts` holds the first against what is drawn, on every rail, at the first step of the story. It reads the second and the third in the shaders that are sent; `testing/over.test.ts` also follows the lights around the ball under what lies over it. How the last two look is seen in a browser only.
 - The shadow of the ball lies on the first thing under it (`drawShadow`). Planks, a hull and glass keep it, but for the end of a glass, where it fades from `LIP` to 0.2 lower. `open` of a scene names the rails of open wire: under them the small one, where the ball touches, comes on the floor from 0.5 down. The larger one, along the light, comes only within 0.25 of the floor and grows as the ball comes down: higher up it would fall through a wall, the frame or a wagon. On planks, in glass and on a ride it stays away over 0.08, and has the 0.25 of the others only in the last 0.3 of the way. So a ball that leaves its rail keeps the size of its shadow. The shadow comes down to the floor at that moment, because the ball does: without a rail it has no height in the rules, a bumper pushes it along the floor and not up, and the picture shows its fall in one step (0.4 at the end of the train, less elsewhere).
 - A light comes at most `CLEAR` = 0.5 in front of its source, to clear its own lamp: what stands further in front hides it. Over the table it fades before the floor cuts it. Out in the sky it has the depth of an upright sheet, else the sky cuts the upper half of a sunset. The edge of a thing in front of a light is as sharp as the thing.
 - The still picture of the levels `medium` and `low` goes back a little in depth, so that what lies on the floor stays seen. At the edge of a thing it goes back by the slope of that thing alone, and not at all for a rod: else the ball came out before a rod that is in front of it. It costs no triangle and no call, and four readings of the depth where the picture has an edge.
+
+A thing that hides a ball must also be wide enough for it. The ship of Twenty Thousand Leagues lay with its axis on the rail of the ride, and the ball is carried 0.36 over that rail: near the two doors it came through the plates. The axis now goes near the middle of the ball, and `testing/order.test.ts` holds the ball 0.05 under the plates from one door to the other, which is more than the step back of the still picture.
 
 The last two are pieces of shader in `order3d.ts`, for this game alone.
 
@@ -692,7 +695,7 @@ salon, seen through the large window, with a warm light that follows it. During 
 | Sea floor | all around | low dunes, darker with the distance | `4f8f86` to `1c5a66`, earth | 3,900 |
 | Floor | | blue enamel chart: route in brass, a depth gauge, the whirlpool at (-0.5, 9.7), a net of light | `0d4a63`, lacquer | 1,000 |
 | Frame | | with 58 rivets of 0.06 | iron `17404c`, brass `dba94e` | 4,600 |
-| Submarine | (0.15, 1.95, -0.35), turned by 15° | a smooth cigar of 9.6 x 1.36, plates and lines of rivets, a platform, a pilot's cage, a lantern, side planes, a spur, a propeller with four blades; an oval window of 2 x 1 on the salon | steel | 9,700 |
+| Submarine | (0.15, 2.3, -0.36), turned by 16° | a smooth cigar of 9.6 x 1.36, plates and lines of rivets, a platform, a pilot's cage, a lantern, side planes, a spur, a propeller with four blades; an oval window of 2 x 1 on the salon | steel | 9,700 |
 | Ramp to the hatch | on `hatch` | steel plates, brass rails, a small light every 0.9 | `6f97a3` | 4,500 |
 | Glass tube of the lock | on `lock` | five thin rods and a brass ring every 0.96, bubbles inside | glass `bfeef0` | 5,600 |
 | Reef | (-4, 5) to (-3.5, 9) and along the arch | rocks of 0.5 with corals of 0.6 | stone `5f7f86`; `ff7a6a` `ffb04a` `e85a9a` `b57ae8` | 9,700 |
