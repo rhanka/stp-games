@@ -27,12 +27,13 @@ export function createView(race: Race, texts: Texts, paint: Paint = 'rouge'): Vi
   const paletteFor = paletteOf(track.scenery, race.karts[0].pilot, paint);
   return {
     draw(r, eye, cheer) {
-      if (r.width > VIEW.width) {
+      const podium = race.phase === 'podium' || race.phase === 'over';
+      if (!podium && r.width > VIEW.width) {
         const zoom = r.height / FIELD_HEIGHT;
         r = framed.on(r, { width: r.width / zoom, height: FIELD_HEIGHT, left: 0, top: 0, zoom });
       }
       const p = paletteFor(r.theme);
-      if (race.phase === 'podium' || race.phase === 'over') drawPodium(r, p, race, texts, cheer);
+      if (podium) drawPodium(r, p, race, texts, cheer);
       else drawRace(r, p, race, eye);
     },
   };
@@ -370,7 +371,7 @@ function drawPodium(r: Renderer, p: Palette, race: Race, texts: Texts, cheer: nu
   const { theme } = r;
   const ground = 372;
   r.clear(p.sky);
-  r.rect(0, ground - 30, r.width, FIELD_HEIGHT - ground + 30, p.ground[0]);
+  r.rect(0, ground - 30, r.width, (r.width > VIEW.width ? r.height : FIELD_HEIGHT) - ground + 30, p.ground[0]);
   const time = r.reducedMotion ? 0 : race.elapsed;
   for (let i = 0; i < 26; i++) {
     const x = (i * 83 + 17) % r.width;
@@ -379,7 +380,7 @@ function drawPodium(r: Renderer, p: Palette, race: Race, texts: Texts, cheer: nu
     if (i % 2) r.circle(x, y, 3.5, color);
     else r.rect(x - 3, y - 3, 7, 7, color, { rotation: i + time });
   }
-  r.text(texts.podium, r.width / 2, 34, 19, theme.text, { weight: 'bold' });
+  r.text(texts.podium, r.width / 2, 34, r.width > VIEW.width ? 21 : 19, theme.text, { weight: 'bold' });
   race.order.forEach((index, place) => {
     const kart = race.karts[index];
     const front = place >= 3;

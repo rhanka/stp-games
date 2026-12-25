@@ -31,6 +31,8 @@ const FAR = 88;
 const FOG = { near: 48, far: 84 };
 /** Metres over which the scenery shrinks before the camera reaches it. */
 const MAKE_WAY = 3;
+/** Wide stages draw more roadside objects. Shrink them into the mist from 48 to 62 m. */
+const FADE = 14;
 const TILE = 10;
 /** Heights of the podium. */
 const STEPS = [3.1, 2.55, 2.1];
@@ -85,7 +87,7 @@ export function createView3D(race: Race, texts: Texts, paint: Paint = 'rouge'): 
     drawOver(r) {
       if (race.phase !== 'podium' && race.phase !== 'over') return;
       const { theme } = r;
-      r.text(texts.podium, area.width / 2, 34, 19, theme.text, { weight: 'bold' });
+      r.text(texts.podium, area.width / 2, 34, area.width > VIEW.width ? 21 : 19, theme.text, { weight: 'bold' });
       for (let place = 0; place < 3; place++) {
         project(stand, PODIUM_X[place] * 2.6, STEPS[place] - 0.55, 1.35, point);
         r.text(String(place + 1), point[0], point[1], 30, place === 0 ? theme.accentText : theme.text, { weight: 'bold' });
@@ -166,8 +168,7 @@ function drawRace(r3: Renderer3D, p: Palette, race: Race, eye: Eye, rig: Rig): v
     if (!seen(thing.x, thing.z, 2.5)) continue;
     const gap = Math.hypot(thing.x - cameraX, thing.z - cameraZ);
     const near = rig.clear === 0 ? thing.size : thing.size * clamp((gap - rig.clear) / MAKE_WAY, 0, 1);
-    // Ease distant scenery out at the mist, leaving the road and racers in full view.
-    const size = r3.width > VIEW.width ? near * clamp((FOG.far - 22 - gap) / 14, 0, 1) : near;
+    const size = r3.width > VIEW.width ? near * clamp((FOG.near + FADE - gap) / FADE, 0, 1) : near;
     if (size === 0) continue;
     r3.shadow(thing.x, 0.01, thing.z, 3.2 * size, 3.2 * size);
     r3.push();

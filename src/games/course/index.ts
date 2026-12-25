@@ -26,7 +26,7 @@ const meta: GameMeta = {
   rules: texts.rules,
   players: 1,
   view: VIEW,
-  wide: { height: VIEW.height, paper: true },
+  wide: { height: VIEW.height, paper: 162 },
   categories: ['adresse'],
   // Speed, with other karts all around.
   energy: 'very-lively',
