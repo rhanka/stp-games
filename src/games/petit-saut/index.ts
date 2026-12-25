@@ -344,7 +344,9 @@ function create(ctx: GameContext): GameInstance {
       news = NEWS_TIME;
     }
     camera += ((world.flight?.row ?? world.hog.row) - camera) * (1 - Math.exp(-6 * dt));
-    if (!world.end && notice > 0) status.value = texts.blocked;
+    // What the sleeper is about to do matters more than a way that is closed.
+    const roused = trapAhead(world);
+    if (!world.end && notice > 0 && roused !== 'stir' && roused !== 'gaze') status.value = texts.blocked;
     else if (world.end || landed || !world.hog.hop) status.value = describe();
     best.value = giants ? world.tally.tossed : world.best;
     mood.value = feel();
