@@ -70,7 +70,8 @@ function createColors(theme: Theme, camera: BoardCamera, free: Area, skin?: Skin
     last: pair(LAST, 0.42),
     check: pair(ALARM, 0.45),
     chosen: pair(SIGNAL, 0.4),
-    corner: mix(LAST, dark, 0.3),
+    // The yellow is nearly as light as a light square: the corners are what is seen there.
+    corner: dark,
     ...skin?.marks,
     white: { body: light, trim: mix(dark, light, 0.12), shade: mix(light, dark, 0.4) },
     black: { body: dark, trim: mix(light, dark, 0.12), shade: mix(dark, [0, 0, 0, 1], 0.4) },
