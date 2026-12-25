@@ -130,3 +130,27 @@ it('shows a hint without turning and ends all four gardens with the same result'
     expect(g.saves!.value).toBe('');
   }
 });
+
+it('rejects damaged turns, wrong parts, impossible lengths and stray shelf marks', () => {
+  const g = open('2d');
+  tile(g, 0);
+  const good = state(g);
+  for (const damage of [{ group: 1 }, { state: 'bad' }, { state: '4' + good.state.slice(1) },
+    { history: [good.state] }, { directions: '-' }, { count: -1 }, { count: 201, history: Array(201).fill(good.state) }]) {
+    expect(open('2d', JSON.stringify({ ...good, ...damage })).saves!.value).toBe('');
+  }
+  const prepared = JSON.stringify({ ...good, group: 3, left: 3 });
+  expect(module.create(createTestContext({ options: { jardin: 'potager' }, prepared })).saves!.value).toBe('');
+  expect(game.kept!('bad12')).toBe('');
+  expect(game.kept!('12'.padEnd(64, '0'))).toBe(texts.kept(2));
+});
+
+it('keeps the turn count through a cut beyond the saved undo limit', () => {
+  const g = open('2d');
+  for (let i = 0; i < 205; i++) press(g, 'secondary');
+  expect(state(g).history).toHaveLength(200);
+  const resumed = open('2d', g.saves!.value);
+  touch(resumed, UPRIGHT.buttons[0]);
+  expect(state(resumed).count).toBe(204);
+  expect(state(resumed).state[0]).toBe('1');
+});

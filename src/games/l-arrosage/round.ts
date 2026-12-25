@@ -27,20 +27,37 @@ const encode = (ports: ArrayLike<number>) => Array.from(ports, (m) => m.toString
 const decode = (text: string) => [...text].map((c) => parseInt(c, 16));
 interface Resume {
   group: number; level: number; left: number;
-  history: string[]; count: number; helped: boolean; state: string;
+  history: string[]; directions?: string; count: number; helped: boolean; state: string;
 }
 
-function resume(ctx: GameContext, levels: string[], group: number): Resume | null {
+function resume(ctx: GameContext, levels: string[], group: number, series: number): Resume | null {
   if (!ctx.prepared?.startsWith('{')) return null;
   try {
     const s: Resume = JSON.parse(ctx.prepared);
     if (typeof s.helped !== 'boolean' || s.group !== group || !Number.isInteger(s.level) || !levels[s.level] ||
-        !Number.isInteger(s.left) || s.left < 1 || s.left > 4 || !Array.isArray(s.history)) return null;
+        !Number.isInteger(s.left) || s.left < 1 || s.left > series || !Array.isArray(s.history) ||
+        s.history.length > 200 || !Number.isSafeInteger(s.count) || s.count < s.history.length ||
+        (s.directions !== undefined && (typeof s.directions !== 'string' || !/^[+-]*$/.test(s.directions) ||
+          s.directions.length !== s.history.length))) return null;
     const { puzzle } = new Water(levels[s.level]);
     const valid = (text: string) => typeof text === 'string' && text.length === puzzle.initial.length &&
       decode(text).every((m, at) => puzzle.fixed[at] ? puzzle.initial[at] === m :
         [0, 1, 2, 3].some((i) => rotate(puzzle.initial[at], i) === m));
-    if (!valid(s.state) || !s.history.every((text) => valid(text) && !won(puzzle, decode(text)))) return null;
+    if (!valid(s.state)) return null;
+    let next = decode(s.state);
+    let directions = '';
+    for (let i = s.history.length - 1; i >= 0; i--) {
+      if (!valid(s.history[i])) return null;
+      const before = decode(s.history[i]);
+      if (won(puzzle, before)) return null;
+      const at = before.findIndex((m, j) => m !== next[j]);
+      if (at < 0 || before.some((m, j) => j !== at && m !== next[j])) return null;
+      const sign = s.directions?.[i] ?? (rotate(before[at]) === next[at] ? '+' : '-');
+      if (rotate(before[at], sign === '+' ? 1 : -1) !== next[at]) return null;
+      directions = sign + directions;
+      next = before;
+    }
+    s.directions = directions;
     return s;
   } catch {
     return null;
@@ -61,8 +78,8 @@ export function create(ctx: GameContext): GameInstance {
     }
     return -1;
   }
-  const saved = resume(ctx, levels, group);
   const series = [4, 3, 2, 2][group];
+  const saved = resume(ctx, levels, group, series);
   let left = saved?.left ?? series;
   let level = saved?.level ?? (lesson || ctx.did ? 0 : nextGarden());
   if (level < 0) level = Math.floor(ctx.random() * levels.length);
@@ -85,6 +102,8 @@ export function create(ctx: GameContext): GameInstance {
     water.connect(ports);
   }
   const history = saved ? [...saved.history] : [];
+  const directions = [...(saved?.directions ?? '')];
+  let count = saved?.count ?? 0;
   let helped = saved?.helped ?? false;
   let settled = 0;
   const saves = signal(saved ? ctx.prepared! : '');
@@ -122,7 +141,8 @@ export function create(ctx: GameContext): GameInstance {
       ...(network.leaks[at] ? [texts.leak] : [])].join(' ');
   }
   function save() {
-    const data: Resume = { group, level, left, history: history.slice(-200), count: history.length, helped, state: encode(water.values) };
+    const data: Resume = { group, level, left, count, helped, state: encode(water.values),
+      history: history.slice(-200), directions: directions.slice(-200).join('') };
     saves.value = JSON.stringify(data);
   }
   function cancel() {
@@ -138,7 +158,7 @@ export function create(ctx: GameContext): GameInstance {
   }
   function open(index: number) {
     level = index;
-    history.length = 0;
+    history.length = directions.length = count = 0;
     settled = 0;
     helped = false;
     cursor = 0;
@@ -165,6 +185,8 @@ export function create(ctx: GameContext): GameInstance {
       return;
     }
     history.push(encode(values));
+    directions.push(direction > 0 ? '+' : '-');
+    count++;
     cursor = at;
     water.connect(ports, at, direction);
     close();
@@ -240,7 +262,9 @@ export function create(ctx: GameContext): GameInstance {
       if (!last) return say(shared.nothing);
       const state = decode(last);
       const at = state.findIndex((m, i) => water.values[i] !== m);
-      const direction = rotate(water.values[at], -1) === state[at] ? -1 : 1;
+      if (at < 0) return;
+      const direction = directions.pop() === '-' ? 1 : -1;
+      count--;
       water.connect(state, at, direction);
       ctx.sound?.('move');
       ctx.did?.('undo');

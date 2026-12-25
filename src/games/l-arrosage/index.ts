@@ -30,6 +30,7 @@ const game: GameModule = {
   create, scene: SceneRenderer,
   cover: { box, prepared: 'bud', area: { x: 6, y: 0, size: 348 }, play: ({ wait }) => wait(1) },
   kept(progress) {
+    if (!/^[012]{64}$/.test(progress)) return '';
     const count = progress.replace(/[^12]/g, '').length;
     return count ? texts.kept(count) : '';
   },
