@@ -75,7 +75,7 @@ If the rules of Aligne 4 are not the same in the site and in the service, no rou
 - With made-up people only, see « To go back » in `docs/SERVICE_GAMES.md`.
 - **Never an archive from before `006bf5f1`**: it does not read the list of those who were erased, and would bring them back.
 - **Never put an older copy of the base back without the proof that no one was erased since.** The proof is in the journal of the service that was stopped: its last line is `stopped`, and the line before is not
-  `copy failed`. It has to be the journal of the **last** start: a later one, however short, takes the proof away. Every erasure is then in `marks/erased/`, and the start erases these people again. No journal, or another end: there is no proof. Stay closed, and see it with Sentropic in the morning.
+  `copy failed`. It has to be the journal of the **last** start: a later one, however short, takes the proof away. (Once the service with the real accounts ends as the trial does, on the signal of the cluster: this is not in the archive yet.) Every erasure is then in `marks/erased/`, and the start erases these people again, if the bucket gives it a whole list: see the limit in `docs/SERVICE_GAMES.md`, « What each start asks meanwhile ». No journal, or another end: there is no proof. Stay closed, and see it with Sentropic in the morning.
 - Never empty `marks/`. Never put a snapshot of the volume back.
 
 ### Two archives before the opening
@@ -84,7 +84,7 @@ Every archive from before the opening is refused on the base of the families. So
 the check of `marks/least` and the same number of tables. Both are signed and tried **before Thursday 31 December**, in this order, on a volume, a bucket and a key of the trial, never on those of the families:
 
 1. stp-games makes the archive to come back to, then the one that opens, from a later commit. Their numbers are such that `marks/least` allows both (`docs/SERVICE_GAMES.md`, « The oldest version allowed »).
-2. Start the one that opens. Two made-up families, an agreement, then a no, and somebody erased. The journal says `play open`, and `marks/least` is in the bucket.
+2. Start the one that opens by its entry of the trial (`npm run families`), the only one that takes made-up people, on the volume, the bucket and the key of the trial. This proves the marks and the order of the steps, not the real accounts: those are tried on Monday 28 December. Two made-up families, an agreement, then a no, and somebody erased. The journal says `play open`, and `marks/least` is in the bucket.
 3. One person stops play. Stop the program: `stopped` in the journal, no instance left.
 4. Put the archive to come back to in its place, after a look at its SHA-256, with a new word in `GAMES_WAY_BACK`. Start.
 5. The journal says `every yes withdrawn`, then `play closed: stopped by a person`. Whoever was erased is not there and cannot sign in. A parent who is known can.
@@ -97,7 +97,7 @@ the check of `marks/least` and the same number of tables. Both are signed and tr
 | the one that opens | to be written | to be written |
 | the one to come back to | to be written | to be written |
 
-At night, the way back between them is steps 3 to 5. A family then agrees again. A new version that changes a rule of safety raises `marks/least`: one to come back to has to exist again before it goes online.
+At night, the way back between them is steps 3 to 6: after step 5 play is still closed, and two people of the list open it. A family then agrees again. A new version that changes a rule of safety raises `marks/least`: one to come back to has to exist again before it goes online.
 
 ## What a family sees
 

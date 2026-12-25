@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { RoomCode } from '../../src/core/net/contract';
 import { type Clock, pageClock } from '../../src/core/net/wire';
 import type { Accounts } from './accounts';
-import { OLD, UNREAD } from './least';
+import { OLD, UNREAD, WRONG } from './least';
 import { STALE } from './copies';
 import { createCount, createPace, LIMITS } from './limits';
 import { createService } from '../../src/core/net/service';
@@ -81,7 +81,7 @@ const LACKS = 'the bucket lacks the last changes';
 type Cause = typeof LACKS | typeof OLD | typeof UNREAD | 'a no is not written' | 'stopped by a person' | 'the volume was lost, two people of GAMES_STOP_LIST have to open it' | 'nobody can stop it';
 
 /** All that a journal can hold: these words, and nothing of a person, an address, a room or a ticket. */
-export type Event = typeof STARTED | 'play open' | `play closed: ${Cause}` | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn' | 'a stop is not kept' | 'a stop is kept' | 'base refused' | typeof OLD | 'the list of GAMES_STOP_LIST has nobody' | 'a no is not kept' | typeof STALE | `files in marks/listed/: ${number}` | `the oldest version allowed: marks/least/${string}` | 'too many noes' | 'strange name in the bucket' | `strange name in the bucket: marks/${string}`;
+export type Event = typeof STARTED | 'play open' | `play closed: ${Cause}` | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn' | 'a stop is not kept' | 'a stop is kept' | 'base refused' | typeof OLD | typeof WRONG | 'the list of GAMES_STOP_LIST has nobody' | 'a no is not kept' | typeof STALE | `files in marks/listed/: ${number}` | `the oldest version allowed: marks/least/${string}` | 'too many noes' | 'strange name in the bucket' | `strange name in the bucket: marks/${string}`;
 
 export interface AppInit {
   accounts: Accounts;

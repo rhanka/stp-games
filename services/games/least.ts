@@ -11,12 +11,13 @@ const NAME = /^marks\/least\/(\d{6})$/;
  */
 export const ARCHIVE = { own: 1, least: 0 };
 export type Archive = Readonly<typeof ARCHIVE>;
-export const [OLD, UNREAD] = ['this version is too old', 'the oldest version allowed cannot be read'] as const;
+export const [OLD, UNREAD, WRONG] = ['this version is too old', 'the oldest version allowed cannot be read', 'this version has wrong numbers'] as const;
+/** An archive with other numbers would shut itself out, or ask for a file that nobody can read. */
+export const isRight = ({ own, least }: Archive): boolean => [own, least].every((one) => Number.isInteger(one) && one >= 0 && one <= 999_999) && least <= own;
 
 const nameOf = (least: number): `marks/least/${string}` => `${LEAST}${String(least).padStart(6, '0')}`;
 
 export function createLeast({ store, clock, archive, changed, tell }: { store: Store; clock: Clock; archive: Archive; changed(): void; tell(event: `strange name in the bucket: marks/${string}` | `the oldest version allowed: marks/least/${string}`): void }) {
-  if (![archive.own, archive.least].every((one) => Number.isInteger(one) && one >= 0 && one <= 999_999) || archive.least > archive.own) throw new Error('An archive that would shut itself out');
   let why: typeof OLD | typeof UNREAD | null = null;
   const look = (names: readonly string[]): number => {
     const all = names.filter((name) => name.startsWith(LEAST) && name !== LEAST).map((name) => NAME.exec(name));

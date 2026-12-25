@@ -191,7 +191,7 @@ export function createStops({ base, store, clock, beside, list, listed, trace, w
       const strange = marks.filter((name) => !NAME.test(name));
       for (const name of strange) tell(`strange name in the bucket: ${shown(name) as typeof PLAY}`); // one line, and the one to take away
       const seen = marks.flatMap((name) => { const one = NAME.exec(name); return one ? [{ number: Number(one[1]), state: one[2] }] : []; });
-      const top = Math.max(0, ...seen.map(({ number }) => number));
+      const top = seen.reduce((most, { number }) => Math.max(most, number), 0);
       const isClosed = strange.length > 0 || seen.some(({ number, state }) => number === top && state !== OPEN);
       highest = Math.max(highest, top);
       isRead = true;

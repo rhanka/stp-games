@@ -341,6 +341,7 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
   /** Whether everybody whom the store says erased is erased here too. Until then nobody plays. */
   let isRead = false;
   let listed: string | null = null; // a name that is new at each start, once the store has taken it
+  let isStale = false;
   let changes = 0;
   let arrivedOf = 0; // how many of these changes the store has had
   let sending = false;
@@ -379,7 +380,9 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
           }
           const all = await inTime(clock, store.list());
           if (!all.includes(listed)) {
-            stale();
+            if (!isStale) stale(); // once for each start
+            isStale = true;
+            await inTime(clock, store.put(listed, new Uint8Array())); // somebody can have taken it away meanwhile
             throw new Error('Not the list of now');
           }
           const starts = all.filter((name) => name.startsWith(LISTED)).length;

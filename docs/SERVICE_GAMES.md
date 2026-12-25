@@ -79,8 +79,9 @@ After **any** return of this volume to an older state: see « The volume comes b
 | `a stop is not kept`, `a stop is kept` | a person has stopped play, and the base or the bucket has not taken it yet. The second line comes once both have it |
 | `stopped` | an ordinary stop is over |
 | `request failed` | an answer was `503`: the base or the accounts have failed |
-| `the bucket does not list yet what it has taken` | the list of the bucket lacks a file that this start has just put there. It is not believed: play stays closed, and the list is asked again every five seconds. More than a few minutes: look at the bucket |
-| `files in marks/listed/: …` | the bucket has more than a thousand empty files there, one for each start. Nothing is wrong; the operator can take away those that are older than a day, with their own key |
+| `the bucket does not list yet what it has taken` | the list of the bucket lacks a file that this start has just put there. It is not believed: play stays closed, and the list is asked again every five seconds. Said once for each start, with a `copy failed` for each try. More than a few minutes: look at the bucket |
+| `files in marks/listed/: …` | the bucket has more than a thousand empty files there, one for each start. Nothing is wrong; the operator can take away those that are older than a day, with their own key. No rule of the bucket may make a file of `marks/` expire |
+| `this version has wrong numbers` | no start, and the code 1: the two numbers of `services/games/least.ts` cannot be used. Nothing was touched. Take the archive before |
 | `the oldest version allowed: marks/least/…` | the file that keeps this archive from playing: see « The oldest version allowed » |
 | `copy failed` | the bucket has not taken a mark or a copy, or has not given its list. More than a few minutes in a row: look at the bucket and its key |
 | `every yes withdrawn` | every agreement has to be given again, and every device opened again |
@@ -164,6 +165,7 @@ An older state of the volume that is put back **by hand** can hide such a stop a
 `marks/measure/`, ask the list of this prefix as soon as the put has answered, a thousand times, from the pod; then the same with two calls at once, and with more than 1000 names. One name missing once: say so before anything opens, since a start right after a stop could then miss it.
 **What each start asks meanwhile**: it puts a new empty file in `marks/listed/`, then reads the list, and believes it only if this file is there; otherwise it asks again, and opens by itself once the bucket lists it. This proves that the list is not from before this start. **It does not prove that the list is whole**: a bucket that lists the last file and
 lacks an older one is not seen. An erasure is not looked for in the next list either: only the next start reads one, and the base has then forgotten the id.
+**The plan, if the measure on the real bucket shows one list that lacks a name**: before anything opens to a family, the service asks for the next numbers of `marks/play/` and `marks/least/` one by one, by their names, instead of believing the list. Not written: the measure comes first (Saturday 26 December).
 
 **An archive from before this one does not know the mark, and opens play again**: see « The oldest version allowed ». A service that does not answer cannot be stopped this way: k8s stops it. So does it when the sign-in server is away.
 A copy of the base that was made while play was stopped comes back closed, even if play has been open since: two people open it.
@@ -187,7 +189,8 @@ Of the six routes of `site-login` (auth-hono 0.19.3), three are served, whether 
 
 An archive from before a rule of safety does not follow it. The files of `marks/least/` in the bucket are numbers, and the highest one is the lowest archive that may run; and each archive has its own number (`services/games/least.ts`). It is read before the base is
 touched: an archive with a lower number names this file (`the oldest version allowed: marks/least/…`), says `this version is too old`, changes nothing, and ends with the code 1.
-If the bucket is silent at that moment, the archive cannot know it yet. It starts closed and, as every start that the bucket does not confirm, **withdraws every yes and every device**: the people stay. Once the bucket answers, play stays closed (`play closed: this version is too old`).
+If the bucket is silent at that moment, the archive cannot know it yet. It starts closed and, as every start that the bucket does not confirm, **withdraws every yes and every device**: the people stay. Once the bucket answers **with a whole list**, play stays closed (`play closed: this version is too old`).
+A list that has the file of this start and lacks the one of `marks/least/` would open play: it is the limit of « What each start asks meanwhile », above.
 
 - The number only goes up: nothing is written over or taken away, and a write that a slow bucket takes long after changes nothing. The service writes it when an archive asks for more: first on the day of the opening to the families, then with each version that changes a rule of safety, never with every version.
 - A name there that is no number: `play closed: the oldest version allowed cannot be read`. The rest goes on. The operator takes away the name that the journal gives, with their own key. They are also the only one who can lower the number: see « To go back ».

@@ -1,11 +1,11 @@
 // The oldest archive that may run, as each of them reads and writes it.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, expect, it } from 'vitest';
 import { STARTED } from './app';
 import { AGAIN, STALE } from './copies';
-import { ARCHIVE, OLD } from './least';
+import { ARCHIVE, OLD, WRONG } from './least';
 import { BaseRefused } from './start';
-import { ANN, begin, BOB, ends, newVolume, type Volume } from './trial/program';
+import { ANN, begin, BOB, ends, kill, newVolume, type Volume } from './trial/program';
 
 afterEach(async () => { for (const end of ends.splice(0).reverse()) await end(); });
 const run = (volume: Volume, own: number, least: number, told: string[] = []) => begin(volume, '', 'before', told, undefined, { archive: { own, least } });
@@ -39,6 +39,9 @@ it('refuses an archive that is too old in one line, before its base is touched',
   const told: string[] = [];
   await expect(run(volume, 2, 1, told)).rejects.toThrow(BaseRefused);
   expect([told, look()]).toEqual([['the oldest version allowed: marks/least/000003', OLD], before]);
+  const other = { ...newVolume(), store: volume.store };
+  await expect(run(other, 2, 1)).rejects.toThrow(BaseRefused);
+  expect([other.file, `${other.file}.lock`].map((file) => existsSync(file))).toEqual([false, false]);
   const next = await run(volume, 3, 3); // the way back between two archives that both know it
   await next.run(0);
   expect(next.told).toEqual([STARTED, 'play open']);
@@ -53,7 +56,11 @@ it('refuses an archive that is too old in one line, before its base is touched',
 });
 
 it('starts with no number that would shut it out, or that no file can have', async () => {
-  for (const [own, asks] of [[1, 2], [1, -1], [1_000_000, 1_000_000], [2, 1.5], [NaN, 0]]) await expect(run(newVolume(), own, asks)).rejects.toThrow('shut itself out');
+  for (const [own, asks] of [[1, 2], [1, -1], [1_000_000, 1_000_000], [2, 1.5], [NaN, 0]]) {
+    const told: string[] = [];
+    await expect(run(newVolume(), own, asks, told)).rejects.toThrow(BaseRefused);
+    expect(told).toEqual([WRONG]); // one line for the operator, and the code 1
+  }
 });
 
 it('believes no list that lacks what the bucket has just taken, and opens by itself once it has it', async () => {
@@ -69,7 +76,7 @@ it('believes no list that lacks what the bucket has just taken, and opens by its
   for (const own of [4, 3]) {
     const service = await run(volume, own, 3);
     for (let i = 0; i < 3; i++) await service.run(AGAIN);
-    expect([service.told.includes(STALE), service.told.includes('play open'), service.people.has(BOB)]).toEqual([true, false, true]);
+    expect([service.told.filter((one) => one === STALE).length === 1, service.told.includes('play open'), service.people.has(BOB)]).toEqual([true, false, true]);
     if (own === 4) {
       await service.stop();
       continue;
@@ -90,6 +97,50 @@ it('believes no list that lacks what the bucket has just taken, and opens by its
   await last.run(AGAIN);
   expect(last.told.length).toBe(length);
   expect([...volume.store.held.keys()].filter((name) => name.startsWith('marks/listed/')).length).toBe(4); // one for each start, however often it is asked
+});
+
+it('puts its file again when somebody has taken it away while the list was late, and opens by itself', async () => {
+  const volume = newVolume();
+  const { list } = volume.store;
+  volume.store.list = async () => (await list()).filter((name) => !name.startsWith('marks/listed/'));
+  const service = await run(volume, 1, 0);
+  await service.run(AGAIN);
+  const ours = () => [...volume.store.held.keys()].filter((name) => name.startsWith('marks/listed/'));
+  const [name] = ours();
+  volume.store.held.delete(name); // by hand, or by a rule of the bucket
+  volume.store.list = list;
+  await service.run(AGAIN);
+  await service.run(AGAIN);
+  expect([ours(), service.told.at(-1)]).toEqual([[name], 'play open']);
+});
+
+it('is killed around the writing of the mark: play was not open yet, and the mark holds from the moment the bucket has it', async () => {
+  for (const isTaken of [false, true]) {
+    const volume = newVolume();
+    const { put: take } = volume.store;
+    const [first, told]: string[][] = [[], []];
+    const lefts: Volume[] = [];
+    volume.store.put = async (name, bytes) => {
+      if (isTaken) await take(name, bytes);
+      if (name.startsWith('marks/least/')) lefts.push(kill(volume), kill(volume)); // before the program has its answer
+      if (!isTaken) await take(name, bytes);
+      if (name.startsWith('marks/least/')) expect(first).not.toContain('play open');
+    };
+    await run(volume, 3, 3, first);
+    expect(lefts.length, String(isTaken)).toBe(2);
+    const [left, again] = lefts;
+    const older = run(left, 2, 0, told);
+    if (isTaken) {
+      await expect(older).rejects.toThrow(BaseRefused);
+      expect(told).toEqual(['the oldest version allowed: marks/least/000003', OLD]);
+    } else {
+      await (await older).run(0); // nobody has played with the newer one: nothing to protect yet
+      expect(told.at(-1)).toBe('play open');
+    }
+    const next = await run(again, 3, 3);
+    await next.run(0);
+    expect([least(again), next.told.at(-1)]).toEqual(['000003', 'play open']);
+  }
 });
 
 it('says how many starts the bucket has, above a thousand', async () => {

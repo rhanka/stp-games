@@ -780,6 +780,15 @@ it('counts no first yes that the base does not take, and says that it has failed
   expect(service.told).not.toContain('request failed');
 });
 
+it('reads as many files of the bucket as a call can never take at once', async () => {
+  const volume = newVolume();
+  await (await begin(volume)).stop();
+  for (let i = 1; i <= 200_000; i++) volume.store.held.set(`marks/play/${String(i).padStart(13, '0')}.${i === 200_000 ? 'closed' : 'open'}`, new Uint8Array());
+  const service = await begin(volume);
+  await service.run(0);
+  expect([service.told.includes('copy failed'), service.told.at(-1)]).toEqual([false, BY_A_PERSON]);
+}, 30_000);
+
 it('writes one file, and no more, while the list of the bucket fails and its writes pass', async () => {
   const volume = newVolume();
   await (await withPeople(volume)).stop();

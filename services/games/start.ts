@@ -8,7 +8,7 @@ import { pageClock } from '../../src/core/net/wire';
 import type { Accounts, SignIns } from './accounts';
 import { type AppInit, createApp } from './app';
 import { createCopies, isStoppedBeside, noteStoppedBeside, NoStore, NoWrite, openBase, STALE, type Store, type Tables } from './copies';
-import { type Archive, ARCHIVE, createLeast, OLD } from './least';
+import { type Archive, ARCHIVE, createLeast, isRight, OLD, WRONG } from './least';
 import { closeLost, createStops, forgetIn, type StopList, type Stops, TRACE } from './stops';
 
 export interface StartInit extends Tables, Pick<AppInit, 'trial' | 'origin' | 'tell' | 'rest' | 'limits' | 'clock'> {
@@ -51,6 +51,10 @@ export async function start({ file, wayBack, store, accountsOn, withdrawAll, era
     }
   };
   let sayPlay = () => {};
+  if (!isRight(archive)) {
+    tell(WRONG);
+    throw new BaseRefused('An archive that would shut itself out');
+  }
   const least = createLeast({ store, clock, archive, tell, changed: () => sayPlay() });
   if (await least.isTooOld()) { // before the base is touched
     tell(OLD);
