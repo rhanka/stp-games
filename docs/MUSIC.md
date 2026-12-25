@@ -132,6 +132,7 @@ version, `<id>-calme`, slower and without cymbals, made by `calm.ts` from the sa
 | Poudreuse | `poudreuse` | For a descent on skis: fast and bright, zigzag tune, G major, 166, calm 126 | Original, stp-games |
 | Minuit à l’atelier | `atelier` | Swing for machines: reed, marimba, brass, walking bass, a hammer on the first and third beats, D dorian, 120, the pace of the machines of the game | Original, stp-games |
 | La lampe et la tempête | `phare` | Jig of the sea in a storm: reeds, pipe, guitar, horn, nine tracks that enter one after the other, B minor, 168 in three, felt as two steps | Original, stp-games |
+| La citadelle engloutie | `citadelle` | Slow walk under the sea: flute, far bells and drops at slack water, then a current of plucked notes, a deep drum and chains with the flood, D minor, 63. The tension is the tide | Original, stp-games |
 
 A work of the past is also welcome when its composer died more than a hundred years ago. Write it from the notes themselves, never from
 a modern edition or a recording, and give its title, composer and dates in the table.

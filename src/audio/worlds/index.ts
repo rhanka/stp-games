@@ -16,6 +16,7 @@ const SCORES = {
   poudreuse: async () => (await import('./powder')).powder,
   atelier: async () => (await import('./workshop')).workshop,
   phare: async () => (await import('./lighthouse')).lighthouse,
+  citadelle: async () => (await import('./citadel')).citadel,
   'canyon-calme': async () => calmer((await import('./canyon')).canyon, 112),
   'abordage-calme': async () => calmer((await import('./buccaneer')).buccaneer, 126),
   'poudreuse-calme': async () => calmer((await import('./powder')).powder, 126),
