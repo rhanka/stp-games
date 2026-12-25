@@ -14,12 +14,15 @@ export function neighbour(width: number, size: number, at: number, side: number)
 }
 
 /** Distance through reciprocal ports (-1 if unreachable), and unmatched ports even on dry pieces. */
-export function flow(width: number, ports: readonly number[], source: number) {
+export function flow(width: number, ports: readonly number[], source: number, inlet?: number[]) {
+  inlet?.fill(0);
   const distance = ports.map(() => -1);
   const leaks = ports.map((mask, at) => {
     let open = 0;
     for (const side of sides) {
-      if ((mask & side) && !(ports[neighbour(width, ports.length, at, side)] & opposite(side))) open |= side;
+      if (!(mask & side)) continue;
+      const to = neighbour(width, ports.length, at, side);
+      if (to < 0 || !(ports[to] & opposite(side))) open |= side;
     }
     return open;
   });
@@ -33,6 +36,7 @@ export function flow(width: number, ports: readonly number[], source: number) {
     const to = neighbour(width, ports.length, at, side);
     if (distance[to] >= 0) continue;
     distance[to] = distance[at] + 1;
+    if (inlet) inlet[to] = opposite(side);
     order.push(to);
   }
   return { distance, leaks, order };
