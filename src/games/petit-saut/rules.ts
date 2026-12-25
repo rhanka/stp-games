@@ -890,7 +890,7 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
     // Whoever is blown back by the sleeper lands on the ground.
     const alone = trap === 'shades' || trap === 'gutters' || trap === 'naps' || trap === 'mimes';
     if (alone || trap === 'cracks' || trap === 'crates') held = trap;
-    const lanes: Lane[] = trap ? makeTrap(random, trap, { pace, haste, level, gentle, far: pace === 'vif' && index > 60, past: trap === 'mimes' ? rows.filter((row) => row.kind !== 'meadow' && row.trap?.mime).length : 0 }) : [];
+    const lanes: Lane[] = trap ? makeTrap(random, trap, { pace, haste, level, gentle, past: trap === 'mimes' ? rows.filter((row) => row.kind !== 'meadow' && row.trap?.mime).length : 0 }) : [];
     // An obstacle comes with one lane less, and three burning rows alone.
     // From each thin block, one can go back, or to a thick one, or up to the ground behind: that one is then free, and nothing else comes in between.
     const closed = trap === 'cracks' ? before.blocks.flatMap((block, column) => (block && !lanes[0].trap!.cells.some((thick) => Math.abs(thick.column - column) < 2) ? [column] : [])) : [];
