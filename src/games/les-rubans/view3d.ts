@@ -3,7 +3,7 @@ import { DAY, EVENING } from '../../gl3d/moods';
 import { lathe, plate, type Mesh } from '../../gl3d/shapes';
 import type { Camera, Renderer3D } from '../../gl3d/types';
 import { solidFrame } from '../../grids/marks';
-import { centre } from './layout';
+import { centre, indexOf } from './layout';
 import { gold, ink, ivory, joint, maple, mat, type Needle, type Picture, rim, shineAt, sign, silk, weave } from './view';
 
 let flange: Mesh | undefined, crease: Mesh | undefined, disc: Mesh | undefined;
@@ -74,11 +74,16 @@ export function drawScene(r: Renderer3D, camera: Camera, picture: Picture) {
     const path = paths[i];
     const unwinding = path[0] === at;
     let length = unwinding ? path.length - 1 : 0;
-    if (point && active === i && unwinding && path.length > 1 && !r.reducedMotion) {
-      const tip = centre(n, path.at(-1)!);
-      const prev = centre(n, path.at(-2)!);
-      const along = (point.x - tip.x) * (tip.x - prev.x) + (point.y - tip.y) * (tip.y - prev.y);
-      length += Math.max(-0.5, Math.min(0.5, along));
+    if (point && active === i && indexOf(n, point) === cursor && !r.reducedMotion) {
+      const tip = centre(n, cursor);
+      const dx = point.x - tip.x, dz = point.y - tip.y;
+      if (cursor === at && path.length <= 1) length = Math.max(Math.abs(dx), Math.abs(dz));
+      else if (unwinding && path.length > 1 && path.at(-1) === cursor && !pair.includes(cursor)) {
+        const prev = centre(n, path.at(-2)!);
+        const along = dx * (tip.x - prev.x) + dz * (tip.y - prev.y);
+        const across = Math.abs(dx * (tip.y - prev.y) - dz * (tip.x - prev.x));
+        length += Math.min(0, along) + Math.max(along, across);
+      }
     }
     r.push();
     r.translate(x, 0, z);

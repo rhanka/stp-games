@@ -61,7 +61,7 @@ export function shineAt(finish: number, i: number, count: number, part: number) 
 
 /** The last piece grows under the finger until it reaches the centre. */
 export function weave(pen: Needle, picture: Picture, calm: boolean) {
-  const { paths, grid, guide, finish, active, point } = picture;
+  const { paths, grid, guide, finish, active, point, cursor: tip } = picture;
   const n = grid.side;
   paths.forEach((line, i) => {
     for (let j = 1; j < line.length; j++) {
@@ -69,7 +69,7 @@ export function weave(pen: Needle, picture: Picture, calm: boolean) {
       const dx = b.x - a.x, dy = b.y - a.y;
       const last = j === line.length - 1;
       const free = last && !joined(grid, paths, i);
-      const follow = free && active === i && point && indexOf(n, point) === line[j];
+      const follow = free && active === i && point && tip === line[j] && indexOf(n, point) === tip;
       const end = follow && point ? Math.max(0.55, Math.min(1.4, (point.x - a.x) * dx + (point.y - a.y) * dy)) : free ? 1.22 : 0.75;
       const len = end - 0.25;
       const x = a.x + dx * (end - len / 2), y = a.y + dy * (end - len / 2);
@@ -98,6 +98,25 @@ export function weave(pen: Needle, picture: Picture, calm: boolean) {
       if (lit) pen.shine(x, y, lit);
     }
   });
+  // The free end can already turn inside the current square. It does
+  // not claim the next square until the finger crosses the seam.
+  if (active >= 0 && point && indexOf(n, point) === tip && !joined(grid, paths, active)) {
+    const line = paths[active];
+    const a = centre(n, tip);
+    const dx = point.x - a.x, dy = point.y - a.y;
+    const vertical = Math.abs(dy) > Math.abs(dx);
+    const distance = vertical ? dy : dx;
+    const step = (vertical ? n : 1) * Math.sign(distance);
+    const incoming = line.at(-1) === tip && line.length > 1 ? tip - line.at(-2)! : 0;
+    if (Math.abs(distance) > 0.26 && Math.abs(incoming) !== Math.abs(step)) {
+      const width = Math.abs(distance);
+      const x = a.x + (vertical ? 0 : distance / 2), y = a.y + (vertical ? distance / 2 : 0);
+      const angle = vertical ? pi / 2 : 0;
+      pen.bar(x, y, width, 0.52, angle, hem[active], 0.032);
+      pen.bar(x, y, width, 0.47, angle, silk[active], 0.041);
+      if (incoming) pen.fold(a.x, a.y, Math.sign(incoming * step), active);
+    }
+  }
   if (!guide) return;
   const line = guide.wrong ? paths[guide.i] : guide.line;
   for (let j = 1; j < line.length; j++) {

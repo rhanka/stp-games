@@ -255,7 +255,7 @@ export function create(ctx: GameContext): GameInstance {
       say(hintText() + ' ' + [...line.map(place), shared.doIt].join('. '));
       ctx.did?.('hint');
     } else {
-      stones = levels.map((_, i) => ({ name: String(i + 1), here: i === level, open: true, mark: progress.peek()[offset + i] === '1' ? 1 : 0 }));
+      stones = levels.map((_, i): Stone => ({ name: String(i + 1), here: i === level, open: true, mark: progress.peek()[offset + i] === '1' ? 1 : 0 }));
       mode = 'path';
       focus = level;
       controlName();
