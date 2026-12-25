@@ -331,7 +331,7 @@ const volcano: Prop = {
 
 export const vallee: WorldData = {
   id: 'vallee',
-  course: { dives: 0.5, traps: ['jets', 'leaps'] },
+  course: { dives: 0.5, traps: ['jets', 'leaps', 'naps'] },
   texts: {
     fr: {
       ahead: {
@@ -340,7 +340,7 @@ export const vallee: WorldData = {
         stream: 'Rivière devant : saute sur un tronc.',
         special: 'Dos qui plongent : guette les bulles.',
       },
-      traps: { jets: 'Geysers : évite le trou qui bout.', leaps: 'Rivière : un poisson va bondir.' },
+      traps: { jets: 'Geysers : évite le trou qui bout.', leaps: 'Rivière : un poisson va bondir.', naps: 'Dormeur : stop quand il te regarde !' },
       chapters: { twist: 'Dos qui plongent', veil: 'Poussière du volcan' },
       giant: 'Long-cou géant',
       splash: 'Plouf ! Les nageurs te font signe.',
@@ -352,7 +352,7 @@ export const vallee: WorldData = {
         stream: 'River ahead: hop onto a trunk.',
         special: 'Diving backs ahead: watch for bubbles.',
       },
-      traps: { jets: 'Geysers: avoid the hole that boils.', leaps: 'River: a fish is about to leap.' },
+      traps: { jets: 'Geysers: avoid the hole that boils.', leaps: 'River: a fish is about to leap.', naps: 'Sleeper: stop when it looks at you!' },
       chapters: { twist: 'Diving backs', veil: 'Volcano dust' },
       giant: 'Giant long-neck',
       splash: 'Splash! The swimmers wave at you.',
