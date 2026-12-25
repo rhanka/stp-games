@@ -1,5 +1,5 @@
 /** Makes a game of the family from what it says of itself. */
-import type { GameModule } from '../core/contract';
+import type { GameModule, GameOption } from '../core/contract';
 import { SceneRenderer } from '../gl3d/renderer';
 import { BoardRound } from './game';
 import { texts } from './texts';
@@ -18,6 +18,7 @@ export const createBoardGame = <P extends Position>(game: BoardGame<P>): GameMod
     view: VIEW,
     wide: { height: WIDE_HEIGHT },
     ...(game.ground && { around: true }),
+    ...(game.decor && { skins: { option: 'decor', only: ['salon'] } }),
     categories: ['plateaux'],
     energy: 'calm',
     tutorial: game.tutorial,
@@ -47,6 +48,12 @@ export const createBoardGame = <P extends Position>(game: BoardGame<P>): GameMod
         default: 'tour',
         when: { option: 'mode', value: 'ordinateur' },
       },
+      ...(game.decor ? [{
+        id: 'decor',
+        label: game.decor.label,
+        choices: [{ value: 'classique', label: game.decor.classic }, { value: 'salon', label: game.decor.real, ages: ['15'] }],
+        default: 'classique',
+      } satisfies GameOption] : []),
       { id: 'vue', label: texts.view, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
     ],
   },

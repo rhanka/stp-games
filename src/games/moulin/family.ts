@@ -53,6 +53,7 @@ export const board: BoardGame<Morris> = {
   drawFlat,
   drawSolid,
   ground,
+  decor: texts.set,
   tutorial,
   cover: {
     box: drawBox,

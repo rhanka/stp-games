@@ -5,7 +5,7 @@ import { WOODS } from '../gl3d/places/table';
 import type { Material } from '../gl3d/materials';
 import { type Mesh, type Point2, lathe } from '../gl3d/shapes';
 import type { Renderer3D } from '../gl3d/types';
-import type { PieceLook, Side } from './types';
+import type { DiscTones, PieceLook, Side } from './types';
 
 export const SIGNS: readonly [Sign, Sign] = ['point', 'diamond'];
 export const sideOf = (piece: number): Side => (piece % 2 === 1 ? 0 : 1);
@@ -20,14 +20,21 @@ export function drawFlatPiece(r: Renderer, x: number, y: number, radius: number,
 }
 
 /** A piece turned on a lathe, its sign laid in the top at `top`, as wide as `sign`. */
-function turned(profile: readonly Point2[], top: number, sign: number, material: Material, segments = 24): PieceLook['drawSolid'] {
+function turned(profile: readonly Point2[], top: number, sign: number, material: Material, segments = 24, tones?: DiscTones, inlay?: readonly Point2[]): PieceLook['drawSolid'] {
   let mesh: Mesh | null = null;
+  let ring: Mesh | null = null;
   return (r3: Renderer3D, piece: number) => {
     const dark = sideOf(piece) === 0;
-    const { ebony, boxwood } = WOODS;
+    const { dark: ebony, light: boxwood, line } = tones ?? { dark: WOODS.ebony, light: WOODS.boxwood };
     r3.push();
     r3.material(material, piece);
     r3.mesh((mesh ??= lathe(profile, segments)), 0, 0, 0, dark ? ebony : boxwood);
+    if (dark && line && inlay) {
+      r3.push();
+      r3.material('brass');
+      r3.mesh((ring ??= lathe(inlay, segments)), 0, 0, 0, line);
+      r3.pop();
+    }
     if (dark) r3.cylinder(0, top, 0, sign * 0.72, 0.03, boxwood);
     else {
       r3.rotateY(Math.PI / 4);
@@ -46,9 +53,11 @@ export const STONE: PieceLook = {
 };
 
 /** A thick disc of wood, with a hollow for its sign. */
-export const DISC: PieceLook = {
+export const discOf = (tones?: DiscTones): PieceLook => ({
   radius: 0.36,
   height: 0.26,
   drawFlat: drawFlatPiece,
-  drawSolid: turned([[0, 0], [0.33, 0], [0.36, 0.03], [0.36, 0.2], [0.345, 0.24], [0.31, 0.26], [0.26, 0.26], [0.235, 0.235], [0, 0.235]], 0.24, 0.13, 'turned'),
-};
+  drawSolid: turned([[0, 0], [0.33, 0], [0.36, 0.03], [0.36, 0.2], [0.345, 0.24], [0.31, 0.26], [0.26, 0.26], [0.235, 0.235], [0, 0.235]], 0.24, 0.13, 'turned', 24, tones,
+    [[0.348, 0.243], [0.31, 0.263], [0.262, 0.263]]),
+});
+export const DISC = discOf();
