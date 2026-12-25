@@ -47,7 +47,7 @@ export function settle(samePage = false): () => void {
   return () => {
     if (frame !== own) return; // already shown, or another screen has its own
     cancelAnimationFrame(own);
-    frame = null;
+    frame = null; // `isPage` stays: the next screen can be the first one that this page shows
   };
 }
 
