@@ -64,7 +64,7 @@ const DISTANT = 3.5;
 const LOAD = 33_000;
 
 /** Triangles of the things of one row, above which a slow device draws them plain on a full screen. */
-const CROWDED = 620;
+export const CROWDED = 620;
 
 const BOTTOM = -0.6;
 /** Milestones stand beside the first column, above the carts, and lean back to face the camera. */
@@ -116,7 +116,7 @@ export interface Built {
   model: Model;
   /** The big pixels, when it flies: it turns over, and shows the cubes that nobody sees on the ground. */
   toy: Model | null;
-  /** For a crowded row of a full screen on a slow device: without its small spots. */
+  /** For a crowded row of a full screen on a slow device: without its small spots. An obstacle keeps them all: they can be what one reads. A hedge or a fence is known by its shape. */
   plain: Model | null;
   /** For the far rows, then for all of them under a flight. */
   lean: Model;
@@ -163,15 +163,13 @@ const KIND_LIST: readonly Kind[] = [1, 2, 3];
 /** `full`: the round can fill the screen of a phone. */
 function buildThings(data: WorldData, look: Look, full: boolean): Things {
   /** The camera stands in front of the things, and above them. Only what goes both ways is turned around. */
-  const make = (prop: Prop, seen: Seen = 'front', flies = false): Built => {
+  const make = (prop: Prop, seen: Seen = 'front', flies = false, spare = full): Built => {
     const model = build(prop, look, seen);
     const lean = buildFar(prop, look, model);
     const high = buildFar(prop, look, model, true);
-    // A pool of light is one more disc.
-    const pool = prop.glow ? 60 : 0;
     const toy = flies && look === 'pixels' ? build(prop, look) : null;
-    const plain = full ? buildPlain(prop, seen) : null;
-    return { model, toy, plain, lean, high, weights: [weightOf(model) + pool, weightOf(lean) + pool, weightOf(high) + pool], shade: prop.shade, glow: prop.glow ?? 0 };
+    const plain = spare ? buildPlain(prop, seen) : null;
+    return { model, toy, plain, lean, high, weights: [weightOf(model), weightOf(lean), weightOf(high)], shade: prop.shade, glow: prop.glow ?? 0 };
   };
   const carts = new Map<number, Built>();
   const floats = new Map<number, Built>();
@@ -190,7 +188,7 @@ function buildThings(data: WorldData, look: Look, full: boolean): Things {
     behind: data.behind.map((prop) => make(prop)),
     far: data.far.map((prop) => make(prop)),
     spring: make(data.spring),
-    traps: Object.fromEntries(Object.entries(data.traps).map(([kind, prop]) => [kind, make(prop, 'all')])),
+    traps: Object.fromEntries(Object.entries(data.traps).map(([kind, prop]) => [kind, make(prop, 'all', false, false)])),
     wall: data.wall ? make(data.wall) : null,
     lantern: make(LANTERN),
   };
@@ -545,22 +543,31 @@ export function createView3D(world: World, init: ViewInit): View3D {
   /** Triangles of the things of a row, whether they are in view or not, with one of the three models. */
   const weigh = (index: number, level: 0 | 1 | 2): number => {
     const row = rowAt(world, index);
+    // The light under a lamp, as `drawFoot` draws it.
+    const pool = isSpare(index) ? 4 : 28;
+    const of = ({ weights, glow }: Built) => weights[level] + (glow > 0 ? pool : 0);
     let sum = 0;
     if (layout.wide) {
       const reach = reachAt(index);
-      for (let side = -1; side <= 1; side += 2) for (let slot = 0, from = edgeOf(index, side) + 0.75; from < reach; slot++, from += SPACED) sum += onLand(index, side, slot)?.weights[landModel(index, slot) === 'high' ? 2 : 1] ?? 0;
+      for (let side = -1; side <= 1; side += 2) for (let slot = 0, from = edgeOf(index, side) + 0.75; from < reach; slot++, from += SPACED) {
+        const built = onLand(index, side, slot);
+        if (built) sum += built.weights[landModel(index, slot) === 'high' ? 2 : 1] + (built.glow > 0 && sceneryOf(index) !== 'edge' ? pool : 0);
+      }
     }
     if (row.kind === 'meadow') {
-      if (index < 0) return models.behind[0].weights[level] * COLUMNS;
+      if (index < 0) return of(models.behind[0]) * COLUMNS;
       for (let column = 0; column < COLUMNS; column++) {
         const block = row.blocks[column];
-        if (block) sum += models.blocks[block].weights[level];
+        if (block) sum += of(models.blocks[block]);
       }
-      if (row.lantern >= 0) sum += models.lantern.weights[level];
-      sum += models.sides[0].weights[level] * 2;
-      if (!filled()) return sum + models.far[0].weights[level];
+      if (row.lantern >= 0) sum += of(models.lantern);
+      sum += of(models.sides[0]) * 2;
+      if (!filled()) return sum + of(models.far[0]);
       // About half of the land is on the screen.
-      for (let side = -1; side <= 1; side += 2) for (let step = 1; step < NEAR.side; step++) sum += (besides(index, side, step)?.weights[level] ?? 0) / 2;
+      for (let side = -1; side <= 1; side += 2) for (let step = 1; step < NEAR.side; step++) {
+        const built = besides(index, side, step);
+        if (built) sum += of(built) / 2;
+      }
       return sum;
     }
     const own = row.trap && models.traps[row.trap.kind];
@@ -569,13 +576,13 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (icy) sum += 12 * (13 * row.items.length - 9 * row.trap!.cells.length);
     else if (row.trap) {
       // What gl3d/hazards.ts draws is counted at its most.
-      sum += 14 * 12 * Math.max(1, row.trap.cells.length / 2) + (own?.weights[level] ?? 0) * (row.trap.kind === 'sheets' ? 3 : row.trap.cells.length);
-      if (row.trap.kind === 'gates' || (isWalled(row.trap) && row.trap.cells.length > 0)) sum += (models.wall?.weights[level] ?? 0) * COLUMNS;
+      sum += 14 * 12 * Math.max(1, row.trap.cells.length / 2) + (own ? of(own) : 0) * (row.trap.kind === 'sheets' ? 3 : row.trap.cells.length);
+      if (row.trap.kind === 'gates' || (isWalled(row.trap) && row.trap.cells.length > 0)) sum += (models.wall ? of(models.wall) : 0) * COLUMNS;
     }
     for (let i = 0; i < row.items.length && !icy; i++) {
       const { size, cargo, dive } = row.items[i];
       const built = !cargo && own && row.trap?.kind !== 'leaps' ? own : cargo ? models.carts.get(cartKey(size, cargo, row.belt)) : models.floats.get(floatKey(size, dive !== null));
-      if (built) sum += built.weights[level] * (filled() && row.trap?.kind === 'bridges' ? 1.6 : 0.8); // a bridge has two leaves
+      if (built) sum += of(built) * (filled() && row.trap?.kind === 'bridges' ? 1.6 : 0.8); // a bridge has two leaves
     }
     return sum + Math.max(0, (MARKS[tones.ground[isMarked(row) ? 'special' : row.kind].pattern] ?? 0) - USUAL);
   };
@@ -941,8 +948,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (size <= 0) return;
     for (const { at, long, wide } of BEAM) {
       const middle = x + way * (item.size / 2 + at * size);
-      r3.box(middle, y + 0.012, z, 2 * (long + RIM) * size, 0.012, 2 * (wide + RIM) * size, beam.rim);
-      r3.box(middle, y + 0.02, z, 2 * long * size, 0.012, 2 * wide * size, beam.body);
+      lay(r3, middle, y + 0.012, z, 2 * (long + RIM) * size, 0.012, 2 * (wide + RIM) * size, beam.rim);
+      lay(r3, middle, y + 0.02, z, 2 * long * size, 0.012, 2 * wide * size, beam.body);
     }
   };
 
