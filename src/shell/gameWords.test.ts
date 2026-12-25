@@ -37,7 +37,7 @@ describe('the button that takes a move back', () => {
   const games = modules.filter((module) => drawn(module).texts().includes('Annuler'));
 
   it('is in these games', () => {
-    expect(games.map(({ meta }) => meta.id).sort()).toEqual(['bloc-qui-roule', 'bocaux-de-sable', 'bond-par-bond', 'bonne-nuit-la-maison', 'caisses-au-quai', 'chacun-sa-part', 'dames', 'dernier-pion', 'dix-par-boite', 'echecs', 'echo', 'jardin-des-nombres', 'la-barque-coincee', 'le-code-des-coquillages', 'le-grand-demenagement', 'les-bassins', 'les-collines', 'les-toits-en-vue', 'mahjong', 'mare', 'moulin', 'ponts-et-ilots', 'pyramide-de-treize', 'quatre-cases-libres', 'renard', 'solitaire', 'sudoku', 'sur-la-glace', 'tableau-cache', 'un-chat-par-jardin', 'une-cabane-par-arbre']);
+    expect(games.map(({ meta }) => meta.id).sort()).toEqual(['bloc-qui-roule', 'bocaux-de-sable', 'bond-par-bond', 'bonne-nuit-la-maison', 'caisses-au-quai', 'chacun-sa-part', 'dames', 'dernier-pion', 'dix-par-boite', 'echecs', 'echo', 'jardin-des-nombres', 'la-barque-coincee', 'le-code-des-coquillages', 'le-grand-demenagement', 'les-bassins', 'les-collines', 'les-quatre-escaliers', 'les-toits-en-vue', 'mahjong', 'mare', 'moulin', 'ponts-et-ilots', 'pyramide-de-treize', 'quatre-cases-libres', 'renard', 'solitaire', 'sudoku', 'sur-la-glace', 'tableau-cache', 'un-chat-par-jardin', 'une-cabane-par-arbre']);
   });
 
   it.each(games.map((module) => [module.meta.id, module] as const))('is the same piece of ivory with the same arrow in %s', (_, module) => {
