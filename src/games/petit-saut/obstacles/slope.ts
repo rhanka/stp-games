@@ -1,10 +1,9 @@
 import { omenOf, sinceStart } from '../../../core/rhythm';
-import { BRIM } from '../traps';
 import type { Obstacle } from './obstacle';
 
 /** Balls that roll down three rows in their groove: straight, or across the columns. */
 export const slope: Obstacle = {
-  solid({ r3, world: { time }, tones: { ground }, trap, y, z, still, built, cast, tools: { drawModel } }) {
+  solid({ r3, world: { time }, tones: { ground }, trap, y, z, still, built, cast, tools: { drawModel, BRIM } }) {
     const { cells, way } = trap;
     for (const { column, at } of cells) {
       // The groove, which says where one will roll.
@@ -27,7 +26,7 @@ export const slope: Obstacle = {
       r3.pop();
     }
   },
-  flat({ r, world: { time }, tones: { ground }, trap, feet, still, picture, shadow, tools: { drawSprite, screenX, ROW_DEPTH, CUBE } }) {
+  flat({ r, world: { time }, tones: { ground }, trap, feet, still, picture, shadow, tools: { drawSprite, screenX, ROW_DEPTH, CUBE, BRIM } }) {
     const { cells, way } = trap;
     for (const { column, at } of cells) {
       for (let step = -1; step <= 1; step++) r.rect(screenX(column - way * step * 0.33) - 10, feet - step * 14 - 4, 20, 8, ground.path.mark);

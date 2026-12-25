@@ -4,7 +4,6 @@ import { isActing, omenOf } from '../../core/rhythm';
 import type { GameContext, GameInstance } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press, STEP } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
-import { FIRST } from './obstacles/first';
 import { createFlatView, createPortraits } from './view';
 import {
   carry, COLUMNS, createWorld, cycleOf, ensureRows, findCrossing, HOP_TIME, hopTarget, isCracking, isStruck, itemX, type Lane, logAt, type Meadow, requestHop, type Row, stepWorld, trapAhead, type World,
@@ -279,7 +278,7 @@ describe('the thin ice of the village', () => {
   it('carries the hero at its full height until it breaks, then lets it down, in both views', () => {
     const { world, hot, thin } = river('calme', false);
     // Nothing of the ice is drawn: what is left is the hero and the ground.
-    const data = { ...dataOf('village'), obstacles: { ...FIRST, cracks: { solid: () => {}, flat: () => {} } } };
+    const data = { ...dataOf('village'), obstacles: { ...dataOf('village').obstacles, cracks: { solid: () => {}, flat: () => {} } } };
     const stage = createStage(world, () => 'herisson');
     const init = { data, trail: () => null, stage, texts: fr, record: 0 };
     const solid = createView3D(world, { ...init, look: 'pixels', hero: 'herisson', hat: null });

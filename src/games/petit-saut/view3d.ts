@@ -7,11 +7,11 @@ import type { Color, Renderer, Theme } from '../../gl/types';
 import { createPerspectiveCamera } from '../../gl3d/camera';
 import { multiply } from '../../gl3d/matrix';
 import { project, projectWith } from '../../gl3d/picking';
+import type { Mesh } from '../../gl3d/shapes';
 import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
 import { hatSize, wearing } from './art/hats';
 import { drawModel, type Model, paint, weightOf } from './art/model';
 import { crowned } from './art/hats';
-import { GIANTS } from './art/giants';
 import { buildKite, drawKite, RARE_PAINT, SEED } from './art/rare';
 import type { Seen } from './art/voxels';
 import { build, buildFar, buildPlain, buildRig, type BuiltRig, createPose, drawRig, type Look, paintRig, resetPose, weighRig } from './art/twin';
@@ -28,14 +28,13 @@ import {
 } from './rules';
 import { aloftIn, BEAM, DIVE_DEPTH, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
-import { FIRST } from './obstacles/first';
 import type { Solid, SolidItem } from './obstacles/obstacle';
 import { isWalled, type TrapKind } from './traps';
 import { createTones, type GroundTones, type Tones } from './tones';
 import { LABEL, piecesOf } from './pieces';
 import { drawControls, drawLabel, drawMark, drawRecord, LABEL_SIZE, scatter, TOOLS } from './view';
 import { LANTERN } from './worlds/shared';
-import type { Prop, WorldData } from './worlds/world';
+import type { PlayWorld, Prop, WorldData } from './worlds/world';
 
 /** Rows drawn in front of the camera target and behind it. */
 const ROWS_AHEAD = 10.6;
@@ -65,7 +64,7 @@ const DISTANT = 3.5;
 const LOAD = 33_000;
 
 /** Triangles of the things of one row, above which a slow device draws them plain on a full screen. */
-const CROWDED = 700;
+export const CROWDED = 620;
 
 const BOTTOM = -0.6;
 /** Milestones stand beside the first column, above the carts, and lean back to face the camera. */
@@ -79,9 +78,9 @@ const SIGN_RISE = { from: 10, to: 34 } as const;
 const WIDE_RISE = { from: -4, to: 14 } as const;
 
 /** Triangles of the marks on the ground of a lane, at most and in the widest row. The others stay under `USUAL`. */
-export const MARKS: Readonly<Partial<Record<GroundTones['pattern'], number>>> = { prints: 396, glass: 648, planks: 576, returns: 348 };
+export const MARKS: Readonly<Partial<Record<GroundTones['pattern'], number>>> = { prints: 66, glass: 108, planks: 84, returns: 58 };
 /** What every lane has: it is in the part of the picture that is not counted. */
-export const USUAL = 300;
+export const USUAL = 50;
 /** Toys in the air that keep their details. */
 const NEWEST = 6;
 /** Rows behind the middle of the picture where the toys are out of it. */
@@ -117,7 +116,7 @@ export interface Built {
   model: Model;
   /** The big pixels, when it flies: it turns over, and shows the cubes that nobody sees on the ground. */
   toy: Model | null;
-  /** For a crowded row of a full screen on a slow device: without its small spots. */
+  /** For a crowded row of a full screen on a slow device: without its small spots. An obstacle keeps them all: they can be what one reads. A hedge or a fence is known by its shape. */
   plain: Model | null;
   /** For the far rows, then for all of them under a flight. */
   lean: Model;
@@ -164,15 +163,13 @@ const KIND_LIST: readonly Kind[] = [1, 2, 3];
 /** `full`: the round can fill the screen of a phone. */
 function buildThings(data: WorldData, look: Look, full: boolean): Things {
   /** The camera stands in front of the things, and above them. Only what goes both ways is turned around. */
-  const make = (prop: Prop, seen: Seen = 'front', flies = false): Built => {
+  const make = (prop: Prop, seen: Seen = 'front', flies = false, spare = full): Built => {
     const model = build(prop, look, seen);
     const lean = buildFar(prop, look, model);
     const high = buildFar(prop, look, model, true);
-    // A pool of light is one more disc.
-    const pool = prop.glow ? 60 : 0;
     const toy = flies && look === 'pixels' ? build(prop, look) : null;
-    const plain = full ? buildPlain(prop, seen) : null;
-    return { model, toy, plain, lean, high, weights: [weightOf(model) + pool, weightOf(lean) + pool, weightOf(high) + pool], shade: prop.shade, glow: prop.glow ?? 0 };
+    const plain = spare ? buildPlain(prop, seen) : null;
+    return { model, toy, plain, lean, high, weights: [weightOf(model), weightOf(lean), weightOf(high)], shade: prop.shade, glow: prop.glow ?? 0 };
   };
   const carts = new Map<number, Built>();
   const floats = new Map<number, Built>();
@@ -191,7 +188,7 @@ function buildThings(data: WorldData, look: Look, full: boolean): Things {
     behind: data.behind.map((prop) => make(prop)),
     far: data.far.map((prop) => make(prop)),
     spring: make(data.spring),
-    traps: Object.fromEntries(Object.entries(data.traps).map(([kind, prop]) => [kind, make(prop, 'all')])),
+    traps: Object.fromEntries(Object.entries(data.traps).map(([kind, prop]) => [kind, make(prop, 'all', false, false)])),
     wall: data.wall ? make(data.wall) : null,
     lantern: make(LANTERN),
   };
@@ -243,7 +240,7 @@ export interface View3D {
 }
 
 export interface ViewInit {
-  data: WorldData;
+  data: PlayWorld;
   look: Look;
   hero: HeroId;
   hat: HatId | null;
@@ -257,6 +254,16 @@ export interface ViewInit {
   /** Default: `SLANT`. */
   slant?: number;
 }
+
+/** The upper face of a flat thing, one metre wide and deep, from its outline. */
+const faceOf = (outline: readonly (readonly [x: number, z: number])[]): Mesh => ({
+  vertices: new Float32Array(outline.flatMap(([x, z]) => [x, 0, z, 0, 1, 0])),
+  indices: new Uint16Array(outline.slice(2).flatMap((_, i) => [0, i + 1, i + 2])),
+  size: [1, 1, 1], centre: [0, 0, 0], rounds: [], parts: [],
+});
+const SHEET = faceOf([[-0.5, -0.5], [-0.5, 0.5], [0.5, 0.5], [0.5, -0.5]]);
+/** As round as a cylinder of the renderer. */
+const DISC = faceOf(Array.from({ length: 16 }, (_, i) => [Math.sin((i * Math.PI) / 8) / 2, Math.cos((i * Math.PI) / 8) / 2]));
 
 export function createView3D(world: World, init: ViewInit): View3D {
   const { data, look, stage, texts, record, trail } = init;
@@ -331,7 +338,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const lastRow = () => Math.min(world.rows.length - 1, Math.ceil(middleRow() + (filled() ? NEAR.ahead : cubes ? LONG_AHEAD : ROWS_AHEAD) + (filled() ? 2 : 1) * HIGH.rows * heightNow()));
 
   const paintHero = () => paintRig(models.hero, tones.heroColor(wearing(hero, hat).paint));
-  const creature = GIANTS[data.id];
+  const { creature } = data;
   /** With the hat of the hero: it is still the same one. */
   const giantArt = () => crowned(creature, creature.crown, hat);
   /** Triangles of the creature with its hat, measured on its models. */
@@ -420,22 +427,31 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const cast = (r3: Renderer3D, x: number, y: number, z: number, width: number, depth: number, height: number) => {
     const dx = castX * height * (cubes ? 0.6 : 1);
     const dz = castZ * height * (cubes ? 0.6 : 1);
-    if (filled()) r3.box(x + dx * 0.4, y + 0.012, z + dz * 0.4, width * 0.94 + dx * 0.8, 0.008, depth * 0.94 + dz * 0.8, tones.shadow);
+    if (filled()) lay(r3, x + dx * 0.4, y + 0.012, z + dz * 0.4, width * 0.94 + dx * 0.8, 0.008, depth * 0.94 + dz * 0.8, tones.shadow);
     else r3.shadow(x + dx * 0.4, y + 0.004, z + dz * 0.4, width * 1.14 + dx * 0.8, depth * 1.14 + dz * 0.8);
+  };
+
+  /** Something flat on the ground: its upper face alone, for nobody ever sees the others. */
+  const lay = (r3: Renderer3D, x: number, y: number, z: number, width: number, height: number, depth: number, color: Color, face = SHEET) => {
+    r3.push();
+    r3.translate(x, y + height / 2, z);
+    r3.scale(width, 1, depth);
+    r3.mesh(face, 0, 0, 0, color);
+    r3.pop();
   };
 
   /** What lies under a thing: its shadow, and the light of a lamp. */
   const drawFoot = (r3: Renderer3D, shade: Built['shade'], glow: number, x: number, y: number, z: number) => {
     if (shade[0] > 0) cast(r3, x, y, z, shade[0], shade[1], shade[2]);
     if (glow <= 0) return;
-    // A slow device draws squares of light, in big pixels: a disc has five times more triangles.
+    // A slow device draws squares of light, in big pixels: a disc has seven times more triangles.
     if (isSpare(-z)) {
-      r3.box(x, y + 0.01, z, glow * 1.7, 0.012, glow * 1.7, tones.glow);
-      if (!isPlain(-z)) r3.box(x, y + 0.02, z, glow * 0.94, 0.012, glow * 0.94, tones.glow);
+      lay(r3, x, y + 0.01, z, glow * 1.7, 0.012, glow * 1.7, tones.glow);
+      if (!isPlain(-z)) lay(r3, x, y + 0.02, z, glow * 0.94, 0.012, glow * 0.94, tones.glow);
       return;
     }
-    r3.cylinder(x, y + 0.01, z, glow, 0.012, tones.glow);
-    r3.cylinder(x, y + 0.02, z, glow * 0.55, 0.012, tones.glow);
+    lay(r3, x, y + 0.01, z, glow * 2, 0.012, glow * 2, tones.glow, DISC);
+    lay(r3, x, y + 0.02, z, glow * 1.1, 0.012, glow * 1.1, tones.glow, DISC);
   };
 
   /**
@@ -527,22 +543,31 @@ export function createView3D(world: World, init: ViewInit): View3D {
   /** Triangles of the things of a row, whether they are in view or not, with one of the three models. */
   const weigh = (index: number, level: 0 | 1 | 2): number => {
     const row = rowAt(world, index);
+    // The light under a lamp, as `drawFoot` draws it.
+    const pool = isSpare(index) ? 4 : 28;
+    const of = ({ weights, glow }: Built) => weights[level] + (glow > 0 ? pool : 0);
     let sum = 0;
     if (layout.wide) {
       const reach = reachAt(index);
-      for (let side = -1; side <= 1; side += 2) for (let slot = 0, from = edgeOf(index, side) + 0.75; from < reach; slot++, from += SPACED) sum += onLand(index, side, slot)?.weights[landModel(index, slot) === 'high' ? 2 : 1] ?? 0;
+      for (let side = -1; side <= 1; side += 2) for (let slot = 0, from = edgeOf(index, side) + 0.75; from < reach; slot++, from += SPACED) {
+        const built = onLand(index, side, slot);
+        if (built) sum += built.weights[landModel(index, slot) === 'high' ? 2 : 1] + (built.glow > 0 && sceneryOf(index) !== 'edge' ? pool : 0);
+      }
     }
     if (row.kind === 'meadow') {
-      if (index < 0) return models.behind[0].weights[level] * COLUMNS;
+      if (index < 0) return of(models.behind[0]) * COLUMNS;
       for (let column = 0; column < COLUMNS; column++) {
         const block = row.blocks[column];
-        if (block) sum += models.blocks[block].weights[level];
+        if (block) sum += of(models.blocks[block]);
       }
-      if (row.lantern >= 0) sum += models.lantern.weights[level];
-      sum += models.sides[0].weights[level] * 2;
-      if (!filled()) return sum + models.far[0].weights[level];
+      if (row.lantern >= 0) sum += of(models.lantern);
+      sum += of(models.sides[0]) * 2;
+      if (!filled()) return sum + of(models.far[0]);
       // About half of the land is on the screen.
-      for (let side = -1; side <= 1; side += 2) for (let step = 1; step < NEAR.side; step++) sum += (besides(index, side, step)?.weights[level] ?? 0) / 2;
+      for (let side = -1; side <= 1; side += 2) for (let step = 1; step < NEAR.side; step++) {
+        const built = besides(index, side, step);
+        if (built) sum += of(built) / 2;
+      }
       return sum;
     }
     const own = row.trap && models.traps[row.trap.kind];
@@ -551,13 +576,13 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (icy) sum += 12 * (13 * row.items.length - 9 * row.trap!.cells.length);
     else if (row.trap) {
       // What gl3d/hazards.ts draws is counted at its most.
-      sum += 14 * 12 * Math.max(1, row.trap.cells.length / 2) + (own?.weights[level] ?? 0) * (row.trap.kind === 'sheets' ? 3 : row.trap.cells.length);
-      if (row.trap.kind === 'gates' || (isWalled(row.trap) && row.trap.cells.length > 0)) sum += (models.wall?.weights[level] ?? 0) * COLUMNS;
+      sum += 14 * 12 * Math.max(1, row.trap.cells.length / 2) + (own ? of(own) : 0) * (row.trap.kind === 'sheets' ? 3 : row.trap.cells.length);
+      if (row.trap.kind === 'gates' || (isWalled(row.trap) && row.trap.cells.length > 0)) sum += (models.wall ? of(models.wall) : 0) * COLUMNS;
     }
     for (let i = 0; i < row.items.length && !icy; i++) {
       const { size, cargo, dive } = row.items[i];
       const built = !cargo && own && row.trap?.kind !== 'leaps' ? own : cargo ? models.carts.get(cartKey(size, cargo, row.belt)) : models.floats.get(floatKey(size, dive !== null));
-      if (built) sum += built.weights[level] * (filled() && row.trap?.kind === 'bridges' ? 1.6 : 0.8); // a bridge has two leaves
+      if (built) sum += of(built) * (filled() && row.trap?.kind === 'bridges' ? 1.6 : 0.8); // a bridge has two leaves
     }
     return sum + Math.max(0, (MARKS[tones.ground[isMarked(row) ? 'special' : row.kind].pattern] ?? 0) - USUAL);
   };
@@ -595,7 +620,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const last = lastRow();
     let load = stage.grown > 0 ? weighGiant() : 0;
     for (let index = first; index <= last; index++) load += weigh(index, index > distant ? 2 : index > detailed ? 1 : 0);
-    const most = filled() && scenery === 'edge' ? LOAD * 0.75 : LOAD;
+    const most = filled() && scenery === 'edge' ? LOAD * 0.72 : LOAD;
     while (load > most && distant > detailed) load -= weigh(distant, 1) - weigh(distant--, 2);
     while (load > most && detailed > first) load -= weigh(detailed, 0) - weigh(detailed--, 1);
     while (load > most && distant > first) load -= weigh(distant, 1) - weigh(distant--, 2);
@@ -627,27 +652,26 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const { pattern, mark, other } = tone;
     if (pattern === 'patches') {
       if (cubes) return;
-      for (let column = index % 2 === 0 ? 0 : 1; column < COLUMNS; column += 2) r3.box(column, y, z, 1, 0.008, 1, other);
+      for (let column = index % 2 === 0 ? 0 : 1; column < COLUMNS; column += 2) lay(r3, column, y, z, 1, 0.008, 1, other);
     } else if (pattern === 'ruts') {
-      for (let side = -1; side <= 1; side += 2) r3.box(MIDDLE, y, z + side * 0.3, COLUMNS + landSide * 2, 0.012, cubes ? 0.125 : 0.1, mark);
+      for (let side = -1; side <= 1; side += 2) lay(r3, MIDDLE, y, z + side * 0.3, COLUMNS + landSide * 2, 0.012, cubes ? 0.125 : 0.1, mark);
       for (let column = 0; column < COLUMNS && !cubes; column++) {
         const seed = scatter(index, column);
-        if (seed % 4 === 0) r3.box(column + (seed % 9) / 10 - 0.4, y, z + ((seed % 5) - 2) * 0.07, 0.125, 0.03, 0.125, other);
+        if (seed % 4 === 0) lay(r3, column + (seed % 9) / 10 - 0.4, y, z + ((seed % 5) - 2) * 0.07, 0.125, 0.03, 0.125, other);
       }
     } else if (pattern === 'cobbles' || pattern === 'returns') {
       const arrows = pattern === 'returns';
       for (let column = -1; column <= COLUMNS; column++) {
         if (!shows(column, z)) continue;
         const seed = scatter(index, column);
-        // Nor stones under the arrows.
-        if (!arrows || !isSpare(index)) r3.box(column - 0.22 + (seed % 5) * 0.05, y, z - 0.26, 0.34, 0.016, 0.22, seed % 3 === 0 ? mark : arrows ? tone.side : other);
+        lay(r3, column - 0.22 + (seed % 5) * 0.05, y, z - 0.26, 0.34, 0.016, 0.22, seed % 3 === 0 ? mark : arrows ? tone.side : other);
         if (arrows || cubes) continue;
-        r3.box(column + 0.2 - (seed % 4) * 0.05, y, z + 0.24, 0.4, 0.016, 0.22, seed % 3 === 1 ? mark : other);
+        lay(r3, column + 0.2 - (seed % 4) * 0.05, y, z + 0.24, 0.4, 0.016, 0.22, seed % 3 === 1 ? mark : other);
       }
       if (arrows) {
         // Pairs of arrows, back to back: what comes here goes both ways.
         for (let x = 1; x < COLUMNS; x += 3) {
-          for (let side = -1; side <= 1; side += 2) for (let step = 0; step < 3; step++) r3.box(x + side * (0.24 + step * 0.11), y + 0.012, z, 0.12, 0.014, 0.5 - step * 0.19, other);
+          for (let side = -1; side <= 1; side += 2) for (let step = 0; step < 3; step++) lay(r3, x + side * (0.24 + step * 0.11), y + 0.012, z, 0.12, 0.014, 0.5 - step * 0.19, other);
         }
       }
     } else if (pattern === 'prints') {
@@ -657,8 +681,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
         if (seed % 3 === 2) continue;
         const px = column + (seed % 7) / 12 - 0.25;
         const pz = z + ((seed % 5) - 2) * 0.13;
-        r3.box(px, y, pz, 0.25, 0.014, 0.2, mark);
-        for (let toe = -1; toe <= 1; toe++) r3.box(px + 0.18, y, pz + toe * 0.1, 0.09, 0.014, 0.06, mark);
+        lay(r3, px, y, pz, 0.25, 0.014, 0.2, mark);
+        for (let toe = -1; toe <= 1; toe++) lay(r3, px + 0.18, y, pz + toe * 0.1, 0.09, 0.014, 0.06, mark);
       }
     } else if (pattern === 'glass') {
       // Slanted glints: ice is known by its marks, not by its colour alone.
@@ -668,14 +692,14 @@ export function createView3D(world: World, init: ViewInit): View3D {
         for (let line = 0; line < 2; line++) {
           const steps = line === 0 ? 4 : 2;
           for (let step = 0; step < steps; step++) {
-            r3.box(x + line * 0.25 + step * 0.125, y, z + 0.22 - step * 0.125, 0.125, 0.012, 0.125, line === 0 ? mark : other);
+            lay(r3, x + line * 0.25 + step * 0.125, y, z + 0.22 - step * 0.125, 0.125, 0.012, 0.125, line === 0 ? mark : other);
           }
         }
       }
     } else if (pattern === 'planks') {
       // The seams of a belt move with it.
       const drift = lane?.belt ? (((lane.velocity * world.time) % 0.5) + 0.5) % 0.5 : 0;
-      for (let x = MIDDLE - Math.min(sight, COLUMNS / 2 + landSide) + drift; x < MIDDLE + sight; x += 0.5) if (shows(x, z, 0)) r3.box(x, y, z, 0.05, 0.012, 0.98, mark);
+      for (let x = MIDDLE - Math.min(sight, COLUMNS / 2 + landSide) + drift; x < MIDDLE + sight; x += 0.5) if (shows(x, z, 0)) lay(r3, x, y, z, 0.05, 0.012, 0.98, mark);
       if (lane?.belt) {
         for (let side = -1; side <= 1; side += 2) r3.box(MIDDLE, y + 0.03, z + side * 0.46, COLUMNS + landSide * 2, 0.1, 0.07, other);
         const forward = lane.velocity > 0 ? 1 : -1;
@@ -683,7 +707,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
         for (let x = MIDDLE - COLUMNS / 2 - 3 + arrows; x < MIDDLE + sight; x += 3) {
           if (Math.abs(x - MIDDLE) > sight || !shows(x, z)) continue;
           for (let step = 0; step < 3; step++) {
-            r3.box(x + forward * (step * 0.11), y + 0.008, z, 0.12, 0.014, 0.5 - step * 0.19, other);
+            lay(r3, x + forward * (step * 0.11), y + 0.008, z, 0.12, 0.014, 0.5 - step * 0.19, other);
           }
         }
       }
@@ -693,10 +717,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
       const thin = cubes ? 0.125 : 0.05;
       for (let x = MIDDLE - COLUMNS / 2 - landSide + drift; x < MIDDLE + COLUMNS / 2 + landSide; x += 3) {
         if (!shows(x + 1, z, 3)) continue;
-        r3.box(x, y, z - 0.37, 0.5, 0.012, thin, mark);
-        r3.box(x + 0.95, y, z + 0.36, 0.375, 0.012, thin, mark);
-        r3.box(x + 1.9, y, z - 0.05, 0.25, 0.012, thin, other);
-        r3.box(x + 1.2, y, z - 0.3, 0.125, 0.012, thin, mark);
+        lay(r3, x, y, z - 0.37, 0.5, 0.012, thin, mark);
+        lay(r3, x + 0.95, y, z + 0.36, 0.375, 0.012, thin, mark);
+        lay(r3, x + 1.9, y, z - 0.05, 0.25, 0.012, thin, other);
+        lay(r3, x + 1.2, y, z - 0.3, 0.125, 0.012, thin, mark);
       }
     }
   };
@@ -740,7 +764,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (meadow.lantern >= 0 && !world.gathered.has(index)) {
       const sway = still ? 0 : Math.sin(stage.clock * 2.2 + index);
       cast(r3, meadow.lantern, y, z, 0.4, 0.4, 0.4);
-      r3.cylinder(meadow.lantern, y + 0.01, z, 0.5, 0.012, tones.glow);
+      const wide = isSpare(index) ? 0.85 : 1;
+      lay(r3, meadow.lantern, y + 0.01, z, wide, 0.012, wide, tones.glow, wide < 1 ? SHEET : DISC);
       r3.push();
       r3.translate(meadow.lantern, y + 0.12 + 0.05 * sway, z);
       // The cubes stay on their grid.
@@ -773,8 +798,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const drawGift = (r3: Renderer3D, kind: Gift['kind'], x: number, y: number, z: number, still: boolean) => {
     const sway = still ? 0 : stage.clock * 2;
     cast(r3, x, y, z, 0.8, 0.4, 0.8);
-    r3.cylinder(x, y + 0.01, z, 0.62, 0.012, tones.glow);
-    r3.cylinder(x, y + 0.02, z, 0.42, 0.012, tones.specks.star);
+    lay(r3, x, y + 0.01, z, 1.24, 0.012, 1.24, tones.glow, DISC);
+    lay(r3, x, y + 0.02, z, 0.84, 0.012, 0.84, tones.specks.star, DISC);
     if (kind === 'seed') {
       r3.push();
       r3.translate(x, y + 0.16 + 0.05 * Math.sin(sway), z);
@@ -834,7 +859,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     // Four corners, and the arrow of `drawOver`: known by its shape, not by its colour alone.
     const { rim } = piecesOf(r3.theme);
     const ground = HEIGHTS.meadow;
-    r3.cylinder(flight.aim, ground + 0.02, -flight.toRow, 0.6, 0.012, tones.specks.star);
+    lay(r3, flight.aim, ground + 0.02, -flight.toRow, 1.2, 0.012, 1.2, tones.specks.star, DISC);
     for (let i = 0; i < 4; i++) {
       const sx = i % 2 === 0 ? -1 : 1;
       const sz = i < 2 ? -1 : 1;
@@ -848,7 +873,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
 
   const drawLane = (r3: Renderer3D, lane: Lane, index: number, sight: number, still: boolean) => {
     const { trap } = lane;
-    const obstacle = trap && (data.obstacles ?? FIRST)[trap.kind];
+    const obstacle = trap && data.obstacles[trap.kind];
     if (!obstacle) {
       drawItems(r3, lane, index, sight, still);
       return;
@@ -910,21 +935,21 @@ export function createView3D(world: World, init: ViewInit): View3D {
 
   /** The light on the side where it is about to go. */
   const drawCue = (r3: Renderer3D, item: Item, x: number, y: number, z: number, cue: number) => {
-    if (cue !== 0) r3.cylinder(x + Math.sign(cue) * (item.size / 2 + 0.42), y + 0.03, z, 0.1 + 0.26 * Math.abs(cue), 0.014, tones.specks.star);
+    if (cue !== 0) lay(r3, x + Math.sign(cue) * (item.size / 2 + 0.42), y + 0.03, z, 2 * (0.1 + 0.26 * Math.abs(cue)), 0.014, 2 * (0.1 + 0.26 * Math.abs(cue)), tones.specks.star, DISC);
   };
 
   const drawLamp = (r3: Renderer3D, item: Item, x: number, y: number, z: number, way: 1 | -1, size: number) => {
     if (stage.veil <= LAMP.veil) return;
     const { beam } = tones;
     if (!beam) {
-      r3.cylinder(x + way * (item.size / 2 + LAMP.ahead), y + 0.02, z, LAMP.radius * size, 0.012, tones.glow);
+      lay(r3, x + way * (item.size / 2 + LAMP.ahead), y + 0.02, z, 2 * LAMP.radius * size, 0.012, 2 * LAMP.radius * size, tones.glow, DISC);
       return;
     }
     if (size <= 0) return;
     for (const { at, long, wide } of BEAM) {
       const middle = x + way * (item.size / 2 + at * size);
-      r3.box(middle, y + 0.012, z, 2 * (long + RIM) * size, 0.012, 2 * (wide + RIM) * size, beam.rim);
-      r3.box(middle, y + 0.02, z, 2 * long * size, 0.012, 2 * wide * size, beam.body);
+      lay(r3, middle, y + 0.012, z, 2 * (long + RIM) * size, 0.012, 2 * (wide + RIM) * size, beam.rim);
+      lay(r3, middle, y + 0.02, z, 2 * long * size, 0.012, 2 * wide * size, beam.body);
     }
   };
 
@@ -1059,8 +1084,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const z = -place.row;
     if (moment.water) {
       const size = 0.5 + 0.25 * moment.end;
-      r3.cylinder(place.x, 0.012, z, size, 0.012, tones.specks.ring);
-      r3.cylinder(place.x, 0.02, z, size * 0.72, 0.012, tones.specks.ring);
+      lay(r3, place.x, 0.012, z, 2 * size, 0.012, 2 * size, tones.specks.ring, DISC);
+      lay(r3, place.x, 0.02, z, 2 * size * 0.72, 0.012, 2 * size * 0.72, tones.specks.ring, DISC);
     } else {
       // A paler ground under it: it is found at once, before a crate of its own colour too.
       if (cubes) r3.box(place.x, place.under + 0.015, z, 0.96, 0.008, 0.96, PALE);

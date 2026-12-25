@@ -20,17 +20,15 @@ import { ANCHOR, CELL, FIELD_HEIGHT, type Layout, PAD, padButton, ROW_DEPTH, UPR
 import { CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, FLIGHT, GIANT, headingOf, isMarked, isOver, isWall, type Item, itemX, type Kind, type Lane, LOG_SIZES, type Meadow, type Row, rowAt, untilDive, type World } from './rules';
 import { BEAM, HEADING, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
-import { FIRST } from './obstacles/first';
 import type { Flat, FlatItem } from './obstacles/obstacle';
-import { flowOf, isThick, OFF, type TrapKind } from './traps';
+import { BRIM, flowOf, isThick, OFF, type TrapKind } from './traps';
 import { CLOUD, createTones, HEAT, type Tones } from './tones';
 import { LANTERN } from './worlds/shared';
 import { crowned } from './art/hats';
-import { GIANTS } from './art/giants';
 import { KITE, RARE_PAINT, SEED } from './art/rare';
 import { flyAway, type Toss, TOSS_TIME } from './motion';
 import { drawPiece, LABEL, LABEL_LEFT, piecesOf } from './pieces';
-import type { WorldData } from './worlds/world';
+import type { PlayWorld, WorldData } from './worlds/world';
 
 /** Units for one metre of height. */
 export const RISE = 34;
@@ -201,7 +199,7 @@ export function drawRecord(r: Renderer, texts: Texts, record: number, y: number,
 }
 
 /** What the game lends to the drawings of the obstacles, in both views: ./obstacles/obstacle.ts. */
-export const TOOLS = { drawModel, drawSprite, drawArrow, screenX, isWall, itemX, depthOf, untilDive, DIVE, isThick, COLUMNS, CELL, ROW_DEPTH, CUBE, RISE, MIDDLE, WIDTH: VIEW.width, HEAT, CLOUD, OFF, flowOf };
+export const TOOLS = { drawModel, drawSprite, drawArrow, screenX, isWall, itemX, depthOf, untilDive, DIVE, isThick, COLUMNS, CELL, ROW_DEPTH, CUBE, RISE, MIDDLE, WIDTH: VIEW.width, HEAT, CLOUD, OFF, flowOf, BRIM };
 
 /** The last tip of each arrow: a button stays where it is. */
 const tips: Partial<Record<Direction, { x: number; y: number; points: number[] }>> = {};
@@ -309,7 +307,7 @@ export interface FlatView {
 }
 
 export interface FlatInit {
-  data: WorldData;
+  data: PlayWorld;
   hero: () => HeroId;
   hat: () => HatId | null;
   trail: () => TrailId | null;
@@ -396,7 +394,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       }
     }
     const { trap } = lane;
-    const obstacle = trap && (data.obstacles ?? FIRST)[trap.kind];
+    const obstacle = trap && data.obstacles[trap.kind];
     if (!obstacle) {
       drawItems(lane, index, y);
       return;
@@ -566,7 +564,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
   let giantTones: Tones | null = null;
   const drawGiant = () => {
     const { place, moment } = stage;
-    const creature = GIANTS[data.id];
+    const { creature } = data;
     const { facing } = world.hog;
     if (giantTones !== tones) {
       giantTones = tones;

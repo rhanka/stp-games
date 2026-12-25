@@ -1,6 +1,6 @@
 /**
- * How a row with an obstacle is drawn, in both views. The rules of an obstacle are in ../traps.ts, in the game; its drawings are here. Those of
- * a world that is a part of its own come with it, and weigh nothing in the game; those of the first worlds are in the game: ./first.ts.
+ * How a row with an obstacle is drawn, in both views. The rules of an obstacle are in ../traps.ts, in the game; its drawings are here. They come with
+ * the part of their world, and weigh nothing in the game, but for those of the garden.
  * Those of a part import no code of the game, not even a number: they receive it in `tools`. The bundler would cut the game in two for a part that does, and the
  * game would weigh as much as before. All of them read the time of the rules, and give the same warnings in both views.
  */
