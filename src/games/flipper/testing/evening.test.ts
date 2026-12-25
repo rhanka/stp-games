@@ -59,7 +59,10 @@ describe.each(ON.map((table) => [table.id, table] as const))('the evening of %s'
   // The file of the Nautilus has no room for the edge.
   it('has a stronger warm lamp, a warm light on the edge of the ball, and nowhere more light on the floor than by day', () => {
     at(0);
-    const [day, evening] = [look(testTheme, 'high'), look(darkTestTheme, 'high')].map(({ mood, lamps }) => ({ mood: mood!, lamps: lamps!.map((lamp) => ({ ...lamp, color: [...lamp.color] as const })) }));
+    const [day, evening] = [testTheme, darkTestTheme].map((theme) => {
+      const { mood, lamps } = look(theme, 'high'); // copied before the next table draws on the same lamps
+      return { mood: mood!, lamps: lamps!.map((lamp) => ({ ...lamp, color: [...lamp.color] as const })) };
+    });
     // Their colours are written again by the next frame: each look is read at once.
     const strongest = (theme: Theme, level: Level) => Math.max(...look(theme, level).lamps!.map(({ color }) => (warm(color) > 1.5 ? color[0] : 0)));
     const [by, night] = [strongest(testTheme, 'high'), strongest(darkTestTheme, 'high')];
