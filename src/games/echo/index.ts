@@ -81,9 +81,10 @@ function create(ctx: GameContext): GameInstance {
   const saves = signal('');
   const progress = signal(ctx.progress === 'done' ? 'done' : '');
   let hintTicks = 0;
-  let early: number | null = null;
+  let early: { id: number; at: number }[] = [];
   let lastStone = -1;
-  let sinceTap = Infinity;
+  let lastTap = -Infinity;
+  let clock = 0;
   const names = (ids: readonly number[]) => ids.map(id => id < p.state.tune.stones ? t.stones[id] : t.buttons[id-p.state.tune.stones]).join(' + ');
   const say = (detail = '', title = label(p.state)) => {
     hintTicks = 0;
@@ -100,12 +101,12 @@ function create(ctx: GameContext): GameInstance {
   else if (progress.value === 'done' && !prepared) say(t.end);
   else say();
 
-  function answerWith(id: number) {
+  function answerWith(id: number, at = clock) {
     const s = p.state;
     p.state = play(s,id);
     if (p.state === s) return;
     lastStone = id;
-    sinceTap = 0;
+    lastTap = at;
     if (p.state.phase === 'won') {
       score.value = ++level;
       if (level === tunes.length) {
@@ -128,13 +129,13 @@ function create(ctx: GameContext): GameInstance {
     const n = s.tune.stones;
     if (id < 0) return;
     if (id < n) {
-      if (s.phase === 'answer' && !s.tune.rhythm && id === lastStone && sinceTap < 0.12) return;
+      if (s.phase === 'answer' && !s.tune.rhythm && id === lastStone && clock - lastTap < 0.12) return;
       music.strike(id);
       if (s.phase !== 'answer') {
-        // Keep at most one tap during the last note, and only if it matches the next answer beat.
+        // Keep only distinct right stones of the next beat during the last note.
         if (s.phase === 'listen' && s.time >= (s.length - 1) * period(s)
-          && early === null && answer(s, s.count).some(x => x === id && x !== s.half)) {
-          early = id;
+          && !early.some(e => e.id === id) && answer(s, s.count).some(x => x === id && x !== s.half)) {
+          early.push({ id, at: clock });
         }
         return;
       }
@@ -181,7 +182,7 @@ function create(ctx: GameContext): GameInstance {
     },
     update(dt) {
       if (outcome.value) return;
-      sinceTap += dt;
+      clock += dt;
       const before = p.state;
       const call = music.step();
       if (hintTicks > 0 && --hintTicks === 0) say();
@@ -189,10 +190,13 @@ function create(ctx: GameContext): GameInstance {
       else if (before.phase !== p.state.phase || onBeat(before) !== onBeat(p.state)) {
         say(p.focus >= 0 ? names([p.focus]) : '');
         keep();
-        if (p.state.phase === 'answer' && early !== null) {
-          const id = early;
-          early = null;
-          answerWith(id);
+        if (p.state.phase === 'answer' && early.length) {
+          const taps = early;
+          early = [];
+          for (const { id, at } of taps) {
+            if (p.state.phase !== 'answer') break;
+            answerWith(id, at);
+          }
         }
       }
     },

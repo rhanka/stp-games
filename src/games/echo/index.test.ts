@@ -169,3 +169,22 @@ it('keeps the finished journey across visits and lets the child begin again', ()
   expect(reopened.status.value).toContain(fr.end);
   expect(reopened.progress?.value).toBe('done');
 });
+it('keeps both right stones of a first chord during the last note and nothing past that beat', () => {
+  const { round } = open('2d', save(29, start(tunes[29], 'quick')));
+  const row = places(layout(), 5);
+  advance(round, (LEAD + 2 * 60 + 10) / 60);
+  tap(round, row[2].x, row[2].y);
+  tap(round, row[0].x, row[0].y);
+  tap(round, row[1].x, row[1].y);
+  advance(round, 1);
+  expect(resume(round.saves!.value)!.state).toMatchObject({ count: 1, half: null });
+});
+it('measures the 0.12 s repeat debounce from the original tap when buffered before the turn opens', () => {
+  const { round } = open('2d', save(6, start(tunes[6], 'quick')));
+  const row = places(layout(), 4);
+  advance(round, (LEAD + 60 + 10) / 60);
+  tap(round, row[2].x, row[2].y);
+  advance(round, 50 / 60 + 0.05);
+  tap(round, row[2].x, row[2].y);
+  expect(resume(round.saves!.value)!.state).toMatchObject({ length: 3, count: 0 });
+});
