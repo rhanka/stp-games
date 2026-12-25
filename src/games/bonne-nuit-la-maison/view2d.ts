@@ -90,6 +90,9 @@ export function drawFlat(r: Renderer, eye: Front, h: House, s: Evening) {
     rect(-0.43, -0.43, 0.86, 0.87, C.wood);
     rect(-0.38, -0.38, 0.76, 0.76, mix(C.fold, r.reducedMotion ? C.quietGlass : C.light, light));
     if (gap) {
+      const drop = (1-light)*0.12;
+      rect(-0.012, -0.38, 0.024, 0.09+drop, C.wood);
+      dot(0, -0.285+drop, 0.063, mix(C.wood, C.milk, light));
       for (const side of [-1, 1]) {
         dot(side*0.135, -0.12, 0.09, C.fur);
         dot(side*0.135, -0.12, 0.05, C.milk);
@@ -144,7 +147,10 @@ export function marks(r: Renderer, eye: Front, h: House, s: Evening, aims: numbe
   const y = layout.wide ? (layout.low ? layout.buttons.hint.y - 38 : 190) : 30;
   r.circle(x, y, 31, withAlpha(C.milk, 0.08 + end*0.15));
   r.circle(x, y, 19 + end*5, C.milk);
-  for (const side of [-1, 1]) r.circle(x + side*7, y, 2, C.wood);
+  for (const side of [-1, 1]) {
+    const at = x + side*7;
+    r.line(at - 4*end, y, at + 4*end + 0.1, y, 4 - 2*end, C.wood);
+  }
   if (end) {
     const bottom = layout.wide ? layout.height - 65 : 26;
     const lamp = layout.wide ? x : 36;

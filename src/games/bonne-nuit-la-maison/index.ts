@@ -8,6 +8,7 @@ import { beside, DX, DY } from '../../tiles/rules';
 import { createStore } from '../../tiles/store';
 import { texts as shared } from '../../tiles/texts';
 import { drawCard, drawHead, drawKeys, drawMap, drawStar } from '../../tiles/ui';
+import { drawBox } from './box';
 import { DAYS, LEVELS } from './levels';
 import { awake, rulesOf } from './rules';
 import { solver } from './solver';
@@ -30,7 +31,7 @@ function create(ctx: GameContext): GameInstance {
   const path = !daily && !teaching;
   const [address, done, earned, used, moves] = (ctx.prepared ?? '').split('/');
   const resumed = !teaching && /^[012]$/.test(done) && /^[0-6]$/.test(earned)
-    && /^[01]$/.test(used) && /^[a-y]*$/.test(moves ?? '')
+    && /^[01]$/.test(used) && moves !== undefined && /^[a-y]*$/.test(moves)
     && (daily ? /^\d{4}-\d\d-\d\d$/.test(address) && Number.isFinite(Date.parse(address + 'T00:00:00Z'))
       : /^\d+$/.test(address) && Number(address) < LEVELS.length);
   const day = daily && resumed ? address : new Date().toLocaleDateString('sv');
@@ -75,7 +76,7 @@ function create(ctx: GameContext): GameInstance {
   };
   const announce = () => {
     chapter.value = daily ? { name: shared.day, count: '' } : { name: shared.level, count: `${level+1}/${LEVELS.length}` };
-    say(daily ? texts.aim : texts.tips[page(level)]);
+    say(daily ? texts.aim : level === 0 ? texts.first : texts.tips[page(level)]);
   };
   const coords = (i: number) => [Math.floor(i / room.h.board.width)+1, i%room.h.board.width+1] as const;
   const describe = (i: number) => {
@@ -101,7 +102,7 @@ function create(ctx: GameContext): GameInstance {
     room.s.rest = 0;
     save();
     if (!next) {
-      say(shared.solved[gains()-1]);
+      say(texts.sleeping);
       ctx.did?.('done');
     } else if (cursor >= 0) describe(cursor);
     else say(shared.counted(texts.counted, log.length), true);
@@ -136,6 +137,7 @@ function create(ctx: GameContext): GameInstance {
   }
   function win() {
     settled = true;
+    say(shared.solved[gains()-1]);
     cancel();
     cursor = hint = -1;
     ctx.sound?.('bell', 0, 3);
@@ -273,7 +275,7 @@ function create(ctx: GameContext): GameInstance {
     }
     room.s = evening(room.h, state);
     if (resumed) {
-      say(state ? shared.saved : shared.solved[gains()-1]);
+      say(state ? shared.saved : texts.sleeping);
       save();
     }
   }
@@ -353,6 +355,7 @@ function create(ctx: GameContext): GameInstance {
 const t = texts.tutorial;
 const game: GameModule = {
   scene: SceneRenderer, create,
+  cover: { box: drawBox, area: { x: 0, y: 70, size: 360 }, play: ({ wait }) => wait(0.1) },
   meta: {
     id, title: texts.title, summary: texts.summary, learning: texts.learning, rules: texts.rules,
     players: 1, fingers: 2, educational: true, categories: ['pousser'], energy: 'calm',

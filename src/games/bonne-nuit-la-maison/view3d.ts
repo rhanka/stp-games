@@ -100,6 +100,12 @@ function windowAt(r: Renderer3D, { gap, light, yawn }: ReturnType<Evening['room'
   r.box(0, 0, -0.057, 0.76, 0.78, 0.024, mix(C.fold, r.reducedMotion ? C.quietGlass : C.light, light), 0);
   r.pop();
   if (gap > 0) {
+    const drop = (1-light)*0.12;
+    r.box(0, 0.345-drop/2, -0.015, 0.018, 0.095+drop, 0.016, C.wood, 0);
+    r.push();
+    r.glow(light);
+    drawDot(r, 0, 0.295-drop, -0.01, 0.064, mix(C.wood, C.milk, light));
+    r.pop();
     // In the recess, a bear in a nightshirt leans on the sill.
     r.push();
     r.material('felt');

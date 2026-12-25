@@ -64,3 +64,8 @@ it('shows the same hint, plays a whole stage and keeps the scene under the contr
   expect(rounds[0].outcome.value?.result).toBe('won');
   expect(rounds[0].outcome.value).toEqual(rounds[1].outcome.value);
 });
+
+it('ignores a truncated save and rejects any switch outside the house', () => {
+  expect(open('2d', '0/0/0/0').saves!.value).toBe('');
+  expect(open('2d', '0/0/0/0/ay').saves!.value).toBe('0/0/0/0/');
+});

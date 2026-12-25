@@ -43,6 +43,8 @@ const ROOMS = {
   grids: ['le-code-des-coquillages', 'les-bassins', 'les-toits-en-vue', 'tableau-cache', 'un-chat-par-jardin'],
   /** Boards of tiles, each in its own place: src/tiles/reading.test.ts measures their things and their words. */
   tiles: ['bloc-qui-roule', 'caisses-au-quai', 'dernier-pion', 'sur-la-glace'],
+  /** Window frames and curtains in the light of the street, in view3d.test.ts. */
+  street: ['bonne-nuit-la-maison'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
   toys: ['a-sa-place', 'balance-du-marche', 'bond-par-bond', 'chacun-sa-part', 'dix-par-boite', 'ecris-et-hop', 'la-corde-a-sauter'],
   /** The race in its town, at night: what must be read on its road is measured in src/games/degringolade/index.test.ts. */
