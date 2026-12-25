@@ -1,4 +1,4 @@
-import type { FlatTable } from './flat';
+import type { FlatTable, FlatTools } from './flat';
 import type { Rect, SoundEffect } from '../../core/contract';
 import type { Ball, World } from './physics';
 import type { createDust, createShow } from './show';
@@ -16,7 +16,7 @@ export interface TablePart {
   readonly table: Table;
   readonly story: Story;
   readonly scene: (world: World) => Scenery;
-  readonly flat: () => Partial<FlatTable>;
+  readonly flat: (tools: FlatTools) => Partial<FlatTable>;
   /** Sounds that only this table has, by part. */
   readonly sounds?: Readonly<Record<string, SoundEffect>>;
   /** For the step of the tutorial that shoots at the first goal, when it is not that of the first table: the ball that waits on a flipper, and what it goes to. */

@@ -3,7 +3,7 @@
  * update and never changes it. Sections 3.3 and 7.3 of docs/PINBALL.md.
  */
 import type { Color, Renderer } from '../../gl/types';
-import type { Brush, FlatTable, FlatView } from './flat';
+import { type Brush, FLAT_TOOLS, type FlatTable, type FlatTools, type FlatView } from './flat';
 import { hex } from './kit';
 import {
   ARC, DISC, type Flipper, GATE, LOWER, mirror, type Rail, radians, SIDES, sincos, type Solid, THICK,
@@ -54,9 +54,9 @@ const PLAIN: FlatTable = {
   trail: hex('ffb347'),
 };
 
-/** `extra`: what the table adds. */
-export function createView2D(round: Round, extra: Partial<FlatTable> = {}): View2D {
-  const look: FlatTable = { ...PLAIN, ...extra };
+/** `extra`: what the table adds, or the function that makes it with the tools of flat.ts. */
+export function createView2D(round: Round, extra: Partial<FlatTable> | ((tools: FlatTools) => Partial<FlatTable>) = {}): View2D {
+  const look: FlatTable = { ...PLAIN, ...(typeof extra === 'function' ? extra(FLAT_TOOLS) : extra) };
   const { sim } = round;
   const { world } = sim;
   const { table, parts, solids, byId } = world;

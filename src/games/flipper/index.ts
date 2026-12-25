@@ -63,7 +63,7 @@ function create(ctx: GameContext): GameInstance {
   };
   /** Makes the flat view, or asks for its file. */
   const bring = () => {
-    if (!flat && FLAT.make) flat = FLAT.make(round, picture());
+    if (!flat && FLAT.make) flat = FLAT.make(round, picture);
     if (!flat && file !== 'coming') {
       file = 'coming';
       (ctx.later?.() ?? Promise.reject(new Error('no flat view'))).then(bring).catch((error) => {
