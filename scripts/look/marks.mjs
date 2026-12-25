@@ -67,6 +67,8 @@ export function marks(decor, dark, camera = 'assis') {
     const game = module.create({ random: () => 0.5, options: resolveOptions(module.meta, { mode: 'duo', vue: '3d', decor, camera }), skin: LOOKS[decor] });
     game.match.restart(`${rows.join('/')} w - - 0 1`);
     game.solid.restart();
+    // The sentence of help is not a sign of the board: without it, only the coordinates are drawn over.
+    Object.defineProperty(game, 'showsHelp', { value: false });
     for (let t = 0; t < 2; t += STEP) game.update(STEP);
     const without = picture(game, dark);
     if (!right) list.push({ sign: 'coordinates', square: 'both', ...standsOut(picture(game, dark, false), without) });

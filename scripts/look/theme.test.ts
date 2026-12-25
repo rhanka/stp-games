@@ -19,7 +19,26 @@ const FAULTS: [name: string, spoil: (theme: any) => void, key: string][] = [
   ['a third camp', (theme) => { theme.camps.push(theme.camps[0]); }, 'camps'],
   ['a figure that is missing', (theme) => { delete theme.camps[1].rook; }, 'camps[1].rook'],
   ['a key that nothing reads', (theme) => { theme.camps[0].soft = true; }, 'camps[0].soft'],
+  ['a line without a width on a wide screen', (theme) => { theme.line[1] = -0.022; }, 'line'],
+  ['a light below nothing', (theme) => { theme.light.lamp.color.strength = -0.9; }, 'light.lamp.color.strength'],
+  ['a share above all of it', (theme) => { theme.light.mood.shadow = 1.5; }, 'light.mood.shadow'],
+  ['a light that comes from nowhere', (theme) => { theme.light.mood.key.direction = [0, 0, 0]; }, 'light.mood.key.direction'],
+  ['a lamp that reaches nothing', (theme) => { theme.light.lamp.reach = 0; }, 'light.lamp.reach'],
+  ['a lamp out of the room', (theme) => { theme.light.lamp.at[1] = 120; }, 'light.lamp.at'],
+  ['a figure turned inside out', (theme) => { theme.camps[0].king.scale = -1; }, 'camps[0].king.scale'],
+  ['a figure that turns without end', (theme) => { theme.camps[0].king.yaw = 90; }, 'camps[0].king.yaw'],
+  ['a figure that lies down', (theme) => { theme.camps[1].pawn.lean = [1.6, 0, 0, 0]; }, 'camps[1].pawn.lean'],
   ['a colour that nothing draws', (theme) => { theme.palette.moon = { color: '#ffffff' }; }, 'palette.moon'],
+];
+
+/** One part of each shape, right as it is, and what makes it wrong: the place of the number after the colour, inside a list or not, and the number. */
+const PARTS: [shape: string, numbers: (number | number[])[], spoils: [place: number, inside: number, value: number][]][] = [
+  ['loft', [8, 0, [0, 0, 0, 0.2, 0.2], [1, 0, 0, 0.1, 0.1]], [[0, -1, 2], [1, -1, 9], [2, 0, 5], [3, 3, -0.1], [3, 4, 0]]],
+  ['limb', [[0, 0, 0, 0.1], [0, 1, 0, 0.1]], [[0, 3, -0.1], [1, 1, 40]]],
+  ['plate', [[0, 1, 0], [0, 0, 0], 0.02, 0, 0, 0.1, 0, 0, 0.1], [[0, 1, 9], [1, 0, 90], [2, -1, -0.02], [2, -1, 0], [5, -1, 12]]],
+  ['ball', [0, 1, 0, 0.1, 0.1, 0.1], [[1, -1, 9], [3, -1, -0.1], [5, -1, 0]]],
+  ['cone', [0, 1, 0, 0.1, 0.2, 0], [[0, -1, 9], [3, -1, -0.1], [4, -1, 0], [5, -1, 90]]],
+  ['box', [0, 1, 0, 0.1, 0.1, 0.1, 0, 0, 0], [[2, -1, 9], [3, -1, -0.1], [5, -1, 0], [8, -1, 90]]],
 ];
 
 describe.each(['emo'])('the theme %s of the chess', (name) => {
@@ -35,6 +54,21 @@ describe.each(['emo'])('the theme %s of the chess', (name) => {
     const spoiled = JSON.parse(text);
     spoil(spoiled);
     expect(faultsOf(spoiled, object).map((fault) => fault.split(': ')[0])).toContain(key);
+  });
+
+  it.each(PARTS)('is refused with a %s out of its limits', (shape, numbers, spoils) => {
+    const told = (own: (number | number[])[]) => {
+      const spoiled = JSON.parse(text);
+      spoiled.things.push([shape, spoiled.things[0][1], ...own]);
+      return faultsOf(spoiled, object).map((fault: string) => fault.split(': ')[0]);
+    };
+    expect(told(numbers)).toEqual([]);
+    for (const [place, inside, value] of spoils) {
+      const own = structuredClone(numbers);
+      if (inside < 0) own[place] = value;
+      else (own[place] as number[])[inside] = value;
+      expect(told(own), `${shape} ${place} ${inside} ${value}`).toEqual([`things[${theme.things.length}]`]);
+    }
   });
 
   it('stays light', () => {
