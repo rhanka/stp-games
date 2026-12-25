@@ -241,7 +241,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
     if (pathname === '/api/games/play' && typeof game === 'string' && typeof friend === 'string') return Response.json(rounds.open(incoming, game, friend));
     if (pathname === '/api/games/play/renew' && typeof room === 'string') return Response.json(rounds.renew(incoming, room));
     if (pathname === '/api/games/play/leave' && typeof room === 'string') {
-      rounds.leave(incoming, room);
+      rounds.end(incoming, room);
       return new Response(null, { status: 204 });
     }
     return new Response(null, { status: 404 });

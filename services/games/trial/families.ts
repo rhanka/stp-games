@@ -48,7 +48,7 @@ export function createFamilies({ told = false, late = 0 } = {}) {
   const { attach, ...others } = simulatedRooms(service);
   const slow = (link: Link): Guest => attach({ send: (data) => void clock.after(late, () => link.send(data)), close: (code, reason) => void clock.after(late, () => link.close(code, reason)) });
   const rounds = createRounds({
-    accounts, rooms: { ...others, attach: late > 0 ? slow : attach }, games: [GAME], clock, bytes,
+    accounts, rooms: { ...others, attach: late > 0 ? slow : attach }, games: [GAME], clock, mono: clock.now, bytes,
     sign: (ticket) => {
       tickets.push(signer.sign(ticket));
       return tickets.at(-1)!;
