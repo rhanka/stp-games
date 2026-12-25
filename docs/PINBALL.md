@@ -172,6 +172,10 @@ the ball near the flippers, in the middle and at the far end, on the left, in th
 really holds: a roof is there one share, the worst. With it each table proves that a third of the ball in the open, a tenth under a roof, and a third at `plain`, is 1.8 times brighter or darker than
 each of its floors. The narrowest case is a hair over its limit: 0.101 for a tenth, under a roof at the last step of the tour of the world, at the far end of a wide screen.
 
+**The sound of steel.** `sounds.ts` comes in the later file, with the flat view. `rolling`, `rail` or `seabed` lasts as long as the ball rolls: on the table and on ramps of planks, on the other
+rails, under water. One of them at most is heard, whatever the number of balls: that of the fastest one, and another ground takes over only when it is 1.3 times faster. The speed gives the
+strength and the pitch; at rest, in a hole and on a ride, nothing. A hit has the sound of its matter, one for each update at most; walls and flippers have no event, so a sudden change of speed tells them.
+
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.
 
