@@ -23,6 +23,7 @@
 
 .g-people p {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .g-people :is(.g-play, .g-chip) {

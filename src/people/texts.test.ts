@@ -60,3 +60,14 @@ it('writes no text in the pages, and asks for none', () => {
 it('takes its colours and its radii from the theme', () => {
   expect(sources['./people.css'].replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|border-radius:\s*\d|font-size:\s*\.[0-6]/i);
 });
+
+it('names whoever is in charge of the games in the same four sentences of both languages, and has words without a name', () => {
+  for (const all of [fr, en]) {
+    const own = (['sendNumber', 'answers', 'closedFamily', 'forgotWhat'] as const).map((name) => all[name]('Zébulon Tournesol'));
+    for (const text of own) expect(text.split('Zébulon Tournesol')).toHaveLength(2);
+    // Nowhere else, or a page would say the usual words beside a name.
+    expect(flat(all).filter(([, text]) => text.includes(all.inCharge)).map(([name]) => name)).toEqual(['.inCharge']);
+  }
+  expect(fr.sendNumber(fr.inCharge)).toBe('Envoyez-le à la personne responsable des jeux. Votre famille ouvre quand il est accepté.');
+  expect(en.sendNumber(en.inCharge)).toBe('Send it to the person in charge of the games. Your family opens once it is accepted.');
+});

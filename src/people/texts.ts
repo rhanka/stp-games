@@ -4,9 +4,6 @@
  */
 import { spoken } from '../core/i18n';
 
-/** Until the service gives the name of the person who answers for the site. */
-const inCharge = { fr: 'la personne responsable des jeux', en: 'the person in charge of the games' };
-
 export const fr = {
   wait: 'Un instant…',
   retry: 'Réessayer',
@@ -35,8 +32,10 @@ export const fr = {
   signIn: 'Se connecter',
   notAdult: 'Cet appareil est celui d’un enfant. Un adulte ouvre cette page sur le sien.',
 
+  /** Who answers for the games, when the page that opens these screens gives no name. */
+  inCharge: 'la personne responsable des jeux',
   number: 'Votre numéro',
-  sendNumber: `Envoyez-le à ${inCharge.fr}. Votre famille ouvre quand il est accepté.`,
+  sendNumber: (who: string) => `Envoyez-le à ${who}. Votre famille ouvre quand il est accepté.`,
   numberStays: 'Votre numéro reste le même pendant 30 jours. Revenez avec le même compte Google.',
   copy: 'Copier',
   copied: 'Le numéro est copié.',
@@ -50,7 +49,7 @@ export const fr = {
     'Votre code, et de quoi reconnaître votre compte Google.',
     'Jamais un nom, un âge, une adresse ou un message.',
   ],
-  answers: `En répond : ${inCharge.fr}.`,
+  answers: (who: string) => `En répond : ${who}.`,
   read: 'J’ai lu ce qui est gardé.',
   tick: 'Cochez la case pour continuer.',
 
@@ -75,7 +74,7 @@ export const fr = {
   family: 'Ma famille',
   you: 'vous',
   devices: (count: number) => (count === 0 ? 'aucun appareil' : count === 1 ? '1 appareil' : `${count} appareils`),
-  closedFamily: `Votre famille est fermée pour le moment. Écrivez à ${inCharge.fr}, avec ce numéro :`,
+  closedFamily: (who: string) => `Votre famille est fermée pour le moment. Écrivez à ${who}, avec ce numéro :`,
   again: 'Par prudence après un incident, merci de confirmer à nouveau.',
   toAnswer: 'À confirmer',
   againWith: (own: string, name: string, kind: string) => `${own} : voulez-vous de nouveau jouer avec ${name}, ${kind} ?`,
@@ -146,7 +145,7 @@ export const fr = {
   eraseUnknown: 'La réponse n’est pas venue. Reconnectez-vous pour voir si tout est effacé.',
 
   forgot: 'Code oublié',
-  forgotWhat: `Tous les appareils de la famille se déconnectent, celui-ci aussi. Vous aurez un nouveau numéro, à envoyer à ${inCharge.fr}.`,
+  forgotWhat: (who: string) => `Tous les appareils de la famille se déconnectent, celui-ci aussi. Vous aurez un nouveau numéro, à envoyer à ${who}.`,
   forgotYes: 'Tout déconnecter',
   forgotten: 'Tous les appareils sont déconnectés. Reconnectez-vous pour avoir votre nouveau numéro.',
   leave: 'Se déconnecter',
@@ -192,8 +191,9 @@ export const en: typeof fr = {
   signIn: 'Sign in',
   notAdult: 'This is a child’s device. An adult opens this page on their own.',
 
+  inCharge: 'the person in charge of the games',
   number: 'Your number',
-  sendNumber: `Send it to ${inCharge.en}. Your family opens once it is accepted.`,
+  sendNumber: (who) => `Send it to ${who}. Your family opens once it is accepted.`,
   numberStays: 'Your number stays the same for 30 days. Come back with the same Google account.',
   copy: 'Copy',
   copied: 'The number is copied.',
@@ -207,7 +207,7 @@ export const en: typeof fr = {
     'Your code, and what it takes to recognise your Google account.',
     'Never a name, an age, an address or a message.',
   ],
-  answers: `Who answers for it: ${inCharge.en}.`,
+  answers: (who) => `Who answers for it: ${who}.`,
   read: 'I have read what is kept.',
   tick: 'Tick the box to continue.',
 
@@ -232,7 +232,7 @@ export const en: typeof fr = {
   family: 'My family',
   you: 'you',
   devices: (count) => (count === 0 ? 'no device' : count === 1 ? '1 device' : `${count} devices`),
-  closedFamily: `Your family is closed for now. Write to ${inCharge.en}, with this number:`,
+  closedFamily: (who) => `Your family is closed for now. Write to ${who}, with this number:`,
   again: 'As a precaution after an incident, please confirm again.',
   toAnswer: 'To confirm',
   againWith: (own, name, kind) => `${own}: do you want to play with ${name}, ${kind}, again?`,
@@ -303,7 +303,7 @@ export const en: typeof fr = {
   eraseUnknown: 'The answer did not come. Sign in again to see whether everything is erased.',
 
   forgot: 'Forgotten code',
-  forgotWhat: `Every device of the family signs out, this one too. You will get a new number, to send to ${inCharge.en}.`,
+  forgotWhat: (who) => `Every device of the family signs out, this one too. You will get a new number, to send to ${who}.`,
   forgotYes: 'Sign out everything',
   forgotten: 'Every device is signed out. Sign in again to get your new number.',
   leave: 'Sign out',

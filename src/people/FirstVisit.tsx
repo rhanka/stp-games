@@ -49,7 +49,7 @@ function Waiting({ family, isClosed, why, around }: VisitProps) {
   return (
     <Page key="waiting" title={texts.number}>
       <Trouble why={why ?? (isClosed ? 'closed' : null)} />
-      <p>{texts.sendNumber}</p>
+      <p>{texts.sendNumber(around.inCharge)}</p>
       <OwnNumber number={family.number} />
       <Main icon="again" isBusy={isBusy} onClick={() => void look()}>{texts.look}</Main>
       <p role="status" class="g-people-news">{hasLooked && !isBusy && !why ? texts.notYet : ''}</p>
@@ -69,7 +69,7 @@ function Steps({ family, isClosed, why, around }: VisitProps) {
     return (
       <Page key="kept" title={texts.kept}>
         <ul class="g-people-list">{texts.keeps.map((line) => <li key={line}>{line}</li>)}</ul>
-        <p>{texts.answers}</p>
+        <p>{texts.answers(around.inCharge)}</p>
         <Form onSend={() => { if (hasRead) setStep('nickname'); else setAsked(true); }}>
           <Tick label={texts.read} isOn={hasRead} onChange={setRead} />
           <p role="alert" class="g-people-news">{isAsked && !hasRead ? texts.tick : ''}</p>
