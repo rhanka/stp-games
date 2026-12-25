@@ -52,8 +52,6 @@ export interface Hero extends Body {
   rest: number;
   /** Speed upwards of what carried it in the step before. */
   lifted: number;
-  /** The highest point since it left the ground. */
-  peak: number;
 }
 
 export interface Thing extends Body {
@@ -99,7 +97,7 @@ export const bodyAt = (x: number, y: number, w: number, h: number): Body => ({ x
 
 /** Sets the hero somewhere, free and at rest. */
 export function placeHero(state: State, x: number, y: number): void {
-  Object.assign(state.hero, { x, y, vx: 0, vy: 0, ground: false, rider: -1, mode: 'free', late: 0, wish: 0, through: 0, jumping: false, rope: -1, along: 0, rest: 0, lifted: 0, peak: y });
+  Object.assign(state.hero, { x, y, vx: 0, vy: 0, ground: false, rider: -1, mode: 'free', late: 0, wish: 0, through: 0, jumping: false, rope: -1, along: 0, rest: 0, lifted: 0 });
 }
 
 export const thingsOf = (level: Level): Thing[] => (level.things ?? []).map(({ kind, x, y, side = 1 }) => thingAt(level, kind, x, y, side));
@@ -110,6 +108,6 @@ export function thingAt(level: Level, kind: string, x: number, y: number, side: 
 
 export function createState(level: Level, feel: Feel = FEEL, seed = 1): State {
   const { start, marks, gates = [], water } = level;
-  const hero: Hero = { ...bodyAt(start.x, start.y, feel.w, feel.h), mode: 'free', face: 1, speed: 1, spring: 1, late: 0, wish: 0, through: 0, held: false, jumping: false, rope: -1, along: 0, rest: 0, lifted: 0, peak: start.y };
+  const hero: Hero = { ...bodyAt(start.x, start.y, feel.w, feel.h), mode: 'free', face: 1, speed: 1, spring: 1, late: 0, wish: 0, through: 0, held: false, jumping: false, rope: -1, along: 0, rest: 0, lifted: 0 };
   return { steps: 0, hero, things: thingsOf(level), dice: (Math.abs(Math.floor(seed)) % 2147483645) + 1, taken: marks.map(() => false), lamp: -1, water: water?.from ?? -Infinity, shut: gates.map(() => false), down: 0, falls: 0, won: false, events: [], own: [] };
 }

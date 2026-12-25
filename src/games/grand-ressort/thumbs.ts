@@ -20,6 +20,8 @@ export interface Thumbs {
   fit(pixels: number, short: number, middle: number): void;
   input(event: InputEvent): void;
   step(): Input;
+  /** A new level: no tap, flick or push of before jumps in it, and what is still held jumps only once it is let go. The thumb that runs may stay. */
+  renew(): void;
 }
 
 export function createThumbs(): Thumbs {
@@ -29,6 +31,7 @@ export function createThumbs(): Thumbs {
   let [thumb, jumper] = [-1, -1];
   let [x, y, rest] = [0, 0, 0];
   let pushed = false;
+  let muted = false;
   // Steps that a touch shorter than a step still counts for: a tap jumps, a flick runs two paces.
   let [tapped, flicked, since, flick] = [0, 0, 0, 0];
   return {
@@ -85,7 +88,12 @@ export function createThumbs(): Thumbs {
         if (!pushed) rest += (y - rest) * 0.1;
         if ((y - pad.y) / travel > PULL.down && far < 0.5) down = true;
       }
-      return { x: way, down, jump: jumper >= 0 || tapped > 0 || pushed || held.up > 0 || held.primary > 0 };
+      const jump = jumper >= 0 || tapped > 0 || pushed || held.up > 0 || held.primary > 0;
+      if (!jump) muted = false;
+      return { x: way, down, jump: jump && !muted };
+    },
+    renew() {
+      [tapped, flicked, muted] = [0, 0, true];
     },
   };
 }

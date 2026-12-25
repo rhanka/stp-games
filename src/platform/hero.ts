@@ -37,7 +37,7 @@ export function stepHero(level: Level, boxes: Boxes, state: State, input: Input,
 
 function leap(state: State, feel: Feel, vx: number, vy = 0): void {
   const { hero } = state;
-  Object.assign(hero, { mode: 'free', ground: false, rider: -1, wish: 0, late: 0, jumping: true, peak: hero.y, vx });
+  Object.assign(hero, { mode: 'free', ground: false, rider: -1, wish: 0, late: 0, jumping: true, vx });
   hero.vy = speedTo(feel, feel.jump * hero.spring) + Math.max(0, vy);
   tell(state, 'jump');
 }
@@ -55,13 +55,11 @@ function walk(level: Level, boxes: Boxes, state: State, input: Input, feel: Feel
   const stood = hero.ground;
   if (hero.wish > 0 && input.down && stood && onLedge(level, hero)) [hero.through, hero.wish, hero.late] = [9, 0, 0];
   else if (hero.wish > 0 && (stood || hero.late > 0)) leap(state, feel, hero.vx + given.vx, given.vy);
-  else if (stood && hero.rider < 0 && given.vx === 0) hero.peak = hero.y;
 
   let [drift, lift] = [input.push ?? 0, input.lift ?? 0];
   for (const wind of level.winds ?? []) if (isOn(wind, state.steps) && overlaps(hero, wind.x, wind.y, wind.w, wind.h)) [drift, lift] = [drift + (wind.push ?? 0), lift + (wind.lift ?? 0)];
   // A foot on the ground holds against half of a wind.
   const by = (hero.vx + drift * (hero.ground ? 0.5 : 1)) * DT;
-  const high = hero.y;
   if (moveX(boxes, hero, by)) {
     if (Math.abs(hero.vx) > 0.6 * feel.run) tell(state, 'bump', Math.abs(hero.vx));
     const side = by > 0 ? 1 : -1;
@@ -76,22 +74,20 @@ function walk(level: Level, boxes: Boxes, state: State, input: Input, feel: Feel
   const to = hero.y + ((before + hero.vy) / 2) * DT;
   if (to > hero.y) {
     if (riseTo(boxes, hero, to, feel.corner)) { hero.vy = 0; tell(state, 'bump', before); }
-    hero.peak = Math.max(hero.peak, hero.y);
     return;
   }
   const tile = fallTo(boxes, hero, to, hero.through > 0, stood && hero.through === 0 ? Math.abs(by) + 0.12 : 0);
-  if (tile === 0) { hero.peak = Math.max(hero.peak, high); return; }
+  if (tile === 0) return;
   const speed = -hero.vy;
   hero.vy = 0;
   if (tile > 0 && tile & TILE.spring) {
     return throwUp(state, feel);
   }
   if (!stood) tell(state, 'land', speed);
-  hero.peak = hero.y;
 }
 
 function throwUp(state: State, feel: Feel): void {
-  Object.assign(state.hero, { ground: false, rider: -1, late: 0, lifted: 0, jumping: false, peak: state.hero.y, vy: speedTo(feel, feel.spring * state.hero.spring) });
+  Object.assign(state.hero, { ground: false, rider: -1, late: 0, lifted: 0, jumping: false, vy: speedTo(feel, feel.spring * state.hero.spring) });
   tell(state, 'spring', state.hero.vy);
 }
 
@@ -120,25 +116,25 @@ function ladder(level: Level, boxes: Boxes, state: State, input: Input, feel: Fe
   const { hero } = state;
   if (hero.wish > 0) {
     hero.rest = 12;
-    if (input.down) { Object.assign(hero, { mode: 'free', wish: 0, peak: hero.y }); return false; }
+    if (input.down) { Object.assign(hero, { mode: 'free', wish: 0 }); return false; }
     leap(state, feel, input.x * feel.run * hero.speed);
     return true;
   }
   // It closes, or ends at the side.
-  if (!ladderAt(level, state, hero.x, hero.y + 0.3) && !ladderAt(level, state, hero.x, hero.y - 0.1)) { Object.assign(hero, { mode: 'free', rest: 12, peak: hero.y }); return false; }
+  if (!ladderAt(level, state, hero.x, hero.y + 0.3) && !ladderAt(level, state, hero.x, hero.y - 0.1)) { Object.assign(hero, { mode: 'free', rest: 12 }); return false; }
   hero.x = toward(hero.x, Math.floor(hero.x) + 0.5, 6 * DT);
   const way = (input.up ? 1 : 0) - (input.down ? 1 : 0);
   hero.vy = way * feel.climb;
   if (way > 0) {
     const to = hero.y + hero.vy * DT;
     // Its top is a floor.
-    if (!ladderAt(level, state, hero.x, to) && to > hero.y && !isWall(tileAt(level, Math.floor(hero.x), Math.floor(to)))) { hero.y = Math.floor(to); Object.assign(hero, { mode: 'free', vy: 0, ground: true, peak: hero.y }); return true; }
+    if (!ladderAt(level, state, hero.x, to) && to > hero.y && !isWall(tileAt(level, Math.floor(hero.x), Math.floor(to)))) { hero.y = Math.floor(to); Object.assign(hero, { mode: 'free', vy: 0, ground: true }); return true; }
     if (riseTo(boxes, hero, to)) hero.vy = 0;
-  } else if (way < 0 && fallTo(boxes, hero, hero.y + hero.vy * DT, true) !== 0) { Object.assign(hero, { mode: 'free', vy: 0, peak: hero.y }); return true; }
+  } else if (way < 0 && fallTo(boxes, hero, hero.y + hero.vy * DT, true) !== 0) { Object.assign(hero, { mode: 'free', vy: 0 }); return true; }
   // Without up or down, a step to the side leaves it on a floor at the same height.
   if (way === 0 && Math.abs(input.x) > 0.5 && hero.y - Math.floor(hero.y) < 0.12) {
     const column = Math.floor(hero.x) + (input.x > 0 ? 1 : -1);
-    if (tileAt(level, column, Math.floor(hero.y) - 1) & (TILE.solid | TILE.ledge) && !isWall(tileAt(level, column, Math.floor(hero.y)))) { hero.y = Math.floor(hero.y); Object.assign(hero, { mode: 'free', ground: true, rest: 12, peak: hero.y }); return false; }
+    if (tileAt(level, column, Math.floor(hero.y) - 1) & (TILE.solid | TILE.ledge) && !isWall(tileAt(level, column, Math.floor(hero.y)))) { hero.y = Math.floor(hero.y); Object.assign(hero, { mode: 'free', ground: true, rest: 12 }); return false; }
   }
   hero.ground = false;
   return true;
@@ -169,7 +165,7 @@ function rope(level: Level, state: State, input: Input, feel: Feel): void {
   if (hero.wish === 0) return;
   hero.rest = 24;
   const { vx, vy } = hero;
-  if (input.down) return void Object.assign(hero, { mode: 'free', wish: 0, peak: hero.y });
+  if (input.down) return void Object.assign(hero, { mode: 'free', wish: 0 });
   leap(state, feel, vx + input.x * feel.run * 0.5, vy * 0.5);
 }
 
@@ -190,7 +186,7 @@ function takesEdge(level: Level, state: State, side: 1 | -1): boolean {
 export const PULL = 20;
 function hang(state: State, input: Input, feel: Feel): void {
   const { hero } = state;
-  if (input.down) return void Object.assign(hero, { mode: 'free', rest: 16, wish: 0, peak: hero.y });
+  if (input.down) return void Object.assign(hero, { mode: 'free', rest: 16, wish: 0 });
   if (hero.wish > 0 && input.x * hero.face < 0) { hero.rest = 10; return leap(state, feel, input.x * feel.run * hero.speed); }
   if (input.up || hero.wish > 0) Object.assign(hero, { mode: 'pull', rope: PULL, wish: 0 });
 }
@@ -201,5 +197,5 @@ function pull(hero: Hero): void {
   else hero.x += (hero.face * (hero.w + 0.1)) / (PULL / 4);
   if (hero.rope > 0) return;
   hero.y = Math.round(hero.y);
-  Object.assign(hero, { mode: 'free', ground: true, rider: -1, rope: -1, peak: hero.y });
+  Object.assign(hero, { mode: 'free', ground: true, rider: -1, rope: -1 });
 }

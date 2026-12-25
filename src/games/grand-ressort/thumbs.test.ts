@@ -59,3 +59,27 @@ it('loses no tap, however short, and stops when a touch is taken away', () => {
   thumbs.input(touch('cancel', 0, 0));
   expect(thumbs.step().x).toBe(0);
 });
+
+it('brings no tap, flick or held jump of a level into the next one, and keeps the thumb that runs', () => {
+  const tap = fresh();
+  tap.input(touch('down', 300, 400));
+  tap.input(touch('up', 300, 400));
+  tap.renew();
+  expect(tap.step().jump).toBe(false);
+  const flick = fresh();
+  flick.input(touch('down', 60, 400));
+  flick.input(touch('move', 120, 400));
+  flick.input(touch('up', 120, 400));
+  flick.renew();
+  expect(flick.step().x).toBe(0);
+  const both = fresh();
+  both.input(touch('down', 60, 400));
+  both.input(touch('move', 130, 400));
+  both.input(touch('down', 300, 400, 1));
+  both.renew();
+  for (let i = 0; i < 9; i++) expect(both.step()).toMatchObject({ x: 1, jump: false });
+  both.input(touch('up', 300, 400, 1));
+  both.step();
+  both.input(touch('down', 300, 400, 1));
+  expect(both.step().jump).toBe(true);
+});

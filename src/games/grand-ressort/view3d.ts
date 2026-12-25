@@ -104,7 +104,7 @@ export function createScene3D(level: Level, state: State): Scene3D {
         if (belt) {
           const along = (((steps / 60) * belt) % 1 + 1) % 1;
           r.push(); r.glow(0.5); r.translate(x + along, y + 1.015, 0);
-          for (const side of [-1, 1]) { r.push(); r.translate(0, 0, side * 0.32); r.rotateY(side * Math.sign(belt) * 0.7); r.box(0, 0, 0, 0.14, 0.03, 0.9, INK.belt, 0); r.pop(); }
+          for (const side of [-1, 1]) { r.push(); r.translate(0, 0, side * 0.32); r.rotateY(-side * Math.sign(belt) * 0.7); r.box(0, 0, 0, 0.14, 0.03, 0.9, INK.belt, 0); r.pop(); }
           r.pop();
         }
         if (tile & TILE.spring) {

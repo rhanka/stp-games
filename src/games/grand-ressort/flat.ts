@@ -38,7 +38,29 @@ export function drawFlat(r: Renderer, level: Level, state: State, camera: Camera
     if (kind & TILE.danger) r.poly([px(x + 0.1), py(y), px(x + 0.5), py(y + 0.7), px(x + 0.9), py(y)], INK.danger);
     if (kind & TILE.spring) { rect(x + 0.1, y, 0.8, 0.8, INK.spring, 0.1); rect(x, y + 0.8, 1, 0.2, INK.white, 0.08); }
   }
-  (level.movers ?? []).forEach((mover, i) => { placeMover(mover, steps, box); void i; rect(box[0], box[1], box[2], box[3], mover.solid ? INK.danger : INK.steel, 0.1); });
+  for (const mover of level.movers ?? []) {
+    placeMover(mover, steps, box);
+    const [x, y, w, h] = box;
+    if (mover.throws) { // a box that opens: its coil, its lid, an arrow upwards
+      for (let at = mover.y + h * 0.6; at < y; at += 0.3) r.line(px(x + 0.4), py(at), px(x + w - 0.4), py(at + 0.15), 0.1 * tile, INK.steel);
+      rect(x, y + h - 0.45, w, 0.45, INK.beetle, 0.1);
+      r.poly([px(x + w / 2 - 0.3), py(y + h - 0.38), px(x + w / 2), py(y + h - 0.08), px(x + w / 2 + 0.3), py(y + h - 0.38)], INK.white);
+    } else if (mover.solid) { // a hammer: its shaft, its body, its striped face
+      rect(x + w * 0.38, y + h, w * 0.24, 7, INK.iron);
+      rect(x + w * 0.12, y + 0.8, w * 0.76, h - 0.8, INK.steel, 0.1);
+      rect(x, y, w, 0.9, INK.danger, 0.1);
+      for (let i = 0; i < 3; i++) { const at = x + w * (0.12 + i * 0.3); r.poly([px(at), py(y + 0.08), px(at + 0.25), py(y + 0.08), px(at + 0.55), py(y + 0.82), px(at + 0.3), py(y + 0.82)], INK.stripe); }
+    } else { // a floor that carries: a thin plate on a wheel, with the arm that turns it or the rail that it follows
+      const [mx, my] = [px(x + w / 2), py(y + h / 2)];
+      const [dx, dy] = mover.path?.[0] ?? [0, 0];
+      if (mover.turn) r.line(px(mover.x), py(mover.y), mx, my, 0.1 * tile, INK.iron);
+      else r.line(px(mover.x + w / 2), py(mover.y + h / 2), px(mover.x + w / 2 + dx), py(mover.y + h / 2 + dy), 0.1 * tile, INK.iron);
+      r.circle(mx, my + 0.32 * tile, 0.34 * tile, INK.iron);
+      r.circle(mx, my + 0.32 * tile, 0.12 * tile, INK.air);
+      rect(x, y, w, h, INK.stripe, 0.12);
+      for (const side of [-1, 1]) { const at = x + w / 2 + side * w * 0.3; r.poly([px(at - 0.15 * side), py(y + 0.08), px(at + 0.12 * side), py(y + h / 2), px(at - 0.15 * side), py(y + h - 0.08)], INK.iron); }
+    }
+  }
   level.marks.forEach(({ name, x, y }, i) => {
     if (name === 'piece' && !state.taken[i]) { r.circle(px(x), py(y + 0.5 + 0.08 * Math.sin(steps / 14 + x)), 0.26 * tile, INK.piece); r.circle(px(x), py(y + 0.5 + 0.08 * Math.sin(steps / 14 + x)), 0.1 * tile, INK.air); }
     if (name === 'lamp') { const lit = state.taken[i]; rect(x - 0.06, y, 0.12, 1.5, INK.off); r.circle(px(x), py(y + 1.7), 0.3 * tile, lit ? INK.lamp : INK.off); if (lit) r.circle(px(x), py(y + 1.7), 1.3 * tile, faint(INK.lamp, 0.3), { halo: true }); }

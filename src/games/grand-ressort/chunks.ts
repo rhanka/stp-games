@@ -15,6 +15,7 @@ export function join(id: string, height: number, chunks: readonly Chunk[]): Leve
   for (const chunk of chunks) {
     const from = rows[0].length;
     const width = chunk.rows[0].length;
+    if (chunk.rows.length > height) throw new Error(`${id}, piece ${chunks.indexOf(chunk) + 1}: ${chunk.rows.length} rows in a level of ${height}`);
     if (chunk.rows.some((row) => row.length !== width)) throw new Error(`${id}, piece ${chunks.indexOf(chunk) + 1}: rows of ${chunk.rows.map((row) => row.length).join(' ')}`);
     for (let i = 0; i < height; i++) rows[i] += chunk.rows[i - (height - chunk.rows.length)] ?? ' '.repeat(width);
     for (const mover of chunk.movers ?? []) movers.push({ ...mover, x: mover.x + from });

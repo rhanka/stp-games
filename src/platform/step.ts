@@ -78,7 +78,7 @@ function meet(level: Level, state: State, feel: Feel): void {
     if (!overlaps(hero, thing.x - thing.w / 2 + 0.08, thing.y, thing.w - 0.16, thing.h)) continue;
     // From above, or both on their way down with the feet over its middle.
     if (kind.top && hero.mode === 'free' && !hero.ground && hero.vy <= Math.max(0, thing.vy) && hero.y > thing.y + thing.h * 0.4) {
-      Object.assign(hero, { y: thing.y + thing.h, vy: speedTo(feel, (hero.held ? feel.jump : feel.hop) * hero.spring), jumping: hero.held, peak: hero.y });
+      Object.assign(hero, { y: thing.y + thing.h, vy: speedTo(feel, (hero.held ? feel.jump : feel.hop) * hero.spring), jumping: hero.held });
       state.events.push({ type: 'hop', x: thing.x, y: thing.y, name: thing.kind });
       if (kind.top === 'ends') { state.things.splice(i, 1); state.events.push({ type: 'gone', x: thing.x, y: thing.y, name: thing.kind }); }
       return;
