@@ -51,15 +51,30 @@ export function create(ctx: GameContext): GameInstance {
   const name = texts.names[group];
   const offset = group * 16;
   const marks = /^[012]{64}$/.test(ctx.progress ?? '') ? [...ctx.progress!].map(Number) : Array<number>(64).fill(0);
+  function nextGarden(after = -1) {
+    for (let n = 1; n <= levels.length; n++) {
+      const i = (after + n) % levels.length;
+      if (!marks[offset + i]) return i;
+    }
+    return -1;
+  }
   const saved = resume(ctx, levels, group);
   const series = [4, 3, 2, 2][group];
   let left = saved?.left ?? series;
-  let level = saved?.level ?? (lesson || ctx.did ? 0 : Math.max(0, levels.findIndex((_, i) => !marks[offset + i])));
+  let level = saved?.level ?? (lesson || ctx.did ? 0 : nextGarden());
+  if (level < 0) level = Math.floor(ctx.random() * levels.length);
   let water = new Water(levels[level]);
+  const progress = signal(marks.some(Boolean) ? marks.join('') : '');
+  function finish(usedHint: boolean) {
+    water.finish = 0;
+    water.cursor = -1;
+    marks[offset + level] = Math.max(marks[offset + level], usedHint ? 1 : 2);
+    progress.value = marks.join('');
+  }
   if (saved) {
     const ports = decode(saved.state);
     water.connect(ports);
-    if (won(water.puzzle, ports)) water.finish = 0;
+    if (won(water.puzzle, ports)) finish(saved.helped);
   }
   if (ctx.prepared === 'bud') {
     const ports = water.puzzle.solution.slice();
@@ -69,7 +84,6 @@ export function create(ctx: GameContext): GameInstance {
   const history = saved ? [...saved.history] : [];
   let helped = saved?.helped ?? false;
   let settled = 0;
-  const progress = signal(marks.some(Boolean) ? marks.join('') : '');
   const saves = signal(saved ? ctx.prepared! : '');
   const outcome = signal<Outcome | null>(null);
   const chapter = signal({ name, count: `${level + 1}/16` });
@@ -156,10 +170,7 @@ export function create(ctx: GameContext): GameInstance {
       save();
       return;
     }
-    water.finish = 0;
-    water.cursor = -1;
-    marks[offset + level] = Math.max(marks[offset + level], helped ? 1 : 2);
-    progress.value = marks.join('');
+    finish(helped);
     save();
     ctx.did?.('won');
   }
@@ -353,7 +364,8 @@ export function create(ctx: GameContext): GameInstance {
       }
       settled += dt;
       if (settled < 0.9) return;
-      if (--left && level + 1 < levels.length) open(level + 1);
+      const next = nextGarden(level);
+      if (--left && next >= 0) open(next);
       else {
         saves.value = '';
         outcome.value = { result: 'won', message: texts.won };

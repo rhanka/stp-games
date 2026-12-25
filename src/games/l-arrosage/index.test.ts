@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { GameInstance, Rect } from '../../core/contract';
 import { withParts } from '../../core/parts';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
-import { UPRIGHT, VIEW } from '../../grids/layout';
+import { stoneRect, UPRIGHT, VIEW } from '../../grids/layout';
 import game from './index';
 import jet from './parts/jet';
 import { read } from './rules';
@@ -86,6 +86,26 @@ it('keeps a second hint press away from the turn action', () => {
   press(k, 'primary');
   press(k, 'primary');
   expect(state(k).count).toBe(0);
+});
+
+it('skips finished gardens, wraps from the path and restores a mark after a cut', () => {
+  const g = open('2d');
+  touch(g, UPRIGHT.buttons[2]);
+  touch(g, stoneRect(15));
+  expect(state(g).level).toBe(15);
+  const solved = solve(read(jet[15]))!.solution.map((m) => m.toString(16)).join('');
+  const prepared = JSON.stringify({ ...state(g), state: solved, helped: true });
+  const again = (progress: string) => module.create({ ...createTestContext({ prepared }), progress, random: () => 0.5 });
+  const resumed = again('12'.padEnd(64, '0'));
+  expect(resumed.progress!.value[15]).toBe('1');
+  advance(resumed, 2);
+  expect(state(resumed).level).toBe(2);
+  const last = again('2'.repeat(64));
+  advance(last, 2);
+  expect(last.progress!.value[15]).toBe('2');
+  expect(last.outcome.value?.result).toBe('won');
+  const replay = module.create({ ...createTestContext(), progress: '2'.repeat(64), random: () => 0.5 });
+  expect(replay.chapter!.value?.count).toBe('9/16');
 });
 
 it('shows a hint without turning and ends all four gardens with the same result', () => {
