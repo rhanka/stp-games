@@ -1,12 +1,15 @@
 import { signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, Outcome, SoundEffect } from '../../core/contract';
-import { inputKind, type Words, worded } from '../../core/words';
+import { inputKind } from '../../core/words';
+import { ScaledRenderer } from '../../gl3d/scaled';
 import type { EventType } from '../../platform';
 import { type BodyName, createDive, type Dive, diverOf, isDrowned, type Landing, landingOf, stepDive, type TideName, wheelNear } from './dive';
-import { drawFlat, drawThumbs, type Place } from './flat';
+import { drawFlat, drawGauge, drawThumbs, gaugeOf } from './flat';
+import { createFramer } from './framing';
 import { ROOMS } from './rooms';
 import { texts } from './texts';
 import { createThumbs } from './thumbs';
+import { createScene3D } from './view3d';
 
 const VIEW = { width: 360, height: 540 };
 /** A round of all the rooms, one after the other. */
@@ -29,6 +32,7 @@ const meta: GameMeta = {
     { id: 'salle', label: texts.room, choices: [{ value: ALL, label: texts.all }, ...ROOMS.map(({ id }) => ({ value: id, label: texts.rooms[id] }))], default: ALL },
     { id: 'depart', label: texts.body, choices: Object.entries(texts.bodies).map(([value, label]) => ({ value, label })), default: 'vif' },
     { id: 'maree', label: texts.tide, choices: Object.entries(texts.tides).map(([value, label]) => ({ value, label })), default: 'basse' },
+    { id: 'vue', label: texts.view, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
   ],
 };
 
@@ -48,14 +52,14 @@ function create(ctx: GameContext): GameInstance {
   const all = road.reduce((sum, { rows }) => sum + rows.join('').split('T').length - 1, 0);
   const named = (): Chapter => ({ name: texts.rooms[road[at].id], count: road.length > 1 ? `${at + 1}/${road.length}` : '' });
   const [status, hint, chapter, outcome] = [signal(texts.ready), signal(''), signal(named()), signal<Outcome | null>(null)];
-  const tell = (words: Words) => { hint.value = worded(words); };
+  // A mouse alone cannot hold two thumbs: at a desk the help speaks of the keys.
+  const tell = (words: readonly [touch: string, keys: string] | null) => { hint.value = words ? words[inputKind.value === 'touch' ? 0 : 1] : ''; };
 
-  /** All of the room is in sight: at the top on an upright screen, with the thumbs under it. */
-  const placeOf = (): Place => {
-    const { width: across, height: up } = dive.level;
-    const tile = Math.min(shape.width / across, shape.height / up);
-    return { x: (shape.width - tile * across) / 2, y: tile * up + (shape.wide ? (shape.height - tile * up) / 2 : 0), tile };
-  };
+  const framer = createFramer(dive.level.width, dive.level.height);
+  const solid = () => (ctx.options.vue === '3d' ? createScene3D(dive) : null);
+  let scene = solid();
+  let still = false;
+  const change = (to: number) => { [at, dive, landing] = [to, enter(to), null]; scene = solid(); framer.enter(); };
 
   return {
     status, hint, chapter, outcome,
@@ -64,6 +68,7 @@ function create(ctx: GameContext): GameInstance {
     fit(next) {
       if (next.wide !== shape.wide) for (const finger of [0, 1] as const) thumbs.input({ type: 'pointer', phase: 'cancel', x: 0, y: 0, finger });
       shape = next;
+      framer.fit(next);
     },
     field: () => [0, 0, shape.width, 0, shape.width, shape.height, 0, shape.height],
     input(event) { if (!outcome.value) thumbs.input(event); },
@@ -77,12 +82,13 @@ function create(ctx: GameContext): GameInstance {
           outcome.value = { result: 'won', message: texts.won(tablets, all, seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`) };
           return;
         }
-        dive = enter(++at);
-        [chapter.value, status.value, landing] = [named(), texts.rooms[road[at].id], null];
+        change(at + 1);
+        [chapter.value, status.value] = [named(), texts.rooms[road[at].id]];
       }
       const { state } = dive;
       const input = thumbs.step();
       stepDive(dive, state, input, input.use);
+      framer.step(state.hero.x, state.hero.face, thumbs.looks, still);
       moved ||= Math.abs(state.hero.vx) > 1;
       for (const { type, name = '' } of state.events) {
         const sound = type === 'mark' ? MARKS[name] : SOUNDS[type];
@@ -95,20 +101,24 @@ function create(ctx: GameContext): GameInstance {
       }
       if (state.steps % LOOK === 0) landing = landingOf(dive, state);
       // Nothing to read for who plays: the place shows what to do, and a help comes only to who has found nothing by then.
-      tell(!moved && steps > HELP ? texts.help.move : moved && !jumped && steps > HELP * 3 ? texts.help.jump : !turned && wheelNear(dive, state) >= 0 && diverOf(state).since > 120 ? texts.help.wheel : '');
+      tell(!moved && steps > HELP ? texts.help.move : moved && !jumped && steps > HELP * 3 ? texts.help.jump : !turned && wheelNear(dive, state) >= 0 && diverOf(state).since > 120 ? texts.help.wheel : null);
       if (state.won) leaving = LEAVE;
-      else if (isDrowned(dive, state)) [dive, status.value, landing] = [enter(at), texts.drowned, null];
+      else if (isDrowned(dive, state)) { change(at); status.value = texts.drowned; }
     },
     render(r) {
       const pixels = r.pixels ?? 1;
       const uses = wheelNear(dive, dive.state) >= 0;
-      thumbs.fit(pixels, shape.width, shape.height, uses);
-      drawFlat(r, dive, dive.state, placeOf(), landing, r.reducedMotion);
+      still = r.reducedMotion;
+      const gauge = gaugeOf(framer.now, shape, shape.wide, pixels, dive.level);
+      thumbs.fit(pixels, shape.width, shape.height, uses, shape.wide || !dive.tide ? null : { right: 44 / pixels, top: gauge.top, bottom: gauge.bottom });
+      if (!scene) drawFlat(r, dive, dive.state, framer.now, shape, landing, r.reducedMotion);
+      drawGauge(r, dive, dive.state, gauge);
       drawThumbs(r, thumbs, uses, inputKind.peek() === 'touch');
     },
+    render3d: scene ? (r3) => scene!.draw(r3, dive.state, framer.now, landing, shape.wide ? { x: 0, y: 0, width: shape.width, height: shape.height } : r3.free, shape) : undefined,
     dispose() {},
   };
 }
 
-const module: GameModule = { meta, create, cover: { area: { x: 0, y: 40, size: 360 }, play: ({ press }) => press('right') } };
+const module: GameModule = { meta, create, scene: ScaledRenderer, cover: { area: { x: 0, y: 40, size: 360 }, options: { vue: '2d' }, play: ({ press }) => press('right') } };
 export default module;

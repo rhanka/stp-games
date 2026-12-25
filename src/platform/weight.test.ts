@@ -122,6 +122,12 @@ describe('with care', () => {
     expect(body.act).toBe('air');
   });
 
+  it('takes no edge from which its legs would hang in the floor', () => {
+    const place = placed(['          ', '          ', '          ', ' A        ', '#         ', '#         ', '#     ####', '#     ####', '#Z    ####', '##########']);
+    const body = bodyOf(place.state);
+    for (const jump of [false, true]) for (let i = 0; i < 400; i++) { play(place, { x: 1, jump: jump && i % 40 === 0 }, 1); expect(body.y).toBeGreaterThanOrEqual(1); }
+  });
+
   it('breaks no slab, where a run does', () => {
     const rows = ['            ', '            ', ' A         Z', '####   #####', '#          #', '#          #', '#          #', '############'];
     const slab = { movers: [{ x: 4, y: 4, w: 3, h: 1, every: 1 }] };

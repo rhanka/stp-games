@@ -2,23 +2,29 @@
 import type { Color, Renderer } from '../../gl/types';
 import { type State, TILE, tileAt } from '../../platform';
 import { type Dive, diverOf, type Landing, seaOf } from './dive';
-import { INK } from './theme';
+import type { Framing } from './framing';
+import { type Point, type Pose, poseOf } from './pose';
+import { faint, INK, tone } from './theme';
 import { PULL, type Thumbs } from './thumbs';
 
-/** Where the room is: its bottom left corner and one tile, in logical units. */
-export interface Place { readonly x: number; readonly y: number; readonly tile: number }
-const faint = (color: Color, alpha: number): Color => [color[0], color[1], color[2], alpha];
+/** Logical units of what is seen. */
+export interface Size { readonly width: number; readonly height: number }
+/** Where a place of the room is on the screen. */
+export const across = ({ x, tile }: Framing, { width }: Size, at: number): number => width / 2 + (at - x) * tile;
+export const down = ({ y, tile }: Framing, { height }: Size, at: number): number => height / 2 - (at - y) * tile;
 
-export function drawFlat(r: Renderer, dive: Dive, state: State, place: Place, landing: Landing | null, still: boolean): void {
+export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing, size: Size, landing: Landing | null, still: boolean): void {
   const { level, room } = dive;
-  const { tile } = place;
-  const px = (x: number) => place.x + x * tile;
-  const py = (y: number) => place.y - y * tile;
+  const { tile } = framing;
+  const px = (x: number) => across(framing, size, x);
+  const py = (y: number) => down(framing, size, y);
   const rect = (x: number, y: number, w: number, h: number, color: Color, radius = 0) => r.rect(px(x), py(y + h), w * tile, h * tile, color, radius ? { radius: radius * tile } : undefined);
   const line = (x: number, y: number, toX: number, toY: number, wide: number, color: Color) => r.line(px(x), py(y), px(toX), py(toY), wide * tile, color);
   const diver = diverOf(state);
   const time = still ? 0 : state.steps / 60;
   r.clear(INK.deep);
+  // The rock of the citadel goes on around the room.
+  for (let y = -8; y < level.height + 6; y++) for (let x = -10; x < level.width + 10; x += 2) if (x < 0 || x >= level.width || y < 0 || y >= level.height) rect(x + (y & 1), y, 1.94, 0.94, tone(INK.wallShade, 0.8 + 0.35 * ((((x * 7 + y * 13) % 5) + 5) % 5) / 5), 0.12);
   rect(0, 0, level.width, level.height, INK.wall);
   r.circle(px(diver.x), py(diver.y + 1), 3.4 * tile, faint(INK.lit, 0.85), { halo: true });
   room.waters.pools.forEach(({ x, y, w }, i) => {
@@ -39,12 +45,8 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, place: Place, la
     rect(x, y, 1.01, 1.01, INK.stone);
     if (!(tileAt(level, x, y + 1) & TILE.solid) && y < level.height - 1) { rect(x, y + 0.8, 1.01, 0.21, INK.stoneEdge); rect(x, y + 0.75, 1.01, 0.05, INK.outline); }
   }
-  // The tide is read without a movement: ten notches in the left wall, filled up to the height of the sea, and its line in the stone.
-  if (dive.tide) {
-    const step = (level.height - 2.2) / 10;
-    for (let j = 0; j < 10; j++) { const at = 1 + (j + 0.5) * step; rect(0.12, at - 0.2, 0.76, 0.4, INK.outline, 0.12); if (sea >= at) rect(0.2, at - 0.12, 0.6, 0.24, INK.waterLine, 0.08); }
-    if (sea > 0) for (const x of [0, level.width - 1]) rect(x, sea - 0.12, 1, 0.12, INK.outline);
-  }
+  // The line of the tide in the stone. Its gauge is drawn over both views.
+  if (sea > 0) for (const x of [0, level.width - 1]) rect(x, sea - 0.12, 1, 0.12, INK.outline);
   const { door } = room;
   if (door) {
     // The mark in the wall of the basin says how deep the water has to be; the chain says what it lifts.
@@ -93,41 +95,53 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, place: Place, la
     else if (end === 'water') for (const side of [-1, 0, 1]) r.circle(cx + side * size * 0.8, cy - (side ? 0 : size * 0.6), 2.5, INK.lantern);
     else { r.line(cx - size * 0.7, cy - size * 0.7, cx + size * 0.7, cy + size * 0.7, 2.5, INK.lantern); r.line(cx - size * 0.7, cy + size * 0.7, cx + size * 0.7, cy - size * 0.7, 2.5, INK.lantern); }
   }
-  drawDiver(state, still, line, (x, y, radius, color) => r.circle(px(x), py(y), radius * tile, color));
+  if (diver.act === 'hurt' && !still && diver.since % 10 < 4) return;
+  const pose = poseOf(diver, still);
+  const at = ([x, y]: Point): Point => {
+    const [cos, sin] = [Math.cos(pose.spin), Math.sin(pose.spin)];
+    return [diver.x + diver.face * (x * cos + (y - 0.42) * sin), diver.y + 0.42 + (y - 0.42) * cos - x * sin];
+  };
+  drawDiver(pose, (from, to, wide, color) => { const [a, b] = [at(from), at(to)]; line(a[0], a[1], b[0], b[1], wide, color); for (const [x, y] of [a, b]) r.circle(px(x), py(y), (wide * tile) / 2, color); });
 }
 
-type Draw = (x: number, y: number, toX: number, toY: number, wide: number, color: Color) => void;
-type Dot = (x: number, y: number, radius: number, color: Color) => void;
-/** Bones only: the angles tell the movement, the look comes later. */
-function drawDiver(state: State, still: boolean, line: Draw, dot: Dot): void {
-  const diver = diverOf(state);
-  const { x, y, face, act, vx, since } = diver;
-  if (act === 'hurt' && !still && since % 10 < 4) return;
-  const speed = Math.min(1, Math.abs(vx) / 5.2);
-  // The legs follow the way that was made: no foot slides.
-  const pace = diver.ground ? Math.sin(x * (speed > 0.5 ? 2.3 : 3.6)) * (0.18 + 0.3 * speed) * (Math.abs(vx) > 0.2 ? 1 : 0.35) : 0.3;
-  const shut = act === 'bend' ? 0.25 : act === 'land' ? 0.3 * (1 - since / 12) : act === 'low' || act === 'knee' || act === 'hurt' ? 0.75 : act === 'roll' ? 0.9 : 0;
-  const lean = face * (act === 'low' ? 0.55 : act === 'swim' ? 0.35 : 0.06 + 0.2 * speed + shut * 0.25);
-  const hip = 0.85 * (1 - shut * 0.6);
-  const [chestX, chestY] = [x + lean, y + hip + 0.6 * (1 - shut * 0.4)];
-  const hangs = act === 'hang' || act === 'catch' || (act === 'pull' && since < 20) || (act === 'lower' && since > 20);
-  const hand = hangs ? [x + face * 0.36, y + 2.1] : act === 'swim' ? [x + face * (0.7 + 0.2 * Math.sin(since / 8)), y + 1.25] : [chestX + face * 0.3 - pace * 0.6 * face, y + hip + 0.05];
-  const parts = (grow: number, colors: readonly [Color, Color, Color, Color]) => {
-    const [coat, boot, skin, scarf] = colors;
-    for (const side of [1, -1]) {
-      const foot = act === 'swim' ? side * 0.2 * Math.sin(since / 7) - face * 0.3 : hangs ? side * 0.08 : side * pace;
-      line(x, y + hip, x + foot * 0.5 + face * 0.12 * (1 + shut * 2), y + hip * 0.5, 0.2 + grow, boot);
-      line(x + foot * 0.5 + face * 0.12 * (1 + shut * 2), y + hip * 0.5, x + foot, y + 0.1 + (hangs ? 0.1 : Math.max(0, side * pace * 0.3)), 0.2 + grow, boot);
+type Bone = (from: Point, to: Point, wide: number, color: Color) => void;
+/** The same joints as in 3D, first as a dark line around her, then in her colours. */
+function drawDiver({ hip, chest, head, knees, feet, elbows, hands, wind }: Pose, bone: Bone): void {
+  for (const [more, dark] of [[0.1, true], [0, false]] as const) {
+    const ink = (color: Color) => (dark ? INK.outline : color);
+    for (const i of [1, 0] as const) {
+      bone(hip, knees[i], 0.18 + more, ink(tone(INK.bronze, 0.75)));
+      bone(knees[i], feet[i], 0.15 + more, ink(tone(INK.bronze, 0.6)));
+      bone(feet[i], [feet[i][0] + 0.14, feet[i][1] - 0.02], 0.11 + more, ink(tone(INK.bronze, 0.6)));
     }
-    line(x, y + hip - 0.15, chestX, chestY, 0.42 + grow, coat);
-    line(chestX, chestY - 0.08, hand[0], hand[1], 0.15 + grow, coat);
-    dot(hand[0], hand[1], 0.09 + grow / 2, skin);
-    dot(chestX + face * 0.05, chestY + 0.24, 0.19 + grow / 2, skin);
-    line(chestX - face * 0.02, chestY + 0.07, chestX - face * (0.35 + 0.25 * speed), chestY + 0.02, 0.1 + grow, scarf);
-  };
-  parts(0.12, [INK.outline, INK.outline, INK.outline, INK.outline]);
-  parts(0, [INK.coat, INK.bronze, INK.skin, INK.scarf]);
-  dot(x - face * 0.24, y + hip, 0.12, INK.lantern);
+    bone([hip[0], hip[1] - 0.16], chest, 0.32 + more, ink(INK.coat));
+    bone([chest[0], chest[1] + 0.06], [chest[0] - 0.24 - 0.2 * wind, chest[1] - 0.12 + 0.16 * wind], 0.08 + more, ink(INK.scarf));
+    bone(head, head, 0.28 + more, ink(INK.coat));
+    bone([head[0] + 0.05, head[1] - 0.01], [head[0] + 0.05, head[1] - 0.01], 0.19 + more, ink(INK.skin));
+    bone(chest, elbows[0], 0.13 + more, ink(tone(INK.coat, 0.85)));
+    bone(elbows[0], hands[0], 0.11 + more, ink(tone(INK.coat, 0.85)));
+  }
+  bone([hip[0] - 0.18, hip[1] - 0.04], [hip[0] - 0.18, hip[1] - 0.12], 0.1, INK.lantern);
+}
+
+/** Ten notches, from the floor of the room to its vault, filled up to the sea: the tide is read without any movement, and on both views. */
+export const gaugeOf = (framing: Framing, size: Size, wide: boolean, pixels: number, level: Dive['level']) => {
+  const width = 20 / pixels;
+  // On a wide screen, on the rock beside the room; else always at the left edge, over the wall where the eye may be.
+  const edge = across(framing, size, level.width);
+  return { x: wide ? Math.min(size.width - width - 6 / pixels, edge + 12 / pixels) : 4 / pixels, width, top: down(framing, size, level.height - 1.2), bottom: down(framing, size, 1) };
+};
+export function drawGauge(r: Renderer, dive: Dive, state: State, { x, width, top, bottom }: ReturnType<typeof gaugeOf>): void {
+  if (!dive.tide) return;
+  const sea = seaOf(dive, state.steps);
+  const step = (bottom - top) / 10;
+  r.rect(x, top - 4, width, bottom - top + 8, faint(INK.outline, 0.72), { radius: width * 0.3 });
+  for (let i = 0; i < 10; i++) {
+    const full = sea >= 1 + ((i + 0.5) * (dive.level.height - 2.2)) / 10;
+    const [left, y, w, h] = [x + width * 0.2, bottom - (i + 0.8) * step, width * 0.6, step * 0.6];
+    if (full) r.rect(left, y, w, h, INK.waterLine, { radius: 2 });
+    else r.rect(left, y + h / 2 - 1, w, 2, INK.stone);
+  }
 }
 
 /** The pad under the left thumb, with the ring inside which she walks with care; and the second button beside a wheel. */

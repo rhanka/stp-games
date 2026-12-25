@@ -5,7 +5,7 @@ import type { RoomId } from './rooms';
 
 export interface Texts {
   title: string; summary: string; learning: string; rules: Words[];
-  body: string; bodies: Record<BodyName, string>;
+  view: string; body: string; bodies: Record<BodyName, string>;
   tide: string; tides: Record<TideName, string>; drowned: string;
   room: string; all: string; rooms: Record<RoomId, string>;
   ready: string; bell: string; tablet: string; turned: string; back: string;
@@ -21,9 +21,9 @@ const fr: Texts = {
     ['Tire vers le haut pour grimper, vers le bas au bord du vide pour te suspendre.', 'La flèche du haut fait grimper. Au bord du vide, la flèche du bas te suspend.'],
     'L’eau amortit toutes les chutes. Une roue l’envoie d’un bassin à l’autre.',
   ],
-  body: 'Départ', bodies: { lourd: 'Pesant', vif: 'Vif' },
+  view: 'Vue', body: 'Départ', bodies: { lourd: 'Pesant', vif: 'Vif' },
   tide: 'Marée', tides: { basse: 'Basse', monte: 'Qui remonte', baisse: 'Qui descend' }, drowned: 'La mer a repris la salle. Marée basse suivante.',
-  room: 'Salle', all: 'Toutes à la suite', rooms: { seuil: 'Le seuil', bassins: 'Les deux bassins' },
+  room: 'Salle', all: 'Toutes à la suite', rooms: { seuil: 'Le seuil', bassins: 'Les deux bassins', dalles: 'La ligne d’eau' },
   ready: 'La mer se retire', bell: 'La cloche sonne', tablet: 'Une tablette de pierre', turned: 'L’eau change de bassin', back: 'Retour au dernier bord',
   help: {
     move: ['Pose le pouce à gauche et tire.', 'Avance avec les flèches.'],
@@ -41,9 +41,9 @@ const en: Texts = {
     ['Pull up to climb, pull down at an edge to hang from it.', 'The up arrow climbs. At an edge, the down arrow makes you hang from it.'],
     'Water takes any fall. A wheel sends it from one basin to the other.',
   ],
-  body: 'Start', bodies: { lourd: 'Heavy', vif: 'Quick' },
+  view: 'View', body: 'Start', bodies: { lourd: 'Heavy', vif: 'Quick' },
   tide: 'Tide', tides: { basse: 'Low', monte: 'Coming in', baisse: 'Going out' }, drowned: 'The sea has taken the room back. The next low tide.',
-  room: 'Room', all: 'All in a row', rooms: { seuil: 'The threshold', bassins: 'The two basins' },
+  room: 'Room', all: 'All in a row', rooms: { seuil: 'The threshold', bassins: 'The two basins', dalles: 'The waterline' },
   ready: 'The sea draws back', bell: 'The bell rings', tablet: 'A stone tablet', turned: 'The water changes basin', back: 'Back to the last edge',
   help: {
     move: ['Put a thumb down on the left and pull.', 'Move with the arrows.'],

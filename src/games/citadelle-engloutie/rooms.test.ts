@@ -37,6 +37,10 @@ describe('the two basins have no way out without the wheel', () => {
       expect(found.states, `sea at ${high}/10`).toBeGreaterThan(20);
     }
   }, 120_000);
+  it.each(names)('nor has the waterline, for the body "%s"', (body) => {
+    const found = explore(createDive(roomOf('dalles'), body), { uses: false });
+    expect([found.won, found.states > 100]).toEqual([false, true]);
+  }, 120_000);
   it.each(['monte', 'baisse'] as const)('while the sea moves (%s)', (sea) => {
     const without = explore(createDive(roomOf('bassins'), 'vif', sea), { uses: false, clock: true });
     const withIt = explore(createDive(roomOf('bassins'), 'vif', sea), { clock: true });

@@ -1,6 +1,7 @@
 /** The theme `games-sunken-ruin`, as data. No colour of the game is written elsewhere. */
 import { hex } from '../../gl/color';
 import type { Color } from '../../gl/types';
+import type { Mood } from '../../gl3d/moods';
 
 export const RUIN = {
   name: 'games-sunken-ruin',
@@ -13,3 +14,22 @@ export const RUIN = {
 } as const;
 export type Tone = keyof typeof RUIN.colors;
 export const INK = Object.fromEntries(Object.entries(RUIN.colors).map(([name, color]) => [name, hex(color)])) as Readonly<Record<Tone, Color>>;
+/** The same colour, darker or lighter. */
+export const tone = (color: Color, by: number): Color => [Math.min(1, color[0] * by), Math.min(1, color[1] * by), Math.min(1, color[2] * by), color[3]];
+export const faint = (color: Color, alpha: number): Color => [color[0], color[1], color[2], alpha];
+
+/** A vault by night, open somewhere above: a cold light falls from there, and hers is the only warm one. Linear light. */
+export const VAULT: Mood = {
+  key: { direction: [0.34, 0.78, 0.52], color: [0.95, 1.35, 1.5], soft: 0.09 },
+  shadow: 0.9,
+  sky: [0.2, 0.31, 0.36],
+  bounce: [0.07, 0.13, 0.13],
+  rim: { direction: [-0.55, 0.5, -0.67], color: [0.6, 1.6, 1.9] },
+  window: { direction: [0.25, 0.72, 0.65], outer: 0.93, inner: 0.985, color: [1.5, 2.4, 2.6] },
+  occlusion: { radius: 0.7, strength: 0.85 },
+  exposure: 1.12,
+  saturation: 1.1,
+  vignette: 0.4,
+  shine: 0.3,
+  backdrop: { top: [0.004, 0.012, 0.017], middle: [0.005, 0.016, 0.022], bottom: [0.002, 0.006, 0.009], horizon: 0.5 },
+};

@@ -1,0 +1,46 @@
+/** What is seen of a room: all of it on a wide screen; on an upright one the eye is closer and goes with her, but the whole height of the room, so of the tide, stays in view. */
+import type { GameShape } from '../../core/contract';
+
+/** The middle of what is seen, in metres, and logical units of one metre. The top of the room is at the top of the box of an upright screen. */
+export interface Framing { x: number; y: number; tile: number }
+export interface Framer {
+  readonly now: Framing;
+  /** `whole`: the player asks for the whole room. `still`: no glide. */
+  step(x: number, face: number, whole: boolean, still: boolean): void;
+  fit(shape: GameShape): void;
+  /** In a new room: seen whole for a moment, then closer. */
+  enter(): void;
+}
+
+/** How much larger she is on an upright screen than when the room is seen whole. */
+export const CLOSER = 1.5;
+/** Steps: how long a room is seen whole when she comes in, and a passage from one to the other. */
+const [SHOWN, GLIDE] = [70, 34];
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+
+export function createFramer(across: number, up: number): Framer {
+  const now: Framing = { x: across / 2, y: up / 2, tile: 30 };
+  let [width, height, wide, left, near, at] = [360, 540, false, SHOWN, 0, across / 2];
+  const place = () => {
+    const whole = Math.min(width / across, height / up);
+    const part = wide ? 0 : near * near * (3 - 2 * near);
+    now.tile = whole * (1 + (Math.min(CLOSER, height / up / whole) - 1) * part);
+    const half = width / now.tile / 2;
+    now.x = half * 2 >= across ? across / 2 : clamp(at, half, across - half);
+    now.y = wide ? up / 2 : up - height / now.tile / 2;
+  };
+  place();
+  return {
+    now,
+    fit(shape) { [width, height, wide] = [shape.width, shape.height, shape.wide]; place(); },
+    enter() { [left, near] = [SHOWN, 0]; place(); },
+    step(x, face, whole, still) {
+      if (left > 0) left--;
+      const goal = whole || left > 0 ? 0 : 1;
+      near = still ? goal : clamp(near + Math.sign(goal - near) / GLIDE, 0, 1);
+      // A little ahead of where she looks; no jerk when she turns round.
+      at += (x + face * 1.4 - at) * 0.07;
+      place();
+    },
+  };
+}

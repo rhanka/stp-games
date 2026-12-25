@@ -14,8 +14,10 @@ export interface Thumbs {
   readonly travel: number;
   /** Where the second button is: its middle and its radius. */
   readonly button: { readonly x: number; readonly y: number; readonly radius: number };
-  /** `pixels`: CSS pixels of a logical unit. `uses`: whether the second button is there. */
-  fit(pixels: number, width: number, height: number, uses: boolean): void;
+  /** A finger is on the gauge: she asks to see the whole room. */
+  readonly looks: boolean;
+  /** `pixels`: CSS pixels of a logical unit. `uses`: whether the second button is there. `gauge`: where a finger shows the whole room, from the left edge. */
+  fit(pixels: number, width: number, height: number, uses: boolean, gauge?: { readonly right: number; readonly top: number; readonly bottom: number } | null): void;
   input(event: InputEvent): void;
   /** Once in each step. `use` is true only in the step where it was asked. */
   step(): Input & { readonly use: boolean };
@@ -27,11 +29,15 @@ export function createThumbs(): Thumbs {
   const button = { x: 0, y: 0, radius: 32 };
   let [travel, half, latest, thumb, jumper, tapped] = [44, 180, 0, -1, -1, 0];
   let [uses, use] = [false, false];
+  let gauge: { readonly right: number; readonly top: number; readonly bottom: number } | null = null;
+  let looker = -1;
   return {
     get pad() { return thumb < 0 ? null : pad; },
     get travel() { return travel; },
     button,
-    fit(pixels, width, height, there) {
+    get looks() { return looker >= 0; },
+    fit(pixels, width, height, there, at = null) {
+      gauge = at;
       [travel, half, uses] = [clamp(Math.min(width, height) * pixels * 0.13, 42, 60) / pixels, width / 2, there];
       button.radius = 30 / pixels;
       Object.assign(button, { x: width - 58 / pixels, y: height - 150 / pixels });
@@ -48,7 +54,9 @@ export function createThumbs(): Thumbs {
       }
       if (event.type !== 'pointer') return;
       const { phase, x, y, finger = 0 } = event;
+      if (finger === looker && phase !== 'move') looker = -1;
       if (phase === 'down') {
+        if (gauge && x < gauge.right && y > gauge.top && y < gauge.bottom) { looker = finger; return; }
         if (uses && Math.hypot(x - button.x, y - button.y) < button.radius * 1.3) { use = true; return; }
         if (x >= half || thumb >= 0) { if (jumper < 0) { jumper = finger; tapped = SHORT; } return; }
         thumb = finger;

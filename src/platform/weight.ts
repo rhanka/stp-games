@@ -103,7 +103,8 @@ function edgeAt(level: Level, { x, y, w }: Body, side: 1 | -1, { reach, grip }: 
   const column = Math.floor(x + side * (w / 2 + beside));
   const hands = y + reach;
   const top = Math.floor(hands + 0.02);
-  if (hands - top > grip || !isWall(tileAt(level, column, top - 1))) return null;
+  // Room for the legs too: an edge at 2 tiles from the floor is climbed from the floor.
+  if (hands - top > grip || !isWall(tileAt(level, column, top - 1)) || isWall(tileAt(level, Math.floor(x), Math.floor(top - reach)))) return null;
   const free = (at: number, row: number) => !isWall(tileAt(level, at, row));
   return free(column, top) && free(column, top + 1) && free(Math.floor(x), top - 1) && free(Math.floor(x), top) ? top : null;
 }
