@@ -25,7 +25,8 @@ it.each([[96, 10], [144, 10], [1, 2]])('stays silent on first hearing at step %i
   const dive = createDive(room, 'vif');
   const { state } = dive;
   state.steps = steps;
-  Object.assign(state.hero, { x, y: 12 });
+  // Only the first crossing is in earshot at this height, below the high jet.
+  Object.assign(state.hero, { x, y: 11.5 });
   sounds.hear(dive, state);
   expect(heard).toEqual([]);
   state.steps = CYCLE;
